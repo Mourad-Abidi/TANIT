@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>VSP Fuselage</title>
+  <path d="M 6 38 L 14 33 L 24 32 L 36 32 L 46 32 L 57 24 L 57 34 L 48 39 L 56 43 L 56 45 L 42 45 L 28 45 L 13 46 L 8 45 Z" fill="#b9ddf8" stroke="#34465b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 18 35 L 24 34 L 23.5 37.5 L 17.5 37.5 Z" fill="#236ead"/>
+  <path d="M 27 35 L 29 35 L 29 37 L 27 37 Z" fill="#34465b"/>
+  <path d="M 33 35 L 35 35 L 35 37 L 33 37 Z" fill="#34465b"/>
+  <path d="M 39 35 L 41 35 L 41 37 L 39 37 Z" fill="#34465b"/>
+</svg>

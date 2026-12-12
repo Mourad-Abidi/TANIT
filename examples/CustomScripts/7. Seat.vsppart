@@ -1,0 +1,9 @@
+// OpenVSP Custom Component Script: Seat
+// Script-defined seat geometry and placement parameters
+<VSP_PART_SCRIPT>
+  <Name>Seat</Name>
+  <Parameter name="SeatWidth" type="double" default="0.5" min="0.1" max="2.0"/>
+  <Parameter name="SeatDepth" type="double" default="0.5" min="0.1" max="2.0"/>
+  <Parameter name="BackHeight" type="double" default="0.9" min="0.2" max="3.0"/>
+  <Parameter name="ReclineAngle" type="double" default="15.0" min="0.0" max="60.0"/>
+</VSP_PART_SCRIPT>

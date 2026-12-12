@@ -1,0 +1,9 @@
+// OpenVSP Custom Component Script: SeatGroup
+// Multiple seats and group-placement parameters
+<VSP_PART_SCRIPT>
+  <Name>SeatGroup</Name>
+  <Parameter name="Rows" type="int" default="6" min="1" max="50"/>
+  <Parameter name="Columns" type="int" default="4" min="1" max="10"/>
+  <Parameter name="Pitch" type="double" default="0.8" min="0.5" max="2.0"/>
+  <Parameter name="AisleWidth" type="double" default="0.6" min="0.3" max="2.0"/>
+</VSP_PART_SCRIPT>

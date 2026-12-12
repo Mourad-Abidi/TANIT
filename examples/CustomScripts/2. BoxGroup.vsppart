@@ -1,0 +1,9 @@
+// OpenVSP Custom Component Script: BoxGroup
+// Exposes script-defined parameters, Sub, XForm, Mass
+<VSP_PART_SCRIPT>
+  <Name>BoxGroup</Name>
+  <Parameter name="CountX" type="int" default="3" min="1" max="20"/>
+  <Parameter name="CountY" type="int" default="2" min="1" max="20"/>
+  <Parameter name="SpacingX" type="double" default="12.0" min="1.0" max="100.0"/>
+  <Parameter name="SpacingY" type="double" default="8.0" min="1.0" max="100.0"/>
+</VSP_PART_SCRIPT>

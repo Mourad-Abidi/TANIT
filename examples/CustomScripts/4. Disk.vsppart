@@ -1,0 +1,7 @@
+// OpenVSP Custom Component Script: Disk
+// Exposes script-defined parameters, Sub, XForm, Mass
+<VSP_PART_SCRIPT>
+  <Name>Disk</Name>
+  <Parameter name="Diameter" type="double" default="10.0" min="0.1" max="200.0"/>
+  <Parameter name="Thickness" type="double" default="1.0" min="0.01" max="50.0"/>
+</VSP_PART_SCRIPT>
