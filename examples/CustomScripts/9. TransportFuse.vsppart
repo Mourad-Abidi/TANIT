@@ -1,0 +1,10 @@
+// OpenVSP Custom Component Script: TransportFuse
+// Transport-fuselage tangent angles and strengths
+<VSP_PART_SCRIPT>
+  <Name>TransportFuse</Name>
+  <Parameter name="NoseTangentAngle" type="double" default="25.0" min="0.0" max="90.0"/>
+  <Parameter name="NoseStrength" type="double" default="1.2" min="0.1" max="5.0"/>
+  <Parameter name="TailTangentAngle" type="double" default="-15.0" min="-90.0" max="0.0"/>
+  <Parameter name="TailStrength" type="double" default="1.0" min="0.1" max="5.0"/>
+  <Parameter name="CabinLength" type="double" default="35.0" min="1.0" max="200.0"/>
+</VSP_PART_SCRIPT>

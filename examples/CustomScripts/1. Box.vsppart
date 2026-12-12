@@ -1,0 +1,8 @@
+// OpenVSP Custom Component Script: Box
+// Exposes script-defined parameters, Sub, XForm, Mass
+<VSP_PART_SCRIPT>
+  <Name>Box</Name>
+  <Parameter name="Length" type="double" default="10.0" min="0.1" max="500.0"/>
+  <Parameter name="Width" type="double" default="5.0" min="0.1" max="500.0"/>
+  <Parameter name="Height" type="double" default="5.0" min="0.1" max="500.0"/>
+</VSP_PART_SCRIPT>

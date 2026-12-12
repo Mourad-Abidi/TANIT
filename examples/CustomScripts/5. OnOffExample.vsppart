@@ -1,0 +1,7 @@
+// OpenVSP Custom Component Script: OnOffExample
+// Exposes script-defined parameters, Sub, XForm, Mass
+<VSP_PART_SCRIPT>
+  <Name>OnOffExample</Name>
+  <Parameter name="ActiveToggle" type="bool" default="true"/>
+  <Parameter name="Mode" type="int" default="1" min="0" max="5"/>
+</VSP_PART_SCRIPT>

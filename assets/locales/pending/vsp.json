@@ -1,0 +1,9 @@
+{
+  "en": {
+    "ADD": "ADD",
+    "FUSELAGE": "FUSELAGE",
+    "VSP": "VSP",
+    "cmd.vsp.add": "Add VSP Component",
+    "cmd.vsp.fuselage": "Fuselage"
+  }
+}

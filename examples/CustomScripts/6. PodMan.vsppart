@@ -1,0 +1,9 @@
+// OpenVSP Custom Component Script: PodMan
+// Multiple pod components and placement parameters
+<VSP_PART_SCRIPT>
+  <Name>PodMan</Name>
+  <Parameter name="NumPods" type="int" default="2" min="1" max="10"/>
+  <Parameter name="PodLength" type="double" default="15.0" min="1.0" max="200.0"/>
+  <Parameter name="PodRadius" type="double" default="2.0" min="0.1" max="50.0"/>
+  <Parameter name="LateralOffset" type="double" default="8.0" min="0.0" max="100.0"/>
+</VSP_PART_SCRIPT>
