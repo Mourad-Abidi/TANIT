@@ -55,6 +55,8 @@ pub struct HomeState {
     pub open: bool,
     /// Recent design paths, newest first (kept in the preferences).
     pub recent: Vec<String>,
+    /// Text entered in the start-page recent-document search.
+    pub recent_search: String,
     pub opened_at: std::collections::BTreeMap<String, u64>,
     /// Designs the user removed from the list. Kept in the preferences so a host that rebuilds
     /// the recent list from its stored designs (the web build, see `sync_recents`) does not add
@@ -138,6 +140,10 @@ impl HomeState {
         self.section = Section::Start;
         // Returning from another document cancels an earlier, unfinished sample selection.
         self.wanted = None;
+    }
+
+    pub fn showing_start(&self) -> bool {
+        self.section == Section::Start
     }
 
     /// Put a design at the top of the recent list.
@@ -766,12 +772,10 @@ enum FileAction {
     Back,
     Section(Section),
     New(&'static str),
-    /// A Linked design's part, assembly or drawing file (`new_linked`), after MisterMakerNL's #26746.
+    /// A Linked design's part or assembly file (`new_linked`).
     NewPart,
     NewAssembly,
-    NewDrawingFile,
     Open,
-    Import,
     Save,
     SaveAs,
     Export(&'static str),
@@ -940,7 +944,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
         ("home:settings", tr!(app, "home.settings").into(), format!("{primary},"), None, true, FileAction::Settings),
         ("home:shortcuts", tr!(app, "home.shortcuts").into(), String::new(), None, true, FileAction::Shortcuts),
         ("home:crashes", tr!(app, "home.crashes").into(), String::new(), None, true, FileAction::Crashes),
-        ("home:about", app.tr_label("About SolidCraft").into(), String::new(), None, true, FileAction::About),
+        ("home:about", app.tr_label("About TANIT").into(), String::new(), None, true, FileAction::About),
     ];
     let mut rail = Vec::with_capacity(nav.len() + 2 + crate::links::LINKS.len() + 1);
     for (index, (id, label, shortcut, section, enabled, chosen)) in nav.into_iter().enumerate() {
@@ -995,25 +999,10 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
             close: Some((tr!(app, "home.recovery_hide").into(), FileAction::HideRecoveryBanner)),
         }
     });
-    let shortcut = if cfg!(target_os = "macos") { "⌘O" } else { "Ctrl+O" };
-    let open_hint = tr!("home.open_hint", shortcut = shortcut);
     let tiles = [
-        // A Unified design: everything in one .sc, as ever, first.
-        ("home:new_mm", "new", tr!(app, "home.new_mm"), start_page::Label::from(tr!(app, "home.new_unified_hint")), true, FileAction::New("mm")),
-        ("home:new_inches", "new", tr!(app, "home.new_inches"), tr!(app, "home.new_unified_inches_hint").into(), false, FileAction::New("in")),
-        // A Linked design: parts, assemblies and drawings in files of their own that link.
-        ("home:new_part", "box", tr!(app, "home.new_part"), tr!(app, "home.new_part_hint").into(), false, FileAction::NewPart),
+        ("home:new_part", "box", tr!(app, "home.new_part"), tr!(app, "home.new_part_hint").into(), true, FileAction::NewPart),
         ("home:new_assembly", "component", tr!(app, "home.new_assembly"), tr!(app, "home.new_assembly_hint").into(), false, FileAction::NewAssembly),
-        (
-            "home:new_drawing_file",
-            "drawing_base_view",
-            tr!(app, "home.new_drawing_file"),
-            tr!(app, "home.new_drawing_file_hint").into(),
-            false,
-            FileAction::NewDrawingFile,
-        ),
-        ("home:open_tile", "open", tr!(app, "home.open"), open_hint.into(), false, FileAction::Open),
-        ("home:import", "import", tr!(app, "home.import"), tr!(app, "home.import_hint").into(), false, FileAction::Import),
+        ("home:open_tile", "open", tr!(app, "home.tanit_drop_file"), tr!(app, "home.tanit_drop_hint").into(), false, FileAction::Open),
     ]
     .into_iter()
     .map(|(id, icon, title, hint, primary, chosen)| start_page::Tile {
@@ -1025,7 +1014,22 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         chosen,
     })
     .collect();
-    let recent = app.home.recent.iter().enumerate().map(|(index, path)| recent_entry(app, index, path)).collect();
+    let query = app.home.recent_search.trim().to_lowercase();
+    let recent = app
+        .home
+        .recent
+        .iter()
+        .enumerate()
+        .filter(|(_, path)| query.is_empty() || path.to_lowercase().contains(&query))
+        .map(|(index, path)| recent_entry(app, index, path))
+        .collect();
+    let supported_formats = solidcraft_engine::io::formats::open_extensions(true);
+    let file_formats = ["step", "stp", "iges", "stl", "kicad_pcb", "dxf"]
+        .into_iter()
+        .filter(|extension| supported_formats.contains(extension))
+        .map(|extension| format!(".{extension}").into())
+        .collect();
+    let more_formats_label = if supported_formats.len() > 6 { tr!(app, "home.tanit_more_formats").into() } else { String::new().into() };
     let samples = solidcraft_engine::sample::samples()
         .iter()
         .enumerate()
@@ -1039,13 +1043,40 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         .collect();
     start_page::Start {
         banner,
-        actions_title: app.tr_label("New").into(),
+        full_width_landing: true,
+        hero_title: tr!(app, "home.tanit_hero_title").into(),
+        hero_lede: tr!(app, "home.tanit_hero_lede").into(),
+        open_file_title: tr!(app, "home.tanit_open_file").into(),
+        file_formats,
+        more_formats_label,
+        actions_title: tr!(app, "home.tanit_start_new").into(),
+        actions_hint: tr!(app, "home.tanit_actions_hint").into(),
+        mechanical_title: tr!(app, "home.tanit_mechanical").into(),
+        mechanical_description: tr!(app, "home.tanit_mechanical_description").into(),
+        electronics_title: tr!(app, "home.tanit_electronics").into(),
+        electronics_description: tr!(app, "home.tanit_electronics_description").into(),
+        simulation_title: tr!(app, "ui.simulation").into(),
+        simulation_description: tr!(app, "home.tanit_simulation_description").into(),
+        planned_label: tr!(app, "ui.workspace_planned").into(),
+        data_title: tr!(app, "home.tanit_data").into(),
+        data_description: tr!(app, "home.tanit_data_description").into(),
+        version_control_title: tr!(app, "home.tanit_version_control").into(),
+        version_control_description: tr!(app, "home.tanit_version_control_description").into(),
+        more_actions_title: tr!(app, "home.tanit_more_actions").into(),
         actions: start_page::Tiles { grid: "home_new", tiles },
         recent_title: tr!(app, "home.recent").into(),
-        recent_empty: tr!(app, "home.recent_empty").into(),
+        recent_empty: if query.is_empty() { tr!(app, "home.recent_empty").into() } else { tr!(app, "home.tanit_no_search_matches").into() },
         recent,
         samples_title: tr!(app, "home.samples").into(),
         samples,
+        feed_release_label: tr!(app, "home.tanit_latest_release").into(),
+        feed_contributors_label: tr!(app, "home.tanit_contributors").into(),
+        feed_release_action: tr!(app, "home.tanit_view_releases").into(),
+        feed_contributors_action: tr!(app, "home.tanit_pull_requests").into(),
+        feed_release_detail: tr!(app, "home.tanit_release_detail").into(),
+        feed_contributors_detail: tr!(app, "home.tanit_contributors_detail").into(),
+        feed_release_url: "https://github.com/Tanit-Engineering/TANIT/releases".into(),
+        feed_contributors_url: "https://github.com/Tanit-Engineering/TANIT/pulls".into(),
     }
 }
 
@@ -1244,6 +1275,10 @@ fn export_tiles(app: &SolveApp) -> start_page::Tiles<'_, FileAction> {
     start_page::Tiles { grid: "home_exports", tiles }
 }
 
+pub(crate) fn start_new(app: &mut SolveApp, ctx: &egui::Context) {
+    dispatch(app, ctx, FileAction::New("preferred"));
+}
+
 fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
     match action {
         FileAction::Back => app.home.open = false,
@@ -1264,16 +1299,9 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
         }
         FileAction::NewPart => crate::new_linked::new_part(app),
         FileAction::NewAssembly => crate::new_linked::new_assembly(app),
-        FileAction::NewDrawingFile => crate::new_linked::new_drawing_file(app),
         FileAction::Open => app.pick_open(|app, path| {
             if let Some(path) = path {
                 app.open_chosen_file(&path);
-            }
-        }),
-        // Every foreign file Import takes, from the format registry (#7328).
-        FileAction::Import => app.pick_open_for(&solidcraft_engine::io::formats::import_extensions(true), |app, path| {
-            if let Some(path) = path {
-                app.open_path_async(&path);
             }
         }),
         FileAction::Save => {

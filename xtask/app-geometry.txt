@@ -2253,13 +2253,6 @@ crates/ui-egui/src/canvas.rs:to_segment distance=1,dot=1
 crates/ui-egui/src/configurations_ui.rs:column_menu triangles=1
 crates/ui-egui/src/context_menu.rs:tangent_chain tangent_chain=1
 crates/ui-egui/src/control_click.rs:ControlClick::remap distance=1
-crates/ui-egui/src/cube_gizmo.rs:build_cube_mesh components=10,sqrt=2
-crates/ui-egui/src/cube_gizmo.rs:draw_compass_ring distance=1
-crates/ui-egui/src/cube_gizmo.rs:in_poly components=6
-crates/ui-egui/src/cube_gizmo.rs:project dot=3
-crates/ui-egui/src/cube_gizmo.rs:shade dot=1
-crates/ui-egui/src/cube_gizmo.rs:show atan2=1,components=9,dot=4,sqrt=1
-crates/ui-egui/src/cube_gizmo.rs:signed_area components=3
 crates/ui-egui/src/dialogs.rs:Dialog::extrude_target dot=1
 crates/ui-egui/src/dialogs.rs:FaceSnap::new dot=1,triangles=2
 crates/ui-egui/src/dialogs.rs:axis_of cross=1,dot=1,normalized=2

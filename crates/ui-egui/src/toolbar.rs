@@ -61,6 +61,7 @@ pub(crate) fn panel_shown(app: &SolveApp, tab: &str, panel: &str) -> bool {
 
 pub use crate::ribbon::TAB_ROW_HEIGHT;
 pub const RIBBON_HEIGHT: f32 = TAB_ROW_HEIGHT + GROUP_HEIGHT + 1.0;
+#[allow(dead_code)]
 pub(crate) const WORKSPACE_WIDTH: f32 = 104.0;
 
 /// The same height drives shell reservations and ribbon painting in either layout.
@@ -266,7 +267,8 @@ const APP_BAR_HANDLES: app_bar::Handles<'static> = app_bar::Handles {
 pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
     let preview_layout = crate::app_bar_custom::preview(app, ui.ctx());
     let customizing = app.toolbar_custom.app_bar_customizing;
-    let bar_height = crate::app_bar::height(customizing);
+    let start_landing = app.home.open && app.home.showing_start();
+    let bar_height = if start_landing && !customizing { 72.0 } else { crate::app_bar::height(customizing) };
     crate::plugin_slots::set_context(app, ui.ctx());
     crate::plugin_slots::refresh(app);
     let t = Tokens::get();
@@ -284,6 +286,11 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             hide_caption_buttons: !app.preferences.show_window_controls,
         };
         let action = chrome.show(ui, r, |ui, content| {
+            if start_landing {
+                let inset = r.shrink2(vec2(10.0, 7.0));
+                ui.painter().rect_filled(inset, t.radius_xl, t.file_surface);
+                ui.painter().rect_stroke(inset, t.radius_xl, Stroke::new(1.0, t.file_border), egui::StrokeKind::Inside);
+            }
             // While a file loads the design waits: no menus or commands from the bar.
             let idle = !app.file_load_holds();
             // Save, Undo and Redo use the same actions as the File menu and shortcuts.
@@ -306,21 +313,26 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                 app.toolbar_custom.quick_access.iter().filter(|id| solidcraft_engine::find_command(id).is_some()).map(String::as_str).collect();
             let action = |id, icon, tip, enabled, wide_only| app_bar::BarButton { id, icon, tip, enabled, narrow: true, wide_only };
             let palette_shortcut = crate::keymap::display_for(app, "ui.palette");
+            let start_new_tip = tr!(app, "home.new_mm");
             // Narrow windows retain Save; Undo and Redo remain available from their shortcuts and menus.
             let bar = app_bar::AppBar {
-                items: Some(&preview_layout),
+                items: (!start_landing).then_some(&preview_layout),
                 quick_ids: &quick_ids,
                 mark: &|painter, at| solidcraft_look::glyphs::brand_mark(painter, at),
-                name: "SolidCraft",
+                name: "TANIT",
                 leading: crate::parts_library::available(app).then_some(vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT)),
                 home: app_bar::BarButton { id: "home", icon: "home", tip: tr!(app, "ui.start_page"), enabled: idle, narrow: false, wide_only: false },
                 file: tr!(app, "ui.file"),
                 file_open,
-                actions: vec![
-                    action("save", "save", &save_tip, shown, false),
-                    action("undo", "undo", &undo_tip, shown, true),
-                    action("redo", "redo", &redo_tip, shown, true),
-                ],
+                actions: if start_landing {
+                    vec![action("start_new", "new", &start_new_tip, idle, false)]
+                } else {
+                    vec![
+                        action("save", "save", &save_tip, shown, false),
+                        action("undo", "undo", &undo_tip, shown, true),
+                        action("redo", "redo", &redo_tip, shown, true),
+                    ]
+                },
                 quick: quick_ids.len(),
                 help: app_bar::BarButton { id: "help", icon: "help", tip: tr!(app, "ui.help"), enabled: true, narrow: false, wide_only: false },
                 settings: app_bar::BarButton { id: "settings", icon: "settings", tip: &prefs_tip, enabled: true, narrow: false, wide_only: false },
@@ -337,10 +349,10 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                     .into_iter()
                     .map(|p| app_bar::Pill { hide_tip: tr!(app, "app_bar.hide_tip"), ink: t.app_bar_text, ..p })
                     .collect(),
-                search: search_in_header(app) && design_shown(app),
+                search: search_in_header(app) && design_shown(app) && !start_landing,
                 search_shortcut: palette_shortcut.as_deref(),
-                assistant: crate::agent_chat::app_bar_button_shown(app),
-                version: (app.header.version == VersionPlace::Header).then_some(app_bar::Version { text: &version, url: &url }),
+                assistant: crate::agent_chat::app_bar_button_shown(app) && !start_landing,
+                version: (!start_landing && app.header.version == VersionPlace::Header).then_some(app_bar::Version { text: &version, url: &url }),
                 handles: APP_BAR_HANDLES,
             };
             let measure = |text: &str| app_bar::chip_width(ui.ctx(), Some(text));
@@ -402,6 +414,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                     }
                     app_bar::BarAction::Button { id } => match id.as_str() {
                         "save" => save(app),
+                        "start_new" => crate::home::start_new(app, &ui.ctx().clone()),
                         "undo" => FileAction::Undo.run(app),
                         "redo" => FileAction::Redo.run(app),
                         "settings" => crate::prefs::open_at(app, 0),
@@ -481,21 +494,25 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             // part's edge, so it keeps a pill's gap.
             let switch_right = tabs_end - 6.0;
             let span = Rect::from_min_max(pos2(out.tabs_start.min(switch_right), out.offer.min.y), pos2(switch_right, out.offer.max.y));
-            let creative = if design_shown(app) { crate::creative_mode::bar_switch(app, ui, span) } else { None };
+            let creative = if design_shown(app) && !start_landing { crate::creative_mode::bar_switch(app, ui, span) } else { None };
             let tabs_end = creative.map_or(tabs_end, |c| tabs_end.min(c.left() - 8.0));
             // Narrow title bars can fit only part of the tab strip. Its hit regions must not
             // extend into the persistent report and window controls.
             let tabs_rect = Rect::from_min_max(pos2(out.tabs_start.min(tabs_end), r.top()), pos2(tabs_end, r.bottom()));
-            let mut tabs_ui = ui.new_child(egui::UiBuilder::new().max_rect(tabs_rect));
-            tabs_ui.set_clip_rect(tabs_rect.intersect(ui.clip_rect()));
-            app_bar::paint_motion(&mut tabs_ui, "tabs", tabs_rect, |ui| {
-                ui.add_enabled_ui(!customizing, |ui| {
-                    if customizing {
-                        ui.set_opacity(0.55);
-                    }
-                    crate::documents::tabs(app, ui, r, out.tabs_start, tabs_end);
+            if start_landing {
+                start_recent_search(app, ui, tabs_rect);
+            } else {
+                let mut tabs_ui = ui.new_child(egui::UiBuilder::new().max_rect(tabs_rect));
+                tabs_ui.set_clip_rect(tabs_rect.intersect(ui.clip_rect()));
+                app_bar::paint_motion(&mut tabs_ui, "tabs", tabs_rect, |ui| {
+                    ui.add_enabled_ui(!customizing, |ui| {
+                        if customizing {
+                            ui.set_opacity(0.55);
+                        }
+                        crate::documents::tabs(app, ui, r, out.tabs_start, tabs_end);
+                    });
                 });
-            });
+            }
             if let Some(at) = out.assistant {
                 assistant_button(app, ui, at);
             }
@@ -508,7 +525,9 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
         if customizing && let Some(captions) = chrome.layout(r).captions {
             ui.painter().rect_filled(captions, 0, t.app_bar.gamma_multiply(0.45));
         }
-        ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, t.border));
+        if !start_landing {
+            ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, t.border));
+        }
         if ui.input(|i| i.pointer.secondary_clicked())
             && let Some(at) = ui.input(|i| i.pointer.interact_pos())
             && ui.rect_contains_pointer(r)
@@ -550,6 +569,28 @@ fn draw_bar_offers(app: &mut SolveApp, ui: &mut egui::Ui, out: &app_bar::BarOut)
         Some(rect)
     });
     (update, badge)
+}
+
+fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
+    let t = Tokens::get();
+    let search_hint = format!("⌕  {}", tr!(app, "home.tanit_search_recent"));
+    let width = (tabs.width() * 0.55).clamp(280.0, 480.0).min(tabs.width());
+    if width < 180.0 {
+        return;
+    }
+    let rect = Rect::from_center_size(tabs.center(), vec2(width, 34.0));
+    let mut search = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    search.set_clip_rect(rect.intersect(ui.clip_rect()));
+    search.visuals_mut().widgets.inactive.bg_fill = t.field;
+    search.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, t.border);
+    search.visuals_mut().widgets.hovered.bg_fill = t.field;
+    search.visuals_mut().widgets.hovered.bg_stroke = Stroke::new(1.0, t.accent);
+    search.visuals_mut().widgets.active.bg_fill = t.field;
+    search.visuals_mut().widgets.active.bg_stroke = Stroke::new(1.0, t.accent);
+    search.add_sized(
+        rect.size(),
+        egui::TextEdit::singleline(&mut app.home.recent_search).hint_text(search_hint).margin(egui::Margin::symmetric(12, 6)),
+    );
 }
 
 /// Closed bar search shares item displacement; an open/closing command sheet stays anchored.
@@ -1571,11 +1612,17 @@ fn ribbon_tabs(app: &mut SolveApp, ui: &mut egui::Ui, row: Rect) -> Option<bool>
     clicked
 }
 
+pub(crate) fn current_workspace_width(app: &SolveApp) -> f32 {
+    let name = current_workspace_label(app);
+    (name.chars().count() as f32 * 8.5 + 32.0).max(72.0)
+}
+
 pub(crate) fn shell_cards(app: &SolveApp, available: Rect) -> crate::ui_kit::Cards {
     if crate::render_workspace::active(app) {
         crate::ui_kit::StageBar::cards(available, app.ui.layout)
     } else {
-        crate::ui_kit::Cards::new(available, app.ui.layout, reserved_height(app), WORKSPACE_WIDTH)
+        let ws_w = current_workspace_width(app);
+        crate::ui_kit::Cards::new(available, app.ui.layout, reserved_height(app), ws_w)
     }
 }
 
@@ -1635,11 +1682,8 @@ pub(crate) fn pop_out_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, content: Rec
     let top = reveal_top.unwrap_or(content.top());
     let slide = (height + 2.0 * margin) * (1.0 - fraction);
     let available = Rect::from_min_max(egui::pos2(content.left(), top - slide), content.right_bottom());
-    let cards = if render {
-        crate::ui_kit::StageBar::cards(available, layout)
-    } else {
-        crate::ui_kit::Cards::new(available, layout, height, WORKSPACE_WIDTH)
-    };
+    let ws_w = current_workspace_width(app);
+    let cards = if render { crate::ui_kit::StageBar::cards(available, layout) } else { crate::ui_kit::Cards::new(available, layout, height, ws_w) };
     let r = if floating || render {
         Rect::from_min_max(cards.workspace.min, cards.ribbon.max)
     } else {
@@ -1666,9 +1710,7 @@ pub(crate) fn pop_out_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, content: Rec
         }
         ribbon_contents(app, ui, RibbonShape { floating, cards, r, ws, folded: false });
         if floating {
-            for card in [cards.workspace, cards.ribbon] {
-                Container::paint_inset(ui.painter(), frame.widget_rect(card), frame);
-            }
+            Container::paint_inset(ui.painter(), frame.widget_rect(cards.ribbon), frame);
         }
     });
     app.shell.cards = previous_cards;
@@ -1695,22 +1737,14 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
     let frame = host.edge_frame(fill);
     let mut tab_click = None;
     let chrome = host.show_edge(ui, ribbon.exact_size(height).show_separator_line(false), frame, |ui| {
+        let cards = shell_cards(app, ui.max_rect());
         let r = if use_card_bounds { Rect::from_min_max(cards.workspace.min, cards.ribbon.max) } else { frame.outer_rect(ui.max_rect()) };
-        let ws = if use_card_bounds {
-            cards.workspace
-        } else {
-            let name = current_workspace_label(app);
-            let font = crate::ui_kit::type_face::semibold(14.0);
-            let name_w = ui.painter().layout_no_wrap(format!("{name}  \u{2304}"), font, t.text).size().x;
-            Rect::from_min_size(pos2(r.left() + 10.0, r.top()), vec2((name_w + 32.0).max(96.0), ROW2_HEIGHT))
-        };
+        let ws = cards.workspace;
         tab_click = ribbon_contents(app, ui, RibbonShape { floating, cards, r, ws, folded });
     });
     if floating {
         let frame = host.frame(ui.ctx(), t.toolbar, crate::frame::Side::Left);
-        for card in [cards.workspace, cards.ribbon] {
-            Container::paint_inset(ui.painter(), frame.widget_rect(card), frame);
-        }
+        Container::paint_inset(ui.painter(), frame.widget_rect(cards.ribbon), frame);
     } else {
         Container::paint_inset(ui.painter(), chrome.response.rect - frame.outer_margin, frame);
     }
@@ -1740,20 +1774,14 @@ fn open_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect, folded: R
     let layout = app.ui.layout;
     let floating = Container::for_layout(layout, Surface::Panel).floating();
     let full = ribbon_height(app.preferences.ribbon_labels);
-    let cards = crate::ui_kit::Cards::new(available, layout, full, WORKSPACE_WIDTH);
+    let ws_w = current_workspace_width(app);
+    let cards = crate::ui_kit::Cards::new(available, layout, full, ws_w);
     let r = if floating {
         Rect::from_min_max(cards.workspace.min, cards.ribbon.max)
     } else {
         Rect::from_min_size(folded.min, vec2(folded.width(), full))
     };
-    let ws = if floating {
-        cards.workspace
-    } else {
-        let name = current_workspace_label(app);
-        let font = crate::ui_kit::type_face::semibold(14.0);
-        let name_w = ui.painter().layout_no_wrap(format!("{name}  \u{2304}"), font, t.text).size().x;
-        Rect::from_min_size(pos2(r.left() + 10.0, r.top()), vec2((name_w + 32.0).max(96.0), ROW2_HEIGHT))
-    };
+    let ws = cards.workspace;
     let host = Container::for_layout(layout, Surface::Chrome);
     let mut tab_click = None;
     host.area(egui::Id::unique("sc_ribbon_open")).fixed_pos(r.min).show(ui.ctx(), |ui| {
@@ -1769,9 +1797,7 @@ fn open_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect, folded: R
         }
         if floating {
             let frame = host.frame(ui.ctx(), t.toolbar, crate::frame::Side::Left);
-            for card in [cards.workspace, cards.ribbon] {
-                Container::paint_inset(ui.painter(), frame.widget_rect(card), frame);
-            }
+            Container::paint_inset(ui.painter(), frame.widget_rect(cards.ribbon), frame);
         }
     });
     crate::scenario::publish_rect("ribbon:open", r);
@@ -2244,29 +2270,19 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
     let group_height = if labels { GROUP_HEIGHT } else { ICON_GROUP_HEIGHT };
     let RibbonShape { floating, cards, r, ws, folded } = shape;
     {
-        let tab_left = if floating { cards.ribbon.left() } else { ws.right() + 6.0 };
+        let tab_left = ws.right() + 6.0;
         let ribbon_left = if floating { cards.ribbon.left() } else { r.left() };
         if floating {
-            for card in [ws, cards.ribbon] {
-                let fill =
-                    if crate::render_workspace::active(app) && card == ws { solidcraft_theme::TabAccent::current(ui.ctx()).soft } else { t.toolbar };
-                let frame = host.frame(ui.ctx(), fill, crate::frame::Side::Left);
-                host.paint_background(ui.painter(), frame, card);
-                // Blank card space owns clicks as well as its buttons.
-                ui.interact(card, ui.scope_id().with(("shell_card", card.left().to_bits())), Sense::click_and_drag());
-            }
+            let fill = if crate::render_workspace::active(app) { solidcraft_theme::TabAccent::current(ui.ctx()).soft } else { t.toolbar };
+            let frame = host.frame(ui.ctx(), fill, crate::frame::Side::Left);
+            host.paint_background(ui.painter(), frame, cards.ribbon);
             if !crate::render_workspace::active(app) {
                 crate::scenario::publish_rect("ribbon:card", cards.ribbon);
             }
         }
-        app.shell.cards = vec![ws, Rect::from_min_max(pos2(ribbon_left, r.top()), r.max)];
+        app.shell.cards = vec![cards.ribbon];
         if crate::render_workspace::active(app) {
             ui.set_clip_rect(ui.clip_rect().intersect(r));
-        }
-        let painter = ui.painter().clone();
-        let bg = ui.interact(if floating { cards.ribbon } else { r }, ui.scope_id().with("toolbar_bg"), Sense::click());
-        if bg.secondary_clicked() {
-            crate::context_menu::open_for(app, bg.interact_pointer_pos().unwrap_or(r.left_bottom()), crate::context_menu::Target::Toolbar);
         }
         let render = crate::render_workspace::active(app);
         let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
@@ -2303,11 +2319,20 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             handle_target: "ribbon:workspace",
         };
         let click = app_bar::switcher(ui, &switcher, ws);
-        if click.picked {
-            crate::context_menu::toggle_for(app, ws, ws.left_bottom(), crate::context_menu::Target::Workspace);
+        let button_rect = Rect::from_min_size(pos2(ws.left() + 4.0, ws.top() + 3.0), vec2((ws.width() - 8.0).max(40.0), (38.0_f32).min(ws.height())));
+        let frame_nr = ui.ctx().cumulative_frame_nr();
+        let already_handled = ui.ctx().data(|d| d.get_temp::<u64>(egui::Id::unique("sc_ws_clicked")).is_some_and(|f| f == frame_nr));
+        if click.picked && !already_handled {
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("sc_ws_clicked"), frame_nr));
+            crate::context_menu::toggle_for(app, button_rect, button_rect.left_bottom(), crate::context_menu::Target::Workspace);
         }
         if let Some(at) = click.options {
             crate::context_menu::open_for(app, at, crate::context_menu::Target::WorkspaceOptions);
+        }
+        let painter = ui.painter().clone();
+        let bg = ui.interact(if floating { cards.ribbon } else { r }, ui.scope_id().with("toolbar_bg"), Sense::hover());
+        if bg.hovered() && ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Secondary)) {
+            crate::context_menu::open_for(app, bg.interact_pointer_pos().unwrap_or(r.left_bottom()), crate::context_menu::Target::Toolbar);
         }
         crate::scenario::publish_rect("toolbar", r);
         if crate::plugin_workspaces::active_id(app).is_some() {
@@ -2575,7 +2600,7 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             // A hovered search result in this drop-down opens it on its row, under the search sheet.
             let previewed = g.previewed && !open;
             if open || previewed {
-                let items = data.menu_items(app, &tab, collapsed || trimmed, &on_ribbon);
+                let items = data.menu_items(app, &tab, open || collapsed || trimmed, &on_ribbon);
                 if let Some(revealed) = reveal.as_ref().filter(|revealed| revealed.preview) {
                     ui_kit::Menu::reveal(ui.ctx(), popup_id, &items, revealed.id);
                 }

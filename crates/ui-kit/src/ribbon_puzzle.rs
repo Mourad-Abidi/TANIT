@@ -117,7 +117,7 @@ pub fn plan_group(tab_name: &str, group: &GroupSpec, pz_group_no: &mut usize) ->
     let by = |n: &str| group.items.iter().find(|i| i.name == n).cloned();
     let mut shown: HashSet<String> = HashSet::new();
 
-    let is_sketch_constrain = tab_name == "Sketch" && group.name == "Constrain";
+    let is_sketch_constrain = tab_name.eq_ignore_ascii_case("Sketch") && group.name.eq_ignore_ascii_case("Constrain");
 
     let (cols, sel_item) = if is_sketch_constrain {
         let xl_names = ["Coincident", "Sketch Dimension", "Equal"];
@@ -237,7 +237,7 @@ pub fn plan_group(tab_name: &str, group: &GroupSpec, pz_group_no: &mut usize) ->
         }
 
         if h == 1 && lc.is_empty() && !rc.is_empty() {
-            if *pz_group_no % 2 != 0 {
+            if !(*pz_group_no).is_multiple_of(2) {
                 columns.reverse();
             }
             *pz_group_no += 1;

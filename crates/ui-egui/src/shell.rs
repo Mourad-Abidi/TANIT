@@ -268,6 +268,7 @@ pub(crate) fn panel_top(app: &SolveApp, viewport: Rect, bottom: f32, side: crate
 }
 
 /// A shared "fab column" anchor in shell.rs for the collapsed history button (and stage 4 status button).
+#[allow(dead_code)]
 pub(crate) fn fab_column_anchor(viewport: Rect, bottom_offset: f32) -> egui::Pos2 {
     pos2(viewport.right() - 8.0, viewport.bottom() - bottom_offset)
 }

@@ -1,6 +1,6 @@
 mod command_catalog;
 pub(crate) mod command_search;
-mod status_line;
+pub(crate) mod status_line;
 
 use crate::SolveApp;
 use crate::ui_intent::Runtime;

@@ -64,6 +64,6 @@ mod tests {
         assert_eq!(alpha(0, 0), 0);
         assert!(alpha(64, 24) > 0, "the round head is present");
         assert!(alpha(64, 80) > 0, "the triangular body is present");
-        assert_eq!(rows.iter().filter(|pixel| pixel[3] == 255 && pixel[1] > pixel[0]).count() > 0, true);
+        assert!(rows.iter().any(|pixel| pixel[3] == 255 && pixel[1] > pixel[0]));
     }
 }

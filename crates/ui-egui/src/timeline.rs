@@ -1885,6 +1885,16 @@ pub(crate) fn find_in_browser(app: &mut SolveApp, ids: &[u64]) {
     }
 }
 
+pub(crate) fn collapsed_fab_rect(viewport: egui::Rect, stack_index: usize) -> egui::Rect {
+    let size = 28.0;
+    let right_margin = 8.0;
+    let bottom_base = 8.0;
+    let spacing = 32.0;
+    let x = viewport.right() - right_margin - size;
+    let y = viewport.bottom() - bottom_base - size - (stack_index as f32 * spacing);
+    egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(size, size))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -5454,14 +5464,4 @@ mod tests {
             }
         }
     }
-}
-
-pub(crate) fn collapsed_fab_rect(viewport: egui::Rect, stack_index: usize) -> egui::Rect {
-    let size = 28.0;
-    let right_margin = 8.0;
-    let bottom_base = 8.0;
-    let spacing = 32.0;
-    let x = viewport.right() - right_margin - size;
-    let y = viewport.bottom() - bottom_base - size - (stack_index as f32 * spacing);
-    egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(size, size))
 }

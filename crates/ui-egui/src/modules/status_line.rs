@@ -3,7 +3,7 @@ use crate::context_menu::Target;
 use crate::status_bar::{self, SketchState};
 use crate::ui_intent::*;
 
-pub(super) struct StatusLine {
+pub(crate) struct StatusLine {
     id: ModuleId,
     units: NodeId,
     navigation: NodeId,
@@ -12,7 +12,7 @@ pub(super) struct StatusLine {
 }
 
 impl StatusLine {
-    pub(super) fn new() -> Result<Self, IdError> {
+    pub(crate) fn new() -> Result<Self, IdError> {
         let id = ModuleId::new("status")?;
         let root = id.as_node_id();
         Ok(Self {

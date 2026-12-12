@@ -6,15 +6,16 @@
 //! RIGHT: System load ring meters (RAM, CPU, GPU), AI button, Report button, Navigation preset (`status:navigation`), Units (`status:units`), active workspace name, collapse chevron.
 //! COLLAPSED: 28x28 floating icon button at bottom-right stacked with the history FAB.
 
+#![allow(dead_code)]
+
 use crate::SolveApp;
 use crate::context_menu::Target;
-use crate::status_sampler::{MeterSmoother, SystemSample, ring_dash_offset, threshold_tint};
-use crate::ui_intent::{Arg, MessageId, Text};
-use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use crate::status_sampler::{MeterSmoother, SystemSample};
+use crate::ui_intent::{Arg, MessageId, Module, Text};
+use egui::{Color32, Rect, Sense, Stroke, StrokeKind, vec2};
 use solidcraft_theme::Tokens;
-use solidcraft_ui_kit::BackingTooltipExt as _;
 use std::sync::Mutex;
-use web_time::{Duration, Instant};
+use web_time::Instant;
 
 /// The bar's height (logical pixels).
 pub(crate) const HEIGHT: f32 = crate::ui_kit::present::status_line::HEIGHT;
@@ -188,16 +189,19 @@ fn show_collapsed(app: &mut SolveApp, ui: &mut egui::Ui) {
 }
 
 fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
-    let mut line = crate::modules::status_line::StatusLine::new().unwrap_or_else(|_| panic!("status line"));
-    let described = line.describe(app);
-    let described = solidcraft_ui_intent::Described { root: described, instance: line.instance() };
-    let sink = solidcraft_ui_intent::IntentSink::new(Box::new(move |intent| line.handle(app, intent)));
-    solidcraft_ui_kit::intent::roles::status_line::show(ui, &described, &sink, &|_, text| Some(app.tr_by_id(&text)));
+    let Ok(line) = crate::modules::status_line::StatusLine::new() else {
+        return;
+    };
+    let root = line.describe(app);
+    let described = solidcraft_ui_intent::Described { module: line.id().clone(), role: line.role(), instance: line.instance(), root };
+    let sink = app.ui_runtime.post();
+    solidcraft_ui_kit::status_line::show(ui, &described, &sink, &|_, text| Some(app.tr_by_id(text).to_string()));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::status_sampler::{ring_dash_offset, threshold_tint};
 
     #[test]
     fn ring_maths_dash_offset_test() {
@@ -245,7 +249,7 @@ mod tests {
 
     #[test]
     fn collapsed_fab_rect_test() {
-        let viewport = Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 600.0));
+        let viewport = Rect::from_min_size(egui::pos2(0.0, 0.0), vec2(1000.0, 600.0));
         let fab0 = crate::timeline::collapsed_fab_rect(viewport, 0);
         let fab1 = crate::timeline::collapsed_fab_rect(viewport, 1);
         assert_eq!(fab0.width(), 28.0);

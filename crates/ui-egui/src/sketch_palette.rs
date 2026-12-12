@@ -856,8 +856,22 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
         section_alias("sketch_palette:options_fold", more);
     };
     let mut draw_footer = |ui: &mut egui::Ui| {
-        // A detected pen gets a way out of the tool without a keyboard. Mouse-only sessions
-        // keep the existing Finish Sketch footer; the ribbon always keeps Finish Sketch.
+        // Row 1: Look At and Slice
+        let (at, slice) = crate::ui_kit::button_pair(
+            ui,
+            "sketch_palette",
+            [false, opts.slice],
+            [
+                crate::ui_kit::PairButton { key: "look_at", label: tr!("ui.look_at"), icon: Some("lookat") },
+                crate::ui_kit::PairButton { key: "slice", label: "Slice", icon: None },
+            ],
+        );
+        look = at;
+        slice_changed = slice;
+
+        ui.add_space(Tokens::get().space_4);
+
+        // Row 2: Cancel Sketch (ghost) & Finish Sketch (primary)
         let (cancel_button, button) = if pen_footer && !tool_out {
             (crate::ui_kit::wide_secondary_with_empty_primary(ui, tr!("cmd.sketch_cancel")), None)
         } else {
@@ -880,17 +894,6 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
             }
         }
         cancel = cancel_button.clicked();
-        let (at, slice) = crate::ui_kit::button_pair(
-            ui,
-            "sketch_palette",
-            [false, opts.slice],
-            [
-                crate::ui_kit::PairButton { key: "look_at", label: tr!("ui.look_at"), icon: Some("lookat") },
-                crate::ui_kit::PairButton { key: "slice", label: "Slice", icon: None },
-            ],
-        );
-        look = at;
-        slice_changed = slice;
     };
     let at_top = crate::ui_kit::DialogButtons::current(&ctx) == crate::ui_kit::DialogButtons::Top;
     crate::ui_kit::scope(ui, |ui| {

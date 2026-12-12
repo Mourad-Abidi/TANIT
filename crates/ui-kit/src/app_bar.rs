@@ -262,7 +262,7 @@ pub const ITEM_HEIGHT: f32 = crate::app_bar_layout::application::ICON_WIDTH;
 pub const PILL_HEIGHT: f32 = crate::app_bar_layout::application::PILL_HEIGHT;
 pub const ITEM_ICON_SIZE: f32 = crate::app_bar_layout::application::SQUARE_ICON;
 pub const PILL_ICON_SIZE: f32 = crate::app_bar_layout::application::PILL_ICON;
-pub const ITEM_RADIUS: u8 = 6;
+pub const ITEM_RADIUS: u8 = 5;
 pub const ITEM_PILL_RADIUS: u8 = (PILL_HEIGHT / 2.0) as u8;
 const HOVER_TIME: f32 = 0.12;
 
@@ -4007,91 +4007,40 @@ pub struct SwitcherClick {
 pub fn switcher(ui: &mut egui::Ui, data: &Switcher, ws: Rect) -> SwitcherClick {
     let t = Tokens::get();
     let painter = ui.painter().clone();
-    let wresp = ui.interact(ws, ui.scope_id().with("workspace_switcher"), Sense::click());
+    let button_rect = Rect::from_min_size(pos2(ws.left() + 4.0, ws.top() + 3.0), vec2((ws.width() - 8.0).max(40.0), (38.0_f32).min(ws.height())));
+    let wresp = ui.interact(button_rect, ui.scope_id().with("workspace_switcher"), Sense::click());
     let options = if wresp.secondary_clicked() {
-        Some(wresp.interact_pointer_pos().unwrap_or(ws.left_bottom()))
+        Some(wresp.interact_pointer_pos().unwrap_or(button_rect.left_bottom()))
     } else if wresp.has_focus()
         && ui
             .input_mut(|input| input.consume_key(egui::Modifiers::SHIFT, egui::Key::F10) || input.consume_key(egui::Modifiers::NONE, egui::Key::Menu))
     {
-        Some(ws.left_bottom())
+        Some(button_rect.left_bottom())
     } else {
         None
     };
     if wresp.hovered() || data.open {
-        painter.rect_filled(ws, if data.floating { t.radius_lg } else { 0 }, t.hover);
+        painter.rect_filled(button_rect, t.radius_sm, t.hover);
     }
-    let tanit_bar = !data.floating && !data.stage && !data.folded && ws.height() <= 48.0;
-    if tanit_bar {
-        let hot = wresp.hovered() || data.open;
-        let fill = if hot { t.panel } else { t.field };
-        let border_col = if hot { t.accent } else { t.border };
-        painter.rect_filled(ws, 0, fill);
-        painter.vline(ws.left() + 0.5, ws.y_range(), Stroke::new(1.0, border_col));
-        painter.vline(ws.right() - 0.5, ws.y_range(), Stroke::new(1.0, border_col));
-        let caption_room = (ws.width() - 2.0 * t.space_8).max(0.0);
-        crate::ribbon::text(ui, pos2(ws.center().x, ws.center().y - 6.0), data.name, t.font_button, t.text, true);
-        let cap = format!("{} ⌄", data.caption.to_uppercase());
-        let galley = egui::WidgetText::from(egui::RichText::new(cap).size(9.0).color(t.text_dim)).into_galley(
+    let caption_room = (button_rect.width() - 2.0 * t.space_8).max(0.0);
+    if data.stage {
+        crate::StageBar::workspace(ui, ws, data.icon, data.name, data.caption);
+    } else {
+        let galley = egui::WidgetText::from(egui::RichText::new(data.name).size(t.font_button).color(t.text)).into_galley(
             ui,
             Some(egui::TextWrapMode::Truncate),
             caption_room,
             egui::TextStyle::Button,
         );
-        crate::ribbon::galley_at(ui, pos2(ws.center().x, ws.center().y + 8.0), galley, t.text_dim);
-    } else {
-        // Keep the accent straight while leaving the floating card's top corners round.
-        let accent_inset = if data.stage {
-            t.space_12
-        } else if data.floating {
-            f32::from(t.radius_lg)
-        } else {
-            0.0
-        };
-        let corner = if data.floating { t.radius_sm / 2 } else { 0 };
-        painter.rect_filled(
-            Rect::from_min_size(ws.left_top() + vec2(accent_inset, 0.0), vec2((ws.width() - 2.0 * accent_inset).max(0.0), t.space_3)),
-            egui::CornerRadius { nw: 0, ne: 0, sw: corner, se: corner },
-            data.accent,
-        );
-        if !data.floating {
-            t.secondary_line(&painter, [ws.right_top(), ws.right_bottom()], t.border);
-        }
-        let caption_room = (ws.width() - 2.0 * t.space_8 - t.space_12).max(0.0);
-        if data.stage {
-            crate::StageBar::workspace(ui, ws, data.icon, data.name, data.caption);
-        } else if data.folded {
-            // Folded to the tab row: the workspace's name and its arrow, on one line.
-            let galley = egui::WidgetText::from(egui::RichText::new(data.name).size(t.font_button).color(t.text)).into_galley(
-                ui,
-                Some(egui::TextWrapMode::Truncate),
-                caption_room,
-                egui::TextStyle::Button,
-            );
-            let label_width = galley.size().x;
-            crate::ribbon::galley_at(ui, pos2(ws.center().x - 6.0, ws.center().y + 1.0), galley, t.text);
-            crate::ribbon::dropdown_arrow(&painter, pos2(ws.center().x - 6.0 + label_width / 2.0 + 7.0, ws.center().y + 1.5), t.text_dim);
-        } else {
-            let labels = data.labels;
-            let icon = Rect::from_center_size(pos2(ws.center().x, ws.top() + if labels { 39.0 } else { 25.0 }), vec2(30.0, 30.0));
-            crate::icons::paint_icon(&painter, icon, data.icon, 1.0);
-            crate::ribbon::text(ui, pos2(ws.center().x, ws.top() + if labels { 69.0 } else { 50.0 }), data.name, t.font_button, t.text, true);
-            // Long translations share the switcher's width with the arrow and its gap.
-            let galley = egui::WidgetText::from(egui::RichText::new(data.caption).size(t.font_small).color(t.text_dim)).into_galley(
-                ui,
-                Some(egui::TextWrapMode::Truncate),
-                caption_room,
-                egui::TextStyle::Button,
-            );
-            let label_width = galley.size().x;
-            crate::ribbon::galley_at(ui, pos2(ws.center().x - 6.0, ws.top() + if labels { 89.0 } else { 70.0 }), galley, t.text_dim);
-            let arrow = pos2(ws.center().x - 6.0 + label_width / 2.0 + 7.0, ws.top() + if labels { 89.5 } else { 70.5 });
-            crate::ribbon::dropdown_arrow(&painter, arrow, t.text_dim);
-        }
+        let label_width = galley.size().x;
+        let center_x = button_rect.center().x - 4.0;
+        crate::ribbon::galley_at(ui, pos2(center_x, button_rect.center().y + 0.5), galley, t.text);
+        crate::ribbon::dropdown_arrow(&painter, pos2(center_x + label_width / 2.0 + 6.0, button_rect.center().y + 1.0), t.text_dim);
     }
     let picked = wresp.backing_on_hover_text(data.tip).clicked();
     solidcraft_ui_registry::publish_rect(data.handle_rect, ws);
-    solidcraft_ui_registry::publish_target(data.handle_target, ws);
+    solidcraft_ui_registry::publish_rect(data.handle_target, ws);
+    solidcraft_ui_registry::publish_handle(data.handle_target, button_rect.center());
     SwitcherClick { picked, options }
 }
 

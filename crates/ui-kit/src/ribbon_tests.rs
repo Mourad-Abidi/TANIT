@@ -283,16 +283,16 @@ fn parse_ribbon_src(src: &str) -> HashMap<String, Vec<GroupSpec>> {
             current_sub = Some(sub.to_string());
         } else if let Some(variant_line) = line.strip_prefix('^') {
             let parts: Vec<&str> = variant_line.split('|').collect();
-            if let Some(ref mut g) = current_group {
-                if let Some(last_item) = g.items.last_mut() {
-                    last_item.variants.push(VariantSpec {
-                        name: parts[0].to_string(),
-                        icon: parts.get(1).unwrap_or(&"").to_string(),
-                        mode: Mode::D,
-                        shortcut: parts.get(3).filter(|s| !s.is_empty()).map(|s| s.to_string()),
-                        label: parts[0].to_string(),
-                    });
-                }
+            if let Some(ref mut g) = current_group
+                && let Some(last_item) = g.items.last_mut()
+            {
+                last_item.variants.push(VariantSpec {
+                    name: parts[0].to_string(),
+                    icon: parts.get(1).unwrap_or(&"").to_string(),
+                    mode: Mode::D,
+                    shortcut: parts.get(3).filter(|s| !s.is_empty()).map(|s| s.to_string()),
+                    label: parts[0].to_string(),
+                });
             }
         } else if let Some(layout_line) = line.strip_prefix('~') {
             let blocks = layout_line

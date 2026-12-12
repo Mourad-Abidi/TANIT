@@ -53,17 +53,14 @@ fn header_actions(
 ) {
     let t = Tokens::get();
     let (rect, _) = ui.allocate_exact_size(vec2(dimension(ui.available_width()), header_height()), egui::Sense::hover());
-    // Shared card chrome: 12 pt left inset, 19 pt icon, 8 pt gap and 26 pt close target.
-    let icon_rect = egui::Rect::from_center_size(
-        egui::pos2(rect.left() + t.space_12 + t.form_icon_size / 2.0, rect.center().y),
-        vec2(t.form_icon_size, t.form_icon_size),
-    );
+    // TANIT 30px rounded tile with soft background and ink-coloured tool icon
+    let tile_rect = egui::Rect::from_center_size(egui::pos2(rect.left() + t.space_12 + 15.0, rect.center().y), vec2(30.0, 30.0));
+    ui.painter().rect_filled(tile_rect, 8, t.soft_tint());
+    let icon_rect = egui::Rect::from_center_size(tile_rect.center(), vec2(19.0, 19.0));
     if icon.0.is_empty() {
-        ui.painter().circle_filled(icon_rect.center(), t.space_3, solidcraft_theme::TabAccent::current(ui.ctx()).ink);
-    } else if let Some(ink) = icon.1 {
-        crate::icons::paint_ink(ui.painter(), icon_rect, icon.0, ink);
+        ui.painter().circle_filled(icon_rect.center(), t.space_3, t.ink());
     } else {
-        crate::icons::paint_icon(ui.painter(), icon_rect, icon.0, 1.0);
+        crate::icons::paint_ink(ui.painter(), icon_rect, icon.0, t.ink());
     }
     let close_rect = egui::Rect::from_center_size(
         egui::pos2((rect.right() - t.space_8 - t.form_close_size / 2.0).max(rect.left()), rect.center().y),
@@ -108,9 +105,9 @@ fn header_actions(
     } else {
         right
     };
-    let left = (icon_rect.right() + t.space_8).min(right);
+    let left = (tile_rect.right() + t.space_8).min(right);
     let title_rect = egui::Rect::from_min_max(egui::pos2(left, rect.top()), egui::pos2(right.max(left), rect.bottom()));
-    paint_text(ui, title_rect, title, crate::type_face::semibold(if icon.0.is_empty() { t.font_label } else { t.font_heading }), t.form_ink, false);
+    paint_text(ui, title_rect, title, crate::type_face::semibold(t.font_subtitle), t.text, false);
     let title_response = ui.interact(title_rect, ui.make_persistent_id("title_text"), egui::Sense::hover());
     title_response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), title));
     solidcraft_ui_registry::publish_rect("dialog:header", rect);

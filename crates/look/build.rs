@@ -145,13 +145,12 @@ fn icon_data() -> Result<(), String> {
             check = parent;
             continue;
         }
-        if parent.join("Cargo.toml").is_file() {
-            if let Ok(text) = std::fs::read_to_string(parent.join("Cargo.toml")) {
-                if text.contains("[workspace]") {
-                    repo = parent;
-                    break;
-                }
-            }
+        if parent.join("Cargo.toml").is_file()
+            && let Ok(text) = std::fs::read_to_string(parent.join("Cargo.toml"))
+            && text.contains("[workspace]")
+        {
+            repo = parent;
+            break;
         }
         check = parent;
     }
@@ -266,10 +265,10 @@ fn icon_data() -> Result<(), String> {
     let requested = std::fs::read_to_string(&requested_path).map_err(|e| format!("requested icon inventory: {e}"))?;
     let requested_ids: std::collections::BTreeSet<_> = requested.lines().filter_map(|line| line.split_whitespace().next()).collect();
     let accounted: std::collections::BTreeSet<_> = tanit_mapping.keys().chain(tanit_preserved.keys()).map(String::as_str).collect();
-    for id in requested_ids.difference(&accounted) {
+    if let Some(id) = requested_ids.difference(&accounted).next() {
         return Err(format!("mapping.toml: requested icon {id} has no TANIT mapping or preservation reason"));
     }
-    for id in accounted.difference(&requested_ids) {
+    if let Some(id) = accounted.difference(&requested_ids).next() {
         return Err(format!("mapping.toml: unknown requested icon {id}"));
     }
     let mappings: Vec<_> = tanit_mapping.iter().map(|(id, asset)| format!("({id:?}, {asset:?})")).collect();

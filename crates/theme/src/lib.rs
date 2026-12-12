@@ -1481,9 +1481,13 @@ impl Tokens {
         if radius > 0.0 { radius + outset } else { 0.0 }
     }
 
-    /// Subtle shell elevation, derived from the semantic application-bar colour.
+    /// Subtle shell elevation: 0 4px 12px rgba(0,0,0,.08) in light, 0 4px 12px rgba(0,0,0,.5) in dark.
     pub fn shell_shadow(self) -> egui::Shadow {
-        egui::Shadow { offset: [0, self.space_2 as i8], blur: self.space_8 as u8, spread: 0, color: self.app_bar.gamma_multiply(0.18) }
+        if is_dark() {
+            egui::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(128) }
+        } else {
+            egui::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(20) }
+        }
     }
 
     /// The X, Y and Z axis colours, in that order.
@@ -1494,6 +1498,47 @@ impl Tokens {
     /// The principal axis colours, first to third.
     pub const fn principal_axes(&self) -> [Color32; 3] {
         [self.principal_axis_1, self.principal_axis_2, self.principal_axis_3]
+    }
+
+    /// TANIT accent ink color (mix of 72% accent and 28% text-primary).
+    pub fn ink(&self) -> Color32 {
+        if is_dark() { Color32::from_rgb(89, 174, 109) } else { Color32::from_rgb(42, 125, 59) }
+    }
+
+    /// TANIT primary button fill (#238636).
+    pub fn primary_button_fill(&self) -> Color32 {
+        Color32::from_rgb(35, 134, 54)
+    }
+
+    /// TANIT soft tint (accent at 13% opacity).
+    pub fn soft_tint(&self) -> Color32 {
+        Color32::from_rgba_unmultiplied(46, 160, 67, 33)
+    }
+
+    /// TANIT radii specs.
+    pub fn radius_window(&self) -> f32 {
+        22.0
+    }
+    pub fn radius_card(&self) -> f32 {
+        18.0
+    }
+    pub fn radius_well(&self) -> f32 {
+        16.0
+    }
+    pub fn radius_field(&self) -> f32 {
+        12.0
+    }
+    pub fn radius_segmented(&self) -> f32 {
+        13.0
+    }
+    pub fn radius_segmented_item(&self) -> f32 {
+        10.0
+    }
+    pub fn radius_pill(&self) -> f32 {
+        999.0
+    }
+    pub fn radius_circle(&self) -> f32 {
+        30.0
     }
 
     /// The tokens of the current theme and colour vision mode, the colours drawn in the 3D view
@@ -2065,7 +2110,7 @@ mod tests {
             for (a, b) in [
                 (actual.widgets.noninteractive, tokens.radius_sm / 2),
                 (actual.widgets.inactive, tokens.radius_sm / 2),
-                (actual.widgets.hovered, tokens.radius_md / 2),
+                (actual.widgets.hovered, tokens.radius_sm.saturating_sub(1)),
                 (actual.widgets.active, tokens.radius_sm / 2),
                 (actual.widgets.open, tokens.radius_sm / 2),
             ] {

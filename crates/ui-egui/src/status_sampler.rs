@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 //! System load sampling and smoothing for status bar ring meters (RAM, CPU, GPU).
 use std::sync::{Arc, Mutex};
 use web_time::{Duration, Instant};
@@ -36,15 +38,9 @@ impl SystemSampler for FixedSystemSampler {
 }
 
 /// Dynamic meter state with exponential smoothing `v = v + (new - v) * 0.4`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MeterSmoother {
     pub current: SystemSample,
-}
-
-impl Default for MeterSmoother {
-    fn default() -> Self {
-        Self { current: SystemSample::default() }
-    }
 }
 
 impl MeterSmoother {
