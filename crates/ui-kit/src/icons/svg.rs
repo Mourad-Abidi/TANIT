@@ -637,8 +637,11 @@ pub fn render_raw(src: &str, look: Look, current_color: egui::Color32, px: u32) 
         .replace("rgb(246, 248, 250)", &hex(tokens.file_surface))
         .replace("rgb(0, 0, 0)", &hex(tokens.text));
     let no_files: resvg::usvg::ImageHrefStringResolverFn = Box::new(|_, _| None);
-    let mut options = resvg::usvg::Options::default();
-    options.image_href_resolver.resolve_string = no_files;
+    let options = resvg::usvg::Options {
+        font_family: "sans-serif".into(),
+        image_href_resolver: resvg::usvg::ImageHrefResolver { resolve_string: no_files, ..Default::default() },
+        ..Default::default()
+    };
     let tree = resvg::usvg::Tree::from_data(source.as_bytes(), &options).map_err(|e| format!("the built-in SVG cannot be read: {e}"))?;
     let size = tree.size();
     let (width, height) = (size.width(), size.height());

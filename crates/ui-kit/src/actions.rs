@@ -58,7 +58,7 @@ fn button_appearance(ui: &Ui, response: Option<&Response>, tone: ButtonTone) -> 
     let accented = matches!(tone, ButtonTone::Danger) || (!bevel && matches!(tone, ButtonTone::Primary | ButtonTone::Selected));
     let (mut fill, mut ink) = match tone {
         ButtonTone::Primary | ButtonTone::Selected if bevel => (t.control_fill, t.form_ink),
-        ButtonTone::Primary => (t.form_primary_fill, t.on_accent),
+        ButtonTone::Primary => (if hovered { t.accent } else { t.primary_button_fill() }, t.on_accent),
         ButtonTone::Danger => (t.form_error, t.on_accent),
         ButtonTone::DangerOutlined => (t.control_fill, t.form_error),
         ButtonTone::Selected => selected_button_palette(&t),
@@ -126,7 +126,7 @@ fn styled_button(ui: &Ui, label: egui::WidgetText, tone: ButtonTone) -> egui::Bu
         let state = response.as_ref().map(Response::widget_state).unwrap_or_default();
         appearance.stroke.width = ui.style().visuals.widgets.state(state).bg_stroke.width;
     }
-    egui::Button::new(label.color(appearance.ink)).fill(appearance.fill).stroke(appearance.stroke)
+    egui::Button::new(label.color(appearance.ink)).fill(appearance.fill).stroke(appearance.stroke).corner_radius(255)
 }
 
 /// Icon action inside an existing rectangle. Tokens: `form_icon_inset, text, text_dim; icon palette`.

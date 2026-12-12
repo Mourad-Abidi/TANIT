@@ -17,7 +17,6 @@ impl Cards {
     /// The cards for `mode`, the switcher `workspace_width` wide (or as wide as there is room).
     pub fn new(available: Rect, mode: LayoutMode, ribbon_height: f32, workspace_width: f32) -> Self {
         let margin = Container::for_layout(mode, Surface::Chrome).gap();
-        let gap = margin;
         let left = available.left() + margin;
         let top = available.top() + margin;
         let right = (available.right() - margin).max(left);
@@ -28,7 +27,7 @@ impl Cards {
                 ribbon_height - if !Container::for_layout(mode, Surface::Chrome).floating() { 1.0 } else { 0.0 },
             ),
         );
-        let ribbon = Rect::from_min_max(pos2((workspace.right() + gap).min(right), top), pos2(right, top + ribbon_height));
+        let ribbon = Rect::from_min_max(pos2(left, top), pos2(right, top + ribbon_height));
         Self { workspace, ribbon, bottom: ribbon.bottom() + margin }
     }
 }

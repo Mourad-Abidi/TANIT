@@ -4,7 +4,7 @@ mod collections;
 mod intent_tests;
 mod menus;
 pub mod present;
-mod roles;
+pub(crate) mod roles;
 mod state;
 mod text;
 mod values;

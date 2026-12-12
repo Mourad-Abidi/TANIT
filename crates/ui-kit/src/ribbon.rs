@@ -438,7 +438,8 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
     let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), menu_picked: Vec::new(), menu_rows: Vec::new() };
 
     let pz_tab_spec = convert_row_to_group_specs(row);
-    let plan = ribbon_puzzle::plan_tab(row.handles.section, &pz_tab_spec);
+    let tab_name = row.groups.first().map_or("", |g| g.key.split(':').next().unwrap_or(""));
+    let plan = ribbon_puzzle::plan_tab(tab_name, &pz_tab_spec);
 
     let scroll_rect = Rect::from_min_max(rect.left_top(), pos2(rect.right(), rect.top() + GROUP_HEIGHT));
 
@@ -508,9 +509,7 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                     solidcraft_ui_registry::publish_rect(&handle(h.button_rect, b.id), tile_rect);
                                 }
 
-                                let bg_color = if is_key {
-                                    accent.soft
-                                } else if is_toggle {
+                                let bg_color = if is_key || is_toggle {
                                     accent.soft
                                 } else if tile_resp.hovered() && !is_disabled {
                                     t.hover
@@ -574,6 +573,7 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                     }
 
                                     if tile_resp.clicked() && !is_disabled {
+                                        tile_resp.scroll_to_me(Some(egui::Align::Center));
                                         let run_id = b_opt.map_or(tile.name.clone(), |b| b.run.to_string());
                                         out.actions.push(Action::Run { id: run_id, rect: tile_rect, place: Place::Button });
                                     }
@@ -590,6 +590,7 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                     crate::tint::icon(&painter, icon_rect, icon_name, if is_disabled { 0.35 } else { 1.0 });
 
                                     if tile_resp.clicked() && !is_disabled {
+                                        tile_resp.scroll_to_me(Some(egui::Align::Center));
                                         let run_id = b_opt.map_or(tile.name.clone(), |b| b.run.to_string());
                                         out.actions.push(Action::Run { id: run_id, rect: tile_rect, place: Place::Cell });
                                     }
@@ -621,9 +622,9 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                         }
 
                         let title_resp = ui.interact(title_rect, ui.scope_id().with(("pz_title", &group.key)), Sense::click());
-
                         let has_hidden = !group_plan.hidden.is_empty();
-                        if title_resp.hovered() && has_hidden {
+
+                        if title_resp.hovered() && (has_hidden || group.enabled) {
                             painter.rect_filled(title_rect, 4.0, t.hover);
                         }
 
@@ -636,9 +637,10 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
 
                         if has_hidden {
                             dropdown_arrow(&painter, pos2(title_rect.center().x + text_w / 2.0 + 2.0, title_rect.center().y), t.text_dim);
-                            if title_resp.clicked() && group.enabled {
-                                out.actions.push(Action::Section { group: gi });
-                            }
+                        }
+
+                        if title_resp.clicked() && group.enabled {
+                            out.actions.push(Action::Section { group: gi });
                         }
 
                         painter.line_segment(
@@ -659,6 +661,10 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                             hot: group.enabled && has_hidden,
                             previewed: false,
                         });
+
+                        solidcraft_ui_registry::publish_handle(&handle(h.section, group.key), title_rect.center());
+                        solidcraft_ui_registry::publish_handle(&handle(h.section_target, group.key), title_rect.center());
+                        solidcraft_ui_registry::publish_rect(&handle(h.section, group.key), title_rect);
                     }
                 });
             });
@@ -699,7 +705,7 @@ fn convert_row_to_group_specs(row: &Row) -> Vec<ribbon_puzzle::GroupSpec> {
                 .map(|b| ribbon_puzzle::ItemSpec {
                     name: b.name.to_string(),
                     icon: b.icon.to_string(),
-                    mode: if b.split.is_some() { Mode::R } else { Mode::R },
+                    mode: Mode::R,
                     shortcut: (!b.id.is_empty()).then(|| b.id.to_string()),
                     label: b.label.to_string(),
                     sub_heading: None,
@@ -925,6 +931,7 @@ pub fn drag_end(
     None
 }
 
+#[allow(dead_code)]
 fn drag_onto(painter: &egui::Painter, resp: &egui::Response, id: &str, marker: Option<Rect>, group: usize, actions: &mut Vec<Action>) {
     if resp.drag_started() {
         resp.dnd_set_drag_payload(DragPayload { id: id.to_string(), from_menu: false });

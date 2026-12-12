@@ -284,6 +284,7 @@ impl SolveApp {
         self.run_module_frame(ctx, None);
     }
 
+    #[allow(dead_code)]
     pub(crate) fn present_modules(&mut self, ui: &mut egui::Ui) {
         self.run_module_frame(&ui.ctx().clone(), Some(ui));
     }

@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::*;
 use cad_values::Vec3;
-use egui::*;
+use egui::{Color32, CornerRadius, CursorIcon, Mesh, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, emath, epaint, pos2, vec2};
 use solidcraft_engine::geom::Vec3Geom;
 use solidcraft_theme::Tokens;
 
@@ -246,10 +246,10 @@ fn draw_compass_ring(
         let lr_pos = pos_dir * (1.95 / 1.0);
         let p_let = project(lr_pos, center, size, basis, perspective);
 
-        if let Some(p) = pointer_pos {
-            if p.distance(p_let) < 12.0 * scale {
-                letter_hover = Some(ch);
-            }
+        if let Some(p) = pointer_pos
+            && p.distance(p_let) < 12.0 * scale
+        {
+            letter_hover = Some(ch);
         }
 
         let is_let_hov = letter_hover == Some(ch);

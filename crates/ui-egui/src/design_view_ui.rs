@@ -49,8 +49,29 @@ pub(crate) fn move_to_window_menu() -> Item {
 }
 
 pub(crate) fn tab_menu_item(id: &str, label: &str, key: &str, icon: &str) -> Item {
-    // The key as the platform names it (Cmd on macOS); an empty key stays empty.
-    Item::action(id, label, icon).key(&crate::ui_kit::chord_label(key))
+    let mut item = Item::action(id, label, icon).key(&crate::ui_kit::chord_label(key));
+    if !icon.is_empty()
+        && solidcraft_look::icons::SET.resolve(icon).placeholder
+        && matches!(
+            icon,
+            "tiles" | "duplicate" | "reopen" | "rename" | "close" | "model" | "sheet" | "render" | "animation" | "window_here" | "window_other"
+        )
+    {
+        let icon_name = icon.to_string();
+        let label_str = label.to_string();
+        item.icon = ui_kit::ItemIcon::paint_named(icon, move |p, r, opacity| {
+            let dark = solidcraft_theme::is_dark();
+            let ink = if matches!(icon_name.as_str(), "model" | "sheet" | "render" | "animation") {
+                crate::workspace::view_icon_colour(&label_str, dark)
+            } else {
+                solidcraft_theme::Tokens::get().form_ink
+            };
+            let mut p = p.clone();
+            p.multiply_opacity(opacity);
+            crate::app_bar::paint_view_glyph(&p, r, &icon_name, ink);
+        });
+    }
+    item
 }
 
 pub(crate) fn tab_menu_rules(mut item: Item, rules: &[&str]) -> Item {

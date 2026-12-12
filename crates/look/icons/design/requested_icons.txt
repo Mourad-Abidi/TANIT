@@ -64,6 +64,7 @@ circle3	false
 circle_tt	false
 circle_ttt	false
 close	false
+close_others	false
 coil	false
 collision_auto	false
 colored_components	false
@@ -107,6 +108,7 @@ discord	false
 display	false
 dogbone	false
 dome	false
+duplicate	false
 dots	false
 draft	false
 draft_analysis	false
@@ -316,6 +318,7 @@ rect_rounded	false
 redo	false
 refold	false
 rename	false
+reopen	false
 render_image	false
 render_pick_up	false
 render_scene	false
@@ -421,6 +424,7 @@ sweep	false
 tab_slot	false
 text	false
 thread	false
+tiles	false
 timeline_2d	false
 timeline_play	false
 timeline_stop	false

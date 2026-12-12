@@ -4132,7 +4132,7 @@ fn switcher_menu_definition() -> Vec<crate::ui_kit::Item> {
     vec![
         tab_menu_item(design_view_ui::SWITCHER_OPEN, "Open another view", "Ctrl+T", ""),
         design_view_ui::move_to_window_menu(),
-        tab_menu_item(design_view_ui::SWITCHER_REOPEN, "Reopen closed view", "Ctrl+Shift+T", ""),
+        tab_menu_item(design_view_ui::SWITCHER_REOPEN, "Reopen closed view", "Ctrl+Shift+T", "reopen"),
         tab_menu_item(design_view_ui::SWITCHER_AS_TABS, "Show views as tabs", "", ""),
     ]
 }
@@ -4205,11 +4205,11 @@ struct TabMenuText {
 fn tab_menu(text: &TabMenuText) -> Vec<crate::ui_kit::Item> {
     use crate::design_view_ui::{tab_menu_item, tab_menu_rules};
     vec![
-        tab_menu_item("ui.renameTab", &text.rename, "", ""),
-        tab_menu_item("ui.duplicateTab", &text.duplicate, "", ""),
-        tab_menu_item("ui.saveTab", &text.save, "Ctrl+S", ""),
-        tab_menu_item("ui.saveTabAs", &text.save_as, &text.save_as_key, ""),
-        tab_menu_item("ui.closeTab", "ui.close", "Ctrl+W", ""),
+        tab_menu_item("ui.renameTab", &text.rename, "", "rename"),
+        tab_menu_item("ui.duplicateTab", &text.duplicate, "", "duplicate"),
+        tab_menu_item("ui.saveTab", &text.save, "Ctrl+S", "save"),
+        tab_menu_item("ui.saveTabAs", &text.save_as, &text.save_as_key, "save"),
+        tab_menu_item("ui.closeTab", "ui.close", "Ctrl+W", "close"),
         tab_menu_rules(tab_menu_item("ui.closeOtherTabs", "Close Other Tabs", "", ""), &["needs_others"]),
         tab_menu_item("ui.closeAllTabs", "Close All Tabs", "", ""),
     ]

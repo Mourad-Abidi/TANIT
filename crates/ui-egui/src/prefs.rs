@@ -1728,7 +1728,10 @@ macro_rules! preference_settings {
 
         mod accepted {
             use super::*;
-            $($(pub(super) fn $field(p: &Prefs) -> bool { ($accepted).contains(&p.$field) })?)*
+            $($(
+                #[allow(dead_code)]
+                pub(super) fn $field(p: &Prefs) -> bool { ($accepted).contains(&p.$field) }
+            )?)*
         }
 
         mod setting {

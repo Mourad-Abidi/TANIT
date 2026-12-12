@@ -7,12 +7,14 @@
 use solidcraft_engine::geom::prelude::*;
 use solidcraft_ui_egui::scenario::Harness;
 
+#[allow(clippy::print_stderr)]
 fn run(name: &str) {
     let path = format!("{}/tests/scenarios/{name}.json", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let steps: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
     let mut h = Harness::new();
     if let Err(e) = h.run(&steps) {
+        eprintln!("Published handles: {:?}", solidcraft_ui_registry::handles(""));
         panic!("{name}: {e}");
     }
 }

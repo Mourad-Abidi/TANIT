@@ -390,10 +390,10 @@ mod tests {
     fn search_corners_interpolate_and_nested_arcs_are_concentric() {
         let t = Tokens::get();
         for floating in [true, false] {
-            let closed = if floating { 4.0 } else { 5.0 };
+            let closed = if floating { 14.0 } else { 15.0 };
             for progress in [0.0, 0.5, 1.0] {
                 let radius = CommandSearch::field_radius(progress, floating);
-                assert_eq!(radius, egui::lerp(closed..=10.0, progress));
+                assert_eq!(radius, egui::lerp(closed..=22.0, progress));
                 let rect = Rect::from_min_size(pos2(20.0, 20.0), vec2(188.0, 40.0));
                 let ring = rect.expand(t.space_3);
                 let ring_radius = radius + t.space_3;
@@ -422,8 +422,8 @@ mod tests {
                 assert_eq!(ring.rect, fill.rect.expand(t.space_3));
             }
         }
-        assert_eq!(t.radius_xl, 10);
-        assert_eq!(CommandSearch::inner_radius(), 4);
+        assert_eq!(t.radius_xl, 22);
+        assert_eq!(CommandSearch::inner_radius(), 16);
         assert_eq!(f32::from(CommandSearch::inner_radius()), f32::from(t.radius_xl) - t.space_6);
     }
 

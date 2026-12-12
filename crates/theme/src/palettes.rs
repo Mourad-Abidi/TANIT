@@ -79,10 +79,10 @@ impl Tokens {
             space_14: 14.0,
             space_16: 16.0,
             space_24: 24.0,
-            radius_sm: 6,
-            radius_md: 10,
-            radius_lg: 14,
-            radius_xl: 20,
+            radius_sm: 12,
+            radius_md: 16,
+            radius_lg: 18,
+            radius_xl: 22,
             font_badge: 9.5,
             font_micro: 10.0,
             font_panel: 10.5,
@@ -100,7 +100,7 @@ impl Tokens {
             font_article_heading: 17.0,
             font_title: 22.0,
             font_display: 26.0,
-            control_height: 28.0,
+            control_height: 36.0,
             form_ink: Color32::from_rgb(31, 35, 40),
             form_dim: Color32::from_rgb(101, 109, 118),
             form_primary: Color32::from_rgb(46, 160, 67),
@@ -109,7 +109,7 @@ impl Tokens {
             form_error_fill: Color32::from_rgb(255, 235, 233),
             form_success: Color32::from_rgb(46, 160, 67),
             form_success_fill: Color32::from_rgb(218, 251, 225),
-            control_radius: 6,
+            control_radius: 12,
             form_label_width: 70.0,
             form_gap_y: 5.0,
             form_footer_height: 48.0,
@@ -131,7 +131,7 @@ impl Tokens {
             sketch_footer_icon_size: 15.0,
             font_section_tracking: 0.04,
             app_bar: Color32::from_rgb(246, 248, 250),
-            app_bar_separator: Color32::from_rgb(208, 215, 222),
+            app_bar_separator: Color32::from_rgb(117, 125, 135),
             toolbar: Color32::from_rgb(246, 248, 250),
             panel: Color32::from_rgb(246, 248, 250),
             panel_header: Color32::from_rgb(246, 248, 250),
@@ -356,8 +356,8 @@ impl Tokens {
         t.font_article_heading = 17.0;
         t.font_title = 22.0;
         t.font_display = 26.0;
-        t.control_height = 28.0;
-        t.control_radius = 6;
+        t.control_height = 36.0;
+        t.control_radius = 12;
         t.form_label_width = 70.0;
         t.form_gap_y = 5.0;
         t.form_footer_height = 48.0;
@@ -392,7 +392,7 @@ impl Tokens {
         t.file_recovery_ink = Color32::from_rgb(245, 204, 137);
         t.file_recovery_border = Color32::from_rgb(210, 153, 34);
         t.app_bar = Color32::from_rgb(22, 27, 34);
-        t.app_bar_separator = Color32::from_rgb(48, 54, 61);
+        t.app_bar_separator = Color32::from_rgb(110, 118, 129);
         t.app_bar_text = Color32::from_rgb(201, 209, 217);
         t.app_bar_hover = Color32::from_rgba_unmultiplied_const(48, 54, 61, 64);
         t.app_bar_hover_subtle = Color32::from_rgba_unmultiplied_const(48, 54, 61, 32);

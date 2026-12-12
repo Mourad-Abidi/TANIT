@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 //! Stored preferences on the Navigation page (`PAGE_NAVIGATION`).
 //!
 //! Each entry is one field of `Prefs`, in `preference_settings!`'s form:

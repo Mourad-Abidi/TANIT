@@ -1885,6 +1885,16 @@ pub(crate) fn find_in_browser(app: &mut SolveApp, ids: &[u64]) {
     }
 }
 
+pub(crate) fn collapsed_fab_rect(viewport: egui::Rect, stack_index: usize) -> egui::Rect {
+    let size = 28.0;
+    let right_margin = 8.0;
+    let bottom_base = 8.0;
+    let spacing = 32.0;
+    let x = viewport.right() - right_margin - size;
+    let y = viewport.bottom() - bottom_base - size - (stack_index as f32 * spacing);
+    egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(size, size))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -5435,18 +5445,9 @@ mod tests {
 
     pub fn history_dock_rect(dock: HistoryDock, viewport: egui::Rect, browser_rect: Option<egui::Rect>, floating_size: egui::Vec2) -> egui::Rect {
         match dock {
-            HistoryDock::Bottom => egui::Rect::from_min_max(
-                egui::pos2(viewport.left(), viewport.bottom() - 28.0),
-                viewport.right_bottom(),
-            ),
-            HistoryDock::Left => egui::Rect::from_min_max(
-                viewport.left_top(),
-                egui::pos2(viewport.left() + 320.0, viewport.bottom()),
-            ),
-            HistoryDock::Right => egui::Rect::from_min_max(
-                egui::pos2(viewport.right() - 320.0, viewport.top()),
-                viewport.right_bottom(),
-            ),
+            HistoryDock::Bottom => egui::Rect::from_min_max(egui::pos2(viewport.left(), viewport.bottom() - 28.0), viewport.right_bottom()),
+            HistoryDock::Left => egui::Rect::from_min_max(viewport.left_top(), egui::pos2(viewport.left() + 320.0, viewport.bottom())),
+            HistoryDock::Right => egui::Rect::from_min_max(egui::pos2(viewport.right() - 320.0, viewport.top()), viewport.right_bottom()),
             HistoryDock::Browser => {
                 let top = browser_rect.map_or(viewport.top() + 100.0, |b| b.bottom());
                 let max_bottom = top + (viewport.height() * 0.55);
@@ -5464,14 +5465,3 @@ mod tests {
         }
     }
 }
-
-pub(crate) fn collapsed_fab_rect(viewport: egui::Rect, stack_index: usize) -> egui::Rect {
-    let size = 28.0;
-    let right_margin = 8.0;
-    let bottom_base = 8.0;
-    let spacing = 32.0;
-    let x = viewport.right() - right_margin - size;
-    let y = viewport.bottom() - bottom_base - size - (stack_index as f32 * spacing);
-    egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(size, size))
-}
-
