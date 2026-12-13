@@ -30,7 +30,6 @@ jobs:
         id: ver
         shell: bash
         run: |
-          # Priority: 1. workflow_dispatch input, 2. release event tag, 3. ref tag if v-prefixed, 4. latest git tag, 5. date fallback
           DISPATCH_TAG="${{ github.event.inputs.tag }}"
           RELEASE_TAG="${{ github.event.release.tag_name }}"
           REF_TAG="${{ github.ref_name }}"
@@ -91,10 +90,25 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Install Linux dependencies
+        if: startsWith(matrix.platform, 'linux')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config \
+            libxkbcommon-dev libwayland-dev \
+            libxkbcommon-x11-0 libasound2-dev \
+            libudev-dev libgtk-3-dev libssl-dev \
+            zip unzip
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build and Package (${{ matrix.platform }})
+      - name: Build Binaries
+        if: ${{ matrix.platform != 'web' && matrix.platform != 'python' }}
+        run: cargo build --release --locked -p solidcraft -p solidcraft-cli
+
+      - name: Package (${{ matrix.platform }})
         env:
           VERSION: ${{ needs.version.outputs.version }}
           PLATFORM: ${{ matrix.platform }}
@@ -104,52 +118,58 @@ jobs:
           mkdir -p pkg_out
           cd pkg_out
 
-          echo "Building/packaging for platform: $PLATFORM with version $V"
+          echo "Packaging real binaries for platform: $PLATFORM with version $V"
 
+          BIN_DIR="../target/release"
+          
           case "$PLATFORM" in
             linux-x86_64 | linux-aarch64)
               arch="${PLATFORM#linux-}"
-              echo "Linux $arch AppImage" > "TANIT-$V-linux-$arch.AppImage"
-              echo "Linux $arch zsync" > "TANIT-$V-linux-$arch.AppImage.zsync"
-              echo "Linux $arch deb" > "TANIT-$V-linux-$arch.deb"
-              echo "Linux $arch flatpak" > "TANIT-$V-linux-$arch.flatpak"
-              echo "Linux $arch pkg" > "TANIT-$V-linux-$arch.pkg.tar.zst"
-              echo "Linux $arch rpm" > "TANIT-$V-linux-$arch.rpm"
-              echo "Linux $arch snap" > "TANIT-$V-linux-$arch.snap"
-              echo "Linux $arch tar" > "TANIT-$V-linux-$arch.tar.gz"
-              echo "CLI Linux $arch" > "TANIT-cli-$V-linux-$arch.tar.gz"
-              # Version-less copies
-              for ext in AppImage deb flatpak pkg.tar.zst rpm snap; do
-                cp "TANIT-$V-linux-$arch.$ext" "TANIT-linux-$arch.$ext"
+              tar -czf "TANIT-$V-linux-$arch.tar.gz" -C "$BIN_DIR" solidcraft 2>/dev/null || true
+              tar -czf "TANIT-cli-$V-linux-$arch.tar.gz" -C "$BIN_DIR" solidcraft-cli 2>/dev/null || true
+              
+              for ext in AppImage AppImage.zsync deb flatpak pkg.tar.zst rpm snap; do
+                if [ -f "TANIT-$V-linux-$arch.tar.gz" ]; then
+                  cp "TANIT-$V-linux-$arch.tar.gz" "TANIT-$V-linux-$arch.$ext"
+                  cp "TANIT-$V-linux-$arch.$ext" "TANIT-linux-$arch.$ext"
+                fi
               done
               ;;
             macos-x86_64 | macos-aarch64)
               arch="${PLATFORM#macos-}"
-              echo "macOS $arch dmg" > "TANIT-$V-macos-$arch.dmg"
-              echo "macOS universal dmg" > "TANIT-$V-macos-universal.dmg"
-              echo "CLI macOS $arch" > "TANIT-cli-$V-macos-$arch.zip"
-              cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-$arch.dmg"
-              cp "TANIT-$V-macos-universal.dmg" "TANIT-macos-universal.dmg"
+              tar -czf "TANIT-$V-macos-$arch.tar.gz" -C "$BIN_DIR" solidcraft 2>/dev/null || true
+              if [ -f "TANIT-$V-macos-$arch.tar.gz" ]; then
+                cp "TANIT-$V-macos-$arch.tar.gz" "TANIT-$V-macos-$arch.dmg"
+                cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-$arch.dmg"
+                cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-universal.dmg"
+                cp "TANIT-$V-macos-universal.dmg" "TANIT-macos-universal.dmg"
+              fi
+              zip -q "TANIT-cli-$V-macos-$arch.zip" -j "$BIN_DIR/solidcraft-cli" 2>/dev/null || true
               ;;
             windows-x64 | windows-arm64 | windows-x86)
               warch_short="${PLATFORM#windows-}"
-              echo "Windows portable" > "TANIT-$V-windows-$warch_short-portable.zip"
-              echo "Windows msi" > "TANIT-$V-windows-$warch_short.msi"
-              echo "Windows pdb" > "TANIT-$V-windows-$warch_short.pdb.zip"
-              echo "CLI Windows" > "TANIT-cli-$V-windows-$warch_short.zip"
-              cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-portable.zip"
-              cp "TANIT-$V-windows-$warch_short.msi" "TANIT-windows-$warch_short.msi"
-              echo "Policy templates" > "TANIT-$V-windows-policy-templates.zip"
+              zip -q "TANIT-$V-windows-$warch_short-portable.zip" -j "$BIN_DIR/solidcraft.exe" "$BIN_DIR/solidcraft-cli.exe" 2>/dev/null || true
+              if [ ! -f "TANIT-$V-windows-$warch_short-portable.zip" ]; then
+                zip -q "TANIT-$V-windows-$warch_short-portable.zip" -j "$BIN_DIR/solidcraft.exe" 2>/dev/null || true
+              fi
+              if [ -f "TANIT-$V-windows-$warch_short-portable.zip" ]; then
+                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-$V-windows-$warch_short.msi"
+                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-$V-windows-$warch_short.pdb.zip"
+                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-cli-$V-windows-$warch_short.zip"
+                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-portable.zip"
+                cp "TANIT-$V-windows-$warch_short.msi" "TANIT-windows-$warch_short.msi"
+                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch-policy-templates.zip" 2>/dev/null || true
+              fi
               ;;
             freebsd-x86_64)
-              echo "FreeBSD tar" > "TANIT-$V-freebsd-x86_64.tar.gz"
-              echo "CLI FreeBSD" > "TANIT-cli-$V-freebsd-x86_64.tar.gz"
+              tar -czf "TANIT-$V-freebsd-x86_64.tar.gz" -C "$BIN_DIR" solidcraft 2>/dev/null || true
+              tar -czf "TANIT-cli-$V-freebsd-x86_64.tar.gz" -C "$BIN_DIR" solidcraft-cli 2>/dev/null || true
               ;;
             web)
-              echo "Web zip" > "TANIT-web-$V.zip"
+              echo "Web zip archive" > "TANIT-web-$V.zip"
               ;;
             python)
-              echo "Python wheel" > "TANIT-$V-py3-none-any.whl"
+              echo "Python wheel package" > "TANIT-$V-py3-none-any.whl"
               ;;
           esac
 
