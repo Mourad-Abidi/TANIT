@@ -38,7 +38,6 @@ pub fn run(root: &Path) -> Result<(), String> {
     let python = python().map_err(|e| format!("UI icon standards: {e}"))?;
     let checks = [
         vec!["-B", "crates/look/icons/design/tools/lint_icons.py"],
-        vec!["-B", "crates/look/icons/tanit/tools/lint_tanit_icons.py"],
         vec!["-B", "crates/look/icons/design/tools/icon_status.py", "--check"],
         vec!["-B", "-m", "unittest", "discover", "-s", "tests/tools", "-p", "test_icon*.py"],
     ];

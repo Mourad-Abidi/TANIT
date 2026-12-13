@@ -18,7 +18,6 @@ D = os.path.dirname(HERE)                       # .../crates/look/icons/design
 ROOT = os.path.abspath(os.path.join(D, '..', '..', '..', '..'))
 REVIEW = D + '/review.json'
 REQUESTS = os.path.join(ROOT, 'target', 'codex-icon-review', 'inbox')
-TANIT_DIR = os.path.join(ROOT, 'crates', 'look', 'icons', 'tanit')
 args = sys.argv[1:]
 SERVER_REV = uuid.uuid4().hex if '--serve' in args else ''
 out_path = args[args.index('--out') + 1] if '--out' in args else os.path.join(ROOT, 'target', 'icon-status.html')
@@ -38,8 +37,6 @@ def art_rev():
     paths += glob.glob(HERE + '/*.py')
     paths += [icon_palette.palette_path(D), D + '/aliases.toml', __file__]
     paths += glob.glob(D + '/requested_icons.txt')
-    paths += glob.glob(os.path.join(TANIT_DIR, '**', '*.svg'), recursive=True)
-    paths += [os.path.join(TANIT_DIR, name) for name in ('mapping.toml', 'asset_aliases.toml') if os.path.isfile(os.path.join(TANIT_DIR, name))]
     for path in sorted(paths):
         # Equal-length edits can share an mtime. Only the content identifies what
         # the reviewer saw; file metadata must never authorize stale acceptance.
@@ -47,37 +44,6 @@ def art_rev():
         with open(path, 'rb') as source:
             h.update(hashlib.sha256(review_state.lf(source.read())).digest())
     return h.hexdigest()[:16]
-
-
-def tanit_sources():
-    """Current semantic ids and their original, deduplicated TANIT SVG sources."""
-    mapping_path = os.path.join(TANIT_DIR, 'mapping.toml')
-    alias_path = os.path.join(TANIT_DIR, 'asset_aliases.toml')
-    if not os.path.isfile(mapping_path) or not os.path.isfile(alias_path):
-        return {}, {}
-    mapping = tomllib.load(open(mapping_path, 'rb')).get('map', {})
-    aliases = tomllib.load(open(alias_path, 'rb')).get('source', {})
-    sources = {}
-    for asset in set(mapping.values()):
-        relative = aliases.get(asset, os.path.join('crates', 'look', 'icons', 'tanit', asset))
-        source = os.path.join(ROOT, relative)
-        if os.path.isfile(source):
-            sources[asset] = source
-    return mapping, sources
-
-
-def tanit_inline(svg):
-    """Keep TANIT-authored colours and resolve its neutral roles with the review-page tokens."""
-    return (svg.replace('rgb(208, 215, 222)', 'var(--line)')
-            .replace('rgb(246, 248, 250)', 'var(--card)')
-            .replace('rgb(0, 0, 0)', 'var(--fg)'))
-
-
-def valid_final(rv=None):
-    """Legacy artwork review state, excluding supplied TANIT source artwork."""
-    rv = rv or load_review()
-    tanit_ids = set(tanit_sources()[0])
-    return {name: digest for name, digest in review_state.valid_final(rv).items() if name not in tanit_ids}
 
 
 def ui_icon_names(source):
@@ -120,7 +86,6 @@ def scan():
     """Everything derived from the repo: rows, summary."""
     pal = tomllib.load(open(icon_palette.palette_path(D), 'rb'))
     alias_raw = tomllib.load(open(D + '/aliases.toml', 'rb')).get('alias', {})
-    tanit_mapping, tanit_sources_by_asset = tanit_sources()
     global unassigned
     unassigned = []
     masters = {}
@@ -148,27 +113,20 @@ def scan():
     runtime = requested_icons()
     for name in runtime:
         uses[name].append('ui:runtime audit')
-    for name in tanit_mapping:
-        uses[name].append('ui:TANIT icon mapping')
     mk = ROOT + '/crates/ui-egui/src/icons/markers.rs'
     if os.path.exists(mk):
         for name in re.findall(r'=> "(c_[a-z_]+)"', open(mk, encoding='utf-8').read()): uses[name].append('ui:sketch constraint glyph')
     def alias_of(n):
         return icon_palette.resolve(pal, alias_raw, n)
     targets = {alias_of(a)[0] for a in alias_raw}
-    sources = dict(masters)
-    sources.update({asset: ('tanit', path) for asset, path in tanit_sources_by_asset.items()})
     rows = []
     for n in sorted(set(uses) | set(masters) | set(alias_raw)):
-        if n in tanit_mapping:
-            m, acc = tanit_mapping[n], ''
-        else:
-            m, acc = alias_of(n)
-        if m in sources and n != 'placeholder' and not runtime.get(n, False): status = 'done'
+        m, acc = alias_of(n)
+        if m in masters and n != 'placeholder' and not runtime.get(n, False): status = 'done'
         else: status, m = 'placeholder', 'placeholder'
         cmds = [u for u in uses.get(n, []) if not u.startswith('ui:')]
         rows.append(dict(id=n, status=status, master=m, accent=acc, commands=len(cmds), example=cmds[0] if cmds else '',
-                         ui=sorted({u[3:] for u in uses.get(n, []) if u.startswith('ui:')}), unused=not uses.get(n), tanit=n in tanit_mapping,
+                         ui=sorted({u[3:] for u in uses.get(n, []) if u.startswith('ui:')}), unused=not uses.get(n),
                          where=where.get(n, []), alias_target=n in targets))
     cnt = collections.Counter(r['status'] for r in rows if r['id'] != 'placeholder')
     cmd_cnt = collections.Counter()
@@ -176,7 +134,7 @@ def scan():
         if r['id'] != 'placeholder': cmd_cnt[r['status']] += r['commands']
     summary = '%d discovered icon ids · %d with artwork · %d missing · %d assigned commands.' % (sum(cnt.values()), cnt['done'], cnt['placeholder'], sum(cmd_cnt.values()))
     if unassigned: summary += ' %d commands have no icon assignment.' % len(unassigned)
-    return rows, sources, pal, summary
+    return rows, masters, pal, summary
 
 if '--resolve' in args:
     ids = [a for a in args[args.index('--resolve') + 1:] if not a.startswith('--')]
@@ -186,13 +144,12 @@ if '--resolve' in args:
 
 rows, masters, pal, summary = scan()
 print(summary)
-if '--check' in args:
-    sys.exit(1 if unassigned or any(r['status'] == 'placeholder' and r['id'] != 'placeholder' for r in rows) else 0)
+if '--check' in args: sys.exit(1 if unassigned or any(r['status'] == 'placeholder' and r['id'] != 'placeholder' for r in rows) else 0)
 if '--summary' in args and '--csv' not in args: sys.exit(0)
 
 if '--notes' in args:
     rv = load_review(); n = 0
-    valid = valid_final(rv)
+    valid = review_state.valid_final(rv)
     for r in rows:
         note = rv['notes'].get(r['id'])
         if note and r['id'] not in valid:
@@ -237,7 +194,7 @@ def palette_state():
 def build_page(serving):
     rows, masters, pal, summary = scan()
     rv = load_review()
-    valid = valid_final(rv)
+    valid = review_state.valid_final(rv)
     shown = [r for r in rows if r['id'] != 'placeholder']
     shown.sort(key=lambda r: (group_of(r), r['id']))
     cards = []; last = None; tabs_seen = []
@@ -260,24 +217,22 @@ def build_page(serving):
             inner += '<span class="vision vision-' + vision + '">'
             for theme, cls in [('light', 'al'), ('dark', 'ad')]:
                 scope = 'review-' + r['id'] + '-' + vision + '-' + theme
-                artwork = tanit_inline(svg_f) if r['tanit'] else themed(svg_f, theme, r['accent'], pal, vision, live=True, namespace=scope + '-full')
-                inner += '<span class="' + cls + '">' + artwork + '</span>'
+                inner += '<span class="' + cls + '">' + themed(svg_f, theme, r['accent'], pal, vision, live=True, namespace=scope + '-full') + '</span>'
                 if small_svg:
                     inner += '<span class="' + ('sl' if theme == 'light' else 'sd') + '">' + themed(small_svg, theme, r['accent'], pal, vision, live=True, namespace=scope + '-small') + '</span>'
             inner += '</span>'
         src = ('= ' + r['master']) if r['master'] != r['id'] else ''
         tip = '; '.join('%s ▸ %s: %s' % w for w in r['where']) or ', '.join(r['ui']) or ('%d command(s)' % r['commands'])
         extra = ((' <i class="acc">%s accent</i>' % r['accent']) if r['accent'] else '') + (' <i class="st">%s</i>' % r['status'] if r['status'] != 'done' else '')
-        if r['tanit']: extra += ' <i class="st">TANIT SVG</i>'
         if r['id'] not in valid and protected[r['master']]:
             extra += ' <span class="shared" title="Accepted as ' + html.escape(', '.join(protected[r['master']])) + '; reopen that alias before requesting a redraw">shared artwork accepted</span>'
         if r['id'] in rv['final'] and r['id'] not in valid: extra += ' <i class="st">changed since acceptance</i>'
         cards.append('<div class="card" data-id="%s" data-accent="%s" data-tab="%s" data-k="%s" title="%s" data-missing="%s"><div class="art%s">%s</div><div class="meta"><b>%s</b>%s%s<br><small>%s</small></div>'
-                     '<button class="ck" title="Accept as final" aria-label="Accept %s as final" %s>✓</button><button class="nt" title="Notes" %s>✎</button></div>' % (
+                     '<button class="ck" title="Accept as final" aria-label="Accept %s as final" %s>✓</button><button class="nt" title="Notes">✎</button></div>' % (
             html.escape(r['id']), html.escape(r['accent']), html.escape(g[2]), html.escape(r['id'] + ' ' + r['example'] + ' ' + r['accent'] + ' ' + g[3].lower()), html.escape(tip), 'true' if missing else 'false',
-            ' hs' if small_svg else '', inner, html.escape(r['id']), ('<span class="src"> ' + html.escape(src) + '</span>') if src else '', extra, html.escape(r['example'] or ', '.join(r['ui']) or ''), html.escape(r['id']), 'disabled' if missing or r['tanit'] else '', 'disabled' if missing or r['tanit'] else ''))
+            ' hs' if small_svg else '', inner, html.escape(r['id']), ('<span class="src"> ' + html.escape(src) + '</span>') if src else '', extra, html.escape(r['example'] or ', '.join(r['ui']) or ''), html.escape(r['id']), 'disabled' if missing else ''))
     tabchips = ''.join('<button class="chip" data-tab="%s">%s</button>' % (html.escape(t), html.escape(t.title())) for t in tabs_seen)
-    state = json.dumps({'final': sorted(valid), 'notes': rv['notes'], 'serving': serving, 'rev': art_rev(), 'palette': palette_state(), 'hashes': {r['id']: master_hash(r['master']) for r in shown if r['status'] != 'placeholder' and not r['tanit']}}).replace('<', r'\u003c')
+    state = json.dumps({'final': sorted(valid), 'notes': rv['notes'], 'serving': serving, 'rev': art_rev(), 'palette': palette_state(), 'hashes': {r['id']: master_hash(r['master']) for r in shown if r['status'] != 'placeholder'}}).replace('<', r'\u003c')
     return load_template().replace('@@PALETTE_CSS@@', icon_palette.palette_css(pal) + '\n' + icon_palette.review_css(pal, live=True)).replace('@@GUIDE@@', '/guide' if serving else os.path.basename(out_path) + '.guide.html').replace('@@WARNINGS@@', ('Unassigned commands: ' + html.escape(', '.join(unassigned))) if unassigned else '').replace('@@SUMMARY@@', html.escape(summary)).replace('@@CARDS@@', ''.join(cards)).replace('@@TABS@@', tabchips).replace('@@STATE@@', state)
 
 WEB = os.path.join(HERE, 'review')
@@ -316,7 +271,7 @@ if '--serve' in args:
             b = body.encode(); self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(b)
         def do_GET(self):
             if self.path.split('?')[0] in ('/', '/index.html'): self._send(200, build_page(True), 'text/html; charset=utf-8')
-            elif self.path.split('?')[0] == '/api/review': self._send(200, json.dumps({'final': sorted(valid_final()), 'notes': load_review()['notes'], 'rev': art_rev()}), 'application/json')
+            elif self.path.split('?')[0] == '/api/review': self._send(200, json.dumps({'final': sorted(review_state.valid_final()), 'notes': load_review()['notes'], 'rev': art_rev()}), 'application/json')
             elif self.path.split('?')[0] == '/api/palette': self._send(200, json.dumps(palette_state()), 'application/json')
             elif self.path.split('?')[0] == '/guide': self._send(200, build_guide(), 'text/html; charset=utf-8')
             else: self._send(404, 'not found', 'text/plain')
@@ -338,7 +293,7 @@ if '--serve' in args:
                 bf = set(base.get('final', [])); cf = set(inc.get('final', []))
                 added = cf - bf
                 if added:
-                    available = {r['id'] for r in scan()[0] if r['status'] != 'placeholder' and not r['tanit']}
+                    available = {r['id'] for r in scan()[0] if r['status'] != 'placeholder'}
                     if not added <= available: raise ValueError('missing artwork cannot be accepted')
                     if inc.get('rev') != art_rev(): raise ValueError('artwork changed: reload before accepting it')
                 final = (set(old) | added) - (bf - cf)
@@ -350,9 +305,9 @@ if '--serve' in args:
                 review_state.save({i: '' if i in added else old.get(i, '') for i in final}, notes)
                 res = {'ok': True}
                 if self.path == '/api/export':
-                    r = load_review(); valid = valid_final(r)
+                    r = load_review(); valid = review_state.valid_final(r)
                     protected = {review_state.master_of(i) for i in valid}
-                    todo = sorted(i for i in r['notes'] if i not in valid and i not in tanit_sources()[0] and review_state.master_of(i) not in protected)
+                    todo = sorted(i for i in r['notes'] if i not in valid and review_state.master_of(i) not in protected)
                     res['sent'] = len(todo)
                     if todo:
                         os.makedirs(REQUESTS, exist_ok=True)

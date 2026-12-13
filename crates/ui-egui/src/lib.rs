@@ -537,7 +537,7 @@ pub mod weld_symbol_paint;
 pub mod wheel_hint;
 pub use solidcraft_ui_kit::window_chrome;
 mod wireframe_silhouettes;
-pub(crate) mod worker;
+pub mod worker;
 pub mod workshop;
 pub mod workspace;
 
@@ -780,6 +780,7 @@ pub struct Services {
     /// or the kinds of file a person picks one of (Insert PCB), and `&[]` for designs, CAD files and
     /// meshes (#1801). The host adds the kinds of file every Open offers after them.
     pub pick_open: Option<Box<dyn Fn(&[OpenFilter]) -> FilePickerFuture>>,
+    pub pick_open_many: Option<Box<dyn Fn(&[OpenFilter]) -> FilesPickerFuture>>,
     /// Open a dialog asking for a program (a slicer); `None` when the host has no such dialog.
     pub pick_program: Option<Box<dyn Fn() -> FilePickerFuture>>,
     pub pick_save: Option<Box<dyn Fn(&str, &[&str]) -> FilePickerFuture>>,
@@ -1434,6 +1435,7 @@ impl Drop for SolveApp {
 }
 
 impl SolveApp {
+    pub fn finish_gpu_work(&mut self) {}
     /// What a click on a face picks now, seen as the selection filter's `"face"`, `"body"` or
     /// `"component"`. In the Render workspace that is Render's own choice; elsewhere Modelling's
     /// selection mode ([`selection_mode::picks`]).

@@ -16,7 +16,7 @@ use solidcraft_engine::doc::sheet::SheetRule;
 use solidcraft_engine::doc::{CornerJoinKind, FeatureKind, FoldSide, ModelState, ProfileSel, SheetEdgeName};
 use solidcraft_engine::geom::prelude::*;
 use solidcraft_engine::io::{DxfExportProfile, DxfLinetype, DxfRole, DxfRoleStyle};
-use solidcraft_panel_layout::form::Quantity;
+use solidcraft_ui_intent::form::Quantity;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, HOLE_FACES, Kind, edge_sel, edge_sel_on, face_sel, profile_indices};
@@ -916,7 +916,7 @@ fn corner_fields<'a>(
             selected: kind,
             labels: &["ui.surface_corner_butt", "ui.surface_corner_overlap"],
             icons,
-            leading: can_swap.then_some(solidcraft_panel_layout::form::IconAction {
+            leading: can_swap.then_some(solidcraft_ui_intent::form::IconAction {
                 icon: "swap",
                 label: "ui.surface_corner_swap",
                 target: "dialog:corner_swap",
@@ -1162,23 +1162,15 @@ impl StretchFields {
         }
     }
 
-    fn fields<'a>(&'a mut self, row: &'a mut SegmentRow) -> [Field<'a>; 5] {
-        let [heading, range, angle, height, way] = &self.ids;
-        let [legacy_heading, from_name, to_name, angle_name, height_name] = &self.handles;
+    fn fields<'a>(ids: &'a [String; 5], handles: &'a [String; 5], way: &'a mut usize, row: &'a mut SegmentRow) -> [Field<'a>; 4] {
+        let [_heading, range, angle, height, way_id] = ids;
+        let [_legacy_heading, from_name, to_name, angle_name, height_name] = handles;
         [
-            Field::accessory(
-                heading,
-                Accessory::RemovableHeading {
-                    title: &self.title,
-                    action_name: legacy_heading,
-                    tooltip: solidcraft_ui_text::tr_label("Remove this segment"),
-                    removed: &mut self.remove,
-                },
-            ),
             Field::control(
                 range,
                 Control::TextPair {
                     label: "sheet.flange.segment_range",
+                    captions: ["From", "To"],
                     values: [&mut row.from, &mut row.to],
                     names: [from_name, to_name],
                     hints: ["0", "1"],
@@ -1186,7 +1178,7 @@ impl StretchFields {
             ),
             Field::expr(angle, "Angle", &mut row.angle, "").with_quantity(Quantity::Angle).target(angle_name),
             Field::expr(height, "Height", &mut row.height, "").with_quantity(Quantity::Length).target(height_name),
-            Field::choice(way, "sheet.flange.turn_direction", &mut self.way, &BEND_WAY_LABELS),
+            Field::choice(way_id, "sheet.flange.turn_direction", way, &BEND_WAY_LABELS),
         ]
     }
 }
@@ -1223,7 +1215,18 @@ impl EdgeRow<'_> {
                 .with_help(solidcraft_ui_text::tr_label("One more stretch of the picked edge, each with its own angle, height and turns")),
         ];
         for (fields, row) in self.stretches.iter_mut().zip(&mut self.list) {
-            children.extend(fields.fields(row));
+            let flds = StretchFields::fields(&fields.ids, &fields.handles, &mut fields.way, row).into_iter().collect();
+            let id: &'static str = Box::leak(fields.ids[0].clone().into_boxed_str());
+            let title: &'static str = Box::leak(fields.title.clone().into_boxed_str());
+            let handle: &'static str = Box::leak(fields.handles[0].clone().into_boxed_str());
+            children.push(
+                Field::reference_card(id, title, "flange", true, flds)
+                    .with_card_delete(solidcraft_ui_intent::form::CardDelete {
+                        tooltip: solidcraft_ui_text::tr_label("Remove this segment"),
+                        target: handle,
+                        clicked: &mut fields.remove,
+                    }),
+            );
         }
         Field::reference_card(self.key, &self.label, "flange", self.expanded, children).with_card_hover(&mut self.hovered).target(card_target)
     }
@@ -1312,23 +1315,18 @@ impl BendRow {
             removed: false,
         }
     }
-    fn fields<'a>(&'a mut self, angle: &'a mut String, height: &'a mut String) -> [Field<'a>; 4] {
+    fn fields<'a>(&'a mut self, angle: &'a mut String, height: &'a mut String) -> Field<'a> {
         let [heading, a, h, way] = &self.ids;
         let [at, ht] = &self.targets;
-        [
-            Field::accessory(
-                heading,
-                Accessory::RemovableHeading {
-                    title: &self.title,
-                    action_name: &self.title,
-                    tooltip: solidcraft_ui_text::tr_label("Remove this bend"),
-                    removed: &mut self.removed,
-                },
-            ),
+        Field::reference_card(heading, &self.title, "flange", true, vec![
             Field::expr(a, "Angle", angle, "").with_quantity(Quantity::Angle).target(at),
             Field::expr(h, "Height", height, "").with_quantity(Quantity::Length).target(ht),
             Field::choice(way, "sheet.flange.turn_direction", &mut self.way, &BEND_WAY_LABELS),
-        ]
+        ]).with_card_delete(solidcraft_ui_intent::form::CardDelete {
+            tooltip: solidcraft_ui_text::tr_label("Remove this bend"),
+            target: &self.title,
+            clicked: &mut self.removed,
+        })
     }
 }
 
@@ -1421,7 +1419,7 @@ pub(crate) fn flange_fields(app: &mut SolveApp, k: &mut Sm, inputs: &[SelInput],
             .with_help(solidcraft_ui_text::tr_label("Another bend on the far edge of the last flange")),
     ];
     for (row, (a, h, _)) in bends.iter_mut().zip(then.iter_mut()) {
-        further.extend(row.fields(a, h));
+        further.push(row.fields(a, h));
     }
     fields.push(Field::section("sm_further_bends", "Further Bends", true, further));
     fields.push(Field::section(

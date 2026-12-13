@@ -3,7 +3,7 @@ use crate::tool_form::{Field, render};
 use crate::ui_kit as kit;
 use crate::weld_figures::paint_size_figure;
 use egui::{Align, FontId, Layout, Rect, RichText, Sense, Ui, pos2, vec2};
-use solidcraft_panel_layout::form::weld::SizeSection;
+use solidcraft_ui_intent::form::weld::SizeSection;
 use solidcraft_theme::Tokens;
 use solidcraft_ui_text::tr_by_id as tr;
 pub(super) fn size(ui: &mut Ui, section: SizeSection<'_>) {

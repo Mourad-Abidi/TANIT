@@ -1022,6 +1022,8 @@ fn allocation_environment(
             .collect(),
         content: policy.content.clone(),
         content_revision: policy.content_revision,
+        keep_clear: None,
+        navigator: None,
     };
     env.validate()?;
     if policy.measure.as_ref().is_some_and(|provider| provider.revision() != env.content_revision) {

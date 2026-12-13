@@ -13,7 +13,7 @@ use solidcraft_engine::doc::expr::Kind as ValueKind;
 use solidcraft_engine::doc::{AxisRef, Direction, ExtendTo, FaceAt, FeatureKind, Mat, PlaneRef, Position, ProfileSel, RuledCorners, RuledMode};
 use solidcraft_engine::geom::prelude::*;
 use solidcraft_engine::kernel::{Builds as _, Construction, Continuity};
-use solidcraft_panel_layout::continuity::{self, Levels};
+use solidcraft_ui_intent::continuity::{self, Levels};
 
 use crate::SolveApp;
 use crate::dialogs::{Kind, OPS, op_index};
@@ -262,7 +262,7 @@ pub(crate) fn continuity_help(levels: Levels, note: Option<&str>) -> String {
 }
 
 /// The one control that chooses a continuity order, wherever one is chosen: the shared
-/// continuity picker (`solidcraft_panel_layout::continuity`, also `ui_kit::continuity`) over
+/// continuity picker (`solidcraft_ui_intent::continuity`, also `ui_kit::continuity`) over
 /// `allowed` (what the construction builds, `Construction::offered`). Its labels name the order
 /// and its code, "Curvature (G2)", and its hover text has a line per order. A saved value not in
 /// `allowed` (one the active kernel does not build) stays shown and kept. Tokens: `row, dropdown`.
@@ -1560,7 +1560,7 @@ pub fn for_feature(app: &SolveApp, kind: &FeatureKind, frame: &Mat) -> Option<(K
                 AxisRef::SketchAxis { axis } => (Some(Sel::Axis { name: axis.to_ascii_lowercase(), feature: None }), None),
                 AxisRef::SketchLine { curve, sketch: Some(owner) } => (Some(crate::selection::curve_pick(curve, *owner, s.active_sketch)), None),
                 AxisRef::SketchLine { curve, sketch: None } => (Some(crate::selection::curve_pick(curve, sketch.0, s.active_sketch)), None),
-                AxisRef::Construction { name } => (Some(Sel::Axis { name: name.to_string(), feature: None }), None),
+                AxisRef::Construction { feature } => (s.doc.feature(feature.0).map(|f| Sel::Axis { name: f.name.clone(), feature: Some(f.id) }), None),
                 AxisRef::Line { origin, dir } => (None, Some(crate::dialogs::line_axis_value(s, frame, origin, dir.0))),
                 // An edge or face that is gone stays the reference until another is picked.
                 AxisRef::Model { geo } => match crate::dialogs::model_axis_sel(s, geo) {

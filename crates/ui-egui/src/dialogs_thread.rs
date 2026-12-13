@@ -251,6 +251,7 @@ fn series_label(series: ThreadItem) -> &'static str {
         ThreadItem::UnConstantPitch => "thread.series.un_constant_pitch",
         ThreadItem::Uns => "thread.series.uns",
         ThreadItem::Unj => "thread.series.unj",
+        ThreadItem::CameraFilter => "thread.series.camera_filter",
         ThreadItem::Npt => "thread.series.npt",
         ThreadItem::Nptf => "thread.series.nptf",
         ThreadItem::Npsm => "thread.series.npsm",
@@ -1605,6 +1606,7 @@ pub(crate) fn reopen(d: &mut Dialog, s: &Session, feature: &Feature) {
         additional_faces,
         target_bodies,
         single_face_selection,
+        ..
     } = kind
     else {
         return;

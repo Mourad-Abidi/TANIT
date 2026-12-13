@@ -1872,7 +1872,7 @@ fn desktop_tool_panels_route_to_the_complete_description() {
 #[test]
 fn package_tool_description_drives_export_options_without_desktop_widgets() {
     use crate::dialogs::tool_body::{Picks, ToolBody, describe};
-    use solidcraft_panel_layout::form::{Element, Field};
+    use solidcraft_ui_intent::form::{Element, Field};
 
     struct ExportBody;
     impl ToolBody for ExportBody {

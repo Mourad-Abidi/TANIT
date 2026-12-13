@@ -187,6 +187,7 @@ pub(super) fn describe_field(
             let names =
                 || std::iter::once(solidcraft_engine::sketch::DEFAULT_FONT_FAMILY).chain(families.iter().flat_map(|f| f.iter().map(String::as_str)));
             let targets = names().map(|name| format!("plugin_dialog:font:{}:{name}", field.key)).collect::<Vec<_>>();
+            let mut highlighted = None;
             show(
                 host,
                 &target,
@@ -194,6 +195,7 @@ pub(super) fn describe_field(
                 Row::accessory(
                     &format!("plugin_font_{}", field.key),
                     Accessory::FilteredChoice {
+                        highlighted: &mut highlighted,
                         label: &label,
                         value: text,
                         placeholder: tr!(app, "ui.plugin_dialog_choose"),

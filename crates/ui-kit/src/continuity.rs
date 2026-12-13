@@ -4,7 +4,7 @@
 //! with `solidcraft_panel_layout::continuity::field`; a panel drawn straight into a `Ui` uses
 //! [`row_ui`].
 
-pub use solidcraft_panel_layout::continuity::*;
+pub use solidcraft_ui_intent::continuity::*;
 
 /// The hover text of `levels` in the user's language, with a feature's own `note` after it.
 pub fn help(levels: Levels, note: Option<&str>) -> String {

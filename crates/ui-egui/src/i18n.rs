@@ -418,6 +418,9 @@ impl LocaleNames for Locale {
                     solidcraft_engine::doc::ProfileFallbackKind::SidedShared => {
                         tr!(self, "diagnostic.profile_sided_shared", sketch = &sketch, sides = &sides, shared = &shared, total = &total)
                     }
+                    solidcraft_engine::doc::ProfileFallbackKind::Gone => {
+                        tr!(self, "diagnostic.profile_gone", sketch = &sketch, curves = curves)
+                    }
                 };
                 out.push_str(note.before);
                 out.push_str(&message);

@@ -489,7 +489,7 @@ fn pick(app: &mut SolveApp, sheet: u64, point: Vec2, band: f64, draw: bool) -> R
 fn with_outline(app: &SolveApp, view: u64, picked: Picked) -> Picked {
     let Of::Outline(face) = picked.of else { return picked };
     let at = picked.stroke.first().map(|seg| seg.point_at(0.5));
-    let outline = at.and_then(|at| solidcraft_engine::cmd::drawing_outline(&app.session, view, &picked.body, face, &picked.path, at));
+    let outline = at.and_then(|at| solidcraft_engine::cmd::drawing_dimension::picked_outline(&app.session, view, &picked.body, face, &picked.path, at)).and_then(|p| p.outline);
     Picked { outline, ..picked }
 }
 

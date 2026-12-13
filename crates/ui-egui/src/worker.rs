@@ -11,7 +11,7 @@ pub(crate) fn spawn(name: &str, work: impl FnOnce() + Send + 'static) -> std::io
 /// be skipped (ending a process we started): when the operating system gives no thread, `work`
 /// runs here, before this returns, and there is nothing to wait for.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn spawn_or_run(name: &str, work: impl FnOnce() + Send + 'static) -> Option<std::thread::JoinHandle<()>> {
+pub fn spawn_or_run(name: &str, work: impl FnOnce() + Send + 'static) -> Option<std::thread::JoinHandle<()>> {
     fn take<W>(slot: &std::sync::Mutex<Option<W>>) -> Option<W> {
         slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take()
     }

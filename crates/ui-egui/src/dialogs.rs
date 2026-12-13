@@ -5239,7 +5239,7 @@ impl PickEvents {
     fn note(
         &mut self,
         at: PickAt,
-        outcome: &solidcraft_panel_layout::form::PickOutcome,
+        outcome: &solidcraft_ui_intent::form::PickOutcome,
         single: Option<&Sel>,
         gone: usize,
         item_at: impl Fn(usize) -> Option<Sel>,
@@ -5415,8 +5415,8 @@ pub(crate) fn input_rows_range(d: &mut Dialog, ui: &mut egui::Ui, s: &Session, n
         };
         let count = gone + faces.map_or_else(|| listing.as_ref().map_or(0, |rows| rows.len()), <[Sel]>::len);
         let turn_at = |index: usize| item_at(index).and_then(|item| crate::dialogs_frame::row_turn(s, &d.kind, i, item));
-        let mut outcome = solidcraft_panel_layout::form::PickOutcome::default();
-        let pick = solidcraft_panel_layout::form::GeometryPick {
+        let mut outcome = solidcraft_ui_intent::form::PickOutcome::default();
+        let pick = solidcraft_ui_intent::form::GeometryPick {
             label: inp.label,
             prompt: &text.prompt,
             help: &text.help,
@@ -5426,7 +5426,7 @@ pub(crate) fn input_rows_range(d: &mut Dialog, ui: &mut egui::Ui, s: &Session, n
             clearable: text.clearable,
             expanded,
             chain: inp.chain,
-            listed: (count != 0).then_some(solidcraft_panel_layout::form::PickList { count, label: &label_at, missing: gone, turn: Some(&turn_at) }),
+            listed: (count != 0).then_some(solidcraft_ui_intent::form::PickList { count, label: &label_at, missing: gone, turn: Some(&turn_at), lit: None }),
         };
         let id = format!("pick_{i}");
         let field = crate::tool_form::Field::accessory(&id, crate::tool_form::Accessory::GeometryPick(&pick, &mut outcome));
@@ -5461,8 +5461,8 @@ struct PickSlot {
 }
 
 impl PickSlot {
-    fn pick(&self) -> solidcraft_panel_layout::form::GeometryPick<'_> {
-        solidcraft_panel_layout::form::GeometryPick {
+    fn pick(&self) -> solidcraft_ui_intent::form::GeometryPick<'_> {
+        solidcraft_ui_intent::form::GeometryPick {
             label: self.at.1,
             prompt: &self.text.prompt,
             help: &self.text.help,
@@ -5472,19 +5472,20 @@ impl PickSlot {
             clearable: self.text.clearable,
             expanded: self.expanded,
             chain: self.chain,
-            listed: (!self.listed.is_empty()).then_some(solidcraft_panel_layout::form::PickList {
+            listed: (!self.listed.is_empty()).then_some(solidcraft_ui_intent::form::PickList {
                 count: self.listed.len(),
                 label: &*self.list_label,
                 missing: 0,
                 turn: Some(&*self.list_turn),
+                lit: None,
             }),
         }
     }
 
     fn field<'a>(
         &'a self,
-        pick: &'a solidcraft_panel_layout::form::GeometryPick<'a>,
-        outcome: &'a mut solidcraft_panel_layout::form::PickOutcome,
+        pick: &'a solidcraft_ui_intent::form::GeometryPick<'a>,
+        outcome: &'a mut solidcraft_ui_intent::form::PickOutcome,
     ) -> crate::tool_form::Field<'a> {
         let field = crate::tool_form::Field::accessory(&self.id, crate::tool_form::Accessory::GeometryPick(pick, outcome));
         if let Some(tip) = self.tip { field.with_help(solidcraft_ui_text::tr_by_id(tip)) } else { field }
@@ -5574,7 +5575,7 @@ impl PickSlots {
         Some(self.slots.swap_remove(at))
     }
 
-    fn put(&mut self, slot: PickSlot, outcome: &solidcraft_panel_layout::form::PickOutcome) {
+    fn put(&mut self, slot: PickSlot, outcome: &solidcraft_ui_intent::form::PickOutcome) {
         let PickSlot { at, single, listed, .. } = slot;
         if outcome.shown {
             self.shown.push(at.1);
@@ -5596,7 +5597,7 @@ impl PickSlots {
         }
         let taken: Vec<Option<PickSlot>> = labels.iter().map(|label| self.take(label)).collect();
         let picks: Vec<_> = taken.iter().map(|slot| slot.as_ref().map(PickSlot::pick)).collect();
-        let mut outcomes: Vec<solidcraft_panel_layout::form::PickOutcome> = labels.iter().map(|_| Default::default()).collect();
+        let mut outcomes: Vec<solidcraft_ui_intent::form::PickOutcome> = labels.iter().map(|_| Default::default()).collect();
         let result = {
             let mut extra =
                 taken.iter().zip(&picks).zip(outcomes.iter_mut()).map(|((slot, pick), outcome)| Some(slot.as_ref()?.field(pick.as_ref()?, outcome)));
@@ -5625,7 +5626,7 @@ impl PickSlots {
         crate::scenario::publish_count("dialog:unplaced_picks", unplaced.len() as f64);
         for label in unplaced {
             if let Some(slot) = self.take(label) {
-                let mut outcome = solidcraft_panel_layout::form::PickOutcome::default();
+                let mut outcome = solidcraft_ui_intent::form::PickOutcome::default();
                 let pick = slot.pick();
                 host.show([slot.field(&pick, &mut outcome)]);
                 self.put(slot, &outcome);
@@ -7995,7 +7996,9 @@ fn reference_pick(s: &Session, r: &solidcraft_engine::doc::ObjectRef) -> Option<
         GeoRef::Plane { plane: PlaneRef::Construction { feature, .. } } => {
             s.doc.feature(feature.0).map(|f| Sel::Plane { name: f.name.clone(), feature: Some(f.id) })
         }
-        GeoRef::ConstructPoint { name } => Some(Sel::ConstructionPoint { name: name.to_string(), feature: None }),
+        GeoRef::ConstructPoint { feature } => {
+            s.doc.feature(feature.0).map(|f| Sel::ConstructionPoint { name: f.name.clone(), feature: Some(f.id) })
+        }
         _ => None,
     }
 }
@@ -12106,7 +12109,7 @@ pub(crate) fn angle_axis(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
             use solidcraft_engine::doc::construct::GeoRef;
             let reference = serde_json::from_value::<GeoRef>(other.clone()).ok()?;
             match &reference {
-                GeoRef::Axis { name } => Some(Sel::Axis { name: name.to_string(), feature: None }),
+                GeoRef::Axis { feature } => app.session.doc.feature(feature.0).map(|f| Sel::Axis { name: f.name.clone(), feature: Some(f.id) }),
                 GeoRef::World { axis } => Some(Sel::Axis { name: axis.clone(), feature: None }),
                 _ => model_axis_sel(&app.session, &reference),
             }
@@ -12126,7 +12129,7 @@ fn point_sel(s: &Session, g: &solidcraft_engine::doc::construct::GeoRef) -> Opti
         GeoRef::SketchPoint { sketch, point } => Some(Sel::SketchPoint { id: format!("{sketch}:{point}") }),
         // Shown where it was picked; the dialog keeps the saved reference (`extra.through`).
         GeoRef::Snap { at, .. } => Some(Sel::Vertex { body: String::new(), point: *at }),
-        GeoRef::ConstructPoint { name } => Some(Sel::ConstructionPoint { name: name.to_string(), feature: None }),
+        GeoRef::ConstructPoint { feature } => s.doc.feature(feature.0).map(|f| Sel::ConstructionPoint { name: f.name.clone(), feature: Some(f.id) }),
         GeoRef::Origin => Some(Sel::Vertex { body: String::new(), point: Vec3::ZERO }),
         GeoRef::Point { p } => Some(Sel::Vertex { body: String::new(), point: *p }),
         _ => None,
@@ -12153,7 +12156,7 @@ pub(crate) fn axis_reference_pick(s: &Session, axis: &AxisRef, profile_sketch: O
         AxisRef::SketchLine { curve, sketch } => Some(crate::selection::curve_pick(curve, sketch.or(profile_sketch)?, s.active_sketch)),
         AxisRef::Model { geo: solidcraft_engine::doc::construct::GeoRef::Datum { datum } } => Some(Sel::Axis { name: datum.key(), feature: None }),
         AxisRef::Model { geo } => model_axis_sel(s, geo),
-        AxisRef::Construction { name } => Some(Sel::Axis { name: name.to_string(), feature: None }),
+        AxisRef::Construction { feature } => s.doc.feature(feature.0).map(|f| Sel::Axis { name: f.name.clone(), feature: Some(f.id) }),
         AxisRef::Line { .. } => None,
     }
 }
@@ -12164,8 +12167,8 @@ fn saved_pick(s: &Session, reference: &solidcraft_engine::doc::construct::GeoRef
     use solidcraft_engine::doc::construct::GeoRef;
     Some(match reference {
         GeoRef::World { axis } => Sel::Axis { name: axis.clone(), feature: None },
-        GeoRef::Axis { name } => Sel::Axis { name: name.to_string(), feature: None },
-        GeoRef::ConstructPoint { name } => Sel::ConstructionPoint { name: name.to_string(), feature: None },
+        GeoRef::Axis { feature } => s.doc.feature(feature.0).map(|f| Sel::Axis { name: f.name.clone(), feature: Some(f.id) })?,
+        GeoRef::ConstructPoint { feature } => s.doc.feature(feature.0).map(|f| Sel::ConstructionPoint { name: f.name.clone(), feature: Some(f.id) })?,
         GeoRef::SketchPoint { sketch, point } => Sel::SketchPoint { id: format!("{sketch}:{point}") },
         GeoRef::SketchCurve { sketch, curve } => Sel::SketchCurve { id: curve.clone(), sketch: Some(*sketch) },
         GeoRef::Vertex { at, .. } => Sel::Vertex { body: String::new(), point: *at },
@@ -12794,6 +12797,7 @@ pub fn for_feature(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<Dia
             far,
             // The bolt a clearance hole was sized for: it reopens as one (#17948).
             clearance,
+            ..
         } => {
             let mut d = start("solid.hole")?;
             let free_start = *from_position || *position_in_component;

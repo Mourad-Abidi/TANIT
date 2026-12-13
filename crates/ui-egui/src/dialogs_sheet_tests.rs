@@ -1375,7 +1375,7 @@ fn edge_reference_cards_keep_overrides_with_their_rims_and_corner_actions_in_one
 #[test]
 fn flange_body_exposes_reference_edits_to_a_headless_host() {
     use crate::dialogs::tool_body::{Picks, ToolBody, describe};
-    use solidcraft_panel_layout::form::{Accessory, Control, Element, Field};
+    use solidcraft_ui_intent::form::{Accessory, Control, Element, Field};
 
     #[derive(Default)]
     struct Host {
@@ -1446,7 +1446,7 @@ fn flange_body_exposes_reference_edits_to_a_headless_host() {
         }
 
         fn fields(&mut self, fields: Vec<Field<'_>>) {
-            solidcraft_panel_layout::form::validate(&fields).unwrap();
+            solidcraft_ui_intent::form::validate(&fields).unwrap();
             self.walk("", fields);
         }
     }

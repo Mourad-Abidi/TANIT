@@ -21,7 +21,7 @@ mod report;
 pub(crate) use report::filter_claimed_escape;
 pub(crate) mod shaft_figure;
 mod sketch_controls;
-pub(crate) use solidcraft_panel_layout::form::{Accessory, CatalogItem, Content, Control, Element, Field, Numeric, PaletteItem, Report, Swatch};
+pub(crate) use solidcraft_ui_intent::form::{Accessory, CatalogItem, Content, Control, Element, Field, Numeric, PaletteItem, Report, Swatch};
 
 use crate::ui_kit as kit;
 
@@ -49,7 +49,7 @@ fn render_fields<'a>(ui: &mut egui::Ui, fields: impl IntoIterator<Item = Field<'
     #[cfg(test)]
     let fields = {
         let fields: Vec<_> = fields.into_iter().collect();
-        if let Err(reason) = solidcraft_panel_layout::form::validate(&fields) {
+        if let Err(reason) = solidcraft_ui_intent::form::validate(&fields) {
             panic!("invalid tool form: {reason}");
         }
         fields
@@ -59,7 +59,7 @@ fn render_fields<'a>(ui: &mut egui::Ui, fields: impl IntoIterator<Item = Field<'
         // caller requests an additional target, after the editor has actually been drawn.
         let scoped = match parent {
             Some(parent) => Some(format!("{parent}/{id}")),
-            None if matches!(element, Element::ReferenceCard { .. }) => Some(format!("dialog:reference:{id}")),
+            None if matches!(element, Element::Reference { .. }) => Some(format!("dialog:reference:{id}")),
             None => None,
         };
         let editor_alias = (target.is_some() || scoped.is_some()).then_some(()).and_then(|()| match &element {
@@ -214,7 +214,7 @@ fn show(
             false
         }
         Element::Status(text, severity) => {
-            use solidcraft_panel_layout::form::ResultSeverity;
+            use solidcraft_ui_intent::form::ResultSeverity;
             let tone = match severity {
                 ResultSeverity::Normal => kit::StatusTone::Dim,
                 ResultSeverity::Warning => kit::StatusTone::Warning,
@@ -233,14 +233,14 @@ fn show(
             }
             kit::section_with_key(ui, host_id, label, expanded, |ui| render_fields(ui, children, scoped)).unwrap_or(false)
         }
-        Element::ReferenceCard { label, icon, expanded, hovered, children, delete } => {
+        Element::Reference { label, icon, hovered, children, delete, .. } => {
             let delete_target = delete.as_ref().map(|action| action.target);
             let enter = kit::card_section_with_trailing(
                 ui,
                 id,
                 label,
-                expanded,
-                (Some(icon), delete.map(|action| kit::CardDelete { tooltip: action.tooltip, target: action.target, clicked: action.clicked })),
+                true,
+                (icon, delete.map(|action| kit::CardDelete { tooltip: action.tooltip, target: action.target, clicked: action.clicked })),
                 |over| {
                     if let Some(hovered) = hovered {
                         *hovered = over;
@@ -264,5 +264,6 @@ fn show(
         }
         Element::Content(value) => report::show(ui, id, host_id, value, control_rect),
         Element::Control(control) => sketch_controls::show(ui, control, scoped),
+        Element::Group { children, .. } => render_fields(ui, children, scoped),
     }
 }

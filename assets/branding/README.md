@@ -1,9 +1,9 @@
-# Legacy SolidCraft print and social brand kit
+# SolidCraft brand kit
 
-These files preserve the SolidCraft name and mark for SolidCraft publications and meetups. They are
-separate from the application identity: the running TANIT application uses the original TANIT mark
-in `assets/icons/app/shared/source/tanit-app-logo.svg`. The brand-kit SVGs are plain paths with no
-scripts, fonts, animation or external links, so any printer can use them.
+Logo files for stickers, shirts, the web and social posts. Everything in `logo/` is drawn
+from the app icon (`assets/icons/app/macos/source/SolidCraft.icon/Assets/03-solid-blue-cutout.svg`),
+which is also the last frame of the loading animation (`assets/styles/web/loading-logo.svg`).
+The SVGs are plain paths: no scripts, fonts, animation or external links, so any printer can use them.
 
 ## Files
 
@@ -37,9 +37,9 @@ Other colours, all already used in the project:
 
 | Colour | Hex | Where it comes from |
 |---|---|---|
-| Wordmark blue | `#15499e` | the existing outlined SolidCraft wordmark |
+| Wordmark blue | `#15499e` | loading logo `--word` |
 | Interface accent | `#2678da` | light theme `accent` token (`crates/theme/src/palettes.rs`) |
-| Light background | `#e8ebf0` | the existing SolidCraft brand presentation |
+| Light background | `#e8ebf0` | web loading screen (`assets/styles/web/loading.css`) |
 | Dark background | `#1f232b` | dark theme `file_background` token |
 | Black / white | `#000000` / `#ffffff` | one-colour versions only |
 
