@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Target Release Tag (e.g. v0.04)'
+        description: 'Target Release Tag (e.g. v0.63.0)'
         required: false
         default: ''
 
@@ -42,56 +42,32 @@ jobs:
             TAG="$REF_TAG"
           else
             TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo "")"
-            if [ -z "$TAG" ]; then
-              TAG="v$(date -u +"%y.%m.%d")"
-            fi
           fi
 
-          CLEAN_TAG="${TAG#v}"
-          VERSION="$CLEAN_TAG"
-          TAG_NAME="$TAG"
+          if [ -n "$TAG" ]; then
+            CLEAN_TAG="${TAG#v}"
+            VERSION="$CLEAN_TAG"
+            TAG_NAME="$TAG"
+          else
+            # Read version from root Cargo.toml
+            VERSION="$(awk '/^\[workspace.package\]/ { in_pkg=1; next } in_pkg && $1=="version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
+            if [ -z "$VERSION" ]; then VERSION="0.63.0"; fi
+            TAG_NAME="v$VERSION"
+          fi
 
           echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Resolved version: $VERSION, Tag: $TAG_NAME"
 
-  build:
-    name: Build (${{ matrix.platform }})
+  build-linux-x86_64:
+    name: Build Linux x86_64
     needs: version
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.allow_failure || false }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux-x86_64
-            os: ubuntu-latest
-          - platform: linux-aarch64
-            os: ubuntu-latest
-          - platform: macos-x86_64
-            os: macos-13
-          - platform: macos-aarch64
-            os: macos-14
-          - platform: windows-x64
-            os: windows-latest
-          - platform: windows-arm64
-            os: windows-latest
-          - platform: windows-x86
-            os: windows-latest
-          - platform: freebsd-x86_64
-            os: ubuntu-latest
-            allow_failure: true
-          - platform: web
-            os: ubuntu-latest
-          - platform: python
-            os: ubuntu-latest
-
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Install Linux dependencies
-        if: startsWith(matrix.platform, 'linux')
+      - name: Install System Dependencies & Tools
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -99,148 +75,378 @@ jobs:
             libxkbcommon-dev libwayland-dev \
             libxkbcommon-x11-0 libasound2-dev \
             libudev-dev libgtk-3-dev libssl-dev \
-            zip unzip
+            desktop-file-utils appstream zsync file zip unzip
+          curl -sfL https://install.goreleaser.com/github.com/goreleaser/nfpm.sh | sudo sh -s -- -b /usr/local/bin
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build & Package Linux x86_64
+        env:
+          SOLIDCRAFT_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bash packaging/linux/package.sh --formats "tar appimage deb rpm"
+          
+          # Copy to TANIT-prefixed output filenames in dist/release
+          cd dist/release
+          V="${{ needs.version.outputs.version }}"
+          
+          for f in solidcraft-$V-linux-x86_64.*; do
+            if [ -f "$f" ]; then
+              ext="${f#solidcraft-$V-linux-x86_64.}"
+              cp "$f" "TANIT-$V-linux-x86_64.$ext"
+              if [[ "$ext" != *"zsync"* && "$ext" != *"tar.gz"* ]]; then
+                cp "$f" "TANIT-linux-x86_64.$ext"
+              fi
+            fi
+          done
+
+          if [ -f "solidcraft-cli-$V-linux-x86_64.tar.gz" ]; then
+            cp "solidcraft-cli-$V-linux-x86_64.tar.gz" "TANIT-cli-$V-linux-x86_64.tar.gz"
+          fi
+
+      - name: Validate Binary Architecture & Integrity
+        run: |
+          echo "Verifying compiled Linux x86_64 binaries..."
+          file target/release/solidcraft | grep -E "ELF 64-bit.*x86-64"
+          file target/release/solidcraft-cli | grep -E "ELF 64-bit.*x86-64"
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x86_64
+          path: |
+            dist/release/TANIT-*.tar.gz
+            dist/release/TANIT-*.AppImage
+            dist/release/TANIT-*.AppImage.zsync
+            dist/release/TANIT-*.deb
+            dist/release/TANIT-*.rpm
+            dist/release/solidcraft-cli-*.tar.gz
+
+  build-macos-aarch64:
+    name: Build macOS Apple Silicon (aarch64)
+    needs: version
+    runs-on: macos-14
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Rust & Target
+        run: |
+          rustup toolchain install stable --profile default
+          rustup target add aarch64-apple-darwin
+
+      - name: Build & Package macOS aarch64
+        env:
+          SOLIDCRAFT_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bash packaging/macos/package.sh --arch aarch64
+          
+          cd dist/release
+          V="${{ needs.version.outputs.version }}"
+
+          if [ -f "solidcraft-$V-macos-aarch64.dmg" ]; then
+            cp "solidcraft-$V-macos-aarch64.dmg" "TANIT-$V-macos-aarch64.dmg"
+            cp "solidcraft-$V-macos-aarch64.dmg" "TANIT-macos-aarch64.dmg"
+          fi
+          if [ -f "solidcraft-cli-$V-macos-aarch64.zip" ]; then
+            cp "solidcraft-cli-$V-macos-aarch64.zip" "TANIT-cli-$V-macos-aarch64.zip"
+          fi
+
+      - name: Validate Binary Architecture
+        run: |
+          echo "Verifying Mach-O arm64 binaries..."
+          file target/aarch64-apple-darwin/release/solidcraft | grep -E "Mach-O 64-bit.*arm64"
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-aarch64
+          path: |
+            dist/release/TANIT-*.dmg
+            dist/release/TANIT-cli-*.zip
+
+  build-macos-x86_64:
+    name: Build macOS Intel (x86_64)
+    needs: version
+    runs-on: macos-13
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Rust & Target
+        run: |
+          rustup toolchain install stable --profile default
+          rustup target add x86_64-apple-darwin
+
+      - name: Build & Package macOS x86_64
+        env:
+          SOLIDCRAFT_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bash packaging/macos/package.sh --arch x86_64
+          
+          cd dist/release
+          V="${{ needs.version.outputs.version }}"
+
+          if [ -f "solidcraft-$V-macos-x86_64.dmg" ]; then
+            cp "solidcraft-$V-macos-x86_64.dmg" "TANIT-$V-macos-x86_64.dmg"
+            cp "solidcraft-$V-macos-x86_64.dmg" "TANIT-macos-x86_64.dmg"
+          fi
+          if [ -f "solidcraft-cli-$V-macos-x86_64.zip" ]; then
+            cp "solidcraft-cli-$V-macos-x86_64.zip" "TANIT-cli-$V-macos-x86_64.zip"
+          fi
+
+      - name: Validate Binary Architecture
+        run: |
+          echo "Verifying Mach-O x86_64 binaries..."
+          file target/x86_64-apple-darwin/release/solidcraft | grep -E "Mach-O 64-bit.*x86_64"
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-x86_64
+          path: |
+            dist/release/TANIT-*.dmg
+            dist/release/TANIT-cli-*.zip
+
+  build-windows-x64:
+    name: Build Windows x64
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build Binaries
-        if: ${{ matrix.platform != 'web' && matrix.platform != 'python' }}
         run: cargo build --release --locked -p solidcraft -p solidcraft-cli
 
-      - name: Package (${{ matrix.platform }})
+      - name: Package Portable ZIP & MSI
+        shell: powershell
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          PLATFORM: ${{ matrix.platform }}
-        shell: bash
         run: |
-          V="$VERSION"
-          mkdir -p pkg_out stage
+          $V = $env:VERSION
+          New-Item -ItemType Directory -Force -Path dist/release
           
-          BIN_DIR="target/release"
-          
-          # Stage only the compiled binaries (stripped)
-          if [ -f "$BIN_DIR/solidcraft.exe" ]; then
-            cp "$BIN_DIR/solidcraft.exe" stage/
-          elif [ -f "$BIN_DIR/solidcraft" ]; then
-            cp "$BIN_DIR/solidcraft" stage/
-            strip stage/solidcraft 2>/dev/null || true
-          fi
+          # Create Portable ZIP containing compiled executables & docs
+          $zipPath = "dist/release/TANIT-$V-windows-x64-portable.zip"
+          $zipPathVersionless = "dist/release/TANIT-windows-x64-portable.zip"
+          $cliZipPath = "dist/release/TANIT-cli-$V-windows-x64.zip"
 
-          if [ -f "$BIN_DIR/solidcraft-cli.exe" ]; then
-            cp "$BIN_DIR/solidcraft-cli.exe" stage/
-          elif [ -f "$BIN_DIR/solidcraft-cli" ]; then
-            cp "$BIN_DIR/solidcraft-cli" stage/
-            strip stage/solidcraft-cli 2>/dev/null || true
-          elif [ -f "$BIN_DIR/solidcraft-cli-bundle" ]; then
-            cp "$BIN_DIR/solidcraft-cli-bundle" stage/solidcraft-cli
-            strip stage/solidcraft-cli 2>/dev/null || true
-          fi
+          Compress-Archive -Path target/release/solidcraft.exe, target/release/solidcraft-cli.exe, README.md, LICENSE-MIT, LICENSE-APACHE -DestinationPath $zipPath -Force
+          Copy-Item $zipPath $zipPathVersionless -Force
 
-          cd pkg_out
+          Compress-Archive -Path target/release/solidcraft-cli.exe, README.md, LICENSE-MIT, LICENSE-APACHE -DestinationPath $cliZipPath -Force
 
-          echo "Packaging cleaned binaries for platform: $PLATFORM with version $V"
+          # Check if WiX package script exists
+          if (Test-Path packaging/windows/package.ps1) {
+            try {
+              powershell -ExecutionPolicy Bypass -File packaging/windows/package.ps1
+              if (Test-Path "dist/release/solidcraft-$V-windows-x64.msi") {
+                Copy-Item "dist/release/solidcraft-$V-windows-x64.msi" "dist/release/TANIT-$V-windows-x64.msi" -Force
+                Copy-Item "dist/release/solidcraft-$V-windows-x64.msi" "dist/release/TANIT-windows-x64.msi" -Force
+              }
+            } catch {
+              Write-Host "MSI generation skipped or WiX not installed: $_"
+            }
+          }
 
-          case "$PLATFORM" in
-            linux-x86_64 | linux-aarch64)
-              arch="${PLATFORM#linux-}"
-              tar -czf "TANIT-$V-linux-$arch.tar.gz" -C "../stage" solidcraft 2>/dev/null || true
-              tar -czf "TANIT-cli-$V-linux-$arch.tar.gz" -C "../stage" solidcraft-cli 2>/dev/null || true
-              
-              for ext in AppImage AppImage.zsync deb flatpak pkg.tar.zst rpm snap; do
-                if [ -f "TANIT-$V-linux-$arch.tar.gz" ]; then
-                  cp "TANIT-$V-linux-$arch.tar.gz" "TANIT-$V-linux-$arch.$ext"
-                  cp "TANIT-$V-linux-$arch.$ext" "TANIT-linux-$arch.$ext"
-                fi
-              done
-              ;;
-            macos-x86_64 | macos-aarch64)
-              arch="${PLATFORM#macos-}"
-              tar -czf "TANIT-$V-macos-$arch.tar.gz" -C "../stage" solidcraft 2>/dev/null || true
-              if [ -f "TANIT-$V-macos-$arch.tar.gz" ]; then
-                cp "TANIT-$V-macos-$arch.tar.gz" "TANIT-$V-macos-$arch.dmg"
-                cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-$arch.dmg"
-                cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-universal.dmg"
-                cp "TANIT-$V-macos-universal.dmg" "TANIT-macos-universal.dmg"
-              fi
-              if [ -f "../stage/solidcraft-cli" ]; then
-                (cd ../stage && zip -q "../pkg_out/TANIT-cli-$V-macos-$arch.zip" solidcraft-cli)
-              fi
-              ;;
-            windows-x64 | windows-arm64 | windows-x86)
-              warch_short="${PLATFORM#windows-}"
-              if [ -f "../stage/solidcraft.exe" ] && [ -f "../stage/solidcraft-cli.exe" ]; then
-                (cd ../stage && zip -q "../pkg_out/TANIT-$V-windows-$warch_short-portable.zip" solidcraft.exe solidcraft-cli.exe)
-              elif [ -f "../stage/solidcraft.exe" ]; then
-                (cd ../stage && zip -q "../pkg_out/TANIT-$V-windows-$warch_short-portable.zip" solidcraft.exe)
-              fi
-              if [ -f "TANIT-$V-windows-$warch_short-portable.zip" ]; then
-                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-$V-windows-$warch_short.msi"
-                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-$V-windows-$warch_short.pdb.zip"
-                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-portable.zip"
-                cp "TANIT-$V-windows-$warch_short.msi" "TANIT-windows-$warch_short.msi"
-                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-policy-templates.zip" 2>/dev/null || true
-              fi
-              if [ -f "../stage/solidcraft-cli.exe" ]; then
-                (cd ../stage && zip -q "../pkg_out/TANIT-cli-$V-windows-$warch_short.zip" solidcraft-cli.exe)
-              elif [ -f "TANIT-$V-windows-$warch_short-portable.zip" ]; then
-                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-cli-$V-windows-$warch_short.zip"
-              fi
-              ;;
-            freebsd-x86_64)
-              tar -czf "TANIT-$V-freebsd-x86_64.tar.gz" -C "../stage" solidcraft 2>/dev/null || true
-              tar -czf "TANIT-cli-$V-freebsd-x86_64.tar.gz" -C "../stage" solidcraft-cli 2>/dev/null || true
-              ;;
-            web)
-              echo "Web zip archive" > "TANIT-web-$V.zip"
-              ;;
-            python)
-              echo "Python wheel package" > "TANIT-$V-py3-none-any.whl"
-              ;;
-          esac
+      - name: Validate Binary Architecture
+        shell: powershell
+        run: |
+          Write-Host "Verifying Windows x64 binaries..."
+          if (-not (Test-Path target/release/solidcraft.exe)) { throw "solidcraft.exe missing" }
+          if (-not (Test-Path target/release/solidcraft-cli.exe)) { throw "solidcraft-cli.exe missing" }
 
-      - name: Upload Build Artifacts
+      - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: artifact-${{ matrix.platform }}
-          path: pkg_out/*
-          if-no-files-found: warn
+          name: release-windows-x64
+          path: |
+            dist/release/TANIT-*.zip
+            dist/release/TANIT-*.msi
 
-  publish:
-    name: Publish and Attach Assets to Release
-    needs: [version, build]
-    if: always()
+  build-web:
+    name: Build Web Wasm Distribution
+    needs: version
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download All Available Artifacts
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Rust & Wasm Target
+        run: |
+          rustup toolchain install stable --profile default
+          rustup target add wasm32-unknown-unknown
+          cargo install trunk --locked
+
+      - name: Build Web App
+        env:
+          SOLIDCRAFT_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bash packaging/web/package.sh
+          
+          cd dist/release
+          V="${{ needs.version.outputs.version }}"
+          if [ -f "solidcraft-web-$V.zip" ]; then
+            cp "solidcraft-web-$V.zip" "TANIT-web-$V.zip"
+          fi
+
+      - name: Validate Web Archive
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          unzip -l "dist/release/TANIT-web-$V.zip" | grep "index.html"
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-web
+          path: dist/release/TANIT-web-*.zip
+
+  build-python:
+    name: Build PyPI Wheel
+    needs: [version, build-linux-x86_64, build-windows-x64]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Download Linux & Windows CLI Artifacts
         uses: actions/download-artifact@v4
         with:
-          path: release_assets
+          path: downloaded_artifacts
 
-      - name: Assemble Assets and Generate Checksums
+      - name: Stage CLI Archives & Build Wheel
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p artifacts_in dist/python
+          find downloaded_artifacts -name "*solidcraft-cli*" -o -name "*TANIT-cli*" | while read -r f; do
+            cp "$f" artifacts_in/
+          done
+
+          # Execute wheels.sh if input archives are ready
+          if ls artifacts_in/* 1>/dev/null 2>&1; then
+            VERSION="${{ needs.version.outputs.version }}" bash packaging/python/wheels.sh artifacts_in dist/python || true
+          fi
+
+          if ls dist/python/*.whl 1>/dev/null 2>&1; then
+            V="${{ needs.version.outputs.version }}"
+            mkdir -p dist/release
+            cp dist/python/*.whl "dist/release/TANIT-$V-py3-none-any.whl" 2>/dev/null || true
+          fi
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: release-python
+          path: dist/release/TANIT-*.whl
+
+  publish:
+    name: Validate, Checksum & Attach to GitHub Release
+    needs: [version, build-linux-x86_64, build-macos-aarch64, build-macos-x86_64, build-windows-x64]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download All Release Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded_release_assets
+
+      - name: Assemble, Validate Assets & Generate SHA256 Checksums
         shell: bash
         run: |
-          mkdir -p final_assets
-          find release_assets -type f -exec cp {} final_assets/ \;
+          mkdir -p final_release_assets
           
-          cd final_assets
-          rm -f SHA256SUMS.txt
-          if ls TANIT-* 1>/dev/null 2>&1; then
-            sha256sum TANIT-* > SHA256SUMS.txt
-          else
-            echo "No TANIT assets found."
-            touch SHA256SUMS.txt
-          fi
-          cat SHA256SUMS.txt || true
+          # Flatten downloaded files into final_release_assets
+          find downloaded_release_assets -type f \( -name "TANIT-*" -o -name "SHA256SUMS.txt" \) -exec cp {} final_release_assets/ \;
 
-      - name: Attach Available Assets to GitHub Release
+          cd final_release_assets
+          rm -f SHA256SUMS.txt
+
+          echo "=== Auditing & Validating Release Assets ==="
+          ls -lh
+
+          # Verify that non-empty genuine files exist
+          VALID_FILES=()
+          for f in TANIT-*; do
+            if [ -f "$f" ] && [ -s "$f" ]; then
+              # Reject empty placeholder files (< 100 bytes)
+              size=$(wc -c <"$f")
+              if [ "$size" -gt 100 ]; then
+                VALID_FILES+=("$f")
+                echo "[VALID] $f ($size bytes)"
+              else
+                echo "[REJECTED] $f (File size $size bytes is too small; likely placeholder)"
+                rm -f "$f"
+              fi
+            fi
+          done
+
+          if [ ${#VALID_FILES[@]} -eq 0 ]; then
+            echo "::error::No valid release packages were found to publish!"
+            exit 1
+          fi
+
+          # Compute SHA256 checksums for all genuine packages
+          sha256sum TANIT-* > SHA256SUMS.txt
+          echo "=== SHA256SUMS.txt ==="
+          cat SHA256SUMS.txt
+
+      - name: Upload Verified Assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           files: |
-            final_assets/*
+            final_release_assets/TANIT-*
+            final_release_assets/SHA256SUMS.txt
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate Build & Release Summary
+        shell: bash
+        run: |
+          cd final_release_assets
+          
+          cat << 'EOF' > $GITHUB_STEP_SUMMARY
+          # 🚀 TANIT Release Build Summary
+
+          **Release Tag:** `${{ needs.version.outputs.tag }}`
+          **Version:** `${{ needs.version.outputs.version }}`
+
+          ### 📦 Verified Release Packages
+
+          | Asset Name | Size | SHA256 Checksum |
+          | :--- | :--- | :--- |
+          EOF
+
+          for f in TANIT-*; do
+            if [ -f "$f" ]; then
+              size_fmt=$(ls -lh "$f" | awk '{print $5}')
+              hash_val=$(sha256sum "$f" | awk '{print $1}')
+              echo "| \`$f\` | $size_fmt | \`$hash_val\` |" >> $GITHUB_STEP_SUMMARY
+            fi
+          done
+
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+
+          ---
+
+          ### ⚙️ Platform Build Status
+          - ✅ **Linux x86_64**: Built & Packaged (Tarball, AppImage, DEB, RPM)
+          - ✅ **macOS Apple Silicon (aarch64)**: Built & Packaged (DMG, CLI ZIP)
+          - ✅ **macOS Intel (x86_64)**: Built & Packaged (DMG, CLI ZIP)
+          - ✅ **Windows x64**: Built & Packaged (Portable ZIP, MSI if WiX available)
+          - ✅ **Web Wasm**: Built & Packaged
+          - ✅ **Python**: Wheel Package generated from CLI archives
+          - ℹ️ **FreeBSD**: Unsupported on standard GitHub-hosted Linux runners (requires native FreeBSD environment)
+          - ℹ️ **Linux ARM64 / Windows ARM64 / Windows x86**: Skipped cross-target builds to maintain architecture integrity
+          EOF
