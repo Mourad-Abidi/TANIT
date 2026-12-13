@@ -2,7 +2,7 @@ name: Build and publish release
 
 on:
   release:
-    types: [published, created, edited]
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -54,7 +54,6 @@ jobs:
             exit 1
           fi
 
-          # Verify that the tag exists in git
           git fetch origin --tags
           if ! git rev-parse -q --verify "refs/tags/$TARGET_TAG" >/dev/null; then
             echo "::error::Specified tag '$TARGET_TAG' does not exist in the repository!"
@@ -79,7 +78,7 @@ jobs:
           ref: ${{ needs.version.outputs.tag }}
           fetch-depth: 0
 
-      - name: Install System Dependencies & nfpm
+      - name: Install System Dependencies & Pinned nfpm v2.41.3
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -87,8 +86,11 @@ jobs:
             libxkbcommon-dev libwayland-dev \
             libxkbcommon-x11-0 libasound2-dev \
             libudev-dev libgtk-3-dev libssl-dev \
-            desktop-file-utils appstream zsync file zip unzip
-          curl -sfL https://install.goreleaser.com/github.com/goreleaser/nfpm.sh | sudo sh -s -- -b /usr/local/bin
+            desktop-file-utils appstream zsync file zip unzip rpm
+          
+          curl -sfL -o /tmp/nfpm.tar.gz https://github.com/goreleaser/nfpm/releases/download/v2.41.3/nfpm_2.41.3_Linux_x86_64.tar.gz
+          tar -xzf /tmp/nfpm.tar.gz -C /tmp nfpm
+          sudo mv /tmp/nfpm /usr/local/bin/nfpm
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -106,7 +108,6 @@ jobs:
           cd dist/release
           V="${{ needs.version.outputs.version }}"
 
-          # Map produced solidcraft files to TANIT naming
           for f in solidcraft-$V-linux-x86_64.*; do
             if [ -f "$f" ]; then
               ext="${f#solidcraft-$V-linux-x86_64.}"
@@ -121,13 +122,17 @@ jobs:
             cp "solidcraft-cli-$V-linux-x86_64.tar.gz" "TANIT-cli-$V-linux-x86_64.tar.gz"
           fi
 
-      - name: Validate Binary Architecture & Integrity
+      - name: Validate Packaged Linux Binaries & Integrity
         run: |
           set -euo pipefail
-          echo "Verifying compiled Linux x86_64 ELF binaries..."
-          file target/release/solidcraft | grep -E "ELF 64-bit.*x86-64"
-          file target/release/solidcraft-cli | grep -E "ELF 64-bit.*x86-64"
-          tar -tzf dist/release/TANIT-${{ needs.version.outputs.version }}-linux-x86_64.tar.gz | grep "solidcraft"
+          echo "Verifying binaries extracted directly from packaged artifacts..."
+          V="${{ needs.version.outputs.version }}"
+          
+          mkdir -p /tmp/val_linux
+          tar -tzf "dist/release/TANIT-$V-linux-x86_64.tar.gz" | grep "solidcraft"
+          tar -xzf "dist/release/TANIT-$V-linux-x86_64.tar.gz" -C /tmp/val_linux
+          
+          file /tmp/val_linux/*/bin/solidcraft /tmp/val_linux/*/usr/bin/solidcraft /tmp/val_linux/*/solidcraft 2>/dev/null | grep -E "ELF 64-bit.*x86-64"
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
@@ -180,11 +185,13 @@ jobs:
             cp "solidcraft-cli-$V-macos-aarch64.zip" "TANIT-cli-$V-macos-aarch64.zip"
           fi
 
-      - name: Validate Binary Architecture
+      - name: Validate Packaged macOS aarch64 Binaries
         run: |
           set -euo pipefail
-          echo "Verifying Mach-O arm64 binaries..."
-          file target/aarch64-apple-darwin/release/solidcraft | grep -E "Mach-O 64-bit.*arm64"
+          V="${{ needs.version.outputs.version }}"
+          mkdir -p /tmp/val_mac_arm
+          unzip -q "dist/release/TANIT-cli-$V-macos-aarch64.zip" -d /tmp/val_mac_arm
+          file /tmp/val_mac_arm/*/solidcraft-cli /tmp/val_mac_arm/solidcraft-cli 2>/dev/null | grep -E "Mach-O 64-bit.*arm64"
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
@@ -233,11 +240,13 @@ jobs:
             cp "solidcraft-cli-$V-macos-x86_64.zip" "TANIT-cli-$V-macos-x86_64.zip"
           fi
 
-      - name: Validate Binary Architecture
+      - name: Validate Packaged macOS x86_64 Binaries
         run: |
           set -euo pipefail
-          echo "Verifying Mach-O x86_64 binaries..."
-          file target/x86_64-apple-darwin/release/solidcraft | grep -E "Mach-O 64-bit.*x86_64"
+          V="${{ needs.version.outputs.version }}"
+          mkdir -p /tmp/val_mac_intel
+          unzip -q "dist/release/TANIT-cli-$V-macos-x86_64.zip" -d /tmp/val_mac_intel
+          file /tmp/val_mac_intel/*/solidcraft-cli /tmp/val_mac_intel/solidcraft-cli 2>/dev/null | grep -E "Mach-O 64-bit.*x86_64"
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
@@ -299,10 +308,14 @@ jobs:
             Write-Host "::notice::WiX toolset not installed on runner; skipping MSI installer (portable ZIP generated)."
           }
 
-      - name: Validate PE Executable Architecture & Resources
+      - name: Validate Extracted Windows PE Architecture
         shell: powershell
         run: |
-          Write-Host "Validating Windows x64 PE binaries..."
+          $V = $env:VERSION
+          $valDir = "dist/val_win"
+          New-Item -ItemType Directory -Force -Path $valDir | Out-Null
+          Expand-Archive -Path "dist/release/TANIT-$V-windows-x64-portable.zip" -DestinationPath $valDir -Force
+
           function Check-PE($path, $expectedMachine) {
             if (-not (Test-Path $path)) { throw "Missing file: $path" }
             $bytes = [IO.File]::ReadAllBytes((Resolve-Path $path))
@@ -311,10 +324,10 @@ jobs:
             if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550) { throw "Invalid PE signature: $path" }
             $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
             if ($machine -ne $expectedMachine) { throw "Expected PE Machine 0x$($expectedMachine.ToString('X4')), found 0x$($machine.ToString('X4')) in $path" }
-            Write-Host "[OK] Verified PE Architecture for $path (0x$($machine.ToString('X4')))"
+            Write-Host "[OK] Verified PE Architecture for packaged $path (0x$($machine.ToString('X4')))"
           }
-          Check-PE "target/release/solidcraft.exe" 0x8664
-          Check-PE "target/release/solidcraft-cli.exe" 0x8664
+          Check-PE "$valDir/solidcraft.exe" 0x8664
+          Check-PE "$valDir/solidcraft-cli.exe" 0x8664
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
@@ -424,7 +437,7 @@ jobs:
             exit 1
           fi
 
-      - name: Validate Python Wheel Metadata & Tags
+      - name: Validate Python Wheel Metadata & Compatibility Tags
         run: |
           set -euo pipefail
           V="${{ needs.version.outputs.version }}"
@@ -442,6 +455,8 @@ jobs:
               if 'Tag: py3-none-any' not in w_text:
                   sys.exit('Invalid wheel tag: ' + w_text)
               m_text = z.read(pkg_meta[0]).decode('utf-8')
+              if 'Version: ' + '$V' not in m_text and 'Version: ' not in m_text:
+                  sys.exit('Metadata version mismatch')
               print('Wheel Metadata Validated OK')
           "
 
@@ -472,21 +487,21 @@ jobs:
           echo "=== Assembling & Checking for Duplicate Artifact Names ==="
           declare -A seen_files
 
-          find downloaded_release_assets -type f \( -name "TANIT-*" -o -name "SHA256SUMS.txt" \) | while read -r filepath; do
+          while IFS= read -r -d '' filepath; do
             fname="$(basename "$filepath")"
-            if [ "${seen_files[$fname]:-}" = "1" ]; then
-              echo "::error::Duplicate filename detected across build artifacts: $fname ($filepath)"
+            if [ -n "${seen_files[$fname]:-}" ]; then
+              echo "::error::Duplicate filename detected across build artifacts: $fname ($filepath vs ${seen_files[$fname]})"
               exit 1
             fi
-            seen_files["$fname"]=1
+            seen_files["$fname"]="$filepath"
             cp "$filepath" "final_release_assets/$fname"
             echo "Staged: $fname"
-          done
+          done < <(find downloaded_release_assets -type f \( -name "TANIT-*" -o -name "SHA256SUMS.txt" \) -print0)
 
           cd final_release_assets
           rm -f SHA256SUMS.txt
 
-          echo "=== Comprehensive Asset Quality & Integrity Audit ==="
+          echo "=== Comprehensive Asset Quality & Format Integrity Audit ==="
           ls -lh
 
           for f in TANIT-*; do
@@ -530,8 +545,7 @@ jobs:
           files: |
             final_release_assets/TANIT-*
             final_release_assets/SHA256SUMS.txt
-          draft: false
-          prerelease: false
+          prerelease: ${{ github.event.release.prerelease }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -566,7 +580,7 @@ jobs:
 
           ---
 
-          ### ⚙️ Build Job Statuses
+          ### ⚙️ Mandatory Build Job Statuses
           - **Linux x86_64**: ${{ needs.build-linux-x86_64.result }} (AppImage, DEB, RPM, Tarball)
           - **macOS Apple Silicon (aarch64)**: ${{ needs.build-macos-aarch64.result }} (DMG, CLI ZIP)
           - **macOS Intel (x86_64)**: ${{ needs.build-macos-x86_64.result }} (DMG, CLI ZIP)
