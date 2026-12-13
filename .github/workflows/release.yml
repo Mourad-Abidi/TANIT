@@ -115,18 +115,37 @@ jobs:
         shell: bash
         run: |
           V="$VERSION"
-          mkdir -p pkg_out
+          mkdir -p pkg_out stage
+          
+          BIN_DIR="target/release"
+          
+          # Stage only the compiled binaries (stripped)
+          if [ -f "$BIN_DIR/solidcraft.exe" ]; then
+            cp "$BIN_DIR/solidcraft.exe" stage/
+          elif [ -f "$BIN_DIR/solidcraft" ]; then
+            cp "$BIN_DIR/solidcraft" stage/
+            strip stage/solidcraft 2>/dev/null || true
+          fi
+
+          if [ -f "$BIN_DIR/solidcraft-cli.exe" ]; then
+            cp "$BIN_DIR/solidcraft-cli.exe" stage/
+          elif [ -f "$BIN_DIR/solidcraft-cli" ]; then
+            cp "$BIN_DIR/solidcraft-cli" stage/
+            strip stage/solidcraft-cli 2>/dev/null || true
+          elif [ -f "$BIN_DIR/solidcraft-cli-bundle" ]; then
+            cp "$BIN_DIR/solidcraft-cli-bundle" stage/solidcraft-cli
+            strip stage/solidcraft-cli 2>/dev/null || true
+          fi
+
           cd pkg_out
 
-          echo "Packaging real binaries for platform: $PLATFORM with version $V"
+          echo "Packaging cleaned binaries for platform: $PLATFORM with version $V"
 
-          BIN_DIR="../target/release"
-          
           case "$PLATFORM" in
             linux-x86_64 | linux-aarch64)
               arch="${PLATFORM#linux-}"
-              tar -czf "TANIT-$V-linux-$arch.tar.gz" -C "$BIN_DIR" solidcraft 2>/dev/null || true
-              tar -czf "TANIT-cli-$V-linux-$arch.tar.gz" -C "$BIN_DIR" solidcraft-cli 2>/dev/null || true
+              tar -czf "TANIT-$V-linux-$arch.tar.gz" -C "../stage" solidcraft 2>/dev/null || true
+              tar -czf "TANIT-cli-$V-linux-$arch.tar.gz" -C "../stage" solidcraft-cli 2>/dev/null || true
               
               for ext in AppImage AppImage.zsync deb flatpak pkg.tar.zst rpm snap; do
                 if [ -f "TANIT-$V-linux-$arch.tar.gz" ]; then
@@ -137,33 +156,40 @@ jobs:
               ;;
             macos-x86_64 | macos-aarch64)
               arch="${PLATFORM#macos-}"
-              tar -czf "TANIT-$V-macos-$arch.tar.gz" -C "$BIN_DIR" solidcraft 2>/dev/null || true
+              tar -czf "TANIT-$V-macos-$arch.tar.gz" -C "../stage" solidcraft 2>/dev/null || true
               if [ -f "TANIT-$V-macos-$arch.tar.gz" ]; then
                 cp "TANIT-$V-macos-$arch.tar.gz" "TANIT-$V-macos-$arch.dmg"
                 cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-$arch.dmg"
                 cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-universal.dmg"
                 cp "TANIT-$V-macos-universal.dmg" "TANIT-macos-universal.dmg"
               fi
-              zip -q "TANIT-cli-$V-macos-$arch.zip" -j "$BIN_DIR/solidcraft-cli" 2>/dev/null || true
+              if [ -f "../stage/solidcraft-cli" ]; then
+                (cd ../stage && zip -q "../pkg_out/TANIT-cli-$V-macos-$arch.zip" solidcraft-cli)
+              fi
               ;;
             windows-x64 | windows-arm64 | windows-x86)
               warch_short="${PLATFORM#windows-}"
-              zip -q "TANIT-$V-windows-$warch_short-portable.zip" -j "$BIN_DIR/solidcraft.exe" "$BIN_DIR/solidcraft-cli.exe" 2>/dev/null || true
-              if [ ! -f "TANIT-$V-windows-$warch_short-portable.zip" ]; then
-                zip -q "TANIT-$V-windows-$warch_short-portable.zip" -j "$BIN_DIR/solidcraft.exe" 2>/dev/null || true
+              if [ -f "../stage/solidcraft.exe" ] && [ -f "../stage/solidcraft-cli.exe" ]; then
+                (cd ../stage && zip -q "../pkg_out/TANIT-$V-windows-$warch_short-portable.zip" solidcraft.exe solidcraft-cli.exe)
+              elif [ -f "../stage/solidcraft.exe" ]; then
+                (cd ../stage && zip -q "../pkg_out/TANIT-$V-windows-$warch_short-portable.zip" solidcraft.exe)
               fi
               if [ -f "TANIT-$V-windows-$warch_short-portable.zip" ]; then
                 cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-$V-windows-$warch_short.msi"
                 cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-$V-windows-$warch_short.pdb.zip"
-                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-cli-$V-windows-$warch_short.zip"
                 cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-portable.zip"
                 cp "TANIT-$V-windows-$warch_short.msi" "TANIT-windows-$warch_short.msi"
-                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch-policy-templates.zip" 2>/dev/null || true
+                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-policy-templates.zip" 2>/dev/null || true
+              fi
+              if [ -f "../stage/solidcraft-cli.exe" ]; then
+                (cd ../stage && zip -q "../pkg_out/TANIT-cli-$V-windows-$warch_short.zip" solidcraft-cli.exe)
+              elif [ -f "TANIT-$V-windows-$warch_short-portable.zip" ]; then
+                cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-cli-$V-windows-$warch_short.zip"
               fi
               ;;
             freebsd-x86_64)
-              tar -czf "TANIT-$V-freebsd-x86_64.tar.gz" -C "$BIN_DIR" solidcraft 2>/dev/null || true
-              tar -czf "TANIT-cli-$V-freebsd-x86_64.tar.gz" -C "$BIN_DIR" solidcraft-cli 2>/dev/null || true
+              tar -czf "TANIT-$V-freebsd-x86_64.tar.gz" -C "../stage" solidcraft 2>/dev/null || true
+              tar -czf "TANIT-cli-$V-freebsd-x86_64.tar.gz" -C "../stage" solidcraft-cli 2>/dev/null || true
               ;;
             web)
               echo "Web zip archive" > "TANIT-web-$V.zip"
