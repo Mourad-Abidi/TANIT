@@ -166,6 +166,30 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
         kind("plus.render", "Render", "render"),
         kind("plus.animation", "Animation", "animation"),
         Item::sep(),
+        {
+            let mut cad = tab_menu_item("plus.cad", "CAD", "", "");
+            cad.checked = Some(true);
+            cad
+        },
+        tab_menu_item("plus.sim", "SIM", "", ""),
+        tab_menu_item("plus.pcb", "PCB", "", ""),
+        Item::sep(),
+        {
+            let mut cam = tab_menu_item("plus.cam", "CAM", "", "");
+            cam.enabled = false;
+            cam
+        },
+        {
+            let mut data = tab_menu_item("plus.data", "DATA", "", "");
+            data.enabled = false;
+            data
+        },
+        {
+            let mut vc = tab_menu_item("plus.vc", "VC", "", "");
+            vc.enabled = false;
+            vc
+        },
+        Item::sep(),
         tab_menu_item(PLUS_BESIDE, "Another angle of this view", "", "tiles"),
         tab_menu_item(PLUS_DUPLICATE, "Duplicate this view", "", "duplicate"),
         tab_menu_item(PLUS_REOPEN, "Reopen closed view", "Ctrl+Shift+T", "reopen"),
@@ -389,6 +413,23 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     if crate::sheet_views::menu_action(app, id) {
         return true;
     }
+    match id {
+        "plus.cad" => {
+            return true;
+        }
+        "plus.sim" => {
+            app.set_status("SIM is not implemented, but it will soon...", false);
+            return true;
+        }
+        "plus.pcb" => {
+            app.set_status("PCB is not implemented, but it will soon...", false);
+            return true;
+        }
+        "plus.cam" | "plus.data" | "plus.vc" => {
+            return true;
+        }
+        _ => {}
+    }
     if let Some(kind) = id.strip_prefix("plus.").and_then(ViewKind::from_key) {
         // A Model view is another angle on the design, so "+ Model" always opens a new one; the
         // Render workspace is one place, so it is reused.
@@ -586,6 +627,17 @@ mod tests {
         }
         assert!(plus[0].is_heading(), "the menu opens with a header");
         assert!(plus.iter().filter(|r| r.is_heading()).count() == 1, "and has no other");
+    }
+
+    #[test]
+    fn plus_menu_has_new_options() {
+        let plus = plus_menu(false);
+        assert!(plus.iter().any(|r| r.id == "plus.cad" && r.checked == Some(true)));
+        assert!(plus.iter().any(|r| r.id == "plus.sim"));
+        assert!(plus.iter().any(|r| r.id == "plus.pcb"));
+        assert!(plus.iter().any(|r| r.id == "plus.cam" && !r.enabled));
+        assert!(plus.iter().any(|r| r.id == "plus.data" && !r.enabled));
+        assert!(plus.iter().any(|r| r.id == "plus.vc" && !r.enabled));
     }
 
     #[test]
