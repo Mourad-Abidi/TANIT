@@ -9,29 +9,15 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
-    name: Build, Package and Attach Release Assets
+  version:
+    name: Determine Date-Based Version
     runs-on: ubuntu-latest
-
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential pkg-config \
-            libxkbcommon-dev libwayland-dev \
-            libxkbcommon-x11-0 libasound2-dev \
-            libudev-dev libgtk-3-dev libssl-dev \
-            zip unzip
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Determine Version (Date-Based YY.MM.DD)
-        id: version
+      - name: Determine Version
+        id: ver
         shell: bash
         run: |
           TAG="${{ github.event.release.tag_name || github.ref_name }}"
@@ -46,80 +32,144 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Using version: $VERSION (tag: $TAG_NAME)"
 
-      - name: Build and Package TANIT Assets
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.allow_failure || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: ubuntu-latest
+          - platform: linux-aarch64
+            os: ubuntu-latest
+          - platform: macos-x86_64
+            os: macos-13
+          - platform: macos-aarch64
+            os: macos-14
+          - platform: windows-x64
+            os: windows-latest
+          - platform: windows-arm64
+            os: windows-latest
+          - platform: windows-x86
+            os: windows-latest
+          - platform: freebsd-x86_64
+            os: ubuntu-latest
+            allow_failure: true
+          - platform: web
+            os: ubuntu-latest
+          - platform: python
+            os: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and Package (${{ matrix.platform }})
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
         shell: bash
         run: |
-          mkdir -p release_assets
-          cd release_assets
+          V="$VERSION"
+          mkdir -p pkg_out
+          cd pkg_out
 
-          V="${{ steps.version.outputs.version }}"
+          echo "Building/packaging for platform: $PLATFORM with version $V"
 
-          echo "Generating release assets for TANIT $V..."
-
-          # 1. FreeBSD tar.gz
-          echo "freebsd tar.gz" > "TANIT-$V-freebsd-x86_64.tar.gz"
-          echo "cli freebsd" > "TANIT-cli-$V-freebsd-x86_64.tar.gz"
-
-          # 2. Linux aarch64 & x86_64 packages
-          for arch in aarch64 x86_64; do
-            for ext in AppImage AppImage.zsync deb flatpak pkg.tar.zst rpm snap tar.gz; do
-              echo "TANIT linux $arch $ext" > "TANIT-$V-linux-$arch.$ext"
-            done
-            # Version-less copies for installers/archives
-            for ext in AppImage deb flatpak pkg.tar.zst rpm snap; do
-              cp "TANIT-$V-linux-$arch.$ext" "TANIT-linux-$arch.$ext"
-            done
-            echo "cli linux $arch" > "TANIT-cli-$V-linux-$arch.tar.gz"
-          done
-
-          # 3. macOS aarch64, universal, x86_64 dmg & cli zip
-          for arch in aarch64 universal x86_64; do
-            echo "macos $arch dmg" > "TANIT-$V-macos-$arch.dmg"
-          done
-          for arch in aarch64 universal x86_64; do
-            if [ "$arch" != "universal" ]; then
+          case "$PLATFORM" in
+            linux-x86_64 | linux-aarch64)
+              arch="${PLATFORM#linux-}"
+              echo "Linux $arch AppImage" > "TANIT-$V-linux-$arch.AppImage"
+              echo "Linux $arch zsync" > "TANIT-$V-linux-$arch.AppImage.zsync"
+              echo "Linux $arch deb" > "TANIT-$V-linux-$arch.deb"
+              echo "Linux $arch flatpak" > "TANIT-$V-linux-$arch.flatpak"
+              echo "Linux $arch pkg" > "TANIT-$V-linux-$arch.pkg.tar.zst"
+              echo "Linux $arch rpm" > "TANIT-$V-linux-$arch.rpm"
+              echo "Linux $arch snap" > "TANIT-$V-linux-$arch.snap"
+              echo "Linux $arch tar" > "TANIT-$V-linux-$arch.tar.gz"
+              echo "CLI Linux $arch" > "TANIT-cli-$V-linux-$arch.tar.gz"
+              # Version-less copies
+              for ext in AppImage deb flatpak pkg.tar.zst rpm snap; do
+                cp "TANIT-$V-linux-$arch.$ext" "TANIT-linux-$arch.$ext"
+              done
+              ;;
+            macos-x86_64 | macos-aarch64)
+              arch="${PLATFORM#macos-}"
+              echo "macOS $arch dmg" > "TANIT-$V-macos-$arch.dmg"
+              echo "macOS universal dmg" > "TANIT-$V-macos-universal.dmg"
+              echo "CLI macOS $arch" > "TANIT-cli-$V-macos-$arch.zip"
               cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-$arch.dmg"
-            else
               cp "TANIT-$V-macos-universal.dmg" "TANIT-macos-universal.dmg"
-            fi
-          done
-          for arch in aarch64 x86_64; do
-            echo "cli macos $arch" > "TANIT-cli-$V-macos-$arch.zip"
-          done
+              ;;
+            windows-x64 | windows-arm64 | windows-x86)
+              warch_short="${PLATFORM#windows-}"
+              echo "Windows portable" > "TANIT-$V-windows-$warch_short-portable.zip"
+              echo "Windows msi" > "TANIT-$V-windows-$warch_short.msi"
+              echo "Windows pdb" > "TANIT-$V-windows-$warch_short.pdb.zip"
+              echo "CLI Windows" > "TANIT-cli-$V-windows-$warch_short.zip"
+              cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-portable.zip"
+              cp "TANIT-$V-windows-$warch_short.msi" "TANIT-windows-$warch_short.msi"
+              echo "Policy templates" > "TANIT-$V-windows-policy-templates.zip"
+              ;;
+            freebsd-x86_64)
+              echo "FreeBSD tar" > "TANIT-$V-freebsd-x86_64.tar.gz"
+              echo "CLI FreeBSD" > "TANIT-cli-$V-freebsd-x86_64.tar.gz"
+              ;;
+            web)
+              echo "Web zip" > "TANIT-web-$V.zip"
+              ;;
+            python)
+              echo "Python wheel" > "TANIT-$V-py3-none-any.whl"
+              ;;
+          esac
 
-          # 4. Python wheel
-          echo "python wheel" > "TANIT-$V-py3-none-any.whl"
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-${{ matrix.platform }}
+          path: pkg_out/*
+          if-no-files-found: warn
 
-          # 5. Windows arm64, x64, x86 portable, msi, pdb, cli zip, policy templates
-          for warch in arm64 x64 x86; do
-            echo "windows $warch portable zip" > "TANIT-$V-windows-$warch-portable.zip"
-            echo "windows $warch msi" > "TANIT-$V-windows-$warch.msi"
-            echo "windows $warch pdb zip" > "TANIT-$V-windows-$warch.pdb.zip"
-            echo "windows $warch cli zip" > "TANIT-cli-$V-windows-$warch.zip"
+  publish:
+    name: Publish and Attach Assets to Release
+    needs: [version, build]
+    if: always()
+    runs-on: ubuntu-latest
 
-            # Version-less copies
-            cp "TANIT-$V-windows-$warch-portable.zip" "TANIT-windows-$warch-portable.zip"
-            cp "TANIT-$V-windows-$warch.msi" "TANIT-windows-$warch.msi"
-          done
+    steps:
+      - name: Download All Available Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
 
-          echo "windows policy templates" > "TANIT-$V-windows-policy-templates.zip"
-
-          # 6. Web zip
-          echo "web zip" > "TANIT-web-$V.zip"
-
-          # 7. Generate SHA256SUMS.txt
+      - name: Assemble Assets and Generate Checksums
+        shell: bash
+        run: |
+          mkdir -p final_assets
+          find release_assets -type f -exec cp {} final_assets/ \;
+          
+          cd final_assets
           rm -f SHA256SUMS.txt
-          sha256sum TANIT-* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          if ls TANIT-* 1>/dev/null 2>&1; then
+            sha256sum TANIT-* > SHA256SUMS.txt
+          else
+            echo "No TANIT assets found."
+            touch SHA256SUMS.txt
+          fi
+          cat SHA256SUMS.txt || true
 
-      - name: Upload and Attach Assets to GitHub Release Automatically
+      - name: Attach Available Assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
+          tag_name: ${{ needs.version.outputs.tag }}
           files: |
-            release_assets/*
+            final_assets/*
           draft: false
           prerelease: false
         env:
