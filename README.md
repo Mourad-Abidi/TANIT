@@ -1,333 +1,278 @@
 <p align="center">
-  <img src="assets/icons/app/linux/exports/hicolor/256x256/apps/io.tangencylabs.solidcraft.png" width="96" height="96" alt="SolidCraft" />
+  <img src="assets/icons/tanit.png" width="96" height="96" alt="TANIT" />
 </p>
 
-<h1 align="center">SolidCraft</h1>
+<h1 align="center">TANIT</h1>
 
 <p align="center">
-  <strong>An open-source parametric 3D CAD application built in pure Rust.</strong><br />
-  Sketch, constrain, and build solids with a parametric feature timeline. Change a dimension
-  and watch your model rebuild. Run it on your desktop, in your browser, or let AI agents
-  model through the built-in MCP server.
+  <strong>The Unified Engineering Suite.</strong><br />
+  A modern engineering environment bringing mechanical design, simulation, electronics,
+  manufacturing, scientific data analysis and version control together in one platform.
+</p>
+
+<p align="center">
+  <strong>CAD · SIM · PCB · CAM · DATA · VC</strong>
 </p>
 
 <div align="center">
 
-[![Download for Windows][badge-windows]][windows-msi]
-[![Download for Apple silicon Macs][badge-macos]][macos-dmg]
-[![Download for Intel Macs][badge-macos-intel]][macos-intel-dmg]
-[![Download for Linux][badge-linux]][linux-appimage]
-[![Download Snap package][badge-snap]][snap-install]
+[![Download for Windows][badge-windows]][windows-download]
+[![Download for Apple silicon Macs][badge-macos]][macos-download]
+[![Download for Intel Macs][badge-macos-intel]][macos-intel-download]
+[![Download for Linux][badge-linux]][linux-download]
+[![Download Snap package][badge-snap]][snap-download]
 [![Try it in your browser][badge-web]][web-app]
 
 </div>
 
 <p align="center">
-  <a href="https://solidcraft.io">Website</a> ·
-  <a href="https://solidcraft.io/download">Download</a> ·
-  <a href="https://solidcraft.io/app">Try it in the browser</a> ·
-  <a href="https://docs.solidcraft.io/">Documentation</a> ·
-  <a href="https://www.blacksmith.sh"><img src="https://img.shields.io/badge/CI-Blacksmith-000000?logo=githubactions&logoColor=white" alt="CI powered by Blacksmith" /></a>
-  <a href="https://discord.gg/FtU4NQNVDH">Discord</a> ·
+  <a href="YOUR_TANIT_WEBSITE_URL">Website</a> ·
+  <a href="YOUR_TANIT_DOWNLOAD_URL">Download</a> ·
+  <a href="YOUR_TANIT_WEB_APP_URL">Try it in the browser</a> ·
+  <a href="YOUR_TANIT_DOCUMENTATION_URL">Documentation</a> ·
+  <a href="YOUR_TANIT_CI_URL"><img src="https://img.shields.io/badge/CI-Blacksmith-000000?logo=githubactions&logoColor=white" alt="CI powered by Blacksmith" /></a>
+  <a href="YOUR_TANIT_DISCORD_URL">Discord</a> ·
   <a href="https://github.com/tangency-labs/solidcore">SolidCore</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/tangency-labs/solidcraft/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/tangency-labs/solidcraft/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/tangency-labs/solidcraft/releases/latest"><img src="https://img.shields.io/github/v/release/tangency-labs/solidcraft?label=release" alt="Latest release" /></a>
-  <a href="https://github.com/tangency-labs/solidcraft/releases"><img src="https://img.shields.io/endpoint?url=https://solidcraft.io/badges/downloads.json" alt="Downloads" /></a>
-  <a href="#licence"><img src="https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-67ac09" alt="Licence: MIT OR Apache-2.0" /></a>
-  <a href="https://discord.gg/FtU4NQNVDH"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
-  <a href="https://remade.wiki/projects/solidcraft/"><img src="https://remade.wiki/badges/listed-on-remade-classic.svg" alt="Listed on Remade" /></a>
-  <a href="https://github.com/tangency-labs/solidcraft/stargazers"><img src="https://img.shields.io/github/stars/tangency-labs/solidcraft?style=flat" alt="Stars" /></a>
+  <a href="YOUR_TANIT_CI_BADGE_URL"><img src="YOUR_TANIT_CI_BADGE_IMAGE_URL" alt="CI" /></a>
+  <a href="YOUR_TANIT_LATEST_RELEASE_URL"><img src="YOUR_TANIT_RELEASE_BADGE_IMAGE_URL" alt="Latest release" /></a>
+  <a href="https://img.shields.io/github/downloads/OWNER/REPOSITORY/total?label=downloads"><img src="https://img.shields.io/github/downloads/OWNER/REPOSITORY/total?label=downloads" alt="Total downloads" /></a>
+  <a href="YOUR_TANIT_LICENSE_URL"><img src="https://img.shields.io/badge/licence-see%20repository%20licenses-blue" alt="Licence" /></a>
+  <a href="YOUR_TANIT_DISCORD_URL"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
+  <a href="YOUR_REMADE_LISTING_URL"><img src="https://img.shields.io/badge/Listed%20on-Remade-lightgrey" alt="Listed on Remade" /></a>
+  <a href="https://github.com/OWNER/REPOSITORY/stargazers"><img src="https://img.shields.io/github/stars/OWNER/REPOSITORY?style=flat" alt="Stars" /></a>
+</p>
+
+---
+
+## The Engineering Suite
+
+<!-- Replace this placeholder with the main TANIT application screenshot or demo GIF. -->
+<p align="center">
+  <img src="docs/screenshots/tanit-overview.gif" width="100%" alt="TANIT — unified engineering application" />
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/296178?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-296178" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/296178/daily" alt="tangency-labs%2Fsolidcraft | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/296178?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-296178" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/296178/daily?language=Rust" alt="tangency-labs%2Fsolidcraft | Trendshift (Rust)" width="250" height="55"/></a>
+  <em>One modern graphical environment for the complete engineering workflow.</em>
 </p>
 
-![SolidCraft: model a Raspberry Pi 4 case from an empty design: a sketch dimensioned with parameters, extrude, fillets and shell, a rim rounded in one pick, standoffs patterned on the board's mounting holes, port cut-outs, vent slots, "Pi 4" engraved in a font, a PETG material with its mass in Properties, and a height change in Parameters](docs/screenshots/demo.gif)
+TANIT is an open-source engineering suite being developed to bring six specialized disciplines into one coherent application. Its goal is to make mechanical design, simulation, electronics, manufacturing, scientific computing and engineering project management work together through a unified interface and shared application environment.
 
-*A Raspberry Pi 4 case from an empty design: a sketch dimensioned with the board's parameters, extrude, fillet, shell, the rim rounded in one pick, an M2.5 standoff patterned on the 58 × 49 mm hole rectangle, port cut-outs, vent slots, "Pi 4" engraved in DejaVu Sans Bold and a PETG material defined in the design, with its mass in Properties, then height 24 → 32 mm in Parameters and it all rebuilds. 6× playback with the idle pauses cut. [Full video](https://github.com/tangency-labs/solidcraft/raw/refs/heads/main/docs/screenshots/demo.mp4), recorded with the [demo script](examples/demo/record_ui.sh).*
+TANIT is built around the foundations of several engineering projects:
 
-## Download
+- **SolidCraft** — mechanical CAD and parametric 3D design.
+- **FieldCraft** — simulation and numerical engineering analysis.
+- **PCBCraft** — electronic design and PCB development.
+- **CAMCraft** — computer-aided manufacturing.
+- **GridCraft** — spreadsheet-oriented scientific and engineering data.
+- **VersionControl** — engineering project history and revision management.
 
-- **Windows:** the [installer][windows-msi].
-- **macOS:** the disk image for [Apple silicon][macos-dmg] or [Intel][macos-intel-dmg] Macs.
-- **Linux:** the [AppImage][linux-appimage], or a [Snap package][linux-snap]
-  ([installation instructions][snap-install], including ARM64).
-- **Web:** [try it in your browser][web-app], no install.
+The six planned modules are presented through one TANIT identity:
 
-ARM64 and 32-bit builds, portable zip, .deb, .rpm, Flatpak and the other packages are on the
-[downloads page](docs/downloads.md). The macOS app is signed with a Developer ID and notarized by
-Apple. The Windows files are unsigned for now ([code signing and privacy](https://docs.solidcraft.io/code-signing-policy.html)),
-so SmartScreen may warn: choose **More info**, then **Run anyway**. On SolidCraft 0.11 to 0.14, download once by hand; see
-[updating](https://docs.solidcraft.io/guide/updates.html#updating-from-011-to-014).
-On Windows with SolidCraft 0.53 or earlier, also download the MSI or the portable ZIP once by hand: from
-0.58.0 the standalone x64 EXE is no longer published, so the in-app update can't finish. 0.54 and later
-update in the app as usual.
+| Module | Discipline | Current status |
+|---|---|---|
+| **CAD** | Mechanical design | **Implemented** |
+| **SIM** | Simulation and analysis | In progress |
+| **PCB** | Electronics design | In progress |
+| **CAM** | Computer-aided manufacturing | In progress |
+| **DATA** | Scientific computing and data analysis | In progress |
+| **VC** | Version control | In progress |
 
-## What works
+Only CAD is currently implemented as a usable TANIT module. The other modules are part of the development roadmap and should not yet be considered complete or fully integrated.
 
-Early but usable for simple parts: 75 of 76 public reference parts match their analytic or
-FreeCAD-computed volume, area, centre of mass and bounding box ([oracle](docs/oracle.md)); the
-other is a tracked bug.
+## CAD — Mechanical Design
 
-- **Sketches and constraints:** lines, arcs, splines, text and more, solved by our own constraint solver, with parameter-driven dimensions.
+<badge>Implemented</badge>
+
+The first implemented TANIT module is built upon SolidCraft and provides a modern graphical environment for parametric mechanical design.
+
+- **Sketches and constraints:** lines, arcs, splines, text and more, solved by a constraint solver, with parameter-driven dimensions.
 - **Features:** extrude, revolve, sweep, loft, fillet, chamfer, shell, draft, holes, threads, patterns, mirror, split and combine on an editable parametric timeline.
 - **Parameters and configurations** with unit-aware expressions.
 - **Assemblies** with joints, motion studies, contact sets, interference and mass properties.
-- **Sheet metal** with flanges, hems, fold/unfold and flat patterns. Choose how two edge flanges
-  meet at a corner: **Butt**, **Partial overlap** or **Full overlap**.
+- **Sheet metal** with flanges, hems, fold/unfold and flat patterns.
 - **Plastic enclosure features.**
-- **Files:** STEP, IGES, 3MF, STL, OBJ and glTF in and out where supported, URDF export, `.sc` designs (`.solidcraft` files from earlier releases still open).
-- **Desktop app, browser app, headless CLI and MCP server**, all running the same commands.
+- **Materials and physical properties.**
+- **Files:** STEP, IGES, 3MF, STL, OBJ and glTF in and out where supported, URDF export, and native TANIT project files as implemented.
 
-The full list is in [docs/capabilities.md](docs/capabilities.md) and [docs/features.md](docs/features.md);
-status and plans are in [ROADMAP.md](ROADMAP.md). See also [what people built](docs/showcase.md),
-[3D mouse support](docs/3d-mouse.md) and the [architecture](docs/architecture.md).
+The CAD module is the current foundation of TANIT. Its interface establishes the visual direction for the wider engineering suite.
 
-## Build from source
+## SIM — Simulation & Engineering Analysis
+
+<badge color="warning">In progress</badge>
+
+Planned simulation module based on FieldCraft.
+
+The goal is to provide an engineering analysis environment connected to mechanical models created in CAD. Planned areas include geometry preparation, meshing, material definitions, loads, boundary conditions, solver workflows and result visualization.
+
+## PCB — Electronics Design
+
+<badge color="warning">In progress</badge>
+
+Planned electronics module based on PCBCraft.
+
+The goal is to bring schematic capture, electronic components, PCB layout, routing, design checks and board manufacturing preparation into the TANIT environment.
+
+## CAM — Computer-Aided Manufacturing
+
+<badge color="warning">In progress</badge>
+
+Planned manufacturing module based on CAMCraft.
+
+The goal is to support manufacturing preparation and production workflows, including machining operations, tools, toolpaths, machine configuration and verification.
+
+## DATA — Scientific Computing & Data Analysis
+
+<badge color="warning">In progress</badge>
+
+Planned data module based on GridCraft, with a spreadsheet-oriented workflow for engineering and scientific work.
+
+The intended direction includes:
+
+- Spreadsheet cells, rows, columns and tables.
+- Formulas and mathematical functions.
+- Engineering calculations and structured datasets.
+- Charts, plots and data visualization.
+- 2D and 3D scientific visualization.
+- Importing, processing and exporting engineering data.
+- Exploring simulation and experimental results.
+
+DATA is intended to combine the familiar flexibility of spreadsheet software with tools useful for engineering and scientific analysis.
+
+## VC — Version Control
+
+<badge color="warning">In progress</badge>
+
+Planned engineering version-control module.
+
+The goal is to make project history and revision management part of the engineering workflow, with planned capabilities such as change tracking, revision comparison, branching, merging, history and project restoration.
+
+## One Unified Engineering Environment
+
+TANIT is intended to be one application, not a collection of unrelated applications sharing a name.
+
+### A modern, consistent GUI
+
+- A unified application shell and module navigation.
+- A polished, professional engineering interface.
+- Consistent toolbars, ribbons, panels and workspaces.
+- Shared visual language and reusable interface components.
+- Centralized settings and preferences.
+- Consistent dialogs and property panels.
+- Light and dark themes.
+- Consistent viewport interaction and navigation.
+
+### Connected engineering workflows
+
+The long-term objective is to connect engineering information across modules. For example, a mechanical model created in CAD should be usable in SIM for analysis, with relevant geometry and engineering properties carried across the workflow. Results should be available for exploration in DATA, while CAM and VC should support manufacturing preparation and project revision management.
+
+These are architectural goals, not claims that all cross-module workflows are already implemented.
+
+## Screenshots
+
+<!-- Add real screenshots as each module becomes available. -->
+
+### TANIT — Main Application
+
+![TANIT main application](docs/screenshots/tanit-main.png)
+
+### CAD — Mechanical Design
+
+![TANIT CAD workspace](docs/screenshots/tanit-cad.png)
+
+<!-- SIM, PCB, CAM, DATA and VC screenshots can be added when those modules are implemented. -->
+
+## Build from Source
+
+TANIT is developed using a native, performance-oriented software architecture.
+
+The repository's build instructions describe the required toolchain, dependencies, platform-specific setup and available build targets.
+
+See [the building guide](docs/building.md) for instructions.
+
+Example commands from the current SolidCraft-based foundation (confirm package names against the TANIT workspace before using):
 
 ```sh
-cargo run --release -p solidcraft -- --sample      # desktop app with a sample part
-cargo run --release -p solidcraft-cli -- commands  # the command registry
-cargo run --release -p solidcraft-cli -- run examples/bracket.json --out bracket.step
-cargo xtask ci                                     # fmt, clippy, tests, icons, assets, layers, wasm
+cargo run --release -p solidcraft -- --sample
+cargo run --release -p solidcraft-cli -- commands
+cargo xtask ci
 ```
 
-More commands, the Windows cross-build and the browser build are in [docs/building.md](docs/building.md).
+## AI Agents & Automation
 
-## AI agents (MCP)
+The SolidCraft foundation includes a Model Context Protocol (MCP) interface through `solidcraft-cli mcp`. TANIT's AI-assisted engineering and automation capabilities will depend on the interfaces retained and integrated into the TANIT application.
 
-`solidcraft-cli mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. Headless it
-runs its own design session, or with `--connect` it drives the running app so you can watch.
-Claude Code: `claude mcp add solidcraft -- solidcraft-cli mcp`. If a terminal doesn't find
-`solidcraft-cli` (older Windows installers don't put it on `PATH`), give its full path (by default
-`"C:\\Program Files\\SolidCraft\\solidcraft-cli.exe"`). Tools, access rules and an example session:
-[docs/mcp.md](docs/mcp.md).
+For the current foundation's MCP setup and available tools, see the relevant MCP documentation in the repository. Do not assume that every planned TANIT module is already exposed through MCP.
 
-Agents and scripts that run Python can use the typed client on PyPI instead: `pip install solidcraft`
-([python/README.md](python/README.md), [docs/python-api.md](docs/python-api.md)).
+## Scripts & Command Interfaces
 
-## Scripts
+The SolidCraft foundation supports command-driven design workflows through its CLI and JSON command scripts. TANIT will document the command interfaces available in its integrated application as the architecture develops.
 
-A script is a JSON list of the same commands the UI runs, executed with `solidcraft-cli run`.
-Format and example: [docs/scripts.md](docs/scripts.md). Pages can also be driven through the
-[browser command API](docs/browser-api.md).
+See the existing script and command documentation for the current CAD foundation.
 
-## Plugins (experimental desktop runtime)
+## Development Roadmap
 
-Plugins add separately distributed behaviour without compiling that behaviour into SolidCraft.
-The initial runtime loads **WebAssembly components**, explicitly requested by the user. Merely
-installing a folder, enabling it in Preferences, or opening a design never executes plugin code.
-The interface is experimental: WIT package `craft:plugin@0.2.0`, capability `commands@0.2` (plugins built for 0.1 still run). While
-it is 0.x a minor version may break the one before it; the host refuses a plugin that needs a
-capability it does not have, in plain words. Review a plugin again after an update. The desktop app and headless CLI use the same commands. Browser
-execution, automatic downloads and updates, custom panels, and plugin-defined parametric feature
-types are future work.
+TANIT is under active development. CAD is the first implemented module; SIM, PCB, CAM, DATA and VC are in progress.
 
-### Install and inspect
+The roadmap is to develop the modules progressively while building the shared application infrastructure needed for a consistent interface, project management and cross-module engineering workflows.
 
-A package is a folder named after its id, containing `plugin.json` and a `.wasm` component.
-Preferences > Plugins lists packages under the per-user data folder: `%LOCALAPPDATA%/SolidCraft/plugins`
-on Windows, `~/Library/Application Support/SolidCraft/plugins` on macOS, and
-`${XDG_DATA_HOME:-~/.local/share}/solidcraft/plugins` on Linux. **Show in folder** opens this location.
-You can also inspect and explicitly run a package in another folder. Nothing is downloaded by the host.
-
-A minimal manifest looks like this. Plugin packages and examples are maintained outside this
-repository, as specified in [the plugin RFC](docs/rfcs/0002-plugins.md).
-
-```json
-{
-  "id": "example-box",
-  "name": "Example box",
-  "version": "0.1.0",
-  "description": "Create an ordinary editable box from dimensions.",
-  "capabilities": ["commands@0.1"],
-  "runtime": {
-    "module": "plugin.wasm",
-    "entries": ["make"],
-    "commands": ["solid.box"],
-    "limits": {"fuel": 10000000, "memory_mib": 64, "deadline_ms": 5000}
-  }
-}
-```
-
-Run `plugin.inspect` with `{"path":"/path/to/example-box"}` through the CLI's JSON scripts, MCP
-`execute`, or the desktop control channel's `engine.execute`. It reads the manifest and component
-without executing them, returning the declared commands, limits and an `approval` SHA-256 hash.
-Review the author, code and declared rights before using that hash. Inspection does not approve a
-package. Existing metadata-only packages remain listable but cannot run until they declare a runtime.
-
-### Run explicitly
-
-After reviewing the inspected package, execute:
-
-```json
-{
-  "command": "plugin.run",
-  "params": {
-    "path": "/path/to/example-box",
-    "approval": "<exact approval hash returned by plugin.inspect>",
-    "entry": "make",
-    "params": {"length": 20, "width": 10, "height": 3}
-  }
-}
-```
-
-For example, save that command in a JSON array and use `solidcraft-cli run commands.json`.
-For the running desktop app, send it as the `command` and `params` of a standalone
-`engine.execute` request (see [control protocol](docs/control-protocol.md)). The native host runs
-it on a worker and keeps the window responsive. Stop or a design change discards the pending
-result; the host does not automatically rerun external code. Desktop batches and scripts must send
-`plugin.run` separately. Headless CLI scripts may include it as a normal command.
-
-The hash binds **both the exact manifest bytes and the component bytes**, so an updated package
-requires a fresh inspection and permission review. It is a content identity, not a signature or an
-author's reputation. Agent chat asks before executing external plugin code. MCP and the control
-channel keep their existing file scopes: allow the package folder explicitly where needed. Naming
-a package never grants access to another folder.
-
-### User resource ceilings
-
-The invocation defaults remain **10,000,000 fuel, 64 MiB of guest memory and 5000 ms**.
-The default host ceilings remain **100,000,000,000 fuel and 128 MiB**. A package can declare
-larger fuel, memory, command host-call or guest compute time budgets, but execution is refused until you explicitly raise the host
-ceilings and approve that exact package content. `plugin.inspect` is inert and reports the
-requested limits, current `host_limits`, `within_host_limits` and any `limits_error` even when
-a request is too large.
-
-In the native GUI, open **Preferences > Plugins**, enter **Max plugin fuel**,
-**Max plugin memory (MiB)**, **Max plugin host calls** and **Max plugin guest time (ms)**,
-then choose **Apply** or **OK**. Enter also accepts the values;
-**Cancel** reverts changes since the last Apply and **Restore defaults** resets this page.
-The settings persist in your user preferences and do not travel with saved designs.
-
-For standalone CLI or headless MCP sessions, create a UTF-8 JSON file, for example
-`plugin-limits.json` containing:
-
-```json
-{"max_fuel": 200000000000, "max_memory_mib": 512, "max_host_calls": 2000, "max_deadline_ms": 120000}
-```
-
-Pass it explicitly when starting the process:
-
-```text
-solidcraft-cli --plugin-limits plugin-limits.json run inspect-plugin.json --results
-solidcraft-cli --plugin-limits plugin-limits.json mcp --headless --allow-path /path/to/plugins
-```
-
-Missing fields use the original host ceilings. Connected desktop sessions use the GUI's
-preferences; CLI settings cannot override them. Positive integer fuel, host-call and guest
-deadline millisecond values up to `u64::MAX`
-are accepted without rounding. Guest memory is limited to 4096 MiB by the current Wasm32 ABI;
-that technical boundary requires a different runtime ABI to change. These settings do not change
-a package's declared budget, executes it, adds permissions, or retries a failed invocation.
-Review its manifest and component, obtain the content approval hash, and explicitly invoke it.
-A changed manifest budget requires a fresh approval hash. Keep the selected ceilings within your
-machine's available resources; they are limits on guest execution, not total SolidCraft memory
-or native CAD work. The guest compute deadline pauses during native host work. Its command
-ceiling defaults to 30 seconds, and the command host-call ceiling defaults to 256;
-larger approved requests need these ceilings raised. Existing requests still default to
-256 calls and 5 seconds of guest compute.
-
-Standalone CLI runs and headless MCP use the plugins installed for the desktop app; approvals
-given there last for the run. Add `--keep-plugin-approvals` to keep them between runs, shared
-with the desktop app, so a plugin is installed and approved once, and `--plugins-dir DIR` to use
-a separate set of plugins and approvals, for example in CI. List kept approvals with
-`solidcraft-cli --keep-plugin-approvals exec plugin.grants` and take one back with
-`solidcraft-cli --keep-plugin-approvals exec plugin.revoke '{"id":"PLUGIN_ID"}'`
-([Headless use](docs/plugins.md#headless-use)).
-
-### Permissions, results and saved designs
-
-A plugin can call any command in the MCP catalog whose exact id its manifest lists. Commands that
-reach past the open design are grouped: `file` (saving, exporting, importing, inserting from files,
-libraries), `doc` (opening or switching designs), `app` (settings, window, diagnostics) and `plugin`
-(inspecting or running plugins). Each group is refused unless the manifest requests it in
-`runtime.permissions.command_groups` and the user grants it; this version has no grant UI yet.
-Filesystem calls require matching manifest permissions and approved folder grants. The clock
-requires its manifest permission; otherwise it returns a fixed epoch. No WASI, socket or process
-API is linked. A design container reserves `plugins/<plugin-id>/` for a plugin's own data, kept
-and saved back untouched when the plugin is missing; plugins cannot read or write it until the
-`storage` capability arrives.
-Inspection commands can disclose model data, so review them as permissions too. In particular, the optional
-`model.mesh` permission exposes the requested body's evaluated vertices and triangles in its owning
-component's coordinates (millimetres), with explicit transfer limits. It performs no conversion.
-
-Edits run against an isolated copy of the design. Only a successful call is adopted, as **one Undo
-step**. A trap, exhausted fuel, memory limit, invalid result or refused host call discards the
-transaction, preserving the previous design and undo/redo history. The host validates produced
-native features before accepting them. A plugin that catches a refused host call cannot commit an
-earlier partial edit. CPU-heavy guest loops are bounded by fuel and a deadline; the guide explains
-the separate cost of compiling a component and executing a granted native command.
-
-The result is ordinary native features: they save, undo, redo and rebuild without the plugin.
-Removing the package disables future invocations; it does not remove the features already created.
-Changing the plugin's own parameters means another invocation in this first version; there is no
-plugin-owned timeline evaluation hook yet. Turn an installed plugin off in Preferences > Plugins
-to refuse subsequent desktop calls. Disabling it or changing resource ceilings during a pending
-call prevents adoption. CLI
-processes have their own session policy and do not read the desktop app's preferences.
-
-See the [runtime and author guide](docs/plugin-runtime.md) for the complete manifest, supported
-command boundary, limits, build options, tests and current restrictions.
-For step-by-step package checks and expected results, see the [English test guide](docs/plugin-test-guide.md). The existing
-[parametric plugin design](docs/plugins.md) remains a separate future phase.
+Module status will be updated as functionality is implemented and validated.
 
 ## Contributing
 
-Help is welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers how to build and test, the code map,
-the clean-room and licence rules, and where help is wanted most. Open work is in
-[GitHub issues](https://github.com/tangency-labs/solidcraft/issues); chat is on
-[Discord](https://discord.gg/FtU4NQNVDH).
+Contributions are welcome. Engineers, developers, researchers, students and open-source contributors can help improve TANIT.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, contribution requirements and project guidelines. Current work and planned improvements are tracked in the repository's issues and roadmap.
 
 ## Sponsors
 
-[![CI powered by Blacksmith](docs/sponsors/blacksmith-ci-powered.png)](https://www.blacksmith.sh)
+TANIT values the infrastructure and services that support open-source engineering development.
 
-SolidCraft's continuous integration runs on [Blacksmith](https://www.blacksmith.sh), which
-sponsors its CI minutes.
+If TANIT's CI uses Blacksmith, acknowledge its CI sponsorship here:
+
+[![CI powered by Blacksmith](docs/sponsors/blacksmith-ci-powered.png)](https://www.blacksmith.sh)
 
 ## Disclaimer
 
-The files in this repository are provided as is, without warranty, liability or indemnity, and
-Tangency Labs and the contributors accept no responsibility for any harmful or unlawful use of
-them: read [DISCLAIMER.md](DISCLAIMER.md).
+TANIT is an independent engineering software project. It is not affiliated with, sponsored by or endorsed by Autodesk, Dassault Systèmes, PTC, Siemens, Microsoft or any other commercial engineering software vendor.
 
-## Licence
+Third-party product names and trademarks belong to their respective owners and are used only to describe technologies, compatibility or project origins.
 
-MIT OR Apache-2.0, at your option. Developed under the
-[clean-room contribution rules](AGENTS.md); third-party code and assets retain their
-documented licences and attribution.
+## Licence & Third-Party Notices
 
-That includes the user interface code: the UI kit, the theme's design tokens, the look's glyphs,
-themes and icon code. SolidCraft's branding and artwork are licensed separately, under
-[LICENSE-BRAND](LICENSE-BRAND): the SolidCraft name, logo, app icon and brand kit, and the
-interface icon artwork (the SVG masters in `crates/look/icons/design/svg`). Use them freely as part
-of SolidCraft. Using them in another program or product needs the maintainers' written permission
-first. ATTRIBUTION.md lists the licence of every asset file.
+TANIT combines or builds upon multiple software projects. The licence of the original SolidCraft repository must not be assumed to cover every integrated component, dependency, icon, brand asset or other third-party contribution.
 
-SolidCraft is independent. Behaviour is designed from public documentation, general CAD
-conventions and user feedback. Reference tests use analytic values and open-source tools.
-SolidCraft is not affiliated with, sponsored by or endorsed by Autodesk, Dassault Systèmes, PTC,
-Siemens or any other CAD vendor. Fusion, AutoCAD, Inventor, SolidWorks, CATIA, Onshape, Creo, Blender and
-Tinkercad are trademarks of their respective owners, named only to describe compatibility
-(see [NOTICE](NOTICE)).
+Each component retains its applicable licence, attribution and notice requirements. Consult the repository's `LICENSE`, `NOTICE`, `ATTRIBUTION` and third-party licence files before redistributing builds or assets.
 
-[badge-windows]: https://img.shields.io/badge/Windows-Download-0078D6?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yIDJoOS41djkuNUgyek0xMi41IDJIMjJ2OS41aC05LjV6TTIgMTIuNWg5LjVWMjJIMnpNMTIuNSAxMi41SDIyVjIyaC05LjV6Ii8%2BPC9zdmc%2B
-[badge-macos]: https://img.shields.io/badge/macOS-Apple_silicon-333333?style=for-the-badge&logo=apple&logoColor=white
+TANIT branding, logos, application icons and newly created artwork should have their own clearly documented licensing terms.
+
+---
+
+<p align="center">
+  <strong>TANIT</strong><br />
+  The Unified Engineering Suite
+</p>
+
+<p align="center">
+  CAD · SIM · PCB · CAM · DATA · VC
+</p>
+
+<p align="center">
+  <em>One Platform. Every Engineering Discipline.</em>
+</p>
+
+[badge-windows]: https://img.shields.io/badge/Windows-Download-0078D6?style=for-the-badge&logo=windows&logoColor=white
+[badge-macos]: https://img.shields.io/badge/macOS-Apple_Silicon-333333?style=for-the-badge&logo=apple&logoColor=white
 [badge-macos-intel]: https://img.shields.io/badge/macOS-Intel-333333?style=for-the-badge&logo=apple&logoColor=white
 [badge-linux]: https://img.shields.io/badge/Linux-AppImage-E95420?style=for-the-badge&logo=linux&logoColor=white
 [badge-snap]: https://img.shields.io/badge/Snap-Download-82BEA0?style=for-the-badge&logo=snapcraft&logoColor=white
-[badge-web]: https://img.shields.io/badge/Web-Try_in_browser-2EA44F?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxwYXRoIGQ9Ik0yIDEyaDIwTTEyIDJhMTUgMTUgMCAwIDEgMCAyME0xMiAyYTE1IDE1IDAgMCAwIDAgMjAiLz48L3N2Zz4%3D
-[windows-msi]: https://github.com/tangency-labs/solidcraft/releases/latest/download/solidcraft-windows-x64.msi
-[macos-dmg]: https://github.com/tangency-labs/solidcraft/releases/latest/download/solidcraft-macos-aarch64.dmg
-[macos-intel-dmg]: https://github.com/tangency-labs/solidcraft/releases/latest/download/solidcraft-macos-x86_64.dmg
-[linux-appimage]: https://github.com/tangency-labs/solidcraft/releases/latest/download/solidcraft-linux-x86_64.AppImage
-[linux-snap]: https://github.com/tangency-labs/solidcraft/releases/latest/download/solidcraft-linux-x86_64.snap
-[snap-install]: https://docs.solidcraft.io/guide/getting-started.html#linux-snap
-[web-app]: https://solidcraft.io/app
+[badge-web]: https://img.shields.io/badge/Web-Try_in_browser-2EA44F?style=for-the-badge&logo=googlechrome&logoColor=white
 
+[windows-download]: YOUR_WINDOWS_DOWNLOAD_URL
+[macos-download]: YOUR_MAC_ARM_DOWNLOAD_URL
+[macos-intel-download]: YOUR_MAC_INTEL_DOWNLOAD_URL
+[linux-download]: YOUR_LINUX_DOWNLOAD_URL
+[snap-download]: YOUR_SNAP_DOWNLOAD_URL
+[web-app]: YOUR_TANIT_WEB_APP_URL
