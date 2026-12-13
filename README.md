@@ -176,7 +176,7 @@ These are architectural goals, not claims that all cross-module workflows are al
 
 ### TANIT — Main Application
 
-![TANIT main application](docs/screenshots/tanit-main.png)
+![TANIT main application](docs/screenshots/Screenshot_20261213_194329.png)
 
 ### CAD — Mechanical Design
 
