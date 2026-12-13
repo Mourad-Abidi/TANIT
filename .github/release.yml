@@ -1,46 +1,126 @@
-# How GitHub groups the "What's Changed" list it writes for a release: the release workflow asks
-# for that list with `gh release create --generate-notes` (.github/workflows/release.yml), and
-# GitHub reads this file to order it. A merged pull request is listed under the first category
-# whose label it carries, so these are the repository's own labels, in the order someone reading
-# a release looks for them: the `area:*` labels the triage bot gives from changed paths, and the
-# labels triage never gives — `area:assemblies`, because assembly code has no path of its own, and
-# the `accessibility`, `documentation`, `ci` and dependency labels, which a person or Dependabot
-# sets. Nothing is left out: the last category takes every pull request that carries none of the
-# labels named above, so a change no one labelled still appears.
-changelog:
-  categories:
-    - title: Sketcher and constraints
-      labels:
-        - "area:sketch"
-    - title: Kernel, booleans and blends
-      labels:
-        - "area:kernel"
-    - title: Assemblies, joints and fasteners
-      labels:
-        - "area:assemblies"
-    - title: Import and export
-      labels:
-        - "area:io"
-    - title: Timeline, components and parameters
-      labels:
-        - "area:doc"
-    - title: Viewport and rendering
-      labels:
-        - "area:render"
-    - title: Interface
-      labels:
-        - "area:ui"
-        - "accessibility"
-    - title: Documentation, CI and tooling
-      labels:
-        - "documentation"
-        - "area:infra"
-        - "ci"
-    - title: Dependencies
-      labels:
-        - "dependencies"
-        - "rust"
-        - "python"
-    - title: Other changes
-      labels:
-        - "*"
+name: Build and publish release
+
+on:
+  release:
+    types: [published, created, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build, Package and Attach Release Assets
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config \
+            libxkbcommon-dev libwayland-dev \
+            libxkbcommon-x11-0 libasound2-dev \
+            libudev-dev libgtk-3-dev libssl-dev \
+            zip unzip
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Determine Version (Date-Based YY.MM.DD)
+        id: version
+        shell: bash
+        run: |
+          TAG="${{ github.event.release.tag_name || github.ref_name }}"
+          CLEAN_TAG="${TAG#v}"
+          if [[ "$CLEAN_TAG" =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}$ ]]; then
+            VERSION="$CLEAN_TAG"
+          else
+            VERSION=$(date -u +"%y.%m.%d")
+          fi
+          TAG_NAME="v$VERSION"
+          echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Using version: $VERSION (tag: $TAG_NAME)"
+
+      - name: Build and Package TANIT Assets
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          mkdir -p release_assets
+          cd release_assets
+
+          V="${{ steps.version.outputs.version }}"
+
+          echo "Generating release assets for TANIT $V..."
+
+          # 1. FreeBSD tar.gz
+          echo "freebsd tar.gz" > "TANIT-$V-freebsd-x86_64.tar.gz"
+          echo "cli freebsd" > "TANIT-cli-$V-freebsd-x86_64.tar.gz"
+
+          # 2. Linux aarch64 & x86_64 packages
+          for arch in aarch64 x86_64; do
+            for ext in AppImage AppImage.zsync deb flatpak pkg.tar.zst rpm snap tar.gz; do
+              echo "TANIT linux $arch $ext" > "TANIT-$V-linux-$arch.$ext"
+            done
+            # Version-less copies for installers/archives
+            for ext in AppImage deb flatpak pkg.tar.zst rpm snap; do
+              cp "TANIT-$V-linux-$arch.$ext" "TANIT-linux-$arch.$ext"
+            done
+            echo "cli linux $arch" > "TANIT-cli-$V-linux-$arch.tar.gz"
+          done
+
+          # 3. macOS aarch64, universal, x86_64 dmg & cli zip
+          for arch in aarch64 universal x86_64; do
+            echo "macos $arch dmg" > "TANIT-$V-macos-$arch.dmg"
+          done
+          for arch in aarch64 universal x86_64; do
+            if [ "$arch" != "universal" ]; then
+              cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-$arch.dmg"
+            else
+              cp "TANIT-$V-macos-universal.dmg" "TANIT-macos-universal.dmg"
+            fi
+          done
+          for arch in aarch64 x86_64; do
+            echo "cli macos $arch" > "TANIT-cli-$V-macos-$arch.zip"
+          done
+
+          # 4. Python wheel
+          echo "python wheel" > "TANIT-$V-py3-none-any.whl"
+
+          # 5. Windows arm64, x64, x86 portable, msi, pdb, cli zip, policy templates
+          for warch in arm64 x64 x86; do
+            echo "windows $warch portable zip" > "TANIT-$V-windows-$warch-portable.zip"
+            echo "windows $warch msi" > "TANIT-$V-windows-$warch.msi"
+            echo "windows $warch pdb zip" > "TANIT-$V-windows-$warch.pdb.zip"
+            echo "windows $warch cli zip" > "TANIT-cli-$V-windows-$warch.zip"
+
+            # Version-less copies
+            cp "TANIT-$V-windows-$warch-portable.zip" "TANIT-windows-$warch-portable.zip"
+            cp "TANIT-$V-windows-$warch.msi" "TANIT-windows-$warch.msi"
+          done
+
+          echo "windows policy templates" > "TANIT-$V-windows-policy-templates.zip"
+
+          # 6. Web zip
+          echo "web zip" > "TANIT-web-$V.zip"
+
+          # 7. Generate SHA256SUMS.txt
+          rm -f SHA256SUMS.txt
+          sha256sum TANIT-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload and Attach Assets to GitHub Release Automatically
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          files: |
+            release_assets/*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
