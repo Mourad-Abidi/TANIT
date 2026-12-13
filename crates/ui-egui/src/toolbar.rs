@@ -1626,6 +1626,26 @@ pub(crate) fn shell_cards(app: &SolveApp, available: Rect) -> crate::ui_kit::Car
     }
 }
 
+/// Space kept under the group titles (the PLUGINS ⌄ row) inside the floating ribbon card.
+const RIBBON_BOTTOM_PAD: f32 = 4.0;
+
+/// Floating layout: the ribbon card ends right under the group titles instead of also covering
+/// the `ROW2_HEIGHT` strip reserved below it. Width is untouched. The space the shell reserves
+/// is unchanged; only the painted card and its input shield get shorter, so the view shows
+/// through underneath. `folded` is the tab-row-only ribbon, which keeps its card.
+pub(crate) fn fit_ribbon_card(app: &SolveApp, mut cards: crate::ui_kit::Cards, folded: bool) -> crate::ui_kit::Cards {
+    if folded
+        || !Container::for_layout(app.ui.layout, Surface::Panel).floating()
+        || crate::render_workspace::active(app)
+        || crate::plugin_workspaces::active_id(app).is_some()
+    {
+        return cards;
+    }
+    let content = ribbon_height(app.preferences.ribbon_labels) + RIBBON_BOTTOM_PAD;
+    cards.ribbon.max.y = (cards.workspace.min.y + content).max(cards.ribbon.min.y).min(cards.ribbon.max.y);
+    cards
+}
+
 /// The ribbon is folded to its tab row (`ribbon_tabs_only`, #10112). The Render workspace keeps
 /// its own stage bar whole.
 pub(crate) fn tabs_only(app: &SolveApp) -> bool {
@@ -1684,6 +1704,7 @@ pub(crate) fn pop_out_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, content: Rec
     let available = Rect::from_min_max(egui::pos2(content.left(), top - slide), content.right_bottom());
     let ws_w = current_workspace_width(app);
     let cards = if render { crate::ui_kit::StageBar::cards(available, layout) } else { crate::ui_kit::Cards::new(available, layout, height, ws_w) };
+    let cards = fit_ribbon_card(app, cards, false);
     let r = if floating || render {
         Rect::from_min_max(cards.workspace.min, cards.ribbon.max)
     } else {
@@ -1729,7 +1750,7 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.ui.ribbon_open = false;
     }
     let available = ui.available_rect_before_wrap();
-    let cards = shell_cards(app, available);
+    let cards = fit_ribbon_card(app, shell_cards(app, available), folded);
     let height = if use_card_bounds { cards.bottom - available.top() } else { reserved_height(app) };
     let fill = if floating { Color32::TRANSPARENT } else { t.toolbar };
     let host = Container::for_layout(layout, Surface::Chrome);
@@ -1737,7 +1758,7 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
     let frame = host.edge_frame(fill);
     let mut tab_click = None;
     let chrome = host.show_edge(ui, ribbon.exact_size(height).show_separator_line(false), frame, |ui| {
-        let cards = shell_cards(app, ui.max_rect());
+        let cards = fit_ribbon_card(app, shell_cards(app, ui.max_rect()), folded);
         let r = if use_card_bounds { Rect::from_min_max(cards.workspace.min, cards.ribbon.max) } else { frame.outer_rect(ui.max_rect()) };
         let ws = cards.workspace;
         tab_click = ribbon_contents(app, ui, RibbonShape { floating, cards, r, ws, folded });
@@ -1775,7 +1796,7 @@ fn open_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect, folded: R
     let floating = Container::for_layout(layout, Surface::Panel).floating();
     let full = ribbon_height(app.preferences.ribbon_labels);
     let ws_w = current_workspace_width(app);
-    let cards = crate::ui_kit::Cards::new(available, layout, full, ws_w);
+    let cards = fit_ribbon_card(app, crate::ui_kit::Cards::new(available, layout, full, ws_w), false);
     let r = if floating {
         Rect::from_min_max(cards.workspace.min, cards.ribbon.max)
     } else {
