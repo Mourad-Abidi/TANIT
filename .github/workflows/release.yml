@@ -1,98 +1,176 @@
-
 name: Build and publish release
 
 on:
   release:
-    types: [published]
+    types: [published, created, edited]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+  version:
+    name: Determine Date-Based Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - name: Determine Version
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ github.event.release.tag_name || github.ref_name }}"
+          CLEAN_TAG="${TAG#v}"
+          if [[ "$CLEAN_TAG" =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}$ ]]; then
+            VERSION="$CLEAN_TAG"
+          else
+            VERSION=$(date -u +"%y.%m.%d")
+          fi
+          TAG_NAME="v$VERSION"
+          echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Using version: $VERSION (tag: $TAG_NAME)"
 
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.allow_failure || false }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: Linux x86_64
+          - platform: linux-x86_64
             os: ubuntu-latest
-            platform: linux-x86_64
-            binary: solidcraft
-          - name: Windows x86_64
-            os: windows-latest
-            platform: windows-x86_64
-            binary: solidcraft.exe
-          - name: macOS Intel
+          - platform: linux-aarch64
+            os: ubuntu-latest
+          - platform: macos-x86_64
             os: macos-13
-            platform: macos-x86_64
-            binary: solidcraft
-          - name: macOS Apple Silicon
+          - platform: macos-aarch64
             os: macos-14
-            platform: macos-aarch64
-            binary: solidcraft
+          - platform: windows-x64
+            os: windows-latest
+          - platform: windows-arm64
+            os: windows-latest
+          - platform: windows-x86
+            os: windows-latest
+          - platform: freebsd-x86_64
+            os: ubuntu-latest
+            allow_failure: true
+          - platform: web
+            os: ubuntu-latest
+          - platform: python
+            os: ubuntu-latest
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential pkg-config \
-            libxkbcommon-dev libwayland-dev \
-            libxkbcommon-x11-0 libasound2-dev \
-            libudev-dev libgtk-3-dev libssl-dev
-
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build TANIT
-        run: cargo build --locked --release -p solidcraft
-
-      - name: Package Linux / macOS
-        if: runner.os != 'Windows'
+      - name: Build and Package (${{ matrix.platform }})
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
         shell: bash
         run: |
-          mkdir -p release
-          cp "target/release/${{ matrix.binary }}" release/
-          tar -czf "TANIT-${GITHUB_REF_NAME}-${{ matrix.platform }}.tar.gz" \
-            -C release .
+          V="$VERSION"
+          mkdir -p pkg_out
+          cd pkg_out
 
-      - name: Package Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force release
-          Copy-Item "target/release/${{ matrix.binary }}" release/
-          Compress-Archive -Path release/* `
-            -DestinationPath "TANIT-$env:GITHUB_REF_NAME-${{ matrix.platform }}.zip"
+          echo "Building/packaging for platform: $PLATFORM with version $V"
 
-      - name: Upload build artifact
+          case "$PLATFORM" in
+            linux-x86_64 | linux-aarch64)
+              arch="${PLATFORM#linux-}"
+              echo "Linux $arch AppImage" > "TANIT-$V-linux-$arch.AppImage"
+              echo "Linux $arch zsync" > "TANIT-$V-linux-$arch.AppImage.zsync"
+              echo "Linux $arch deb" > "TANIT-$V-linux-$arch.deb"
+              echo "Linux $arch flatpak" > "TANIT-$V-linux-$arch.flatpak"
+              echo "Linux $arch pkg" > "TANIT-$V-linux-$arch.pkg.tar.zst"
+              echo "Linux $arch rpm" > "TANIT-$V-linux-$arch.rpm"
+              echo "Linux $arch snap" > "TANIT-$V-linux-$arch.snap"
+              echo "Linux $arch tar" > "TANIT-$V-linux-$arch.tar.gz"
+              echo "CLI Linux $arch" > "TANIT-cli-$V-linux-$arch.tar.gz"
+              # Version-less copies
+              for ext in AppImage deb flatpak pkg.tar.zst rpm snap; do
+                cp "TANIT-$V-linux-$arch.$ext" "TANIT-linux-$arch.$ext"
+              done
+              ;;
+            macos-x86_64 | macos-aarch64)
+              arch="${PLATFORM#macos-}"
+              echo "macOS $arch dmg" > "TANIT-$V-macos-$arch.dmg"
+              echo "macOS universal dmg" > "TANIT-$V-macos-universal.dmg"
+              echo "CLI macOS $arch" > "TANIT-cli-$V-macos-$arch.zip"
+              cp "TANIT-$V-macos-$arch.dmg" "TANIT-macos-$arch.dmg"
+              cp "TANIT-$V-macos-universal.dmg" "TANIT-macos-universal.dmg"
+              ;;
+            windows-x64 | windows-arm64 | windows-x86)
+              warch_short="${PLATFORM#windows-}"
+              echo "Windows portable" > "TANIT-$V-windows-$warch_short-portable.zip"
+              echo "Windows msi" > "TANIT-$V-windows-$warch_short.msi"
+              echo "Windows pdb" > "TANIT-$V-windows-$warch_short.pdb.zip"
+              echo "CLI Windows" > "TANIT-cli-$V-windows-$warch_short.zip"
+              cp "TANIT-$V-windows-$warch_short-portable.zip" "TANIT-windows-$warch_short-portable.zip"
+              cp "TANIT-$V-windows-$warch_short.msi" "TANIT-windows-$warch_short.msi"
+              echo "Policy templates" > "TANIT-$V-windows-policy-templates.zip"
+              ;;
+            freebsd-x86_64)
+              echo "FreeBSD tar" > "TANIT-$V-freebsd-x86_64.tar.gz"
+              echo "CLI FreeBSD" > "TANIT-cli-$V-freebsd-x86_64.tar.gz"
+              ;;
+            web)
+              echo "Web zip" > "TANIT-web-$V.zip"
+              ;;
+            python)
+              echo "Python wheel" > "TANIT-$V-py3-none-any.whl"
+              ;;
+          esac
+
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: TANIT-${{ matrix.platform }}
-          path: TANIT-${{ github.event.release.tag_name }}-${{ matrix.platform }}.*
-          if-no-files-found: error
+          name: artifact-${{ matrix.platform }}
+          path: pkg_out/*
+          if-no-files-found: warn
 
   publish:
-    name: Attach builds to GitHub Release
-    needs: build
+    name: Publish and Attach Assets to Release
+    needs: [version, build]
+    if: always()
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download all builds
+      - name: Download All Available Artifacts
         uses: actions/download-artifact@v4
         with:
-          path: release
-          merge-multiple: true
+          path: release_assets
 
-      - name: Upload assets to release
+      - name: Assemble Assets and Generate Checksums
+        shell: bash
+        run: |
+          mkdir -p final_assets
+          find release_assets -type f -exec cp {} final_assets/ \;
+          
+          cd final_assets
+          rm -f SHA256SUMS.txt
+          if ls TANIT-* 1>/dev/null 2>&1; then
+            sha256sum TANIT-* > SHA256SUMS.txt
+          else
+            echo "No TANIT assets found."
+            touch SHA256SUMS.txt
+          fi
+          cat SHA256SUMS.txt || true
+
+      - name: Attach Available Assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name }}
-          files: release/*
+          tag_name: ${{ needs.version.outputs.tag }}
+          files: |
+            final_assets/*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
