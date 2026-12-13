@@ -167,25 +167,25 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
         kind("plus.animation", "Animation", "animation"),
         Item::sep(),
         {
-            let mut cad = tab_menu_item("plus.cad", "CAD", "", "");
+            let mut cad = kind("plus.cad", "CAD", "cad");
             cad.checked = Some(true);
             cad
         },
-        tab_menu_item("plus.sim", "SIM", "", ""),
-        tab_menu_item("plus.pcb", "PCB", "", ""),
+        kind("plus.sim", "SIM", "sim"),
+        kind("plus.pcb", "PCB", "pcb"),
         Item::sep(),
         {
-            let mut cam = tab_menu_item("plus.cam", "CAM", "", "");
+            let mut cam = kind("plus.cam", "CAM", "cam");
             cam.enabled = false;
             cam
         },
         {
-            let mut data = tab_menu_item("plus.data", "DATA", "", "");
+            let mut data = kind("plus.data", "DATA", "data");
             data.enabled = false;
             data
         },
         {
-            let mut vc = tab_menu_item("plus.vc", "VC", "", "");
+            let mut vc = kind("plus.vc", "VC", "vc");
             vc.enabled = false;
             vc
         },
