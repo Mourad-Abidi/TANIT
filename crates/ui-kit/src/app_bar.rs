@@ -2346,11 +2346,31 @@ pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
         crate::icons::paint_ink(p, r, icon, ink);
         return;
     }
+    let ink = match icon {
+        "cad" => egui::Color32::from_rgb(74, 222, 128),
+        "sim" => egui::Color32::from_rgb(167, 139, 250),
+        "pcb" => egui::Color32::from_rgb(56, 189, 248),
+        "cam" => egui::Color32::from_rgb(251, 191, 36),
+        "data" => egui::Color32::from_rgb(52, 211, 153),
+        "vc" => egui::Color32::from_rgb(251, 113, 133),
+        _ => ink,
+    };
     let s = r.width() / 24.0;
-    let stroke = Stroke::new(2.0 * s, ink);
+    let stroke = Stroke::new(if matches!(icon, "cad" | "sim" | "pcb" | "cam" | "data" | "vc") { 1.75 } else { 2.0 } * s, ink);
     let at = |(x, y): (f32, f32)| r.min + vec2(x * s, y * s);
     if icon == "render" {
         p.circle_stroke(at((12.0, 12.0)), 9.0 * s, stroke);
+    }
+    if icon == "pcb" {
+        p.circle_stroke(at((12.0, 3.0)), 1.0 * s, stroke);
+        p.circle_stroke(at((12.0, 21.0)), 1.0 * s, stroke);
+        p.circle_stroke(at((3.0, 12.0)), 1.0 * s, stroke);
+        p.circle_stroke(at((21.0, 12.0)), 1.0 * s, stroke);
+    }
+    if icon == "vc" {
+        p.circle_stroke(at((7.0, 6.0)), 2.25 * s, stroke);
+        p.circle_stroke(at((7.0, 18.0)), 2.25 * s, stroke);
+        p.circle_stroke(at((17.0, 9.0)), 2.25 * s, stroke);
     }
     for line in glyph_lines(icon) {
         p.add(egui::Shape::line(line.iter().map(|&point| at(point)).collect(), stroke));
