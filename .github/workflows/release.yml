@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   version:
-    name: Determine Date-Based Version
+    name: Determine Release Version
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -20,17 +20,21 @@ jobs:
         id: ver
         shell: bash
         run: |
+          # Use release tag name if available, otherwise ref name, otherwise date-based fallback
           TAG="${{ github.event.release.tag_name || github.ref_name }}"
           CLEAN_TAG="${TAG#v}"
-          if [[ "$CLEAN_TAG" =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}$ ]]; then
+          
+          if [ -n "$TAG" ] && [ "$TAG" != "main" ] && [ "$TAG" != "release" ]; then
             VERSION="$CLEAN_TAG"
+            TAG_NAME="$TAG"
           else
             VERSION=$(date -u +"%y.%m.%d")
+            TAG_NAME="v$VERSION"
           fi
-          TAG_NAME="v$VERSION"
+
           echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
           echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Using version: $VERSION (tag: $TAG_NAME)"
+          echo "Resolved version: $VERSION, Tag: $TAG_NAME"
 
   build:
     name: Build (${{ matrix.platform }})
