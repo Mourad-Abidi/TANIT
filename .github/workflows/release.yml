@@ -4,6 +4,11 @@ on:
   release:
     types: [published, created, edited]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target Release Tag (e.g. v0.04)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -16,21 +21,36 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       tag: ${{ steps.ver.outputs.tag }}
     steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Determine Version
         id: ver
         shell: bash
         run: |
-          # Use release tag name if available, otherwise ref name, otherwise date-based fallback
-          TAG="${{ github.event.release.tag_name || github.ref_name }}"
-          CLEAN_TAG="${TAG#v}"
-          
-          if [ -n "$TAG" ] && [ "$TAG" != "main" ] && [ "$TAG" != "release" ]; then
-            VERSION="$CLEAN_TAG"
-            TAG_NAME="$TAG"
+          # Priority: 1. workflow_dispatch input, 2. release event tag, 3. ref tag if v-prefixed, 4. latest git tag, 5. date fallback
+          DISPATCH_TAG="${{ github.event.inputs.tag }}"
+          RELEASE_TAG="${{ github.event.release.tag_name }}"
+          REF_TAG="${{ github.ref_name }}"
+
+          if [ -n "$DISPATCH_TAG" ]; then
+            TAG="$DISPATCH_TAG"
+          elif [ -n "$RELEASE_TAG" ]; then
+            TAG="$RELEASE_TAG"
+          elif [[ "$REF_TAG" =~ ^v[0-9] ]]; then
+            TAG="$REF_TAG"
           else
-            VERSION=$(date -u +"%y.%m.%d")
-            TAG_NAME="v$VERSION"
+            TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo "")"
+            if [ -z "$TAG" ]; then
+              TAG="v$(date -u +"%y.%m.%d")"
+            fi
           fi
+
+          CLEAN_TAG="${TAG#v}"
+          VERSION="$CLEAN_TAG"
+          TAG_NAME="$TAG"
 
           echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
           echo "version=$VERSION" >> $GITHUB_OUTPUT
