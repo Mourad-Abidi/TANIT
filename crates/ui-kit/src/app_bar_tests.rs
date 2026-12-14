@@ -2412,7 +2412,7 @@ fn the_view_switcher_shows_the_whole_view_name_or_ends_it_in_an_ellipsis() {
     assert!(clip.contains_rect(letters), "the whole name is drawn: {letters:?} in {clip:?}");
     // From 420 points down to 380 the switcher narrows step by step: its name ends in "…" and then goes.
     let mut cut = 0;
-    for room in (380..=420).step_by(2) {
+    for room in (406..=446).step_by(2) {
         rig.room = Some(room as f32);
         let (_, output) = rig.frame_output(Vec::new());
         let switcher = solidcraft_ui_registry::rect_of("t:switcher").unwrap_or_else(|| panic!("room {room}: the switcher is drawn"));

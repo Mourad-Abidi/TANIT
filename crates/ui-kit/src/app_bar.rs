@@ -2191,7 +2191,7 @@ fn measure(ui: &egui::Ui, strip: &TabStrip, tab: &DocTab, name: &str, view_typed
     let shown = tab.views.get(active).map_or("", |v| v.name);
     let switch_w = 8.0 + 15.0 + 6.0 + text_width(ui, shown, view_font(true)).min(VIEW_LABEL_MAX) + 6.0 + badge_width(ui, n) + 6.0 + 13.0 + 4.0;
     // The 2 points the tab's painted frame is narrower than its allocation (see below).
-    let switcher = 2.0 + 13.0 + dot + name_w + 8.0 + SLASH + 8.0 + switch_w + 8.0 + 22.0 + 4.0;
+    let switcher = 2.0 + 13.0 + dot + name_w + 8.0 + SLASH + 8.0 + switch_w + 8.0 + 22.0 + 4.0 + 22.0 + 4.0;
     let incoming = ui.ctx().data(|data| {
         let lifted_here = data.get_temp::<ViewDrag>(strip.id.with("view_drag")).is_some_and(|drag| !drag.cancelled);
         if lifted_here { 0.0 } else { data.get_temp::<(usize, f32)>(strip.id.with("view_drag_slot")).map_or(0.0, |(_, width)| width + VIEW_GAP) }
@@ -2220,15 +2220,15 @@ fn measure(ui: &egui::Ui, strip: &TabStrip, tab: &DocTab, name: &str, view_typed
     } else {
         least = match kind {
             SelectedLayout::Pill => pill_min - full_name + least_name,
-            SelectedLayout::Switcher => 2.0 + 13.0 + dot + 8.0 + SLASH + 8.0 + 8.0 + 22.0 + 4.0 + switch_w.min(72.0) + least_name,
+            SelectedLayout::Switcher => 2.0 + 13.0 + dot + 8.0 + SLASH + 8.0 + 8.0 + 22.0 + 4.0 + 22.0 + 4.0 + switch_w.min(72.0) + least_name,
             SelectedLayout::Plain => MIN_TAB,
         };
         (kind, if kind == SelectedLayout::Pill { (pill + incoming).min(room) } else { switcher.min(room.max(MIN_TAB)) })
     };
     let (name_w, switch_w) = if kind == SelectedLayout::Switcher {
         // The tab's painted frame is two points narrower than its allocation. Keep the
-        // switcher and close targets inside it before giving the design name any room.
-        let available = (width - 2.0 - (13.0 + dot + 8.0 + SLASH + 8.0 + 8.0 + 22.0 + 4.0)).max(0.0);
+        // switcher, plus and close targets inside it before giving the design name any room.
+        let available = (width - 2.0 - (13.0 + dot + 8.0 + SLASH + 8.0 + 8.0 + 22.0 + 4.0 + 22.0 + 4.0)).max(0.0);
         let name_w = name_w.min((available - switch_w.min(72.0)).max(0.0));
         (name_w, switch_w.min((available - name_w).max(0.0)))
     } else {
@@ -3278,7 +3278,10 @@ fn draw_switcher(ui: &mut egui::Ui, strip: &TabStrip, tab: &DocTab, pr: Rect, g:
             ui.set_clip_rect(clip);
         }
     }
-    close_design_button(ui, strip, tab, g, Rect::from_center_size(pos2(pr.right() - 15.0, cy), vec2(22.0, 22.0)), 12.0, pen);
+    let close = Rect::from_center_size(pos2(pr.right() - 15.0, cy), vec2(22.0, 22.0));
+    let plus = Rect::from_center_size(pos2(close.left() - 14.0, cy), vec2(22.0, 22.0));
+    plus_button(ui, strip, plus, 12.0, pen);
+    close_design_button(ui, strip, tab, g, close, 12.0, pen);
 }
 
 /// Opens the shared view menu at a card's header control.
