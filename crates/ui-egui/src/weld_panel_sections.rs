@@ -153,7 +153,13 @@ fn where_section(host: &mut impl ToolBody, state: &mut WeldPanelState, can_pick:
             clearable: count > 0,
             expanded: Some(expanded),
             chain: None,
-            listed: (count > 0 && expanded).then_some(solidcraft_ui_intent::form::PickList { count, label: &item_label, missing: 0, turn: None, lit: None }),
+            listed: (count > 0 && expanded).then_some(solidcraft_ui_intent::form::PickList {
+                count,
+                label: &item_label,
+                missing: 0,
+                turn: None,
+                lit: None,
+            }),
         };
         let mut outcome = solidcraft_ui_intent::form::PickOutcome::default();
         render(
