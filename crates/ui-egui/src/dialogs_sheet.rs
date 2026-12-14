@@ -1219,14 +1219,11 @@ impl EdgeRow<'_> {
             let id: &'static str = Box::leak(fields.ids[0].clone().into_boxed_str());
             let title: &'static str = Box::leak(fields.title.clone().into_boxed_str());
             let handle: &'static str = Box::leak(fields.handles[0].clone().into_boxed_str());
-            children.push(
-                Field::reference_card(id, title, "flange", true, flds)
-                    .with_card_delete(solidcraft_ui_intent::form::CardDelete {
-                        tooltip: solidcraft_ui_text::tr_label("Remove this segment"),
-                        target: handle,
-                        clicked: &mut fields.remove,
-                    }),
-            );
+            children.push(Field::reference_card(id, title, "flange", true, flds).with_card_delete(solidcraft_ui_intent::form::CardDelete {
+                tooltip: solidcraft_ui_text::tr_label("Remove this segment"),
+                target: handle,
+                clicked: &mut fields.remove,
+            }));
         }
         Field::reference_card(self.key, &self.label, "flange", self.expanded, children).with_card_hover(&mut self.hovered).target(card_target)
     }
@@ -1318,11 +1315,18 @@ impl BendRow {
     fn fields<'a>(&'a mut self, angle: &'a mut String, height: &'a mut String) -> Field<'a> {
         let [heading, a, h, way] = &self.ids;
         let [at, ht] = &self.targets;
-        Field::reference_card(heading, &self.title, "flange", true, vec![
-            Field::expr(a, "Angle", angle, "").with_quantity(Quantity::Angle).target(at),
-            Field::expr(h, "Height", height, "").with_quantity(Quantity::Length).target(ht),
-            Field::choice(way, "sheet.flange.turn_direction", &mut self.way, &BEND_WAY_LABELS),
-        ]).with_card_delete(solidcraft_ui_intent::form::CardDelete {
+        Field::reference_card(
+            heading,
+            &self.title,
+            "flange",
+            true,
+            vec![
+                Field::expr(a, "Angle", angle, "").with_quantity(Quantity::Angle).target(at),
+                Field::expr(h, "Height", height, "").with_quantity(Quantity::Length).target(ht),
+                Field::choice(way, "sheet.flange.turn_direction", &mut self.way, &BEND_WAY_LABELS),
+            ],
+        )
+        .with_card_delete(solidcraft_ui_intent::form::CardDelete {
             tooltip: solidcraft_ui_text::tr_label("Remove this bend"),
             target: &self.title,
             clicked: &mut self.removed,

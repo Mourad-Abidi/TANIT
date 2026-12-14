@@ -680,11 +680,18 @@ fn variable_fillet_rows(
     let ids: Vec<_> = station_ids.iter().map(|id| ["mid_heading", "mid_position", "mid_radius"].map(|role| id.key(role))).collect();
     for (((position, value), [heading, position_id, radius_id]), remove) in mids.iter_mut().zip(&ids).zip(&mut removed) {
         fields.push(
-            Field::reference_card(heading, "Mid Radius", "fillet", true, vec![
-                Field::numeric(position_id, crate::tool_form::Numeric::Number("Position", position, 0.01..=0.99, 0.01, ""))
-                    .with_help(solidcraft_ui_text::tr_label("Position along the edge, 0 at the start end, 1 at the other")),
-                Field::positive(radius_id, "Mid Radius", value, ""),
-            ]).with_card_delete(solidcraft_ui_intent::form::CardDelete {
+            Field::reference_card(
+                heading,
+                "Mid Radius",
+                "fillet",
+                true,
+                vec![
+                    Field::numeric(position_id, crate::tool_form::Numeric::Number("Position", position, 0.01..=0.99, 0.01, ""))
+                        .with_help(solidcraft_ui_text::tr_label("Position along the edge, 0 at the start end, 1 at the other")),
+                    Field::positive(radius_id, "Mid Radius", value, ""),
+                ],
+            )
+            .with_card_delete(solidcraft_ui_intent::form::CardDelete {
                 tooltip: solidcraft_ui_text::tr_label("Remove this point"),
                 target: heading,
                 clicked: remove,
@@ -1198,9 +1205,7 @@ pub(super) fn describe(app: &mut SolveApp, d: &mut Dialog, host: &mut impl ToolB
                     let note = tr!("ui.fillet_continuity_curvature_note");
                     let levels = fillet_levels(level);
                     let help = crate::dialogs_surface::continuity_help(levels, Some(note));
-                    solidcraft_ui_intent::continuity::field("fi_continuity", "Continuity", &mut level, levels, &help, |field| {
-                        render(host, [field])
-                    });
+                    solidcraft_ui_intent::continuity::field("fi_continuity", "Continuity", &mut level, levels, &help, |field| render(host, [field]));
                     rtype = if level >= 2 { FILLET_CURVATURE } else { FILLET_CONSTANT };
                 }
                 if previous != rtype {

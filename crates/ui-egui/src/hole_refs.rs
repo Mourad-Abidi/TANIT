@@ -545,8 +545,7 @@ pub(crate) fn input_rows(d: &mut Dialog, host: &mut impl crate::dialogs::tool_bo
         if let Some(refs) = refs_mut(d)
             && let (Some(label), Some(value)) = (DISTANCES.get(k), refs.distance.get_mut(k))
         {
-            enter |=
-                host.show([crate::tool_form::Field::expr(label, label, value, "").with_quantity(solidcraft_ui_intent::form::Quantity::Length)]);
+            enter |= host.show([crate::tool_form::Field::expr(label, label, value, "").with_quantity(solidcraft_ui_intent::form::Quantity::Length)]);
             // The field no longer shows the measured value: the user now owns what drives it.
             if refs.shown[k].as_deref().is_some_and(|shown| shown != value.as_str()) {
                 refs.exact[k] = None;

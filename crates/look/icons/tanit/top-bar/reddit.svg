@@ -1,0 +1,17 @@
+<svg viewBox="0 0 256 256" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <mask id="snoo-cutout">
+      <rect width="256" height="256" fill="white" />
+      <circle cx="87.94" cy="149.07" r="14" fill="black" />
+      <circle cx="168.21" cy="149.07" r="14" fill="black" />
+      <path d="M 96 168 A 32 18 0 0 0 160 168 A 32 24 0 0 1 96 168 Z" fill="black" />
+    </mask>
+  </defs>
+  <g mask="url(#snoo-cutout)">
+    <circle cx="174.81" cy="55.45" r="21.18" fill="currentColor" />
+    <path d="M127.77 88.03C125.23 88.03 123.18 86.97 123.18 85.33C123.18 66.35 138.62 50.92 157.59 50.92C160.13 50.92 162.18 52.98 162.18 55.51C162.18 58.04 160.12 60.1 157.59 60.1C143.68 60.1 132.36 71.42 132.36 85.33C132.36 86.97 130.3 88.03 127.77 88.03Z" fill="currentColor" />
+    <circle cx="55.44" cy="123.65" r="29.89" fill="currentColor" />
+    <circle cx="200.56" cy="123.65" r="29.89" fill="currentColor" />
+    <ellipse cx="128.07" cy="149.33" rx="85.33" ry="64.0" fill="currentColor" />
+  </g>
+</svg>

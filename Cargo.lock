@@ -7582,6 +7582,124 @@ dependencies = [
 ]
 
 [[package]]
+name = "tanit"
+version = "0.63.0"
+dependencies = [
+ "block2 0.6.2",
+ "eframe",
+ "egui",
+ "embed-resource",
+ "hidapi",
+ "interprocess",
+ "keyring",
+ "libc",
+ "log",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "pollster 0.4.0",
+ "quick-xml",
+ "raw-window-handle",
+ "rfd",
+ "ron",
+ "rustix 1.1.6",
+ "rustls",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "smed-client",
+ "solidcraft-3dx-client",
+ "solidcraft-bookmarks",
+ "solidcraft-control",
+ "solidcraft-engine",
+ "solidcraft-engine-app",
+ "solidcraft-gpu",
+ "solidcraft-look",
+ "solidcraft-mcp",
+ "solidcraft-space-mouse",
+ "solidcraft-theme",
+ "solidcraft-ui-egui",
+ "solidcraft-ui-kit",
+ "solidcraft-ui-text",
+ "solidcraft-viewport",
+ "solidcraft-viewport-gpu",
+ "solidcraft-window-gpu",
+ "tanit-cli",
+ "ureq",
+ "windows-sys 0.61.2",
+ "winit",
+ "winreg",
+ "x11rb",
+ "zbus 5.19.0",
+]
+
+[[package]]
+name = "tanit-cli"
+version = "0.63.0"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "image",
+ "log",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "solidcraft-engine",
+ "solidcraft-engine-app",
+ "solidcraft-exchange",
+ "solidcraft-gpu",
+ "solidcraft-kernel",
+ "solidcraft-kernel-probe",
+ "solidcraft-mcp",
+ "solidcraft-viewport",
+ "solidcraft-viewport-gpu",
+ "wat",
+]
+
+[[package]]
+name = "tanit-quicklook"
+version = "0.63.0"
+dependencies = [
+ "block2 0.6.2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-metal 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "objc2-quick-look-thumbnailing",
+ "objc2-quick-look-ui",
+ "solidcraft-design-preview",
+]
+
+[[package]]
+name = "tanit-web"
+version = "0.63.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "js-sys",
+ "log",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "solidcraft-control",
+ "solidcraft-engine",
+ "solidcraft-engine-app",
+ "solidcraft-look",
+ "solidcraft-ui-egui",
+ "solidcraft-ui-text",
+ "solidcraft-viewport-gpu",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "tap"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

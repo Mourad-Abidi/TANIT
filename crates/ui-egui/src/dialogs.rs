@@ -5426,7 +5426,13 @@ pub(crate) fn input_rows_range(d: &mut Dialog, ui: &mut egui::Ui, s: &Session, n
             clearable: text.clearable,
             expanded,
             chain: inp.chain,
-            listed: (count != 0).then_some(solidcraft_ui_intent::form::PickList { count, label: &label_at, missing: gone, turn: Some(&turn_at), lit: None }),
+            listed: (count != 0).then_some(solidcraft_ui_intent::form::PickList {
+                count,
+                label: &label_at,
+                missing: gone,
+                turn: Some(&turn_at),
+                lit: None,
+            }),
         };
         let id = format!("pick_{i}");
         let field = crate::tool_form::Field::accessory(&id, crate::tool_form::Accessory::GeometryPick(&pick, &mut outcome));
@@ -7996,9 +8002,7 @@ fn reference_pick(s: &Session, r: &solidcraft_engine::doc::ObjectRef) -> Option<
         GeoRef::Plane { plane: PlaneRef::Construction { feature, .. } } => {
             s.doc.feature(feature.0).map(|f| Sel::Plane { name: f.name.clone(), feature: Some(f.id) })
         }
-        GeoRef::ConstructPoint { feature } => {
-            s.doc.feature(feature.0).map(|f| Sel::ConstructionPoint { name: f.name.clone(), feature: Some(f.id) })
-        }
+        GeoRef::ConstructPoint { feature } => s.doc.feature(feature.0).map(|f| Sel::ConstructionPoint { name: f.name.clone(), feature: Some(f.id) }),
         _ => None,
     }
 }
@@ -12168,7 +12172,9 @@ fn saved_pick(s: &Session, reference: &solidcraft_engine::doc::construct::GeoRef
     Some(match reference {
         GeoRef::World { axis } => Sel::Axis { name: axis.clone(), feature: None },
         GeoRef::Axis { feature } => s.doc.feature(feature.0).map(|f| Sel::Axis { name: f.name.clone(), feature: Some(f.id) })?,
-        GeoRef::ConstructPoint { feature } => s.doc.feature(feature.0).map(|f| Sel::ConstructionPoint { name: f.name.clone(), feature: Some(f.id) })?,
+        GeoRef::ConstructPoint { feature } => {
+            s.doc.feature(feature.0).map(|f| Sel::ConstructionPoint { name: f.name.clone(), feature: Some(f.id) })?
+        }
         GeoRef::SketchPoint { sketch, point } => Sel::SketchPoint { id: format!("{sketch}:{point}") },
         GeoRef::SketchCurve { sketch, curve } => Sel::SketchCurve { id: curve.clone(), sketch: Some(*sketch) },
         GeoRef::Vertex { at, .. } => Sel::Vertex { body: String::new(), point: *at },
