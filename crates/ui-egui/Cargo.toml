@@ -35,6 +35,11 @@ solidcraft-bookmarks = { workspace = true }
 solidcraft-feature-weld = { workspace = true }
 solidcraft-feature-frames = { workspace = true }
 solidcraft-feature-cell-grid = { workspace = true }
+gridcraft-model = { workspace = true }
+gridcraft-calc = { workspace = true }
+gridcraft-core = { workspace = true }
+gridcraft-formula = { workspace = true }
+gridcraft-functions = { workspace = true }
 solidcraft-feature-drawing = { workspace = true }
 craft-plugin = { workspace = true }
 solidcraft-viewport-egui = { workspace = true }

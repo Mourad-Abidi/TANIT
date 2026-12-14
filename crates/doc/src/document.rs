@@ -1099,6 +1099,23 @@ impl EmbossFace {
 }
 
 impl Document {
+    pub fn ensure_spreadsheet(&mut self) -> &mut gridcraft_model::Workbook {
+        if self.spreadsheet.is_none() {
+            self.spreadsheet = Some(std::sync::Arc::new(gridcraft_model::Workbook::default()));
+        }
+        std::sync::Arc::make_mut(self.spreadsheet.as_mut().unwrap())
+    }
+
+    pub fn get_spreadsheet_cell_value(&self, cell_ref_str: &str) -> Option<f64> {
+        let wb = self.spreadsheet.as_ref()?;
+        let cell_ref = gridcraft_core::CellRef::parse(cell_ref_str)?;
+        let sheet = wb.sheets.get(wb.active_sheet.get())?;
+        match sheet.value(cell_ref) {
+            gridcraft_core::Value::Number(n) => Some(n),
+            gridcraft_core::Value::Text(ref t) => gridcraft_core::parse::parse_number_text(t),
+            _ => None,
+        }
+    }
     /// The world frame of one exact placement, without expanding every occurrence: the frame
     /// every origin datum of the placement resolves in ([`crate::construct::resolve_datum`]).
     /// The empty path is the root design frame. The shared walk of an exact placement (the
@@ -6850,6 +6867,9 @@ pub struct Document {
     #[serde(default, skip_serializing_if = "crate::Metadata::is_empty")]
     pub metadata: crate::Metadata,
     pub params: Vec<Param>,
+    /// Optional embedded spreadsheet workbook (GridCraft DATA module integration).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spreadsheet: Option<std::sync::Arc<gridcraft_model::Workbook>>,
     /// Named texts the words of sketch texts can be built from ([`crate::text_params`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub text_params: Vec<crate::text_params::TextParam>,
@@ -7386,6 +7406,7 @@ impl Document {
             kernel: None,
             metadata: Default::default(),
             params: Vec::new(),
+            spreadsheet: None,
             text_params: Vec::new(),
             features: Vec::new(),
             marker: None,

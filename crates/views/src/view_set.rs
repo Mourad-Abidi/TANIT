@@ -26,15 +26,16 @@ pub enum ViewKind {
     Sheet,
     Render,
     Animation,
+    Data,
 }
 
 impl ViewKind {
     /// Every kind, in the order the "+" menu lists them.
-    pub const ALL: [ViewKind; 4] = [ViewKind::Model, ViewKind::Sheet, ViewKind::Render, ViewKind::Animation];
+    pub const ALL: [ViewKind; 5] = [ViewKind::Model, ViewKind::Sheet, ViewKind::Render, ViewKind::Animation, ViewKind::Data];
 
     /// This workspace can draw its contents in the frame of a tile.
     pub fn can_tile(self) -> bool {
-        matches!(self, Self::Model | Self::Sheet | Self::Render)
+        matches!(self, Self::Model | Self::Sheet | Self::Render | Self::Data)
     }
 
     /// The kind's stable key: its name in commands and in the saved form.
@@ -44,6 +45,7 @@ impl ViewKind {
             ViewKind::Sheet => "sheet",
             ViewKind::Render => "render",
             ViewKind::Animation => "animation",
+            ViewKind::Data => "data",
         }
     }
 
@@ -59,6 +61,7 @@ impl ViewKind {
             ViewKind::Sheet => "Sheet",
             ViewKind::Render => "Render",
             ViewKind::Animation => "Animation",
+            ViewKind::Data => "DATA",
         }
     }
 }

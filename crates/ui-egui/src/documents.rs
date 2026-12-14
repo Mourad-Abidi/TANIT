@@ -1001,7 +1001,7 @@ pub fn apply_view(app: &mut SolveApp, view: &DesignView) {
                 app.set_status(error, true);
             }
         }
-        ViewKind::Animation => {}
+        ViewKind::Animation | ViewKind::Data => {}
     }
 }
 
@@ -1274,6 +1274,7 @@ pub(crate) fn view_workspace(kind: ViewKind) -> &'static str {
     match kind {
         ViewKind::Render => "RENDER",
         ViewKind::Sheet => "DRAWING LAYOUT",
+        ViewKind::Data => "DATA",
         _ => "MODEL",
     }
 }
@@ -1503,7 +1504,7 @@ pub fn view_open(app: &mut SolveApp, kind: ViewKind, subject: Option<String>, re
 /// Sheet views return only while their exact sheet still exists.
 fn can_restore(session: &Session, kind: ViewKind, subject: Option<&str>) -> bool {
     match kind {
-        ViewKind::Model | ViewKind::Render => true,
+        ViewKind::Model | ViewKind::Render | ViewKind::Data => true,
         ViewKind::Sheet => crate::sheet_views::resolve_for_session(session, subject).is_some(),
         ViewKind::Animation => false,
     }
@@ -4144,6 +4145,7 @@ pub(crate) fn kind_word(kind: ViewKind) -> &'static str {
         ViewKind::Sheet => "Sheet",
         ViewKind::Render => "Render",
         ViewKind::Animation => "Animation",
+        ViewKind::Data => "DATA",
     }
 }
 
@@ -4154,6 +4156,7 @@ fn view_tip(view: &DesignView, place: usize) -> String {
         ViewKind::Sheet => "tab_strip.workspace_drawing",
         ViewKind::Render => "tab_strip.workspace_render",
         ViewKind::Animation => "tab_strip.workspace_animation",
+        ViewKind::Data => "tab_strip.workspace_design",
     });
     if place < 9 { format!("{} · {workspace} · Alt+{}", view.name, place + 1) } else { format!("{} · {workspace}", view.name) }
 }

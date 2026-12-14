@@ -268,7 +268,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
     let preview_layout = crate::app_bar_custom::preview(app, ui.ctx());
     let customizing = app.toolbar_custom.app_bar_customizing;
     let start_landing = app.home.open && app.home.showing_start();
-    let bar_height = if start_landing && !customizing { 72.0 } else { crate::app_bar::height(customizing) };
+    let bar_height = if start_landing && !customizing { crate::start_page::bar::HEIGHT } else { crate::app_bar::height(customizing) };
     crate::plugin_slots::set_context(app, ui.ctx());
     crate::plugin_slots::refresh(app);
     let t = Tokens::get();
@@ -286,6 +286,10 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             hide_caption_buttons: !app.preferences.show_window_controls,
         };
         let action = chrome.show(ui, r, |ui, content| {
+            if start_landing && !customizing {
+                start_landing_bar(app, ui, r, content);
+                return;
+            }
             if start_landing {
                 let inset = r.shrink2(vec2(10.0, 7.0));
                 ui.painter().rect_filled(inset, t.radius_xl, t.file_surface);
@@ -571,6 +575,47 @@ fn draw_bar_offers(app: &mut SolveApp, ui: &mut egui::Ui, out: &app_bar::BarOut)
     (update, badge)
 }
 
+/// The landing's own title bar (the mock-up's `.st-bar`, drawn by [`crate::start_page::bar`]):
+/// logo, new document, community links, recent search and the workspace, bug, settings and
+/// theme buttons. The window's own buttons keep their places at its ends.
+fn start_landing_bar(app: &mut SolveApp, ui: &mut egui::Ui, r: Rect, content: Rect) {
+    use crate::start_page::bar;
+    let hint = tr!(app, "home.tanit_search_recent").to_string();
+    let new_document = tr!(app, "home.tanit_tip_new_document").to_string();
+    let workspace = tr!(app, "home.tanit_tip_workspace").to_string();
+    let report = tr!(app, "ui.report_a_bug").to_string();
+    let settings = tr!(app, "ui.preferences").to_string();
+    let theme = if app.ui.dark { "Switch to day mode" } else { "Switch to night mode" };
+    let copy = bar::Copy {
+        search_hint: &hint,
+        new_document: &new_document,
+        workspace: &workspace,
+        report: &report,
+        settings: &settings,
+        theme,
+        home: &workspace,
+    };
+    let window = ui.ctx().content_rect();
+    let dark = app.ui.dark;
+    let mut search = std::mem::take(&mut app.home.recent_search);
+    let event = bar::show(ui, r, content, window, dark, true, &mut search, &copy);
+    app.home.recent_search = search;
+    let ctx = ui.ctx().clone();
+    match event {
+        Some(bar::Event::Home | bar::Event::Workspace) => app.home.open = false,
+        Some(bar::Event::NewDocument) => crate::home::start_new(app, &ctx),
+        Some(bar::Event::Social(id)) => {
+            if let Some(link) = crate::links::by_id(id) {
+                crate::help::run(app, &ctx, link.id);
+            }
+        }
+        Some(bar::Event::Report) => crate::help::run(app, &ctx, "report"),
+        Some(bar::Event::Settings) => crate::prefs::open_at(app, 0),
+        Some(bar::Event::Theme) => crate::prefs::toggle_day_night(app),
+        None => {}
+    }
+}
+
 fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
     let t = Tokens::get();
     let search_hint = format!("⌕  {}", tr!(app, "home.tanit_search_recent"));
@@ -589,7 +634,9 @@ fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
     search.visuals_mut().widgets.active.bg_stroke = Stroke::new(1.0, t.accent);
     search.add_sized(
         rect.size(),
-        egui::TextEdit::singleline(&mut app.home.recent_search).hint_text(search_hint).margin(egui::Margin::symmetric(12, 6)),
+        egui::TextEdit::singleline(&mut app.home.recent_search)
+            .hint_text(search_hint)
+            .margin(egui::Margin::symmetric(12, 6)),
     );
 }
 
@@ -1618,32 +1665,19 @@ pub(crate) fn current_workspace_width(app: &SolveApp) -> f32 {
 }
 
 pub(crate) fn shell_cards(app: &SolveApp, available: Rect) -> crate::ui_kit::Cards {
+    if app.docs.views.active().kind == solidcraft_views::ViewKind::Data {
+        return crate::ui_kit::Cards {
+            workspace: Rect::ZERO,
+            ribbon: Rect::ZERO,
+            bottom: available.top(),
+        };
+    }
     if crate::render_workspace::active(app) {
         crate::ui_kit::StageBar::cards(available, app.ui.layout)
     } else {
         let ws_w = current_workspace_width(app);
         crate::ui_kit::Cards::new(available, app.ui.layout, reserved_height(app), ws_w)
     }
-}
-
-/// Space kept under the group titles (the PLUGINS ⌄ row) inside the floating ribbon card.
-const RIBBON_BOTTOM_PAD: f32 = 4.0;
-
-/// Floating layout: the ribbon card ends right under the group titles instead of also covering
-/// the `ROW2_HEIGHT` strip reserved below it. Width is untouched. The space the shell reserves
-/// is unchanged; only the painted card and its input shield get shorter, so the view shows
-/// through underneath. `folded` is the tab-row-only ribbon, which keeps its card.
-pub(crate) fn fit_ribbon_card(app: &SolveApp, mut cards: crate::ui_kit::Cards, folded: bool) -> crate::ui_kit::Cards {
-    if folded
-        || !Container::for_layout(app.ui.layout, Surface::Panel).floating()
-        || crate::render_workspace::active(app)
-        || crate::plugin_workspaces::active_id(app).is_some()
-    {
-        return cards;
-    }
-    let content = ribbon_height(app.preferences.ribbon_labels) + RIBBON_BOTTOM_PAD;
-    cards.ribbon.max.y = (cards.workspace.min.y + content).max(cards.ribbon.min.y).min(cards.ribbon.max.y);
-    cards
 }
 
 /// The ribbon is folded to its tab row (`ribbon_tabs_only`, #10112). The Render workspace keeps
@@ -1656,7 +1690,13 @@ pub const ROW2_HEIGHT: f32 = 45.0;
 
 /// The height the ribbon keeps from the view: Row 2 (44px) plus ribbon height.
 pub(crate) fn reserved_height(app: &SolveApp) -> f32 {
-    if tabs_only(app) { ROW2_HEIGHT + TAB_ROW_HEIGHT + 1.0 } else { ROW2_HEIGHT + ribbon_height(app.preferences.ribbon_labels) }
+    if app.docs.views.active().kind == solidcraft_views::ViewKind::Data {
+        0.0
+    } else if tabs_only(app) {
+        ROW2_HEIGHT + TAB_ROW_HEIGHT + 1.0
+    } else {
+        ROW2_HEIGHT + ribbon_height(app.preferences.ribbon_labels)
+    }
 }
 
 /// Where one pass of the ribbon draws: the folded tab row, the whole ribbon, or the whole ribbon
@@ -1704,7 +1744,6 @@ pub(crate) fn pop_out_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, content: Rec
     let available = Rect::from_min_max(egui::pos2(content.left(), top - slide), content.right_bottom());
     let ws_w = current_workspace_width(app);
     let cards = if render { crate::ui_kit::StageBar::cards(available, layout) } else { crate::ui_kit::Cards::new(available, layout, height, ws_w) };
-    let cards = fit_ribbon_card(app, cards, false);
     let r = if floating || render {
         Rect::from_min_max(cards.workspace.min, cards.ribbon.max)
     } else {
@@ -1740,6 +1779,9 @@ pub(crate) fn pop_out_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, content: Rec
 }
 
 pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
+    if app.docs.views.active().kind == solidcraft_views::ViewKind::Data {
+        return;
+    }
     let t = Tokens::get();
     crate::workspace::sync_context(app);
     let layout = app.ui.layout;
@@ -1750,7 +1792,7 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.ui.ribbon_open = false;
     }
     let available = ui.available_rect_before_wrap();
-    let cards = fit_ribbon_card(app, shell_cards(app, available), folded);
+    let cards = shell_cards(app, available);
     let height = if use_card_bounds { cards.bottom - available.top() } else { reserved_height(app) };
     let fill = if floating { Color32::TRANSPARENT } else { t.toolbar };
     let host = Container::for_layout(layout, Surface::Chrome);
@@ -1758,7 +1800,7 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
     let frame = host.edge_frame(fill);
     let mut tab_click = None;
     let chrome = host.show_edge(ui, ribbon.exact_size(height).show_separator_line(false), frame, |ui| {
-        let cards = fit_ribbon_card(app, shell_cards(app, ui.max_rect()), folded);
+        let cards = shell_cards(app, ui.max_rect());
         let r = if use_card_bounds { Rect::from_min_max(cards.workspace.min, cards.ribbon.max) } else { frame.outer_rect(ui.max_rect()) };
         let ws = cards.workspace;
         tab_click = ribbon_contents(app, ui, RibbonShape { floating, cards, r, ws, folded });
@@ -1796,7 +1838,7 @@ fn open_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect, folded: R
     let floating = Container::for_layout(layout, Surface::Panel).floating();
     let full = ribbon_height(app.preferences.ribbon_labels);
     let ws_w = current_workspace_width(app);
-    let cards = fit_ribbon_card(app, crate::ui_kit::Cards::new(available, layout, full, ws_w), false);
+    let cards = crate::ui_kit::Cards::new(available, layout, full, ws_w);
     let r = if floating {
         Rect::from_min_max(cards.workspace.min, cards.ribbon.max)
     } else {
@@ -3522,6 +3564,9 @@ pub(crate) fn finish_tool(app: &mut SolveApp) {
 
 /// Global keyboard shortcuts (when no text field has focus).
 pub fn shortcuts(app: &mut SolveApp, ctx: &egui::Context) {
+    if app.docs.views.active().kind == solidcraft_views::ViewKind::Data {
+        return;
+    }
     let sketch = (app.session.active_sketch, app.session.active_sheet_sketch.as_ref().map(|entry| (entry.drawing, entry.sketch)));
     let held = if !crate::workspace::tool_receives_input(app) { app.tool.take() } else { None };
     shortcuts_focused(app, ctx);

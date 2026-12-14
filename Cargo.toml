@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "crates/kernel/services", "apps/*", "xtask"]
 # Third-party code kept with local fixes (vendor/), and the vendored SolidCore kernel (solidcore/);
 # neither is linted as ours. See CONTRIBUTING.md, "How the code is laid out".
-exclude = ["solidcore", "vendor"]
+exclude = ["solidcore", "vendor", "crates/gridcraft-ui-egui"]
 
 [workspace.package]
 version = "0.63.0"
@@ -14,6 +14,66 @@ authors = ["SolidCraft contributors"]
 repository = "https://github.com/bherbruck/solidcraft"
 
 [workspace.dependencies]
+
+epaint_default_fonts = "0.37"
+
+
+egui_extras = "0.37"
+egui_kittest = "0.37"
+
+# craft-libs workspace dependencies
+craft-update = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/update" }
+craft-pdf = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/pdf" }
+craft-stream-codecs = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/stream-codecs" }
+craft-cfb = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/cfb" }
+craft-offcrypto = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/offcrypto" }
+craft-ods = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/ods" }
+craft-opc = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/opc" }
+craft-csv = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/csv" }
+craft-math = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/math" }
+craft-gridcraft-format = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/gridcraft-format" }
+craft-xlsx = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/xlsx" }
+craft-xml = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/xml" }
+craft-xls = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/xls" }
+craft-drawingml = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/drawingml" }
+craft-mcp-server = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/mcp-server" }
+craft-control = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/control" }
+craft-automation = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/automation" }
+craft-ui = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/ui" }
+craft-behavior = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/behavior" }
+craft-host = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/host" }
+craft-keymap = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/keymap" }
+craft-print = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/print" }
+craft-theme = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/theme" }
+craft-window = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/window" }
+
+# GridCraft workspace dependencies
+gridcraft-calc = { path = "crates/gridcraft-calc" }
+gridcraft-chart = { path = "crates/gridcraft-chart" }
+gridcraft-core = { path = "crates/gridcraft-core" }
+gridcraft-dax = { path = "crates/gridcraft-dax" }
+gridcraft-engine = { path = "crates/gridcraft-engine" }
+gridcraft-formula = { path = "crates/gridcraft-formula" }
+gridcraft-functions = { path = "crates/gridcraft-functions" }
+gridcraft-math = { path = "crates/gridcraft-math" }
+gridcraft-mcp = { path = "crates/gridcraft-mcp" }
+gridcraft-model = { path = "crates/gridcraft-model" }
+gridcraft-numfmt = { path = "crates/gridcraft-numfmt" }
+gridcraft-pdf = { path = "crates/gridcraft-pdf" }
+gridcraft-sandbox = { path = "crates/gridcraft-sandbox" }
+gridcraft-ui-egui = { path = "crates/gridcraft-ui-egui" }
+gridcraft-xlsx = { path = "crates/gridcraft-xlsx" }
+chrono = "0.4"
+regex = "1"
+sha1 = "0.10"
+arboard = "3.3"
+sys-locale = "0.3"
+skrifa = "0.20"
+ratex-parser = "0.1"
+ratex-layout = "0.1"
+ratex-types = "0.1"
+ratex-font = "0.1"
+
 robust = "1.2"
 # internal
 craft-plugin = { path = "crates/craft-plugin" }

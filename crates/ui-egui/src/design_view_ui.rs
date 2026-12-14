@@ -181,7 +181,7 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
         },
         {
             let mut data = kind("plus.data", "DATA", "data");
-            data.enabled = false;
+            data.enabled = true;
             data
         },
         {
@@ -425,7 +425,7 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
             app.set_status("PCB is not implemented, but it will soon...", false);
             return true;
         }
-        "plus.cam" | "plus.data" | "plus.vc" => {
+        "plus.cam" | "plus.vc" => {
             return true;
         }
         _ => {}
@@ -636,7 +636,7 @@ mod tests {
         assert!(plus.iter().any(|r| r.id == "plus.sim"));
         assert!(plus.iter().any(|r| r.id == "plus.pcb"));
         assert!(plus.iter().any(|r| r.id == "plus.cam" && !r.enabled));
-        assert!(plus.iter().any(|r| r.id == "plus.data" && !r.enabled));
+        assert!(plus.iter().any(|r| r.id == "plus.data" && r.enabled));
         assert!(plus.iter().any(|r| r.id == "plus.vc" && !r.enabled));
     }
 

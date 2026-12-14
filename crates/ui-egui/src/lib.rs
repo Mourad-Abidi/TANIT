@@ -51,6 +51,7 @@ mod colour_tokens_tests;
 mod colour_vision_tests;
 pub mod command_help;
 pub mod command_sketch;
+pub mod data_workspace;
 pub mod context_menu;
 mod context_menu_browser;
 mod context_menu_view;
@@ -938,6 +939,7 @@ pub struct SolveApp {
     pub(crate) viewport_status: ui_kit::StatusPresentation,
     pub(crate) viewport_status_fixture: viewport_status_fixture::Fixture,
     pub(crate) forms_prototype: Box<forms_prototype::State>,
+    pub data_workspace_state: Option<data_workspace::DataWorkspaceState>,
     #[cfg(target_arch = "wasm32")]
     pub(crate) browser_form_check: Option<std::rc::Rc<dyn forms_prototype::BrowserCheckHost>>,
     /// Compact browser embed: retain model panels and joint controls without application chrome.
@@ -1497,6 +1499,7 @@ impl SolveApp {
             blur_session: Default::default(),
             viewport_status_fixture: Default::default(),
             forms_prototype: Default::default(),
+            data_workspace_state: None,
             #[cfg(target_arch = "wasm32")]
             browser_form_check: None,
             session,
@@ -6324,16 +6327,18 @@ impl SolveApp {
         // visible paint. Place independent controls and finish result navigation
         // against those footprints; the render domain stays unchanged.
         self.viewport.host_windows = ui_kit::Container::host_window_regions(ui.ctx());
-        if let Some(rect) = self.viewport.rect.filter(|rect| rect.is_positive() && rect.is_finite()) {
-            if view_tiles::shown(self) {
-                view_tiles::card_controls(self, ui);
+        if self.docs.views.active().kind != solidcraft_views::ViewKind::Data {
+            if let Some(rect) = self.viewport.rect.filter(|rect| rect.is_positive() && rect.is_finite()) {
+                if view_tiles::shown(self) {
+                    view_tiles::card_controls(self, ui);
+                }
+                let ctx = ui.ctx().clone();
+                view_tiles::with_visible_ground(self, &ctx, |app| {
+                    let mut controls = view_tiles::controls_ui(ui, app.session.uid, app.docs.views.active().id, rect);
+                    render_workspace::host_result_overlays(app, &mut controls);
+                    viewport::show_host_controls(app, &mut controls, rect);
+                });
             }
-            let ctx = ui.ctx().clone();
-            view_tiles::with_visible_ground(self, &ctx, |app| {
-                let mut controls = view_tiles::controls_ui(ui, app.session.uid, app.docs.views.active().id, rect);
-                render_workspace::host_result_overlays(app, &mut controls);
-                viewport::show_host_controls(app, &mut controls, rect);
-            });
         }
         crate::sketch_view::show_notice(self, ui);
         view_tiles::placement_overlay(self, ui.ctx());
@@ -6353,6 +6358,8 @@ impl SolveApp {
     fn show_workspace(&mut self, ui: &mut egui::Ui) {
         if view_tiles::shown(self) && (self.preferences.workspace_follows_view || !drawing_workspace::active(self)) {
             view_tiles::show(self, ui);
+        } else if self.docs.views.active().kind == solidcraft_views::ViewKind::Data {
+            data_workspace::show(self, ui);
         } else if self.docs.views.active().kind == solidcraft_views::ViewKind::Sheet && !dialogs_sheet::flat_active(self) {
             dim_view::set_model_drawn(Vec::new());
             let id = self.docs.views.active().id;

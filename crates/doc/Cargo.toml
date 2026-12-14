@@ -47,6 +47,9 @@ solidcraft-render = { workspace = true }
 solidcraft-derive = { workspace = true }
 solidcraft-format = { workspace = true }
 solidcraft-image-orientation = { workspace = true }
+gridcraft-model = { workspace = true }
+gridcraft-calc = { workspace = true }
+gridcraft-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["raw_value"] }
 thiserror = { workspace = true }

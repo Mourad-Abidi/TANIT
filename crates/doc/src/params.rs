@@ -1338,10 +1338,28 @@ impl Document {
     /// unevaluated sketches report unavailable rather than stale stored values); when `None`,
     /// active driven dimensions read the measured values stored on the sketch constraints.
     pub fn param_values_with(&self, live_driven: Option<&BTreeMap<String, Value>>) -> (BTreeMap<String, Value>, BTreeMap<String, String>) {
-        if !self.has_driven_params() && live_driven.is_none_or(BTreeMap::is_empty) {
+        if !self.has_driven_params() && self.spreadsheet.is_none() && live_driven.is_none_or(BTreeMap::is_empty) {
             return expr::eval_params(&self.param_defs(), doc_len(&self.units));
         }
         let mut driven = BTreeMap::new();
+        if let Some(wb) = &self.spreadsheet {
+            if let Some(sheet) = wb.sheets.get(wb.active_sheet.get()) {
+                for (cell_ref, cell) in sheet.cells.iter() {
+                    let cell_name = cell_ref.to_string();
+                    match &cell.value {
+                        gridcraft_core::Value::Number(n) => {
+                            driven.insert(cell_name, Value::length(*n));
+                        }
+                        gridcraft_core::Value::Text(t) => {
+                            if let Some(n) = gridcraft_core::parse::parse_number_text(t) {
+                                driven.insert(cell_name, Value::length(n));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
         let mut unavailable = BTreeMap::new();
         for d in self.driven_params() {
             if !d.active {
@@ -2875,6 +2893,40 @@ pub(crate) mod param_rows_tests {
         // `p0` lists every feature, in timeline order.
         let all: Vec<String> = (0..features).map(|i| format!("Feature:F{i}")).collect();
         assert_eq!(rows[0].used_by, all);
+    }
+
+    #[test]
+    fn spreadsheet_cell_reference_in_cad_parameter_evaluates_and_updates() {
+        let mut doc = Document::new("spreadsheet-integration-test");
+        let wb = doc.ensure_spreadsheet();
+        let idx = wb.active_sheet.get();
+        let sheet = std::sync::Arc::make_mut(&mut wb.sheets[idx]);
+
+        // Set C5 to 15 (Row 5, Col C = CellRef::new(4, 2))
+        let cell_c5 = gridcraft_core::CellRef::new(4, 2);
+        sheet.set_value(cell_c5, gridcraft_core::Value::Number(15.0));
+
+        // Evaluate doc parameters
+        let (values, errors) = doc.param_values();
+        assert!(errors.is_empty(), "No evaluation errors: {:?}", errors);
+        assert_eq!(values.get("C5").map(|v| v.v), Some(15.0));
+
+        // Add a parameter referencing C5: dimension = C5
+        doc.set_param("dimension", "C5", None, None).unwrap();
+        let (values2, errors2) = doc.param_values();
+        assert!(errors2.is_empty(), "No evaluation errors for dimension = C5: {:?}", errors2);
+        assert_eq!(values2.get("dimension").map(|v| v.v), Some(15.0));
+
+        // Now update C5 to 25.0
+        let wb = doc.ensure_spreadsheet();
+        let sheet = std::sync::Arc::make_mut(&mut wb.sheets[idx]);
+        sheet.set_value(cell_c5, gridcraft_core::Value::Number(25.0));
+
+        // Verify parameter re-evaluation
+        let (values3, errors3) = doc.param_values();
+        assert!(errors3.is_empty(), "No evaluation errors after updating C5: {:?}", errors3);
+        assert_eq!(values3.get("C5").map(|v| v.v), Some(25.0));
+        assert_eq!(values3.get("dimension").map(|v| v.v), Some(25.0));
     }
 
     #[test]

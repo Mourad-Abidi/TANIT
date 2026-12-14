@@ -95,6 +95,11 @@ pub struct HomeState {
     present_asked: std::collections::HashSet<String>,
     #[cfg(not(target_arch = "wasm32"))]
     present_rx: Vec<std::sync::mpsc::Receiver<(String, u64, bool, Option<solidcraft_engine::io::ProvenanceSummary>)>>,
+    /// The size in bytes of each recent file, found with the presence check (the Recent list's
+    /// size column); unknown until the check answers, and on the web build.
+    sizes: HashMap<String, u64>,
+    #[cfg(not(target_arch = "wasm32"))]
+    size_rx: Vec<std::sync::mpsc::Receiver<(String, u64, u64)>>,
     /// What each recent design's provenance says (read without verifying): absent means not read
     /// yet, `Some(None)` unsigned, `Some(Some(summary))` signed.
     signed: HashMap<String, Option<solidcraft_engine::io::ProvenanceSummary>>,
@@ -718,10 +723,14 @@ fn ask_present(h: &mut HomeState, ctx: &egui::Context, recent: &[String]) {
             recent.iter().filter(|p| h.present_asked.insert((*p).clone())).map(|p| (p.clone(), h.generation.get(p).copied().unwrap_or(0))).collect();
         if !new.is_empty() {
             let (tx, rx) = std::sync::mpsc::channel();
+            let (size_tx, size_rx) = std::sync::mpsc::channel();
             let ctx = ctx.clone();
             let spawned = std::thread::Builder::new().name("recent-files".into()).spawn(move || {
                 for (p, generation) in new {
                     let there = solidcraft_engine::io::vfs::exists(&p);
+                    if there && let Ok(meta) = std::fs::metadata(&p) {
+                        let _ = size_tx.send((p.clone(), generation, meta.len()));
+                    }
                     // The entry only, not the payloads: enough for "signed by …" before opening.
                     let summary = there.then(|| solidcraft_engine::io::read_design_provenance_summary_file(&p)).flatten();
                     if tx.send((p, generation, there, summary)).is_err() {
@@ -732,6 +741,14 @@ fn ask_present(h: &mut HomeState, ctx: &egui::Context, recent: &[String]) {
             });
             if spawned.is_ok() {
                 h.present_rx.push(rx);
+                h.size_rx.push(size_rx);
+            }
+        }
+        for rx in &h.size_rx {
+            while let Ok((p, generation, bytes)) = rx.try_recv() {
+                if h.generation.get(&p).copied().unwrap_or(0) == generation {
+                    h.sizes.insert(p, bytes);
+                }
             }
         }
         for rx in &h.present_rx {
@@ -800,6 +817,8 @@ enum FileAction {
     ForgetRecent(usize),
     ShowInFolder(usize),
     Sample(usize),
+    /// Open the updater for the release on offer (the release feed's Update button).
+    Update,
 }
 
 /// File view replaces the workspace while keeping the open design and its history intact.
@@ -881,6 +900,8 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         id: "home",
         name: tr!(app, "ui.start_page").into(),
         interactive,
+        dark: app.ui.dark,
+        animate: true,
         back: Some(start_page::Back {
             template: template!(app, "home.back").into(),
             document: app.session.doc.name.as_str().into(),
@@ -1000,9 +1021,16 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         }
     });
     let tiles = [
-        ("home:new_part", "box", tr!(app, "home.new_part"), tr!(app, "home.new_part_hint").into(), true, FileAction::NewPart),
-        ("home:new_assembly", "component", tr!(app, "home.new_assembly"), tr!(app, "home.new_assembly_hint").into(), false, FileAction::NewAssembly),
-        ("home:open_tile", "open", tr!(app, "home.tanit_drop_file"), tr!(app, "home.tanit_drop_hint").into(), false, FileAction::Open),
+        ("home:new_part", "box", tr!(app, "home.tanit_new_part"), tr!(app, "home.new_part_hint").into(), true, FileAction::NewPart),
+        ("home:new_assembly", "component", tr!(app, "home.tanit_assembly"), tr!(app, "home.new_assembly_hint").into(), false, FileAction::NewAssembly),
+        (
+            "home:open_tile",
+            "open",
+            tr!(app, "home.tanit_drop_file"),
+            tr!(app, "home.tanit_drop_hint").into(),
+            false,
+            FileAction::Open,
+        ),
     ]
     .into_iter()
     .map(|(id, icon, title, hint, primary, chosen)| start_page::Tile {
@@ -1037,6 +1065,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
             title: app.tr_label(sample.name).into(),
             description: (if app.home.wanted == Some(index) { tr!(app, "home.opening") } else { app.tr_label(sample.about) }).into(),
             icon: start_page::Icon::Kit("box"),
+            discipline: start_page::Discipline::Mechanical,
             thumbnail: texture(app.home.thumbs.get(&format!("sample:{index}")).and_then(Option::as_ref)),
             chosen: FileAction::Sample(index),
         })
@@ -1057,26 +1086,228 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         electronics_description: tr!(app, "home.tanit_electronics_description").into(),
         simulation_title: tr!(app, "ui.simulation").into(),
         simulation_description: tr!(app, "home.tanit_simulation_description").into(),
+        electronics_actions: [tr!(app, "home.tanit_new_schematic").into(), tr!(app, "home.tanit_pcb").into()],
+        simulation_actions: [tr!(app, "home.tanit_new_study").into(), tr!(app, "home.tanit_from_open_part").into()],
         planned_label: tr!(app, "ui.workspace_planned").into(),
         data_title: tr!(app, "home.tanit_data").into(),
         data_description: tr!(app, "home.tanit_data_description").into(),
         version_control_title: tr!(app, "home.tanit_version_control").into(),
         version_control_description: tr!(app, "home.tanit_version_control_description").into(),
-        more_actions_title: tr!(app, "home.tanit_more_actions").into(),
         actions: start_page::Tiles { grid: "home_new", tiles },
         recent_title: tr!(app, "home.recent").into(),
-        recent_empty: if query.is_empty() { tr!(app, "home.recent_empty").into() } else { tr!(app, "home.tanit_no_search_matches").into() },
+        recent_empty: if query.is_empty() {
+            tr!(app, "home.recent_empty").into()
+        } else {
+            tr!(app, "home.tanit_no_search_matches").into()
+        },
+        recent_all: tr!(app, "home.tanit_recent_all").into(),
+        recent_count: app.tr_by_id("home.tanit_recent_count").into(),
+        recent_total: app.home.recent.len(),
         recent,
         samples_title: tr!(app, "home.samples").into(),
+        samples_hint: tr!(app, "home.tanit_samples_hint").into(),
         samples,
-        feed_release_label: tr!(app, "home.tanit_latest_release").into(),
-        feed_contributors_label: tr!(app, "home.tanit_contributors").into(),
-        feed_release_action: tr!(app, "home.tanit_view_releases").into(),
-        feed_contributors_action: tr!(app, "home.tanit_pull_requests").into(),
-        feed_release_detail: tr!(app, "home.tanit_release_detail").into(),
-        feed_contributors_detail: tr!(app, "home.tanit_contributors_detail").into(),
-        feed_release_url: "https://github.com/Tanit-Engineering/TANIT/releases".into(),
-        feed_contributors_url: "https://github.com/Tanit-Engineering/TANIT/pulls".into(),
+        feed: feed(app),
+        learn: learn(app),
+        footer: tr!("home.tanit_preview", version = &format!("v{}", crate::update::current_version())).into(),
+    }
+}
+
+/// A link of [`crate::links::LINKS`] as an action, when this build has it.
+fn link_action(id: &str) -> Option<FileAction> {
+    crate::links::by_id(id).map(|link| FileAction::Link(link.id))
+}
+
+/// SAMPLE CONTENT, as in the mock-up: the changelog and the people below are placeholders until
+/// the project publishes real ones. (initials, name, detail, since as `YYYY-MM-DD`.)
+const CHANGELOG_ADDED: [&str; 4] = [
+    "History timeline with playback for every feature",
+    "View cube with home view and 180° turn",
+    "Part and assembly documents in tabs",
+    "AI assistant panel in the workspace",
+];
+const CHANGELOG_IMPROVED: [&str; 2] = ["Night and day mode, remembered between sessions", "Searchable settings"];
+const TOP_CONTRIBUTORS: [(&str, &str, &str, &str); 3] = [
+    ("C1", "Contributor 1", "Sketcher · 214 commits", "2025-09-12"),
+    ("C2", "Contributor 2", "PCB editor · 167 commits", "2026-02-03"),
+    ("C3", "Contributor 3", "Simulation solver · 98 commits", "2026-05-20"),
+];
+const LATEST_CONTRIBUTORS: [(&str, &str, &str, &str); 3] = [
+    ("C4", "Contributor 4", "Docs and translations", "2026-11-28"),
+    ("C5", "Contributor 5", "STEP import", "2026-11-02"),
+    ("C6", "Contributor 6", "Icons and themes", "2026-09-14"),
+];
+const TOP_DONATORS: [(&str, &str, &str, &str); 3] = [
+    ("S1", "Supporter 1", "Founding supporter", "2025-10-05"),
+    ("S2", "Supporter 2", "Monthly supporter", "2026-01-19"),
+    ("S3", "Anonymous", "Monthly supporter", "2026-04-02"),
+];
+const LATEST_DONATORS: [(&str, &str, &str, &str); 3] = [
+    ("S4", "Supporter 4", "One-time gift", "2026-12-04"),
+    ("S5", "Supporter 5", "Monthly supporter", "2026-11-21"),
+    ("S6", "Supporter 6", "One-time gift", "2026-10-30"),
+];
+
+/// Days from 1970-01-01 to a civil date (Howard Hinnant's algorithm).
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// "3 days", "2 weeks", "6 months", "1 year": how long ago a date was.
+fn duration_since(app: &SolveApp, iso: &str) -> String {
+    let mut parts = iso.split('-').filter_map(|part| part.parse::<i64>().ok());
+    let (Some(y), Some(m), Some(d)) = (parts.next(), parts.next(), parts.next()) else { return String::new() };
+    let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs() as i64 / 86_400).unwrap_or(0);
+    let days = (now - days_from_civil(y, m, d)).max(0);
+    let (unit, count) = match days {
+        0..=6 => ("day", days.max(1)),
+        7..=29 => ("week", days / 7),
+        30..=364 => ("month", days / 30),
+        _ => ("year", days / 365),
+    };
+    let key = format!("home.tanit_dur_{unit}_{}", if count == 1 { "one" } else { "other" });
+    let _ = app;
+    solidcraft_ui_text::format(&key, &[("count", &count.to_string())])
+}
+
+fn people<'a>(app: &SolveApp, rows: &[(&'a str, &'a str, &'a str, &str)]) -> Vec<start_page::Person<'a>> {
+    rows.iter()
+        .map(|(initials, name, detail, since)| start_page::Person {
+            initials: (*initials).into(),
+            name: (*name).into(),
+            detail: (*detail).into(),
+            since: duration_since(app, since).into(),
+        })
+        .collect()
+}
+
+/// The right-hand release card: the offered release (when there is one), the installed one,
+/// the contributors and the donators.
+fn feed(app: &SolveApp) -> start_page::Feed<'_, FileAction> {
+    let notes = |version: &str| crate::update::release_notes_url(version, crate::update::release_build()).to_string();
+    let current = format!("v{}", crate::update::current_version());
+    let new = crate::update::offered(app).map(|release| {
+        let version = format!("v{}", release.version());
+        start_page::FeedRelease {
+            tag: tr!(app, "home.tanit_tag_new").into(),
+            tag_installed: false,
+            when: String::new().into(),
+            sections: Vec::new(),
+            update: Some((tr!("home.tanit_update_to", version = &version).into(), Some(FileAction::Update))),
+            link: start_page::FeedLink { label: tr!(app, "home.tanit_release_notes").into(), target: start_page::LinkTarget::Url(notes(&release.version().to_string()).into()) },
+            version: version.into(),
+        }
+    });
+    let installed = start_page::FeedRelease {
+        version: current.into(),
+        tag: tr!(app, "home.tanit_tag_installed").into(),
+        tag_installed: true,
+        when: String::new().into(),
+        sections: vec![
+            (tr!(app, "home.tanit_added").into(), CHANGELOG_ADDED.iter().map(|item| (*item).into()).collect()),
+            (tr!(app, "home.tanit_improved").into(), CHANGELOG_IMPROVED.iter().map(|item| (*item).into()).collect()),
+        ],
+        update: None,
+        link: start_page::FeedLink {
+            label: tr!(app, "home.tanit_full_changelog").into(),
+            target: start_page::LinkTarget::Url(notes(crate::update::current_version()).into()),
+        },
+    };
+    start_page::Feed {
+        new,
+        installed,
+        tab_changelog: tr!(app, "home.tanit_tab_changelog").into(),
+        tab_contributors: tr!(app, "home.tanit_contributors").into(),
+        tab_donators: tr!(app, "home.tanit_tab_donators").into(),
+        contributors: start_page::FeedPeople {
+            groups: vec![
+                (tr!(app, "home.tanit_top_contributors").into(), people(app, &TOP_CONTRIBUTORS)),
+                (tr!(app, "home.tanit_latest_contributors").into(), people(app, &LATEST_CONTRIBUTORS)),
+            ],
+            link: start_page::FeedLink {
+                label: tr!(app, "home.tanit_become_contributor").into(),
+                target: start_page::LinkTarget::Url("https://github.com/Tanit-Engineering/TANIT/pulls".into()),
+            },
+        },
+        donators: start_page::FeedPeople {
+            groups: vec![
+                (tr!(app, "home.tanit_top_donators").into(), people(app, &TOP_DONATORS)),
+                (tr!(app, "home.tanit_latest_donators").into(), people(app, &LATEST_DONATORS)),
+            ],
+            link: start_page::FeedLink {
+                label: tr!(app, "home.tanit_support_kofi").into(),
+                target: link_action("kofi").map_or(start_page::LinkTarget::None, start_page::LinkTarget::Action),
+            },
+        },
+    }
+}
+
+/// The Learn row: documentation, the YouTube channel and four walkthroughs. Cards whose link
+/// this build does not have stay inert, as in the mock-up.
+fn learn<'a>(app: &'a SolveApp) -> start_page::Learn<'a, FileAction> {
+    use start_page::Tone;
+    let video = |id: &'static str, glyph, tone, title: &'static str, description: &'static str| start_page::LearnCard {
+        id: id.into(),
+        glyph,
+        tone,
+        chip: tr!(app, "home.tanit_chip_video").into(),
+        title: app.tr_by_id(title).into(),
+        description: app.tr_by_id(description).into(),
+        play: true,
+        chosen: None,
+    };
+    use start_page::art::Glyph;
+    start_page::Learn {
+        title: tr!(app, "home.tanit_learn").into(),
+        hint: tr!(app, "home.tanit_learn_hint").into(),
+        browse: tr!(app, "home.tanit_learn_browse").into(),
+        browse_chosen: link_action("docs"),
+        cards: vec![
+            start_page::LearnCard {
+                id: "docs".into(),
+                glyph: Glyph::Book,
+                tone: Tone::Info,
+                chip: tr!(app, "home.tanit_chip_website").into(),
+                title: tr!(app, "home.tanit_learn_docs_title").into(),
+                description: tr!(app, "home.tanit_learn_docs_description").into(),
+                play: false,
+                chosen: link_action("docs"),
+            },
+            start_page::LearnCard {
+                id: "youtube".into(),
+                glyph: Glyph::Youtube,
+                tone: Tone::Error,
+                chip: tr!(app, "home.tanit_chip_channel").into(),
+                title: tr!(app, "home.tanit_learn_youtube_title").into(),
+                description: tr!(app, "home.tanit_learn_youtube_description").into(),
+                play: false,
+                chosen: link_action("youtube"),
+            },
+            video("start", Glyph::Mechanical, Tone::Info, "home.tanit_video_start_title", "home.tanit_video_start_description"),
+            video("sketch", Glyph::Mechanical, Tone::Info, "home.tanit_video_sketch_title", "home.tanit_video_sketch_description"),
+            video("pcb", Glyph::Electronics, Tone::Warning, "home.tanit_video_pcb_title", "home.tanit_video_pcb_description"),
+            video("sim", Glyph::Simulation, Tone::Accent, "home.tanit_video_sim_title", "home.tanit_video_sim_description"),
+        ],
+    }
+}
+
+/// 2.4 MB, 860 KB.
+fn file_size(bytes: u64) -> String {
+    let b = bytes as f64;
+    let (kb, mb, gb) = (1024.0, 1024.0 * 1024.0, 1024.0 * 1024.0 * 1024.0);
+    if b < kb {
+        format!("{bytes} B")
+    } else if b < mb {
+        format!("{:.0} KB", b / kb)
+    } else if b < gb {
+        format!("{:.1} MB", b / mb)
+    } else {
+        format!("{:.1} GB", b / gb)
     }
 }
 
@@ -1117,6 +1348,8 @@ fn recent_entry<'a>(app: &'a SolveApp, index: usize, path: &'a str) -> start_pag
         path: shown_path,
         when: when.into(),
         kind: kind.into(),
+        size: app.home.sizes.get(path).map(|bytes| file_size(*bytes)).unwrap_or_default().into(),
+        discipline: start_page::Discipline::Mechanical,
         security: security.map(Into::into),
         thumbnail: texture(app.home.thumbs.get(path).and_then(Option::as_ref)),
         // A design whose picture could not be made shows a dimmed placeholder, distinct from the
@@ -1339,6 +1572,11 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
         FileAction::Crashes => crate::help::run(app, ctx, "crashes"),
         FileAction::About => crate::help::run(app, ctx, "about"),
         FileAction::Link(id) => crate::help::run(app, ctx, id),
+        FileAction::Update => {
+            if crate::update::offered(app).is_some() {
+                app.updater.open = true;
+            }
+        }
         FileAction::Recovery(index, recover) => {
             if let Some(entry) = app.recoverable.get(index).cloned() {
                 crate::recovery_ui::apply(app, entry, recover);
@@ -2294,13 +2532,13 @@ mod tests {
     fn file_view_narrow_navigation_and_content_stay_inside_the_window() {
         for dark in [false, true] {
             let mut h = crate::scenario::Harness::new();
-            h.call("ui.resize", serde_json::json!({"width":420,"height":800}));
+            h.call("ui.resize", serde_json::json!({"width":420,"height":1600}));
             h.app.ui.dark = dark;
             h.app.home.show(0);
             h.frames(4);
             let page = crate::scenario::rect_of("home:page").unwrap();
-            let tile = crate::scenario::rect_of("home:new_mm").unwrap();
-            assert!(page.contains_rect(tile), "{dark}: the new tile escapes the narrow page");
+            let tile = crate::scenario::rect_of("home:new_part").unwrap();
+            assert!(page.contains_rect(tile), "{dark}: the new part button escapes the narrow page");
             // The movable Home button shares this label; use the File page's own navigation.
             let navigation = h
                 .widgets("Start page")
@@ -2316,30 +2554,35 @@ mod tests {
     #[test]
     fn file_view_desktop_cards_align_in_rows_and_remain_visible() {
         let mut h = crate::scenario::Harness::new();
-        h.call("ui.resize", serde_json::json!({"width":1400,"height":900}));
+        h.call("ui.resize", serde_json::json!({"width":1400,"height":2600}));
         h.app.home.show(0);
         h.frames(5);
         let page = crate::scenario::rect_of("home:page").unwrap();
-        // The New tiles (a Unified design's two, then a Linked design's part, assembly and
-        // drawing), Open and Import, in reading order: rows of tiles that share their top.
-        let tiles =
-            ["home:new_mm", "home:new_inches", "home:new_part", "home:new_assembly", "home:new_drawing_file", "home:open_tile", "home:import"];
-        let mut previous: Option<egui::Rect> = None;
-        for id in tiles {
-            let rect = crate::scenario::rect_of(id).unwrap();
+        // The Mechanical card's two buttons share a row; Open sits in the right column above them.
+        let part = crate::scenario::rect_of("home:new_part").unwrap();
+        let assembly = crate::scenario::rect_of("home:new_assembly").unwrap();
+        let open = crate::scenario::rect_of("home:open_tile").unwrap();
+        for (id, rect) in [("home:new_part", part), ("home:new_assembly", assembly), ("home:open_tile", open)] {
             assert!(page.contains_rect(rect), "{id}: card is off screen");
-            if let Some(before) = previous {
-                let same_row = (rect.top() - before.top()).abs() < 0.5;
-                assert!(if same_row { rect.left() > before.right() } else { rect.top() >= before.bottom() }, "{id}: action tiles must read in rows");
-            }
-            previous = Some(rect);
         }
+        assert!((part.top() - assembly.top()).abs() < 0.5, "the Mechanical buttons share a row");
+        assert!(part.right() < assembly.left());
+        assert!(open.bottom() < part.top() && open.left() > assembly.right(), "Open fills the first row's right column");
         let first = crate::scenario::rect_of("home:sample:0").unwrap();
         for i in 0..6 {
             let rect = crate::scenario::rect_of(&format!("home:sample:{i}")).unwrap();
-            assert!((rect.top() - first.top()).abs() < 0.5, "sample {i}: thumbnails must share a row");
+            assert!((rect.top() - first.top()).abs() < 0.5, "sample {i}: cards must share a row");
             assert!(page.contains_rect(rect), "sample {i}: card is off screen");
         }
+    }
+
+    #[test]
+    fn file_sizes_read_like_the_start_page_list() {
+        assert_eq!(file_size(512), "512 B");
+        assert_eq!(file_size(860 * 1024), "860 KB");
+        assert_eq!(file_size(2_516_582), "2.4 MB");
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2026, 12, 13) - days_from_civil(2026, 12, 6), 7);
     }
 
     #[test]

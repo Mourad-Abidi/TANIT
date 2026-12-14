@@ -249,6 +249,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
     let current_sample = SMOOTHER.lock().unwrap().current;
 
+    let is_data_mode = app.docs.views.active().kind == solidcraft_views::ViewKind::Data;
     let contents = describe_contents(app);
 
     // 1. LEFT COLUMN: Module icon + editing status + sketch state
@@ -257,7 +258,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         let mod_ico_rect = Rect::from_center_size(pos2(left_rect.left() + 9.0, left_rect.center().y), vec2(18.0, 18.0));
         let mod_resp = ui.interact(mod_ico_rect, egui::Id::unique("status_bar_mod_ico"), Sense::click());
-        crate::icons::paint_ink(ui.painter(), mod_ico_rect, "box", t.accent);
+        let mod_icon = if is_data_mode { "table" } else { "box" };
+        crate::icons::paint_ink(ui.painter(), mod_ico_rect, mod_icon, t.accent);
         if mod_resp.clicked() {
             app.preferences.status_bar_collapsed = true;
         }
@@ -287,61 +289,63 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     }
 
-    // 2. CENTRE COLUMN: Shading group + divider + Background picker
-    let centre_x = px(bar_rect.center());
-    let group_width = (4 * 24 + 3 * 2) as f32 + 15.0 + (3 * 24 + 2 * 2) as f32; // ~200px
-    let centre_left = centre_x - group_width / 2.0;
+    // 2. CENTRE COLUMN: Shading group + divider + Background picker (only in 3D CAD mode)
+    if !is_data_mode {
+        let centre_x = px(bar_rect.center());
+        let group_width = (4 * 24 + 3 * 2) as f32 + 15.0 + (3 * 24 + 2 * 2) as f32; // ~200px
+        let centre_left = centre_x - group_width / 2.0;
 
-    let mut x_cursor = centre_left;
+        let mut x_cursor = centre_left;
 
-    // Shading mode buttons
-    let current_style = app.ui.visual_style; // 0: shaded_with_edges, 1: shaded, 2: wireframe, 3: hidden_edges
-    let shading_modes = [
-        ("wireframe", "Wireframe", current_style == 2, false),
-        ("solid", "Solid", current_style == 1, false),
-        ("material", "Material Preview", current_style == 0, false),
-        ("rendered", "Rendered", false, true),
-    ];
+        // Shading mode buttons
+        let current_style = app.ui.visual_style; // 0: shaded_with_edges, 1: shaded, 2: wireframe, 3: hidden_edges
+        let shading_modes = [
+            ("wireframe", "Wireframe", current_style == 2, false),
+            ("solid", "Solid", current_style == 1, false),
+            ("material", "Material Preview", current_style == 0, false),
+            ("rendered", "Rendered", false, true),
+        ];
 
-    for (mode, label, active, disabled) in shading_modes {
-        let btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(SHADING_BTN_WIDTH, 20.0));
-        let resp = show_status_icon_button(ui, btn_rect, &format!("shade_btn_{mode}"), mode, active, disabled, label, &t);
-        if resp.clicked() && !disabled {
-            let cmd_style = match mode {
-                "wireframe" => "wireframe",
-                "solid" => "shaded",
-                "material" => "shaded_with_edges",
-                _ => "shaded",
-            };
-            let _ = app.run("view.visual_style", serde_json::json!({"style": cmd_style}));
-        }
-        x_cursor += 26.0;
-    }
-
-    // Divider: 1px left border, margin-left 6, padding-left 8
-    x_cursor += 4.0; // margin-left 6
-    ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
-    x_cursor += 8.0; // padding-left 8
-
-    // Background picker buttons
-    let is_bg_none = app.preferences.viewport_background.is_none();
-    let is_bg_blue = app.preferences.viewport_background == Some([3, 37, 93]);
-    let is_bg_plain = app.preferences.viewport_background == Some([255, 255, 255]);
-
-    let bg_modes = [("grid", "Grid", is_bg_none), ("blueprint", "Blueprint", is_bg_blue), ("plain", "Plain", is_bg_plain)];
-
-    for (mode, label, active) in bg_modes {
-        let btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
-        let resp = show_status_icon_button(ui, btn_rect, &format!("bg_btn_{mode}"), mode, active, false, label, &t);
-        if resp.clicked() {
-            match mode {
-                "grid" => app.preferences.viewport_background = None,
-                "blueprint" => app.preferences.viewport_background = Some([3, 37, 93]),
-                "plain" => app.preferences.viewport_background = Some([255, 255, 255]),
-                _ => {}
+        for (mode, label, active, disabled) in shading_modes {
+            let btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(SHADING_BTN_WIDTH, 20.0));
+            let resp = show_status_icon_button(ui, btn_rect, &format!("shade_btn_{mode}"), mode, active, disabled, label, &t);
+            if resp.clicked() && !disabled {
+                let cmd_style = match mode {
+                    "wireframe" => "wireframe",
+                    "solid" => "shaded",
+                    "material" => "shaded_with_edges",
+                    _ => "shaded",
+                };
+                let _ = app.run("view.visual_style", serde_json::json!({"style": cmd_style}));
             }
+            x_cursor += 26.0;
         }
-        x_cursor += 26.0;
+
+        // Divider: 1px left border, margin-left 6, padding-left 8
+        x_cursor += 4.0; // margin-left 6
+        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_cursor += 8.0; // padding-left 8
+
+        // Background picker buttons
+        let is_bg_none = app.preferences.viewport_background.is_none();
+        let is_bg_blue = app.preferences.viewport_background == Some([3, 37, 93]);
+        let is_bg_plain = app.preferences.viewport_background == Some([255, 255, 255]);
+
+        let bg_modes = [("grid", "Grid", is_bg_none), ("blueprint", "Blueprint", is_bg_blue), ("plain", "Plain", is_bg_plain)];
+
+        for (mode, label, active) in bg_modes {
+            let btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+            let resp = show_status_icon_button(ui, btn_rect, &format!("bg_btn_{mode}"), mode, active, false, label, &t);
+            if resp.clicked() {
+                match mode {
+                    "grid" => app.preferences.viewport_background = None,
+                    "blueprint" => app.preferences.viewport_background = Some([3, 37, 93]),
+                    "plain" => app.preferences.viewport_background = Some([255, 255, 255]),
+                    _ => {}
+                }
+            }
+            x_cursor += 26.0;
+        }
     }
 
     // 3. RIGHT COLUMN: Meters, AI, Report, Navigation, Units, Mode, Collapse
@@ -362,7 +366,15 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Active workspace name, Units (`status:units`), Navigation (`status:navigation`) (hidden <=900)
     if !hide_left_and_info {
         // Active workspace name
-        let ws_name = if app.ui.tab == "MODEL" || app.ui.tab == "SKETCH" { "CAD" } else { app.ui.tab.as_str() };
+        let ws_name = match app.docs.views.active().kind {
+            solidcraft_views::ViewKind::Data => "DATA",
+            solidcraft_views::ViewKind::Sheet => "DRAWING",
+            solidcraft_views::ViewKind::Render => "RENDER",
+            solidcraft_views::ViewKind::Animation => "ANIMATION",
+            solidcraft_views::ViewKind::Model => {
+                if app.ui.tab == "SKETCH" { "SKETCH" } else { "CAD" }
+            }
+        };
         let ws_text = format!("Mode: {ws_name}");
         let ws_galley = ui.painter().layout_no_wrap(ws_text.clone(), FontId::proportional(t.font_small), t.text_dim);
         let ws_left = right_cursor - vx(ws_galley.size());

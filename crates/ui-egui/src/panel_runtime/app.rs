@@ -1858,7 +1858,8 @@ impl crate::SolveApp {
         crate::review_pins::register(self);
         self.publish_tab_accent(ui.ctx());
         crate::browser::publish_row_prefs(self, ui.ctx());
-        let prepared = self.prepare_workspace_panels(ui, render_domain, true);
+        let is_data = self.docs.views.active().kind == solidcraft_views::ViewKind::Data;
+        let prepared = if is_data { false } else { self.prepare_workspace_panels(ui, render_domain, true) };
         self.shell.content = Some(render_domain);
         if render_domain.is_positive() && render_domain.is_finite() {
             crate::preview::update(self, ui.ctx());
