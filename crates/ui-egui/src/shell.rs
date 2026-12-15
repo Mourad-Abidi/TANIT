@@ -115,6 +115,7 @@ fn occluding_rects(app: &SolveApp, fitting: bool, input: bool, include_confirm: 
         }
     }
     rects.extend(app.shell.workspace_panels.iter().filter(|(id, _)| !fitting || **id != "render:selection").map(|(_, rect)| *rect));
+    rects.extend(app.agent_chat.panel_rect.filter(|_| crate::agent_chat::shown(app) && app.agent_chat.open));
     rects.extend(crate::drawing_workspace::covered_rects(app));
     rects.extend(app.shell.cards.iter().copied());
     if !fitting {

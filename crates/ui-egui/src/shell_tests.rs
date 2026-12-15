@@ -1452,6 +1452,24 @@ fn assistant_keeps_projection_and_shields_the_model() {
     assert!(!covered(&h.app, card.center()), "closed chat releases its obstruction");
 }
 
+#[test]
+fn assistant_panel_shields_viewcube_and_shifts_viewcube_left() {
+    let mut h = Harness::new();
+    h.app.home.open = false;
+    h.call("ui.resize", json!({"width":1400,"height":1000}));
+    h.frames(4);
+    h.call("ui.agent_chat", json!({"open":true,"picker":false}));
+    h.frames(6);
+    let card = rect_of("agent_chat:panel").expect("Assistant panel");
+    let axis = crate::viewport::axis_rect(&h.app, h.app.viewport.rect.unwrap());
+
+    // 1. ViewCube shifts left of the open right-hand Assistant panel
+    assert!(axis.right() <= card.left(), "ViewCube shifts left so it does not overlap Assistant panel: axis {:?}, card {:?}", axis, card);
+
+    // 2. Panel region reports covered = true so input pass-through is blocked
+    assert!(covered(&h.app, card.center()), "Assistant panel shields clicks/hovers from underlying controls");
+}
+
 fn open_assistant_on_side(h: &mut Harness, side: &str) {
     h.call("ui.agent_chat", json!({"open":true,"picker":false}));
     h.frames(3);

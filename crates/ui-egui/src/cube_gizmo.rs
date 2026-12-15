@@ -267,14 +267,21 @@ fn draw_compass_ring(
 }
 
 /// Render the View Cube 3D widget.
+fn is_covered(app: &SolveApp, p: Option<Pos2>) -> bool {
+    p.is_some_and(|p| crate::shell::covered(app, p) || app.agent_chat.panel_rect.is_some_and(|r| r.contains(p)))
+}
+
 pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_view: bool) {
     let box_rect = axis_rect(app, rect);
     if !box_rect.is_positive() || !box_rect.is_finite() {
         return;
     }
 
+    let p_interact = ui.input(|i| i.pointer.interact_pos());
+    let is_interact_covered = is_covered(app, p_interact);
+
     // Enable Orbit Dragging interaction with the viewport camera!
-    let orbiting = axis_view_orbit(app, ui, rect, true);
+    let orbiting = if is_interact_covered { false } else { axis_view_orbit(app, ui, rect, true) };
 
     let center = box_rect.center();
     let size = app.preferences.cube_size;
@@ -288,7 +295,18 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
         CubeSkin::Auto => ui.visuals().dark_mode,
     };
 
-    let painter = ui.painter_at(box_rect);
+    let mut painter = ui.painter_at(box_rect);
+    if let Some(chat_rect) = app.agent_chat.panel_rect.filter(|r| r.is_positive() && r.is_finite()) {
+        if box_rect.intersects(chat_rect) {
+            let safe_clip = box_rect.intersect(ui.clip_rect());
+            if safe_clip.right() > chat_rect.left() {
+                let clipped = Rect::from_min_max(safe_clip.min, pos2(chat_rect.left(), safe_clip.max.y));
+                if clipped.is_positive() {
+                    painter = painter.with_clip_rect(clipped);
+                }
+            }
+        }
+    }
 
     // 1. Backplate
     match app.preferences.cube_plate {
@@ -317,7 +335,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
 
     let (right, up, back) = app.cam.basis();
     let perspective = app.cam.fov > 0.0;
-    let pointer_pos = ui.input(|i| i.pointer.hover_pos()).filter(|p| box_rect.contains(*p));
+    let pointer_pos = ui.input(|i| i.pointer.hover_pos()).filter(|p| box_rect.contains(*p) && !is_covered(app, Some(*p)));
 
     let text_color = if is_dark {
         Color32::from_rgba_unmultiplied(201, 209, 217, (240.0 * opacity) as u8)
@@ -564,35 +582,35 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
 
     // Home button
     let home_res = ui.interact(home_bounds, ui.scope_id().with("vc_home"), Sense::click()).backing_on_hover_text("Home view (H)");
-    if home_res.hovered() {
+    if home_res.hovered() && !is_interact_covered {
         painter.rect_filled(home_bounds, CornerRadius::same(4), t.surface_fill);
     }
     icons::paint_icon(&painter, home_bounds.shrink(3.0 * scale), "home", 0.9);
-    if home_res.clicked() {
+    if home_res.clicked() && !is_interact_covered {
         app.animate_view("home");
     }
 
     // Turn 180° button
     let turn_res = ui.interact(turn_bounds, ui.scope_id().with("vc_turn"), Sense::click()).backing_on_hover_text("Turn around 180° (T)");
-    if turn_res.hovered() {
+    if turn_res.hovered() && !is_interact_covered {
         painter.rect_filled(turn_bounds, CornerRadius::same(4), t.surface_fill);
     }
     icons::paint_icon(&painter, turn_bounds.shrink(3.0 * scale), "turn_around", 0.9);
-    if turn_res.clicked() {
+    if turn_res.clicked() && !is_interact_covered {
         let camera = app.cam_anim.as_ref().map_or(app.cam, |a| a.to);
         let _ = app.run("view.navigate", json!({ "camera": camera, "action": "turn_around", "fit": app.preferences.navigator_fit }));
     }
 
     // Options menu button (vc-more)
     let more_res = ui.interact(more_bounds, ui.scope_id().with("vc_more"), Sense::click()).backing_on_hover_text("View options");
-    if more_res.hovered() {
+    if more_res.hovered() && !is_interact_covered {
         painter.rect_filled(more_bounds, CornerRadius::same(4), t.surface_fill);
     }
     icons::paint_icon(&painter, more_bounds.shrink(4.0 * scale), "chevron", 0.9);
 
     let menu_id = ui.scope_id().with("vc_menu");
     let mut menu_open: bool = ui.data_mut(|d| d.get_temp(menu_id).unwrap_or(false));
-    if more_res.clicked() {
+    if more_res.clicked() && !is_interact_covered {
         menu_open = !menu_open;
         ui.data_mut(|d| d.insert_temp(menu_id, menu_open));
     }

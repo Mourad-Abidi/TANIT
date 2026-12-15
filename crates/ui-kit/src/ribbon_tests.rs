@@ -345,3 +345,118 @@ fn parse_ribbon_src(src: &str) -> HashMap<String, Vec<GroupSpec>> {
 
     config
 }
+
+#[test]
+fn test_ribbon_button_index_dispatching() {
+    use crate::ribbon::{Button, ButtonSize, Group, Handles, Row, show};
+
+    let b1 = Button {
+        id: "extrude",
+        run: "extrude",
+        label: "Extrude",
+        name: "Extrude",
+        icon: "extrude",
+        size: ButtonSize { width: 62.0, min_width: 54.0 },
+        enabled: true,
+        planned: false,
+        pressed: false,
+        exit: false,
+        split: None,
+        app_paints: false,
+        covers: &[],
+    };
+    let b2 = Button {
+        id: "revolve",
+        run: "revolve",
+        label: "Revolve",
+        name: "Revolve",
+        icon: "revolve",
+        size: ButtonSize { width: 62.0, min_width: 54.0 },
+        enabled: true,
+        planned: false,
+        pressed: false,
+        exit: false,
+        split: None,
+        app_paints: false,
+        covers: &[],
+    };
+    let b3 = Button {
+        id: "hole",
+        run: "hole",
+        label: "Hole",
+        name: "Hole",
+        icon: "hole",
+        size: ButtonSize { width: 62.0, min_width: 54.0 },
+        enabled: true,
+        planned: false,
+        pressed: false,
+        exit: false,
+        split: None,
+        app_paints: false,
+        covers: &[],
+    };
+
+    let group = Group {
+        key: "MODEL:CREATE",
+        name: "CREATE",
+        label: "CREATE",
+        tip: "CREATE",
+        buttons: vec![b1, b2, b3],
+        cells: Vec::new(),
+        commands: vec!["extrude", "revolve", "hole"],
+        icon: Some("extrude"),
+        enabled: true,
+        open: false,
+        running: None,
+        more: Vec::new(),
+    };
+
+    let handles = Handles {
+        button: &["toolbar:"],
+        button_rect: "button:",
+        split: "family:",
+        cell: &["toolbar:"],
+        collapsed: "collapsed:",
+        section: "panel:",
+        section_target: "ribbon:section:",
+        group: "panel:",
+        running: "ribbon:running_section:",
+        reveal: "ribbon:reveal",
+        more: "toolbar:overflow",
+        more_row: "toolbar:",
+        collapsed_count: "toolbar_collapsed",
+        more_count: "toolbar_more",
+        trimmed_count: "toolbar_trimmed",
+        drag: "toolbar_drag",
+        drag_remove: "toolbar_drag:remove",
+    };
+
+    let t = solidcraft_theme::Tokens::get();
+    let accent = solidcraft_theme::TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Main);
+
+    let row = Row {
+        groups: vec![group],
+        labels: true,
+        small_icons: false,
+        accent,
+        exit: false,
+        reveal: None,
+        more_tip: "More",
+        handles,
+    };
+
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 88.0));
+        let mut more_fn = |_| None;
+        let out = show(ui, &row, rect, &mut more_fn);
+
+        assert_eq!(out.buttons.len(), 3, "All three tools should be drawn");
+
+        // Verify that each drawn button gets its OWN unique index in the group's buttons list!
+        let indices: Vec<usize> = out.buttons.iter().map(|d| d.index).collect();
+        assert_eq!(indices, vec![0, 1, 2], "Each tool button must have its own distinct button index!");
+    });
+    output.textures_delta.clear();
+}
+

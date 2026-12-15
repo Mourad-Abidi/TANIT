@@ -14991,15 +14991,17 @@ pub(crate) fn axis_rect(app: &SolveApp, rect: Rect) -> Rect {
     }
     let style = crate::view_gizmo::style(app);
     let size = if style == crate::prefs::NavigatorStyle::Cube { app.preferences.cube_size } else { axis_view_size(style) };
+    let space = crate::agent_chat::tool_space(app, rect);
+    let right_boundary = space.right();
     let axis = if style == crate::prefs::NavigatorStyle::Cube {
         let margin = 12.0;
         let off_x = app.preferences.cube_offset_x;
         let off_y = app.preferences.cube_offset_y;
         let pos = match app.preferences.cube_position {
-            crate::prefs::CubePosition::TopRight => pos2(rect.right() - size - margin + off_x, rect.top() + margin + off_y),
-            crate::prefs::CubePosition::TopLeft => pos2(rect.left() + margin + off_x, rect.top() + margin + off_y),
-            crate::prefs::CubePosition::BottomRight => pos2(rect.right() - size - margin + off_x, rect.bottom() - size - margin + off_y),
-            crate::prefs::CubePosition::BottomLeft => pos2(rect.left() + margin + off_x, rect.bottom() - size - margin + off_y),
+            crate::prefs::CubePosition::TopRight => pos2(right_boundary - size - margin + off_x, space.top() + margin + off_y),
+            crate::prefs::CubePosition::TopLeft => pos2(space.left() + margin + off_x, space.top() + margin + off_y),
+            crate::prefs::CubePosition::BottomRight => pos2(right_boundary - size - margin + off_x, space.bottom() - size - margin + off_y),
+            crate::prefs::CubePosition::BottomLeft => pos2(space.left() + margin + off_x, space.bottom() - size - margin + off_y),
         };
         Rect::from_min_size(pos, vec2(size, size))
     } else {
@@ -15008,11 +15010,11 @@ pub(crate) fn axis_rect(app: &SolveApp, rect: Rect) -> Rect {
             .as_ref()
             .filter(|layout| layout.viewport == rect || layout.viewport == crate::render_workspace::camera_rect(app, rect))
             .map(|layout| layout.axis_view)
-            .unwrap_or_else(|| Rect::from_min_size(pos2(rect.right() - size, rect.top()), vec2(size, size)))
+            .unwrap_or_else(|| Rect::from_min_size(pos2(right_boundary - size, space.top()), vec2(size, size)))
     };
     // The edge bar leaves the native caption controls visible over the canvas.
     app.shell.top_bar_overlays[2].filter(|caption| caption.intersects(axis)).map_or(axis, |caption| {
-        let available = (rect.bottom() - axis.bottom()).max(0.0);
+        let available = (space.bottom() - axis.bottom()).max(0.0);
         let offset = (caption.bottom() - axis.top() + AXIS_CENTER_LIFT).clamp(0.0, available);
         axis.translate(vec2(0.0, offset))
     })

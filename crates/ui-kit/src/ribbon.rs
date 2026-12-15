@@ -488,11 +488,31 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                 let tile_rect = Rect::from_min_size(pos2(col_x, tile_y), vec2(col_w, tile_h));
                                 tile_y += tile_h + 2.0;
 
-                                let b_opt = group
-                                    .buttons
-                                    .iter()
-                                    .chain(&group.cells)
-                                    .find(|b| b.name == tile.name || b.label == tile.label || b.id == tile.name);
+                                let (b_index, is_cell, b_opt) = if col.kind == TileKind::S {
+                                    if let Some((idx, b)) = group.cells.iter().enumerate().find(|(_, b)| {
+                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
+                                    }) {
+                                        (idx, true, Some(b))
+                                    } else if let Some((idx, b)) = group.buttons.iter().enumerate().find(|(_, b)| {
+                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
+                                    }) {
+                                        (idx, false, Some(b))
+                                    } else {
+                                        (0, false, None)
+                                    }
+                                } else {
+                                    if let Some((idx, b)) = group.buttons.iter().enumerate().find(|(_, b)| {
+                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
+                                    }) {
+                                        (idx, false, Some(b))
+                                    } else if let Some((idx, b)) = group.cells.iter().enumerate().find(|(_, b)| {
+                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
+                                    }) {
+                                        (idx, true, Some(b))
+                                    } else {
+                                        (0, false, None)
+                                    }
+                                };
 
                                 let is_key = col.key;
                                 let is_start = tile.name == "Create Sketch" || tile.name == "New Sketch";
@@ -500,7 +520,7 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                 let is_disabled = b_opt.is_some_and(|b| !b.enabled);
                                 let has_vars = tile.vars.as_ref().is_some_and(|v| !v.is_empty());
 
-                                let tile_resp = ui.interact(tile_rect, ui.scope_id().with(("pz_tile", &tile.name)), Sense::click_and_drag());
+                                let tile_resp = ui.interact(tile_rect, ui.scope_id().with(("pz_tile", gi, &tile.name)), Sense::click_and_drag());
 
                                 if let Some(b) = b_opt {
                                     for prefix in h.button {
@@ -556,7 +576,7 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                     if has_vars {
                                         let caret_rect =
                                             Rect::from_min_max(pos2(tile_rect.left(), tile_rect.bottom() - 13.0), tile_rect.right_bottom());
-                                        let caret_resp = ui.interact(caret_rect, ui.scope_id().with(("pz_caret", &tile.name)), Sense::click());
+                                        let caret_resp = ui.interact(caret_rect, ui.scope_id().with(("pz_caret", gi, &tile.name)), Sense::click());
 
                                         painter.line_segment([caret_rect.left_top(), caret_rect.right_top()], Stroke::new(1.0, t.border));
                                         if caret_resp.hovered() {
@@ -607,8 +627,8 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                 if let Some(_b) = b_opt {
                                     out.buttons.push(Drawn {
                                         group: gi,
-                                        index: 0,
-                                        cell: col.kind == TileKind::S,
+                                        index: b_index,
+                                        cell: is_cell,
                                         whole: tile_rect,
                                         rect: tile_rect,
                                         response: tile_resp,
