@@ -11493,7 +11493,7 @@
   "urdf.place_meshes": "Write meshes where the prefix points",
   "urdf.positive_number": "enter a number above 0",
   "usage.dismiss": "Dismiss",
-  "usage.notice": "SolidCraft shares anonymous usage statistics to help make it better: which tools you use, never your designs.",
+  "usage.notice": "TANIT shares anonymous usage statistics to help make it better: which tools you use, never your designs.",
   "usage.ok": "OK",
   "usage.settings": "Settings",
   "use a positive nominal diameter and a pitch smaller than it": "use a positive nominal diameter and a pitch smaller than it",

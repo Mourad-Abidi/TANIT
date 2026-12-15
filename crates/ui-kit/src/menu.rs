@@ -155,6 +155,8 @@ pub struct Item {
     /// Shown as a large row: see [`ItemDetail`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<Box<ItemDetail>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trailing_icons: Vec<String>,
     #[serde(skip)]
     pub widget_id: Option<egui::Id>,
 }
@@ -200,6 +202,7 @@ impl Default for Item {
             draggable: false,
             lazy_children: false,
             detail: None,
+            trailing_icons: Vec::new(),
             widget_id: None,
         }
     }
@@ -585,6 +588,7 @@ pub struct MenuItem<'a> {
     pub radio: bool,
     pub accent: Option<&'a str>,
     pub indent: usize,
+    pub trailing_icons: &'a [String],
 }
 
 impl<'a> MenuItem<'a> {
@@ -607,6 +611,7 @@ impl<'a> MenuItem<'a> {
             radio: false,
             accent: None,
             indent: 0,
+            trailing_icons: &[],
         }
     }
 
@@ -631,6 +636,7 @@ impl<'a> MenuItem<'a> {
             radio: item.radio,
             accent: item.accent.as_deref(),
             indent: item.indent,
+            trailing_icons: &item.trailing_icons,
         }
     }
 
@@ -732,6 +738,16 @@ impl<'a> MenuItem<'a> {
                 }
             }
             right -= check_width;
+        }
+        for icon_name in self.trailing_icons.iter().rev() {
+            let icon_rect = Rect::from_center_size(pos2(right - t.space_8 - t.space_16 / 2.0, r.center().y), vec2(t.space_16, t.space_16));
+            let col = if icon_name == "greencheck" {
+                Color32::from_rgb(34, 197, 94)
+            } else {
+                dim
+            };
+            icons::paint_ink(&painter, icon_rect, icon_name, col);
+            right -= t.space_16 + t.space_8;
         }
         if !self.shortcut.is_empty() {
             // The note on the right is a file name for Insert Design's list, and it used to be

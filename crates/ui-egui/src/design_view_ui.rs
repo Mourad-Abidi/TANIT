@@ -149,7 +149,7 @@ pub(crate) fn view_menu_rows(app: &SolveApp, window_rows: &[Item]) -> Vec<Item> 
 
 /// The plus menu retains the original view glyphs and their theme-derived colours.
 pub fn plus_menu(dark: bool) -> Vec<Item> {
-    let kind = |id, label: &'static str, icon: &'static str| {
+    let kind = |id, label: &'static str, icon: &'static str, active: bool, has_arrow: bool| {
         let mut item = tab_menu_item(id, label, "", icon);
         let ink = crate::workspace::view_icon_colour(label, dark);
         item.icon = ui_kit::ItemIcon::paint_named(icon, move |p, r, opacity| {
@@ -157,35 +157,40 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
             p.multiply_opacity(opacity);
             crate::app_bar::paint_view_glyph(&p, r, icon, ink);
         });
+        let mut trailing = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
+        if has_arrow {
+            trailing.push("arrow".to_string());
+        }
+        item.trailing_icons = trailing;
         item
     };
     vec![
         Item::heading("Open as a view"),
-        kind("plus.model", "Model", "model"),
-        kind("plus.sheet", "Drawing", "drawing"),
-        kind("plus.render", "Render", "render"),
-        kind("plus.animation", "Animation", "animation"),
+        kind("plus.model", "Model", "model", true, true),
+        kind("plus.sheet", "Drawing", "drawing", false, true),
+        kind("plus.render", "Render", "render", false, true),
+        kind("plus.animation", "Animation", "animation", false, true),
         Item::sep(),
         {
-            let mut cad = kind("plus.cad", "CAD", "cad");
+            let mut cad = kind("plus.cad", "CAD", "cad", true, false);
             cad.checked = Some(true);
             cad
         },
-        kind("plus.sim", "SIM", "sim"),
-        kind("plus.pcb", "PCB", "pcb"),
+        kind("plus.sim", "SIM", "sim", false, false),
+        kind("plus.pcb", "PCB", "pcb", false, false),
         Item::sep(),
         {
-            let mut cam = kind("plus.cam", "CAM", "cam");
+            let mut cam = kind("plus.cam", "CAM", "cam", false, false);
             cam.enabled = false;
             cam
         },
         {
-            let mut data = kind("plus.data", "DATA", "data");
+            let mut data = kind("plus.data", "DATA", "data", false, false);
             data.enabled = true;
             data
         },
         {
-            let mut vc = kind("plus.vc", "VC", "vc");
+            let mut vc = kind("plus.vc", "VC", "vc", false, false);
             vc.enabled = false;
             vc
         },
