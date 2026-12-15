@@ -8,6 +8,10 @@ use solidcraft_control::auth::App;
 pub const APP: App =
     App { name: "SolidCraft", data_dir: crate::recovery::data_dir, env: solidcraft_geom::env::var_os, utc: crate::crash::utc, default_port: 27878 };
 
+/// TANIT's control channel identity: default port 27879, name TANIT.
+pub const TANIT_APP: App =
+    App { name: "TANIT", data_dir: crate::recovery::data_dir, env: solidcraft_geom::env::var_os, utc: crate::crash::utc, default_port: 27879 };
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1384,7 +1384,7 @@ fn start_driver_client(ctx: &Context, shared: &Arc<Mutex<Reading>>) {
     use solidcraft_3dx_client::Event;
     let (ctx, shared) = (ctx.clone(), Arc::clone(shared));
     let started = solidcraft_3dx_client::start(
-        "SolidCraft",
+        "TANIT",
         move |event| match event {
             Event::DeviceAdded => {
                 DRIVER_CONNECTED.store(true, Ordering::Relaxed);
@@ -2973,11 +2973,11 @@ mod tests {
         };
         reader.drivers.show(page, true);
         let sent: Vec<String> = (0..5).map(|_| next()).collect();
-        assert!(sent[0].contains(r#""type":"set_icon""#) && sent[0].contains(r#""id":"solidcraft""#), "{sent:?}");
+        assert!(sent[0].contains(r#""type":"set_icon""#) && sent[0].contains(r#""id":"tanit""#), "{sent:?}");
         assert_eq!(
             sent[1..],
             [
-                r#"{"type":"set_commands","app":{"name":"SolidCraft","icon":"solidcraft"},"commands":[{"id":"settings","label":"Settings"}]}"#,
+                r#"{"type":"set_commands","app":{"name":"TANIT","icon":"tanit"},"commands":[{"id":"settings","label":"Settings"}]}"#,
                 r#"{"type":"set_environments","environments":[{"id":"buttons","name":"Buttons","keys":{"1":"settings"}}]}"#,
                 r#"{"type":"set_environment","id":"buttons"}"#,
                 r#"{"type":"focus","on":true}"#,

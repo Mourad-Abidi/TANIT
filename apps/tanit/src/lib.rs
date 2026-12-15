@@ -1442,7 +1442,7 @@ fn workshop_get(url: &str) -> Result<solidcraft_ui_egui::workshop::Signed, Strin
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(30)))
         .timeout_connect(Some(Duration::from_secs(10)))
-        .user_agent("SolidCraft")
+        .user_agent("TANIT")
         .max_redirects(0)
         .build()
         .into();
@@ -1471,7 +1471,7 @@ fn agent_http_response(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest)
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(r.timeout_s.clamp(1, 3600))))
         .timeout_connect(Some(Duration::from_secs(10)))
-        .user_agent("SolidCraft")
+        .user_agent("TANIT")
         .max_redirects(0)
         .build()
         .into();
@@ -1700,8 +1700,8 @@ impl solidcraft_ui_egui::agent_chat::backend::Secrets for Keychain {
 
 /// The per-user settings folder: eframe's storage (`app.ron`) and the anti-aliasing preference.
 fn settings_dir() -> Result<Option<std::path::PathBuf>, String> {
-    let selected = std::env::var_os("SOLIDCRAFT_SETTINGS_DIR");
-    startup::settings_directory(selected.as_deref(), eframe::storage_dir("SolidCraft"))
+    let selected = std::env::var_os("TANIT_SETTINGS_DIR").or_else(|| std::env::var_os("SOLIDCRAFT_SETTINGS_DIR"));
+    startup::settings_directory(selected.as_deref(), eframe::storage_dir("TANIT"))
 }
 
 /// The anti-aliasing preference, kept next to eframe's storage (it is needed before the
@@ -1853,7 +1853,7 @@ fn app_viewport(custom_titlebar: bool) -> Result<egui::ViewportBuilder, eframe::
 }
 
 /// The window's app id: it names the desktop entry, so it is the packages' reverse-DNS id.
-const APP_ID: &str = solidcraft_engine::io::APP_ID;
+const APP_ID: &str = "tn.tanitengineering.tanit";
 
 /// Disconnects from the 3D mouse driver when dropped, as `main` returns or a panic unwinds out
 /// of it (`solidcraft_3dx_client::stop`).

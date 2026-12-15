@@ -4,10 +4,11 @@
 
 use std::ffi::OsString;
 
-/// The prefix.
+/// The prefixes.
+pub const TANIT_PREFIX: &str = "TANIT_";
 pub const PREFIX: &str = "SOLIDCRAFT_";
 
-/// `SOLIDCRAFT_<name>`. `name` is the part after the prefix, e.g. `"RECOVERY_DIR"`.
+/// `TANIT_<name>` or `SOLIDCRAFT_<name>`. `name` is the part after the prefix, e.g. `"RECOVERY_DIR"`.
 pub fn var_os(name: &str) -> Option<OsString> {
     lookup(name, |k| std::env::var_os(k))
 }
@@ -18,7 +19,7 @@ pub fn var(name: &str) -> Option<String> {
 }
 
 fn lookup(name: &str, get: impl Fn(&str) -> Option<OsString>) -> Option<OsString> {
-    get(&format!("{PREFIX}{name}"))
+    get(&format!("{TANIT_PREFIX}{name}")).or_else(|| get(&format!("{PREFIX}{name}")))
 }
 
 #[cfg(test)]

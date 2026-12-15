@@ -260,7 +260,7 @@ mod tests {
             command.get_envs().find(|(k, _)| *k == name).map(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()))
         };
         let long_oom = format!("{} Out of memory", "x".repeat(350));
-        let oom_cmd = super::command(std::path::PathBuf::from("solidcraft"), Vec::new(), false, 1_000, &long_oom, &[]);
+        let oom_cmd = super::command(std::path::PathBuf::from("tanit"), Vec::new(), false, 1_000, &long_oom, &[]);
         let truncated_reason = env(&oom_cmd, super::REASON_ENV).flatten();
         let oom_flag = env(&oom_cmd, super::OOM_ENV).flatten();
         assert_eq!(oom_flag.as_deref(), Some("1"));
@@ -269,7 +269,7 @@ mod tests {
         let long_note = super::note(false, true, truncated_reason.as_deref(), None);
         assert!(long_note.starts_with("Graphics or system memory ran out"), "{long_note}");
 
-        let driver_cmd = super::command(std::path::PathBuf::from("solidcraft"), Vec::new(), false, 1_000, "Lost: Device lost", &[]);
+        let driver_cmd = super::command(std::path::PathBuf::from("tanit"), Vec::new(), false, 1_000, "Lost: Device lost", &[]);
         assert_eq!(env(&driver_cmd, super::OOM_ENV), Some(None));
     }
 
@@ -277,7 +277,7 @@ mod tests {
     /// it is deleted as that process closes.
     #[test]
     fn the_next_start_is_told_why_the_device_was_lost() {
-        let exe = std::path::PathBuf::from("solidcraft");
+        let exe = std::path::PathBuf::from("tanit");
         let args = ["--control".into(), "7979".into()];
         let unkept = ["Bracket: the recovery folder is read-only".to_string()];
         let command = super::command(exe.clone(), args, true, 1_000, "Lost: Device lost\n  (vkQueueSubmit)", &unkept);

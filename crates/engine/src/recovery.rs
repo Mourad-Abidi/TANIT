@@ -51,40 +51,51 @@ pub fn default_dir() -> Option<PathBuf> {
     Some(dir)
 }
 
-/// SolidCraft's per-user data folder (the recovery folder's parent unless
-/// `SOLIDCRAFT_RECOVERY_DIR` moves that): `%LOCALAPPDATA%\SolidCraft`,
-/// `~/Library/Application Support/SolidCraft`, or `$XDG_DATA_HOME/solidcraft`
-/// (`~/.local/share/solidcraft`).
+/// SolidCraft or TANIT per-user data folder (the recovery folder's parent unless
+/// `TANIT_RECOVERY_DIR` / `SOLIDCRAFT_RECOVERY_DIR` moves that).
 pub fn data_dir() -> Option<PathBuf> {
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
+    let (title, lower) = app_folder_names();
     if cfg!(windows) {
-        Some(env("LOCALAPPDATA")?.join("SolidCraft"))
+        Some(env("LOCALAPPDATA")?.join(title))
     } else if cfg!(target_os = "macos") {
-        Some(env("HOME")?.join("Library/Application Support/SolidCraft"))
+        Some(env("HOME")?.join(format!("Library/Application Support/{title}")))
     } else {
-        Some(env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))?.join("solidcraft"))
+        Some(env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))?.join(lower))
     }
 }
 
-/// SolidCraft's per-user cache folder, for files it can make again (Home's pictures, files sent to
-/// a slicer): `%LOCALAPPDATA%\SolidCraft`, `~/Library/Caches/SolidCraft`, or
-/// `$XDG_CACHE_HOME/solidcraft` (`~/.cache/solidcraft`). Unlike the system's temporary folder, it
-/// is still there after a restart.
+/// SolidCraft or TANIT per-user cache folder, for files it can make again.
 pub fn cache_dir() -> Option<PathBuf> {
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
+    let (title, lower) = app_folder_names();
     if cfg!(windows) {
-        Some(env("LOCALAPPDATA")?.join("SolidCraft"))
+        Some(env("LOCALAPPDATA")?.join(title))
     } else if cfg!(target_os = "macos") {
-        Some(env("HOME")?.join("Library/Caches/SolidCraft"))
+        Some(env("HOME")?.join(format!("Library/Caches/{title}")))
     } else {
-        Some(env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?.join("solidcraft"))
+        Some(env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?.join(lower))
+    }
+}
+
+/// Helper to select folder name based on active executable context.
+fn app_folder_names() -> (&'static str, &'static str) {
+    let is_solidcraft = std::env::current_exe().ok().and_then(|exe| {
+        exe.file_stem().map(|s| s.to_string_lossy().to_lowercase())
+    }).is_some_and(|stem| stem == "solidcraft" || stem == "solidcraft-cli");
+
+    if is_solidcraft {
+        ("SolidCraft", "solidcraft")
+    } else {
+        ("TANIT", "tanit")
     }
 }
 
 /// The recovery folder under the per-user data `root`. Windows and macOS name the app's folder
 /// in title case, other systems in lower case.
 fn dir_under(root: &Path, title_case: bool) -> PathBuf {
-    root.join(if title_case { "SolidCraft" } else { "solidcraft" }).join("recovery")
+    let (title, lower) = app_folder_names();
+    root.join(if title_case { title } else { lower }).join("recovery")
 }
 
 /// What an entry's `<id>.json` holds.

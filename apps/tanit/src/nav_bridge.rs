@@ -241,7 +241,7 @@ impl Lines {
 
 /// What SolidCraft says first, so the device app knows which program it is driving.
 fn hello() -> Value {
-    json!({"t": "hello", "app": "solidcraft", "version": env!("CARGO_PKG_VERSION")})
+    json!({"t": "hello", "app": "tanit", "version": env!("CARGO_PKG_VERSION")})
 }
 
 /// Reads one connection until the device app closes it, it fails, or the preferences no longer
@@ -668,7 +668,7 @@ mod tests {
         let mut hello_line = String::new();
         BufReader::new(server.try_clone().unwrap()).read_line(&mut hello_line).unwrap();
         let hello: Value = serde_json::from_str(&hello_line).unwrap();
-        assert_eq!((hello["t"].as_str(), hello["app"].as_str()), (Some("hello"), Some("solidcraft")));
+        assert_eq!((hello["t"].as_str(), hello["app"].as_str()), (Some("hello"), Some("tanit")));
         server
             .write_all(b"{\"t\":\"hello\",\"server\":\"MAKMOUSE\",\"device\":\"MAKMOUSE\"}\n{\"t\":\"axis\",\"x\":2,\"y\":1}\n{\"t\":\"view\",\"name\":\"top\"}\n")
             .unwrap();
