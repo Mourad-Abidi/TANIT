@@ -289,10 +289,10 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     }
 
-    // 2. CENTRE COLUMN: Shading group + divider + Background picker (only in 3D CAD mode)
+    // 2. CENTRE COLUMN: Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
     if !is_data_mode {
         let centre_x = px(bar_rect.center());
-        let group_width = (4 * 24 + 3 * 2) as f32 + 15.0 + (3 * 24 + 2 * 2) as f32; // ~200px
+        let group_width = (4 * 24 + 3 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32; // ~280px
         let centre_left = centre_x - group_width / 2.0;
 
         let mut x_cursor = centre_left;
@@ -321,10 +321,41 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             x_cursor += 26.0;
         }
 
-        // Divider: 1px left border, margin-left 6, padding-left 8
+        // Divider 1: 1px left border, margin-left 6, padding-left 8
         x_cursor += 4.0; // margin-left 6
         ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
         x_cursor += 8.0; // padding-left 8
+
+        // Navigation tool buttons (Orbit, Pan, Zoom)
+        let current_nav = app.viewport.nav;
+        let nav_tools = [
+            ("orbit", "Orbit", current_nav == Some(crate::viewport::NavMode::Orbit)),
+            ("pan", "Pan", current_nav == Some(crate::viewport::NavMode::Pan)),
+            ("zoom", "Zoom", current_nav == Some(crate::viewport::NavMode::Zoom)),
+        ];
+
+        for (tool, label, active) in nav_tools {
+            let btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+            let resp = show_status_icon_button(ui, btn_rect, &format!("nav_btn_{tool}"), tool, active, false, label, &t);
+            if resp.clicked() {
+                match tool {
+                    "orbit" | "pan" => {
+                        let target = if active { "none" } else { tool };
+                        let _ = app.run("view.tool", serde_json::json!({"tool": target}));
+                    }
+                    "zoom" => {
+                        let _ = app.run("view.tool.zoom", serde_json::json!({"on": !active}));
+                    }
+                    _ => {}
+                }
+            }
+            x_cursor += 26.0;
+        }
+
+        // Divider 2: 1px left border, margin-left 6, padding-left 8
+        x_cursor += 4.0;
+        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_cursor += 8.0;
 
         // Background picker buttons
         let is_bg_none = app.preferences.viewport_background.is_none();
@@ -581,6 +612,10 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
         "plain" => {
             let box_r = Rect::from_center_size(c, vec2(12.0, 12.0));
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
+        }
+        "orbit" | "pan" | "zoom" => {
+            let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
+            crate::icons::paint_ink(painter, icon_rect, mode, color);
         }
         _ => {}
     }
