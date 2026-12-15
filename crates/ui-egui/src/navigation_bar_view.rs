@@ -576,7 +576,7 @@ fn style_menu(app: &SolveApp) -> Menu {
 }
 
 /// The View menu: graphics preset, what the view shows, projection, cursor and the assistant.
-fn display_menu(app: &SolveApp) -> Menu {
+pub(crate) fn display_menu(app: &SolveApp) -> Menu {
     let row = |id: &str, label: &str, icon: &str, target: &str, selected: bool| {
         let mut row = menu_row(id, label, icon, target);
         row.selected = selected;
@@ -676,7 +676,7 @@ fn display_menu(app: &SolveApp) -> Menu {
 }
 
 /// A View menu pick.
-fn display_pick(app: &mut SolveApp, item: &str) {
+pub(crate) fn display_pick(app: &mut SolveApp, item: &str) {
     match item {
         "performance" | "quality" => {
             let _ = app.run("view.graphics_preset", json!({"preset":item}));

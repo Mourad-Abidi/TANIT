@@ -3618,6 +3618,7 @@ impl SolveApp {
             "view.tool" => Some(context_menu::Target::ViewTool),
             "select.filter" => Some(context_menu::Target::SelectionFilter),
             "select.mode" => Some(context_menu::Target::SelectionMode),
+            "view.display" => Some(context_menu::Target::Display),
             _ => None,
         };
         if let Some(target) = choice {

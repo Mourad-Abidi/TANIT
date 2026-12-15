@@ -96,6 +96,8 @@ pub enum Target {
     SelectionFilter,
     /// Selection mode: what a click on the model picks, the current one marked (#4255).
     SelectionMode,
+    /// View › Display settings: graphics preset, show items, ground shadow, etc.
+    Display,
     /// The mouse mappings (Preferences › Navigation), from the status bar (#7023).
     Navigation,
     /// An assembly joint.
@@ -902,6 +904,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             })
             .collect(),
         Target::SelectionMode => crate::navigation_bar_view::selection_menu(app).entries,
+        Target::Display => crate::navigation_bar_view::display_menu(app).entries,
         Target::ViewTool => {
             let latched = match app.viewport.nav {
                 Some(crate::viewport::NavMode::Orbit) => "orbit",
@@ -2848,6 +2851,11 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
     }
     let p = p.clone();
     match item.id.as_str() {
+        "performance" | "quality" | "off" | "ellipse" | "projected" | "auto_ortho_faces" | "tool_cursor" | "view_angles"
+        | "origin_axes_across_view" | "scale_bar" | "browser_tree" | "timeline" | "agent_cursor" | "agent_chat"
+        | "navbar.orthographic" | "navbar.perspective" | "grid" | "ground_shadow" | "ambient_occlusion" => {
+            crate::navigation_bar_view::display_pick(app, &item.id);
+        }
         "appearance.library" if crate::render_workspace::active(app) => {
             app.start("appearance.library");
         }
@@ -3665,6 +3673,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         | Target::ViewTool
         | Target::SelectionFilter
         | Target::SelectionMode
+        | Target::Display
         | Target::Navigation
         | Target::Toolbar
         | Target::AppBar { .. }

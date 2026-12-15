@@ -266,6 +266,25 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         let mut x_text = mod_ico_rect.right() + t.space_6;
 
+        // Display popover button at far-left anchor
+        let display_active = app.viewport.context_menu.is_some() && app.menu.target == Target::Display;
+        let display_btn_rect = Rect::from_min_size(pos2(x_text, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+        let display_resp = show_status_icon_button(ui, display_btn_rect, "status_display_btn", "display", display_active, false, "Display", &t);
+        solidcraft_ui_registry::publish_target("status:display", display_btn_rect);
+        if display_resp.clicked() {
+            let target = Target::Display;
+            if app.viewport.context_menu.is_some() && app.menu.target == target {
+                crate::context_menu::close(app);
+            } else {
+                crate::context_menu::open_for(app, display_btn_rect.left_top() + vec2(0.0, -6.0), target);
+            }
+        }
+        x_text = display_btn_rect.right() + 4.0;
+
+        // Divider after display button
+        ui.painter().vline(x_text, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_text += 8.0;
+
         // Editing status (`status:editing`)
         if let Some(editing) = &contents.editing {
             let text_str = crate::ui_kit::present::resolve(editing);
@@ -675,7 +694,7 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
         }
         "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom"
         | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components"
-        | "select_sketch" | "filter" => {
+        | "select_sketch" | "filter" | "display" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }
