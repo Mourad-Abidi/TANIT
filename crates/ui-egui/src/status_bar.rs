@@ -300,21 +300,22 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         // Shading mode buttons
         let current_style = app.ui.visual_style; // 0: shaded_with_edges, 1: shaded, 2: wireframe, 3: hidden_edges
         let shading_modes = [
-            ("wireframe", "Wireframe", current_style == 2, false),
-            ("solid", "Solid", current_style == 1, false),
-            ("material", "Material Preview", current_style == 0, false),
-            ("rendered", "Rendered", false, true),
+            ("style_shaded_edges", "Shaded with edges", current_style == 0),
+            ("style_shaded", "Shaded", current_style == 1),
+            ("style_wireframe", "Wireframe", current_style == 2),
+            ("style_hidden_edges", "Shaded with hidden edges", current_style == 3),
         ];
 
-        for (mode, label, active, disabled) in shading_modes {
+        for (mode, label, active) in shading_modes {
             let btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(SHADING_BTN_WIDTH, 20.0));
-            let resp = show_status_icon_button(ui, btn_rect, &format!("shade_btn_{mode}"), mode, active, disabled, label, &t);
-            if resp.clicked() && !disabled {
+            let resp = show_status_icon_button(ui, btn_rect, &format!("shade_btn_{mode}"), mode, active, false, label, &t);
+            if resp.clicked() {
                 let cmd_style = match mode {
-                    "wireframe" => "wireframe",
-                    "solid" => "shaded",
-                    "material" => "shaded_with_edges",
-                    _ => "shaded",
+                    "style_shaded_edges" => "shaded_with_edges",
+                    "style_shaded" => "shaded",
+                    "style_wireframe" => "wireframe",
+                    "style_hidden_edges" => "shaded_with_hidden_edges",
+                    _ => "shaded_with_edges",
                 };
                 let _ = app.run("view.visual_style", serde_json::json!({"style": cmd_style}));
             }
@@ -613,7 +614,7 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let box_r = Rect::from_center_size(c, vec2(12.0, 12.0));
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
         }
-        "orbit" | "pan" | "zoom" => {
+        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }

@@ -564,19 +564,26 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
 
-    // 6. Overlay Buttons (vc-home, vc-turn, vc-more)
-    let (home_pos, turn_pos, more_pos) = if app.preferences.cube_show_ring {
+    // 6. Overlay Buttons (vc-home, vc-fit, vc-turn, vc-more)
+    let (home_pos, fit_pos, turn_pos, more_pos) = if app.preferences.cube_show_ring {
         (
             box_rect.min + vec2(4.0, 4.0) * scale,
+            box_rect.min + vec2(4.0, box_rect.height() - 26.0 * scale),
             pos2(box_rect.max.x - 26.0 * scale, box_rect.min.y + 4.0 * scale),
             box_rect.max - vec2(26.0, 26.0) * scale,
         )
     } else {
         // When compass ring is OFF, position buttons much closer to the cube!
-        (center + vec2(-46.0, -46.0) * scale, center + vec2(24.0, -46.0) * scale, center + vec2(24.0, 24.0) * scale)
+        (
+            center + vec2(-46.0, -46.0) * scale,
+            center + vec2(-46.0, 24.0) * scale,
+            center + vec2(24.0, -46.0) * scale,
+            center + vec2(24.0, 24.0) * scale,
+        )
     };
 
     let home_bounds = Rect::from_min_size(home_pos, vec2(22.0, 22.0) * scale);
+    let fit_bounds = Rect::from_min_size(fit_pos, vec2(22.0, 22.0) * scale);
     let turn_bounds = Rect::from_min_size(turn_pos, vec2(22.0, 22.0) * scale);
     let more_bounds = Rect::from_min_size(more_pos, vec2(22.0, 22.0) * scale);
 
@@ -588,6 +595,16 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
     icons::paint_icon(&painter, home_bounds.shrink(3.0 * scale), "home", 0.9);
     if home_res.clicked() && !is_interact_covered {
         app.animate_view("home");
+    }
+
+    // Fit button
+    let fit_res = ui.interact(fit_bounds, ui.scope_id().with("vc_fit"), Sense::click()).backing_on_hover_text("Fit view (F)");
+    if fit_res.hovered() && !is_interact_covered {
+        painter.rect_filled(fit_bounds, CornerRadius::same(4), t.surface_fill);
+    }
+    icons::paint_icon(&painter, fit_bounds.shrink(3.0 * scale), "fit", 0.9);
+    if fit_res.clicked() && !is_interact_covered {
+        let _ = app.run("view.fit", json!({}));
     }
 
     // Turn 180° button
