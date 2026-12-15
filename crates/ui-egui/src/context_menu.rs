@@ -901,14 +901,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                 item
             })
             .collect(),
-        Target::SelectionMode => crate::navigation_slots::selection_mode_icons()
-            .map(|(mode, icon)| {
-                let label = app.tr_by_id(crate::selection_mode::label_id(mode));
-                let mut item = choice(app, "select.mode", label, json!({"mode": mode}), &json!(app.ui.pick_mode));
-                item.icon = icon.into();
-                item
-            })
-            .collect(),
+        Target::SelectionMode => crate::navigation_bar_view::selection_menu(app).entries,
         Target::ViewTool => {
             let latched = match app.viewport.nav {
                 Some(crate::viewport::NavMode::Orbit) => "orbit",

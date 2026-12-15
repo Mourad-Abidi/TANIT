@@ -106,7 +106,7 @@ pub(crate) const CATALOGUE: &[Slot] = &[
 /// the rest of the model is hidden.
 static HOST: Catalogue = Catalogue {
     slots: CATALOGUE,
-    default_bar: &["fit", "look_at", "home", "separator", "selection_mode", "visual_style", "display"],
+    default_bar: &["fit", "look_at", "home", "separator", "visual_style", "display"],
     value_menus: &["selection_mode", "render_mode", "sheet_zoom"],
     icon_menus: &["display"],
     strong: &["isolate"],

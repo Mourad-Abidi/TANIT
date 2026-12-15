@@ -490,7 +490,7 @@ fn menu(app: &SolveApp, id: &str, zoom: f32) -> Menu {
 
 /// "What a click picks": the five modes that pick from the model, then sketch geometry. A pick
 /// runs `select.mode` and closes the menu.
-fn selection_menu(app: &SolveApp) -> Menu {
+pub(crate) fn selection_menu(app: &SolveApp) -> Menu {
     use solidcraft_engine::PickMode;
     let mut entries = vec![ui_kit::Item::heading(tr!(app, "navbar.selection.heading"))];
     for (mode, icon) in crate::navigation_slots::selection_mode_icons() {

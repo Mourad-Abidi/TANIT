@@ -289,13 +289,72 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     }
 
-    // 2. CENTRE COLUMN: Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
+    // 2. CENTRE COLUMN: Selection pick modes + divider + Sketch geometry + divider + Pick filters + divider + Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
     if !is_data_mode {
         let centre_x = px(bar_rect.center());
-        let group_width = (4 * 24 + 3 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32; // ~280px
+        let group_width = (5 * 24 + 4 * 2) as f32 + 13.0 + 24.0 + 13.0 + 24.0 + 13.0 + (4 * 24 + 3 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32;
         let centre_left = centre_x - group_width / 2.0;
 
         let mut x_cursor = centre_left;
+        let current_pick = crate::selection_mode::picks(app);
+
+        // 1. Selection pick modes (Faces & edges, Bodies, Features, Parts, Components)
+        let pick_modes = [
+            ("select_faces_edges", "Faces & edges", solidcraft_engine::PickMode::Faces),
+            ("select_bodies", "Bodies", solidcraft_engine::PickMode::Bodies),
+            ("select_features", "Features", solidcraft_engine::PickMode::Features),
+            ("select_parts", "Parts", solidcraft_engine::PickMode::Parts),
+            ("select_components", "Components", solidcraft_engine::PickMode::Components),
+        ];
+
+        for (mode_id, label, mode) in pick_modes {
+            let active = current_pick == mode;
+            let btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+            let resp = show_status_icon_button(ui, btn_rect, &format!("pick_btn_{mode_id}"), mode_id, active, false, label, &t);
+            if resp.clicked() {
+                crate::selection_mode::set(app, mode);
+            }
+            x_cursor += 26.0;
+        }
+
+        // Divider 1
+        x_cursor += 4.0;
+        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_cursor += 8.0;
+
+        // 2. Sketch geometry toggle
+        let sketch_active = current_pick == solidcraft_engine::PickMode::Sketch;
+        let sketch_btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+        let sketch_resp = show_status_icon_button(ui, sketch_btn_rect, "pick_btn_select_sketch", "select_sketch", sketch_active, false, "Sketch geometry", &t);
+        if sketch_resp.clicked() {
+            crate::selection_mode::set(app, solidcraft_engine::PickMode::Sketch);
+        }
+        x_cursor += 26.0;
+
+        // Divider 2
+        x_cursor += 4.0;
+        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_cursor += 8.0;
+
+        // 3. Pick filters dropup trigger
+        let filter_active = app.viewport.context_menu.is_some() && app.menu.target == Target::SelectionMode;
+        let filter_btn_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+        let filter_resp = show_status_icon_button(ui, filter_btn_rect, "pick_btn_filter", "filter", filter_active, false, "Pick filters", &t);
+        solidcraft_ui_registry::publish_target("status:pick_filters", filter_btn_rect);
+        if filter_resp.clicked() {
+            let target = Target::SelectionMode;
+            if app.viewport.context_menu.is_some() && app.menu.target == target {
+                crate::context_menu::close(app);
+            } else {
+                crate::context_menu::open_for(app, filter_btn_rect.left_top() + vec2(0.0, -6.0), target);
+            }
+        }
+        x_cursor += 26.0;
+
+        // Divider 3
+        x_cursor += 4.0;
+        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_cursor += 8.0;
 
         // Shading mode buttons
         let current_style = app.ui.visual_style; // 0: shaded_with_edges, 1: shaded, 2: wireframe, 3: hidden_edges
@@ -322,7 +381,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             x_cursor += 26.0;
         }
 
-        // Divider 1: 1px left border, margin-left 6, padding-left 8
+        // Divider 4: 1px left border, margin-left 6, padding-left 8
         x_cursor += 4.0; // margin-left 6
         ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
         x_cursor += 8.0; // padding-left 8
@@ -353,7 +412,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             x_cursor += 26.0;
         }
 
-        // Divider 2: 1px left border, margin-left 6, padding-left 8
+        // Divider 5: 1px left border, margin-left 6, padding-left 8
         x_cursor += 4.0;
         ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
         x_cursor += 8.0;
@@ -614,7 +673,9 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let box_r = Rect::from_center_size(c, vec2(12.0, 12.0));
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
         }
-        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" => {
+        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom"
+        | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components"
+        | "select_sketch" | "filter" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }
