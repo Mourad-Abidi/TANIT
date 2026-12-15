@@ -187,7 +187,6 @@ mod tests {
                 "appbar:redo",
                 "tab:design:0",
                 "tab:close:0",
-                "titlebar:assistant",
                 "titlebar:preferences",
                 "appbar:help",
             ]
@@ -243,19 +242,15 @@ mod tests {
             let out = w.frame(vec![]);
             let [min, ..] = CAPTIONS.map(|c| w.caption(c));
             let rect = |name: &str| crate::scenario::rect_of(name).unwrap_or_else(|| panic!("{name} at {width}"));
-            let (donate, discord, report) = (rect("titlebar:kofi"), rect("titlebar:discord"), rect("titlebar:report"));
+            let (donate, discord) = (rect("titlebar:kofi"), rect("titlebar:discord"));
             assert_eq!(donate.height().max(discord.height()), solidcraft_ui_kit::app_bar::PILL_HEIGHT, "{width}");
             assert!(
-                donate.right() < discord.left() && discord.right() < report.left() && report.right() <= min.left(),
-                "{width}: {donate:?} {discord:?} {report:?} {min:?}"
+                donate.right() < discord.left() && discord.right() <= min.left(),
+                "{width}: {donate:?} {discord:?} {min:?}"
             );
             for hide in ["titlebar:kofi:hide", "titlebar:discord:hide"] {
                 let x = rect(hide);
-                assert!(x.right() <= report.left() && x.left() >= donate.left(), "{width}: {hide} inside its pill");
-            }
-            // The pills sit left of the assistant and the other controls, which keep their places.
-            if let Some(a) = crate::scenario::rect_of("titlebar:assistant") {
-                assert!(discord.right() <= a.left(), "{width}: the pills overlap the assistant: {discord:?} {a:?}");
+                assert!(x.right() <= min.left() && x.left() >= donate.left(), "{width}: {hide} inside its pill");
             }
             for (t, r) in &texts(&out) {
                 assert!(r.right() <= min.left() || r.top() >= min.bottom(), "`{t}` runs under the caption buttons at {width}");
@@ -287,7 +282,6 @@ mod tests {
                     assert!(r.left() >= tabs.right() && r.right() <= min.left(), "{width}: {name} {r:?} crowds the tab {tabs:?}");
                 }
             }
-            assert!(crate::scenario::rect_of("titlebar:report").is_some(), "{width}: Report a bug stays");
         }
     }
 
@@ -307,7 +301,7 @@ mod tests {
         let mut w = Win::new(1600.0);
         w.frame(vec![]);
         w.frame(vec![]);
-        let shown = crate::scenario::rect_of("titlebar:report").expect("Report a bug");
+        let shown = crate::scenario::rect_of("titlebar:version").expect("version");
         assert!(shown.right() <= w.caption(Caption::Minimize).left(), "on by default: {shown:?}");
         w.app.preferences.show_window_controls = false;
         w.frame(vec![]);
@@ -315,7 +309,7 @@ mod tests {
         for c in CAPTIONS {
             assert_eq!(w.caption(c), Rect::NOTHING, "{c:?} is left out");
         }
-        let hidden = crate::scenario::rect_of("titlebar:report").expect("Report a bug");
+        let hidden = crate::scenario::rect_of("titlebar:version").expect("version");
         assert!(hidden.right() > shown.right() + 100.0, "the contents take the buttons' room: {shown:?} -> {hidden:?}");
         let empty = pos2(900.0, 17.0);
         let cmds = w.gesture(&[empty, empty + vec2(12.0, 4.0), empty + vec2(30.0, 8.0)]);

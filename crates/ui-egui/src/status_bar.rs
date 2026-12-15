@@ -434,7 +434,11 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let rpt_label = "Report";
     let rpt_w = if hide_labels { 20.0 } else { 65.0 };
     let rpt_rect = Rect::from_min_size(pos2(right_cursor - rpt_w, py(bar_rect.center()) - 10.0), vec2(rpt_w, 20.0));
+    solidcraft_ui_registry::publish_target("status:report", rpt_rect);
     let rpt_resp = ui.interact(rpt_rect, egui::Id::unique("sb_report_btn"), Sense::click());
+    if rpt_resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
     let rpt_bg = if rpt_resp.hovered() { t.file_background } else { t.toolbar };
     ui.painter().rect_filled(rpt_rect, f32::from(t.control_radius), rpt_bg);
     if rpt_resp.hovered() {
@@ -446,36 +450,44 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let galley = ui.painter().layout_no_wrap(rpt_label.into(), FontId::proportional(t.font_small), t.text);
         ui.painter().galley(pos2(rpt_icon_rect.right() + 4.0, py(rpt_rect.center()) - vy(galley.size()) / 2.0), galley, t.text);
     }
+    let rpt_resp = rpt_resp.backing_on_hover_text(tr!(app, "ui.report_a_bug"));
     if rpt_resp.clicked() {
-        let _ = app.run("ui.prefs", serde_json::json!({"open": "report"}));
+        crate::help::run(app, &ui.ctx().clone(), "report");
     }
     right_cursor = rpt_rect.left() - 8.0;
 
     // AI button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
-    let ai_active = app.preferences.agent_chat_popped;
-    let ai_label = "AI";
-    let ai_w = if hide_labels { 20.0 } else { 45.0 };
-    let ai_rect = Rect::from_min_size(pos2(right_cursor - ai_w, py(bar_rect.center()) - 10.0), vec2(ai_w, 20.0));
-    let ai_resp = ui.interact(ai_rect, egui::Id::unique("sb_ai_btn"), Sense::click());
-    let ai_bg = if ai_active || ai_resp.hovered() { t.file_background } else { t.toolbar };
-    ui.painter().rect_filled(ai_rect, f32::from(t.control_radius), ai_bg);
-    if ai_active || ai_resp.hovered() {
-        ui.painter().rect_stroke(ai_rect, f32::from(t.control_radius), Stroke::new(1.0, t.border), StrokeKind::Outside);
+    if crate::agent_chat::shown(app) {
+        let ai_active = app.agent_chat.open;
+        let ai_label = "AI";
+        let ai_w = if hide_labels { 20.0 } else { 45.0 };
+        let ai_rect = Rect::from_min_size(pos2(right_cursor - ai_w, py(bar_rect.center()) - 10.0), vec2(ai_w, 20.0));
+        solidcraft_ui_registry::publish_target("status:ai", ai_rect);
+        let ai_resp = ui.interact(ai_rect, egui::Id::unique("sb_ai_btn"), Sense::click());
+        if ai_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let ai_bg = if ai_active || ai_resp.hovered() { t.file_background } else { t.toolbar };
+        ui.painter().rect_filled(ai_rect, f32::from(t.control_radius), ai_bg);
+        if ai_active || ai_resp.hovered() {
+            ui.painter().rect_stroke(ai_rect, f32::from(t.control_radius), Stroke::new(1.0, t.border), StrokeKind::Outside);
+        }
+        let ai_icon_rect = Rect::from_center_size(pos2(ai_rect.left() + 10.0, py(ai_rect.center())), vec2(14.0, 14.0));
+        crate::icons::paint_ink(ui.painter(), ai_icon_rect, "assistant", if ai_active { t.accent } else { t.text });
+        if !hide_labels {
+            let galley = ui.painter().layout_no_wrap(ai_label.into(), FontId::proportional(t.font_small), if ai_active { t.accent } else { t.text });
+            ui.painter().galley(
+                pos2(ai_icon_rect.right() + 4.0, py(ai_rect.center()) - vy(galley.size()) / 2.0),
+                galley,
+                if ai_active { t.accent } else { t.text },
+            );
+        }
+        let ai_resp = ai_resp.backing_on_hover_text(tr!(app, "ui.assistant"));
+        if ai_resp.clicked() {
+            crate::agent_chat::toggle(app);
+        }
+        right_cursor = ai_rect.left() - 14.0;
     }
-    let ai_icon_rect = Rect::from_center_size(pos2(ai_rect.left() + 10.0, py(ai_rect.center())), vec2(14.0, 14.0));
-    crate::icons::paint_ink(ui.painter(), ai_icon_rect, "assistant", if ai_active { t.accent } else { t.text });
-    if !hide_labels {
-        let galley = ui.painter().layout_no_wrap(ai_label.into(), FontId::proportional(t.font_small), if ai_active { t.accent } else { t.text });
-        ui.painter().galley(
-            pos2(ai_icon_rect.right() + 4.0, py(ai_rect.center()) - vy(galley.size()) / 2.0),
-            galley,
-            if ai_active { t.accent } else { t.text },
-        );
-    }
-    if ai_resp.clicked() {
-        app.preferences.agent_chat_popped = !app.preferences.agent_chat_popped;
-    }
-    right_cursor = ai_rect.left() - 14.0;
 
     // 3 RING METERS: RAM, CPU, GPU
     let meters = [
@@ -690,6 +702,24 @@ mod tests {
         assert_eq!(fab0.width(), 28.0);
         assert_eq!(fab0.height(), 28.0);
         assert_eq!(py(fab0.min) - py(fab1.min), 32.0);
+    }
+
+    #[test]
+    fn status_bar_ai_and_report_buttons_test() {
+        let mut h = crate::scenario::Harness::new();
+        h.app.preferences.status_bar = true;
+        h.app.preferences.status_bar_collapsed = false;
+        h.frames(3);
+        let ai_rect = solidcraft_ui_registry::rect_of("status:ai").expect("status:ai button should be present");
+        let rpt_rect = solidcraft_ui_registry::rect_of("status:report").expect("status:report button should be present");
+        assert!(ai_rect.width() > 0.0 && rpt_rect.width() > 0.0);
+
+        let was_open = h.app.agent_chat.open;
+        h.step(&serde_json::json!({"click":{"handle":"status:ai"}})).unwrap();
+        assert_ne!(h.app.agent_chat.open, was_open, "clicking status:ai toggles agent_chat.open");
+
+        h.step(&serde_json::json!({"click":{"handle":"status:report"}})).unwrap();
+        assert!(h.app.issue_report.draft.is_some(), "clicking status:report opens issue report draft");
     }
 
     #[test]

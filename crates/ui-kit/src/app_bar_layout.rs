@@ -447,9 +447,11 @@ pub mod application {
         }
         slots.push(Item::new("settings", Zone::End, &[ICON_WIDTH], 90));
         slots.push(Item::new("help", Zone::End, &[ICON_WIDTH], 90));
-        let report_full = CONTENT_PADDING * 2.0 + PILL_ICON + GAP + clean(m.report);
-        let report = if m.report_icon_only { vec![PILL_HEIGHT] } else { vec![report_full, PILL_HEIGHT] };
-        slots.push(Item::new("report", Zone::End, &report, 40));
+        if m.report > 0.0 {
+            let report_full = CONTENT_PADDING * 2.0 + PILL_ICON + GAP + clean(m.report);
+            let report = if m.report_icon_only { vec![PILL_HEIGHT] } else { vec![report_full, PILL_HEIGHT] };
+            slots.push(Item::new("report", Zone::End, &report, 40));
+        }
         if let Some(w) = m.version {
             slots.push(Item::new("version", Zone::End, &[clean(w) + VERSION_PADDING * 2.0], 10));
         }

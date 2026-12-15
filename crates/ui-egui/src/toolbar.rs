@@ -355,7 +355,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                     .collect(),
                 search: search_in_header(app) && design_shown(app) && !start_landing,
                 search_shortcut: palette_shortcut.as_deref(),
-                assistant: crate::agent_chat::app_bar_button_shown(app) && !start_landing,
+                assistant: false,
                 version: (!start_landing && app.header.version == VersionPlace::Header).then_some(app_bar::Version { text: &version, url: &url }),
                 handles: APP_BAR_HANDLES,
             };
@@ -4301,14 +4301,12 @@ mod header_report_tests {
                 "appbar:redo",
                 "appbar:help",
                 "titlebar:preferences",
-                "titlebar:assistant",
-                "titlebar:report",
             ] {
                 assert!(crate::scenario::handle_at(name).is_some(), "native={native}: {name}");
             }
             let tabs = crate::scenario::rect_of("tab:design:0").unwrap();
-            let assistant = crate::scenario::rect_of("titlebar:assistant").unwrap();
-            assert!(tabs.right() < assistant.left(), "tabs leave room for the right controls");
+            let prefs = crate::scenario::rect_of("titlebar:preferences").unwrap();
+            assert!(tabs.right() < prefs.left(), "tabs leave room for the right controls");
             let depth = h.app.session.undo.len();
             h.step(&json!({"click":{"handle":"appbar:undo"}})).unwrap();
             assert_eq!(h.app.session.undo.len(), depth - 1);
@@ -4321,10 +4319,6 @@ mod header_report_tests {
             h.step(&json!({"click":{"handle":"appbar:help"}})).unwrap();
             assert!(h.app.help.menu);
             h.step(&json!({"key":"Escape"})).unwrap();
-            h.step(&json!({"click":{"handle":"titlebar:assistant"}})).unwrap();
-            assert!(h.app.agent_chat.open);
-            h.step(&json!({"click":{"handle":"titlebar:assistant"}})).unwrap();
-            assert!(!h.app.agent_chat.open);
         }
     }
 
@@ -5184,9 +5178,8 @@ mod header_report_tests {
         assert!(at("appbar:file") < at("titlebar:save") && at("titlebar:save") < at("appbar:undo") && at("appbar:undo") < at("appbar:redo"));
         assert!(rect("appbar:redo").right() < second.left());
         assert!(second.right() < rect("tab:design:0").left());
-        assert!(at("tab:design:0") < at("titlebar:assistant"));
-        assert!(at("titlebar:assistant") < at("titlebar:preferences"));
-        for name in ["titlebar:home", "titlebar:save", "appbar:undo", "appbar:redo", "titlebar:assistant", "titlebar:preferences", "appbar:help"] {
+        assert!(at("tab:design:0") < at("titlebar:preferences"));
+        for name in ["titlebar:home", "titlebar:save", "appbar:undo", "appbar:redo", "titlebar:preferences", "appbar:help"] {
             assert_eq!(rect(name).size(), vec2(app_bar::ITEM_HEIGHT, app_bar::ITEM_HEIGHT));
             assert!(rect(name).top() >= 0.0 && rect(name).bottom() <= APP_BAR_HEIGHT);
         }
@@ -7934,7 +7927,7 @@ mod app_bar_tests {
         h.app.preferences.show_discord_button = false;
         h.app.preferences.ai_toolbar_button = false;
         h.frames(3);
-        for id in ["titlebar:kofi", "titlebar:discord", "titlebar:assistant"] {
+        for id in ["titlebar:kofi", "titlebar:discord"] {
             assert!(crate::scenario::rect_of(id).is_none(), "{id}");
         }
         // A layout reset preserves the old preferences, including after migrating old pins.
@@ -9127,11 +9120,11 @@ mod fill_width_tests {
                 }
                 // Every requested End control is either laid out after the tabs, in order,
                 // or has a row in More. Check reachability rather than assuming none can yield.
-                let mut controls = vec![("titlebar:assistant", "assistant")];
+                let mut controls = Vec::new();
                 if layout.search == SearchPlace::Header {
                     controls.push(("titlebar:search", "search"));
                 }
-                controls.extend([("titlebar:preferences", "settings"), ("appbar:help", "help"), ("titlebar:report", "report")]);
+                controls.extend([("titlebar:preferences", "settings"), ("appbar:help", "help")]);
                 let tabs_end = crate::scenario::handles("tab:design:").iter().map(|(_, p)| p.x).fold(0.0, f32::max);
                 let visible: Vec<_> = controls.iter().filter_map(|(handle, _)| crate::scenario::rect_of(handle)).collect();
                 for rect in &visible {

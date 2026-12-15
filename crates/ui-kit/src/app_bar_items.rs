@@ -274,7 +274,7 @@ impl Layout {
                 Preset::Default | Preset::Custom => item.shown,
                 Preset::Full => true,
                 Preset::Minimal => matches!(item.id.as_str(), "file" | "save" | "undo" | "redo" | "settings" | "help"),
-                Preset::Compact => item.shown && !matches!(item.id.as_str(), "donate" | "reddit" | "discord" | "report" | "version"),
+                Preset::Compact => item.shown && !matches!(item.id.as_str(), "donate" | "reddit" | "discord" | "version"),
             };
         }
         self.items.extend(future);
@@ -374,7 +374,7 @@ impl Layout {
             }
         }
         items.push(Placement { id: "separator:2".into(), zone: Zone::Start, shown: true });
-        for id in ["donate", "reddit", "discord", "assistant", "search", "settings", "help", "report", "version"] {
+        for id in ["donate", "reddit", "discord", "search", "settings", "help", "version"] {
             items.push(Placement { id: id.into(), zone: Zone::End, shown: true });
         }
         Self { items }
@@ -530,5 +530,5 @@ fn valid_id(id: &str) -> bool {
 }
 
 fn placement_id(id: &str) -> bool {
-    valid_id(id) && !matches!(id, "logo" | "tabs" | "more" | "overflow" | "update" | "managed" | "leading")
+    valid_id(id) && !matches!(id, "logo" | "tabs" | "more" | "overflow" | "update" | "managed" | "leading" | "assistant" | "report")
 }

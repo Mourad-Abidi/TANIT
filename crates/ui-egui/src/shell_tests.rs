@@ -1678,7 +1678,7 @@ fn embed_editor_keeps_the_ribbon_and_leaves_files_to_the_host() {
     h.settle();
     assert!(!h.app.home.open, "the host shows the design, never the start page");
     assert_eq!(h.app.ui.layout, LayoutMode::Docked);
-    assert!(rect_of("appbar:home").is_none() && rect_of("titlebar:report").is_none(), "no application bar");
+    assert!(rect_of("appbar:home").is_none(), "no application bar");
     assert!(rect_of("button:sketch.create").is_some() && rect_of("browser:card").is_some(), "the modelling surface stays");
     // With no bar to hold it, command search stays in the ribbon whatever the host's header layout.
     h.app.header = crate::toolbar::HeaderLayout::COMPACT;
@@ -1960,9 +1960,8 @@ fn title_bar_pills_open_their_pages_and_the_x_turns_off_only_that_pill() {
     h.call("ui.resize", json!({"width":1280,"height":720}));
     h.app.home.open = false;
     h.settle();
-    let report = rect_of("titlebar:report").unwrap();
     let (donate, reddit, discord) = (rect_of("titlebar:kofi").unwrap(), rect_of("titlebar:reddit").unwrap(), rect_of("titlebar:discord").unwrap());
-    assert!(donate.right() < reddit.left() && reddit.right() < discord.left() && discord.right() < report.left(), "{donate:?} {reddit:?} {discord:?} {report:?}");
+    assert!(donate.right() < reddit.left() && reddit.right() < discord.left(), "{donate:?} {reddit:?} {discord:?}");
     assert!(h.app.preferences.show_donate_button && h.app.preferences.show_reddit_button && h.app.preferences.show_discord_button, "all three on by default");
     let bar_shown = |h: &Harness, id: &str| h.app.toolbar_custom.app_bar.items.iter().find(|p| p.id == id).unwrap().shown;
     for (handle, url) in [("titlebar:kofi", "https://ko-fi.com/mouradabidi"), ("titlebar:reddit", "https://www.reddit.com/r/TANIT_Engineering/"), ("titlebar:discord", "https://discord.com/invite/SftzqYE4c")] {
@@ -1977,7 +1976,7 @@ fn title_bar_pills_open_their_pages_and_the_x_turns_off_only_that_pill() {
     // Bar dismissal now hides only its saved placement, leaving legacy preferences unchanged.
     assert!(!bar_shown(&h, "donate") && bar_shown(&h, "reddit") && bar_shown(&h, "discord"));
     assert!(h.app.preferences.show_donate_button && h.app.preferences.show_reddit_button && h.app.preferences.show_discord_button);
-    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_some() && rect_of("titlebar:discord").is_some() && rect_of("titlebar:report").is_some());
+    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_some() && rect_of("titlebar:discord").is_some());
     h.step(&json!({"click":{"handle":"titlebar:discord:hide"}})).unwrap();
     h.settle();
     assert!(!bar_shown(&h, "discord") && rect_of("titlebar:discord").is_none());
@@ -2011,10 +2010,9 @@ fn an_organizations_policy_says_managed_by_in_the_bar_preferences_and_about() {
     h.app.policy = crate::policy::Policy::from_json(r#"{"OrganizationName": "ACME"}"#);
     h.settle();
     let badge = rect_of("titlebar:managed").expect("the bar says it is managed");
-    let report = rect_of("titlebar:report").unwrap();
     let (donate, reddit, discord) = (rect_of("titlebar:kofi").unwrap(), rect_of("titlebar:reddit").unwrap(), rect_of("titlebar:discord").unwrap());
     // Transients have ordinary End-stack slots; their old position before the links is no longer fixed.
-    for other in [report, donate, reddit, discord] {
+    for other in [donate, reddit, discord] {
         assert!(!badge.intersects(other), "{badge:?} overlaps another bar item {other:?}");
     }
     assert!(h.widget("Managed by ACME").is_some(), "a wide bar names the organization");
@@ -2038,15 +2036,6 @@ fn an_organizations_policy_says_managed_by_in_the_bar_preferences_and_about() {
         h.settle();
         if let Some(badge) = rect_of("titlebar:managed") {
             assert!(badge.right() <= width, "{width}: {badge:?} leaves the bar");
-            if let Some(report) = rect_of("titlebar:report") {
-                assert!(!badge.intersects(report), "{width}: {badge:?} overlaps Report a bug {report:?}");
-            } else {
-                // A narrow bar may overflow Report a bug, but must keep it reachable through More.
-                h.step(&json!({"click":{"handle":"appbar:overflow"}})).unwrap();
-                h.frames(2);
-                assert!(rect_of("menu:appbar:overflow:report").is_some());
-                h.step(&json!({"key":"Escape"})).unwrap();
-            }
         }
     }
 }

@@ -1113,7 +1113,7 @@ fn with_ai_features_off_nothing_of_the_chat_shows_or_runs() {
     let shortcut = json!({"key": "A", "shift": true, "cmd": true});
     h.app.preferences.ai_features = false;
     h.frames(3);
-    assert!(handle_at("titlebar:assistant").is_none(), "no Assistant button");
+    assert!(handle_at("status:ai").is_none(), "no Assistant button");
     h.call("ui.key", shortcut.clone());
     h.frames(3);
     h.call("ui.agent_chat", json!({"open": true, "send": "hello", "connect": true}));
@@ -1131,7 +1131,7 @@ fn with_ai_features_off_nothing_of_the_chat_shows_or_runs() {
     // On (the default): the button shows; discovery waits until the panel opens.
     h.app.preferences.ai_features = true;
     h.frames(3);
-    assert!(handle_at("titlebar:assistant").is_some(), "the Assistant button");
+    assert!(handle_at("status:ai").is_some(), "the Assistant button");
     assert!(h.app.agent_chat.detection.is_none() && h.app.agent_chat.detecting.is_none(), "nothing looked for yet");
     h.call("ui.key", shortcut.clone());
     h.frames(3);
@@ -1142,7 +1142,7 @@ fn with_ai_features_off_nothing_of_the_chat_shows_or_runs() {
     h.app.preferences.ai_toolbar_button = false;
     h.call("ui.key", shortcut);
     h.frames(3);
-    assert!(handle_at("titlebar:assistant").is_none() && !h.app.agent_chat.open);
+    assert!(handle_at("status:ai").is_some() && !h.app.agent_chat.open);
 }
 
 #[test]
@@ -5811,7 +5811,7 @@ fn assistant_click_and_shortcut_toggle_the_same_panel_without_a_connection() {
     h.frames(3);
     assert_eq!(assistant_mark(&h.app), AssistantMark::Quiet);
     assert!(solidcraft_ui_registry::handle_at("toolbar:ai").is_none());
-    h.step(&json!({"click":{"handle":"titlebar:assistant"}})).unwrap();
+    h.step(&json!({"click":{"handle":"status:ai"}})).unwrap();
     assert!(h.app.agent_chat.open);
     h.step(&json!({"key":"A", "shift":true,"cmd":true})).unwrap();
     assert!(!h.app.agent_chat.open);

@@ -10,7 +10,7 @@ fn app_bar_cursor_policy_and_done_use_the_shared_native_controls() {
     // rather than the formerly forced dark-theme ink.
     let t = Tokens { on_accent: Tokens::light().form_ink, ..Tokens::dark() };
     let _theme = solidcraft_theme::scoped_panel_tokens(t);
-    let rect = Rect::from_min_size(pos2(20.0, 20.0), vec2(90.0, 32.0));
+    let rect = Rect::from_min_size(pos2(20.0, 20.0), vec2(90.0, 36.0));
     let render = || {
         crate::test_support::raw_frame(&ctx, egui::RawInput::default(), |ui| {
             assert_eq!(tray_done(ui, rect, "Done").rect, rect);
@@ -791,7 +791,7 @@ fn app_bar_edit_presets_and_hostile_operations_keep_sanitize_guarantees() {
                 ["space", "file", "separator", "save", "undo", "redo", "separator", "space", "space", "help", "settings"]
             ),
             Preset::Full | Preset::Default | Preset::Custom => assert!(defaults.items.iter().all(|p| shown.contains(&p.id.as_str()))),
-            Preset::Compact => assert!(["donate", "discord", "report", "version"].iter().all(|id| !shown.contains(id))),
+            Preset::Compact => assert!(["donate", "discord", "version"].iter().all(|id| !shown.contains(id))),
         }
         assert!(layout.items.iter().any(|p| p.id == "future:0" && !p.shown));
         let mut sanitized = layout.clone();
@@ -2886,11 +2886,11 @@ fn measured_bar() -> crate::app_bar_layout::application::Measurements {
         leading: Some(24.0),
         actions: vec![false, true, true],
         quick: 5,
-        report: 60.0,
+        report: 0.0,
         report_icon_only: false,
         pills: vec![45.0, 45.0],
         search: Some((160.0, 42.0)),
-        assistant: true,
+        assistant: false,
         version: Some(30.0),
         offered: Some(80.0),
         managed: None,
@@ -2913,7 +2913,7 @@ fn app_bar_measured_groups_project_their_controls() {
     assert_eq!(g.quick, Some((296.0, 30.0)));
     assert_eq!(g.tabs_start, 438.0);
     // The same gap as between items now also precedes the caption buttons.
-    assert_eq!(g.report, Span { left: 1546.0 - GAP, right: 1640.0 - GAP });
+    assert_eq!(g.report, Span { left: 0.0, right: 0.0 });
     assert_eq!(g.version, Some(Span { left: 1644.0 - GAP, right: 1698.0 - GAP }));
     for zone in [Zone::Start, Zone::End] {
         let slots: Vec<_> = spec.items.iter().zip(&placed.placements).filter(|(i, _)| i.zone == zone).filter_map(|(_, p)| *p).collect();
@@ -3111,9 +3111,9 @@ fn app_bar_more_menu_returns_the_original_action_and_closes() {
     rig.click("appbar:overflow");
     rig.frame(Vec::new());
     let rows = rig.out.borrow().as_ref().expect("bar").overflow_items.clone();
-    let report = rows.iter().find(|r| r.id == "report").expect("report overflowed");
-    assert_eq!(report.action, BarAction::Report);
-    assert_eq!(rig.click("menu:appbar:overflow:report"), [BarAction::Report]);
+    let settings = rows.iter().find(|r| r.id == "settings").expect("settings overflowed");
+    assert_eq!(settings.action, BarAction::Button { id: "settings".into() });
+    assert_eq!(rig.click("menu:appbar:overflow:settings"), [BarAction::Button { id: "settings".into() }]);
     assert!(!rig.ctx.data(|d| { d.get_temp::<bool>(egui::Id::unique("sc_appbar_overflow_open")).unwrap_or(false) }));
     rig.click("appbar:overflow");
     rig.frame(Vec::new());
@@ -3147,7 +3147,7 @@ mod app_bar_items {
             ids(Zone::Start),
             ["documents", "home", "separator:1", "file", "save", "undo", "redo", "quick:solid.box", "quick:solid.fillet", "separator:2"]
         );
-        assert_eq!(ids(Zone::End), ["donate", "discord", "assistant", "search", "settings", "help", "report", "version"]);
+        assert_eq!(ids(Zone::End), ["donate", "reddit", "discord", "search", "settings", "help", "version"]);
         assert!(layout.items.iter().all(|p| p.shown));
         for item in &layout.items {
             assert_eq!(ItemId::parse(&item.id).unwrap().id(), item.id);
@@ -3230,8 +3230,8 @@ fn app_bar_saved_items_move_hide_and_overflow_independently() {
     saved.items.iter_mut().find(|p| p.id == "version").unwrap().shown = false;
     let minor = spec_with_items((3840.0, 0.0, 0.0), measured_bar(), &saved, &["save", "undo", "redo"], &quick, &["donate", "discord"]);
     assert!(index_of(&minor, "home") < index_of(&minor, "file"));
-    assert!(index_of(&minor, "pill:1") < index_of(&minor, "assistant"));
-    assert!(index_of(&minor, "assistant") < index_of(&minor, "offered"));
+    assert!(index_of(&minor, "pill:1") < index_of(&minor, "settings"));
+    assert!(index_of(&minor, "settings") < index_of(&minor, "offered"));
     saved.items.reverse();
     for p in &mut saved.items {
         if p.id == "undo" {
