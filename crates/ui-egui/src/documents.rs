@@ -4142,7 +4142,7 @@ fn switcher_menu_definition() -> Vec<crate::ui_kit::Item> {
 pub(crate) fn kind_word(kind: ViewKind) -> &'static str {
     match kind {
         ViewKind::Model => "Model",
-        ViewKind::Sheet => "Sheet",
+        ViewKind::Sheet => "Drawing",
         ViewKind::Render => "Render",
         ViewKind::Animation => "Animation",
         ViewKind::Data => "DATA",
@@ -4361,11 +4361,38 @@ pub fn tabs(app: &mut SolveApp, ui: &mut egui::Ui, r: Rect, x0: f32, x1: f32) {
     let mut sheet_rows: Vec<_> = sheet_entries.iter().map(|(id, label)| crate::ui_kit::Item::action(id, label, "")).collect();
     sheet_rows.push(crate::ui_kit::Item::sep());
     sheet_rows.push(crate::ui_kit::Item::action("sheet.new", tr!(app, "sheet_views.new"), "plus"));
+
+    let mut model_rows: Vec<_> = app
+        .docs
+        .views
+        .views()
+        .iter()
+        .filter(|v| v.kind == solidcraft_views::ViewKind::Model)
+        .map(|v| crate::ui_kit::Item::action(&format!("model.open:{}", v.id), &v.name, ""))
+        .collect();
+    model_rows.push(crate::ui_kit::Item::sep());
+    model_rows.push(crate::ui_kit::Item::action("model.new", "New Model", "plus"));
+
+    let mut render_rows: Vec<_> = app
+        .docs
+        .views
+        .views()
+        .iter()
+        .filter(|v| v.kind == solidcraft_views::ViewKind::Render)
+        .map(|v| crate::ui_kit::Item::action(&format!("render.open:{}", v.id), &v.name, ""))
+        .collect();
+    render_rows.push(crate::ui_kit::Item::sep());
+    render_rows.push(crate::ui_kit::Item::action("render.new", "New Render", "plus"));
+
     let plus_menu: Vec<_> = crate::design_view_ui::plus_menu(solidcraft_theme::is_dark())
         .into_iter()
         .map(|mut row| {
             if row.id == "plus.sheet" {
                 row.children = sheet_rows.clone();
+            } else if row.id == "plus.model" {
+                row.children = model_rows.clone();
+            } else if row.id == "plus.render" {
+                row.children = render_rows.clone();
             }
             row
         })

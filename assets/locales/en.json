@@ -7556,7 +7556,7 @@
   "sheet_views.fitted": "{name}, fitted",
   "sheet_views.limit": "The design already has the maximum number of open views.",
   "sheet_views.missing": "This sheet is unavailable. Create a sheet or choose an existing sheet.",
-  "sheet_views.new": "New sheet",
+  "sheet_views.new": "New Drawing",
   "sheet_views.open_new": "Open in a new view",
   "sheet_views.zoom": "{value}%",
   "shell.all_faces_removed": "Removing every face leaves no walls. Select the body without faces for a closed hollow body, or select fewer faces.",

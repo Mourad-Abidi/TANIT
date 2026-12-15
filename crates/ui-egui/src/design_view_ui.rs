@@ -162,7 +162,7 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
     vec![
         Item::heading("Open as a view"),
         kind("plus.model", "Model", "model"),
-        kind("plus.sheet", "Sheet", "sheet"),
+        kind("plus.sheet", "Drawing", "drawing"),
         kind("plus.render", "Render", "render"),
         kind("plus.animation", "Animation", "animation"),
         Item::sep(),
@@ -411,6 +411,27 @@ fn layout_action(app: &mut SolveApp, id: &str) -> bool {
 
 fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     if crate::sheet_views::menu_action(app, id) {
+        return true;
+    }
+    if id == "model.new" {
+        let _ = app.run("component.create", serde_json::json!({"name": "Part"}));
+        documents::view_open(app, ViewKind::Model, None, false);
+        return true;
+    }
+    if let Some(subject) = id.strip_prefix("model.open:") {
+        if let Ok(view_id) = subject.parse::<u64>() {
+            let _ = crate::view_windows::focus_view(app, view_id, None);
+        }
+        return true;
+    }
+    if id == "render.new" {
+        documents::view_open(app, ViewKind::Render, None, false);
+        return true;
+    }
+    if let Some(subject) = id.strip_prefix("render.open:") {
+        if let Ok(view_id) = subject.parse::<u64>() {
+            let _ = crate::view_windows::focus_view(app, view_id, None);
+        }
         return true;
     }
     match id {
