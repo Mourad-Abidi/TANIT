@@ -148,8 +148,9 @@ pub(crate) fn view_menu_rows(app: &SolveApp, window_rows: &[Item]) -> Vec<Item> 
 }
 
 /// The plus menu retains the original view glyphs and their theme-derived colours.
-pub fn plus_menu(dark: bool) -> Vec<Item> {
-    let kind = |id, label: &'static str, icon: &'static str, active: bool, has_arrow: bool| {
+pub fn plus_menu(app: Option<&SolveApp>, dark: bool) -> Vec<Item> {
+    let active_kind = app.map_or(ViewKind::Model, |a| a.docs.views.active().kind);
+    let kind = |id, label: &'static str, icon: &'static str, view_kind: ViewKind| {
         let mut item = tab_menu_item(id, label, "", icon);
         let ink = crate::workspace::view_icon_colour(label, dark);
         item.icon = ui_kit::ItemIcon::paint_named(icon, move |p, r, opacity| {
@@ -157,40 +158,38 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
             p.multiply_opacity(opacity);
             crate::app_bar::paint_view_glyph(&p, r, icon, ink);
         });
-        let mut trailing = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
-        if has_arrow {
-            trailing.push("arrow".to_string());
-        }
-        item.trailing_icons = trailing;
+        let active = active_kind == view_kind;
+        item.checked = Some(active);
+        item.trailing_icons = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
         item
     };
     vec![
         Item::heading("Open as a view"),
-        kind("plus.model", "Model", "model", true, true),
-        kind("plus.sheet", "Drawing", "drawing", false, true),
-        kind("plus.render", "Render", "render", false, true),
-        kind("plus.animation", "Animation", "animation", false, true),
+        kind("plus.model", "Model", "model", ViewKind::Model),
+        kind("plus.sheet", "Drawing", "drawing", ViewKind::Sheet),
+        kind("plus.render", "Render", "render", ViewKind::Render),
+        kind("plus.animation", "Animation", "animation", ViewKind::Animation),
         Item::sep(),
         {
-            let mut cad = kind("plus.cad", "CAD", "cad", true, false);
-            cad.checked = Some(true);
+            let mut cad = kind("plus.cad", "CAD", "cad", ViewKind::Model);
+            cad.checked = Some(active_kind == ViewKind::Model);
             cad
         },
-        kind("plus.sim", "SIM", "sim", false, false),
-        kind("plus.pcb", "PCB", "pcb", false, false),
+        kind("plus.sim", "SIM", "sim", ViewKind::Model),
+        kind("plus.pcb", "PCB", "pcb", ViewKind::Model),
         Item::sep(),
         {
-            let mut cam = kind("plus.cam", "CAM", "cam", false, false);
+            let mut cam = kind("plus.cam", "CAM", "cam", ViewKind::Model);
             cam.enabled = false;
             cam
         },
         {
-            let mut data = kind("plus.data", "DATA", "data", false, false);
+            let mut data = kind("plus.data", "DATA", "data", ViewKind::Data);
             data.enabled = true;
             data
         },
         {
-            let mut vc = kind("plus.vc", "VC", "vc", false, false);
+            let mut vc = kind("plus.vc", "VC", "vc", ViewKind::Model);
             vc.enabled = false;
             vc
         },
@@ -439,6 +438,16 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
         }
         return true;
     }
+    if id == "animation.new" {
+        documents::view_open(app, ViewKind::Animation, None, false);
+        return true;
+    }
+    if let Some(subject) = id.strip_prefix("animation.open:") {
+        if let Ok(view_id) = subject.parse::<u64>() {
+            let _ = crate::view_windows::focus_view(app, view_id, None);
+        }
+        return true;
+    }
     match id {
         "plus.cad" => {
             return true;
@@ -640,7 +649,7 @@ mod tests {
 
     #[test]
     fn menu_ids_are_unique_and_plus_rows_name_every_kind() {
-        let plus = plus_menu(false);
+        let plus = plus_menu(None, false);
         let layouts = layout_menu();
         let view = view_menu_definition();
         let ids: Vec<&str> = view.iter().chain(plus.iter()).chain(layouts.iter()).filter(|r| !r.is_sep()).map(|r| r.id.as_str()).collect();
@@ -657,7 +666,7 @@ mod tests {
 
     #[test]
     fn plus_menu_has_new_options() {
-        let plus = plus_menu(false);
+        let plus = plus_menu(None, false);
         assert!(plus.iter().any(|r| r.id == "plus.cad" && r.checked == Some(true)));
         assert!(plus.iter().any(|r| r.id == "plus.sim"));
         assert!(plus.iter().any(|r| r.id == "plus.pcb"));
@@ -677,7 +686,7 @@ mod tests {
     fn tab_and_view_menu_rows_name_their_keys_as_the_platform_names_them() {
         let close = view_menu_definition().into_iter().find(|item| item.id == VIEW_CLOSE).expect("the view menu closes a view");
         assert_eq!(close.shortcut, crate::ui_kit::chord_label("Ctrl+W"), "the row names its key for the platform");
-        let reopen = plus_menu(false).into_iter().find(|item| item.id == PLUS_REOPEN).expect("the plus menu reopens a view");
+        let reopen = plus_menu(None, false).into_iter().find(|item| item.id == PLUS_REOPEN).expect("the plus menu reopens a view");
         assert_eq!(reopen.shortcut, crate::ui_kit::chord_label("Ctrl+Shift+T"), "and so does that one");
     }
 

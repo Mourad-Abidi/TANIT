@@ -692,7 +692,9 @@ impl<'a> MenuItem<'a> {
         if !enabled {
             painter.multiply_opacity(0.4);
         }
-        if hot {
+        if self.checked == Some(true) && self.id.starts_with("plus.") {
+            painter.rect_filled(r, t.control_radius, Color32::from_rgba_premultiplied(34, 197, 94, 35));
+        } else if hot {
             painter.rect_filled(r, t.control_radius, t.accent_soft);
         }
         let indent = t.space_16 * self.indent.min(16) as f32;

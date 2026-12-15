@@ -654,7 +654,8 @@ pub mod default_bar {
                 "action:1" => "undo".into(),
                 "action:2" => "redo".into(),
                 "pill:0" => "donate".into(),
-                "pill:1" => "discord".into(),
+                "pill:1" => "reddit".into(),
+                "pill:2" => "discord".into(),
                 _ => item.id.clone(),
             };
         }

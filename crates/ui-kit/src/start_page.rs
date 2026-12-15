@@ -2956,6 +2956,7 @@ pub mod bar {
         Github,
         Discord,
         Kofi,
+        Reddit,
         X,
         Youtube,
         Linkedin,
@@ -2988,6 +2989,12 @@ pub mod bar {
             Icon::Kofi => {
                 path("M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z");
                 path("M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5V5M12 3.5V5");
+            }
+            Icon::Reddit => {
+                path("M12 4.5a2 2 0 1 1 3.8.9l-1.3 4.2 3.5.8c1-.4 2.2-.1 2.9.8.9 1 1.1 2.5.4 3.7.9 1.4 1.4 3.1 1.4 4.8 0 4.6-4.8 8.3-10.7 8.3S1.3 24.3 1.3 19.7c0-1.7.5-3.4 1.4-4.8-.7-1.2-.5-2.7.4-3.7.7-.9 1.9-1.2 2.9-.8l5.2-1.2L12.5 4.5z");
+                for x in [8.5, 15.5] {
+                    dot(x, 18.0, 1.4);
+                }
             }
             Icon::X => path("M5 4l14 16M19 4L5 20"),
             Icon::Youtube => {
@@ -3105,7 +3112,7 @@ pub mod bar {
         // Community links.
         if width > 520.0 {
             x += 2.0;
-            let mut socials: Vec<(Icon, &'static str, &'static str)> = vec![(Icon::Github, "github", "GitHub"), (Icon::Discord, "discord", "Discord"), (Icon::Kofi, "kofi", "Ko-fi")];
+            let mut socials: Vec<(Icon, &'static str, &'static str)> = vec![(Icon::Github, "github", "GitHub"), (Icon::Kofi, "kofi", "Ko-fi"), (Icon::Reddit, "reddit", "Reddit"), (Icon::Discord, "discord", "Discord")];
             let more = width > 1000.0;
             let total = socials.len() as f32 * 34.0 + if more { 1.0 + 12.0 + 2.0 + 3.0 * 34.0 } else { 0.0 };
             if x + total <= right {

@@ -137,6 +137,7 @@ pub const LOCKS: &[Lock] = &[
     Lock { policy: "SavedModelCompression", pref: "saved_model_compression", kind: Kind::Choice(SAVED_MODEL_COMPRESSIONS) },
     Lock { policy: "ShowDiscordButton", pref: "show_discord_button", kind: Kind::Switch },
     Lock { policy: "ShowDonateButton", pref: "show_donate_button", kind: Kind::Switch },
+    Lock { policy: "ShowRedditButton", pref: "show_reddit_button", kind: Kind::Switch },
     Lock { policy: "Slicer", pref: "send_slicer", kind: Kind::Choice(SLICERS) },
     Lock { policy: "StatusBar", pref: "status_bar", kind: Kind::Switch },
     Lock { policy: "Theme", pref: "theme", kind: Kind::Theme },
@@ -506,6 +507,7 @@ fn get(p: &crate::prefs::Prefs, pref: &str) -> Option<Setting> {
         "send_slicer" => Setting::Text(p.send_slicer.clone()),
         "show_discord_button" => Setting::Switch(p.show_discord_button),
         "show_donate_button" => Setting::Switch(p.show_donate_button),
+        "show_reddit_button" => Setting::Switch(p.show_reddit_button),
         "status_bar" => Setting::Switch(p.status_bar),
         "theme" => Setting::Text(p.theme.clone()),
         "theme_follow" => Setting::Text(p.theme_follow.clone()),
@@ -548,6 +550,7 @@ fn set(p: &mut crate::prefs::Prefs, pref: &str, setting: &Setting) {
         ("send_slicer", Setting::Text(text)) => p.send_slicer.clone_from(text),
         ("show_discord_button", Setting::Switch(on)) => p.show_discord_button = *on,
         ("show_donate_button", Setting::Switch(on)) => p.show_donate_button = *on,
+        ("show_reddit_button", Setting::Switch(on)) => p.show_reddit_button = *on,
         ("status_bar", Setting::Switch(on)) => p.status_bar = *on,
         ("theme", Setting::Text(text)) => p.theme.clone_from(text),
         ("theme_follow", Setting::Text(path)) => p.theme_follow.clone_from(path),
@@ -1048,6 +1051,7 @@ mod tests {
             "ReopenDesigns",
             "ShowDiscordButton",
             "ShowDonateButton",
+            "ShowRedditButton",
         ] {
             assert_eq!(one(policy, Value::Number(0)), switch(false), "{policy}");
             assert_eq!(one(policy, Value::Number(1)), switch(true), "{policy}");

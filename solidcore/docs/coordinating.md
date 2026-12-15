@@ -137,7 +137,7 @@ Send back what does not hold, with the evidence, and keep the piece open until i
 ## 6. Report
 
 When the docs and the code do not settle a design question, ask the maintainers on the area's
-hub issue or in [`#solidcore`](https://discord.gg/jNNJ39Nz3P) on the project Discord, and wait
+hub issue or in [`#solidcore`](https://discord.com/invite/SftzqYE4c) on the project Discord, and wait
 for the answer. Never let a subagent guess.
 
 Lead with the result and its evidence: what changed, the numbers, the picture. Then what is

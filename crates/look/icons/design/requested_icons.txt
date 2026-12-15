@@ -315,6 +315,7 @@ rect3	false
 rect_center	false
 rect_edge_center	false
 rect_rounded	false
+reddit	false
 redo	false
 refold	false
 rename	false

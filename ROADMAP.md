@@ -76,6 +76,6 @@ permanently.
 - Feature milestones: <https://github.com/tangency-labs/solidcraft/milestones>
 - Issues: <https://github.com/tangency-labs/solidcraft/issues> (area labels such as
   `area:kernel`, `area:sketch` and `area:ui` group them)
-- Discord: <https://discord.gg/FtU4NQNVDH>
+- Discord: <https://discord.com/invite/SftzqYE4c>
 - Releases: <https://github.com/tangency-labs/solidcraft/releases>
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)

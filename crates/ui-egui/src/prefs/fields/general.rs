@@ -83,6 +83,8 @@ macro_rules! general_preferences {
             /// The Donate button (Ko-fi) at the status bar's right end. The button's × turns it off; the Help
             /// menu, About and the start page keep their link.
             show_donate_button: bool = true, PAGE_GENERAL => check_id("prefs.show_donate_button");
+            /// The Reddit button at the title bar; the × on it turns it off.
+            show_reddit_button: bool = true, PAGE_GENERAL => check_id("prefs.show_reddit_button");
             /// Show Home on an ordinary empty launch and after closing the last design.
             show_home_on_startup: bool = true, PAGE_GENERAL;
             /// Slicers that can load a file into the window that is already open do so (default on).

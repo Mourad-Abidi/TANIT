@@ -10,8 +10,9 @@
 use crate::SolveApp;
 use crate::prefs::Prefs;
 
-pub const KOFI_URL: &str = "https://ko-fi.com/bherbruck";
-pub const DISCORD_URL: &str = "https://discord.gg/FtU4NQNVDH";
+pub const KOFI_URL: &str = "https://ko-fi.com/mouradabidi";
+pub const REDDIT_URL: &str = "https://www.reddit.com/r/TANIT_Engineering/";
+pub const DISCORD_URL: &str = "https://discord.com/invite/SftzqYE4c";
 
 /// One link and every place that shows it.
 pub struct Link {
@@ -57,6 +58,23 @@ pub const LINKS: &[Link] = &[
         shown: |p| p.show_donate_button,
         hide: |p| p.show_donate_button = false,
         pref: "show_donate_button",
+    },
+    Link {
+        id: "reddit",
+        url: REDDIT_URL,
+        icon: "reddit",
+        menu: "links.reddit_menu",
+        button: "links.reddit_button",
+        label: "links.reddit_label",
+        tip: "links.reddit_tip",
+        hide_tip: "links.reddit_hide",
+        name: "links.reddit_name",
+        hide_name: "links.reddit_hide_name",
+        named: false,
+        fill: solidcraft_ui_kit::app_bar::brand::REDDIT,
+        shown: |p| p.show_reddit_button,
+        hide: |p| p.show_reddit_button = false,
+        pref: "show_reddit_button",
     },
     Link {
         id: "discord",
@@ -123,7 +141,7 @@ mod tests {
         crate::i18n::install();
         let ctx = egui::Context::default();
         let urls: Vec<_> = LINKS.iter().map(|l| l.url).collect();
-        assert_eq!(urls, ["https://ko-fi.com/bherbruck", "https://discord.gg/FtU4NQNVDH"]);
+        assert_eq!(urls, ["https://ko-fi.com/mouradabidi", "https://www.reddit.com/r/TANIT_Engineering/", "https://discord.com/invite/SftzqYE4c"]);
         for link in LINKS {
             ctx.begin_pass(egui::RawInput::default());
             assert!(run(&ctx, link.id), "{}", link.id);
@@ -156,12 +174,14 @@ mod tests {
     #[test]
     fn both_buttons_are_on_by_default_and_the_switches_hide_only_their_own() {
         let mut app = SolveApp::new(Default::default(), Default::default());
-        assert_eq!(title_bar(&app).map(|l| l.id).collect::<Vec<_>>(), ["kofi", "discord"]);
+        assert_eq!(title_bar(&app).map(|l| l.id).collect::<Vec<_>>(), ["kofi", "reddit", "discord"]);
         (LINKS[0].hide)(&mut app.preferences);
-        assert_eq!(title_bar(&app).map(|l| l.id).collect::<Vec<_>>(), ["discord"]);
+        assert_eq!(title_bar(&app).map(|l| l.id).collect::<Vec<_>>(), ["reddit", "discord"]);
         (LINKS[1].hide)(&mut app.preferences);
+        assert_eq!(title_bar(&app).map(|l| l.id).collect::<Vec<_>>(), ["discord"]);
+        (LINKS[2].hide)(&mut app.preferences);
         assert_eq!(title_bar(&app).count(), 0);
         // The links themselves stay: the Help menu, About and the start page list all of LINKS.
-        assert_eq!(LINKS.len(), 2);
+        assert_eq!(LINKS.len(), 3);
     }
 }

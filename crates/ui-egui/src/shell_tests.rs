@@ -1961,11 +1961,11 @@ fn title_bar_pills_open_their_pages_and_the_x_turns_off_only_that_pill() {
     h.app.home.open = false;
     h.settle();
     let report = rect_of("titlebar:report").unwrap();
-    let (donate, discord) = (rect_of("titlebar:kofi").unwrap(), rect_of("titlebar:discord").unwrap());
-    assert!(donate.right() < discord.left() && discord.right() < report.left(), "{donate:?} {discord:?} {report:?}");
-    assert!(h.app.preferences.show_donate_button && h.app.preferences.show_discord_button, "both on by default");
+    let (donate, reddit, discord) = (rect_of("titlebar:kofi").unwrap(), rect_of("titlebar:reddit").unwrap(), rect_of("titlebar:discord").unwrap());
+    assert!(donate.right() < reddit.left() && reddit.right() < discord.left() && discord.right() < report.left(), "{donate:?} {reddit:?} {discord:?} {report:?}");
+    assert!(h.app.preferences.show_donate_button && h.app.preferences.show_reddit_button && h.app.preferences.show_discord_button, "all three on by default");
     let bar_shown = |h: &Harness, id: &str| h.app.toolbar_custom.app_bar.items.iter().find(|p| p.id == id).unwrap().shown;
-    for (handle, url) in [("titlebar:kofi", "https://ko-fi.com/bherbruck"), ("titlebar:discord", "https://discord.gg/FtU4NQNVDH")] {
+    for (handle, url) in [("titlebar:kofi", "https://ko-fi.com/mouradabidi"), ("titlebar:reddit", "https://www.reddit.com/r/TANIT_Engineering/"), ("titlebar:discord", "https://discord.com/invite/SftzqYE4c")] {
         h.step(&json!({"click":{"handle":handle}})).unwrap();
         assert_eq!(opened_url(&mut h).as_deref(), Some(url), "{handle}");
     }
@@ -1975,20 +1975,20 @@ fn title_bar_pills_open_their_pages_and_the_x_turns_off_only_that_pill() {
     h.settle();
     assert_eq!(opened_url(&mut h), None, "the x only hides");
     // Bar dismissal now hides only its saved placement, leaving legacy preferences unchanged.
-    assert!(!bar_shown(&h, "donate") && bar_shown(&h, "discord"));
-    assert!(h.app.preferences.show_donate_button && h.app.preferences.show_discord_button);
-    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:discord").is_some() && rect_of("titlebar:report").is_some());
+    assert!(!bar_shown(&h, "donate") && bar_shown(&h, "reddit") && bar_shown(&h, "discord"));
+    assert!(h.app.preferences.show_donate_button && h.app.preferences.show_reddit_button && h.app.preferences.show_discord_button);
+    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_some() && rect_of("titlebar:discord").is_some() && rect_of("titlebar:report").is_some());
     h.step(&json!({"click":{"handle":"titlebar:discord:hide"}})).unwrap();
     h.settle();
     assert!(!bar_shown(&h, "discord") && rect_of("titlebar:discord").is_none());
     assert!(h.app.preferences.show_donate_button && h.app.preferences.show_discord_button);
-    h.call("ui.prefs", json!({"show_donate_button": true, "show_discord_button": true}));
+    h.call("ui.prefs", json!({"show_donate_button": true, "show_reddit_button": true, "show_discord_button": true}));
     h.settle();
-    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:discord").is_none(), "legacy visibility cannot undo personal bar hiding");
+    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_some() && rect_of("titlebar:discord").is_none(), "legacy visibility cannot undo personal bar hiding");
     let reset = h.call("engine.execute", json!({"command":"ui.appBarReset","params":{}}));
     assert_eq!(reset["ok"], true, "{reset}");
     h.settle();
-    assert!(rect_of("titlebar:kofi").is_some() && rect_of("titlebar:discord").is_some());
+    assert!(rect_of("titlebar:kofi").is_some() && rect_of("titlebar:reddit").is_some() && rect_of("titlebar:discord").is_some());
 }
 
 /// #10260: an organization's policy shows "Managed by {name}" in the bar, Preferences and About;
@@ -2012,9 +2012,9 @@ fn an_organizations_policy_says_managed_by_in_the_bar_preferences_and_about() {
     h.settle();
     let badge = rect_of("titlebar:managed").expect("the bar says it is managed");
     let report = rect_of("titlebar:report").unwrap();
-    let (donate, discord) = (rect_of("titlebar:kofi").unwrap(), rect_of("titlebar:discord").unwrap());
+    let (donate, reddit, discord) = (rect_of("titlebar:kofi").unwrap(), rect_of("titlebar:reddit").unwrap(), rect_of("titlebar:discord").unwrap());
     // Transients have ordinary End-stack slots; their old position before the links is no longer fixed.
-    for other in [report, donate, discord] {
+    for other in [report, donate, reddit, discord] {
         assert!(!badge.intersects(other), "{badge:?} overlaps another bar item {other:?}");
     }
     assert!(h.widget("Managed by ACME").is_some(), "a wide bar names the organization");
@@ -2055,11 +2055,11 @@ fn an_organizations_policy_says_managed_by_in_the_bar_preferences_and_about() {
 fn the_links_stay_in_help_about_and_home_when_the_pills_are_off() {
     let mut h = Harness::new();
     h.call("ui.resize", json!({"width":1280,"height":720}));
-    h.call("ui.prefs", json!({"show_donate_button": false, "show_discord_button": false}));
+    h.call("ui.prefs", json!({"show_donate_button": false, "show_reddit_button": false, "show_discord_button": false}));
     h.app.home.open = false;
     h.settle();
-    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:discord").is_none());
-    for (label, url) in [("Support SolidCraft on Ko-fi…", "https://ko-fi.com/bherbruck"), ("Join the Discord…", "https://discord.gg/FtU4NQNVDH")]
+    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_none() && rect_of("titlebar:discord").is_none());
+    for (label, url) in [("Support SolidCraft on Ko-fi…", "https://ko-fi.com/mouradabidi"), ("Join the Reddit community…", "https://www.reddit.com/r/TANIT_Engineering/"), ("Join the Discord…", "https://discord.com/invite/SftzqYE4c")]
     {
         h.app.help.menu = true;
         h.frames(2);
@@ -2070,14 +2070,14 @@ fn the_links_stay_in_help_about_and_home_when_the_pills_are_off() {
     }
     h.app.help.about = true;
     h.frames(3);
-    for (handle, url) in [("about:kofi", "https://ko-fi.com/bherbruck"), ("about:discord", "https://discord.gg/FtU4NQNVDH")] {
+    for (handle, url) in [("about:kofi", "https://ko-fi.com/mouradabidi"), ("about:reddit", "https://www.reddit.com/r/TANIT_Engineering/"), ("about:discord", "https://discord.com/invite/SftzqYE4c")] {
         h.step(&json!({"click":{"handle":handle}})).unwrap();
         assert_eq!(opened_url(&mut h).as_deref(), Some(url), "{handle}");
     }
     h.app.help.about = false;
     h.app.home.open = true;
     h.frames(3);
-    for (handle, url) in [("home:kofi", "https://ko-fi.com/bherbruck"), ("home:discord", "https://discord.gg/FtU4NQNVDH")] {
+    for (handle, url) in [("home:kofi", "https://ko-fi.com/mouradabidi"), ("home:reddit", "https://www.reddit.com/r/TANIT_Engineering/"), ("home:discord", "https://discord.com/invite/SftzqYE4c")] {
         h.step(&json!({"click":{"handle":handle}})).unwrap();
         assert_eq!(opened_url(&mut h).as_deref(), Some(url), "{handle}");
     }

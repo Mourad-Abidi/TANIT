@@ -4384,7 +4384,18 @@ pub fn tabs(app: &mut SolveApp, ui: &mut egui::Ui, r: Rect, x0: f32, x1: f32) {
     render_rows.push(crate::ui_kit::Item::sep());
     render_rows.push(crate::ui_kit::Item::action("render.new", "New Render", "plus"));
 
-    let plus_menu: Vec<_> = crate::design_view_ui::plus_menu(solidcraft_theme::is_dark())
+    let mut animation_rows: Vec<_> = app
+        .docs
+        .views
+        .views()
+        .iter()
+        .filter(|v| v.kind == solidcraft_views::ViewKind::Animation)
+        .map(|v| crate::ui_kit::Item::action(&format!("animation.open:{}", v.id), &v.name, ""))
+        .collect();
+    animation_rows.push(crate::ui_kit::Item::sep());
+    animation_rows.push(crate::ui_kit::Item::action("animation.new", "New Animation", "plus"));
+
+    let plus_menu: Vec<_> = crate::design_view_ui::plus_menu(Some(app), solidcraft_theme::is_dark())
         .into_iter()
         .map(|mut row| {
             if row.id == "plus.sheet" {
@@ -4393,6 +4404,8 @@ pub fn tabs(app: &mut SolveApp, ui: &mut egui::Ui, r: Rect, x0: f32, x1: f32) {
                 row.children = model_rows.clone();
             } else if row.id == "plus.render" {
                 row.children = render_rows.clone();
+            } else if row.id == "plus.animation" {
+                row.children = animation_rows.clone();
             }
             row
         })

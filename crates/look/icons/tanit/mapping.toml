@@ -405,6 +405,7 @@
 "render_pick_up" = "The library does not provide this distinct viewport or rendering mode; retain the existing icon."
 "render_scene" = "The library does not provide this distinct viewport or rendering mode; retain the existing icon."
 "reorder" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
+"reddit" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
 "review_mark" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
 "rollback" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
 "select" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."

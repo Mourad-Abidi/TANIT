@@ -457,6 +457,7 @@ pub const REPORT_TEXT_X: f32 = crate::app_bar_layout::application::CONTENT_PADDI
 pub mod brand {
     use egui::Color32;
     pub const KOFI: Color32 = Color32::from_rgb(0xFF, 0x5E, 0x5B);
+    pub const REDDIT: Color32 = Color32::from_rgb(0xFF, 0x45, 0x00);
     pub const DISCORD: Color32 = Color32::from_rgb(0x58, 0x65, 0xF2);
 }
 /// The pills' height, and the least width at which the bar gives the first pill its label.

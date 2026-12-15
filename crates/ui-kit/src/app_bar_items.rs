@@ -22,6 +22,7 @@ pub enum ItemId {
     /// Reserved transient identity; Update is locked and has no default placement.
     Update,
     Donate,
+    Reddit,
     Discord,
     Report,
     Settings,
@@ -45,6 +46,7 @@ impl ItemId {
             "assistant" => Self::Assistant,
             "update" => Self::Update,
             "donate" => Self::Donate,
+            "reddit" => Self::Reddit,
             "discord" => Self::Discord,
             "report" => Self::Report,
             "settings" => Self::Settings,
@@ -71,6 +73,7 @@ impl ItemId {
             Self::Assistant => "assistant".into(),
             Self::Update => "update".into(),
             Self::Donate => "donate".into(),
+            Self::Reddit => "reddit".into(),
             Self::Discord => "discord".into(),
             Self::Report => "report".into(),
             Self::Settings => "settings".into(),
@@ -271,7 +274,7 @@ impl Layout {
                 Preset::Default | Preset::Custom => item.shown,
                 Preset::Full => true,
                 Preset::Minimal => matches!(item.id.as_str(), "file" | "save" | "undo" | "redo" | "settings" | "help"),
-                Preset::Compact => item.shown && !matches!(item.id.as_str(), "donate" | "discord" | "report" | "version"),
+                Preset::Compact => item.shown && !matches!(item.id.as_str(), "donate" | "reddit" | "discord" | "report" | "version"),
             };
         }
         self.items.extend(future);
@@ -371,7 +374,7 @@ impl Layout {
             }
         }
         items.push(Placement { id: "separator:2".into(), zone: Zone::Start, shown: true });
-        for id in ["donate", "discord", "assistant", "search", "settings", "help", "report", "version"] {
+        for id in ["donate", "reddit", "discord", "assistant", "search", "settings", "help", "report", "version"] {
             items.push(Placement { id: id.into(), zone: Zone::End, shown: true });
         }
         Self { items }

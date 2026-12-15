@@ -15,7 +15,7 @@ needed most.
 Before choosing a task, check the [command inventory](docs/features.md) and
 [roadmap](docs/roadmap-detail.md) for implemented capabilities and current priorities.
 
-Questions, ideas or want to say what you're working on? Join the [Discord](https://discord.gg/FtU4NQNVDH).
+Questions, ideas or want to say what you're working on? Join the [Discord](https://discord.com/invite/SftzqYE4c).
 
 ## Kernel work goes in solidcore/
 

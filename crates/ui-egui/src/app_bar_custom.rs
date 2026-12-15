@@ -141,7 +141,7 @@ pub(crate) fn preview(app: &SolveApp, ctx: &egui::Context) -> Layout {
             layout.set_shown(&drag.id, false, &defaults);
         }
     }
-    for id in ["donate", "discord"] {
+    for id in ["donate", "reddit", "discord"] {
         if locked(app, id) {
             layout.set_shown(id, true, &defaults(app));
         }
@@ -400,6 +400,7 @@ fn label_icon(app: &SolveApp, id: &str) -> (String, String) {
         "redo" => ("ui.redo", "redo"),
         "assistant" => ("ui.assistant", "assistant"),
         "donate" => ("links.kofi_button", "kofi"),
+        "reddit" => ("links.reddit_button", "reddit"),
         "discord" => ("links.discord_button", "discord"),
         "report" => ("ui.report_a_bug", "bug_report"),
         "settings" => ("ui.details_settings", "settings"),
@@ -422,7 +423,7 @@ fn control<'a>(app: &'a SolveApp, id: &'a str, version: &'a str) -> Control<'a> 
         "report" => Control::Report { label: tr!(app, "ui.report_a_bug"), labelled: true },
         "version" => Control::Version(version),
         "assistant" => Control::Assistant { state: crate::toolbar::assistant_state(app), open: app.agent_chat.open },
-        "donate" | "discord" => {
+        "donate" | "reddit" | "discord" => {
             if let Some(link) = crate::links::by_id(if id == "donate" { "kofi" } else { id }) {
                 Control::Pill {
                     data: app_bar::Pill {
@@ -663,7 +664,7 @@ fn body(app: &mut SolveApp, ui: &mut egui::Ui, width: f32, version: &str) {
     let gap = t.space_24 + t.space_2;
     let sections = [
         ("app_bar.commands", &["documents", "home", "save", "undo", "redo", "assistant", "settings", "help"][..]),
-        ("app_bar.links", &["report", "donate", "discord", "version"][..]),
+        ("app_bar.links", &["report", "donate", "reddit", "discord", "version"][..]),
         ("app_bar.layout", &["separator", "space"][..]),
     ];
     let quick: Vec<_> =
