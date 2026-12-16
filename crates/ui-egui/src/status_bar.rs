@@ -219,10 +219,11 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     ui.painter().rect_filled(bar_rect, 0.0, t.toolbar);
     ui.painter().hline(bar_rect.x_range(), bar_rect.top() + 0.5, Stroke::new(1.0, t.border));
 
+    let zoom = ui.ctx().zoom_factor();
     let width = bar_rect.width();
-    let padding = if width <= 900.0 { 10.0 } else { 16.0 };
-    let hide_left_and_info = width <= 900.0;
-    let hide_labels = width <= 600.0;
+    let padding = if width <= 900.0 * zoom { 10.0 } else { 16.0 };
+    let hide_left_and_info = width <= 900.0 * zoom;
+    let hide_labels = width <= 600.0 * zoom;
 
     // Sample system metrics once a second
     let now = Instant::now();
@@ -607,10 +608,9 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     ];
 
     for (lbl, val, tip) in meters.into_iter().rev() {
-        let ring_w = 22.0;
-        let meter_w = if hide_labels { ring_w } else { ring_w + 24.0 };
+        let meter_w = 18.0;
         let meter_rect = Rect::from_min_size(pos2(right_cursor - meter_w, py(bar_rect.center()) - 11.0), vec2(meter_w, 22.0));
-        let ring_center = pos2(meter_rect.left() + 11.0, py(meter_rect.center()));
+        let ring_center = pos2(meter_rect.left() + meter_w / 2.0, py(meter_rect.center()));
 
         let tint = threshold_tint(val);
         let color = match tint {
@@ -621,22 +621,12 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         paint_ring_meter(ui.painter(), ring_center, RING_RADIUS, val, color, t.border, 3.0);
 
-        let val_str = format!("{:.0}", val);
-        let val_galley = ui.painter().layout_no_wrap(val_str, FontId::proportional(7.0), color);
-        ui.painter().galley(pos2(px(ring_center) - vx(val_galley.size()) / 2.0, py(ring_center) - vy(val_galley.size()) / 2.0), val_galley, color);
-
-        if !hide_labels {
-            let lbl_galley = ui.painter().layout_no_wrap(lbl.into(), FontId::proportional(8.0), color.linear_multiply(0.8));
-            ui.painter().galley(
-                pos2(meter_rect.left() + ring_w + 3.0, py(meter_rect.center()) - vy(lbl_galley.size()) / 2.0),
-                lbl_galley,
-                color.linear_multiply(0.8),
-            );
-        }
+        let lbl_galley = ui.painter().layout_no_wrap(lbl.into(), FontId::proportional(6.5), color);
+        ui.painter().galley(pos2(px(ring_center) - vx(lbl_galley.size()) / 2.0, py(ring_center) - vy(lbl_galley.size()) / 2.0), lbl_galley, color);
 
         ui.interact(meter_rect, egui::Id::unique(&format!("sb_meter_{lbl}")), Sense::hover()).backing_on_hover_text(tip);
 
-        right_cursor = meter_rect.left() - 12.0;
+        right_cursor = meter_rect.left() - 4.0;
     }
 
     solidcraft_ui_registry::publish_target("status:bar", bar_rect);
