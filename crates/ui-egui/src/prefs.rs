@@ -607,11 +607,64 @@ impl Prefs {
     /// `viewport_background_bottom` a gradient, and `viewport_background_middle` a colour halfway
     /// down that gradient (#9230). `None`: the theme's gradient.
     pub fn viewport_background_colours(&self) -> Option<solidcraft_theme::ViewBackground> {
-        let top = self.viewport_background?;
-        Some(match self.viewport_background_bottom {
-            Some(bottom) => solidcraft_theme::ViewBackground { top, middle: self.viewport_background_middle, bottom },
-            None => solidcraft_theme::ViewBackground::flat(top),
-        })
+        let is_dark = solidcraft_theme::is_dark();
+        let base = if is_dark { [13, 17, 23] } else { [255, 255, 255] };
+
+        let parse_hex = |s: &str| -> Option<[u8; 3]> {
+            let s = s.trim_start_matches('#');
+            if s.len() == 6 {
+                let r = u8::from_str_radix(&s[0..2], 16).ok()?;
+                let g = u8::from_str_radix(&s[2..4], 16).ok()?;
+                let b = u8::from_str_radix(&s[4..6], 16).ok()?;
+                Some([r, g, b])
+            } else {
+                None
+            }
+        };
+
+        match self.grid_style.as_str() {
+            "Studio" => {
+                let top = if is_dark { [43, 53, 68] } else { [255, 255, 255] };
+                let bottom = if is_dark { [11, 14, 19] } else { [223, 229, 236] };
+                Some(solidcraft_theme::ViewBackground { top, middle: None, bottom })
+            }
+            "Sky" => {
+                let top = if is_dark { [27, 46, 75] } else { [207, 227, 250] };
+                let bottom = if is_dark { [13, 17, 23] } else { [247, 250, 253] };
+                Some(solidcraft_theme::ViewBackground { top, middle: None, bottom })
+            }
+            "Blueprint" => {
+                let bg = if !self.grid_fill.is_empty() {
+                    parse_hex(&self.grid_fill).unwrap_or(if is_dark { [44, 100, 155] } else { [230, 241, 253] })
+                } else {
+                    if is_dark { [44, 100, 155] } else { [230, 241, 253] }
+                };
+                Some(solidcraft_theme::ViewBackground::flat(bg))
+            }
+            "Paper" => {
+                let bg = if !self.grid_fill.is_empty() {
+                    parse_hex(&self.grid_fill).unwrap_or(if is_dark { [42, 37, 24] } else { [251, 245, 228] })
+                } else {
+                    if is_dark { [42, 37, 24] } else { [251, 245, 228] }
+                };
+                Some(solidcraft_theme::ViewBackground::flat(bg))
+            }
+            _ => {
+                if !self.grid_fill.is_empty() {
+                    if let Some(rgb) = parse_hex(&self.grid_fill) {
+                        return Some(solidcraft_theme::ViewBackground::flat(rgb));
+                    }
+                }
+                if let Some(top) = self.viewport_background {
+                    Some(match self.viewport_background_bottom {
+                        Some(bottom) => solidcraft_theme::ViewBackground { top, middle: self.viewport_background_middle, bottom },
+                        None => solidcraft_theme::ViewBackground::flat(top),
+                    })
+                } else {
+                    Some(solidcraft_theme::ViewBackground::flat(base))
+                }
+            }
+        }
     }
 
     /// What a two-finger trackpad scroll does in the chosen preset (#15079).
@@ -15391,11 +15444,11 @@ mod ambient_occlusion_tests {
         use solidcraft_viewport::UpAxis;
         let old: Prefs = serde_json::from_value(json!({"msaa": 4})).unwrap();
         assert!(!old.dark_parts_shading && !Prefs::default().dark_parts_shading);
-        assert_eq!(crate::viewport::sky_uniform(false, false, UpAxis::Z), [0.0, 0.0, 1.0, 0.0], "off: shaded as before");
-        assert_eq!(crate::viewport::sky_uniform(true, false, UpAxis::Z), [0.0, 0.0, 1.0, 1.0]);
-        assert_eq!(crate::viewport::sky_uniform(true, false, UpAxis::Y), [0.0, 1.0, 0.0, 1.0]);
-        assert_eq!(crate::viewport::sky_uniform(false, true, UpAxis::Z), [0.0, 0.0, 1.0, 2.0], "material finish alone");
-        assert_eq!(crate::viewport::sky_uniform(true, true, UpAxis::Y), [0.0, 1.0, 0.0, 3.0], "both");
+        assert_eq!(crate::viewport::sky_uniform(false, false, false, UpAxis::Z), [0.0, 0.0, 1.0, 0.0], "off: shaded as before");
+        assert_eq!(crate::viewport::sky_uniform(true, false, false, UpAxis::Z), [0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(crate::viewport::sky_uniform(true, false, false, UpAxis::Y), [0.0, 1.0, 0.0, 1.0]);
+        assert_eq!(crate::viewport::sky_uniform(false, true, false, UpAxis::Z), [0.0, 0.0, 1.0, 2.0], "material finish alone");
+        assert_eq!(crate::viewport::sky_uniform(true, true, true, UpAxis::Y), [0.0, 1.0, 0.0, 11.0], "all three");
         let mut h = crate::scenario::Harness::new();
         h.call("ui.prefs", json!({"open":"Graphics"}));
         super::reveal_preference(&mut h, "prefs:dark_parts_shading");

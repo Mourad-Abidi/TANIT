@@ -78,7 +78,8 @@ impl Projection {
 
     pub(super) fn visible(&self, back: [f32; 3]) -> bool {
         let normal = Camera { up: self.up, ..Default::default() }.from_frame(Vec3::Z).to_f32();
-        back.iter().zip(normal).map(|(a, b)| a * b).sum::<f32>() > 0.0
+        let view_up = back.iter().zip(normal).map(|(a, b)| a * b).sum::<f32>();
+        view_up > 0.02
     }
 }
 

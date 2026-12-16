@@ -2021,8 +2021,8 @@ fn supersampling(app: &mut SolveApp, ctx: &egui::Context, view_proj: [[f32; 4]; 
 /// The shader's sky: the world's up direction, then its switches (Preferences › Graphics): 1 to
 /// shade dark parts in linear light with a sky fill (#7974), plus 2 to give opaque faces their
 /// material finish in a studio around that up direction.
-pub(crate) fn sky_uniform(dark_parts: bool, finish: bool, up: solidcraft_viewport::UpAxis) -> [f32; 4] {
-    let w = f32::from(u8::from(dark_parts) + 2 * u8::from(finish));
+pub(crate) fn sky_uniform(dark_parts: bool, finish: bool, studio_look: bool, up: solidcraft_viewport::UpAxis) -> [f32; 4] {
+    let w = f32::from(u8::from(dark_parts) + 2 * u8::from(finish) + 8 * u8::from(studio_look));
     match up {
         solidcraft_viewport::UpAxis::Z => [0.0, 0.0, 1.0, w],
         solidcraft_viewport::UpAxis::Y => [0.0, 1.0, 0.0, w],
@@ -2445,6 +2445,7 @@ struct ResolvedAppearance {
     face_looks: std::collections::HashMap<usize, solidcraft_engine::doc::appearance::Look>,
     /// The body look's PBR finish (metallic, roughness), if it has one.
     pbr: Option<solidcraft_engine::doc::pbr_appearance::PbrParameters>,
+    look_name: Option<String>,
 }
 
 /// [`ViewportState::appearance`]: resolved bodies by name, with their geometry key and the
@@ -2555,13 +2556,15 @@ pub(crate) fn body_face_rgba(app: &SolveApp, b: &solidcraft_engine::doc::ModelBo
 
 fn resolve_appearance(app: &SolveApp, doc: &solidcraft_engine::doc::Document, b: &solidcraft_engine::doc::ModelBody) -> ResolvedAppearance {
     let s = &app.session;
+    let body_look = doc.model_body_look(b);
     ResolvedAppearance {
         component: solidcraft_engine::view::component_color(s, b.component).map(|[r, g, b]| Color32::from_rgb(r, g, b)),
         body: body_color(doc, b),
         opacity: doc.model_body_opacity(b),
         display: app.display_opacity(&b.name),
         face_looks: if s.colored_components.is_none() { doc.face_colors(b).into_iter().collect() } else { Default::default() },
-        pbr: doc.model_body_look(b).and_then(|l| l.pbr),
+        pbr: body_look.as_ref().and_then(|l| l.pbr),
+        look_name: body_look.map(|l| l.name),
     }
 }
 
@@ -4259,8 +4262,8 @@ fn body_scene(
         // (shown when Preferences › Graphics says so, `sky_uniform`).
         let finishes = !faded;
         let body_pbr = resolved.pbr.filter(|_| finishes && resolved.component.is_none() && opacity * display >= 0.999);
-        arena.set_material(slots.body, finish(base, body_pbr));
-        arena.set_material(slots.instance, finish(base, body_pbr));
+        arena.set_material(slots.body, finish(base, body_pbr, resolved.look_name.as_deref()));
+        arena.set_material(slots.instance, finish(base, body_pbr, resolved.look_name.as_deref()));
         let no_looks = std::collections::HashMap::new();
         let face_looks = if ghosted { &no_looks } else { &resolved.face_looks };
         let faces = b.body.face_count();
@@ -4294,7 +4297,7 @@ fn body_scene(
                     let slot = slots.face(f);
                     set_palette_color(&mut arena, &mut sc.palette, slot, rgba);
                     let pbr = look.map_or(body_pbr, |l| l.pbr.filter(|_| finishes && opacity * display >= 0.999));
-                    let mut material = finish(color, pbr);
+                    let mut material = finish(color, pbr, look.map(|l| l.name.as_str()).or(resolved.look_name.as_deref()));
                     if brushed(&material) {
                         material.turn = turn_axis(&b.body, f);
                     }
@@ -4486,9 +4489,26 @@ fn body_scene(
     (sc, made, published)
 }
 
+pub(crate) fn pattern_from_name(name: &str) -> u8 {
+    let lower = name.to_lowercase();
+    if lower.contains("brushed") || lower.contains("titanium") {
+        1
+    } else if lower.contains("carbon") {
+        2
+    } else if lower.contains("oak") || lower.contains("wood") {
+        3
+    } else if lower.contains("pla") {
+        4
+    } else if lower.contains("nylon") {
+        5
+    } else {
+        0
+    }
+}
+
 /// A palette slot's PBR finish in colour `color` (sRGB): the look's metallic, roughness and IOR,
 /// or none.
-fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::PbrParameters>) -> crate::gpu::Material {
+fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::PbrParameters>, name: Option<&str>) -> crate::gpu::Material {
     pbr.map_or_else(crate::gpu::Material::default, |p| crate::gpu::Material {
         base: [color.r(), color.g(), color.b()].map(|c| solidcraft_color::srgb::decode8(c) as f32),
         metallic: p.metallic() as f32,
@@ -4497,6 +4517,7 @@ fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::Pb
         pbr: true,
         two_sided: false,
         turn: None,
+        pattern: name.map_or(0, pattern_from_name),
         ..Default::default()
     })
 }
@@ -11438,7 +11459,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
                 let [r, g, b, _] = c.to_normalized_gamma_f32();
                 [r, g, b]
             }),
-            sky: sky_uniform(crate::safe_graphics::dark_parts_shading(app), crate::safe_graphics::material_finish(app), proj.cam.up),
+            sky: sky_uniform(crate::safe_graphics::dark_parts_shading(app), crate::safe_graphics::material_finish(app), crate::safe_graphics::studio_look(app), proj.cam.up),
             moving,
             motions: joint_motions::motions(app),
             ground: joint_motions::ground(app),

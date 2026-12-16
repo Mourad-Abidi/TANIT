@@ -31,6 +31,11 @@ pub(crate) fn material_finish(app: &SolveApp) -> bool {
     app.preferences.viewport_material_finish && !app.safe_graphics
 }
 
+/// The Studio Look is drawn: on in the settings and not in safe graphics mode.
+pub(crate) fn studio_look(app: &SolveApp) -> bool {
+    app.preferences.studio_look && !app.safe_graphics
+}
+
 /// Blur behind panels gets the device ([`SolveApp::adopt_wgpu`]): not in safe graphics mode.
 pub(crate) fn blur(app: &SolveApp) -> bool {
     !app.safe_graphics

@@ -129,6 +129,8 @@ pub struct Material {
     pub turn: Option<[[f32; 3]; 2]>,
     /// The face is a sphere about `turn`'s point: its grooves are rings of latitude about the axis.
     pub sphere: bool,
+    /// Pattern ID for Studio Look (0: none, 1: brushed, 2: carbon weave, 3: wood grain, 4: PLA layers, 5: nylon grain).
+    pub pattern: u8,
 }
 
 /// Texel rows a palette row of materials takes in the material texture ([`Material::texels`]).
@@ -147,6 +149,7 @@ impl Material {
             two_sided: false,
             turn: None,
             sphere: false,
+            pattern: 0,
         }
     }
 
@@ -156,7 +159,7 @@ impl Material {
         let [at, along] = self.turn.unwrap_or_default();
         [
             [self.base[0], self.base[1], self.base[2], if self.pbr { 1.0 } else { 0.0 }],
-            [self.metallic, self.roughness, self.ior, if self.two_sided { 1.0 } else { 0.0 }],
+            [self.metallic, self.roughness, f32::from(self.pattern) / 255.0, if self.two_sided { 1.0 } else { 0.0 }],
             [
                 at[0],
                 at[1],
@@ -6893,9 +6896,9 @@ mod tests {
         let mut palette = Palette::with_stable(vec![[10, 20, 30, 255]]);
         // The finish entry 0 already has: the face's own finish is another one.
         let held =
-            Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, turn: None, sphere: false };
+            Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, turn: None, sphere: false, pattern: 0 };
         let finish =
-            Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, turn: None, sphere: false };
+            Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, turn: None, sphere: false, pattern: 0 };
         palette.set_material(PaletteIndex(0), held);
         let before = palette.materials()[0];
         assert_ne!(before, finish, "the test writes another finish");
@@ -8439,7 +8442,7 @@ mod glass_tests {
             // In z = 0, its normal away from the eye at +Z.
             b.triangle([[-20.0, -20.0, 0.0], [20.0, -20.0, 0.0], [0.0, 20.0, 0.0]], [[0.0, 0.0, -1.0]; 3], PaletteIndex(0), TriClass::Pbr);
             let material =
-                Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, turn: None, sphere: false };
+                Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, turn: None, sphere: false, pattern: 0 };
             GpuScene {
                 palette: Arc::new(Palette::with_stable(vec![[150, 150, 150, 255]]).with_materials(vec![material])),
                 blocks: vec![SceneBlock { key: 3, bytes: b.freeze() }],
@@ -8496,6 +8499,7 @@ mod glass_tests {
             two_sided: false,
             turn: None,
             sphere: false,
+            pattern: 0,
         };
         let scene = |m: Material| GpuScene {
             palette: Arc::new(Palette::with_stable(vec![[180, 120, 70, 255]]).with_materials(vec![m])),

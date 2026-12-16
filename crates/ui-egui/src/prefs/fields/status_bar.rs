@@ -8,6 +8,24 @@
 macro_rules! status_bar_preferences {
     ($next:ident $(, $rest:ident)* ; $($fields:tt)*) => {
         $next! { $($rest),* ; $($fields)*
+            /// Grid cell size in mm (1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0).
+            grid_cell_size: f64 = 5.0, PAGE_STATUS_BAR;
+            /// Grid dynamic plane orientation scaling (false = Off, true = On).
+            grid_dynamic_orientation: bool = false, PAGE_STATUS_BAR;
+            /// Grid dynamic size zoom scaling (false = Off, true = On).
+            grid_dynamic_size: bool = false, PAGE_STATUS_BAR;
+            /// Grid background color selection ("" = Auto, "#ffffff" = White, "#e6eaf0" = Gray, "#f3e9d2" = Sand, "#14213d" = Navy, "#222831" = Charcoal, "#000000" = Black).
+            grid_fill: String = String::new(), PAGE_STATUS_BAR;
+            /// Grid line color selection ("" = Auto, "#2ea043" = Green, "#d4650b" = Orange, "#cf222e" = Red).
+            grid_line_color: String = String::new(), PAGE_STATUS_BAR;
+            /// Grid line strength / opacity percentage (5.0, 20.0, 35.0, 60.0, 100.0).
+            grid_line_strength: f32 = 35.0, PAGE_STATUS_BAR;
+            /// Grid line width in px (0.5, 1.0, 2.0, 3.0, 4.0).
+            grid_line_width: f32 = 1.0, PAGE_STATUS_BAR;
+            /// Grid major line interval (5 = Every 5, 10 = Every 10, 0 = Off).
+            grid_major_lines: usize = 5, PAGE_STATUS_BAR;
+            /// Grid style ("Plain", "Grid", "Blueprint", "Dots", "Isometric", "Paper", "Studio", "Sky").
+            grid_style: String = "Grid".into(), PAGE_STATUS_BAR;
             /// Show or hide the status bar.
             status_bar: bool = true, PAGE_STATUS_BAR;
             /// Show or hide AI and Report buttons in the status bar.

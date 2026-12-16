@@ -158,6 +158,8 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             crate::scenario::publish_target("prefs:dark_parts_shading", response.rect);
             let response = setting::viewport_material_finish(app, ui).backing_on_hover_text(tr!(app, "prefs.viewport_material_finish_help"));
             crate::scenario::publish_target("prefs:viewport_material_finish", response.rect);
+            let response = setting::studio_look(app, ui).backing_on_hover_text(tr!(app, "prefs.studio_look_help"));
+            crate::scenario::publish_target("prefs:studio_look", response.rect);
         });
         ui_kit::settings_section(ui, "current_view", tr!(app, "prefs.graphics_page.current_view"), |ui| {
             ui_kit::settings_badge(ui, tr!(app, "prefs.graphics_page.view_bar"), false);

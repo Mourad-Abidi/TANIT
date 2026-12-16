@@ -8,7 +8,7 @@
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{Container, Surface};
 use cad_values::{Vec2, Vec3};
-use egui::{Color32, Pos2, Stroke, vec2};
+use egui::{Color32, Pos2, Rect, Stroke, vec2};
 use solidcraft_engine::Sel;
 use solidcraft_engine::doc::expr::Kind as ValueKind;
 use solidcraft_engine::doc::{ObjectEnd, PatternDistance};
@@ -611,8 +611,151 @@ fn quick_measure_paths(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Pa
     app.quick_measure.labels = labels;
 }
 
+/// Paint cell scale readout badge overlay in the viewport.
+pub fn paint_grid_viewport_overlay(
+    app: &SolveApp,
+    painter: &egui::Painter,
+    proj: &Proj,
+) {
+    let st = app.preferences.grid_style.as_str();
+    let dark = solidcraft_theme::is_dark();
+    let rect = painter.clip_rect();
+    let w = rect.width() as f64;
+    let h = rect.height() as f64;
+
+    if w <= 1.0 || h <= 1.0 {
+        return;
+    }
+
+    let pat = !matches!(st, "Plain" | "Studio" | "Sky");
+    let lined = matches!(st, "Grid" | "Blueprint" | "Paper");
+
+    let half_h = proj.cam.half_height().max(0.1);
+    let zoom = (100.0 / half_h).clamp(0.1, 10.0);
+    let pxmm = (w.min(h) / 110.0) * zoom;
+    let mut mm = app.preferences.grid_cell_size;
+
+    if app.preferences.grid_dynamic_size {
+        let scale_steps = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0];
+        mm = scale_steps
+            .into_iter()
+            .find(|&s| s >= (app.preferences.grid_cell_size / zoom) * 0.999)
+            .unwrap_or(500.0);
+    }
+
+    while mm * pxmm < 6.0 {
+        mm *= 10.0;
+    }
+
+    let px = mm * pxmm;
+
+    if pat {
+        let parse_hex = |s: &str| -> Option<Color32> {
+            let s = s.trim_start_matches('#');
+            if s.len() == 6 {
+                let r = u8::from_str_radix(&s[0..2], 16).ok()?;
+                let g = u8::from_str_radix(&s[2..4], 16).ok()?;
+                let b = u8::from_str_radix(&s[4..6], 16).ok()?;
+                Some(Color32::from_rgb(r, g, b))
+            } else {
+                None
+            }
+        };
+
+        let base_col = if !app.preferences.grid_line_color.is_empty() {
+            parse_hex(&app.preferences.grid_line_color)
+        } else {
+            match st {
+                "Blueprint" => Some(if dark { Color32::from_rgb(255, 255, 255) } else { Color32::from_rgb(43, 120, 200) }),
+                "Paper" => Some(if dark { Color32::from_rgb(217, 184, 106) } else { Color32::from_rgb(168, 132, 63) }),
+                _ => None,
+            }
+        }.unwrap_or_else(|| Color32::from_rgb(140, 149, 159));
+
+        let alpha = (app.preferences.grid_line_strength / 100.0).clamp(0.05, 1.0);
+        let stroke_col = Color32::from_rgba_unmultiplied(base_col.r(), base_col.g(), base_col.b(), (255.0 * alpha) as u8);
+        let lw = app.preferences.grid_line_width as f32;
+        let gm = if lined { app.preferences.grid_major_lines } else { 0 };
+
+        let origin = proj.to_screen(cad_values::Vec3::ZERO).unwrap_or(rect.center());
+        let ox = origin.x;
+        let oy = origin.y;
+        let pxf = px as f32;
+
+        if st == "Dots" {
+            let radius = lw * 1.2;
+            let start_x = ((rect.min.x - ox) / pxf).floor() as i32 - 1;
+            let end_x = ((rect.max.x - ox) / pxf).ceil() as i32 + 1;
+            let start_y = ((rect.min.y - oy) / pxf).floor() as i32 - 1;
+            let end_y = ((rect.max.y - oy) / pxf).ceil() as i32 + 1;
+            for ix in start_x..=end_x {
+                let x = ox + ix as f32 * pxf;
+                for iy in start_y..=end_y {
+                    let y = oy + iy as f32 * pxf;
+                    if rect.contains(egui::pos2(x, y)) {
+                        painter.circle_filled(egui::pos2(x, y), radius, stroke_col);
+                    }
+                }
+            }
+        } else if st == "Isometric" {
+            let angles = [30.0f32.to_radians(), -30.0f32.to_radians()];
+            let diag = rect.width().hypot(rect.height()) as f32;
+            for a in angles {
+                let cos_a = a.cos();
+                let sin_a = a.sin();
+                let start_idx = (-diag / pxf) as i32 - 2;
+                let end_idx = (diag / pxf) as i32 + 2;
+                for idx in start_idx..=end_idx {
+                    let offset = idx as f32 * pxf;
+                    let p1 = origin + egui::vec2(-sin_a * offset - cos_a * diag, cos_a * offset - sin_a * diag);
+                    let p2 = origin + egui::vec2(-sin_a * offset + cos_a * diag, cos_a * offset + sin_a * diag);
+                    painter.line_segment([p1, p2], Stroke::new(lw, stroke_col));
+                }
+            }
+        } else {
+            let start_y = ((rect.min.y - oy) / pxf).floor() as i32 - 1;
+            let end_y = ((rect.max.y - oy) / pxf).ceil() as i32 + 1;
+            for n in start_y..=end_y {
+                let y = oy + n as f32 * pxf;
+                if y >= rect.min.y && y <= rect.max.y {
+                    let width = if gm > 0 && n % (gm as i32) == 0 { lw * 2.0 } else { lw };
+                    painter.line_segment([egui::pos2(rect.min.x, y), egui::pos2(rect.max.x, y)], Stroke::new(width, stroke_col));
+                }
+            }
+
+            let start_x = ((rect.min.x - ox) / pxf).floor() as i32 - 1;
+            let end_x = ((rect.max.x - ox) / pxf).ceil() as i32 + 1;
+            for n in start_x..=end_x {
+                let x = ox + n as f32 * pxf;
+                if x >= rect.min.x && x <= rect.max.x {
+                    let width = if gm > 0 && n % (gm as i32) == 0 { lw * 2.0 } else { lw };
+                    painter.line_segment([egui::pos2(x, rect.min.y), egui::pos2(x, rect.max.y)], Stroke::new(width, stroke_col));
+                }
+            }
+        }
+
+        let scale_text = format!("1 cell = {mm} mm");
+        let font_id = egui::FontId::proportional(11.0);
+        let galley = painter.layout_no_wrap(scale_text, font_id, if dark { Color32::from_rgb(201, 209, 217) } else { Color32::from_rgb(31, 35, 40) });
+        let badge_rect = Rect::from_min_size(rect.min + vec2(10.0, 10.0), galley.size() + vec2(12.0, 8.0));
+        painter.rect_filled(
+            badge_rect,
+            6.0,
+            if dark { Color32::from_rgb(22, 27, 34) } else { Color32::from_rgb(246, 248, 250) },
+        );
+        painter.rect_stroke(
+            badge_rect,
+            6.0,
+            Stroke::new(1.0, if dark { Color32::from_rgb(48, 54, 61) } else { Color32::from_rgb(208, 215, 222) }),
+            egui::StrokeKind::Outside,
+        );
+        painter.galley(badge_rect.min + vec2(6.0, 4.0), galley, if dark { Color32::from_rgb(201, 209, 217) } else { Color32::from_rgb(31, 35, 40) });
+    }
+}
+
 /// Draw the manipulator and the value box (called by the viewport after the model is drawn).
 pub fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj) {
+    paint_grid_viewport_overlay(app, painter, proj);
     let _tool_window = ToolWindow::enter(app);
     crate::extrude_face_snap::set(None);
     // Plane Along Path's handle owns the pointer only where this frame draws it.

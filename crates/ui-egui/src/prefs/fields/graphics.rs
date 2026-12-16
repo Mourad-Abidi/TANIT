@@ -103,6 +103,8 @@ macro_rules! graphics_preferences {
             single_surface_analysis: bool = true, PAGE_GRAPHICS => check_id("prefs.graphics_page.single_surface_analysis");
             /// Draw a wider rim under finished sketch curves to improve contrast on shaded faces.
             sketch_halo: bool = false, PAGE_GRAPHICS => check("Halo under sketch curves");
+            /// Viewport Studio Look: fixed world lighting, softbox environment reflections, material patterns and custom tone mapping.
+            studio_look: bool = true, PAGE_GRAPHICS => check_id("prefs.studio_look");
             /// Supersampling (#1288): the view drawn at this many times its pixels each way and filtered
             /// down (1, 1.5 or 2; 1 is off).
             supersampling: f32 = 1.0, PAGE_GRAPHICS;

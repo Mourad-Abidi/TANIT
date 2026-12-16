@@ -1104,10 +1104,41 @@ fn a_pbr_appearance_reaches_the_model_palette_and_the_finish_preference_the_shad
     let old: crate::prefs::Prefs = serde_json::from_value(json!({"msaa": 4})).unwrap();
     assert!(old.viewport_material_finish, "older preferences get the finish too (a changed default)");
     let up = solidcraft_viewport::UpAxis::Z;
-    let sky = |app: &SolveApp| super::sky_uniform(app.preferences.dark_parts_shading, app.preferences.viewport_material_finish, up);
-    assert_eq!(sky(&app), [0.0, 0.0, 1.0, 2.0]);
-    crate::prefs::set(&mut app, &json!({"viewport_material_finish": false})).unwrap();
+    let sky = |app: &SolveApp| super::sky_uniform(app.preferences.dark_parts_shading, app.preferences.viewport_material_finish, app.preferences.studio_look, up);
+    assert_eq!(sky(&app), [0.0, 0.0, 1.0, 10.0]);
+    crate::prefs::set(&mut app, &json!({"viewport_material_finish": false, "studio_look": false})).unwrap();
     assert_eq!(sky(&app), [0.0, 0.0, 1.0, 0.0], "off: shaded flat, as before");
+}
+
+#[test]
+fn studio_look_materials_and_preferences_are_available() {
+    let prefs = crate::prefs::Prefs::default();
+    assert!(prefs.studio_look, "Studio Look is on by default");
+    let builtin = crate::dialogs_appearance::builtin();
+    let mats_names = [
+        "Brushed aluminum", "Chrome", "Gold", "Copper", "Titanium",
+        "Blue anodized", "Red gloss", "White plastic", "Black rubber",
+        "Carbon fiber", "Oak wood", "3D printed PLA", "3D printed nylon",
+    ];
+    for name in mats_names {
+        let look = builtin.iter().find(|l| l.name == name);
+        assert!(look.is_some(), "built-in appearance {name} must be present");
+        let look = look.unwrap();
+        let pat = crate::viewport::pattern_from_name(&look.name);
+        if name.contains("Brushed") || name == "Titanium" {
+            assert_eq!(pat, 1);
+        } else if name == "Carbon fiber" {
+            assert_eq!(pat, 2);
+        } else if name == "Oak wood" {
+            assert_eq!(pat, 3);
+        } else if name == "3D printed PLA" {
+            assert_eq!(pat, 4);
+        } else if name == "3D printed nylon" {
+            assert_eq!(pat, 5);
+        } else {
+            assert_eq!(pat, 0);
+        }
+    }
 }
 
 /// A part holding 40 x 20 x 10 blocks `Block` (from rectangle `Base`) and `Block2` (at x = 60),
