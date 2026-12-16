@@ -179,10 +179,6 @@ macro_rules! layout_preferences {
             /// Keep the SKETCH tab in the ribbon, right after MODEL, while no sketch is open; its drawing
             /// tools then start a sketch first (#7904).
             sketch_tab_always: bool = false, PAGE_LAYOUT;
-            /// A thin bar along the window's bottom edge: shading, meters, AI, report and units (#7243).
-            status_bar: bool = false, PAGE_LAYOUT;
-            /// Whether the status bar is collapsed to a small button at the bottom right.
-            status_bar_collapsed: bool = false, PAGE_LAYOUT;
             /// A double-click on a design tab renames the design in the tab, and one on a view's sub-tab
             /// renames the view; off, a double-click on a tab maximizes the window as the rest of the
             /// title bar does, and one on a sub-tab only shows the view, as before.

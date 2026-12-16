@@ -258,6 +258,33 @@ fn viewport_rows(app: &mut SolveApp, ui: &mut egui::Ui) {
     setting::hover_edge_width(app, ui);
 }
 
+pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {
+    ui_kit::settings_page(ui, |ui| {
+        ui_kit::settings_heading_with_tag(
+            ui,
+            "Status Bar",
+            "Manage status bar content, behavior, and sampling frequency.",
+            Some(crate::settings_profiles::tag),
+        );
+        ui_kit::settings_section(ui, "status_bar_settings", "Status Bar", |ui| {
+            ui_kit::checkbox(ui, "Show status bar", &mut app.preferences.status_bar);
+            ui_kit::checkbox(ui, "Collapse status bar by default", &mut app.preferences.status_bar_collapsed);
+            ui_kit::row(ui, "Refresh rate", |ui| {
+                ui_kit::slider(
+                    ui,
+                    &mut app.preferences.status_bar_refresh_secs,
+                    0.5..=2.0,
+                    ui_kit::Slider { step: Some(0.1), format: |v| format!("{v:.1} s"), ..Default::default() },
+                )
+            });
+            ui_kit::checkbox(ui, "Show system load meters (RAM, CPU, GPU)", &mut app.preferences.status_bar_meters);
+            ui_kit::checkbox(ui, "Show AI and Report buttons", &mut app.preferences.status_bar_ai_report);
+            ui_kit::checkbox(ui, "Show workspace info, units and navigation", &mut app.preferences.status_bar_info);
+            ui_kit::checkbox(ui, "Show viewport tools and pick modes", &mut app.preferences.status_bar_tools);
+        });
+    });
+}
+
 /// Renders the Layout & Panels preferences page, configuring interface density, window layout, dock placement, and timeline display style.
 pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();

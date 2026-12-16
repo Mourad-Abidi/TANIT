@@ -645,6 +645,7 @@ pub fn choose_nav_preset(prefs: &mut Prefs, preset: &NavPreset) {
 pub const PAGES: &[&str] = &[
     "General",
     "Appearance",
+    "Status Bar",
     "Layout",
     "Graphics",
     "Design",
@@ -661,19 +662,20 @@ pub const PAGES: &[&str] = &[
 ];
 pub const PAGE_GENERAL: usize = 0;
 pub const PAGE_APPEARANCE: usize = 1;
-pub const PAGE_LAYOUT: usize = 2;
-pub const PAGE_GRAPHICS: usize = 3;
-pub const PAGE_DESIGN: usize = 4;
-pub const PAGE_SECURITY: usize = 5;
-pub const PAGE_SKETCH: usize = 6;
-pub const PAGE_TOOLS: usize = 7;
-pub const PAGE_NAVIGATION: usize = 8;
-pub const PAGE_MOUSE3D: usize = 9;
-pub const PAGE_PEN: usize = 10;
-pub const PAGE_SHORTCUTS: usize = 11;
-pub const PAGE_ASSISTANT: usize = 12;
-pub const PAGE_PLUGINS: usize = 13;
-pub const PAGE_PRIVACY: usize = 14;
+pub const PAGE_STATUS_BAR: usize = 2;
+pub const PAGE_LAYOUT: usize = 3;
+pub const PAGE_GRAPHICS: usize = 4;
+pub const PAGE_DESIGN: usize = 5;
+pub const PAGE_SECURITY: usize = 6;
+pub const PAGE_SKETCH: usize = 7;
+pub const PAGE_TOOLS: usize = 8;
+pub const PAGE_NAVIGATION: usize = 9;
+pub const PAGE_MOUSE3D: usize = 10;
+pub const PAGE_PEN: usize = 11;
+pub const PAGE_SHORTCUTS: usize = 12;
+pub const PAGE_ASSISTANT: usize = 13;
+pub const PAGE_PLUGINS: usize = 14;
+pub const PAGE_PRIVACY: usize = 15;
 /// What Preferences accepts for `parameter_list_rows`: `parameters.complete` answers at most 200.
 pub const PARAMETER_LIST_ROWS: std::ops::RangeInclusive<u16> = 5..=200;
 const WINDOW_PAGES: &[prefs_window::Page<SolveApp>] = &[
@@ -694,6 +696,15 @@ const WINDOW_PAGES: &[prefs_window::Page<SolveApp>] = &[
         scroll: true,
         draw: page_draw::<PAGE_APPEARANCE>,
         defaults: page_defaults::<PAGE_APPEARANCE>,
+    }),
+    prefs_window::Page::Host(prefs_window::HostPage {
+        icon: ui_kit::Icon::Kit("prefs_layout"),
+        label: "Status Bar",
+        group: Some("prefs.structure.look"),
+        handle: "prefs:page:Status Bar",
+        scroll: true,
+        draw: page_draw::<PAGE_STATUS_BAR>,
+        defaults: page_defaults::<PAGE_STATUS_BAR>,
     }),
     prefs_window::Page::Host(prefs_window::HostPage {
         icon: ui_kit::Icon::Kit("prefs_layout"),
@@ -3325,6 +3336,7 @@ fn draw_page(app: &mut SolveApp, ui: &mut egui::Ui, index: usize, t: &Tokens) {
         PAGE_PLUGINS => crate::plugins::page(app, ui),
         PAGE_GENERAL => general::show(app, ui),
         PAGE_APPEARANCE => interface::appearance(app, ui),
+        PAGE_STATUS_BAR => interface::status_bar_page(app, ui),
         PAGE_LAYOUT => interface::layout(app, ui),
         PAGE_TOOLS => tools::show(app, ui),
         PAGE_MOUSE3D => {

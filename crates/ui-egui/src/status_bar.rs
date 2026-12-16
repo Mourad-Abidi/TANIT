@@ -225,9 +225,13 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let hide_left_and_info = width <= 900.0 * zoom;
     let hide_labels = width <= 600.0 * zoom;
 
-    // Sample system metrics once a second
+    // Record frame duration for GPU pressure/meter
+    crate::status_sampler::record_frame_duration(Duration::from_secs_f32(ui.input(|i| i.stable_dt)));
+
+    // Sample system metrics based on preference frequency (0.5s up to 2s)
+    let refresh_secs = app.preferences.status_bar_refresh_secs.clamp(0.5, 2.0);
     let now = Instant::now();
-    let should_sample = LAST_SAMPLE.lock().unwrap().map_or(true, |last| now.duration_since(last) >= Duration::from_secs(1));
+    let should_sample = LAST_SAMPLE.lock().unwrap().map_or(true, |last| now.duration_since(last) >= Duration::from_secs_f32(refresh_secs));
     if should_sample {
         *LAST_SAMPLE.lock().unwrap() = Some(now);
         let mut sampler_guard = SAMPLER.lock().unwrap();
@@ -254,6 +258,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let contents = describe_contents(app);
 
     // 1. LEFT COLUMN: Module icon + editing status + sketch state
+    let mut x_text = bar_rect.left() + padding;
     if !hide_left_and_info {
         let left_rect = Rect::from_min_max(pos2(bar_rect.left() + padding, bar_rect.top()), pos2(bar_rect.left() + width / 3.0, bar_rect.bottom()));
 
@@ -265,7 +270,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.preferences.status_bar_collapsed = true;
         }
 
-        let mut x_text = mod_ico_rect.right() + t.space_6;
+        x_text = mod_ico_rect.right() + t.space_6;
 
         // Display popover button at far-left anchor
         let display_active = app.viewport.context_menu.is_some() && app.menu.target == Target::Display;
@@ -306,15 +311,22 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             let at = pos2(x_text, py(bar_rect.center()) - vy(galley.size()) / 2.0);
             ui.painter().with_clip_rect(left_rect).galley(at, galley, text_color);
             solidcraft_ui_registry::publish_target("status:sketch", item_rect);
+            x_text = item_rect.right();
         }
     }
 
-    // 2. CENTRE COLUMN: Selection pick modes + divider + Sketch geometry + divider + Pick filters + divider + Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
-    if !is_data_mode {
-        let centre_x = px(bar_rect.center());
-        let group_width = (5 * 24 + 4 * 2) as f32 + 13.0 + 24.0 + 13.0 + 24.0 + 13.0 + (4 * 24 + 3 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32;
-        let centre_left = centre_x - group_width / 2.0;
+    // Determine if centre column should be hidden to avoid overlapping
+    let centre_x = px(bar_rect.center());
+    let group_width = (5 * 24 + 4 * 2) as f32 + 13.0 + 24.0 + 13.0 + 24.0 + 13.0 + (4 * 24 + 3 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32;
+    let centre_left = centre_x - group_width / 2.0;
+    let centre_right = centre_left + group_width;
 
+    let left_bound = if !hide_left_and_info { x_text + 12.0 } else { bar_rect.left() + padding };
+    let right_bound = bar_rect.right() - padding - 250.0 * zoom;
+    let hide_centre = is_data_mode || !app.preferences.status_bar_tools || centre_left < left_bound || centre_right > right_bound;
+
+    // 2. CENTRE COLUMN: Selection pick modes + divider + Sketch geometry + divider + Pick filters + divider + Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
+    if !hide_centre {
         let mut x_cursor = centre_left;
         let current_pick = crate::selection_mode::picks(app);
 
@@ -474,8 +486,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
     right_cursor = chev_rect.left() - t.space_6;
 
-    // Active workspace name, Units (`status:units`), Navigation (`status:navigation`) (hidden <=900)
-    if !hide_left_and_info {
+    // Active workspace name, Units (`status:units`), Navigation (`status:navigation`)
+    if app.preferences.status_bar_info && !hide_left_and_info {
         // Active workspace name
         let ws_name = match app.docs.views.active().kind {
             solidcraft_views::ViewKind::Data => "DATA",
@@ -542,91 +554,95 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 
     // Report button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
-    let rpt_label = "Report";
-    let rpt_w = if hide_labels { 20.0 } else { 65.0 };
-    let rpt_rect = Rect::from_min_size(pos2(right_cursor - rpt_w, py(bar_rect.center()) - 10.0), vec2(rpt_w, 20.0));
-    solidcraft_ui_registry::publish_target("status:report", rpt_rect);
-    let rpt_resp = ui.interact(rpt_rect, egui::Id::unique("sb_report_btn"), Sense::click());
-    if rpt_resp.hovered() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    let rpt_bg = if rpt_resp.hovered() { t.file_background } else { t.toolbar };
-    ui.painter().rect_filled(rpt_rect, f32::from(t.control_radius), rpt_bg);
-    if rpt_resp.hovered() {
-        ui.painter().rect_stroke(rpt_rect, f32::from(t.control_radius), Stroke::new(1.0, t.border), StrokeKind::Outside);
-    }
-    let rpt_icon_rect = Rect::from_center_size(pos2(rpt_rect.left() + 10.0, py(rpt_rect.center())), vec2(14.0, 14.0));
-    crate::icons::paint_ink(ui.painter(), rpt_icon_rect, "bug_report", t.text);
-    if !hide_labels {
-        let galley = ui.painter().layout_no_wrap(rpt_label.into(), FontId::proportional(t.font_small), t.text);
-        ui.painter().galley(pos2(rpt_icon_rect.right() + 4.0, py(rpt_rect.center()) - vy(galley.size()) / 2.0), galley, t.text);
-    }
-    let rpt_resp = rpt_resp.backing_on_hover_text(tr!(app, "ui.report_a_bug"));
-    if rpt_resp.clicked() {
-        crate::help::run(app, &ui.ctx().clone(), "report");
-    }
-    right_cursor = rpt_rect.left() - 8.0;
-
-    // AI button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
-    if crate::agent_chat::shown(app) {
-        let ai_active = app.agent_chat.open;
-        let ai_label = "AI";
-        let ai_w = if hide_labels { 20.0 } else { 45.0 };
-        let ai_rect = Rect::from_min_size(pos2(right_cursor - ai_w, py(bar_rect.center()) - 10.0), vec2(ai_w, 20.0));
-        solidcraft_ui_registry::publish_target("status:ai", ai_rect);
-        let ai_resp = ui.interact(ai_rect, egui::Id::unique("sb_ai_btn"), Sense::click());
-        if ai_resp.hovered() {
+    if app.preferences.status_bar_ai_report {
+        let rpt_label = "Report";
+        let rpt_w = if hide_labels { 20.0 } else { 65.0 };
+        let rpt_rect = Rect::from_min_size(pos2(right_cursor - rpt_w, py(bar_rect.center()) - 10.0), vec2(rpt_w, 20.0));
+        solidcraft_ui_registry::publish_target("status:report", rpt_rect);
+        let rpt_resp = ui.interact(rpt_rect, egui::Id::unique("sb_report_btn"), Sense::click());
+        if rpt_resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        let ai_bg = if ai_active || ai_resp.hovered() { t.file_background } else { t.toolbar };
-        ui.painter().rect_filled(ai_rect, f32::from(t.control_radius), ai_bg);
-        if ai_active || ai_resp.hovered() {
-            ui.painter().rect_stroke(ai_rect, f32::from(t.control_radius), Stroke::new(1.0, t.border), StrokeKind::Outside);
+        let rpt_bg = if rpt_resp.hovered() { t.file_background } else { t.toolbar };
+        ui.painter().rect_filled(rpt_rect, f32::from(t.control_radius), rpt_bg);
+        if rpt_resp.hovered() {
+            ui.painter().rect_stroke(rpt_rect, f32::from(t.control_radius), Stroke::new(1.0, t.border), StrokeKind::Outside);
         }
-        let ai_icon_rect = Rect::from_center_size(pos2(ai_rect.left() + 10.0, py(ai_rect.center())), vec2(14.0, 14.0));
-        crate::icons::paint_ink(ui.painter(), ai_icon_rect, "assistant", if ai_active { t.accent } else { t.text });
+        let rpt_icon_rect = Rect::from_center_size(pos2(rpt_rect.left() + 10.0, py(rpt_rect.center())), vec2(14.0, 14.0));
+        crate::icons::paint_ink(ui.painter(), rpt_icon_rect, "bug_report", t.text);
         if !hide_labels {
-            let galley = ui.painter().layout_no_wrap(ai_label.into(), FontId::proportional(t.font_small), if ai_active { t.accent } else { t.text });
-            ui.painter().galley(
-                pos2(ai_icon_rect.right() + 4.0, py(ai_rect.center()) - vy(galley.size()) / 2.0),
-                galley,
-                if ai_active { t.accent } else { t.text },
-            );
+            let galley = ui.painter().layout_no_wrap(rpt_label.into(), FontId::proportional(t.font_small), t.text);
+            ui.painter().galley(pos2(rpt_icon_rect.right() + 4.0, py(rpt_rect.center()) - vy(galley.size()) / 2.0), galley, t.text);
         }
-        let ai_resp = ai_resp.backing_on_hover_text(tr!(app, "ui.assistant"));
-        if ai_resp.clicked() {
-            crate::agent_chat::toggle(app);
+        let rpt_resp = rpt_resp.backing_on_hover_text(tr!(app, "ui.report_a_bug"));
+        if rpt_resp.clicked() {
+            crate::help::run(app, &ui.ctx().clone(), "report");
         }
-        right_cursor = ai_rect.left() - 14.0;
+        right_cursor = rpt_rect.left() - 8.0;
+
+        // AI button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
+        if crate::agent_chat::shown(app) {
+            let ai_active = app.agent_chat.open;
+            let ai_label = "AI";
+            let ai_w = if hide_labels { 20.0 } else { 45.0 };
+            let ai_rect = Rect::from_min_size(pos2(right_cursor - ai_w, py(bar_rect.center()) - 10.0), vec2(ai_w, 20.0));
+            solidcraft_ui_registry::publish_target("status:ai", ai_rect);
+            let ai_resp = ui.interact(ai_rect, egui::Id::unique("sb_ai_btn"), Sense::click());
+            if ai_resp.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            let ai_bg = if ai_active || ai_resp.hovered() { t.file_background } else { t.toolbar };
+            ui.painter().rect_filled(ai_rect, f32::from(t.control_radius), ai_bg);
+            if ai_active || ai_resp.hovered() {
+                ui.painter().rect_stroke(ai_rect, f32::from(t.control_radius), Stroke::new(1.0, t.border), StrokeKind::Outside);
+            }
+            let ai_icon_rect = Rect::from_center_size(pos2(ai_rect.left() + 10.0, py(ai_rect.center())), vec2(14.0, 14.0));
+            crate::icons::paint_ink(ui.painter(), ai_icon_rect, "assistant", if ai_active { t.accent } else { t.text });
+            if !hide_labels {
+                let galley = ui.painter().layout_no_wrap(ai_label.into(), FontId::proportional(t.font_small), if ai_active { t.accent } else { t.text });
+                ui.painter().galley(
+                    pos2(ai_icon_rect.right() + 4.0, py(ai_rect.center()) - vy(galley.size()) / 2.0),
+                    galley,
+                    if ai_active { t.accent } else { t.text },
+                );
+            }
+            let ai_resp = ai_resp.backing_on_hover_text(tr!(app, "ui.assistant"));
+            if ai_resp.clicked() {
+                crate::agent_chat::toggle(app);
+            }
+            right_cursor = ai_rect.left() - 14.0;
+        }
     }
 
     // 3 RING METERS: RAM, CPU, GPU
-    let meters = [
-        ("RAM", current_sample.ram, format!("Memory: {:.0}%", current_sample.ram)),
-        ("CPU", current_sample.cpu, format!("CPU: {:.0}%", current_sample.cpu)),
-        ("GPU", current_sample.gpu, format!("GPU: {:.0}%", current_sample.gpu)),
-    ];
+    if app.preferences.status_bar_meters {
+        let meters = [
+            ("RAM", current_sample.ram, format!("Memory: {:.0}%", current_sample.ram)),
+            ("CPU", current_sample.cpu, format!("CPU: {:.0}%", current_sample.cpu)),
+            ("GPU", current_sample.gpu, format!("GPU: {:.0}%", current_sample.gpu)),
+        ];
 
-    for (lbl, val, tip) in meters.into_iter().rev() {
-        let meter_w = 18.0;
-        let meter_rect = Rect::from_min_size(pos2(right_cursor - meter_w, py(bar_rect.center()) - 11.0), vec2(meter_w, 22.0));
-        let ring_center = pos2(meter_rect.left() + meter_w / 2.0, py(meter_rect.center()));
+        for (lbl, val, tip) in meters.into_iter().rev() {
+            let meter_w = 18.0;
+            let meter_rect = Rect::from_min_size(pos2(right_cursor - meter_w, py(bar_rect.center()) - 11.0), vec2(meter_w, 22.0));
+            let ring_center = pos2(meter_rect.left() + meter_w / 2.0, py(meter_rect.center()));
 
-        let tint = threshold_tint(val);
-        let color = match tint {
-            "error" => t.error,
-            "warning" => t.warning,
-            _ => t.accent,
-        };
+            let tint = threshold_tint(val);
+            let color = match tint {
+                "error" => t.error,
+                "warning" => t.warning,
+                _ => t.accent,
+            };
 
-        paint_ring_meter(ui.painter(), ring_center, RING_RADIUS, val, color, t.border, 3.0);
+            paint_ring_meter(ui.painter(), ring_center, RING_RADIUS, val, color, t.border, 3.0);
 
-        let lbl_galley = ui.painter().layout_no_wrap(lbl.into(), FontId::proportional(6.5), color);
-        ui.painter().galley(pos2(px(ring_center) - vx(lbl_galley.size()) / 2.0, py(ring_center) - vy(lbl_galley.size()) / 2.0), lbl_galley, color);
+            let lbl_galley = ui.painter().layout_no_wrap(lbl.into(), FontId::proportional(6.5), color);
+            ui.painter().galley(pos2(px(ring_center) - vx(lbl_galley.size()) / 2.0, py(ring_center) - vy(lbl_galley.size()) / 2.0), lbl_galley, color);
 
-        ui.interact(meter_rect, egui::Id::unique(&format!("sb_meter_{lbl}")), Sense::hover()).backing_on_hover_text(tip);
+            ui.interact(meter_rect, egui::Id::unique(&format!("sb_meter_{lbl}")), Sense::hover()).backing_on_hover_text(tip);
 
-        right_cursor = meter_rect.left() - 4.0;
+            right_cursor = meter_rect.left() - 4.0;
+        }
     }
 
     solidcraft_ui_registry::publish_target("status:bar", bar_rect);

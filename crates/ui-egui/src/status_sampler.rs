@@ -106,10 +106,17 @@ impl FrameTimeTracker {
     }
 }
 
+static FRAME_TRACKER: Mutex<FrameTimeTracker> = Mutex::new(FrameTimeTracker { history: Vec::new() });
+
+pub fn record_frame_duration(dur: Duration) {
+    if let Ok(mut tracker) = FRAME_TRACKER.lock() {
+        tracker.record_frame(dur);
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub struct NativeSystemSampler {
     sys: Option<sysinfo::System>,
-    pid: sysinfo::Pid,
     gpu_pressure_src: Arc<Mutex<f32>>,
 }
 
@@ -117,37 +124,34 @@ pub struct NativeSystemSampler {
 impl NativeSystemSampler {
     pub fn new(gpu_pressure_src: Arc<Mutex<f32>>) -> Self {
         let mut sys = sysinfo::System::new().ok();
-        let pid = sysinfo::Pid::from_u32(std::process::id());
         if let Some(sys) = sys.as_mut() {
             sys.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
-            sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::Some(&[pid]), false, sysinfo::ProcessRefreshKind::everything());
+            sys.refresh_cpu_all();
         }
-        Self { sys, pid, gpu_pressure_src }
+        Self { sys, gpu_pressure_src }
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl SystemSampler for NativeSystemSampler {
     fn sample(&mut self) -> SystemSample {
-        let pid = self.pid;
         let mut ram_pct = 0.0;
         let mut cpu_pct = 0.0;
         if let Some(sys) = self.sys.as_mut() {
             sys.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
-            sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::Some(&[pid]), false, sysinfo::ProcessRefreshKind::everything());
+            sys.refresh_cpu_all();
 
             let total_ram = sys.total_memory();
-            if let Some(proc_) = sys.process(pid) {
-                let proc_mem = proc_.memory();
-                if total_ram > 0 {
-                    ram_pct = (proc_mem as f32 / total_ram as f32 * 100.0).clamp(0.0, 100.0);
-                }
-                let num_cpus = sys.cpus().len().max(1) as f32;
-                cpu_pct = (proc_.cpu_usage() / num_cpus).clamp(0.0, 100.0);
+            let used_ram = sys.used_memory();
+            if total_ram > 0 {
+                ram_pct = (used_ram as f32 / total_ram as f32 * 100.0).clamp(0.0, 100.0);
             }
+            cpu_pct = sys.global_cpu_usage().clamp(0.0, 100.0);
         }
 
-        let gpu_pct = self.gpu_pressure_src.lock().map_or(0.0, |g| *g);
+        let tracker_gpu = FRAME_TRACKER.lock().map_or(0.0, |t| t.gpu_pressure());
+        let source_gpu = self.gpu_pressure_src.lock().map_or(0.0, |g| *g);
+        let gpu_pct = tracker_gpu.max(source_gpu);
 
         SystemSample { ram: ram_pct, cpu: cpu_pct, gpu: gpu_pct }
     }
