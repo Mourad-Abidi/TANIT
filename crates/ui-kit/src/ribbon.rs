@@ -488,26 +488,35 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                 let tile_rect = Rect::from_min_size(pos2(col_x, tile_y), vec2(col_w, tile_h));
                                 tile_y += tile_h + 2.0;
 
+                                let matches_b = |b: &Button| {
+                                    b.name == tile.name
+                                        || b.label == tile.label
+                                        || b.id == tile.name
+                                        || b.name.eq_ignore_ascii_case(&tile.name)
+                                        || b.label.eq_ignore_ascii_case(&tile.label)
+                                        || tile.shortcut.as_deref().is_some_and(|s| s == b.id || s == b.run)
+                                        || (tile.name == "New Sketch" && (b.id == "sketch.create" || b.name == "Create Sketch" || b.label == "Create Sketch"))
+                                        || (tile.name == "Pattern" && (b.id == "solid.pattern.rectangular" || b.name == "Rectangular Pattern"))
+                                        || (tile.name == "Parameters" && (b.id == "parameters.change" || b.name == "Change Parameters"))
+                                        || (tile.name == "Config Table" && (b.id == "config.table" || b.name == "Display Configuration Table"))
+                                        || (tile.name == "Move / Copy" && (b.id == "solid.move" || b.name == "Move"))
+                                        || (tile.name == "Plane" && b.id == "construct.plane.offset")
+                                        || (tile.name == "Axis" && b.id == "construct.axis.through_cylinder")
+                                        || (tile.name == "Point" && b.id == "construct.point.vertex")
+                                };
+
                                 let (b_index, is_cell, b_opt) = if col.kind == TileKind::S {
-                                    if let Some((idx, b)) = group.cells.iter().enumerate().find(|(_, b)| {
-                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
-                                    }) {
+                                    if let Some((idx, b)) = group.cells.iter().enumerate().find(|(_, b)| matches_b(b)) {
                                         (idx, true, Some(b))
-                                    } else if let Some((idx, b)) = group.buttons.iter().enumerate().find(|(_, b)| {
-                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
-                                    }) {
+                                    } else if let Some((idx, b)) = group.buttons.iter().enumerate().find(|(_, b)| matches_b(b)) {
                                         (idx, false, Some(b))
                                     } else {
                                         (0, false, None)
                                     }
                                 } else {
-                                    if let Some((idx, b)) = group.buttons.iter().enumerate().find(|(_, b)| {
-                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
-                                    }) {
+                                    if let Some((idx, b)) = group.buttons.iter().enumerate().find(|(_, b)| matches_b(b)) {
                                         (idx, false, Some(b))
-                                    } else if let Some((idx, b)) = group.cells.iter().enumerate().find(|(_, b)| {
-                                        b.name == tile.name || b.label == tile.label || b.id == tile.name || tile.shortcut.as_deref() == Some(b.id)
-                                    }) {
+                                    } else if let Some((idx, b)) = group.cells.iter().enumerate().find(|(_, b)| matches_b(b)) {
                                         (idx, true, Some(b))
                                     } else {
                                         (0, false, None)
@@ -521,6 +530,8 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                 let has_vars = tile.vars.as_ref().is_some_and(|v| !v.is_empty());
 
                                 let tile_resp = ui.interact(tile_rect, ui.scope_id().with(("pz_tile", gi, &tile.name)), Sense::click_and_drag());
+                                let tip_text = b_opt.map_or(tile.label.as_str(), |b| if !b.name.is_empty() { b.name } else { b.label });
+                                let tile_resp = tile_resp.backing_on_hover_text(tip_text);
 
                                 if let Some(b) = b_opt {
                                     for prefix in h.button {

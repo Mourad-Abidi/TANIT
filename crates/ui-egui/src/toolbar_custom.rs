@@ -81,7 +81,7 @@ impl ToolbarCustom {
 
     pub fn prefs(&self) -> Value {
         let mut value =
-            json!({"version": 4, "panels": self.panels, "small": self.small, "quick_access": self.quick_access, "app_bar": self.app_bar.to_value()});
+            json!({"version": 5, "panels": self.panels, "small": self.small, "quick_access": self.quick_access, "app_bar": self.app_bar.to_value()});
         if !self.plugin_unpinned.is_empty() {
             value["plugin_unpinned"] = json!(self.plugin_unpinned);
         }
@@ -161,6 +161,9 @@ impl ToolbarCustom {
         }
         if version < 3 {
             self.migrate_render_tabs();
+        }
+        if version < 5 {
+            self.panels.retain(|k, _| !k.starts_with("DESIGN/MODEL/"));
         }
         let defaults = ui_kit::app_bar_items::Layout::default_for(self.quick_access.iter().map(String::as_str));
         self.app_bar = v.get("app_bar").map_or_else(|| defaults.clone(), |v| ui_kit::app_bar_items::Layout::from_value(v, &defaults));

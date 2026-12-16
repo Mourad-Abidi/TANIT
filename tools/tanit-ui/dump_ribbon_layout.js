@@ -44,6 +44,54 @@ const PZ_CUSTOM = {
     xl: ['Coincident', 'Sketch Dimension', 'Equal'], key: 'Sketch Dimension',
     L: ['Horizontal/Vertical', 'Parallel', 'Perpendicular', 'Tangent', 'Concentric'],
     R: ['Collinear', 'Symmetry', 'MidPoint', 'Fix/Unfix', 'Normal/Construction']
+  },
+  'Model/Sketch': {
+    cols: [
+      { kind: 'xl', tiles: ['Create Sketch'], key: true },
+      { kind: 's', tiles: ['3D Sketch', 'Edit Sketch', 'Project'] },
+      { kind: 'xl', tiles: ['3D Brush'] }
+    ]
+  },
+  'Model/Create': {
+    cols: [
+      { kind: 's', tiles: ['Sweep', 'Loft', 'Coil'] },
+      { kind: 'xl', tiles: ['Extrude'] },
+      { kind: 'xl', tiles: ['Revolve'] },
+      { kind: 'xl', tiles: ['Hole'] },
+      { kind: 's', tiles: ['Box', 'Cylinder', 'Sphere'] }
+    ]
+  },
+  'Model/Modify': {
+    cols: [
+      { kind: 'xl', tiles: ['Fillet'] },
+      { kind: 'xl', tiles: ['Chamfer'] },
+      { kind: 'xl', tiles: ['Press Pull'] },
+      { kind: 'xl', tiles: ['Shell'] },
+      { kind: 's', tiles: ['Draft', 'Scale', 'Combine'] }
+    ]
+  },
+  'Model/Arrange': {
+    cols: [
+      { kind: 'xl', tiles: ['Move / Copy'] },
+      { kind: 'xl', tiles: ['Mirror'] },
+      { kind: 'xl', tiles: ['Rectangular Pattern'] },
+      { kind: 's', tiles: ['Circular Pattern', 'Pattern on Path', 'Align'] }
+    ]
+  },
+  'Model/Configure': {
+    cols: [
+      { kind: 'xl', tiles: ['Change Parameters'] },
+      { kind: 'xl', tiles: ['Display Configuration Table'] }
+    ]
+  },
+  'Model/Construct': {
+    cols: [
+      { kind: 's', tiles: ['Offset Plane', 'Midplane', 'Plane Through Two Edges'] },
+      { kind: 'xl', tiles: ['Plane'] },
+      { kind: 'xl', tiles: ['Axis'] },
+      { kind: 'xl', tiles: ['Point'] },
+      { kind: 's', tiles: ['Axis Through Cylinder/Cone/Torus', 'Point At Center Of Circle/Sphere/Torus', 'Point At Vertex'] }
+    ]
   }
 };
 
@@ -61,13 +109,22 @@ function planTab(tabName) {
     const cu = PZ_CUSTOM[tabName + '/' + group.name];
 
     if (cu) {
-      const side = names => pzChunk(names.map(by).filter(Boolean), 3).map(t => ({ kind: 's', tiles: t }));
-      cols = [
-        ...side(cu.L),
-        ...cu.xl.map(n => ({ kind: 'xl', tiles: [by(n)], key: n === cu.key })),
-        ...side(cu.R).reverse()
-      ];
-      [...cu.xl, ...cu.L, ...cu.R].forEach(n => shown.add(n));
+      if (cu.cols) {
+        cols = cu.cols.map(c => ({
+          kind: c.kind,
+          key: !!c.key,
+          tiles: c.tiles.map(n => by(n) || { n, lb: n, m: 'R', k: null }).filter(Boolean)
+        }));
+        cu.cols.forEach(c => c.tiles.forEach(n => shown.add(n)));
+      } else {
+        const side = names => pzChunk(names.map(by).filter(Boolean), 3).map(t => ({ kind: 's', tiles: t }));
+        cols = [
+          ...side(cu.L),
+          ...cu.xl.map(n => ({ kind: 'xl', tiles: [by(n)], key: n === cu.key })),
+          ...side(cu.R).reverse()
+        ];
+        [...cu.xl, ...cu.L, ...cu.R].forEach(n => shown.add(n));
+      }
     } else {
       const mains = group.items.filter(i => i.m !== 'D' && i.m !== 'S' && !i.t);
       const lay = group.layout && new Set(group.layout.flatMap(b => b.n));

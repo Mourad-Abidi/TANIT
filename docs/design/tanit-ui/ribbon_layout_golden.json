@@ -5,7 +5,7 @@
       "columns": [
         {
           "kind": "xl",
-          "key": false,
+          "key": true,
           "span": 6,
           "tiles": [
             {
@@ -34,8 +34,8 @@
               "shortcut": null
             },
             {
-              "name": "3D Line",
-              "label": "3D Line",
+              "name": "Project",
+              "label": "Project",
               "mode": "D",
               "shortcut": null
             }
@@ -56,6 +56,7 @@
         }
       ],
       "hidden": [
+        "3D Line",
         "3D Arc",
         "3D Spline",
         "3D Control Point Spline",
@@ -69,7 +70,7 @@
         {
           "kind": "s",
           "key": false,
-          "span": 3,
+          "span": 2,
           "tiles": [
             {
               "name": "Sweep",
@@ -80,6 +81,12 @@
             {
               "name": "Loft",
               "label": "Loft",
+              "mode": "D",
+              "shortcut": null
+            },
+            {
+              "name": "Coil",
+              "label": "Coil",
               "mode": "D",
               "shortcut": null
             }
@@ -127,7 +134,7 @@
         {
           "kind": "s",
           "key": false,
-          "span": 3,
+          "span": 2,
           "tiles": [
             {
               "name": "Box",
@@ -140,20 +147,24 @@
               "label": "Cylinder",
               "mode": "D",
               "shortcut": null
+            },
+            {
+              "name": "Sphere",
+              "label": "Sphere",
+              "mode": "D",
+              "shortcut": null
             }
           ]
         }
       ],
       "hidden": [
         "Cell Grid",
-        "Sphere",
         "Torus",
         "Cone",
         "Pipe",
         "Bounding Solid",
         "Thread",
         "Boundary Fill",
-        "Coil",
         "Rib",
         "Web",
         "Emboss",
@@ -219,20 +230,42 @@
               "shortcut": null
             }
           ]
+        },
+        {
+          "kind": "s",
+          "key": false,
+          "span": 2,
+          "tiles": [
+            {
+              "name": "Draft",
+              "label": "Draft",
+              "mode": "D",
+              "shortcut": null
+            },
+            {
+              "name": "Scale",
+              "label": "Scale",
+              "mode": "D",
+              "shortcut": null
+            },
+            {
+              "name": "Combine",
+              "label": "Combine",
+              "mode": "D",
+              "shortcut": null
+            }
+          ]
         }
       ],
       "hidden": [
         "Vertex Chamfer",
-        "Draft",
         "Offset Face",
         "Transform Face",
         "Replace Face",
         "Split Face",
         "Delete Face",
-        "Combine",
         "Finger Joint",
         "Split Body",
-        "Scale",
         "Remove",
         "Convert to Sheet Metal",
         "Dogbone",
@@ -243,25 +276,6 @@
     {
       "group": "Arrange",
       "columns": [
-        {
-          "kind": "s",
-          "key": false,
-          "span": 3,
-          "tiles": [
-            {
-              "name": "Align",
-              "label": "Align",
-              "mode": "D",
-              "shortcut": null
-            },
-            {
-              "name": "Align Scan",
-              "label": "Align Scan",
-              "mode": "D",
-              "shortcut": null
-            }
-          ]
-        },
         {
           "kind": "xl",
           "key": false,
@@ -304,7 +318,7 @@
         {
           "kind": "s",
           "key": false,
-          "span": 3,
+          "span": 2,
           "tiles": [
             {
               "name": "Circular Pattern",
@@ -317,11 +331,19 @@
               "label": "Pattern on Path",
               "mode": "D",
               "shortcut": null
+            },
+            {
+              "name": "Align",
+              "label": "Align",
+              "mode": "D",
+              "shortcut": null
             }
           ]
         }
       ],
-      "hidden": []
+      "hidden": [
+        "Align Scan"
+      ]
     },
     {
       "group": "Configure",
@@ -353,9 +375,7 @@
           ]
         }
       ],
-      "hidden": [
-        "Configure"
-      ]
+      "hidden": []
     },
     {
       "group": "Construct",
@@ -363,7 +383,7 @@
         {
           "kind": "s",
           "key": false,
-          "span": 3,
+          "span": 2,
           "tiles": [
             {
               "name": "Offset Plane",
@@ -372,8 +392,14 @@
               "shortcut": null
             },
             {
-              "name": "Plane at Angle",
-              "label": "Plane at Angle",
+              "name": "Midplane",
+              "label": "Midplane",
+              "mode": "D",
+              "shortcut": null
+            },
+            {
+              "name": "Plane Through Two Edges",
+              "label": "Plane Through Two Edges",
               "mode": "D",
               "shortcut": null
             }
@@ -421,17 +447,23 @@
         {
           "kind": "s",
           "key": false,
-          "span": 3,
+          "span": 2,
           "tiles": [
             {
-              "name": "Midplane",
-              "label": "Midplane",
+              "name": "Axis Through Cylinder/Cone/Torus",
+              "label": "Axis Through Cylinder/Cone/Torus",
               "mode": "D",
               "shortcut": null
             },
             {
-              "name": "Plane Through Two Edges",
-              "label": "Plane Through Two Edges",
+              "name": "Point At Center Of Circle/Sphere/Torus",
+              "label": "Point At Center Of Circle/Sphere/Torus",
+              "mode": "D",
+              "shortcut": null
+            },
+            {
+              "name": "Point At Vertex",
+              "label": "Point At Vertex",
               "mode": "D",
               "shortcut": null
             }
@@ -439,21 +471,19 @@
         }
       ],
       "hidden": [
+        "Plane at Angle",
         "Plane Through Axis And Point",
         "Plane Through Three Points",
         "Tangent Plane",
         "Plane Along Path",
         "Perpendicular Plane",
         "Plane Through Point, Square To Line",
-        "Axis Through Cylinder/Cone/Torus",
         "Axis Perpendicular To Face or Plane",
         "Axis Through Two Planes",
         "Axis Through Two Points",
         "Axis Through Edge",
-        "Point At Vertex",
         "Point Through Two Edges",
         "Point Through Three Planes",
-        "Point At Center Of Circle/Sphere/Torus",
         "Point At Edge And Plane",
         "Point Along Path",
         "Point at Average of Points"
