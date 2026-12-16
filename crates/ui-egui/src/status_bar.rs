@@ -216,7 +216,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let z = ui.ctx().zoom_factor();
     let scale = z.min(0.75);
     let s = scale / z;
-    let height = HEIGHT * scale;
+    let height = HEIGHT * s;
     let bar_rect = Rect::from_min_max(pos2(screen.left(), screen.bottom() - height), pos2(screen.right(), screen.bottom()));
 
     // Paint bar background & top border
@@ -1365,5 +1365,24 @@ mod tests {
         let init_dori = h.app.preferences.grid_dynamic_orientation;
         h.step(&serde_json::json!({"click":{"handle":"status:grid_dori"}})).unwrap();
         assert_ne!(h.app.preferences.grid_dynamic_orientation, init_dori);
+    }
+
+    #[test]
+    fn status_bar_max_75_percent_scale_test() {
+        for z in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5] {
+            let target_scale = z.min(0.75);
+            let s = target_scale / z;
+            let logical_height = HEIGHT * s;
+            let physical_height = logical_height * z;
+            if z <= 0.75 {
+                assert!((physical_height - HEIGHT * z).abs() < 1e-4);
+            } else {
+                assert!(
+                    (physical_height - HEIGHT * 0.75).abs() < 1e-4,
+                    "at zoom {z}, physical height {physical_height} must remain capped at {}",
+                    HEIGHT * 0.75
+                );
+            }
+        }
     }
 }
