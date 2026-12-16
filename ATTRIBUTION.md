@@ -2502,10 +2502,14 @@ The original adapters in `crates/engine/src/cmd/render/library.rs`, the generate
 | crates/look/icons/tanit/panels/report-log/copy.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/ribbon/group-expand-chevron.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/status-bar/ai-assistant.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
+| crates/look/icons/tanit/status-bar/balanced-mode.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/status-bar/collapse-status-bar.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/status-bar/cpu.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/status-bar/gpu.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/status-bar/memory.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
+| crates/look/icons/tanit/status-bar/performance.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
+| crates/look/icons/tanit/status-bar/perfermance.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
+| crates/look/icons/tanit/status-bar/quality.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/status-bar/report-log.svg | TANIT | Original TANIT SVG artwork supplied for this migration; author-confirmed redistribution under MIT OR Apache-2.0 | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/tools/lint_tanit_icons.py | SolidCraft contributors | Original bounded source, XML, duplicate, alias and semantic-coverage validation for the TANIT icon library | MIT OR Apache-2.0 |
 | crates/look/icons/tanit/tools/write_reports.py | SolidCraft contributors | Reproducibly generates the TANIT icon mapping CSV and migration audit from the indexed artwork and current semantic map | MIT OR Apache-2.0 |

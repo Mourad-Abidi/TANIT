@@ -21,7 +21,7 @@ macro_rules! graphics_preferences {
             dark_parts_shading: bool = false, PAGE_GRAPHICS => check_id("prefs.dark_parts_shading");
             /// How finely the viewport tessellates curved faces and edges: `coarse`, `normal`, `fine` or
             /// `ultra` (#1287). Only the display plan the viewport draws; never the design or exports.
-            display_quality: String = "normal".into(), PAGE_GRAPHICS;
+            display_quality: String = "ultra".into(), PAGE_GRAPHICS;
             /// An idle Escape (nothing else owns it) turns off the newest analysis or the section view,
             /// as before. Off by default: they close only from their status item, toggle or command.
             escape_closes_analyses: bool = false, PAGE_GRAPHICS;

@@ -291,6 +291,65 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.painter().vline(x_text, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
         x_text += 8.0;
 
+        // Three performance/quality mode buttons: Max Quality, Balanced Mode, Max Performance
+        let current_quality = &app.preferences.display_quality;
+        let quality_modes = [
+            ("quality", "Max Quality", current_quality == "ultra" || current_quality == "fine"),
+            ("balanced_mode", "Balanced Mode", current_quality == "normal"),
+            ("perfermance", "Max Performance", current_quality == "coarse"),
+        ];
+
+        for (mode_id, label, active) in quality_modes {
+            let btn_rect = Rect::from_min_size(pos2(x_text, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+            let resp = show_status_icon_button(ui, btn_rect, &format!("status_mode_{mode_id}"), mode_id, active, false, label, &t);
+            if resp.clicked() {
+                match mode_id {
+                    "quality" => {
+                        app.preferences.display_quality = "ultra".to_string();
+                        app.preferences.msaa = 8;
+                        app.preferences.supersampling = 2.0;
+                        app.preferences.ambient_occlusion = true;
+                        app.preferences.ground_shadow_follows_model = true;
+                        app.preferences.viewport_material_finish = true;
+                        app.preferences.cosmetic_threads = true;
+                        app.preferences.show_selected_hidden_edges = true;
+                        app.preferences.dark_parts_shading = true;
+                        let _ = app.run("view.graphics_preset", serde_json::json!({"preset": "quality"}));
+                    }
+                    "balanced_mode" => {
+                        app.preferences.display_quality = "normal".to_string();
+                        app.preferences.msaa = 4;
+                        app.preferences.supersampling = 1.0;
+                        app.preferences.ambient_occlusion = false;
+                        app.preferences.ground_shadow_follows_model = false;
+                        app.preferences.viewport_material_finish = true;
+                        app.preferences.cosmetic_threads = false;
+                        app.preferences.show_selected_hidden_edges = false;
+                        app.preferences.dark_parts_shading = false;
+                    }
+                    "performance" | "perfermance" => {
+                        app.preferences.display_quality = "coarse".to_string();
+                        app.preferences.msaa = 1;
+                        app.preferences.supersampling = 1.0;
+                        app.preferences.ambient_occlusion = false;
+                        app.preferences.ground_shadow_follows_model = false;
+                        app.preferences.viewport_material_finish = false;
+                        app.preferences.cosmetic_threads = false;
+                        app.preferences.show_selected_hidden_edges = false;
+                        app.preferences.dark_parts_shading = false;
+                        let _ = app.run("view.graphics_preset", serde_json::json!({"preset": "performance"}));
+                    }
+                    _ => {}
+                }
+            }
+            x_text += 26.0;
+        }
+
+        // Divider after mode buttons
+        x_text += 4.0;
+        ui.painter().vline(x_text, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_text += 8.0;
+
         // Editing status (`status:editing`)
         if let Some(editing) = &contents.editing {
             let text_str = crate::ui_kit::present::resolve(editing);
@@ -700,7 +759,7 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
         }
         "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom"
         | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components"
-        | "select_sketch" | "filter" | "display" => {
+        | "select_sketch" | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }

@@ -20,6 +20,7 @@ axis_normal_to_face	false
 axis_through_cylinder	false
 axis_two_planes	false
 axis_two_points	false
+balanced_mode	false
 bendtable	false
 blend	false
 body	false
@@ -263,6 +264,8 @@ pattern_flip	false
 pattern_path	false
 pattern_rect	false
 perforate	false
+performance	false
+perfermance	false
 perspective	false
 pipe	false
 plane	false
@@ -308,6 +311,7 @@ presspull	false
 print_face	false
 project	false
 project_surface	false
+quality	false
 rack_pinion	false
 reach	false
 rect	false

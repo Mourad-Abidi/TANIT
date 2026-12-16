@@ -529,3 +529,7 @@ module-switcher/pcb.svg,PCB,-
 unused/cline.svg,cline,cline
 unused/pencil.svg,pencil,pencil
 unused/mesh.svg,mesh,mesh
+status-bar/balanced-mode.svg,Balanced Mode,balanced
+status-bar/performance.svg,Max Performance,performance
+status-bar/perfermance.svg,Max Performance,perfermance
+status-bar/quality.svg,Max Quality,quality
