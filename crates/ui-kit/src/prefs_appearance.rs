@@ -47,7 +47,7 @@ impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
             color_vision: ColorVision::Off,
-            theme: "dark".into(),
+            theme: SYSTEM_THEME.into(),
             theme_day: "light".into(),
             theme_night: "dark".into(),
             ui_font: String::new(),

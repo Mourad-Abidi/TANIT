@@ -458,7 +458,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
             // Transient Update and Managed by controls follow the saved End items.
             let _ = draw_bar_offers(app, ui, &out);
             let mut tabs_end = out.tabs_end;
-            if !customizing && tabs_end - out.tabs_start > 160.0 {
+            if !customizing && tabs_end - out.tabs_start > 40.0 {
                 let theme_rect = Rect::from_center_size(pos2(tabs_end - 20.0, r.center().y), vec2(32.0, 32.0));
                 let theme_resp = ui.interact(theme_rect, ui.scope_id().with("tanit_theme_btn"), Sense::click());
                 let hot = theme_resp.hovered() || theme_resp.has_focus();

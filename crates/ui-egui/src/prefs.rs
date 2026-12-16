@@ -4078,17 +4078,13 @@ fn theme_choices(app: &SolveApp) -> Vec<(String, String)> {
 /// Turn a theme on (a mode or a theme file's id); dark follows it.
 fn select_theme(app: &mut SolveApp, id: &str) {
     app.preferences.theme = id.to_string();
-    match crate::theme_files::find(id, &app.preferences.custom_themes) {
-        Some(f) => app.ui.dark = f.base.is_dark(),
-        None if id != "system" => app.ui.dark = id == "dark",
-        None => {}
-    }
+    app.ui.dark = ui_kit::prefs_appearance_themes::theme_dark(id, &app.preferences.custom_themes);
 }
 
 /// Toggle between the configured day and night themes (TANIT header moon/sun button).
 pub(crate) fn toggle_day_night(app: &mut SolveApp) {
-    let next = if app.ui.dark { app.preferences.theme_day.clone() } else { app.preferences.theme_night.clone() };
-    select_theme(app, &next);
+    let next = if app.ui.dark { "light" } else { "dark" };
+    select_theme(app, next);
 }
 
 /// Import a theme file (its text, or its JSON) into the preferences and turn it on; returns
@@ -5327,9 +5323,9 @@ fn apply_preferences(app: &mut SolveApp, new: Prefs, p: &serde_json::Value) -> R
     if new.graphics_backend != app.preferences.graphics_backend {
         save_graphics_backend(app, &new.graphics_backend)?;
     }
-    let file = crate::theme_files::find(&new.theme, &new.custom_themes);
+    let _file = crate::theme_files::find(&new.theme, &new.custom_themes);
     if (new.theme != app.preferences.theme || new.custom_themes != app.preferences.custom_themes) && new.theme != "system" {
-        app.ui.dark = file.map_or(new.theme == "dark", |f| f.base.is_dark());
+        app.ui.dark = ui_kit::prefs_appearance_themes::theme_dark(&new.theme, &new.custom_themes);
     }
     let units_changed = new.default_units != app.preferences.default_units;
     let up_changed = new.up_axis != app.preferences.up_axis;

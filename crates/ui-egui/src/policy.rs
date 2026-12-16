@@ -774,7 +774,7 @@ fn enforce_keeping(app: &mut SolveApp, keep_own: bool) {
     // Dark or light follows the theme in force (a theme file's palette follows it in the frame).
     if theme && app.policy.locks("theme") {
         let id = app.preferences.theme.clone();
-        app.ui.dark = crate::theme_files::find(&id, &app.preferences.custom_themes).map_or(id == "dark", |f| f.base.is_dark());
+        app.ui.dark = crate::ui_kit::prefs_appearance_themes::theme_dark(&id, &app.preferences.custom_themes);
     }
     // The workspace shows the layout in force (an embedded window still docks its panels).
     if app.policy.locks("layout") {

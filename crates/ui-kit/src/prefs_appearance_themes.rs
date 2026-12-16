@@ -623,6 +623,9 @@ fn picker_contents<H: AppearanceHost + ?Sized>(host: &mut H, ui: &mut Ui) {
     host.theme_browser_drawn(import_rect, (!search).then_some(state.night));
     if let Some(id) = chosen {
         choose(host, state.night, &id);
+        if host.appearance().follows_system() && state.night == dark {
+            host.select_theme(&id);
+        }
     }
     if let Some(action) = action {
         host.theme_action(ui, action, action_theme);
