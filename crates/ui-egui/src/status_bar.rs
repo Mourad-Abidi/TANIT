@@ -873,6 +873,37 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             }
             right_cursor = ai_rect.left() - 14.0;
         }
+
+        // Messages button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
+        let msg_active = app.messages.open;
+        let msg_label = "Messages";
+        let msg_w = if hide_labels { 20.0 } else { 80.0 };
+        let msg_rect = Rect::from_min_size(pos2(right_cursor - msg_w, py(bar_rect.center()) - 10.0), vec2(msg_w, 20.0));
+        solidcraft_ui_registry::publish_target("status:messages", msg_rect);
+        let msg_resp = ui.interact(msg_rect, egui::Id::unique("sb_messages_btn"), Sense::click());
+        if msg_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let msg_bg = if msg_active || msg_resp.hovered() { t.file_background } else { t.toolbar };
+        ui.painter().rect_filled(msg_rect, f32::from(t.control_radius), msg_bg);
+        if msg_active || msg_resp.hovered() {
+            ui.painter().rect_stroke(msg_rect, f32::from(t.control_radius), Stroke::new(1.0, t.border), StrokeKind::Outside);
+        }
+        let msg_icon_rect = Rect::from_center_size(pos2(msg_rect.left() + 10.0, py(msg_rect.center())), vec2(14.0, 14.0));
+        crate::icons::paint_ink(ui.painter(), msg_icon_rect, "list", if msg_active { t.accent } else { t.text });
+        if !hide_labels {
+            let galley = ui.painter().layout_no_wrap(msg_label.into(), FontId::proportional(t.font_small), if msg_active { t.accent } else { t.text });
+            ui.painter().galley(
+                pos2(msg_icon_rect.right() + 4.0, py(msg_rect.center()) - vy(galley.size()) / 2.0),
+                galley,
+                if msg_active { t.accent } else { t.text },
+            );
+        }
+        let msg_resp = msg_resp.backing_on_hover_text(tr!(app, "messages.title"));
+        if msg_resp.clicked() {
+            app.messages.open = !app.messages.open;
+        }
+        right_cursor = msg_rect.left() - 14.0;
     }
 
     // 3 RING METERS: RAM, CPU, GPU
@@ -1262,7 +1293,8 @@ mod tests {
         h.frames(3);
         let ai_rect = solidcraft_ui_registry::rect_of("status:ai").expect("status:ai button should be present");
         let rpt_rect = solidcraft_ui_registry::rect_of("status:report").expect("status:report button should be present");
-        assert!(ai_rect.width() > 0.0 && rpt_rect.width() > 0.0);
+        let msg_rect = solidcraft_ui_registry::rect_of("status:messages").expect("status:messages button should be present");
+        assert!(ai_rect.width() > 0.0 && rpt_rect.width() > 0.0 && msg_rect.width() > 0.0);
 
         let was_open = h.app.agent_chat.open;
         h.step(&serde_json::json!({"click":{"handle":"status:ai"}})).unwrap();
@@ -1270,6 +1302,10 @@ mod tests {
 
         h.step(&serde_json::json!({"click":{"handle":"status:report"}})).unwrap();
         assert!(h.app.issue_report.draft.is_some(), "clicking status:report opens issue report draft");
+
+        let was_msg = h.app.messages.open;
+        h.step(&serde_json::json!({"click":{"handle":"status:messages"}})).unwrap();
+        assert_ne!(h.app.messages.open, was_msg, "clicking status:messages toggles messages.open");
     }
 
     #[test]
