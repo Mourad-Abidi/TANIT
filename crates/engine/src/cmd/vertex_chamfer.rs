@@ -17,7 +17,7 @@ pub static COMMANDS: &[CommandSpec] =
     &[CommandSpec::new("solid.vertex_chamfer", "Vertex Chamfer", crate::checked!("solid.vertex_chamfer", vertex_chamfer))
         .begins_edit()
         .at("SOLID", "MODIFY")
-        .icon("chamfer")
+        .icon("vcham")
         .contract(&CONTRACT)
         .output(output_schema_for::<FeatureResult>)
         .params(concat!(

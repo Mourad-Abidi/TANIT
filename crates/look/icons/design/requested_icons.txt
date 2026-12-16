@@ -4,6 +4,7 @@ agent_chat	false
 airfoil	false
 align	false
 ambient_occlusion	false
+animation	false
 app_logo	false
 appearance	false
 arc3	false
@@ -48,6 +49,7 @@ c_smooth	false
 c_symmetry	false
 c_tangent	false
 c_vertical	false
+cad	false
 cam	false
 camera	false
 canvas	false
@@ -101,6 +103,7 @@ curvature_comb	false
 curvature_map	false
 cut	false
 cylinder	false
+data	false
 decal	false
 delete	false
 delete_face	false
@@ -112,6 +115,7 @@ dome	false
 duplicate	false
 dots	false
 draft	false
+drawing	false
 draft_analysis	false
 drawing_align_annotations	false
 drawing_align_views	false
@@ -237,6 +241,7 @@ mesh_import	false
 mesh_reduce	false
 min_radius	false
 mirror	false
+model	false
 motion_link	false
 move	false
 nav_settings	false
@@ -258,6 +263,7 @@ panel_reset_height	false
 params	false
 paste	false
 path_flange	false
+pcb	false
 pattern_center	false
 pattern_circ	false
 pattern_flip	false
@@ -323,6 +329,7 @@ reddit	false
 redo	false
 refold	false
 rename	false
+render	false
 reopen	false
 render_image	false
 render_pick_up	false
@@ -361,6 +368,7 @@ sheet_rules	false
 sheet_tab	false
 shell	false
 shield	false
+sim	false
 silhouette	false
 sketch	false
 sketch3d	false
@@ -441,6 +449,8 @@ undo	false
 unfold	false
 unisolate	false
 update	false
+vc	false
+vcham	false
 warning	false
 web	false
 wedge	false
