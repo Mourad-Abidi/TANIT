@@ -127,9 +127,6 @@ macro_rules! layout_preferences {
             library_subfolder: String = String::new(), PAGE_LAYOUT;
             /// Preview panel placement and reflow while dragging. Off shows the drop outline.
             live_panel_drag_preview: bool = true, PAGE_LAYOUT;
-            /// Ordered view controls and their appearance.
-            #[serde(default)]
-            navigation_bar: crate::navigation_bar::NavigationBar = Default::default(), PAGE_LAYOUT;
             /// The operations under way, with their progress and Cancel, in a panel in the view's
             /// bottom-right corner. Off: a "Computing" notice and the agent's chip, as before.
             operations_panel: bool = true, PAGE_LAYOUT;

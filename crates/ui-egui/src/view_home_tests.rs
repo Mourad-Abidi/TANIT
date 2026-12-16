@@ -268,22 +268,22 @@ fn drag_to_zoom_shortcut_stops_on_key_release_without_editing_the_sketch() {
 fn navigation_bar_visibility_defaults_and_round_trips() {
     let mut h = Harness::new();
     moved_block(&mut h);
-    assert!(h.app.ui.show_navigation_bar);
-    assert!(crate::scenario::rect_of("nav:outer").is_some());
-    h.call("engine.execute", json!({"command":"view.navigation_bar","params":{"visible":false}}));
     assert!(!h.app.ui.show_navigation_bar);
-    assert!(!h.app.viewport.layout.as_ref().unwrap().navigation.is_positive());
     assert!(crate::scenario::rect_of("nav:outer").is_none());
+    h.call("engine.execute", json!({"command":"view.navigation_bar","params":{"visible":true}}));
+    assert!(h.app.ui.show_navigation_bar);
+    assert!(h.app.viewport.layout.as_ref().unwrap().navigation.is_positive());
+    assert!(crate::scenario::rect_of("nav:outer").is_some());
     let mut restored = crate::SolveApp::new(Default::default(), Default::default());
     restored.load_prefs(&h.app.prefs());
-    assert!(!restored.ui.show_navigation_bar);
+    assert!(restored.ui.show_navigation_bar);
     let mut old = crate::SolveApp::new(Default::default(), Default::default());
     old.load_prefs("{\"grid\":false}");
-    assert!(old.ui.show_navigation_bar);
+    assert!(!old.ui.show_navigation_bar);
     h.app.start("view.navigation_bar");
     h.settle();
-    assert!(h.app.ui.show_navigation_bar);
-    assert!(crate::scenario::rect_of("nav:outer").is_some());
+    assert!(!h.app.ui.show_navigation_bar);
+    assert!(crate::scenario::rect_of("nav:outer").is_none());
 }
 
 #[test]

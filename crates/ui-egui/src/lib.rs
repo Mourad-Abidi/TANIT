@@ -683,7 +683,7 @@ impl Default for UiState {
             show_browser: true,
             show_timeline: true,
             show_grid: true,
-            show_navigation_bar: true,
+            show_navigation_bar: false,
             perspective: false,
             auto_ortho_faces: false,
             view_angles_lock_yaw: false,

@@ -900,7 +900,7 @@ mod tests {
             match action {
                 "customise" => {
                     assert!(h.app.prefs_window.shell.open);
-                    assert_eq!(h.app.prefs_window.shell.section, crate::prefs::PAGE_LAYOUT);
+                    assert_eq!(h.app.prefs_window.shell.section, crate::prefs::PAGE_STATUS_BAR);
                     assert!(crate::scenario::rect_of("prefs:navbar:preview").is_some());
                 }
                 "hide" => assert!(!h.app.ui.show_navigation_bar),

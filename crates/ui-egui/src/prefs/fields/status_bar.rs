@@ -26,6 +26,9 @@ macro_rules! status_bar_preferences {
             grid_major_lines: usize = 5, PAGE_STATUS_BAR;
             /// Grid style ("Plain", "Grid", "Blueprint", "Dots", "Isometric", "Paper", "Studio", "Sky").
             grid_style: String = "Grid".into(), PAGE_STATUS_BAR;
+            /// Ordered view controls and their appearance.
+            #[serde(default)]
+            navigation_bar: crate::navigation_bar::NavigationBar = Default::default(), PAGE_STATUS_BAR;
             /// Show or hide the status bar.
             status_bar: bool = true, PAGE_STATUS_BAR;
             /// Show or hide AI and Report buttons in the status bar.

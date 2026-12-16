@@ -282,6 +282,7 @@ pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {
             ui_kit::checkbox(ui, "Show workspace info, units and navigation", &mut app.preferences.status_bar_info);
             ui_kit::checkbox(ui, "Show viewport tools and pick modes", &mut app.preferences.status_bar_tools);
         });
+        super::navbar::show(app, ui);
     });
 }
 
@@ -829,7 +830,6 @@ pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ],
             );
         });
-        super::navbar::show(app, ui);
     });
 }
 

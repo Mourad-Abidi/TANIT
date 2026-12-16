@@ -883,7 +883,7 @@ const WINDOW_PAGES: &[prefs_window::Page<SolveApp>] = &[
 const PAGE_ALIASES: &[(&str, usize)] = &[
     ("AI", PAGE_ASSISTANT),
     ("Interface", PAGE_APPEARANCE),
-    ("Interface/navigation bar", PAGE_LAYOUT),
+    ("Interface/navigation bar", PAGE_STATUS_BAR),
     ("Keyboard Shortcuts", PAGE_SHORTCUTS),
     ("Selection", PAGE_SKETCH),
     ("Sketch & selection", PAGE_SKETCH),
@@ -2524,9 +2524,11 @@ fn defaults(app: &mut SolveApp, page: usize) {
             app.prefs_window.follow.launch = None;
             app.ui.dark = true;
         }
+        PAGE_STATUS_BAR => {
+            app.ui.show_navigation_bar = false;
+        }
         PAGE_LAYOUT => {
             app.ui.layout = app.preferences.layout;
-            app.ui.show_navigation_bar = true;
         }
         PAGE_ASSISTANT => app.ui.agent_cursor = Default::default(),
         PAGE_TOOLS => app.ui.tool_cursor = false,
@@ -8822,7 +8824,7 @@ mod tests {
             app.ui.dark = false;
             app.prefs_window.follow.launch = Some("theme.json".into());
             app.ui.layout = crate::ui_kit::LayoutMode::Docked;
-            app.ui.show_navigation_bar = false;
+            app.ui.show_navigation_bar = true;
             app.ui.tool_cursor = true;
             app.ui.visual_style = 2;
             app.ui.show_grid = false;
@@ -8837,7 +8839,7 @@ mod tests {
             assert_eq!(app.ui.dark, page == PAGE_APPEARANCE);
             assert_eq!(app.prefs_window.follow.launch.is_none(), page == PAGE_APPEARANCE);
             assert_eq!(app.ui.layout == crate::ui_kit::LayoutMode::Floating, page == PAGE_LAYOUT);
-            assert_eq!(app.ui.show_navigation_bar, page == PAGE_LAYOUT);
+            assert_eq!(app.ui.show_navigation_bar, page != PAGE_STATUS_BAR);
             assert_eq!(app.ui.tool_cursor, page != PAGE_TOOLS);
             assert_eq!(app.ui.visual_style, if page == PAGE_GRAPHICS { 0 } else { 2 });
             assert_eq!(app.ui.show_grid, page == PAGE_GRAPHICS);

@@ -856,7 +856,6 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         page.fitted_on = None;
         ui.ctx().request_repaint();
     }
-    crate::navigation_bar_view::show(app, ui, canvas);
     let encode = solidcraft_engine::doc::ids::encode;
     let paper_mm = at.visible(canvas);
     app.drawing_workspace.page.shown = Some(json!({
