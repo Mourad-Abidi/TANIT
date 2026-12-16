@@ -20,16 +20,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Determine Version
+      - name: Determine Version & Commit Tag
         id: ver
         shell: bash
         run: |
           set -euo pipefail
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           VERSION="$(awk '/^\[workspace.package\]/ { in_pkg=1; next } in_pkg && $1=="version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
           if [ -z "$VERSION" ]; then VERSION="0.63.0"; fi
+          TARGET_TAG="release-${SHORT_SHA}"
+
           echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
-          echo "Resolved Version: $VERSION, Tag: v$VERSION"
+          echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+          echo "tag=$TARGET_TAG" >> $GITHUB_OUTPUT
+          echo "Resolved Version: $VERSION, Short SHA: $SHORT_SHA, Tag: $TARGET_TAG"
 
       - name: Install System Dependencies & Pinned AppImage Tools
         run: |
@@ -43,8 +47,6 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
@@ -60,27 +62,41 @@ jobs:
           cd dist/release
           V="${{ steps.ver.outputs.version }}"
 
-          for f in solidcraft-$V-linux-x86_64.AppImage solidcraft-$V-linux-x86_64.AppImage.zsync; do
+          FOUND_APPIMAGE=""
+          for f in *.AppImage; do
             if [ -f "$f" ]; then
-              ext="${f#solidcraft-$V-linux-x86_64.}"
-              cp "$f" "TANIT-$V-linux-x86_64.$ext"
+              FOUND_APPIMAGE="$f"
+              cp "$f" "TANIT-$V-linux-x86_64.AppImage"
+              cp "$f" "TANIT-linux-x86_64.AppImage"
+              break
             fi
           done
 
-          if [ ! -f "TANIT-$V-linux-x86_64.AppImage" ]; then
-            echo "::error::AppImage not found in dist/release!"
+          if [ -z "$FOUND_APPIMAGE" ]; then
+            echo "::error::No AppImage binary found in dist/release!"
+            ls -la .
             exit 1
           fi
 
+          for f in *.AppImage.zsync; do
+            if [ -f "$f" ]; then
+              cp "$f" "TANIT-$V-linux-x86_64.AppImage.zsync"
+              cp "$f" "TANIT-linux-x86_64.AppImage.zsync"
+              break
+            fi
+          done
+
+          echo "Found AppImage artifact: $FOUND_APPIMAGE"
           file "TANIT-$V-linux-x86_64.AppImage" | grep -E "ELF|executable"
 
-          sha256sum TANIT-$V-linux-x86_64.AppImage* > SHA256SUMS.txt
+          sha256sum TANIT-*.AppImage* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Tag and Publish GitHub Release
+      - name: Create & Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
+          name: TANIT Release ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.short_sha }})
           files: |
             dist/release/TANIT-*.AppImage
             dist/release/TANIT-*.AppImage.zsync
