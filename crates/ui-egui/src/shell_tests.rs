@@ -1805,7 +1805,7 @@ fn status_bar_spans_the_window_below_history_in_both_layouts_and_is_covered() {
         let bar = rect_of("status:bar").unwrap();
         assert_eq!(h.app.shell.status_bar, Some(bar));
         assert_eq!((bar.left(), bar.right(), bar.bottom()), (0.0, 1400.0, 900.0), "{mode:?}: full width at the window's bottom: {bar:?}");
-        assert_eq!(bar.height(), crate::status_bar::HEIGHT);
+        assert_eq!(bar.height(), crate::status_bar::HEIGHT * 0.75);
         let viewport = h.app.viewport.rect.unwrap();
         assert_eq!(viewport, viewport_without, "{mode:?}: the bar preserves the full render domain");
         let history = h.app.shell.history.unwrap();

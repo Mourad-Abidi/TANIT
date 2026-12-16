@@ -1746,7 +1746,10 @@ impl crate::SolveApp {
     pub(crate) fn prepare_workspace_panels(&mut self, ui: &egui::Ui, render_domain: egui::Rect, visible: bool) -> bool {
         let mut placement = render_domain;
         let status_bar = if crate::status_bar::shown(self) {
-            let height = crate::status_bar::HEIGHT.min(placement.height().max(0.0));
+            let z = ui.ctx().zoom_factor();
+            let scale = z.min(0.75);
+            let sb_scale = scale / z;
+            let height = (crate::status_bar::HEIGHT * sb_scale).min(placement.height().max(0.0));
             let bar = egui::Rect::from_min_max(egui::pos2(placement.left(), placement.bottom() - height), placement.max);
             placement.max.y = bar.top();
             Some(bar)

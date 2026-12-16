@@ -213,17 +213,20 @@ fn show_collapsed(app: &mut SolveApp, ui: &mut egui::Ui) {
 fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
     let screen = ui.available_rect_before_wrap();
-    let bar_rect = Rect::from_min_max(pos2(screen.left(), screen.bottom() - HEIGHT), pos2(screen.right(), screen.bottom()));
+    let z = ui.ctx().zoom_factor();
+    let scale = z.min(0.75);
+    let s = scale / z;
+    let height = HEIGHT * scale;
+    let bar_rect = Rect::from_min_max(pos2(screen.left(), screen.bottom() - height), pos2(screen.right(), screen.bottom()));
 
     // Paint bar background & top border
     ui.painter().rect_filled(bar_rect, 0.0, t.toolbar);
     ui.painter().hline(bar_rect.x_range(), bar_rect.top() + 0.5, Stroke::new(1.0, t.border));
 
-    let zoom = ui.ctx().zoom_factor();
     let width = bar_rect.width();
-    let padding = if width <= 900.0 * zoom { 10.0 } else { 16.0 };
-    let hide_left_and_info = width <= 900.0 * zoom;
-    let hide_labels = width <= 600.0 * zoom;
+    let padding = (if width <= 900.0 * z { 10.0 } else { 16.0 }) * s;
+    let hide_left_and_info = width <= 900.0 * z;
+    let hide_labels = width <= 600.0 * z;
 
     // Record frame duration for GPU pressure/meter
     crate::status_sampler::record_frame_duration(Duration::from_secs_f32(ui.input(|i| i.stable_dt)));
@@ -379,7 +382,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let centre_right = centre_left + group_width;
 
     let left_bound = if !hide_left_and_info { x_text + 12.0 } else { bar_rect.left() + padding };
-    let right_bound = bar_rect.right() - padding - 250.0 * zoom;
+    let right_bound = bar_rect.right() - padding - 250.0 * z;
     let hide_centre = is_data_mode || !app.preferences.status_bar_tools || centre_left < left_bound || centre_right > right_bound;
 
     // 2. CENTRE COLUMN: Selection pick modes + divider + Sketch geometry + divider + Pick filters + divider + Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
