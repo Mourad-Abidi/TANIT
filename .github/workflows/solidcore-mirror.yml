@@ -1,7 +1,7 @@
-name: Solidcore Mirror
-on: [push]
+name: Solidcore Mirror (Disabled)
+on: []
 jobs:
-  mirror:
+  disabled:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - run: echo "Disabled"

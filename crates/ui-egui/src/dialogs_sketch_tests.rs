@@ -524,7 +524,8 @@ fn project_dialog_takes_a_construction_point() {
     let state = crate::open_meshing::session_world(&h.app.session);
     let sketch = &state.sketch(sketch).unwrap().sketch;
     assert_eq!(sketch.links.len(), 1);
-    assert_eq!(sketch.links[0].source, solidcraft_engine::sketch::LinkSource::ConstructionPoint { name: "Point1".into() });
+    let point_id = h.app.session.doc.find_feature("Point1").unwrap().id;
+    assert_eq!(sketch.links[0].source, solidcraft_engine::sketch::LinkSource::ConstructionPoint { feature: point_id });
     assert_eq!(sketch.link_points(&sketch.links[0].id).len(), 1);
 }
 

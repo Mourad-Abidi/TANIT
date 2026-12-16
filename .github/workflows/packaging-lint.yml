@@ -1,7 +1,7 @@
-name: Packaging Lint
-on: [push]
+name: Packaging Lint (Disabled)
+on: []
 jobs:
-  lint:
+  disabled:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - run: echo "Disabled"

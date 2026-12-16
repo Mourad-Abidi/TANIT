@@ -374,7 +374,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
     // Determine if centre column should be hidden to avoid overlapping
     let centre_x = px(bar_rect.center());
-    let group_width = (5 * 24 + 4 * 2) as f32 + 13.0 + 24.0 + 13.0 + 24.0 + 13.0 + (4 * 24 + 3 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32 + 13.0 + (9 * 24 + 8 * 2) as f32;
+    let group_width = (5 * 24 + 4 * 2) as f32 + 13.0 + 24.0 + 13.0 + 24.0 + 13.0 + (4 * 24 + 3 * 2) as f32 + 13.0 + (3 * 24 + 2 * 2) as f32 + 13.0 + (2 * 24 + 1 * 2) as f32 + 13.0 + (9 * 24 + 8 * 2) as f32;
     let centre_left = centre_x - group_width / 2.0;
     let centre_right = centre_left + group_width;
 
@@ -502,6 +502,42 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
 
         // Divider 5: 1px left border, margin-left 6, padding-left 8
+        x_cursor += 4.0;
+        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
+        x_cursor += 8.0;
+
+        // Spin & Isolate buttons
+        let spin_active = app.viewport.spin;
+        let spin_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+        let spin_resp = show_status_icon_button(ui, spin_rect, "status_btn_spin", "spin", spin_active, false, "Spin", &t);
+        solidcraft_ui_registry::publish_target("status:spin", spin_rect);
+        if spin_resp.clicked() {
+            let _ = app.run("view.spin", serde_json::json!({"on": !spin_active}));
+        }
+        x_cursor += 26.0;
+
+        let isolating = app.session.visibility.before_isolate.is_some();
+        let isolate_active = isolating;
+        let can_iso = app.session.all_bodies_selected()
+            || app.session.selection.iter().any(|item| match item {
+                solidcraft_engine::Sel::Occurrence { .. } | solidcraft_engine::Sel::Body { .. } => true,
+                solidcraft_engine::Sel::Face { body, .. } | solidcraft_engine::Sel::Edge { body, .. } | solidcraft_engine::Sel::Vertex { body, .. } => !body.is_empty(),
+                _ => false,
+            });
+        let isolate_enabled = can_iso || isolating;
+        let isolate_icon = if isolating { "unisolate" } else { "isolate" };
+        let isolate_tooltip = if isolating { "Exit Isolation" } else { "Isolate" };
+
+        let isolate_rect = Rect::from_min_size(pos2(x_cursor, py(bar_rect.center()) - 10.0), vec2(24.0, 20.0));
+        let isolate_resp = show_status_icon_button(ui, isolate_rect, "status_btn_isolate", isolate_icon, isolate_active, !isolate_enabled, isolate_tooltip, &t);
+        solidcraft_ui_registry::publish_target("status:isolate", isolate_rect);
+        if isolate_resp.clicked() && isolate_enabled {
+            let command = if isolating { "browser.unisolate" } else { "browser.isolate" };
+            let _ = app.run(command, serde_json::json!({}));
+        }
+        x_cursor += 26.0;
+
+        // Divider 6: 1px left border, margin-left 6, padding-left 8
         x_cursor += 4.0;
         ui.painter().vline(x_cursor, (bar_rect.top() + 6.0)..=(bar_rect.bottom() - 6.0), Stroke::new(1.0, t.border));
         x_cursor += 8.0;
@@ -923,7 +959,7 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let box_r = Rect::from_center_size(c, vec2(12.0, 12.0));
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
         }
-        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom"
+        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate" | "unisolate"
         | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components"
         | "select_sketch" | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
@@ -1234,6 +1270,21 @@ mod tests {
 
         h.step(&serde_json::json!({"click":{"handle":"status:report"}})).unwrap();
         assert!(h.app.issue_report.draft.is_some(), "clicking status:report opens issue report draft");
+    }
+
+    #[test]
+    fn status_bar_spin_and_isolate_buttons_test() {
+        let mut h = crate::scenario::Harness::new();
+        h.app.preferences.status_bar = true;
+        h.app.preferences.status_bar_collapsed = false;
+        h.frames(3);
+        let spin_rect = solidcraft_ui_registry::rect_of("status:spin").expect("status:spin button should be present");
+        let isolate_rect = solidcraft_ui_registry::rect_of("status:isolate").expect("status:isolate button should be present");
+        assert!(spin_rect.width() > 0.0 && isolate_rect.width() > 0.0);
+
+        let was_spin = h.app.viewport.spin;
+        h.step(&serde_json::json!({"click":{"handle":"status:spin"}})).unwrap();
+        assert_ne!(h.app.viewport.spin, was_spin, "clicking status:spin toggles viewport.spin");
     }
 
     #[test]
