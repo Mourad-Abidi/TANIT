@@ -27,7 +27,7 @@ Every page or canvas with a camera (viewport, Render preview, a flat pattern or 
 
 ## Icons
 
-Command icons are original SVG masters compiled by the look crate (`crates/look/src/icons.rs`). Read `assets/AGENTS.md`, `crates/look/icons/AGENTS.md` and `crates/look/icons/STYLE_GUIDE.md` first, add the ATTRIBUTION.md row, and run `cargo xtask icons` and `cargo xtask assets`. See `.agents/skills/solidcraft-ground-rules/SKILL.md`.
+Command icons are original SVG masters compiled by the look crate (`crates/look/src/icons.rs`). Read `assets/AGENTS.md`, `crates/look/icons/AGENTS.md` and `crates/look/icons/STYLE_GUIDE.md` first, add the ATTRIBUTION.md row, and run `cargo xtask icons` and `cargo xtask assets`. See `.agents/skills/tanit-ground-rules/SKILL.md`.
 
 ## Text
 

@@ -314,7 +314,6 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
                         app.preferences.cosmetic_threads = true;
                         app.preferences.show_selected_hidden_edges = true;
                         app.preferences.dark_parts_shading = true;
-                        let _ = app.run("view.graphics_preset", serde_json::json!({"preset": "quality"}));
                     }
                     "balanced_mode" => {
                         app.preferences.display_quality = "normal".to_string();
@@ -337,7 +336,6 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
                         app.preferences.cosmetic_threads = false;
                         app.preferences.show_selected_hidden_edges = false;
                         app.preferences.dark_parts_shading = false;
-                        let _ = app.run("view.graphics_preset", serde_json::json!({"preset": "performance"}));
                     }
                     _ => {}
                 }
