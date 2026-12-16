@@ -22,30 +22,30 @@ egui_extras = "0.37"
 egui_kittest = "0.37"
 
 # craft-libs workspace dependencies
-craft-update = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/update" }
-craft-pdf = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/pdf" }
-craft-stream-codecs = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/stream-codecs" }
-craft-cfb = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/cfb" }
-craft-offcrypto = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/offcrypto" }
-craft-ods = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/ods" }
-craft-opc = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/opc" }
-craft-csv = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/csv" }
-craft-math = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/math" }
-craft-gridcraft-format = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/gridcraft-format" }
-craft-xlsx = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/xlsx" }
-craft-xml = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/xml" }
-craft-xls = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/xls" }
-craft-drawingml = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/drawingml" }
-craft-mcp-server = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/mcp-server" }
-craft-control = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/control" }
-craft-automation = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/automation" }
-craft-ui = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/ui" }
-craft-behavior = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/behavior" }
-craft-host = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/host" }
-craft-keymap = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/keymap" }
-craft-print = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/print" }
-craft-theme = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/theme" }
-craft-window = { path = "/home/m/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/842aedc/crates/window" }
+craft-update = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-stream-codecs = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-offcrypto = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-ods = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-csv = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-math = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-gridcraft-format = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-xls = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-control = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-automation = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-host = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-print = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
+craft-window = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da" }
 
 # GridCraft workspace dependencies
 gridcraft-calc = { path = "crates/gridcraft-calc" }
