@@ -132,7 +132,7 @@ addEventListener("load",()=>setTimeout(end,Math.max(0,min-(performance.now()-t0)
 setTimeout(end,6000);el.onclick=end})();
 </script>
 <header><a class="logo" href="#top"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="24" r="11"/><polygon points="18,34 26,34 34,44 94,44 102,34 110,34 98,51 30,51"/><polygon points="64,57 24,112 104,112"/></svg>TANIT</a>
-<nav><a href="#preview">Preview</a><a href="#modules">Modules</a><a href="#cad">CAD</a><a href="#build">Build</a><a href="#community">Community</a><a href="#support">Donate</a></nav>
+<nav><a href="#preview">Preview</a><a href="#modules">Modules</a><a href="#cad">CAD</a><a href="#tickets">Tickets</a><a href="#metrics">Metrics</a><a href="#build">Build</a><a href="#community">Community</a><a href="#support">Donate</a></nav>
 <button class="btn" id="open-ticket-btn">Submit Ticket</button><button class="btn" id="theme"></button><a class="btn primary" href="#download">Download</a></header>
 <main id="top">
 <div class="hero"><div class="copy"><h1>One platform for every engineering discipline</h1>
@@ -147,6 +147,22 @@ setTimeout(end,6000);el.onclick=end})();
 <section id="modules"><h2>Six modules, one workspace</h2><p class="lead">One shell, consistent ribbons and panels, and light and dark themes. CAD is nearly complete, DATA is under way, and SIM, PCB, CAM and VC are planned.</p><div class="grid" id="mods"></div></section>
 <section id="cad"><h2>What the CAD module does</h2><p class="lead">95% built, on the SolidCraft foundation.</p><div class="grid" id="feats"></div></section>
 
+<section id="tickets"><h2>Submit Tickets & Issue Reporting</h2><p class="lead">Report bugs, propose features, ask questions or send feedback directly to TANIT's Supabase backend.</p>
+<div class="panel cta"><div><h2>Have feedback or found a bug?</h2><p>Submit a ticket with description, logs and optional file attachments. Reports are uploaded directly to TANIT's Supabase backend.</p></div><div class="row"><button class="btn primary" onclick="openTicketModal()">Open Ticket Form</button><a class="btn" href="https://github.com/Tanit-Engineering/TANIT/issues" target="_blank" rel="noopener">View GitHub Issues</a></div></div></section>
+
+<section id="metrics"><h2>Usage Statistics & Telemetry</h2><p class="lead">TANIT tracks minimal, anonymous usage statistics to guide development. No personal data or geometry is collected.</p>
+<div class="panel" style="padding:24px;display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+    <div><h3 style="font-size:18px;margin-bottom:4px">Client Web Telemetry</h3><p style="color:var(--dim)">Status: <span id="telemetry-status">Active</span> (Installation ID: <code id="telemetry-id">...</code>)</p></div>
+    <div class="row" style="gap:8px"><button class="btn primary" id="send-metrics-btn">Send Telemetry Now</button><button class="btn" id="delete-metrics-btn">Delete My Data</button></div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px">
+    <div class="panel" style="padding:14px"><small style="color:var(--dim)">Platform</small><b style="display:block;font-size:15px;margin-top:4px">Web / Browser WASM</b></div>
+    <div class="panel" style="padding:14px"><small style="color:var(--dim)">Backend Endpoint</small><b style="display:block;font-size:14px;margin-top:4px;word-break:break-all">Supabase REST API</b></div>
+    <div class="panel" style="padding:14px"><small style="color:var(--dim)">Storage Bucket</small><b style="display:block;font-size:15px;margin-top:4px">TANIT_report</b></div>
+  </div>
+</div></section>
+
 <section id="build"><h2>Build from source</h2><p class="lead">Clone the repository, then follow the building guide for your toolchain and platform.</p>
 <pre class="panel"><code>git clone https://github.com/Tanit-Engineering/TANIT.git
 cd TANIT
@@ -158,11 +174,11 @@ cargo run -p tanit</code></pre>
 <div class="panel"><h3>Social media</h3><p>Follow releases and development updates.</p><div class="row" id="social"></div></div></div>
 <div class="telemetry-bar">
   <div>
-    <b>Anonymous Usage Statistics:</b> <span id="telemetry-status">Active (ID: <code id="telemetry-id">...</code>)</span>
+    <b>Anonymous Usage Statistics:</b> <span id="telemetry-status-bar">Active (ID: <code id="telemetry-id-bar">...</code>)</span>
   </div>
   <div class="row" style="gap:8px">
-    <button class="btn" id="send-metrics-btn">Send Telemetry Now</button>
-    <button class="btn" id="delete-metrics-btn">Delete My Data</button>
+    <button class="btn" id="send-metrics-btn-bar">Send Telemetry Now</button>
+    <button class="btn" id="delete-metrics-btn-bar">Delete My Data</button>
   </div>
 </div>
 </section>
@@ -179,7 +195,7 @@ cargo run -p tanit</code></pre>
 <details class="panel"><summary>How can I help?</summary><p>Send code through the <a href="https://github.com/Tanit-Engineering/TANIT/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">contributing guide</a>, report bugs on <a href="https://github.com/Tanit-Engineering/TANIT/issues" target="_blank" rel="noopener">GitHub</a>, or share designs and feedback on <a href="https://discord.com/invite/SftzqYE4c" target="_blank" rel="noopener">Discord</a> and <a href="https://www.reddit.com/r/TANIT_Engineering/" target="_blank" rel="noopener">Reddit</a>.</p></details></section>
 </main>
 <footer><div class="cols"><div><b class="brand"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="24" r="11"/><polygon points="18,34 26,34 34,44 94,44 102,34 110,34 98,51 30,51"/><polygon points="64,57 24,112 104,112"/></svg>TANIT</b>The unified engineering suite<div class="soc" id="fsoc"></div></div>
-<div><b>Product</b><a href="#download">Download</a><a href="#modules">Modules</a><a href="#build">Build from source</a></div>
+<div><b>Product</b><a href="#download">Download</a><a href="#modules">Modules</a><a href="#tickets">Tickets</a><a href="#metrics">Metrics</a><a href="#build">Build from source</a></div>
 <div><b>Community</b><a href="https://github.com/Tanit-Engineering/TANIT" target="_blank" rel="noopener">GitHub</a><a href="javascript:void(0)" onclick="openTicketModal()">Submit Ticket</a><a href="#community">Discord and social</a></div>
 <div><b>Project</b><a href="#support">Donate</a><a href="https://github.com/Tanit-Engineering/TANIT/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute</a><a href="https://github.com/Tanit-Engineering/TANIT/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a></div></div>TANIT is an independent project, not affiliated with or endorsed by Autodesk, Dassault Systèmes, PTC, Siemens, Microsoft or other engineering software vendors. Components keep their own licences; see the notices in the repository.</footer>
 
@@ -416,11 +432,17 @@ function getWebInstallId() {
 }
 
 const wId = getWebInstallId();
-if ($("telemetry-id")) $("telemetry-id").textContent = wId.slice(0, 8) + "...";
+const updateIdLabels = (id) => {
+  if ($("telemetry-id")) $("telemetry-id").textContent = id.slice(0, 8) + "...";
+  if ($("telemetry-id-bar")) $("telemetry-id-bar").textContent = id.slice(0, 8) + "...";
+};
+updateIdLabels(wId);
 
 async function sendWebMetrics() {
   const id = getWebInstallId();
   const today = new Date().toISOString().slice(0, 10);
+  const activeMin = Math.max(1, Math.round(performance.now() / 60000));
+  if ($("metrics-active-time")) $("metrics-active-time").textContent = `${activeMin} min`;
   const payload = {
     install_id: id,
     day: today,
@@ -428,7 +450,7 @@ async function sendWebMetrics() {
     os: "web",
     arch: "wasm32",
     platform: "web",
-    active_minutes: Math.max(1, Math.round(performance.now() / 60000)),
+    active_minutes: activeMin,
     operations: {},
     tools: {},
     failed: {},
@@ -446,14 +468,19 @@ async function sendWebMetrics() {
       },
       body: JSON.stringify(payload)
     });
-    if (res.ok && $("telemetry-status")) {
-      $("telemetry-status").innerHTML = `<span style="color:var(--accent)">Sent for today (ID: ${id.slice(0,8)}...)</span>`;
+    if (res.ok) {
+      const statusHtml = `<span style="color:var(--accent)">Sent for today (ID: ${id.slice(0,8)}...)</span>`;
+      if ($("telemetry-status")) $("telemetry-status").innerHTML = statusHtml;
+      if ($("telemetry-status-bar")) $("telemetry-status-bar").innerHTML = statusHtml;
     }
   } catch(e) {}
 }
 
-if ($("send-metrics-btn")) $("send-metrics-btn").onclick = sendWebMetrics;
-if ($("delete-metrics-btn")) $("delete-metrics-btn").onclick = async () => {
+const bindMetricsBtn = (btnId, fn) => { if ($(btnId)) $(btnId).onclick = fn; };
+bindMetricsBtn("send-metrics-btn", sendWebMetrics);
+bindMetricsBtn("send-metrics-btn-bar", sendWebMetrics);
+
+const deleteWebMetrics = async () => {
   const id = getWebInstallId();
   try {
     const res = await fetch(`${SB_URL}/rest/v1/usage_statistics?install_id=eq.${id}`, {
@@ -466,12 +493,15 @@ if ($("delete-metrics-btn")) $("delete-metrics-btn").onclick = async () => {
     if (res.ok) {
       localStorage.removeItem("tanit_web_install_id");
       if ($("telemetry-status")) $("telemetry-status").textContent = "Deleted";
+      if ($("telemetry-status-bar")) $("telemetry-status-bar").textContent = "Deleted";
       alert("Your telemetry data has been deleted from Supabase.");
     }
   } catch(e) {
     alert("Could not delete telemetry data: " + e.message);
   }
 };
+bindMetricsBtn("delete-metrics-btn", deleteWebMetrics);
+bindMetricsBtn("delete-metrics-btn-bar", deleteWebMetrics);
 
 setTimeout(sendWebMetrics, 5000);
 </script></body></html>
