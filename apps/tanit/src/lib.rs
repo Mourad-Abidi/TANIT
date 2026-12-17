@@ -1,4 +1,4 @@
-//! SolidCraft desktop app.
+//! TANIT desktop app.
 //!
 //! Usage: `solidcraft [--control <port>] [--sample] [--crash-log] [--safe-mode] [--read-only] [design.sc | part.step]`
 //!
@@ -648,7 +648,7 @@ impl eframe::App for App {
         self.unkept = solidcraft_ui_egui::recovery_ui::close(&mut self.solve);
         for design in &self.unkept {
             log::error!("recovery: unsaved changes not kept: {design}");
-            solidcraft_engine::note!("SolidCraft: unsaved changes not kept for recovery: {design}");
+            solidcraft_engine::note!("TANIT: unsaved changes not kept for recovery: {design}");
         }
         // A GPU path tracer setup still running did not stop the app (#9236), and a GPU path
         // render ends before the GPU is torn down (#26384).
@@ -842,7 +842,7 @@ impl App {
         if self.up && self.recovery.available() {
             let software = self.recovery.lost();
             log::error!("graphics: the device was lost ({reason}); making a new one (loss {} this session)", self.recovery.losses);
-            solidcraft_engine::note!("SolidCraft graphics: the device was lost ({reason}); making a new one, software {software}");
+            solidcraft_engine::note!("TANIT graphics: the device was lost ({reason}); making a new one, software {software}");
             // No crash: the session goes on and nothing closed. The loss is still kept, as a report
             // of its own kind (`device_lost_recovered`, with the renderer), so it can be counted.
             solidcraft_engine::crash::device_lost_recovered(&reason);
@@ -862,7 +862,7 @@ impl App {
             return;
         }
         log::error!("graphics: the device was lost ({reason}); closing to start again");
-        solidcraft_engine::note!("SolidCraft graphics: the device was lost ({reason}); starting again");
+        solidcraft_engine::note!("TANIT graphics: the device was lost ({reason}); starting again");
         // A report the next start offers, as it does a crash's, with this run's renderer and log
         // (before the step below, which would read as a startup step in it).
         solidcraft_engine::crash::device_lost(&reason);
@@ -886,7 +886,7 @@ impl App {
     pub(crate) fn device_recreated(&mut self, render_state: Option<&eframe::egui_wgpu::RenderState>) {
         let Some(rs) = render_state else {
             log::error!("graphics: no new device could be made; closing to start again");
-            solidcraft_engine::note!("SolidCraft graphics: no new device could be made; starting again");
+            solidcraft_engine::note!("TANIT graphics: no new device could be made; starting again");
             if let Some(lost) = self.recovery.lost.take() {
                 lost.lost.mark("no new device could be made");
                 self.gpu = Some(lost);
@@ -1380,11 +1380,11 @@ fn services(cc: &eframe::CreationContext<'_>, native_window: Option<&winit::wind
         browser_files: None,
         agent_http: Some(std::sync::Arc::new(agent_http)),
         agent_http_stream: Some(std::sync::Arc::new(agent_http_stream)),
-        secrets: Some(std::sync::Arc::new(Keychain("SolidCraft agent chat"))),
+        secrets: Some(std::sync::Arc::new(Keychain("TANIT agent chat"))),
         tickets_http: Some(std::sync::Arc::new(tickets_http)),
         #[cfg(feature = "usage-stats")]
         usage_http: Some(std::sync::Arc::new(usage_http)),
-        ticket_secrets: Some(std::sync::Arc::new(Keychain("SolidCraft tickets"))),
+        ticket_secrets: Some(std::sync::Arc::new(Keychain("TANIT tickets"))),
         show_in_folder: Some(Box::new(|path| {
             let folder = std::path::Path::new(path).parent().unwrap_or_else(|| std::path::Path::new("."));
             let mut command = std::process::Command::new(if cfg!(target_os = "windows") {
@@ -1560,8 +1560,8 @@ fn easyprint_upload(name: &str, bytes: Vec<u8>, done: std::sync::mpsc::Sender<Re
     }
 }
 
-/// Secrets in the system keychain: API keys (service "SolidCraft agent chat", one entry per
-/// agent) and the ticket server's sign-in (service "SolidCraft tickets").
+/// Secrets in the system keychain: API keys (service "TANIT agent chat", one entry per
+/// agent) and the ticket server's sign-in (service "TANIT tickets").
 struct Keychain(&'static str);
 
 impl Keychain {
@@ -1647,7 +1647,7 @@ fn tickets_call(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Res
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(r.timeout_s.clamp(1, 3600))))
         .timeout_connect(Some(Duration::from_secs(10)))
-        .user_agent(concat!("SolidCraft/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("TANIT/", env!("CARGO_PKG_VERSION")))
         .max_redirects(0)
         .build()
         .into();
@@ -1975,7 +1975,7 @@ pub fn run() -> eframe::Result {
     // `--theme-file PATH`: follow that theme file for this run without saving it (#7573).
     let mut theme_file: Option<String> = None;
     let mut max_file_size = None;
-    // `--new-instance`: open this launch as its own app even when SolidCraft already runs.
+    // `--new-instance`: open this launch as its own app even when TANIT already runs.
     let mut new_instance = false;
     // `--read-only`: the files named open read-only (Save asks for a new file), here or in the
     // window they are handed to.
@@ -1983,7 +1983,7 @@ pub fn run() -> eframe::Result {
     // An option that shapes the window this launch opens (`--theme-file`, `--view`, ...): such a
     // launch is not a bare launcher click, so it never asks a running window to come forward.
     let mut per_run = false;
-    // `--open-url solidcraft://workshop/…`: a Workshop page's Open in SolidCraft link, which the
+    // `--open-url solidcraft://workshop/…`: a Workshop page's Open in TANIT link, which the
     // system hands over (docs/workshop-links.md). Looked up and asked about in the window.
     // The link is the one argument read then: whatever else the command line holds (text a
     // crafted link may have split into more arguments) is ignored, never taken as options or files.
@@ -2067,7 +2067,7 @@ pub fn run() -> eframe::Result {
     if restart.is_some() {
         links.clear();
     }
-    // Files given while SolidCraft already runs open in that window, and this launch ends (#18055).
+    // Files given while TANIT already runs open in that window, and this launch ends (#18055).
     // A launch with neither a file nor a link, which is what a taskbar or dock icon runs, asks the
     // running window to come forward and ends the same way (#25693). Not with a control port, the
     // sample or safe mode, which want a window of their own; no answer within a moment starts
@@ -2123,7 +2123,7 @@ pub fn run() -> eframe::Result {
             log::warn!("policy: LogFolder {} can't be written; the log stays in the data folder", folder.display());
         }
     }
-    log::info!("SolidCraft {} ({}) started", solidcraft_ui_egui::help::VERSION, solidcraft_ui_egui::help::commit());
+    log::info!("TANIT {} ({}) started", solidcraft_ui_egui::help::VERSION, solidcraft_ui_egui::help::commit());
     if let Some(why) = ignored_command_line {
         log::warn!("startup: {why}; the command line is ignored");
     }
@@ -2131,7 +2131,7 @@ pub fn run() -> eframe::Result {
     if let Some(value) = max_file_size {
         let applied = startup::max_file_size(value.as_deref()).and_then(|bytes| solidcraft_engine::io::limits::set_override(Some(bytes)));
         if let Err(error) = applied {
-            solidcraft_engine::note!("SolidCraft: {error}");
+            solidcraft_engine::note!("TANIT: {error}");
             return Err(eframe::Error::AppCreation(std::io::Error::other(error).into()));
         }
     }
@@ -2223,7 +2223,7 @@ pub fn run() -> eframe::Result {
         None => safe_mode.then_some(startup::SafeGraphicsReason::Asked),
     };
     if let Some(reason) = safe_graphics {
-        solidcraft_engine::note!("SolidCraft graphics: safe graphics mode ({reason:?})");
+        solidcraft_engine::note!("TANIT graphics: safe graphics mode ({reason:?})");
     }
     let safe = safe_graphics.is_some();
     if safe_mode {
@@ -2232,7 +2232,7 @@ pub fn run() -> eframe::Result {
     let fallback_note = std::env::var(startup::FALLBACK_NOTE_ENV).ok().map(|s| s.chars().take(4096).collect::<String>()).or(backend_note);
     if let Some(note) = &fallback_note {
         log::warn!("{note}");
-        solidcraft_engine::note!("SolidCraft: {note}");
+        solidcraft_engine::note!("TANIT: {note}");
         notes.push(note.clone());
     }
     let saved_samples = if safe_mode { None } else { msaa() };
@@ -2257,7 +2257,7 @@ pub fn run() -> eframe::Result {
         let choice = gpu_probe::run_for_launch(settings.as_deref(), backend_launch.backend.as_deref(), adapter.as_deref(), &build, previous_failed);
         mark("graphics start-up test");
         if !choice.waited.is_zero() {
-            solidcraft_engine::note!("SolidCraft graphics: start-up test took {:.0} ms", choice.waited.as_secs_f64() * 1000.0);
+            solidcraft_engine::note!("TANIT graphics: start-up test took {:.0} ms", choice.waited.as_secs_f64() * 1000.0);
         }
         choice
     };
@@ -2265,7 +2265,7 @@ pub fn run() -> eframe::Result {
     if probe.software {
         let why = probe.why.as_deref().unwrap_or_default();
         log::warn!("graphics: the start-up test failed ({why}); using the software renderer");
-        solidcraft_engine::note!("SolidCraft graphics: start-up test failed ({why}); using the software renderer");
+        solidcraft_engine::note!("TANIT graphics: start-up test failed ({why}); using the software renderer");
         cpu_renderer = true;
         // A newly chosen API that failed the test goes back to the one before; it is not
         // confirmed by a launch that ran on the software renderer.
@@ -2390,7 +2390,7 @@ pub fn run() -> eframe::Result {
             settings.as_ref().map(|d| d.join("app.ron"))
         },
         persist_window: !safe_mode,
-        // SolidCraft finds a missing character in the installed fonts itself
+        // TANIT finds a missing character in the installed fonts itself
         // (`fonts::add_system_font_fallback`), so eframe's stand-in, which only logs, stays out.
         system_font_fallback: false,
         wgpu_options,
@@ -2492,7 +2492,7 @@ pub fn run() -> eframe::Result {
         let custom_titlebar = custom_titlebar && !opengl_window;
         if switch_to_system {
             cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
-            solidcraft_engine::note!("SolidCraft window: OpenGL adapter; using the system title bar");
+            solidcraft_engine::note!("TANIT window: OpenGL adapter; using the system title bar");
         }
         app.custom_titlebar = custom_titlebar;
         #[cfg(target_os = "windows")]
@@ -2500,23 +2500,23 @@ pub fn run() -> eframe::Result {
             // Windows: the taskbar button shows the mark even when slow first frames keep the
             // taskbar waiting for the window's icon.
             if !native_frame::set_class_icon(creation_window) {
-                solidcraft_engine::note!("SolidCraft window: no class icon; the taskbar may show a generic one");
+                solidcraft_engine::note!("TANIT window: no class icon; the taskbar may show a generic one");
             }
-            // Every window that draws SolidCraft's title bar hands it to Windows: the main
+            // Every window that draws TANIT's title bar hands it to Windows: the main
             // window here, a pop-out when it first draws its bar (#13996).
             native_frame::register(&cc.egui_ctx);
             // The OS hit test offers the resize border, at the window's DPI, from the first
             // message (#1381).
             app.native_resize_border = custom_titlebar && native_frame::install(creation_window);
             if custom_titlebar && !app.native_resize_border {
-                solidcraft_engine::note!("SolidCraft window: no native resize border; egui edge zones instead");
+                solidcraft_engine::note!("TANIT window: no native resize border; egui edge zones instead");
             }
         }
         // macOS: AppKit must not move the window from a press on a tab or a bar button. On our
         // own runner the `CreationContext` has no window, so this takes the runner's (#13005).
         #[cfg(target_os = "macos")]
         if !native_titlebar_macos::install(creation_window) {
-            solidcraft_engine::note!("SolidCraft window: could not stop native title bar drags; tabs may move the window");
+            solidcraft_engine::note!("TANIT window: could not stop native title bar drags; tabs may move the window");
         }
         app.integrated_titlebar = cfg!(target_os = "macos");
         app.cpu_meshing = safe_mode || safe;
@@ -2845,7 +2845,7 @@ fn gpu_setup(app: &mut SolveApp, rs: &eframe::egui_wgpu::RenderState, saved_samp
     };
     if !app.preferences.graphics_adapter.is_empty() && !info.name.eq_ignore_ascii_case(app.preferences.graphics_adapter.as_str()) {
         solidcraft_engine::note!(
-            "SolidCraft graphics: preferred adapter {:?} was not used; using {:?} instead",
+            "TANIT graphics: preferred adapter {:?} was not used; using {:?} instead",
             app.preferences.graphics_adapter,
             info.name
         );
@@ -2890,7 +2890,7 @@ fn view_step(a: &mut App, ctx: &egui::Context, gpu: &GpuSetup) -> bool {
     let Some(job) = &a.gpu_job else {
         let info = gpu.rs.adapter.get_info();
         solidcraft_engine::note!(
-            "SolidCraft graphics: {:?}, MSAA {scene_samples}x (requested {}x), {} ({:?})",
+            "TANIT graphics: {:?}, MSAA {scene_samples}x (requested {}x), {} ({:?})",
             info.backend,
             gpu.samples,
             info.name,
@@ -2985,7 +2985,7 @@ fn wgpu_options(cpu: bool, preference: Option<&str>) -> eframe::egui_wgpu::WgpuC
         setup.instance_descriptor.backend_options.dx12.shader_compiler = solidcraft_viewport_gpu::dx12_compiler();
         let env_set = std::env::var(startup::WGPU_BACKEND_ENV).is_ok_and(|v| !v.trim().is_empty());
         if let Some(backends) = startup::window_backends(cfg!(target_os = "windows"), env_set, cpu, preference) {
-            solidcraft_engine::note!("SolidCraft graphics: starting {backends:?}");
+            solidcraft_engine::note!("TANIT graphics: starting {backends:?}");
             setup.instance_descriptor.backends = backends;
         }
         let environment = std::env::var("WGPU_ADAPTER_NAME").ok();
@@ -3010,7 +3010,7 @@ fn no_window(
     backend_attempt: Option<&(std::path::PathBuf, startup::BackendAttempt)>,
 ) -> eframe::Result {
     log::error!("the window could not open: {error}");
-    solidcraft_engine::note!("SolidCraft: the window could not open: {error}");
+    solidcraft_engine::note!("TANIT: the window could not open: {error}");
     // This failure was handled, so neither the marker nor the journal should call it a crash.
     if let Some(dir) = settings {
         startup::started(dir);
@@ -3043,7 +3043,7 @@ fn no_window(
         let previous = std::env::var(startup::FALLBACK_NOTE_ENV).unwrap_or_default();
         let note = startup::fallback_note(&previous, &error.to_string());
         log::warn!("{note}");
-        solidcraft_engine::note!("SolidCraft: {note}");
+        solidcraft_engine::note!("TANIT: {note}");
         let mut command = std::process::Command::new(exe);
         command
             .args(std::env::args_os().skip(1))
@@ -3067,13 +3067,13 @@ fn no_window(
         }
     }
     let message = if explicit {
-        format!("SolidCraft could not open its window with WGPU_BACKEND.\n\n{error}\n\nChange or remove WGPU_BACKEND to try another graphics API.")
+        format!("TANIT could not open its window with WGPU_BACKEND.\n\n{error}\n\nChange or remove WGPU_BACKEND to try another graphics API.")
     } else {
         startup::no_window_message(&error.to_string(), settings)
     };
     let _ = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("SolidCraft could not start")
+        .set_title("TANIT could not start")
         .set_description(message)
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
@@ -3148,7 +3148,7 @@ const CHOOSER_XWAYLAND: &str = "file.open.portal_fallback.xwayland";
 /// Whether the chooser that opens is NOT the desktop's own, and why.
 ///
 /// `rfd` opens the file chooser through the XDG desktop portal; when the portal is not there it
-/// falls back to zenity, which opens a window that does not belong to SolidCraft and that the
+/// falls back to zenity, which opens a window that does not belong to TANIT and that the
 /// application never mentions. The application has to know that: this decision is what the warning
 /// is built on.
 ///

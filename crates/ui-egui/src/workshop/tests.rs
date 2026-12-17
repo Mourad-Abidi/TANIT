@@ -183,7 +183,7 @@ fn the_built_in_key_id_is_its_hash() {
 #[test]
 fn a_good_index_resolves_the_newest_version_that_runs() {
     let item = run(signed(&index_json(&test_key().0)), "solidcraft://workshop/plugin/maker/gears", None).unwrap();
-    // 2.0.0 needs SolidCraft 99; 1.2.0 runs on this 0.48 nightly.
+    // 2.0.0 needs TANIT 99; 1.2.0 runs on this 0.48 nightly.
     assert_eq!(item.version, semver::Version::new(1, 2, 0));
     assert_eq!(item.tier, Tier::Community);
     assert_eq!(item.author, "A Maker (@maker)");
@@ -208,7 +208,7 @@ fn a_failed_signature_is_refused() {
     assert_eq!(run(tampered, "solidcraft://workshop/plugin/maker/gears", None), Err(Refusal::Untrusted));
     // No signature header.
     assert_eq!(run(Signed { signature: None, ..good.clone() }, "solidcraft://workshop/plugin/maker/gears", None), Err(Refusal::Untrusted));
-    // A key SolidCraft doesn't carry.
+    // A key TANIT doesn't carry.
     assert_eq!(
         run(Signed { key_id: Some("0000000000000000".into()), ..good.clone() }, "solidcraft://workshop/plugin/maker/gears", None),
         Err(Refusal::Untrusted)

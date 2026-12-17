@@ -62,8 +62,8 @@ fn install_kinds_are_told_apart() {
     assert_eq!(snap("12"), InstallKind::Snap { store: true });
     assert_eq!(snap("x3"), InstallKind::Snap { store: false }, "installed from a file with --dangerous");
     assert_eq!(
-        probe("linux", true, &[("APPIMAGE", "/home/me/SolidCraft.AppImage")], "/tmp/.mount_SolidXYZ/usr/bin/solidcraft", &[]),
-        InstallKind::AppImage("/home/me/SolidCraft.AppImage".into())
+        probe("linux", true, &[("APPIMAGE", "/home/me/TANIT.AppImage")], "/tmp/.mount_SolidXYZ/usr/bin/solidcraft", &[]),
+        InstallKind::AppImage("/home/me/TANIT.AppImage".into())
     );
     // An empty variable doesn't count.
     assert_eq!(probe("linux", true, &[("APPIMAGE", "")], "/opt/sc/bin/solidcraft", &[]), InstallKind::LinuxTarball);
@@ -74,8 +74,8 @@ fn install_kinds_are_told_apart() {
     assert_eq!(probe("linux", true, &[], home, &[]), InstallKind::LinuxTarball);
 
     let pf = [("ProgramFiles", "C:\\Program Files"), ("ProgramFiles(x86)", "C:\\Program Files (x86)")];
-    assert_eq!(probe("windows", true, &pf, "C:\\Program Files\\SolidCraft\\solidcraft.exe", &[]), InstallKind::WindowsMsi);
-    assert_eq!(probe("windows", true, &pf, "c:\\program files\\SolidCraft\\solidcraft.exe", &[]), InstallKind::WindowsMsi, "case-insensitive");
+    assert_eq!(probe("windows", true, &pf, "C:\\Program Files\\TANIT\\solidcraft.exe", &[]), InstallKind::WindowsMsi);
+    assert_eq!(probe("windows", true, &pf, "c:\\program files\\TANIT\\solidcraft.exe", &[]), InstallKind::WindowsMsi, "case-insensitive");
     // "C:\Program Files Extra" is not under "C:\Program Files".
     assert_eq!(probe("windows", true, &pf, "C:\\Program Files Extra\\solidcraft.exe", &[]), InstallKind::WindowsExe);
     let portable = "C:\\Users\\me\\solidcraft-0.10.0-windows-x64-portable\\solidcraft.exe";
@@ -84,14 +84,14 @@ fn install_kinds_are_told_apart() {
     if cfg!(windows) {
         assert_eq!(probe("windows", true, &pf, portable, &[cli]), InstallKind::WindowsPortable);
     }
-    assert_eq!(probe("windows", true, &pf, "C:\\Users\\me\\Downloads\\SolidCraft-0.10.0-windows-x64.exe", &[]), InstallKind::WindowsExe);
+    assert_eq!(probe("windows", true, &pf, "C:\\Users\\me\\Downloads\\TANIT-0.10.0-windows-x64.exe", &[]), InstallKind::WindowsExe);
 
     assert_eq!(
-        probe("macos", true, &[], "/Applications/SolidCraft.app/Contents/MacOS/solidcraft", &[]),
-        InstallKind::MacApp("/Applications/SolidCraft.app".into())
+        probe("macos", true, &[], "/Applications/TANIT.app/Contents/MacOS/solidcraft", &[]),
+        InstallKind::MacApp("/Applications/TANIT.app".into())
     );
     assert_eq!(probe("macos", true, &[], "/usr/local/bin/solidcraft", &[]), InstallKind::Other);
-    assert_eq!(probe("macos", false, &[], "/Applications/SolidCraft.app/Contents/MacOS/solidcraft", &[]), InstallKind::Dev);
+    assert_eq!(probe("macos", false, &[], "/Applications/TANIT.app/Contents/MacOS/solidcraft", &[]), InstallKind::Dev);
     assert_eq!(probe("freebsd", true, &[], "/usr/local/bin/solidcraft", &[]), InstallKind::Other);
     assert!(!InstallKind::Dev.checks() && !InstallKind::Web.checks() && InstallKind::Snap { store: true }.checks());
     assert!(!InstallKind::Flatpak(APP_ID.into()).checks(), "the Flatpak has no network permission; Flatpak updates it");
@@ -108,11 +108,11 @@ fn portable_windows_layout_is_recognised() {
     );
 }
 
-/// #1870: the installer's wizard can put SolidCraft anywhere, and it puts solidcraft-cli.exe
+/// #1870: the installer's wizard can put TANIT anywhere, and it puts solidcraft-cli.exe
 /// beside it as the portable zip does. The folder it recorded is what tells its copy apart.
 #[test]
 fn an_msi_install_outside_program_files_is_recognised() {
-    let exe = PathBuf::from(r"D:\Program Files\SolidCraft\solidcraft.exe");
+    let exe = PathBuf::from(r"D:\Program Files\TANIT\solidcraft.exe");
     let get = |k: &str| match k {
         "ProgramFiles" | "ProgramW6432" => Some(r"C:\Program Files".to_string()),
         "ProgramFiles(x86)" => Some(r"C:\Program Files (x86)".to_string()),
@@ -132,20 +132,20 @@ fn an_msi_install_outside_program_files_is_recognised() {
         })
     };
     // The installer records [INSTALLFOLDER], which ends in a backslash; Windows paths ignore case.
-    assert_eq!(kind(Some(r"D:\Program Files\SolidCraft\")), InstallKind::WindowsMsi);
+    assert_eq!(kind(Some(r"D:\Program Files\TANIT\")), InstallKind::WindowsMsi);
     assert_eq!(kind(Some(r"d:\program files\solidcraft")), InstallKind::WindowsMsi);
     // No installer copy here: the portable zip, as before.
     assert_eq!(kind(None), InstallKind::WindowsPortable);
     assert_eq!(kind(Some("")), InstallKind::WindowsPortable);
-    assert_eq!(kind(Some(r"D:\Program Files\SolidCraft2\")), InstallKind::WindowsPortable, "a folder whose name only starts the same");
+    assert_eq!(kind(Some(r"D:\Program Files\TANIT2\")), InstallKind::WindowsPortable, "a folder whose name only starts the same");
 }
 
-/// A "just for me" MSI install (`%LocalAppData%\Programs\SolidCraft`, recorded under HKCU) is
+/// A "just for me" MSI install (`%LocalAppData%\Programs\TANIT`, recorded under HKCU) is
 /// updated by the MSI in the per-user context, not swapped like the portable zip beside which it
 /// looks the same; an all-users record of the same folder wins.
 #[test]
 fn per_user_msi_install_is_told_apart() {
-    let exe = PathBuf::from(r"C:\Users\a b\AppData\Local\Programs\SolidCraft\solidcraft.exe");
+    let exe = PathBuf::from(r"C:\Users\a b\AppData\Local\Programs\TANIT\solidcraft.exe");
     let get = |k: &str| match k {
         "ProgramFiles" | "ProgramW6432" => Some(r"C:\Program Files".to_string()),
         "LOCALAPPDATA" => Some(r"C:\Users\a b\AppData\Local".to_string()),
@@ -165,7 +165,7 @@ fn per_user_msi_install_is_told_apart() {
     };
     let here = r"c:\users\a b\appdata\local\programs\solidcraft\";
     assert_eq!(kind(None, Some(here)), InstallKind::WindowsMsiPerUser);
-    assert_eq!(kind(Some(r"C:\Program Files\SolidCraft\"), Some(here)), InstallKind::WindowsMsiPerUser, "an all-users install elsewhere");
+    assert_eq!(kind(Some(r"C:\Program Files\TANIT\"), Some(here)), InstallKind::WindowsMsiPerUser, "an all-users install elsewhere");
     assert_eq!(kind(Some(here), Some(here)), InstallKind::WindowsMsi);
     // One recorded folder inside the other: the deeper one is the install.
     assert_eq!(kind(Some(r"C:\Users\a b\AppData\Local\Programs\"), Some(here)), InstallKind::WindowsMsiPerUser);
@@ -182,7 +182,7 @@ fn release() -> Release {
         "solidcraft-0.10.0-linux-x86_64.AppImage.zsync",
         "solidcraft-0.10.0-linux-x86_64.tar.gz",
         "solidcraft-0.10.0-linux-aarch64.tar.gz",
-        "SolidCraft-0.10.0-windows-x64.exe",
+        "TANIT-0.10.0-windows-x64.exe",
         "solidcraft-linux-aarch64.AppImage",
         "solidcraft-linux-aarch64.deb",
         "solidcraft-linux-x86_64.AppImage",
@@ -205,7 +205,7 @@ fn release() -> Release {
         .map(|n| json!({"name": n, "size": 10, "browser_download_url": format!("https://github.com/bherbruck/solidcraft/releases/download/v0.10.0/{n}")}))
         .collect();
     let body = json!({
-        "tag_name": "v0.10.0", "name": "SolidCraft v0.10.0", "body": "**What's new**\n\n- Surface tools.",
+        "tag_name": "v0.10.0", "name": "TANIT v0.10.0", "body": "**What's new**\n\n- Surface tools.",
         "html_url": "https://github.com/bherbruck/solidcraft/releases/tag/v0.10.0", "draft": false, "prerelease": false, "assets": assets,
     });
     Release::parse(body.to_string().as_bytes()).unwrap()
@@ -216,7 +216,7 @@ fn a_lone_exe_falls_back_to_the_raw_exe_when_a_release_has_no_portable_zip() {
     let mut r = release();
     r.assets.retain(|a| !a.name.ends_with("-portable.zip"));
     let name = |arch: &str| r.asset_for(&InstallKind::WindowsExe, arch).map(|a| a.name.clone());
-    assert_eq!(name("x86_64").as_deref(), Some("SolidCraft-0.10.0-windows-x64.exe"));
+    assert_eq!(name("x86_64").as_deref(), Some("TANIT-0.10.0-windows-x64.exe"));
     // Only x64 ever had the raw .exe.
     assert_eq!(name("aarch64"), None);
 }
@@ -286,7 +286,7 @@ fn release_answers_are_checked() {
     .unwrap();
     assert_eq!(r.page, RELEASES_PAGE);
     assert_eq!(r.assets.len(), 1);
-    assert_eq!(r.name, "SolidCraft v1.0.0");
+    assert_eq!(r.name, "TANIT v1.0.0");
     // Huge notes are cut (on a character boundary).
     let r = Release::parse(json!({"tag_name": "v1.0.0", "body": "é".repeat(MAX_NOTES)}).to_string().as_bytes()).unwrap();
     assert!(r.notes.len() <= MAX_NOTES + 8 && r.notes.ends_with('…'));
@@ -427,7 +427,7 @@ fn next_release_feed(dir: &Path) -> (PathBuf, String) {
     let path = dir.join("latest.json");
     let body = json!({
         "tag_name": format!("v{v}"),
-        "name": format!("SolidCraft {v}"),
+        "name": format!("TANIT {v}"),
         "body": "## What's new\n\n- Faster rebuilds.",
         "html_url": format!("https://github.com/bherbruck/solidcraft/releases/tag/v{v}"),
         "assets": []
@@ -602,7 +602,7 @@ fn help_menu_checks_with_automatic_checks_off_and_offers_installation() {
     h.app.preferences.update.skipped = format!("v{version}");
     h.app.preferences.update.remind_after = unix_now() + REMIND_DELAY_S;
     h.app.updater.feed = Some(feed);
-    h.app.updater.kind = Some(InstallKind::MacApp("/Applications/SolidCraft.app".into()));
+    h.app.updater.kind = Some(InstallKind::MacApp("/Applications/TANIT.app".into()));
     h.app.updater.managed = Some(None);
     h.app.services.http_get = Some(Arc::new(|_| panic!("the check must use the test feed")));
     h.app.services.http_download = Some(Arc::new(|_, _, _| panic!("offering an update must not install it")));
@@ -616,7 +616,7 @@ fn help_menu_checks_with_automatic_checks_off_and_offers_installation() {
     assert!(h.app.updater.open);
     assert!(h.app.preferences.update.skipped.is_empty());
     assert_eq!(h.app.preferences.update.remind_after, 0.0);
-    assert!(h.widget(&format!("SolidCraft {version} is available")).is_some());
+    assert!(h.widget(&format!("TANIT {version} is available")).is_some());
     assert!(h.widget("Download and verify").is_some(), "the macOS download is offered immediately");
     assert!(h.app.updater.job.is_none());
 }
@@ -648,7 +648,7 @@ fn help_check_shows_progress_and_up_to_date_then_closes() {
     tx.send(Ok(release)).unwrap();
     h.frames(2);
     assert_eq!(h.app.updater.status, Status::UpToDate);
-    assert!(h.widget("SolidCraft is up to date.").is_some());
+    assert!(h.widget("TANIT is up to date.").is_some());
     assert!(h.widget("Download in web browser").is_none() && h.widget("Update now").is_none());
     let [x, y] = h.widget("Close").unwrap();
     h.call("ui.click", json!({"x": x, "y": y}));
@@ -656,7 +656,7 @@ fn help_check_shows_progress_and_up_to_date_then_closes() {
     // Reopening during the cooldown still shows the result, without another request.
     h.app.updater.last_manual = unix_now();
     h.call("ui.help", json!({"item": "updates"}));
-    assert!(h.widget("SolidCraft is up to date.").is_some());
+    assert!(h.widget("TANIT is up to date.").is_some());
     assert!(h.app.updater.rx.is_none());
 }
 
@@ -669,7 +669,7 @@ fn help_check_reports_network_errors_and_rate_limits_in_the_window() {
         h.frames(2);
         assert_eq!(h.app.updater.status, Status::Failed(error.to_string()));
         assert!(h.widget(&format!("Couldn't check: {error}")).is_some());
-        assert!(h.widget("SolidCraft is up to date.").is_none());
+        assert!(h.widget("TANIT is up to date.").is_none());
         if matches!(error, FetchError::RateLimited { .. }) {
             h.call("ui.help", json!({"item": "updates"}));
             assert!(h.app.updater.rx.is_none(), "the server's rate limit is honoured");
@@ -686,16 +686,16 @@ fn help_check_result_follows_the_selected_language() {
     let release = Release::parse(json!({"tag_name": current_version(), "assets": []}).to_string().as_bytes()).unwrap();
     tx.send(Ok(release)).unwrap();
     h.frames(2);
-    assert!(h.widget("SolidCraft ist aktuell.").is_some());
+    assert!(h.widget("TANIT ist aktuell.").is_some());
     for (language, title, message) in [
-        ("fr", "Rechercher des mises à jour", "SolidCraft est à jour."),
-        ("ja", "アップデートを確認", "SolidCraft は最新です。"),
-        ("zh-TW", "檢查更新", "SolidCraft 已是最新版本。"),
+        ("fr", "Rechercher des mises à jour", "TANIT est à jour."),
+        ("ja", "アップデートを確認", "TANIT は最新です。"),
+        ("zh-TW", "檢查更新", "TANIT 已是最新版本。"),
     ] {
         h.call("ui.prefs", json!({"language": language}));
         assert!(h.widget(title).is_some(), "the window title follows {language}");
         assert!(h.widget(message).is_some(), "the result follows {language}");
-        assert!(h.widget("SolidCraft is up to date.").is_none());
+        assert!(h.widget("TANIT is up to date.").is_none());
     }
 }
 
@@ -705,7 +705,7 @@ fn help_check_explains_when_checks_are_unavailable() {
     h.app.updater.off = true;
     h.call("ui.help", json!({"item": "updates"}));
     assert!(h.widget("Update checks are not available for this installation.").is_some());
-    assert!(h.widget("SolidCraft is up to date.").is_none());
+    assert!(h.widget("TANIT is up to date.").is_none());
     assert!(h.app.updater.rx.is_none());
 }
 
@@ -842,7 +842,7 @@ fn russian_update_actions_fit_when_the_window_is_narrow() {
         let screen = h.ctx.content_rect();
         assert!(screen.contains_rect(footer) && window.contains_rect(footer), "{width}: footer {footer:?} is visible in {window:?}");
         for (key, label) in
-            [("dialog:ok", "Установить (закроет SolidCraft)"), ("dialog:apply", "Пропустить эту версию"), ("dialog:cancel", "Напомнить позже")]
+            [("dialog:ok", "Установить (закроет TANIT)"), ("dialog:apply", "Пропустить эту версию"), ("dialog:cancel", "Напомнить позже")]
         {
             let target = crate::scenario::rect_of(key).unwrap();
             assert!(footer.contains_rect(target), "{width}: {label} target {target:?} in {footer:?}");
@@ -1114,7 +1114,7 @@ fn the_version_links_to_its_release_notes() {
 fn unavailable_preferences_show_disabled_update_controls_and_real_values() {
     use egui::accesskit::{Role, Toggled};
     let _language = solidcraft_ui_text::scope("en");
-    for kind in [InstallKind::Dev, InstallKind::Web, InstallKind::Flatpak("io.solidcraft.SolidCraft".into())] {
+    for kind in [InstallKind::Dev, InstallKind::Web, InstallKind::Flatpak("io.solidcraft.TANIT".into())] {
         for checked in [false, true] {
             let mut h = crate::scenario::Harness::new();
             h.app.home.open = false;
@@ -1233,7 +1233,7 @@ fn the_variable_names_the_manager() {
 
 #[test]
 fn the_launchers_record_marks_the_install_it_made() {
-    let exe = Path::new("/home/me/Apps/SolidCraft.AppImage");
+    let exe = Path::new("/home/me/Apps/TANIT.AppImage");
     let appimage = InstallKind::AppImage(exe.to_path_buf());
     let env = |k: &str| (k == "HOME").then(|| "/home/me".to_string());
     let seen = std::cell::RefCell::new(Vec::new());
@@ -1246,17 +1246,17 @@ fn the_launchers_record_marks_the_install_it_made() {
     };
     // The AppImage the launcher recorded; the running executable is inside its mount.
     let run = |path: &str| managed_by("linux", &env, Some(Path::new("/tmp/.mount_SolidXYZ/usr/bin/solidcraft")), &appimage, &read(record(path)));
-    assert_eq!(run("/home/me/Apps/SolidCraft.AppImage").as_deref(), Some("ArtCraft Launcher"));
+    assert_eq!(run("/home/me/Apps/TANIT.AppImage").as_deref(), Some("ArtCraft Launcher"));
     assert_eq!(seen.borrow().as_slice(), [PathBuf::from("/home/me/.local/share/artcraft-launcher/installed.json")]);
     // Another copy, a prefix that is not a folder of ours, the root and a relative path are not ours.
     assert_eq!(run("/home/me/Apps/Other.AppImage"), None);
-    assert_eq!(run("/home/me/Apps/SolidCraft.AppImage.old"), None);
+    assert_eq!(run("/home/me/Apps/TANIT.AppImage.old"), None);
     assert_eq!(run("/"), None);
-    assert_eq!(run("Apps/SolidCraft.AppImage"), None);
-    // No record, a damaged one, one without SolidCraft, and a record file of any other shape.
+    assert_eq!(run("Apps/TANIT.AppImage"), None);
+    // No record, a damaged one, one without TANIT, and a record file of any other shape.
     let one = |bytes: &'static [u8]| managed_by("linux", &env, Some(exe), &appimage, &|_: &Path| Some(bytes.to_vec()));
     assert_eq!(one(b"{not json"), None);
-    assert_eq!(one(br#"{"apps": {"photocraft": {"path": "/home/me/Apps/SolidCraft.AppImage"}}}"#), None);
+    assert_eq!(one(br#"{"apps": {"photocraft": {"path": "/home/me/Apps/TANIT.AppImage"}}}"#), None);
     assert_eq!(one(br#"{"apps": {"solidcraft": {"path": 7}}}"#), None);
     assert_eq!(one(b"[]"), None);
     assert_eq!(managed_by("linux", &env, Some(exe), &appimage, &|_: &Path| None), None);
@@ -1283,21 +1283,21 @@ fn the_record_matches_folders_bundles_and_windows_paths() {
     let home = |k: &str| (k == "HOME").then(|| "/home/me/.local/share/artcraft-launcher/apps/solidcraft/home".to_string());
     assert_eq!(managed_by("linux", &home, Some(exe), &InstallKind::LinuxTarball, &read).as_deref(), Some("ArtCraft Launcher"));
     // macOS: the bundle.
-    let bundle = PathBuf::from("/Applications/SolidCraft.app");
+    let bundle = PathBuf::from("/Applications/TANIT.app");
     let mac = InstallKind::MacApp(bundle.clone());
-    let exe = Path::new("/Applications/SolidCraft.app/Contents/MacOS/solidcraft");
+    let exe = Path::new("/Applications/TANIT.app/Contents/MacOS/solidcraft");
     let home = |k: &str| (k == "HOME").then(|| "/Users/me".to_string());
     let read = |p: &Path| {
         assert_eq!(p, Path::new("/Users/me/Library/Application Support/ArtCraft Launcher/installed.json"));
-        Some(record("/Applications/SolidCraft.app"))
+        Some(record("/Applications/TANIT.app"))
     };
     assert_eq!(managed_by("macos", &home, Some(exe), &mac, &read).as_deref(), Some("ArtCraft Launcher"));
     // Windows: case and the verbatim prefix don't matter, and the record is under LOCALAPPDATA.
     let local = |k: &str| (k == "LOCALAPPDATA").then(|| r"C:\Users\me\AppData\Local".to_string());
-    let exe = Path::new(r"C:\Users\me\AppData\Local\Programs\SolidCraft\solidcraft.exe");
+    let exe = Path::new(r"C:\Users\me\AppData\Local\Programs\TANIT\solidcraft.exe");
     let read = nothing_else(record(r"\\?\c:\users\me\appdata\local\programs\solidcraft\SOLIDCRAFT.EXE"));
     assert_eq!(managed_by("windows", &local, Some(exe), &InstallKind::WindowsExe, &read).as_deref(), Some("ArtCraft Launcher"));
-    let read = nothing_else(record(r"C:\Users\me\AppData\Local\Programs\SolidCraft2"));
+    let read = nothing_else(record(r"C:\Users\me\AppData\Local\Programs\TANIT2"));
     assert_eq!(managed_by("windows", &local, Some(exe), &InstallKind::WindowsExe, &read), None, "a folder whose name only starts the same");
     // Linux paths are case-sensitive.
     let read = nothing_else(record("/OPT/SC"));
@@ -1314,7 +1314,7 @@ fn open_update_window(managed: Option<&str>) -> (crate::scenario::Harness, Scrat
     let download: install::HttpDownload = Arc::new(|_, _, _| Err(FetchError::Failed("offline".into())));
     h.app.services.http_get = Some(get);
     h.app.services.http_download = Some(download);
-    h.app.updater.kind = Some(InstallKind::AppImage("/home/me/SolidCraft.AppImage".into()));
+    h.app.updater.kind = Some(InstallKind::AppImage("/home/me/TANIT.AppImage".into()));
     h.app.updater.managed = Some(managed.map(str::to_string));
     h.app.updater.feed = Some(feed);
     h.frame();
@@ -1329,7 +1329,7 @@ fn open_update_window(managed: Option<&str>) -> (crate::scenario::Harness, Scrat
 fn a_managed_install_points_to_its_manager_instead_of_updating_itself() {
     let (mut h, _dir) = open_update_window(Some("ArtCraft Launcher"));
     assert_eq!(install_method(&mut h.app), None, "no AppImage self-replace");
-    assert!(h.widget("Update available: update SolidCraft in ArtCraft Launcher").is_some());
+    assert!(h.widget("Update available: update TANIT in ArtCraft Launcher").is_some());
     for gone in ["Update now", "Download in web browser", "Open release page"] {
         assert!(h.widget(gone).is_none(), "{gone} is not offered");
     }
@@ -1342,12 +1342,12 @@ fn a_managed_install_points_to_its_manager_instead_of_updating_itself() {
 #[test]
 fn an_unmanaged_install_updates_itself_as_before() {
     let (mut h, _dir) = open_update_window(None);
-    assert_eq!(install_method(&mut h.app), Some(install::Method::AppImage("/home/me/SolidCraft.AppImage".into())));
+    assert_eq!(install_method(&mut h.app), Some(install::Method::AppImage("/home/me/TANIT.AppImage".into())));
     assert!(h.widget("Update now").is_some());
     // Next to the one-click update, the other button only opens the file's link in the web browser,
     // and its label says so (#22585).
     assert!(h.widget("Download in web browser").is_some());
-    assert!(h.widget("Update available: update SolidCraft in ArtCraft Launcher").is_none());
+    assert!(h.widget("Update available: update TANIT in ArtCraft Launcher").is_none());
 }
 
 #[test]
@@ -1360,7 +1360,7 @@ fn periodic_checks_refresh_the_offered_label() {
     wait_for_check(&mut h);
     h.frames(2);
     assert!(h.widget(&format!("Update to {first}")).is_some());
-    h.app.updater.installed = Some(Ok(install::Outcome::Restart(dir.0.join("SolidCraft.AppImage"))));
+    h.app.updater.installed = Some(Ok(install::Outcome::Restart(dir.0.join("TANIT.AppImage"))));
     let v = parse_version(&first).unwrap();
     let next = format!("{}.{}.0", v.major, v.minor + 1);
     std::fs::write(feed, json!({"tag_name": format!("v{next}")}).to_string()).unwrap();
@@ -1375,7 +1375,7 @@ fn periodic_checks_refresh_the_offered_label() {
 #[test]
 fn install_selection_refreshes_the_button_and_progress_before_completion() {
     let dir = scratch();
-    let target = dir.0.join("SolidCraft.AppImage");
+    let target = dir.0.join("TANIT.AppImage");
     let name = asset_name(&InstallKind::AppImage(target.clone()), std::env::consts::ARCH, "999.1.0").unwrap();
     let mut h = crate::scenario::Harness::new();
     h.app.preferences.check_updates = false;
@@ -1419,7 +1419,7 @@ fn cancel_download_leaves_downloading_immediately() {
     // Cancel must clear the job from the UI at once so the card leaves "Downloading" without
     // waiting for a stalled feed or checksum GET (#8908).
     let dir = scratch();
-    let target = dir.0.join("SolidCraft.AppImage");
+    let target = dir.0.join("TANIT.AppImage");
     let name = asset_name(&InstallKind::AppImage(target.clone()), std::env::consts::ARCH, "999.1.0").unwrap();
     let mut h = crate::scenario::Harness::new();
     h.app.preferences.check_updates = false;
@@ -1503,7 +1503,7 @@ fn verified_macos_update_waits_for_quit_and_retries_after_cancel() {
     h.app.preferences.check_updates = false;
     h.app.preferences.save_prompt_one_at_a_time = true;
     h.app.updater.started = true;
-    h.app.updater.kind = Some(InstallKind::MacApp("/Applications/SolidCraft.app".into()));
+    h.app.updater.kind = Some(InstallKind::MacApp("/Applications/TANIT.app".into()));
     h.app.updater.managed = Some(None);
     h.app.updater.release = Some(release());
     h.app.updater.open = true;
@@ -1511,7 +1511,7 @@ fn verified_macos_update_waits_for_quit_and_retries_after_cancel() {
     assert!(h.app.session.is_dirty());
 
     let staging = scratch();
-    let dmg = staging.0.join("SolidCraft update '0.45'.dmg");
+    let dmg = staging.0.join("TANIT update '0.45'.dmg");
     std::fs::write(&dmg, b"test image already verified by the download job").unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     h.app.updater.job = Some((rx, Arc::new(install::Progress::default())));
@@ -1522,7 +1522,7 @@ fn verified_macos_update_waits_for_quit_and_retries_after_cancel() {
     h.frames(3);
     assert!(h.widget("Quit and update").is_some(), "a separate, deliberate quit action is offered");
     assert!(h.widget("1. Choose Quit and update, then save any unsaved designs when prompted.").is_some());
-    assert!(h.widget("2. In Finder, drag SolidCraft to Applications, replacing the previous version.").is_some());
+    assert!(h.widget("2. In Finder, drag TANIT to Applications, replacing the previous version.").is_some());
 
     let button = h.widget("Quit and update").unwrap();
     h.call("ui.click", json!({"x":button[0],"y":button[1]}));

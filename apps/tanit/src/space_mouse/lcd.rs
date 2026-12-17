@@ -1,9 +1,9 @@
 //! The SpaceMouse Enterprise's display through smed (its API 2): what keys 1–12 do, as one
-//! environment of labels and icons, shown while SolidCraft's window has the focus. A key with a long
+//! environment of labels and icons, shown while TANIT's window has the focus. A key with a long
 //! job of its own carries that job's icon in its tile's corner, and a command the key would not run
 //! now is drawn greyed out. Display only:
 //! the keys still run their jobs from smed's `key` events, so the `command` callbacks smed also
-//! sends are ignored. smed draws the page; SolidCraft sends names, labels and SVG icons.
+//! sends are ignored. smed draws the page; TANIT sends names, labels and SVG icons.
 
 use smed_client::{App, ClientMessage, Command, Environment};
 use solidcraft_ui_egui::space_mouse::ButtonJob;
@@ -19,7 +19,7 @@ const APP_SVG: &str = include_str!("../../../../assets/branding/logo/tanit-mark.
 /// looked up when the page is sent).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Page {
-    /// The environment's name, in the header next to "SolidCraft".
+    /// The environment's name, in the header next to "TANIT".
     pub name: String,
     /// The keys 1–12 that have a job, in order.
     pub tiles: Vec<Tile>,
@@ -36,7 +36,7 @@ pub struct Tile {
     /// The job's command id for smed, the same for the same job on two keys.
     pub command: String,
     pub label: String,
-    /// An icon of SolidCraft's set.
+    /// An icon of TANIT's set.
     pub icon: Option<&'static str>,
 }
 
@@ -114,7 +114,7 @@ pub fn messages(page: &Page) -> Vec<ClientMessage> {
             commands.push(command);
         }
     }
-    messages.push(ClientMessage::SetCommands { app: App::new("SolidCraft").with_icon(APP_ICON), commands });
+    messages.push(ClientMessage::SetCommands { app: App::new("TANIT").with_icon(APP_ICON), commands });
     messages.push(environments(page));
     messages.push(ClientMessage::SetEnvironment { id: ENVIRONMENT.into() });
     messages

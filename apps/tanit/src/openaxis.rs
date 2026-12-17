@@ -7,7 +7,7 @@
 //! thread hands that on each frame as a 3D mouse's reading ([`cap_shares_frame`]) and its buttons
 //! to the 3D mouse button jobs ([`buttons_hook`] through [`OpenAxis::buttons`]), so every 3D mouse
 //! preference applies, as it does for the navigation bridge's `motion`. Only the axis stream is
-//! used: the view moves by SolidCraft's own 3D mouse navigation, never by the server's camera.
+//! used: the view moves by TANIT's own 3D mouse navigation, never by the server's camera.
 //!
 //! The connection is our own small WebSocket client and MessagePack reader and writer below,
 //! written from the list of messages; no library of the server's maker is used.

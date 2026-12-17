@@ -1,4 +1,4 @@
-//! Opening a design while SolidCraft already runs (#18055): the second launch hands the file to the
+//! Opening a design while TANIT already runs (#18055): the second launch hands the file to the
 //! first and ends, and the first opens it as File > Open does.
 //!
 //! The channel is local to the user: a Unix domain socket in the settings folder (Linux, macOS) or a
@@ -23,7 +23,7 @@
 //! instance from before the request refuses it, and this launch starts normally.
 //!
 //! A launch that gets no answer within [`ANSWER_WITHIN`] (a stale socket, a window that hangs) starts
-//! normally, so the channel can never keep SolidCraft from opening. `--new-instance` skips the hand-off.
+//! normally, so the channel can never keep TANIT from opening. `--new-instance` skips the hand-off.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};

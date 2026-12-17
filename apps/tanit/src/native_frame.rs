@@ -150,7 +150,7 @@ fn replaced() -> MutexGuard<'static, Vec<(u64, isize)>> {
     PREVIOUS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Let every window that draws SolidCraft's title bar hand it to Windows: the UI asks for the
+/// Let every window that draws TANIT's title bar hand it to Windows: the UI asks for the
 /// procedure when a window first publishes its bar ([`hook`]), and publishes from the first
 /// frame of `ctx`. Call it once, before that frame.
 pub fn register(ctx: &egui::Context) {

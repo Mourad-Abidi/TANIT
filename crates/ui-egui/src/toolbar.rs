@@ -247,7 +247,7 @@ pub(crate) fn search_in_header(app: &SolveApp) -> bool {
     app.header.search == SearchPlace::Header && !app.embedded && !app.embed_editor
 }
 
-/// Where SolidCraft's application bar publishes its parts (scripts and scenarios use these names;
+/// Where TANIT's application bar publishes its parts (scripts and scenarios use these names;
 /// `appbar:folder` and `tab:home` are kept for scripts written against the former folder button
 /// and Home tab).
 const APP_BAR_HANDLES: app_bar::Handles<'static> = app_bar::Handles {
@@ -1388,7 +1388,7 @@ pub(crate) fn start_export(app: &mut SolveApp, id: &str) -> bool {
 
 /// `file.export`'s `writer` for a file `name` (a path or a format): cadmpeg's for a STEP or IGES
 /// file while Preferences › General › Export STEP and IGES with cadmpeg is on; else left out, so
-/// SolidCraft's own writer writes it. The command never reads the preference itself.
+/// TANIT's own writer writes it. The command never reads the preference itself.
 pub(crate) fn with_export_writer(app: &SolveApp, name: &str, params: &mut Value) {
     let step_or_iges =
         matches!(solidcraft_engine::io::Format::from_name(name), Ok(solidcraft_engine::io::Format::Step | solidcraft_engine::io::Format::Iges));
@@ -1568,7 +1568,7 @@ fn tab_aliases(tab: &str) -> &'static [&'static str] {
     }
 }
 
-/// Where SolidCraft's tab row publishes its parts (scripts and scenarios use these names).
+/// Where TANIT's tab row publishes its parts (scripts and scenarios use these names).
 const TAB_HANDLES: ribbon::TabHandles<'static> =
     ribbon::TabHandles { tab: "tab:", tab_rect: "toolbar_tab:", add: "ribbon:add_tab", action: "ribbon:" };
 
@@ -1875,7 +1875,7 @@ fn open_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect, folded: R
     }
 }
 
-/// One ribbon button as SolidCraft sees it: the command pinned there, the one a click runs (a
+/// One ribbon button as TANIT sees it: the command pinned there, the one a click runs (a
 /// family's chosen variant), and the component's data for it.
 struct PanelButton<'a> {
     node: &'a Node,
@@ -2254,7 +2254,7 @@ impl<'n> RibbonPanels<'n> {
     }
 }
 
-/// Where SolidCraft's ribbon publishes its parts (scripts and scenarios use these names).
+/// Where TANIT's ribbon publishes its parts (scripts and scenarios use these names).
 pub(crate) const RIBBON_HANDLES: ribbon::Handles<'static> = ribbon::Handles {
     button: &["toolbar:", "button:"],
     button_rect: "button:",
@@ -5265,7 +5265,7 @@ mod header_report_tests {
         h.step(&json!({"click":{"handle":"appbar:help"}})).unwrap();
         assert!(h.app.help.menu);
         let version = tr!("help.version", version = crate::update::current_version());
-        assert!(h.widget("About SolidCraft").is_some());
+        assert!(h.widget("About TANIT").is_some());
         assert!(h.widget(&version).is_none(), "the Help menu has no version row");
     }
 
@@ -5308,7 +5308,7 @@ mod header_report_tests {
         h.step(&json!({"click":{"handle":"appbar:help"}})).unwrap();
         assert!(h.app.help.menu);
         let version = tr!("help.version", version = crate::update::current_version());
-        let [_, about] = h.widget("About SolidCraft").unwrap();
+        let [_, about] = h.widget("About TANIT").unwrap();
         let [_, row] = h.widget(&version).expect("the Help menu lists the version");
         let [_, shortcuts] = h.widget("Keyboard Shortcuts").unwrap();
         assert!(about < row && row < shortcuts, "between About and Keyboard Shortcuts");
@@ -7157,7 +7157,7 @@ mod app_bar_tests {
                 h.app.updater.release = Some(
                     crate::update::Release::parse(
                         &serde_json::to_vec(&json!({
-                            "tag_name": "v99.0.0", "name": "SolidCraft 99.0.0", "body": "", "assets": [],
+                            "tag_name": "v99.0.0", "name": "TANIT 99.0.0", "body": "", "assets": [],
                             "html_url": "https://github.com/tangency-labs/solidcraft/releases/tag/v99.0.0"
                         }))
                         .unwrap(),

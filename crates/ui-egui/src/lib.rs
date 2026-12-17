@@ -1,4 +1,4 @@
-//! The SolidCraft egui front end.
+//! The TANIT egui front end.
 //!
 //! A thin shell over [`solidcraft_engine::Session`]: panels read engine state and act through
 //! commands ([`SolveApp::run`]). Nothing here owns design data. The layout follows the familiar
@@ -1256,7 +1256,7 @@ pub struct SolveApp {
     pub msaa_compatibility: bool,
     /// Startup fallback diagnostic, also shown in Graphics preferences.
     pub graphics_fallback: Option<String>,
-    /// Settings put back at start because they kept SolidCraft from starting, one line each,
+    /// Settings put back at start because they kept TANIT from starting, one line each,
     /// shown until dismissed (`prefs::show_reset_notice`).
     pub settings_reset: Vec<prefs::SettingReset>,
     /// The last command was a big operation: autosave after it.
@@ -1366,7 +1366,7 @@ pub struct SolveApp {
     pub agent: agent_cursor::AgentCursor,
     /// The agent chat panel (docs/design/in-app-agent-chat.md).
     pub agent_chat: agent_chat::AgentChat,
-    /// Making SolidCraft available to the AI apps installed here ([`ai_connect`]).
+    /// Making TANIT available to the AI apps installed here ([`ai_connect`]).
     pub ai_connect: ai_connect::State,
     /// The window's screenshots in flight: control requests' and the issue report's.
     shots: solidcraft_control_egui::screenshot::Shots,
@@ -1838,14 +1838,14 @@ impl SolveApp {
                     built.target.samples = 1;
                     msaa_fallback = true;
                     solidcraft_engine::note!(
-                        "SolidCraft graphics: anti-aliasing check failed at {}x and passed at 1x; using 1x for this session",
+                        "TANIT graphics: anti-aliasing check failed at {}x and passed at 1x; using 1x for this session",
                         scene.samples
                     );
                 }
                 Ok(solidcraft_viewport_gpu::view::MsaaCheck::FailedAtOne) => {
-                    solidcraft_engine::note!("SolidCraft graphics: anti-aliasing check also failed at 1x; keeping {}x", scene.samples);
+                    solidcraft_engine::note!("TANIT graphics: anti-aliasing check also failed at 1x; keeping {}x", scene.samples);
                 }
-                Err(error) => solidcraft_engine::note!("SolidCraft graphics: anti-aliasing check error; keeping {}x: {error}", scene.samples),
+                Err(error) => solidcraft_engine::note!("TANIT graphics: anti-aliasing check error; keeping {}x: {error}", scene.samples),
             }
         }
         WgpuBuilt { built, blur: scene.depth.is_some() && window.depth.is_none() && window.samples == 1, msaa_fallback }
@@ -4898,7 +4898,7 @@ impl SolveApp {
         self.status_is_tool_hint = true;
     }
 
-    /// Tell the user when a newer SolidCraft saved the design or one of its drawings.
+    /// Tell the user when a newer TANIT saved the design or one of its drawings.
     /// The status line carries the first notice, and the messages name what could not be read.
     pub(crate) fn say_newer_file(&mut self) {
         let notice = |format: u32, reads: u32, changes: &[String], drawing: Option<&str>| {

@@ -65,7 +65,7 @@ use crate::SolveApp;
 use crate::control_params as params;
 
 // The request, its reply and the design watch are the shared control channel's
-// (`solidcraft_control`); SolidCraft's handlers below answer them.
+// (`solidcraft_control`); TANIT's handlers below answer them.
 pub(crate) use solidcraft_control::{ControlRequest, ControlResponse, DOCUMENT_WATCH, DocumentWatch, cancelled_chat_response, chat_turn_cancelled};
 
 /// Publish the active design for subscribed connections ([`DocumentWatch`]). Called at the end of
@@ -6929,7 +6929,7 @@ pub(crate) mod tests {
         h.app.session.selection = vec![face_sel.clone()];
         let combined = h.call("document.selection", json!({}));
         let combined_text = combined["result"]["selection"].as_str().expect("viewport selection");
-        assert!(combined_text.starts_with("[Selected in SolidCraft right now:"), "{combined_text}");
+        assert!(combined_text.starts_with("[Selected in TANIT right now:"), "{combined_text}");
         assert!(!combined_text.contains("Picked context in Assistant composer:"), "{combined_text}");
         assert!(combined["result"].get("picked_context").is_some(), "{combined}");
 
@@ -6939,7 +6939,7 @@ pub(crate) mod tests {
             panic!("expected synchronous outcome");
         };
         let turn_text2 = turn_reply2["result"]["selection"].as_str().expect("viewport selection");
-        assert!(turn_text2.starts_with("[Selected in SolidCraft right now:"), "{turn_text2}");
+        assert!(turn_text2.starts_with("[Selected in TANIT right now:"), "{turn_text2}");
         assert!(!turn_text2.contains("Picked context in Assistant composer:"), "{turn_text2}");
         assert!(turn_reply2["result"].get("picked_context").is_none(), "{turn_reply2}");
         h.app.session.selection.clear();

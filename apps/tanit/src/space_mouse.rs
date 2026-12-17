@@ -67,7 +67,7 @@ const REPORT_BUFFER_BYTES: usize = 4096 + 1;
 
 /// The mapping used when no 3DxWare profile is found: what the driver applies by default in
 /// object mode. On Linux there is no 3DxWare (#1172); on Windows 3DxWare has no profile for
-/// SolidCraft until one is made, and the raw axes swap roll and spin (#1380).
+/// TANIT until one is made, and the raw axes swap roll and spin (#1380).
 fn without_profile() -> DriverMapping {
     DriverMapping::object_mode()
 }
@@ -836,7 +836,7 @@ struct Drivers {
     display: Mutex<Display>,
 }
 
-/// The display's page and whether SolidCraft's window has the focus, with what changed since the
+/// The display's page and whether TANIT's window has the focus, with what changed since the
 /// reader last sent them.
 #[cfg(target_os = "linux")]
 #[derive(Default)]
@@ -1377,7 +1377,7 @@ fn read_smed(
     }
 }
 
-/// macOS: the 3Dconnexion driver gives the device to its own clients only, so SolidCraft registers
+/// macOS: the 3Dconnexion driver gives the device to its own clients only, so TANIT registers
 /// as one. Without the driver (or with its helper not running) the HID reader above takes over.
 #[cfg(target_os = "macos")]
 fn start_driver_client(ctx: &Context, shared: &Arc<Mutex<Reading>>) {

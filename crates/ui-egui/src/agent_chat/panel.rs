@@ -291,7 +291,7 @@ pub struct PanelView {
 }
 
 impl PanelView {
-    /// The view of SolidCraft's state the panel draws from now.
+    /// The view of TANIT's state the panel draws from now.
     pub fn of(app: &mut SolveApp, ctx: &egui::Context) -> Self {
         let current = agents::current(app);
         let permission_agent =
@@ -1147,7 +1147,7 @@ fn header(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, prefs: &mut
             ui.allocate_exact_size(vec2(0.0, t.space_16 + t.space_2), Sense::hover());
             ui.label(RichText::new(tr!("ui.assistant")).semibold().color(t.text).size(t.font_heading));
             let waiting = chat.waiting();
-            // Ready without SolidCraft's tools can't reach the design: say so, and how to fix it (#12283).
+            // Ready without TANIT's tools can't reach the design: say so, and how to fix it (#12283).
             let without_design = waiting == 0 && chat.without_design();
             let s = if waiting > 0 {
                 tr!("ui.agent_chat_waiting").to_string()
@@ -4091,7 +4091,7 @@ mod tests {
             }
             return;
         }
-        // Another snap's variables (SolidCraft started from a confined editor's terminal) are not the Snap.
+        // Another snap's variables (TANIT started from a confined editor's terminal) are not the Snap.
         let cases: [(&str, &[(&str, &str)]); 4] = [
             ("flatpak", &[("FLATPAK_ID", "io.tangencylabs.solidcraft")]),
             ("snap", &[("SNAP", "/snap/solidcraft/12"), ("SNAP_NAME", "solidcraft")]),

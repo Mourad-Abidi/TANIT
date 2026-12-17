@@ -30,7 +30,7 @@ pub struct Started {
 /// Why the channel did not start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StartError {
-    /// Another program (or another SolidCraft) listens on the port.
+    /// Another program (or another TANIT) listens on the port.
     PortTaken(u16),
     /// Anything else, as the system said it.
     Failed(String),

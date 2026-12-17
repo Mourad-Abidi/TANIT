@@ -1,4 +1,4 @@
-//! SolidCraft's macOS menu bar: its entries as kit menu items
+//! TANIT's macOS menu bar: its entries as kit menu items
 //! (`solidcraft_ui_egui::window_chrome::native_menu`), each with a command id or a `ui.*` id, run
 //! through the same actions as the application bar's File menu (`toolbar::FileAction`).
 //!

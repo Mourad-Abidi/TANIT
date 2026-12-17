@@ -1,4 +1,4 @@
-//! Two-dimensional (2D) Timeline for SolidCraft.
+//! Two-dimensional (2D) Timeline for TANIT.
 //!
 //! Provides multi-track component layout, two-tier header scrubber, dependency graph
 //! visualization, movable brackets corridor, and feature grouping/folding.

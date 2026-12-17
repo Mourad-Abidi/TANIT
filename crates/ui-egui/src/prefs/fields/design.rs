@@ -71,7 +71,7 @@ macro_rules! design_preferences {
             forms_surface_partition:bool = true, PAGE_DESIGN => check_tr("prefs.forms_surface_partition");
             /// GLB export writes each component occurrence as a named node holding its part's bodies, so a
             /// viewer can move each part on its own (#5296). Off: every body under the root in world
-            /// coordinates, named as the model names it, as SolidCraft 0.40 wrote it.
+            /// coordinates, named as the model names it, as TANIT 0.40 wrote it.
             glb_export_hierarchy: bool = true, PAGE_DESIGN => check_id_help("ui.glb_export_hierarchy", "ui.glb_export_hierarchy_help");
             /// A STEP part SMLib's check fails is healed of its tolerance-scale defects (edges shorter
             /// than their tolerance, slivers between coincident edges, curve pieces of no length) in the

@@ -15,10 +15,17 @@ export ROOT
 
 # The version lives in one place: `[workspace.package] version` in the root Cargo.toml.
 workspace_version() {
-  awk '
+  local v
+  v=$(awk '
     /^\[/ { in_pkg = ($0 == "[workspace.package]") ; next }
     in_pkg && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }
-  ' "$ROOT/Cargo.toml"
+  ' "$ROOT/Cargo.toml")
+  case "$v" in
+    "1.0-alpha") echo "vAlpha1.0" ;;
+    "1.5-alpha") echo "vAlpha1.5" ;;
+    "3.5-bravo") echo "vBravo3.5" ;;
+    *) echo "${v:-vAlpha1.0}" ;;
+  esac
 }
 
 VERSION="${TANIT_VERSION:-$(workspace_version)}"

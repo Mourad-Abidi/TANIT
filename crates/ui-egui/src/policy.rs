@@ -1,6 +1,6 @@
 //! Settings an organization's administrator sets for the people who use this computer (#10260).
 //!
-//! On Windows the administrator writes values under `Software\Policies\SolidCraft`, with Group
+//! On Windows the administrator writes values under `Software\Policies\TANIT`, with Group
 //! Policy or Intune (the templates are in `packaging/windows/policies/`). On macOS they are a
 //! managed preference of the app's domain ([`MACOS_DOMAIN`]), from a configuration profile or MDM.
 //! On Linux and FreeBSD they are the JSON file [`SYSTEM_FILE`]. A value there is mandatory: it
@@ -12,7 +12,7 @@
 //! computer's managed preferences over the user's), value by value. A value of the wrong type or
 //! outside its range counts as not set. Nothing is written,
 //! nothing is sent anywhere, and a computer without these values behaves as it always has.
-//! Policy is read once, when SolidCraft starts.
+//! Policy is read once, when TANIT starts.
 //!
 //! This is not the launcher of `update::managed_by`, which installs and updates a copy.
 
@@ -20,7 +20,7 @@ use crate::SolveApp;
 use std::collections::BTreeMap;
 
 /// The registry key of the mandatory values, under either hive.
-pub const KEY: &str = r"Software\Policies\SolidCraft";
+pub const KEY: &str = r"Software\Policies\TANIT";
 
 /// The subkey of [`KEY`] with the recommended values.
 pub const RECOMMENDED: &str = "Recommended";
@@ -56,7 +56,7 @@ enum Kind {
     Switch,
     /// A `REG_SZ`: one of [`crate::prefs::UNITS`].
     Units,
-    /// A `REG_SZ`: `system` or the id of a language SolidCraft has.
+    /// A `REG_SZ`: `system` or the id of a language TANIT has.
     Language,
     /// A `REG_DWORD` from 0 to `max`.
     Number { max: u32 },
@@ -178,9 +178,9 @@ pub const MAX_FEED_URL: usize = 2048;
 /// The longest organization name shown, in characters; a longer one is cut.
 pub const MAX_NAME: usize = 64;
 
-/// The folder SolidCraft writes its log in (`crate::log_file`), in place of
+/// The folder TANIT writes its log in (`crate::log_file`), in place of
 /// `<data folder>/logs`: a `REG_SZ` or `REG_EXPAND_SZ` full path, in which each `%NAME%` is
-/// the environment variable `NAME` of the person running SolidCraft (`%LOCALAPPDATA%`,
+/// the environment variable `NAME` of the person running TANIT (`%LOCALAPPDATA%`,
 /// `%USERNAME%`). Mandatory only; it locks nothing.
 pub const LOG_FOLDER: &str = "LogFolder";
 
@@ -460,7 +460,7 @@ fn log_folder(value: &Value) -> Option<std::path::PathBuf> {
 }
 
 /// `value` as a [`LOG_FOLDER`]: trimmed, each `%NAME%` replaced by `var(NAME)`, then a full
-/// path (a relative one would depend on where SolidCraft was started) without control
+/// path (a relative one would depend on where TANIT was started) without control
 /// characters, at most [`MAX_LOG_FOLDER`] bytes; None for anything else. A variable that is
 /// not set or is empty, a lone `%`, or a name with a separator in it is None, not a folder
 /// with `%` in its name: two people would share it.
@@ -603,12 +603,12 @@ impl Policy {
         locked
     }
 
-    /// The administrator set a mandatory value: SolidCraft says it is managed.
+    /// The administrator set a mandatory value: TANIT says it is managed.
     pub fn managed(&self) -> bool {
         self.mandatory.any()
     }
 
-    /// The folder the administrator gave for SolidCraft's log, if any.
+    /// The folder the administrator gave for TANIT's log, if any.
     pub fn log_folder(&self) -> Option<&std::path::Path> {
         self.mandatory.log_folder.as_deref()
     }
@@ -1202,7 +1202,7 @@ mod tests {
     #[test]
     fn the_log_folder_is_a_full_path_on_one_line_and_anything_else_is_not_set() {
         let folder = |v: Value| layer(&[(LOG_FOLDER, v)]).log_folder;
-        let full = if cfg!(windows) { r"C:\ProgramData\ACME\SolidCraft logs" } else { "/var/log/acme/solidcraft" };
+        let full = if cfg!(windows) { r"C:\ProgramData\ACME\TANIT logs" } else { "/var/log/acme/solidcraft" };
         assert_eq!(folder(Value::Text(format!("  {full} "))).as_deref(), Some(std::path::Path::new(full)));
         for hostile in [
             Value::Text(String::new()),

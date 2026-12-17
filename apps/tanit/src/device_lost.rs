@@ -90,7 +90,7 @@ pub fn note(software: bool, out_of_memory: bool, reason: Option<&str>, unkept: O
     let unsaved = first.next().map(|c| c.to_uppercase().chain(first).collect::<String>()).unwrap_or_default();
     let cause =
         if out_of_memory { "Graphics or system memory ran out" } else { "The graphics device was reset (the graphics driver stopped responding)" };
-    let mut note = format!("{cause}, so SolidCraft closed and started again. {unsaved}.");
+    let mut note = format!("{cause}, so TANIT closed and started again. {unsaved}.");
     if software {
         note.push_str(" This start uses software rendering, which doesn't depend on the graphics driver.");
     }
@@ -152,7 +152,7 @@ fn executable(
     }
 }
 
-/// Start SolidCraft again with the same arguments, the loss stamped at `lost_at` and its `reason`,
+/// Start TANIT again with the same arguments, the loss stamped at `lost_at` and its `reason`,
 /// on the software renderer when `software`, naming the designs whose unsaved changes weren't
 /// kept (`unkept`).
 pub fn restart(software: bool, lost_at: u64, reason: &str, unkept: &[String]) {
@@ -180,7 +180,7 @@ pub fn end() -> ! {
     crate::watchdog::leaving();
     let watchdog = std::thread::Builder::new().name("solidcraft-exit".into()).spawn(|| {
         std::thread::sleep(END_GRACE);
-        solidcraft_engine::note!("SolidCraft graphics: still closing after the device was lost; aborting");
+        solidcraft_engine::note!("TANIT graphics: still closing after the device was lost; aborting");
         std::process::abort();
     });
     if let Err(e) = watchdog {
@@ -309,13 +309,13 @@ mod tests {
     fn a_restart_from_an_appimage_starts_the_appimage() {
         use std::path::{Path, PathBuf};
         let mounted = PathBuf::from("/tmp/.mount_SolidCxyz/usr/bin/solidcraft");
-        let image = Path::new("/home/u/SolidCraft.AppImage");
+        let image = Path::new("/home/u/TANIT.AppImage");
         let pick = |exe: &PathBuf, appimage, appdir| super::executable(exe.clone(), appimage, appdir, |p: &Path| p == image);
-        assert_eq!(pick(&mounted, Some("/home/u/SolidCraft.AppImage"), Some("/tmp/.mount_SolidCxyz")), image);
+        assert_eq!(pick(&mounted, Some("/home/u/TANIT.AppImage"), Some("/tmp/.mount_SolidCxyz")), image);
         assert_eq!(pick(&mounted, Some("/home/u/Gone.AppImage"), Some("/tmp/.mount_SolidCxyz")), mounted, "no such file");
         assert_eq!(pick(&mounted, None, Some("/tmp/.mount_SolidCxyz")), mounted);
         let installed = PathBuf::from("/usr/bin/solidcraft");
-        assert_eq!(pick(&installed, Some("/home/u/SolidCraft.AppImage"), Some("/tmp/.mount_Other")), installed, "not inside that AppImage");
-        assert_eq!(pick(&installed, Some("/home/u/SolidCraft.AppImage"), None), installed);
+        assert_eq!(pick(&installed, Some("/home/u/TANIT.AppImage"), Some("/tmp/.mount_Other")), installed, "not inside that AppImage");
+        assert_eq!(pick(&installed, Some("/home/u/TANIT.AppImage"), None), installed);
     }
 }

@@ -250,7 +250,7 @@ thread_local! {
 fn pictures_dir() -> Option<std::path::PathBuf> {
     // Tests never touch the user's real folder.
     #[cfg(test)]
-    let own = TEST_PICTURES.with(|d| d.borrow().clone()).unwrap_or_else(|| std::env::temp_dir().join("SolidCraft").join("thumbnails"));
+    let own = TEST_PICTURES.with(|d| d.borrow().clone()).unwrap_or_else(|| std::env::temp_dir().join("TANIT").join("thumbnails"));
     #[cfg(test)]
     let dir = Some(own);
     #[cfg(not(test))]
@@ -941,7 +941,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 }
 
-/// SolidCraft's rail: Start, New, Open, Recover; the design's own entries; the app's.
+/// TANIT's rail: Start, New, Open, Recover; the design's own entries; the app's.
 fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
     let busy = app.file_picker_busy();
     let design = !crate::documents::active_is_blank(app);
@@ -2414,7 +2414,7 @@ mod tests {
     }
 
     /// #5296: the GLB tile writes an assembly's occurrences as named nodes; with the
-    /// `glb_export_hierarchy` preference off it writes the flat file of SolidCraft 0.40.
+    /// `glb_export_hierarchy` preference off it writes the flat file of TANIT 0.40.
     #[test]
     fn the_glb_tile_follows_the_hierarchy_preference() {
         let mut h = crate::scenario::Harness::new();

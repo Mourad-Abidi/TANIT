@@ -832,7 +832,7 @@ fn check_case_in(
         }
     };
     out["sources"] = want["sources"].clone();
-    // A capability SolidCraft doesn't have yet (no command or parameter for it): recorded as a
+    // A capability TANIT doesn't have yet (no command or parameter for it): recorded as a
     // case so the gap is visible, never run against a stand-in.
     if let Some(missing) = want["missing"].as_str() {
         out["status"] = json!("unsupported");

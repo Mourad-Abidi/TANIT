@@ -41,18 +41,24 @@ pub fn stamp() {
     let dirty = ask(&["status", "--porcelain", "--untracked-files=no"]).is_some();
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let (y, m, d) = civil(secs.div_euclid(86_400));
-    let yy = (y % 100) as u32;
-    let q = ((m - 1) / 3 + 1) as u32;
-    let stable = format!("v{yy}.{q}");
-    let nightly = format!("v{yy}.{m:02}.{d:02}");
 
-    let channel = std::env::var("TANIT_CHANNEL").unwrap_or_else(|_| "nightly".into());
-    let tanit_version = if channel == "stable" { stable.clone() } else { nightly.clone() };
+    let cargo_version = env!("CARGO_PKG_VERSION");
+    let fallback_version = match cargo_version {
+        "1.0-alpha" => "vAlpha1.0",
+        "1.5-alpha" => "vAlpha1.5",
+        "3.5-bravo" => "vBravo3.5",
+        _ => "vAlpha1.0",
+    };
+
+    let git_version = ask(&["describe", "--tags", "--match", "v*"]).unwrap_or_else(|| fallback_version.into());
+    let tanit_version = std::env::var("TANIT_VERSION").filter(|v| !v.trim().is_empty()).unwrap_or(git_version);
+
+    let is_stable = tanit_version.ends_with("1.0");
+    let stability_status = if is_stable { "STABLE" } else { "UNSTABLE — NOT FOR PRODUCTION" };
 
     println!("cargo:rustc-env=TANIT_VERSION={tanit_version}");
-    println!("cargo:rustc-env=TANIT_VERSION_STABLE={stable}");
-    println!("cargo:rustc-env=TANIT_VERSION_NIGHTLY={nightly}");
-    println!("cargo:rustc-env=TANIT_UPSTREAM_VERSION=solidcraft v0.63.0, solidcore v0.1.0");
+    println!("cargo:rustc-env=TANIT_STABILITY_STATUS={stability_status}");
+    println!("cargo:rustc-env=TANIT_UPSTREAM_VERSION=TANIT {tanit_version}, solidcore v1.0.0");
     println!("cargo:rustc-env=SOLIDCRAFT_COMMIT={commit}");
     println!("cargo:rustc-env=SOLIDCRAFT_SHORT_COMMIT={short}{}", if dirty { "+" } else { "" });
     println!("cargo:rustc-env=SOLIDCRAFT_BUILD_DATE={y:04}-{m:02}-{d:02}");

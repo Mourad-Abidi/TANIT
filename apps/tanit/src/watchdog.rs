@@ -1,4 +1,4 @@
-//! When SolidCraft dies outright (a crash inside a graphics driver, say), it starts again at once
+//! When TANIT dies outright (a crash inside a graphics driver, say), it starts again at once
 //! into the designs that were open, with nothing lost.
 //!
 //! - **Windows and Linux:** the normal launch is a small watchdog that runs the app as its child
@@ -25,7 +25,7 @@
 //! ([`MAX_CRASHES`]).
 //!
 //! Each start a watchdog makes carries a one-use token file ([`CHILD_ENV`]): the child claims it
-//! by deleting it ([`claim`]), so a later SolidCraft that inherited the variable (a restart, a new
+//! by deleting it ([`claim`]), so a later TANIT that inherited the variable (a restart, a new
 //! window) is never taken for a supervised child. A run that ends on purpose (a quit under way, the
 //! abort after a lost graphics device) says so first ([`leaving`]), so a crash while it closes
 //! starts nothing again.
@@ -442,7 +442,7 @@ pub fn run(
                 return None;
             }
             Err(e) => {
-                solidcraft_engine::note!("SolidCraft: could not start again after a crash: {e}");
+                solidcraft_engine::note!("TANIT: could not start again after a crash: {e}");
                 return Some(1);
             }
         };
@@ -458,7 +458,7 @@ pub fn run(
                     log::warn!("watchdog: could not start the app: {e}; running unwatched");
                     return None;
                 }
-                solidcraft_engine::note!("SolidCraft: could not start again after a crash: {e}");
+                solidcraft_engine::note!("TANIT: could not start again after a crash: {e}");
                 return Some(1);
             }
         };
@@ -488,7 +488,7 @@ pub fn run(
         match after_crash(ran, restart.as_ref(), crashes) {
             Some(again) => {
                 solidcraft_engine::note!(
-                    "SolidCraft: crashed ({why}); starting again{}{}",
+                    "TANIT: crashed ({why}); starting again{}{}",
                     if again.restore { " into the open designs" } else { " normally" },
                     if again.software { " on the software renderer" } else { "" }
                 );
@@ -496,7 +496,7 @@ pub fn run(
             }
             None => {
                 solidcraft_engine::note!(
-                    "SolidCraft: crashed ({why}) {} times within {} minutes; not starting again",
+                    "TANIT: crashed ({why}) {} times within {} minutes; not starting again",
                     MAX_CRASHES + 1,
                     WINDOW_SECS / 60
                 );
@@ -591,7 +591,7 @@ pub fn helper() -> ! {
     let (Ok(exe), Ok(token)) = (std::env::current_exe(), Token::create(Some(&again))) else { std::process::exit(0) };
     if let Err(e) = command(&exe, &watch.args, &token, Some(&again)).spawn() {
         token.remove();
-        solidcraft_engine::note!("SolidCraft: could not start again after a crash: {e}");
+        solidcraft_engine::note!("TANIT: could not start again after a crash: {e}");
     }
     std::process::exit(0)
 }
@@ -640,17 +640,17 @@ pub fn note(restart: &Restart, behind: Option<usize>, dead: Option<&solidcraft_e
     let mut note = if restart.restore {
         match dead {
             Some(d) if d.complete && d.changes_since_copy == 0 && behind == Some(0) => {
-                format!("SolidCraft restarted after {what}; nothing was lost.")
+                format!("TANIT restarted after {what}; nothing was lost.")
             }
             Some(d) if d.complete && d.changes_since_copy > 0 => format!(
-                "SolidCraft restarted after {what}. Your designs are back as last copied; the last {} before the crash may not be in them.",
+                "TANIT restarted after {what}. Your designs are back as last copied; the last {} before the crash may not be in them.",
                 if d.changes_since_copy == 1 { "change".to_string() } else { format!("{} changes", d.changes_since_copy) }
             ),
-            _ => format!("SolidCraft restarted after {what}. Your designs are back as last copied, which may miss the last changes."),
+            _ => format!("TANIT restarted after {what}. Your designs are back as last copied, which may miss the last changes."),
         }
     } else {
         format!(
-            "SolidCraft crashed {} times within {} minutes, so this start doesn't reopen your designs by itself: their unsaved changes are offered for recovery.",
+            "TANIT crashed {} times within {} minutes, so this start doesn't reopen your designs by itself: their unsaved changes are offered for recovery.",
             restart.crashed.len(),
             WINDOW_SECS / 60
         )
@@ -959,7 +959,7 @@ mod tests {
         let run = Run { pid: 1, from: 1, to: 2 };
         let restart = Restart { crashed: vec![run], restore: true, software: false, graphics: Some(true) };
         let nothing = solidcraft_engine::crash::DeadSession { complete: true, ..Default::default() };
-        assert_eq!(note(&restart, Some(0), Some(&nothing)), "SolidCraft restarted after a graphics driver crash; nothing was lost.");
+        assert_eq!(note(&restart, Some(0), Some(&nothing)), "TANIT restarted after a graphics driver crash; nothing was lost.");
         // A copy behind (another tab's still being written), or no record: not "nothing".
         assert!(note(&restart, Some(1), Some(&nothing)).contains("may miss the last changes"));
         assert!(note(&restart, None, Some(&nothing)).contains("may miss the last changes"));
@@ -968,7 +968,7 @@ mod tests {
         assert!(note(&restart, Some(0), None).contains("may miss the last changes"));
         let software = Restart { software: true, graphics: None, ..restart.clone() };
         let text = note(&software, Some(0), Some(&nothing));
-        assert!(text.starts_with("SolidCraft restarted after a crash; nothing was lost."), "{text}");
+        assert!(text.starts_with("TANIT restarted after a crash; nothing was lost."), "{text}");
         assert!(text.contains("software rendering"), "{text}");
         let offer = Restart { restore: false, crashed: vec![run; 3], ..restart };
         assert!(note(&offer, None, None).contains("crashed 3 times within 10 minutes"));

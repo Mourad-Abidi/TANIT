@@ -16,7 +16,7 @@ const VIEWS: [&str; 4] = ["model", "sheet", "render", "animation"];
 /// The view the process was asked to start on, until the window takes it.
 static START_VIEW: Mutex<Option<String>> = Mutex::new(None);
 
-/// The arguments that start another SolidCraft on `design`, on `view` when it names one
+/// The arguments that start another TANIT on `design`, on `view` when it names one
 /// (`--view render`). The flag goes first so a design path can never be read as one.
 pub fn command_line(exe: &Path, design: &Path, view: Option<&str>) -> Vec<OsString> {
     let mut line = vec![exe.as_os_str().to_owned()];
@@ -57,7 +57,7 @@ pub fn drag_out_is_tear_off(pointer: egui::Pos2, bar: egui::Rect) -> bool {
     pointer.y > bar.max.y + TEAR_OFF_DISTANCE
 }
 
-/// Start another SolidCraft on the saved `design` (on `view` when it names one), detached so it
+/// Start another TANIT on the saved `design` (on `view` when it names one), detached so it
 /// outlives this window. The error is `ui.new_window.unsupported` in the browser, otherwise the
 /// system's reason; the caller shows it with `ui.new_window.failed`.
 pub fn open_in_new_window(design: &Path, view: Option<&str>) -> Result<(), String> {

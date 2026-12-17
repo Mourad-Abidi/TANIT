@@ -2077,7 +2077,7 @@ fn the_links_stay_in_help_about_and_home_when_the_pills_are_off() {
     h.settle();
     assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_none() && rect_of("titlebar:discord").is_none());
     for (label, url) in [
-        ("Support SolidCraft on Ko-fi…", "https://ko-fi.com/mouradabidi"),
+        ("Support TANIT on Ko-fi…", "https://ko-fi.com/mouradabidi"),
         ("Join the Reddit community…", "https://www.reddit.com/r/TANIT_Engineering/"),
         ("Join the Discord…", "https://discord.com/invite/SftzqYE4c"),
     ] {

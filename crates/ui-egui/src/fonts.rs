@@ -1,4 +1,4 @@
-//! The host part of the interface type: SolidCraft's bundled IBM Plex faces (from its look,
+//! The host part of the interface type: TANIT's bundled IBM Plex faces (from its look,
 //! `solidcraft_look::fonts`), user overrides, and language-specific system fallbacks (CJK, Hangul,
 //! Thai, Hebrew, Arabic, Georgian), installed under the names the kit's type API gives (see [`crate::ui_kit::type_face`]).
 //! The same definitions are used on desktop and web; the web shell adds Japanese and Chinese
@@ -1578,7 +1578,7 @@ mod tests {
     }
 }
 
-/// The kit's CJK font loader over SolidCraft's languages (the catalogs decide which are CJK).
+/// The kit's CJK font loader over TANIT's languages (the catalogs decide which are CJK).
 #[cfg(test)]
 mod cjk_loader_tests {
     use crate::ui_kit::type_face::*;

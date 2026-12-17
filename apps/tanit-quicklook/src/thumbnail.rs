@@ -1,6 +1,6 @@
-//! macOS Finder icons for SolidCraft designs: the picture a desktop save keeps in the design.
+//! macOS Finder icons for TANIT designs: the picture a desktop save keeps in the design.
 //!
-//! A Quick Look thumbnail extension (`SolidCraft.app/Contents/PlugIns`). Finder asks it for a
+//! A Quick Look thumbnail extension (`TANIT.app/Contents/PlugIns`). Finder asks it for a
 //! design's icon; it reads `cache/thumbnail.png` with `solidcraft-design-preview`, which never
 //! opens the model, and has Core Graphics scale the picture into the icon. A design without a
 //! picture (a browser download, a design saved before its model was evaluated) keeps the generic
@@ -40,7 +40,7 @@ mod provider {
         // SAFETY: QLThumbnailProvider has no subclassing requirements beyond overriding
         // `provideThumbnailForFileRequest:completionHandler:`, and the class adds no ivars or Drop.
         #[unsafe(super(QLThumbnailProvider))]
-        #[name = "SolidCraftThumbnailProvider"]
+        #[name = "TANITThumbnailProvider"]
         pub struct ThumbnailProvider;
 
         impl ThumbnailProvider {

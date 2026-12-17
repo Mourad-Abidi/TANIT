@@ -1,4 +1,4 @@
-//! The system asks SolidCraft to stop (#7345): a shutdown or restart (systemd sends SIGTERM), the
+//! The system asks TANIT to stop (#7345): a shutdown or restart (systemd sends SIGTERM), the
 //! session ending (SIGHUP), or Ctrl+C in a terminal (SIGINT). Their default action kills the
 //! process on the spot, so `on_exit` never ran, the crash journal stayed behind and the next start
 //! reported a crash. Now the first such signal closes the app as a forced quit does: unsaved

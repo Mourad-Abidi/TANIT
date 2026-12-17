@@ -1,6 +1,6 @@
-//! macOS Quick Look previews of SolidCraft designs: the model in 3D, turned with the pointer.
+//! macOS Quick Look previews of TANIT designs: the model in 3D, turned with the pointer.
 //!
-//! A Quick Look preview extension (`SolidCraft.app/Contents/PlugIns`). Pressing Space on a design
+//! A Quick Look preview extension (`TANIT.app/Contents/PlugIns`). Pressing Space on a design
 //! in Finder shows the display meshes a save keeps in the design (`cache/preview.bin`, read with
 //! `solidcraft-design-preview`), drawn with Metal ([`viewer`]): drag to turn the model, Shift-drag,
 //! right-drag or middle-drag to pan, scroll or pinch to zoom, and Option-double-click or middle
@@ -46,7 +46,7 @@ mod provider {
         // controllers implement QLPreviewingController, as this one does. No ivars, no Drop.
         #[unsafe(super(NSViewController, NSResponder, NSObject))]
         #[thread_kind = MainThreadOnly]
-        #[name = "SolidCraftPreviewController"]
+        #[name = "TANITPreviewController"]
         pub struct PreviewController;
 
         unsafe impl NSObjectProtocol for PreviewController {}

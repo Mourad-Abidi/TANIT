@@ -1,6 +1,6 @@
-//! SolidCraft's control channel: the loopback listeners (the app's port and the agent chat's own
+//! TANIT's control channel: the loopback listeners (the app's port and the agent chat's own
 //! endpoint) with their token files, served by the shared control server (`solidcraft_control`)
-//! with what SolidCraft's requests mean ([`SolidCraft`]).
+//! with what TANIT's requests mean ([`TANIT`]).
 
 use std::net::TcpListener;
 use std::sync::mpsc::{Sender, channel};
@@ -44,11 +44,11 @@ impl Wake {
 /// token in each, removed when the app ends unless another launch has written the file since.
 static TOKEN_FILES: std::sync::Mutex<Vec<(std::path::PathBuf, String)>> = std::sync::Mutex::new(Vec::new());
 
-/// What SolidCraft's requests mean to the control server: commands by their ids, batches and
+/// What TANIT's requests mean to the control server: commands by their ids, batches and
 /// scripts by their steps, and which ones read, write a file or change the design.
-struct SolidCraft;
+struct TANIT;
 
-impl Protocol for SolidCraft {
+impl Protocol for TANIT {
     fn summary(&self, method: &str, p: &Value) -> Summary {
         let command = match method {
             "engine.execute" | "command" => p.get("command").and_then(Value::as_str).and_then(solidcraft_engine::find_command).map(|c| c.id),
@@ -127,7 +127,7 @@ fn hub(ctx: egui::Context, wake: Wake) -> Arc<Hub> {
     static HUB: OnceLock<Arc<Hub>> = OnceLock::new();
     Arc::clone(HUB.get_or_init(|| {
         Arc::new(Hub::new(
-            SolidCraft,
+            TANIT,
             move || {
                 ctx.request_repaint();
                 wake.run_logic_now();
@@ -319,7 +319,7 @@ mod tests {
             }
         });
         let waits = Waits { short: Duration::from_millis(100), long: Duration::from_secs(60), token: Waits::default().token };
-        let hub = Arc::new(Hub::new(SolidCraft, || {}, MAX_LINE).with_waits(waits));
+        let hub = Arc::new(Hub::new(TANIT, || {}, MAX_LINE).with_waits(waits));
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 let (tx, hub) = (tx.clone(), Arc::clone(&hub));
@@ -427,12 +427,12 @@ mod tests {
 
     #[test]
     fn solidcraft_protocol_marks_read_only_inspection_queries() {
-        assert!(SolidCraft.is_read_only("engine.execute", &json!({"command": "document.list"})));
-        assert!(SolidCraft.is_read_only("engine.execute", &json!({"command": "document.revision"})));
-        assert!(SolidCraft.is_read_only("document.selection", &json!({})));
-        assert!(!SolidCraft.is_read_only("document.inspect", &json!({})));
-        assert!(SolidCraft.is_read_only("ui.documents", &json!({})));
-        assert!(!SolidCraft.is_read_only("ui.documents", &json!({"action": "close"})));
-        assert!(!SolidCraft.is_read_only("engine.execute", &json!({"command": "doc.open"})));
+        assert!(TANIT.is_read_only("engine.execute", &json!({"command": "document.list"})));
+        assert!(TANIT.is_read_only("engine.execute", &json!({"command": "document.revision"})));
+        assert!(TANIT.is_read_only("document.selection", &json!({})));
+        assert!(!TANIT.is_read_only("document.inspect", &json!({})));
+        assert!(TANIT.is_read_only("ui.documents", &json!({})));
+        assert!(!TANIT.is_read_only("ui.documents", &json!({"action": "close"})));
+        assert!(!TANIT.is_read_only("engine.execute", &json!({"command": "doc.open"})));
     }
 }

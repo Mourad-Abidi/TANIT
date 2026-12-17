@@ -1,4 +1,4 @@
-//! SolidCraft headless command line.
+//! TANIT headless command line.
 //!
 //! ```text
 //! solidcraft-cli run <script.json|-|design.sc|part.step|mesh.3mf> [--in design|part.step|mesh.3mf] [--out FILE]... [--save FILE] [--quiet] [--results] [--timings] [--profile] [--json-out FILE] [--allow-errors]
@@ -29,13 +29,13 @@
 //! solidcraft-cli mcp setup [--dry-run] [--client NAME] [--live] (alias: mcp install) add it to OpenCode, Claude Desktop, Claude Code, Cursor
 //! solidcraft-cli plugin check <folder|plugin.zip> [--json]    what Install and a call would refuse, with fixes
 //! solidcraft-cli plugin test <folder|plugin.zip> [--json] [--out DIR] [--require-cases]  run the plugin's tests/*.json on the real host
-//! solidcraft-cli licences                                     SolidCraft's licence and the third-party licences
+//! solidcraft-cli licences                                     TANIT's licence and the third-party licences
 //! solidcraft-cli icon --out F.png|F.ico [--size N]             the app icon (packaging; drawn, not a file)
 //!
 //! --plugin-limits FILE.json (local sessions only)              user plugin resource ceilings; connected desktops use their own preferences
 //! --plugins-dir DIR (local sessions only)                     installed plugins (default: the app's own)
 //! --keep-plugin-approvals (local sessions only)               keep plugin approvals between runs, in the plugins folder's grant store
-//! --debug (with any command)                                  SolidCraft's debug log on stderr (or RUST_LOG=LEVEL)
+//! --debug (with any command)                                  TANIT's debug log on stderr (or RUST_LOG=LEVEL)
 //! --max-file-size SIZE (with any command)                     read STEP and design files up to SIZE (2GB, 1500MB; at most 16GB)
 //! ```
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -149,7 +149,7 @@ const USAGE_BENCH_EDIT: &str = "  solidcraft-cli bench-edit <script.json|recipe.
 /// `save-stress`'s lines in the usage: the file saved over and over.
 const USAGE_SAVE_STRESS: &str = "  solidcraft-cli save-stress <path> <rounds>\n";
 /// The flags every command takes, at the end of the top-level usage.
-const USAGE_DEBUG: &str = "  --debug, with any command: what SolidCraft logs (why a body has no display plan, why a save left its\n      model cache out), on stderr; RUST_LOG=error|warn|info|debug|trace sets one level for every crate\n  --max-file-size SIZE, with any command: read STEP and import files and design files up to SIZE for this run\n      (for example 2GB or 1500MB; at most 16GB; the defaults are 512 MB and 256 MB, and a smaller SIZE keeps them)\n";
+const USAGE_DEBUG: &str = "  --debug, with any command: what TANIT logs (why a body has no display plan, why a save left its\n      model cache out), on stderr; RUST_LOG=error|warn|info|debug|trace sets one level for every crate\n  --max-file-size SIZE, with any command: read STEP and import files and design files up to SIZE for this run\n      (for example 2GB or 1500MB; at most 16GB; the defaults are 512 MB and 256 MB, and a smaller SIZE keeps them)\n";
 
 const USAGE_PLUGIN_LIMITS: &str = "  --plugin-limits FILE.json, with local commands: user ceilings {max_fuel, max_memory_mib, max_host_calls, max_deadline_ms}; defaults 100000000000 / 128 MiB / 256 calls / 30000 ms, invocation defaults remain 10000000 / 64 MiB / 256 calls / 5000 ms of guest time. With mcp use --headless; connected desktops keep their own preferences.\n";
 
@@ -191,7 +191,7 @@ const COMMANDS: &[Command] = &[
 
 /// Whether this process should run the CLI rather than a window.
 ///
-/// SolidCraft.app ships one engine binary under two names: its `Contents/MacOS/solidcraft-cli`
+/// TANIT.app ships one engine binary under two names: its `Contents/MacOS/solidcraft-cli`
 /// starts the same executable with `--cli` (packaging/macos/package.sh). A process started under
 /// the CLI's own name runs the CLI too, as the standalone `solidcraft-cli` binary does.
 pub fn invoked_as_cli() -> bool {
@@ -767,7 +767,7 @@ fn script_path(path: &str) -> Result<(), String> {
     if ext.eq_ignore_ascii_case("json") {
         Ok(())
     } else if ext.eq_ignore_ascii_case("sc") || ext.eq_ignore_ascii_case("solidcraft") {
-        Err(format!("{path}: not a SolidCraft design (a command script or recipe runs only from a .json file)"))
+        Err(format!("{path}: not a TANIT design (a command script or recipe runs only from a .json file)"))
     } else {
         Err(format!("{path}: neither a design nor a .json command script or recipe"))
     }
@@ -911,14 +911,14 @@ fn script_of(v: Value) -> Result<Value, String> {
     if v.get("features").is_some() && v.get("commands").is_none() { recipe::to_script(&v) } else { Ok(v) }
 }
 
-/// `run --save FILE` over a design another SolidCraft has open (a fresh lock beside it, #16199):
+/// `run --save FILE` over a design another TANIT has open (a fresh lock beside it, #16199):
 /// the save goes ahead as before, and stderr says who has it open, since that app goes on
 /// showing the design it opened and its next `file.save` is refused.
 fn warn_if_open_elsewhere(path: &str) {
     use solidcraft_engine::io::design_lock;
     if let Some(lock) = design_lock::held_elsewhere(std::path::Path::new(path), design_lock::now_secs()) {
         solidcraft_engine::note!(
-            "{path}: warning: open in SolidCraft {} by {} on {}; saved all the same, and that window still shows the design it opened",
+            "{path}: warning: open in TANIT {} by {} on {}; saved all the same, and that window still shows the design it opened",
             lock.app,
             lock.user,
             lock.host
@@ -1223,7 +1223,7 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
     // A feature that fails leaves the bodies as they were before it (a parameter change can
     // break a feature without failing the command that made it): writing them would hand out
     // the wrong part with success, so fail the run unless asked to write it anyway.
-    // A feature only a newer SolidCraft can build isn't a broken design: saving the design keeps it
+    // A feature only a newer TANIT can build isn't a broken design: saving the design keeps it
     // and hands out no part. Exporting bodies without it would, so that still stops. Likewise a
     // feature whose reference `component.update_links` just lost: the design keeps it, failed, so
     // it can be reselected there (the update warned about it), while body files are not written.
@@ -1594,7 +1594,7 @@ fn lost_text(name: &str, error: &str) -> String {
 
 /// Every failing timeline feature, one per line, as an error that says `what_now` (what the
 /// command did about it); Ok when none fails. `run` and `eval` fail on this one rule (#11225).
-/// With `skip_newer_features`, a feature from a newer SolidCraft that this build can't rebuild
+/// With `skip_newer_features`, a feature from a newer TANIT that this build can't rebuild
 /// doesn't count.
 fn timeline_ok(s: &Session, skip_newer_features: bool, lost: &[String], what_now: &str) -> Result<(), String> {
     let newer = |id: u64| {
@@ -2079,7 +2079,7 @@ fn cmd_snapshot(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The app icon: the SolidCraft logo, drawn in code on a transparent background
+/// The app icon: the TANIT logo, drawn in code on a transparent background
 /// (so packages need no committed image). `.ico` holds the Windows sizes as PNGs.
 fn cmd_icon(args: &[String]) -> Result<(), String> {
     let out = flag(args, "--out").ok_or("icon needs --out FILE.png or FILE.ico")?;
@@ -2346,7 +2346,7 @@ fn cmd_mcp(args: &[String]) -> Result<(), String> {
             let mut remote = solidcraft_mcp::Remote::new(addr, flag(args, "--token")).with_param_check(param_check);
             if let Err(e) = remote.try_connect() {
                 solidcraft_engine::note!(
-                    "solidcraft mcp: no SolidCraft app at {addr} yet ({e}); start it with `solidcraft --control {port}` \
+                    "solidcraft mcp: no TANIT app at {addr} yet ({e}); start it with `solidcraft --control {port}` \
                      (or SOLIDCRAFT_CONTROL_PORT={port}), tool calls connect once it runs"
                 );
             }
@@ -3050,14 +3050,14 @@ mod dispatch_tests {
     #[test]
     fn the_cli_answers_to_its_own_name() {
         assert!(is_cli_name(OsStr::new("solidcraft-cli")));
-        assert!(is_cli_name(OsStr::new("/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli")));
+        assert!(is_cli_name(OsStr::new("/Applications/TANIT.app/Contents/MacOS/solidcraft-cli")));
         assert!(is_cli_name(OsStr::new("solidcraft-cli.exe")));
     }
 
     #[test]
     fn the_window_is_not_the_cli() {
         assert!(!is_cli_name(OsStr::new("solidcraft")));
-        assert!(!is_cli_name(OsStr::new("SolidCraft")));
+        assert!(!is_cli_name(OsStr::new("TANIT")));
         assert!(!is_cli_name(OsStr::new("")));
     }
 

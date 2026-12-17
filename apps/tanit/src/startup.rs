@@ -690,7 +690,7 @@ pub fn relaunch_with_version_compat() -> Result<bool, String> {
         return Ok(false);
     }
     log::info!("startup: OCLP detected; re-launching with {}=1", SYSTEM_VERSION_COMPAT_ENV);
-    solidcraft_engine::note!("SolidCraft: OCLP detected; re-launching with {}=1", SYSTEM_VERSION_COMPAT_ENV);
+    solidcraft_engine::note!("TANIT: OCLP detected; re-launching with {}=1", SYSTEM_VERSION_COMPAT_ENV);
     let exe = std::env::current_exe().map_err(|e| format!("could not find own executable: {e}"))?;
     let status = std::process::Command::new(&exe)
         .args(std::env::args_os().skip(1))
@@ -729,9 +729,9 @@ pub fn max_file_size(value: Option<&str>) -> Result<u64, String> {
 
 /// The message shown when no window could be opened at all.
 pub fn no_window_message(error: &str, settings: Option<&Path>) -> String {
-    let folder = settings.map(|d| d.display().to_string()).unwrap_or_else(|| "the SolidCraft settings folder".into());
+    let folder = settings.map(|d| d.display().to_string()).unwrap_or_else(|| "the TANIT settings folder".into());
     format!(
-        "SolidCraft could not open its window.\n\n{error}\n\n\
+        "TANIT could not open its window.\n\n{error}\n\n\
          The software renderer was tried too. Things to try:\n\
          - Install or update the graphics driver (on Windows, from the GPU maker's site rather than Windows Update).\n\
          - Over Remote Desktop or in a virtual machine, enable 3D acceleration or run it on the machine itself.\n\
@@ -741,7 +741,7 @@ pub fn no_window_message(error: &str, settings: Option<&Path>) -> String {
     )
 }
 
-/// `solidcraft --open-url LINK`, as the system starts SolidCraft for a `solidcraft://` link
+/// `solidcraft --open-url LINK`, as the system starts TANIT for a `solidcraft://` link
 /// (Windows' `--open-url "%1"`, the Linux handler entry's `--open-url %u`). `None`: no
 /// `--open-url`, an ordinary launch. `Some(link)`: the argument right after the first
 /// `--open-url` (`None` when there is none, or it isn't text). Every other argument is ignored,
@@ -1111,7 +1111,7 @@ mod tests {
         let root = std::env::temp_dir().join("solidcraft-graphics-restart-fixture");
         let appdir = root.join("mount");
         let mounted = appdir.join("usr").join("bin").join("solidcraft");
-        let image = root.join("SolidCraft.AppImage");
+        let image = root.join("TANIT.AppImage");
         let outside = root.join("source").join("solidcraft");
         let looks_similar = root.join("mount-other").join("solidcraft");
         let exists = |path: &std::path::Path| path == image;
@@ -1245,7 +1245,7 @@ mod tests {
             assert!(recovered.attempt.is_none());
             assert_eq!(
                 recovered.note,
-                Some(format!("The previous start with Vulkan did not open the window. SolidCraft restored {label}.")),
+                Some(format!("The previous start with Vulkan did not open the window. TANIT restored {label}.")),
                 "recovery describes both APIs using their displayed names"
             );
             expected["backend"] = serde_json::json!(previous);
@@ -1526,8 +1526,8 @@ mod tests {
 
     #[test]
     fn the_message_names_the_settings_folder_and_safe_mode() {
-        let m = no_window_message("no adapter", Some(Path::new("/x/SolidCraft")));
-        assert!(m.contains("no adapter") && m.contains("/x/SolidCraft") && m.contains("--safe-mode"));
+        let m = no_window_message("no adapter", Some(Path::new("/x/TANIT")));
+        assert!(m.contains("no adapter") && m.contains("/x/TANIT") && m.contains("--safe-mode"));
     }
 
     #[test]

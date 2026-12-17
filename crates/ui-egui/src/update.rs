@@ -6,7 +6,7 @@
 //!
 //! A launcher (ArtCraft Launcher) can manage this copy: `SOLIDCRAFT_MANAGED_BY=<its name>`, or its
 //! `installed.json` records this installation. The checks run as before, but the window only says
-//! to update SolidCraft in that launcher: no Update now, no AppImage replacement, no Download.
+//! to update TANIT in that launcher: no Update now, no AppImage replacement, no Download.
 //!
 //! The request is the only thing sent: no identifiers, no usage data. A short timeout keeps it
 //! from hanging, a failed check (offline, rate limited) stays silent and is retried later, and
@@ -85,7 +85,7 @@ pub fn stability_status(version: &str) -> &'static str {
     if clean.ends_with("1.0") || clean.ends_with("1.0.0") { "STABLE" } else { "UNSTABLE — NOT FOR PRODUCTION" }
 }
 
-/// A version as SolidCraft's tags and builds spell it: `0.10.0`, `v0.11.0-rc.1`,
+/// A version as TANIT's tags and builds spell it: `0.10.0`, `v0.11.0-rc.1`,
 /// `0.9.0-nightly.20261014.36.1`, or `vAlpha1.0`.
 pub fn parse_version(v: &str) -> Option<semver::Version> {
     let v = v.trim();
@@ -142,7 +142,7 @@ pub fn is_test_version(v: &str) -> bool {
 
 // ---- installations ----------------------------------------------------------------------------
 
-/// How this copy of SolidCraft was installed: decides which file Download fetches and whether
+/// How this copy of TANIT was installed: decides which file Download fetches and whether
 /// the system's package manager is the way to update.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InstallKind {
@@ -165,14 +165,14 @@ pub enum InstallKind {
     /// Installed by the `.msi` for all users (under Program Files, or in the folder the installer
     /// recorded).
     WindowsMsi,
-    /// Installed by the `.msi` just for this user (`%LocalAppData%\Programs\SolidCraft` by default,
+    /// Installed by the `.msi` just for this user (`%LocalAppData%\Programs\TANIT` by default,
     /// recorded under HKCU): updates run in that per-user context, with no administrator.
     WindowsMsiPerUser,
     /// The portable `.zip`, unpacked somewhere.
     WindowsPortable,
-    /// The lone `SolidCraft-<version>-windows-x64.exe`.
+    /// The lone `TANIT-<version>-windows-x64.exe`.
     WindowsExe,
-    /// `SolidCraft.app`, at this path (the bundle).
+    /// `TANIT.app`, at this path (the bundle).
     MacApp(PathBuf),
     /// A release build in a place none of the above explains (FreeBSD, a copied binary).
     Other,
@@ -187,10 +187,10 @@ pub struct Probe<'a> {
     /// The running executable.
     pub exe: Option<PathBuf>,
     pub exists: &'a dyn Fn(&Path) -> bool,
-    /// Where the Windows installer put SolidCraft (`HKLM\Software\SolidCraft`, `InstallDir`): a
+    /// Where the Windows installer put TANIT (`HKLM\Software\TANIT`, `InstallDir`): a
     /// folder chosen in its wizard can be anywhere, not only under Program Files (#1870).
     pub msi_dir: Option<PathBuf>,
-    /// The same record for a "just for me" install (`HKCU\Software\SolidCraft`, `InstallDir`).
+    /// The same record for a "just for me" install (`HKCU\Software\TANIT`, `InstallDir`).
     pub msi_user_dir: Option<PathBuf>,
 }
 
@@ -250,7 +250,7 @@ pub fn detect(p: &Probe) -> InstallKind {
     }
 }
 
-/// The SolidCraft Snap is running: `SNAP` is set and `SNAP_NAME`, when set, is ours. SolidCraft
+/// The TANIT Snap is running: `SNAP` is set and `SNAP_NAME`, when set, is ours. TANIT
 /// started from a terminal inside another snap (a confined editor) sees that snap's variables.
 pub(crate) fn is_snap(env: &dyn Fn(&str) -> Option<String>) -> bool {
     env("SNAP").is_some() && env("SNAP_NAME").is_none_or(|n| n.starts_with("tanit"))
@@ -318,7 +318,7 @@ pub const MANAGED_ENV: &str = "TANIT_MANAGED_BY";
 /// The ArtCraft Launcher's name, shown when its install record (not the variable) says it manages this copy.
 const LAUNCHER_NAME: &str = "ArtCraft Launcher";
 
-/// The key the launcher files SolidCraft under in its `installed.json`.
+/// The key the launcher files TANIT under in its `installed.json`.
 const LAUNCHER_APP_ID: &str = "tanit";
 
 /// The longest manager name shown (the variable is untrusted text).
@@ -628,7 +628,7 @@ pub struct Memo {
 }
 
 impl Memo {
-    /// An automatic check is due. `launch`: no automatic check has run since SolidCraft started,
+    /// An automatic check is due. `launch`: no automatic check has run since TANIT started,
     /// so one is due whatever the daily schedule says (someone who started yesterday's version
     /// this morning hears about today's release at the next start). GitHub's rate limit always
     /// holds. A clock set back by more than a day counts as due.
@@ -723,7 +723,7 @@ pub struct Updater {
     job: Option<(Receiver<Result<install::Outcome, String>>, Arc<install::Progress>)>,
     /// The last one-click update's result.
     pub installed: Option<Result<install::Outcome, String>>,
-    /// A program for the host to start as SolidCraft exits (restart, installer).
+    /// A program for the host to start as TANIT exits (restart, installer).
     launch: Option<(PathBuf, Vec<String>)>,
     /// The host should drop process-local graphics fallback overrides for this restart.
     graphics_restart: bool,
@@ -1001,7 +1001,7 @@ fn poll_install(app: &mut SolveApp) {
     }
     match &result {
         Ok(install::Outcome::Installer(program, args)) => {
-            // The installer replaces this program: start it once SolidCraft has closed. On
+            // The installer replaces this program: start it once TANIT has closed. On
             // Windows the installer is followed by the new version (see install::relaunch_after).
             app.updater.launch = Some(match std::env::current_exe() {
                 #[cfg(windows)]
@@ -1061,7 +1061,7 @@ pub fn take_graphics_restart(app: &mut SolveApp) -> bool {
     std::mem::take(&mut app.updater.graphics_restart) && app.updater.launch.is_some()
 }
 
-/// For the host, as SolidCraft exits: the program to start (the new version, an installer).
+/// For the host, as TANIT exits: the program to start (the new version, an installer).
 pub fn take_launch(app: &mut SolveApp) -> Option<(PathBuf, Vec<String>)> {
     app.updater.launch.take()
 }
@@ -1288,7 +1288,7 @@ enum State {
     Downloading,
     /// The update is installed and waits for a restart.
     Restart,
-    /// An installer is waiting for SolidCraft to close.
+    /// An installer is waiting for TANIT to close.
     Started,
     /// A verified macOS disk image waits for Quit and update before Finder opens.
     ReadyDmg,

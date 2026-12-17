@@ -160,7 +160,7 @@ pub fn run(
     wake: &crate::control_server::Wake,
     kept: &mut Option<Box<crate::App>>,
 ) -> eframe::Result {
-    solidcraft_engine::note!("SolidCraft: the window runs on its own runner (SOLIDCRAFT_{ENV}=eframe runs eframe's)");
+    solidcraft_engine::note!("TANIT: the window runs on its own runner (SOLIDCRAFT_{ENV}=eframe runs eframe's)");
     let renderer = eframe::egui_wgpu::RendererOptions {
         msaa_samples: u32::from(options.multisampling.max(1)),
         depth_stencil_format: eframe::egui_wgpu::depth_format_from_bits(options.depth_buffer, options.stencil_buffer),

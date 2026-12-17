@@ -282,7 +282,7 @@ mod tests {
         let (still, painted) = frame(&ctx, &mut starting, &mut log);
         assert!(still);
         assert!(log.is_empty(), "no step ran before the first frame: {log:?}");
-        assert!(painted.iter().any(|t| t == "SolidCraft"), "{painted:?}");
+        assert!(painted.iter().any(|t| t == "TANIT"), "{painted:?}");
         assert!(ctx.has_requested_repaint(), "the next frame comes without input");
 
         let (still, painted) = frame(&ctx, &mut starting, &mut log);
