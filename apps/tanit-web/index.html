@@ -21,7 +21,7 @@
   <meta name="twitter:description" content="Open-source parametric CAD built in Rust. Desktop, browser, and MCP for AI agents.">
   <meta name="twitter:image" content="https://docs.solidcraft.io/og.png">
   <meta name="twitter:image:alt" content="SolidCraft: open-source parametric CAD built in Rust">
-  <link data-trunk rel="rust" data-bin="solidcraft-web" data-cargo-profile-release="web-release" data-wasm-opt="z" data-weak-refs />
+  <link data-trunk rel="rust" data-bin="tanit-web" data-cargo-profile-release="web-release" data-wasm-opt="z" data-weak-refs />
   <!-- The Forms compute worker runs the app's own wasm (src/compute_worker.rs). -->
   <link data-trunk rel="copy-file" href="compute-worker.js" />
   <link data-trunk rel="copy-file" href="../../assets/fonts/biz-udp-gothic/BIZUDPGothic-Regular.ttf" data-target-path="fonts" />
@@ -46,7 +46,9 @@
   <!-- Installable as an app (manifest.webmanifest); the icons are the Linux exports of the app mark. -->
   <meta name="theme-color" content="#343840">
   <link rel="manifest" href="manifest.webmanifest">
+  <!--suppress HtmlUnknownTarget -->
   <link rel="icon" type="image/png" sizes="32x32" href="icons/32x32/io.tangencylabs.solidcraft.png">
+  <!--suppress HtmlUnknownTarget -->
   <link rel="apple-touch-icon" href="icons/256x256/io.tangencylabs.solidcraft.png">
   <link data-trunk rel="copy-file" href="manifest.webmanifest" />
   <link data-trunk rel="copy-file" href="channel-storage.txt" />
@@ -56,7 +58,10 @@
 </head>
 <body>
   <canvas id="solidcraft_canvas"></canvas>
-  <div id="solidcraft_loading" role="status"><img src="loading-logo.svg" alt=""><span class="sr-only">Loading SolidCraft&hellip;</span></div>
+  <div id="solidcraft_loading" role="status">
+    <!--suppress HtmlUnknownTarget -->
+    <img src="loading-logo.svg" alt=""><span class="sr-only">Loading SolidCraft&hellip;</span>
+  </div>
   <script>
     // Offline use and updates (sw.js; written into release builds by `cargo xtask web-offline`).
     if ("serviceWorker" in navigator) {
