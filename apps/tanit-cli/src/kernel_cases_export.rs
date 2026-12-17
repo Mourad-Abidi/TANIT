@@ -162,9 +162,8 @@ pub fn write(root: &Path, dir: &str, out: &Value, capture: Capture) -> Result<()
                         ends.push(id);
                         result.push(json!({"body": name, "operand": format!("b{id}")}));
                     }
-                    (None, None) => why_not.push(format!(
-                        "body {name:?} is no kernel operation's output nor an operand: TANIT built it or changed the kernel's record"
-                    )),
+                    (None, None) => why_not
+                        .push(format!("body {name:?} is no kernel operation's output nor an operand: TANIT built it or changed the kernel's record")),
                 }
             }
             if world.is_empty() {

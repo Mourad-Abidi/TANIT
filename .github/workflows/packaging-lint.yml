@@ -9,11 +9,21 @@ on:
 
 jobs:
   lint:
+    name: Packaging Lint (ShellCheck & actionlint)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Run packaging lint checks
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ShellCheck and actionlint
         run: |
-          echo "Checking packaging scripts and YAML files"
-          shellcheck packaging/*.sh packaging/linux/*.sh packaging/macos/*.sh || true
-          actionlint || true
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          bash <(curl -sSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) 1.7.7 /usr/local/bin
+
+      - name: Run ShellCheck
+        run: |
+          shellcheck packaging/env.sh packaging/*.sh packaging/linux/*.sh packaging/macos/*.sh packaging/freebsd/*.sh packaging/web/*.sh packaging/python/*.sh
+
+      - name: Run actionlint
+        run: |
+          actionlint

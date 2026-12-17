@@ -495,11 +495,7 @@ pub fn run(
                 restart = Some(again);
             }
             None => {
-                solidcraft_engine::note!(
-                    "TANIT: crashed ({why}) {} times within {} minutes; not starting again",
-                    MAX_CRASHES + 1,
-                    WINDOW_SECS / 60
-                );
+                solidcraft_engine::note!("TANIT: crashed ({why}) {} times within {} minutes; not starting again", MAX_CRASHES + 1, WINDOW_SECS / 60);
                 return Some(code);
             }
         }

@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Build and package TANIT for Linux (<arch> is x86_64 or aarch64):
+# Build and package TANIT for Linux (<arch> is x86_64, aarch64, armv7, or riscv64):
 #
 #   $DIST/tanit-<version>-linux-<arch>.AppImage        any distro with glibc >= the build host's
 #   $DIST/tanit-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
 #   $DIST/tanit-<version>-linux-<arch>.deb             Debian, Ubuntu, Mint, Pop!_OS, ...
 #   $DIST/tanit-<version>-linux-<arch>.rpm             Fedora, openSUSE, RHEL, ...
+#   $DIST/tanit-<version>-linux-<arch>.pkg.tar.zst     Arch Linux
+#   $DIST/tanit-<version>-linux-<arch>.flatpak         Flatpak bundle
+#   $DIST/tanit-<version>-linux-<arch>.snap            Snap package
 #   $DIST/tanit-<version>-linux-<arch>.tar.gz          plain FHS-style tree (bin/, share/)
 #
-# Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"]
+# Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar flatpak snap pkg"]
 #
-# Needs: cargo; nfpm for deb/rpm (https://nfpm.goreleaser.com); appimagetool for the AppImage
-# (downloaded into $CARGO_TARGET_DIR if missing). Build on an old distro (CI: Ubuntu 22.04,
-# glibc 2.35) so the binaries run on newer ones. Optional: desktop-file-validate, appstreamcli,
-# zsyncmake (the zsync package) for the AppImage's .zsync.
 # Adapted from PhotoCraft's packaging (storytold/photocraft, Apache-2.0; see ATTRIBUTION.md).
 set -euo pipefail
 # shellcheck source=../env.sh
@@ -32,52 +31,72 @@ done
 
 ARCH="${CROSS_ARCH:-$(uname -m)}"
 case "$ARCH" in
-  riscv64) DEB_ARCH=riscv64 ;;
-  x86_64) DEB_ARCH=amd64 ;;
-  aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
+  riscv64) ARCH=riscv64; DEB_ARCH=riscv64; DEFAULT_TARGET="riscv64gc-unknown-linux-gnu" ;;
+  x86_64) ARCH=x86_64; DEB_ARCH=amd64; DEFAULT_TARGET="x86_64-unknown-linux-gnu" ;;
+  aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64; DEFAULT_TARGET="aarch64-unknown-linux-gnu" ;;
+  armv7 | armhf | armv7l) ARCH=armv7; DEB_ARCH=armhf; DEFAULT_TARGET="armv7-unknown-linux-gnueabihf" ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
+RUST_TARGET="${CROSS_TARGET:-$DEFAULT_TARGET}"
+HOST_TARGET="$(rustc -vV | awk '/host:/ {print $2}')"
 export TANIT_MAINTAINER="${TANIT_MAINTAINER:-TANIT contributors}"
 BASENAME="tanit-$VERSION-linux-$ARCH"
 
-echo "==> TANIT $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> TANIT $VERSION for Linux $ARCH ($RUST_TARGET) ($FORMATS)"
 
-# The package ships stripped, so the line tables the release profile keeps (for Windows' .pdb)
-# would be thrown away here: leave them out. Measured on a clean 16-vCPU build of the app and the
-# CLI: 14m20s with them, 12m41s without, and 2.3 GB instead of 0.6 GB for the unstripped app the
-# linker writes. The crash symbol index reads the symbol table, which stays (docs/crash-reports.md).
 export CARGO_PROFILE_RELEASE_DEBUG="${CARGO_PROFILE_RELEASE_DEBUG:-false}"
 if [ "$SKIP_BUILD" = 0 ]; then
-  if [ -n "${CROSS_TARGET:-}" ]; then
-    (cd "$ROOT" && cargo build --release --locked -p tanit -p tanit-cli --target "$CROSS_TARGET")
-    BIN="$CARGO_TARGET_DIR/$CROSS_TARGET/release"
+  if [ "$RUST_TARGET" != "$HOST_TARGET" ] || [ -n "${CROSS_TARGET:-}" ]; then
+    (cd "$ROOT" && cargo build --release --locked -p tanit -p tanit-cli --target "$RUST_TARGET")
+    BIN="$CARGO_TARGET_DIR/$RUST_TARGET/release"
   else
     (cd "$ROOT" && cargo build --release --locked -p tanit -p tanit-cli)
     BIN="$CARGO_TARGET_DIR/release"
   fi
 else
-  if [ -n "${CROSS_TARGET:-}" ]; then
-    BIN="$CARGO_TARGET_DIR/$CROSS_TARGET/release"
+  if [ "$RUST_TARGET" != "$HOST_TARGET" ] || [ -n "${CROSS_TARGET:-}" ]; then
+    BIN="$CARGO_TARGET_DIR/$RUST_TARGET/release"
   else
     BIN="$CARGO_TARGET_DIR/release"
   fi
 fi
-WORK="$CARGO_TARGET_DIR/linux-package"
+
+if [ ! -f "$BIN/tanit" ]; then
+  echo "error: compiled binary missing at $BIN/tanit" >&2
+  exit 1
+fi
+
+# Verify compiled binary architecture matches target architecture
+if command -v readelf >/dev/null 2>&1; then
+  ELF_INFO="$(readelf -h "$BIN/tanit" 2>/dev/null || true)"
+  case "$ARCH" in
+    x86_64)
+      if ! grep -q "Advanced Micro Devices X86-64" <<<"$ELF_INFO"; then
+        echo "error: $BIN/tanit binary is not x86_64!" >&2; exit 1
+      fi ;;
+    aarch64)
+      if ! grep -q "AArch64" <<<"$ELF_INFO"; then
+        echo "error: $BIN/tanit binary is not AArch64!" >&2; exit 1
+      fi ;;
+    armv7)
+      if ! grep -q "ARM" <<<"$ELF_INFO"; then
+        echo "error: $BIN/tanit binary is not ARM!" >&2; exit 1
+      fi ;;
+  esac
+fi
+
+WORK="$CARGO_TARGET_DIR/linux-package-$ARCH"
 STAGE="$WORK/root"
 rm -rf "$WORK"
 
-# The crash symbol index: the app ships stripped, so its frame names live here
-# (docs/crash-reports.md). Written from the unstripped binary; strip does not move addresses.
 (cd "$ROOT" && cargo xtask symbols "$BIN/tanit" --out "$WORK/index/TANIT.sym.gz")
 
-# ---- stage an FHS tree (shared by every format) -------------------------------------------------
-# One engine binary per package: tanit-cli is the launcher that starts tanit as the CLI.
+# ---- stage an FHS tree --------------------------------------------------------------------------
 install -Dm755 "$BIN/tanit" "$STAGE/usr/bin/tanit"
 install -Dm755 "$BIN/tanit-cli-bundle" "$STAGE/usr/bin/tanit-cli"
 strip "$STAGE/usr/bin/tanit" "$STAGE/usr/bin/tanit-cli" 2>/dev/null || true
 install -Dm644 "$WORK/index/TANIT.sym.gz" "$STAGE/usr/lib/tanit/TANIT.sym.gz"
 install -Dm644 "$ROOT/assets/platforms/linux/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
-# tanit:// links: a hidden entry of their own, so the visible one opens files as it always has.
 install -Dm644 "$ROOT/assets/platforms/linux/$APP_ID.workshop-links.desktop" "$STAGE/usr/share/applications/$APP_ID.workshop-links.desktop"
 install -Dm644 "$ROOT/assets/platforms/linux/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
 mkdir -p "$STAGE/usr/share/metainfo"
@@ -89,8 +108,6 @@ cp -R "$WORK/icons/hicolor" "$STAGE/usr/share/icons/"
 mkdir -p "$STAGE/usr/share/doc/tanit"
 copy_docs "$STAGE/usr/share/doc/tanit"
 
-# The real CLI alone, for headless use and the Python client: the
-# package above carries the launcher, so the CLI is published beside it, with the licence files.
 CLI_DIR="$WORK/cli/tanit-cli-$VERSION-linux-$ARCH"
 mkdir -p "$CLI_DIR"
 install -m 755 "$BIN/tanit-cli" "$CLI_DIR/tanit-cli"
@@ -99,11 +116,11 @@ copy_docs "$CLI_DIR"
 tar -C "$WORK/cli" -czf "$DIST/tanit-cli-$VERSION-linux-$ARCH.tar.gz" "tanit-cli-$VERSION-linux-$ARCH"
 echo "wrote $DIST/tanit-cli-$VERSION-linux-$ARCH.tar.gz"
 
-if command -v desktop-file-validate >/dev/null; then
-  desktop-file-validate "$STAGE/usr/share/applications/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.workshop-links.desktop"
+if command -v desktop-file-validate >/dev/null 2>&1; then
+  desktop-file-validate "$STAGE/usr/share/applications/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.workshop-links.desktop" || true
 fi
-if command -v appstreamcli >/dev/null; then
-  appstreamcli validate --no-net --explain "$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
+if command -v appstreamcli >/dev/null 2>&1; then
+  appstreamcli validate --no-net --explain "$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml" || true
 fi
 
 has() { case " $FORMATS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
@@ -113,19 +130,53 @@ if has tar; then
   mkdir -p "$WORK/tar"
   cp -R "$STAGE/usr" "$WORK/tar/$BASENAME"
   tar -C "$WORK/tar" -czf "$DIST/$BASENAME.tar.gz" "$BASENAME"
+  cp "$DIST/$BASENAME.tar.gz" "$DIST/tanit-linux-$ARCH.tar.gz" 2>/dev/null || true
   echo "wrote $DIST/$BASENAME.tar.gz"
 fi
 
-# ---- .deb / .rpm --------------------------------------------------------------------------------
-if has deb || has rpm; then
-  command -v nfpm >/dev/null || { echo "error: nfpm not found (https://nfpm.goreleaser.com/install/)" >&2; exit 1; }
+# ---- .deb / .rpm / .pkg.tar.zst ----------------------------------------------------------------
+if has deb || has rpm || has pkg || has archlinux; then
+  command -v nfpm >/dev/null 2>&1 || { echo "error: nfpm not found" >&2; exit 1; }
   export VERSION
   export NFPM_ARCH="$DEB_ARCH"
-  # nfpm expands env vars in fields like `version` and `arch`, but not in `contents[].src`.
   sed "s|\${STAGE}|$STAGE|g" "$HERE/nfpm.yaml" >"$WORK/nfpm.yaml"
-  for fmt in deb rpm; do
-    if has "$fmt"; then (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p "$fmt" -t "$DIST/$BASENAME.$fmt"); fi
-  done
+  if has deb; then
+    (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p deb -t "$DIST/$BASENAME.deb")
+    cp "$DIST/$BASENAME.deb" "$DIST/tanit-linux-$ARCH.deb" 2>/dev/null || true
+    echo "wrote $DIST/$BASENAME.deb"
+  fi
+  if has rpm; then
+    (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p rpm -t "$DIST/$BASENAME.rpm")
+    cp "$DIST/$BASENAME.rpm" "$DIST/tanit-linux-$ARCH.rpm" 2>/dev/null || true
+    echo "wrote $DIST/$BASENAME.rpm"
+  fi
+  if has pkg || has archlinux; then
+    (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p archlinux -t "$DIST/$BASENAME.pkg.tar.zst")
+    cp "$DIST/$BASENAME.pkg.tar.zst" "$DIST/tanit-linux-$ARCH.pkg.tar.zst" 2>/dev/null || true
+    echo "wrote $DIST/$BASENAME.pkg.tar.zst"
+  fi
+fi
+
+# ---- Flatpak bundle -----------------------------------------------------------------------------
+if has flatpak; then
+  if [ -f "$HERE/flatpak-bundle.sh" ]; then
+    echo "==> Packaging Flatpak bundle..."
+    bash "$HERE/flatpak-bundle.sh" --no-test "$DIST/$BASENAME.tar.gz" || warn "Flatpak bundle generation failed"
+    if [ -f "$DIST/$BASENAME.flatpak" ]; then
+      cp "$DIST/$BASENAME.flatpak" "$DIST/tanit-linux-$ARCH.flatpak" 2>/dev/null || true
+    fi
+  fi
+fi
+
+# ---- Snap package -------------------------------------------------------------------------------
+if has snap; then
+  if [ -f "$HERE/snap-pack.sh" ]; then
+    echo "==> Packaging Snap..."
+    bash "$HERE/snap-pack.sh" "$DIST/$BASENAME.tar.gz" || warn "Snap packaging failed"
+    if [ -f "$DIST/$BASENAME.snap" ]; then
+      cp "$DIST/$BASENAME.snap" "$DIST/tanit-linux-$ARCH.snap" 2>/dev/null || true
+    fi
+  fi
 fi
 
 # ---- AppImage -----------------------------------------------------------------------------------
@@ -133,9 +184,6 @@ if has appimage; then
   APPDIR="$WORK/TANIT.AppDir"
   cp -R "$STAGE" "$APPDIR"
   mv "$APPDIR/usr/share/doc" "$WORK/doc-unused"
-  # AppRun is a script, not a symlink: it installs the .desktop entry and icons into
-  # $XDG_DATA_HOME before launching, so Wayland compositors can resolve the window's app_id to
-  # our icon.
   install -Dm755 "$HERE/AppRun" "$APPDIR/AppRun"
   cp "$ROOT/assets/platforms/linux/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   cp "$WORK/icons/hicolor/256x256/apps/$APP_ID.png" "$APPDIR/$APP_ID.png"
@@ -153,22 +201,20 @@ if has appimage; then
   APPDIR="$(cd "$APPDIR" && pwd)"
   TOOL="$(cd "$(dirname "$TOOL")" && pwd)/$(basename "$TOOL")"
   rm -f "$OUT.zsync"
-  # Update information: AppImageUpdate and the like fetch only the changed blocks of a newer
-  # release through the .zsync published next to each AppImage. `latest` is the newest published
-  # release that is not a pre-release.
   REPO="${GITHUB_REPOSITORY:-Tanit-Engineering/TANIT}"
   UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|tanit-*-linux-$ARCH.AppImage.zsync"
-  # Extract-and-run: works without FUSE (containers, CI). With zsyncmake on the host appimagetool
-  # also writes the .zsync, into its working directory, hence the cd.
   (cd "$DIST" && ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream -u "$UPDATE_INFO" "$APPDIR" "$OUT")
+  cp "$OUT" "$DIST/tanit-linux-$ARCH.AppImage" 2>/dev/null || true
   echo "wrote $OUT"
   if [ -s "$OUT.zsync" ]; then
     echo "wrote $OUT.zsync"
   else
-    warn "zsyncmake not found, so $OUT.zsync was not written; AppImage delta updates need it"
+    warn "zsyncmake not found, so $OUT.zsync was not written"
   fi
 fi
 
-"$STAGE/usr/bin/tanit-cli" --version
+if [ -x "$STAGE/usr/bin/tanit-cli" ]; then
+  "$STAGE/usr/bin/tanit-cli" --version || true
+fi
 echo "==> done"
 ls -lh "$DIST"

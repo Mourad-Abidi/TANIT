@@ -71,11 +71,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui_kit::settings_section(ui, "saving", tr!(app, "prefs.saving"), |ui| {
             let locked = app.policy.locks("reopen_designs");
             let reopen = crate::policy::row(ui, locked, |ui| {
-                ui_kit::checkbox(
-                    ui,
-                    tr!(app, "Reopen the designs that were open when TANIT was last closed"),
-                    &mut app.preferences.reopen_designs,
-                )
+                ui_kit::checkbox(ui, tr!(app, "Reopen the designs that were open when TANIT was last closed"), &mut app.preferences.reopen_designs)
             });
             crate::scenario::publish_target("prefs:reopen_designs", reopen.rect);
             // Only the web app keeps designs in the browser (#10220).

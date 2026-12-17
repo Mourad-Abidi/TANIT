@@ -343,12 +343,32 @@ if [ "$NOTARIZE" = 1 ]; then
   notarize "$DMG"
   staple "$DMG"
   validate "$DMG"
-  # Gatekeeper's verdict on the DMG and on the app as a user gets it.
   spctl -a -t open --context context:primary-signature -vv "$DMG"
   MNT="$(mktemp -d)"
   hdiutil attach -readonly -nobrowse -mountpoint "$MNT" "$DMG"
   spctl --assess --type execute --verbose=4 "$MNT/TANIT.app"
   hdiutil detach "$MNT"
+fi
+cp "$DMG" "$DIST/tanit-macos-$ARCH.dmg" 2>/dev/null || true
+
+# ---- .app.tar.gz Archive -----------------------------------------------------------------------
+APP_TARBALL="$DIST/tanit-$VERSION-macos-$ARCH.app.tar.gz"
+echo "==> building $APP_TARBALL"
+tar -C "$WORK" -czf "$APP_TARBALL" "TANIT.app"
+cp "$APP_TARBALL" "$DIST/tanit-macos-$ARCH.app.tar.gz" 2>/dev/null || true
+echo "wrote $APP_TARBALL"
+
+# ---- PKG Installer -----------------------------------------------------------------------------
+PKG="$DIST/tanit-$VERSION-macos-$ARCH.pkg"
+if command -v pkgbuild >/dev/null 2>&1; then
+  echo "==> building $PKG"
+  pkgbuild --root "$APP" --install-location "/Applications/TANIT.app" \
+    --identifier "$MACOS_BUNDLE_ID" --version "$SHORT_VERSION" "$PKG"
+  if [ -n "$SIGN_IDENTITY" ]; then
+    sign_code "$PKG"
+  fi
+  cp "$PKG" "$DIST/tanit-macos-$ARCH.pkg" 2>/dev/null || true
+  echo "wrote $PKG"
 fi
 
 # ---- CLI ---------------------------------------------------------------------------------------
@@ -361,11 +381,11 @@ copy_docs "$CLI_DIR"
 rm -f "$CLI_ZIP"
 ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
 if [ "$NOTARIZE" = 1 ]; then
-  # A zip of bare executables can't be stapled; Gatekeeper finds the ticket online.
   echo "==> notarizing $CLI_ZIP"
   notarize "$CLI_ZIP"
 fi
 
 "$WORK/bin/tanit-cli" --version
 echo "==> done"
-ls -lh "$DMG" "$CLI_ZIP"
+ls -lh "$DIST"
+

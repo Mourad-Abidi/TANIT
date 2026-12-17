@@ -42,14 +42,21 @@ jobs:
             TAG_NAME="${RAW_TAG}"
             VERSION="${RAW_TAG#v}"
           elif [[ -n "$CARGO_VERSION" ]]; then
-            TAG_NAME="v${CARGO_VERSION}"
+            if [[ "$CARGO_VERSION" =~ ^([0-9]+(\.[0-9]+)*)-([a-zA-Z]+)$ ]]; then
+              ITER="${BASH_REMATCH[1]}"
+              CODE="${BASH_REMATCH[3]}"
+              CODE_CAP="$(tr '[:lower:]' '[:upper:]' <<<"${CODE:0:1}")${CODE:1}"
+              TAG_NAME="v${CODE_CAP}${ITER}"
+            else
+              TAG_NAME="v${CARGO_VERSION}"
+            fi
             VERSION="${CARGO_VERSION}"
           else
-            TAG_NAME="release-v1.0.0-alpha"
+            TAG_NAME="vAlpha1.0"
             VERSION="1.0.0-alpha"
           fi
 
-          if [[ "$VERSION" =~ (Alpha|Bravo|Charlie|Delta|Echo|Foxtrot|Golf|Hotel|India|Juliett|Kilo|Lima|Mike|November|Oscar|Papa|Quebec|Romeo|Sierra|Tango|Uniform|Victor|Whiskey|Xray|Yankee|Zulu)1\.0$ ]]; then
+          if [[ "$VERSION" =~ (Alpha|Bravo|Charlie|Delta|Echo|Foxtrot|Golf|Hotel|India|Juliett|Kilo|Lima|Mike|November|Oscar|Papa|Quebec|Romeo|Sierra|Tango|Uniform|Victor|Whiskey|Xray|Yankee|Zulu)1\.0$ ]] || [[ "$TAG_NAME" =~ 1\.0$ ]]; then
             IS_STABLE="true"
             PRERELEASE="false"
             STATUS_LABEL="STABLE"
@@ -70,7 +77,6 @@ jobs:
     name: Build (${{ matrix.platform.name }})
     needs: prepare
     runs-on: ${{ matrix.platform.os }}
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -131,28 +137,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust
+      - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Add Rust Cross Targets
+        shell: bash
+        run: |
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            rustup target add aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf riscv64gc-unknown-linux-gnu || true
+          elif [[ "${{ runner.os }}" == "Windows" ]]; then
+            rustup target add x86_64-pc-windows-msvc i686-pc-windows-msvc aarch64-pc-windows-msvc || true
+          elif [[ "${{ runner.os }}" == "macOS" ]]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin || true
+          fi
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Install Linux Dependencies
+      - name: Install Linux Dependencies & Cross Compilers
         if: runner.os == 'Linux' && matrix.platform.arch != 'wasm32'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             build-essential pkg-config \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf \
             libxkbcommon-dev libwayland-dev \
             libxkbcommon-x11-0 libasound2-dev \
             libudev-dev libgtk-3-dev libssl-dev \
             desktop-file-utils appstream zsync file zip unzip zstd
+          curl -sfL https://raw.githubusercontent.com/goreleaser/nfpm/main/scripts/entrypoint.sh | sh -s -- -b /usr/local/bin || true
 
       - name: Install Windows Tools (WiX & NSIS)
         if: runner.os == 'Windows'
         run: |
-          dotnet tool install --global wix --version 5.0.2
-          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2
+          dotnet tool install --global wix --version 5.0.2 || true
+          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2 || true
           choco install nsis -y --no-progress || true
 
       - name: Install Web Tools
@@ -173,31 +193,116 @@ jobs:
           if [[ "${{ matrix.platform.script }}" == *.ps1 ]]; then
             pwsh -File "${{ matrix.platform.script }}" -Arch ${{ matrix.platform.arch }}
           else
-            CROSS_ARCH="${{ matrix.platform.arch }}" bash "${{ matrix.platform.script }}" || true
+            CROSS_ARCH="${{ matrix.platform.arch }}" bash "${{ matrix.platform.script }}"
           fi
-          ls -la dist/release || ls -la target/release || true
+          ls -lh dist/release
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: release-artifacts-${{ matrix.platform.arch }}
+          name: release-artifacts-${{ matrix.platform.arch }}-${{ matrix.platform.os }}
           path: |
             dist/release/*
-            target/release/*.AppImage*
-            target/release/*.deb
-            target/release/*.rpm
-            target/release/*.dmg
-            target/release/*.zip
-            target/release/*.msi
-            target/release/*.tar.gz
-            target/release/*.pkg
-            target/release/*.zst
           if-no-files-found: warn
 
-  publish:
-    name: Assemble & Publish Release
+  completeness-gate:
+    name: Release Completeness & Integrity Gate
     needs: [prepare, build]
     if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      gate_passed: ${{ steps.gate.outputs.gate_passed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download All Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded_artifacts
+
+      - name: Validate Artifact Matrix & Generate Manifest
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release_assets
+          find downloaded_artifacts -type f -exec cp {} release_assets/ \;
+          cd release_assets
+          ls -la
+
+          if [ -z "$(ls -A .)" ]; then
+            echo "::error::No release artifacts found!"
+            echo "gate_passed=false" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+          # Check empty or zero-byte files
+          for f in *; do
+            if [ ! -s "$f" ]; then
+              echo "::error::Empty artifact detected: $f"
+              exit 1
+            fi
+          done
+
+          IS_STABLE="${{ needs.prepare.outputs.is_stable }}"
+          HAS_LINUX_X64=false
+          HAS_WIN_X64=false
+          HAS_MAC=false
+
+          for f in *; do
+            if [[ "$f" == *"linux-x86_64"* ]] || [[ "$f" == *"linux-amd64"* ]]; then HAS_LINUX_X64=true; fi
+            if [[ "$f" == *"windows-x64"* ]] || [[ "$f" == *"windows-x86_64"* ]]; then HAS_WIN_X64=true; fi
+            if [[ "$f" == *"macos"* ]]; then HAS_MAC=true; fi
+          done
+
+          GATE_PASSED="true"
+          if [[ "$IS_STABLE" == "true" ]]; then
+            if [[ "$HAS_LINUX_X64" != "true" ]] || [[ "$HAS_WIN_X64" != "true" ]] || [[ "$HAS_MAC" != "true" ]]; then
+              echo "::error::STABLE Release completeness check FAILED! Missing core platform artifacts."
+              GATE_PASSED="false"
+            fi
+          fi
+
+          echo "gate_passed=$GATE_PASSED" >> $GITHUB_OUTPUT
+
+          # Build manifest.json
+          cat << EOF > manifest.json
+          {
+            "version": "${{ needs.prepare.outputs.version }}",
+            "tag": "${{ needs.prepare.outputs.tag }}",
+            "is_stable": ${{ needs.prepare.outputs.is_stable }},
+            "status_label": "${{ needs.prepare.outputs.status_label }}",
+            "completeness_gate_passed": $GATE_PASSED,
+            "generated_at": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          }
+          EOF
+
+          # Build release report
+          cat << EOF > ../release_report.md
+          ## TANIT Release ${{ needs.prepare.outputs.version }}
+
+          Classification: **${{ needs.prepare.outputs.status_label }}**
+          Completeness Gate Status: **$GATE_PASSED**
+
+          ### Artifacts & Checksums
+          EOF
+          while read -r line; do
+            echo "- \`$line\`" >> ../release_report.md
+          done < SHA256SUMS.txt
+
+          if [[ "$GATE_PASSED" != "true" ]]; then
+            echo "::error::Completeness gate failed validation!"
+            exit 1
+          fi
+
+  publish:
+    name: Publish Release
+    needs: [prepare, completeness-gate]
+    if: needs.completeness-gate.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -208,39 +313,13 @@ jobs:
         with:
           path: downloaded_artifacts
 
-      - name: Consolidate & Checksum Assets
-        id: consolidate
+      - name: Consolidate Release Assets
         shell: bash
         run: |
           mkdir -p release_assets
           find downloaded_artifacts -type f -exec cp {} release_assets/ \;
           cd release_assets
-          ls -la
-
-          if [ -z "$(ls -A .)" ]; then
-            echo "::error::No release artifacts found from matrix builds!"
-            exit 1
-          fi
-
           sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Generate Build Status Report
-        shell: bash
-        run: |
-          echo "Generating build status and release report..."
-          cat << 'EOF' > release_report.md
-          ## TANIT Release ${{ needs.prepare.outputs.version }}
-
-          Classification: **${{ needs.prepare.outputs.status_label }}**
-
-          ### Artifacts Generated
-          EOF
-          cd release_assets
-          for f in *; do
-            echo "- $f ($(du -h "$f" | cut -f1))" >> ../release_report.md
-          done
-          cat ../release_report.md
 
       - name: Create & Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -257,7 +336,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Update Latest Stable Pointer (Stable Releases Only)
-        if: needs.prepare.outputs.is_stable == 'true' && success()
+        if: needs.prepare.outputs.is_stable == 'true' && needs.completeness-gate.result == 'success'
         shell: bash
         run: |
           echo "Stable release published successfully. Updating stable reference pointer."

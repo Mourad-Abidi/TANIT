@@ -23,5 +23,8 @@ jobs:
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
 
+      - name: Check Formatting
+        run: cargo fmt --all --check
+
       - name: Run xtask CI checks
         run: cargo xtask ci --all
