@@ -1,5 +1,6 @@
-name: Rust (Disabled)
-on: []
+name: Rust CI (Disabled)
+on:
+  workflow_dispatch: {}
 jobs:
   disabled:
     runs-on: ubuntu-latest

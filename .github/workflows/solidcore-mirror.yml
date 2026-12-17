@@ -1,5 +1,6 @@
-name: Solidcore Mirror (Disabled)
-on: []
+name: SolidCore Mirror (Disabled)
+on:
+  workflow_dispatch: {}
 jobs:
   disabled:
     runs-on: ubuntu-latest

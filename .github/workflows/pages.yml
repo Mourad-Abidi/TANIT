@@ -2,8 +2,10 @@ name: Deploy tanit-web & Landing Page to GitHub Pages
 
 on:
   push:
-    branches: ["main", "master"]
-  workflow_dispatch:
+    branches:
+      - main
+      - master
+  workflow_dispatch: {}
 
 # Permissions required for GitHub Pages deployment with OpenID Connect (OIDC) token
 permissions:

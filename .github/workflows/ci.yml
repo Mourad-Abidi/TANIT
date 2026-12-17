@@ -1,5 +1,6 @@
 name: CI (Disabled)
-on: []
+on:
+  workflow_dispatch: {}
 jobs:
   disabled:
     runs-on: ubuntu-latest

@@ -1,5 +1,6 @@
-name: Solidcore Nightly (Disabled)
-on: []
+name: SolidCore Nightly (Disabled)
+on:
+  workflow_dispatch: {}
 jobs:
   disabled:
     runs-on: ubuntu-latest
