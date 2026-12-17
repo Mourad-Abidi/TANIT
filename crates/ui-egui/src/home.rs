@@ -49,7 +49,225 @@ const SAMPLE_PICTURES: [&[u8]; 6] = [
 /// built design (opened at once when picked).
 type Made = (String, Option<PreviewImage>, Option<Session>);
 
-#[derive(Default)]
+/// Real contributor parsed from GitHub API or initial snapshot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RealContributor {
+    pub initials: String,
+    pub name: String,
+    pub detail: String,
+    pub since_iso: String,
+    pub avatar_url: String,
+    pub avatar_image: Option<egui::ColorImage>,
+}
+
+fn default_top_contributors() -> Vec<RealContributor> {
+    vec![
+        RealContributor {
+            initials: "MA".into(),
+            name: "Mourad-Abidi".into(),
+            detail: "93 commits".into(),
+            since_iso: "2026-12-17".into(),
+            avatar_url: String::new(),
+            avatar_image: None,
+        },
+    ]
+}
+
+fn default_latest_contributors() -> Vec<RealContributor> {
+    vec![
+        RealContributor {
+            initials: "MA".into(),
+            name: "Mourad-Abidi".into(),
+            detail: "Packaging & UI".into(),
+            since_iso: "2026-12-17".into(),
+            avatar_url: String::new(),
+            avatar_image: None,
+        },
+    ]
+}
+
+pub fn is_ai_or_bot(login: &str, user_type: Option<&str>) -> bool {
+    if let Some(t) = user_type {
+        if t.eq_ignore_ascii_case("Bot") {
+            return true;
+        }
+    }
+    let lower = login.to_lowercase();
+    lower.contains("claude")
+        || lower.contains("copilot")
+        || lower.contains("cursor")
+        || lower.contains("chatgpt")
+        || lower.contains("gemini")
+        || lower.contains("dependabot")
+        || lower.contains("github-actions")
+        || lower.contains("[bot]")
+        || lower.ends_with("-bot")
+        || lower.starts_with("bot-")
+        || lower == "bot"
+        || lower.contains("-ai-")
+        || lower.starts_with("ai-")
+        || lower.ends_with("-ai")
+}
+
+pub fn make_initials(name: &str) -> String {
+    let clean = name.trim();
+    let parts: Vec<&str> = clean
+        .split(|c: char| c == ' ' || c == '-' || c == '_')
+        .filter(|s| !s.is_empty())
+        .collect();
+    if parts.len() >= 2 {
+        let f = parts[0].chars().next().unwrap_or('C');
+        let s = parts[1].chars().next().unwrap_or('1');
+        format!("{}{}", f.to_ascii_uppercase(), s.to_ascii_uppercase())
+    } else if clean.len() >= 2 {
+        let mut chars = clean.chars();
+        let f = chars.next().unwrap_or('C');
+        let s = chars.next().unwrap_or('1');
+        format!("{}{}", f.to_ascii_uppercase(), s.to_ascii_uppercase())
+    } else if let Some(f) = clean.chars().next() {
+        format!("{}1", f.to_ascii_uppercase())
+    } else {
+        "C1".into()
+    }
+}
+
+fn decode_avatar(bytes: &[u8]) -> Option<egui::ColorImage> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let rgba = img.to_rgba8();
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    Some(egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()))
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct GhContributor {
+    login: String,
+    avatar_url: Option<String>,
+    #[serde(rename = "type")]
+    user_type: Option<String>,
+    contributions: Option<u64>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct GhCommitAuthor {
+    login: Option<String>,
+    #[serde(rename = "type")]
+    user_type: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct GhCommitPerson {
+    date: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct GhCommitInner {
+    author: Option<GhCommitPerson>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct GhCommitItem {
+    commit: Option<GhCommitInner>,
+    author: Option<GhCommitAuthor>,
+}
+
+fn fetch_github_contributors(
+    http: Option<&crate::update::HttpGet>,
+) -> Result<(Vec<RealContributor>, Vec<RealContributor>), crate::update::FetchError> {
+    const CONTRIBUTORS_URL: &str = "https://api.github.com/repos/Tanit-Engineering/TANIT/contributors?per_page=100";
+    const COMMITS_URL: &str = "https://api.github.com/repos/Tanit-Engineering/TANIT/commits?per_page=30";
+
+    let get_body = |url: &str| -> Result<Vec<u8>, crate::update::FetchError> {
+        if let Some(get) = http {
+            get(url)
+        } else {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                solidcraft_engine::plugin::github_http::get(url)
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                Err(crate::update::FetchError::Failed("no network client".into()))
+            }
+        }
+    };
+
+    let body = get_body(CONTRIBUTORS_URL)?;
+    let parsed: Vec<GhContributor> = serde_json::from_slice(&body)
+        .map_err(|e| crate::update::FetchError::Failed(format!("failed to parse contributors: {e}")))?;
+
+    let valid: Vec<&GhContributor> = parsed
+        .iter()
+        .filter(|c| !is_ai_or_bot(&c.login, c.user_type.as_deref()))
+        .collect();
+
+    let mut top: Vec<RealContributor> = valid
+        .iter()
+        .map(|c| {
+            let commits = c.contributions.unwrap_or(1);
+            let url = c.avatar_url.clone().unwrap_or_default();
+            let avatar_image = if !url.is_empty() {
+                let img_url = if url.contains('?') {
+                    format!("{url}&s=64")
+                } else {
+                    format!("{url}?s=64")
+                };
+                get_body(&img_url).ok().and_then(|bytes| decode_avatar(&bytes))
+            } else {
+                None
+            };
+            RealContributor {
+                initials: make_initials(&c.login),
+                name: c.login.clone(),
+                detail: format!("{commits} commits"),
+                since_iso: "2026-12-17".into(),
+                avatar_url: url,
+                avatar_image,
+            }
+        })
+        .collect();
+
+    if top.is_empty() {
+        top = default_top_contributors();
+    }
+
+    let mut latest = Vec::new();
+    if let Ok(commits_body) = get_body(COMMITS_URL) {
+        if let Ok(commits_parsed) = serde_json::from_slice::<Vec<GhCommitItem>>(&commits_body) {
+            let mut seen = std::collections::HashSet::new();
+            for item in commits_parsed {
+                if let Some(author) = &item.author {
+                    if let Some(login) = &author.login {
+                        if !is_ai_or_bot(login, author.user_type.as_deref()) && seen.insert(login.clone()) {
+                            let date_str = item.commit.as_ref()
+                                .and_then(|c| c.author.as_ref())
+                                .and_then(|a| a.date.as_deref())
+                                .unwrap_or("2026-12-17");
+                            let iso = date_str.get(..10).unwrap_or("2026-12-17").to_string();
+                            let avatar_image = top.iter()
+                                .find(|t| &t.name == login)
+                                .and_then(|t| t.avatar_image.clone());
+                            latest.push(RealContributor {
+                                initials: make_initials(login),
+                                name: login.clone(),
+                                detail: "Recent commit".into(),
+                                since_iso: iso,
+                                avatar_url: String::new(),
+                                avatar_image,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if latest.is_empty() {
+        latest = top.clone();
+    }
+
+    Ok((top, latest))
+}
+
 pub struct HomeState {
     section: Section,
     pub open: bool,
@@ -106,6 +324,55 @@ pub struct HomeState {
     /// Bumped when a path's recent entry changes: an answer from an older presence/provenance
     /// request for the same path must not overwrite the newer one after a save.
     generation: HashMap<String, u64>,
+    pub top_contributors: Vec<RealContributor>,
+    pub latest_contributors: Vec<RealContributor>,
+    pub avatar_textures: HashMap<String, egui::TextureHandle>,
+    contributors_asked: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    contributors_rx: Option<std::sync::mpsc::Receiver<Result<(Vec<RealContributor>, Vec<RealContributor>), crate::update::FetchError>>>,
+}
+
+impl Default for HomeState {
+    fn default() -> Self {
+        Self {
+            section: Section::default(),
+            open: false,
+            recent: Vec::new(),
+            recent_search: String::new(),
+            opened_at: std::collections::BTreeMap::new(),
+            forgotten: std::collections::BTreeSet::new(),
+            recovery_banner_hidden: false,
+            thumbs: HashMap::new(),
+            failed: std::collections::HashSet::new(),
+            samples: HashMap::new(),
+            queued: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            rx: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            sample_rx: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            remembering: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            stop: std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default()),
+            wanted: None,
+            present: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            present_asked: std::collections::HashSet::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            present_rx: Vec::new(),
+            sizes: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            size_rx: Vec::new(),
+            signed: HashMap::new(),
+            generation: HashMap::new(),
+            top_contributors: default_top_contributors(),
+            latest_contributors: default_latest_contributors(),
+            avatar_textures: HashMap::new(),
+            contributors_asked: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            contributors_rx: None,
+        }
+    }
 }
 
 impl HomeState {
@@ -581,6 +848,26 @@ fn start_sample(h: &mut HomeState) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn ask_contributors(app: &mut SolveApp, ctx: &egui::Context) {
+    if app.home.contributors_asked {
+        return;
+    }
+    app.home.contributors_asked = true;
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.home.contributors_rx = Some(rx);
+    let http = app.services.http_get.clone();
+    let ctx = ctx.clone();
+    let spawned = std::thread::Builder::new().name("contributors-fetch".into()).spawn(move || {
+        let res = fetch_github_contributors(http.as_ref());
+        let _ = tx.send(res);
+        ctx.request_repaint();
+    });
+    if spawned.is_err() {
+        app.home.contributors_rx = None;
+    }
+}
+
 /// Take finished pictures and designs (one job per frame on the web, where there are no
 /// threads).
 fn poll(app: &mut SolveApp, ctx: &egui::Context) {
@@ -589,6 +876,36 @@ fn poll(app: &mut SolveApp, ctx: &egui::Context) {
     let mut remembered: Vec<Made> = Vec::new();
     #[cfg(not(target_arch = "wasm32"))]
     {
+        ask_contributors(app, ctx);
+        if let Some(rx) = &app.home.contributors_rx {
+            match rx.try_recv() {
+                Ok(Ok((top, latest))) => {
+                    for c in top.iter().chain(latest.iter()) {
+                        if !app.home.avatar_textures.contains_key(&c.name) {
+                            if let Some(img) = &c.avatar_image {
+                                let tex = ctx.load_texture(format!("avatar_{}", c.name), img.clone(), egui::TextureOptions::LINEAR);
+                                app.home.avatar_textures.insert(c.name.clone(), tex);
+                            }
+                        }
+                    }
+                    if !top.is_empty() {
+                        app.home.top_contributors = top;
+                    }
+                    if !latest.is_empty() {
+                        app.home.latest_contributors = latest;
+                    }
+                    app.home.contributors_rx = None;
+                    ctx.request_repaint();
+                }
+                Ok(Err(_)) => {
+                    app.home.contributors_rx = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    app.home.contributors_rx = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
         start_sample(&mut app.home);
         if let Some(rx) = &app.home.sample_rx {
             match rx.try_recv() {
@@ -1123,16 +1440,6 @@ const CHANGELOG_ADDED: [&str; 4] = [
     "AI assistant panel in the workspace",
 ];
 const CHANGELOG_IMPROVED: [&str; 2] = ["Night and day mode, remembered between sessions", "Searchable settings"];
-const TOP_CONTRIBUTORS: [(&str, &str, &str, &str); 3] = [
-    ("C1", "Contributor 1", "Sketcher · 214 commits", "2025-09-12"),
-    ("C2", "Contributor 2", "PCB editor · 167 commits", "2026-02-03"),
-    ("C3", "Contributor 3", "Simulation solver · 98 commits", "2026-05-20"),
-];
-const LATEST_CONTRIBUTORS: [(&str, &str, &str, &str); 3] = [
-    ("C4", "Contributor 4", "Docs and translations", "2026-11-28"),
-    ("C5", "Contributor 5", "STEP import", "2026-11-02"),
-    ("C6", "Contributor 6", "Icons and themes", "2026-09-14"),
-];
 const TOP_DONATORS: [(&str, &str, &str, &str); 3] = [
     ("S1", "Supporter 1", "Founding supporter", "2025-10-05"),
     ("S2", "Supporter 2", "Monthly supporter", "2026-01-19"),
@@ -1178,6 +1485,19 @@ fn people<'a>(app: &SolveApp, rows: &[(&'a str, &'a str, &'a str, &str)]) -> Vec
             name: (*name).into(),
             detail: (*detail).into(),
             since: duration_since(app, since).into(),
+            avatar: None,
+        })
+        .collect()
+}
+
+fn real_people<'a>(app: &'a SolveApp, list: &'a [RealContributor]) -> Vec<start_page::Person<'a>> {
+    list.iter()
+        .map(|c| start_page::Person {
+            initials: c.initials.as_str().into(),
+            name: c.name.as_str().into(),
+            detail: c.detail.as_str().into(),
+            since: duration_since(app, &c.since_iso).into(),
+            avatar: app.home.avatar_textures.get(&c.name),
         })
         .collect()
 }
@@ -1225,8 +1545,8 @@ fn feed(app: &SolveApp) -> start_page::Feed<'_, FileAction> {
         tab_donators: tr!(app, "home.tanit_tab_donators").into(),
         contributors: start_page::FeedPeople {
             groups: vec![
-                (tr!(app, "home.tanit_top_contributors").into(), people(app, &TOP_CONTRIBUTORS)),
-                (tr!(app, "home.tanit_latest_contributors").into(), people(app, &LATEST_CONTRIBUTORS)),
+                (tr!(app, "home.tanit_top_contributors").into(), real_people(app, &app.home.top_contributors)),
+                (tr!(app, "home.tanit_latest_contributors").into(), real_people(app, &app.home.latest_contributors)),
             ],
             link: start_page::FeedLink {
                 label: tr!(app, "home.tanit_become_contributor").into(),

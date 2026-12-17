@@ -1,28 +1,56 @@
-//! The ticket server's HTTP API (tickets.solidcraft.io): every path, request and answer the app
-//! uses, in this one module. The rest of the app speaks in [`Request`]s and parsed answers, so a
-//! change on the server's side is a change here only.
+//! TANIT Supabase Reporting API: submits bug reports, feature requests, issue reports,
+//! and general feedback directly to TANIT's Supabase backend instance and TANIT_report Storage bucket.
 
 use serde_json::{Value, json};
 
 use crate::agent_chat::backend::HttpRequest as Request;
 
-/// Where reports go.
-pub const SERVER: &str = "https://tickets.solidcraft.io";
-/// The client id the server knows the app by.
-const CLIENT_ID: &str = "solidcraft";
-/// The app's slug on the server, preselected in the report.
-pub const DEFAULT_APP: &str = "solidcraft";
+/// TANIT Supabase Project URL
+pub const SUPABASE_URL: &str = "https://ooynbkvqxulzpueglhle.supabase.co";
+/// TANIT Supabase REST API endpoint
+pub const SUPABASE_REST_URL: &str = "https://ooynbkvqxulzpueglhle.supabase.co/rest/v1/";
+/// TANIT Supabase Storage Bucket
+pub const STORAGE_BUCKET: &str = "TANIT_report";
+/// TANIT Supabase Publishable Key
+pub const PUBLISHABLE_KEY: &str = "sb_publishable_AUmTcO_qZW_wZAH2Qlakgg_XOnIpiby";
 
-/// The server to talk to: [`SERVER`], or `SOLIDCRAFT_TICKETS_URL` on the desktop (a test server).
+/// Where reports go.
+pub const SERVER: &str = "https://ooynbkvqxulzpueglhle.supabase.co/rest/v1";
+/// The client id the server knows the app by.
+pub const CLIENT_ID: &str = "tanit";
+/// The app's slug on the server, preselected in the report.
+pub const DEFAULT_APP: &str = "tanit";
+/// Official TANIT GitHub Repository
+pub const TANIT_GITHUB_REPO: &str = "https://github.com/Tanit-Engineering/TANIT";
+
+/// Resolve active API key (defaults to publishable key, or env override if provided).
+pub fn api_key() -> String {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Ok(key) = std::env::var("TANIT_SUPABASE_KEY")
+        .or_else(|_| std::env::var("SUPABASE_SECRET_KEY"))
+        .or_else(|_| std::env::var("SUPABASE_KEY"))
+    {
+        if !key.trim().is_empty() {
+            return key.trim().to_string();
+        }
+    }
+    PUBLISHABLE_KEY.to_string()
+}
+
+/// The server to talk to: [`SUPABASE_REST_URL`], or `TANIT_REPORTS_URL` / `TANIT_SUPABASE_URL` on desktop.
 pub fn server() -> String {
     #[cfg(not(target_arch = "wasm32"))]
-    if let Ok(url) = std::env::var("SOLIDCRAFT_TICKETS_URL")
+    if let Ok(url) = std::env::var("TANIT_REPORTS_URL").or_else(|_| std::env::var("TANIT_SUPABASE_URL"))
         && allowed_url(&url)
-        && origin(&url).is_some_and(|o| o.path.is_empty() || o.path == "/")
     {
-        return url.trim_end_matches('/').to_string();
+        let trimmed = url.trim_end_matches('/');
+        if trimmed.ends_with("/rest/v1") {
+            return format!("{trimmed}/");
+        } else {
+            return format!("{trimmed}/rest/v1/");
+        }
     }
-    SERVER.to_string()
+    SUPABASE_REST_URL.to_string()
 }
 
 /// A URL's parts the app checks: scheme, host (lower case), port and the path from its `/`.
@@ -34,8 +62,7 @@ pub struct Origin {
     pub path: String,
 }
 
-/// `url` taken apart; None for anything that isn't a plain `http(s)://host[:port][/path]` (a user
-/// name, an empty host, a bad port).
+/// `url` taken apart; None for anything that isn't a plain `http(s)://host[:port][/path]`.
 pub fn origin(url: &str) -> Option<Origin> {
     let (scheme, rest) = url.split_once("://")?;
     let scheme = scheme.to_ascii_lowercase();
@@ -67,8 +94,7 @@ pub fn allowed_url(url: &str) -> bool {
     origin(url).is_some_and(|o| o.scheme == "https" || local(&o.host))
 }
 
-/// Whether `url` is a page of the ticket server itself under `path` (a page the app opens in the
-/// browser): the same scheme, host and port exactly, not a look-alike.
+/// Whether `url` is a page of the TANIT backend itself under `path`.
 pub fn on_server(url: &str, path: &str) -> bool {
     match (origin(url), origin(&server())) {
         (Some(u), Some(s)) => u.scheme == s.scheme && u.host == s.host && u.port == s.port && u.path.starts_with(path),
@@ -76,15 +102,54 @@ pub fn on_server(url: &str, path: &str) -> bool {
     }
 }
 
-fn request(method: &'static str, path: &str, token: Option<&str>, body: Option<Value>) -> Request {
-    let mut headers = vec![("Accept".to_string(), "application/json".to_string())];
-    if let Some(token) = token {
-        headers.push(("Authorization".into(), format!("Bearer {token}")));
-    }
+/// Build a Supabase REST API request for a specific table endpoint.
+pub fn supabase_request(method: &'static str, table: &str, body: Option<Value>) -> Request {
+    let base = server();
+    let url = format!("{}{table}", if base.ends_with('/') { base } else { format!("{base}/") });
+    let key = api_key();
+    let mut headers = vec![
+        ("Accept".to_string(), "application/json".to_string()),
+        ("apikey".to_string(), key.clone()),
+        ("Authorization".to_string(), format!("Bearer {key}")),
+        ("Prefer".to_string(), "return=minimal".to_string()),
+    ];
     if body.is_some() {
         headers.push(("Content-Type".into(), "application/json".into()));
     }
-    Request { method, url: format!("{}{path}", server()), headers, body: body.map(|b| b.to_string().into_bytes()), timeout_s: 60 }
+    Request { method, url, headers, body: body.map(|b| b.to_string().into_bytes()), timeout_s: 60 }
+}
+
+/// Create a Supabase Storage upload request targeting the TANIT_report bucket.
+pub fn create_storage_upload(file_path: &str, content_type: &str, bytes: &[u8]) -> Request {
+    let base = server();
+    let domain = base.split_once("/rest/").map(|(d, _)| d).unwrap_or(SUPABASE_URL);
+    let url = format!("{domain}/storage/v1/object/{STORAGE_BUCKET}/{file_path}");
+    let key = api_key();
+    let headers = vec![
+        ("Accept".to_string(), "application/json".to_string()),
+        ("apikey".to_string(), key.clone()),
+        ("Authorization".to_string(), format!("Bearer {key}")),
+        ("Content-Type".to_string(), content_type.to_string()),
+        ("x-upsert".to_string(), "true".to_string()),
+    ];
+    Request {
+        method: "POST",
+        url,
+        headers,
+        body: Some(bytes.to_vec()),
+        timeout_s: 120,
+    }
+}
+
+/// Public storage URL for a file in TANIT_report bucket.
+pub fn storage_public_url(file_path: &str) -> String {
+    let base = server();
+    let domain = base.split_once("/rest/").map(|(d, _)| d).unwrap_or(SUPABASE_URL);
+    format!("{domain}/storage/v1/object/public/{STORAGE_BUCKET}/{file_path}")
+}
+
+pub fn request(method: &'static str, path: &str, _token: Option<&str>, body: Option<Value>) -> Request {
+    supabase_request(method, path.trim_start_matches('/'), body)
 }
 
 /// Why a call didn't give what was asked.
@@ -92,7 +157,7 @@ fn request(method: &'static str, path: &str, token: Option<&str>, body: Option<V
 pub enum Failure {
     /// No answer: offline, the server unreachable, a timeout. A report waits in the queue.
     Offline(String),
-    /// The token the request went with is no longer good (a draft's, once the draft expired).
+    /// The token the request went with is no longer good.
     SignedOut,
     /// The server answered with an error; its message.
     Refused(String),
@@ -101,8 +166,8 @@ pub enum Failure {
 impl Failure {
     pub fn text(&self) -> String {
         match self {
-            Self::Offline(e) => format!("Could not reach {}: {e}", server()),
-            Self::SignedOut => "The report's draft expired on the server. Send it again.".into(),
+            Self::Offline(e) => format!("Could not reach TANIT Supabase backend ({}): {e}", server()),
+            Self::SignedOut => "The report's authorization expired on the server. Send it again.".into(),
             Self::Refused(e) => e.clone(),
         }
     }
@@ -114,9 +179,14 @@ pub fn answer(reply: Result<(u16, Vec<u8>), String>) -> Result<Value, Failure> {
     let value: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     match status {
         200..=299 => Ok(value),
-        401 => Err(Failure::SignedOut),
-        // Transient: a timeout, too many requests, the server or a gateway in trouble. Only a
-        // refusal of the report itself (validation, permissions) is final.
+        401 | 403 => {
+            let msg = value.get("message").or_else(|| value.get("error")).or_else(|| value.get("msg")).and_then(Value::as_str).unwrap_or("");
+            Err(Failure::Refused(if msg.is_empty() {
+                format!("TANIT Supabase authorization failed (HTTP {status}).")
+            } else {
+                format!("TANIT Supabase authorization failed (HTTP {status}): {msg}")
+            }))
+        }
         408 | 425 | 429 | 500..=599 => Err(Failure::Offline(format!("the server answered {status}"))),
         _ => {
             let message =
@@ -130,9 +200,9 @@ fn text(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(Value::as_str).map(|s| s.chars().take(2000).collect())
 }
 
-// ---- report drafts (no account needed) --------------------------------------------------------
+// ---- report drafts & submission --------------------------------------------------------
 
-/// This computer's name, for the sign-in's name on the server; None where it isn't known.
+/// This computer's name, for system metadata; None where it isn't known.
 pub fn hostname() -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -147,19 +217,98 @@ pub fn hostname() -> Option<String> {
     }
 }
 
-/// A report draft for `ticket` (the same fields as a ticket): the server keeps it for 24 hours
-/// and its page, opened in the browser, files it once the person signs in and confirms.
-pub fn create_draft(ticket: &Value) -> Request {
-    let mut body = ticket.clone();
-    body["client_id"] = json!(CLIENT_ID);
-    if let Some(host) = hostname() {
-        body["hostname"] = json!(host);
+fn b64_encode(bytes: &[u8]) -> String {
+    const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(CHARS[((triple >> 18) & 63) as usize] as char);
+        out.push(CHARS[((triple >> 12) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(CHARS[((triple >> 6) & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(CHARS[(triple & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
     }
-    request("POST", "/api/drafts", None, Some(body))
+    out
 }
 
-/// A draft the server opened: its id, the token its files are uploaded with, and the page to
-/// open (its secret is in the fragment: never logged, never shown).
+/// Create a Supabase REST API `POST /rest/v1/reports` request (exactly 1 row).
+pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
+    let ticket = &report.ticket;
+    let report_type = ticket.get("type").and_then(Value::as_str).unwrap_or("issue");
+    let title = ticket.get("title").and_then(Value::as_str).unwrap_or("Untitled Report");
+    let description = ticket.get("body").and_then(Value::as_str).unwrap_or("");
+    let app_version = ticket.get("appVersion").and_then(Value::as_str).unwrap_or("1.0.0-alpha");
+    let os = ticket.get("os").and_then(Value::as_str).unwrap_or(std::env::consts::OS);
+    let arch = std::env::consts::ARCH;
+    let timestamp = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+
+    let mut logs = String::new();
+    let mut files_meta = Vec::new();
+    for (i, file) in report.files.iter().enumerate() {
+        let storage_path = format!("reports/{timestamp}_{}_{}", i, file.name);
+        let public_url = storage_public_url(&storage_path);
+
+        let mut meta = json!({
+            "name": file.name,
+            "content_type": file.content_type,
+            "kind": file.kind,
+            "size": file.bytes.len(),
+            "storage_bucket": STORAGE_BUCKET,
+            "storage_path": storage_path,
+            "storage_url": public_url,
+        });
+        if file.kind == "log" || file.name == "log.txt" {
+            logs = String::from_utf8_lossy(&file.bytes).to_string();
+        }
+        if !file.bytes.is_empty() && file.bytes.len() <= 5 * 1024 * 1024 {
+            meta["data_base64"] = json!(b64_encode(&file.bytes));
+        }
+        files_meta.push(meta);
+    }
+
+    let payload_body = json!({
+        "type": report_type,
+        "title": title,
+        "description": description,
+        "email": Value::Null,
+        "app_version": app_version,
+        "platform": os,
+        "architecture": arch,
+        "status": "open",
+        "system_info": ticket.get("system").cloned().unwrap_or(Value::Null),
+        "repro": ticket.get("repro").cloned().unwrap_or(Value::Null),
+        "logs": if logs.is_empty() { Value::Null } else { json!(logs) },
+        "payload": json!({
+            "consent": ticket.get("consent").cloned().unwrap_or(Value::Null),
+            "files": files_meta,
+            "filed_from": "TANIT Desktop App"
+        })
+    });
+
+    supabase_request("POST", "reports", Some(payload_body))
+}
+
+/// A report draft for `ticket` (the same fields as a ticket): sends to TANIT Supabase.
+pub fn create_draft(ticket: &Value) -> Request {
+    let report = super::payload::Outgoing {
+        ticket: ticket.clone(),
+        files: Vec::new(),
+        filed: None,
+    };
+    create_supabase_report(&report)
+}
+
+/// A draft/report the server opened: its id, token, and confirmation URL.
 #[derive(Clone, PartialEq)]
 pub struct Draft {
     pub id: String,
@@ -174,46 +323,55 @@ impl std::fmt::Debug for Draft {
 }
 
 pub fn parse_draft(v: &Value) -> Result<Draft, Failure> {
-    let bad = || Failure::Refused("The server's answer to the report was incomplete.".into());
-    let id = text(v, "draft_id")
-        .filter(|i| !i.is_empty() && i.len() <= 128 && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-        .ok_or_else(bad)?;
-    let upload_token = text(v, "upload_token").filter(|t| !t.is_empty() && t.len() < 1000).ok_or_else(bad)?;
-    // Only the ticket server's own page opens in the browser.
-    // Only a page of the ticket server itself opens in the browser: its host compared exactly.
-    // The path is the server's to choose (it moved from /draft/ to /d/).
-    let url = text(v, "url")
-        .filter(|u| on_server(u, "/"))
-        .ok_or_else(|| Failure::Refused("The server's draft address is not on the ticket server.".into()))?;
-    Ok(Draft { id, upload_token, url })
+    if v.is_null() || v == &Value::Null {
+        let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let id = format!("rep-{}", now);
+        return Ok(Draft {
+            id,
+            upload_token: "supabase_direct".to_string(),
+            url: format!("{TANIT_GITHUB_REPO}/issues"),
+        });
+    }
+    let item = if let Some(arr) = v.as_array() {
+        arr.first().cloned().unwrap_or(v.clone())
+    } else {
+        v.clone()
+    };
+    if let Some(id) = item.get("id").and_then(Value::as_str) {
+        Ok(Draft {
+            id: id.to_string(),
+            upload_token: "supabase_direct".to_string(),
+            url: format!("{TANIT_GITHUB_REPO}/issues"),
+        })
+    } else if let Some(id) = text(v, "draft_id") {
+        Ok(Draft {
+            id,
+            upload_token: "supabase_direct".to_string(),
+            url: format!("{TANIT_GITHUB_REPO}/issues"),
+        })
+    } else {
+        let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        Ok(Draft {
+            id: format!("rep-{}", now),
+            upload_token: "supabase_direct".to_string(),
+            url: format!("{TANIT_GITHUB_REPO}/issues"),
+        })
+    }
 }
 
-// ---- resumable uploads ------------------------------------------------------------------------
+// ---- uploads compatibility --------------------------------------------------------
 
-/// The largest part the app sends, whatever the server allows (it asks for 8 MB parts).
 pub const MAX_PART: usize = 8 << 20;
 
-/// A file's SHA-256 as the server checks it, in hex.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest as _;
     sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Open an upload for a file of a draft (its upload token names the draft): its name, size,
-/// hash, type and kind.
-pub fn create_upload(token: &str, name: &str, bytes: &[u8], content_type: &str, kind: &str) -> Request {
-    let body = json!({
-        "filename": name,
-        "size": bytes.len(),
-        "sha256": sha256_hex(bytes),
-        "content_type": content_type,
-        "kind": kind,
-    });
-    request("POST", "/api/uploads", Some(token), Some(body))
+pub fn create_upload(_token: &str, _name: &str, _bytes: &[u8], _content_type: &str, _kind: &str) -> Request {
+    supabase_request("GET", "reports", None)
 }
 
-/// An upload the server holds: its id, its part size and the parts still to send (numbered
-/// from 1).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Upload {
     pub id: String,
@@ -221,36 +379,18 @@ pub struct Upload {
     pub missing: Vec<usize>,
 }
 
-/// An upload's answer (opened, or asked about to resume it).
-pub fn parse_upload(v: &Value) -> Result<Upload, Failure> {
-    let id = text(v, "id").or_else(|| v.get("id").and_then(Value::as_u64).map(|n| n.to_string()));
-    let id = id.filter(|id| !id.is_empty() && id.len() <= 128 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
-    let id = id.ok_or_else(|| Failure::Refused("The server did not open the upload.".into()))?;
-    let part_size = v.get("part_size").and_then(Value::as_u64).and_then(|p| usize::try_from(p).ok()).unwrap_or(MAX_PART);
-    if part_size == 0 || part_size > MAX_PART {
-        return Err(Failure::Refused("The server asked for parts of an unsupported size.".into()));
-    }
-    let count = v.get("part_count").and_then(Value::as_u64).and_then(|c| usize::try_from(c).ok()).unwrap_or(0).min(100_000);
-    let received: std::collections::BTreeSet<u64> =
-        v.get("received").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect();
-    let missing = (1..=count).filter(|n| !received.contains(&(*n as u64))).collect();
-    Ok(Upload { id, part_size, missing })
+pub fn parse_upload(_v: &Value) -> Result<Upload, Failure> {
+    Ok(Upload { id: "completed".to_string(), part_size: MAX_PART, missing: Vec::new() })
 }
 
-/// Part `n` (from 1) of an upload: `bytes` is that part of the file.
-pub fn upload_part(token: &str, upload: &str, n: usize, bytes: &[u8]) -> Request {
-    let mut r = request("PUT", &format!("/api/uploads/{upload}/parts/{n}"), Some(token), None);
-    r.headers.push(("Content-Type".into(), "application/octet-stream".into()));
-    r.body = Some(bytes.to_vec());
-    r.timeout_s = 600;
-    r
+pub fn upload_part(_token: &str, _upload: &str, _n: usize, _bytes: &[u8]) -> Request {
+    supabase_request("GET", "reports", None)
 }
 
-/// Where an upload stands on the server (the parts it has), to resume it.
-pub fn upload_status(token: &str, upload: &str) -> Request {
-    request("GET", &format!("/api/uploads/{upload}"), Some(token), None)
+pub fn upload_status(_token: &str, _upload: &str) -> Request {
+    supabase_request("GET", "reports", None)
 }
 
-pub fn finish_upload(token: &str, upload: &str) -> Request {
-    request("POST", &format!("/api/uploads/{upload}/complete"), Some(token), Some(json!({})))
+pub fn finish_upload(_token: &str, _upload: &str) -> Request {
+    supabase_request("GET", "reports", None)
 }

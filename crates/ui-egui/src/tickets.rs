@@ -50,26 +50,19 @@ impl Call {
 /// Where sending a report is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Step {
-    /// Open the report's draft; its files go with the draft's upload token.
+    /// Post single report row to Supabase REST API.
     Draft,
+    /// Upload file attachment to Supabase Storage bucket TANIT_report.
     Open(usize),
-    Resume(usize),
-    Chunk(usize),
-    Finish(usize),
 }
 
-/// A failed request's phase and attachment. Include the file as well as the HTTP path:
-/// /api/uploads has no file name, and a timed-out request otherwise gives no clue which
-/// attachment the app was sending (#17932).
-fn step_context(step: Step, files: &[payload::File], missing: &std::collections::VecDeque<usize>) -> String {
+/// A failed request's phase and attachment.
+fn step_context(step: Step, files: &[payload::File], _missing: &std::collections::VecDeque<usize>) -> String {
     let file =
         |i: usize| files.get(i).map_or("attachment", |file| file.name.as_str()).chars().filter(|c| !c.is_control()).take(100).collect::<String>();
     match step {
-        Step::Draft => "create report draft".into(),
-        Step::Open(i) => format!("start upload of {}", file(i)),
-        Step::Resume(i) => format!("resume upload of {}", file(i)),
-        Step::Chunk(i) => format!("upload part {} of {}", missing.front().copied().unwrap_or(1), file(i)),
-        Step::Finish(i) => format!("complete upload of {}", file(i)),
+        Step::Draft => "submit report row to Supabase".into(),
+        Step::Open(i) => format!("upload {} to TANIT_report storage bucket", file(i)),
     }
 }
 
@@ -248,10 +241,14 @@ fn start(app: &mut SolveApp, mut report: payload::Outgoing, folder: Option<PathB
     app.tickets.last = Some(report.clone());
     let total = 1 + report.files.iter().map(|f| f.bytes.len()).sum::<usize>();
     log(app, format!("sending \"{}\" with {} attachment(s)", report.ticket["title"].as_str().unwrap_or_default(), report.files.len()));
+    let initial_step = match next_file(&report, 0) {
+        Some(step) => step,
+        None => Step::Draft,
+    };
     app.tickets.sending = Some(Sending {
         report,
         folder,
-        step: Step::Draft,
+        step: initial_step,
         call: None,
         part_size: api::MAX_PART,
         missing: Default::default(),
@@ -274,7 +271,7 @@ pub fn cancel(app: &mut SolveApp) {
 
 fn next_file(report: &payload::Outgoing, from: usize) -> Option<Step> {
     let i = (from..report.files.len()).find(|i| report.files.get(*i).is_some_and(|f| !f.done))?;
-    Some(if report.files.get(i).is_some_and(|f| f.upload.is_some()) { Step::Resume(i) } else { Step::Open(i) })
+    Some(Step::Open(i))
 }
 
 /// How many reports wait in the queue.
@@ -368,26 +365,6 @@ fn tick_send(app: &mut SolveApp) {
         app.tickets.sending = Some(s);
         return;
     };
-    // Completing an upload the server is missing parts of resumes it; one whose hash didn't
-    // match starts again. A few times at most.
-    if let (Step::Finish(i), Ok((status @ (409 | 422), _))) = (s.step, &reply) {
-        s.redo = s.redo.saturating_add(1);
-        s.again = false;
-        if s.redo > 3 {
-            fail(app, &s, format!("the server did not take an attachment after several tries (HTTP {status})"));
-            return;
-        }
-        s.step = if *status == 409 {
-            Step::Resume(i)
-        } else {
-            if let Some(f) = s.report.files.get_mut(i) {
-                f.upload = None;
-            }
-            Step::Open(i)
-        };
-        app.tickets.sending = Some(s);
-        return;
-    }
     let value = match api::answer(reply) {
         Ok(v) => v,
         // No answer: the same step once more on a new connection, then the report waits.
@@ -406,54 +383,26 @@ fn tick_send(app: &mut SolveApp) {
         Err(api::Failure::Refused(e)) => return fail(app, &s, e),
     };
     let step = match s.step {
-        Step::Draft => match api::parse_draft(&value) {
-            Ok(d) => {
-                log(app, format!("draft {} created", d.id));
-                s.draft = Some(d);
-                s.sent += 1;
-                next_file(&s.report, 0)
-            }
-            Err(e) => return fail(app, &s, e.text()),
-        },
-        Step::Open(i) => match api::parse_upload(&value) {
-            Ok(u) => {
-                if let Some(f) = s.report.files.get_mut(i) {
-                    f.upload = Some(u.id);
-                }
-                s.part_size = u.part_size;
-                s.missing = u.missing.into();
-                Some(chunk_or_finish(&s, i))
-            }
-            Err(e) => return fail(app, &s, e.text()),
-        },
-        Step::Resume(i) => match api::parse_upload(&value) {
-            Ok(u) => {
-                s.part_size = u.part_size;
-                s.missing = u.missing.into();
-                Some(chunk_or_finish(&s, i))
-            }
-            // The server no longer has it (expired): open it again.
-            Err(_) => {
-                if let Some(f) = s.report.files.get_mut(i) {
-                    f.upload = None;
-                }
-                Some(Step::Open(i))
-            }
-        },
-        Step::Chunk(i) => {
-            if let Some(n) = s.missing.pop_front() {
-                s.sent += part(&s, i, n).len();
-            }
-            Some(chunk_or_finish(&s, i))
-        }
-        Step::Finish(i) => {
-            let name = s.report.files.get(i).map(|f| f.name.clone()).unwrap_or_default();
-            log(app, format!("uploaded {name}"));
+        Step::Open(i) => {
             if let Some(f) = s.report.files.get_mut(i) {
                 f.done = true;
+                log(app, format!("uploaded {} to TANIT_report storage bucket", f.name));
             }
-            next_file(&s.report, i + 1)
+            s.sent += s.report.files.get(i).map_or(0, |f| f.bytes.len());
+            match next_file(&s.report, i + 1) {
+                Some(next) => Some(next),
+                None => Some(Step::Draft),
+            }
         }
+        Step::Draft => match api::parse_draft(&value) {
+            Ok(d) => {
+                log(app, format!("report {} submitted to Supabase", d.id));
+                s.draft = Some(d);
+                s.sent += 1;
+                None // Finish sending after the single draft row POST!
+            }
+            Err(e) => return fail(app, &s, e.text()),
+        },
     };
     s.again = false;
     match step {
@@ -465,38 +414,18 @@ fn tick_send(app: &mut SolveApp) {
     }
 }
 
-fn chunk_or_finish(s: &Sending, i: usize) -> Step {
-    if s.missing.is_empty() { Step::Finish(i) } else { Step::Chunk(i) }
-}
-
-/// Part `n` (from 1) of file `i`.
-fn part(s: &Sending, i: usize, n: usize) -> &[u8] {
-    let Some(f) = s.report.files.get(i) else { return &[] };
-    let start = n.saturating_sub(1).saturating_mul(s.part_size);
-    f.bytes.get(start.min(f.bytes.len())..start.saturating_add(s.part_size).min(f.bytes.len())).unwrap_or_default()
-}
-
-fn request(s: &Sending, token: &str) -> HttpRequest {
-    let file = |i: usize| s.report.files.get(i);
-    let upload = |i: usize| file(i).and_then(|f| f.upload.clone()).unwrap_or_default();
+fn request(s: &Sending, _token: &str) -> HttpRequest {
     match s.step {
-        Step::Draft => api::create_draft(&s.report.ticket),
         Step::Open(i) => {
-            let f = file(i);
-            api::create_upload(
-                token,
-                f.map_or("", |f| &f.name),
-                f.map_or(&[][..], |f| &f.bytes),
-                f.map_or("application/octet-stream", |f| &f.content_type),
-                f.map_or("", |f| &f.kind),
-            )
+            let timestamp = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            if let Some(f) = s.report.files.get(i) {
+                let storage_path = format!("reports/{timestamp}_{}_{}", i, f.name);
+                api::create_storage_upload(&storage_path, &f.content_type, &f.bytes)
+            } else {
+                api::create_supabase_report(&s.report)
+            }
         }
-        Step::Resume(i) => api::upload_status(token, &upload(i)),
-        Step::Chunk(i) => {
-            let n = s.missing.front().copied().unwrap_or(1);
-            api::upload_part(token, &upload(i), n, part(s, i, n))
-        }
-        Step::Finish(i) => api::finish_upload(token, &upload(i)),
+        _ => api::create_supabase_report(&s.report),
     }
 }
 

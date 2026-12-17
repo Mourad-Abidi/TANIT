@@ -58,6 +58,19 @@ section{padding:88px 8px 0}h2{font-size:clamp(24px,3.5vw,36px);letter-spacing:-.
 .mine h3::after{content:"Your system";font-size:11px;color:var(--accent);margin-left:8px}
 pre{overflow-x:auto;padding:20px;margin-bottom:16px;font-size:13px}
 footer{max-width:1180px;margin:88px auto 0;padding:24px;color:var(--dim);font-size:13px}footer .row{gap:20px;margin-bottom:12px;color:var(--text);font-weight:600}
+.modal-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)}
+.modal-overlay[hidden]{display:none!important}
+.modal-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;max-width:540px;width:100%;max-height:90vh;overflow-y:auto;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:14px}
+.modal-header{display:flex;justify-content:space-between;align-items:center}
+.modal-header h3{font-size:20px;font-weight:700}
+.modal-close{background:none;border:none;color:var(--dim);font-size:24px;cursor:pointer;line-height:1}
+.modal-close:hover{color:var(--text)}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:13px;font-weight:600;color:var(--dim)}
+.form-group input,.form-group select,.form-group textarea{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font:inherit}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);outline:none}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.telemetry-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:var(--surface);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--dim);margin-top:24px;flex-wrap:wrap}
 .grid .row{margin-top:16px}
 .cta{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding:32px;border-color:var(--accent)}.cta p{color:var(--dim);max-width:52ch}#support{padding-top:12px}
 .next{list-style:none;width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}.next b{display:block;font-size:13px}.next small{color:var(--dim)}
@@ -120,7 +133,7 @@ setTimeout(end,6000);el.onclick=end})();
 </script>
 <header><a class="logo" href="#top"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="24" r="11"/><polygon points="18,34 26,34 34,44 94,44 102,34 110,34 98,51 30,51"/><polygon points="64,57 24,112 104,112"/></svg>TANIT</a>
 <nav><a href="#preview">Preview</a><a href="#modules">Modules</a><a href="#cad">CAD</a><a href="#build">Build</a><a href="#community">Community</a><a href="#support">Donate</a></nav>
-<button class="btn" id="theme"></button><a class="btn primary" href="#download">Download</a></header>
+<button class="btn" id="open-ticket-btn">Submit Ticket</button><button class="btn" id="theme"></button><a class="btn primary" href="#download">Download</a></header>
 <main id="top">
 <div class="hero"><div class="copy"><h1>One platform for every engineering discipline</h1>
 <p>TANIT is an open-source suite being built to bring design, simulation, electronics, manufacturing, data and version control into one application.</p>
@@ -140,9 +153,19 @@ cd TANIT
 cargo run -p tanit</code></pre>
 <div class="row"><a class="btn primary" href="https://github.com/Tanit-Engineering/TANIT/blob/main/docs/building.md" target="_blank" rel="noopener">Read the building guide</a><a class="btn" href="https://github.com/Tanit-Engineering/TANIT/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute</a></div></section>
 <section id="community"><h2>Join the community</h2><p class="lead">Report bugs, propose features, share designs and help build the next module.</p><div class="grid">
-<div class="panel"><h3>GitHub</h3><p>Source code, issues and pull requests.</p><div class="row"><a class="btn primary" href="https://github.com/Tanit-Engineering/TANIT" target="_blank" rel="noopener">Open repository</a><a class="btn" href="https://github.com/Tanit-Engineering/TANIT/issues" target="_blank" rel="noopener">Report an issue</a></div></div>
+<div class="panel"><h3>GitHub & Tickets</h3><p>Source code, issues and direct ticket submissions.</p><div class="row"><a class="btn primary" href="https://github.com/Tanit-Engineering/TANIT" target="_blank" rel="noopener">Open repository</a><button class="btn" onclick="openTicketModal()">Report an issue</button></div></div>
 <div class="panel"><h3>Discord</h3><p>Ask questions and talk with users and contributors.</p><div class="row" id="discord"></div></div>
-<div class="panel"><h3>Social media</h3><p>Follow releases and development updates.</p><div class="row" id="social"></div></div></div></section>
+<div class="panel"><h3>Social media</h3><p>Follow releases and development updates.</p><div class="row" id="social"></div></div></div>
+<div class="telemetry-bar">
+  <div>
+    <b>Anonymous Usage Statistics:</b> <span id="telemetry-status">Active (ID: <code id="telemetry-id">...</code>)</span>
+  </div>
+  <div class="row" style="gap:8px">
+    <button class="btn" id="send-metrics-btn">Send Telemetry Now</button>
+    <button class="btn" id="delete-metrics-btn">Delete My Data</button>
+  </div>
+</div>
+</section>
 
 <section><h2>Questions</h2>
 <details class="panel"><summary>Is TANIT ready to use?</summary><p>CAD is 95% built and DATA 40%. SIM, PCB, CAM and VC are not started. Use the Download button in the preview for available builds.</p></details>
@@ -157,8 +180,50 @@ cargo run -p tanit</code></pre>
 </main>
 <footer><div class="cols"><div><b class="brand"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="24" r="11"/><polygon points="18,34 26,34 34,44 94,44 102,34 110,34 98,51 30,51"/><polygon points="64,57 24,112 104,112"/></svg>TANIT</b>The unified engineering suite<div class="soc" id="fsoc"></div></div>
 <div><b>Product</b><a href="#download">Download</a><a href="#modules">Modules</a><a href="#build">Build from source</a></div>
-<div><b>Community</b><a href="https://github.com/Tanit-Engineering/TANIT" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/Tanit-Engineering/TANIT/issues" target="_blank" rel="noopener">Issues</a><a href="#community">Discord and social</a></div>
+<div><b>Community</b><a href="https://github.com/Tanit-Engineering/TANIT" target="_blank" rel="noopener">GitHub</a><a href="javascript:void(0)" onclick="openTicketModal()">Submit Ticket</a><a href="#community">Discord and social</a></div>
 <div><b>Project</b><a href="#support">Donate</a><a href="https://github.com/Tanit-Engineering/TANIT/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute</a><a href="https://github.com/Tanit-Engineering/TANIT/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a></div></div>TANIT is an independent project, not affiliated with or endorsed by Autodesk, Dassault Systèmes, PTC, Siemens, Microsoft or other engineering software vendors. Components keep their own licences; see the notices in the repository.</footer>
+
+<div id="ticket-modal" class="modal-overlay" hidden>
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Submit Ticket / Report Issue</h3>
+      <button class="modal-close" id="ticket-close" aria-label="Close">&times;</button>
+    </div>
+    <form id="ticket-form" style="display:flex;flex-direction:column;gap:14px">
+      <div class="form-group">
+        <label for="ticket-type">Report Type</label>
+        <select id="ticket-type">
+          <option value="bug">Bug Report</option>
+          <option value="feature">Feature Request</option>
+          <option value="question">Question</option>
+          <option value="feedback">General Feedback</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="ticket-title">Title *</label>
+        <input type="text" id="ticket-title" required placeholder="Short summary of the problem or request">
+      </div>
+      <div class="form-group">
+        <label for="ticket-desc">Description *</label>
+        <textarea id="ticket-desc" rows="4" required placeholder="Detailed steps, expected result, or feedback"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="ticket-email">Email (optional)</label>
+        <input type="email" id="ticket-email" placeholder="your.name@example.com for status updates">
+      </div>
+      <div class="form-group">
+        <label for="ticket-file">Attachment / Screenshot (optional)</label>
+        <input type="file" id="ticket-file" accept="image/*,.log,.txt,.json,.step,.stl">
+      </div>
+      <div id="ticket-status" style="font-size:13px"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="ticket-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="ticket-submit">Submit Ticket</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
 // ===== EDIT HERE =====
 const APP_URL="./app/";   // address of the TANIT web build, loaded in the preview
@@ -177,7 +242,7 @@ $("feats").innerHTML=[["Sketches and constraints","Lines, arcs, splines and text
 const I={mon:"M3 4h18v12H3zM8 21h8M12 16v5",lap:"M5 5h14v11H5zM2 20h20",term:"M3 4h18v16H3zM7 9l3 3-3 3M13 15h4",web:"M12 3a9 9 0 100 18 9 9 0 000-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"};
 const P=[["win","Windows","Desktop installer","mon"],["macArm","macOS, Apple silicon","For M-series Macs","lap"],["macIntel","macOS, Intel","For Intel Macs","lap"],["appimage","Linux AppImage","Portable, no install","term"],["snap","Linux Snap","Snap package","term"],["web","Web browser","Run it online","web"]];
 const u=navigator.userAgent,touchMac=/Mac/.test(u)&&navigator.maxTouchPoints>1;
-let mine=/Android|iPhone|iPad|CrOS/.test(u)||touchMac?["web"]:/Windows/.test(u)?["win"]:/Mac/.test(u)?["macArm","macIntel"]:/Linux/.test(u)?["appimage","snap"]:[];
+let mine=/Android|iPhone|iPad|CrOS/.test(u)||touchMac?["web"]:/Windows/.test(u)?"win":/Mac/.test(u)?["macArm","macIntel"]:/Linux/.test(u)?["appimage","snap"]:[];
 const OS=/Android/.test(u)?"Android":/iPhone/.test(u)?"iPhone":/iPad/.test(u)||touchMac?"iPad":/CrOS/.test(u)?"ChromeOS":/Windows/.test(u)?"Windows":/Mac/.test(u)?"macOS":/Linux/.test(u)?"Linux":"";
 function renderDownloads(){
 P.sort((a,b)=>mine.includes(b[0])-mine.includes(a[0]));
@@ -246,104 +311,167 @@ const sys=matchMedia("(prefers-color-scheme: dark)"),isDark=()=>root.dataset.the
 function themeIcon(){const d=isDark(),b=$("theme"),t=`Switch to ${d?"light":"dark"} theme`;b.title=t;b.setAttribute("aria-label",t);
 b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${d?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.500 17.500L19 19M19 5l-1.500 1.5M6.500 17.500L5 19"/>':'<path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/>'}</svg>`}
 $("theme").onclick=()=>{root.dataset.theme=isDark()?"light":"dark";themeIcon()};sys.addEventListener("change",themeIcon);themeIcon();
-</script><script>
-(()=>{
-const cv=document.getElementById("flowcv"),g=cv.getContext("2d"),cs=getComputedStyle(cv),FF="Inter,system-ui,sans-serif",RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const L=(x,y)=>[x-64,62.5-y],ar=p=>p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1]},0)/2,ccw=p=>ar(p)<0?p.slice().reverse():p,
-circ=(c,r,n)=>ccw(Array.from({length:n},(_,i)=>[c[0]+r*Math.cos(i/n*6.2832),c[1]+r*Math.sin(i/n*6.2832)])),
-HC=L(64,24),HO=L(64,99),
-LP=[circ(HC,11,56),ccw([[18,34],[26,34],[34,44],[94,44],[102,34],[110,34],[98,51],[30,51]].map(p=>L(...p))),ccw([[64,57],[24,112],[104,112]].map(p=>L(...p)))],HOLE=circ(HO,5,36),
-AREA=LP.reduce((s,p)=>s+ar(p),0)-ar(HOLE),MASS=AREA*12*2.7e-3;
-const F="yaw pitch k cx cy ox h cut fill pcb sim".split(" "),I=-.62;
-const ST=[[7,2.2,[0,0,1,0,0,0,0,0,0,0,0]],[5,2.6,[I,.95,.95,0,-2,0,12,0,1,0,0]],[5.5,3.2,[I,.95,.95,0,-2,0,12,1,1,0,0]],[7,2.4,[0,0,.8,0,-17,-.12,12,1,0,0,0]],[8,2.4,[I,.95,1.35,0,-20,0,12,1,1,0,1]],[6,1.6,[I,.95,1.35,0,-20,-.2,12,1,1,0,1]],[8,2.4,[-.15,.4,1.12,0,-4,0,1.6,1,1,1,0]],[5,2.4,[0,0,.9,0,0,-.2,0,0,0,0,0]]];
-const TOT=ST.reduce((s,a)=>s+a[0],0),CAP=["Sketch: logo profile, fully dimensioned","Model: boss-extrude 12 mm, aluminium 6061","Model: drill Ø10 through","Drawing: top and front views, orthographic","SIM: steady-state heat conduction, 40 W source","DATA: temperature along the centre line","PCB: 2-layer, 1.6 mm FR-4, QFN-32 and 0603","Version control: 6 commits on main"],TABS=["Sketch","Model","Drawing","SIM","DATA","PCB","VC"],TI=[0,1,1,2,3,4,5,6];
-let W=1,H=1,D=1,S={},TX="#888",BG="#000",AC="#2ea043",fs=11;
-const ease=t=>t*t*(3-2*t),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mx=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),rgb=(c,a=1)=>`rgba(${c.map(Math.round)},${a})`;
-const P=(x,y,z=0)=>{x-=S.cx;y-=S.cy;const c=Math.cos(S.yaw),s=Math.sin(S.yaw),cp=Math.cos(S.pitch),sp=Math.sin(S.pitch),a=x*c-y*s,b=x*s+y*c,K=S.k*Math.min(W,H)/123;return[W/2+S.ox*W+a*K,H/2-(b*cp+z*sp)*K,z*cp-b*sp]};
-const KK=()=>S.k*Math.min(W,H)/123;
-const path=(ls,z)=>{g.beginPath();for(const l of ls){l.forEach((p,i)=>{const q=P(p[0],p[1],z);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.closePath()}};
-function poly(pts,z,p=1){let T=0;const d=[];for(let i=1;i<pts.length;i++){d.push(Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));T+=d[i-1]}let rem=T*p,tip=P(pts[0][0],pts[0][1],z);g.beginPath();let q=tip;g.moveTo(q[0],q[1]);for(let i=1;i<pts.length&&rem>0;i++){const f=Math.min(1,rem/d[i-1]),a=pts[i-1],b=pts[i];q=P(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,z);g.lineTo(q[0],q[1]);rem-=d[i-1]}g.stroke();return q}
-const txt=(s,x,y,sz,al=1,ctr=1,col=TX)=>{g.globalAlpha=al;g.font=`${sz}px ${FF}`;g.textAlign=ctr?"center":"left";g.textBaseline="middle";g.lineWidth=3;g.strokeStyle=BG;g.lineJoin="round";g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y);g.globalAlpha=1};
-function dim(ax,a,b,c,s,al){if(al<=0)return;let A=[...a],B=[...b];if(ax=="x"){A[1]=B[1]=c}else if(ax=="y"){A[0]=B[0]=c}else{A[0]+=c;B[0]+=c}const pa=P(...a),pb=P(...b),A2=P(...A),B2=P(...B);g.globalAlpha=al*.8;g.strokeStyle=TX;g.lineWidth=1;g.beginPath();g.moveTo(pa[0],pa[1]);g.lineTo(A2[0],A2[1]);g.moveTo(pb[0],pb[1]);g.lineTo(B2[0],B2[1]);g.moveTo(A2[0],A2[1]);g.lineTo(B2[0],B2[1]);for(const q of[A2,B2]){g.moveTo(q[0]-3,q[1]+3);g.lineTo(q[0]+3,q[1]-3)}g.stroke();txt(s,(A2[0]+B2[0])/2,(A2[1]+B2[1])/2-fs*.1,fs,al)}
-// thermal solver: body plate, 1 mm cells, SOR, real units
-const GW=81,GH=56,N=GW*GH,M=new Uint8Array(N),SR=new Uint8Array(N),Tg=new Float32Array(N).fill(25);let nsrc=0,sweeps=0,res=1;
-for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const x=i+.5-40,y=57+j+.5,k=j*GW+i;M[k]=Math.abs(x)<40*(y-57)/55&&Math.hypot(x,y-99)>5?1:0;SR[k]=M[k]&&Math.hypot(x,y-80)<6?1:0;nsrc+=SR[k]}
-const QS=40/(nsrc*.012*167);
-function sweep(n,w){for(let s=0;s<n;s++){let m=0;for(let j=0;j<GH-1;j++)for(let i=0;i<GW;i++){const k=j*GW+i;if(!M[k])continue;let sum=0,c=0;if(i&&M[k-1]){sum+=Tg[k-1];c++}if(i<GW-1&&M[k+1]){sum+=Tg[k+1];c++}if(j&&M[k-GW]){sum+=Tg[k-GW];c++}if(M[k+GW]){sum+=Tg[k+GW];c++}const v=Tg[k]+w*((sum+(SR[k]?QS:0))/c-Tg[k]);m=Math.max(m,Math.abs(v-Tg[k]));Tg[k]=v}res=m;sweeps++}}
-const TEX=document.createElement("canvas");TEX.width=GW;TEX.height=GH;const tg=TEX.getContext("2d"),ID=tg.createImageData(GW,GH),CM=[[31,111,235],[57,208,216],[46,160,67],[227,179,65],[248,81,73]],ramp=t=>{t=cl(t)*4;const i=Math.min(3,t|0);return mx(CM[i],CM[i+1],t-i)};
-let Tmax=25;
-function heat(a){Tmax=25;for(let k=0;k<N;k++)if(M[k]&&Tg[k]>Tmax)Tmax=Tg[k];const sp=Math.max(.5,Tmax-25);for(let k=0;k<N;k++){let v=M[k]?Tg[k]:NaN;if(!M[k]){const c=[k-1,k+1,k-GW,k+GW].find(q=>q>=0&&q<N&&M[q]);if(c!==undefined)v=Tg[c]}const o=k*4;if(v!==v){ID.data[o+3]=0;continue}const c=ramp((v-25)/sp);ID.data[o]=c[0];ID.data[o+1]=c[1];ID.data[o+2]=c[2];ID.data[o+3]=255}tg.putImageData(ID,0,0);
-const p0=P(-40,5.5,S.h),px=P(-39,5.5,S.h),py=P(-40,4.5,S.h);g.save();path([LP[2],HOLE],S.h);g.clip("evenodd");g.globalAlpha=a;g.setTransform(D*(px[0]-p0[0]),D*(px[1]-p0[1]),D*(py[0]-p0[0]),D*(py[1]-p0[1]),D*p0[0],D*p0[1]);g.imageSmoothingEnabled=true;g.drawImage(TEX,0,0);g.restore()}
-const STEEL=[150,165,182],PCBG=[22,104,62];
-function solid(){const sp=Math.sin(S.pitch),sn=Math.sin(S.yaw),cn=Math.cos(S.yaw),top=mx(STEEL,PCBG,S.pcb),W_=[];
-const addW=(lp,z0,z1,inv,out)=>{for(let i=0;i<lp.length;i++){const a=lp[i],b=lp[(i+1)%lp.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);let nx=dy/l,ny=-dx/l;if(inv){nx=-nx;ny=-ny}const bn=nx*sn+ny*cn,an=nx*cn-ny*sn;if(bn<0&&sp>.01){const q=[P(a[0],a[1],z0),P(b[0],b[1],z0),P(b[0],b[1],z1),P(a[0],a[1],z1)];out.push([q[0][2]+q[2][2],q,cl(.5-.3*bn-.12*an,.3,.95)])}}};
-const fw=ws=>{ws.sort((a,b)=>a[0]-b[0]);for(const w of ws){g.fillStyle=rgb(mx(top,[0,0,0],1-w[2]*.9),S.fill);g.beginPath();w[1].forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.fill()}};
-if(S.h>.05&&S.fill>.01){const ws=[];LP.forEach(l=>addW(l,0,S.h,0,ws));fw(ws)}
-const hc=S.cut>.003;g.lineJoin="round";
-if(S.fill>.01){path(hc?[...LP,HOLE]:LP,S.h);g.fillStyle=rgb(top,S.fill);g.fill("evenodd")}
-if(hc&&S.h>.05){g.save();path([HOLE],S.h);g.clip();if(S.cut<.995){path([HOLE],S.h*(1-S.cut));g.fillStyle=rgb(mx(top,[0,0,0],.55),S.fill);g.fill()}const ws=[];addW(HOLE,S.h*(1-S.cut),S.h,1,ws);fw(ws);g.restore()}
-if(S.sim>.01)heat(S.sim);
-g.strokeStyle=S.fill>.5?rgb(mx(top,[255,255,255],.35),.9):TX;g.globalAlpha=S.fill>.5?1:.85;g.lineWidth=1;path(hc?[...LP,HOLE]:LP,S.h);g.stroke();g.globalAlpha=1}
-// PCB data (mm, local coords: x, y-up)
-const UC=L(64,80),pin=(side,i)=>{const o=1.75-i*.5;return side==0?[UC[0]-2.8,UC[1]+o]:side==1?[UC[0]+2.8,UC[1]+o]:side==2?[UC[0]+o*-1,UC[1]-2.8]:[UC[0]-o,UC[1]+2.8]},J=L(64,108.3),
-C=[[-10,-15.5],[-10,-19.5],[10,-15.5],[10,-19.5],[0,38.5],[0,33.5]],
-dog=(a,b)=>{const s=Math.sign(b[0]-a[0]),dy=Math.abs(b[1]-a[1]),m=[b[0]-s*dy,a[1]];return[a,[m[0],a[1]],[b[0]-0,b[1]-0]]},
-vp=(i)=>pin(0,i),
-TRC=[dog(pin(0,1),[-9.25,-15.5]),dog(pin(0,6),[-9.25,-19.5]),dog(pin(1,1),[9.25,-15.5]),dog(pin(1,6),[9.25,-19.5]),
-[[-1.75,-20.5],[-1.75,-24],[-9.5,-31.75],[-9.5,-39.3],[-2.54,-45.8]],[[1.75,-20.5],[1.75,-24],[9.5,-31.75],[9.5,-39.3],[2.54,-45.8]],
-[[-.75,38.5],[-.75,36],[.75,36],[.75,34.3]]],
-ANT=[-1,1].map(s=>{const p=[[0,15],[8*s,15]];for(let k=0;k<7;k++)p.push([(10+k*3.5)*s,k%2?12.5:17.5]);return p});
-function pcb(tl){const h=S.h,a=cl(S.pcb);if(a<.02)return;const c1=cl((tl-.8)/1),c2=cl((tl-1.6)/3.4),cu="rgb(222,170,70)";g.globalAlpha=a;
-const rc=(x,y,w,hh,col)=>{g.fillStyle=col;g.beginPath();[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([p,q],i)=>{const r=P(x+p*w/2,y+q*hh/2,h);i?g.lineTo(r[0],r[1]):g.moveTo(r[0],r[1])});g.fill()};
-const ring=(c,r0,r1,col)=>{g.fillStyle=col;path([circ(c,r1,28),circ(c,r0,28)],h);g.fill("evenodd")};
-const K=KK();g.lineCap="round";g.lineJoin="round";g.strokeStyle=cu;g.globalAlpha=a*c2;g.lineWidth=Math.max(1,.3*K);for(const t of TRC)poly(t,h,1);for(const t of ANT)poly(t,h,c2);g.lineWidth=Math.max(1,.4*K);
-ring(HO,5,6.4,cu);g.globalAlpha=a*c1;
-for(const k of[0,1,2,3]){const x=C[k][0];for(const s of[-1,1])rc(x+s*.75,C[k][1],.8,.95,cu);rc(x,C[k][1],1.6,.8,k<2?"#8a6a4a":"#2a2d33")}
-for(const k of[4,5])for(const s of[-.75,.75]){const v=k==4?[C[k][0]+s,C[k][1]]:[C[k][0],C[k][1]+s*.1+s];rc(v[0],v[1],.8,.95,cu)}rc(0,38.5,1.6,.8,"#e6edf3");
-rc(UC[0],UC[1],3.2,3.2,"#9aa3ad");for(let s=0;s<4;s++)for(let i=0;i<8;i++){const q=pin(s,i);rc(q[0],q[1],s<2?.7:.25,s<2?.25:.7,cu)}rc(UC[0],UC[1],5,5,"#14171b");rc(UC[0]-1.8,UC[1]+1.8,.6,.6,"#aab4c0");
-for(const x of[-2.54,0,2.54]){ring([J[0]+x,J[1]],.5,.95,cu)}
-for(const v of[[-9.5,-35],[9.5,-35]])ring(v,.2,.5,cu);
-g.globalAlpha=1;if(tl>5.6){const al=cl((tl-5.6)/.6);txt("DRC passed: 0 errors, track 0.25 mm, clearance 0.2 mm",W/2,H*.9,fs,al*.9)}}
-// stage overlays
-const SKD=[["x",[-46,28.5,0],[46,28.5,0],56,"92"],["x",[-40,-49.5,0],[40,-49.5,0],-57,"80"],["y",[-11,49.5,0],[-40,-49.5,0],-52,"99"],["y",[0,5.5,0],[40,-49.5,0],52,"55"],["x",[-11,38.5,0],[11,38.5,0],38.5,"Ø22"]];
-const VC=[["a3f1c9e","Sketch: logo outline, 5 dimensions"],["5b02d7a","Boss-extrude 12 mm"],["c81e44f","Drill Ø10 through"],["0d97b3a","Drawing: top and front views"],["e42a6c1","SIM: thermal, 40 W, converged"],["7f3b5d0","PCB: QFN-32, 0603, 2 layers"]];
-function legend(lo,hi,x,y,h,w){const gr=g.createLinearGradient(0,y+h,0,y);CM.forEach((c,i)=>gr.addColorStop(i/4,rgb(c)));g.fillStyle=gr;g.fillRect(x,y,w,h);txt(hi.toFixed(1),x+w/2,y-fs,fs);txt(lo.toFixed(1)+" °C",x+w/2,y+h+fs,fs)}
-function over(i,tl,dur){const f=cl((tl-.2)/.5)*cl((dur-tl)/.5),u=W/640;
-if(i==0){const p=cl(tl/4.2),sk=cl((tl-.2)/.4);g.strokeStyle="#58a6ff";g.lineWidth=2;g.lineCap="round";g.globalAlpha=1;let tip;[[0,.22],[.22,.62],[.62,1]].forEach(([a,b],j)=>{const q=cl((p-a)/(b-a));if(q>0){const l=LP[j].concat([LP[j][0]]);tip=poly(l,0,q)}});
-if(p<1&&tip){g.fillStyle="#58a6ff";g.beginPath();g.arc(tip[0],tip[1],3.5,0,6.3);g.fill()}
-if(p>=1){g.fillStyle=AC;LP.forEach(l=>l.forEach((v,k)=>{if(k%(l.length>10?14:1))return;const q=P(v[0],v[1],0);g.fillRect(q[0]-2,q[1]-2,4,4)}))}
-SKD.forEach((d,k)=>dim(d[0],d[1],d[2],d[3],d[4],cl((tl-4.4-k*.35)/.4)*cl((dur-tl)/.5)));if(tl>6.1)txt("Fully defined",W*.14,H*.86,fs,cl((tl-6.1)/.4)*cl((dur-tl)/.4),1,AC)}
-if(i==1){const a=cl(S.h/12)*cl((dur-tl)/.5);dim("z",[46,28.5,0],[46,28.5,S.h],7,"12",a);if(tl>2.4)txt("Boss-extrude: 12 mm, "+(AREA/100).toFixed(1)+" cm² profile",W/2,H*.12,fs,cl((tl-2.4)/.5)*cl((dur-tl)/.5))}
-if(i==2){const z=S.h*(1-S.cut);if(S.cut>.01&&S.cut<.995){const a=P(HO[0],HO[1],z),b=P(HO[0],HO[1],z+22);g.globalAlpha=.9;g.strokeStyle="#f78166";g.lineWidth=10*KK();g.lineCap="butt";g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.globalAlpha=1}
-if(tl>4.2)dim("x",[-5,HO[1],12],[5,HO[1],12],HO[1]-9,"Ø10",cl((tl-4.2)/.4)*cl((dur-tl)/.4))}
-if(i==3){const k=KK(),fy=-71.5,fa=cl((tl-1.2)/1.2),gs=cl((tl-2.4)/.5);g.strokeStyle=TX;g.globalAlpha=.4*fa;g.lineWidth=1;g.setLineDash([8,4,2,4]);for(const q of[HO,HC]){const a=P(q[0],q[1]-9,0),b=P(q[0],q[1]+9,0);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}g.setLineDash([3,3]);
-for(const [x,y] of[[-46,28.5],[46,28.5],[-5,-36.5],[5,-36.5]]){const a=P(x,y,0),b=P(x,fy,0);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}g.setLineDash([]);
-g.globalAlpha=fa;g.strokeStyle=TX;g.lineWidth=1.4;const r=[P(-46,fy,0),P(46,fy,0),P(46,fy-12,0),P(-46,fy-12,0)];g.beginPath();r.forEach((q,j)=>j?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.stroke();g.setLineDash([4,3]);g.beginPath();for(const x of[-5,5]){const a=P(x,fy,0),b=P(x,fy-12,0);g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1])}g.stroke();g.setLineDash([]);
-SKD.forEach((d,k)=>dim(d[0],d[1],d[2],d[3],d[4],cl((tl-3-k*.3)/.4)*cl((dur-tl)/.5)));dim("x",[-5,HO[1],0],[5,HO[1],0],HO[1]-9,"Ø10",gs);dim("y",[46,fy,0],[46,fy-12,0],56,"12",gs);
-const bw=W*.3,bh=H*.1,x0=W*.66,y0=H*.8;g.globalAlpha=fa*cl((dur-tl)/.5);g.strokeRect(W*.04,H*.06,W*.92,H*.85);g.strokeRect(x0,y0,bw,bh);g.beginPath();g.moveTo(x0,y0+bh/2);g.lineTo(x0+bw,y0+bh/2);g.stroke();const q=fs*.85;txt("TANIT-001 logo plate",x0+6,y0+bh*.25,q,fa,0);txt("Al 6061-T6, 12 mm",x0+6,y0+bh*.75,q,fa,0);txt(MASS.toFixed(0)+" g",x0+bw-6,y0+bh*.75,q,fa,0);g.textAlign="right";g.globalAlpha=1}
-if(i==4||i==5){const k=KK(),ps=P(0,0,0);for(let x=-39;x<=39;x+=3){const a=P(x,-49.5,S.h),b=P(x,-47.5,S.h);g.strokeStyle="#1f6feb";g.globalAlpha=f;g.lineWidth=1.5;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
-g.strokeStyle="#fff";g.globalAlpha=f*.9;g.lineWidth=1.4;path([circ(L(64,80),6,28)],S.h);g.stroke();g.globalAlpha=1;
-if(i==4){legend(25,Tmax,W*.9,H*.22,H*.34,10*u);txt("k 167 W/m·K, q 40 W, base 25 °C",W*.04,H*.9,fs,f,0);txt("sweep "+sweeps+", residual "+res.toExponential(1)+" K",W*.04,H*.94,fs,f,0)}
-else{const x0=W*.58,x1=W*.96,y0=H*.2,y1=H*.52,pr=cl((tl-1)/3),hi=Math.ceil(Tmax+1),X=y=>x0+(y-57)/55*(x1-x0),Y=t=>y1-(t-25)/(hi-25)*(y1-y0),a=f;g.globalAlpha=a;g.strokeStyle=TX;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);g.globalAlpha=.2*a;g.beginPath();for(let t=25;t<=hi;t+=(hi-25)>12?5:2){g.moveTo(x0,Y(t));g.lineTo(x1,Y(t))}g.stroke();g.globalAlpha=a;for(let t=25;t<=hi;t+=(hi-25)>12?5:2)txt(t+"",x0-fs*.9,Y(t),fs*.85,a);for(const y of[60,80,100])txt(y+"",X(y),y1+fs,fs*.85,a);txt("y (mm)",(x0+x1)/2,y1+fs*2.4,fs*.9,a);txt("T on x = 64 mm, °C",(x0+x1)/2,y0-fs,fs,a);
-g.strokeStyle=AC;g.lineWidth=2;g.lineJoin="round";g.beginPath();let pen=false,tipv=null;const lim=Math.floor(pr*(GH-1));for(let j=0;j<=lim;j++){const k=j*GW+40;if(!M[k]){pen=false;continue}const px=X(57+j+.5),py=Y(Tg[k]);pen?g.lineTo(px,py):g.moveTo(px,py);pen=true;tipv=[px,py,j]}g.stroke();if(tipv){g.fillStyle=AC;g.beginPath();g.arc(tipv[0],tipv[1],3.5,0,6.3);g.fill();const q=P(0,5.5-tipv[2]-.5,S.h);g.beginPath();g.arc(q[0],q[1],4,0,6.3);g.fill()}
-if(tl>4.2)txt("T max "+Tmax.toFixed(1)+" °C, rise "+(Tmax-25).toFixed(1)+" K",(x0+x1)/2,y1+fs*4.2,fs,cl((tl-4.2)/.5)*f)}}
-if(i==6)pcb(tl);
-if(i==7){const bx=W*.55;VC.forEach((c,k)=>{const a=cl((tl-.4-k*.5)/.4)*cl((dur-tl)/.5),y=H*.24+k*H*.085;g.globalAlpha=a;if(k){g.strokeStyle=AC;g.lineWidth=2;g.beginPath();g.moveTo(bx,y-H*.085);g.lineTo(bx,y);g.stroke()}g.fillStyle=k==5?AC:BG;g.strokeStyle=AC;g.lineWidth=2;g.beginPath();g.arc(bx,y,6,0,6.3);g.fill();g.stroke();g.globalAlpha=1;txt(c[0],bx+16,y,fs,a,0,AC);txt(c[1],bx+16+fs*5.5,y,fs,a,0)});if(tl>3.6)txt("github.com/Tanit-Engineering/TANIT",bx,H*.8,fs,cl((tl-3.6)/.5)*cl((dur-tl)/.5),0)}}
-const SP=3;let clk=0,last=0,cur=-1,vis=true,once=false;
-function frame(now){const dt=last?Math.min(.05,(now-last)/1000):0;last=now;clk=RM?17:(clk+dt*SP)%TOT;let i=0,a=0;while(i<ST.length-1&&clk>=a+ST[i][0]){a+=ST[i][0];i++}const tl=clk-a,n=ST.length,pv=ST[(i+n-1)%n][2],cu=ST[i][2],e=ease(cl(tl/ST[i][1]));F.forEach((k,m)=>S[k]=pv[m]+(cu[m]-pv[m])*e);
-if(i!=cur){if(i==4){Tg.fill(25);sweeps=0}cur=i}if(!RM){if(i==4)sweep(6*SP,1.6);if(i==5)sweep(40*SP,1.9)}
-const c=cs.color;TX=c;BG=cs.getPropertyValue("--bg").trim()||"#fff";AC=cs.getPropertyValue("--accent").trim()||"#2ea043";fs=Math.max(9,11*W/640);
-g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);g.globalAlpha=1;
-// ground grid, 10 mm
-g.strokeStyle=TX;g.lineWidth=1;g.globalAlpha=.12*(1-S.pcb*.7)*(1-S.sim*.6);g.beginPath();for(let v=-60;v<=60;v+=10){let p=P(v,-60,0),q=P(v,60,0);g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);p=P(-60,v,0);q=P(60,v,0);g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1])}g.stroke();g.globalAlpha=1;
-if(i==0||i==7){g.globalAlpha=.25;g.strokeStyle=AC;path(LP,0);g.stroke();g.globalAlpha=1}
-solid();over(i,tl,ST[i][0]);
-g.globalAlpha=1;txt(CAP[i],W*.04,H*.06,fs*1.05,1,0);
-const tw=W/TABS.length*.92,t0=W*.04;TABS.forEach((t,k)=>{const x=W/2-(TABS.length*tw)/2+tw*(k+.5),on=TI[i]==k;txt(t,x,H*.965,fs*.95,on?1:.55,1,on?AC:TX);if(on){g.fillStyle=AC;g.fillRect(x-tw*.3,H*.985,tw*.6,2)}})}
-function rs(){const r=cv.getBoundingClientRect();W=r.width||1;H=r.height||1;D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;if(RM)frame(1)}
-new ResizeObserver(rs).observe(cv);rs();
-new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(cv);
-if(!RM)requestAnimationFrame(function L(t){if(vis&&!document.hidden)frame(t);else last=0;requestAnimationFrame(L)});
-})();
 
+// ===== Supabase Web Ticket & Metrics Integration =====
+const SB_URL = "https://ooynbkvqxulzpueglhle.supabase.co";
+const SB_KEY = "sb_publishable_AUmTcO_qZW_wZAH2Qlakgg_XOnIpiby";
+
+const tModal = $("ticket-modal");
+const openTicketModal = () => { if(tModal) { tModal.hidden = false; document.body.style.overflow = "hidden"; } };
+const closeTicketModal = () => { if(tModal) { tModal.hidden = true; document.body.style.overflow = ""; } };
+
+if ($("open-ticket-btn")) $("open-ticket-btn").onclick = openTicketModal;
+if ($("ticket-close")) $("ticket-close").onclick = closeTicketModal;
+if ($("ticket-cancel")) $("ticket-cancel").onclick = closeTicketModal;
+if (tModal) tModal.onclick = (e) => { if (e.target === tModal) closeTicketModal(); };
+
+const tForm = $("ticket-form");
+if (tForm) {
+  tForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const submitBtn = $("ticket-submit");
+    const statusEl = $("ticket-status");
+    submitBtn.disabled = true;
+    statusEl.innerHTML = `<span style="color:var(--dim)">Uploading files and submitting report to TANIT Supabase...</span>`;
+
+    try {
+      let fileUrl = null;
+      const fileInput = $("ticket-file");
+      if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        const fileName = `web_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const uploadRes = await fetch(`${SB_URL}/storage/v1/object/TANIT_report/${fileName}`, {
+          method: "POST",
+          headers: {
+            "apikey": SB_KEY,
+            "Authorization": `Bearer ${SB_KEY}`,
+            "Content-Type": file.type || "application/octet-stream",
+            "x-upsert": "true"
+          },
+          body: file
+        });
+        if (uploadRes.ok) {
+          fileUrl = `${SB_URL}/storage/v1/object/public/TANIT_report/${fileName}`;
+        }
+      }
+
+      const payload = {
+        type: $("ticket-type").value,
+        title: $("ticket-title").value.trim(),
+        description: $("ticket-desc").value.trim(),
+        email: $("ticket-email").value.trim() || null,
+        app_version: "1.0.0-web",
+        platform: "web",
+        architecture: "wasm32",
+        status: "open",
+        system_info: {
+          user_agent: navigator.userAgent,
+          screen: `${screen.width}x${screen.height}`,
+          language: navigator.language
+        },
+        payload: {
+          filed_from: "TANIT Web Interface",
+          file_url: fileUrl
+        }
+      };
+
+      const res = await fetch(`${SB_URL}/rest/v1/reports`, {
+        method: "POST",
+        headers: {
+          "apikey": SB_KEY,
+          "Authorization": `Bearer ${SB_KEY}`,
+          "Content-Type": "application/json",
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        statusEl.innerHTML = `<div style="color:var(--accent);font-weight:600">✓ Ticket submitted to TANIT Supabase! Thank you for your feedback.</div>`;
+        tForm.reset();
+        setTimeout(() => { closeTicketModal(); statusEl.innerHTML = ""; }, 2500);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        statusEl.innerHTML = `<div style="color:#f85149">Submission failed: ${err.message || res.statusText}</div>`;
+      }
+    } catch (err) {
+      statusEl.innerHTML = `<div style="color:#f85149">Error: ${err.message}</div>`;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  };
+}
+
+// Telemetry & Metrics
+function getWebInstallId() {
+  let id = localStorage.getItem("tanit_web_install_id");
+  if (!id) {
+    id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+    localStorage.setItem("tanit_web_install_id", id);
+  }
+  return id;
+}
+
+const wId = getWebInstallId();
+if ($("telemetry-id")) $("telemetry-id").textContent = wId.slice(0, 8) + "...";
+
+async function sendWebMetrics() {
+  const id = getWebInstallId();
+  const today = new Date().toISOString().slice(0, 10);
+  const payload = {
+    install_id: id,
+    day: today,
+    version: "1.0.0-web",
+    os: "web",
+    arch: "wasm32",
+    platform: "web",
+    active_minutes: Math.max(1, Math.round(performance.now() / 60000)),
+    operations: {},
+    tools: {},
+    failed: {},
+    compute_ms: {},
+    dialog_s: {}
+  };
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/usage_statistics`, {
+      method: "POST",
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok && $("telemetry-status")) {
+      $("telemetry-status").innerHTML = `<span style="color:var(--accent)">Sent for today (ID: ${id.slice(0,8)}...)</span>`;
+    }
+  } catch(e) {}
+}
+
+if ($("send-metrics-btn")) $("send-metrics-btn").onclick = sendWebMetrics;
+if ($("delete-metrics-btn")) $("delete-metrics-btn").onclick = async () => {
+  const id = getWebInstallId();
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/usage_statistics?install_id=eq.${id}`, {
+      method: "DELETE",
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`
+      }
+    });
+    if (res.ok) {
+      localStorage.removeItem("tanit_web_install_id");
+      if ($("telemetry-status")) $("telemetry-status").textContent = "Deleted";
+      alert("Your telemetry data has been deleted from Supabase.");
+    }
+  } catch(e) {
+    alert("Could not delete telemetry data: " + e.message);
+  }
+};
+
+setTimeout(sendWebMetrics, 5000);
 </script></body></html>

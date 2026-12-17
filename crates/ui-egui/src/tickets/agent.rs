@@ -127,7 +127,7 @@ fn start(app: &mut SolveApp, ctx: &egui::Context, r: &Request) {
         &ticket.form,
         ticks,
         &ticket.evidence,
-        &format!("solidcraft {}", crate::help::VERSION),
+        &format!("tanit {}", crate::help::VERSION),
         &payload::Via::Agent { confirmed_by: design.then(|| "saved_choice".to_string()) },
     );
     app.tickets.agent = Some(ask.id.clone());

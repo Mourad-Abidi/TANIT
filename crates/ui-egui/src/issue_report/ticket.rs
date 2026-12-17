@@ -549,7 +549,7 @@ pub fn outgoing(draft: &Draft, ticket: &TicketDraft) -> payload::Outgoing {
     evidence.images.clone_from(&ticket.images);
     // An agent's report sent from this dialog: the person pressed Send, with what they ticked.
     let via = if ticket.agent.is_some() { payload::Via::Agent { confirmed_by: Some("user".into()) } } else { payload::Via::Dialog };
-    payload::build_via(&ticket.form, ticket.ticks, &evidence, &format!("solidcraft {}", crate::help::VERSION), &via)
+    payload::build_via(&ticket.form, ticket.ticks, &evidence, &format!("tanit {}", crate::help::VERSION), &via)
 }
 
 /// Attach the picture at `path` (from the file picker) to the open report: a PNG or JPEG, by its

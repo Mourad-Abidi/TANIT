@@ -262,6 +262,7 @@ pub struct Person<'a> {
     pub detail: Label<'a>,
     /// How long they have been around ("6 months").
     pub since: Label<'a>,
+    pub avatar: Option<&'a egui::TextureHandle>,
 }
 
 pub struct FeedPeople<'a, A> {
@@ -2287,11 +2288,16 @@ mod landing {
             for (i, p) in persons.iter().enumerate() {
                 let av = Rect::from_min_size(pos2(x, cy + 2.0), vec2(28.0, 28.0));
                 if live {
-                    l.painter.circle_filled(av.center(), 14.0, c(mix(l.pal.accent, 0.14, l.pal.bg)));
-                    l.painter.circle_stroke(av.center(), 13.5, Stroke::new(1.0, c(l.pal.border)));
+                    if let Some(tex) = p.avatar {
+                        l.painter.image(tex.id(), av, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), c(Color32::WHITE));
+                        l.painter.circle_stroke(av.center(), 13.5, Stroke::new(1.0, c(l.pal.border)));
+                    } else {
+                        l.painter.circle_filled(av.center(), 14.0, c(mix(l.pal.accent, 0.14, l.pal.bg)));
+                        l.painter.circle_stroke(av.center(), 13.5, Stroke::new(1.0, c(l.pal.border)));
+                        let ini = l.line(&p.initials, semibold(11.0), c(l.pal.text));
+                        l.put(av.center() - ini.size() / 2.0, &ini);
+                    }
                 }
-                let ini = l.line(&p.initials, semibold(11.0), c(l.pal.text));
-                l.put(av.center() - ini.size() / 2.0, &ini);
                 let name = l.line(&p.name, regular(13.0), c(l.pal.text));
                 let det = l.line(&p.detail, regular(12.0), c(l.pal.muted));
                 let since = l.line(&p.since, regular(12.0), c(l.pal.muted));
@@ -3434,7 +3440,7 @@ mod tests {
             update: update.then(|| ("Update".into(), Some(Picked::Update))),
             link: FeedLink { label: "Release notes".into(), target: LinkTarget::None },
         };
-        let person = |name: &'static str| Person { initials: "AB".into(), name: name.into(), detail: "work".into(), since: "1 year".into() };
+        let person = |name: &'static str| Person { initials: "AB".into(), name: name.into(), detail: "work".into(), since: "1 year".into(), avatar: None };
         let card = |id: &'static str, chosen: Option<Picked>| LearnCard {
             id: id.into(),
             glyph: art::Glyph::Book,

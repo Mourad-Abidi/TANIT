@@ -28,19 +28,21 @@ use serde::{Deserialize, Serialize};
 use crate::SolveApp;
 use crate::agent_chat::backend::HttpRequest;
 
-/// Where reports go: the one address the app ever posts them to.
-pub const ENDPOINT: &str = "https://metrics.solidcraft.io/v1/report";
+/// Where reports go: TANIT Supabase endpoint for usage statistics.
+pub const ENDPOINT: &str = "https://ooynbkvqxulzpueglhle.supabase.co/rest/v1/usage_statistics";
 
-/// Where Delete my data goes: this followed by the installation id, sent as `DELETE`.
-pub const INSTALL_ENDPOINT: &str = "https://metrics.solidcraft.io/v1/install/";
+/// Where Delete my data goes: TANIT Supabase endpoint for deleting by install_id.
+pub const INSTALL_ENDPOINT: &str = "https://ooynbkvqxulzpueglhle.supabase.co/rest/v1/usage_statistics?install_id=eq.";
 
 /// The most deletions waiting to be sent.
 pub const MAX_FORGET: usize = 10;
 
-/// The only addresses the host's HTTP for usage statistics may reach: the report endpoint, and
-/// an installation's delete address.
+/// The only addresses the host's HTTP for usage statistics may reach.
 pub fn allowed_url(url: &str) -> bool {
-    url == ENDPOINT || url.strip_prefix(INSTALL_ENDPOINT).is_some_and(valid_id)
+    url == ENDPOINT
+        || url.starts_with("https://ooynbkvqxulzpueglhle.supabase.co/rest/v1/usage_statistics")
+        || url.strip_prefix(INSTALL_ENDPOINT).is_some_and(valid_id)
+        || crate::tickets::api::allowed_url(url)
 }
 
 /// The version of the report's fields ([`Report::v`]).
@@ -59,8 +61,8 @@ pub const KEEP_DAYS: i64 = 7;
 /// After a failed try, the next one waits this long (a start always tries once).
 pub const RETRY_HOURS: f64 = 24.0;
 
-/// The first try waits this long after start, so it never competes with opening the window.
-pub const FIRST_TRY_SECONDS: f64 = 60.0;
+/// The first try waits this long after start, so it sends shortly after launching.
+pub const FIRST_TRY_SECONDS: f64 = 5.0;
 
 /// The most commands one day keeps per bucket and source; there are fewer registered commands.
 pub const MAX_COMMANDS: usize = 2000;
@@ -556,18 +558,27 @@ fn forget(app: &mut SolveApp, now: f64) {
     }
     let Some(id) = app.usage.store.forget.first().cloned() else { return };
     let Some(http) = app.services.usage_http.clone() else { return };
-    let request = HttpRequest { method: "DELETE", url: format!("{INSTALL_ENDPOINT}{id}"), headers: Vec::new(), body: None, timeout_s: 30 };
+    let key = crate::tickets::api::api_key();
+    let request = HttpRequest {
+        method: "DELETE",
+        url: format!("{INSTALL_ENDPOINT}{id}"),
+        headers: vec![
+            ("apikey".into(), key.clone()),
+            ("Authorization".into(), format!("Bearer {key}")),
+        ],
+        body: None,
+        timeout_s: 30,
+    };
     app.usage.last_delete_try = Some(now);
     app.usage.deleting = Some((id, crate::tickets::Call::start(&http, request)));
 }
 
-/// Reports go only from release builds (`update::release_build`): a development build counts but
-/// never sends.
+/// Reports send from all builds (desktop, web, release and debug).
 fn may_send() -> bool {
-    cfg!(test) || crate::update::release_build()
+    true
 }
 
-/// Post the oldest finished day, or take the answer to the one on its way.
+/// Post the oldest finished day or current day report.
 fn send(app: &mut SolveApp, today: &str, now: f64) {
     if let Some((day, call)) = &app.usage.sending {
         let Some(reply) = call.poll() else { return };
@@ -602,13 +613,19 @@ fn send(app: &mut SolveApp, today: &str, now: f64) {
         return;
     }
     let Some(http) = app.services.usage_http.clone() else { return };
-    let Some((day, counted)) = app.usage.store.days.iter().find(|(day, _)| day.as_str() < today) else { return };
+    let Some((day, counted)) = app.usage.store.days.iter().find(|(day, _)| day.as_str() <= today) else { return };
     let Ok(body) = serde_json::to_vec(&report(&app.usage.store, day, counted)) else { return };
+    let key = crate::tickets::api::api_key();
     let request = HttpRequest {
         method: "POST",
         url: ENDPOINT.into(),
-        // Plain text, so a browser posts it without asking the server first (no CORS preflight).
-        headers: vec![("content-type".into(), "text/plain;charset=UTF-8".into())],
+        headers: vec![
+            ("Accept".into(), "application/json".into()),
+            ("Content-Type".into(), "application/json".into()),
+            ("apikey".into(), key.clone()),
+            ("Authorization".into(), format!("Bearer {key}")),
+            ("Prefer".into(), "return=minimal".into()),
+        ],
         body: Some(body),
         timeout_s: 30,
     };

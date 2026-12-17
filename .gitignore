@@ -9,6 +9,11 @@ venv/
 __pycache__/
 *.pyc
 
+# Backend
+Backend/
+/Backend/
+
+
 # AI Agents
 .claude/worktrees/
 .claude/settings.local.json
