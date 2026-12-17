@@ -590,3 +590,66 @@ calculate versions, or require a semantic-release bot to bypass `main` protectio
 
 This workflow replaces the every-push-to-main semantic-release proposal in PR #38; do not
 merge that automation alongside this release model without redesigning its triggers.
+
+## Multi-Platform Parallel Matrix Builds & Naming Integration
+
+To overcome previous limitations where automated workflows built only Linux x86_64 AppImage binaries, the release pipeline (`.github/workflows/release.yml`) employs a robust, highly parallelized matrix build architecture spanning Windows, macOS, and Linux across all supported architectures and packaging formats.
+
+### Supported Platforms, Architectures, and Asset Naming
+
+Artifacts strictly follow consistent naming conventions: versioned assets (`tanit-<version>-<platform>-<arch>.<ext>` or `solidcraft-<version>-...` where appropriate) accompanied by unversioned stable download links (`tanit-<platform>-<arch>.<ext>`) for README links and in-app updates.
+
+#### 1. Windows
+- `tanit-<version>-windows-x86_64.msi` / `tanit-windows-x86_64.msi` (64-bit Windows Installer)
+- `tanit-<version>-windows-x86_64.exe` / `tanit-windows-x86_64.exe` (64-bit NSIS / Inno Setup Installer)
+- `tanit-<version>-windows-x86_64-portable.zip` / `tanit-windows-x86_64-portable.zip` (64-bit Standalone Archive)
+- `tanit-<version>-windows-x86_64.msix` / `tanit-windows-x86_64.msix` (64-bit Modern Windows App Package)
+- `tanit-<version>-windows-x86.msi` / `tanit-windows-x86.msi` (32-bit Windows Installer)
+- `tanit-<version>-windows-x86.exe` / `tanit-windows-x86.exe` (32-bit Installer)
+- `tanit-<version>-windows-x86-portable.zip` / `tanit-windows-x86-portable.zip` (32-bit Standalone Archive)
+- `tanit-<version>-windows-arm64.msi` / `tanit-windows-arm64.msi` (ARM64 Windows Installer)
+- `tanit-<version>-windows-arm64.exe` / `tanit-windows-arm64.exe` (ARM64 Installer)
+- `tanit-<version>-windows-arm64-portable.zip` / `tanit-windows-arm64-portable.zip` (ARM64 Standalone Archive)
+- `tanit-<version>-windows-arm64.msix` / `tanit-windows-arm64.msix` (ARM64 Modern Windows App Package)
+- PDB symbol archives (`.pdb.zip`), headless CLI archives (`tanit-cli-<version>-windows-<arch>.zip`), and policy templates (`tanit-<version>-windows-policy-templates.zip`).
+
+#### 2. macOS
+- `tanit-<version>-macos-universal.dmg` / `tanit-macos-universal.dmg` (Intel + Apple Silicon Disk Image)
+- `tanit-<version>-macos-universal.pkg` / `tanit-macos-universal.pkg` (Intel + Apple Silicon Installer Package)
+- `tanit-<version>-macos-universal.app.tar.gz` / `tanit-macos-universal.app.tar.gz` (Intel + Apple Silicon Compressed App Bundle)
+- `tanit-<version>-macos-arm64.dmg` / `tanit-macos-arm64.dmg` (Apple Silicon Disk Image)
+- `tanit-<version>-macos-arm64.pkg` / `tanit-macos-arm64.pkg` (Apple Silicon Installer Package)
+- `tanit-<version>-macos-arm64.app.tar.gz` / `tanit-macos-arm64.app.tar.gz` (Apple Silicon Compressed App Bundle)
+- `tanit-<version>-macos-x86_64.dmg` / `tanit-macos-x86_64.dmg` (Intel Disk Image)
+- `tanit-<version>-macos-x86_64.pkg` / `tanit-macos-x86_64.pkg` (Intel Installer Package)
+- `tanit-<version>-macos-x86_64.app.tar.gz` / `tanit-macos-x86_64.app.tar.gz` (Intel Compressed App Bundle)
+- Headless CLI archives (`tanit-cli-<version>-macos-<arch>.zip`).
+
+#### 3. Linux (Packages & Universal Formats)
+- `tanit-<version>-linux-x86_64.deb` / `tanit-linux-x86_64.deb` (Debian / Ubuntu 64-bit)
+- `tanit-<version>-linux-x86_64.rpm` / `tanit-linux-x86_64.rpm` (Fedora / RHEL / openSUSE 64-bit)
+- `tanit-<version>-linux-x86_64.AppImage` / `tanit-linux-x86_64.AppImage` (Universal portable executable 64-bit) + `.zsync` delta files
+- `tanit-<version>-linux-x86_64.tar.gz` (Generic binary tarball 64-bit)
+- `tanit-<version>-linux-x86_64.flatpak` / `tanit-linux-x86_64.flatpak` (Flatpak bundle 64-bit)
+- `tanit-<version>-linux-x86_64.snap` / `tanit-linux-x86_64.snap` (Snap package 64-bit)
+- `tanit-<version>-linux-x86_64.pkg.tar.zst` / `tanit-linux-x86_64.pkg.tar.zst` (Arch Linux package 64-bit)
+- `tanit-<version>-linux-arm64.deb`, `.rpm`, `.AppImage`, `.tar.gz`, `.flatpak`, `.snap` (ARM64 packages)
+- `tanit-<version>-linux-armv7.deb`, `.tar.gz` (32-bit ARM / Raspberry Pi packages)
+- Headless CLI tarballs (`tanit-cli-<version>-linux-<arch>.tar.gz`).
+
+### Build & Release Workflow Requirements & Safeguards
+
+1. **Parallel Matrix Execution & Failure Isolation (`fail-fast: false`)**:
+   - The workflow uses a multi-platform matrix (OS, architecture, packaging targets) configured with `fail-fast: false`.
+   - A compilation error, test failure, or packaging glitch on one specific target (e.g., Linux armv7 or Windows ARM64) does not abort or prevent builds for other platforms and architectures.
+2. **Artifact Collection & Partial Failure Handling**:
+   - Each matrix job builds, packages, and uploads its successful artifacts using `actions/upload-artifact@v4`.
+   - A subsequent assembly/publishing job gathers all generated artifacts using `actions/download-artifact@v4`.
+   - **Incomplete Release Protection**: If any required core platform or architecture fails, the release draft is clearly annotated with a build failure report listing failed targets (`Build Failure Report: Target X failed`). The release is not marked or published as fully successful until all targets pass or failed targets are explicitly overridden by maintainer review.
+3. **Trigger Controls**:
+   - Automated builds/releases trigger exclusively on explicit GitHub release events (`release: types: [published, created, edited]`) or manual `workflow_dispatch`. Pushing normal code changes to `main` does not trigger asset publication.
+4. **Stability Classification & Pointer Protection**:
+   - Strict regex checking determines stability (only official stable versions like `*1.0` are classified as STABLE; release candidates, dev builds, and nightlies are marked UNSTABLE/PRERELEASE).
+   - **Stable Pointer Updates**: The `stable` git tag/reference is updated (`git tag -f stable && git push origin stable --force`) **only** after a successful stable release.
+   - Experimental and nightly builds operate entirely in isolation and never modify stable pointers, tags, or release assets.
+
