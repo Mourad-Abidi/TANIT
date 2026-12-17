@@ -80,15 +80,12 @@ pub fn cache_dir() -> Option<PathBuf> {
 
 /// Helper to select folder name based on active executable context.
 fn app_folder_names() -> (&'static str, &'static str) {
-    let is_solidcraft = std::env::current_exe().ok().and_then(|exe| {
-        exe.file_stem().map(|s| s.to_string_lossy().to_lowercase())
-    }).is_some_and(|stem| stem == "solidcraft" || stem == "solidcraft-cli");
+    let is_solidcraft = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
+        .is_some_and(|stem| stem == "solidcraft" || stem == "solidcraft-cli");
 
-    if is_solidcraft {
-        ("SolidCraft", "solidcraft")
-    } else {
-        ("TANIT", "tanit")
-    }
+    if is_solidcraft { ("SolidCraft", "solidcraft") } else { ("TANIT", "tanit") }
 }
 
 /// The recovery folder under the per-user data `root`. Windows and macOS name the app's folder

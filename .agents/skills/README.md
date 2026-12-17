@@ -28,6 +28,7 @@ These are not built into the app. The skills for agents that model through Tanit
 | [`tanit-tests`](tanit-tests/SKILL.md) | places or runs tests |
 | [`tanit-performance`](tanit-performance/SKILL.md) | works on slow code, the window thread or the wasm build |
 | [`tanit-packaging`](tanit-packaging/SKILL.md) | prepares a release or changes packages |
+| [`tanit-versioning`](tanit-versioning/SKILL.md) | inspects or applies TANIT release versioning, NATO generations, or stability policies |
 | [`tanit-agent-tools`](tanit-agent-tools/SKILL.md) | runs the app, drives the control channel or changes MCP tools |
 
 `tanit-file-pr`, `tanit-babysit-pr` (with its `pr-wait` watcher), `tanit-full-stop`, `tanit-takeover` and `tanit-modernize` are adapted from [tstack](https://github.com/t3dotgg/tstack) by Theo Browne, MIT licence ([LICENSE-tstack](LICENSE-tstack)).

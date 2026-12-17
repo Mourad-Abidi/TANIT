@@ -160,20 +160,36 @@ pub fn plan_group(tab_name: &str, group: &GroupSpec, pz_group_no: &mut usize) ->
                         "Project" => i.name.contains("Project") || i.label.contains("Project") || i.shortcut.as_deref() == Some("sketch.project"),
                         "3D Brush" => i.name.contains("Brush") || i.label.contains("Brush") || i.shortcut.as_deref() == Some("brush"),
                         "Move / Copy" => i.name.contains("Move") || i.label.contains("Move") || i.shortcut.as_deref() == Some("solid.move"),
-                        "Pattern" => i.name == "Rectangular Pattern" || i.label == "Pattern" || i.shortcut.as_deref() == Some("solid.pattern.rectangular"),
+                        "Pattern" => {
+                            i.name == "Rectangular Pattern" || i.label == "Pattern" || i.shortcut.as_deref() == Some("solid.pattern.rectangular")
+                        }
                         "Circular Pattern" => i.name == "Circular Pattern" || i.shortcut.as_deref() == Some("solid.pattern.circular"),
                         "Path Pattern" => i.name.contains("Path") || i.label.contains("Path") || i.shortcut.as_deref() == Some("solid.pattern.path"),
-                        "Parameters" => i.name.contains("Parameter") || i.label.contains("Parameter") || i.shortcut.as_deref() == Some("parameters.change"),
+                        "Parameters" => {
+                            i.name.contains("Parameter") || i.label.contains("Parameter") || i.shortcut.as_deref() == Some("parameters.change")
+                        }
                         "Config Table" => i.name.contains("Config") || i.label.contains("Config") || i.shortcut.as_deref() == Some("config.table"),
                         "Plane" => i.name == "Plane" || i.shortcut.as_deref() == Some("construct.plane.offset"),
                         "Offset Plane" => i.name == "Offset Plane" || i.shortcut.as_deref() == Some("construct.plane.offset"),
                         "Midplane" => i.name == "Midplane" || i.shortcut.as_deref() == Some("construct.plane.midplane"),
-                        "Plane Through Two Edges" => i.name.contains("Two Edges") || i.label.contains("Two Edges") || i.shortcut.as_deref() == Some("construct.plane.two_edges"),
+                        "Plane Through Two Edges" => {
+                            i.name.contains("Two Edges")
+                                || i.label.contains("Two Edges")
+                                || i.shortcut.as_deref() == Some("construct.plane.two_edges")
+                        }
                         "Axis" => i.name == "Axis" || i.shortcut.as_deref() == Some("construct.axis.through_cylinder"),
-                        "Axis Through Cylinder" => i.name.contains("Cylinder") || i.label.contains("Cylinder") || i.shortcut.as_deref() == Some("construct.axis.through_cylinder"),
+                        "Axis Through Cylinder" => {
+                            i.name.contains("Cylinder")
+                                || i.label.contains("Cylinder")
+                                || i.shortcut.as_deref() == Some("construct.axis.through_cylinder")
+                        }
                         "Point" => i.name == "Point" || i.shortcut.as_deref() == Some("construct.point.vertex"),
-                        "Point at Center" => i.name.contains("Center") || i.label.contains("Center") || i.shortcut.as_deref() == Some("construct.point.center"),
-                        "Point at Vertex" => i.name.contains("Vertex") || i.label.contains("Vertex") || i.shortcut.as_deref() == Some("construct.point.vertex"),
+                        "Point at Center" => {
+                            i.name.contains("Center") || i.label.contains("Center") || i.shortcut.as_deref() == Some("construct.point.center")
+                        }
+                        "Point at Vertex" => {
+                            i.name.contains("Vertex") || i.label.contains("Vertex") || i.shortcut.as_deref() == Some("construct.point.vertex")
+                        }
                         _ => false,
                     }
             }) {
@@ -266,10 +282,7 @@ pub fn plan_group(tab_name: &str, group: &GroupSpec, pz_group_no: &mut usize) ->
                 (TileKind::Xl, false, vec!["Pattern"]),
                 (TileKind::S, false, vec!["Circular Pattern", "Path Pattern", "Align"]),
             ],
-            "Configure" => vec![
-                (TileKind::Xl, false, vec!["Parameters"]),
-                (TileKind::Xl, false, vec!["Config Table"]),
-            ],
+            "Configure" => vec![(TileKind::Xl, false, vec!["Parameters"]), (TileKind::Xl, false, vec!["Config Table"])],
             "Construct" => vec![
                 (TileKind::S, false, vec!["Offset Plane", "Midplane", "Plane Through Two Edges"]),
                 (TileKind::Xl, false, vec!["Plane"]),

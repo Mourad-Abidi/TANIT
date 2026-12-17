@@ -244,10 +244,7 @@ mod tests {
             let rect = |name: &str| crate::scenario::rect_of(name).unwrap_or_else(|| panic!("{name} at {width}"));
             let (donate, discord) = (rect("titlebar:kofi"), rect("titlebar:discord"));
             assert_eq!(donate.height().max(discord.height()), solidcraft_ui_kit::app_bar::PILL_HEIGHT, "{width}");
-            assert!(
-                donate.right() < discord.left() && discord.right() <= min.left(),
-                "{width}: {donate:?} {discord:?} {min:?}"
-            );
+            assert!(donate.right() < discord.left() && discord.right() <= min.left(), "{width}: {donate:?} {discord:?} {min:?}");
             for hide in ["titlebar:kofi:hide", "titlebar:discord:hide"] {
                 let x = rect(hide);
                 assert!(x.right() <= min.left() && x.left() >= donate.left(), "{width}: {hide} inside its pill");

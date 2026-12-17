@@ -420,7 +420,16 @@ fn publish(id: &str, response: &egui::Response) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn content<A>(ui: &mut egui::Ui, id: &str, heading: (&str, &str, Option<&str>), body: Body<'_, A>, narrow: bool, look: Look, landing: bool, chosen: &mut Option<A>) {
+fn content<A>(
+    ui: &mut egui::Ui,
+    id: &str,
+    heading: (&str, &str, Option<&str>),
+    body: Body<'_, A>,
+    narrow: bool,
+    look: Look,
+    landing: bool,
+    chosen: &mut Option<A>,
+) {
     let t = Tokens::get();
     let (title, hint, error) = heading;
     let has_hero = matches!(&body, Body::Start(start) if !start.hero_title.is_empty());
@@ -881,10 +890,15 @@ pub mod svg {
 
     pub fn ellipse(cx: f32, cy: f32, rx: f32, ry: f32) -> Poly {
         let n = 64;
-        Poly { pts: (0..n).map(|i| {
-            let t = i as f32 / n as f32 * std::f32::consts::TAU;
-            [cx + rx * t.cos(), cy + ry * t.sin()]
-        }).collect(), closed: true }
+        Poly {
+            pts: (0..n)
+                .map(|i| {
+                    let t = i as f32 / n as f32 * std::f32::consts::TAU;
+                    [cx + rx * t.cos(), cy + ry * t.sin()]
+                })
+                .collect(),
+            closed: true,
+        }
     }
 
     /// A rectangle with rounded corners (`rx` = `ry`).
@@ -986,10 +1000,12 @@ pub mod svg {
         if n < 3 {
             return Vec::new();
         }
-        let area: f32 = (0..n).map(|i| {
-            let (a, b) = (pts[i], pts[(i + 1) % n]);
-            a[0] * b[1] - b[0] * a[1]
-        }).sum();
+        let area: f32 = (0..n)
+            .map(|i| {
+                let (a, b) = (pts[i], pts[(i + 1) % n]);
+                a[0] * b[1] - b[0] * a[1]
+            })
+            .sum();
         let mut idx: Vec<usize> = if area >= 0.0 { (0..n).collect() } else { (0..n).rev().collect() };
         let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
         let inside = |p: [f32; 2], a: [f32; 2], b: [f32; 2], c: [f32; 2]| cross(a, b, p) >= 0.0 && cross(b, c, p) >= 0.0 && cross(c, a, p) >= 0.0;
@@ -1119,7 +1135,9 @@ pub mod svg {
             let d = dash(&line, &[10.0, 20.0], 0.0);
             assert_eq!(d.len(), 4);
             assert_eq!(d[0].pts, vec![[0.0, 0.0], [10.0, 0.0]]);
-            let near = |a: &[[f32; 2]], b: &[[f32; 2]]| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| (p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3);
+            let near = |a: &[[f32; 2]], b: &[[f32; 2]]| {
+                a.len() == b.len() && a.iter().zip(b).all(|(p, q)| (p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3)
+            };
             let shifted = dash(&line, &[10.0, 20.0], -5.0);
             assert!(near(&shifted[0].pts, &[[5.0, 0.0], [15.0, 0.0]]), "{:?}", shifted[0].pts);
             let inside = dash(&line, &[10.0, 20.0], 5.0);
@@ -1136,10 +1154,14 @@ pub mod svg {
                 ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs() / 2.0
             };
             let total: f32 = tris.iter().map(area).sum();
-            let shoelace: f32 = (0..pts.len()).map(|i| {
-                let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
-                a[0] * b[1] - b[0] * a[1]
-            }).sum::<f32>().abs() / 2.0;
+            let shoelace: f32 = (0..pts.len())
+                .map(|i| {
+                    let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+                    a[0] * b[1] - b[0] * a[1]
+                })
+                .sum::<f32>()
+                .abs()
+                / 2.0;
             assert!((total - shoelace).abs() < 0.01, "{total} vs {shoelace}");
         }
     }
@@ -1482,7 +1504,9 @@ pub mod art {
                     }
                     _ => {}
                 }
-                if i + 1 == n && let Some(s) = start {
+                if i + 1 == n
+                    && let Some(s) = start
+                {
                     out.push([s[0], s[1], p1[0], p1[1]]);
                 }
             }
@@ -1505,10 +1529,14 @@ pub mod art {
     fn rotate(poly: &Poly, around: [f32; 2], radians: f32) -> Poly {
         let (s, c) = radians.sin_cos();
         Poly {
-            pts: poly.pts.iter().map(|p| {
-                let (dx, dy) = (p[0] - around[0], p[1] - around[1]);
-                [around[0] + dx * c - dy * s, around[1] + dx * s + dy * c]
-            }).collect(),
+            pts: poly
+                .pts
+                .iter()
+                .map(|p| {
+                    let (dx, dy) = (p[0] - around[0], p[1] - around[1]);
+                    [around[0] + dx * c - dy * s, around[1] + dx * s + dy * c]
+                })
+                .collect(),
             closed: poly.closed,
         }
     }
@@ -1546,7 +1574,8 @@ pub mod art {
             let pieces = svg::dash(poly, &[total, total], offset * total);
             svg::stroke(painter, &pieces, xf, line(1.0));
         }
-        let fade = if animated { keys(draw_phase, &[(0.0, 0.0), (0.25, 0.0), (0.42, 1.0), (0.8, 1.0), (0.96, 0.0), (1.0, 0.0)], ease_in_out) } else { 1.0 };
+        let fade =
+            if animated { keys(draw_phase, &[(0.0, 0.0), (0.25, 0.0), (0.42, 1.0), (0.8, 1.0), (0.96, 0.0), (1.0, 0.0)], ease_in_out) } else { 1.0 };
         svg::stroke(painter, &[svg::ellipse(205.0, 250.0, 34.0, 17.0)], xf, line(fade));
         svg::stroke(painter, &svg::path("M60 385v28M350 385v28M60 405h290M60 405l9-5M60 405l9 5M350 405l-9-5M350 405l-9 5"), xf, line(fade));
         svg::stroke(painter, &[svg::circle(150.0, 590.0, 70.0), svg::circle(150.0, 590.0, 28.0)], xf, line(1.0));
@@ -1569,7 +1598,12 @@ pub mod art {
             }
         }
         svg::stroke(painter, &[svg::rrect(1180.0, 190.0, 100.0, 70.0, 5.0)], xf, line(1.0));
-        svg::stroke(painter, &svg::path("M1196 190v-10M1216 190v-10M1236 190v-10M1256 190v-10M1196 260v10M1216 260v10M1236 260v10M1256 260v10"), xf, line(1.0));
+        svg::stroke(
+            painter,
+            &svg::path("M1196 190v-10M1216 190v-10M1236 190v-10M1256 190v-10M1196 260v10M1216 260v10M1236 260v10M1256 260v10"),
+            xf,
+            line(1.0),
+        );
         let pads = [((1090.0, 110.0), 0.0f32), ((1380.0, 150.0), -1.0), ((1400.0, 330.0), -2.0), ((1090.0, 160.0), -3.0), ((1360.0, 430.0), -4.0)];
         for ((x, y), delay) in pads {
             let o = if animated { keys(phase(t, 5.0, -delay), &[(0.0, 0.4), (0.5, 1.0), (1.0, 0.4)], ease_in_out) } else { 1.0 };
@@ -1901,7 +1935,8 @@ mod landing {
         if !o.more.is_empty() {
             labels.push((o.more.to_owned(), true));
         }
-        let chips: Vec<(Arc<egui::Galley>, bool)> = labels.iter().map(|(t, more)| (l.line(t, regular(11.0), if *more { l.pal.muted } else { l.pal.text2 }), *more)).collect();
+        let chips: Vec<(Arc<egui::Galley>, bool)> =
+            labels.iter().map(|(t, more)| (l.line(t, regular(11.0), if *more { l.pal.muted } else { l.pal.text2 }), *more)).collect();
         let chip_h = chips.first().map_or(0.0, |(g, _)| g.size().y + 4.0 + 2.0);
         let (mut cx, mut cy) = (0.0f32, 0.0f32);
         let mut places = Vec::new();
@@ -1987,11 +2022,24 @@ mod landing {
     }
 
     fn specs_of<'m>(m: &'m Module<'_>) -> Vec<BtnSpec<'m>> {
-        m.buttons.iter().map(|b| BtnSpec { label: b.label, color: m.color, primary: b.primary, enabled: b.enabled, tip: b.tip, key: b.key.clone() }).collect()
+        m.buttons
+            .iter()
+            .map(|b| BtnSpec { label: b.label, color: m.color, primary: b.primary, enabled: b.enabled, tip: b.tip, key: b.key.clone() })
+            .collect()
     }
 
     /// Returns the height and the clicks per module button.
-    fn start_panel(l: &L, x: f32, y: f32, w: f32, stretch: f32, copy: &StartCopy, modules: &[Module], planned: &[Planned], publish: &mut dyn FnMut(&str, &Response)) -> (f32, Vec<Vec<bool>>) {
+    fn start_panel(
+        l: &L,
+        x: f32,
+        y: f32,
+        w: f32,
+        stretch: f32,
+        copy: &StartCopy,
+        modules: &[Module],
+        planned: &[Planned],
+        publish: &mut dyn FnMut(&str, &Response),
+    ) -> (f32, Vec<Vec<bool>>) {
         let pad = l.pad();
         let cw = w - 2.0 * (pad + 1.0);
         let ix = x + pad + 1.0;
@@ -2024,7 +2072,10 @@ mod landing {
                 )
             })
             .collect();
-        let prow_h: Vec<f32> = pg.chunks(pcols).map(|row| row.iter().map(|(t, _, d)| (t.size().y + 2.0 + d.size().y).max(30.0) + 24.0 + 3.0).fold(0.0, f32::max)).collect();
+        let prow_h: Vec<f32> = pg
+            .chunks(pcols)
+            .map(|row| row.iter().map(|(t, _, d)| (t.size().y + 2.0 + d.size().y).max(30.0) + 24.0 + 3.0).fold(0.0, f32::max))
+            .collect();
         let planned_h = if prow_h.is_empty() { 0.0 } else { 8.0 + prow_h.iter().sum::<f32>() + 8.0 * (prow_h.len() as f32 - 1.0) };
         let fixed = 1.0 + 20.0 + head_h + 12.0 + planned_h + 20.0 + 1.0;
         let natural = fixed + mods_nat;
@@ -2116,7 +2167,9 @@ mod landing {
         let g = l.line(text, regular(12.0), l.pal.info.gamma_multiply(fade));
         let rect = Rect::from_min_size(pos2(x, y), g.size());
         let mut clicked = false;
-        if fade > 0.5 && let Some(r) = l.hit(rect, key, Sense::click()) {
+        if fade > 0.5
+            && let Some(r) = l.hit(rect, key, Sense::click())
+        {
             if r.hovered() {
                 l.painter.hline(rect.x_range(), rect.bottom() - 1.0, Stroke::new(1.0, l.pal.info));
             }
@@ -2136,7 +2189,16 @@ mod landing {
         from: Option<(usize, f64)>,
     }
 
-    fn open_link<A>(l: &L, link: &mut FeedLink<A>, x: f32, y: f32, key: &str, fade: f32, publish: &mut dyn FnMut(&str, &Response), chosen: &mut Option<A>) -> Rect {
+    fn open_link<A>(
+        l: &L,
+        link: &mut FeedLink<A>,
+        x: f32,
+        y: f32,
+        key: &str,
+        fade: f32,
+        publish: &mut dyn FnMut(&str, &Response),
+        chosen: &mut Option<A>,
+    ) -> Rect {
         let (rect, clicked) = link_text(l, x, y, &link.label, key, fade, publish);
         if clicked {
             match std::mem::replace(&mut link.target, LinkTarget::None) {
@@ -2151,7 +2213,17 @@ mod landing {
         rect
     }
 
-    fn release_pane<A>(l: &L, x: f32, y: f32, w: f32, rel: &mut FeedRelease<A>, fade: f32, key: &str, publish: &mut dyn FnMut(&str, &Response), chosen: &mut Option<A>) -> f32 {
+    fn release_pane<A>(
+        l: &L,
+        x: f32,
+        y: f32,
+        w: f32,
+        rel: &mut FeedRelease<A>,
+        fade: f32,
+        key: &str,
+        publish: &mut dyn FnMut(&str, &Response),
+        chosen: &mut Option<A>,
+    ) -> f32 {
         let live = l.paint && fade > 0.01;
         let l = &L { paint: live, ..l.clone() };
         let c = |c: Color32| c.gamma_multiply(fade);
@@ -2180,7 +2252,10 @@ mod landing {
             let (h, clicks) = button_row(l, x, cy, w, &spec, |k, r| publish(k, r));
             row_h = h;
             right = x + l.line(label, regular(12.0), Color32::WHITE).size().x + 24.0 + 14.0;
-            if clicks[0] && fade > 0.5 && let Some(a) = action.take() {
+            if clicks[0]
+                && fade > 0.5
+                && let Some(a) = action.take()
+            {
                 *chosen = Some(a);
             }
         }
@@ -2189,7 +2264,17 @@ mod landing {
         (cy + row_h.max(rect.height())) - y
     }
 
-    fn people_pane<A>(l: &L, x: f32, y: f32, w: f32, people: &mut FeedPeople<A>, fade: f32, key: &str, publish: &mut dyn FnMut(&str, &Response), chosen: &mut Option<A>) -> f32 {
+    fn people_pane<A>(
+        l: &L,
+        x: f32,
+        y: f32,
+        w: f32,
+        people: &mut FeedPeople<A>,
+        fade: f32,
+        key: &str,
+        publish: &mut dyn FnMut(&str, &Response),
+        chosen: &mut Option<A>,
+    ) -> f32 {
         let live = l.paint && fade > 0.01;
         let l = &L { paint: live, ..l.clone() };
         let c = |c: Color32| c.gamma_multiply(fade);
@@ -2228,7 +2313,17 @@ mod landing {
         People(usize),
     }
 
-    pub(super) fn feed_panel<A>(l: &L, x: f32, y: f32, w: f32, stretch: f32, id: &str, feed: &mut Feed<A>, publish: &mut dyn FnMut(&str, &Response), chosen: &mut Option<A>) -> f32 {
+    pub(super) fn feed_panel<A>(
+        l: &L,
+        x: f32,
+        y: f32,
+        w: f32,
+        stretch: f32,
+        id: &str,
+        feed: &mut Feed<A>,
+        publish: &mut dyn FnMut(&str, &Response),
+        chosen: &mut Option<A>,
+    ) -> f32 {
         let pad = l.pad();
         let cw = w - 2.0 * (pad + 1.0);
         let ix = x + pad + 1.0;
@@ -2320,7 +2415,9 @@ mod landing {
             }
             tx += widths[i] + 4.0;
         }
-        if let Some(i) = picked && i != st.selected {
+        if let Some(i) = picked
+            && i != st.selected
+        {
             st.from = Some((st.selected, now));
             st.selected = i;
             st.elapsed = 0.0;
@@ -2361,7 +2458,10 @@ mod landing {
                 }
             }
         };
-        if let Some((from, _)) = st.from && fade_in < 1.0 && from < panes.len() {
+        if let Some((from, _)) = st.from
+            && fade_in < 1.0
+            && from < panes.len()
+        {
             draw(from, 1.0 - fade_in, feed, chosen);
         }
         draw(st.selected, fade_in, feed, chosen);
@@ -2395,7 +2495,17 @@ mod landing {
     }
 
     /// Returns the height and the clicked / right-clicked rows (index into `rows`).
-    pub(super) fn recent_panel(l: &L, x: f32, y: f32, w: f32, id: &str, copy: &RecentCopy, rows: &[RecentView], publish: &mut dyn FnMut(&str, &Response), responses: &mut Vec<(usize, Response)>) -> f32 {
+    pub(super) fn recent_panel(
+        l: &L,
+        x: f32,
+        y: f32,
+        w: f32,
+        id: &str,
+        copy: &RecentCopy,
+        rows: &[RecentView],
+        publish: &mut dyn FnMut(&str, &Response),
+        responses: &mut Vec<(usize, Response)>,
+    ) -> f32 {
         let pad = l.pad();
         let cw = w - 2.0 * (pad + 1.0);
         let ix = x + pad + 1.0;
@@ -2523,7 +2633,17 @@ mod landing {
         pub enabled: bool,
     }
 
-    fn draw_cards(l: &L, x: f32, y: f32, col_w: f32, cards: &[CardView], card_h: f32, view: Rect, clicks: &mut [bool], publish: &mut dyn FnMut(&str, &Response)) {
+    fn draw_cards(
+        l: &L,
+        x: f32,
+        y: f32,
+        col_w: f32,
+        cards: &[CardView],
+        card_h: f32,
+        view: Rect,
+        clicks: &mut [bool],
+        publish: &mut dyn FnMut(&str, &Response),
+    ) {
         for (i, c) in cards.iter().enumerate() {
             let rect = Rect::from_min_size(pos2(x + i as f32 * (col_w + 8.0), y), vec2(col_w, card_h));
             if !rect.intersects(view) {
@@ -2607,7 +2727,17 @@ mod landing {
 
     /// A titled panel of cards (Samples, Learn).
     #[allow(clippy::too_many_arguments)]
-    fn card_panel(l: &L, x: f32, y: f32, w: f32, title: &str, hint: &str, link: Option<(&str, &str)>, cards: &[CardView], publish: &mut dyn FnMut(&str, &Response)) -> (f32, Vec<bool>, bool) {
+    fn card_panel(
+        l: &L,
+        x: f32,
+        y: f32,
+        w: f32,
+        title: &str,
+        hint: &str,
+        link: Option<(&str, &str)>,
+        cards: &[CardView],
+        publish: &mut dyn FnMut(&str, &Response),
+    ) -> (f32, Vec<bool>, bool) {
         let pad = l.pad();
         let cw = w - 2.0 * (pad + 1.0);
         let ix = x + pad + 1.0;
@@ -2751,7 +2881,14 @@ mod landing {
             let mut publish = |key: &str, r: &Response| super::publish(key, r);
             let mut noop = |_: &str, _: &Response| {};
 
-            let open = OpenFile { title: &open_file_title, key: "home:open_tile", drop_title: &drop_title, drop_hint: &drop_hint, formats: &formats, more: &more_formats_label };
+            let open = OpenFile {
+                title: &open_file_title,
+                key: "home:open_tile",
+                drop_title: &drop_title,
+                drop_hint: &drop_hint,
+                formats: &formats,
+                more: &more_formats_label,
+            };
             let copy = StartCopy { title: &actions_title, hint: &actions_hint, planned_label: &planned_label };
             let modules = vec![
                 Module {
@@ -2760,8 +2897,20 @@ mod landing {
                     glyph: Glyph::Mechanical,
                     color: pal.info,
                     buttons: vec![
-                        BtnOwned { label: &part_title, primary: true, enabled: part_action.is_some(), tip: Some(&part_hint), key: "home:new_part".into() },
-                        BtnOwned { label: &asm_title, primary: false, enabled: asm_action.is_some(), tip: Some(&asm_hint), key: "home:new_assembly".into() },
+                        BtnOwned {
+                            label: &part_title,
+                            primary: true,
+                            enabled: part_action.is_some(),
+                            tip: Some(&part_hint),
+                            key: "home:new_part".into(),
+                        },
+                        BtnOwned {
+                            label: &asm_title,
+                            primary: false,
+                            enabled: asm_action.is_some(),
+                            tip: Some(&asm_hint),
+                            key: "home:new_assembly".into(),
+                        },
                     ],
                 },
                 Module {
@@ -2769,14 +2918,30 @@ mod landing {
                     description: &electronics_description,
                     glyph: Glyph::Electronics,
                     color: pal.warning,
-                    buttons: (0..2).map(|i| BtnOwned { label: &electronics_actions[i], primary: i == 0, enabled: false, tip: Some(&planned_label), key: format!("{id}:electronics:{i}") }).collect(),
+                    buttons: (0..2)
+                        .map(|i| BtnOwned {
+                            label: &electronics_actions[i],
+                            primary: i == 0,
+                            enabled: false,
+                            tip: Some(&planned_label),
+                            key: format!("{id}:electronics:{i}"),
+                        })
+                        .collect(),
                 },
                 Module {
                     title: &simulation_title,
                     description: &simulation_description,
                     glyph: Glyph::Simulation,
                     color: pal.accent,
-                    buttons: (0..2).map(|i| BtnOwned { label: &simulation_actions[i], primary: i == 0, enabled: false, tip: Some(&planned_label), key: format!("{id}:simulation:{i}") }).collect(),
+                    buttons: (0..2)
+                        .map(|i| BtnOwned {
+                            label: &simulation_actions[i],
+                            primary: i == 0,
+                            enabled: false,
+                            tip: Some(&planned_label),
+                            key: format!("{id}:simulation:{i}"),
+                        })
+                        .collect(),
                 },
             ];
             let planned = [
@@ -2790,12 +2955,23 @@ mod landing {
             let start_clicks: Vec<Vec<bool>>;
             let dropped: bool;
             if !single {
-                let h1 = hero(&q, x0, y, main_w, 0.0, &hero_title, &hero_lede, true).max(open_file(&q, x0 + main_w + 8.0, y, side_w, 0.0, &open, &mut noop).0);
+                let h1 = hero(&q, x0, y, main_w, 0.0, &hero_title, &hero_lede, true)
+                    .max(open_file(&q, x0 + main_w + 8.0, y, side_w, 0.0, &open, &mut noop).0);
                 hero(&l, x0, y, main_w, h1, &hero_title, &hero_lede, true);
                 dropped = open_file(&l, x0 + main_w + 8.0, y, side_w, h1, &open, &mut publish).1;
                 y += h1 + 8.0;
                 let mut sink = None;
-                let h2 = start_panel(&q, x0, y, main_w, 0.0, &copy, &modules, &planned, &mut noop).0.max(feed_panel(&q, x0 + main_w + 8.0, y, side_w, 0.0, id, &mut feed, &mut noop, &mut sink));
+                let h2 = start_panel(&q, x0, y, main_w, 0.0, &copy, &modules, &planned, &mut noop).0.max(feed_panel(
+                    &q,
+                    x0 + main_w + 8.0,
+                    y,
+                    side_w,
+                    0.0,
+                    id,
+                    &mut feed,
+                    &mut noop,
+                    &mut sink,
+                ));
                 start_clicks = start_panel(&l, x0, y, main_w, h2, &copy, &modules, &planned, &mut publish).1;
                 feed_panel(&l, x0 + main_w + 8.0, y, side_w, h2, id, &mut feed, &mut publish, &mut picked);
                 y += h2 + 8.0;
@@ -2825,7 +3001,14 @@ mod landing {
             // Recent.
             let views: Vec<RecentView<'_>> = recent_items
                 .iter()
-                .map(|r| RecentView { title: &r.title, meta: r.meta.clone(), when: &r.when, size: &r.size, discipline: r.discipline, security: r.security.as_deref() })
+                .map(|r| RecentView {
+                    title: &r.title,
+                    meta: r.meta.clone(),
+                    when: &r.when,
+                    size: &r.size,
+                    discipline: r.discipline,
+                    security: r.security.as_deref(),
+                })
                 .collect();
             let rcopy = RecentCopy {
                 title: &recent_title,
@@ -2905,7 +3088,9 @@ mod landing {
                     picked = Some(item.menu.swap_remove(at).1);
                 }
             }
-            if response.clicked() && let Some(a) = item.chosen.take() {
+            if response.clicked()
+                && let Some(a) = item.chosen.take()
+            {
                 picked = Some(a);
             }
         }
@@ -2991,7 +3176,9 @@ pub mod bar {
                 path("M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5V5M12 3.5V5");
             }
             Icon::Reddit => {
-                path("M12 4.5a2 2 0 1 1 3.8.9l-1.3 4.2 3.5.8c1-.4 2.2-.1 2.9.8.9 1 1.1 2.5.4 3.7.9 1.4 1.4 3.1 1.4 4.8 0 4.6-4.8 8.3-10.7 8.3S1.3 24.3 1.3 19.7c0-1.7.5-3.4 1.4-4.8-.7-1.2-.5-2.7.4-3.7.7-.9 1.9-1.2 2.9-.8l5.2-1.2L12.5 4.5z");
+                path(
+                    "M12 4.5a2 2 0 1 1 3.8.9l-1.3 4.2 3.5.8c1-.4 2.2-.1 2.9.8.9 1 1.1 2.5.4 3.7.9 1.4 1.4 3.1 1.4 4.8 0 4.6-4.8 8.3-10.7 8.3S1.3 24.3 1.3 19.7c0-1.7.5-3.4 1.4-4.8-.7-1.2-.5-2.7.4-3.7.7-.9 1.9-1.2 2.9-.8l5.2-1.2L12.5 4.5z",
+                );
                 for x in [8.5, 15.5] {
                     dot(x, 18.0, 1.4);
                 }
@@ -3030,7 +3217,16 @@ pub mod bar {
     /// Draw the bar into `r` (the whole title-bar rectangle); `content` is what the window
     /// buttons leave of it. `window` is the window's rectangle, which the page's backdrop is
     /// laid out over so the drawing runs on behind the bar.
-    pub fn show(ui: &mut egui::Ui, r: Rect, content: Rect, window: Rect, dark: bool, animate: bool, search: &mut String, copy: &Copy) -> Option<Event> {
+    pub fn show(
+        ui: &mut egui::Ui,
+        r: Rect,
+        content: Rect,
+        window: Rect,
+        dark: bool,
+        animate: bool,
+        search: &mut String,
+        copy: &Copy,
+    ) -> Option<Event> {
         let pal = Palette::new(dark);
         let time = ui.ctx().input(|i| i.time);
         let painter = ui.painter().clone();
@@ -3112,7 +3308,12 @@ pub mod bar {
         // Community links.
         if width > 520.0 {
             x += 2.0;
-            let mut socials: Vec<(Icon, &'static str, &'static str)> = vec![(Icon::Github, "github", "GitHub"), (Icon::Kofi, "kofi", "Ko-fi"), (Icon::Reddit, "reddit", "Reddit"), (Icon::Discord, "discord", "Discord")];
+            let mut socials: Vec<(Icon, &'static str, &'static str)> = vec![
+                (Icon::Github, "github", "GitHub"),
+                (Icon::Kofi, "kofi", "Ko-fi"),
+                (Icon::Reddit, "reddit", "Reddit"),
+                (Icon::Discord, "discord", "Discord"),
+            ];
             let more = width > 1000.0;
             let total = socials.len() as f32 * 34.0 + if more { 1.0 + 12.0 + 2.0 + 3.0 * 34.0 } else { 0.0 };
             if x + total <= right {
@@ -3479,7 +3680,9 @@ mod tests {
         for _ in 0..3 {
             drive.frame(Vec::new());
         }
-        assert!(solidcraft_ui_registry::handle_at("start:feed:pane:2:link").is_some() || solidcraft_ui_registry::handle_at("start:feed:tab:2").is_some());
+        assert!(
+            solidcraft_ui_registry::handle_at("start:feed:pane:2:link").is_some() || solidcraft_ui_registry::handle_at("start:feed:tab:2").is_some()
+        );
         assert_eq!(drive.chosen, []);
     }
 
@@ -3569,7 +3772,15 @@ mod tests {
         let ctx = crate::test_support::context();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 900.0));
         let bar_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, bar::HEIGHT));
-        let copy = bar::Copy { search_hint: "Search", new_document: "New", workspace: "Workspace", report: "Report", settings: "Settings", theme: "Theme", home: "Home" };
+        let copy = bar::Copy {
+            search_hint: "Search",
+            new_document: "New",
+            workspace: "Workspace",
+            report: "Report",
+            settings: "Settings",
+            theme: "Theme",
+            home: "Home",
+        };
         let mut search = String::new();
         let mut frame = |events: Vec<egui::Event>, events_out: &mut Vec<bar::Event>| {
             solidcraft_ui_registry::clear_handles();
@@ -3592,7 +3803,13 @@ mod tests {
             let pos = solidcraft_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} was not drawn"));
             let mut got = Vec::new();
             for pressed in [true, false] {
-                frame(vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }], &mut got);
+                frame(
+                    vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() },
+                    ],
+                    &mut got,
+                );
             }
             assert_eq!(got, [expected], "{name}");
         }

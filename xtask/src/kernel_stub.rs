@@ -286,7 +286,8 @@ mod tests {
 
     #[test]
     fn a_graph_with_only_neutral_crates_has_no_blockers() {
-        let tree = "0solidcraft v1 (/w/apps/tanit)\n1solidcraft-kernel-api v1 (/w/crates/kernel-api)\n2cad-values v1 (/w/solidcore/crates/cad-values)\n";
+        let tree =
+            "0solidcraft v1 (/w/apps/tanit)\n1solidcraft-kernel-api v1 (/w/crates/kernel-api)\n2cad-values v1 (/w/solidcore/crates/cad-values)\n";
         assert!(blockers(&parse_tree(tree), "/w").is_empty());
     }
 

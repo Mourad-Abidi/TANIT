@@ -6895,10 +6895,28 @@ mod tests {
         use super::*;
         let mut palette = Palette::with_stable(vec![[10, 20, 30, 255]]);
         // The finish entry 0 already has: the face's own finish is another one.
-        let held =
-            Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, turn: None, sphere: false, pattern: 0 };
-        let finish =
-            Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, turn: None, sphere: false, pattern: 0 };
+        let held = Material {
+            base: [0.1, 0.1, 0.1],
+            metallic: 0.0,
+            roughness: 0.5,
+            ior: 1.5,
+            pbr: true,
+            two_sided: false,
+            turn: None,
+            sphere: false,
+            pattern: 0,
+        };
+        let finish = Material {
+            base: [0.2, 0.3, 0.4],
+            metallic: 1.0,
+            roughness: 0.1,
+            ior: 1.5,
+            pbr: true,
+            two_sided: false,
+            turn: None,
+            sphere: false,
+            pattern: 0,
+        };
         palette.set_material(PaletteIndex(0), held);
         let before = palette.materials()[0];
         assert_ne!(before, finish, "the test writes another finish");
@@ -8441,8 +8459,17 @@ mod glass_tests {
             let mut b = BlockBuilder::default();
             // In z = 0, its normal away from the eye at +Z.
             b.triangle([[-20.0, -20.0, 0.0], [20.0, -20.0, 0.0], [0.0, 20.0, 0.0]], [[0.0, 0.0, -1.0]; 3], PaletteIndex(0), TriClass::Pbr);
-            let material =
-                Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, turn: None, sphere: false, pattern: 0 };
+            let material = Material {
+                base: [0.6, 0.6, 0.6],
+                metallic: 0.0,
+                roughness: 0.6,
+                ior: 1.5,
+                pbr: true,
+                two_sided,
+                turn: None,
+                sphere: false,
+                pattern: 0,
+            };
             GpuScene {
                 palette: Arc::new(Palette::with_stable(vec![[150, 150, 150, 255]]).with_materials(vec![material])),
                 blocks: vec![SceneBlock { key: 3, bytes: b.freeze() }],

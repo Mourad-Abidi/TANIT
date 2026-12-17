@@ -111,10 +111,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let ribbon_rect = Rect::from_min_size(rect.min, vec2(rect.width(), ribbon_height));
     let formula_rect = Rect::from_min_size(rect.min + vec2(0.0, ribbon_height), vec2(rect.width(), formula_bar_height));
     let sheet_bar_rect = Rect::from_min_size(rect.max - vec2(rect.width(), sheet_bar_height), vec2(rect.width(), sheet_bar_height));
-    let grid_rect = Rect::from_min_max(
-        rect.min + vec2(0.0, ribbon_height + formula_bar_height),
-        rect.max - vec2(0.0, sheet_bar_height),
-    );
+    let grid_rect = Rect::from_min_max(rect.min + vec2(0.0, ribbon_height + formula_bar_height), rect.max - vec2(0.0, sheet_bar_height));
 
     // 1. GridCraft Ribbon & Toolbar
     render_gridcraft_ribbon(app, &mut main_ui, ribbon_rect, &mut state, &tk);
@@ -214,13 +211,7 @@ fn recalculate_and_sync(app: &mut SolveApp, cell: CellRef) {
     app.session.invalidate_view(rev);
 }
 
-fn render_gridcraft_ribbon(
-    app: &mut SolveApp,
-    ui: &mut egui::Ui,
-    rect: Rect,
-    state: &mut DataWorkspaceState,
-    tk: &Tokens,
-) {
+fn render_gridcraft_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut DataWorkspaceState, tk: &Tokens) {
     ui.painter().rect_filled(rect, 0.0, tk.panel_header);
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, tk.border));
 
@@ -235,7 +226,10 @@ fn render_gridcraft_ribbon(
             for tab in ["File", "Home", "Insert", "Draw", "Page Layout", "Formulas", "Data", "Review", "View", "Automate"] {
                 let is_selected = state.active_tab == tab;
                 let text_color = if is_selected { tk.text } else { tk.text_dim };
-                let (r, resp) = ui.allocate_exact_size(vec2(ui.painter().layout_no_wrap(tab.to_string(), egui::FontId::proportional(13.0), text_color).size().x + 16.0, 26.0), Sense::click());
+                let (r, resp) = ui.allocate_exact_size(
+                    vec2(ui.painter().layout_no_wrap(tab.to_string(), egui::FontId::proportional(13.0), text_color).size().x + 16.0, 26.0),
+                    Sense::click(),
+                );
 
                 if resp.hovered() && !is_selected {
                     ui.painter().rect_filled(r, 4.0, tk.hover);
@@ -301,23 +295,17 @@ fn render_gridcraft_ribbon(
                             ui.vertical(|ui| {
                                 ui.horizontal(|ui| {
                                     let mut font_name = "Calibri".to_string();
-                                    egui::ComboBox::from_id_salt("font_family_cb")
-                                        .selected_text(&font_name)
-                                        .width(90.0)
-                                        .show_ui(ui, |ui| {
-                                            ui.selectable_value(&mut font_name, "Calibri".into(), "Calibri");
-                                            ui.selectable_value(&mut font_name, "Arial".into(), "Arial");
-                                            ui.selectable_value(&mut font_name, "Segoe UI".into(), "Segoe UI");
-                                        });
+                                    egui::ComboBox::from_id_salt("font_family_cb").selected_text(&font_name).width(90.0).show_ui(ui, |ui| {
+                                        ui.selectable_value(&mut font_name, "Calibri".into(), "Calibri");
+                                        ui.selectable_value(&mut font_name, "Arial".into(), "Arial");
+                                        ui.selectable_value(&mut font_name, "Segoe UI".into(), "Segoe UI");
+                                    });
                                     let mut font_size = "11".to_string();
-                                    egui::ComboBox::from_id_salt("font_size_cb")
-                                        .selected_text(&font_size)
-                                        .width(40.0)
-                                        .show_ui(ui, |ui| {
-                                            for sz in ["9", "10", "11", "12", "14", "16", "18", "20", "24"] {
-                                                ui.selectable_value(&mut font_size, sz.into(), sz);
-                                            }
-                                        });
+                                    egui::ComboBox::from_id_salt("font_size_cb").selected_text(&font_size).width(40.0).show_ui(ui, |ui| {
+                                        for sz in ["9", "10", "11", "12", "14", "16", "18", "20", "24"] {
+                                            ui.selectable_value(&mut font_size, sz.into(), sz);
+                                        }
+                                    });
                                     small_ribbon_button(ui, "A▲", "", tk, || {});
                                     small_ribbon_button(ui, "A▼", "", tk, || {});
                                 });
@@ -364,14 +352,13 @@ fn render_gridcraft_ribbon(
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 let mut num_fmt = "General".to_string();
-                                egui::ComboBox::from_id_salt("num_fmt_cb")
-                                    .selected_text(&num_fmt)
-                                    .width(100.0)
-                                    .show_ui(ui, |ui| {
-                                        for fmt in ["General", "Number", "Currency", "Accounting", "Short Date", "Long Date", "Time", "Percentage", "Fraction"] {
-                                            ui.selectable_value(&mut num_fmt, fmt.into(), fmt);
-                                        }
-                                    });
+                                egui::ComboBox::from_id_salt("num_fmt_cb").selected_text(&num_fmt).width(100.0).show_ui(ui, |ui| {
+                                    for fmt in
+                                        ["General", "Number", "Currency", "Accounting", "Short Date", "Long Date", "Time", "Percentage", "Fraction"]
+                                    {
+                                        ui.selectable_value(&mut num_fmt, fmt.into(), fmt);
+                                    }
+                                });
                                 ui.horizontal(|ui| {
                                     small_ribbon_button(ui, "💲", "", tk, || {});
                                     small_ribbon_button(ui, "%", "", tk, || {});
@@ -410,10 +397,14 @@ fn render_gridcraft_ribbon(
                     // Group: Editing & CAD
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            big_ribbon_button(ui, "∑", "AutoSum ˅", tk, || { state.formula_text = "=SUM(C1:C4)".into(); });
+                            big_ribbon_button(ui, "∑", "AutoSum ˅", tk, || {
+                                state.formula_text = "=SUM(C1:C4)".into();
+                            });
                             big_ribbon_button(ui, "AZ", "Sort &\nFilter ˅", tk, || {});
                             big_ribbon_button(ui, "🔍", "Find &\nSelect ˅", tk, || {});
-                            big_ribbon_button(ui, "🔄", "Sync CAD\nParams", tk, || { sync_cad_parameters_to_sheet(app); });
+                            big_ribbon_button(ui, "🔄", "Sync CAD\nParams", tk, || {
+                                sync_cad_parameters_to_sheet(app);
+                            });
                         });
                         ui.label(egui::RichText::new("Editing & CAD").small().color(tk.text_dim));
                     });
@@ -525,7 +516,9 @@ fn render_gridcraft_ribbon(
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
                             big_ribbon_button(ui, "fx", "Insert\nFunction", tk, || {});
-                            big_ribbon_button(ui, "∑", "AutoSum ˅", tk, || { state.formula_text = "=SUM(A1:A10)".into(); });
+                            big_ribbon_button(ui, "∑", "AutoSum ˅", tk, || {
+                                state.formula_text = "=SUM(A1:A10)".into();
+                            });
                             big_ribbon_button(ui, "🕒", "Recently\nUsed ˅", tk, || {});
                             big_ribbon_button(ui, "💲", "Financial ˅", tk, || {});
                             big_ribbon_button(ui, "🔣", "Logical ˅", tk, || {});
@@ -559,7 +552,9 @@ fn render_gridcraft_ribbon(
                 "Data" => {
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            big_ribbon_button(ui, "🔄", "Sync CAD\nParameters", tk, || { sync_cad_parameters_to_sheet(app); });
+                            big_ribbon_button(ui, "🔄", "Sync CAD\nParameters", tk, || {
+                                sync_cad_parameters_to_sheet(app);
+                            });
                             big_ribbon_button(ui, "⚡", "Live CAD\nLink", tk, || {});
                         });
                         ui.label(egui::RichText::new("CAD Integration").small().color(tk.text_dim));
@@ -659,7 +654,9 @@ fn render_gridcraft_ribbon(
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
                             big_ribbon_button(ui, "🔍", "Zoom", tk, || {});
-                            big_ribbon_button(ui, "💯", "100%", tk, || { state.zoom_level = 1.0; });
+                            big_ribbon_button(ui, "💯", "100%", tk, || {
+                                state.zoom_level = 1.0;
+                            });
                             big_ribbon_button(ui, "🔎", "Zoom to\nSelection", tk, || {});
                         });
                         ui.label(egui::RichText::new("Zoom").small().color(tk.text_dim));
@@ -682,23 +679,23 @@ fn render_gridcraft_ribbon(
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 ui.label(egui::RichText::new("Display theme").small().color(tk.text_dim));
-                                egui::ComboBox::from_id_salt("gridcraft_theme_cb")
-                                    .selected_text(&state.display_theme)
-                                    .width(70.0)
-                                    .show_ui(ui, |ui| {
+                                egui::ComboBox::from_id_salt("gridcraft_theme_cb").selected_text(&state.display_theme).width(70.0).show_ui(
+                                    ui,
+                                    |ui| {
                                         ui.selectable_value(&mut state.display_theme, "Dark".into(), "Dark");
                                         ui.selectable_value(&mut state.display_theme, "Light".into(), "Light");
-                                    });
+                                    },
+                                );
                             });
                             ui.vertical(|ui| {
                                 ui.label(egui::RichText::new("Interface size").small().color(tk.text_dim));
-                                egui::ComboBox::from_id_salt("gridcraft_size_cb")
-                                    .selected_text(&state.interface_size)
-                                    .width(70.0)
-                                    .show_ui(ui, |ui| {
+                                egui::ComboBox::from_id_salt("gridcraft_size_cb").selected_text(&state.interface_size).width(70.0).show_ui(
+                                    ui,
+                                    |ui| {
                                         ui.selectable_value(&mut state.interface_size, "Auto".into(), "Auto");
                                         ui.selectable_value(&mut state.interface_size, "100%".into(), "100%");
-                                    });
+                                    },
+                                );
                             });
                             ui.checkbox(&mut state.show_animations, "Animations");
                         });
@@ -776,14 +773,7 @@ fn set_cell_text(app: &mut SolveApp, cell_ref: CellRef, text: &str) {
     }
 }
 
-fn render_formula_bar(
-    app: &mut SolveApp,
-    ui: &mut egui::Ui,
-    rect: Rect,
-    state: &mut DataWorkspaceState,
-    value_changed: &mut bool,
-    tk: &Tokens,
-) {
+fn render_formula_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut DataWorkspaceState, value_changed: &mut bool, tk: &Tokens) {
     ui.painter().rect_filled(rect, 0.0, tk.toolbar);
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, tk.border));
 
@@ -814,10 +804,7 @@ fn render_formula_bar(
         ui.add_space(4.0);
 
         // Formula Edit Line
-        let response = ui.add_sized(
-            vec2(ui.available_width() - 10.0, 20.0),
-            egui::TextEdit::singleline(&mut state.formula_text),
-        );
+        let response = ui.add_sized(vec2(ui.available_width() - 10.0, 20.0), egui::TextEdit::singleline(&mut state.formula_text));
 
         if response.gained_focus() {
             state.is_editing = true;
@@ -831,14 +818,7 @@ fn render_formula_bar(
     });
 }
 
-fn render_grid(
-    app: &mut SolveApp,
-    ui: &mut egui::Ui,
-    rect: Rect,
-    state: &mut DataWorkspaceState,
-    _value_changed: &mut bool,
-    tk: &Tokens,
-) {
+fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut DataWorkspaceState, _value_changed: &mut bool, tk: &Tokens) {
     ui.painter().rect_filled(rect, 0.0, tk.panel);
 
     let col_w = (80.0 * state.zoom_level).max(40.0);
@@ -883,118 +863,111 @@ fn render_grid(
     builder.max_rect = Some(rect);
     let mut grid_child = ui.new_child(builder);
 
-    egui::ScrollArea::both()
-        .id_salt("gridcraft_infinite_scroll")
-        .auto_shrink([false, false])
-        .show(&mut grid_child, |ui| {
-            ui.set_min_size(content_size);
-            let view_rect = ui.clip_rect();
-            let scroll_offset = vec2(
-                (view_rect.min.x - ui.min_rect().min.x).max(0.0),
-                (view_rect.min.y - ui.min_rect().min.y).max(0.0),
-            );
+    egui::ScrollArea::both().id_salt("gridcraft_infinite_scroll").auto_shrink([false, false]).show(&mut grid_child, |ui| {
+        ui.set_min_size(content_size);
+        let view_rect = ui.clip_rect();
+        let scroll_offset = vec2((view_rect.min.x - ui.min_rect().min.x).max(0.0), (view_rect.min.y - ui.min_rect().min.y).max(0.0));
 
-            let start_col = (scroll_offset.x / col_w).floor() as u32;
-            let end_col = (((scroll_offset.x + view_rect.width()) / col_w).ceil() as u32 + 2).min(total_virtual_cols);
+        let start_col = (scroll_offset.x / col_w).floor() as u32;
+        let end_col = (((scroll_offset.x + view_rect.width()) / col_w).ceil() as u32 + 2).min(total_virtual_cols);
 
-            let start_row = (scroll_offset.y / row_h).floor() as u32;
-            let end_row = (((scroll_offset.y + view_rect.height()) / row_h).ceil() as u32 + 2).min(total_virtual_rows);
+        let start_row = (scroll_offset.y / row_h).floor() as u32;
+        let end_row = (((scroll_offset.y + view_rect.height()) / row_h).ceil() as u32 + 2).min(total_virtual_rows);
 
-            let painter = ui.painter();
+        let painter = ui.painter();
 
-            // Top-Left Header corner (Sticky)
-            let corner_rect = Rect::from_min_size(rect.min + scroll_offset, vec2(header_w, header_h));
-            painter.rect_filled(corner_rect, 0.0, tk.panel_header);
-            painter.rect_stroke(corner_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+        // Top-Left Header corner (Sticky)
+        let corner_rect = Rect::from_min_size(rect.min + scroll_offset, vec2(header_w, header_h));
+        painter.rect_filled(corner_rect, 0.0, tk.panel_header);
+        painter.rect_stroke(corner_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
 
-            // Column Headers A..ZZ.. (Virtual & Sticky)
+        // Column Headers A..ZZ.. (Virtual & Sticky)
+        for c in start_col..end_col {
+            let x = rect.min.x + header_w + c as f32 * col_w;
+            let c_rect = Rect::from_min_size(egui::pos2(x, rect.min.y + scroll_offset.y), vec2(col_w, header_h));
+            let col_name = col_to_name(c);
+            let is_col_sel = state.selected_cell.col == c;
+
+            let bg = if is_col_sel { tk.accent_soft } else { tk.panel_header };
+            painter.rect_filled(c_rect, 0.0, bg);
+            painter.rect_stroke(c_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+            if state.show_headings {
+                painter.text(c_rect.center(), Align2::CENTER_CENTER, col_name, egui::FontId::proportional(12.0), tk.text);
+            }
+        }
+
+        // Row Headers 1..100000.. (Virtual & Sticky)
+        for r in start_row..end_row {
+            let y = rect.min.y + header_h + r as f32 * row_h;
+            let r_rect = Rect::from_min_size(egui::pos2(rect.min.x + scroll_offset.x, y), vec2(header_w, row_h));
+            let is_row_sel = state.selected_cell.row == r;
+
+            let bg = if is_row_sel { tk.accent_soft } else { tk.panel_header };
+            painter.rect_filled(r_rect, 0.0, bg);
+            painter.rect_stroke(r_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+            if state.show_headings {
+                painter.text(r_rect.center(), Align2::CENTER_CENTER, (r + 1).to_string(), egui::FontId::proportional(12.0), tk.text);
+            }
+
+            // Render Row Cells in Visible Range
             for c in start_col..end_col {
-                let x = rect.min.x + header_w + c as f32 * col_w;
-                let c_rect = Rect::from_min_size(egui::pos2(x, rect.min.y + scroll_offset.y), vec2(col_w, header_h));
-                let col_name = col_to_name(c);
-                let is_col_sel = state.selected_cell.col == c;
+                let cx = rect.min.x + header_w + c as f32 * col_w;
+                let cell_rect = Rect::from_min_size(egui::pos2(cx, y), vec2(col_w, row_h));
+                let cell_ref = CellRef::new(r, c);
+                let is_selected = state.selected_cell == cell_ref;
 
-                let bg = if is_col_sel { tk.accent_soft } else { tk.panel_header };
-                painter.rect_filled(c_rect, 0.0, bg);
-                painter.rect_stroke(c_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
-                if state.show_headings {
-                    painter.text(c_rect.center(), Align2::CENTER_CENTER, col_name, egui::FontId::proportional(12.0), tk.text);
-                }
-            }
-
-            // Row Headers 1..100000.. (Virtual & Sticky)
-            for r in start_row..end_row {
-                let y = rect.min.y + header_h + r as f32 * row_h;
-                let r_rect = Rect::from_min_size(egui::pos2(rect.min.x + scroll_offset.x, y), vec2(header_w, row_h));
-                let is_row_sel = state.selected_cell.row == r;
-
-                let bg = if is_row_sel { tk.accent_soft } else { tk.panel_header };
-                painter.rect_filled(r_rect, 0.0, bg);
-                painter.rect_stroke(r_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
-                if state.show_headings {
-                    painter.text(r_rect.center(), Align2::CENTER_CENTER, (r + 1).to_string(), egui::FontId::proportional(12.0), tk.text);
+                let cell_response = ui.interact(cell_rect, ui.scope_id().with((r, c)), Sense::click());
+                if cell_response.clicked() {
+                    state.selected_cell = cell_ref;
+                    state.is_editing = false;
                 }
 
-                // Render Row Cells in Visible Range
-                for c in start_col..end_col {
-                    let cx = rect.min.x + header_w + c as f32 * col_w;
-                    let cell_rect = Rect::from_min_size(egui::pos2(cx, y), vec2(col_w, row_h));
-                    let cell_ref = CellRef::new(r, c);
-                    let is_selected = state.selected_cell == cell_ref;
+                let is_header_row = r == 0;
 
-                    let cell_response = ui.interact(cell_rect, ui.scope_id().with((r, c)), Sense::click());
-                    if cell_response.clicked() {
-                        state.selected_cell = cell_ref;
-                        state.is_editing = false;
+                if is_selected {
+                    painter.rect_filled(cell_rect, 0.0, tk.panel);
+                    painter.rect_stroke(cell_rect, 0.0, Stroke::new(2.0, tk.accent), StrokeKind::Middle);
+                } else if is_header_row {
+                    painter.rect_filled(cell_rect, 0.0, tk.panel_header);
+                    if state.show_gridlines {
+                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
                     }
+                } else {
+                    if state.show_gridlines {
+                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+                    }
+                }
 
-                    let is_header_row = r == 0;
-
-                    if is_selected {
-                        painter.rect_filled(cell_rect, 0.0, tk.panel);
-                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(2.0, tk.accent), StrokeKind::Middle);
-                    } else if is_header_row {
-                        painter.rect_filled(cell_rect, 0.0, tk.panel_header);
-                        if state.show_gridlines {
-                            painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
-                        }
-                    } else {
-                        if state.show_gridlines {
-                            painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+                // Draw Cell Value
+                let val = sheet.value(cell_ref);
+                let display_str = match val {
+                    Value::Number(n) => format!("{n}"),
+                    Value::Text(t) => t.to_string(),
+                    Value::Bool(b) => {
+                        if b {
+                            "TRUE".into()
+                        } else {
+                            "FALSE".into()
                         }
                     }
+                    Value::Error(err) => err.as_str().to_string(),
+                    Value::Empty => String::new(),
+                    _ => String::new(),
+                };
 
-                    // Draw Cell Value
-                    let val = sheet.value(cell_ref);
-                    let display_str = match val {
-                        Value::Number(n) => format!("{n}"),
-                        Value::Text(t) => t.to_string(),
-                        Value::Bool(b) => if b { "TRUE".into() } else { "FALSE".into() },
-                        Value::Error(err) => err.as_str().to_string(),
-                        Value::Empty => String::new(),
-                        _ => String::new(),
-                    };
-
-                    if !display_str.is_empty() {
-                        let margin = vec2(4.0, 0.0);
-                        let text_pos = egui::pos2(cell_rect.min.x + margin.x, cell_rect.center().y);
-                        let text_color = if is_header_row { tk.text_dim } else { tk.text };
-                        let font_weight = egui::FontId::proportional(12.0);
-                        painter.text(text_pos, Align2::LEFT_CENTER, display_str, font_weight, text_color);
-                    }
+                if !display_str.is_empty() {
+                    let margin = vec2(4.0, 0.0);
+                    let text_pos = egui::pos2(cell_rect.min.x + margin.x, cell_rect.center().y);
+                    let text_color = if is_header_row { tk.text_dim } else { tk.text };
+                    let font_weight = egui::FontId::proportional(12.0);
+                    painter.text(text_pos, Align2::LEFT_CENTER, display_str, font_weight, text_color);
                 }
             }
-        });
+        }
+    });
 }
 
-fn render_sheet_bar(
-    app: &mut SolveApp,
-    ui: &mut egui::Ui,
-    rect: Rect,
-    sheet_name: &str,
-    state: &mut DataWorkspaceState,
-    tk: &Tokens,
-) {
+fn render_sheet_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, sheet_name: &str, state: &mut DataWorkspaceState, tk: &Tokens) {
     ui.painter().rect_filled(rect, 0.0, tk.panel_header);
     ui.painter().line_segment([rect.left_top(), rect.right_top()], Stroke::new(1.0, tk.border));
 

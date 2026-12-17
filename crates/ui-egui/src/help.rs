@@ -334,11 +334,16 @@ fn about(app: &mut SolveApp, ctx: &egui::Context) {
     if !app.help.about {
         return;
     }
-    let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_about"), "help", solidcraft_ui_text::tr_label("About SolidCraft"))
+    let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_about"), "help", solidcraft_ui_text::tr_label("About TANIT"))
         .cards(2.0)
         .actions("", "ui.close", None)
         .show(ctx, true, |ui| {
-            ui_kit::text(ui, &tr!("help.build", version = VERSION, commit = commit(), date = build_date()), ui_kit::Text::Report("version", false));
+            let full_version = format!("{VERSION} [{}]", crate::update::stability_status(VERSION));
+            ui_kit::text(
+                ui,
+                &tr!("help.build", version = &full_version, commit = commit(), date = build_date()),
+                ui_kit::Text::Report("version", false),
+            );
             ui_kit::text(
                 ui,
                 solidcraft_ui_text::tr_label("Open-source parametric 3D CAD in Rust. Licensed MIT OR Apache-2.0."),

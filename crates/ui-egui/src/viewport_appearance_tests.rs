@@ -1104,7 +1104,9 @@ fn a_pbr_appearance_reaches_the_model_palette_and_the_finish_preference_the_shad
     let old: crate::prefs::Prefs = serde_json::from_value(json!({"msaa": 4})).unwrap();
     assert!(old.viewport_material_finish, "older preferences get the finish too (a changed default)");
     let up = solidcraft_viewport::UpAxis::Z;
-    let sky = |app: &SolveApp| super::sky_uniform(app.preferences.dark_parts_shading, app.preferences.viewport_material_finish, app.preferences.studio_look, up);
+    let sky = |app: &SolveApp| {
+        super::sky_uniform(app.preferences.dark_parts_shading, app.preferences.viewport_material_finish, app.preferences.studio_look, up)
+    };
     assert_eq!(sky(&app), [0.0, 0.0, 1.0, 10.0]);
     crate::prefs::set(&mut app, &json!({"viewport_material_finish": false, "studio_look": false})).unwrap();
     assert_eq!(sky(&app), [0.0, 0.0, 1.0, 0.0], "off: shaded flat, as before");
@@ -1116,9 +1118,19 @@ fn studio_look_materials_and_preferences_are_available() {
     assert!(prefs.studio_look, "Studio Look is on by default");
     let builtin = crate::dialogs_appearance::builtin();
     let mats_names = [
-        "Brushed aluminum", "Chrome", "Gold", "Copper", "Titanium",
-        "Blue anodized", "Red gloss", "White plastic", "Black rubber",
-        "Carbon fiber", "Oak wood", "3D printed PLA", "3D printed nylon",
+        "Brushed aluminum",
+        "Chrome",
+        "Gold",
+        "Copper",
+        "Titanium",
+        "Blue anodized",
+        "Red gloss",
+        "White plastic",
+        "Black rubber",
+        "Carbon fiber",
+        "Oak wood",
+        "3D printed PLA",
+        "3D printed nylon",
     ];
     for name in mats_names {
         let look = builtin.iter().find(|l| l.name == name);

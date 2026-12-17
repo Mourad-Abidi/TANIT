@@ -495,7 +495,8 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                         || b.name.eq_ignore_ascii_case(&tile.name)
                                         || b.label.eq_ignore_ascii_case(&tile.label)
                                         || tile.shortcut.as_deref().is_some_and(|s| s == b.id || s == b.run)
-                                        || (tile.name == "New Sketch" && (b.id == "sketch.create" || b.name == "Create Sketch" || b.label == "Create Sketch"))
+                                        || (tile.name == "New Sketch"
+                                            && (b.id == "sketch.create" || b.name == "Create Sketch" || b.label == "Create Sketch"))
                                         || (tile.name == "Pattern" && (b.id == "solid.pattern.rectangular" || b.name == "Rectangular Pattern"))
                                         || (tile.name == "Parameters" && (b.id == "parameters.change" || b.name == "Change Parameters"))
                                         || (tile.name == "Config Table" && (b.id == "config.table" || b.name == "Display Configuration Table"))

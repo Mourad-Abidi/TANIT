@@ -378,7 +378,20 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
     // Determine if centre column should be hidden to avoid overlapping
     let centre_x = px(bar_rect.center());
-    let group_width = ((5.0 * 24.0 + 4.0 * 2.0) + 13.0 + 24.0 + 13.0 + 24.0 + 13.0 + (4.0 * 24.0 + 3.0 * 2.0) + 13.0 + (3.0 * 24.0 + 2.0 * 2.0) + 13.0 + (2.0 * 24.0 + 1.0 * 2.0) + 13.0 + (9.0 * 24.0 + 8.0 * 2.0)) * s;
+    let group_width = ((5.0 * 24.0 + 4.0 * 2.0)
+        + 13.0
+        + 24.0
+        + 13.0
+        + 24.0
+        + 13.0
+        + (4.0 * 24.0 + 3.0 * 2.0)
+        + 13.0
+        + (3.0 * 24.0 + 2.0 * 2.0)
+        + 13.0
+        + (2.0 * 24.0 + 1.0 * 2.0)
+        + 13.0
+        + (9.0 * 24.0 + 8.0 * 2.0))
+        * s;
     let centre_left = centre_x - group_width / 2.0;
     let centre_right = centre_left + group_width;
 
@@ -418,7 +431,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         // 2. Sketch geometry toggle
         let sketch_active = current_pick == solidcraft_engine::PickMode::Sketch;
         let sketch_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        let sketch_resp = show_status_icon_button(ui, sketch_btn_rect, "pick_btn_select_sketch", "select_sketch", sketch_active, false, "Sketch geometry", &t);
+        let sketch_resp =
+            show_status_icon_button(ui, sketch_btn_rect, "pick_btn_select_sketch", "select_sketch", sketch_active, false, "Sketch geometry", &t);
         if sketch_resp.clicked() {
             crate::selection_mode::set(app, solidcraft_engine::PickMode::Sketch);
         }
@@ -525,7 +539,9 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let can_iso = app.session.all_bodies_selected()
             || app.session.selection.iter().any(|item| match item {
                 solidcraft_engine::Sel::Occurrence { .. } | solidcraft_engine::Sel::Body { .. } => true,
-                solidcraft_engine::Sel::Face { body, .. } | solidcraft_engine::Sel::Edge { body, .. } | solidcraft_engine::Sel::Vertex { body, .. } => !body.is_empty(),
+                solidcraft_engine::Sel::Face { body, .. }
+                | solidcraft_engine::Sel::Edge { body, .. }
+                | solidcraft_engine::Sel::Vertex { body, .. } => !body.is_empty(),
                 _ => false,
             });
         let isolate_enabled = can_iso || isolating;
@@ -533,7 +549,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let isolate_tooltip = if isolating { "Exit Isolation" } else { "Isolate" };
 
         let isolate_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        let isolate_resp = show_status_icon_button(ui, isolate_rect, "status_btn_isolate", isolate_icon, isolate_active, !isolate_enabled, isolate_tooltip, &t);
+        let isolate_resp =
+            show_status_icon_button(ui, isolate_rect, "status_btn_isolate", isolate_icon, isolate_active, !isolate_enabled, isolate_tooltip, &t);
         solidcraft_ui_registry::publish_target("status:isolate", isolate_rect);
         if isolate_resp.clicked() && isolate_enabled {
             let command = if isolating { "browser.unisolate" } else { "browser.isolate" };
@@ -564,11 +581,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         };
         let tooltip_text = format!("Background color: {current_label}");
 
-        let resp = ui.interact(
-            btn_rect,
-            egui::Id::unique(id_handle),
-            if fill_enabled { Sense::click() } else { Sense::hover() },
-        );
+        let resp = ui.interact(btn_rect, egui::Id::unique(id_handle), if fill_enabled { Sense::click() } else { Sense::hover() });
 
         if fill_enabled && (resp.clicked() || resp.secondary_clicked()) {
             let delta = if resp.secondary_clicked() || ui.input(|i| i.modifiers.shift) { -1 } else { 1 };
@@ -578,7 +591,13 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.preferences.grid_fill = options[next].to_string();
         }
 
-        let icon_color = if !fill_enabled { t.text_dim.linear_multiply(0.3) } else if resp.hovered() { t.text } else { t.text_dim };
+        let icon_color = if !fill_enabled {
+            t.text_dim.linear_multiply(0.3)
+        } else if resp.hovered() {
+            t.text
+        } else {
+            t.text_dim
+        };
         paint_grid_control_icon(ui.painter(), btn_rect, "fill", &app.preferences.grid_fill, icon_color, 1.8);
         resp.backing_on_hover_text(tooltip_text);
         x_cursor += 26.0 * s;
@@ -607,7 +626,11 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             solidcraft_views::ViewKind::Render => "RENDER",
             solidcraft_views::ViewKind::Animation => "ANIMATION",
             solidcraft_views::ViewKind::Model => {
-                if app.ui.tab == "SKETCH" { "SKETCH" } else { "CAD" }
+                if app.ui.tab == "SKETCH" {
+                    "SKETCH"
+                } else {
+                    "CAD"
+                }
             }
         };
         let ws_text = format!("Mode: {ws_name}");
@@ -711,7 +734,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             let ai_icon_rect = Rect::from_center_size(pos2(ai_rect.left() + 10.0 * s, py(ai_rect.center())), vec2(14.0 * s, 14.0 * s));
             crate::icons::paint_ink(ui.painter(), ai_icon_rect, "assistant", if ai_active { t.accent } else { t.text });
             if !hide_labels {
-                let galley = ui.painter().layout_no_wrap(ai_label.into(), FontId::proportional(t.font_small * s), if ai_active { t.accent } else { t.text });
+                let galley =
+                    ui.painter().layout_no_wrap(ai_label.into(), FontId::proportional(t.font_small * s), if ai_active { t.accent } else { t.text });
                 ui.painter().galley(
                     pos2(ai_icon_rect.right() + 4.0 * s, py(ai_rect.center()) - vy(galley.size()) / 2.0),
                     galley,
@@ -743,7 +767,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let msg_icon_rect = Rect::from_center_size(pos2(msg_rect.left() + 10.0 * s, py(msg_rect.center())), vec2(14.0 * s, 14.0 * s));
         crate::icons::paint_ink(ui.painter(), msg_icon_rect, "list", if msg_active { t.accent } else { t.text });
         if !hide_labels {
-            let galley = ui.painter().layout_no_wrap(msg_label.into(), FontId::proportional(t.font_small * s), if msg_active { t.accent } else { t.text });
+            let galley =
+                ui.painter().layout_no_wrap(msg_label.into(), FontId::proportional(t.font_small * s), if msg_active { t.accent } else { t.text });
             ui.painter().galley(
                 pos2(msg_icon_rect.right() + 4.0 * s, py(msg_rect.center()) - vy(galley.size()) / 2.0),
                 galley,
@@ -780,7 +805,11 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             paint_ring_meter(ui.painter(), ring_center, RING_RADIUS * s, val, color, t.border, 3.0 * s);
 
             let lbl_galley = ui.painter().layout_no_wrap(lbl.into(), FontId::proportional(6.5 * s), color);
-            ui.painter().galley(pos2(px(ring_center) - vx(lbl_galley.size()) / 2.0, py(ring_center) - vy(lbl_galley.size()) / 2.0), lbl_galley, color);
+            ui.painter().galley(
+                pos2(px(ring_center) - vx(lbl_galley.size()) / 2.0, py(ring_center) - vy(lbl_galley.size()) / 2.0),
+                lbl_galley,
+                color,
+            );
 
             ui.interact(meter_rect, egui::Id::unique(&format!("sb_meter_{lbl}")), Sense::hover()).backing_on_hover_text(tip);
 
@@ -841,9 +870,9 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let box_r = Rect::from_center_size(c, vec2(12.0, 12.0));
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
         }
-        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate" | "unisolate"
-        | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components"
-        | "select_sketch" | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" => {
+        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate"
+        | "unisolate" | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components" | "select_sketch"
+        | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }
@@ -851,21 +880,12 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
     }
 }
 
-fn paint_grid_control_icon(
-    painter: &egui::Painter,
-    rect: Rect,
-    key: &str,
-    fill_hex: &str,
-    color: Color32,
-    stroke_width: f32,
-) {
+fn paint_grid_control_icon(painter: &egui::Painter, rect: Rect, key: &str, fill_hex: &str, color: Color32, stroke_width: f32) {
     let s = rect.width().min(rect.height());
     let scale = s / 24.0;
     let stroke = Stroke::new(stroke_width * scale, color);
 
-    let p = |x: f32, y: f32| -> Pos2 {
-        pos2(rect.min.x + x * scale, rect.min.y + y * scale)
-    };
+    let p = |x: f32, y: f32| -> Pos2 { pos2(rect.min.x + x * scale, rect.min.y + y * scale) };
 
     let parse_hex = |hex: &str| -> Option<Color32> {
         let s = hex.trim_start_matches('#');
@@ -890,8 +910,6 @@ fn paint_grid_control_icon(
         }
     }
 }
-
-
 
 fn show_status_icon_button(
     ui: &mut egui::Ui,

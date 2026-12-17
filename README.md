@@ -8,6 +8,23 @@
 
 ---
 
+## Release Versioning & Downloads
+
+TANIT uses a unified **NATO phonetic alphabet** versioning scheme (`Alpha` → `Bravo` → ... → `Zulu`) with weekly release iterations (`.0` major, `.5` intermediate):
+
+| Release Tier | Designation | Classification | Description | Link |
+|---|---|---|---|---|
+| **Latest Stable Release** | `vX1.0` (e.g. `vAlpha1.0`) | `STABLE` | Production-ready milestone release | [Download Latest Stable](https://github.com/Tanit-Engineering/TANIT/releases/tag/stable) |
+| **Latest Release** | `vX.Y` (e.g. `vAlpha1.5`) | `UNSTABLE` | Weekly experimental & feature build | [Download Latest Release](https://github.com/Tanit-Engineering/TANIT/releases/latest) |
+
+> [!WARNING]
+> **UNSTABLE RELEASES ARE NOT INTENDED FOR PRODUCTION USE.**
+> Weekly experimental releases (`.5` and non-`1.0` iterations) contain bleeding-edge features and active development changes. Bugs, crashes, incomplete features, and breaking changes may occur. For production environments, always use the **Latest Stable Release** (`vX1.0`).
+
+For complete details on TANIT's release schedule, NATO generations, and stability policy, see [VERSIONING.md](VERSIONING.md).
+
+---
+
 ## Getting Started
 
 ### Prerequisites
@@ -62,6 +79,7 @@ For full architectural details, see [docs/architecture.md](docs/architecture.md)
 ## Documentation & AI Agent Instructions
 
 - **AI Agent Entrypoint:** [AGENTS.md](AGENTS.md) (authoritative rules & skill router).
+- **Release & Versioning System:** [VERSIONING.md](VERSIONING.md).
 - **Contributing Guidelines:** [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Product Roadmap:** [ROADMAP.md](ROADMAP.md).
 - **Attributions & Licensing:** [ATTRIBUTION.md](ATTRIBUTION.md).

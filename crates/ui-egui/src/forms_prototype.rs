@@ -1467,7 +1467,12 @@ fn viewport_frame(app: &SolveApp, proj: &Proj, ppp: f32, key: u64) -> Frame {
         selection_all: false,
         occlusion: false,
         hatch: Default::default(),
-        sky: crate::viewport::sky_uniform(app.preferences.dark_parts_shading, app.preferences.viewport_material_finish, app.preferences.studio_look, proj.cam.up),
+        sky: crate::viewport::sky_uniform(
+            app.preferences.dark_parts_shading,
+            app.preferences.viewport_material_finish,
+            app.preferences.studio_look,
+            proj.cam.up,
+        ),
         moving: None,
         motions: Default::default(),
         ground: None,

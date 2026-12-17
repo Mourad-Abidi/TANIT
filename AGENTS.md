@@ -52,6 +52,7 @@ Dev: `.agents/skills/` (`.claude/skills` symlink; Windows: Developer Mode, `git 
 | `.agents/skills/tanit-tests/SKILL.md` | writing or running tests |
 | `.agents/skills/tanit-performance/SKILL.md` | slow work, the window thread, wasm |
 | `.agents/skills/tanit-packaging/SKILL.md` | releases, installers, packages |
+| `.agents/skills/tanit-versioning/SKILL.md` | release versioning, NATO generations, stability policy |
 | `.agents/skills/tanit-agent-tools/SKILL.md` | running the app, MCP |
 | `skills/tanit-modeling/SKILL.md` | building a part over MCP |
 | `skills/tanit-sheetmetal/SKILL.md` | sheet metal over MCP |

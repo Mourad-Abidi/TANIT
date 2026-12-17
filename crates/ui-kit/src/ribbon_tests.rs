@@ -434,16 +434,7 @@ fn test_ribbon_button_index_dispatching() {
     let t = solidcraft_theme::Tokens::get();
     let accent = solidcraft_theme::TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Main);
 
-    let row = Row {
-        groups: vec![group],
-        labels: true,
-        small_icons: false,
-        accent,
-        exit: false,
-        reveal: None,
-        more_tip: "More",
-        handles,
-    };
+    let row = Row { groups: vec![group], labels: true, small_icons: false, accent, exit: false, reveal: None, more_tip: "More", handles };
 
     let ctx = egui::Context::default();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -459,4 +450,3 @@ fn test_ribbon_button_index_dispatching() {
     });
     output.textures_delta.clear();
 }
-

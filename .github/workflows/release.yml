@@ -20,20 +20,45 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Determine Version & Commit Tag
+      - name: Determine Version & Stability Classification
         id: ver
         shell: bash
         run: |
           set -euo pipefail
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
-          VERSION="$(awk '/^\[workspace.package\]/ { in_pkg=1; next } in_pkg && $1=="version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
-          if [ -z "$VERSION" ]; then VERSION="0.63.0"; fi
-          TARGET_TAG="release-${SHORT_SHA}"
+          RAW_TAG="${GITHUB_REF_NAME:-}"
+          CARGO_VERSION="$(awk '/^\[workspace.package\]/ { in_pkg=1; next } in_pkg && $1=="version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
+
+          # Detect NATO phonetic tag or fallback
+          if [[ "$RAW_TAG" =~ ^v?(Alpha|Bravo|Charlie|Delta|Echo|Foxtrot|Golf|Hotel|India|Juliett|Kilo|Lima|Mike|November|Oscar|Papa|Quebec|Romeo|Sierra|Tango|Uniform|Victor|Whiskey|Xray|Yankee|Zulu)[0-9]+(\.[0-9]+)+$ ]]; then
+            TAG_NAME="${RAW_TAG}"
+            VERSION="${RAW_TAG#v}"
+          elif [[ -n "$CARGO_VERSION" ]]; then
+            TAG_NAME="v${CARGO_VERSION}"
+            VERSION="${CARGO_VERSION}"
+          else
+            TAG_NAME="release-${SHORT_SHA}"
+            VERSION="0.63.0"
+          fi
+
+          # Determine stability: Only X1.0 releases are STABLE
+          if [[ "$VERSION" =~ (Alpha|Bravo|Charlie|Delta|Echo|Foxtrot|Golf|Hotel|India|Juliett|Kilo|Lima|Mike|November|Oscar|Papa|Quebec|Romeo|Sierra|Tango|Uniform|Victor|Whiskey|Xray|Yankee|Zulu)1\.0$ ]]; then
+            IS_STABLE="true"
+            PRERELEASE="false"
+            STATUS_LABEL="STABLE"
+          else
+            IS_STABLE="false"
+            PRERELEASE="true"
+            STATUS_LABEL="UNSTABLE — NOT FOR PRODUCTION"
+          fi
 
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
-          echo "tag=$TARGET_TAG" >> $GITHUB_OUTPUT
-          echo "Resolved Version: $VERSION, Short SHA: $SHORT_SHA, Tag: $TARGET_TAG"
+          echo "tag=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "is_stable=$IS_STABLE" >> $GITHUB_OUTPUT
+          echo "prerelease=$PRERELEASE" >> $GITHUB_OUTPUT
+          echo "status_label=$STATUS_LABEL" >> $GITHUB_OUTPUT
+          echo "Resolved Version: $VERSION, Tag: $TAG_NAME, Stability: $STATUS_LABEL"
 
       - name: Install System Dependencies & Pinned AppImage Tools
         run: |
@@ -96,12 +121,32 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: TANIT Release ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.short_sha }})
+          name: TANIT Release ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.status_label }})
+          body: |
+            ## TANIT Release ${{ steps.ver.outputs.version }}
+
+            Classification: **${{ steps.ver.outputs.status_label }}**
+
+            > **NOTICE:**
+            > Experimental software; bugs, crashes, incomplete features and breaking changes may occur unless marked STABLE.
+
           files: |
             dist/release/TANIT-*.AppImage
             dist/release/TANIT-*.AppImage.zsync
             dist/release/SHA256SUMS.txt
-          prerelease: false
+          prerelease: ${{ steps.ver.outputs.prerelease == 'true' }}
           generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update Latest Stable Pointer (Stable Releases Only)
+        if: steps.ver.outputs.is_stable == 'true'
+        shell: bash
+        run: |
+          echo "Stable release published successfully. Updating stable reference pointer."
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f stable
+          git push origin stable --force || echo "Warning: Could not update remote stable tag"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

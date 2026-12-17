@@ -743,11 +743,7 @@ impl<'a> MenuItem<'a> {
         }
         for icon_name in self.trailing_icons.iter().rev() {
             let icon_rect = Rect::from_center_size(pos2(right - t.space_8 - t.space_16 / 2.0, r.center().y), vec2(t.space_16, t.space_16));
-            let col = if icon_name == "greencheck" {
-                Color32::from_rgb(34, 197, 94)
-            } else {
-                dim
-            };
+            let col = if icon_name == "greencheck" { Color32::from_rgb(34, 197, 94) } else { dim };
             icons::paint_ink(&painter, icon_rect, icon_name, col);
             right -= t.space_16 + t.space_8;
         }

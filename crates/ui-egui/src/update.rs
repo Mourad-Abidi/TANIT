@@ -41,9 +41,7 @@ pub const LATEST_API: &str = "https://api.github.com/repos/Tanit-Engineering/TAN
 /// Where Download goes when no package fits this installation.
 pub const RELEASES_PAGE: &str = "https://github.com/Tanit-Engineering/TANIT/releases";
 /// Release pages and assets must be on GitHub, under this repository.
-const RELEASE_PREFIXES: [&str; 1] = [
-    "https://github.com/Tanit-Engineering/TANIT/releases/",
-];
+const RELEASE_PREFIXES: [&str; 1] = ["https://github.com/Tanit-Engineering/TANIT/releases/"];
 
 /// A release page or asset URL: github.com, `Tanit-Engineering/TANIT`, then
 /// `/releases/` (the trailing slash rules out look-alike names such as `TANIT-evil`).
@@ -81,8 +79,14 @@ pub use solidcraft_engine::plugin::github::{FetchError, HttpGet};
 
 // ---- versions ---------------------------------------------------------------------------------
 
+/// Returns the stability classification of a version string ("STABLE" or "UNSTABLE — NOT FOR PRODUCTION").
+pub fn stability_status(version: &str) -> &'static str {
+    let clean = version.trim().strip_prefix('v').unwrap_or(version.trim());
+    if clean.ends_with("1.0") || clean.ends_with("1.0.0") { "STABLE" } else { "UNSTABLE — NOT FOR PRODUCTION" }
+}
+
 /// A version as SolidCraft's tags and builds spell it: `0.10.0`, `v0.11.0-rc.1`,
-/// `0.9.0-nightly.20261014.36.1`.
+/// `0.9.0-nightly.20261014.36.1`, or `vAlpha1.0`.
 pub fn parse_version(v: &str) -> Option<semver::Version> {
     let v = v.trim();
     semver::Version::parse(v.strip_prefix('v').unwrap_or(v)).ok()
@@ -450,9 +454,7 @@ impl InstallKind {
         match self {
             InstallKind::Flatpak(id) => Some(format!("flatpak update {id}")),
             InstallKind::Snap { store: true } => Some("sudo snap refresh tanit".into()),
-            InstallKind::Snap { store: false } => {
-                Some(format!("sudo snap install --dangerous ./{}", asset.unwrap_or("tanit-linux-x86_64.snap")))
-            }
+            InstallKind::Snap { store: false } => Some(format!("sudo snap install --dangerous ./{}", asset.unwrap_or("tanit-linux-x86_64.snap"))),
             InstallKind::Deb => Some(format!("sudo apt install ./{}", asset.unwrap_or("tanit-linux-x86_64.deb"))),
             InstallKind::Rpm => Some(format!("sudo dnf install ./{}", asset.unwrap_or("tanit-linux-x86_64.rpm"))),
             _ => None,

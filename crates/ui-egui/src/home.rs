@@ -1022,15 +1022,15 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
     });
     let tiles = [
         ("home:new_part", "box", tr!(app, "home.tanit_new_part"), tr!(app, "home.new_part_hint").into(), true, FileAction::NewPart),
-        ("home:new_assembly", "component", tr!(app, "home.tanit_assembly"), tr!(app, "home.new_assembly_hint").into(), false, FileAction::NewAssembly),
         (
-            "home:open_tile",
-            "open",
-            tr!(app, "home.tanit_drop_file"),
-            tr!(app, "home.tanit_drop_hint").into(),
+            "home:new_assembly",
+            "component",
+            tr!(app, "home.tanit_assembly"),
+            tr!(app, "home.new_assembly_hint").into(),
             false,
-            FileAction::Open,
+            FileAction::NewAssembly,
         ),
+        ("home:open_tile", "open", tr!(app, "home.tanit_drop_file"), tr!(app, "home.tanit_drop_hint").into(), false, FileAction::Open),
     ]
     .into_iter()
     .map(|(id, icon, title, hint, primary, chosen)| start_page::Tile {
@@ -1095,11 +1095,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         version_control_description: tr!(app, "home.tanit_version_control_description").into(),
         actions: start_page::Tiles { grid: "home_new", tiles },
         recent_title: tr!(app, "home.recent").into(),
-        recent_empty: if query.is_empty() {
-            tr!(app, "home.recent_empty").into()
-        } else {
-            tr!(app, "home.tanit_no_search_matches").into()
-        },
+        recent_empty: if query.is_empty() { tr!(app, "home.recent_empty").into() } else { tr!(app, "home.tanit_no_search_matches").into() },
         recent_all: tr!(app, "home.tanit_recent_all").into(),
         recent_count: app.tr_by_id("home.tanit_recent_count").into(),
         recent_total: app.home.recent.len(),
@@ -1109,7 +1105,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         samples,
         feed: feed(app),
         learn: learn(app),
-        footer: tr!("home.tanit_preview", version = &format!("v{}", crate::update::current_version())).into(),
+        footer: format!("v{} [{}]", crate::update::current_version(), crate::update::stability_status(crate::update::current_version())).into(),
     }
 }
 
@@ -1199,7 +1195,10 @@ fn feed(app: &SolveApp) -> start_page::Feed<'_, FileAction> {
             when: String::new().into(),
             sections: Vec::new(),
             update: Some((tr!("home.tanit_update_to", version = &version).into(), Some(FileAction::Update))),
-            link: start_page::FeedLink { label: tr!(app, "home.tanit_release_notes").into(), target: start_page::LinkTarget::Url(notes(&release.version().to_string()).into()) },
+            link: start_page::FeedLink {
+                label: tr!(app, "home.tanit_release_notes").into(),
+                target: start_page::LinkTarget::Url(notes(&release.version().to_string()).into()),
+            },
             version: version.into(),
         }
     });

@@ -2851,9 +2851,25 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
     }
     let p = p.clone();
     match item.id.as_str() {
-        "performance" | "quality" | "off" | "ellipse" | "projected" | "auto_ortho_faces" | "tool_cursor" | "view_angles"
-        | "origin_axes_across_view" | "scale_bar" | "browser_tree" | "timeline" | "agent_cursor" | "agent_chat"
-        | "navbar.orthographic" | "navbar.perspective" | "grid" | "ground_shadow" | "ambient_occlusion" => {
+        "performance"
+        | "quality"
+        | "off"
+        | "ellipse"
+        | "projected"
+        | "auto_ortho_faces"
+        | "tool_cursor"
+        | "view_angles"
+        | "origin_axes_across_view"
+        | "scale_bar"
+        | "browser_tree"
+        | "timeline"
+        | "agent_cursor"
+        | "agent_chat"
+        | "navbar.orthographic"
+        | "navbar.perspective"
+        | "grid"
+        | "ground_shadow"
+        | "ambient_occlusion" => {
             crate::navigation_bar_view::display_pick(app, &item.id);
         }
         "appearance.library" if crate::render_workspace::active(app) => {

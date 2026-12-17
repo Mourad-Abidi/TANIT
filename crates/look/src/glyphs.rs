@@ -140,11 +140,7 @@ fn brand_mark_styled(p: &egui::Painter, c: Pos2, height: f32, colours: [Color32;
     ));
 
     // 3. Body triangle
-    p.add(egui::Shape::convex_polygon(
-        m(&[(64.0, 57.0), (24.0, 112.0), (104.0, 112.0)]),
-        main_col,
-        Stroke::NONE,
-    ));
+    p.add(egui::Shape::convex_polygon(m(&[(64.0, 57.0), (24.0, 112.0), (104.0, 112.0)]), main_col, Stroke::NONE));
 }
 
 /// [`Glyphs::cross`]: a cross filling `r`.

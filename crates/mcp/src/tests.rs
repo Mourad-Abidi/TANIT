@@ -699,11 +699,7 @@ fn skill_reference_returns_bundled_text_without_backend_calls() {
     let mut b = Recorder { calls: Vec::new(), batch: Err("unused".into()) };
     let docs = [
         ("solidcraft-modeling", "reference.md", include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-modeling/reference.md"))),
-        (
-            "solidcraft-mechanisms",
-            "reference.md",
-            include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-mechanisms/reference.md")),
-        ),
+        ("solidcraft-mechanisms", "reference.md", include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-mechanisms/reference.md"))),
         (
             "solidcraft-checking",
             "reference/check-loop.md",

@@ -634,9 +634,7 @@ fn start_recent_search(app: &mut SolveApp, ui: &mut egui::Ui, tabs: Rect) {
     search.visuals_mut().widgets.active.bg_stroke = Stroke::new(1.0, t.accent);
     search.add_sized(
         rect.size(),
-        egui::TextEdit::singleline(&mut app.home.recent_search)
-            .hint_text(search_hint)
-            .margin(egui::Margin::symmetric(12, 6)),
+        egui::TextEdit::singleline(&mut app.home.recent_search).hint_text(search_hint).margin(egui::Margin::symmetric(12, 6)),
     );
 }
 
@@ -1666,11 +1664,7 @@ pub(crate) fn current_workspace_width(app: &SolveApp) -> f32 {
 
 pub(crate) fn shell_cards(app: &SolveApp, available: Rect) -> crate::ui_kit::Cards {
     if app.docs.views.active().kind == solidcraft_views::ViewKind::Data {
-        return crate::ui_kit::Cards {
-            workspace: Rect::ZERO,
-            ribbon: Rect::ZERO,
-            bottom: available.top(),
-        };
+        return crate::ui_kit::Cards { workspace: Rect::ZERO, ribbon: Rect::ZERO, bottom: available.top() };
     }
     if crate::render_workspace::active(app) {
         crate::ui_kit::StageBar::cards(available, app.ui.layout)
@@ -4294,14 +4288,7 @@ mod header_report_tests {
             h.app.native_file_menu = native;
             h.app.integrated_titlebar = native;
             h.frames(3);
-            for name in [
-                "appbar:file",
-                "appbar:save",
-                "appbar:undo",
-                "appbar:redo",
-                "appbar:help",
-                "titlebar:preferences",
-            ] {
+            for name in ["appbar:file", "appbar:save", "appbar:undo", "appbar:redo", "appbar:help", "titlebar:preferences"] {
                 assert!(crate::scenario::handle_at(name).is_some(), "native={native}: {name}");
             }
             let tabs = crate::scenario::rect_of("tab:design:0").unwrap();

@@ -612,11 +612,7 @@ fn quick_measure_paths(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Pa
 }
 
 /// Paint cell scale readout badge overlay in the viewport.
-pub fn paint_grid_viewport_overlay(
-    app: &SolveApp,
-    painter: &egui::Painter,
-    proj: &Proj,
-) {
+pub fn paint_grid_viewport_overlay(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     let st = app.preferences.grid_style.as_str();
     let dark = solidcraft_theme::is_dark();
     let rect = painter.clip_rect();
@@ -637,10 +633,7 @@ pub fn paint_grid_viewport_overlay(
 
     if app.preferences.grid_dynamic_size {
         let scale_steps = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0];
-        mm = scale_steps
-            .into_iter()
-            .find(|&s| s >= (app.preferences.grid_cell_size / zoom) * 0.999)
-            .unwrap_or(500.0);
+        mm = scale_steps.into_iter().find(|&s| s >= (app.preferences.grid_cell_size / zoom) * 0.999).unwrap_or(500.0);
     }
 
     while mm * pxmm < 6.0 {
@@ -670,7 +663,8 @@ pub fn paint_grid_viewport_overlay(
                 "Paper" => Some(if dark { Color32::from_rgb(217, 184, 106) } else { Color32::from_rgb(168, 132, 63) }),
                 _ => None,
             }
-        }.unwrap_or_else(|| Color32::from_rgb(140, 149, 159));
+        }
+        .unwrap_or_else(|| Color32::from_rgb(140, 149, 159));
 
         let alpha = (app.preferences.grid_line_strength / 100.0).clamp(0.05, 1.0);
         let stroke_col = Color32::from_rgba_unmultiplied(base_col.r(), base_col.g(), base_col.b(), (255.0 * alpha) as u8);
@@ -738,11 +732,7 @@ pub fn paint_grid_viewport_overlay(
         let font_id = egui::FontId::proportional(11.0);
         let galley = painter.layout_no_wrap(scale_text, font_id, if dark { Color32::from_rgb(201, 209, 217) } else { Color32::from_rgb(31, 35, 40) });
         let badge_rect = Rect::from_min_size(rect.min + vec2(10.0, 10.0), galley.size() + vec2(12.0, 8.0));
-        painter.rect_filled(
-            badge_rect,
-            6.0,
-            if dark { Color32::from_rgb(22, 27, 34) } else { Color32::from_rgb(246, 248, 250) },
-        );
+        painter.rect_filled(badge_rect, 6.0, if dark { Color32::from_rgb(22, 27, 34) } else { Color32::from_rgb(246, 248, 250) });
         painter.rect_stroke(
             badge_rect,
             6.0,

@@ -1980,9 +1980,16 @@ fn title_bar_pills_open_their_pages_and_the_x_turns_off_only_that_pill() {
     h.settle();
     let (donate, reddit, discord) = (rect_of("titlebar:kofi").unwrap(), rect_of("titlebar:reddit").unwrap(), rect_of("titlebar:discord").unwrap());
     assert!(donate.right() < reddit.left() && reddit.right() < discord.left(), "{donate:?} {reddit:?} {discord:?}");
-    assert!(h.app.preferences.show_donate_button && h.app.preferences.show_reddit_button && h.app.preferences.show_discord_button, "all three on by default");
+    assert!(
+        h.app.preferences.show_donate_button && h.app.preferences.show_reddit_button && h.app.preferences.show_discord_button,
+        "all three on by default"
+    );
     let bar_shown = |h: &Harness, id: &str| h.app.toolbar_custom.app_bar.items.iter().find(|p| p.id == id).unwrap().shown;
-    for (handle, url) in [("titlebar:kofi", "https://ko-fi.com/mouradabidi"), ("titlebar:reddit", "https://www.reddit.com/r/TANIT_Engineering/"), ("titlebar:discord", "https://discord.com/invite/SftzqYE4c")] {
+    for (handle, url) in [
+        ("titlebar:kofi", "https://ko-fi.com/mouradabidi"),
+        ("titlebar:reddit", "https://www.reddit.com/r/TANIT_Engineering/"),
+        ("titlebar:discord", "https://discord.com/invite/SftzqYE4c"),
+    ] {
         h.step(&json!({"click":{"handle":handle}})).unwrap();
         assert_eq!(opened_url(&mut h).as_deref(), Some(url), "{handle}");
     }
@@ -2001,7 +2008,10 @@ fn title_bar_pills_open_their_pages_and_the_x_turns_off_only_that_pill() {
     assert!(h.app.preferences.show_donate_button && h.app.preferences.show_discord_button);
     h.call("ui.prefs", json!({"show_donate_button": true, "show_reddit_button": true, "show_discord_button": true}));
     h.settle();
-    assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_some() && rect_of("titlebar:discord").is_none(), "legacy visibility cannot undo personal bar hiding");
+    assert!(
+        rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_some() && rect_of("titlebar:discord").is_none(),
+        "legacy visibility cannot undo personal bar hiding"
+    );
     let reset = h.call("engine.execute", json!({"command":"ui.appBarReset","params":{}}));
     assert_eq!(reset["ok"], true, "{reset}");
     h.settle();
@@ -2066,8 +2076,11 @@ fn the_links_stay_in_help_about_and_home_when_the_pills_are_off() {
     h.app.home.open = false;
     h.settle();
     assert!(rect_of("titlebar:kofi").is_none() && rect_of("titlebar:reddit").is_none() && rect_of("titlebar:discord").is_none());
-    for (label, url) in [("Support SolidCraft on Ko-fi…", "https://ko-fi.com/mouradabidi"), ("Join the Reddit community…", "https://www.reddit.com/r/TANIT_Engineering/"), ("Join the Discord…", "https://discord.com/invite/SftzqYE4c")]
-    {
+    for (label, url) in [
+        ("Support SolidCraft on Ko-fi…", "https://ko-fi.com/mouradabidi"),
+        ("Join the Reddit community…", "https://www.reddit.com/r/TANIT_Engineering/"),
+        ("Join the Discord…", "https://discord.com/invite/SftzqYE4c"),
+    ] {
         h.app.help.menu = true;
         h.frames(2);
         let [x, y] = h.widget(label).unwrap_or_else(|| panic!("the Help menu lists {label}"));
@@ -2077,14 +2090,22 @@ fn the_links_stay_in_help_about_and_home_when_the_pills_are_off() {
     }
     h.app.help.about = true;
     h.frames(3);
-    for (handle, url) in [("about:kofi", "https://ko-fi.com/mouradabidi"), ("about:reddit", "https://www.reddit.com/r/TANIT_Engineering/"), ("about:discord", "https://discord.com/invite/SftzqYE4c")] {
+    for (handle, url) in [
+        ("about:kofi", "https://ko-fi.com/mouradabidi"),
+        ("about:reddit", "https://www.reddit.com/r/TANIT_Engineering/"),
+        ("about:discord", "https://discord.com/invite/SftzqYE4c"),
+    ] {
         h.step(&json!({"click":{"handle":handle}})).unwrap();
         assert_eq!(opened_url(&mut h).as_deref(), Some(url), "{handle}");
     }
     h.app.help.about = false;
     h.app.home.open = true;
     h.frames(3);
-    for (handle, url) in [("home:kofi", "https://ko-fi.com/mouradabidi"), ("home:reddit", "https://www.reddit.com/r/TANIT_Engineering/"), ("home:discord", "https://discord.com/invite/SftzqYE4c")] {
+    for (handle, url) in [
+        ("home:kofi", "https://ko-fi.com/mouradabidi"),
+        ("home:reddit", "https://www.reddit.com/r/TANIT_Engineering/"),
+        ("home:discord", "https://discord.com/invite/SftzqYE4c"),
+    ] {
         h.step(&json!({"click":{"handle":handle}})).unwrap();
         assert_eq!(opened_url(&mut h).as_deref(), Some(url), "{handle}");
     }
