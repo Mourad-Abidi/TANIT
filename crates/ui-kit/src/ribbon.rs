@@ -654,9 +654,9 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                         }
 
                         let title_resp = ui.interact(title_rect, ui.scope_id().with(("pz_title", &group.key)), Sense::click());
-                        let has_hidden = !group_plan.hidden.is_empty();
+                        let show_dropdown = group.enabled;
 
-                        if title_resp.hovered() && (has_hidden || group.enabled) {
+                        if title_resp.hovered() && group.enabled {
                             painter.rect_filled(title_rect, 4.0, t.hover);
                         }
 
@@ -664,10 +664,10 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                         let title_text = group.name.to_uppercase();
                         let text_w = painter.layout_no_wrap(title_text.clone(), font, t.text_dim).size().x;
 
-                        let text_pos = if has_hidden { pos2(title_rect.center().x - 6.0, title_rect.center().y) } else { title_rect.center() };
+                        let text_pos = if show_dropdown { pos2(title_rect.center().x - 6.0, title_rect.center().y) } else { title_rect.center() };
                         text(ui, text_pos, &title_text, 9.0, t.text_dim, false);
 
-                        if has_hidden {
+                        if show_dropdown {
                             dropdown_arrow(&painter, pos2(title_rect.center().x + text_w / 2.0 + 2.0, title_rect.center().y), t.text_dim);
                         }
 
@@ -690,7 +690,7 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                             buttons: group.buttons.len(),
                             cells: !group.cells.is_empty(),
                             slots: vec![group_rect],
-                            hot: group.enabled && has_hidden,
+                            hot: group.enabled,
                             previewed: false,
                         });
 
