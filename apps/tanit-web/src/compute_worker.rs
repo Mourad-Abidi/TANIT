@@ -8,7 +8,7 @@
 use solidcraft_engine::forms_prototype::BrowserTransform;
 use solidcraft_engine::forms_prototype::validation::BrowserCheck;
 use solidcraft_ui_egui::forms_prototype::BrowserPreview;
-use solidcraft_web::{Kind, frame, frame_bytes, read};
+use tanit_web::{Kind, frame, frame_bytes, read};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{DedicatedWorkerGlobalScope, MessageEvent};
 

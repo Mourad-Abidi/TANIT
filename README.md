@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icons/tanit.png" width="96" height="96" alt="TANIT" />
+  <img src="assets/icons/app/linux/exports/hicolor/256x256/apps/tn.tanitengineering.tanit.png" width="96" height="96" alt="TANIT" />
 </p>
 
 <h1 align="center">TANIT</h1>
@@ -26,23 +26,23 @@
 </div>
 
 <p align="center">
-  <a href="YOUR_TANIT_WEBSITE_URL">Website</a> ·
-  <a href="YOUR_TANIT_DOWNLOAD_URL">Download</a> ·
-  <a href="YOUR_TANIT_WEB_APP_URL">Try it in the browser</a> ·
-  <a href="YOUR_TANIT_DOCUMENTATION_URL">Documentation</a> ·
-  <a href="YOUR_TANIT_CI_URL"><img src="https://img.shields.io/badge/CI-Blacksmith-000000?logo=githubactions&logoColor=white" alt="CI powered by Blacksmith" /></a>
-  <a href="YOUR_TANIT_DISCORD_URL">Discord</a> ·
+  <a href="https://tanit-engineering.github.io/TANIT/">Website</a> ·
+  <a href="https://github.com/Tanit-Engineering/TANIT/releases">Download</a> ·
+  <a href="https://tanit-engineering.github.io/TANIT/app/">Try it in the browser</a> ·
+  <a href="https://github.com/Tanit-Engineering/TANIT/tree/main/docs">Documentation</a> ·
+  <a href="https://github.com/Tanit-Engineering/TANIT/actions"><img src="https://img.shields.io/badge/CI-Blacksmith-000000?logo=githubactions&logoColor=white" alt="CI powered by Blacksmith" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT">Discord</a> ·
   <a href="https://github.com/tangency-labs/solidcore">SolidCore</a>
 </p>
 
 <p align="center">
-  <a href="YOUR_TANIT_CI_BADGE_URL"><img src="YOUR_TANIT_CI_BADGE_IMAGE_URL" alt="CI" /></a>
-  <a href="YOUR_TANIT_LATEST_RELEASE_URL"><img src="YOUR_TANIT_RELEASE_BADGE_IMAGE_URL" alt="Latest release" /></a>
-  <a href="https://img.shields.io/github/downloads/OWNER/REPOSITORY/total?label=downloads"><img src="https://img.shields.io/github/downloads/OWNER/REPOSITORY/total?label=downloads" alt="Total downloads" /></a>
-  <a href="YOUR_TANIT_LICENSE_URL"><img src="https://img.shields.io/badge/licence-see%20repository%20licenses-blue" alt="Licence" /></a>
-  <a href="YOUR_TANIT_DISCORD_URL"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
-  <a href="YOUR_REMADE_LISTING_URL"><img src="https://img.shields.io/badge/Listed%20on-Remade-lightgrey" alt="Listed on Remade" /></a>
-  <a href="https://github.com/OWNER/REPOSITORY/stargazers"><img src="https://img.shields.io/github/stars/OWNER/REPOSITORY?style=flat" alt="Stars" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT/actions"><img src="https://github.com/Tanit-Engineering/TANIT/actions/workflows/pages.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT/releases"><img src="https://img.shields.io/github/v/release/Tanit-Engineering/TANIT?style=flat" alt="Latest release" /></a>
+  <a href="https://img.shields.io/github/downloads/Tanit-Engineering/TANIT/total?label=downloads"><img src="https://img.shields.io/github/downloads/Tanit-Engineering/TANIT/total?label=downloads" alt="Total downloads" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-see%20repository%20licenses-blue" alt="Licence" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT"><img src="https://img.shields.io/badge/Listed%20on-Remade-lightgrey" alt="Listed on Remade" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT/stargazers"><img src="https://img.shields.io/github/stars/Tanit-Engineering/TANIT?style=flat" alt="Stars" /></a>
 </p>
 
 ---
@@ -50,8 +50,9 @@
 ## The Engineering Suite
 
 <!-- Replace this placeholder with the main TANIT application screenshot or demo GIF. -->
+
 <p align="center">
-  <img src="docs/screenshots/tanit-overview.gif" width="100%" alt="TANIT — unified engineering application" />
+  <img src="docs/design/ux-redesign/start-page.png" width="100%" alt="TANIT — unified engineering application" />
 </p>
 
 <p align="center">
@@ -71,14 +72,15 @@ TANIT is built around the foundations of several engineering projects:
 
 The six planned modules are presented through one TANIT identity:
 
-| Module | Discipline | Current status |
-|---|---|---|
-| **CAD** | Mechanical design | **Implemented** |
-| **SIM** | Simulation and analysis | In progress |
-| **PCB** | Electronics design | In progress |
-| **CAM** | Computer-aided manufacturing | In progress |
-| **DATA** | Scientific computing and data analysis | In progress |
-| **VC** | Version control | In progress |
+
+| Module   | Discipline                             | Current status  |
+| -------- | -------------------------------------- | --------------- |
+| **CAD**  | Mechanical design                      | **Implemented** |
+| **SIM**  | Simulation and analysis                | In progress     |
+| **PCB**  | Electronics design                     | In progress     |
+| **CAM**  | Computer-aided manufacturing           | In progress     |
+| **DATA** | Scientific computing and data analysis | In progress     |
+| **VC**   | Version control                        | In progress     |
 
 Only CAD is currently implemented as a usable TANIT module. The other modules are part of the development roadmap and should not yet be considered complete or fully integrated.
 
@@ -176,11 +178,11 @@ These are architectural goals, not claims that all cross-module workflows are al
 
 ### TANIT — Main Application
 
-![TANIT main application](docs/screenshots/Screenshot_20261213_194329.png)
+![TANIT main application](docs/screenshots/timeline-2d-view-modeling-full.png)
 
 ### CAD — Mechanical Design
 
-![TANIT CAD workspace](docs/screenshots/tanit-cad.png)
+![TANIT CAD workspace](docs/screenshots/timeline-2d-view-assembly-full.png)
 
 <!-- SIM, PCB, CAM, DATA and VC screenshots can be added when those modules are implemented. -->
 
@@ -226,14 +228,6 @@ Contributions are welcome. Engineers, developers, researchers, students and open
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, contribution requirements and project guidelines. Current work and planned improvements are tracked in the repository's issues and roadmap.
 
-## Sponsors
-
-TANIT values the infrastructure and services that support open-source engineering development.
-
-If TANIT's CI uses Blacksmith, acknowledge its CI sponsorship here:
-
-[![CI powered by Blacksmith](docs/sponsors/blacksmith-ci-powered.png)](https://www.blacksmith.sh)
-
 ## Disclaimer
 
 TANIT is an independent engineering software project. It is not affiliated with, sponsored by or endorsed by Autodesk, Dassault Systèmes, PTC, Siemens, Microsoft or any other commercial engineering software vendor.
@@ -269,10 +263,9 @@ TANIT branding, logos, application icons and newly created artwork should have t
 [badge-linux]: https://img.shields.io/badge/Linux-AppImage-E95420?style=for-the-badge&logo=linux&logoColor=white
 [badge-snap]: https://img.shields.io/badge/Snap-Download-82BEA0?style=for-the-badge&logo=snapcraft&logoColor=white
 [badge-web]: https://img.shields.io/badge/Web-Try_in_browser-2EA44F?style=for-the-badge&logo=googlechrome&logoColor=white
-
-[windows-download]: YOUR_WINDOWS_DOWNLOAD_URL
-[macos-download]: YOUR_MAC_ARM_DOWNLOAD_URL
-[macos-intel-download]: YOUR_MAC_INTEL_DOWNLOAD_URL
-[linux-download]: YOUR_LINUX_DOWNLOAD_URL
-[snap-download]: YOUR_SNAP_DOWNLOAD_URL
-[web-app]: YOUR_TANIT_WEB_APP_URL
+[windows-download]: https://github.com/Tanit-Engineering/TANIT/releases
+[macos-download]: https://github.com/Tanit-Engineering/TANIT/releases
+[macos-intel-download]: https://github.com/Tanit-Engineering/TANIT/releases
+[linux-download]: https://github.com/Tanit-Engineering/TANIT/releases
+[snap-download]: https://github.com/Tanit-Engineering/TANIT/releases
+[web-app]: https://tanit-engineering.github.io/TANIT/app/
