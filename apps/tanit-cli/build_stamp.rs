@@ -51,7 +51,7 @@ pub fn stamp() {
     };
 
     let git_version = ask(&["describe", "--tags", "--match", "v*"]).unwrap_or_else(|| fallback_version.into());
-    let tanit_version = std::env::var("TANIT_VERSION").filter(|v| !v.trim().is_empty()).unwrap_or(git_version);
+    let tanit_version = std::env::var("TANIT_VERSION").ok().filter(|v| !v.trim().is_empty()).unwrap_or(git_version);
 
     let is_stable = tanit_version.ends_with("1.0");
     let stability_status = if is_stable { "STABLE" } else { "UNSTABLE — NOT FOR PRODUCTION" };
