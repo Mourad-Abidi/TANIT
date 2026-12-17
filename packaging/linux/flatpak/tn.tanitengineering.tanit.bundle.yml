@@ -42,7 +42,7 @@ modules:
     build-commands:
       - install -Dm755 bin/tanit /app/bin/tanit
       - install -Dm755 bin/tanit-cli /app/bin/tanit-cli
-      - install -Dm644 share/applications/io.tangencylabs.tanit.desktop /app/share/applications/io.tangencylabs.tanit.desktop
+      - install -Dm644 share/applications/tn.tanitengineering.tanit.desktop /app/share/applications/tn.tanitengineering.tanit.desktop
       # tanit:// links (hidden entry; Flatpak exports it with the app id prefix it already has).
       - install -Dm644 share/applications/tn.tanitengineering.tanit.workshop-links.desktop /app/share/applications/tn.tanitengineering.tanit.workshop-links.desktop
       - install -Dm644 share/mime/packages/tn.tanitengineering.tanit.xml /app/share/mime/packages/tn.tanitengineering.tanit.xml

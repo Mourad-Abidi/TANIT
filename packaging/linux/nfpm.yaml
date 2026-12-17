@@ -4,7 +4,7 @@
 name: tanit
 arch: ${NFPM_ARCH}
 platform: linux
-version: ${VERSION}
+version: ${PKG_VERSION}
 # semver: 0.2.0-rc.1 becomes 0.2.0~rc.1 in deb/rpm, so pre-releases sort before the release.
 version_schema: semver
 release: 1
@@ -41,6 +41,19 @@ overrides:
       - mesa-vulkan-drivers
       - libegl-mesa0
       - xdg-desktop-portal
+  archlinux:
+    depends:
+      - libxkbcommon
+      - libxkbcommon-x11
+      - wayland
+      - libx11
+      - libxcb
+      - libxcursor
+      - libxi
+      - vulkan-icd-loader
+    optdepends:
+      - "vulkan-driver: GPU rendering"
+      - "xdg-desktop-portal: file dialogs"
   rpm:
     # Soname provides rather than package names, so the same requirements resolve on Fedora/RHEL
     # and openSUSE.
