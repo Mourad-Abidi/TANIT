@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Run kernel-rig cases with Certify Geometry on and off and compare them (local, not CI).
 
-    python3 scripts/dev/certify-off-compare.py <solidcraft-cli> <area-or-case-dir>... [--out DIR]
+    python3 scripts/dev/certify-off-compare.py <tanit-cli> <area-or-case-dir>... [--out DIR]
 
 Each case under tests/kernel-cases/<area>/ (or each case directory given) runs twice through
-`solidcraft-cli kernel-cases --json`: as the rig always runs it (every proof), and with
+`tanit-cli kernel-cases --json`: as the rig always runs it (every proof), and with
 `--certify=off` (each case's design built as one with the setting off is, its bounds sampled).
 Prints, per area, how many cases answer the same, and for each that does not, both statuses and
 the first fields that differ, with the wall time of each run. The rig itself always certifies.

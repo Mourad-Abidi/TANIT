@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
 /// The composition roots: the app binaries, the only crates that name a kernel (§3).
-pub const ROOTS: &[&str] = &["solidcraft", "solidcraft-cli"];
+pub const ROOTS: &[&str] = &["tanit", "tanit-cli"];
 
 /// The root feature that builds the app with the stub kernel and without solidcore.
 pub const STUB_FEATURE: &str = "kernel-stub";
@@ -240,7 +240,7 @@ mod tests {
     use super::*;
 
     const TREE: &str = "\
-0solidcraft v0.57.0 (/w/apps/solidcraft)
+0solidcraft v0.57.0 (/w/apps/tanit)
 1solidcraft-engine v0.57.0 (/w/crates/engine)
 2solidcraft-kernel v0.57.0 (/w/crates/kernel)
 3solidcraft-kernel-api v0.57.0 (/w/crates/kernel-api)
@@ -259,7 +259,7 @@ mod tests {
     #[test]
     fn the_tree_is_read_with_every_edge() {
         let g = parse_tree(TREE);
-        assert_eq!(g.root.as_deref(), Some("solidcraft"));
+        assert_eq!(g.root.as_deref(), Some("tanit"));
         assert!(g.edges.contains(&("solidcraft-engine".into(), "solidcraft-geom".into())), "a deduped package keeps its edge");
         assert!(g.edges.contains(&("solidcore-ops".into(), "solidcore-record".into())));
         assert_eq!(g.packages["serde"].path, None);
@@ -273,7 +273,7 @@ mod tests {
         // the router's edge to the adapter, and geom's to tess (reached through engine directly);
         // the neutral crates and anything inside the adapter are not edges a stub build sees
         assert_eq!(got, [("solidcraft-geom", "solidcore-tess"), ("solidcraft-kernel", "solidcraft-kernel-solidcore")]);
-        assert_eq!(b[0].chain, ["solidcraft", "solidcraft-engine", "solidcraft-geom", "solidcore-tess"]);
+        assert_eq!(b[0].chain, ["tanit", "solidcraft-engine", "solidcraft-geom", "solidcore-tess"]);
     }
 
     #[test]
@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn a_graph_with_only_neutral_crates_has_no_blockers() {
-        let tree = "0solidcraft v1 (/w/apps/solidcraft)\n1solidcraft-kernel-api v1 (/w/crates/kernel-api)\n2cad-values v1 (/w/solidcore/crates/cad-values)\n";
+        let tree = "0solidcraft v1 (/w/apps/tanit)\n1solidcraft-kernel-api v1 (/w/crates/kernel-api)\n2cad-values v1 (/w/solidcore/crates/cad-values)\n";
         assert!(blockers(&parse_tree(tree), "/w").is_empty());
     }
 
@@ -294,7 +294,7 @@ mod tests {
     fn the_open_maths_crates_are_kept_like_any_neutral_crate() {
         // solidcore-nurbs' rim gap bound rounds with solidcore-numerics' next_up/next_down; any crate may
         // name the open maths crates, so a stub build keeps them (kernel-layer.md §3)
-        let tree = "0solidcraft v1 (/w/apps/solidcraft)\n1solidcore-nurbs v1 (/w/solidcore/crates/solidcore-nurbs)\n2solidcore-numerics v1 (/w/solidcore/crates/solidcore-numerics)\n";
+        let tree = "0solidcraft v1 (/w/apps/tanit)\n1solidcore-nurbs v1 (/w/solidcore/crates/solidcore-nurbs)\n2solidcore-numerics v1 (/w/solidcore/crates/solidcore-numerics)\n";
         assert!(blockers(&parse_tree(tree), "/w").is_empty());
     }
 }

@@ -1099,7 +1099,7 @@ fn base_tree(perf_base: &Path, rev: &str) -> Result<PathBuf, String> {
 
 /// The CLI a build just made in `release` (a `target/profiling` folder). Cargo links the binary it
 /// built in `deps/` to `solidcraft-cli` beside it, and on Windows that link fails without an error
-/// while a process runs the old one (an MCP server, an app): `solidcraft-cli.exe` is then the old
+/// while a process runs the old one (an MCP server, an app): `tanit-cli.exe` is then the old
 /// build. The newer of the two is the one just built, so the gate never compares a stale CLI.
 fn fresh_exe(release: &Path) -> String {
     let suffix = std::env::consts::EXE_SUFFIX;
@@ -1125,7 +1125,7 @@ fn fresh_exe(release: &Path) -> String {
 fn build(dir: &Path, target: Option<&Path>) -> Result<String, String> {
     println!("perf: building solidcraft-cli (profiling: release without LTO) in {}", dir.display());
     let mut c = crate::cargo();
-    c.current_dir(dir).args(["build", "--profile", "profiling", "--locked", "-p", "solidcraft-cli", "--message-format=json-render-diagnostics"]);
+    c.current_dir(dir).args(["build", "--profile", "profiling", "--locked", "-p", "tanit-cli", "--message-format=json-render-diagnostics"]);
     if let Some(t) = target {
         c.env("CARGO_TARGET_DIR", t);
     }
@@ -1145,7 +1145,7 @@ fn built_exe(messages: &str) -> Option<String> {
     messages
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .filter(|m| m["reason"] == "compiler-artifact" && m["target"]["name"] == "solidcraft-cli")
+        .filter(|m| m["reason"] == "compiler-artifact" && m["target"]["name"] == "tanit-cli")
         .filter_map(|m| m["executable"].as_str().map(str::to_string))
         .next_back()
 }
@@ -1161,7 +1161,7 @@ pub(crate) fn reproduce(case: &str) -> String {
 fn reproduce_against(case: &str, nightly_base: Option<&str>) -> String {
     format!(
         "{}      # the gate, as CI ran it\n\
-         SOLIDCRAFT_PROFILE=1 target/profiling/solidcraft-cli kernel-cases tests/kernel-cases/{case}      # where its time goes (and target/perf-base/target/profiling/ for main's)",
+         SOLIDCRAFT_PROFILE=1 target/profiling/tanit-cli kernel-cases tests/kernel-cases/{case}      # where its time goes (and target/perf-base/target/profiling/ for main's)",
         perf_command(case, nightly_base)
     )
 }
@@ -1292,7 +1292,7 @@ mod tests {
         compare("a/x", pr, base, &runs(pr), &runs(base))
     }
 
-    /// A stand-in for `solidcraft-cli kernel-cases --json`: prints one result whose time is the
+    /// A stand-in for `tanit-cli kernel-cases --json`: prints one result whose time is the
     /// next number of `times` (the last one repeats) and whose other fields are `rest` (a JSON
     /// object), counting its runs in a file beside it.
     #[cfg(unix)]
@@ -1659,7 +1659,7 @@ echo 'RESULT'
         let messages = [
             r#"{"reason":"compiler-artifact","target":{"name":"solidcore"},"executable":null}"#,
             "not json, a stray line",
-            r#"{"reason":"compiler-artifact","target":{"name":"solidcraft-cli"},"executable":"/elsewhere/target/release/solidcraft-cli"}"#,
+            r#"{"reason":"compiler-artifact","target":{"name":"tanit-cli"},"executable":"/elsewhere/target/release/solidcraft-cli"}"#,
             r#"{"reason":"build-finished","success":true}"#,
         ]
         .join("\n");

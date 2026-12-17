@@ -100,7 +100,7 @@ pub fn run(root: &Path, rest: &[&str]) -> Result<(), String> {
         Some(path) => vec![path.to_string()],
         None => {
             let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-            vec![cargo, "run".into(), "-q".into(), "--profile".into(), "ci".into(), "-p".into(), "solidcraft-cli".into(), "--".into()]
+            vec![cargo, "run".into(), "-q".into(), "--profile".into(), "ci".into(), "-p".into(), "tanit-cli".into(), "--".into()]
         }
     };
 

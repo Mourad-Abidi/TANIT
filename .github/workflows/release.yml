@@ -53,7 +53,7 @@ jobs:
 
       - name: Build & Package Release Linux x86_64 AppImage
         env:
-          SOLIDCRAFT_VERSION: ${{ steps.ver.outputs.version }}
+          TANIT_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p dist/release

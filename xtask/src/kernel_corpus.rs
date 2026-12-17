@@ -1,5 +1,5 @@
 //! `cargo xtask kernel-cases [--ladder] --export DIR`: the kernel rig as a corpus for solidcore's
-//! own rig. Each case's process writes its entry (`solidcraft-cli kernel-cases --export`,
+//! own rig. Each case's process writes its entry (`tanit-cli kernel-cases --export`,
 //! `DIR/<area>/<case>.json`: the kernel operations that made its result, their operand records,
 //! the fix set, its expected values and the rig's result). This writes what that leaves out:
 //! an entry for each case whose process left none (a hang or a crash, so no trace), each ladder
@@ -173,7 +173,7 @@ pub(crate) fn manifest(dir: &Path, results: &[Value], golden: Option<&Value>) ->
     }
     let m = json!({
         // A copy without git (synced to a build machine) names no commit: say so, never "".
-        "solidcraft": Some(git(&["rev-parse", "HEAD"])).filter(|c| !c.is_empty()),
+        "tanit": Some(git(&["rev-parse", "HEAD"])).filter(|c| !c.is_empty()),
         "solidcore": solidcore_pin(),
         // No per-area totals: the corpus test counts the case files, so a stored copy would
         // only make every pull request that adds a case edit the same lines. They are printed.

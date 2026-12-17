@@ -112,7 +112,7 @@ commands:
                   that fails and FILE does not list, and on a listed case that passes
                   (tests/kernel-cases/<area>/KNOWN_FAILING, CI's Kernel rig workflow)
                   --validation MODE: when the kernel's full check runs on the cases' features:
-                  each_step, each_feature (the default) or off (solidcraft-cli kernel-cases
+                  each_step, each_feature (the default) or off (tanit-cli kernel-cases
                   --validation=MODE); with --ladder too
                   --ladder [--record REASON | --gate]: the complexity ladder instead
                   (tests/kernel-cases/ladder/ladder.json, tiers in order), graded and compared
@@ -253,7 +253,7 @@ commands:
   wasm            cargo check every library crate and the web app for wasm32-unknown-unknown
   web-offline [DIR]
                   write the web build's service worker (sw.js: offline use, updates); run by
-                  Trunk after release builds of apps/solidcraft-web, or on a built site in DIR
+                  Trunk after release builds of apps/tanit-web, or on a built site in DIR
   web-size [--site DIR] [--budget FILE]
                   the web build's wasm files (default: dist/web): raw, gzip and code-section sizes,
                   code by crate when a name section is left, against xtask/web-size-budget.toml;
@@ -466,7 +466,7 @@ pub fn metadata() -> Result<serde_json::Value, String> {
     serde_json::from_slice(&out.stdout).map_err(|e| format!("cargo metadata: bad JSON: {e}"))
 }
 
-/// The full action matrix (apps/solidcraft-cli/tests/action_matrix.rs), with the ci profile.
+/// The full action matrix (apps/tanit-cli/tests/action_matrix.rs), with the ci profile.
 fn cmd_action_matrix(bless: bool, results: Option<&str>, from: Option<&str>) -> Result<(), String> {
     let mut c = cargo();
     c.args([
@@ -474,7 +474,7 @@ fn cmd_action_matrix(bless: bool, results: Option<&str>, from: Option<&str>) -> 
         "--profile",
         "ci",
         "-p",
-        "solidcraft-cli",
+        "tanit-cli",
         "--test",
         "action_matrix",
         "action_matrix_all",
@@ -689,7 +689,7 @@ fn cmd_oracle(cli: Option<&str>) -> Result<(), String> {
         }
         None => {
             let mut c = cargo();
-            c.args(["run", "-q", "--release", "-p", "solidcraft-cli", "--"]);
+            c.args(["run", "-q", "--release", "-p", "tanit-cli", "--"]);
             c
         }
     };
@@ -802,7 +802,7 @@ fn wasm_check() -> Result<(Command, usize), String> {
         .filter(|c| matches!(layers::classify(&c.name), Some(layers::Class::Layer(_) | layers::Class::Shared)))
         .map(|c| c.name.clone())
         .collect();
-    set.push("solidcraft-web".into());
+    set.push("tanit-web".into());
     set.push("ui-kit-gallery".into());
     let mut c = cargo();
     c.args(["check", "--target", "wasm32-unknown-unknown", "--profile", "ci"]);

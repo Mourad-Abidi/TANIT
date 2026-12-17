@@ -157,7 +157,7 @@ pub const TABLE: &[(&str, Class)] = &[
     // the views of a design as plain data: kinds, the set a design keeps open, the saved form (no UI toolkit)
     ("views", Class::Shared),
     // apps and tooling
-    ("solidcraft", Class::Exempt),
+    ("tanit", Class::Exempt),
     ("cli", Class::Exempt),
     ("quicklook", Class::Exempt),
     ("web", Class::Exempt),
@@ -523,7 +523,7 @@ fn plugin_reaches_solidcraft(crates: &[Crate]) -> Vec<Violation> {
         while let Some(name) = todo.pop() {
             let Some(k) = by_name.get(name) else { continue };
             for d in &k.deps {
-                if d.name == "solidcraft" || d.name.starts_with("solidcraft-") {
+                if d.name == "tanit" || d.name.starts_with("solidcraft-") {
                     out.push(Violation::PluginDependsOnSolidCraft { krate: c.name.clone(), via: name.to_owned(), dep: d.name.clone() });
                 }
                 if d.workspace && seen.insert(d.name.as_str()) {
@@ -1074,7 +1074,7 @@ mod tests {
             c("solidcraft-doc", &[("solidcraft-geom", Normal, true)]),
             c("solidcraft-engine", &[("solidcraft-doc", Normal, true), ("solidcraft-testkit", Dev, true)]),
             c("solidcraft-ui-egui", &[("solidcraft-engine", Normal, true), ("egui", Normal, false)]),
-            c("solidcraft-cli", &[("solidcraft-ui-egui", Normal, true)]),
+            c("tanit-cli", &[("solidcraft-ui-egui", Normal, true)]),
         ];
         assert!(check(&g).is_empty(), "{:?}", check(&g));
     }
@@ -1218,7 +1218,7 @@ mod tests {
 
     #[test]
     fn apps_and_xtask_exempt() {
-        for app in ["solidcraft", "solidcraft-cli", "xtask"] {
+        for app in ["tanit", "tanit-cli", "xtask"] {
             assert!(check(&[c(app, &[("egui", Normal, false), ("solidcraft-ui-egui", Normal, true)])]).is_empty());
         }
     }
@@ -1275,7 +1275,7 @@ mod tests {
         for plugin in ["craft-plugin", "craft-plugin-wasm"] {
             for kind in [Normal, Dev, Build] {
                 // Even shared SolidCraft crates and dependencies outside the workspace are forbidden.
-                for dep in ["solidcraft-ui-text", "solidcraft-engine", "solidcraft-testkit", "solidcraft"] {
+                for dep in ["solidcraft-ui-text", "solidcraft-engine", "solidcraft-testkit", "tanit"] {
                     for workspace in [true, false] {
                         let v = check(&[c(plugin, &[(dep, kind, workspace)])]);
                         assert!(

@@ -36,7 +36,7 @@ pub struct Gate {
 pub const PATH_GATES: &[Gate] = &[
     Gate {
         check: "i18n --check",
-        globs: &["assets/locales/**", "crates/ui-egui/**", "crates/engine/src/cmd/**", "apps/solidcraft-cli/**", "xtask/src/i18n.rs"],
+        globs: &["assets/locales/**", "crates/ui-egui/**", "crates/engine/src/cmd/**", "apps/tanit-cli/**", "xtask/src/i18n.rs"],
         what: "locale files or UI strings",
     },
     Gate {

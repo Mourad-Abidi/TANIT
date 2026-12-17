@@ -272,8 +272,8 @@ try {
     if ($BuildCli) {
         Write-Host "[STEP 5] Building CLI binary ($Profile)..."
         try {
-            Invoke-Native -Command 'cargo' -Arguments (@('build') + $CargoProfileFlag + @('--bin', 'solidcraft-cli') + $JobsArg)
-            Deploy-Binary -Source (Join-Path $TargetDir 'solidcraft-cli.exe') -Destination (Join-Path $RepoRoot 'solidcraft-cli.exe') -Label 'CLI' -BackupDirectory $BackupDir
+            Invoke-Native -Command 'cargo' -Arguments (@('build') + $CargoProfileFlag + @('--bin', 'tanit-cli') + $JobsArg)
+            Deploy-Binary -Source (Join-Path $TargetDir 'tanit-cli.exe') -Destination (Join-Path $RepoRoot 'tanit-cli.exe') -Label 'CLI' -BackupDirectory $BackupDir
         }
         catch {
             Write-Host "ERROR: CLI build or deployment failed: $_" -ForegroundColor Red
@@ -284,8 +284,8 @@ try {
     if ($BuildWeb) {
         Write-Host "[STEP 6] Building WebAssembly target ($Profile)..."
         try {
-            Invoke-Native -Command 'cargo' -Arguments (@('build') + $CargoProfileFlag + @('--target', 'wasm32-unknown-unknown', '--bin', 'solidcraft-web') + $JobsArg)
-            $SourceWeb = Join-Path $RepoRoot (Join-Path 'target' (Join-Path 'wasm32-unknown-unknown' (Join-Path $Profile 'solidcraft-web.wasm')))
+            Invoke-Native -Command 'cargo' -Arguments (@('build') + $CargoProfileFlag + @('--target', 'wasm32-unknown-unknown', '--bin', 'tanit-web') + $JobsArg)
+            $SourceWeb = Join-Path $RepoRoot (Join-Path 'target' (Join-Path 'wasm32-unknown-unknown' (Join-Path $Profile 'tanit-web.wasm')))
             if (-not (Test-Path -LiteralPath $SourceWeb -PathType Leaf)) { throw "WebAssembly build succeeded but expected artifact is missing: $SourceWeb" }
             $WebInstallDir = if ($env:WEB_INSTALL_DIR) { $env:WEB_INSTALL_DIR } else { 'C:\inetpub\wwwroot\solidcraft' }
             New-Item -ItemType Directory -Path $WebInstallDir -Force | Out-Null

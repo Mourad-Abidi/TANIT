@@ -185,7 +185,7 @@ fn read(root: &Path, locale: &str) -> Result<Map<String, Value>, String> {
 
 /// Command labels the English catalog cannot translate, mapped to the commands that use them.
 ///
-/// The registry is read through `solidcraft-cli commands` so the report comes from the real
+/// The registry is read through `tanit-cli commands` so the report comes from the real
 /// command table, never from a copy of it.
 fn labels_needing_translation(known: &[&str], commands: Vec<Value>) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -213,13 +213,13 @@ fn registry(cli: Option<&str>) -> Result<Vec<Value>, String> {
         }
         None => {
             let mut c = crate::cargo();
-            c.args(["run", "-q", "--profile", "ci", "-p", "solidcraft-cli", "--", "commands"]);
+            c.args(["run", "-q", "--profile", "ci", "-p", "tanit-cli", "--", "commands"]);
             c
         }
     };
     let out = command.output().map_err(|e| format!("solidcraft-cli: {e}"))?;
     if !out.status.success() {
-        return Err(format!("solidcraft-cli commands failed:\n{}", String::from_utf8_lossy(&out.stderr)));
+        return Err(format!("tanit-cli commands failed:\n{}", String::from_utf8_lossy(&out.stderr)));
     }
     serde_json::from_slice(&out.stdout).map_err(|e| format!("commands JSON: {e}"))
 }
@@ -297,7 +297,7 @@ mod tests {
         let before = std::fs::read(&english).unwrap();
         let errors = [
             format!("solidcraft-cli: {}", std::io::Error::from(std::io::ErrorKind::NotFound)),
-            "solidcraft-cli commands failed:\ncompiler failed".to_owned(),
+            "tanit-cli commands failed:\ncompiler failed".to_owned(),
             format!("commands JSON: {}", serde_json::from_slice::<Vec<Value>>(b"not JSON").unwrap_err()),
         ];
         for mode in [None, Some("--check"), Some("--add-missing")] {

@@ -14,7 +14,7 @@ use crate::{cargo, root};
 struct TestBin {
     label: String,
     /// nextest's binary id, which the known-failing and quarantine lists name tests by:
-    /// `solidcraft-kernel` for a library, `solidcraft-cli::naming_corpus` for an integration
+    /// `solidcraft-kernel` for a library, `tanit-cli::naming_corpus` for an integration
     /// test, `solidcraft::bin/solidcraft` for a binary.
     id: String,
     exe: String,
@@ -574,10 +574,10 @@ mod tests {
     #[test]
     fn binary_ids_match_nextest() {
         assert_eq!(binary_id("solidcraft-kernel", "lib", "solidcraft_kernel"), "solidcraft-kernel");
-        assert_eq!(binary_id("solidcraft-cli", "test", "naming_corpus"), "solidcraft-cli::naming_corpus");
-        assert_eq!(binary_id("solidcraft", "bin", "solidcraft"), "solidcraft::bin/solidcraft");
+        assert_eq!(binary_id("tanit-cli", "test", "naming_corpus"), "tanit-cli::naming_corpus");
+        assert_eq!(binary_id("tanit", "bin", "tanit"), "solidcraft::bin/solidcraft");
         assert_eq!(package_name("path+file:///w/crates/engine#solidcraft-engine@0.45.0"), "solidcraft-engine");
-        assert_eq!(package_name("path+file:///w/apps/solidcraft-cli#0.45.0"), "solidcraft-cli");
+        assert_eq!(package_name("path+file:///w/apps/tanit-cli#0.45.0"), "tanit-cli");
     }
 
     /// libtest's pretty output for `results`, (name, passed), with each failure's captured

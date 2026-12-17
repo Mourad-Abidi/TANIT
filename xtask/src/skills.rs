@@ -26,7 +26,7 @@ pub const ROUTER_MAX_CHARS: usize = 5600;
 pub const SKILL_MAX_CHARS: usize = 3600;
 /// Skills written before the size cap (the modelling skills carry their command shapes).
 const LONG_SKILLS: &[&str] =
-    &["solidcraft-checking", "solidcraft-contributing", "solidcraft-editing", "solidcraft-mechanisms", "solidcraft-modeling", "solidcraft-reporting"];
+    &["tanit-checking", "tanit-contributing", "tanit-editing", "tanit-mechanisms", "tanit-modeling", "tanit-reporting"];
 const SKIPPED_ROOTS: &[&str] = &["plan", "target", "target-wasm"];
 /// The skill folders: the dev skills, then the in-app skills.
 pub const SKILL_DIRS: [&str; 2] = [".agents/skills", "skills"];
@@ -580,7 +580,7 @@ mod tests {
         assert_eq!(front_matter("no front matter"), None);
         assert_eq!(
             front_matter("---\r\nname: solidcraft-a\r\ndescription: Windows checkout\r\n---\r\n"),
-            Some(("solidcraft-a".into(), "Windows checkout".into()))
+            Some(("tanit-a".into(), "Windows checkout".into()))
         );
     }
 

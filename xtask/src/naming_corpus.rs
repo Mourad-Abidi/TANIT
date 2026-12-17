@@ -2,7 +2,7 @@
 //! the naming corpus on solidcore and again on another kernel (or, once per `--route`, with only
 //! the operations that route names on it, `--route fillet=loopback`: `NAMING_CORPUS_KERNEL_ROUTE`),
 //! each design compared
-//! (`NAMING_CORPUS_KERNEL`, `apps/solidcraft-cli/tests/naming_corpus.rs`;
+//! (`NAMING_CORPUS_KERNEL`, `apps/tanit-cli/tests/naming_corpus.rs`;
 //! `docs/design/kernel-layer.md` §8, "One comparison table"). One command for what otherwise takes
 //! environment variables, so a check that takes only a cargo command can run it.
 
@@ -43,7 +43,7 @@ pub fn run(rest: &[&str]) -> Result<(), String> {
     }
     let report = report.unwrap_or_else(|| crate::root().join(format!("target/naming-corpus-{kernel}.txt")));
     let mut c = crate::cargo();
-    c.args(["test", "--profile", "ci", "-p", "solidcraft-cli", "--test", "naming_corpus", "--features", feature, "--"])
+    c.args(["test", "--profile", "ci", "-p", "tanit-cli", "--test", "naming_corpus", "--features", feature, "--"])
         // The whole corpus, not the sample every merge checks.
         .args(["corpus_designs_name_alike_every_build_and_fail_where_a_reference_is_gone", "--exact", "--nocapture"])
         .env_remove("SOLIDCRAFT_KERNEL")

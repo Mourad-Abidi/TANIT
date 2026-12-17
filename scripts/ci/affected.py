@@ -61,8 +61,8 @@ TEST_DATA = {
     "tests/hole_matrix/": ("crates/engine/",),
     "tests/projection/": ("crates/engine/",),
     "tests/taper/": ("crates/engine/",),
-    "tests/oracle/": ("apps/solidcraft-cli/", "xtask/"),
-    "tests/action_matrix/": ("apps/solidcraft-cli/", "crates/engine/", "xtask/"),
+    "tests/oracle/": ("apps/tanit-cli/", "xtask/"),
+    "tests/action_matrix/": ("apps/tanit-cli/", "crates/engine/", "xtask/"),
 }
 # Vendored crates.io patches (vendor/<tree>/) and the dependency names through which workspace
 # packages reach them: egui's tree (vendor/egui/, git subtree) through any of its crates. A vendored tree no entry names, such

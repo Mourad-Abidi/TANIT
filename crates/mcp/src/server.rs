@@ -232,7 +232,7 @@ fn say_own_tab_gone(result: &mut Value, own_args: Option<&Value>) {
 
 /// What every MCP client is told at `initialize`: how to plan, build and verify a part. It stays
 /// version-neutral (no workaround for a quirk of the current kernel or solver: those belong in
-/// `skills/solidcraft-modeling/reference.md`, which `skill_reference` serves per release), and
+/// `skills/tanit-modeling/reference.md`, which `skill_reference` serves per release), and
 /// `tests::instructions_name_only_real_tools` checks every tool and command id it names.
 const INSTRUCTIONS: &str = "SolidCraft is an independent parametric 3D CAD app, and these tools drive it: when its window is \
 open the user watches the model appear, otherwise a headless session builds it. When asked to design or build a part, do it \

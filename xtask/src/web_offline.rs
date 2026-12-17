@@ -1,7 +1,7 @@
 //! `cargo xtask web-offline [DIR]`: let a web build work offline and update itself.
 //!
-//! Runs as Trunk's post_build hook (apps/solidcraft-web/Trunk.toml) on the staging directory
-//! (`TRUNK_STAGING_DIR`), or on DIR. It writes `sw.js` from apps/solidcraft-web/sw.js with this
+//! Runs as Trunk's post_build hook (apps/tanit-web/Trunk.toml) on the staging directory
+//! (`TRUNK_STAGING_DIR`), or on DIR. It writes `sw.js` from apps/tanit-web/sw.js with this
 //! build's version and files (each with its SHA-256, which the worker checks every download
 //! against, so a deployment that changes mid-download never mixes into a kept build), and the
 //! same as `build.json` (which launches check to find a newly deployed build). The version is the
@@ -20,7 +20,7 @@ const MARKER: &str = "/* @build */";
 const SW: &str = "sw.js";
 const BUILD: &str = "build.json";
 /// Files the app fetches only when it needs them (Japanese ~4.7 MB and the Chinese and Korean
-/// subsets under `fonts/` in apps/solidcraft-web): not kept for offline use, so not every user
+/// subsets under `fonts/` in apps/tanit-web): not kept for offline use, so not every user
 /// downloads them. The worker leaves them to the network.
 const ON_DEMAND: &[&str] = &["fonts/"];
 /// The version that makes sw.js retire (the template's own).
@@ -77,7 +77,7 @@ fn template(root: &Path) -> Result<String, String> {
     let path = if tanit_path.exists() {
         tanit_path
     } else {
-        root.join("apps/solidcraft-web").join(SW)
+        root.join("apps/tanit-web").join(SW)
     };
     std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn the_template_has_the_marker() {
-        let t = std::fs::read_to_string(crate::root().join("apps/solidcraft-web").join(SW)).unwrap_or_default();
+        let t = std::fs::read_to_string(crate::root().join("apps/tanit-web").join(SW)).unwrap_or_default();
         assert!(render(&t, "v", &json!(["x"])).is_ok_and(|s| s.contains("FILES = [\"x\"]")));
     }
 
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn the_release_web_build_uses_the_smaller_download_profile() {
         let read = |path: &str| std::fs::read_to_string(crate::root().join(path)).unwrap();
-        let page = read("apps/solidcraft-web/index.html");
+        let page = read("apps/tanit-web/index.html");
         // One wasm: the app, which also runs the Forms compute worker (compute-worker.js).
         let links: Vec<&str> = page.lines().filter(|line| line.contains("data-trunk rel=\"rust\"")).collect();
         assert_eq!(links.len(), 1, "{links:?}");

@@ -39,6 +39,6 @@ pub fn run(root: &Path) -> Result<(), String> {
 
 fn draw(path: &Path, size: usize) -> Result<(), String> {
     let mut c = crate::cargo();
-    c.args(["run", "-q", "--profile", "ci", "-p", "solidcraft-cli", "--", "icon", "--size", &size.to_string(), "--out"]).arg(path);
-    crate::run(c, "solidcraft-cli icon")
+    c.args(["run", "-q", "--profile", "ci", "-p", "tanit-cli", "--", "icon", "--size", &size.to_string(), "--out"]).arg(path);
+    crate::run(c, "tanit-cli icon")
 }

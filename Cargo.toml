@@ -10,8 +10,8 @@ version = "0.63.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-authors = ["SolidCraft contributors"]
-repository = "https://github.com/bherbruck/solidcraft"
+authors = ["TANIT contributors"]
+repository = "https://github.com/Tanit-Engineering/TANIT"
 
 [workspace.dependencies]
 

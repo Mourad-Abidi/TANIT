@@ -1,0 +1,25 @@
+File Path,Category,Current Purpose,Status,Recommendation
+AGENTS.md,Root Instructions & Config,AI Agent primary instruction file & skill router,Broken Links & SC Branding,Rebrand to TANIT & fix skill router links to tanit-*
+CLAUDE.md,Root Instructions & Config,Claude instruction entrypoint (@AGENTS.md),Valid Redirect,Retain import after fixing AGENTS.md
+GEMINI.md,Root Instructions & Config,Gemini instruction entrypoint,Empty,Add reference to AGENTS.md
+Cargo.toml,Root Instructions & Config,Workspace cargo manifest,Dual App Targets & SC Authors,Remove apps/solidcraft* and update author/repo metadata
+README.md,Root Documentation,Primary user documentation & quickstart,SolidCraft Branding,Rewrite as TANIT main README
+CONTRIBUTING.md,Root Documentation,Contributor guide,SolidCraft Workflows,Update for TANIT workflows
+ROADMAP.md,Root Documentation,Product roadmap,Mixed Milestones,Update to reflect TANIT roadmap
+ATTRIBUTION.md,Root Documentation,Open source attributions,Valid Credits,Retain for license compliance
+docs/architecture.md,Documentation (docs/),System architecture specification,SolidCraft Branding,Update title & structure to TANIT + SolidCore kernel
+apps/tanit/Cargo.toml,Applications (apps/),Active TANIT desktop app manifest,Active Target,Keep as primary desktop app package
+apps/tanit-cli/Cargo.toml,Applications (apps/),Active TANIT CLI app manifest,Active Target,Keep as primary CLI package
+apps/tanit-web/Cargo.toml,Applications (apps/),Active TANIT WebAssembly app manifest,Active Target,Keep as primary Web package
+apps/tanit-quicklook/Cargo.toml,Applications (apps/),Active TANIT OS thumbnail extension,Active Target,Keep as primary OS thumbnail package
+apps/solidcraft/Cargo.toml,Applications (apps/),Legacy duplicate desktop app package,Obsolete Target,Remove directory & workspace member
+apps/solidcraft-cli/Cargo.toml,Applications (apps/),Legacy duplicate CLI app package,Obsolete Target,Remove directory & workspace member
+apps/solidcraft-web/Cargo.toml,Applications (apps/),Legacy duplicate Web app package,Obsolete Target,Remove directory & workspace member
+apps/solidcraft-quicklook/Cargo.toml,Applications (apps/),Legacy duplicate thumbnail package,Obsolete Target,Remove directory & workspace member
+.agents/skills/tanit-ui/SKILL.md,Agent Skills (.agents/skills),Dev skill for TANIT UI,Active Skill,Keep & update router link in AGENTS.md
+.agents/skills/tanit-commands/SKILL.md,Agent Skills (.agents/skills),Dev skill for TANIT commands,Active Skill,Keep & update router link in AGENTS.md
+skills/solidcraft-modeling/SKILL.md,Agent Skills (skills),MCP modeling skill,Legacy Branding,Rename folder to skills/tanit-modeling and update text
+skills/solidcraft-editing/SKILL.md,Agent Skills (skills),MCP editing skill,Legacy Branding,Rename folder to skills/tanit-editing and update text
+xtask/src/skills.rs,Build & Tools,Skill router validator script,Legacy Skill Names,Update LONG_SKILLS to tanit-* skills
+.github/workflows/release.yml,CI/CD Workflows,Release build pipeline,Dual Target & SC Env Var,Update env vars and build tanit targets exclusively
+solidcore/Cargo.toml,Kernel (solidcore/),Vendored B-rep geometry engine facade,Upstream Foundation,Retain as vendored geometry kernel

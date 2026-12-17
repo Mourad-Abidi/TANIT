@@ -11,7 +11,7 @@
 //! regardless of the list. The list has the kernel rig's format (`kernel_cases::known_failing`):
 //! one test a line, `<test> <why it fails today>`, sorted, with `<test>` nextest's
 //! `<binary id>::<test name>` (`solidcraft-kernel::tests::...`, or
-//! `solidcraft-cli::action_matrix::action_matrix_sample` for an integration test binary).
+//! `tanit-cli::action_matrix::action_matrix_sample` for an integration test binary).
 //!
 //! A flaky test goes on `tests/QUARANTINED_TESTS` (`--quarantine FILE`) instead:
 //! `<test> <issue> <date added> [why]`. It still runs and is reported (in the log and the job
@@ -426,11 +426,11 @@ mod tests {
         </testcase>
         <testcase name="tests::skipped" classname="solidcraft-kernel"><skipped/></testcase>
     </testsuite>
-    <testsuite name="solidcraft-cli::action_matrix" tests="2">
-        <testcase name="action_matrix_sample" classname="solidcraft-cli::action_matrix" time="300.0">
+    <testsuite name="tanit-cli::action_matrix" tests="2">
+        <testcase name="action_matrix_sample" classname="tanit-cli::action_matrix" time="300.0">
             <flakyFailure message="first try failed" type="test failure"/>
         </testcase>
-        <testcase name="a_&lt;b&gt;_case" classname="solidcraft-cli::action_matrix" time="0.1"/>
+        <testcase name="a_&lt;b&gt;_case" classname="tanit-cli::action_matrix" time="0.1"/>
     </testsuite>
 </testsuites>
 "#;
@@ -446,8 +446,8 @@ mod tests {
             ("solidcraft-kernel::tests::passes", false),
             ("solidcraft-kernel::tests::fails", true),
             ("solidcraft-kernel::tests::times_out", true),
-            ("solidcraft-cli::action_matrix::action_matrix_sample", false),
-            ("solidcraft-cli::action_matrix::a_<b>_case", false),
+            ("tanit-cli::action_matrix::action_matrix_sample", false),
+            ("tanit-cli::action_matrix::a_<b>_case", false),
         ];
         assert_eq!(got, want.map(|(t, f)| (t.to_string(), f)));
         assert!(junit_outcomes("<testsuites><testcase name=\"x\"/></testsuites>").unwrap_err().contains("outside a testsuite"));
@@ -713,7 +713,7 @@ Caused by:
         let dir = std::env::temp_dir().join(format!("solidcraft-known-failing-shape-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (list, quarantine, junit) = (dir.join("list"), dir.join("quarantine"), dir.join("junit.xml"));
-        std::fs::write(&list, "solidcraft-kernel::tests::fails because\nsolidcraft-cli::naming::errors because\n").unwrap();
+        std::fs::write(&list, "solidcraft-kernel::tests::fails because\ntanit-cli::naming::errors because\n").unwrap();
         std::fs::write(&quarantine, "").unwrap();
         let run = |xml: &str, exit: Option<i32>| {
             std::fs::write(&junit, xml).unwrap();

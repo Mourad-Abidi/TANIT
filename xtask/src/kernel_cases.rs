@@ -1,12 +1,12 @@
 //! `cargo xtask kernel-cases`: the kernel regression rig. Runs every case in
-//! `tests/kernel-cases/<area>/<id>/` through `solidcraft-cli kernel-cases`, one process per case
+//! `tests/kernel-cases/<area>/<id>/` through `tanit-cli kernel-cases`, one process per case
 //! (so a crash or a hang is that case's result, not the run's), and writes its report,
 //! `docs/kernel-cases.md`: results per case, coverage per area and per source, and the issues and
 //! PRs looked at and skipped. Each case is graded against its own answer.
 //!
 //! The run's output folder (`--out`, default `target/kernel-cases`) holds `results.json`, every
 //! case's full result, and `dumps/<area>-<case>/`, the inputs of each kernel call a case's run
-//! failed in (`solidcraft-cli kernel-cases --dumps`), for replay.
+//! failed in (`tanit-cli kernel-cases --dumps`), for replay.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -266,7 +266,7 @@ fn run_case(o: &Options, case: &Path) -> Value {
         Some(bin) => Command::new(bin),
         None => {
             let mut c = cargo();
-            c.args(["run", "-q", "--release", "-p", "solidcraft-cli", "--"]);
+            c.args(["run", "-q", "--release", "-p", "tanit-cli", "--"]);
             c
         }
     };
@@ -337,7 +337,7 @@ pub(crate) fn run_all(o: &Options, list: &[PathBuf]) -> Vec<Value> {
     // spend their timeout compiling it.
     if o.cli.is_none() {
         let mut c = cargo();
-        c.args(["build", "-q", "--release", "-p", "solidcraft-cli"]);
+        c.args(["build", "-q", "--release", "-p", "tanit-cli"]);
         if let Err(e) = c.status().map_err(|e| e.to_string()).and_then(|s| if s.success() { Ok(()) } else { Err(s.to_string()) }) {
             eprintln!("kernel-cases: building solidcraft-cli failed ({e}); each case will say why");
         }
@@ -664,20 +664,20 @@ fn gate(text: &str, cases: &[String], statuses: &[&str]) -> Result<String, Strin
     }
 }
 
-/// The commands of the registry (`solidcraft-cli commands`): each id, with whether it is only
+/// The commands of the registry (`tanit-cli commands`): each id, with whether it is only
 /// planned (registered, not built yet).
 fn registry(o: &Options) -> Result<Vec<(String, bool)>, String> {
     let mut cmd = match &o.cli {
         Some(bin) => Command::new(bin),
         None => {
             let mut c = cargo();
-            c.args(["run", "-q", "--release", "-p", "solidcraft-cli", "--"]);
+            c.args(["run", "-q", "--release", "-p", "tanit-cli", "--"]);
             c
         }
     };
     let out = cmd.current_dir(root()).arg("commands").output().map_err(|e| format!("solidcraft-cli: {e}"))?;
     if !out.status.success() {
-        return Err(format!("solidcraft-cli commands failed:\n{}", String::from_utf8_lossy(&out.stderr)));
+        return Err(format!("tanit-cli commands failed:\n{}", String::from_utf8_lossy(&out.stderr)));
     }
     let list: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("commands JSON: {e}"))?;
     let list = list.as_array().ok_or("commands JSON: not a list")?;

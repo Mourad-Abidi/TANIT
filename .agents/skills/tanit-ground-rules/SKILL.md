@@ -1,5 +1,5 @@
 ---
-name: Tanit-ground-rules
+name: tanit-ground-rules
 description: "Use before adding any dependency, icon, image, font, test reference data or product wording to Tanit, or when unsure whether something may be copied, read or named. Covers independence from other CAD products, GPL code, asset attribution and the product name."
 ---
 # Independence, licences, assets and the name

@@ -439,8 +439,8 @@ mod tests {
 
     #[test]
     fn names_drop_the_content_hash_only() {
-        assert_eq!(wasm_name("solidcraft-web-8939e1fc068a0728"), "solidcraft-web");
-        assert_eq!(wasm_name("solidcraft-web"), "solidcraft-web");
+        assert_eq!(wasm_name("solidcraft-web-8939e1fc068a0728"), "tanit-web");
+        assert_eq!(wasm_name("tanit-web"), "tanit-web");
         assert_eq!(crate_of("_ZN9solidcore3ops6fillet17h0123E"), "solidcore");
         assert_eq!(crate_of("&mut dyn egui::Widget"), "egui");
         assert_eq!(crate_of("memcpy"), "(other)");
@@ -448,16 +448,16 @@ mod tests {
 
     #[test]
     fn budget_lines_parse_back_with_headroom() {
-        let lines = budget_lines("solidcraft-web", 1_000, 400);
+        let lines = budget_lines("tanit-web", 1_000, 400);
         let parsed = parse_budgets(&lines).unwrap();
-        assert_eq!(parsed["solidcraft-web"], Budget { raw: 1_030, gzip: 412, baseline_raw: 1_000, baseline_gzip: 400 });
+        assert_eq!(parsed["tanit-web"], Budget { raw: 1_030, gzip: 412, baseline_raw: 1_000, baseline_gzip: 400 });
     }
 
     #[test]
     fn the_committed_budget_parses() {
         let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("web-size-budget.toml")).unwrap();
         let budgets = parse_budgets(&text).unwrap();
-        assert!(budgets.contains_key("solidcraft-web"));
+        assert!(budgets.contains_key("tanit-web"));
         assert_eq!(budgets.len(), 1, "one wasm: the app, which also runs the Forms compute worker");
     }
 }

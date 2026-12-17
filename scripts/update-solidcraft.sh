@@ -264,10 +264,10 @@ fi
 
 if [[ "$BUILD_CLI" == true ]]; then
     echo "[STEP 5] Building CLI binary ($PROFILE)..."
-    if cargo build ${CARGO_PROFILE_FLAG:-} --bin solidcraft-cli ${JOBS_ARG:-}; then
-        SOURCE_CLI="$TARGET_DIR/solidcraft-cli"
+    if cargo build ${CARGO_PROFILE_FLAG:-} --bin tanit-cli ${JOBS_ARG:-}; then
+        SOURCE_CLI="$TARGET_DIR/tanit-cli"
         if [[ -f "$SOURCE_CLI" ]]; then
-            if ! deploy_binary "$SOURCE_CLI" "$REPO_ROOT/solidcraft-cli" "CLI" "$TARGET_DIR/backup"; then
+            if ! deploy_binary "$SOURCE_CLI" "$REPO_ROOT/tanit-cli" "CLI" "$TARGET_DIR/backup"; then
                 TARGET_FAILED=1
             fi
         else
@@ -282,8 +282,8 @@ fi
 
 if [[ "$BUILD_WEB" == true ]]; then
     echo "[STEP 6] Building WebAssembly target ($PROFILE)..."
-    if cargo build ${CARGO_PROFILE_FLAG:-} --target wasm32-unknown-unknown --bin solidcraft-web ${JOBS_ARG:-}; then
-        SOURCE_WEB="$REPO_ROOT/target/wasm32-unknown-unknown/$PROFILE/solidcraft-web.wasm"
+    if cargo build ${CARGO_PROFILE_FLAG:-} --target wasm32-unknown-unknown --bin tanit-web ${JOBS_ARG:-}; then
+        SOURCE_WEB="$REPO_ROOT/target/wasm32-unknown-unknown/$PROFILE/tanit-web.wasm"
         if [[ -f "$SOURCE_WEB" ]]; then
             mkdir -p "$WEB_INSTALL_DIR"
             WEB_STAGED="$WEB_INSTALL_DIR/solidcraft.wasm.new.$$"
