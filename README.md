@@ -36,7 +36,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tanit-Engineering/TANIT/actions"><img src="https://github.com/Tanit-Engineering/TANIT/actions/workflows/pages.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/Tanit-Engineering/TANIT/actions/workflows/release.yml"><img src="https://github.com/Tanit-Engineering/TANIT/actions/workflows/release.yml/badge.svg" alt="Build and Publish Linux x86_64 AppImage Release" /></a>
   <a href="https://github.com/Tanit-Engineering/TANIT/releases"><img src="https://img.shields.io/github/v/release/Tanit-Engineering/TANIT?style=flat" alt="Latest release" /></a>
   <a href="https://img.shields.io/github/downloads/Tanit-Engineering/TANIT/total?label=downloads"><img src="https://img.shields.io/github/downloads/Tanit-Engineering/TANIT/total?label=downloads" alt="Total downloads" /></a>
   <a href="https://github.com/Tanit-Engineering/TANIT/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-see%20repository%20licenses-blue" alt="Licence" /></a>
@@ -44,6 +44,8 @@
   <a href="https://github.com/Tanit-Engineering/TANIT"><img src="https://img.shields.io/badge/Listed%20on-Remade-lightgrey" alt="Listed on Remade" /></a>
   <a href="https://github.com/Tanit-Engineering/TANIT/stargazers"><img src="https://img.shields.io/github/stars/Tanit-Engineering/TANIT?style=flat" alt="Stars" /></a>
 </p>
+
+---
 
 ---
 

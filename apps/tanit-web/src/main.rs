@@ -325,11 +325,10 @@ mod web {
     /// distance from the eye (#1434). egui's own pass has none: the scene is drawn offscreen.
     const DEPTH_BITS: u8 = 32;
 
-    /// The loading animation (assets/styles/web/loading-logo.svg) settles into the finished mark
-    /// about 3.2 s after the page starts; this adds a short hold. The app doesn't land before it.
-    const LOADING_MIN_MS: f64 = 3600.0;
+    /// The loading overlay holds 0 ms so WASM displays immediately once initialized.
+    const LOADING_MIN_MS: f64 = 0.0;
     /// The fade from the loading screen into the app.
-    const LOADING_FADE_MS: i32 = 300;
+    const LOADING_FADE_MS: i32 = 50;
 
     /// Take the loading screen away once the animation has played to the finished mark: wait out
     /// what is left of `LOADING_MIN_MS`, fade it, then remove it.
