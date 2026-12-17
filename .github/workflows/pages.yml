@@ -1,0 +1,68 @@
+name: Deploy tanit-web to GitHub Pages
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+# Permissions required for GitHub Pages deployment with OpenID Connect (OIDC) token
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow only one concurrent deployment, skipping runs in-flight
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build WebAssembly App
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Trunk & WASM tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk,wasm-bindgen-cli,wasm-opt
+
+      # Public URL Path: Hosted on GitHub Pages at https://tanit-engineering.github.io/TANIT/
+      # NOTE: If the repository is later renamed to tanit-engineering.github.io (root domain),
+      # change --public-url "/TANIT/" to --public-url "/" below.
+      - name: Build WebAssembly app with Trunk
+        run: |
+          trunk build --release --public-url "/TANIT/" --dist apps/tanit-web/dist
+        working-directory: apps/tanit-web
+
+      # Generate offline assets (sw.js with file hashes and build.json) for production service worker
+      - name: Run xtask web-offline post-build
+        run: |
+          cargo xtask web-offline apps/tanit-web/dist
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/tanit-web/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

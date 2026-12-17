@@ -73,7 +73,12 @@ pub fn retire(root: &Path, dir: &Path) -> Result<(), String> {
 }
 
 fn template(root: &Path) -> Result<String, String> {
-    let path = root.join("apps/solidcraft-web").join(SW);
+    let tanit_path = root.join("apps/tanit-web").join(SW);
+    let path = if tanit_path.exists() {
+        tanit_path
+    } else {
+        root.join("apps/solidcraft-web").join(SW)
+    };
     std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
 }
 

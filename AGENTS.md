@@ -34,7 +34,7 @@ Dev: `.agents/skills/` (`.claude/skills` symlink; Windows: Developer Mode, `git 
 |---|---|
 | `.agents/skills/solidcraft-contributing/SKILL.md` | a feature, a fork, a claim, every PR's rules |
 | `.agents/skills/solidcraft-file-pr/SKILL.md` | opening a PR |
-| `.agents/skills/solidcraft-babysit-pr/SKILL.md` | after a push: CI, review |
+| `.agents/skills/tanit-babysit-pr` | after a push: CI, review |
 | `.agents/skills/solidcraft-full-stop/SKILL.md` | a change end to end |
 | `.agents/skills/solidcraft-takeover/SKILL.md` | finishing someone else's PR |
 | `.agents/skills/solidcraft-modernize/SKILL.md` | an old PR |
