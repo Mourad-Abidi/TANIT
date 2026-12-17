@@ -41,7 +41,7 @@ platforms:
 apps:
   tanit:
     command: usr/bin/tanit
-    desktop: usr/share/applications/io.tangencylabs.tanit.desktop
+    desktop: usr/share/applications/tn.tanitengineering.tanit.desktop
     # Ties the snap to the AppStream id (tn.tanitengineering.tanit, the same in every package) so
     # software centres treat it as the same app.
     common-id: tn.tanitengineering.tanit
@@ -86,5 +86,5 @@ parts:
       craftctl default
       # Point the menu entry at the packaged icon (the hicolor name isn't on the host's path).
       sed -i 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/256x256/apps/tn.tanitengineering.tanit.png|' \
-        usr/share/applications/io.tangencylabs.tanit.desktop \
+        usr/share/applications/tn.tanitengineering.tanit.desktop \
         usr/share/applications/tn.tanitengineering.tanit.workshop-links.desktop
