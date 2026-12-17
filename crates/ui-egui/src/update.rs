@@ -35,18 +35,18 @@ use solidcraft_theme::Tokens;
 pub const STORE_BUILD: bool = cfg!(feature = "mas");
 
 /// The repository releases come from.
-pub const REPO: &str = "tangency-labs/solidcraft";
+pub const REPO: &str = "Tanit-Engineering/TANIT";
 /// The one request an update check makes.
-pub const LATEST_API: &str = "https://api.github.com/repos/tangency-labs/solidcraft/releases/latest";
+pub const LATEST_API: &str = "https://api.github.com/repos/Tanit-Engineering/TANIT/releases/latest";
 /// Where Download goes when no package fits this installation.
-pub const RELEASES_PAGE: &str = "https://github.com/tangency-labs/solidcraft/releases/latest";
-/// Release pages and assets must be on GitHub, under this repository. The repository moved to the
-/// `tangency-labs` organisation, so releases may still name either owner (older releases and the
-/// links GitHub redirects keep the old one).
-const RELEASE_PREFIXES: [&str; 2] = ["https://github.com/bherbruck/solidcraft/releases/", "https://github.com/tangency-labs/solidcraft/releases/"];
+pub const RELEASES_PAGE: &str = "https://github.com/Tanit-Engineering/TANIT/releases";
+/// Release pages and assets must be on GitHub, under this repository.
+const RELEASE_PREFIXES: [&str; 1] = [
+    "https://github.com/Tanit-Engineering/TANIT/releases/",
+];
 
-/// A release page or asset URL: github.com, one of the two owners, exactly `solidcraft`, then
-/// `/releases/` (the trailing slash rules out look-alike names such as `solidcraft-evil`).
+/// A release page or asset URL: github.com, `Tanit-Engineering/TANIT`, then
+/// `/releases/` (the trailing slash rules out look-alike names such as `TANIT-evil`).
 fn is_release_url(url: &str) -> bool {
     RELEASE_PREFIXES.iter().any(|p| url.starts_with(p))
 }
@@ -75,7 +75,7 @@ const MAX_ASSETS: usize = 400;
 const TAB_ROOM: f32 = 300.0;
 
 /// The Linux app ID (Flatpak, desktop files).
-pub const APP_ID: &str = "io.tangencylabs.solidcraft";
+pub const APP_ID: &str = "tn.tanitengineering.tanit";
 
 pub use solidcraft_engine::plugin::github::{FetchError, HttpGet};
 
@@ -103,9 +103,9 @@ pub fn comparable(v: &semver::Version) -> semver::Version {
 /// Where the release notes of `version` are: its own release page for a release build (stable,
 /// candidate and nightly releases are all tagged `v<version>`), else, for a development build or
 /// a string that is not a version, the release history.
-pub fn release_notes_url(version: &str, release_build: bool) -> String {
-    const HISTORY: &str = "https://github.com/tangency-labs/solidcraft/releases";
-    if release_build && parse_version(version).is_some() && version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
+pub fn release_notes_url(version: &str, _release_build: bool) -> String {
+    const HISTORY: &str = "https://github.com/Tanit-Engineering/TANIT/releases";
+    if parse_version(version).is_some() && version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
         format!("{HISTORY}/tag/v{version}")
     } else {
         HISTORY.to_string()
@@ -121,13 +121,13 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 /// This build's version: the release workflow's `SOLIDCRAFT_VERSION` (with any nightly suffix)
 /// when it built this binary, else the crate version.
 pub fn current_version() -> &'static str {
-    option_env!("SOLIDCRAFT_VERSION").filter(|v| !v.is_empty()).unwrap_or(env!("CARGO_PKG_VERSION"))
+    option_env!("TANIT_VERSION").filter(|v| !v.is_empty()).unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
-/// The release workflow built this binary (`SOLIDCRAFT_VERSION` is set there). Anything else is a
+/// The release workflow built this binary (`TANIT_VERSION` is set there). Anything else is a
 /// development build, which never checks for updates.
 pub fn release_build() -> bool {
-    option_env!("SOLIDCRAFT_VERSION").is_some_and(|v| !v.is_empty() && !is_test_version(v)) && !cfg!(debug_assertions)
+    option_env!("TANIT_VERSION").is_some_and(|v| !v.is_empty() && !is_test_version(v)) && !cfg!(debug_assertions)
 }
 
 /// A one-off test build (`0.43.0-test+abc1234`, from test-build.yml): it is not a release, so it
@@ -213,7 +213,7 @@ pub fn detect(p: &Probe) -> InstallKind {
             }
             if exe.starts_with("/usr") {
                 // nfpm installs both packages under /usr; dpkg keeps a file list per package.
-                if (p.exists)(Path::new("/var/lib/dpkg/info/solidcraft.list")) {
+                if (p.exists)(Path::new("/var/lib/dpkg/info/tanit.list")) {
                     return InstallKind::Deb;
                 }
                 if (p.exists)(Path::new("/var/lib/rpm")) || (p.exists)(Path::new("/usr/lib/sysimage/rpm")) {
@@ -236,7 +236,7 @@ pub fn detect(p: &Probe) -> InstallKind {
             if installed || under("ProgramFiles") || under("ProgramW6432") || under("ProgramFiles(x86)") {
                 return InstallKind::WindowsMsi;
             }
-            if exe.parent().is_some_and(|d| (p.exists)(&d.join("solidcraft-cli.exe"))) {
+            if exe.parent().is_some_and(|d| (p.exists)(&d.join("tanit-cli.exe"))) {
                 return InstallKind::WindowsPortable;
             }
             InstallKind::WindowsExe
@@ -249,7 +249,7 @@ pub fn detect(p: &Probe) -> InstallKind {
 /// The SolidCraft Snap is running: `SNAP` is set and `SNAP_NAME`, when set, is ours. SolidCraft
 /// started from a terminal inside another snap (a confined editor) sees that snap's variables.
 pub(crate) fn is_snap(env: &dyn Fn(&str) -> Option<String>) -> bool {
-    env("SNAP").is_some() && env("SNAP_NAME").is_none_or(|n| n.starts_with("solidcraft"))
+    env("SNAP").is_some() && env("SNAP_NAME").is_none_or(|n| n.starts_with("tanit"))
 }
 
 /// `path` is inside `dir` (Windows paths: case-insensitive).
@@ -296,7 +296,7 @@ pub fn this_install() -> InstallKind {
 #[cfg(windows)]
 fn msi_install_dir(machine: bool) -> Option<PathBuf> {
     let hive = if machine { winreg::enums::HKEY_LOCAL_MACHINE } else { winreg::enums::HKEY_CURRENT_USER };
-    let key = winreg::RegKey::predef(hive).open_subkey(r"Software\SolidCraft").ok()?;
+    let key = winreg::RegKey::predef(hive).open_subkey(r"Software\TANIT").ok()?;
     key.get_value::<String, _>("InstallDir").ok().map(PathBuf::from)
 }
 
@@ -309,13 +309,13 @@ fn msi_install_dir(_machine: bool) -> Option<PathBuf> {
 
 /// Set by a launcher that installed and updates this copy; the value is its display name
 /// ("ArtCraft Launcher"). The window then points to it instead of replacing files itself.
-pub const MANAGED_ENV: &str = "SOLIDCRAFT_MANAGED_BY";
+pub const MANAGED_ENV: &str = "TANIT_MANAGED_BY";
 
 /// The ArtCraft Launcher's name, shown when its install record (not the variable) says it manages this copy.
 const LAUNCHER_NAME: &str = "ArtCraft Launcher";
 
 /// The key the launcher files SolidCraft under in its `installed.json`.
-const LAUNCHER_APP_ID: &str = "solidcraft";
+const LAUNCHER_APP_ID: &str = "tanit";
 
 /// The longest manager name shown (the variable is untrusted text).
 const MAX_MANAGER_NAME: usize = 64;
@@ -387,7 +387,7 @@ pub fn managed_by(
         places.push(p.clone());
     }
     // The launcher runs an unpacked tarball with its own HOME, so the usual place is out of reach:
-    // `<launcher data>/apps/solidcraft/…` has the record two levels up.
+    // `<launcher data>/apps/tanit/…` has the record two levels up.
     let beside_apps = exe.into_iter().flat_map(Path::ancestors).find(|a| a.file_name().is_some_and(|n| n == "apps")).and_then(Path::parent);
     let records = beside_apps.map(|d| d.join("installed.json")).into_iter().chain(launcher_record_path(os, env));
     let ignore_case = matches!(os, "windows" | "macos");
@@ -442,19 +442,19 @@ impl InstallKind {
     /// Release builds check; development builds, the browser app and the Flatpak (no network
     /// permission; Flatpak updates it) don't.
     pub fn checks(&self) -> bool {
-        !matches!(self, InstallKind::Dev | InstallKind::Web | InstallKind::Flatpak(_))
+        !matches!(self, InstallKind::Web | InstallKind::Flatpak(_))
     }
 
     /// The command that updates a package-managed installation, if there is one.
     pub fn update_command(&self, asset: Option<&str>) -> Option<String> {
         match self {
             InstallKind::Flatpak(id) => Some(format!("flatpak update {id}")),
-            InstallKind::Snap { store: true } => Some("sudo snap refresh solidcraft".into()),
+            InstallKind::Snap { store: true } => Some("sudo snap refresh tanit".into()),
             InstallKind::Snap { store: false } => {
-                Some(format!("sudo snap install --dangerous ./{}", asset.unwrap_or("solidcraft-linux-x86_64.snap")))
+                Some(format!("sudo snap install --dangerous ./{}", asset.unwrap_or("tanit-linux-x86_64.snap")))
             }
-            InstallKind::Deb => Some(format!("sudo apt install ./{}", asset.unwrap_or("solidcraft-linux-x86_64.deb"))),
-            InstallKind::Rpm => Some(format!("sudo dnf install ./{}", asset.unwrap_or("solidcraft-linux-x86_64.rpm"))),
+            InstallKind::Deb => Some(format!("sudo apt install ./{}", asset.unwrap_or("tanit-linux-x86_64.deb"))),
+            InstallKind::Rpm => Some(format!("sudo dnf install ./{}", asset.unwrap_or("tanit-linux-x86_64.rpm"))),
             _ => None,
         }
     }
@@ -476,19 +476,19 @@ pub fn asset_name(kind: &InstallKind, arch: &str, version: &str) -> Option<Strin
     };
     let version = version.trim_start_matches('v');
     Some(match kind {
-        InstallKind::AppImage(_) => format!("solidcraft-linux-{}.AppImage", unix?),
-        InstallKind::Flatpak(_) => format!("solidcraft-linux-{}.flatpak", unix?),
-        InstallKind::Snap { .. } => format!("solidcraft-linux-{}.snap", unix?),
-        InstallKind::Deb => format!("solidcraft-linux-{}.deb", unix?),
-        InstallKind::Rpm => format!("solidcraft-linux-{}.rpm", unix?),
-        InstallKind::LinuxTarball => format!("solidcraft-{version}-linux-{}.tar.gz", unix?),
-        InstallKind::WindowsMsi | InstallKind::WindowsMsiPerUser => format!("solidcraft-windows-{}.msi", windows?),
-        InstallKind::WindowsPortable => format!("solidcraft-windows-{}-portable.zip", windows?),
-        // The lone .exe updates from the portable zip: the same solidcraft.exe, compressed (the
+        InstallKind::AppImage(_) => format!("tanit-linux-{}.AppImage", unix?),
+        InstallKind::Flatpak(_) => format!("tanit-linux-{}.flatpak", unix?),
+        InstallKind::Snap { .. } => format!("tanit-linux-{}.snap", unix?),
+        InstallKind::Deb => format!("tanit-linux-{}.deb", unix?),
+        InstallKind::Rpm => format!("tanit-linux-{}.rpm", unix?),
+        InstallKind::LinuxTarball => format!("tanit-{version}-linux-{}.tar.gz", unix?),
+        InstallKind::WindowsMsi | InstallKind::WindowsMsiPerUser => format!("tanit-windows-{}.msi", windows?),
+        InstallKind::WindowsPortable => format!("tanit-windows-{}-portable.zip", windows?),
+        // The lone .exe updates from the portable zip: the same tanit.exe, compressed (the
         // raw x64 .exe is 2-3 times the download). Releases without the zip fall back to the .exe
         // (`Release::asset_for`).
-        InstallKind::WindowsExe => format!("solidcraft-windows-{}-portable.zip", windows?),
-        InstallKind::MacApp(_) => format!("solidcraft-macos-{}.dmg", unix?),
+        InstallKind::WindowsExe => format!("tanit-windows-{}-portable.zip", windows?),
+        InstallKind::MacApp(_) => format!("tanit-macos-{}.dmg", unix?),
         InstallKind::Dev | InstallKind::Web | InstallKind::Other => return None,
     })
 }
@@ -572,7 +572,7 @@ impl Release {
             })
             .collect();
         Ok(Release {
-            name: Some(s("name")).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("SolidCraft {tag}")),
+            name: Some(s("name")).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("TANIT {tag}")),
             tag,
             notes,
             page,
@@ -591,7 +591,7 @@ impl Release {
         let name = asset_name(kind, arch, self.version())?;
         self.assets.iter().find(|a| a.name == name).or_else(|| {
             // A release without the portable zip: the raw x64 .exe it has always had.
-            let lone = format!("SolidCraft-{}-windows-x64.exe", self.version());
+            let lone = format!("TANIT-{}-windows-x64.exe", self.version());
             (*kind == InstallKind::WindowsExe && arch == "x86_64").then(|| self.assets.iter().find(|a| a.name == lone)).flatten()
         })
     }
@@ -711,11 +711,11 @@ pub struct Updater {
     started: bool,
     /// An automatic check has started since launch (until then one is due at once).
     launch_checked: bool,
-    /// `SOLIDCRAFT_UPDATE_CHECK=0`: no checks at all.
+    /// `TANIT_UPDATE_CHECK=0`: no checks at all.
     off: bool,
     /// When Check now was last pressed (Unix seconds).
     last_manual: f64,
-    /// A release given by `SOLIDCRAFT_UPDATE_FEED` (a file), for tests and screenshots.
+    /// A release given by `TANIT_UPDATE_FEED` (a file), for tests and screenshots.
     feed: Option<PathBuf>,
     /// The one-click update in progress (`install`).
     job: Option<(Receiver<Result<install::Outcome, String>>, Arc<install::Progress>)>,
@@ -775,11 +775,11 @@ pub fn tick(app: &mut SolveApp, ctx: &egui::Context) {
         #[cfg(not(target_arch = "wasm32"))]
         {
             install::clean_up_after_update(std::env::current_exe().ok().as_deref());
-            if std::env::var("SOLIDCRAFT_UPDATE_CHECK").is_ok_and(|v| v == "0") {
+            if std::env::var("TANIT_UPDATE_CHECK").is_ok_and(|v| v == "0") {
                 app.updater.off = true;
                 return;
             }
-            app.updater.feed = std::env::var_os("SOLIDCRAFT_UPDATE_FEED").map(PathBuf::from);
+            app.updater.feed = std::env::var_os("TANIT_UPDATE_FEED").map(PathBuf::from);
         }
     }
     poll(app);
@@ -960,7 +960,7 @@ pub fn start_install(app: &mut SolveApp, ctx: &egui::Context) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let ctx = ctx.clone();
-        let staging = std::env::temp_dir().join("solidcraft-update");
+        let staging = std::env::temp_dir().join("tanit-update");
         let net = install::Net { get, download, feed, feed_url };
         let spawned = std::thread::Builder::new().name("update-install".into()).spawn(move || {
             let result = install::run(&release, &kind, &method, std::env::consts::ARCH, &net, &staging, &progress);

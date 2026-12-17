@@ -24,7 +24,7 @@ macro_rules! status_bar_preferences {
             grid_line_width: f32 = 1.0, PAGE_STATUS_BAR;
             /// Grid major line interval (5 = Every 5, 10 = Every 10, 0 = Off).
             grid_major_lines: usize = 5, PAGE_STATUS_BAR;
-            /// Grid style ("Plain", "Grid", "Blueprint", "Dots", "Isometric", "Paper", "Studio", "Sky").
+            /// Grid style ("Grid").
             grid_style: String = "Grid".into(), PAGE_STATUS_BAR;
             /// Ordered view controls and their appearance.
             #[serde(default)]

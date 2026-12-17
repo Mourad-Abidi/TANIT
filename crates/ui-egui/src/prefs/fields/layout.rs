@@ -111,7 +111,7 @@ macro_rules! layout_preferences {
             /// them and shows the MODEL tab.
             keep_work_on_tab_switch: bool = false, PAGE_LAYOUT;
             /// Shared workspace composition; system windows and popups retain their purpose.
-            layout: crate::ui_kit::LayoutMode = crate::ui_kit::LayoutMode::Docked, PAGE_LAYOUT;
+            layout: crate::ui_kit::LayoutMode = crate::ui_kit::LayoutMode::Floating, PAGE_LAYOUT;
             /// Restore the former Surface Create and Convert sections.
             legacy_surface_toolbar: bool = false, PAGE_LAYOUT => check_id("prefs.legacy_surface_toolbar");
             /// The parts library panel (`library`, shown and hidden by the app bar's documents button):
@@ -147,7 +147,7 @@ macro_rules! layout_preferences {
             /// instead of the shared menu's rows (#4739, #25167).
             ribbon_icon_grid: bool = false, PAGE_LAYOUT;
             /// Show command names beneath ribbon icons, independently of workspace layout.
-            ribbon_labels: bool = true, PAGE_LAYOUT;
+            ribbon_labels: bool = false, PAGE_LAYOUT;
             /// After a ribbon panel menu is open, hover another panel to switch to its menu.
             ribbon_menus_follow_hover: bool = false, PAGE_LAYOUT;
             /// Leave the commands the ribbon shows as buttons (pinned ones) out of its panel drop-downs,

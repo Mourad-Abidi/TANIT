@@ -755,7 +755,6 @@ pub fn paint_grid_viewport_overlay(
 
 /// Draw the manipulator and the value box (called by the viewport after the model is drawn).
 pub fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj) {
-    paint_grid_viewport_overlay(app, painter, proj);
     let _tool_window = ToolWindow::enter(app);
     crate::extrude_face_snap::set(None);
     // Plane Along Path's handle owns the pointer only where this frame draws it.

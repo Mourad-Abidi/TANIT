@@ -546,196 +546,43 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
         x_cursor += 8.0 * s;
 
-        // 9 Cycling Grid & Background Control Buttons
+        // Background Color Button
         let grid_style = app.preferences.grid_style.clone();
         let fill_enabled = !matches!(grid_style.as_str(), "Studio" | "Sky");
-        let pat_enabled = !matches!(grid_style.as_str(), "Plain" | "Studio" | "Sky");
-        let lined_enabled = matches!(grid_style.as_str(), "Grid" | "Blueprint" | "Paper");
+        let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+        let id_handle = "status:grid_fill";
+        solidcraft_ui_registry::publish_target(id_handle, btn_rect);
 
-        let accent_green = Color32::from_rgb(46, 160, 67);
-        let accent_green_bg = Color32::from_rgba_unmultiplied(46, 160, 67, 0x22);
+        let current_label = match app.preferences.grid_fill.as_str() {
+            "#ffffff" => "White",
+            "#e6eaf0" => "Gray",
+            "#f3e9d2" => "Sand",
+            "#14213d" => "Navy",
+            "#222831" => "Charcoal",
+            "#000000" => "Black",
+            _ => "Auto",
+        };
+        let tooltip_text = format!("Background color: {current_label}");
 
-        let grid_controls = [
-            ("fill", "Background color", fill_enabled, false),
-            ("style", "Style", true, false),
-            ("lc", "Line color", pat_enabled, false),
-            ("cell", "Cell size", pat_enabled, false),
-            ("lw", "Line width", pat_enabled, false),
-            ("la", "Line strength", pat_enabled, false),
-            ("major", "Major lines", lined_enabled, false),
-            ("dsize", "Dynamic size", pat_enabled, app.preferences.grid_dynamic_size),
-            ("dori", "Dynamic orientation", pat_enabled, app.preferences.grid_dynamic_orientation),
-        ];
+        let resp = ui.interact(
+            btn_rect,
+            egui::Id::unique(id_handle),
+            if fill_enabled { Sense::click() } else { Sense::hover() },
+        );
 
-        for (key, title, enabled, active) in grid_controls {
-            let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-            let id_handle = format!("status:grid_{key}");
-            solidcraft_ui_registry::publish_target(&id_handle, btn_rect);
-
-            let current_label = match key {
-                "fill" => match app.preferences.grid_fill.as_str() {
-                    "#ffffff" => "White",
-                    "#e6eaf0" => "Gray",
-                    "#f3e9d2" => "Sand",
-                    "#14213d" => "Navy",
-                    "#222831" => "Charcoal",
-                    "#000000" => "Black",
-                    _ => "Auto",
-                },
-                "style" => app.preferences.grid_style.as_str(),
-                "lc" => match app.preferences.grid_line_color.as_str() {
-                    "#2ea043" => "Green",
-                    "#d4650b" => "Orange",
-                    "#cf222e" => "Red",
-                    _ => "Auto",
-                },
-                "cell" => match app.preferences.grid_cell_size as i32 {
-                    1 => "1 mm",
-                    2 => "2 mm",
-                    10 => "10 mm",
-                    20 => "20 mm",
-                    50 => "50 mm",
-                    100 => "100 mm",
-                    _ => "5 mm",
-                },
-                "lw" => {
-                    let lw = app.preferences.grid_line_width;
-                    if (lw - 0.5).abs() < 1e-3 {
-                        "0.5 px"
-                    } else if (lw - 2.0).abs() < 1e-3 {
-                        "2 px"
-                    } else if (lw - 3.0).abs() < 1e-3 {
-                        "3 px"
-                    } else if (lw - 4.0).abs() < 1e-3 {
-                        "4 px"
-                    } else {
-                        "1 px"
-                    }
-                }
-                "la" => match app.preferences.grid_line_strength as i32 {
-                    5 => "5%",
-                    20 => "20%",
-                    60 => "60%",
-                    100 => "100%",
-                    _ => "35%",
-                },
-                "major" => match app.preferences.grid_major_lines {
-                    10 => "Every 10",
-                    0 => "Off",
-                    _ => "Every 5",
-                },
-                "dsize" => if app.preferences.grid_dynamic_size { "On" } else { "Off" },
-                "dori" => if app.preferences.grid_dynamic_orientation { "On" } else { "Off" },
-                _ => "",
-            };
-
-            let tooltip_text = format!("{title}: {current_label}");
-
-            let resp = ui.interact(
-                btn_rect,
-                egui::Id::unique(&id_handle),
-                if enabled { Sense::click() } else { Sense::hover() },
-            );
-
-            if enabled && (resp.clicked() || resp.secondary_clicked()) {
-                let delta = if resp.secondary_clicked() || ui.input(|i| i.modifiers.shift) { -1 } else { 1 };
-                match key {
-                    "fill" => {
-                        let options = ["", "#ffffff", "#e6eaf0", "#f3e9d2", "#14213d", "#222831", "#000000"];
-                        let idx = options.iter().position(|&o| o == app.preferences.grid_fill).unwrap_or(0);
-                        let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-                        app.preferences.grid_fill = options[next].to_string();
-                    }
-                    "style" => {
-                        let options = ["Plain", "Grid", "Blueprint", "Dots", "Isometric", "Paper", "Studio", "Sky"];
-                        let idx = options.iter().position(|&o| o == app.preferences.grid_style).unwrap_or(1);
-                        let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-                        let new_style = options[next];
-                        app.preferences.grid_style = new_style.to_string();
-                        let show_grid = !matches!(new_style, "Plain" | "Studio" | "Sky");
-                        app.ui.show_grid = show_grid;
-                        let _ = app.run("view.grid", serde_json::json!({"on": show_grid}));
-                    }
-                    "lc" => {
-                        let options = ["", "#2ea043", "#d4650b", "#cf222e"];
-                        let idx = options.iter().position(|&o| o == app.preferences.grid_line_color).unwrap_or(0);
-                        let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-                        app.preferences.grid_line_color = options[next].to_string();
-                    }
-                    "cell" => {
-                        let options = [1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0];
-                        let idx = options.iter().position(|&o| (o - app.preferences.grid_cell_size).abs() < 1e-3).unwrap_or(2);
-                        let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-                        app.preferences.grid_cell_size = options[next];
-                    }
-                    "lw" => {
-                        let options = [0.5, 1.0, 2.0, 3.0, 4.0];
-                        let idx = options.iter().position(|&o| (o - app.preferences.grid_line_width).abs() < 1e-3).unwrap_or(1);
-                        let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-                        app.preferences.grid_line_width = options[next];
-                    }
-                    "la" => {
-                        let options = [5.0, 20.0, 35.0, 60.0, 100.0];
-                        let idx = options.iter().position(|&o| (o - app.preferences.grid_line_strength).abs() < 1e-3).unwrap_or(2);
-                        let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-                        app.preferences.grid_line_strength = options[next];
-                    }
-                    "major" => {
-                        let options = [5, 10, 0];
-                        let idx = options.iter().position(|&o| o == app.preferences.grid_major_lines).unwrap_or(0);
-                        let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-                        app.preferences.grid_major_lines = options[next];
-                    }
-                    "dsize" => {
-                        app.preferences.grid_dynamic_size = !app.preferences.grid_dynamic_size;
-                    }
-                    "dori" => {
-                        app.preferences.grid_dynamic_orientation = !app.preferences.grid_dynamic_orientation;
-                    }
-                    _ => {}
-                }
-            }
-
-            let (bg_color, icon_color) = if !enabled {
-                (Color32::TRANSPARENT, t.text_dim.linear_multiply(0.3))
-            } else if active {
-                (accent_green_bg, accent_green)
-            } else if resp.hovered() {
-                (t.border.linear_multiply(0.45), t.text)
-            } else {
-                (Color32::TRANSPARENT, t.text_dim)
-            };
-
-            if bg_color != Color32::TRANSPARENT {
-                ui.painter().rect_filled(btn_rect, f32::from(t.control_radius) * s, bg_color);
-            }
-
-            if active {
-                ui.painter().rect_stroke(
-                    btn_rect,
-                    f32::from(t.control_radius) * s,
-                    Stroke::new(1.0, accent_green),
-                    egui::StrokeKind::Outside,
-                );
-            }
-
-            paint_grid_control_icon(
-                ui.painter(),
-                btn_rect,
-                key,
-                &app.preferences.grid_fill,
-                &app.preferences.grid_style,
-                &app.preferences.grid_line_color,
-                icon_color,
-                1.8,
-            );
-
-            resp.backing_on_hover_text(tooltip_text);
-
-            x_cursor += 26.0 * s;
+        if fill_enabled && (resp.clicked() || resp.secondary_clicked()) {
+            let delta = if resp.secondary_clicked() || ui.input(|i| i.modifiers.shift) { -1 } else { 1 };
+            let options = ["", "#ffffff", "#e6eaf0", "#f3e9d2", "#14213d", "#222831", "#000000"];
+            let idx = options.iter().position(|&o| o == app.preferences.grid_fill).unwrap_or(0);
+            let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
+            app.preferences.grid_fill = options[next].to_string();
         }
-    }
 
+        let icon_color = if !fill_enabled { t.text_dim.linear_multiply(0.3) } else if resp.hovered() { t.text } else { t.text_dim };
+        paint_grid_control_icon(ui.painter(), btn_rect, "fill", &app.preferences.grid_fill, icon_color, 1.8);
+        resp.backing_on_hover_text(tooltip_text);
+        x_cursor += 26.0 * s;
+    }
     // 3. RIGHT COLUMN: Meters, AI, Report, Navigation, Units, Mode, Collapse
     let mut right_cursor = bar_rect.right() - padding;
 
@@ -1009,8 +856,6 @@ fn paint_grid_control_icon(
     rect: Rect,
     key: &str,
     fill_hex: &str,
-    style_val: &str,
-    line_color_hex: &str,
     color: Color32,
     stroke_width: f32,
 ) {
@@ -1034,142 +879,19 @@ fn paint_grid_control_icon(
         }
     };
 
-    match key {
-        "fill" => {
-            let box_r = Rect::from_min_max(p(4.0, 4.0), p(20.0, 20.0));
-            if let Some(fill_color) = parse_hex(fill_hex) {
-                painter.rect_filled(box_r, 5.0 * scale, fill_color);
-                painter.rect_stroke(box_r, 5.0 * scale, stroke, egui::StrokeKind::Outside);
-            } else {
-                painter.rect_stroke(box_r, 5.0 * scale, stroke, egui::StrokeKind::Outside);
-                painter.line_segment([p(8.0, 16.0), p(16.0, 8.0)], stroke);
-            }
+    if key == "fill" {
+        let box_r = Rect::from_min_max(p(4.0, 4.0), p(20.0, 20.0));
+        if let Some(fill_color) = parse_hex(fill_hex) {
+            painter.rect_filled(box_r, 5.0 * scale, fill_color);
+            painter.rect_stroke(box_r, 5.0 * scale, stroke, egui::StrokeKind::Outside);
+        } else {
+            painter.rect_stroke(box_r, 5.0 * scale, stroke, egui::StrokeKind::Outside);
+            painter.line_segment([p(8.0, 16.0), p(16.0, 8.0)], stroke);
         }
-        "style" => match style_val {
-            "Plain" => {
-                let box_r = Rect::from_min_max(p(4.0, 4.0), p(20.0, 20.0));
-                painter.rect_stroke(box_r, 0.0, stroke, egui::StrokeKind::Outside);
-            }
-            "Grid" => {
-                let box_r = Rect::from_min_max(p(3.0, 3.0), p(21.0, 21.0));
-                painter.rect_stroke(box_r, 0.0, stroke, egui::StrokeKind::Outside);
-                painter.line_segment([p(9.0, 3.0), p(9.0, 21.0)], stroke);
-                painter.line_segment([p(15.0, 3.0), p(15.0, 21.0)], stroke);
-                painter.line_segment([p(3.0, 9.0), p(21.0, 9.0)], stroke);
-                painter.line_segment([p(3.0, 15.0), p(21.0, 15.0)], stroke);
-            }
-            "Blueprint" => {
-                let outer = Rect::from_min_max(p(3.0, 5.0), p(21.0, 19.0));
-                painter.rect_stroke(outer, 0.0, stroke, egui::StrokeKind::Outside);
-                let inner = Rect::from_min_max(p(7.0, 9.0), p(13.0, 15.0));
-                painter.rect_stroke(inner, 0.0, stroke, egui::StrokeKind::Outside);
-                painter.line_segment([p(16.0, 9.0), p(16.0, 15.0)], stroke);
-            }
-            "Dots" => {
-                for &x_val in &[5.0, 12.0, 19.0] {
-                    for &y_val in &[5.0, 12.0, 19.0] {
-                        painter.circle_filled(p(x_val, y_val), 1.5 * scale, color);
-                    }
-                }
-            }
-            "Isometric" => {
-                painter.line_segment([p(3.0, 7.0), p(21.0, 17.0)], stroke);
-                painter.line_segment([p(3.0, 17.0), p(21.0, 7.0)], stroke);
-                painter.line_segment([p(9.0, 3.5), p(21.0, 10.5)], stroke);
-                painter.line_segment([p(3.0, 13.5), p(15.0, 20.5)], stroke);
-            }
-            "Paper" => {
-                let pts = vec![p(6.0, 3.0), p(15.0, 3.0), p(19.0, 7.0), p(19.0, 21.0), p(6.0, 21.0)];
-                painter.add(egui::Shape::closed_line(pts, stroke));
-                painter.line_segment([p(15.0, 3.0), p(15.0, 7.0)], stroke);
-                painter.line_segment([p(15.0, 7.0), p(19.0, 7.0)], stroke);
-                painter.line_segment([p(9.0, 12.0), p(16.0, 12.0)], stroke);
-                painter.line_segment([p(9.0, 16.0), p(16.0, 16.0)], stroke);
-            }
-            "Studio" => {
-                painter.line_segment([p(9.0, 18.0), p(9.0, 15.0)], stroke);
-                let arch_center = p(12.0, 15.0);
-                let arch_pts: Vec<Pos2> = (0..=16)
-                    .map(|i| {
-                        let a = std::f32::consts::PI - (i as f32 / 16.0) * std::f32::consts::PI;
-                        pos2(arch_center.x + 3.0 * scale * a.cos(), arch_center.y - 3.0 * scale * a.sin())
-                    })
-                    .collect();
-                painter.add(egui::Shape::line(arch_pts, stroke));
-                painter.line_segment([p(15.0, 15.0), p(15.0, 18.0)], stroke);
-                painter.line_segment([p(10.0, 21.0), p(14.0, 21.0)], stroke);
-            }
-            "Sky" => {
-                painter.add(egui::Shape::line(
-                    vec![p(7.0, 18.0), p(18.0, 18.0)],
-                    stroke,
-                ));
-            }
-            _ => {}
-        },
-        "lc" => {
-            let pen_pts = vec![p(5.0, 15.0), p(15.0, 5.0), p(18.0, 8.0), p(8.0, 18.0), p(5.0, 18.0)];
-            painter.add(egui::Shape::closed_line(pen_pts, stroke));
-            let line_color = parse_hex(line_color_hex).unwrap_or(color);
-            let thick_stroke = Stroke::new(3.0 * scale, line_color);
-            painter.line_segment([p(4.0, 22.0), p(20.0, 22.0)], thick_stroke);
-        }
-        "cell" => {
-            let box_r = Rect::from_min_max(p(4.0, 4.0), p(20.0, 20.0));
-            painter.rect_stroke(box_r, 0.0, stroke, egui::StrokeKind::Outside);
-            painter.line_segment([p(9.0, 15.0), p(15.0, 9.0)], stroke);
-            painter.line_segment([p(9.0, 11.0), p(9.0, 15.0)], stroke);
-            painter.line_segment([p(9.0, 15.0), p(13.0, 15.0)], stroke);
-            painter.line_segment([p(11.0, 9.0), p(15.0, 9.0)], stroke);
-            painter.line_segment([p(15.0, 9.0), p(15.0, 13.0)], stroke);
-        }
-        "lw" => {
-            painter.line_segment([p(4.0, 5.0), p(20.0, 5.0)], Stroke::new(1.0 * scale, color));
-            painter.line_segment([p(4.0, 11.0), p(20.0, 11.0)], Stroke::new(2.6 * scale, color));
-            painter.line_segment([p(4.0, 18.0), p(20.0, 18.0)], Stroke::new(4.0 * scale, color));
-        }
-        "la" => {
-            let center = p(12.0, 12.0);
-            let r = 8.0 * scale;
-            painter.circle_stroke(center, r, stroke);
-            let pts: Vec<Pos2> = (0..=16)
-                .map(|i| {
-                    let a = -std::f32::consts::FRAC_PI_2 + (i as f32 / 16.0) * std::f32::consts::PI;
-                    pos2(center.x + r * a.cos(), center.y + r * a.sin())
-                })
-                .collect();
-            painter.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
-        }
-        "major" => {
-            painter.line_segment([p(9.0, 4.0), p(9.0, 20.0)], stroke);
-            painter.line_segment([p(15.0, 4.0), p(15.0, 20.0)], stroke);
-            let thick_stroke = Stroke::new(3.5 * scale, color);
-            painter.line_segment([p(3.0, 4.0), p(3.0, 20.0)], thick_stroke);
-            painter.line_segment([p(21.0, 4.0), p(21.0, 20.0)], thick_stroke);
-        }
-        "dsize" => {
-            let center = p(10.0, 10.0);
-            painter.circle_stroke(center, 6.0 * scale, stroke);
-            painter.line_segment([p(15.0, 15.0), p(20.0, 20.0)], stroke);
-            painter.line_segment([p(7.0, 10.0), p(13.0, 10.0)], stroke);
-            painter.line_segment([p(10.0, 7.0), p(10.0, 13.0)], stroke);
-        }
-        "dori" => {
-            let grid_pts = vec![p(3.0, 15.0), p(12.0, 10.0), p(21.0, 15.0), p(12.0, 20.0)];
-            painter.add(egui::Shape::closed_line(grid_pts, stroke));
-            let arrow_pts: Vec<Pos2> = (0..=16)
-                .map(|i| {
-                    let a = std::f32::consts::PI * 0.85 - (i as f32 / 16.0) * std::f32::consts::PI * 0.7;
-                    pos2(p(12.0, 10.0).x + 6.0 * scale * a.cos(), p(12.0, 10.0).y - 4.0 * scale * a.sin())
-                })
-                .collect();
-            painter.add(egui::Shape::line(arrow_pts, stroke));
-            painter.line_segment([p(18.0, 3.0), p(18.0, 7.0)], stroke);
-            painter.line_segment([p(18.0, 7.0), p(14.0, 7.0)], stroke);
-        }
-        _ => {}
     }
 }
+
+
 
 fn show_status_icon_button(
     ui: &mut egui::Ui,
@@ -1338,34 +1060,17 @@ mod tests {
     }
 
     #[test]
-    fn grid_controls_status_bar_test() {
+    fn default_grid_style_test() {
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.status_bar = true;
         h.app.preferences.status_bar_collapsed = false;
         h.frames(3);
 
-        for key in ["fill", "style", "lc", "cell", "lw", "la", "major", "dsize", "dori"] {
-            let handle = format!("status:grid_{key}");
-            let rect = solidcraft_ui_registry::rect_of(&handle).unwrap_or_else(|| panic!("{handle} should be present in status bar"));
-            assert!(rect.width() > 0.0, "{handle} should have non-zero width");
-        }
-
         // Default style is Grid
         assert_eq!(h.app.preferences.grid_style, "Grid");
-
-        // Click style button -> cycles to Blueprint
-        h.step(&serde_json::json!({"click":{"handle":"status:grid_style"}})).unwrap();
-        assert_eq!(h.app.preferences.grid_style, "Blueprint");
-
-        // Click dsize button -> toggles dynamic size
-        let init_dsize = h.app.preferences.grid_dynamic_size;
-        h.step(&serde_json::json!({"click":{"handle":"status:grid_dsize"}})).unwrap();
-        assert_ne!(h.app.preferences.grid_dynamic_size, init_dsize);
-
-        // Click dori button -> toggles dynamic orientation
-        let init_dori = h.app.preferences.grid_dynamic_orientation;
-        h.step(&serde_json::json!({"click":{"handle":"status:grid_dori"}})).unwrap();
-        assert_ne!(h.app.preferences.grid_dynamic_orientation, init_dori);
+        let handle = "status:grid_fill";
+        let rect = solidcraft_ui_registry::rect_of(handle).unwrap_or_else(|| panic!("{handle} should be present in status bar"));
+        assert!(rect.width() > 0.0);
     }
 
     #[test]

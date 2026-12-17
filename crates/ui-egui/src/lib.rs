@@ -672,7 +672,7 @@ impl UiState {
 impl Default for UiState {
     fn default() -> Self {
         UiState {
-            layout: ui_kit::LayoutMode::Docked,
+            layout: ui_kit::LayoutMode::Floating,
             tab: "MODEL".into(),
             ribbon_context: None,
             sketch_return_tab: None,
