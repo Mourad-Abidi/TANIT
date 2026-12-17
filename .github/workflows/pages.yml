@@ -1,4 +1,4 @@
-name: Deploy tanit-web to GitHub Pages
+name: Deploy tanit-web & Landing Page to GitHub Pages
 
 on:
   push:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build WebAssembly App
+    name: Build Landing Page & WebAssembly App
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,18 +37,23 @@ jobs:
         with:
           tool: trunk,wasm-bindgen-cli,wasm-opt
 
-      # Public URL Path: Hosted on GitHub Pages at https://tanit-engineering.github.io/TANIT/
+      # Public URL Path: WASM app hosted at https://tanit-engineering.github.io/TANIT/app/
       # NOTE: If the repository is later renamed to tanit-engineering.github.io (root domain),
-      # change --public-url "/TANIT/" to --public-url "/" below.
+      # change --public-url "/TANIT/app/" to --public-url "/app/" below.
       - name: Build WebAssembly app with Trunk
         run: |
-          trunk build --release --public-url "/TANIT/" --dist apps/tanit-web/dist
+          trunk build --release --public-url "/TANIT/app/" --dist dist/app
         working-directory: apps/tanit-web
 
-      # Generate offline assets (sw.js with file hashes and build.json) for production service worker
+      # Place landing page at root (apps/tanit-web/dist/index.html -> https://tanit-engineering.github.io/TANIT/)
+      - name: Copy Landing Page to root dist
+        run: |
+          cp apps/tanit-web/landing/index.html apps/tanit-web/dist/index.html
+
+      # Generate offline assets (sw.js with file hashes and build.json) for /app/ service worker
       - name: Run xtask web-offline post-build
         run: |
-          cargo xtask web-offline apps/tanit-web/dist
+          cargo xtask web-offline apps/tanit-web/dist/app
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
