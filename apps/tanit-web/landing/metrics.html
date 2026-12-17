@@ -1,0 +1,294 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TANIT Metrics & Analytics Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--surface:#F6F8FA;--border:#D0D7DE;--text:#1F2328;--dim:#656D76;--accent:#2EA043;--btn:#1f7a33;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0D1117;--surface:#161B22;--border:#30363D;--text:#C9D1D9;--dim:#8B949E;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0D1117;--surface:#161B22;--border:#30363D;--text:#C9D1D9;--dim:#8B949E;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.6 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);padding:8px;min-height:100vh}
+a{color:inherit;text-decoration:none}
+.panel,header,footer{background:var(--surface);border:1px solid var(--border);border-radius:14px}
+header{position:sticky;top:8px;z-index:5;display:flex;align-items:center;gap:14px;padding:8px 14px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;margin-right:auto}.logo svg{width:28px;height:28px;fill:var(--accent)}
+nav{display:flex;gap:20px;color:var(--dim);font-weight:500;margin-right:8px}nav a:hover{color:var(--text)}
+.btn{display:inline-block;border:1px solid var(--border);border-radius:10px;padding:8px 16px;font:600 14px Inter,sans-serif;background:var(--bg);color:var(--text);cursor:pointer;text-align:center}
+.btn:hover{border-color:var(--accent)}.primary{background:var(--btn);border-color:var(--btn);color:#fff}
+main{max-width:1180px;margin:32px auto;padding:0 8px;display:flex;flex-direction:column;gap:24px}
+h1{font-size:32px;letter-spacing:-.02em}
+.lead{color:var(--dim);font-size:16px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.kpi-card{padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px}
+.kpi-value{font-size:28px;font-weight:700;color:var(--text)}
+.kpi-label{font-size:13px;color:var(--dim);font-weight:600}
+.charts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(450px,1fr));gap:16px}
+@media(max-width:600px){.charts-grid{grid-template-columns:1fr}}
+.chart-card{padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:flex;flex-direction:column;gap:14px}
+.chart-card h3{font-size:17px;font-weight:600}
+.canvas-wrapper{position:relative;width:100%;aspect-ratio:16/9;min-height:220px}
+canvas{width:100%!important;height:100%!important;display:block}
+footer{max-width:1180px;margin:48px auto 0;padding:24px;color:var(--dim);font-size:13px}
+</style></head><body>
+<header><a class="logo" href="./index.html"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="24" r="11"/><polygon points="18,34 26,34 34,44 94,44 102,34 110,34 98,51 30,51"/><polygon points="64,57 24,112 104,112"/></svg>TANIT</a>
+<nav><a href="./index.html#preview">Preview</a><a href="./index.html#modules">Modules</a><a href="./index.html#cad">CAD</a><a href="./tickets.html">Tickets</a><a href="./metrics.html" style="color:var(--text)">Metrics</a><a href="./index.html#build">Build</a></nav>
+<button class="btn primary" id="send-now-btn">Send Telemetry Now</button></header>
+
+<main>
+<div>
+  <h1>Metrics & Telemetry Dashboard</h1>
+  <p class="lead">Real-time usage statistics reading directly from TANIT Supabase <code>public.usage_statistics</code> table.</p>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <span class="kpi-label">Total Installations</span>
+    <span class="kpi-value" id="kpi-installations">-</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Total Sessions Recorded</span>
+    <span class="kpi-value" id="kpi-sessions">-</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Total Active Minutes</span>
+    <span class="kpi-value" id="kpi-minutes">-</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Active Platforms</span>
+    <span class="kpi-value" id="kpi-platforms">-</span>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-card">
+    <h3>Daily Active Telemetry Sessions</h3>
+    <div class="canvas-wrapper"><canvas id="chart-daily"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <h3>OS & Platform Distribution</h3>
+    <div class="canvas-wrapper"><canvas id="chart-os"></canvas></div>
+  </div>
+</div>
+
+<div class="panel" style="padding:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+  <div>
+    <h3 style="font-size:16px">Web Client Installation Metadata</h3>
+    <p style="font-size:13px;color:var(--dim)">Installation ID: <code id="install-id-val">...</code></p>
+  </div>
+  <div style="display:flex;gap:10px">
+    <button class="btn primary" id="metrics-refresh">Refresh Dashboard</button>
+    <button class="btn" id="delete-my-data-btn">Delete My Telemetry</button>
+  </div>
+</div>
+</main>
+
+<footer>TANIT Engineering &copy; 2026. Wired directly to TANIT Supabase Backend.</footer>
+
+<script>
+const SB_URL = "https://ooynbkvqxulzpueglhle.supabase.co";
+const SB_KEY = "sb_publishable_AUmTcO_qZW_wZAH2Qlakgg_XOnIpiby";
+
+const $ = id => document.getElementById(id);
+
+function getWebInstallId() {
+  let id = localStorage.getItem("tanit_web_install_id");
+  if (!id) {
+    id = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+    localStorage.setItem("tanit_web_install_id", id);
+  }
+  return id;
+}
+
+$("install-id-val").textContent = getWebInstallId();
+
+async function fetchMetrics() {
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/usage_statistics?order=created_at.desc&select=*`, {
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`
+      }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      renderDashboard(data);
+    }
+  } catch (e) {
+    console.error("Failed fetching metrics:", e);
+  }
+}
+
+function renderDashboard(data) {
+  const uniqueInstalls = new Set(data.map(d => d.install_id)).size;
+  const totalSessions = data.length;
+  const totalMinutes = data.reduce((acc, d) => acc + (d.active_minutes || 0), 0);
+  const platforms = new Set(data.map(d => d.os || d.platform)).size;
+
+  $("kpi-installations").textContent = uniqueInstalls.toLocaleString();
+  $("kpi-sessions").textContent = totalSessions.toLocaleString();
+  $("kpi-minutes").textContent = totalMinutes.toLocaleString();
+  $("kpi-platforms").textContent = platforms.toLocaleString();
+
+  renderDailyChart(data);
+  renderOsChart(data);
+}
+
+function renderDailyChart(data) {
+  const cv = $("chart-daily");
+  const ctx = cv.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = cv.parentElement.getBoundingClientRect();
+  cv.width = rect.width * dpr;
+  cv.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  const daysMap = {};
+  data.forEach(d => {
+    const day = d.day || "Today";
+    daysMap[day] = (daysMap[day] || 0) + 1;
+  });
+
+  const labels = Object.keys(daysMap).slice(-7).reverse();
+  const values = labels.map(l => daysMap[l]);
+  const maxVal = Math.max(...values, 5);
+
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  const padding = 40;
+  const chartW = rect.width - padding * 2;
+  const chartH = rect.height - padding * 2;
+  const barW = Math.min(40, chartW / (labels.length || 1) - 16);
+
+  ctx.strokeStyle = "rgba(128,128,128,0.2)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padding, rect.height - padding);
+  ctx.lineTo(rect.width - padding, rect.height - padding);
+  ctx.stroke();
+
+  labels.forEach((label, i) => {
+    const val = values[i];
+    const h = (val / maxVal) * chartH;
+    const x = padding + i * (chartW / labels.length) + (chartW / labels.length - barW) / 2;
+    const y = rect.height - padding - h;
+
+    ctx.fillStyle = "#2ea043";
+    ctx.fillRect(x, y, barW, h);
+
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "11px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label.slice(-5), x + barW / 2, rect.height - padding + 18);
+    ctx.fillText(val.toString(), x + barW / 2, y - 6);
+  });
+}
+
+function renderOsChart(data) {
+  const cv = $("chart-os");
+  const ctx = cv.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = cv.parentElement.getBoundingClientRect();
+  cv.width = rect.width * dpr;
+  cv.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  const osMap = {};
+  data.forEach(d => {
+    const os = (d.os || d.platform || "Web").toLowerCase();
+    osMap[os] = (osMap[os] || 0) + 1;
+  });
+
+  const labels = Object.keys(osMap);
+  const values = Object.values(osMap);
+  const total = values.reduce((a, b) => a + b, 0) || 1;
+  const colors = ["#2ea043", "#58a6ff", "#f85149", "#d29922", "#a371f7"];
+
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  const centerX = rect.width / 3;
+  const centerY = rect.height / 2;
+  const radius = Math.min(centerX, centerY) - 20;
+
+  let startAngle = 0;
+  labels.forEach((label, i) => {
+    const sliceAngle = (values[i] / total) * 2 * Math.PI;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle);
+    ctx.closePath();
+    ctx.fill();
+
+    // Legend
+    const legendX = rect.width / 1.8;
+    const legendY = 30 + i * 26;
+    ctx.fillRect(legendX, legendY, 14, 14);
+    ctx.fillStyle = "#c9d1d9";
+    ctx.font = "13px Inter, sans-serif";
+    ctx.textAlign = "left";
+    const pct = Math.round((values[i] / total) * 100);
+    ctx.fillText(`${label.toUpperCase()} (${pct}%)`, legendX + 22, legendY + 12);
+
+    startAngle += sliceAngle;
+  });
+}
+
+async function sendMetricsNow() {
+  const id = getWebInstallId();
+  const today = new Date().toISOString().slice(0, 10);
+  const payload = {
+    install_id: id,
+    day: today,
+    version: "1.0.0-web",
+    os: "web",
+    arch: "wasm32",
+    platform: "web",
+    active_minutes: Math.max(1, Math.round(performance.now() / 60000)),
+    operations: {},
+    tools: {},
+    failed: {},
+    compute_ms: {},
+    dialog_s: {}
+  };
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/usage_statistics`, {
+      method: "POST",
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      fetchMetrics();
+    }
+  } catch(e) {}
+}
+
+$("send-now-btn").onclick = sendMetricsNow;
+$("metrics-refresh").onclick = fetchMetrics;
+$("delete-my-data-btn").onclick = async () => {
+  const id = getWebInstallId();
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/usage_statistics?install_id=eq.${id}`, {
+      method: "DELETE",
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`
+      }
+    });
+    if (res.ok) {
+      localStorage.removeItem("tanit_web_install_id");
+      getWebInstallId();
+      fetchMetrics();
+      alert("Your telemetry data has been deleted from Supabase.");
+    }
+  } catch(e) {
+    alert("Could not delete telemetry data: " + e.message);
+  }
+};
+
+fetchMetrics();
+</script></body></html>

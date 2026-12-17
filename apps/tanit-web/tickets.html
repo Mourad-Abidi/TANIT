@@ -1,0 +1,276 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TANIT Tickets & Issue Reporting</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--surface:#F6F8FA;--border:#D0D7DE;--text:#1F2328;--dim:#656D76;--accent:#2EA043;--btn:#1f7a33;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0D1117;--surface:#161B22;--border:#30363D;--text:#C9D1D9;--dim:#8B949E;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0D1117;--surface:#161B22;--border:#30363D;--text:#C9D1D9;--dim:#8B949E;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.6 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);padding:8px;min-height:100vh}
+a{color:inherit;text-decoration:none}
+.panel,header,footer{background:var(--surface);border:1px solid var(--border);border-radius:14px}
+header{position:sticky;top:8px;z-index:5;display:flex;align-items:center;gap:14px;padding:8px 14px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;margin-right:auto}.logo svg{width:28px;height:28px;fill:var(--accent)}
+nav{display:flex;gap:20px;color:var(--dim);font-weight:500;margin-right:8px}nav a:hover{color:var(--text)}
+.btn{display:inline-block;border:1px solid var(--border);border-radius:10px;padding:8px 16px;font:600 14px Inter,sans-serif;background:var(--bg);color:var(--text);cursor:pointer;text-align:center}
+.btn:hover{border-color:var(--accent)}.primary{background:var(--btn);border-color:var(--btn);color:#fff}
+main{max-width:1180px;margin:32px auto;padding:0 8px;display:flex;flex-direction:column;gap:24px}
+h1{font-size:32px;letter-spacing:-.02em}
+.lead{color:var(--dim);font-size:16px}
+.tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-top:8px}
+.tab{padding:6px 14px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;color:var(--dim);background:var(--surface);border:1px solid var(--border)}
+.tab.active{color:#fff;background:var(--btn);border-color:var(--btn)}
+.tickets-grid{display:flex;flex-direction:column;gap:12px}
+.ticket-card{padding:18px 20px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.ticket-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.badge{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;text-transform:uppercase}
+.badge.bug{background:rgba(248,81,73,0.15);color:#f85149;border:1px solid rgba(248,81,73,0.3)}
+.badge.feature{background:rgba(46,160,67,0.15);color:#3fb950;border:1px solid rgba(46,160,67,0.3)}
+.badge.question{background:rgba(56,139,253,0.15);color:#58a6ff;border:1px solid rgba(56,139,253,0.3)}
+.badge.feedback{background:rgba(210,153,34,0.15);color:#d29922;border:1px solid rgba(210,153,34,0.3)}
+.ticket-title{font-size:18px;font-weight:700}
+.ticket-desc{color:var(--dim);white-space:pre-wrap;font-size:14px}
+.ticket-meta{display:flex;gap:16px;font-size:12px;color:var(--dim);flex-wrap:wrap}
+.modal-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)}
+.modal-overlay[hidden]{display:none!important}
+.modal-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;max-width:540px;width:100%;max-height:90vh;overflow-y:auto;padding:24px;box-shadow:0 20px 40px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:14px}
+.modal-header{display:flex;justify-content:space-between;align-items:center}
+.modal-header h3{font-size:20px;font-weight:700}
+.modal-close{background:none;border:none;color:var(--dim);font-size:24px;cursor:pointer;line-height:1}
+.modal-close:hover{color:var(--text)}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:13px;font-weight:600;color:var(--dim)}
+.form-group input,.form-group select,.form-group textarea{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font:inherit}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);outline:none}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+footer{max-width:1180px;margin:48px auto 0;padding:24px;color:var(--dim);font-size:13px}
+</style></head><body>
+<header><a class="logo" href="./landing/index.html"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="24" r="11"/><polygon points="18,34 26,34 34,44 94,44 102,34 110,34 98,51 30,51"/><polygon points="64,57 24,112 104,112"/></svg>TANIT</a>
+<nav><a href="./landing/index.html#preview">Preview</a><a href="./landing/index.html#modules">Modules</a><a href="./landing/index.html#cad">CAD</a><a href="./tickets.html" style="color:var(--text)">Tickets</a><a href="./metrics.html">Metrics</a><a href="./landing/index.html#build">Build</a></nav>
+<button class="btn primary" id="open-ticket-btn">Submit Ticket</button></header>
+
+<main>
+<div>
+  <h1>Tickets & Issue Tracker</h1>
+  <p class="lead">Live reports, feature requests, questions and bug submissions reading directly from TANIT Supabase backend.</p>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-filter="all">All Tickets</button>
+  <button class="tab" data-filter="bug">Bugs</button>
+  <button class="tab" data-filter="feature">Feature Requests</button>
+  <button class="tab" data-filter="question">Questions</button>
+  <button class="tab" data-filter="feedback">Feedback</button>
+</div>
+
+<div id="tickets-list" class="tickets-grid">
+  <div class="panel" style="padding:24px;text-align:center;color:var(--dim)">Loading tickets from Supabase...</div>
+</div>
+</main>
+
+<div id="ticket-modal" class="modal-overlay" hidden>
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Submit Ticket / Report Issue</h3>
+      <button class="modal-close" id="ticket-close" aria-label="Close">&times;</button>
+    </div>
+    <form id="ticket-form" style="display:flex;flex-direction:column;gap:14px">
+      <div class="form-group">
+        <label for="ticket-type">Report Type</label>
+        <select id="ticket-type">
+          <option value="bug">Bug Report</option>
+          <option value="feature">Feature Request</option>
+          <option value="question">Question</option>
+          <option value="feedback">General Feedback</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="ticket-title">Title *</label>
+        <input type="text" id="ticket-title" required placeholder="Short summary of the problem or request">
+      </div>
+      <div class="form-group">
+        <label for="ticket-desc">Description *</label>
+        <textarea id="ticket-desc" rows="4" required placeholder="Detailed steps, expected result, or feedback"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="ticket-email">Email (optional)</label>
+        <input type="email" id="ticket-email" placeholder="your.name@example.com for status updates">
+      </div>
+      <div class="form-group">
+        <label for="ticket-file">Attachment / Screenshot (optional)</label>
+        <input type="file" id="ticket-file" accept="image/*,.log,.txt,.json,.step,.stl">
+      </div>
+      <div id="ticket-status" style="font-size:13px"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="ticket-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="ticket-submit">Submit Ticket</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<footer>TANIT Engineering &copy; 2026. Wired directly to TANIT Supabase Backend.</footer>
+
+<script>
+const SB_URL = "https://ooynbkvqxulzpueglhle.supabase.co";
+const SB_KEY = "sb_publishable_AUmTcO_qZW_wZAH2Qlakgg_XOnIpiby";
+let allReports = [];
+let activeFilter = "all";
+
+const $ = id => document.getElementById(id);
+const tModal = $("ticket-modal");
+const openTicketModal = () => { tModal.hidden = false; document.body.style.overflow = "hidden"; };
+const closeTicketModal = () => { tModal.hidden = true; document.body.style.overflow = ""; };
+
+if ($("open-ticket-btn")) $("open-ticket-btn").onclick = openTicketModal;
+if ($("ticket-close")) $("ticket-close").onclick = closeTicketModal;
+if ($("ticket-cancel")) $("ticket-cancel").onclick = closeTicketModal;
+if (tModal) tModal.onclick = (e) => { if (e.target === tModal) closeTicketModal(); };
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    activeFilter = tab.dataset.filter;
+    renderTickets();
+  };
+});
+
+async function fetchReports() {
+  const container = $("tickets-list");
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/reports?order=created_at.desc&select=*`, {
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`
+      }
+    });
+    if (res.ok) {
+      allReports = await res.json();
+      renderTickets();
+    } else {
+      container.innerHTML = `<div class="panel" style="padding:20px;color:#f85149">Could not load tickets: ${res.statusText}</div>`;
+    }
+  } catch (e) {
+    container.innerHTML = `<div class="panel" style="padding:20px;color:#f85149">Network error loading tickets: ${e.message}</div>`;
+  }
+}
+
+function renderTickets() {
+  const container = $("tickets-list");
+  const filtered = activeFilter === "all" ? allReports : allReports.filter(r => r.type === activeFilter);
+  if (!filtered.length) {
+    container.innerHTML = `<div class="panel" style="padding:24px;text-align:center;color:var(--dim)">No tickets found for filter "${activeFilter}".</div>`;
+    return;
+  }
+  container.innerHTML = filtered.map(r => {
+    const type = r.type || "issue";
+    const date = new Date(r.created_at).toLocaleString();
+    let fileHtml = "";
+    if (r.payload && r.payload.file_url) {
+      fileHtml = `<div style="margin-top:6px"><a href="${r.payload.file_url}" target="_blank" rel="noopener" class="btn" style="padding:4px 10px;font-size:12px">📎 View Attached File</a></div>`;
+    } else if (r.payload && r.payload.files && r.payload.files.length) {
+      fileHtml = r.payload.files.map(f => f.storage_url ? `<div style="margin-top:6px"><a href="${f.storage_url}" target="_blank" rel="noopener" class="btn" style="padding:4px 10px;font-size:12px">📎 ${f.name}</a></div>` : "").join("");
+    }
+    return `
+      <div class="ticket-card">
+        <div class="ticket-head">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="badge ${type}">${type}</span>
+            <span class="ticket-title">${escapeHtml(r.title)}</span>
+          </div>
+          <span style="font-size:12px;color:var(--dim)">${date}</span>
+        </div>
+        <div class="ticket-desc">${escapeHtml(r.description || "(No description provided)")}</div>
+        ${fileHtml}
+        <div class="ticket-meta">
+          <span>App: ${escapeHtml(r.app_version || "1.0.0")}</span>
+          <span>Platform: ${escapeHtml(r.platform || "web")} (${escapeHtml(r.architecture || "wasm32")})</span>
+          <span>Status: <b>${escapeHtml(r.status || "open")}</b></span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function escapeHtml(str) {
+  return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+$("ticket-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const submitBtn = $("ticket-submit");
+  const statusEl = $("ticket-status");
+  submitBtn.disabled = true;
+  statusEl.innerHTML = `<span style="color:var(--dim)">Uploading files and submitting report to TANIT Supabase...</span>`;
+
+  try {
+    let fileUrl = null;
+    const fileInput = $("ticket-file");
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+      const file = fileInput.files[0];
+      const fileName = `web_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const uploadRes = await fetch(`${SB_URL}/storage/v1/object/TANIT_report/${fileName}`, {
+        method: "POST",
+        headers: {
+          "apikey": SB_KEY,
+          "Authorization": `Bearer ${SB_KEY}`,
+          "Content-Type": file.type || "application/octet-stream",
+          "x-upsert": "true"
+        },
+        body: file
+      });
+      if (uploadRes.ok) {
+        fileUrl = `${SB_URL}/storage/v1/object/public/TANIT_report/${fileName}`;
+      }
+    }
+
+    const payload = {
+      type: $("ticket-type").value,
+      title: $("ticket-title").value.trim(),
+      description: $("ticket-desc").value.trim(),
+      email: $("ticket-email").value.trim() || null,
+      app_version: "1.0.0-web",
+      platform: "web",
+      architecture: "wasm32",
+      status: "open",
+      system_info: {
+        user_agent: navigator.userAgent,
+        screen: `${screen.width}x${screen.height}`,
+        language: navigator.language
+      },
+      payload: {
+        filed_from: "TANIT Web Tickets Board",
+        file_url: fileUrl
+      }
+    };
+
+    const res = await fetch(`${SB_URL}/rest/v1/reports`, {
+      method: "POST",
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      statusEl.innerHTML = `<div style="color:var(--accent);font-weight:600">✓ Ticket submitted successfully!</div>`;
+      $("ticket-form").reset();
+      fetchReports();
+      setTimeout(() => { closeTicketModal(); statusEl.innerHTML = ""; }, 2000);
+    } else {
+      const err = await res.json().catch(() => ({}));
+      statusEl.innerHTML = `<div style="color:#f85149">Submission failed: ${err.message || res.statusText}</div>`;
+    }
+  } catch (err) {
+    statusEl.innerHTML = `<div style="color:#f85149">Error: ${err.message}</div>`;
+  } finally {
+    submitBtn.disabled = false;
+  }
+};
+
+fetchReports();
+</script></body></html>
