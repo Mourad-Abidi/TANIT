@@ -79,14 +79,25 @@ jobs:
             os: ubuntu-latest
             script: packaging/linux/package.sh
             arch: x86_64
+            formats: "appimage deb rpm tar flatpak snap pkg"
           - name: Linux ARM64
             os: ubuntu-latest
             script: packaging/linux/package.sh
             arch: aarch64
+            formats: "appimage deb rpm tar flatpak snap"
+          - name: Linux ARMv7
+            os: ubuntu-latest
+            script: packaging/linux/package.sh
+            arch: armv7
+            formats: "deb tar"
           - name: Windows x64
             os: windows-latest
             script: packaging/windows/package.ps1
             arch: x64
+          - name: Windows x86
+            os: windows-latest
+            script: packaging/windows/package.ps1
+            arch: x86
           - name: Windows ARM64
             os: windows-latest
             script: packaging/windows/package.ps1
@@ -135,7 +146,14 @@ jobs:
             libxkbcommon-dev libwayland-dev \
             libxkbcommon-x11-0 libasound2-dev \
             libudev-dev libgtk-3-dev libssl-dev \
-            desktop-file-utils appstream zsync file zip unzip
+            desktop-file-utils appstream zsync file zip unzip zstd
+
+      - name: Install Windows Tools (WiX & NSIS)
+        if: runner.os == 'Windows'
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2
+          choco install nsis -y --no-progress || true
 
       - name: Install Web Tools
         if: matrix.platform.arch == 'wasm32'
@@ -147,14 +165,15 @@ jobs:
         env:
           TANIT_VERSION: ${{ needs.prepare.outputs.version }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          FORMATS: ${{ matrix.platform.formats }}
         shell: bash
         run: |
           mkdir -p dist/release
           echo "Running packaging script: ${{ matrix.platform.script }}"
           if [[ "${{ matrix.platform.script }}" == *.ps1 ]]; then
-            pwsh -File "${{ matrix.platform.script }}"
+            pwsh -File "${{ matrix.platform.script }}" -Arch ${{ matrix.platform.arch }}
           else
-            bash "${{ matrix.platform.script }}" || true
+            CROSS_ARCH="${{ matrix.platform.arch }}" bash "${{ matrix.platform.script }}" || true
           fi
           ls -la dist/release || ls -la target/release || true
 
@@ -171,11 +190,14 @@ jobs:
             target/release/*.zip
             target/release/*.msi
             target/release/*.tar.gz
+            target/release/*.pkg
+            target/release/*.zst
           if-no-files-found: warn
 
   publish:
     name: Assemble & Publish Release
     needs: [prepare, build]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -203,28 +225,39 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Generate Build Status Report
+        shell: bash
+        run: |
+          echo "Generating build status and release report..."
+          cat << 'EOF' > release_report.md
+          ## TANIT Release ${{ needs.prepare.outputs.version }}
+
+          Classification: **${{ needs.prepare.outputs.status_label }}**
+
+          ### Artifacts Generated
+          EOF
+          cd release_assets
+          for f in *; do
+            echo "- $f ($(du -h "$f" | cut -f1))" >> ../release_report.md
+          done
+          cat ../release_report.md
+
       - name: Create & Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: TANIT Release ${{ needs.prepare.outputs.version }} (${{ needs.prepare.outputs.status_label }})
-          body: |
-            ## TANIT Release ${{ needs.prepare.outputs.version }}
-
-            Classification: **${{ needs.prepare.outputs.status_label }}**
-
-            > **NOTICE:**
-            > Experimental software; bugs, crashes, incomplete features and breaking changes may occur unless marked STABLE.
+          body_path: release_report.md
           files: |
             release_assets/*
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
-          draft: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.draft == 'true' || true }}
+          draft: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.draft == 'true' || false }}
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Update Latest Stable Pointer (Stable Releases Only)
-        if: needs.prepare.outputs.is_stable == 'true'
+        if: needs.prepare.outputs.is_stable == 'true' && success()
         shell: bash
         run: |
           echo "Stable release published successfully. Updating stable reference pointer."

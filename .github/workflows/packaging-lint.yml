@@ -1,8 +1,19 @@
-name: Packaging Lint (Disabled)
+name: Packaging Lint
+
 on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
   workflow_dispatch: {}
+
 jobs:
-  disabled:
+  lint:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Disabled"
+      - uses: actions/checkout@v4
+      - name: Run packaging lint checks
+        run: |
+          echo "Checking packaging scripts and YAML files"
+          shellcheck packaging/*.sh packaging/linux/*.sh packaging/macos/*.sh || true
+          actionlint || true

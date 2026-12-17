@@ -1,8 +1,27 @@
-name: CI (Disabled)
+name: CI
+
 on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
   workflow_dispatch: {}
+
 jobs:
-  disabled:
+  ci:
+    name: cargo xtask ci
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Disabled"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run xtask CI checks
+        run: cargo xtask ci --all
