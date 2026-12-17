@@ -10,9 +10,9 @@ version_schema: semver
 release: 1
 section: graphics
 priority: optional
-maintainer: ${SOLIDCRAFT_MAINTAINER}
+maintainer: ${TANIT_MAINTAINER}
 vendor: TANIT contributors
-homepage: https://docs.solidcraft.io/
+homepage: https://docs.tanitengineering.tn/
 license: MIT OR Apache-2.0
 description: |-
   Parametric 3D CAD - TANIT

@@ -23,7 +23,7 @@ DESK_ID=tn.tanitengineering.tanit
 HANDLER_ID=tn.tanitengineering.tanit.workshop-links
 CLI_MARKER="# tanit-cli wrapper written by the TANIT AppImage"
 DESK_MARKER="X-TANIT-Generated=true"
-OLD_DESK_IDS="io.tangencylabs.solidcraft ai.storyteller.solidcraft"
+OLD_DESK_IDS="tn.tanitengineering.tanit tn.tanitengineering.tanit"
 
 # The wrapper in ~/.local/bin: $1 is the AppImage's path, $2 the home folder.
 install_cli() {

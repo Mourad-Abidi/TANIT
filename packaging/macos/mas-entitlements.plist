@@ -20,11 +20,11 @@
 	     the navigation bridge on loopback. -->
 	<key>com.apple.security.network.client</key>
 	<true/>
-	<!-- The control channel and MCP on 127.0.0.1 (apps/solidcraft/src/control_server.rs) that AI
+	<!-- The control channel and MCP on 127.0.0.1 (apps/tanit/src/control_server.rs) that AI
 	     assistants drive the app through. Loopback only. -->
 	<key>com.apple.security.network.server</key>
 	<true/>
-	<!-- 3D mice read through HID (apps/solidcraft/src/space_mouse.rs). -->
+	<!-- 3D mice read through HID (apps/tanit/src/space_mouse.rs). -->
 	<key>com.apple.security.device.usb</key>
 	<true/>
 </dict>
