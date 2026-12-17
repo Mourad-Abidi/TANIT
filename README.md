@@ -40,7 +40,7 @@
   <a href="https://github.com/Tanit-Engineering/TANIT/releases"><img src="https://img.shields.io/github/v/release/Tanit-Engineering/TANIT?style=flat" alt="Latest release" /></a>
   <a href="https://img.shields.io/github/downloads/Tanit-Engineering/TANIT/total?label=downloads"><img src="https://img.shields.io/github/downloads/Tanit-Engineering/TANIT/total?label=downloads" alt="Total downloads" /></a>
   <a href="https://github.com/Tanit-Engineering/TANIT/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-see%20repository%20licenses-blue" alt="Licence" /></a>
-  <a href="https://github.com/Tanit-Engineering/TANIT"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
+  <a href="https://discord.com/invite/SftzqYE4c"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
   <a href="https://github.com/Tanit-Engineering/TANIT"><img src="https://img.shields.io/badge/Listed%20on-Remade-lightgrey" alt="Listed on Remade" /></a>
   <a href="https://github.com/Tanit-Engineering/TANIT/stargazers"><img src="https://img.shields.io/github/stars/Tanit-Engineering/TANIT?style=flat" alt="Stars" /></a>
 </p>
@@ -178,11 +178,11 @@ These are architectural goals, not claims that all cross-module workflows are al
 
 ### TANIT — Main Application
 
-![TANIT main application](docs/screenshots/timeline-2d-view-modeling-full.png)
+![TANIT main application](docs/screenshots/Screenshot_Sketch.png)
 
 ### CAD — Mechanical Design
 
-![TANIT CAD workspace](docs/screenshots/timeline-2d-view-assembly-full.png)
+![TANIT CAD workspace](docs/screenshots/Screenshot_Model.png)
 
 <!-- SIM, PCB, CAM, DATA and VC screenshots can be added when those modules are implemented. -->
 
