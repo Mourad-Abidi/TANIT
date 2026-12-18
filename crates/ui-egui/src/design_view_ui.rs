@@ -49,29 +49,7 @@ pub(crate) fn move_to_window_menu() -> Item {
 }
 
 pub(crate) fn tab_menu_item(id: &str, label: &str, key: &str, icon: &str) -> Item {
-    let mut item = Item::action(id, label, icon).key(&crate::ui_kit::chord_label(key));
-    if !icon.is_empty()
-        && solidcraft_look::icons::SET.resolve(icon).placeholder
-        && matches!(
-            icon,
-            "tiles" | "duplicate" | "reopen" | "rename" | "close" | "model" | "sheet" | "render" | "animation" | "window_here" | "window_other"
-        )
-    {
-        let icon_name = icon.to_string();
-        let label_str = label.to_string();
-        item.icon = ui_kit::ItemIcon::paint_named(icon, move |p, r, opacity| {
-            let dark = solidcraft_theme::is_dark();
-            let ink = if matches!(icon_name.as_str(), "model" | "sheet" | "render" | "animation") {
-                crate::workspace::view_icon_colour(&label_str, dark)
-            } else {
-                solidcraft_theme::Tokens::get().form_ink
-            };
-            let mut p = p.clone();
-            p.multiply_opacity(opacity);
-            crate::app_bar::paint_view_glyph(&p, r, &icon_name, ink);
-        });
-    }
-    item
+    Item::action(id, label, icon).key(&crate::ui_kit::chord_label(key))
 }
 
 pub(crate) fn tab_menu_rules(mut item: Item, rules: &[&str]) -> Item {
@@ -148,16 +126,10 @@ pub(crate) fn view_menu_rows(app: &SolveApp, window_rows: &[Item]) -> Vec<Item> 
 }
 
 /// The plus menu retains the original view glyphs and their theme-derived colours.
-pub fn plus_menu(app: Option<&SolveApp>, dark: bool) -> Vec<Item> {
+pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
     let active_kind = app.map_or(ViewKind::Model, |a| a.docs.views.active().kind);
     let kind = |id, label: &'static str, icon: &'static str, view_kind: ViewKind| {
         let mut item = tab_menu_item(id, label, "", icon);
-        let ink = crate::workspace::view_icon_colour(label, dark);
-        item.icon = ui_kit::ItemIcon::paint_named(icon, move |p, r, opacity| {
-            let mut p = p.clone();
-            p.multiply_opacity(opacity);
-            crate::app_bar::paint_view_glyph(&p, r, icon, ink);
-        });
         let active = active_kind == view_kind;
         item.checked = Some(active);
         item.trailing_icons = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];

@@ -2346,16 +2346,6 @@ pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
         crate::icons::paint_ink(p, r, icon, ink);
         return;
     }
-    let ink = match icon {
-        "cad" => egui::Color32::from_rgb(74, 222, 128),
-        "drawing" | "sheet" => egui::Color32::from_rgb(250, 204, 21),
-        "sim" => egui::Color32::from_rgb(167, 139, 250),
-        "pcb" => egui::Color32::from_rgb(56, 189, 248),
-        "cam" => egui::Color32::from_rgb(251, 191, 36),
-        "data" => egui::Color32::from_rgb(52, 211, 153),
-        "vc" => egui::Color32::from_rgb(251, 113, 133),
-        _ => ink,
-    };
     let s = r.width() / 24.0;
     let stroke = Stroke::new(if matches!(icon, "cad" | "sim" | "pcb" | "cam" | "data" | "vc") { 1.75 } else { 2.0 } * s, ink);
     let at = |(x, y): (f32, f32)| r.min + vec2(x * s, y * s);

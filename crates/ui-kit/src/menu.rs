@@ -675,15 +675,13 @@ impl<'a> MenuItem<'a> {
         let hot = enabled && (self.highlighted || (!self.suppress_pointer_hot && (response.hovered() || response.has_focus())));
         let ink = if self.danger {
             t.form_error
-        } else if hot {
-            t.form_primary
         } else {
             t.form_ink
         };
         let dim = if self.danger {
             t.form_error
         } else if hot {
-            t.form_primary
+            t.form_ink
         } else {
             t.form_dim
         };
@@ -692,10 +690,13 @@ impl<'a> MenuItem<'a> {
         if !enabled {
             painter.multiply_opacity(0.4);
         }
-        if self.checked == Some(true) && self.id.starts_with("plus.") {
-            painter.rect_filled(r, t.control_radius, Color32::from_rgba_premultiplied(34, 197, 94, 35));
-        } else if hot {
-            painter.rect_filled(r, t.control_radius, t.accent_soft);
+        if hot {
+            let hover_bg = if solidcraft_theme::is_dark() {
+                Color32::from_rgba_unmultiplied(255, 255, 255, 15)
+            } else {
+                Color32::from_rgba_unmultiplied(0, 0, 0, 10)
+            };
+            painter.rect_filled(r, t.control_radius, hover_bg);
         }
         let indent = t.space_16 * self.indent.min(16) as f32;
         let icon = Rect::from_center_size(pos2(r.left() + indent + t.control_height / 2.0, r.center().y), vec2(t.space_16, t.space_16));
@@ -715,7 +716,10 @@ impl<'a> MenuItem<'a> {
                 Icon::Kit(name @ ("window_here" | "window_other")) => icons::paint_ink(&painter, icon, name, t.text_dim),
                 Icon::Kit(name) if self.danger => icons::paint_danger(&painter, icon, name, 1.0),
                 Icon::Kit(name) if self.accent.is_some() => icons::paint_accented(&painter, icon, name, self.accent, 1.0),
-                Icon::Kit(name) if hot => icons::paint_ink(&painter, icon, name, dim),
+                Icon::Kit(name) if matches!(name, "model" | "sheet" | "drawing" | "render" | "animation" | "cad" | "sim" | "pcb" | "cam" | "data" | "vc" | "tiles" | "duplicate" | "reopen" | "rename" | "close") => {
+                    super::app_bar::paint_view_glyph(&painter, icon, name, dim);
+                }
+                Icon::Kit(name) => icons::paint_ink(&painter, icon, name, dim),
                 plain => plain.paint_plain(&painter, icon, 1.0),
             }
         }
@@ -743,7 +747,7 @@ impl<'a> MenuItem<'a> {
         }
         for icon_name in self.trailing_icons.iter().rev() {
             let icon_rect = Rect::from_center_size(pos2(right - t.space_8 - t.space_16 / 2.0, r.center().y), vec2(t.space_16, t.space_16));
-            let col = if icon_name == "greencheck" { Color32::from_rgb(34, 197, 94) } else { dim };
+            let col = if icon_name == "greencheck" { Color32::from_rgb(46, 160, 67) } else { dim };
             icons::paint_ink(&painter, icon_rect, icon_name, col);
             right -= t.space_16 + t.space_8;
         }
