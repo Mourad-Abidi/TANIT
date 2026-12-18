@@ -65,6 +65,32 @@ pub fn col_to_name(mut col: u32) -> String {
     name
 }
 
+/// Return a mutable reference to the active DATA document's workbook (or fall back to the
+/// CAD document's embedded spreadsheet when no DATA project document is active).
+fn active_workbook_mut(app: &mut SolveApp) -> &mut gridcraft_model::Workbook {
+    let active_is_data = app
+        .project
+        .active_document()
+        .is_some_and(|d| d.environment == solidcraft_engine::doc::project_model::EnvironmentKind::Data);
+    if active_is_data
+        && let Some(doc) = app.project.active_document_mut()
+        && let Some(wb) = doc.workbook_mut()
+    {
+        return wb;
+    }
+    Arc::make_mut(&mut app.session.doc).ensure_spreadsheet()
+}
+
+fn active_workbook(app: &SolveApp) -> Option<&gridcraft_model::Workbook> {
+    if let Some(doc) = app.project.active_document()
+        && doc.environment == solidcraft_engine::doc::project_model::EnvironmentKind::Data
+        && let Some(wb) = doc.workbook()
+    {
+        return Some(wb.as_ref());
+    }
+    app.session.doc.spreadsheet.as_deref()
+}
+
 pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     if app.docs.views.active().kind != ViewKind::Data {
         return;
@@ -82,8 +108,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         state.params_synced = true;
     }
 
-    let doc = Arc::make_mut(&mut app.session.doc);
-    let wb = doc.ensure_spreadsheet();
+    let wb = active_workbook_mut(app);
 
     if wb.sheets.is_empty() {
         wb.sheets.push(Arc::new(Sheet::new("Sheet1")));
@@ -140,8 +165,7 @@ fn sync_cad_parameters_to_sheet(app: &mut SolveApp) {
     let (values_map, _) = app.session.doc.param_values();
     let params_clone = app.session.doc.params.clone();
 
-    let doc = Arc::make_mut(&mut app.session.doc);
-    let wb = doc.ensure_spreadsheet();
+    let wb = active_workbook_mut(app);
     if wb.sheets.is_empty() {
         wb.sheets.push(Arc::new(Sheet::new("Sheet1")));
     }
@@ -169,8 +193,7 @@ fn sync_cad_parameters_to_sheet(app: &mut SolveApp) {
 }
 
 fn recalculate_and_sync(app: &mut SolveApp, cell: CellRef) {
-    let doc = Arc::make_mut(&mut app.session.doc);
-    let wb = doc.ensure_spreadsheet();
+    let wb = active_workbook_mut(app);
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
 
     let (text, is_param_row) = {
@@ -193,18 +216,25 @@ fn recalculate_and_sync(app: &mut SolveApp, cell: CellRef) {
         sheet.set_value(cell, val);
     }
 
-    if let Some(p_name) = is_param_row {
-        if !p_name.is_empty() {
-            let unit_str = match wb.sheets[idx].value(CellRef::new(cell.row, 3)) {
-                Value::Text(u) => Some(u.to_string()),
-                _ => None,
-            };
-            let comment_str = match wb.sheets[idx].value(CellRef::new(cell.row, 4)) {
-                Value::Text(c) => Some(c.to_string()),
-                _ => None,
-            };
-            let _ = doc.set_param(&p_name, &text, unit_str.as_deref(), comment_str.as_deref());
-        }
+    let param_update = if let Some(p_name) = is_param_row
+        && !p_name.is_empty()
+    {
+        let unit_str = match wb.sheets[idx].value(CellRef::new(cell.row, 3)) {
+            Value::Text(u) => Some(u.to_string()),
+            _ => None,
+        };
+        let comment_str = match wb.sheets[idx].value(CellRef::new(cell.row, 4)) {
+            Value::Text(c) => Some(c.to_string()),
+            _ => None,
+        };
+        Some((p_name, text, unit_str, comment_str))
+    } else {
+        None
+    };
+
+    if let Some((p_name, text, unit_str, comment_str)) = param_update {
+        let doc = Arc::make_mut(&mut app.session.doc);
+        let _ = doc.set_param(&p_name, &text, unit_str.as_deref(), comment_str.as_deref());
     }
 
     let rev = app.session.revision;
@@ -760,8 +790,7 @@ fn ribbon_sep(ui: &mut egui::Ui, tk: &Tokens) {
 }
 
 fn set_cell_text(app: &mut SolveApp, cell_ref: CellRef, text: &str) {
-    let doc = Arc::make_mut(&mut app.session.doc);
-    let wb = doc.ensure_spreadsheet();
+    let wb = active_workbook_mut(app);
     let idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = Arc::make_mut(&mut wb.sheets[idx]);
     let parsed = gridcraft_core::parse::parse_input(text, wb.date_system);
@@ -827,8 +856,8 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
     let header_h = 24.0;
 
     let default_wb;
-    let wb = match &app.session.doc.spreadsheet {
-        Some(wb) => wb.as_ref(),
+    let wb = match active_workbook(app) {
+        Some(wb) => wb,
         None => {
             default_wb = gridcraft_model::Workbook::default();
             &default_wb
@@ -985,8 +1014,7 @@ fn render_sheet_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, sheet_nam
         let btn = ui.add(egui::Button::new(egui::RichText::new(sheet_name).strong().color(tk.accent)).frame(false));
         if btn.clicked() {}
 
-        let doc = Arc::make_mut(&mut app.session.doc);
-        let wb = doc.ensure_spreadsheet();
+        let wb = active_workbook_mut(app);
         for (idx, sh) in wb.sheets.iter().enumerate() {
             let is_active = wb.active_sheet.get() == idx;
             let tab_text = sh.name.clone();
@@ -997,8 +1025,7 @@ fn render_sheet_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, sheet_nam
         }
 
         if ui.button("+").on_hover_text("Add sheet").clicked() {
-            let doc = Arc::make_mut(&mut app.session.doc);
-            let wb = doc.ensure_spreadsheet();
+            let wb = active_workbook_mut(app);
             let new_num = wb.sheets.len() + 1;
             wb.sheets.push(Arc::new(Sheet::new(format!("Sheet{new_num}"))));
         }

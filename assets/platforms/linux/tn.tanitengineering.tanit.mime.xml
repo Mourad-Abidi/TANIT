@@ -6,7 +6,8 @@
     <comment xml:lang="ru">Дизайн TANIT</comment>
     <icon name="tn.tanitengineering.tanit"/>
     <sub-class-of type="application/json"/>
-    <glob pattern="*.tanit" weight="80"/>
+    <glob pattern="*.tn" weight="80"/>
+    <glob pattern="*.tanit" weight="70"/>
     <glob pattern="*.sc" weight="60"/>
     <glob pattern="*.solidcraft"/>
   </mime-type>

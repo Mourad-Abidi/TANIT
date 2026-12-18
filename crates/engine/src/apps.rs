@@ -14,7 +14,7 @@ use crate::slicers;
 
 /// The formats a target can take, in the order they are offered: `sc` is the SolidCraft design
 /// file, the rest are what `file.send_to_slicer` writes, and STEP.
-pub const FORMATS: &[&str] = &["3mf", "3mf-tagged", "step", "stl", "sc"];
+pub const FORMATS: &[&str] = &["3mf", "3mf-tagged", "step", "stl", "tn", "sc"];
 
 /// The message of a browser build, which can't start a program.
 pub const WEB_REFUSAL: &str = "Send to App needs the desktop app: a browser can't start a program (download the file instead)";

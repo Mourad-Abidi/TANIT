@@ -354,26 +354,34 @@ pub(crate) fn source_commit_set() -> Option<&'static str> {
     SOURCE_COMMIT.get().copied()
 }
 
-/// Design file extension: new designs, autosaves and recovery files are written as `.sc`.
-pub const DESIGN_EXT: &str = "sc";
+/// Design file extension: new designs, autosaves and recovery files are written as `.tn`.
+pub const DESIGN_EXT: &str = "tn";
 /// A design saved as a part: the same design file as [`DESIGN_EXT`], byte for byte. The extension
-/// is only a label and a starting template: a `.scprt` may hold anything a `.sc` holds, and renaming
-/// one to `.sc` (or `.scasm`) loses nothing. Short and plain for the browsers' file pickers.
+/// is only a label and a starting template: a `.scprt` may hold anything a `.tn` holds, and renaming
+/// one to `.tn` (or `.scasm`) loses nothing. Short and plain for the browsers' file pickers.
 pub const PART_EXT: &str = "scprt";
 /// A design saved as an assembly: the same design file as [`DESIGN_EXT`], as [`PART_EXT`] is.
 pub const ASSEMBLY_EXT: &str = "scasm";
 /// The design extensions of earlier releases, newest first. Compatibility shim
-/// (docs/compatibility.md): such files still open everywhere a design opens, and Save keeps
-/// writing an opened file under its own name; new designs are saved as [`DESIGN_EXT`].
-pub const LEGACY_DESIGN_EXTS: [&str; 1] = ["solidcraft"];
+/// (docs/compatibility.md): such files still open everywhere a design opens; new designs are saved
+/// as [`DESIGN_EXT`].
+pub const LEGACY_DESIGN_EXTS: [&str; 2] = ["sc", "solidcraft"];
 /// The extensions a design is saved as today, the default first: what Save As offers.
 pub const SAVED_DESIGN_EXTS: [&str; 3] = [DESIGN_EXT, PART_EXT, ASSEMBLY_EXT];
 /// Every extension a design file may have, current first.
-pub const DESIGN_EXTS: [&str; 4] = [DESIGN_EXT, PART_EXT, ASSEMBLY_EXT, LEGACY_DESIGN_EXTS[0]];
+pub const DESIGN_EXTS: [&str; 5] = [DESIGN_EXT, PART_EXT, ASSEMBLY_EXT, LEGACY_DESIGN_EXTS[0], LEGACY_DESIGN_EXTS[1]];
 
-/// Is this extension (without the dot) one a design file may have (`sc` or a legacy one), any case?
+/// Is this extension (without the dot) one a design file may have (`tn` or a legacy one), any case?
 pub fn is_design_ext(ext: &str) -> bool {
     DESIGN_EXTS.iter().any(|x| ext.eq_ignore_ascii_case(x))
+}
+
+/// Is this a legacy `.sc` design file path (case-insensitive)?
+pub fn is_legacy_sc_path(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("sc"))
 }
 
 /// Is this a design file name (`.sc`, a legacy extension, or plain `.json`), any case?
@@ -3690,11 +3698,20 @@ mod tests {
         // Compatibility shim: the legacy design extensions are still designs.
         assert!(Format::from_name("old.solvecraft").is_err(), "the pre-rename extension is no longer a name we know; its files open by content");
         assert_eq!(Format::from_name("older.solidcraft").unwrap(), Format::Design);
-        assert_eq!(Format::from_name("new.sc").unwrap(), Format::Design);
-        assert_eq!(Format::from_name("NEW.SC").unwrap(), Format::Design);
-        assert!(!is_design_path("/d/old.SOLVECRAFT") && is_design_path("older.solidcraft") && is_design_path("new.sc") && !is_design_path("a.step"));
-        assert_eq!(DESIGN_EXT, "sc");
-        assert_eq!(DESIGN_EXTS, ["sc", "scprt", "scasm", "solidcraft"], "the extensions saved today first, then every older one");
+        assert_eq!(Format::from_name("legacy.sc").unwrap(), Format::Design);
+        assert_eq!(Format::from_name("LEGACY.SC").unwrap(), Format::Design);
+        assert_eq!(Format::from_name("new.tn").unwrap(), Format::Design);
+        assert_eq!(Format::from_name("NEW.TN").unwrap(), Format::Design);
+        assert!(
+            !is_design_path("/d/old.SOLVECRAFT")
+                && is_design_path("older.solidcraft")
+                && is_design_path("legacy.sc")
+                && is_design_path("new.tn")
+                && !is_design_path("a.step")
+        );
+        assert!(is_legacy_sc_path("legacy.sc") && is_legacy_sc_path("LEGACY.SC") && !is_legacy_sc_path("new.tn"));
+        assert_eq!(DESIGN_EXT, "tn");
+        assert_eq!(DESIGN_EXTS, ["tn", "scprt", "scasm", "sc", "solidcraft"], "the extensions saved today first, then every older one");
         // A part and an assembly file are design files under another name.
         for name in ["bracket.scprt", "FRAME.SCASM"] {
             assert!(is_design_path(name) && is_design_container_path(std::path::Path::new(name)), "{name}");

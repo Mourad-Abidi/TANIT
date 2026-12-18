@@ -1608,7 +1608,7 @@ fn insert_step(s: &mut Session, p: &Value) -> Result<Value> {
         let design = std::path::Path::new(path)
             .extension()
             .and_then(|e| e.to_str())
-            .is_some_and(|e| ["sc", "solidcraft", "json"].iter().any(|d| e.eq_ignore_ascii_case(d)));
+            .is_some_and(|e| ["tn", "sc", "solidcraft", "json"].iter().any(|d| e.eq_ignore_ascii_case(d)));
         let message = "only STEP, IGES, FreeCAD and Rhino files (.step, .stp, .igs, .iges, .fcstd, .3dm) can be inserted";
         return Err(bad(
             cmd,

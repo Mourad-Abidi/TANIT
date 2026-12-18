@@ -172,6 +172,17 @@ pub enum Target {
         folder: String,
         scope: String,
     },
+    /// Root `Project` node in multi-document / multi-environment tree mode.
+    ProjectRoot,
+    /// An engineering environment node (`CAD`, `DATA`, `PCB`, `SIM`, `CAM`, `Fieldcraft`).
+    ProjectEnvironment {
+        kind: String,
+    },
+    /// A document node inside an engineering environment.
+    ProjectDocument {
+        doc_id: String,
+        env: String,
+    },
     /// The quick menu at the cursor: the commands that take the selection (#5501).
     Quick,
     /// The Parts Library header's Sort by button: the card orders (#23334).
@@ -810,6 +821,31 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
         Target::SavedSection { name } => crate::browser::saved_section_items(app, name),
         Target::FrameTubes => crate::dialogs_frame::menu_items(app),
         Target::LoftOutline => crate::loft_handles::menu_items(app),
+        Target::ProjectRoot => vec![
+            act("proj.new_cad", "New Part (CAD)", "cad"),
+            act("proj.new_data", "New Spreadsheet (DATA)", "data"),
+            act("proj.new_pcb", "New PCB", "pcb"),
+            act("proj.new_sim", "New Simulation", "sim"),
+            act("proj.new_cam", "New CAM", "cam"),
+            act("proj.new_fieldcraft", "New Fieldcraft", "environment_map"),
+        ],
+        Target::ProjectEnvironment { kind } => {
+            let env = solidcraft_engine::doc::project_model::EnvironmentKind::from_key(kind);
+            let label = env.map_or_else(|| "New Document".to_string(), |e| format!("New {} Document", e.label()));
+            let icon = env.map_or("folder", |e| e.icon());
+            vec![act("proj.env.new_doc", &label, icon).with(json!({"env": kind}))]
+        }
+        Target::ProjectDocument { doc_id, env } => {
+            let mut v = vec![act("proj.doc.activate", "Activate", "perspective").with(json!({"doc_id": doc_id}))];
+            if env == "data" {
+                v.push(act("proj.data.add_sheet", "Add Sheet", "data").with(json!({"doc_id": doc_id})));
+            }
+            if env != "cad" {
+                v.push(act("proj.doc.duplicate", "Duplicate", "duplicate").with(json!({"doc_id": doc_id})));
+            }
+            v.push(act("proj.doc.delete", "Delete", "delete").with(json!({"doc_id": doc_id})));
+            v
+        }
         Target::Joint { id } => joint_items(app, *id),
         Target::Link { index } => link_items(app, *index),
         Target::ToolbarCommand { id } => crate::toolbar_custom::command_items(app, id),
@@ -3750,6 +3786,9 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::SavedSection { name } => doc.saved_sections.iter().any(|s| s.name == *name),
         Target::FrameTubes => matches!(app.dialog.as_ref().map(|d| &d.kind), Some(crate::dialogs::Kind::Frame(m)) if !m.picked_tubes.is_empty()),
         Target::LoftOutline => crate::loft_handles::menu_valid(app),
+        Target::ProjectRoot => true,
+        Target::ProjectEnvironment { kind } => solidcraft_engine::doc::project_model::EnvironmentKind::from_key(kind).is_some(),
+        Target::ProjectDocument { doc_id, .. } => app.project.document(doc_id).is_some(),
     };
     if found {
         return Ok(());

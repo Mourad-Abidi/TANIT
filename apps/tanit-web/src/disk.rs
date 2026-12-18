@@ -835,6 +835,7 @@ mod tests {
     #[test]
     fn only_design_opens_use_the_disk_dialog() {
         assert!(opens_design(&[]));
+        assert!(opens_design(&["tn"]));
         assert!(opens_design(&["sc"]));
         assert!(opens_design(&["solidcraft"]));
         assert!(!opens_design(&["step", "stp"]));
@@ -897,9 +898,10 @@ mod tests {
 
     #[test]
     fn the_save_dialog_offers_the_type_of_the_name() {
+        assert_eq!(save_type("Plate.tn").2, ".tn");
         assert_eq!(save_type("Plate.sc").2, ".sc");
         assert_eq!(save_type("Plate.JSON").2, ".json");
-        assert_eq!(save_type("Plate").2, ".sc");
+        assert_eq!(save_type("Plate").2, ".tn");
         // A design opened under an older extension keeps it.
         assert_eq!(save_type("Plate.solidcraft").2, ".solidcraft");
         // A linked design file keeps its extension and says what it holds.

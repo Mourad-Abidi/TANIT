@@ -147,18 +147,31 @@ pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
             cad.checked = Some(active_kind == ViewKind::Model);
             cad
         },
-        kind("plus.sim", "SIM", "sim", ViewKind::Model),
-        kind("plus.pcb", "PCB", "pcb", ViewKind::Model),
+        {
+            let mut sim = kind("plus.sim", "SIM", "sim", ViewKind::Model);
+            sim.checked = Some(false);
+            sim
+        },
+        {
+            let mut pcb = kind("plus.pcb", "PCB", "pcb", ViewKind::Model);
+            pcb.checked = Some(false);
+            pcb
+        },
         Item::sep(),
         {
             let mut cam = kind("plus.cam", "CAM", "cam", ViewKind::Model);
-            cam.enabled = false;
+            cam.checked = Some(false);
             cam
         },
         {
             let mut data = kind("plus.data", "DATA", "data", ViewKind::Data);
             data.enabled = true;
             data
+        },
+        {
+            let mut fc = kind("plus.fieldcraft", "Fieldcraft", "environment_map", ViewKind::Model);
+            fc.checked = Some(false);
+            fc
         },
         {
             let mut vc = kind("plus.vc", "VC", "vc", ViewKind::Model);
@@ -422,17 +435,30 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     }
     match id {
         "plus.cad" => {
+            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Cad, None);
+            return true;
+        }
+        "plus.data" => {
+            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Data, None);
             return true;
         }
         "plus.sim" => {
-            app.set_status("SIM is not implemented, but it will soon...", false);
+            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Sim, None);
             return true;
         }
         "plus.pcb" => {
-            app.set_status("PCB is not implemented, but it will soon...", false);
+            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Pcb, None);
             return true;
         }
-        "plus.cam" | "plus.vc" => {
+        "plus.cam" => {
+            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Cam, None);
+            return true;
+        }
+        "plus.fieldcraft" => {
+            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Fieldcraft, None);
+            return true;
+        }
+        "plus.vc" => {
             return true;
         }
         _ => {}

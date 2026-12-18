@@ -15,11 +15,11 @@ copy. What stays is what an existing design or install still needs:
 a file under the old name opens by contents, this file, and changelog / release notes. When you
 add or remove a shim, update this file in the same PR.
 
-## 1. `.solidcraft` design files
+## 1. `.sc` and `.solidcraft` design files
 
-New designs are saved as `.sc`. Files saved before that as `.solidcraft` still open everywhere.
-One constant names the extension new designs get, `DESIGN_EXT` (`sc`), and one list names every
-extension a design may have, `DESIGN_EXTS` (`sc`, then `LEGACY_DESIGN_EXTS`: `solidcraft`); code
+New designs are saved as `.tn`. Files saved before that as `.sc` or `.solidcraft` still open everywhere.
+One constant names the extension new designs get, `DESIGN_EXT` (`tn`), and one list names every
+extension a design may have, `DESIGN_EXTS` (`tn`, `scprt`, `scasm`, then `LEGACY_DESIGN_EXTS`: `sc`, `solidcraft`); code
 uses those, never its own string.
 
 | Path in | Where |

@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 use solidcraft_engine::doc::FeatureKind;
 
 pub(crate) fn run(app: &mut SolveApp, item: &Item, p: &Value, bodies: &[String], at: Pos2) -> bool {
+    if crate::project_tree::handle_context_action(app, &item.id, p) {
+        return true;
+    }
     match item.id.as_str() {
         "component.update_links" => {
             if let Some(component) = id_of(p, "component") {

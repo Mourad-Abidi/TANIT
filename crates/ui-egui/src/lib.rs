@@ -378,6 +378,7 @@ mod primitive_placement;
 #[cfg(test)]
 mod primitive_units_tests;
 mod print_face_ui;
+pub mod project_tree;
 pub(crate) mod quick_measure;
 #[cfg(test)]
 mod quick_measure_tests;
@@ -940,6 +941,7 @@ pub struct SolveApp {
     pub(crate) viewport_status_fixture: viewport_status_fixture::Fixture,
     pub(crate) forms_prototype: Box<forms_prototype::State>,
     pub data_workspace_state: Option<data_workspace::DataWorkspaceState>,
+    pub project: solidcraft_engine::doc::project_model::Project,
     #[cfg(target_arch = "wasm32")]
     pub(crate) browser_form_check: Option<std::rc::Rc<dyn forms_prototype::BrowserCheckHost>>,
     /// Compact browser embed: retain model panels and joint controls without application chrome.
@@ -1500,6 +1502,7 @@ impl SolveApp {
             viewport_status_fixture: Default::default(),
             forms_prototype: Default::default(),
             data_workspace_state: None,
+            project: solidcraft_engine::doc::project_model::Project::default(),
             #[cfg(target_arch = "wasm32")]
             browser_form_check: None,
             session,

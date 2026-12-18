@@ -6870,6 +6870,9 @@ pub struct Document {
     /// Optional embedded spreadsheet workbook (GridCraft DATA module integration).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spreadsheet: Option<std::sync::Arc<gridcraft_model::Workbook>>,
+    /// Optional multi-environment project hierarchy snapshot (`crate::project_model::Project`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<Box<crate::project_model::Project>>,
     /// Named texts the words of sketch texts can be built from ([`crate::text_params`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub text_params: Vec<crate::text_params::TextParam>,
@@ -7407,6 +7410,7 @@ impl Document {
             metadata: Default::default(),
             params: Vec::new(),
             spreadsheet: None,
+            project: None,
             text_params: Vec::new(),
             features: Vec::new(),
             marker: None,

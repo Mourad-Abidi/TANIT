@@ -179,6 +179,7 @@ function Assert-Machine([string] $Version) {
   Check (Test-Path "$MachineDir\tanit-cli.exe") 'all users: tanit-cli.exe'
   Check (Test-Path $MachineMenu) 'all users: Start menu shortcut in ProgramData'
   Check ((Get-Command-Value 'HKLM:\Software\Classes\tanit\shell\open\command') -like '*--open-url*') 'all users: tanit:// under HKLM\Software\Classes'
+  Check ((Get-Command-Value 'HKLM:\Software\Classes\.tn') -eq 'Tanit.Design') 'all users: .tn under HKLM\Software\Classes'
   Check ((Get-Command-Value 'HKLM:\Software\Classes\.sc') -eq 'Tanit.Design') 'all users: .sc under HKLM\Software\Classes'
   foreach ($type in @(@('.scprt', 'Tanit.Part', 'part'), @('.scasm', 'Tanit.Assembly', 'assembly'), @('.scdwg', 'Tanit.Drawing', 'drawing'), @('.scdwgt', 'Tanit.DrawingTemplate', 'drawing-template'))) {
     Check ((Get-Command-Value "HKLM:\Software\Classes\$($type[0])") -eq $type[1]) "all users: $($type[0]) under HKLM\Software\Classes"
@@ -201,6 +202,7 @@ function Assert-User([string] $Version) {
   Check (Test-Path "$UserDir\tanit-cli.exe") 'just for me: tanit-cli.exe'
   Check (Test-Path $UserMenu) "just for me: Start menu shortcut in the user's profile"
   Check ((Get-Command-Value 'HKCU:\Software\Classes\tanit\shell\open\command') -like '*--open-url*') 'just for me: tanit:// under HKCU\Software\Classes'
+  Check ((Get-Command-Value 'HKCU:\Software\Classes\.tn') -eq 'Tanit.Design') 'just for me: .tn under HKCU\Software\Classes'
   Check ((Get-Command-Value 'HKCU:\Software\Classes\.sc') -eq 'Tanit.Design') 'just for me: .sc under HKCU\Software\Classes'
   foreach ($type in @(@('.scprt', 'Tanit.Part', 'part'), @('.scasm', 'Tanit.Assembly', 'assembly'), @('.scdwg', 'Tanit.Drawing', 'drawing'), @('.scdwgt', 'Tanit.DrawingTemplate', 'drawing-template'))) {
     Check ((Get-Command-Value "HKCU:\Software\Classes\$($type[0])") -eq $type[1]) "just for me: $($type[0]) under HKCU\Software\Classes"
@@ -215,6 +217,7 @@ function Assert-User([string] $Version) {
 function Assert-NoUser {
   Check (-not (Test-Path "$UserDir\tanit.exe")) 'no per-user files'
   Check (-not (Test-Path 'HKCU:\Software\Classes\tanit')) 'no tanit:// under HKCU'
+  Check (-not (Test-Path 'HKCU:\Software\Classes\.tn')) 'no .tn under HKCU'
   Check (-not (Test-Path 'HKCU:\Software\Classes\.sc')) 'no .sc under HKCU'
   Check (-not (Test-Path 'HKCU:\Software\Classes\Tanit.Design')) 'no Tanit.Design under HKCU'
   Check (-not (Test-Path 'HKCU:\Software\Classes\.scprt')) 'no .scprt under HKCU'

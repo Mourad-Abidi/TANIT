@@ -142,7 +142,7 @@ fn write_in_folder(s: &mut Session, r: &Send<'_>) -> Result<Value> {
         Some(name) => name.to_string(),
         None => slicer_files::stem(&s.doc.name, s.path.as_deref(), s.uid, &bodies),
     };
-    if ext == "sc" {
+    if ext == "tn" || ext == "sc" {
         // A design copy an app may edit is never replaced by a later send: each is a new `-v<N>`.
         let (file, version) =
             slicer_files::write_private_version(&dir, &stem, ext, &bytes).map_err(|e| EngineError::Other(format!("{}: {e}", dir.display())))?;
@@ -173,9 +173,9 @@ fn export_for(s: &Session, r: &Send<'_>) -> Result<Exported> {
             Some(copy) => copy.dir.clone(),
             None => slicer_files::dir().ok_or_else(|| bad(r.cmd, "no per-user folder on this system"))?,
         };
-        let at = dir.join("design.sc");
+        let at = dir.join(format!("design.{}", solidcraft_io::DESIGN_EXT));
         let bytes = super::design_copy_bytes(s, r.cmd, &at.to_string_lossy())?;
-        return Ok(Exported { bytes, ext: "sc", fell_back: false, bodies: Vec::new(), laid: Default::default() });
+        return Ok(Exported { bytes, ext: solidcraft_io::DESIGN_EXT, fell_back: false, bodies: Vec::new(), laid: Default::default() });
     }
     if r.format == Format::Step {
         let mut bodies = r.bodies.clone();
@@ -207,7 +207,7 @@ fn send_app(s: &mut Session, r: &Send<'_>) -> Result<Value> {
     let app = apps::resolve(r.spec).ok_or_else(|| {
         bad(r.cmd, format!("no app `{}` (see file.apps; a program can be started only once the user has added it under Send to App)", r.spec))
     })?;
-    let format = if r.design { "sc" } else { format_name(r.format) };
+    let format = if r.design { solidcraft_io::DESIGN_EXT } else { format_name(r.format) };
     if !app.target.accepts(format) {
         return Err(bad(r.cmd, format!("{} does not take {format} (it takes {})", app.target.name, app.target.formats.join(", "))));
     }

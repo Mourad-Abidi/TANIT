@@ -927,6 +927,9 @@ pub fn switch(app: &mut SolveApp, i: usize) {
         crate::linked_source::update_changed(app);
     }
     crate::edit_in_place::attach(app);
+    crate::project_tree::sync_from_sessions(app);
+    let active_cad_id = app.session.document_id.clone();
+    app.project.activate_document(&active_cad_id);
     if std::mem::take(&mut app.docs.restore_views) {
         let view = app.docs.views.active().clone();
         apply_recalled_view(app, &view);
@@ -2705,14 +2708,18 @@ pub(crate) fn can_replace_blank_on_adopt(app: &SolveApp) -> bool {
 /// Show `session` (a design built or read elsewhere): in place of a blank active design,
 /// otherwise in a new tab. Whether it is shown (no tab left for it: the status says so).
 pub fn adopt(app: &mut SolveApp, session: Session) -> bool {
-    if can_replace_blank_on_adopt(app) {
+    let ok = if can_replace_blank_on_adopt(app) {
         take_in_active(app, session, true)
     } else if let Err(e) = open_tab(app, session) {
         app.set_status(e, true);
         false
     } else {
         true
+    };
+    if ok {
+        crate::project_tree::restore_project_after_load(app);
     }
+    ok
 }
 
 /// The design rebuilt from a [`Session::provisional`] one that the active tab shows takes its

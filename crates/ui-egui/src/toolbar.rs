@@ -1210,12 +1210,13 @@ pub fn save(app: &mut SolveApp) {
     if app.disk_prompt {
         return;
     }
-    if app.session.path.is_none() {
+    if app.session.path.is_none() || app.session.path.as_deref().is_some_and(solidcraft_engine::io::is_legacy_sc_path) {
         save_as(app);
     } else if app.session.read_only {
         app.set_status(tr!("document.read_only_save"), false);
         save_copy(app);
     } else {
+        crate::project_tree::prepare_project_for_save(app);
         crate::save_job::start(app, "file.save", provenance_params(app));
     }
 }
@@ -1234,6 +1235,7 @@ pub(crate) fn save_as(app: &mut SolveApp) {
         save_drawing_file_as(app, id, &file);
         return;
     }
+    crate::project_tree::prepare_project_for_save(app);
     save_as_with_extension(app, own_design_extension(app));
 }
 
@@ -4537,13 +4539,13 @@ mod header_report_tests {
         h.settle();
         assert_eq!(
             offered.borrow().last().map(|(n, e)| (n.as_str(), e.clone())),
-            Some(("Bracket.sc", ["sc", "scprt", "scasm", "json"].map(String::from).to_vec()))
+            Some(("Bracket.tn", ["tn", "scprt", "scasm", "json"].map(String::from).to_vec()))
         );
-        assert!(h.dir.join("Bracket.sc").is_file(), "a new design is saved as .sc");
+        assert!(h.dir.join("Bracket.tn").is_file(), "a new design is saved as .tn");
 
         // A design from an earlier release.
         let old = h.dir.join("Old.solidcraft");
-        std::fs::rename(h.dir.join("Bracket.sc"), &old).unwrap();
+        std::fs::rename(h.dir.join("Bracket.tn"), &old).unwrap();
         h.app.run("doc.open", json!({"path": old.to_string_lossy()})).unwrap();
         h.app.run("solid.box", json!({"length":1,"width":1,"height":1})).unwrap();
         let asked = offered.borrow().len();
@@ -4554,14 +4556,28 @@ mod header_report_tests {
         assert_eq!(h.app.session.path.as_deref(), Some(old.to_string_lossy().as_ref()));
         assert!(!h.app.session.is_dirty());
         assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(&old).unwrap()).unwrap().features.len(), 2);
-        assert!(!h.dir.join("Old.sc").exists() && !h.dir.join("Bracket.sc").exists(), "nothing renamed");
+        assert!(!h.dir.join("Old.tn").exists() && !h.dir.join("Bracket.tn").exists(), "nothing renamed");
 
         FileAction::SaveAs.run(&mut h.app);
         h.frames(3);
         h.settle();
         let name = offered.borrow().last().map(|(n, _)| n.clone()).unwrap();
-        assert!(name.ends_with(".sc"), "Save As offers .sc: {name}");
+        assert!(name.ends_with(".tn"), "Save As offers .tn: {name}");
         assert!(h.dir.join(&name).is_file() && old.is_file(), "Save As leaves the .solidcraft file as it was");
+
+        // Opening a legacy .sc file works normally, and Save defaults to .tn without overwriting .sc.
+        let legacy_sc = h.dir.join("LegacyPart.sc");
+        std::fs::copy(h.dir.join(&name), &legacy_sc).unwrap();
+        let sc_bytes_before = std::fs::read(&legacy_sc).unwrap();
+        h.app.run("doc.open", json!({"path": legacy_sc.to_string_lossy()})).unwrap();
+        h.app.run("solid.box", json!({"length":3,"width":3,"height":3})).unwrap();
+        FileAction::Save.run(&mut h.app);
+        h.frames(3);
+        h.settle();
+        let saved_tn_name = offered.borrow().last().map(|(n, _)| n.clone()).unwrap();
+        assert_eq!(saved_tn_name, "LegacyPart.tn");
+        assert!(h.dir.join("LegacyPart.tn").is_file(), "Save on .sc defaults to .tn");
+        assert_eq!(std::fs::read(&legacy_sc).unwrap(), sc_bytes_before, "original .sc file is not overwritten");
 
         // A part file's Save As keeps its type: the same design, saved as a part again.
         let part = h.dir.join("Part copy.scprt");

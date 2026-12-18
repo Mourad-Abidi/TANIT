@@ -2069,6 +2069,7 @@ fn rows_scrolling(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Actions, shr
             return;
         }
     }
+    crate::project_tree::sync_from_sessions(app);
     let mut cache = app.tree.cache.take().unwrap_or_default();
     cache.prepare(app);
     let top = ui.cursor().top();
@@ -2084,11 +2085,231 @@ fn rows_scrolling(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Actions, shr
             }
             crate::render_workspace::scene::output(app, rows);
         } else {
-            component_rows(app, rows, 0, 0, acts, &mut cache);
+            project_hierarchy_rows(app, rows, acts, &mut cache);
         }
     });
     crate::panel_runtime::report_content_extent(ui, top, output.content_height, true);
     app.tree.cache = Some(cache);
+}
+
+/// Render the dynamic project tree:
+/// - Empty or single CAD document -> native CAD tree directly at depth 0 (no Project/CAD wrapper).
+/// - Single non-CAD document -> that environment's native document tree directly at depth 0.
+/// - Multiple documents in one environment or multiple environments -> `Project -> Environment -> Documents`.
+fn project_hierarchy_rows(app: &mut SolveApp, rows: &mut Rows<'_>, acts: &mut Actions, cache: &mut cache::Cache) {
+    use solidcraft_engine::doc::project_model::{EnvironmentKind, TreePresentationMode};
+
+    match app.project.presentation_mode() {
+        TreePresentationMode::Empty | TreePresentationMode::SingleDocument { environment: EnvironmentKind::Cad, .. } => {
+            component_rows(app, rows, 0, 0, acts, cache);
+        }
+        TreePresentationMode::SingleDocument { .. } => {
+            let nodes = app.project.build_tree_nodes();
+            for node in &nodes {
+                project_node_rows(app, rows, node, 0, acts, cache);
+            }
+        }
+        TreePresentationMode::ProjectHierarchy => {
+            let nodes = app.project.build_tree_nodes();
+            for node in &nodes {
+                project_node_rows(app, rows, node, 0, acts, cache);
+            }
+        }
+    }
+}
+
+fn project_node_rows(
+    app: &mut SolveApp,
+    rows: &mut Rows<'_>,
+    node: &solidcraft_engine::doc::project_model::ProjectTreeNode,
+    depth: usize,
+    acts: &mut Actions,
+    cache: &mut cache::Cache,
+) {
+    use solidcraft_engine::doc::project_model::{EnvironmentKind, ProjectNodeKind};
+
+    let search_query = app.tree.search.text.trim().to_ascii_lowercase();
+    if !search_query.is_empty() && !project_node_matches_search(node, &search_query) {
+        return;
+    }
+
+    match &node.kind {
+        ProjectNodeKind::Document {
+            doc_id,
+            environment: EnvironmentKind::Cad,
+            ..
+        } if *doc_id == app.session.document_id => {
+            // Render the active CAD document's full native tree at `depth`.
+            component_rows(app, rows, 0, depth, acts, cache);
+            return;
+        }
+        ProjectNodeKind::Document {
+            doc_id,
+            environment: EnvironmentKind::Cad,
+            modified,
+            ..
+        } => {
+            // Render inactive CAD document with expand/collapse summary + click/double-click to activate.
+            let open = is_open(app, &node.key, false);
+            let count_str = if *modified { "*" } else { "" };
+            let r = node_row(
+                rows,
+                Spec { key: &node.key, ..Default::default() },
+                Row {
+                    depth,
+                    fold: Some(open),
+                    radio: Some(false),
+                    icon: "cad",
+                    label: &node.label,
+                    name: true,
+                    count: count_str,
+                    ..Default::default()
+                },
+            );
+            if r.fold {
+                toggle(app, &node.key, false);
+            }
+            if r.radio || r.double {
+                crate::project_tree::activate_document(app, doc_id);
+                return;
+            }
+            if let Some(at) = r.secondary {
+                acts.menu = Some((at, Target::ProjectDocument { doc_id: doc_id.clone(), env: "cad".into() }));
+            }
+            if open {
+                inactive_cad_summary_rows(app, rows, doc_id, depth + 1);
+            }
+            return;
+        }
+        _ => {}
+    }
+
+    let has_children = !node.children.is_empty();
+    let default_open = matches!(
+        node.kind,
+        ProjectNodeKind::ProjectRoot { .. } | ProjectNodeKind::Environment { .. } | ProjectNodeKind::Document { .. }
+    );
+    let open = has_children && is_open(app, &node.key, default_open);
+    let count_text = node.count.map(|c| c.to_string()).unwrap_or_default();
+    let (selected, radio, secondary_text) = match &node.kind {
+        ProjectNodeKind::Document { active, modified, .. } => (*active, Some(*active), if *modified { "*" } else { "" }),
+        ProjectNodeKind::Sheet { active, .. } => (*active, Some(*active), ""),
+        _ => (false, None, ""),
+    };
+
+    let r = node_row(
+        rows,
+        Spec { key: &node.key, ..Default::default() },
+        Row {
+            depth,
+            fold: has_children.then_some(open),
+            radio,
+            icon: node.icon,
+            label: &node.label,
+            name: matches!(node.kind, ProjectNodeKind::Document { .. } | ProjectNodeKind::Sheet { .. }),
+            selected,
+            secondary: secondary_text,
+            count: &count_text,
+            ..Default::default()
+        },
+    );
+
+    if r.fold {
+        toggle(app, &node.key, default_open);
+    }
+    if r.clicked || r.radio || r.double {
+        match &node.kind {
+            ProjectNodeKind::Document { doc_id, .. } => {
+                crate::project_tree::activate_document(app, doc_id);
+            }
+            ProjectNodeKind::Sheet { doc_id, sheet_index, .. } => {
+                crate::project_tree::activate_data_sheet(app, doc_id, *sheet_index);
+            }
+            _ => {}
+        }
+    }
+    if let Some(at) = r.secondary {
+        match &node.kind {
+            ProjectNodeKind::ProjectRoot { .. } => {
+                acts.menu = Some((at, Target::ProjectRoot));
+            }
+            ProjectNodeKind::Environment { kind, .. } => {
+                acts.menu = Some((at, Target::ProjectEnvironment { kind: kind.key().to_string() }));
+            }
+            ProjectNodeKind::Document { doc_id, environment, .. } => {
+                acts.menu = Some((
+                    at,
+                    Target::ProjectDocument {
+                        doc_id: doc_id.clone(),
+                        env: environment.key().to_string(),
+                    },
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    if open {
+        for child in &node.children {
+            project_node_rows(app, rows, child, depth + 1, acts, cache);
+        }
+    }
+}
+
+fn project_node_matches_search(node: &solidcraft_engine::doc::project_model::ProjectTreeNode, query: &str) -> bool {
+    if node.label.to_ascii_lowercase().contains(query) {
+        return true;
+    }
+    node.children.iter().any(|c| project_node_matches_search(c, query))
+}
+
+fn inactive_cad_summary_rows(app: &mut SolveApp, rows: &mut Rows<'_>, doc_id: &str, depth: usize) {
+    let summary = crate::documents::open_sessions(app)
+        .into_iter()
+        .find(|s| s.document_id == doc_id)
+        .map(|s| {
+            let sketches = s
+                .doc
+                .features
+                .iter()
+                .filter(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. }))
+                .count();
+            let features = s.doc.features.len().saturating_sub(sketches);
+            let bodies = s.model.state().bodies.len();
+            let drawings = s.doc.drawings.len();
+            let views = s.doc.named_views.len();
+            (drawings, views, bodies, sketches, features)
+        });
+    let Some((drawings, views, bodies, sketches, features)) = summary else {
+        return;
+    };
+    let folders = [
+        ("settings", "settings", "Document Settings".to_string(), String::new()),
+        ("drawing", "drawing", "Drawing".to_string(), if drawings > 0 { drawings.to_string() } else { String::new() }),
+        ("named_views", "folder", "Named Views".to_string(), if views > 0 { views.to_string() } else { String::new() }),
+        ("origin", "origin", "Origin".to_string(), String::new()),
+        ("bodies", "folder", "Bodies".to_string(), if bodies > 0 { bodies.to_string() } else { String::new() }),
+        ("sketches", "folder", "Sketches".to_string(), if sketches > 0 { sketches.to_string() } else { String::new() }),
+        ("features", "folder", "Features".to_string(), if features > 0 { features.to_string() } else { String::new() }),
+    ];
+    for (suffix, icon, label, count) in &folders {
+        let key = format!("proj:cad:{doc_id}:{suffix}");
+        let r = node_row(
+            rows,
+            Spec { key: &key, ..Default::default() },
+            Row {
+                depth,
+                icon,
+                label,
+                count,
+                ..Default::default()
+            },
+        );
+        if r.double {
+            crate::project_tree::activate_document(app, doc_id);
+            return;
+        }
+    }
 }
 
 /// Existing semantic rows, reusable by either presentation without a panel host.

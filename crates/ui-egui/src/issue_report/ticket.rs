@@ -215,7 +215,7 @@ fn design_name(app: &SolveApp) -> String {
         .path
         .as_deref()
         .and_then(|p| std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()))
-        .filter(|n| n.ends_with(".sc"))
+        .filter(|n| n.ends_with(".tn") || n.ends_with(".sc"))
         .unwrap_or_else(|| {
             let n: String =
                 app.session.doc.name.chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).take(80).collect();
@@ -348,7 +348,7 @@ fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
         let base = report.get("base").and_then(|b| b.get("file")).and_then(Value::as_str);
         let name = base
             .and_then(|f| f.rsplit(['/', '\\']).next())
-            .filter(|n| n.ends_with(".sc"))
+            .filter(|n| n.ends_with(".tn") || n.ends_with(".sc"))
             .map_or_else(|| "crashed-session.sc".to_string(), |n| super::limited(n, 120));
         return (Some((name, bytes)), Some("report.design_from_crash"), Some("the crashed session's design, from the crash report"));
     }

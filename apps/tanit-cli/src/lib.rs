@@ -766,7 +766,7 @@ fn script_path(path: &str) -> Result<(), String> {
     let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or_default();
     if ext.eq_ignore_ascii_case("json") {
         Ok(())
-    } else if ext.eq_ignore_ascii_case("sc") || ext.eq_ignore_ascii_case("solidcraft") {
+    } else if ext.eq_ignore_ascii_case("tn") || ext.eq_ignore_ascii_case("sc") || ext.eq_ignore_ascii_case("solidcraft") {
         Err(format!("{path}: not a TANIT design (a command script or recipe runs only from a .json file)"))
     } else {
         Err(format!("{path}: neither a design nor a .json command script or recipe"))
