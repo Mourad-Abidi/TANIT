@@ -263,9 +263,10 @@ pub fn plan_group(tab_name: &str, group: &GroupSpec, pz_group_no: &mut usize) ->
                 (TileKind::Xl, false, vec!["3D Brush"]),
             ],
             "Create" => vec![
-                (TileKind::S, false, vec!["Sweep", "Loft", "Coil"]),
+                (TileKind::Xl, false, vec!["Sweep"]),
                 (TileKind::Xl, false, vec!["Extrude"]),
                 (TileKind::Xl, false, vec!["Revolve"]),
+                (TileKind::S, false, vec!["Loft", "Coil"]),
                 (TileKind::Xl, false, vec!["Hole"]),
                 (TileKind::S, false, vec!["Box", "Cylinder", "Sphere"]),
             ],

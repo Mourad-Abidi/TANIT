@@ -776,10 +776,10 @@ pub const SECTIONS: &[Section] = &[
         promoted: 9,
         ids: &[
             "solid.sweep",
-            "solid.loft",
-            "solid.coil",
             "solid.extrude",
             "solid.revolve",
+            "solid.loft",
+            "solid.coil",
             "solid.hole",
             "solid.box",
             "solid.cylinder",

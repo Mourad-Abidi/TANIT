@@ -54,9 +54,10 @@ const PZ_CUSTOM = {
   },
   'Model/Create': {
     cols: [
-      { kind: 's', tiles: ['Sweep', 'Loft', 'Coil'] },
+      { kind: 'xl', tiles: ['Sweep'] },
       { kind: 'xl', tiles: ['Extrude'] },
       { kind: 'xl', tiles: ['Revolve'] },
+      { kind: 's', tiles: ['Loft', 'Coil'] },
       { kind: 'xl', tiles: ['Hole'] },
       { kind: 's', tiles: ['Box', 'Cylinder', 'Sphere'] }
     ]

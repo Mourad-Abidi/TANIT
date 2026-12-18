@@ -68,25 +68,13 @@
       "group": "Create",
       "columns": [
         {
-          "kind": "s",
+          "kind": "xl",
           "key": false,
-          "span": 2,
+          "span": 6,
           "tiles": [
             {
               "name": "Sweep",
               "label": "Sweep",
-              "mode": "D",
-              "shortcut": null
-            },
-            {
-              "name": "Loft",
-              "label": "Loft",
-              "mode": "D",
-              "shortcut": null
-            },
-            {
-              "name": "Coil",
-              "label": "Coil",
               "mode": "D",
               "shortcut": null
             }
@@ -114,6 +102,25 @@
               "name": "Revolve",
               "label": "Revolve",
               "mode": "R",
+              "shortcut": null
+            }
+          ]
+        },
+        {
+          "kind": "s",
+          "key": false,
+          "span": 3,
+          "tiles": [
+            {
+              "name": "Loft",
+              "label": "Loft",
+              "mode": "D",
+              "shortcut": null
+            },
+            {
+              "name": "Coil",
+              "label": "Coil",
+              "mode": "D",
               "shortcut": null
             }
           ]
