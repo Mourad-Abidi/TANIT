@@ -2264,22 +2264,20 @@ fn project_node_matches_search(node: &solidcraft_engine::doc::project_model::Pro
 }
 
 fn inactive_cad_summary_rows(app: &mut SolveApp, rows: &mut Rows<'_>, doc_id: &str, depth: usize) {
-    let summary = crate::documents::open_sessions(app)
-        .into_iter()
-        .find(|s| s.document_id == doc_id)
-        .map(|s| {
-            let sketches = s
-                .doc
+    let summary = app.project.document(doc_id).and_then(|d| match &d.data {
+        solidcraft_engine::doc::project_model::EnvironmentDocumentData::Cad { document: Some(doc) } => {
+            let sketches = doc
                 .features
                 .iter()
                 .filter(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. }))
                 .count();
-            let features = s.doc.features.len().saturating_sub(sketches);
-            let bodies = s.model.state().bodies.len();
-            let drawings = s.doc.drawings.len();
-            let views = s.doc.named_views.len();
-            (drawings, views, bodies, sketches, features)
-        });
+            let features = doc.features.len().saturating_sub(sketches);
+            let drawings = doc.drawings.len();
+            let views = doc.named_views.len();
+            Some((drawings, views, 0usize, sketches, features))
+        }
+        _ => None,
+    });
     let Some((drawings, views, bodies, sketches, features)) = summary else {
         return;
     };

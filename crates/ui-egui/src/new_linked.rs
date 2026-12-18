@@ -13,10 +13,11 @@ use crate::ui_kit;
 
 /// A new design in a new tab or the blank one, its first Save offering `extension`.
 fn new_with_extension(app: &mut SolveApp, extension: &'static str) {
-    crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Cad, None);
+    crate::documents::new_design(app);
     if !app.home.open && crate::documents::active_is_blank(app) {
         app.session.save_extension = Some(extension);
     }
+    crate::project_tree::sync_from_sessions(app);
 }
 
 /// File › New Part: a design saved as `.scprt`.

@@ -1,10 +1,13 @@
 //! Project tree orchestration: synchronizes [`solidcraft_engine::doc::project_model::Project`]
-//! with open CAD tabs, DATA workbooks, and future engineering environments (`PCB`, `SIM`, `CAM`,
-//! `Fieldcraft`), and handles dynamic hierarchy transitions, document lifecycle, and persistence.
+//! with the active tab's CAD session, DATA workbooks, and engineering environments (`PCB`, `SIM`,
+//! `CAM`, `Fieldcraft`).
+//!
+//! Each top-level application tab owns a completely independent [`Project`] (stored on `SolveApp`
+//! for the active tab and on `DocSlot` for background tabs). Operations in one tab never leak
+//! into or mutate another tab's project.
 
 use std::sync::Arc;
 
-use serde_json::json;
 use solidcraft_engine::Session;
 use solidcraft_engine::doc::project_model::{
     EnvironmentDocumentData, EnvironmentKind, Project, TreePresentationMode,
@@ -14,71 +17,101 @@ use solidcraft_views::ViewKind;
 use crate::SolveApp;
 use crate::documents;
 
-/// Synchronize `app.project` with the currently open CAD sessions (`app.session` and
-/// `app.docs.slots`), preserving any non-CAD documents (`DATA`, `PCB`, `SIM`, `CAM`, `Fieldcraft`).
-pub(crate) fn sync_from_sessions(app: &mut SolveApp) {
-    let sessions_info: Vec<(String, String, bool)> = documents::open_sessions(app)
-        .into_iter()
-        .enumerate()
-        .map(|(i, session)| {
-            let name = if session.doc.name.trim().is_empty() {
-                format!("Model{}", i + 1)
-            } else {
-                session.doc.name.clone()
-            };
-            (session.document_id.clone(), name, session.is_dirty())
-        })
-        .collect();
+/// Build the initial [`Project`] for a freshly created or opened tab's `Session`.
+pub(crate) fn project_for_session(session: &Session) -> Project {
+    if let Some(proj) = session.doc.project.as_ref() {
+        let mut restored = (**proj).clone();
+        if let Some(cad_env) = restored.environments.iter_mut().find(|e| e.kind == EnvironmentKind::Cad) {
+            let idx = cad_env
+                .documents
+                .iter()
+                .position(|d| d.id == session.document_id)
+                .unwrap_or(0);
+            if let Some(active_doc) = cad_env.documents.get_mut(idx) {
+                active_doc.data = EnvironmentDocumentData::Cad { document: None };
+            }
+        }
+        return restored;
+    }
+    let is_blank = session.path.is_none()
+        && session.doc.features.is_empty()
+        && session.doc.params.is_empty()
+        && session.doc.components.is_empty()
+        && session.doc.spreadsheet.is_none();
+    if is_blank {
+        return Project::default();
+    }
+    let mut proj = Project::from_legacy_document(&session.doc);
+    // Align the CAD ProjectDocument ID with this Session's live document_id.
+    if let Some(cad_env) = proj.environments.iter_mut().find(|e| e.kind == EnvironmentKind::Cad)
+        && let Some(cad_doc) = cad_env.documents.first_mut()
+    {
+        let old_id = std::mem::replace(&mut cad_doc.id, session.document_id.clone());
+        if proj.active_document_id.as_deref() == Some(old_id.as_str()) {
+            proj.active_document_id = Some(session.document_id.clone());
+        }
+    }
+    proj
+}
 
+/// Synchronize the active tab's `app.project` with `app.session` (never touching other tabs).
+pub(crate) fn sync_from_sessions(app: &mut SolveApp) {
     // On a fresh launch before the user creates or opens anything, keep the project empty until
     // they leave the home page or modify the blank document.
-    if app.project.total_documents() == 0
-        && app.home.open
-        && app.docs.count() <= 1
-        && documents::active_is_blank(app)
-    {
+    if app.project.total_documents() == 0 && app.home.open && documents::active_is_blank(app) {
         return;
     }
 
-    // Remove any CAD entries whose tabs were closed (unless kept as offline snapshots).
-    let open_ids: std::collections::HashSet<&str> =
-        sessions_info.iter().map(|(id, _, _)| id.as_str()).collect();
-    let stale_cad_ids: Vec<String> = app
-        .project
-        .environment(EnvironmentKind::Cad)
-        .map(|env| {
-            env.documents
-                .iter()
-                .filter(|d| !open_ids.contains(d.id.as_str()))
-                .map(|d| d.id.clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    for id in stale_cad_ids {
-        app.project.remove_document(&id);
-    }
-
-    // Register or update every open CAD session.
-    for (id, name, dirty) in sessions_info {
-        let doc = app.project.register_cad_document(id, name.clone());
-        if doc.name != name && !name.trim().is_empty() {
-            doc.name = name;
+    let id = app.session.document_id.clone();
+    let dirty = app.session.is_dirty();
+    let raw_name = app.session.doc.name.trim().to_string();
+    let name = if raw_name.is_empty() {
+        if let Some(existing) = app.project.document(&id) {
+            existing.name.clone()
+        } else {
+            let generated = app.project.next_document_name(EnvironmentKind::Cad);
+            Arc::make_mut(&mut app.session.doc).name = generated.clone();
+            generated
         }
-        doc.modified = dirty;
-    }
+    } else {
+        raw_name
+    };
 
-    // Ensure active_document_id is valid.
+    let doc = app.project.register_cad_document(id.clone(), name.clone());
+    if doc.name != name {
+        doc.name = name;
+    }
+    doc.modified = dirty;
+
     let active_valid = app
         .project
         .active_document_id
         .as_deref()
-        .is_some_and(|id| app.project.document(id).is_some());
+        .is_some_and(|aid| app.project.document(aid).is_some());
     if !active_valid {
-        app.project.active_document_id = Some(app.session.document_id.clone());
+        app.project.active_document_id = Some(id);
     }
 }
 
-/// Create a new document in `env` and integrate it into the current project hierarchy.
+/// Park the current live `app.session.doc` inside `app.project` before switching to another CAD
+/// document within the same project.
+fn park_active_cad_document(app: &mut SolveApp) {
+    let active_id = app.session.document_id.clone();
+    let mut snapshot = (*app.session.doc).clone();
+    snapshot.project = None;
+    let dirty = app.session.is_dirty();
+    if let Some(proj_doc) = app.project.document_mut(&active_id)
+        && proj_doc.environment == EnvironmentKind::Cad
+    {
+        proj_doc.name = snapshot.name.clone();
+        proj_doc.modified = dirty;
+        proj_doc.data = EnvironmentDocumentData::Cad {
+            document: Some(Box::new(snapshot)),
+        };
+    }
+}
+
+/// Create a new document in `env` inside the current tab's `Project`.
 pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Option<String>) -> String {
     sync_from_sessions(app);
     match env {
@@ -99,14 +132,14 @@ pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Op
                 id
             } else {
                 app.home.open = false;
-                let mut session = Session::default();
-                Arc::make_mut(&mut session.doc).name = doc_name.clone();
-                let id = session.document_id.clone();
-                if let Err(e) = documents::open_tab(app, session) {
-                    app.set_status(e, true);
-                } else {
-                    crate::prefs::apply_new_design(app);
-                }
+                // Park the currently live CAD document into this tab's Project, then replace
+                // `app.session` in-place with the new CAD document (staying in the same tab).
+                park_active_cad_document(app);
+                let mut next = Session::default();
+                Arc::make_mut(&mut next.doc).name = doc_name.clone();
+                let id = next.document_id.clone();
+                app.session.replace_design(next);
+                crate::prefs::apply_new_design(app);
                 app.project.register_cad_document(id.clone(), doc_name);
                 app.project.activate_document(&id);
                 if app.docs.views.active().kind == ViewKind::Data {
@@ -119,7 +152,6 @@ pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Op
             app.home.open = false;
             let doc_id = app.project.create_document(EnvironmentKind::Data, name, None).id.clone();
             app.project.activate_document(&doc_id);
-            // Reset per-view DATA workspace edit state so the new spreadsheet starts clean.
             app.data_workspace_state = None;
             documents::view_open(app, ViewKind::Data, None, true);
             doc_id
@@ -136,33 +168,51 @@ pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Op
     }
 }
 
-/// Activate a document by its ID, switching the active tab/editor/viewport as needed.
+/// Activate a document by its ID within the current tab's `Project`.
 pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
     sync_from_sessions(app);
     let Some(env) = app.project.document(doc_id).map(|d| d.environment) else {
         return false;
     };
-    app.project.activate_document(doc_id);
     match env {
         EnvironmentKind::Cad => {
-            if let Some(idx) = tab_index_for_document_id(app, doc_id) {
-                documents::switch(app, idx);
+            if app.session.document_id != doc_id {
+                let target_doc = app
+                    .project
+                    .document_mut(doc_id)
+                    .and_then(|d| match &mut d.data {
+                        EnvironmentDocumentData::Cad { document } => document.take().map(|b| *b),
+                        _ => None,
+                    });
+                let Some(mut target_doc) = target_doc else {
+                    return false;
+                };
+                target_doc.project = None;
+                park_active_cad_document(app);
+                let mut next = Session::new(target_doc);
+                next.document_id = doc_id.to_string();
+                app.session.replace_design(next);
             }
+            app.project.activate_document(doc_id);
             if app.docs.views.active().kind == ViewKind::Data {
                 documents::view_open(app, ViewKind::Model, None, true);
             }
+            true
         }
         EnvironmentKind::Data => {
+            app.project.activate_document(doc_id);
             app.data_workspace_state = None;
             documents::view_open(app, ViewKind::Data, None, true);
+            true
         }
         EnvironmentKind::Pcb | EnvironmentKind::Sim | EnvironmentKind::Cam | EnvironmentKind::Fieldcraft => {
+            app.project.activate_document(doc_id);
             if app.docs.views.active().kind == ViewKind::Data {
                 documents::view_open(app, ViewKind::Model, None, true);
             }
+            true
         }
     }
-    true
 }
 
 /// Activate a specific sheet inside a DATA spreadsheet document.
@@ -180,7 +230,7 @@ pub(crate) fn activate_data_sheet(app: &mut SolveApp, doc_id: &str, sheet_index:
     false
 }
 
-/// Rename a document in the project (and its underlying CAD `Document` if applicable).
+/// Rename a document in the current tab's project (and its underlying CAD `Document` if applicable).
 pub(crate) fn rename_document(app: &mut SolveApp, doc_id: &str, new_name: String) -> bool {
     let trimmed = new_name.trim().to_string();
     if trimmed.is_empty() {
@@ -191,37 +241,41 @@ pub(crate) fn rename_document(app: &mut SolveApp, doc_id: &str, new_name: String
     }
     if app.session.document_id == doc_id {
         Arc::make_mut(&mut app.session.doc).name = trimmed;
-    } else if let Some(idx) = tab_index_for_document_id(app, doc_id) {
-        let mut switched = false;
-        let prev = app.docs.active;
-        if idx != prev {
-            documents::switch(app, idx);
-            switched = true;
-        }
-        if app.session.document_id == doc_id {
-            Arc::make_mut(&mut app.session.doc).name = trimmed;
-        }
-        if switched {
-            documents::switch(app, prev);
-        }
+    } else if let Some(proj_doc) = app.project.document_mut(doc_id)
+        && let EnvironmentDocumentData::Cad { document: Some(doc) } = &mut proj_doc.data
+    {
+        doc.name = trimmed;
     }
     true
 }
 
-/// Delete a document from the project, updating the dynamic hierarchy and active editor.
+/// Delete a document from the current tab's project, updating the hierarchy and active editor.
 pub(crate) fn delete_document(app: &mut SolveApp, doc_id: &str) -> bool {
     sync_from_sessions(app);
     let Some(env) = app.project.document(doc_id).map(|d| d.environment) else {
         return false;
     };
     if env == EnvironmentKind::Cad {
-        if let Some(idx) = tab_index_for_document_id(app, doc_id)
-            && app.docs.count() > 1
-        {
-            documents::close(app, idx, false);
-        }
+        let was_live = app.session.document_id == doc_id;
         app.project.remove_document(doc_id);
-        sync_from_sessions(app);
+        if was_live {
+            let next_cad_id = app
+                .project
+                .environment(EnvironmentKind::Cad)
+                .and_then(|e| e.documents.first())
+                .map(|d| d.id.clone());
+            if let Some(next_id) = next_cad_id
+                && let Some(target_doc) = app.project.document_mut(&next_id).and_then(|d| match &mut d.data {
+                    EnvironmentDocumentData::Cad { document } => document.take().map(|b| *b),
+                    _ => None,
+                })
+            {
+                let mut next = Session::new(target_doc);
+                next.document_id = next_id.clone();
+                app.session.replace_design(next);
+                app.project.activate_document(&next_id);
+            }
+        }
         return true;
     }
     let removed = app.project.remove_document(doc_id).is_some();
@@ -238,7 +292,7 @@ pub(crate) fn delete_document(app: &mut SolveApp, doc_id: &str) -> bool {
     removed
 }
 
-/// Duplicate a non-CAD document in the project.
+/// Duplicate a non-CAD document in the current tab's project.
 pub(crate) fn duplicate_document(app: &mut SolveApp, doc_id: &str) -> Option<String> {
     let new_id = app.project.duplicate_document(doc_id)?;
     let _ = activate_document(app, &new_id);
@@ -267,7 +321,7 @@ pub(crate) fn add_data_sheet(app: &mut SolveApp, doc_id: &str) -> bool {
     true
 }
 
-/// Snapshot the full multi-environment project onto `app.session.doc.project` before saving.
+/// Snapshot the active tab's full multi-environment project onto `app.session.doc.project` before saving.
 pub(crate) fn prepare_project_for_save(app: &mut SolveApp) {
     sync_from_sessions(app);
     let mode = app.project.presentation_mode();
@@ -280,69 +334,30 @@ pub(crate) fn prepare_project_for_save(app: &mut SolveApp) {
         return;
     }
     let mut snapshot = app.project.clone();
-    // Embed each open CAD document's full Document into the snapshot (clearing nested `project`
-    // inside embedded documents to avoid recursive nesting).
-    let cad_docs: Vec<(String, Arc<solidcraft_engine::doc::Document>)> = documents::open_sessions(app)
-        .into_iter()
-        .map(|s| (s.document_id.clone(), s.doc.clone()))
-        .collect();
-    for (doc_id, doc_arc) in cad_docs {
-        if let Some(proj_doc) = snapshot.document_mut(&doc_id) {
-            let mut inner = (*doc_arc).clone();
-            inner.project = None;
-            proj_doc.data = EnvironmentDocumentData::Cad {
-                document: Some(Box::new(inner)),
-            };
-        }
+    let live_id = app.session.document_id.clone();
+    if let Some(proj_doc) = snapshot.document_mut(&live_id) {
+        let mut inner = (*app.session.doc).clone();
+        inner.project = None;
+        proj_doc.data = EnvironmentDocumentData::Cad {
+            document: Some(Box::new(inner)),
+        };
     }
     Arc::make_mut(&mut app.session.doc).project = Some(Box::new(snapshot));
 }
 
-/// Restore `app.project` after opening a design file (supporting both new multi-environment
-/// project snapshots and legacy single-document TANIT files).
+/// Restore `app.project` for the active tab after opening a design file (supporting both new
+/// multi-environment `.tn` project snapshots and legacy `.sc` / `.solidcraft` single-document files).
 pub(crate) fn restore_project_after_load(app: &mut SolveApp) {
-    if let Some(proj) = app.session.doc.project.clone() {
-        let mut restored = (*proj).clone();
-        // Open any additional CAD documents saved in the project as background tabs.
-        let extra_cad: Vec<(String, solidcraft_engine::doc::Document)> = restored
-            .environment(EnvironmentKind::Cad)
-            .map(|env| {
-                env.documents
-                    .iter()
-                    .filter(|d| d.id != app.session.document_id)
-                    .filter_map(|d| match &d.data {
-                        EnvironmentDocumentData::Cad { document: Some(doc) } => Some((d.id.clone(), (**doc).clone())),
-                        _ => None,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        for (id, mut cad_doc) in extra_cad {
-            cad_doc.project = None;
-            let already_open = tab_index_for_document_id(app, &id).is_some();
-            if !already_open {
-                let mut session = Session::new(cad_doc);
-                session.document_id = id;
-                let _ = documents::open_tab_behind(app, session);
-            }
-        }
-        // Clear embedded Document payloads from live memory once restored into tabs.
-        if let Some(cad_env) = restored.environments.iter_mut().find(|e| e.kind == EnvironmentKind::Cad) {
-            for d in &mut cad_env.documents {
-                d.data = EnvironmentDocumentData::Cad { document: None };
-            }
-        }
-        app.project = restored;
-    } else {
-        app.project = Project::from_legacy_document(&app.session.doc);
-    }
+    app.project = project_for_session(&app.session);
+    app.data_workspace_state = None;
     sync_from_sessions(app);
-}
-
-fn tab_index_for_document_id(app: &SolveApp, doc_id: &str) -> Option<usize> {
-    documents::open_sessions(app)
-        .into_iter()
-        .position(|s| s.document_id == doc_id)
+    if app
+        .project
+        .active_document()
+        .is_some_and(|d| d.environment == EnvironmentKind::Data)
+    {
+        documents::view_open(app, ViewKind::Data, None, true);
+    }
 }
 
 /// Handle a context-menu action on a project tree node (returns `true` if handled).
@@ -406,11 +421,10 @@ pub(crate) fn handle_context_action(app: &mut SolveApp, action_id: &str, params:
             false
         }
         "proj.doc.rename" => {
-            if let Some(id) = doc_id {
-                if let Some(new_name) = params.get("name").and_then(serde_json::Value::as_str) {
-                    return rename_document(app, id, new_name.to_string());
-                }
-                let _ = json!(id);
+            if let Some(id) = doc_id
+                && let Some(new_name) = params.get("name").and_then(serde_json::Value::as_str)
+            {
+                return rename_document(app, id, new_name.to_string());
             }
             false
         }
@@ -421,9 +435,50 @@ pub(crate) fn handle_context_action(app: &mut SolveApp, action_id: &str, params:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
-    fn test_a_and_b_single_cad_then_second_part_transitions_to_project_cad() {
+    fn tab_isolation_creating_part_in_tab2_never_modifies_tab1_project() {
+        let mut h = crate::scenario::Harness::new();
+        h.app.home.open = true;
+
+        // Tab 1: New Part -> Model1
+        crate::new_linked::new_part(&mut h.app);
+        let tab1_project_id = h.app.project.id.clone();
+        let tab1_doc_id = h.app.session.document_id.clone();
+        h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
+        assert_eq!(h.app.project.total_documents(), 1);
+
+        // Tab 2: New Part -> opens new independent tab & project
+        crate::new_linked::new_part(&mut h.app);
+        let tab2_project_id = h.app.project.id.clone();
+        let tab2_doc_id = h.app.session.document_id.clone();
+        assert_ne!(tab1_project_id, tab2_project_id, "each tab must own a distinct project ID");
+        assert_ne!(tab1_doc_id, tab2_doc_id);
+        assert_eq!(h.app.project.total_documents(), 1);
+        assert_eq!(h.app.session.doc.features.len(), 0);
+
+        // Add DATA and PCB to Tab 2 only
+        create_document(&mut h.app, EnvironmentKind::Data, Some("Tab2Sheet".into()));
+        create_document(&mut h.app, EnvironmentKind::Pcb, Some("Tab2Board".into()));
+        assert_eq!(h.app.project.total_documents(), 3);
+
+        // Switch back to Tab 1: Tab 1 must still have ONLY its single CAD document
+        documents::switch(&mut h.app, 0);
+        assert_eq!(h.app.project.id, tab1_project_id);
+        assert_eq!(h.app.project.total_documents(), 1);
+        assert_eq!(h.app.session.doc.features.len(), 1);
+        assert!(h.app.project.environment(EnvironmentKind::Data).is_none());
+        assert!(h.app.project.environment(EnvironmentKind::Pcb).is_none());
+
+        // Switch back to Tab 2: Tab 2's 3-document multi-env project is intact
+        documents::switch(&mut h.app, 1);
+        assert_eq!(h.app.project.id, tab2_project_id);
+        assert_eq!(h.app.project.total_documents(), 3);
+    }
+
+    #[test]
+    fn test_a_and_b_single_cad_then_second_part_in_same_project_transitions_to_project_cad() {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = true;
 
@@ -445,8 +500,8 @@ mod tests {
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
         let model1_id = h.app.session.document_id.clone();
 
-        // Test B: Create second part -> Project -> CAD -> Model1 and Model2
-        crate::new_linked::new_part(&mut h.app);
+        // Test B: Create second part inside the same project -> Project -> CAD -> Model1 and Model2
+        create_document(&mut h.app, EnvironmentKind::Cad, None);
         assert_eq!(h.app.project.presentation_mode(), TreePresentationMode::ProjectHierarchy);
         let nodes = h.app.project.build_tree_nodes();
         assert_eq!(nodes[0].label, "Project");
@@ -526,7 +581,7 @@ mod tests {
         let pcb_id = create_document(&mut h.app, EnvironmentKind::Pcb, Some("MainBoard".into()));
         assert!(!pcb_id.is_empty());
 
-        // Test G: Save and reopen
+        // Test G: Save as .tn and reopen
         prepare_project_for_save(&mut h.app);
         let bytes = solidcraft_engine::io::write_design_container(&h.app.session.doc).unwrap();
         let loaded_doc = solidcraft_engine::io::read_design(&bytes).unwrap();
@@ -539,7 +594,7 @@ mod tests {
         assert_eq!(data_env.documents[0].name, "BOM_RevA");
         assert_eq!(data_env.documents[0].workbook().unwrap().sheets.len(), 2);
 
-        // Test H: Legacy project without `project` field
+        // Test H: Legacy .sc project without `project` field
         let mut legacy = solidcraft_engine::doc::Document::new("LegacyPart");
         legacy.ensure_spreadsheet();
         let legacy_bytes = solidcraft_engine::io::write_design_container(&legacy).unwrap();

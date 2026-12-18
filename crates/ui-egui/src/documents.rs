@@ -71,6 +71,10 @@ pub struct DocSlot {
     fit: bool,
     /// Restored behind the shown design: apply the remembered workspace and camera once.
     restore_views: bool,
+    /// Independent multi-environment project owned by this tab.
+    pub(crate) project: solidcraft_engine::doc::project_model::Project,
+    /// Independent DATA workspace UI state for this tab.
+    data_workspace_state: Option<crate::data_workspace::DataWorkspaceState>,
 }
 
 /// What a design was doing when its tab was left, with the "Keep dialogs and tools open when
@@ -216,6 +220,7 @@ struct DocView {
 impl DocSlot {
     fn new(session: Session) -> DocSlot {
         let cam = Camera { frame: session.doc.view_frame, ..Camera::default() };
+        let project = crate::project_tree::project_for_session(&session);
         DocSlot {
             session,
             autosave: None,
@@ -241,6 +246,8 @@ impl DocSlot {
             navigation: ViewNavigation::new(),
             fit: false,
             restore_views: false,
+            project,
+            data_workspace_state: None,
         }
     }
 }
@@ -792,6 +799,8 @@ fn swap_in(app: &mut SolveApp, mut slot: DocSlot, presenting: bool) -> DocSlot {
         navigation: std::mem::replace(&mut app.docs.navigation, slot.navigation),
         fit: false,
         restore_views: std::mem::replace(&mut app.docs.restore_views, slot.restore_views),
+        project: std::mem::replace(&mut app.project, slot.project),
+        data_workspace_state: std::mem::replace(&mut app.data_workspace_state, slot.data_workspace_state),
     };
     for req in shared_follow_held.into_iter().rev() {
         app.chat_jobs.held.push_front(req);
@@ -928,8 +937,6 @@ pub fn switch(app: &mut SolveApp, i: usize) {
     }
     crate::edit_in_place::attach(app);
     crate::project_tree::sync_from_sessions(app);
-    let active_cad_id = app.session.document_id.clone();
-    app.project.activate_document(&active_cad_id);
     if std::mem::take(&mut app.docs.restore_views) {
         let view = app.docs.views.active().clone();
         apply_recalled_view(app, &view);
@@ -3064,6 +3071,8 @@ pub fn new_design(app: &mut SolveApp) {
         crate::prefs::apply_new_design(app);
         // A blank tab kept for New Design is a Unified design's again, after New Part.
         app.session.save_extension = None;
+        app.project = solidcraft_engine::doc::project_model::Project::default();
+        app.data_workspace_state = None;
         return;
     }
     if let Err(e) = open_tab(app, Session::default()) {

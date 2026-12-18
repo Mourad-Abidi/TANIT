@@ -4524,6 +4524,64 @@ mod tests {
             assert!(m2.state().bodies[0].body.is_closed_mesh(), "{label}-3mf not closed on re-import");
         }
     }
+
+    #[test]
+    fn tn_multi_environment_project_container_roundtrips_without_newtype_struct_error() {
+        use solidcraft_doc::project_model::{EnvironmentDocumentData, EnvironmentKind, Project};
+
+        let mut proj = Project::new("Project");
+
+        // CAD document 1 with features
+        let mut cad1 = Document::new("Model1");
+        cad1.add_feature(
+            FeatureKind::Sketch {
+                plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
+                sketch: Default::default(),
+            },
+            Some("Base"),
+        )
+        .unwrap();
+        let cad1_entry = proj.create_document(EnvironmentKind::Cad, Some("Model1".into()), None);
+        cad1_entry.data = EnvironmentDocumentData::Cad {
+            document: Some(Box::new(cad1.clone())),
+        };
+
+        // CAD document 2 with features
+        let mut cad2 = Document::new("Model2");
+        cad2.add_feature(
+            FeatureKind::Sketch {
+                plane: solidcraft_doc::PlaneRef::Origin { name: "XZ".into() },
+                sketch: Default::default(),
+            },
+            Some("Profile2"),
+        )
+        .unwrap();
+        let cad2_entry = proj.create_document(EnvironmentKind::Cad, Some("Model2".into()), None);
+        cad2_entry.data = EnvironmentDocumentData::Cad {
+            document: Some(Box::new(cad2)),
+        };
+
+        // DATA, PCB, SIM, CAM, Fieldcraft
+        proj.create_document(EnvironmentKind::Data, Some("BOM".into()), None);
+        proj.create_document(EnvironmentKind::Pcb, Some("Board1".into()), None);
+        proj.create_document(EnvironmentKind::Sim, Some("Study1".into()), None);
+        proj.create_document(EnvironmentKind::Cam, Some("Setup1".into()), None);
+        proj.create_document(EnvironmentKind::Fieldcraft, Some("Survey1".into()), None);
+
+        let mut outer = cad1;
+        outer.project = Some(Box::new(proj));
+
+        let container_bytes = write_design_container(&outer).expect("write_design_container(.tn) must succeed");
+        let reopened = read_design(&container_bytes).expect("read_design(.tn) must succeed");
+        let restored_proj = reopened.project.as_ref().expect("project preserved");
+        assert_eq!(restored_proj.total_documents(), 7);
+        assert_eq!(restored_proj.environment(EnvironmentKind::Cad).unwrap().documents.len(), 2);
+        assert_eq!(restored_proj.environment(EnvironmentKind::Data).unwrap().documents.len(), 1);
+        assert_eq!(restored_proj.environment(EnvironmentKind::Pcb).unwrap().documents.len(), 1);
+        assert_eq!(restored_proj.environment(EnvironmentKind::Sim).unwrap().documents.len(), 1);
+        assert_eq!(restored_proj.environment(EnvironmentKind::Cam).unwrap().documents.len(), 1);
+        assert_eq!(restored_proj.environment(EnvironmentKind::Fieldcraft).unwrap().documents.len(), 1);
+    }
 }
 
 /// Shared compile-time input: `crates/io/src/native_cad/fixtures/bracket.FCStd`.

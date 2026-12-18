@@ -201,8 +201,12 @@ pub struct FieldcraftDocument {
 }
 
 /// Environment-specific document payload.
+///
+/// Uses an externally tagged enum (`#[serde(rename_all = "snake_case")]`) rather than
+/// `#[serde(tag = "...")]` so `serde` never buffers nested `Document`s into `Content`
+/// (which would break `&serde_json::value::RawValue` streaming deserialization).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum EnvironmentDocumentData {
     /// CAD document: live sessions are held in `SolveApp` / `Documents` by `ProjectDocument::id`,
     /// while `document` is populated when serializing a full multi-document project snapshot.
@@ -1008,6 +1012,39 @@ mod tests {
         let mut proj = Project::new("Project");
         let mut inner_cad = Document::new("Model1");
         inner_cad.project = None;
+        inner_cad.features.push(crate::Feature {
+            id: 1,
+            name: "Base".into(),
+            suppressed: false,
+            body_names: Vec::new(),
+            requested_body_names: Vec::new(),
+            param_names: Vec::new(),
+            component: 0,
+            started_component: 0,
+            edge_refs: Vec::new(),
+            edge_names: Vec::new(),
+            face_names: Vec::new(),
+            plain_face_names: false,
+            participants: Vec::new(),
+            shell_piece_order: false,
+            kernel_piece_order: false,
+            least_face_piece_order: false,
+            section_face_order: false,
+            plate_face_history: false,
+            pattern_names_in_order: false,
+            made_component: None,
+            link_faces: Vec::new(),
+            link_threads: Vec::new(),
+            touching: Default::default(),
+            keep_removed: false,
+            kept_names: Vec::new(),
+            requested_kept_names: Vec::new(),
+            profile_frame: None,
+            kind: crate::FeatureKind::Sketch {
+                plane: crate::PlaneRef::Origin { name: "XY".into() },
+                sketch: Default::default(),
+            },
+        });
         let cad_doc = proj.create_document(EnvironmentKind::Cad, Some("Model1".into()), None);
         cad_doc.data = EnvironmentDocumentData::Cad {
             document: Some(Box::new(inner_cad)),
@@ -1024,6 +1061,12 @@ mod tests {
         let json = outer.to_json_checked().expect("to_json_checked");
         let restored = Document::from_json(&json).expect("Document::from_json");
         assert!(restored.project.is_some());
-        assert_eq!(restored.project.as_ref().unwrap().total_documents(), 6);
+        let restored_proj = restored.project.as_ref().unwrap();
+        assert_eq!(restored_proj.total_documents(), 6);
+        let cad_env = restored_proj.environment(EnvironmentKind::Cad).unwrap();
+        match &cad_env.documents[0].data {
+            EnvironmentDocumentData::Cad { document: Some(d) } => assert_eq!(d.features.len(), 1),
+            other => panic!("expected Cad document, got {other:?}"),
+        }
     }
 }
