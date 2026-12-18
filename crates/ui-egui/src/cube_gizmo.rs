@@ -281,7 +281,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
     let is_interact_covered = is_covered(app, p_interact);
 
     // Enable Orbit Dragging interaction with the viewport camera!
-    let orbiting = if is_interact_covered { false } else { axis_view_orbit(app, ui, rect, true) };
+    let orbiting = if is_interact_covered && app.viewport.axis_drag.is_none() { false } else { axis_view_orbit(app, ui, rect, true) };
 
     let center = box_rect.center();
     let size = app.preferences.cube_size;
