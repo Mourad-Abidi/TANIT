@@ -71,7 +71,6 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn log_window_opens_and_copies() {
