@@ -45,6 +45,7 @@ pub mod gpg;
 pub mod licences;
 mod mesh_lines;
 pub mod occurrences;
+pub mod open_design;
 pub mod origins;
 pub mod panels;
 pub mod params;

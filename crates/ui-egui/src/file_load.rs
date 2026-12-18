@@ -24,7 +24,6 @@
 //! inserts the same way (#11593): a large one rebuilds for a while.
 
 use crate::i18n::LocaleNames as _;
-use crate::ui_kit::{Container, Surface};
 #[cfg(not(target_arch = "wasm32"))]
 use solidcraft_engine::geom::prelude::*;
 use std::collections::VecDeque;
@@ -3007,7 +3006,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         _ => std::path::Path::new(&r.request.path).file_name().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
     };
     let phase = r.phase.load(Ordering::Relaxed);
-    let reading_configurations = phase == READING_CONFIGURATIONS;
+    let _reading_configurations = phase == READING_CONFIGURATIONS;
     let (done, total) = r.features();
     // Long work inside one feature (a large STEP file) has progress of its own.
     let export = r.request.kind.exports();
@@ -3018,149 +3017,50 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         _ => tr!("file_load.cancelled"),
     };
     let work = r.work().filter(|(_, d, t)| export || (phase == 0 && d < t));
-    let screen = ctx.content_rect();
-    // Leave the title bar to the window. The resize edges are a foreground layer above this.
-    let cover = egui::Rect::from_min_max(egui::pos2(screen.left(), screen.top() + crate::toolbar::APP_BAR_HEIGHT), screen.max);
-    if cover.width() <= 0.0 || cover.height() <= 0.0 {
-        return;
-    }
-    let centre = app.viewport.rect.filter(|v| cover.contains_rect(*v)).unwrap_or(cover).center();
-    // Typing goes nowhere until the design is in.
-    ctx.memory_mut(|m| {
-        if let Some(id) = m.focused() {
-            m.surrender_focus(id);
-        }
-    });
-    let id = egui::Id::unique("file_loading");
-    let card_id = id.with("card");
-    // Above the dialogs over the design; menus, tooltips and the resize edges stay above it.
-    Container::bring_to_front(ctx, egui::LayerId::new(egui::Order::Middle, id));
-    Container::bring_to_front(ctx, egui::LayerId::new(egui::Order::Middle, card_id));
-    Container::new(ctx, Surface::InputShield).area(id).order(egui::Order::Middle).fixed_pos(cover.min).interactable(true).show(ctx, |ui| {
-        ui.set_min_size(cover.size());
-        ui.interact(cover, egui::Id::unique("file_loading_block"), egui::Sense::click_and_drag());
-        let shield = Container::new(ctx, Surface::InputShield);
-        shield.paint_background(ui.painter(), shield.frame(ctx, egui::Color32::from_black_alpha(70), crate::frame::Side::Left), cover);
-    });
-    // Anchored at its top: the card grows downwards (the saved preview) and Cancel stays put.
-    let top = egui::pos2(centre.x, (centre.y - 120.0).max(cover.top() + 8.0));
-    let title = if cancelled && matches!(r.request.kind, Kind::ExportMesh | Kind::Export { .. }) {
-        tr!("file_load.stopping")
-    } else if cancelled && export {
-        solidcraft_ui_text::tr_label("dxf.cancelling")
-    } else if cancelled {
-        tr!("file_load.waiting")
-    } else if reading_configurations {
-        tr!("insert_design.configuration_loading")
+
+    let feature_detail = if total > 0 {
+        Some(format!("Rebuilding {} · feature {} of {}", name, (done + 1).min(total), total))
     } else {
-        solidcraft_ui_text::tr_by_id(match r.request.kind {
-            Kind::Insert | Kind::InsertDesign => "file_load.inserting",
-            Kind::Open => "file_load.opening",
-            Kind::Recover { .. } => "file_load.recovering",
-            Kind::ExportDxf => "dxf.exporting",
-            Kind::ExportMesh => "cmd.file_save_mesh",
-            Kind::Export { .. } => "cmd.file_export",
-            Kind::ExportSheet => "drawing_export.exporting",
-            Kind::UpdateLinks => "file_load.updating_links",
-            Kind::ChangeConfiguration => "insert_design.changing_configuration",
-            Kind::ReloadCloud => "file_load.reloading_cloud",
-        })
+        None
     };
-    let icon = match r.request.kind {
-        Kind::Insert | Kind::InsertDesign => "import",
-        Kind::Open => "open",
-        Kind::Recover { .. } => "restore",
-        Kind::ExportDxf | Kind::ExportMesh | Kind::ExportSheet | Kind::Export { .. } => "export",
-        Kind::UpdateLinks | Kind::ChangeConfiguration => "update",
-        Kind::ReloadCloud => "import",
-    };
-    let (closed, action) = ui_kit::Window::new(card_id, icon, title)
-        .cards(((cover.width() - 16.0) / solidcraft_theme::Tokens::get().form_card_width).clamp(0.5, 1.3))
-        .placed(egui::Align2::CENTER_TOP, top)
-        .actions("", tr!("ui.cancel"), None)
-        .show(ctx, true, |ui| {
-            if !name.is_empty() {
-                ui_kit::text(ui, &format!("{name}…"), ui_kit::Text::Report("name", false));
+
+    // Render the new event-driven opening design component
+    let mut dialog_state = crate::open_design_ui::OpenDialogState::new(name.clone(), None);
+    if cancelled {
+        dialog_state.status = crate::open_design_ui::DialogStatus::Cancelled;
+    } else if phase == 0 {
+        dialog_state.phase = 0;
+        if let Some((_, d, t)) = work {
+            dialog_state.read_loaded = d as u64;
+            dialog_state.read_total = t as u64;
+        }
+    } else if phase == 1 {
+        dialog_state.phase = 1;
+        dialog_state.items = vec![
+            crate::open_design_ui::ItemUiState {
+                info: solidcraft_engine::open_design::ItemInfo {
+                    id: "model_main".into(),
+                    kind: solidcraft_engine::open_design::Kind::Model,
+                    name: name.clone(),
+                    detail: Some("Model".into()),
+                    depends_on: None,
+                },
+                state: if done >= total && total > 0 { crate::open_design_ui::ItemState::Done } else { crate::open_design_ui::ItemState::Running },
+                fraction: if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 },
+                error_msg: feature_detail,
             }
-            if let Some(preview) = r.preview.as_ref().filter(|_| !cancelled) {
-                let w = ui.available_width();
-                let (rect, response) = ui.allocate_exact_size(egui::vec2(w, w * 200.0 / 320.0), egui::Sense::hover());
-                ui_kit::file_preview(ui, response.id.with("preview"), rect, Some(preview.art()), response.hovered(), 1.0);
-                let note = match r.built {
-                    Some(built) => tr!("file_load.built", built = &built.to_string(), total = &total.to_string()),
-                    None => tr!("file_load.preview_note").to_string(),
-                };
-                ui_kit::text(ui, &note, ui_kit::Text::Note("preview"));
-            }
-            // An open or an import goes through three steps the card lists; the other operations
-            // (and a cancelled one) say what they are doing in a line.
-            let stepped = !cancelled
-                && !reading_configurations
-                && matches!(r.request.kind, Kind::Open | Kind::Insert | Kind::InsertDesign | Kind::Recover { .. });
-            if let Some(status) = (!cancelled).then(|| importer_status(&r.progress)).flatten() {
-                ui_kit::steps(ui, "file_load", &[status.as_str()], 0, None);
-            } else if stepped {
-                let cad = matches!(r.request.kind, Kind::Open | Kind::Insert)
-                    && (solidcraft_engine::io::is_step_path(&r.request.path) || solidcraft_engine::io::is_iges_path(&r.request.path));
-                let (labels, current, detail) = load_steps(cad, phase, r.progress.work(), (done, total));
-                let labels = labels.map(solidcraft_ui_text::tr_by_id);
-                ui_kit::steps(ui, "file_load", &labels, current, detail.as_deref());
-            } else if !matches!(r.request.kind, Kind::ExportMesh | Kind::Export { .. }) || cancelled || work.is_some() {
-                let status = if cancelled && export {
-                    solidcraft_ui_text::tr_label("dxf.cancel_wait").to_string()
-                } else if cancelled {
-                    tr!("file_load.stopping").to_string()
-                } else {
-                    match (phase, work) {
-                        (_, work) if r.request.kind == Kind::ExportDxf => crate::dialogs_view_dxf::progress_text(work),
-                        (_, work) if r.request.kind == Kind::ExportSheet => sheet_progress_text(work),
-                        (_, Some(("mesh_export", done, total))) => {
-                            tr!("file_load.converting", done = &(done + 1).min(total).to_string(), total = &total.to_string())
-                        }
-                        (_, Some(("reading", d, t))) => tr!("file_load.reading_percent", percent = &(d * 100 / t.max(1)).to_string()),
-                        (_, Some((_, d, t))) => tr!("file_load.converting", done = &(d + 1).to_string(), total = &t.to_string()),
-                        (1, _) => tr!("file_load.preparing_view").to_string(),
-                        (2, _) => tr!("file_load.preparing_thumbnail").to_string(),
-                        _ if total > 0 => tr!("file_load.rebuilding", done = &(done + 1).min(total).to_string(), total = &total.to_string()),
-                        _ => tr!("file_load.reading").to_string(),
-                    }
-                };
-                ui_kit::steps(ui, "file_load", &[status.as_str()], 0, None);
-            }
-            // Always there, so the card keeps its height as the phases change.
-            let fraction = if cancelled {
-                0.0
-            } else if let Some((d, t)) = (!export && r.request.kind != Kind::UpdateLinks && phase == 0)
-                .then(|| crate::operations::overall_steps((done, total), work))
-                .flatten()
-            {
-                // An open or an import: the features rebuilt and the share of the one it is on (a
-                // STEP file's bytes, then its parts), so the bar only moves forward.
-                d as f32 / t.max(1) as f32
-            } else if let Some((_, d, t)) = work {
-                d as f32 / t.max(1) as f32
-            } else if total == 0 {
-                0.0
-            } else if phase == 0 {
-                done as f32 / total as f32
-            } else {
-                1.0
-            };
-            // Linked designs read again: how far through them, the one being read in part.
-            let fraction = match r.progress.item().filter(|_| r.request.kind == Kind::UpdateLinks && !cancelled) {
-                Some((_, i, n)) => (i as f32 + fraction.clamp(0.0, 1.0)) / n.max(1) as f32,
-                None => fraction,
-            };
-            ui_kit::progress(ui, "file_load", fraction);
-        });
-    // Cancel (and Esc) was a handle of its own before the card became a kit Prompt.
+        ];
+    } else {
+        dialog_state.phase = 2;
+    }
+
+    let action = crate::open_design_ui::render_open_dialog(ctx, &mut dialog_state, r.preview.as_ref());
+
     if let Some(at) = crate::scenario::handle_at("dialog:cancel") {
         crate::scenario::publish_handle("file_loading:cancel", at);
     }
-    let cancel = closed || action == ui_kit::Action::Cancel;
+    let cancel = matches!(action, crate::open_design_ui::DialogAction::Cancel | crate::open_design_ui::DialogAction::Close);
     if cancel && !cancelled {
-        // The worker stops at its next cancellation checkpoint; its scratch design and
-        // result channels are isolated from any file operation started afterwards.
         for op in app.file_load.operations() {
             crate::operations::ended(app, &format!("file:{}", op.serial), Outcome::Cancelled);
         }

@@ -284,6 +284,7 @@ mod extrude_face_snap;
 #[cfg(test)]
 mod extrude_new_sketch_tests;
 mod extrude_preview;
+pub mod open_design_ui;
 mod file_load;
 mod file_picker;
 pub(crate) mod frame_watch;

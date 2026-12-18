@@ -122,6 +122,8 @@ schemars = { workspace = true }
 semver = { workspace = true }
 serde_path_to_error = { workspace = true }
 thiserror = { workspace = true }
+tokio = { version = "1", features = ["fs", "io-util", "sync", "macros", "rt-multi-thread"] }
+tokio-util = "0.7"
 log = { workspace = true }
 web-time = { workspace = true }
 
