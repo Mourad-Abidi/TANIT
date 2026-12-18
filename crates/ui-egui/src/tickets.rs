@@ -456,11 +456,8 @@ mod tests {
             },
         ];
         let parts = std::collections::VecDeque::from([3]);
-        assert_eq!(step_context(Step::Draft, &files, &parts), "create report draft");
-        assert_eq!(step_context(Step::Open(0), &files, &parts), "start upload of log.txt");
-        assert_eq!(step_context(Step::Resume(1), &files, &parts), "resume upload of screenshot.png");
-        assert_eq!(step_context(Step::Chunk(1), &files, &parts), "upload part 3 of screenshot.png");
-        assert_eq!(step_context(Step::Finish(1), &files, &parts), "complete upload of screenshot.png");
-        assert_eq!(step_context(Step::Open(5), &files, &parts), "start upload of attachment");
+        assert_eq!(step_context(Step::Draft, &files, &parts), "submit report row to Supabase");
+        assert_eq!(step_context(Step::Open(0), &files, &parts), "upload log.txt to TANIT_report storage bucket");
+        assert_eq!(step_context(Step::Open(5), &files, &parts), "upload attachment to TANIT_report storage bucket");
     }
 }

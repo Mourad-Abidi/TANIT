@@ -829,7 +829,7 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
     let h = &row_data.handles;
     let widths: Vec<f32> = row_data.tabs.iter().map(|tab| tab_width(ui, tab.label)).collect();
     let inset = CARD_INSET;
-    let add_size = TAB_ROW_HEIGHT - 2.0 * inset;
+    let add_size = 26.0;
     let tabs_width: f32 = widths.iter().sum::<f32>()
         + row_data.tabs.len().saturating_sub(1) as f32 * 2.0
         + row_data.tabs.iter().filter(|tab| tab.contextual).count() as f32 * 6.0
@@ -906,7 +906,7 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
                     x += width + 2.0;
                 }
                 if let Some(tip) = row_data.add {
-                    let pr = Rect::from_min_size(pos2(x, all.top() + inset), vec2(add_size, add_size));
+                    let pr = Rect::from_center_size(pos2(x + add_size / 2.0, all.bottom() - 15.0), vec2(add_size, add_size));
                     if (row_data.menu_open_from)(pr) && !ui.rect_contains_pointer(pr) {
                         ui.painter().rect_filled(pr, t.control_radius, t.hover);
                     }

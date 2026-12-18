@@ -63,34 +63,7 @@ pub fn move_body(app: &mut SolveApp, body: &str) -> bool {
     matches!(app.dialog.as_ref().map(|d| &d.kind), Some(crate::dialogs::Kind::Move { .. }))
 }
 
-/// The Creative switch at the right of `span` (the application bar's free space), drawn as an
-/// application-bar item ([`app_bar::Control::Switch`]): filled with the accent while Creative Mode
-/// is on, outlined while it is off. Its label is dropped when the bar is too narrow, and it is left
-/// out when even the icon does not fit. Returns its rectangle.
-pub(crate) fn bar_switch(app: &mut SolveApp, ui: &mut egui::Ui, span: egui::Rect) -> Option<egui::Rect> {
-    use solidcraft_ui_kit::app_bar;
-    let label = app.tr("creative_mode.switch").to_string();
-    let on = on(app);
-    let control = |labelled| app_bar::Control::Switch { icon: "style", label: &label, labelled, on };
-    // Keep room for the document tabs before showing the label.
-    let labelled_width = app_bar::control_size(ui.ctx(), control(true)).x;
-    let labelled = labelled_width + 160.0 <= span.width();
-    let size = app_bar::control_size(ui.ctx(), control(labelled));
-    if size.x > span.width() {
-        return None;
-    }
-    let rect = egui::Align2::RIGHT_CENTER.align_size_within_rect(size, span);
-    let response = ui.interact(rect, ui.scope_id().with("sc_creative_switch"), egui::Sense::click());
-    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), on, &label));
-    crate::scenario::publish_target("titlebar:creative", rect);
-    app_bar::paint_item(ui, rect, control(labelled), &response, app_bar::item_opacity(ui.ctx(), "creative"), "creative");
-    let tip = app.tr(if on { "creative_mode.switch_on_tip" } else { "creative_mode.switch_off_tip" }).to_string();
-    use crate::ui_kit::BackingTooltipExt as _;
-    if response.backing_on_hover_text(tip).clicked() {
-        toggle(app);
-    }
-    Some(rect)
-}
+
 
 /// The pill's actions for the current selection: the features that fit it
 /// ([`crate::creative_tools`]: Join, Cut and Intersect for overlapping bodies, Loft for two
@@ -235,26 +208,28 @@ mod tests {
     #[test]
     fn the_bar_switch_turns_creative_mode_on_and_off() {
         let mut h = boxed();
+        h.app.preferences.status_bar = true;
+        h.app.preferences.status_bar_collapsed = false;
         h.frames(2);
-        h.step(&json!({"click": {"handle": "titlebar:creative"}})).unwrap();
+        h.step(&json!({"click": {"handle": "status:creative"}})).unwrap();
         h.frames(2);
         assert!(on(&h.app), "the first click turns it on");
-        h.step(&json!({"click": {"handle": "titlebar:creative"}})).unwrap();
+        h.step(&json!({"click": {"handle": "status:creative"}})).unwrap();
         h.frames(2);
         assert!(!on(&h.app), "the second turns it off");
     }
 
-    /// Wide or narrow, the switch keeps a gap before the Donate pill rather than touching it.
     #[test]
-    fn the_bar_switch_keeps_clear_of_the_link_pills() {
-        for (width, height) in [(1280, 720), (900, 600)] {
+    fn the_status_bar_switch_shows() {
+        for (width, height) in [(1280, 720), (1024, 768)] {
             let mut h = boxed();
             h.call("ui.resize", json!({"width": width, "height": height}));
+            h.app.preferences.status_bar = true;
+            h.app.preferences.status_bar_collapsed = false;
             h.app.home.open = false;
-            h.settle();
-            let switch = crate::scenario::rect_of("titlebar:creative").expect("the switch shows");
-            let donate = crate::scenario::rect_of("titlebar:kofi").expect("the Donate pill shows");
-            assert!(switch.right() + 4.0 <= donate.left(), "{width}x{height}: {switch:?} {donate:?}");
+            h.frames(3);
+            let switch = crate::scenario::rect_of("status:creative").expect("the switch shows");
+            assert!(switch.width() > 0.0);
         }
     }
 

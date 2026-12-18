@@ -352,6 +352,27 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.painter().vline(x_text, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
         x_text += 8.0 * s;
 
+        // Creative mode switch button
+        if crate::toolbar::design_shown(app) && !app.home.open {
+            let creative_on = crate::creative_mode::on(app);
+            let creative_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            solidcraft_ui_registry::publish_target("status:creative", creative_rect);
+            solidcraft_ui_registry::publish_target("titlebar:creative", creative_rect);
+
+            let tip = app.tr(if creative_on { "creative_mode.switch_on_tip" } else { "creative_mode.switch_off_tip" }).to_string();
+            let creative_resp = show_status_icon_button(ui, creative_rect, "sb_creative_btn", "creative", creative_on, false, &tip, &t);
+
+            if creative_resp.clicked() {
+                crate::creative_mode::toggle(app);
+            }
+
+            x_text = creative_rect.right() + 4.0 * s;
+
+            // Divider after Creative button
+            ui.painter().vline(x_text, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_text += 8.0 * s;
+        }
+
         // Editing status (`status:editing`)
         if let Some(editing) = &contents.editing {
             let text_str = crate::ui_kit::present::resolve(editing);
@@ -600,7 +621,6 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         };
         paint_grid_control_icon(ui.painter(), btn_rect, "fill", &app.preferences.grid_fill, icon_color, 1.8);
         resp.backing_on_hover_text(tooltip_text);
-        x_cursor += 26.0 * s;
     }
     // 3. RIGHT COLUMN: Meters, AI, Report, Navigation, Units, Mode, Collapse
     let mut right_cursor = bar_rect.right() - padding;
@@ -870,7 +890,7 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let box_r = Rect::from_center_size(c, vec2(12.0, 12.0));
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
         }
-        "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate"
+        "creative" | "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate"
         | "unisolate" | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components" | "select_sketch"
         | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
@@ -1093,7 +1113,7 @@ mod tests {
 
     #[test]
     fn status_bar_max_75_percent_scale_test() {
-        for z in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5] {
+        for z in [0.5_f32, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5] {
             let target_scale = z.min(0.75);
             let s = target_scale / z;
             let logical_height = HEIGHT * s;

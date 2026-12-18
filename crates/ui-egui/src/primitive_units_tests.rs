@@ -500,7 +500,7 @@ fn editing_a_coil_preserves_its_axis_reference_and_reverse_option() {
     match &h.app.session.doc.feature(id).unwrap().kind {
         solidcraft_engine::doc::FeatureKind::Coil { base, axis_ref, reversed, .. } => {
             assert_eq!(base[0].as_str(), "offset");
-            assert!(matches!(axis_ref, Some(solidcraft_engine::doc::AxisRef::Construction { name }) if name.as_ref() == "Spin"));
+            assert!(matches!(axis_ref, Some(solidcraft_engine::doc::AxisRef::Construction { feature }) if h.app.session.doc.feature(feature.0).map_or(false, |f| f.name == "Spin")));
             assert!(*reversed);
         }
         other => panic!("expected coil: {other:?}"),

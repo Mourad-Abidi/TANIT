@@ -695,11 +695,11 @@ mod tests {
                 let Element::Section { expanded: false, children, .. } = &mut joints.element else { panic!("expected folded joint section") };
                 let [joint] = children.as_mut_slice() else { panic!("expected one joint") };
                 assert!(joint.id.starts_with("joint:"));
-                let Element::ReferenceCard { children, .. } = &mut joint.element else { panic!("expected reference card") };
+                let Element::Reference { children, .. } = &mut joint.element else { panic!("expected reference card") };
                 let [dof] = children.as_mut_slice() else { panic!("expected one DOF") };
                 assert_eq!(dof.id, "dof:0");
                 let Element::Expression { value, quantity: Some(Quantity::Angle), .. } = &mut dof.element else { panic!("expected angle") };
-                **value = "60 deg".into();
+                **value = "60 deg".to_string();
             }
         }
         let (mut h, feature) = mixed_capture();

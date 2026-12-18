@@ -1375,7 +1375,7 @@ fn edge_reference_cards_keep_overrides_with_their_rims_and_corner_actions_in_one
 #[test]
 fn flange_body_exposes_reference_edits_to_a_headless_host() {
     use crate::dialogs::tool_body::{Picks, ToolBody, describe};
-    use solidcraft_ui_intent::form::{Accessory, Control, Element, Field};
+    use solidcraft_ui_intent::form::{Control, Element, Field};
 
     #[derive(Default)]
     struct Host {
@@ -1395,13 +1395,15 @@ fn flange_body_exposes_reference_edits_to_a_headless_host() {
                 self.paths.push(path.clone());
                 match field.element {
                     Element::Section { children, .. } => self.walk(&path, children),
-                    Element::ReferenceCard { children, .. } => {
+                    Element::Reference { children, delete, .. } => {
                         self.reference_cards.push((parent.into(), path.clone()));
+                        if let Some(action) = delete
+                            && activate
+                        {
+                            *action.clicked = true;
+                            self.activations += 1;
+                        }
                         self.walk(&path, children);
-                    }
-                    Element::Accessory(Accessory::RemovableHeading { removed, .. }) if activate => {
-                        *removed = true;
-                        self.activations += 1;
                     }
                     Element::Control(Control::Icons { leading: Some(action), .. }) if activate && action.visible => {
                         *action.clicked = true;

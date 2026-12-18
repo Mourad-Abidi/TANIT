@@ -2930,7 +2930,7 @@ fn hand_picture(source: u64, width: u32, height: u32, rows: bool, why: Option<&s
 
 /// One view's group holding a picture over `rect`, on a 100 mm square sheet, cut to `clip`.
 fn picture_scene(source: u64, rect: Aabb2, opacity: f64, clip: Option<Clip>) -> Scene {
-    let item = Item::Picture(solidcraft_engine::geom::paper::Picture { source, rect, opacity });
+    let item = Item::Picture(solidcraft_engine::geom::paper::Picture { source, rect, opacity, clip: None });
     let groups = vec![Group { object: 1, kind: ObjectKind::View, items: vec![item] }];
     Scene { size_mm: Vec2::new(100.0, 100.0), groups, fonts: Vec::new(), clips: clip.map(|c| vec![(1, c)]).unwrap_or_default() }
 }
@@ -3108,7 +3108,7 @@ fn fills_and_pictures_paint_in_the_scenes_order() {
     pictures.sync(&ctx, &[hand_picture(7, 10, 10, true, None)], 2048);
     let rect = Aabb2 { min: Vec2::ZERO, max: Vec2::new(10.0, 10.0) };
     let fill = Item::Fill { region: Region2 { outer: square(Vec2::new(2.0, 2.0), 5.0), holes: Vec::new() } };
-    let picture = Item::Picture(solidcraft_engine::geom::paper::Picture { source: 7, rect, opacity: 1.0 });
+    let picture = Item::Picture(solidcraft_engine::geom::paper::Picture { source: 7, rect, opacity: 1.0, clip: None });
     for (items, expected) in [(vec![fill.clone(), picture.clone()], [false, true]), (vec![picture, fill], [true, false])] {
         let groups = vec![Group { object: 1, kind: ObjectKind::View, items }];
         let scene = Scene { size_mm: Vec2::new(100.0, 100.0), groups, fonts: Vec::new(), clips: Vec::new() };

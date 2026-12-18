@@ -1995,8 +1995,8 @@ mod tests {
 
     #[test]
     fn the_templates_offer_every_policy_the_app_reads() {
-        let admx = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/windows/policies/solidcraft.admx"));
-        let adml = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/windows/policies/en-US/solidcraft.adml"));
+        let admx = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/windows/policies/tanit.admx"));
+        let adml = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/windows/policies/en-US/tanit.adml"));
         for name in LOCKS.iter().map(|lock| lock.policy).chain(ALLOWS.iter().map(|(policy, _)| *policy)).chain([
             LOG_FOLDER,
             ORGANIZATION_NAME,
@@ -2088,8 +2088,8 @@ mod tests {
         assert_eq!(linux.locked(), ["check_updates", "usage_statistics"]);
         assert_eq!(linux.organization(), Some("Example Corp"));
         assert_eq!(linux.update_feed_url(), Some("https://updates.example.org/solidcraft/latest.json"));
-        let admx = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/windows/policies/solidcraft.admx"));
-        let mobileconfig = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/macos/policies/solidcraft.mobileconfig"));
+        let admx = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/windows/policies/tanit.admx"));
+        let mobileconfig = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/packaging/macos/policies/tanit.mobileconfig"));
         for name in [CHECK_FOR_UPDATES, USAGE_STATISTICS, UPDATE_CHECK_INTERVAL, ORGANIZATION_NAME, UPDATE_FEED_URL] {
             assert!(admx.contains(&format!("valueName=\"{name}\"")), "{name} in the ADMX");
             assert!(mobileconfig.contains(&format!("<key>{name}</key>")), "{name} in the profile");

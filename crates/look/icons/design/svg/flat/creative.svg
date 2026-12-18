@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Creative</title>
+  <path d="M11.2 52.8L40 24" stroke="currentColor" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path fill="currentColor" d="M48 6.4L50.24 13.76L57.6 16L50.24 18.24L48 25.6L45.76 18.24L38.4 16L45.76 13.76Z"/>
+  <path fill="currentColor" d="M30.4 8L31.68 11.52L35.2 12.8L31.68 14.08L30.4 17.6L29.12 14.08L25.6 12.8L29.12 11.52Z"/>
+  <path fill="currentColor" d="M52.8 30.4L54.08 33.92L57.6 35.2L54.08 36.48L52.8 40L51.52 36.48L48 35.2L51.52 33.92Z"/>
+</svg>
