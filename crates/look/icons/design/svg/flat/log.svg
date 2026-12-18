@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>Log</title>
-  <path d="M12 14L52 14A6.67 6.67 0 0 1 58.67 20.67L58.67 43.33A6.67 6.67 0 0 1 52 50L12 50A6.67 6.67 0 0 1 5.33 43.33L5.33 20.67A6.67 6.67 0 0 1 12 14Z" fill="none" stroke="currentColor" stroke-width="3.33" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M32.53 42.67A10.67 10.67 0 1 1 42.4 30.67" fill="none" stroke="currentColor" stroke-width="3.33" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M38.67 28L42.4 30.93L45.6 27.47" fill="none" stroke="currentColor" stroke-width="3.33" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M32 26.13L32 32L28.53 36" fill="none" stroke="currentColor" stroke-width="3.33" stroke-linejoin="round" stroke-linecap="round"/>
+    <title>Log</title>
+    <path d="M32 52A20 20 0 1 1 52 32" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" />
+    <path d="M44 26L52 34L60 26" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" />
+    <path d="M32 20L32 32L24 40" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" />
 </svg>
