@@ -800,6 +800,38 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.messages.open = !app.messages.open;
         }
         right_cursor = msg_rect.left() - 14.0 * s;
+
+        // Log button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
+        let log_active = app.log_window.open;
+        let log_label = "Log";
+        let log_w = if hide_labels { 20.0 } else { 55.0 } * s;
+        let log_rect = Rect::from_min_size(pos2(right_cursor - log_w, cy - 10.0 * s), vec2(log_w, 20.0 * s));
+        solidcraft_ui_registry::publish_target("status:log", log_rect);
+        let log_resp = ui.interact(log_rect, egui::Id::unique("sb_log_btn"), Sense::click());
+        if log_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let log_bg = if log_active || log_resp.hovered() { t.file_background } else { t.toolbar };
+        ui.painter().rect_filled(log_rect, f32::from(t.control_radius) * s, log_bg);
+        if log_active || log_resp.hovered() {
+            ui.painter().rect_stroke(log_rect, f32::from(t.control_radius) * s, Stroke::new(1.0, t.border), StrokeKind::Outside);
+        }
+        let log_icon_rect = Rect::from_center_size(pos2(log_rect.left() + 10.0 * s, py(log_rect.center())), vec2(14.0 * s, 14.0 * s));
+        crate::icons::paint_ink(ui.painter(), log_icon_rect, "log", if log_active { t.accent } else { t.text });
+        if !hide_labels {
+            let galley =
+                ui.painter().layout_no_wrap(log_label.into(), FontId::proportional(t.font_small * s), if log_active { t.accent } else { t.text });
+            ui.painter().galley(
+                pos2(log_icon_rect.right() + 4.0 * s, py(log_rect.center()) - vy(galley.size()) / 2.0),
+                galley,
+                if log_active { t.accent } else { t.text },
+            );
+        }
+        let log_resp = log_resp.backing_on_hover_text(tr!(app, "log.title"));
+        if log_resp.clicked() {
+            app.log_window.open = !app.log_window.open;
+        }
+        right_cursor = log_rect.left() - 14.0 * s;
     }
 
     // 3 RING METERS: RAM, CPU, GPU
@@ -1070,6 +1102,12 @@ mod tests {
         let was_msg = h.app.messages.open;
         h.step(&serde_json::json!({"click":{"handle":"status:messages"}})).unwrap();
         assert_ne!(h.app.messages.open, was_msg, "clicking status:messages toggles messages.open");
+
+        let log_rect = solidcraft_ui_registry::rect_of("status:log").expect("status:log button should be present");
+        assert!(log_rect.width() > 0.0);
+        let was_log = h.app.log_window.open;
+        h.step(&serde_json::json!({"click":{"handle":"status:log"}})).unwrap();
+        assert_ne!(h.app.log_window.open, was_log, "clicking status:log toggles log_window.open");
     }
 
     #[test]

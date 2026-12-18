@@ -207,6 +207,7 @@ mod measurement_ui_tests;
 mod menu_tests;
 pub(crate) mod mesh_lod;
 pub mod mesh_units;
+pub mod log_window;
 pub mod messages;
 pub(crate) mod model_annotations;
 pub(crate) mod model_gdt;
@@ -1069,6 +1070,8 @@ pub struct SolveApp {
     pub help: help::HelpState,
     /// Every status message of this run, for the Messages window ([`messages`], #2763).
     pub messages: messages::Messages,
+    /// Recent log output, for the Log window.
+    pub log_window: log_window::LogWindow,
     /// An editable local issue draft and optional captured app frame.
     pub issue_report: issue_report::ReportState,
     /// Review pins over the view (`view.review`); window state, never saved in the design.
@@ -1572,6 +1575,7 @@ impl SolveApp {
             keymap: keymap::Keymap::default(),
             help: help::HelpState::default(),
             messages: messages::Messages::default(),
+            log_window: log_window::LogWindow::default(),
             issue_report: issue_report::ReportState::default(),
             review: review_pins::State::default(),
             tickets: tickets::Tickets::new(),

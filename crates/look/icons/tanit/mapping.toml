@@ -385,6 +385,7 @@
 "isolate" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
 "kofi" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
 "list" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
+"log" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
 "mesh_body" = "This is a browser body-kind icon; TANIT provides mesh import/conversion actions but no matching mesh-body object mark, so retain the existing artwork."
 "nav_settings" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."
 "new" = "No exact TANIT asset for this current icon ID; retain the existing SolidCraft artwork."

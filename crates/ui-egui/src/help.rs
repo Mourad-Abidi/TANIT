@@ -328,6 +328,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context, anchor: egui::Pos2) {
     connect(app, ctx);
     crate::crash_ui::show(app, ctx);
     crate::messages::show(app, ctx);
+    crate::log_window::show(app, ctx);
 }
 
 fn about(app: &mut SolveApp, ctx: &egui::Context) {
