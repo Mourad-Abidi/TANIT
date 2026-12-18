@@ -8,6 +8,8 @@
 macro_rules! status_bar_preferences {
     ($next:ident $(, $rest:ident)* ; $($fields:tt)*) => {
         $next! { $($rest),* ; $($fields)*
+            /// Battery saver mode (false = Off, true = On).
+            battery_saver: bool = false, PAGE_STATUS_BAR;
             /// Grid cell size in mm (1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0).
             grid_cell_size: f64 = 5.0, PAGE_STATUS_BAR;
             /// Grid dynamic plane orientation scaling (false = Off, true = On).

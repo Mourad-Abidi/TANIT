@@ -46,6 +46,134 @@ fn vy(v: egui::Vec2) -> f32 {
 static SAMPLER: Mutex<Option<Box<dyn SystemSampler>>> = Mutex::new(None);
 static SMOOTHER: Mutex<MeterSmoother> = Mutex::new(MeterSmoother { current: SystemSample { ram: 0.0, cpu: 0.0, gpu: 0.0 } });
 static LAST_SAMPLE: Mutex<Option<Instant>> = Mutex::new(None);
+#[cfg(test)]
+static MOCK_POWER_CHARGING: Mutex<Option<bool>> = Mutex::new(None);
+
+#[cfg(test)]
+pub(crate) fn set_mock_power_charging(charging: Option<bool>) {
+    *MOCK_POWER_CHARGING.lock().unwrap() = charging;
+}
+
+pub(crate) fn is_charging_or_workstation() -> bool {
+    #[cfg(test)]
+    if let Some(forced) = *MOCK_POWER_CHARGING.lock().unwrap() {
+        return forced;
+    }
+
+    if let Ok(val) = std::env::var("SOLIDCRAFT_BATTERY_STATUS") {
+        let v = val.trim().to_lowercase();
+        if v == "discharging" || v == "battery" {
+            return false;
+        } else if v == "charging" || v == "workstation" || v == "ac" {
+            return true;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(entries) = std::fs::read_dir("/sys/class/power_supply") {
+            let mut found_battery = false;
+            let mut found_ac = false;
+            let mut ac_online = false;
+            let mut bat_discharging = false;
+
+            for entry in entries.filter_map(Result::ok) {
+                let path = entry.path();
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                let supply_type = std::fs::read_to_string(path.join("type")).unwrap_or_default().trim().to_lowercase();
+
+                if name.starts_with("bat") || supply_type == "battery" {
+                    found_battery = true;
+                    if let Ok(status) = std::fs::read_to_string(path.join("status")) {
+                        let st = status.trim().to_lowercase();
+                        if st == "discharging" {
+                            bat_discharging = true;
+                        }
+                    }
+                }
+                if name.starts_with("ac") || name.starts_with("adp") || supply_type == "mains" {
+                    found_ac = true;
+                    if let Ok(online) = std::fs::read_to_string(path.join("online")) {
+                        if online.trim() == "1" {
+                            ac_online = true;
+                        }
+                    }
+                }
+            }
+
+            // If there's no battery hardware, it's a desktop workstation.
+            if !found_battery {
+                return true;
+            }
+
+            // Immediately report battery power if discharging or AC is unplugged (online == 0).
+            if bat_discharging || (found_ac && !ac_online) {
+                return false;
+            }
+
+            return ac_online;
+        }
+        return true;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        #[repr(C)]
+        struct SYSTEM_POWER_STATUS {
+            ac_line_status: u8,
+            battery_flag: u8,
+            battery_life_percent: u8,
+            system_status_flag: u8,
+            battery_life_time: u32,
+            battery_full_life_time: u32,
+        }
+        extern "system" {
+            fn GetSystemPowerStatus(status: *mut SYSTEM_POWER_STATUS) -> i32;
+        }
+        let mut status = SYSTEM_POWER_STATUS {
+            ac_line_status: 255,
+            battery_flag: 255,
+            battery_life_percent: 255,
+            system_status_flag: 0,
+            battery_life_time: 0,
+            battery_full_life_time: 0,
+        };
+        unsafe {
+            if GetSystemPowerStatus(&mut status) != 0 {
+                if status.ac_line_status == 0 {
+                    return false;
+                }
+                if status.ac_line_status == 1 {
+                    return true;
+                }
+                return status.battery_flag == 128 || status.ac_line_status == 255;
+            }
+        }
+        return true;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(output) = std::process::Command::new("pmset").arg("-g").arg("batt").output() {
+            let text = String::from_utf8_lossy(&output.stdout);
+            if text.contains("No battery") || !text.contains("InternalBattery") {
+                return true;
+            }
+            if text.contains("Battery Power") || text.contains("discharging") {
+                return false;
+            }
+            if text.contains("AC Power") || text.contains("charging") || text.contains("charged") {
+                return true;
+            }
+        }
+        return true;
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+    {
+        true
+    }
+}
 
 #[cfg(test)]
 pub(crate) fn set_mock_sampler(sampler: Box<dyn SystemSampler>) {
@@ -232,6 +360,9 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Record frame duration for GPU pressure/meter
     crate::status_sampler::record_frame_duration(Duration::from_secs_f32(ui.input(|i| i.stable_dt)));
 
+    // Schedule status bar poll repaint twice per second (500ms) for fast battery/power detection
+    ui.ctx().request_repaint_after(Duration::from_millis(500));
+
     // Sample system metrics based on preference frequency (0.5s up to 2s)
     let refresh_secs = app.preferences.status_bar_refresh_secs.clamp(0.5, 2.0);
     let now = Instant::now();
@@ -292,6 +423,29 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         x_text = display_btn_rect.right() + 4.0 * s;
 
         // Divider after display button
+        ui.painter().vline(x_text, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+        x_text += 8.0 * s;
+
+        // Battery saver / charging button (between Display and Max Quality)
+        let charging_or_ws = is_charging_or_workstation();
+        let (bs_icon, bs_tooltip, bs_active, bs_disabled) = if charging_or_ws {
+            ("battery_charging", "Battery Charging (AC Power)", true, true)
+        } else if app.preferences.battery_saver {
+            ("battery_saver_on", "Battery Saver: On", true, false)
+        } else {
+            ("battery_saver_off", "Battery Saver: Off", false, false)
+        };
+
+        let bs_btn_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+        solidcraft_ui_registry::publish_target("status:battery_saver", bs_btn_rect);
+
+        let bs_resp = show_status_icon_button(ui, bs_btn_rect, "status_battery_saver_btn", bs_icon, bs_active, bs_disabled, bs_tooltip, &t);
+        if !bs_disabled && bs_resp.clicked() {
+            app.preferences.battery_saver = !app.preferences.battery_saver;
+        }
+        x_text = bs_btn_rect.right() + 4.0 * s;
+
+        // Divider after battery saver button
         ui.painter().vline(x_text, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
         x_text += 8.0 * s;
 
@@ -900,7 +1054,12 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let box_r = Rect::from_center_size(c, vec2(12.0, 12.0));
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
         }
-        "creative" | "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate"
+        "battery_charging" | "battery_saver_on" => {
+            let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
+            let green = Color32::from_rgb(0x22, 0xc5, 0x5e);
+            crate::icons::paint_ink(painter, icon_rect, mode, green);
+        }
+        "battery_saver_off" | "creative" | "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate"
         | "unisolate" | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components" | "select_sketch"
         | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" | "log" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
@@ -977,8 +1136,7 @@ fn show_status_icon_button(
 
     paint_shading_icon(ui.painter(), rect, mode, icon_color, 1.8);
 
-    let response =
-        if disabled { response.backing_on_hover_text(format!("{tooltip} (Unsupported)")) } else { response.backing_on_hover_text(tooltip) };
+    let response = response.backing_on_hover_text(tooltip);
 
     response
 }
@@ -1144,5 +1302,27 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn status_bar_battery_saver_button_test() {
+        set_mock_power_charging(Some(false));
+        let mut h = crate::scenario::Harness::new();
+        h.app.preferences.status_bar = true;
+        h.app.preferences.status_bar_collapsed = false;
+        h.frames(3);
+        let bs_rect = solidcraft_ui_registry::rect_of("status:battery_saver").expect("status:battery_saver button should be present");
+        assert!(bs_rect.width() > 0.0);
+
+        let was_on = h.app.preferences.battery_saver;
+        h.step(&serde_json::json!({"click":{"handle":"status:battery_saver"}})).unwrap();
+        assert_ne!(h.app.preferences.battery_saver, was_on, "clicking status:battery_saver toggles preferences.battery_saver on battery");
+
+        set_mock_power_charging(Some(true));
+        h.frames(2);
+        let was_pref = h.app.preferences.battery_saver;
+        h.step(&serde_json::json!({"click":{"handle":"status:battery_saver"}})).unwrap();
+        assert_eq!(h.app.preferences.battery_saver, was_pref, "clicking status:battery_saver while charging does nothing");
+        set_mock_power_charging(None);
     }
 }
