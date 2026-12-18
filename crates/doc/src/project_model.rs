@@ -1002,4 +1002,28 @@ mod tests {
         let data_env = proj.environment(EnvironmentKind::Data).expect("DATA env");
         assert_eq!(data_env.documents[0].workbook().expect("wb").sheets[0].name, "Components");
     }
+
+    #[test]
+    fn document_with_multi_env_project_roundtrips_through_document_from_json() {
+        let mut proj = Project::new("Project");
+        let mut inner_cad = Document::new("Model1");
+        inner_cad.project = None;
+        let cad_doc = proj.create_document(EnvironmentKind::Cad, Some("Model1".into()), None);
+        cad_doc.data = EnvironmentDocumentData::Cad {
+            document: Some(Box::new(inner_cad)),
+        };
+        proj.create_document(EnvironmentKind::Data, Some("Spreadsheet1".into()), None);
+        proj.create_document(EnvironmentKind::Pcb, Some("PCB1".into()), None);
+        proj.create_document(EnvironmentKind::Sim, Some("SIM1".into()), None);
+        proj.create_document(EnvironmentKind::Cam, Some("CAM1".into()), None);
+        proj.create_document(EnvironmentKind::Fieldcraft, Some("Fieldcraft1".into()), None);
+
+        let mut outer = Document::new("Model1");
+        outer.project = Some(Box::new(proj));
+
+        let json = outer.to_json_checked().expect("to_json_checked");
+        let restored = Document::from_json(&json).expect("Document::from_json");
+        assert!(restored.project.is_some());
+        assert_eq!(restored.project.as_ref().unwrap().total_documents(), 6);
+    }
 }

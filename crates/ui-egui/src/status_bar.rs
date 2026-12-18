@@ -833,7 +833,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
             ui.interact(meter_rect, egui::Id::unique(&format!("sb_meter_{lbl}")), Sense::hover()).backing_on_hover_text(tip);
 
-            right_cursor = meter_rect.left() - 4.0 * s;
+            right_cursor = meter_rect.left() - 8.0 * s;
         }
     }
 
