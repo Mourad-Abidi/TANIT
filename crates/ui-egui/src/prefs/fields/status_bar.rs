@@ -45,6 +45,10 @@ macro_rules! status_bar_preferences {
             status_bar_refresh_secs: f32 = 1.0, PAGE_STATUS_BAR, accept(0.5..=2.0);
             /// Show or hide viewport tools and pick modes in the status bar.
             status_bar_tools: bool = true, PAGE_STATUS_BAR;
+            /// Smart suggestions mode ("off", "on", "smart").
+            suggestions_mode: String = "off".into(), PAGE_STATUS_BAR;
+            /// Custom TANIT green pointer (true = On, false = Off).
+            tanit_cursor: bool = true, PAGE_STATUS_BAR;
         }
     };
 }

@@ -23,6 +23,7 @@ pub mod access;
 pub mod agent_chat;
 pub mod agent_cursor;
 pub mod agent_label;
+pub mod tanit_cursor;
 pub mod ai_connect;
 pub use solidcraft_ui_kit::app_bar;
 pub(crate) mod assemble_snap;
@@ -6164,6 +6165,7 @@ impl SolveApp {
         if !self.home.open {
             agent_cursor::paint(self, ui.ctx());
         }
+        tanit_cursor::paint(self, ui.ctx());
         if self.file_picker_busy() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }

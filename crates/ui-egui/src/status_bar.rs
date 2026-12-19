@@ -921,8 +921,74 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             if ai_resp.clicked() {
                 crate::agent_chat::toggle(app);
             }
-            right_cursor = ai_rect.left() - 14.0 * s;
+            right_cursor = ai_rect.left() - 6.0 * s;
         }
+
+        // Separator before Suggestions button (after Assistant)
+        ui.painter().vline(right_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+        right_cursor -= 8.0 * s;
+
+        // Suggestions button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
+        let sug_mode = app.preferences.suggestions_mode.as_str();
+        let (sug_icon, sug_label, sug_tooltip, sug_color, sug_active) = match sug_mode {
+            "on" => (
+                "suggestions_on",
+                "On",
+                "Suggestions On",
+                Color32::from_rgb(0x22, 0xc5, 0x5e),
+                true,
+            ),
+            "smart" => (
+                "suggestions_smart",
+                "Smart",
+                "Smart Suggestions",
+                Color32::from_rgb(0x22, 0xc5, 0x5e),
+                true,
+            ),
+            _ => (
+                "suggestions_off",
+                "Off",
+                "Suggestions Off",
+                t.text,
+                false,
+            ),
+        };
+        let sug_w = if hide_labels { 20.0 } else { match sug_mode { "smart" => 60.0, _ => 50.0 } } * s;
+        let sug_rect = Rect::from_min_size(pos2(right_cursor - sug_w, cy - 10.0 * s), vec2(sug_w, 20.0 * s));
+        solidcraft_ui_registry::publish_target("status:suggestions", sug_rect);
+        let sug_resp = ui.interact(sug_rect, egui::Id::unique("sb_suggestions_btn"), Sense::click());
+        if sug_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let sug_bg = if sug_active || sug_resp.hovered() { t.file_background } else { t.toolbar };
+        ui.painter().rect_filled(sug_rect, f32::from(t.control_radius) * s, sug_bg);
+        if sug_active || sug_resp.hovered() {
+            ui.painter().rect_stroke(sug_rect, f32::from(t.control_radius) * s, Stroke::new(1.0, t.border), StrokeKind::Outside);
+        }
+        let sug_icon_rect = Rect::from_center_size(pos2(sug_rect.left() + 10.0 * s, py(sug_rect.center())), vec2(14.0 * s, 14.0 * s));
+        crate::icons::paint_ink(ui.painter(), sug_icon_rect, sug_icon, sug_color);
+        if !hide_labels {
+            let galley =
+                ui.painter().layout_no_wrap(sug_label.into(), FontId::proportional(t.font_small * s), sug_color);
+            ui.painter().galley(
+                pos2(sug_icon_rect.right() + 4.0 * s, py(sug_rect.center()) - vy(galley.size()) / 2.0),
+                galley,
+                sug_color,
+            );
+        }
+        let sug_resp = sug_resp.backing_on_hover_text(sug_tooltip);
+        if sug_resp.clicked() {
+            app.preferences.suggestions_mode = match sug_mode {
+                "off" => "on".to_string(),
+                "on" => "smart".to_string(),
+                _ => "off".to_string(),
+            };
+        }
+        right_cursor = sug_rect.left() - 6.0 * s;
+
+        // Separator after Suggestions button (before Messages)
+        ui.painter().vline(right_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+        right_cursor -= 8.0 * s;
 
         // Messages button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
         let msg_active = app.messages.open;
@@ -965,6 +1031,18 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.log_window.open = !app.log_window.open;
         }
         right_cursor = log_rect.left() - 14.0 * s;
+
+        // TANIT Cursor toggle button (icon-only, width 24, height 20)
+        let cursor_active = app.preferences.tanit_cursor;
+        let cursor_icon = if cursor_active { "tanit_cursor_on" } else { "tanit_cursor_off" };
+        let cursor_tooltip = if cursor_active { tr!(app, "ui.tanit_cursor_on") } else { tr!(app, "ui.tanit_cursor_off") };
+        let cursor_rect = Rect::from_min_size(pos2(right_cursor - 24.0 * s, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+        solidcraft_ui_registry::publish_target("status:tanit_cursor", cursor_rect);
+        let cursor_resp = show_status_icon_button(ui, cursor_rect, "sb_tanit_cursor_btn", cursor_icon, cursor_active, false, &cursor_tooltip, &t);
+        if cursor_resp.clicked() {
+            app.preferences.tanit_cursor = !app.preferences.tanit_cursor;
+        }
+        right_cursor = cursor_rect.left() - 14.0 * s;
     }
 
     // 3 RING METERS: RAM, CPU, GPU
@@ -1062,7 +1140,8 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
         }
         "battery_saver_off" | "creative" | "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate"
         | "unisolate" | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components" | "select_sketch"
-        | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" | "log" => {
+        | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" | "log" | "tanit_cursor_on" | "tanit_cursor_off"
+        | "suggestions_off" | "suggestions_on" | "suggestions_smart" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }
@@ -1325,5 +1404,47 @@ mod tests {
         h.step(&serde_json::json!({"click":{"handle":"status:battery_saver"}})).unwrap();
         assert_eq!(h.app.preferences.battery_saver, was_pref, "clicking status:battery_saver while charging does nothing");
         set_mock_power_charging(None);
+    }
+
+    #[test]
+    fn status_bar_suggestions_button_test() {
+        let mut h = crate::scenario::Harness::new();
+        h.app.preferences.status_bar = true;
+        h.app.preferences.status_bar_collapsed = false;
+        h.app.preferences.suggestions_mode = "off".to_string();
+        h.frames(3);
+        let sug_rect = solidcraft_ui_registry::rect_of("status:suggestions").expect("status:suggestions button should be published");
+        assert!(sug_rect.width() > 0.0);
+
+        // State: off -> on
+        h.step(&serde_json::json!({"click":{"handle":"status:suggestions"}})).unwrap();
+        assert_eq!(h.app.preferences.suggestions_mode, "on", "clicking suggestions button switches from off to on");
+
+        // State: on -> smart
+        h.step(&serde_json::json!({"click":{"handle":"status:suggestions"}})).unwrap();
+        assert_eq!(h.app.preferences.suggestions_mode, "smart", "clicking suggestions button switches from on to smart");
+
+        // State: smart -> off
+        h.step(&serde_json::json!({"click":{"handle":"status:suggestions"}})).unwrap();
+        assert_eq!(h.app.preferences.suggestions_mode, "off", "clicking suggestions button switches from smart to off");
+    }
+
+    #[test]
+    fn status_bar_tanit_cursor_button_test() {
+        let mut h = crate::scenario::Harness::new();
+        h.app.preferences.status_bar = true;
+        h.app.preferences.status_bar_collapsed = false;
+        h.app.preferences.tanit_cursor = true;
+        h.frames(3);
+        let cursor_rect = solidcraft_ui_registry::rect_of("status:tanit_cursor").expect("status:tanit_cursor button should be published");
+        assert!(cursor_rect.width() > 0.0);
+
+        // State: true -> false
+        h.step(&serde_json::json!({"click":{"handle":"status:tanit_cursor"}})).unwrap();
+        assert_eq!(h.app.preferences.tanit_cursor, false, "clicking tanit_cursor button switches from true to false");
+
+        // State: false -> true
+        h.step(&serde_json::json!({"click":{"handle":"status:tanit_cursor"}})).unwrap();
+        assert_eq!(h.app.preferences.tanit_cursor, true, "clicking tanit_cursor button switches from false to true");
     }
 }

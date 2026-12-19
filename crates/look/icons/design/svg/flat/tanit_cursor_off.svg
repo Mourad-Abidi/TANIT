@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>TANIT Cursor Off</title>
+  <path
+    d="M14.7 9.3 L49.3 36.8 L33.6 38.7 L41.1 53.9 C41.9 55.5 41.1 57.3 39.5 58.1 C37.9 58.9 36.0 58.1 35.2 56.5 L27.7 41.3 L16.5 51.2 C15.5 52.3 13.9 51.5 13.9 49.9 L13.9 10.9 C13.9 9.6 13.6 8.5 14.7 9.3 Z"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="4.5"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+</svg>

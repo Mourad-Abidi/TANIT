@@ -403,6 +403,9 @@ split_body	false
 split_face	false
 spun	false
 star	false
+suggestions_off	false
+suggestions_on	false
+suggestions_smart	false
 status_error	false
 status_pin	false
 status_recovery	false

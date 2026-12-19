@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Aided Suggestions</title>
+  <path d="M20 46L36 46" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M23 54L33 54" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M20 46L20 41C20 37 14 33 14 25A14 14 0 0 1 42 25C42 33 36 37 36 41L36 46" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M24 30L28 35L32 30" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M28 4L28 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M11 10L14 13" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M4 25L8 25" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M9 39L13 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M48 27L52 27" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M47 39L43 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M50 5C50 11 52 13 58 13C52 13 50 15 50 21C50 15 48 13 42 13C48 13 50 11 50 5Z" fill="currentColor" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
