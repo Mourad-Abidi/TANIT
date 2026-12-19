@@ -131,7 +131,7 @@ fn generate_cursor_bitmap(is_dark: bool) -> CustomCursorImage {
     let poly = cursor_polygon_relative();
     // 25% smaller cursor scale (reduced from 1.35 to 1.01)
     let scale = 1.01f32;
-    let outline_width = 2.0f32;
+    let outline_width = 1.1f32;
 
     let fill_rgb = if is_dark { (34.0, 197.0, 94.0) } else { (255.0, 255.0, 255.0) };
     let stroke_rgb = if is_dark { (255.0, 255.0, 255.0) } else { (34.0, 197.0, 94.0) };
