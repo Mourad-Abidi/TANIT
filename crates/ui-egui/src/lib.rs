@@ -366,6 +366,7 @@ pub(crate) mod plugin_workspaces;
 pub(crate) mod plugins;
 pub mod point_clouds;
 pub mod policy;
+pub mod power;
 pub mod prefs;
 pub mod prefs_notice;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1097,6 +1098,7 @@ pub struct SolveApp {
     pub settings_profiles: settings_profiles::Profiles,
     /// Preferences kept between runs, and their window.
     pub preferences: prefs::Prefs,
+    pub power_profile: crate::power::PowerProfile,
     pub prefs_window: prefs::PrefsWindow,
     /// The slicers the Save as mesh dialog offers.
     pub slicer_menu: dialogs_save_mesh::SlicerMenu,
@@ -1589,6 +1591,7 @@ impl SolveApp {
             toolbar_custom: toolbar_custom::ToolbarCustom::default(),
             settings_profiles: settings_profiles::Profiles::default(),
             preferences: prefs::Prefs::default(),
+            power_profile: crate::power::PowerProfile::default(),
             prefs_window: prefs::PrefsWindow::default(),
             slicer_menu: dialogs_save_mesh::SlicerMenu::default(),
             preview: preview::PreviewState::default(),

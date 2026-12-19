@@ -360,11 +360,12 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Record frame duration for GPU pressure/meter
     crate::status_sampler::record_frame_duration(Duration::from_secs_f32(ui.input(|i| i.stable_dt)));
 
-    // Schedule status bar poll repaint twice per second (500ms) for fast battery/power detection
-    ui.ctx().request_repaint_after(Duration::from_millis(500));
+    // Schedule status bar poll repaint based on active power state (500ms charging, 1000ms saver off, 2000ms saver on)
+    let poll_interval_ms = (app.power_profile.effective_status_bar_refresh_secs(app.preferences.status_bar_refresh_secs) * 1000.0) as u64;
+    ui.ctx().request_repaint_after(Duration::from_millis(poll_interval_ms));
 
-    // Sample system metrics based on preference frequency (0.5s up to 2s)
-    let refresh_secs = app.preferences.status_bar_refresh_secs.clamp(0.5, 2.0);
+    // Sample system metrics based on power profile refresh frequency
+    let refresh_secs = app.power_profile.effective_status_bar_refresh_secs(app.preferences.status_bar_refresh_secs);
     let now = Instant::now();
     let should_sample = LAST_SAMPLE.lock().unwrap().map_or(true, |last| now.duration_since(last) >= Duration::from_secs_f32(refresh_secs));
     if should_sample {
@@ -428,12 +429,11 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         // Battery saver / charging button (between Display and Max Quality)
         let charging_or_ws = is_charging_or_workstation();
-        let (bs_icon, bs_tooltip, bs_active, bs_disabled) = if charging_or_ws {
-            ("battery_charging", "Battery Charging (AC Power)", true, true)
-        } else if app.preferences.battery_saver {
-            ("battery_saver_on", "Battery Saver: On", true, false)
-        } else {
-            ("battery_saver_off", "Battery Saver: Off", false, false)
+        let power_state = app.power_profile.update(charging_or_ws, app.preferences.battery_saver);
+        let (bs_icon, bs_tooltip, bs_active, bs_disabled) = match power_state {
+            crate::power::PowerState::Charging => ("battery_charging", "Battery Charging (AC Power)", true, true),
+            crate::power::PowerState::PowerSaverOn => ("battery_saver_on", "Battery Saver: On", true, false),
+            crate::power::PowerState::PowerSaverOff => ("battery_saver_off", "Battery Saver: Off", false, false),
         };
 
         let bs_btn_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
@@ -450,17 +450,18 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         x_text += 8.0 * s;
 
         // Three performance/quality mode buttons: Max Quality, Balanced Mode, Max Performance
-        let current_quality = &app.preferences.display_quality;
+        let current_quality = app.power_profile.effective_display_quality(&app.preferences.display_quality);
+        let quality_disabled = power_state.controls_disabled();
         let quality_modes = [
-            ("quality", "Max Quality", current_quality == "ultra" || current_quality == "fine"),
-            ("balanced_mode", "Balanced Mode", current_quality == "normal"),
-            ("perfermance", "Max Performance", current_quality == "coarse"),
+            ("quality", if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Max Quality" }, current_quality == "ultra" || current_quality == "fine"),
+            ("balanced_mode", if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Balanced Mode" }, current_quality == "normal"),
+            ("perfermance", if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Max Performance" }, current_quality == "coarse"),
         ];
 
         for (mode_id, label, active) in quality_modes {
             let btn_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-            let resp = show_status_icon_button(ui, btn_rect, &format!("status_mode_{mode_id}"), mode_id, active, false, label, &t);
-            if resp.clicked() {
+            let resp = show_status_icon_button(ui, btn_rect, &format!("status_mode_{mode_id}"), mode_id, active, quality_disabled, label, &t);
+            if !quality_disabled && resp.clicked() {
                 match mode_id {
                     "quality" => {
                         app.preferences.display_quality = "ultra".to_string();

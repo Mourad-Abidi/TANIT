@@ -227,7 +227,7 @@ pub use picks::{
 };
 pub use projection::{PlanarPiece, PlanarSpline};
 pub use rigor::with_rigor;
-pub use runtime::{Stop, for_each_on_threads, kernel_thread, map_on_threads, stop_token};
+pub use runtime::{Stop, for_each_on_threads, kernel_thread, map_on_threads, set_thread_limit_override, stop_token, thread_limit_override};
 pub use validity::{SmlibCheck, Validity, largest_gap, validity};
 
 use solidcraft_kernel_api::OpKind;

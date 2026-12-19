@@ -2618,8 +2618,12 @@ pub fn apply(app: &mut SolveApp, ctx: &egui::Context) {
     apply_file_limits(&app.preferences);
     apply_sketch_limit(&app.preferences);
     apply_tolerance_heal(&app.preferences);
-    // The viewport's display quality (an unknown saved value draws at Normal).
-    let quality = solidcraft_engine::doc::display_quality::DisplayQuality::parse(&app.preferences.display_quality).unwrap_or_default();
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+    solidcraft_kernel::set_thread_limit_override(app.power_profile.effective_kernel_max_threads(cores));
+    set_autosave(app);
+    // The viewport's display quality (an unknown saved value draws at Normal, overridden by power profile if active).
+    let effective_q_str = app.power_profile.effective_display_quality(&app.preferences.display_quality);
+    let quality = solidcraft_engine::doc::display_quality::DisplayQuality::parse(effective_q_str).unwrap_or_default();
     solidcraft_engine::doc::display_quality::set_current(quality);
     app.prefs_window.drawn_quality = Some(quality);
     // The view's up axis follows the preference (set in the dialog, by ui.prefs or loaded).
@@ -2743,11 +2747,16 @@ pub(crate) fn apply_new_design_units_on(session: &mut solidcraft_engine::Session
     }
 }
 
-/// The autosave interval follows `app.autosave_minutes` (0: off).
+/// The autosave interval follows `app.autosave_minutes` (0: off), scaled by active power profile.
 pub fn set_autosave(app: &mut SolveApp) {
     let m = app.autosave_minutes;
     if let Some(a) = app.autosave.as_mut() {
-        a.interval = if m > 0.0 { std::time::Duration::from_secs_f64(m * 60.0) } else { std::time::Duration::MAX };
+        let base_secs = if m > 0.0 { m * 60.0 } else { 0.0 };
+        a.interval = if m > 0.0 {
+            std::time::Duration::from_secs_f64(app.power_profile.effective_autosave_secs(base_secs))
+        } else {
+            std::time::Duration::MAX
+        };
     }
 }
 

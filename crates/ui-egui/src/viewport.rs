@@ -2297,14 +2297,28 @@ struct CameraRest {
     moved_at: f64,
 }
 
+fn refine_still_ms_for(app: &SolveApp) -> f64 {
+    match app.power_profile.state {
+        crate::power::PowerState::Charging => 150.0,
+        crate::power::PowerState::PowerSaverOff => 300.0,
+        crate::power::PowerState::PowerSaverOn => 1000.0,
+    }
+}
+
 impl CameraRest {
     /// Notes this frame's camera (a hash of the view) at `now` (ms); how much longer (ms) the
     /// camera has to stand still, 0 once it has for [`REFINE_STILL_MS`].
     fn wait(&mut self, camera: u64, now: f64) -> f64 {
+        self.wait_for(camera, now, REFINE_STILL_MS)
+    }
+
+    /// Notes this frame's camera at `now` (ms); how much longer (ms) the camera has to stand
+    /// still, 0 once it has for `refine_still_ms`.
+    fn wait_for(&mut self, camera: u64, now: f64, refine_still_ms: f64) -> f64 {
         if camera != self.camera {
             *self = CameraRest { camera, moved_at: now };
         }
-        (REFINE_STILL_MS - (now - self.moved_at)).max(0.0)
+        (refine_still_ms - (now - self.moved_at)).max(0.0)
     }
 }
 
@@ -2324,7 +2338,7 @@ fn update_refinement(app: &mut SolveApp, ctx: &egui::Context, proj: &Proj) {
     // model scene, which in a large assembly takes tens of milliseconds a time. The bodies keep
     // the step they have until the camera has stood still for [`REFINE_STILL_MS`].
     let camera = crate::sketch_display::projection_key(proj, app.viewport.pixels_per_point());
-    let wait = app.viewport.lod_rest.wait(camera, crate::now_ms());
+    let wait = app.viewport.lod_rest.wait_for(camera, crate::now_ms(), refine_still_ms_for(app));
     if wait > 0.0 {
         ctx.request_repaint_after(std::time::Duration::from_millis(wait as u64 + 5));
         return;
@@ -2375,10 +2389,11 @@ fn update_refinement(app: &mut SolveApp, ctx: &egui::Context, proj: &Proj) {
             edge_steps.push((id, ppm, q.chord(b.body.size())));
         }
     }
+    let max_jobs = app.power_profile.effective_lod_jobs();
     let (busy, patch) = match app.viewport.lod.lock() {
         Ok(mut lod) => {
             let changed = lod.update_edges_changed(edge_steps);
-            let steps = lod.update(q, candidates, &known.live);
+            let steps = lod.update_with_max_jobs(q, candidates, &known.live, max_jobs);
             lod.stats.choose_ms = crate::now_ms() - t0;
             // Edges alone: the scene patches the blocks those bodies are in. A body drawn at
             // another step draws other triangles, so its block is a new one: the scene is built.
@@ -5219,7 +5234,7 @@ fn shadow_geometry(app: &SolveApp, st: &std::sync::Arc<solidcraft_engine::doc::M
 
 /// Whether the view includes ground-shadow data. Projected shadows handle their visible side on the GPU.
 fn ground_shadow_shown(app: &SolveApp) -> bool {
-    app.ui.ground_shadow
+    app.power_profile.effective_ground_shadow(app.ui.ground_shadow)
         && app.ui.visual_style != 2
         && (app.cam.pitch > 0.0 || app.preferences.ground_shadow_style == crate::prefs::GroundShadowStyle::Projected)
 }

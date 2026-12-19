@@ -265,7 +265,7 @@ impl Lod {
     /// Choose each candidate's step, start planning the steps not made yet, and swap in those
     /// that are ready. `live` are the ids of every body in the model now (hidden ones too): the
     /// cache drops the others. Returns whether any body's drawn step changed.
-    pub fn update(&mut self, q: DisplayQuality, candidates: Vec<Candidate<'_>>, live: &std::collections::HashSet<usize>) -> bool {
+    pub fn update_with_max_jobs(&mut self, q: DisplayQuality, candidates: Vec<Candidate<'_>>, live: &std::collections::HashSet<usize>, max_jobs: usize) -> bool {
         self.clock += 1;
         self.collect();
         let mut changed = false;
@@ -329,7 +329,7 @@ impl Lod {
                 None => requests.push((i, k)),
             }
         }
-        self.start(q, &candidates, requests);
+        self.start_with_max_jobs(q, &candidates, requests, max_jobs);
         // Keep the steps drawn now from being evicted.
         let shown_sources: HashMap<usize, usize> = candidates.iter().zip(&sources).map(|(c, s)| (c.id, *s)).collect();
         for (id, k) in &self.shown {
@@ -346,6 +346,11 @@ impl Lod {
             self.generation += 1;
         }
         changed
+    }
+
+    #[allow(dead_code)]
+    pub fn update(&mut self, q: DisplayQuality, candidates: Vec<Candidate<'_>>, live: &std::collections::HashSet<usize>) -> bool {
+        self.update_with_max_jobs(q, candidates, live, MAX_JOBS)
     }
 
     /// Whether refinements are still being planned (the viewport repaints to collect them).
@@ -395,11 +400,16 @@ impl Lod {
 
     /// Plan the requested steps: off the UI thread, a few at a time, the most needed first (the
     /// web has no threads: one per frame, right away).
-    fn start(&mut self, q: DisplayQuality, candidates: &[Candidate<'_>], mut requests: Vec<(usize, u8)>) {
+    #[allow(dead_code)]
+    fn start(&mut self, q: DisplayQuality, candidates: &[Candidate<'_>], requests: Vec<(usize, u8)>) {
+        self.start_with_max_jobs(q, candidates, requests, MAX_JOBS);
+    }
+
+    fn start_with_max_jobs(&mut self, q: DisplayQuality, candidates: &[Candidate<'_>], mut requests: Vec<(usize, u8)>, max_jobs: usize) {
         requests.sort_by(|a, b| candidates[b.0].err_px.total_cmp(&candidates[a.0].err_px));
         #[cfg(not(target_arch = "wasm32"))]
         for (i, k) in requests {
-            if self.jobs.len() >= MAX_JOBS {
+            if self.jobs.len() >= max_jobs {
                 break;
             }
             let body = candidates[i].body.clone();

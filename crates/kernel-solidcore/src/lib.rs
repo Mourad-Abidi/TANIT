@@ -188,6 +188,8 @@ pub use par::for_each_on_threads;
 pub use par::kernel_thread;
 pub use par::map_on_threads;
 pub use par::map_with_local_pools;
+pub use par::set_thread_limit_override;
+pub use par::thread_limit_override;
 #[cfg(test)]
 mod display_plan_tests;
 mod foot_blend;

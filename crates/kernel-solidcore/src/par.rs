@@ -9,6 +9,18 @@ use crate::{Result, guard};
 /// Rust starts other threads with 2 MiB.
 pub const KERNEL_STACK: usize = 8 << 20;
 
+static THREAD_LIMIT_OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Set dynamic thread count override for kernel thread pools (0 = no override).
+pub fn set_thread_limit_override(limit: usize) {
+    THREAD_LIMIT_OVERRIDE.store(limit, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Read dynamic thread count override for kernel thread pools (0 = no override).
+pub fn thread_limit_override() -> usize {
+    THREAD_LIMIT_OVERRIDE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// A thread named `name` with the kernel's stack ([`KERNEL_STACK`]), for a thread that runs
 /// kernel work (an operation, an evaluation, a mesh).
 pub fn kernel_thread(name: &str) -> std::thread::Builder {
@@ -109,6 +121,8 @@ pub fn map_on_threads<T: Sync, R: Send>(items: &[T], max_threads: usize, f: impl
         }
         r
     };
+    let override_limit = THREAD_LIMIT_OVERRIDE.load(std::sync::atomic::Ordering::Relaxed);
+    let max_threads = if override_limit > 0 { max_threads.min(override_limit).max(1) } else { max_threads };
     // Std threads on the desktop, the browser build's worker pool, or this thread
     // (solidcore_par); every item already runs under the guard, so `None` is only a lost worker.
     let out: Vec<Option<R>> = solidcore_par::map("solidcraft-each", items, max_threads, one).into_iter().map(Option::flatten).collect();
