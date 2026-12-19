@@ -1393,8 +1393,8 @@ fn fixed_points_axis(app: &SolveApp, feature: u64) -> bool {
     use solidcraft_engine::doc::construct::{AxisDef, GeoRef};
     let fixed = |g: &GeoRef| matches!(g, GeoRef::Point { .. } | GeoRef::Origin);
     app.session.doc.feature(feature).is_some_and(|f| match &f.kind {
-        ConstructionAxis { def: AxisDef::TwoPoints { a, b } } => fixed(a) && fixed(b),
-        ConstructionAxis { def: AxisDef::NormalToFace { face: GeoRef::Face { .. }, point } } => fixed(point),
+        ConstructionAxis { def: AxisDef::TwoPoints { a, b }, .. } => fixed(a) && fixed(b),
+        ConstructionAxis { def: AxisDef::NormalToFace { face: GeoRef::Face { .. }, point }, .. } => fixed(point),
         _ => false,
     })
 }

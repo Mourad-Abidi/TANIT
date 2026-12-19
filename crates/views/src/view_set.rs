@@ -61,7 +61,7 @@ impl ViewKind {
             ViewKind::Sheet => "Sheet",
             ViewKind::Render => "Render",
             ViewKind::Animation => "Animation",
-            ViewKind::Data => "DATA",
+            ViewKind::Data => "Data",
         }
     }
 }

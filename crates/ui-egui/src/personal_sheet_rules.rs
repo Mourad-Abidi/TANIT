@@ -140,6 +140,7 @@ impl Rule {
             material: self.material.clone(),
             unfold_method: self.unfold_method.clone(),
             unfold_value: self.unfold_value.clone(),
+            units: String::new(),
         }
     }
 

@@ -172,6 +172,7 @@ solidcore-kernel = { path = "solidcore/crates/solidcore-kernel" }
 # Plain CAD values no kernel owns (points, planes, profiles): kernel-neutral, kept in the solidcore
 # subtree so its mirror builds on its own (docs/design/kernel-layer.md §3, "The neutral crate").
 cad-values = { path = "solidcore/crates/cad-values" }
+solidcore-weld-values = { path = "solidcore/crates/solidcore-weld-values" }
 cad-refusals = { path = "solidcore/crates/cad-refusals" }
 # A failure's plain data (its kinds, code and class), the same for every kernel (RFC 0024 §14.2): neutral, no kernel.
 solidcore-failure = { path = "solidcore/crates/solidcore-failure" }
@@ -254,6 +255,14 @@ encoding_rs = "0.8"
 # glTF 2.0 import (MIT OR Apache-2.0): the document model and GLB container only; buffers are
 # read by crates/io itself, so no image decoding or file access comes with it.
 gltf = { version = "1.4", default-features = false, features = ["names"] }
+# build script & TypeScript code mode dependencies
+rquickjs = { version = "=0.15.0", default-features = false, features = ["std"] }
+oxc_allocator = "=0.161.0"
+oxc_ast = "=0.161.0"
+oxc_ast_visit = "=0.161.0"
+oxc_parser = "=0.161.0"
+oxc_span = "=0.161.0"
+oxc_syntax = "=0.161.0"
 # The computer's name in a design's "open elsewhere" lock file (MIT OR Apache-2.0; already in the
 # tree through x11rb).
 gethostname = "1"

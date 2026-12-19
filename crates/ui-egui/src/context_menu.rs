@@ -1176,7 +1176,7 @@ fn feature_items(app: &SolveApp, id: u64) -> Vec<Item> {
         items.push(
             act("ui.groupFeatures", "Group Features", "feature_group")
                 .with(json!({ "features": targets, "parent": parent }))
-                .on(exists && app.session.group_refusal(&targets, parent).is_none()),
+                .on(exists && app.session.group_refusal(&targets, parent.map(Into::into)).is_none()),
         );
     }
     items
@@ -3223,7 +3223,7 @@ pub fn toggle_visibility(app: &mut SolveApp) {
         || joints.iter().any(|j| app.session.joint_visible(*j))
         || sketches.iter().any(|s| crate::browser::sketch_visible(app, *s))
         || origin.iter().any(|o| !app.session.visibility.hidden_origin.contains(o))
-        || app.session.doc.canvases.iter().any(|c| canvases.contains(&c.id) && c.visible);
+        || app.session.doc.canvases.iter().any(|c| canvases.contains(&c.id.into()) && c.visible);
     let hide = any_visible;
     // One command for the picked bodies, construction items and sketches: the same step the
     // menus run, so hiding from the viewport (V) is undone like any other hide (#2219).

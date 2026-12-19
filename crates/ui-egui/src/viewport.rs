@@ -4532,7 +4532,6 @@ fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::Pb
         pbr: true,
         two_sided: false,
         turn: None,
-        pattern: name.map_or(0, pattern_from_name),
         ..Default::default()
     })
 }
@@ -6312,7 +6311,7 @@ fn pick_cached_with(app: &mut SolveApp, proj: &Proj, pos: Pos2, feedback: Option
         c.filters.len().hash(&mut h);
         for (k, f) in c.filters.iter().enumerate() {
             f.property.hash(&mut h);
-            if let Some(range) = app.tree.cloud_panel.as_ref().and_then(|p| p.playing(c.id, k)) {
+            if let Some(range) = app.tree.cloud_panel.as_ref().and_then(|p| p.playing(c.id.into(), k)) {
                 range.map(f64::to_bits).hash(&mut h);
             } else {
                 match &f.keep {
@@ -7249,7 +7248,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
             return None;
         }
-        let playing = |k: usize| app.tree.cloud_panel.as_ref().and_then(|p| p.playing(raw_cloud.id, k));
+        let playing = |k: usize| app.tree.cloud_panel.as_ref().and_then(|p| p.playing(raw_cloud.id.into(), k));
         let cloud = crate::point_clouds::as_drawn(raw_cloud, playing);
         let px = ((cloud.point_size as f32) * 0.5 + 2.0).max(6.0);
         let (a, b) = crate::pick_index::reach(proj, pos, px);
@@ -7258,7 +7257,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, options: PickOptions<'_>) -
                 proj.to_screen(w).map(|sp| sp.distance(pos)).filter(|d| *d <= px)
             })
         {
-            best_cloud.offer(dd, Hit::PointCloudPoint { cloud: hit.cloud, cloud_name: hit.cloud_name, index: hit.index, point: hit.point });
+            best_cloud.offer(dd, Hit::PointCloudPoint { cloud: hit.cloud.into(), cloud_name: hit.cloud_name, index: hit.index, point: hit.point });
         }
     }
     hits.extend(best_cloud.hits());
@@ -8044,7 +8043,7 @@ pub(crate) fn analysis_legend_data(app: &SolveApp) -> Option<AnalysisLegend> {
     // Thickness is read from the engine's analysis: its view mode carries the thickness negated
     // (`SurfaceAnalysis::mode`), the thinnest at the curvature ramp's tight end, the thickest at
     // its flat end.
-    if let Some(solidcraft_engine::SurfaceAnalysis::Thickness { min, max }) = app.session.analysis {
+    if let Some(solidcraft_engine::SurfaceAnalysis::Thickness { min, max, .. }) = app.session.analysis {
         let far = solidcraft_engine::thickness_far(min, max);
         let mm = |v: f64| crate::prefs::show_mm(app, v, 1);
         return Some((
@@ -8132,7 +8131,7 @@ pub fn hit_sel(h: &Hit) -> Option<Sel> {
         Hit::Plane { name, feature, .. } => Sel::Plane { name: name.clone(), feature: *feature },
         Hit::Axis { name, feature } => Sel::Axis { name: name.clone(), feature: *feature },
         Hit::ConstructionPoint { name, feature } => Sel::ConstructionPoint { name: name.clone(), feature: *feature },
-        Hit::PointCloudPoint { cloud, index, point, .. } => Sel::PointCloudPoint { cloud: *cloud, index: *index, point: *point },
+        Hit::PointCloudPoint { cloud, index, point, .. } => Sel::PointCloudPoint { cloud: (*cloud).into(), index: *index, point: *point },
         // Only the Frame Member dialog's path takes one (`dialogs_frame::end_pick`).
         Hit::MemberEnd { .. } | Hit::Centreline { .. } | Hit::PatternOpening { .. } => return None,
     })
@@ -8165,7 +8164,7 @@ pub(crate) fn sel_hit(app: &SolveApp, sel: &Sel) -> Option<Hit> {
         Sel::ConstructionPoint { name, feature } => Hit::ConstructionPoint { name: name.clone(), feature: *feature },
         Sel::PointCloudPoint { cloud, index, point } => {
             let cloud_name = app.session.doc.point_clouds.iter().find(|c| c.id == *cloud).map(|c| c.name.clone()).unwrap_or_default();
-            Hit::PointCloudPoint { cloud: *cloud, cloud_name, index: *index, point: *point }
+            Hit::PointCloudPoint { cloud: (*cloud).into(), cloud_name, index: *index, point: *point }
         }
         Sel::SketchCurve { id, sketch } => curve((*sketch).or(active)?, id)?,
         Sel::ExternalSketchCurve { sketch, id } => curve(*sketch, id)?,
@@ -11428,6 +11427,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             ao_samples,
             occlusion,
             edge_px,
+            coarse_lod_px: None,
             product: false,
             upload_error: None,
             key: published_key(app),

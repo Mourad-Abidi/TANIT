@@ -17,7 +17,8 @@ const OPENED: &str = "hole_folder_opened";
 /// only and no joints.
 pub(crate) fn holes(app: &SolveApp, id: u64) -> Option<Vec<u64>> {
     let doc = &app.session.doc;
-    let mut pending = vec![id];
+    let obj_id = solidcraft_engine::doc::ObjectId::from(id);
+    let mut pending = vec![obj_id];
     let mut seen = std::collections::BTreeSet::new();
     let mut ids = Vec::new();
     while let Some(id) = pending.pop() {

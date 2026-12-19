@@ -2940,6 +2940,7 @@ pub(crate) fn command(app: &mut SolveApp, id: &str, p: &Value) -> Result<Value, 
             .collect();
         return reply(serde_json::to_value(DocumentListResult {
             active_document_id: app.session.document_id.clone(),
+            shown_document_id: None,
             documents,
             // The File / Start page hides every design tab (#24254).
             start_page: app.home.open,
@@ -2984,6 +2985,8 @@ pub(crate) fn command(app: &mut SolveApp, id: &str, p: &Value) -> Result<Value, 
             document_id: s.document_id.clone(),
             name: tab_name(app, s),
             path: s.path.clone(),
+            background: true,
+            note: None,
             param_warnings: Vec::new(),
         }));
     }
@@ -3005,6 +3008,8 @@ pub(crate) fn command(app: &mut SolveApp, id: &str, p: &Value) -> Result<Value, 
         document_id: s.document_id.clone(),
         name: tab_name(app, s),
         path: s.path.clone(),
+        background: false,
+        note: None,
         param_warnings: Vec::new(),
     }))
 }

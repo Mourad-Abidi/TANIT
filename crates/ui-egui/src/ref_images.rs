@@ -65,7 +65,7 @@ fn decode_reference(bytes: &[u8]) -> Option<image::DynamicImage> {
 fn pixels(c: &Canvas) -> Option<Decoded> {
     PIXELS.with(|m| {
         let mut m = m.borrow_mut();
-        if let Some(cached) = m.get(&c.id)
+        if let Some(cached) = m.get(&c.id.into())
             && std::ptr::eq(cached.data.as_bytes(), c.bytes())
             && cached.orientation == c.orientation
         {
@@ -81,20 +81,20 @@ fn pixels(c: &Canvas) -> Option<Decoded> {
             });
             (v, [rgba.width(), rgba.height()], Arc::new(rgba.into_raw()))
         });
-        m.insert(c.id, Cached { data: c.data.clone(), orientation: c.orientation, decoded: d.clone() });
+        m.insert(c.id.into(), Cached { data: c.data.clone(), orientation: c.orientation, decoded: d.clone() });
         d
     })
 }
 
 fn forget_removed(app: &SolveApp) {
     let doc = &app.session.doc;
-    PIXELS.with(|m| m.borrow_mut().retain(|id, _| doc.canvases.iter().any(|c| c.id == *id)));
-    TEX.with(|t| t.borrow_mut().retain(|id, _| doc.canvases.iter().any(|c| c.id == *id)));
-    COVER.with(|t| t.borrow_mut().retain(|id, _| doc.canvases.iter().any(|c| c.id == *id)));
+    PIXELS.with(|m| m.borrow_mut().retain(|id, _| doc.canvases.iter().any(|c| u64::from(c.id) == *id)));
+    TEX.with(|t| t.borrow_mut().retain(|id, _| doc.canvases.iter().any(|c| u64::from(c.id) == *id)));
+    COVER.with(|t| t.borrow_mut().retain(|id, _| doc.canvases.iter().any(|c| u64::from(c.id) == *id)));
     let tracing = app.tree.canvas_panel.as_ref().is_some_and(|p| {
         p.trace
             && !app.session.folder_hidden(crate::browser::CANVASES)
-            && doc.canvases.iter().any(|c| c.id == p.canvas && c.visible && c.opacity > 0.0)
+            && doc.canvases.iter().any(|c| u64::from(c.id) == p.canvas && c.visible && c.opacity > 0.0)
     });
     if !tracing {
         TRACE_TEX.with(|t| *t.borrow_mut() = None);
@@ -109,7 +109,7 @@ fn cover(app: &SolveApp, c: &Canvas, state: &Arc<solidcraft_engine::doc::ModelSt
     // The placement without the picture, which the cover does not depend on.
     let placed = Canvas { data: Default::default(), ..c.clone() };
     COVER.with(|m| {
-        if let Some(cached) = m.borrow().get(&c.id)
+        if let Some(cached) = m.borrow().get(&c.id.into())
             && Arc::ptr_eq(&cached.state, state)
             && cached.placed == placed
         {
@@ -119,7 +119,7 @@ fn cover(app: &SolveApp, c: &Canvas, state: &Arc<solidcraft_engine::doc::ModelSt
         let (vals, _) = doc.param_values();
         let cover =
             doc.canvas_face_cover(&vals, c, state).map(|tris| Arc::new(tris.into_iter().map(|t| t.map(|p| p.map(|x| x as f32))).collect::<Vec<_>>()));
-        m.borrow_mut().insert(c.id, CachedCover { state: state.clone(), placed, cover: cover.clone() });
+        m.borrow_mut().insert(c.id.into(), CachedCover { state: state.clone(), placed, cover: cover.clone() });
         cover
     })
 }
@@ -263,10 +263,10 @@ pub fn gpu_images(app: &SolveApp) -> Vec<GpuImage> {
             let Some((version, size, rgba)) = pixels(c) else { return Vec::new() };
             let region = placed_cover(corners, &region);
             let corners = corners.map(|p| [p.x as f32, p.y as f32, p.z as f32]);
-            let image = GpuImage { id: c.id, version, size, rgba, corners, opacity: c.opacity.clamp(0.0, 1.0) as f32, region: region.clone() };
+            let image = GpuImage { id: c.id.into(), version, size, rgba, corners, opacity: c.opacity.clamp(0.0, 1.0) as f32, region: region.clone() };
             // Keep the mask next to its reference image so later images retain their draw order;
             // it covers the same part of the picture.
-            let overlay = crate::browser_canvas::trace_overlay(app, c.id).map(|mut overlay| {
+            let overlay = crate::browser_canvas::trace_overlay(app, c.id.into()).map(|mut overlay| {
                 overlay.corners = corners;
                 overlay.region = region;
                 overlay
@@ -280,7 +280,7 @@ fn texture(ctx: &egui::Context, c: &Canvas) -> Option<TextureId> {
     let (version, [w, h], rgba) = pixels(c)?;
     TEX.with(|t| {
         let mut t = t.borrow_mut();
-        if let Some((v, h)) = t.get(&c.id)
+        if let Some((v, h)) = t.get(&u64::from(c.id))
             && *v == version
         {
             return Some(h.id());
@@ -288,7 +288,7 @@ fn texture(ctx: &egui::Context, c: &Canvas) -> Option<TextureId> {
         let img = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
         let handle = ctx.load_texture(format!("sc_canvas_{}", c.id), img, egui::TextureOptions::LINEAR);
         let id = handle.id();
-        t.insert(c.id, (version, handle));
+        t.insert(u64::from(c.id), (version, handle));
         Some(id)
     })
 }
@@ -376,7 +376,7 @@ pub fn show(app: &SolveApp, ui: &egui::Ui, painter: &egui::Painter, proj: &Proj)
     for (c, corners, region) in placed_canvases(app) {
         let Some(tex) = texture(ui.ctx(), c) else { continue };
         paint_quad(painter, proj, corners, region.as_deref().map(Vec::as_slice), tex, c.opacity as f32);
-        if let Some(image) = crate::browser_canvas::trace_overlay(app, c.id) {
+        if let Some(image) = crate::browser_canvas::trace_overlay(app, u64::from(c.id)) {
             let tex = trace_texture(ui.ctx(), &image);
             paint_quad(painter, proj, corners, region.as_deref().map(Vec::as_slice), tex, image.opacity);
         }

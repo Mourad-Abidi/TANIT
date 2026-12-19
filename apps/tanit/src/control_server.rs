@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use solidcraft_control::server::{self, Hub, Protocol, Summary};
 use solidcraft_control::{ControlRequest, auth};
 use solidcraft_engine::MAX_LINE;
-use solidcraft_engine::control_auth::TANIT_APP as APP;
+use solidcraft_engine::control_auth::APP;
 use solidcraft_engine::control_pending;
 use solidcraft_ui_egui::control_switch;
 

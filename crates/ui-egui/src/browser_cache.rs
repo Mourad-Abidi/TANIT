@@ -327,7 +327,7 @@ impl Cache {
             .iter()
             .map(|r| match r {
                 Row::Item(e) => solidcraft_engine::doc::BrowserEntry::item(&e.key),
-                Row::Group(g) => solidcraft_engine::doc::BrowserEntry::Group(g.id),
+                Row::Group(g) => solidcraft_engine::doc::BrowserEntry::Group(g.id.into()),
             })
             .collect();
         let count = rows.iter().map(Row::count).sum();

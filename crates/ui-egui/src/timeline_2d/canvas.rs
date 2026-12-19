@@ -1249,17 +1249,17 @@ fn build_visual_columns(doc: &Document, folded_groups: &BTreeSet<u64>) -> Vec<Vi
         let grp = doc.timeline_groups.iter().find(|g| g.features.contains(&f.id));
 
         if let Some(g) = grp {
-            if folded_groups.contains(&g.id) {
+            if folded_groups.contains(&g.id.into()) {
                 // Collect contiguous features belonging to this group
                 let mut grp_features = Vec::new();
                 while i < n && g.features.contains(&doc.features[i].id) {
                     grp_features.push(doc.features[i].id);
                     i += 1;
                 }
-                columns.push(VisualColumn::FoldedGroup { group_id: g.id, features: grp_features });
+                columns.push(VisualColumn::FoldedGroup { group_id: g.id.into(), features: grp_features });
                 continue;
             } else {
-                columns.push(VisualColumn::Features { step_number: i + 1, features: vec![f.id], open_group: Some(g.id) });
+                columns.push(VisualColumn::Features { step_number: i + 1, features: vec![f.id], open_group: Some(g.id.into()) });
                 i += 1;
                 continue;
             }

@@ -917,7 +917,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
             app.tree.canvas_panel = Some(m);
             return;
         }
-        let params = trace_params(&mut m, c.id);
+        let params = trace_params(&mut m, c.id.into());
         #[cfg(not(target_arch = "wasm32"))]
         if app.apply_off_thread.is_some() || m.trace_state.resolution > PreparedTrace::DEFAULT_RESOLUTION {
             if let Err(error) = begin_tracing(app, ctx, &m, params) {

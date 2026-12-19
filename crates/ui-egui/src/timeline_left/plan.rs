@@ -171,12 +171,12 @@ impl RowPlan {
         let mut member_of = HashMap::new();
         let mut children: HashMap<u64, Vec<usize>> = HashMap::new();
         for (index, group) in groups.iter().enumerate() {
-            by_id.entry(group.id).or_insert(index);
+            by_id.entry(group.id.into()).or_insert(index);
             for feature in &group.features {
-                member_of.entry(*feature).or_insert(group.id);
+                member_of.entry(*feature).or_insert(group.id.into());
             }
             if let Some(parent) = group.parent {
-                children.entry(parent).or_default().push(index);
+                children.entry(parent.into()).or_default().push(index);
             }
         }
         let group_of: Vec<Option<u64>> = features.iter().map(|feature| member_of.get(&feature.0).copied()).collect();
@@ -190,7 +190,7 @@ impl RowPlan {
             })
             .collect();
         // A parent that is no folder (any more) is still looked up by its key, as before.
-        let fold_ids: BTreeSet<u64> = groups.iter().flat_map(|group| [Some(group.id), group.parent]).flatten().collect();
+        let fold_ids: BTreeSet<u64> = groups.iter().flat_map(|group| [Some(group.id.into()), group.parent.map(Into::into)]).flatten().collect();
         let mut plan = Self {
             key: PlanKey::of(app, under_feature),
             hidden_groups: Vec::new(),
@@ -233,7 +233,7 @@ impl RowPlan {
     fn place_folders(&mut self, children: &HashMap<u64, Vec<usize>>) {
         let groups = &self.groups;
         let n = self.features.len();
-        let ids: Vec<u64> = groups.iter().map(|group| group.id).collect();
+        let ids: Vec<u64> = groups.iter().map(|group| group.id.into()).collect();
         self.depth = ids.iter().map(|id| self.depth_of(*id)).collect();
         let mut first = HashMap::new();
         let mut last = HashMap::new();
@@ -276,7 +276,7 @@ impl RowPlan {
             .collect();
         self.joints = ids
             .iter()
-            .map(|root| groups.iter().filter(|candidate| inside(candidate.id, *root)).flat_map(|group| group.joints.iter().copied()).collect())
+            .map(|root| groups.iter().filter(|candidate| inside(candidate.id.into(), *root)).flat_map(|group| group.joints.iter().copied()).collect())
             .collect();
         // A folder that holds features in the design, all of them hidden, and no joints is left out
         // of the vertical History, matching the bottom bar (#10393, #22211). An empty folder with
@@ -343,7 +343,7 @@ impl RowPlan {
             group.features.iter().filter_map(|feature| self.index_of.get(feature).copied()).filter(|index| !self.is_hidden(*index)).collect();
         let (mut low, mut high) = (direct.iter().copied().min(), direct.iter().copied().max());
         for child in children.get(&id).into_iter().flatten() {
-            let Some(child) = self.groups.get(*child).map(|child| child.id) else { continue };
+            let Some(child) = self.groups.get(*child).map(|child| child.id.into()) else { continue };
             let (a, b) = self.extent(child, children, first, last, visiting);
             low = low.into_iter().chain(a).min();
             high = high.into_iter().chain(b).max();
@@ -355,7 +355,7 @@ impl RowPlan {
     }
 
     fn parent_of(&self, id: u64) -> Option<u64> {
-        self.by_id.get(&id).and_then(|index| self.groups.get(*index)).and_then(|group| group.parent)
+        self.by_id.get(&id).and_then(|index| self.groups.get(*index)).and_then(|group| group.parent.map(Into::into))
     }
 
     /// The depth of the first folder with `id` (`group_depth`).
@@ -446,8 +446,9 @@ impl RowPlan {
         let mut shown = HashSet::new();
         for (index, (id, ..)) in self.features.iter().enumerate() {
             for group in self.starting.get(index).into_iter().flatten().filter_map(|group| self.groups.get(*group)) {
-                if self.ancestors_open(folds, group.id) && shown.insert(group.id) {
-                    order.push(TimelineItem::Group(group.id));
+                let gid: u64 = group.id.into();
+                if self.ancestors_open(folds, gid) && shown.insert(gid) {
+                    order.push(TimelineItem::Group(gid));
                 }
             }
             if self.is_hidden(index) {
@@ -463,8 +464,9 @@ impl RowPlan {
             }
         }
         for group in self.trailing.iter().filter_map(|group| self.groups.get(*group)) {
-            if !shown.contains(&group.id) && self.ancestors_open(folds, group.id) && shown.insert(group.id) {
-                order.push(TimelineItem::Group(group.id));
+            let gid: u64 = group.id.into();
+            if !shown.contains(&gid) && self.ancestors_open(folds, gid) && shown.insert(gid) {
+                order.push(TimelineItem::Group(gid));
             }
         }
         order

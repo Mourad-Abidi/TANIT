@@ -154,6 +154,7 @@ fn joint_words(why: JointRefusal) -> &'static str {
         JointRefusal::NotUnit => "an anchor's direction is not a unit vector",
         JointRefusal::OnePanel => "both anchors are on one panel",
         JointRefusal::BendRange => "a bend turns more than 0 and at most a half turn, round a radius of 0 or more",
+        JointRefusal::BendNeutral => "a bend's own K-factor leaves its neutral arc a radius of more than 0",
         JointRefusal::HalfTurnSharp => "a half turn has no virtual sharp: anchor it at its tangent lines",
         JointRefusal::ZoneEnds => "the zone's ends are not numbers",
         JointRefusal::BendOnRoll => "not supported yet: a bend on the edge of a roll",
@@ -187,10 +188,10 @@ pub fn fold(sheet: &Sheet, dev: &Development, roots: &[Rigid3]) -> Result<Fold, 
     crate::route::fold(sheet, dev, roots).map_err(DevelopError::from)
 }
 
-/// Shared compile-time input: `skills/tanit-sheetmetal/reference.md`.
-pub const SHEETMETAL_REFERENCE: &str = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-sheetmetal/reference.md"));
-/// Path for file-based readers of `skills/tanit-sheetmetal/reference.md`.
-pub const SHEETMETAL_REFERENCE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../skills/tanit-sheetmetal/reference.md");
+/// Shared compile-time input: `skills/solidcraft-sheetmetal/reference.md`.
+pub const SHEETMETAL_REFERENCE: &str = include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/solidcraft-sheetmetal/reference.md"));
+/// Path for file-based readers of `skills/solidcraft-sheetmetal/reference.md`.
+pub const SHEETMETAL_REFERENCE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../skills/solidcraft-sheetmetal/reference.md");
 pub mod data;
 pub mod flat;
 pub mod ops;

@@ -297,7 +297,7 @@ impl SelInput {
             }
             Hit::Vertex { body, point } if !body.is_empty() && a & VERTICES != 0 => Some(Sel::Vertex { body: body.clone(), point: *point }),
             Hit::PointCloudPoint { cloud, index, point, .. } if a & CLOUD_POINTS != 0 => {
-                Some(Sel::PointCloudPoint { cloud: *cloud, index: *index, point: *point })
+                Some(Sel::PointCloudPoint { cloud: (*cloud).into(), index: *index, point: *point })
             }
             _ => None,
         }

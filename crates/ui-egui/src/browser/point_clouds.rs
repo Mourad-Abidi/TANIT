@@ -206,7 +206,7 @@ fn legend(ui: &mut egui::Ui, c: &PointCloud, names: &Names) -> Option<i32> {
 }
 
 pub(super) fn rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &mut Actions) {
-    let clouds: Vec<(u64, String, bool)> = app.session.doc.point_clouds.iter().map(|c| (c.id, c.name.clone(), c.visible)).collect();
+    let clouds: Vec<(u64, String, bool)> = app.session.doc.point_clouds.iter().map(|c| (c.id.into(), c.name.clone(), c.visible)).collect();
     if clouds.is_empty() {
         return;
     }
@@ -283,14 +283,14 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
         && let Some(span) = c.filters.get(p.filter).and_then(|f| c.span(&f.property))
     {
         let integer = c.filters.get(p.filter).is_some_and(|f| c.complex.integer(&f.property));
-        let [a, b] = range_track::loupe(ctx, &filter_key(c.id, p.filter), span);
+        let [a, b] = range_track::loupe(ctx, &filter_key(c.id.into(), p.filter), span);
         stop_play = p.step(now, (b - a) / PLAY_SECONDS, span, integer);
         ctx.request_repaint();
     }
     // The cloud as the view draws it now, a playing filter where it is: the filters the tracks
     // apply, how their bars are coloured, as the cloud is, and the values they snap to, where a
     // label changes.
-    let live = crate::point_clouds::as_drawn(&c, |k| m.playing(c.id, k)).into_owned();
+    let live = crate::point_clouds::as_drawn(&c, |k| m.playing(c.id.into(), k)).into_owned();
     let drawn: Vec<Filter> = live.filters.iter().take(DRAWN_FILTERS).cloned().collect();
     let paint = match (c.colored_property(), crate::point_clouds::color_range(ctx, &live)) {
         (Some(n), _) if c.complex.integer(n) => Paint::Palette { property: n.to_string() },
@@ -386,7 +386,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                         // The ramp's range is a range on a track of the property, over what the
                         // filters keep; a double click beside it gives it back to the filters.
                         let shown = crate::point_clouds::color_range(ui.ctx(), &live).unwrap_or(span);
-                        let key = colour_key(c.id);
+                        let key = colour_key(c.id.into());
                         let ask = Ask {
                             property: name.to_string(),
                             span,
@@ -444,7 +444,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                         )
                         .clicked()
                     {
-                        toggle = Some((m.playing(c.id, k).unwrap_or(range), span));
+                        toggle = Some((m.playing(c.id.into(), k).unwrap_or(range), span));
                     }
                     if ui_kit::button(ui, "×", ui_kit::Button::Small).clicked() {
                         removed = Some(k);
@@ -466,8 +466,8 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                         None => {}
                     },
                     (Keep::Range { range }, Some(span)) => {
-                        let shown = m.playing(c.id, k).unwrap_or(*range);
-                        let key = filter_key(c.id, k);
+                        let shown = m.playing(c.id.into(), k).unwrap_or(*range);
+                        let key = filter_key(c.id.into(), k);
                         // The track shows what the other filters keep.
                         let others = drawn.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, f)| f.clone()).collect();
                         let ask = Ask {
@@ -522,7 +522,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                             slot.keep = Keep::Range { range: p.now };
                             changed = true;
                         }
-                        let part = range_track::last_part(ui.ctx(), &filter_key(c.id, k));
+                        let part = range_track::last_part(ui.ctx(), &filter_key(c.id.into(), k));
                         m.play = Some(Play::new(k, f.property.clone(), part, range, span, now));
                     }
                 }
@@ -572,7 +572,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
         }
     }
     if reload {
-        crate::network_prompt::reload_cloud(app, c.id, &c.source);
+        crate::network_prompt::reload_cloud(app, c.id.into(), &c.source);
     }
     if let Some(p) = edit
         && app.run("pointcloud.edit", p).is_ok()

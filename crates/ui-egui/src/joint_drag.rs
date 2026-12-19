@@ -423,7 +423,7 @@ pub fn to(app: &mut SolveApp, proj: &Proj, p: Pos2) {
 /// Solve one frame on the drag's copy of the design and show it.
 fn show(app: &mut SolveApp, occurrence: u64, path: &[u64], local: Vec3, sh: &mut Shown, aim: Aim) {
     let start = values(&sh.pose);
-    let reach = joints::Reach { occurrence, path: path.to_vec(), point: local, to: aim.to, axis: aim.z.map(|z| (Vec3::Z, z)), joints: None };
+    let reach = joints::Reach { occurrence, path: path.to_vec(), point: local, to: aim.to, axis: aim.z.map(|z| (Vec3::Z, z)), joints: None, scope: joints::ReachScope::Chain };
     // A reach that can't move (a limit, a loop) leaves the pose where it was.
     let reached = solidcraft_engine::cmd::reach_preview(&mut sh.pose, &app.session.model.state(), &reach, &mut sh.carry);
     sh.last = Some((start, aim));

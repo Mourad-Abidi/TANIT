@@ -1,1 +1,1 @@
-skills/tanit-sheetmetal/reference.md
+skills/solidcraft-sheetmetal/reference.md

@@ -179,7 +179,7 @@ pub(crate) fn rows(features: &[HistoryFeature], folders: &[TimelineGroup], marke
 /// a nested folder's.
 fn folder_starts(features: &[HistoryFeature], folders: &[TimelineGroup]) -> BTreeSet<usize> {
     let positions: BTreeMap<u64, usize> = features.iter().enumerate().map(|(index, feature)| (feature.id, index)).collect();
-    let mut first: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut first: BTreeMap<solidcraft_engine::doc::ObjectId, usize> = BTreeMap::new();
     for folder in folders {
         for at in folder.features.iter().filter_map(|feature| positions.get(feature)) {
             // The folder and each one above it; a hand-edited cycle stops after every folder.

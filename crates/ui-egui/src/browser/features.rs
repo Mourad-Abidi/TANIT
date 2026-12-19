@@ -3,7 +3,7 @@
 use super::*;
 use crate::history_rows::{HistoryFeature, HistoryRows};
 use crate::semantic_content::FeatureDrag;
-use solidcraft_engine::doc::TimelineGroup;
+use solidcraft_engine::doc::{ObjectId, TimelineGroup};
 
 #[derive(Clone, Debug)]
 pub(crate) struct Reveal {
@@ -537,11 +537,12 @@ fn folder_chain(folders: &[TimelineGroup], feature: u64) -> Vec<u64> {
     let mut chain = Vec::new();
     let mut current = folders.iter().find(|folder| folder.features.contains(&feature));
     while let Some(folder) = current {
+        let fid: u64 = folder.id.into();
         // A parent loop in a hostile design ends here.
-        if chain.contains(&folder.id) || chain.len() > folders.len() {
+        if chain.contains(&fid) || chain.len() > folders.len() {
             break;
         }
-        chain.push(folder.id);
+        chain.push(fid);
         current = folder.parent.and_then(|parent| folders.iter().find(|f| f.id == parent));
     }
     chain.reverse();
@@ -551,16 +552,17 @@ fn folder_chain(folders: &[TimelineGroup], feature: u64) -> Vec<u64> {
 /// A timeline folder's header (#7221): the vertical History's fold, a click picks it, a double
 /// or slow second click or F2 renames it in the row, and its menu is the vertical History's.
 fn folder_row(app: &mut SolveApp, rows: &mut Rows<'_>, folders: &[TimelineGroup], folder: &TimelineGroup, depth: usize) {
-    let open = crate::timeline_folders::is_open(app, folder.id, true);
-    let selected = app.tree.picked_timeline_groups.contains(&folder.id);
-    let icon = crate::timeline::folder_kind_icon(app, folder.id).unwrap_or("feature_group");
-    let key = format!("{}{}", crate::timeline_folders::KEY, folder.id);
+    let fid: u64 = folder.id.into();
+    let open = crate::timeline_folders::is_open(app, fid, true);
+    let selected = app.tree.picked_timeline_groups.contains(&fid);
+    let icon = crate::timeline::folder_kind_icon(app, fid).unwrap_or("feature_group");
+    let key = format!("{}{fid}", crate::timeline_folders::KEY);
     // Closed, it carries the worst mark of its features, as in the vertical History (#8592).
     let (status, tip) = if open {
         (None, None)
     } else {
-        let features = crate::timeline::worst_status(app, &crate::timeline_left::folder_features(app, &[folder.id]));
-        let joints = crate::dialogs_assembly::worst_joint_status(app, &crate::timeline_folders::joints_within(&app.session.doc, folder.id));
+        let features = crate::timeline::worst_status(app, &crate::timeline_left::folder_features(app, &[fid]));
+        let joints = crate::dialogs_assembly::worst_joint_status(app, &crate::timeline_folders::joints_within(&app.session.doc, fid));
         crate::dialogs_assembly::worse_status(features, joints)
     };
     let r = node_row(
@@ -582,7 +584,7 @@ fn folder_row(app: &mut SolveApp, rows: &mut Rows<'_>, folders: &[TimelineGroup]
     if let Some(rect) = r.rect {
         crate::scenario::publish_handle(&format!("browser-history-folder:{}", folder.name), rect.center());
     }
-    let what = crate::context_menu::RenameWhat::TimelineGroup(folder.id);
+    let what = crate::context_menu::RenameWhat::TimelineGroup(fid);
     // F2 and Group Features start the rename before the row is known (the vertical History's own
     // menu marks it inline without a row); the row takes it over.
     if let Some(rename) = app.menu.rename.as_mut().filter(|rename| rename.what == what && (!rename.inline || rename.inline_id.is_none())) {
@@ -591,18 +593,18 @@ fn folder_row(app: &mut SolveApp, rows: &mut Rows<'_>, folders: &[TimelineGroup]
         rename.focused = false;
     }
     if r.fold {
-        crate::timeline_folders::set_open(app, folder.id, !open);
+        crate::timeline_folders::set_open(app, fid, !open);
     } else if r.slow_rename || r.double {
         start_inline_rename(app, what.clone(), r.name_at());
     } else if r.clicked || (r.secondary.is_some() && !selected) {
-        pick_folder(app, rows.ui(), folder.id);
+        pick_folder(app, rows.ui(), fid);
     }
     inline_rename(app, rows.ui(), r.name_at(), &folder.name);
     if let Some(resp) = &r.resp
         && (crate::ui_kit::Menu::context_active(resp))
     {
         let mut menu = vec![crate::ui_kit::Item::action("rename_folder", "Rename Folder", "rename")];
-        menu.extend(crate::timeline::edit_holes_item(app, folder.id));
+        menu.extend(crate::timeline::edit_holes_item(app, fid));
         menu.push(crate::ui_kit::Item::sep());
         menu.extend(crate::timeline_left::selection_items(app, folders, false));
         if let Some(picked) = crate::ui_kit::Menu::context_items(resp, &menu) {

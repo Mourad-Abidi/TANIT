@@ -81,7 +81,7 @@ pub(crate) fn color_range(ctx: &egui::Context, c: &PointCloud) -> Option<[f64; 2
             filters: c.filters.iter().take(FILTERS).cloned().collect(),
             changes_of: None,
         };
-        EXTENTS.with(|e| e.borrow_mut().entry(c.id).or_default().answer(ctx, c, "extent", ask)).and_then(|a| a.extent)
+        EXTENTS.with(|e| e.borrow_mut().entry(c.id.into()).or_default().answer(ctx, c, "extent", ask)).and_then(|a| a.extent)
     })
 }
 
@@ -238,17 +238,17 @@ pub fn gpu_clouds(app: &SolveApp, ctx: &egui::Context) -> Vec<GpuCloud> {
     EXTENTS.with(|e| e.borrow_mut().retain(|id, _| doc.point_clouds.iter().any(|c| c.id == *id)));
     RECORDS.with(|m| {
         let mut m = m.borrow_mut();
-        m.retain(|id, _| doc.point_clouds.iter().any(|c| c.id == *id));
+        m.retain(|id, _| doc.point_clouds.iter().any(|c| u64::from(c.id) == *id));
         solidcraft_engine::view::shown_point_clouds(&app.session)
             .map(|raw_c| {
-                let previewed = crate::dialogs_scan_align::preview_cloud_transform(app, raw_c.id).map(|next| {
+                let previewed = crate::dialogs_scan_align::preview_cloud_transform(app, raw_c.id.into()).map(|next| {
                     let mut c = raw_c.clone();
                     c.transform = next;
                     c
                 });
                 let c = previewed.as_ref().unwrap_or(raw_c);
                 let key = Key::of(c);
-                let (version, [dots, segments, triangles]) = match m.get(&c.id) {
+                let (version, [dots, segments, triangles]) = match m.get(&c.id.into()) {
                     Some((k, version, records)) if *k == key => (*version, records.clone()),
                     _ => {
                         let version = VERSION.with(|v| {
@@ -256,12 +256,12 @@ pub fn gpu_clouds(app: &SolveApp, ctx: &egui::Context) -> Vec<GpuCloud> {
                             v.get()
                         });
                         let records = records(c);
-                        m.insert(c.id, (key, version, records.clone()));
+                        m.insert(c.id.into(), (key, version, records.clone()));
                         (version, records)
                     }
                 };
-                let playing = |k: usize| app.tree.cloud_panel.as_ref().and_then(|p| p.playing(c.id, k));
-                GpuCloud { id: c.id, version, dots, segments, triangles, style: style(ctx, c, playing) }
+                let playing = |k: usize| app.tree.cloud_panel.as_ref().and_then(|p| p.playing(c.id.into(), k));
+                GpuCloud { id: c.id.as_u128(), version, dots, segments, triangles, style: style(ctx, c, playing) }
             })
             .collect()
     })
@@ -280,7 +280,7 @@ pub fn show(app: &SolveApp, painter: &Painter, proj: &Proj) {
     let stride = total.div_ceil(MAX_CPU_POINTS).max(1);
     let mut shapes = Vec::new();
     for raw_c in clouds {
-        let previewed = crate::dialogs_scan_align::preview_cloud_transform(app, raw_c.id).map(|next| {
+        let previewed = crate::dialogs_scan_align::preview_cloud_transform(app, raw_c.id.into()).map(|next| {
             let mut c = raw_c.clone();
             c.transform = next;
             c

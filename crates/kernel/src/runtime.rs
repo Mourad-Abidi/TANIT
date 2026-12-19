@@ -114,13 +114,14 @@ pub fn map_on_threads<T: Sync, R: Send>(items: &[T], max_threads: usize, f: impl
     }
 }
 
-/// Set dynamic thread count override for kernel thread pools (0 = no override).
+/// Stops the kernel calls of work nobody waits for any more (a design that closed, a dialog
+/// cancelled): work runs [`Stop::within`] its token, and once it is stopped, kernel operations
+/// under it refuse to start or stop at their next check. solidcore's, in the build with it.
 pub fn set_thread_limit_override(limit: usize) {
     #[cfg(feature = "solidcore")]
     solidcraft_kernel_solidcore::set_thread_limit_override(limit);
 }
 
-/// Read dynamic thread count override for kernel thread pools (0 = no override).
 pub fn thread_limit_override() -> usize {
     #[cfg(feature = "solidcore")]
     { solidcraft_kernel_solidcore::thread_limit_override() }
@@ -128,9 +129,6 @@ pub fn thread_limit_override() -> usize {
     { 0 }
 }
 
-/// Stops the kernel calls of work nobody waits for any more (a design that closed, a dialog
-/// cancelled): work runs [`Stop::within`] its token, and once it is stopped, kernel operations
-/// under it refuse to start or stop at their next check. solidcore's, in the build with it.
 #[cfg(feature = "solidcore")]
 pub use solidcraft_kernel_solidcore::Stop;
 

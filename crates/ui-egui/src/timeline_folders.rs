@@ -26,18 +26,18 @@ pub(crate) const KEY: &str = "timeline_group:";
 /// Folders nested this deep are left out; their features show one by one.
 const DEPTH_MAX: usize = 32;
 
-fn key(id: u64) -> String {
+fn key(id: impl std::fmt::Display) -> String {
     format!("{KEY}{id}")
 }
 
 /// Whether folder `id` shows what it holds: as last opened or folded in either History, else
 /// `unless_clicked` (the History beside the browser shows folders open, the History bar folded).
-pub(crate) fn is_open(app: &SolveApp, id: u64, unless_clicked: bool) -> bool {
+pub(crate) fn is_open(app: &SolveApp, id: impl std::fmt::Display, unless_clicked: bool) -> bool {
     crate::history_folds::is_open(app, &key(id), unless_clicked)
 }
 
 /// Open or fold folder `id` in both Histories.
-pub(crate) fn set_open(app: &mut SolveApp, id: u64, open: bool) {
+pub(crate) fn set_open(app: &mut SolveApp, id: impl std::fmt::Display, open: bool) {
     crate::history_folds::set_open(app, &key(id), open);
 }
 
@@ -80,7 +80,7 @@ impl Folders {
         }
         // Only the folders shown hold their joints; a folder left out leaves them to the chip.
         let held = count.keys().filter_map(|id| joints.get(id)).flatten().copied().collect();
-        let names = doc.timeline_groups.iter().map(|g| (g.id, g.name.clone())).collect();
+        let names = doc.timeline_groups.iter().map(|g| (g.id.into(), g.name.clone())).collect();
         Self { spans, names, joints, held, count }
     }
 
@@ -121,13 +121,14 @@ fn count_items(span: &Span, joints: &HashMap<u64, Vec<u64>>, count: &mut HashMap
 /// makes a folder outermost). A loop of parents (a damaged design) or a folder nested
 /// `DEPTH_MAX` deep leaves the folder out (`None`): its features show one by one.
 fn levels(folders: &[TimelineGroup]) -> HashMap<u64, Option<(Option<u64>, usize)>> {
-    let parent: HashMap<u64, Option<u64>> = folders.iter().map(|g| (g.id, g.parent.filter(|p| *p != g.id))).collect();
+    let parent: HashMap<u64, Option<u64>> = folders.iter().map(|g| (g.id.into(), g.parent.map(Into::into).filter(|p: &u64| *p != u64::from(g.id)))).collect();
     let up = |id: u64| parent.get(&id).copied().flatten().filter(|p| parent.contains_key(p));
     folders
         .iter()
         .map(|g| {
+            let gid: u64 = g.id.into();
             let mut depth = 0;
-            let mut at = up(g.id);
+            let mut at = up(gid);
             while let Some(p) = at {
                 depth += 1;
                 if depth >= DEPTH_MAX {
@@ -135,7 +136,7 @@ fn levels(folders: &[TimelineGroup]) -> HashMap<u64, Option<(Option<u64>, usize)
                 }
                 at = up(p);
             }
-            (g.id, at.is_none().then_some((up(g.id), depth)))
+            (gid, at.is_none().then_some((up(gid), depth)))
         })
         .collect()
 }
@@ -149,14 +150,14 @@ pub(crate) fn spans(ids: &[u64], folders: &[TimelineGroup], joints: &HashMap<u64
     let kept = |id: &u64| levels.get(id).copied().flatten();
     // Each folder's run, from its own features and then its folders', deepest first.
     let mut run: HashMap<u64, (usize, usize)> = HashMap::new();
-    for g in folders.iter().filter(|g| kept(&g.id).is_some()) {
+    for g in folders.iter().filter(|g| kept(&g.id.into()).is_some()) {
         let mut own = g.features.iter().filter_map(|f| position.get(f).copied()).peekable();
         if own.peek().is_some() {
             let (lo, hi) = own.fold((usize::MAX, 0), |(lo, hi), i| (lo.min(i), hi.max(i + 1)));
-            run.insert(g.id, (lo, hi));
+            run.insert(g.id.into(), (lo, hi));
         }
     }
-    let mut by_depth: Vec<(usize, u64, Option<u64>)> = folders.iter().filter_map(|g| kept(&g.id).map(|(p, d)| (d, g.id, p))).collect();
+    let mut by_depth: Vec<(usize, u64, Option<u64>)> = folders.iter().filter_map(|g| kept(&g.id.into()).map(|(p, d)| (d, g.id.into(), p))).collect();
     by_depth.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     for (_, id, parent) in &by_depth {
         if let (Some(parent), Some((lo, hi))) = (parent, run.get(id).copied()) {
@@ -205,8 +206,8 @@ pub(crate) fn joints_within(doc: &Document, folder: u64) -> Vec<u64> {
         for group in &doc.timeline_groups {
             if group.id == id {
                 out.extend(group.joints.iter().copied());
-            } else if group.parent == Some(id) {
-                folders.push(group.id);
+            } else if group.parent == Some(id.into()) {
+                folders.push(group.id.into());
             }
         }
     }
@@ -215,7 +216,7 @@ pub(crate) fn joints_within(doc: &Document, folder: u64) -> Vec<u64> {
 
 /// Each folder's own joints, in the design's joint order; ids no joint has any more are left out.
 fn folder_joints(doc: &Document) -> HashMap<u64, Vec<u64>> {
-    let folder_of: HashMap<u64, u64> = doc.timeline_groups.iter().flat_map(|g| g.joints.iter().map(move |j| (*j, g.id))).collect();
+    let folder_of: HashMap<u64, u64> = doc.timeline_groups.iter().flat_map(|g| g.joints.iter().map(move |j| (*j, g.id.into()))).collect();
     let mut out: HashMap<u64, Vec<u64>> = HashMap::new();
     for joint in &doc.assembly.joints {
         if let Some(folder) = folder_of.get(&joint.id) {
@@ -228,10 +229,10 @@ fn folder_joints(doc: &Document) -> HashMap<u64, Vec<u64>> {
 /// The innermost folder that holds every one of `features` (directly or in its folders): where
 /// a folder made of them goes, so grouping features inside a folder nests the new one there.
 pub(crate) fn group_parent(folders: &[TimelineGroup], features: &[u64]) -> Option<u64> {
-    let parent: HashMap<u64, Option<u64>> = folders.iter().map(|g| (g.id, g.parent)).collect();
+    let parent: HashMap<u64, Option<u64>> = folders.iter().map(|g| (g.id.into(), g.parent.map(Into::into))).collect();
     let chain = |feature: &u64| -> Vec<u64> {
         let mut out = Vec::new();
-        let mut at = folders.iter().find(|g| g.features.contains(feature)).map(|g| g.id);
+        let mut at = folders.iter().find(|g| g.features.contains(feature)).map(|g| g.id.into());
         while let Some(id) = at {
             if out.contains(&id) || out.len() > DEPTH_MAX {
                 break;
@@ -399,7 +400,7 @@ pub(crate) fn drop_feature(
 ) {
     let target = folders.at_slot(slot, past, within);
     let from = app.session.doc.feature_index(id).unwrap_or(0);
-    let home = app.session.doc.timeline_groups.iter().find(|g| g.features.contains(&id)).map(|g| g.id);
+    let home = app.session.doc.timeline_groups.iter().find(|g| g.features.contains(&id)).map(|g| g.id.into());
     if home == target {
         // Dropping after itself means the slot shifts by one.
         let to = if slot > from { slot - 1 } else { slot };

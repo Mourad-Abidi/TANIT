@@ -87,11 +87,11 @@ pub(crate) fn start(s: &Session) -> Dialog {
     } else if let Some(cid) = pre_cloud {
         Some(cid)
     } else if s.doc.point_clouds.len() == 1 {
-        s.doc.point_clouds.first().map(|c| c.id)
+        s.doc.point_clouds.first().map(|c| c.id.into())
     } else {
         None
     };
-    build_dialog(target_cloud)
+    build_dialog(target_cloud.map(Into::into))
 }
 
 fn build_dialog(target_cloud: Option<u64>) -> Dialog {
@@ -299,7 +299,7 @@ pub(crate) fn fields(host: &mut impl ToolBody, app: &SolveApp, d: &mut Dialog) {
     // 1. Target selector: any point cloud in the design, or mesh occurrence picks.
     let mut choices: Vec<(Option<u64>, String)> = Vec::new();
     for c in &app.session.doc.point_clouds {
-        choices.push((Some(c.id), c.name.clone()));
+        choices.push((Some(c.id.into()), c.name.clone()));
     }
     choices.push((None, tr!("scan_align.target_mesh_occurrences").to_string()));
     let selected_idx = choices.iter().position(|(id, _)| *id == form_box.target_cloud).unwrap_or(choices.len().saturating_sub(1));

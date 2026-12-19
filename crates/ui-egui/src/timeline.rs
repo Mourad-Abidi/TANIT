@@ -194,7 +194,7 @@ pub(crate) fn clear_targets(app: &SolveApp) -> (Vec<u64>, Vec<u64>) {
     match view.shown() {
         None => {
             let features = doc.features.iter().map(|f| f.id).collect();
-            let groups = doc.timeline_groups.iter().filter(|g| g.parent.is_none()).map(|g| g.id).collect();
+            let groups = doc.timeline_groups.iter().filter(|g| g.parent.is_none()).map(|g| g.id.into()).collect();
             (features, groups)
         }
         Some(shown) => (shown.iter().filter_map(|&i| doc.features.get(i)).map(|f| f.id).collect(), Vec::new()),
@@ -442,7 +442,7 @@ pub(crate) fn icon_of(k: &FeatureKind) -> &'static str {
         FeatureKind::Pattern { .. } => "pattern_circ",
         FeatureKind::Mirror { .. } => "mirror",
         FeatureKind::ConstructionPlane { plane } => construction_plane_icon(plane),
-        FeatureKind::ConstructionAxis { def } => match def {
+        FeatureKind::ConstructionAxis { def, .. } => match def {
             AxisDef::ThroughFace { .. } => "axis_through_cylinder",
             AxisDef::NormalToFace { .. } => "axis_normal_to_face",
             AxisDef::TwoPlanes { .. } => "axis_two_planes",
@@ -535,7 +535,7 @@ pub(crate) fn folder_kind_icon(app: &SolveApp, id: u64) -> Option<&'static str> 
             }
             icon = Some(this);
         }
-        pending.extend(doc.timeline_groups.iter().filter(|child| child.parent == Some(id)).map(|child| child.id));
+        pending.extend(doc.timeline_groups.iter().filter(|child| child.parent == Some(id.into())).map(|child| u64::from(child.id)));
     }
     icon
 }
@@ -777,7 +777,7 @@ pub(crate) fn feature_items(app: &SolveApp, id: u64) -> Vec<Item> {
     v.push(
         Item::action("ui.groupFeatures", "Group Features", "feature_group")
             .with(json!({ "features": targets, "parent": parent }))
-            .off_because(app.session.group_refusal(&targets, parent)),
+            .off_because(app.session.group_refusal(&targets, parent.map(Into::into))),
     );
     // On several selected features the entry for them all takes this one's place. With the
     // rule off it is an extra entry, and this one still acts on this feature alone.

@@ -111,12 +111,12 @@ fn vertical_drop_group(
         None => return slot.group,
     };
     let mut path = Vec::new();
-    let mut current = Some(deepest);
+    let mut current: Option<u64> = Some(deepest);
     let mut steps = 0usize;
     while current != base {
         let Some(id) = current else { return base };
         path.push(id);
-        current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent);
+        current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent.map(Into::into));
         steps = steps.saturating_add(1);
         if steps > groups.len() {
             return base;
@@ -165,7 +165,7 @@ fn vertical_marker(app: &mut SolveApp, ui: &mut egui::Ui, drag: &mut Option<Drag
 }
 
 pub(crate) fn group_for(groups: &[solidcraft_engine::doc::TimelineGroup], feature: u64) -> Option<u64> {
-    groups.iter().find(|group| group.features.contains(&feature)).map(|group| group.id)
+    groups.iter().find(|group| group.features.contains(&feature)).map(|group| group.id.into())
 }
 
 /// The features a drag starting on feature `id`'s row moves: the selection, with the row
@@ -437,7 +437,7 @@ pub fn reveal_feature(app: &mut SolveApp, feature: u64) {
         if folders.len() > groups.len() {
             break;
         }
-        current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent);
+        current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent.map(Into::into));
     }
     for id in folders {
         crate::timeline_folders::set_open(app, id, true);
@@ -457,7 +457,7 @@ fn folder_joints(app: &SolveApp, roots: &[u64]) -> Vec<u64> {
     let groups = &app.session.doc.timeline_groups;
     groups
         .iter()
-        .filter(|group| roots.contains(&group.id) || roots.iter().any(|root| group_is_descendant(groups, group.id, *root)))
+        .filter(|group| roots.contains(&group.id.into()) || roots.iter().any(|root| group_is_descendant(groups, group.id.into(), *root)))
         .flat_map(|group| group.joints.iter().copied())
         .collect()
 }
@@ -481,11 +481,11 @@ fn group_is_descendant(groups: &[solidcraft_engine::doc::TimelineGroup], group: 
 /// A parent sorts immediately before its descendants, including folders with only joints.
 fn group_path(groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> Vec<u64> {
     let mut path = Vec::new();
-    let mut current = Some(id);
+    let mut current: Option<u64> = Some(id);
     for _ in 0..groups.len() {
         let Some(id) = current else { break };
         path.push(id);
-        current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent);
+        current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent.map(Into::into));
     }
     path.reverse();
     path
@@ -493,19 +493,19 @@ fn group_path(groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> Vec<
 
 fn group_depth(groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> usize {
     let mut depth = 0;
-    let mut current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent);
+    let mut current: Option<u64> = groups.iter().find(|group| group.id == id).and_then(|group| group.parent.map(Into::into));
     while let Some(parent) = current {
         depth += 1;
         if depth > groups.len() {
             break;
         }
-        current = groups.iter().find(|group| group.id == parent).and_then(|group| group.parent);
+        current = groups.iter().find(|group| group.id == parent).and_then(|group| group.parent.map(Into::into));
     }
     depth
 }
 
 fn group_is_open(app: &SolveApp, groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> bool {
-    let mut current = Some(id);
+    let mut current: Option<u64> = Some(id);
     let mut steps = 0usize;
     while let Some(group_id) = current {
         if !crate::timeline_folders::is_open(app, group_id, true) {
@@ -515,7 +515,7 @@ fn group_is_open(app: &SolveApp, groups: &[solidcraft_engine::doc::TimelineGroup
         if steps > groups.len() {
             return false;
         }
-        current = groups.iter().find(|group| group.id == group_id).and_then(|group| group.parent);
+        current = groups.iter().find(|group| group.id == group_id).and_then(|group| group.parent.map(Into::into));
     }
     true
 }
@@ -663,8 +663,9 @@ fn timeline_group_name(
     t: &Tokens,
 ) -> bool {
     // The folder's name is edited in its row as a browser row's is, however the rename began.
-    let row = folder_row_id(group.id);
-    crate::row_rename::adopt(app, &crate::context_menu::RenameWhat::TimelineGroup(group.id), row);
+    let gid: u64 = group.id.into();
+    let row = folder_row_id(gid);
+    crate::row_rename::adopt(app, &crate::context_menu::RenameWhat::TimelineGroup(gid), row);
     let label_left = rect.left() + 40.0 + offset;
     let label = Rect::from_min_max(pos2(label_left, rect.top() + 1.0), pos2(rect.right() - 3.0, rect.bottom() - 1.0));
     if crate::row_rename::editor(app, ui, row, label, &format!("timeline-folder-rename:{}", group.name)).is_some() {
@@ -707,17 +708,19 @@ fn vertical_group_row(
     drop_zones: &mut Vec<(Rect, u64)>,
 ) -> bool {
     let t = Tokens::get();
-    let open = crate::timeline_folders::is_open(app, group.id, true);
-    let selected = app.tree.picked_timeline_groups.contains(&group.id);
+    let gid: u64 = group.id.into();
+    let gparent: Option<u64> = group.parent.map(Into::into);
+    let open = crate::timeline_folders::is_open(app, gid, true);
+    let selected = app.tree.picked_timeline_groups.contains(&gid);
     slots.push(VerticalSlot {
         y: ui.cursor().top(),
         position,
-        group: group.parent,
-        indent_group: previous_visible_group.filter(|previous| Some(*previous) != group.parent),
+        group: gparent,
+        indent_group: previous_visible_group.filter(|previous| Some(*previous) != gparent),
     });
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), crate::ui_kit::TREE_ROW_HEIGHT), Sense::click_and_drag());
-    drop_zones.push((rect, group.id));
-    slots.push(VerticalSlot { y: rect.bottom(), position: if open { position } else { end_position }, group: Some(group.id), indent_group: None });
+    drop_zones.push((rect, gid));
+    slots.push(VerticalSlot { y: rect.bottom(), position: if open { position } else { end_position }, group: Some(gid), indent_group: None });
     if selected || response.hovered() {
         ui.painter().rect_filled(
             rect,
@@ -737,7 +740,7 @@ fn vertical_group_row(
         painter.multiply_opacity(0.42);
     }
     let icon = Rect::from_center_size(pos2(rect.left() + 27.5 + offset, rect.center().y), vec2(17.0, 17.0));
-    let kind = crate::timeline::folder_kind_icon(app, group.id).unwrap_or("feature_group");
+    let kind = crate::timeline::folder_kind_icon(app, gid).unwrap_or("feature_group");
     icons::paint_icon(&painter, icon, kind, f32::from(t.icon.a()) / 255.0);
     if suppressed {
         painter.line_segment([icon.left_bottom(), icon.right_top()], Stroke::new(1.5, t.text_dim));
@@ -747,7 +750,7 @@ fn vertical_group_row(
         (None, None)
     } else {
         // And of its joints, at any depth (#27039).
-        let joints = crate::timeline_folders::joints_within(&app.session.doc, group.id);
+        let joints = crate::timeline_folders::joints_within(&app.session.doc, gid);
         crate::dialogs_assembly::worse_status(crate::timeline::worst_status(app, contents), crate::dialogs_assembly::worst_joint_status(app, &joints))
     };
     if let Some(status) = status {
@@ -769,37 +772,38 @@ fn vertical_group_row(
     let fold = ui.interact(fold_rect, ui.scope_id().with(("timeline_group_fold", group.id)), Sense::click());
     // A slower second click on the name renames the folder in its row, as in the browser; so does
     // a double-click, as before.
+    let gid: u64 = group.id.into();
     let pressed = !renaming && !fold.clicked() && response.clicked();
-    let click = crate::row_rename::slow_click(ui, folder_row_id(group.id), pressed, pressed, response.double_clicked(), names);
+    let click = crate::row_rename::slow_click(ui, folder_row_id(gid), pressed, pressed, response.double_clicked(), names);
     if fold.clicked() {
-        crate::timeline_folders::set_open(app, group.id, !open);
+        crate::timeline_folders::set_open(app, gid, !open);
     } else if click.rename {
-        select_only(app, TimelineItem::Group(group.id));
-        crate::row_rename::start(app, crate::context_menu::RenameWhat::TimelineGroup(group.id), folder_row_id(group.id), rect.left_bottom());
+        select_only(app, TimelineItem::Group(gid));
+        crate::row_rename::start(app, crate::context_menu::RenameWhat::TimelineGroup(gid), folder_row_id(gid), rect.left_bottom());
     } else if click.clicked {
-        select_item(app, ui, TimelineItem::Group(group.id), order);
+        select_item(app, ui, TimelineItem::Group(gid), order);
     }
     if !renaming && response.drag_started() {
-        if !app.tree.picked_timeline_groups.contains(&group.id) {
-            select_only(app, TimelineItem::Group(group.id));
+        if !app.tree.picked_timeline_groups.contains(&gid) {
+            select_only(app, TimelineItem::Group(gid));
         }
         let origin_x = drag_press_x(&response, rect.center().x);
-        *drag = Some(Drag::Items(selected_drag_items(app, origin_x, group.parent)));
+        *drag = Some(Drag::Items(selected_drag_items(app, origin_x, group.parent.map(Into::into))));
     }
     if !renaming && response.double_clicked() {
-        start_folder_rename(app, group.id);
+        start_folder_rename(app, gid);
     }
     if response.secondary_clicked() && !selected {
-        select_only(app, TimelineItem::Group(group.id));
+        select_only(app, TimelineItem::Group(gid));
     }
     if crate::ui_kit::Menu::context_active(&response) {
         let mut menu = vec![crate::ui_kit::Item::action("rename_folder", "Rename Folder", "rename")];
-        menu.extend(crate::timeline::edit_holes_item(app, group.id));
+        menu.extend(crate::timeline::edit_holes_item(app, gid));
         menu.push(crate::ui_kit::Item::sep());
         menu.extend(selection_items(app, &table.groups, false));
         if let Some(picked) = crate::ui_kit::Menu::context_items(&response, &menu) {
             if picked.id == "rename_folder" {
-                start_folder_rename(app, group.id);
+                start_folder_rename(app, gid);
             } else if !crate::timeline::run_holes_item(app, &picked) {
                 run_selection_item(app, &picked);
             }
@@ -814,11 +818,12 @@ fn folder_joint_rows(
     group: &solidcraft_engine::doc::TimelineGroup,
     groups: &[solidcraft_engine::doc::TimelineGroup],
 ) {
-    if !group.joints.is_empty() && group_is_open(app, groups, group.id) {
-        ui.scope_builder(egui::UiBuilder::new().id_salt(("folder_joints", group.id)), |ui| {
+    let gid: u64 = group.id.into();
+    if !group.joints.is_empty() && group_is_open(app, groups, gid) {
+        ui.scope_builder(egui::UiBuilder::new().id_salt(("folder_joints", gid)), |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.horizontal(|ui| {
-                ui.add_space((group_depth(groups, group.id) + 1) as f32 * FOLDER_INDENT);
+                ui.add_space((group_depth(groups, gid) + 1) as f32 * FOLDER_INDENT);
                 ui.vertical(|ui| crate::dialogs_assembly::timeline_joint_rows(app, ui, Some(&group.joints)));
             });
         });
@@ -922,7 +927,7 @@ pub(crate) fn vertical_features(app: &mut SolveApp, ui: &mut egui::Ui, names: bo
         let at_index = table.starting.get(index).map_or(&[][..], Vec::as_slice);
         let marker_before_group = index == marker && !at_index.is_empty();
         if marker_before_group {
-            let group = at_index.first().and_then(|group| groups.get(*group)).and_then(|group| group.parent);
+            let group = at_index.first().and_then(|group| groups.get(*group)).and_then(|group| group.parent.map(Into::into));
             let indent_group = previous_visible_group.filter(|previous| Some(*previous) != group);
             slots.push(VerticalSlot { y: ui.cursor().top(), position: index, group, indent_group });
             marker_y = vertical_marker(app, ui, &mut rows.drag);
@@ -930,7 +935,8 @@ pub(crate) fn vertical_features(app: &mut SolveApp, ui: &mut egui::Ui, names: bo
         let mut rendered_group_header = false;
         for &at in at_index {
             let Some(group) = groups.get(at) else { continue };
-            if table.ancestors_open(&folds, group.id) && shown_groups.insert(group.id) {
+            let gid: u64 = group.id.into();
+            if table.ancestors_open(&folds, gid) && shown_groups.insert(gid) {
                 vertical_group_row(
                     app,
                     names,
@@ -978,7 +984,8 @@ pub(crate) fn vertical_features(app: &mut SolveApp, ui: &mut egui::Ui, names: bo
     }
     for &at in &table.trailing {
         let Some(group) = groups.get(at) else { continue };
-        if !shown_groups.contains(&group.id) && table.ancestors_open(&folds, group.id) && shown_groups.insert(group.id) {
+        let gid: u64 = group.id.into();
+        if !shown_groups.contains(&gid) && table.ancestors_open(&folds, gid) && shown_groups.insert(gid) {
             vertical_group_row(
                 app,
                 names,

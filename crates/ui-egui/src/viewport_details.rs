@@ -105,7 +105,7 @@ pub(crate) fn description(app: &SolveApp, effect: &StatusItem) -> Details {
             details.caption = Some(tr(msg!("ui.details_curvature_caption")));
             details.settings.push(field("radius", "ui.details_radius", length(app, radius_mm)));
         }
-        StatusSetting::Thickness { min_mm, max_mm } => {
+        StatusSetting::Thickness { min_mm, max_mm, .. } => {
             details.caption = Some(tr(msg!("ui.details_thickness_caption")));
             // Without a thickest wall, the field shows where the colours end (twice the thinnest);
             // typing one sets it, and the check takes it away again.
@@ -267,7 +267,7 @@ pub(crate) fn edit_params(app: &SolveApp, effect: &StatusItem, id: &str, value: 
         StatusSetting::Accessibility { direction } => Some(json!({"direction":if id=="direction"{axis_value(value)?}else{direction}})),
         StatusSetting::Curvature { radius_mm } => Some(json!({"radius":if id=="radius"{scalar(value)?}else{radius_mm}})),
         // Lengths in mm, said so: a bare number would be read in the design's unit.
-        StatusSetting::Thickness { min_mm, max_mm } => {
+        StatusSetting::Thickness { min_mm, max_mm, .. } => {
             let min = if id == "min" { scalar(value)? } else { min_mm };
             let max = match id {
                 "max" => Some(scalar(value)?),

@@ -175,7 +175,7 @@ impl Hits {
                 }
                 Kind::Group => {
                     if let Ok(id) = f.key.parse::<u64>()
-                        && let Some(group) = hits.doc.browser_group(id)
+                        && let Some(group) = hits.doc.browser_group(id.into())
                     {
                         hits.holds.insert(f.path.clone());
                         if let Some(ids) = hits.groups.entry(f.path.clone()).or_default().get_mut(folder_index(&group.folder)) {
@@ -273,7 +273,7 @@ impl Hits {
                 || (f.kind == Kind::Group
                     && f.key.parse::<u64>().ok().is_some_and(|id| {
                         self.doc.browser_groups.iter().any(|g| {
-                            g.folder == "bodies" && self.doc.group_within(g.id, id) && g.item_keys().any(|name| self.state.body(name).is_some())
+                            g.folder == "bodies" && self.doc.group_within(g.id, id.into()) && g.item_keys().any(|name| self.state.body(name).is_some())
                         })
                     }))
         })
@@ -553,7 +553,7 @@ pub(crate) fn group_world_bodies(session: &Session, id: u64, path: &[u64]) -> Ve
     // In a placement, one index names every body (`WorldNames`), not a scan of the design each.
     let names = (!path.is_empty()).then(|| solidcraft_engine::doc::WorldNames::new(doc, &state));
     let mut out = Vec::new();
-    for g in doc.browser_groups.iter().filter(|g| g.folder == "bodies" && doc.group_within(g.id, id)) {
+    for g in doc.browser_groups.iter().filter(|g| g.folder == "bodies" && doc.group_within(g.id, id.into())) {
         for name in g.item_keys() {
             if state.body(name).is_some() && !session.body_removed_later(name) {
                 let world = names.as_ref().map_or_else(|| name.to_string(), |names| names.name(name, g.component, path));
@@ -593,7 +593,7 @@ pub(crate) fn select_found(app: &mut SolveApp) {
                     }
                     let doc = &app.session.doc;
                     let before_marker = doc.marker.unwrap_or(doc.features.len());
-                    for g in doc.browser_groups.iter().filter(|g| g.folder != "bodies" && doc.group_within(g.id, id)) {
+                    for g in doc.browser_groups.iter().filter(|g| g.folder != "bodies" && doc.group_within(g.id, id.into())) {
                         for key in g.item_keys() {
                             let Ok(fid) = key.parse::<u64>() else { continue };
                             let Some(feat) = doc.features.iter().take(before_marker).find(|feat| feat.id == fid) else { continue };

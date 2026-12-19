@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <title>Log</title>
-    <path d="M32 52A20 20 0 1 1 52 32" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" />
-    <path d="M44 26L52 34L60 26" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" />
-    <path d="M32 20L32 32L24 40" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" />
-</svg>

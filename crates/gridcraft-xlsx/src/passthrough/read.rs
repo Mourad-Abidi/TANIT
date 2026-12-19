@@ -586,8 +586,9 @@ fn attr_values(data: &[u8], local: &[&[u8]], mut f: impl FnMut(&[u8], &str)) -> 
                 for a in e.attributes().with_checks(false) {
                     let a = a.ok()?;
                     let k = a.key.local_name();
-                    if let Some(name) = local.iter().find(|n| **n == k.as_ref().as_bytes()) {
-                        f(name, &a.value);
+                    if let Some(name) = local.iter().find(|n| **n == k.as_ref()) {
+                        let val = String::from_utf8_lossy(&a.value);
+                        f(name, &val);
                     }
                 }
             }
@@ -649,15 +650,17 @@ fn scan_sheet(bytes: &[u8]) -> Option<SheetScan> {
             Event::Start(e) if !in_root => {
                 in_root = true;
                 for a in e.attributes().with_checks(false).flatten() {
-                    if let Some(p) = a.key.as_ref().strip_prefix("xmlns:")
-                        && !a.value.contains('"')
+                    if let Some(p) = a.key.as_ref().strip_prefix(b"xmlns:")
+                        && !a.value.contains(&b'"')
                     {
-                        decls.push((p.to_string(), a.value.to_string()));
+                        let p_str = String::from_utf8_lossy(p).to_string();
+                        let v_str = String::from_utf8_lossy(&a.value).to_string();
+                        decls.push((p_str, v_str));
                     }
                 }
             }
             Event::Start(e) => {
-                let local = e.local_name().as_ref().to_string();
+                let local = String::from_utf8_lossy(e.local_name().as_ref()).to_string();
                 match local.as_str() {
                     "pageSetup" => out.page_setup = rel_id_attr(&e),
                     "legacyDrawing" => out.legacy_drawing = rel_id_attr(&e),
@@ -673,7 +676,7 @@ fn scan_sheet(bytes: &[u8]) -> Option<SheetScan> {
                 }
             }
             Event::Empty(e) if in_root => {
-                let local = e.local_name().as_ref().to_string();
+                let local = String::from_utf8_lossy(e.local_name().as_ref()).to_string();
                 if local == "legacyDrawing" || local == "legacyDrawingHF" || local == "pageSetup" {
                     let id = rel_id_attr(&e);
                     match local.as_str() {
@@ -696,7 +699,7 @@ fn scan_sheet(bytes: &[u8]) -> Option<SheetScan> {
 
 /// The `r:id` of an element (an `id` attribute with a namespace prefix).
 fn rel_id_attr(e: &BytesStart<'_>) -> Option<String> {
-    e.attributes().with_checks(false).flatten().find(|a| a.key.local_name().as_ref() == "id" && a.key.prefix().is_some()).map(|a| a.value.to_string())
+    e.attributes().with_checks(false).flatten().find(|a| a.key.local_name().as_ref() == b"id" && a.key.prefix().is_some()).map(|a| String::from_utf8_lossy(&a.value).to_string())
 }
 
 fn push_fragment(out: &mut SheetScan, frag: &str, local: &str, decls: &[(String, String)]) {
@@ -888,11 +891,11 @@ fn without_controls(frag: &str, drop: &HashSet<u64>) -> Option<String> {
         };
         let child = match ev {
             Event::Eof => break,
-            Event::Start(e) if e.local_name().as_ref() == "controls" => {
+            Event::Start(e) if e.local_name().as_ref() == b"controls" => {
                 inside = true;
                 continue;
             }
-            Event::End(e) if e.local_name().as_ref() == "controls" => {
+            Event::End(e) if e.local_name().as_ref() == b"controls" => {
                 inside = false;
                 continue;
             }
@@ -944,11 +947,11 @@ fn controls_kept(child: &str, drop: &HashSet<u64>) -> Option<(String, usize, usi
             Event::Empty(e) => (e, false),
             _ => continue,
         };
-        if e.local_name().as_ref() != "control" {
+        if e.local_name().as_ref() != b"control" {
             // A wrapper or a branch: its controls are the events that follow.
             continue;
         }
-        let number = e.try_get_attribute("shapeId").ok().flatten().and_then(|a| crate::controls::shape_number(&a.value));
+        let number = e.try_get_attribute("shapeId").ok().flatten().and_then(|a| crate::controls::shape_number(&String::from_utf8_lossy(&a.value)));
         if has_end {
             reader.read_to_end(e.name()).ok()?;
         }
@@ -1001,20 +1004,20 @@ pub fn map_rel_ids(x: &str, map: &mut dyn FnMut(&str) -> Option<String>) -> Opti
 fn map_start(e: &BytesStart<'_>, prefixes: &mut HashSet<String>, map: &mut dyn FnMut(&str) -> Option<String>) -> Option<BytesStart<'static>> {
     for a in e.attributes().with_checks(false) {
         let a = a.ok()?;
-        if let Some(p) = a.key.as_ref().strip_prefix("xmlns:")
-            && (a.value == NS_REL || a.value == NS_REL_STRICT)
+        if let Some(p) = a.key.as_ref().strip_prefix(b"xmlns:")
+            && (a.value.as_ref() == NS_REL.as_bytes() || a.value.as_ref() == NS_REL_STRICT.as_bytes())
         {
-            prefixes.insert(p.to_string());
+            prefixes.insert(String::from_utf8_lossy(p).to_string());
         }
     }
-    let mut out = BytesStart::new(e.name().as_ref().to_string());
+    let mut out = BytesStart::new(String::from_utf8_lossy(e.name().as_ref()).to_string());
     for a in e.attributes().with_checks(false) {
         let a = a.ok()?;
         let key = a.key.as_ref();
-        let is_rel = !key.starts_with("xmlns") && a.key.prefix().is_some_and(|p| prefixes.contains(p.as_ref()));
+        let is_rel = !key.starts_with(b"xmlns") && a.key.prefix().is_some_and(|p| prefixes.contains(std::str::from_utf8(p.as_ref()).unwrap_or_default()));
         if is_rel {
-            let new = map(&a.value)?;
-            out.push_attribute(Attribute { key: QName(key), value: Cow::Owned(esc_attr(&new)) });
+            let new = map(&String::from_utf8_lossy(&a.value))?;
+            out.push_attribute(Attribute { key: QName(key), value: Cow::Owned(esc_attr(&new).into_bytes()) });
         } else {
             out.push_attribute(Attribute { key: QName(key), value: a.value.clone() });
         }

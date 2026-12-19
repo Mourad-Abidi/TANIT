@@ -6,7 +6,6 @@ use std::fmt::Write as _;
 use gridcraft_core::MAX_CELL_CHARS;
 use gridcraft_model::{PhoneticProps, PhoneticRun, PhoneticString};
 use quick_xml::Reader;
-use quick_xml::XmlVersion;
 use quick_xml::events::{BytesStart, Event};
 
 use crate::IoError;
@@ -210,18 +209,19 @@ fn local(name: &str) -> String {
 }
 
 fn start_el(e: &BytesStart<'_>) -> El {
-    let mut el = El { name: local(e.name().as_ref()), ..Default::default() };
+    let name_buf = e.name();
+    let name_cow = String::from_utf8_lossy(name_buf.as_ref());
+    let mut el = El { name: local(&name_cow), ..Default::default() };
     for a in e.attributes().with_checks(false).flatten() {
-        let key = a.key.as_ref();
+        let key = a.key;
+        let key_ref = key.as_ref();
         // Namespace declarations carry no data for us.
-        if key == "xmlns" || key.starts_with("xmlns:") {
+        if key_ref == b"xmlns" || key_ref.starts_with(b"xmlns:") {
             continue;
         }
-        let v = match a.normalized_value(XmlVersion::Explicit1_0) {
-            Ok(v) => v.into_owned(),
-            Err(_) => a.value.to_string(),
-        };
-        el.attrs.push((local(key), v));
+        let v = String::from_utf8_lossy(&a.value).to_string();
+        let key_cow = String::from_utf8_lossy(key_ref);
+        el.attrs.push((local(&key_cow), v));
     }
     el
 }
@@ -248,16 +248,17 @@ pub fn parse(xml: &[u8]) -> Result<El, IoError> {
 /// markup before it is malformed.
 pub fn first_start(xml: &[u8], local_name: &str) -> Option<El> {
     let mut reader = Reader::from_reader(xml);
-    {
-        let cfg = reader.config_mut();
-        cfg.check_end_names = false;
-        cfg.allow_unmatched_ends = true;
-        cfg.allow_dangling_amp = true;
-    }
+    reader.check_end_names(false);
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf).ok()? {
-            Event::Start(e) | Event::Empty(e) if local(e.name().as_ref()) == local_name => return Some(start_el(&e)),
+            Event::Start(e) | Event::Empty(e) => {
+                let ename_buf = e.name();
+                let ename = String::from_utf8_lossy(ename_buf.as_ref());
+                if local(&ename) == local_name {
+                    return Some(start_el(&e));
+                }
+            }
             Event::Eof => return None,
             _ => {}
         }
@@ -418,14 +419,8 @@ fn is_streamed(how: Streaming<'_>, ancestors: usize, name: &str) -> bool {
 fn stream(xml: &[u8], how: Streaming<'_>, cb: &mut dyn FnMut(El) -> Result<(), IoError>, tally: &mut Tally) -> Result<El, IoError> {
     let data = to_utf8(xml);
     let mut reader = Reader::from_reader(data.as_ref());
-    {
-        let cfg = reader.config_mut();
-        cfg.check_end_names = false;
-        cfg.allow_unmatched_ends = true;
-        cfg.allow_dangling_amp = true;
-        cfg.trim_text_start = false;
-        cfg.trim_text_end = false;
-    }
+    reader.check_end_names(false);
+    reader.trim_text(false);
     let mut stack: Vec<El> = Vec::new();
     let mut root: Option<El> = None;
     let mut buf = Vec::new();
@@ -604,31 +599,14 @@ fn stream(xml: &[u8], how: Streaming<'_>, cb: &mut dyn FnMut(El) -> Result<(), I
             }
             Event::Text(t) => {
                 if let Some(top) = stack.last_mut() {
-                    let s = t.xml_content(XmlVersion::Explicit1_0);
+                    let s = String::from_utf8_lossy(&t).to_string();
                     top.text.push_str(&s);
                 }
             }
             Event::CData(t) => {
                 if let Some(top) = stack.last_mut() {
-                    top.text.push_str(&t);
-                }
-            }
-            Event::GeneralRef(r) => {
-                if let Some(top) = stack.last_mut() {
-                    match r.resolve_char_ref() {
-                        Ok(Some(c)) => top.text.push(c),
-                        _ => {
-                            let name = r.to_string();
-                            match named_entity(&name) {
-                                Some(c) => top.text.push(c),
-                                None => {
-                                    top.text.push('&');
-                                    top.text.push_str(&name);
-                                    top.text.push(';');
-                                }
-                            }
-                        }
-                    }
+                    let s = String::from_utf8_lossy(&t).to_string();
+                    top.text.push_str(&s);
                 }
             }
             Event::Eof => break,

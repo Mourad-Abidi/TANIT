@@ -1506,7 +1506,7 @@ fn ui_edit_feature(app: &mut SolveApp, q: params::EditFeature) -> Outcome {
 fn ui_edit_folder(app: &mut SolveApp, p: &Value) -> Outcome {
     let Some(id) = (match p.get("folder") {
         Some(Value::Number(n)) => n.as_u64(),
-        Some(Value::String(x)) => app.session.doc.timeline_groups.iter().find(|group| group.name == *x).map(|group| group.id),
+        Some(Value::String(x)) => app.session.doc.timeline_groups.iter().find(|group| group.name == *x).map(|group| group.id.into()),
         _ => return err("`folder` must be a timeline folder id or name"),
     }) else {
         return err("no such timeline folder");
@@ -2716,6 +2716,7 @@ fn execute_background(
             .collect();
         return serde_json::to_value(solidcraft_engine::schema::documents::DocumentListResult {
             active_document_id: bg.active_document_id.clone(),
+            shown_document_id: None,
             documents,
             start_page: bg.start_page,
             param_warnings: Vec::new(),

@@ -171,7 +171,7 @@ fn walk_query_fields(query: &str, new_id: &HashMap<u32, u32>, counts: Option<&[u
     loop {
         buf.clear();
         let (namespace, event) = reader.read_resolved_event_into(&mut buf).ok()?;
-        let spreadsheet = matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == NS_MAIN);
+        let spreadsheet = matches!(namespace, ResolveResult::Bound(ns) if ns.as_ref() == NS_MAIN.as_bytes());
         if matches!(event, Event::Eof) {
             break;
         }
@@ -186,7 +186,9 @@ fn walk_query_fields(query: &str, new_id: &HashMap<u32, u32>, counts: Option<&[u
         let empty = matches!(&event, Event::Empty(_));
         let out = match event {
             Event::Start(e) | Event::Empty(e) => {
-                let level = query_level(ancestors.last().copied(), e.local_name().as_ref(), spreadsheet);
+                let lname = e.local_name();
+                let local_str = String::from_utf8_lossy(lname.as_ref());
+                let level = query_level(ancestors.last().copied(), &local_str, spreadsheet);
                 let mut element = e.to_owned();
                 if level == 3 {
                     found.push(0usize);
@@ -231,8 +233,9 @@ fn walk_query_fields(query: &str, new_id: &HashMap<u32, u32>, counts: Option<&[u
 
 /// A `queryTableField` with its `tableColumnId` set to its column's new id; None when the column is gone.
 fn query_field_el(e: &BytesStart, new_id: &HashMap<u32, u32>) -> Option<BytesStart<'static>> {
-    let id = e.attributes().flatten().find(|a| a.key.as_ref() == "id")?;
-    let new = new_id.get(&id.value.trim().parse::<u32>().ok()?)?;
+    let id = e.attributes().flatten().find(|a| a.key.as_ref() == b"id")?;
+    let val_str = String::from_utf8_lossy(&id.value);
+    let new = new_id.get(&val_str.trim().parse::<u32>().ok()?)?;
     Some(set_attr(e, "tableColumnId", &new.to_string()))
 }
 
@@ -242,7 +245,7 @@ fn set_attr(e: &BytesStart, key: &str, value: &str) -> BytesStart<'static> {
     out.clear_attributes();
     let mut set = false;
     for a in e.attributes().flatten() {
-        if a.key.as_ref() == key {
+        if a.key.as_ref() == key.as_bytes() {
             out.push_attribute((key, value));
             set = true;
         } else {

@@ -16,4 +16,3 @@ cad-geom = { workspace = true }
 cad-values = { workspace = true }
 cad-mesh = { workspace = true }
 solidcraft-color = { workspace = true }
-resvg = { workspace = true }

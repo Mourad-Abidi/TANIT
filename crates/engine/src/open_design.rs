@@ -8,7 +8,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tokio::{io::AsyncReadExt, sync::Notify, task::JoinSet};
+use tokio::{sync::Notify, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 
 // ---------------------------------------------------------------- events (wire format)
@@ -126,21 +126,12 @@ async fn run_inner<B: Backend>(
     sink: Arc<dyn Sink>,
     cancel: CancellationToken,
 ) -> Result<(), OpenError> {
-    let mut file = tokio::fs::File::open(&path).await?;
-    let total = file.metadata().await?.len();
-    let mut buf = Vec::with_capacity(total as usize);
-    let mut chunk = vec![0u8; 256 * 1024];
-    let mut last = Instant::now() - Duration::from_secs(1);
-    loop {
-        if cancel.is_cancelled() { return Err(OpenError::Cancelled); }
-        let n = file.read(&mut chunk).await?;
-        if n == 0 { break; }
-        buf.extend_from_slice(&chunk[..n]);
-        if last.elapsed() >= Duration::from_millis(50) {
-            last = Instant::now();
-            sink.send(OpenEvent::Reading { loaded: buf.len() as u64, total });
-        }
-    }
+    let path_clone = path.clone();
+    let buf = tokio::task::spawn_blocking(move || std::fs::read(&path_clone))
+        .await
+        .map_err(|_| OpenError::Cancelled)?
+        .map_err(OpenError::Io)?;
+    let total = buf.len() as u64;
     sink.send(OpenEvent::Reading { loaded: total, total });
     let bytes = Arc::new(buf);
 

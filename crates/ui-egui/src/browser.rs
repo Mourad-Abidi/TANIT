@@ -743,7 +743,7 @@ pub(crate) fn group_contents_shown(app: &SolveApp, id: u64, scope: &str) -> bool
     let placed = names.as_ref().map(|names| (names, path.as_slice()));
     doc.browser_groups
         .iter()
-        .filter(|g| doc.group_within(g.id, id))
+        .filter(|g| doc.group_within(g.id, id.into()))
         .all(|g| !app.session.folder_hidden(&format!("{scope}/g{}", g.id)) && g.item_keys().all(|key| group_item_shown(app, g, key, placed)))
 }
 
@@ -831,7 +831,7 @@ pub fn group_items(app: &SolveApp, id: u64, scope: &str) -> Vec<Item> {
         v.push(paste_item(app, g.component, scope, &g.folder, Some(id)));
     }
     // A group inside this one, unless it is already as deep as groups go.
-    if app.session.doc.group_level(id) < solidcraft_engine::doc::MAX_GROUP_NESTING {
+    if app.session.doc.group_level(id.into()) < solidcraft_engine::doc::MAX_GROUP_NESTING {
         v.push(
             Item::action("ui.newGroup", "New Group", "folder")
                 .with(json!({ "component": g.component, "folder": g.folder, "parent": id, "path": scope_path(scope) })),
@@ -1031,7 +1031,7 @@ fn pick_folder(app: &mut SolveApp, key: &str) {
 pub(crate) fn picked_group(app: &SolveApp) -> Option<u64> {
     let pick = app.tree.picked_folder.as_ref().filter(|pick| pick.current(app))?;
     let id = pick.key.rsplit_once("/g")?.1.parse().ok()?;
-    find_group(app, id).map(|g| g.id)
+    find_group(app, id).map(|g| g.id.into())
 }
 
 /// The saved view whose row was clicked last, while that pick holds and the view exists: F2
@@ -1081,7 +1081,7 @@ pub fn selection_group(app: &SolveApp, target: &Target) -> Option<Value> {
 /// folder.
 fn group_chain(app: &SolveApp, component: u64, folder: &str, key: &str) -> Vec<u64> {
     let doc = &app.session.doc;
-    std::iter::successors(doc.group_of_item(component, folder, key).map(|g| g.id), |id| doc.browser_group(*id).and_then(|g| g.parent))
+    std::iter::successors(doc.group_of_item(component, folder, key).map(|g| u64::from(g.id)), |id: &u64| doc.browser_group((*id).into()).and_then(|g| g.parent.map(Into::into)))
         .take(solidcraft_engine::doc::MAX_GROUP_NESTING + 1)
         .collect()
 }
@@ -3595,7 +3595,7 @@ pub const CANVASES: &str = "c0/canvases";
 
 /// The Canvases folder (reference images) with an eye per canvas.
 fn canvas_rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &mut Actions) {
-    let mut canvases: Vec<(u64, String, bool, bool)> = app.session.doc.canvases.iter().map(|c| (c.id, c.name.clone(), c.visible, c.locked)).collect();
+    let mut canvases: Vec<(u64, String, bool, bool)> = app.session.doc.canvases.iter().map(|c| (c.id.into(), c.name.clone(), c.visible, c.locked)).collect();
     let searching = app.tree.search.on();
     if let Some(hits) = app.tree.search.hits() {
         canvases.retain(|c| hits.canvas(c.0));
@@ -4038,7 +4038,7 @@ struct ItemDrag {
 impl ItemDrag {
     /// What is dragged, as the browser commands name it.
     fn entries(&self) -> Vec<BrowserEntry> {
-        self.keys.iter().map(|k| BrowserEntry::item(k)).chain(self.groups.iter().map(|g| BrowserEntry::Group(*g))).collect()
+        self.keys.iter().map(|k| BrowserEntry::item(k)).chain(self.groups.iter().map(|g| BrowserEntry::Group((*g).into()))).collect()
     }
 }
 
@@ -4085,12 +4085,12 @@ fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, pref
         left: usize,
         take: &mut dyn FnMut(&str) -> Option<Row>,
     ) -> Option<cache::Group> {
-        let g = doc.browser_group(id)?;
+        let g = doc.browser_group(id.into())?;
         let mut rows = Vec::new();
-        for e in doc.ordered_entries(comp, folder, Some(id)) {
+        for e in doc.ordered_entries(comp, folder, Some(id.into())) {
             match e {
                 BrowserEntry::Item(k) => rows.extend(take(&k)),
-                BrowserEntry::Group(c) if left > 0 => rows.extend(build(doc, comp, folder, prefix, c, left - 1, take).map(Row::Group)),
+                BrowserEntry::Group(c) if left > 0 => rows.extend(build(doc, comp, folder, prefix, c.into(), left - 1, take).map(Row::Group)),
                 BrowserEntry::Group(_) => {}
             }
         }
@@ -4102,13 +4102,13 @@ fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, pref
     let mut groups: std::collections::HashMap<u64, cache::Group> = std::collections::HashMap::new();
     for e in &order {
         if let BrowserEntry::Group(id) = e {
-            groups.extend(build(doc, comp, folder, prefix, *id, solidcraft_engine::doc::MAX_GROUP_NESTING, &mut take).map(|g| (*id, g)));
+            groups.extend(build(doc, comp, folder, prefix, (*id).into(), solidcraft_engine::doc::MAX_GROUP_NESTING, &mut take).map(|g| ((*id).into(), g)));
         }
     }
     let mut rows = Vec::new();
     for e in order {
         match e {
-            BrowserEntry::Group(id) => rows.extend(groups.remove(&id).map(Row::Group)),
+            BrowserEntry::Group(id) => rows.extend(groups.remove(&id.into()).map(Row::Group)),
             BrowserEntry::Item(k) => rows.extend(take(&k)),
         }
     }
@@ -4358,10 +4358,10 @@ fn folder_level(
             group.count.to_string()
         };
         // The top of the row puts the drop before the group; the rest puts it inside.
-        let level_of = app.session.doc.group_level(id);
+        let level_of = app.session.doc.group_level(id.into());
         let fits = |d: &ItemDrag, parent_level: usize| {
             let doc = &app.session.doc;
-            d.groups.iter().all(|g| !doc.group_within(id, *g) && parent_level + doc.group_height(*g) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
+            d.groups.iter().all(|g| !doc.group_within(id.into(), (*g).into()) && parent_level + doc.group_height((*g).into()) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
         };
         let accept = |d: &Dragged, zone: Zone| {
             same_document(app, d)
@@ -4430,7 +4430,7 @@ fn folder_level(
             acts.menu = Some((p, Target::Group { id, scope: prefix.to_owned() }));
         }
         if let Some((d, zone, source)) = r.dropped_as::<ItemDrag>() {
-            let before = BrowserEntry::Group(id);
+            let before = BrowserEntry::Group(id.into());
             acts.drop_from(
                 source,
                 match (zone, holder) {
@@ -4556,10 +4556,10 @@ fn entry_row(
     // Items of this folder dropped on the row go before it (in its group, or the folder's order).
     let fits = |d: &ItemDrag| {
         let doc = &app.session.doc;
-        let level = group.map_or(0, |g| doc.group_level(g));
+        let level = group.map_or(0, |g| doc.group_level(g.into()));
         d.groups
             .iter()
-            .all(|g| group.is_none_or(|h| !doc.group_within(h, *g)) && level + doc.group_height(*g) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
+            .all(|g| group.is_none_or(|h| !doc.group_within(h.into(), (*g).into())) && level + doc.group_height((*g).into()) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
     };
     let accept = |d: &Dragged, zone: Zone| {
         zone == Zone::Before
