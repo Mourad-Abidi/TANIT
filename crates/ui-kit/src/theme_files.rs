@@ -33,6 +33,7 @@ const RETIRED_COLORS: &[&str] = &[
     "heading_bg",
     "subheading_bg",
     "app_bar_icon",
+    "end_plate_mating",
     "icons.sheet",
     "icons.sheet_2",
     "icons.sheet_light",

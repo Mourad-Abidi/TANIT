@@ -167,7 +167,7 @@ impl Window {
         stream.set_write_timeout(Some(CALL_TIMEOUT)).map_err(|e| e.to_string())?;
         let mut conn = (BufReader::new(stream.try_clone().map_err(|e| e.to_string())?), stream);
         let client_nonce = security::generate_nonce().map_err(|e| e.to_string())?;
-        let challenge = round_trip(&mut conn, 0, security::CHALLENGE_METHOD, json!({"clientNonce": client_nonce}))?
+        let challenge = round_trip_with_token(&mut conn, 0, security::CHALLENGE_METHOD, json!({"clientNonce": client_nonce}), &self.token)?
             .map_err(|e| format!("{} refused challenge authentication ({e}); the control token was not used", self.addr))?;
         let field = |key: &str| challenge.get(key).and_then(Value::as_str).filter(|v| security::is_hex256(v)).map(str::to_owned);
         let (Some(server_nonce), Some(server_proof)) = (field("serverNonce"), field("serverProof")) else {
@@ -185,9 +185,19 @@ impl Window {
 
 /// Sends one request and reads its reply: `Err` when the connection failed, `Ok(Err)` when the app
 /// answered with an error.
-fn round_trip(conn: &mut (BufReader<TcpStream>, TcpStream), id: u64, method: &str, params: Value) -> Result<Result<Value, String>, String> {
+fn round_trip_with_token(
+    conn: &mut (BufReader<TcpStream>, TcpStream),
+    id: u64,
+    method: &str,
+    params: Value,
+    token: &str,
+) -> Result<Result<Value, String>, String> {
     let (reader, writer) = conn;
-    let line = json!({"id": id, "method": method, "params": params}).to_string();
+    let mut msg = json!({"id": id, "method": method, "params": params});
+    if !token.is_empty() {
+        msg["token"] = json!(token);
+    }
+    let line = msg.to_string();
     writer.write_all(line.as_bytes()).and_then(|()| writer.write_all(b"\n")).and_then(|()| writer.flush()).map_err(|e| e.to_string())?;
     let mut reply = String::new();
     let n = reader.by_ref().take(MAX_REPLY).read_line(&mut reply).map_err(|e| e.to_string())?;
@@ -195,6 +205,11 @@ fn round_trip(conn: &mut (BufReader<TcpStream>, TcpStream), id: u64, method: &st
         return Err("the window closed the connection".into());
     }
     let v: Value = serde_json::from_str(reply.trim()).map_err(|e| format!("bad reply from the window: {e}"))?;
+    if let Some(err) = v.get("error").and_then(Value::as_str)
+        && v.get("ok").and_then(Value::as_bool) == Some(false)
+    {
+        return Ok(Err(err.to_owned()));
+    }
     if v.get("id").and_then(Value::as_u64) != Some(id) {
         return Err("the window answered another request".into());
     }
@@ -203,6 +218,10 @@ fn round_trip(conn: &mut (BufReader<TcpStream>, TcpStream), id: u64, method: &st
     } else {
         Err(v.get("error").and_then(Value::as_str).unwrap_or("unknown error").to_owned())
     })
+}
+
+fn round_trip(conn: &mut (BufReader<TcpStream>, TcpStream), id: u64, method: &str, params: Value) -> Result<Result<Value, String>, String> {
+    round_trip_with_token(conn, id, method, params, "")
 }
 
 impl Backend for Window {

@@ -428,9 +428,9 @@ fn root_from(runtime: Option<OsString>, compiled: &Path) -> PathBuf {
 /// when `SOLIDCRAFT_WRITE_PLUGIN_UI` is set, so the generator and the check are one piece of code.
 fn cmd_plugin_ui() -> Result<(), String> {
     let mut c = cargo();
-    c.args(["test", "-p", "solidcraft-ui-kit", "--lib", "plugin_ui::tests::generated_plugin_ui_files_are_current", "--", "--exact"])
+    c.args(["test", "-p", "tanit-ui-kit", "--lib", "plugin_ui::tests::generated_plugin_ui_files_are_current", "--", "--exact"])
         .env("SOLIDCRAFT_WRITE_PLUGIN_UI", "1");
-    run(c, "cargo test -p solidcraft-ui-kit (writes crates/ui-kit/plugin-ui)")
+    run(c, "cargo test -p tanit-ui-kit (writes crates/ui-kit/plugin-ui)")
 }
 
 pub fn cargo() -> Command {

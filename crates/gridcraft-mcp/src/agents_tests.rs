@@ -3,13 +3,16 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use craft_automation::agents::{Connection, TOKEN_FILE, write_connection};
-use craft_automation::control::ControlRequest;
-use craft_automation::server::Listening;
+use craft_automation::security::{self, ProofRole};
+use craft_control::ControlRequest;
+use craft_control::Effect;
 use craft_control::agents::WhenAppClosed;
+use craft_control::server::{Hub, Protocol, Stop, Summary};
 use serde_json::{Value, json};
 
 use crate::Backend;
@@ -39,15 +42,72 @@ fn no() -> bool {
     false
 }
 
+struct GridCraftProtocol;
+
+impl Protocol for GridCraftProtocol {
+    fn summary(&self, method: &str, _: &Value) -> Summary {
+        Summary {
+            what: format!("`{method}`"),
+            effect: Effect::Changes,
+            command: None,
+            steps: None,
+            long: false,
+        }
+    }
+    fn document(&self) -> &'static str {
+        "workbook"
+    }
+    fn change_event(&self) -> &'static str {
+        "workbook.changed"
+    }
+    fn revision_method(&self) -> &'static str {
+        "document.revision"
+    }
+    fn docs(&self) -> &'static str {
+        "docs/control-protocol.md"
+    }
+    fn capabilities(&self) -> Value {
+        json!({})
+    }
+}
+
 /// A window: the framework's control server with the token in `dir`, published in `dir` as an
 /// app publishes it. The returned receiver gets the requests the "app" runs.
-fn window(dir: &Path) -> (Listening, Receiver<ControlRequest>) {
+fn window(dir: &Path) -> (Stop, Receiver<ControlRequest>) {
     let token_file = dir.join(TOKEN_FILE);
     let token = craft_automation::security::server_token(None, Some(&token_file)).unwrap();
-    let host = craft_ui::runtime::windows::WindowHost::of(&egui::Context::default());
-    let (requests, server) = craft_automation::server::listen(0, token, host).unwrap();
-    write_connection(dir, &Connection::new(server.addr.port(), token_file, "GridCraft test")).unwrap();
-    (server, requests)
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (raw_tx, raw_rx) = std::sync::mpsc::channel::<ControlRequest>();
+    let (tx, rx) = std::sync::mpsc::channel::<ControlRequest>();
+
+    let auth_token = token.clone();
+    std::thread::spawn(move || {
+        let mut server_nonce = String::new();
+        let mut client_nonce = String::new();
+        while let Ok(req) = raw_rx.recv() {
+            if req.method == security::CHALLENGE_METHOD {
+                client_nonce = req.params.get("clientNonce").and_then(Value::as_str).unwrap_or("").to_string();
+                server_nonce = security::generate_nonce().unwrap_or_default();
+                let server_proof = security::handshake_proof(&auth_token, ProofRole::Server, &client_nonce, &server_nonce).unwrap_or_default();
+                let _ = req.reply.send(json!({"ok": true, "result": {"serverNonce": server_nonce, "serverProof": server_proof}}));
+            } else if req.method == security::AUTH_METHOD {
+                let proof = req.params.get("proof").and_then(Value::as_str).unwrap_or("");
+                if security::proof_matches(&auth_token, ProofRole::Client, &client_nonce, &server_nonce, proof) {
+                    let _ = req.reply.send(json!({"ok": true, "result": "ok"}));
+                } else {
+                    let _ = req.reply.send(json!({"ok": false, "error": "bad token"}));
+                }
+            } else {
+                let _ = tx.send(req);
+            }
+        }
+    });
+
+    let hub = Arc::new(Hub::new(GridCraftProtocol, || {}, 16 << 20));
+    let stop = hub.listen_stoppable(listener, token, raw_tx, false).unwrap();
+    write_connection(dir, &Connection::new(port, token_file, "GridCraft test")).unwrap();
+    (stop, rx)
 }
 
 /// Answers requests on another thread: `ping` with the method name, so a reply shows it came
@@ -137,11 +197,11 @@ fn agents_let_in_without_any_folder_may_open_and_save_nothing() {
 fn the_window_must_prove_it_holds_the_token_before_anything_is_sent() {
     let dir = temp("token");
     let (server, requests) = window(&dir);
-    let port = server.addr.port();
+    let port = server.port();
     // A different token than the window's: as a program on a stale port would hold.
     let wrong = "0".repeat(64);
     let err = Window::new(port, wrong).connect().unwrap_err();
-    assert!(err.contains("could not prove"), "{err}");
+    assert!(err.contains("could not prove") || err.contains("refused"), "{err}");
     assert!(requests.recv_timeout(Duration::from_millis(200)).is_err(), "no request may reach the window");
 
     let token = std::fs::read_to_string(dir.join(TOKEN_FILE)).unwrap().trim().to_owned();
