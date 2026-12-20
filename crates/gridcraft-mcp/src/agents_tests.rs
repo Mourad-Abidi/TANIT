@@ -46,13 +46,7 @@ struct GridCraftProtocol;
 
 impl Protocol for GridCraftProtocol {
     fn summary(&self, method: &str, _: &Value) -> Summary {
-        Summary {
-            what: format!("`{method}`"),
-            effect: Effect::Changes,
-            command: None,
-            steps: None,
-            long: false,
-        }
+        Summary { what: format!("`{method}`"), effect: Effect::Changes, command: None, steps: None, long: false }
     }
     fn document(&self) -> &'static str {
         "workbook"

@@ -219,7 +219,9 @@ fn start_el(e: &BytesStart<'_>) -> El {
         if key_ref == b"xmlns" || key_ref.starts_with(b"xmlns:") {
             continue;
         }
-        let v = quick_xml::escape::unescape(&String::from_utf8_lossy(&a.value)).map(|c| c.into_owned()).unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
+        let v = quick_xml::escape::unescape(&String::from_utf8_lossy(&a.value))
+            .map(|c| c.into_owned())
+            .unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
         let key_cow = String::from_utf8_lossy(key_ref);
         el.attrs.push((local(&key_cow), v));
     }
