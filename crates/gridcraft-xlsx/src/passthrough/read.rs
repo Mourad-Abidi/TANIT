@@ -644,7 +644,7 @@ fn scan_sheet(bytes: &[u8]) -> Option<SheetScan> {
     let mut out = SheetScan { fragments: vec![], legacy_drawing: None, legacy_drawing_hf: None, page_setup: None };
     let mut in_root = false;
     loop {
-        let start = usize::try_from(reader.buffer_position()).ok()?;
+        let start = reader.buffer_position();
         match reader.read_event().ok()? {
             Event::Eof => break,
             Event::Start(e) if !in_root => {
@@ -668,7 +668,7 @@ fn scan_sheet(bytes: &[u8]) -> Option<SheetScan> {
                     _ => {}
                 }
                 reader.read_to_end(e.name()).ok()?;
-                let end = usize::try_from(reader.buffer_position()).ok()?;
+                let end = reader.buffer_position();
                 let wanted = matches!(local.as_str(), "picture" | "oleObjects" | "controls" | "AlternateContent");
                 if wanted && end.saturating_sub(start) <= MAX_FRAGMENT {
                     let frag = text.get(start..end)?;
@@ -685,7 +685,7 @@ fn scan_sheet(bytes: &[u8]) -> Option<SheetScan> {
                         _ => out.legacy_drawing_hf = id,
                     }
                 } else if local == "picture"
-                    && let Some(frag) = text.get(start..usize::try_from(reader.buffer_position()).ok()?)
+                    && let Some(frag) = text.get(start..reader.buffer_position())
                 {
                     push_fragment(&mut out, frag, &local, &decls);
                 }
@@ -944,7 +944,7 @@ fn controls_kept(child: &str, drop: &HashSet<u64>) -> Option<(String, usize, usi
     let mut out = String::with_capacity(child.len());
     let (mut last, mut kept, mut dropped) = (0usize, 0usize, 0usize);
     loop {
-        let start = usize::try_from(reader.buffer_position()).ok()?;
+        let start = reader.buffer_position();
         let (e, has_end) = match reader.read_event().ok()? {
             Event::Eof => break,
             Event::Start(e) => (e, true),
@@ -959,7 +959,7 @@ fn controls_kept(child: &str, drop: &HashSet<u64>) -> Option<(String, usize, usi
         if has_end {
             reader.read_to_end(e.name()).ok()?;
         }
-        let end = usize::try_from(reader.buffer_position()).ok()?;
+        let end = reader.buffer_position();
         if number.is_some_and(|n| drop.contains(&n)) {
             out.push_str(child.get(last..start)?);
             last = end;

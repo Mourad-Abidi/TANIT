@@ -458,7 +458,10 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
         fit_rows.extend(changed.iter().map(|(s, c)| (*s, c.row)));
     }
     if let Some(t0) = t0 {
-        eprintln!("commit: edit {:?}, {} changed", since(t0), changed.len());
+        #[allow(clippy::print_stderr)]
+        {
+            eprintln!("commit: edit {:?}, {} changed", since(t0), changed.len());
+        }
     }
     if structural || recalc_all {
         d.calc.recalc_all(&mut wb);
@@ -476,7 +479,10 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
     }
     controls::sync_linked_values(&mut wb);
     if let Some(t0) = t0 {
-        eprintln!("commit: + recalc {:?}", since(t0));
+        #[allow(clippy::print_stderr)]
+        {
+            eprintln!("commit: + recalc {:?}", since(t0));
+        }
     }
     fit_rows.sort_unstable();
     fit_rows.dedup();
@@ -494,7 +500,10 @@ pub(crate) fn commit<R>(d: &mut DocState, f: impl FnOnce(&mut Ctx) -> Result<R>)
         }
     }
     if let Some(t0) = t0 {
-        eprintln!("commit: + rows {:?}", since(t0));
+        #[allow(clippy::print_stderr)]
+        {
+            eprintln!("commit: + rows {:?}", since(t0));
+        }
     }
     d.wb = std::sync::Arc::new(wb);
     d.selection = sel;
