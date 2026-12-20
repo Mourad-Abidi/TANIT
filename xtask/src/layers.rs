@@ -207,6 +207,7 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     &["kernel", "feature-fabrication"],
     &["kernel", "feature-frames"],
     &["kernel", "feature-holes"],
+    &["kernel", "feature-forms"],
     &["kernel", "feature-mesh-fit"],
     &["kernel", "feature-plastic"],
     &["kernel", "feature-shaft-spline"],
@@ -214,6 +215,7 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     &["kernel", "feature-weld"],
     &["feature-holes", "feature-fabrication"],
     &["feature-sheet-metal", "feature-plastic"],
+    &["feature-sheet-metal", "feature-weld"],
     // a command family builds on the engine; engine-app installs every family
     &["engine", "engine-cam", "engine-app"],
     // the engine's integration tests install every family first (dev only: cargo refuses a normal cycle)
@@ -437,7 +439,7 @@ fn toolkit_free_check(root: &std::path::Path) -> Result<std::collections::BTreeS
         "|{p}",
     ]);
     for package in TOOLKIT_FREE {
-        cmd.arg("-p").arg(format!("solidcraft-{package}"));
+        cmd.arg("-p").arg(format!("tanit-{package}"));
     }
     let output = cmd.output().map_err(|e| format!("toolkit-free dependency check: {e}"))?;
     if !output.status.success() {
@@ -681,6 +683,7 @@ pub const NEUTRAL_CRATES: &[&str] = &[
     "solidcore-geom",
     "solidcore-nurbs",
     "solidcore-par",
+    "solidcore-weld-values",
 ];
 
 /// The allowlist of today's direct uses of solidcore's inner crates.
@@ -1128,7 +1131,7 @@ mod tests {
                 "color" => "[target.'cfg(target_arch = \"wasm32\")'.dependencies]\nwgpu = { path = '../../external/wgpu', optional = true }",
                 _ => "",
             };
-            package(&format!("crates/{name}"), &format!("solidcraft-{name}"), deps);
+            package(&format!("crates/{name}"), &format!("tanit-{name}"), deps);
         }
         package("crates/helper", "shared-helper", "[dependencies]\nrenamed = { package = 'adapter', path = '../../external/adapter' }");
         package(
