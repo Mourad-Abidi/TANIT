@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Reddit</title>
+  <defs>
+    <mask id="snoo-cutout" maskUnits="userSpaceOnUse" x="-32" y="-32" width="128" height="128">
+      <path d="M-32 -32L128 -32L128 128L-32 128Z" fill="white"/>
+      <path d="M 25.5 31.2 A 2.7 2.7 0 1 1 25.49 31.2 Z" fill="black"/>
+      <path d="M 38.5 31.2 A 2.7 2.7 0 1 1 38.49 31.2 Z" fill="black"/>
+      <path d="M 25.5 39.2 Q 32 43.2 38.5 39.2" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <path d="M 32 23 C 41.5 23 48.5 28.2 48.5 34.8 C 48.5 41.4 41.5 46.5 32 46.5 C 22.5 46.5 15.5 41.4 15.5 34.8 C 15.5 28.2 22.5 23 32 23 Z" fill="currentColor" mask="url(#snoo-cutout)"/>
+  <path d="M 15.5 31.5 A 4.4 4.4 0 1 1 15.49 31.5 Z" fill="currentColor"/>
+  <path d="M 48.5 31.5 A 4.4 4.4 0 1 1 48.49 31.5 Z" fill="currentColor"/>
+  <path d="M 32 23 L 35.5 13.5 L 44.5 15.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 47.5 12.5 A 3.4 3.4 0 1 1 47.49 12.5 Z" fill="currentColor"/>
+</svg>

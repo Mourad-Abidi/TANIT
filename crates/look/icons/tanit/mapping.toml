@@ -114,6 +114,7 @@
 "delete" = "cad/design/model/modify/specialize/delete.svg"
 "delete_face" = "cad/design/model/modify/faces/delete-face.svg"
 "discord" = "top-bar/discord-community.svg"
+"reddit" = "top-bar/reddit.svg"
 "dogbone" = "cad/design/model/modify/specialize/dogbone.svg"
 "dome" = "cad/design/model/create/dome.svg"
 "draft" = "cad/design/model/modify/faces/draft.svg"
