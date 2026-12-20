@@ -44,6 +44,12 @@ BASENAME="tanit-$VERSION-linux-$ARCH"
 
 echo "==> TANIT $VERSION for Linux $ARCH ($RUST_TARGET) ($FORMATS)"
 
+case "$RUST_TARGET" in
+  aarch64-unknown-linux-gnu) export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER:-aarch64-linux-gnu-gcc}" ;;
+  armv7-unknown-linux-gnueabihf) export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER="${CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER:-arm-linux-gnueabihf-gcc}" ;;
+  riscv64gc-unknown-linux-gnu) export CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER:-riscv64-linux-gnu-gcc}" ;;
+esac
+
 export CARGO_PROFILE_RELEASE_DEBUG="${CARGO_PROFILE_RELEASE_DEBUG:-false}"
 if [ "$SKIP_BUILD" = 0 ]; then
   if [ "$RUST_TARGET" != "$HOST_TARGET" ] || [ -n "${CROSS_TARGET:-}" ]; then
@@ -136,6 +142,10 @@ fi
 
 # ---- .deb / .rpm / .pkg.tar.zst ----------------------------------------------------------------
 if has deb || has rpm || has pkg || has archlinux; then
+  if ! command -v nfpm >/dev/null 2>&1; then
+    echo "==> nfpm not found in PATH, attempting to install..."
+    (curl -sfL https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_amd64.deb -o /tmp/nfpm.deb && sudo dpkg -i /tmp/nfpm.deb) || true
+  fi
   command -v nfpm >/dev/null 2>&1 || { echo "error: nfpm not found" >&2; exit 1; }
   export VERSION
   export NFPM_ARCH="$DEB_ARCH"

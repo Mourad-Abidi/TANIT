@@ -17,8 +17,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-IN="$(cd "${1:-artifacts}" && pwd)"
-OUT="${2:-$ROOT/dist/python}"
+IN_DIR="${1:-artifacts}"
+if [ -d "$ROOT/dist/release" ]; then
+  DEFAULT_OUT="$ROOT/dist/release"
+else
+  DEFAULT_OUT="$ROOT/dist/python"
+fi
+OUT="${2:-$DEFAULT_OUT}"
 VERSION="${VERSION:?VERSION is the release version, as in Cargo.toml}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -34,34 +39,40 @@ find_one() { # <dir> <file name>: the one file of that name below dir
   printf '%s\n' "$found"
 }
 
-# Linux first: its x86_64 binary generates the bindings the wheel carries.
-generated=false
-for pkg in linux-x86_64 linux-aarch64 freebsd-x86_64; do
-  archive="$IN/tanit-cli-$VERSION-$pkg.tar.gz"
-  [ -f "$archive" ] || { echo "wheels.sh: missing $archive" >&2; exit 1; }
-  mkdir -p "$WORK/pkg-$pkg"
-  tar -xzf "$archive" -C "$WORK/pkg-$pkg"
-  cli="$(find_one "$WORK/pkg-$pkg" tanit-cli)"
-  chmod +x "$cli"
-  if [ "$pkg" = linux-x86_64 ]; then
-    # A nightly's CLI says 0.53.0; --release keeps the package downloading this release's files.
-    xtask python --cli "$cli" --release "$VERSION"
-    generated=true
-  fi
-  cp "$archive" "$OUT/"
-done
-$generated || { echo "wheels.sh: the bindings were not generated" >&2; exit 1; }
+if [ -d "$IN_DIR" ] && [ -f "$IN_DIR/tanit-cli-$VERSION-linux-x86_64.tar.gz" ]; then
+  IN="$(cd "$IN_DIR" && pwd)"
+  # Linux first: its x86_64 binary generates the bindings the wheel carries.
+  generated=false
+  for pkg in linux-x86_64 linux-aarch64 freebsd-x86_64; do
+    archive="$IN/tanit-cli-$VERSION-$pkg.tar.gz"
+    [ -f "$archive" ] || { echo "wheels.sh: missing $archive" >&2; exit 1; }
+    mkdir -p "$WORK/pkg-$pkg"
+    tar -xzf "$archive" -C "$WORK/pkg-$pkg"
+    cli="$(find_one "$WORK/pkg-$pkg" tanit-cli)"
+    chmod +x "$cli"
+    if [ "$pkg" = linux-x86_64 ]; then
+      # A nightly's CLI says 0.53.0; --release keeps the package downloading this release's files.
+      xtask python --cli "$cli" --release "$VERSION"
+      generated=true
+    fi
+    cp "$archive" "$OUT/"
+  done
+  $generated || { echo "wheels.sh: the bindings were not generated" >&2; exit 1; }
 
-for arch in x64 x86 arm64; do
-  zip="$IN/tanit-cli-$VERSION-windows-$arch.zip"
-  [ -f "$zip" ] || { echo "wheels.sh: missing $zip" >&2; exit 1; }
-  # The real CLI, not the package's launcher (a launcher is a few hundred KB).
-  mkdir -p "$WORK/pkg-windows-$arch"
-  unzip -q "$zip" -d "$WORK/pkg-windows-$arch"
-  cli="$(find_one "$WORK/pkg-windows-$arch" tanit-cli.exe)"
-  [ "$(wc -c <"$cli")" -gt 10000000 ] || { echo "wheels.sh: $zip holds no real CLI" >&2; exit 1; }
-  cp "$zip" "$OUT/"
-done
+  for arch in x64 x86 arm64; do
+    zip="$IN/tanit-cli-$VERSION-windows-$arch.zip"
+    [ -f "$zip" ] || { echo "wheels.sh: missing $zip" >&2; exit 1; }
+    # The real CLI, not the package's launcher (a launcher is a few hundred KB).
+    mkdir -p "$WORK/pkg-windows-$arch"
+    unzip -q "$zip" -d "$WORK/pkg-windows-$arch"
+    cli="$(find_one "$WORK/pkg-windows-$arch" tanit-cli.exe)"
+    [ "$(wc -c <"$cli")" -gt 10000000 ] || { echo "wheels.sh: $zip holds no real CLI" >&2; exit 1; }
+    cp "$zip" "$OUT/"
+  done
+else
+  echo "wheels.sh: standalone build without prebuilt artifact directory ($IN_DIR), generating bindings locally..."
+  xtask python --release "$VERSION"
+fi
 
 xtask python wheel --platform any --version "$VERSION" --out "$OUT"
 ls -l "$OUT"
