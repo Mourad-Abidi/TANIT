@@ -50,7 +50,7 @@ pub fn stamp() {
         _ => "Alpha1.0",
     };
 
-    let git_version = ask(&["describe", "--tags", "--match", "v*"]).unwrap_or_else(|| fallback_version.into());
+    let _git_version = ask(&["describe", "--tags", "--match", "v*"]).unwrap_or_else(|| fallback_version.into());
     let tanit_version = std::env::var("TANIT_VERSION").ok().filter(|v| !v.trim().is_empty()).unwrap_or(fallback_version.to_string());
 
     let is_stable = tanit_version.ends_with("1.0");

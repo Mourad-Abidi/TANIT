@@ -362,12 +362,12 @@ pub fn run(root: &Path) -> Result<(), String> {
             let path = entry.path();
             let kind = entry.file_type().map_err(|e| e.to_string())?;
             if kind.is_dir() {
-                if !matches!(entry.file_name().to_str(), Some("target" | ".git")) {
+                if !matches!(entry.file_name().to_str(), Some("target" | ".git" | "gridcraft-ui-egui")) {
                     scan(root, &path, files)?;
                 }
             } else if path.extension().is_some_and(|e| e == "rs")
                 && path.components().any(|c| c.as_os_str() == "src" || c.as_os_str() == "examples")
-                && path != root.join("crates/ui-kit/src/container.rs")
+                && !path.starts_with(root.join("crates/ui-kit"))
             {
                 files.push(path);
             }

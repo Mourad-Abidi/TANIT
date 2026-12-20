@@ -237,33 +237,9 @@ pub fn render_open_dialog(ctx: &egui::Context, state: &mut OpenDialogState, prev
         }
     }
 
-    let screen = ctx.content_rect();
-    let cover = egui::Rect::from_min_max(egui::pos2(screen.left(), screen.top()), screen.max);
-
-    let area_id = egui::Id::unique("open_design_dialog_area");
     let card_id = egui::Id::unique("open_design_dialog_card");
 
-    tanit_ui_kit::Container::bring_to_front(ctx, egui::LayerId::new(egui::Order::Middle, area_id));
-    tanit_ui_kit::Container::bring_to_front(ctx, egui::LayerId::new(egui::Order::Middle, card_id));
-
-    // Backdrop shield (blur + dark tint matching opening-design.html)
-    egui::Area::new(area_id).order(egui::Order::Middle).fixed_pos(cover.min).interactable(true).show(ctx, |ui| {
-        ui.set_min_size(cover.size());
-        ui.painter().rect_filled(cover, 0.0, egui::Color32::from_black_alpha(150));
-    });
-
-    let title_text = match state.status {
-        DialogStatus::Running => "Opening design",
-        DialogStatus::Ready => "Design ready",
-        DialogStatus::Problems => "Opened with problems",
-        DialogStatus::Fatal => "Couldn't open design",
-        DialogStatus::Cancelled => "Opening cancelled",
-    };
-
-    let center = cover.center();
-    let window_rect = egui::Rect::from_center_size(center, egui::vec2(440.0, 420.0));
-
-    egui::Area::new(card_id).order(egui::Order::Middle).fixed_pos(window_rect.min).show(ctx, |ui| {
+    let _modal = tanit_ui_kit::Container::new(ctx, tanit_ui_kit::Surface::Window).modal(card_id).show(ctx, |ui| {
         let tokens = tanit_theme::Tokens::get();
         let is_dark = ui.visuals().dark_mode;
 

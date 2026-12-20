@@ -126,12 +126,12 @@ serde_path_to_error = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 web-time = { workspace = true }
+tokio-util = "0.7"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "fs", "io-util", "sync", "macros"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 tokio = { version = "1", features = ["rt", "io-util", "sync", "macros"] }
-tokio-util = "0.7"
 
 [dev-dependencies]
 # CpuClock: a test that bounds how long work takes counts the thread's CPU time, which a busy
