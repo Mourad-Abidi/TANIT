@@ -2334,6 +2334,12 @@ fn glyph_lines(icon: &str) -> &'static [&'static [(f32, f32)]] {
             &[(4.0, 14.5), (20.0, 14.5)],
             &[(9.5, 4.0), (9.5, 20.0)],
         ],
+        "fieldcraft" | "environment_map" => &[
+            &[(12.0, 3.0), (20.0, 7.5), (20.0, 16.5), (12.0, 21.0), (4.0, 16.5), (4.0, 7.5), (12.0, 3.0)],
+            &[(12.0, 3.0), (12.0, 21.0)],
+            &[(4.0, 7.5), (20.0, 16.5)],
+            &[(4.0, 16.5), (20.0, 7.5)],
+        ],
         "vc" => &[&[(7.0, 8.25), (7.0, 15.75)], &[(7.0, 15.5), (14.0, 15.5), (17.0, 11.25)]],
         _ => &[],
     }
@@ -2346,8 +2352,21 @@ pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
         crate::icons::paint_ink(p, r, icon, ink);
         return;
     }
+    let ink = match icon {
+        "model" | "cad" => egui::Color32::from_rgb(74, 222, 128),
+        "drawing" | "sheet" => egui::Color32::from_rgb(250, 204, 21),
+        "render" => egui::Color32::from_rgb(248, 113, 113),
+        "animation" => egui::Color32::from_rgb(192, 132, 252),
+        "sim" => egui::Color32::from_rgb(167, 139, 250),
+        "pcb" => egui::Color32::from_rgb(56, 189, 248),
+        "cam" => egui::Color32::from_rgb(251, 191, 36),
+        "data" => egui::Color32::from_rgb(52, 211, 153),
+        "fieldcraft" | "environment_map" => egui::Color32::from_rgb(45, 212, 191),
+        "vc" => egui::Color32::from_rgb(251, 113, 133),
+        _ => ink,
+    };
     let s = r.width() / 24.0;
-    let stroke = Stroke::new(if matches!(icon, "cad" | "sim" | "pcb" | "cam" | "data" | "vc") { 1.75 } else { 2.0 } * s, ink);
+    let stroke = Stroke::new(if matches!(icon, "cad" | "sim" | "pcb" | "cam" | "data" | "fieldcraft" | "environment_map" | "vc") { 1.75 } else { 2.0 } * s, ink);
     let at = |(x, y): (f32, f32)| r.min + vec2(x * s, y * s);
     if icon == "render" {
         p.circle_stroke(at((12.0, 12.0)), 9.0 * s, stroke);

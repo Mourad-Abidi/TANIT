@@ -716,7 +716,7 @@ impl<'a> MenuItem<'a> {
                 Icon::Kit(name @ ("window_here" | "window_other")) => icons::paint_ink(&painter, icon, name, t.text_dim),
                 Icon::Kit(name) if self.danger => icons::paint_danger(&painter, icon, name, 1.0),
                 Icon::Kit(name) if self.accent.is_some() => icons::paint_accented(&painter, icon, name, self.accent, 1.0),
-                Icon::Kit(name) if matches!(name, "model" | "sheet" | "drawing" | "render" | "animation" | "cad" | "sim" | "pcb" | "cam" | "data" | "vc" | "tiles" | "duplicate" | "reopen" | "rename" | "close") => {
+                Icon::Kit(name) if matches!(name, "model" | "sheet" | "drawing" | "render" | "animation" | "cad" | "sim" | "pcb" | "cam" | "data" | "fieldcraft" | "environment_map" | "vc" | "tiles" | "duplicate" | "reopen" | "rename" | "close") => {
                     super::app_bar::paint_view_glyph(&painter, icon, name, dim);
                 }
                 Icon::Kit(name) => icons::paint_ink(&painter, icon, name, dim),
