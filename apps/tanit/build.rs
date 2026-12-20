@@ -36,15 +36,9 @@ fn version_resource(version: &str) -> String {
         _ => (1, 0, 0),
     };
     let display_ver = match version {
-        "1.0.0-alpha" | "1.0-alpha" => "vAlpha1.0",
-        "1.5.0-alpha" | "1.5-alpha" => "vAlpha1.5",
-        other => {
-            if other.starts_with('v') {
-                other
-            } else {
-                "vAlpha1.0"
-            }
-        }
+        "1.0.0-alpha" | "1.0-alpha" => "Alpha1.0",
+        "1.5.0-alpha" | "1.5-alpha" => "Alpha1.5",
+        other => other.trim_start_matches('v'),
     };
     format!(
         "1 VERSIONINFO\nFILEVERSION {major},{minor},{patch},0\nPRODUCTVERSION {major},{minor},{patch},0\nFILEOS 0x40004\nFILETYPE 0x1\n{{\nBLOCK \"StringFileInfo\"\n{{\nBLOCK \"040904B0\"\n{{\nVALUE \"CompanyName\", \"TANIT contributors\"\nVALUE \"FileDescription\", \"TANIT, parametric 3D CAD\"\nVALUE \"FileVersion\", \"{display_ver}\"\nVALUE \"InternalName\", \"tanit\"\nVALUE \"OriginalFilename\", \"tanit.exe\"\nVALUE \"ProductName\", \"TANIT\"\nVALUE \"ProductVersion\", \"{display_ver}\"\n}}\n}}\nBLOCK \"VarFileInfo\"\n{{\nVALUE \"Translation\", 0x0409, 1200\n}}\n}}\n"

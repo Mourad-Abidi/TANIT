@@ -4205,6 +4205,10 @@ fn folder_rows_at(
                 && same_document(app, d)
                 && item_drag(d).is_some_and(|d| d.folder == fstatic && (d.comp == comp || (d.folder != "construction" && d.groups.is_empty())))
         };
+        let icon = match folder {
+            "bodies" => "bodies",
+            _ => "folder",
+        };
         let r = if folded {
             Hit::default()
         } else {
@@ -4215,7 +4219,7 @@ fn folder_rows_at(
                     depth,
                     fold: Some(open),
                     eye: Some(shown),
-                    icon: "folder",
+                    icon,
                     label: folder_label(folder),
                     dim: folder_faded || searching,
                     mark: if acts.lit.any() { acts.lit.branch(app, data.entries()) } else { Mark::None },

@@ -44,10 +44,10 @@ pub fn stamp() {
 
     let cargo_version = env!("CARGO_PKG_VERSION");
     let fallback_version = match cargo_version {
-        "1.0.0-alpha" | "1.0-alpha" => "vAlpha1.0",
-        "1.5.0-alpha" | "1.5-alpha" => "vAlpha1.5",
-        "3.5.0-bravo" | "3.5-bravo" => "vBravo3.5",
-        _ => "vAlpha1.0",
+        "1.0.0-alpha" | "1.0-alpha" => "Alpha1.0",
+        "1.5.0-alpha" | "1.5-alpha" => "Alpha1.5",
+        "3.5.0-bravo" | "3.5-bravo" => "Bravo3.5",
+        _ => "Alpha1.0",
     };
 
     let git_version = ask(&["describe", "--tags", "--match", "v*"]).unwrap_or_else(|| fallback_version.into());

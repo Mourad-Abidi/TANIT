@@ -483,3 +483,6 @@ doc_parameters	false
 design_properties	false
 named_views	false
 sample_plate	false
+bodies	false
+features	false
+joints	false

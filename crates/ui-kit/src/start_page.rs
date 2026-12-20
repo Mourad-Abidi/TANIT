@@ -267,6 +267,7 @@ pub struct Person<'a> {
 
 pub struct FeedPeople<'a, A> {
     pub groups: Vec<(Label<'a>, Vec<Person<'a>>)>,
+    pub empty_message: Option<Label<'a>>,
     pub link: FeedLink<'a, A>,
 }
 
@@ -2280,33 +2281,42 @@ mod landing {
         let l = &L { paint: live, ..l.clone() };
         let c = |c: Color32| c.gamma_multiply(fade);
         let mut cy = y;
-        for (g, (title, persons)) in people.groups.iter().enumerate() {
-            if g > 0 {
-                cy += 10.0;
+        let total_persons: usize = people.groups.iter().map(|(_, p)| p.len()).sum();
+        if total_persons == 0 {
+            if let Some(msg) = &people.empty_message {
+                let galley = l.lay(msg, regular(13.0), c(l.pal.muted), w, None);
+                l.put(pos2(x, cy + 4.0), &galley);
+                cy += galley.size().y + 12.0;
             }
-            cy = section_heading(l, x, cy, title, l.pal.text, fade) + 6.0;
-            for (i, p) in persons.iter().enumerate() {
-                let av = Rect::from_min_size(pos2(x, cy + 2.0), vec2(28.0, 28.0));
-                if live {
-                    if let Some(tex) = p.avatar {
-                        l.painter.image(tex.id(), av, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), c(Color32::WHITE));
-                        l.painter.circle_stroke(av.center(), 13.5, Stroke::new(1.0, c(l.pal.border)));
-                    } else {
-                        l.painter.circle_filled(av.center(), 14.0, c(mix(l.pal.accent, 0.14, l.pal.bg)));
-                        l.painter.circle_stroke(av.center(), 13.5, Stroke::new(1.0, c(l.pal.border)));
-                        let ini = l.line(&p.initials, semibold(11.0), c(l.pal.text));
-                        l.put(av.center() - ini.size() / 2.0, &ini);
-                    }
+        } else {
+            for (g, (title, persons)) in people.groups.iter().enumerate() {
+                if g > 0 {
+                    cy += 10.0;
                 }
-                let name = l.line(&p.name, regular(13.0), c(l.pal.text));
-                let det = l.line(&p.detail, regular(12.0), c(l.pal.muted));
-                let since = l.line(&p.since, regular(12.0), c(l.pal.muted));
-                let stack = 16.25 + 15.6;
-                let top = cy + (32.0 - stack) / 2.0;
-                l.put(pos2(x + 38.0, top), &name);
-                l.put(pos2(x + 38.0, top + 16.25), &det);
-                l.put(pos2(x + w - since.size().x, cy + (32.0 - since.size().y) / 2.0), &since);
-                cy += 32.0 + if i + 1 < persons.len() { 4.0 } else { 0.0 };
+                cy = section_heading(l, x, cy, title, l.pal.text, fade) + 6.0;
+                for (i, p) in persons.iter().enumerate() {
+                    let av = Rect::from_min_size(pos2(x, cy + 2.0), vec2(28.0, 28.0));
+                    if live {
+                        if let Some(tex) = p.avatar {
+                            l.painter.image(tex.id(), av, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), c(Color32::WHITE));
+                            l.painter.circle_stroke(av.center(), 13.5, Stroke::new(1.0, c(l.pal.border)));
+                        } else {
+                            l.painter.circle_filled(av.center(), 14.0, c(mix(l.pal.accent, 0.14, l.pal.bg)));
+                            l.painter.circle_stroke(av.center(), 13.5, Stroke::new(1.0, c(l.pal.border)));
+                            let ini = l.line(&p.initials, semibold(11.0), c(l.pal.text));
+                            l.put(av.center() - ini.size() / 2.0, &ini);
+                        }
+                    }
+                    let name = l.line(&p.name, regular(13.0), c(l.pal.text));
+                    let det = l.line(&p.detail, regular(12.0), c(l.pal.muted));
+                    let since = l.line(&p.since, regular(12.0), c(l.pal.muted));
+                    let stack = 16.25 + 15.6;
+                    let top = cy + (32.0 - stack) / 2.0;
+                    l.put(pos2(x + 38.0, top), &name);
+                    l.put(pos2(x + 38.0, top + 16.25), &det);
+                    l.put(pos2(x + w - since.size().x, cy + (32.0 - since.size().y) / 2.0), &since);
+                    cy += 32.0 + if i + 1 < persons.len() { 4.0 } else { 0.0 };
+                }
             }
         }
         cy += 10.0;
@@ -3544,10 +3554,12 @@ mod tests {
                     tab_donators: "Donators".into(),
                     contributors: FeedPeople {
                         groups: vec![("Top contributors".into(), vec![person("One"), person("Two")])],
+                        empty_message: None,
                         link: FeedLink { label: "Become a contributor".into(), target: LinkTarget::None },
                     },
                     donators: FeedPeople {
-                        groups: vec![("Top donators".into(), vec![person("Three")])],
+                        groups: Vec::new(),
+                        empty_message: Some("Be the first to support Tanit!".into()),
                         link: FeedLink { label: "Support".into(), target: LinkTarget::None },
                     },
                 },

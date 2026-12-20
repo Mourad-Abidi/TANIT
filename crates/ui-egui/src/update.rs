@@ -128,19 +128,13 @@ pub fn current_version() -> &'static str {
     option_env!("TANIT_VERSION").filter(|v| !v.is_empty()).unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
-/// This build's display version as shown in the UI (e.g. `vAlpha1.0`).
+/// This build's display version as shown in the UI (e.g. `Alpha1.0`).
 pub fn display_version() -> &'static str {
     match current_version() {
-        "1.0.0-alpha" | "1.0-alpha" => "vAlpha1.0",
-        "1.5.0-alpha" | "1.5-alpha" => "vAlpha1.5",
-        "3.5.0-bravo" | "3.5-bravo" => "vBravo3.5",
-        other => {
-            if other.starts_with('v') {
-                other
-            } else {
-                "vAlpha1.0"
-            }
-        }
+        "1.0.0-alpha" | "1.0-alpha" => "Alpha1.0",
+        "1.5.0-alpha" | "1.5-alpha" => "Alpha1.5",
+        "3.5.0-bravo" | "3.5-bravo" => "Bravo3.5",
+        other => other.trim_start_matches('v'),
     }
 }
 

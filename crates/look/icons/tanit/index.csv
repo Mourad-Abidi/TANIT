@@ -439,11 +439,13 @@ panels/browser-tree/origin/z-axis.svg,Z axis,axis
 panels/browser-tree/origin/xy-plane.svg,XY plane,plane
 panels/browser-tree/origin/xz-plane.svg,XZ plane,plane
 panels/browser-tree/origin/yz-plane.svg,YZ plane,plane
-panels/browser-tree/bodies/bodies.svg,Bodies,folder
+panels/browser-tree/bodies/bodies.svg,Bodies,bodies
 panels/browser-tree/bodies/plate-body.svg,Plate body,box
 panels/browser-tree/sketches/sketches.svg,Sketches,folder
 panels/browser-tree/sketches/sketch.svg,Sketch,sketch
-panels/browser-tree/features/features.svg,Features,folder
+panels/browser-tree/features/features.svg,Features,features
+panels/browser-tree/joints/joints.svg,Joints,joints
+panels/browser-tree/component.svg,Component,component
 panels/browser-tree/features/extrude.svg,Extrude,extrude
 panels/browser-tree/features/fillet.svg,Fillet,fillet
 panels/browser-tree/features/holes.svg,Holes,hole

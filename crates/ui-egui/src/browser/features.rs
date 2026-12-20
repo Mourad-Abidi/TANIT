@@ -685,7 +685,7 @@ fn search_rows(app: &mut SolveApp, rows: &mut Rows<'_>, component: u64, path: &[
     let r = node_row(
         rows,
         Spec { key: &key, ..Default::default() },
-        Row { depth, fold: Some(open), icon: "folder", label: tr!("ui.features"), dim: true, ..Default::default() },
+        Row { depth, fold: Some(open), icon: "features", label: tr!("ui.features"), dim: true, ..Default::default() },
     );
     if r.fold || r.clicked {
         toggle(app, &key, false);

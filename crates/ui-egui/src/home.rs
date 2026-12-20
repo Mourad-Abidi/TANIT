@@ -1422,16 +1422,7 @@ const CHANGELOG_ADDED: [&str; 4] = [
     "AI assistant panel in the workspace",
 ];
 const CHANGELOG_IMPROVED: [&str; 2] = ["Night and day mode, remembered between sessions", "Searchable settings"];
-const TOP_DONATORS: [(&str, &str, &str, &str); 3] = [
-    ("S1", "Supporter 1", "Founding supporter", "2025-10-05"),
-    ("S2", "Supporter 2", "Monthly supporter", "2026-01-19"),
-    ("S3", "Anonymous", "Monthly supporter", "2026-04-02"),
-];
-const LATEST_DONATORS: [(&str, &str, &str, &str); 3] = [
-    ("S4", "Supporter 4", "One-time gift", "2026-12-04"),
-    ("S5", "Supporter 5", "Monthly supporter", "2026-11-21"),
-    ("S6", "Supporter 6", "One-time gift", "2026-10-30"),
-];
+
 
 /// Days from 1970-01-01 to a civil date (Howard Hinnant's algorithm).
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
@@ -1530,16 +1521,15 @@ fn feed(app: &SolveApp) -> start_page::Feed<'_, FileAction> {
                 (tr!(app, "home.tanit_top_contributors").into(), real_people(app, &app.home.top_contributors)),
                 (tr!(app, "home.tanit_latest_contributors").into(), real_people(app, &app.home.latest_contributors)),
             ],
+            empty_message: None,
             link: start_page::FeedLink {
                 label: tr!(app, "home.tanit_become_contributor").into(),
                 target: start_page::LinkTarget::Url("https://github.com/Tanit-Engineering/TANIT/pulls".into()),
             },
         },
         donators: start_page::FeedPeople {
-            groups: vec![
-                (tr!(app, "home.tanit_top_donators").into(), people(app, &TOP_DONATORS)),
-                (tr!(app, "home.tanit_latest_donators").into(), people(app, &LATEST_DONATORS)),
-            ],
+            groups: Vec::new(),
+            empty_message: Some(tr!(app, "home.tanit_donators_empty").into()),
             link: start_page::FeedLink {
                 label: tr!(app, "home.tanit_support_kofi").into(),
                 target: link_action("kofi").map_or(start_page::LinkTarget::None, start_page::LinkTarget::Action),
