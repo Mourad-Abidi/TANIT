@@ -16,10 +16,10 @@ use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use egui::{Align2, FontId, Stroke};
-use tanit_ui_kit::BackingTooltipExt as _;
 use serde_json::{Map, Value, json};
 use tanit_engine::doc::metadata::{CACHE_LEVEL, DESCRIPTION, FINISH, Owner, keys};
 use tanit_engine::doc::progress::Progress;
+use tanit_ui_kit::BackingTooltipExt as _;
 
 use crate::SolveApp;
 use crate::ui_kit;

@@ -17,8 +17,8 @@ use serde_json::json;
 use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
-use crate::ui_kit::BackingTooltipExt as _;
 use crate::prefs::{LibrarySize, LibrarySort};
+use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{Container, PartCard, PartCardSize, PartFace, Surface};
 use tanit_theme::Tokens;
 

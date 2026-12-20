@@ -3,8 +3,8 @@
 use super::canvas::{CHIP_HEIGHT, CHIP_WIDTH, COL_WIDTH, HEADER_BANNER_HEIGHT, HEADER_T1_HEIGHT, HEADER_T2_HEIGHT, HEADER_TOTAL_HEIGHT, ROW_HEIGHT};
 use super::state::Timeline2DState;
 use crate::SolveApp;
-use crate::ui_kit::BackingTooltipExt as _;
 use crate::dialogs::Dialog;
+use crate::ui_kit::BackingTooltipExt as _;
 use egui::{Align2, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
