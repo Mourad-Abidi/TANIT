@@ -1404,7 +1404,7 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         samples,
         feed: feed(app),
         learn: learn(app),
-        footer: format!("v{} [{}]", crate::update::current_version(), crate::update::stability_status(crate::update::current_version())).into(),
+        footer: format!("{} [{}]", crate::update::display_version(), crate::update::stability_status(crate::update::current_version())).into(),
     }
 }
 
@@ -1488,7 +1488,7 @@ fn real_people<'a>(app: &'a SolveApp, list: &'a [RealContributor]) -> Vec<start_
 /// the contributors and the donators.
 fn feed(app: &SolveApp) -> start_page::Feed<'_, FileAction> {
     let notes = |version: &str| crate::update::release_notes_url(version, crate::update::release_build()).to_string();
-    let current = format!("v{}", crate::update::current_version());
+    let current = crate::update::display_version().to_string();
     let new = crate::update::offered(app).map(|release| {
         let version = format!("v{}", release.version());
         start_page::FeedRelease {

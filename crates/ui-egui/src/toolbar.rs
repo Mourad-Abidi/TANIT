@@ -310,7 +310,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                 (undo_keys.iter().map(String::as_str).collect(), redo_keys.iter().map(String::as_str).collect());
             let (save_tip, undo_tip, redo_tip) = (tip("ui.save", &["Ctrl+S"]), tip("ui.undo", &undo_keys), tip("ui.redo", &redo_keys));
             let prefs_tip = format!("{} ({})", tr!(app, "ui.preferences"), crate::ui_kit::chord_label("Ctrl+,"));
-            let version = format!("v{}", crate::update::current_version());
+            let version = crate::update::display_version();
             let url = crate::update::release_notes_url(crate::update::current_version(), crate::update::release_build());
             let file_open = ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::unique("sc_file_menu")).unwrap_or(false));
             let quick_ids: Vec<_> =
@@ -5251,7 +5251,7 @@ mod header_report_tests {
         let report = rect("titlebar:report");
         // The version owns its text width and twelve points of padding on each side.
         let t = Tokens::get();
-        let version = format!("v{}", crate::update::current_version());
+        let version = crate::update::display_version();
         let version = h.ctx.fonts_mut(|f| f.layout_no_wrap(version, FontId::proportional(t.font_small), t.app_bar_text).size().x);
         assert_eq!(
             report.right(),
@@ -7365,7 +7365,7 @@ mod app_bar_tests {
         for clipped in &h.shapes {
             tray_paint_leaves(&clipped.shape, &mut leaves);
         }
-        for label in [tr!(h.app, "ui.report_a_bug").to_owned(), format!("v{}", crate::update::current_version())] {
+        for label in [tr!(h.app, "ui.report_a_bug").to_owned(), crate::update::display_version().to_string()] {
             assert!(
                 leaves
                     .iter()

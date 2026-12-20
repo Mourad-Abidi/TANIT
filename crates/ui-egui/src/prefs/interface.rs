@@ -269,6 +269,14 @@ pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui_kit::settings_section(ui, "status_bar_settings", "Status Bar", |ui| {
             ui_kit::checkbox(ui, "Show status bar", &mut app.preferences.status_bar);
             ui_kit::checkbox(ui, "Collapse status bar by default", &mut app.preferences.status_bar_collapsed);
+            ui_kit::row(ui, "Height", |ui| {
+                ui_kit::slider(
+                    ui,
+                    &mut app.preferences.status_bar_height,
+                    27.0..=37.0,
+                    ui_kit::Slider { step: Some(1.0), format: |v| format!("{v:.0} px"), ..Default::default() },
+                )
+            });
             ui_kit::row(ui, "Refresh rate", |ui| {
                 ui_kit::slider(
                     ui,

@@ -249,7 +249,7 @@ pub(crate) fn bar(app: &mut SolveApp, ui: &mut egui::Ui, content: Rect, out: &ap
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label_icon(app, &item.id).0));
         crate::scenario::publish_target(&format!("appbar:edit:{}", item.id), rect);
         if response.has_focus() && !drag.as_ref().is_some_and(|d| d.active) {
-            let version = format!("v{}", crate::update::current_version());
+            let version = crate::update::display_version();
             let visual = control(app, &item.id, &version);
             app_bar::paint_item_focus(ui, &item.id, app_bar::item_rect(rect, visual), app_bar::control_radius(visual));
         }
@@ -307,7 +307,7 @@ pub(crate) fn bar(app: &mut SolveApp, ui: &mut egui::Ui, content: Rect, out: &ap
             && held.slot.is_some()
             && let Some(item) = out.edit_items.iter().find(|p| p.id == preview_id)
         {
-            let version = format!("v{}", crate::update::current_version());
+            let version = crate::update::display_version();
             let visual = control(app, &held.id, &version);
             let body = app_bar::item_rect(Rect::from_min_max(pos2(item.left, content.top()), pos2(item.right, content.bottom())), visual);
             app_bar::paint_item_outline(ui, preview_id, body, app_bar::control_radius(visual), 1.0);
@@ -789,7 +789,7 @@ pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 ui.set_width(content_width);
                 done |= header(app, ui, content_width);
                 divider(ui, content_width);
-                let version = format!("v{}", crate::update::current_version());
+                let version = crate::update::display_version();
                 egui::ScrollArea::vertical().max_height((screen.height() - 250.0).max(80.0)).show(ui, |ui| {
                     // Reserve scrollbar space within the panel rather than letting it widen it.
                     let body_width = ui.available_width().min(content_width);
@@ -841,7 +841,7 @@ pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context) {
             ctx.set_cursor_icon(app_bar::drag_cursor(true));
         }
         let warning = id == "file" && outside;
-        let version = format!("v{}", crate::update::current_version());
+        let version = crate::update::display_version();
         let visual = control(app, &id, &version);
         let size = app_bar::control_size(ctx, visual);
         Container::new(ctx, Surface::Canvas)

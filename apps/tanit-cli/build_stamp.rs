@@ -44,14 +44,14 @@ pub fn stamp() {
 
     let cargo_version = env!("CARGO_PKG_VERSION");
     let fallback_version = match cargo_version {
-        "1.0-alpha" => "vAlpha1.0",
-        "1.5-alpha" => "vAlpha1.5",
-        "3.5-bravo" => "vBravo3.5",
+        "1.0.0-alpha" | "1.0-alpha" => "vAlpha1.0",
+        "1.5.0-alpha" | "1.5-alpha" => "vAlpha1.5",
+        "3.5.0-bravo" | "3.5-bravo" => "vBravo3.5",
         _ => "vAlpha1.0",
     };
 
     let git_version = ask(&["describe", "--tags", "--match", "v*"]).unwrap_or_else(|| fallback_version.into());
-    let tanit_version = std::env::var("TANIT_VERSION").ok().filter(|v| !v.trim().is_empty()).unwrap_or(git_version);
+    let tanit_version = std::env::var("TANIT_VERSION").ok().filter(|v| !v.trim().is_empty()).unwrap_or(fallback_version.to_string());
 
     let is_stable = tanit_version.ends_with("1.0");
     let stability_status = if is_stable { "STABLE" } else { "UNSTABLE — NOT FOR PRODUCTION" };

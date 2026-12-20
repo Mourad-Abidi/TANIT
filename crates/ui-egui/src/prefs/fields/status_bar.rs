@@ -37,6 +37,8 @@ macro_rules! status_bar_preferences {
             status_bar_ai_report: bool = true, PAGE_STATUS_BAR;
             /// Start the status bar collapsed.
             status_bar_collapsed: bool = false, PAGE_STATUS_BAR;
+            /// Status bar height in logical pixels (27.0 to 37.0).
+            status_bar_height: f32 = 27.0, PAGE_STATUS_BAR, accept(27.0..=37.0);
             /// Show or hide workspace info, units and navigation in the status bar.
             status_bar_info: bool = true, PAGE_STATUS_BAR;
             /// Show or hide system load meters (RAM, CPU, GPU) in the status bar.

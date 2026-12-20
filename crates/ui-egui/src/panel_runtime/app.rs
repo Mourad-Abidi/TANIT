@@ -1747,7 +1747,7 @@ impl crate::SolveApp {
             let z = ui.ctx().zoom_factor();
             let scale = z.min(0.75);
             let sb_scale = scale / z;
-            let height = (crate::status_bar::HEIGHT * sb_scale).min(placement.height().max(0.0));
+            let height = (crate::status_bar::height(self) * sb_scale).min(placement.height().max(0.0));
             let bar = egui::Rect::from_min_max(egui::pos2(placement.left(), placement.bottom() - height), placement.max);
             placement.max.y = bar.top();
             Some(bar)

@@ -294,7 +294,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context, anchor: egui::Pos2) {
         {
             items.push(Item::action(id, label, icon).on_if(available(app, id)));
             if id == "about" && app.header.version == crate::toolbar::VersionPlace::HelpMenu {
-                let label = tr!("help.version", version = crate::update::current_version());
+                let label = tr!("help.version", version = crate::update::display_version());
                 items.push(Item::action("version", &label, "update"));
             }
         }

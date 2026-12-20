@@ -8,6 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/app/windows/exports/solidcraft-executable.ico");
     println!("cargo:rerun-if-changed={}", icon.display());
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../../Cargo.toml");
     println!("cargo:rerun-if-env-changed=CARGO_PKG_VERSION");
     if std::env::var("CARGO_CFG_TARGET_OS")? != "windows" {
         return Ok(());
@@ -29,10 +30,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn version_resource(version: &str) -> String {
-    let mut numbers = version.trim_start_matches('v').split(['-', '+']).next().unwrap_or("").split('.').map(|p| p.parse::<u16>().unwrap_or(0));
-    let mut next = || numbers.next().unwrap_or(0);
-    let (major, minor, patch) = (next(), next(), next());
+    let (major, minor, patch) = match version {
+        "vAlpha1.0" | "1.0.0-alpha" | "1.0-alpha" => (1, 0, 0),
+        "vAlpha1.5" | "1.5.0-alpha" | "1.5-alpha" => (1, 5, 0),
+        _ => (1, 0, 0),
+    };
+    let display_ver = match version {
+        "1.0.0-alpha" | "1.0-alpha" => "vAlpha1.0",
+        "1.5.0-alpha" | "1.5-alpha" => "vAlpha1.5",
+        other => {
+            if other.starts_with('v') {
+                other
+            } else {
+                "vAlpha1.0"
+            }
+        }
+    };
     format!(
-        "1 VERSIONINFO\nFILEVERSION {major},{minor},{patch},0\nPRODUCTVERSION {major},{minor},{patch},0\nFILEOS 0x40004\nFILETYPE 0x1\n{{\nBLOCK \"StringFileInfo\"\n{{\nBLOCK \"040904B0\"\n{{\nVALUE \"CompanyName\", \"TANIT contributors\"\nVALUE \"FileDescription\", \"TANIT, parametric 3D CAD\"\nVALUE \"FileVersion\", \"{version}\"\nVALUE \"InternalName\", \"tanit\"\nVALUE \"OriginalFilename\", \"tanit.exe\"\nVALUE \"ProductName\", \"TANIT\"\nVALUE \"ProductVersion\", \"{version}\"\n}}\n}}\nBLOCK \"VarFileInfo\"\n{{\nVALUE \"Translation\", 0x0409, 1200\n}}\n}}\n"
+        "1 VERSIONINFO\nFILEVERSION {major},{minor},{patch},0\nPRODUCTVERSION {major},{minor},{patch},0\nFILEOS 0x40004\nFILETYPE 0x1\n{{\nBLOCK \"StringFileInfo\"\n{{\nBLOCK \"040904B0\"\n{{\nVALUE \"CompanyName\", \"TANIT contributors\"\nVALUE \"FileDescription\", \"TANIT, parametric 3D CAD\"\nVALUE \"FileVersion\", \"{display_ver}\"\nVALUE \"InternalName\", \"tanit\"\nVALUE \"OriginalFilename\", \"tanit.exe\"\nVALUE \"ProductName\", \"TANIT\"\nVALUE \"ProductVersion\", \"{display_ver}\"\n}}\n}}\nBLOCK \"VarFileInfo\"\n{{\nVALUE \"Translation\", 0x0409, 1200\n}}\n}}\n"
     )
 }

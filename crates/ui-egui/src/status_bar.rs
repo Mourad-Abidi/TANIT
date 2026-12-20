@@ -192,7 +192,12 @@ pub(crate) fn shown(app: &SolveApp) -> bool {
 
 /// Dynamic height allocated for status bar (0.0 when collapsed).
 pub(crate) fn height(app: &SolveApp) -> f32 {
-    if app.preferences.status_bar_collapsed { 0.0 } else { HEIGHT }
+    if app.preferences.status_bar_collapsed {
+        0.0
+    } else {
+        let h = app.preferences.status_bar_height;
+        if h < HEIGHT { HEIGHT } else { h.min(37.0) }
+    }
 }
 
 /// The open sketch's state as its solve reports it.
@@ -344,8 +349,29 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let z = ui.ctx().zoom_factor();
     let scale = z.min(0.75);
     let s = scale / z;
-    let height = HEIGHT * s;
+    let h_val = if app.preferences.status_bar_height < HEIGHT { HEIGHT } else { app.preferences.status_bar_height.min(37.0) };
+    let height = h_val * s;
     let bar_rect = Rect::from_min_max(pos2(screen.left(), screen.bottom() - height), pos2(screen.right(), screen.bottom()));
+
+    // Top edge resize interaction
+    let top_edge_rect = Rect::from_min_max(
+        pos2(bar_rect.left(), bar_rect.top() - 4.0),
+        pos2(bar_rect.right(), bar_rect.top() + 4.0)
+    );
+    let resize_resp = ui.interact(top_edge_rect, egui::Id::unique("status_bar_resize"), Sense::drag());
+    if resize_resp.hovered() || resize_resp.dragged() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+    }
+    if resize_resp.dragged() {
+        let delta_y = resize_resp.drag_delta().y;
+        let logical_delta = delta_y / s;
+        let new_h = (app.preferences.status_bar_height - logical_delta).clamp(HEIGHT, 37.0);
+        app.preferences.status_bar_height = new_h;
+    }
+
+    let ratio = h_val / HEIGHT;
+    let s = s * ratio;
+
     let cy = py(bar_rect.center());
 
     // Paint bar background & top border
