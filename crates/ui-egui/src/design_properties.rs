@@ -16,6 +16,7 @@ use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use egui::{Align2, FontId, Stroke};
+use tanit_ui_kit::BackingTooltipExt as _;
 use serde_json::{Map, Value, json};
 use tanit_engine::doc::metadata::{CACHE_LEVEL, DESCRIPTION, FINISH, Owner, keys};
 use tanit_engine::doc::progress::Progress;
@@ -130,7 +131,7 @@ fn compression_row(app: &SolveApp, ui: &mut egui::Ui, d: &mut DesignProperties) 
     let labels: Vec<&str> = options.iter().map(String::as_str).collect();
     let label = tr!(app, "prefs.saved_model_compression").to_string();
     let tip = tr!(app, "ui.design_properties.compression_tip").to_string();
-    ui_kit::row(ui, &label, |ui| ui_kit::dropdown(ui, "sc_design_properties_compression", &mut selected, &labels)).on_hover_text(tip);
+    ui_kit::row(ui, &label, |ui| ui_kit::dropdown(ui, "sc_design_properties_compression", &mut selected, &labels)).backing_on_hover_text(tip);
     if selected != was {
         d.level = levels.get(selected).copied().flatten();
     }

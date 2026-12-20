@@ -17,6 +17,7 @@ use serde_json::json;
 use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
+use crate::ui_kit::BackingTooltipExt as _;
 use crate::prefs::{LibrarySize, LibrarySort};
 use crate::ui_kit::{Container, PartCard, PartCardSize, PartFace, Surface};
 use tanit_theme::Tokens;
@@ -644,7 +645,7 @@ pub(crate) fn app_bar_toggle(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::
         ui.painter().rect_stroke(rect.shrink(1.0), 4.0, egui::Stroke::new(1.0, t.app_bar_text), egui::StrokeKind::Inside);
     }
     crate::icons::paint_app_bar(ui.painter(), rect.shrink(4.0), "document_browser", 1.0);
-    if response.on_hover_text(label).clicked() {
+    if response.backing_on_hover_text(label).clicked() {
         ui.memory_mut(|memory| memory.request_focus(id));
         toggle(app);
     }
@@ -872,7 +873,7 @@ fn breadcrumb(app: &SolveApp, ui: &mut egui::Ui, root: &Path, here: &Path, acts:
         let counted = ui.painter().layout_no_wrap(count.clone(), egui::FontId::proportional(t.font_small), t.text_dim).size().x;
         if here != root {
             let up = crate::ui_kit::compact_button(ui, crate::ui_kit::MOVE_UP, tr!("parts_library.up"), true, false)
-                .on_hover_text(tr!("parts_library.up"));
+                .backing_on_hover_text(tr!("parts_library.up"));
             crate::scenario::publish_handle("library:up", up.rect.center());
             if up.clicked() {
                 acts.enter = here.parent().map(Path::to_path_buf).filter(|p| p.starts_with(root)).or_else(|| Some(root.to_path_buf()));
@@ -885,7 +886,7 @@ fn breadcrumb(app: &SolveApp, ui: &mut egui::Ui, root: &Path, here: &Path, acts:
             if levels.is_empty() { room } else { room * 0.5 },
             crate::workspace::tab_accent(&t, "MODEL"),
         )
-        .on_hover_text(format!("{}\n{}", tr!("parts_library.choose_another"), root.to_string_lossy()));
+        .backing_on_hover_text(format!("{}\n{}", tr!("parts_library.choose_another"), root.to_string_lossy()));
         crate::scenario::publish_handle("library:folder", folder.rect.center());
         if folder.clicked() {
             acts.choose = true;
@@ -893,7 +894,7 @@ fn breadcrumb(app: &SolveApp, ui: &mut egui::Ui, root: &Path, here: &Path, acts:
         let dim = |s: &str| egui::RichText::new(s).size(t.font_small).color(t.text_dim);
         if levels.len() > 1 {
             ui.label(dim("/"));
-            ui.label(dim("…")).on_hover_text(levels[..levels.len() - 1].join("/"));
+            ui.label(dim("…")).backing_on_hover_text(levels[..levels.len() - 1].join("/"));
         }
         if let Some(last) = levels.last() {
             ui.label(dim("/"));

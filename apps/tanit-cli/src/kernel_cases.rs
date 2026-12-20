@@ -743,7 +743,7 @@ fn case_name(dir: &str) -> (String, String) {
 }
 
 /// The area a polygon of `[x, y]` points encloses (shoelace), unsigned.
-fn polygon_area(points: &Value) -> f64 {
+fn shoelace_area(points: &Value) -> f64 {
     let pts: Vec<(f64, f64)> = points.as_array().into_iter().flatten().filter_map(|p| Some((p.get(0)?.as_f64()?, p.get(1)?.as_f64()?))).collect();
     pts.iter().zip(pts.iter().cycle().skip(1)).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum::<f64>().abs() / 2.0
 }
@@ -767,7 +767,7 @@ fn flat_pattern_checks(c: &mut Checks, want: &Value, results: &[Value], rel: f64
         c.push("flat_pattern.size_mm", json!([g.get(0), g.get(1)]), json!(w), ok);
     }
     if let Some(w) = want.get("area_mm2").and_then(Value::as_f64) {
-        let loops = |k: &str| got[k].as_array().into_iter().flatten().map(polygon_area).sum::<f64>();
+        let loops = |k: &str| got[k].as_array().into_iter().flatten().map(shoelace_area).sum::<f64>();
         c.rel("flat_pattern.area_mm2", loops("outline") - loops("cutouts"), Some(w), rel);
     }
     if let Some(w) = want.get("bend_lines").and_then(Value::as_array) {

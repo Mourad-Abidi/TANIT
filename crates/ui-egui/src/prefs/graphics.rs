@@ -1,6 +1,6 @@
 //! Graphics preferences compose shared controls and canonical figures, preserving transactions.
 use super::*;
-use ui_kit::PreferenceFigure;
+use ui_kit::{BackingTooltipExt as _, PreferenceFigure};
 
 pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
@@ -341,7 +341,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             });
             // Only badges tell moving joints from the rest.
             ui.add_enabled_ui(app.preferences.joint_symbols != crate::joint_symbols::RING_AND_AXIS, |ui| {
-                let response = setting::highlight_moving_joints(app, ui).on_hover_text(tr!(app, "prefs.highlight_moving_joints_help"));
+                let response = setting::highlight_moving_joints(app, ui).backing_on_hover_text(tr!(app, "prefs.highlight_moving_joints_help"));
                 crate::scenario::publish_handle("prefs:highlight_moving_joints", response.rect.center());
             });
         });

@@ -10,6 +10,7 @@ use tanit_theme::Tokens;
 use tanit_views::ViewKind;
 
 use crate::SolveApp;
+use crate::ui_kit::BackingTooltipExt as _;
 
 #[derive(Clone, Debug)]
 pub struct DataWorkspaceState {
@@ -818,10 +819,10 @@ fn render_formula_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: 
         ui.painter().vline(ui.cursor().min.x, (rect.top() + 4.0)..=(rect.bottom() - 4.0), Stroke::new(1.0, tk.border));
         ui.add_space(4.0);
 
-        if ui.button("✕").on_hover_text("Cancel edit").clicked() {
+        if ui.button("✕").backing_on_hover_text("Cancel edit").clicked() {
             state.is_editing = false;
         }
-        if ui.button("✓").on_hover_text("Apply formula").clicked() {
+        if ui.button("✓").backing_on_hover_text("Apply formula").clicked() {
             set_cell_text(app, state.selected_cell, &state.formula_text);
             state.is_editing = false;
             *value_changed = true;
@@ -1021,7 +1022,7 @@ fn render_sheet_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, sheet_nam
             }
         }
 
-        if ui.button("+").on_hover_text("Add sheet").clicked() {
+        if ui.button("+").backing_on_hover_text("Add sheet").clicked() {
             let wb = active_workbook_mut(app);
             let new_num = wb.sheets.len() + 1;
             wb.sheets.push(Arc::new(Sheet::new(format!("Sheet{new_num}"))));

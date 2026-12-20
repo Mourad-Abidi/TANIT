@@ -888,7 +888,7 @@ fn without_controls(frag: &str, drop: &HashSet<u64>) -> Option<String> {
     let mut out = String::with_capacity(frag.len());
     let (mut last, mut left, mut inside) = (0usize, 0usize, false);
     loop {
-        let Ok(start) = usize::try_from(reader.buffer_position()) else { return Some(frag.to_string()) };
+        let start = reader.buffer_position();
         let ev = match reader.read_event() {
             Ok(ev) => ev,
             Err(_) => return Some(frag.to_string()),
@@ -915,7 +915,7 @@ fn without_controls(frag: &str, drop: &HashSet<u64>) -> Option<String> {
         if !child {
             continue;
         }
-        let Ok(end) = usize::try_from(reader.buffer_position()) else { return Some(frag.to_string()) };
+        let end = reader.buffer_position();
         let text = frag.get(start..end).unwrap_or("");
         let Some((kept, controls, dropped)) = controls_kept(text, drop) else { return Some(frag.to_string()) };
         if dropped == 0 {

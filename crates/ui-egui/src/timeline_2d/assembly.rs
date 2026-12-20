@@ -3,6 +3,7 @@
 use super::canvas::{CHIP_HEIGHT, CHIP_WIDTH, COL_WIDTH, HEADER_BANNER_HEIGHT, HEADER_T1_HEIGHT, HEADER_T2_HEIGHT, HEADER_TOTAL_HEIGHT, ROW_HEIGHT};
 use super::state::Timeline2DState;
 use crate::SolveApp;
+use crate::ui_kit::BackingTooltipExt as _;
 use crate::dialogs::Dialog;
 use egui::{Align2, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::Value;
@@ -500,7 +501,7 @@ pub fn paint_assembly_section(
                     crate::icons::paint_greyscale(&p, icon_rect, "joint", None, 1.0);
                 }
 
-                resp.on_hover_text(format_joint_tooltip(joint, is_active));
+                resp.backing_on_hover_text(format_joint_tooltip(joint, is_active));
             }
         }
     }
@@ -605,7 +606,7 @@ pub fn paint_assembly_section(
                 state.set_assembly_marker(c + 1, num_joints);
                 ui.ctx().request_repaint();
             }
-            resp.on_hover_text(format!("Roll assembly history to Step J{:02}", c + 1));
+            resp.backing_on_hover_text(format!("Roll assembly history to Step J{:02}", c + 1));
         }
 
         // Tier 2: Joint type name text
@@ -822,7 +823,7 @@ pub fn paint_splitter(
     }
     let tip_upper =
         if is_modeling_collapsed { "Reopen Modeling section (Expand to Split View)" } else { "Contract Modeling section into Left Dock Tab" };
-    let resp_upper = resp_upper.on_hover_text(tip_upper);
+    let resp_upper = resp_upper.backing_on_hover_text(tip_upper);
 
     if resp_upper.clicked() {
         if is_modeling_collapsed {
@@ -864,7 +865,7 @@ pub fn paint_splitter(
     }
     let tip_lower =
         if is_assembly_collapsed { "Reopen Assembly section (Expand to Split View)" } else { "Contract Assembly section into Right Dock Tab" };
-    let resp_lower = resp_lower.on_hover_text(tip_lower);
+    let resp_lower = resp_lower.backing_on_hover_text(tip_lower);
 
     if resp_lower.clicked() {
         if is_assembly_collapsed {
@@ -1004,7 +1005,7 @@ pub fn paint_collapsed_strip(
         state.modeling_split_ratio = if is_modeling { 0.65 } else { 0.5 };
         ui.ctx().request_repaint();
     }
-    resp.on_hover_text(tanit_ui_text::tr_label(if is_modeling {
+    resp.backing_on_hover_text(tanit_ui_text::tr_label(if is_modeling {
         "Modeling Track contracted. Click to restore split view."
     } else {
         "Assembly Track contracted. Click to restore split view."

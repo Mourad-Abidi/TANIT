@@ -12,7 +12,8 @@ D = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # .../crates
 REVIEW = D + '/review.json'
 
 def aliases():
-    return tomllib.load(open(D + '/aliases.toml', 'rb')).get('alias', {})
+    with open(D + '/aliases.toml', 'rb') as fp:
+        return tomllib.load(fp).get('alias', {})
 def master_of(icon_id, al=None):
     v = (aliases() if al is None else al).get(icon_id)
     return (v['master'] if isinstance(v, dict) else v) if v else icon_id
@@ -23,11 +24,16 @@ def master_hash(master, design=None):
     d = D if design is None else design
     h = hashlib.sha256()
     for f in sorted(glob.glob(d + '/svg/*/' + master + '.svg')):
-        h.update(os.path.relpath(f, d).replace(os.sep, '/').encode()); h.update(lf(open(f, 'rb').read()))
+        with open(f, 'rb') as fp:
+            h.update(os.path.relpath(f, d).replace(os.sep, '/').encode())
+            h.update(lf(fp.read()))
     return h.hexdigest()
 def load():
-    try: r = json.load(open(REVIEW, encoding='utf-8'))
-    except FileNotFoundError: r = {}
+    try:
+        with open(REVIEW, encoding='utf-8') as fp:
+            r = json.load(fp)
+    except FileNotFoundError:
+        r = {}
     fin = r.get('final', {})
     if isinstance(fin, list): fin = {i: '' for i in fin}
     return {'final': dict(fin), 'notes': {k: v for k, v in r.get('notes', {}).items() if isinstance(v, str) and v.strip()}}

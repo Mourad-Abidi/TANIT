@@ -76,6 +76,7 @@ pub fn check(root: &Path, changed: Option<&[String]>, tests: Tests) -> Result<()
     let mut skipped = Vec::new();
     for &name in &shared {
         let closure = shared_closure(name, &crates);
+        let reachable = reachable_packages(name, &meta);
         if let Some(paths) = changed {
             let dirs: Vec<String> = closure.iter().map(|m| Ok(relative(root, &dir_of(m)?))).collect::<Result<_, String>>()?;
             if !affected(&dirs, paths) {
@@ -94,7 +95,7 @@ pub fn check(root: &Path, changed: Option<&[String]>, tests: Tests) -> Result<()
             copy_dir(&dir_of(member.as_str())?, &scratch.join(&dest))?;
             members.push(dest);
         }
-        let manifest = scratch_manifest(root, &root_manifest, &members, &shared_dirs)?;
+        let manifest = scratch_manifest(root, &root_manifest, &members, &shared_dirs, Some(&reachable))?;
         let text = toml::to_string(&manifest).map_err(|e| format!("{name}: scratch Cargo.toml: {e}"))?;
         write(&scratch.join("Cargo.toml"), &text)?;
         // The scratch manifest is made from the root one: it is as new as that, so a build kept in
@@ -169,8 +170,50 @@ fn shared_closure(name: &str, crates: &[layers::Crate]) -> BTreeSet<String> {
     seen
 }
 
+/// All package names reachable from `name` in `cargo metadata`'s resolve graph.
+fn reachable_packages(name: &str, meta: &serde_json::Value) -> BTreeSet<String> {
+    let mut id_to_name = BTreeMap::new();
+    let mut start = None;
+    for p in meta["packages"].as_array().into_iter().flatten() {
+        if let (Some(id), Some(pkg_name)) = (p["id"].as_str(), p["name"].as_str()) {
+            id_to_name.insert(id, pkg_name);
+            if pkg_name == name {
+                start = Some(id);
+            }
+        }
+    }
+    let mut adj: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for node in meta["resolve"]["nodes"].as_array().into_iter().flatten() {
+        if let Some(id) = node["id"].as_str() {
+            let deps = node["dependencies"].as_array().into_iter().flatten().filter_map(|d| d.as_str()).collect();
+            adj.insert(id, deps);
+        }
+    }
+    let mut out = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    let mut todo: Vec<&str> = start.into_iter().collect();
+    while let Some(id) = todo.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        if let Some(&pkg_name) = id_to_name.get(id) {
+            out.insert(pkg_name.to_string());
+        }
+        if let Some(deps) = adj.get(id) {
+            todo.extend(deps.iter().copied());
+        }
+    }
+    out
+}
+
 /// The scratch workspace's root manifest (see the module comment).
-fn scratch_manifest(root: &Path, src: &toml::Table, members: &[String], shared_dirs: &BTreeMap<PathBuf, &str>) -> Result<toml::Table, String> {
+fn scratch_manifest(
+    root: &Path,
+    src: &toml::Table,
+    members: &[String],
+    shared_dirs: &BTreeMap<PathBuf, &str>,
+    reachable: Option<&BTreeSet<String>>,
+) -> Result<toml::Table, String> {
     let empty = toml::Table::new();
     let ws = src.get("workspace").and_then(toml::Value::as_table).unwrap_or(&empty);
 
@@ -208,14 +251,31 @@ fn scratch_manifest(root: &Path, src: &toml::Table, members: &[String], shared_d
 
     let mut out = toml::Table::new();
     out.insert("workspace".into(), toml::Value::Table(workspace));
-    if let Some(profile) = src.get("profile") {
-        out.insert("profile".into(), profile.clone());
+    if let Some(profiles) = src.get("profile").and_then(toml::Value::as_table) {
+        let mut out_profiles = toml::Table::new();
+        for (prof_name, prof_val) in profiles {
+            let mut prof = prof_val.clone();
+            if let (Some(reach), Some(prof_tbl)) = (reachable, prof.as_table_mut())
+                && let Some(pkgs) = prof_tbl.get_mut("package").and_then(toml::Value::as_table_mut)
+            {
+                pkgs.retain(|k, _| k == "*" || reach.contains(k));
+                if pkgs.is_empty() {
+                    prof_tbl.remove("package");
+                }
+            }
+            out_profiles.insert(prof_name.clone(), prof);
+        }
+        out.insert("profile".into(), toml::Value::Table(out_profiles));
     }
     if let Some(patches) = src.get("patch").and_then(toml::Value::as_table) {
         let mut patch = toml::Table::new();
         for (registry, entries) in patches {
             let mut table = toml::Table::new();
             for (key, value) in entries.as_table().unwrap_or(&empty) {
+                let pkg = value.as_table().and_then(|t| t.get("package")).and_then(toml::Value::as_str).unwrap_or(key);
+                if reachable.is_some_and(|r| !r.contains(pkg)) {
+                    continue;
+                }
                 let mut value = value.clone();
                 if let (Some(path), Some(entry)) = (path_of(&value).map(str::to_string), value.as_table_mut()) {
                     let abs = root.join(&path);
@@ -224,9 +284,13 @@ fn scratch_manifest(root: &Path, src: &toml::Table, members: &[String], shared_d
                 }
                 table.insert(key.clone(), value);
             }
-            patch.insert(registry.clone(), toml::Value::Table(table));
+            if !table.is_empty() {
+                patch.insert(registry.clone(), toml::Value::Table(table));
+            }
         }
-        out.insert("patch".into(), toml::Value::Table(patch));
+        if !patch.is_empty() {
+            out.insert("patch".into(), toml::Value::Table(patch));
+        }
     }
     Ok(out)
 }
@@ -514,7 +578,7 @@ mod tests {
         )
         .unwrap();
         let shared_dirs = BTreeMap::from([(std::fs::canonicalize(&shared_dir).unwrap(), "solidcraft-ui-registry")]);
-        let m = scratch_manifest(&root, &src, &["ui-registry".into()], &shared_dirs).unwrap();
+        let m = scratch_manifest(&root, &src, &["ui-registry".into()], &shared_dirs, None).unwrap();
         let _ = std::fs::remove_dir_all(&root);
         let ws = m["workspace"].as_table().unwrap();
         assert_eq!(ws["resolver"].as_str(), Some("3"));

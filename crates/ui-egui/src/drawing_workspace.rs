@@ -8,7 +8,7 @@ use egui::{Rect, Sense, Stroke, pos2, vec2};
 use crate::drawing_sheet_page::{active_sheet, select_sheet};
 
 use crate::SolveApp;
-use crate::ui_kit::{self, Container, Edge, Surface};
+use crate::ui_kit::{self, BackingTooltipExt as _, Container, Edge, Surface};
 use tanit_theme::Tokens;
 
 pub(crate) mod breaks;
@@ -1157,7 +1157,7 @@ fn strip_target(app: &SolveApp, available: Rect, at: egui::Pos2) -> Option<&'sta
 fn strip_drag(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect) {
     let grip = ui_kit::panel_grip(ui);
     let drag =
-        ui.interact(grip.rect, ui.scope_id().with("drawing_sheet_grip"), Sense::drag()).on_hover_text(tanit_ui_text::tr_label("Dock sheet tabs"));
+        ui.interact(grip.rect, ui.scope_id().with("drawing_sheet_grip"), Sense::drag()).backing_on_hover_text(tanit_ui_text::tr_label("Dock sheet tabs"));
     crate::scenario::publish_target("drawing:sheets:grip", drag.rect);
     if drag.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);

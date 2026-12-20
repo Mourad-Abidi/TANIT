@@ -194,7 +194,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                                 let mut selected = names.iter().position(|name| name == chosen).unwrap_or(0);
                                 let response = ui_kit::dropdown(ui, id, &mut selected, &titles);
                                 if let Some(file) = &file {
-                                    response.on_hover_text(file.as_str());
+                                    response.backing_on_hover_text(file.as_str());
                                 }
                                 if let Some(name) = names.get(selected) {
                                     chosen.clone_from(name);
@@ -276,14 +276,14 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                 });
             });
             ui.horizontal_wrapped(|ui| {
-                let remember = setting::remember_stand_up(app, ui).on_hover_text(tr!(app, "prefs.remember_stand_up_note"));
+                let remember = setting::remember_stand_up(app, ui).backing_on_hover_text(tr!(app, "prefs.remember_stand_up_note"));
                 crate::scenario::publish_handle("prefs:remember_stand_up", remember.rect.center());
                 if ui_kit::button(ui, tr!(app, "prefs.forget_stand_up"), ui_kit::Button::Normal).clicked() {
                     forget_stand_up(app);
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                let reuse = setting::reuse_imports(app, ui).on_hover_text(tr!(app, "prefs.reuse_imports_note"));
+                let reuse = setting::reuse_imports(app, ui).backing_on_hover_text(tr!(app, "prefs.reuse_imports_note"));
                 crate::scenario::publish_handle("prefs:reuse_imports", reuse.rect.center());
                 let clear = ui_kit::button(ui, tr!(app, "prefs.clear_imports"), ui_kit::Button::Normal);
                 crate::scenario::publish_handle("prefs:clear_imports", clear.rect.center());
@@ -297,7 +297,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                     }
                 }
             });
-            let heal = setting::heal_tolerance_defects(app, ui).on_hover_text(tr!(app, "prefs.heal_tolerance_defects_note"));
+            let heal = setting::heal_tolerance_defects(app, ui).backing_on_hover_text(tr!(app, "prefs.heal_tolerance_defects_note"));
             crate::scenario::publish_target("prefs:heal_tolerance_defects", heal.rect);
         });
         export_name(app, ui, label_width);

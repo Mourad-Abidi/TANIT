@@ -3,7 +3,7 @@
 use super::deps::DependencyGraph;
 use super::state::Timeline2DState;
 use crate::SolveApp;
-use crate::ui_kit::Menu;
+use crate::ui_kit::{BackingTooltipExt as _, Menu};
 use egui::{FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -643,7 +643,7 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
                                 let steps_after = col_idx.saturating_sub(marker_visual_col) + 1;
                                 tip.push_str(&format!("\nInactive (rolled back, {} step(s) after marker)", steps_after));
                             }
-                            resp.on_hover_text(tip)
+                            resp.backing_on_hover_text(tip)
                         } else {
                             resp
                         };
@@ -867,7 +867,7 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
                 }
             }
             let tip = Timeline2DState::format_group_tooltip(&grp_name, &tooltip_feats, is_active);
-            let resp = resp.on_hover_text(tip);
+            let resp = resp.backing_on_hover_text(tip);
 
             // Group Context Menu
             let gid = *group_id;
@@ -1474,7 +1474,7 @@ fn paint_two_tier_header(
                 let (displayed_title, is_truncated) = fit_group_banner_title(p, &grp_name, member_count, max_title_width, font.clone(), text_color);
 
                 let tooltip = if is_truncated { format!("{grp_name} ({member_count})\nClick to fold") } else { format!("Click to fold {grp_name}") };
-                let resp = resp.on_hover_text(tooltip);
+                let resp = resp.backing_on_hover_text(tooltip);
 
                 let gid = grp_id;
                 let g_name = grp_name.clone();
@@ -1651,7 +1651,7 @@ fn paint_pinned_left(
         }
 
         let eye_tip = if is_visible { tr!("ui.hide") } else { tr!("ui.show") };
-        let _eye_resp = eye_resp.on_hover_text(eye_tip);
+        let _eye_resp = eye_resp.backing_on_hover_text(eye_tip);
 
         let tip = if is_active {
             format!("{name} (Active Component)")
@@ -1660,7 +1660,7 @@ fn paint_pinned_left(
         } else {
             name.to_string()
         };
-        let resp = resp.on_hover_text(tip);
+        let resp = resp.backing_on_hover_text(tip);
 
         // Right-click context menu for component row (Rename Component, Show/Hide)
         let menu_pos = resp.interact_pointer_pos().unwrap_or(row_rect.left_bottom());

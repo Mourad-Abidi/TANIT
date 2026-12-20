@@ -570,7 +570,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painte
     let Some(mut gs) = at(angle) else { return };
     let r = motion::handle(ui, hit_area(gs), id("rotate"), egui::Sense::drag());
     let pointer_angle = |p: Pos2| match on_plane(proj, p, base, n) {
-        Some(q) => Some((q - base).dot(y).atan2((q - base).dot(x))),
+        Some(q) => Some(angle_of(q - base, n)),
         None => crate::canvas::projected_rotation_angle(proj, p, base, x, y, radius, angle, (-std::f64::consts::PI, std::f64::consts::PI)),
     };
     // As for the marker, the press lands somewhere on the grip, not on its exact angle: the drag

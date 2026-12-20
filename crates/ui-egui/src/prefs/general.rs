@@ -1,5 +1,6 @@
 //! General preferences, composed from shared settings form blocks.
 use super::*;
+use tanit_ui_kit::BackingTooltipExt as _;
 
 pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     ui_kit::settings_page(ui, |ui| {
@@ -88,7 +89,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                         .backing_on_hover_text(tip);
                 }
             }
-            setting::save_prompt_one_at_a_time(app, ui).on_hover_text(tr!(app, "prefs.save_prompt_one_at_a_time_help"));
+            setting::save_prompt_one_at_a_time(app, ui).backing_on_hover_text(tr!(app, "prefs.save_prompt_one_at_a_time_help"));
             ui_kit::settings_form(ui, labels, |ui| {
                 let shown = ui_kit::settings_row_help(ui, tr!(app, "ui.autosave_every"), tanit_ui_text::tr_label("0 turns it off"), |ui| {
                     let number = ui_kit::settings_number(ui, &mut app.autosave_minutes, 0.0..=120.0, 0.5);
