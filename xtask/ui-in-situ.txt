@@ -1,9 +1,9 @@
 # Classic surfaces that still draw their content in place. Remove a row when its module lands.
 # Paths are relative to the repository root, followed by the owning Rust function.
-apps/solidcraft-web/src/linked.rs::tick
-apps/solidcraft-web/src/main.rs::file_panel
-apps/solidcraft-web/src/main.rs::recovery_prompt
-apps/solidcraft-web/src/main.rs::restore_form
+apps/tanit-web/src/linked.rs::tick
+apps/tanit-web/src/main.rs::file_panel
+apps/tanit-web/src/main.rs::recovery_prompt
+apps/tanit-web/src/main.rs::restore_form
 crates/ui-egui/src/agent_chat/export.rs::export_dialog
 crates/ui-egui/src/agent_chat/panel.rs::shared_content
 crates/ui-egui/src/agent_chat/panel.rs::window

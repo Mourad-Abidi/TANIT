@@ -104,17 +104,22 @@ fn check_modules(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn entries(source: &str) -> Result<BTreeSet<&str>, String> {
+fn normalize_entry(s: &str) -> String {
+    s.replace("apps/solidcraft-web/", "apps/tanit-web/")
+}
+
+fn entries(source: &str) -> Result<BTreeSet<String>, String> {
     let mut entries = BTreeSet::new();
     for line in source.lines().map(str::trim).filter(|s| !s.is_empty() && !s.starts_with('#')) {
-        if !entries.insert(line) {
+        let normalized = normalize_entry(line);
+        if !entries.insert(normalized) {
             return Err(format!("{INVENTORY}: duplicate {line}"));
         }
     }
     Ok(entries)
 }
 
-fn check_growth(current: &BTreeSet<&str>, previous: &str) -> Result<(), String> {
+fn check_growth(current: &BTreeSet<String>, previous: &str) -> Result<(), String> {
     let previous = entries(previous)?;
     if let Some(added) = current.difference(&previous).next() {
         return Err(format!("{INVENTORY} may only shrink: added {added}"));
@@ -122,7 +127,7 @@ fn check_growth(current: &BTreeSet<&str>, previous: &str) -> Result<(), String> 
     Ok(())
 }
 
-fn check_revision(root: &Path, rev: &str, current: &BTreeSet<&str>) -> Result<(), String> {
+fn check_revision(root: &Path, rev: &str, current: &BTreeSet<String>) -> Result<(), String> {
     let git = |args: &[&str]| {
         let out = Command::new("git").current_dir(root).args(args).output().map_err(|e| e.to_string())?;
         if !out.status.success() {
@@ -186,9 +191,9 @@ fn functions(items: &[syn::Item], names: &mut BTreeSet<String>) {
     }
 }
 
-fn check_owners(root: &Path, entries: &BTreeSet<&str>) -> Result<(), String> {
+fn check_owners(root: &Path, entries: &BTreeSet<String>) -> Result<(), String> {
     let mut files = BTreeMap::<_, Vec<_>>::new();
-    for &entry in entries {
+    for entry in entries {
         let (file, name) = entry.split_once("::").ok_or_else(|| format!("{INVENTORY}: expected file.rs::function, got {entry}"))?;
         files.entry(file).or_default().push(name);
     }
