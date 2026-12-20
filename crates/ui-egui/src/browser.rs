@@ -2970,8 +2970,12 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
         crate::prefs::unit_scale(&app.session.doc.units).1,
         format_args!("{:.*}", usize::from(app.preferences.angle_decimals), 0.0)
     );
-    if node_row(rows, Spec { key: "precision", ..Default::default() }, Row { depth: depth + 1, icon: "doc_precision", label: &prec, ..Default::default() })
-        .clicked
+    if node_row(
+        rows,
+        Spec { key: "precision", ..Default::default() },
+        Row { depth: depth + 1, icon: "doc_precision", label: &prec, ..Default::default() },
+    )
+    .clicked
     {
         if app.prefs_window.shell.open {
             crate::prefs_window::close(app, true);
@@ -2994,8 +2998,12 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
         app.set_status(e, true);
     }
     let params = format!("Parameters ({})", app.session.doc.params.len());
-    if node_row(rows, Spec { key: "params", ..Default::default() }, Row { depth: depth + 1, icon: "doc_parameters", label: &params, ..Default::default() })
-        .clicked
+    if node_row(
+        rows,
+        Spec { key: "params", ..Default::default() },
+        Row { depth: depth + 1, icon: "doc_parameters", label: &params, ..Default::default() },
+    )
+    .clicked
     {
         if app.params.is_some() {
             app.params = None;

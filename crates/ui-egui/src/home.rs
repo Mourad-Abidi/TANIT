@@ -1423,7 +1423,6 @@ const CHANGELOG_ADDED: [&str; 4] = [
 ];
 const CHANGELOG_IMPROVED: [&str; 2] = ["Night and day mode, remembered between sessions", "Searchable settings"];
 
-
 /// Days from 1970-01-01 to a civil date (Howard Hinnant's algorithm).
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };

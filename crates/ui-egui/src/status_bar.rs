@@ -354,10 +354,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let bar_rect = Rect::from_min_max(pos2(screen.left(), screen.bottom() - height), pos2(screen.right(), screen.bottom()));
 
     // Top edge resize interaction
-    let top_edge_rect = Rect::from_min_max(
-        pos2(bar_rect.left(), bar_rect.top() - 4.0),
-        pos2(bar_rect.right(), bar_rect.top() + 4.0)
-    );
+    let top_edge_rect = Rect::from_min_max(pos2(bar_rect.left(), bar_rect.top() - 4.0), pos2(bar_rect.right(), bar_rect.top() + 4.0));
     let resize_resp = ui.interact(top_edge_rect, egui::Id::unique("status_bar_resize"), Sense::drag());
     if resize_resp.hovered() || resize_resp.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
