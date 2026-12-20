@@ -167,7 +167,10 @@ fn spawn_probe(exe: &Path) -> Outcome {
 /// `gridcraft-cli sandbox-check` and the tests.
 pub fn report(args: &[OsString]) -> i32 {
     let (Some(canary), readable) = (args.first(), args.get(1)) else {
-        eprintln!("gridcraft-sandbox: --sandbox-report needs the canary's path");
+        #[allow(clippy::print_stderr)]
+        {
+            eprintln!("gridcraft-sandbox: --sandbox-report needs the canary's path");
+        }
         return 2;
     };
     let exe = std::env::current_exe().unwrap_or_default();

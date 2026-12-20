@@ -117,7 +117,10 @@ pub fn handle_args(args: &[OsString]) -> Option<i32> {
     let (first, rest) = args.split_first()?;
     if first == OsStr::new(LAUNCH_FLAG) || first == OsStr::new(CONFINED_FLAG) {
         let Err(e) = if first == OsStr::new(LAUNCH_FLAG) { launch(rest) } else { confined_again(rest) };
-        eprintln!("gridcraft-sandbox: refused: {e}");
+        #[allow(clippy::print_stderr)]
+        {
+            eprintln!("gridcraft-sandbox: refused: {e}");
+        }
         return Some(REFUSED_EXIT_CODE);
     }
     if first == OsStr::new(PROBE_CHILD_FLAG) {

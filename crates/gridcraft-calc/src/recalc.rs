@@ -493,7 +493,10 @@ impl Calc {
         let n = dirty.len();
         self.run(wb, dirty, false);
         if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {
-            eprintln!("recalc: {} seeds, closure {} cells {:.1} ms, run {:.1} ms", seeds.len(), n, t1 - t0, prof_now() - t1);
+            #[allow(clippy::print_stderr)]
+            {
+                eprintln!("recalc: {} seeds, closure {} cells {:.1} ms, run {:.1} ms", seeds.len(), n, t1 - t0, prof_now() - t1);
+            }
         }
     }
 
@@ -604,14 +607,20 @@ impl Calc {
                 if host.iterate && !host.members.is_empty() {
                     let passes = host.iterate_loops(&dirty, wb.calc.max_iterations, wb.calc.max_change);
                     if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {
-                        eprintln!("  iterative calculation: {} passes over {} formulas", passes, host.tainted.len());
+                        #[allow(clippy::print_stderr)]
+                        {
+                            eprintln!("  iterative calculation: {} passes over {} formulas", passes, host.tainted.len());
+                        }
                     }
                 }
                 (host.results, host.spills, host.cycles)
             };
             self.rng = rng;
             if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {
-                eprintln!("  eval {} formulas {:.1} ms", results.len(), prof_now() - tp);
+                #[allow(clippy::print_stderr)]
+                {
+                    eprintln!("  eval {} formulas {:.1} ms", results.len(), prof_now() - tp);
+                }
             }
             let tw = prof_now();
             self.last_recalc_cells += results.len();
@@ -632,7 +641,10 @@ impl Calc {
                 // Everything was already evaluated once; spill dependents need another pass.
             }
             if std::env::var_os("GRIDCRAFT_PROFILE").is_some() {
-                eprintln!("  write-back {:.1} ms", prof_now() - tw);
+                #[allow(clippy::print_stderr)]
+                {
+                    eprintln!("  write-back {:.1} ms", prof_now() - tw);
+                }
             }
             spill_changes.sort_by_key(|(s, c)| (*s, c.row, c.col));
             spill_changes.dedup();
