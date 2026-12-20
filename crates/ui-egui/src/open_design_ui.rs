@@ -237,6 +237,14 @@ pub fn render_open_dialog(ctx: &egui::Context, state: &mut OpenDialogState, prev
         }
     }
 
+    let title_text = match state.status {
+        DialogStatus::Running => "Opening design",
+        DialogStatus::Ready => "Design ready",
+        DialogStatus::Problems => "Opened with problems",
+        DialogStatus::Fatal => "Couldn't open design",
+        DialogStatus::Cancelled => "Opening cancelled",
+    };
+
     let card_id = egui::Id::unique("open_design_dialog_card");
 
     let _modal = tanit_ui_kit::Container::new(ctx, tanit_ui_kit::Surface::Window).modal(card_id).show(ctx, |ui| {
