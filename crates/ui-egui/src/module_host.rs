@@ -165,7 +165,7 @@ impl SolveApp {
     }
 
     pub(crate) fn describe_modules(&self, ctx: &egui::Context, query: Describe) -> Result<Value, String> {
-        let _language = solidcraft_ui_text::scope(&self.preferences.language);
+        let _language = tanit_ui_text::scope(&self.preferences.language);
         let state = &self.module_presentation;
         // A page can bypass the module host altogether (e.g. Home). Discard its
         // previous page's visibility once a frame has passed without presentation.
@@ -337,8 +337,8 @@ impl SolveApp {
 /// The status line's accessible names, as the status bar has always spoken them.
 fn status_spoken(node: &str, shown: &str) -> Option<String> {
     match node {
-        "status/units" => Some(solidcraft_ui_text::format("browser.units", &[("units", shown)])),
-        "status/navigation" => Some(solidcraft_ui_text::format("status.navigation", &[("mapping", shown)])),
+        "status/units" => Some(tanit_ui_text::format("browser.units", &[("units", shown)])),
+        "status/navigation" => Some(tanit_ui_text::format("status.navigation", &[("mapping", shown)])),
         _ => None,
     }
 }

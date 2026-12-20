@@ -82,7 +82,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
                     let response = kit::checkbox(ui, caption, value);
                     if caption.is_empty() {
                         response.widget_info(|| {
-                            egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), *value, solidcraft_ui_text::tr_label(label))
+                            egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), *value, tanit_ui_text::tr_label(label))
                         });
                     }
                 }
@@ -113,7 +113,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
         Accessory::HoleFigure { section, dimensions } => return kit::hole_figure::figure(ui, section, dimensions),
         Accessory::Dimension { label, value, placeholder, unit, focus } => {
             let mut paint = |ui: &mut egui::Ui| {
-                let t = solidcraft_theme::Tokens::get();
+                let t = tanit_theme::Tokens::get();
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), t.control_height), egui::Sense::hover());
                 let suffix = ui.painter().layout_no_wrap(unit.into(), egui::FontId::proportional(t.font_body), t.form_dim);
                 let right = if unit.is_empty() { rect.right() } else { (rect.right() - suffix.size().x - t.space_6).max(rect.left()) };
@@ -135,8 +135,8 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
         }
         Accessory::Palette { items, current, more, hint, open, chosen } => super::palette::show(ui, id, &items, current, more, hint, open, chosen),
         Accessory::Notice { message, icon, severity, inspected, actions, chosen } => {
-            use solidcraft_ui_intent::form::ResultSeverity;
-            let t = solidcraft_theme::Tokens::get();
+            use tanit_ui_intent::form::ResultSeverity;
+            let t = tanit_theme::Tokens::get();
             let tone = match severity {
                 ResultSeverity::Normal => t.form_ink,
                 ResultSeverity::Warning => t.warning,
@@ -172,7 +172,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
                         }
                     });
                     response.widget_info(|| {
-                        let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), solidcraft_ui_text::tr_by_id(label));
+                        let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), tanit_ui_text::tr_by_id(label));
                         info.current_text_value = Some(display.to_owned());
                         info
                     });
@@ -200,9 +200,9 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
             *control_rect = Some(super::catalog::show(ui, id, label, current, placeholder, &items, (selected, removed, open)));
         }
         Accessory::PickList { label, selected, choices } => {
-            kit::text(ui, solidcraft_ui_text::tr_label(label), kit::Text::Note(id));
+            kit::text(ui, tanit_ui_text::tr_label(label), kit::Text::Note(id));
             for (index, (name, target)) in choices.iter().enumerate() {
-                let response = kit::list_picker(ui, target, solidcraft_ui_text::tr_label(name), *selected == index);
+                let response = kit::list_picker(ui, target, tanit_ui_text::tr_label(name), *selected == index);
                 crate::scenario::publish_target(target, response.rect);
                 if response.clicked() {
                     *selected = index;
@@ -213,8 +213,8 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
             return kit::settings_locked_below(ui, locked, |ui| render(ui, children));
         }
         Accessory::ColorWheel { label, rgb, activated } => {
-            let size = egui::Vec2::splat(solidcraft_theme::Tokens::get().control_height);
-            let response = kit::color_wheel_field(ui, size, rgb, solidcraft_ui_text::tr_by_id(label));
+            let size = egui::Vec2::splat(tanit_theme::Tokens::get().control_height);
+            let response = kit::color_wheel_field(ui, size, rgb, tanit_ui_text::tr_by_id(label));
             crate::panel_runtime::register_content_focus(ui.ctx(), &response);
             *activated = response.clicked();
             *control_rect = Some(response.rect);
@@ -265,7 +265,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
         }
 
         Accessory::InactiveGroup(text) => {
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             let top = ui.cursor().top();
             t.secondary_hline(ui.painter(), ui.max_rect().x_range(), top, t.dialog_rule);
             let height = t.form_inset * 2.0 + t.space_16 + t.space_2 / 2.0;
@@ -283,7 +283,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
             *control_rect = Some(rect);
         }
         Accessory::Disclosure { label, expanded } => {
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), t.control_height + t.space_8), egui::Sense::click());
             let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
             let centre = egui::pos2(rect.left() + t.space_6, rect.center().y);
@@ -323,7 +323,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, control: Accessory<'_>, control_
         Accessory::Removable { label: "", summary, remove, .. } => {
             let row = kit::list_row(ui, id, summary);
             *remove = row.clicked();
-            solidcraft_ui_registry::publish_count(&format!("dialog:list:{id}:hovered"), f64::from(row.hovered()));
+            tanit_ui_registry::publish_count(&format!("dialog:list:{id}:hovered"), f64::from(row.hovered()));
         }
         Accessory::Removable { label, summary, tip, remove } => {
             kit::row(ui, label, |ui| {

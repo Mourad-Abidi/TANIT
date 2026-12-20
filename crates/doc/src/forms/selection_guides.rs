@@ -1,11 +1,11 @@
 //! Derived exact logical routes, independent of display samples and triangle IDs.
 use super::*;
 use crate::kernel;
-use solidcraft_feature_forms::fitting::{EdgeChart, PatchChart};
-use solidcraft_kernel::api::Vec3;
-use solidcraft_kernel::api::eval::{CurveEval as _, RecordEval as _};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use tanit_feature_forms::fitting::{EdgeChart, PatchChart};
+use tanit_kernel::api::Vec3;
+use tanit_kernel::api::eval::{CurveEval as _, RecordEval as _};
 
 #[derive(Clone, Debug)]
 pub struct NativeGuide {
@@ -68,7 +68,7 @@ impl SelectionGuides {
             Self::Native(native) => {
                 let inverse = crate::mat_inverse(&old.matrix()).ok_or_else(|| DocError::Invalid("invalid native guide placement".into()))?;
                 let matrix = crate::mat_mul(&new.matrix(), &inverse);
-                if !solidcraft_kernel::form_maths::is_rigid_placement(&matrix) {
+                if !tanit_kernel::form_maths::is_rigid_placement(&matrix) {
                     return Err(DocError::Invalid("exact native guide placement requires the topology-preserving rigid path".into()));
                 }
                 let body = kernel::transform_matrix(&native.body, matrix)?;
@@ -102,7 +102,7 @@ fn station(body: &kernel::Body, piece: &kernel::DisplayGuide, first: bool) -> Re
             if let Some(vertex) = vertex {
                 return body.vertex_point(vertex as usize).ok_or_else(|| DocError::Invalid("missing intrinsic native guide vertex".into()));
             }
-            solidcraft_kernel::record_eval()
+            tanit_kernel::record_eval()
                 .curve(edge.parameters())
                 .map_err(|error| DocError::Invalid(error.to_string()))?
                 .point(parameter)

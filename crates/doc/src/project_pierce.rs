@@ -10,8 +10,8 @@
 //! this sketch's frame before the plane cuts it.
 
 use super::{Plane, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{ConstraintKind, Sketch};
+use tanit_geom::prelude::*;
+use tanit_sketch::{ConstraintKind, Sketch};
 
 use crate::eval::{ModelState, SolvedSketch};
 use crate::{DocError, Document, Mat, Result};
@@ -31,9 +31,9 @@ pub fn pierced_curve(doc: &Document, st: &ModelState, author: (u64, &Mat), sketc
         Vec::new()
     } else {
         let refs: Vec<_> = pieces.iter().map(|piece| (&piece.curve, piece.interval)).collect();
-        solidcraft_kernel::curves::piece_plane_crossings(&refs, plane).map_err(|e| DocError::Invalid(e.to_string()))?
+        tanit_kernel::curves::piece_plane_crossings(&refs, plane).map_err(|e| DocError::Invalid(e.to_string()))?
     };
-    Ok(solidcraft_sketch::pierce::with_exact_crossings(plane, &world, &hits))
+    Ok(tanit_sketch::pierce::with_exact_crossings(plane, &world, &hits))
 }
 
 /// The other sketch `ss` placed where its component puts it in `author`'s frame, or `None` when
@@ -64,7 +64,7 @@ pub(crate) fn refresh_pierces(doc: &Document, st: &ModelState, author: (u64, &Ma
         let id = c.id.clone();
         let ConstraintKind::Pierce { sketch, curve, plane: own, world, .. } = &mut c.kind else { continue };
         match pierced_curve(doc, st, author, *sketch, curve, plane) {
-            Ok(found) if solidcraft_sketch::pierce::pierce_point_world(plane, &found).is_some() => {
+            Ok(found) if tanit_sketch::pierce::pierce_point_world(plane, &found).is_some() => {
                 *own = *plane;
                 *world = found;
             }

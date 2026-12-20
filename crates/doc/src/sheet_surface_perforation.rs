@@ -6,14 +6,14 @@
 //! had when the field was made (see [`SurfaceSheet::perforation_holes`]). On a flat panel it is a
 //! cylinder through the thickness; a bend made after the field runs through it and bends it with
 //! the sheet; a hole on a tab a cut left of a zone rides flat with the tab's panel. What each hole
-//! takes out, and which go into the solid, is solidcore's ([`solidcraft_feature_sheet_metal::hole_masses`],
-//! [`solidcraft_feature_sheet_metal::cut_holes`]): here the sheet's panels, their material in the flat and its
+//! takes out, and which go into the solid, is solidcore's ([`tanit_feature_sheet_metal::hole_masses`],
+//! [`tanit_feature_sheet_metal::cut_holes`]): here the sheet's panels, their material in the flat and its
 //! bends' zones are gathered for it, and its refusals are worded.
 
 use std::collections::HashSet;
 
 use cad_values::{Loop2, Region2, Vec2};
-use solidcraft_feature_sheet_metal::{Development, HoleBend, HoleMass, HolePanel, HoleRefusal, Surface};
+use tanit_feature_sheet_metal::{Development, HoleBend, HoleMass, HolePanel, HoleRefusal, Surface};
 
 use crate::{DocError, Result, SurfaceSheet};
 
@@ -23,7 +23,7 @@ pub(crate) const MODEL_MARGIN: f64 = 0.01;
 
 /// The most holes one sheet's solid takes cut into it (#732). A round hole is two walls of four edges
 /// and an edge on each cap, twelve edges as the faces use them, and the kernel's sew takes 500 000
-/// (`solidcraft_kernel::sew`), with room left for the sheet's own faces.
+/// (`tanit_kernel::sew`), with room left for the sheet's own faces.
 pub(crate) const MAX_CUT_HOLES: usize = 40_000;
 
 /// A hole of a perforation field cut into the solid (`cut: model`): the field's feature, the
@@ -40,7 +40,7 @@ pub(crate) struct ModelledHole {
 
 /// The holes of `sk`'s fields that go into its solid (#732), in the flat of `dev`: each hole of a
 /// field cut into the solid that lies in a flat panel's material clear of every bend's zone
-/// (solidcore's [`solidcraft_feature_sheet_metal::cut_holes`] says which). One on a loose piece stays out, as
+/// (solidcore's [`tanit_feature_sheet_metal::cut_holes`] says which). One on a loose piece stays out, as
 /// one on a bend does: the solid adds the piece whole after its panels. Refused: holes of two such
 /// fields that meet, and one that meets a region of `keep_out` (a bead's footprint).
 pub(crate) fn modelled_holes(sk: &SurfaceSheet, dev: &Development, keep_out: &[Region2]) -> Result<Vec<ModelledHole>> {
@@ -50,7 +50,7 @@ pub(crate) fn modelled_holes(sk: &SurfaceSheet, dev: &Development, keep_out: &[R
     let holes = flat_holes(sk);
     let (panels, material, bends) = hole_sheet(sk, dev, false)?;
     let asked: Vec<((Vec2, f64), u64, bool)> = holes.iter().map(|h| ((h.centre, h.radius), h.feature, h.model)).collect();
-    let on = solidcraft_feature_sheet_metal::cut_holes(&panels, &material, &bends, &asked, keep_out).map_err(|r| refused(sk, r))?;
+    let on = tanit_feature_sheet_metal::cut_holes(&panels, &material, &bends, &asked, keep_out).map_err(|r| refused(sk, r))?;
     let n = on.iter().filter(|p| p.is_some()).count();
     if n > MAX_CUT_HOLES {
         return Err(DocError::Invalid(format!(
@@ -198,10 +198,10 @@ pub(crate) fn hole_masses(sk: &SurfaceSheet) -> Result<Vec<HoleMass>> {
     // Laid out flat, the flat is one plane, the sheet's own flat frame (never a panel's, which a
     // cut can take away): every hole is a cylinder through it.
     let masses = match dev.filter(|_| !sk.unfolded) {
-        None => solidcraft_feature_sheet_metal::flat_hole_masses(&sk.flat, &circles, t),
+        None => tanit_feature_sheet_metal::flat_hole_masses(&sk.flat, &circles, t),
         Some(dev) => {
             let (panels, material, bends) = hole_sheet(sk, &dev, true)?;
-            solidcraft_feature_sheet_metal::hole_masses(&panels, &material, &bends, &circles, t)
+            tanit_feature_sheet_metal::hole_masses(&panels, &material, &bends, &circles, t)
         }
     };
     scaled(sk, masses.map_err(|r| refused(sk, r))?)
@@ -237,8 +237,8 @@ mod tests {
     use std::f64::consts::PI;
 
     use cad_values::{Plane, Vec3};
-    use solidcraft_geom::prelude::*;
-    use solidcraft_kernel::{BoolOp, boolean, extrude};
+    use tanit_geom::prelude::*;
+    use tanit_kernel::{BoolOp, boolean, extrude};
 
     use super::*;
     use crate::sheet::{BendReliefShape, PolyRegion, ReliefShape, SheetPerforation};

@@ -11,7 +11,7 @@ use super::{AssistantMark, assistant_mark, assistant_state_text, reveal, shown};
 use crate::SolveApp;
 use crate::ui_kit::{AssistantEntryState, Container, Surface};
 use egui::{Align2, FontId, Rect, Sense, pos2, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// The card's width.
 const WIDTH: f32 = 260.0;
@@ -167,7 +167,7 @@ pub(crate) fn show(
             });
         });
     let rect = area.response.rect;
-    solidcraft_ui_registry::publish_target("assistant:popover", rect);
+    tanit_ui_registry::publish_target("assistant:popover", rect);
     card.rect = Some(rect);
     let pressed_elsewhere = ctx.input(|input| input.pointer.any_pressed())
         && ctx.input(|input| input.pointer.interact_pos()).is_some_and(|at| !rect.contains(at) && !button.contains(at));
@@ -245,7 +245,7 @@ fn rows(ui: &mut egui::Ui, overview: &AssistantOverview, idle: &str, card: egui:
         }
         painter.galley(pos2(left, rect.center().y - title.size().y / 2.0), title, ink);
         painter.galley(pos2(right - note.size().x, rect.center().y - note.size().y / 2.0), note, t.form_dim);
-        solidcraft_ui_registry::publish_target(&format!("assistant:popover:tab:{}", entry.index), rect);
+        tanit_ui_registry::publish_target(&format!("assistant:popover:tab:{}", entry.index), rect);
         let label = format!("{}: {status}", entry.title);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
         if response.hovered() {

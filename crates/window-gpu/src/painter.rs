@@ -1230,7 +1230,7 @@ fn unwrapped_lost(panic: &(dyn std::any::Any + Send)) -> bool {
 }
 
 /// A submission that opens a command list, so the device meets a loss the driver reports and its
-/// lost callback runs (as `solidcraft_viewport_gpu`'s picture probe does): the unwrap that panicked
+/// lost callback runs (as `tanit_viewport_gpu`'s picture probe does): the unwrap that panicked
 /// didn't lose the device in wgpu.
 fn probe_lost(device: &wgpu::Device, queue: &wgpu::Queue) {
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("device lost probe") });

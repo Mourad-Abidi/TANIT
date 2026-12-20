@@ -1,18 +1,18 @@
 //! Body lookup, planar records and linear mip chains. The quality policy packs
 //! original RGBA8 source texels and linear RGBA16_UNORM mip tails.
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::job::{
+use tanit_geom::prelude::*;
+use tanit_kernel_api::Vec3;
+use tanit_render::job::{
     CancelToken, ErrorCode, JobError, Result,
     textures::{BaseColorMode, RuntimeTextures, TextureMap, normal_direction_variance, unit_normal_texel},
 };
-use solidcraft_render::texture_input::MapRole;
-use solidcraft_viewport::surface::srgb8_to_linear;
+use tanit_render::texture_input::MapRole;
+use tanit_viewport::surface::srgb8_to_linear;
 
 // The compact legacy lane stores source bytes plus exact f32 decode tables.
 // Its level count and sampler flags are identical to the float legacy lane.
 const COMPACT_DECODE_WORDS: usize = 2 * 256;
-use solidcraft_render::texture_sampling::{
+use tanit_render::texture_sampling::{
     TextureView,
     mips::{MAX_MIP_TAIL_BYTES, MipChain},
 };

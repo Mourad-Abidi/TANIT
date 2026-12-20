@@ -3,7 +3,7 @@
 //! button that starts the library's breadcrumb. Tokens only; the host's accent marks a selection.
 use egui::{Response, Sense, Ui, vec2};
 
-use solidcraft_theme::{TabAccent, Tokens};
+use tanit_theme::{TabAccent, Tokens};
 
 /// The library's card sizes. Each keeps its own width, so its picture never stretches: a wider
 /// list fits more columns, centred, and a list narrower than one card shrinks that card.

@@ -1,8 +1,8 @@
 //! Where a GD&T frame's or datum feature's leader meets the line it marks (#26059), and a datum
 //! feature's filled triangle: paper maths for the drawing's GD&T, in paper millimetres.
 
-use solidcraft_geom::paper::Item;
-use solidcraft_math::{Loop2, Region2, Seg2, Vec2, Vec2Geom};
+use tanit_geom::paper::Item;
+use tanit_math::{Loop2, Region2, Seg2, Vec2, Vec2Geom};
 
 /// Where a leader from `toward` meets the straight piece `a`..`b` square to it: its nearest point,
 /// kept `keep` (a part of the piece's length, 0 to 0.5) off each end so it never reads as pointing
@@ -26,7 +26,7 @@ pub fn foot_on_line(a: Vec2, b: Vec2, middle: Vec2, toward: Vec2, keep: f64) -> 
 /// of points): the point of them nearest `toward`, the datum's box. None when no line has a piece
 /// with length, or a point is not a number.
 pub fn foot_on_dimension(lines: &[Vec<Vec2>], toward: Vec2) -> Option<Vec2> {
-    solidcraft_math::nearest_on_polylines(lines, toward)
+    tanit_math::nearest_on_polylines(lines, toward)
 }
 
 /// Where a datum's leader leaves the box `min`..`max` for its triangle at `to`: `side`, the place a

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
+use tanit_geom::drawing_sheet::{self, Orientation, PaperSize};
 
 use super::*;
 use crate::drawing::{OnSheet, Source as DrawingSource};

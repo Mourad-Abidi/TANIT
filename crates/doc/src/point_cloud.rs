@@ -6,8 +6,8 @@
 //! cloud's own `origin` (double precision), so a scan far from the design's origin keeps its
 //! detail.
 
-use solidcraft_geom::prelude::*;
 use std::sync::Arc;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

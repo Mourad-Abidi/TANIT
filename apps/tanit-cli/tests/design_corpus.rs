@@ -2,11 +2,11 @@
 //! the current format and evaluate (what they rebuild to today is today's, not what the build
 //! that saved them made); damaged and hostile design files never panic.
 
-use solidcraft_engine::geom::prelude::*;
 use std::path::{Path, PathBuf};
+use tanit_engine::geom::prelude::*;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 fn corpus() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus");
@@ -18,7 +18,7 @@ fn corpus() -> Vec<PathBuf> {
 }
 
 fn open(path: &Path) -> Session {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("doc.open", &json!({"path": path.to_string_lossy()})).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     s
 }
@@ -34,12 +34,12 @@ fn old_designs_open_upgrade_and_evaluate() {
         let name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
         let mut s = open(&p);
         for r in &s.model.results {
-            let lost = |e: &str| solidcraft_engine::doc::reselect_parts(e).is_some() || solidcraft_engine::doc::lost_projection_parts(e).is_some();
+            let lost = |e: &str| tanit_engine::doc::reselect_parts(e).is_some() || tanit_engine::doc::lost_projection_parts(e).is_some();
             if let Some(e) = r.error.as_deref().filter(|e| !lost(e)) {
                 problems.push(format!("{name}: feature {}: {e}", r.id));
             }
         }
-        assert_eq!(s.doc.format, solidcraft_engine::doc::format::format_string(solidcraft_engine::doc::format::FORMAT), "{name}: upgraded");
+        assert_eq!(s.doc.format, tanit_engine::doc::format::format_string(tanit_engine::doc::format::FORMAT), "{name}: upgraded");
         let got = s.execute("inspect.measure", &json!({})).unwrap();
         if got["body_count"].as_u64().unwrap_or(0) == 0 {
             problems.push(format!("{name}: no bodies"));
@@ -48,13 +48,13 @@ fn old_designs_open_upgrade_and_evaluate() {
         // a container keeps), and as a container. Saved as JSON, opened and saved again, it is the
         // same bytes, so a design kept in Git changes only where the design changed (#626).
         if s.doc.binary_data().is_empty() {
-            let saved = solidcraft_engine::io::write_design(&s.doc).unwrap();
-            let again = solidcraft_engine::io::read_design(&saved).unwrap();
+            let saved = tanit_engine::io::write_design(&s.doc).unwrap();
+            let again = tanit_engine::io::read_design(&saved).unwrap();
             assert_eq!(again, *s.doc, "{name}: round trip");
-            assert!(solidcraft_engine::io::write_design(&again).unwrap() == saved, "{name}: saved again, the JSON is the same bytes");
+            assert!(tanit_engine::io::write_design(&again).unwrap() == saved, "{name}: saved again, the JSON is the same bytes");
         }
-        let package = solidcraft_engine::io::write_design_container(&s.doc).unwrap();
-        let packaged = solidcraft_engine::io::read_design(&package).unwrap();
+        let package = tanit_engine::io::write_design_container(&s.doc).unwrap();
+        let packaged = tanit_engine::io::read_design(&package).unwrap();
         assert_eq!(packaged, *s.doc, "{name}: container round trip after migration");
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
@@ -74,7 +74,7 @@ fn names_saved_before_exact_history_ask_for_their_faces_again() {
     assert_eq!(feature("Raise").face_names, vec!["?F2:top#1".to_string()]);
     let asked = |name: &str| {
         let r = s.model.result(feature(name).id).unwrap_or_else(|| panic!("{name}"));
-        r.error.as_deref().and_then(solidcraft_engine::doc::reselect_parts).map(|(f, reference)| (f.to_string(), reference.to_string()))
+        r.error.as_deref().and_then(tanit_engine::doc::reselect_parts).map(|(f, reference)| (f.to_string(), reference.to_string()))
     };
     assert_eq!(asked("Round"), Some(("Round".into(), "?F2:side:l2|F2:top#2".into())));
     assert_eq!(asked("Bevel"), Some(("Bevel".into(), "?F2:side:l4|F2:top#1".into())));
@@ -96,7 +96,7 @@ fn body_names_saved_before_exact_history_open_marked_and_evaluate() {
     let s = open(&path);
     assert!(s.doc.features.iter().all(|f| f.shell_piece_order), "every saved feature keeps the shell order");
     for r in &s.model.results {
-        let asked = r.error.as_deref().and_then(solidcraft_engine::doc::reselect_parts);
+        let asked = r.error.as_deref().and_then(tanit_engine::doc::reselect_parts);
         assert!(r.error.is_none() || asked.is_some_and(|(_, reference)| reference.starts_with('?')), "{}: {:?}", r.name, r.error);
     }
     let state = s.model.state();
@@ -143,7 +143,7 @@ fn undo_to(s: &mut Session, features: usize) {
 /// point on it), without `fixed`. Undo leaves the design as it was for the next face. Returns
 /// (design, body, face, issue it is known under, what went wrong or None).
 fn flat_face_attachments() -> Vec<(String, String, usize, Option<(u32, bool)>, Option<String>)> {
-    use solidcraft_engine::doc::{FaceAttachmentStatus, apply_point};
+    use tanit_engine::doc::{FaceAttachmentStatus, apply_point};
     let mut out = Vec::new();
     for p in corpus() {
         let name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
@@ -156,7 +156,7 @@ fn flat_face_attachments() -> Vec<(String, String, usize, Option<(u32, bool)>, O
             let Some(body) = state.bodies.iter().find(|b| b.definition_name() == definition && placed.model_body_component(b) == component) else {
                 continue;
             };
-            let mesh = body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+            let mesh = body.body.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
             for index in 0..body.body.face_count() {
                 if body.body.planar_face(index).is_none() {
                     continue;
@@ -172,8 +172,7 @@ fn flat_face_attachments() -> Vec<(String, String, usize, Option<(u32, bool)>, O
                     .map(|[a, b, c]| (a + b + c) * (1.0 / 3.0));
                 let Some(point) = point else { continue };
                 let point = apply_point(&frame, point);
-                let normal =
-                    body.body.planar_face(index).map(|plane| solidcraft_engine::doc::apply_vector(&frame, plane.normal())).unwrap_or_default();
+                let normal = body.body.planar_face(index).map(|plane| tanit_engine::doc::apply_vector(&frame, plane.normal())).unwrap_or_default();
                 let key = ([normal.x, normal.y, normal.z], normal.dot(point));
                 picks.push((world.clone(), index, key, json!({"face": point, "body": world, "index": index, "path": path})));
             }
@@ -277,8 +276,8 @@ fn at_mut<'a>(v: &'a mut Value, path: &[Value]) -> Option<&'a mut Value> {
 
 /// Open a file's bytes as File → Open does and evaluate them; any panic is a failure.
 fn try_bytes(bytes: &[u8]) {
-    if let Ok(doc) = solidcraft_engine::io::read_design(bytes) {
-        let mut s = solidcraft_engine_app::session_new(doc);
+    if let Ok(doc) = tanit_engine::io::read_design(bytes) {
+        let mut s = tanit_engine_app::session_new(doc);
         let _ = s.execute("inspect.measure", &json!({}));
         let _ = s.execute("document.inspect", &json!({}));
     }

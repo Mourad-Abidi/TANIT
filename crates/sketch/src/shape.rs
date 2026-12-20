@@ -1,7 +1,7 @@
 //! Analytic curve shapes for geometry operations (profiles, trim, extend, fillet…).
 
-use solidcraft_geom::prelude::*;
 use std::f64::consts::TAU;
+use tanit_geom::prelude::*;
 
 use cad_values::{Seg2, Vec2};
 

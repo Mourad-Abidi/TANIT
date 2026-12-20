@@ -1,15 +1,15 @@
-//! The router's exact record queries ([`solidcraft_kernel_api::Queries`]): a body's record made
+//! The router's exact record queries ([`tanit_kernel_api::Queries`]): a body's record made
 //! ready ([`Query`]) answers where its edges run, where a point lies on its faces and which way
 //! they face, how far a point is from an edge, which faces a ray meets, and its outline.
 
-use solidcraft_kernel_api::record::Vec3;
-use solidcraft_kernel_api::record::brep::Brep;
-use solidcraft_kernel_api::{OpKind, Queries};
+use tanit_kernel_api::record::Vec3;
+use tanit_kernel_api::record::brep::Brep;
+use tanit_kernel_api::{OpKind, Queries};
 
-pub use solidcraft_kernel_api::query::{AxialExtent, OutlineStretch, QueryRefused, SurfacePoint};
+pub use tanit_kernel_api::query::{AxialExtent, OutlineStretch, QueryRefused, SurfacePoint};
 
 use crate::{Which, which};
-use solidcraft_kernel_solidcore::backend::{QueryForm, Solidcore};
+use tanit_kernel_solidcore::backend::{QueryForm, Solidcore};
 
 /// A record ready for exact queries, in the form of the kernel answering them. This build holds
 /// solidcore only, so the form is solidcore's, named by the adapter's spelling of it
@@ -17,7 +17,7 @@ use solidcraft_kernel_solidcore::backend::{QueryForm, Solidcore};
 /// trait would make `Query` invariant in `'a`, where a borrowed record's query is covariant.
 ///
 /// A body another kernel holds that gives its own queries
-/// ([`solidcraft_kernel_api::HeldBody::queries`]) is asked through them, in its own indices, with
+/// ([`tanit_kernel_api::HeldBody::queries`]) is asked through them, in its own indices, with
 /// no record made; only [`Query::record`] makes its record (counted where it is asked from).
 pub struct Query<'a> {
     form: Form<'a>,
@@ -26,7 +26,7 @@ pub struct Query<'a> {
 /// What answers a [`Query`]: a record ready in the kernel's form, or the kernel holding the body.
 enum Form<'a> {
     Record { record: &'a Brep, form: QueryForm<'a> },
-    Held { body: &'a crate::Body, held: solidcraft_kernel_solidcore::held_query::HeldQuery<'a> },
+    Held { body: &'a crate::Body, held: tanit_kernel_solidcore::held_query::HeldQuery<'a> },
 }
 
 impl std::fmt::Debug for Query<'_> {
@@ -100,9 +100,9 @@ impl<'a> Query<'a> {
     /// Face `f`'s loops in stored order, a loop of one vertex included, from the body's topology
     /// (no record made of a body another kernel holds). `None` past the faces.
     #[must_use]
-    pub fn face_loops(&self, f: usize) -> Option<Vec<solidcraft_kernel_api::topology::TopoLoop>> {
+    pub fn face_loops(&self, f: usize) -> Option<Vec<tanit_kernel_api::topology::TopoLoop>> {
         match &self.form {
-            Form::Record { record, .. } => solidcraft_kernel_api::topology::BodyTopology::Record(record).face_loops(f),
+            Form::Record { record, .. } => tanit_kernel_api::topology::BodyTopology::Record(record).face_loops(f),
             Form::Held { body, .. } => body.topology().face_loops(f),
         }
     }
@@ -140,9 +140,7 @@ impl<'a> Query<'a> {
     #[must_use]
     pub fn edge_is_line(&self, e: usize) -> bool {
         match &self.form {
-            Form::Record { record, .. } => {
-                record.edges.get(e).is_some_and(|x| matches!(x.curve, solidcraft_kernel_api::record::brep::Curve::Line { .. }))
-            }
+            Form::Record { record, .. } => record.edges.get(e).is_some_and(|x| matches!(x.curve, tanit_kernel_api::record::brep::Curve::Line { .. })),
             Form::Held { held, .. } => held.edge_is_line(e),
         }
     }
@@ -316,7 +314,7 @@ impl<'a> Query<'a> {
     /// this query's exact B-rep surfaces) for analysis sampling.
     #[must_use]
     #[track_caller]
-    pub fn subdivide_flat_edges(&self, source: &solidcraft_kernel_api::Mesh, max_edge: f64, max_verts: usize) -> Option<solidcraft_kernel_api::Mesh> {
+    pub fn subdivide_flat_edges(&self, source: &tanit_kernel_api::Mesh, max_edge: f64, max_verts: usize) -> Option<tanit_kernel_api::Mesh> {
         kernel().subdivide_flat_edges(source, self.record(), max_edge, max_verts)
     }
 }
@@ -420,7 +418,7 @@ mod tests {
     #[test]
     fn a_held_body_is_queried_by_its_kernel_with_no_record() {
         let drilled = drilled_block();
-        let held = solidcraft_kernel_solidcore::loopback::hold(drilled.clone());
+        let held = tanit_kernel_solidcore::loopback::hold(drilled.clone());
         queried_as_the_record(&held, &drilled);
     }
 
@@ -493,7 +491,7 @@ mod tests {
         for p in points {
             assert_eq!(got.point_near_edges(&sharp, p, 1.0), want.point_near_edges(&sharp, p, 1.0), "{p:?}");
         }
-        assert_eq!(held.held_record_reads(), Some((false, 0)), "{:?}", solidcraft_kernel_solidcore::record_reads().sites);
+        assert_eq!(held.held_record_reads(), Some((false, 0)), "{:?}", tanit_kernel_solidcore::record_reads().sites);
         assert_eq!(got.record(), drilled.record(), "its record, made only when asked for");
     }
 
@@ -504,7 +502,7 @@ mod tests {
     /// mapping the router leaves out, either way, fails.
     #[test]
     fn a_held_body_is_queried_in_its_kernels_own_ids_with_no_record() {
-        use solidcraft_kernel_api::{BackendError, BackendId, Exported, HeldBody, HeldLoop, HeldQueries, HeldShell, HeldTopology};
+        use tanit_kernel_api::{BackendError, BackendId, Exported, HeldBody, HeldLoop, HeldQueries, HeldShell, HeldTopology};
         fn id(index: usize) -> u64 {
             1000 + 7 * index as u64
         }
@@ -525,7 +523,7 @@ mod tests {
                 self
             }
             fn topology(&self) -> Option<Result<HeldTopology, BackendError>> {
-                let mut t = solidcraft_kernel_api::topology::of_record(&self.0);
+                let mut t = tanit_kernel_api::topology::of_record(&self.0);
                 let to = |i: &mut u64| *i = id(usize::try_from(*i).unwrap());
                 for shell in t.regions.iter_mut().flat_map(|r| &mut r.shells) {
                     match shell {
@@ -657,7 +655,7 @@ mod tests {
     /// record.
     #[test]
     fn face_surface_points_of_a_probe_box_are_its_kernels() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let (lo, hi) = ([0.0, 0.0, 0.0], [10.0, 20.0, 30.0]);
         let held = crate::Body::held(std::sync::Arc::new(ProbeBox::new(lo, hi).unwrap()));
         let solid = crate::box_solid(Vec3::from(lo), Vec3::from(hi)).unwrap();

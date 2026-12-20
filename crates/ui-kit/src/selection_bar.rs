@@ -1,6 +1,6 @@
 //! Compact actions for a selection, inside the owning table or list card.
 use egui::{Response, Ui, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub struct SelectionAction<'a> {
     pub label: &'a str,
@@ -83,7 +83,7 @@ impl SelectionBar<'_> {
                                     response
                                 })
                                 .inner;
-                            solidcraft_ui_registry::publish_target(&format!("{}:action:{index}", self.id), response.rect);
+                            tanit_ui_registry::publish_target(&format!("{}:action:{index}", self.id), response.rect);
                             response
                         })
                         .collect();
@@ -91,13 +91,13 @@ impl SelectionBar<'_> {
                     t.secondary_vline(ui.painter(), divider.center().x, divider.y_range(), t.control_border);
                     let (rect, _) = ui.allocate_exact_size(vec2(t.space_24, t.space_24), egui::Sense::hover());
                     let clear = super::icon_button_at(ui, rect, "close", self.clear_label);
-                    solidcraft_ui_registry::publish_target(&format!("{}:clear", self.id), clear.rect);
+                    tanit_ui_registry::publish_target(&format!("{}:clear", self.id), clear.rect);
                     SelectionBarResponse { actions, clear }
                 })
                 .inner
             });
             shown.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Toolbar, ui.is_enabled(), self.label));
-            solidcraft_ui_registry::publish_rect(self.id, shown.response.rect);
+            tanit_ui_registry::publish_rect(self.id, shown.response.rect);
             shown.inner
         })
         .inner

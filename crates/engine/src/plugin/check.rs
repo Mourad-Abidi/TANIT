@@ -5,7 +5,7 @@
 use super::install::{self, InstallError, Unpacked};
 use super::*;
 use crate::schema::plugin::{CheckProblem, CheckResult, Severity};
-use solidcraft_io::safe_zip;
+use tanit_io::safe_zip;
 
 /// Where a checked package came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,7 +36,7 @@ pub fn read(path: &str) -> std::result::Result<(Unpacked, Source), CheckProblem>
             .map_err(|e| error_problem("package", e, "Give the path of the plugin's own .zip, the one with its plugin.json, at most 80 MiB."))?;
         return install::unpack(&zip).map(|u| (u, Source::Zip)).map_err(|e| install_problem(&e));
     }
-    let meta = solidcraft_io::vfs::check(path).and_then(|()| std::fs::metadata(path)).map_err(|e| {
+    let meta = tanit_io::vfs::check(path).and_then(|()| std::fs::metadata(path)).map_err(|e| {
         error_problem("package", format!("could not read {path}: {e}"), "Give the plugin's package folder (the one with plugin.json) or its .zip.")
     })?;
     if !meta.is_dir() {
@@ -71,7 +71,7 @@ fn read_folder(root: &Path) -> std::result::Result<Vec<safe_zip::File>, CheckPro
     let mut seen = 0usize;
     let mut pending = vec![(root.to_path_buf(), String::new())];
     while let Some((dir, prefix)) = pending.pop() {
-        solidcraft_io::vfs::check(&dir.to_string_lossy()).map_err(|e| unreadable(&dir, &e))?;
+        tanit_io::vfs::check(&dir.to_string_lossy()).map_err(|e| unreadable(&dir, &e))?;
         // Counted while listing, so one huge folder is not listed in full before the limit
         // applies; an entry the listing cannot read is an error, not a file left out.
         let mut entries = Vec::new();
@@ -113,7 +113,7 @@ fn read_folder(root: &Path) -> std::result::Result<Vec<safe_zip::File>, CheckPro
             }
             let path = entry.path();
             let max = usize::try_from(limits.max_entry_bytes).unwrap_or(usize::MAX);
-            let bytes = solidcraft_io::vfs::read(&path.to_string_lossy(), max)
+            let bytes = tanit_io::vfs::read(&path.to_string_lossy(), max)
                 .map_err(|e| too_big(format!("{relative} could not be read within {} MiB: {e}", limits.max_entry_bytes >> 20)))?;
             total += bytes.len() as u64;
             if total > limits.max_total_bytes {
@@ -318,7 +318,7 @@ fn image_problems(
     named.extend(panel_icons.iter().map(|(_, icon)| icon.clone()));
     named.sort();
     named.dedup();
-    let palette = solidcraft_color::ICON_PALETTE.parse::<toml_edit::DocumentMut>();
+    let palette = tanit_color::ICON_PALETTE.parse::<toml_edit::DocumentMut>();
     let check = |rel: &str| -> std::result::Result<(), String> {
         if !images::valid_path(rel) {
             return Err("not a relative .svg path inside the package".into());
@@ -337,7 +337,7 @@ fn image_problems(
             .ok_or("the icon palette has a role without a source colour")?
             .into_iter()
             .unzip();
-        solidcraft_icon_svg::parse(src, &names, &hexes).map(|_| ())
+        tanit_icon_svg::parse(src, &names, &hexes).map(|_| ())
     };
     let mut problems = Vec::new();
     for (index, group) in groups.iter().enumerate() {

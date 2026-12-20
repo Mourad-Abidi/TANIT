@@ -10,13 +10,13 @@
 //!
 //! Coordinates are finite within ±1e9; a call takes 2..=[`MAX_ITEMS`] items. Distances are
 //! compared to the kernel's zone tolerance for a model of the pattern's size
-//! ([`solidcraft_kernel::affine::zone_tolerance_for_size`]).
+//! ([`tanit_kernel::affine::zone_tolerance_for_size`]).
 
 use cad_geom::det::DetMath;
 use std::f64::consts::TAU;
 
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use crate::{Refused, Result};
 
@@ -80,7 +80,7 @@ pub struct Spacing {
 /// far a centre may sit off the pattern's line or circle and still be on it: the kernel's zone
 /// tolerance for a model of that size, as [`spacing`] takes it. It never falls as `size` grows.
 pub fn tolerance(size: f64) -> f64 {
-    solidcraft_kernel::affine::zone_tolerance_for_size(size)
+    tanit_kernel::affine::zone_tolerance_for_size(size)
 }
 
 fn refused(reason: &'static str) -> Refused {
@@ -166,7 +166,7 @@ pub fn spacing(items: &[([f64; 3], [f64; 3])]) -> Result<Spacing> {
     let mut axes = Vec::new();
     for (_, a) in items {
         // Any length but zero has a direction, however short.
-        let unit = solidcraft_kernel::affine::directed_unit(*a).ok_or_else(|| refused("an axis has no direction"))?;
+        let unit = tanit_kernel::affine::directed_unit(*a).ok_or_else(|| refused("an axis has no direction"))?;
         axes.push(Vec3::from(unit));
     }
     let (Some(normal), Some((origin, _))) = (axes.first().copied(), items.first()) else {

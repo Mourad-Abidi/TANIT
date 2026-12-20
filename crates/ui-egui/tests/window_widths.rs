@@ -2,9 +2,9 @@
 //! through the control channel (the toolbar's way) and measured as drawn.
 
 use serde_json::json;
-use solidcraft_ui_egui::frame::{DIALOG_MAX_W, DIALOG_MIN_W};
+use tanit_ui_egui::frame::{DIALOG_MAX_W, DIALOG_MIN_W};
 
-use solidcraft_ui_egui::scenario::Harness;
+use tanit_ui_egui::scenario::Harness;
 
 /// Widths of the windows on screen (their areas in the middle layer).
 fn window_widths(h: &Harness) -> Vec<(egui::Id, f32)> {
@@ -21,24 +21,19 @@ fn window_widths(h: &Harness) -> Vec<(egui::Id, f32)> {
 fn kit_table_limit(h: &Harness, id: egui::Id) -> Option<f32> {
     // The accepted Preferences board has a page list and one control/preview pair at 880 pt.
     if id == egui::Id::unique("sc_prefs") {
-        return Some(solidcraft_theme::Tokens::get().form_card_width * 10.0 / 3.0);
+        return Some(tanit_theme::Tokens::get().form_card_width * 10.0 / 3.0);
     }
     if id == egui::Id::unique("sc_params_dialog") {
-        use solidcraft_ui_egui::ui_kit::{PageSwitch, icon_label_width};
-        let t = solidcraft_theme::Tokens::get();
+        use tanit_ui_egui::ui_kit::{PageSwitch, icon_label_width};
+        let t = tanit_theme::Tokens::get();
         let ui = egui::Ui::new(h.ctx.clone(), egui::Id::unique("parameter_width_probe"), egui::UiBuilder::new().max_rect(h.ctx.content_rect()));
-        let labels = [solidcraft_ui_egui::tr!("parameters.redesign.named"), solidcraft_ui_egui::tr!("parameters.redesign.dimensions")];
-        let counts = ["params:named:count", "params:dimensions:count"].map(|key| solidcraft_ui_egui::scenario::count_of(key).unwrap() as usize);
+        let labels = [tanit_ui_egui::tr!("parameters.redesign.named"), tanit_ui_egui::tr!("parameters.redesign.dimensions")];
+        let counts = ["params:named:count", "params:dimensions:count"].map(|key| tanit_ui_egui::scenario::count_of(key).unwrap() as usize);
         let navigation = PageSwitch::new("parameter_width_probe", &labels).counts(&counts).width(&ui);
         let transfers: f32 = ["parameters.redesign.import", "parameters.redesign.export_csv", "parameters.redesign.export_json"]
             .into_iter()
             .map(|key| {
-                icon_label_width(
-                    &ui,
-                    solidcraft_ui_text::tr_by_id(key),
-                    Some(if key.ends_with("import") { "import_tray" } else { "export_tray" }),
-                    false,
-                )
+                icon_label_width(&ui, tanit_ui_text::tr_by_id(key), Some(if key.ends_with("import") { "import_tray" } else { "export_tray" }), false)
             })
             .sum();
         // Named/Dimensions adds counted navigation to the labelled transfer actions, overflow
@@ -57,7 +52,7 @@ fn kit_table_limit(h: &Harness, id: egui::Id) -> Option<f32> {
         egui::Id::unique(("sc_dialog", "EDIT MOTION STUDY")),
     ]
     .contains(&id)
-    .then(|| solidcraft_theme::Tokens::get().form_card_width * 3.0)
+    .then(|| tanit_theme::Tokens::get().form_card_width * 3.0)
 }
 
 fn assert_parameter_header_fits(h: &Harness) {
@@ -73,7 +68,7 @@ fn assert_parameter_header_fits(h: &Harness) {
         "params:export_json",
         "dialog:Filter",
     ] {
-        let control = solidcraft_ui_egui::scenario::rect_of(key).unwrap();
+        let control = tanit_ui_egui::scenario::rect_of(key).unwrap();
         assert!(card.contains_rect(control), "{key} is clipped: {control:?} in {card:?}");
         assert!(control.left() >= previous_right, "{key} overlaps the preceding header control");
         previous_right = control.right();
@@ -115,7 +110,7 @@ fn render_strip_is_excluded_while_real_windows_are_still_measured() {
     assert!(windows.iter().any(|(id, _)| *id == egui::Id::unique("sc_about")), "real window remains measured with Shots hidden: {windows:?}");
     assert_eq!(h.call("ui.start", json!({"command":"file.export_view_dxf"}))["ok"], true);
     h.frames(6);
-    let dialog = solidcraft_ui_egui::scenario::rect_of("dialog:outer").expect("DXF dialog has an outer rectangle");
+    let dialog = tanit_ui_egui::scenario::rect_of("dialog:outer").expect("DXF dialog has an outer rectangle");
     assert!(dialog.width() >= DIALOG_MIN_W - 4.0, "actual DXF dialog remains at least the dialog minimum: {dialog:?}");
 }
 
@@ -125,7 +120,7 @@ fn command_dialogs_shrink_to_their_content_within_limits() {
     let mut bad = Vec::new();
     // The frame border and shadow add a little to the content limits.
     let slack = 4.0;
-    for spec in solidcraft_engine::command_specs() {
+    for spec in tanit_engine::command_specs() {
         h.call("ui.start", json!({"command": spec.id}));
         h.frames(4);
         for (layer, w) in window_widths(&h) {
@@ -133,7 +128,7 @@ fn command_dialogs_shrink_to_their_content_within_limits() {
             let limit = kit_table_limit(&h, layer).unwrap_or(if h.app.dialog.is_some() {
                 DIALOG_MAX_W
             } else {
-                solidcraft_theme::Tokens::get().form_card_width * 3.0
+                tanit_theme::Tokens::get().form_card_width * 3.0
             });
             if w > limit + slack {
                 bad.push(format!("{} ({layer:?}): {w} px", spec.id));
@@ -143,7 +138,7 @@ fn command_dialogs_shrink_to_their_content_within_limits() {
             }
         }
         // The docked dialog shrinks to its content: most dialogs stay well under the maximum.
-        if let Some(rect) = solidcraft_ui_egui::scenario::rect_of("dialog:outer").filter(|_| h.app.dialog.is_some()) {
+        if let Some(rect) = tanit_ui_egui::scenario::rect_of("dialog:outer").filter(|_| h.app.dialog.is_some()) {
             let w = rect.width();
             if w < DIALOG_MIN_W - slack {
                 bad.push(format!("{}: active dialog {w} px is narrower than {DIALOG_MIN_W}", spec.id));
@@ -190,14 +185,14 @@ fn floating_windows_stay_within_limits() {
     h.app.keymap.open = true;
     h.app.help.about = true;
     h.app.ui.palette_open = true;
-    solidcraft_ui_egui::params_dialog::open(&mut h.app);
-    solidcraft_ui_egui::design_properties::open(&mut h.app);
+    tanit_ui_egui::params_dialog::open(&mut h.app);
+    tanit_ui_egui::design_properties::open(&mut h.app);
     h.frames(6);
     let ws = window_widths(&h);
     // Keyboard Shortcuts is a page of Preferences (one window, #36).
     assert!(ws.len() >= 3, "windows on screen: {ws:?}");
     for (layer, w) in ws {
-        let limit = kit_table_limit(&h, layer).unwrap_or(solidcraft_theme::Tokens::get().form_card_width * 3.0);
+        let limit = kit_table_limit(&h, layer).unwrap_or(tanit_theme::Tokens::get().form_card_width * 3.0);
         assert!(w <= limit + 4.0, "{layer:?} is {w} px wide");
         if layer == egui::Id::unique("sc_params_dialog") {
             assert_parameter_header_fits(&h);

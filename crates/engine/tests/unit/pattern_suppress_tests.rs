@@ -3,8 +3,8 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::Session;
 
@@ -16,7 +16,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 }
 
 fn volume(s: &Session, body: &str) -> f64 {
-    s.model.state().body(body).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0)
+    s.model.state().body(body).map(|b| tanit_kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0)
 }
 
 #[test]
@@ -50,11 +50,10 @@ fn enclosure_datums_follow_wall_height_and_board_depth_with_material_proofs() {
     assert!(s.model.results.iter().all(|result| result.error.is_none()));
     for (name, z) in [("PCB standoff", 2.5), ("Lid boss", 2.5), ("Lid lip", 30.), ("Lid screw", 34.)] {
         let feature =
-            s.doc.features.iter().find(|feature| feature.name == name && matches!(feature.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap();
+            s.doc.features.iter().find(|feature| feature.name == name && matches!(feature.kind, tanit_doc::FeatureKind::Sketch { .. })).unwrap();
         assert!((s.model.state().sketch(feature.id).unwrap().plane.origin.z - z).abs() < 1e-6);
     }
-    let usb =
-        s.doc.features.iter().find(|feature| feature.name == "USB" && matches!(feature.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap();
+    let usb = s.doc.features.iter().find(|feature| feature.name == "USB" && matches!(feature.kind, tanit_doc::FeatureKind::Sketch { .. })).unwrap();
     assert!((s.model.state().sketch(usb.id).unwrap().plane.origin.y + 35.5).abs() < 1e-6);
     let assert_material = |session: &Session| {
         let state = session.world_state().unwrap();
@@ -76,7 +75,7 @@ fn enclosure_datums_follow_wall_height_and_board_depth_with_material_proofs() {
                         .doc
                         .features
                         .iter()
-                        .find(|feature| feature.name == "Lid lip" && matches!(feature.kind, solidcraft_doc::FeatureKind::Sketch { .. }))
+                        .find(|feature| feature.name == "Lid lip" && matches!(feature.kind, tanit_doc::FeatureKind::Sketch { .. }))
                         .unwrap()
                         .id
                 )
@@ -90,7 +89,7 @@ fn enclosure_datums_follow_wall_height_and_board_depth_with_material_proofs() {
         assert!(lid.contains(cad_values::Vec3::new(-31.5, -28.5, 32.)));
     };
     assert_material(&s);
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.results.iter().all(|result| result.error.is_none()));
     assert_material(&reopened);
 }
@@ -98,8 +97,8 @@ fn enclosure_datums_follow_wall_height_and_board_depth_with_material_proofs() {
 #[test]
 fn enclosure_arc_extinction_keeps_a_real_sharp_inner_lip_after_resize_and_reopen() {
     use cad_values::{Vec2, Vec3};
-    use solidcraft_doc::FeatureKind;
-    use solidcraft_sketch::CurveKind;
+    use tanit_doc::FeatureKind;
+    use tanit_sketch::CurveKind;
 
     let mut s = crate::session();
     let script: Value =
@@ -145,12 +144,12 @@ fn enclosure_arc_extinction_keeps_a_real_sharp_inner_lip_after_resize_and_reopen
             }
         }
         assert_eq!(corners.len(), 4);
-        let regions = solidcraft_doc::select_profiles(solved, profiles).unwrap();
+        let regions = tanit_doc::select_profiles(solved, profiles).unwrap();
         assert_eq!(regions.len(), 1);
         assert!((regions[0].area() - 332.570619298295).abs() < 1e-7, "area {}", regions[0].area());
-        let ring = solidcraft_kernel::extrude(&solved.plane, &regions, 0., 2.).unwrap();
+        let ring = tanit_kernel::extrude(&solved.plane, &regions, 0., 2.).unwrap();
         assert_eq!(ring.len(), 1);
-        let precise_ring = ring[0].mesh(&solidcraft_kernel::MeshTolerance::chord(1e-6)).unwrap();
+        let precise_ring = ring[0].mesh(&tanit_kernel::MeshTolerance::chord(1e-6)).unwrap();
         let bounds = precise_ring.bounds();
         for (actual, expected) in
             [(bounds.min.x, -37.8), (bounds.max.x, 37.8), (bounds.min.y, -32.8), (bounds.max.y, 32.8), (bounds.min.z, 28.), (bounds.max.z, 30.)]
@@ -184,7 +183,7 @@ fn enclosure_arc_extinction_keeps_a_real_sharp_inner_lip_after_resize_and_reopen
             (measured - analytic_volume).abs() <= discretization_bound,
             "ring mesh volume {measured}, analytic {analytic_volume}, bound {discretization_bound}"
         );
-        let lid = state.body("Lid").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap();
+        let lid = state.body("Lid").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-4)).unwrap();
         for (point, material) in [
             (Vec3::new(0., 32.2, 29.), true),
             (Vec3::new(0., 32.9, 29.), false),
@@ -205,7 +204,7 @@ fn enclosure_arc_extinction_keeps_a_real_sharp_inner_lip_after_resize_and_reopen
     };
     check(&s);
     let saved = s.doc.to_json();
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     check(&reopened);
     assert_eq!(reopened.doc.to_json(), saved);
 }

@@ -1,21 +1,21 @@
-//! The router's control nets ([`solidcraft_kernel_api::ControlNets`]), as
-//! `solidcraft_kernel::nets`: the control net of the B-spline surface a face lies on, for a client
+//! The router's control nets ([`tanit_kernel_api::ControlNets`]), as
+//! `tanit_kernel::nets`: the control net of the B-spline surface a face lies on, for a client
 //! to show, the findings on it for a client's hints, and the edits of nets that keep a body's
 //! topology (a face refitted within a certified bound). The stub build reads no face, so it
 //! refuses them all as a body with no exact faces ([`NetRefused::NoRecord`]).
 
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::ControlNets;
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::ControlNets;
+use tanit_kernel_api::OpKind;
 
-pub use solidcraft_kernel_api::nets::{
+pub use tanit_kernel_api::nets::{
     Continuity, CreaseRun, EdgeEdit, EdgeEdited, EditLimits, FaceEdit, FaceEdited, FaceNet, GapLaw, GapOutlier, GapTrend, KnotCheck, KnotSkip,
     MAX_NET_POINTS, NearPair, NetCheck, NetDirection, NetEdit, NetEditRefused, NetEdited, NetRefused, NetShape, RemovedKnot, RunGap,
 };
 
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The control net of the B-spline surface face `face` of `body` lies on (its index in the body's
 /// record), at most `max_points` points ([`MAX_NET_POINTS`] for a client to draw).

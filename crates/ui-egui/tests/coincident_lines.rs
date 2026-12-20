@@ -3,9 +3,9 @@
 use crate::support;
 
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::{ConstraintKind, WireConstraintKind};
-use solidcraft_ui_egui::scenario::Harness;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::sketch::{ConstraintKind, WireConstraintKind};
+use tanit_ui_egui::scenario::Harness;
 
 fn setup() -> Harness {
     support::sketch_lines(&[[[10, 10], [30, 10]], [[35, 15], [35, 40]]], Some(false))

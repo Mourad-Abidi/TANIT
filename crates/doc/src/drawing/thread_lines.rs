@@ -16,17 +16,17 @@
 //!   where the view drew no crest, it draws nothing.
 //!
 //! Lines are in the view's plane coordinates ([`Plane::to_local`]), as a view's other lines, for
-//! [`ViewFrame::seg_to_paper`](solidcraft_geom::drawing_view::ViewFrame::seg_to_paper). A view's
+//! [`ViewFrame::seg_to_paper`](tanit_geom::drawing_view::ViewFrame::seg_to_paper). A view's
 //! paper map turns nothing, so an angle in the plane is the same angle on paper.
 
 use std::f64::consts::{PI, TAU};
 
 use cad_values::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::UnitVec3;
-use solidcraft_geom::drawing_view::ViewFrame;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::validate_plane;
-use solidcraft_kernel::hlr::Visibility;
+use tanit_geom::UnitVec3;
+use tanit_geom::drawing_view::ViewFrame;
+use tanit_geom::prelude::*;
+use tanit_geom::section::validate_plane;
+use tanit_kernel::hlr::Visibility;
 
 use crate::ThreadInfo;
 

@@ -8,7 +8,7 @@
 use cad_geom::det::DetMath;
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::blend::{Faces, too_large, unsupported};
 use crate::body::Body;
@@ -50,17 +50,17 @@ fn edge_frame(rec: &Faces, e: usize) -> Result<EdgeFrame> {
 
 /// Fillet one straight edge with radius `r0` at its end nearest `start` and `r1` at the other.
 pub fn fillet_variable(body: &Body, edge_at: Vec3, start: Vec3, r0: f64, r1: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_variable");
+    let _span = tanit_profile::span("kernel", "fillet_variable");
     fillet_variable_points(body, edge_at, start, &[(0.0, r0), (1.0, r1)], false)
 }
 
-pub use solidcraft_kernel_api::op_values::RadiusSpline;
+pub use tanit_kernel_api::op_values::RadiusSpline;
 
 /// Fillet one straight edge with a radius that varies along it: (position, radius) points with
 /// positions 0 (the end nearest `start`) to 1 (the other end) and any between, the radius
 /// straight between them or `smooth`. One end's radius may be zero.
 pub fn fillet_variable_points(body: &Body, edge_at: Vec3, start: Vec3, points: &[(f64, f64)], smooth: bool) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_variable_points");
+    let _span = tanit_profile::span("kernel", "fillet_variable_points");
     fillet_variable_spline(body, edge_at, start, &RadiusSpline::of_points(points, smooth)?)
 }
 
@@ -68,7 +68,7 @@ pub fn fillet_variable_points(body: &Body, edge_at: Vec3, start: Vec3, points: &
 /// `start`. One end's radius may be zero. A law whose round would leave the faces beside the
 /// edge is SMLib's refusal ([`KernelError::TooLarge`]).
 pub fn fillet_variable_spline(body: &Body, edge_at: Vec3, start: Vec3, spline: &RadiusSpline) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_variable_spline");
+    let _span = tanit_profile::span("kernel", "fillet_variable_spline");
     let checked = || crate::checks::fillet_variable(edge_at, start, spline);
     body.require_brep("fillet")?;
     checked()?;
@@ -81,7 +81,7 @@ pub fn fillet_variable_spline(body: &Body, edge_at: Vec3, start: Vec3, spline: &
 /// agrees where two edges meet. One end's radius may be zero. A closed chain, or edges that do
 /// not join end to end, are not supported, and a round SMLib's check refuses is refused.
 pub fn fillet_variable_spline_chain(body: &Body, edges: &[Vec3], start: Vec3, spline: &RadiusSpline) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_variable_spline_chain");
+    let _span = tanit_profile::span("kernel", "fillet_variable_spline_chain");
     let checked = || crate::checks::fillet_variable_chain(edges, start, spline);
     body.require_brep("fillet")?;
     checked()?;
@@ -272,7 +272,7 @@ const TAPER_SHARE: f64 = 0.9;
 /// Spans of the cubic radius spline a taper builds.
 const TAPER_SPANS: usize = 8;
 
-pub use solidcraft_kernel_api::op_values::Taper;
+pub use tanit_kernel_api::op_values::Taper;
 
 /// The radius spline that tapers `radius` on the straight edge at `edge_at` to the room along
 /// it: `radius` where that fits, following the room down where it doesn't, to zero at an end
@@ -319,7 +319,7 @@ pub fn taper(body: &Body, edge_at: Vec3, radius: f64) -> Result<Taper> {
 /// on alone gets a [`taper`], and the rest the constant radius. The result and the taper of each
 /// edge (in `edges`' order; None where the radius is constant).
 pub fn fillet_tapered(body: &Body, edges: &[Vec3], radius: f64) -> Result<(Body, Vec<Option<Taper>>)> {
-    let _span = solidcraft_profile::span("kernel", "fillet_tapered");
+    let _span = tanit_profile::span("kernel", "fillet_tapered");
     let why = match crate::fillet(body, edges, radius) {
         Err(KernelError::TooLarge(why)) => why,
         other => return other.map(|b| (b, vec![None; edges.len()])),
@@ -356,7 +356,7 @@ pub fn fillet_tapered(body: &Body, edges: &[Vec3], radius: f64) -> Result<(Body,
 /// angle along the edge. The chord round of a single concave edge whose contact line runs off
 /// the flat face it rolls on is built by carrying that face on ([`crate::blend::or_carried_on`]).
 pub fn fillet_chord(body: &Body, edges: &[Vec3], chord: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_chord");
+    let _span = tanit_profile::span("kernel", "fillet_chord");
     let checked = || crate::checks::fillet_chord(edges, chord);
     body.require_brep("fillet")?;
     checked()?;

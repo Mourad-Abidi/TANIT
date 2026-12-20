@@ -1,5 +1,5 @@
-use solidcraft_kernel as k;
-use solidcraft_kernel::api::Vec3;
+use tanit_kernel as k;
+use tanit_kernel::api::Vec3;
 fn main() {
     let out = std::env::args().nth(1).unwrap();
     std::fs::create_dir_all(&out).unwrap();

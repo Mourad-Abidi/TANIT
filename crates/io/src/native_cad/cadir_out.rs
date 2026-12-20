@@ -1,4 +1,4 @@
-//! A design as the model `crates/cadmpeg` writes ([`solidcraft_cadmpeg::ExportModel`]): what needs
+//! A design as the model `crates/cadmpeg` writes ([`tanit_cadmpeg::ExportModel`]): what needs
 //! the design, its evaluated model and io's own meshing and mass measurement is resolved here into
 //! plain values; the boundary crate builds cadmpeg's neutral model from them.
 //!
@@ -11,8 +11,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use solidcraft_cadmpeg::{BodyMass, Component, ExportBody, ExportModel, ExportNeeds, ExportPlacement, Meshes, Part, ShownBody, Structure};
-use solidcraft_doc::{Document, ModelBody, ModelState};
+use tanit_cadmpeg::{BodyMass, Component, ExportBody, ExportModel, ExportNeeds, ExportPlacement, Meshes, Part, ShownBody, Structure};
+use tanit_doc::{Document, ModelBody, ModelState};
 
 use super::CadmpegOptions;
 use crate::MeshQuality;
@@ -33,14 +33,14 @@ pub(super) fn export_model(
 ) -> ExportModel {
     let whole = bodies.is_empty();
     let has_structure = whole && !doc.occurrences.is_empty();
-    let unplaced = doc.occurrences.iter().find(|o| !solidcraft_doc::is_placement(&o.transform)).map(|o| o.name.clone());
+    let unplaced = doc.occurrences.iter().find(|o| !tanit_doc::is_placement(&o.transform)).map(|o| o.name.clone());
     let assembly = has_structure && needs.products && unplaced.is_none();
     let physics = needs.products && options.physics && CadmpegOptions::physics_fits(doc, bodies);
     let shown = if assembly {
         Ok(Vec::new())
     } else {
         crate::selected(world, bodies).map_err(|e| e.to_string()).and_then(|sel| {
-            solidcraft_kernel::map_on_threads(&sel, crate::EXPORT_THREADS, |&b| ShownBody {
+            tanit_kernel::map_on_threads(&sel, crate::EXPORT_THREADS, |&b| ShownBody {
                 body: export_body(doc, b, Some(&b.body), None, quality, needs),
                 hidden: options.hidden.bodies.contains(&b.name),
             })
@@ -67,18 +67,16 @@ pub(super) fn export_model(
 fn export_body(
     doc: &Document,
     b: &ModelBody,
-    geometry: Option<&solidcraft_kernel::Body>,
-    offset: Option<solidcraft_doc::Mat>,
+    geometry: Option<&tanit_kernel::Body>,
+    offset: Option<tanit_doc::Mat>,
     quality: MeshQuality,
     needs: ExportNeeds,
 ) -> ExportBody {
     ExportBody {
         name: b.name.clone(),
         definition: b.definition_name().to_string(),
-        is_mesh: geometry.is_some_and(solidcraft_kernel::Body::is_mesh),
-        record: geometry
-            .ok_or_else(|| "it has no geometry".to_string())
-            .and_then(|g| solidcraft_kernel::shared_brep_record(g).map_err(|e| e.to_string())),
+        is_mesh: geometry.is_some_and(tanit_kernel::Body::is_mesh),
+        record: geometry.ok_or_else(|| "it has no geometry".to_string()).and_then(|g| tanit_kernel::shared_brep_record(g).map_err(|e| e.to_string())),
         mesh: geometry.filter(|g| needs.meshes == Meshes::Every || g.is_mesh()).map(|g| mesh_of(g, quality)),
         offset,
         source_transform: *b.source_transform,
@@ -112,11 +110,11 @@ fn structure(
         }
     }
     let parts: Vec<Part> = if assembly {
-        let world_names = solidcraft_doc::WorldNames::new(doc, model);
+        let world_names = tanit_doc::WorldNames::new(doc, model);
         let owners = doc.model_body_components(model);
         let tasks: Vec<(&ModelBody, u64)> = model.bodies.iter().zip(owners).collect();
         let ctx = PartExportCtx { doc, model, world_names: &world_names, shown: &shown, hidden, quality, needs, physics };
-        solidcraft_kernel::map_on_threads(&tasks, crate::EXPORT_THREADS, |&(b, component)| ctx.build_part(b, component))
+        tanit_kernel::map_on_threads(&tasks, crate::EXPORT_THREADS, |&(b, component)| ctx.build_part(b, component))
             .into_iter()
             .zip(&tasks)
             .map(|(part, &(b, component))| part.unwrap_or_else(|| ctx.failed_part(b, component)))
@@ -151,7 +149,7 @@ fn structure(
 struct PartExportCtx<'a> {
     doc: &'a Document,
     model: &'a ModelState,
-    world_names: &'a solidcraft_doc::WorldNames<'a>,
+    world_names: &'a tanit_doc::WorldNames<'a>,
     shown: &'a HashMap<u64, Vec<Vec<u64>>>,
     hidden: &'a super::Hidden,
     quality: MeshQuality,
@@ -161,7 +159,7 @@ struct PartExportCtx<'a> {
 
 impl PartExportCtx<'_> {
     /// Resolve `b`'s hidden-placement count and component-frame offset.
-    fn context(&self, b: &ModelBody, component: u64) -> (usize, Option<solidcraft_doc::Mat>) {
+    fn context(&self, b: &ModelBody, component: u64) -> (usize, Option<tanit_doc::Mat>) {
         let paths = self.shown.get(&component).map(Vec::as_slice).unwrap_or_default();
         let hidden_in = paths.iter().filter(|p| self.hidden.bodies.contains(&self.world_names.name(&b.name, component, p))).count();
         let offset = self.doc.model_body_offset(b).copied();
@@ -199,15 +197,15 @@ impl PartExportCtx<'_> {
 }
 
 /// Take `b` into its component's frame when `offset` is non-identity; `Ok(None)` when already there.
-fn framed_geometry(b: &ModelBody, offset: Option<&solidcraft_doc::Mat>) -> solidcraft_kernel::Result<Option<solidcraft_kernel::Body>> {
+fn framed_geometry(b: &ModelBody, offset: Option<&tanit_doc::Mat>) -> tanit_kernel::Result<Option<tanit_kernel::Body>> {
     match offset {
-        Some(offset) if !solidcraft_doc::is_identity(offset) => solidcraft_kernel::transform_matrix(&b.body, *offset).map(Some),
+        Some(offset) if !tanit_doc::is_identity(offset) => tanit_kernel::transform_matrix(&b.body, *offset).map(Some),
         _ => Ok(None),
     }
 }
 
 /// `geometry`'s display mesh at `quality`.
-fn mesh_of(geometry: &solidcraft_kernel::Body, quality: MeshQuality) -> Result<solidcraft_geom::Mesh, String> {
+fn mesh_of(geometry: &tanit_kernel::Body, quality: MeshQuality) -> Result<tanit_geom::Mesh, String> {
     crate::display_mesh_at(geometry, quality).map_err(|e| e.to_string())
 }
 
@@ -227,7 +225,7 @@ pub(super) fn add_meshes(
         let Some(structure) = model.structure.as_mut() else { return };
         let tasks: Vec<(usize, &ModelBody)> =
             wanted.iter().copied().filter_map(|k| model_state.bodies.get(k).filter(|_| k < structure.parts.len()).map(|b| (k, b))).collect();
-        let meshes = solidcraft_kernel::map_on_threads(&tasks, crate::EXPORT_THREADS, |&(_, b)| {
+        let meshes = tanit_kernel::map_on_threads(&tasks, crate::EXPORT_THREADS, |&(_, b)| {
             let framed = framed_geometry(b, doc.model_body_offset(b)).ok().flatten();
             mesh_of(framed.as_ref().unwrap_or(&b.body), quality)
         });
@@ -239,7 +237,7 @@ pub(super) fn add_meshes(
     } else if let (Ok(sel), Ok(shown)) = (crate::selected(world, bodies), model.shown.as_mut()) {
         let tasks: Vec<(usize, &ModelBody)> =
             wanted.iter().copied().filter_map(|k| sel.get(k).copied().filter(|_| k < shown.len()).map(|b| (k, b))).collect();
-        let meshes = solidcraft_kernel::map_on_threads(&tasks, crate::EXPORT_THREADS, |&(_, b)| mesh_of(&b.body, quality));
+        let meshes = tanit_kernel::map_on_threads(&tasks, crate::EXPORT_THREADS, |&(_, b)| mesh_of(&b.body, quality));
         for ((k, _), mesh) in tasks.into_iter().zip(meshes) {
             if let Some(s) = shown.get_mut(k) {
                 s.body.mesh = Some(mesh.unwrap_or_else(|| Err("CADIR mesh worker failed".to_string())));
@@ -251,9 +249,9 @@ pub(super) fn add_meshes(
 #[cfg(test)]
 mod tests {
     use cad_values::Vec3;
-    use solidcraft_cadmpeg::{ExportNeeds, Meshes};
-    use solidcraft_doc::appearance::Look;
-    use solidcraft_doc::{Document, FeatureKind, Model, Operation, point_expr};
+    use tanit_cadmpeg::{ExportNeeds, Meshes};
+    use tanit_doc::appearance::Look;
+    use tanit_doc::{Document, FeatureKind, Model, Operation, point_expr};
 
     use super::*;
 
@@ -275,7 +273,7 @@ mod tests {
         doc.feature_mut(id).unwrap().component = component;
     }
 
-    fn assembly_fixture() -> (Document, Model, u64, u64, u64, solidcraft_doc::Mat) {
+    fn assembly_fixture() -> (Document, Model, u64, u64, u64, tanit_doc::Mat) {
         let mut doc = Document::new("MultiPart");
         let frame = doc.add_component(Some("Frame"), 0).unwrap();
         let arm = doc.add_component(Some("Arm"), frame).unwrap();
@@ -284,12 +282,12 @@ mod tests {
         add_box(&mut doc, Vec3::new(5.0, 0.0, 0.0), arm);
         add_box(&mut doc, Vec3::ZERO, cap);
         doc.occurrences.iter_mut().find(|o| o.component == arm).unwrap().transform =
-            solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
-        doc.add_occurrence(arm, frame, solidcraft_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
+            tanit_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
+        doc.add_occurrence(arm, frame, tanit_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
         let mut model = Model::new();
         model.evaluate(&doc);
         let cap_name = model.state().bodies[2].name.clone();
-        let cap_offset = solidcraft_doc::rigid(Vec3::new(200.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
+        let cap_offset = tanit_doc::rigid(Vec3::new(200.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
         doc.body_offsets.insert(cap_name, cap_offset);
         (doc, model, frame, arm, cap, cap_offset)
     }
@@ -307,7 +305,7 @@ mod tests {
         for (i, name) in names.iter().enumerate() {
             doc.appearances.bodies.insert(name.clone(), Look::custom([10 * (i as u8 + 1), 20, 30], 1.0));
         }
-        let world = solidcraft_doc::world_state(&doc, &st).unwrap();
+        let world = tanit_doc::world_state(&doc, &st).unwrap();
         let options = CadmpegOptions {
             hidden: super::super::Hidden { bodies: [names[1].clone(), names[3].clone()].into(), placements: Vec::new() },
             ..Default::default()
@@ -355,8 +353,8 @@ mod tests {
     fn structure_parallel_export_preserves_order_offsets_hidden_and_physics() {
         let (doc, model, frame, arm, cap, cap_offset) = assembly_fixture();
         let st = model.state();
-        let world = solidcraft_doc::world_state(&doc, &st).unwrap();
-        let names = solidcraft_doc::WorldNames::new(&doc, &st);
+        let world = tanit_doc::world_state(&doc, &st).unwrap();
+        let names = tanit_doc::WorldNames::new(&doc, &st);
         let arm_paths: Vec<Vec<u64>> = doc.placements().into_iter().filter(|(c, _, _)| *c == arm).map(|(_, p, _)| p).collect();
         assert_eq!(arm_paths.len(), 2);
         let hidden_arm = names.name(&st.bodies[1].name, arm, &arm_paths[0]);
@@ -394,8 +392,8 @@ mod tests {
     fn structure_parallel_export_isolates_frame_error_per_part() {
         let (mut doc, model, _, _, _, _) = assembly_fixture();
         let st = model.state();
-        let world = solidcraft_doc::world_state(&doc, &st).unwrap();
-        let mut bad_offset = solidcraft_doc::IDENTITY;
+        let world = tanit_doc::world_state(&doc, &st).unwrap();
+        let mut bad_offset = tanit_doc::IDENTITY;
         bad_offset[0][3] = f64::NAN;
         doc.body_offsets.insert(st.bodies[1].name.clone(), bad_offset);
         let exported = export_model(
@@ -418,7 +416,7 @@ mod tests {
     fn add_meshes_populates_requested_indices_for_parts_and_shown() {
         let (doc, model, _, _, _, _) = assembly_fixture();
         let st = model.state();
-        let world = solidcraft_doc::world_state(&doc, &st).unwrap();
+        let world = tanit_doc::world_state(&doc, &st).unwrap();
         let mut model_parts = export_model(
             &doc,
             &st,

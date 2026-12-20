@@ -14,7 +14,7 @@ use egui::vec2;
 
 pub use crate::Icon;
 use crate::{FileView, RecoveryMessage};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// Text the host gives: borrowed when it has it, owned when it formatted it this frame.
 pub type Label<'a> = Cow<'a, str>;
@@ -334,7 +334,7 @@ pub fn show<A>(ui: &mut egui::Ui, page: Page<'_, A>) -> Option<A> {
     FileView::page(ui, |ui| {
         ui.add_enabled_ui(interactive, |ui| {
             let full = ui.available_rect_before_wrap();
-            solidcraft_ui_registry::publish_rect(&format!("{id}:page"), full);
+            tanit_ui_registry::publish_rect(&format!("{id}:page"), full);
             let narrow = full.width() < t.file_nav_width + FileView::tile_min_width() + t.file_content_inset_x * 2.0;
             let navigation_id = format!("{id}_navigation");
             if landing {
@@ -416,8 +416,8 @@ fn navigation<A>(ui: &mut egui::Ui, id: &str, back: Option<Back<'_, A>>, rail: V
 }
 
 fn publish(id: &str, response: &egui::Response) {
-    solidcraft_ui_registry::publish_handle(id, response.rect.center());
-    solidcraft_ui_registry::publish_rect(id, response.rect);
+    tanit_ui_registry::publish_handle(id, response.rect.center());
+    tanit_ui_registry::publish_rect(id, response.rect);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3440,7 +3440,8 @@ mod tests {
             update: update.then(|| ("Update".into(), Some(Picked::Update))),
             link: FeedLink { label: "Release notes".into(), target: LinkTarget::None },
         };
-        let person = |name: &'static str| Person { initials: "AB".into(), name: name.into(), detail: "work".into(), since: "1 year".into(), avatar: None };
+        let person =
+            |name: &'static str| Person { initials: "AB".into(), name: name.into(), detail: "work".into(), since: "1 year".into(), avatar: None };
         let card = |id: &'static str, chosen: Option<Picked>| LearnCard {
             id: id.into(),
             glyph: art::Glyph::Book,
@@ -3585,7 +3586,7 @@ mod tests {
         }
 
         fn frame(&mut self, events: Vec<egui::Event>) -> egui::FullOutput {
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let input = egui::RawInput { screen_rect: Some(self.screen), focused: true, events, ..Default::default() };
             let (recent, back) = (self.recent, self.back);
             let chosen = &mut self.chosen;
@@ -3593,7 +3594,7 @@ mod tests {
         }
 
         fn at(name: &str) -> egui::Pos2 {
-            solidcraft_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} was not drawn"))
+            tanit_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} was not drawn"))
         }
 
         /// Press and release at what `name` published last frame.
@@ -3665,13 +3666,13 @@ mod tests {
     #[test]
     fn start_page_recent_filter_hides_the_other_disciplines() {
         let mut drive = Drive::new(WIDE, 2);
-        assert!(solidcraft_ui_registry::handle_at("start:recent:0").is_some());
+        assert!(tanit_ui_registry::handle_at("start:recent:0").is_some());
         drive.click("start:recent:filter:2");
         drive.frame(Vec::new());
-        assert!(solidcraft_ui_registry::handle_at("start:recent:0").is_none(), "no electronics documents");
+        assert!(tanit_ui_registry::handle_at("start:recent:0").is_none(), "no electronics documents");
         drive.click("start:recent:filter:0");
         drive.frame(Vec::new());
-        assert!(solidcraft_ui_registry::handle_at("start:recent:0").is_some(), "All shows them again");
+        assert!(tanit_ui_registry::handle_at("start:recent:0").is_some(), "All shows them again");
         assert_eq!(drive.chosen, []);
     }
 
@@ -3686,9 +3687,7 @@ mod tests {
         for _ in 0..3 {
             drive.frame(Vec::new());
         }
-        assert!(
-            solidcraft_ui_registry::handle_at("start:feed:pane:2:link").is_some() || solidcraft_ui_registry::handle_at("start:feed:tab:2").is_some()
-        );
+        assert!(tanit_ui_registry::handle_at("start:feed:pane:2:link").is_some() || tanit_ui_registry::handle_at("start:feed:tab:2").is_some());
         assert_eq!(drive.chosen, []);
     }
 
@@ -3703,9 +3702,9 @@ mod tests {
     fn start_page_lays_out_inside_a_narrow_window_and_keeps_its_tiles() {
         let narrow = egui::vec2(420.0, 2600.0);
         assert_eq!(click(narrow, "home:new_part", 0), [Picked::Tile("home:new_part")]);
-        let page = solidcraft_ui_registry::rect_of("start:page").unwrap();
-        assert!(page.contains_rect(solidcraft_ui_registry::rect_of("home:new_assembly").unwrap()));
-        assert!(solidcraft_ui_registry::handle_at("start:back").is_none(), "the rail folds into the page's menu");
+        let page = tanit_ui_registry::rect_of("start:page").unwrap();
+        assert!(page.contains_rect(tanit_ui_registry::rect_of("home:new_assembly").unwrap()));
+        assert!(tanit_ui_registry::handle_at("start:back").is_none(), "the rail folds into the page's menu");
     }
 
     #[test]
@@ -3713,8 +3712,8 @@ mod tests {
         let mut drive = Drive::new(WIDE, 0);
         drive.back = false;
         drive.frame(Vec::new());
-        assert!(solidcraft_ui_registry::handle_at("start:back").is_none(), "no Back row without a document");
-        assert!(solidcraft_ui_registry::handle_at("start:home").is_some(), "the rest of the rail is still drawn");
+        assert!(tanit_ui_registry::handle_at("start:back").is_none(), "no Back row without a document");
+        assert!(tanit_ui_registry::handle_at("start:home").is_some(), "the rest of the rail is still drawn");
         drive.escape();
         assert_eq!(drive.chosen, [], "Escape chooses nothing without a Back row");
     }
@@ -3740,7 +3739,7 @@ mod tests {
         let key = |pressed| egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
         let mut chosen = Vec::new();
         for events in [Vec::new(), vec![key(true), key(false)]] {
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, WIDE);
             let input = egui::RawInput { screen_rect: Some(screen), focused: true, events, ..Default::default() };
             crate::test_support::raw_frame(&ctx, input, |ui| {
@@ -3751,14 +3750,14 @@ mod tests {
                 chosen.extend(show(ui, page));
             });
         }
-        assert!(solidcraft_ui_registry::handle_at("start:back").is_some(), "the Back row is still drawn");
+        assert!(tanit_ui_registry::handle_at("start:back").is_some(), "the Back row is still drawn");
         assert_eq!(chosen, [], "Escape is the host's when Back's escape is off");
     }
 
     #[test]
     fn full_width_landing_fills_the_window_without_a_rail() {
         let ctx = crate::test_support::context();
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, WIDE);
         let input = egui::RawInput { screen_rect: Some(screen), focused: true, ..Default::default() };
         crate::test_support::raw_frame(&ctx, input, |ui| {
@@ -3768,9 +3767,9 @@ mod tests {
             }
             let _ = show(ui, page);
         });
-        assert!(solidcraft_ui_registry::handle_at("start:back").is_none(), "no rail on the landing");
-        assert!(solidcraft_ui_registry::handle_at("home:new_part").is_some());
-        assert!(solidcraft_ui_registry::handle_at("start:recent:0").is_some());
+        assert!(tanit_ui_registry::handle_at("start:back").is_none(), "no rail on the landing");
+        assert!(tanit_ui_registry::handle_at("home:new_part").is_some());
+        assert!(tanit_ui_registry::handle_at("start:recent:0").is_some());
     }
 
     #[test]
@@ -3789,7 +3788,7 @@ mod tests {
         };
         let mut search = String::new();
         let mut frame = |events: Vec<egui::Event>, events_out: &mut Vec<bar::Event>| {
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let input = egui::RawInput { screen_rect: Some(screen), focused: true, events, ..Default::default() };
             crate::test_support::raw_frame(&ctx, input, |ui| {
                 events_out.extend(bar::show(ui, bar_rect, bar_rect, screen, false, false, &mut search, &copy));
@@ -3806,7 +3805,7 @@ mod tests {
             ("titlebar:preferences", bar::Event::Settings),
             ("titlebar:theme", bar::Event::Theme),
         ] {
-            let pos = solidcraft_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} was not drawn"));
+            let pos = tanit_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} was not drawn"));
             let mut got = Vec::new();
             for pressed in [true, false] {
                 frame(
@@ -3819,6 +3818,6 @@ mod tests {
             }
             assert_eq!(got, [expected], "{name}");
         }
-        assert!(solidcraft_ui_registry::handle_at("titlebar:search").is_some(), "the search field is drawn");
+        assert!(tanit_ui_registry::handle_at("titlebar:search").is_some(), "the search field is drawn");
     }
 }

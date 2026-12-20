@@ -4,7 +4,7 @@
 //! dimensions give; nothing is taken from SolidCraft's output.
 
 use cad_geom::det::DetMath;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::run;
 use crate::*;
@@ -71,7 +71,7 @@ fn shown_boxes(s: &Session) -> Vec<[i64; 6]> {
         .bodies
         .iter()
         .map(|b| {
-            let bb = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+            let bb = tanit_kernel::measure(&b.body).unwrap().bbox;
             [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(|v| (v * 100.0).round() as i64)
         })
         .collect();
@@ -199,7 +199,7 @@ fn a_y_up_layer_stands_up_unless_told_otherwise() {
 /// Every shown body's volume, rounded to 0.001 mm³, sorted, and whether any is a mesh.
 fn volumes(s: &Session) -> (Vec<i64>, bool) {
     let state = s.world_state().unwrap();
-    let mut v: Vec<i64> = state.bodies.iter().map(|b| (solidcraft_kernel::measure(&b.body).unwrap().volume * 1000.0).round() as i64).collect();
+    let mut v: Vec<i64> = state.bodies.iter().map(|b| (tanit_kernel::measure(&b.body).unwrap().volume * 1000.0).round() as i64).collect();
     v.sort();
     (v, state.bodies.iter().any(|b| b.body.is_mesh()))
 }
@@ -227,7 +227,7 @@ fn exact_geometry_reads_an_assembly_back_as_brep() {
         assert!(!mesh, "{file}: every body is a B-rep");
         assert_eq!(v, vec![1_000_000, 1_000_000, 1_000_000, 4_000_000, 4_000_000], "{file}");
         let feature = back.doc.features.iter().find(|f| f.id == r["feature"].as_u64().unwrap()).unwrap();
-        assert!(matches!(&feature.kind, solidcraft_doc::FeatureKind::Import { records: Some(_), .. }), "{file}");
+        assert!(matches!(&feature.kind, tanit_doc::FeatureKind::Import { records: Some(_), .. }), "{file}");
         let bracket = back.doc.components.iter().find(|c| c.name.starts_with("Bracket")).map(|c| c.id);
         let bracket =
             bracket.unwrap_or_else(|| panic!("{file}: no Bracket in {:?}", back.doc.components.iter().map(|c| &c.name).collect::<Vec<_>>()));
@@ -504,7 +504,7 @@ fn a_physics_export_of_chosen_bodies_writes_them_where_they_are_shown() {
     moved[3][0] += 20.0;
     s.pending_moves.insert(id, moved);
     let world = s.world_state().unwrap();
-    let body = world.bodies.iter().find(|b| solidcraft_kernel::measure(&b.body).unwrap().bbox.min.x > 15.0).expect("the moved body").name.clone();
+    let body = world.bodies.iter().find(|b| tanit_kernel::measure(&b.body).unwrap().bbox.min.x > 15.0).expect("the moved body").name.clone();
     let export = |s: &mut Session, name: &str, physics: bool| {
         let path = dir.join(name);
         let reply = run(s, "file.export", json!({"path": path.to_string_lossy(), "bodies": [body.clone()], "physics": physics}));
@@ -782,7 +782,7 @@ fn images_write_the_shown_pictures_into_a_package() {
     let bytes = std::fs::read(&path).unwrap();
     let members = usdz_members(&bytes);
     let text = String::from_utf8(members["root.usda"].clone()).unwrap();
-    let image = format!("textures/{}.png", solidcraft_doc::render_resources::HdrId::of(&png));
+    let image = format!("textures/{}.png", tanit_doc::render_resources::HdrId::of(&png));
     assert!(members.get(&image).is_some_and(|data| !data.is_empty()), "no {image} member");
     assert!(!text.contains("\"Hidden\""), "the hidden picture is written");
     // Worked out by hand: B is placed where it was built. The decal is 8 x 4 mm (the image is 2:1)

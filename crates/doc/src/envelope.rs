@@ -4,8 +4,8 @@
 //! (`Body::exact_bounds`), taken after the body is placed when the placement turns it, so the
 //! envelope is the least axis-aligned box in the component's axes.
 
-use solidcraft_geom::Aabb3;
-use solidcraft_kernel as kernel;
+use tanit_geom::Aabb3;
+use tanit_kernel as kernel;
 
 use crate::{DocError, Document, FeatureKind, MAX_PLACEMENT_DEPTH, MAX_PLACEMENTS, Mat, ModelBody, ModelState, Result};
 

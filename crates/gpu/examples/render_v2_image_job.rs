@@ -1,9 +1,9 @@
 //! Opt-in end-to-end entry point: use the real SolidCraft command session, not fixture JSON.
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_gpu::{path, wavefront};
-use solidcraft_render::job::{CpuHost, JobId, Phase};
 use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_engine::Session;
+use tanit_gpu::{path, wavefront};
+use tanit_render::job::{CpuHost, JobId, Phase};
 
 fn check_executor(session: &mut Session, params: &Value, expected: &str) -> Result<Value, Box<dyn Error>> {
     let checked = session.execute("render.preflight", params)?;
@@ -25,7 +25,7 @@ fn refuse(session: &mut Session, params: &Value, expected: &str) -> Result<Strin
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let output = std::env::args_os().nth(1).ok_or("usage: render_v2_image_job NEW_OUTPUT_DIR")?;
     let out = Path::new(&output);
     fs::create_dir(out)?;
@@ -34,9 +34,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     session.set_render_job_host(Some(CpuHost::cooperative()))?;
     session.execute("solid.box", &json!({"length":45,"width":32,"height":18,"body_name":"Wavefront box"}))?;
     session.execute("appearance.assign", &json!({"bodies":["Wavefront box"],"color":"#9d5736","opacity":1.0}))?;
-    let saved = solidcraft_io::write_design_container(&session.doc)?;
+    let saved = tanit_io::write_design_container(&session.doc)?;
     fs::write(out.join("example-design.solidcraft"), &saved)?;
-    session = Session::new(solidcraft_io::read_design(&saved)?);
+    session = Session::new(tanit_io::read_design(&saved)?);
     session.set_render_job_host(Some(CpuHost::cooperative()))?;
     let plain = json!({"settings":{"width":128,"height":96}});
     let legacy = json!({"progressive":true,"samples":8,"settings":{"width":128,"height":96}});
@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let no_v2 = refuse(&mut session, &opt_in, "experimental Wavefront V2 image executor is not installed")?;
 
     // A session with V2 but no legacy GPU cannot use V2 implicitly.
-    let mut v2_only = Session::new(solidcraft_io::read_design(&saved)?);
+    let mut v2_only = Session::new(tanit_io::read_design(&saved)?);
     v2_only.set_render_job_host(Some(CpuHost::cooperative()))?;
     v2_only.register_render_job_host(v2.clone())?;
     check_executor(&mut v2_only, &opt_in, wavefront::EXECUTOR_ID)?;

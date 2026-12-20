@@ -79,13 +79,13 @@ mod provider {
         fn show(&self, url: &NSURL) -> bool {
             let Some(path) = macos::file(url) else { return false };
             let mtm = self.mtm();
-            if let Some(model) = solidcraft_design_preview::model(&path)
+            if let Some(model) = tanit_design_preview::model(&path)
                 && let Some(view) = viewer::ModelView::new(mtm, model)
             {
                 self.fill(&view);
                 return true;
             }
-            let Some(picture) = solidcraft_design_preview::picture(&path) else { return false };
+            let Some(picture) = tanit_design_preview::picture(&path) else { return false };
             let Some(image) = NSImage::initWithData(NSImage::alloc(), &NSData::from_vec(picture.png)) else { return false };
             let view = NSImageView::imageViewWithImage(&image, mtm);
             view.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);

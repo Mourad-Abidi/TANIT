@@ -16,10 +16,10 @@
 use cad_geom::det::DetMath;
 use cad_values::{Plane, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::validate_plane;
-use solidcraft_kernel::affine;
+use tanit_geom::cell::Projection;
+use tanit_geom::prelude::*;
+use tanit_geom::section::validate_plane;
+use tanit_kernel::affine;
 
 use crate::{DocError, Result};
 
@@ -119,7 +119,7 @@ impl Axonometry {
 /// The basis of the pictorial view on `parent`'s diagonal `(right, up)` (each ±1: which way along
 /// the parent's paper x and y it sits), in `projection` and `axonometry`: a view through the
 /// parent's origin, its paper x horizontal in the parent. As a projected view does
-/// (`solidcraft_geom::drawing_view::projected_basis`), it looks from the corner it sits by in third
+/// (`tanit_geom::drawing_view::projected_basis`), it looks from the corner it sits by in third
 /// angle and from the opposite one in first: the axonometry's corner `(k_x, k_y, k_n)`
 /// ([`Axonometry::corner`]) along the parent's paper x, paper y and normal, each paper component
 /// signed by the diagonal, times 1 in third angle and -1 in first.
@@ -281,7 +281,7 @@ pub fn auxiliary_side(parent: &Plane, what: FoldFor, side: FoldSide) -> std::res
 
 /// 1 when a view made from its parent in `projection` looks from the side it sits on (third angle),
 /// -1 when from the side away from it (first angle), as
-/// `solidcraft_geom::drawing_view::projected_basis` turns a side view.
+/// `tanit_geom::drawing_view::projected_basis` turns a side view.
 fn facing(projection: Projection) -> f64 {
     match projection {
         Projection::Third => 1.0,

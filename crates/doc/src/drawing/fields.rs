@@ -31,9 +31,9 @@
 
 use std::collections::BTreeMap;
 
-use solidcraft_geom::cell::{Content, MISSING, Part, Source};
-use solidcraft_geom::revision::{Field, RevisionRow};
-use solidcraft_geom::title_block::{CellKind, TitleBlock};
+use tanit_geom::cell::{Content, MISSING, Part, Source};
+use tanit_geom::revision::{Field, RevisionRow};
+use tanit_geom::title_block::{CellKind, TitleBlock};
 
 use super::Drawing;
 use crate::display_units::format_length;

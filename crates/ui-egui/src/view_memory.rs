@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
 
-use solidcraft_views::{ViewKind, ViewSet};
+use tanit_views::{ViewKind, ViewSet};
 
 /// The file in the data folder.
 const FILE: &str = "view-memory.json";
@@ -22,7 +22,7 @@ const MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// Where the remembered views are kept.
 #[derive(Default)]
 pub enum Store {
-    /// The file in the user's data folder ([`solidcraft_engine::recovery::data_dir`]): the desktop
+    /// The file in the user's data folder ([`tanit_engine::recovery::data_dir`]): the desktop
     /// app's. Without that folder nothing is remembered.
     #[default]
     DataFolder,
@@ -36,7 +36,7 @@ pub enum Store {
 impl Store {
     fn folder(&self) -> Option<PathBuf> {
         match self {
-            Store::DataFolder => solidcraft_engine::recovery::data_dir(),
+            Store::DataFolder => tanit_engine::recovery::data_dir(),
             #[cfg(test)]
             Store::Folder(dir) => Some(dir.clone()),
             Store::Host(_) => None,
@@ -163,7 +163,7 @@ pub fn remember(dir: &Path, path: &str, views: Value) -> std::io::Result<()> {
     let _lock = lock_memory(dir)?;
     let mut entries = read(dir);
     put(&mut entries, path, views);
-    solidcraft_engine::io::safe_write::write_atomic(&dir.join(FILE), to_text(&entries).as_bytes(), false)
+    tanit_engine::io::safe_write::write_atomic(&dir.join(FILE), to_text(&entries).as_bytes(), false)
 }
 
 /// Keep the entire read-modify-write transaction exclusive across application processes.

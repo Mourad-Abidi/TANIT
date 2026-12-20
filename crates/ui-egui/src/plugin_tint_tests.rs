@@ -100,7 +100,7 @@ fn nothing_is_tinted_by_default_or_while_the_plugin_is_off() {
 #[test]
 fn the_host_uniforms_are_the_size_the_prelude_declares() {
     let ctx = egui::Context::default();
-    let bytes = host_uniforms(&ctx, 2.5, &solidcraft_theme::Tokens::get(), [7.0, 0.0, 0.0, 0.0]);
+    let bytes = host_uniforms(&ctx, 2.5, &tanit_theme::Tokens::get(), [7.0, 0.0, 0.0, 0.0]);
     assert_eq!(bytes.len(), shader::HOST_UNIFORM_BYTES);
     assert_eq!(f32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]), 2.5);
     assert_eq!(f32::from_le_bytes([bytes[144], bytes[145], bytes[146], bytes[147]]), 7.0, "sc.settings last");

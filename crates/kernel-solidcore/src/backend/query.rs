@@ -5,8 +5,8 @@ use solidcore_ops::face_surface::FaceSurface;
 use solidcore_ops::query::Query;
 use solidcore_record::Vec3;
 use solidcore_record::brep::{Brep, Surface};
-use solidcraft_kernel_api::query::{AxialExtent, OutlineStretch, Queries, QueryRefused, SurfacePoint};
-use solidcraft_kernel_services::brep::eval::SurfaceEval;
+use tanit_kernel_api::query::{AxialExtent, OutlineStretch, Queries, QueryRefused, SurfacePoint};
+use tanit_kernel_services::brep::eval::SurfaceEval;
 
 use super::Solidcore;
 

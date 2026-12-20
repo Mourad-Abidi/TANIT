@@ -12,9 +12,9 @@
 use std::collections::{HashMap, HashSet};
 
 use cad_values::Vec3;
-use solidcraft_doc::{Document, IDENTITY, ModelBody, ModelState};
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
+use tanit_doc::{Document, IDENTITY, ModelBody, ModelState};
+use tanit_geom::Mesh;
+use tanit_geom::prelude::*;
 
 use crate::urdf::{
     BodyMass, CollisionGeom, DECAL_LIFT_MM, Inertial, Names, Note, RobotOptions, RobotReport, Step, UrdfJoint, UrdfOptions, attr, image_kind, num,
@@ -90,7 +90,7 @@ fn distinct_files(files: Vec<(String, Vec<u8>)>) -> (Vec<(String, Vec<u8>)>, Has
 /// albedo map in `model.sdf`, so the quad names no material. `None` when the corners are not
 /// finite or give no plane.
 pub(crate) fn decal_obj(name: &str, corners: &[Vec3; 4]) -> Option<String> {
-    let (normal, front, back) = solidcraft_kernel::affine::offset_quad(corners.map(|p| [p.x, p.y, p.z]), DECAL_LIFT_MM)?;
+    let (normal, front, back) = tanit_kernel::affine::offset_quad(corners.map(|p| [p.x, p.y, p.z]), DECAL_LIFT_MM)?;
     let normal = Vec3::new(normal[0], normal[1], normal[2]);
     let mut obj = format!("# Exported by SolidCraft: decal {name}; units: m, Z up\no {name}\n");
     for [x, y, z] in front.into_iter().chain(back) {
@@ -257,7 +257,7 @@ pub fn sdf_model(doc: &Document, definitions: &ModelState, world: &ModelState, o
     let inertial_xml = if options.is_static {
         String::new()
     } else {
-        let i = solidcraft_geom::inertia::combine(&masses, &IDENTITY).unwrap_or_else(|| {
+        let i = tanit_geom::inertia::combine(&masses, &IDENTITY).unwrap_or_else(|| {
             warnings.push("no closed body gives the model a mass: it has a token mass of 1 mg".into());
             token()
         });
@@ -291,10 +291,10 @@ pub fn sdf_model(doc: &Document, definitions: &ModelState, world: &ModelState, o
 }
 
 /// `b`'s definition body and the placement that took it to where `b` is.
-fn placed_from<'a>(definitions: &'a ModelState, b: &'a ModelBody) -> (&'a ModelBody, solidcraft_doc::Mat) {
+fn placed_from<'a>(definitions: &'a ModelState, b: &'a ModelBody) -> (&'a ModelBody, tanit_doc::Mat) {
     definitions
         .body(b.definition_name())
-        .and_then(|d| Some((d, solidcraft_doc::mat_mul(&b.source_transform, &solidcraft_doc::mat_inverse(&d.source_transform)?))))
+        .and_then(|d| Some((d, tanit_doc::mat_mul(&b.source_transform, &tanit_doc::mat_inverse(&d.source_transform)?))))
         .unwrap_or((b, IDENTITY))
 }
 
@@ -302,7 +302,7 @@ fn placed_from<'a>(definitions: &'a ModelState, b: &'a ModelBody) -> (&'a ModelB
 const NO_MIMIC: &str = "SDFormat 1.9 has no motion link element: the followers are left free";
 
 /// A frame as an SDF `<pose>`: `x y z roll pitch yaw`, in m and rad.
-fn pose_text(m: &solidcraft_doc::Mat) -> String {
+fn pose_text(m: &tanit_doc::Mat) -> String {
     let (xyz, rpy) = xyz_rpy(m);
     format!("{} {}", triple(xyz), triple(rpy))
 }
@@ -797,7 +797,7 @@ mod tests {
         let imp = crate::mesh_import_feature(obj_tet.as_bytes(), "tiny.obj").unwrap();
         let mut doc = Document::new("t");
         let id = doc.add_feature(imp.kind, Some(&imp.name)).unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(&doc);
         assert!(model.result(id).unwrap().error.is_none());
         let world = model.state();

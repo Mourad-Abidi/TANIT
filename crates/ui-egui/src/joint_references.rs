@@ -7,9 +7,9 @@
 //! plane by its name in the view. No mesh decides which face is meant. A side picked on a free
 //! point, a sketch point, a typed frame or an axis has no geometry to light here.
 
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::PlaneRef;
-use solidcraft_engine::doc::joints::{JointOrigin, Snap};
+use tanit_engine::Sel;
+use tanit_engine::doc::PlaneRef;
+use tanit_engine::doc::joints::{JointOrigin, Snap};
 
 use crate::SolveApp;
 
@@ -107,19 +107,19 @@ fn side_references(app: &SolveApp, side: &JointOrigin, out: &mut Vec<Sel>) {
             continue;
         }
         if !n.faces.is_empty() {
-            let face_names = solidcraft_engine::doc::naming::face_names(b);
+            let face_names = tanit_engine::doc::naming::face_names(b);
             let pick = pick_of(&side.snap);
             for face in &n.faces {
                 // The face is found by the name the joint stores; the doc crate gives a point on it.
                 if let Some(index) = face_names.iter().position(|f| f == face)
-                    && let Some((_, point)) = solidcraft_engine::doc::naming::face_on_body(b, face, pick)
+                    && let Some((_, point)) = tanit_engine::doc::naming::face_on_body(b, face, pick)
                 {
                     out.push(Sel::Face { body: b.name.clone(), index, point });
                 }
             }
         }
         if !n.edges.is_empty() {
-            let edge_names = solidcraft_engine::doc::naming::edge_names(b);
+            let edge_names = tanit_engine::doc::naming::edge_names(b);
             let edges = b.body.edge_faces_and_points();
             for edge in &n.edges {
                 if let Some(index) = edge_names.iter().position(|e| e == edge)
@@ -147,7 +147,7 @@ fn pick_of(snap: &Snap) -> cad_values::Vec3 {
 fn plane_name(app: &SolveApp, side: &JointOrigin, plane: &PlaneRef) -> Option<(String, Option<u64>)> {
     match plane {
         PlaneRef::Origin { name } if side.occurrence == 0 => Some((name.clone(), None)),
-        PlaneRef::Construction { feature, .. } => solidcraft_engine::view::construction_planes(&app.session)
+        PlaneRef::Construction { feature, .. } => tanit_engine::view::construction_planes(&app.session)
             .into_iter()
             .find(|(id, _, _)| *id == feature.0)
             .map(|(id, name, _)| (name, Some(id))),

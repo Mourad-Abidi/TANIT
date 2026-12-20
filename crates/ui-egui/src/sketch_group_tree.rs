@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 
 use serde_json::json;
-use solidcraft_engine::Sel;
+use tanit_engine::Sel;
 
 use crate::{
     SolveApp,
@@ -28,10 +28,10 @@ struct Entry {
 }
 
 /// A group's row label: its name, or "Group" and the number of its id.
-pub(crate) fn label(group: &solidcraft_engine::sketch::SketchGroup) -> String {
+pub(crate) fn label(group: &tanit_engine::sketch::SketchGroup) -> String {
     match &group.name {
         Some(name) => name.clone(),
-        None => format!("{} {}", solidcraft_ui_text::tr("ui.group"), group.id.strip_prefix("grp").unwrap_or(&group.id)),
+        None => format!("{} {}", tanit_ui_text::tr("ui.group"), group.id.strip_prefix("grp").unwrap_or(&group.id)),
     }
 }
 
@@ -200,7 +200,7 @@ fn notice_named(app: &mut SolveApp, name: &str, ids: &serde_json::Value, one: &s
     if ids.is_empty() {
         return;
     }
-    let text = solidcraft_ui_text::format(
+    let text = tanit_ui_text::format(
         if ids.len() == 1 { one } else { other },
         &[("name", name), ("count", &ids.len().to_string()), ("ids", &ids.join(", "))],
     );
@@ -208,7 +208,7 @@ fn notice_named(app: &mut SolveApp, name: &str, ids: &serde_json::Value, one: &s
 }
 
 /// The closed group of the sketch being edited that the picked curve or point `sel` belongs to.
-fn closed_group_of<'a>(sk: &'a solidcraft_engine::sketch::Sketch, sel: &Sel) -> Option<&'a solidcraft_engine::sketch::SketchGroup> {
+fn closed_group_of<'a>(sk: &'a tanit_engine::sketch::Sketch, sel: &Sel) -> Option<&'a tanit_engine::sketch::SketchGroup> {
     match sel {
         Sel::SketchCurve { id, sketch: None } | Sel::SketchPoint { id } | Sel::SketchMidpoint { id } => sk.closed_group_with(id),
         _ => None,
@@ -216,14 +216,14 @@ fn closed_group_of<'a>(sk: &'a solidcraft_engine::sketch::Sketch, sel: &Sel) -> 
 }
 
 /// The member curves of `group`, as a selection.
-fn member_sels(group: &solidcraft_engine::sketch::SketchGroup) -> impl Iterator<Item = Sel> + '_ {
+fn member_sels(group: &tanit_engine::sketch::SketchGroup) -> impl Iterator<Item = Sel> + '_ {
     group.curves.iter().map(|id| Sel::SketchCurve { id: id.clone(), sketch: None })
 }
 
 /// `items` (what a click picks) with each curve or point of a closed group of the sketch being
 /// edited put in place of all the group's members: a click takes a group whole, never one of its
 /// members. A group open for editing its contents is not taken whole.
-pub(crate) fn whole_groups(session: &solidcraft_engine::Session, items: Vec<Sel>) -> Vec<Sel> {
+pub(crate) fn whole_groups(session: &tanit_engine::Session, items: Vec<Sel>) -> Vec<Sel> {
     let Some(sk) = session.active_sketch.and_then(|id| session.doc.sketch(id).ok()) else { return items };
     if sk.groups.iter().all(|b| b.is_open()) {
         return items;
@@ -246,7 +246,7 @@ pub(crate) fn whole_groups(session: &solidcraft_engine::Session, items: Vec<Sel>
 /// What a box over the sketch being edited takes (`items`), with the closed groups taken whole or
 /// not at all: a window or a lasso (`crossing` false) takes a group when it takes every one of
 /// its shown curves, a crossing box when it takes any of its curves or points.
-pub(crate) fn box_groups(session: &solidcraft_engine::Session, items: Vec<Sel>, crossing: bool) -> Vec<Sel> {
+pub(crate) fn box_groups(session: &tanit_engine::Session, items: Vec<Sel>, crossing: bool) -> Vec<Sel> {
     let Some(sk) = session.active_sketch.and_then(|id| session.doc.sketch(id).ok()) else { return items };
     if sk.groups.iter().all(|b| b.is_open()) {
         return items;
@@ -269,7 +269,7 @@ pub(crate) fn box_groups(session: &solidcraft_engine::Session, items: Vec<Sel>, 
         }
     }
     let index: std::collections::HashMap<&str, usize> = sk.curves.iter().enumerate().map(|(i, c)| (c.id.as_str(), i)).collect();
-    let visible = solidcraft_engine::view::sketch_curves_visible(sk);
+    let visible = tanit_engine::view::sketch_curves_visible(sk);
     for group in sk.groups.iter().filter(|b| touched.contains(b.id.as_str())) {
         let shown = |id: &String| index.get(id.as_str()).is_some_and(|i| visible.get(*i).copied().unwrap_or(false));
         if crossing || group.curves.iter().filter(|id| shown(id)).all(|id| curves.contains(id.as_str())) {

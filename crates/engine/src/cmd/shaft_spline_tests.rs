@@ -15,12 +15,12 @@ use std::sync::Arc;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::FeatureKind;
-use solidcraft_doc::shaft_spline::{
+use tanit_derive::json;
+use tanit_doc::FeatureKind;
+use tanit_doc::shaft_spline::{
     OutlinePiece as Piece, SplineForm, SplineMaster, SplineNumbers, SplinePlan, ToothOutline as Outline, bezier_pieces, plan,
 };
-use solidcraft_kernel::PointClass;
+use tanit_kernel::PointClass;
 
 use super::{SplinePart, shaft_spline_preview};
 use crate::{EngineError, Session};
@@ -1574,7 +1574,7 @@ fn a_saved_design_opens_again_to_the_same_spline() {
     let kind = last_spline(&s).clone();
     // Saved to the design file's text and opened in a new session, which rebuilds the History from it.
     let saved = s.doc.to_json();
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
     assert_eq!(reopened.doc.features.len(), s.doc.features.len());
     assert_eq!(reopened.doc.features.iter().filter(|x| matches!(x.kind, FeatureKind::ShaftSpline { .. })).count(), 1);
     let again = last_spline(&reopened);

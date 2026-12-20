@@ -1,4 +1,4 @@
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::SimulateParams;
 use crate::schema::input_schema_for;

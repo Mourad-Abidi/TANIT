@@ -107,7 +107,7 @@ fn a_profile_holds_input_and_interface_settings_but_not_the_machine() {
 
 #[test]
 fn profile_panel_layout_is_checked_separately_from_ordinary_preferences() {
-    use solidcraft_engine::panels::{Layout, LayoutEnvelope, PanelRegistry, WorkspaceId, encode};
+    use tanit_engine::panels::{Layout, LayoutEnvelope, PanelRegistry, WorkspaceId, encode};
 
     let h = Harness::new();
     let mut doc = capture(&h.app, "Layout");
@@ -212,7 +212,7 @@ fn profiles_and_the_active_one_are_kept_between_runs() {
     let mut h = Harness::new();
     h.app.preferences.ui_scale = 1.25;
     run(&mut h, "settings.profile.save", json!({"name": "Laptop"}));
-    let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut other = crate::SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     other.load_prefs(&h.app.prefs());
     assert_eq!(other.settings_profiles.names(), ["Laptop"]);
     assert_eq!(other.settings_profiles.active.as_deref(), Some("Laptop"));
@@ -290,7 +290,7 @@ fn theme_options_profiles_restore_replace_and_preserve_stale_values() {
     assert_eq!(out["skipped"], json!([]));
     assert_eq!(serde_json::to_value(&h.app.preferences.theme_options).unwrap(), options);
     h.frames(2);
-    assert_eq!(solidcraft_theme::Tokens::get().panel, egui::Color32::from_rgb(0xab, 0xcd, 0xef));
+    assert_eq!(tanit_theme::Tokens::get().panel, egui::Color32::from_rgb(0xab, 0xcd, 0xef));
     run(&mut h, "settings.profile.apply", json!({"name":"Empty"}));
     assert!(h.app.preferences.theme_options.is_empty());
     run(&mut h, "settings.profile.apply", json!({"name":"Options"}));
@@ -507,7 +507,7 @@ fn general_profile_rows_save_replace_apply_and_show_real_state_in_both_themes() 
                 .unwrap();
             let count = crate::scenario::rect_of("dialog:section:Profiles:count").unwrap();
             assert!((count.left() - title.right() - 12.0).abs() < 1.1, "{theme}: count follows the painted title");
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             let rule = h
                 .shapes
                 .iter()
@@ -625,7 +625,7 @@ fn general_profile_rows_save_replace_apply_and_show_real_state_in_both_themes() 
         let active = crate::scenario::rect_of("prefs:profile:Desk:active").unwrap();
         assert!(desk.contains_rect(active));
         assert!((active.height() - 18.0).abs() < 0.5);
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         assert!(h.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Rect(rect) if rect.rect == desk && rect.fill == t.selected_bg && rect.stroke.color == t.form_primary)));
         assert!(h.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Text(text) if desk.contains(text.pos) && text.galley.job.text == "Desk" && text.galley.job.sections.iter().all(|section| section.format.color == t.selected_ink && section.format.font_id == crate::ui_kit::type_face::semibold(t.font_label)))));
         let body = crate::scenario::rect_of("prefs:page_body").unwrap();

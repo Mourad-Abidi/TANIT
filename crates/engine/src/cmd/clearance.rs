@@ -2,7 +2,7 @@
 //! come closer than a clearance and where, and each body's nearest neighbours. Pairs are pruned
 //! by bounding boxes grown by the clearance, then by the bodies' meshes (which lie within their
 //! chord tolerance of the faces); distances are measured on the exact faces and edges
-//! ([`solidcraft_kernel::body_distance`]) and overlaps by intersecting the bodies. The pairs
+//! ([`tanit_kernel::body_distance`]) and overlaps by intersecting the bodies. The pairs
 //! that are left run in parallel. A pair whose bodies have not changed or moved since a call
 //! with the same settings measured it is not measured again ([`PairCache`]), nor are a body's box
 //! and the nearest neighbours' distances.
@@ -11,10 +11,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_geom::mesh_distance::{TriangleSet, box_gap};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb3, Bvh, Mesh, NearestBoxes};
-use solidcraft_kernel::{BodyDistance, DistanceShape, KernelFormMask};
+use tanit_geom::mesh_distance::{TriangleSet, box_gap};
+use tanit_geom::prelude::*;
+use tanit_geom::{Aabb3, Bvh, Mesh, NearestBoxes};
+use tanit_kernel::{BodyDistance, DistanceShape, KernelFormMask};
 
 use super::CommandSpec;
 use super::interference::{BothOrders, CheckedOrder};
@@ -68,13 +68,13 @@ const MIN_HEADROOM_BYTES: u64 = 256 << 20;
 
 /// Shared definition display mesh and optional rigid world placement (`None`: identity), so
 /// placed occurrences never deep-clone transformed meshes into `ModelBody` caches.
-type PlacedSource = (Arc<Mesh>, Option<solidcraft_doc::Mat>);
+type PlacedSource = (Arc<Mesh>, Option<tanit_doc::Mat>);
 
 /// Borrowed view of a body's shared mesh, rigid world placement, and uninflated mesh bounds for
 /// containment checks without allocating a moved mesh.
 struct PlacedMeshRef<'a> {
     mesh: &'a Mesh,
-    transform: Option<solidcraft_doc::Mat>,
+    transform: Option<tanit_doc::Mat>,
     mesh_bounds: Aabb3,
 }
 
@@ -82,7 +82,7 @@ struct PlacedMeshRef<'a> {
 /// `inspect.interference`) when the command finishes or exits early, preserving any forms that
 /// were already cached beforehand.
 pub(super) struct KernelFormGuard<'a> {
-    pub(super) bodies: &'a [&'a solidcraft_doc::ModelBody],
+    pub(super) bodies: &'a [&'a tanit_doc::ModelBody],
     pub(super) initial: &'a [KernelFormMask],
 }
 
@@ -179,7 +179,7 @@ pub(super) fn skip_keeps_pair(skip: SkipWithin, a: &[u64], b: &[u64]) -> bool {
 const MAX_CACHED: usize = 2 * MAX_PAIRS;
 
 /// Pairs measured before, by the two bodies' geometry where they stood
-/// ([`solidcraft_doc::ModelBody::geometry_key`]) and the settings that shape the result
+/// ([`tanit_doc::ModelBody::geometry_key`]) and the settings that shape the result
 /// (clearance, smallest overlap, tolerance), and what else an earlier call worked out ([`Kept`]).
 #[derive(Default)]
 pub(crate) struct PairCache(HashMap<(u64, u64, [u64; 3]), PairResult>, Kept);
@@ -217,10 +217,10 @@ struct ComputedBox {
 }
 
 /// Completes a body's mesh box when the mesh was empty or left any face unmeshed: uses
-/// [`solidcraft_kernel::Body::exact_bounds`] when available (`exact: true`) and falls back to
-/// [`solidcraft_doc::ModelBody::outline_bounds`] (`exact: false`) when exact bounds fail,
+/// [`tanit_kernel::Body::exact_bounds`] when available (`exact: true`) and falls back to
+/// [`tanit_doc::ModelBody::outline_bounds`] (`exact: false`) when exact bounds fail,
 /// releasing any transient kernel forms created while computing them.
-fn complete_unmeshed_box(b: &solidcraft_doc::ModelBody, mesh_box: Aabb3, initial_form: Option<KernelFormMask>) -> ComputedBox {
+fn complete_unmeshed_box(b: &tanit_doc::ModelBody, mesh_box: Aabb3, initial_form: Option<KernelFormMask>) -> ComputedBox {
     let (bounds, exact) = match b.body.exact_bounds() {
         Ok(eb) => (eb, true),
         Err(_) => (b.outline_bounds(), false),
@@ -259,7 +259,7 @@ fn resolve_boxes(
     tests::reuse::BOXES_MADE.with(|c| c.set(c.get() + make.len()));
     let computed: Vec<Option<ComputedBox>> = if make.len() > 1 {
         let threads = clearance_worker_limit(make.len(), avail_start);
-        solidcraft_kernel::map_on_threads(&make, threads, compute_box)
+        tanit_kernel::map_on_threads(&make, threads, compute_box)
     } else {
         make.iter().map(|i| Some(compute_box(i))).collect()
     };
@@ -294,11 +294,11 @@ fn resolve_boxes(
 
 /// Measures the exact distance between two distance shapes for the nearest-neighbour search,
 /// returning `Ok(None)` when either shape is missing.
-fn measure_nearest_pair(shapes: &[Option<DistanceShape<'_>>], i: usize, j: usize, tolerance: f64) -> solidcraft_kernel::Result<Option<f64>> {
+fn measure_nearest_pair(shapes: &[Option<DistanceShape<'_>>], i: usize, j: usize, tolerance: f64) -> tanit_kernel::Result<Option<f64>> {
     let (Some(a), Some(b)) = (shapes.get(i).and_then(Option::as_ref), shapes.get(j).and_then(Option::as_ref)) else {
         return Ok(None);
     };
-    Ok(solidcraft_kernel::body_distance(a, b, f64::INFINITY)?.map(|d| if d.distance < tolerance { 0.0 } else { d.distance }))
+    Ok(tanit_kernel::body_distance(a, b, f64::INFINITY)?.map(|d| if d.distance < tolerance { 0.0 } else { d.distance }))
 }
 
 /// Resolves nearest-neighbour distances for `asked` from `cache`, calling `measure` only on cache
@@ -308,8 +308,8 @@ fn resolve_nearest(
     asked: &[(usize, usize)],
     cache: &std::sync::Mutex<PairCache>,
     distance_key: impl Fn(usize, usize) -> Option<(u64, u64, u64)>,
-    mut measure: impl FnMut(&[(usize, usize)]) -> Option<Vec<solidcraft_kernel::Result<Option<f64>>>>,
-) -> Vec<solidcraft_kernel::Result<Option<f64>>> {
+    mut measure: impl FnMut(&[(usize, usize)]) -> Option<Vec<tanit_kernel::Result<Option<f64>>>>,
+) -> Vec<tanit_kernel::Result<Option<f64>>> {
     let kept: Vec<Option<f64>> = {
         let guard = cache.lock().ok();
         asked.iter().map(|&(i, j)| guard.as_ref().and_then(|c| c.1.distances.get(&distance_key(i, j)?)).copied()).collect()
@@ -372,7 +372,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
     let ignore_engaged = super::thread_engagement::ignore_requested(p, cmd)?;
     let st = s.world_state()?;
     let envelopes = super::envelopes::Envelopes::of(s, &st);
-    let (mesh_bodies, solid): (Vec<&solidcraft_doc::ModelBody>, Vec<&solidcraft_doc::ModelBody>) = st.bodies.iter().partition(|b| b.body.is_mesh());
+    let (mesh_bodies, solid): (Vec<&tanit_doc::ModelBody>, Vec<&tanit_doc::ModelBody>) = st.bodies.iter().partition(|b| b.body.is_mesh());
     // Mesh bodies are not measured. A mesh body named in `bodies` or `against` is left out of the
     // pairs and listed as unchecked, rather than refused as "no solid body". With `envelopes`, a
     // body inside a component envelope is checked as that envelope.
@@ -510,16 +510,16 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
     // Shared definition meshes + rigid placements (never deep-cloning moved meshes into
     // `ModelBody.mesh` caches), prepared with bounded concurrency.
     let idx: Vec<usize> = (0..n).filter(|&i| flag(&used, i)).collect();
-    let avail_start = solidcraft_kernel::available_memory_bytes();
+    let avail_start = tanit_kernel::available_memory_bytes();
     if !idx.is_empty() {
         check_memory_headroom(cmd, avail_start, 0, 0)?;
     }
     let placed_meshes: Vec<Option<PlacedSource>> = {
         let threads = clearance_worker_limit(idx.len(), avail_start);
-        let made = solidcraft_kernel::map_with_local_pools(&idx, threads, |&i| {
+        let made = tanit_kernel::map_with_local_pools(&idx, threads, |&i| {
             Ok(solid.get(i).map(|b| {
                 let (m, mat) = b.mesh_in_place();
-                let transform = (!solidcraft_doc::is_identity(&mat)).then_some(mat);
+                let transform = (!tanit_doc::is_identity(&mat)).then_some(mat);
                 (m, transform)
             }))
         });
@@ -546,7 +546,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
         for (k, t) in m.triangles.iter().enumerate() {
             let Some(p) = m.tri(t) else { continue };
             let p = match transform {
-                Some(mat) => p.map(|v| solidcraft_doc::apply_point(mat, v)),
+                Some(mat) => p.map(|v| tanit_doc::apply_point(mat, v)),
                 None => p,
             };
             if !p.iter().all(|v| v.is_finite()) {
@@ -586,7 +586,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
                     (Some(a), Some(b)) => {
                         !a.is_empty()
                             && !b.is_empty()
-                            && solidcraft_geom::mesh_distance::box_gap(a, b) <= 0.0
+                            && tanit_geom::mesh_distance::box_gap(a, b) <= 0.0
                             && allowed(i, j)
                             && has_mesh(i)
                             && has_mesh(j)
@@ -611,7 +611,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
     // Pairs measured before come from the cache; the rest are measured in memory-bounded chunks.
     let settings = [gap.to_bits(), min_volume.to_bits(), tolerance.to_bits()];
     let cache_key = |i: usize, j: usize| Some((solid.get(i)?.geometry_key()?, solid.get(j)?.geometry_key()?, settings));
-    let mut results: Vec<Option<solidcraft_kernel::Result<PairResult>>> = Vec::new();
+    let mut results: Vec<Option<tanit_kernel::Result<PairResult>>> = Vec::new();
     results
         .try_reserve_exact(close.len())
         .map_err(|_| bad(cmd, "not enough memory to allocate pair results for inspect.clearance; reduce the number of bodies/pairs"))?;
@@ -671,7 +671,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
 
     let mut offset = 0usize;
     while offset < todo.len() {
-        let avail = solidcraft_kernel::available_memory_bytes();
+        let avail = tanit_kernel::available_memory_bytes();
         check_memory_headroom(cmd, avail, todo.len() - offset, todo.len())?;
         let chunk_len = chunk_size_for_memory(avail);
         let end = (offset + chunk_len).min(todo.len());
@@ -695,7 +695,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
         let missing: Vec<usize> = chunk_bodies.iter().copied().filter(|&i| shapes.get(i).is_some_and(Option::is_none)).collect();
         if !missing.is_empty() {
             let build_threads = clearance_worker_limit(missing.len(), avail);
-            let built = solidcraft_kernel::map_on_threads(&missing, build_threads, |&i| -> Result<Option<DistanceShape<'_>>> {
+            let built = tanit_kernel::map_on_threads(&missing, build_threads, |&i| -> Result<Option<DistanceShape<'_>>> {
                 let (Some(b), Some((m, mat))) = (solid.get(i), placed_meshes.get(i).and_then(Option::as_ref)) else {
                     return Ok(None);
                 };
@@ -713,7 +713,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
 
-        let measured = solidcraft_kernel::map_with_local_pools(chunk, threads, |&k| {
+        let measured = tanit_kernel::map_with_local_pools(chunk, threads, |&k| {
             let Some(&(i, j)) = close.get(k) else { return Ok(PairResult::default()) };
             let (Some(a), Some(b)) = (shapes.get(i).and_then(Option::as_ref), shapes.get(j).and_then(Option::as_ref)) else {
                 return Ok(PairResult::default());
@@ -824,14 +824,14 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
             return Vec::new();
         }
         resolve_nearest(asked, kept_cache, distance_key, |pairs| {
-            let mut out: Vec<solidcraft_kernel::Result<Option<f64>>> = Vec::new();
+            let mut out: Vec<tanit_kernel::Result<Option<f64>>> = Vec::new();
             if out.try_reserve_exact(pairs.len()).is_err() {
                 nearest_oom = Some(bad(cmd, "not enough memory to compute nearest neighbours in inspect.clearance; reduce the number of bodies"));
                 return None;
             }
             let mut pos = 0usize;
             while pos < pairs.len() {
-                let avail = solidcraft_kernel::available_memory_bytes();
+                let avail = tanit_kernel::available_memory_bytes();
                 if let Err(err) = check_memory_headroom(cmd, avail, pairs.len() - pos, pairs.len()) {
                     nearest_oom = Some(err);
                     return None;
@@ -850,7 +850,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 if !missing.is_empty() {
                     let build_threads = clearance_worker_limit(missing.len(), avail);
-                    let built = solidcraft_kernel::map_on_threads(&missing, build_threads, |&i| -> Result<Option<DistanceShape<'_>>> {
+                    let built = tanit_kernel::map_on_threads(&missing, build_threads, |&i| -> Result<Option<DistanceShape<'_>>> {
                         let (Some(b), Some((m, mat))) = (solid.get(i), placed_meshes.get(i).and_then(Option::as_ref)) else {
                             return Ok(None);
                         };
@@ -878,7 +878,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                 }
                 let threads = clearance_worker_limit(chunk.len(), avail);
-                out.extend(solidcraft_kernel::map_with_local_pools(chunk, threads, |&(i, j)| {
+                out.extend(tanit_kernel::map_with_local_pools(chunk, threads, |&(i, j)| {
                     if flag(&incomplete, i) || flag(&incomplete, j) {
                         // A mesh that left faces out cannot tell how near the bodies are: measured on
                         // every face of both B-reps.
@@ -887,7 +887,7 @@ pub(super) fn clearance(s: &mut Session, p: &Value) -> Result<Value> {
                         if fx.is_empty() || fy.is_empty() {
                             return Ok(None);
                         }
-                        let d = solidcraft_kernel::faces_closest(&x.body, &fx, &y.body, &fy)?;
+                        let d = tanit_kernel::faces_closest(&x.body, &fx, &y.body, &fy)?;
                         return Ok(d.map(|d| if d.distance < tolerance { 0.0 } else { d.distance }));
                     }
                     measure_nearest_pair(&shapes, i, j, tolerance)
@@ -1013,9 +1013,9 @@ struct PairSummary {
 fn collect_pair_results(
     ctx: &PairContext<'_>,
     close: &[(usize, usize)],
-    results: impl IntoIterator<Item = solidcraft_kernel::Result<PairResult>>,
+    results: impl IntoIterator<Item = tanit_kernel::Result<PairResult>>,
     unchecked: &mut Vec<Unchecked>,
-    mut measure_distance: impl FnMut(&[(usize, usize)]) -> Vec<solidcraft_kernel::Result<Option<f64>>>,
+    mut measure_distance: impl FnMut(&[(usize, usize)]) -> Vec<tanit_kernel::Result<Option<f64>>>,
 ) -> PairSummary {
     let mut known: HashMap<(usize, usize), f64> = HashMap::new();
     let mut unchecked_pairs: HashSet<(usize, usize)> = HashSet::new();
@@ -1100,9 +1100,9 @@ fn collect_pair_results(
 /// alone ([`faces_distance`], with the two bodies' `faces` boxes).
 #[allow(clippy::too_many_arguments)]
 fn measure_pair(
-    (ia, ka, pa): (usize, &solidcraft_kernel::Body, &PlacedMeshRef<'_>),
+    (ia, ka, pa): (usize, &tanit_kernel::Body, &PlacedMeshRef<'_>),
     a: &DistanceShape,
-    (ib, kb, pb): (usize, &solidcraft_kernel::Body, &PlacedMeshRef<'_>),
+    (ib, kb, pb): (usize, &tanit_kernel::Body, &PlacedMeshRef<'_>),
     b: &DistanceShape,
     gap: f64,
     min_volume: f64,
@@ -1128,26 +1128,26 @@ fn measure_pair(
         }
         let Some(&p) = inner.mesh.positions.first() else { return false };
         let world_p = match inner.transform {
-            Some(m) => solidcraft_doc::apply_point(&m, p),
+            Some(m) => tanit_doc::apply_point(&m, p),
             None => p,
         };
         let local_p = match outer.transform {
             Some(m) => {
-                let Some(inv) = solidcraft_doc::mat_inverse(&m) else { return false };
-                solidcraft_doc::apply_point(&inv, world_p)
+                let Some(inv) = tanit_doc::mat_inverse(&m) else { return false };
+                tanit_doc::apply_point(&inv, world_p)
             }
             None => world_p,
         };
         outer.mesh.contains(local_p)
     };
     let touching = mesh.is_some_and(|m| m.distance <= slack);
-    let may_overlap = touching || holds(pa, pb) || holds(pb, pa) || (incomplete_pair && !solidcraft_kernel::apart(ka, kb).unwrap_or(false));
+    let may_overlap = touching || holds(pa, pb) || holds(pb, pa) || (incomplete_pair && !tanit_kernel::apart(ka, kb).unwrap_or(false));
     if may_overlap && open_pair {
         // An open body (surface body, open shell) encloses no volume: the intersection boolean
         // measures none, and an empty result would read as clear. Reported, with the distance
         // unless the pair is only nested (a boundary distance misleads for a sheet inside material).
         out.unchecked = Some(super::interference::OPEN_BODY_NOT_CHECKED.to_string());
-        if touching && let Ok(Some(mut d)) = solidcraft_kernel::body_distance(a, b, f64::INFINITY) {
+        if touching && let Ok(Some(mut d)) = tanit_kernel::body_distance(a, b, f64::INFINITY) {
             if d.distance < tolerance {
                 d.distance = 0.0;
             }
@@ -1173,7 +1173,7 @@ fn measure_pair(
     if incomplete_pair {
         // The meshes miss faces: whatever they cover, every face of both bodies is checked on
         // the B-rep.
-        if solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled()) {
+        if tanit_kernel::watch::current().is_some_and(|w| w.cancelled()) {
             out.unchecked = Some("cancelled".into());
             return out;
         }
@@ -1194,7 +1194,7 @@ fn measure_pair(
     };
     // `mesh` is the nearest pair `body_distance(a, b, gap)` would look for first (same limit,
     // `gap` is finite): measured from it, the meshes are not walked again.
-    match solidcraft_kernel::body_distance_from_mesh(a, b, mesh) {
+    match tanit_kernel::body_distance_from_mesh(a, b, mesh) {
         Ok(mut d) => {
             if d.distance < tolerance {
                 d.distance = 0.0;
@@ -1206,13 +1206,13 @@ fn measure_pair(
     out
 }
 
-/// Each face's kernel box ([`solidcraft_kernel::Body::face_boxes`], which holds the face), grown by
+/// Each face's kernel box ([`tanit_kernel::Body::face_boxes`], which holds the face), grown by
 /// twice the body's tolerance, in face order; `None` for a face the kernel boxes empty or not at
 /// all. The outer `None`: the kernel could not box the body's faces. Worked out once a body, when
 /// a pair first needs it.
 type FaceBoxes = std::sync::OnceLock<Option<Vec<Option<Aabb3>>>>;
 
-fn boxes_of_faces<'a>(k: &solidcraft_kernel::Body, slot: &'a FaceBoxes) -> Option<&'a [Option<Aabb3>]> {
+fn boxes_of_faces<'a>(k: &tanit_kernel::Body, slot: &'a FaceBoxes) -> Option<&'a [Option<Aabb3>]> {
     let boxes = slot.get_or_init(|| {
         let grow = 2.0 * k.tolerance();
         let all = k.face_boxes()?;
@@ -1224,14 +1224,14 @@ fn boxes_of_faces<'a>(k: &solidcraft_kernel::Body, slot: &'a FaceBoxes) -> Optio
 /// The distance between B-rep bodies `a` and `b` when it is within `gap`, from their exact faces
 /// alone, never a mesh. The faces of each body whose boxes ([`FaceBoxes`]) come within `gap` of a
 /// face box of the other body are measured against each other on the trimmed faces, in one
-/// [`solidcraft_kernel::faces_closest`]: every pair of faces within `gap` of each other is among
+/// [`tanit_kernel::faces_closest`]: every pair of faces within `gap` of each other is among
 /// them (a face further than `gap` from a box that holds the other face is further than `gap` from
 /// that face), so the minimum over them is the bodies' distance whenever it is within `gap`. A
 /// face the kernel cannot box is taken. `None` when no face comes within `gap`, and for a `gap` of
 /// 0 (no distance is reported then).
 fn faces_distance(
-    (a, boxes_a): (&solidcraft_kernel::Body, &FaceBoxes),
-    (b, boxes_b): (&solidcraft_kernel::Body, &FaceBoxes),
+    (a, boxes_a): (&tanit_kernel::Body, &FaceBoxes),
+    (b, boxes_b): (&tanit_kernel::Body, &FaceBoxes),
     gap: f64,
 ) -> std::result::Result<Option<BodyDistance>, String> {
     if gap.is_nan() || gap <= 0.0 {
@@ -1258,7 +1258,7 @@ fn faces_distance(
     if faces_a.is_empty() || faces_b.is_empty() {
         return Ok(None);
     }
-    let d = solidcraft_kernel::faces_closest(a, &faces_a, b, &faces_b).map_err(|e| e.to_string())?.ok_or("no exact faces to measure")?;
+    let d = tanit_kernel::faces_closest(a, &faces_a, b, &faces_b).map_err(|e| e.to_string())?.ok_or("no exact faces to measure")?;
     Ok((d.distance <= gap).then_some(d))
 }
 
@@ -1272,8 +1272,8 @@ fn faces_distance(
 /// overlap is never silently reported as clear; and attaches a non-boolean fallback distance
 /// when a pair still lands in `unchecked`.
 fn intersect_pair(
-    a: (usize, &solidcraft_kernel::Body, &DistanceShape),
-    b: (usize, &solidcraft_kernel::Body, &DistanceShape),
+    a: (usize, &tanit_kernel::Body, &DistanceShape),
+    b: (usize, &tanit_kernel::Body, &DistanceShape),
     min_volume: f64,
     tolerance: f64,
     incomplete_pair: bool,
@@ -1287,9 +1287,9 @@ fn intersect_pair(
 /// boolean that misreads one order).
 #[allow(clippy::too_many_arguments)]
 fn intersect_pair_with(
-    run_direct: impl Fn(&solidcraft_kernel::Body, &solidcraft_kernel::Body) -> solidcraft_kernel::Result<Option<solidcraft_kernel::Body>>,
-    (ia, ka, a): (usize, &solidcraft_kernel::Body, &DistanceShape),
-    (ib, kb, b): (usize, &solidcraft_kernel::Body, &DistanceShape),
+    run_direct: impl Fn(&tanit_kernel::Body, &tanit_kernel::Body) -> tanit_kernel::Result<Option<tanit_kernel::Body>>,
+    (ia, ka, a): (usize, &tanit_kernel::Body, &DistanceShape),
+    (ib, kb, b): (usize, &tanit_kernel::Body, &DistanceShape),
     min_volume: f64,
     tolerance: f64,
     incomplete_pair: bool,
@@ -1297,7 +1297,7 @@ fn intersect_pair_with(
     out: &mut PairResult,
 ) {
     let at = shared_center(a, b, ka, kb);
-    let is_cancelled = || solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled());
+    let is_cancelled = || tanit_kernel::watch::current().is_some_and(|w| w.cancelled());
     if is_cancelled() {
         out.unchecked = Some("cancelled".into());
         return;
@@ -1306,7 +1306,7 @@ fn intersect_pair_with(
         if is_cancelled() {
             return;
         }
-        if let Ok(Some(mut d)) = solidcraft_kernel::body_distance(a, b, f64::INFINITY) {
+        if let Ok(Some(mut d)) = tanit_kernel::body_distance(a, b, f64::INFINITY) {
             if d.distance < tolerance {
                 d.distance = 0.0;
             }
@@ -1316,12 +1316,12 @@ fn intersect_pair_with(
         }
     };
     // Why a measured shared part cannot be this pair's (the boolean misread it).
-    let misread = |m: &solidcraft_kernel::MassMeasure| {
+    let misread = |m: &tanit_kernel::MassMeasure| {
         (m.volume > 0.0).then(|| super::interference::impossible_overlap_cached(m, (ia, ka), (ib, kb), masses)).flatten()
     };
-    let record_overlap = |m: solidcraft_kernel::MassMeasure, out: &mut PairResult| {
+    let record_overlap = |m: tanit_kernel::MassMeasure, out: &mut PairResult| {
         if let Some(why) = misread(&m) {
-            if !is_cancelled() && solidcraft_kernel::interiors_disjoint(ka, kb) == Some(true) {
+            if !is_cancelled() && tanit_kernel::interiors_disjoint(ka, kb) == Some(true) {
                 return;
             }
             out.unchecked = Some(why);
@@ -1335,7 +1335,7 @@ fn intersect_pair_with(
             out.unchecked = Some("cancelled".into());
             return;
         }
-        match solidcraft_kernel::overlap_witness(a, b) {
+        match tanit_kernel::overlap_witness(a, b) {
             Ok(None) => {}
             Err(e) => {
                 out.unchecked = Some(e.to_string());
@@ -1409,7 +1409,7 @@ fn intersect_pair_with(
         out.unchecked = Some(unsettled.reason());
         return;
     }
-    if solidcraft_kernel::interiors_disjoint(ka, kb) == Some(true) {
+    if tanit_kernel::interiors_disjoint(ka, kb) == Some(true) {
         return;
     }
     match retry_reframed_intersect(ka, kb, at, &is_cancelled) {
@@ -1451,9 +1451,8 @@ fn intersect_pair_with(
     }
 }
 
-fn run_intersect(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> solidcraft_kernel::Result<Option<solidcraft_kernel::Body>> {
-    solidcraft_kernel::validating(solidcraft_kernel::Validation::EachStep, || solidcraft_kernel::boolean(a, b, solidcraft_kernel::BoolOp::Intersect))
-        .0
+fn run_intersect(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> tanit_kernel::Result<Option<tanit_kernel::Body>> {
+    tanit_kernel::validating(tanit_kernel::Validation::EachStep, || tanit_kernel::boolean(a, b, tanit_kernel::BoolOp::Intersect)).0
 }
 
 /// Outcome of retrying a failed intersection in recentered and/or rigidly rotated local frames.
@@ -1463,7 +1462,7 @@ pub(super) enum ReframedIntersect {
     Empty,
     /// A rigid local-frame intersection succeeded with a positive-volume overlap mapped back to
     /// world space.
-    Overlap(solidcraft_kernel::MassMeasure),
+    Overlap(tanit_kernel::MassMeasure),
     /// Cancelled before or during the retry.
     Cancelled,
     /// Every rigid local frame failed.
@@ -1490,8 +1489,8 @@ const SKEW_ANGLE_RAD: f64 = 0.73;
 /// [`ReframedIntersect::Overlap`] when a validated positive-volume solid is recovered and mapped
 /// back to world space.
 pub(super) fn retry_reframed_intersect(
-    ka: &solidcraft_kernel::Body,
-    kb: &solidcraft_kernel::Body,
+    ka: &tanit_kernel::Body,
+    kb: &tanit_kernel::Body,
     at: cad_values::Vec3,
     is_cancelled: &impl Fn() -> bool,
 ) -> ReframedIntersect {
@@ -1504,10 +1503,10 @@ pub(super) fn retry_reframed_intersect(
     let far = at.x.abs().max(at.y.abs()).max(at.z.abs()) > 1.0;
     let shift = if far { at } else { cad_values::Vec3::ZERO };
     let shifted_pair = if far {
-        let Ok(ta) = solidcraft_kernel::transform(ka, -shift, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0) else {
+        let Ok(ta) = tanit_kernel::transform(ka, -shift, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0) else {
             return ReframedIntersect::Failed;
         };
-        let Ok(tb) = solidcraft_kernel::transform(kb, -shift, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0) else {
+        let Ok(tb) = tanit_kernel::transform(kb, -shift, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0) else {
             return ReframedIntersect::Failed;
         };
         match run_local_pair(&ta, &tb, shift, Ok, is_cancelled) {
@@ -1526,10 +1525,10 @@ pub(super) fn retry_reframed_intersect(
         if is_cancelled() {
             return ReframedIntersect::Cancelled;
         }
-        let (Ok(ra), Ok(rb)) = (solidcraft_kernel::transform_matrix(base_a, fwd), solidcraft_kernel::transform_matrix(base_b, fwd)) else {
+        let (Ok(ra), Ok(rb)) = (tanit_kernel::transform_matrix(base_a, fwd), tanit_kernel::transform_matrix(base_b, fwd)) else {
             continue;
         };
-        match run_local_pair(&ra, &rb, shift, |o| solidcraft_kernel::transform_matrix(&o, inv), is_cancelled) {
+        match run_local_pair(&ra, &rb, shift, |o| tanit_kernel::transform_matrix(&o, inv), is_cancelled) {
             ReframedIntersect::Failed => {}
             done => return done,
         }
@@ -1539,8 +1538,8 @@ pub(super) fn retry_reframed_intersect(
         return ReframedIntersect::Cancelled;
     }
     let (Ok(ra), Ok(rb)) = (
-        solidcraft_kernel::transform(base_a, cad_values::Vec3::ZERO, cad_values::Vec3::ZERO, SKEW_AXIS, SKEW_ANGLE_RAD),
-        solidcraft_kernel::transform(base_b, cad_values::Vec3::ZERO, cad_values::Vec3::ZERO, SKEW_AXIS, SKEW_ANGLE_RAD),
+        tanit_kernel::transform(base_a, cad_values::Vec3::ZERO, cad_values::Vec3::ZERO, SKEW_AXIS, SKEW_ANGLE_RAD),
+        tanit_kernel::transform(base_b, cad_values::Vec3::ZERO, cad_values::Vec3::ZERO, SKEW_AXIS, SKEW_ANGLE_RAD),
     ) else {
         return ReframedIntersect::Failed;
     };
@@ -1548,7 +1547,7 @@ pub(super) fn retry_reframed_intersect(
         &ra,
         &rb,
         shift,
-        |o| solidcraft_kernel::transform(&o, cad_values::Vec3::ZERO, cad_values::Vec3::ZERO, SKEW_AXIS, -SKEW_ANGLE_RAD),
+        |o| tanit_kernel::transform(&o, cad_values::Vec3::ZERO, cad_values::Vec3::ZERO, SKEW_AXIS, -SKEW_ANGLE_RAD),
         is_cancelled,
     )
 }
@@ -1557,10 +1556,10 @@ pub(super) fn retry_reframed_intersect(
 /// any resulting solid via `unrotate` and shifting its measured centroid and bounds back by
 /// `shift`.
 fn run_local_pair(
-    a: &solidcraft_kernel::Body,
-    b: &solidcraft_kernel::Body,
+    a: &tanit_kernel::Body,
+    b: &tanit_kernel::Body,
     shift: cad_values::Vec3,
-    unrotate: impl Fn(solidcraft_kernel::Body) -> solidcraft_kernel::Result<solidcraft_kernel::Body>,
+    unrotate: impl Fn(tanit_kernel::Body) -> tanit_kernel::Result<tanit_kernel::Body>,
     is_cancelled: &impl Fn() -> bool,
 ) -> ReframedIntersect {
     for (first, second) in [(a, b), (b, a)] {
@@ -1576,7 +1575,7 @@ fn run_local_pair(
                 let Ok(unrotated) = unrotate(overlap) else {
                     continue;
                 };
-                let Ok(mut m) = solidcraft_kernel::measure_mass(&unrotated) else {
+                let Ok(mut m) = tanit_kernel::measure_mass(&unrotated) else {
                     continue;
                 };
                 if !m.volume.is_finite() || m.volume <= 0.0 {
@@ -1595,19 +1594,19 @@ fn run_local_pair(
 /// Intersects `ka` and `kb` translated by `-at` (so a proven overlap witness sits at the origin)
 /// and translates the measured overlap box and centroid back by `+at`.
 fn intersect_shifted_overlap(
-    ka: &solidcraft_kernel::Body,
-    kb: &solidcraft_kernel::Body,
+    ka: &tanit_kernel::Body,
+    kb: &tanit_kernel::Body,
     at: cad_values::Vec3,
     swap: bool,
-) -> Option<solidcraft_kernel::MassMeasure> {
+) -> Option<tanit_kernel::MassMeasure> {
     if !at.is_finite() {
         return None;
     }
-    let ta = solidcraft_kernel::transform(ka, -at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0).ok()?;
-    let tb = solidcraft_kernel::transform(kb, -at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0).ok()?;
+    let ta = tanit_kernel::transform(ka, -at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0).ok()?;
+    let tb = tanit_kernel::transform(kb, -at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0).ok()?;
     let (first, second) = if swap { (&tb, &ta) } else { (&ta, &tb) };
     let overlap = run_intersect(first, second).ok()??;
-    let mut m = solidcraft_kernel::measure_mass(&overlap).ok()?;
+    let mut m = tanit_kernel::measure_mass(&overlap).ok()?;
     if !m.volume.is_finite() || m.volume <= 0.0 {
         return None;
     }
@@ -1618,7 +1617,7 @@ fn intersect_shifted_overlap(
 
 /// Center of the shared region of `a` and `b`, falling back to their exact bounding boxes when a
 /// display mesh is empty or incomplete.
-fn shared_center(a: &DistanceShape, b: &DistanceShape, ka: &solidcraft_kernel::Body, kb: &solidcraft_kernel::Body) -> cad_values::Vec3 {
+fn shared_center(a: &DistanceShape, b: &DistanceShape, ka: &tanit_kernel::Body, kb: &tanit_kernel::Body) -> cad_values::Vec3 {
     let region = shared_region(a, b);
     if !region.is_empty() {
         return region.center();
@@ -1645,11 +1644,11 @@ fn shared_region(a: &DistanceShape, b: &DistanceShape) -> Aabb3 {
     Aabb3 { min: min - g, max: max + g }
 }
 
-/// [`solidcraft_kernel::measure_mass`] of `body` moved by `-at` and back: far from the origin, the
+/// [`tanit_kernel::measure_mass`] of `body` moved by `-at` and back: far from the origin, the
 /// centre of a thin part loses its precision (its moments are large numbers that nearly cancel).
-fn measure_near_origin(body: &solidcraft_kernel::Body, at: cad_values::Vec3) -> solidcraft_kernel::Result<solidcraft_kernel::MassMeasure> {
-    let moved = solidcraft_kernel::transform(body, -at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0)?;
-    let mut m = solidcraft_kernel::measure_mass(&moved)?;
+fn measure_near_origin(body: &tanit_kernel::Body, at: cad_values::Vec3) -> tanit_kernel::Result<tanit_kernel::MassMeasure> {
+    let moved = tanit_kernel::transform(body, -at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0)?;
+    let mut m = tanit_kernel::measure_mass(&moved)?;
     m.centroid += at;
     m.bbox = Aabb3 { min: m.bbox.min + at, max: m.bbox.max + at };
     Ok(m)
@@ -1671,7 +1670,7 @@ fn nearest_lists(
     boxes: &[Aabb3],
     allowed: &dyn Fn(usize, usize) -> bool,
     known: &mut HashMap<(usize, usize), f64>,
-    mut measure: impl FnMut(&[(usize, usize)]) -> Vec<solidcraft_kernel::Result<Option<f64>>>,
+    mut measure: impl FnMut(&[(usize, usize)]) -> Vec<tanit_kernel::Result<Option<f64>>>,
 ) -> BTreeMap<usize, Vec<(usize, f64)>> {
     let key = |i: usize, j: usize| (i.min(j), i.max(j));
     let gap_of = |i: usize, j: usize| match (boxes.get(i), boxes.get(j)) {
@@ -1679,7 +1678,7 @@ fn nearest_lists(
         _ => f64::INFINITY,
     };
     // The hierarchy leaves out boxes that are not finite, and orders gaps exactly only for a
-    // finite target ([`solidcraft_geom::NearestBoxes`]): with such a box, the full sorted list.
+    // finite target ([`tanit_geom::NearestBoxes`]): with such a box, the full sorted list.
     let finite = |b: &Aabb3| [b.min, b.max].iter().all(|p| p.is_finite());
     let tree = if boxes.iter().all(|b| b.is_empty() || finite(b)) { Bvh::try_new(boxes.get(..n).unwrap_or(boxes)).ok() } else { None };
     // Each subject's candidates, by box gap.

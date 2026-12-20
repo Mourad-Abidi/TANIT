@@ -2,12 +2,12 @@
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::{SolveApp, ui_kit};
 use serde_json::json;
-use solidcraft_engine::{
+use tanit_engine::{
     doc::render_settings::RenderSettings,
     panels::{Direction, Flow},
     render::job::Phase,
 };
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub(super) const SIZE_PRESETS: [(&str, u32, u32); 3] = [("HD", 1280, 720), ("Full HD", 1920, 1080), ("4K UHD", 3840, 2160)];
 
@@ -47,7 +47,7 @@ pub(crate) fn shared_shots(app: &mut SolveApp, ui: &mut egui::Ui, flow: Flow, in
     let mut visible = Vec::new();
     let controls = |ui: &mut egui::Ui| {
         if inline {
-            let response = ui_kit::strip_toggle(ui, true, solidcraft_ui_text::tr_label("Hide Shots strip"));
+            let response = ui_kit::strip_toggle(ui, true, tanit_ui_text::tr_label("Hide Shots strip"));
             crate::scenario::publish_target("render:shots:hide", response.rect);
             hide = response.clicked();
         }

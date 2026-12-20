@@ -1,9 +1,9 @@
 //! True retained-triangle optics on a concave SolidCraft extrusion.
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CpuHost, JobId, Phase};
 use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::Session;
+use tanit_gpu::wavefront;
+use tanit_render::job::{CpuHost, JobId, Phase};
 
 fn capture(s: &mut Session, params: &Value, out: &Path, name: &str) -> Result<(), Box<dyn Error>> {
     let checked = s.execute("render.preflight", params)?;
@@ -31,7 +31,7 @@ fn refuse(s: &mut Session, params: &Value, expected: &str) -> Result<(), Box<dyn
     Ok(())
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let output = std::env::args_os().nth(1).ok_or("usage: penumbra_closed_mesh_cad NEW_OUTPUT_DIR")?;
     fs::create_dir(&output)?;
     let out = fs::canonicalize(output)?;
@@ -87,6 +87,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     params["raytrace"]["dielectrics"][0]["absorption_per_mm"] = json!([0.028, 0.004, 0.018]);
     capture(&mut scene, &params, &out, "closed-mesh")?;
     fs::write(out.join("parameters.json"), serde_json::to_vec_pretty(&params)?)?;
-    fs::write(out.join("OPUS-Shape-Study.solidcraft"), solidcraft_io::write_design_container(&scene.doc)?)?;
+    fs::write(out.join("OPUS-Shape-Study.solidcraft"), tanit_io::write_design_container(&scene.doc)?)?;
     Ok(())
 }

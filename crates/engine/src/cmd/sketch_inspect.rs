@@ -3,8 +3,8 @@
 
 use cad_values::{Seg2, Vec2, Vec3};
 use serde_json::Value;
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::Aabb3;
+use tanit_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, num, string_list, vec3};
@@ -110,12 +110,12 @@ fn teeth_exact(teeth: &[crate::kernel::CombTooth]) -> Vec<(Vec3, f64, Vec3)> {
 /// (mesh bodies have no curves): `density` exact teeth along it. `None` when there is none, or
 /// it is on a body `shown` leaves out.
 fn edge_teeth(
-    st: &solidcraft_doc::ModelState,
+    st: &tanit_doc::ModelState,
     at: Vec3,
     density: usize,
-    shown: impl Fn(&solidcraft_doc::ModelBody) -> bool,
+    shown: impl Fn(&tanit_doc::ModelBody) -> bool,
 ) -> Result<Option<Vec<(Vec3, f64, Vec3)>>> {
-    let mut best: Option<(f64, &solidcraft_doc::ModelBody, usize)> = None;
+    let mut best: Option<(f64, &tanit_doc::ModelBody, usize)> = None;
     for b in st.bodies.iter().filter(|b| !b.body.is_mesh()) {
         if let Some((d, edge)) = crate::kernel::comb_edge_near(&b.body, at)?
             && best.is_none_or(|x| d < x.0)
@@ -158,7 +158,7 @@ fn pick_teeth(s: &Session, pick: &CombPick, density: usize) -> Result<Vec<(Strin
             let world = s.world_state()?;
             let (body, face) = iso_face_at(s, &world, *at).ok_or_else(|| bad(cmd, "no face there"))?;
             let mut out = Vec::new();
-            for (k, line) in body.iso_lines(face, *count, solidcraft_doc::display_quality::current())?.iter().enumerate() {
+            for (k, line) in body.iso_lines(face, *count, tanit_doc::display_quality::current())?.iter().enumerate() {
                 out.push((format!("face@{},{},{}#{k}", at.x, at.y, at.z), teeth_exact(&crate::kernel::iso_comb(&body.body, face, line, density)?)));
             }
             Ok(out)
@@ -277,7 +277,7 @@ fn min_of(teeth: &[(Vec3, f64, Vec3)]) -> Option<(f64, Vec3)> {
 /// The facet nearest `at` of a mesh body `shown` takes, within 1 mm: (body index, facet). A mesh
 /// body has no exact faces, so its facets answer ([`super::mesh::nearest_facet`]); a B-rep body is
 /// never taken here, its faces are found exactly.
-fn mesh_facet_at(st: &solidcraft_doc::ModelState, at: Vec3, shown: impl Fn(&solidcraft_doc::ModelBody) -> bool) -> Option<(usize, u32)> {
+fn mesh_facet_at(st: &tanit_doc::ModelState, at: Vec3, shown: impl Fn(&tanit_doc::ModelBody) -> bool) -> Option<(usize, u32)> {
     let mut best: Option<(f64, usize, u32)> = None;
     for (bi, b) in st.bodies.iter().enumerate().filter(|(_, b)| shown(b)) {
         let Some((f, d)) = super::mesh::nearest_facet(b, at) else { continue };
@@ -322,7 +322,7 @@ thread_local! {
 /// is the same as scanning the mesh once for each face: a face's entry is updated only by its own
 /// triangles (those whose `tri_face` is that face), still in triangle order and with the same sums,
 /// so each face keeps the same smallest radius, and the first of equal ones, bit for bit.
-fn face_min_radius(m: &solidcraft_geom::Mesh, first: u32, count: u32) -> Vec<Option<(f64, Vec3)>> {
+fn face_min_radius(m: &tanit_geom::Mesh, first: u32, count: u32) -> Vec<Option<(f64, Vec3)>> {
     let mut found: Vec<Option<(f64, Vec3)>> = vec![None; count as usize];
     // A triangle without a `tri_face` entry is on no face, as `zip` leaves it out.
     for (t, face) in m.triangles.iter().zip(&m.tri_face) {
@@ -429,7 +429,7 @@ fn exact_or_mesh<E>(exact: std::result::Result<Option<(f64, Vec3)>, E>, mesh: im
 }
 
 /// Face `face`'s smallest radius on the mesh `m` (a face index past `u32` has none).
-fn mesh_face_radius(m: &solidcraft_geom::Mesh, face: usize) -> Option<(f64, Vec3)> {
+fn mesh_face_radius(m: &tanit_geom::Mesh, face: usize) -> Option<(f64, Vec3)> {
     let f = u32::try_from(face).ok()?;
     face_min_radius(m, f, 1).into_iter().next().flatten()
 }
@@ -438,25 +438,25 @@ fn mesh_face_radius(m: &solidcraft_geom::Mesh, face: usize) -> Option<(f64, Vec3
 const DEFAULT_ISO_COUNT: usize = 8;
 
 /// The visible model body whose face is nearest `at` (within its pick tolerance), and that face.
-fn iso_face_at<'a>(s: &Session, st: &'a solidcraft_doc::ModelState, at: Vec3) -> Option<(&'a solidcraft_doc::ModelBody, usize)> {
+fn iso_face_at<'a>(s: &Session, st: &'a tanit_doc::ModelState, at: Vec3) -> Option<(&'a tanit_doc::ModelBody, usize)> {
     face_within(s, st, at, 0.0)
 }
 
 /// [`iso_face_at`] with the reach at least `floor` (mm) on any body, however small.
-fn face_within<'a>(s: &Session, st: &'a solidcraft_doc::ModelState, at: Vec3, floor: f64) -> Option<(&'a solidcraft_doc::ModelBody, usize)> {
+fn face_within<'a>(s: &Session, st: &'a tanit_doc::ModelState, at: Vec3, floor: f64) -> Option<(&'a tanit_doc::ModelBody, usize)> {
     st.bodies
         .iter()
         .filter(|b| s.body_visible(&b.name))
         .filter_map(|b| {
-            let (d, f) = solidcraft_doc::appearance::nearest_face(b, at)?;
-            (d <= solidcraft_doc::appearance::pick_tolerance(b).max(floor)).then_some((d, b, f))
+            let (d, f) = tanit_doc::appearance::nearest_face(b, at)?;
+            (d <= tanit_doc::appearance::pick_tolerance(b).max(floor)).then_some((d, b, f))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, b, f)| (b, f))
 }
 
 /// `inspect.isocurve`: the picked faces' isoparametric curves (`count` each way, exact and cut to
-/// each face's trims, [`solidcraft_doc::ModelBody::iso_lines`]), kept so the viewport draws them.
+/// each face's trims, [`tanit_doc::ModelBody::iso_lines`]), kept so the viewport draws them.
 /// View state only, like the other analyses: the design and its undo history are untouched.
 fn isocurves(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "inspect.isocurve";
@@ -483,7 +483,7 @@ fn isocurves(s: &mut Session, p: &Value) -> Result<Value> {
     for v in faces {
         let at = vec3(v).ok_or_else(|| bad(cmd, "`faces` must list points [x,y,z] on faces"))?;
         let (body, face) = iso_face_at(s, &st, at).ok_or_else(|| bad(cmd, "no face there"))?;
-        let lines = body.iso_lines(face, count, solidcraft_doc::display_quality::current())?;
+        let lines = body.iso_lines(face, count, tanit_doc::display_quality::current())?;
         let along_u = lines.iter().filter(|l| l.along_u).count();
         shown.push(IsoFace { body: body.name.clone(), face, count, u_curves: along_u, v_curves: lines.len() - along_u });
         curves.extend(lines.iter().map(|l| l.points.iter().map(|q| [q.x, q.y, q.z]).collect::<Vec<_>>()));
@@ -492,9 +492,7 @@ fn isocurves(s: &mut Session, p: &Value) -> Result<Value> {
     if bool_(p, "add").unwrap_or(false) {
         // A face picked again shows its new count, once.
         let again = |k: &crate::IsoPick| {
-            picks
-                .iter()
-                .any(|(f, n)| n.body == k.body && st.body(&k.body).and_then(|b| solidcraft_doc::appearance::face_index_at(b, k.at)) == Some(*f))
+            picks.iter().any(|(f, n)| n.body == k.body && st.body(&k.body).and_then(|b| tanit_doc::appearance::face_index_at(b, k.at)) == Some(*f))
         };
         s.isocurves.retain(|k| !again(k));
     } else {
@@ -509,9 +507,9 @@ impl Session {
     /// The curves Isocurve Analysis shows, for the viewport to draw: those of each face in
     /// [`Session::isocurves`] of a visible body drawn at all ([`Session::display_opacity`]), found
     /// again from its picked point (worked out once per face and count,
-    /// [`solidcraft_doc::ModelBody::iso_lines`]), at display quality `quality` (the one the
+    /// [`tanit_doc::ModelBody::iso_lines`]), at display quality `quality` (the one the
     /// viewport's window draws at). A pick whose body or face is gone shows nothing.
-    pub fn isocurve_lines(&self, quality: solidcraft_doc::display_quality::DisplayQuality) -> Vec<std::sync::Arc<[crate::kernel::IsoLine]>> {
+    pub fn isocurve_lines(&self, quality: tanit_doc::display_quality::DisplayQuality) -> Vec<std::sync::Arc<[crate::kernel::IsoLine]>> {
         if self.isocurves.is_empty() {
             return Vec::new();
         }
@@ -520,7 +518,7 @@ impl Session {
             .iter()
             .filter_map(|k| {
                 let b = st.body(&k.body).filter(|b| self.body_visible(&b.name) && self.display_opacity(&b.name) > 0.0)?;
-                let face = solidcraft_doc::appearance::face_index_at(b, k.at)?;
+                let face = tanit_doc::appearance::face_index_at(b, k.at)?;
                 b.iso_lines(face, k.count, quality).ok()
             })
             .collect()
@@ -558,7 +556,7 @@ fn center_of_mass(s: &mut Session, p: &Value) -> Result<Value> {
         } else if b.has_cached_measure() {
             b.measure().map(|m| (m.volume, m.centroid)).map_err(EngineError::from)
         } else {
-            solidcraft_kernel::measure_mass(&b.body).map(|m| (m.volume, m.centroid)).map_err(EngineError::from)
+            tanit_kernel::measure_mass(&b.body).map(|m| (m.volume, m.centroid)).map_err(EngineError::from)
         };
         let (volume, centroid) = match measured {
             Ok((v, c)) if v.is_finite() && c.is_finite() => (v, c),
@@ -598,7 +596,7 @@ mod min_radius_tests;
 mod tests {
     use cad_geom::det::DetMath;
     use serde_json::{Value, json};
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     use crate::Session;
 
@@ -685,7 +683,7 @@ mod tests {
     /// out of the circle (away from its centre), and `density` is the number of teeth.
     #[test]
     fn an_edge_comb_is_exact_and_has_density_teeth() {
-        use solidcraft_doc::display_quality::{DisplayQuality, set_current};
+        use tanit_doc::display_quality::{DisplayQuality, set_current};
         let mut s = Session::default();
         s.execute("solid.cylinder", &json!({"base": [50, 0, 0], "radius": 0.75, "height": 40})).unwrap();
         let mut feet = Vec::new();
@@ -959,7 +957,7 @@ mod tests {
         let face = &r["faces"][0];
         assert_eq!((face["u_curves"].as_u64(), face["v_curves"].as_u64()), (Some(5), Some(5)), "{face}");
         assert_eq!(s.isocurves.len(), 1);
-        assert_eq!(s.isocurve_lines(solidcraft_doc::display_quality::current()).iter().map(|l| l.len()).sum::<usize>(), 10);
+        assert_eq!(s.isocurve_lines(tanit_doc::display_quality::current()).iter().map(|l| l.len()).sum::<usize>(), 10);
         // A hole of radius 3 through it along X, at half height.
         s.execute("solid.cylinder", &json!({"radius": 3, "height": 30, "base": [-15, 0, 20], "axis": "X", "operation": "cut"})).unwrap();
         let r = s.execute("inspect.isocurve", &json!({"faces": [[0, 10, 20]], "count": 9})).unwrap();
@@ -993,7 +991,7 @@ mod tests {
         assert_eq!(s.isocurves.last().map(|k| k.count), Some(4));
         let before = s.doc.clone();
         s.execute("inspect.isocurve", &json!({"clear": true})).unwrap();
-        assert!(s.isocurves.is_empty() && s.isocurve_lines(solidcraft_doc::display_quality::current()).is_empty());
+        assert!(s.isocurves.is_empty() && s.isocurve_lines(tanit_doc::display_quality::current()).is_empty());
         assert!(std::sync::Arc::ptr_eq(&before, &s.doc), "view state only: the design is untouched");
         // Hostile counts and picks.
         for count in [json!(0), json!(-3), json!(2.5), json!(101), json!(1e300), json!("8"), json!([4])] {

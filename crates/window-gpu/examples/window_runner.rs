@@ -1,8 +1,8 @@
 //! Opens one window on the crate's own runner and painter (no eframe):
 //! `cargo run -p solidcraft-window-gpu --example window_runner`.
 
-use solidcraft_window_gpu::egui_wgpu;
-use solidcraft_window_gpu::runner::{App, Frame, RunOptions, run};
+use tanit_window_gpu::egui_wgpu;
+use tanit_window_gpu::runner::{App, Frame, RunOptions, run};
 
 struct Demo {
     clicks: u32,

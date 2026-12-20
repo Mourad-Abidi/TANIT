@@ -155,7 +155,7 @@ pub(super) fn home(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painte
         "axis_view:home",
         "home",
         "home",
-        solidcraft_ui_text::tr_label("Home view"),
+        tanit_ui_text::tr_label("Home view"),
     );
 }
 

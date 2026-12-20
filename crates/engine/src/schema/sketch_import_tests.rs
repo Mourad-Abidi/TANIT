@@ -1,6 +1,6 @@
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_io::MAX_DRAWING_BYTES;
+use tanit_derive::json;
+use tanit_io::MAX_DRAWING_BYTES;
 
 use super::{
     AirfoilInserted, DrawingBoundsParams, DrawingBoundsResult, DrawingInserted, ExportDxfParams, ExportDxfResult, InsertAirfoilParams,
@@ -22,7 +22,7 @@ const DAT: &str = "Six\n1 0.002\n0.5 0.06\n0.1 0.04\n0 0\n0.1 -0.03\n0.5 -0.04\n
 const SVG_NO_SHEET: &str = r#"<svg xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="4" height="3"/></svg>"#;
 
 /// An SVG that names no size is read at 96 dpi: one of its user units is this many mm, which is
-/// what `solidcraft_io` scales by.
+/// what `tanit_io` scales by.
 const PX_MM: f64 = 25.4 / 96.0;
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -105,7 +105,7 @@ fn strict_keeps_todays_errors() {
         ("sketch.insert_airfoil", json!({"chord": 100, "path": "  "})),
         ("sketch.insert_airfoil", json!({"chord": 100, "path": 5})),
         ("sketch.insert_airfoil", json!({"chord": 100, "path": "x".repeat(4096)})),
-        ("sketch.insert_airfoil", json!({"chord": 100, "text": "x".repeat(solidcraft_io::MAX_AIRFOIL_BYTES + 1)})),
+        ("sketch.insert_airfoil", json!({"chord": 100, "text": "x".repeat(tanit_io::MAX_AIRFOIL_BYTES + 1)})),
         ("sketch.insert_airfoil", json!({"chord": 0, "text": DAT})),
         ("sketch.insert_airfoil", json!({"chord": -5, "text": DAT})),
         ("sketch.insert_airfoil", json!({"chord": null, "text": DAT})),

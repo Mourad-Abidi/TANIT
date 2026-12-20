@@ -10,13 +10,13 @@
 use std::path::Path;
 
 use serde_json::Value;
-use solidcraft_doc::drawing::DEFAULT_DPI;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::ids;
-use solidcraft_geom::paper::line::LineKind;
-use solidcraft_geom::paper::{GridReport, Group, MAX_RECORDS, Pictures, Prepared, Scene};
-use solidcraft_io::MAX_DRAWING_BYTES;
-use solidcraft_io::paper::{DPI, Lines, PaperColour, PdfMetadata, PdfOptions, PdfPictures, PngColour, PngOptions};
+use tanit_doc::drawing::DEFAULT_DPI;
+use tanit_doc::drawing::Drawing;
+use tanit_doc::ids;
+use tanit_geom::paper::line::LineKind;
+use tanit_geom::paper::{GridReport, Group, MAX_RECORDS, Pictures, Prepared, Scene};
+use tanit_io::MAX_DRAWING_BYTES;
+use tanit_io::paper::{DPI, Lines, PaperColour, PdfMetadata, PdfOptions, PdfPictures, PngColour, PngOptions};
 
 use super::CommandSpec;
 use crate::drawing_pictures::SheetPictures;
@@ -272,7 +272,7 @@ fn export_reply(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, act
         if path.len() > MAX_PATH_BYTES || !named {
             return Err(bad(CMD, format!("path must be a .{extension} file")));
         }
-        solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
+        tanit_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
     }
     let mut drawn = Vec::with_capacity(sheets.len());
     // What lies outside each sheet is read before anything is written, by the check's own rule. It
@@ -315,7 +315,7 @@ fn export_reply(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, act
                 let group = d.resolve_view(view).map_or(sheet_group, |view| view.line_group.value);
                 LineKind::Visible.width_mm(group)
             };
-            let (dxf, report) = solidcraft_io::paper::paper_dxf(prepared, &wide).map_err(|e| bad(CMD, e.to_string()))?;
+            let (dxf, report) = tanit_io::paper::paper_dxf(prepared, &wide).map_err(|e| bad(CMD, e.to_string()))?;
             pictures_left_out = Some(report.pictures_left_out);
             (dxf.into_bytes(), GridReport::default(), None)
         }
@@ -331,7 +331,7 @@ fn export_reply(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, act
             let xmp = stamp.as_ref().map(|(stamp, _)| stamp.xmp()).unwrap_or_default();
             let info = stamp.as_ref().map(|(stamp, _)| stamp.info()).unwrap_or_default();
             let metadata = stamp.is_some().then_some(PdfMetadata { xmp: &xmp, info: &info });
-            let (pdf, reports) = solidcraft_io::paper::paper_pdf_pages_with_metadata(
+            let (pdf, reports) = tanit_io::paper::paper_pdf_pages_with_metadata(
                 &scenes,
                 &options,
                 lines,
@@ -348,7 +348,7 @@ fn export_reply(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, act
         }
         (_, None) => {
             let (svg, grid) =
-                solidcraft_io::paper::paper_svg_on(prepared, paper, lines, &pictures[0], DEFAULT_DPI).map_err(|e| bad(CMD, e.to_string()))?;
+                tanit_io::paper::paper_svg_on(prepared, paper, lines, &pictures[0], DEFAULT_DPI).map_err(|e| bad(CMD, e.to_string()))?;
             let svg = match &stamp {
                 Some((stamp, _)) => stamp.into_svg(svg),
                 None => svg,
@@ -359,8 +359,7 @@ fn export_reply(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, act
             // Bounded only for the reply: a file may be as large as the sheet needs.
             let limit = if request.path.is_some() { usize::MAX } else { MAX_DRAWING_BYTES };
             let mut held = Held { bytes: Vec::new(), limit };
-            let written =
-                solidcraft_io::paper::paper_png_with(prepared, options, lines, &pictures[0], &mut held).map_err(|e| bad(CMD, e.to_string()))?;
+            let written = tanit_io::paper::paper_png_with(prepared, options, lines, &pictures[0], &mut held).map_err(|e| bad(CMD, e.to_string()))?;
             (held.bytes, written.grid, Some(written.pixels))
         }
     };
@@ -373,13 +372,10 @@ fn export_reply(s: &mut Session, p: &Value, bytes_out: Option<&mut Vec<u8>>, act
     let (path, svg) = match (request.path, bytes_out) {
         (Some(path), _) => {
             // Checked again just before writing, as the view DXF does.
-            solidcraft_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
+            tanit_io::vfs::check(&path).map_err(|e| EngineError::Other(e.to_string()))?;
             let file = Path::new(&path);
-            let written = if request.new_file {
-                solidcraft_io::safe_write::create_atomic(file, &document)
-            } else {
-                solidcraft_io::write_atomic(file, &document, false)
-            };
+            let written =
+                if request.new_file { tanit_io::safe_write::create_atomic(file, &document) } else { tanit_io::write_atomic(file, &document, false) };
             written.map_err(|e| EngineError::Other(e.to_string()))?;
             (Some(path), None)
         }
@@ -436,7 +432,7 @@ fn stamp_sheets(
     d: &Drawing,
     sheets: &[u64],
     drawn: &mut [SheetScene],
-) -> std::result::Result<(solidcraft_io::export_stamp::ExportStamp, String), String> {
+) -> std::result::Result<(tanit_io::export_stamp::ExportStamp, String), String> {
     let mut stamp = super::export_stamp::design_stamp(s)?;
     stamp.drawing = Some(d.name.clone()).filter(|name| !name.is_empty());
     stamp.revision = sheets.first().and_then(|sheet| super::export_stamp::sheet_revision(d, *sheet));

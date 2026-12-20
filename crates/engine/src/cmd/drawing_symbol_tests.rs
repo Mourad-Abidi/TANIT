@@ -1,9 +1,9 @@
 use std::f64::consts::TAU;
 
-use solidcraft_derive::json;
-use solidcraft_doc::drawing::symbol::Piece;
-use solidcraft_geom::Seg2Geom;
-use solidcraft_geom::paper::MAX_SIDE_MM;
+use tanit_derive::json;
+use tanit_doc::drawing::symbol::Piece;
+use tanit_geom::Seg2Geom;
+use tanit_geom::paper::MAX_SIDE_MM;
 
 use super::*;
 use crate::schema::tests::conforms;
@@ -187,7 +187,7 @@ fn random_symbols_are_kept_on_paper_or_refused() {
     for symbol in &d.symbols {
         for piece in &symbol.pieces {
             if let Piece::Stroke { path, .. } | Piece::Fill { path } = piece {
-                let on_paper = |b: solidcraft_geom::Aabb2| [b.min.x, b.min.y, b.max.x, b.max.y].into_iter().all(|v| v.abs() <= MAX_SIDE_MM);
+                let on_paper = |b: tanit_geom::Aabb2| [b.min.x, b.min.y, b.max.x, b.max.y].into_iter().all(|v| v.abs() <= MAX_SIDE_MM);
                 assert!(path.iter().all(|seg| on_paper(seg.bounds())), "{}", symbol.name);
             }
         }
@@ -206,9 +206,9 @@ fn place_one(s: &mut Session, p: Value) -> Value {
 /// A box 80 x 40 x 30 mm as the part Bracket, and a drawing of it, open, with a front view at 1:1 at
 /// (200, 150), and the mark of [`mark`] defined. The session, the view, the occurrence and the mark.
 fn viewed() -> (Session, u64, u64, Value) {
-    use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-    use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-    use solidcraft_geom::drawing_view::NamedView;
+    use tanit_doc::drawing::view::{View, ViewKind, ViewPlace};
+    use tanit_doc::drawing_view::{ViewDirection, ViewOverrides};
+    use tanit_geom::drawing_view::NamedView;
     let mut s = Session::default();
     let part = run(&mut s, "component.create", json!({"name": "Bracket"}))["occurrence"].as_u64().unwrap();
     run(&mut s, "solid.box", json!({"length": 80, "width": 40, "height": 30, "body_name": "Box"}));

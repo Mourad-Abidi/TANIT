@@ -1,7 +1,7 @@
 //! The Forms feature panel shares the application's normal panel and form controls.
 use super::*;
 use crate::ui_kit::{self, Container, Edge, Surface};
-use solidcraft_ui_kit::BackingTooltipExt as _;
+use tanit_ui_kit::BackingTooltipExt as _;
 
 const PRIMITIVES: [(&str, &str); 8] = [
     ("box", "forms.prototype.box"),
@@ -23,7 +23,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
     let frame = ui_kit::Panel::feature_frame(ui.ctx(), app.ui.layout, crate::frame::Side::Right).inner_margin(t.space_12);
     Container::new(ui.ctx(), Surface::Feature)
-        .edge("solidcraft_forms_panel", Edge::Right)
+        .edge("tanit_forms_panel", Edge::Right)
         .default_size(t.form_card_width + t.space_24)
         .size_range(t.form_card_width..=t.form_card_width * 1.5)
         .resizable(true)
@@ -278,7 +278,7 @@ fn header_status(app: &mut SolveApp, ui: &mut egui::Ui) {
 }
 /// Count selected entities, independently of the filter used for the next pick.
 pub(super) fn selection_summary(app: &SolveApp) -> String {
-    let locale = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let locale = tanit_ui_text::Locale::for_language(&app.preferences.language);
     let mut counts = [0_usize; 4];
     for element in &app.forms_prototype.elements {
         let index = match element {
@@ -380,13 +380,13 @@ fn primitive(app: &mut SolveApp, ui: &mut egui::Ui) {
 fn pipe_settings(app: &mut SolveApp, ui: &mut egui::Ui) {
     if let Some(pipe) = app.session.forms_prototype.as_ref().and_then(|f| f.pipe.as_ref()) {
         let source = match &pipe.source {
-            solidcraft_engine::doc::forms::PipeSource::Sketch { sketch, .. } => app
+            tanit_engine::doc::forms::PipeSource::Sketch { sketch, .. } => app
                 .session
                 .doc
                 .feature(sketch.0)
                 .map(|f| f.name.clone())
                 .unwrap_or_else(|| tr!(app, "forms.prototype.pipe_source_required").to_owned()),
-            solidcraft_engine::doc::forms::PipeSource::Edges { body, .. } => body.0.clone(),
+            tanit_engine::doc::forms::PipeSource::Edges { body, .. } => body.0.clone(),
         };
         ui.label(tr!("forms.prototype.pipe_summary", source = &source));
         ui.add(
@@ -427,7 +427,7 @@ fn display(app: &mut SolveApp, ui: &mut egui::Ui) {
         ("forms.prototype.cage", &mut app.forms_prototype.cage),
         ("forms.prototype.wire", &mut app.forms_prototype.wire),
     ] {
-        let label = solidcraft_ui_text::tr_by_id(key);
+        let label = tanit_ui_text::tr_by_id(key);
         crate::ui_kit::checkbox(ui, label, value);
     }
     let mut level = app.session.forms_prototype.as_ref().map_or(3, |f| f.levels);

@@ -77,7 +77,7 @@ fn a_case_holds_no_name_the_applications_error_quotes() {
     let s = wall();
     let fillet = json!({"edges": [[15, 0, 10], [15, 2, 10]], "radius": "1.5 mm"});
     let mut scratch = s.scratch();
-    let case = solidcraft_kernel::kernel_case("solid.fillet", "abc123", || {
+    let case = tanit_kernel::kernel_case("solid.fillet", "abc123", || {
         scratch.execute("solid.fillet", &fillet).map_err(|e| format!("feature `Customer bracket` on body `Secret wall`: {e}"))
     })
     .unwrap();

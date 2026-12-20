@@ -4,9 +4,9 @@
 //! rows read the stored document and run commands.
 
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::sketch::{Link, LinkKind, LinkSource};
-use solidcraft_theme::Tokens;
+use tanit_engine::Sel;
+use tanit_engine::sketch::{Link, LinkKind, LinkSource};
+use tanit_theme::Tokens;
 
 use crate::{
     SolveApp,
@@ -106,14 +106,14 @@ fn source_label(app: &SolveApp, src: &LinkSource) -> String {
 fn label(app: &SolveApp, link: &Link) -> String {
     let what = source_label(app, &link.source);
     let mut label = match link.kind {
-        LinkKind::Intersect => format!("{}: {what}", solidcraft_ui_text::tr_label("Intersect")),
-        LinkKind::Include => format!("{}: {what}", solidcraft_ui_text::tr_label("Include 3D Geometry")),
+        LinkKind::Intersect => format!("{}: {what}", tanit_ui_text::tr_label("Intersect")),
+        LinkKind::Include => format!("{}: {what}", tanit_ui_text::tr_label("Include 3D Geometry")),
         _ => what,
     };
     if let Some(p) = &link.placement
         && !p.source.is_empty()
     {
-        label.push_str(&format!(" ({})", solidcraft_engine::doc::project::path_label(&app.session.doc, &p.source)));
+        label.push_str(&format!(" ({})", tanit_engine::doc::project::path_label(&app.session.doc, &p.source)));
     }
     label
 }
@@ -154,7 +154,7 @@ fn entries(app: &SolveApp, sketch: u64) -> Vec<Entry> {
             let mut text = label(app, link);
             let state = status(app, sketch, link);
             if let Some(state) = state {
-                text.push_str(&format!(" — {}", solidcraft_ui_text::tr_label(state)));
+                text.push_str(&format!(" — {}", tanit_ui_text::tr_label(state)));
             }
             let curves =
                 sk.link_curves(&link.id).into_iter().filter_map(|c| sk.curves.get(c)).map(|c| Sel::SketchCurve { id: c.id.clone(), sketch: None });
@@ -256,7 +256,7 @@ mod tests {
         let sk = h.app.session.doc.sketch(sketch).unwrap();
         let face_link = sk.link(&face).unwrap().clone();
         assert_eq!(label(&h.app, &face_link), "Face of Plate (A:2)");
-        let sketch_curve = solidcraft_engine::sketch::Link {
+        let sketch_curve = tanit_engine::sketch::Link {
             id: "l_c4".into(),
             source: LinkSource::SketchCurve { sketch: 0, curve: "c4".into() },
             placement: None,
@@ -273,7 +273,7 @@ mod tests {
         assert_eq!(label(&h.app, &lowercase_body), "Face of plate");
 
         h.app.preferences.language = "zh".into();
-        let _scope = solidcraft_ui_text::scope("zh");
+        let _scope = tanit_ui_text::scope("zh");
         assert_eq!(label(&h.app, &face_link), "Plate 的面 (A:2)");
         assert_eq!(label(&h.app, &sketch_curve), "草图曲线 c4");
         assert_eq!(label(&h.app, &lowercase_body), "plate 的面");
@@ -317,8 +317,8 @@ mod tests {
             let stored = h.app.session.doc.sketch(receiver).unwrap().link(link).unwrap();
             assert_eq!(stored.placement.as_ref().map(|p| p.source.clone()), expected);
             h.app.run("sketch.finish", json!({})).unwrap();
-            let mut reopened = solidcraft_engine::Session::default();
-            reopened.doc = solidcraft_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
+            let mut reopened = tanit_engine::Session::default();
+            reopened.doc = tanit_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
             reopened.refresh();
             let st = reopened.model.state();
             let l = st.sketch(receiver).unwrap().sketch.link(link).unwrap();
@@ -340,8 +340,7 @@ mod tests {
         h.app.run("sketch.finish", json!({})).unwrap();
         h.app.run("sketch.edit", json!({"sketch":sketch})).unwrap();
         let sk = h.app.session.doc.sketch(sketch).unwrap();
-        let victim =
-            sk.link_curves(&face).into_iter().find(|c| matches!(sk.curves[*c].kind, solidcraft_engine::sketch::CurveKind::Line { .. })).unwrap();
+        let victim = sk.link_curves(&face).into_iter().find(|c| matches!(sk.curves[*c].kind, tanit_engine::sketch::CurveKind::Line { .. })).unwrap();
         let victim = sk.curves[victim].id.clone();
         let before = h.app.session.doc.to_json();
         crate::delete::request(&mut h.app, json!({"items":[{"type":"sketch_curve","id":victim},{"type":"feature","id":spare}]}));
@@ -353,8 +352,8 @@ mod tests {
         let sk = h.app.session.doc.sketch(sketch).unwrap();
         assert!(sk.curve_index(&victim).is_none());
         assert!(sk.link(&face).is_some(), "the remaining projection stays linked");
-        let mut reopened = solidcraft_engine::Session::default();
-        reopened.doc = solidcraft_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
+        let mut reopened = tanit_engine::Session::default();
+        reopened.doc = tanit_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
         reopened.refresh();
         assert!(reopened.doc.sketch(sketch).unwrap().link(&face).is_some());
         assert!(reopened.doc.sketch(sketch).unwrap().curve_index(&victim).is_none());
@@ -367,7 +366,7 @@ mod tests {
             h.app.run("sketch.edit", json!({"sketch":sketch})).unwrap();
             let sk = h.app.session.doc.sketch(sketch).unwrap();
             let victim =
-                sk.link_curves(&face).into_iter().find(|c| matches!(sk.curves[*c].kind, solidcraft_engine::sketch::CurveKind::Line { .. })).unwrap();
+                sk.link_curves(&face).into_iter().find(|c| matches!(sk.curves[*c].kind, tanit_engine::sketch::CurveKind::Line { .. })).unwrap();
             let mut p = json!({"entities":[sk.curves[victim].id]});
             if let Some(policy) = policy {
                 p["preserve_projection_link"] = json!(policy);

@@ -1,5 +1,5 @@
 //! The cell grid as the rest of SolidCraft calls it: the crate's planner, a refusal as
-//! [`solidcraft_kernel::KernelError::Invalid`] with the planner's words.
+//! [`tanit_kernel::KernelError::Invalid`] with the planner's words.
 
 use crate::api::CellGridLimits;
 use crate::data::{CellGridPlan, CellGridSpec, GridCell, SketchCell};
@@ -9,7 +9,7 @@ use crate::living_hinge::{LivingHingeError, NearEdge};
 use crate::{CellGridError, MAX_SIDES, MAX_SNAP_INSET, MIN_SIZE};
 use cad_values::{Loop2, Region2, Vec2};
 
-use solidcraft_kernel::{KernelError, Result};
+use tanit_kernel::{KernelError, Result};
 
 /// The ranges a cell grid's spec is taken in.
 pub const CELL_GRID_LIMITS: CellGridLimits = CellGridLimits { min_size: MIN_SIZE, max_sides: MAX_SIDES, max_snap_inset: MAX_SNAP_INSET };
@@ -25,18 +25,18 @@ pub fn default_cell_grid() -> CellGridSpec {
 }
 
 /// The cells of the grid `spec` over `field` (nested closed loops: a field, a keep-out inside it,
-/// and so on). A refusal is [`solidcraft_kernel::KernelError::Invalid`] with the planner's words.
+/// and so on). A refusal is [`tanit_kernel::KernelError::Invalid`] with the planner's words.
 pub fn plan_cell_grid(field: &[Loop2], spec: &CellGridSpec) -> Result<CellGridPlan> {
     crate::plan(field, spec).map_err(refused)
 }
 
 /// The cells of a grid of the sketched cell `cell` over `field`, nested as for [`plan_cell_grid`].
-/// A refusal is [`solidcraft_kernel::KernelError::Invalid`] with the planner's words.
+/// A refusal is [`tanit_kernel::KernelError::Invalid`] with the planner's words.
 pub fn plan_sketch_cell_grid(field: &[Loop2], cell: &SketchCell, spec: &CellGridSpec) -> Result<CellGridPlan> {
     crate::plan_sketch(field, cell, spec).map_err(refused)
 }
 
-/// The opening of `cell` as regions. A refusal is [`solidcraft_kernel::KernelError::Invalid`] with the
+/// The opening of `cell` as regions. A refusal is [`tanit_kernel::KernelError::Invalid`] with the
 /// planner's words.
 pub fn cell_regions(cell: &GridCell) -> Result<Vec<Region2>> {
     cell.regions().map_err(refused)
@@ -70,7 +70,7 @@ fn frame_loops(loops: &[Loop2], angle: f64, field: bool) -> std::result::Result<
 /// loops of the sketch plane, with the slots along `angle` (radians, from the sketch's X axis).
 /// The lattice is centred on the area, or anchored at the sketch point `anchor`. The plan is in
 /// the hinge frame (`u` along the slots, `v` across the rows). A refusal is
-/// [`solidcraft_kernel::KernelError::Invalid`] with the planner's words.
+/// [`tanit_kernel::KernelError::Invalid`] with the planner's words.
 pub fn plan_living_hinge(field: &[Loop2], plate: &[Loop2], spec: &LivingHingeSpec, angle: f64, anchor: Option<Vec2>) -> Result<LivingHingePlan> {
     let f = frame_loops(field, angle, true).map_err(hinge_refused)?;
     let p = frame_loops(plate, angle, false).map_err(hinge_refused)?;
@@ -123,15 +123,15 @@ pub struct PlateOutline {
 }
 
 /// The outline of the plate `body` seen along `plane`'s normal (design 6.1): its flat faces
-/// parallel to the plane read exactly ([`solidcraft_kernel::parallel_faces`]), and the union of
-/// those facing along the normal ([`solidcraft_kernel::planar_regions_boolean`], no boolean for
+/// parallel to the plane read exactly ([`tanit_kernel::parallel_faces`]), and the union of
+/// those facing along the normal ([`tanit_kernel::planar_regions_boolean`], no boolean for
 /// one face). A face is `in_plane` when its level is within the read tolerance of 0.
 ///
 /// # Errors
 /// The kernel's, for a mesh body, a body without size, a face not read exactly and a union that
 /// is refused.
-pub fn living_hinge_plate_outline(body: &solidcraft_kernel::Body, plane: &cad_values::Plane) -> Result<PlateOutline> {
-    let read = solidcraft_kernel::parallel_faces(body, plane)?;
+pub fn living_hinge_plate_outline(body: &tanit_kernel::Body, plane: &cad_values::Plane) -> Result<PlateOutline> {
+    let read = tanit_kernel::parallel_faces(body, plane)?;
     let tolerance = read.tolerance;
     let faces: Vec<PlateFace> =
         read.faces.into_iter().map(|f| PlateFace { in_plane: f.level.abs() <= tolerance, regions: f.regions, level: f.level, up: f.up }).collect();
@@ -139,7 +139,7 @@ pub fn living_hinge_plate_outline(body: &solidcraft_kernel::Body, plane: &cad_va
     for f in faces.iter().filter(|f| f.up) {
         regions = Some(match regions {
             None => f.regions.clone(),
-            Some(acc) => solidcraft_kernel::planar_regions_boolean(&acc, &f.regions, solidcraft_kernel::BoolOp::Union, tolerance)?,
+            Some(acc) => tanit_kernel::planar_regions_boolean(&acc, &f.regions, tanit_kernel::BoolOp::Union, tolerance)?,
         });
     }
     Ok(PlateOutline { regions: regions.unwrap_or_default(), faces, walls: read.walls, other: read.other, tolerance })
@@ -168,7 +168,7 @@ mod tests {
         // a refusal carries solidcore's words whole
         let bad = CellGridSpec { size: f64::NAN, ..spec };
         let words = ops::plan_cell_grid(&field, &bad).unwrap_err().to_string();
-        assert_eq!(plan_cell_grid(&field, &bad).unwrap_err(), solidcraft_kernel::KernelError::Invalid(words));
+        assert_eq!(plan_cell_grid(&field, &bad).unwrap_err(), tanit_kernel::KernelError::Invalid(words));
     }
 
     #[test]
@@ -185,7 +185,7 @@ mod tests {
         // a refusal carries solidcore's words whole
         let bad = SketchCell { pitch_x: f64::NAN, ..cell };
         let words = ops::plan_sketch_cell_grid(&field, &bad, &spec).unwrap_err().to_string();
-        assert_eq!(plan_sketch_cell_grid(&field, &bad, &spec).unwrap_err(), solidcraft_kernel::KernelError::Invalid(words));
+        assert_eq!(plan_sketch_cell_grid(&field, &bad, &spec).unwrap_err(), tanit_kernel::KernelError::Invalid(words));
     }
 
     /// Twice the signed area of a loop of lines (shoelace), for the plate tests.
@@ -200,8 +200,8 @@ mod tests {
     }
 
     /// The plate of the plate tests: 40 x 20, 2 thick, its top in the XY plane.
-    fn plate() -> solidcraft_kernel::Body {
-        solidcraft_kernel::box_solid(cad_values::Vec3::new(0.0, 0.0, -2.0), cad_values::Vec3::new(40.0, 20.0, 0.0)).unwrap()
+    fn plate() -> tanit_kernel::Body {
+        tanit_kernel::box_solid(cad_values::Vec3::new(0.0, 0.0, -2.0), cad_values::Vec3::new(40.0, 20.0, 0.0)).unwrap()
     }
 
     #[test]
@@ -221,8 +221,8 @@ mod tests {
     #[test]
     fn plate_outline_of_a_recessed_plate_fills_the_recess() {
         // the pocket x in [10, 30], y in [5, 15], from 1 below the top to 1 above it
-        let pocket = solidcraft_kernel::box_solid(cad_values::Vec3::new(10.0, 5.0, -1.0), cad_values::Vec3::new(30.0, 15.0, 1.0)).unwrap();
-        let body = solidcraft_kernel::boolean(&plate(), &pocket, solidcraft_kernel::BoolOp::Cut).unwrap().unwrap();
+        let pocket = tanit_kernel::box_solid(cad_values::Vec3::new(10.0, 5.0, -1.0), cad_values::Vec3::new(30.0, 15.0, 1.0)).unwrap();
+        let body = tanit_kernel::boolean(&plate(), &pocket, tanit_kernel::BoolOp::Cut).unwrap().unwrap();
         let o = living_hinge_plate_outline(&body, &cad_values::Plane::XY).unwrap();
         let up: Vec<_> = o.faces.iter().filter(|f| f.up).collect();
         assert_eq!(up.len(), 2, "the top and the recess floor");

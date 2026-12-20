@@ -1,10 +1,10 @@
 use super::*;
 use crate::blur_plan::{self, PxRect, Run};
 use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor, wgpu};
-use solidcraft_window_gpu::FrameCompositor;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use tanit_window_gpu::FrameCompositor;
 
 thread_local! { static CURRENT: RefCell<Option<Current>> = const { RefCell::new(None) }; }
 thread_local! { static SURFACE_ALPHA: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) }; }
@@ -60,7 +60,7 @@ struct Host {
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: std::sync::Weak<egui::epaint::mutex::RwLock<egui_wgpu::Renderer>>,
-    lost: solidcraft_viewport_gpu::DeviceLost,
+    lost: tanit_viewport_gpu::DeviceLost,
     format: wgpu::TextureFormat,
     capability: std::sync::OnceLock<Capability>,
     split: bool,
@@ -109,7 +109,7 @@ impl State {
         self.retire();
         self.failure = None;
         self.hook = None;
-        let window = solidcraft_viewport_egui::window_device(rs);
+        let window = tanit_viewport_egui::window_device(rs);
         self.host = Some(Host {
             adapter: rs.adapter.clone(),
             device_type: rs.adapter.get_info().device_type,
@@ -137,7 +137,7 @@ impl State {
             if let Some(renderer) = self.host.as_ref().and_then(|h| h.renderer.upgrade()) {
                 let mut renderer = renderer.write();
                 renderer.frame_compositor = None;
-                renderer.callback_resources.remove::<solidcraft_window_gpu::Compositor>();
+                renderer.callback_resources.remove::<tanit_window_gpu::Compositor>();
             }
         }
     }
@@ -297,7 +297,7 @@ impl State {
             let mut renderer = renderer.write();
             // eframe's painter (the vendored egui-wgpu's hook) and our own runner's painter.
             renderer.frame_compositor = Some(Arc::new(Vendored(shared.clone())));
-            renderer.callback_resources.insert(solidcraft_window_gpu::Compositor(shared.clone()));
+            renderer.callback_resources.insert(tanit_window_gpu::Compositor(shared.clone()));
         }
         CURRENT.with(|c| *c.borrow_mut() = Some(Current { shared: shared.clone(), window: id }));
         scope
@@ -319,7 +319,7 @@ impl State {
         if validate_radius(hook.blur)? == 0.0 {
             return Err("a panel hook needs a blur radius above 0".into());
         }
-        let (built, error) = solidcraft_viewport_gpu::capture_errors(&host.device, || HookPipeline::new(host, &hook));
+        let (built, error) = tanit_viewport_gpu::capture_errors(&host.device, || HookPipeline::new(host, &hook));
         if let Some(error) = error {
             return Err(error.to_string());
         }
@@ -547,7 +547,7 @@ pub fn fixture_state(
             device: device.clone(),
             queue: queue.clone(),
             renderer: Arc::downgrade(renderer),
-            lost: solidcraft_viewport_gpu::DeviceLost::watch(device),
+            lost: tanit_viewport_gpu::DeviceLost::watch(device),
             format,
             capability: match policy {
                 FixturePolicy::Production => std::sync::OnceLock::new(),
@@ -898,7 +898,7 @@ impl Shared {
         if !current {
             inner.gpu = None;
             inner.counts.clear_live();
-            let (gpu, failure) = solidcraft_viewport_gpu::capture_errors(device, || {
+            let (gpu, failure) = tanit_viewport_gpu::capture_errors(device, || {
                 Gpu::new(device, self.host.format, size, steps, offset, self.hook.is_some(), &mut inner.counts)
             });
             if let Some(error) = failure {
@@ -913,7 +913,7 @@ impl Shared {
         let Inner { gpu, counts, .. } = &mut *inner;
         let Some(gpu) = gpu else { return false };
         gpu.ready_serial = serial;
-        let (_, failed) = solidcraft_viewport_gpu::capture_errors(device, || {
+        let (_, failed) = tanit_viewport_gpu::capture_errors(device, || {
             gpu.grow_markers(device, bindings, counts);
             if let Some(hook) = &self.hook {
                 gpu.grow_hook_markers(device, hook, bindings);
@@ -1043,7 +1043,7 @@ impl FrameCompositor for Shared {
             }
             if start < end {
                 let mut ui = load_pass(encoder, "blur_ui_segment", &composition);
-                solidcraft_window_gpu::render_run(renderer, &mut ui, &jobs[start..end], screen, mesh_offset);
+                tanit_window_gpu::render_run(renderer, &mut ui, &jobs[start..end], screen, mesh_offset);
                 mesh_offset += jobs[start..end].iter().filter(|job| matches!(&job.primitive, egui::epaint::Primitive::Mesh(_))).count();
                 segment_passes += 1;
             }

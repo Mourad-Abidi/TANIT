@@ -7,16 +7,16 @@
 use super::scan::{self, count};
 use super::*;
 use cad_geom::det::DetMath;
-use solidcraft_math::numbered::number_regions;
-use solidcraft_math::prelude::*;
 use std::fmt::Debug;
+use tanit_math::numbered::number_regions;
+use tanit_math::prelude::*;
 
 // ---------------------------------------------------------------------------------------------
 // The scans as they were (their counting aside).
 // ---------------------------------------------------------------------------------------------
 
 fn join_touching_old(regions: Vec<NumberedRegion>, tol: f64) -> Result<(Vec<NumberedRegion>, bool)> {
-    use solidcraft_math::numbered::NumberedLoop as NL;
+    use tanit_math::numbered::NumberedLoop as NL;
     let mut pieces: Vec<(Seg2, Vec<usize>)> = Vec::new();
     for lp in regions.iter().flat_map(NumberedRegion::loops) {
         pieces.extend(lp.lp.segs.iter().copied().zip(lp.from.iter().cloned()));
@@ -105,7 +105,7 @@ fn join_touching_old(regions: Vec<NumberedRegion>, tol: f64) -> Result<(Vec<Numb
                 return Err(fail("touching profiles are too detailed"));
             }
         }
-        loops.push(lp.merged_lines(solidcraft_math::numbered::continues_straight));
+        loops.push(lp.merged_lines(tanit_math::numbered::continues_straight));
     }
     let (outers, holes): (Vec<NL>, Vec<NL>) = loops.into_iter().partition(|l| l.lp.signed_area() > 0.0);
     let mut joined: Vec<NumberedRegion> = outers.into_iter().map(|outer| NumberedRegion { outer, holes: Vec::new() }).collect();
@@ -725,7 +725,7 @@ fn the_cuts_found_near_a_line_are_those_the_kernel_finds_among_all_the_ends() {
         let (mut near, mut picked) = (Vec::new(), Vec::new());
         for _ in 0..40 {
             let (a, b) = (ends[rng.below(ends.len())], ends[rng.below(ends.len())]);
-            let want = solidcraft_kernel::affine::points_along_segment(a, b, &ends, tol);
+            let want = tanit_kernel::affine::points_along_segment(a, b, &ends, tol);
             let got = finder.along(a, b, tol, &mut near, &mut picked);
             let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
             assert_eq!(bits(&want), bits(&got), "seed {seed}: {a:?} {b:?}");

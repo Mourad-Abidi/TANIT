@@ -2,21 +2,21 @@ use cad_geom::det::DetMath;
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::MAX_PLACEMENT_DEPTH;
-use solidcraft_doc::drawing::DEFAULT_DPI;
-use solidcraft_doc::drawing::fold::Axonometry;
-use solidcraft_doc::drawing::length_format::LengthFormat;
-use solidcraft_doc::drawing::projection_symbol::title_block_paper_in_line_group;
-use solidcraft_doc::drawing::view::{Beside, DetailBoundary, Diagonal, View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{Exploded, ViewDirection, ViewOverrides};
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_sheet::DrawingBorderProfile;
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide};
-use solidcraft_geom::paper::line::{LineGroup, LineKind};
-use solidcraft_geom::paper::{Clip, NoPictures, ObjectKind};
-use solidcraft_geom::pixel_grid::GridWindow;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_derive::json;
+use tanit_doc::MAX_PLACEMENT_DEPTH;
+use tanit_doc::drawing::DEFAULT_DPI;
+use tanit_doc::drawing::fold::Axonometry;
+use tanit_doc::drawing::length_format::LengthFormat;
+use tanit_doc::drawing::projection_symbol::title_block_paper_in_line_group;
+use tanit_doc::drawing::view::{Beside, DetailBoundary, Diagonal, View, ViewKind, ViewPlace};
+use tanit_doc::drawing_view::{Exploded, ViewDirection, ViewOverrides};
+use tanit_geom::cell::Projection;
+use tanit_geom::drawing_sheet::DrawingBorderProfile;
+use tanit_geom::drawing_view::{NamedView, ProjectedSide};
+use tanit_geom::paper::line::{LineGroup, LineKind};
+use tanit_geom::paper::{Clip, NoPictures, ObjectKind};
+use tanit_geom::pixel_grid::GridWindow;
+use tanit_kernel::api::record::Vec3;
 
 use super::*;
 use crate::schema::drawing_scene::{SheetPaperScene, SheetSceneResult};
@@ -53,11 +53,11 @@ pub(crate) fn front_and_top() -> (Session, u64, [u64; 2]) {
 /// design needn't have), which `not_drawable_apart` refuses before any joint is read. Written into
 /// the drawing as the file holds it: no command makes it.
 pub(crate) fn not_drawable_yet(s: &mut Session, view: u64) {
-    use solidcraft_doc::drawing_view::{JointPose, Pose};
+    use tanit_doc::drawing_view::{JointPose, Pose};
     let mut d = (**s.drawing("test").unwrap()).clone();
     let record = d.views.iter_mut().find(|v| v.id == view).unwrap();
     let settings = &mut Arc::make_mut(record).settings;
-    settings.visual_style = Some(solidcraft_render::VisualStyle::Shaded);
+    settings.visual_style = Some(tanit_render::VisualStyle::Shaded);
     settings.pose = Some(Pose::Joints(vec![JointPose { joint: 1, values: vec![0.0] }].into()));
     s.doc_mut().put_drawing(Arc::new(d));
 }
@@ -86,7 +86,7 @@ fn front_and_top_of(mut s: Session) -> (Session, u64, [u64; 2]) {
     run(&mut s, "drawing.create", json!({}));
     let mut d = (**s.drawing("test").unwrap()).clone();
     Arc::make_mut(&mut d.sheets[0]).set_title_block(None);
-    let mut id_source = solidcraft_doc::ids::IdSource::seeded(4890);
+    let mut id_source = tanit_doc::ids::IdSource::seeded(4890);
     let (sheet, source) = (d.sheets[0].id, d.sources[0].id);
     let mut add = |d: &mut Drawing, kind: ViewKind, place: ViewPlace, settings: ViewOverrides| {
         let id = d.allocate_id(&mut id_source).unwrap();
@@ -117,7 +117,7 @@ fn front_and_top_of(mut s: Session) -> (Session, u64, [u64; 2]) {
 pub(crate) fn nest(s: &mut Session, level: u64) {
     let (component, parent) = (1000 + level, if level == 0 { 0 } else { 1000 + level - 1 });
     let doc = s.doc_mut();
-    doc.components.push(solidcraft_doc::Component { id: component, name: format!("L{level}"), parent, ..Default::default() });
+    doc.components.push(tanit_doc::Component { id: component, name: format!("L{level}"), parent, ..Default::default() });
     let name = format!("L{level}");
     // From JSON, so a field another change adds to occurrences takes its default here.
     let occurrence = json!({"id": 5000 + level, "component": component, "parent": parent, "name": name});
@@ -264,7 +264,7 @@ fn labels(record: &Sheet) -> Set {
             language: String::new(),
             font: String::new(),
             text_direction: crate::drawing_dimension_paper::TextDirection::Aligned,
-            text_height: solidcraft_doc::drawing::DEFAULT_TEXT_MM,
+            text_height: tanit_doc::drawing::DEFAULT_TEXT_MM,
             ends: Vec::new(),
         },
         &[],
@@ -360,11 +360,11 @@ fn sheet_sketch_strokes_keep_paper_coordinates_and_read_only_source() {
     assert_eq!(s.doc.drawing(owner).unwrap().sheet_sketch(id).unwrap().sketch, solved.sketch);
 
     // Reopening and solving through the same read-only boundary gives the same writer input.
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let again = sketch::paper_group(&reopened.solve_sheet_sketch(owner, id).unwrap(), 0.35).unwrap();
     assert_eq!(again, group);
     let scene = Scene::new(Vec2::new(420.0, 297.0), vec![group]);
-    let svg = || solidcraft_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap().0;
+    let svg = || tanit_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap().0;
     assert_eq!(svg(), svg());
     assert!(String::from_utf8(svg()).unwrap().contains("data-kind=\"sketch\""));
 }
@@ -467,7 +467,7 @@ fn sheet_sketch_strokes_omit_construction_and_name_invalid_centerlines() {
         solved.sketch.curves[0].construction = construction;
         solved.sketch.curves[0].centerline = true;
         if !construction {
-            solved.sketch.curves[0].kind = solidcraft_sketch::CurveKind::Circle { c: 1, r: 10.0 };
+            solved.sketch.curves[0].kind = tanit_sketch::CurveKind::Circle { c: 1, r: 10.0 };
         }
         let why = sketch::paper_group(&solved, 0.5).unwrap_err().to_string();
         assert!(
@@ -483,16 +483,16 @@ fn sheet_sketch_strokes_do_not_close_a_short_open_curve_by_tolerance() {
     let (mut s, owner, id) = stroke_editor();
     run(&mut s, "sketch.line", json!({"points":[[10,10],[30,10]],"infer":false}));
     let mut solved = s.doc.solve_sheet_sketch(owner, id).unwrap();
-    solved.sketch.points[2].pos = solved.sketch.points[1].pos + Vec2::new(solidcraft_geom::EPS / 2.0, 0.0);
+    solved.sketch.points[2].pos = solved.sketch.points[1].pos + Vec2::new(tanit_geom::EPS / 2.0, 0.0);
     let group = sketch::paper_group(&solved, 0.5).unwrap();
     let (path, closed, _) = stroke_path(&group.items[0]);
     assert!(!closed && path[0].start() != path[0].end());
-    assert!(path[0].start().dist(path[0].end()) < solidcraft_geom::EPS);
+    assert!(path[0].start().dist(path[0].end()) < tanit_geom::EPS);
 }
 
 #[test]
 fn sheet_sketch_strokes_refuse_hostile_geometry_without_a_polyline_fallback() {
-    use solidcraft_sketch::{CurveKind, SolveStatus};
+    use tanit_sketch::{CurveKind, SolveStatus};
     let (mut s, owner, id) = stroke_editor();
     run(&mut s, "sketch.line", json!({"points":[[10,10],[30,10]],"infer":false}));
     let original = s.doc.solve_sheet_sketch(owner, id).unwrap();
@@ -500,7 +500,7 @@ fn sheet_sketch_strokes_refuse_hostile_geometry_without_a_polyline_fallback() {
         assert!(sketch::paper_group(&original, width).is_err(), "width {width}");
     }
     let mut cases = Vec::new();
-    let mut add = |change: fn(&mut solidcraft_doc::drawing::SolvedSheetSketch)| {
+    let mut add = |change: fn(&mut tanit_doc::drawing::SolvedSheetSketch)| {
         let mut bad = original.clone();
         change(&mut bad);
         cases.push(bad);
@@ -520,7 +520,7 @@ fn sheet_sketch_strokes_refuse_hostile_geometry_without_a_polyline_fallback() {
     add(|s| s.sketch.view.three_d = true);
     add(|s| s.sketch.curves[0].link = Some("unresolved".into()));
     add(|s| {
-        s.sketch.equations.push(solidcraft_sketch::EquationCurve {
+        s.sketch.equations.push(tanit_sketch::EquationCurve {
             curve: s.sketch.curves[0].id.clone(),
             x: None,
             y: "x".into(),
@@ -541,7 +541,7 @@ fn sheet_sketch_strokes_refuse_hostile_geometry_without_a_polyline_fallback() {
 
 #[test]
 fn sheet_sketch_strokes_respect_the_exact_paper_record_limit() {
-    use solidcraft_sketch::{CurveKind, Sketch};
+    use tanit_sketch::{CurveKind, Sketch};
     let (s, owner, id) = stroke_editor();
     let mut solved = s.doc.solve_sheet_sketch(owner, id).unwrap();
     let mut geometry = Sketch::new();
@@ -550,7 +550,7 @@ fn sheet_sketch_strokes_respect_the_exact_paper_record_limit() {
     // 19,998 ellipse strokes at 5 records each, plus the group itself: 99,991.
     let ellipse = geometry.add_curve(CurveKind::Ellipse { c: centre, m: major, r: 5.0 }, None).unwrap();
     let template = geometry.curves[ellipse].clone();
-    geometry.curves = (0..19_998).map(|i| solidcraft_sketch::Curve { id: format!("ellipse{i}"), ..template.clone() }).collect();
+    geometry.curves = (0..19_998).map(|i| tanit_sketch::Curve { id: format!("ellipse{i}"), ..template.clone() }).collect();
     let pts = (0..9).map(|i| geometry.add_point(Vec2::new(20.0 + i as f64, 20.0 + (i % 2) as f64), None).unwrap()).collect();
     geometry.add_curve(CurveKind::Spline { pts, control: false, degree: 3, periodic: false, nurbs: None, handles: Vec::new() }, None).unwrap();
     solved.sketch = geometry;
@@ -591,7 +591,7 @@ fn a_sheet_is_its_border_then_its_views_by_id() {
     let replied: Vec<(Value, Value)> = reply["views"].as_array().unwrap().iter().map(|v| (v["view"].clone(), v["status"].clone())).collect();
     assert_eq!(replied, order.map(|id| (json!(ids::encode(id)), json!("drawn"))));
 
-    let (svg, _) = solidcraft_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
+    let (svg, _) = tanit_io::paper::paper_svg(&scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
     let svg = String::from_utf8(svg).unwrap();
     let borders: Vec<usize> = svg.match_indices("data-kind=\"drawing_border\"").map(|(at, _)| at).collect();
     let first_view = svg.find("data-kind=\"view\"").unwrap();
@@ -642,7 +642,7 @@ fn a_view_of_many_lines_draws_as_its_snapshot() {
 #[test]
 fn a_sheets_title_block_is_drawn_after_its_views() {
     let (mut s, sheet, [front, top]) = front_and_top();
-    let block = solidcraft_geom::title_block::default_block();
+    let block = tanit_geom::title_block::default_block();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": serde_json::to_value(&block).unwrap()}));
     let scene = built(&s, sheet).scene;
     let order = if front < top { [front, top] } else { [top, front] };
@@ -673,7 +673,7 @@ fn a_sheets_title_block_is_drawn_after_its_views() {
 #[test]
 fn the_title_blocks_symbol_follows_the_drawings_projection() {
     let (mut s, sheet, _) = front_and_top();
-    let block = solidcraft_geom::title_block::default_block();
+    let block = tanit_geom::title_block::default_block();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": serde_json::to_value(&block).unwrap()}));
     let block_of = |s: &Session, projection: Projection| {
         let d = s.drawing("test").unwrap();
@@ -1208,7 +1208,7 @@ fn after_a_model_change_the_last_scene_shows_until_its_views_are_drawn_again() {
 #[test]
 fn a_scene_is_for_the_faces_its_title_blocks_text_is_set_in() {
     let (mut s, sheet, _) = front_and_top();
-    let block = solidcraft_geom::title_block::default_block();
+    let block = tanit_geom::title_block::default_block();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": serde_json::to_value(&block).unwrap()}));
     let again = |s: &mut Session| {
         let d = (**s.drawing("test").unwrap()).clone();
@@ -1246,13 +1246,13 @@ fn a_scene_is_for_the_faces_its_title_blocks_text_is_set_in() {
 /// (#4890 F5).
 #[test]
 fn a_title_blocks_text_follows_its_sheet_and_the_model() {
-    use solidcraft_geom::cell::{Content, Format, Part, Source};
-    use solidcraft_geom::title_block::CellKind;
+    use tanit_geom::cell::{Content, Format, Part, Source};
+    use tanit_geom::title_block::CellKind;
     let (mut s, first, _) = front_and_top();
     let drawing = ids::encode(s.open_drawing.unwrap());
     let source = s.drawing("test").unwrap().sources[0].id;
     let second = run(&mut s, "drawing.sheet.add", json!({}))["sheet"].as_str().and_then(ids::decode).unwrap();
-    let mut block = solidcraft_geom::title_block::default_block();
+    let mut block = tanit_geom::title_block::default_block();
     let mass = block.cells.iter_mut().find_map(|c| if let CellKind::Text(text) = &mut c.kind { Some(text) } else { None }).unwrap();
     mass.content = Content(vec![Part::Field { source: Source::Component, key: "mass".into(), format: Format::default() }]);
     let block = serde_json::to_value(&block).unwrap();
@@ -1277,8 +1277,8 @@ fn a_title_blocks_text_follows_its_sheet_and_the_model() {
 
 #[test]
 fn a_title_block_reads_name_split_properties_through_rename_undo_and_reopen() {
-    use solidcraft_geom::cell::{Content, Format, Part, Source};
-    use solidcraft_geom::title_block::CellKind;
+    use tanit_geom::cell::{Content, Format, Part, Source};
+    use tanit_geom::title_block::CellKind;
 
     let mut s = Session::default();
     let component = run(&mut s, "component.create", json!({"name": "C2600101_Housing"}))["component"].clone();
@@ -1288,7 +1288,7 @@ fn a_title_block_reads_name_split_properties_through_rename_undo_and_reopen() {
     let drawing = s.open_drawing.unwrap();
     let record = s.drawing("test").unwrap();
     let (sheet, source) = (record.sheets[0].id, record.sources[0].id);
-    let mut block = solidcraft_geom::title_block::default_block();
+    let mut block = tanit_geom::title_block::default_block();
     for (cell, property) in [("identification_number", "Num"), ("title", "Name")] {
         let cell = block.cells.iter_mut().find(|c| c.name == cell).unwrap();
         let CellKind::Text(text) = &mut cell.kind else { panic!("expected a text cell") };
@@ -1392,7 +1392,7 @@ fn a_picked_line_says_its_views_turn() {
 #[test]
 fn a_title_blocks_text_waits_for_its_font_off_the_windows_thread() {
     let (mut s, sheet, _) = front_and_top();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     settled(&mut s, sheet);
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block_overrides": {"title": "Plate \u{30fa}"}}));
@@ -1417,7 +1417,7 @@ fn a_dimensions_text_waits_for_its_font_off_the_windows_thread() {
     let added = run(&mut s, "drawing.dimension.add", p)["dimension"].as_str().and_then(ids::decode).unwrap();
     // The search's answer for this character is held back until the reads below have been made, so
     // they see the text waiting however fast the search thread is.
-    let hold = solidcraft_sketch::fallback::gate::hold('\u{30f7}');
+    let hold = tanit_sketch::fallback::gate::hold('\u{30f7}');
     // Its text through edit, which lays nothing out: add asks for a font itself (it never waits), and
     // the read this test watches must be the first to ask.
     run(&mut s, "drawing.dimension.edit", json!({"dimension": ids::encode(added), "set": {"override_text": "\u{30f7} 100"}}));
@@ -1623,12 +1623,12 @@ fn adding_a_dimension_never_waits_for_its_texts_font() {
 /// block's text again: its mass is read from the state, not the design.
 #[test]
 fn a_title_blocks_text_follows_the_model_state_alone() {
-    use solidcraft_geom::cell::{Content, Format, Part, Source};
-    use solidcraft_geom::title_block::CellKind;
+    use tanit_geom::cell::{Content, Format, Part, Source};
+    use tanit_geom::title_block::CellKind;
     let (mut s, sheet, _) = front_and_top();
     let drawing = ids::encode(s.open_drawing.unwrap());
     let source = s.drawing("test").unwrap().sources[0].id;
-    let mut block = solidcraft_geom::title_block::default_block();
+    let mut block = tanit_geom::title_block::default_block();
     let mass = block.cells.iter_mut().find_map(|c| if let CellKind::Text(text) = &mut c.kind { Some(text) } else { None }).unwrap();
     mass.content = Content(vec![Part::Field { source: Source::Component, key: "mass".into(), format: Format::default() }]);
     let documents = json!({"source": ids::encode(source), "component": 0});
@@ -1791,7 +1791,7 @@ fn two_assembled_one_apart() -> (Session, u64, [u64; 3], u64) {
     run(&mut s, "drawing.create", json!({}));
     let mut d = (**s.drawing("test").unwrap()).clone();
     Arc::make_mut(&mut d.sheets[0]).set_title_block(None);
-    let mut id_source = solidcraft_doc::ids::IdSource::seeded(13048);
+    let mut id_source = tanit_doc::ids::IdSource::seeded(13048);
     let (sheet, source) = (d.sheets[0].id, d.sources[0].id);
     let mut add = |d: &mut Drawing, at: [f64; 2], exploded: Option<Exploded>| {
         let id = d.allocate_id(&mut id_source).unwrap();
@@ -1931,7 +1931,7 @@ fn an_exploded_views_moves_draw_it_again_and_only_it() {
 fn a_sheet_makes_one_copy_for_each_exploded_view_it_draws() {
     let (mut s, sheet, [assembled, own_assembled, exploded], _) = two_assembled_one_apart();
     let mut d = (**s.drawing("test").unwrap()).clone();
-    let id = d.allocate_id(&mut solidcraft_doc::ids::IdSource::seeded(13049)).unwrap();
+    let id = d.allocate_id(&mut tanit_doc::ids::IdSource::seeded(13049)).unwrap();
     let mut second = (*d.views.iter().find(|v| v.id == exploded).unwrap().as_ref()).clone();
     (second.id, second.place) = (id, ViewPlace::At([250.0, 250.0]));
     d.add_views([Arc::new(second)]);
@@ -2535,7 +2535,7 @@ fn a_dimension_on_a_posed_view_is_drawn_and_follows_its_position() {
 /// 20 - 2 = 18 posed at 90° (the corner turned up about the hinge line, y 20, z 0), 40 as designed.
 #[test]
 fn each_dimension_on_a_sheet_takes_its_own_views_answer() {
-    use solidcraft_doc::drawing_view::{JointPose, Pose};
+    use tanit_doc::drawing_view::{JointPose, Pose};
     let (mut s, _, hinge) = hinge_pair();
     let drawing = json!({"drawing": ids::encode(s.open_drawing.unwrap())});
     run(&mut s, "drawing.close", json!({}));
@@ -2676,7 +2676,7 @@ fn a_held_deferred_drawing_exports_the_same_from_a_scratch_copy() {
     run(&mut s, "drawing.sheet.add", json!({}));
     let mut d = (**s.drawing("test").unwrap()).clone();
     let (other, source) = (d.sheets[1].id, d.sources[0].id);
-    let id = d.allocate_id(&mut solidcraft_doc::ids::IdSource::seeded(10431)).unwrap();
+    let id = d.allocate_id(&mut tanit_doc::ids::IdSource::seeded(10431)).unwrap();
     let kind = ViewKind::Base { source, view: ViewDirection::Named(NamedView::Top) };
     let settings = ViewOverrides { scale: Some("1:2".parse().unwrap()), ..ViewOverrides::default() };
     let view = View {
@@ -2939,7 +2939,7 @@ fn a_view_past_the_sheets_records_leaves_out_only_itself() {
             fonts: Vec::new(),
         }
     };
-    for title_block in [None, Some(solidcraft_geom::title_block::default_block())] {
+    for title_block in [None, Some(tanit_geom::title_block::default_block())] {
         let record = Sheet { title_block, ..(**d.sheets.iter().find(|x| x.id == sheet).unwrap()).clone() };
         let (empty, ..) = assemble_for_test(&record, Projection::Third, &labels(&record), &[], &[], std::iter::empty::<(u64, Vec2, Drawn)>())
             .unwrap()
@@ -3146,8 +3146,8 @@ fn a_change_of_line_group_redraws_the_views_in_its_widths() {
 /// bytes.
 #[test]
 fn a_replys_text_and_fonts_keep_to_its_schema() {
-    let style = solidcraft_sketch::TextStyle::default();
-    let (runs, fonts) = solidcraft_sketch::paper_text("\u{d8}12", None, "", Vec2::new(20.0, 30.0), 3.5, 0.5, &style).unwrap().unwrap();
+    let style = tanit_sketch::TextStyle::default();
+    let (runs, fonts) = tanit_sketch::paper_text("\u{d8}12", None, "", Vec2::new(20.0, 30.0), 3.5, 0.5, &style).unwrap().unwrap();
     let items = runs.into_iter().map(Item::Text).collect();
     let mut scene = Scene::new(Vec2::new(420.0, 297.0), vec![Group { object: 1, kind: ObjectKind::View, items }]);
     scene.add_fonts(fonts);
@@ -3728,7 +3728,7 @@ fn a_dimension_is_drawn_after_the_views_on_the_sheet() {
     assert_eq!(object.kind, ObjectKind::Dimension);
     assert_eq!(
         built.dimensions,
-        vec![DimensionState { dimension: id, view: front, status: solidcraft_doc::drawing::dimension::Status::Ok, drawn: true, why: None }]
+        vec![DimensionState { dimension: id, view: front, status: tanit_doc::drawing::dimension::Status::Ok, drawn: true, why: None }]
     );
     let provided = settled(&mut s, sheet);
     assert_eq!(bytes(&provided.scene), bytes(&built.scene));
@@ -3752,7 +3752,7 @@ fn todays_sheets_paint_every_kind_in_the_same_order() {
     let (mut s, sheet, [front, top]) = front_and_top();
     let file = folder.path("red-blue.png");
     std::fs::write(&file, crate::drawing_pictures::tests::red_blue()).unwrap();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     run(&mut s, "drawing.title_block.logo", json!({"cell": "legal_owner", "file": file}));
     let image = id_in(run(&mut s, "drawing.image.add", json!({"sheet": ids::encode(sheet), "file": file, "rect_mm": [10, 20, 35, 33]})), "image");
@@ -3929,7 +3929,7 @@ fn a_lost_dimension_leaves_the_sheet_drawn_and_is_listed() {
     delete_hole(&mut s, &drawing);
     let lost = settled(&mut s, sheet);
     let state = lost.dimensions.iter().find(|d| d.dimension == id).unwrap();
-    assert!(!state.drawn && matches!(state.status, solidcraft_doc::drawing::dimension::Status::Lost(..)), "{state:?}");
+    assert!(!state.drawn && matches!(state.status, tanit_doc::drawing::dimension::Status::Lost(..)), "{state:?}");
     assert!(lost.scene.groups.iter().all(|g| g.object != id));
     assert!(lost.scene.groups.iter().any(|g| g.object == front), "the sheet is still drawn");
     assert_eq!(bytes(&lost.scene), bytes(&built(&s, sheet).scene));
@@ -3971,7 +3971,7 @@ fn a_dimension_past_the_scenes_limits_is_left_out_and_says_why() {
         view: front,
         kind: ObjectKind::Dimension,
         row: None,
-        status: solidcraft_doc::drawing::dimension::Status::Ok,
+        status: tanit_doc::drawing::dimension::Status::Ok,
         group: Some(Arc::new(Group { object: id, kind: ObjectKind::Dimension, items })),
         fonts: Vec::new(),
         why: None,
@@ -3995,8 +3995,8 @@ fn a_dimension_past_the_scenes_limits_is_left_out_and_says_why() {
 /// A plate's projected rims leave enough room on the sheet for all its diameter callouts.
 #[test]
 fn a_perforated_plate_sheet_fits_all_its_diameter_dimensions() {
-    use solidcraft_doc::drawing::dimension::{LabelKind, ModelEdge, Resolved, TextPlace};
-    use solidcraft_kernel::api::Vec3;
+    use tanit_doc::drawing::dimension::{LabelKind, ModelEdge, Resolved, TextPlace};
+    use tanit_kernel::api::Vec3;
 
     const HOLES: usize = 1_500;
     let (s, sheet, [front, top]) = front_and_top();
@@ -4141,8 +4141,8 @@ fn dimensions_share_one_font_table_and_one_left_out_adds_nothing() {
         fonts: Vec::new(),
     };
     let text = |id, text: &str, more: usize| {
-        let style = solidcraft_sketch::TextStyle::default();
-        let (runs, fonts) = solidcraft_sketch::paper_text(text, None, "", Vec2::ZERO, 3.5, 0.0, &style).unwrap().unwrap();
+        let style = tanit_sketch::TextStyle::default();
+        let (runs, fonts) = tanit_sketch::paper_text(text, None, "", Vec2::ZERO, 3.5, 0.0, &style).unwrap().unwrap();
         let line = Item::Stroke { path: vec![Seg2::Line { a: Vec2::ZERO, b: Vec2::X }], closed: false, width_mm: 0.25, pattern: None };
         let items = runs.into_iter().map(Item::Text).chain(std::iter::repeat_n(line, more)).collect();
         DrawnDimension {
@@ -4150,7 +4150,7 @@ fn dimensions_share_one_font_table_and_one_left_out_adds_nothing() {
             view: front,
             kind: ObjectKind::Dimension,
             row: None,
-            status: solidcraft_doc::drawing::dimension::Status::Ok,
+            status: tanit_doc::drawing::dimension::Status::Ok,
             group: Some(Arc::new(Group { object: id, kind: ObjectKind::Dimension, items })),
             fonts,
             why: None,
@@ -4221,7 +4221,7 @@ fn a_new_language_font_or_end_style_reads_the_dimensions_again() {
     assert!(extract(&mut s, sheet).unwrap().stale_dimensions.is_empty());
     let changes = [
         ("drawing.set", json!({"language": "de"})),
-        ("drawing.set", json!({"font": solidcraft_sketch::DEFAULT_FONT_FAMILY})),
+        ("drawing.set", json!({"font": tanit_sketch::DEFAULT_FONT_FAMILY})),
         ("drawing.sheet.set", json!({"sheet": ids::encode(sheet), "terminator": "oblique"})),
     ];
     for (command, change) in changes {
@@ -4549,7 +4549,7 @@ fn a_press_names_what_drew_the_line_on_each_placement() {
     let side = |s: &Session, x: f64| {
         let state = s.model.state();
         let body = state.body("Round").unwrap();
-        solidcraft_doc::appearance::face_index_at(body, cad_values::Vec3::new(x, 0.0, 10.0)).unwrap()
+        tanit_doc::appearance::face_index_at(body, cad_values::Vec3::new(x, 0.0, 10.0)).unwrap()
     };
     let (left, right) = (side(&s, -10.0), side(&s, 10.0));
     for (x, occurrence, face) in [(135.1, first, left), (164.9, second, right)] {
@@ -4654,16 +4654,16 @@ fn two_live_drawing_pages() -> (Session, [(u64, u64); 2]) {
     run(&mut s, "drawing.view.edit", json!({"view":ids::encode(second_front),"set":{"scale":"1:4"}}));
     let context = crate::ViewContext::new(
         vec![
-            crate::ViewDescriptor { id: 1, kind: solidcraft_views::ViewKind::Model, window: 0, subject: None },
+            crate::ViewDescriptor { id: 1, kind: tanit_views::ViewKind::Model, window: 0, subject: None },
             crate::ViewDescriptor {
                 id: 2,
-                kind: solidcraft_views::ViewKind::Sheet,
+                kind: tanit_views::ViewKind::Sheet,
                 window: 0,
                 subject: Some(format!("{}/{}", ids::encode(first), ids::encode(first_sheet))),
             },
             crate::ViewDescriptor {
                 id: 3,
-                kind: solidcraft_views::ViewKind::Sheet,
+                kind: tanit_views::ViewKind::Sheet,
                 window: 1,
                 subject: Some(format!("{}/{}", ids::encode(second), ids::encode(second_sheet))),
             },
@@ -4760,7 +4760,7 @@ fn closed_drawing_tiles_release_live_requests_and_parked_exports_use_their_own_l
     let context = crate::ViewContext::new(
         vec![crate::ViewDescriptor {
             id: 3,
-            kind: solidcraft_views::ViewKind::Sheet,
+            kind: tanit_views::ViewKind::Sheet,
             window: 1,
             subject: Some(format!("{}/{}", ids::encode(second), ids::encode(second_sheet))),
         }],
@@ -4981,10 +4981,10 @@ fn as_shown_reuses_prepared_and_projected_lines_across_scale_changes() {
     let mut d = (**s.drawing("test").unwrap()).clone();
     let rec = d.views.iter_mut().find(|v| v.id == section).unwrap();
     let ViewKind::Section { line, .. } = &mut Arc::make_mut(rec).kind else { panic!("section view") };
-    *line = solidcraft_doc::drawing::cutting_line::CuttingLine::new(
-        solidcraft_doc::drawing::cutting_line::SectionKind::Full,
+    *line = tanit_doc::drawing::cutting_line::CuttingLine::new(
+        tanit_doc::drawing::cutting_line::SectionKind::Full,
         vec![Vec2::new(25.0, -10.0), Vec2::new(25.0, 30.0)],
-        solidcraft_doc::drawing::cutting_line::ArrowSide::Right,
+        tanit_doc::drawing::cutting_line::ArrowSide::Right,
     )
     .unwrap();
     s.doc_mut().put_drawing(Arc::new(d));
@@ -5334,7 +5334,7 @@ fn notes_are_drawn_on_the_sheet_and_on_their_views() {
     let starts: Vec<Vec2> =
         group_of(&built.scene, edge).items.iter().filter_map(|i| if let Item::Text(run) = i { Some(run.origin) } else { None }).collect();
     assert!(starts.len() == 1 && (starts[0].y - 108.25).abs() < 1e-9 && (starts[0].x - 210.0).abs() < 1e-9, "{starts:?}");
-    assert!(built.notes.iter().all(|n| n.drawn && n.status == solidcraft_doc::drawing::dimension::Status::Ok), "{:?}", built.notes);
+    assert!(built.notes.iter().all(|n| n.drawn && n.status == tanit_doc::drawing::dimension::Status::Ok), "{:?}", built.notes);
     assert_eq!(built.notes.last().map(|n| (n.note, n.view)), Some((general, None)));
 
     let provided = settled(&mut s, sheet);
@@ -5469,7 +5469,7 @@ fn a_notes_branches_are_drawn_and_a_lost_one_draws_nothing() {
     delete_hole(&mut s, &drawing);
     let lost = settled(&mut s, sheet);
     let state = lost.notes.iter().find(|n| n.note == id).unwrap();
-    assert!(state.drawn && state.status == solidcraft_doc::drawing::dimension::Status::Ok, "{state:?}");
+    assert!(state.drawn && state.status == tanit_doc::drawing::dimension::Status::Ok, "{state:?}");
     let tips = text_and_tips(group_of(&lost.scene, id)).1;
     assert!(tips.len() == 1 && tips[0].dist(Vec2::new(150.0, 145.0)) < 1e-9, "{tips:?}");
     assert_eq!(bytes(&lost.scene), bytes(&built(&s, sheet).scene));
@@ -5486,7 +5486,7 @@ fn a_note_whose_edge_is_lost_keeps_its_text() {
     delete_hole(&mut s, &drawing);
     let lost = settled(&mut s, sheet);
     let state = lost.notes.iter().find(|n| n.note == id).unwrap();
-    assert!(state.drawn && matches!(state.status, solidcraft_doc::drawing::dimension::Status::Lost(..)), "{state:?}");
+    assert!(state.drawn && matches!(state.status, tanit_doc::drawing::dimension::Status::Lost(..)), "{state:?}");
     let (texts, tips) = text_and_tips(group_of(&lost.scene, id));
     assert_eq!((texts, tips.len()), (vec!["Ream".to_string()], 0));
     assert_eq!(bytes(&lost.scene), bytes(&built(&s, sheet).scene));
@@ -5742,7 +5742,7 @@ fn centre_annotations_coexist_with_dimensions_and_title_block() {
     let added = run(&mut s, "drawing.center_line.add", json!({"view": ids::encode(front), "a": [0, 0, 0], "b": [100, 0, 0], "overshoot_mm": 2.0}));
     let line = ids::decode(added["line"].as_str().unwrap()).unwrap();
     let mut drawing = (**s.drawing("test").unwrap()).clone();
-    Arc::make_mut(&mut drawing.sheets[0]).title_block = Some(solidcraft_geom::title_block::default_block());
+    Arc::make_mut(&mut drawing.sheets[0]).title_block = Some(tanit_geom::title_block::default_block());
     s.doc_mut().put_drawing(Arc::new(drawing));
     let first = settled(&mut s, sheet);
     assert_eq!(bytes(&first.scene), bytes(&built(&s, sheet).scene));
@@ -5783,7 +5783,7 @@ fn centre_marks_and_lines_follow_view_line_group() {
     );
     let state = s.model.state();
     let mesh = state.body("Block").unwrap().mesh();
-    let centre = solidcraft_kernel::api::record::Vec3::new(40.0, 0.0, 10.0);
+    let centre = tanit_kernel::api::record::Vec3::new(40.0, 0.0, 10.0);
     let edge = mesh.edges.iter().position(|line| !line.is_empty() && line.iter().all(|p| (p.dist(centre) - 6.0).abs() < 1e-6)).unwrap();
     let (mut s, sheet, [front, top]) = front_and_top_of(s);
     let mark =
@@ -5917,7 +5917,7 @@ fn centre_annotations_on_configuration_views_are_refused_or_omitted() {
     // A file can bring this combination. Keep the accepted frame until its job finishes.
     let mut d = (**s.drawing("test").unwrap()).clone();
     Arc::make_mut(d.views.iter_mut().find(|view| view.id == front).unwrap()).settings.configuration =
-        Some(solidcraft_doc::drawing_view::ViewConfiguration::Row(row));
+        Some(tanit_doc::drawing_view::ViewConfiguration::Row(row));
     s.doc_mut().put_drawing(Arc::new(d));
     let pending = extract(&mut s, sheet).unwrap();
     assert_eq!(group_of(&pending.scene, line), group_of(&accepted.scene, line));
@@ -6786,13 +6786,13 @@ fn automatic_marks_skip_mesh_bodies_and_export_sheet_successfully() {
         "solid.cylinder",
         json!({"radius": 6, "height": 52, "base": [50, -1, 10], "axis": "Y", "operation": "cut", "targets": ["Block"], "name": "Hole"}),
     );
-    let mesh_solid = solidcraft_kernel::box_solid(cad_values::Vec3::new(120.0, 0.0, 0.0), cad_values::Vec3::new(140.0, 20.0, 20.0)).unwrap();
-    let mesh = mesh_solid.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let mesh_solid = tanit_kernel::box_solid(cad_values::Vec3::new(120.0, 0.0, 0.0), cad_values::Vec3::new(140.0, 20.0, 20.0)).unwrap();
+    let mesh = mesh_solid.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = (*s.doc).clone();
     doc.add_feature(
-        solidcraft_doc::FeatureKind::MeshImport {
+        tanit_doc::FeatureKind::MeshImport {
             file: "mesh.stl".into(),
-            meshes: vec![solidcraft_doc::MeshData {
+            meshes: vec![tanit_doc::MeshData {
                 name: "MeshBody".into(),
                 positions: mesh.positions.iter().flat_map(|p| [p.x, p.y, p.z]).collect(),
                 triangles: mesh.triangles.iter().flatten().copied().collect(),
@@ -6849,7 +6849,7 @@ fn automatic_marks_omit_affected_view_on_excessive_edge_limits_while_drawing_una
         doc.add_occurrence(
             comp,
             0,
-            solidcraft_doc::rigid(cad_values::Vec3::new(i as f64 * 20.0, 0.0, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0),
+            tanit_doc::rigid(cad_values::Vec3::new(i as f64 * 20.0, 0.0, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0),
         )
         .unwrap();
     }
@@ -6944,7 +6944,7 @@ fn automatic_mark_inspect_reads_the_model_now_while_a_held_sheet_keeps_its_accep
     reopened_with(&mut s, &|s| {
         for i in 1..1025 {
             let at = cad_values::Vec3::new(f64::from(i) * 20.0, 0.0, 0.0);
-            s.doc_mut().add_occurrence(comp, 0, solidcraft_doc::rigid(at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0)).unwrap();
+            s.doc_mut().add_occurrence(comp, 0, tanit_doc::rigid(at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0)).unwrap();
         }
     });
     let held = settled(&mut s, sheet);
@@ -7031,7 +7031,7 @@ fn automatic_marks_and_notes_refresh_without_losing_each_other() {
     let (mut s, sheet, [front, _]) = front_and_top_of(s);
     let note = sheet_note(&mut s, sheet, [60.0, 40.0], json!("General note"));
     let field = view_note(&mut s, front, None, [0.0, -30.0], sheet_of_count());
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     let view = ids::encode(front);
     run(&mut s, "drawing.auto_center_mark.set", json!({"view": view, "enabled": true}));
@@ -7043,8 +7043,7 @@ fn automatic_marks_and_notes_refresh_without_losing_each_other() {
     let folder = crate::tests::Folder::new("auto-marks-and-logo");
     let path = folder.path("logo.png");
     let png =
-        solidcraft_doc::canvas::base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8AAQv8BD/kD/YURmXYAAAAASUVORK5CYII=")
-            .unwrap();
+        tanit_doc::canvas::base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8AAQv8BD/kD/YURmXYAAAAASUVORK5CYII=").unwrap();
     std::fs::write(&path, png).unwrap();
     run(&mut s, "drawing.title_block.logo", json!({"cell": "legal_owner", "file": path}));
     let with_logo = settled(&mut s, sheet);
@@ -7098,7 +7097,7 @@ fn automatic_marks_on_configuration_views_are_refused_held_and_inspected() {
     // A saved rule on another configuration cannot scan the active design's geometry.
     let mut d = (*before).clone();
     Arc::make_mut(d.views.iter_mut().find(|record| record.id == front).unwrap()).settings.configuration =
-        Some(solidcraft_doc::drawing_view::ViewConfiguration::Row(row));
+        Some(tanit_doc::drawing_view::ViewConfiguration::Row(row));
     s.doc_mut().put_drawing(Arc::new(d));
     let pending = extract(&mut s, sheet).unwrap();
     assert_eq!(automatic_scene_groups(&pending.scene, front), marks);
@@ -7156,7 +7155,7 @@ fn automatic_marks_on_an_exploded_view_are_refused_held_and_inspected() {
     run(&mut s, "edit.undo", json!({}));
     let mut d = (**s.drawing("test").unwrap()).clone();
     let record = d.views.iter_mut().find(|view| view.id == top).unwrap();
-    let rule = solidcraft_doc::drawing::view::AutoMarks { exclude: vec![serde_json::from_value(reference.clone()).unwrap()] };
+    let rule = tanit_doc::drawing::view::AutoMarks { exclude: vec![serde_json::from_value(reference.clone()).unwrap()] };
     Arc::make_mut(record).centre_marks = Some(rule);
     s.doc_mut().put_drawing(Arc::new(d));
 
@@ -7215,7 +7214,7 @@ fn a_held_view_keeps_its_accepted_marks_when_a_saved_rule_lands_on_an_exploded_v
     let drawing = ids::encode(s.open_drawing.unwrap());
     run(&mut s, "drawing.close", json!({}));
     let at = cad_values::Vec3::new(500.0, 0.0, 0.0);
-    s.doc_mut().add_occurrence(comp, 0, solidcraft_doc::rigid(at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0)).unwrap();
+    s.doc_mut().add_occurrence(comp, 0, tanit_doc::rigid(at, cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0)).unwrap();
     run(&mut s, "drawing.open", json!({"drawing": drawing}));
     let mut d = (**s.drawing("test").unwrap()).clone();
     let record = d.views.iter_mut().find(|v| v.id == front).unwrap();
@@ -7814,8 +7813,8 @@ fn a_views_sketch_holding_anything_but_strokes_is_refused_and_says_why() {
         fonts: Vec::new(),
     };
     let stroke = Item::Stroke { path: vec![Seg2::Line { a: Vec2::ZERO, b: Vec2::X }], closed: false, width_mm: 0.5, pattern: None };
-    let style = solidcraft_sketch::TextStyle::default();
-    let (runs, _) = solidcraft_sketch::paper_text("A", None, "", Vec2::ZERO, 3.5, 0.0, &style).unwrap().unwrap();
+    let style = tanit_sketch::TextStyle::default();
+    let (runs, _) = tanit_sketch::paper_text("A", None, "", Vec2::ZERO, 3.5, 0.0, &style).unwrap().unwrap();
     let sketch = |id, items| DrawnSketch {
         group: Some(Group { object: id, kind: ObjectKind::Sketch, items }),
         status: SketchStatus::Drawn,
@@ -7866,7 +7865,7 @@ fn sheet_sketch_provider_reuses_sheets_and_retires_deleted_undone_and_closed_own
     run(&mut s, "drawing.open", json!({"drawing":ids::encode(drawing)}));
     assert_eq!(extract(&mut s, first_sheet).unwrap().stale_sketches, [first]);
     assert_eq!(bytes(&settled(&mut s, first_sheet).scene), bytes(&first_scene.scene));
-    let document = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let document = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let mut reopened = Session::new(document);
     run(&mut reopened, "drawing.open", json!({"drawing":ids::encode(drawing)}));
     assert_eq!(bytes(&settled(&mut reopened, second_sheet).scene), bytes(&second_scene.scene));
@@ -7901,7 +7900,7 @@ fn sheet_sketch_provider_caches_named_source_failures_and_recovers_without_globa
     s.doc_mut().set_param("Inset", "1 in", Some("in"), None).unwrap();
     let restored = settled(&mut s, sheet);
     assert_eq!(restored.sketches[0].status, SketchStatus::Drawn);
-    s.doc_mut().params.push(solidcraft_doc::Param {
+    s.doc_mut().params.push(tanit_doc::Param {
         name: "Unrelated".into(),
         expr: "NoSuchParameter".into(),
         unit: "mm".into(),
@@ -8008,7 +8007,7 @@ fn sheet_sketch_assembly_budget_names_only_the_excluded_sketch_and_can_recover()
 
 #[test]
 fn sheet_sketch_strokes_refuse_tiny_arcs_that_shared_pieces_widen() {
-    use solidcraft_sketch::CurveKind;
+    use tanit_sketch::CurveKind;
     let (mut s, owner, id) = stroke_editor();
     run(&mut s, "sketch.line", json!({"points":[[10,10],[30,10]],"infer":false}));
     let mut solved = s.doc.solve_sheet_sketch(owner, id).unwrap();
@@ -8035,7 +8034,7 @@ fn sheet_sketch_strokes_refuse_tiny_arcs_that_shared_pieces_widen() {
 
 #[test]
 fn sheet_sketch_strokes_name_an_arc_past_paper_tolerance_even_when_solved() {
-    use solidcraft_sketch::CurveKind;
+    use tanit_sketch::CurveKind;
     let (mut s, owner, id) = stroke_editor();
     run(&mut s, "sketch.arc.center_point", json!({"center":[30,40],"start":[40,40],"sweep":90}));
     let mut drawing = (**s.doc.drawing(owner).unwrap()).clone();
@@ -8051,7 +8050,7 @@ fn sheet_sketch_strokes_name_an_arc_past_paper_tolerance_even_when_solved() {
     let before = s.doc.clone();
     let solved = s.doc.solve_sheet_sketch(owner, id).unwrap();
     assert!(solved.report.keeps_orientation());
-    assert!(solved.report.max_residual > solidcraft_geom::EPS && solved.report.max_residual < 1e-6, "{:?}", solved.report);
+    assert!(solved.report.max_residual > tanit_geom::EPS && solved.report.max_residual < 1e-6, "{:?}", solved.report);
     assert_eq!(solved.sketch.points, before.drawing(owner).unwrap().sheet_sketch(id).unwrap().sketch.points);
     let why = sketch::paper_group(&solved, 0.5).unwrap_err().to_string();
     assert!(why.contains("paper endpoint tolerance") && why.contains(&solved.sketch.curves[0].id), "{why}");
@@ -8101,7 +8100,7 @@ fn dimensions_and_sheet_sketches_share_one_scene_and_one_work_item_per_tick() {
     let expected = built(&s, sheet);
     assert_eq!(bytes(&provided.scene), bytes(&expected.scene));
     assert_eq!(provided.dimensions, expected.dimensions);
-    assert_eq!(provided.dimensions[0].status, solidcraft_doc::drawing::dimension::Status::Ok);
+    assert_eq!(provided.dimensions[0].status, tanit_doc::drawing::dimension::Status::Ok);
     assert!(provided.dimensions[0].drawn);
     assert_eq!(provided.sketches[0].status, SketchStatus::Drawn);
     let kinds: Vec<_> = provided.scene.groups.iter().map(|group| group.kind).collect();
@@ -8126,7 +8125,7 @@ fn dimensions_and_sheet_sketches_share_one_scene_and_one_work_item_per_tick() {
     assert_eq!(exported["dimensions"], json!([{"dimension": ids::encode(dimension), "view": ids::encode(front), "status": "ok", "drawn": true}]));
     assert_eq!(exported["sketches"], json!([{"sketch": ids::encode(sketch), "status": "drawn"}]));
     let prepared = provided.scene.prepare().unwrap();
-    let (svg, _) = solidcraft_io::paper::paper_svg(&prepared, &solidcraft_geom::paper::NoPictures, solidcraft_doc::drawing::DEFAULT_DPI).unwrap();
+    let (svg, _) = tanit_io::paper::paper_svg(&prepared, &tanit_geom::paper::NoPictures, tanit_doc::drawing::DEFAULT_DPI).unwrap();
     assert_eq!(exported["svg"].as_str().unwrap().as_bytes(), svg);
     assert!(Arc::ptr_eq(&doc, &s.doc) && Arc::ptr_eq(&model, &s.model.state()));
     assert_eq!((s.undo.len(), s.redo.len(), s.evaluations), history);
@@ -8312,7 +8311,7 @@ fn sheet_fill_provider_failed_source_is_cached_and_draws_no_retained_fill() {
     s.doc_mut().set_param("MissingFillSource", "Inset", Some("mm"), None).unwrap();
     let mut owner = (**s.doc.drawing(drawing).unwrap()).clone();
     for point in Arc::make_mut(&mut owner.sketches[0]).sketch.points.iter_mut().skip(1) {
-        point.exprs = Some(Box::new(solidcraft_sketch::PointExprs { x: Some(format!("MissingFillSource + {} mm", point.pos.x - 25.4)), y: None }));
+        point.exprs = Some(Box::new(tanit_sketch::PointExprs { x: Some(format!("MissingFillSource + {} mm", point.pos.x - 25.4)), y: None }));
     }
     s.doc_mut().put_drawing(Arc::new(owner));
     let boundary = run(&mut s, "drawing.fill.profiles", json!({"sketch":ids::encode(sketch)}))["fill_profiles"]["boundaries"][0].clone();
@@ -8349,7 +8348,7 @@ fn sheet_fill_named_feature_source_change_updates_retention_without_drawing_hist
     let name = feature.param_names[0].clone();
     let mut owner = (**s.doc.drawing(drawing).unwrap()).clone();
     for point in Arc::make_mut(&mut owner.sketches[0]).sketch.points.iter_mut().skip(1) {
-        point.exprs = Some(Box::new(solidcraft_sketch::PointExprs { x: Some(format!("{name} + {} mm", point.pos.x - 40.0)), y: None }));
+        point.exprs = Some(Box::new(tanit_sketch::PointExprs { x: Some(format!("{name} + {} mm", point.pos.x - 40.0)), y: None }));
     }
     s.doc_mut().put_drawing(Arc::new(owner));
     let boundary = run(&mut s, "drawing.fill.profiles", json!({"sketch":ids::encode(sketch)}))["fill_profiles"]["boundaries"][0].clone();
@@ -8371,7 +8370,7 @@ fn sheet_fill_named_feature_source_change_updates_retention_without_drawing_hist
     let lost = settled(&mut s, sheet);
     assert!(matches!(&lost.fills[0].status, FillStatus::LostBoundary(_)));
     assert_eq!(s.doc.drawing(drawing).unwrap().sheet_fill(fill).unwrap().last_region, newest);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     run(&mut reopened, "drawing.open", json!({"drawing":ids::encode(drawing)}));
     let restored = settled(&mut reopened, sheet);
     assert!(matches!(&restored.fills[0].status, FillStatus::LostBoundary(_)));
@@ -8380,7 +8379,7 @@ fn sheet_fill_named_feature_source_change_updates_retention_without_drawing_hist
 
 #[test]
 fn sheet_fill_dots_are_physical_disks_and_unrepresentable_widths_refuse() {
-    use solidcraft_doc::drawing::FillPaint;
+    use tanit_doc::drawing::FillPaint;
     let (mut s, drawing, _, sketch, boundary) = w38d_scene_fixture();
     let imported = run(&mut s, "drawing.pattern.import", json!({"kind":"pat","source":"*DOTS,Original dots\n0,0,0,0,5,0,-5\n\n"}));
     let pattern = ids::decode(imported["patterns"][0]["id"].as_str().unwrap()).unwrap();
@@ -8404,12 +8403,12 @@ fn sheet_fill_dots_are_physical_disks_and_unrepresentable_widths_refuse() {
     assert_eq!(centers, expected);
     let scene = Scene::new(Vec2::new(80.0, 50.0), vec![group]);
     let prepared = scene.prepare().unwrap();
-    let svg = solidcraft_io::paper::paper_svg(&prepared, &NoPictures, 300.0).unwrap().0;
+    let svg = tanit_io::paper::paper_svg(&prepared, &NoPictures, 300.0).unwrap().0;
     assert_eq!(String::from_utf8(svg).unwrap().matches("fill-rule=\"evenodd\"").count(), 21);
     let mut png = Vec::new();
-    let report = solidcraft_io::paper::paper_png(
+    let report = tanit_io::paper::paper_png(
         &prepared,
-        solidcraft_io::paper::PngOptions { dpi: 254.0, colour: solidcraft_io::paper::PngColour::Grey },
+        tanit_io::paper::PngOptions { dpi: 254.0, colour: tanit_io::paper::PngColour::Grey },
         &NoPictures,
         &mut png,
     )
@@ -8427,7 +8426,7 @@ fn sheet_fill_dots_are_physical_disks_and_unrepresentable_widths_refuse() {
     Arc::make_mut(candidate.fills.iter_mut().find(|fill| fill.id == fill_id).unwrap()).paint = FillPaint::Hatch { pattern, pen_width_mm: 1e-11 };
     let mut selected = candidate.resolve_sheet_fill(&s.doc, fill_id).unwrap();
     for seg in &mut selected.region.outer.segs {
-        *seg = seg.mapped(|p| p + Vec2::new(99900.0, 99900.0), solidcraft_geom::ArcMap::turn(0.0, false));
+        *seg = seg.mapped(|p| p + Vec2::new(99900.0, 99900.0), tanit_geom::ArcMap::turn(0.0, false));
     }
     let why = fill::paper_group(&candidate, &selected).unwrap_err().to_string();
     assert!(why.contains("filled disk at the dot centre"), "{why}");
@@ -8437,13 +8436,13 @@ fn sheet_fill_dots_are_physical_disks_and_unrepresentable_widths_refuse() {
 /// of 5 steps' radius on a grid (its quarter turns' chords merge there) is refused naming that grid.
 #[test]
 fn sheet_fill_dots_are_checked_on_every_paper_writers_grid() {
-    use solidcraft_doc::drawing::FillPaint;
+    use tanit_doc::drawing::FillPaint;
     let (mut s, drawing, _, sketch, boundary) = w38d_scene_fixture();
     let imported = run(&mut s, "drawing.pattern.import", json!({"kind":"pat","source":"*DOTS,Original dots\n0,0,0,0,5,0,-5\n\n"}));
     let pattern = ids::decode(imported["patterns"][0]["id"].as_str().unwrap()).unwrap();
     let fill_id = w38d_create_fill(&mut s, sketch, &boundary, json!({"kind":"hatch","pattern":ids::encode(pattern),"pen_width_mm":0.25}));
     let owner = s.doc.drawing(drawing).unwrap();
-    let grids = solidcraft_io::paper::writer_grids().unwrap();
+    let grids = tanit_io::paper::writer_grids().unwrap();
     assert!(grids.windows(2).all(|w| w[0].per_mm() > w[1].per_mm()), "finest first");
     for grid in grids {
         let mut candidate = (**owner).clone();
@@ -8457,7 +8456,7 @@ fn sheet_fill_dots_are_checked_on_every_paper_writers_grid() {
 
 #[test]
 fn sheet_fill_solid_regions_keep_conic_and_quartic_bezier_geometry_exact() {
-    use solidcraft_sketch::{CurveKind, Sketch};
+    use tanit_sketch::{CurveKind, Sketch};
     for conic in [true, false] {
         let (mut s, drawing, sheet, sketch, _) = w38d_scene_fixture();
         let mut owner = (**s.doc.drawing(drawing).unwrap()).clone();
@@ -8505,8 +8504,8 @@ fn sheet_fill_solid_regions_keep_conic_and_quartic_bezier_geometry_exact() {
         // Current A3b admits this exact conic/quartic fill. Inspect its own SVG
         // group, so a surviving border or sketch stroke cannot mask a dropped fill.
         let prepared = scene.scene.prepare().unwrap();
-        let written = solidcraft_io::paper::paper_svg(&prepared, &NoPictures, 300.0).unwrap().0;
-        assert_eq!(solidcraft_io::paper::paper_svg(&prepared, &NoPictures, 300.0).unwrap().0, written, "deterministic actual fill export");
+        let written = tanit_io::paper::paper_svg(&prepared, &NoPictures, 300.0).unwrap().0;
+        assert_eq!(tanit_io::paper::paper_svg(&prepared, &NoPictures, 300.0).unwrap().0, written, "deterministic actual fill export");
         let svg = std::str::from_utf8(&written).unwrap();
         let tag = format!("<g data-object=\"{id}\" data-kind=\"fill\">");
         assert_eq!(svg.matches(tag.as_str()).count(), 1, "the authored fill has its own layer-kind group");
@@ -8558,13 +8557,13 @@ fn sheet_fill_solid_regions_keep_conic_and_quartic_bezier_geometry_exact() {
         let (a, b) = (first_curve.unwrap(), last_curve.unwrap());
         assert!((a == left && b == right) || (a == right && b == left), "the actual curve retains both authored endpoints");
         assert!(curves > 0 && lines <= 1 && visible_curve, "the curved cap is visible; Z may supply its one closing line");
-        let grid = prepared.on_grid(solidcraft_geom::paper::Grid::NANOMETRE).unwrap();
+        let grid = prepared.on_grid(tanit_geom::paper::Grid::NANOMETRE).unwrap();
         let target = grid.groups.iter().find(|group| group.object == id && group.kind == ObjectKind::Fill).unwrap();
-        let solidcraft_geom::paper::GridItem::Fill { loops } = &target.items[0] else { panic!("filled grid contour") };
+        let tanit_geom::paper::GridItem::Fill { loops } = &target.items[0] else { panic!("filled grid contour") };
         assert_eq!(loops.len(), 1);
-        let cubics = loops[0].pieces.iter().filter(|piece| matches!(piece, solidcraft_geom::paper::Piece::Cubic { .. })).count();
+        let cubics = loops[0].pieces.iter().filter(|piece| matches!(piece, tanit_geom::paper::Piece::Cubic { .. })).count();
         assert_eq!(curves, cubics, "every admitted curve piece is emitted in the fill's own path");
-        let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
         assert_eq!(&reopened.drawing(drawing).unwrap().sheet_fill(id).unwrap().last_region, region);
     }
 }
@@ -8599,7 +8598,7 @@ fn held_sheet_fills_survive_close_reopen_and_scratch_export() {
 
 #[test]
 fn sheet_spline_retains_nonuniform_weighted_spans() {
-    use solidcraft_sketch::{CurveKind, Nurbs, Sketch};
+    use tanit_sketch::{CurveKind, Nurbs, Sketch};
     let (s, owner, id) = stroke_editor();
     let mut solved = s.doc.solve_sheet_sketch(owner, id).unwrap();
     let mut geometry = Sketch::new();
@@ -8631,7 +8630,7 @@ fn sheet_spline_retains_nonuniform_weighted_spans() {
 
 #[test]
 fn sheet_spline_handles_are_retained_and_bounded() {
-    use solidcraft_sketch::{CurveKind, Sketch};
+    use tanit_sketch::{CurveKind, Sketch};
     let (s, owner, id) = stroke_editor();
     let mut solved = s.doc.solve_sheet_sketch(owner, id).unwrap();
     let mut geometry = Sketch::new();
@@ -8661,7 +8660,7 @@ fn sheet_centerline_survives_reopen_undo_redo_and_export() {
     assert_eq!((s.undo.len(), s.evaluations), (history.0 + 1, history.1));
     let centerline = strokes(&s);
     assert!(matches!(centerline.items.as_slice(), [Item::Stroke { pattern: Some(_), .. }]));
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(sketch::paper_group(&reopened.solve_sheet_sketch(owner, id).unwrap(), 0.5).unwrap(), centerline);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(strokes(&s), original);
@@ -9010,7 +9009,7 @@ fn centre_marks_draw_on_a_sheet_with_six_hundred_holes() {
 
 #[test]
 fn centre_gap_pieces_keep_the_original_dash_phase() {
-    use solidcraft_feature_drawing::drawing_centre_mark::{GapCutter, GapObstacles};
+    use tanit_feature_drawing::drawing_centre_mark::{GapCutter, GapObstacles};
     let original = marks::group(42, Vec2::ZERO, 5.0, 2.0, LineGroup::DEFAULT, true).unwrap();
     let obstacles = GapObstacles { lines: vec![(Vec2::new(2.0, -1.0), Vec2::new(2.0, 1.0))], boxes: Vec::new() };
     let cut = marks::cut_gaps(original.clone(), &mut GapCutter::new(&obstacles, 1.0)).unwrap();
@@ -9364,7 +9363,7 @@ fn a_shaded_views_picture_is_drawn_a_band_a_step_and_handed_on_whole() {
     let d = s.drawing("test").unwrap().clone();
     let whole = GridWindow { x0: 0, y0: 0, x1: grid.width, y1: grid.height };
     let pictures = crate::drawing_picture::ViewPictures::new(&s, &d, sheet).unwrap();
-    let export = solidcraft_geom::paper::Pictures::rows(&pictures, id, &grid, whole).unwrap();
+    let export = tanit_geom::paper::Pictures::rows(&pictures, id, &grid, whole).unwrap();
     assert!(*rows == export[..], "the window's pixels are the export's");
     assert!(!step(&mut s));
 }
@@ -9373,10 +9372,10 @@ fn a_shaded_views_picture_is_drawn_a_band_a_step_and_handed_on_whole() {
 /// pictures and an export's leave it out, and its parent's picture is drawn.
 #[test]
 fn an_uncut_section_view_draws_no_picture() {
-    use solidcraft_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
+    use tanit_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
     let (mut s, sheet, front) = shaded_front([200.0, 150.0]);
     let mut d = (**s.drawing("test").unwrap()).clone();
-    let cut = d.allocate_id(&mut solidcraft_doc::ids::IdSource::seeded(13046)).unwrap();
+    let cut = d.allocate_id(&mut tanit_doc::ids::IdSource::seeded(13046)).unwrap();
     let ends = vec![cad_values::Vec2::new(-60.0, 0.0), cad_values::Vec2::new(60.0, 0.0)];
     let line = CuttingLine::new(SectionKind::Full, ends, ArrowSide::Right).unwrap();
     let (kind, place) = (ViewKind::Section { parent: front, line }, ViewPlace::At([200.0, 60.0]));
@@ -9780,7 +9779,7 @@ fn place_image(s: &mut Session, folder: &crate::tests::Folder, bytes: &[u8], she
 /// Shows `bytes` in the legal owner's cell of every sheet's title block, the built-in block set on
 /// sheet `sheet` first.
 fn show_logo(s: &mut Session, folder: &crate::tests::Folder, bytes: &[u8], sheet: u64) {
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     run(s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     let file = folder.path("logo.png");
     std::fs::write(&file, bytes).unwrap();
@@ -9827,7 +9826,7 @@ fn a_placed_image_and_a_logo_hand_the_page_their_pixels() {
         assert!(!picture.stale && picture.why.is_none() && picture.grid.pitch == 25.4 / DEFAULT_DPI, "{:?}", brief(std::slice::from_ref(picture)));
         let grid = picture.grid;
         let whole = GridWindow { x0: 0, y0: 0, x1: grid.width, y1: grid.height };
-        let export = solidcraft_geom::paper::Pictures::rows(&provider, picture.source, &grid, whole).unwrap();
+        let export = tanit_geom::paper::Pictures::rows(&provider, picture.source, &grid, whole).unwrap();
         assert!(**picture.rows.as_ref().unwrap() == export[..], "the page's pixels are the export's");
     }
     assert!(picture_of(&done, placed).grid.width >= 300, "{:?}", picture_of(&done, placed).grid);
@@ -10877,16 +10876,14 @@ fn four_equal_holes_round_one_circle_get_marks_and_a_bolt_circle() {
     let groups = automatic_scene_groups(&scene, front);
     assert_eq!(groups.len(), 5, "four marks and one bolt circle");
     let (crosses, circles): (Vec<_>, Vec<_>) = groups.iter().partition(|g| {
-        g.items
-            .iter()
-            .all(|i| matches!(i, Item::Stroke { path, .. } if matches!(path.first(), Some(solidcraft_kernel::api::record::Seg2::Line { .. }))))
+        g.items.iter().all(|i| matches!(i, Item::Stroke { path, .. } if matches!(path.first(), Some(tanit_kernel::api::record::Seg2::Line { .. }))))
     });
     assert_eq!((crosses.len(), circles.len()), (4, 1));
     let boxes: Vec<_> = crosses.iter().map(|g| reach(g)).collect();
     let middle = boxes.iter().fold(Vec2::ZERO, |sum, (lo, hi, _)| sum + (*lo + *hi) * 0.5) * 0.25;
     for item in &circles[0].items {
         let Item::Stroke { path, width_mm, pattern, .. } = item else { panic!("a stroke") };
-        let Some(solidcraft_kernel::api::record::Seg2::Arc { center, radius, .. }) = path.first() else { panic!("an arc") };
+        let Some(tanit_kernel::api::record::Seg2::Arc { center, radius, .. }) = path.first() else { panic!("an arc") };
         assert!((radius - 12.5).abs() < 1e-6 && center.dist(middle) < 1e-6, "{center:?} {radius}");
         let want = LineKind::Centre.width_mm(LineGroup::Mm0_5);
         assert_eq!(*width_mm, want);
@@ -11029,7 +11026,7 @@ fn a_hole_a_hundredth_off_the_circle_has_no_bolt_circle() {
     let inspected = run(&mut s, "drawing.auto_center_mark.inspect", json!({"view": ids::encode(front)}));
     assert!(inspected.get("bolt_circles").is_none(), "{inspected}");
     assert_eq!(inspected["no_bolt_circle"][0]["holes"], 4);
-    assert_eq!(inspected["no_bolt_circle"][0]["why"], solidcraft_doc::drawing::auto_marks::ON_NO_CIRCLE);
+    assert_eq!(inspected["no_bolt_circle"][0]["why"], tanit_doc::drawing::auto_marks::ON_NO_CIRCLE);
 }
 
 /// A view turned 30 degrees on its sheet turns its marks and its circle together: the circle
@@ -11079,7 +11076,7 @@ fn a_detail_view_cuts_its_bolt_circle_and_marks_to_its_window() {
 /// half circle in two and leaves the second whole.
 #[test]
 fn bolt_circle_gaps_keep_the_arcs_dash_phase() {
-    use solidcraft_feature_drawing::drawing_centre_mark::{GapCutter, GapObstacles};
+    use tanit_feature_drawing::drawing_centre_mark::{GapCutter, GapObstacles};
     let original = marks::bolt_circle_group(42, Vec2::ZERO, 10.0, LineGroup::DEFAULT, true);
     let obstacles = GapObstacles { lines: vec![(Vec2::new(0.0, 9.0), Vec2::new(0.0, 11.0))], boxes: Vec::new() };
     let cut = marks::cut_gaps(original.clone(), &mut GapCutter::new(&obstacles, 1.0)).unwrap();
@@ -11113,7 +11110,7 @@ fn rows_and_uneven_rings_draw_marks_but_no_bolt_circle() {
         assert!(groups.iter().all(|g| {
             g.items
                 .iter()
-                .all(|i| matches!(i, Item::Stroke { path, .. } if matches!(path.first(), Some(solidcraft_kernel::api::record::Seg2::Line { .. }))))
+                .all(|i| matches!(i, Item::Stroke { path, .. } if matches!(path.first(), Some(tanit_kernel::api::record::Seg2::Line { .. }))))
         }));
     }
 }
@@ -11309,7 +11306,7 @@ fn assemble_compacts_real_views_only_when_sheet_exceeds_record_limit() {
     assert_eq!(view_segs_big, 2);
 }
 
-fn set_scene_break(s: &mut Session, view: u64, definition: Option<solidcraft_doc::drawing::view::ViewBreaks>) {
+fn set_scene_break(s: &mut Session, view: u64, definition: Option<tanit_doc::drawing::view::ViewBreaks>) {
     s.edit_drawing("test", |d| {
         let record = d.views.iter_mut().find(|record| record.id == view).unwrap();
         Arc::make_mut(record).breaks = definition;
@@ -11318,11 +11315,11 @@ fn set_scene_break(s: &mut Session, view: u64, definition: Option<solidcraft_doc
     .unwrap();
 }
 
-fn scene_break(start: f64, end: f64) -> solidcraft_doc::drawing::view::ViewBreaks {
-    solidcraft_doc::drawing::view::ViewBreaks {
+fn scene_break(start: f64, end: f64) -> tanit_doc::drawing::view::ViewBreaks {
+    tanit_doc::drawing::view::ViewBreaks {
         line_angle: -std::f64::consts::FRAC_PI_2,
         shortening_axis: [1.0, 0.0],
-        bands: vec![solidcraft_geom::drawing_break::Band { start, end, gap_mm: 5.0 }],
+        bands: vec![tanit_geom::drawing_break::Band { start, end, gap_mm: 5.0 }],
     }
 }
 
@@ -11343,7 +11340,7 @@ fn a_saved_break_shortens_the_real_scene_and_svg_without_changing_other_views() 
     assert!((low - Vec2::new(125.0, 145.0)).len() < 1e-8, "{low:?}");
     assert!((high - Vec2::new(160.0, 155.0)).len() < 1e-8, "{high:?}");
     assert_eq!(drawn.scene.groups.iter().find(|group| group.object == top && group.kind == ObjectKind::View).unwrap(), &top_before);
-    let (written, _) = solidcraft_io::paper::paper_svg(&drawn.scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
+    let (written, _) = tanit_io::paper::paper_svg(&drawn.scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
     let answer = run(&mut s, "drawing.export", json!({"sheet": "Sheet 1", "format": "svg"}));
     assert_eq!(answer["svg"].as_str().unwrap(), String::from_utf8(written).unwrap());
     let shown = settled(&mut s, sheet);
@@ -11569,7 +11566,7 @@ fn a_break_preserves_exact_round_holes_on_a_rail_and_removes_the_middle_hole() {
     let moved_right = line_at(&mut s, sheet, Vec2::new(154.0, 150.0), 0.1).unwrap().unwrap();
     assert_eq!((moved_left.source, moved_left.body), (left.source, left.body));
     assert_eq!((moved_right.source, moved_right.body), (right.source, right.body));
-    let (svg, _) = solidcraft_io::paper::paper_svg(&drawn.scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
+    let (svg, _) = tanit_io::paper::paper_svg(&drawn.scene.prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap();
     assert!(String::from_utf8(svg).unwrap().contains("A1.5 1.5"));
 }
 

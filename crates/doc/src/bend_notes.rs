@@ -8,7 +8,7 @@
 
 use cad_values::Vec3;
 use serde::{Deserialize, Serialize};
-use solidcraft_feature_sheet_metal::flat::{round_axis, same_axis};
+use tanit_feature_sheet_metal::flat::{round_axis, same_axis};
 
 use crate::Document;
 use crate::eval::{Model, ModelState};

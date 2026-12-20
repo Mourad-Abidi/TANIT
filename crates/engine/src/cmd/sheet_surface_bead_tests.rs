@@ -4,7 +4,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::*;
 
@@ -41,7 +41,7 @@ fn bead(s: &mut Session, sketch: &str, flip: bool) -> Value {
 /// highest z.
 fn measured(s: &Session) -> (f64, usize, usize, f64, f64) {
     let b = s.model.state().bodies.iter().find(|b| b.name == "Plate").map(|b| b.body.clone()).expect("the plate");
-    let m = solidcraft_kernel::measure(&b).expect("measured");
+    let m = tanit_kernel::measure(&b).expect("measured");
     (b.volume_at(1e-4).unwrap_or(f64::NAN), m.shells, b.face_count(), m.bbox.min.z, m.bbox.max.z)
 }
 

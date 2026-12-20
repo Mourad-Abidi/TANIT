@@ -54,10 +54,10 @@ mod tests {
     #[test]
     fn child() {
         let Some(dir) = std::env::var_os(CHILD) else { return };
-        let build = solidcraft_engine::crash::Build { version: "9.9.9", commit: "abc1234", built: "2026-10-27" };
-        let fresh = solidcraft_engine::crash::install(PathBuf::from(dir), build);
+        let build = tanit_engine::crash::Build { version: "9.9.9", commit: "abc1234", built: "2026-10-27" };
+        let fresh = tanit_engine::crash::install(PathBuf::from(dir), build);
         println!("FRESH {}", fresh.len());
-        solidcraft_engine::crash::phase(solidcraft_engine::crash::RUNNING);
+        tanit_engine::crash::phase(tanit_engine::crash::RUNNING);
         let (woke, wait) = std::sync::mpsc::channel();
         super::install(move || {
             let _ = woke.send(());
@@ -75,7 +75,7 @@ mod tests {
             std::thread::sleep(Duration::from_secs(10));
             println!("STILL RUNNING");
         }
-        solidcraft_engine::crash::end_session();
+        tanit_engine::crash::end_session();
     }
 
     fn run(dir: &Path, signals: usize) -> std::process::Output {
@@ -107,7 +107,7 @@ mod tests {
         let next = run(&dir, 0);
         assert!(next.status.success(), "{next:?}");
         assert_eq!(fresh_reports(&next), Some(0), "{next:?}");
-        assert!(solidcraft_engine::crash::list(&dir).is_empty());
+        assert!(tanit_engine::crash::list(&dir).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

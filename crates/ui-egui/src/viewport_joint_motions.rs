@@ -23,9 +23,9 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use cad_values::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{Document, IDENTITY, Mat, ModelState, apply_point, mat_inverse, mat_mul};
-use solidcraft_engine::geom::Aabb3;
+use tanit_engine::Sel;
+use tanit_engine::doc::{Document, IDENTITY, Mat, ModelState, apply_point, mat_inverse, mat_mul};
+use tanit_engine::geom::Aabb3;
 
 use super::SolveApp;
 use crate::gpu::{MotionRows, Motions, UNMOVED_SLOT};
@@ -141,7 +141,7 @@ fn began_on(app: &SolveApp) -> Option<(&Arc<Document>, &Arc<ModelState>, &BTreeM
 }
 
 /// The steps `motion.play` previews, while one is shown on this design over the moves it began on.
-fn play_preview(app: &SolveApp) -> Option<&solidcraft_engine::PlayPreview> {
+fn play_preview(app: &SolveApp) -> Option<&tanit_engine::PlayPreview> {
     let s = &app.session;
     s.play_preview.as_ref().filter(|p| {
         Arc::ptr_eq(&p.design, &s.doc) && p.pending == s.pending_moves && s.drag_preview.as_ref().is_some_and(|d| Arc::ptr_eq(&d.design, &p.design))
@@ -208,7 +208,7 @@ impl DragMotions {
     /// nothing sorted yet; none when the world's bodies are not the ones the design's placements
     /// walk gives, one path each.
     fn new(app: &SolveApp, doc: Arc<Document>, world: Arc<ModelState>, pending: &BTreeMap<u64, Mat>) -> Option<DragMotions> {
-        let paths = solidcraft_engine::doc::world_body_paths(&doc, &app.session.model.state());
+        let paths = tanit_engine::doc::world_body_paths(&doc, &app.session.model.state());
         // The walk must be the world's own: one path per body, each placing the body's component.
         let placed: HashMap<u64, u64> = doc.occurrences.iter().map(|o| (o.id, o.component)).collect();
         let component = |path: &Vec<u64>| path.last().and_then(|o| placed.get(o)).copied().unwrap_or(0);
@@ -300,7 +300,7 @@ impl DragMotions {
         // So is a moving part's shown Origin: drawn where its placement is.
         let origin_moves = s.visibility.shown_component_origins.iter().any(|path| path.iter().any(|o| self.moved.contains(o)));
         self.stale = origin_moves
-            || self.world.sketches.iter().any(|sk| solidcraft_engine::view::sketch_shown(s, sk.feature) && moves_with(sk.feature))
+            || self.world.sketches.iter().any(|sk| tanit_engine::view::sketch_shown(s, sk.feature) && moves_with(sk.feature))
             || self.world.construct.iter().any(|c| s.construction_visible(&c.name) && moves_with(c.feature));
         self.carriers = carriers;
         self.shown = shown;
@@ -328,7 +328,7 @@ impl DragMotions {
 fn first_path(doc: &Document, comp: u64) -> Vec<u64> {
     let mut path = Vec::new();
     let mut c = comp;
-    for _ in 0..solidcraft_engine::doc::MAX_PLACEMENT_DEPTH {
+    for _ in 0..tanit_engine::doc::MAX_PLACEMENT_DEPTH {
         if c == 0 {
             break;
         }
@@ -421,7 +421,7 @@ pub(crate) fn ground_boxes(app: &SolveApp) -> Option<Vec<Aabb3>> {
 
 /// The ground the ambient occlusion darkens under the bodies where this frame draws them; none
 /// when the frame is not drawn by moving the bodies (the model scene's own then).
-pub(crate) fn ground(app: &SolveApp) -> Option<solidcraft_viewport_gpu::view::GroundAo> {
+pub(crate) fn ground(app: &SolveApp) -> Option<tanit_viewport_gpu::view::GroundAo> {
     let l = drawn(app)?;
     super::ground_ao(app, super::frame_bounds(app, l.drawn_corners().flatten()))
 }

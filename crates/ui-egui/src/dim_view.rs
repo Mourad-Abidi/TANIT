@@ -2,7 +2,7 @@
 //! dimension line (or arc) with arrowheads, and the value centred on it; radius and diameter
 //! leaders with R / Ø, angles as an arc between the two lines, arc lengths with the arc mark,
 //! driven (reference) dimensions in parentheses in a muted colour. The geometry comes from
-//! `solidcraft_sketch::dim_layout`.
+//! `tanit_sketch::dim_layout`.
 //!
 //! A click selects a dimension (Delete removes it), a drag moves its text (and so the offset of
 //! its dimension line), a double-click (or one click with the Dimension tool) edits its value
@@ -15,21 +15,21 @@
 
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{Container, Surface};
-use solidcraft_engine::geom::prelude::*;
 use std::cell::RefCell;
 use std::sync::Arc;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec2;
 use egui::{FontId, Pos2, Rect, Shape, Stroke, vec2};
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::sketch::{
+use tanit_engine::Sel;
+use tanit_engine::sketch::{
     ConstraintKind, DimFrame, chain_centres, default_text, default_text_offset, dim_frame_at, dim_layout_reaching, dim_reach,
 };
 
 use crate::SolveApp;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 mod gap;
 mod name_prompt;
@@ -218,19 +218,19 @@ struct Live {
 /// document also makes the editor's identity check safe across document replacements.
 #[derive(Clone, Debug)]
 struct DimensionDraft {
-    baseline: Arc<solidcraft_engine::doc::Document>,
+    baseline: Arc<tanit_engine::doc::Document>,
     sketch: u64,
     component: u64,
     path: Option<Vec<u64>>,
-    pending: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    pending: std::collections::BTreeMap<u64, tanit_engine::doc::Mat>,
     entities: Vec<String>,
     /// A quick-size label measures the whole item, independent of text placement.
     dimension_type: Option<&'static str>,
     /// Where the text goes (None: the dimension's default place).
     at: Option<Vec2>,
     checked_expr: String,
-    preview_doc: Arc<solidcraft_engine::doc::Document>,
-    preview: Arc<solidcraft_engine::doc::ModelState>,
+    preview_doc: Arc<tanit_engine::doc::Document>,
+    preview: Arc<tanit_engine::doc::ModelState>,
     /// Which solve `preview` is (see [`next_solve`]).
     solve: u64,
     error: Option<String>,
@@ -285,7 +285,7 @@ impl DimensionDraft {
         ellipse_as_before(self.half_axes, &mut params);
         params
     }
-    fn evaluate(&self, app: &SolveApp, expr: &str) -> Result<solidcraft_engine::Session, String> {
+    fn evaluate(&self, app: &SolveApp, expr: &str) -> Result<tanit_engine::Session, String> {
         let mut scratch = app.session.scratch();
         let params = self.params(expr);
         let result = scratch.execute("sketch.dimension", &params).map_err(|e| shown_error("sketch.dimension", &e.to_string()))?;
@@ -319,7 +319,7 @@ impl DimensionDraft {
 /// of its id, and without the `value:` field tag, since the box is the value
 /// ("Sketch Dimension: `mm` is a unit name, so it cannot be a parameter name").
 fn shown_error(id: &str, e: &str) -> String {
-    let label = solidcraft_ui_text::tr_command(id, crate::command_label(id));
+    let label = tanit_ui_text::tr_command(id, crate::command_label(id));
     crate::friendly_error(id, e).replacen(&format!("{label}: value: "), &format!("{label}: "), 1)
 }
 
@@ -386,7 +386,7 @@ pub(crate) fn ellipse_as_before(half_axes: bool, params: &mut serde_json::Value)
 /// How a dimension is drawn: with Draw ellipses with their axes off, a radius on an ellipse
 /// is drawn as a radius, as before, instead of to its minor axis end. `text` is the stored text
 /// position: an angle's arc goes in the sector of its value that the text sits in.
-pub(crate) fn shown_frame(half_axes: bool, sk: &solidcraft_engine::sketch::Sketch, k: &ConstraintKind, text: Option<Vec2>) -> Option<DimFrame> {
+pub(crate) fn shown_frame(half_axes: bool, sk: &tanit_engine::sketch::Sketch, k: &ConstraintKind, text: Option<Vec2>) -> Option<DimFrame> {
     match dim_frame_at(sk, k, text)? {
         DimFrame::HalfAxis { center, len, .. } if !half_axes => Some(DimFrame::Radial { center, radius: len, diameter: false, arc: None }),
         frame => Some(frame),
@@ -593,7 +593,7 @@ fn is_text_entity(app: &SolveApp, sketch: u64, entity: &str) -> bool {
         Some(c) => sk.curves.get(c).and_then(|c| c.link.as_deref()),
         None => sk.resolve_point(entity).and_then(|q| sk.points.get(q)).and_then(|p| p.link.as_deref()),
     };
-    link.and_then(|l| sk.link(l)).is_some_and(|l| l.kind == solidcraft_engine::sketch::LinkKind::Text)
+    link.and_then(|l| sk.link(l)).is_some_and(|l| l.kind == tanit_engine::sketch::LinkKind::Text)
 }
 
 /// The entities a dimension measures, as the command takes them: a sketch entity by its id, a
@@ -635,20 +635,17 @@ fn radial_curve_default(app: &SolveApp, entities: &[String]) -> Option<bool> {
     let ss = state.sketch(sid)?;
     let ci = ss.sketch.curve_index(id)?;
     match ss.sketch.curves.get(ci)?.kind {
-        solidcraft_engine::sketch::CurveKind::Circle { .. } => Some(true),
-        solidcraft_engine::sketch::CurveKind::Arc { .. } => Some(false),
+        tanit_engine::sketch::CurveKind::Circle { .. } => Some(true),
+        tanit_engine::sketch::CurveKind::Arc { .. } => Some(false),
         _ => None,
     }
 }
 
 /// If `curve_id` is a circle or arc of `sk` with **exactly one** `Radius` or `Diameter`
 /// constraint, return that constraint's id. Zero or multiple radial dimensions return `None`.
-pub(crate) fn single_radial_dimension(sk: &solidcraft_engine::sketch::Sketch, curve_id: &str) -> Option<String> {
+pub(crate) fn single_radial_dimension(sk: &tanit_engine::sketch::Sketch, curve_id: &str) -> Option<String> {
     let curve_idx = sk.curve_index(curve_id)?;
-    if !matches!(
-        sk.curves.get(curve_idx)?.kind,
-        solidcraft_engine::sketch::CurveKind::Circle { .. } | solidcraft_engine::sketch::CurveKind::Arc { .. }
-    ) {
+    if !matches!(sk.curves.get(curve_idx)?.kind, tanit_engine::sketch::CurveKind::Circle { .. } | tanit_engine::sketch::CurveKind::Arc { .. }) {
         return None;
     }
     let mut matches = sk.constraints.iter().filter_map(|k| match k.kind {
@@ -730,7 +727,7 @@ pub(super) fn radial_prefix(app: &SolveApp, e: &Edit) -> Option<&'static str> {
     if e.sheet.is_some() {
         return None;
     }
-    let kind_for = |sk: &solidcraft_engine::sketch::Sketch, half_axes: bool| {
+    let kind_for = |sk: &tanit_engine::sketch::Sketch, half_axes: bool| {
         let c = sk.constraints.iter().find(|c| {
             e.driven.as_deref().is_some_and(|id| c.id == id) || c.param.as_deref() == Some(e.param.as_str()) || (c.driven && c.id == e.param)
         })?;
@@ -839,11 +836,11 @@ fn draft_of_kind(
 /// Cache inference at a stationary pointer, including incomplete/unsupported picks.
 #[derive(Clone)]
 struct Placement {
-    baseline: Arc<solidcraft_engine::doc::Document>,
+    baseline: Arc<tanit_engine::doc::Document>,
     sketch: Option<u64>,
     component: u64,
     path: Option<Vec<u64>>,
-    pending: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    pending: std::collections::BTreeMap<u64, tanit_engine::doc::Mat>,
     entities: Vec<String>,
     at: Vec2,
     radial_diameter: Option<bool>,
@@ -954,7 +951,7 @@ pub(crate) fn supports_orientation(app: &SolveApp, tool: &crate::tools::Tool) ->
     };
     let is_line = |pick: &str| {
         sk.curve_index(pick).is_some_and(|ci| {
-            !sk.is_ellipse_axis(ci) && matches!(sk.curves.get(ci).map(|c| &c.kind), Some(solidcraft_engine::sketch::CurveKind::Line { .. }))
+            !sk.is_ellipse_axis(ci) && matches!(sk.curves.get(ci).map(|c| &c.kind), Some(tanit_engine::sketch::CurveKind::Line { .. }))
         })
     };
     let is_axis_or_model_edge = |pick: &str| {
@@ -1042,7 +1039,7 @@ pub(crate) struct ModelDim {
     pub text: Rect,
     /// An annotation plane's dimension (RFC 0025): its plane, and where its text's centre is on
     /// it. A drag moves that text.
-    pub on_plane: Option<Box<(solidcraft_kernel::api::record::Plane, Vec2)>>,
+    pub on_plane: Option<Box<(tanit_kernel::api::record::Plane, Vec2)>>,
 }
 
 /// Remember the finished sketches' dimensions the model view drew this frame.
@@ -1196,7 +1193,7 @@ fn open_drawn_editor(app: &mut SolveApp, d: Drawn, show_when_hidden: bool) -> bo
         .and_then(|s| app.session.doc.sketch(s).ok())
         .and_then(|sk| sk.groups.iter().find(|b| b.held.contains(&d.id)).map(crate::sketch_group_tree::label));
     if let Some(name) = holder {
-        app.set_status(solidcraft_ui_text::format("ui.group_held_dimension", &[("name", &name)]), false);
+        app.set_status(tanit_ui_text::format("ui.group_held_dimension", &[("name", &name)]), false);
         return true;
     }
     let (param, expr, driven) = match d.param {
@@ -1285,14 +1282,14 @@ pub(crate) fn show_sheet_editor(app: &mut SolveApp, ctx: &egui::Context) {
 
 /// Enter in the box on a sheet: the typed text becomes the dimension's or the note's.
 fn change_sheet_text(app: &mut SolveApp, target: SheetText, typed: &str) -> Result<serde_json::Value, String> {
-    let encode = solidcraft_engine::doc::ids::encode;
+    let encode = tanit_engine::doc::ids::encode;
     let typed = typed.trim();
     match target {
         SheetText::Dimension(id) => {
             // The box holds the dimension's text as a template, `{value}` its measured number.
             let read = app.run("drawing.dimension.inspect", json!({"dimension": encode(id)}))?;
             let now = read["record"]["override_text"].as_str();
-            let plain = solidcraft_engine::doc::drawing::dimension::VALUE_TOKEN;
+            let plain = tanit_engine::doc::drawing::dimension::VALUE_TOKEN;
             // Nothing typed, `{value}` alone, or the measured number typed back: the number, measured.
             let measured = typed.is_empty() || typed == plain || read["measured_text"].as_str() == Some(typed);
             let wanted = (!measured).then_some(typed);
@@ -1368,16 +1365,16 @@ fn make_driving(app: &mut SolveApp, constraint: &str, typed: &str) -> Result<ser
 /// Enter must retain the original unknown-parameter error for mistyped names. The
 /// `name = expression` path then creates the named dimension in a single undo step.
 fn dimension_value_or_definition(
-    doc: &solidcraft_engine::doc::Document,
-    source: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
+    source: &tanit_engine::doc::Document,
     param: &str,
     typed: &str,
     measured: Option<&str>,
 ) -> String {
     let name = typed.trim();
     let definition = format!("{name} = 1");
-    if solidcraft_engine::doc::expr::definition(&definition).is_none_or(|(n, _)| n != name)
-        || solidcraft_engine::doc::Document::param_name_problem(name).is_some()
+    if tanit_engine::doc::expr::definition(&definition).is_none_or(|(n, _)| n != name)
+        || tanit_engine::doc::Document::param_name_problem(name).is_some()
         || doc.all_param_exprs().iter().any(|(n, _, _)| n == name)
         || doc.text_param(name).is_some()
         || source.param(name).is_some()
@@ -1385,7 +1382,7 @@ fn dimension_value_or_definition(
         return typed.to_string();
     }
     if let Some(p) = source.param(param) {
-        let length = solidcraft_engine::doc::expr::unit_info(&p.unit).is_some_and(|(k, _)| k == solidcraft_engine::doc::expr::Kind::Length);
+        let length = tanit_engine::doc::expr::unit_info(&p.unit).is_some_and(|(k, _)| k == tanit_engine::doc::expr::Kind::Length);
         let expr = if length { crate::length_input::stored(source, &p.expr) } else { p.expr.clone() };
         format!("{name} = {expr}")
     } else {
@@ -1452,9 +1449,9 @@ fn change_value(app: &mut SolveApp, param: &str, typed: &str) -> Result<serde_js
         .session
         .doc
         .param(param)
-        .and_then(|p| solidcraft_engine::doc::expr::unit_info(&p.unit))
+        .and_then(|p| tanit_engine::doc::expr::unit_info(&p.unit))
         .map(|(k, _)| k)
-        .unwrap_or(solidcraft_engine::doc::expr::Kind::Unitless);
+        .unwrap_or(tanit_engine::doc::expr::Kind::Unitless);
     let expression = crate::length_input::expression(&app.session.doc, typed, kind);
     app.run("parameters.change", json!({"name": param, "expression": expression})).map_err(|err| shown_error("parameters.change", &err))
 }
@@ -1473,11 +1470,11 @@ pub(crate) enum Dragged {
     Label(u64),
     /// An annotation plane's dimension (RFC 0025), dragged in the model view on its plane:
     /// `sketch.dimension_text` with the plane's id as the sketch.
-    Plane { sketch: u64, id: String, plane: solidcraft_kernel::api::record::Plane },
+    Plane { sketch: u64, id: String, plane: tanit_kernel::api::record::Plane },
     /// A feature control frame or datum feature on an annotation plane (RFC 0025), by its id,
     /// dragged in the model view on its plane: `annotation.frame.edit` or `annotation.datum.edit`
     /// with its new place, `at`.
-    Annotation { id: u64, frame: bool, plane: solidcraft_kernel::api::record::Plane },
+    Annotation { id: u64, frame: bool, plane: tanit_kernel::api::record::Plane },
 }
 
 /// A drag in progress: everything it moves, each from where it was (a sketch dimension's text; a
@@ -1535,7 +1532,7 @@ pub(crate) fn dragged() -> Option<Dragged> {
 pub fn drag_to(app: &mut SolveApp, to: Vec2) {
     let Some(drag) = DRAG.with(|g| g.borrow().clone()) else { return };
     let by = to - drag.press;
-    let encode = solidcraft_engine::doc::ids::encode;
+    let encode = tanit_engine::doc::ids::encode;
     let (mut objects, mut labels) = (Vec::new(), Vec::new());
     for (item, from) in &drag.items {
         match item {
@@ -1594,7 +1591,7 @@ pub(crate) fn plane_drag_start(app: &SolveApp, proj: &Proj, press: Pos2) -> bool
 }
 
 /// The plane of the annotation plane dimension being dragged, if one is.
-pub(crate) fn dragged_plane() -> Option<solidcraft_kernel::api::record::Plane> {
+pub(crate) fn dragged_plane() -> Option<tanit_kernel::api::record::Plane> {
     match dragged()? {
         Dragged::Plane { plane, .. } | Dragged::Annotation { plane, .. } => Some(plane),
         _ => None,
@@ -1602,7 +1599,7 @@ pub(crate) fn dragged_plane() -> Option<solidcraft_kernel::api::record::Plane> {
 }
 
 /// Where the pointer at `p` meets `plane`, in the plane's coordinates.
-pub(crate) fn on_plane(proj: &Proj, plane: &solidcraft_kernel::api::record::Plane, p: Pos2) -> Option<Vec2> {
+pub(crate) fn on_plane(proj: &Proj, plane: &tanit_kernel::api::record::Plane, p: Pos2) -> Option<Vec2> {
     let (o, d) = proj.ray(p);
     plane.intersect_ray(o, d).map(|w| plane.to_local(w))
 }
@@ -1782,7 +1779,7 @@ pub fn show(app: &mut SolveApp, ui: &egui::Ui, painter: &egui::Painter, proj: &P
     let draft_sketch = draft.as_ref().and_then(|(_, d)| d.preview.sketch(d.sketch));
     let draft_centres = draft_sketch.map(|solved| chain_centres(&solved.sketch));
     // A driven draft is keyed by its constraint id (it has no parameter).
-    let ours = |c: &solidcraft_engine::sketch::Constraint| {
+    let ours = |c: &tanit_engine::sketch::Constraint| {
         draft.as_ref().is_some_and(|(param, _)| c.param.as_deref() == Some(param.as_str()) || (c.driven && c.id == *param))
     };
     // Drawn from the typed value's solve, the sketch already holds the draft: it is told apart
@@ -1939,10 +1936,10 @@ pub fn show(app: &mut SolveApp, ui: &egui::Ui, painter: &egui::Painter, proj: &P
 
 /// The open sketch's curves on screen, as the viewport draws them: from the display cache, or
 /// sampled from `ss` while a typed value redraws the sketch.
-fn curve_lines(app: &SolveApp, ss: &solidcraft_engine::doc::SolvedSketch, typed: bool, proj: &Proj) -> Vec<Vec<Pos2>> {
+fn curve_lines(app: &SolveApp, ss: &tanit_engine::doc::SolvedSketch, typed: bool, proj: &Proj) -> Vec<Vec<Pos2>> {
     let Some(sid) = app.session.active_sketch else { return Vec::new() };
     let ppp = app.viewport.pixels_per_point();
-    let mut budget = solidcraft_engine::render::SamplingBudget::new(4096, 65_536);
+    let mut budget = tanit_engine::render::SamplingBudget::new(4096, 65_536);
     let mut lines = Vec::new();
     for index in 0..ss.sketch.curves.len() {
         let sampled = if typed {
@@ -1977,7 +1974,7 @@ pub(crate) fn mm_per_pixel(to: impl Fn(Vec2) -> Option<Pos2>, at: Vec2) -> Optio
 }
 
 /// A point a dimension measures (for the shape it belongs to).
-fn first_point(sk: &solidcraft_engine::sketch::Sketch, k: &ConstraintKind) -> Option<usize> {
+fn first_point(sk: &tanit_engine::sketch::Sketch, k: &ConstraintKind) -> Option<usize> {
     use ConstraintKind::*;
     match *k {
         Length { l, .. } => sk.curves.get(l).and_then(|c| c.kind.point_ids().first().copied()),
@@ -2324,8 +2321,8 @@ fn kept_in_usable(pos: Pos2, size: egui::Vec2, drawable: Option<egui::Rect>, usa
         if fits_usable(free, pos, size) {
             return pos;
         }
-        let need = solidcraft_engine::panels::Size { width: size.x + EDIT_MARGIN, height: size.y + EDIT_MARGIN };
-        let centre = solidcraft_engine::panels::Point { x: pos.x + need.width * 0.5, y: pos.y + need.height * 0.5 };
+        let need = tanit_engine::panels::Size { width: size.x + EDIT_MARGIN, height: size.y + EDIT_MARGIN };
+        let centre = tanit_engine::panels::Point { x: pos.x + need.width * 0.5, y: pos.y + need.height * 0.5 };
         if let Some(placed) = free.place_footprint(need, centre, 0.0) {
             return Pos2::new(placed.origin.x, placed.origin.y);
         }
@@ -2473,7 +2470,7 @@ fn edit_box(app: &mut SolveApp, ctx: &egui::Context) {
                     // or pinned the value, which began before the box sat there.
                     let settled = e.shown == Some(anchor);
                     e.owned |= settled && r.hovered() && ui.input(|i| i.pointer.any_pressed());
-                    solidcraft_theme::TabAccent::number_focus(ui, &r);
+                    tanit_theme::TabAccent::number_focus(ui, &r);
                     if r.has_focus() {
                         e.selection = egui::TextEdit::load_state(ctx, id).and_then(|s| s.cursor.char_range());
                     }
@@ -2675,7 +2672,7 @@ fn settle(app: &mut SolveApp, mut e: Edit, done: Option<bool>, escaped: bool) {
                     // do once they finish; the confirmation alone read as the tool having ended,
                     // so its own shortcut (which closes a running tool) seemed to do nothing (#22915).
                     if app.tool.as_ref().is_some_and(|t| t.kind == crate::tools::Kind::Dimension) {
-                        app.set_tool_hint(solidcraft_ui_text::format("sketch.dimension_applied_next", &[("applied", &status)]));
+                        app.set_tool_hint(tanit_ui_text::format("sketch.dimension_applied_next", &[("applied", &status)]));
                     } else {
                         app.set_status(status, false);
                     }
@@ -2710,7 +2707,7 @@ fn finish_dimension(app: &mut SolveApp) {
 
 /// While a new dimension's value is typed: the design solved with that value (the last value
 /// that solved), so the open sketch is drawn as Enter would leave it. None otherwise.
-pub fn preview_world(app: &SolveApp) -> Option<Arc<solidcraft_engine::doc::ModelState>> {
+pub fn preview_world(app: &SolveApp) -> Option<Arc<tanit_engine::doc::ModelState>> {
     EDIT.with(|e| e.try_borrow().ok()?.as_ref().filter(|e| e.typed)?.draft.as_ref().filter(|d| !d.driven && d.valid(app)).map(|d| d.preview.clone()))
 }
 
@@ -2761,7 +2758,7 @@ pub fn resolve(app: &SolveApp, expr: &str) {
 
 /// The open draft: its expression, the dimension it adds and the sketch it previews (tests).
 #[cfg(test)]
-pub fn draft_preview() -> Option<(String, solidcraft_engine::sketch::Constraint, solidcraft_engine::sketch::Sketch)> {
+pub fn draft_preview() -> Option<(String, tanit_engine::sketch::Constraint, tanit_engine::sketch::Sketch)> {
     EDIT.with(|edit| {
         let edit = edit.borrow();
         let e = edit.as_ref()?;
@@ -2774,7 +2771,7 @@ pub fn draft_preview() -> Option<(String, solidcraft_engine::sketch::Constraint,
 
 /// A place-first draft, including a driven dimension, for creation tests.
 #[cfg(test)]
-pub fn placement_dimension_preview(app: &SolveApp) -> Option<solidcraft_engine::sketch::Constraint> {
+pub fn placement_dimension_preview(app: &SolveApp) -> Option<tanit_engine::sketch::Constraint> {
     let (id, draft) = placement_preview(app)?;
     draft
         .preview
@@ -2797,7 +2794,7 @@ mod tests {
 
     #[test]
     fn variable_creation_only_uses_free_parameter_names() {
-        let mut doc = solidcraft_engine::doc::Document::new("Test");
+        let mut doc = tanit_engine::doc::Document::new("Test");
         doc.add_user_param("width", "20 mm", Some("mm"), None).unwrap();
         let name = |typed: &str| dimension_value_or_definition(&doc, &doc, "width", typed, None);
         assert_eq!(name("breite"), "breite = 20 mm");
@@ -2805,7 +2802,7 @@ mod tests {
         assert_eq!(name("sin"), "sin", "reserved functions are not new variables");
         assert_eq!(name("12width"), "12width", "invalid names keep normal validation");
         assert_eq!(name("breite = 50 mm"), "breite = 50 mm", "explicit definitions are unchanged");
-        let mut inch = solidcraft_engine::doc::Document::new("Inch");
+        let mut inch = tanit_engine::doc::Document::new("Inch");
         inch.units = "in".into();
         let length = inch.new_model_param("30", "mm").unwrap();
         assert_eq!(
@@ -3129,7 +3126,7 @@ mod tests {
         h.frames(2);
         let key = |label: &str| {
             let suffix = format!(":{label}");
-            solidcraft_ui_registry::handles("dialog:button:").into_iter().find(|(k, _)| k.ends_with(&suffix)).map(|(_, at)| [at.x, at.y])
+            tanit_ui_registry::handles("dialog:button:").into_iter().find(|(k, _)| k.ends_with(&suffix)).map(|(_, at)| [at.x, at.y])
         };
         assert!(key("8").is_none(), "no pad for a mouse");
         assert!(h.output.ime.is_some(), "the box asks for the keyboard");
@@ -3544,7 +3541,7 @@ mod tests {
         // The placed offset (15 above the measured line) is kept with the dimension.
         assert_eq!(c.text, Some(Vec2::new(0.0, 15.0)), "{c:?}");
         // And the text draws at that offset from the edited geometry, not at the default place.
-        let DimFrame::Linear { p0, p1, dir } = solidcraft_engine::sketch::dim_frame(&solved.sketch, &c.kind).unwrap() else {
+        let DimFrame::Linear { p0, p1, dir } = tanit_engine::sketch::dim_frame(&solved.sketch, &c.kind).unwrap() else {
             panic!("a length dimension is linear")
         };
         let t = c.text.unwrap();

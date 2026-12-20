@@ -3,9 +3,9 @@ use crate::params::{bad, vec3};
 use crate::{Result, Session};
 use cad_values::Plane;
 use serde_json::Value;
-use solidcraft_doc::{EmbossFace, PlaneRef, apply_point, apply_vector, mat_inverse, mat_mul};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::SketchPlane;
+use tanit_doc::{EmbossFace, PlaneRef, apply_point, apply_vector, mat_inverse, mat_mul};
+use tanit_geom::prelude::*;
+use tanit_kernel::SketchPlane;
 
 pub(in crate::cmd) fn is_face(p: &Value) -> bool {
     p.get("plane").and_then(|plane| plane.get("face")).is_some()
@@ -222,7 +222,7 @@ fn capture_impl(
             let local_point = apply_point(&inverse, point);
             let tolerance = (body.body.size() * 1e-4).max(1e-5);
             if body.body.is_mesh() {
-                if requested_body.is_some() || solidcraft_doc::construct::lies_on_mesh(body, local_point) {
+                if requested_body.is_some() || tanit_doc::construct::lies_on_mesh(body, local_point) {
                     mesh_body.get_or_insert_with(|| doc.world_body_name(&state, &body.name, component, &path));
                 }
                 continue;
@@ -303,7 +303,7 @@ fn capture_impl(
                 }
                 .ok_or_else(|| bad(cmd, "invalid selected planar face"))?;
                 // The face's middle, on its plane; the axes stay as the face gives them.
-                let picked = match centred.then(|| solidcraft_doc::face_anchor::face_centroid(body, &[index])).flatten() {
+                let picked = match centred.then(|| tanit_doc::face_anchor::face_centroid(body, &[index])).flatten() {
                     Some(middle) => {
                         let middle = apply_point(&relative, middle);
                         Plane::new(picked.to_world(picked.to_local(middle)), picked.x, picked.y)
@@ -347,10 +347,10 @@ fn capture_impl(
         return Ok(Ok(PlaneRef::Custom { plane }));
     }
     let at = apply_point(&author_inverse, point);
-    let name = solidcraft_doc::naming::face_names(body).get(index).cloned();
+    let name = tanit_doc::naming::face_names(body).get(index).cloned();
     let anchor = match doc.capture_face_anchor(body, index, &plane, &path, s.active_component, &author_path) {
         Ok(anchor) => Some(Box::new(anchor)),
-        Err(solidcraft_doc::DocError::Invalid(message))
+        Err(tanit_doc::DocError::Invalid(message))
             if internal
                 && matches!(
                     message.as_str(),
@@ -363,7 +363,7 @@ fn capture_impl(
             }
             None
         }
-        Err(solidcraft_doc::DocError::Invalid(message))
+        Err(tanit_doc::DocError::Invalid(message))
             if matches!(
                 message.as_str(),
                 "this face has no exact planar source; choose a fixed plane instead"
@@ -383,7 +383,7 @@ fn capture_impl(
 }
 
 /// The sole durable face attachment beneath an offset/angle wrapper.
-pub(in crate::cmd) fn anchor(mut plane: &PlaneRef) -> Option<&solidcraft_doc::FaceAnchor> {
+pub(in crate::cmd) fn anchor(mut plane: &PlaneRef) -> Option<&tanit_doc::FaceAnchor> {
     loop {
         match plane {
             PlaneRef::Offset { base, .. } | PlaneRef::ThroughPoint { base, .. } | PlaneRef::AtAngle { base, .. } | PlaneRef::Flipped { base, .. } => {
@@ -395,7 +395,7 @@ pub(in crate::cmd) fn anchor(mut plane: &PlaneRef) -> Option<&solidcraft_doc::Fa
     }
 }
 
-pub(in crate::cmd) fn anchor_mut(mut plane: &mut PlaneRef) -> Option<&mut solidcraft_doc::FaceAnchor> {
+pub(in crate::cmd) fn anchor_mut(mut plane: &mut PlaneRef) -> Option<&mut tanit_doc::FaceAnchor> {
     loop {
         match plane {
             PlaneRef::Offset { base, .. } | PlaneRef::ThroughPoint { base, .. } | PlaneRef::AtAngle { base, .. } | PlaneRef::Flipped { base, .. } => {

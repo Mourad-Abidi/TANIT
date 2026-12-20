@@ -29,7 +29,7 @@ fn japanese_dialog_keeps_english_scenario_handles() {
     assert!(h.widget("平面").is_some(), "the input label must be translated");
     assert!(h.widget("キャンセル").is_some(), "the close button must be translated");
     assert!(!scenario::handles("dialog:Plane").is_empty(), "scenario handles must retain source labels");
-    assert_eq!(solidcraft_ui_text::tr_by_id("ui.preferences"), "Preferences", "the render scope must restore English");
+    assert_eq!(tanit_ui_text::tr_by_id("ui.preferences"), "Preferences", "the render scope must restore English");
 
     h.app.preferences.language = "en".into();
     h.frames(3);
@@ -47,7 +47,7 @@ fn italian_dialog_keeps_english_scenario_handles() {
     assert!(h.widget("Piano").is_some());
     assert!(h.widget("Annulla").is_some());
     assert!(!scenario::handles("dialog:Plane").is_empty());
-    assert_eq!(solidcraft_ui_text::tr_by_id("ui.preferences"), "Preferences");
+    assert_eq!(tanit_ui_text::tr_by_id("ui.preferences"), "Preferences");
 
     h.app.preferences.language = "en".into();
     h.frames(3);
@@ -182,13 +182,13 @@ fn home_page_buttons_fit_their_translated_labels() {
         let out = crate::test_support::frame(&h.ctx, egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ui| h.app.ui(ui));
         let (mut rects, mut texts) = (Vec::new(), Vec::new());
         out.shapes.iter().for_each(|shape| collect(&shape.shape, &mut rects, &mut texts));
-        let locale = solidcraft_ui_text::Locale::for_language(catalog.id);
+        let locale = tanit_ui_text::Locale::for_language(catalog.id);
         for id in ["home.new_mm", "home.new_inches", "home.open", "home.import"] {
             let label = locale.text(id);
             let (_, text) = texts.iter().find(|(t, _)| t == label).unwrap_or_else(|| panic!("{}: {label:?} is not painted", catalog.id));
             let button = rects
                 .iter()
-                .filter(|r| (r.height() - solidcraft_theme::Tokens::get().file_tile_height).abs() < 1.0 && r.contains(text.left_center()))
+                .filter(|r| (r.height() - tanit_theme::Tokens::get().file_tile_height).abs() < 1.0 && r.contains(text.left_center()))
                 .min_by(|a, b| a.area().total_cmp(&b.area()))
                 .unwrap_or_else(|| panic!("{}: no button around {label:?}", catalog.id));
             assert!(text.right() <= button.right(), "{}: {label:?} ends at {} past its button's edge {}", catalog.id, text.right(), button.right());
@@ -314,7 +314,7 @@ fn finish_exit_label_and_its_button_are_centred() {
     let rows = out.shapes.iter().find_map(|shape| label_rows(&shape.shape)).expect("the Finish Sketch panel label is drawn");
     assert_eq!(rows.len(), 1, "the translated Exit section label fits one row: {rows:?}");
     assert!((rows[0].center().x - label.x).abs() < 1.0, "the label is centred: {rows:?}");
-    let hover = solidcraft_theme::Tokens::get().hover;
+    let hover = tanit_theme::Tokens::get().hover;
     let lr = out.shapes.iter().find_map(|shape| hover_rect(&shape.shape, hover, label)).expect("the hovered label is highlighted");
     assert!(rows.iter().all(|row| lr.contains_rect(*row)), "the highlight holds the label: {lr:?} {rows:?}");
     out.textures_delta.clear();
@@ -335,7 +335,7 @@ fn interference_dialog_renders_in_the_active_language() {
     for english in ["INTERFERENCE", "Bodies (all if none)", "Compute"] {
         assert!(h.widget(english).is_none(), "{english:?} is still shown in English");
     }
-    let fr = solidcraft_ui_text::Locale::for_language("fr");
+    let fr = tanit_ui_text::Locale::for_language("fr");
     assert_eq!(tr!(fr, "dialog.bodies_count", count = "3"), "3 corps");
     assert_eq!(fr.text("dialog.compute_again"), "Recalculer");
 }
@@ -352,8 +352,8 @@ fn tab_menu_close_is_not_the_close_clearance_fit() {
     h.frames(3);
     h.step(&json!({"click": {"handle": "tab:design:0"}, "button": "right"})).unwrap();
     h.frames(2);
-    let close = solidcraft_ui_text::Locale::for_language("ja").text("ui.close").to_owned();
-    let fit = solidcraft_ui_text::Locale::for_language("ja").text("ui.fit_close").to_owned();
+    let close = tanit_ui_text::Locale::for_language("ja").text("ui.close").to_owned();
+    let fit = tanit_ui_text::Locale::for_language("ja").text("ui.fit_close").to_owned();
     assert_ne!(close, fit);
     assert!(h.widget(&close).is_some(), "{close:?} must be shown");
     assert!(h.widget(&fit).is_none(), "{fit:?} is the clearance fit, not the button");
@@ -368,7 +368,7 @@ fn the_measure_command_is_not_labelled_as_the_jogs_measure_row() {
     // The harness installs the catalogs.
     let _h = Harness::new();
     for language in ["ja", "zh", "ar", "he", "vi"] {
-        let locale = solidcraft_ui_text::Locale::for_language(language);
+        let locale = tanit_ui_text::Locale::for_language(language);
         let jog = locale.text("ui.sheet_jog.measure");
         assert_ne!(jog, "ui.sheet_jog.measure", "{language}: the Jog row is translated");
         assert_ne!(jog, "Measure", "{language}: the Jog row is translated");
@@ -377,18 +377,18 @@ fn the_measure_command_is_not_labelled_as_the_jogs_measure_row() {
             assert_ne!(shown, jog, "{language}");
         }
     }
-    assert_eq!(solidcraft_ui_text::Locale::for_language("en").label("ui.sheet_jog.measure"), "Measure");
+    assert_eq!(tanit_ui_text::Locale::for_language("en").label("ui.sheet_jog.measure"), "Measure");
     // The row's id by language: its own where the language has a text for it (and in English);
     // a language without one keeps its word for Measure instead of the English one.
     for (language, id) in [("en", "ui.sheet_jog.measure"), ("ja", "ui.sheet_jog.measure"), ("de", "ui.measure"), ("fr", "ui.measure")] {
-        let _language = solidcraft_ui_text::scope(language);
+        let _language = tanit_ui_text::scope(language);
         assert_eq!(crate::dialogs_sheet::jog_measure_label(), id, "{language}");
-        assert_ne!(solidcraft_ui_text::tr_label(id), id, "{language}");
+        assert_ne!(tanit_ui_text::tr_label(id), id, "{language}");
     }
-    let _german = solidcraft_ui_text::scope("de");
-    assert_ne!(solidcraft_ui_text::tr_label(crate::dialogs_sheet::jog_measure_label()), "Measure", "German has its own word");
+    let _german = tanit_ui_text::scope("de");
+    assert_ne!(tanit_ui_text::tr_label(crate::dialogs_sheet::jog_measure_label()), "Measure", "German has its own word");
     // Japanese words the three differently; the command must not take the model dimension's.
-    let ja = solidcraft_ui_text::Locale::for_language("ja");
+    let ja = tanit_ui_text::Locale::for_language("ja");
     assert_ne!(ja.label("Measure"), ja.text("ui.model_gdt.measure"));
 }
 
@@ -398,7 +398,7 @@ fn the_measure_command_is_not_labelled_as_the_jogs_measure_row() {
 fn continuity_gap_and_sheet_metal_gap_are_separate_messages() {
     crate::i18n::install();
     for (lang, legend, sheet) in [("fr", "Écart", "Jeu"), ("de", "Lücke", "Spalt")] {
-        let locale = solidcraft_ui_text::Locale::for_language(lang);
+        let locale = tanit_ui_text::Locale::for_language(lang);
         assert_eq!(locale.text("ui.continuity_gap"), legend, "{lang}");
         assert_eq!(locale.text("ui.sheet_gap"), sheet, "{lang}");
     }
@@ -425,7 +425,7 @@ mod kit_translation {
     use crate::scenario;
     use crate::ui_kit::{ContentWidth, row, scope, segmented, test_support, theme_option_notice};
     use egui::{Rect, vec2};
-    use solidcraft_theme::Tokens;
+    use tanit_theme::Tokens;
 
     /// `label_width` and `sized_row` share `indented_label`, so a label is translated once. German
     /// `Profiles` is `Profile`, which is itself an English key that would translate again to
@@ -433,7 +433,7 @@ mod kit_translation {
     #[test]
     fn a_label_is_translated_once() {
         crate::i18n::install();
-        let _de = solidcraft_ui_text::scope("de");
+        let _de = tanit_ui_text::scope("de");
         let ctx = crate::fonts::test_context();
         let shown = |label: &str| {
             let output = test_support::raw_frame(&ctx, egui::RawInput::default(), |ui| scope(ui, |ui| row(ui, label, |_| ())));
@@ -458,7 +458,7 @@ mod kit_translation {
     fn segments_show_their_options_translated() {
         let ctx = crate::fonts::test_context();
         let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 120.0));
-        let _japanese = solidcraft_ui_text::scope("ja");
+        let _japanese = tanit_ui_text::scope("ja");
         let mut selected = 0;
         let mut output = ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), ..Default::default() }, |ui| {
             row(ui, "Section", |ui| segmented(ui, &mut selected, &["Circular", "Square"], Default::default()));
@@ -493,7 +493,7 @@ mod kit_translation {
                         content = ui.max_rect().intersect(ui.clip_rect());
                         ui.set_clip_rect(content);
                         scope(ui, |ui| {
-                            clicked = theme_option_notice(ui, "guard", NOTICE, solidcraft_ui_text::tr_by_id("prefs.theme_notice_dismiss"), can_undo);
+                            clicked = theme_option_notice(ui, "guard", NOTICE, tanit_ui_text::tr_by_id("prefs.theme_notice_dismiss"), can_undo);
                         });
                     });
                     for (target, present) in [("prefs:theme_notice_undo:guard", can_undo), ("prefs:theme_notice_dismiss:guard", true)] {
@@ -513,19 +513,19 @@ mod kit_translation {
             clicked
         }
 
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for language in ["en", "de"] {
-                let _language = solidcraft_ui_text::scope(language);
+                let _language = tanit_ui_text::scope(language);
                 let t = Tokens::get();
                 let mut undo_width = 0.0;
                 let mut dismiss_width = 0.0;
                 let mut label_wrap_width = 0.0;
                 test_support::frame(&crate::fonts::test_context(), vec![], |ui| {
-                    undo_width = ContentWidth::button(ui, solidcraft_ui_text::tr_by_id("ui.undo"));
-                    dismiss_width = ContentWidth::button(ui, solidcraft_ui_text::tr_by_id("prefs.theme_notice_dismiss"));
-                    label_wrap_width = (ContentWidth::label(ui, solidcraft_ui_text::tr_by_id("prefs.theme_notice_dismiss")) / 3.0).ceil();
+                    undo_width = ContentWidth::button(ui, tanit_ui_text::tr_by_id("ui.undo"));
+                    dismiss_width = ContentWidth::button(ui, tanit_ui_text::tr_by_id("prefs.theme_notice_dismiss"));
+                    label_wrap_width = (ContentWidth::label(ui, tanit_ui_text::tr_by_id("prefs.theme_notice_dismiss")) / 3.0).ceil();
                 });
                 let actions_width = undo_width + dismiss_width + t.space_8 * 2.0;
                 let narrow_width = undo_width.max(dismiss_width);
@@ -572,7 +572,7 @@ mod kit_translation {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 }
 

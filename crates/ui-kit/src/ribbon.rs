@@ -13,7 +13,7 @@ use crate::BackingTooltipExt as _;
 use crate::ribbon_puzzle::{self, Mode, TileKind};
 use crate::type_face::RichTextExt as _;
 use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
-use solidcraft_theme::{TabAccent, Tokens};
+use tanit_theme::{TabAccent, Tokens};
 
 pub const COLLAPSED_WIDTH: f32 = 72.0;
 pub const PANEL_GAP: f32 = 1.0;
@@ -130,7 +130,7 @@ pub fn section_height(small_icons: bool) -> f32 {
 
 pub fn button_lines(painter: &egui::Painter, label: &str, width: f32) -> Vec<String> {
     let mut lines = label_lines(painter, label, width);
-    let rtl = solidcraft_ui_text::bidi::has_rtl(label);
+    let rtl = tanit_ui_text::bidi::has_rtl(label);
     for line in &mut lines {
         if label_width(painter, line) > width {
             while !line.is_empty() {
@@ -153,8 +153,8 @@ pub fn button_lines(painter: &egui::Painter, label: &str, width: f32) -> Vec<Str
 pub fn label_width(painter: &egui::Painter, text: &str) -> f32 {
     let mut job = egui::text::LayoutJob::simple(
         text.to_owned(),
-        FontId::proportional(solidcraft_theme::Tokens::get().font_body),
-        solidcraft_theme::Tokens::get().text,
+        FontId::proportional(tanit_theme::Tokens::get().font_body),
+        tanit_theme::Tokens::get().text,
         f32::INFINITY,
     );
     job.halign = egui::Align::Center;
@@ -241,7 +241,7 @@ pub fn button_galley(painter: &egui::Painter, label: &str, width: f32, color: Co
 
 pub fn button_galley_weight(painter: &egui::Painter, label: &str, width: f32, color: Color32, selected: bool) -> std::sync::Arc<egui::Galley> {
     let lines = button_lines(painter, label, width);
-    let size = solidcraft_theme::Tokens::get().font_body;
+    let size = tanit_theme::Tokens::get().font_body;
     let mut job = egui::text::LayoutJob::simple(
         lines.join("\n"),
         if selected { crate::type_face::semibold(size) } else { FontId::proportional(size) },
@@ -536,9 +536,9 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
 
                                 if let Some(b) = b_opt {
                                     for prefix in h.button {
-                                        solidcraft_ui_registry::publish_handle(&handle(prefix, b.id), tile_rect.center());
+                                        tanit_ui_registry::publish_handle(&handle(prefix, b.id), tile_rect.center());
                                     }
-                                    solidcraft_ui_registry::publish_rect(&handle(h.button_rect, b.id), tile_rect);
+                                    tanit_ui_registry::publish_rect(&handle(h.button_rect, b.id), tile_rect);
                                 }
 
                                 let bg_color = if is_key || is_toggle {
@@ -694,9 +694,9 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                             previewed: false,
                         });
 
-                        solidcraft_ui_registry::publish_handle(&handle(h.section, group.key), title_rect.center());
-                        solidcraft_ui_registry::publish_handle(&handle(h.section_target, group.key), title_rect.center());
-                        solidcraft_ui_registry::publish_rect(&handle(h.section, group.key), title_rect);
+                        tanit_ui_registry::publish_handle(&handle(h.section, group.key), title_rect.center());
+                        tanit_ui_registry::publish_handle(&handle(h.section_target, group.key), title_rect.center());
+                        tanit_ui_registry::publish_rect(&handle(h.section, group.key), title_rect);
                     }
                 });
             });
@@ -846,7 +846,7 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
     for (b, width) in row_data.buttons.iter().zip(button_widths) {
         let rect = Rect::from_min_size(pos2(x, row.top() + inset), vec2(width, search.height()));
         let response = crate::button_at(ui, b.id, rect, b.label, crate::Button::Enabled(b.ready.is_ok()));
-        solidcraft_ui_registry::publish_target(&handle(h.action, b.id), response.rect);
+        tanit_ui_registry::publish_target(&handle(h.action, b.id), response.rect);
         if response.clicked() {
             actions.push(TabAction::Run { id: b.id.to_string() });
         }
@@ -891,10 +891,10 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
                     text(ui, tr.center(), tab.label, t.font_button, style.ink, active || tab.contextual);
                     if ui.clip_rect().contains(tr.center()) {
                         let visible = tr.intersect(ui.clip_rect());
-                        solidcraft_ui_registry::publish_target(&handle(h.tab, tab.id), tr);
-                        solidcraft_ui_registry::publish_rect(&handle(h.tab_rect, tab.id), visible);
+                        tanit_ui_registry::publish_target(&handle(h.tab, tab.id), tr);
+                        tanit_ui_registry::publish_rect(&handle(h.tab_rect, tab.id), visible);
                         for alias in tab.aliases {
-                            solidcraft_ui_registry::publish_handle(&handle(h.tab, alias), tr.center());
+                            tanit_ui_registry::publish_handle(&handle(h.tab, alias), tr.center());
                         }
                     }
                     if response.clicked() {
@@ -912,7 +912,7 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
                     }
                     let response = crate::quiet_icon_button_at(ui, pr, "plus", tip);
                     if ui.clip_rect().contains(pr.center()) {
-                        solidcraft_ui_registry::publish_target(h.add, pr);
+                        tanit_ui_registry::publish_target(h.add, pr);
                     }
                     if response.clicked() {
                         response.surrender_focus();
@@ -993,7 +993,7 @@ fn drag_ghost(ui: &egui::Ui, icon: &str, at: Pos2, removing: bool, handles: &Han
         p.circle_filled(x.center(), 7.0, t.toolbar);
         crate::icons::glyphs::cross(&p, x, s);
     }
-    solidcraft_ui_registry::publish_handle(if removing { handles.drag_remove } else { handles.drag }, at);
+    tanit_ui_registry::publish_handle(if removing { handles.drag_remove } else { handles.drag }, at);
 }
 
 pub struct Deferred {
@@ -1042,7 +1042,7 @@ pub fn paint_deferred(ui: &egui::Ui, items: Vec<(Deferred, DeferredLook)>, names
         };
         let background = if look.selected {
             count += 1;
-            solidcraft_ui_registry::publish_target(&format!("{namespace}:pressed:{}", look.id), paint.rect);
+            tanit_ui_registry::publish_target(&format!("{namespace}:pressed:{}", look.id), paint.rect);
             if look.kept {
                 egui::Shape::Vec(vec![neutral, crate::persistent_kept_shape(ui, &paint.response, paint.rect)])
             } else {
@@ -1055,7 +1055,7 @@ pub fn paint_deferred(ui: &egui::Ui, items: Vec<(Deferred, DeferredLook)>, names
         };
         paint.painter.set(paint.background, background);
         if paint.response.has_focus() {
-            solidcraft_ui_registry::publish_target(&format!("{namespace}:focus:{}", look.id), paint.rect);
+            tanit_ui_registry::publish_target(&format!("{namespace}:focus:{}", look.id), paint.rect);
         }
         if let Some(label) = &look.label {
             let galley = button_galley_weight(&paint.painter, label, paint.rect.width() - BUTTON_LABEL_PADDING, ink, look.selected);
@@ -1070,7 +1070,7 @@ pub fn paint_deferred(ui: &egui::Ui, items: Vec<(Deferred, DeferredLook)>, names
             }
         });
     }
-    solidcraft_ui_registry::publish_count(&format!("{namespace}:pressed"), count as f64);
+    tanit_ui_registry::publish_count(&format!("{namespace}:pressed"), count as f64);
 }
 
 #[cfg(test)]

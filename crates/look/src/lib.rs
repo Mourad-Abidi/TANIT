@@ -1,10 +1,10 @@
-//! SolidCraft's look, ready to install into the UI kit (`solidcraft_ui_kit`): its icon masters and
+//! SolidCraft's look, ready to install into the UI kit (`tanit_ui_kit`): its icon masters and
 //! colour roles ([`icons`]), its code-drawn glyphs ([`glyphs`]), its IBM Plex interface faces
 //! ([`fonts`]) and its built-in themes ([`themes`]). The kit ships none of these; a host that wants
 //! SolidCraft's look installs them from here, so there is one copy of each.
 //!
 //! [`install`] installs all of it. A host that wants only some, or SolidCraft's icons with a few
-//! masters of its own ([`icons::DATA`] in a `solidcraft_ui_kit::icons::IconSet::extended`),
+//! masters of its own ([`icons::DATA`] in a `tanit_ui_kit::icons::IconSet::extended`),
 //! installs the parts instead. SolidCraft's workspace tabs are the app's, not the look's.
 // Display only: drawing, colour and interaction maths that never reaches a design, so the
 // platform's libm is fine here (the workspace bans it elsewhere, #13866).

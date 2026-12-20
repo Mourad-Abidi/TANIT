@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{SurfaceExtrudeParams, SurfaceRevolveParams};
 use crate::Session;

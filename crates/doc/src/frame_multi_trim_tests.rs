@@ -2,7 +2,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel as kernel;
+use tanit_kernel as kernel;
 
 use super::*;
 use crate::frame::{self, Profile};

@@ -1,9 +1,9 @@
 //! The NURBS forms of the record's analytic curves and surfaces: kernel-api's
-//! [`forms`](solidcraft_kernel_api::forms) (the maths is `cad-geom`'s), re-exported here under
+//! [`forms`](tanit_kernel_api::forms) (the maths is `cad-geom`'s), re-exported here under
 //! their old path. A face's parameter box over its boundary is solidcore's
 //! (`solidcore_ops::eval_surface::extent`).
 
-pub use solidcraft_kernel_api::forms::*;
+pub use tanit_kernel_api::forms::*;
 
 /// The forms (`cad_geom::forms`) and a face's analytic surface (`cad_geom::surf`) run on
 /// `cad-geom`'s vector maths; these pin it bit for bit to the application maths' `Vec3Geom` they
@@ -11,7 +11,7 @@ pub use solidcraft_kernel_api::forms::*;
 #[cfg(test)]
 mod tests {
     use cad_values::Vec3;
-    use solidcraft_math::prelude::*;
+    use tanit_math::prelude::*;
 
     fn vectors() -> Vec<Vec3> {
         let xs = [0.0, -0.0, 1.0, -1.0, 0.1, 1e-12, 3e-10, 1e-9, 7.25, -1e154, 1e200, f64::MIN_POSITIVE, f64::INFINITY, f64::NAN];

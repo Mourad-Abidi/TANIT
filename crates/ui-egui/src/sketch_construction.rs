@@ -3,8 +3,8 @@
 use cad_values::Vec2;
 use egui::Stroke;
 use serde_json::{Value, json};
-use solidcraft_engine::cmd::{construction_line_choice, construction_line_mode, construction_line_solutions, construction_segment};
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::cmd::{construction_line_choice, construction_line_mode, construction_line_solutions, construction_segment};
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::tools::Tool;
@@ -80,7 +80,7 @@ pub fn line_type_switch(ui: &mut egui::Ui, t: &mut Tool) {
     }
     let Some(i) = t.dims.iter().position(|b| b.label == "Length") else { return };
     let Some(length_box) = ui.ctx().memory(|m| m.area_rect(egui::Id::unique(("sc_dim_area", i)))) else { return };
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = tanit_theme::Tokens::get();
     let has_length = typed_length(t).is_some();
     let reason = tr!("ui.construction.normal_needs_length");
     let refused = [Some(reason), Some(reason)];
@@ -201,7 +201,7 @@ pub fn hint(id: &str) -> String {
         "bisector" => "ui.construction.bisector_hint",
         _ => "ui.construction.point_hint",
     };
-    solidcraft_ui_text::tr_by_id(key).to_owned()
+    tanit_ui_text::tr_by_id(key).to_owned()
 }
 
 fn arg(point: &(Vec2, Option<String>), preview: bool) -> Value {
@@ -290,7 +290,7 @@ pub fn on_click(app: &mut SolveApp, tool: &mut Tool, hits: &[Hit], at: Option<(V
             let state = crate::open_meshing::session_world(&app.session);
             let valid = active.and_then(|sid| state.sketch(sid)).is_some_and(|ss| {
                 ss.sketch.curve_index(&id).and_then(|i| ss.sketch.curves.get(i)).is_some_and(|c| {
-                    use solidcraft_engine::sketch::CurveKind;
+                    use tanit_engine::sketch::CurveKind;
                     match mode {
                         "parallel" | "perpendicular" | "bisector" => matches!(c.kind, CurveKind::Line { .. }),
                         "tangent_external" | "tangent_two" => matches!(c.kind, CurveKind::Circle { .. } | CurveKind::Arc { .. }),
@@ -377,7 +377,7 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) {
     let Some(ss) = app.session.active_sketch.and_then(|sid| state.sketch(sid)) else { return };
     let Ok(lines) = construction_line_solutions(&ss.sketch, &p, mode) else { return };
     let chosen = construction_line_choice(&lines, &p).ok();
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = tanit_theme::Tokens::get();
     let center = ss.plane.to_local(app.cam.target);
     let extent = app.cam.half_height().max(1.0) * 20.0;
     let length = p.get("length").and_then(Value::as_f64);
@@ -451,8 +451,8 @@ fn readout(app: &SolveApp, painter: &egui::Painter, proj: &Proj, at: egui::Pos2,
         crate::tool_cursor::readout_at(painter, proj.rect, at),
         egui::Align2::LEFT_TOP,
         crate::sketch_cursor_readout::text(app, point),
-        egui::FontId::proportional(solidcraft_theme::Tokens::get().font_small),
-        solidcraft_theme::Tokens::view().text_dim,
+        egui::FontId::proportional(tanit_theme::Tokens::get().font_small),
+        tanit_theme::Tokens::view().text_dim,
     );
     crate::scenario::publish_rect("viewport:readout", shown);
 }

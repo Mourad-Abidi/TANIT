@@ -10,14 +10,14 @@
 //! the history marker) keeps its icon too. The Sketch preference `sketch_state_icons` (on by
 //! default) turns it all off: then every sketch row looks as before.
 //!
-//! [`SolvedSketch::report`]: solidcraft_engine::doc::SolvedSketch
+//! [`SolvedSketch::report`]: tanit_engine::doc::SolvedSketch
 
 use std::collections::HashMap;
 
 use egui::Color32;
 
 use crate::SolveApp;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// A sketch's state as its last solve reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +32,7 @@ pub(crate) enum SketchState {
 }
 
 impl SketchState {
-    pub(crate) fn of(ss: &solidcraft_engine::doc::SolvedSketch) -> SketchState {
+    pub(crate) fn of(ss: &tanit_engine::doc::SolvedSketch) -> SketchState {
         if !ss.report.shown_ok() {
             SketchState::Conflict
         } else if ss.sketch.curves.is_empty() && ss.sketch.wires.is_empty() {
@@ -60,7 +60,7 @@ impl SketchState {
     pub(crate) fn text(self) -> String {
         match self {
             SketchState::Empty => tr!("ui.no_geometry_yet").to_string(),
-            SketchState::Under(dof) => solidcraft_ui_text::format(
+            SketchState::Under(dof) => tanit_ui_text::format(
                 if dof == 1 { "history.sketch_under_constrained_one" } else { "history.sketch_under_constrained" },
                 &[("count", &dof.to_string())],
             ),
@@ -110,7 +110,7 @@ impl SketchStates {
             .features
             .iter()
             .filter_map(|f| match &f.kind {
-                solidcraft_engine::doc::FeatureKind::Sketch { sketch, .. } => sketch.view.color.map(|c| (f.id, c)),
+                tanit_engine::doc::FeatureKind::Sketch { sketch, .. } => sketch.view.color.map(|c| (f.id, c)),
                 _ => None,
             })
             .collect();

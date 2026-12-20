@@ -9,12 +9,12 @@ use std::sync::{
 
 use egui::{Context, Rect, TextureHandle, emath::GuiRounding as _};
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     Session,
     doc::Document,
     render::job::{CpuProgressiveOptions, JobHandle, JobId, Phase},
 };
-use solidcraft_viewport::Camera;
+use tanit_viewport::Camera;
 
 use super::{ImageMethod, ribbon};
 use crate::ui_kit::BackingTooltipExt as _;
@@ -27,8 +27,8 @@ const EDIT_DELAY_SECONDS: f64 = 0.2;
 struct Identity {
     document: Weak<Document>,
     revision: u64,
-    model: Weak<solidcraft_engine::doc::ModelState>,
-    moves: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    model: Weak<tanit_engine::doc::ModelState>,
+    moves: std::collections::BTreeMap<u64, tanit_engine::doc::Mat>,
     visibility: u64,
     shot: String,
     request: Value,
@@ -65,8 +65,8 @@ struct Picture {
     sequence: u32,
     samples: u32,
     complete: bool,
-    adaptive: Option<solidcraft_engine::render::job::adaptive::AdaptivePreview>,
-    executor: solidcraft_engine::render::ExecutorId,
+    adaptive: Option<tanit_engine::render::job::adaptive::AdaptivePreview>,
+    executor: tanit_engine::render::ExecutorId,
     /// Captured alongside this texture from the same validated immutable frame.
     scene_generation: u64,
     size: [u32; 2],
@@ -163,12 +163,12 @@ impl State {
                 return Err(error.to_string());
             }
             let limits = if status.resolved.executor.as_str() == "gpu-path" {
-                solidcraft_engine::render::job::GPU_PATH_LIMITS
+                tanit_engine::render::job::GPU_PATH_LIMITS
             } else {
                 super::captured_image_limits(&status.request)
             };
             let current = self.picture.as_ref().filter(|picture| picture.generation == job.generation && picture.job == job.handle.id());
-            let load = |info: &solidcraft_engine::render::job::FrameInfo, png: &[u8], sequence, samples, complete, adaptive| {
+            let load = |info: &tanit_engine::render::job::FrameInfo, png: &[u8], sequence, samples, complete, adaptive| {
                 if info.job != job.handle.id()
                     || info.scene_generation != job.revision
                     || info.executor != status.resolved.executor
@@ -354,13 +354,13 @@ fn capture(app: &SolveApp, identity: &Identity, generation: u64) -> Result<Pendi
     let request = identity.request.clone();
     let revision = identity.revision;
     let target = target(&request);
-    let scope = solidcraft_engine::io::vfs::current_scope();
+    let scope = tanit_engine::io::vfs::current_scope();
     let cancelled = Arc::new(AtomicBool::new(false));
     let stop = cancelled.clone();
     let (sender, receiver) = mpsc::channel();
-    solidcraft_engine::kernel::kernel_thread("render-live-capture")
+    tanit_engine::kernel::kernel_thread("render-live-capture")
         .spawn(move || {
-            let result = solidcraft_engine::io::vfs::scoped(scope, || {
+            let result = tanit_engine::io::vfs::scoped(scope, || {
                 if stop.load(Ordering::Acquire) {
                     return Err(tr!("render.live.stopped").to_string());
                 }
@@ -619,7 +619,7 @@ pub(super) fn source_text(app: &SolveApp, executor: &str, current: bool) -> Stri
         "gpu-path" => tr!(app, "render.method_gpu"),
         _ => executor,
     };
-    solidcraft_ui_text::format(if current { "render.live.source_current" } else { "render.live.source_outdated" }, &[("method", method)])
+    tanit_ui_text::format(if current { "render.live.source_current" } else { "render.live.source_outdated" }, &[("method", method)])
 }
 
 pub(crate) fn controls(app: &mut SolveApp, ui: &mut egui::Ui) {
@@ -668,7 +668,7 @@ pub(crate) fn controls(app: &mut SolveApp, ui: &mut egui::Ui) {
     if response.clicked() {
         let _ = app.run("view.render_live", json!({"paused":!paused}));
     }
-    let max_width = ui.available_width().min(solidcraft_theme::Tokens::get().control_height * 10.0);
+    let max_width = ui.available_width().min(tanit_theme::Tokens::get().control_height * 10.0);
     let mut help = format!("{status}\n\n{}", tr!(app, "render.live.quality_help"));
     if app.render_workspace.live.picture.as_ref().is_some_and(|picture| picture.adaptive.is_some()) {
         help.push_str("\n\n");

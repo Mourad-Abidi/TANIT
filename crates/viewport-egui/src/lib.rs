@@ -1,6 +1,6 @@
-//! The viewport in egui: its pipelines ([`solidcraft_viewport_gpu::view`]) drawn in `egui_wgpu` paint
+//! The viewport in egui: its pipelines ([`tanit_viewport_gpu::view`]) drawn in `egui_wgpu` paint
 //! callbacks, on the host's device and render pass, over a background the host paints first. The
-//! same pipelines draw headless pictures ([`solidcraft_viewport_gpu::capture`]), so a window and a picture
+//! same pipelines draw headless pictures ([`tanit_viewport_gpu::capture`]), so a window and a picture
 //! shade alike.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
@@ -11,7 +11,7 @@ pub use rounded::clip_card;
 
 use std::sync::Arc;
 
-use solidcraft_viewport_gpu::view::{DrawStatsHandle, Frame, GpuTarget, Renderer};
+use tanit_viewport_gpu::view::{DrawStatsHandle, Frame, GpuTarget, Renderer};
 
 /// The overlay glyph under the pointer, preferring the nearest centre when they overlap.
 /// Coordinates and reach are in egui's screen points.
@@ -54,7 +54,7 @@ pub fn paint_background(painter: &egui::Painter, rect: egui::Rect, top: egui::Co
 }
 
 /// The GPU plan evaluation compiling beside the window: there once it is ready ([`install`]).
-pub type TessReady = Arc<std::sync::OnceLock<solidcraft_viewport_gpu::TessGpu>>;
+pub type TessReady = Arc<std::sync::OnceLock<tanit_viewport_gpu::TessGpu>>;
 
 /// Create the pipelines in `rs`'s callback resources. Call once with the host's render state, the
 /// scene target's depth/stencil/MSAA settings, and the target of the pass the picture is shown in.
@@ -92,7 +92,7 @@ pub struct Built {
 /// state reads them ([`window_device`]). Stock egui-wgpu keeps neither.
 #[derive(Clone, Debug)]
 pub struct WindowDevice {
-    pub lost: solidcraft_viewport_gpu::DeviceLost,
+    pub lost: tanit_viewport_gpu::DeviceLost,
     /// `NativeOptions::multisampling` (egui's pass, not the scene's).
     pub msaa_samples: u32,
 }
@@ -107,7 +107,7 @@ impl Default for WindowDevice {
 /// count `msaa_samples`, for [`window_device`]. The host calls it once, where it gets the render
 /// state.
 pub fn watch_window(rs: &egui_wgpu::RenderState, msaa_samples: u32) -> WindowDevice {
-    let window = WindowDevice { lost: solidcraft_viewport_gpu::DeviceLost::watch(&rs.device), msaa_samples: msaa_samples.max(1) };
+    let window = WindowDevice { lost: tanit_viewport_gpu::DeviceLost::watch(&rs.device), msaa_samples: msaa_samples.max(1) };
     rs.renderer.write().callback_resources.insert(window.clone());
     window
 }
@@ -131,11 +131,11 @@ pub fn build(
     // The evaluation shader compiles beside the window, which does not wait for it: on D3D12 it
     // takes seconds, most of the start (#4860). Bodies are built on the CPU until it is ready.
     #[cfg(not(target_arch = "wasm32"))]
-    let later = gpu_meshing
-        .then(|| solidcraft_viewport_gpu::view::TessLater::start(&rs.adapter, &rs.device, &rs.queue, solidcraft_viewport_gpu::SHADER, force_cpu));
+    let later =
+        gpu_meshing.then(|| tanit_viewport_gpu::view::TessLater::start(&rs.adapter, &rs.device, &rs.queue, tanit_viewport_gpu::SHADER, force_cpu));
     #[cfg(target_arch = "wasm32")]
     let tess = if gpu_meshing {
-        solidcraft_viewport_gpu::view::tessellation(&rs.adapter, &rs.device, &rs.queue, solidcraft_viewport_gpu::SHADER, force_cpu)
+        tanit_viewport_gpu::view::tessellation(&rs.adapter, &rs.device, &rs.queue, tanit_viewport_gpu::SHADER, force_cpu)
     } else {
         None
     };

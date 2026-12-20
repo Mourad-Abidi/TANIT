@@ -426,7 +426,7 @@ fn default_radii_too_small_to_round_leave_sharp_corners() {
 /// standing on `a`'s middle (a T, no corner) and a free point `m` on `d`'s middle, as an
 /// evaluated design: (its state, the sketch's id).
 fn corner_sketch() -> (std::sync::Arc<crate::ModelState>, u64) {
-    let mut sk = solidcraft_sketch::Sketch::new();
+    let mut sk = tanit_sketch::Sketch::new();
     let p: Vec<usize> = [(0.0, 0.0), (600.0, 0.0), (600.0, 400.0), (0.0, 400.0), (300.0, 0.0), (300.0, 400.0), (0.0, 200.0)]
         .iter()
         .zip(["p0", "p1", "p2", "p3", "t0", "t1", "m"])
@@ -817,7 +817,7 @@ fn a_spec_names_a_standard_size_and_saves_its_dimensions() {
 
 #[test]
 fn member_identity_includes_face_splits_that_leave_the_solid_shared() {
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 100.0)).unwrap();
+    let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 100.0)).unwrap();
     let member = MemberRecord { feature: 1, line: "l1".into(), body: "Bar".into(), ends: [None, None], built: Some(body.clone()) };
     assert!(member.is_unchanged(&body));
     let split = body.clone().with_split_lines(Some(std::sync::Arc::new(vec![vec![Vec3::ZERO, Vec3::X]])));
@@ -884,7 +884,7 @@ fn joint_design(
     let mut doc = crate::Document::new("joint");
     let mut feature_of = std::collections::BTreeMap::new();
     for (profile, plane, lines) in members {
-        let mut sk = solidcraft_sketch::Sketch::new();
+        let mut sk = tanit_sketch::Sketch::new();
         for &(id, a, b) in lines {
             let a = sk.add_point(Vec2::new(a.0, a.1), None).unwrap();
             let b = sk.add_point(Vec2::new(b.0, b.1), None).unwrap();
@@ -943,14 +943,14 @@ fn error_of(model: &crate::Model, id: u64) -> String {
 }
 
 /// The joint plate's bodies: (name, volume, exact bounds), in the order it made them.
-fn joint_plate_bodies(model: &crate::Model, id: u64) -> Vec<(String, f64, solidcraft_geom::Aabb3)> {
+fn joint_plate_bodies(model: &crate::Model, id: u64) -> Vec<(String, f64, tanit_geom::Aabb3)> {
     let error = model.results.iter().find(|r| r.id == id).and_then(|r| r.error.clone());
     assert!(error.is_none(), "{error:?}");
     let st = model.state();
     st.bodies
         .iter()
         .filter(|b| b.feature == id)
-        .map(|b| (b.name.clone(), solidcraft_kernel::measure_mass(&b.body).unwrap().volume, b.body.exact_bounds().unwrap()))
+        .map(|b| (b.name.clone(), tanit_kernel::measure_mass(&b.body).unwrap().volume, b.body.exact_bounds().unwrap()))
         .collect()
 }
 

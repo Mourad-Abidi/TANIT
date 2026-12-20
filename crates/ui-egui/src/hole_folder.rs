@@ -17,7 +17,7 @@ const OPENED: &str = "hole_folder_opened";
 /// only and no joints.
 pub(crate) fn holes(app: &SolveApp, id: u64) -> Option<Vec<u64>> {
     let doc = &app.session.doc;
-    let obj_id = solidcraft_engine::doc::ObjectId::from(id);
+    let obj_id = tanit_engine::doc::ObjectId::from(id);
     let mut pending = vec![obj_id];
     let mut seen = std::collections::BTreeSet::new();
     let mut ids = Vec::new();
@@ -30,7 +30,7 @@ pub(crate) fn holes(app: &SolveApp, id: u64) -> Option<Vec<u64>> {
             return None;
         }
         for feature in &group.features {
-            if !matches!(doc.feature(*feature)?.kind, solidcraft_engine::doc::FeatureKind::Hole { .. }) {
+            if !matches!(doc.feature(*feature)?.kind, tanit_engine::doc::FeatureKind::Hole { .. }) {
                 return None;
             }
             ids.push(*feature);
@@ -66,10 +66,7 @@ pub(crate) fn open(app: &mut SolveApp, id: u64) -> Result<(), String> {
     // tapped one) would keep them and take the size as a record only, so a folder with any such
     // hole opens from the first hole's numbers, as Edit Hole opened every hole before.
     let all_clearance = ids.iter().all(|id| {
-        matches!(
-            app.session.doc.feature(*id).map(|f| &f.kind),
-            Some(solidcraft_engine::doc::FeatureKind::Hole { clearance: Some(_), thread: None, .. })
-        )
+        matches!(app.session.doc.feature(*id).map(|f| &f.kind), Some(tanit_engine::doc::FeatureKind::Hole { clearance: Some(_), thread: None, .. }))
     });
     if !all_clearance && let crate::dialogs::Kind::Hole { opts, .. } = &mut d.kind {
         opts.clearance = false;
@@ -121,7 +118,7 @@ pub(crate) fn commands(app: &SolveApp, d: &Dialog, edited: Vec<(String, Value)>)
         let Some(params) = redefine.get_mut("params").and_then(Value::as_object_mut) else { continue };
         // A hole at a point keeps the point it was made at: its edit dialog finds the face there
         // in the model before the hole (History rolled back to it), which this one is not.
-        if let Some(solidcraft_engine::doc::FeatureKind::Hole { points: None, position, at, .. }) = app.session.doc.feature(id).map(|f| &f.kind) {
+        if let Some(tanit_engine::doc::FeatureKind::Hole { points: None, position, at, .. }) = app.session.doc.feature(id).map(|f| &f.kind) {
             let place = match at {
                 Some(exprs) => json!(exprs.iter().map(|e| e.as_str()).collect::<Vec<_>>()),
                 None => json!([position.0.x, position.0.y, position.0.z]),

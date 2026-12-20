@@ -76,8 +76,8 @@
 use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, BoolOp, KernelError, PointClass, affine, thicken};
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, BoolOp, KernelError, PointClass, affine, thicken};
 
 use crate::weld_spot::{
     MARKS, MarkTop, SpotNotice, SpotPiece, SpotRefusal, SpotSheet, SpotSide, SpotZone, apart_on_curved, check_sheets, crossed_sheets, positive,
@@ -314,7 +314,7 @@ pub fn seam_weld(seam: &SeamWeld) -> Result<Seam> {
         for &r in radii.iter().take(if edge_drawn { 3 } else { 2 }) {
             let bodies =
                 loops(r, lift)?.iter().map(|outline| profiles::extrude_curves(outline, up, h, true)).collect::<std::result::Result<Vec<_>, _>>()?;
-            solids.push(solidcraft_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?);
+            solids.push(tanit_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?);
         }
         let mut solids = solids.into_iter();
         let (Some(core), Some(band)) = (solids.next(), solids.next()) else {
@@ -336,7 +336,7 @@ pub fn seam_weld(seam: &SeamWeld) -> Result<Seam> {
                 stations(&laid, pitch, tol)?.into_iter().map(|q| lens.turned(q, x, n, TAU)).collect::<Result<Vec<_>>>()?
             }
         };
-        let body = solidcraft_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?;
+        let body = tanit_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?;
         pieces.push(SpotPiece { body, zone: SpotZone::Inside, side: SpotSide::Through });
     }
     Ok(Seam { pieces, notices })
@@ -427,7 +427,7 @@ impl Lens {
 
 /// `a` less `b`, which lies inside it: never empty.
 fn less(a: &Body, b: &Body) -> Result<Body> {
-    solidcraft_kernel::boolean(a, b, BoolOp::Cut)?.ok_or(SeamRefusal::Invalid("a seam zone left empty"))
+    tanit_kernel::boolean(a, b, BoolOp::Cut)?.ok_or(SeamRefusal::Invalid("a seam zone left empty"))
 }
 
 /// Where a seam sits: what [`SeamWeld`] needs, and the faces it was read from.
@@ -573,7 +573,7 @@ pub fn seam_site_curved(sheets: &[&Body], picked: usize, face: usize, start: [f6
     };
     for (i, piece) in path.iter().enumerate() {
         let to = piece.to();
-        if on.face_normal_at(face, solidcraft_kernel::api::record::Vec3::new(to[0], to[1], to[2]))?.is_none() {
+        if on.face_normal_at(face, tanit_kernel::api::record::Vec3::new(to[0], to[1], to[2]))?.is_none() {
             return Err(SeamRefusal::AtJoint { joint: i + 1, why: SpotRefusal::PointOffFace });
         }
     }
@@ -891,7 +891,7 @@ fn marks_on_faces(sheets: &[&Body], site: &SeamSite, width: f64) -> Result<Seam>
             return bad("a sheet of the site not in the list");
         };
         let sheet = face_sheet(b, face, tol)?;
-        let Some(patch) = solidcraft_kernel::boolean(&sheet, &column(&laid, u, &quarter, radii[2] + h, reach)?, BoolOp::Intersect)? else {
+        let Some(patch) = tanit_kernel::boolean(&sheet, &column(&laid, u, &quarter, radii[2] + h, reach)?, BoolOp::Intersect)? else {
             return bad("a seam's part of a face that came out empty");
         };
         let mut rest = thicken(&patch, h, false)?;
@@ -905,7 +905,7 @@ fn marks_on_faces(sheets: &[&Body], site: &SeamSite, width: f64) -> Result<Seam>
                 rest = less(&rest, &col)?;
             }
             let col = column(&laid, u, &quarter, outer, reach)?;
-            let Some(body) = solidcraft_kernel::boolean(&rest, &col, BoolOp::Intersect)? else {
+            let Some(body) = tanit_kernel::boolean(&rest, &col, BoolOp::Intersect)? else {
                 return bad("a seam mark zone that came out empty");
             };
             pieces.push(SpotPiece { body, zone, side });
@@ -942,7 +942,7 @@ fn column(laid: &[Laid], u: [f64; 3], quarter: &affine::Matrix, r: f64, reach: f
         .enumerate()
         .map(|(i, piece)| Ok(profiles::extrude_curves(&piece.outline(i, r, r, lift, u, quarter)?, u, 2.0 * reach, true)?))
         .collect::<Result<Vec<_>>>()?;
-    Ok(solidcraft_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?)
+    Ok(tanit_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?)
 }
 
 /// How a face lies in a seam's column.
@@ -962,7 +962,7 @@ enum Under {
 /// the column's wall (an edge of the face inside the column leaves a rim edge inside it: one of
 /// its points, classified exactly, is inside the column).
 fn under(sheet: &Body, column: &Body, u: [f64; 3]) -> Result<Under> {
-    let Some(patch) = solidcraft_kernel::boolean(sheet, column, BoolOp::Intersect)? else {
+    let Some(patch) = tanit_kernel::boolean(sheet, column, BoolOp::Intersect)? else {
         return Ok(Under::EdgeInside);
     };
     let faces: Vec<usize> = (0..patch.face_count()).collect();
@@ -987,7 +987,7 @@ fn under(sheet: &Body, column: &Body, u: [f64; 3]) -> Result<Under> {
         };
         // a point inside the edge: its middle polyline point, or a straight edge's middle
         let mid = match along[..] {
-            [a, b] => solidcraft_kernel::api::record::Vec3::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0),
+            [a, b] => tanit_kernel::api::record::Vec3::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0),
             [] | [_] => continue,
             _ => along[along.len() / 2],
         };
@@ -1253,7 +1253,7 @@ pub fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
 /// kernel call; move to solidcore if a reviewer asks.
 /// Record face `face` of `b` as a sheet of its own, as [`crate::weld_spot::face_sheet`] makes it.
 fn face_sheet(b: &Body, face: usize, tol: f64) -> Result<Body> {
-    Ok(solidcraft_kernel::offset_surface(b, &[face], 0.0, tol.clamp(1e-6, 10.0))?)
+    Ok(tanit_kernel::offset_surface(b, &[face], 0.0, tol.clamp(1e-6, 10.0))?)
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {

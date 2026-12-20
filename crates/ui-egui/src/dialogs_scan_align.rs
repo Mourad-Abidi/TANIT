@@ -14,13 +14,13 @@ use std::hash::{Hash, Hasher};
 use cad_values::Vec3;
 use egui::Stroke;
 use serde_json::{Value, json};
-use solidcraft_engine::doc::Mat;
-use solidcraft_engine::doc::construct::ConstructGeom;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::schema::scan_align::ScanAlignResult;
-use solidcraft_engine::{Sel, Session};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit as ui_kit;
+use tanit_engine::doc::Mat;
+use tanit_engine::doc::construct::ConstructGeom;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::schema::scan_align::ScanAlignResult;
+use tanit_engine::{Sel, Session};
+use tanit_theme::Tokens;
+use tanit_ui_kit as ui_kit;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
@@ -125,7 +125,7 @@ fn sel_point(app: &SolveApp, sel: &Sel) -> Option<[f64; 3]> {
             let (sk, pt) = id.split_once(':')?;
             let sid: u64 = sk.parse().ok()?;
             let st = crate::open_meshing::shown_world(app);
-            solidcraft_engine::doc::construct::sketch_point_position(&st, sid, pt).map(|p| [p.x, p.y, p.z])
+            tanit_engine::doc::construct::sketch_point_position(&st, sid, pt).map(|p| [p.x, p.y, p.z])
         }
         _ => None,
     }
@@ -256,7 +256,7 @@ fn cache_key(app: &SolveApp, d: &Dialog, form: &ScanAlignForm) -> u64 {
 /// Compute (or return cached) non-mutating alignment preview solution.
 fn evaluate_preview(app: &SolveApp, d: &Dialog, form: &ScanAlignForm) -> Result<ScanAlignResult, String> {
     let params = build_params(app, d, form, true)?;
-    solidcraft_engine::preview_scan_align(&app.session, &params).map_err(|e| e.to_string())
+    tanit_engine::preview_scan_align(&app.session, &params).map_err(|e| e.to_string())
 }
 
 /// Live preview composed placement matrix for a point cloud while the `ScanAlign` dialog is open,

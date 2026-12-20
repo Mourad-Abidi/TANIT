@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{
     CrashReport, CrashReportList, CrashReportParams, CrashReportsClearParams, CrashReportsCleared, CrashReportsParams, CrashTestMode,
@@ -168,7 +168,7 @@ fn diagnostics_profile_reports_commands_features_and_the_kernel() {
 /// is the user's: it stays when another design is started and when everything is computed again.
 #[test]
 fn validation_defaults_to_each_feature_and_round_trips_through_the_command() {
-    use solidcraft_kernel::Validation;
+    use tanit_kernel::Validation;
     let mut s = Session::default();
     assert_eq!(s.validation(), Validation::EachFeature);
     assert_eq!(s.execute("diagnostics.validation", &json!({})).unwrap(), json!({"mode": "each_feature", "previous": "each_feature"}));
@@ -192,7 +192,7 @@ fn validation_defaults_to_each_feature_and_round_trips_through_the_command() {
 /// SMLib); the same features without the last round build under every mode, to the same volume.
 #[test]
 fn a_body_the_check_refuses_still_fails_its_feature_once_per_feature() {
-    use solidcraft_kernel::Validation;
+    use tanit_kernel::Validation;
     let build = |mode: Validation, last: bool| {
         let mut s = Session::default();
         s.set_validation(mode);

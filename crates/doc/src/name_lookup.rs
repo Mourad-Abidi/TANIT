@@ -28,8 +28,8 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use cad_values::Vec3;
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
+use tanit_geom::Mesh;
+use tanit_geom::prelude::*;
 
 use crate::history_names::{Match, Names};
 use crate::naming::{self, closest, face_names, strip_piece};
@@ -142,7 +142,7 @@ pub fn locate_edge(b: &ModelBody, name: &str, near: Vec3) -> Result<EdgeHit, Str
     // The edge's middle on its exact curve (the curve the kernel holding the body gives), so an
     // operation handed this point finds the edge exactly; the middle of the display polyline
     // stands off a curved edge by up to the mesh's chord. A mesh body's edges are its polylines.
-    let mid = |i: usize| if b.body.is_mesh() { edge_mid(&m, i) } else { solidcraft_kernel::edge_middle(&b.body, i).ok().flatten() };
+    let mid = |i: usize| if b.body.is_mesh() { edge_mid(&m, i) } else { tanit_kernel::edge_middle(&b.body, i).ok().flatten() };
     // Several edges between the same two faces are numbered by where they lie: not exact.
     let verified = |i: usize| {
         m.edge_faces.get(i).is_some_and(|fs| fs.iter().all(|f| faces.verified(*f as usize)))
@@ -346,7 +346,7 @@ fn by_face_numbers(b: &ModelBody, name: &str) -> bool {
 /// answers with the edge's exact line). Any edge does when `dir` is zero.
 fn runs_along(b: &ModelBody, i: usize, dir: Vec3) -> bool {
     dir.len() < 0.5
-        || solidcraft_kernel::datum::edge_line(&b.body, i)
+        || tanit_kernel::datum::edge_line(&b.body, i)
             .ok()
             .is_some_and(|(_, along)| cad_geom::affine::directions_parallel(along.into(), dir.into(), cad_geom::affine::PARALLEL_ANGLE))
 }
@@ -409,7 +409,7 @@ fn recover_positional_edge(b: &ModelBody, name: &str, near: Vec3) -> Option<Edge
     let mut on = (0..topology.edge_count()).filter(|&i| {
         let Some([p, q]) = topology.edge_face_pair(i) else { return false };
         let (p, q) = (p as usize, q as usize);
-        ((p, q) == (fa, fb) || (q, p) == (fa, fb)) && solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
+        ((p, q) == (fa, fb) || (q, p) == (fa, fb)) && tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
     });
     let edge = on.next().filter(|_| on.next().is_none())?;
     Some(EdgeHit { edge, point: near, verified: false, on_point: true })
@@ -450,7 +450,7 @@ fn recover_align_projected_edge(b: &ModelBody, saved_body: &str, name: &str, nea
     let body_tolerance = b.body.tolerance();
     let mut on = (0..topology.edge_count()).filter(|&i| {
         let tolerance = b.body.edge_tolerance(i).map_or(f64::NAN, |t| body_tolerance.max(t));
-        tolerance.is_finite() && solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= tolerance)
+        tolerance.is_finite() && tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= tolerance)
     });
     let edge = on.next().filter(|_| on.next().is_none())?;
     if topology.edge_uses(edge)?.len() != 2 {
@@ -547,8 +547,7 @@ fn recover_misnumbered_side_edge(b: &ModelBody, name: &str, near: Vec3) -> Optio
     }
     let topology = b.body.topology();
     let reach = pick_reach(b);
-    let mut on =
-        (0..topology.edge_count()).filter(|&i| solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach));
+    let mut on = (0..topology.edge_count()).filter(|&i| tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach));
     let edge = on.next().filter(|_| on.next().is_none())?;
     let [p, q] = topology.edge_face_pair(edge)?;
     let faces = naming::names(b);
@@ -608,7 +607,7 @@ fn recover_numbered_edge_of_split_face(b: &ModelBody, name: &str, near: Vec3) ->
     let topology = b.body.topology();
     let mut on = (0..topology.edge_count()).filter(|&i| {
         let Some([p, q]) = topology.edge_face_pair(i) else { return false };
-        (between(p, q) || between(q, p)) && solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
+        (between(p, q) || between(q, p)) && tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
     });
     let edge = on.next().filter(|_| on.next().is_none())?;
     Some(EdgeHit { edge, point: near, verified: false, on_point: true })
@@ -647,7 +646,7 @@ fn recover_blend_numbered_edge(b: &ModelBody, name: &str, near: Vec3) -> Option<
     let topology = b.body.topology();
     let mut on = (0..topology.edge_count()).filter(|&i| {
         let Some([p, q]) = topology.edge_face_pair(i) else { return false };
-        (between(p, q) || between(q, p)) && solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
+        (between(p, q) || between(q, p)) && tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
     });
     let edge = on.next().filter(|_| on.next().is_none())?;
     Some(EdgeHit { edge, point: near, verified: false, on_point: true })
@@ -721,8 +720,8 @@ pub(crate) fn locate_supporting_edge(b: &ModelBody, name: &str, near: Vec3) -> R
             let adjacent = topology.edge_faces(edge);
             adjacent.len() == 2
                 && adjacent.contains(face)
-                && solidcraft_kernel::edge_circle(&b.body, edge).is_some()
-                && solidcraft_kernel::edge_distance(&b.body, edge, near).ok().flatten().is_some_and(|d| d.is_finite() && d <= reach)
+                && tanit_kernel::edge_circle(&b.body, edge).is_some()
+                && tanit_kernel::edge_distance(&b.body, edge, near).ok().flatten().is_some_and(|d| d.is_finite() && d <= reach)
         });
         if let Some(edge) = rims.next()
             && rims.next().is_none()
@@ -731,8 +730,8 @@ pub(crate) fn locate_supporting_edge(b: &ModelBody, name: &str, near: Vec3) -> R
         }
     }
     if recovered
-        && (solidcraft_kernel::edge_circle(&b.body, hit.edge).is_none()
-            || !solidcraft_kernel::edge_distance(&b.body, hit.edge, near).ok().flatten().is_some_and(|d| d.is_finite() && d <= pick_reach(b)))
+        && (tanit_kernel::edge_circle(&b.body, hit.edge).is_none()
+            || !tanit_kernel::edge_distance(&b.body, hit.edge, near).ok().flatten().is_some_and(|d| d.is_finite() && d <= pick_reach(b)))
     {
         return Err(format!("edge `{name}` no longer exists at the pick"));
     }
@@ -769,7 +768,7 @@ pub(crate) fn recover_numbered_projected_edge(b: &ModelBody, name: &str, near: V
     let mut candidates = (0..topology.edge_count()).filter(|&edge| {
         let Some([a, z]) = topology.edge_face_pair(edge) else { return false };
         ((a as usize == left && z as usize == right) || (a as usize == right && z as usize == left))
-            && solidcraft_kernel::edge_distance(&b.body, edge, near).ok().flatten().is_some_and(|distance| distance.is_finite() && distance <= reach)
+            && tanit_kernel::edge_distance(&b.body, edge, near).ok().flatten().is_some_and(|distance| distance.is_finite() && distance <= reach)
     });
     let edge = candidates.next().filter(|_| candidates.next().is_none())?;
     Some(EdgeHit { edge, point: near, verified: false, on_point: true })
@@ -797,7 +796,7 @@ fn recover_numbered_blend_edge(b: &ModelBody, name: &str, near: Vec3) -> Option<
             if !naming::face_name_exact(b, index)
                 || !matches!(
                     b.body.face_exact(index)?.surface,
-                    solidcraft_kernel::api::record::brep::Surface::Cylinder { .. } | solidcraft_kernel::api::record::brep::Surface::Cone { .. }
+                    tanit_kernel::api::record::brep::Surface::Cylinder { .. } | tanit_kernel::api::record::brep::Surface::Cone { .. }
                 )
             {
                 return None;
@@ -825,7 +824,7 @@ fn recover_numbered_blend_edge(b: &ModelBody, name: &str, near: Vec3) -> Option<
     let mut hit = locate_edge(b, &edge.to_string(), near).ok().filter(|hit| hit.verified)?;
     // `on_point` uses the interactive picking reach and display polyline. A saved
     // reference must instead lie on the exact curve within rounding tolerance.
-    let distance = solidcraft_kernel::edge_distance(&b.body, hit.edge, near).ok()??;
+    let distance = tanit_kernel::edge_distance(&b.body, hit.edge, near).ok()??;
     if distance > saved_point_tolerance(b) {
         return None;
     }
@@ -884,7 +883,7 @@ pub(crate) fn recover_split_edge(b: &ModelBody, name: &str, near: Vec3) -> Optio
         }
     }
     let reach = pick_reach(b);
-    let on_curve = |i: usize| solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach);
+    let on_curve = |i: usize| tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach);
     // Exact face names identify the complete chain even when a parameter edit moves it
     // away from the saved point. The connectivity check below must include every candidate.
     let start = *cands.first()?;
@@ -942,7 +941,7 @@ pub(crate) fn recover_split_edge(b: &ModelBody, name: &str, near: Vec3) -> Optio
     let mut hits = Vec::new();
     for (&i, on_curve_it) in pieces.iter().zip(&on) {
         let on_point = *on_curve_it && named_by_pick && clear_of_terminals;
-        let point = if on_point { near } else { solidcraft_kernel::edge_middle(&b.body, i).ok().flatten()? };
+        let point = if on_point { near } else { tanit_kernel::edge_middle(&b.body, i).ok().flatten()? };
         hits.push(EdgeHit { edge: i, point, verified: false, on_point });
     }
     Some(hits)
@@ -1174,7 +1173,7 @@ fn match_assign(rows: &[Vec<(usize, Match)>], order: &[usize], depth: usize, use
 }
 
 fn resuffixed_vertex(
-    body: &solidcraft_kernel::Body,
+    body: &tanit_kernel::Body,
     incident: &[Vec<u32>],
     faces: &Names,
     wanted: &[(String, Option<crate::persistent_name::FaceName>)],
@@ -1228,7 +1227,7 @@ fn resuffixed_vertex(
     on.next().filter(|_| on.next().is_none())
 }
 
-fn renamed_vertex(body: &solidcraft_kernel::Body, incident: &[Vec<u32>], faces: &Names, wanted: &[String], reach: f64, near: Vec3) -> Option<usize> {
+fn renamed_vertex(body: &tanit_kernel::Body, incident: &[Vec<u32>], faces: &Names, wanted: &[String], reach: f64, near: Vec3) -> Option<usize> {
     if !near.is_finite() || wanted.len() < 2 {
         return None;
     }
@@ -1298,7 +1297,7 @@ fn edge_near(b: &ModelBody, m: &Mesh, i: usize, near: Vec3) -> bool {
 /// from every edge but a periodic face's seam or a pole.
 fn edge_through(b: &ModelBody, m: &Mesh, near: Vec3) -> Option<usize> {
     let reach = pick_reach(b);
-    let (d, i) = solidcraft_kernel::comb_edge_near(&b.body, near).ok().flatten()?;
+    let (d, i) = tanit_kernel::comb_edge_near(&b.body, near).ok().flatten()?;
     let topology = b.body.topology();
     let ends = topology.edge_vertices(i)?;
     let sorted = |mut fs: Vec<u32>| {
@@ -1452,8 +1451,8 @@ pub fn successor_edge(b: &ModelBody, name: &str, near: Vec3, dir: Vec3, taken: &
             .any(|x| answers(f as usize, x) && made_by(g).is_some_and(|m| crate::persistent_name::made_by(x) == Some(m)))
     };
     let named = |fa: u32, fb: u32| own(fa, fb) || own(fb, fa);
-    let plane = |f: u32| match solidcraft_kernel::face_surface(&b.body, f as usize) {
-        Some(solidcraft_kernel::FaceSurface::Plane { normal, .. }) => Some(Vec3::from(normal)),
+    let plane = |f: u32| match tanit_kernel::face_surface(&b.body, f as usize) {
+        Some(tanit_kernel::FaceSurface::Plane { normal, .. }) => Some(Vec3::from(normal)),
         _ => None,
     };
     let crease = |fa: u32, fb: u32| plane(fa).zip(plane(fb)).is_some_and(|(na, nb)| !parallel(na, nb));
@@ -1465,17 +1464,17 @@ pub fn successor_edge(b: &ModelBody, name: &str, near: Vec3, dir: Vec3, taken: &
             continue;
         }
         // A straight edge along `dir`, read from its exact curve.
-        let Ok((_, d)) = solidcraft_kernel::datum::edge_line(&b.body, i) else { continue };
+        let Ok((_, d)) = tanit_kernel::datum::edge_line(&b.body, i) else { continue };
         if !parallel(d, dir) {
             continue;
         }
-        let Some(dist) = solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten() else { continue };
+        let Some(dist) = tanit_kernel::edge_distance(&b.body, i, near).ok().flatten() else { continue };
         if dist <= reach && best.is_none_or(|(bd, _)| dist < bd) {
             best = Some((dist, i));
         }
     }
     let (_, i) = best?;
-    let point = solidcraft_kernel::edge_middle(&b.body, i).ok().flatten()?;
+    let point = tanit_kernel::edge_middle(&b.body, i).ok().flatten()?;
     Some(EdgeHit { edge: i, point, verified: false, on_point: false })
 }
 
@@ -1501,7 +1500,7 @@ pub fn successor_edge(b: &ModelBody, name: &str, near: Vec3, dir: Vec3, taken: &
 /// At least one side must answer by a qualifier that is not that face's own (a piece of the named
 /// face split since is not a renamed face: the edge split with it and the name asks again). Of
 /// those candidates, the one edge whose exact curve the reference's point `near` lies on (within
-/// the pick reach, as [`solidcraft_kernel::edge_distance`] measures it) is taken; when `near` lies
+/// the pick reach, as [`tanit_kernel::edge_distance`] measures it) is taken; when `near` lies
 /// on none and `allow_moved` is set, a single unique candidate backed by surviving qualifier
 /// context is taken so upstream edits that shift the edge also preserve it. None or several, and
 /// the name finds nothing.
@@ -1603,7 +1602,7 @@ fn resuffixed_edge(b: &ModelBody, m: &Mesh, faces: &Names, wanted: &str, near: V
             // The mesh's edges are the B-rep's, in its order: the edge's faces say it is the same edge.
             let same =
                 topology.edge_uses(i).zip(m.edge_faces.get(i)).is_some_and(|(uses, fs)| sorted(uses.map(|u| u.face).collect()) == sorted(fs.clone()));
-            same && solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
+            same && tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
         });
         if let Some((first, _)) = on.next() {
             return on.next().is_none().then_some((first, true));
@@ -1797,9 +1796,9 @@ impl FaceHit {
     /// is gone; `Err` when the kernel fails to meet them. A place on a face follows the face
     /// this way, along its own axis, instead of sliding sideways to [`point`](Self::point), the
     /// face's nearest point. Decided on the face's exact surface and trim
-    /// ([`solidcraft_kernel::Body::face_line_hit`]), never its display mesh: from a facet of a
+    /// ([`tanit_kernel::Body::face_line_hit`]), never its display mesh: from a facet of a
     /// curved face a hole would start inside the surface (#20741).
-    pub fn along(&self, st: &ModelState, p: Vec3, dir: Vec3) -> solidcraft_kernel::Result<Option<Vec3>> {
+    pub fn along(&self, st: &ModelState, p: Vec3, dir: Vec3) -> tanit_kernel::Result<Option<Vec3>> {
         let Some(b) = st.bodies.get(self.body) else { return Ok(None) };
         b.body.face_line_hit(self.face, p, dir)
     }
@@ -1811,7 +1810,7 @@ impl FaceHit {
     /// away from the pick), where a pick by point finds the face beside it as well (#2531).
     /// Clear means a few pick tolerances from the face's edges, or less on a face narrower than
     /// that, decided on the exact surface, trims and edges
-    /// ([`solidcraft_kernel::Body::face_point_clear_of_edges`]), never the display mesh (#33408).
+    /// ([`tanit_kernel::Body::face_point_clear_of_edges`]), never the display mesh (#33408).
     /// [`point`](Self::point) when the exact query finds none, or the body is gone.
     pub fn pick_point(&self, st: &ModelState, p: Vec3) -> Vec3 {
         let Some(b) = st.bodies.get(self.body) else { return self.point };
@@ -1830,7 +1829,7 @@ impl FaceHit {
     /// the face nearest `p` clear of its edges ([`pick_point`](Self::pick_point)). `None` for a mesh
     /// body or when the exact query refuses.
     pub fn exact_pick(&self, st: &ModelState, p: Vec3) -> Option<Vec3> {
-        use solidcraft_kernel::{Members, point_closest};
+        use tanit_kernel::{Members, point_closest};
         let b = st.bodies.get(self.body)?;
         let topology = b.body.topology();
         let tolerance = on_tolerance(b);
@@ -2135,7 +2134,7 @@ fn edge_at_saved_pick(b: &ModelBody, sa: &[usize], sb: &[usize], near: Vec3, rea
         let Some([p, q]) = topology.edge_face_pair(i) else { return false };
         let (p, q) = (p as usize, q as usize);
         ((sa.contains(&p) && sb.contains(&q)) || (sa.contains(&q) && sb.contains(&p)))
-            && solidcraft_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
+            && tanit_kernel::edge_distance(&b.body, i, near).ok().flatten().is_some_and(|d| d <= reach)
     });
     let edge = on.next().filter(|_| on.next().is_none())?;
     Some(EdgeHit { edge, point: near, verified: false, on_point: true })
@@ -2269,11 +2268,11 @@ pub(crate) fn split_thread_face(st: &ModelState, name: &str, p: Vec3) -> Option<
     }
     let (body, pieces) = split_face_pieces(st, name)?;
     let b = st.bodies.get(body)?;
-    let cylinder = |face| solidcraft_kernel::face_surface(&b.body, face).filter(|s| matches!(s, solidcraft_kernel::FaceSurface::Cylinder { .. }));
+    let cylinder = |face| tanit_kernel::face_surface(&b.body, face).filter(|s| matches!(s, tanit_kernel::FaceSurface::Cylinder { .. }));
     let wall = cylinder(*pieces.first()?)?;
     // A click on a display chord can lie just inside the cylinder. Allow that deviation
     // only towards the wall, never past the trimmed edges of a piece.
-    let (foot, _) = solidcraft_kernel::datum::surface_foot_and_normal(wall, p).ok()?;
+    let (foot, _) = tanit_kernel::datum::surface_foot_and_normal(wall, p).ok()?;
     let tol = on_tolerance(b);
     if p.dist(foot) > b.display_tol().max(tol) {
         return None;
@@ -2281,7 +2280,7 @@ pub(crate) fn split_thread_face(st: &ModelState, name: &str, p: Vec3) -> Option<
     let region = b.body.exact_bounds().ok()?;
     let mut hit = None;
     for face in pieces {
-        if !solidcraft_kernel::same_surface(&wall, &cylinder(face)?, tol, &region) {
+        if !tanit_kernel::same_surface(&wall, &cylinder(face)?, tol, &region) {
             return None;
         }
         if let Some(point) = b.body.point_lies_on_face(face, foot, tol).ok()? {
@@ -2357,7 +2356,7 @@ pub fn face_moved_along_normal(st: &ModelState, name: &str, p: Vec3) -> Option<F
         let names = naming::names(b);
         let tolerance = on_tolerance(b);
         for face in (0..names.faces.len()).filter(|&f| crate::history_names::matches(&names, f, name).is_some_and(exactly)) {
-            let nearest = solidcraft_kernel::point_closest(p, &b.body, solidcraft_kernel::Members::Faces(&[face])).ok()??;
+            let nearest = tanit_kernel::point_closest(p, &b.body, tanit_kernel::Members::Faces(&[face])).ok()??;
             let (distance, point) = (nearest.distance, nearest.to);
             if distance <= tolerance {
                 return None;
@@ -2366,7 +2365,7 @@ pub fn face_moved_along_normal(st: &ModelState, name: &str, p: Vec3) -> Option<F
                 .face_normal_at(face, point)
                 .ok()
                 .flatten()
-                .is_some_and(|n| solidcraft_kernel::distance_to_line(point.into(), n.into(), p.into()) <= tolerance)
+                .is_some_and(|n| tanit_kernel::distance_to_line(point.into(), n.into(), p.into()) <= tolerance)
             {
                 if under.is_some() {
                     return None;
@@ -2430,7 +2429,7 @@ pub fn coplanar_level_face(st: &ModelState, name: &str, p: Vec3) -> Option<FaceH
         .collect();
     let held = held?;
     let (first, plane) = held.first()?;
-    (held.len() > 1 && held.iter().all(|(_, other)| solidcraft_kernel::planar::same_plane(plane, other))).then_some(*first)
+    (held.len() > 1 && held.iter().all(|(_, other)| tanit_kernel::planar::same_plane(plane, other))).then_some(*first)
 }
 
 /// For a surface-level reference saved under a numbered piece (`stem#k`, `stem#[…]#k`: only its
@@ -2486,7 +2485,7 @@ pub fn merged_surface_face(st: &ModelState, name: &str, p: Vec3) -> Option<FaceH
             if !names.verified(face) || !matches!(crate::history_names::matches(&names, face, name), Some(crate::history_names::Match::Alias)) {
                 continue;
             }
-            solidcraft_kernel::face_surface(&b.body, face)?;
+            tanit_kernel::face_surface(&b.body, face)?;
             let Some((_, point)) = on_face(b, face, p) else { continue };
             if found.is_some() {
                 return None;
@@ -2529,8 +2528,8 @@ pub fn whole_again_surface_face(st: &ModelState, name: &str, p: Vec3) -> Option<
     }
     let (body, face, verified) = found?;
     let b = st.bodies.get(body)?;
-    let surface = solidcraft_kernel::face_surface(&b.body, face)?;
-    let (foot, _) = solidcraft_kernel::datum::surface_foot_and_normal(surface, p).ok()?;
+    let surface = tanit_kernel::face_surface(&b.body, face)?;
+    let (foot, _) = tanit_kernel::datum::surface_foot_and_normal(surface, p).ok()?;
     let (face, point) = on_face(b, face, foot)?;
     Some(FaceHit { body, face, point, verified, on_point: false })
 }
@@ -2595,7 +2594,7 @@ fn resuffixed_level_face(st: &ModelState, body: Option<&str>, name: &str, p: Vec
             && matched.saturating_mul(2) >= total
         {
             let target = if p.is_finite() { p } else { Vec3::ZERO };
-            let point = solidcraft_kernel::point_closest(target, &b.body, solidcraft_kernel::Members::Faces(&[face])).ok()??.to;
+            let point = tanit_kernel::point_closest(target, &b.body, tanit_kernel::Members::Faces(&[face])).ok()??.to;
             return Some(FaceHit { body: bi, face, point, verified: naming::names(b).verified(face), on_point: false });
         }
         None
@@ -2631,7 +2630,7 @@ fn split_face_piece(st: &ModelState, name: &str, p: Vec3) -> Option<FaceHit> {
     let planes: Option<Vec<_>> = pieces.iter().map(|&f| b.body.planar_face(f)).collect();
     let flat = planes
         .as_deref()
-        .is_some_and(|planes| planes.iter().all(|plane| planes.first().is_some_and(|first| solidcraft_kernel::planar::same_plane(first, plane))));
+        .is_some_and(|planes| planes.iter().all(|plane| planes.first().is_some_and(|first| tanit_kernel::planar::same_plane(first, plane))));
     let mut on = pieces.into_iter().filter_map(|f| on_face(b, f, p));
     match (on.next(), on.next()) {
         (Some((face, point)), None) => Some(FaceHit { body: bi, face, point, verified: naming::names(b).verified(face), on_point: true }),
@@ -3353,10 +3352,8 @@ fn recover_numbered_round_face(body: &ModelBody, name: &str, pick: Vec3) -> Opti
         return None;
     }
     let exact = body.body.face_exact(face)?;
-    let round = matches!(
-        exact.surface,
-        solidcraft_kernel::api::record::brep::Surface::Cylinder { .. } | solidcraft_kernel::api::record::brep::Surface::Cone { .. }
-    );
+    let round =
+        matches!(exact.surface, tanit_kernel::api::record::brep::Surface::Cylinder { .. } | tanit_kernel::api::record::brep::Surface::Cone { .. });
     if !round {
         return None;
     }
@@ -3371,8 +3368,8 @@ fn recover_numbered_round_face(body: &ModelBody, name: &str, pick: Vec3) -> Opti
     // Project onto the supporting surface, then check the actual trimmed face.
     // A closest-point query on the face would clamp a pick beyond a shaft's end
     // onto its rim and silently accept a reference outside the threaded wall.
-    let surface = solidcraft_kernel::face_surface(&body.body, face)?;
-    let (foot, _) = solidcraft_kernel::datum::surface_foot_and_normal(surface, pick).ok()?;
+    let surface = tanit_kernel::face_surface(&body.body, face)?;
+    let (foot, _) = tanit_kernel::datum::surface_foot_and_normal(surface, pick).ok()?;
     on_face(body, face, foot)
 }
 
@@ -3431,15 +3428,13 @@ fn recover_renumbered_round_face(body: &ModelBody, name: &str, pick: Vec3) -> Op
     }
     let face = found?;
     let exact = body.body.face_exact(face)?;
-    let round = matches!(
-        exact.surface,
-        solidcraft_kernel::api::record::brep::Surface::Cylinder { .. } | solidcraft_kernel::api::record::brep::Surface::Cone { .. }
-    );
+    let round =
+        matches!(exact.surface, tanit_kernel::api::record::brep::Surface::Cylinder { .. } | tanit_kernel::api::record::brep::Surface::Cone { .. });
     (round && names.info.get(face)?.verified).then(|| on_face(body, face, pick)).flatten()
 }
 
 /// The point of face `face` nearest `pick`, when `pick` lies on that face itself (the exact
-/// query is the kernel's [`solidcraft_kernel::Body::point_lies_on_face`]).
+/// query is the kernel's [`tanit_kernel::Body::point_lies_on_face`]).
 fn on_face(body: &ModelBody, face: usize, pick: Vec3) -> Option<(usize, Vec3)> {
     let tolerance = (body.body.size() * 1e-3).max(1e-3);
     let point = body.body.point_lies_on_face(face, pick, tolerance).ok()??;
@@ -3739,7 +3734,7 @@ mod tests {
             let hit = locate_edge(body, name, Vec3::new(0., 0., -500.)).unwrap_or_else(|e| panic!("`{name}`: {e}"));
             assert_eq!(hit.edge, i, "`{name}` found another edge");
             assert!(!hit.on_point);
-            assert_eq!(Some(hit.point), solidcraft_kernel::edge_middle(&body.body, i).unwrap(), "`{name}`: the exact middle");
+            assert_eq!(Some(hit.point), tanit_kernel::edge_middle(&body.body, i).unwrap(), "`{name}`: the exact middle");
             assert!(
                 (hit.point.dist(Vec3::ZERO) - 50.0).abs() < 1e-9,
                 "`{name}`: {:?} is off the sphere by {}",
@@ -3753,7 +3748,7 @@ mod tests {
     }
 
     fn blend_named_box(old_form_on_body: bool) -> ModelBody {
-        let solid = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
+        let solid = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
         let mut body = ModelBody::new("BlendBox".into(), solid, 1);
         let blend = if old_form_on_body { "F5:blend:F2:side:l1|F2:top" } else { "F5:blend(F2:side:l1|F2:top)" };
         let faces = vec![blend.into(), "F2:side:l1".into(), "F2:side:l2".into(), "F2:side:l3".into(), "F2:side:l4".into(), "F2:top".into()];
@@ -3764,7 +3759,7 @@ mod tests {
     #[test]
     fn a_numbered_piece_that_kept_its_rank_is_found_by_rank_not_by_the_saved_point() {
         use crate::history_names::FaceInfo;
-        let solid = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
+        let solid = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
         let mut body = ModelBody::new("Block".into(), solid, 1);
         let faces = body.body.faces(0.01).unwrap();
         let mut names = Names::default();
@@ -3803,7 +3798,7 @@ mod tests {
     #[test]
     fn a_bare_stem_matching_pieces_of_several_faces_asks_for_a_reselection() {
         use crate::history_names::FaceInfo;
-        let solid = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
+        let solid = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
         let mut body = ModelBody::new("Block".into(), solid, 1);
         let faces = body.body.faces(0.01).unwrap();
         let mut names = Names::default();
@@ -3884,7 +3879,7 @@ mod tests {
         assert!(locate_edge(&body, "?F2:side:l1|F2:top", Vec3::ZERO).is_err());
 
         // `retied_edge` resolves an opposite tie-numbered cap edge using the cached EdgeNameIndex.
-        let solid = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
+        let solid = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
         let face_infos = solid.faces(0.01).unwrap();
         let mut names = vec![String::new(); face_infos.len()];
         let mut side = 1usize;
@@ -3915,7 +3910,7 @@ mod tests {
     fn a_whole_edge_recovers_every_piece_of_an_open_chain() {
         // Synthetic face names isolate the lookup rule: the top meets two adjacent side
         // faces named alike, giving two connected edges and two free ends.
-        let solid = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
+        let solid = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
         let mut body = ModelBody::new("Chain".into(), solid, 1);
         let faces = body.body.faces(0.01).unwrap();
         let mut names = vec![String::new(); faces.len()];
@@ -3938,7 +3933,7 @@ mod tests {
             assert_eq!(hits.len(), 2);
             assert_ne!(hits[0].edge, hits[1].edge);
             for hit in hits {
-                assert!(solidcraft_kernel::edge_distance(&body.body, hit.edge, hit.point).unwrap().unwrap() < 1e-6);
+                assert!(tanit_kernel::edge_distance(&body.body, hit.edge, hit.point).unwrap().unwrap() < 1e-6);
             }
         }
         // At either free end only one chain piece is in reach, but unrelated box
@@ -3949,10 +3944,10 @@ mod tests {
             for hit in hits {
                 assert!(!hit.on_point);
                 assert_ne!(hit.point, pick);
-                assert!(solidcraft_kernel::edge_distance(&body.body, hit.edge, hit.point).unwrap().unwrap() < 1e-6);
+                assert!(tanit_kernel::edge_distance(&body.body, hit.edge, hit.point).unwrap().unwrap() < 1e-6);
                 for other in 0..body.body.topology().edge_count() {
                     if other != hit.edge {
-                        assert!(solidcraft_kernel::edge_distance(&body.body, other, hit.point).unwrap().unwrap() > pick_reach(&body));
+                        assert!(tanit_kernel::edge_distance(&body.body, other, hit.point).unwrap().unwrap() > pick_reach(&body));
                     }
                 }
             }
@@ -3997,7 +3992,7 @@ mod tests {
 
         let mesh_body = ModelBody::new(
             "Mesh".into(),
-            solidcraft_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap(),
+            tanit_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap(),
             1,
         );
         assert!(locate_vertex(&mesh_body, modern_name, Vec3::ZERO).is_err());
@@ -4011,7 +4006,7 @@ mod tests {
     #[test]
     fn a_pick_in_a_bore_comes_back_on_the_ring_face_clear_of_its_exact_rim() {
         use crate::{Document, Model, dir_expr, point_expr};
-        use solidcraft_kernel::{Members, point_closest};
+        use tanit_kernel::{Members, point_closest};
         // The ring's axis and two directions square to it and to each other.
         let third = 1.0 / 3.0;
         let frames = [(Vec3::Z, Vec3::X, Vec3::Y), (Vec3::new(1., 2., 2.) * third, Vec3::new(2., 1., -2.) * third, Vec3::new(-2., 2., -1.) * third)];

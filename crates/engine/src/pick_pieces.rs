@@ -2,7 +2,7 @@
 //! splits, found over the display mesh the viewport shows, so hover, click, box select and the
 //! selection an agent is told about agree (picking, not modelling: see `xtask/src/mesh_decisions.rs`).
 
-use solidcraft_kernel::api::record::Vec3;
+use tanit_kernel::api::record::Vec3;
 
 use crate::Sel;
 use crate::geom::prelude::*;
@@ -34,7 +34,7 @@ pub fn edge_pieces(b: &crate::doc::ModelBody, m: &crate::geom::Mesh, edge: usize
 /// [`edge_pieces`], the whole edges read from `table`, the body's
 /// [`crate::doc::ModelBody::running_on`]: a pass over many edges of one body (a marquee) reads
 /// the table once and asks it for each edge.
-pub fn edge_pieces_from(table: &solidcraft_kernel::RunningOn, m: &crate::geom::Mesh, edge: usize) -> Vec<usize> {
+pub fn edge_pieces_from(table: &tanit_kernel::RunningOn, m: &crate::geom::Mesh, edge: usize) -> Vec<usize> {
     let mut pieces = m.circular_rim(edge);
     pieces.extend(table.whole_edge(edge));
     pieces.sort_unstable();
@@ -63,7 +63,7 @@ pub fn grouped_selection_in(st: &crate::doc::ModelState, sel: &Sel) -> Vec<Sel> 
 /// it until it ends, and a later pass still reads the missing answers again.
 #[derive(Default)]
 pub struct Grouping {
-    running_on: std::collections::HashMap<String, std::sync::Arc<solidcraft_kernel::RunningOn>>,
+    running_on: std::collections::HashMap<String, std::sync::Arc<tanit_kernel::RunningOn>>,
 }
 
 impl Grouping {
@@ -77,7 +77,7 @@ impl Grouping {
 fn grouped_with(
     st: &crate::doc::ModelState,
     sel: &Sel,
-    tables: &mut std::collections::HashMap<String, std::sync::Arc<solidcraft_kernel::RunningOn>>,
+    tables: &mut std::collections::HashMap<String, std::sync::Arc<tanit_kernel::RunningOn>>,
 ) -> Vec<Sel> {
     match sel {
         Sel::Edge { body, index, .. } => {

@@ -3,15 +3,15 @@
 // The adapter's own tests and examples, written against the router's name for it.
 use cad_geom::det::DetMath;
 
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_3, PI};
+use tanit_geom::prelude::*;
 
 use solidcore_record::brep;
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::hlr::{self, Line, Options, Placement, Source, Visibility, hidden_lines, prepare, view};
-use solidcraft_kernel::*;
+use tanit_kernel::hlr::{self, Line, Options, Placement, Source, Visibility, hidden_lines, prepare, view};
+use tanit_kernel::*;
 
 const TOLERANCE: f64 = 1e-3;
 
@@ -188,7 +188,7 @@ fn a_holes_far_rim_shows_only_through_its_near_rim() {
 
 #[test]
 fn silhouettes_are_deterministic_across_thread_counts() {
-    use solidcraft_kernel::hlr::silhouettes;
+    use tanit_kernel::hlr::silhouettes;
     let cyl = cylinder(Vec3::ZERO, Vec3::new(0., 0., 1.), 10., 20.).unwrap();
     let ball = sphere(Vec3::new(15., 0., 10.), 6.).unwrap();
     let body = boolean(&cyl, &ball, BoolOp::Union).unwrap().unwrap();

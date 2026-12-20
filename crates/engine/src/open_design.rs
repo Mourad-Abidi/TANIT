@@ -15,15 +15,20 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[serde(rename_all = "lowercase")]
-pub enum Kind { Model, Pcb, Data, Sim }
+pub enum Kind {
+    Model,
+    Pcb,
+    Data,
+    Sim,
+}
 
 #[derive(Serialize, Clone, Debug)]
 pub struct ItemInfo {
-    pub id: String,                  // unique inside the file
+    pub id: String, // unique inside the file
     pub kind: Kind,
     pub name: String,
-    pub detail: Option<String>,      // e.g. "38 features", "4 layers"
-    pub depends_on: Option<String>,  // id of another item (a Sim needs its Model)
+    pub detail: Option<String>,     // e.g. "38 features", "4 layers"
+    pub depends_on: Option<String>, // id of another item (a Sim needs its Model)
 }
 
 /// Serialized as {"type":"item_failed","id":"...",...}; the UI reads these exact names.
@@ -70,8 +75,15 @@ impl OpenError {
         let (code, message, detail, retryable): (&str, String, Option<String>, bool) = match self {
             OpenError::Io(e) => match e.kind() {
                 NotFound => ("E_IO_NOT_FOUND", "The file was moved or deleted.".into(), Some(e.to_string()), true),
-                PermissionDenied => ("E_IO_DENIED", "TANIT can't read this file. Check its permissions, or close the program that is using it.".into(), Some(e.to_string()), true),
-                _ => ("E_IO_READ", "The file can't be read. It may have been moved, or another program is using it.".into(), Some(e.to_string()), true),
+                PermissionDenied => (
+                    "E_IO_DENIED",
+                    "TANIT can't read this file. Check its permissions, or close the program that is using it.".into(),
+                    Some(e.to_string()),
+                    true,
+                ),
+                _ => {
+                    ("E_IO_READ", "The file can't be read. It may have been moved, or another program is using it.".into(), Some(e.to_string()), true)
+                }
             },
             OpenError::Parse(d) => ("E_PARSE", "The file is damaged or isn't a TANIT design.".into(), Some(d.clone()), false),
             OpenError::Version { found, supported } => (
@@ -87,7 +99,10 @@ impl OpenError {
     }
 }
 
-pub struct ItemError { pub code: String, pub message: String }
+pub struct ItemError {
+    pub code: String,
+    pub message: String,
+}
 
 // ---------------------------------------------------------------- backend trait
 
@@ -100,12 +115,22 @@ pub trait Backend: Send + Sync + 'static {
 // ---------------------------------------------------------------- the open pipeline
 
 #[derive(Clone, Copy, PartialEq)]
-enum St { Pending, Done, Failed, Skipped }
+enum St {
+    Pending,
+    Done,
+    Failed,
+    Skipped,
+}
 
-struct Shared { st: Mutex<HashMap<String, St>>, wake: Notify }
+struct Shared {
+    st: Mutex<HashMap<String, St>>,
+    wake: Notify,
+}
 
 impl Shared {
-    fn get(&self, id: &str) -> St { self.st.lock().unwrap().get(id).copied().unwrap_or(St::Done) }
+    fn get(&self, id: &str) -> St {
+        self.st.lock().unwrap().get(id).copied().unwrap_or(St::Done)
+    }
     fn set(&self, id: &str, s: St) {
         self.st.lock().unwrap().insert(id.to_string(), s);
         self.wake.notify_waiters();
@@ -120,50 +145,39 @@ pub async fn run<B: Backend>(backend: Arc<B>, path: PathBuf, sink: Arc<dyn Sink>
     }
 }
 
-async fn run_inner<B: Backend>(
-    backend: Arc<B>,
-    path: PathBuf,
-    sink: Arc<dyn Sink>,
-    cancel: CancellationToken,
-) -> Result<(), OpenError> {
+async fn run_inner<B: Backend>(backend: Arc<B>, path: PathBuf, sink: Arc<dyn Sink>, cancel: CancellationToken) -> Result<(), OpenError> {
     let path_clone = path.clone();
-    let buf = tokio::task::spawn_blocking(move || std::fs::read(&path_clone))
-        .await
-        .map_err(|_| OpenError::Cancelled)?
-        .map_err(OpenError::Io)?;
+    let buf = tokio::task::spawn_blocking(move || std::fs::read(&path_clone)).await.map_err(|_| OpenError::Cancelled)?.map_err(OpenError::Io)?;
     let total = buf.len() as u64;
     sink.send(OpenEvent::Reading { loaded: total, total });
     let bytes = Arc::new(buf);
 
     let items = {
         let (b, by) = (backend.clone(), bytes.clone());
-        tokio::task::spawn_blocking(move || b.manifest(&by))
-            .await
-            .map_err(|e| OpenError::Parse(e.to_string()))??
+        tokio::task::spawn_blocking(move || b.manifest(&by)).await.map_err(|e| OpenError::Parse(e.to_string()))??
     };
     sink.send(OpenEvent::Manifest { items: items.clone() });
 
-    let shared = Arc::new(Shared {
-        st: Mutex::new(items.iter().map(|i| (i.id.clone(), St::Pending)).collect()),
-        wake: Notify::new(),
-    });
+    let shared = Arc::new(Shared { st: Mutex::new(items.iter().map(|i| (i.id.clone(), St::Pending)).collect()), wake: Notify::new() });
     let mut lanes: HashMap<Kind, Vec<ItemInfo>> = HashMap::new();
-    for it in &items { lanes.entry(it.kind).or_default().push(it.clone()); }
+    for it in &items {
+        lanes.entry(it.kind).or_default().push(it.clone());
+    }
     let mut set = JoinSet::new();
     for (_, lane) in lanes {
         set.spawn(run_lane(backend.clone(), bytes.clone(), lane, shared.clone(), sink.clone(), cancel.clone()));
     }
     while set.join_next().await.is_some() {}
-    if cancel.is_cancelled() { return Err(OpenError::Cancelled); }
+    if cancel.is_cancelled() {
+        return Err(OpenError::Cancelled);
+    }
 
     let first = items.iter().find(|i| i.kind == Kind::Model).or(items.first()).cloned();
     sink.send(OpenEvent::Preparing { first: first.as_ref().map(|i| i.id.clone()) });
     {
         let b = backend.clone();
         let f = first.clone();
-        tokio::task::spawn_blocking(move || b.prepare_view(f.as_ref()))
-            .await
-            .map_err(|e| OpenError::View(e.to_string()))??;
+        tokio::task::spawn_blocking(move || b.prepare_view(f.as_ref())).await.map_err(|e| OpenError::View(e.to_string()))??;
     }
 
     let st = shared.st.lock().unwrap();
@@ -182,7 +196,9 @@ async fn run_lane<B: Backend>(
     cancel: CancellationToken,
 ) {
     'items: for it in lane {
-        if cancel.is_cancelled() { return; }
+        if cancel.is_cancelled() {
+            return;
+        }
         if let Some(dep) = &it.depends_on {
             loop {
                 let woken = sh.wake.notified();
@@ -202,10 +218,18 @@ async fn run_lane<B: Backend>(
         sink.send(OpenEvent::ItemStarted { id: it.id.clone() });
         let (b, by, item, c) = (backend.clone(), bytes.clone(), it.clone(), cancel.clone());
         let res = tokio::task::spawn_blocking(move || b.rebuild(&by, &item, &c)).await;
-        if cancel.is_cancelled() { return; }
+        if cancel.is_cancelled() {
+            return;
+        }
         let st = match res {
-            Ok(Ok(())) => { sink.send(OpenEvent::ItemDone { id: it.id.clone() }); St::Done }
-            Ok(Err(e)) => { sink.send(OpenEvent::ItemFailed { id: it.id.clone(), code: e.code, message: e.message }); St::Failed }
+            Ok(Ok(())) => {
+                sink.send(OpenEvent::ItemDone { id: it.id.clone() });
+                St::Done
+            }
+            Ok(Err(e)) => {
+                sink.send(OpenEvent::ItemFailed { id: it.id.clone(), code: e.code, message: e.message });
+                St::Failed
+            }
             Err(_) => {
                 sink.send(OpenEvent::ItemFailed { id: it.id.clone(), code: "E_PANIC".into(), message: "Rebuilding this item crashed.".into() });
                 St::Failed
@@ -222,18 +246,25 @@ mod tests {
     use super::*;
 
     struct Vec_(Mutex<Vec<OpenEvent>>);
-    impl Sink for Vec_ { fn send(&self, e: OpenEvent) { self.0.lock().unwrap().push(e); } }
+    impl Sink for Vec_ {
+        fn send(&self, e: OpenEvent) {
+            self.0.lock().unwrap().push(e);
+        }
+    }
 
     struct Fake;
     impl Backend for Fake {
         fn manifest(&self, _: &[u8]) -> Result<Vec<ItemInfo>, OpenError> {
-            let it = |id: &str, kind, dep: Option<&str>| ItemInfo { id: id.into(), kind, name: id.into(), detail: None, depends_on: dep.map(Into::into) };
+            let it =
+                |id: &str, kind, dep: Option<&str>| ItemInfo { id: id.into(), kind, name: id.into(), detail: None, depends_on: dep.map(Into::into) };
             Ok(vec![it("Chassis", Kind::Model, None), it("Static", Kind::Sim, Some("Chassis")), it("BOM", Kind::Data, None)])
         }
         fn rebuild(&self, _: &[u8], item: &ItemInfo, _: &CancellationToken) -> Result<(), ItemError> {
             if item.id == "Chassis" { Err(ItemError { code: "E_FEATURE_REBUILD".into(), message: "edge missing".into() }) } else { Ok(()) }
         }
-        fn prepare_view(&self, _: Option<&ItemInfo>) -> Result<(), OpenError> { Ok(()) }
+        fn prepare_view(&self, _: Option<&ItemInfo>) -> Result<(), OpenError> {
+            Ok(())
+        }
     }
 
     #[tokio::test]

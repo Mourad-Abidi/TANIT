@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use serde_json::{Map, Value, json};
-use solidcraft_engine::io::vfs;
-use solidcraft_engine::schema::ParamCheck;
-use solidcraft_engine::timing;
+use tanit_engine::io::vfs;
+use tanit_engine::schema::ParamCheck;
+use tanit_engine::timing;
 
-use solidcraft_mcp_server::{Effect, object, string, tool};
+use tanit_mcp_server::{Effect, object, string, tool};
 
 use crate::backend::{Backend, STILL_RUNNING};
 use crate::options::Options;
@@ -954,11 +954,11 @@ fn text_result(v: &Value, is_error: bool, opts: Options) -> Value {
         Value::String(s) => s.clone(),
         v => opts.json_text(v),
     };
-    let mut r = solidcraft_mcp_server::text_result(text, is_error);
+    let mut r = tanit_mcp_server::text_result(text, is_error);
     if is_error
         && let Some(reason) = v
             .as_str()
-            .and_then(solidcraft_engine::panels::commands::structured_error)
+            .and_then(tanit_engine::panels::commands::structured_error)
             .or_else(|| v.get("failed").and_then(|failed| failed.get("panel_error")).cloned())
     {
         r["structuredContent"] = json!({"panel_error":reason});
@@ -981,7 +981,7 @@ const AGENT_PREFERENCES: &[&str] =
 /// out-of-band cancellation flag (`notifications/cancelled`) and the step log (`--step-log`).
 #[derive(Clone, Default)]
 pub struct CallContext {
-    pub progress: Option<solidcraft_mcp_server::ProgressReporter>,
+    pub progress: Option<tanit_mcp_server::ProgressReporter>,
     pub cancel: Option<Arc<AtomicBool>>,
     /// Where each step that gets a `delta` is logged (`--step-log`).
     pub step_log: Option<crate::StepLog>,
@@ -1039,10 +1039,10 @@ const READ_ONLY_COMMANDS: &[&str] = &[
 /// Whether `command` (resolved case-insensitively and trimmed as the engine does, or matched
 /// directly for control-only command names) is a pure read-only command.
 pub(crate) fn is_read_only_command(command: &str) -> bool {
-    let Some(trimmed) = solidcraft_engine::normalize_command_id(command) else {
+    let Some(trimmed) = tanit_engine::normalize_command_id(command) else {
         return false;
     };
-    if let Some(spec) = solidcraft_engine::find_command(trimmed) {
+    if let Some(spec) = tanit_engine::find_command(trimmed) {
         return READ_ONLY_COMMANDS.contains(&spec.id);
     }
     READ_ONLY_COMMANDS.iter().any(|candidate| candidate.eq_ignore_ascii_case(trimmed))
@@ -1117,7 +1117,7 @@ impl Backend for DocumentScopedBackend<'_> {
         self.inner.in_process()
     }
 
-    fn step_state(&mut self) -> Option<std::sync::Arc<solidcraft_engine::step_delta::StepState>> {
+    fn step_state(&mut self) -> Option<std::sync::Arc<tanit_engine::step_delta::StepState>> {
         self.inner.step_state()
     }
 
@@ -1125,7 +1125,7 @@ impl Backend for DocumentScopedBackend<'_> {
         self.inner.notice()
     }
 
-    fn param_check(&self) -> solidcraft_engine::schema::ParamCheck {
+    fn param_check(&self) -> tanit_engine::schema::ParamCheck {
         self.inner.param_check()
     }
 
@@ -1138,7 +1138,7 @@ impl Backend for DocumentScopedBackend<'_> {
         self.inner.side_channel()
     }
 
-    fn set_progress(&mut self, progress: Option<solidcraft_mcp_server::ProgressReporter>) {
+    fn set_progress(&mut self, progress: Option<tanit_mcp_server::ProgressReporter>) {
         self.inner.set_progress(progress);
     }
 
@@ -1200,7 +1200,7 @@ fn call_tool_inner(b: &mut dyn Backend, name: &str, args: &Value, a: &Map<String
         "batch" => return batch(b, a, opts, ctx),
         "check_parameters" => return check_parameters(b, a, opts),
         "execute" => return execute(b, a, opts, ctx),
-        "find_commands" => crate::find::find_commands(&solidcraft_engine::command_specs(), a),
+        "find_commands" => crate::find::find_commands(&tanit_engine::command_specs(), a),
         "call_command" => return call_command(b, a, opts, ctx),
         "inspect_design" if opts.compact => inspect_design_compact(b, a),
         _ => dispatch(b, name, a),
@@ -1510,14 +1510,14 @@ fn command_error(command: &str, error: String) -> String {
     let near = (normalized.len() / 4).max(2);
     let verb = id.rsplit(['.', ' ', '-']).find(|s| !s.is_empty());
     let words: Vec<_> = id.split(|c: char| !c.is_ascii_alphanumeric()).filter(|s| !s.is_empty()).collect();
-    let mut closest: Vec<_> = solidcraft_engine::command_specs()
+    let mut closest: Vec<_> = tanit_engine::command_specs()
         .into_iter()
         .filter_map(|spec| {
             let candidate = normalize(spec.id);
             let distance = command_distance(&normalized, &candidate);
             let shared = spec.id.split('.').filter(|word| words.iter().any(|w| w.eq_ignore_ascii_case(word))).count();
             let same_verb = verb.is_some_and(|v| spec.id.rsplit('.').next().is_some_and(|cand_verb| cand_verb.eq_ignore_ascii_case(v)));
-            let alternative = solidcraft_engine::cmd::command_verb_alternative(id, spec.id);
+            let alternative = tanit_engine::cmd::command_verb_alternative(id, spec.id);
             (alternative || distance <= near || same_verb || shared > 0).then_some((
                 normalized != candidate,
                 !alternative,
@@ -1583,17 +1583,15 @@ fn command_distance(a: &str, b: &str) -> usize {
 /// own (the engine's `kicad_open_properties`, not a copy).
 fn open_properties(mut own: Value) -> Value {
     if let Some(map) = own.as_object_mut() {
-        map.extend(solidcraft_engine::schema::file::kicad_open_properties());
+        map.extend(tanit_engine::schema::file::kicad_open_properties());
     }
     own
 }
 
 /// The arguments of `open` that `doc.open` takes.
 fn open_params(a: &Map<String, Value>) -> Value {
-    let keys: Vec<&str> = ["path", "new_tab", "up", "names", "geometry"]
-        .into_iter()
-        .chain(solidcraft_engine::schema::file::KICAD_OPEN_OPTIONS.iter().copied())
-        .collect();
+    let keys: Vec<&str> =
+        ["path", "new_tab", "up", "names", "geometry"].into_iter().chain(tanit_engine::schema::file::KICAD_OPEN_OPTIONS.iter().copied()).collect();
     pick(a, &keys)
 }
 
@@ -1711,7 +1709,7 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Map<String, Value>) -> Result<V
             let mut result = json!({"body": a.get("body")});
             if let Some(filter) = normal_filter {
                 let normal = xyz(filter).ok_or("face_normal must have three finite coordinates")?;
-                let cosine = solidcraft_engine::kernel::direction_cosine;
+                let cosine = tanit_engine::kernel::direction_cosine;
                 if cosine(normal, normal).is_none() {
                     return Err("normal must be a nonzero vector".into());
                 }
@@ -2066,7 +2064,7 @@ pub(crate) fn batch_step_command(step: &Value) -> Option<(&'static str, Value)> 
     } else {
         (command.as_str(), params)
     };
-    solidcraft_engine::find_command(id).map(|spec| (spec.id, params))
+    tanit_engine::find_command(id).map(|spec| (spec.id, params))
 }
 
 /// A `batch` step as the engine command it runs: an engine command as it is, or one of these
@@ -2209,7 +2207,7 @@ fn batch_step(step: &Value) -> Result<(String, Value, Option<Narrow>), String> {
 fn tool_step_arguments(step: &Value, defs: &[Value]) -> Result<(), String> {
     let tool = step.get("command").or_else(|| step.get("id")).and_then(Value::as_str).unwrap_or_default();
     let arguments = step.get("params").filter(|p| !p.is_null()).cloned().unwrap_or(json!({}));
-    solidcraft_mcp_server::check_arguments(defs, tool, &arguments)
+    tanit_mcp_server::check_arguments(defs, tool, &arguments)
 }
 
 /// The tool names a `batch` step may not be (or is mapped from): `execute` must not wrap them.
@@ -2528,7 +2526,7 @@ impl BatchOutcome {
 /// Commands that write to disk, trigger external actions, or mutate state outside a document
 /// checkpoint, and therefore cannot run inside a `batch` with `dry_run: true`.
 fn dry_run_refusal(id: &str, params: Option<&Value>) -> Option<String> {
-    let Some(spec) = solidcraft_engine::find_command(id) else {
+    let Some(spec) = tanit_engine::find_command(id) else {
         if id.eq_ignore_ascii_case("view.pick") {
             return None;
         }
@@ -2595,7 +2593,7 @@ fn dry_run_refusal(id: &str, params: Option<&Value>) -> Option<String> {
             | "diagnostics.crash_test"
     );
     let writes_file = always_side_effect
-        || solidcraft_engine::control_pending::command_effect(canonical, params.unwrap_or(&Value::Null)) == solidcraft_control::Effect::WritesFile
+        || tanit_engine::control_pending::command_effect(canonical, params.unwrap_or(&Value::Null)) == tanit_control::Effect::WritesFile
         || (canonical == "assembly.bom" && has_param("path"))
         || (canonical == "inspect.compare_picture" && has_param("overlay"))
         || (canonical == "doc.recover" && params.and_then(|p| p.get("discard")).and_then(Value::as_bool) == Some(true));
@@ -2718,7 +2716,7 @@ fn batch(b: &mut dyn Backend, a: &Map<String, Value>, opts: Options, ctx: &CallC
 /// not be the one it started on. A command this server does not know may do so in a newer app.
 fn changes_design(step: &Value) -> bool {
     let id = step.get("command").or_else(|| step.get("id")).and_then(Value::as_str).unwrap_or_default();
-    solidcraft_engine::find_command(id).is_none_or(|spec| {
+    tanit_engine::find_command(id).is_none_or(|spec| {
         matches!(
             spec.id,
             "doc.open"
@@ -2787,8 +2785,8 @@ fn layout_step(step: &Value) -> bool {
     command.split('.').next().is_some_and(|area| area.eq_ignore_ascii_case("panel") || area.eq_ignore_ascii_case("layout"))
 }
 
-fn atomic_layout_refusal(count: usize, rule: solidcraft_engine::panels::Rule, detail: &str) -> BatchOutcome {
-    use solidcraft_engine::panels::{commands, error};
+fn atomic_layout_refusal(count: usize, rule: tanit_engine::panels::Rule, detail: &str) -> BatchOutcome {
+    use tanit_engine::panels::{commands, error};
     let mut reply = commands::sequential_failure(0, None, commands::error_text(error(rule, detail)), Vec::new());
     reply["ok"] = json!(false);
     reply["applied"] = json!([]);
@@ -2801,7 +2799,7 @@ fn atomic_layout_refusal(count: usize, rule: solidcraft_engine::panels::Rule, de
     BatchOutcome::err(reply)
 }
 
-fn preflight_refusal(refusal: solidcraft_engine::batch_preflight::Refusal, count: usize, rollback: bool, dry_run: bool) -> BatchOutcome {
+fn preflight_refusal(refusal: tanit_engine::batch_preflight::Refusal, count: usize, rollback: bool, dry_run: bool) -> BatchOutcome {
     let mut reply = refusal.reply(count, rollback);
     reply["ok"] = json!(false);
     reply["applied"] = json!([]);
@@ -2839,7 +2837,7 @@ fn batch_run(
     let rollback = dry_run || a.get("rollback").and_then(Value::as_bool).unwrap_or(true);
     if steps.len() > MAX_BATCH {
         if rollback && steps.iter().any(layout_step) {
-            return atomic_layout_refusal(steps.len(), solidcraft_engine::panels::Rule::CollectionLimit, "atomic layout batch step count cap");
+            return atomic_layout_refusal(steps.len(), tanit_engine::panels::Rule::CollectionLimit, "atomic layout batch step count cap");
         }
         return BatchOutcome::err(json!(format!("batch too long ({} steps, at most {MAX_BATCH})", steps.len())));
     }
@@ -2867,7 +2865,7 @@ fn batch_run(
             if dry_run && let Some(reason) = dry_run_refusal(id, command_params) {
                 return Err(reason);
             }
-            match solidcraft_engine::find_command(id).map(|spec| spec.id) {
+            match tanit_engine::find_command(id).map(|spec| spec.id) {
                 Some(c @ ("component.edit_in_place" | "component.finish_edit")) => {
                     Err(format!("`{c}` goes to another design's tab: send it on its own, not in a batch"))
                 }
@@ -2922,9 +2920,9 @@ fn batch_run(
     // and `strict` refuses it here or in the app, as before.
     let level = b.param_check();
     let refusal = match (b.in_process(), level) {
-        (true, ParamCheck::Off) => solidcraft_engine::batch_preflight::check(steps, ParamCheck::Strict, &[]),
-        (true, level) => solidcraft_engine::batch_preflight::check(steps, level, &[]),
-        (false, ParamCheck::Off) => solidcraft_engine::batch_preflight::contracts(steps),
+        (true, ParamCheck::Off) => tanit_engine::batch_preflight::check(steps, ParamCheck::Strict, &[]),
+        (true, level) => tanit_engine::batch_preflight::check(steps, level, &[]),
+        (false, ParamCheck::Off) => tanit_engine::batch_preflight::contracts(steps),
         (false, _) => None,
     };
     if let Some(refusal) = refusal {
@@ -2948,13 +2946,13 @@ fn batch_run(
         o.insert("timings".into(), Value::Bool(true));
         o.insert("profile".into(), Value::Bool(profile));
     }
-    let fits_transport = params.to_string().len().saturating_add(64 * 1024) <= solidcraft_engine::MAX_LINE;
+    let fits_transport = params.to_string().len().saturating_add(64 * 1024) <= tanit_engine::MAX_LINE;
     let one_request = fits_transport && !step_deltas;
     // Oversized bridged dry runs go step by step: refuse unrecognized commands before taking a checkpoint.
     if dry_run
         && !one_request
         && b.has_ui()
-        && let Some(mut refusal) = solidcraft_engine::batch_preflight::check(steps, solidcraft_engine::schema::ParamCheck::Off, &[])
+        && let Some(mut refusal) = tanit_engine::batch_preflight::check(steps, tanit_engine::schema::ParamCheck::Off, &[])
     {
         if let Some(command) = &refusal.command {
             refusal.error = format!("this MCP server does not recognize `{command}`. Run it separately or use `rollback: false`");
@@ -2975,7 +2973,7 @@ fn batch_run(
                 if e.starts_with(crate::backend::NOT_RUNNING)
                     || e.starts_with(STILL_RUNNING)
                     || e.contains(crate::backend::REFUSED_UNRUN)
-                    || e.starts_with(solidcraft_control::NOT_RUN) =>
+                    || e.starts_with(tanit_control::NOT_RUN) =>
             {
                 return BatchOutcome::err(Value::String(e));
             }
@@ -3064,7 +3062,7 @@ fn batch_run(
         forget_checkpoint(b, dry_checkpoint);
         return atomic_layout_refusal(
             steps.len(),
-            if fits_transport { solidcraft_engine::panels::Rule::Capability } else { solidcraft_engine::panels::Rule::CollectionLimit },
+            if fits_transport { tanit_engine::panels::Rule::Capability } else { tanit_engine::panels::Rule::CollectionLimit },
             if fits_transport {
                 "authoritative atomic layout batch capability is unavailable"
             } else {
@@ -3076,7 +3074,7 @@ fn batch_run(
     // Check IDs here and leave parameter checking to the app that executes the steps.
     if rollback
         && b.has_ui()
-        && let Some(mut refusal) = solidcraft_engine::batch_preflight::check(steps, solidcraft_engine::schema::ParamCheck::Off, &[])
+        && let Some(mut refusal) = tanit_engine::batch_preflight::check(steps, tanit_engine::schema::ParamCheck::Off, &[])
     {
         forget_checkpoint(b, dry_checkpoint);
         if let Some(command) = &refusal.command {
@@ -3099,16 +3097,16 @@ fn batch_run(
     let mut last: Option<crate::step_delta::Snapshot> = None;
     // With `coalesce_parameters`, each run of plain parameter edits as one edit (#5822); a run
     // whose combined edit is refused goes step by step.
-    for run in solidcraft_engine::batch_params::plan(steps, coalesce) {
+    for run in tanit_engine::batch_params::plan(steps, coalesce) {
         let singles = match run {
-            solidcraft_engine::batch_params::BatchRun::Step(i) => vec![i],
-            solidcraft_engine::batch_params::BatchRun::Params { steps: indices, changes } => {
+            tanit_engine::batch_params::BatchRun::Step(i) => vec![i],
+            tanit_engine::batch_params::BatchRun::Params { steps: indices, changes } => {
                 if ctx.is_cancelled() {
                     let at = indices.first().copied().unwrap_or(results.len());
                     return cancel_batch(b, start, dry_checkpoint, rollback, timed, rows, clock.ms(), steps, results, at);
                 }
                 let watch = step_deltas.then(|| step_before(b, &mut last));
-                let combined = solidcraft_engine::batch_params::combined_params(&changes);
+                let combined = tanit_engine::batch_params::combined_params(&changes);
                 let (r, took) = timing::time(profile, || exec(b, "parameters.change", combined.clone()));
                 match r {
                     Ok(v) => {
@@ -3116,7 +3114,7 @@ fn batch_run(
                             rows.push(took.to_json(indices.first().copied().unwrap_or(0), "parameters.change"));
                         }
                         let d = watch.map(|ms| step_after(b, &mut last, "parameters.change", &v, ms));
-                        let mut run: Vec<Value> = solidcraft_engine::batch_params::step_results(steps, &indices, &v)
+                        let mut run: Vec<Value> = tanit_engine::batch_params::step_results(steps, &indices, &v)
                             .into_iter()
                             .map(|v| if verbose { v } else { compact(v) })
                             .collect();
@@ -3802,7 +3800,7 @@ fn try_parameters(b: &mut dyn Backend, changes: &Map<String, Value>, reports: &[
 /// name instead; any other refusal (an expression that does not evaluate) is the error. Returns
 /// each parameter's value now and the features rebuilt.
 fn apply_parameters(b: &mut dyn Backend, changes: &Map<String, Value>) -> Result<(Map<String, Value>, Value), String> {
-    let combined = solidcraft_engine::batch_params::combined_params(changes);
+    let combined = tanit_engine::batch_params::combined_params(changes);
     match exec(b, "parameters.change", combined) {
         Ok(v) => Ok((v["changed"].as_object().cloned().unwrap_or_default(), v["recomputed"].clone())),
         Err(e) if e.contains("`name`") || e.contains("`changes`") => {
@@ -3900,7 +3898,7 @@ static SHOT: AtomicU64 = AtomicU64::new(0);
 /// `screenshot`: render or capture to a file, return it as an MCP image content block.
 fn screenshot(b: &mut dyn Backend, a: &Map<String, Value>) -> Value {
     match capture(b, a) {
-        Ok((png, info)) => solidcraft_mcp_server::image_result(&png, "image/png", info.to_string()),
+        Ok((png, info)) => tanit_mcp_server::image_result(&png, "image/png", info.to_string()),
         Err(e) => text_result(&Value::String(e), true, Options::default()),
     }
 }
@@ -3923,7 +3921,7 @@ fn compare_picture(b: &mut dyn Backend, a: &Map<String, Value>, opts: Options) -
                 obj.remove("overlay");
             }
             match png {
-                Ok(png) => solidcraft_mcp_server::image_result(&png, "image/png", info.to_string()),
+                Ok(png) => tanit_mcp_server::image_result(&png, "image/png", info.to_string()),
                 Err(e) => {
                     info["overlay_error"] = json!(format!("{path}: {e} (is the app on another machine?)"));
                     json!({"content": [{"type": "text", "text": info.to_string()}]})

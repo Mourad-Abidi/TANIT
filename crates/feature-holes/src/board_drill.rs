@@ -7,7 +7,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// The direction from `from` to `to`, in radians anticlockwise from +X, in `-π..=π`; `0` when
 /// the points coincide or a coordinate is not finite.

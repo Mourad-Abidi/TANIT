@@ -21,12 +21,12 @@ use std::sync::Arc;
 
 use cad_values::{Vec2, Vec3};
 use egui::{Pos2, Rect, Stroke, pos2, vec2};
-use solidcraft_engine::doc::annotations::{AnnotationPlane, ModelControls};
-use solidcraft_engine::doc::drawing::dimension::Status;
-use solidcraft_engine::drawing_scene;
-use solidcraft_engine::geom::gdt::{self, Style};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_theme::Tokens;
+use tanit_engine::doc::annotations::{AnnotationPlane, ModelControls};
+use tanit_engine::doc::drawing::dimension::Status;
+use tanit_engine::drawing_scene;
+use tanit_engine::geom::gdt::{self, Style};
+use tanit_engine::geom::prelude::*;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
@@ -96,7 +96,7 @@ pub(crate) struct PlaneView {
     /// The plane itself is lost.
     pub(crate) lost: bool,
     /// Its sketch with the links found again on the model as it is now, and its lost dimensions.
-    now: Option<Arc<solidcraft_engine::AnnotationPlaneNow>>,
+    now: Option<Arc<tanit_engine::AnnotationPlaneNow>>,
 }
 
 /// Every annotation and plane, worked out for one design and model state.
@@ -142,7 +142,7 @@ fn worked(app: &SolveApp) -> Arc<Worked> {
         let frame = found.or_else(|| LAST_PLANE.with(|c| c.borrow().get(&(app.session.uid, plane.id)).copied()));
         let plane_lost = found.is_none() || !matches!(doc.annotation_plane_status(&app.session.model, plane), Status::Ok);
         // The links are found again only on a plane that has some.
-        let now = (!plane.sketch.links.is_empty()).then(|| Arc::new(solidcraft_engine::annotation_plane_now(&app.session, plane)));
+        let now = (!plane.sketch.links.is_empty()).then(|| Arc::new(tanit_engine::annotation_plane_now(&app.session, plane)));
         let sketch = now.as_ref().map_or(&plane.sketch, |n| &n.sketch);
         let standard = doc.annotations.standard_in_use(plane.component, &doc.units);
         let plane_component = plane.component;
@@ -329,7 +329,7 @@ pub(crate) fn hit(app: &SolveApp, proj: &Proj, at: Pos2) -> Option<(u64, Kind)> 
 /// from 25° off edge-on, fading to nothing within 10° of edge-on, where what lies in the plane can't
 /// be read. A plane seen square on, from either side, shows fully.
 pub(crate) fn edge_on_fade(proj: &Proj, plane: &cad_values::Plane) -> f32 {
-    let Some(cos) = solidcraft_kernel::direction_cosine(proj.cam.back().into(), plane.normal().into()) else { return 1.0 };
+    let Some(cos) = tanit_kernel::direction_cosine(proj.cam.back().into(), plane.normal().into()) else { return 1.0 };
     let off_edge_on = cos.abs().min(1.0).asin().to_degrees();
     ((off_edge_on - FADE_GONE_DEG) / (FADE_FULL_DEG - FADE_GONE_DEG)).clamp(0.0, 1.0) as f32
 }
@@ -386,7 +386,7 @@ pub(crate) const NOTES: &str = "notes";
 
 /// Whether the view draws note `note` (not hidden itself): its component's Annotations folder and
 /// Notes eye show it, and the annotation plane it lies on, when it has one, is shown.
-pub(crate) fn note_shown(app: &SolveApp, note: &solidcraft_engine::doc::Note) -> bool {
+pub(crate) fn note_shown(app: &SolveApp, note: &tanit_engine::doc::Note) -> bool {
     let c = note.component;
     !app.session.folder_hidden(&folder_key(c))
         && !app.session.folder_hidden(&kind_key(c, NOTES))
@@ -397,7 +397,7 @@ pub(crate) fn note_shown(app: &SolveApp, note: &solidcraft_engine::doc::Note) ->
 /// which a note whose plane is gone is), as the Browser lists them: id, label, hidden.
 fn notes_on(app: &SolveApp, component: u64, plane: Option<u64>) -> Vec<(u64, String, bool)> {
     let annotations = &app.session.doc.annotations;
-    let on = |n: &solidcraft_engine::doc::Note| n.plane.filter(|id| annotations.plane(*id).is_some_and(|p| p.component == component));
+    let on = |n: &tanit_engine::doc::Note| n.plane.filter(|id| annotations.plane(*id).is_some_and(|p| p.component == component));
     app.session.doc.notes.iter().filter(|n| n.component == component && on(n) == plane).map(|n| (n.id, note_label(&n.text), n.hidden)).collect()
 }
 
@@ -702,7 +702,7 @@ fn note_label(text: &str) -> String {
 
 /// A frame's row: its characteristic's name, then its tolerance and datums as the frame reads
 /// them, with the circled modifiers written out, since the Browser's text has no such glyphs.
-fn frame_label(f: &solidcraft_engine::doc::annotations::ModelFrame, standard: gdt::Standard) -> String {
+fn frame_label(f: &tanit_engine::doc::annotations::ModelFrame, standard: gdt::Standard) -> String {
     let cells = f.frame(standard).compartments().unwrap_or_default();
     let rest = cells.get(1..).unwrap_or_default().join(" | ").replace('Ⓜ', " (M)").replace('Ⓛ', " (L)").replace('Ⓟ', " (P)");
     format!("{} {rest}", crate::drawing_workspace::gdt::name(f.characteristic))

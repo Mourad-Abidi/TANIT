@@ -6,7 +6,7 @@ use solidcore_record::threads::{
     CatalogueItem, CatalogueThread, ClassLimits, CustomProfile, DefaultDrill, FitRule, TapDrill, ThreadClass, ThreadGroove, ThreadItem,
     ThreadRefusal, ThreadSide,
 };
-use solidcraft_kernel_api::threads::Threads;
+use tanit_kernel_api::threads::Threads;
 
 use super::Solidcore;
 

@@ -1,13 +1,13 @@
 //! Reference triangles belong to a definition, even while its occurrences move. Keep one lazy
 //! source mesh and map it into each pose; retain the exact placed B-rep separately in ModelBody.
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::sync::{Arc, OnceLock};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
-use solidcraft_geom::Mesh;
-use solidcraft_kernel::api::TessPlan;
-use solidcraft_kernel::{self as kernel, Body};
+use tanit_geom::Mesh;
+use tanit_kernel::api::TessPlan;
+use tanit_kernel::{self as kernel, Body};
 
 use super::ModelBody;
 
@@ -33,7 +33,7 @@ impl ModelBody {
     pub fn accept_reference(&self, mesh: Mesh) -> bool {
         let body = self.reference_body();
         if mesh.triangle_count() == 0
-            || !mesh.buffers_within(solidcraft_geom::MeshBufferLimits {
+            || !mesh.buffers_within(tanit_geom::MeshBufferLimits {
                 positions: 1_000_000,
                 triangles: 1_000_000,
                 edges: body.edge_count(),
@@ -274,8 +274,8 @@ pub(super) fn definition_plan(
     name: &str,
 ) -> Option<Arc<TessPlan>> {
     // Shared: an imported part keeps the plan its import's check made at Normal quality
-    // ([`solidcraft_kernel::Body::keeping_plans`]), which this takes rather than planning again.
-    cell.get_or_init(|| match body.mesh_plan_shared(&solidcraft_kernel::MeshTolerance { chord: q.chord(body.size()), angle: Some(q.angle()) }) {
+    // ([`tanit_kernel::Body::keeping_plans`]), which this takes rather than planning again.
+    cell.get_or_init(|| match body.mesh_plan_shared(&tanit_kernel::MeshTolerance { chord: q.chord(body.size()), angle: Some(q.angle()) }) {
         Ok(plan) => Some(plan),
         Err(e) => {
             log::debug!("{name}: no display plan ({e})");
@@ -290,9 +290,9 @@ pub(super) fn definition_plan(
 /// to the bit the one planning the body again gives.
 pub(super) fn reference_mesh(body: &Body, mesh: &OnceLock<Arc<Mesh>>, plans: &[OnceLock<Option<Arc<TessPlan>>>; 4], tolerance: f64) -> Arc<Mesh> {
     mesh.get_or_init(|| {
-        let t = solidcraft_kernel::MeshTolerance { chord: tolerance, angle: Some(kernel::DISPLAY_ANGLE) };
+        let t = tanit_kernel::MeshTolerance { chord: tolerance, angle: Some(kernel::DISPLAY_ANGLE) };
         let q = crate::display_quality::DisplayQuality::Normal;
-        let planned_at = || solidcraft_kernel::MeshTolerance { chord: q.chord(body.size()), angle: Some(q.angle()) };
+        let planned_at = || tanit_kernel::MeshTolerance { chord: q.chord(body.size()), angle: Some(q.angle()) };
         let plan = plans.get(q.index()).and_then(OnceLock::get).and_then(Option::as_ref).filter(|_| planned_at().key() == t.key());
         let made = match plan {
             Some(plan) => {
@@ -574,7 +574,7 @@ mod tests {
     /// when it was set up, its record (a solidcore box's) only if asked.
     #[derive(Debug)]
     struct HeldBox {
-        record: solidcraft_kernel::api::record::brep::Brep,
+        record: tanit_kernel::api::record::brep::Brep,
         mesh: kernel::api::HeldMesh,
         bounds: [[f64; 3]; 2],
         counts: (usize, usize),
@@ -640,7 +640,7 @@ mod tests {
         assert!(body.is_closed() && !body.is_surface(), "drawn as a closed solid");
         // The window's pick: the triangle under the pointer names its face, and the edge
         // segments near the ray name their edge.
-        let index = solidcraft_geom::MeshIndex::new(&mesh);
+        let index = tanit_geom::MeshIndex::new(&mesh);
         let (o, d) = (Vec3::new(5., 5., 100.), Vec3::new(0., 0., -1.));
         let (t, tri) = index.raycast(&mesh, o, d).unwrap();
         assert!((t - 70.).abs() < 1e-9);
@@ -744,7 +744,7 @@ mod tests {
             assert!(cached.min.dist(seen.min) < 1e-9 && cached.max.dist(seen.max) < 1e-9, "a meshed placement measures its own mesh the same");
             let exact = moved.bounds();
             assert!(bounds.min.dist(exact.min) < 1e-9 && bounds.max.dist(exact.max) < 1e-9, "{bounds:?} vs {exact:?}");
-            let on_plane = moved.positions.iter().fold(solidcraft_geom::Aabb2::EMPTY, |mut b, q| {
+            let on_plane = moved.positions.iter().fold(tanit_geom::Aabb2::EMPTY, |mut b, q| {
                 b.add(tilted.to_local(*q));
                 b
             });

@@ -19,10 +19,10 @@
 //! settings on the navigation bar, or `ui.agent_cursor {show, speed, follow_camera}`); a call
 //! with `"animate": false` skips it.
 
-use solidcraft_engine::geom::prelude::*;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::{Vec2, Vec3};
 use egui::{Pos2, Stroke, pos2, vec2};
@@ -111,7 +111,7 @@ pub fn speed_slider(ui: &mut egui::Ui, speed: &mut Speed) -> egui::Response {
         1.0..=5.5,
         crate::ui_kit::Slider {
             step: Some(0.5),
-            format: |v| if v > 5.25 { solidcraft_ui_text::tr_label("Instant").into() } else { format!("{v:.2}x") },
+            format: |v| if v > 5.25 { tanit_ui_text::tr_label("Instant").into() } else { format!("{v:.2}x") },
             ..Default::default()
         },
     );
@@ -175,7 +175,7 @@ pub struct AgentCursor {
     /// Click ripples: where and when.
     ripples: Vec<(Pos2, f64)>,
     /// The view before a followed sketch (restored when it finishes).
-    saved_view: Option<solidcraft_viewport::Camera>,
+    saved_view: Option<tanit_viewport::Camera>,
 }
 
 impl AgentCursor {
@@ -303,7 +303,7 @@ const NOT_PLACES: [&str; 14] =
 
 /// A command's toolbar button, or its panel when the button sits in a drop-down.
 fn button(command: &str) -> Option<Pos2> {
-    let spec = solidcraft_engine::find_command(command)?;
+    let spec = tanit_engine::find_command(command)?;
     crate::scenario::handle_at(&format!("toolbar:{}", spec.id))
         .or_else(|| crate::workspace::destination(spec).and_then(|(t, p)| crate::scenario::handle_at(&format!("panel:{t}:{p}"))))
 }
@@ -333,17 +333,17 @@ fn batch_targets(steps: &[Value]) -> Vec<(Pos2, &'static str)> {
             seen.push(c);
         }
     }
-    let buttons: Vec<_> = seen.into_iter().filter_map(|c| Some((button(c)?, solidcraft_engine::find_command(c)?.label))).collect();
+    let buttons: Vec<_> = seen.into_iter().filter_map(|c| Some((button(c)?, tanit_engine::find_command(c)?.label))).collect();
     summarise(&buttons, MAX_BATCH_STOPS)
 }
 
 /// The places a command's parameters pick, in the world: [x, y, z] points (faces, edges,
 /// vertices, positions), active-sketch [x, y] points, and a new sketch's plane.
 pub fn picks(app: &SolveApp, command: &str, params: &Value) -> Vec<Vec3> {
-    if solidcraft_engine::panels::commands::is_command(command) {
+    if tanit_engine::panels::commands::is_command(command) {
         return Vec::new();
     }
-    let id = solidcraft_engine::find_command(command).map_or(command, |c| c.id);
+    let id = tanit_engine::find_command(command).map_or(command, |c| c.id);
     let mut out = Vec::new();
     if id == "sketch.create"
         && let Some(n) = params.get("plane").and_then(Value::as_str)
@@ -423,7 +423,7 @@ pub fn intercept(app: &mut SolveApp, req: &crate::control::ControlRequest) -> bo
                 return false;
             }
             let inner = params.get("params").cloned().unwrap_or(json!({}));
-            let label = solidcraft_engine::find_command(cmd).map_or("", |c| c.label);
+            let label = tanit_engine::find_command(cmd).map_or("", |c| c.label);
             stops(app, cmd, &inner).into_iter().map(|(at, world)| (at, label, world)).collect()
         }
         // A batch is acted out as one request; one the app refuses is answered at once.
@@ -608,7 +608,7 @@ fn finish(app: &mut SolveApp, ctx: &egui::Context) {
     let mut params = job.params;
     params["animate"] = json!(false);
     let cmd = params.get("command").or(params.get("id")).and_then(Value::as_str).unwrap_or_default().to_string();
-    let id = solidcraft_engine::find_command(&cmd).map_or(cmd.clone(), |c| c.id.to_string());
+    let id = tanit_engine::find_command(&cmd).map_or(cmd.clone(), |c| c.id.to_string());
     let follow = app.ui.agent_cursor.follow_camera;
     if follow && id == "sketch.create" {
         app.agent.saved_view = Some(app.cam);
@@ -635,7 +635,7 @@ fn finish(app: &mut SolveApp, ctx: &egui::Context) {
 }
 
 /// The pointer's colour: a violet no part of the UI uses.
-use solidcraft_look::pointer::agent;
+use tanit_look::pointer::agent;
 
 /// Draw the pointer, its "Agent" tag and the click ripples over everything.
 pub fn paint(app: &SolveApp, ctx: &egui::Context) {
@@ -648,10 +648,10 @@ pub fn paint(app: &SolveApp, ctx: &egui::Context) {
         let k = ((app.now - t0) / 0.6).clamp(0.0, 1.0) as f32;
         painter.circle_stroke(*at, 6.0 + 22.0 * k, Stroke::new(3.0 * (1.0 - k) + 0.5, agent().gamma_multiply(1.0 - k)));
     }
-    solidcraft_look::pointer::paint(&painter, p);
+    tanit_look::pointer::paint(&painter, p);
     if let Some((_, label, _)) = app.agent.job.as_ref().and_then(|job| job.stops.front()).filter(|(_, label, _)| !label.is_empty()) {
         use crate::ui_kit::{Container, Surface};
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         Container::new(ctx, Surface::Popup)
             .area(egui::Id::unique("sc_agent_command"))
             .order(egui::Order::Debug)
@@ -662,7 +662,7 @@ pub fn paint(app: &SolveApp, ctx: &egui::Context) {
             .show(ctx, |ui| {
                 let frame = Container::popup_frame(ui.style()).fill(t.overlay);
                 Container::show_backing(ui, frame, |ui| {
-                    ui.label(egui::RichText::new(solidcraft_ui_text::tr_label(label)).size(t.font_label).color(t.text));
+                    ui.label(egui::RichText::new(tanit_ui_text::tr_label(label)).size(t.font_label).color(t.text));
                 });
             });
     }
@@ -674,7 +674,7 @@ mod tests {
     use crate::Services;
 
     fn app() -> SolveApp {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let mut a = SolveApp::new(s, Services::default());
         a.viewport.rect = Some(egui::Rect::from_min_size(pos2(250.0, 120.0), vec2(1100.0, 760.0)));

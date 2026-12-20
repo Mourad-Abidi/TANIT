@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use cad_geom::circle_points::{first_off_circle, spread_three};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::paper::MAX_SIDE_MM;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::{Plane, Vec2, Vec3};
-use solidcraft_kernel::planar;
+use tanit_geom::paper::MAX_SIDE_MM;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::{Plane, Vec2, Vec3};
+use tanit_kernel::planar;
 
 use super::by_id::Record;
 use super::dimension::{Lookup, ModelEdge, Status, check_edge};

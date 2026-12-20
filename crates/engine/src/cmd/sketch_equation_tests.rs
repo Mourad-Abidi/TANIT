@@ -3,9 +3,9 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{CurveKind, VariableUnit};
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_sketch::{CurveKind, VariableUnit};
 
 use crate::{Session, Vec3};
 
@@ -31,7 +31,7 @@ fn near(got: f64, want: f64, rel: f64) {
 }
 
 /// The evaluated sketch `S`.
-fn solved(s: &Session) -> solidcraft_sketch::Sketch {
+fn solved(s: &Session) -> tanit_sketch::Sketch {
     let f = s.doc.find_feature("S").unwrap().id;
     s.model.state().sketch(f).unwrap().sketch.clone()
 }
@@ -83,7 +83,7 @@ fn a_wave_from_a_formula_extrudes_and_follows_its_parameter() {
     near(volume(&mut s), 100.0 * 20.0 * 10.0, 1e-4);
     // The design file keeps the formulas, and a reopened design follows them.
     assert!(s.doc.to_json().contains("\"equations\""));
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut r = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     no_trouble(&r);
     near(volume(&mut r), 100.0 * 20.0 * 10.0, 1e-4);
 }
@@ -148,7 +148,7 @@ fn an_edit_changes_the_formulas_and_keeps_the_joined_ends() {
     run(&mut s, "sketch.edit", json!({"sketch": "S"}));
     let f = s.doc.find_feature("S").unwrap().id;
     let before = s.doc.sketch(f).unwrap().clone();
-    let ends = |sk: &solidcraft_sketch::Sketch| {
+    let ends = |sk: &tanit_sketch::Sketch| {
         let c = sk.curves.iter().find(|c| c.id == id).unwrap();
         let (a, b) = c.kind.ends().unwrap();
         (sk.points[a].id.clone(), sk.points[b].id.clone())
@@ -158,7 +158,7 @@ fn an_edit_changes_the_formulas_and_keeps_the_joined_ends() {
     assert!(r["deviation"].as_f64().unwrap() <= 0.002, "{r}");
     let after = s.doc.sketch(f).unwrap().clone();
     assert_eq!(ends(&before), ends(&after));
-    let count = |sk: &solidcraft_sketch::Sketch| sk.curves.iter().find(|c| c.id == id).unwrap().kind.point_ids().len();
+    let count = |sk: &tanit_sketch::Sketch| sk.curves.iter().find(|c| c.id == id).unwrap().kind.point_ids().len();
     assert!(count(&after) > count(&before), "{} vs {}", count(&after), count(&before));
     assert_eq!(r["points"].as_u64(), Some(count(&after) as u64));
     let eq = after.equation_of(&id).unwrap();
@@ -365,10 +365,10 @@ fn a_hostile_saved_flag_or_range_is_an_error_not_a_crash() {
     let saved = s.doc.to_json();
     assert!(saved.contains("3 * a") && saved.contains("\"range\""), "{saved}");
     let angle = saved.replace("3 * a", "90 deg");
-    let r = Session::new(solidcraft_doc::Document::from_json(&angle).unwrap());
+    let r = Session::new(tanit_doc::Document::from_json(&angle).unwrap());
     let res = r.model.results.iter().find(|r| r.name == "S").unwrap();
     assert!(res.error.as_deref().is_some_and(|e| e.contains("equation curve") && e.contains("must both be lengths")), "{:?}", res.error);
-    assert!(solidcraft_doc::Document::from_json(&saved.replace("\"range\"", "\"furlong\"")).is_err());
+    assert!(tanit_doc::Document::from_json(&saved.replace("\"range\"", "\"furlong\"")).is_err());
 }
 
 #[test]
@@ -379,7 +379,7 @@ fn an_edit_keeps_the_flag_until_told_and_a_saved_design_keeps_it() {
     // The file says it, and reopening follows it.
     let saved = s.doc.to_json();
     assert!(saved.contains("variable_unit"), "not saved");
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut r = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
     no_trouble(&r);
     assert_eq!(r.doc.sketch(f).unwrap().equation_of(&id).unwrap().variable_unit, VariableUnit::Range);
     assert_parabola(&r, &id, 10.0);
@@ -416,7 +416,7 @@ fn a_design_saved_without_the_flag_reopens_the_same() {
     old.as_object_mut().unwrap().remove("format_pending");
     let record = &mut old["features"][0]["sketch"]["equations"][0];
     *record = record.as_object_mut().unwrap().remove("degrees").unwrap();
-    let r = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let r = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
     no_trouble(&r);
     let eq = r.doc.sketch(1).unwrap().equation_of(&id).unwrap();
     assert_eq!(eq.variable_unit, VariableUnit::Number);
@@ -474,7 +474,7 @@ fn a_3d_curve_from_a_formula_is_a_wire_that_follows_its_parameter() {
     no_trouble(&s);
     // The design saves the formula, and a reopened design follows it.
     assert!(s.doc.to_json().contains("\"z\": \"height + t * t / 10\""));
-    let r = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let r = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     no_trouble(&r);
     let reopened = wire_points(&r, &id);
     assert!(reopened.iter().all(|p| (p.z - (15.0 + p.x * p.x / 10.0)).abs() < 1e-9), "{reopened:?}");
@@ -662,7 +662,7 @@ fn new_and_migrated_equation_curves_keep_their_own_angle_convention() {
         point["pos"][1] = json!(0.0);
     }
     let open = |file: &Value| {
-        let session = Session::new(solidcraft_doc::Document::from_json(&file.to_string()).unwrap());
+        let session = Session::new(tanit_doc::Document::from_json(&file.to_string()).unwrap());
         no_trouble(&session);
         assert!(session.doc.sketch(1).unwrap().equation_of(legacy).unwrap().radians_trig);
         assert_eq!(curve_points(&session, legacy), original);
@@ -697,7 +697,7 @@ fn new_and_migrated_equation_curves_keep_their_own_angle_convention() {
     assert_eq!(records[0]["curve"], legacy);
     assert_eq!(records[1]["degrees"]["curve"], new);
     assert!(records[1].get("curve").is_none(), "an old reader must not interpret this as its flat record");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
     no_trouble(&reopened);
     assert!(curve_points(&reopened, legacy).iter().all(|p| (p.y - (1.0 + 90.0_f64.det_sin())).abs() < 1e-12));
     assert!(curve_points(&reopened, new).iter().all(|p| (p.y - 1.0).abs() < 1e-12));
@@ -725,7 +725,7 @@ fn involute_tooth_profiles_follow_the_explicit_angle_unit() {
         );
         run(&mut s, "sketch.finish", json!({}));
         let count = if radians { 1 } else { 3 };
-        assert_eq!(solidcraft_sketch::find_profiles(&solved(&s)).len(), count);
+        assert_eq!(tanit_sketch::find_profiles(&solved(&s)).len(), count);
         run(&mut s, "solid.extrude", json!({"distance": 10}));
         no_trouble(&s);
         assert_eq!(s.model.state().bodies.len(), count);

@@ -1,6 +1,6 @@
 //! TANIT in the browser.
 //!
-//! Runs the same [`solidcraft_ui_egui::SolveApp`] as the desktop app through eframe's web runner
+//! Runs the same [`tanit_ui_egui::SolveApp`] as the desktop app through eframe's web runner
 //! (wgpu: WebGPU where available, WebGL2 otherwise). Build with `trunk build --release` from this
 //! directory (output in `dist/web`). URL flags: `?webgl` forces WebGL2 (remembered until
 //! `?webgpu`), `?sample` opens the sample part, `?embed=editor` runs it as an editing embed in a
@@ -118,7 +118,7 @@ impl Launch {
 /// the loaded state, so the tab shows no unsaved mark and the autosave (kept only while the
 /// design is dirty) records nothing until the first edit (#17519).
 #[cfg(any(target_arch = "wasm32", test))]
-fn adopt_linked_design(session: &mut solidcraft_engine::Session, name: String) {
+fn adopt_linked_design(session: &mut tanit_engine::Session, name: String) {
     session.path = None;
     session.doc_mut().name = name;
     session.mark_saved();
@@ -157,7 +157,7 @@ fn design_url(value: &str, page_origin: &str) -> Result<url::Url, String> {
 
 #[cfg(any(target_arch = "wasm32", test))]
 fn check_download_size(current: usize, incoming: u64) -> Result<(), String> {
-    let cap = solidcraft_engine::io::MAX_DESIGN_BYTES as u64;
+    let cap = tanit_engine::io::MAX_DESIGN_BYTES as u64;
     if current as u64 > cap || incoming > cap.saturating_sub(current as u64) {
         return Err(format!("Design exceeds the {} MB size limit", cap / (1024 * 1024)));
     }
@@ -196,7 +196,7 @@ fn recovery_digest(bytes: &[u8]) -> String {
 
 /// Whether this browser explicitly opted out of offering the single autosave after departure.
 #[cfg(any(target_arch = "wasm32", test))]
-fn suppress_recovery_after_leave(prefs: &solidcraft_ui_egui::prefs::Prefs) -> bool {
+fn suppress_recovery_after_leave(prefs: &tanit_ui_egui::prefs::Prefs) -> bool {
     !prefs.recover_after_browser_leave && !prefs.keep_unsaved_in_browser
 }
 
@@ -287,7 +287,7 @@ fn settings_written(own_key: &str, key: Option<&str>, value: Option<String>) -> 
 /// The settings key of `channel` (see [`channel`]).
 #[cfg(target_arch = "wasm32")]
 fn prefs_key() -> String {
-    channel::key(solidcraft_ui_egui::prefs::STORAGE_KEY)
+    channel::key(tanit_ui_egui::prefs::STORAGE_KEY)
 }
 
 /// Where the browser keeps each design's views for "Reopen a design's views next time it opens"
@@ -306,10 +306,10 @@ fn view_memory_key() -> String {
 mod web {
     use std::rc::Rc;
 
-    use solidcraft_engine::Session;
-    use solidcraft_engine::io::vfs;
-    use solidcraft_ui_egui::ui_kit::BackingTooltipExt as _;
-    use solidcraft_ui_egui::{Services, SolveApp, ui_kit};
+    use tanit_engine::Session;
+    use tanit_engine::io::vfs;
+    use tanit_ui_egui::ui_kit::BackingTooltipExt as _;
+    use tanit_ui_egui::{Services, SolveApp, ui_kit};
     use wasm_bindgen::JsCast as _;
 
     use crate::api::Api;
@@ -318,8 +318,8 @@ mod web {
     use crate::keep;
     use crate::space_mouse::SpaceMouse;
 
-    const CANVAS_ID: &str = "solidcraft_canvas";
-    const LOADING_ID: &str = "solidcraft_loading";
+    const CANVAS_ID: &str = "tanit_canvas";
+    const LOADING_ID: &str = "tanit_loading";
     /// The viewport scene's depth buffer, a 32-bit float one (no stencil): WebGPU and WebGL2 both
     /// have it, and the viewport draws it with reversed depth, whose precision follows the
     /// distance from the eye (#1434). egui's own pass has none: the scene is drawn offscreen.
@@ -416,7 +416,7 @@ mod web {
             move || {
                 if let Some(mut shell) = runner.app_mut::<Shell>() {
                     shell.keep_tick(None, true);
-                    solidcraft_ui_egui::documents::remember_all_views(&mut shell.app);
+                    tanit_ui_egui::documents::remember_all_views(&mut shell.app);
                     shell.store_view_memory();
                 }
             }
@@ -455,7 +455,7 @@ mod web {
     type AutosaveRevision = (u64, files::KeptRevision, Option<String>);
 
     fn autosave_revision(session: &Session) -> AutosaveRevision {
-        (session.uid, (session.revision, solidcraft_engine::recovery::form_revision(session)), session.path.clone())
+        (session.uid, (session.revision, tanit_engine::recovery::form_revision(session)), session.path.clone())
     }
 
     struct PendingAutosave {
@@ -503,7 +503,7 @@ mod web {
 
     type FontLoadResult = Rc<std::cell::RefCell<Option<Result<(String, Vec<u8>), String>>>>;
     /// The fetches of drawing fonts that have finished, for the next frame to hand on.
-    type DrawingFontsDone = Rc<std::cell::RefCell<Vec<(solidcraft_engine::sketch::fallback::WebFont, Result<Vec<u8>, String>)>>>;
+    type DrawingFontsDone = Rc<std::cell::RefCell<Vec<(tanit_engine::sketch::fallback::WebFont, Result<Vec<u8>, String>)>>>;
 
     enum FormRestoreAfter {
         Kept { id: String, drop: bool },
@@ -540,7 +540,7 @@ mod web {
         /// The recent designs last checked for one file on the computer listed twice.
         recents_checked: Vec<String>,
         /// On-demand script fonts: fetched only when a CJK language is selected.
-        font: solidcraft_ui_egui::ui_kit::type_face::CjkFontLoader,
+        font: tanit_ui_egui::ui_kit::type_face::CjkFontLoader,
         font_result: FontLoadResult,
         /// The fetched Japanese font's bytes: kept so a language change can re-order the fallbacks.
         cjk_bytes: Option<Vec<u8>>,
@@ -555,16 +555,16 @@ mod web {
         /// The language the fonts were last set up for (a CJK UI leads with the CJK face).
         font_language: String,
         /// The fonts a drawing's text asked for, other than Japanese, each fetched once a session.
-        drawing_fonts_asked: std::collections::HashSet<solidcraft_engine::sketch::fallback::WebFont>,
+        drawing_fonts_asked: std::collections::HashSet<tanit_engine::sketch::fallback::WebFont>,
         drawing_fonts_done: DrawingFontsDone,
         space_mouse: SpaceMouse,
-        wheel_gestures: solidcraft_ui_egui::WebWheelGestures,
+        wheel_gestures: tanit_ui_egui::WebWheelGestures,
         /// What the browser said about each wheel event since the last frame (`wheel_samples`).
-        wheel_samples: Rc<std::cell::RefCell<Vec<solidcraft_ui_egui::wheel_hint::WheelSample>>>,
+        wheel_samples: Rc<std::cell::RefCell<Vec<tanit_ui_egui::wheel_hint::WheelSample>>>,
         /// The mouse buttons the browser holds, which egui's are kept to (`mouse_buttons`).
         mouse_buttons: Rc<std::cell::RefCell<crate::mouse_buttons::Tracker>>,
         /// The canvas's pointer events since the last frame, source and all (`pointer_stream`).
-        pointer_stream: Rc<std::cell::RefCell<solidcraft_ui_egui::input_sources::PointerFrame>>,
+        pointer_stream: Rc<std::cell::RefCell<tanit_ui_egui::input_sources::PointerFrame>>,
         /// The settings this tab wrote or loaded last, and those another tab wrote since (#8644).
         prefs_writer: crate::PrefsWriter,
         prefs_warning: Option<String>,
@@ -640,7 +640,7 @@ mod web {
         /// keep theirs in the same entry, so what is stored now is read first and this page's
         /// changes go on top. Changes the storage refuses (full) stay, and go with the next one.
         fn store_view_memory(&mut self) {
-            use solidcraft_ui_egui::documents::{view_memory_changed, view_memory_saved, view_memory_to_save};
+            use tanit_ui_egui::documents::{view_memory_changed, view_memory_saved, view_memory_to_save};
             if !view_memory_changed(&self.app) {
                 return;
             }
@@ -723,10 +723,10 @@ mod web {
             });
             for (name, bytes, intent) in incoming {
                 if intent == Intent::Theme {
-                    solidcraft_ui_egui::prefs::import_theme_bytes(&mut self.app, bytes);
+                    tanit_ui_egui::prefs::import_theme_bytes(&mut self.app, bytes);
                     continue;
                 }
-                let design = solidcraft_engine::io::is_design_path(&name);
+                let design = tanit_engine::io::is_design_path(&name);
                 let path = if design && intent == Intent::Open {
                     // A design from the computer is kept in the browser (a copy), so Save works.
                     let path = files::free_name(&name);
@@ -793,7 +793,7 @@ mod web {
                 }
                 // An open tab of that file keeps its path and, when the name came from the file,
                 // the title that matches the file list (#11375).
-                solidcraft_ui_egui::documents::follow_file_rename(&mut self.app, &old, &new);
+                tanit_ui_egui::documents::follow_file_rename(&mut self.app, &old, &new);
                 // Only now, with the tabs on the new name, may the two names be saved again.
                 files::rename_settled(&self.files, &from);
             }
@@ -823,10 +823,11 @@ mod web {
                 return;
             }
             // A clean active tab leaves the previous owner's dirty design recoverable.
-            let owner =
-                self.autosaved.as_ref().filter(|_| !self.app.session.is_dirty()).and_then(|(uid, _, _)| {
-                    solidcraft_ui_egui::documents::open_sessions(&self.app).into_iter().find(|s| s.uid == *uid && s.is_dirty())
-                });
+            let owner = self
+                .autosaved
+                .as_ref()
+                .filter(|_| !self.app.session.is_dirty())
+                .and_then(|(uid, _, _)| tanit_ui_egui::documents::open_sessions(&self.app).into_iter().find(|s| s.uid == *uid && s.is_dirty()));
             let session = owner.unwrap_or(&self.app.session);
             let per_design = self.app.preferences.keep_unsaved_in_browser;
             let desired = (!per_design && !self.autosave_discard && session.is_dirty()).then(|| autosave_revision(session));
@@ -867,10 +868,10 @@ mod web {
             let mut error = None;
             let mut soon = |ms: f64| wake = Some(wake.map_or(ms, |w: f64| w.min(ms)));
             if on {
-                for s in solidcraft_ui_egui::documents::open_sessions(app).into_iter().filter(|s| s.is_dirty()) {
+                for s in tanit_ui_egui::documents::open_sessions(app).into_iter().filter(|s| s.is_dirty()) {
                     let id = keep::entry_id(&page, s.uid);
                     wanted.insert(s.uid);
-                    let revision = (s.revision, solidcraft_engine::recovery::form_revision(s));
+                    let revision = (s.revision, tanit_engine::recovery::form_revision(s));
                     let t = keep_track.entry(s.uid).or_insert(Track { revision, last_change: time, first_unwritten: None });
                     if t.revision != revision {
                         t.revision = revision;
@@ -893,14 +894,14 @@ mod web {
                         continue;
                     }
                     if now || keep::due(time, first, t.last_change) {
-                        match solidcraft_engine::recovery::capture_bytes(s) {
+                        match tanit_engine::recovery::capture_bytes(s) {
                             Ok(bytes) => {
                                 let entry = keep::Entry {
                                     id,
                                     name: s.doc.name.clone(),
                                     path: s.path.clone(),
                                     changed_at: t.last_change,
-                                    preserve_from_save: solidcraft_ui_egui::save_job::protects_host_recovery(app, s),
+                                    preserve_from_save: tanit_ui_egui::save_job::protects_host_recovery(app, s),
                                 };
                                 files::write_kept(files, &entry, bytes, revision);
                                 t.first_unwritten = None;
@@ -950,19 +951,19 @@ mod web {
             let now = (js_sys::Date::now() / 1000.0) as u64;
             let rows: Vec<_> = offered
                 .iter()
-                .map(|e| solidcraft_ui_egui::recovery_ui::BrowserCopy {
+                .map(|e| tanit_ui_egui::recovery_ui::BrowserCopy {
                     name: &e.name,
-                    when: solidcraft_ui_egui::recovery_ui::ago_between(now, (e.changed_at / 1000.0) as u64),
+                    when: tanit_ui_egui::recovery_ui::ago_between(now, (e.changed_at / 1000.0) as u64),
                     open_saved: keep::answers(e, self.saved_exists(e)).contains(&keep::Answer::OpenSaved),
                 })
                 .collect();
-            let act = solidcraft_ui_egui::recovery_ui::browser_copies_window(ctx, &self.app.preferences.language, &rows);
+            let act = tanit_ui_egui::recovery_ui::browser_copies_window(ctx, &self.app.preferences.language, &rows);
             let Some((index, answer)) = act else { return };
             let Some(entry) = offered.get(index) else { return };
             let answer = match answer {
-                solidcraft_ui_egui::recovery_ui::CopyAnswer::Restore => keep::Answer::Restore,
-                solidcraft_ui_egui::recovery_ui::CopyAnswer::OpenSaved => keep::Answer::OpenSaved,
-                solidcraft_ui_egui::recovery_ui::CopyAnswer::Discard => keep::Answer::Discard,
+                tanit_ui_egui::recovery_ui::CopyAnswer::Restore => keep::Answer::Restore,
+                tanit_ui_egui::recovery_ui::CopyAnswer::OpenSaved => keep::Answer::OpenSaved,
+                tanit_ui_egui::recovery_ui::CopyAnswer::Discard => keep::Answer::Discard,
             };
             self.keep_answer(entry, answer);
         }
@@ -980,7 +981,7 @@ mod web {
                 if self.app.file_picker_busy() {
                     return;
                 }
-                if !solidcraft_ui_egui::documents::active_is_blank(&self.app) && self.app.docs.count() >= solidcraft_ui_egui::documents::MAX_OPEN {
+                if !tanit_ui_egui::documents::active_is_blank(&self.app) && self.app.docs.count() >= tanit_ui_egui::documents::MAX_OPEN {
                     self.app.set_status("close a design before recovering another", true);
                     return;
                 }
@@ -1097,21 +1098,21 @@ mod web {
             let known = self.files.disk_known.borrow().clone();
             // A design on the computer's disk stays listed while its file is remembered.
             recent.retain(|p| vfs::exists(p) || disk::parse(p).is_some_and(|(id, _)| known.contains(id)));
-            for e in entries.iter().filter(|e| solidcraft_engine::io::is_design_path(&e.name)) {
+            for e in entries.iter().filter(|e| tanit_engine::io::is_design_path(&e.name)) {
                 let p = format!("{}{}", files::OPFS, e.name);
                 // A design the user removed from the list is not added back while it is stored.
                 if !recent.contains(&p) && !forgotten.contains(&p) {
                     recent.push(p);
                 }
             }
-            recent.truncate(solidcraft_ui_egui::home::MAX_RECENT);
+            recent.truncate(tanit_ui_egui::home::MAX_RECENT);
             // Remembered files that no recent design or autosave names are forgotten in time.
             let recovered = self.files.recovery.borrow().as_ref().and_then(|(_, p)| p.clone());
             let keep = recent.iter().chain(recovered.as_ref()).filter_map(|p| disk::parse(p)).map(|(id, _)| id.to_string()).collect();
             disk::prune(keep);
             // Drop forgotten entries whose stored design is gone, so the set does not grow without bound.
             let stored: std::collections::BTreeSet<String> =
-                entries.iter().filter(|e| solidcraft_engine::io::is_design_path(&e.name)).map(|e| format!("{}{}", files::OPFS, e.name)).collect();
+                entries.iter().filter(|e| tanit_engine::io::is_design_path(&e.name)).map(|e| format!("{}{}", files::OPFS, e.name)).collect();
             self.app.home.forgotten.retain(|p| stored.contains(p));
         }
 
@@ -1121,7 +1122,7 @@ mod web {
                 return;
             }
             let mut act: Option<(&'static str, String)> = None;
-            let closed = solidcraft_ui_egui::ui_kit::Window::new(egui::Id::unique("sc_browser_files"), "folder", "Files in this browser")
+            let closed = tanit_ui_egui::ui_kit::Window::new(egui::Id::unique("sc_browser_files"), "folder", "Files in this browser")
                 // Room for long names; the kit still caps the window at the browser's width.
                 .cards(4.0)
                 .show_body(ctx, |ui| {
@@ -1130,7 +1131,7 @@ mod web {
                             files::pick_from_disk(&self.files, Intent::Open);
                         }
                         if ui_kit::button(ui, "Insert from computer…", ui_kit::Button::Normal)
-                            .backing_on_hover_text(solidcraft_ui_egui::tr!("web.files.insert_drawings_hint"))
+                            .backing_on_hover_text(tanit_ui_egui::tr!("web.files.insert_drawings_hint"))
                             .clicked()
                         {
                             files::pick_from_disk(&self.files, Intent::Insert);
@@ -1181,10 +1182,10 @@ mod web {
                                         if ui_kit::button(ui, "Open", ui_kit::Button::Small).clicked() {
                                             act = Some(("open", e.name.clone()));
                                         }
-                                        let design = solidcraft_engine::io::is_design_path(&e.name);
+                                        let design = tanit_engine::io::is_design_path(&e.name);
                                         if !design
                                             && ui_kit::button(ui, "Insert", ui_kit::Button::Small)
-                                                .backing_on_hover_text(solidcraft_ui_egui::tr!("web.files.insert_stored_drawings_hint"))
+                                                .backing_on_hover_text(tanit_ui_egui::tr!("web.files.insert_stored_drawings_hint"))
                                                 .clicked()
                                         {
                                             act = Some(("insert", e.name.clone()));
@@ -1218,11 +1219,11 @@ mod web {
             let Some((what, name)) = act else { return };
             let path = format!("{}{name}", files::OPFS);
             if matches!(what, "delete" | "rename")
-                && (solidcraft_ui_egui::save_job::host_path_pending(&self.app, &path)
+                && (tanit_ui_egui::save_job::host_path_pending(&self.app, &path)
                     || self
                         .renaming
                         .as_ref()
-                        .is_some_and(|(from, _)| solidcraft_ui_egui::save_job::host_path_pending(&self.app, &format!("{}{from}", files::OPFS))))
+                        .is_some_and(|(from, _)| tanit_ui_egui::save_job::host_path_pending(&self.app, &format!("{}{from}", files::OPFS))))
             {
                 self.app.set_status("a save to this file is in progress", true);
                 return;
@@ -1238,7 +1239,7 @@ mod web {
                     self.app.insert_path_async(&path);
                     self.files.panel.set(false);
                 }
-                "download" => match vfs::read(&path, solidcraft_engine::io::MAX_DESIGN_BYTES) {
+                "download" => match vfs::read(&path, tanit_engine::io::MAX_DESIGN_BYTES) {
                     Ok(b) => {
                         if let Err(e) = files::download(&name, &b) {
                             self.app.set_status(e, true);
@@ -1246,22 +1247,22 @@ mod web {
                     }
                     Err(e) => self.app.set_status(e.to_string(), true),
                 },
-                "save_copy" => match vfs::read(&path, solidcraft_engine::io::MAX_DESIGN_BYTES) {
+                "save_copy" => match vfs::read(&path, tanit_engine::io::MAX_DESIGN_BYTES) {
                     Ok(b) => disk::save_copy(&self.files, &name, b),
                     Err(e) => self.app.set_status(e.to_string(), true),
                 },
                 "download_open" => {
                     if self.app.session.forms_prototype.is_some() {
-                        self.app.set_status(solidcraft_ui_egui::tr!(self.app, "forms.prototype.finish_before_save").to_owned(), true);
+                        self.app.set_status(tanit_ui_egui::tr!(self.app, "forms.prototype.finish_before_save").to_owned(), true);
                         return;
                     }
                     let d = &self.app.session.doc;
                     let result = self
                         .app
                         .session
-                        .design_container(solidcraft_engine::io::DesignCompression::Fast, false, false)
+                        .design_container(tanit_engine::io::DesignCompression::Fast, false, false)
                         .map_err(|e| e.to_string())
-                        .and_then(|bytes| files::download(&format!("{}.{}", d.name, solidcraft_engine::io::DESIGN_EXT), &bytes));
+                        .and_then(|bytes| files::download(&format!("{}.{}", d.name, tanit_engine::io::DESIGN_EXT), &bytes));
                     if let Err(e) = result {
                         self.app.set_status(e, true);
                     }
@@ -1301,8 +1302,8 @@ mod web {
                     ui.horizontal(|ui| {
                         let restore = ui_kit::button(ui, self.app.tr_label("Recover"), ui_kit::Button::Normal);
                         let discard = ui_kit::button(ui, self.app.tr_label("Discard"), ui_kit::Button::Normal);
-                        solidcraft_ui_egui::scenario::publish_handle("browser_recovery:recover", restore.rect.center());
-                        solidcraft_ui_egui::scenario::publish_handle("browser_recovery:discard", discard.rect.center());
+                        tanit_ui_egui::scenario::publish_handle("browser_recovery:recover", restore.rect.center());
+                        tanit_ui_egui::scenario::publish_handle("browser_recovery:discard", discard.rect.center());
                         if restore.clicked() {
                             answer = Some(true);
                         }
@@ -1316,7 +1317,7 @@ mod web {
                 if self.app.file_picker_busy() {
                     return;
                 }
-                if !solidcraft_ui_egui::documents::active_is_blank(&self.app) && self.app.docs.count() >= solidcraft_ui_egui::documents::MAX_OPEN {
+                if !tanit_ui_egui::documents::active_is_blank(&self.app) && self.app.docs.count() >= tanit_ui_egui::documents::MAX_OPEN {
                     self.app.set_status("close a design before recovering another", true);
                     return;
                 }
@@ -1346,16 +1347,15 @@ mod web {
             let Some(pending) = self.form_restoring.as_ref() else { return };
             let (done, total) = pending.opening.progress();
             let mut cancel = false;
-            let _ =
-                ui_kit::Window::new(egui::Id::unique("sc_browser_form_recovery"), "restore", solidcraft_ui_egui::tr!(self.app, "file_load.opening"))
-                    .required()
-                    .show_body(ctx, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label(format!("{done} / {total}"));
-                        });
-                        cancel = ui_kit::button(ui, solidcraft_ui_egui::tr!(self.app, "ui.cancel"), ui_kit::Button::Normal).clicked();
+            let _ = ui_kit::Window::new(egui::Id::unique("sc_browser_form_recovery"), "restore", tanit_ui_egui::tr!(self.app, "file_load.opening"))
+                .required()
+                .show_body(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(format!("{done} / {total}"));
                     });
+                    cancel = ui_kit::button(ui, tanit_ui_egui::tr!(self.app, "ui.cancel"), ui_kit::Button::Normal).clicked();
+                });
             let Some(mut pending) = self.form_restoring.take() else { return };
             if cancel {
                 return;
@@ -1365,7 +1365,7 @@ mod web {
                 Ok(Some(session)) => {
                     // Neither the recovery copy nor the open design is changed until
                     // both the timeline and its draft have restored successfully.
-                    if solidcraft_ui_egui::documents::adopt(&mut self.app, *session) {
+                    if tanit_ui_egui::documents::adopt(&mut self.app, *session) {
                         self.app.home.open = false;
                         match pending.after {
                             FormRestoreAfter::Kept { id, drop: true } => self.drop_kept(&id),
@@ -1385,14 +1385,14 @@ mod web {
 
         /// Whether leaving the page asks through the browser's own box (`keep::asks_before_unload`).
         fn asks_before_unload(&self) -> bool {
-            let any = solidcraft_ui_egui::documents::any_dirty(&self.app);
+            let any = tanit_ui_egui::documents::any_dirty(&self.app);
             let prefs = &self.app.preferences;
             keep::asks_before_unload(self.launch.persists(), prefs.keep_unsaved_in_browser, prefs.keep_unsaved_also_asks, any, self.all_kept)
         }
 
         /// Whether the shell already has the on-demand face the live language needs.
         fn script_font_ready(&self) -> bool {
-            match solidcraft_ui_egui::fonts::web_script_font_kind(solidcraft_ui_text::effective_language(&self.app.preferences.language)) {
+            match tanit_ui_egui::fonts::web_script_font_kind(tanit_ui_text::effective_language(&self.app.preferences.language)) {
                 Some("zh") => self.chinese_bytes.is_some() && self.chinese_kind == Some("zh"),
                 Some("zh-TW") => self.chinese_bytes.is_some() && self.chinese_kind == Some("zh-TW"),
                 Some("ja") => self.cjk_bytes.is_some(),
@@ -1422,10 +1422,7 @@ mod web {
                                 self.korean_bytes = Some(bytes);
                             }
                             _ => {
-                                solidcraft_engine::sketch::fallback::provide_web_font(
-                                    solidcraft_engine::sketch::fallback::WebFont::Japanese,
-                                    bytes.clone(),
-                                );
+                                tanit_engine::sketch::fallback::provide_web_font(tanit_engine::sketch::fallback::WebFont::Japanese, bytes.clone());
                                 self.cjk_bytes = Some(bytes);
                             }
                         }
@@ -1441,13 +1438,13 @@ mod web {
                         };
                         log::warn!("failed to fetch script font from {path}: {err}");
                         if !matches!(kind, Some("zh" | "zh-TW")) {
-                            solidcraft_engine::sketch::fallback::web_font_failed(solidcraft_engine::sketch::fallback::WebFont::Japanese);
+                            tanit_engine::sketch::fallback::web_font_failed(tanit_engine::sketch::fallback::WebFont::Japanese);
                         }
                         false
                     }
                 };
-                let effective = solidcraft_ui_text::effective_language(&self.app.preferences.language);
-                if !installed && solidcraft_ui_egui::ui_kit::type_face::needs_cjk_font(effective) {
+                let effective = tanit_ui_text::effective_language(&self.app.preferences.language);
+                if !installed && tanit_ui_egui::ui_kit::type_face::needs_cjk_font(effective) {
                     log::warn!("script font unavailable; showing English for this session");
                 }
                 self.font.finished(installed, &mut self.app.preferences.language);
@@ -1455,26 +1452,26 @@ mod web {
                 ctx.request_repaint();
             }
             let ready = self.script_font_ready();
-            let effective = solidcraft_ui_text::effective_language(&self.app.preferences.language);
+            let effective = tanit_ui_text::effective_language(&self.app.preferences.language);
             if self.font.tick(&mut self.app.preferences.language, ready) {
-                self.fetch_font(ctx, solidcraft_ui_egui::fonts::web_script_font_kind(effective).unwrap_or("ja"));
+                self.fetch_font(ctx, tanit_ui_egui::fonts::web_script_font_kind(effective).unwrap_or("ja"));
             }
             // The CJK face leads only a CJK UI: its Cyrillic glyphs are full-width, so switching
             // to Ukrainian (or English) must put the Latin face back in front.
-            if solidcraft_ui_text::effective_language(&self.app.preferences.language) != self.font_language {
+            if tanit_ui_text::effective_language(&self.app.preferences.language) != self.font_language {
                 self.apply_fonts(ctx);
             }
         }
 
         /// Set up the UI fonts for the live language, keeping fetched script fonts as fallbacks
         /// (Chinese leads a Chinese UI, Korean a Korean one; see
-        /// [`solidcraft_ui_egui::fonts::install_web_script_fonts`]).
+        /// [`tanit_ui_egui::fonts::install_web_script_fonts`]).
         fn apply_fonts(&mut self, ctx: &egui::Context) {
-            let effective = solidcraft_ui_text::effective_language(&self.app.preferences.language);
+            let effective = tanit_ui_text::effective_language(&self.app.preferences.language);
             if self.cjk_bytes.is_none() && self.chinese_bytes.is_none() && self.korean_bytes.is_none() {
-                solidcraft_ui_egui::fonts::setup_fonts(ctx);
+                tanit_ui_egui::fonts::setup_fonts(ctx);
             } else {
-                solidcraft_ui_egui::fonts::install_web_script_fonts(
+                tanit_ui_egui::fonts::install_web_script_fonts(
                     ctx,
                     self.cjk_bytes.clone(),
                     self.chinese_bytes.clone(),
@@ -1488,8 +1485,8 @@ mod web {
         /// CJK text on screen with no Japanese font yet (an English UI showing a Japanese name), or a
         /// drawing's text waiting for one: fetch the Japanese font, so the text does not stay tofu (#720).
         fn watch_text_for_font(&mut self, ctx: &egui::Context) {
-            let japanese = solidcraft_engine::sketch::fallback::web_fonts_wanted().contains(&solidcraft_engine::sketch::fallback::WebFont::Japanese);
-            let wanted = solidcraft_ui_egui::ui_kit::type_face::painted_cjk(ctx) || japanese;
+            let japanese = tanit_engine::sketch::fallback::web_fonts_wanted().contains(&tanit_engine::sketch::fallback::WebFont::Japanese);
+            let wanted = tanit_ui_egui::ui_kit::type_face::painted_cjk(ctx) || japanese;
             if self.font.watching_text() && wanted && self.font.text_needs_font() {
                 self.fetch_font(ctx, "ja");
             }
@@ -1516,7 +1513,7 @@ mod web {
         /// The other fonts a drawing's text waits for (Arabic, Chinese, Korean): each fetched once,
         /// and handed to the text when it comes. Japanese comes with the interface's CJK font.
         fn fetch_drawing_fonts(&mut self, ctx: &egui::Context) {
-            use solidcraft_engine::sketch::fallback::{self, WebFont};
+            use tanit_engine::sketch::fallback::{self, WebFont};
             for (font, res) in self.drawing_fonts_done.borrow_mut().drain(..) {
                 match res {
                     Ok(bytes) => fallback::provide_web_font(font, bytes),
@@ -1559,7 +1556,7 @@ mod web {
             self.store_view_memory();
             self.files.suppress_recovery_after_leave.set(crate::suppress_recovery_after_leave(&self.app.preferences));
             UNSAVED.with(|u| u.set(self.asks_before_unload()));
-            DESIGN_SHOWN.with(|d| d.set(solidcraft_ui_egui::toolbar::design_shown(&self.app)));
+            DESIGN_SHOWN.with(|d| d.set(tanit_ui_egui::toolbar::design_shown(&self.app)));
         }
         fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
             // First, so everything after sees the buttons the browser holds.
@@ -1568,15 +1565,15 @@ mod web {
             let input = std::mem::take(&mut *self.pointer_stream.borrow_mut());
             let pen_touches = self.app.pointers.pen_touch_ids(&input, &raw.events);
             // The browser's buttons are already right: a focus move inside the page lets go of none.
-            solidcraft_ui_egui::window_chrome::release_stale_input_with_tracked_buttons_and_pen_touches(ctx, raw, &pen_touches);
+            tanit_ui_egui::window_chrome::release_stale_input_with_tracked_buttons_and_pen_touches(ctx, raw, &pen_touches);
             let now = raw.time.unwrap_or_else(|| ctx.input(|i| i.time));
             if let Some(delay) = self.wheel_gestures.update(raw, now, self.app.preferences.browser_scroll_wheel) {
                 ctx.request_repaint_after(delay);
             }
             let samples = std::mem::take(&mut *self.wheel_samples.borrow_mut());
-            solidcraft_ui_egui::wheel_hint::feed(&mut self.app, ctx, &samples);
+            tanit_ui_egui::wheel_hint::feed(&mut self.app, ctx, &samples);
             if self.launch.persists() {
-                let theme = solidcraft_ui_egui::prefs::theme_drop_target(&self.app, ctx);
+                let theme = tanit_ui_egui::prefs::theme_drop_target(&self.app, ctx);
                 files::take_drops(&self.files, raw, theme);
             } else {
                 raw.dropped_files.clear();
@@ -1591,7 +1588,7 @@ mod web {
             UNSAVED.with(|u| u.set(self.asks_before_unload()));
             if self.launch.embed {
                 ui_kit::Container::new(ui.ctx(), ui_kit::Surface::Chrome).edge("embed_header", ui_kit::Edge::Top).show(ui, |ui| {
-                    if ui_kit::button(ui, solidcraft_ui_egui::tr!("web.open_full"), ui_kit::Button::Normal).clicked()
+                    if ui_kit::button(ui, tanit_ui_egui::tr!("web.open_full"), ui_kit::Button::Normal).clicked()
                         && let (Some(window), Some(url)) = (web_sys::window(), &self.full_url)
                     {
                         let _ = window.open_with_url_and_target_and_features(url, "_blank", "noopener");
@@ -1626,7 +1623,7 @@ mod web {
             let Some(prefs) = self.persisted_prefs(|| Ok(storage.get_string(&crate::prefs_key()))) else { return };
             storage.set_string(&crate::prefs_key(), prefs);
             #[cfg(feature = "usage-stats")]
-            storage.set_string(&crate::channel::key(solidcraft_ui_egui::usage_stats::STORAGE_KEY), self.app.usage_stats_for_storage());
+            storage.set_string(&crate::channel::key(tanit_ui_egui::usage_stats::STORAGE_KEY), self.app.usage_stats_for_storage());
         }
     }
 
@@ -1667,14 +1664,14 @@ mod web {
     fn install_viewport(app: &mut SolveApp, rs: &eframe::egui_wgpu::RenderState) {
         // The window device's lost flag, for the panels and pictures drawn on it; eframe's web
         // painter draws egui 1x.
-        solidcraft_ui_egui::gpu::watch_window(rs, 1);
+        tanit_ui_egui::gpu::watch_window(rs, 1);
         let backend = rs.adapter.get_info().backend;
         let depth = eframe::egui_wgpu::depth_format_from_bits(DEPTH_BITS, 0);
-        let supported = solidcraft_ui_egui::gpu::supported_msaa_samples(&rs.adapter, &rs.device, rs.target_format, depth);
-        let requested = solidcraft_ui_egui::gpu::scene_samples(backend, app.preferences.msaa, &supported);
+        let supported = tanit_ui_egui::gpu::supported_msaa_samples(&rs.adapter, &rs.device, rs.target_format, depth);
+        let requested = tanit_ui_egui::gpu::scene_samples(backend, app.preferences.msaa, &supported);
         let drawn = app.set_wgpu_split(rs, DEPTH_BITS, 0, requested);
         // The scene's counts (with its depth buffer), less those WebGL would draw at 1x.
-        app.msaa_supported = solidcraft_ui_egui::gpu::scene_sample_choices(backend, supported);
+        app.msaa_supported = tanit_ui_egui::gpu::scene_sample_choices(backend, supported);
         log::info!("TANIT graphics: {backend:?}, MSAA {drawn}x (saved {}x)", app.preferences.msaa);
     }
 
@@ -1693,10 +1690,10 @@ mod web {
 
     pub fn start() {
         eframe::WebLogger::init(log::LevelFilter::Info).ok();
-        solidcraft_ui_egui::i18n::install();
-        solidcraft_look::install_tables();
-        solidcraft_ui_egui::workspace::install_tabs();
-        solidcraft_ui_egui::navigation_slots::install();
+        tanit_ui_egui::i18n::install();
+        tanit_look::install_tables();
+        tanit_ui_egui::workspace::install_tabs();
+        tanit_ui_egui::navigation_slots::install();
         wasm_bindgen_futures::spawn_local(async {
             let Some(window) = web_sys::window() else { return };
             let launch = crate::Launch::parse(&query());
@@ -1718,10 +1715,10 @@ mod web {
                     create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
                 }
                 // Indirect draws that start at an instance, where the browser has them: instanced
-                // meshes are drawn a call per pipeline (`solidcraft_viewport_gpu::INDIRECT_DRAWS`).
+                // meshes are drawn a call per pipeline (`tanit_viewport_gpu::INDIRECT_DRAWS`).
                 let base = create.device_descriptor.clone();
                 create.device_descriptor = std::sync::Arc::new(move |adapter| {
-                    let mut d = solidcraft_viewport_gpu::window_device_request(adapter, base(adapter));
+                    let mut d = tanit_viewport_gpu::window_device_request(adapter, base(adapter));
                     d.required_features |= adapter.features() & eframe::wgpu::Features::INDIRECT_FIRST_INSTANCE;
                     d
                 });
@@ -1733,8 +1730,8 @@ mod web {
                     canvas,
                     options,
                     Box::new(move |cc| {
-                        solidcraft_ui_egui::install_logic_input_guard(&cc.egui_ctx);
-                        solidcraft_ui_egui::fonts::setup_fonts(&cc.egui_ctx);
+                        tanit_ui_egui::install_logic_input_guard(&cc.egui_ctx);
+                        tanit_ui_egui::fonts::setup_fonts(&cc.egui_ctx);
                         let files = Rc::new(Files::default());
                         let (panel, opener, saver, shown) = (files.clone(), files.clone(), files.clone(), files.clone());
                         let (many_panel, many_opener) = (files.clone(), files.clone());
@@ -1745,10 +1742,10 @@ mod web {
                             // browser's files window. A command that reads another kind of file
                             // (Insert DXF or SVG, an image, a mesh, settings) gets a file dialog
                             // offering that kind, and runs on the picked file.
-                            pick_open: Some(Box::new(move |filters: &[solidcraft_ui_egui::OpenFilter]| {
+                            pick_open: Some(Box::new(move |filters: &[tanit_ui_egui::OpenFilter]| {
                                 // The browser offers the files of every group the command names: its
                                 // dialog has one list of types, not a filter per kind of file.
-                                let offered = solidcraft_ui_egui::OpenFilter::every(filters);
+                                let offered = tanit_ui_egui::OpenFilter::every(filters);
                                 let exts: Vec<&str> = offered.iter().map(String::as_str).collect();
                                 match disk::open_route(disk::supported(), &exts) {
                                     disk::OpenRoute::Disk => Box::pin(disk::pick_open(&opener)),
@@ -1760,8 +1757,8 @@ mod web {
                                 }
                             })),
                             // Insert Mesh: the same kinds of file, and the dialog allows several.
-                            pick_open_many: Some(Box::new(move |filters: &[solidcraft_ui_egui::OpenFilter]| {
-                                let offered = solidcraft_ui_egui::OpenFilter::every(filters);
+                            pick_open_many: Some(Box::new(move |filters: &[tanit_ui_egui::OpenFilter]| {
+                                let offered = tanit_ui_egui::OpenFilter::every(filters);
                                 let exts: Vec<&str> = offered.iter().map(String::as_str).collect();
                                 match disk::open_route(disk::supported(), &exts) {
                                     disk::OpenRoute::Disk => {
@@ -1778,7 +1775,7 @@ mod web {
                             // A design is saved to a file the user picks, or kept in the browser
                             // where the browser can't pick one; everything else is downloaded.
                             pick_save: Some(Box::new(move |name: &str, exts: &[&str]| {
-                                let design = exts.contains(&solidcraft_engine::io::DESIGN_EXT) || exts.contains(&solidcraft_engine::io::DRAWING_EXT);
+                                let design = exts.contains(&tanit_engine::io::DESIGN_EXT) || exts.contains(&tanit_engine::io::DRAWING_EXT);
                                 match disk::save_target(disk::supported(), design) {
                                     SaveTarget::Disk => Box::pin(disk::pick_save(&saver, name)),
                                     SaveTarget::Browser => {
@@ -1808,7 +1805,7 @@ mod web {
                         }};
                         services.browser_safari = crate::install::safari();
                         // Thumbnails of saves and start-page cards.
-                        solidcraft_ui_egui::gpu::install_cpu_picture_renderer();
+                        tanit_ui_egui::gpu::install_cpu_picture_renderer();
                         let (sender, receiver) = std::sync::mpsc::channel();
                         let form_check_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
                         let mut app = SolveApp::new(Session::default(), services)
@@ -1822,13 +1819,13 @@ mod web {
                         if launch.persists() {
                             hear_settings_from_other_tabs(&window, &cc.egui_ctx, other_tab_prefs.clone());
                         }
-                        if launch.persists() && let Some(p) = cc.storage.and_then(|s| solidcraft_ui_egui::prefs::stored(|k| s.get_string(&crate::channel::key(k)))) {
+                        if launch.persists() && let Some(p) = cc.storage.and_then(|s| tanit_ui_egui::prefs::stored(|k| s.get_string(&crate::channel::key(k)))) {
                             app.load_prefs(&p);
                         }
                         // Before any design opens: it may get its remembered views back (#23271).
                         if launch.persists() {
                             let saved = window.local_storage().ok().flatten().and_then(|s| s.get_item(&crate::view_memory_key()).ok().flatten());
-                            solidcraft_ui_egui::documents::use_host_view_memory(&mut app, saved.as_deref());
+                            tanit_ui_egui::documents::use_host_view_memory(&mut app, saved.as_deref());
                         }
                         if launch.persists() {
                             files::start(&files, crate::suppress_recovery_after_leave(&app.preferences));
@@ -1836,14 +1833,14 @@ mod web {
                         }
                         #[cfg(feature = "usage-stats")]
                         if launch.persists() {
-                            let key = crate::channel::key(solidcraft_ui_egui::usage_stats::STORAGE_KEY);
+                            let key = crate::channel::key(tanit_ui_egui::usage_stats::STORAGE_KEY);
                             app.load_usage_stats(cc.storage.and_then(|s| s.get_string(&key)).as_deref());
                         }
                         if let Some(rs) = &cc.wgpu_render_state {
                             install_viewport(&mut app, rs);
                         }
                         if launch.open.is_none() && crate::query_flag(&query(), "sample") {
-                            if let Err(e) = app.session.run_script(&solidcraft_engine::sample::script()) {
+                            if let Err(e) = app.session.run_script(&tanit_engine::sample::script()) {
                                 app.set_status(format!("sample: {e}"), true);
                             }
                             app.session.doc_mut().name = "Sample Plate".into();
@@ -1852,7 +1849,7 @@ mod web {
                         if launch.open.is_none() && !crate::query_flag(&query(), "sample") {
                             // The empty design takes Units of new designs (#1205). The sample
                             // part is built in millimetres and is left that way.
-                            solidcraft_ui_egui::prefs::apply_new_design(&mut app);
+                            tanit_ui_egui::prefs::apply_new_design(&mut app);
                             if app.preferences.home_on_launch(false, false, false) {
                                 let rev = app.session.revision;
                                 app.home.show(rev);
@@ -1895,7 +1892,7 @@ mod web {
                             drawing_fonts_asked: Default::default(),
                             drawing_fonts_done: Default::default(),
                             space_mouse: SpaceMouse::default(),
-                            wheel_gestures: solidcraft_ui_egui::WebWheelGestures::default(),
+                            wheel_gestures: tanit_ui_egui::WebWheelGestures::default(),
                             wheel_samples,
                             mouse_buttons,
                             pointer_stream,
@@ -1929,15 +1926,15 @@ mod web {
 #[cfg(target_arch = "wasm32")]
 fn main() {
     // The command families that live in crates of their own, before the first command lookup.
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     // The commit and build date, stamped by this crate's build script, not the library crates'.
-    solidcraft_engine::io::set_source_commit(env!("SOLIDCRAFT_COMMIT"));
-    solidcraft_ui_egui::help::set_build(env!("SOLIDCRAFT_SHORT_COMMIT"), env!("SOLIDCRAFT_BUILD_DATE"));
+    tanit_engine::io::set_source_commit(env!("SOLIDCRAFT_COMMIT"));
+    tanit_ui_egui::help::set_build(env!("SOLIDCRAFT_SHORT_COMMIT"), env!("SOLIDCRAFT_BUILD_DATE"));
     // The kernel's fix set, named to solidcore-ops before any call runs on it.
-    solidcraft_engine::kernel::start();
+    tanit_engine::kernel::start();
     // Each design's work runs with its own "Certify geometry" (tests and the rig, which never
     // ask, always certify).
-    solidcraft_engine::kernel::rigor::follow_designs();
+    tanit_engine::kernel::rigor::follow_designs();
     // The same wasm runs the Forms compute worker (`compute-worker.js` starts it in a worker): there
     // it answers the page's checks, previews and transforms, with no window, UI or GPU.
     if compute_worker::start() {
@@ -1948,7 +1945,7 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
-    solidcraft_engine::note!("solidcraft-web only runs in the browser: build it with `trunk build --release` in apps/solidcraft-web");
+    tanit_engine::note!("solidcraft-web only runs in the browser: build it with `trunk build --release` in apps/solidcraft-web");
 }
 
 #[cfg(test)]
@@ -1994,7 +1991,7 @@ mod tests {
 
     #[test]
     fn a_design_opened_from_a_link_is_clean_until_edited() {
-        let mut session = solidcraft_engine::Session::default();
+        let mut session = tanit_engine::Session::default();
         adopt_linked_design(&mut session, "arm".into());
         assert_eq!(session.doc.name, "arm");
         assert!(!session.is_dirty(), "a linked design is not unsaved work, so nothing is autosaved for it");
@@ -2037,7 +2034,7 @@ mod tests {
         assert!(design_url(&format!("https://example.org/{}", "x".repeat(16_384)), "http://solidcraft.io").is_err());
         assert!(design_url("http://redirect.example.org/a", "http://solidcraft.io").is_err());
 
-        let cap = solidcraft_engine::io::MAX_DESIGN_BYTES;
+        let cap = tanit_engine::io::MAX_DESIGN_BYTES;
         assert!(check_download_size(0, cap as u64).is_ok());
         assert!(check_download_size(0, cap as u64 + 1).is_err());
         assert!(check_download_size(cap - 2, 2).is_ok());
@@ -2098,7 +2095,7 @@ mod tests {
 
     #[test]
     fn browser_leave_recovery_requires_an_explicit_opt_in_even_for_old_markers() {
-        let mut prefs = solidcraft_ui_egui::prefs::Prefs::default();
+        let mut prefs = tanit_ui_egui::prefs::Prefs::default();
         let meta = serde_json::json!({"recovery_owner": "a1", "recovery_sha256": recovery_digest(b"abc")});
         assert!(!suppress_recovery_after_leave(&prefs));
         assert!(!autosave_given_up(&meta, b"abc", Some("a1"), None, suppress_recovery_after_leave(&prefs)));
@@ -2204,7 +2201,7 @@ mod tests {
     /// away by clearing the site's data (#8644).
     #[test]
     fn only_settings_another_tab_wrote_are_loaded() {
-        let key = solidcraft_ui_egui::prefs::STORAGE_KEY;
+        let key = tanit_ui_egui::prefs::STORAGE_KEY;
         assert_eq!(settings_written(key, Some(key), Some("{}".into())).as_deref(), Some("{}"));
         assert_eq!(settings_written(key, Some("solidcraft.webgl"), Some("1".into())), None);
         assert_eq!(settings_written(key, Some(key), None), None, "removed settings leave this tab's");
@@ -2218,7 +2215,7 @@ mod tests {
     fn each_drawing_font_is_copied_where_it_is_fetched() {
         let page = include_str!("../index.html");
         let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        for font in solidcraft_engine::sketch::fallback::WebFont::ALL {
+        for font in tanit_engine::sketch::fallback::WebFont::ALL {
             let served = format!("{FONTS}/{}", font.file());
             let (folder, file) = served.rsplit_once('/').unwrap_or_default();
             let copy = page.lines().find(|l| l.contains("rel=\"copy-file\"") && l.contains(&format!("/{file}\""))).unwrap_or_default();

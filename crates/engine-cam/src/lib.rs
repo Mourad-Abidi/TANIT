@@ -4,23 +4,23 @@
 //! with a coaxial shaft bore.
 //!
 //! All cam kinematics, offset curve geometry, curvature, and undercutting checks live in the
-//! cam feature crate (`solidcraft_feature_cam`). This command validates parameters, runs its planner,
+//! cam feature crate (`tanit_feature_cam`). This command validates parameters, runs its planner,
 //! builds the exact closed spline sketch atomically, optionally extrudes and bores the solid, and
 //! returns the kinematic and B-rep measurement report.
 
 use serde_json::{Value, json};
-use solidcraft_feature_cam::{
+use tanit_feature_cam::{
     CamPlan, CamRefusal, CamSpec, CamStage, DEFAULT_SAMPLES_PER_STAGE, LiftLaw, MAX_RADIUS, MAX_SAMPLES_PER_STAGE, MAX_STAGES, MIN_SAMPLES_PER_STAGE,
 };
-use solidcraft_kernel::api::Vec2;
-use solidcraft_sketch::CurveKind;
+use tanit_kernel::api::Vec2;
+use tanit_sketch::CurveKind;
 
-use solidcraft_engine::cmd::CommandSpec;
-use solidcraft_engine::cmd::family_support::{active_sketch, read_sketch, sketch_edit};
-use solidcraft_engine::params::{bad, num, str_};
-use solidcraft_engine::schema::cam::{CamLiftLaw, CamParams, CamPlane, CamResult, CamStageReport};
-use solidcraft_engine::schema::{TypedContract, output_schema_for};
-use solidcraft_engine::{EngineError, Result, Session};
+use tanit_engine::cmd::CommandSpec;
+use tanit_engine::cmd::family_support::{active_sketch, read_sketch, sketch_edit};
+use tanit_engine::params::{bad, num, str_};
+use tanit_engine::schema::cam::{CamLiftLaw, CamParams, CamPlane, CamResult, CamStageReport};
+use tanit_engine::schema::{TypedContract, output_schema_for};
+use tanit_engine::{EngineError, Result, Session};
 
 const CMD: &str = "solid.cam";
 const CONTRACT: TypedContract<CamParams> = TypedContract::new();
@@ -29,7 +29,7 @@ const MIN_BORE_WALL_MM: f64 = 0.5;
 /// Default spline fitting tolerance (mm).
 const DEFAULT_FIT_TOLERANCE_MM: f64 = 0.01;
 
-pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new(CMD, "Lift Cam", solidcraft_engine::checked!("solid.cam", build_atomic))
+pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new(CMD, "Lift Cam", tanit_engine::checked!("solid.cam", build_atomic))
     .icon("gear")
     .contract(&CONTRACT)
     .output(output_schema_for::<CamResult>)
@@ -233,7 +233,7 @@ fn sketch_cam_profile(
         if let Some(first) = pts.first().copied() {
             pts.push(first);
         }
-        let fit = solidcraft_sketch::fit_within_tolerance(&pts, fit_tolerance, true)?;
+        let fit = tanit_sketch::fit_within_tolerance(&pts, fit_tolerance, true)?;
         let dev = fit.deviation;
         sketch_edit(s, &json!({}), CMD, false, |sk, _| {
             let mut ids = Vec::with_capacity(fit.chosen.len() + 1);
@@ -252,7 +252,7 @@ fn sketch_cam_profile(
         let mut dev = 0.0_f64;
         for seg in &plan.segment_curves {
             let pts: Vec<Vec2> = seg.iter().map(|p| Vec2::new(p[0], p[1])).collect();
-            let fit = solidcraft_sketch::fit_within_tolerance(&pts, fit_tolerance, false)?;
+            let fit = tanit_sketch::fit_within_tolerance(&pts, fit_tolerance, false)?;
             dev = dev.max(fit.deviation);
             fits.push(fit.chosen);
         }
@@ -315,7 +315,7 @@ fn refusal_message(refusal: &CamRefusal) -> String {
 
 fn build_cam(s: &mut Session, p: &Value) -> Result<Value> {
     let parsed = parse_params(p)?;
-    let plan = solidcraft_feature_cam::plan(&parsed.spec).map_err(|e| bad(CMD, refusal_message(&e)))?;
+    let plan = tanit_feature_cam::plan(&parsed.spec).map_err(|e| bad(CMD, refusal_message(&e)))?;
 
     if let Some(d) = parsed.bore_diameter {
         let min_cam_r = plan.base_radius + plan.min_lift;

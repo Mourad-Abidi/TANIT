@@ -9,7 +9,7 @@
 //! inside the target, so the outer shape is the flush join.
 
 use cad_values::Vec3;
-use solidcraft_kernel::{self as kernel, Body, BoolOp};
+use tanit_kernel::{self as kernel, Body, BoolOp};
 
 use crate::{DocError, Result};
 
@@ -50,7 +50,7 @@ fn flush_overlap_join(target: &Body, tool: &Body) -> Option<Body> {
 }
 
 /// Centroids of the tool's planar faces that lie back-to-back on a planar face of the target
-/// ([`solidcraft_kernel::points::flush_contact_points`]).
+/// ([`tanit_kernel::points::flush_contact_points`]).
 fn contact_points(target: &Body, tool: &Body) -> Vec<Vec3> {
     let Some(points) = kernel::points::flush_contact_points(target, tool) else {
         return Vec::new();
@@ -75,8 +75,8 @@ fn volumes_agree(target: &Body, tool: &Body, joined: &Body) -> bool {
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use cad_values::{Loop2, Plane, Region2, Vec2, Vec3};
-    use solidcraft_geom::Loop2Geom;
-    use solidcraft_kernel::{self as kernel, BoolOp};
+    use tanit_geom::Loop2Geom;
+    use tanit_kernel::{self as kernel, BoolOp};
 
     use super::*;
 

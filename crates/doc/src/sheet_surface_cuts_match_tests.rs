@@ -7,14 +7,14 @@ use std::cell::Cell;
 use std::f64::consts::{PI, TAU};
 
 use cad_values::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::{Countersink, LOOPS, Near, PAIRS, Recess, SCAN_BELOW, same_countersinks, same_loop, same_recesses, same_regions};
 
 /// The matching as it was before the index, counting as the new one does.
 mod old {
     use cad_values::{Loop2, Region2};
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     use super::super::{Countersink, LOOPS, PAIRS, Recess, count};
 

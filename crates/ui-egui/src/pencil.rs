@@ -32,7 +32,7 @@ use serde_json::json;
 
 use crate::SolveApp;
 use crate::viewport::{Hit, Proj};
-use solidcraft_engine::Sel;
+use tanit_engine::Sel;
 
 /// The longest touch that still counts as a tap, in seconds.
 const TAP_TIME: f64 = 0.4;
@@ -166,7 +166,7 @@ pub(crate) fn pen_hold_menu(app: &mut SolveApp, ctx: &egui::Context, raw: &mut R
     let (Some(since), Some(at)) = (since, origin) else { return };
     let moved = raw.events.iter().any(|e| match e {
         Event::PointerMoved(p) => {
-            solidcraft_kernel::points::point_distance([f64::from(p.x), f64::from(p.y), 0.0], [f64::from(at.x), f64::from(at.y), 0.0])
+            tanit_kernel::points::point_distance([f64::from(p.x), f64::from(p.y), 0.0], [f64::from(at.x), f64::from(at.y), 0.0])
                 .map_or(true, |distance| distance.value > f64::from(slop))
         }
         _ => false,
@@ -295,7 +295,7 @@ pub(crate) fn filter(app: &mut SolveApp, ctx: &egui::Context, raw: &mut RawInput
                 if let Some(c) = fingers.contacts.iter_mut().find(|c| c.device == device && c.id == id)
                     && pos.is_finite()
                 {
-                    c.moved |= solidcraft_kernel::points::point_distance(
+                    c.moved |= tanit_kernel::points::point_distance(
                         [f64::from(pos.x), f64::from(pos.y), 0.0],
                         [f64::from(c.start.x), f64::from(c.start.y), 0.0],
                     )
@@ -316,7 +316,7 @@ pub(crate) fn filter(app: &mut SolveApp, ctx: &egui::Context, raw: &mut RawInput
                     && !c.moved
                     && fingers.contacts.is_empty()
                     && now - c.since <= TAP_TIME
-                    && solidcraft_kernel::points::point_distance(
+                    && tanit_kernel::points::point_distance(
                         [f64::from(end.x), f64::from(end.y), 0.0],
                         [f64::from(c.start.x), f64::from(c.start.y), 0.0],
                     )
@@ -536,7 +536,7 @@ pub(crate) struct SketchStroke {
     pub(crate) projection: Proj,
     from: Pos2,
     plane: Sel,
-    pub(crate) facing: Option<solidcraft_viewport::Camera>,
+    pub(crate) facing: Option<tanit_viewport::Camera>,
 }
 
 /// Track the plane at pen-down, never a plane crossed later. Return its press once it draws.

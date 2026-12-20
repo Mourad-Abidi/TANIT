@@ -32,7 +32,7 @@ impl Mode {
         Mode::ALL.into_iter().find(|m| m.id() == s)
     }
     pub fn label(self) -> &'static str {
-        solidcraft_ui_text::tr(match self {
+        tanit_ui_text::tr(match self {
             Mode::Ask => msg!("ui.ai_mode_ask"),
             Mode::Edits => msg!("ui.ai_mode_edits"),
             Mode::All => msg!("ui.ai_mode_all"),
@@ -127,7 +127,7 @@ impl ServiceTier {
     }
 
     pub(super) fn label(self) -> &'static str {
-        solidcraft_ui_text::tr(match self {
+        tanit_ui_text::tr(match self {
             Self::Default => msg!("ui.agent_chat_service_tier_default"),
             Self::Fast => msg!("ui.agent_chat_service_tier_fast"),
             Self::Ultrafast => msg!("ui.agent_chat_service_tier_ultrafast"),
@@ -595,9 +595,9 @@ mod tests {
         p.agent_permissions.insert("codex".into(), Mode::Ask);
         assert_eq!(mode_for(&p, "codex"), Mode::Ask);
         assert_eq!(mode_for(&p, "claude"), Mode::Edits);
-        remember(&mut p, "claude", "mcp__solidcraft__save");
-        remember(&mut p, "claude", "mcp__solidcraft__save");
-        assert!(always_allowed(&p, "claude", "mcp__solidcraft__save") && !always_allowed(&p, "codex", "mcp__solidcraft__save"));
+        remember(&mut p, "claude", "mcp__tanit__save");
+        remember(&mut p, "claude", "mcp__tanit__save");
+        assert!(always_allowed(&p, "claude", "mcp__tanit__save") && !always_allowed(&p, "codex", "mcp__tanit__save"));
         assert_eq!(p.agent_always_allow["claude"].len(), 1);
         p.agents.push(AgentConfig { id: "api-1".into(), ..Default::default() });
         assert_eq!(new_id(&p, "api"), "api-2");

@@ -139,7 +139,7 @@ impl Tolerance {
 }
 
 /// Whether `class` is an ISO 286 fit code; the one check sketches and drawings share.
-pub use solidcraft_sketch::tolerance::valid_fit;
+pub use tanit_sketch::tolerance::valid_fit;
 
 /// The unrounded measurement and semantic annotations of one dimension.
 #[derive(Clone, Debug, PartialEq)]
@@ -484,7 +484,7 @@ impl GeneralTolerance {
             }
             Self::ByRange { ranges, .. } => {
                 let end_mm = scale(unit);
-                let within = |size: f64, up: f64| end_mm.is_some_and(|scale| size <= up * scale + solidcraft_geom::EPS);
+                let within = |size: f64, up: f64| end_mm.is_some_and(|scale| size <= up * scale + tanit_geom::EPS);
                 size_mm.and_then(|size| ranges.iter().find(|row| row.up_to.is_none_or(|up| within(size, up))).map(|row| row.deviation))
             }
             _ => None,

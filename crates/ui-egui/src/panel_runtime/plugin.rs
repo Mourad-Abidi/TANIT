@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use solidcraft_engine::panels::*;
-use solidcraft_engine::plugin::{PanelSnapshot, ui as model};
+use tanit_engine::panels::*;
+use tanit_engine::plugin::{PanelSnapshot, ui as model};
 
 use super::*;
 
@@ -36,7 +36,7 @@ struct QueuedAction {
 pub(super) struct PluginState(Rc<RefCell<Snapshot>>);
 
 impl PluginState {
-    pub(super) fn initial(session: &solidcraft_engine::Session) -> PanelResult<Self> {
+    pub(super) fn initial(session: &tanit_engine::Session) -> PanelResult<Self> {
         let panels = session.plugin_panels().into_iter().map(|panel| Ok((instance(&panel)?.0, panel))).collect::<PanelResult<BTreeMap<_, _>>>()?;
         Ok(Self(Rc::new(RefCell::new(Snapshot { panels, document: session.document_id.clone(), ..Default::default() }))))
     }
@@ -141,7 +141,7 @@ pub(crate) fn registration_for(plugin: &str, panel: &model::PanelSpec) -> PanelR
             model::DockZone::Bottom => Zone::Bottom,
         })
         .ok_or_else(|| error(Rule::Placement, "plugin panel requires a dock zone"))?;
-    let min_height = solidcraft_theme::Tokens::get().control_height;
+    let min_height = tanit_theme::Tokens::get().control_height;
     Ok(PanelSpec {
         kind: PanelKind::new(instance_for(plugin, panel)?.0)?,
         title_key: "ui.plugin_panel_badge".into(),

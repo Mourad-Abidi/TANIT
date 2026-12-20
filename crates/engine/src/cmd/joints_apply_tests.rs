@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::joints;
+use tanit_derive::json;
+use tanit_doc::joints;
 
 use crate::Session;
 
@@ -44,7 +44,7 @@ const PUSHED: Case = Case { shift: 7.5, adjust_base: false, shown: false, shared
 
 /// A grounded part and a free one held by a rigid joint, set up as `case` says. Returns the
 /// session, the design handle (when shared) and the free part.
-fn pushed(case: Case) -> (Session, Option<Arc<solidcraft_doc::Document>>, u64) {
+fn pushed(case: Case) -> (Session, Option<Arc<tanit_doc::Document>>, u64) {
     let mut s = Session::default();
     let a = part(&mut s, "HoldA", true);
     let b = part(&mut s, "HoldB", false);
@@ -109,9 +109,9 @@ fn apply_solution_before(s: &mut Session, sol: &joints::Solution, adjust_base: b
             *s.doc_mut() = next;
             s.revision += 1;
             for (id, shown, before, after) in follow {
-                let placed = solidcraft_doc::mat_inverse(&before)
-                    .map(|inv| solidcraft_doc::mat_mul(&solidcraft_doc::mat_mul(&shown, &inv), &after))
-                    .filter(solidcraft_doc::is_placement);
+                let placed = tanit_doc::mat_inverse(&before)
+                    .map(|inv| tanit_doc::mat_mul(&tanit_doc::mat_mul(&shown, &inv), &after))
+                    .filter(tanit_doc::is_placement);
                 if let Some(placed) = placed {
                     s.pending_moves.insert(id, placed);
                     s.exploded.insert(id, placed);
@@ -129,7 +129,7 @@ fn apply_solution_before(s: &mut Session, sol: &joints::Solution, adjust_base: b
 struct Applied {
     s: Session,
     copies: usize,
-    shared: Option<Arc<solidcraft_doc::Document>>,
+    shared: Option<Arc<tanit_doc::Document>>,
     b: u64,
 }
 

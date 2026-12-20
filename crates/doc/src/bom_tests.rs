@@ -1066,7 +1066,7 @@ fn boxed(doc: &mut Document, component: u64, suppressed: bool) -> u64 {
 
 /// A rectangle sketch in `component`, and an extrude of it, suppressed or not: the sketch's id.
 fn sketched(doc: &mut Document, component: u64, extrude_suppressed: Option<bool>) -> u64 {
-    let mut sketch = solidcraft_sketch::Sketch::new();
+    let mut sketch = tanit_sketch::Sketch::new();
     let corners: Vec<_> =
         [(0., 0.), (5., 0.), (5., 5.), (0., 5.)].into_iter().map(|(x, y)| sketch.add_point(cad_values::Vec2::new(x, y), None).unwrap()).collect();
     for i in 0..4 {

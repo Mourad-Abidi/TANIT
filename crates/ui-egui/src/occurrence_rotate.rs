@@ -11,13 +11,13 @@
 //! opens the mouse-gesture ring; a press that ends as a click still opens the context menu, and a
 //! right-button drag that starts off every part navigates as before.
 
-use solidcraft_engine::geom::prelude::*;
 use std::sync::Arc;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use egui::{Pos2, Rect};
 use serde_json::json;
-use solidcraft_engine::doc::{Document, apply_point, mat_inverse};
+use tanit_engine::doc::{Document, apply_point, mat_inverse};
 
 use crate::SolveApp;
 
@@ -63,7 +63,7 @@ fn centre_of(app: &SolveApp, path: &[u64]) -> Option<Vec3> {
     let s = &app.session;
     let model = s.model.state();
     let world = crate::open_meshing::session_world(s);
-    let mut bb = solidcraft_engine::geom::Aabb3::default();
+    let mut bb = tanit_engine::geom::Aabb3::default();
     for (name, _, body_path, _) in s.doc.body_frames(&model) {
         if body_path.starts_with(path)
             && let Some(b) = world.body(&name)

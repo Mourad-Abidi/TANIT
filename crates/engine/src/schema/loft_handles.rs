@@ -1,5 +1,5 @@
 //! Contract and reply types for `solid.loft.handles` and `surface.loft.handles` in
-//! `cmd/loft_handles.rs` (#16528): the reply is [`solidcraft_doc::LoftHandles`], described here for
+//! `cmd/loft_handles.rs` (#16528): the reply is [`tanit_doc::LoftHandles`], described here for
 //! its schema.
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -127,7 +127,7 @@ pub struct LoftHandleEnd {
     pub side: Option<[f64; 3]>,
 }
 
-/// The reply of `solid.loft.handles` and `surface.loft.handles` ([`solidcraft_doc::LoftHandles`]):
+/// The reply of `solid.loft.handles` and `surface.loft.handles` ([`tanit_doc::LoftHandles`]):
 /// points and directions where the viewport draws them, through the placement the loft's
 /// component is shown at.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -145,26 +145,26 @@ pub struct LoftHandles {
     pub problems: Vec<String>,
 }
 
-impl From<solidcraft_doc::LoftHandlePoint> for LoftHandlePoint {
-    fn from(p: solidcraft_doc::LoftHandlePoint) -> Self {
-        let solidcraft_doc::LoftHandlePoint { at, curve, fraction, before } = p;
+impl From<tanit_doc::LoftHandlePoint> for LoftHandlePoint {
+    fn from(p: tanit_doc::LoftHandlePoint) -> Self {
+        let tanit_doc::LoftHandlePoint { at, curve, fraction, before } = p;
         let before = before.map(|b| {
-            let solidcraft_doc::LoftHandleLabel { curve, fraction } = b;
+            let tanit_doc::LoftHandleLabel { curve, fraction } = b;
             LoftHandleLabel { curve, fraction }
         });
         LoftHandlePoint { at, curve, fraction, before }
     }
 }
 
-impl From<solidcraft_doc::LoftHandles> for LoftHandles {
-    fn from(h: solidcraft_doc::LoftHandles) -> Self {
-        let solidcraft_doc::LoftHandles { sections, connectors, ends, proposed, problems } = h;
-        let connector = |c: solidcraft_doc::LoftHandleConnector| LoftHandleConnector {
+impl From<tanit_doc::LoftHandles> for LoftHandles {
+    fn from(h: tanit_doc::LoftHandles) -> Self {
+        let tanit_doc::LoftHandles { sections, connectors, ends, proposed, problems } = h;
+        let connector = |c: tanit_doc::LoftHandleConnector| LoftHandleConnector {
             stored: c.stored,
             points: c.points.into_iter().map(Into::into).collect(),
             places: c.places,
         };
-        let section = |s: solidcraft_doc::LoftHandleSection| LoftHandleSection {
+        let section = |s: tanit_doc::LoftHandleSection| LoftHandleSection {
             outline: s.outline.into_iter().map(Into::into).collect(),
             lengths: s.lengths,
             closed: s.closed,
@@ -175,7 +175,7 @@ impl From<solidcraft_doc::LoftHandles> for LoftHandles {
             ends: ends
                 .into_iter()
                 .map(|e| {
-                    let solidcraft_doc::LoftHandleEnd {
+                    let tanit_doc::LoftHandleEnd {
                         foot,
                         leaving,
                         speed,

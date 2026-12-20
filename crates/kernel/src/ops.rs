@@ -1,14 +1,14 @@
-//! The router's plain body edits whose dispatch moved up, as `solidcraft_kernel::ops`: joining
+//! The router's plain body edits whose dispatch moved up, as `tanit_kernel::ops`: joining
 //! pieces apart from each other ([`join_pieces`], and the union of bodies found apart,
 //! [`union_apart`], also at the crate root), asked of a registered kernel that holds every piece
-//! first ([`solidcraft_kernel_api::HeldKernel::join_pieces`]), and the rigid transform
+//! first ([`tanit_kernel_api::HeldKernel::join_pieces`]), and the rigid transform
 //! ([`transform`], also at the crate root). The rest of the module is solidcore's adapter's,
 //! re-exported under the path it always had. solidcore's version stays the one implementation,
 //! and the stub build keeps its stand-ins (`stub::body::ops`, `stub::body::transform`).
 
-pub use solidcraft_kernel_solidcore::ops::*;
+pub use tanit_kernel_solidcore::ops::*;
 
-use solidcraft_kernel_api::record::Vec3;
+use tanit_kernel_api::record::Vec3;
 
 use crate::{Body, Result};
 
@@ -18,44 +18,44 @@ use crate::{Body, Result};
 /// # Errors
 /// The kernel's refusal (records it cannot put side by side).
 pub fn join_pieces(pieces: Vec<Body>) -> Result<Option<Body>> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Boolean);
+    let _ = crate::which(tanit_kernel_api::OpKind::Boolean);
     if let Some(made) = held_join(&pieces, false) {
         return made.map(Some);
     }
-    crate::held_kernel::reran(JOIN, || solidcraft_kernel_solidcore::ops::join_pieces(pieces))
+    crate::held_kernel::reran(JOIN, || tanit_kernel_solidcore::ops::join_pieces(pieces))
 }
 
 /// The union of `bodies` when no two of them meet or touch, as one body of several pieces, its
 /// history over `bodies`; `None` when fewer than two are given, one is a mesh, or two of them are
-/// not apart ([`solidcraft_kernel_solidcore::ops::union_apart`] decides). The pieces are joined
+/// not apart ([`tanit_kernel_solidcore::ops::union_apart`] decides). The pieces are joined
 /// by a registered kernel that holds every one of them first, as [`join_pieces`].
 ///
 /// # Errors
 /// The kernel's refusal (bounds it cannot measure, records it cannot put side by side).
 pub fn union_apart(bodies: &[Body]) -> Result<Option<Body>> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Boolean);
-    solidcraft_kernel_solidcore::ops::union_apart_with(bodies, |bodies| match held_join(bodies, true) {
+    let _ = crate::which(tanit_kernel_api::OpKind::Boolean);
+    tanit_kernel_solidcore::ops::union_apart_with(bodies, |bodies| match held_join(bodies, true) {
         Some(made) => made.map(Some),
-        None => crate::held_kernel::reran(JOIN, || solidcraft_kernel_solidcore::join_apart(bodies)),
+        None => crate::held_kernel::reran(JOIN, || tanit_kernel_solidcore::join_apart(bodies)),
     })
 }
 
 /// Bodies apart from each other (the caller knows they are) as one body of several pieces, its
 /// history over `bodies`; `None` for fewer than two, more than 10 000, or a mesh among them.
 /// The pieces are joined by a registered kernel that holds every one of them first, as
-/// [`join_pieces`]; else solidcore's ([`solidcraft_kernel_solidcore::join_apart`]).
+/// [`join_pieces`]; else solidcore's ([`tanit_kernel_solidcore::join_apart`]).
 ///
 /// # Errors
 /// The kernel's refusal (records it cannot put side by side).
 pub fn join_apart(bodies: &[Body]) -> Result<Option<Body>> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Boolean);
+    let _ = crate::which(tanit_kernel_api::OpKind::Boolean);
     if bodies.len() > 10_000 {
         return Ok(None);
     }
     if let Some(made) = held_join(bodies, true) {
         return made.map(Some);
     }
-    crate::held_kernel::reran(JOIN, || solidcraft_kernel_solidcore::join_apart(bodies))
+    crate::held_kernel::reran(JOIN, || tanit_kernel_solidcore::join_apart(bodies))
 }
 
 /// The name the route and the counts give joining pieces.
@@ -63,7 +63,7 @@ const JOIN: &str = "join pieces";
 
 /// `pieces` joined by the registered kernel the route asks first, when it holds (or imports)
 /// every one: adopted with each face's construction source carried, and the history kept when
-/// `with_history` ([`solidcraft_kernel_solidcore::adopt::joined_pieces`]). `None` when there are fewer
+/// `with_history` ([`tanit_kernel_solidcore::adopt::joined_pieces`]). `None` when there are fewer
 /// than two pieces, one is a mesh, no kernel is asked, or it does not hold a piece or take the
 /// join (counted): solidcore joins them then.
 fn held_join(pieces: &[Body], with_history: bool) -> Option<Result<Body>> {
@@ -75,21 +75,21 @@ fn held_join(pieces: &[Body], with_history: bool) -> Option<Result<Body>> {
         Ok(operands) => operands,
         Err(e) => return Some(Err(e)),
     };
-    let held: Vec<&dyn solidcraft_kernel_api::HeldBody> = operands.iter().map(crate::held_kernel::Operand::held).collect();
+    let held: Vec<&dyn tanit_kernel_api::HeldBody> = operands.iter().map(crate::held_kernel::Operand::held).collect();
     let made = crate::held_kernel::ask(JOIN, |k| k.join_pieces(&held))?;
-    Some(made.and_then(|made| solidcraft_kernel_solidcore::adopt::joined_pieces(made, &bodies, with_history)))
+    Some(made.and_then(|made| tanit_kernel_solidcore::adopt::joined_pieces(made, &bodies, with_history)))
 }
 
 /// `body` turned by `angle` radians about `axis` through `origin`, then moved by `translate`.
 ///
 /// A body another kernel holds is moved in that kernel when it moves it exactly
-/// ([`solidcraft_kernel_api::HeldBody::moved`]): solidcore's adapter asks the held body, as it
+/// ([`tanit_kernel_api::HeldBody::moved`]): solidcore's adapter asks the held body, as it
 /// does for every rigid motion, so the router does not ask it again here.
 ///
 /// # Errors
 /// The kernel's refusal (a motion that is not finite, a zero rotation axis).
 pub fn transform(body: &Body, translate: Vec3, origin: Vec3, axis: Vec3, angle: f64) -> Result<Body> {
-    solidcraft_kernel_solidcore::ops::transform(body, translate, origin, axis, angle)
+    tanit_kernel_solidcore::ops::transform(body, translate, origin, axis, angle)
 }
 
 #[cfg(all(test, feature = "backend-loopback"))]
@@ -103,7 +103,7 @@ mod tests {
     /// apart keep solidcore's history, renumbered through its topology. No piece's record is read.
     #[test]
     fn a_registered_kernel_joins_the_pieces_it_holds() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let boxes = || {
             vec![
                 crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap(),
@@ -132,7 +132,7 @@ mod tests {
     /// Two bodies that touch are not apart: the union is not a join, and no kernel is asked.
     #[test]
     fn bodies_that_touch_are_not_joined() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, hold};
         let a = hold(crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap());
         let b = hold(crate::box_solid(Vec3::new(10.0, 0.0, 0.0), Vec3::new(20.0, 10.0, 10.0)).unwrap());
         let joined = crate::held_kernel::with(Arc::new(LoopbackKernel), || union_apart(&[a, b]).unwrap());

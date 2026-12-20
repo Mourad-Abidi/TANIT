@@ -11,13 +11,13 @@
 use solidcore_record::brep::history::{EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, Side};
 use std::collections::HashMap;
 
-use solidcraft_kernel_api::HeldHistory;
+use tanit_kernel_api::HeldHistory;
 
 use crate::{KernelError, Result};
 
 /// The walk into canonical order and the topology it gives: kernel-api's, under the paths the
 /// adapter always used.
-pub use solidcraft_kernel_api::topology::{
+pub use tanit_kernel_api::topology::{
     BodyTopology, Numbering, TopoEdge, TopoLoop, TopoUse, Topology, TopologyError, Uses, canonical, of_record, record_topology,
 };
 
@@ -173,7 +173,7 @@ mod tests {
     use super::*;
     use solidcore_record::Vec3;
     use solidcore_record::brep::Brep;
-    use solidcraft_kernel_api::{HeldEdge, HeldFace, HeldLoop, HeldRegion, HeldShell, HeldTopology};
+    use tanit_kernel_api::{HeldEdge, HeldFace, HeldLoop, HeldRegion, HeldShell, HeldTopology};
 
     /// `t` as another kernel might give it: its own ids (not the record's indices) and its lists
     /// in another order.
@@ -358,17 +358,17 @@ mod tests {
     #[derive(Debug)]
     struct Scrambled(Brep);
 
-    impl solidcraft_kernel_api::HeldBody for Scrambled {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId("scrambled")
+    impl tanit_kernel_api::HeldBody for Scrambled {
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId("scrambled")
         }
-        fn export(&self) -> std::result::Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-            Ok(solidcraft_kernel_api::Exported { record: self.0.clone(), history: None })
+        fn export(&self) -> std::result::Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+            Ok(tanit_kernel_api::Exported { record: self.0.clone(), history: None })
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
         }
-        fn topology(&self) -> Option<std::result::Result<HeldTopology, solidcraft_kernel_api::BackendError>> {
+        fn topology(&self) -> Option<std::result::Result<HeldTopology, tanit_kernel_api::BackendError>> {
             Some(Ok(scrambled(&of_record(&self.0))))
         }
     }
@@ -378,27 +378,27 @@ mod tests {
     #[derive(Debug)]
     struct Surfaced(crate::Body);
 
-    impl solidcraft_kernel_api::HeldBody for Surfaced {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId("surfaced")
+    impl tanit_kernel_api::HeldBody for Surfaced {
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId("surfaced")
         }
-        fn export(&self) -> std::result::Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-            Ok(solidcraft_kernel_api::Exported { record: self.0.record().clone(), history: None })
+        fn export(&self) -> std::result::Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+            Ok(tanit_kernel_api::Exported { record: self.0.record().clone(), history: None })
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
         }
-        fn topology(&self) -> Option<std::result::Result<HeldTopology, solidcraft_kernel_api::BackendError>> {
+        fn topology(&self) -> Option<std::result::Result<HeldTopology, tanit_kernel_api::BackendError>> {
             Some(Ok(scrambled(&of_record(self.0.record()))))
         }
         fn tolerance(&self) -> Option<f64> {
             Some(self.0.tolerance())
         }
-        fn vertex_point(&self, vertex: u64) -> Option<std::result::Result<[f64; 3], solidcraft_kernel_api::BackendError>> {
+        fn vertex_point(&self, vertex: u64) -> Option<std::result::Result<[f64; 3], tanit_kernel_api::BackendError>> {
             let vertex = usize::try_from(vertex.checked_sub(17)? / 1_000_003).ok()?;
             self.0.vertex_point(vertex).map(|p| Ok([p.x, p.y, p.z]))
         }
-        fn face_surface(&self, face: u64) -> Option<std::result::Result<solidcraft_kernel_api::HeldSurface, solidcraft_kernel_api::BackendError>> {
+        fn face_surface(&self, face: u64) -> Option<std::result::Result<tanit_kernel_api::HeldSurface, tanit_kernel_api::BackendError>> {
             // the inverse of `scrambled`'s ids
             let face = usize::try_from(face.checked_sub(17)? / 1_000_003).ok()?;
             Some(Ok(match crate::surface_kind::face_surface(&self.0, face) {
@@ -406,26 +406,20 @@ mod tests {
                 None => crate::surface_kind::held_label(&self.0, face),
             }))
         }
-        fn face_plane(
-            &self,
-            face: u64,
-        ) -> Option<std::result::Result<Option<solidcraft_kernel_api::HeldPlane>, solidcraft_kernel_api::BackendError>> {
+        fn face_plane(&self, face: u64) -> Option<std::result::Result<Option<tanit_kernel_api::HeldPlane>, tanit_kernel_api::BackendError>> {
             let face = usize::try_from(face.checked_sub(17)? / 1_000_003).ok()?;
             let arr = |v: Vec3| [v.x, v.y, v.z];
-            Some(Ok(self.0.planar_face(face).map(|p| solidcraft_kernel_api::HeldPlane { origin: arr(p.origin), x: arr(p.x), y: arr(p.y) })))
+            Some(Ok(self.0.planar_face(face).map(|p| tanit_kernel_api::HeldPlane { origin: arr(p.origin), x: arr(p.x), y: arr(p.y) })))
         }
-        fn edge_curve(
-            &self,
-            edge: u64,
-        ) -> Option<std::result::Result<Box<dyn solidcraft_kernel_api::HeldCurve>, solidcraft_kernel_api::BackendError>> {
+        fn edge_curve(&self, edge: u64) -> Option<std::result::Result<Box<dyn tanit_kernel_api::HeldCurve>, tanit_kernel_api::BackendError>> {
             let edge = usize::try_from(edge.checked_sub(17)? / 1_000_003).ok()?;
-            self.0.edge_curve(edge).map(|c| Ok(Box::new(Curved(c)) as Box<dyn solidcraft_kernel_api::HeldCurve>))
+            self.0.edge_curve(edge).map(|c| Ok(Box::new(Curved(c)) as Box<dyn tanit_kernel_api::HeldCurve>))
         }
-        fn edge_tolerance(&self, edge: u64) -> Option<std::result::Result<f64, solidcraft_kernel_api::BackendError>> {
+        fn edge_tolerance(&self, edge: u64) -> Option<std::result::Result<f64, tanit_kernel_api::BackendError>> {
             let edge = usize::try_from(edge.checked_sub(17)? / 1_000_003).ok()?;
             self.0.edge_tolerance(edge).map(Ok)
         }
-        fn vertex_tolerance(&self, vertex: u64) -> Option<std::result::Result<f64, solidcraft_kernel_api::BackendError>> {
+        fn vertex_tolerance(&self, vertex: u64) -> Option<std::result::Result<f64, tanit_kernel_api::BackendError>> {
             let vertex = usize::try_from(vertex.checked_sub(17)? / 1_000_003).ok()?;
             self.0.vertex_tolerance(vertex).map(Ok)
         }
@@ -435,7 +429,7 @@ mod tests {
     #[derive(Debug)]
     struct Curved(crate::EdgeCurve);
 
-    impl solidcraft_kernel_api::HeldCurve for Curved {
+    impl tanit_kernel_api::HeldCurve for Curved {
         fn interval(&self) -> [f64; 2] {
             self.0.interval()
         }
@@ -445,10 +439,10 @@ mod tests {
         fn tangent(&self, t: f64) -> Option<[f64; 3]> {
             self.0.tangent(t).map(|p| [p.x, p.y, p.z])
         }
-        fn kind(&self) -> solidcraft_kernel_api::HeldCurveKind {
+        fn kind(&self) -> tanit_kernel_api::HeldCurveKind {
             self.0.kind().to_held()
         }
-        fn exact(&self) -> Option<solidcraft_kernel_api::EdgeExact> {
+        fn exact(&self) -> Option<tanit_kernel_api::EdgeExact> {
             self.0.exact()
         }
     }
@@ -519,20 +513,20 @@ mod tests {
         history: Option<HeldHistory>,
     }
 
-    impl solidcraft_kernel_api::HeldBody for Historied {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId("historied")
+    impl tanit_kernel_api::HeldBody for Historied {
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId("historied")
         }
-        fn export(&self) -> std::result::Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-            Ok(solidcraft_kernel_api::Exported { record: self.record.clone(), history: None })
+        fn export(&self) -> std::result::Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+            Ok(tanit_kernel_api::Exported { record: self.record.clone(), history: None })
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
         }
-        fn topology(&self) -> Option<std::result::Result<HeldTopology, solidcraft_kernel_api::BackendError>> {
+        fn topology(&self) -> Option<std::result::Result<HeldTopology, tanit_kernel_api::BackendError>> {
             Some(Ok(scrambled(&of_record(&self.record))))
         }
-        fn history(&self) -> Option<std::result::Result<HeldHistory, solidcraft_kernel_api::BackendError>> {
+        fn history(&self) -> Option<std::result::Result<HeldHistory, tanit_kernel_api::BackendError>> {
             self.history.clone().map(Ok)
         }
     }
@@ -652,17 +646,17 @@ mod tests {
     #[derive(Debug)]
     struct Unexported(Brep);
 
-    impl solidcraft_kernel_api::HeldBody for Unexported {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId("unexported")
+    impl tanit_kernel_api::HeldBody for Unexported {
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId("unexported")
         }
-        fn export(&self) -> std::result::Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-            Err(solidcraft_kernel_api::BackendError::Exchange("no record here".into()))
+        fn export(&self) -> std::result::Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+            Err(tanit_kernel_api::BackendError::Exchange("no record here".into()))
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
         }
-        fn topology(&self) -> Option<std::result::Result<HeldTopology, solidcraft_kernel_api::BackendError>> {
+        fn topology(&self) -> Option<std::result::Result<HeldTopology, tanit_kernel_api::BackendError>> {
             Some(Ok(scrambled(&of_record(&self.0))))
         }
     }

@@ -2,10 +2,10 @@
 
 use cad_values::{Vec2, Vec3};
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{Document, FeatureKind, MeshData};
-use solidcraft_geom::prelude::*;
-use solidcraft_io::Geom2;
+use tanit_derive::json;
+use tanit_doc::{Document, FeatureKind, MeshData};
+use tanit_geom::prelude::*;
+use tanit_io::Geom2;
 
 use super::CMD;
 use crate::Session;
@@ -26,7 +26,7 @@ fn plate(s: &mut Session) {
 
 fn drawing(s: &mut Session, body: &str, point: [f64; 3]) -> Vec<Geom2> {
     let out = run(s, CMD, json!({"body": body, "point": point}));
-    let shapes = solidcraft_io::read_dxf(out["dxf"].as_str().unwrap()).unwrap();
+    let shapes = tanit_io::read_dxf(out["dxf"].as_str().unwrap()).unwrap();
     assert_eq!(out["entities"], shapes.len(), "{shapes:?}");
     shapes
 }
@@ -131,7 +131,7 @@ fn a_turned_components_face_keeps_its_size() {
 fn a_path_writes_the_file_and_no_path_returns_the_same_drawing() {
     let mut s = Session::default();
     plate(&mut s);
-    let path = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-face-dxf-{}.dxf", std::process::id()));
+    let path = tanit_io::vfs::temp_dir().join(format!("solidcraft-face-dxf-{}.dxf", std::process::id()));
     let shown = path.to_string_lossy().to_string();
     let text = run(&mut s, CMD, json!({"body": "Plate", "point": [30, 20, 10], "path": " "}));
     let written = run(&mut s, CMD, json!({"body": "Plate", "point": [30, 20, 10], "path": shown}));
@@ -173,7 +173,7 @@ fn a_surface_body_is_refused_until_it_is_a_solid_again() {
 /// A curved face, a point off the body and a mesh body are refused, and no file is left behind.
 #[test]
 fn what_has_no_flat_face_there_is_refused_without_a_file() {
-    let path = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-face-dxf-refused-{}.dxf", std::process::id()));
+    let path = tanit_io::vfs::temp_dir().join(format!("solidcraft-face-dxf-refused-{}.dxf", std::process::id()));
     let mut s = Session::default();
     plate(&mut s);
     let mesh = s.world_state().unwrap().body("Plate").unwrap().mesh().clone();

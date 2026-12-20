@@ -13,7 +13,7 @@
 //! would, and its dialog takes the selection.
 
 use egui::{Pos2, Rect};
-use solidcraft_engine::Sel;
+use tanit_engine::Sel;
 
 use crate::SolveApp;
 use crate::context_menu::Target;
@@ -48,7 +48,7 @@ pub(crate) fn fitting(app: &SolveApp) -> Vec<Item> {
     if !app.session.has_selection() {
         return Vec::new();
     }
-    solidcraft_engine::command_specs()
+    tanit_engine::command_specs()
         .into_iter()
         .filter(|spec| !spec.tab.is_empty() && spec.planned.is_none())
         .filter_map(|spec| {

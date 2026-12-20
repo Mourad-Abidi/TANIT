@@ -1,8 +1,9 @@
 //! Native synthetic capacity/coverage check: authored Opus is not a test asset.
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom};
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_geom::{Aabb3, Mesh, MeshGeom};
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductMesh, ProductScene,
     job::{
         CancelToken, ImageRequest, JobId, JobOptions, Phase,
@@ -10,8 +11,7 @@ use solidcraft_render::{
     },
     texture_input::MapRole,
 };
-use solidcraft_viewport::Camera;
-use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_viewport::Camera;
 
 const BODIES: usize = 511;
 const TRIANGLES: usize = 729_874;

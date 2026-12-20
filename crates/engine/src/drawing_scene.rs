@@ -72,9 +72,9 @@
 //! Lines stand where the design places its parts: an occurrence move not captured yet is left out,
 //! as dimensions leave it out.
 //!
-//! [`SheetLayout::paper`]: solidcraft_geom::drawing_sheet::SheetLayout::paper
+//! [`SheetLayout::paper`]: tanit_geom::drawing_sheet::SheetLayout::paper
 //! [`groups`]: crate::drawing_pictures::groups
-//! [`title_block_paper`]: solidcraft_doc::drawing::projection_symbol::title_block_paper_in_line_group
+//! [`title_block_paper`]: tanit_doc::drawing::projection_symbol::title_block_paper_in_line_group
 
 use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -82,36 +82,36 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cad_values::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_doc::bom::{Tree, Unlisted};
-use solidcraft_doc::drawing::balloon::{Balloon, RowRead, balloon_rows};
-use solidcraft_doc::drawing::cutting_line::CuttingLine;
-use solidcraft_doc::drawing::dimension::{self, Dimension, DimensionKind};
-use solidcraft_doc::drawing::flat_ref::{FlatFeatures, FlatKind, FlatRef, FlatShape};
-use solidcraft_doc::drawing::note::{Anchor, Note};
-use solidcraft_doc::drawing::symbol::{PlacedSymbol, Symbol};
-use solidcraft_doc::drawing::view::{Cut, FlatOf, ResolvedView, View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing::{Drawing, FillRegionStatus, ResolvedSketchFill, Sheet, SheetSketch, SketchFill, Updates};
-use solidcraft_doc::drawing_view::TangentEdges;
-use solidcraft_doc::{DocError, Document, ModelState, ThreadInfo, expr::ParamDef, ids};
-use solidcraft_feature_drawing::{detail_window, polyline_thin};
-use solidcraft_geom::cell::{Part, Projection};
-use solidcraft_geom::drawing_detail::{Boundary, Shape};
-use solidcraft_geom::drawing_sheet::{PaperSize, SheetSize};
-use solidcraft_geom::drawing_view::{Scale, ViewFrame, is_paper_coordinate};
-use solidcraft_geom::paper::annotate::EndStyle;
-use solidcraft_geom::paper::line::{LineGroup, LineKind};
-use solidcraft_geom::paper::text::{Font, TextRun, font_in};
-use solidcraft_geom::paper::{Dashes, DrawnFor, Group, Item, MAX_COORDINATE_MM, MAX_RECORDS, ObjectKind, Picture, Scene, check_path};
-use solidcraft_geom::pixel_grid::{GridWindow, PixelGrid, PixelGridError};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb2, ArcMap};
-use solidcraft_kernel::api::Plane;
-use solidcraft_kernel::hlr::Source;
-use solidcraft_render::job::MAX_PICTURE_PIXEL_TESTS;
-use solidcraft_render::transmission::Transmission;
-use solidcraft_render::{FaceAppearance, ProductScene, VisualStyle};
-use solidcraft_sketch::PaperFonts;
-use solidcraft_viewport::surface::OpaqueSurface;
+use tanit_doc::bom::{Tree, Unlisted};
+use tanit_doc::drawing::balloon::{Balloon, RowRead, balloon_rows};
+use tanit_doc::drawing::cutting_line::CuttingLine;
+use tanit_doc::drawing::dimension::{self, Dimension, DimensionKind};
+use tanit_doc::drawing::flat_ref::{FlatFeatures, FlatKind, FlatRef, FlatShape};
+use tanit_doc::drawing::note::{Anchor, Note};
+use tanit_doc::drawing::symbol::{PlacedSymbol, Symbol};
+use tanit_doc::drawing::view::{Cut, FlatOf, ResolvedView, View, ViewKind, ViewPlace};
+use tanit_doc::drawing::{Drawing, FillRegionStatus, ResolvedSketchFill, Sheet, SheetSketch, SketchFill, Updates};
+use tanit_doc::drawing_view::TangentEdges;
+use tanit_doc::{DocError, Document, ModelState, ThreadInfo, expr::ParamDef, ids};
+use tanit_feature_drawing::{detail_window, polyline_thin};
+use tanit_geom::cell::{Part, Projection};
+use tanit_geom::drawing_detail::{Boundary, Shape};
+use tanit_geom::drawing_sheet::{PaperSize, SheetSize};
+use tanit_geom::drawing_view::{Scale, ViewFrame, is_paper_coordinate};
+use tanit_geom::paper::annotate::EndStyle;
+use tanit_geom::paper::line::{LineGroup, LineKind};
+use tanit_geom::paper::text::{Font, TextRun, font_in};
+use tanit_geom::paper::{Dashes, DrawnFor, Group, Item, MAX_COORDINATE_MM, MAX_RECORDS, ObjectKind, Picture, Scene, check_path};
+use tanit_geom::pixel_grid::{GridWindow, PixelGrid, PixelGridError};
+use tanit_geom::prelude::*;
+use tanit_geom::{Aabb2, ArcMap};
+use tanit_kernel::api::Plane;
+use tanit_kernel::hlr::Source;
+use tanit_render::job::MAX_PICTURE_PIXEL_TESTS;
+use tanit_render::transmission::Transmission;
+use tanit_render::{FaceAppearance, ProductScene, VisualStyle};
+use tanit_sketch::PaperFonts;
+use tanit_viewport::surface::OpaqueSurface;
 
 use crate::drawing_dimension_paper::ViewShape;
 use crate::drawing_picture::{PictureRows, over_budget, picture_items, view_parts, view_pictures};
@@ -144,7 +144,7 @@ mod marks;
 pub(crate) fn automatic_mark_candidates(
     s: &Session,
     view: u64,
-) -> Result<(Vec<solidcraft_doc::drawing::auto_marks::MarkCandidate>, Vec<solidcraft_doc::drawing::auto_marks::LineCandidate>)> {
+) -> Result<(Vec<tanit_doc::drawing::auto_marks::MarkCandidate>, Vec<tanit_doc::drawing::auto_marks::LineCandidate>)> {
     marks::candidates(s, view)
 }
 
@@ -863,7 +863,7 @@ struct BreakFrame {
     centre: Vec2,
     frame: ViewFrame,
     bounds: Aabb2,
-    map: Option<solidcraft_geom::drawing_break::BreakMap>,
+    map: Option<tanit_geom::drawing_break::BreakMap>,
 }
 
 /// Read the coordinate frame already used to paint a base view, without reprojecting its model.
@@ -885,15 +885,15 @@ fn break_frame(s: &Session, drawing: u64, sheet: u64, id: u64) -> Option<BreakFr
 /// Original plane coordinate of a break line picked on this sheet. A gap has no pick.
 pub fn break_pick(s: &Session, drawing: u64, sheet: u64, view: u64, point_mm: Vec2, angle_rad: f64) -> Option<f64> {
     let BreakFrame { centre, frame, map, .. } = break_frame(s, drawing, sheet, view)?;
-    let point = solidcraft_feature_drawing::view_break::model_point(&frame, map.as_ref(), point_mm - centre).ok()??;
-    let coordinate = solidcraft_feature_drawing::view_break::cut_coordinate(angle_rad, point);
+    let point = tanit_feature_drawing::view_break::model_point(&frame, map.as_ref(), point_mm - centre).ok()??;
+    let coordinate = tanit_feature_drawing::view_break::cut_coordinate(angle_rad, point);
     coordinate.is_finite().then_some(coordinate)
 }
 
 /// Displayed portions of a pending cut line, clipped to its original view and existing breaks.
 pub fn break_marker(s: &Session, drawing: u64, sheet: u64, view: u64, angle_rad: f64, coordinate: f64) -> Vec<[Vec2; 2]> {
     let Some(BreakFrame { centre, frame, bounds, map }) = break_frame(s, drawing, sheet, view) else { return Vec::new() };
-    solidcraft_feature_drawing::view_break::marker(&frame, map.as_ref(), bounds, angle_rad, coordinate)
+    tanit_feature_drawing::view_break::marker(&frame, map.as_ref(), bounds, angle_rad, coordinate)
         .unwrap_or_default()
         .into_iter()
         .map(|[a, b]| [a + centre, b + centre])
@@ -1506,8 +1506,8 @@ impl Annotation {
 #[derive(Clone, Debug, PartialEq)]
 struct Lettering {
     units: String,
-    length_format: solidcraft_doc::drawing::length_format::LengthFormat,
-    number: solidcraft_doc::display_units::NumberFormat,
+    length_format: tanit_doc::drawing::length_format::LengthFormat,
+    number: tanit_doc::display_units::NumberFormat,
     language: String,
     font: String,
     text_direction: crate::drawing_dimension_paper::TextDirection,
@@ -1716,7 +1716,7 @@ fn draw(
                     Ok(cut) => cut,
                     Err(why) => return none(Status::Failed(why)),
                 };
-                let boundary = match solidcraft_feature_drawing::view_break::boundary(&frame, &map, rect) {
+                let boundary = match tanit_feature_drawing::view_break::boundary(&frame, &map, rect) {
                     Ok(boundary) => Some(boundary),
                     Err(e) => return none(Status::Failed(e.to_string())),
                 };
@@ -1829,7 +1829,7 @@ fn simplify_stroke_path(path: &[Seg2], tol: f64) -> Vec<Seg2> {
     for &seg in path {
         if let Seg2::Line { a, b } = seg {
             if let Some(&last) = run.last() {
-                if last.dist(a) <= solidcraft_geom::EPS {
+                if last.dist(a) <= tanit_geom::EPS {
                     run.push(b);
                 } else {
                     flush(&mut run, &mut out);
@@ -1854,7 +1854,7 @@ fn simplify_stroke_path(path: &[Seg2], tol: f64) -> Vec<Seg2> {
 /// collapses to a single point.
 fn simplify_line_run(pts: &[Vec2], tol: f64) -> Vec<Vec2> {
     let flat: Vec<[f64; 2]> = pts.iter().map(|p| [p.x, p.y]).collect();
-    polyline_thin::kept(&flat, tol, solidcraft_geom::EPS).into_iter().filter_map(|i| pts.get(i).copied()).collect()
+    polyline_thin::kept(&flat, tol, tanit_geom::EPS).into_iter().filter_map(|i| pts.get(i).copied()).collect()
 }
 
 /// A wall on the cutting plane can merge with the surrounding cut face. Draw its lost
@@ -1925,7 +1925,7 @@ fn wall_outlines(
         .collect())
 }
 
-/// `group`'s items cut to `window`, one at a time ([`solidcraft_geom::paper::clip::clipped`]), and
+/// `group`'s items cut to `window`, one at a time ([`tanit_geom::paper::clip::clipped`]), and
 /// for each part the line of `drew` its item drew.
 fn cut_to_window(group: &Group, drew: &[Option<usize>], window: &Shape) -> std::result::Result<(Group, Vec<Option<usize>>), String> {
     let clip = detail_window::to_clip(*window);
@@ -1933,7 +1933,7 @@ fn cut_to_window(group: &Group, drew: &[Option<usize>], window: &Shape) -> std::
     let mut owners = Vec::with_capacity(drew.len());
     for (at, item) in group.items.iter().enumerate() {
         let one = Group { object: group.object, kind: group.kind, items: vec![item.clone()] };
-        let cut = solidcraft_geom::paper::clip::clipped(&one, &clip).map_err(|e| format!("its region can't be cut: {e}"))?;
+        let cut = tanit_geom::paper::clip::clipped(&one, &clip).map_err(|e| format!("its region can't be cut: {e}"))?;
         owners.extend(std::iter::repeat_n(drew.get(at).copied().flatten(), cut.items.len()));
         items.extend(cut.items);
     }
@@ -1942,18 +1942,18 @@ fn cut_to_window(group: &Group, drew: &[Option<usize>], window: &Shape) -> std::
 
 /// Cut every stroke, solid or dashed, at the break lines and move each retained run with its side
 /// of the breaks, preserving source indices: straight lines and circular arcs exactly, other curves
-/// as chords within `chord_mm` on paper ([`solidcraft_feature_drawing::view_break::stroke`]). Each
+/// as chords within `chord_mm` on paper ([`tanit_feature_drawing::view_break::stroke`]). Each
 /// retained run stays one stroke, so a dashed line keeps its dashes. The break marks span the solid
 /// outline only.
 fn cut_to_breaks(
     group: &Group,
     drew: &[Option<usize>],
     frame: &ViewFrame,
-    map: &solidcraft_geom::drawing_break::BreakMap,
+    map: &tanit_geom::drawing_break::BreakMap,
     line_group: LineGroup,
     chord_mm: f64,
 ) -> std::result::Result<(Group, Vec<Option<usize>>), String> {
-    use solidcraft_feature_drawing::view_break;
+    use tanit_feature_drawing::view_break;
     let mut items = Vec::new();
     let mut owners = Vec::new();
     let (mut retained, mut cut_points) = (Vec::new(), Vec::new());
@@ -2065,7 +2065,7 @@ fn hatch_items(
     } else {
         // The window's path runs anticlockwise, as an outer loop does.
         let inside = Region2 { outer: Loop2 { segs: window.path() }, holes: Vec::new() };
-        solidcraft_kernel::planar_regions_boolean(&regions, &[inside], solidcraft_kernel::BoolOp::Intersect, HATCH_CUT_TOLERANCE_MM)
+        tanit_kernel::planar_regions_boolean(&regions, &[inside], tanit_kernel::BoolOp::Intersect, HATCH_CUT_TOLERANCE_MM)
             .map_err(|e| format!("its hatching can't be cut to its region: {e}"))?
     };
     let clip = detail_window::to_clip(*window);
@@ -2074,7 +2074,7 @@ fn hatch_items(
     // Each body's lines are cut on their own, so its count is what the region kept of it.
     for h in hatched {
         let lines = Group { object: 0, kind: ObjectKind::View, items: strokes(h) };
-        let kept = solidcraft_geom::paper::clip::clipped(&lines, &clip).map_err(|e| format!("its region can't be cut: {e}"))?.items;
+        let kept = tanit_geom::paper::clip::clipped(&lines, &clip).map_err(|e| format!("its region can't be cut: {e}"))?.items;
         counts.push(kept.len());
         items.extend(kept);
     }
@@ -2157,8 +2157,8 @@ fn read_with<T>(
     sessions: Option<&mut ViewSessions>,
     d: &Drawing,
     records: &[(u64, u64)],
-    read: impl Fn(&solidcraft_doc::Document, &solidcraft_doc::Model, &Drawing, &[u64]) -> solidcraft_doc::Result<Vec<T>>,
-) -> solidcraft_doc::Result<Vec<T>> {
+    read: impl Fn(&tanit_doc::Document, &tanit_doc::Model, &Drawing, &[u64]) -> tanit_doc::Result<Vec<T>>,
+) -> tanit_doc::Result<Vec<T>> {
     match sessions {
         Some(sessions) => sessions.read_on(d, records, read),
         None => read(&s.doc, &s.model, d, &records.iter().map(|(id, _)| *id).collect::<Vec<_>>()),
@@ -2189,7 +2189,7 @@ fn draw_dimensions<'a>(
     let notes: Vec<&Arc<Note>> = wanted.iter().filter_map(|a| if let Annotation::Note(n, _) = a { Some(n) } else { None }).collect();
     let balloons: Vec<&Arc<Balloon>> = wanted.iter().filter_map(|a| if let Annotation::Balloon(b) = a { Some(b) } else { None }).collect();
     let on: Vec<(u64, u64)> = records.iter().map(|record| (record.id, record.view)).collect();
-    let read = read_with(s, sessions.as_deref_mut(), d, &on, solidcraft_doc::Document::resolve_dimensions);
+    let read = read_with(s, sessions.as_deref_mut(), d, &on, tanit_doc::Document::resolve_dimensions);
     let lettering = PaperFonts::new(&d.font, &d.language, wait);
     let text_direction = crate::drawing_dimension_paper::TextDirection::of(d);
     let mut noted = drawn_notes(s, sessions.as_deref_mut(), d, &notes, &frame, &lettering).into_iter();
@@ -2303,7 +2303,7 @@ fn drawn_notes(
         return Vec::new();
     }
     let on: Vec<(u64, u64)> = notes.iter().map(|note| (note.id, note.anchor.view().unwrap_or_default())).collect();
-    let read = read_with(s, sessions, d, &on, solidcraft_doc::Document::resolve_notes);
+    let read = read_with(s, sessions, d, &on, tanit_doc::Document::resolve_notes);
     let state = s.model.state();
     let mut tree = Tree::new(&s.doc, &state);
     let one = |at: usize, note: &Arc<Note>, tree: &mut Tree<'_>| {
@@ -2365,7 +2365,7 @@ fn drawn_balloons(
         return Vec::new();
     }
     let on: Vec<(u64, u64)> = balloons.iter().map(|balloon| (balloon.id, balloon.view)).collect();
-    let read = read_with(s, sessions, d, &on, solidcraft_doc::Document::resolve_balloons);
+    let read = read_with(s, sessions, d, &on, tanit_doc::Document::resolve_balloons);
     let records: Vec<&Balloon> = balloons.iter().map(|balloon| balloon.as_ref()).collect();
     let rows = balloon_rows(d, &records, |source| s.source_design(d, source));
     let one = |(at, (balloon, row)): (usize, (&Balloon, RowRead))| {
@@ -2524,7 +2524,7 @@ fn sheet_texts(s: &Session, d: &Drawing, sheet: u64, lettering: &Lettering, wait
     for mark in &lettered {
         let state = s.model.state();
         let read = title_block_text::with_values(s, &mut Tree::new(&s.doc, &state), d, at, mark.symbol.texts(), |values| {
-            let values = solidcraft_doc::drawing::fields::Values { answers: Some(&mark.placed.answers), ..*values };
+            let values = tanit_doc::drawing::fields::Values { answers: Some(&mark.placed.answers), ..*values };
             mark.symbol.texts().map(|content| values.text(content)).collect::<Vec<String>>()
         });
         texts.push(set(mark.placed.id, symbol::text_group(&mark.placed, &mark.symbol, &read, &fonts)));
@@ -2557,7 +2557,7 @@ struct SetLabel {
 }
 
 /// What a detail view draws on its parent: the outline of its region, thin, and its letter beside
-/// it (ISO 128-30), as [`solidcraft_geom::drawing_detail::Detail`] places them on the parent's
+/// it (ISO 128-30), as [`tanit_geom::drawing_detail::Detail`] places them on the parent's
 /// paper.
 #[derive(Clone, Debug, PartialEq)]
 struct DetailMark {
@@ -2796,7 +2796,7 @@ struct Assembly {
     dimensions: Vec<DimensionState>,
     notes: Vec<NoteState>,
     annotation_failures: Vec<AnnotationFailure>,
-    gap_obstacles: solidcraft_feature_drawing::drawing_centre_mark::GapObstacles,
+    gap_obstacles: tanit_feature_drawing::drawing_centre_mark::GapObstacles,
     balloons: Vec<BalloonState>,
     tags: Vec<TagState>,
     sketches: Vec<SketchState>,
@@ -2919,14 +2919,14 @@ impl Assembly {
             return;
         }
         let obstacles = std::mem::take(&mut self.gap_obstacles);
-        let mut gaps = solidcraft_feature_drawing::drawing_centre_mark::GapCutter::new(&obstacles, 1.0);
+        let mut gaps = tanit_feature_drawing::drawing_centre_mark::GapCutter::new(&obstacles, 1.0);
         for mark in marks {
             self.add_centre_annotation(mark, &mut gaps);
         }
     }
 
     /// Adds an annotation independently, retaining its failure without rejecting other content.
-    fn add_centre_annotation(&mut self, mark: Mark, gaps: &mut solidcraft_feature_drawing::drawing_centre_mark::GapCutter<'_>) {
+    fn add_centre_annotation(&mut self, mark: Mark, gaps: &mut tanit_feature_drawing::drawing_centre_mark::GapCutter<'_>) {
         let mut why = mark.why;
         if let Some(group) = mark.group {
             // A frame or a datum box is never cut: its lines cross nothing it must clear.
@@ -3000,7 +3000,7 @@ impl Assembly {
     /// letter. Nothing is drawn while the parent isn't on the sheet, or the region doesn't fit it.
     fn add_mark(&mut self, view: u64, mark: &DetailMark) {
         let Some((frame, centre)) = self.placed.get(&mark.parent).copied() else { return };
-        let Ok(detail) = solidcraft_geom::drawing_detail::Detail::new(&frame, mark.boundary, mark.scale, Vec2::ZERO) else { return };
+        let Ok(detail) = tanit_geom::drawing_detail::Detail::new(&frame, mark.boundary, mark.scale, Vec2::ZERO) else { return };
         let Ok(anchor) = detail.label_anchor(MARK_DIRECTION, MARK_GAP_MM) else { return };
         let width_mm = LineKind::Thin.width_mm(mark.line_group);
         let mut items = vec![Item::Stroke { path: detail.outline(), closed: true, width_mm, pattern: None }];
@@ -3240,8 +3240,7 @@ fn assemble<D: Borrow<Drawn>>(
     let block = match (&record.title_block, &layout) {
         (Some(block), Some(layout)) => {
             let placed = block.layout(layout).map_err(|e| bad(CMD, e.to_string()))?;
-            let mut group =
-                solidcraft_doc::drawing::projection_symbol::title_block_paper_in_line_group(&placed, record.id, projection, symbol_line_group);
+            let mut group = tanit_doc::drawing::projection_symbol::title_block_paper_in_line_group(&placed, record.id, projection, symbol_line_group);
             group.items.splice(0..0, logos.iter().cloned());
             group.items.extend(text.runs.iter().cloned().map(Item::Text));
             Some(group)
@@ -3929,10 +3928,10 @@ impl Looks {
     /// `scene`'s, the bodies of world state `state` in its order.
     fn of(state: &ModelState, scene: Option<&ProductScene>) -> Looks {
         let Some(scene) = scene.filter(|scene| scene.meshes.len() == state.bodies.len()) else { return Looks(None) };
-        let look = |(body, mesh): (&solidcraft_doc::ModelBody, &solidcraft_render::ProductMesh)| {
+        let look = |(body, mesh): (&tanit_doc::ModelBody, &tanit_render::ProductMesh)| {
             // Every field named, so a field the renderer gains stops the build here, to be decided: the
             // name never changes pixels, and the geometry key stands for the mesh.
-            let solidcraft_render::ProductMesh { name: _, mesh: _, color, opacity, surface, transmission, faces } = mesh;
+            let tanit_render::ProductMesh { name: _, mesh: _, color, opacity, surface, transmission, faces } = mesh;
             Some((body.geometry_key()?, (*color, *opacity, *surface, *transmission, faces.clone())))
         };
         Looks(state.bodies.iter().zip(&scene.meshes).map(look).collect())
@@ -3993,18 +3992,18 @@ struct Inputs {
     logos: Vec<Item>,
     views: Vec<(u64, u64, Vec2)>,
     dimensions: Vec<(u64, u64)>,
-    marks: Vec<Arc<solidcraft_doc::drawing::centre_mark::CentreMark>>,
-    lines: Vec<Arc<solidcraft_doc::drawing::centre_line::CentreLine>>,
-    circles: Vec<Arc<solidcraft_doc::drawing::centre_circle::CentreCircle>>,
+    marks: Vec<Arc<tanit_doc::drawing::centre_mark::CentreMark>>,
+    lines: Vec<Arc<tanit_doc::drawing::centre_line::CentreLine>>,
+    circles: Vec<Arc<tanit_doc::drawing::centre_circle::CentreCircle>>,
     /// The GD&T frames and datum features in the views, and the standard they are drawn in.
-    frames: Vec<Arc<solidcraft_doc::drawing::gdt::FeatureFrame>>,
-    datums: Vec<Arc<solidcraft_doc::drawing::gdt::DatumFeature>>,
-    gdt_standard: solidcraft_geom::gdt::Standard,
+    frames: Vec<Arc<tanit_doc::drawing::gdt::FeatureFrame>>,
+    datums: Vec<Arc<tanit_doc::drawing::gdt::DatumFeature>>,
+    gdt_standard: tanit_geom::gdt::Standard,
     /// Views whose centre references cannot be read from the host design.
     centre_foreign_views: Vec<u64>,
     /// Views whose flat pattern has no model edges for centre references.
     centre_flat_views: Vec<u64>,
-    automatic: Vec<(u64, solidcraft_doc::drawing::view::AutoMarks)>,
+    automatic: Vec<(u64, tanit_doc::drawing::view::AutoMarks)>,
     sketches: Vec<(u64, u64)>,
     fills: Vec<(u64, u64)>,
     /// The symbols placed on the sheet or its views, with what each draws from.
@@ -5612,9 +5611,9 @@ fn live_scene_drawings(s: &Session) -> BTreeSet<u64> {
     s.view_context
         .descriptors()
         .iter()
-        .take(solidcraft_views::MAX_VIEWS)
+        .take(tanit_views::MAX_VIEWS)
         .filter_map(|view| {
-            if view.kind != solidcraft_views::ViewKind::Sheet {
+            if view.kind != tanit_views::ViewKind::Sheet {
                 return None;
             }
             let subject = view.subject.as_deref()?;

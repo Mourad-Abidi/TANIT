@@ -1,5 +1,5 @@
 //! Sweep paths through 3D sketch curves ([`PointPath`]): drawn 3D splines, which the kernel gets
-//! as their fit points and so exactly ([`solidcraft_geom::catmull_rom`]); curves it holds
+//! as their fit points and so exactly ([`tanit_geom::catmull_rom`]); curves it holds
 //! exactly as path segments (sketch curves, body edges: [`edge_path`]); and polylines (curves
 //! that reach it only as points: projected onto a face, intersection and iso curves). SMLib
 //! follows the path's segments ([`path_segs`]), each free-form span exactly as a
@@ -15,18 +15,18 @@ use cad_geom::affine::{PARALLEL_ANGLE, directions_parallel};
 use cad_geom::det::DetMath;
 use solidcore_record::brep;
 use solidcore_record::{MAX_BEZIER_DEGREE, Plane, Region2, Vec3};
-use solidcraft_geom::bspline::{HPoint, segment};
-use solidcraft_geom::catmull_rom;
-use solidcraft_geom::prelude::*;
+use tanit_geom::bspline::{HPoint, segment};
+use tanit_geom::catmull_rom;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::{KernelError, PathSeg, Result, SweepOptions};
 
 /// A sweep path through 3D sketch curves and its pieces: kernel-api's
-/// [`solidcraft_kernel_api::PointPath`] and [`solidcraft_kernel_api::PointPiece`] (a curve the
+/// [`tanit_kernel_api::PointPath`] and [`tanit_kernel_api::PointPiece`] (a curve the
 /// kernel holds exactly is [`PointPiece::Spans`] of [`PathSeg`]s: a sketch curve,
 /// [`PathSeg::of_sketch`], or a body edge, [`edge_path`]).
-pub use solidcraft_kernel_api::{PointPath, PointPiece};
+pub use tanit_kernel_api::{PointPath, PointPiece};
 
 /// The piece's points in its direction of travel: the polyline, or the spline's samples
 /// ([`catmull_rom::samples`]).
@@ -285,7 +285,7 @@ pub fn curve_path(c: &brep::Curve, [t0, t1]: [f64; 2]) -> Result<Vec<PathSeg>> {
 }
 
 /// An edge that runs along one straight line: kernel-api's value, so every build names it.
-pub use solidcraft_kernel_api::body_values::EdgeLine;
+pub use tanit_kernel_api::body_values::EdgeLine;
 
 /// Edge `edge` of `record` when its curve is one straight line: a line label, or straight pieces
 /// end to end along one line (a polyline). `None` for an edge the record does not have, a curved
@@ -322,7 +322,7 @@ pub(crate) fn record_edge_line(e: &brep::Edge) -> Option<EdgeLine> {
 
 /// A sketch segment on `plane` as the record curve that is it: kernel-api's, under the path its
 /// callers always used.
-pub use solidcraft_kernel_api::brep_values::sketch_record_curve;
+pub use tanit_kernel_api::brep_values::sketch_record_curve;
 
 /// The B-spline (homogeneous `ctrl` on `knots`) on `[t0, t1]` as its Bézier spans, one per knot
 /// span: each the piece of the spline between two neighbouring knots ([`segment`]), exactly.
@@ -349,7 +349,7 @@ fn spline_spans(knots: &[f64], ctrl: &[HPoint], t0: f64, t1: f64) -> Result<Vec<
 
 /// A rational Bézier span in space (a [`PathSeg::Bezier`]): the kernel interface's one type,
 /// with its maths in `cad-geom`.
-pub use solidcraft_kernel_api::SpaceBezier;
+pub use tanit_kernel_api::SpaceBezier;
 
 /// The record curves of path segments, each with its interval, in order.
 ///

@@ -11,8 +11,8 @@
 use cad_geom::det::DetMath;
 use std::f64::consts::{PI, TAU};
 
-use solidcraft_kernel::profiles::ProfileCurve;
-use solidcraft_kernel::{SmlibCheck, box_solid, validity};
+use tanit_kernel::profiles::ProfileCurve;
+use tanit_kernel::{SmlibCheck, box_solid, validity};
 
 use super::*;
 use crate::weld_seam::Turn;
@@ -26,7 +26,7 @@ fn block(lo: [f64; 3], hi: [f64; 3]) -> Body {
 }
 
 fn cut(a: &Body, b: &Body) -> Body {
-    solidcraft_kernel::boolean(a, b, BoolOp::Cut).unwrap().unwrap()
+    tanit_kernel::boolean(a, b, BoolOp::Cut).unwrap().unwrap()
 }
 
 /// The top sheet: 40 × 40 from z = 0 up 1 mm.
@@ -126,7 +126,7 @@ fn a_line_off_the_web_is_snapped_onto_its_middle_or_refused_when_no_web_is_under
 fn a_web_wall_split_under_the_start_still_gives_the_web_s_middle() {
     let a = block([-0.6, -15.0, -10.0], [0.6, -9.0, 0.0]);
     let b = block([-0.6, -11.0, -10.0], [0.6, 15.0, 0.0]);
-    let w = solidcraft_kernel::boolean(&a, &b, BoolOp::Union).unwrap().unwrap();
+    let w = tanit_kernel::boolean(&a, &b, BoolOp::Union).unwrap().unwrap();
     let got = site_on(&skin(), &w, 0.5).unwrap();
     assert!(near(got.start, [0.0, -10.0, 0.0]) && moved(&got).is_some_and(|m| close(m, 0.5)), "{got:?}");
 }
@@ -156,7 +156,7 @@ fn an_arc_over_a_ring_web_is_snapped_to_the_web_s_radius() {
 fn a_path_with_a_corner_is_moved_to_where_its_moved_pieces_meet() {
     let a = block([-0.6, -15.0, -10.0], [0.6, 0.6, 0.0]);
     let b = block([-0.6, -0.6, -10.0], [15.0, 0.6, 0.0]);
-    let web = solidcraft_kernel::boolean(&a, &b, BoolOp::Union).unwrap().unwrap();
+    let web = tanit_kernel::boolean(&a, &b, BoolOp::Union).unwrap().unwrap();
     let s = skin();
     let corner = |off: f64| {
         let start = [off, -10.0, T];
@@ -200,7 +200,7 @@ fn a_hole_in_the_sheet_or_a_snap_off_the_sheet_is_refused() {
 fn a_snap_off_the_picked_face_or_through_an_arc_s_centre_is_refused() {
     let low = block([-20.0, -20.0, 0.0], [0.1, 20.0, T]);
     let high = block([0.0, -20.0, 0.0], [20.0, 20.0, 3.0]);
-    let stepped = solidcraft_kernel::boolean(&low, &high, BoolOp::Union).unwrap().unwrap();
+    let stepped = tanit_kernel::boolean(&low, &high, BoolOp::Union).unwrap().unwrap();
     let wide = block([-0.5, -15.0, -10.0], [3.5, 15.0, 0.0]);
     assert_eq!(site_on(&stepped, &wide, -1.3), Err(StakeRefusal::OffFace));
     let s = skin();

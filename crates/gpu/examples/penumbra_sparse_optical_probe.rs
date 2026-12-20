@@ -8,13 +8,13 @@ mod certificate {
     use super::core::V3;
     #[cfg(test)]
     use robust::{Coord3D, orient3d};
-    use solidcraft_geom::Vec3Geom;
-    use solidcraft_kernel_api::Vec3;
-    use solidcraft_render::{
+    use std::collections::{BTreeMap, BTreeSet};
+    use tanit_geom::Vec3Geom;
+    use tanit_kernel_api::Vec3;
+    use tanit_render::{
         job::{CancelToken, ErrorCode, JobError, Result},
         optical_boundary::{ContactIndex, forbidden_contact},
     };
-    use std::collections::{BTreeMap, BTreeSet};
 
     pub(super) const MAX_FACES: usize = 128;
 

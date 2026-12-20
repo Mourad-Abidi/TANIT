@@ -3,7 +3,7 @@
 
 use solidcore_ops::{affine as ops, prism};
 use solidcore_record::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_kernel_api::{Affine, AffineRefused, AxisRefusal, LoopPlacement, Matrix, SignedArea};
+use tanit_kernel_api::{Affine, AffineRefused, AxisRefusal, LoopPlacement, Matrix, SignedArea};
 
 use super::Solidcore;
 

@@ -11,7 +11,7 @@
 use super::*;
 use crate::thread_forms::{self as forms, ScrewThread, SteepFlank, ThreadGroove, ThreadGroup, ThreadHand, ThreadItem, ThreadTip};
 use cad_geom::det::DetMath;
-use solidcraft_kernel::threads::TipStandard;
+use tanit_kernel::threads::TipStandard;
 
 /// A thread: on which cylinder, its thread, and the threaded part of the axis.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -355,7 +355,7 @@ fn face_seam(doc: &Document, name: &str) -> Option<f64> {
         FeatureKind::Extrude { sketch, thin: None, .. } => {
             let curve = role.strip_prefix("side:")?;
             let sk = doc.sketch(sketch.0).ok()?;
-            let circle = sk.curves.get(sk.curve_index(curve)?).is_some_and(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Circle { .. }));
+            let circle = sk.curves.get(sk.curve_index(curve)?).is_some_and(|c| matches!(c.kind, tanit_sketch::CurveKind::Circle { .. }));
             circle.then_some(0.0)
         }
         _ => None,
@@ -604,7 +604,7 @@ pub(super) fn thread_on_in(st: &ModelState, feature: u64, component: Option<u64>
     let sized = size.map_or(cyl.radius, |s| s.radius);
     let band = (cyl.radius.min(r_lo).min(sized), cyl.radius.max(r_hi).max(sized));
     // As far beyond the face as the groove's section reaches ([`thread_grooves`]): by the groove's
-    // own reach into the air (`solidcraft_kernel::threads::groove_reach`). A thread with no groove
+    // own reach into the air (`tanit_kernel::threads::groove_reach`). A thread with no groove
     // (a cosmetic knuckle thread's) cuts nothing, so nothing of it reaches beyond its face.
     let reach = groove.as_ref().map_or(0.0, kernel::threads::groove_reach);
     let beyond = if cyl.internal {
@@ -815,7 +815,7 @@ pub(super) fn thread_on_in(st: &ModelState, feature: u64, component: Option<u64>
         .filter(|g| ask.face_as_drawn && ask.modeled && cyl.internal && !ask.tapped && !taper && !(g.root_r - cyl.radius >= g.basic_depth / 4.0))
         .map(|g| g.crest_r);
     // A taper thread starts at its free end at the major diameter its standard puts there
-    // (`solidcraft_kernel::threads::groove_start_major`): an internal one at its gauge diameter, at
+    // (`tanit_kernel::threads::groove_start_major`): an internal one at its gauge diameter, at
     // its face; an external one at its small end's, its gauge length before the gauge plane.
     let taper_start = groove.filter(|_| taper).map(|g| kernel::threads::groove_start_major(&g));
     let start = match ask.doc.filter(|_| ask.start_on_face && ask.modeled) {
@@ -860,7 +860,7 @@ fn pieces_span(body: &kernel::Body, cyl: &kernel::CylinderFace) -> Option<(f64, 
     let picked = kernel::FaceSurface::Cylinder { origin: cyl.axis_point, axis: cyl.axis, radius: cyl.radius };
     let arr = |v: Vec3| [v.x, v.y, v.z];
     let host = CylinderFace { axis_point: arr(cyl.axis_point), axis: arr(*cyl.axis), radius: cyl.radius, material_toward_axis: !cyl.internal };
-    let q = solidcraft_feature_sheet_metal::Query::of(body);
+    let q = tanit_feature_sheet_metal::Query::of(body);
     let mut spans: Vec<(f64, f64)> = Vec::new();
     for f in 0..body.face_count() {
         let Some(s @ kernel::FaceSurface::Cylinder { origin, axis, radius }) = kernel::face_surface(body, f) else { continue };
@@ -991,7 +991,7 @@ fn wall_cut_through(body: &kernel::Body, cyl: &kernel::CylinderFace, root: f64, 
         }
         // The far side of the wall: a hole's outside holds its material toward the axis, a
         // shaft's bore away from it.
-        let query = q.get_or_insert_with(|| solidcraft_feature_sheet_metal::Query::of(body));
+        let query = q.get_or_insert_with(|| tanit_feature_sheet_metal::Query::of(body));
         let Some((chart, material_inward)) = crate::sheet_surface_convert::cylinder_chart_with_side(body, query, f, tol) else { continue };
         if material_inward != cyl.internal {
             continue;
@@ -1144,7 +1144,7 @@ fn thread_grooves(
             format!("this {shown} mm shaft is too thin for a modelled {m} thread: {cut}; make the shaft {} mm for {m}{alt}", show_mm(d))
         }));
     }
-    // The section, the thread service's (`solidcraft_kernel::threads::groove_section`): from the
+    // The section, the thread service's (`tanit_kernel::threads::groove_section`): from the
     // root out past the surface (external), or from inside the hole wall out to the root
     // (internal), so the cut leaves no skin, its flanks the groove's, reaching past the face (or
     // the crest, whichever lies further out) into the air by the groove's own reach. A taper
@@ -1675,11 +1675,11 @@ fn tap_tool_reach(major_diameter: f64, pitch: f64, shift: f64) -> f64 {
 
 /// The box one tap's groove tool lies in: the groove reaches at most the major radius, moved out
 /// by the thread's clearance, and overruns a free end by one pitch.
-fn tap_tool_box(on: &ThreadOn) -> Option<solidcraft_geom::Aabb3> {
+fn tap_tool_box(on: &ThreadOn) -> Option<tanit_geom::Aabb3> {
     let pad = on.info.pitch + on.ease[0] + on.ease[1];
     let (lo, hi) = (on.info.start.min(on.info.end) - pad, on.info.start.max(on.info.end) + pad);
     let axis = *on.info.axis;
-    let bounds = solidcraft_geom::Aabb3::from_iter([on.info.axis_point + axis * lo, on.info.axis_point + axis * hi]).inflated(tap_tool_reach(
+    let bounds = tanit_geom::Aabb3::from_iter([on.info.axis_point + axis * lo, on.info.axis_point + axis * hi]).inflated(tap_tool_reach(
         on.info.major_diameter,
         on.info.pitch,
         on.shift,
@@ -1826,7 +1826,7 @@ fn size_move(cyl: &kernel::CylinderFace, size: FaceSize) -> Option<f64> {
 /// cylinder now.
 fn moved_to_size(moved: &Body, t: &ThreadInfo, cyl: &kernel::CylinderFace, size: FaceSize) -> Result<std::result::Result<(), String>> {
     let axis = Plane::from_normal(cyl.axis_point, *cyl.axis).ok_or_else(|| DocError::Invalid("thread axis".into()))?;
-    let at = solidcraft_feature_shaft_spline::route::moved_out(&axis, size.at, size.radius - cyl.radius);
+    let at = tanit_feature_shaft_spline::route::moved_out(&axis, size.at, size.radius - cyl.radius);
     Ok(set_to_size(moved, cyl, size, at, t.pitch, &axis))
 }
 
@@ -1876,12 +1876,12 @@ fn set_to_size(moved: &Body, cyl: &kernel::CylinderFace, size: FaceSize, at: Vec
     let tol = moved.tolerance().max(AT_SIZE);
     // How far the pick lies from the axis, the kernel's: the moved pick lies as far off the
     // thread's cylinder as the pick lay off the face's (a pick on the display mesh lies inside it).
-    let r_pick = solidcraft_feature_shaft_spline::route::axis_gap(cyl.axis_point, *cyl.axis, size.at, *cyl.axis).off;
+    let r_pick = tanit_feature_shaft_spline::route::axis_gap(cyl.axis_point, *cyl.axis, size.at, *cyl.axis).off;
     let off = (r_pick - cyl.radius).abs();
     let faces = moved.faces_within(at, off + 10.0 * tol).unwrap_or_default();
     let on_cylinder = |face: usize| match kernel::face_surface(moved, face) {
         Some(kernel::FaceSurface::Cylinder { origin, axis, radius }) => {
-            let gap = solidcraft_feature_shaft_spline::route::axis_gap(cyl.axis_point, *cyl.axis, origin, *axis);
+            let gap = tanit_feature_shaft_spline::route::axis_gap(cyl.axis_point, *cyl.axis, origin, *axis);
             (radius - size.radius).abs() <= AT_SIZE && gap.lean <= 1e-9 && gap.off <= 1e-6 * (1.0 + size.radius)
         }
         _ => false,
@@ -1896,7 +1896,7 @@ fn set_to_size(moved: &Body, cyl: &kernel::CylinderFace, size: FaceSize, at: Vec
     let across = (hair > 2.0 * tol && r_pick > tol).then(|| {
         let (open, solid) = if cyl.internal { (size.radius - hair, size.radius + hair) } else { (size.radius + hair, size.radius - hair) };
         // The point `r` from the axis, straight out through the pick.
-        let class = |r: f64| moved.classify_point(solidcraft_feature_shaft_spline::route::moved_out(axis, size.at, r - r_pick)).ok();
+        let class = |r: f64| moved.classify_point(tanit_feature_shaft_spline::route::moved_out(axis, size.at, r - r_pick)).ok();
         class(open) == Some(kernel::PointClass::Outside) && class(solid) == Some(kernel::PointClass::Inside)
     });
     if across == Some(true) {

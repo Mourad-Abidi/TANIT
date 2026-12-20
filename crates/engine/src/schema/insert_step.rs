@@ -285,7 +285,7 @@ fn leave_unread(value: &mut Value) {
     let Some(path) = keys.get("path").and_then(Value::as_str).filter(|path| crate::cmd::usable_path(path)) else {
         return;
     };
-    if !solidcraft_io::is_step_path(path) {
+    if !tanit_io::is_step_path(path) {
         // A file of another kind is refused before any other key is read.
         for key in [
             "name",
@@ -435,7 +435,7 @@ pub struct StepInserted {
     /// assembly's import.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<u64>")]
-    pub group: Option<solidcraft_doc::ids::ObjectId>,
+    pub group: Option<tanit_doc::ids::ObjectId>,
     /// With `matrix`: the import's placement in the active component after the move, as the design
     /// stores a placement: 4 rows of 4 numbers, its translation in the last row.
     #[serde(default, skip_serializing_if = "Option::is_none")]

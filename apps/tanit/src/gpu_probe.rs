@@ -38,7 +38,7 @@ pub const FAKE_ENV: &str = "SOLIDCRAFT_GPU_PROBE_FAKE";
 /// How long the child may take, in milliseconds ([`TIMEOUT`] when unset).
 pub const TIMEOUT_ENV: &str = "SOLIDCRAFT_GPU_PROBE_TIMEOUT_MS";
 /// The kept result, in the settings folder beside `graphics.json`.
-pub use solidcraft_ui_egui::safe_graphics::PROBE_RECORD as RECORD;
+pub use tanit_ui_egui::safe_graphics::PROBE_RECORD as RECORD;
 /// How long the child may take before it counts as hung.
 pub const TIMEOUT: Duration = Duration::from_secs(6);
 /// The longest time limit `TIMEOUT_ENV` can set, in milliseconds.
@@ -267,7 +267,7 @@ pub fn run_for_launch(settings: Option<&Path>, backend: Option<&str>, adapter: O
     });
     if let (Some(path), Some(keep)) = (&path, keep) {
         let written = match keep {
-            Some(record) => solidcraft_engine::io::safe_write::write_atomic(path, record.to_json().as_bytes(), false).map_err(|e| e.to_string()),
+            Some(record) => tanit_engine::io::safe_write::write_atomic(path, record.to_json().as_bytes(), false).map_err(|e| e.to_string()),
             None => match std::fs::remove_file(path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
                 _ => Ok(()),
@@ -429,7 +429,7 @@ pub fn confirm(path: &Path, info: &eframe::wgpu::AdapterInfo) {
     if record.passed && record.detail != window {
         log::info!("graphics: the window runs on {window}, not {} as tested; keeping the window's", record.detail);
         record.detail = window;
-        if let Err(e) = solidcraft_engine::io::safe_write::write_atomic(path, record.to_json().as_bytes(), false) {
+        if let Err(e) = tanit_engine::io::safe_write::write_atomic(path, record.to_json().as_bytes(), false) {
             log::warn!("graphics: the start-up test's result was not updated: {e}");
         }
     }
@@ -625,8 +625,8 @@ fn draw(config: &eframe::egui_wgpu::WgpuConfiguration) -> Result<(String, eframe
     let summary = adapter_summary(&info);
     let (device, queue) = pollster::block_on(adapter.request_device(&(setup.device_descriptor)(&adapter)))
         .map_err(|e| Failure::Unavailable(format!("no device on {summary}: {e}")))?;
-    let lost = solidcraft_viewport_gpu::DeviceLost::watch(&device);
-    let (pixel, error) = solidcraft_viewport_gpu::capture_errors(&device, || render(&device, &queue));
+    let lost = tanit_viewport_gpu::DeviceLost::watch(&device);
+    let (pixel, error) = tanit_viewport_gpu::capture_errors(&device, || render(&device, &queue));
     if let Some(error) = error {
         return Err(Failure::Driver(format!("{summary}: {error}")));
     }

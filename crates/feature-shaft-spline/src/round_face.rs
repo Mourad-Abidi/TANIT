@@ -27,7 +27,7 @@ use crate::seat::into_frame;
 use crate::shaft_spline::same_size;
 use crate::shaft_spline_data::SeatFrame;
 use cad_values::{Plane, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// The most probes one reading of [`past_end`] asks.
 pub const MOST_PROBES: usize = 7;

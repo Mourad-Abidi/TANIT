@@ -4,9 +4,9 @@
 use super::PathEdge;
 use crate::{Cage, MAX_FACES, MAX_POINTS, SubdivisionError};
 use cad_values::Vec3;
-use solidcraft_kernel_api::pipe::{JunctionPort, PipeGeometry, PreparedPaths};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
+use tanit_kernel_api::pipe::{JunctionPort, PipeGeometry, PreparedPaths};
 
 type Result<T> = std::result::Result<T, SubdivisionError>;
 fn bad(message: &str) -> SubdivisionError {

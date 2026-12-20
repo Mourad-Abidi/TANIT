@@ -10,13 +10,13 @@ pub(crate) struct Fixture {
 }
 
 fn item(id: &str, kind: StatusKind, label: &str, setting: String, has_key: bool) -> StatusItem {
-    StatusItem { id: id.into(), kind, name: solidcraft_ui_text::tr_by_id(label).into(), setting, has_key, editable: false, clear_key: None }
+    StatusItem { id: id.into(), kind, name: tanit_ui_text::tr_by_id(label).into(), setting, has_key, editable: false, clear_key: None }
 }
 
 fn specimen(id: &str, readout: bool) -> crate::ui_kit::Details {
     use crate::ui_kit::{DetailFinding, DetailKey, DetailSetting, DetailValue, Details};
-    let t = solidcraft_theme::Tokens::get();
-    let tr = |msg| solidcraft_ui_text::tr(msg).to_owned();
+    let t = tanit_theme::Tokens::get();
+    let tr = |msg| tanit_ui_text::tr(msg).to_owned();
     let mut description = Details { caption: Some(tr(msg!("ui.details_fixture_caption"))), ..Default::default() };
     description.key = t
         .analysis
@@ -27,7 +27,7 @@ fn specimen(id: &str, readout: bool) -> crate::ui_kit::Details {
         .map(|(index, (colour, label))| DetailKey {
             numeric: true,
             pattern_colour: None,
-            colour: solidcraft_theme::srgb(colour),
+            colour: tanit_theme::srgb(colour),
             pattern: index == 2,
             label: label.into(),
             value: String::new(),

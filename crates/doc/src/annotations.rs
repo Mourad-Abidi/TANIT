@@ -10,10 +10,10 @@
 //!   plane follows.
 //! - **Dimensions are sketch dimensions.** A plane holds the same [`Sketch`] every sketch uses; its
 //!   dimensions are driven (reference) constraints carrying the shared
-//!   [`solidcraft_sketch::DimensionTolerance`].
+//!   [`tanit_sketch::DimensionTolerance`].
 //! - **Frames and datums are the GD&T records.** [`ModelFrame`] and [`ModelDatum`] keep the
 //!   drawing's content fields (`characteristic`, `zone`, `datums`; `letters`) with the same types
-//!   and rules ([`solidcraft_geom::gdt`]); only the host differs: what they control is a model face
+//!   and rules ([`tanit_geom::gdt`]); only the host differs: what they control is a model face
 //!   or edge by persistent name ([`ModelControls`]), and their place is on their plane.
 //! - **Lost references are kept.** A face or edge that is gone marks its annotation lost
 //!   ([`Status::Lost`]); nothing is deleted or moved to other geometry. The findings a drawing's GD&T
@@ -31,9 +31,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cad_values::{Plane, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::PlaneGeom;
-use solidcraft_geom::gdt::{self, Characteristic, DatumReference, Feature, Standard, Zone};
-use solidcraft_sketch::Sketch;
+use tanit_geom::PlaneGeom;
+use tanit_geom::gdt::{self, Characteristic, DatumReference, Feature, Standard, Zone};
+use tanit_sketch::Sketch;
 
 use crate::drawing::dimension::{check_edge, check_face};
 use crate::drawing::gdt::{Attention, check_letters, next_letter};

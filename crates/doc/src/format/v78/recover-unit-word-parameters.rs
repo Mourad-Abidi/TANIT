@@ -12,9 +12,9 @@
 use serde_json::Value;
 
 pub fn step(v: &mut Value) -> crate::Result<()> {
-    let legacy = solidcraft_format::take_names(v, super::UNIT_WORD_PARAMS, "design")?.unwrap_or_default();
+    let legacy = tanit_format::take_names(v, super::UNIT_WORD_PARAMS, "design")?.unwrap_or_default();
     super::list_unit_word_params(v, &["g", "kg", "lb", "ml", "mm³", "cm³", "m³", "in³", "ft³", "mm²", "cm²", "m²", "in²", "ft²"])?;
-    let names = solidcraft_format::take_names(v, super::UNIT_WORD_PARAMS, "design")?.unwrap_or_default();
+    let names = tanit_format::take_names(v, super::UNIT_WORD_PARAMS, "design")?.unwrap_or_default();
     let recovered: Vec<_> = names.into_iter().filter(|name| !legacy.contains(name)).collect();
     if let Some(object) = v.as_object_mut() {
         object.insert(super::UNIT_WORD_PARAMS.into(), legacy.into());

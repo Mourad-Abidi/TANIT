@@ -10,7 +10,7 @@
 //! the edge, from the second fundamental form of each surface (G2); the curvature-change jump and
 //! its rate's jump compare the first and second arc-length derivatives of those normal sections'
 //! curvatures across the edge (G3, G4). All three come from each surface's exact partial
-//! derivatives ([`solidcraft_kernel_services::brep::normal_section`]), never from samples. Each seam's
+//! derivatives ([`tanit_kernel_services::brep::normal_section`]), never from samples. Each seam's
 //! [`SeamReport::order`] is the highest order whose test, and every lower one, its worst station
 //! passes. A rolling-ball fillet is
 //! tangent to the faces it joins but is not curvature continuous: where it meets a plane its
@@ -25,7 +25,7 @@ use solidcore_ops::eval_surface::ExactSurface;
 use solidcore_ops::eval_surface::{SectionJet, normal_section};
 use solidcore_record::Vec3;
 use solidcore_record::brep::{self as b};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::continuity_order::Continuity;
@@ -44,7 +44,7 @@ const MAX_PICKS: usize = 512;
 const PICK_SAMPLES: usize = 32;
 
 /// What a seam measurement is asked and answers, as values: the interface's.
-pub use solidcraft_kernel_api::continuity::{
+pub use tanit_kernel_api::continuity::{
     ContinuityReport, ContinuityTolerances, DEFAULT_SAMPLES, EdgePick, MAX_SAMPLES, MIN_SAMPLES, SeamReport, SeamStation, SeamVerdict, SeamWorst,
 };
 

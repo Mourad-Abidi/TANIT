@@ -5,8 +5,8 @@
 use std::sync::mpsc::Sender;
 
 use js_sys::Uint8Array;
-use solidcraft_ui_egui::agent_chat::backend::{HttpRequest, Secrets};
-use solidcraft_ui_egui::tickets::Reply;
+use tanit_ui_egui::agent_chat::backend::{HttpRequest, Secrets};
+use tanit_ui_egui::tickets::Reply;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 

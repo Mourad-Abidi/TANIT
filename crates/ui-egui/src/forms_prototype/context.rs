@@ -1,10 +1,10 @@
 //! Document context and staged companion Forms are meshed away from the window.
 use super::*;
-use solidcraft_engine::{Session, doc};
+use tanit_engine::{Session, doc};
 
 pub(super) struct Entry {
     pub name: Option<String>,
-    pub index: Option<Arc<solidcraft_engine::geom::MeshIndex>>,
+    pub index: Option<Arc<tanit_engine::geom::MeshIndex>>,
     pub mesh: Arc<Mesh>,
     pub color: Option<[f32; 3]>,
     pub exact: Option<doc::kernel::Body>,
@@ -15,7 +15,7 @@ impl Entry {
         if self.detached_companion {
             return tokens.body_selected.to_opaque();
         }
-        self.color.map_or(tokens.body, solidcraft_theme::srgb)
+        self.color.map_or(tokens.body, tanit_theme::srgb)
     }
 }
 struct Pending {
@@ -77,7 +77,7 @@ const BROWSER_LIMIT: &str = "forms.context.browser_limit";
 
 #[cfg(any(target_arch = "wasm32", test))]
 fn browser_simple_body(body: &doc::kernel::Body) -> bool {
-    use solidcraft_kernel::api::record::brep::{Curve, Curve2, Loop, Surface};
+    use tanit_kernel::api::record::brep::{Curve, Curve2, Loop, Surface};
 
     let record = body.record();
     !body.is_mesh()
@@ -151,7 +151,7 @@ fn build(session: Session, other: Option<u64>, tolerance: f64, matching: bool) -
                 return Err("context preview geometry budget exceeded".into());
             }
             // Shared display/picking occlusion uses this worker-built index as well as source settings.
-            let index = Some(Arc::new(solidcraft_engine::geom::MeshIndex::new(&mesh)));
+            let index = Some(Arc::new(tanit_engine::geom::MeshIndex::new(&mesh)));
             let exact = (!body.is_mesh()).then_some(body);
             entries.push(Entry { mesh, color, name, index, exact, detached_companion });
             Ok(())
@@ -321,7 +321,7 @@ pub(super) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
                 state.entries = entries;
                 state.ready = Some(requested);
             }
-            Err(e) if e == BROWSER_LIMIT => state.error = Some(solidcraft_ui_text::tr_by_id(BROWSER_LIMIT).to_owned()),
+            Err(e) if e == BROWSER_LIMIT => state.error = Some(tanit_ui_text::tr_by_id(BROWSER_LIMIT).to_owned()),
             Err(e) => state.error = Some(e),
         }
         state.version = state.version.wrapping_add(1);
@@ -351,7 +351,7 @@ pub(super) fn occludes(app: &SolveApp, origin: Vec3, direction: Vec3, depth: f64
         let Some((hit, _)) = entry.index.as_ref().and_then(|index| index.face_hit(&entry.mesh, origin, direction)) else { return false };
         // Only arithmetic roundoff at a coincident hit is allowed, independent of fit
         // tolerance, camera pixel size or a world-space geometry/display lift.
-        solidcraft_kernel::services::forms_view_queries::occludes(origin, depth, hit)
+        tanit_kernel::services::forms_view_queries::occludes(origin, depth, hit)
     })
 }
 
@@ -473,7 +473,7 @@ mod tests {
                 definition.profile.as_ref().unwrap().display(&app.session.model.state(), &definition.cage, &definition.placement, 0.01).unwrap();
             let form = app.session.forms_prototype.as_mut().unwrap();
             let surface = Arc::make_mut(&mut form.surface);
-            surface.index = solidcraft_engine::geom::MeshIndex::new(&mesh);
+            surface.index = tanit_engine::geom::MeshIndex::new(&mesh);
             surface.mesh = mesh;
             let points = [form.surface.vertices[5], form.surface.vertices[6]];
             app.forms_prototype.context.entries = build(app.session.scratch(), None, 0.01, false).unwrap();
@@ -559,7 +559,7 @@ mod tests {
         assert!(entries.iter().all(|entry| entry.index.is_some()), "opaque display context is indexed once in its worker");
         let pickable = build(app.session.scratch(), None, 0.05, true).unwrap();
         assert!(pickable.iter().all(|entry| entry.name.is_some() && entry.index.is_some()));
-        let bounds: solidcraft_engine::geom::Aabb3 = entries[0].mesh.positions.iter().copied().collect();
+        let bounds: tanit_engine::geom::Aabb3 = entries[0].mesh.positions.iter().copied().collect();
         assert!(bounds.size().dist(Vec3::new(10.0, 8.0, 6.0)) < 1e-9);
         preview_split(&mut app);
         assert_eq!(build(app.session.scratch(), None, 0.05, false).unwrap().len(), 3);

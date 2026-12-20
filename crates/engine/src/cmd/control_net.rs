@@ -3,7 +3,7 @@
 //! changes the design or takes an undo step.
 
 use serde_json::Value;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_kernel::api::record::Vec3;
 
 use super::CommandSpec;
 use crate::kernel::nets::{FaceNet, GapTrend, KnotCheck, MAX_NET_POINTS, NetCheck, NetDirection, NetRefused, RemovedKnot};
@@ -200,19 +200,19 @@ fn refused(cmd: &str, r: &NetRefused) -> EngineError {
 }
 
 /// The nearest face to `at` of the bodies `bodies` yields, within each body's pick tolerance.
-fn face_near<'a>(bodies: impl Iterator<Item = &'a solidcraft_doc::ModelBody>, at: Vec3) -> Option<(&'a solidcraft_doc::ModelBody, usize)> {
+fn face_near<'a>(bodies: impl Iterator<Item = &'a tanit_doc::ModelBody>, at: Vec3) -> Option<(&'a tanit_doc::ModelBody, usize)> {
     bodies
         .filter_map(|b| {
-            let (d, f) = solidcraft_doc::appearance::nearest_face(b, at)?;
-            (d <= solidcraft_doc::appearance::pick_tolerance(b)).then_some((d, b, f))
+            let (d, f) = tanit_doc::appearance::nearest_face(b, at)?;
+            (d <= tanit_doc::appearance::pick_tolerance(b)).then_some((d, b, f))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, b, f)| (b, f))
 }
 
 /// Face `face`'s name in `b`, when it has one.
-fn face_name(b: &solidcraft_doc::ModelBody, face: usize) -> Option<String> {
-    solidcraft_doc::naming::face_names(b).get(face).cloned()
+fn face_name(b: &tanit_doc::ModelBody, face: usize) -> Option<String> {
+    tanit_doc::naming::face_names(b).get(face).cloned()
 }
 
 /// `knots`' values, each once, with how many times each is repeated (exactly equal knots).
@@ -233,7 +233,7 @@ fn rows<T: Copy>(flat: &[T], cols: usize) -> Vec<Vec<T>> {
 }
 
 /// The body and face `face` names in `st` (narrowed to `body` when given).
-fn locate<'a>(cmd: &str, st: &'a solidcraft_doc::ModelState, body: Option<&str>, face: &NetFace) -> Result<(&'a solidcraft_doc::ModelBody, usize)> {
+fn locate<'a>(cmd: &str, st: &'a tanit_doc::ModelState, body: Option<&str>, face: &NetFace) -> Result<(&'a tanit_doc::ModelBody, usize)> {
     if let Some(name) = body
         && st.body(name).is_none()
     {
@@ -245,7 +245,7 @@ fn locate<'a>(cmd: &str, st: &'a solidcraft_doc::ModelState, body: Option<&str>,
             face_near(bodies, *at).ok_or_else(|| bad(cmd, "no face there"))?
         }
         NetFace::Name(name) => {
-            let hit = solidcraft_doc::naming::locate_one(st, body, name).map_err(|why| bad(cmd, why))?;
+            let hit = tanit_doc::naming::locate_one(st, body, name).map_err(|why| bad(cmd, why))?;
             (st.bodies.get(hit.body).ok_or_else(|| bad(cmd, format!("no face is named `{name}`")))?, hit.face)
         }
         NetFace::Index(k) => {
@@ -389,9 +389,7 @@ fn show_nets(s: &mut Session, p: &Value) -> Result<Value> {
     if add {
         // A face picked again is shown once, as this call says.
         let again = |k: &NetPick| {
-            picks
-                .iter()
-                .any(|(f, n)| n.body == k.body && st.body(&k.body).and_then(|b| solidcraft_doc::appearance::face_index_at(b, k.at)) == Some(*f))
+            picks.iter().any(|(f, n)| n.body == k.body && st.body(&k.body).and_then(|b| tanit_doc::appearance::face_index_at(b, k.at)) == Some(*f))
         };
         s.control_nets.retain(|k| !again(k));
     } else {
@@ -409,9 +407,9 @@ fn show_nets(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// A shown net's pick, found again in `st`: its body and face, and the net. `None` when the body
 /// is hidden, not drawn, gone, or its face no longer has a net.
-fn pick_net<'a>(s: &Session, st: &'a solidcraft_doc::ModelState, k: &NetPick) -> Option<(&'a solidcraft_doc::ModelBody, usize, FaceNet)> {
+fn pick_net<'a>(s: &Session, st: &'a tanit_doc::ModelState, k: &NetPick) -> Option<(&'a tanit_doc::ModelBody, usize, FaceNet)> {
     let b = st.body(&k.body).filter(|b| s.body_visible(&b.name) && s.display_opacity(&b.name) > 0.0)?;
-    let face = solidcraft_doc::appearance::face_index_at(b, k.at)?;
+    let face = tanit_doc::appearance::face_index_at(b, k.at)?;
     let net = crate::kernel::nets::face_net(&b.body, face, MAX_NET_POINTS).ok()?;
     Some((b, face, net))
 }

@@ -1,7 +1,7 @@
 //! Hole stacks: the places a rivet, bolt or pin can pass through two or more touching bodies
 //! (`inspect.hole_stacks`). Each body's bores — its round holes and obround slots, with the
 //! wall extents a countersink or chamfer extends — and the stacks across them come from the
-//! kernel through [`solidcraft_feature_holes::hole_stacks_route::hole_stacks`], read from the exact faces of the bodies'
+//! kernel through [`tanit_feature_holes::hole_stacks_route::hole_stacks`], read from the exact faces of the bodies'
 //! records; this is the command layer: names, parameters, the standard-parts exclusion and
 //! the caps.
 
@@ -94,7 +94,7 @@ fn hole_stacks(s: &mut Session, p: &Value) -> Result<Value> {
     // Standard parts already placed (a washer's or nut's hole) are not part of the assembly's
     // stacks unless asked for by name.
     let mut names: Vec<String> = Vec::new();
-    let mut solids: Vec<&solidcraft_kernel::Body> = Vec::new();
+    let mut solids: Vec<&tanit_kernel::Body> = Vec::new();
     // A mesh body has no exact faces to read holes from: it is listed as not checked, not left out
     // without a word.
     let mut unchecked: Vec<Unchecked> = Vec::new();
@@ -110,9 +110,9 @@ fn hole_stacks(s: &mut Session, p: &Value) -> Result<Value> {
     if solids.len() > MAX_BODIES {
         return Err(bad(cmd, format!("at most {MAX_BODIES} bodies (pass `bodies`)")));
     }
-    let out = solidcraft_feature_holes::hole_stacks_route::hole_stacks(
+    let out = tanit_feature_holes::hole_stacks_route::hole_stacks(
         &solids,
-        &solidcraft_feature_holes::hole_stacks_data::Options {
+        &tanit_feature_holes::hole_stacks_data::Options {
             touching: o.touching,
             axis_tolerance: o.axis_tolerance,
             slots: o.slots,
@@ -124,7 +124,7 @@ fn hole_stacks(s: &mut Session, p: &Value) -> Result<Value> {
     // Millimetres to a nanometre (and no negative zero): readable output, far finer than any fit.
     let round = |x: f64| (x * 1e6).round() / 1e6 + 0.0;
     let round3 = |v: cad_values::Vec3| [round(v.x), round(v.y), round(v.z)];
-    let slot = |s: solidcraft_feature_holes::hole_stacks_data::Slot| SlotOut { length_mm: round(s.length), along: round3(s.along) };
+    let slot = |s: tanit_feature_holes::hole_stacks_data::Slot| SlotOut { length_mm: round(s.length), along: round3(s.along) };
     let stacks = out
         .stacks
         .iter()

@@ -5,11 +5,11 @@ use super::text::{availability, label, reason, tone};
 use super::{PresentationState, Presenter, widget_id};
 use crate::BackingTooltipExt as _;
 use egui::{Ui, UiBuilder, accesskit::Role as AccessRole};
-pub use solidcraft_ui_intent as ui_intent;
+pub use tanit_ui_intent as ui_intent;
 
 /// Draw a snapshot in the caller's surface. All input leaves through the host's ordered sink.
 pub fn present(ui: &mut Ui, described: &Described, state: &mut PresentationState, sink: &IntentSink) {
-    let _labels = solidcraft_ui_text::resolved_labels();
+    let _labels = tanit_ui_text::resolved_labels();
     let (state, focus_request) = state.module(&described.module, described.instance.instance);
     state.measured.clear();
     state.widgets.clear();
@@ -33,7 +33,7 @@ pub fn present(ui: &mut Ui, described: &Described, state: &mut PresentationState
             if strength == 0.0 {
                 continue;
             }
-            crate::ribbon::paint_reveal(ui.painter(), *rect, &solidcraft_theme::TabAccent::current(ui.ctx()), strength, true);
+            crate::ribbon::paint_reveal(ui.painter(), *rect, &tanit_theme::TabAccent::current(ui.ctx()), strength, true);
             ui.ctx().request_repaint();
         }
     }
@@ -74,7 +74,7 @@ impl Presenter<'_> {
             match &node.kind {
                 NodeKind::Group { purpose, children, .. } => self.group(ui, node, *purpose, &title, children),
                 NodeKind::Modal { children, .. } => {
-                    let frame = crate::Panel::card_frame(ui.ctx()).inner_margin(solidcraft_theme::Tokens::get().space_12);
+                    let frame = crate::Panel::card_frame(ui.ctx()).inner_margin(tanit_theme::Tokens::get().space_12);
                     let enabled = ui.is_enabled();
                     let modal = crate::Container::new(ui.ctx(), crate::Surface::Window).modal(id.with("modal")).frame(frame).show(ui.ctx(), |ui| {
                         if !enabled {
@@ -236,12 +236,12 @@ impl Presenter<'_> {
                 if purpose == GroupPurpose::Steps {
                     let stages = ui.horizontal(|ui| crate::StageBar::chips(ui, selected, &labels, |r| self.control(&node.id, r)));
                     selected = stages.inner.stage.unwrap_or(selected);
-                    solidcraft_ui_registry::publish_target(&format!("intent:{}", node.id), stages.response.rect);
+                    tanit_ui_registry::publish_target(&format!("intent:{}", node.id), stages.response.rect);
                 } else {
                     let tabs = ui.scope(|ui| {
                         crate::PageSwitch::new(node.id.as_str(), &labels).show_controls(ui, &mut selected, |r| self.control(&node.id, r))
                     });
-                    solidcraft_ui_registry::publish_target(&format!("intent:{}", node.id), tabs.response.rect);
+                    tanit_ui_registry::publish_target(&format!("intent:{}", node.id), tabs.response.rect);
                 }
                 if let Some(child) = children.get(selected) {
                     self.state.pages.insert(node.id.clone(), child.id.clone());

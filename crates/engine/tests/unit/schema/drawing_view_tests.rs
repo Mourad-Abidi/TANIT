@@ -1,7 +1,7 @@
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::drawing::view::ViewPlace;
-use solidcraft_doc::drawing_view::ViewSettings;
+use tanit_derive::json;
+use tanit_doc::drawing::view::ViewPlace;
+use tanit_doc::drawing_view::ViewSettings;
 
 use super::{BaseParams, CopyParams, EditParams, InspectParams, MoveParams, PlaceParam, ProjectedParams, ScaleParam, SnapshotParams, ViewSet};
 use crate::schema::input_schema_for;
@@ -63,7 +63,7 @@ fn schemas_and_the_key_check_agree() {
 /// The subtrees a view draws (`occurrences`) are its `source`, as `drawing.view.snapshot` takes them.
 #[test]
 fn the_edit_contract_lists_a_saved_views_settings() {
-    let all = solidcraft_doc::drawing_view::ViewOverrides {
+    let all = tanit_doc::drawing_view::ViewOverrides {
         scale: "1:2".parse().ok(),
         visual_style: Some(Default::default()),
         reference_style: Some(Default::default()),

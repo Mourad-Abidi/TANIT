@@ -3,13 +3,13 @@
 //! joint values and a point's path with their velocities and accelerations; `motion.interference`
 //! answers the pairs of parts that pass through each other along the way.
 
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeMap;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::{Map, Value, json};
-use solidcraft_doc::motion::MotionStudy;
-use solidcraft_doc::{Document, FeatureKind, apply_point};
+use tanit_doc::motion::MotionStudy;
+use tanit_doc::{Document, FeatureKind, apply_point};
 
 use super::contact_sweep::{ContactGeometry, Member, MemberKey};
 use super::{drive_with_contact, joint_id, keyed, occurrences_with_root, path_world, study_index, traced_point, values_at};

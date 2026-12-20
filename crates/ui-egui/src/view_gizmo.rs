@@ -11,13 +11,13 @@
 //! The snapshot is scaled so its longest side is 2 and packed as 16-bit whole numbers of
 //! 1/10000 ([`snapshot`]): every body is the same size in the gizmo, and the stored form stays
 //! small. Faces and edges keep their identities, so the gizmo can light one face and outline it.
-use solidcraft_engine::geom::MeshGeom;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
+use tanit_engine::geom::MeshGeom;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_engine::geom::{Mesh, Vec3Geom};
+use tanit_engine::geom::{Mesh, Vec3Geom};
 
 use crate::SolveApp;
 use crate::context_menu::act;
@@ -25,7 +25,7 @@ use crate::dialogs::Kind;
 use crate::prefs::{NavigatorStyle, NavigatorTexture};
 use crate::selection::{BODIES, SelInput};
 use crate::ui_kit::Item;
-use solidcraft_engine::Sel;
+use tanit_engine::Sel;
 
 /// Bodies with more triangles cannot be the gizmo: the snapshot of one at the limit stays well
 /// inside a settings profile (about 300 KiB of its 1 MiB), and the gizmo redraws every triangle
@@ -99,7 +99,7 @@ impl Shape {
     }
 
     /// The snapshot of a body of the session's design, in the colours the viewport draws it.
-    pub fn of_body(session: &solidcraft_engine::Session, name: &str) -> Option<Shape> {
+    pub fn of_body(session: &tanit_engine::Session, name: &str) -> Option<Shape> {
         let st = session.world_state().ok()?;
         let b = st.body(name)?;
         let to8 = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -267,7 +267,7 @@ fn numbers<T: TryFrom<i64> + Word>(v: &Value, key: &str, cap: usize) -> Option<V
     match v.get(key)? {
         Value::Array(list) if list.len() <= cap => list.iter().map(|n| T::try_from(n.as_i64()?).ok()).collect(),
         Value::String(text) if text.len() <= (cap * 2).div_ceil(3) * 4 => {
-            let bytes = solidcraft_engine::doc::canvas::base64_decode(text)?;
+            let bytes = tanit_engine::doc::canvas::base64_decode(text)?;
             Some(bytes.as_chunks::<2>().0.iter().map(|b| T::from_le(*b)).collect())
         }
         _ => None,
@@ -361,8 +361,8 @@ pub(crate) fn menu_items(app: &SolveApp) -> Vec<Item> {
         .map(|style| {
             let (label, icon) = match style {
                 NavigatorStyle::Axes => (tr!(app, "prefs.axes"), "origin"),
-                NavigatorStyle::Custom => (solidcraft_ui_text::tr_label("Custom"), "body"),
-                NavigatorStyle::Cube => (solidcraft_ui_text::tr_label("View cube"), "cube"),
+                NavigatorStyle::Custom => (tanit_ui_text::tr_label("Custom"), "body"),
+                NavigatorStyle::Cube => (tanit_ui_text::tr_label("View cube"), "cube"),
             };
             act("ui.navigatorStyle", label, icon).with(json!({ "style": style })).key(if app.preferences.navigator_style == style {
                 "current"
@@ -399,14 +399,14 @@ pub(crate) fn pick_style(app: &mut SolveApp, style: NavigatorStyle) {
 fn set_body(app: &mut SolveApp, name: Option<&str>) -> Result<(), String> {
     let shape = match name {
         None => None,
-        Some(name) => Some(snapshot_of(&app.session, name).map_err(|reason| solidcraft_ui_text::tr_by_id(reason).to_string())?),
+        Some(name) => Some(snapshot_of(&app.session, name).map_err(|reason| tanit_ui_text::tr_by_id(reason).to_string())?),
     };
     app.view_gizmo.set(shape);
     Ok(())
 }
 
 /// The snapshot of body `name`, or why it can't be the navigator (a message id).
-fn snapshot_of(session: &solidcraft_engine::Session, name: &str) -> Result<Shape, &'static str> {
+fn snapshot_of(session: &tanit_engine::Session, name: &str) -> Result<Shape, &'static str> {
     let st = session.world_state().map_err(|_| "view_gizmo.no_such_body")?;
     let body = st.body(name).ok_or("view_gizmo.no_such_body")?;
     if let Some(reason) = refusal(&body.mesh()) {
@@ -528,11 +528,11 @@ pub(crate) fn rows(app: &SolveApp, host: &mut impl crate::dialogs::tool_body::To
     use crate::tool_form::Field;
     let mut fields = Vec::new();
     if let Some((_, Err(reason))) = &form.preview {
-        fields.push(Field::error_status("view_gizmo_refused", solidcraft_ui_text::tr_by_id(reason)));
+        fields.push(Field::error_status("view_gizmo_refused", tanit_ui_text::tr_by_id(reason)));
     }
     let mut modeled = form.texture == NavigatorTexture::Modeled;
     fields.extend([
-        Field::binary("texture", tr!("view_gizmo.texture"), &mut modeled, [tr!("view_gizmo.themed"), solidcraft_ui_text::tr_label("Modeled")]),
+        Field::binary("texture", tr!("view_gizmo.texture"), &mut modeled, [tr!("view_gizmo.themed"), tanit_ui_text::tr_label("Modeled")]),
         Field::toggle("arrows", tr!("view_gizmo.arrows"), &mut form.arrows).target("view_gizmo:arrows"),
         Field::toggle("home", tr!("view_gizmo.home"), &mut form.home).target("view_gizmo:home"),
         Field::hint("view_gizmo_note", tr!("view_gizmo.note")),
@@ -544,7 +544,7 @@ pub(crate) fn rows(app: &SolveApp, host: &mut impl crate::dialogs::tool_body::To
 /// OK: the custom navigator with the panel's body (or the one it has), texture, arrows and Home.
 pub(crate) fn run_dialog(app: &mut SolveApp, form: &Form, inputs: &[SelInput]) -> Result<(), String> {
     if let Some((_, Err(reason))) = &form.preview {
-        return Err(solidcraft_ui_text::tr_by_id(reason).to_string());
+        return Err(tanit_ui_text::tr_by_id(reason).to_string());
     }
     let mut params = json!({"style": NavigatorStyle::Custom, "texture": form.texture, "arrows": form.arrows, "home": form.home});
     if let (Some(body), Some(o)) = (picked(inputs), params.as_object_mut()) {
@@ -599,7 +599,7 @@ mod tests {
     use super::*;
 
     fn box_mesh() -> Arc<Mesh> {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 40, "width": 20, "height": 10})).unwrap();
         s.world_state().unwrap().bodies[0].mesh()
     }
@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn a_body_at_the_aspect_limit_is_still_accepted_once_packed() {
         let bar = |thin: f64| {
-            let mut s = solidcraft_engine_app::session();
+            let mut s = tanit_engine_app::session();
             s.execute("solid.box", &json!({"length": 50, "width": thin, "height": thin})).unwrap();
             // Turned 45 degrees about its length, so the packing rounds its thin widths.
             let mut mesh = (*s.world_state().unwrap().bodies[0].mesh()).clone();
@@ -639,7 +639,7 @@ mod tests {
             (Some([0, 128, 255]), Some([200, 30, 40]), Some([200, 30, 40]))
         );
         // A box 25 times larger snapshots to the same shape.
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 1000, "width": 500, "height": 250})).unwrap();
         let big = Shape::of("Big", &s.world_state().unwrap().bodies[0].mesh(), None, &BTreeMap::new()).unwrap();
         let bb = big.mesh.bounds();
@@ -693,7 +693,7 @@ mod tests {
                 .iter()
                 .flat_map(|n| if signed { (n.as_i64().unwrap() as i16).to_le_bytes() } else { (n.as_u64().unwrap() as u16).to_le_bytes() })
                 .collect();
-            older[key] = json!(solidcraft_engine::doc::canvas::base64_encode(&bytes));
+            older[key] = json!(tanit_engine::doc::canvas::base64_encode(&bytes));
         }
         let read = Shape::from_json(&older).unwrap();
         assert_eq!(read.mesh.triangles.len(), shape.mesh.triangles.len());
@@ -752,8 +752,8 @@ mod tests {
 
     #[test]
     fn long_sticks_and_thin_sheets_are_refused_whichever_way_they_lie() {
-        let mut s = solidcraft_engine_app::session();
-        let mesh = |s: &mut solidcraft_engine::Session, params: Value| {
+        let mut s = tanit_engine_app::session();
+        let mesh = |s: &mut tanit_engine::Session, params: Value| {
             s.execute("solid.box", &params).unwrap();
             s.world_state().unwrap().bodies.last().unwrap().mesh()
         };
@@ -776,7 +776,7 @@ mod tests {
     #[test]
     fn a_body_at_the_limit_fits_in_a_settings_profile_with_room_to_spare() {
         // A sphere close to the triangle limit: as many points as a smooth body has.
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.sphere", &json!({"radius": 10})).unwrap();
         let mesh = s.world_state().unwrap().bodies[0].mesh();
         let mut big = (*mesh).clone();

@@ -27,12 +27,10 @@ pub use checks::ImportChecks;
 pub use checks::ImportHeals;
 use p21::{Entity, Exchange, Param};
 pub use pmi::{ReadPmi, step_read_pmi};
+pub use store::{ImportStore, finish_kept_imports, set_import_store, wait_for_kept_imports, with_import_store};
 /// What an import brought in and its warnings, as values: kernel-api's, so a build without
 /// solidcore names them too.
-pub use solidcraft_kernel_api::import::{
-    ImportCheckProgress, ImportCheckStage, ImportCheckWait, ImportIssue, IssueKind, LeftOut, StepMetadata, StepNode,
-};
-pub use store::{ImportStore, finish_kept_imports, set_import_store, wait_for_kept_imports, with_import_store};
+pub use tanit_kernel_api::import::{ImportCheckProgress, ImportCheckStage, ImportCheckWait, ImportIssue, IssueKind, LeftOut, StepMetadata, StepNode};
 
 /// The representation the file's unlisted topology is read as, under an id the reader keeps for
 /// it (it is used only when the file's representations hold nothing to read).
@@ -64,7 +62,7 @@ fn declared_open(ex: &Exchange, item: u64) -> bool {
 /// An import's limits: the deepest assembly nesting followed, the most body instances, and the
 /// most product occurrences and mapped representations visited (kernel-api's, which every reader
 /// of an assembly applies alike, the stub build's too).
-pub use solidcraft_kernel_api::import_records::{MAX_ASSEMBLY_DEPTH, MAX_BODIES, MAX_VISITS};
+pub use tanit_kernel_api::import_records::{MAX_ASSEMBLY_DEPTH, MAX_BODIES, MAX_VISITS};
 /// Most planned solids converted in one go (bounds the geometry held at once).
 const MAX_WINDOW: usize = 64;
 /// Work limit for the extra representation walks used to find template products and
@@ -72,12 +70,12 @@ const MAX_WINDOW: usize = 64;
 const MAX_CLOSURE_WORK: usize = 1 << 16;
 
 /// A body read from a STEP file (kernel-api's, over this adapter's body).
-pub type ImportedBody = solidcraft_kernel_api::import::ImportedBody<Body>;
+pub type ImportedBody = tanit_kernel_api::import::ImportedBody<Body>;
 /// A physical material as a STEP file states it (kernel-api's).
-pub use solidcraft_kernel_api::import::FileMaterial;
+pub use tanit_kernel_api::import::FileMaterial;
 
 /// Most free properties a product keeps, and the longest text and name, matching
-/// `solidcraft_doc::metadata`'s limits (the kernel cannot depend on the design crate).
+/// `tanit_doc::metadata`'s limits (the kernel cannot depend on the design crate).
 const METADATA_MAX_KEYS: usize = 256;
 const METADATA_MAX_TEXT_BYTES: usize = 4096;
 const METADATA_MAX_NAME_BYTES: usize = 128;
@@ -100,7 +98,7 @@ const METADATA_KNOWN: &[&str] = &[
 ];
 
 /// Result of [`step_import`] (kernel-api's, over this adapter's body and its check of the parts).
-pub type StepImport = solidcraft_kernel_api::import::StepImport<Body, ImportChecks>;
+pub type StepImport = tanit_kernel_api::import::StepImport<Body, ImportChecks>;
 
 /// The import once SMLib's check of its parts has ended (waiting for it): what it found is in
 /// `warnings` and `report.issues`, after the read's own, and no check is left running. A token
@@ -118,7 +116,7 @@ fn settled(mut imp: StepImport) -> Result<StepImport> {
 /// What an import made of the file's parts, and its warnings by kind and part (kernel-api's),
 /// with SMLib's check of the parts ([`ImportChecks`]), which may still be running after the
 /// import ([`step_import_shared`]).
-pub type ImportReport = solidcraft_kernel_api::import::ImportReport<ImportChecks>;
+pub type ImportReport = tanit_kernel_api::import::ImportReport<ImportChecks>;
 
 /// A warning kept by [`Reader::note`]: what it is about and how often it came.
 struct Noted {
@@ -1899,7 +1897,7 @@ fn bare_number(n: &str) -> bool {
 }
 
 /// A name that says nothing about its product: empty, a placeholder an exporter gives, or a bare
-/// number (the same rule `solidcraft_io` uses, kept here because the kernel cannot depend on it).
+/// number (the same rule `tanit_io` uses, kept here because the kernel cannot depend on it).
 fn placeholder_name(n: &str) -> bool {
     let n = n.trim();
     let lower = n.to_ascii_lowercase();
@@ -1979,7 +1977,7 @@ fn metadata_name_ok(name: &str) -> bool {
 /// the file does not parse or has no solid the reader can read.
 pub fn step_orientation_errors(text: &str) -> std::result::Result<Vec<String>, String> {
     let ex = p21::parse(text)?;
-    let read = solidcore_step::topology::read_solids_with(&ex, &solidcraft_smlib::pcurves::SmlibImportTrims);
+    let read = solidcore_step::topology::read_solids_with(&ex, &tanit_smlib::pcurves::SmlibImportTrims);
     if read.solids.is_empty() {
         return Err(read.failures.first().map_or_else(|| "the file has no solids".into(), |f| format!("solid #{}: {}", f.item, f.message)));
     }
@@ -2107,7 +2105,7 @@ pub fn step_import_shared_with_workers(text: &str, workers: usize) -> Result<std
 /// rather than the one it was first read from. Clones the import only when the stamp changed
 /// (the bodies share their storage, so the clone is shallow).
 fn with_file_time_stamp(imp: Arc<StepImport>, text: &str) -> Arc<StepImport> {
-    let Some(time_stamp) = solidcraft_geom::step_text::file_name_timestamp(text.as_bytes()) else {
+    let Some(time_stamp) = tanit_geom::step_text::file_name_timestamp(text.as_bytes()) else {
         return imp;
     };
     if imp.time_stamp == time_stamp {
@@ -2130,7 +2128,7 @@ fn with_file_time_stamp(imp: Arc<StepImport>, text: &str) -> Arc<StepImport> {
 /// keys only: the parser always sees the original text. Borrows the input when nothing needs
 /// pinning (a header already pinned, or no header at all).
 fn pinned_text(text: &str) -> std::borrow::Cow<'_, str> {
-    match solidcraft_geom::step_text::normalize_header_timestamps(text.as_bytes()) {
+    match tanit_geom::step_text::normalize_header_timestamps(text.as_bytes()) {
         std::borrow::Cow::Borrowed(_) => std::borrow::Cow::Borrowed(text),
         std::borrow::Cow::Owned(bytes) => match String::from_utf8(bytes) {
             Ok(pinned) => std::borrow::Cow::Owned(pinned),
@@ -2145,7 +2143,7 @@ fn step_import_selection_with_workers(text: &str, workers: usize, body_index: Op
     if let Some(imp) = recent(key, heal) {
         return Ok(with_file_time_stamp(imp, text));
     }
-    let _span = solidcraft_profile::span("import", "step.import");
+    let _span = tanit_profile::span("import", "step.import");
     // The same bytes read under the same settings by this build before, checked: taken as kept
     // ([`store`]), not read again.
     let stored = store::find(pinned.as_ref(), body_index, heal);
@@ -2268,7 +2266,7 @@ pub fn step_import(text: &str) -> Result<StepImport> {
 }
 
 fn step_import_with_workers(text: &str, workers: usize) -> Result<StepImport> {
-    let _span = solidcraft_profile::span("import", "step.import");
+    let _span = tanit_profile::span("import", "step.import");
     let heal = crate::heals_tolerance_defects();
     let stored = store::find(text, None, heal);
     if let Some((store, stored_key)) = &stored
@@ -2283,7 +2281,7 @@ fn step_import_with_workers(text: &str, workers: usize) -> Result<StepImport> {
 /// the bodies as read, for a caller that only meshes them and models on none (an IFC item read
 /// as the exact shape it is). A part SMLib refuses outright still says so.
 pub fn step_import_unchecked(text: &str) -> Result<StepImport> {
-    let _span = solidcraft_profile::span("import", "step.import");
+    let _span = tanit_profile::span("import", "step.import");
     let workers = parallel::workers();
     let mut reading = LiveReading::with_selection_mode(text, workers, workers <= 1, None, None, None)?;
     reading.rd.check_parts = false;
@@ -2414,10 +2412,10 @@ impl LiveReading {
         key: Option<ImportKey>,
         stored: Option<(Arc<dyn ImportStore>, String)>,
     ) -> Result<LiveReading> {
-        let _span = solidcraft_profile::span("import", "step.read_structure");
+        let _span = tanit_profile::span("import", "step.read_structure");
         let watch = crate::watch::current();
         let cancelled = || watch.as_ref().is_some_and(|w| w.cancelled());
-        let parsed = solidcraft_profile::scope("import", "step.parse", || p21::parse(text));
+        let parsed = tanit_profile::scope("import", "step.parse", || p21::parse(text));
         let ex = match parsed {
             Ok(ex) => Arc::new(ex),
             Err(_) if cancelled() => return Err(crate::watch::cancelled_error("STEP import")),
@@ -2425,7 +2423,7 @@ impl LiveReading {
         };
         let mut rd = Reader::new(ex.clone(), workers);
         rd.watch = watch.clone();
-        solidcraft_profile::scope("import", "step.index", || rd.index());
+        tanit_profile::scope("import", "step.index", || rd.index());
         // The figures the file states for its parts are about whole parts: a read of one body
         // occurrence does not check them.
         if body_index.is_none() {
@@ -2536,7 +2534,7 @@ impl LiveReading {
     /// With no worker threads, the steps after the last conversion check the parts in SMLib, one
     /// part a step ([`checks`]); with them, [`Self::finish_shared`] leaves the checks running.
     fn step(&mut self) -> bool {
-        let _span = solidcraft_profile::span("import", "step.convert_batch");
+        let _span = tanit_profile::span("import", "step.convert_batch");
         if self.rd.convert_next(self.single) {
             return true;
         }
@@ -2558,7 +2556,7 @@ impl LiveReading {
     /// done: what the check found is in its warnings, after the read's own.
     fn finish(mut self) -> Result<StepImport> {
         let stored = self.stored.take();
-        let over = solidcraft_smlib::stop::current();
+        let over = tanit_smlib::stop::current();
         let imp = self.finish_checking(over)?;
         if let Some((store, stored_key)) = stored {
             store::keep_when_checked(store, stored_key, &imp);
@@ -2568,26 +2566,26 @@ impl LiveReading {
 
     /// The import, once [`Self::step`] has converted every solid, with SMLib's check of its parts
     /// started (under `over` too, when given): `ImportReport::checks`.
-    fn finish_checking(mut self, over: Option<solidcraft_smlib::stop::Stop>) -> Result<StepImport> {
+    fn finish_checking(mut self, over: Option<tanit_smlib::stop::Stop>) -> Result<StepImport> {
         // Explicit frame-by-frame reads keep their original step size. A desktop caller
         // finishing the whole read can start independent parts across the next window boundary.
         #[cfg(not(target_arch = "wasm32"))]
         if !self.single && self.rd.plan.len() - self.rd.converted > MAX_WINDOW {
-            let parent = solidcraft_smlib::stop::current();
+            let parent = tanit_smlib::stop::current();
             parallel::with_queue(&self.rd.ex.clone(), self.rd.workers, self.rd.converted, |mut queue| {
                 loop {
                     if parent.as_ref().is_some_and(|token| token.is_stopped()) {
                         self.rd.cancelled = true;
                         break;
                     }
-                    if !solidcraft_profile::scope("import", "step.convert_batch", || self.rd.convert_window(false, queue.as_deref_mut())) {
+                    if !tanit_profile::scope("import", "step.convert_batch", || self.rd.convert_window(false, queue.as_deref_mut())) {
                         break;
                     }
                 }
             });
         }
         while self.step() {}
-        let _span = solidcraft_profile::span("import", "step.finish");
+        let _span = tanit_profile::span("import", "step.finish");
         let rd = &mut self.rd;
         // Cancelled: what was read so far is dropped here, not cached.
         if rd.cancelled || rd.watch.as_ref().is_some_and(|w| w.cancelled()) {

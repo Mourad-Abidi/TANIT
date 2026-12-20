@@ -1,16 +1,16 @@
 //! Differential numeric probe of native large original Opus retained boundaries.
 use serde_json::{Value, json};
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_geom::MeshGeom;
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{Session, product_scene};
+use tanit_geom::MeshGeom;
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductMesh, ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
     transmission::Transmission,
 };
-use solidcraft_viewport::surface::OpaqueSurface;
-use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_viewport::surface::OpaqueSurface;
 fn capture(
     host: &ImageHost,
     serial: u64,
@@ -31,8 +31,8 @@ fn capture(
     fs::write(out.join(format!("{key}.exr")), frame.linear_exr().ok_or("no linear EXR")?)?;
     Ok(())
 }
-fn bounds_for(ms: &[ProductMesh]) -> solidcraft_geom::Aabb3 {
-    ms.iter().fold(solidcraft_geom::Aabb3::EMPTY, |b, m| b.union(&m.mesh.bounds()))
+fn bounds_for(ms: &[ProductMesh]) -> tanit_geom::Aabb3 {
+    ms.iter().fold(tanit_geom::Aabb3::EMPTY, |b, m| b.union(&m.mesh.bounds()))
 }
 fn solid_scene(ms: Vec<ProductMesh>) -> ProductScene {
     ProductScene { bounds: bounds_for(&ms), meshes: ms }
@@ -53,14 +53,14 @@ fn material(body: &mut ProductMesh, ior: f64, a: [f64; 3], proxy: bool) -> Resul
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let a: Vec<_> = std::env::args_os().collect();
     if a.len() != 4 {
         return Err("usage: probe recovered-design master-setup output".into());
     }
     let out = Path::new(&a[3]);
     fs::create_dir(out)?;
-    let mut s = Session::new(solidcraft_io::read_design(&fs::read(&a[1])?)?);
+    let mut s = Session::new(tanit_io::read_design(&fs::read(&a[1])?)?);
     let original = s.doc.to_json();
     let inv = s.execute("render.scene", &json!({}))?;
     let mesh = product_scene::extract(&s)?;

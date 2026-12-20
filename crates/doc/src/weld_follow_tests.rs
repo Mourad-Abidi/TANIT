@@ -2,7 +2,7 @@
 //! changed, and evaluated again; the weld saved and read back between.
 
 use serde_json::{Value, json};
-use solidcraft_geom::Vec3Geom;
+use tanit_geom::Vec3Geom;
 
 use super::{WeldStatus, follow_document, follow_picks, follow_weld, size_that_fits};
 use crate::weld::{WeldPick, WeldRecord, WeldSettings};
@@ -16,7 +16,7 @@ use crate::{Model, ModelBody, ModelState};
 const UP: [f64; 3] = [0.0, 0.0, 1.0];
 
 /// The record face of `b` that is a plane square to `n` through `p`.
-fn face_at(b: &solidcraft_kernel::Body, n: [f64; 3], p: [f64; 3]) -> usize {
+fn face_at(b: &tanit_kernel::Body, n: [f64; 3], p: [f64; 3]) -> usize {
     (0..b.face_count())
         .find(|&f| b.face_square_level(f, n.into(), p.into()).unwrap().is_some_and(|l| l.level.abs() < 1e-9))
         .unwrap_or_else(|| panic!("no face square to {n:?} through {p:?}"))
@@ -80,7 +80,7 @@ fn fillet(st: &ModelState, web: f64) -> WeldSettings {
 }
 
 /// The weld followed onto `st`, built: its settings and bodies.
-fn built(s: &WeldSettings, st: &ModelState) -> (WeldSettings, Vec<solidcraft_kernel::Body>) {
+fn built(s: &WeldSettings, st: &ModelState) -> (WeldSettings, Vec<tanit_kernel::Body>) {
     let f = follow_weld(s, &parts(st));
     assert_eq!(f.status, WeldStatus::Built);
     (f.settings, f.built.map(|b| b.bodies).unwrap_or_default())
@@ -456,7 +456,7 @@ fn a_face_or_layer_refused_names_the_height_or_thickness_that_fits() {
     use crate::weld_groove_bent::BentRefusal;
     use crate::weld_groove_revolved::RevolvedRefusal;
     use crate::weld_surfacing::SurfacingRefusal;
-    use solidcraft_kernel::{FillFailure, FillSide};
+    use tanit_kernel::{FillFailure, FillSide};
 
     // a groove's or a fillet's convex face too high to build: the height that builds is `h`'s
     let high = FillFailure::ConvexFaceTooHigh { side: FillSide::Face, height: 9.0 };
@@ -757,7 +757,7 @@ fn a_built_weld_s_beads_are_shown_apart_from_the_bodies() {
     assert!(std::sync::Arc::ptr_eq(&drawn, &model.drawn_state()));
     // the bead is the weld's own body: the builder's, as weld.status builds it
     let (_, built) = built(&weld, &st);
-    let volume = |b: &solidcraft_kernel::Body| b.volume_at(1e-6).unwrap();
+    let volume = |b: &tanit_kernel::Body| b.volume_at(1e-6).unwrap();
     assert!((volume(&bead.body) - volume(&built[0])).abs() < 1e-6 * volume(&built[0]));
     // laid again on the same model and welds: the same beads, nothing built
     model.lay_weld_beads(&doc);
@@ -919,11 +919,11 @@ fn a_spot_s_fit_up_notice_names_a_sheet_it_found_by_its_new_name() {
     use crate::weld_build::WeldNotice;
     use cad_values::Vec3;
     use std::sync::Arc;
-    let sheet = |z: f64, t: f64| solidcraft_kernel::box_solid(Vec3::new(-20.0, -20.0, z), Vec3::new(20.0, 20.0, z + t)).unwrap();
+    let sheet = |z: f64, t: f64| tanit_kernel::box_solid(Vec3::new(-20.0, -20.0, z), Vec3::new(20.0, 20.0, z + t)).unwrap();
     let lower = sheet(0.0, 1.5);
-    let tilted = solidcraft_kernel::transform_matrix(
+    let tilted = tanit_kernel::transform_matrix(
         &sheet(1.5, 1.0),
-        solidcraft_kernel::affine::rotation([0.0, 0.0, 1.5], [0.0, 1.0, 0.0], 5f64.to_radians()).unwrap(),
+        tanit_kernel::affine::rotation([0.0, 0.0, 1.5], [0.0, 1.0, 0.0], 5f64.to_radians()).unwrap(),
     )
     .unwrap();
     let under = face_at(&lower, [0.0, 0.0, -1.0], [0.0; 3]);

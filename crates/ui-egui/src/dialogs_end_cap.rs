@@ -8,7 +8,7 @@ use crate::{
     selection::{PLANAR_FACES, SelInput},
 };
 use serde_json::{Map, Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     Sel,
     doc::{FeatureKind, end_cap::Direction, expr::Kind as ValueKind},
 };
@@ -120,7 +120,7 @@ pub fn commands(app: &SolveApp, c: &EndCap, inputs: &[SelInput], extra: &Map<Str
 pub fn for_feature(app: &SolveApp, kind: &FeatureKind) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
     let FeatureKind::FrameEndCap { ends, thickness, offset, ratio, chamfer, direction } = kind else { return None };
     let (_, mut inputs) = start(app, "frame.end_cap")?;
-    let length = |e: &solidcraft_engine::doc::Expr| shown_expr(e, ValueKind::Length);
+    let length = |e: &tanit_engine::doc::Expr| shown_expr(e, ValueKind::Length);
     let mut c = EndCap {
         thickness: length(thickness),
         direction: usize::from(*direction == Direction::Inward),
@@ -153,16 +153,16 @@ pub fn for_feature(app: &SolveApp, kind: &FeatureKind) -> Option<(Kind, Vec<SelI
 /// there.
 pub(crate) fn face_pick(
     app: &SolveApp,
-    state: &solidcraft_engine::doc::ModelState,
-    world: Option<&solidcraft_engine::doc::ModelState>,
-    plane: &solidcraft_engine::doc::PlaneRef,
+    state: &tanit_engine::doc::ModelState,
+    world: Option<&tanit_engine::doc::ModelState>,
+    plane: &tanit_engine::doc::PlaneRef,
 ) -> Option<Sel> {
-    let anchor = solidcraft_engine::doc::face_anchor::plane_face_anchor(plane)?;
+    let anchor = tanit_engine::doc::face_anchor::plane_face_anchor(plane)?;
     let body = state.body(&anchor.target.body)?;
     let name = app.session.doc.world_body_name(state, &body.name, anchor.component, &anchor.path);
     let indices = app.session.doc.configuration_face_indices(body, &anchor.target).ok()?;
     let world = world?.body(&name)?;
-    let (index, point) = indices.iter().find_map(|&index| Some((index, solidcraft_engine::doc::end_cap::face_inside_point(&world.body, index)?)))?;
+    let (index, point) = indices.iter().find_map(|&index| Some((index, tanit_engine::doc::end_cap::face_inside_point(&world.body, index)?)))?;
     Some(Sel::Face { body: name, index, point })
 }
 

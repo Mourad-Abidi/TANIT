@@ -26,13 +26,13 @@ use crate::step_out::{
 use crate::{KernelError, Result};
 
 /// The PMI a STEP file holds, on the imported bodies, and what of it was not read.
-pub use solidcraft_kernel_api::step_export::ReadPmi;
+pub use tanit_kernel_api::step_export::ReadPmi;
 
 /// The semantic PMI of `text`, the STEP file `bodies` were imported from
 /// ([`crate::step_import`]'s bodies). A file with none reads as an empty [`ReadPmi`]; refused only
 /// when the text does not parse.
 pub fn step_read_pmi(text: &str, bodies: &[ImportedBody]) -> Result<ReadPmi> {
-    let _span = solidcraft_profile::span("kernel", "step_read_pmi");
+    let _span = tanit_profile::span("kernel", "step_read_pmi");
     let ex = p21::parse(text).map_err(|e| KernelError::Invalid(format!("STEP PMI: the file does not read: {e}")))?;
     let (by_id, mut not_read) = read_ids(&ex);
     let found = Found::new(&ex, bodies);

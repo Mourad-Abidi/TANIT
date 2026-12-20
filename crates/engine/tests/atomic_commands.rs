@@ -12,8 +12,8 @@
 //! to main run it, and the nightly `property-tests` job uses more seeds. A long local run:
 //! `ATOMIC_SEEDS=0..100`.
 
-use solidcraft_doc::Document;
-use solidcraft_engine::{Session, fuzz};
+use tanit_doc::Document;
+use tanit_engine::{Session, fuzz};
 
 // Sessions with every command family installed: `crate::session()` and the like.
 include!("support/session.rs");
@@ -27,7 +27,7 @@ fn seeds() -> std::ops::Range<u64> {
 /// The commands a seed's design runs, flattened.
 fn commands(seed: u64) -> Vec<(String, serde_json::Value)> {
     // The fuzzer makes its own sessions: the command families go in first.
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     fuzz::run(seed, 8).steps.into_iter().flat_map(|s| s.commands).collect()
 }
 
@@ -103,5 +103,5 @@ fn same_commands_same_design() {
 }
 
 fn volume(s: &Session) -> f64 {
-    s.model.state().bodies.iter().filter_map(|b| solidcraft_kernel::measure(&b.body).ok()).map(|m| m.volume).sum()
+    s.model.state().bodies.iter().filter_map(|b| tanit_kernel::measure(&b.body).ok()).map(|m| m.volume).sum()
 }

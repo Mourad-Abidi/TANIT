@@ -8,17 +8,17 @@
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
-use solidcraft_kernel_api::import::{ImportCheckProgress, ImportCheckRun, ImportCheckWait, ImportIssue};
-use solidcraft_kernel_api::import_records::{ImportRecords, RecordsDigest, SharedRecords};
+use tanit_kernel_api::import::{ImportCheckProgress, ImportCheckRun, ImportCheckWait, ImportIssue};
+use tanit_kernel_api::import_records::{ImportRecords, RecordsDigest, SharedRecords};
 
 use crate::{Body, KernelError, Result, StepImport};
 
 use super::NO_KERNEL;
 
 /// The bodies of an import whose parts were healed, over the stub's body.
-pub type ImportHeals = solidcraft_kernel_api::import::ImportHeals<Body>;
+pub type ImportHeals = tanit_kernel_api::import::ImportHeals<Body>;
 /// One body of an import replaced by its part healed, over the stub's body.
-pub type HealedBody = solidcraft_kernel_api::import::HealedBody<Body>;
+pub type HealedBody = tanit_kernel_api::import::HealedBody<Body>;
 
 /// What a run found once it ended.
 #[derive(Clone)]
@@ -240,7 +240,7 @@ pub fn step_import_shared_with_workers(text: &str, workers: usize) -> Result<Arc
 }
 
 /// One body packaged directly as an import record, over the stub's body.
-pub type NativeRecordBody<'a> = solidcraft_kernel_api::import_records::NativeRecordBody<'a, Body>;
+pub type NativeRecordBody<'a> = tanit_kernel_api::import_records::NativeRecordBody<'a, Body>;
 
 /// The records' digest: refused. A kernel computes it from the records' serialised form.
 ///
@@ -342,18 +342,18 @@ pub fn set_iges_max_bytes(bytes: usize) {}
 ///
 /// # Errors
 /// Never, in the stub build.
-pub fn step_check_memory(len: usize) -> std::result::Result<(), solidcraft_kernel_api::record::step::p21::Error> {
+pub fn step_check_memory(len: usize) -> std::result::Result<(), tanit_kernel_api::record::step::p21::Error> {
     Ok(())
 }
 
 /// Keep this process's converted imports in `store`: the stub converts none, so none are kept or
 /// found.
-pub fn set_import_store(store: Option<Arc<dyn solidcraft_kernel_api::import::ImportStore>>) {}
+pub fn set_import_store(store: Option<Arc<dyn tanit_kernel_api::import::ImportStore>>) {}
 
 /// Run `f` with `store` as this thread's import store: the stub converts no import, so `f` runs
 /// as it would without one.
 #[doc(hidden)]
-pub fn with_import_store<R>(store: Arc<dyn solidcraft_kernel_api::import::ImportStore>, f: impl FnOnce() -> R) -> R {
+pub fn with_import_store<R>(store: Arc<dyn tanit_kernel_api::import::ImportStore>, f: impl FnOnce() -> R) -> R {
     f()
 }
 
@@ -367,7 +367,7 @@ pub fn finish_kept_imports() {}
 ///
 /// # Errors
 /// Always, in the stub build: it reads no STEP.
-pub fn step_read_pmi(text: &str, bodies: &[crate::ImportedBody]) -> Result<solidcraft_kernel_api::step_export::ReadPmi> {
+pub fn step_read_pmi(text: &str, bodies: &[crate::ImportedBody]) -> Result<tanit_kernel_api::step_export::ReadPmi> {
     Err(KernelError::Failed(format!("STEP PMI: {NO_KERNEL}")))
 }
 

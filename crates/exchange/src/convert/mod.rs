@@ -6,9 +6,9 @@ mod features;
 pub(crate) use body::body;
 pub(crate) use features::features;
 
-use solidcraft_doc::Document;
-use solidcraft_doc::expr::{Kind, unit_info};
-use solidcraft_doc::physical_material::{self as pm, PropertyData, ValidatedCard};
+use tanit_doc::Document;
+use tanit_doc::expr::{Kind, unit_info};
+use tanit_doc::physical_material::{self as pm, PropertyData, ValidatedCard};
 
 use crate::schema::{
     Conditions, Elasticity, Grams, Material, MaterialAxes, MaterialName, MaterialProperty, Mm, Mm2, Mm3, Parameter, ParameterName, ParameterSource,
@@ -40,7 +40,7 @@ pub(crate) fn parameters(doc: &Document) -> Vec<Parameter> {
         .map(|r| {
             let value = if let Some(text) = r.text {
                 ParameterValue::Text(text)
-            } else if solidcraft_doc::text_params::is_text_unit(&r.unit) {
+            } else if tanit_doc::text_params::is_text_unit(&r.unit) {
                 ParameterValue::Text(r.expression.clone())
             } else {
                 // The table's value is in its kind's canonical unit (mm, grams, mm³, mm²) whatever

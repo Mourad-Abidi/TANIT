@@ -2,14 +2,14 @@
 //! Native geometry, no brand assets. The telemetry is a separate deterministic
 //! kinematic/ballistic benchmark, not a production vehicle dynamics solver.
 use serde_json::{Value, json};
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{ProductMesh, ProductScene, job::JobOptions};
-use solidcraft_viewport::{
+use std::{error::Error, f64::consts::TAU, sync::Arc};
+use tanit_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
+use tanit_kernel_api::Vec3;
+use tanit_render::{ProductMesh, ProductScene, job::JobOptions};
+use tanit_viewport::{
     Camera,
     surface::{OpaqueSurface, srgb8_to_linear},
 };
-use std::{error::Error, f64::consts::TAU, sync::Arc};
 pub type R<T> = Result<T, Box<dyn Error>>;
 pub type Stage = (ProductScene, Camera, JobOptions);
 

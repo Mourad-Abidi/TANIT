@@ -9,7 +9,7 @@ use std::f64::consts::PI;
 
 use cad_geom::vector::{EFF_ZERO_SQ, angle_between};
 use cad_values::Vec3;
-use solidcraft_math::Vec3Geom;
+use tanit_math::Vec3Geom;
 
 /// A cable's maximum change of direction at an intermediate anchor, and the size of a bend
 /// there if a radius was given.
@@ -505,7 +505,7 @@ pub fn tube(route: &[Vec3], radius: f64, sides: usize) -> Result<(Vec<Vec3>, Vec
 #[cfg(test)]
 mod tests {
     use super::{PI, RoundedOutcome, Unresolved, Unrounded, Vec3, centreline, measure, rounded, tube};
-    use solidcraft_math::Vec3Geom;
+    use tanit_math::Vec3Geom;
 
     #[test]
     fn equal_poses_keep_the_extrema_and_slack_tie_order() {
@@ -745,7 +745,7 @@ mod tests {
     /// polyline's length is the rounded route's, 10 + 5π/2, within the chords' error.
     #[test]
     fn the_centreline_draws_the_arc_where_the_route_fits() {
-        use solidcraft_math::Vec3Geom;
+        use tanit_math::Vec3Geom;
         let pose = [Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 0.0)];
         let line = centreline(&pose, &[(1, 5.0)], 16).unwrap();
         assert_eq!(line.first(), Some(&Vec3::ZERO));

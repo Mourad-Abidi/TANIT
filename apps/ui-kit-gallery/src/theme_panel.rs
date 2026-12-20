@@ -2,13 +2,13 @@
 //! files), edit its main tokens live, reset them, and copy the result as a `solidcraft-theme/1`
 //! theme file, the format TANIT imports (Preferences › Appearance › Import theme file).
 //!
-//! The edited tokens reach every example through `solidcraft_theme::scoped_tokens` (the gallery's
+//! The edited tokens reach every example through `tanit_theme::scoped_tokens` (the gallery's
 //! frame), the same override the kit's own tests draw other palettes with.
 
 use egui::{Color32, Ui};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit as ui_kit;
-use solidcraft_ui_kit::theme_files::{self, Base};
+use tanit_theme::Tokens;
+use tanit_ui_kit as ui_kit;
+use tanit_ui_kit::theme_files::{self, Base};
 
 /// A theme the panel offers: its name, base and resolved tokens and icon palette.
 pub struct Theme {
@@ -94,7 +94,7 @@ impl ThemeEditor {
             ui_kit::icons::set_theme_palette(icons.map(|p| (self.dark, p)));
             ui_kit::icons::clear_texture_cache(ctx);
         }
-        solidcraft_theme::apply(ctx);
+        tanit_theme::apply(ctx);
         self.applied = Some(now);
     }
 

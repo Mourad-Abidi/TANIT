@@ -2,12 +2,10 @@
 //! Exact curve witnesses and certified hull bounds share the selection work budget.
 
 use crate::selection::BoxSel;
-use solidcraft_engine::geom::bspline::HPoint;
-use solidcraft_kernel::api::Vec3;
+use tanit_engine::geom::bspline::HPoint;
+use tanit_kernel::api::Vec3;
 
-use solidcraft_kernel::services::forms_view_queries::native_face::{
-    self as exact, RegionBoundary, contains, segment_touches_box, visibility_outside,
-};
+use tanit_kernel::services::forms_view_queries::native_face::{self as exact, RegionBoundary, contains, segment_touches_box, visibility_outside};
 impl RegionBoundary for BoxSel {
     fn crossing(&self) -> bool {
         self.crossing
@@ -28,7 +26,7 @@ const UNCERTAIN_SIZE: f64 = 0.25;
 /// the adapter can clip its exact parameter interval.
 pub(super) fn project_controls(
     proj: &crate::viewport::Proj,
-    controls: &[solidcraft_engine::geom::bspline::HPoint],
+    controls: &[tanit_engine::geom::bspline::HPoint],
 ) -> Result<Option<Vec<[f64; 3]>>, &'static str> {
     exact::project_hull(&super::super::curves::projection(proj), controls.iter().map(|p| [p.x, p.y, p.z, p.w]))
 }
@@ -141,14 +139,14 @@ fn split(controls: &[[f64; 3]]) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
 pub(super) fn curve_has_visible<V, O>(
     proj: &crate::viewport::Proj,
     region: &BoxSel,
-    world: &[solidcraft_engine::geom::bspline::HPoint],
+    world: &[tanit_engine::geom::bspline::HPoint],
     remaining: &mut usize,
     visible: &mut V,
     occluded_hull: &mut O,
 ) -> Result<bool, String>
 where
     V: FnMut(Vec3, &mut usize) -> Result<bool, String>,
-    O: FnMut(&[solidcraft_engine::geom::bspline::HPoint], &mut usize) -> Result<bool, String>,
+    O: FnMut(&[tanit_engine::geom::bspline::HPoint], &mut usize) -> Result<bool, String>,
 {
     curves_have_visible(proj, region, std::iter::once(world), remaining, visible, occluded_hull)
 }
@@ -159,14 +157,14 @@ where
 pub(super) fn curves_have_visible<'a, V, O>(
     proj: &crate::viewport::Proj,
     region: &BoxSel,
-    curves: impl IntoIterator<Item = &'a [solidcraft_engine::geom::bspline::HPoint]>,
+    curves: impl IntoIterator<Item = &'a [tanit_engine::geom::bspline::HPoint]>,
     remaining: &mut usize,
     visible: &mut V,
     occluded_hull: &mut O,
 ) -> Result<bool, String>
 where
     V: FnMut(Vec3, &mut usize) -> Result<bool, String>,
-    O: FnMut(&[solidcraft_engine::geom::bspline::HPoint], &mut usize) -> Result<bool, String>,
+    O: FnMut(&[tanit_engine::geom::bspline::HPoint], &mut usize) -> Result<bool, String>,
 {
     const MAX_FRONTIER_CONTROLS: usize = 4096;
     validate_visibility_region(region, remaining)?;
@@ -273,14 +271,14 @@ fn control_bits(p: &HPoint) -> [u64; 4] {
 }
 #[derive(Default)]
 struct VisibilityCursor {
-    stack: std::collections::VecDeque<(Vec<solidcraft_engine::geom::bspline::HPoint>, usize)>,
+    stack: std::collections::VecDeque<(Vec<tanit_engine::geom::bspline::HPoint>, usize)>,
     turn: usize,
 }
 
 enum VisibilityNode {
     Visible,
     Hidden,
-    Split([Vec<solidcraft_engine::geom::bspline::HPoint>; 2]),
+    Split([Vec<tanit_engine::geom::bspline::HPoint>; 2]),
 }
 
 pub(super) fn validate_visibility_region(region: &BoxSel, remaining: &mut usize) -> Result<(), String> {
@@ -298,8 +296,8 @@ fn visibility_spend(remaining: &mut usize, work: usize) -> Result<(), String> {
     Ok(())
 }
 fn split_world(
-    controls: &[solidcraft_engine::geom::bspline::HPoint],
-) -> (Vec<solidcraft_engine::geom::bspline::HPoint>, Vec<solidcraft_engine::geom::bspline::HPoint>) {
+    controls: &[tanit_engine::geom::bspline::HPoint],
+) -> (Vec<tanit_engine::geom::bspline::HPoint>, Vec<tanit_engine::geom::bspline::HPoint>) {
     let mut row = controls.to_vec();
     let (mut left, mut right) = (Vec::with_capacity(row.len()), Vec::with_capacity(row.len()));
     while let (Some(a), Some(b)) = (row.first().copied(), row.last().copied()) {
@@ -313,7 +311,7 @@ fn split_world(
 fn visible_curve_node<V, O>(
     proj: &crate::viewport::Proj,
     region: &BoxSel,
-    world: &[solidcraft_engine::geom::bspline::HPoint],
+    world: &[tanit_engine::geom::bspline::HPoint],
     remaining: &mut usize,
     visible: &mut V,
     occluded_hull: &mut O,
@@ -321,7 +319,7 @@ fn visible_curve_node<V, O>(
 ) -> Result<VisibilityNode, String>
 where
     V: FnMut(Vec3, &mut usize) -> Result<bool, String>,
-    O: FnMut(&[solidcraft_engine::geom::bspline::HPoint], &mut usize) -> Result<bool, String>,
+    O: FnMut(&[tanit_engine::geom::bspline::HPoint], &mut usize) -> Result<bool, String>,
 {
     // Both child endpoints were checked by the parent before it split. They
     // are copied unchanged by de Casteljau, including the shared midpoint.
@@ -379,7 +377,7 @@ mod tests {
     use super::*;
 
     fn visibility_projection() -> crate::viewport::Proj {
-        use solidcraft_viewport::{Camera, Mat4};
+        use tanit_viewport::{Camera, Mat4};
         crate::viewport::Proj {
             cam: Camera::default(),
             vp: Mat4([[0.02, 0.0, 0.0, 0.0], [0.0, -0.02, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [-1.0, 1.0, 0.0, 1.0]]),
@@ -389,7 +387,7 @@ mod tests {
     }
     #[test]
     fn visibility_queries_search_beyond_hidden_endpoints_and_midpoint_for_both_drag_directions() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let world =
             [HPoint::weighted(Vec3::ZERO, 1.0), HPoint::weighted(Vec3::new(10.0, 20.0, 0.0), 1.0), HPoint::weighted(Vec3::new(20.0, 0.0, 0.0), 1.0)];
         for region in [
@@ -410,7 +408,7 @@ mod tests {
     }
     #[test]
     fn fair_visibility_finds_right_quarter_and_later_piece_before_uncertain_left_branches() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let world = [HPoint::weighted(Vec3::new(0.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(20.0, 5.0, 0.0), 1.0)];
         let region = rect(false, [-1.0, -1.0], [41.0, 21.0]);
         let mut quarter = |point: Vec3, budget: &mut usize| {
@@ -455,7 +453,7 @@ mod tests {
     }
     #[test]
     fn bounded_sibling_stacks_complete_deep_hidden_coverage_without_a_breadth_frontier() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let first = [0.0, 8.0, 16.0, 24.0].map(|x| HPoint::weighted(Vec3::new(x, 5.0, 0.0), 1.0));
         let second = [32.0, 40.0, 48.0, 56.0].map(|x| HPoint::weighted(Vec3::new(x, 5.0, 0.0), 1.0));
         let mut witnesses = std::collections::BTreeSet::new();
@@ -492,7 +490,7 @@ mod tests {
     }
     #[test]
     fn a_saturated_earlier_frontier_does_not_hide_a_later_root_witness_or_become_negative() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let first = [HPoint::weighted(Vec3::new(0.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(1.0, 5.0, 0.0), 1.0)];
         let later = [HPoint::weighted(Vec3::new(30.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(31.0, 5.0, 0.0), 1.0)];
         let region = rect(true, [-1.0, -1.0], [41.0, 11.0]);
@@ -554,7 +552,7 @@ mod tests {
 
     #[test]
     fn fair_visibility_preserves_callback_errors_and_shared_budget_even_after_other_pieces_are_certified_hidden() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let first = [HPoint::weighted(Vec3::new(0.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(1.0, 5.0, 0.0), 1.0)];
         let second = [HPoint::weighted(Vec3::new(2.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(3.0, 5.0, 0.0), 1.0)];
         let region = rect(true, [-1.0, -1.0], [4.0, 10.0]);
@@ -580,7 +578,7 @@ mod tests {
 
     #[test]
     fn hidden_samples_need_a_whole_hull_certificate_or_an_explicit_error() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let world = [HPoint::weighted(Vec3::new(2.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(18.0, 5.0, 0.0), 1.0)];
         let mut hidden = |_: Vec3, _: &mut usize| Ok(false);
         let mut uncertain = |_: &[HPoint], _: &mut usize| Ok(false);
@@ -591,7 +589,7 @@ mod tests {
     }
     #[test]
     fn visibility_never_uses_a_visible_point_outside_the_region_or_a_lasso_notch() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let world = [HPoint::weighted(Vec3::new(0.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(20.0, 5.0, 0.0), 1.0)];
         let mut visible = |p: Vec3, _: &mut usize| Ok(p.x >= 10.0);
         let mut uncertain = |_: &[HPoint], _: &mut usize| Ok(false);
@@ -615,7 +613,7 @@ mod tests {
     }
     #[test]
     fn subpixel_curve_visibility_still_requires_a_witness_or_full_occlusion_certificate() {
-        use solidcraft_engine::geom::bspline::HPoint;
+        use tanit_engine::geom::bspline::HPoint;
         let world = [HPoint::weighted(Vec3::new(0.0, 5.0, 0.0), 1.0), HPoint::weighted(Vec3::new(0.1, 5.0, 0.0), 1.0)];
         let mut visible = |point: Vec3, _: &mut usize| Ok(point.x == 0.025);
         let mut unknown = |_: &[HPoint], _: &mut usize| Ok(false);
@@ -626,7 +624,7 @@ mod tests {
     }
     #[test]
     fn rational_visibility_witnesses_keep_world_weights_and_share_work_failures() {
-        use solidcraft_engine::geom::{bspline::HPoint, prelude::*};
+        use tanit_engine::geom::{bspline::HPoint, prelude::*};
         let world =
             [HPoint::weighted(Vec3::ZERO, 1.0), HPoint::weighted(Vec3::new(10.0, 20.0, 0.0), 2.0), HPoint::weighted(Vec3::new(20.0, 0.0, 0.0), 1.0)];
         let mut visible = |point: Vec3, _: &mut usize| {
@@ -696,8 +694,8 @@ mod tests {
     }
     #[test]
     fn homogeneous_projection_preserves_world_weights_and_rejects_near_plane_mixes() {
-        use solidcraft_engine::geom::bspline::HPoint;
-        use solidcraft_viewport::{Camera, Mat4};
+        use tanit_engine::geom::bspline::HPoint;
+        use tanit_viewport::{Camera, Mat4};
         let mut proj = crate::viewport::Proj {
             cam: Camera::default(),
             vp: Mat4::IDENTITY,

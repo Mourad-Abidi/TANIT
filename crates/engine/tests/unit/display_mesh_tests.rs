@@ -2,14 +2,14 @@
 //! reads the same mesh (bounds, picks, inside tests) answers as before.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, TAU};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::Mesh;
-use solidcraft_kernel::{DISPLAY_ANGLE, FaceSurface, face_surface};
+use tanit_derive::json;
+use tanit_geom::Mesh;
+use tanit_kernel::{DISPLAY_ANGLE, FaceSurface, face_surface};
 
 use crate::Session;
 
@@ -117,11 +117,11 @@ fn what_reads_the_display_mesh_of_a_large_sheet_answers_as_before() {
     let st = s.world_state().unwrap();
     let b = &st.bodies[0];
     let m = b.mesh();
-    let coarse = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord((b.body.size() * 1e-3).max(1e-3))).unwrap();
+    let coarse = b.body.mesh(&tanit_kernel::MeshTolerance::chord((b.body.size() * 1e-3).max(1e-3))).unwrap();
     // Bounds: the sheet's box is set by flat faces, so the rounder bends move nothing.
     let (now, before) = (m.bounds(), coarse.bounds());
     assert!(now.min.dist(before.min) < 1e-9 && now.max.dist(before.max) < 1e-9, "{now:?} {before:?}");
-    let exact = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+    let exact = tanit_kernel::measure(&b.body).unwrap().bbox;
     assert!(now.min.dist(exact.min) < 1e-6 && now.max.dist(exact.max) < 1e-6, "{now:?} {exact:?}");
     // The cost: the sheet takes 2212 triangles against the chord mesh's 92 when measured, a factor of
     // 24; what grows is the number of round faces and the facets across each, not the size of the body.
@@ -149,11 +149,11 @@ fn what_reads_the_display_mesh_of_a_large_sheet_answers_as_before() {
         // The middle of the face's corners, pushed out onto the cylinder.
         let along = origin + axis * (middle - origin).dot(axis);
         let p = along + (middle - along).normalized().unwrap() * radius;
-        assert_eq!(solidcraft_doc::appearance::face_index_at(b, p), Some(face), "radius {radius} at {p:?}");
+        assert_eq!(tanit_doc::appearance::face_index_at(b, p), Some(face), "radius {radius} at {p:?}");
         round += 1;
     }
     assert_eq!(round, 12);
-    let top = solidcraft_doc::appearance::face_index_at(b, Vec3::new(1500.0, 500.0, 2.0)).unwrap();
+    let top = tanit_doc::appearance::face_index_at(b, Vec3::new(1500.0, 500.0, 2.0)).unwrap();
     assert!(matches!(face_surface(&b.body, top), Some(FaceSurface::Plane { normal, .. }) if normal.dist(Vec3::Z) < 1e-9));
     // Inside and outside: in the sheet, in a flange's wall, in a hole and above the sheet.
     assert!(m.contains(Vec3::new(1500.0, 500.0, 1.0)) && m.contains(Vec3::new(1500.0, now.min.y + 1.0, now.max.z - 10.0)));
@@ -177,7 +177,7 @@ fn a_torus_exports_a_closed_oriented_mesh_at_both_seams() {
     let mut edges = BTreeMap::<([u32; 3], [u32; 3]), (usize, i32)>::new();
     // Use the existing analytic surface and mesh measurement APIs on the raw STL
     // coordinates. Do not import through mesh_body: it can repair the winding.
-    let surface = FaceSurface::Torus { center: Vec3::new(100.0, -40.0, 30.0), axis: solidcraft_geom::UnitVec3::Z, major: 20.0, minor: 2.0 };
+    let surface = FaceSurface::Torus { center: Vec3::new(100.0, -40.0, 30.0), axis: tanit_geom::UnitVec3::Z, major: 20.0, minor: 2.0 };
     let mut mesh = Mesh::default();
     let mut facet = Mesh { positions: vec![Vec3::ZERO; 3], triangles: vec![[0, 1, 2]], ..Mesh::default() };
     for tri in bytes[84..].as_chunks::<50>().0 {
@@ -192,7 +192,7 @@ fn a_torus_exports_a_closed_oriented_mesh_at_both_seams() {
             let p = Vec3::new(xyz[0] as f64, xyz[1] as f64, xyz[2] as f64);
             points[i] = p;
             let nearest = surface.nearest(p).expect("nearest torus point");
-            assert!(solidcraft_kernel::points::points_meet(p.into(), nearest.into(), 1e-5).unwrap(), "{p:?}");
+            assert!(tanit_kernel::points::points_meet(p.into(), nearest.into(), 1e-5).unwrap(), "{p:?}");
         }
         facet.positions.copy_from_slice(&points);
         assert!(facet.measure().area > 0.0, "{points:?}");
@@ -219,9 +219,9 @@ fn a_torus_exports_a_closed_oriented_mesh_at_both_seams() {
 fn a_small_round_on_a_large_part_is_not_reported_as_a_chord() {
     // #25524: the R 1 quarter circles of a 190 mm box came out as one straight segment.
     let mut s = crate::session();
-    s.execute("solid.box", &solidcraft_derive::json!({"length": 190, "width": 100, "height": 20})).expect("box");
-    s.execute("solid.fillet", &solidcraft_derive::json!({"edges": [[190, 100, 10]], "radius": 1})).expect("fillet");
-    let edges = s.execute("model.edges", &solidcraft_derive::json!({"body": "Body1"})).expect("edges");
+    s.execute("solid.box", &tanit_derive::json!({"length": 190, "width": 100, "height": 20})).expect("box");
+    s.execute("solid.fillet", &tanit_derive::json!({"edges": [[190, 100, 10]], "radius": 1})).expect("fillet");
+    let edges = s.execute("model.edges", &tanit_derive::json!({"body": "Body1"})).expect("edges");
     let arcs: Vec<f64> = edges["edges"].as_array().into_iter().flatten().filter_map(|e| e["length"].as_f64()).filter(|l| *l < 2.0).collect();
     assert_eq!(arcs.len(), 2, "{edges}");
     for length in arcs {
@@ -234,7 +234,7 @@ fn short_arc_edges_report_exact_arc_length_and_midpoint() {
     // #25739: short circular-arc edges on a larger body (both ~36.4° clipped-corner fillets and
     // sub-DISPLAY_ANGLE 10° arcs) must report exact arc length r*theta and midpoint r*(1-cos(theta/2))
     // off the chord, never the chord or a coarse display polyline.
-    use solidcraft_derive::json;
+    use tanit_derive::json;
 
     let pt = |v: &serde_json::Value| Vec3::new(v[0].as_f64().unwrap(), v[1].as_f64().unwrap(), v[2].as_f64().unwrap());
 

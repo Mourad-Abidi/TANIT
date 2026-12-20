@@ -4,7 +4,7 @@
 use std::sync::mpsc::Sender;
 
 use js_sys::{Array, Uint8Array};
-use solidcraft_engine::easyprint::{IMPORT_URL, parse_import_response};
+use tanit_engine::easyprint::{IMPORT_URL, parse_import_response};
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 

@@ -1,14 +1,14 @@
 //! Synthetic precision witness for an opaque triangle that loses area only
 //! under the original Float32 edge rebase. No Opus geometry is embedded.
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom};
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, sync::Arc, time::Duration};
+use tanit_geom::{Aabb3, Mesh, MeshGeom};
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductMesh, ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
 };
-use solidcraft_viewport::Camera;
-use std::{error::Error, sync::Arc, time::Duration};
+use tanit_viewport::Camera;
 
 fn mesh(name: &str, vertices: Vec<Vec3>, t: Vec<[u32; 3]>, color: [u8; 3]) -> ProductMesh {
     let m = Mesh { normals: vec![Vec3::Z; vertices.len()], tri_face: vec![0; t.len()], positions: vertices, triangles: t, ..Default::default() };

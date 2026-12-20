@@ -2,9 +2,9 @@
 
 use crate::entry_rise as k;
 use cad_values::Vec3;
-use solidcraft_geom::PlaneGeom;
+use tanit_geom::PlaneGeom;
 
-use solidcraft_kernel::{Body, FaceLabel, FaceSurface, PointClass, probe};
+use tanit_kernel::{Body, FaceLabel, FaceSurface, PointClass, probe};
 
 fn arr(v: Vec3) -> [f64; 3] {
     [v.x, v.y, v.z]
@@ -138,7 +138,7 @@ fn curved_entry_rise(
     bb: Option<([f64; 3], [f64; 3])>,
     tol: f64,
 ) -> f64 {
-    if let Some(surf) = solidcraft_kernel::face_surface(body, face) {
+    if let Some(surf) = tanit_kernel::face_surface(body, face) {
         return analytic_entry_rise(body, face, analytic(&surf), position, foot, normal, reach, bb, tol);
     }
     let Some(face_n) = entry_face_outward_normal(body, face, foot, None) else {
@@ -203,7 +203,7 @@ pub fn body_entry_rise(body: &Body, position: Vec3, normal: Vec3, reach: f64, to
         }
         #[cfg(test)]
         FACES_LOOKED_AT.with(|c| c.set(c.get() + 1));
-        match solidcraft_kernel::face_label(body, face) {
+        match tanit_kernel::face_label(body, face) {
             FaceLabel::Plane => {
                 let Some(fp) = body.planar_face(face) else { continue };
                 let Some(rise) = k::planar_if_on_plane(arr(fp.origin), arr(fp.normal()), arr(position), arr(normal), reach, tol) else {
@@ -235,7 +235,7 @@ pub fn body_entry_rise(body: &Body, position: Vec3, normal: Vec3, reach: f64, to
                 }
             }
             FaceLabel::Other => {
-                if let Some(surf) = solidcraft_kernel::face_surface(body, face) {
+                if let Some(surf) = tanit_kernel::face_surface(body, face) {
                     if let FaceSurface::Plane { normal: fn_n, point } = surf {
                         let Some(rise) = k::planar_if_on_plane(arr(point), arr(fn_n.vec()), arr(position), arr(normal), reach, tol) else {
                             continue;

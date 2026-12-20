@@ -5,7 +5,7 @@
 #   docker compose pull && docker compose up -d     update to the latest release
 #   docker compose up -d --build     build the image from this checkout instead
 #
-# SOLIDCRAFT_PORT picks the host port (default 8080). Saving designs needs HTTPS or localhost:
+# TANIT_PORT picks the host port (default 8080). Saving designs needs HTTPS or localhost:
 # on a server, put a TLS reverse proxy (Caddy, Traefik, nginx) in front of it.
 name: tanit
 services:
@@ -15,7 +15,7 @@ services:
       context: ../..
       dockerfile: packaging/docker/Dockerfile
     ports:
-      - "${SOLIDCRAFT_PORT:-8080}:8080"
+      - "${TANIT_PORT:-${SOLIDCRAFT_PORT:-8080}}:8080"
     restart: unless-stopped
     read_only: true
     tmpfs:

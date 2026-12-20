@@ -4,7 +4,7 @@
 use cad_values::Vec2;
 use egui::{Pos2, Stroke};
 use serde_json::{Value, json};
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::tool_modifiers::{Audit, Binding, Match, ModAction, ModifierCombo, Scope, ToolModifiers, Trigger};
@@ -287,7 +287,7 @@ fn xy(p: &(Vec2, Option<String>)) -> Value {
 /// passes every stored click through `standing` first, which turns it into the place clicked.
 fn held(app: &SolveApp, p: &(Vec2, Option<String>)) -> Value {
     match &p.1 {
-        Some(id) if solidcraft_engine::cmd::SNAP_PREFIXES.iter().any(|k| id.starts_with(k)) && snap_stands(app, id, p.0) == Some(true) => json!(id),
+        Some(id) if tanit_engine::cmd::SNAP_PREFIXES.iter().any(|k| id.starts_with(k)) && snap_stands(app, id, p.0) == Some(true) => json!(id),
         _ => xy(p),
     }
 }
@@ -338,7 +338,7 @@ fn midpoint_of(app: &SolveApp, proj: &Proj, hits: &[Hit], pos: Pos2, radius: f32
             return None;
         }
         let l = ss.sketch.curve_index(id)?;
-        let solidcraft_engine::sketch::Shape::Line { a, b } = ss.sketch.shape(l)? else { return None };
+        let tanit_engine::sketch::Shape::Line { a, b } = ss.sketch.shape(l)? else { return None };
         let mid = (a + b) * 0.5;
         let screen = proj.to_screen(ss.plane.to_world(mid))?;
         (screen.distance(pos) <= radius).then_some((mid, id.clone()))
@@ -362,10 +362,10 @@ fn squared(t: &Tool, p: (Vec2, Option<String>)) -> (Vec2, Option<String>) {
     let point = [p.0.x, p.0.y];
     let corner = match (t.cmd, t.pts.as_slice()) {
         ("sketch.rectangle.two_point" | "sketch.rectangle.center" | "sketch.rectangle.rounded", [first]) => {
-            solidcraft_engine::kernel::affine::rectangle_corner([first.0.x, first.0.y], point, t.cmd == "sketch.rectangle.center", true, None, None)
+            tanit_engine::kernel::affine::rectangle_corner([first.0.x, first.0.y], point, t.cmd == "sketch.rectangle.center", true, None, None)
         }
         ("sketch.rectangle.three_point", [a, b]) => {
-            solidcraft_engine::kernel::affine::rectangle_three_point([a.0.x, a.0.y], [b.0.x, b.0.y], point, true).map(|corners| corners[2])
+            tanit_engine::kernel::affine::rectangle_three_point([a.0.x, a.0.y], [b.0.x, b.0.y], point, true).map(|corners| corners[2])
         }
         _ => None,
     };
@@ -394,7 +394,7 @@ pub(crate) fn constraint_cursor_icon(app: &SolveApp, tool: &Tool, proj: &Proj, p
     if tool.kind == Kind::HorizontalVertical && axis_of_tool(tool.cmd).is_none() {
         return Some(horizontal_vertical_cursor_icon(app, tool, proj, pos, shift));
     }
-    solidcraft_engine::find_command(tool.cmd).map(|spec| spec.icon).filter(|icon| !icon.is_empty())
+    tanit_engine::find_command(tool.cmd).map(|spec| spec.icon).filter(|icon| !icon.is_empty())
 }
 
 fn horizontal_vertical_cursor_icon(app: &SolveApp, tool: &Tool, proj: &Proj, pos: Pos2, shift: bool) -> &'static str {
@@ -426,7 +426,7 @@ fn horizontal_vertical_cursor_icon(app: &SolveApp, tool: &Tool, proj: &Proj, pos
         if let (Some(first_pos), Some((hover_ref, hover_pos))) = (first_pos, hovered_point)
             && &hover_ref != first
         {
-            return axis_icon(solidcraft_engine::sketch::axis_mode_between(first_pos, hover_pos));
+            return axis_icon(tanit_engine::sketch::axis_mode_between(first_pos, hover_pos));
         }
         if !shift
             && let Some(Hit::SketchCurve { id, straight: true, .. }) = hit
@@ -435,7 +435,7 @@ fn horizontal_vertical_cursor_icon(app: &SolveApp, tool: &Tool, proj: &Proj, pos
             return axis_icon(mode);
         }
         if !shift && let Some((_, _, a, b)) = crate::viewport::preview_handle_line_at(app, Some(tool), proj, pos) {
-            return axis_icon(solidcraft_engine::sketch::axis_mode_between(a, b));
+            return axis_icon(tanit_engine::sketch::axis_mode_between(a, b));
         }
     } else if !shift && midpoint.is_none() {
         if let Some(Hit::SketchCurve { id, straight: true, .. }) = hit
@@ -444,7 +444,7 @@ fn horizontal_vertical_cursor_icon(app: &SolveApp, tool: &Tool, proj: &Proj, pos
             return axis_icon(mode);
         }
         if let Some((_, _, a, b)) = crate::viewport::preview_handle_line_at(app, Some(tool), proj, pos) {
-            return axis_icon(solidcraft_engine::sketch::axis_mode_between(a, b));
+            return axis_icon(tanit_engine::sketch::axis_mode_between(a, b));
         }
     }
     "c_hv"
@@ -739,7 +739,7 @@ pub fn on_click(app: &mut SolveApp, proj: &Proj, pos: Pos2, shift: bool) {
                 let ss = app.session.active_sketch.and_then(|sid| state.sketch(sid))?;
                 let point = ss.sketch.resolve_point(&id)?;
                 ss.sketch.constraints.iter().find_map(|c| match c.kind {
-                    solidcraft_engine::sketch::ConstraintKind::Midpoint { p, l } if !c.driven && p == point => {
+                    tanit_engine::sketch::ConstraintKind::Midpoint { p, l } if !c.driven && p == point => {
                         ss.sketch.curves.get(l).map(|c| format!("mid:{}", c.id))
                     }
                     _ => None,
@@ -751,10 +751,10 @@ pub fn on_click(app: &mut SolveApp, proj: &Proj, pos: Pos2, shift: bool) {
                     .active_sketch
                     .and_then(|sid| state.sketch(sid))
                     .is_some_and(|ss| {
-                        ss.sketch.curve_index(line).is_some_and(|l| solidcraft_engine::view::sketch_curve_visible(&ss.sketch, l))
+                        ss.sketch.curve_index(line).is_some_and(|l| tanit_engine::view::sketch_curve_visible(&ss.sketch, l))
                             // A circle/arc and a line still measure their edge-to-edge gap.
                             && tool.picks.first().is_none_or(|first| {
-                                ss.sketch.curve_index(first).is_none_or(|l| matches!(ss.sketch.shape(l), Some(solidcraft_engine::sketch::Shape::Line { .. })))
+                                ss.sketch.curve_index(first).is_none_or(|l| matches!(ss.sketch.shape(l), Some(tanit_engine::sketch::Shape::Line { .. })))
                             })
                     })
             });
@@ -809,7 +809,7 @@ pub fn on_click(app: &mut SolveApp, proj: &Proj, pos: Pos2, shift: bool) {
                 let sketch = app.session.active_sketch.and_then(|sid| app.session.doc.sketch(sid).ok());
                 let line = sketch
                     .and_then(|sk| sk.curve_index(&id).and_then(|l| sk.shape(l)))
-                    .is_some_and(|shape| matches!(shape, solidcraft_engine::sketch::Shape::Line { .. }));
+                    .is_some_and(|shape| matches!(shape, tanit_engine::sketch::Shape::Line { .. }));
                 Some((id, curve, !curve || line))
             });
             if let Some(typed) = typed {
@@ -990,7 +990,7 @@ pub(crate) fn draw(app: &mut SolveApp, t: &Tool, mut params: Value) -> Result<Va
         params["control_polygon"] = json!(true);
     }
     let dimensions = crate::sketch_dims::dimensions(t);
-    let as_drawn = app.preferences.sketch_auto_dimensions && solidcraft_engine::dimension_roles(t.cmd).is_some();
+    let as_drawn = app.preferences.sketch_auto_dimensions && tanit_engine::dimension_roles(t.cmd).is_some();
     let locate = as_drawn && app.preferences.sketch_auto_locate;
     if !as_drawn && dimensions.as_object().is_none_or(|values| values.is_empty()) {
         app.run(t.cmd, params)
@@ -1114,23 +1114,23 @@ fn run_shape(app: &mut SolveApp, t: &Tool) -> Result<Vec<String>, String> {
 /// #617: Aligning a point with a straight line (a circle's centre with a square's edge) aligns
 /// the point with the line's midpoint, in the mode the line's dominant axis suggests. None when
 /// the curve is not a line.
-pub(crate) fn point_line_alignment(sk: &solidcraft_engine::sketch::Sketch, point: &Value, line: &str) -> Option<Value> {
-    solidcraft_engine::sketch_selection::point_line_alignment(sk, point, line)
+pub(crate) fn point_line_alignment(sk: &tanit_engine::sketch::Sketch, point: &Value, line: &str) -> Option<Value> {
+    tanit_engine::sketch_selection::point_line_alignment(sk, point, line)
 }
 
 /// The `points` pair aligning `point` with the midpoint of `line`; None when `line` is not a line.
-pub(crate) fn point_line_points(sk: &solidcraft_engine::sketch::Sketch, point: &Value, line: &str) -> Option<[Value; 2]> {
-    solidcraft_engine::sketch_selection::point_line_points(sk, point, line)
+pub(crate) fn point_line_points(sk: &tanit_engine::sketch::Sketch, point: &Value, line: &str) -> Option<[Value; 2]> {
+    tanit_engine::sketch_selection::point_line_points(sk, point, line)
 }
 
 /// The axis a straight line is closest to: the alignment mode when a point is aligned with it (#617).
-fn line_axis_mode(sk: &solidcraft_engine::sketch::Sketch, line: &str) -> Option<&'static str> {
-    let solidcraft_engine::sketch::Shape::Line { a, b } = sk.shape(sk.curve_index(line)?)? else { return None };
-    Some(solidcraft_engine::sketch::axis_mode_between(a, b))
+fn line_axis_mode(sk: &tanit_engine::sketch::Sketch, line: &str) -> Option<&'static str> {
+    let tanit_engine::sketch::Shape::Line { a, b } = sk.shape(sk.curve_index(line)?)? else { return None };
+    Some(tanit_engine::sketch::axis_mode_between(a, b))
 }
 
-fn is_line_curve(sketch: Option<&solidcraft_engine::sketch::Sketch>, id: &str) -> bool {
-    sketch.and_then(|sk| sk.curve_index(id).and_then(|ci| sk.shape(ci))).is_some_and(|sh| matches!(sh, solidcraft_engine::sketch::Shape::Line { .. }))
+fn is_line_curve(sketch: Option<&tanit_engine::sketch::Sketch>, id: &str) -> bool {
+    sketch.and_then(|sk| sk.curve_index(id).and_then(|ci| sk.shape(ci))).is_some_and(|sh| matches!(sh, tanit_engine::sketch::Shape::Line { .. }))
 }
 
 /// Whether the constraint `cmd` takes a drawn 3D line as an operand: the wire solver relates one
@@ -1146,7 +1146,7 @@ pub(crate) fn takes_drawn_3d_point(cmd: &str) -> bool {
     matches!(cmd, "sketch.constraint.coincident")
 }
 
-pub(crate) fn curve_compatible_with_constraint(cmd: &str, sketch: Option<&solidcraft_engine::sketch::Sketch>, id: &str) -> bool {
+pub(crate) fn curve_compatible_with_constraint(cmd: &str, sketch: Option<&tanit_engine::sketch::Sketch>, id: &str) -> bool {
     if sketch.is_some_and(|sk| sk.is_drawn_line(id)) {
         return takes_drawn_3d_line(cmd);
     }
@@ -1161,7 +1161,7 @@ pub(crate) fn curve_compatible_with_constraint(cmd: &str, sketch: Option<&solidc
         | "sketch.constraint.polygon" => is_line_curve(sketch, id),
         "sketch.constraint.concentric" => sketch
             .and_then(|sk| sk.curve_index(id).and_then(|ci| sk.shape(ci)))
-            .is_some_and(|sh| !matches!(sh, solidcraft_engine::sketch::Shape::Line { .. })),
+            .is_some_and(|sh| !matches!(sh, tanit_engine::sketch::Shape::Line { .. })),
         _ => true,
     }
 }
@@ -1171,16 +1171,16 @@ pub(crate) fn curve_compatible_with_constraint(cmd: &str, sketch: Option<&solidc
 #[cfg(test)]
 pub(crate) fn constraint_preselection(
     command: &str,
-    selection: &[solidcraft_engine::Sel],
-    sketch: Option<&solidcraft_engine::sketch::Sketch>,
+    selection: &[tanit_engine::Sel],
+    sketch: Option<&tanit_engine::sketch::Sketch>,
 ) -> Option<Value> {
-    solidcraft_engine::sketch_selection::constraint_params(command, selection, sketch)
+    tanit_engine::sketch_selection::constraint_params(command, selection, sketch)
 }
 
 /// Move a compatible partial selection into a constraint tool's pick list so the user can finish
 /// by picking only the remaining operands. Returns `true` when `tool` was seeded.
 pub(crate) fn seed_constraint_preselection(app: &SolveApp, tool: &mut Tool) -> bool {
-    use solidcraft_engine::Sel::{Axis, Edge, ExternalSketchCurve, ExternalSketchPoint, SketchCurve, SketchMidpoint, SketchPoint, Vertex};
+    use tanit_engine::Sel::{Axis, Edge, ExternalSketchCurve, ExternalSketchPoint, SketchCurve, SketchMidpoint, SketchPoint, Vertex};
     let selection = &app.session.selection;
     if selection.is_empty() {
         return false;
@@ -1264,7 +1264,7 @@ pub(crate) fn seed_constraint_preselection(app: &SolveApp, tool: &mut Tool) -> b
 
 /// Move 1 or 2 valid dimension operands from the current selection into `tool.picks`.
 pub(crate) fn seed_dimension_preselection(app: &SolveApp, tool: &mut Tool) -> bool {
-    use solidcraft_engine::Sel::{Axis, SketchCurve, SketchPoint};
+    use tanit_engine::Sel::{Axis, SketchCurve, SketchPoint};
     let selection = &app.session.selection;
     if !(1..=2).contains(&selection.len()) {
         return false;
@@ -1289,8 +1289,8 @@ pub(crate) fn seed_dimension_preselection(app: &SolveApp, tool: &mut Tool) -> bo
     true
 }
 
-pub(crate) fn projection_preselection(selection: &[solidcraft_engine::Sel]) -> Option<Vec<Value>> {
-    use solidcraft_engine::Sel;
+pub(crate) fn projection_preselection(selection: &[tanit_engine::Sel]) -> Option<Vec<Value>> {
+    use tanit_engine::Sel;
     // The projection command processes at most 1000 references; never consume a subset.
     if selection.is_empty() || selection.len() > 1000 {
         return None;
@@ -1321,7 +1321,7 @@ pub(crate) fn projection_preselection(selection: &[solidcraft_engine::Sel]) -> O
 /// through the sketch's origin.
 pub(crate) fn sketch_axis_of(app: &SolveApp, name: &str) -> Option<&'static str> {
     let st = crate::open_meshing::session_world(&app.session);
-    solidcraft_engine::sketch_selection::sketch_axis(st.sketch(app.session.active_sketch?)?, name)
+    tanit_engine::sketch_selection::sketch_axis(st.sketch(app.session.active_sketch?)?, name)
 }
 
 /// An origin axis as a pick of `tool`, or None when the tool does not take it. Any pick of
@@ -1358,7 +1358,7 @@ pub(crate) fn axis_operand(app: &SolveApp, name: &str) -> Option<Value> {
 /// active sketch has that id.
 fn own_axis(app: &SolveApp, name: &str) -> Option<&'static str> {
     let st = crate::open_meshing::session_world(&app.session);
-    solidcraft_engine::sketch_selection::own_axis(st.sketch(app.session.active_sketch?)?, name)
+    tanit_engine::sketch_selection::own_axis(st.sketch(app.session.active_sketch?)?, name)
 }
 
 /// An origin axis picked in the browser while a pick tool that takes it runs: the same as
@@ -1495,7 +1495,7 @@ fn project_pick(app: &mut SolveApp, hits: &[Hit]) -> Option<(String, bool)> {
     let curve = if what == "vertex" { None } else { first("curves") };
     let picked = curve.map(|c| (c, true)).or_else(|| first("points").map(|p| (p, false)));
     if picked.is_some() {
-        app.set_status(solidcraft_ui_text::tr_by_id(&format!("sketch.projected_{what}")), false);
+        app.set_status(tanit_ui_text::tr_by_id(&format!("sketch.projected_{what}")), false);
     }
     picked
 }
@@ -1507,7 +1507,7 @@ fn project_pick(app: &mut SolveApp, hits: &[Hit]) -> Option<(String, bool)> {
 /// between the projections that follow their source and the frozen ones, which may lie
 /// elsewhere by now.
 fn held_projection(app: &SolveApp, active: u64, r: &Value, frozen: bool) -> Option<(String, bool)> {
-    use solidcraft_engine::sketch::{LinkKind, LinkSource};
+    use tanit_engine::sketch::{LinkKind, LinkSource};
     let source = r.get("sketch")?.as_u64()?;
     let (curve, point) = (r.get("curve").and_then(Value::as_str), r.get("point").and_then(Value::as_str));
     let sk = app.session.doc.sketch(active).ok()?;
@@ -1542,9 +1542,9 @@ fn run_pick(app: &mut SolveApp, t: &Tool) -> bool {
                 // when the sketch lies parallel to this one. Seen at an angle its projection may be
                 // of another kind (a line square to this sketch projects to a point), so the pick
                 // then fits any role, as before.
-                solidcraft_engine::sketch_selection::symmetry_args_with(&k, active.and_then(|id| state.sketch(id)).map(|ss| &ss.sketch), &|id| {
+                tanit_engine::sketch_selection::symmetry_args_with(&k, active.and_then(|id| state.sketch(id)).map(|ss| &ss.sketch), &|id| {
                     let (n, m) = (normal(active?)?, normal(id)?);
-                    let parallel = solidcraft_kernel::directions_aligned(n.into(), m.into(), 1.0 - 1e-12, true);
+                    let parallel = tanit_kernel::directions_aligned(n.into(), m.into(), 1.0 - 1e-12, true);
                     state.sketch(id).filter(|_| parallel).map(|ss| &ss.sketch)
                 })
             };
@@ -1565,7 +1565,7 @@ fn run_pick(app: &mut SolveApp, t: &Tool) -> bool {
         if let Some(note) = v["result"]["note"].as_str() {
             app.set_status(note, false);
         } else if let Some(what) = projected {
-            app.set_status(solidcraft_ui_text::tr_by_id(&format!("sketch.projected_{what}")), false);
+            app.set_status(tanit_ui_text::tr_by_id(&format!("sketch.projected_{what}")), false);
         }
     }
     ran.is_ok()
@@ -1636,7 +1636,7 @@ pub fn finish(app: &mut SolveApp) {
 
 /// Rubber-band preview of the shape being drawn.
 pub(crate) fn paint_preview_curve(
-    mut sketch: solidcraft_engine::sketch::Sketch,
+    mut sketch: tanit_engine::sketch::Sketch,
     plane: &cad_values::Plane,
     painter: &egui::Painter,
     proj: &Proj,
@@ -1644,12 +1644,12 @@ pub(crate) fn paint_preview_curve(
     mode: u8,
 ) {
     for curve in &mut sketch.curves {
-        let line = matches!(curve.kind, solidcraft_engine::sketch::CurveKind::Line { .. });
+        let line = matches!(curve.kind, tanit_engine::sketch::CurveKind::Line { .. });
         curve.centerline = mode == 2 && line;
         curve.infinite = mode == 3 && line;
         curve.construction |= mode != 0 && !curve.centerline;
     }
-    let mut budget = solidcraft_engine::render::SamplingBudget::new(4096, 65_536);
+    let mut budget = tanit_engine::render::SamplingBudget::new(4096, 65_536);
     for index in 0..sketch.curves.len() {
         paint_curve(&sketch, index, plane, painter, proj, stroke, &mut budget);
     }
@@ -1666,7 +1666,7 @@ pub(crate) fn paint_sketch_path(points: &[cad_values::Vec3], mode: u8, phase: f6
         }
         return;
     }
-    let unit = solidcraft_engine::view::grid_step(proj.cam.half_height()).0;
+    let unit = tanit_engine::view::grid_step(proj.cam.half_height()).0;
     for (a, b) in crate::viewport::sketch_segments(points, mode, unit, phase) {
         if let (Some(a), Some(b)) = (proj.to_screen(a), proj.to_screen(b)) {
             painter.line_segment([a, b], stroke);
@@ -1675,13 +1675,13 @@ pub(crate) fn paint_sketch_path(points: &[cad_values::Vec3], mode: u8, phase: f6
 }
 
 pub(crate) fn paint_curve(
-    sketch: &solidcraft_engine::sketch::Sketch,
+    sketch: &tanit_engine::sketch::Sketch,
     index: usize,
     plane: &cad_values::Plane,
     painter: &egui::Painter,
     proj: &Proj,
     stroke: Stroke,
-    budget: &mut solidcraft_engine::render::SamplingBudget,
+    budget: &mut tanit_engine::render::SamplingBudget,
 ) {
     paint_curve_placed(sketch, index, plane, painter, proj, stroke, budget, None);
 }
@@ -1690,13 +1690,13 @@ pub(crate) fn paint_curve(
 /// placement, drawn without importing the drawing again).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn paint_curve_placed(
-    sketch: &solidcraft_engine::sketch::Sketch,
+    sketch: &tanit_engine::sketch::Sketch,
     index: usize,
     plane: &cad_values::Plane,
     painter: &egui::Painter,
     proj: &Proj,
     stroke: Stroke,
-    budget: &mut solidcraft_engine::render::SamplingBudget,
+    budget: &mut tanit_engine::render::SamplingBudget,
     placed: Option<&dyn Fn(cad_values::Seg2) -> cad_values::Seg2>,
 ) {
     for part in crate::sketch_display::curve_with_budget_placed(sketch, index, plane, proj, painter.ctx().pixels_per_point(), budget, placed).parts {
@@ -1713,9 +1713,9 @@ pub(crate) fn preview_curve(
     sweep: Option<f64>,
     rho: Option<f64>,
     slot_width: Option<f64>,
-) -> Option<solidcraft_engine::sketch::Sketch> {
-    use solidcraft_engine::sketch::{CurveKind, Sketch};
-    if !hover.is_finite() || t.pts.len() >= solidcraft_engine::sketch::MAX_SPLINE_POINTS || t.pts.iter().any(|p| !p.0.is_finite()) {
+) -> Option<tanit_engine::sketch::Sketch> {
+    use tanit_engine::sketch::{CurveKind, Sketch};
+    if !hover.is_finite() || t.pts.len() >= tanit_engine::sketch::MAX_SPLINE_POINTS || t.pts.iter().any(|p| !p.0.is_finite()) {
         return None;
     }
     let mut sk = Sketch::new();
@@ -1876,7 +1876,7 @@ pub(crate) fn preview_curve(
 }
 
 pub(crate) fn preview_circumcentre(a: Vec2, b: Vec2, c: Vec2) -> Option<Vec2> {
-    solidcraft_kernel::planar::circumcentre(a.into(), b.into(), c.into()).map(Vec2::from)
+    tanit_kernel::planar::circumcentre(a.into(), b.into(), c.into()).map(Vec2::from)
 }
 
 /// The polygon's actual straight edges, in the same orientation as the eventual command.
@@ -1920,20 +1920,20 @@ pub(crate) fn pointer_ring_shown(t: &Tool, at: Pos2) -> bool {
 
 /// Highlight an affected sketch curve with the viewport's normal selection style.
 pub(crate) fn highlight_curve(
-    sk: &solidcraft_engine::sketch::Sketch,
+    sk: &tanit_engine::sketch::Sketch,
     ci: usize,
     plane: &cad_values::Plane,
     painter: &egui::Painter,
     proj: &Proj,
-    budget: &mut solidcraft_engine::render::SamplingBudget,
+    budget: &mut tanit_engine::render::SamplingBudget,
 ) {
-    let tk = solidcraft_theme::Tokens::view();
+    let tk = tanit_theme::Tokens::view();
     paint_curve(sk, ci, plane, painter, proj, Stroke::new(3.5, tk.sel_edge), budget);
 }
 
 /// Highlight an affected sketch point or center with the viewport's normal selection style.
 pub(crate) fn highlight_point(painter: &egui::Painter, sp: Pos2) {
-    let tk = solidcraft_theme::Tokens::view();
+    let tk = tanit_theme::Tokens::view();
     painter.circle_filled(sp, 4.0, tk.sel_vertex);
     painter.circle_stroke(sp, 6.0, Stroke::new(2.0, tk.sel_edge));
 }
@@ -2004,7 +2004,7 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) {
     let Some(ss) = st.sketch(sid) else { return };
     let to = |p: Vec2| proj.to_screen(ss.plane.to_world(p));
     // Drawn straight onto the view: its side's colours (#4146).
-    let tk = solidcraft_theme::Tokens::view();
+    let tk = tanit_theme::Tokens::view();
     let stroke = Stroke::new(1.5, tk.sketch_accent);
     if let Some((hp, snap)) = &t.hover
         && let Some(sp) = to(*hp)
@@ -2025,14 +2025,14 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) {
                 crate::tool_cursor::readout_at(painter, proj.rect, sp),
                 egui::Align2::LEFT_TOP,
                 crate::sketch_cursor_readout::text(app, *hp),
-                egui::FontId::proportional(solidcraft_theme::Tokens::get().font_small),
+                egui::FontId::proportional(tanit_theme::Tokens::get().font_small),
                 tk.text_dim,
             );
             crate::scenario::publish_rect("viewport:readout", readout);
         }
     }
     if matches!(t.kind, Kind::Pick(_) | Kind::Dimension) {
-        let mut display_budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+        let mut display_budget = tanit_engine::render::SamplingBudget::new(32_768, 65_536);
         let curve_stroke = Stroke::new(3.5, tk.sel_edge);
         for id in &t.picks {
             if let Some(ci) = ss.sketch.curve_index(id) {
@@ -2062,7 +2062,7 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) {
             let midpoint = target.get("midpoint").and_then(Value::as_str).or_else(|| target.as_str().and_then(|id| id.strip_prefix("mid:")));
             let point = if let Some(id) = midpoint {
                 ss.sketch.curve_index(id).and_then(|l| match ss.sketch.shape(l)? {
-                    solidcraft_engine::sketch::Shape::Line { a, b } => Some((a + b) * 0.5),
+                    tanit_engine::sketch::Shape::Line { a, b } => Some((a + b) * 0.5),
                     _ => None,
                 })
             } else {
@@ -2122,7 +2122,7 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) {
             paint_sketch_path(&outline, crate::sketch_palette::mode(app), 0.0, painter, proj, stroke);
         }
         ("sketch.rectangle.three_point", [a, b]) if crate::sketch_dims::square_rectangle(t) => {
-            if let Some(corners) = solidcraft_engine::kernel::affine::rectangle_three_point([a.x, a.y], [b.x, b.y], [h.x, h.y], true) {
+            if let Some(corners) = tanit_engine::kernel::affine::rectangle_three_point([a.x, a.y], [b.x, b.y], [h.x, h.y], true) {
                 let corners = corners.map(|[x, y]| Vec2::new(x, y));
                 for (start, end) in corners.iter().zip(corners.iter().cycle().skip(1)).take(4) {
                     line(*start, *end);

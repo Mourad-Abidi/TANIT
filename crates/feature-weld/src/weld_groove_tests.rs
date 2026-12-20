@@ -29,7 +29,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::{Body, Contour, extrude_planar_regions};
+use tanit_kernel::{Body, Contour, extrude_planar_regions};
 
 use super::*;
 
@@ -61,7 +61,7 @@ fn swept_loop(plane: &Plane, outline: Loop2, length: f64) -> Body {
 
 /// The kernel's zone tolerance.
 fn zone() -> f64 {
-    solidcraft_kernel::profiles::zone_tolerance().unwrap()
+    tanit_kernel::profiles::zone_tolerance().unwrap()
 }
 
 /// The record faces of `plate` whose outward normal is `n` (a unit vector).
@@ -765,7 +765,7 @@ fn a_fill_refusal_says_what_is_wrong_in_weld_words_and_the_size_that_builds() {
 /// asked directly: the two plane normals furthest from parallel give it.
 #[test]
 fn a_y_groove_takes_its_direction_from_a_plane_pair() {
-    use solidcraft_kernel::{StraightBy, straight_direction};
+    use tanit_kernel::{StraightBy, straight_direction};
     let (parts, faces) = y_groove();
     let mut reads: Vec<(&Body, usize)> = Vec::new();
     for (part, f) in parts.iter().zip(&faces) {
@@ -994,7 +994,7 @@ fn a_rib_inside_the_mark_only_at_the_joint_s_end_leaves_no_seam_under_the_root()
     let plain = plate(&[(-40.0, 0.0), (-40.0, -6.0), (0.0, -6.0), (0.0, 0.0)]);
     let end = Plane { origin: Vec3::new(0.0, 0.0, 119.96), ..Plane::XY };
     let rib = swept_by(&end, &[(-2.0, -6.0), (-1.5, -7.0), (-1.0, -6.0)], 0.04);
-    let left = solidcraft_kernel::boolean(&plain, &rib, solidcraft_kernel::BoolOp::Union).unwrap().unwrap();
+    let left = tanit_kernel::boolean(&plain, &rib, tanit_kernel::BoolOp::Union).unwrap().unwrap();
     let right = plate(&[(0.0, 0.0), (0.0, -6.0), (40.0, -6.0), (40.0, 0.0)]);
     let (lf, rf) = (facing(&left, [1.0, 0.0, 0.0]), facing(&right, [-1.0, 0.0, 0.0]));
     assert_eq!((lf.len(), rf.len()), (1, 1), "{lf:?} {rf:?}");
@@ -1035,7 +1035,7 @@ fn a_tiny_rib_inside_the_mark_at_the_joint_s_end_leaves_no_seam_under_the_root()
     let plain = plate(&[(-40.0, 0.0), (-40.0, -6.0), (0.0, -6.0), (0.0, 0.0)]);
     let end = Plane { origin: Vec3::new(0.0, 0.0, 119.995), ..Plane::XY };
     let rib = swept_by(&end, &[(-2.0, -6.0), (-1.5, -6.04), (-1.0, -6.0)], 0.005);
-    let left = solidcraft_kernel::boolean(&plain, &rib, solidcraft_kernel::BoolOp::Union).unwrap().unwrap();
+    let left = tanit_kernel::boolean(&plain, &rib, tanit_kernel::BoolOp::Union).unwrap().unwrap();
     let right = plate(&[(0.0, 0.0), (0.0, -6.0), (40.0, -6.0), (40.0, 0.0)]);
     let (lf, rf) = (facing(&left, [1.0, 0.0, 0.0]), facing(&right, [-1.0, 0.0, 0.0]));
     assert_eq!((lf.len(), rf.len()), (1, 1), "{lf:?} {rf:?}");
@@ -1234,8 +1234,7 @@ fn a_groove_weld_follows_its_parts_when_they_move() {
     let (parts, faces) = y_groove();
     let outer = [facing(&parts[0], UP)[0], facing(&parts[1], UP)[0]];
     let before = weld(&parts, &faces, &flat()).unwrap();
-    let moved =
-        |b: &Body| solidcraft_kernel::transform(b, Vec3::new(10.0, -5.0, 3.0), Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 1.0, 1.0), 0.7).unwrap();
+    let moved = |b: &Body| tanit_kernel::transform(b, Vec3::new(10.0, -5.0, 3.0), Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 1.0, 1.0), 0.7).unwrap();
     let parts_moved = [moved(&parts[0]), moved(&parts[1])];
     let picks = [
         GroovePick { part: &parts_moved[0], faces: &faces[0], outer: outer[0] },

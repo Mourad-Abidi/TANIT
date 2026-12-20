@@ -7,8 +7,8 @@ use super::*;
 use crate::scenario::Harness;
 use crate::test_support::play;
 use serde_json::Value;
-use solidcraft_engine::doc::SolvedSketch;
 use std::cell::Cell;
+use tanit_engine::doc::SolvedSketch;
 
 thread_local! {
     /// Bytes [`active_sketch_point`] copied out of the shown world on this thread.

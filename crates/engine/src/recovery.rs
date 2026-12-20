@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use solidcraft_doc::{Document, drawing};
-use solidcraft_io::design_lock::FileStamp;
+use tanit_doc::{Document, drawing};
+use tanit_io::design_lock::FileStamp;
 
 use crate::forms_prototype::draft::{self, Draft};
 use crate::{EngineError, Result, Session};
@@ -24,12 +24,12 @@ use crate::{EngineError, Result, Session};
 /// Spelled with long names (`vfs::long_names`): an agent's commands reach it by this path, and
 /// short (8.3) names are refused there.
 pub fn default_dir() -> Option<PathBuf> {
-    use solidcraft_io::vfs::long_names;
+    use tanit_io::vfs::long_names;
     // Tests never touch the user's real recovery folder.
     if cfg!(test) {
-        return Some(solidcraft_io::vfs::temp_dir().join(format!("solidcraft-test-recovery-{}", std::process::id())));
+        return Some(tanit_io::vfs::temp_dir().join(format!("solidcraft-test-recovery-{}", std::process::id())));
     }
-    if let Some(d) = solidcraft_geom::env::var_os("RECOVERY_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = tanit_geom::env::var_os("RECOVERY_DIR").filter(|d| !d.is_empty()) {
         return Some(long_names(Path::new(&d)));
     }
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
@@ -43,48 +43,48 @@ pub fn default_dir() -> Option<PathBuf> {
     let dir = dir_under(&long_names(&root), cfg!(windows) || cfg!(target_os = "macos"));
     // Compatibility shim (docs/compatibility.md): autosaves made in the Flatpak sandbox under an
     // earlier app id are copied to the new folder on first launch; the old folder is left as it was.
-    for old in solidcraft_io::legacy_flatpak_paths(&dir) {
-        if let Err(e) = solidcraft_io::adopt_legacy_dir(&dir, &old) {
+    for old in tanit_io::legacy_flatpak_paths(&dir) {
+        if let Err(e) = tanit_io::adopt_legacy_dir(&dir, &old) {
             log::warn!("recovery: could not copy {} to {}: {e}", old.display(), dir.display());
         }
     }
     Some(dir)
 }
 
-/// SolidCraft's per-user data folder (the recovery folder's parent unless
-/// `SOLIDCRAFT_RECOVERY_DIR` moves that): `%LOCALAPPDATA%\SolidCraft`,
-/// `~/Library/Application Support/SolidCraft`, or `$XDG_DATA_HOME/solidcraft`
-/// (`~/.local/share/solidcraft`).
+/// TANIT's per-user data folder (the recovery folder's parent unless
+/// `TANIT_RECOVERY_DIR` moves that): `%LOCALAPPDATA%\TANIT`,
+/// `~/Library/Application Support/TANIT`, or `$XDG_DATA_HOME/tanit`
+/// (`~/.local/share/tanit`).
 pub fn data_dir() -> Option<PathBuf> {
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
-        Some(env("LOCALAPPDATA")?.join("SolidCraft"))
+        Some(env("LOCALAPPDATA")?.join("TANIT"))
     } else if cfg!(target_os = "macos") {
-        Some(env("HOME")?.join("Library/Application Support/SolidCraft"))
+        Some(env("HOME")?.join("Library/Application Support/TANIT"))
     } else {
-        Some(env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))?.join("solidcraft"))
+        Some(env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))?.join("tanit"))
     }
 }
 
-/// SolidCraft's per-user cache folder, for files it can make again (Home's pictures, files sent to
-/// a slicer): `%LOCALAPPDATA%\SolidCraft`, `~/Library/Caches/SolidCraft`, or
-/// `$XDG_CACHE_HOME/solidcraft` (`~/.cache/solidcraft`). Unlike the system's temporary folder, it
+/// TANIT's per-user cache folder, for files it can make again (Home's pictures, files sent to
+/// a slicer): `%LOCALAPPDATA%\TANIT`, `~/Library/Caches/TANIT`, or
+/// `$XDG_CACHE_HOME/tanit` (`~/.cache/tanit`). Unlike the system's temporary folder, it
 /// is still there after a restart.
 pub fn cache_dir() -> Option<PathBuf> {
     let env = |k: &str| std::env::var_os(k).filter(|d| !d.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
-        Some(env("LOCALAPPDATA")?.join("SolidCraft"))
+        Some(env("LOCALAPPDATA")?.join("TANIT"))
     } else if cfg!(target_os = "macos") {
-        Some(env("HOME")?.join("Library/Caches/SolidCraft"))
+        Some(env("HOME")?.join("Library/Caches/TANIT"))
     } else {
-        Some(env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?.join("solidcraft"))
+        Some(env("XDG_CACHE_HOME").or_else(|| env("HOME").map(|h| h.join(".cache")))?.join("tanit"))
     }
 }
 
 /// The recovery folder under the per-user data `root`. Windows and macOS name the app's folder
 /// in title case, other systems in lower case.
 fn dir_under(root: &Path, title_case: bool) -> PathBuf {
-    root.join(if title_case { "SolidCraft" } else { "solidcraft" }).join("recovery")
+    root.join(if title_case { "TANIT" } else { "tanit" }).join("recovery")
 }
 
 /// What an entry's `<id>.json` holds.
@@ -174,13 +174,13 @@ pub(crate) fn drawing_files(dir: &Path, id: &str, doc: &Document) -> DrawingFile
     let path = file(dir, id, DRAWINGS_EXT);
     let small = fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= MAX_DRAWINGS_BYTES);
     let mut list: DrawingFiles = small.then(|| fs::read(&path).ok()).flatten().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    list.retain(|id, path| doc.drawing(*id).is_some() && solidcraft_io::is_drawing_path(path));
+    list.retain(|id, path| doc.drawing(*id).is_some() && tanit_io::is_drawing_path(path));
     list
 }
 
 /// An entry's design: `<id>.sc`, or `<id>.solidcraft` for an autosave an earlier release wrote (compatibility shim, docs/compatibility.md).
 fn design_file(dir: &Path, id: &str) -> PathBuf {
-    solidcraft_io::DESIGN_EXTS.iter().map(|ext| file(dir, id, ext)).find(|p| p.is_file()).unwrap_or_else(|| file(dir, id, solidcraft_io::DESIGN_EXT))
+    tanit_io::DESIGN_EXTS.iter().map(|ext| file(dir, id, ext)).find(|p| p.is_file()).unwrap_or_else(|| file(dir, id, tanit_io::DESIGN_EXT))
 }
 
 fn file(dir: &Path, id: &str, ext: &str) -> PathBuf {
@@ -268,7 +268,7 @@ pub fn orphans(dir: &Path) -> Vec<Entry> {
 /// Read an entry's design.
 pub fn load(dir: &Path, id: &str) -> Result<(Document, Entry)> {
     let (bytes, entry) = load_package(dir, id)?;
-    Ok((solidcraft_io::read_design(&bytes)?, entry))
+    Ok((tanit_io::read_design(&bytes)?, entry))
 }
 
 pub(crate) fn load_package(dir: &Path, id: &str) -> Result<(Vec<u8>, Entry)> {
@@ -277,7 +277,7 @@ pub(crate) fn load_package(dir: &Path, id: &str) -> Result<(Vec<u8>, Entry)> {
     }
     let entry = read_entry(&file(dir, id, "json")).filter(|e| e.id == id).ok_or_else(|| EngineError::Other(format!("no recovered design `{id}`")))?;
     let path = design_file(dir, id);
-    let bytes = solidcraft_io::limits::read(&path.to_string_lossy(), solidcraft_io::limits::Kind::Design)
+    let bytes = tanit_io::limits::read(&path.to_string_lossy(), tanit_io::limits::Kind::Design)
         .map_err(|e| EngineError::Other(format!("recovered design `{id}`: {e}")))?;
     Ok((bytes, entry))
 }
@@ -316,15 +316,15 @@ fn base_is_dirty(s: &Session) -> bool {
 fn encode(doc: &Document, draft: Option<Draft>, previous: Option<&[u8]>) -> Result<Vec<u8>> {
     let draft = draft.map(Draft::encode).transpose()?;
     Ok(match previous {
-        Some(previous) => solidcraft_io::write_recovery_container_reusing(doc, draft.as_deref(), previous)?,
-        None => solidcraft_io::write_recovery_container(doc, draft.as_deref())?,
+        Some(previous) => tanit_io::write_recovery_container_reusing(doc, draft.as_deref(), previous)?,
+        None => tanit_io::write_recovery_container(doc, draft.as_deref())?,
     })
 }
 
 /// Build a complete recovered session before replacing the live one. A damaged
 /// editor cannot partially change the document, nor trigger ordinary file Open.
 pub fn restore_bytes(bytes: &[u8], path: Option<&str>) -> Result<Session> {
-    let (doc, draft) = solidcraft_io::read_recovery_container(bytes)?;
+    let (doc, draft) = tanit_io::read_recovery_container(bytes)?;
     restore(doc, draft.as_deref(), path)
 }
 
@@ -383,7 +383,7 @@ pub fn remove(dir: &Path, id: &str) -> Result<()> {
     if !is_entry {
         return Err(EngineError::Other(format!("no recovered design `{id}`")));
     }
-    for ext in ["json", "lock", DRAWINGS_EXT].into_iter().chain(solidcraft_io::DESIGN_EXTS) {
+    for ext in ["json", "lock", DRAWINGS_EXT].into_iter().chain(tanit_io::DESIGN_EXTS) {
         let _ = fs::remove_file(file(dir, id, ext));
     }
     Ok(())
@@ -445,7 +445,7 @@ fn open_designs_file(dir: &Path) -> PathBuf {
 pub fn record_open_designs(dir: &Path, open: &OpenDesigns) -> std::io::Result<()> {
     let bytes = serde_json::to_vec(open).map_err(std::io::Error::other)?;
     fs::create_dir_all(dir)?;
-    solidcraft_io::write_atomic(&open_designs_file(dir), &bytes, false)
+    tanit_io::write_atomic(&open_designs_file(dir), &bytes, false)
 }
 
 /// The app is closing normally: its record goes.
@@ -526,7 +526,7 @@ pub fn clear_reopen(dir: &Path) {
 /// one is gone the marker goes with it, so a healthy session leaves nothing behind.
 pub fn reopen_finished(dir: &Path, path: &str) {
     let Some(mut left) = read_reopen_marker(dir) else { return };
-    left.retain(|p| !solidcraft_io::vfs::same_path_text(p, path));
+    left.retain(|p| !tanit_io::vfs::same_path_text(p, path));
     if left.is_empty() {
         clear_reopen(dir);
     } else if let Ok(bytes) = serde_json::to_vec(&left) {
@@ -667,21 +667,21 @@ impl Snapshot {
         if !self.source.linked_bodies {
             design.to_mut().linked_bodies_left_out = true;
         }
-        let path = file(&self.dir, &self.id, solidcraft_io::DESIGN_EXT);
+        let path = file(&self.dir, &self.id, tanit_io::DESIGN_EXT);
         // An import's STEP is the slowest part to deflate and rarely changes: the copy this one
         // replaces holds it as this writer stores it, so it is read here (on the writer's thread)
         // and its part copied. The first copy has none to read.
-        let imported = design.features.iter().any(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Import { .. }));
-        let previous = imported.then(|| solidcraft_io::read_container_bytes(&path.to_string_lossy())).flatten();
+        let imported = design.features.iter().any(|f| matches!(f.kind, tanit_doc::FeatureKind::Import { .. }));
+        let previous = imported.then(|| tanit_io::read_container_bytes(&path.to_string_lossy())).flatten();
         let bytes = encode(&design, self.draft, previous.as_deref())?;
         drop(previous);
-        solidcraft_io::write_atomic(&path, &bytes, false).map_err(io)?;
+        tanit_io::write_atomic(&path, &bytes, false).map_err(io)?;
         let drawings = file(&self.dir, &self.id, DRAWINGS_EXT);
         if self.source.drawing_files.is_empty() {
             let _ = fs::remove_file(&drawings);
         } else {
             let list = serde_json::to_vec(&self.source.drawing_files).map_err(|e| EngineError::Other(e.to_string()))?;
-            solidcraft_io::write_atomic(&drawings, &list, false).map_err(io)?;
+            tanit_io::write_atomic(&drawings, &list, false).map_err(io)?;
         }
         let entry = Entry {
             id: self.id.clone(),
@@ -692,7 +692,7 @@ impl Snapshot {
         };
         let meta =
             serde_json::to_vec_pretty(&Written { entry: &entry, saving: self.source.saving }).map_err(|e| EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(&file(&self.dir, &self.id, "json"), &meta, false).map_err(io)?;
+        tanit_io::write_atomic(&file(&self.dir, &self.id, "json"), &meta, false).map_err(io)?;
         Ok(left_out)
     }
 }
@@ -866,7 +866,7 @@ impl Autosaver {
         self.last_at = Instant::now();
         if !s.is_dirty() {
             if self.has_entry {
-                for ext in ["json", DRAWINGS_EXT].into_iter().chain(solidcraft_io::DESIGN_EXTS) {
+                for ext in ["json", DRAWINGS_EXT].into_iter().chain(tanit_io::DESIGN_EXTS) {
                     let _ = fs::remove_file(file(&self.dir, &self.id, ext));
                 }
                 self.has_entry = false;
@@ -913,7 +913,7 @@ impl Autosaver {
         // Crash replay opens a regular design. A recovery-only Form must not be
         // mistaken for a document checkpoint that already includes that editor.
         if source.form.is_none() && source.matches(s) {
-            crate::crash::rebased(s, Some(&file(&self.dir, &self.id, solidcraft_io::DESIGN_EXT)), true);
+            crate::crash::rebased(s, Some(&file(&self.dir, &self.id, tanit_io::DESIGN_EXT)), true);
         }
         self.last = Some(source);
         self.last_match = Mutex::default();
@@ -927,7 +927,7 @@ impl Autosaver {
         if let Some(w) = self.writing.take() {
             let _ = w.done.recv();
         }
-        for ext in ["json", DRAWINGS_EXT].into_iter().chain(solidcraft_io::DESIGN_EXTS) {
+        for ext in ["json", DRAWINGS_EXT].into_iter().chain(tanit_io::DESIGN_EXTS) {
             let _ = fs::remove_file(file(&self.dir, &self.id, ext));
         }
         self.release_lock();
@@ -950,13 +950,13 @@ mod tests {
     #[test]
     fn autosave_from_a_legacy_folder_is_listed_and_loads() {
         // Autosaves written by earlier releases: `.solidcraft` (before designs were saved as `.sc`).
-        for ext in solidcraft_io::LEGACY_DESIGN_EXTS {
+        for ext in tanit_io::LEGACY_DESIGN_EXTS {
             let d = std::env::temp_dir().join(format!("solidcraft-recovery-legacy-{ext}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&d);
             fs::create_dir_all(&d).unwrap();
             let id = "1-2-3";
             let doc = Document::default();
-            fs::write(d.join(format!("{id}.{ext}")), solidcraft_io::write_design(&doc).unwrap()).unwrap();
+            fs::write(d.join(format!("{id}.{ext}")), tanit_io::write_design(&doc).unwrap()).unwrap();
             let entry = Entry { id: id.into(), path: Some(format!("/d/part.{ext}")), name: "part".into(), saved_at: 1, features: 0 };
             fs::write(d.join(format!("{id}.json")), serde_json::to_vec(&entry).unwrap()).unwrap();
             assert_eq!(orphans(&d).iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), [id], ".{ext}");
@@ -1227,7 +1227,7 @@ mod tests {
         source.mark_saved();
         source.execute("form.prototype.create", &json!({"size":8,"levels":0})).unwrap();
         let source_inspect = source.execute("form.prototype.inspect", &json!({})).unwrap();
-        let (document, draft) = solidcraft_io::read_recovery_container(&capture_bytes(&source).unwrap()).unwrap();
+        let (document, draft) = tanit_io::read_recovery_container(&capture_bytes(&source).unwrap()).unwrap();
         let draft = draft.unwrap();
         let mut staged = Session::opened(document.clone(), None);
         let state = staged.model.state();
@@ -1281,7 +1281,7 @@ mod tests {
         assert!(s.execute("form.prototype.finish_options", &json!({"tolerance":"2 mm","operation":"new"})).is_err());
         assert_eq!(s.execute("form.prototype.inspect", &json!({})).unwrap()["finish_options"], options);
         let bytes = capture_bytes(&s).unwrap();
-        assert_eq!(solidcraft_io::read_design(&bytes).unwrap(), *original, "normal Open sees the base document");
+        assert_eq!(tanit_io::read_design(&bytes).unwrap(), *original, "normal Open sees the base document");
         let mut recovered = restore_bytes(&bytes, Some("Example.sc")).unwrap();
         assert_eq!(recovered.path.as_deref(), Some("Example.sc"));
         assert_eq!(*recovered.doc, *original);
@@ -1317,7 +1317,7 @@ mod tests {
         assert!(a.save(&s).unwrap());
         let id = a.id.clone();
         drop(a);
-        let bad = solidcraft_io::write_recovery_container(&s.doc, Some(br#"{"version":999}"#)).unwrap();
+        let bad = tanit_io::write_recovery_container(&s.doc, Some(br#"{"version":999}"#)).unwrap();
         fs::write(design_file(&d, &id), bad).unwrap();
         assert!(s.execute("doc.recover", &json!({"dir":d,"id":id,"discard":true})).is_err());
         assert_eq!(s.execute("form.prototype.inspect", &json!({})).unwrap(), expected);
@@ -1405,8 +1405,8 @@ mod tests {
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         s.execute("drawing.create", &json!({"name": "Kept"})).unwrap();
         let items = vec!["0"; 2_000_000].join(",");
-        let format = solidcraft_doc::format::DRAWING.format_string(1);
-        let huge = solidcraft_doc::drawing::Drawing::from_json(&format!(
+        let format = tanit_doc::format::DRAWING.format_string(1);
+        let huge = tanit_doc::drawing::Drawing::from_json(&format!(
             r#"{{"format":"{format}","id":"0000000000002","name":"Huge","sources":[],"language":"en","sheets":[{{"id":"0000000000003","name":"S","sheet":{{"size":{{"standard":"a4"}}}}}}],"properties":{{"com.example":{{"items":[{items}]}}}}}}"#
         ))
         .unwrap();
@@ -1500,7 +1500,7 @@ mod tests {
         let d = dir("discard");
         fs::create_dir_all(&d).unwrap();
         let part = d.join("part.solidcraft");
-        fs::write(&part, solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+        fs::write(&part, tanit_io::write_design(&Document::default()).unwrap()).unwrap();
         let mut s = Session::default();
         let discard = |s: &mut Session, id: &str| s.execute("doc.recovery_discard", &json!({"dir": d.to_string_lossy(), "id": id}));
         let e = discard(&mut s, "part").unwrap_err();
@@ -1532,9 +1532,9 @@ mod tests {
         let mut t = Session::default();
         let r = t.execute("doc.recover", &json!({"dir": d.to_string_lossy(), "id": id, "discard": true})).unwrap();
         assert_eq!(r["features"], 1, "{r}");
-        assert!(orphans(&d).is_empty() && !file(&d, &id, "json").exists() && !file(&d, &id, solidcraft_io::DESIGN_EXT).exists());
+        assert!(orphans(&d).is_empty() && !file(&d, &id, "json").exists() && !file(&d, &id, tanit_io::DESIGN_EXT).exists());
         let part = d.join("part.solidcraft");
-        fs::write(&part, solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+        fs::write(&part, tanit_io::write_design(&Document::default()).unwrap()).unwrap();
         assert!(t.execute("doc.recover", &json!({"dir": d.to_string_lossy(), "id": "part", "discard": true})).is_err());
         assert!(part.exists());
         let _ = fs::remove_dir_all(&d);
@@ -1550,7 +1550,7 @@ mod tests {
         tick_until_caught_up(&mut a, &s);
         s.mark_saved();
         a.tick(&s, false).unwrap();
-        assert!(!file(&d, &a.id, solidcraft_io::DESIGN_EXT).exists());
+        assert!(!file(&d, &a.id, tanit_io::DESIGN_EXT).exists());
         a.close(&s);
         assert_eq!(fs::read_dir(&d).unwrap().count(), 0);
         // Closing with unsaved changes keeps them for the next launch.
@@ -1574,7 +1574,7 @@ mod tests {
         boundary.name = "x".repeat((1 << 20) - base_len);
         let oversized = Entry { id: "oversized".into(), name: "x".repeat(1 << 20), ..good.clone() };
         for entry in [&good, &boundary, &oversized] {
-            fs::write(file(&d, &entry.id, solidcraft_io::DESIGN_EXT), solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+            fs::write(file(&d, &entry.id, tanit_io::DESIGN_EXT), tanit_io::write_design(&Document::default()).unwrap()).unwrap();
             fs::write(file(&d, &entry.id, "json"), serde_json::to_vec(entry).unwrap()).unwrap();
         }
         assert_eq!(fs::metadata(file(&d, "boundary", "json")).unwrap().len(), 1 << 20);
@@ -1598,12 +1598,12 @@ mod tests {
         let wrong = Entry { id: "other".into(), path: Some("/unrelated-design.solidcraft".into()), name: "wrong".into(), saved_at: 1, features: 0 };
         fs::write(file(&d, "actual", "json"), serde_json::to_vec(&wrong).unwrap()).unwrap();
         for id in ["actual", "other"] {
-            fs::write(file(&d, id, solidcraft_io::DESIGN_EXT), solidcraft_io::write_design(&Document::default()).unwrap()).unwrap();
+            fs::write(file(&d, id, tanit_io::DESIGN_EXT), tanit_io::write_design(&Document::default()).unwrap()).unwrap();
         }
         assert!(orphans(&d).is_empty(), "metadata under another ID must not be offered");
         assert!(load(&d, "actual").is_err(), "a mismatched path must not become the next save target");
         assert!(remove(&d, "actual").is_err());
-        assert!(file(&d, "actual", solidcraft_io::DESIGN_EXT).exists());
+        assert!(file(&d, "actual", tanit_io::DESIGN_EXT).exists());
         fs::remove_dir_all(&d).unwrap();
     }
 
@@ -1665,9 +1665,9 @@ mod tests {
         let (saved, finished, other) = ("./company/part.sc", "company/part.sc", "company/Part.sc");
         begin_reopen(&d, &[saved.into(), finished.into(), other.into()]);
 
-        let calls = solidcraft_io::vfs::file_calls();
+        let calls = tanit_io::vfs::file_calls();
         reopen_finished(&d, finished);
-        assert_eq!(solidcraft_io::vfs::file_calls(), calls);
+        assert_eq!(tanit_io::vfs::file_calls(), calls);
         assert_eq!(stuck_reopen(&d), vec![other.to_string()], "file name case still matters");
         reopen_finished(&d, other);
         assert!(!d.join(REOPEN_MARKER).exists());
@@ -1735,7 +1735,7 @@ mod tests {
     /// A session whose design holds one import of `step` (not evaluated: an autosave never is).
     fn with_import(step: &str) -> Session {
         let mut doc = Document::new("Reuse");
-        let kind = solidcraft_doc::FeatureKind::Import {
+        let kind = tanit_doc::FeatureKind::Import {
             file: "large.step".into(),
             step: step.to_owned().into(),
             components: Vec::new(),
@@ -1789,7 +1789,7 @@ mod tests {
         // `kept` keeps the copy it replaces; `fresh` has its copy removed before each one.
         let mut kept = Autosaver::new(&d, Duration::ZERO).unwrap();
         let mut fresh = Autosaver::new(&d, Duration::ZERO).unwrap();
-        let (kept_path, fresh_path) = (file(&d, &kept.id, solidcraft_io::DESIGN_EXT), file(&d, &fresh.id, solidcraft_io::DESIGN_EXT));
+        let (kept_path, fresh_path) = (file(&d, &kept.id, tanit_io::DESIGN_EXT), file(&d, &fresh.id, tanit_io::DESIGN_EXT));
         for (round, case) in ["first", "kept", "damaged", "planted"].into_iter().enumerate() {
             renamed(&mut s, format!("Reuse {round}"));
             let _ = fs::remove_file(&fresh_path);
@@ -1812,7 +1812,7 @@ mod tests {
                 Some(planted) => {
                     assert_ne!(stored(&planted), stored(&f), "the planted part is stored otherwise");
                     assert_eq!(stored(&k), stored(&planted), "the part was copied from the copy it replaced");
-                    let read = |bytes: &[u8]| solidcraft_io::read_recovery_container(bytes).unwrap();
+                    let read = |bytes: &[u8]| tanit_io::read_recovery_container(bytes).unwrap();
                     assert_eq!(read(&k), read(&f), "and it reads back as the same design");
                 }
             }
@@ -1851,7 +1851,7 @@ mod tests {
         drop(step);
         let mut before = Autosaver::new(&d, Duration::ZERO).unwrap();
         let mut after = Autosaver::new(&d, Duration::ZERO).unwrap();
-        let (before_path, after_path) = (file(&d, &before.id, solidcraft_io::DESIGN_EXT), file(&d, &after.id, solidcraft_io::DESIGN_EXT));
+        let (before_path, after_path) = (file(&d, &before.id, tanit_io::DESIGN_EXT), file(&d, &after.id, tanit_io::DESIGN_EXT));
         let (mut before_ms, mut after_ms) = (Vec::new(), Vec::new());
         // Round 0 writes `after`'s first copy (nothing to copy from yet); rounds 1..=5 are timed.
         for round in 0..=5 {

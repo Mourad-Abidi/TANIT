@@ -1,7 +1,7 @@
 [package]
 # Include the ignored inputs staged by scripts/package-inputs.py before cargo package/publish.
 include = ["**"]
-name = "solidcraft-engine-app"
+name = "tanit-engine-app"
 description = "SolidCraft engine with every command family: install() hands the engine the commands that live in crates of their own"
 version.workspace = true
 edition.workspace = true
@@ -25,12 +25,12 @@ print_stderr = "deny"
 default = ["solidcore"]
 # solidcore, the kernel we ship (crates/kernel's `solidcore`); off in the kernel stub build
 # (`cargo xtask kernel-stub`, docs/design/kernel-layer.md §3).
-solidcore = ["solidcraft-engine/solidcore", "solidcraft-engine-cam/solidcore"]
+solidcore = ["tanit-engine/solidcore", "tanit-engine-cam/solidcore"]
 # Test binaries only, turned on from [dev-dependencies]: install() runs when the binary loads, so
 # every test sees every command family without calling it. Never a normal dependency's feature:
 # a program that forgets install() must still panic at its first lookup.
 test-support = []
 
 [dependencies]
-solidcraft-engine = { workspace = true }
-solidcraft-engine-cam = { workspace = true }
+tanit-engine = { workspace = true }
+tanit-engine-cam = { workspace = true }

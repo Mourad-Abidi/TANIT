@@ -8,7 +8,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -40,8 +40,8 @@ fn setup() -> Session {
     s
 }
 
-fn measure(s: &Session, body: &str) -> solidcraft_kernel::BodyMeasure {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
+fn measure(s: &Session, body: &str) -> tanit_kernel::BodyMeasure {
+    tanit_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
 }
 
 fn sweep(s: &mut Session, body: &str, extra: Value) -> Result<Value, String> {
@@ -85,7 +85,7 @@ fn a_rail_sweeps_a_frustum_and_stretching_is_an_edit() {
     let a = measure(&s, "Side").area;
     assert!((a - lateral).abs() < 2e-3 * lateral, "side {a} vs {lateral}");
 
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let reopened = crate::session_new(doc);
     assert!((measure(&reopened, "Frustum").volume - m.volume).abs() < 1e-9 * volume);
 

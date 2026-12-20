@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{InsertMeshParams, MeshInserted, StepNamesParam, StlToStepParams, UpAxis};
 use crate::schema::tests::{assert_keys, assert_strict_keeps_todays_errors, conforms};
@@ -289,7 +289,7 @@ fn glb(dir: &Path) -> String {
         "buffers": [{"byteLength": bin.len()}],
     });
     let path = dir.join("robot.glb");
-    std::fs::write(&path, solidcraft_io::glb_container(json.to_string().as_bytes(), &bin)).unwrap_or_else(|e| panic!("{e}"));
+    std::fs::write(&path, tanit_io::glb_container(json.to_string().as_bytes(), &bin)).unwrap_or_else(|e| panic!("{e}"));
     path.to_string_lossy().to_string()
 }
 

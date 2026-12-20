@@ -9,7 +9,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use egui_wgpu::wgpu;
-use solidcraft_engine::plugin::shader::{FIRST_TEXTURE_BINDING, HOST_UNIFORM_BYTES, SCREEN_FRAME_BINDING, ShaderKind};
+use tanit_engine::plugin::shader::{FIRST_TEXTURE_BINDING, HOST_UNIFORM_BYTES, SCREEN_FRAME_BINDING, ShaderKind};
 
 /// The picture's format: the shader returns linear colour, the bytes read back are sRGB, as frames are.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -27,7 +27,7 @@ pub(crate) enum Effect {
 /// A screen shader built for the window's GPU.
 pub(crate) struct Ready {
     key: String,
-    shader: solidcraft_engine::plugin::shader::Shader,
+    shader: tanit_engine::plugin::shader::Shader,
     animated: bool,
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -239,8 +239,8 @@ fn padded_row(width: u32) -> u32 {
 }
 
 /// `ScHost` for a screen: the picture's size, the time, scale 1, no camera, neutral colours, and
-/// the settings. Its layout is `solidcraft_engine::plugin::shader::PRELUDE`'s.
-pub(crate) fn uniforms(size: [u32; 2], time: f32, settings: [f32; solidcraft_engine::plugin::shader::MAX_SETTINGS]) -> Vec<u8> {
+/// the settings. Its layout is `tanit_engine::plugin::shader::PRELUDE`'s.
+pub(crate) fn uniforms(size: [u32; 2], time: f32, settings: [f32; tanit_engine::plugin::shader::MAX_SETTINGS]) -> Vec<u8> {
     let mut f: Vec<f32> = vec![size[0] as f32, size[1] as f32, time, 1.0];
     f.extend([0.0; 12]);
     // top, bottom, accent and text: black, black, white, white; dark.
@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn a_screen_shader_reads_its_size_time_and_settings() {
         let bytes = super::uniforms([960, 600], 2.5, [0.25, 0.5, 0.75, 1.0]);
-        assert_eq!(bytes.len(), solidcraft_engine::plugin::shader::HOST_UNIFORM_BYTES);
+        assert_eq!(bytes.len(), tanit_engine::plugin::shader::HOST_UNIFORM_BYTES);
         let at = |i: usize| f32::from_le_bytes([bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]]);
         assert_eq!((at(0), at(1), at(2)), (960.0, 600.0, 2.5));
         assert_eq!((at(36), at(37), at(38), at(39)), (0.25, 0.5, 0.75, 1.0));

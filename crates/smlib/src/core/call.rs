@@ -52,7 +52,7 @@ pub(crate) fn ops_as<T>(
     if stop.as_ref().is_some_and(solidcore_ops::cancel::CancelToken::is_cancelled) {
         return Err(Error::Cancelled(call));
     }
-    let _span = solidcraft_profile::span("solidcore", call);
+    let _span = tanit_profile::span("solidcore", call);
     let in_flight = super::dump::in_flight(call);
     // an older failure's words and code are not this call's
     drop(solidcore_ops::session::take_failure_detail());

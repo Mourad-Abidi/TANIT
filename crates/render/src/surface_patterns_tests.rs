@@ -129,7 +129,7 @@ fn surface_dynamic_lease_sum_preserves_every_existing_options_capacity() {
 
 #[test]
 fn procedural_roughness_preserves_the_captured_clear_coat() {
-    let coat = solidcraft_viewport::clear_coat::ClearCoat::new(0.8, 0.2, 1.5).unwrap();
+    let coat = tanit_viewport::clear_coat::ClearCoat::new(0.8, 0.2, 1.5).unwrap();
     let original = surface().with_clear_coat(coat);
     let mut input = effect();
     input.roughness_amplitude = 0.2;
@@ -142,8 +142,8 @@ fn procedural_roughness_preserves_the_captured_clear_coat() {
 
 #[test]
 fn procedural_roughness_preserves_the_paint_flakes_under_the_coat() {
-    let coat = solidcraft_viewport::clear_coat::ClearCoat::new(0.8, 0.2, 1.5).unwrap();
-    let flakes = solidcraft_viewport::flakes::FlakeLayer::new(0.6, 0.05, 0.8, 0.3, Vec3::new(0.9, 0.9, 0.9), 1.0, 0.2).unwrap();
+    let coat = tanit_viewport::clear_coat::ClearCoat::new(0.8, 0.2, 1.5).unwrap();
+    let flakes = tanit_viewport::flakes::FlakeLayer::new(0.6, 0.05, 0.8, 0.3, Vec3::new(0.9, 0.9, 0.9), 1.0, 0.2).unwrap();
     let original = surface().with_clear_coat(coat).with_flakes(flakes);
     let mut input = effect();
     input.roughness_amplitude = 0.2;

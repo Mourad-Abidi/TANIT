@@ -16,8 +16,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcraft_geom::fill::{MAX_CROWN, MIN_CROWN};
-use solidcraft_kernel::Construction;
+use tanit_geom::fill::{MAX_CROWN, MIN_CROWN};
+use tanit_kernel::Construction;
 
 use super::check::{truncate, whole};
 use super::config::NameList;
@@ -1239,8 +1239,8 @@ fn patch_word() -> Value {
 
 /// The words a patch's `continuity` may be, as the handler spells them out when it is neither.
 fn patch_continuity_words() -> String {
-    let levels = solidcraft_kernel::continuity_levels(Construction::Patch);
-    solidcraft_kernel::Continuity::words(levels.lowest, levels.highest)
+    let levels = tanit_kernel::continuity_levels(Construction::Patch);
+    tanit_kernel::Continuity::words(levels.lowest, levels.highest)
 }
 
 /// One `{edge, g}` list of a patch's `continuity`, read as `patch_continuity` reads it, with its
@@ -1310,8 +1310,8 @@ fn patch_continuity_schema(generator: &mut SchemaGenerator) -> Schema {
 /// a `points` that isn't a list (or `null`) as left out; the contract refuses it.
 fn patch_points<'de, D: Deserializer<'de>>(d: D) -> Result<Option<FacePoints>, D::Error> {
     let v = Value::deserialize(d)?;
-    let Some(list) = v.as_array().filter(|a| a.len() <= solidcraft_geom::fill_general::MAX_FILL_POINTS) else {
-        return Err(D::Error::custom(whole(format!("`points` must list at most {} points [x,y,z]", solidcraft_geom::fill_general::MAX_FILL_POINTS))));
+    let Some(list) = v.as_array().filter(|a| a.len() <= tanit_geom::fill_general::MAX_FILL_POINTS) else {
+        return Err(D::Error::custom(whole(format!("`points` must list at most {} points [x,y,z]", tanit_geom::fill_general::MAX_FILL_POINTS))));
     };
     if list.iter().all(|q| params::vec3(q).is_some_and(|q| q.is_finite())) {
         Ok(Some(FacePoints(list.clone())))
@@ -1325,7 +1325,7 @@ fn patch_points_schema(generator: &mut SchemaGenerator) -> Schema {
         "description": "Points the patch passes through: at most 64 (a patch on a loop of edges only).",
         "type": "array",
         "items": point_schema(generator),
-        "maxItems": solidcraft_geom::fill_general::MAX_FILL_POINTS
+        "maxItems": tanit_geom::fill_general::MAX_FILL_POINTS
     })
 }
 
@@ -1445,7 +1445,7 @@ pub struct PatchResult {
     /// How the patch meets the faces beside its loop: `all` when it is not g0, and the edges
     /// picked with their own `g`; `{}` when every edge is g0.
     #[schemars(schema_with = "patch_continuity_reply_schema")]
-    pub continuity: solidcraft_doc::PatchContinuity,
+    pub continuity: tanit_doc::PatchContinuity,
 }
 
 fn patch_continuity_reply_schema(generator: &mut SchemaGenerator) -> Schema {

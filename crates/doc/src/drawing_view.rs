@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use cad_values::Plane;
 use serde::{Deserialize, Deserializer, Serialize};
-use solidcraft_feature_drawing::view_orientation::{match_named_view, rotated_looking};
-use solidcraft_geom::drawing_view::{Invalid, NamedView, Scale, basis_looking};
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_render::VisualStyle;
+use tanit_feature_drawing::view_orientation::{match_named_view, rotated_looking};
+use tanit_geom::drawing_view::{Invalid, NamedView, Scale, basis_looking};
+use tanit_geom::paper::line::LineGroup;
+use tanit_render::VisualStyle;
 
 use crate::drawing::view::{kept_turn, turn_sin_cos};
 

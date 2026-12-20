@@ -244,7 +244,7 @@ pub struct DrawId(pub String);
 /// id there that holds a control character. An id with a line break was taken here, and a
 /// design that extruded its profile could no longer be saved.
 pub(crate) fn id_problem(id: &str) -> Option<String> {
-    if !solidcraft_doc::persistent_name::text_fits_name(id) {
+    if !tanit_doc::persistent_name::text_fits_name(id) {
         return Some(format!("the id `{id}` cannot be written into a name whole; give an id without `|`, `,`, `~`, `#`, `]`, `(` or `)`"));
     }
     if id.chars().any(char::is_control) {

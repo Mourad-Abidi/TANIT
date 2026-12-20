@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-ui-intent"
+name = "tanit-ui-intent"
 description = "Toolkit-free descriptions of UI content, host intents and effects"
 version.workspace = true
 edition.workspace = true

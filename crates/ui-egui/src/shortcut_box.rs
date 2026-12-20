@@ -9,12 +9,12 @@ use crate::ui_kit::present::command_search::CommandRow;
 use crate::ui_kit::{Container, Surface};
 use egui::{Pos2, Rect, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::command_specs;
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
+use tanit_engine::command_specs;
 
 use crate::{SolveApp, ui_kit};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// How many recent commands are kept.
 const RECENT: usize = 12;
@@ -130,7 +130,7 @@ impl ShortcutBox {
     }
     /// A command was run from the box: it goes to the front of the recent list.
     pub fn used(&mut self, id: &str) {
-        if solidcraft_engine::find_command(id).is_none() {
+        if tanit_engine::find_command(id).is_none() {
             return;
         }
         self.recent.retain(|r| r != id);
@@ -151,7 +151,7 @@ impl ShortcutBox {
 /// the Drawing workspace's options panel, values `start` gives it). The rest exist for scripts and
 /// agents; picking one only fails with a missing value ("`name` is required"), so search leaves
 /// them out unless their exact id is typed.
-pub(crate) fn listed(app: &SolveApp, c: &solidcraft_engine::CommandSpec) -> bool {
+pub(crate) fn listed(app: &SolveApp, c: &tanit_engine::CommandSpec) -> bool {
     crate::workspace::destination(c).is_some()
         || !needs_values(c.id)
         || app.starts_its_own_way(c.id)
@@ -251,7 +251,7 @@ pub(crate) fn design_rows(app: &SolveApp, query: &str) -> Vec<DesignRow> {
                 target: DesignTarget::Feature(feature.id),
             });
         }
-        let icon = solidcraft_engine::find_command("parameters.change").map_or("", |c| c.icon);
+        let icon = tanit_engine::find_command("parameters.change").map_or("", |c| c.icon);
         for p in params.iter().filter(|p| p.source == "user").take(10_000) {
             let value = p.display_value.or(p.value).filter(|v| v.is_finite()).map_or_else(|| bounded(&p.expression), |v| format!("{v} {}", p.unit));
             rows.push(DesignRow { label: bounded(&p.name), detail: value, icon, target: DesignTarget::Parameter(p.name.clone()) });
@@ -281,7 +281,7 @@ pub(crate) fn typed(line: &str) -> Option<(&str, Result<Value, String>)> {
     let split = line.find(|c: char| c.is_whitespace() || c == '{').unwrap_or(line.len());
     let id = line.get(..split).unwrap_or_default();
     let rest = line.get(split..).unwrap_or_default().trim();
-    let result = if solidcraft_engine::find_command(id).is_none() {
+    let result = if tanit_engine::find_command(id).is_none() {
         Err(tr!("shortcut.no_command", id = id))
     } else {
         serde_json::from_str::<Value>(rest).map_err(|e| tr!("shortcut.json_error", error = &e.to_string()))
@@ -299,7 +299,7 @@ fn closest(query: &str) -> Option<&'static str> {
     command_specs()
         .into_iter()
         .map(|c| {
-            let label = solidcraft_ui_text::tr_command(c.id, c.label);
+            let label = tanit_ui_text::tr_command(c.id, c.label);
             (edit_distance(&q, label), label)
         })
         .filter(|(distance, _)| *distance <= limit)
@@ -549,7 +549,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                             last_recent = Some(is_recent);
                                         }
                                         let highlighted = index == app.sbox.index;
-                                        let spec = solidcraft_engine::find_command(row.command);
+                                        let spec = tanit_engine::find_command(row.command);
                                         let dim = !row.enabled()
                                             || (crate::drawing_workspace::active(app)
                                                 && spec.is_some_and(|c| !crate::render_workspace::interactive_command_info(app, c).enabled));
@@ -719,14 +719,14 @@ mod tests {
     /// exact id still finds them.
     #[test]
     fn script_only_commands_are_found_by_their_exact_id_not_by_name() {
-        let app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         for (query, id) in [
             ("rename parameter", "parameters.rename"),
             ("delete parameter", "parameters.delete"),
             ("comment parameter", "parameters.comment"),
             ("activate configuration", "config.activate"),
         ] {
-            assert!(solidcraft_engine_app::find_command(id).is_some(), "{id} is a command");
+            assert!(tanit_engine_app::find_command(id).is_some(), "{id} is a command");
             assert!(!ids(&search(&app, query)).contains(&id), "{query:?} must not offer {id}");
             assert_eq!(ids(&search(&app, id)).first(), Some(&id), "typing the id {id} finds it first");
         }
@@ -736,7 +736,7 @@ mod tests {
     /// place, a tool, or no required values stays listed (#9734).
     #[test]
     fn search_keeps_every_command_with_a_ribbon_place_a_tool_or_no_values() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let hidden = hidden_now(&app);
         for c in command_specs() {
             let keeps = crate::workspace::destination(c).is_some() || crate::tools::Tool::for_command(c.id).is_some() || !needs_values(c.id);
@@ -754,7 +754,7 @@ mod tests {
     /// something, so search lists it even though it needs values to run (#9734).
     #[test]
     fn search_in_the_drawing_workspace_lists_every_command_that_opens_its_options() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.ui.tab = "DRAWING LAYOUT".into();
         assert!(crate::drawing_workspace::active(&app));
         let ids: Vec<&str> = search(&app, "").into_iter().map(|(id, ..)| id).collect();
@@ -776,11 +776,11 @@ mod tests {
             .and_then(|(_, rest)| rest.split_once("pub(crate) fn interactive("))
             .map(|(body, _)| body)
             .expect("start_with_variant_memory is followed by interactive in lib.rs");
-        let app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let hidden = hidden_now(&app);
         let mut checked = 0;
         for quoted in body.split('"').skip(1).step_by(2) {
-            if let Some(c) = solidcraft_engine_app::find_command(quoted) {
+            if let Some(c) = tanit_engine_app::find_command(quoted) {
                 checked += 1;
                 assert!(!hidden.contains(c.id), "start handles {} by name, but search leaves it out", c.id);
             }
@@ -799,7 +799,7 @@ mod tests {
     /// picker, instead of failing with "`path` is required" (#9734).
     #[test]
     fn export_and_save_as_stay_in_search_and_start_through_the_file_menu() {
-        let app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         for (query, id) in [("export step", "file.export_step"), ("export stl", "file.export_stl"), ("save as", "file.save_as")] {
             assert!(ids(&search(&app, query)).contains(&id), "{query:?} still offers {id}");
             assert!(crate::toolbar::file_menu_row(id).is_some(), "{id} starts through the File menu");
@@ -838,7 +838,7 @@ mod tests {
     /// every frame restarts the text edit's held key, which kept a Wayland key repeat running (#724).
     #[test]
     fn the_search_field_asks_for_focus_once_per_opening() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let ctx = crate::fonts::test_context();
         let field = egui::Id::unique("sc_sbox_text");
         open(&mut app, None);
@@ -979,7 +979,7 @@ mod tests {
 
     #[test]
     fn search_finds_by_name_id_and_panel_and_puts_recent_first() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         assert_eq!(search(&app, "extr").first().map(|x| x.0), Some("solid.extrude"));
         assert_eq!(search(&app, "solid.fil").first().map(|x| x.0), Some("solid.fillet"));
         assert!(search(&app, "constrain").iter().any(|x| x.0 == "sketch.constraint.parallel"), "by panel");
@@ -993,7 +993,7 @@ mod tests {
         let all = search(&app, "");
         assert_eq!((all[0].0, all[1].0), ("solid.revolve", "solid.shell"));
         app.sbox.toggle_pin("solid.extrude");
-        let mut other = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut other = SolveApp::new(tanit_engine::Session::default(), Default::default());
         other.sbox.load(&app.sbox.prefs());
         assert_eq!((other.sbox.pinned.clone(), other.sbox.recent.len()), (vec!["solid.extrude".to_string()], 2));
     }
@@ -1014,25 +1014,25 @@ mod tests {
         };
         assert!(enabled("drawing.view.base.planned"), "known options are inspectable");
         assert!(!enabled("drawing.view.section.planned"), "uncertain tools cannot start");
-        assert!(!solidcraft_engine_app::find_command("drawing.view.base.planned").unwrap().info(&app.session).enabled);
+        assert!(!tanit_engine_app::find_command("drawing.view.base.planned").unwrap().info(&app.session).enabled);
     }
 
     #[test]
     fn solve_sketch_is_not_offered_but_the_command_remains() {
-        let app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         for q in ["solve", "sketch.solve", ""] {
             assert!(!search(&app, q).iter().any(|x| x.0 == "sketch.solve"), "{q:?}");
         }
-        assert!(solidcraft_engine_app::find_command("sketch.solve").is_some(), "agents and MCP keep it");
+        assert!(tanit_engine_app::find_command("sketch.solve").is_some(), "agents and MCP keep it");
     }
 
     /// The box shows each command's label and place in the current language, and finds a name
     /// typed in that language, in English, or an id (#2544).
     #[test]
     fn search_shows_and_matches_the_current_language() {
-        let app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
-        let _ja = solidcraft_ui_text::scope("ja");
-        let ja = solidcraft_ui_text::Locale::for_language("ja");
+        let app = SolveApp::new(tanit_engine::Session::default(), Default::default());
+        let _ja = tanit_ui_text::scope("ja");
+        let ja = tanit_ui_text::Locale::for_language("ja");
         let name = ja.text("cmd.sketch_rectangle_center");
         assert_ne!(name, "Center Rectangle");
         let place = Some((ja.label("SKETCH"), ja.label("CREATE")));
@@ -1046,7 +1046,7 @@ mod tests {
         for (id, tab, panel) in
             [("solid.extrude", "MODEL", "CREATE"), ("inspect.draft", "INSPECT", "CHECK"), ("sketch.constraint.parallel", "SKETCH", "CONSTRAIN")]
         {
-            let c = solidcraft_engine_app::find_command(id).unwrap();
+            let c = tanit_engine_app::find_command(id).unwrap();
             let label = ja.label(c.label);
             let place = Some((ja.label(tab), ja.label(panel)));
             for query in [label, c.label, id, ja.label(tab), tab, ja.label(panel), panel] {
@@ -1063,7 +1063,7 @@ mod tests {
 
     #[test]
     fn a_line_typed_with_json_parameters_runs_the_command() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let before = app.session.doc.features.len();
         app.ui.palette_open = true;
         app.sbox.text = r#"solid.box {"length": 10, "width": 10, "height": 10}"#.into();
@@ -1095,7 +1095,7 @@ mod tests {
     }
     #[test]
     fn command_mode_preserves_parser_and_keeps_invalid_input_editable() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         crate::i18n::install();
         assert!(typed("solid.box").is_none());
         assert_eq!(typed(r#"solid.box {"length":10}"#).unwrap().1.unwrap(), json!({"length":10}));
@@ -1178,7 +1178,7 @@ mod tests {
 
     #[test]
     fn command_search_collection_keeps_the_ranked_commands() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let module = CommandSearch::new().unwrap();
         let mut rt = std::mem::take(&mut app.ui_runtime);
         let mut host = crate::ui_intent::TestHost::default();
@@ -1215,7 +1215,7 @@ mod tests {
 
     #[test]
     fn command_search_rejects_weak_matches_and_unrelated_suggestions() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         assert_eq!(command_score("fillet", "Delete Settings Profile"), 0);
         assert_eq!(command_score("mesure", "Remove Surface Binding"), 0);
         assert!(command_score("mesure", "Measure") > 0);

@@ -16,7 +16,7 @@ use crate::outline::Point;
 use crate::teeth_error::{TeethFailure, Why};
 use cad_geom::interval::Ivl;
 use cad_geom::interval::gamma;
-use solidcraft_kernel::curves::{self, Spline as KernelSpline};
+use tanit_kernel::curves::{self, Spline as KernelSpline};
 
 /// The highest degree accepted.
 pub const MAX_DEGREE: usize = 9;

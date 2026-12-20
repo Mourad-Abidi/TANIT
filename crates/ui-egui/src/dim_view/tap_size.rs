@@ -1,6 +1,6 @@
 //! A single curve picked with a pen or finger offers its size through the dimension editor.
 use super::*;
-use solidcraft_engine::sketch::{CurveKind, Sketch};
+use tanit_engine::sketch::{CurveKind, Sketch};
 
 fn selected(app: &SolveApp) -> Option<(u64, String)> {
     let sketch = app.session.active_sketch?;
@@ -43,11 +43,11 @@ fn size(sk: &Sketch, entity: &str) -> Option<Size> {
         CurveKind::Line { a, b } if !curve.infinite => {
             let start = sk.point(a)?;
             let _ = sk.point(b)?;
-            (ConstraintKind::Length { l: index, value: 0.0 }, "length", solidcraft_engine::sketch::point_along(sk, index, 0.5).unwrap_or(start))
+            (ConstraintKind::Length { l: index, value: 0.0 }, "length", tanit_engine::sketch::point_along(sk, index, 0.5).unwrap_or(start))
         }
         CurveKind::Circle { c, .. } => {
             let center = sk.point(c)?;
-            (ConstraintKind::Diameter { c: index, value: 0.0 }, "diameter", solidcraft_engine::sketch::point_along(sk, index, 0.0).unwrap_or(center))
+            (ConstraintKind::Diameter { c: index, value: 0.0 }, "diameter", tanit_engine::sketch::point_along(sk, index, 0.0).unwrap_or(center))
         }
         CurveKind::Arc { c, a, .. } => {
             let _ = sk.point(c)?;
@@ -55,7 +55,7 @@ fn size(sk: &Sketch, entity: &str) -> Option<Size> {
         }
         _ => return None,
     };
-    let value = solidcraft_engine::sketch::measure_dimension(sk, &kind)?;
+    let value = tanit_engine::sketch::measure_dimension(sk, &kind)?;
     kind.set_value(value);
     let same_ends = |p: usize, q: usize| matches!(curve.kind, CurveKind::Line { a, b } if (p == a && q == b) || (p == b && q == a));
     let horizontal = sk.constraints.iter().any(|c| match c.kind {

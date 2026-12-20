@@ -1,16 +1,16 @@
 //! Native qualification of independent authored shells at their saved placement.
 //! No full assembly or companion geometry; isolated diagnostic lighting only.
 use serde_json::{Value, json};
-use solidcraft_geom::{Mesh, MeshGeom, Vec3Geom};
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_geom::{Mesh, MeshGeom, Vec3Geom};
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductMesh, ProductScene,
     job::{CancelToken, ImageRequest, JobId, JobOptions, Phase},
     transmission::Transmission,
 };
-use solidcraft_viewport::surface::OpaqueSurface;
-use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_viewport::surface::OpaqueSurface;
 type R<T> = Result<T, Box<dyn Error>>;
 fn raw_shell(path: &Path, optics: &Value) -> R<(ProductScene, f64)> {
     let n = fs::metadata(path)?.len();
@@ -63,7 +63,7 @@ fn raw_shell(path: &Path, optics: &Value) -> R<(ProductScene, f64)> {
 }
 
 fn render(
-    h: &solidcraft_render::job::ImageHost,
+    h: &tanit_render::job::ImageHost,
     s: ProductScene,
     req: &ImageRequest,
     opts: JobOptions,
@@ -82,7 +82,7 @@ fn render(
     Ok(exr.to_vec())
 }
 
-fn reject(h: &solidcraft_render::job::ImageHost, s: ProductScene, r: &ImageRequest, o: JobOptions, needle: &str) -> R<()> {
+fn reject(h: &tanit_render::job::ImageHost, s: ProductScene, r: &ImageRequest, o: JobOptions, needle: &str) -> R<()> {
     let err = h.prepare_submission(s, r.clone(), o, None, CancelToken::default()).err().ok_or("combined control unexpectedly admitted")?;
     assert!(err.message.contains(needle), "{err}");
     Ok(())
@@ -154,7 +154,7 @@ fn main() -> R<()> {
             return Err("combined fixture expects exactly 30 original shells and one explicit rejection".into());
         }
         let combine = |meshes: Vec<ProductMesh>| {
-            let bounds = meshes.iter().fold(solidcraft_geom::Aabb3::EMPTY, |b, m| b.union(&m.mesh.bounds()));
+            let bounds = meshes.iter().fold(tanit_geom::Aabb3::EMPTY, |b, m| b.union(&m.mesh.bounds()));
             ProductScene { meshes, bounds }
         };
         let combined_host = wavefront::combined_optical_placement_benchmark_host()?;

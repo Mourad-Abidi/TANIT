@@ -3,7 +3,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::{Plane, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::model::{CurveKind, Sketch};
 use crate::profiles3d::find_planar_3d_profiles;

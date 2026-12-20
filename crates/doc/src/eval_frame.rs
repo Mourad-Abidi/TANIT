@@ -3,15 +3,15 @@
 //! from one end to the other.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
+use tanit_geom::prelude::*;
 
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::{Aabb2, Ring};
-use solidcraft_kernel::{self as kernel, BoolOp};
-use solidcraft_sketch::{CurveKind, Sketch};
+use tanit_geom::{Aabb2, Ring};
+use tanit_kernel::{self as kernel, BoolOp};
+use tanit_sketch::{CurveKind, Sketch};
 
 use super::{ModelBody, ModelState, SolvedSketch, new_name, path_in_frame, select_profiles, sketch_in_feature_frame, val};
 use crate::expr::{Expr, Kind, Value};
@@ -519,7 +519,7 @@ const MIN_OVERLAP: f64 = 1e-6;
 
 /// Whether two bodies overlap, `ba` and `bb` their boxes: boxes sharing a volume first, then exact (the kernel's
 /// intersection, of more than [`MIN_OVERLAP`]), never a mesh.
-fn overlapping(a: &kernel::Body, ba: &solidcraft_geom::Aabb3, b: &kernel::Body, bb: &solidcraft_geom::Aabb3) -> bool {
+fn overlapping(a: &kernel::Body, ba: &tanit_geom::Aabb3, b: &kernel::Body, bb: &tanit_geom::Aabb3) -> bool {
     let both = ba.intersection(bb);
     let size = both.max - both.min;
     // Written as `!(… > …)`, so a box that isn't finite shares nothing.
@@ -540,7 +540,7 @@ pub(super) type Reach = (Vec3, Vec3, f64);
 // ponytail: a capsule round each line, so crossing diagonals with wide boxes skip the exact test; a pair whose
 // capsules meet still pays for it.
 fn apart((a, b, r): Reach, (c, d, s): Reach) -> bool {
-    let (p, q) = solidcraft_geom::mesh_distance::closest_on_segments(a, b, c, d);
+    let (p, q) = tanit_geom::mesh_distance::closest_on_segments(a, b, c, d);
     p.dist(q) > r + s + 1.0
 }
 
@@ -596,8 +596,8 @@ fn resolve_overlaps(
     tool: &dyn Fn(usize) -> Result<Traced>,
 ) -> Result<Split> {
     let n = segments.len();
-    let bounds: Vec<Option<solidcraft_geom::Aabb3>> = made.iter().map(|t| t.as_ref().and_then(|t| t.body.exact_bounds().ok())).collect();
-    let earlier_bounds: Vec<Option<solidcraft_geom::Aabb3>> = earlier.tools.iter().map(|(_, t)| t.body.exact_bounds().ok()).collect();
+    let bounds: Vec<Option<tanit_geom::Aabb3>> = made.iter().map(|t| t.as_ref().and_then(|t| t.body.exact_bounds().ok())).collect();
+    let earlier_bounds: Vec<Option<tanit_geom::Aabb3>> = earlier.tools.iter().map(|(_, t)| t.body.exact_bounds().ok()).collect();
     let body = |m: usize| made.get(m).and_then(Option::as_ref).zip(bounds.get(m).copied().flatten());
     // Member m's line and reach; one not known reaches everywhere.
     let own =
@@ -673,7 +673,7 @@ fn resolve_overlaps(
                     next.push((start, piece));
                     continue;
                 }
-                let _span = solidcraft_profile::span("doc", "overlap_cut");
+                let _span = tanit_profile::span("doc", "overlap_cut");
                 let cut = match kernel::boolean(&piece.body, &cutting.body, BoolOp::Cut) {
                     Ok(Some(cut)) => Traced::step(cut, &[&piece, cutting]),
                     // Nothing left: the piece lies wholly inside the tool.
@@ -704,7 +704,7 @@ fn resolve_overlaps(
             // Wholly before the line's start, or wholly past its end: nothing of it past the start towards the end,
             // or past the end back towards the start.
             let beyond = |t: &Traced| {
-                let _span = solidcraft_profile::span("doc", "piece_beyond");
+                let _span = tanit_profile::span("doc", "piece_beyond");
                 let behind = |at: Vec3, inward: Vec3| {
                     Plane::from_normal(at, inward).is_some_and(|pl| matches!(kernel::reaches_past_plane(&t.body, &pl, 1e-6), Ok(false)))
                 };
@@ -1063,7 +1063,7 @@ fn cut_members(
             let plane =
                 Plane::from_normal(cut.origin, cut.normal).ok_or_else(|| DocError::Invalid(format!("line `{id}`: a corner cut has no plane")))?;
             let (part, tool) = {
-                let _span = solidcraft_profile::span("doc", "corner_cut");
+                let _span = tanit_profile::span("doc", "corner_cut");
                 kernel::half_space(&t.body, &plane, true)?
             };
             let part = part.ok_or_else(|| DocError::Invalid(format!("the member on line `{id}` was cut away completely")))?;
@@ -1175,7 +1175,7 @@ fn overlap_override(segments: &[(String, Vec3, Vec3)], planes: &[MemberPlane], o
     let planar = planes.get(i).is_some_and(Option::is_some) && planes.get(j).is_some_and(Option::is_some);
     let cross = || match (segments.get(i), segments.get(j)) {
         (Some((_, a, b)), Some((_, c, d))) => {
-            let (p, q) = solidcraft_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
+            let (p, q) = tanit_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
             p.dist(q) <= frame_corners::CORNER_TOL
         }
         _ => false,
@@ -1680,13 +1680,13 @@ fn fit_reach(segments: &[(String, Vec3, Vec3)], regions: &[Region2], placed: &dy
         .iter()
         .filter_map(|&t| {
             let (_, c, d) = segments.get(t)?;
-            let at = solidcraft_geom::mesh_distance::closest_on_segments(end, end, *c, *d).1;
+            let at = tanit_geom::mesh_distance::closest_on_segments(end, end, *c, *d).1;
             let plane = placed(t, at);
             corners
                 .as_chunks::<4>()
                 .0
                 .iter()
-                .filter_map(|r| solidcraft_kernel::planar::reach_through_box(end, toward, &sections, r.map(|q| plane.to_world(q))))
+                .filter_map(|r| tanit_kernel::planar::reach_through_box(end, toward, &sections, r.map(|q| plane.to_world(q))))
                 .reduce(f64::max)
         })
         .fold(0.0, f64::max);
@@ -1710,7 +1710,7 @@ fn same_solid(a: &kernel::Body, b: &kernel::Body) -> bool {
 fn open_reach((a, b): (Vec3, Vec3), at_start: bool, own: &Plane, corners: &[Vec2], earlier: &[Reach]) -> Result<f64> {
     let (end, toward) = if at_start { (a, a - b) } else { (b, b - a) };
     let sections: Vec<[Vec3; 4]> = corners.as_chunks::<4>().0.iter().map(|r| r.map(|q| own.to_world(q))).collect();
-    solidcraft_kernel::planar::reach_through_rounds(end, toward, &sections, earlier, a.dist(b))
+    tanit_kernel::planar::reach_through_rounds(end, toward, &sections, earlier, a.dist(b))
         .map_err(|e| DocError::Invalid(format!("how far a fitted end reaches can't be measured: {e}")))
 }
 
@@ -3176,7 +3176,7 @@ pub fn is_crossing(st: &ModelState, sketch: u64, lines: &[String], point: &str) 
 pub fn members_cross(st: &ModelState, sketch: u64, members: &[String]) -> bool {
     let Some(lines) = st.sketch(sketch).and_then(|ss| member_lines(ss, members).ok()) else { return false };
     let [(_, a, b), (_, c, d), ..] = lines.as_slice() else { return false };
-    let (p, q) = solidcraft_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
+    let (p, q) = tanit_geom::mesh_distance::closest_on_segments(*a, *b, *c, *d);
     p.dist(q) <= frame_corners::CORNER_TOL
         && matches!(ending_and_through(&lines, (p + q) * 0.5), (ending, through) if ending.is_empty() && through.len() == lines.len())
 }
@@ -3308,7 +3308,7 @@ fn planar_line(ss: &SolvedSketch, ci: usize) -> Option<(Vec3, Vec3)> {
 
 /// Exact straight stock only: defining line points or one retained analytic line.
 /// A display polyline never turns a spline into straight member stock.
-fn wire_line(w: &solidcraft_sketch::Wire) -> Result<Option<(Vec3, Vec3)>> {
+fn wire_line(w: &tanit_sketch::Wire) -> Result<Option<(Vec3, Vec3)>> {
     paths::wire_line(w).map(|line| line.map(|p| (p.a, p.b)))
 }
 
@@ -3327,7 +3327,7 @@ fn profile_regions(doc: &Document, vals: &BTreeMap<String, Value>, st: &ModelSta
                 ProfileSel::All => material(ss)?,
                 sel => select_profiles(ss, sel)?,
             };
-            (solidcraft_sketch::merge_regions(&picked), ss.name.clone(), Vec2::ZERO)
+            (tanit_sketch::merge_regions(&picked), ss.name.clone(), Vec2::ZERO)
         }
     };
     match regions.len() {
@@ -3342,8 +3342,8 @@ fn profile_regions(doc: &Document, vals: &BTreeMap<String, Value>, st: &ModelSta
 /// their counters filled in), each profile inside an even number of other profiles' outlines,
 /// so nested loops alternate between material and hole.
 fn material(ss: &SolvedSketch) -> Result<Vec<Region2>> {
-    let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
-    let ps = solidcraft_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
+    let drawn = tanit_sketch::find_drawn_profiles(&ss.sketch);
+    let ps = tanit_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
     if ps.is_empty() {
         return Err(crate::eval::no_closed_profiles(ss));
     }
@@ -3443,7 +3443,7 @@ fn round_record(
     profile: &MemberProfile,
     at: Vec2,
     turn: f64,
-    path: &[solidcraft_feature_frames::frame_data::PieceData],
+    path: &[tanit_feature_frames::frame_data::PieceData],
     straight_frame: Option<(Plane, f64)>,
 ) -> Result<Option<crate::frame_cope::RoundMember>> {
     let Some(tube) = round_tube(vals, profile)? else { return Ok(None) };
@@ -3472,12 +3472,12 @@ fn tube_record(
     (diameter, wall): (f64, f64),
     at: Vec2,
     turn: f64,
-    path: &[solidcraft_feature_frames::frame_data::PieceData],
+    path: &[tanit_feature_frames::frame_data::PieceData],
     straight_frame: Option<(Plane, f64)>,
 ) -> Result<Option<crate::frame_cope::RoundMember>> {
     use crate::frame_cope::{Bounds, RoundMember, Terminal};
-    use solidcraft_feature_frames::frame_data::Segment;
-    use solidcraft_feature_frames::tube_cope_route as tube_cope;
+    use tanit_feature_frames::frame_data::Segment;
+    use tanit_feature_frames::tube_cope_route as tube_cope;
     // An off-centre circular profile sweeps about a different centreline at a bend.
     // Straight stock uses the actual extrusion frame, including its centre-pivot translation.
     if straight_frame.is_none() && (at.x.abs() > 1e-9 || at.y.abs() > 1e-9) {
@@ -3501,15 +3501,15 @@ fn tube_record(
         // Reuse the very plane extruded above: recomputing from the path and global turn
         // would lose both the Rotate step's seam direction and the profile-centre pivot.
         Some((plane, length)) => [plane, plane.offset(length)],
-        None => solidcraft_feature_frames::frames_route::stock_terminal_planes(pieces, Vec2::ZERO, turn).map_err(|e| fail(&e))?,
+        None => tanit_feature_frames::frames_route::stock_terminal_planes(pieces, Vec2::ZERO, turn).map_err(|e| fail(&e))?,
     };
-    let start = match solidcraft_feature_frames::frames_route::stock_line_length(first).map_err(|e| fail(&e))? {
+    let start = match tanit_feature_frames::frames_route::stock_line_length(first).map_err(|e| fail(&e))? {
         Some(length) => {
             Some(Terminal::new(tube_cope::terminal_at(&start_plane, length, false).map_err(|e| fail(&e))?, bounds.iter().skip(1).copied().collect()))
         }
         None => None,
     };
-    let end = match solidcraft_feature_frames::frames_route::stock_line_length(last).map_err(|e| fail(&e))? {
+    let end = match tanit_feature_frames::frames_route::stock_line_length(last).map_err(|e| fail(&e))? {
         Some(length) => Some(Terminal::new(
             tube_cope::terminal_at(&end_plane, length, true).map_err(|e| fail(&e))?,
             bounds.iter().take(bounds.len().saturating_sub(1)).copied().collect(),
@@ -3620,7 +3620,7 @@ fn stock_records(
             let id = id.as_deref()?;
             let original = sections.next()?.ok()?;
             let (plane, length, _, _) = trimming::section(doc, vals, f, st, id, original).ok()?;
-            let piece = solidcraft_feature_frames::frames_route::stock_line(plane.origin, plane.offset(length).origin).ok()?;
+            let piece = tanit_feature_frames::frames_route::stock_line(plane.origin, plane.offset(length).origin).ok()?;
             tube_record(tube, Vec2::ZERO, 0.0, &[piece], Some((plane, length))).ok().flatten()
         })
         .collect()

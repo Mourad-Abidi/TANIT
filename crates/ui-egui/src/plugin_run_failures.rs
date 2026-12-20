@@ -2,8 +2,8 @@
 //! The window keeps the record itself, because a run computes on a copy of the session whose
 //! plugin state the window never takes back.
 use serde_json::Value;
-use solidcraft_engine::Session;
-use solidcraft_engine::plugin::run_failures::RunFailure;
+use tanit_engine::Session;
+use tanit_engine::plugin::run_failures::RunFailure;
 
 /// Keep or forget a plugin's last failure after its `plugin.run` request finished with `reply`.
 /// `request` is the control request's parameters (`{command, params}`). A live preview, a form
@@ -21,7 +21,7 @@ pub(crate) fn note(session: &mut Session, request: &Value, reply: &Value) {
         .and_then(Value::as_str)
         .and_then(|path| std::path::Path::new(path).file_name())
         .and_then(|name| name.to_str())
-        .filter(|id| solidcraft_engine::plugin::valid_id(id))
+        .filter(|id| tanit_engine::plugin::valid_id(id))
     else {
         return;
     };

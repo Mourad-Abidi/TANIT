@@ -985,8 +985,8 @@ mod checkbox_in_use {
     use crate::ui_kit::{self, checkbox, test_checkbox_shapes as checkbox_shapes, test_raster as raster, test_textures_update as textures_update};
     use egui::{Rect, Shape, Ui, vec2};
     use serde_json::json;
-    use solidcraft_theme::Tokens;
     use std::collections::HashMap;
+    use tanit_theme::Tokens;
 
     fn surface(
         ui: &mut Ui,
@@ -1016,10 +1016,10 @@ mod checkbox_in_use {
 
     #[test]
     fn actual_config_appearance_preferences_and_menu_boxes_and_ticks_match_at_1x_2x() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         let evidence = std::env::var_os("SOLIDCRAFT_CHECKBOX_EVIDENCE").map(std::path::PathBuf::from);
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for ppp in [1.0, 2.0] {
                 let reference_ctx = crate::fonts::test_context();
                 reference_ctx.set_pixels_per_point(ppp);
@@ -1057,7 +1057,7 @@ mod checkbox_in_use {
                     };
                     appearance.pbr = Some(Default::default());
                     appearance.local.overwrite = true;
-                    app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+                    app.ui.pick_mode = tanit_engine::PickMode::Bodies;
                     if name == "preferences" {
                         // Find the redesigned Layout checkbox by its current visible label.
                         crate::prefs::open_at(&mut app, crate::prefs::PAGE_LAYOUT);
@@ -1139,7 +1139,7 @@ mod checkbox_in_use {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 }
 
@@ -1147,7 +1147,7 @@ mod checkbox_in_use {
 mod disclosure_artwork {
     use crate::{icon_svg, scenario, ui_kit::*};
     use egui::{ColorImage, Pos2, Rect, vec2};
-    use solidcraft_theme::Tokens;
+    use tanit_theme::Tokens;
 
     fn assert_glyph(
         ctx: &egui::Context,
@@ -1166,7 +1166,7 @@ mod disclosure_artwork {
         let master = icon_svg::resolve(id).master;
         let image = icon_svg::render(
             icon_svg::doc_for(master, px).unwrap(),
-            icon_svg::Look { dark: true, accent: None, vision: solidcraft_theme::vision(), palette: None },
+            icon_svg::Look { dark: true, accent: None, vision: tanit_theme::vision(), palette: None },
             px,
         )
         .unwrap();
@@ -1194,9 +1194,9 @@ mod disclosure_artwork {
 
     #[test]
     fn section_card_and_floating_window_folds_render_down_when_open_right_when_closed() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for open in [false, true] {
                 for surface in ["section", "card", "window"] {
                     let ctx = crate::fonts::test_context();
@@ -1247,7 +1247,7 @@ mod disclosure_artwork {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     #[test]
@@ -1263,7 +1263,7 @@ mod disclosure_artwork {
             let size = icon.width().round() as u32;
             let expected = icon_svg::render(
                 icon_svg::doc_for(icon_svg::resolve("chevron").master, size).unwrap(),
-                icon_svg::Look { dark: true, accent: None, vision: solidcraft_theme::vision(), palette: None },
+                icon_svg::Look { dark: true, accent: None, vision: tanit_theme::vision(), palette: None },
                 size,
             )
             .unwrap();
@@ -1398,7 +1398,7 @@ fn host_names_in(source: &str, names: &std::collections::BTreeSet<String>) -> Ve
 /// (the theme) and the kit and its components must take from the host as data.
 fn host_names() -> std::collections::BTreeSet<String> {
     let mut names: std::collections::BTreeSet<String> = crate::workspace::TAB_ACCENTS.names().map(str::to_owned).collect();
-    names.extend(solidcraft_engine_app::command_specs().into_iter().map(|spec| spec.id.to_owned()));
+    names.extend(tanit_engine_app::command_specs().into_iter().map(|spec| spec.id.to_owned()));
     names
 }
 
@@ -1472,7 +1472,7 @@ const KIT_MESSAGE_PREFIXES: &[&str] = &["color.", "navbar.custom.", "search.", "
 /// every host gets them with the kit.
 fn host_message_ids() -> std::collections::BTreeSet<String> {
     let shared: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_str(solidcraft_ui_text::SHARED_ENGLISH).expect("the shared English catalogue is a JSON object");
+        serde_json::from_str(tanit_ui_text::SHARED_ENGLISH).expect("the shared English catalogue is a JSON object");
     all_message_ids()
         .into_iter()
         .filter(|key| !KIT_MESSAGE_PREFIXES.iter().any(|prefix| key.starts_with(prefix)) && !shared.contains_key(key))
@@ -1518,8 +1518,8 @@ fn message_id_guard_finds_host_ids_but_skips_kit_vocabulary_and_tests() {
     let names = host_message_ids();
     assert!(names.contains("prefs.blur_off") && !names.contains("ui.undo") && !names.contains("Invert"));
     let source = r#"
-        fn host() -> &'static str { solidcraft_ui_text::tr_by_id("prefs.blur_off") }
-        fn kit() -> &'static str { solidcraft_ui_text::tr_by_id("ui.undo") }
+        fn host() -> &'static str { tanit_ui_text::tr_by_id("prefs.blur_off") }
+        fn kit() -> &'static str { tanit_ui_text::tr_by_id("ui.undo") }
         fn handle() -> String { format!("prefs:blur_cost:{}", "ai.prefs.pointer_preview_hidden") }
         #[cfg(test)]
         mod tests { fn sample() -> &'static str { "sketch_text.bold" } }
@@ -1650,7 +1650,7 @@ struct ToolDefinitionGuard {
 
 impl<'ast> Visit<'ast> for ToolDefinitionGuard {
     fn visit_ident(&mut self, ident: &'ast syn::Ident) {
-        if named("egui ui_kit solidcraft_ui_kit kit Painter painter Ui", ident) || (!self.controller && named("render SolveApp", ident)) {
+        if named("egui ui_kit tanit_ui_kit kit Painter painter Ui", ident) || (!self.controller && named("render SolveApp", ident)) {
             self.violations.push(ident.to_string());
         }
     }
@@ -1872,7 +1872,7 @@ fn desktop_tool_panels_route_to_the_complete_description() {
 #[test]
 fn package_tool_description_drives_export_options_without_desktop_widgets() {
     use crate::dialogs::tool_body::{Picks, ToolBody, describe};
-    use solidcraft_ui_intent::form::{Element, Field};
+    use tanit_ui_intent::form::{Element, Field};
 
     struct ExportBody;
     impl ToolBody for ExportBody {
@@ -1889,7 +1889,7 @@ fn package_tool_description_drives_export_options_without_desktop_widgets() {
             }
         }
     }
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.run("solid.box", serde_json::json!({"length":10,"width":10,"height":10,"body_name":"Cube"})).unwrap();
     crate::toolbar::run_file_row(&mut app, "package");
     let mut dialog = app.dialog.take().unwrap();
@@ -1972,7 +1972,7 @@ impl<'ast> Visit<'ast> for DirectControls<'_> {
             // can legitimately return a semantic field.
             && !p.path.get_ident().is_some_and(|s| self.local_functions.contains(&s.to_string()))
             && let Some(s) = p.path.segments.last()
-            && (p.path.segments.iter().any(|part| named("ui_kit solidcraft_ui_kit kit", &part.ident) || self.aliases.contains(&part.ident.to_string()))
+            && (p.path.segments.iter().any(|part| named("ui_kit tanit_ui_kit kit", &part.ident) || self.aliases.contains(&part.ident.to_string()))
                 || named(KIT_FIELDS, &s.ident))
             && call.args.first().is_some_and(|a| self.is_ui(a))
         {
@@ -2089,7 +2089,7 @@ struct Boundary {
 }
 impl<'a> Visit<'a> for Boundary {
     fn visit_use_rename(&mut self, r: &'a syn::UseRename) {
-        if named("ui_kit solidcraft_ui_kit kit", &r.ident) || named(KIT_FIELDS, &r.ident) {
+        if named("ui_kit tanit_ui_kit kit", &r.ident) || named(KIT_FIELDS, &r.ident) {
             self.kit_aliases.insert(r.rename.to_string());
         }
     }

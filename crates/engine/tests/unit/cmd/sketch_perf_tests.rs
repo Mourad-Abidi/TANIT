@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -19,8 +19,8 @@ fn big(n: usize) -> Session {
     let id = s.active_sketch.unwrap();
     let mut doc = (*s.doc).clone();
     let sk = doc.sketch_mut(id).unwrap();
-    use solidcraft_kernel::api::record::Vec2;
-    use solidcraft_sketch::ConstraintKind::*;
+    use tanit_kernel::api::record::Vec2;
+    use tanit_sketch::ConstraintKind::*;
     let side = (n as f64).sqrt().ceil() as usize;
     for k in 0..n {
         let (x, y) = ((k % side) as f64 * 30.0, (k / side) as f64 * 30.0);
@@ -54,10 +54,10 @@ fn sketch_perf() {
         let entities = sk.curves.len() + sk.points.len();
         let t = Instant::now();
         let mut k = sk.clone();
-        let rep = solidcraft_sketch::solve(&mut k);
+        let rep = tanit_sketch::solve(&mut k);
         let solve = ms(t);
         let t = Instant::now();
-        let prof = solidcraft_sketch::find_profiles(&k);
+        let prof = tanit_sketch::find_profiles(&k);
         let profiles = ms(t);
         let ss = s.model.state().sketch(id).unwrap().clone();
         let t = Instant::now();
@@ -85,9 +85,9 @@ fn sketch_perf() {
 }
 
 /// Fill sketch `id` with `n` constrained rectangles, each with a circle inside.
-fn fill(doc: &mut solidcraft_doc::Document, id: u64, n: usize, x0: f64) {
-    use solidcraft_kernel::api::record::Vec2;
-    use solidcraft_sketch::ConstraintKind::*;
+fn fill(doc: &mut tanit_doc::Document, id: u64, n: usize, x0: f64) {
+    use tanit_kernel::api::record::Vec2;
+    use tanit_sketch::ConstraintKind::*;
     let Ok(sk) = doc.sketch_mut(id) else { return };
     for k in 0..n {
         let (x, y) = (x0 + k as f64 * 30.0, 0.0);

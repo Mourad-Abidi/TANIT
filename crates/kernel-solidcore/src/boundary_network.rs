@@ -17,8 +17,8 @@ use solidcore_ops::network::{
 };
 use solidcore_record::brep::Brep;
 use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::bspline::NurbsSurface;
-use solidcraft_geom::prelude::*;
+use tanit_geom::bspline::NurbsSurface;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::continuity_order::{Construction, Continuity};
@@ -31,15 +31,15 @@ pub const CROSS_TOLERANCE: f64 = 0.01;
 /// How far the surface may stray from its curves (mm).
 pub const FIT_TOLERANCE: f64 = 1e-4;
 /// Most curves in one direction of a network: kernel-api's, so every build names it.
-pub use solidcraft_kernel_api::op_values::MAX_NETWORK_CURVES;
+pub use tanit_kernel_api::op_values::MAX_NETWORK_CURVES;
 /// Most points picking the edges of one curve, and most sketch curves one curve of a boundary
 /// surface chains: kernel-api's, so every build names them.
-pub use solidcraft_kernel_api::op_values::{MAX_CHAIN_CURVES, MAX_EDGE_PICKS};
+pub use tanit_kernel_api::op_values::{MAX_CHAIN_CURVES, MAX_EDGE_PICKS};
 // kernel-api repeats solidcore's number; the two must agree.
 const _: () = assert!(MAX_NETWORK_CURVES == ops_net::MAX_BOUNDARY_CURVES);
 /// The smallest and largest tangent strength of a G1 or G2 curve: kernel-api's, so every build
 /// names them (the kernel's, `solidcore::nurbs::network::{MIN_STRENGTH, MAX_STRENGTH}`).
-pub use solidcraft_kernel_api::op_values::{MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
+pub use tanit_kernel_api::op_values::{MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
 // kernel-api repeats solidcore's numbers; they must agree.
 const _: () = assert!(MIN_TANGENT_STRENGTH.to_bits() == ops_net::MIN_STRENGTH.to_bits());
 const _: () = assert!(MAX_TANGENT_STRENGTH.to_bits() == ops_net::MAX_STRENGTH.to_bits());
@@ -60,10 +60,10 @@ fn net_order(c: &BoundaryCurve) -> Result<ops_net::Continuity> {
 }
 
 /// Where a curve of a boundary surface comes from: kernel-api's, over this crate's body.
-pub type CurveSource<'a> = solidcraft_kernel_api::op_values::CurveSource<'a, Body>;
+pub type CurveSource<'a> = tanit_kernel_api::op_values::CurveSource<'a, Body>;
 
 /// A curve of a boundary surface: kernel-api's, over this crate's body.
-pub type BoundaryCurve<'a> = solidcraft_kernel_api::op_values::BoundaryCurve<'a, Body>;
+pub type BoundaryCurve<'a> = tanit_kernel_api::op_values::BoundaryCurve<'a, Body>;
 
 /// The face beside edge `e` of `r`, walked the way `forward` says: its surface and domain, and
 /// whether its loop runs the edge the way the chain does. Refused for an edge that is not an
@@ -414,7 +414,7 @@ fn sketch_pieces(label: &str, plane: &Plane, segs: &[Seg2]) -> Result<Vec<solidc
 /// The curves the 3D sketch path `path` is made of, each on its interval, in the path's order: a
 /// drawn spline's spans (cubics), an arc as its circle, any other exact curve as itself, and a
 /// polyline's lines. A span is one curve however many points [`crate::point_path_points`] gives it
-/// ([`solidcraft_geom::catmull_rom::SPAN_SAMPLES`] for a drawn spline's): the proof of a side
+/// ([`tanit_geom::catmull_rom::SPAN_SAMPLES`] for a drawn spline's): the proof of a side
 /// runs once a curve ([`input_gap`]), and a proof costs the same for a short line as for a whole
 /// span (#26358). A curve of no length is left out: it bounds nothing, as a line between two
 /// equal points bounds nothing.
@@ -556,7 +556,7 @@ fn free_ends(label: &str, curves: &[(solidcore_record::brep::Curve, [f64; 2])]) 
 /// (`SmSurface::Test #1 Bad Surf FlatCorner`), and Stitch runs that check: the surface is refused
 /// here, naming the two `boundary` curves that meet there, rather than left for the next
 /// operation to fail on. Whether a corner is flat is the kernel's own test of the built face
-/// ([`solidcraft_smlib::Brep::face_flat_corners`]); the curves named are the sides with an end
+/// ([`tanit_smlib::Brep::face_flat_corners`]); the curves named are the sides with an end
 /// at the corner, within [`CROSS_TOLERANCE`] ([`meet`]).
 fn flat_corner_refusal(corner: Vec3, boundary: &[&BoundaryCurve]) -> Result<KernelError> {
     // the sides with an end at the corner
@@ -993,7 +993,7 @@ mod tests {
     fn flat(u: &[BoundaryCurve], v: &[BoundaryCurve]) -> (Body, f64) {
         let body = boundary_surface(u, v).unwrap();
         assert!(body.is_surface() && body.face_count() == 1);
-        let check = body.smlib().unwrap().check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let check = body.smlib().unwrap().check(tanit_smlib::CheckLevel::All).unwrap();
         assert!(check.is_valid(), "{check}");
         let area = body.faces(0.01).unwrap().iter().map(|f| f.area).sum();
         (body, area)
@@ -1710,7 +1710,7 @@ mod tests {
         let (near, far) = (arch(0.0), arch(40.0));
         let pieces = |c: &BoundaryCurve| input_curves(c).unwrap().unwrap().len();
         assert_eq!(pieces(&on_path("U1", &near)), 4, "one curve a span");
-        assert_eq!(pieces(&on_points("U1", &near)), 4 * solidcraft_geom::catmull_rom::SPAN_SAMPLES, "points alone: a line between each two");
+        assert_eq!(pieces(&on_points("U1", &near)), 4 * tanit_geom::catmull_rom::SPAN_SAMPLES, "points alone: a line between each two");
 
         let by_path = boundary_surface(&[on_path("U1", &near), on_path("U2", &far)], &[]).unwrap();
         let by_points = boundary_surface(&[on_points("U1", &near), on_points("U2", &far)], &[]).unwrap();
@@ -1834,14 +1834,14 @@ mod tests {
                 let order: [bool; 2] = if run % 2 == 0 { [true, false] } else { [false, true] };
                 for spans in order {
                     let (u, v) = (curves(&across, "U", spans), curves(&along, "V", spans));
-                    solidcraft_profile::reset();
-                    solidcraft_profile::set_enabled(true);
+                    tanit_profile::reset();
+                    tanit_profile::set_enabled(true);
                     let t = std::time::Instant::now();
                     let body = boundary_surface(&u, &v).unwrap();
                     let ms = t.elapsed().as_secs_f64() * 1e3;
-                    solidcraft_profile::set_enabled(false);
+                    tanit_profile::set_enabled(false);
                     // the span is entered twice a proof (the curve's form, then the proof)
-                    let proofs = solidcraft_profile::report().rows.iter().find(|r| r.name == "curve_face_gap_bound").map_or(0, |r| r.count / 2);
+                    let proofs = tanit_profile::report().rows.iter().find(|r| r.name == "curve_face_gap_bound").map_or(0, |r| r.count / 2);
                     println!(
                         "NETWORK_BENCH {nu}x{nv} run={run} sides_proved_on={} ms={ms:.0} proofs={proofs} faces={} widest_tolerance={:.2e}",
                         if spans { "spans" } else { "lines" },

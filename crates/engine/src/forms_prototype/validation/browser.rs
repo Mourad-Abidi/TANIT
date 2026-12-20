@@ -2,7 +2,7 @@
 use super::{check_fit, check_tolerance, error, initial_reply, params};
 use crate::{Result, Session, doc, schema};
 use serde::{Deserialize, Serialize};
-use solidcraft_feature_forms::{Cage, hierarchy::Hierarchy};
+use tanit_feature_forms::{Cage, hierarchy::Hierarchy};
 
 const MAX_POINTS: usize = 384;
 const MAX_FACES: usize = 256;
@@ -101,9 +101,9 @@ impl BrowserCheck {
 fn bounded_source(
     cage: &Cage,
     hierarchy: Option<&Hierarchy>,
-    params: &solidcraft_feature_forms::primitives::Parameters,
+    params: &tanit_feature_forms::primitives::Parameters,
     imported: Option<&doc::forms::Imported>,
-    symmetry: Option<&solidcraft_feature_forms::symmetry::Symmetry>,
+    symmetry: Option<&tanit_feature_forms::symmetry::Symmetry>,
 ) -> bool {
     let max_points = if hierarchy.is_some() { MAX_REFINED_POINTS } else { MAX_POINTS };
     let topology_fits = match hierarchy {

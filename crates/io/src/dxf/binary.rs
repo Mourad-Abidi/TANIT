@@ -203,7 +203,7 @@ pub fn dxf_text_from_bytes(bytes: &[u8]) -> Result<String> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     /// A binary DXF writer for tests, from the same reference: two-byte codes when `wide`.
     pub(crate) struct BinaryDxf {

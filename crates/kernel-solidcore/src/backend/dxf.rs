@@ -4,7 +4,7 @@
 
 use solidcore_ops::dxf::{export, import};
 use solidcore_record::{Seg2, Vec2};
-use solidcraft_kernel_api::dxf::{Bounds, Dxf, EllipseSupport, PathRefusal, PathShape, PathStyle, ScalarEncoding, Vertex};
+use tanit_kernel_api::dxf::{Bounds, Dxf, EllipseSupport, PathRefusal, PathShape, PathStyle, ScalarEncoding, Vertex};
 
 use super::Solidcore;
 

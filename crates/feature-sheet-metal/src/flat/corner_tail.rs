@@ -3,7 +3,7 @@
 use super::refusal::CornerTailRefusal;
 use cad_values::Vec2;
 use cad_values::{Loop2, Region2, Seg2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// One original outer segment consumed by a contour edit. `whole` is false when
 /// the complete input is not certified retained. These are construction indices, not matches.
@@ -191,7 +191,7 @@ fn set_back_past_impl(
     }
     out.splice(k..=k, side);
     let outer = Loop2 { segs: out };
-    if past_line.is_some() && solidcraft_kernel::affine::loop_crosses_itself(&outer, tol) == Some(true) {
+    if past_line.is_some() && tanit_kernel::affine::loop_crosses_itself(&outer, tol) == Some(true) {
         return None;
     }
     if trace {

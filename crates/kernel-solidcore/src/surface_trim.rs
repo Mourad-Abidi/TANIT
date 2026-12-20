@@ -5,7 +5,7 @@
 
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_record::{Plane, Seg2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::splitface::{SplitTool, ToolSide};
@@ -15,7 +15,7 @@ use crate::{KernelError, Result};
 /// Most points one trim picks with.
 const MAX_PICKS: usize = 10_000;
 
-pub use solidcraft_kernel_api::TrimKeep;
+pub use tanit_kernel_api::TrimKeep;
 
 /// `keep` picks something, with finite points, and not too many.
 fn check_keep(keep: &TrimKeep<'_>) -> Result<()> {
@@ -66,8 +66,8 @@ fn sheet_trim(body: &Body, sheet: &Body, keep: TrimKeep) -> Result<Option<Body>>
         let points: Vec<[f64; 3]> = keep.points().iter().map(|p| [p.x, p.y, p.z]).collect();
         let result = match target.trim_sheet(&tool, &points) {
             Ok(result) => result,
-            Err(solidcraft_smlib::Error::Refused(solidcore_ops::Error::CurveDoesNotCut)) => return Ok(None),
-            Err(solidcraft_smlib::Error::Refused(solidcore_ops::Error::Unsupported(why))) if why == solidcore_ops::trim::SHEET_PICK_ON_A_CUT => {
+            Err(tanit_smlib::Error::Refused(solidcore_ops::Error::CurveDoesNotCut)) => return Ok(None),
+            Err(tanit_smlib::Error::Refused(solidcore_ops::Error::Unsupported(why))) if why == solidcore_ops::trim::SHEET_PICK_ON_A_CUT => {
                 return Err(pick_on_the_cut());
             }
             Err(e) => return Err(crate::smlib_error("trim sheet", e)),
@@ -88,7 +88,7 @@ fn sheet_trim(body: &Body, sheet: &Body, keep: TrimKeep) -> Result<Option<Body>>
 /// [`Body::is_surface`] cannot tell from a solid) splits into open regions the same way, so the
 /// caller decides that `body` is a surface.
 pub fn split_sheet_where_it_cuts(body: &Body, sheet: &Body) -> Result<Option<Vec<Body>>> {
-    let _span = solidcraft_profile::span("kernel", "split_sheet_where_it_cuts");
+    let _span = tanit_profile::span("kernel", "split_sheet_where_it_cuts");
     body.require_brep("split")?;
     sheet.require_brep("a split tool")?;
     if std::ptr::eq(body, sheet) {
@@ -102,7 +102,7 @@ pub fn split_sheet_where_it_cuts(body: &Body, sheet: &Body) -> Result<Option<Vec
         let tool = crate::native::smlib_body(sheet)?;
         let parts = match target.split_sheet(&tool) {
             Ok(parts) => parts,
-            Err(solidcraft_smlib::Error::Refused(solidcore_ops::Error::CurveDoesNotCut)) => return Ok(None),
+            Err(tanit_smlib::Error::Refused(solidcore_ops::Error::CurveDoesNotCut)) => return Ok(None),
             Err(e) => return Err(crate::smlib_error("split sheet", e)),
         };
         let counts = crate::record::counts(&[body]);
@@ -243,7 +243,7 @@ fn cut_regions(x: &Body, split: &Body, tool: &SplitTool) -> Result<(Vec<usize>, 
 /// [`trim_keep`]'s.
 pub fn stop_at_bodies(walls: &Body, bodies: &[&Body], starts: &[Vec3], along: Vec3) -> Result<(Body, bool)> {
     const NAME: &str = "the imprint of the bodies in the walls' way";
-    let _span = solidcraft_profile::span("kernel", "stop_at_bodies");
+    let _span = tanit_profile::span("kernel", "stop_at_bodies");
     walls.require_brep("trim")?;
     check_keep(&TrimKeep::Regions(starts))?;
     let no_form = || KernelError::Failed(format!("{NAME}: a body has no solidcore form"));
@@ -275,7 +275,7 @@ pub fn stop_at_bodies(walls: &Body, bodies: &[&Body], starts: &[Vec3], along: Ve
 /// past a side of it, is refused. The history is over `[long]`, as [`stop_at_bodies`]'s.
 pub(crate) fn stop_extension(long: &Body, original: &Body, inside: &[Vec3], target: &Body) -> Result<Body> {
     const NAME: &str = "the imprint of the body the surface extends up to";
-    let _span = solidcraft_profile::span("kernel", "stop_extension");
+    let _span = tanit_profile::span("kernel", "stop_extension");
     if target.is_mesh() {
         return Err(KernelError::Invalid("not supported yet: extending a surface up to a mesh body (pick a solid or surface body)".into()));
     }
@@ -299,7 +299,7 @@ pub(crate) fn stop_extension(long: &Body, original: &Body, inside: &[Vec3], targ
 /// mesh body, lies apart from the extension, or is met from in front nowhere.
 pub(crate) fn faces_met_first(long: &Body, original: &Body, inside: &[Vec3], target: &Body) -> Result<Vec<(usize, Vec<Vec3>)>> {
     const NAME: &str = "the faces of the body the extension first meets";
-    let _span = solidcraft_profile::span("kernel", "faces_met_first");
+    let _span = tanit_profile::span("kernel", "faces_met_first");
     if target.is_mesh() || crate::apart(long, target)? {
         return Ok(Vec::new());
     }
@@ -312,7 +312,7 @@ pub(crate) fn faces_met_first(long: &Body, original: &Body, inside: &[Vec3], tar
 }
 
 /// What an extrude To Next found ([`extrude_to_next`]), over solidcore's body: kernel-api's value.
-pub type ToNextEnd = solidcraft_kernel_api::op_values::ToNextEnd<Body>;
+pub type ToNextEnd = tanit_kernel_api::op_values::ToNextEnd<Body>;
 
 /// A solid extrude To Next, as solidcore-ops does it ([`solidcore_ops::stop::extrude_to_next`]):
 /// the straight prism `prism`, run along `along` from its start cap past every body, cut where
@@ -323,7 +323,7 @@ pub type ToNextEnd = solidcraft_kernel_api::op_values::ToNextEnd<Body>;
 pub fn extrude_to_next(prism: &Body, bodies: &[&Body], along: Vec3) -> Result<ToNextEnd> {
     const NAME: &str = "the extrude To Next";
     use solidcore_ops::stop::{NextFace, ToNext};
-    let _span = solidcraft_profile::span("kernel", "extrude_to_next");
+    let _span = tanit_profile::span("kernel", "extrude_to_next");
     prism.require_brep("extrude To Next")?;
     let no_form = || KernelError::Failed(format!("{NAME}: a body has no solidcore form"));
     let form = prism.ops_body().ok_or_else(no_form)?;
@@ -367,7 +367,7 @@ pub fn extrude_to_next(prism: &Body, bodies: &[&Body], along: Vec3) -> Result<To
 
 /// A solidcore-ops stop run under this call's cancellation, its errors as this crate's.
 fn stopped<T>(name: &str, stop: impl FnOnce() -> solidcore_ops::Result<T>) -> Result<T> {
-    match solidcraft_smlib::stop::token() {
+    match tanit_smlib::stop::token() {
         Some(token) => solidcore_ops::cancel::within(&token, stop),
         None => stop(),
     }
@@ -424,14 +424,14 @@ pub fn trim_dropped_keep(body: &Body, plane: &Plane, curves: &[Vec<Seg2>], keep:
 /// A dropped-curve trim's refusal in the user's words: curves that divide no face, and what
 /// solidcore refuses with a reason of its own (a curve that lands on no face, a point to keep
 /// on a cut line); anything else as SMLib's failure.
-fn dropped_refusal(e: solidcraft_smlib::Error) -> KernelError {
+fn dropped_refusal(e: tanit_smlib::Error) -> KernelError {
     use solidcore_ops::Error as Ops;
     match e {
-        solidcraft_smlib::Error::Refused(Ops::CurveDoesNotCut) => KernelError::Invalid(
+        tanit_smlib::Error::Refused(Ops::CurveDoesNotCut) => KernelError::Invalid(
             "a sketch curve, projected along the surface's normal, doesn't divide the surface: each curve must close, reach the surface's edges or end on another curve"
                 .into(),
         ),
-        solidcraft_smlib::Error::Refused(Ops::Unsupported(why)) => KernelError::Invalid(why.to_string()),
+        tanit_smlib::Error::Refused(Ops::Unsupported(why)) => KernelError::Invalid(why.to_string()),
         e => crate::smlib_error("SMLib trim", e),
     }
 }

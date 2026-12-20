@@ -1,6 +1,6 @@
 //! Contracts and result types for the command in `cmd/hole_callout.rs` (#7605, W29a).
 //!
-//! The reply mirrors [`solidcraft_doc::drawing::hole_callout::Resolution`] and its callout, which
+//! The reply mirrors [`tanit_doc::drawing::hole_callout::Resolution`] and its callout, which
 //! the handler converts field by field, so the schema can't drift from what it returns.
 
 use std::borrow::Cow;
@@ -9,8 +9,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use solidcraft_doc::drawing::hole_callout::{self as doc, MAX_DECIMALS};
-use solidcraft_doc::thread_forms::ThreadHand;
+use tanit_doc::drawing::hole_callout::{self as doc, MAX_DECIMALS};
+use tanit_doc::thread_forms::ThreadHand;
 
 /// A Hole feature, by its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

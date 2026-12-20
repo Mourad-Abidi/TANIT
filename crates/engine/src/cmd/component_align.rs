@@ -4,8 +4,8 @@
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_doc::{IDENTITY, mat_inverse, mat_mul, rigid};
-use solidcraft_geom::prelude::*;
+use tanit_doc::{IDENTITY, mat_inverse, mat_mul, rigid};
+use tanit_geom::prelude::*;
 
 use super::{occurrence, occurrence_path, valid_position};
 use crate::params::{bad, vec3};
@@ -98,8 +98,8 @@ fn world_pick(
     p: &Value,
     pk: &str,
     fk: &str,
-    plane: &Option<solidcraft_doc::PlaneRef>,
-    vals: &std::collections::BTreeMap<String, solidcraft_doc::expr::Value>,
+    plane: &Option<tanit_doc::PlaneRef>,
+    vals: &std::collections::BTreeMap<String, tanit_doc::expr::Value>,
     cmd: &str,
 ) -> Result<(Vec3, Option<Vec3>)> {
     if let Some(pl_ref) = plane {
@@ -180,9 +180,8 @@ pub(super) fn align(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
 
-    let plane = |key: &str| -> Result<Option<solidcraft_doc::PlaneRef>> {
-        p.get(key).map(|v| super::super::features::plane_param(s, Some(v), cmd)).transpose()
-    };
+    let plane =
+        |key: &str| -> Result<Option<tanit_doc::PlaneRef>> { p.get(key).map(|v| super::super::features::plane_param(s, Some(v), cmd)).transpose() };
     let (from_plane, to_plane) = (plane("from_plane")?, plane("to_plane")?);
     let vals = s.doc.evaluation_values();
     let (from, from_normal) = world_pick(s, p, "from", "from_face", &from_plane, &vals, cmd)?;
@@ -203,7 +202,7 @@ pub(super) fn align(s: &mut Session, p: &Value) -> Result<Value> {
         // Coaxial, the least turn onto the axis; `flip` turns it over from there.
         let meet = if coaxial && a.dot(b) >= 0.0 { b } else { b * -1.0 };
         let want = if flip { meet * -1.0 } else { meet };
-        if let Some((turn_axis, theta)) = solidcraft_kernel::affine::turn_between([a.x, a.y, a.z], [want.x, want.y, want.z])
+        if let Some((turn_axis, theta)) = tanit_kernel::affine::turn_between([a.x, a.y, a.z], [want.x, want.y, want.z])
             && theta.abs() > 1e-12
         {
             axis = Vec3::new(turn_axis[0], turn_axis[1], turn_axis[2]);
@@ -213,7 +212,7 @@ pub(super) fn align(s: &mut Session, p: &Value) -> Result<Value> {
     // Onto a plane or a face the component goes straight along its normal, keeping where it is
     // across it (#21331); onto a point it lands on it.
     let onto = to_plane.is_some() || p.get("to_face").is_some();
-    let along = |n: Vec3| solidcraft_kernel::affine::distance_along(from.into(), n.into(), to.into());
+    let along = |n: Vec3| tanit_kernel::affine::distance_along(from.into(), n.into(), to.into());
     let d = match to_normal.and_then(Vec3::normalized) {
         Some(n) if onto => n * along(n),
         // Coaxial: across the target's axis only, keeping the place along it.
@@ -258,7 +257,7 @@ pub(super) fn align(s: &mut Session, p: &Value) -> Result<Value> {
             let doc_transform = s.doc.occurrences.iter().find(|o| o.id == id).map(|o| o.transform).unwrap_or(IDENTITY);
             let prior_uncaptured = s.uncaptured_moves().get(&id).copied();
             s.pending_moves.insert(id, next);
-            let step = crate::occurrences::captured_move_from_delta(id, solidcraft_doc::MoveSpace::Local, &local_delta, None);
+            let step = crate::occurrences::captured_move_from_delta(id, tanit_doc::MoveSpace::Local, &local_delta, None);
             s.record_pending_move(id, doc_transform, prior_uncaptured, None, next, step);
         }
         s.revision += 1;

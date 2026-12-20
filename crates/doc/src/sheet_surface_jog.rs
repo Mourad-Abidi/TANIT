@@ -5,9 +5,9 @@
 //! flat keeps its size.
 
 use cad_geom::det::DetMath;
-use solidcraft_feature_sheet_metal::JointKind;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::{Vec2, Vec3};
+use tanit_feature_sheet_metal::JointKind;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::{Vec2, Vec3};
 
 use crate::{DocError, FoldSide, Result, SurfaceSheet};
 
@@ -145,7 +145,7 @@ impl SurfaceSheet {
             folded.places.get(wall_panel).copied().flatten().ok_or_else(|| DocError::Invalid("a panel of the jog has no place".into()))?
         };
         // Across the bend into the wall, in the wall's chart: an anchor's `b` panel lies on the
-        // right of its line ([`solidcraft_feature_sheet_metal::Anchor`]).
+        // right of its line ([`tanit_feature_sheet_metal::Anchor`]).
         let into = -along.perp();
         let start = from + into * wall;
         let (a2, b2) = (at.point(on(start)), at.point(on(start + along * length)));

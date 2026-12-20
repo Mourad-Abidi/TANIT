@@ -15,12 +15,12 @@ use crate::selection::SelectionExt as _;
 use crate::tool_form::Field;
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::joints::{self, JointKind};
-use solidcraft_engine::doc::{Mat, apply_point, apply_vector, is_identity, mat_inverse, mat_mul, rigid};
-use solidcraft_engine::geom::Aabb3;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::doc::joints::{self, JointKind};
+use tanit_engine::doc::{Mat, apply_point, apply_vector, is_identity, mat_inverse, mat_mul, rigid};
+use tanit_engine::geom::Aabb3;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
@@ -43,7 +43,7 @@ pub const OBJECT_COMPONENTS: usize = 0;
 pub const OBJECT_BODIES: usize = 1;
 
 /// A fresh Move dialog of a type (all values zero).
-pub fn kind(mode: usize, doc: &solidcraft_engine::doc::Document) -> Kind {
+pub fn kind(mode: usize, doc: &tanit_engine::doc::Document) -> Kind {
     let z = || crate::length_input::default(doc, "0");
     let a = || "0 deg".to_string();
     Kind::Move { mode, x: z(), y: z(), z: z(), rx: a(), ry: a(), rz: a(), angle: a() }
@@ -134,7 +134,7 @@ fn switch_type(app: &SolveApp, d: &mut Dialog, m: usize) {
 /// (a parameter) other than zero, and no turn kept from an edited move.
 fn unturned_free_translation(app: &SolveApp, d: &Dialog) -> Option<[String; 3]> {
     let Kind::Move { mode: FREE, x, y, z, rx, ry, rz, .. } = &d.kind else { return None };
-    let still = |a: &String| solidcraft_engine::doc::expr::references(a).is_empty() && ang(app, a).is_ok_and(|v| v.abs() <= 1e-12);
+    let still = |a: &String| tanit_engine::doc::expr::references(a).is_empty() && ang(app, a).is_ok_and(|v| v.abs() <= 1e-12);
     let kept_turn = ["axis", "angle"].iter().any(|k| d.extra.contains_key(*k));
     ([rx, ry, rz].into_iter().all(still) && !kept_turn).then(|| [x.clone(), y.clone(), z.clone()])
 }
@@ -183,7 +183,7 @@ fn one_kind(app: &SolveApp, d: &mut Dialog) {
 /// and a body outside every component is refused. With bodies picked, a component is refused,
 /// unless it holds one of them: then the whole component moves, so the picks become components
 /// and the ones inside it give way to it. Anything is taken while nothing is picked.
-pub(crate) fn admit(s: &solidcraft_engine::Session, d: &mut Dialog, sel: Sel) -> Option<Sel> {
+pub(crate) fn admit(s: &tanit_engine::Session, d: &mut Dialog, sel: Sel) -> Option<Sel> {
     if !matches!(d.kind, Kind::Move { .. }) || d.active != 0 || d.editing.is_some() {
         return Some(sel);
     }
@@ -240,7 +240,7 @@ fn switch_object(app: &SolveApp, d: &mut Dialog, o: usize) {
 /// The picks as components: a body stands for the component it is in, once for all its bodies,
 /// and a component inside another picked one moves with it. A body outside every component drops
 /// out.
-fn to_components(session: &solidcraft_engine::Session, d: &mut Dialog) {
+fn to_components(session: &tanit_engine::Session, d: &mut Dialog) {
     let Some(input) = d.inputs.first_mut() else { return };
     let mut paths: Vec<Vec<u64>> = Vec::new();
     for s in &input.items {
@@ -492,7 +492,7 @@ pub(crate) fn matrix_rows(m: &Mat) -> Vec<f64> {
 /// Whether a JSON string or array of strings references any user/model parameter.
 fn has_param_ref(v: &Value) -> bool {
     match v {
-        Value::String(s) => !solidcraft_engine::doc::expr::references(s).is_empty(),
+        Value::String(s) => !tanit_engine::doc::expr::references(s).is_empty(),
         Value::Array(items) => items.iter().any(has_param_ref),
         _ => false,
     }
@@ -638,9 +638,7 @@ fn compute_constraint(app: &SolveApp, places: &[Vec<u64>]) -> MoveConstraint {
     for &(_, occ_id, ref why) in &blocked {
         let grounded = doc.occurrences.iter().any(|o| o.id == occ_id && o.grounded);
         if grounded || s.held_by_rigid_group(occ_id).is_some() {
-            return MoveConstraint::FullyConstrained {
-                reason: solidcraft_ui_text::format("dialog.move_constraint_fixed", &[("reason", why.as_str())]),
-            };
+            return MoveConstraint::FullyConstrained { reason: tanit_ui_text::format("dialog.move_constraint_fixed", &[("reason", why.as_str())]) };
         }
     }
 
@@ -649,7 +647,7 @@ fn compute_constraint(app: &SolveApp, places: &[Vec<u64>]) -> MoveConstraint {
         let dof = sol.dof.get(&occ_id).copied().unwrap_or(6);
         if dof == 0 {
             return MoveConstraint::FullyConstrained {
-                reason: solidcraft_ui_text::format("dialog.move_constraint_zero_dof", &[("reason", why.as_str())]),
+                reason: tanit_ui_text::format("dialog.move_constraint_zero_dof", &[("reason", why.as_str())]),
             };
         }
     }
@@ -672,18 +670,15 @@ fn compute_constraint(app: &SolveApp, places: &[Vec<u64>]) -> MoveConstraint {
         .filter(|j| !j.suppressed && (j.a.occurrence == summary_occ || j.b.occurrence == summary_occ))
         .map(|j| j.name.as_str())
         .collect();
-    let by = if joint_names.is_empty() {
-        solidcraft_ui_text::tr_by_id("dialog.move_constraint_joints_fallback").to_string()
-    } else {
-        joint_names.join(", ")
-    };
+    let by =
+        if joint_names.is_empty() { tanit_ui_text::tr_by_id("dialog.move_constraint_joints_fallback").to_string() } else { joint_names.join(", ") };
     let dof_str = dof.to_string();
-    MoveConstraint::ComplexConstrained { reason: solidcraft_ui_text::format("dialog.move_constraint_complex", &[("dof", &dof_str), ("joints", &by)]) }
+    MoveConstraint::ComplexConstrained { reason: tanit_ui_text::format("dialog.move_constraint_complex", &[("dof", &dof_str), ("joints", &by)]) }
 }
 
 fn single_joint_constraint(
-    doc: &solidcraft_engine::doc::Document,
-    st: &solidcraft_engine::doc::ModelState,
+    doc: &tanit_engine::doc::Document,
+    st: &tanit_engine::doc::ModelState,
     sol: &joints::Solution,
     occ_id: u64,
 ) -> Option<MoveConstraint> {
@@ -739,7 +734,7 @@ fn single_joint_constraint(
         free_translate[2].and_then(|i| base_values.get(i).copied()).unwrap_or(0.0),
     );
     let pivot = origin_a + fx * base_t.x + fy * base_t.y + fz * base_t.z;
-    let reason = solidcraft_ui_text::format(msg_key, &[("joint", j.name.as_str())]);
+    let reason = tanit_ui_text::format(msg_key, &[("joint", j.name.as_str())]);
 
     Some(MoveConstraint::SingleJoint(Box::new(SingleJointConstraint {
         joint_id: j.id,
@@ -1138,9 +1133,9 @@ fn sel_point(app: &SolveApp, d: &Dialog, s: Option<&Sel>) -> Option<Vec3> {
         Sel::Edge { body, index, point } => {
             // As every pick reads the placed model: one that cannot be placed has no bodies here.
             let st = match d.editing {
-                Some((id, _)) => std::sync::Arc::new(
-                    solidcraft_engine::doc::world_state(&app.session.doc, &app.session.model.state_before(id)).unwrap_or_default(),
-                ),
+                Some((id, _)) => {
+                    std::sync::Arc::new(tanit_engine::doc::world_state(&app.session.doc, &app.session.model.state_before(id)).unwrap_or_default())
+                }
                 None => crate::open_meshing::session_world(&app.session),
             };
             // The centre is found where the body was modelled; the picked point is where it stands.
@@ -1157,9 +1152,9 @@ fn sel_point(app: &SolveApp, d: &Dialog, s: Option<&Sel>) -> Option<Vec3> {
                 _ => return None,
             };
             let state = crate::open_meshing::session_world(&app.session);
-            solidcraft_engine::doc::construct::sketch_point_position(&state, sketch, point)
+            tanit_engine::doc::construct::sketch_point_position(&state, sketch, point)
         }
-        Sel::ConstructionPoint { name, feature } => solidcraft_engine::view::construction_points(&app.session)
+        Sel::ConstructionPoint { name, feature } => tanit_engine::view::construction_points(&app.session)
             .into_iter()
             .find_map(|(f, candidate, point)| feature.map_or(candidate == *name, |id| f == id).then_some(point)),
         _ => None,
@@ -1365,19 +1360,14 @@ pub(crate) fn keeps_axes(app: &SolveApp, d: &Dialog) -> bool {
 /// before it, so a pole the bodies are moved away from is still found.
 pub(crate) fn axes_through(app: &SolveApp, editing: Option<u64>, bodies: &[String]) -> Vec<u64> {
     let world = match editing {
-        Some(id) => {
-            std::sync::Arc::new(solidcraft_engine::doc::world_state(&app.session.doc, &app.session.model.state_before(id)).unwrap_or_default())
-        }
+        Some(id) => std::sync::Arc::new(tanit_engine::doc::world_state(&app.session.doc, &app.session.model.state_before(id)).unwrap_or_default()),
         None => crate::open_meshing::session_world(&app.session),
     };
     let boxes: Vec<_> = bodies.iter().filter_map(|n| world.body(n).map(|b| b.mesh().bounds())).collect();
     let mut through = Vec::new();
     for c in &world.construct {
-        let solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } = c.geom else { continue };
-        if fixed_points_axis(app, c.feature)
-            && !through.contains(&c.feature)
-            && boxes.iter().any(|b| solidcraft_kernel::line_meets_box(b, origin, dir))
-        {
+        let tanit_engine::doc::construct::ConstructGeom::Axis { origin, dir } = c.geom else { continue };
+        if fixed_points_axis(app, c.feature) && !through.contains(&c.feature) && boxes.iter().any(|b| tanit_kernel::line_meets_box(b, origin, dir)) {
             through.push(c.feature);
         }
     }
@@ -1389,8 +1379,8 @@ pub(crate) fn axes_through(app: &SolveApp, editing: Option<u64>, bodies: &[Strin
 /// pole is. A Move takes neither along unless it is carried; an axis from a point of a body out to
 /// a fixed point (a tether) is neither, and stays.
 fn fixed_points_axis(app: &SolveApp, feature: u64) -> bool {
-    use solidcraft_engine::doc::FeatureKind::ConstructionAxis;
-    use solidcraft_engine::doc::construct::{AxisDef, GeoRef};
+    use tanit_engine::doc::FeatureKind::ConstructionAxis;
+    use tanit_engine::doc::construct::{AxisDef, GeoRef};
     let fixed = |g: &GeoRef| matches!(g, GeoRef::Point { .. } | GeoRef::Origin);
     app.session.doc.feature(feature).is_some_and(|f| match &f.kind {
         ConstructionAxis { def: AxisDef::TwoPoints { a, b }, .. } => fixed(a) && fixed(b),
@@ -1468,7 +1458,7 @@ fn step(app: &SolveApp, d: &Dialog) -> Result<Step, String> {
             let a = [ang(app, rx)?, ang(app, ry)?, ang(app, rz)?];
             let turned: Vec<usize> = (0..3).filter(|i| a[*i].abs() > 1e-12).collect();
             let zero_param: Vec<usize> =
-                (0..3).filter(|i| a[*i].abs() <= 1e-12 && !solidcraft_engine::doc::expr::references([rx, ry, rz][*i]).is_empty()).collect();
+                (0..3).filter(|i| a[*i].abs() <= 1e-12 && !tanit_engine::doc::expr::references([rx, ry, rz][*i]).is_empty()).collect();
             if turned.is_empty() && zero_param.is_empty() {
                 p["translate"] = json!([axis_len(x), axis_len(y), axis_len(z)]);
                 // A rotation kept from an edited move about another axis.
@@ -1605,7 +1595,7 @@ fn kept_axis_line(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
 pub fn kept_axis_note(host: &mut impl ToolBody, inputs: &[SelInput], extra: &serde_json::Map<String, Value>) {
     if kept_axis(inputs, extra).is_some() {
         let key = if extra.contains_key("about") { "dialog.move_kept_edge" } else { "dialog.move_kept_axis" };
-        let text = solidcraft_ui_text::tr_by_id(key);
+        let text = tanit_ui_text::tr_by_id(key);
         render(host, [crate::tool_form::Field::hint("kept_axis", text)]);
     }
 }
@@ -1823,35 +1813,28 @@ pub(crate) fn euler_from_axis_angle(axis: Vec3, angle: f64) -> (f64, f64, f64) {
 /// The dialog for editing a move: Free Move with its translation and, about a world axis
 /// through its saved pivot, its angle (another axis is shown as the Free Move angles that make
 /// the same turn, or kept as it is when the angle does not evaluate to a number).
-pub fn for_feature(
-    doc: &solidcraft_engine::doc::Document,
-    d: &mut Dialog,
-    feature: &solidcraft_engine::doc::FeatureKind,
-    frame: &solidcraft_engine::doc::Mat,
-) {
-    let solidcraft_engine::doc::FeatureKind::Move { bodies, translate, rotate_axis, rotate_about, origin, angle, copy, carry, leave, .. } = feature
-    else {
+pub fn for_feature(doc: &tanit_engine::doc::Document, d: &mut Dialog, feature: &tanit_engine::doc::FeatureKind, frame: &tanit_engine::doc::Mat) {
+    let tanit_engine::doc::FeatureKind::Move { bodies, translate, rotate_axis, rotate_about, origin, angle, copy, carry, leave, .. } = feature else {
         return;
     };
     let mut translate = translate.clone();
     let mut origin = origin.clone();
     let mut axis = rotate_axis.map(Vec3::from).unwrap_or(Vec3::Z);
-    if !solidcraft_engine::doc::is_identity(frame) {
-        solidcraft_engine::doc::map_vector_expr(frame, &mut translate);
+    if !tanit_engine::doc::is_identity(frame) {
+        tanit_engine::doc::map_vector_expr(frame, &mut translate);
         if angle.is_some() || origin.is_some() {
-            let pivot = origin.get_or_insert_with(|| solidcraft_engine::doc::point_expr(Vec3::ZERO));
-            solidcraft_engine::doc::map_point_expr(frame, pivot);
+            let pivot = origin.get_or_insert_with(|| tanit_engine::doc::point_expr(Vec3::ZERO));
+            tanit_engine::doc::map_point_expr(frame, pivot);
         }
-        axis = solidcraft_engine::doc::apply_vector(frame, axis);
+        axis = tanit_engine::doc::apply_vector(frame, axis);
     }
     let world = [Vec3::X, Vec3::Y, Vec3::Z].iter().position(|w| axis.cross(*w).len() < 1e-9 && axis.dot(*w) > 0.0);
     // No translation, and none that a parameter could bring back: Rotate does not keep one.
-    let still = translate
-        .iter()
-        .all(|e| solidcraft_engine::doc::expr::references(e).is_empty() && doc.eval(e, ValueKind::Length).is_ok_and(|v| v.abs() < 1e-12));
+    let still =
+        translate.iter().all(|e| tanit_engine::doc::expr::references(e).is_empty() && doc.eval(e, ValueKind::Length).is_ok_and(|v| v.abs() < 1e-12));
     // The edge or face a turn was picked about (#17974), kept as saved. In a placed component the
     // dialog works in world space while the reference stays as saved, so it is not carried there.
-    let about = rotate_about.as_ref().filter(|_| solidcraft_engine::doc::is_identity(frame)).and_then(|g| serde_json::to_value(g).ok());
+    let about = rotate_about.as_ref().filter(|_| tanit_engine::doc::is_identity(frame)).and_then(|g| serde_json::to_value(g).ok());
     // A move that only translates reopens in Translate, whichever type made it: the move keeps no
     // type, and Free Move would show the same values beside angles it doesn't have.
     let mode = if angle.is_some() && (world.is_none() || about.is_some()) && still {
@@ -1872,7 +1855,7 @@ pub fn for_feature(
         // losing an expression such as `-tent`, and would drop the edge the turn follows.
         *ka = a.to_string();
         d.extra.insert("axis".into(), json!([axis.x, axis.y, axis.z]));
-        d.extra.insert("origin".into(), json!(origin.unwrap_or_else(|| solidcraft_engine::doc::point_expr(Vec3::ZERO))));
+        d.extra.insert("origin".into(), json!(origin.unwrap_or_else(|| tanit_engine::doc::point_expr(Vec3::ZERO))));
         if let Some(about) = about {
             d.extra.insert("about".into(), about);
         }
@@ -1897,8 +1880,8 @@ pub fn for_feature(
             }
         }
         if angle.is_some() || origin.is_some() {
-            let origin = origin.unwrap_or_else(|| solidcraft_engine::doc::point_expr(Vec3::ZERO));
-            let pivot = origin.iter().map(|e| doc.eval(e, solidcraft_engine::doc::expr::Kind::Length)).collect::<Result<Vec<_>, _>>();
+            let origin = origin.unwrap_or_else(|| tanit_engine::doc::point_expr(Vec3::ZERO));
+            let pivot = origin.iter().map(|e| doc.eval(e, tanit_engine::doc::expr::Kind::Length)).collect::<Result<Vec<_>, _>>();
             if let Ok(pivot) = pivot {
                 d.extra.insert("pivot".into(), json!(pivot));
             }

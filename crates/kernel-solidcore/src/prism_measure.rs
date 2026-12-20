@@ -5,8 +5,8 @@ use cad_geom::det::DetMath;
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_record::brep::{Brep, Curve, Loop, Shell, Surface};
 use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::Ring;
-use solidcraft_geom::prelude::*;
+use tanit_geom::Ring;
+use tanit_geom::prelude::*;
 
 fn v3(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0], p[1], p[2])
@@ -640,7 +640,7 @@ pub fn certified_prism_equivalent(a: &crate::Body, b: &crate::Body) -> crate::Re
     })
 }
 
-pub use solidcraft_kernel_api::op_values::PrismSection;
+pub use tanit_kernel_api::op_values::PrismSection;
 
 /// The uniform prism `body` is along `plane`'s normal, when its record proves it one: two caps
 /// square to the normal, every other face a wall running straight between them along the

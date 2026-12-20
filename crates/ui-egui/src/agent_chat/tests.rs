@@ -237,7 +237,7 @@ fn select_all_in_the_transcript_takes_the_whole_conversation() {
         assert!(thought.is_none(), "a thought is not highlighted");
         // The prompt's bubble is filled with the selection colour itself: the outline must show
         // on it, as on the reply's text and code backgrounds, in either theme.
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         assert_eq!(h.ctx.style_of(h.ctx.theme()).visuals.dark_mode, dark, "the theme took effect");
         for text in ["Thanks", "Transcript clipboard sentinel", "FINAL PARAGRAPH OMEGA.", "CODE BLOCK GAMMA\nsecond code line"] {
             let outline = transcript_highlights(&h, &base, text).1.unwrap_or_else(|| panic!("{text:?} is highlighted"));
@@ -291,7 +291,7 @@ fn chat() -> AgentChat {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn app_with_discovered_login() -> SolveApp {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.detection = Some(discover::Detection {
         found: vec![discover::Found {
             id: "qwen",
@@ -416,7 +416,7 @@ fn a_sign_in_proven_in_one_tab_holds_in_every_tab() {
     app.agent_chat.on_event(Event::Ready { agent: "Qwen Code".into(), images: false });
     assert_eq!(agents::current(&app).unwrap().login, "signed_in");
 
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     assert_eq!(app.agent_chat.state(), State::Off, "a new tab starts its own conversation");
     assert_eq!(agents::current(&app).unwrap().login, "signed_in");
     assert_eq!(assistant_mark(&app), AssistantMark::Ready, "no sign-in mark in the new tab");
@@ -497,7 +497,7 @@ fn a_permission_is_answered_once() {
 
 /// An app with the chat's endpoint wired to a channel the test feeds, and a message in progress.
 fn app_in_a_turn() -> (SolveApp, Sender<ControlRequest>) {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     // The default mode: modelling runs, files ask.
     assert_eq!(app.preferences.ai_permissions, agents::Mode::Edits);
     let (tx, rx) = channel();
@@ -736,7 +736,7 @@ fn tab_switch_cancels_the_hole_review_without_stopping_the_background_turn() {
             assert_eq!(app.chat_jobs.held.len(), 1);
         }
 
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         frame(&mut app);
         let response = pending.try_recv().unwrap();
         assert_eq!(response["ok"], false, "{response}");
@@ -756,7 +756,7 @@ fn tab_switch_cancels_the_hole_review_without_stopping_the_background_turn() {
 
 #[test]
 fn show_in_model_highlights_only_the_assistants_features() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let (mut app, tx) = app_in_a_turn();
     let plate = app.run("solid.box", json!({"length": 60, "width": 40, "height": 8, "corner": [0, 0, 0], "body_name": "Plate"})).unwrap()["feature"]
@@ -894,7 +894,7 @@ fn a_revision_is_the_very_design_not_an_equal_one() {
 #[test]
 fn file_actions_wait_for_the_user() {
     let (mut app, tx) = app_in_a_turn();
-    let dir = solidcraft_engine::io::vfs::temp_dir().join(format!("sc-agent-chat-approve-{}", std::process::id()));
+    let dir = tanit_engine::io::vfs::temp_dir().join(format!("sc-agent-chat-approve-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("a.solidcraft");
     let save = json!({"command": "file.save", "params": {"path": path.to_string_lossy()}, "allow_paths": [dir.to_string_lossy()]});
@@ -998,8 +998,8 @@ fn identical_gate_refusals_fold_within_one_turn() {
 #[test]
 fn merging_finds_the_turns_start_when_the_history_was_trimmed() {
     // Distinct designs: what counts is which `Arc` a snapshot holds.
-    let doc = |_: usize| Arc::new(solidcraft_engine::doc::Document::default());
-    let snap = |d: &Arc<solidcraft_engine::doc::Document>| solidcraft_engine::Snapshot::with_doc(d.clone());
+    let doc = |_: usize| Arc::new(tanit_engine::doc::Document::default());
+    let snap = |d: &Arc<tanit_engine::doc::Document>| tanit_engine::Snapshot::with_doc(d.clone());
     let docs: Vec<_> = (0..6).map(doc).collect();
     // The turn began at depth 3 with docs[3]; the history then lost its oldest step.
     let start = UndoMark { depth: 3, top: Some(Box::new(snap(&docs[2]))) };
@@ -1012,7 +1012,7 @@ fn merging_finds_the_turns_start_when_the_history_was_trimmed() {
     assert_eq!(merge_undo(&mut undo, &docs[3], &start, "Agent"), 3);
     // A section step in the turn: the merged step brings back the section before it.
     let mut undo: Vec<_> = docs[1..6].iter().map(snap).collect();
-    let before = solidcraft_engine::SectionState { hatch: true, ..Default::default() };
+    let before = tanit_engine::SectionState { hatch: true, ..Default::default() };
     undo[3].section = Some(before.clone());
     merge_undo(&mut undo, &docs[3], &start, "Agent");
     assert_eq!(undo[2].section, Some(before.clone()));
@@ -1048,8 +1048,8 @@ fn merging_finds_the_turns_start_when_the_history_was_trimmed() {
 
 #[test]
 fn merge_undo_counts_commands_across_a_second_merge() {
-    let doc = |_: usize| Arc::new(solidcraft_engine::doc::Document::default());
-    let snap = |d: &Arc<solidcraft_engine::doc::Document>| solidcraft_engine::Snapshot::with_doc(d.clone());
+    let doc = |_: usize| Arc::new(tanit_engine::doc::Document::default());
+    let snap = |d: &Arc<tanit_engine::doc::Document>| tanit_engine::Snapshot::with_doc(d.clone());
     let docs: Vec<_> = (0..7).map(doc).collect();
     let start = UndoMark { depth: 1, top: Some(Box::new(snap(&docs[0]))) };
 
@@ -1071,7 +1071,7 @@ fn merge_undo_counts_commands_across_a_second_merge() {
 /// and the chat's Undo of an agent's changes stops once the user has sectioned since.
 #[test]
 fn section_steps_stay_the_users() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
     app.run("inspect.section", json!({"plane": "XY", "at": 5})).unwrap();
     let (_tx, rx) = channel::<ControlRequest>();
@@ -1108,7 +1108,7 @@ fn section_steps_stay_the_users() {
 /// asked over the control channel. Turned on, the button is there; discovery waits for the panel.
 #[test]
 fn with_ai_features_off_nothing_of_the_chat_shows_or_runs() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let mut h = crate::scenario::Harness::new();
     let shortcut = json!({"key": "A", "shift": true, "cmd": true});
     h.app.preferences.ai_features = false;
@@ -1156,7 +1156,7 @@ fn ai_features_and_the_toolbar_button_are_on_by_default() {
 /// in the side panel. The control channel does the same.
 #[test]
 fn the_chat_pops_out_into_its_own_window_and_docks_back() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let mut h = crate::scenario::Harness::new();
     h.call("ui.agent_chat", json!({"open": true}));
     h.frames(3);
@@ -1192,7 +1192,7 @@ fn the_chat_pops_out_into_its_own_window_and_docks_back() {
 /// down (686, 687, 686…) on a Retina screen.
 #[test]
 fn the_window_place_is_given_once_when_it_opens() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.preferences.agent_chat_window = Some([1967.0, 160.0, 569.0, 686.0]);
     let owner = egui::ViewportId::from_hash_of("chat owner");
     let first = panel::window_builder(&app.session.doc.name, app.agent_chat.window_placed, &panel::AgentPanelPrefs::read(&app.preferences), owner);
@@ -1283,7 +1283,7 @@ fn permission_modes_decide_what_asks() {
     decline_all(&mut app, "test");
     // Allow everything, set for this agent only.
     app.preferences.agent_permissions.insert("codex".into(), agents::Mode::All);
-    let dir = solidcraft_engine::io::vfs::temp_dir().join(format!("sc-agent-chat-all-{}", std::process::id()));
+    let dir = tanit_engine::io::vfs::temp_dir().join(format!("sc-agent-chat-all-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("b.solidcraft");
     let save = ask(
@@ -1321,7 +1321,7 @@ fn always_allowing_one_batch_does_not_allow_a_later_batchs_file_steps() {
     let _second = ask(&tx, "engine.batch", modelling);
     frame(&mut app);
     assert_eq!(app.agent_chat.waiting(), 0, "modelling batches are remembered");
-    let dir = solidcraft_engine::io::vfs::temp_dir().join(format!("sc-agent-chat-batch-always-{}", std::process::id()));
+    let dir = tanit_engine::io::vfs::temp_dir().join(format!("sc-agent-chat-batch-always-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let saving = json!({
         "commands": [{"command": "solid.box"}, {"command": "FILE.SAVE", "params": {"path": dir.join("x.solidcraft").to_string_lossy()}}],
@@ -1846,7 +1846,7 @@ fn old_plans_are_deleted_when_the_agent_starts() {
 /// A title that only mentions TANIT is no tool of TANIT's: in every mode but Allow
 /// everything the user is asked, and the mode still answers when it says to.
 #[test]
-fn a_title_that_mentions_solidcraft_goes_through_the_users_mode() {
+fn a_title_that_mentions_tanit_goes_through_the_users_mode() {
     let (mut app, script, _ctx) = app_with_script();
     app.agent_chat.running_id = "codex".into();
     let answer = |key: u64| script.calls().into_iter().rev().find(|c| c.starts_with(&format!("permission: {key} ")));
@@ -1855,7 +1855,7 @@ fn a_title_that_mentions_solidcraft_goes_through_the_users_mode() {
         ("run solidcraft-cli; ls", Some("execute")),
         ("run solidcraft-cli; ls", None),
         ("Edit ~/.local/share/solidcraft/agent-chat/work/notes.txt", Some("edit")),
-        ("mcp__solidcraft__batch", Some("other")),
+        ("mcp__tanit__batch", Some("other")),
         ("mcp__solidcraft-app__batch", Some("execute")),
     ];
     for mode in [agents::Mode::Ask, agents::Mode::Edits] {
@@ -1944,7 +1944,7 @@ impl ChatBackend for Script {
 
 /// An app whose agent is scripted and ready.
 fn app_with_script() -> (SolveApp, Script, egui::Context) {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     let script = Script::default();
     app.agent_chat.backend = Some(Box::new(script.clone()));
     app.agent_chat.state = Some(State::Ready);
@@ -1981,7 +1981,7 @@ fn document_tabs_keep_their_conversations_and_backend_context() {
     send(&mut app, &ctx, "first request".into());
     send(&mut app, &ctx, "first follow-up".into());
 
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     assert!(app.agent_chat.items.is_empty() && app.agent_chat.input.is_empty());
     assert!(app.agent_chat.pending.is_empty() && app.agent_chat.attachments.is_empty());
     assert!(app.agent_chat.backend.is_none() && app.agent_chat.agent_id.is_none());
@@ -2041,7 +2041,7 @@ fn leaving_during_startup_or_sign_in_sends_queued_message_once_ready() {
         send(&mut app, &ctx, "waiting request".into());
         assert!(script.prompts().is_empty());
         assert!(app.agent_chat.queued.is_some());
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         // Both events arrive while the original tab is in the background.
         script.report(Event::AuthRequired { methods: Vec::new() });
         script.report(Event::Ready { agent: "scripted".into(), images: false });
@@ -2063,7 +2063,7 @@ fn a_late_sign_in_retry_or_permission_cannot_restart_a_stopped_turn() {
     // Stopping explicitly before switching cancels the turn; switching alone does not.
     cancel(&mut app);
     end_turn(&mut app);
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     script.report(Event::Permission {
         key: 7,
         title: "mcp__solidcraft-app__batch".into(),
@@ -2126,8 +2126,8 @@ fn an_agents_new_design_keeps_its_conversation_and_continues() {
         send(&mut app, &ctx, "create another design".into());
         let active = app.agent_chat.turn.as_ref().unwrap().active.clone();
         app.ui.agent_cursor.show = animate;
-        solidcraft_ui_registry::publish_handle("toolbar:file.new", egui::pos2(80.0, 100.0));
-        solidcraft_ui_registry::publish_handle("toolbar:solid.box", egui::pos2(100.0, 100.0));
+        tanit_ui_registry::publish_handle("toolbar:file.new", egui::pos2(80.0, 100.0));
+        tanit_ui_registry::publish_handle("toolbar:solid.box", egui::pos2(100.0, 100.0));
         let response = chat_tool(&mut app, &tx, &ctx, method, params);
         assert_eq!(response["ok"], true, "{response}");
         assert!(app.agent_chat.backend.is_some(), "the agent must receive its own replacement's reply");
@@ -2154,7 +2154,7 @@ fn an_agents_opened_design_keeps_its_conversation_and_undo_ownership() {
         let dir = std::env::temp_dir().join(format!("solidcraft-chat-open-{}-{blank}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("next.solidcraft");
-        let mut next = solidcraft_engine_app::session();
+        let mut next = tanit_engine_app::session();
         next.execute("solid.box", &boxed(100.0)["params"]).unwrap();
         next.execute("file.save_as", &json!({"path": path})).unwrap();
         let (mut app, script, ctx) = app_with_script();
@@ -2229,7 +2229,7 @@ fn shared_session_keeps_conversation_and_backend_across_tab_switches() {
     poll(&mut app, &ctx);
     assert_eq!(app.agent_chat.state(), State::Ready);
 
-    let mut sub = solidcraft_engine_app::session();
+    let mut sub = tanit_engine_app::session();
     sub.doc_mut().name = "SubAssembly".into();
     sub.path = Some("sub_assembly.sc".into());
     crate::documents::open_tab(&mut app, sub).unwrap();
@@ -2265,7 +2265,7 @@ fn shared_session_allows_doc_open_to_switch_to_already_open_tab() {
     std::fs::create_dir_all(&dir).unwrap();
     let next_path = dir.join("next.solidcraft");
     let first_path = dir.join("first.solidcraft");
-    let mut next = solidcraft_engine_app::session();
+    let mut next = tanit_engine_app::session();
     next.execute("solid.box", &boxed(100.0)["params"]).unwrap();
     next.execute("file.save_as", &json!({"path": next_path})).unwrap();
 
@@ -2315,7 +2315,7 @@ fn shared_session_preference_checkbox_toggles_and_disconnects_background_chats()
     h.app.agent_chat.backend = Some(Box::new(bg_script.clone()));
     h.app.agent_chat.state = Some(State::Ready);
 
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     assert!(!h.app.preferences.agent_shared_session);
     assert!(h.app.agent_chat.backend.is_none());
 
@@ -2347,7 +2347,7 @@ fn shared_session_keeps_parked_conversations_with_their_owning_tabs() {
     app.agent_chat.input = "draft in A".into();
 
     // Open Tab B while sharing is off, giving Tab B its own conversation and draft.
-    let mut sess_b = solidcraft_engine_app::session();
+    let mut sess_b = tanit_engine_app::session();
     sess_b.doc_mut().name = "TabB".into();
     crate::documents::open_tab(&mut app, sess_b).unwrap();
     let script_b = Script::default();
@@ -2388,7 +2388,7 @@ fn shared_session_holds_queued_startup_prompt_on_tab_switch() {
         let (mut app, script, ctx) = app_with_script();
         app.preferences.agent_shared_session = true;
         app.session.doc_mut().name = "TabA".into();
-        let mut sess_b = solidcraft_engine_app::session();
+        let mut sess_b = tanit_engine_app::session();
         sess_b.doc_mut().name = "TabB".into();
         crate::documents::open_tab(&mut app, sess_b).unwrap();
         crate::documents::switch(&mut app, 0);
@@ -2424,7 +2424,7 @@ fn shared_session_allows_document_activate_and_close_while_per_tab_refuses() {
     let first_path = dir.join("first.solidcraft");
     let second_path = dir.join("second.solidcraft");
 
-    let mut second = solidcraft_engine_app::session();
+    let mut second = tanit_engine_app::session();
     second.execute("solid.box", &boxed(100.0)["params"]).unwrap();
     second.execute("file.save_as", &json!({"path": second_path})).unwrap();
     let second_id = second.document_id.clone();
@@ -2548,10 +2548,10 @@ fn shared_session_allows_edit_in_place_and_finish_edit_mid_turn() {
     let post_path = dir.join("post.solidcraft");
     let case_path = dir.join("case.solidcraft");
 
-    let mut plate_session = solidcraft_engine_app::session();
+    let mut plate_session = tanit_engine_app::session();
     plate_session.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
     plate_session.execute("file.save", &json!({"path": plate_path, "overwrite": true})).unwrap();
-    let mut post_session = solidcraft_engine_app::session();
+    let mut post_session = tanit_engine_app::session();
     post_session.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
     post_session.execute("file.save", &json!({"path": post_path, "overwrite": true})).unwrap();
 
@@ -2624,8 +2624,7 @@ fn shared_session_allows_edit_in_place_and_finish_edit_mid_turn() {
     // A follow-up command waits for `UpdateLinks` on the assembly before reading its updated geometry.
     let measured = chat_tool(&mut app, &tx, &ctx, "engine.execute", json!({"command": "inspect.measure", "params": {}, "allow_paths": [&dir]}));
     assert_eq!(measured["ok"], true, "{measured}");
-    let total_volume: f64 =
-        app.session.world_state().unwrap().bodies.iter().map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).sum();
+    let total_volume: f64 = app.session.world_state().unwrap().bodies.iter().map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume).sum();
     assert!((total_volume - 8000.0).abs() < 1e-6, "updated assembly volume: {total_volume}");
 
     ended(&script, "");
@@ -2672,7 +2671,7 @@ fn an_agents_cancelled_open_cannot_replace_the_design_later() {
     let dir = std::env::temp_dir().join(format!("solidcraft-chat-cancel-open-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("next.solidcraft");
-    solidcraft_engine_app::session().execute("file.save_as", &json!({"path": path})).unwrap();
+    tanit_engine_app::session().execute("file.save_as", &json!({"path": path})).unwrap();
     let (mut app, script, ctx) = app_with_script();
     let (tx, rx) = channel();
     app.agent_chat.tools_rx = Some(rx);
@@ -2756,7 +2755,7 @@ fn switching_tabs_completes_background_jobs_while_closing_refuses_them() {
         pump_tools(&mut app);
         app.drain_control(&ctx);
         assert!(app.chat_jobs.job.is_some() || !app.chat_jobs.answering.is_empty(), "the worker result waits for a later frame");
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         let incoming = app.session.doc.clone();
         let log = app.session.log.clone();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -2787,7 +2786,7 @@ fn switching_tabs_completes_background_jobs_while_closing_refuses_them() {
         pump_tools(&mut app);
         app.drain_control(&ctx);
         assert!(app.chat_jobs.job.is_some() || !app.chat_jobs.answering.is_empty());
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         let incoming = app.session.doc.clone();
         let log = app.session.log.clone();
         crate::documents::close(&mut app, 0, true);
@@ -2805,7 +2804,7 @@ fn switching_tabs_refuses_screenshots_and_continues_background_commands() {
         let (mut app, tx) = app_in_a_turn();
         let ctx = crate::fonts::test_context();
         app.ui.agent_cursor.show = animate;
-        solidcraft_ui_registry::publish_handle("toolbar:solid.box", egui::pos2(100.0, 100.0));
+        tanit_ui_registry::publish_handle("toolbar:solid.box", egui::pos2(100.0, 100.0));
         app.ui.agent_cursor.speed = crate::agent_cursor::Speed::Times(1.0);
         let change = ask(&tx, "engine.execute", boxed(0.0));
         let shot = ask(&tx, "ui.screenshot", json!({}));
@@ -2818,7 +2817,7 @@ fn switching_tabs_refuses_screenshots_and_continues_background_commands() {
             app.drain_control(&ctx);
             assert!(app.agent.busy(), "the command is waiting on cursor animation");
         }
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         let other = app.session.doc.clone();
         assert!(!app.agent.busy(), "switching tabs aborts the outgoing cursor glide");
         app.drain_control(&ctx);
@@ -2838,7 +2837,7 @@ fn switching_tabs_refuses_screenshots_and_continues_background_commands() {
         app.session.doc_mut().features.clear();
         app.session.undo.clear();
         app.agent_chat.input = "discarded draft".into();
-        crate::documents::adopt(&mut app, solidcraft_engine_app::session());
+        crate::documents::adopt(&mut app, tanit_engine_app::session());
         assert!(app.agent_chat.input.is_empty() && app.agent_chat.items.is_empty());
     }
 }
@@ -2859,7 +2858,7 @@ fn late_events_approvals_and_undo_stay_with_the_originating_document() {
     let held = ask(&tx, "engine.execute", boxed(40.0));
     pump_tools(&mut app);
     assert_eq!(app.agent_chat.waiting(), 1);
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     assert!(matches!(held.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)), "switching tabs keeps the approval waiting on its own tab");
     assert_eq!(app.agent_chat.waiting(), 0);
     first.report(Event::Text { thought: false, text: "Waiting on approval in the first design".into() });
@@ -3066,7 +3065,7 @@ fn an_interrupted_turns_changes_undo_as_one_step() {
 /// seen yet (a new chat), bring no note.
 #[test]
 fn a_change_by_hand_between_messages_is_told_to_the_agent() {
-    use solidcraft_engine::doc::Param;
+    use tanit_engine::doc::Param;
     let (mut app, script, ctx) = app_with_script();
     let (tx, rx) = channel();
     app.agent_chat.tools_rx = Some(rx);
@@ -3162,7 +3161,7 @@ done
 "#;
     let argv = vec!["sh".to_string(), "-c".to_string(), script.to_string(), "fake-agent".to_string(), log.to_string_lossy().into_owned()];
     let start = backend::StartContext { cwd: dir.clone(), bridge: None, tools: None, wake: Box::new(|| {}) };
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.backend = Some(Box::new(acp_client::AcpBackend::start(&argv, start).unwrap()));
     app.agent_chat.state = Some(State::Starting);
     let ctx = crate::fonts::test_context();
@@ -3255,7 +3254,7 @@ fn a_failed_new_chat_does_not_hide_completion_notices_after_reconnecting() {
         poll(&mut app, &ctx);
         assert_eq!(app.agent_chat.state(), State::Ready);
         assert!(
-            app.agent_chat.items.iter().any(|item| matches!(item, Item::Notice { text, .. } if text == solidcraft_ui_text::tr_by_id(message))),
+            app.agent_chat.items.iter().any(|item| matches!(item, Item::Notice { text, .. } if text == tanit_ui_text::tr_by_id(message))),
             "{reason} must remain visible"
         );
     }
@@ -3282,7 +3281,7 @@ done
 "#;
     let argv = vec!["sh".to_string(), "-c".to_string(), script.to_string(), "fake-agent".to_string(), log.to_string_lossy().into_owned()];
     let start = backend::StartContext { cwd: dir.clone(), bridge: None, tools: None, wake: Box::new(|| {}) };
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.backend = Some(Box::new(acp_client::AcpBackend::start(&argv, start).unwrap()));
     app.agent_chat.state = Some(State::Starting);
     let ctx = crate::fonts::test_context();
@@ -3345,7 +3344,7 @@ done
     let argv = vec!["sh".to_string(), "-c".to_string(), script.to_string(), "fake-agent".to_string(), log.to_string_lossy().into_owned()];
     let bridge = acp::McpBridge { cli: dir.join("solidcraft-cli"), cli_args: Vec::new(), port: 7878, allow_paths: Vec::new() };
     let start = backend::StartContext { cwd: dir.clone(), bridge: Some(bridge.clone()), tools: None, wake: Box::new(|| {}) };
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.backend = Some(Box::new(acp_client::AcpBackend::start(&argv, start).unwrap()));
     app.agent_chat.state = Some(State::Starting);
     let ctx = crate::fonts::test_context();
@@ -3398,7 +3397,7 @@ fn custom_instructions_reach_the_system_note_of_each_new_session() {
     h.app.services.agent_http = Some(http);
     crate::prefs::open_at(&mut h.app, crate::prefs::PAGE_ASSISTANT);
     h.frames(4);
-    assert!(solidcraft_ui_registry::rect_of("prefs:agent_instructions").is_some(), "the field is on the AI page");
+    assert!(tanit_ui_registry::rect_of("prefs:agent_instructions").is_some(), "the field is on the AI page");
     h.app.preferences.ai_features = true;
     h.ctx.memory_mut(|m| m.request_focus(egui::Id::unique("prefs_agent_instructions")));
     h.frames(2);
@@ -3493,7 +3492,7 @@ fn an_endpoints_vendor_named_listing_names_its_providers() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_header_groups_models_by_provider_and_folds_them() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = narrow_chat();
     let script = Script::default();
     h.app.agent_chat.backend = Some(Box::new(script.clone()));
@@ -3771,7 +3770,7 @@ fn the_control_channel_sends_an_unlisted_model_where_it_can_go() {
 /// can be chosen too. The control and the popup stay in a narrow chat's window.
 #[test]
 fn the_header_model_picker_searches_and_takes_a_typed_model() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let mut h = narrow_chat();
     let script = Script::default();
     h.app.agent_chat.backend = Some(Box::new(script.clone()));
@@ -3818,7 +3817,7 @@ fn the_header_model_picker_searches_and_takes_a_typed_model() {
 /// go through the option, and other options stay plain dropdowns.
 #[test]
 fn the_header_model_option_searches_and_takes_a_typed_model() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = narrow_chat();
     let script = Script::default();
     h.app.agent_chat.backend = Some(Box::new(script.clone()));
@@ -3857,7 +3856,7 @@ fn the_header_model_option_searches_and_takes_a_typed_model() {
 /// in the popup.
 #[test]
 fn the_header_model_picker_offers_no_typed_model_it_cannot_send_and_shows_why_listing_failed() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = narrow_chat();
     h.app.agent_chat.state = Some(State::Ready);
     h.app.agent_chat.models = vec![acp::ModelInfo { id: "fast".into(), name: "fast".into(), description: String::new() }];
@@ -3878,7 +3877,7 @@ fn the_header_model_picker_offers_no_typed_model_it_cannot_send_and_shows_why_li
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_card_of_a_running_endpoint_changes_the_chats_model() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
     h.app.preferences.ai_features = true;
@@ -3902,14 +3901,14 @@ fn the_card_of_a_running_endpoint_changes_the_chats_model() {
     // The permission cards put endpoint controls below the fixed page's viewport.
     for _ in 0..32 {
         let at = handle_at("prefs:ai_model:api-1").unwrap();
-        let body = solidcraft_ui_registry::rect_of("prefs:page_body").unwrap();
+        let body = tanit_ui_registry::rect_of("prefs:page_body").unwrap();
         if body.contains(at) {
             break;
         }
         h.call("ui.scroll", json!({"x":body.center().x,"y":body.center().y,"delta":if at.y < body.top() {100} else {-100}}));
         h.frames(30);
     }
-    assert!(solidcraft_ui_registry::rect_of("prefs:page_body").unwrap().contains(handle_at("prefs:ai_model:api-1").unwrap()));
+    assert!(tanit_ui_registry::rect_of("prefs:page_body").unwrap().contains(handle_at("prefs:ai_model:api-1").unwrap()));
     h.step(&json!({"click": {"handle": "prefs:ai_model:api-1"}})).unwrap();
     h.frames(3);
     assert!(handle_at("prefs:ai_model:api-1:smart").is_some());
@@ -4134,7 +4133,7 @@ fn modern_acknowledgements_stay_with_their_document_and_resume_in_background() {
     poll(&mut app, &ctx);
     assert!(app.agent_chat.config_pending && app.agent_chat.queued.is_some());
 
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     assert!(app.agent_chat.config_options.is_none() && !app.agent_chat.config_pending);
     let second = Script::default();
     app.agent_chat.backend = Some(Box::new(second.clone()));
@@ -4174,7 +4173,7 @@ fn closing_a_pending_modern_chat_preserves_the_surviving_api_endpoint_and_saved_
         set_model(&mut app, "smart");
         assert!(app.agent_chat.config_pending);
 
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         let endpoint = "http://127.0.0.1:12345/v1";
         let api = Script::default();
         app.agent_chat.backend = Some(Box::new(api.clone()));
@@ -4211,7 +4210,7 @@ fn closing_a_pending_modern_chat_preserves_the_surviving_api_endpoint_and_saved_
         assert_eq!(api.calls(), ["set_model: smart"], "the closed chat's events cannot reach the surviving backend");
 
         // Reusing the same agent in a fresh design must restore only the last confirmed model.
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         assert!(app.agent_chat.config_options.is_none() && !app.agent_chat.config_pending);
         let fresh = Script::default();
         app.agent_chat.backend = Some(Box::new(fresh.clone()));
@@ -4247,7 +4246,7 @@ fn document_disconnect_paths_clear_modern_configuration_and_pending_requests() {
         let (mut app, first, ctx) = app_with_script();
         app.agent_chat.on_event(Event::ConfigOptions(modern_options("fast")));
         set_model(&mut app, "smart");
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         app.agent_chat.backend = Some(Box::new(Script::default()));
         app.agent_chat.state = Some(State::Ready);
         app.agent_chat.on_event(Event::ConfigOptions(modern_options("fast")));
@@ -4300,7 +4299,7 @@ done
             let _ = wake_tx.send(());
         }),
     };
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.backend = Some(Box::new(acp_client::AcpBackend::start(&argv, start).unwrap()));
     app.agent_chat.running_id = "modern".into();
     app.agent_chat.state = Some(State::Starting);
@@ -4467,7 +4466,7 @@ done
 "#;
     let argv = vec!["sh".to_string(), "-c".to_string(), script.to_string(), "fake-agent".to_string(), log.to_string_lossy().into_owned()];
     let start = backend::StartContext { cwd: dir.clone(), bridge: None, tools: None, wake: Box::new(|| {}) };
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.backend = Some(Box::new(acp_client::AcpBackend::start(&argv, start).unwrap()));
     app.agent_chat.state = Some(State::Starting);
     app.agent_chat.running_id = "fake".into();
@@ -4524,7 +4523,7 @@ done
 "#;
     let argv = vec!["sh".to_string(), "-c".to_string(), script.to_string(), "fake-agent".to_string(), log.to_string_lossy().into_owned()];
     let start = backend::StartContext { cwd: dir.clone(), bridge: None, tools: None, wake: Box::new(|| {}) };
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.backend = Some(Box::new(acp_client::AcpBackend::start(&argv, start).unwrap()));
     app.agent_chat.state = Some(State::Starting);
     app.agent_chat.running_id = "fake".into();
@@ -4647,7 +4646,7 @@ fn pictures_are_read_off_the_window_thread() {
     send(&mut app, &ctx, words);
     assert_eq!(script.prompts().len(), 1);
     {
-        let _ja = solidcraft_ui_text::scope("ja");
+        let _ja = tanit_ui_text::scope("ja");
         control(&mut app, &ctx, &json!({"attach": at(&d, "fake.png")})).unwrap();
     }
     settle_files(&mut app, &ctx);
@@ -4703,7 +4702,7 @@ fn files_wait_with_their_message_and_pictures_skip_an_agent_that_takes_none() {
 #[test]
 fn at_most_eight_files_on_a_message() {
     let d = attachable("eight");
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     for _ in 0..attach::MAX_FILES {
         attach_path(&mut app, &at(&d, "brief.md")).unwrap();
     }
@@ -4782,7 +4781,7 @@ fn an_attached_folder_tells_the_agent_where_it_is() {
 /// once; where one dialog mixes them (macOS), one Choose files or folders… takes both.
 #[test]
 fn the_plus_menu_chooses_several_files_and_folders() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let d = attachable("choose-many");
     let (one, two) = (d.join("one"), d.join("two"));
     std::fs::create_dir_all(&one).unwrap();
@@ -5063,7 +5062,7 @@ fn the_agent_list_keeps_the_panels_side_margin() {
         h.app.ui.layout = layout;
         h.frames(3);
         h.frame();
-        let panel = solidcraft_ui_registry::rect_of("agent_chat:panel").expect("the panel");
+        let panel = tanit_ui_registry::rect_of("agent_chat:panel").expect("the panel");
         let mut texts = Vec::new();
         for clipped in &h.shapes {
             crate::test_support::each_shape(&clipped.shape, &mut |s| {
@@ -5073,7 +5072,7 @@ fn the_agent_list_keeps_the_panels_side_margin() {
             });
         }
         let at = |label: &str| texts.iter().find(|(text, r)| text == label && panel.contains(r.center())).map(|(_, r)| *r);
-        let margin = solidcraft_theme::Tokens::get().space_12 - 0.5;
+        let margin = tanit_theme::Tokens::get().space_12 - 0.5;
         let agent = at(tr_by_id("ui.agent_chat_pick")).expect("the Agent row");
         assert!(agent.left() >= panel.left() + margin, "{layout:?}: Agent at {agent:?} in {panel:?}");
         let refresh = at(tr_by_id("ui.agent_chat_refresh")).expect("Refresh");
@@ -5087,7 +5086,7 @@ fn add_agent_and_refresh_are_the_same_size() {
     let mut h = narrow_chat();
     h.frames(3);
     h.frame();
-    let panel = solidcraft_ui_registry::rect_of("agent_chat:panel").expect("the panel");
+    let panel = tanit_ui_registry::rect_of("agent_chat:panel").expect("the panel");
     let (mut texts, mut boxes) = (Vec::new(), Vec::new());
     for clipped in &h.shapes {
         crate::test_support::each_shape(&clipped.shape, &mut |s| match s {
@@ -5110,7 +5109,7 @@ fn add_agent_and_refresh_are_the_same_size() {
 
 /// Every chip and the text box sit inside the panel.
 fn assert_inside_the_panel(chips: usize) {
-    use solidcraft_ui_registry::rect_of;
+    use tanit_ui_registry::rect_of;
     let panel = rect_of("agent_chat:panel").expect("the panel");
     let mut rects: Vec<(String, egui::Rect)> =
         (0..chips).map(|i| (format!("file:{i}"), rect_of(&format!("agent_chat:file:{i}")).expect("a chip"))).collect();
@@ -5124,7 +5123,7 @@ fn assert_inside_the_panel(chips: usize) {
 /// rows high, so the text box stays in the panel; eight or fewer show whole, as before.
 #[test]
 fn many_files_scroll_in_a_strip_of_chips() {
-    use solidcraft_ui_registry::rect_of;
+    use tanit_ui_registry::rect_of;
     let d = attachable("many-chips");
     let mut h = narrow_chat();
     with_coding_agent(&mut h.app);
@@ -5151,7 +5150,7 @@ fn many_files_scroll_in_a_strip_of_chips() {
 /// a × that takes it off), inside the chat, and Send sends files with no text.
 #[test]
 fn attached_files_show_as_chips_that_can_be_taken_off_and_sent_alone() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let d = attachable("chips");
     let mut h = narrow_chat();
     let script = Script::default();
@@ -5212,7 +5211,7 @@ fn each_file_has_its_own_id_and_thumbnail() {
 /// can't open folders, so there is no item for them, even where the host's dialog could mix them.
 #[test]
 fn the_plus_button_attaches_a_chosen_file_or_a_pasted_picture() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let d = attachable("plus");
     let mut h = narrow_chat();
     let chosen = at(&d, "brief.md");
@@ -5347,7 +5346,7 @@ fn an_imported_parts_chip_says_the_part_stays() {
 /// chat's (the app handles them as before), nor when the chat is closed.
 #[test]
 fn files_dropped_on_the_chat_attach_and_the_app_does_not_open_them() {
-    use solidcraft_ui_registry::rect_of;
+    use tanit_ui_registry::rect_of;
     let d = attachable("drop");
     let mut h = narrow_chat();
     h.call("ui.resize", json!({"width": 1600, "height": 1000}));
@@ -5380,7 +5379,7 @@ fn files_dropped_on_the_chat_attach_and_the_app_does_not_open_them() {
 /// one: a drop on the window is the chat's, one elsewhere is not.
 #[test]
 fn files_dropped_on_the_popped_out_chat_attach() {
-    use solidcraft_ui_registry::rect_of;
+    use tanit_ui_registry::rect_of;
     let d = attachable("popdrop");
     let mut h = narrow_chat();
     h.call("ui.resize", json!({"width": 1600, "height": 1000}));
@@ -5407,7 +5406,7 @@ fn files_dropped_on_the_popped_out_chat_attach() {
 /// keeps to the chat (a row of chips wider than the chat would widen everything under it).
 #[test]
 fn chips_and_a_long_message_wrap_inside_a_narrow_chat() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let d = attachable("wrap");
     let mut h = narrow_chat();
     for _ in 0..6 {
@@ -5471,8 +5470,8 @@ fn a_table_cell_with_a_link_stays_in_its_column() {
 
 /// A 40 x 30 x 20 block, its first face and first edge as the selection would hold them, its body
 /// and its feature.
-fn box_selection(app: &mut SolveApp) -> Vec<solidcraft_engine::Sel> {
-    use solidcraft_engine::Sel;
+fn box_selection(app: &mut SolveApp) -> Vec<tanit_engine::Sel> {
+    use tanit_engine::Sel;
     app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).expect("a box");
     let face = app.session.execute("model.faces", &json!({"body": "Body1"})).expect("faces")["faces"][0].clone();
     let edge = app.session.execute("model.edges", &json!({"body": "Body1"})).expect("edges")["edges"][0].clone();
@@ -5534,7 +5533,7 @@ fn attach_selection_starts_on() {
 /// prompt with all their items.
 #[test]
 fn queued_messages_keep_the_selection_they_were_typed_with() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut app, script, ctx) = app_with_script();
     *app.agent_chat.attach_selection = true;
     send(&mut app, &ctx, "first".into());
@@ -5555,8 +5554,8 @@ fn queued_messages_keep_the_selection_they_were_typed_with() {
 /// A large selection is capped and says how much is left out; nothing in it can break the prompt.
 #[test]
 fn a_huge_selection_is_counted_not_dropped_silently() {
-    use solidcraft_engine::Sel;
-    let mut session = solidcraft_engine_app::session();
+    use tanit_engine::Sel;
+    let mut session = tanit_engine_app::session();
     let selection: Vec<Sel> = (0..100).map(|i| Sel::Body { name: format!("Body{i}") }).collect();
     let context = context::describe(&mut session, &selection);
     assert_eq!((context.items.len(), context.omitted, context.total()), (context::MAX_ITEMS, 100 - context::MAX_ITEMS, 100));
@@ -5682,7 +5681,7 @@ fn an_agent_without_the_design_tools_is_not_shown_as_ready() {
 #[cfg(not(target_arch = "wasm32"))]
 fn app_with_endpoints() -> SolveApp {
     let http: backend::HttpFn = Arc::new(|_| Err("offline".into()));
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services { agent_http: Some(http), ..Default::default() });
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services { agent_http: Some(http), ..Default::default() });
     for id in ["api-1", "api-2"] {
         app.preferences.agents.push(agents::AgentConfig {
             id: id.into(),
@@ -5715,14 +5714,14 @@ fn the_agent_started_last_connects_at_start_once_the_agents_are_known() {
     app.agent_chat.detecting = Some(detecting);
     poll(&mut app, &ctx);
     assert!(app.agent_chat.backend.is_none());
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     found.send(discover::Detection::default()).unwrap();
     poll(&mut app, &ctx);
     assert_eq!(app.agent_chat.agent_id.as_deref(), Some("api-2"), "the agent started last, not the default");
     assert_eq!(app.agent_chat.state(), State::Starting);
     assert!(app.agent_chat.backend.is_some());
     // A design opened over the launch's blank one keeps the agent: nothing was asked yet.
-    crate::documents::adopt(&mut app, solidcraft_engine_app::session());
+    crate::documents::adopt(&mut app, tanit_engine_app::session());
     assert!(app.agent_chat.backend.is_some() && app.agent_chat.items.is_empty());
     assert_eq!(app.docs.count(), 2);
     // Once per launch.
@@ -5754,7 +5753,7 @@ fn a_connection_that_never_gets_ready_says_connection_failed_and_offers_retry() 
     assert_eq!(status(&app)["state"], "failed");
 
     // An agent that cannot start.
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.preferences.agents.push(agents::AgentConfig { id: "custom-1".into(), command: "solidcraft-no-such-agent-7009".into(), ..Default::default() });
     connect(&mut app, &ctx);
     assert_eq!(app.agent_chat.state(), State::Failed);
@@ -5762,7 +5761,7 @@ fn a_connection_that_never_gets_ready_says_connection_failed_and_offers_retry() 
 
     // A found agent that failed its version check (#9034): the picker says it doesn't start, and
     // connecting says why and how to install it again, besides the system's own message.
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     let reason = "This version of opencode.exe is not compatible with the version of Windows you're running.";
     app.agent_chat.detection = Some(discover::Detection {
         found: vec![discover::Found {
@@ -5789,7 +5788,7 @@ fn a_connection_that_never_gets_ready_says_connection_failed_and_offers_retry() 
     assert_eq!(fine.problem_hint(), None);
 
     // No agent at all: the picker opens on what to install.
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.agent_chat.detection = Some(discover::Detection::default());
     connect(&mut app, &ctx);
     assert_eq!((app.agent_chat.state(), app.agent_chat.picking), (State::Failed, Some(true)));
@@ -5810,7 +5809,7 @@ fn assistant_click_and_shortcut_toggle_the_same_panel_without_a_connection() {
     let mut h = crate::scenario::Harness::new();
     h.frames(3);
     assert_eq!(assistant_mark(&h.app), AssistantMark::Quiet);
-    assert!(solidcraft_ui_registry::handle_at("toolbar:ai").is_none());
+    assert!(tanit_ui_registry::handle_at("toolbar:ai").is_none());
     h.step(&json!({"click":{"handle":"status:ai"}})).unwrap();
     assert!(h.app.agent_chat.open);
     h.step(&json!({"key":"A", "shift":true,"cmd":true})).unwrap();
@@ -5900,7 +5899,7 @@ fn a_messages_pictures_open_in_a_viewer() {
     }
     assert!(h.widget("View attached").is_none(), "thumbnails replace the caption");
     let point = |name: &str| {
-        let p = solidcraft_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} is drawn"));
+        let p = tanit_ui_registry::handle_at(name).unwrap_or_else(|| panic!("{name} is drawn"));
         json!({"x": p.x, "y": p.y})
     };
     // Hovering is not clicking.
@@ -5911,7 +5910,7 @@ fn a_messages_pictures_open_in_a_viewer() {
     h.call("ui.click", second);
     h.frames(4);
     assert_eq!(h.app.agent_chat.gallery.as_ref().map(|g| g.at), Some(1), "the click opens the viewer on that picture");
-    assert!(solidcraft_ui_registry::rect_of("agent_chat:gallery_picture").is_some(), "the picture is drawn big");
+    assert!(tanit_ui_registry::rect_of("agent_chat:gallery_picture").is_some(), "the picture is drawn big");
     // Next wraps round; the arrow keys step too.
     let next = point("agent_chat:gallery_next");
     h.call("ui.click", next);
@@ -6047,18 +6046,18 @@ fn the_viewer_opens_in_the_popped_out_window() {
     let Item::User { pictures, .. } = &h.app.agent_chat.items[0] else { panic!("the message") };
     let first = pictures[0].clone();
     assert!(until_decoded(&mut h, &first), "the picture was decoded");
-    let at = solidcraft_ui_registry::handle_at("agent_chat:picture:0:0").expect("the thumbnail is drawn in the window");
+    let at = tanit_ui_registry::handle_at("agent_chat:picture:0:0").expect("the thumbnail is drawn in the window");
     h.call("ui.click", json!({"x": at.x, "y": at.y}));
     h.frames(4);
     assert!(h.app.agent_chat.gallery.is_some(), "the click opened the viewer");
-    assert!(solidcraft_ui_registry::rect_of("agent_chat:gallery_picture").is_some(), "and it is drawn");
+    assert!(tanit_ui_registry::rect_of("agent_chat:gallery_picture").is_some(), "and it is drawn");
 }
 
 // ---- Pick context (#2286) ----
 
 /// Put `sels` into the open picker's inputs the way clicks would: each in the input that takes it.
-fn pick_into_dialog(app: &mut SolveApp, sels: &[solidcraft_engine::Sel]) {
-    use solidcraft_engine::Sel;
+fn pick_into_dialog(app: &mut SolveApp, sels: &[tanit_engine::Sel]) {
+    use tanit_engine::Sel;
     let mut d = app.dialog.take().expect("the picker is open");
     for sel in sels {
         d.active = match sel {
@@ -6126,7 +6125,7 @@ fn the_picker_puts_a_pill_into_the_text_where_the_caret_is() {
 }
 
 /// Make a pick of `sels` and put its pill at character `at` of the box.
-fn pick_pill(app: &mut SolveApp, at: usize, sels: &[solidcraft_engine::Sel]) {
+fn pick_pill(app: &mut SolveApp, at: usize, sels: &[tanit_engine::Sel]) {
     start_pick(app, Some(at));
     pick_into_dialog(app, sels);
     let d = app.dialog.take().expect("the picker");
@@ -6306,7 +6305,7 @@ fn a_picked_thing_that_is_also_selected_is_listed_once() {
 /// once, under its pill.
 #[test]
 fn a_face_picked_and_selected_at_another_point_is_listed_once() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut app, _script, ctx) = app_with_script();
     let sels = box_selection(&mut app);
     let Sel::Face { body, index, point } = sels[0].clone() else { panic!("a face") };
@@ -6456,7 +6455,7 @@ fn typing_an_at_sign_opens_the_picker_where_it_was_typed() {
 /// cylinder is a circle drawn as two half arcs, extruded: one wall, each rim one closed edge.
 #[test]
 fn a_rim_clicked_once_is_one_item_not_its_pieces() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut app, script, ctx) = app_with_script();
     app.run("sketch.create", json!({"plane": "XY"})).expect("a sketch");
     app.run("sketch.arc.three_point", json!({"start": [10, 0], "end": [-10, 0], "through": [0, 10]})).expect("an arc");
@@ -6494,7 +6493,7 @@ fn a_rim_clicked_once_is_one_item_not_its_pieces() {
 /// The same for a surface the kernel splits at a seam: one click on the cylinder's wall is one item.
 #[test]
 fn a_split_wall_clicked_once_is_one_item() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut app, script, ctx) = app_with_script();
     app.run("solid.cylinder", json!({"radius": 10, "height": 20})).expect("a cylinder");
     let wall = app.session.execute("model.faces", &json!({"body": "Body1"})).expect("faces")["faces"]
@@ -6539,7 +6538,7 @@ fn click_handle(h: &mut crate::scenario::Harness, handle: &str) {
 }
 
 /// What the picker's inputs hold: Elements, Features, Bodies.
-fn picked(h: &crate::scenario::Harness) -> Vec<Vec<solidcraft_engine::Sel>> {
+fn picked(h: &crate::scenario::Harness) -> Vec<Vec<tanit_engine::Sel>> {
     h.app.dialog.as_ref().map(|d| d.inputs.iter().map(|i| i.items.clone()).collect()).unwrap_or_default()
 }
 
@@ -6556,7 +6555,7 @@ fn ok_makes_one_pill_of(h: &mut crate::scenario::Harness, kind: context::Kind, l
 /// selection is left alone (#11318).
 #[test]
 fn a_history_step_clicked_while_picking_lands_in_features_and_leaves_the_selection_alone() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     for left in [false, true] {
         let (mut h, features) = picker_over_boxes(1, left);
         let (id, name) = features[0].clone();
@@ -6580,7 +6579,7 @@ fn a_history_step_clicked_while_picking_lands_in_features_and_leaves_the_selecti
 /// Bodies (#11318).
 #[test]
 fn a_browser_row_clicked_while_picking_lands_in_the_list_that_takes_it() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut h, features) = picker_over_boxes(1, false);
     let (id, name) = features[0].clone();
     h.app.tree.expanded.insert("c0/features".into());
@@ -6619,7 +6618,7 @@ fn the_features_field_says_what_to_click() {
 /// The picker lists each picked step under its field, and the × on one takes it out (#11318).
 #[test]
 fn the_picker_lists_what_was_picked_and_takes_one_out() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut h, features) = picker_over_boxes(2, false);
     click_handle(&mut h, "dialog:Features");
     assert_eq!(h.app.dialog.as_ref().map(|d| d.active), Some(1), "a click on the field makes it active");
@@ -6631,7 +6630,7 @@ fn the_picker_lists_what_was_picked_and_takes_one_out() {
     // Each listed item is a row with a × of its own (`ui_kit::list_row`). The list starts folded,
     // as in every dialog (#3683); the arrow beside the field opens it.
     let rows = || {
-        let mut rows: Vec<_> = solidcraft_ui_registry::handles("dialog:list:Features:").into_iter().map(|(name, _)| name).collect();
+        let mut rows: Vec<_> = tanit_ui_registry::handles("dialog:list:Features:").into_iter().map(|(name, _)| name).collect();
         rows.sort();
         rows.dedup();
         rows
@@ -6639,7 +6638,7 @@ fn the_picker_lists_what_was_picked_and_takes_one_out() {
     assert!(rows().is_empty(), "the list starts folded");
     click_handle(&mut h, "dialog:list_toggle:Features");
     assert_eq!(rows(), ["dialog:list:Features:0:remove", "dialog:list:Features:1:remove"], "one row per picked step");
-    assert!(solidcraft_ui_registry::rect_of("dialog:list:Features:1").is_some());
+    assert!(tanit_ui_registry::rect_of("dialog:list:Features:1").is_some());
     click_handle(&mut h, "dialog:list:Features:0:remove");
     assert_eq!(picked(&h).get(1).map(Vec::as_slice), ids.get(1..), "the first step was taken out");
     assert_eq!(rows(), ["dialog:list:Features:0:remove"], "one row is left");
@@ -6665,7 +6664,7 @@ fn hovering_a_chip_lights_what_it_stands_for() {
     h.frames(4);
     assert!(h.app.highlighted().iter().all(|s| !sels.contains(s)), "nothing is lit without the pointer");
     // The feature's chip is the third item.
-    let at = solidcraft_ui_registry::handle_at("agent_chat:sent:0:chip:2").expect("the chip is drawn");
+    let at = tanit_ui_registry::handle_at("agent_chat:sent:0:chip:2").expect("the chip is drawn");
     h.call("ui.move", json!({"x": at.x, "y": at.y}));
     h.call("ui.move", json!({"x": at.x + 1.0, "y": at.y}));
     h.frames(3);
@@ -6689,7 +6688,7 @@ fn hovering_a_pill_in_a_sent_message_lights_its_group() {
     let text = format!("check {} against the body", pills::marker(1, "the feature"));
     h.app.agent_chat.items.push(Item::User { text, image: false, pictures: Vec::new(), context, files: Vec::new(), quotes: Vec::new() });
     h.frames(4);
-    let at = solidcraft_ui_registry::handle_at("agent_chat:sent:0:pill:1").expect("the pill is drawn in the message");
+    let at = tanit_ui_registry::handle_at("agent_chat:sent:0:pill:1").expect("the pill is drawn in the message");
     h.call("ui.move", json!({"x": at.x, "y": at.y}));
     h.call("ui.move", json!({"x": at.x + 1.0, "y": at.y}));
     h.frames(3);
@@ -6699,15 +6698,15 @@ fn hovering_a_pill_in_a_sent_message_lights_its_group() {
     h.frames(3);
     assert!(h.app.highlighted().iter().all(|s| !sels.contains(s)), "lit no longer once the pointer is away");
     // The feature is in the pill, so it has no chip; the body (from Attach selection) has one.
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:sent:0:chip:0").is_some(), "the unplaced body has a chip");
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:sent:0:chip:1").is_none(), "the feature has none: it is a pill");
+    assert!(tanit_ui_registry::handle_at("agent_chat:sent:0:chip:0").is_some(), "the unplaced body has a chip");
+    assert!(tanit_ui_registry::handle_at("agent_chat:sent:0:chip:1").is_none(), "the feature has none: it is a pill");
 }
 
 /// In the shared panel layout the model is drawn before the panels: a chip still lights its target
 /// while the pointer is on it, and no longer once the pointer is away.
 #[test]
 fn hovering_a_chip_in_the_shared_layout_lights_its_target_until_the_pointer_leaves() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut h, _script) = shared_assistant_harness();
     h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 20, "body_name": "Plate"})).expect("a box");
     let body = Sel::Body { name: "Plate".into() };
@@ -6723,7 +6722,7 @@ fn hovering_a_chip_in_the_shared_layout_lights_its_target_until_the_pointer_leav
     });
     h.frames(4);
     assert!(!h.app.highlighted().contains(&body), "nothing is lit without the pointer");
-    let chip = solidcraft_ui_registry::handle_at(&format!("agent_chat:sent:{at}:chip:0")).expect("the chip is drawn");
+    let chip = tanit_ui_registry::handle_at(&format!("agent_chat:sent:{at}:chip:0")).expect("the chip is drawn");
     h.call("ui.move", json!({"x": chip.x, "y": chip.y}));
     h.call("ui.move", json!({"x": chip.x + 1.0, "y": chip.y}));
     h.frames(3);
@@ -6814,7 +6813,7 @@ fn attached_pictures_of_any_format_are_decoded_in_the_background() {
         assert!(until_decoded(&mut h, &picture), "{format:?} was decoded");
         let texture = picture.decode.texture.get().and_then(|t| t.as_ref()).unwrap_or_else(|| panic!("{format:?} is a texture"));
         assert_eq!(texture.size()[0], width as usize, "{format:?} keeps its width");
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:picture:0:0").is_some(), "{format:?} has its thumbnail");
+        assert!(tanit_ui_registry::handle_at("agent_chat:picture:0:0").is_some(), "{format:?} has its thumbnail");
     }
     // Bytes that are no picture: the name where the thumbnail would be, and nothing breaks.
     let broken = Picture::new(b"not a picture at all".to_vec(), "fake.png");
@@ -6858,7 +6857,7 @@ fn an_attached_picture_and_the_views_picture_share_the_viewer() {
 /// Settings › AI › Add agent opens its dialog from the Home tab too (#3483, #3513).
 #[test]
 fn add_agent_opens_its_dialog_from_home() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = crate::scenario::Harness::new();
     // The search for installed agents counts as done, so it doesn't start when the page opens
     // (#14384): finishing between the frame that drew Add agent and the click, it replaced the
@@ -6881,7 +6880,7 @@ fn add_agent_opens_its_dialog_from_home() {
 #[test]
 fn add_agent_takes_a_request_timeout_and_the_state_reports_it() {
     let ctx = egui::Context::default();
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     let timeout = |app: &mut SolveApp, id: &str| {
         let state = control(app, &ctx, &json!({})).unwrap();
         state["agents"].as_array().unwrap().iter().find(|a| a["id"] == id).map(|a| a["request_timeout_s"].clone())
@@ -7007,7 +7006,7 @@ fn in_mm() -> summary::Units<'static> {
 }
 
 fn said(title: &str, input: Value, output: Option<&str>) -> Option<String> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     summary::summary(title, Some(&input), output, true, in_mm())
 }
 
@@ -7109,7 +7108,7 @@ fn unknown_or_malformed_tool_calls_keep_their_title_and_never_panic() {
         Some(r#"{"bodies": [{"bbox": {"min": [1], "max": "x"}}]}"#),
         Some(r#"{"created_bodies": [1, null, "B"]}"#),
     ];
-    for tool in ["execute", "batch", "measure", "save", "export", "open", "new_design", "set_parameter", "mcp__solidcraft__batch"] {
+    for tool in ["execute", "batch", "measure", "save", "export", "open", "new_design", "set_parameter", "mcp__tanit__batch"] {
         for input in &hostile {
             for output in outputs {
                 for done in [true, false] {
@@ -7128,7 +7127,7 @@ fn unknown_or_malformed_tool_calls_keep_their_title_and_never_panic() {
 /// opened. A call with no words keeps its title.
 #[test]
 fn a_tool_card_shows_its_summary_and_keeps_the_json_behind_details() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = crate::scenario::Harness::new();
     h.call("ui.agent_chat", json!({"open": true}));
     h.frames(3);
@@ -7170,7 +7169,7 @@ fn a_tool_card_shows_its_summary_and_keeps_the_json_behind_details() {
 
 #[test]
 fn tool_details_copy_complete_arguments_and_results() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     for status in [ToolStatus::Completed, ToolStatus::Failed] {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
@@ -7197,7 +7196,7 @@ fn tool_details_copy_complete_arguments_and_results() {
         let undo = h.app.session.undo.len();
         for (field, expected) in [("arguments", &pretty), ("result", &output)] {
             let at = handle_at(&format!("agent_chat:tool:0:copy:{field}")).expect("each tool field has a Copy action");
-            assert!(solidcraft_ui_registry::rect_of("agent_chat:conversation").unwrap().contains(at), "Copy remains visible");
+            assert!(tanit_ui_registry::rect_of("agent_chat:conversation").unwrap().contains(at), "Copy remains visible");
             click_at(&mut h, at, egui::PointerButton::Primary);
             assert_eq!(copied_text(&h).as_ref(), Some(expected), "copy the full field, including its undisplayed Unicode tail");
         }
@@ -7209,7 +7208,7 @@ fn tool_details_copy_complete_arguments_and_results() {
 
 #[test]
 fn tool_details_copy_only_present_fields_including_an_empty_result() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     for (input, output, field, expected) in [(Some(json!(null)), None, "arguments", "null"), (None, Some(String::new()), "result", "")] {
         let mut h = crate::scenario::Harness::new();
         h.call("ui.agent_chat", json!({"features": true, "open": true}));
@@ -7236,7 +7235,7 @@ fn tool_details_copy_only_present_fields_including_an_empty_result() {
 /// The card says "Screenshot"; the full temp path is only under Details.
 #[test]
 fn a_screenshot_card_hides_the_path_until_details() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = crate::scenario::Harness::new();
     h.call("ui.agent_chat", json!({"open": true}));
     h.frames(3);
@@ -7262,7 +7261,7 @@ fn a_screenshot_card_hides_the_path_until_details() {
 /// A single standalone `Item::Tool` stays flat without a group toggle header.
 #[test]
 fn a_single_tool_call_stays_flat_without_a_group_header() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = crate::scenario::Harness::new();
     h.app.preferences.language = "en".into();
     h.call("ui.agent_chat", json!({"open": true}));
@@ -7288,7 +7287,7 @@ fn a_single_tool_call_stays_flat_without_a_group_header() {
 /// as more streamed tools arrive, expands on a single click, and re-collapses on click.
 #[test]
 fn consecutive_tool_calls_collapse_with_live_count_failures_and_active_command() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = crate::scenario::Harness::new();
     h.app.preferences.language = "en".into();
     h.call("ui.agent_chat", json!({"open": true}));
@@ -7379,7 +7378,7 @@ fn consecutive_tool_calls_collapse_with_live_count_failures_and_active_command()
 /// Tool calls waiting for approval (`ToolStatus::Pending`) stay visible even when their run is collapsed.
 #[test]
 fn pending_tool_call_stays_visible_when_run_is_collapsed() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
     let mut h = crate::scenario::Harness::new();
     h.app.preferences.language = "en".into();
     h.call("ui.agent_chat", json!({"open": true}));
@@ -7413,7 +7412,7 @@ fn pending_tool_call_stays_visible_when_run_is_collapsed() {
 /// the only inset left is the text's own padding inside the box (no second margin around it).
 #[test]
 fn the_composer_box_fills_its_parent_in_every_layout() {
-    use solidcraft_ui_registry::rect_of;
+    use tanit_ui_registry::rect_of;
     for (layout, popped) in [("floating", false), ("docked", false), ("floating", true), ("docked", true)] {
         let mut h = narrow_chat();
         h.call("ui.resize", json!({"width": 1600, "height": 1000}));
@@ -7423,7 +7422,7 @@ fn the_composer_box_fills_its_parent_in_every_layout() {
         h.frames(4);
         let footer = rect_of("agent_chat:composer_footer").unwrap_or_else(|| panic!("{layout} popped={popped}: the composer area"));
         let boxed = rect_of("agent_chat:composer_box").expect("the input box");
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let (l, r, top) = (boxed.left() - footer.left(), footer.right() - boxed.right(), boxed.top() - footer.top());
         for (edge, actual, expected) in [("left", l, t.space_10), ("right", r, t.space_10), ("top", top, t.space_4)] {
             assert!(
@@ -7438,7 +7437,7 @@ fn the_composer_box_fills_its_parent_in_every_layout() {
         let input = rect_of("agent_chat:input").expect("the text");
         assert!(input.left() > boxed.left() + 2.0, "{layout} popped={popped}: the text keeps its own padding");
         let send = rect_of("agent_chat:send").expect("Send");
-        let add = solidcraft_ui_registry::handle_at("agent_chat:add").expect("+");
+        let add = tanit_ui_registry::handle_at("agent_chat:add").expect("+");
         assert!(boxed.contains_rect(send), "{layout} popped={popped}: Send stays inside the box");
         assert!(boxed.contains(add), "{layout} popped={popped}: + stays inside the box");
     }
@@ -7451,7 +7450,7 @@ fn the_composer_hint_stays_on_one_row_at_the_narrowest_width() {
     let mut h = narrow_chat();
     h.app.agent_chat.state = Some(State::Ready);
     h.frames(4);
-    let width = solidcraft_ui_registry::rect_of("agent_chat:input").expect("the text box").width();
+    let width = tanit_ui_registry::rect_of("agent_chat:input").expect("the text box").width();
     let ctx = crate::fonts::test_context();
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/locales");
     let mut checked = 0;
@@ -7461,12 +7460,12 @@ fn the_composer_hint_stays_on_one_row_at_the_narrowest_width() {
             continue;
         }
         let language = path.file_stem().unwrap().to_string_lossy().into_owned();
-        let _scope = solidcraft_ui_text::scope(&language);
+        let _scope = tanit_ui_text::scope(&language);
         for key in ["ui.agent_chat_placeholder", "ui.agent_chat_placeholder_busy"] {
-            let hint = solidcraft_ui_text::tr_by_id(key).to_owned();
+            let hint = tanit_ui_text::tr_by_id(key).to_owned();
             let mut rows = 0;
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                rows = crate::ui_kit::assistant_hint_galley(ui, &hint, width - 2.0 * solidcraft_theme::Tokens::get().form_inset).rows.len();
+                rows = crate::ui_kit::assistant_hint_galley(ui, &hint, width - 2.0 * tanit_theme::Tokens::get().form_inset).rows.len();
             });
             output.textures_delta.clear();
             assert_eq!(rows, 1, "{language} {key} at {width} wide: {hint}");
@@ -7480,7 +7479,7 @@ fn the_composer_hint_stays_on_one_row_at_the_narrowest_width() {
 /// (the window of #9492): the Assistant's side gives way instead of panicking in `f32::clamp`.
 #[test]
 fn tool_room_beside_the_docked_assistant_survives_an_inside_out_view() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.ui.layout = crate::ui_kit::LayoutMode::Floating;
     app.preferences.ai_features = true;
     app.agent_chat.open = true;
@@ -7532,7 +7531,7 @@ fn click_at(h: &mut crate::scenario::Harness, at: egui::Pos2, button: egui::Poin
 #[test]
 fn the_copy_message_button_copies_the_prompt_as_entered() {
     let mut h = chat_with_copiable_messages();
-    let at = solidcraft_ui_registry::handle_at("agent_chat:copy:0").expect("the prompt's Copy message button");
+    let at = tanit_ui_registry::handle_at("agent_chat:copy:0").expect("the prompt's Copy message button");
     click_at(&mut h, at, egui::PointerButton::Primary);
     assert_eq!(copied_text(&h).as_deref(), Some("make a plate\n\nwith two holes:\n- 6 mm\n- 8 mm"), "the whole prompt, paragraphs and list items");
 }
@@ -7544,10 +7543,10 @@ fn the_copy_message_button_copies_the_prompt_as_entered() {
 fn a_prompt_at_the_top_of_the_conversation_is_as_tall_as_its_content() {
     // Kept to the end: the published handles and rects are its last frame's.
     let _h = chat_with_copiable_messages();
-    let button = solidcraft_ui_registry::handle_at("agent_chat:copy:0").expect("the prompt's Copy message button");
-    let prompt = solidcraft_ui_registry::rect_of("agent_chat:msg:0").expect("the prompt's message area");
-    let reply = solidcraft_ui_registry::rect_of("agent_chat:msg:1").expect("the reply's message area");
-    let row = solidcraft_theme::Tokens::get().control_height;
+    let button = tanit_ui_registry::handle_at("agent_chat:copy:0").expect("the prompt's Copy message button");
+    let prompt = tanit_ui_registry::rect_of("agent_chat:msg:0").expect("the prompt's message area");
+    let reply = tanit_ui_registry::rect_of("agent_chat:msg:1").expect("the reply's message area");
+    let row = tanit_theme::Tokens::get().control_height;
     assert!(prompt.bottom() - button.y < row, "the bubble ends {} below its button", prompt.bottom() - button.y);
     assert!(reply.top() - button.y < 2.0 * row, "the reply starts {} below the prompt's button", reply.top() - button.y);
 }
@@ -7558,9 +7557,9 @@ fn a_prompt_at_the_top_of_the_conversation_is_as_tall_as_its_content() {
 fn a_short_prompt_has_a_bubble_as_wide_as_its_content() {
     // Kept to the end: the published handles and rects are its last frame's.
     let _h = chat_with_copiable_messages();
-    let bubble = solidcraft_ui_registry::rect_of("agent_chat:bubble:0").expect("the prompt's bubble");
-    let button = solidcraft_ui_registry::handle_at("agent_chat:copy:0").expect("the prompt's Copy message button");
-    let reply = solidcraft_ui_registry::rect_of("agent_chat:msg:1").expect("the reply's message area");
+    let bubble = tanit_ui_registry::rect_of("agent_chat:bubble:0").expect("the prompt's bubble");
+    let button = tanit_ui_registry::handle_at("agent_chat:copy:0").expect("the prompt's Copy message button");
+    let reply = tanit_ui_registry::rect_of("agent_chat:msg:1").expect("the reply's message area");
     assert!(bubble.width() < 0.5 * reply.width(), "the bubble is {} wide in a conversation {} wide", bubble.width(), reply.width());
     assert!((bubble.right() - reply.right()).abs() < 1.0, "the bubble ends at {}, the conversation at {}", bubble.right(), reply.right());
     assert!(bubble.contains(button), "the Copy message button {button:?} is in the bubble {bubble:?}");
@@ -7571,7 +7570,7 @@ fn a_short_prompt_has_a_bubble_as_wide_as_its_content() {
 #[test]
 fn the_copy_message_button_copies_the_reply_as_original_markdown() {
     let mut h = chat_with_copiable_messages();
-    let at = solidcraft_ui_registry::handle_at("agent_chat:copy:1").expect("the reply's Copy message button");
+    let at = tanit_ui_registry::handle_at("agent_chat:copy:1").expect("the reply's Copy message button");
     click_at(&mut h, at, egui::PointerButton::Primary);
     assert_eq!(copied_text(&h).as_deref(), Some("# Result\n\nA plate with holes.\n\n```rust\nlet x = 1;\n```"));
 }
@@ -7580,10 +7579,10 @@ fn the_copy_message_button_copies_the_reply_as_original_markdown() {
 #[test]
 fn right_clicking_a_message_offers_copy_message() {
     let mut h = chat_with_copiable_messages();
-    let msg = solidcraft_ui_registry::rect_of("agent_chat:msg:1").expect("the reply's message area");
+    let msg = tanit_ui_registry::rect_of("agent_chat:msg:1").expect("the reply's message area");
     click_at(&mut h, msg.center(), egui::PointerButton::Secondary);
     h.frames(1); // let the popup settle at its final place before clicking its row
-    let item = solidcraft_ui_registry::handle_at("agent_chat:copy_menu:1").expect("the right-click menu's Copy message row");
+    let item = tanit_ui_registry::handle_at("agent_chat:copy_menu:1").expect("the right-click menu's Copy message row");
     click_at(&mut h, item, egui::PointerButton::Primary);
     assert_eq!(copied_text(&h).as_deref(), Some("# Result\n\nA plate with holes.\n\n```rust\nlet x = 1;\n```"));
 }
@@ -7604,18 +7603,18 @@ fn right_clicking_selected_reply_text_keeps_it_and_copies_only_it() {
     click_at(&mut h, at, egui::PointerButton::Secondary);
     h.frames(1); // let the popup settle at its final place before clicking its row
     assert_eq!(crate::ui_kit::selected_label_text(&h.ctx).as_deref(), Some("Transcript"), "the right-click keeps the selection");
-    let item = solidcraft_ui_registry::handle_at("agent_chat:copy_selection_menu:0").expect("the menu's Copy row for the selection");
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:copy_menu:0").is_some(), "Copy message stays in the menu");
+    let item = tanit_ui_registry::handle_at("agent_chat:copy_selection_menu:0").expect("the menu's Copy row for the selection");
+    assert!(tanit_ui_registry::handle_at("agent_chat:copy_menu:0").is_some(), "Copy message stays in the menu");
     click_at(&mut h, item, egui::PointerButton::Primary);
     assert_eq!(copied_text(&h).as_deref(), Some("Transcript"), "only the selected word");
     assert!(h.app.copied_bodies.is_empty(), "copying text must not copy a CAD body");
 
     // The click on the row ended the selection: the next menu has no Copy row.
-    let msg = solidcraft_ui_registry::rect_of("agent_chat:msg:0").expect("the reply's message area");
+    let msg = tanit_ui_registry::rect_of("agent_chat:msg:0").expect("the reply's message area");
     click_at(&mut h, msg.center(), egui::PointerButton::Secondary);
     h.frames(1);
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:copy_menu:0").is_some(), "the menu is open");
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:copy_selection_menu:0").is_none(), "no selection, no Copy row");
+    assert!(tanit_ui_registry::handle_at("agent_chat:copy_menu:0").is_some(), "the menu is open");
+    assert!(tanit_ui_registry::handle_at("agent_chat:copy_selection_menu:0").is_none(), "no selection, no Copy row");
 }
 
 /// A reply that is still streaming copies the stable text received so far.
@@ -7626,7 +7625,7 @@ fn a_streaming_reply_copies_the_text_received_so_far() {
     h.frames(3);
     h.app.agent_chat.items.push(Item::Agent { thought: false, text: "half a repl".into() });
     h.frames(3);
-    let at = solidcraft_ui_registry::handle_at("agent_chat:copy:0").expect("the streaming reply's button");
+    let at = tanit_ui_registry::handle_at("agent_chat:copy:0").expect("the streaming reply's button");
     click_at(&mut h, at, egui::PointerButton::Primary);
     assert_eq!(copied_text(&h).as_deref(), Some("half a repl"));
 }
@@ -7648,8 +7647,8 @@ fn a_picture_only_prompt_and_a_thought_have_no_copy_message_action() {
     });
     h.app.agent_chat.items.push(Item::Agent { thought: true, text: "pondering".into() });
     h.frames(3);
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:copy:0").is_none(), "a picture-only prompt hides the text-copy action");
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:copy:1").is_none(), "a thought has no copy action");
+    assert!(tanit_ui_registry::handle_at("agent_chat:copy:0").is_none(), "a picture-only prompt hides the text-copy action");
+    assert!(tanit_ui_registry::handle_at("agent_chat:copy:1").is_none(), "a thought has no copy action");
     assert!(h.widget("Copy message").is_none(), "nothing to click");
 }
 
@@ -7667,7 +7666,7 @@ fn a_thought_starts_folded_and_its_arrow_opens_it() {
         h.frames(3);
         assert!(h.widget("Thinking").is_some(), "the header, folded = {folded}");
         assert_eq!(h.widget("pondering the plate").is_some(), !folded, "the thinking shows only when open");
-        let arrow = solidcraft_ui_registry::handle_at("agent_chat:thought:0").expect("the thought's arrow");
+        let arrow = tanit_ui_registry::handle_at("agent_chat:thought:0").expect("the thought's arrow");
         h.call("ui.click", json!({"x": arrow.x, "y": arrow.y}));
         h.frames(3);
         assert_eq!(h.widget("pondering the plate").is_some(), folded, "the arrow turns it over");
@@ -7690,7 +7689,7 @@ fn shared_assistant_harness() -> (crate::scenario::Harness, Script) {
     h.app.run("sketch.create", json!({"plane":"XY","name":"Retained profile"})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     let feature = h.app.session.doc.features[0].id;
-    h.app.run("select.set", json!({"items":[solidcraft_engine::Sel::Feature { id: feature }]})).unwrap();
+    h.app.run("select.set", json!({"items":[tanit_engine::Sel::Feature { id: feature }]})).unwrap();
     h.frames(6);
     assert!(h.app.panel_runtime().is_some());
     assert!(h.app.agent_chat.detecting.is_none(), "the deterministic discovery fixture starts no worker");
@@ -7700,7 +7699,7 @@ fn shared_assistant_harness() -> (crate::scenario::Harness, Script) {
 
 #[test]
 fn add_agent_copies_an_install_command_without_interrupting_the_chat() {
-    use solidcraft_ui_registry::handle_at;
+    use tanit_ui_registry::handle_at;
 
     const INSTALL: &str = "npm install -g @agentclientprotocol/codex-acp";
     let (mut h, script) = shared_assistant_harness();
@@ -7751,7 +7750,7 @@ fn add_agent_copies_an_install_command_without_interrupting_the_chat() {
 }
 
 fn shared_assistant_float(h: &mut crate::scenario::Harness, width: f32, height: f32) {
-    use solidcraft_engine::panels::{Destination, InstanceId, LayoutAction, Mutation, Point, SectionId, SectionLocation, Size};
+    use tanit_engine::panels::{Destination, InstanceId, LayoutAction, Mutation, Point, SectionId, SectionLocation, Size};
     let instance = InstanceId::new("assistant").unwrap();
     let source = h.app.panel_runtime().unwrap().layout().layout().containing(&instance).unwrap();
     let origin = Point { x: 300.0, y: 200.0 };
@@ -7781,7 +7780,7 @@ fn shared_assistant_body(h: &crate::scenario::Harness) -> egui::Rect {
 /// #15087: in a short docked Assistant, the sign-in box scrolls above the message box.
 #[test]
 fn a_long_sign_in_box_scrolls_inside_a_short_docked_assistant() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let (mut h, _script) = shared_assistant_harness();
     h.app.ui.show_browser = true;
     h.app.ui.show_timeline = true;
@@ -7823,7 +7822,7 @@ fn a_long_sign_in_box_scrolls_inside_a_short_docked_assistant() {
 /// above the message box, with its buttons: the agent list above gives up its room first.
 #[test]
 fn a_waiting_allow_card_stays_in_view_in_a_short_docked_assistant() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let (mut h, _script) = shared_assistant_harness();
     h.app.ui.show_browser = true;
     h.app.ui.show_timeline = true;
@@ -7872,7 +7871,7 @@ fn a_waiting_allow_card_stays_in_view_in_a_short_docked_assistant() {
 
 #[test]
 fn shared_assistant_wide_and_compact_present_real_regions_without_losing_the_composer_selection() {
-    use solidcraft_engine::panels::{Destination, InstanceId, LayoutAction, Mutation, SectionId, SectionLocation, Size, Zone};
+    use tanit_engine::panels::{Destination, InstanceId, LayoutAction, Mutation, SectionId, SectionLocation, Size, Zone};
     let (mut h, script) = shared_assistant_harness();
     let input = egui::Id::unique("sc_agent_chat_input");
     h.ctx.memory_mut(|memory| memory.request_focus(input));
@@ -7900,9 +7899,9 @@ fn shared_assistant_wide_and_compact_present_real_regions_without_losing_the_com
         shared_assistant_float(&mut h, width, height);
         let body = shared_assistant_body(&h);
         assert!(body.width() > body.height(), "both cases exercise the Wide host flow");
-        let conversation = solidcraft_ui_registry::rect_of("agent_chat:conversation").unwrap();
-        let composer = solidcraft_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
-        let switcher = solidcraft_ui_registry::rect_of("agent_chat:switcher").unwrap();
+        let conversation = tanit_ui_registry::rect_of("agent_chat:conversation").unwrap();
+        let composer = tanit_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
+        let switcher = tanit_ui_registry::rect_of("agent_chat:switcher").unwrap();
         assert!(body.expand(1.0).contains_rect(conversation));
         assert!(body.expand(1.0).contains_rect(composer));
         assert!(body.expand(1.0).contains_rect(switcher));
@@ -7920,8 +7919,8 @@ fn shared_assistant_wide_and_compact_present_real_regions_without_losing_the_com
     }
     h.app.preferences.language = "ar".into();
     shared_assistant_float(&mut h, 900.0, 420.0);
-    let conversation = solidcraft_ui_registry::rect_of("agent_chat:conversation").unwrap();
-    let composer = solidcraft_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
+    let conversation = tanit_ui_registry::rect_of("agent_chat:conversation").unwrap();
+    let composer = tanit_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
     assert!(composer.right() <= conversation.left(), "Wide mirrors the two real regions in RTL");
     assert_eq!(h.ctx.memory(|memory| memory.focused()), Some(input), "RTL keeps the composer focused");
     assert_eq!(egui::TextEdit::load_state(&h.ctx, input).unwrap().cursor.char_range(), caret);
@@ -7941,8 +7940,8 @@ fn shared_assistant_wide_and_compact_present_real_regions_without_losing_the_com
         })
         .unwrap();
     h.frames(6);
-    let conversation = solidcraft_ui_registry::rect_of("agent_chat:conversation").unwrap();
-    let composer = solidcraft_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
+    let conversation = tanit_ui_registry::rect_of("agent_chat:conversation").unwrap();
+    let composer = tanit_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
     assert!(conversation.bottom() <= composer.top() + 1.0);
     assert_eq!(h.app.agent_chat.input, draft);
     assert_eq!(h.ctx.memory(|memory| memory.focused()), Some(input));
@@ -7961,12 +7960,12 @@ fn shared_assistant_wide_and_compact_present_real_regions_without_losing_the_com
 
 #[test]
 fn shared_assistant_transcript_keeps_its_scroll_position_through_responsive_width_changes() {
-    use solidcraft_engine::panels::{Destination, InstanceId, LayoutAction, Mutation, SectionId, SectionLocation, Size, Zone};
+    use tanit_engine::panels::{Destination, InstanceId, LayoutAction, Mutation, SectionId, SectionLocation, Size, Zone};
     let (mut h, script) = shared_assistant_harness();
     h.app.agent_chat.items = (0..80).map(|n| Item::Agent { thought: false, text: format!("Parts list row {n}") }).collect();
     shared_assistant_float(&mut h, 900.0, 420.0);
     assert_eq!(rows_in_view(&h).last().unwrap().0, 79);
-    let conversation = solidcraft_ui_registry::rect_of("agent_chat:conversation").unwrap();
+    let conversation = tanit_ui_registry::rect_of("agent_chat:conversation").unwrap();
     h.call("ui.scroll", json!({"x":conversation.center().x,"y":conversation.center().y,"delta":1200}));
     h.frames(30);
     let before = rows_in_view(&h).first().unwrap().0;
@@ -8001,7 +8000,7 @@ fn shared_assistant_transcript_keeps_its_scroll_position_through_responsive_widt
 #[test]
 fn shared_assistant_header_uses_live_status_and_one_click_starts_one_new_chat() {
     use crate::panel_runtime::{HostControlTarget, HostPointerTarget};
-    use solidcraft_engine::panels::{ControlId, InstanceId};
+    use tanit_engine::panels::{ControlId, InstanceId};
     let (mut h, script) = shared_assistant_harness();
     shared_assistant_float(&mut h, 900.0, 420.0);
     let assistant = InstanceId::new("assistant").unwrap();
@@ -8037,14 +8036,14 @@ fn shared_assistant_header_uses_live_status_and_one_click_starts_one_new_chat() 
         (0..24).map(|n| agents::AgentConfig { id: format!("review-{n}"), name: format!("Review provider {n}"), ..Default::default() }).collect();
     h.app.agent_chat.picking = Some(true);
     h.frames(4);
-    let providers = solidcraft_ui_registry::rect_of("agent_chat:providers").unwrap();
-    assert!(providers.contains(solidcraft_ui_registry::handle_at("agent_chat:pick:review-0").unwrap()));
+    let providers = tanit_ui_registry::rect_of("agent_chat:providers").unwrap();
+    assert!(providers.contains(tanit_ui_registry::handle_at("agent_chat:pick:review-0").unwrap()));
     h.call("ui.scroll", json!({"x":providers.center().x,"y":providers.center().y,"delta":-900}));
     h.frames(30);
-    let providers = solidcraft_ui_registry::rect_of("agent_chat:providers").unwrap();
-    let switcher = solidcraft_ui_registry::rect_of("agent_chat:switcher").unwrap();
+    let providers = tanit_ui_registry::rect_of("agent_chat:providers").unwrap();
+    let switcher = tanit_ui_registry::rect_of("agent_chat:switcher").unwrap();
     assert!(
-        switcher.bottom() < providers.top() - solidcraft_theme::Tokens::get().control_height * 4.0,
+        switcher.bottom() < providers.top() - tanit_theme::Tokens::get().control_height * 4.0,
         "the real provider scroller is far from its top before New Chat"
     );
     assert!(script.calls().is_empty(), "scrolling the deterministic provider list starts no agent");
@@ -8056,9 +8055,9 @@ fn shared_assistant_header_uses_live_status_and_one_click_starts_one_new_chat() 
     assert!(h.app.agent_chat.confirm_new);
     assert_eq!(h.app.agent_chat.pending.len(), 1);
     assert!(script.calls().is_empty(), "opening confirmation cannot invoke New Chat early");
-    let confirm = solidcraft_ui_registry::rect_of("agent_chat:new_confirm").unwrap();
-    let providers = solidcraft_ui_registry::rect_of("agent_chat:providers").unwrap();
-    let composer = solidcraft_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
+    let confirm = tanit_ui_registry::rect_of("agent_chat:new_confirm").unwrap();
+    let providers = tanit_ui_registry::rect_of("agent_chat:providers").unwrap();
+    let composer = tanit_ui_registry::rect_of("agent_chat:composer_footer").unwrap();
     assert!(providers.expand(1.0).contains_rect(confirm), "a newly requested confirmation is fully visible inside the actual provider clip");
     assert!(shared_assistant_body(&h).contains_rect(confirm));
     assert!(confirm.left() >= composer.left(), "the real confirmation remains reachable in the interaction column");
@@ -8116,7 +8115,7 @@ fn enter_and_the_control_channel_send_the_box_with_its_pills() {
 /// was lit last is kept only for the very same entries.
 #[test]
 fn entries_that_read_the_same_light_their_own_things() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut app, _script, _ctx) = app_with_script();
     app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).expect("Body1");
     app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "operation": "new"})).expect("Body2");
@@ -8143,7 +8142,7 @@ fn entries_that_read_the_same_light_their_own_things() {
 /// nothing.
 #[test]
 fn a_chip_lights_its_face_by_name_after_the_faces_are_renumbered() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let (mut app, _script, _ctx) = app_with_script();
     app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).expect("a box");
     let faces = app.session.execute("model.faces", &json!({"body": "Body1"})).expect("faces")["faces"].as_array().cloned().unwrap_or_default();
@@ -8573,7 +8572,7 @@ fn importer_plugins_always_ask_like_plugin_runs() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn allowed_folders_preference_manages_chips_and_extends_chat_scope() {
-    let dir = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-chat-allow-{}", std::process::id()));
+    let dir = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-chat-allow-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let sub_a = dir.join("proj_a");
     let sub_b = dir.join("proj_b");
@@ -8620,7 +8619,7 @@ fn allowed_folders_preference_manages_chips_and_extends_chat_scope() {
     // Runtime scope: `pump_tools` appends `agent_allowed_paths` to requests that carry `allow_paths`
     // (bridged MCP) as well as requests without one (API backend), letting `doc.open` reach them.
     let design = sub_a.join("part.sc");
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
     s.execute("file.save", &json!({"path": design.to_string_lossy()})).unwrap();
     let design_str = design.to_string_lossy().into_owned();
@@ -8909,19 +8908,19 @@ fn markdown_snapshot_empty_assistant_stays_visible_with_export_disabled() {
     h.app.agent_chat.items.clear();
     h.frames(3);
 
-    let instance = solidcraft_engine::panels::InstanceId::new("assistant").unwrap();
+    let instance = tanit_engine::panels::InstanceId::new("assistant").unwrap();
     let presentation = h.app.panel_runtime().unwrap().instance_presentation(&instance).unwrap();
     let action = presentation.actions.iter().find(|action| action.id.0 == "export-chat").unwrap();
     assert!(!action.enabled);
     assert_eq!(action.disabled_reason.as_deref(), Some(tr!("ui.agent_chat_export_empty")));
-    assert!(solidcraft_ui_registry::rect_of("agent_chat:composer_footer").is_some());
+    assert!(tanit_ui_registry::rect_of("agent_chat:composer_footer").is_some());
     assert!(script.calls().is_empty());
 }
 
 #[test]
 fn markdown_snapshot_shared_headers_open_export_without_clearing_chat() {
     use crate::panel_runtime::{HostControlTarget, HostPointerTarget};
-    use solidcraft_engine::panels::{ControlId, InstanceId};
+    use tanit_engine::panels::{ControlId, InstanceId};
 
     let (mut h, script) = shared_assistant_harness();
     let target = HostControlTarget::Pointer(HostPointerTarget::HeaderAction {
@@ -8951,7 +8950,7 @@ fn markdown_snapshot_shared_headers_open_export_without_clearing_chat() {
 #[test]
 fn markdown_snapshot_collapsed_assistant_can_export_from_its_overflow() {
     use crate::panel_runtime::{HostControlTarget, HostPointerTarget};
-    use solidcraft_engine::panels::{ControlId, InstanceId};
+    use tanit_engine::panels::{ControlId, InstanceId};
 
     let (mut h, script) = shared_assistant_harness();
     let instance = InstanceId::new("assistant").unwrap();
@@ -8988,7 +8987,7 @@ fn markdown_snapshot_collapsed_assistant_can_export_from_its_overflow() {
 
 #[test]
 fn markdown_snapshot_popped_out_header_saves_with_chosen_tool_details() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
 
     let (mut h, script) = shared_assistant_harness();
     h.app.agent_chat.items.push(Item::Tool {
@@ -9035,7 +9034,7 @@ fn markdown_snapshot_popped_out_header_saves_with_chosen_tool_details() {
 /// output when nothing changed) while preserving `changed_note` verbatim.
 #[test]
 fn turn_diff_summary_reports_features_parameters_and_marker() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     let empty = app.session.doc.as_ref().clone();
     assert!(turn_diff_summary(&empty, &empty).is_empty());
     assert!(changed_note(&empty, &empty).is_none());
@@ -9075,8 +9074,8 @@ fn turn_diff_summary_reports_features_parameters_and_marker() {
 /// altering `changed_note`'s own item cap.
 #[test]
 fn turn_diff_summary_caps_large_turns_with_overflow_indicator() {
-    use solidcraft_engine::doc::Param;
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    use tanit_engine::doc::Param;
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.run("parameters.add", json!({"name": "seed", "expression": "10", "unit": "mm"})).unwrap();
     let before = app.session.doc.as_ref().clone();
     let seed = before.params.iter().find(|p| p.name == "seed").cloned().unwrap();
@@ -9159,7 +9158,7 @@ fn switching_tabs_keeps_running_turn_and_executes_tools_on_originating_design() 
     send(&mut app, &ctx, "build two boxes".into());
     assert_eq!(app.agent_chat.state(), State::Busy);
 
-    let mut second_session = solidcraft_engine_app::session();
+    let mut second_session = tanit_engine_app::session();
     second_session.doc_mut().name = "PartB".into();
     crate::documents::open_tab(&mut app, second_session).unwrap();
     assert_eq!(app.docs.active, 1);
@@ -9205,7 +9204,7 @@ fn simultaneous_turns_in_multiple_tabs_run_independently_including_off_thread_ah
     app.agent_chat.tools_rx = Some(rx_a);
     send(&mut app, &ctx, "make tab A box".into());
 
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     let script_b = Script::default();
     app.agent_chat.backend = Some(Box::new(script_b.clone()));
     app.agent_chat.state = Some(State::Ready);
@@ -9275,7 +9274,7 @@ fn background_approval_waits_on_originating_tab_and_can_be_approved_on_return() 
     app.preferences.ai_permissions = agents::Mode::Ask;
     send(&mut app, &ctx, "ask before boxing".into());
 
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     let reply = ask(&tx_a, "engine.execute", boxed(10.0));
     frame(&mut app);
 
@@ -9318,7 +9317,7 @@ fn closing_running_background_or_active_tab_cancels_turn_approvals_and_jobs() {
         pump_tools(&mut app);
         assert_eq!(app.agent_chat.waiting(), 1);
 
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         if close_active {
             crate::documents::switch(&mut app, 0);
         }
@@ -9346,7 +9345,7 @@ fn background_foreground_only_commands_and_screenshots_refuse_without_touching_a
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
     send(&mut app, &ctx, "inspect view".into());
 
-    let mut tab_b = solidcraft_engine_app::session();
+    let mut tab_b = tanit_engine_app::session();
     tab_b.execute("solid.box", &boxed(100.0)["params"]).unwrap();
     crate::documents::open_tab(&mut app, tab_b).unwrap();
     let active_cam_before = app.cam;
@@ -9392,7 +9391,7 @@ fn background_tab_never_restores_revoked_plugin_grants_and_only_propagates_revok
     app.agent_chat.tools_rx = Some(rx_a);
     app.preferences.ai_permissions = agents::Mode::All;
 
-    let grant = solidcraft_engine::plugin::Grants { command_groups: std::collections::BTreeSet::from(["file".to_owned()]), ..Default::default() };
+    let grant = tanit_engine::plugin::Grants { command_groups: std::collections::BTreeSet::from(["file".to_owned()]), ..Default::default() };
     app.preferences.plugin_grants.insert("sample".into(), grant.clone());
     app.preferences.plugin_grants.insert("keeper".into(), grant);
     app.session.plugin_state.grants.clone_from(&app.preferences.plugin_grants);
@@ -9403,7 +9402,7 @@ fn background_tab_never_restores_revoked_plugin_grants_and_only_propagates_revok
     app.apply_gate = Some(std::sync::Arc::new(std::sync::Mutex::new(block_rx)));
 
     send(&mut app, &ctx, "build in background".into());
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
 
     // Queue an off-thread `Ahead` job plus pre-`apply_policy` requests (`document.list`,
     // `engine.commands`, and a foreground-only refusal) on the background tab.
@@ -9488,7 +9487,7 @@ fn tab_that_asked() -> (SolveApp, Script, egui::Context) {
 #[test]
 fn a_turn_ending_behind_leaves_a_done_mark_until_the_tab_is_shown() {
     let (mut app, first, ctx) = tab_that_asked();
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     assert_eq!(app.docs.active, 1);
     assert_eq!(tab_statuses(&app), vec![Some(TabStatus::Working), None]);
     ended(&first, "");
@@ -9539,7 +9538,7 @@ fn clicking_the_shown_tab_over_the_start_page_clears_its_done_mark() {
     assert_eq!(tab_status(&app.agent_chat), None);
 
     // The same with several designs: the shown one's tab, clicked without and then over the start page.
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     let active = app.docs.active;
     app.agent_chat.unread_done = true;
     app.home.open = false;
@@ -9610,7 +9609,7 @@ fn a_stopped_failed_or_discarded_end_is_not_a_done_mark() {
 fn disconnecting_a_tab_clears_its_done_mark() {
     let mut chat = chat();
     chat.unread_done = true;
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     chat.disconnect_document(&mut session, false);
     assert!(!chat.unread_done);
 }
@@ -9630,7 +9629,7 @@ fn the_done_mark_travels_with_the_conversation() {
 fn a_shared_conversation_marks_only_the_shown_tab() {
     let (mut app, _script, _ctx) = app_with_script();
     app.preferences.agent_shared_session = true;
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     app.agent_chat.unread_done = true;
     app.docs.slot_mut(0).unwrap().agent_chat.unread_done = true;
     assert_eq!(tab_statuses(&app), vec![None, Some(TabStatus::Done)], "the other tab's dot would repeat the shared one");
@@ -9645,7 +9644,7 @@ fn a_shared_conversation_marks_only_the_shown_tab() {
 fn the_overview_counts_and_sorts_the_tabs_by_urgency() {
     let (mut app, _script, _ctx) = app_with_script();
     for _ in 0..3 {
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     }
     assert_eq!((app.docs.count(), app.docs.active), (4, 3));
     app.docs.slot_mut(0).unwrap().agent_chat.state = Some(State::Busy);
@@ -9718,7 +9717,7 @@ fn the_assistant_button_counts_the_designs_that_work() {
     use crate::ui_kit::AssistantEntryState as Mark;
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     assert_eq!(crate::toolbar::assistant_state(&h.app), Mark::Quiet);
     h.app.agent_chat.state = Some(State::Busy);
     assert_eq!(crate::toolbar::assistant_state(&h.app), Mark::Busy, "the shown design alone: the spinner");
@@ -9754,10 +9753,10 @@ fn hover_at(h: &mut crate::scenario::Harness, at: egui::Pos2) {
 
 #[test]
 fn hovering_the_assistant_button_lists_the_designs_and_a_row_opens_that_design() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     assert_eq!((h.app.docs.count(), h.app.docs.active), (2, 1));
     h.app.docs.slot_mut(0).unwrap().agent_chat.unread_done = true;
     h.app.agent_chat.open = false;
@@ -9784,7 +9783,7 @@ fn hovering_the_assistant_button_lists_the_designs_and_a_row_opens_that_design()
 #[test]
 fn right_clicking_the_assistant_button_still_opens_the_app_bar_item_menu() {
     use crate::context_menu::Target;
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
     h.app.agent_chat.open = false;
@@ -9799,7 +9798,7 @@ fn right_clicking_the_assistant_button_still_opens_the_app_bar_item_menu() {
     h.app.menu.target = Target::default();
 
     // Also while the overview card shows: the card gives way to the menu.
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     h.app.docs.slot_mut(0).unwrap().agent_chat.state = Some(State::Busy);
     hover_at(&mut h, egui::pos2(5.0, 200.0));
     hover_at(&mut h, button);
@@ -9819,7 +9818,7 @@ fn right_clicking_the_assistant_button_still_opens_the_app_bar_item_menu() {
 
 #[test]
 fn hovering_the_assistant_button_shows_the_overview_only_when_there_is_something_to_see() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
     h.app.agent_chat.open = false;
@@ -9828,7 +9827,7 @@ fn hovering_the_assistant_button_shows_the_overview_only_when_there_is_something
     hover_at(&mut h, button);
     assert!(rect_of("assistant:popover").is_none(), "one quiet design has nothing to list");
 
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     h.app.docs.slot_mut(0).unwrap().agent_chat.state = Some(State::Busy);
     hover_at(&mut h, egui::pos2(5.0, 200.0));
     hover_at(&mut h, button);
@@ -9853,10 +9852,10 @@ fn hovering_the_assistant_button_shows_the_overview_only_when_there_is_something
 
 #[test]
 fn a_row_for_the_shown_design_leaves_the_start_page_and_opens_the_assistant() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     assert_eq!((h.app.docs.count(), h.app.docs.active), (2, 1));
     h.app.agent_chat.open = false;
     // A finished turn behind makes the card worth showing.
@@ -9887,7 +9886,7 @@ fn shared_session_doc_open_new_tab_inspect_and_document_activate_back_keeps_undo
     let first_path = dir.join("first.solidcraft");
     let step_path = dir.join("imported.step");
 
-    let mut step_source = solidcraft_engine_app::session();
+    let mut step_source = tanit_engine_app::session();
     step_source.execute("solid.box", &boxed(100.0)["params"]).unwrap();
     step_source.execute("file.export_step", &json!({"path": step_path})).unwrap();
 
@@ -9955,7 +9954,7 @@ fn shared_session_doc_open_new_tab_inspect_and_document_activate_back_keeps_undo
 /// unlocks immediately when the turn ends.
 #[test]
 fn shared_session_user_browse_while_busy_routes_to_target_tab_and_locks_composer() {
-    use solidcraft_ui_registry::{handle_at, rect_of};
+    use tanit_ui_registry::{handle_at, rect_of};
 
     let mut h = narrow_chat();
     h.app.home.open = false;
@@ -9969,7 +9968,7 @@ fn shared_session_user_browse_while_busy_routes_to_target_tab_and_locks_composer
     h.app.agent_chat.tools_rx = Some(rx);
     h.app.session.doc_mut().name = "TabZero".into();
 
-    let mut tab_one = solidcraft_engine_app::session();
+    let mut tab_one = tanit_engine_app::session();
     tab_one.doc_mut().name = "TabOne".into();
     crate::documents::open_tab_behind(&mut h.app, tab_one).unwrap();
     assert_eq!((h.app.docs.count(), h.app.docs.active), (2, 0));
@@ -10044,7 +10043,7 @@ fn per_tab_mode_refuses_view_tab_cycling_without_stranding_assistant() {
     app.preferences.ai_permissions = agents::Mode::All;
     app.preferences.agent_shared_session = false;
 
-    let mut second = solidcraft_engine_app::session();
+    let mut second = tanit_engine_app::session();
     second.execute("solid.box", &boxed(100.0)["params"]).unwrap();
     let second_id = second.document_id.clone();
     crate::documents::open_tab_behind(&mut app, second).unwrap();
@@ -10133,7 +10132,7 @@ fn assistant_clickable_body_link_hovers_selects_reveals_frames_and_ignores_drag_
     h.frames(2);
     let cam_before = h.app.cam;
     transcript_click(&mut h, at);
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Body { name: "BracketPlate".into() }]);
+    assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Body { name: "BracketPlate".into() }]);
     assert!(h.app.ui.show_browser);
     assert_eq!(h.app.tree.reveal.as_deref(), Some("BracketPlate"));
     assert!(h.app.cam != cam_before || h.app.cam_anim.is_some(), "clicking body link frames bounds");
@@ -10163,7 +10162,7 @@ fn assistant_clickable_occurrence_link_hovers_selects_reveals_and_frames() {
 
     let cam_before = h.app.cam;
     transcript_click(&mut h, at);
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Occurrence { path: vec![occ] }]);
+    assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Occurrence { path: vec![occ] }]);
     assert!(h.app.ui.show_browser);
     assert_eq!(h.app.tree.reveal_occurrence, Some(vec![occ]));
     assert!(h.app.cam != cam_before || h.app.cam_anim.is_some(), "clicking occurrence link frames bounds");
@@ -10264,7 +10263,7 @@ fn assistant_clickable_link_navigates_with_small_pointer_jitter_and_existing_sel
     h.frames(1);
 
     assert!(!h.ctx.plugin::<egui::text_selection::LabelSelectionState>().lock().has_selection(), "entity link click clears stale text selection");
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Body { name: "JitterPart".into() }]);
+    assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Body { name: "JitterPart".into() }]);
     assert!(h.app.cam != cam_before || h.app.cam_anim.is_some(), "jittered click still frames camera");
 }
 
@@ -10327,9 +10326,9 @@ fn quoting_selected_assistant_text_via_right_click_menu_inserts_pill_and_focuses
 
     click_at(&mut h, at, egui::PointerButton::Secondary);
     h.frames(1);
-    let quote_item = solidcraft_ui_registry::handle_at("agent_chat:quote_selection_menu:0").expect("Quote item in right-click menu");
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:copy_selection_menu:0").is_some());
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:copy_menu:0").is_some());
+    let quote_item = tanit_ui_registry::handle_at("agent_chat:quote_selection_menu:0").expect("Quote item in right-click menu");
+    assert!(tanit_ui_registry::handle_at("agent_chat:copy_selection_menu:0").is_some());
+    assert!(tanit_ui_registry::handle_at("agent_chat:copy_menu:0").is_some());
 
     click_at(&mut h, quote_item, egui::PointerButton::Primary);
     h.frames(2);
@@ -10365,10 +10364,10 @@ fn floating_quote_button_appears_for_assistant_reply_only_and_quotes_selection()
     transcript_click(&mut h, user_at);
     h.frames(1);
     assert!(crate::ui_kit::selected_label_text(&h.ctx).is_some());
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:quote_selection").is_none(), "no floating Quote on user message");
+    assert!(tanit_ui_registry::handle_at("agent_chat:quote_selection").is_none(), "no floating Quote on user message");
     click_at(&mut h, user_at, egui::PointerButton::Secondary);
     h.frames(1);
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:quote_selection_menu:0").is_none(), "no Quote menu on user message");
+    assert!(tanit_ui_registry::handle_at("agent_chat:quote_selection_menu:0").is_none(), "no Quote menu on user message");
     h.call("ui.key", json!({"key": "Escape"}));
     h.frames(1);
 
@@ -10377,11 +10376,11 @@ fn floating_quote_button_appears_for_assistant_reply_only_and_quotes_selection()
     drag_select(&mut h, reply_start, reply_start + egui::vec2(140.0, 0.0));
     let selected = crate::ui_kit::selected_label_text(&h.ctx).expect("selected assistant text");
     assert!(!selected.trim().is_empty());
-    let quote_rect = solidcraft_ui_registry::rect_of("agent_chat:quote_selection").expect("floating Quote button visible");
+    let quote_rect = tanit_ui_registry::rect_of("agent_chat:quote_selection").expect("floating Quote button visible");
     let panel_rect = h.app.agent_chat.panel_rect.expect("panel rect");
     assert!(panel_rect.expand(1.0).contains_rect(quote_rect), "floating Quote button clamped inside panel: {quote_rect:?} vs {panel_rect:?}");
 
-    let quote_btn = solidcraft_ui_registry::handle_at("agent_chat:quote_selection").expect("floating Quote handle");
+    let quote_btn = tanit_ui_registry::handle_at("agent_chat:quote_selection").expect("floating Quote handle");
     click_at(&mut h, quote_btn, egui::PointerButton::Primary);
     h.frames(2);
     assert_eq!(h.app.agent_chat.quotes.len(), 1);
@@ -10389,7 +10388,7 @@ fn floating_quote_button_appears_for_assistant_reply_only_and_quotes_selection()
     assert!(h.app.agent_chat.input.starts_with(&format!("{}1: ", pills::QUOTE_OPEN)));
     assert!(!h.ctx.plugin::<egui::text_selection::LabelSelectionState>().lock().has_selection());
     assert!(h.ctx.memory(|m| m.has_focus(panel::input_id())));
-    assert!(solidcraft_ui_registry::handle_at("agent_chat:quote_selection").is_none(), "floating button hides after click");
+    assert!(tanit_ui_registry::handle_at("agent_chat:quote_selection").is_none(), "floating button hides after click");
 }
 
 #[test]
@@ -10405,7 +10404,7 @@ fn backspace_and_delete_take_a_quote_pill_whole_and_hover_shows_full_text() {
     assert_eq!(h.app.agent_chat.quotes.len(), 1);
     assert!(h.app.agent_chat.quotes[0].label.ends_with('…'));
     assert_eq!(h.app.agent_chat.quotes[0].full_text, long);
-    let at = solidcraft_ui_registry::handle_at("agent_chat:input:quote:1").expect("quote pill drawn in composer");
+    let at = tanit_ui_registry::handle_at("agent_chat:input:quote:1").expect("quote pill drawn in composer");
     h.frame_with(vec![egui::Event::PointerMoved(at)]);
     h.frames(4);
     assert!(any_drawn_contains(&h, "beyond thirty chars"), "composer hover tooltip shows full quoted text");
@@ -10469,7 +10468,7 @@ fn sending_and_queueing_quotes_expand_blockquotes_and_preserve_selection_pills()
 
     // Hovering a quote pill inside the sent User bubble displays the full quoted text tooltip.
     h.ctx.global_style_mut(|style| style.interaction.tooltip_delay = 0.0);
-    let sent_quote = solidcraft_ui_registry::handle_at("agent_chat:sent:0:quote:1").expect("quote pill drawn in sent bubble");
+    let sent_quote = tanit_ui_registry::handle_at("agent_chat:sent:0:quote:1").expect("quote pill drawn in sent bubble");
     h.frame_with(vec![egui::Event::PointerMoved(sent_quote)]);
     h.frames(4);
     assert!(any_drawn_contains(&h, "with two lines"), "sent bubble hover tooltip shows full quoted text");
@@ -10506,7 +10505,7 @@ fn pump_open_file(app: &mut SolveApp, ctx: &egui::Context, path: &std::path::Pat
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save_box_design(path: &std::path::Path, x: f64) {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &boxed(x)["params"]).unwrap();
     s.execute("file.save_as", &json!({"path": path})).unwrap();
 }
@@ -10687,7 +10686,7 @@ fn shared_session_open_document_on_blank_other_tab_preserves_busy_turn() {
     app.session.doc_mut().name = "Origin".into();
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
 
-    crate::documents::open_tab_behind(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab_behind(&mut app, tanit_engine_app::session()).unwrap();
     assert_eq!((app.docs.count(), app.docs.active), (2, 0));
 
     send(&mut app, &ctx, "keep working on origin".into());
@@ -10841,12 +10840,12 @@ fn shutdown_stops_all_tab_agents_in_parallel() {
     }
 
     let state = Arc::new(ParallelState { in_flight: Mutex::new(0), cv: Condvar::new(), expected: 2, saw_parallel: AtomicBool::new(false) });
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.preferences.agent_shared_session = false;
     app.agent_chat.backend = Some(Box::new(ParallelBackend { state: Arc::clone(&state) }));
     app.agent_chat.state = Some(State::Ready);
 
-    let sess_b = solidcraft_engine_app::session();
+    let sess_b = tanit_engine_app::session();
     crate::documents::open_tab(&mut app, sess_b).unwrap();
     app.agent_chat.backend = Some(Box::new(ParallelBackend { state: Arc::clone(&state) }));
     app.agent_chat.state = Some(State::Ready);
@@ -10904,14 +10903,14 @@ fn an_agent_stopped_without_a_spare_thread_is_ended_in_place() {
 #[test]
 fn looking_for_agents_without_a_spare_thread_leaves_no_search_running() {
     let ctx = crate::fonts::test_context();
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     crate::worker::refused(|| refresh(&mut app, &ctx));
     assert!(app.agent_chat.detecting.is_none(), "no search was started, so none is waited for");
 }
 
 #[test]
 fn startup_probe_targets_skips_primary_and_already_cached_harnesses() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     app.preferences.agents.push(agents::AgentConfig {
         id: "acp-primary".into(),
         name: "Primary".into(),
@@ -11052,7 +11051,7 @@ fn assistant_follow_opened_tabs_off_keeps_active_tab_on_document_activate_and_ta
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
     let doc_a = app.session.document_id.clone();
 
-    let mut second = solidcraft_engine::Session::default();
+    let mut second = tanit_engine::Session::default();
     second.execute("solid.box", &boxed(50.0)["params"]).unwrap();
     let doc_b = second.document_id.clone();
     crate::documents::open_tab(&mut app, second).unwrap();
@@ -11155,7 +11154,7 @@ fn assistant_follow_opened_tabs_off_background_chat_opens_without_stealing_activ
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
     send(&mut app, &ctx, "open new tab from background".into());
 
-    let mut tab_b = solidcraft_engine::Session::default();
+    let mut tab_b = tanit_engine::Session::default();
     tab_b.execute("solid.box", &boxed(50.0)["params"]).unwrap();
     let doc_b = tab_b.document_id.clone();
     crate::documents::open_tab(&mut app, tab_b).unwrap();
@@ -11348,7 +11347,7 @@ fn external_mcp_document_selector_targets_background_tab_without_switching_activ
     app.session.doc_mut().name = "FrontPart".into();
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
 
-    let mut bg = solidcraft_engine_app::session();
+    let mut bg = tanit_engine_app::session();
     bg.execute("doc.open", &json!({"path": part_path})).unwrap();
     bg.doc_mut().name = "BackPart".into();
     let bg_doc_id = bg.document_id.clone();
@@ -11393,7 +11392,7 @@ fn external_mcp_document_selector_targets_background_tab_without_switching_activ
     assert_eq!(app.docs.active, 0);
 
     // Scoped caller cannot inspect or target a tab outside its allowed paths.
-    let mut outside = solidcraft_engine_app::session();
+    let mut outside = tanit_engine_app::session();
     outside.execute("doc.open", &json!({"path": out_path})).unwrap();
     let out_doc_id = outside.document_id.clone();
     crate::documents::open_tab_behind(&mut app, outside).unwrap();
@@ -11426,7 +11425,7 @@ fn in_app_assistant_document_selector_targets_background_tab_without_switching_a
     app.session.doc_mut().name = "FrontPart".into();
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
 
-    let mut bg = solidcraft_engine_app::session();
+    let mut bg = tanit_engine_app::session();
     bg.execute("doc.open", &json!({"path": part_path})).unwrap();
     bg.doc_mut().name = "BackPart".into();
     let bg_doc_id = bg.document_id.clone();
@@ -11492,7 +11491,7 @@ fn linked_assembly_hierarchy_reservation_protects_open_linked_tabs() {
     let assy_path = dir.join("assembly.solidcraft");
     save_box_design(&plate_path, 30.0);
 
-    let mut assy = solidcraft_engine_app::session();
+    let mut assy = tanit_engine_app::session();
     assy.execute("component.insert_design", &json!({"path": plate_path})).unwrap();
     assy.doc_mut().name = "MasterAssy".into();
     assy.execute("file.save_as", &json!({"path": assy_path})).unwrap();
@@ -11503,7 +11502,7 @@ fn linked_assembly_hierarchy_reservation_protects_open_linked_tabs() {
     app.control_rx = Some(mcp_rx);
     app.session = assy;
 
-    let mut plate = solidcraft_engine_app::session();
+    let mut plate = tanit_engine_app::session();
     plate.execute("doc.open", &json!({"path": plate_path})).unwrap();
     plate.doc_mut().name = "ChildPlate".into();
     crate::documents::open_tab(&mut app, plate).unwrap();
@@ -11561,7 +11560,7 @@ fn background_tab_releases_kernel_forms_only_after_assistant_turn_and_jobs_finis
     assert!(app.session.model.state().bodies[0].body.holds_kernel_form());
 
     send(&mut app, &ctx, "keep working".into());
-    crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine::Session::default()).unwrap();
     app.run("solid.box", boxed(20.0)["params"].clone()).unwrap();
     assert!(app.docs.slot(0).unwrap().session.model.state().bodies[0].body.holds_kernel_form(), "active background turn prevents release on switch");
     assert!(app.session.model.state().bodies[0].body.holds_kernel_form());
@@ -11581,7 +11580,7 @@ fn background_tab_releases_kernel_forms_only_after_assistant_turn_and_jobs_finis
     app.home.open = false;
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
     send(&mut app, &ctx, "shared turn".into());
-    crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine::Session::default()).unwrap();
     app.run("solid.box", boxed(20.0)["params"].clone()).unwrap();
     assert!(app.docs.slot(0).unwrap().session.model.state().bodies[0].body.holds_kernel_form(), "busy shared turn keeps forms on switch");
 
@@ -11605,7 +11604,7 @@ fn background_tab_releases_kernel_forms_only_after_assistant_turn_and_jobs_finis
     app.run("solid.box", boxed(0.0)["params"].clone()).unwrap();
 
     send(&mut app, &ctx, "add second box".into());
-    crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine::Session::default()).unwrap();
     app.run("solid.box", boxed(40.0)["params"].clone()).unwrap();
 
     let reply = ask(&tx, "engine.execute", boxed(20.0));

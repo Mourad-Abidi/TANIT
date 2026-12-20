@@ -36,7 +36,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::group::GroupScale;
 use crate::model::{ConstraintKind, CurveKind, MAX_COORD, Sketch, in_range, radius_in_range};

@@ -17,7 +17,7 @@ pub fn resolve(text: &Text) -> String {
                 })
                 .collect();
             let args: Vec<_> = args.iter().map(|(key, value)| (*key, value.as_str())).collect();
-            solidcraft_ui_text::format(&id.0, &args)
+            tanit_ui_text::format(&id.0, &args)
         }
     }
 }

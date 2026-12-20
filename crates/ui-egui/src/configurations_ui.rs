@@ -3,7 +3,7 @@ use super::{cell_value, column_parts, configuration_rules_ui, table, unit_of};
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::{SolveApp, ui_kit};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::DEFAULT_MATERIAL;
+use tanit_engine::doc::DEFAULT_MATERIAL;
 fn folder_name_counts(app: &SolveApp) -> std::collections::BTreeMap<&str, usize> {
     let mut counts = std::collections::BTreeMap::new();
     for group in &app.session.doc.timeline_groups {
@@ -36,7 +36,7 @@ pub(super) fn configurations_rows(
         *error = app.run(id, p).err();
     };
     let folder_counts = folder_name_counts(app);
-    let labels: Vec<_> = std::iter::once(solidcraft_ui_text::tr_label("Configuration").to_owned())
+    let labels: Vec<_> = std::iter::once(tanit_ui_text::tr_label("Configuration").to_owned())
         .chain(tb.columns.iter().map(|c| {
             let (kind, name) = column_parts(c);
             v["targets"]
@@ -46,9 +46,9 @@ pub(super) fn configurations_rows(
                 .filter(|_| matches!(kind, "component_appearance" | "face_appearance"))
                 .map(str::to_string)
                 .unwrap_or_else(|| match kind {
-                    "material" => format!("{}: {name}", solidcraft_ui_text::tr_label("Material")),
-                    "appearance" => format!("{}: {name}", solidcraft_ui_text::tr_label("Appearance")),
-                    "suppress" => format!("{}: {name}", solidcraft_ui_text::tr_label("Suppress")),
+                    "material" => format!("{}: {name}", tanit_ui_text::tr_label("Material")),
+                    "appearance" => format!("{}: {name}", tanit_ui_text::tr_label("Appearance")),
+                    "suppress" => format!("{}: {name}", tanit_ui_text::tr_label("Suppress")),
                     "suppress_joint" => {
                         let joint_name = v["targets"]
                             .as_array()
@@ -66,11 +66,10 @@ pub(super) fn configurations_rows(
                             .columns
                             .iter()
                             .find(|column| {
-                                matches!(column, solidcraft_engine::doc::config::Column::SuppressFolder(_))
-                                    && app.session.doc.config_key(column) == *c
+                                matches!(column, tanit_engine::doc::config::Column::SuppressFolder(_)) && app.session.doc.config_key(column) == *c
                             })
                             .and_then(|column| match column {
-                                solidcraft_engine::doc::config::Column::SuppressFolder(id) => app.session.doc.timeline_group(*id).map(|g| {
+                                tanit_engine::doc::config::Column::SuppressFolder(id) => app.session.doc.timeline_group(*id).map(|g| {
                                     if folder_counts.get(g.name.as_str()).copied().unwrap_or(0) > 1 {
                                         format!("{} (#{id})", g.name)
                                     } else {
@@ -85,7 +84,7 @@ pub(super) fn configurations_rows(
                     _ => name.to_owned(),
                 })
         }))
-        .chain(std::iter::once(solidcraft_ui_text::tr_label("Actions").to_owned()))
+        .chain(std::iter::once(tanit_ui_text::tr_label("Actions").to_owned()))
         .collect();
     drop(folder_counts);
     let gap = ui.spacing().item_spacing.x;
@@ -100,7 +99,7 @@ pub(super) fn configurations_rows(
     // width when others are added or removed (T-693). The shared table stores them by index.
     let keys: Vec<&str> = std::iter::once(NAME_KEY).chain(tb.columns.iter().map(String::as_str)).collect();
     let dragged = column_widths(ui.ctx(), &keys);
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let columns: Vec<_> = labels
         .iter()
         .enumerate()
@@ -115,7 +114,7 @@ pub(super) fn configurations_rows(
             if index == labels.len() - 1 {
                 ui_kit::Column::new(label, 0.0)
                     .icon_only()
-                    .min_content_width(3.0 * solidcraft_theme::Tokens::get().control_height + solidcraft_theme::Tokens::get().space_12)
+                    .min_content_width(3.0 * tanit_theme::Tokens::get().control_height + tanit_theme::Tokens::get().space_12)
             } else {
                 let weight = if index == 0 {
                     1.6
@@ -167,7 +166,7 @@ pub(super) fn configurations_rows(
             swapped
         })
         .inner;
-    ui.add_space(solidcraft_theme::Tokens::get().space_6);
+    ui.add_space(tanit_theme::Tokens::get().space_6);
     if swapped {
         swapped_table(app, ui, error, rule_editor, Shown { tb, v, labels: &labels, materials: &material_names });
     } else {
@@ -347,7 +346,7 @@ pub(super) fn configurations_rows(
         let names: Vec<String> = missed
             .iter()
             .map(|key| match column_parts(key) {
-                ("suppress", name) => format!("{} {name}", solidcraft_ui_text::tr_label("Suppress")),
+                ("suppress", name) => format!("{} {name}", tanit_ui_text::tr_label("Suppress")),
                 ("suppress_joint", name) => format!("{} {name}", tr!("config.suppress_joint")),
                 ("suppress_folder", name) => tr!("config.suppress_folder", name = name),
                 (_, name) => name.to_owned(),
@@ -380,23 +379,25 @@ pub(super) fn configurations_rows(
 /// unit is looked up once per column, not once per cell.
 fn with_units(app: &SolveApp, mut tb: super::Table) -> super::Table {
     let kinds = app.session.doc.all_param_exprs();
-    let units: Vec<Option<String>> =
-        tb.columns
-            .iter()
-            .map(|c| {
-                let (kind, n) = column_parts(c);
-                if kind != "param" {
-                    return None;
-                }
-                app.session.doc.param(n).map(|parameter| parameter.unit.clone()).or_else(|| {
-                    kinds.iter().find(|x| x.0 == n).and_then(|x| {
-                        unit_of(x.2).map(|unit| {
-                            if x.2 == solidcraft_engine::doc::expr::Kind::Length { app.session.doc.units.clone() } else { unit.to_string() }
-                        })
-                    })
+    let units: Vec<Option<String>> = tb
+        .columns
+        .iter()
+        .map(|c| {
+            let (kind, n) = column_parts(c);
+            if kind != "param" {
+                return None;
+            }
+            app.session.doc.param(n).map(|parameter| parameter.unit.clone()).or_else(|| {
+                kinds.iter().find(|x| x.0 == n).and_then(|x| {
+                    unit_of(x.2).map(
+                        |unit| {
+                            if x.2 == tanit_engine::doc::expr::Kind::Length { app.session.doc.units.clone() } else { unit.to_string() }
+                        },
+                    )
                 })
             })
-            .collect();
+        })
+        .collect();
     for (_, vals) in &mut tb.rows {
         for (unit, val) in units.iter().zip(vals.iter_mut()) {
             if let Some(unit) = unit
@@ -424,9 +425,9 @@ fn remove_column(app: &mut SolveApp, error: &mut Option<String>, column: &str) {
             .configs
             .columns
             .iter()
-            .find(|c| matches!(c, solidcraft_engine::doc::config::Column::SuppressFolder(_)) && app.session.doc.config_key(c) == column)
+            .find(|c| matches!(c, tanit_engine::doc::config::Column::SuppressFolder(_)) && app.session.doc.config_key(c) == column)
             .and_then(|c| match c {
-                solidcraft_engine::doc::config::Column::SuppressFolder(id) => Some(json!(*id)),
+                tanit_engine::doc::config::Column::SuppressFolder(id) => Some(json!(*id)),
                 _ => None,
             })
             .unwrap_or_else(|| json!(name));
@@ -514,14 +515,14 @@ fn column_menu(
         }
     }
     for j in &app.session.doc.assembly.joints {
-        let key = app.session.doc.config_key(&solidcraft_engine::doc::config::Column::SuppressJoint(j.id));
+        let key = app.session.doc.config_key(&tanit_engine::doc::config::Column::SuppressJoint(j.id));
         if !columns.contains(&key) {
             options.push((tr!("config.add_suppress_joint", name = &j.name), json!({ "joint": j.id })));
         }
     }
     let folder_counts = folder_name_counts(app);
     for group in &app.session.doc.timeline_groups {
-        let key = app.session.doc.config_key(&solidcraft_engine::doc::config::Column::SuppressFolder(group.id));
+        let key = app.session.doc.config_key(&tanit_engine::doc::config::Column::SuppressFolder(group.id));
         if !columns.contains(&key) {
             let base = tr!("config.add_suppress_folder", name = &group.name);
             let duplicate = folder_counts.get(group.name.as_str()).copied().unwrap_or(0) > 1;
@@ -543,14 +544,14 @@ fn column_menu(
         }
     }
     for selected in &app.session.selection {
-        if let solidcraft_engine::Sel::Face { body, point, .. } = selected {
+        if let tanit_engine::Sel::Face { body, point, .. } = selected {
             options.push((format!("Selected face on {body} (shared appearance)"), json!({"face_appearance":{"body":body,"point":point}})));
         }
     }
     let mut pick: Option<Value> = None;
     let filter = &mut rule_editor.column_filter;
     let was_open = rule_editor.column_menu_open;
-    let face_appearance = solidcraft_ui_text::tr_label("Face Appearance");
+    let face_appearance = tanit_ui_text::tr_label("Face Appearance");
     let filter_handle = if swapped { "dialog:menu:Add Row:filter" } else { "dialog:menu:Add Column:filter" };
     let draw_menu = |ui: &mut egui::Ui| {
         // A design has many parameters, features and bodies: a filter narrows the list as the
@@ -573,7 +574,7 @@ fn column_menu(
         }
         // The popup remembers its size: once the filter has emptied the list, a list that fills
         // again would be clipped to that small height, so a list that scrolls takes the full one.
-        let list_height = solidcraft_theme::Tokens::get().space_24 * 12.0;
+        let list_height = tanit_theme::Tokens::get().space_24 * 12.0;
         egui::ScrollArea::vertical().max_height(list_height).min_scrolled_height(list_height).show(ui, |ui| {
             let choices: Vec<_> = matching
                 .iter()
@@ -628,7 +629,7 @@ fn column_menu(
                             if !supported || !seen.insert(target.name.clone()) {
                                 continue;
                             }
-                            let Some((_, role)) = solidcraft_engine::doc::persistent_name::split_feature(&target.name) else { continue };
+                            let Some((_, role)) = tanit_engine::doc::persistent_name::split_feature(&target.name) else { continue };
                             face_items.push(
                                 ui_kit::Item::action(&format!("face:{}:{}", body.name, face.index), role, "")
                                     .with(json!({"face_appearance":{"target":target}})),
@@ -637,7 +638,7 @@ fn column_menu(
                     }
                     let mut entry = ui_kit::Item::lazy_submenu(&body_id, &format!("Faces on {}", body.name), "");
                     entry.children = face_items;
-                    entry.tip = Some(solidcraft_ui_text::tr_label("Semantic faces share their appearance across instances.").to_string());
+                    entry.tip = Some(tanit_ui_text::tr_label("Semantic faces share their appearance across instances.").to_string());
                     bodies.push(entry);
                 }
                 bodies
@@ -692,10 +693,10 @@ fn display_cell(kind: &str, value: &str) -> String {
         return String::new();
     }
     if appearance {
-        solidcraft_engine::doc::config::appearance_cell(value)
+        tanit_engine::doc::config::appearance_cell(value)
             .ok()
             .flatten()
-            .filter(|look| solidcraft_engine::doc::appearance::library(&look.name).as_ref() == Some(look))
+            .filter(|look| tanit_engine::doc::appearance::library(&look.name).as_ref() == Some(look))
             .map(|look| look.name)
             .unwrap_or_else(|| value.to_owned())
     } else {
@@ -731,7 +732,7 @@ fn value_control(ui: &mut egui::Ui, id: egui::Id, text: &mut String, kind: &str,
             "Default material"
         };
         ui_kit::library_cell(ui, id, text, follow, |ui| {
-            if ui_kit::button(ui, solidcraft_ui_text::tr_label(follow), ui_kit::Button::Normal).clicked() {
+            if ui_kit::button(ui, tanit_ui_text::tr_label(follow), ui_kit::Button::Normal).clicked() {
                 // An appearance's "Default" keyword follows; a material's is the default material.
                 let follow_value = if appearance { "Default" } else { DEFAULT_MATERIAL };
                 choice = Some(follow_value.to_owned());
@@ -740,7 +741,7 @@ fn value_control(ui: &mut egui::Ui, id: egui::Id, text: &mut String, kind: &str,
             let choices: Vec<_> = if kind == "material" {
                 material_names.iter().filter(|n| *n != DEFAULT_MATERIAL).map(String::as_str).collect()
             } else {
-                solidcraft_engine::doc::appearance::LIBRARY.iter().map(|(name, _, _)| *name).collect()
+                tanit_engine::doc::appearance::LIBRARY.iter().map(|(name, _, _)| *name).collect()
             };
             for name in choices {
                 if ui_kit::button(ui, name, ui_kit::Button::Normal).clicked() {
@@ -767,7 +768,7 @@ fn status_controls(
     rule_editor: &mut configuration_rules_ui::Editor,
 ) {
     if !active {
-        let activate = ui_kit::button(ui, solidcraft_ui_text::tr_label("Activate"), ui_kit::Button::Small);
+        let activate = ui_kit::button(ui, tanit_ui_text::tr_label("Activate"), ui_kit::Button::Small);
         crate::scenario::publish_handle(&format!("config:activate:{name}"), activate.rect.center());
         if activate.clicked() {
             *error = app.run_heavy("config.activate", json!({"row":name})).err();
@@ -778,7 +779,7 @@ fn status_controls(
     if matches {
         return;
     }
-    let apply = ui_kit::button(ui, solidcraft_ui_text::tr_label("Apply"), ui_kit::Button::Small);
+    let apply = ui_kit::button(ui, tanit_ui_text::tr_label("Apply"), ui_kit::Button::Small);
     crate::scenario::publish_handle(&format!("config:activate:{name}"), apply.rect.center());
     if apply.clicked() {
         *error = app.run_heavy("config.activate", json!({"row":name})).err();
@@ -910,7 +911,7 @@ fn config_name_cell(app: &mut SolveApp, ui: &mut egui::Ui, name: &str, rule_edit
             None
         }
         _ => {
-            let response = ui_kit::name_cell_with_hint(ui, name, true, solidcraft_ui_text::tr_label("Double-click to rename"));
+            let response = ui_kit::name_cell_with_hint(ui, name, true, tanit_ui_text::tr_label("Double-click to rename"));
             crate::scenario::publish_handle(&format!("config:name:{name}"), response.rect.center());
             if response.double_clicked() {
                 rule_editor.renaming = Some((name.to_owned(), name.to_owned()));
@@ -941,7 +942,7 @@ fn swapped_table(
     shown: Shown<'_>,
 ) {
     let Shown { tb, v, labels, materials } = shown;
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let gap = ui.spacing().item_spacing.x;
     let matches = v.get("matches").and_then(Value::as_bool) != Some(false);
     let items = labels.get(1..labels.len().saturating_sub(1)).unwrap_or_default();

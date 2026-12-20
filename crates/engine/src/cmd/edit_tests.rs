@@ -4,9 +4,9 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::ids::ObjectId;
-use solidcraft_geom::MeshGeom;
+use tanit_derive::json;
+use tanit_doc::ids::ObjectId;
+use tanit_geom::MeshGeom;
 
 use crate::{EngineError, Sel, Session};
 
@@ -324,7 +324,7 @@ fn creating_after_deleting_future_features_keeps_the_new_feature_active() {
 
 #[test]
 fn g2_fillet_survives_edit_undo_and_reopen() {
-    use solidcraft_doc::{Document, FeatureKind, FilletStyle};
+    use tanit_doc::{Document, FeatureKind, FilletStyle};
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 20, "width": 20, "height": 20, "name": "Base"}));
     run(&mut s, "solid.fillet", json!({"edges": [[20, 0, 10]], "radius": 2, "type": "g2", "name": "Smooth"}));
@@ -346,7 +346,7 @@ fn g2_fillet_survives_edit_undo_and_reopen() {
 
 #[test]
 fn redefining_a_fillet_as_g2_on_sloped_ends_survives_undo_and_reopen() {
-    use solidcraft_doc::{Document, FeatureKind, FilletStyle};
+    use tanit_doc::{Document, FeatureKind, FilletStyle};
     let mut s = Session::default();
     run(&mut s, "sketch.create", json!({"plane": "XY"}));
     run(&mut s, "sketch.line", json!({"points": [[0, 0], [40, 0], [30, 20], [10, 20]], "closed": true}));
@@ -369,7 +369,7 @@ fn redefining_a_fillet_as_g2_on_sloped_ends_survives_undo_and_reopen() {
     let volume = |s: &Session| {
         let bodies = &s.model.state().bodies;
         assert_eq!(bodies.len(), 1);
-        bodies.first().unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.0001)).unwrap().measure().volume
+        bodies.first().unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(0.0001)).unwrap().measure().volume
     };
     // The curvature section at its equal-area thumbweight removes (1 - pi/4) r² at the square
     // corner, first moment 0.0474559669443 r³ (Green's theorem on the section).
@@ -493,7 +493,7 @@ fn redefining_computes_the_later_features_once() {
     for x in [30, 40, 50] {
         run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [x, 0, 0]}));
     }
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+    *s.model.cache.lock().unwrap() = tanit_doc::EvalCache::with_budget(1);
     let reply =
         run(&mut s, "timeline.redefine", json!({"feature": "Base", "command": "solid.box", "params": {"length": 25, "width": 10, "height": 5}}));
     assert_eq!((reply["recomputed"].as_u64(), reply["restored"].as_u64()), (Some(4), Some(0)), "{reply}");
@@ -515,12 +515,12 @@ fn undoing_a_mid_timeline_edit_takes_the_results_the_features_had() {
     run(&mut s, "solid.box", json!({"corner": [-1, 8, -1], "length": 70, "width": 2, "height": 3, "operation": "cut", "name": "Slot"}));
     let measure = |s: &mut Session| run(s, "inspect.measure", json!({}))["total"]["volume_mm3"].as_f64().unwrap();
     let whole = measure(&mut s);
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+    *s.model.cache.lock().unwrap() = tanit_doc::EvalCache::with_budget(1);
     run(&mut s, "timeline.suppress", json!({"feature": "Boss1", "suppressed": true}));
     assert!(s.model.last_recomputed > 0, "the edit evaluates the features after it");
     let suppressed = measure(&mut s);
     assert!((whole - suppressed - 125.0).abs() < 1e-6, "{whole} {suppressed}");
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+    *s.model.cache.lock().unwrap() = tanit_doc::EvalCache::with_budget(1);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.model.last_recomputed, 0, "undo evaluates nothing: {:?}", s.model.results);
     assert_eq!(s.model.primed_count(), 0, "the step's evaluation is offered only while undo runs");
@@ -531,7 +531,7 @@ fn undoing_a_mid_timeline_edit_takes_the_results_the_features_had() {
         s.model.results.iter().map(|r| (r.id, r.error.clone(), r.state.bodies.iter().map(|b| b.name.clone()).collect::<Vec<_>>())).collect::<Vec<_>>()
     };
     assert_eq!(shown(&s), shown(&fresh));
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+    *s.model.cache.lock().unwrap() = tanit_doc::EvalCache::with_budget(1);
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(s.model.last_recomputed, 0, "redo evaluates nothing");
     assert!((measure(&mut s) - suppressed).abs() < 1e-9);
@@ -706,9 +706,9 @@ fn redefine_keeps_allocator_above_component_and_occurrence_ids() {
     assert_eq!(s.doc.find_feature("Join").unwrap().id, original_feature);
     let combine_index = s.doc.feature_index(original_feature).unwrap();
     assert!(
-        matches!(&s.doc.features[combine_index + 1].kind, solidcraft_doc::FeatureKind::BodyTransfer { bodies, to, .. } if bodies == &["Base"] && *to == destination)
+        matches!(&s.doc.features[combine_index + 1].kind, tanit_doc::FeatureKind::BodyTransfer { bodies, to, .. } if bodies == &["Base"] && *to == destination)
     );
-    assert!((solidcraft_kernel::measure(&s.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
+    assert!((tanit_kernel::measure(&s.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
     assert_eq!(s.world_state().unwrap().bodies.len(), 1);
     run(&mut s, "timeline.rollback", json!({"position":combine_index + 1}));
     assert_eq!(s.world_state().unwrap().body("Base").unwrap().component, 0, "the result transfers only AFTER Combine");
@@ -716,9 +716,9 @@ fn redefine_keeps_allocator_above_component_and_occurrence_ids() {
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(*s.doc, *original);
     run(&mut s, "edit.redo", json!({}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(reopened.world_state().unwrap().body("Base").unwrap().component, destination);
-    assert!((solidcraft_kernel::measure(&reopened.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
+    assert!((tanit_kernel::measure(&reopened.world_state().unwrap().body("Base").unwrap().body).unwrap().volume - 6000.0).abs() < 1e-6);
     let max_id =
         s.doc.components.iter().map(|c| c.id).chain(s.doc.occurrences.iter().map(|o| o.id)).chain(s.doc.features.iter().map(|f| f.id)).max().unwrap();
     assert!(s.doc.next_id > max_id);
@@ -764,7 +764,7 @@ fn redefine_cannot_publish_a_second_transfer_that_breaks_existing_ownership() {
     let full = s.doc.to_json();
     let join_index = s.doc.features.iter().position(|feature| feature.name == "Join").unwrap();
     for marker in [None, Some(join_index), Some(join_index + 1)] {
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&full).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&full).unwrap());
         s.doc_mut().marker = marker;
         s.refresh();
         let before = s.doc.to_json();
@@ -774,7 +774,7 @@ fn redefine_cannot_publish_a_second_transfer_that_breaks_existing_ownership() {
         assert_eq!(s.doc.to_json(), before);
         assert_eq!(s.pending_moves, pending);
     }
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&full).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&full).unwrap());
     assert_eq!(reopened.world_state().unwrap().body("Base").unwrap().component, reopened.doc.find_component("Original").unwrap());
     assert!(reopened.doc.features.iter().all(|feature| reopened.model.result(feature.id).is_some_and(|result| result.error.is_none())));
 }
@@ -863,8 +863,8 @@ fn inserting_variable_fillet_control_preserves_parameters_at_existing_positions(
     let edited_names = s.doc.find_feature("Round").unwrap().param_names.clone();
     let edited_volume = volume(&mut s);
     assert!(edited_volume < original);
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
+    let mut reopened = Session::new(tanit_io::read_design(&bytes).unwrap());
     assert_eq!(reopened.doc.find_feature("Round").unwrap().param_names, edited_names);
     assert!(reopened.model.result(dependent).unwrap().error.is_none());
     assert!((volume(&mut reopened) - edited_volume).abs() < 1e-6);
@@ -893,7 +893,7 @@ fn timeline_folders_are_command_backed_saved_undoable_and_follow_feature_ids() {
     run(&mut s, "timeline.move_to_group", json!({"features": [round], "group": null}));
     assert_eq!(s.doc.timeline_groups[0].features, vec![base]);
 
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.timeline_groups[0].features, vec![base, round]);
@@ -1011,7 +1011,7 @@ fn editing_a_feature_inside_a_folder_leaves_the_folder_as_it_was() {
     let made =
         run(&mut s, "solid.box", json!({"length": 2, "width": 2, "height": 2, "operation": "new", "name": "Later"}))["feature"].as_u64().unwrap();
     assert!(!s.doc.timeline_groups[0].features.contains(&made), "a feature made after the folder is not in it");
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
 }
 
@@ -1080,7 +1080,7 @@ fn timeline_folders_refuse_unknown_non_contiguous_and_split_contents() {
     let first = s.doc.find_feature("First").unwrap().id;
     let third = s.doc.find_feature("Third").unwrap().id;
     damaged["timeline_groups"] = json!([{"id": 1, "name": "Broken", "features": [first, third]}]);
-    let error = solidcraft_doc::Document::from_json(&damaged.to_string()).unwrap_err().to_string();
+    let error = tanit_doc::Document::from_json(&damaged.to_string()).unwrap_err().to_string();
     assert!(error.contains("not contiguous"), "{error}");
 }
 
@@ -1091,7 +1091,7 @@ fn deleted_timeline_group_ids_are_not_reused_after_reopening() {
     let params = json!({"features": ["Block"]});
     let first = run(&mut s, "timeline.group", params.clone())["group"].as_u64().unwrap();
     run(&mut s, "timeline.ungroup", json!({"group": first}));
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     *s.doc_mut() = doc;
     let second = run(&mut s, "timeline.group", params)["group"].as_u64().unwrap();
     assert!(second > first, "deleted folder {first} was reused as {second}");
@@ -1321,7 +1321,7 @@ fn timeline_folders_can_nest_and_reject_cycles() {
     let error = s.execute("timeline.move_many", &json!({"groups": [root], "group": child, "position": 0})).unwrap_err().to_string();
     assert!(error.contains("itself") || error.contains("descendant"), "{error}");
     assert_eq!(s.doc, before);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
     run(&mut s, "timeline.ungroup", json!({"group": root}));
     assert_eq!(s.doc.timeline_groups.iter().find(|group| group.id == child).unwrap().parent, None, "deleting a folder promotes its children");
@@ -1395,7 +1395,7 @@ fn timeline_delete_takes_a_folder_with_its_features_and_nested_folders() {
     assert_eq!(out["groups"], json!([outer, inner]), "{out}");
     assert_eq!(s.doc.timeline_groups.iter().map(|group| group.id).collect::<Vec<_>>(), [keep], "the nested folder goes too");
     assert_eq!(s.model.state().bodies.len(), 2);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.timeline_groups, s.doc.timeline_groups);
 
     run(&mut s, "edit.undo", json!({}));
@@ -1466,7 +1466,7 @@ fn timeline_suppress_takes_a_folder_with_its_nested_folders() {
     assert_eq!(out["groups"], json!([outer]));
     assert_eq!(suppressed(&s), ["Second", "Third"]);
     assert_eq!(s.model.state().bodies.len(), 2);
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.features, s.doc.features);
     run(&mut s, "edit.undo", json!({}));
     assert!(suppressed(&s).is_empty(), "one undo step");
@@ -1747,7 +1747,7 @@ fn suppressing_a_feature_keeps_later_counted_body_names() {
     // Also once the design is opened again with the model its file keeps, which does not keep
     // the names passed by: D computed again from a kept state is still `Body4`.
     let saved = s.model.saved(&s.doc).unwrap();
-    let mut reopened = Session::opened(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), Some(&saved));
+    let mut reopened = Session::opened(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap(), Some(&saved));
     run(&mut reopened, "timeline.edit", json!({"feature": "D", "set": {"length": "12"}}));
     assert_eq!(bodies(&reopened), named(&[("Body2", "B"), ("Body3", "C"), ("Body4", "D")]));
     run(&mut s, "timeline.suppress", json!({"feature": "A", "suppressed": false}));
@@ -1810,7 +1810,7 @@ fn deleting_every_body_feature_starts_body_names_again_at_body1() {
     for (name, x) in [("A", 0), ("B", 20)] {
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 5, "corner": [x, 0, 0], "name": name}));
     }
-    let mut s = Session::opened_at(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), None, None);
+    let mut s = Session::opened_at(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap(), None, None);
     run(&mut s, "timeline.delete", json!({"features": ["A", "B"]}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 5, "name": "C"}));
     let names: Vec<String> = s.model.state().bodies.iter().map(|b| b.name.clone()).collect();
@@ -1835,7 +1835,7 @@ fn counted_body_names_after_the_marker_stay_in_a_design_saved_before_pinning() {
     }
     doc.reserved_body_names.clear();
     doc.marker = Some(1);
-    let mut s = Session::opened_at(solidcraft_doc::Document::from_json(&doc.to_json()).unwrap(), None, None);
+    let mut s = Session::opened_at(tanit_doc::Document::from_json(&doc.to_json()).unwrap(), None, None);
     assert_eq!(s.doc.find_feature("C").map(|f| f.body_names.clone()), Some(vec!["Body3".to_string()]));
     assert!(["Body1", "Body2", "Body3", "Body4"].iter().all(|n| s.doc.reserved_body_names.contains(*n)));
     // Opening changed nothing the user can see: the design is still rolled back, and not dirty.
@@ -1893,7 +1893,7 @@ fn pinning_with_the_bodies_it_read_before_pins_as_reading_them_again() {
         // The fingerprints match the design as fingerprinting the whole timeline again makes them
         // match it: evaluating it again reuses the same results (all, as a rule; the others are
         // computed or taken from the cache the copies share).
-        let again = |model: &solidcraft_doc::Model| {
+        let again = |model: &tanit_doc::Model| {
             let mut m = model.clone();
             m.evaluate(&kept.doc);
             m.last_recomputed + m.last_restored
@@ -2027,7 +2027,7 @@ fn renaming_a_feature_evaluates_nothing() {
     run(&mut s, "solid.pattern.rectangular", json!({"features": ["Base plate"], "dir1": [0, 0, 1], "count1": 2, "spacing1": 10, "name": "Copies"}));
     let copies = s.doc.find_feature("Copies").unwrap().id;
     let top = s.doc.find_feature("Top").unwrap().id;
-    if let Some(solidcraft_doc::FeatureKind::Pattern { features, .. }) = s.doc_mut().feature_mut(copies).map(|f| &mut f.kind) {
+    if let Some(tanit_doc::FeatureKind::Pattern { features, .. }) = s.doc_mut().feature_mut(copies).map(|f| &mut f.kind) {
         *features = vec![top.into()];
     }
     s.refresh();
@@ -2058,8 +2058,8 @@ fn renaming_a_plane_keeps_its_projections_canvases_and_hidden_state() {
     run(&mut s, "sketch.project", json!({"refs": [{"plane": "Shelf"}]}));
     run(&mut s, "sketch.finish", json!({}));
     let plane_link = |s: &Session| match &s.doc.find_feature("Profile").unwrap().kind {
-        solidcraft_doc::FeatureKind::Sketch { sketch, .. } => match &sketch.links[0].source {
-            solidcraft_sketch::LinkSource::ConstructionPlane { feature } => s.doc.feature_label(*feature),
+        tanit_doc::FeatureKind::Sketch { sketch, .. } => match &sketch.links[0].source {
+            tanit_sketch::LinkSource::ConstructionPlane { feature } => s.doc.feature_label(*feature),
             other => panic!("{other:?}"),
         },
         other => panic!("{other:?}"),
@@ -2076,7 +2076,7 @@ fn renaming_a_plane_keeps_its_projections_canvases_and_hidden_state() {
     run(&mut s, "timeline.rename", json!({"feature": "Shelf", "name": "Ledge"}));
     run(&mut s, "timeline.rename", json!({"feature": "Guide", "name": "Rail"}));
     assert_eq!(plane_link(&s), "Ledge");
-    assert_eq!(canvas_plane(&s), solidcraft_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
+    assert_eq!(canvas_plane(&s), tanit_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
     assert_eq!(s.visibility.hidden_origin, ["Rail"]);
     assert_eq!(s.selection, [Sel::Plane { name: "Ledge".into(), feature: None }]);
     assert!(warnings(&s).is_empty(), "{:?}", warnings(&s));
@@ -2089,7 +2089,7 @@ fn renaming_a_plane_keeps_its_projections_canvases_and_hidden_state() {
         run(&mut s, "edit.undo", json!({}));
     }
     assert_eq!(plane_link(&s), "Shelf");
-    assert_eq!(canvas_plane(&s), solidcraft_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
+    assert_eq!(canvas_plane(&s), tanit_doc::PlaneRef::Construction { feature: shelf.into(), placement: None });
     assert_eq!(s.visibility.hidden_origin, ["Guide"], "the hidden plane stays hidden");
     assert!(warnings(&s).is_empty(), "{:?}", warnings(&s));
     assert!((projected_z(&mut s) - 20.0).abs() < 1e-9);
@@ -2118,7 +2118,7 @@ fn a_reorder_keeps_the_model_it_was_checked_on() {
     assert_eq!((s.model.last_recomputed, s.model.last_restored), (0, 0), "the checked model was kept");
     assert_eq!(s.doc.features.get(2).map(|f| f.name.as_str()), Some("Box4"));
     // The kept model is the design's: evaluating it from scratch gives the same bodies.
-    let mut fresh = solidcraft_doc::Model::new();
+    let mut fresh = tanit_doc::Model::new();
     fresh.evaluate(&s.doc);
     assert_eq!(fresh.state().bodies.len(), bodies(&s));
 }
@@ -2223,7 +2223,7 @@ fn select_same_look_uses_resolved_looks_without_document_history_edits_and_refus
     run(&mut s, "select.same_look", json!({"body":"A"}));
     assert_eq!(s.selection.len(), 3);
     let point = cad_values::Vec3::new(40.0, 5.0, 5.0);
-    let face = solidcraft_doc::appearance::face_index_at(s.world_state().unwrap().body("C").unwrap(), point).unwrap();
+    let face = tanit_doc::appearance::face_index_at(s.world_state().unwrap().body("C").unwrap(), point).unwrap();
     run(&mut s, "select.set", json!({"items":[Sel::Face {body:"C".into(),index:face,point}]}));
     run(&mut s, "select.same_look", json!({}));
     assert_eq!(s.selection.len(), 3);
@@ -2411,15 +2411,15 @@ fn timeline_joint_folders_are_mixed_saved_and_undoable() {
     assert_eq!(s.doc.timeline_groups[0].features.len(), 1);
     assert_eq!(run(&mut s, "timeline.inspect", json!({"group":folder}))["joints"], json!([joint]));
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).unwrap();
+    let reopened = tanit_doc::Document::from_json(&saved).unwrap();
     assert_eq!(reopened.to_json(), saved);
     // A folder naming a joint the design doesn't have, or one twice, opens without that entry
     // (#9373).
     let mut damaged: Value = serde_json::from_str(&saved).unwrap();
     damaged["timeline_groups"][0]["joints"] = json!([u64::MAX]);
-    assert!(solidcraft_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints.is_empty());
+    assert!(tanit_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints.is_empty());
     damaged["timeline_groups"][0]["joints"] = json!([joint, joint]);
-    assert_eq!(solidcraft_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints, [joint]);
+    assert_eq!(tanit_doc::Document::from_json(&damaged.to_string()).unwrap().timeline_groups[0].joints, [joint]);
     let destination = run(&mut s, "timeline.group", json!({"name":"Destination"}))["group"].as_u64().unwrap();
     run(&mut s, "timeline.move_to_group", json!({"joints":[joint], "group":destination}));
     assert!(s.doc.timeline_groups[0].joints.is_empty());
@@ -2460,7 +2460,7 @@ fn timeline_joint_folders_are_mixed_saved_and_undoable() {
     run(&mut s, "component.delete", json!({"component":"Part"}));
     assert!(s.doc.assembly.joints.is_empty());
     assert!(s.doc.timeline_groups.is_empty(), "the joint-only folder the delete emptied goes with it (#24529)");
-    assert!(solidcraft_doc::Document::from_json(&s.doc.to_json()).is_ok());
+    assert!(tanit_doc::Document::from_json(&s.doc.to_json()).is_ok());
 }
 
 #[test]
@@ -2617,7 +2617,7 @@ fn reorder_refuses_to_put_a_copy_ahead_of_the_feature_it_copies() {
     run(&mut s, "solid.mirror", json!({"features": ["Boss"], "plane": "YZ", "name": "Mir"}));
     run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [50, 0, 0], "operation": "new_body", "name": "Block"}));
     let names = |s: &Session| s.doc.features.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
-    let volume = |s: &Session| s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum::<f64>();
+    let volume = |s: &Session| s.model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum::<f64>();
     // The box, three bosses (π·3²·5 each: the seed, its pattern copy and its mirror) and the block.
     let built = 8000.0 + 3.0 * std::f64::consts::PI * 45.0 + 125.0;
     assert!((volume(&s) - built).abs() < 0.05, "{}", volume(&s));
@@ -2763,7 +2763,7 @@ fn reorder_reads_a_named_member_that_looks_like_an_id_as_the_name() {
     let saved = s.doc.to_json();
     let edited = saved.replacen(r#""line": "l2""#, &format!(r#""feature": "{name}", "line": "l2""#), 1);
     assert_ne!(edited, saved);
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&edited).unwrap());
+    let mut s = Session::new(tanit_doc::Document::from_json(&edited).unwrap());
     assert_eq!(s.doc.feature(frame).unwrap().kind.referenced_feature_names(), [name.as_str()], "the frame's corner names it");
     assert_eq!(s.model.result(frame).and_then(|r| r.error.clone()), None, "a member named by its own frame builds");
     let sketch = s.doc.features.iter().find(|f| f.name == "L").unwrap().id;
@@ -2865,7 +2865,7 @@ fn redefining_an_edge_flange_after_its_edges_moved_finds_them_where_they_are() {
             "flip":false,"type":"edge","angle":"90 deg","edges":[{"x":0,"y":-25,"z":2.5},[0, 25, 2.5]],"height":"25 mm","position":"inside"}}),
     );
     let f = s.doc.find_feature("Lips").unwrap();
-    let solidcraft_doc::FeatureKind::SheetFlange { edges, height, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    let tanit_doc::FeatureKind::SheetFlange { edges, height, .. } = &f.kind else { panic!("{:?}", f.kind) };
     assert_eq!(height.as_str(), "25 mm");
     let ys: Vec<f64> = edges.iter().map(|e| e.point.0.y).collect();
     assert!(ys.len() == 2 && (ys[0] + 40.0).abs() < 1e-6 && (ys[1] - 40.0).abs() < 1e-6, "{ys:?}");
@@ -3096,7 +3096,7 @@ fn redefine_sheet_flange_switches_between_contour_and_base_forms() {
     let curves: Vec<String> = s.model.state().sketch(sketch).unwrap().sketch.curves.iter().take(2).map(|c| c.id.clone()).collect();
     let flange =
         run(&mut s, "sheet.flange", json!({"type":"contour","sketch":sketch,"curves":curves,"distance":"30 mm"}))["feature"].as_u64().unwrap();
-    assert!(matches!(s.doc.feature(flange).unwrap().kind, solidcraft_doc::FeatureKind::SheetContour { .. }));
+    assert!(matches!(s.doc.feature(flange).unwrap().kind, tanit_doc::FeatureKind::SheetContour { .. }));
     let orig_body = s.doc.feature(flange).unwrap().body_names.clone();
 
     // Exact #25340 flow: change sheet metal rule, then redefine ContourFlange1 to a base flange.
@@ -3106,7 +3106,7 @@ fn redefine_sheet_flange_switches_between_contour_and_base_forms() {
         "timeline.redefine",
         json!({"feature":flange,"command":"sheet.flange","params":{"type":"base","sketch":sketch,"profiles":[0],"flip":false,"exact_regions":true}}),
     );
-    assert!(matches!(s.doc.feature(flange).unwrap().kind, solidcraft_doc::FeatureKind::SheetBase { .. }));
+    assert!(matches!(s.doc.feature(flange).unwrap().kind, tanit_doc::FeatureKind::SheetBase { .. }));
     assert_eq!(s.doc.feature(flange).unwrap().body_names, orig_body, "body name stays stable across flange form change");
     let errors: Vec<String> = s.model.results.iter().filter_map(|r| r.error.clone()).collect();
     assert!(errors.is_empty(), "{errors:?}");
@@ -3117,11 +3117,11 @@ fn redefine_sheet_flange_switches_between_contour_and_base_forms() {
         "timeline.redefine",
         json!({"feature":flange,"command":"sheet.flange","params":{"type":"contour","sketch":sketch,"curves":curves,"distance":"25 mm"}}),
     );
-    assert!(matches!(s.doc.feature(flange).unwrap().kind, solidcraft_doc::FeatureKind::SheetContour { .. }));
+    assert!(matches!(s.doc.feature(flange).unwrap().kind, tanit_doc::FeatureKind::SheetContour { .. }));
     run(&mut s, "edit.undo", json!({}));
-    assert!(matches!(s.doc.feature(flange).unwrap().kind, solidcraft_doc::FeatureKind::SheetBase { .. }));
+    assert!(matches!(s.doc.feature(flange).unwrap().kind, tanit_doc::FeatureKind::SheetBase { .. }));
     run(&mut s, "edit.redo", json!({}));
-    assert!(matches!(s.doc.feature(flange).unwrap().kind, solidcraft_doc::FeatureKind::SheetContour { .. }));
+    assert!(matches!(s.doc.feature(flange).unwrap().kind, tanit_doc::FeatureKind::SheetContour { .. }));
 
     // Unrelated commands are still rejected.
     let err = s
@@ -3295,12 +3295,12 @@ fn holed_box(s: &mut Session) -> String {
 }
 
 /// The face of the first body whose surface satisfies `want`, as a pick.
-fn face_pick(s: &Session, want: impl Fn(solidcraft_kernel::FaceSurface) -> bool) -> Value {
+fn face_pick(s: &Session, want: impl Fn(tanit_kernel::FaceSurface) -> bool) -> Value {
     let st = s.model.state();
     let b = st.bodies.first().unwrap();
     let m = b.mesh();
     let n = m.tri_face.iter().map(|f| *f as usize + 1).max().unwrap();
-    let f = (0..n).find(|&f| solidcraft_kernel::face_surface(&b.body, f).is_some_and(&want)).expect("face");
+    let f = (0..n).find(|&f| tanit_kernel::face_surface(&b.body, f).is_some_and(&want)).expect("face");
     let p = m.triangles.iter().zip(&m.tri_face).find(|(_, tf)| **tf as usize == f).and_then(|(t, _)| m.tri(t)).unwrap()[0];
     json!({"type": "face", "body": b.name, "index": f, "point": p})
 }
@@ -3327,8 +3327,8 @@ fn empty_selection_is_an_empty_list() {
 fn faces_edges_and_bodies_are_resolved() {
     let mut s = Session::default();
     let body = holed_box(&mut s);
-    let top = face_pick(&s, |f| matches!(f, solidcraft_kernel::FaceSurface::Plane { normal, .. } if normal.z > 0.99));
-    let hole = face_pick(&s, |f| matches!(f, solidcraft_kernel::FaceSurface::Cylinder { .. }));
+    let top = face_pick(&s, |f| matches!(f, tanit_kernel::FaceSurface::Plane { normal, .. } if normal.z > 0.99));
+    let hole = face_pick(&s, |f| matches!(f, tanit_kernel::FaceSurface::Cylinder { .. }));
     // The top front edge: y = 0, z = 20, along X.
     let line = edge_pick(&s, |p| p.y.abs() < 1e-9 && (p.z - 20.0).abs() < 1e-9);
     // The hole's rim on the top face.
@@ -3733,7 +3733,7 @@ fn feature_and_folder_names_count_characters_not_bytes() {
     let made = new_folder(&mut s, json!({"name": too_long.chars().skip(1).collect::<String>()}));
     assert_eq!(s.doc.timeline_groups.iter().find(|g| g.id == made).map(|g| g.name.chars().count()), Some(128));
     // A design with such names is saved and opens again.
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).map_err(|e| e.to_string());
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).map_err(|e| e.to_string());
     assert_eq!(reopened.map(|d| d.timeline_groups[0].name.clone()), Ok(long));
 }
 
@@ -3849,7 +3849,7 @@ fn select_edge_loop_takes_the_rim_of_a_pocket_from_one_edge() {
             .enumerate()
             .find_map(|(f, face)| {
                 face.loops.iter().skip(1).find_map(|l| match l {
-                    solidcraft_kernel::api::record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked) => {
+                    tanit_kernel::api::record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked) => {
                         Some((f, edges.iter().map(|u| u.edge as usize).collect::<Vec<usize>>()))
                     }
                     _ => None,
@@ -3876,9 +3876,10 @@ fn select_edge_loop_takes_the_rim_of_a_pocket_from_one_edge() {
     let wall = (0..record.faces.len())
         .find(|&f| {
             f != top
-                && record.faces[f].loops.iter().any(
-                    |l| matches!(l, solidcraft_kernel::api::record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked)),
-                )
+                && record.faces[f]
+                    .loops
+                    .iter()
+                    .any(|l| matches!(l, tanit_kernel::api::record::brep::Loop::Edges { edges } if edges.iter().any(|u| u.edge as usize == picked)))
         })
         .unwrap();
     drop(state);
@@ -4084,7 +4085,7 @@ fn a_sketch_name_finds_the_sketch_of_the_component_that_asks() {
     let right_component = s.doc.feature(right).unwrap().component;
     assert_ne!(s.doc.feature(left).unwrap().component, right_component, "the two sketches are in two components");
     let sketch_of = |s: &Session, id: u64| match &s.doc.feature(id).unwrap().kind {
-        solidcraft_doc::FeatureKind::Extrude { sketch, .. } => sketch.0,
+        tanit_doc::FeatureKind::Extrude { sketch, .. } => sketch.0,
         other => panic!("not an extrude: {other:?}"),
     };
     let extrude = run(&mut s, "solid.extrude", json!({"sketch": "Profile", "distance": 5}))["feature"].as_u64().unwrap();
@@ -4128,7 +4129,7 @@ fn select_mode_takes_each_mode_and_leaves_the_design_alone() {
 fn body_shape(s: &Session, body: &str) -> (usize, usize, usize, f64) {
     let state = s.model.state();
     let b = state.body(body).unwrap_or_else(|| panic!("no body {body}"));
-    let volume = solidcraft_kernel::measure(&b.body).unwrap().volume;
+    let volume = tanit_kernel::measure(&b.body).unwrap().volume;
     (b.body.face_count(), b.body.edge_count(), b.body.vertex_count(), volume)
 }
 
@@ -4157,7 +4158,7 @@ fn remove_history_freezes_a_body_built_by_several_features_and_undoes() {
     assert_eq!(out["broken"], json!([]), "{out}");
     assert!(out.get("remove").is_none(), "nothing kept builds the body: no Remove feature: {out}");
     assert_eq!(feature_names(&s), ["Block Base"]);
-    assert!(matches!(s.doc.features[0].kind, solidcraft_doc::FeatureKind::Import { .. }));
+    assert!(matches!(s.doc.features[0].kind, tanit_doc::FeatureKind::Import { .. }));
     same_body_shape(before, body_shape(&s, "Block"));
     assert_eq!(out["faces"], before.0);
     assert!(s.model.results.iter().all(|r| r.error.is_none()));
@@ -4285,11 +4286,11 @@ fn remove_history_saves_and_reopens_the_same_body() {
     run(&mut s, "solid.box", json!({"body_name": "Other", "corner": [30, 0, 0], "length": 4, "width": 4, "height": 4, "operation": "new_body"}));
     let before = body_shape(&s, "Block");
     run(&mut s, "body.remove_history", json!({"body": "Block"}));
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
     let archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     let parts: Vec<String> = archive.file_names().map(|name| name.unwrap().to_string()).collect();
     assert!(parts.iter().any(|n| n.starts_with("blobs/") && n.ends_with(".records")), "{parts:?}");
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let mut reopened = Session::new(tanit_io::read_design(&bytes).unwrap());
     reopened.refresh();
     same_body_shape(before, body_shape(&reopened, "Block"));
     assert_eq!(feature_names(&reopened), feature_names(&s));
@@ -4327,8 +4328,8 @@ fn remove_history_folds_a_remove_whose_body_only_the_removed_features_made() {
     same_body_shape(block, body_shape(&s, "Block"));
     same_body_shape(kept_piece, body_shape(&s, &piece));
 
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
+    let mut reopened = Session::new(tanit_io::read_design(&bytes).unwrap());
     reopened.refresh();
     same_body_shape(block, body_shape(&reopened, "Block"));
     same_body_shape(kept_piece, body_shape(&reopened, &piece));
@@ -4347,8 +4348,8 @@ fn remove_history_folds_a_remove_whose_body_only_the_removed_features_made() {
 #[test]
 fn remove_history_again_and_again_reopens_the_same_body_every_time() {
     fn reopened(s: &Session) -> Session {
-        let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-        let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+        let bytes = tanit_io::write_design_container(&s.doc).unwrap();
+        let mut reopened = Session::new(tanit_io::read_design(&bytes).unwrap());
         reopened.refresh();
         reopened
     }
@@ -4407,7 +4408,7 @@ fn remove_history_on_an_older_format_design() {
     let mut saved = String::new();
     std::io::Read::read_to_string(&mut archive.by_name("document.json").unwrap(), &mut saved).unwrap();
     assert!(saved.contains("\"format\":\"solidcraft/19\""), "the fixture is a format-19 design");
-    let doc = solidcraft_io::read_design(bytes).unwrap();
+    let doc = tanit_io::read_design(bytes).unwrap();
     let mut s = Session::new(doc);
     s.refresh();
     let failing_before: Vec<String> = s.model.results.iter().filter(|r| r.error.is_some()).map(|r| r.name.clone()).collect();
@@ -4450,7 +4451,7 @@ fn remove_history_keeps_references_to_the_body_faces() {
     same_body_shape(block, body_shape(&s, "Block"));
     same_body_shape(peg, body_shape(&s, "Peg"));
     let state = s.model.state();
-    let names = solidcraft_doc::naming::face_names(state.body("Block").unwrap());
+    let names = tanit_doc::naming::face_names(state.body("Block").unwrap());
     let painted = s.doc.appearances.faces.iter().find(|f| f.body == "Block").and_then(|f| f.name.clone()).expect("the face keeps its appearance");
     assert!(names.contains(&painted), "{painted} is a face of the base: {names:?}");
 }
@@ -4469,12 +4470,12 @@ fn remove_history_leaves_a_painted_face_in_a_design_that_saves() {
     run(&mut s, "appearance.assign", json!({"faces": [[5, 5, 10]], "color": "#ff0000"}));
     let out = run(&mut s, "body.remove_history", json!({"body": "Block"}));
     assert_eq!(out["broken"], json!([]), "{out}");
-    let file = s.design_container(solidcraft_io::DesignCompression::Fast, false, false).unwrap_or_else(|e| panic!("the design saves: {e}"));
-    let reopened = solidcraft_io::read_design(&file).unwrap();
+    let file = s.design_container(tanit_io::DesignCompression::Fast, false, false).unwrap_or_else(|e| panic!("the design saves: {e}"));
+    let reopened = tanit_io::read_design(&file).unwrap();
     let painted = s.doc.appearances.faces.iter().find(|f| f.body == "Block").cloned().expect("the face keeps its appearance");
     assert_eq!(reopened.appearances.faces, std::slice::from_ref(&painted), "the file holds the appearance as the design has it");
     let state = s.model.state();
-    let names = solidcraft_doc::naming::face_names(state.body("Block").unwrap());
+    let names = tanit_doc::naming::face_names(state.body("Block").unwrap());
     assert!(painted.name.as_ref().is_some_and(|name| names.contains(name)), "{painted:?} is on a face of the base: {names:?}");
     let copy = crate::recovery::capture_bytes(&s).unwrap();
     assert!(crate::recovery::restore_bytes(&copy, None).is_ok(), "the recovery copy opens");
@@ -4495,7 +4496,7 @@ fn remove_history_rewrites_unsorted_legacy_edge_names() {
     let mut doc = (*s.doc).clone();
     let reversed = {
         let f = doc.feature_mut(sketch_id).unwrap();
-        let solidcraft_doc::FeatureKind::Sketch { sketch, .. } = &mut f.kind else { panic!("expected sketch") };
+        let tanit_doc::FeatureKind::Sketch { sketch, .. } = &mut f.kind else { panic!("expected sketch") };
         let link = sketch.links.first_mut().expect("projected edge link");
         let name = link.edge_name.as_deref().expect("edge name");
         let (a, b) = name.split_once('|').expect("two-face edge name");
@@ -4510,7 +4511,7 @@ fn remove_history_rewrites_unsorted_legacy_edge_names() {
     assert_eq!(out["broken"], json!([]), "{out}");
     let base_id = out["feature"].as_u64().unwrap();
     let f = s.doc.feature(sketch_id).unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { sketch, .. } = &f.kind else { panic!("expected sketch") };
+    let tanit_doc::FeatureKind::Sketch { sketch, .. } = &f.kind else { panic!("expected sketch") };
     let updated = sketch.links.first().and_then(|l| l.edge_name.as_deref()).expect("rewritten edge name");
     assert_ne!(updated, reversed, "unsorted legacy edge name must be rewritten");
     let parts: Vec<&str> = updated.split('|').collect();
@@ -4559,7 +4560,7 @@ fn remove_history_freezes_valid_body_as_native_records_with_zero_warnings_on_reo
     let out = run(&mut s, "body.remove_history", json!({"body": "Block"}));
     let base_id = out["feature"].as_u64().unwrap();
     let base = s.doc.feature(base_id).unwrap();
-    let solidcraft_doc::FeatureKind::Import { step, records, .. } = &base.kind else {
+    let tanit_doc::FeatureKind::Import { step, records, .. } = &base.kind else {
         panic!("expected Import base feature, got {:?}", base.kind);
     };
     assert!(step.is_empty(), "native records base should not carry STEP text");
@@ -4567,14 +4568,14 @@ fn remove_history_freezes_valid_body_as_native_records_with_zero_warnings_on_reo
     assert!(rec.native, "frozen valid body must set native: true");
     let st = s.model.state();
     let mb = st.body("Block").unwrap();
-    assert!(matches!(solidcraft_kernel::failing_check(&mb.body), Ok(solidcraft_kernel::Checked::Passed)));
+    assert!(matches!(tanit_kernel::failing_check(&mb.body), Ok(tanit_kernel::Checked::Passed)));
 
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
     let archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     let parts: Vec<String> = archive.file_names().map(|name| name.unwrap().to_string()).collect();
     assert!(parts.iter().any(|n| n.starts_with("blobs/") && n.ends_with(".records")), "{parts:?}");
 
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let mut reopened = Session::new(tanit_io::read_design(&bytes).unwrap());
     reopened.refresh();
     same_body_shape(before, body_shape(&reopened, "Block"));
     assert!(reopened.model.results.iter().all(|r| r.error.is_none() && r.warning.is_none()));
@@ -4586,8 +4587,8 @@ fn remove_history_squashes_unlinked_inserted_step_import_in_place() {
     let dir = std::env::temp_dir().join(format!("solidcraft-rm-hist-step-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let step_path = dir.join("box.step");
-    let box_body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
-    let step_text = solidcraft_kernel::step_export(&[&box_body], "box").unwrap();
+    let box_body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
+    let step_text = tanit_kernel::step_export(&[&box_body], "box").unwrap();
     std::fs::write(&step_path, step_text).unwrap();
 
     let mut s = Session::default();
@@ -4618,7 +4619,7 @@ fn remove_history_squashes_unlinked_inserted_step_import_in_place() {
     let updated = s.doc.feature(import_id).unwrap();
     assert_eq!(updated.component, comp_id);
     assert_eq!(updated.made_component, Some(comp_id));
-    let solidcraft_doc::FeatureKind::Import { step, records, .. } = &updated.kind else {
+    let tanit_doc::FeatureKind::Import { step, records, .. } = &updated.kind else {
         panic!("expected Import feature");
     };
     assert!(step.is_empty());
@@ -4626,8 +4627,8 @@ fn remove_history_squashes_unlinked_inserted_step_import_in_place() {
     same_body_shape(before, body_shape(&s, &body_name));
     assert!(s.model.results.iter().all(|r| r.error.is_none() && r.warning.is_none()));
 
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
+    let mut reopened = Session::new(tanit_io::read_design(&bytes).unwrap());
     reopened.refresh();
     same_body_shape(before, body_shape(&reopened, &body_name));
     assert_eq!(reopened.doc.model_body_component(reopened.model.state().body(&body_name).unwrap()), comp_id);
@@ -4635,7 +4636,7 @@ fn remove_history_squashes_unlinked_inserted_step_import_in_place() {
 
     run(&mut s, "edit.undo", json!({}));
     assert!(s.doc.feature(fillet_id).is_some(), "undo restores the fillet and original STEP import");
-    let solidcraft_doc::FeatureKind::Import { step: restored_step, records: restored_records, .. } = &s.doc.feature(import_id).unwrap().kind else {
+    let tanit_doc::FeatureKind::Import { step: restored_step, records: restored_records, .. } = &s.doc.feature(import_id).unwrap().kind else {
         panic!("expected Import feature");
     };
     assert!(!restored_step.is_empty());
@@ -4663,7 +4664,7 @@ fn remove_history_keeps_step_fallback_when_body_fails_smlib_check() {
     let out = run(&mut s, "body.remove_history", json!({"body": "Bloco"}));
     assert_eq!(out["feature"], import_id, "{out}");
 
-    let solidcraft_doc::FeatureKind::Import { step, records, .. } = &s.doc.feature(import_id).unwrap().kind else {
+    let tanit_doc::FeatureKind::Import { step, records, .. } = &s.doc.feature(import_id).unwrap().kind else {
         panic!("expected Import feature");
     };
     assert!(records.is_none(), "failing SMLib check must not freeze into native records");
@@ -4678,8 +4679,8 @@ fn remove_history_does_not_replace_import_in_place_when_intermediate_feature_rea
     let dir = std::env::temp_dir().join(format!("solidcraft-rm-hist-midref-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let step_path = dir.join("box.step");
-    let box_body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
-    let step_text = solidcraft_kernel::step_export(&[&box_body], "box").unwrap();
+    let box_body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0)).unwrap();
+    let step_text = tanit_kernel::step_export(&[&box_body], "box").unwrap();
     std::fs::write(&step_path, step_text).unwrap();
 
     let mut s = Session::default();
@@ -4716,8 +4717,8 @@ fn remove_history_does_not_replace_import_in_place_when_intermediate_feature_rea
 #[test]
 fn timeline_folders_stop_at_what_a_design_file_holds() {
     let mut s = Session::default();
-    let cap = solidcraft_doc::MAX_FEATURES;
-    let folders = (0..cap as u64 - 1).map(|i| solidcraft_doc::TimelineGroup {
+    let cap = tanit_doc::MAX_FEATURES;
+    let folders = (0..cap as u64 - 1).map(|i| tanit_doc::TimelineGroup {
         id: ObjectId::numbered(1_000 + i),
         name: format!("Folder{i}"),
         parent: None,
@@ -4732,7 +4733,7 @@ fn timeline_folders_stop_at_what_a_design_file_holds() {
     let error = s.execute("timeline.group", &json!({"name": "One too many"})).unwrap_err().to_string();
     assert!(error.contains("at most"), "{error}");
     assert_eq!(s.doc.timeline_groups.len(), cap);
-    solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
 }
 
 /// Reordering a later linked sub-assembly earlier than an existing same-named linked sub-assembly
@@ -4772,7 +4773,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
 
     let pat1 = s.doc.find_feature("Pat1").unwrap();
     assert!(
-        matches!(&pat1.kind, solidcraft_doc::FeatureKind::Pattern { bodies, placements, .. } if bodies.len() == 1 && bodies[0] == "Bolt" && placements == &[vec![occ_s1]]),
+        matches!(&pat1.kind, tanit_doc::FeatureKind::Pattern { bodies, placements, .. } if bodies.len() == 1 && bodies[0] == "Bolt" && placements == &[vec![occ_s1]]),
         "{:?}",
         pat1.kind
     );
@@ -4781,7 +4782,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     // Legacy-style copy where both linked Import features still carry unpinned `["Bolt"]`.
     let mut legacy_doc = (*s.doc).clone();
     for f in &mut legacy_doc.features {
-        if matches!(f.kind, solidcraft_doc::FeatureKind::Import { .. }) {
+        if matches!(f.kind, tanit_doc::FeatureKind::Import { .. }) {
             f.body_names = vec!["Bolt".into()];
         }
     }
@@ -4839,24 +4840,24 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     assert_intact(&mut s, "live redo");
 
     // 2. Unpinned legacy doc in memory: timeline.reorder to rank 0.
-    let mut raw_reorder = Session::new(solidcraft_doc::Document::from_json(&legacy_json).unwrap());
+    let mut raw_reorder = Session::new(tanit_doc::Document::from_json(&legacy_json).unwrap());
     run(&mut raw_reorder, "timeline.reorder", json!({"feature": f_s2, "position": 0}));
     assert_intact(&mut raw_reorder, "legacy timeline.reorder");
     run(&mut raw_reorder, "timeline.compute_all", json!({}));
     assert_intact(&mut raw_reorder, "legacy timeline.reorder compute_all");
 
     // 3. Unpinned legacy doc in memory: timeline.move_many to rank 0.
-    let mut raw_move = Session::new(solidcraft_doc::Document::from_json(&legacy_json).unwrap());
+    let mut raw_move = Session::new(tanit_doc::Document::from_json(&legacy_json).unwrap());
     run(&mut raw_move, "timeline.move_many", json!({"features": [f_s2], "position": 0}));
     assert_intact(&mut raw_move, "legacy timeline.move_many");
 
     // 4. Unpinned legacy doc in memory: timeline.reorder_many to rank 0.
-    let mut raw_many = Session::new(solidcraft_doc::Document::from_json(&legacy_json).unwrap());
+    let mut raw_many = Session::new(tanit_doc::Document::from_json(&legacy_json).unwrap());
     run(&mut raw_many, "timeline.reorder_many", json!({"features": [f_s2], "position": 0}));
     assert_intact(&mut raw_many, "legacy timeline.reorder_many");
 
     // 5. Rolled-back unpinned legacy doc: moving S2 past the marker to rank 0 keeps names intact.
-    let mut rolled_doc = solidcraft_doc::Document::from_json(&legacy_json).unwrap();
+    let mut rolled_doc = tanit_doc::Document::from_json(&legacy_json).unwrap();
     rolled_doc.marker = Some(3);
     let mut rolled = Session::new(rolled_doc);
     run(&mut rolled, "timeline.reorder", json!({"feature": f_s2, "position": 0, "active": true}));
@@ -4865,7 +4866,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     // 6. Rolled-back doc where active prefix is already pinned (`names_pinned` warm) while S2 past
     //    the marker has empty or blank `body_names`: pinning must still evaluate and pin S2 before
     //    reordering so S2 keeps `Bolt (2)` and S1 keeps `Bolt`.
-    let mut empty_rolled_doc = solidcraft_doc::Document::from_json(&legacy_json).unwrap();
+    let mut empty_rolled_doc = tanit_doc::Document::from_json(&legacy_json).unwrap();
     empty_rolled_doc.feature_mut(f_s2).unwrap().body_names.clear();
     empty_rolled_doc.marker = Some(3);
     let mut empty_rolled = Session::new(empty_rolled_doc);
@@ -4874,7 +4875,7 @@ fn reordering_a_later_linked_subassembly_earlier_keeps_body_names_and_pattern_co
     run(&mut empty_rolled, "timeline.reorder", json!({"feature": f_s2, "position": 0, "active": true}));
     assert_intact(&mut empty_rolled, "rolled-back unpinned-empty S2 timeline.reorder");
 
-    let mut blank_rolled_doc = solidcraft_doc::Document::from_json(&legacy_json).unwrap();
+    let mut blank_rolled_doc = tanit_doc::Document::from_json(&legacy_json).unwrap();
     blank_rolled_doc.feature_mut(f_s2).unwrap().body_names = vec!["".into()];
     blank_rolled_doc.marker = Some(3);
     let mut blank_rolled = Session::new(blank_rolled_doc);
@@ -5057,7 +5058,7 @@ fn repeated_dependents_checks_do_not_pin_superseded_timelines_before_delete() {
     run(&mut s, "solid.box", json!({"corner": [45, 5, 10], "length": 10, "width": 10, "height": 5, "operation": "join", "name": "BossC"}));
     run(&mut s, "solid.box", json!({"corner": [65, 15, -1], "length": 10, "width": 10, "height": 12, "operation": "cut", "name": "Slot"}));
 
-    *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+    *s.model.cache.lock().unwrap() = tanit_doc::EvalCache::with_budget(1);
     s.model.results[0].state.bodies[0].body.smlib().unwrap();
 
     for feature in ["BossA", "BossB", "BossC"] {
@@ -5125,8 +5126,8 @@ fn placed_bodies(s: &Session) -> std::collections::BTreeMap<String, ([i64; 6], b
 #[test]
 fn package_without_history_keeps_each_body_as_brep_or_mesh_and_the_assembly() {
     use crate::cmd::package_flatten::{BodyKind, FlattenOptions, flattened};
-    use solidcraft_doc::FeatureKind;
     use std::collections::BTreeMap;
+    use tanit_doc::FeatureKind;
 
     let s = flatten_assembly();
     let design = s.doc.clone();
@@ -5189,7 +5190,7 @@ fn package_without_history_keeps_joints_for_brep_and_refuses_unknown_bodies() {
     let unknown = FlattenOptions { bodies: BTreeMap::from([("Nope".to_string(), BodyKind::Mesh)]), ..FlattenOptions::default() };
     assert!(flattened(&s, &unknown).err().unwrap().to_string().contains("Nope"));
     let mut linked = s.scratch();
-    linked.doc_mut().links.insert(1, solidcraft_doc::DesignLink::default());
+    linked.doc_mut().links.insert(1, tanit_doc::DesignLink::default());
     assert!(flattened(&linked, &FlattenOptions::default()).is_err());
 }
 
@@ -5216,8 +5217,8 @@ fn a_null_hole_direction_goes_back_to_the_faces_normal_in_one_undoable_step() {
     assert_eq!(square["axis"], json!([0.0, 0.0, -1.0]), "{square}");
     // The feature keeps the face's direction as numbers, so a saved design reads it back.
     let feature = s.doc.find_feature("Tilted").unwrap();
-    let solidcraft_doc::FeatureKind::Hole { direction, .. } = &feature.kind else { panic!("{feature:?}") };
-    let d = solidcraft_doc::literal_dir(direction).unwrap();
+    let tanit_doc::FeatureKind::Hole { direction, .. } = &feature.kind else { panic!("{feature:?}") };
+    let d = tanit_doc::literal_dir(direction).unwrap();
     assert!(d.x.abs() < 1e-9 && d.y.abs() < 1e-9 && (d.z + 1.0).abs() < 1e-9, "{d:?}");
 
     // One undo brings the lean back, and redo clears it again.
@@ -5389,7 +5390,7 @@ fn timeline_move_missing_shell_support_names_the_pick_and_feature() {
 #[test]
 fn timeline_move_shell_outer_sketch_before_shell_keeps_support_and_projection() {
     let bytes = include_bytes!("../tests/fixtures/shell-outer-sketch-timeline.sc");
-    let doc = solidcraft_io::read_design(bytes).unwrap();
+    let doc = tanit_io::read_design(bytes).unwrap();
     for (command, params) in [
         ("timeline.move_many", json!({"features":["Sketch2", "Extrude2"], "position":2})),
         ("timeline.reorder_many", json!({"features":["Sketch2", "Extrude2"], "position":2})),
@@ -5406,7 +5407,7 @@ fn timeline_move_shell_outer_sketch_before_shell_keeps_support_and_projection() 
         same_body_shape(shapes[0], body_shape(&s, "Body1"));
         same_body_shape(shapes[1], body_shape(&s, "Body2"));
         // Rebuild from scratch too, so a warm timeline cache cannot conceal a lost pick.
-        let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         cold.refresh();
         assert!(cold.model.results.iter().all(|r| r.error.is_none()), "{:?}", cold.model.results);
         same_body_shape(shapes[0], body_shape(&cold, "Body1"));
@@ -5463,9 +5464,9 @@ fn face_fillet_re_resolves_hole_edges_after_timeline_move() {
     assert!((moved.1 - direct.1).abs() < 1e-6);
     assert!(moved.0 > explicit.0);
     assert!(moved.1 < explicit.1);
-    let reopened = solidcraft_doc::Document::from_json(&moved.2).unwrap();
+    let reopened = tanit_doc::Document::from_json(&moved.2).unwrap();
     assert!(!reopened.find_feature("Round").unwrap().kind.face_points().is_empty());
-    assert!(solidcraft_doc::Document::from_json(&explicit.2).unwrap().find_feature("Round").unwrap().kind.face_points().is_empty());
+    assert!(tanit_doc::Document::from_json(&explicit.2).unwrap().find_feature("Round").unwrap().kind.face_points().is_empty());
 }
 
 #[test]
@@ -5564,7 +5565,7 @@ mod select_set_index {
             if let Sel::Drawing { drawing, object } = &one
                 && !s.selectable_in_drawing(*drawing, *object)
             {
-                let object = solidcraft_doc::ids::encode(*object);
+                let object = tanit_doc::ids::encode(*object);
                 return Err(bad("select.set", format!("the drawing open has no selectable object {object}")).to_string());
             }
             sel.push(one);
@@ -5781,7 +5782,7 @@ fn roll_forward_recovers_a_numbered_inner_wall_fillet() {
     // Emulate the old naming shape, without keeping any reporter document bytes.
     let mut saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     saved["features"].as_array_mut().unwrap().last_mut().unwrap()["edge_names"] = json!(["F5:inner:F4:bottom|F5:inner:F4:side:c1#2"]);
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut s = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
     for position in [5, 0, 5] {
         run(&mut s, "timeline.roll_to", json!({"position": position}));
         run(&mut s, "timeline.roll_to_end", json!({}));
@@ -5836,7 +5837,7 @@ fn redefining_an_extrude_keeps_what_its_window_has_no_control_for() {
     // In inches the stored lengths are still the same millimetres, and `one_side` is the way
     // `positive` goes.
     let walls = |s: &Session| match &s.doc.feature(wall).unwrap().kind {
-        solidcraft_doc::FeatureKind::SurfaceExtrude { extent, .. } => extent.distance2.as_deref().map(str::to_string),
+        tanit_doc::FeatureKind::SurfaceExtrude { extent, .. } => extent.distance2.as_deref().map(str::to_string),
         _ => None,
     };
     run(&mut s, "document.units", json!({"units": "in"}));
@@ -5895,7 +5896,7 @@ fn redefining_a_join_with_another_touching_choice_takes_it() {
 /// hundreds of MB, and the caller got a closed connection instead of the feature.
 #[test]
 fn inspecting_a_linked_designs_feature_leaves_out_its_records() {
-    use solidcraft_doc::FeatureKind;
+    use tanit_doc::FeatureKind;
     let dir = std::env::temp_dir().join(format!("solidcraft-inspect-link-records-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -5939,7 +5940,7 @@ fn a_body_named_with_the_history_rolled_back_skips_the_names_of_later_bodies() {
         .as_u64()
         .unwrap();
     run(&mut s, "solid.fillet", json!({"body": "B", "edges": [[50, 10, 10]], "radius": 2, "name": "RoundB"}));
-    let volume = |s: &Session, name: &str| solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume;
+    let volume = |s: &Session, name: &str| tanit_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume;
     let before = volume(&s, "B");
     run(&mut s, "timeline.roll_to", json!({"position": 1}));
     let added = run(
@@ -5955,8 +5956,8 @@ fn a_body_named_with_the_history_rolled_back_skips_the_names_of_later_bodies() {
     drop(state);
     assert!((volume(&s, "B") - before).abs() < 1e-6, "RoundB still rounds it");
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results.iter().filter_map(|r| r.error.clone()).collect::<Vec<_>>());
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-    let mut reopened = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
+    let mut reopened = Session::new(tanit_io::read_design(&bytes).unwrap());
     reopened.refresh();
     assert!((volume(&reopened, "B") - before).abs() < 1e-6);
 }
@@ -6011,8 +6012,8 @@ fn compute_all_evaluated_ahead_is_not_built_again_by_the_run_that_follows() {
 /// the same answer and design as the batch run here alone.
 #[test]
 fn compute_alls_in_one_batch_keep_within_one_byte_budget() {
-    use solidcraft_doc::KeptResults;
     use std::sync::Arc;
+    use tanit_doc::KeptResults;
     let volume = |s: &mut Session| run(s, "inspect.measure", json!({}))["total"]["volume_mm3"].as_f64().unwrap();
     let change = ("parameters.change".to_string(), json!({"name": "len", "expression": "70 mm"}));
     let compute_all = ("timeline.compute_all".to_string(), json!({}));

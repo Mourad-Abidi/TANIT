@@ -7,7 +7,7 @@ use std::f64::consts::PI;
 
 use crate::weld_tolerance::Level;
 use cad_values::{Loop2, Vec2};
-use solidcraft_kernel::{SmlibCheck, box_solid, cylinder, validity};
+use tanit_kernel::{SmlibCheck, box_solid, cylinder, validity};
 
 use super::*;
 use crate::weld::WeldSettings;
@@ -120,7 +120,7 @@ fn a_shaft_a_bore_and_a_bore_the_layer_closes() {
     let bored = |r: f64| {
         let block = box_solid(Vec3::new(-10.0, -10.0, 0.0), Vec3::new(10.0, 10.0, 20.0)).unwrap();
         let hole = cylinder(Vec3::new(0.0, 0.0, -1.0), Vec3::new(0.0, 0.0, 1.0), r, 22.0).unwrap();
-        solidcraft_kernel::boolean(&block, &hole, BoolOp::Cut).unwrap().unwrap()
+        tanit_kernel::boolean(&block, &hole, BoolOp::Cut).unwrap().unwrap()
     };
     let s = surfacing(&bored(5.0), &[[5.0, 0.0, 10.0]], None, &style(2.0, 1, LayerEdges::Square), &WeldSettings::default(), Level::C).unwrap();
     close(volume(&s.layers[0]), PI * (25.0 - 9.0) * 20.0, 1e-9, "bore");

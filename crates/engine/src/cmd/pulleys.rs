@@ -242,14 +242,14 @@ fn fix_all(s: &mut Session) -> Result<()> {
 /// command at a time, each would solve the whole sketch again.
 fn sketch_outline(s: &mut Session, arcs: &[Arc], z0: f64, cmd: &str) -> Result<()> {
     use cad_values::Vec2;
-    use solidcraft_sketch::CurveKind;
+    use tanit_sketch::CurveKind;
     run(s, "sketch.create", json!({"plane": "XY", "offset": format!("{z0} mm")}))?;
     super::sketch::edit(s, &json!({}), cmd, false, |sk, _| {
         // Arcs that meet share their end point (each ends exactly where the next begins, the same
         // computed values). Adding 0.0 makes -0.0 the same key as 0.0.
         let key = |p: [f64; 2]| ((p[0] + 0.0).to_bits(), (p[1] + 0.0).to_bits());
         let mut ends: std::collections::HashMap<(u64, u64), usize> = std::collections::HashMap::new();
-        let mut end = |sk: &mut solidcraft_sketch::Sketch, p: [f64; 2]| -> Result<usize> {
+        let mut end = |sk: &mut tanit_sketch::Sketch, p: [f64; 2]| -> Result<usize> {
             if let Some(i) = ends.get(&key(p)) {
                 return Ok(*i);
             }

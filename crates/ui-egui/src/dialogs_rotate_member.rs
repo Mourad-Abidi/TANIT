@@ -10,7 +10,7 @@ use crate::{
 };
 use cad_values::Vec3;
 use serde_json::{Map, Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     Sel, Session,
     doc::{
         FeatureKind, apply_point, apply_vector,

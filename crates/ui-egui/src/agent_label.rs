@@ -1,11 +1,11 @@
 //! How a command an agent runs reads to the person watching: its label from the command catalog
 //! ("Fillet"), never the id an MCP client or the control channel names it by
-//! (`mcp__solidcraft-app__execute`, `mcp.solidcraft_fillet`, `ui.prefs`).
+//! (`mcp__solidcraft-app__execute`, `mcp.tanit_fillet`, `ui.prefs`).
 //!
 //! [`name`] is the one place that turns such a name into words; the operations panel, the agent's
 //! cursor, the status line and the Assistant's tool cards all use it.
 
-use solidcraft_ui_text::Locale;
+use tanit_ui_text::Locale;
 
 /// The most commands a batch's name lists before it ends with an ellipsis.
 const BATCH_NAMES: usize = 3;
@@ -14,7 +14,7 @@ const BATCH_NAMES: usize = 3;
 const METHOD_MESSAGES: &[(&str, &str)] = &[("ui.prefs", "ui.preferences"), ("ui.screenshot", "ui.agent_tool.screenshot")];
 
 /// The name of an MCP tool or control method without its server: `mcp__solidcraft-app__batch`,
-/// `mcp.solidcraft-app.batch`, `mcp:solidcraft/batch` and `mcp.solidcraft_batch` are all `batch`.
+/// `mcp.solidcraft-app.batch`, `mcp:solidcraft/batch` and `mcp.tanit_batch` are all `batch`.
 /// A name that is no MCP name comes back as it is.
 pub fn tool_of(raw: &str) -> &str {
     let raw = raw.trim();
@@ -23,7 +23,7 @@ pub fn tool_of(raw: &str) -> &str {
     let server = rest.split_once("__").or_else(|| rest.split_once(['.', ':', '/']));
     match server {
         Some((_, tool)) if !tool.is_empty() => tool,
-        _ => rest.strip_prefix("solidcraft_").or_else(|| rest.strip_prefix("solidcraft-")).filter(|t| !t.is_empty()).unwrap_or(rest),
+        _ => rest.strip_prefix("tanit_").or_else(|| rest.strip_prefix("solidcraft-")).filter(|t| !t.is_empty()).unwrap_or(rest),
     }
 }
 
@@ -53,13 +53,13 @@ fn humanised(id: &str) -> String {
 
 /// The command a tool's name stands for: the id itself, `solid_fillet` as `solid.fillet`, or a
 /// bare `fillet` when exactly one command ends in it.
-fn command_of(id: &str) -> Option<&'static solidcraft_engine::CommandSpec> {
-    if let Some(c) = solidcraft_engine::find_command(id) {
+fn command_of(id: &str) -> Option<&'static tanit_engine::CommandSpec> {
+    if let Some(c) = tanit_engine::find_command(id) {
         return Some(c);
     }
     if !id.contains('.')
         && id.contains('_')
-        && let Some(c) = solidcraft_engine::find_command(&id.replacen('_', ".", 1))
+        && let Some(c) = tanit_engine::find_command(&id.replacen('_', ".", 1))
     {
         return Some(c);
     }
@@ -67,14 +67,14 @@ fn command_of(id: &str) -> Option<&'static solidcraft_engine::CommandSpec> {
         return None;
     }
     let dotted = format!(".{id}");
-    let mut found = solidcraft_engine::command_specs().into_iter().filter(|c| c.id.ends_with(&dotted));
+    let mut found = tanit_engine::command_specs().into_iter().filter(|c| c.id.ends_with(&dotted));
     found.next().filter(|_| found.next().is_none())
 }
 
 /// What a command, tool or control method is called for a person, in `language`.
 pub fn name_in(language: Locale, raw: &str) -> String {
     let id = tool_of(raw);
-    if let Some(c) = solidcraft_engine::agent_tools::tool_command(id).and_then(solidcraft_engine::find_command) {
+    if let Some(c) = tanit_engine::agent_tools::tool_command(id).and_then(tanit_engine::find_command) {
         return language.command(c.id, c.label).to_string();
     }
     if let Some(c) = command_of(id) {
@@ -92,7 +92,7 @@ pub fn name_in(language: Locale, raw: &str) -> String {
 
 /// [`name_in`] in the language being drawn.
 pub fn name(raw: &str) -> String {
-    name_in(solidcraft_ui_text::locale(), raw)
+    name_in(tanit_ui_text::locale(), raw)
 }
 
 /// A batch's name from its commands' names: "Batch: Fillet, Chamfer, …".
@@ -129,14 +129,14 @@ mod tests {
     use super::*;
 
     fn english() -> Locale {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         crate::i18n::install();
         Locale::for_language("en")
     }
 
     #[test]
     fn the_server_is_taken_off_a_tool_name() {
-        for raw in ["mcp__solidcraft-app__batch", "mcp.solidcraft-app.batch", "mcp:solidcraft/batch", "mcp.solidcraft_batch", "batch"] {
+        for raw in ["mcp__solidcraft-app__batch", "mcp.solidcraft-app.batch", "mcp:solidcraft/batch", "mcp.tanit_batch", "batch"] {
             assert_eq!(tool_of(raw), "batch", "{raw}");
         }
         assert_eq!(tool_of("solid.fillet"), "solid.fillet");
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn a_command_reads_as_its_label_however_it_is_named() {
-        for raw in ["solid.fillet", "mcp.solidcraft_solid_fillet", "mcp__solidcraft-app__solid.fillet", "mcp.solidcraft_fillet"] {
+        for raw in ["solid.fillet", "mcp.tanit_solid_fillet", "mcp__solidcraft-app__solid.fillet", "mcp.tanit_fillet"] {
             assert_eq!(name_in(english(), raw), "Fillet", "{raw}");
         }
     }
@@ -155,7 +155,7 @@ mod tests {
     fn a_method_without_a_command_reads_in_words() {
         assert_eq!(name_in(english(), "ui.prefs"), "Preferences");
         assert_eq!(name_in(english(), "ui.something_new"), "Something new");
-        assert_eq!(name_in(english(), "mcp.solidcraft_do_thing"), "Do thing");
+        assert_eq!(name_in(english(), "mcp.tanit_do_thing"), "Do thing");
     }
 
     #[test]
@@ -176,10 +176,10 @@ mod tests {
     /// Every tool the engine lists has a name a person can read, never its id.
     #[test]
     fn every_listed_tool_has_a_readable_name() {
-        use solidcraft_engine::agent_tools::{MESSAGE_TOOLS, TOOL_COMMANDS};
+        use tanit_engine::agent_tools::{MESSAGE_TOOLS, TOOL_COMMANDS};
         let ids = TOOL_COMMANDS.iter().map(|(t, _)| *t).chain(MESSAGE_TOOLS.iter().copied());
         for id in ids {
-            for raw in [id.to_string(), format!("mcp__solidcraft-app__{id}"), format!("mcp.solidcraft_{id}")] {
+            for raw in [id.to_string(), format!("mcp__solidcraft-app__{id}"), format!("mcp.tanit_{id}")] {
                 let shown = name_in(english(), &raw);
                 assert!(!shown.trim().is_empty(), "{raw} has no name");
                 assert!(!shown.contains("mcp") && !shown.contains("__") && !shown.contains('_'), "{raw} reads {shown:?}");
@@ -191,7 +191,7 @@ mod tests {
             assert_ne!(english().text(&message), message, "{message} is not in the catalog");
         }
         for (_, command) in TOOL_COMMANDS {
-            assert!(solidcraft_engine_app::find_command(command).is_some(), "{command} is no command");
+            assert!(tanit_engine_app::find_command(command).is_some(), "{command} is no command");
         }
         assert_eq!(name_in(english(), "mcp__solidcraft-app__undo"), "Undo");
     }

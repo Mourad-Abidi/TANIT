@@ -2,8 +2,8 @@
 use std::collections::BTreeMap;
 
 use egui::{Rect, Ui};
-use solidcraft_engine::SketchFinishEvent;
-use solidcraft_views::WindowId;
+use tanit_engine::SketchFinishEvent;
+use tanit_views::WindowId;
 
 use crate::ui_kit::toast::{self, NoticeLifetime};
 
@@ -73,7 +73,7 @@ impl State {
         let notice = self.notices.get_mut(&(document, window))?;
         let message = tr!("sketch_finish.finished", name = &notice.event.name);
         let action = tr!("sketch_finish.edit");
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let size = crate::ui_kit::measure_inline_notice(ui, &message, action, free.width());
         let free = notice_band(free, size, obstacles, t.space_8);
         let id = ui.scope_id().with(("sketch_finish", document, window, notice.event.sequence));

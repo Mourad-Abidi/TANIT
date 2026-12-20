@@ -13,8 +13,8 @@
 use cad_geom::det::DetMath;
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb2, Ring};
+use tanit_geom::prelude::*;
+use tanit_geom::{Aabb2, Ring};
 
 use crate::expr::{self, Kind, Value};
 use crate::{DocError, Document, Result};

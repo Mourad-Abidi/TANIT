@@ -1,11 +1,11 @@
-//! User scenarios in the real UI, headless (see `solidcraft_ui_egui::scenario`). Each JSON file
+//! User scenarios in the real UI, headless (see `tanit_ui_egui::scenario`). Each JSON file
 //! under `tests/scenarios/` is one workflow done with clicks, keys and drags, and one test here:
 //! `build.rs` makes a test per file, named after it. A scenario waiting for a fix starts with a
 //! `{"pending": "why"}` step (its test is ignored with that reason). Adding a scenario is adding
 //! its file.
 
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_ui_egui::scenario::Harness;
+use tanit_engine::geom::prelude::*;
+use tanit_ui_egui::scenario::Harness;
 
 #[allow(clippy::print_stderr)]
 fn run(name: &str) {
@@ -14,7 +14,7 @@ fn run(name: &str) {
     let steps: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
     let mut h = Harness::new();
     if let Err(e) = h.run(&steps) {
-        eprintln!("Published handles: {:?}", solidcraft_ui_registry::handles(""));
+        eprintln!("Published handles: {:?}", tanit_ui_registry::handles(""));
         panic!("{name}: {e}");
     }
 }
@@ -26,7 +26,7 @@ include!(concat!(env!("OUT_DIR"), "/scenario_tests.rs"));
 #[test]
 #[ignore]
 fn adhoc() {
-    let Ok(path) = solidcraft_engine::geom::env::var("SCENARIO_FILE").ok_or(()) else { return };
+    let Ok(path) = tanit_engine::geom::env::var("SCENARIO_FILE").ok_or(()) else { return };
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let steps: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
     let mut h = Harness::new();
@@ -38,7 +38,7 @@ fn adhoc() {
 #[test]
 fn horizontal_history_selects_a_feature_at_its_lower_edge() {
     use serde_json::json;
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let mut h = Harness::new();
     h.step(&json!({"call":"ui.resize","params":{"width":1280,"height":720}})).unwrap();
@@ -58,7 +58,7 @@ fn horizontal_history_selects_a_feature_at_its_lower_edge() {
 #[test]
 fn two_distance_fillet_applies_both_fields_and_flips_the_faces() {
     use serde_json::json;
-    use solidcraft_engine::doc::{Document, FeatureKind, FilletStyle};
+    use tanit_engine::doc::{Document, FeatureKind, FilletStyle};
 
     let mut h = Harness::new();
     h.app.run("solid.box", json!({"length":21, "width":13, "height":9, "body_name":"Block"})).unwrap();
@@ -97,7 +97,7 @@ fn two_distance_fillet_applies_both_fields_and_flips_the_faces() {
         })
         .expect("a saved two-distance fillet");
     assert_eq!((fillet.0.to_string(), fillet.1.to_string(), *fillet.2), ("5 mm".into(), "2 mm".into(), true));
-    let mut session = solidcraft_engine::Session::new(reopened);
+    let mut session = tanit_engine::Session::new(reopened);
     let result = session.execute("inspect.measure", &json!({})).unwrap();
     let volume = result["total"]["volume_mm3"].as_f64().unwrap();
     let expected = 21.0 * 13.0 * 9.0 - 13.0 * 10.0 * (1.0 - std::f64::consts::FRAC_PI_4);
@@ -135,7 +135,7 @@ fn angle_dimension_both_interactive_workflows() {
         ]))
         .unwrap();
         let sk = &h.app.session.model.state().sketches[0].sketch;
-        assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Angle { .. })));
+        assert!(sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Angle { .. })));
     }
 }
 
@@ -169,7 +169,7 @@ fn dragging_a_conic_after_the_tool_sets_rho_and_its_apex_stays_separately_dragga
         .iter()
         .enumerate()
         .find_map(|(i, c)| match c.kind {
-            solidcraft_engine::sketch::CurveKind::Conic { apex, rho, .. } => Some((i, apex, rho)),
+            tanit_engine::sketch::CurveKind::Conic { apex, rho, .. } => Some((i, apex, rho)),
             _ => None,
         })
         .expect("the three clicks created a conic");
@@ -186,7 +186,7 @@ fn dragging_a_conic_after_the_tool_sets_rho_and_its_apex_stays_separately_dragga
     .unwrap();
     let sk_after_rho_drag = h.app.session.model.state().sketches[0].sketch.clone();
     let rho_after = match sk_after_rho_drag.curves[ci].kind {
-        solidcraft_engine::sketch::CurveKind::Conic { rho, .. } => rho,
+        tanit_engine::sketch::CurveKind::Conic { rho, .. } => rho,
         ref k => panic!("not a conic: {k:?}"),
     };
     assert!((rho_after - 0.7).abs() < 0.02, "rho after drag {rho_after}");
@@ -203,7 +203,7 @@ fn dragging_a_conic_after_the_tool_sets_rho_and_its_apex_stays_separately_dragga
     let apex_after = sk_after_apex_drag.point(apex_idx).expect("apex point still resolves");
     assert!(apex_before.dist(apex_after) > 1.0, "apex did not move: still at {apex_after:?}");
     let rho_final = match sk_after_apex_drag.curves[ci].kind {
-        solidcraft_engine::sketch::CurveKind::Conic { rho, .. } => rho,
+        tanit_engine::sketch::CurveKind::Conic { rho, .. } => rho,
         ref k => panic!("not a conic: {k:?}"),
     };
     assert!((rho_final - 0.7).abs() < 0.02, "rho changed on an apex drag: {rho_final}");
@@ -289,7 +289,7 @@ fn narrow_toolbar_reaches_collapsed_commands() {
 fn sketch_finish_plugin(h: &Harness, fail_after: bool) -> String {
     use serde_json::json;
     let command = "sketch.finish";
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
     let template =
         include_str!("../../engine/src/plugin/fixture.wat").replace("\r\n", "\n").replace("__PACKAGE__", package).replace("__VERSION__", version);
     let calls = "      call $box\n      call $box\n";
@@ -328,7 +328,7 @@ fn approved_plugin_sketch_finish_restores_saved_camera_only_after_success() {
     for fail_after in [false, true] {
         let mut h = Harness::new();
         h.app.home.open = false;
-        h.app.preferences.sketch_exit_view = solidcraft_ui_egui::prefs::SketchExitView::Previous;
+        h.app.preferences.sketch_exit_view = tanit_ui_egui::prefs::SketchExitView::Previous;
         h.call("ui.view", json!({"view":"iso"}));
         h.settle();
         let before_sketch = h.app.cam;

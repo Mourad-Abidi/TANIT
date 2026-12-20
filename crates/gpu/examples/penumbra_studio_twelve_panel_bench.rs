@@ -1,12 +1,12 @@
 //! Native multi-panel direct light proposal qualification.
 use serde_json::json;
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_gpu::wavefront;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{Session, product_scene};
+use tanit_gpu::wavefront;
+use tanit_render::{
     ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
 };
-use std::{error::Error, fs, path::Path, time::Duration};
 
 fn capture(h: &ImageHost, out: &Path, key: &str, i: u64, s: ProductScene, r: &ImageRequest, p: JobOptions) -> Result<(), Box<dyn Error>> {
     let t = std::time::Instant::now();
@@ -23,7 +23,7 @@ fn capture(h: &ImageHost, out: &Path, key: &str, i: u64, s: ProductScene, r: &Im
     Ok(())
 }
 
-fn panels() -> Vec<solidcraft_render::job::AreaLight> {
+fn panels() -> Vec<tanit_render::job::AreaLight> {
     (0..12)
         .map(|i| {
             let p = if i == 3 {
@@ -33,7 +33,7 @@ fn panels() -> Vec<solidcraft_render::job::AreaLight> {
             } else {
                 1.8
             };
-            solidcraft_render::job::AreaLight {
+            tanit_render::job::AreaLight {
                 center: [f64::from(i % 4) * 19. - 28.5, f64::from(i / 4) * 21. - 30., 32. + f64::from(i % 3) * 3.],
                 u: [2.8, 0., 0.],
                 v: [0., -2.8, 0.],
@@ -47,7 +47,7 @@ fn options(n: u32, seed: u32) -> Result<JobOptions, serde_json::Error> {
        "lighting":{"environment":[0,0,0]}}))
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let args: Vec<_> = std::env::args_os().collect();
     if args.len() != 3 {
         return Err("usage: native-panels NEW_OUTPUT all|quick".into());

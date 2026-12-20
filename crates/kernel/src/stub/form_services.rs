@@ -1,5 +1,5 @@
 //! The stub build's Forms maths, under the names the solidcore build re-exports from its adapter
-//! (`solidcraft_kernel::form_services`). The stub has no kernel: a call that can refuse refuses
+//! (`tanit_kernel::form_services`). The stub has no kernel: a call that can refuse refuses
 //! with [`NO_KERNEL`]; one that cannot answers a value no caller takes for a real one (false,
 //! NaN), counted as unanswered. Its types are the plain data the feature builds or reads.
 // The stub answers without reading the arguments.

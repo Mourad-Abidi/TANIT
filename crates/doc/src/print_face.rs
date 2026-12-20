@@ -4,7 +4,7 @@
 //! reorders faces finds the same face again, or says it is gone.
 
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::config::ConfigFaceTarget;
 use crate::{DocError, Document, ModelBody, ModelState, Result};

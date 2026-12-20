@@ -1,9 +1,9 @@
 //! WebHID browser adapter. Permissions and reports stay local to this origin.
 use super::*;
 use js_sys::{Array, Function, Promise, Reflect};
-use solidcraft_ui_egui::pen_detection::Reply;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use tanit_ui_egui::pen_detection::Reply;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 
@@ -239,7 +239,7 @@ async fn probe(window: web_sys::Window, choices: Rc<RefCell<Vec<Candidate>>>, tx
     ctx.request_repaint();
 }
 
-pub fn install(app: &mut solidcraft_ui_egui::SolveApp, window: &web_sys::Window, ctx: &egui::Context) {
+pub fn install(app: &mut tanit_ui_egui::SolveApp, window: &web_sys::Window, ctx: &egui::Context) {
     let Ok(hid) = get(window.navigator().as_ref(), "hid") else {
         return;
     };

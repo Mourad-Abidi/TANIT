@@ -149,7 +149,7 @@ impl ModifierCombo {
             return tr!("ui.modifiers_either", first = ctrl_name_for(platform), second = alt_name_for(platform));
         }
         if self == Self::NONE {
-            return solidcraft_ui_text::tr_label("None").to_string();
+            return tanit_ui_text::tr_label("None").to_string();
         }
         self.label_for(platform)
     }

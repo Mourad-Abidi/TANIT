@@ -14,7 +14,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use solidcraft_ui_egui::space_mouse::{Axes, FULL_SCALE};
+use tanit_ui_egui::space_mouse::{Axes, FULL_SCALE};
 
 /// Where the daemon listens. `/var/run` is a link to `/run` on current systems.
 const SOCKETS: [&str; 2] = ["/var/run/spnav.sock", "/run/spnav.sock"];

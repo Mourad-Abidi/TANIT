@@ -2,12 +2,12 @@
 //! False means no hull certificate; it never means that a hull is visible.
 use super::super::{context, controls, live_cad};
 use crate::{SolveApp, viewport::Proj};
-use solidcraft_engine::geom::{Mesh, MeshIndex, Vec3Geom as _, bspline::HPoint};
-use solidcraft_kernel::api::Vec3;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     sync::{Arc, Mutex},
 };
+use tanit_engine::geom::{Mesh, MeshIndex, Vec3Geom as _, bspline::HPoint};
+use tanit_kernel::api::Vec3;
 
 /// A borrowed hull can come from an edited surface or an application curve.
 /// Read one coefficient at a time without allocating a converted control net.
@@ -658,8 +658,7 @@ impl Snapshot {
         charge(budget, 1)?;
         let (o, d) = self.proj.ray(p);
         let (near, _) = self.proj.ray(p + egui::vec2(2.0, 0.0));
-        let Some(visibility) = solidcraft_kernel::services::forms_view_queries::visibility(point, o, d, near, self.fit, self.proj.cam.fov > 0.0)
-        else {
+        let Some(visibility) = tanit_kernel::services::forms_view_queries::visibility(point, o, d, near, self.fit, self.proj.cam.fov > 0.0) else {
             return Ok(false);
         };
         if !visibility.own_surface_visible(self.own_hit(p, budget)?) {
@@ -669,7 +668,7 @@ impl Snapshot {
         for source in self.sources.iter().skip(1) {
             charge(budget, 1)?;
             if let Some((hit, _)) = source.index.raycast_bounded(&source.mesh, origin, direction, budget).map_err(str::to_owned)?
-                && solidcraft_kernel::services::forms_view_queries::occludes(origin, depth, hit)
+                && tanit_kernel::services::forms_view_queries::occludes(origin, depth, hit)
             {
                 return Ok(false);
             }
@@ -1872,9 +1871,9 @@ fn covered(bounds: Bounds, polygons: &[Polygon], budget: &mut usize) -> Result<b
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_engine::geom::MeshGeom as _;
+    use tanit_engine::geom::MeshGeom as _;
     fn projection(perspective: bool) -> Proj {
-        let cam = solidcraft_viewport::Camera {
+        let cam = tanit_viewport::Camera {
             target: Vec3::ZERO,
             yaw: 0.0,
             pitch: 0.0,

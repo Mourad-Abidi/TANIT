@@ -15,7 +15,7 @@ use crate::ui_kit;
 /// The question waiting for its answer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinkFoldersPrompt {
-    /// The design it is about ([`solidcraft_engine::Session::uid`]).
+    /// The design it is about ([`tanit_engine::Session::uid`]).
     pub session: u64,
     /// The folders, as they are shown and remembered, each once.
     pub folders: Vec<String>,
@@ -93,7 +93,7 @@ pub fn answer(app: &mut SolveApp, answer: Answer) {
 /// drag it as tall as the window allows: the title and the Load and Not now buttons stay on
 /// screen however many folders there are.
 fn list_heights(ctx: &egui::Context, folders: usize) -> (f32, f32, f32) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let line = t.font_small + t.space_6;
     let chrome = t.form_close_size + t.form_footer_height + t.space_24 * 4.0 + t.font_subtitle * 2.0;
     let least = line * 2.0;
@@ -107,10 +107,10 @@ fn list_heights(ctx: &egui::Context, folders: usize) -> (f32, f32, f32) {
 /// for its tab to come back).
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(prompt) = app.link_folders_prompt.iter().find(|p| p.session == app.session.uid) else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let detail = tr!("linked_files.other_folders_detail");
     let (height, most, least) = list_heights(ctx, prompt.folders.len());
-    let card = solidcraft_theme::Tokens::get().form_card_width;
+    let card = tanit_theme::Tokens::get().form_card_width;
     let usual = card * 1.5;
     let screen = ctx.content_rect().width();
     // What the dialog adds around the list's width, as last laid out (a dialog of the usual width
@@ -163,7 +163,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
             if response.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeNwSe);
             }
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             let ink = if response.hovered() || response.dragged() { t.form_ink } else { t.form_dim };
             let stroke = egui::Stroke::new(1.0, ink);
             let painter = ui.painter_at(grip);

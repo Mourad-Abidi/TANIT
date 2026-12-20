@@ -3,8 +3,8 @@
 
 use crate::{Document, ModelState};
 use cad_values::{Plane, Vec2};
-use solidcraft_sketch::{LinkGeom, LinkSource, Sketch, find_profiles};
 use std::collections::BTreeMap;
+use tanit_sketch::{LinkGeom, LinkSource, Sketch, find_profiles};
 
 /// A sketch as a design saves it: one text link and no curves yet (they are rebuilt on open).
 fn saved(font: &str, bold: bool) -> Sketch {
@@ -140,11 +140,11 @@ fn missing_font_static_with_curves_keeps_saved_outlines_while_expr_and_path_warn
         height: 6.0,
         angle: 0.0,
         font: None,
-        style: solidcraft_sketch::TextStyle { path: Some(path_id), ..Default::default() },
+        style: tanit_sketch::TextStyle { path: Some(path_id), ..Default::default() },
         exprs: Default::default(),
     };
     let geom = pathed.text_source_geometry(&path_src).unwrap();
-    pathed.add_link(solidcraft_sketch::LinkKind::Text, path_src, &geom).unwrap();
+    pathed.add_link(tanit_sketch::LinkKind::Text, path_src, &geom).unwrap();
     let mut total_warnings = refresh(&mut pathed);
     total_warnings.extend(crate::project::relay_path_texts(&mut pathed));
     assert_eq!(total_warnings.len(), 1, "{total_warnings:?}");
@@ -165,7 +165,7 @@ fn adopting_saved_model_restores_missing_glyph_warning_without_reevaluation_or_d
         exprs: Default::default(),
     };
     let outline = sketch.text_source_geometry(&source).unwrap();
-    sketch.add_link(solidcraft_sketch::LinkKind::Text, source, &outline).unwrap();
+    sketch.add_link(tanit_sketch::LinkKind::Text, source, &outline).unwrap();
     let sketch_id = doc.add_feature(crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch }, None).unwrap();
     doc.add_feature(
         crate::FeatureKind::Extrude {

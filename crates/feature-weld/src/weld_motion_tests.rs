@@ -11,8 +11,8 @@
 use std::f64::consts::TAU;
 
 use cad_values::Vec3;
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, BoolOp, Contour, FillOptions, affine, box_solid, transform};
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, BoolOp, Contour, FillOptions, affine, box_solid, transform};
 
 use crate::weld::WeldSettings;
 use crate::weld_edge::{EdgePlate, edge_weld_on};
@@ -241,7 +241,7 @@ fn a_groove_weld_follows_its_plates() {
 
 /// An 8 mm top plate with `hole` cut through it over a 5 mm plate, here or moved.
 fn plug_parts(hole: &Body, there: bool) -> (Body, Body) {
-    let top = solidcraft_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), hole, BoolOp::Cut).unwrap().unwrap();
+    let top = tanit_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), hole, BoolOp::Cut).unwrap().unwrap();
     let below = block([-30.0, -30.0, -5.0], [30.0, 30.0, 0.0]);
     if there { (moved_body(&top), moved_body(&below)) } else { (top, below) }
 }
@@ -309,7 +309,7 @@ fn a_fillet_weld_between_two_parts_follows_them_read_back() {
 #[test]
 fn a_fillet_weld_round_a_rod_on_a_plate_follows_them_read_back() {
     let build = |there: bool| -> Vec<Body> {
-        let rod = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, 8.0), Vec3::new(0.0, 0.0, 1.0), 10.0, 30.0).unwrap();
+        let rod = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, 8.0), Vec3::new(0.0, 0.0, 1.0), 10.0, 30.0).unwrap();
         let plate = block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]);
         let [rod, plate] =
             if there { [&rod, &plate].map(|b| Body::from_record(moved_body(b).try_record().unwrap().clone()).unwrap()) } else { [rod, plate] };
@@ -339,10 +339,9 @@ fn a_fillet_weld_round_a_rod_on_a_plate_follows_them_read_back() {
 #[test]
 fn a_fillet_weld_follows_its_part() {
     let build = |there: bool| -> Vec<Body> {
-        let tee =
-            solidcraft_kernel::boolean(&block([-30.0, -20.0, 0.0], [30.0, 20.0, 8.0]), &block([-4.0, -20.0, 8.0], [4.0, 20.0, 40.0]), BoolOp::Union)
-                .unwrap()
-                .unwrap();
+        let tee = tanit_kernel::boolean(&block([-30.0, -20.0, 0.0], [30.0, 20.0, 8.0]), &block([-4.0, -20.0, 8.0], [4.0, 20.0, 40.0]), BoolOp::Union)
+            .unwrap()
+            .unwrap();
         let tee = if there { moved_body(&tee) } else { tee };
         let weld = FilletWeld {
             part: &tee,
@@ -410,7 +409,7 @@ fn an_edge_weld_follows_its_plates_read_back() {
 fn a_stud_weld_follows_its_stud_and_plate_read_back() {
     let build = |there: bool| -> Vec<Body> {
         let plate = block([-15.0, -15.0, -4.0], [15.0, 15.0, 0.0]);
-        let stud = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0), 5.0, 14.0).unwrap();
+        let stud = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0), 5.0, 14.0).unwrap();
         let (plate, stud) = if there { (moved_read_back(&plate), moved_read_back(&stud)) } else { (plate, stud) };
         let side = stud.face_hits_by_ray(at([20.0, 0.0, 7.0], there), dir([-1.0, 0.0, 0.0], there)).unwrap()[0].face;
         let top = face_at(&plate, dir(UP, there), at([10.0, 10.0, 0.0], there));

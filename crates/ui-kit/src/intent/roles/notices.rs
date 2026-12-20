@@ -2,8 +2,8 @@
 use super::super::text::resolve;
 use crate::{Container, Surface, toast};
 use egui::{Context, Rect, Ui};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_intent::{Act, Action, Described, Emphasis, Intent, IntentSink, Lifetime, Node, NodeId, NodeKind, Phase, Severity};
+use tanit_theme::Tokens;
+use tanit_ui_intent::{Act, Action, Described, Emphasis, Intent, IntentSink, Lifetime, Node, NodeId, NodeKind, Phase, Severity};
 use std::time::Duration;
 
 pub fn source(id: &NodeId) -> &str {

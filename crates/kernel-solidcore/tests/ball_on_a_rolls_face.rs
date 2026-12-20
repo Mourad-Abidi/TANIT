@@ -18,13 +18,13 @@
 //! `<case>-ball.smb`), for `solidcore/crates/solidcore/tests/ball_operands_from_solidcraft.rs`.
 
 // The adapter's own tests and examples, written against the router's name for it.
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
 use std::f64::consts::PI;
 use std::path::Path;
 
 use solidcore_record::Vec3;
-use solidcraft_kernel::{Body, BoolOp, EdgeSpec, FaceSpec, SurfSpec, boolean, sew, sphere};
+use tanit_kernel::{Body, BoolOp, EdgeSpec, FaceSpec, SurfSpec, boolean, sew, sphere};
 
 const OUTER: f64 = 50.0;
 const INNER: f64 = 48.0;

@@ -1,10 +1,10 @@
 // Home and Fit frame what is visible now: bodies where they are placed (occurrence moves,
 // joints, motion), sketches only while they are drawn, nothing hidden or consumed.
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_derive::json;
+use tanit_geom::Aabb3;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec3;
 
 use crate::Session;
 
@@ -17,7 +17,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 
 /// What the viewport draws: visible bodies' meshes and the sketches it shows, from the scene.
 fn drawn(s: &Session) -> Aabb3 {
-    let cam = solidcraft_viewport::Camera { distance: 1e5, ..Default::default() };
+    let cam = tanit_viewport::Camera { distance: 1e5, ..Default::default() };
     let scene = crate::view::scene(s, &cam).unwrap();
     let mut b = Aabb3::EMPTY;
     for m in &scene.meshes {
@@ -68,7 +68,7 @@ fn overhang_plate_follows_body_moves_and_visibility() {
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 5, "corner": [0, 0, 20], "body_name": "Upper", "operation": "new"}));
     run(&mut s, "inspect.overhang", json!({}));
     let plate = |s: &Session| {
-        let Some(solidcraft_viewport::AnalysisMode::Overhang { plate_level, .. }) = s.analysis_mode() else { panic!("Overhang Analysis is off") };
+        let Some(tanit_viewport::AnalysisMode::Overhang { plate_level, .. }) = s.analysis_mode() else { panic!("Overhang Analysis is off") };
         plate_level.unwrap()
     };
     assert!((plate(&s) - 0.0).abs() < 1e-6);
@@ -85,8 +85,8 @@ fn overhang_plate_uses_the_curved_body_in_the_chosen_build_frame() {
     let mut s = crate::session();
     run(&mut s, "solid.sphere", json!({"radius": 5, "center": [3, 0, 4]}));
     run(&mut s, "inspect.overhang", json!({"direction": [3, 0, 4]}));
-    let view = crate::view::scene(&s, &solidcraft_viewport::Camera::default()).unwrap();
-    let solidcraft_viewport::AnalysisMode::Overhang { plate_level: Some(level), .. } = view.analysis.unwrap().mode else {
+    let view = crate::view::scene(&s, &tanit_viewport::Camera::default()).unwrap();
+    let tanit_viewport::AnalysisMode::Overhang { plate_level: Some(level), .. } = view.analysis.unwrap().mode else {
         panic!("No build plate for the sphere")
     };
     // The build direction points at the sphere's centre, five millimetres from the origin.

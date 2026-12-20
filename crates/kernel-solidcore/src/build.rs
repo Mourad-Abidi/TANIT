@@ -5,7 +5,7 @@
 use cad_geom::det::DetMath;
 use cad_geom::loop_corner::{arc_between, circles_cross, moved_corner, opening_corner};
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 pub use solidcore_ops::prism::symmetric_offset_probe_points;
 
@@ -17,7 +17,7 @@ use crate::sweep_path::RailFit;
 use crate::{KernelError, Result};
 
 pub(crate) const MAX_SEGS: usize = 20_000;
-pub use solidcraft_kernel_api::op_values::{BUILD_PARAMETER_LIMIT, SEAM_ANGLE};
+pub use tanit_kernel_api::op_values::{BUILD_PARAMETER_LIMIT, SEAM_ANGLE};
 
 pub(crate) fn build_parameter_in_range(x: f64) -> bool {
     x.is_finite() && x.abs() < BUILD_PARAMETER_LIMIT
@@ -77,7 +77,7 @@ pub(crate) fn frame_ok(plane: &Plane) -> bool {
 
 /// Extrude each region from `start` to `end` along the plane normal (offsets in mm, `end > start`).
 pub fn extrude(plane: &Plane, regions: &[Region2], start: f64, end: f64) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "extrude");
+    let _span = tanit_profile::span("kernel", "extrude");
     extrude_with(plane, regions, start, end, None)
 }
 
@@ -89,7 +89,7 @@ pub fn extrude(plane: &Plane, regions: &[Region2], start: f64, end: f64) -> Resu
 /// history lists every piece under it. For the Extrude feature; other builders (sheet metal's
 /// flat pattern, tools) keep a face per segment.
 pub fn extrude_whole_sides(plane: &Plane, regions: &[Region2], start: f64, end: f64, one_curve: &dyn Fn(&Seg2, &Seg2) -> bool) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "extrude_whole_sides");
+    let _span = tanit_profile::span("kernel", "extrude_whole_sides");
     extrude_with(plane, regions, start, end, Some(one_curve))
 }
 
@@ -179,7 +179,7 @@ fn whole_side_pieces(pieces: &NumberedRegion, one_curve: &dyn Fn(&Seg2, &Seg2) -
 }
 
 /// `t` carries on from `s` in the same straight line (solidcraft-math's, under its old path).
-pub use solidcraft_math::numbered::continues_straight;
+pub use tanit_math::numbered::continues_straight;
 
 /// Choose the per-profile axis sign whose positive rotation follows the sketch normal.
 pub fn canonical_revolve_axis(plane: &Plane, region: &Region2, axis_origin: Vec2, axis_dir: Vec2) -> Result<Vec3> {
@@ -201,7 +201,7 @@ pub fn canonical_revolve_axis(plane: &Plane, region: &Region2, axis_origin: Vec2
 /// Revolve each region about the sketch axis by `angle` radians.
 /// This legacy API preserves its historical sweep sign behavior.
 pub fn revolve(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: Vec2, angle: f64) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve");
+    let _span = tanit_profile::span("kernel", "revolve");
     revolve_regions(plane, regions, axis_origin, axis_dir, angle, RevolveProfile::AsDrawn)
 }
 
@@ -219,13 +219,13 @@ pub fn revolve_about_axis(at: Vec3, dir: Vec3, pts: &[[f64; 2]]) -> Vec<Body> {
 /// face whole (#726): SMLib's revolution makes one face of each profile segment and of each
 /// cap, so this is [`revolve`].
 pub fn revolve_whole(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: Vec2, angle: f64) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve_whole");
+    let _span = tanit_profile::span("kernel", "revolve_whole");
     revolve_regions(plane, regions, axis_origin, axis_dir, angle, RevolveProfile::AsDrawn)
 }
 
 /// Revolve with contiguous pieces of the same circle joined before turning each profile.
 pub fn revolve_joining_arcs(plane: &Plane, regions: &[Region2], axis_origin: Vec2, axis_dir: Vec2, angle: f64) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve_joining_arcs");
+    let _span = tanit_profile::span("kernel", "revolve_joining_arcs");
     revolve_regions(plane, regions, axis_origin, axis_dir, angle, RevolveProfile::JoinArcs)
 }
 
@@ -240,7 +240,7 @@ pub fn revolve_whole_sides(
     angle: f64,
     one_curve: &dyn Fn(&Seg2, &Seg2) -> bool,
 ) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve_whole_sides");
+    let _span = tanit_profile::span("kernel", "revolve_whole_sides");
     revolve_regions(plane, regions, axis_origin, axis_dir, angle, RevolveProfile::JoinFreeForm(one_curve))
 }
 
@@ -256,7 +256,7 @@ pub fn revolve_joining_arcs_and_curves(
     angle: f64,
     one_curve: &dyn Fn(&Seg2, &Seg2) -> bool,
 ) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "revolve_joining_arcs_and_curves");
+    let _span = tanit_profile::span("kernel", "revolve_joining_arcs_and_curves");
     revolve_regions(plane, regions, axis_origin, axis_dir, angle, RevolveProfile::JoinArcsAndFreeForm(one_curve))
 }
 
@@ -470,7 +470,7 @@ pub(crate) fn box_face_source(axis: u8, high: bool, lo: Vec3, hi: Vec3) -> crate
 
 /// Axis-aligned box between two corners.
 pub fn box_solid(a: Vec3, b: Vec3) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "box_solid");
+    let _span = tanit_profile::span("kernel", "box_solid");
     let (lo, hi) = (a.min(b), a.max(b));
     let s = hi - lo;
     if !(s.x > 1e-6 && s.y > 1e-6 && s.z > 1e-6 && s.is_finite() && s.len() < 1e7) {
@@ -516,7 +516,7 @@ pub fn box_solid(a: Vec3, b: Vec3) -> Result<Body> {
 /// ordered, or both spans collapsed (an apex); [`KernelError::Failed`] for a body the kernel
 /// could not finish.
 pub fn wedge(corner: Vec3, size: Vec3, top_x: [f64; 2], top_z: [f64; 2]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "wedge");
+    let _span = tanit_profile::span("kernel", "wedge");
     // A refusal is the kernel's own words, which name the routine that refused.
     let refused = |e: solidcore_ops::Error| match e {
         e @ (solidcore_ops::Error::Refused { .. } | solidcore_ops::Error::Argument) => KernelError::Invalid(e.to_string()),
@@ -531,7 +531,7 @@ pub fn wedge(corner: Vec3, size: Vec3, top_x: [f64; 2], top_z: [f64; 2]) -> Resu
 
 /// Cylinder with base centre `base`, axis direction `axis`, radius and height.
 pub fn cylinder(base: Vec3, axis: Vec3, radius: f64, height: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "cylinder");
+    let _span = tanit_profile::span("kernel", "cylinder");
     let c = cylinder_plan(base, axis, radius, height)?;
     crate::smlib_sweeps::cylinder(&c.plane, c.radius, c.lo, c.hi, &c.region)
 }
@@ -572,7 +572,7 @@ pub(crate) fn cylinder_plan(base: Vec3, axis: Vec3, radius: f64, height: f64) ->
 /// Sphere: SMLib's own (smlib_make_sphere), each face swept from the arc (segment 0) of the half
 /// disc a sphere revolves.
 pub fn sphere(center: Vec3, radius: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sphere");
+    let _span = tanit_profile::span("kernel", "sphere");
     let radius = finite(radius, "radius")?;
     if radius <= 1e-6 || !center.is_finite() || center.len() >= 1e7 {
         return Err(KernelError::Invalid("radius must be positive".into()));
@@ -582,7 +582,7 @@ pub fn sphere(center: Vec3, radius: f64) -> Result<Body> {
 
 /// Torus about the Z axis through `center`.
 pub fn torus(center: Vec3, major: f64, minor: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "torus");
+    let _span = tanit_profile::span("kernel", "torus");
     let (major, minor) = (finite(major, "major radius")?, finite(minor, "minor radius")?);
     if !center.is_finite() {
         return Err(KernelError::Invalid("torus center must be finite".into()));
@@ -1125,7 +1125,7 @@ pub fn extrude_tapered_between(
     taper: f64,
     corner: DraftCorner,
 ) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "extrude_tapered_between");
+    let _span = tanit_profile::span("kernel", "extrude_tapered_between");
     let (from, to, foot, taper) = (finite(from, "start")?, finite(to, "distance")?, finite(foot, "foot")?, finite(taper, "taper")?);
     if to - from <= 1e-6 {
         return Err(KernelError::Invalid("extrude distance is zero".into()));
@@ -1315,7 +1315,7 @@ pub fn planar_face_record(plane: &Plane, r: &Region2) -> Result<solidcore_record
 /// [`loft_with_rails_joined`] take which segments come from one drawn curve, as the app gives
 /// them: each such run is one curve for the skin (#22319, #17014).
 pub fn loft(sections: &[(Plane, Loop2)]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "loft");
+    let _span = tanit_profile::span("kernel", "loft");
     loft_with_rails(sections, &[], RailFit::Scale)
 }
 
@@ -1368,7 +1368,7 @@ fn loft_plan_by(sections: &[(Plane, Loop2)], joins: LoftJoins, pins: Pins) -> Re
     // The smlib wrapper's `MAX_CURVES` bounds the curves in all its sections (and stations): matching
     // can give each section more segments than the largest has, so past that bound the sections
     // are re-split instead, to no more than the largest has.
-    if pieces.iter().map(|(_, p)| p.len()).sum::<usize>() > solidcraft_smlib::sweeps::MAX_CURVES {
+    if pieces.iter().map(|(_, p)| p.len()).sum::<usize>() > tanit_smlib::sweeps::MAX_CURVES {
         pieces = loft_pieces_of(&loft_numbered_runs(&numbered, reversed, true, joins, pins)?);
     }
     Ok((pieces, first))
@@ -1407,7 +1407,7 @@ fn refuse_shape_unjoined(joins: LoftJoins, shape: &LoftShape) -> Result<()> {
 }
 
 fn loft_with_rails_by(sections: &[(Plane, Loop2)], joins: LoftJoins, rails: &[Vec<Vec3>], fit: RailFit, shape: &LoftShape) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "loft_with_rails");
+    let _span = tanit_profile::span("kernel", "loft_with_rails");
     refuse_shape_unjoined(joins, shape)?;
     if rails.is_empty() {
         let pins = Pins { connectors: &shape.connectors, guides: &[] };
@@ -1445,7 +1445,7 @@ fn loft_with_rails_by(sections: &[(Plane, Loop2)], joins: LoftJoins, rails: &[Ve
     let runs = joins.is_some();
     let mut pieces = loft_pieces_of(&loops);
     let mut all = crate::smlib_sweeps::rail_curves(&pieces, rails, fit, runs)?;
-    if all.iter().map(Vec::len).sum::<usize>() > solidcraft_smlib::sweeps::MAX_CURVES {
+    if all.iter().map(Vec::len).sum::<usize>() > tanit_smlib::sweeps::MAX_CURVES {
         pieces = loft_pieces_of(&loft_numbered_runs(&numbered, reversed, true, joins, pins)?);
         all = crate::smlib_sweeps::rail_curves(&pieces, rails, fit, runs)?;
     }
@@ -1494,7 +1494,7 @@ pub fn loft_regions_shaped(sections: &[(Plane, Region2)], joins: &[bool], shape:
 }
 
 fn loft_regions_by(sections: &[(Plane, Region2)], joins: LoftJoins, shape: &LoftShape) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "loft_regions");
+    let _span = tanit_profile::span("kernel", "loft_regions");
     refuse_shape_unjoined(joins, shape)?;
     if !(2..=50).contains(&sections.len()) {
         return Err(KernelError::Invalid("a loft needs 2…50 sections".into()));
@@ -1629,7 +1629,7 @@ fn smlib_loft_regions_by(
     // `loft_regions` bounded.
     if !resplit
         && (sections.iter().any(|(_, pieces)| pieces.len() > MAX_SEGS)
-            || sections.iter().map(|(_, pieces)| pieces.len()).sum::<usize>() > solidcraft_smlib::sweeps::MAX_CURVES)
+            || sections.iter().map(|(_, pieces)| pieces.len()).sum::<usize>() > tanit_smlib::sweeps::MAX_CURVES)
     {
         return smlib_loft_regions_by(outlines, planes, numbered, reversed, true, joins, (leaves, ends));
     }
@@ -1867,7 +1867,7 @@ pub(crate) fn resplit_numbered_loops(ordered: &[(Plane, NumberedLoop)]) -> Resul
 }
 
 /// A 3D path segment for sweeps: the kernel interface's one type, with its maths in `cad-geom`.
-pub use solidcraft_kernel_api::PathSpan as PathSeg;
+pub use tanit_kernel_api::PathSpan as PathSeg;
 
 /// `p` turned by `angle` about the unit axis `k` through `center` (right hand).
 pub(crate) use cad_geom::path::rotate_about;
@@ -1985,7 +1985,7 @@ pub fn sweep(plane: &Plane, region: &Region2, path: &[PathSeg]) -> Result<Body> 
 /// the path (at sharp corners the walls meet in mitres), with sweep options: a twist, an end
 /// scale, guide rails or an orientation direction place the profile at stations along the path.
 pub fn sweep_with(plane: &Plane, region: &Region2, path: &[PathSeg], ctl: &crate::SweepOptions) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sweep_with");
+    let _span = tanit_profile::span("kernel", "sweep_with");
     smlib_sweep(plane, region, path, ctl, None)
 }
 
@@ -2001,7 +2001,7 @@ pub fn sweep_whole_sides(
     ctl: &crate::SweepOptions,
     one_curve: &dyn Fn(&Seg2, &Seg2) -> bool,
 ) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sweep_whole_sides");
+    let _span = tanit_profile::span("kernel", "sweep_whole_sides");
     smlib_sweep(plane, region, path, ctl, Some(one_curve))
 }
 

@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_doc::{Mat, joints, mat_mul};
-use solidcraft_io::urdf::{LinkedExpansion, Pose, RobotOptions, UrdfJoint, UrdfOptions, UrdfPackage};
+use tanit_doc::{Mat, joints, mat_mul};
+use tanit_io::urdf::{LinkedExpansion, Pose, RobotOptions, UrdfJoint, UrdfOptions, UrdfPackage};
 
 use super::super::component_link::robot_links::RobotDesigns;
 use super::urdf_tests::{fan, hinge, joint, occ, run, temp, two_cubes};
@@ -73,7 +73,7 @@ fn expanded(s: &Session, mimic: bool) -> UrdfPackage {
         expand: Some(LinkedExpansion { loader: Arc::new(RobotDesigns { validation: s.validation() }), file: s.path.clone() }),
     };
     let options = UrdfOptions { mimic, robot, ..Default::default() };
-    solidcraft_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "t", &options).unwrap_or_else(|e| panic!("urdf: {e}"))
+    tanit_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "t", &options).unwrap_or_else(|e| panic!("urdf: {e}"))
 }
 
 fn link_names(p: &UrdfPackage) -> Vec<&str> {
@@ -219,7 +219,7 @@ fn limits_dynamics_and_overrides_of_the_linked_designs_are_written() {
 
     // Left welded, the same design has no such link and not that mass.
     let collapsed =
-        solidcraft_io::urdf(&d.top.doc, &d.top.doc.painted(&d.top.model.state()), "t", &UrdfOptions::default()).unwrap_or_else(|e| panic!("{e}"));
+        tanit_io::urdf(&d.top.doc, &d.top.doc.painted(&d.top.model.state()), "t", &UrdfOptions::default()).unwrap_or_else(|e| panic!("{e}"));
     assert!(!link_names(&collapsed).contains(&format!("{tool_c}_P0").as_str()), "{:?}", link_names(&collapsed));
     assert!(!collapsed.xml.contains(r#"<mass value="3"/>"#), "{}", collapsed.xml);
     let _ = std::fs::remove_dir_all(&d.dir);
@@ -358,8 +358,8 @@ fn a_design_that_is_gone_stays_one_welded_block_and_says_why() {
 fn a_design_outside_the_folders_an_agent_may_use_is_not_read() {
     let mut d = designs("expand-scope");
     let out = temp("expand-scope-out");
-    let scope = solidcraft_io::vfs::PathScope::new([out.clone()]);
-    let r = solidcraft_io::vfs::scoped(Some(scope), || {
+    let scope = tanit_io::vfs::PathScope::new([out.clone()]);
+    let r = tanit_io::vfs::scoped(Some(scope), || {
         d.top.execute("file.export_urdf", &json!({"path": out.join("r.urdf").to_string_lossy(), "expand_linked": true}))
     })
     .unwrap_or_else(|e| panic!("{e}"));
@@ -442,7 +442,7 @@ fn a_design_without_linked_designs_is_written_as_it_always_was() {
     run(&mut s, "file.export_mjcf", json!({"path": a.join("robot.xml")}));
     run(&mut s, "file.export_mjcf", json!({"path": b.join("robot.xml"), "expand_linked": true, "pose": "current"}));
     assert_eq!(read(a.join("robot.xml")), read(b.join("robot.xml")));
-    let direct = solidcraft_io::mjcf(&s.doc, &s.doc.painted(&s.model.state()), "robot").unwrap_or_else(|e| panic!("{e}"));
+    let direct = tanit_io::mjcf(&s.doc, &s.doc.painted(&s.model.state()), "robot").unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(String::from_utf8_lossy(&read(a.join("robot.xml"))), direct.xml);
     // And the single link of an SDF model, whatever the new options are left at.
     run(&mut s, "file.export_sdf", json!({"path": a.join("Model")}));

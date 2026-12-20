@@ -12,16 +12,16 @@
 //! `pixels_per_point`, offset by the viewport rect); `model` pixels are pixels of a
 //! `ui.render` of the same size, so an agent can render, look, and pick without a window.
 
-use solidcraft_engine::geom::prelude::*;
 use std::collections::HashMap;
+use tanit_engine::geom::prelude::*;
 
 use egui::{Pos2, Rect, pos2, vec2};
 use serde_json::{Value, json};
 
 use cad_values::Vec3;
-use solidcraft_engine::SectionPlane;
-use solidcraft_engine::doc::{apply_point, is_identity};
-use solidcraft_engine::geom::Mesh;
+use tanit_engine::SectionPlane;
+use tanit_engine::doc::{apply_point, is_identity};
+use tanit_engine::geom::Mesh;
 
 use crate::SolveApp;
 
@@ -85,14 +85,13 @@ pub fn pick_command(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
                 .ok_or("view.pick: `point_px` must be a number from 0 to 1024".to_string())? as f32,
         ),
     };
-    let clouds_on = solidcraft_engine::point_cloud_pick::clouds_requested(p)?;
+    let clouds_on = tanit_engine::point_cloud_pick::clouds_requested(p)?;
     let cloud_radius = match p.get("cloud_radius") {
-        None | Some(Value::Null) => solidcraft_engine::point_cloud_pick::DEFAULT_CLOUD_RADIUS_MM,
-        Some(v) => {
-            v.as_f64().filter(|x| x.is_finite() && (0.0..=solidcraft_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM).contains(x)).ok_or_else(|| {
-                format!("view.pick: `cloud_radius` must be a number from 0 to {}", solidcraft_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM)
-            })?
-        }
+        None | Some(Value::Null) => tanit_engine::point_cloud_pick::DEFAULT_CLOUD_RADIUS_MM,
+        Some(v) => v
+            .as_f64()
+            .filter(|x| x.is_finite() && (0.0..=tanit_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM).contains(x))
+            .ok_or_else(|| format!("view.pick: `cloud_radius` must be a number from 0 to {}", tanit_engine::point_cloud_pick::MAX_CLOUD_RADIUS_MM))?,
     };
     let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);
     let include_ghosted = p.get("include_ghosted").and_then(Value::as_bool).unwrap_or(false);
@@ -102,11 +101,11 @@ pub fn pick_command(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
     let only: Option<Vec<String>> = if p.get("bodies").is_none_or(Value::is_null) {
         None
     } else {
-        let names = solidcraft_engine::params::string_list("view.pick", p, "bodies").map_err(|e| e.to_string())?;
+        let names = tanit_engine::params::string_list("view.pick", p, "bodies").map_err(|e| e.to_string())?;
         let world = app.session.world_state().map_err(|e| e.to_string())?;
         if let Some(n) = names.iter().find(|n| world.body(n).is_none()) {
-            let refused = solidcraft_engine::cmd::no_body(n, world.bodies.iter().map(|b| b.name.as_str()));
-            return Err(solidcraft_engine::params::bad("view.pick", refused).to_string());
+            let refused = tanit_engine::cmd::no_body(n, world.bodies.iter().map(|b| b.name.as_str()));
+            return Err(tanit_engine::params::bad("view.pick", refused).to_string());
         }
         Some(names)
     };
@@ -161,7 +160,7 @@ pub fn pick_command(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
 
     // What the viewport shows now, and what a pick may not answer for.
     let st = crate::open_meshing::shown_world(app);
-    let sketch_plane = solidcraft_engine::point_cloud_pick::requested_sketch_plane(&st, p)?;
+    let sketch_plane = tanit_engine::point_cloud_pick::requested_sketch_plane(&st, p)?;
     let bounds = crate::viewport::body_bounds(app, &st);
     let active_bodies = crate::viewport::active_body_names(app);
     // A body `bodies` leaves out is passed over as one a preview stands in for: no face, cut cap,
@@ -284,7 +283,7 @@ pub fn pick_command(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
 /// The face visibly under the brush, or no answer yet while its pick index builds.
 pub(crate) fn brush_face(
     app: &SolveApp,
-    world: &std::sync::Arc<solidcraft_engine::doc::ModelState>,
+    world: &std::sync::Arc<tanit_engine::doc::ModelState>,
     proj: &crate::viewport::Proj,
     pos: Pos2,
     section: &[SectionPlane],
@@ -307,8 +306,8 @@ pub(crate) fn brush_face(
 /// exactly as the mouse picker skips them.
 fn face_candidates(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &tanit_engine::doc::ModelState,
+    bounds: &[(String, tanit_engine::geom::Aabb3)],
     input: &Input,
     active_bodies: &Option<crate::viewport::ActiveBodyNames>,
     replaced: &[String],
@@ -357,7 +356,7 @@ fn sort_enabled_first(app: &SolveApp, cands: &mut [Cand]) {
 /// normals) is solved exactly against its plane, so a box picks to the last digit; a curved
 /// face keeps the mesh hit (within the display tolerance) and takes its normal interpolated
 /// from the mesh's per-vertex surface normals.
-fn refine(m: &Mesh, ti: usize, t: f64, lo: Vec3, ld: Vec3, place: &solidcraft_engine::doc::Mat) -> Option<(Vec3, Vec3)> {
+fn refine(m: &Mesh, ti: usize, t: f64, lo: Vec3, ld: Vec3, place: &tanit_engine::doc::Mat) -> Option<(Vec3, Vec3)> {
     let [a, b, c] = *m.triangles.get(ti)?;
     let (p0, p1, p2) = (m.positions.get(a as usize)?, m.positions.get(b as usize)?, m.positions.get(c as usize)?);
     let lp = lo + ld * t;
@@ -385,7 +384,7 @@ fn refine(m: &Mesh, ti: usize, t: f64, lo: Vec3, ld: Vec3, place: &solidcraft_en
 }
 
 /// A placement is rigid, so a direction rides along it as a point difference.
-fn apply_dir(place: &solidcraft_engine::doc::Mat, at: Vec3, n: Vec3) -> Vec3 {
+fn apply_dir(place: &tanit_engine::doc::Mat, at: Vec3, n: Vec3) -> Vec3 {
     if is_identity(place) {
         return n;
     }
@@ -446,8 +445,8 @@ pub(crate) struct CapHit {
 #[allow(clippy::too_many_arguments)]
 fn section_cap(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &tanit_engine::doc::ModelState,
+    bounds: &[(String, tanit_engine::geom::Aabb3)],
     input: &Input,
     planes: &[SectionPlane],
     first_kept: Option<f64>,
@@ -491,8 +490,8 @@ pub(crate) fn section_plane_at(app: &SolveApp, pos: Pos2) -> Option<SectionPlane
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn body_cut_at(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &tanit_engine::doc::ModelState,
+    bounds: &[(String, tanit_engine::geom::Aabb3)],
     o: Vec3,
     d: Vec3,
     t_cap: f64,
@@ -553,8 +552,8 @@ pub(crate) fn body_cut_at(
 #[allow(clippy::too_many_arguments)]
 fn near_edges(
     app: &SolveApp,
-    st: &solidcraft_engine::doc::ModelState,
-    bounds: &[(String, solidcraft_engine::geom::Aabb3)],
+    st: &tanit_engine::doc::ModelState,
+    bounds: &[(String, tanit_engine::geom::Aabb3)],
     proj: &crate::viewport::Proj,
     input: &Input,
     pos: Pos2,
@@ -743,7 +742,7 @@ fn vertex_json(v: &VertexHit) -> Value {
 
 fn cloud_json(
     input: &Input,
-    h: &solidcraft_engine::point_cloud_pick::CloudPickHit,
+    h: &tanit_engine::point_cloud_pick::CloudPickHit,
     dist_px: Option<f32>,
     sketch_plane: Option<&cad_values::Plane>,
 ) -> Value {
@@ -762,7 +761,7 @@ fn cloud_json(
     } else {
         j["distance_mm"] = json!(h.ray_dist);
     }
-    solidcraft_engine::point_cloud_pick::add_sketch_projection(&mut j, h.point, sketch_plane);
+    tanit_engine::point_cloud_pick::add_sketch_projection(&mut j, h.point, sketch_plane);
     j
 }
 
@@ -779,7 +778,7 @@ fn cloud_candidates(
     cloud_radius: f64,
     section: &[SectionPlane],
     all: bool,
-) -> Vec<(solidcraft_engine::point_cloud_pick::CloudPickHit, Option<f32>)> {
+) -> Vec<(tanit_engine::point_cloud_pick::CloudPickHit, Option<f32>)> {
     if input.pixel.is_some() && point_px.is_some_and(|p| p <= 0.0) {
         return Vec::new();
     }
@@ -788,7 +787,7 @@ fn cloud_candidates(
     }
     let mut out = Vec::new();
     // Every cloud is searched to the same depth: the nearest across clouds is chosen after.
-    for raw_cloud in solidcraft_engine::view::shown_point_clouds(&app.session) {
+    for raw_cloud in tanit_engine::view::shown_point_clouds(&app.session) {
         if raw_cloud.is_empty() {
             continue;
         }
@@ -799,15 +798,13 @@ fn cloud_candidates(
             Some(pos) => {
                 let px = point_px.unwrap_or_else(|| ((cloud.point_size as f32) * 0.5 + 2.0).max(6.0));
                 let (a, b) = crate::pick_index::reach(proj, pos, px);
-                solidcraft_engine::point_cloud_pick::pick_cloud_screen(&cloud, index.as_deref(), input.o, input.d, a, b, max_depth, section, |w| {
+                tanit_engine::point_cloud_pick::pick_cloud_screen(&cloud, index.as_deref(), input.o, input.d, a, b, max_depth, section, |w| {
                     proj.to_screen(w).map(|sp| sp.distance(pos)).filter(|d| *d <= px)
                 })
                 .map(|(h, dpx)| (h, Some(dpx)))
             }
-            None => {
-                solidcraft_engine::point_cloud_pick::pick_cloud_ray(&cloud, index.as_deref(), input.o, input.d, cloud_radius, 0.0, max_depth, section)
-                    .map(|h| (h, None))
-            }
+            None => tanit_engine::point_cloud_pick::pick_cloud_ray(&cloud, index.as_deref(), input.o, input.d, cloud_radius, 0.0, max_depth, section)
+                .map(|h| (h, None)),
         };
         if let Some(h) = hit {
             out.push(h);

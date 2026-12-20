@@ -26,11 +26,11 @@ use std::sync::{Arc, Weak};
 use cad_values::{Vec2, Vec3};
 use egui::{Pos2, vec2};
 use serde_json::Value;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::frame::{Anchor, SectionView};
-use solidcraft_engine::doc::{Document, ModelState};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_theme::Tokens;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::doc::frame::{Anchor, SectionView};
+use tanit_engine::doc::{Document, ModelState};
+use tanit_engine::geom::prelude::*;
+use tanit_theme::Tokens;
 
 use super::look::{
     CARDINALS, CrossStyle, MARKER_ACTIVE, MARKER_HOT, RING_ACTIVE, RING_OPEN, RingStyle, angle_label, core, crosshair, offset_arrow, ring,
@@ -85,10 +85,10 @@ const FINE_TURN_STEP_DEG: f64 = 1.0;
 /// Sections kept laid out: the view's (with `locate`) and the dialog's (without), and a few more.
 const CACHED: usize = 4;
 /// The tooltips.
-const DOT_TIP: solidcraft_ui_text::Msg = msg!("ui.frame_hot_point_tip");
-const MARKER_TIP: solidcraft_ui_text::Msg = msg!("ui.frame_locate_tip");
+const DOT_TIP: tanit_ui_text::Msg = msg!("ui.frame_hot_point_tip");
+const MARKER_TIP: tanit_ui_text::Msg = msg!("ui.frame_locate_tip");
 const ARROW_TIPS: [&str; 2] = ["ui.frame_arrow_a_tip", "ui.frame_arrow_b_tip"];
-const ROTATE_TIP: solidcraft_ui_text::Msg = msg!("ui.frame_rotate_tip");
+const ROTATE_TIP: tanit_ui_text::Msg = msg!("ui.frame_rotate_tip");
 /// The arrows' letters, as in the dialog's Offset A and Offset B, and their handles' names.
 const ARROW_LETTERS: [&str; 2] = ["A", "B"];
 const ARROW_HANDLES: [&str; 2] = ["frame_anchor:arrow_a", "frame_anchor:arrow_b"];
@@ -184,7 +184,7 @@ fn cached<T>(app: &SolveApp, p: &Value, f: impl FnOnce(&mut Cached) -> T) -> Opt
                 c.push(hit);
             }
             None => {
-                let view = solidcraft_engine::cmd::member_section_view(s, p).map_err(|err| err.to_string());
+                let view = tanit_engine::cmd::member_section_view(s, p).map_err(|err| err.to_string());
                 if c.len() >= CACHED {
                     c.remove(0);
                 }
@@ -237,14 +237,14 @@ fn finite3(p: Vec3) -> bool {
 /// How far apart two section points are (mm), as the kernel measures it; none for a coordinate
 /// that is not finite or a distance that overflows.
 fn apart(a: Vec2, b: Vec2) -> Option<f64> {
-    solidcraft_kernel::points::point_distance([a.x, a.y, 0.0], [b.x, b.y, 0.0]).ok().map(|d| d.value)
+    tanit_kernel::points::point_distance([a.x, a.y, 0.0], [b.x, b.y, 0.0]).ok().map(|d| d.value)
 }
 
 /// How far apart two screen points are (pixels), as the kernel measures it; infinite where it
 /// refuses them, so such a point is never the nearest nor within reach.
 fn px_apart(a: Pos2, b: Pos2) -> f64 {
     let lift = |p: Pos2| [f64::from(p.x), f64::from(p.y), 0.0];
-    solidcraft_kernel::points::point_distance(lift(a), lift(b)).map_or(f64::INFINITY, |d| d.value)
+    tanit_kernel::points::point_distance(lift(a), lift(b)).map_or(f64::INFINITY, |d| d.value)
 }
 
 /// The angle (radians, in (−π, π], counter-clockwise from the section's x axis) of section
@@ -252,7 +252,7 @@ fn px_apart(a: Pos2, b: Pos2) -> f64 {
 /// None where `p` is on `at` or not finite.
 fn angle_about(at: Vec2, p: Vec2) -> Option<f64> {
     let (dx, dy) = (p.x - at.x, p.y - at.y);
-    let turn = solidcraft_kernel::planar::joint_turn([1.0, 0.0], [dx, dy]).ok()?;
+    let turn = tanit_kernel::planar::joint_turn([1.0, 0.0], [dx, dy]).ok()?;
     Some(if dy < 0.0 { -turn } else { turn })
 }
 
@@ -262,7 +262,7 @@ fn angle_about(at: Vec2, p: Vec2) -> Option<f64> {
 /// of its uses ([`on_plane`] and the edge-on test) take either sign alike. None for a line with no
 /// length.
 fn plane_normal(view: &SectionView) -> Option<Vec3> {
-    let len = solidcraft_kernel::points::point_distance([view.start.x, view.start.y, view.start.z], [view.end.x, view.end.y, view.end.z]).ok()?.value;
+    let len = tanit_kernel::points::point_distance([view.start.x, view.start.y, view.start.z], [view.end.x, view.end.y, view.end.z]).ok()?.value;
     (len.is_finite() && len > 0.0).then(|| (view.end - view.start) * (1.0 / len)).filter(|n| finite3(*n))
 }
 
@@ -355,7 +355,7 @@ fn offset_value(app: &SolveApp, text: &str) -> Option<f64> {
     if text.is_empty() {
         return Some(0.0);
     }
-    crate::length_input::eval(&app.session.doc, text, ValueKind::Length).ok().filter(|v| solidcraft_engine::doc::frame::within_profile_size(*v))
+    crate::length_input::eval(&app.session.doc, text, ValueKind::Length).ok().filter(|v| tanit_engine::doc::frame::within_profile_size(*v))
 }
 
 /// `v` rounded to a millionth, so a value at the press plus whole steps reads as typed plus the
@@ -534,7 +534,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painte
     let at_rest = on_screen(&sh, proj, Moved::NONE);
     // Seen edge-on, a pointer on the section's plane is centimetres a pixel: nothing takes a press.
     let ray = proj.ray(start).1;
-    let live = solidcraft_kernel::affine::distance_along([0.0; 3], [n.x, n.y, n.z], [ray.x, ray.y, ray.z]).abs() >= 0.05;
+    let live = tanit_kernel::affine::distance_along([0.0; 3], [n.x, n.y, n.z], [ray.x, ray.y, ray.z]).abs() >= 0.05;
     // Too small on screen, the dots, arrows and arc would sit on one another: none of them.
     let handles = live && at_rest.across >= MIN_ACROSS;
     let dots: Vec<(Dot, Pos2)> = if handles { at_rest.dots.clone() } else { Vec::new() };

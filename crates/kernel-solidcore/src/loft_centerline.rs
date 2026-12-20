@@ -13,7 +13,7 @@
 use solidcore_ops::sweep::centerline::straightened_planes;
 use solidcore_ops::sweep::controlled::Piece;
 use solidcore_record::{Loop2, Plane, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::build::PathSeg;
@@ -38,7 +38,7 @@ fn piece(seg: &PathSeg) -> Result<Piece> {
 /// of lines and arcs meeting tangent that crosses the plane of every section once, in the
 /// sections' order.
 pub fn loft_along_centerline(sections: &[(Plane, Loop2)], centerline: &[PathSeg]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "loft_along_centerline");
+    let _span = tanit_profile::span("kernel", "loft_along_centerline");
     if centerline.is_empty() || centerline.len() > 1000 {
         return Err(KernelError::Invalid("a loft's centerline needs 1…1000 curves".into()));
     }

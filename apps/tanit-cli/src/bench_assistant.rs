@@ -68,7 +68,7 @@ impl Control {
         if !addr.ip().is_loopback() || addr.port() == 0 {
             return Err("--connect requires a loopback address and a nonzero port (the app listens on 127.0.0.1)".into());
         }
-        let token = solidcraft_engine::control_auth::APP
+        let token = tanit_engine::control_auth::APP
             .client_token(addr.port(), token)
             .map(|t| t.token)
             .ok_or("no control token: pass --token, set SOLIDCRAFT_CONTROL_TOKEN, or run on the app's computer (its token file)")?;
@@ -341,7 +341,7 @@ pub(super) fn markdown(model: &str, version: &str, results: &[Value], run: u64) 
 }
 
 fn write(path: &str, text: &str) -> Result<(), String> {
-    solidcraft_engine::io::vfs::write(path, text.as_bytes()).map_err(|e| format!("{path}: {e}"))
+    tanit_engine::io::vfs::write(path, text.as_bytes()).map_err(|e| format!("{path}: {e}"))
 }
 
 struct Options<'a> {

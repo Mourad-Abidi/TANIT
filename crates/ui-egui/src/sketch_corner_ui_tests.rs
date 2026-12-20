@@ -1,5 +1,5 @@
 use super::*;
-use solidcraft_engine::sketch::CurveKind;
+use tanit_engine::sketch::CurveKind;
 
 #[test]
 fn three_point_arc_follows_its_snapped_through_point_after_dimension_change() {
@@ -84,7 +84,7 @@ fn clicked_periodic_fit_closes_at_start_and_right_click_keeps_natural() {
     assert_eq!(sk.curves.len(), 1, "{:?}", h.app.status);
     assert!(matches!(sk.curves[0].kind, CurveKind::Spline { periodic: true, .. }));
     sk.validate_periodic_splines().unwrap();
-    assert_eq!(solidcraft_engine::sketch::find_profiles(&sk).len(), 1);
+    assert_eq!(tanit_engine::sketch::find_profiles(&sk).len(), 1);
     assert!(h.app.tool.as_ref().unwrap().pts.is_empty());
     for point in [[15, 2, 0], [20, 2, 0], [20, 6, 0]] {
         h.step(&json!({"click":{"world":point}})).unwrap();
@@ -101,9 +101,7 @@ fn dialog_curves(h: &crate::scenario::Harness) -> Vec<String> {
         .dialog
         .as_ref()
         .and_then(|d| d.inputs.first())
-        .map(|i| {
-            i.items.iter().filter_map(|x| if let solidcraft_engine::Sel::SketchCurve { id, .. } = x { Some(id.clone()) } else { None }).collect()
-        })
+        .map(|i| i.items.iter().filter_map(|x| if let tanit_engine::Sel::SketchCurve { id, .. } = x { Some(id.clone()) } else { None }).collect())
         .unwrap_or_default()
 }
 
@@ -145,7 +143,7 @@ fn offset_window_distance_and_flip_offset_an_ellipse_exactly_and_undo_restores()
     assert_eq!(sk.freeform_offsets.len(), 2, "{:?}", h.app.status);
     assert!((sk.freeform_offsets[1].distance + 0.5).abs() < 1e-4, "{:?}", sk.freeform_offsets[1].distance);
     assert!(sk.freeform_offsets.iter().all(|r| r.certificate == 2));
-    assert_eq!(solidcraft_engine::sketch::find_profiles(&sk).len(), 3);
+    assert_eq!(tanit_engine::sketch::find_profiles(&sk).len(), 3);
     let last = sk.curve_index(&sk.freeform_offsets[1].output).unwrap();
     assert!(sk.exact_segs(last).unwrap()[0].point_at(0.0).dist(Vec2::new(11.5, 0.0)) < 1e-4);
     h.app.run("edit.undo", json!({})).unwrap();
@@ -193,7 +191,7 @@ fn derived_offset_context_action_releases_geometry_and_undo_restores() {
     h.app.run("sketch.ellipse", json!({"center":[0,0],"major":[10,0],"minor_radius":5})).unwrap();
     let out = h.app.run("sketch.offset", json!({"curves":["e1"],"distance":-1,"chain":false})).unwrap();
     let id = out["curves"][0].as_str().unwrap().to_string();
-    h.app.session.selection = vec![solidcraft_engine::Sel::SketchCurve { id: id.clone(), sketch: None }];
+    h.app.session.selection = vec![tanit_engine::Sel::SketchCurve { id: id.clone(), sketch: None }];
     let items = crate::context_menu::items(&h.app, &crate::context_menu::Target::Viewport);
     let item = items.iter().find(|item| item.id == "sketch.offset.break").unwrap();
     assert_eq!(item.params, Some(json!({"curve":id})));
@@ -426,7 +424,7 @@ fn fillet_window_reads_design_units_and_preserves_explicit_units_and_parameters(
             retype(&mut h, "dialog:Radius", text);
             apply(&mut h);
             assert!(h.app.dialog.is_none(), "{units}, {text}, lines {lines}: {:?}", h.app.status);
-            let check = |session: &solidcraft_engine::Session, expected: f64| {
+            let check = |session: &tanit_engine::Session, expected: f64| {
                 let state = session.world_state().unwrap();
                 let ss = state.sketch(1).unwrap();
                 let arc = ss
@@ -451,7 +449,7 @@ fn fillet_window_reads_design_units_and_preserves_explicit_units_and_parameters(
                 h.app.run("parameters.change", json!({"name":"rounding", "expression":"4 mm"})).unwrap();
                 check(&h.app.session, 4.0);
             }
-            let reopened = solidcraft_engine::Session::new(solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap());
+            let reopened = tanit_engine::Session::new(tanit_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap());
             check(&reopened, if text == "rounding" { 4.0 } else { radius });
         }
     }
@@ -754,15 +752,15 @@ fn corner_mod(chamfer: bool, ctype: usize, flip: bool) -> crate::sketch_modify_u
 fn corner_commands(
     h: &crate::scenario::Harness,
     k: &crate::sketch_modify_ui::Mod,
-    picks: &[solidcraft_engine::Sel],
+    picks: &[tanit_engine::Sel],
 ) -> Result<Vec<(String, Value)>, String> {
     let mut inputs = vec![crate::selection::SelInput::new("Corners", crate::selection::SKETCH_POINTS | crate::selection::CURVES, true)];
     inputs[0].items = picks.to_vec();
     crate::sketch_modify_ui::commands(&h.app, k, &inputs, &serde_json::Map::new())
 }
 
-fn curve_sel(id: &str) -> solidcraft_engine::Sel {
-    solidcraft_engine::Sel::SketchCurve { id: id.to_string(), sketch: None }
+fn curve_sel(id: &str) -> tanit_engine::Sel {
+    tanit_engine::Sel::SketchCurve { id: id.to_string(), sketch: None }
 }
 
 /// #27497: picking the four sides of a centre rectangle (the report's sketch) rounds all four
@@ -832,7 +830,7 @@ fn picked_lines_name_the_same_corners_as_their_points() {
         let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         (0..sk.points.len())
             .filter(|pi| corner_curves(sk, *pi, true).is_some())
-            .map(|pi| solidcraft_engine::Sel::SketchPoint { id: sk.points[pi].id.clone() })
+            .map(|pi| tanit_engine::Sel::SketchPoint { id: sk.points[pi].id.clone() })
             .collect()
     };
     assert_eq!(points.len(), 4);
@@ -874,7 +872,7 @@ fn picked_lines_round_only_where_two_of_them_meet() {
     let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
     let apart = sk.curve_index("apart").and_then(|i| sk.shape(i));
     assert!(
-        matches!(apart, Some(solidcraft_engine::sketch::Shape::Line { a, b }) if a == Vec2::new(40.0, 0.0) && b == Vec2::new(60.0, 10.0)),
+        matches!(apart, Some(tanit_engine::sketch::Shape::Line { a, b }) if a == Vec2::new(40.0, 0.0) && b == Vec2::new(60.0, 10.0)),
         "{apart:?}"
     );
 }
@@ -900,7 +898,7 @@ fn picked_lines_with_no_corner_or_an_unclear_one_are_refused() {
             assert!(refused.starts_with("select "), "guidance, not a failure: {refused}");
         }
         let mut mixed = sel(&["u", "v", "w"]);
-        mixed.push(solidcraft_engine::Sel::SketchPoint { id: "left.end".into() });
+        mixed.push(tanit_engine::Sel::SketchPoint { id: "left.end".into() });
         assert!(corner_commands(&h, &k, &mixed).is_err());
     }
 }
@@ -1019,7 +1017,7 @@ fn trim_and_extend_hovers_follow_the_cursor_and_a_changed_sketch() {
     let piece = trim_hover_piece(&h.app, sid, &line).unwrap();
     assert!(near(ends(&piece), [24.0, 30.0]), "the new line cuts: {piece:?}");
     let at = h.app.tool.as_ref().and_then(|t| t.hover.as_ref()).map(|h| h.0).unwrap();
-    let fresh = solidcraft_engine::cmd::trim_piece(&h.app.session.world_state().unwrap().sketch(sid).unwrap().sketch, &line, at);
+    let fresh = tanit_engine::cmd::trim_piece(&h.app.session.world_state().unwrap().sketch(sid).unwrap().sketch, &line, at);
     assert_eq!(Some(piece), fresh, "the kept cuts are those of the sketch as it is");
     h.step(&json!({"key":"Escape"})).unwrap();
 
@@ -1109,13 +1107,9 @@ fn centre_circle_clicked_through_a_line_end_stays_on_it() {
     let sk = h.app.session.model.state().sketch(sid).unwrap().sketch.clone();
     let circle = sk.curves.iter().position(|c| matches!(c.kind, CurveKind::Circle { .. })).unwrap();
     let end = sk.resolve_point("l1.end").unwrap();
+    assert!(sk.constraints.iter().any(|k| matches!(k.kind, tanit_engine::sketch::ConstraintKind::Midpoint { l: 0, .. })), "{:?}", sk.constraints);
     assert!(
-        sk.constraints.iter().any(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Midpoint { l: 0, .. })),
-        "{:?}",
-        sk.constraints
-    );
-    assert!(
-        sk.constraints.iter().any(|k| k.kind == solidcraft_engine::sketch::ConstraintKind::PointOnCurve { p: end, c: circle }),
+        sk.constraints.iter().any(|k| k.kind == tanit_engine::sketch::ConstraintKind::PointOnCurve { p: end, c: circle }),
         "the circle stays on the line's end: {:?}",
         sk.constraints
     );
@@ -1125,7 +1119,7 @@ fn centre_circle_clicked_through_a_line_end_stays_on_it() {
 /// that corner rather than creating a duplicate point tied by a Coincident constraint.
 #[test]
 fn centre_arc_on_an_existing_point_is_tied_by_a_coincident() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use tanit_engine::sketch::ConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.rectangle.two_point", json!({"p0":[10,10],"p1":[40,30]})).unwrap();
@@ -1168,7 +1162,7 @@ fn a_point_clicked_on_a_line_midpoint_is_held_there() {
     let sid = h.app.session.active_sketch.unwrap();
     let state = h.app.session.model.state();
     let sk = &state.sketch(sid).unwrap().sketch;
-    let held = sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Midpoint { .. }));
+    let held = sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Midpoint { .. }));
     assert!(held, "no MidPoint constraint: {:?}", sk.constraints.iter().map(|c| &c.kind).collect::<Vec<_>>());
 }
 
@@ -1176,7 +1170,7 @@ fn a_point_clicked_on_a_line_midpoint_is_held_there() {
 /// (`PointOnCurve` on each), not a free point that happens to sit at their intersection.
 #[test]
 fn a_point_clicked_on_a_line_crossing_is_held_on_both() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use tanit_engine::sketch::ConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.line", json!({"points":[[0,0],[20,20]],"ids":["a"],"infer":false})).unwrap();
@@ -1199,7 +1193,7 @@ fn a_point_clicked_on_a_line_crossing_is_held_on_both() {
 /// that corner rather than creating a duplicate point tied by a Coincident constraint.
 #[test]
 fn centre_circle_on_an_existing_point_is_tied_by_a_coincident() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use tanit_engine::sketch::ConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.rectangle.two_point", json!({"p0":[10,10],"p1":[40,30]})).unwrap();
@@ -1306,7 +1300,7 @@ fn line_arc_fillet_preview_and_apply_work_in_both_pick_orders() {
 /// they share with a 3D arc tangent to both, in one undo step.
 #[test]
 fn fillet_tool_rounds_the_corner_of_two_picked_3d_lines() {
-    use solidcraft_engine::sketch::WireConstraintKind;
+    use tanit_engine::sketch::WireConstraintKind;
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.options", json!({"sketch_3d":true})).unwrap();
@@ -1386,7 +1380,7 @@ fn a_conic_or_spline_corner_is_offered_to_fillet_only() {
 /// A sketch on XY with a horizontal line `base` (y = 0, x 0 to 60) and a vertical line `side`
 /// (x = 50, y -10 to 40), both fixed, and the drawing tool `tool` clicked at each of `clicks`.
 /// Returns the sketch as the clicks left it.
-fn rectangle_clicked_on_lines(tool: &str, clicks: &[[i32; 3]]) -> solidcraft_engine::sketch::Sketch {
+fn rectangle_clicked_on_lines(tool: &str, clicks: &[[i32; 3]]) -> tanit_engine::sketch::Sketch {
     let mut h = crate::scenario::Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     h.app.run("sketch.line", json!({"points":[[0,0],[60,0]],"ids":["base"]})).unwrap();
@@ -1407,12 +1401,12 @@ fn rectangle_clicked_on_lines(tool: &str, clicks: &[[i32; 3]]) -> solidcraft_eng
 
 /// The points of `sk` held on curve `id` by a Coincident (point on curve), where they are (as
 /// clicked: within what a pixel of the view is in the sketch).
-fn held_on(sk: &solidcraft_engine::sketch::Sketch, id: &str) -> Vec<Vec2> {
+fn held_on(sk: &tanit_engine::sketch::Sketch, id: &str) -> Vec<Vec2> {
     let curve = sk.curve_index(id).unwrap();
     sk.constraints
         .iter()
         .filter_map(|k| match k.kind {
-            solidcraft_engine::sketch::ConstraintKind::PointOnCurve { p, c } if c == curve => sk.point(p),
+            tanit_engine::sketch::ConstraintKind::PointOnCurve { p, c } if c == curve => sk.point(p),
             _ => None,
         })
         .collect()
@@ -1461,7 +1455,7 @@ fn a_rectangle_corner_clicked_on_a_line_stays_on_it_with_a_drawing_open() {
     h.app.ui.tab = "MODEL".into();
     // Setup only: drawing.create focuses the new Sheet view, and a sketch drawn in the Model view
     // takes input only while that view is focused; the drawing stays open in its Sheet view.
-    let model = h.app.docs.views.views().iter().find(|view| view.kind == solidcraft_views::ViewKind::Model).unwrap().id;
+    let model = h.app.docs.views.views().iter().find(|view| view.kind == tanit_views::ViewKind::Model).unwrap().id;
     assert!(crate::documents::view_activate(&mut h.app, model));
     h.settle();
     assert!(h.app.session.open_drawing.is_some());
@@ -1492,7 +1486,7 @@ fn a_two_point_rectangle_corner_clicked_on_a_midpoint_is_held_there() {
         .constraints
         .iter()
         .filter_map(|k| match k.kind {
-            solidcraft_engine::sketch::ConstraintKind::Midpoint { p, l } if l == base => Some(p),
+            tanit_engine::sketch::ConstraintKind::Midpoint { p, l } if l == base => Some(p),
             _ => None,
         })
         .collect();
@@ -1525,7 +1519,7 @@ fn a_two_point_rectangle_corner_clicked_on_a_projected_edge_stays_on_it() {
         .constraints
         .iter()
         .filter_map(|k| match k.kind {
-            solidcraft_engine::sketch::ConstraintKind::PointOnCurve { p, c } if sk.is_linked_curve(c) => sk.point(p),
+            tanit_engine::sketch::ConstraintKind::PointOnCurve { p, c } if sk.is_linked_curve(c) => sk.point(p),
             _ => None,
         })
         .collect();
@@ -1556,13 +1550,10 @@ fn a_two_point_rectangle_corner_clicked_on_a_body_vertex_is_joined_to_it() {
     let state = h.app.session.model.state();
     let ss = state.sketch(sid).unwrap();
     let sk = &ss.sketch;
-    let joined = sk.constraints.iter().filter(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Coincident { .. })).count();
+    let joined = sk.constraints.iter().filter(|k| matches!(k.kind, tanit_engine::sketch::ConstraintKind::Coincident { .. })).count();
     assert_eq!(joined, 1, "the corner joined to the projected vertex: {:?}", sk.constraints);
     let aligned = sk.constraints.iter().any(|k| {
-        matches!(
-            k.kind,
-            solidcraft_engine::sketch::ConstraintKind::HorizontalPoints { .. } | solidcraft_engine::sketch::ConstraintKind::VerticalPoints { .. }
-        )
+        matches!(k.kind, tanit_engine::sketch::ConstraintKind::HorizontalPoints { .. } | tanit_engine::sketch::ConstraintKind::VerticalPoints { .. })
     });
     assert!(!aligned, "no alignment was added for the vertex click: {:?}", sk.constraints);
     assert!(ss.report.ok());
@@ -1934,7 +1925,7 @@ fn a_horizontal_whose_first_point_was_undone_takes_the_next_two_points() {
     let sid = h.app.session.active_sketch.unwrap();
     let horizontals = |h: &crate::scenario::Harness| {
         let sk = h.app.session.model.state().sketch(sid).unwrap().sketch.clone();
-        sk.constraints.iter().filter(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::HorizontalPoints { .. })).count()
+        sk.constraints.iter().filter(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::HorizontalPoints { .. })).count()
     };
     h.step(&json!({"start":"sketch.constraint.horizontal"})).unwrap();
     h.step(&json!({"click":{"world":[20, 40, 0]}})).unwrap();

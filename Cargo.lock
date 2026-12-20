@@ -8606,989 +8606,6 @@ name = "solidcore-weld-values"
 version = "0.1.0"
 
 [[package]]
-name = "solidcraft-3dx-client"
-version = "1.5.0-alpha"
-
-[[package]]
-name = "solidcraft-bookmarks"
-version = "1.5.0-alpha"
-dependencies = [
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "sha2 0.10.9",
-]
-
-[[package]]
-name = "solidcraft-cadmpeg"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "cadmpeg-core",
- "cadmpeg-ir",
- "cadmpeg-registry",
- "png 0.18.1",
- "serde_json",
- "solidcore-cadir",
- "solidcraft-color",
- "solidcraft-doc",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-profile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-color"
-version = "1.5.0-alpha"
-
-[[package]]
-name = "solidcraft-control"
-version = "1.5.0-alpha"
-dependencies = [
- "getrandom 0.3.4",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "solidcraft-control-egui"
-version = "1.5.0-alpha"
-dependencies = [
- "egui",
- "image",
- "serde_json",
- "solidcraft-control",
-]
-
-[[package]]
-name = "solidcraft-derive"
-version = "1.5.0-alpha"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "solidcraft-design-preview"
-version = "1.5.0-alpha"
-dependencies = [
- "serde",
- "serde_json",
- "zip",
-]
-
-[[package]]
-name = "solidcraft-display-units"
-version = "1.5.0-alpha"
-
-[[package]]
-name = "solidcraft-doc"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "dhat",
- "getrandom 0.2.17",
- "gridcraft-core",
- "gridcraft-model",
- "log",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "solidcraft-color",
- "solidcraft-derive",
- "solidcraft-feature-cam",
- "solidcraft-feature-cell-grid",
- "solidcraft-feature-drawing",
- "solidcraft-feature-fabrication",
- "solidcraft-feature-forms",
- "solidcraft-feature-frames",
- "solidcraft-feature-holes",
- "solidcraft-feature-mesh-fit",
- "solidcraft-feature-plastic",
- "solidcraft-feature-route",
- "solidcraft-feature-shaft-spline",
- "solidcraft-feature-sheet-metal",
- "solidcraft-feature-weld",
- "solidcraft-format",
- "solidcraft-geom",
- "solidcraft-image-orientation",
- "solidcraft-kernel",
- "solidcraft-profile",
- "solidcraft-render",
- "solidcraft-sketch",
- "solidcraft-testkit",
- "solidcraft-viewport",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "solidcraft-dynamics"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "serde",
- "serde_json",
- "solidcraft-geom",
- "solidcraft-kernel-api",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-engine"
-version = "1.5.0-alpha"
-dependencies = [
- "backtrace",
- "cad-geom",
- "cad-values",
- "craft-plugin",
- "craft-plugin-wasm",
- "craft-script",
- "crc32fast",
- "flate2",
- "image",
- "log",
- "png 0.18.1",
- "quick-xml 0.41.0",
- "resvg 0.50.0",
- "rustc-demangle",
- "rustls",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "sha2 0.10.9",
- "solidcraft-bookmarks",
- "solidcraft-color",
- "solidcraft-control",
- "solidcraft-derive",
- "solidcraft-doc",
- "solidcraft-dynamics",
- "solidcraft-engine-app",
- "solidcraft-feature-cell-grid",
- "solidcraft-feature-contact",
- "solidcraft-feature-drawing",
- "solidcraft-feature-fabrication",
- "solidcraft-feature-forms",
- "solidcraft-feature-frames",
- "solidcraft-feature-holes",
- "solidcraft-feature-mesh-fit",
- "solidcraft-feature-plastic",
- "solidcraft-feature-route",
- "solidcraft-feature-shaft-spline",
- "solidcraft-feature-sheet-metal",
- "solidcraft-feature-weld",
- "solidcraft-geom",
- "solidcraft-icon-svg",
- "solidcraft-io",
- "solidcraft-kernel",
- "solidcraft-panel-layout",
- "solidcraft-profile",
- "solidcraft-render",
- "solidcraft-sketch",
- "solidcraft-testkit",
- "solidcraft-ui-text",
- "solidcraft-viewport",
- "solidcraft-views",
- "tempfile",
- "thiserror 2.0.21",
- "tiny-skia",
- "tokio",
- "tokio-util",
- "toml 1.2.3+spec-1.1.0",
- "toml_edit",
- "ureq",
- "wat",
- "web-time",
- "zip",
-]
-
-[[package]]
-name = "solidcraft-engine-app"
-version = "1.5.0-alpha"
-dependencies = [
- "solidcraft-engine",
- "solidcraft-engine-cam",
-]
-
-[[package]]
-name = "solidcraft-engine-cam"
-version = "1.5.0-alpha"
-dependencies = [
- "serde_json",
- "solidcraft-engine",
- "solidcraft-feature-cam",
- "solidcraft-kernel",
- "solidcraft-sketch",
-]
-
-[[package]]
-name = "solidcraft-exchange"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-doc",
- "solidcraft-geom",
- "solidcraft-io",
- "solidcraft-kernel",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "solidcraft-feature-cam"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-cell-grid"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-contact"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "solidcraft-kernel",
- "solidcraft-math",
-]
-
-[[package]]
-name = "solidcraft-feature-drawing"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "solidcraft-geom",
- "solidcraft-kernel-api",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-fabrication"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "solidcraft-feature-holes",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-forms"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-frames"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-holes"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-mesh-fit"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "rayon",
- "serde",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-plastic"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "solidcraft-feature-sheet-metal",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-route"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "solidcraft-math",
-]
-
-[[package]]
-name = "solidcraft-feature-shaft-spline"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-sheet-metal"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-kernel",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-feature-weld"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "serde",
- "serde_json",
- "solidcraft-feature-sheet-metal",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-format"
-version = "1.5.0-alpha"
-dependencies = [
- "crc32fast",
- "serde_json",
- "sha2 0.10.9",
- "zip",
-]
-
-[[package]]
-name = "solidcraft-geom"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-mesh",
- "cad-values",
- "serde",
- "serde_json",
- "solidcore-nurbs",
- "solidcraft-kernel-api",
- "solidcraft-kernel-services",
- "solidcraft-math",
- "thiserror 2.0.21",
- "unicode-general-category",
-]
-
-[[package]]
-name = "solidcraft-gpu"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "image",
- "log",
- "naga",
- "pollster 0.4.0",
- "rayon",
- "robust",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "solidcraft-color",
- "solidcraft-engine",
- "solidcraft-engine-app",
- "solidcraft-geom",
- "solidcraft-io",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "solidcraft-render",
- "solidcraft-viewport",
- "solidcraft-viewport-gpu",
- "thiserror 2.0.21",
- "wgpu",
-]
-
-[[package]]
-name = "solidcraft-icon-svg"
-version = "1.5.0-alpha"
-dependencies = [
- "tiny-skia",
-]
-
-[[package]]
-name = "solidcraft-image-orientation"
-version = "1.5.0-alpha"
-dependencies = [
- "image",
- "png 0.18.1",
-]
-
-[[package]]
-name = "solidcraft-io"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "cavalier_contours",
- "chardetng",
- "ciborium",
- "coset",
- "ed25519-dalek",
- "encoding_rs",
- "flate2",
- "gerber_parser",
- "gethostname",
- "gltf",
- "log",
- "pdf-writer",
- "pgp",
- "png 0.18.1",
- "quick-xml 0.41.0",
- "rand 0.8.8",
- "rustix 1.1.6",
- "ruzstd",
- "same-file",
- "serde",
- "serde_bytes",
- "serde_json",
- "sha2 0.10.9",
- "solidcraft-cadmpeg",
- "solidcraft-color",
- "solidcraft-doc",
- "solidcraft-feature-forms",
- "solidcraft-feature-holes",
- "solidcraft-feature-weld",
- "solidcraft-format",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-profile",
- "solidcraft-sketch",
- "solidcraft-testkit",
- "sysinfo",
- "tempfile",
- "thiserror 2.0.21",
- "tiny-skia",
- "trash",
- "unicode-normalization",
- "unicode-properties",
- "zip",
-]
-
-[[package]]
-name = "solidcraft-kernel"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "log",
- "serde",
- "serde_json",
- "solidcore-nurbs",
- "solidcraft-kernel-api",
- "solidcraft-kernel-probe",
- "solidcraft-kernel-solidcore",
-]
-
-[[package]]
-name = "solidcraft-kernel-api"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-mesh",
- "cad-refusals",
- "cad-values",
- "serde",
- "serde_json",
- "solidcore-failure",
- "solidcore-nurbs",
- "solidcore-record",
- "solidcore-weld-values",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-kernel-probe"
-version = "1.5.0-alpha"
-dependencies = [
- "solidcraft-kernel-api",
-]
-
-[[package]]
-name = "solidcraft-kernel-services"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-mesh",
- "cad-values",
- "solidcore-ops",
- "solidcore-record",
- "solidcore-tess",
- "solidcraft-kernel-api",
- "solidcraft-math",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-kernel-solidcore"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "dhat",
- "flate2",
- "log",
- "occt-capi",
- "proptest",
- "rayon",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "solidcore-nurbs",
- "solidcore-ops",
- "solidcore-par",
- "solidcore-record",
- "solidcore-step",
- "solidcore-tess",
- "solidcraft-feature-forms",
- "solidcraft-geom",
- "solidcraft-kernel-api",
- "solidcraft-kernel-probe",
- "solidcraft-kernel-services",
- "solidcraft-math",
- "solidcraft-profile",
- "solidcraft-smlib",
- "spade",
- "sysinfo",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "solidcraft-look"
-version = "1.5.0-alpha"
-dependencies = [
- "egui",
- "log",
- "solidcraft-color",
- "solidcraft-theme",
- "solidcraft-ui-kit",
- "tiny-skia",
- "toml 1.2.3+spec-1.1.0",
-]
-
-[[package]]
-name = "solidcraft-math"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "either",
- "memchr",
- "num-traits",
- "serde",
- "smallvec",
- "syn 2.0.119",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "solidcraft-mcp"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "image",
- "serde_json",
- "solidcraft-control",
- "solidcraft-engine",
- "solidcraft-engine-app",
- "solidcraft-gpu",
- "solidcraft-mcp-server",
- "solidcraft-viewport",
- "solidcraft-viewport-gpu",
- "tempfile",
- "wat",
-]
-
-[[package]]
-name = "solidcraft-mcp-server"
-version = "1.5.0-alpha"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "solidcraft-panel-layout"
-version = "1.5.0-alpha"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-profile"
-version = "1.5.0-alpha"
-dependencies = [
- "serde_json",
- "web-time",
-]
-
-[[package]]
-name = "solidcraft-render"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-values",
- "flate2",
- "image",
- "moxcms",
- "png 0.18.1",
- "rayon",
- "robust",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "solidcraft-color",
- "solidcraft-geom",
- "solidcraft-image-orientation",
- "solidcraft-kernel-api",
- "solidcraft-viewport",
- "sysinfo",
- "web-time",
- "weezl",
-]
-
-[[package]]
-name = "solidcraft-sketch"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-values",
- "harfrust 0.12.0",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "solidcraft-geom",
- "solidcraft-kernel",
- "solidcraft-testkit",
- "thiserror 2.0.21",
- "ttf-parser",
- "unicode-bidi",
- "winreg",
-]
-
-[[package]]
-name = "solidcraft-smlib"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "flate2",
- "log",
- "serde_json",
- "solidcore",
- "solidcore-ops",
- "solidcore-record",
- "solidcraft-geom",
- "solidcraft-kernel-services",
- "solidcraft-profile",
-]
-
-[[package]]
-name = "solidcraft-space-mouse"
-version = "1.5.0-alpha"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "solidcraft-testkit"
-version = "1.5.0-alpha"
-dependencies = [
- "rustix 1.1.6",
-]
-
-[[package]]
-name = "solidcraft-theme"
-version = "1.5.0-alpha"
-dependencies = [
- "egui",
- "serde",
- "serde_json",
- "solidcraft-color",
-]
-
-[[package]]
-name = "solidcraft-ui-egui"
-version = "1.5.0-alpha"
-dependencies = [
- "arboard",
- "cad-values",
- "craft-plugin",
- "craft-plugin-wasm",
- "dhat",
- "ed25519-dalek",
- "eframe",
- "egui",
- "egui-wgpu",
- "flate2",
- "fontdb",
- "getrandom 0.2.17",
- "gridcraft-calc",
- "gridcraft-core",
- "gridcraft-formula",
- "gridcraft-functions",
- "gridcraft-model",
- "image",
- "log",
- "minisign-verify",
- "nix 0.31.3",
- "pollster 0.4.0",
- "proc-macro2",
- "quote",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "solidcraft-bookmarks",
- "solidcraft-color",
- "solidcraft-control",
- "solidcraft-control-egui",
- "solidcraft-engine",
- "solidcraft-engine-app",
- "solidcraft-feature-cell-grid",
- "solidcraft-feature-drawing",
- "solidcraft-feature-forms",
- "solidcraft-feature-frames",
- "solidcraft-feature-weld",
- "solidcraft-gpu",
- "solidcraft-io",
- "solidcraft-kernel",
- "solidcraft-kernel-api",
- "solidcraft-look",
- "solidcraft-panel-layout",
- "solidcraft-space-mouse",
- "solidcraft-theme",
- "solidcraft-ui-intent",
- "solidcraft-ui-kit",
- "solidcraft-ui-registry",
- "solidcraft-ui-text",
- "solidcraft-ui-text-macros",
- "solidcraft-viewport",
- "solidcraft-viewport-egui",
- "solidcraft-viewport-gpu",
- "solidcraft-views",
- "solidcraft-window-gpu",
- "syn 2.0.119",
- "sysinfo",
- "tiny-skia",
- "ttf-parser",
- "wat",
- "web-time",
- "winreg",
- "zip",
-]
-
-[[package]]
-name = "solidcraft-ui-intent"
-version = "1.5.0-alpha"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "solidcraft-ui-kit"
-version = "1.5.0-alpha"
-dependencies = [
- "arboard",
- "egui",
- "egui-wgpu",
- "image",
- "log",
- "muda",
- "resvg 0.50.0",
- "serde",
- "serde_json",
- "solidcraft-color",
- "solidcraft-icon-svg",
- "solidcraft-panel-layout",
- "solidcraft-space-mouse",
- "solidcraft-theme",
- "solidcraft-ui-intent",
- "solidcraft-ui-registry",
- "solidcraft-ui-text",
- "solidcraft-viewport-egui",
- "solidcraft-viewport-gpu",
- "solidcraft-window-gpu",
- "syn 2.0.119",
- "tiny-skia",
- "web-time",
-]
-
-[[package]]
-name = "solidcraft-ui-registry"
-version = "1.5.0-alpha"
-dependencies = [
- "egui",
-]
-
-[[package]]
-name = "solidcraft-ui-text"
-version = "1.5.0-alpha"
-dependencies = [
- "flate2",
- "log",
- "serde_json",
- "sys-locale",
- "unicode-bidi",
-]
-
-[[package]]
-name = "solidcraft-ui-text-macros"
-version = "1.5.0-alpha"
-dependencies = [
- "proc-macro2",
- "quote",
- "serde_json",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "solidcraft-viewport"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-geom",
- "cad-mesh",
- "cad-values",
- "image",
- "serde",
- "serde_json",
- "solidcraft-color",
-]
-
-[[package]]
-name = "solidcraft-viewport-egui"
-version = "1.5.0-alpha"
-dependencies = [
- "egui",
- "egui-wgpu",
- "log",
- "solidcraft-viewport-gpu",
- "wgpu",
-]
-
-[[package]]
-name = "solidcraft-viewport-gpu"
-version = "1.5.0-alpha"
-dependencies = [
- "cad-mesh",
- "cad-values",
- "log",
- "naga",
- "pollster 0.4.0",
- "serde",
- "serde_json",
- "solidcraft-color",
- "solidcraft-viewport",
- "thiserror 2.0.21",
- "wgpu",
-]
-
-[[package]]
-name = "solidcraft-views"
-version = "1.5.0-alpha"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
- "solidcraft-viewport",
-]
-
-[[package]]
-name = "solidcraft-window-gpu"
-version = "1.5.0-alpha"
-dependencies = [
- "egui",
- "egui-wgpu",
- "egui-winit",
- "log",
- "pollster 0.4.0",
- "thiserror 2.0.21",
- "web-time",
- "wgpu",
- "winit",
-]
-
-[[package]]
 name = "spade"
 version = "2.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9801,29 +8818,62 @@ dependencies = [
  "serde_json",
  "signal-hook",
  "smed-client",
- "solidcraft-3dx-client",
- "solidcraft-bookmarks",
- "solidcraft-control",
- "solidcraft-engine",
- "solidcraft-engine-app",
- "solidcraft-gpu",
- "solidcraft-look",
- "solidcraft-mcp",
- "solidcraft-space-mouse",
- "solidcraft-theme",
- "solidcraft-ui-egui",
- "solidcraft-ui-kit",
- "solidcraft-ui-text",
- "solidcraft-viewport",
- "solidcraft-viewport-gpu",
- "solidcraft-window-gpu",
+ "tanit-3dx-client",
+ "tanit-bookmarks",
  "tanit-cli",
+ "tanit-control",
+ "tanit-engine",
+ "tanit-engine-app",
+ "tanit-gpu",
+ "tanit-look",
+ "tanit-mcp",
+ "tanit-space-mouse",
+ "tanit-theme",
+ "tanit-ui-egui",
+ "tanit-ui-kit",
+ "tanit-ui-text",
+ "tanit-viewport",
+ "tanit-viewport-gpu",
+ "tanit-window-gpu",
  "ureq",
  "windows-sys 0.61.2",
  "winit",
  "winreg",
  "x11rb",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "tanit-3dx-client"
+version = "1.5.0-alpha"
+
+[[package]]
+name = "tanit-bookmarks"
+version = "1.5.0-alpha"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "tanit-cadmpeg"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "cadmpeg-core",
+ "cadmpeg-ir",
+ "cadmpeg-registry",
+ "png 0.18.1",
+ "serde_json",
+ "solidcore-cadir",
+ "tanit-color",
+ "tanit-doc",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-profile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -9837,16 +8887,679 @@ dependencies = [
  "serde",
  "serde_json",
  "signal-hook",
- "solidcraft-engine",
- "solidcraft-engine-app",
- "solidcraft-exchange",
- "solidcraft-gpu",
- "solidcraft-kernel",
- "solidcraft-kernel-probe",
- "solidcraft-mcp",
- "solidcraft-viewport",
- "solidcraft-viewport-gpu",
+ "tanit-engine",
+ "tanit-engine-app",
+ "tanit-exchange",
+ "tanit-gpu",
+ "tanit-kernel",
+ "tanit-kernel-probe",
+ "tanit-mcp",
+ "tanit-viewport",
+ "tanit-viewport-gpu",
  "wat",
+]
+
+[[package]]
+name = "tanit-color"
+version = "1.5.0-alpha"
+
+[[package]]
+name = "tanit-control"
+version = "1.5.0-alpha"
+dependencies = [
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "tanit-control-egui"
+version = "1.5.0-alpha"
+dependencies = [
+ "egui",
+ "image",
+ "serde_json",
+ "tanit-control",
+]
+
+[[package]]
+name = "tanit-derive"
+version = "1.5.0-alpha"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "tanit-design-preview"
+version = "1.5.0-alpha"
+dependencies = [
+ "serde",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
+name = "tanit-display-units"
+version = "1.5.0-alpha"
+
+[[package]]
+name = "tanit-doc"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "dhat",
+ "getrandom 0.2.17",
+ "gridcraft-core",
+ "gridcraft-model",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tanit-color",
+ "tanit-derive",
+ "tanit-feature-cam",
+ "tanit-feature-cell-grid",
+ "tanit-feature-drawing",
+ "tanit-feature-fabrication",
+ "tanit-feature-forms",
+ "tanit-feature-frames",
+ "tanit-feature-holes",
+ "tanit-feature-mesh-fit",
+ "tanit-feature-plastic",
+ "tanit-feature-route",
+ "tanit-feature-shaft-spline",
+ "tanit-feature-sheet-metal",
+ "tanit-feature-weld",
+ "tanit-format",
+ "tanit-geom",
+ "tanit-image-orientation",
+ "tanit-kernel",
+ "tanit-profile",
+ "tanit-render",
+ "tanit-sketch",
+ "tanit-testkit",
+ "tanit-viewport",
+ "thiserror 2.0.21",
+ "web-time",
+]
+
+[[package]]
+name = "tanit-dynamics"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "serde",
+ "serde_json",
+ "tanit-geom",
+ "tanit-kernel-api",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-engine"
+version = "1.5.0-alpha"
+dependencies = [
+ "backtrace",
+ "cad-geom",
+ "cad-values",
+ "craft-plugin",
+ "craft-plugin-wasm",
+ "craft-script",
+ "crc32fast",
+ "flate2",
+ "image",
+ "log",
+ "png 0.18.1",
+ "quick-xml 0.41.0",
+ "resvg 0.50.0",
+ "rustc-demangle",
+ "rustls",
+ "schemars",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "sha2 0.10.9",
+ "tanit-bookmarks",
+ "tanit-color",
+ "tanit-control",
+ "tanit-derive",
+ "tanit-doc",
+ "tanit-dynamics",
+ "tanit-engine-app",
+ "tanit-feature-cell-grid",
+ "tanit-feature-contact",
+ "tanit-feature-drawing",
+ "tanit-feature-fabrication",
+ "tanit-feature-forms",
+ "tanit-feature-frames",
+ "tanit-feature-holes",
+ "tanit-feature-mesh-fit",
+ "tanit-feature-plastic",
+ "tanit-feature-route",
+ "tanit-feature-shaft-spline",
+ "tanit-feature-sheet-metal",
+ "tanit-feature-weld",
+ "tanit-geom",
+ "tanit-icon-svg",
+ "tanit-io",
+ "tanit-kernel",
+ "tanit-panel-layout",
+ "tanit-profile",
+ "tanit-render",
+ "tanit-sketch",
+ "tanit-testkit",
+ "tanit-ui-text",
+ "tanit-viewport",
+ "tanit-views",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tiny-skia",
+ "tokio",
+ "tokio-util",
+ "toml 1.2.3+spec-1.1.0",
+ "toml_edit",
+ "ureq",
+ "wat",
+ "web-time",
+ "zip",
+]
+
+[[package]]
+name = "tanit-engine-app"
+version = "1.5.0-alpha"
+dependencies = [
+ "tanit-engine",
+ "tanit-engine-cam",
+]
+
+[[package]]
+name = "tanit-engine-cam"
+version = "1.5.0-alpha"
+dependencies = [
+ "serde_json",
+ "tanit-engine",
+ "tanit-feature-cam",
+ "tanit-kernel",
+ "tanit-sketch",
+]
+
+[[package]]
+name = "tanit-exchange"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-doc",
+ "tanit-geom",
+ "tanit-io",
+ "tanit-kernel",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "tanit-feature-cam"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-cell-grid"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-contact"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "tanit-kernel",
+ "tanit-math",
+]
+
+[[package]]
+name = "tanit-feature-drawing"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "tanit-geom",
+ "tanit-kernel-api",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-fabrication"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "tanit-feature-holes",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-forms"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-frames"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-holes"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-mesh-fit"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "rayon",
+ "serde",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-plastic"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "tanit-feature-sheet-metal",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-route"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "tanit-math",
+]
+
+[[package]]
+name = "tanit-feature-shaft-spline"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-sheet-metal"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-kernel",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-feature-weld"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "tanit-feature-sheet-metal",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-format"
+version = "1.5.0-alpha"
+dependencies = [
+ "crc32fast",
+ "serde_json",
+ "sha2 0.10.9",
+ "zip",
+]
+
+[[package]]
+name = "tanit-geom"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-mesh",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "solidcore-nurbs",
+ "tanit-kernel-api",
+ "tanit-kernel-services",
+ "tanit-math",
+ "thiserror 2.0.21",
+ "unicode-general-category",
+]
+
+[[package]]
+name = "tanit-gpu"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "image",
+ "log",
+ "naga",
+ "pollster 0.4.0",
+ "rayon",
+ "robust",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tanit-color",
+ "tanit-engine",
+ "tanit-engine-app",
+ "tanit-geom",
+ "tanit-io",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "tanit-render",
+ "tanit-viewport",
+ "tanit-viewport-gpu",
+ "thiserror 2.0.21",
+ "wgpu",
+]
+
+[[package]]
+name = "tanit-icon-svg"
+version = "1.5.0-alpha"
+dependencies = [
+ "tiny-skia",
+]
+
+[[package]]
+name = "tanit-image-orientation"
+version = "1.5.0-alpha"
+dependencies = [
+ "image",
+ "png 0.18.1",
+]
+
+[[package]]
+name = "tanit-io"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "cavalier_contours",
+ "chardetng",
+ "ciborium",
+ "coset",
+ "ed25519-dalek",
+ "encoding_rs",
+ "flate2",
+ "gerber_parser",
+ "gethostname",
+ "gltf",
+ "log",
+ "pdf-writer",
+ "pgp",
+ "png 0.18.1",
+ "quick-xml 0.41.0",
+ "rand 0.8.8",
+ "rustix 1.1.6",
+ "ruzstd",
+ "same-file",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "sha2 0.10.9",
+ "sysinfo",
+ "tanit-cadmpeg",
+ "tanit-color",
+ "tanit-doc",
+ "tanit-feature-forms",
+ "tanit-feature-holes",
+ "tanit-feature-weld",
+ "tanit-format",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-profile",
+ "tanit-sketch",
+ "tanit-testkit",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tiny-skia",
+ "trash",
+ "unicode-normalization",
+ "unicode-properties",
+ "zip",
+]
+
+[[package]]
+name = "tanit-kernel"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "log",
+ "serde",
+ "serde_json",
+ "solidcore-nurbs",
+ "tanit-kernel-api",
+ "tanit-kernel-probe",
+ "tanit-kernel-solidcore",
+]
+
+[[package]]
+name = "tanit-kernel-api"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-mesh",
+ "cad-refusals",
+ "cad-values",
+ "serde",
+ "serde_json",
+ "solidcore-failure",
+ "solidcore-nurbs",
+ "solidcore-record",
+ "solidcore-weld-values",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-kernel-probe"
+version = "1.5.0-alpha"
+dependencies = [
+ "tanit-kernel-api",
+]
+
+[[package]]
+name = "tanit-kernel-services"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-mesh",
+ "cad-values",
+ "solidcore-ops",
+ "solidcore-record",
+ "solidcore-tess",
+ "tanit-kernel-api",
+ "tanit-math",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-kernel-solidcore"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "dhat",
+ "flate2",
+ "log",
+ "occt-capi",
+ "proptest",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "solidcore-nurbs",
+ "solidcore-ops",
+ "solidcore-par",
+ "solidcore-record",
+ "solidcore-step",
+ "solidcore-tess",
+ "spade",
+ "sysinfo",
+ "tanit-feature-forms",
+ "tanit-geom",
+ "tanit-kernel-api",
+ "tanit-kernel-probe",
+ "tanit-kernel-services",
+ "tanit-math",
+ "tanit-profile",
+ "tanit-smlib",
+ "thiserror 2.0.21",
+ "web-time",
+]
+
+[[package]]
+name = "tanit-look"
+version = "1.5.0-alpha"
+dependencies = [
+ "egui",
+ "log",
+ "tanit-color",
+ "tanit-theme",
+ "tanit-ui-kit",
+ "tiny-skia",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "tanit-math"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "either",
+ "memchr",
+ "num-traits",
+ "serde",
+ "smallvec",
+ "syn 2.0.119",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "tanit-mcp"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "image",
+ "serde_json",
+ "tanit-control",
+ "tanit-engine",
+ "tanit-engine-app",
+ "tanit-gpu",
+ "tanit-mcp-server",
+ "tanit-viewport",
+ "tanit-viewport-gpu",
+ "tempfile",
+ "wat",
+]
+
+[[package]]
+name = "tanit-mcp-server"
+version = "1.5.0-alpha"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "tanit-panel-layout"
+version = "1.5.0-alpha"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-profile"
+version = "1.5.0-alpha"
+dependencies = [
+ "serde_json",
+ "web-time",
 ]
 
 [[package]]
@@ -9863,7 +9576,279 @@ dependencies = [
  "objc2-quartz-core 0.3.2",
  "objc2-quick-look-thumbnailing",
  "objc2-quick-look-ui",
- "solidcraft-design-preview",
+ "tanit-design-preview",
+]
+
+[[package]]
+name = "tanit-render"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-values",
+ "flate2",
+ "image",
+ "moxcms",
+ "png 0.18.1",
+ "rayon",
+ "robust",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sysinfo",
+ "tanit-color",
+ "tanit-geom",
+ "tanit-image-orientation",
+ "tanit-kernel-api",
+ "tanit-viewport",
+ "web-time",
+ "weezl",
+]
+
+[[package]]
+name = "tanit-sketch"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-values",
+ "harfrust 0.12.0",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tanit-geom",
+ "tanit-kernel",
+ "tanit-testkit",
+ "thiserror 2.0.21",
+ "ttf-parser",
+ "unicode-bidi",
+ "winreg",
+]
+
+[[package]]
+name = "tanit-smlib"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "flate2",
+ "log",
+ "serde_json",
+ "solidcore",
+ "solidcore-ops",
+ "solidcore-record",
+ "tanit-geom",
+ "tanit-kernel-services",
+ "tanit-profile",
+]
+
+[[package]]
+name = "tanit-space-mouse"
+version = "1.5.0-alpha"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "tanit-testkit"
+version = "1.5.0-alpha"
+dependencies = [
+ "rustix 1.1.6",
+]
+
+[[package]]
+name = "tanit-theme"
+version = "1.5.0-alpha"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "tanit-color",
+]
+
+[[package]]
+name = "tanit-ui-egui"
+version = "1.5.0-alpha"
+dependencies = [
+ "arboard",
+ "cad-values",
+ "craft-plugin",
+ "craft-plugin-wasm",
+ "dhat",
+ "ed25519-dalek",
+ "eframe",
+ "egui",
+ "egui-wgpu",
+ "flate2",
+ "fontdb",
+ "getrandom 0.2.17",
+ "gridcraft-calc",
+ "gridcraft-core",
+ "gridcraft-formula",
+ "gridcraft-functions",
+ "gridcraft-model",
+ "image",
+ "log",
+ "minisign-verify",
+ "nix 0.31.3",
+ "pollster 0.4.0",
+ "proc-macro2",
+ "quote",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "syn 2.0.119",
+ "sysinfo",
+ "tanit-bookmarks",
+ "tanit-color",
+ "tanit-control",
+ "tanit-control-egui",
+ "tanit-engine",
+ "tanit-engine-app",
+ "tanit-feature-cell-grid",
+ "tanit-feature-drawing",
+ "tanit-feature-forms",
+ "tanit-feature-frames",
+ "tanit-feature-weld",
+ "tanit-gpu",
+ "tanit-io",
+ "tanit-kernel",
+ "tanit-kernel-api",
+ "tanit-look",
+ "tanit-panel-layout",
+ "tanit-space-mouse",
+ "tanit-theme",
+ "tanit-ui-intent",
+ "tanit-ui-kit",
+ "tanit-ui-registry",
+ "tanit-ui-text",
+ "tanit-ui-text-macros",
+ "tanit-viewport",
+ "tanit-viewport-egui",
+ "tanit-viewport-gpu",
+ "tanit-views",
+ "tanit-window-gpu",
+ "tiny-skia",
+ "ttf-parser",
+ "wat",
+ "web-time",
+ "winreg",
+ "zip",
+]
+
+[[package]]
+name = "tanit-ui-intent"
+version = "1.5.0-alpha"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tanit-ui-kit"
+version = "1.5.0-alpha"
+dependencies = [
+ "arboard",
+ "egui",
+ "egui-wgpu",
+ "image",
+ "log",
+ "muda",
+ "resvg 0.50.0",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "tanit-color",
+ "tanit-icon-svg",
+ "tanit-panel-layout",
+ "tanit-space-mouse",
+ "tanit-theme",
+ "tanit-ui-intent",
+ "tanit-ui-registry",
+ "tanit-ui-text",
+ "tanit-viewport-egui",
+ "tanit-viewport-gpu",
+ "tanit-window-gpu",
+ "tiny-skia",
+ "web-time",
+]
+
+[[package]]
+name = "tanit-ui-registry"
+version = "1.5.0-alpha"
+dependencies = [
+ "egui",
+]
+
+[[package]]
+name = "tanit-ui-text"
+version = "1.5.0-alpha"
+dependencies = [
+ "flate2",
+ "log",
+ "serde_json",
+ "sys-locale",
+ "unicode-bidi",
+]
+
+[[package]]
+name = "tanit-ui-text-macros"
+version = "1.5.0-alpha"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "tanit-viewport"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-geom",
+ "cad-mesh",
+ "cad-values",
+ "image",
+ "serde",
+ "serde_json",
+ "tanit-color",
+]
+
+[[package]]
+name = "tanit-viewport-egui"
+version = "1.5.0-alpha"
+dependencies = [
+ "egui",
+ "egui-wgpu",
+ "log",
+ "tanit-viewport-gpu",
+ "wgpu",
+]
+
+[[package]]
+name = "tanit-viewport-gpu"
+version = "1.5.0-alpha"
+dependencies = [
+ "cad-mesh",
+ "cad-values",
+ "log",
+ "naga",
+ "pollster 0.4.0",
+ "serde",
+ "serde_json",
+ "tanit-color",
+ "tanit-viewport",
+ "thiserror 2.0.21",
+ "wgpu",
+]
+
+[[package]]
+name = "tanit-views"
+version = "1.5.0-alpha"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "tanit-viewport",
 ]
 
 [[package]]
@@ -9878,17 +9863,32 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "solidcraft-control",
- "solidcraft-engine",
- "solidcraft-engine-app",
- "solidcraft-look",
- "solidcraft-ui-egui",
- "solidcraft-ui-text",
- "solidcraft-viewport-gpu",
+ "tanit-control",
+ "tanit-engine",
+ "tanit-engine-app",
+ "tanit-look",
+ "tanit-ui-egui",
+ "tanit-ui-text",
+ "tanit-viewport-gpu",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "tanit-window-gpu"
+version = "1.5.0-alpha"
+dependencies = [
+ "egui",
+ "egui-wgpu",
+ "egui-winit",
+ "log",
+ "pollster 0.4.0",
+ "thiserror 2.0.21",
+ "web-time",
+ "wgpu",
+ "winit",
 ]
 
 [[package]]
@@ -10295,11 +10295,11 @@ dependencies = [
  "egui",
  "log",
  "serde_json",
- "solidcraft-look",
- "solidcraft-theme",
- "solidcraft-ui-intent",
- "solidcraft-ui-kit",
- "solidcraft-ui-text",
+ "tanit-look",
+ "tanit-theme",
+ "tanit-ui-intent",
+ "tanit-ui-kit",
+ "tanit-ui-text",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

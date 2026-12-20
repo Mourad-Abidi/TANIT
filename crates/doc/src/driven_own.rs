@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_sketch::{Analysis, Hold, Sketch, SolveReport};
+use tanit_sketch::{Analysis, Hold, Sketch, SolveReport};
 
 use crate::expr::{self, Value};
 use crate::{DocError, Document, Result};
@@ -120,9 +120,7 @@ fn moved_by(sk: &Sketch, users: &[(usize, String, String)]) -> BTreeMap<usize, B
                 c.kind.set_value(v + step);
                 let kind = c.kind.clone();
                 // A nudge the sketch can't take tells nothing.
-                if nudged.validate(&kind).is_ok()
-                    && solidcraft_sketch::solve_with(&mut nudged, &Hold::default(), None, Analysis::StatusOnly, None).ok()
-                {
+                if nudged.validate(&kind).is_ok() && tanit_sketch::solve_with(&mut nudged, &Hold::default(), None, Analysis::StatusOnly, None).ok() {
                     let after = measured(&nudged);
                     moved.extend(
                         before.iter().filter(|(d, w)| after.get(*d).is_some_and(|a| (a.v - w.v).abs() > 1e-4 * step)).map(|(d, _)| d.clone()),

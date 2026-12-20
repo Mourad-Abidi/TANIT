@@ -32,9 +32,9 @@ pub(super) fn permit(_app: &SolveApp) -> Option<WorkerPermit> {
 pub(super) struct Pending {
     command: &'static str,
     revision: u64,
-    cage: solidcraft_feature_forms::Cage,
+    cage: tanit_feature_forms::Cage,
     feature: Option<u64>,
-    done: std::sync::mpsc::Receiver<Result<solidcraft_engine::ComputedCommands, String>>,
+    done: std::sync::mpsc::Receiver<Result<tanit_engine::ComputedCommands, String>>,
 }
 pub(super) fn start(app: &mut SolveApp, ctx: &egui::Context) {
     if app.forms_prototype.pending.is_some() {
@@ -95,11 +95,7 @@ pub(super) fn command(app: &mut SolveApp, ctx: &egui::Context, id: &'static str,
 }
 /// Reuse a hovered transaction's existing worker instead of recomputing its
 /// operation on click. Acceptance still verifies the full engine source context.
-pub(super) fn await_command(
-    app: &mut SolveApp,
-    id: &'static str,
-    done: std::sync::mpsc::Receiver<Result<solidcraft_engine::ComputedCommands, String>>,
-) {
+pub(super) fn await_command(app: &mut SolveApp, id: &'static str, done: std::sync::mpsc::Receiver<Result<tanit_engine::ComputedCommands, String>>) {
     if app.forms_prototype.pending.is_some() {
         return;
     }
@@ -199,7 +195,7 @@ mod tests {
         app.forms_prototype.elements.insert(Element::Face(0));
         selection::sync(&mut app);
         app.forms_prototype.pivot = Some(Vec3::new(3.0, 4.0, 5.0));
-        let before = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let before = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let elements = app.forms_prototype.elements.clone();
         let selected = app.forms_prototype.selected.clone();
         let pivot = app.forms_prototype.pivot;
@@ -211,7 +207,7 @@ mod tests {
                 app.status.as_ref().map(|(text, _, error)| (text.as_str(), *error)),
                 Some((tr!(app, "forms.prototype.command_worker_busy"), true))
             );
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), before);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), before);
             assert_eq!(app.forms_prototype.elements, elements);
             assert_eq!(app.forms_prototype.selected, selected);
             assert_eq!(app.forms_prototype.pivot, pivot);
@@ -258,7 +254,7 @@ mod tests {
         app.forms_prototype.elements.insert(Element::Face(0));
         selection::sync(&mut app);
         app.forms_prototype.pivot = Some(Vec3::new(3.0, 4.0, 5.0));
-        let before = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let before = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let elements = app.forms_prototype.elements.clone();
         let selected = app.forms_prototype.selected.clone();
         let pivot = app.forms_prototype.pivot;
@@ -274,7 +270,7 @@ mod tests {
         assert!(discarded.done.recv().unwrap().is_ok());
         tick(&mut app);
         assert!(app.forms_prototype.pending.is_none());
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), before);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), before);
         assert_eq!(app.forms_prototype.elements, elements);
         assert_eq!(app.forms_prototype.selected, selected);
         assert_eq!(app.forms_prototype.pivot, pivot);
@@ -300,10 +296,10 @@ mod tests {
         );
         app.session.execute("parameters.add", &json!({"name":"later","expression":"3 mm"})).unwrap();
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().revision, form_revision);
-        let changed = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let changed = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         flush_for_test(&mut app).unwrap();
         assert!(app.status.as_ref().is_some_and(|(_, _, error)| *error));
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), changed);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), changed);
         assert_eq!(app.forms_prototype.elements, elements);
         assert_eq!(app.forms_prototype.selected, selected);
         assert_eq!(app.forms_prototype.pivot, pivot);
@@ -318,7 +314,7 @@ mod tests {
         let face = before.cage.faces[0].clone();
         let a = [face[0].min(face[1]), face[0].max(face[1])];
         let b = [face[2].min(face[3]), face[2].max(face[3])];
-        let descriptors = solidcraft_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
+        let descriptors = tanit_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
         fit(&mut app);
         app.cam.pitch = std::f64::consts::FRAC_PI_2;
         let projection = crate::viewport::projection(&app, egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 700.0)));
@@ -391,10 +387,10 @@ mod tests {
         let params = controls::finish_params(&mut app).unwrap();
         assert!(params.get("tolerance").is_none());
         app.session.execute("form.prototype.commit", &params).unwrap();
-        let solidcraft_engine::doc::FeatureKind::Form { tolerance, .. } = &app.session.doc.feature(feature).unwrap().kind else { panic!("Form") };
+        let tanit_engine::doc::FeatureKind::Form { tolerance, .. } = &app.session.doc.feature(feature).unwrap().kind else { panic!("Form") };
         assert_eq!(tolerance.as_str(), expression);
         app.session.doc_mut().params.iter_mut().find(|p| p.name == parameter).unwrap().expr = "0.04".into();
-        assert_eq!(app.session.doc.eval(&expression, solidcraft_engine::doc::expr::Kind::Length).unwrap(), 0.02);
+        assert_eq!(app.session.doc.eval(&expression, tanit_engine::doc::expr::Kind::Length).unwrap(), 0.02);
     }
 
     #[test]

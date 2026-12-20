@@ -1,10 +1,10 @@
 //! Qualify one refined free-edge collapse against the original native charts.
 use super::{Definition, FittedSource, convert_source, stitched_roots};
 use crate::{DocError, Result, kernel};
-use solidcraft_feature_forms::hierarchy::BoundaryCollapse;
-use solidcraft_geom::Vec3Geom;
-use solidcraft_kernel::api::{Vec3, record::brep::Surface};
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_feature_forms::hierarchy::BoundaryCollapse;
+use tanit_geom::Vec3Geom;
+use tanit_kernel::api::{Vec3, record::brep::Surface};
 
 /// Exact native preview and stable target/neighbor identities.
 pub struct PreparedBoundaryCollapse {

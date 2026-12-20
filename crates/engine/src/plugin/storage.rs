@@ -1,13 +1,13 @@
 //! The data a plugin keeps in a design (capability `storage@0.1`, RFC 0015 section 5), in the
-//! layout [`solidcraft_doc::plugin_data`] describes. Only the plugin that owns the data changes it,
+//! layout [`tanit_doc::plugin_data`] describes. Only the plugin that owns the data changes it,
 //! from inside its own run; anyone reads it. Data whose plugin is missing, off or older is kept and
 //! saved back byte for byte.
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use solidcraft_doc::Document;
-use solidcraft_doc::blob::Blob;
-use solidcraft_doc::plugin_data::{self, BLOBS, CACHE, DATA, META, Meta};
+use tanit_doc::Document;
+use tanit_doc::blob::Blob;
+use tanit_doc::plugin_data::{self, BLOBS, CACHE, DATA, META, Meta};
 
 use crate::schema::plugin_storage::{BlobInfo, DataStatus, StorageData, StoredPlugin};
 use crate::{EngineError, Result, Session};
@@ -262,7 +262,7 @@ pub fn blob<'a>(doc: &'a Document, id: &str, path: &str) -> Option<&'a [u8]> {
 #[cfg(not(target_arch = "wasm32"))]
 fn installed(s: &Session, id: &str) -> Option<craft_plugin::Manifest> {
     let dir = s.plugin_state.packages.get(id).map(std::path::PathBuf::from).or_else(|| s.plugin_state.plugins_dir().map(|dir| dir.join(id)))?;
-    let bytes = solidcraft_io::vfs::read(&dir.join("plugin.json").to_string_lossy(), super::MAX_MANIFEST_BYTES).ok()?;
+    let bytes = tanit_io::vfs::read(&dir.join("plugin.json").to_string_lossy(), super::MAX_MANIFEST_BYTES).ok()?;
     super::parse_package_manifest(&bytes, id, &dir).ok()
 }
 #[cfg(target_arch = "wasm32")]

@@ -1,6 +1,6 @@
 //! Exact profile references through analytic offset topology transitions.
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeSet;
+use tanit_geom::prelude::*;
 
 use crate::{CurveSide, DocError, ProfileSel, Result, SidedCurve, SolvedSketch, WholeProfileBoundary};
 
@@ -18,17 +18,17 @@ pub(crate) const WHOLE_MAX_ID_BYTES: usize = 512;
 /// The most curves one loop of a whole-source profile reference names: as many as a sketch read
 /// from a design may hold, so the outline of a long line of script text or its offset can be
 /// picked (it used to stop at 512).
-pub(crate) const MAX_WHOLE_LOOP_CURVES: usize = solidcraft_sketch::limits::CEILING_POINTS;
+pub(crate) const MAX_WHOLE_LOOP_CURVES: usize = tanit_sketch::limits::CEILING_POINTS;
 /// The most curves all loops of one whole-source reference name together: a curve bounds at
 /// most the regions on its two sides, so twice what one sketch holds.
-pub(crate) const MAX_WHOLE_CURVES: usize = 2 * solidcraft_sketch::limits::CEILING_POINTS;
+pub(crate) const MAX_WHOLE_CURVES: usize = 2 * tanit_sketch::limits::CEILING_POINTS;
 
 /// What a whole-source profile pick past [`MAX_WHOLE_LOOP_CURVES`] or [`MAX_WHOLE_CURVES`]
 /// says. The interface translates it by this exact text.
 pub const WHOLE_PROFILE_TOO_MANY_CURVES: &str =
     "the picked profiles have too many curves to keep track of; pick fewer profiles at once, or draw their outlines with fewer curves";
 
-fn whole_boundary(profile: &solidcraft_sketch::Profile) -> Option<WholeProfileBoundary> {
+fn whole_boundary(profile: &tanit_sketch::Profile) -> Option<WholeProfileBoundary> {
     let (outer, holes) = profile.whole_curve_boundaries()?;
     Some(WholeProfileBoundary { outer, holes })
 }
@@ -83,7 +83,7 @@ fn whole_profile_indices(ss: &SolvedSketch, profiles: &[WholeProfileBoundary]) -
 
 /// Exact complete-boundary matching shared by model profiles and sheet fills.
 /// The caller must refuse an incomplete profile search before asking for picks.
-pub(crate) fn whole_profile_indices_in(solved: &[solidcraft_sketch::Profile], name: &str, profiles: &[WholeProfileBoundary]) -> Result<Vec<usize>> {
+pub(crate) fn whole_profile_indices_in(solved: &[tanit_sketch::Profile], name: &str, profiles: &[WholeProfileBoundary]) -> Result<Vec<usize>> {
     validate_whole(profiles)?;
     let current = solved.iter().map(whole_boundary).collect::<Vec<_>>();
     profiles
@@ -114,7 +114,7 @@ fn same_ids(a: &[String], b: &[String]) -> bool {
 /// regenerated region; a cut loop, holes or multiple loops cannot stand for the saved outline.
 /// No mesh, nearest region or shared-identifier score participates in this resolution.
 fn projected_boundary(ss: &SolvedSketch, curves: &[String]) -> Option<Result<usize>> {
-    use solidcraft_sketch::{CurvePick, LinkKind, LinkSource};
+    use tanit_sketch::{CurvePick, LinkKind, LinkSource};
 
     let mut links = ss.sketch.links.iter().filter(|link| !link.profile_boundary.is_empty() && same_ids(curves, &link.profile_boundary));
     let link = links.next()?;
@@ -124,12 +124,12 @@ fn projected_boundary(ss: &SolvedSketch, curves: &[String]) -> Option<Result<usi
     }
     let output: Vec<String> =
         ss.sketch.curves.iter().filter(|curve| curve.link.as_deref() == Some(link.id.as_str())).map(|curve| curve.id.clone()).collect();
-    if output.is_empty() || output.len() > solidcraft_sketch::MAX_LINK_ENTITIES {
+    if output.is_empty() || output.len() > tanit_sketch::MAX_LINK_ENTITIES {
         return Some(Err(missing()));
     }
     // Cached profiles do not serialize their complete-coverage certificates. Re-find them
     // from the exact sketch curves, and refuse an incomplete search rather than guessing.
-    let search = solidcraft_sketch::find_profiles_checked(&ss.sketch);
+    let search = tanit_sketch::find_profiles_checked(&ss.sketch);
     if search.incomplete {
         return Some(Err(missing()));
     }
@@ -141,7 +141,7 @@ fn projected_boundary(ss: &SolvedSketch, curves: &[String]) -> Option<Result<usi
     if matches.next().is_some() {
         return Some(Err(missing()));
     }
-    Some(solidcraft_sketch::profile_by_curves(&ss.profiles, &boundary).map_err(|error| crate::curve_pick_error(error, curves, &ss.name)))
+    Some(tanit_sketch::profile_by_curves(&ss.profiles, &boundary).map_err(|error| crate::curve_pick_error(error, curves, &ss.name)))
 }
 
 fn unique_profile(ss: &SolvedSketch, curves: &[String]) -> Result<usize> {
@@ -220,7 +220,7 @@ fn default_profile_selection_within(ss: &SolvedSketch, max_profiles: usize, gap_
         return ProfileSel::All;
     }
     let sketch = searched.as_ref().unwrap_or(&ss.sketch);
-    let gaps = if gap_limit { solidcraft_sketch::enclosed_gaps(sketch, &ps) } else { solidcraft_sketch::every_enclosed_gap(sketch, &ps) };
+    let gaps = if gap_limit { tanit_sketch::enclosed_gaps(sketch, &ps) } else { tanit_sketch::every_enclosed_gap(sketch, &ps) };
     let Some(material) = material_of(ss, &ps, &gaps) else { return ProfileSel::All };
     // Profiles of the solved sketch itself are named by index; drawn profiles of a sketch with
     // projected references by curves.
@@ -241,21 +241,21 @@ fn default_profile_selection_within(ss: &SolvedSketch, max_profiles: usize, gap_
 /// `ss.sketch`: what was drawn, found with the projected references left out (so the gaps are
 /// looked for among the drawn loops alone, and a projected edge meeting a drawn corner never
 /// hides one), or the solved profiles, references and all, where nothing drawn makes one.
-fn drawn_geometry(ss: &SolvedSketch) -> (Vec<solidcraft_sketch::Profile>, Option<solidcraft_sketch::Sketch>) {
-    let drawn_only = solidcraft_sketch::drawn_sketch(&ss.sketch);
-    let drawn = solidcraft_sketch::find_profiles(drawn_only.as_ref().unwrap_or(&ss.sketch));
+fn drawn_geometry(ss: &SolvedSketch) -> (Vec<tanit_sketch::Profile>, Option<tanit_sketch::Sketch>) {
+    let drawn_only = tanit_sketch::drawn_sketch(&ss.sketch);
+    let drawn = tanit_sketch::find_profiles(drawn_only.as_ref().unwrap_or(&ss.sketch));
     if drawn.is_empty() { (ss.profiles.clone(), None) } else { (drawn, drawn_only) }
 }
 
 /// The material of `ps` (the drawn profiles, `gaps` theirs): `None` where that is every profile
 /// "every profile" takes (no loop inside another and no gap, or text, whose counters `All` keeps
 /// as holes too).
-fn material_of<'a>(ss: &SolvedSketch, ps: &'a [solidcraft_sketch::Profile], gaps: &[bool]) -> Option<Vec<&'a solidcraft_sketch::Profile>> {
+fn material_of<'a>(ss: &SolvedSketch, ps: &'a [tanit_sketch::Profile], gaps: &[bool]) -> Option<Vec<&'a tanit_sketch::Profile>> {
     if ps.iter().all(|p| p.region.holes.is_empty()) && !gaps.iter().any(|g| *g) {
         return None;
     }
     let material = material_profiles(ps, gaps);
-    let all = solidcraft_sketch::without_text_counters(&ss.sketch, ps.to_vec());
+    let all = tanit_sketch::without_text_counters(&ss.sketch, ps.to_vec());
     if material.iter().map(|p| &p.outer_curves).eq(all.iter().map(|p| &p.outer_curves)) {
         return None;
     }
@@ -270,12 +270,12 @@ pub(crate) enum DrawnPick {
     /// Every profile, as [`ProfileSel::All`] takes it.
     Every,
     /// The drawn material profiles, as they are.
-    Material(Vec<solidcraft_sketch::Profile>),
+    Material(Vec<tanit_sketch::Profile>),
 }
 
 pub(crate) fn drawn_pick(ss: &SolvedSketch) -> DrawnPick {
     let (ps, searched) = drawn_geometry(ss);
-    let gaps = solidcraft_sketch::every_enclosed_gap(searched.as_ref().unwrap_or(&ss.sketch), &ps);
+    let gaps = tanit_sketch::every_enclosed_gap(searched.as_ref().unwrap_or(&ss.sketch), &ps);
     match material_of(ss, &ps, &gaps) {
         None => DrawnPick::Every,
         Some(material) => DrawnPick::Material(material.into_iter().cloned().collect()),
@@ -288,15 +288,15 @@ pub(crate) fn drawn_pick(ss: &SolvedSketch) -> DrawnPick {
 /// no loop inside another (#33362), so its regions in an editor and a preview are the ones the
 /// feature builds.
 fn drawn_profile_indices(ss: &SolvedSketch) -> Vec<usize> {
-    let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
-    let chosen = solidcraft_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
+    let drawn = tanit_sketch::find_drawn_profiles(&ss.sketch);
+    let chosen = tanit_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
     profiles_inside(ss, &chosen)
 }
 
 /// The profiles of `ss` whose inside lies in one of `regions`: drawn profiles are found without
 /// projected references, so they are not entries of `ss.profiles`, and this also takes every
 /// piece of a drawn region that a projected edge cuts in two (#15521).
-pub(crate) fn profiles_inside(ss: &SolvedSketch, regions: &[solidcraft_sketch::Profile]) -> Vec<usize> {
+pub(crate) fn profiles_inside(ss: &SolvedSketch, regions: &[tanit_sketch::Profile]) -> Vec<usize> {
     ss.profiles
         .iter()
         .enumerate()
@@ -310,10 +310,10 @@ pub(crate) fn profiles_inside(ss: &SolvedSketch, regions: &[solidcraft_sketch::P
 
 /// The profiles of `ps` that are material: inside an even number of the others' holes, and not
 /// a gap (`gaps`, by index; none when empty).
-pub fn material_profiles<'a>(ps: &'a [solidcraft_sketch::Profile], gaps: &[bool]) -> Vec<&'a solidcraft_sketch::Profile> {
+pub fn material_profiles<'a>(ps: &'a [tanit_sketch::Profile], gaps: &[bool]) -> Vec<&'a tanit_sketch::Profile> {
     // Only a profile with holes has others inside it: each hole's polyline (as `Loop2::contains`
     // builds it) and box once, by the profile it is a hole of.
-    let holes: Vec<Vec<(solidcraft_geom::Ring<cad_values::Vec2>, solidcraft_geom::Aabb2)>> = ps
+    let holes: Vec<Vec<(tanit_geom::Ring<cad_values::Vec2>, tanit_geom::Aabb2)>> = ps
         .iter()
         .filter(|other| !other.region.holes.is_empty())
         .map(|other| {
@@ -359,14 +359,14 @@ pub fn crossing_loop_notes(ss: &SolvedSketch, selection: &ProfileSel, feature: &
         return Vec::new();
     }
     // The profiles "every profile" takes (`select_profiles`).
-    let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
-    let taken = solidcraft_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
+    let drawn = tanit_sketch::find_drawn_profiles(&ss.sketch);
+    let taken = tanit_sketch::without_text_counters(&ss.sketch, if drawn.is_empty() { ss.profiles.clone() } else { drawn });
     // A note needs a loop that bounds more than one taken profile, so a single simple outline
     // (one profile) needs no search for crossings.
     if taken.len() < 2 {
         return Vec::new();
     }
-    let loops = solidcraft_sketch::crossing_loops(&ss.sketch);
+    let loops = tanit_sketch::crossing_loops(&ss.sketch);
     if loops.is_empty() {
         return Vec::new();
     }
@@ -393,28 +393,28 @@ pub fn crossing_loop_notes(ss: &SolvedSketch, selection: &ProfileSel, feature: &
 }
 
 /// A curve that is a line, an arc or a circle, and not the output of a free-form offset.
-fn is_analytic(sketch: &solidcraft_sketch::Sketch, id: &str) -> bool {
+fn is_analytic(sketch: &tanit_sketch::Sketch, id: &str) -> bool {
     sketch.curves.iter().any(|curve| {
         curve.id == id
             && matches!(
                 curve.kind,
-                solidcraft_sketch::CurveKind::Line { .. } | solidcraft_sketch::CurveKind::Arc { .. } | solidcraft_sketch::CurveKind::Circle { .. }
+                tanit_sketch::CurveKind::Line { .. } | tanit_sketch::CurveKind::Arc { .. } | tanit_sketch::CurveKind::Circle { .. }
             )
     }) && !is_freeform_offset_output(sketch, id)
 }
 
 /// A loop made only of analytic curves: how many pieces each is cut into does not matter.
-fn is_analytic_loop(sketch: &solidcraft_sketch::Sketch, curves: &[String]) -> bool {
+fn is_analytic_loop(sketch: &tanit_sketch::Sketch, curves: &[String]) -> bool {
     !curves.is_empty() && curves.iter().all(|id| is_analytic(sketch, id))
 }
 
 /// Whether curve `id` is an output of one of the sketch's free-form offsets.
-fn is_freeform_offset_output(sketch: &solidcraft_sketch::Sketch, id: &str) -> bool {
+fn is_freeform_offset_output(sketch: &tanit_sketch::Sketch, id: &str) -> bool {
     sketch.is_freeform_offset_output(id)
 }
 
 /// Whether curve `id` is an output of one of the sketch's offsets, free-form or analytic.
-fn is_offset_output(sketch: &solidcraft_sketch::Sketch, id: &str) -> bool {
+fn is_offset_output(sketch: &tanit_sketch::Sketch, id: &str) -> bool {
     is_freeform_offset_output(sketch, id) || sketch.offsets.iter().any(|offset| offset.owns_output(id))
 }
 
@@ -470,8 +470,8 @@ fn fallback_loop(ss: &SolvedSketch, curves: &[String]) -> Option<(Vec<usize>, St
     let drawn = |id: &str| sketch.curves.iter().any(|curve| curve.id == id && !curve.construction && !curve.centerline);
     // 1. The loop alone still closes: take the pieces of the region it bounds.
     if stored.iter().all(|id| drawn(id)) {
-        let loops = solidcraft_sketch::find_profiles(&alone_sketch(sketch, |id| stored.contains(id)));
-        if let Ok(index) = solidcraft_sketch::profile_by_curves(&loops, curves)
+        let loops = tanit_sketch::find_profiles(&alone_sketch(sketch, |id| stored.contains(id)));
+        if let Ok(index) = tanit_sketch::profile_by_curves(&loops, curves)
             && let Some(region) = loops.get(index).map(|profile| &profile.region)
         {
             let pieces = joined_pieces(ss, |profile| region.outer.contains(profile.region.interior_point()), |id| stored.contains(id));
@@ -490,14 +490,14 @@ fn fallback_loop(ss: &SolvedSketch, curves: &[String]) -> Option<(Vec<usize>, St
         return None;
     }
     // 2. The closest loop by the curves it shares.
-    let count = |profile: &solidcraft_sketch::Profile, inside: bool| {
+    let count = |profile: &tanit_sketch::Profile, inside: bool| {
         profile.outer_curves.iter().map(String::as_str).filter(|id| stored.contains(id) == inside).collect::<BTreeSet<_>>().len()
     };
     let best = ss.profiles.iter().map(|profile| count(profile, true)).max()?;
     if best == 0 || best.saturating_mul(2) < stored.len() {
         return None;
     }
-    let tied: Vec<&solidcraft_sketch::Profile> = ss.profiles.iter().filter(|profile| count(profile, true) == best).collect();
+    let tied: Vec<&tanit_sketch::Profile> = ss.profiles.iter().filter(|profile| count(profile, true) == best).collect();
     let fewest = tied.iter().map(|profile| count(profile, false)).min()?;
     let mut chosen = ss.profiles.iter().enumerate().filter(|(_, profile)| count(profile, true) == best && count(profile, false) == fewest);
     let (index, profile) = chosen.next()?;
@@ -506,7 +506,7 @@ fn fallback_loop(ss: &SolvedSketch, curves: &[String]) -> Option<(Vec<usize>, St
     }
     let now: BTreeSet<&str> = profile.outer_curves.iter().map(String::as_str).collect();
     let gone: Vec<String> = curves.iter().filter(|id| !now.contains(id.as_str())).cloned().collect();
-    let new: Vec<String> = solidcraft_sketch::distinct_curves(&profile.outer_curves).into_iter().filter(|id| !stored.contains(id.as_str())).collect();
+    let new: Vec<String> = tanit_sketch::distinct_curves(&profile.outer_curves).into_iter().filter(|id| !stored.contains(id.as_str())).collect();
     let mut changes = Vec::new();
     if !gone.is_empty() {
         changes.push(format!("{} no longer on it", quoted(&gone)));
@@ -588,10 +588,9 @@ fn without_hairline_spans(ss: &SolvedSketch, curves: &[String]) -> Option<(usize
     }
     let saved = counts(curves);
     let sketch = &ss.sketch;
-    let hairline = |id: &str, profile: &solidcraft_sketch::Profile| {
+    let hairline = |id: &str, profile: &tanit_sketch::Profile| {
         let Some(curve) = sketch.curves.iter().find(|curve| curve.id == id && !curve.construction && !curve.centerline) else { return false };
-        let on_loop =
-            |p| profile.region.outer.segs.iter().any(|seg| seg.point_at(seg.closest_param(p)).dist(p) <= solidcraft_sketch::ENDPOINT_JOIN_TOL);
+        let on_loop = |p| profile.region.outer.segs.iter().any(|seg| seg.point_at(seg.closest_param(p)).dist(p) <= tanit_sketch::ENDPOINT_JOIN_TOL);
         saved.get(id) == Some(&1)
             && !is_analytic(sketch, id)
             && !is_offset_output(sketch, id)
@@ -615,7 +614,7 @@ fn without_hairline_spans(ss: &SolvedSketch, curves: &[String]) -> Option<(usize
     let note = format!(
         "no profile of {} is bounded by exactly {} any more ({} no longer on it, a hairline piece the profile search now leaves out); using the profile with the rest of its curves",
         ss.name,
-        quoted(&solidcraft_sketch::distinct_curves(curves)),
+        quoted(&tanit_sketch::distinct_curves(curves)),
         quoted(&gone)
     );
     Some((index, note))
@@ -623,7 +622,7 @@ fn without_hairline_spans(ss: &SolvedSketch, curves: &[String]) -> Option<(usize
 
 /// Whether no curve of loop `curves` is drawn in the sketch any more (each one deleted, or made
 /// construction): the region it bounded is gone, and nothing can stand for it.
-fn loop_is_gone(sketch: &solidcraft_sketch::Sketch, curves: &[String]) -> bool {
+fn loop_is_gone(sketch: &tanit_sketch::Sketch, curves: &[String]) -> bool {
     !curves.is_empty() && curves.iter().all(|id| !sketch.curves.iter().any(|curve| curve.id == *id && !curve.construction && !curve.centerline))
 }
 
@@ -671,16 +670,16 @@ fn selection_indices_in(
                     // loop out and say so; the other loops still build.
                     if let Some(notes) = notes.as_deref_mut()
                         && loop_is_gone(&ss.sketch, curves)
-                        && solidcraft_sketch::profile_by_curves(&ss.profiles, curves).is_err()
+                        && tanit_sketch::profile_by_curves(&ss.profiles, curves).is_err()
                     {
-                        let distinct = solidcraft_sketch::distinct_curves(curves);
+                        let distinct = tanit_sketch::distinct_curves(curves);
                         // The interface reads this wording back to translate it (`profile_fallback_parts`).
                         notes.push(format!(
                             "no profile of {} is bounded by exactly {} any more (each of those curves deleted or made construction); leaving it out of the feature",
                             ss.name,
                             quoted(&distinct)
                         ));
-                        gone.get_or_insert_with(|| crate::curve_pick_error(solidcraft_sketch::CurvePick::Missing, curves, &ss.name));
+                        gone.get_or_insert_with(|| crate::curve_pick_error(tanit_sketch::CurvePick::Missing, curves, &ss.name));
                         continue;
                     }
                     // Repeated saved IDs of free curves identify exact graph spans. Their
@@ -710,15 +709,15 @@ fn selection_indices_in(
                             }
                             continue;
                         }
-                        return Err(crate::curve_pick_error(solidcraft_sketch::CurvePick::Missing, curves, &ss.name));
+                        return Err(crate::curve_pick_error(tanit_sketch::CurvePick::Missing, curves, &ss.name));
                     }
-                    match solidcraft_sketch::profile_by_curves(&ss.profiles, curves) {
+                    match tanit_sketch::profile_by_curves(&ss.profiles, curves) {
                         Ok(index) => indices.push(index),
                         Err(error) => {
                             // Twins a change made (#23291): the curves bound several profiles
                             // now, and the sides saved with the loop name the one picked.
                             let saved = saved_sides(loops, sides, k);
-                            if matches!(error, solidcraft_sketch::CurvePick::Ambiguous(_))
+                            if matches!(error, tanit_sketch::CurvePick::Ambiguous(_))
                                 && let Some(index) = saved.and_then(|sided| sided_twin(ss, sided))
                             {
                                 if !indices.contains(&index) {
@@ -732,10 +731,10 @@ fn selection_indices_in(
                                 sided_pieces(ss, &want)
                             };
                             let fallback = match (&error, notes.as_deref_mut()) {
-                                (solidcraft_sketch::CurvePick::Missing, Some(notes)) => {
+                                (tanit_sketch::CurvePick::Missing, Some(notes)) => {
                                     fallback_loop(ss, curves).or_else(pieces).map(|found| (found, notes))
                                 }
-                                (solidcraft_sketch::CurvePick::Ambiguous(_), Some(notes)) => pieces().map(|found| (found, notes)),
+                                (tanit_sketch::CurvePick::Ambiguous(_), Some(notes)) => pieces().map(|found| (found, notes)),
                                 _ => None,
                             };
                             let Some(((found, note), notes)) = fallback else {
@@ -816,7 +815,7 @@ fn selection_indices_in(
 /// letter, or another picked text that new words run into) is refused: which of its pieces the
 /// text meant cannot be told.
 fn text_region_indices(ss: &SolvedSketch, links: &[String]) -> Result<Vec<usize>> {
-    use solidcraft_sketch::LinkKind;
+    use tanit_sketch::LinkKind;
     if links.is_empty() || links.len() > MAX_SELECTIONS || links.iter().collect::<BTreeSet<_>>().len() != links.len() {
         return Err(DocError::Invalid("a text profile selection needs a bounded list of different texts".into()));
     }
@@ -829,7 +828,7 @@ fn text_region_indices(ss: &SolvedSketch, links: &[String]) -> Result<Vec<usize>
     let wanted: BTreeSet<&str> = links.iter().map(String::as_str).collect();
     let link_of: std::collections::HashMap<&str, Option<&str>> = sk.curves.iter().map(|curve| (curve.id.as_str(), curve.link.as_deref())).collect();
     let owner = |id: &String| link_of.get(id.as_str()).copied().flatten().filter(|link| wanted.contains(link));
-    let counters = solidcraft_sketch::text_counters(sk, &ss.profiles);
+    let counters = tanit_sketch::text_counters(sk, &ss.profiles);
     let mut indices = Vec::new();
     for (index, profile) in ss.profiles.iter().enumerate() {
         let Some(text) = profile.outer_curves.iter().find_map(owner) else {
@@ -849,8 +848,8 @@ fn text_region_indices(ss: &SolvedSketch, links: &[String]) -> Result<Vec<usize>
 }
 
 /// A link of the sketch that projects a model face's outline ([`ProfileSel::LinkedFaces`]).
-fn is_face_link(link: &solidcraft_sketch::Link) -> bool {
-    link.kind == solidcraft_sketch::LinkKind::Project && matches!(link.source, solidcraft_sketch::LinkSource::Face { .. })
+fn is_face_link(link: &tanit_sketch::Link) -> bool {
+    link.kind == tanit_sketch::LinkKind::Project && matches!(link.source, tanit_sketch::LinkSource::Face { .. })
 }
 
 /// The face the projection `link` outlines now, as regions of its curves alone: its outer loop
@@ -858,12 +857,12 @@ fn is_face_link(link: &solidcraft_sketch::Link) -> bool {
 /// outer loop, so they are not the face. Its curves stand for the face's edges whatever their
 /// number, kinds and ids after a change rebuilt them. A projection the sketch could not read again
 /// keeps its last outline, and the features built from it say so (`retained_outline_notes`).
-fn linked_face_regions(ss: &SolvedSketch, id: &str) -> Result<Vec<solidcraft_sketch::Profile>> {
+fn linked_face_regions(ss: &SolvedSketch, id: &str) -> Result<Vec<tanit_sketch::Profile>> {
     let sk = &ss.sketch;
     if !sk.link(id).is_some_and(is_face_link) {
         return Err(DocError::Unknown(format!("projected face {id} in {}", ss.name)));
     }
-    if sk.curves.len() > solidcraft_sketch::MAX_LINK_ENTITIES.saturating_mul(4) {
+    if sk.curves.len() > tanit_sketch::MAX_LINK_ENTITIES.saturating_mul(4) {
         return Err(DocError::Invalid(format!("{} has too many curves to find the projected face in", ss.name)));
     }
     let mut alone = sk.clone();
@@ -876,11 +875,11 @@ fn linked_face_regions(ss: &SolvedSketch, id: &str) -> Result<Vec<solidcraft_ske
             curve.construction = true;
         }
     }
-    let search = solidcraft_sketch::find_profiles_checked(&alone);
+    let search = tanit_sketch::find_profiles_checked(&alone);
     if own == 0 || search.incomplete {
         return Err(DocError::Invalid(format!("the outline of the face {} was sketched on makes no profile", ss.name)));
     }
-    let outer: Vec<solidcraft_sketch::Profile> = search
+    let outer: Vec<tanit_sketch::Profile> = search
         .profiles
         .iter()
         .enumerate()
@@ -987,15 +986,15 @@ const SIDE_TOL: f64 = 1e-9;
 /// region lies on both sides of (a line that cuts a ring open runs through its outline twice, once
 /// each way) is [`CurveSide::Both`]. `None` when a curve is not a line, an arc or a circle, or
 /// a piece lies on no curve of the loop or on several.
-fn curve_sides(sketch: &solidcraft_sketch::Sketch, profile: &solidcraft_sketch::Profile) -> Option<std::collections::BTreeMap<String, CurveSide>> {
+fn curve_sides(sketch: &tanit_sketch::Sketch, profile: &tanit_sketch::Profile) -> Option<std::collections::BTreeMap<String, CurveSide>> {
     use cad_values::Seg2;
-    use solidcraft_kernel::planar;
-    use solidcraft_sketch::CurveKind;
+    use tanit_kernel::planar;
+    use tanit_sketch::CurveKind;
     enum Carrier {
         Line([f64; 2], [f64; 2]),
         Circle([f64; 2], f64),
     }
-    let ids = solidcraft_sketch::distinct_curves(&profile.outer_curves);
+    let ids = tanit_sketch::distinct_curves(&profile.outer_curves);
     if ids.is_empty() || ids.len() > 512 || profile.region.outer.segs.len() > 4096 {
         return None;
     }
@@ -1122,7 +1121,7 @@ fn sided_twin(ss: &SolvedSketch, sided: &[SidedCurve]) -> Option<usize> {
 
 /// `sketch` with every curve but those `keep` names turned to construction: the regions those
 /// curves alone bound.
-fn alone_sketch(sketch: &solidcraft_sketch::Sketch, keep: impl Fn(&str) -> bool) -> solidcraft_sketch::Sketch {
+fn alone_sketch(sketch: &tanit_sketch::Sketch, keep: impl Fn(&str) -> bool) -> tanit_sketch::Sketch {
     let mut alone = sketch.clone();
     for curve in &mut alone.curves {
         if !keep(curve.id.as_str()) {
@@ -1142,7 +1141,7 @@ const ISLANDS: &str = "islands inside it stay holes";
 /// region (a loop touching none of the curves around it, such as a hole the picked region had)
 /// shares no curve with an outer loop outside it, so it and everything inside it stay out: holes
 /// stay holes. Only curve ids are compared; the order is the profiles' order.
-fn joined_pieces(ss: &SolvedSketch, inside: impl Fn(&solidcraft_sketch::Profile) -> bool, saved: impl Fn(&str) -> bool) -> Vec<usize> {
+fn joined_pieces(ss: &SolvedSketch, inside: impl Fn(&tanit_sketch::Profile) -> bool, saved: impl Fn(&str) -> bool) -> Vec<usize> {
     use std::collections::BTreeMap;
     let candidates: Vec<usize> = ss.profiles.iter().enumerate().filter(|(_, profile)| inside(profile)).map(|(index, _)| index).collect();
     let outer = |index: usize| ss.profiles.get(index).map(|profile| profile.outer_curves.as_slice()).unwrap_or_default();
@@ -1187,7 +1186,7 @@ fn sided_pieces(ss: &SolvedSketch, want: &std::collections::BTreeMap<&str, Curve
         return None;
     }
     let alone = alone_sketch(sketch, |id| want.contains_key(id));
-    let loops = solidcraft_sketch::find_profiles(&alone);
+    let loops = tanit_sketch::find_profiles(&alone);
     let same = |found: &std::collections::BTreeMap<String, CurveSide>| {
         found.len() == want.len() && found.iter().all(|(id, side)| want.get(id.as_str()) == Some(side))
     };
@@ -1322,11 +1321,11 @@ fn sided_fallback(
 /// The curves of a loop, once each, when the loop has a free curve (a conic, an ellipse, a spline)
 /// and no offset output and those curves alone name its profile.
 fn free_loop_curves(ss: &SolvedSketch, index: usize, curves: &[String]) -> Option<Vec<String>> {
-    let distinct = solidcraft_sketch::distinct_curves(curves);
+    let distinct = tanit_sketch::distinct_curves(curves);
     (distinct.len() != curves.len()
         && !is_analytic_loop(&ss.sketch, curves)
         && !curves.iter().any(|id| is_offset_output(&ss.sketch, id))
-        && solidcraft_sketch::profile_by_curves(&ss.profiles, &distinct) == Ok(index))
+        && tanit_sketch::profile_by_curves(&ss.profiles, &distinct) == Ok(index))
     .then_some(distinct)
 }
 
@@ -1446,7 +1445,7 @@ mod tests {
     use cad_geom::det::DetMath;
     use cad_values::{Plane, Vec2};
     use serde_json::json;
-    use solidcraft_sketch::{Sketch, find_profiles, solve};
+    use tanit_sketch::{Sketch, find_profiles, solve};
 
     fn rounded_source(sketch: &mut Sketch, radius: f64) -> Vec<(String, bool)> {
         let endpoints = [
@@ -1567,13 +1566,13 @@ mod tests {
             )
             .unwrap();
         model.evaluate(&document);
-        let volume = solidcraft_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
+        let volume = tanit_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
         assert!((volume - 2. * 73.2 * 63.2).abs() < 1e-6, "{volume}");
         let reopened = crate::Document::from_json(&document.to_json()).unwrap();
         assert_eq!(reopened, document);
         let mut cold = crate::Model::new();
         cold.evaluate(&reopened);
-        assert!((solidcraft_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-6);
+        assert!((tanit_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-6);
         let crate::FeatureKind::Sketch { sketch, .. } = &mut document.features[0].kind else { panic!("sketch") };
         set_source_radius(sketch, 2.);
         model.evaluate(&document);
@@ -1584,7 +1583,7 @@ mod tests {
         assert_eq!(active, original_roles);
         let rounded_area = 75.2 * 65.2 - (4. - std::f64::consts::PI) * 0.6 * 0.6;
         assert!((crate::select_profiles(solved, &selection).unwrap()[0].area() - rounded_area).abs() < 1e-7);
-        let volume = solidcraft_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
+        let volume = tanit_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
         // Kernel volume integrates the curved display mesh; the analytic region above
         // checks the exact rounded geometry independently of that tessellation.
         assert!((volume - 2. * rounded_area).abs() < 0.002, "{volume}");
@@ -1598,7 +1597,7 @@ mod tests {
         );
         let reopened = crate::Document::from_json(&document.to_json()).unwrap();
         cold.evaluate(&reopened);
-        assert!((solidcraft_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-5);
+        assert!((tanit_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - volume).abs() < 1e-5);
     }
 
     #[test]
@@ -1674,7 +1673,7 @@ mod tests {
             let centre = Vec2::new(10. * (k % 15) as f64, 10. * (k / 15) as f64);
             let c = sketch.add_point(centre, None).unwrap();
             let m = sketch.add_point(centre + Vec2::new(4., 0.), None).unwrap();
-            sketch.add_curve(solidcraft_sketch::CurveKind::Ellipse { c, m, r: 2. }, Some(&format!("e{k:03}"))).unwrap();
+            sketch.add_curve(tanit_sketch::CurveKind::Ellipse { c, m, r: 2. }, Some(&format!("e{k:03}"))).unwrap();
         }
         let report = solve(&mut sketch);
         let profiles = find_profiles(&sketch);
@@ -1713,13 +1712,13 @@ mod tests {
     fn a_pick_past_the_whole_source_limit_is_not_saved_by_span_counts() {
         let mut sketch = Sketch::new();
         let major = sketch.add_point(Vec2::new(10., 0.), None).unwrap();
-        let ellipse = sketch.add_curve(solidcraft_sketch::CurveKind::Ellipse { c: 0, m: major, r: 5. }, None).unwrap();
+        let ellipse = sketch.add_curve(tanit_sketch::CurveKind::Ellipse { c: 0, m: major, r: 5. }, None).unwrap();
         sketch.add_freeform_offset(ellipse, true, -1.).unwrap();
         for k in 0..MAX_SELECTIONS {
             let centre = Vec2::new(30. + 10. * (k % 16) as f64, 10. * (k / 16) as f64);
             let c = sketch.add_point(centre, None).unwrap();
             let m = sketch.add_point(centre + Vec2::new(4., 0.), None).unwrap();
-            sketch.add_curve(solidcraft_sketch::CurveKind::Ellipse { c, m, r: 2. }, None).unwrap();
+            sketch.add_curve(tanit_sketch::CurveKind::Ellipse { c, m, r: 2. }, None).unwrap();
         }
         let mut document = crate::Document::new("offset ring in a large pick");
         let feature =
@@ -1965,7 +1964,7 @@ mod tests {
     fn periodic_offset_ring_whole_source_survives_adaptive_spans_and_reopen() {
         let mut sketch = Sketch::new();
         let major = sketch.add_point(Vec2::new(10., 0.), None).unwrap();
-        let ellipse = sketch.add_curve(solidcraft_sketch::CurveKind::Ellipse { c: 0, m: major, r: 5. }, None).unwrap();
+        let ellipse = sketch.add_curve(tanit_sketch::CurveKind::Ellipse { c: 0, m: major, r: 5. }, None).unwrap();
         let first = sketch.add_freeform_offset(ellipse, true, -1.).unwrap();
         sketch.add_freeform_offset(first, true, -0.5).unwrap();
         let mut document = crate::Document::new("periodic offset ring multiset");
@@ -2055,7 +2054,7 @@ mod tests {
             )
             .unwrap();
         model.evaluate(&document);
-        let initial_volume = solidcraft_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
+        let initial_volume = tanit_kernel::measure(&model.state().bodies[0].body).unwrap().volume;
         // Kernel measurement integrates the curved mesh. Scale the established
         // periodic-ring tolerance (0.05 mm³ at height3) to this height2 extrusion.
         // Exact profile identity and cold/warm equality below remain strict.
@@ -2083,7 +2082,7 @@ mod tests {
         assert!(updated_region.contains(ring_point));
         assert!(!updated_region.contains(source_point + normal * 0.5));
         assert!(!updated_region.contains(source_point + normal * 1.75));
-        let updated_volume = solidcraft_kernel::measure(&updated_state.bodies[0].body).unwrap().volume;
+        let updated_volume = tanit_kernel::measure(&updated_state.bodies[0].body).unwrap().volume;
         assert!(updated_volume > initial_volume);
         assert!(
             (updated_volume - 2. * updated_region.area()).abs() < volume_tolerance,
@@ -2093,7 +2092,7 @@ mod tests {
         let reopened_document = crate::Document::from_json(&document.to_json()).unwrap();
         cold.evaluate(&reopened_document);
         assert!(cold.results.iter().all(|result| result.error.is_none()));
-        assert!((solidcraft_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - updated_volume).abs() < 1e-6);
+        assert!((tanit_kernel::measure(&cold.state().bodies[0].body).unwrap().volume - updated_volume).abs() < 1e-6);
 
         // A new hole is a semantic boundary change, not the old ring. Whole-source
         // identities include holes and must not silently absorb the new material cutout.

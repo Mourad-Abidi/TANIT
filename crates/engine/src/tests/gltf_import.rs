@@ -4,7 +4,7 @@
 //! the bodies' appearances. Every file here is built by the test.
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::run;
 use crate::*;
@@ -54,7 +54,7 @@ fn cube_file() -> Cube {
 impl Cube {
     fn glb(&self, dir: &std::path::Path, name: &str) -> String {
         let path = dir.join(name);
-        std::fs::write(&path, solidcraft_io::glb_container(self.json.to_string().as_bytes(), &self.bin)).unwrap();
+        std::fs::write(&path, tanit_io::glb_container(self.json.to_string().as_bytes(), &self.bin)).unwrap();
         path.to_string_lossy().to_string()
     }
 }
@@ -67,7 +67,7 @@ fn shown_boxes(s: &Session) -> Vec<[i64; 6]> {
         .bodies
         .iter()
         .map(|b| {
-            let bb = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+            let bb = tanit_kernel::measure(&b.body).unwrap().bbox;
             [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(|v| (v * 1000.0).round() as i64)
         })
         .collect();
@@ -228,7 +228,7 @@ fn a_gltf_with_its_bin_next_to_it_opens_and_broken_files_say_why() {
     let e = s.execute("file.insert_mesh", &json!({"path": path})).unwrap_err().to_string();
     assert!(e.contains("cube.bin"), "{e}");
     let glb = dir.join("cut.glb");
-    let whole = solidcraft_io::glb_container(c.json.to_string().as_bytes(), &c.bin);
+    let whole = tanit_io::glb_container(c.json.to_string().as_bytes(), &c.bin);
     std::fs::write(&glb, &whole[..whole.len() / 2]).unwrap();
     let e = s.execute("file.insert_mesh", &json!({"path": glb.to_string_lossy()})).unwrap_err().to_string();
     assert!(e.contains("truncated") || e.contains("GLB"), "{e}");

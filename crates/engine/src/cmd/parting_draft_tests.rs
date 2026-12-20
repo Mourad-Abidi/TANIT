@@ -356,7 +356,7 @@ fn the_feature_saves_and_reads_back() {
     assert_eq!(saved["type"], json!("parting_draft"), "{saved}");
     assert!(saved.get("method").is_none(), "enlarge, the default, is left out: {saved}");
     assert_eq!(saved["split"], json!(true), "{saved}");
-    let back: solidcraft_doc::FeatureKind = serde_json::from_value(saved.clone()).expect("read back");
+    let back: tanit_doc::FeatureKind = serde_json::from_value(saved.clone()).expect("read back");
     assert_eq!(serde_json::to_value(&back).expect("saved again"), saved);
 }
 
@@ -919,13 +919,13 @@ fn an_angle_edit_keeps_the_recorded_normal() {
     run(&mut s, "solid.parting_draft", json!({"plane": "XY", "angle": 3, "split": true}));
     let id = last_feature(&s);
     let normal = |s: &Session| match s.doc.feature(id).map(|f| f.kind.clone()) {
-        Some(solidcraft_doc::FeatureKind::PartingDraft { normal, .. }) => normal,
+        Some(tanit_doc::FeatureKind::PartingDraft { normal, .. }) => normal,
         other => panic!("{other:?}"),
     };
     // As if the feature had been made while the plane pointed the other way (reversed upstream
     // since): the recorded normal is the opposite of the plane's normal now.
-    if let Some(solidcraft_doc::FeatureKind::PartingDraft { normal, .. }) = s.doc_mut().feature_mut(id).map(|f| &mut f.kind) {
-        *normal = solidcraft_doc::Dir(normal.0 * -1.0);
+    if let Some(tanit_doc::FeatureKind::PartingDraft { normal, .. }) = s.doc_mut().feature_mut(id).map(|f| &mut f.kind) {
+        *normal = tanit_doc::Dir(normal.0 * -1.0);
     }
     let recorded = normal(&s);
     run(&mut s, "timeline.redefine", json!({"feature": id, "command": "solid.parting_draft", "params": {"plane": "XY", "angle": 5, "split": true}}));
@@ -938,7 +938,7 @@ fn an_angle_edit_keeps_the_recorded_normal() {
 #[test]
 fn split_sides_keep_a_saved_body_offset() {
     let mut s = block(-10.0, 10.0);
-    let mut offset = solidcraft_doc::IDENTITY;
+    let mut offset = tanit_doc::IDENTITY;
     offset[3][1] = 7.0;
     std::sync::Arc::make_mut(&mut s.doc).body_offsets.insert("Part".into(), offset);
     s.model.evaluate(&s.doc);

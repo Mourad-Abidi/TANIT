@@ -4,8 +4,8 @@
 
 use solidcore_ops::cancel::CancelToken;
 use solidcore_ops::session;
-use solidcraft_kernel_api::runtime::{FailureCode, Runtime};
-use solidcraft_kernel_api::{ErrorCode, Rigor};
+use tanit_kernel_api::runtime::{FailureCode, Runtime};
+use tanit_kernel_api::{ErrorCode, Rigor};
 
 use super::Solidcore;
 
@@ -52,7 +52,7 @@ impl Runtime for Solidcore {
     }
 
     fn stop_token(&self) -> Option<CancelToken> {
-        solidcraft_smlib::stop::token()
+        tanit_smlib::stop::token()
     }
 
     fn take_failure_code(&self) -> Option<FailureCode> {
@@ -88,7 +88,7 @@ impl Runtime for Solidcore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_kernel_api::runtime::ErrorClass;
+    use tanit_kernel_api::runtime::ErrorClass;
 
     /// Guarded work gives its value, and a panic in it comes back as the internal error naming it.
     #[test]

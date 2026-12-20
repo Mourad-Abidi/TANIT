@@ -1,6 +1,6 @@
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI};
+use tanit_geom::prelude::*;
 
 use cad_values::{Plane, Seg2, Vec2, Vec3};
 
@@ -1889,7 +1889,7 @@ fn large_sketch_solves_fast() {
         sk.add_constraint(Length { l: l[1], value: 30.0 }, None).unwrap();
     }
     // CPU time: other tests running beside this one stretch wall-clock time, not this.
-    let t = solidcraft_testkit::CpuClock::start();
+    let t = tanit_testkit::CpuClock::start();
     let rep = solve(&mut sk);
     let ms = t.elapsed().as_millis();
     assert!(rep.ok());
@@ -1963,7 +1963,7 @@ fn long_connected_chain_solves() {
     }
     // CPU time: other tests running beside this one stretch wall-clock time (70 s against this
     // 10 s bound with every test binary running at once), not this.
-    let t = solidcraft_testkit::CpuClock::start();
+    let t = tanit_testkit::CpuClock::start();
     let rep = solve(&mut sk);
     let ms = t.elapsed().as_millis();
     eprintln!("chain: {ms} ms, iters {}", rep.iterations);
@@ -5102,7 +5102,7 @@ fn removing_a_point_from_a_spline_with_its_own_knots_is_refused() {
 /// piece of the spline in it (the extrude of such a profile was not a closed solid).
 #[test]
 fn a_loose_spline_tangent_to_an_arc_at_a_corner_leaves_the_loop_whole() {
-    use solidcraft_geom::Seg2Geom;
+    use tanit_geom::Seg2Geom;
     let mut sk = Sketch::new();
     let (o, corner, top) = (v(0.0, 0.0), v(10.0, 0.0), v(0.0, 10.0));
     sk.add_arc(o, corner, top, [None, None, None], Some("a1")).unwrap();

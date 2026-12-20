@@ -7,7 +7,7 @@ use std::f64::consts::{FRAC_PI_2, FRAC_PI_6, PI};
 
 use cad_values::Vec2;
 use cad_values::{Loop2, Seg2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use crate::lattice::{CIRCLE_SIDES, Lattice};
 use crate::region::{Bounds, Convex, EPS, Loop, Prim, Region, clip_halfplane, poly_area};

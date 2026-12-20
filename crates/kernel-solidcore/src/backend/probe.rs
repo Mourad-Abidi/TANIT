@@ -4,7 +4,7 @@
 use solidcore_ops::probe::{Classifier, Probe, SurfaceEvaluator, zone_tolerance_for_size};
 use solidcore_ops::wall_scan as ops_wall;
 use solidcore_record::brep::Surface;
-use solidcraft_kernel_api::{BodyProbe, PointMaterial, ProbeHit, Probes, SplineNet, WallQuery, WallRun, WallScan, WallVerdict};
+use tanit_kernel_api::{BodyProbe, PointMaterial, ProbeHit, Probes, SplineNet, WallQuery, WallRun, WallScan, WallVerdict};
 
 use super::Solidcore;
 use crate::body::Body;
@@ -119,7 +119,7 @@ impl Probes for Solidcore {
 mod tests {
     use solidcore_record::Vec3;
     use solidcore_record::brep::{Curve, Surface};
-    use solidcraft_kernel_api::{Curves, Probes};
+    use tanit_kernel_api::{Curves, Probes};
 
     use crate::backend::Solidcore;
 
@@ -188,7 +188,7 @@ mod tests {
     /// one 10 mm wall.
     #[test]
     fn wall_scan_reaches_solidcore_through_the_probe() {
-        use solidcraft_kernel_api::{WallQuery, WallVerdict};
+        use tanit_kernel_api::{WallQuery, WallVerdict};
         let b = crate::box_solid(Vec3::new(-50.0, -50.0, 0.0), Vec3::new(50.0, 50.0, 10.0)).unwrap();
         let scan = Solidcore
             .probe(&b, "wall scan", |p| {

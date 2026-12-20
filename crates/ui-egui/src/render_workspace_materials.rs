@@ -5,7 +5,7 @@ use std::sync::{Arc, Weak};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     doc::{
         Document,
         appearance_pack::{self, GlassBoundary, Recipe},
@@ -18,15 +18,15 @@ use solidcraft_engine::{
 
 use crate::{SolveApp, ui_kit};
 #[cfg(test)]
-use solidcraft_theme::Tokens;
-use solidcraft_viewport::{clear_coat::ClearCoat, surface::OpaqueSurface};
+use tanit_theme::Tokens;
+use tanit_viewport::{clear_coat::ClearCoat, surface::OpaqueSurface};
 
 const MAX_BINDINGS: usize = 128;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub(super) struct Target {
     #[serde(default)]
-    pub stable_target: Option<solidcraft_engine::doc::render_surface::RenderBodyTarget>,
+    pub stable_target: Option<tanit_engine::doc::render_surface::RenderBodyTarget>,
     pub ordinal: usize,
     pub name: String,
 }
@@ -50,14 +50,14 @@ impl Boundary {
 
 #[derive(Clone, Debug)]
 pub(super) struct Glass {
-    pub model: Option<solidcraft_engine::render::glass_model::GlassModel>,
+    pub model: Option<tanit_engine::render::glass_model::GlassModel>,
     pub recipe: Option<&'static str>,
     pub ior: f64,
     pub absorption: [f64; 3],
     pub boundary: Boundary,
     pub thickness: f64,
     pub shadows: bool,
-    pub subsurface: Option<solidcraft_engine::render::transmission::subsurface::Subsurface>,
+    pub subsurface: Option<tanit_engine::render::transmission::subsurface::Subsurface>,
 }
 impl Default for Glass {
     fn default() -> Self {
@@ -102,7 +102,7 @@ pub(super) struct Coat {
     pub ior: f64,
     /// Metallic paint flakes under the coat; `flakes` keeps its numbers while switched off.
     pub flakes_enabled: bool,
-    pub flakes: solidcraft_engine::doc::render_coat::FlakeMaterial,
+    pub flakes: tanit_engine::doc::render_coat::FlakeMaterial,
 }
 impl Default for Coat {
     fn default() -> Self {
@@ -149,8 +149,8 @@ pub(super) struct Binding {
     pub maps_enabled: bool,
     pub maps: Maps,
     replace_saved_optics: bool,
-    saved_source: Option<solidcraft_engine::doc::render_optics::OpticalMaterial>,
-    saved_coat_source: Option<solidcraft_engine::doc::render_coat::CoatMaterial>,
+    saved_source: Option<tanit_engine::doc::render_optics::OpticalMaterial>,
+    saved_coat_source: Option<tanit_engine::doc::render_coat::CoatMaterial>,
     coat_edited: bool,
 }
 impl Binding {
@@ -172,7 +172,7 @@ impl Binding {
             coat_edited: false,
         }
     }
-    pub(super) fn from_saved(target: Target, app: &SolveApp, optics: solidcraft_engine::doc::render_optics::OpticalMaterial) -> Self {
+    pub(super) fn from_saved(target: Target, app: &SolveApp, optics: tanit_engine::doc::render_optics::OpticalMaterial) -> Self {
         let mut binding = Self::new(target, app);
         binding.saved_source = Some(optics);
         binding.glass_enabled = true;
@@ -182,17 +182,17 @@ impl Binding {
             ior: optics.ior,
             absorption: optics.absorption_per_mm,
             boundary: match optics.boundary {
-                solidcraft_engine::doc::render_optics::OpticalBoundary::ThinSheet => Boundary::Thin,
-                solidcraft_engine::doc::render_optics::OpticalBoundary::ClosedBox => Boundary::Box,
-                solidcraft_engine::doc::render_optics::OpticalBoundary::ClosedMesh => Boundary::Closed,
+                tanit_engine::doc::render_optics::OpticalBoundary::ThinSheet => Boundary::Thin,
+                tanit_engine::doc::render_optics::OpticalBoundary::ClosedBox => Boundary::Box,
+                tanit_engine::doc::render_optics::OpticalBoundary::ClosedMesh => Boundary::Closed,
             },
-            thickness: if optics.boundary == solidcraft_engine::doc::render_optics::OpticalBoundary::ThinSheet { optics.thickness_mm } else { 1.0 },
+            thickness: if optics.boundary == tanit_engine::doc::render_optics::OpticalBoundary::ThinSheet { optics.thickness_mm } else { 1.0 },
             shadows: optics.shadow_transmission,
             subsurface: optics.subsurface,
         };
         binding
     }
-    fn hydrate_coat(&mut self, coat: solidcraft_engine::doc::render_coat::CoatMaterial) {
+    fn hydrate_coat(&mut self, coat: tanit_engine::doc::render_coat::CoatMaterial) {
         self.saved_coat_source = Some(coat);
         self.coat_edited = false;
         self.coat_enabled = true;
@@ -215,23 +215,23 @@ impl Binding {
     fn has_local_map_intent(&self) -> bool {
         self.maps_enabled || self.maps != Maps::default()
     }
-    fn coat_material(&self) -> solidcraft_engine::doc::render_coat::CoatMaterial {
-        solidcraft_engine::doc::render_coat::CoatMaterial {
+    fn coat_material(&self) -> tanit_engine::doc::render_coat::CoatMaterial {
+        tanit_engine::doc::render_coat::CoatMaterial {
             weight: self.coat.weight,
             roughness: self.coat.roughness,
             ior: self.coat.ior,
             flakes: self.coat.flakes_enabled.then_some(self.coat.flakes),
         }
     }
-    fn optics(&self) -> solidcraft_engine::doc::render_optics::OpticalMaterial {
-        solidcraft_engine::doc::render_optics::OpticalMaterial {
+    fn optics(&self) -> tanit_engine::doc::render_optics::OpticalMaterial {
+        tanit_engine::doc::render_optics::OpticalMaterial {
             model: self.glass.model,
             ior: self.glass.ior,
             absorption_per_mm: self.glass.absorption,
             boundary: match self.glass.boundary {
-                Boundary::Thin => solidcraft_engine::doc::render_optics::OpticalBoundary::ThinSheet,
-                Boundary::Box => solidcraft_engine::doc::render_optics::OpticalBoundary::ClosedBox,
-                Boundary::Closed => solidcraft_engine::doc::render_optics::OpticalBoundary::ClosedMesh,
+                Boundary::Thin => tanit_engine::doc::render_optics::OpticalBoundary::ThinSheet,
+                Boundary::Box => tanit_engine::doc::render_optics::OpticalBoundary::ClosedBox,
+                Boundary::Closed => tanit_engine::doc::render_optics::OpticalBoundary::ClosedMesh,
             },
             thickness_mm: if self.glass.boundary == Boundary::Thin { self.glass.thickness } else { 0.0 },
             shadow_transmission: self.glass.shadows,
@@ -296,7 +296,7 @@ pub(super) struct View {
 struct PendingRemoval {
     coat: bool,
     name: String,
-    target: solidcraft_engine::doc::render_surface::RenderBodyTarget,
+    target: tanit_engine::doc::render_surface::RenderBodyTarget,
     revision: u64,
     document: Weak<Document>,
 }
@@ -304,12 +304,12 @@ struct PendingRemoval {
 pub(super) fn read_targets(app: &mut SolveApp) -> Result<Vec<Target>, String> {
     let reply = app.run("render.scene", json!({}))?;
     let values = reply.get("bodies").and_then(Value::as_array).ok_or_else(|| tr!("render.error_scene_bodies").to_string())?;
-    if values.len() > solidcraft_engine::render::job::MAX_GPU_PATH_BODIES {
+    if values.len() > tanit_engine::render::job::MAX_GPU_PATH_BODIES {
         return Err(tr!("render.error_scene_body_limit").into());
     }
     let targets: Vec<Target> = serde_json::from_value(Value::Array(values.clone())).map_err(|e| e.to_string())?;
     if targets.iter().any(|t| {
-        t.ordinal >= solidcraft_engine::render::job::MAX_GPU_PATH_BODIES
+        t.ordinal >= tanit_engine::render::job::MAX_GPU_PATH_BODIES
             || t.name.is_empty()
             || t.name.len() > 1024
             || t.name.chars().any(char::is_control)
@@ -377,12 +377,12 @@ pub(super) fn refresh_render_revision(app: &mut SolveApp) {
 
 /// Overlay stable Glass drafts into a captured request only. Explicit binding
 /// remains the sole save action; ordinal inputs never replace these rows.
-pub(super) fn overlay_saved(app: &SolveApp, setup: &mut solidcraft_engine::doc::render_settings::RenderSetup) -> Result<(), String> {
+pub(super) fn overlay_saved(app: &SolveApp, setup: &mut tanit_engine::doc::render_settings::RenderSetup) -> Result<(), String> {
     overlay_coats(app, setup)?;
     overlay_optics(app, setup)
 }
 
-fn overlay_optics(app: &SolveApp, setup: &mut solidcraft_engine::doc::render_settings::RenderSetup) -> Result<(), String> {
+fn overlay_optics(app: &SolveApp, setup: &mut tanit_engine::doc::render_settings::RenderSetup) -> Result<(), String> {
     let view = &app.render_workspace.view.materials;
     for binding in
         view.bindings.iter().filter(|binding| binding.stable_optics() && binding.active() && (view.enabled || binding.saved_source.is_some()))
@@ -411,7 +411,7 @@ fn overlay_optics(app: &SolveApp, setup: &mut solidcraft_engine::doc::render_set
             setup
                 .optics
                 .set(
-                    solidcraft_engine::doc::render_optics::SavedOptics { target: target.clone(), optics: binding.optics() },
+                    tanit_engine::doc::render_optics::SavedOptics { target: target.clone(), optics: binding.optics() },
                     binding.saved_source.is_some(),
                 )
                 .map_err(|error| error.to_string())?;
@@ -422,7 +422,7 @@ fn overlay_optics(app: &SolveApp, setup: &mut solidcraft_engine::doc::render_set
 
 /// Stable coat edits use the same captured settings for CPU and GPU. This is a
 /// pure overlay; generic Save still requires the explicit coat binding action.
-pub(super) fn overlay_coats(app: &SolveApp, setup: &mut solidcraft_engine::doc::render_settings::RenderSetup) -> Result<(), String> {
+pub(super) fn overlay_coats(app: &SolveApp, setup: &mut tanit_engine::doc::render_settings::RenderSetup) -> Result<(), String> {
     if !app.render_workspace.view.materials.enabled {
         return Ok(());
     }
@@ -452,7 +452,7 @@ pub(super) fn overlay_coats(app: &SolveApp, setup: &mut solidcraft_engine::doc::
         } else {
             setup
                 .coats
-                .set(solidcraft_engine::doc::render_coat::SavedCoat { target: target.clone(), coat: binding.coat_material() }, true)
+                .set(tanit_engine::doc::render_coat::SavedCoat { target: target.clone(), coat: binding.coat_material() }, true)
                 .map_err(|error| error.to_string())?;
         }
     }
@@ -464,7 +464,7 @@ pub(super) fn path_compatibility(app: &SolveApp) -> Result<(), String> {
     // This is the same pure stable-target overlay used by image/live capture.
     // A user's explicit unsaved removal of an unsupported flag must already be
     // reflected by the availability of the transport it makes compatible.
-    let mut prospective = solidcraft_engine::doc::render_settings::RenderSetup {
+    let mut prospective = tanit_engine::doc::render_settings::RenderSetup {
         optics: app.render_workspace.view.draft.optics.clone(),
         coats: app.render_workspace.view.draft.coats.clone(),
         ..Default::default()
@@ -519,7 +519,7 @@ pub(super) fn params(app: &SolveApp, params: &mut Value) -> Result<(), String> {
             return Err(tr!(app, "render.material_saved_edit_pending").into());
         }
         let target = &binding.target;
-        if target.ordinal >= solidcraft_engine::render::job::MAX_GPU_PATH_BODIES
+        if target.ordinal >= tanit_engine::render::job::MAX_GPU_PATH_BODIES
             || target.name.is_empty()
             || target.name.len() > 1024
             || target.name.chars().any(char::is_control)
@@ -607,16 +607,14 @@ pub(super) fn params(app: &SolveApp, params: &mut Value) -> Result<(), String> {
             textures.push(wire);
         }
     }
-    if glass.len() > solidcraft_engine::render::job::MAX_GPU_DIELECTRICS
-        || textures.len() > solidcraft_engine::render::job::textures::MAX_TEXTURE_BINDINGS
-    {
+    if glass.len() > tanit_engine::render::job::MAX_GPU_DIELECTRICS || textures.len() > tanit_engine::render::job::textures::MAX_TEXTURE_BINDINGS {
         return Err(tr!(app, "render.material_limits").to_string());
     }
     if cpu {
         // Preserve all CPU lights, output, lens and sampling. This is the same
         // numerical override type produced by stable saved-optics lowering.
         params["raytrace"]["dielectrics"] = json!(glass);
-        let options: solidcraft_engine::render::job::RaytraceOptions =
+        let options: tanit_engine::render::job::RaytraceOptions =
             serde_json::from_value(params["raytrace"].clone()).map_err(|error| error.to_string())?;
         options.validate().map_err(|error| error.to_string())?;
     } else {
@@ -827,7 +825,7 @@ fn glass_controls(app: &mut SolveApp, ui: &mut egui::Ui, binding: &mut Binding) 
             crate::scenario::publish_target("render:glass:subsurface-enable", toggle.rect);
             if toggle.changed() {
                 glass.subsurface =
-                    scatter.then_some(solidcraft_engine::render::transmission::subsurface::Subsurface { scattering_per_mm: 0.1, anisotropy: 0.0 });
+                    scatter.then_some(tanit_engine::render::transmission::subsurface::Subsurface { scattering_per_mm: 0.1, anisotropy: 0.0 });
                 changed = true;
             }
             if let Some(subsurface) = &mut glass.subsurface {
@@ -865,7 +863,7 @@ fn glass_controls(app: &mut SolveApp, ui: &mut egui::Ui, binding: &mut Binding) 
 }
 
 fn advanced_glass_controls(app: &SolveApp, ui: &mut egui::Ui, glass: &mut Glass) -> bool {
-    use solidcraft_engine::render::glass_model::{Dispersion, GlassModel, ThinFilm};
+    use tanit_engine::render::glass_model::{Dispersion, GlassModel, ThinFilm};
     let before = glass.model;
     let mut enabled = before.is_some();
     let toggle = ui_kit::checkbox(ui, tr!(app, "render.glass_model_enable"), &mut enabled);
@@ -1214,7 +1212,7 @@ fn saved_coat_controls(app: &mut SolveApp, ui: &mut egui::Ui, binding: &mut Bind
         && !binding.glass_enabled
         && binding.current(app)
         && binding.target.stable_target.is_some()
-        && (target.is_some() || app.render_workspace.view.draft.coats.len() < solidcraft_engine::doc::render_coat::MAX_COAT_BINDINGS)
+        && (target.is_some() || app.render_workspace.view.draft.coats.len() < tanit_engine::doc::render_coat::MAX_COAT_BINDINGS)
         && matches!(app.render_workspace.view.method, super::ImageMethod::CpuRaytrace | super::ImageMethod::GpuRaytrace);
     let mut discard = false;
     ui.horizontal(|ui| {
@@ -1515,7 +1513,7 @@ fn reflection_section(app: &mut SolveApp, ui: &mut egui::Ui, body: Option<&str>)
     };
     let title = tr!(app, "render.appearance_editor.reflections").to_owned();
     ui_kit::method_section(ui, "render:appearance:reflections", &title, "CPU", reason.as_deref(), |ui| {
-        use solidcraft_engine::render::job::ReflectionMode;
+        use tanit_engine::render::job::ReflectionMode;
         let name = body.unwrap_or_default();
         let mut mode = app
             .render_workspace

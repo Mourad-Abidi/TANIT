@@ -1,4 +1,4 @@
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{
     PointCloudDeleteParams, PointCloudDeleteResult, PointCloudEditParams, PointCloudEditResult, PointCloudInsertParams, PointCloudInsertResult,

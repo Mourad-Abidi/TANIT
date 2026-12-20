@@ -3,10 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{Mat, apply_point};
-use solidcraft_geom::{Aabb3, Bvh, Mesh, MeshGeom};
-use solidcraft_kernel::api::record::Vec3;
+use tanit_derive::json;
+use tanit_doc::{Mat, apply_point};
+use tanit_geom::{Aabb3, Bvh, Mesh, MeshGeom};
+use tanit_kernel::api::record::Vec3;
 
 use super::{
     CachedBody, ContactGeometry, Gap, MEASURED, Member, MemberKey, OUT_OF_COLLISION_WORK, Outlines, PLACED, Placed, limit, member_pair, reach_box,
@@ -108,7 +108,7 @@ fn revolute_cannot_cross_a_blocker_between_clear_endpoints() {
     assert!(result["stopped_by_contact"].is_object(), "{result}");
     let angle = s.doc.assembly.joints.iter().find(|j| j.name == "Pivot").unwrap().values[0];
     assert!(angle > 60_f64.to_radians() && angle < 90_f64.to_radians(), "angle={angle}");
-    let arm = solidcraft_doc::apply_point(&solidcraft_doc::joints::occurrence_world(&s.doc, occurrence(&s, "Arm")), Vec3::new(22.0, 0.0, 0.0));
+    let arm = tanit_doc::apply_point(&tanit_doc::joints::occurrence_world(&s.doc, occurrence(&s, "Arm")), Vec3::new(22.0, 0.0, 0.0));
     assert!(arm.y > 20.0 && arm.x > 2.0, "{arm:?}");
 }
 
@@ -156,7 +156,7 @@ fn over_budget_sweep_errors_and_restores_document() {
 #[test]
 fn thin_tilted_plates_cannot_cross_between_axis_bound_samples() {
     let mut s = Session::default();
-    let normal = solidcraft_doc::apply_vector(&solidcraft_doc::rigid(Vec3::ZERO, Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0), 55_f64.to_radians()), Vec3::Z);
+    let normal = tanit_doc::apply_vector(&tanit_doc::rigid(Vec3::ZERO, Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0), 55_f64.to_radians()), Vec3::Z);
     for name in ["Plate A", "Plate B"] {
         run(&mut s, "component.activate", json!({"component": 0}));
         run(&mut s, "component.create", json!({"name": name}));
@@ -1069,20 +1069,20 @@ fn only_pairs_near_each_other_have_their_meshes_placed() {
 #[test]
 fn a_reach_box_holds_every_placed_point() {
     let shapes = [
-        solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::new(0.3, -0.4, 1.0), 3.0, 8.0).unwrap(),
-        solidcraft_kernel::sphere(Vec3::new(-12.0, 4.0, 2.0), 3.5).unwrap(),
-        solidcraft_kernel::torus(Vec3::new(5.0, -15.0, 1.0), 400.0, 100.0).unwrap(),
-        solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 0.5)).unwrap(),
+        tanit_kernel::cylinder(Vec3::ZERO, Vec3::new(0.3, -0.4, 1.0), 3.0, 8.0).unwrap(),
+        tanit_kernel::sphere(Vec3::new(-12.0, 4.0, 2.0), 3.5).unwrap(),
+        tanit_kernel::torus(Vec3::new(5.0, -15.0, 1.0), 400.0, 100.0).unwrap(),
+        tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 0.5)).unwrap(),
     ];
     let mut rng = Lcg(7);
     let mut unit = move || (rng.draw() % 2_000_001) as f64 / 1e6 - 1.0;
     for body in shapes {
         let chord = (body.size() * 1e-3).max(1e-3);
-        let mesh = std::sync::Arc::new(body.mesh(&solidcraft_kernel::MeshTolerance::chord(chord)).unwrap());
+        let mesh = std::sync::Arc::new(body.mesh(&tanit_kernel::MeshTolerance::chord(chord)).unwrap());
         let mut kept = CachedBody {
             name: String::new(),
             path: Vec::new(),
-            offset: solidcraft_doc::IDENTITY,
+            offset: tanit_doc::IDENTITY,
             exact_box: body.exact_bounds().unwrap(),
             mesh,
             size: body.size(),
@@ -1105,13 +1105,13 @@ fn a_reach_box_holds_every_placed_point() {
         }
         let whole = |b: &Aabb3| b.min.x == f64::NEG_INFINITY && b.max.z == f64::INFINITY;
         for value in [f64::NAN, f64::INFINITY] {
-            let mut frame = solidcraft_doc::IDENTITY;
+            let mut frame = tanit_doc::IDENTITY;
             (frame[0][0], frame[1][1], frame[2][0]) = (value, value, value);
             let reach = reach_box(&kept, &frame);
             assert!(whole(&reach), "{value}: {reach:?}");
         }
         kept.exact_box = Aabb3::EMPTY;
-        assert!(whole(&reach_box(&kept, &solidcraft_doc::IDENTITY)));
+        assert!(whole(&reach_box(&kept, &tanit_doc::IDENTITY)));
     }
 }
 

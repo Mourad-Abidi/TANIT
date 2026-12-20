@@ -223,7 +223,7 @@ pub fn pattern_member_catalogue_at(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use solidcraft_sketch::Sketch;
+    use tanit_sketch::Sketch;
 
     #[test]
     fn distinct_tools_with_the_same_whole_profile_identity_are_not_selectable() {

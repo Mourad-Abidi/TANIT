@@ -4,8 +4,8 @@
 
 use egui::Color32;
 use serde_json::{Value, json};
-use solidcraft_kernel::FaceKind;
-use solidcraft_theme::Tokens;
+use tanit_kernel::FaceKind;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::ui_kit::{DetailKey, Details};
@@ -13,7 +13,7 @@ use crate::viewport::Hit;
 
 /// The colour the view draws a face of `kind` in: its kind's, else the theme's body grey.
 pub(crate) fn kind_colour(t: &Tokens, kind: FaceKind) -> Color32 {
-    FaceKind::ALL.iter().position(|k| *k == kind).and_then(|at| solidcraft_theme::kernel_kind(&t.kernel_kinds, at)).unwrap_or(t.body)
+    FaceKind::ALL.iter().position(|k| *k == kind).and_then(|at| tanit_theme::kernel_kind(&t.kernel_kinds, at)).unwrap_or(t.body)
 }
 
 /// The name of a kind of face, as the legend and the tooltip say it.
@@ -83,7 +83,7 @@ thread_local! {
     /// The model the legend last read (held weakly: a closed design's is freed) and the kinds of
     /// face it has: read again only when the model changes, so a large model is not walked every
     /// frame.
-    static SHOWN_KINDS: std::cell::RefCell<Option<(std::sync::Weak<solidcraft_engine::doc::ModelState>, Vec<FaceKind>)>> =
+    static SHOWN_KINDS: std::cell::RefCell<Option<(std::sync::Weak<tanit_engine::doc::ModelState>, Vec<FaceKind>)>> =
         const { std::cell::RefCell::new(None) };
 }
 
@@ -98,7 +98,7 @@ fn shown_kinds(app: &SolveApp) -> Vec<FaceKind> {
         }
         let mut found = std::collections::BTreeSet::new();
         for b in &state.bodies {
-            found.extend(solidcraft_kernel::face_kinds(&b.body));
+            found.extend(tanit_kernel::face_kinds(&b.body));
         }
         let kinds: Vec<FaceKind> = found.into_iter().collect();
         *kept = Some((std::sync::Arc::downgrade(&state), kinds.clone()));

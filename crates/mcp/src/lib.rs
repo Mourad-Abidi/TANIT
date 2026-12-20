@@ -52,11 +52,11 @@ pub use server::NotificationSink;
 pub use server::Server;
 pub use skill_reference::skill_file;
 pub use skill_reference::skills;
-pub use solidcraft_mcp_server::PROTOCOL_VERSION;
-pub use solidcraft_mcp_server::SUPPORTED_VERSIONS;
 pub use step_log::STEP_LOG_ENV;
 pub use step_log::STEP_LOG_FLAG;
 pub use step_log::StepLog;
+pub use tanit_mcp_server::PROTOCOL_VERSION;
+pub use tanit_mcp_server::SUPPORTED_VERSIONS;
 pub use tools::ASSISTANT_TOOLS;
 pub use tools::CORE_TOOLS;
 pub use tools::CallContext;
@@ -68,7 +68,7 @@ pub use tools::tool_definitions_with;
 
 use std::path::PathBuf;
 
-use solidcraft_engine::io::vfs::{self, PathScope};
+use tanit_engine::io::vfs::{self, PathScope};
 
 /// The folders `solidcraft-cli mcp` lets its agent read, write and delete in by default: the
 /// app's own recovery folder, this server's private scratch folder (screenshots), and each
@@ -78,7 +78,7 @@ use solidcraft_engine::io::vfs::{self, PathScope};
 /// folder and anything above it never count by themselves, so `~/.ssh`, `~/.bashrc` and other
 /// dotfiles are out of reach unless a folder holding them is allowed on purpose.
 pub fn agent_scope(allowed: impl IntoIterator<Item = PathBuf>) -> PathScope {
-    agent_scope_with(solidcraft_engine::recovery::default_dir(), allowed)
+    agent_scope_with(tanit_engine::recovery::default_dir(), allowed)
 }
 
 /// [`agent_scope`] with the recovery folder given (tests).

@@ -2,11 +2,11 @@
 //! sketch text's outlines; OK runs `sketch.edit_text`. The canvas follows the fields as they
 //! change (live `sketch.edit_text`); the whole edit is one undo step and Cancel puts the text
 //! back. The Text tool places a text and opens this dialog on it, so a new text is typed here too.
-use solidcraft_engine::geom::prelude::*;
 use std::sync::{Arc, OnceLock};
+use tanit_engine::geom::prelude::*;
 
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     Sel,
     doc::expr::Kind as ValueKind,
     sketch::{LinkKind, LinkSource, TextAlign, TextStyle, TextVerticalAlign},
@@ -132,11 +132,11 @@ pub(crate) fn one_letter() -> bool {
 /// whole. The letters' counters (the inside of an O) are left out, and a click inside one picks
 /// that counter alone (#4753); inside one, a letter is a letter again. The picked profile comes
 /// first.
-pub(crate) fn text_profiles(s: &solidcraft_engine::Session, sketch: u64, index: usize) -> Option<Vec<usize>> {
+pub(crate) fn text_profiles(s: &tanit_engine::Session, sketch: u64, index: usize) -> Option<Vec<usize>> {
     let state = crate::open_meshing::session_world(s);
     let ss = state.sketch(sketch)?;
     // The one text bounding a profile, with or without other curves.
-    let text_of = |profile: &solidcraft_engine::sketch::Profile| -> Option<String> {
+    let text_of = |profile: &tanit_engine::sketch::Profile| -> Option<String> {
         let mut link: Option<&str> = None;
         for id in profile.curve_ids() {
             let curve = ss.sketch.curves.iter().find(|curve| curve.id == id)?;
@@ -157,7 +157,7 @@ pub(crate) fn text_profiles(s: &solidcraft_engine::Session, sketch: u64, index: 
             curve.construction = true;
         }
     }
-    let outlines = solidcraft_engine::sketch::find_profiles(&own);
+    let outlines = tanit_engine::sketch::find_profiles(&own);
     let in_letter = |i: usize| {
         ss.profiles.get(i).is_some_and(|p| {
             let at = p.region.interior_point();
@@ -424,7 +424,7 @@ pub(crate) fn preview(app: &mut SolveApp, k: &mut Tx) -> Option<Result<(), Strin
 
 /// A field typed as `name = value`, as just its value.
 fn value_of_definition(v: &mut Value) {
-    if let Some((_, rhs)) = v.as_str().and_then(solidcraft_engine::doc::expr::definition) {
+    if let Some((_, rhs)) = v.as_str().and_then(tanit_engine::doc::expr::definition) {
         *v = json!(rhs);
     }
 }
@@ -500,7 +500,7 @@ pub(crate) fn refresh(app: &SolveApp, k: &mut Tx) -> bool {
 fn font_has_bold_face(name: &str) -> bool {
     let trimmed = name.trim();
     let font = if trimmed.is_empty() { None } else { Some(trimmed) };
-    solidcraft_engine::sketch::font_data_styled(font, true, false).is_ok()
+    tanit_engine::sketch::font_data_styled(font, true, false).is_ok()
 }
 
 /// The dialog's rows; true when Enter was pressed in a value field or in the text (Shift+Enter
@@ -511,11 +511,11 @@ pub(crate) fn rows(host: &mut impl ToolBody, k: &mut Tx, inputs: &mut [SelInput]
     const HORIZONTAL: [TextAlign; 3] = [TextAlign::Left, TextAlign::Center, TextAlign::Right];
     let mut horizontal = HORIZONTAL.iter().position(|v| *v == k.style.align).unwrap_or(0);
     let mut vertical = VERTICAL.iter().position(|v| *v == k.style.vertical_align).unwrap_or(0);
-    let horizontal_names = ["sketch_text.align_left", "sketch_text.align_center", "sketch_text.align_right"].map(solidcraft_ui_text::tr_by_id);
+    let horizontal_names = ["sketch_text.align_left", "sketch_text.align_center", "sketch_text.align_right"].map(tanit_ui_text::tr_by_id);
     let vertical_names = ["sketch_text.valign_baseline", "sketch_text.valign_top", "sketch_text.valign_middle", "sketch_text.valign_bottom"]
-        .map(solidcraft_ui_text::tr_by_id);
+        .map(tanit_ui_text::tr_by_id);
 
-    let builtin = tr!("sketch_text.builtin_font", family = solidcraft_engine::sketch::DEFAULT_FONT_FAMILY);
+    let builtin = tr!("sketch_text.builtin_font", family = tanit_engine::sketch::DEFAULT_FONT_FAMILY);
     let current = if k.font.trim().is_empty() { &builtin } else { &k.font };
     let families = host.font_families();
     let mut fonts = vec![("", builtin.as_str(), Some("dialog:Font built-in"))];
@@ -645,7 +645,7 @@ pub(crate) fn families(ctx: &egui::Context) -> Option<Arc<Vec<String>>> {
         {
             let ctx = ctx.clone();
             let spawned = std::thread::Builder::new().name("font list".into()).spawn(move || {
-                let _ = FAMILIES.set(Arc::new(solidcraft_engine::sketch::installed_families()));
+                let _ = FAMILIES.set(Arc::new(tanit_engine::sketch::installed_families()));
                 ctx.request_repaint();
             });
             if spawned.is_err() {
@@ -695,8 +695,7 @@ fn edit_params(app: &SolveApp, k: &Tx) -> Result<Value, String> {
             v
         };
         // A field that names parameters, or names its value (`h = 10`, #4071), goes as typed.
-        let names_parameters =
-            !solidcraft_engine::doc::expr::references(value).is_empty() || solidcraft_engine::doc::expr::definition(value).is_some();
+        let names_parameters = !tanit_engine::doc::expr::references(value).is_empty() || tanit_engine::doc::expr::definition(value).is_some();
         *out = match given {
             Some(e) => json!(e),
             None if value != initial && names_parameters => json!(value.trim()),
@@ -917,7 +916,7 @@ mod tests {
         assert_eq!(sk.link(&link).unwrap().source, expected);
         assert!(!h.app.session.world_state().unwrap().sketch(sid).unwrap().profiles.is_empty());
         let changed = h.app.session.doc.to_json();
-        let reopened = solidcraft_engine::Session::new(solidcraft_engine::doc::Document::from_json(&changed).unwrap());
+        let reopened = tanit_engine::Session::new(tanit_engine::doc::Document::from_json(&changed).unwrap());
         assert_eq!(reopened.doc.sketch(sid).unwrap().link(&link).unwrap().source, expected);
         h.app.run("edit.undo", json!({})).unwrap();
         assert_eq!(h.app.session.doc.to_json(), before);
@@ -1070,7 +1069,7 @@ mod tests {
         h.app.session.selection = vec![Sel::SketchCurve { id: curve, sketch: None }];
         h.app.start("sketch.edit_text");
         assert!(editing(&h.app));
-        crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut h.app, tanit_engine::Session::default()).unwrap();
         assert!(!editing(&h.app));
     }
 
@@ -1133,7 +1132,7 @@ mod tests {
         h.frames(3);
     }
 
-    fn exprs_of(h: &Harness, link: &str) -> solidcraft_engine::sketch::TextExprs {
+    fn exprs_of(h: &Harness, link: &str) -> tanit_engine::sketch::TextExprs {
         let sid = h.app.session.active_sketch.unwrap();
         let LinkSource::Text { exprs, .. } = h.app.session.doc.sketch(sid).unwrap().link(link).unwrap().source.clone() else { panic!("text source") };
         *exprs
@@ -1523,12 +1522,12 @@ mod tests {
         h.app.run("sketch.rectangle.two_point", json!({"p0":[-5,-5],"p1":[40,8]})).unwrap();
         let state = h.app.session.world_state().unwrap();
         let profiles = &state.sketch(sid).unwrap().profiles;
-        let below = solidcraft_engine::sketch::profile_at_point(profiles, stem).unwrap();
+        let below = tanit_engine::sketch::profile_at_point(profiles, stem).unwrap();
         let picked = text_profiles(&h.app.session, sid, below).unwrap();
         assert_eq!(picked[0], below);
         assert!(picked.len() > 2, "the letters are cut in pieces: {picked:?}");
         assert!((area(&h, &picked) - whole).abs() < 1e-5 * whole, "{} {whole}", area(&h, &picked));
-        let round = solidcraft_engine::sketch::profile_at_point(profiles, cad_values::Vec2::new(-3.0, -3.0)).unwrap();
+        let round = tanit_engine::sketch::profile_at_point(profiles, cad_values::Vec2::new(-3.0, -3.0)).unwrap();
         assert!(text_profiles(&h.app.session, sid, round).is_none());
     }
 

@@ -9,7 +9,7 @@
 use std::cell::Cell;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -128,13 +128,13 @@ fn fallback_box_after_failed_exact_bounds_is_worked_out_again() {
 
     // Call 1 under a stopped token: `exact_bounds()` fails and `complete_unmeshed_box` falls back
     // to `outline_bounds()`, which must not be kept in `PairCache`.
-    let stop = solidcraft_kernel::Stop::new();
+    let stop = tanit_kernel::Stop::new();
     stop.stop();
     assert!(stop.within(|| solid[0].body.exact_bounds()).is_err(), "exact_bounds must fail under a stopped token");
     BOXES_MADE.with(|c| c.set(0));
     let (boxes_1, incomplete_1) = stop.within(|| {
         super::super::resolve_boxes(1, &[0], None, &s.clearance_cache, key, |&i| {
-            super::super::complete_unmeshed_box(&solid[i], solidcraft_geom::Aabb3::EMPTY, None)
+            super::super::complete_unmeshed_box(&solid[i], tanit_geom::Aabb3::EMPTY, None)
         })
     });
     assert_eq!(BOXES_MADE.with(Cell::get), 1);
@@ -146,7 +146,7 @@ fn fallback_box_after_failed_exact_bounds_is_worked_out_again() {
     // full radius-5 sphere, and is kept in `PairCache`.
     BOXES_MADE.with(|c| c.set(0));
     let (boxes_2, incomplete_2) = super::super::resolve_boxes(1, &[0], None, &s.clearance_cache, key, |&i| {
-        super::super::complete_unmeshed_box(&solid[i], solidcraft_geom::Aabb3::EMPTY, None)
+        super::super::complete_unmeshed_box(&solid[i], tanit_geom::Aabb3::EMPTY, None)
     });
     assert_eq!(BOXES_MADE.with(Cell::get), 1, "next call must recompute after a failed exact_bounds");
     assert_eq!(incomplete_2, vec![true]);
@@ -165,7 +165,7 @@ fn fallback_box_after_failed_exact_bounds_is_worked_out_again() {
     // Call 3: now that the exact box is kept, no box is worked out again.
     BOXES_MADE.with(|c| c.set(0));
     let (boxes_3, incomplete_3) = super::super::resolve_boxes(1, &[0], None, &s.clearance_cache, key, |&i| {
-        super::super::complete_unmeshed_box(&solid[i], solidcraft_geom::Aabb3::EMPTY, None)
+        super::super::complete_unmeshed_box(&solid[i], tanit_geom::Aabb3::EMPTY, None)
     });
     assert_eq!(BOXES_MADE.with(Cell::get), 0, "exact box must be reused once kept");
     assert_eq!(boxes_3, boxes_2);
@@ -189,10 +189,10 @@ fn missing_shape_nearest_distance_is_worked_out_again() {
 
     let mesh_a = solid[0].mesh();
     let mesh_b = solid[1].mesh();
-    let shape_b = solidcraft_kernel::DistanceShape::new(&solid[1].body, &mesh_b, solid[1].display_tol());
+    let shape_b = tanit_kernel::DistanceShape::new(&solid[1].body, &mesh_b, solid[1].display_tol());
 
     // Call 1 with body 0's shape missing: returns `Ok(None)` and must not cache it.
-    let missing_shapes: [Option<solidcraft_kernel::DistanceShape<'_>>; 2] = [None, Some(shape_b)];
+    let missing_shapes: [Option<tanit_kernel::DistanceShape<'_>>; 2] = [None, Some(shape_b)];
     NEAREST_MEASURED.with(|c| c.set(0));
     let first = super::super::resolve_nearest(&[(0, 1)], &s.clearance_cache, distance_key, |pairs| {
         Some(pairs.iter().map(|&(i, j)| super::super::measure_nearest_pair(&missing_shapes, i, j, tol)).collect())
@@ -202,8 +202,8 @@ fn missing_shape_nearest_distance_is_worked_out_again() {
     assert!(s.clearance_cache.lock().unwrap().1.distances.is_empty(), "Ok(None) from a missing shape must not be kept");
 
     // Call 2 with both shapes present: the pair is measured again and yields the exact 6 mm gap.
-    let shape_a = solidcraft_kernel::DistanceShape::new(&solid[0].body, &mesh_a, solid[0].display_tol());
-    let shape_b = solidcraft_kernel::DistanceShape::new(&solid[1].body, &mesh_b, solid[1].display_tol());
+    let shape_a = tanit_kernel::DistanceShape::new(&solid[0].body, &mesh_a, solid[0].display_tol());
+    let shape_b = tanit_kernel::DistanceShape::new(&solid[1].body, &mesh_b, solid[1].display_tol());
     let present_shapes = [Some(shape_a), Some(shape_b)];
     NEAREST_MEASURED.with(|c| c.set(0));
     let second = super::super::resolve_nearest(&[(0, 1)], &s.clearance_cache, distance_key, |pairs| {

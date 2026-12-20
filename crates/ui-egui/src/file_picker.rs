@@ -119,7 +119,7 @@ impl SolveApp {
             return;
         }
         // The dialog offers the files installed importer plugins read too.
-        solidcraft_engine::io::formats::set_plugin_open_filters(solidcraft_engine::plugin::open_filters(&self.session));
+        tanit_engine::io::formats::set_plugin_open_filters(tanit_engine::plugin::open_filters(&self.session));
         self.begin_picker(|services| services.pick_open.as_ref().map(|pick| pick(filters)), Box::new(complete));
     }
 
@@ -310,9 +310,9 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_engine::geom::prelude::*;
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
+    use tanit_engine::geom::prelude::*;
 
     #[derive(Default)]
     struct Answer {
@@ -809,7 +809,7 @@ mod tests {
             h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         }
         let path = h.dir.join("image.png");
-        let png = solidcraft_viewport::png(1, 1, vec![255, 0, 0, 255]).unwrap();
+        let png = tanit_viewport::png(1, 1, vec![255, 0, 0, 255]).unwrap();
         std::fs::write(&path, png).unwrap();
         let answer = picker(&mut h.app, false);
         h.app.start(command);

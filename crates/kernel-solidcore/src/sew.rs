@@ -11,25 +11,25 @@
 //! geometric edge keep an edge each.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::cmp::Reverse;
 use std::collections::hash_map::Entry;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::Arc;
+use tanit_geom::prelude::*;
 
 use crate::face_flux::face_flux;
 use solidcore_ops::eval_surface::ExactSurface;
 use solidcore_ops::pcurve;
 use solidcore_record::Vec3;
 use solidcore_record::brep::{self as b, Curve2};
-use solidcraft_geom::Ring;
+use tanit_geom::Ring;
 
 use crate::body::Body;
 use crate::{KernelError, Result, guard};
 
 /// A boundary edge, a face's surface and a face to sew, and the limits of a Bézier chain edge:
 /// the interface's.
-pub use solidcraft_kernel_api::op_values::{EdgeSpec, FaceSpec, MAX_CHAIN_DEGREE, MAX_CHAIN_POINTS, SurfSpec};
+pub use tanit_kernel_api::op_values::{EdgeSpec, FaceSpec, MAX_CHAIN_DEGREE, MAX_CHAIN_POINTS, SurfSpec};
 
 /// What sewing reads of an edge, beside kernel-api's value.
 trait EdgeReads {
@@ -481,7 +481,7 @@ fn arc_curve(a: Vec3, b: Vec3, mid: Vec3) -> Result<(b::Curve, [f64; 2])> {
 
 /// Sew the faces into a closed solid.
 pub fn sew(faces: &[FaceSpec]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sew");
+    let _span = tanit_profile::span("kernel", "sew");
     sew_impl(faces, false, None).map(|(body, _)| body)
 }
 
@@ -492,7 +492,7 @@ pub fn sew(faces: &[FaceSpec]) -> Result<Body> {
 /// own; and a face whose loops meet at a vertex (a hole's corner on its face's outline) has them
 /// as one loop through it (see [`join_touching_loops`]).
 pub fn sew_touching(faces: &[FaceSpec]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sew_touching");
+    let _span = tanit_profile::span("kernel", "sew_touching");
     sew_impl(faces, true, None).map(|(body, _)| body)
 }
 
@@ -500,7 +500,7 @@ pub fn sew_touching(faces: &[FaceSpec]) -> Result<Body> {
 /// `faces`; `None` when that could not be followed): what lets the caller name the body's faces
 /// by what it made each from.
 pub fn sew_touching_traced(faces: &[FaceSpec]) -> Result<(Body, Option<Vec<usize>>)> {
-    let _span = solidcraft_profile::span("kernel", "sew_touching");
+    let _span = tanit_profile::span("kernel", "sew_touching");
     sew_impl(faces, true, None)
 }
 
@@ -990,7 +990,7 @@ fn sew_impl(faces: &[FaceSpec], touching: bool, sources: Option<&[Option<crate::
             }
         }
         let made = assemble(Parts { vertices, edges, faces: out, tolerance: tol }, true)?;
-        let smlib = solidcraft_profile::scope("kernel", "sew.smlib_from_record", || solidcraft_smlib::Brep::from_record(&made.brep, true))
+        let smlib = tanit_profile::scope("kernel", "sew.smlib_from_record", || tanit_smlib::Brep::from_record(&made.brep, true))
             .map_err(|e| crate::smlib_error("sew: SMLib", e))?;
         let (body, order) = crate::native::body_from_smlib_ordered(&smlib)?;
         // The face of `faces` each face of the body was built from: record face `c` is SMLib's
@@ -1430,7 +1430,7 @@ pub(crate) struct Assembled {
 /// group within four quarters.
 fn align_coaxial_frames(faces: &mut [PartFace], edges: &[PartEdge], tol: f64) {
     let nf = faces.len();
-    let face_frames: Vec<Option<b::Frame>> = faces.iter().map(|f| solidcraft_kernel_services::brep::form::frame_of(&f.surface)).collect();
+    let face_frames: Vec<Option<b::Frame>> = faces.iter().map(|f| tanit_kernel_services::brep::form::frame_of(&f.surface)).collect();
     let mut given_on = vec![false; edges.len()];
     for u in faces.iter().flat_map(|f| f.loops.iter().flatten()).filter(|u| u.given.is_some()) {
         if let Some(slot) = given_on.get_mut(u.edge as usize) {
@@ -1466,7 +1466,7 @@ fn align_coaxial_frames(faces: &mut [PartFace], edges: &[PartEdge], tol: f64) {
             .iter()
             .copied()
             .filter(|&fi| {
-                face_frames[fi].as_ref().is_some_and(|fr| solidcraft_kernel_services::brep::form::on_frame(&e.curve, e.interval, fr, tol).is_some())
+                face_frames[fi].as_ref().is_some_and(|fr| tanit_kernel_services::brep::form::on_frame(&e.curve, e.interval, fr, tol).is_some())
             })
             .collect();
         if let Some(&first) = coaxial.first() {
@@ -1492,7 +1492,7 @@ fn align_coaxial_frames(faces: &mut [PartFace], edges: &[PartEdge], tol: f64) {
                     return true;
                 }
                 let f = &faces[fj];
-                let Some(aligned) = solidcraft_kernel_services::brep::form::aligned_to_frame(&f.surface, ref_frame, tol) else {
+                let Some(aligned) = tanit_kernel_services::brep::form::aligned_to_frame(&f.surface, ref_frame, tol) else {
                     return false;
                 };
                 let boundary: Vec<Vec<(&b::Curve, [f64; 2], bool)>> = f
@@ -1510,7 +1510,7 @@ fn align_coaxial_frames(faces: &mut [PartFace], edges: &[PartEdge], tol: f64) {
                 solidcore_ops::eval_surface::extent(&aligned, &boundary, tol)
                     .ok()
                     .flatten()
-                    .and_then(|ex| solidcraft_kernel_services::brep::form::turn_quarters(&aligned, ex, 0.0))
+                    .and_then(|ex| tanit_kernel_services::brep::form::turn_quarters(&aligned, ex, 0.0))
                     .is_some_and(|q| q <= 4)
             })
         };
@@ -1524,7 +1524,7 @@ fn align_coaxial_frames(faces: &mut [PartFace], edges: &[PartEdge], tol: f64) {
         let Some(ref_frame) = anchor else { continue };
         for &fj in g {
             if turnable[fj]
-                && let Some(aligned) = solidcraft_kernel_services::brep::form::aligned_to_frame(&faces[fj].surface, ref_frame, tol)
+                && let Some(aligned) = tanit_kernel_services::brep::form::aligned_to_frame(&faces[fj].surface, ref_frame, tol)
             {
                 faces[fj].surface = aligned;
             }
@@ -1539,7 +1539,7 @@ fn align_coaxial_frames(faces: &mut [PartFace], edges: &[PartEdge], tol: f64) {
 /// shells (sheets) in the infinite region; everything in canonical order and validated.
 /// `solid`: every shell must be closed.
 pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
-    let _span = solidcraft_profile::span("kernel", "assemble");
+    let _span = tanit_profile::span("kernel", "assemble");
     let fail = |m: String| KernelError::Invalid(format!("sew: {m}"));
     let Parts { vertices, edges, mut faces, tolerance: tol } = parts;
     let nf = faces.len();
@@ -1581,14 +1581,14 @@ pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
     // keeps it, and an edge the caller gave a pcurve for keeps the parameter that pcurve is on.
     let mut frames_of: Vec<Vec<b::Frame>> = vec![Vec::new(); edges.len()];
     for f in &faces {
-        let Some(frame) = solidcraft_kernel_services::brep::form::frame_of(&f.surface) else { continue };
+        let Some(frame) = tanit_kernel_services::brep::form::frame_of(&f.surface) else { continue };
         for u in f.loops.iter().flatten() {
             if let Some(slot) = frames_of.get_mut(u.edge as usize) {
                 slot.push(frame.clone());
             }
         }
     }
-    let edge_forms = solidcraft_profile::span("kernel", "sew.edge_forms");
+    let edge_forms = tanit_profile::span("kernel", "sew.edge_forms");
     let mut labels: Vec<(b::Curve, [f64; 2])> = Vec::with_capacity(edges.len());
     let mut forms: Vec<Option<(b::Curve, [f64; 2])>> = Vec::with_capacity(edges.len());
     for ((e, frames), given) in edges.iter().zip(&frames_of).zip(&given_on) {
@@ -1604,7 +1604,7 @@ pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
             forms.push(None);
             continue;
         }
-        let (label, interval, form) = solidcraft_kernel_services::brep::form::edge(&e.curve, e.interval, frames.iter(), tol)
+        let (label, interval, form) = tanit_kernel_services::brep::form::edge(&e.curve, e.interval, frames.iter(), tol)
             .ok_or_else(|| fail("an arc of more than one turn".into()))?;
         labels.push((label, interval));
         forms.push(form);
@@ -1612,7 +1612,7 @@ pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
     // Each face on its NURBS form: a cylinder, cone, sphere or torus over the extent its label's
     // pcurves give, then every pcurve again on the forms, exactly.
     drop(edge_forms);
-    let face_pcurves = solidcraft_profile::span("kernel", "sew.face_pcurves");
+    let face_pcurves = tanit_profile::span("kernel", "sew.face_pcurves");
     let mut pcs: Vec<Vec<Vec<Curve2>>> = Vec::with_capacity(nf);
     let mut domains = Vec::with_capacity(nf);
     let mut face_forms: Vec<Option<b::Surface>> = Vec::with_capacity(nf);
@@ -1625,7 +1625,7 @@ pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
                 .filter(|(_, _, given)| given.is_none())
                 .filter_map(|&(e, _, _)| {
                     let edge = edges.get(e as usize)?;
-                    let _span = solidcraft_profile::span("kernel", "sew.folded_pcurve");
+                    let _span = tanit_profile::span("kernel", "sew.folded_pcurve");
                     Some((e, pcurve::folded_pcurve(&f.surface, form, &edge.curve, edge.interval)?))
                 })
                 .collect()
@@ -1641,10 +1641,7 @@ pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
                 let extent = solidcore_ops::eval_surface::extent(&f.surface, &boundary, tol)
                     .map_err(|e| fail(format!("face {fi}: {e}")))?
                     .ok_or_else(|| fail(format!("face {fi}: its boundary is not on its surface")))?;
-                Some(
-                    solidcraft_kernel_services::brep::form::surface(&f.surface, extent)
-                        .ok_or_else(|| fail(format!("face {fi}: more than one turn")))?,
-                )
+                Some(tanit_kernel_services::brep::form::surface(&f.surface, extent).ok_or_else(|| fail(format!("face {fi}: more than one turn")))?)
             }
             _ => None,
         };
@@ -1678,7 +1675,7 @@ pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
     }
     // Closed shells: the volume their outward normals enclose, positive for a solid's outside.
     let flux_of = |g: &[usize], field: &dyn Fn(Vec3) -> Vec3| -> Result<f64> {
-        let _span = solidcraft_profile::span("kernel", "sew.face_flux");
+        let _span = tanit_profile::span("kernel", "sew.face_flux");
         let mut sum = 0.0;
         for &f in g {
             let (Some(face), Some(pc), Some(ls), Some(dom)) = (faces.get(f), pcs.get(f), loops.get(f), domains.get(f)) else { continue };
@@ -1798,7 +1795,7 @@ pub(crate) fn assemble(parts: Parts, solid: bool) -> Result<Assembled> {
         .collect();
     let record_vertices = vertices.iter().map(|point| b::Vertex { point: *point, tolerance: tol }).collect();
     let loose = b::Brep { version: b::VERSION, tolerance: tol, regions, shells, faces: record_faces, edges: record_edges, vertices: record_vertices };
-    let part = solidcraft_profile::scope("kernel", "sew.canonical", || loose.canonical())
+    let part = tanit_profile::scope("kernel", "sew.canonical", || loose.canonical())
         .map_err(|e| KernelError::Failed(format!("sew: the record is invalid: {e}")))?;
     let mut face_new = vec![usize::MAX; nf];
     for (c, &f) in part.faces.iter().enumerate() {
@@ -2290,11 +2287,11 @@ mod tests {
                     best = best.min(t.elapsed().as_secs_f64() * 1e3);
                     drop(body);
                 }
-                solidcraft_profile::reset();
-                solidcraft_profile::set_enabled(true);
+                tanit_profile::reset();
+                tanit_profile::set_enabled(true);
                 let body = sew(&faces).unwrap();
-                solidcraft_profile::set_enabled(false);
-                let report = solidcraft_profile::report();
+                tanit_profile::set_enabled(false);
+                let report = tanit_profile::report();
                 println!("SEWBENCH {name} pieces={n} faces={} best_ms={best:.3}", body.face_count());
                 println!("{}", report.table(14));
                 if let Some(dir) = &dump {

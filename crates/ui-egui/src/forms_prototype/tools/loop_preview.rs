@@ -2,7 +2,7 @@
 use super::*;
 
 type Curves = Vec<Vec<Vec3>>;
-type Command = Result<solidcraft_engine::ComputedCommands, String>;
+type Command = Result<tanit_engine::ComputedCommands, String>;
 type Geometry = Result<Curves, String>;
 
 pub(super) fn unavailable(app: &SolveApp) -> Option<&'static str> {
@@ -15,7 +15,7 @@ struct Source {
     document_id: String,
     authoring: u64,
     form: (u64, u64),
-    options: solidcraft_engine::schema::forms_prototype::FinishOptions,
+    options: tanit_engine::schema::forms_prototype::FinishOptions,
     tool_preview: bool,
     context: u64,
     tolerance: u64,
@@ -192,7 +192,7 @@ pub(super) fn hover(app: &mut SolveApp, ctx: &egui::Context, face: usize, axis: 
 }
 
 #[cfg(any(not(target_arch = "wasm32"), test))]
-fn compute(copy: solidcraft_engine::Session, parameters: serde_json::Value, stopped: &str) -> (Geometry, Command) {
+fn compute(copy: tanit_engine::Session, parameters: serde_json::Value, stopped: &str) -> (Geometry, Command) {
     let prepared = copy.compute_commands(&[("form.prototype.insert_loop".into(), parameters)], None);
     match prepared {
         Ok(prepared) => {
@@ -281,7 +281,7 @@ pub(super) fn commit(app: &mut SolveApp, ctx: &egui::Context, face: usize, axis:
 }
 
 #[cfg(test)]
-pub(super) fn install_for_test(app: &mut SolveApp, face: usize, axis: usize) -> (Geometry, solidcraft_engine::doc::forms::Definition) {
+pub(super) fn install_for_test(app: &mut SolveApp, face: usize, axis: usize) -> (Geometry, tanit_engine::doc::forms::Definition) {
     let desired = key(app, face, axis).unwrap();
     let result = compute(app.session.scratch(), desired.parameters(), "preview stopped");
     let (geometry_tx, geometry) = std::sync::mpsc::channel();

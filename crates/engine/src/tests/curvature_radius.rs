@@ -3,7 +3,7 @@
 //! source's every triangle moved.
 
 use serde_json::json;
-use solidcraft_geom::MeshGeom as _;
+use tanit_geom::MeshGeom as _;
 
 use crate::{Session, SurfaceAnalysis};
 
@@ -15,12 +15,12 @@ fn default_curvature_radius_makes_no_moved_mesh() {
     s.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30, "body_name": "Block"})).unwrap();
     s.execute("solid.pattern.rectangular", &json!({"bodies": ["Block"], "dir1": [1, 0, 0], "count1": 3, "spacing1": 40})).unwrap();
     let before = s.model.state();
-    let copies: Vec<&solidcraft_doc::ModelBody> = before.bodies.iter().filter(|b| b.placed_definition().is_some()).collect();
+    let copies: Vec<&tanit_doc::ModelBody> = before.bodies.iter().filter(|b| b.placed_definition().is_some()).collect();
     assert_eq!(copies.len(), 2, "the copies are their source moved");
     assert!(copies.iter().all(|b| b.cached_mesh().is_none()), "no copy is meshed yet");
     s.execute("inspect.curvature_map", &json!({})).unwrap();
     let st = s.model.state();
-    let copies: Vec<&solidcraft_doc::ModelBody> = st.bodies.iter().filter(|b| b.placed_definition().is_some()).collect();
+    let copies: Vec<&tanit_doc::ModelBody> = st.bodies.iter().filter(|b| b.placed_definition().is_some()).collect();
     assert_eq!(copies.len(), 2);
     assert!(copies.iter().all(|b| b.cached_mesh().is_none()), "no moved copy of a mesh is made");
     let Some(SurfaceAnalysis::Curvature { radius }) = s.analysis else { panic!("{:?}", s.analysis) };

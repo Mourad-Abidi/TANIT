@@ -56,7 +56,7 @@ pub fn rows(app: &SolveApp, host: &mut impl ToolBody, dashed: &mut bool, toleran
 pub fn run(app: &mut SolveApp, dashed: bool, tolerance: f64, zero_origin: bool) -> Result<(), String> {
     let tolerance_locked = app.policy.locks("view_dxf_tolerance");
     let tolerance = if tolerance_locked { app.preferences.view_dxf_tolerance } else { tolerance };
-    if !solidcraft_engine::cmd::view_dxf_exportable(&app.session) {
+    if !tanit_engine::cmd::view_dxf_exportable(&app.session) {
         return Err(app.tr_label("No visible bodies or sketches to export.").into());
     }
     if !tolerance.is_finite() || !(0.0001..=1.0).contains(&tolerance) {
@@ -98,14 +98,14 @@ pub(crate) fn progress_text(work: Option<(&str, usize, usize)>) -> String {
         "dxf_write" => "dxf.progress.write",
         _ => "dxf.progress.meshes",
     };
-    format!("{}: {done}/{total}", solidcraft_ui_text::tr_label(label))
+    format!("{}: {done}/{total}", tanit_ui_text::tr_label(label))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use cad_values::Vec3;
-    use solidcraft_viewport::StandardView;
+    use tanit_viewport::StandardView;
 
     #[test]
     fn view_dxf_file_menu_exports_with_the_current_camera_and_remembers_hidden_choice() {

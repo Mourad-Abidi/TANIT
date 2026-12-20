@@ -1,10 +1,10 @@
 //! Retained round-tube end cuts and their cylindrical developments: the record and its
 //! certificate. Every quantity (how a mate fits an end, how far a cut reaches, the unwrapped cut)
-//! is the kernel's, through `solidcraft_feature_frames::tube_cope_route`. No display mesh is used.
+//! is the kernel's, through `tanit_feature_frames::tube_cope_route`. No display mesh is used.
 
 use cad_values::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_feature_frames::tube_cope_route::{self as ops, Refusal, TemplateRefusal};
+use tanit_feature_frames::tube_cope_route::{self as ops, Refusal, TemplateRefusal};
 
 use crate::{DocError, ModelBody, Result};
 
@@ -117,7 +117,7 @@ pub struct Unwrapped {
 
 #[derive(Clone, Debug)]
 pub(crate) struct CertifiedMember {
-    pub shape: solidcraft_kernel::Body,
+    pub shape: tanit_kernel::Body,
     pub data: RoundMember,
 }
 
@@ -231,7 +231,7 @@ impl RoundMember {
         let cut = self.cuts.iter().find(|c| c.end == end).ok_or_else(|| invalid("this member end has no retained cope"))?;
         let mates: Vec<(Vec3, f64)> = cut.cylinders.iter().map(|c| (c.axis, c.radius)).collect();
         let cope = ops::Cope { end: &t, radius: self.radius, mates: &mates, depth: cut.depth_bound };
-        let watcher = solidcraft_kernel::watch::current();
+        let watcher = tanit_kernel::watch::current();
         let cancelled = || watcher.as_ref().is_some_and(|w| w.cancelled());
         let unwrapped = ops::template(&cope, seam, tolerance, MAX_TEMPLATE_SEGMENTS, &cancelled)
             .map_err(|_| invalid("invalid retained cope geometry"))?

@@ -1,6 +1,6 @@
 //! Copyable, optionally selectable results in a compact table or wrapping rows.
 use crate::ui_kit;
-use solidcraft_ui_intent::form::Readout;
+use tanit_ui_intent::form::Readout;
 
 pub(super) fn show(
     ui: &mut egui::Ui,
@@ -23,7 +23,7 @@ pub(super) fn show(
                 ui_kit::text(ui, value, ui_kit::Text::Report(report, false));
             } else if *copy {
                 ui.horizontal_top(|ui| {
-                    let size = solidcraft_theme::Tokens::get().form_close_size;
+                    let size = tanit_theme::Tokens::get().form_close_size;
                     let width = (ui.available_width() - size - ui.spacing().item_spacing.x).max(0.0);
                     ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                         let text = ui_kit::text(ui, &format!("{name}  {value}"), ui_kit::Text::Report(report, false));
@@ -31,7 +31,7 @@ pub(super) fn show(
                     });
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
                     // The button's id comes from its `Ui`: each row's own.
-                    let copy = ui.push_id(key, |ui| ui_kit::icon_button_at(ui, rect, "copy", solidcraft_ui_text::tr_label("Copy"))).inner;
+                    let copy = ui.push_id(key, |ui| ui_kit::icon_button_at(ui, rect, "copy", tanit_ui_text::tr_label("Copy"))).inner;
                     crate::scenario::publish_target(&format!("{namespace}:copy:{key}"), copy.rect);
                     if copy.clicked() {
                         ui.ctx().copy_text(value.clone());
@@ -50,8 +50,8 @@ pub(super) fn show(
     }
     let width = rows.iter().map(|entry| ui_kit::ContentWidth::label(ui, &entry.value)).fold(ui_kit::row_height(), f32::max);
     let columns = [
-        ui_kit::Column::new(solidcraft_ui_text::tr_label("Name"), 1.0).flex(),
-        ui_kit::Column::new(solidcraft_ui_text::tr_label("Value"), 2.0).flex().min_content_width(width),
+        ui_kit::Column::new(tanit_ui_text::tr_label("Name"), 1.0).flex(),
+        ui_kit::Column::new(tanit_ui_text::tr_label("Value"), 2.0).flex().min_content_width(width),
         ui_kit::Column::new("", 0.0).icon_only(),
     ];
     ui_kit::report_list(ui, id, ui_kit::table_row_height() * 10.0, &columns, "", |ui, table| {
@@ -66,7 +66,7 @@ pub(super) fn show(
                 crate::scenario::publish_rect(&format!("dialog:report:{key}"), cell.rect);
                 row.cell(|ui| {
                     if *copy {
-                        let button = ui.push_id(key, |ui| ui_kit::StageBar::icon_action(ui, "copy", solidcraft_ui_text::tr_label("Copy"))).inner;
+                        let button = ui.push_id(key, |ui| ui_kit::StageBar::icon_action(ui, "copy", tanit_ui_text::tr_label("Copy"))).inner;
                         crate::scenario::publish_target(&format!("{namespace}:copy:{key}"), button.rect);
                         if button.clicked() {
                             ui.ctx().copy_text(value.clone());

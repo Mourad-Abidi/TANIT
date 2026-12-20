@@ -25,9 +25,9 @@
 use std::f64::consts::{SQRT_2, TAU};
 
 use cad_values::{Plane, Vec3};
-use solidcraft_geom::PlaneGeom;
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, BoolOp, KernelError, affine, box_solid, transform_matrix};
+use tanit_geom::PlaneGeom;
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, BoolOp, KernelError, affine, box_solid, transform_matrix};
 
 /// The most layers a layout may have, and the most passes in one layer.
 pub const MAX_LAYERS: usize = 20;
@@ -108,7 +108,7 @@ pub fn weld_passes(weld: &Body, frame: &Plane, parts: &[&Body], layout: &[u32]) 
     let mut room = box_solid(Vec3::new(x0 - dx, y0 - dy, z0 - 1.0), Vec3::new(x1 + dx, y1 + dy, z1 + 1.0))?;
     for part in parts {
         let part = transform_matrix(part, to_frame)?;
-        room = solidcraft_kernel::boolean(&room, &part, BoolOp::Cut)?.ok_or(PassRefusal::Invalid("parts that leave no room round the weld"))?;
+        room = tanit_kernel::boolean(&room, &part, BoolOp::Cut)?.ok_or(PassRefusal::Invalid("parts that leave no room round the weld"))?;
     }
     // one round bar along the weld, of radius 1, scaled into each pass's ellipse
     let circle = [Curve::Arc { center: [0.0, 0.0, z0], axis: [0.0, 0.0, 1.0], reference: [1.0, 0.0, 0.0], radius: 1.0, start: 0.0, end: TAU }];
@@ -118,14 +118,14 @@ pub fn weld_passes(weld: &Body, frame: &Plane, parts: &[&Body], layout: &[u32]) 
     for (j, &m) in layout.iter().enumerate() {
         let (ya, yb) = (y0 + j as f64 * height, y0 + (j + 1) as f64 * height);
         let slab = box_solid(Vec3::new(x0 - 1.0, ya, z0 - 1.0), Vec3::new(x1 + 1.0, yb, z1 + 1.0))?;
-        let layer = solidcraft_kernel::boolean(&w, &slab, BoolOp::Intersect)?.ok_or(PassRefusal::Invalid("a layer the weld does not reach"))?;
+        let layer = tanit_kernel::boolean(&w, &slab, BoolOp::Intersect)?.ok_or(PassRefusal::Invalid("a layer the weld does not reach"))?;
         let lb = layer.exact_bounds()?;
         let width = (lb.max.x - lb.min.x) / f64::from(m);
         for i in 0..m {
             let (hx, hy) = (width / 2.0, height / 2.0);
             let (cx, cy) = (lb.min.x + (f64::from(i) + 0.5) * width, (ya + yb) / 2.0);
             let ellipse = [[SQRT_2 * hx, 0.0, 0.0, 0.0], [0.0, SQRT_2 * hy, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [cx, cy, 0.0, 1.0]];
-            let bead = solidcraft_kernel::boolean(&transform_matrix(&bar, ellipse)?, &room, BoolOp::Intersect)?;
+            let bead = tanit_kernel::boolean(&transform_matrix(&bar, ellipse)?, &room, BoolOp::Intersect)?;
             let number = beads.len() + 1;
             beads.push((j, bead.ok_or(PassRefusal::Covered { number })?));
         }
@@ -138,7 +138,7 @@ pub fn weld_passes(weld: &Body, frame: &Plane, parts: &[&Body], layout: &[u32]) 
             if *later_layer > layer + 1 {
                 break;
             }
-            body = solidcraft_kernel::boolean(&body, later, BoolOp::Cut)?.ok_or(PassRefusal::Covered { number: k + 1 })?;
+            body = tanit_kernel::boolean(&body, later, BoolOp::Cut)?.ok_or(PassRefusal::Covered { number: k + 1 })?;
         }
         passes.push(Pass { layer: *layer, number: k + 1, body: transform_matrix(&body, to_model)? });
     }

@@ -382,13 +382,13 @@ mod tests {
         let (mut app, face) = hierarchical_hover_fixture();
         let before = app.session.forms_prototype.as_ref().unwrap().definition();
         let old_undo = app.session.forms_prototype.as_ref().unwrap().inspect()["undo"].as_u64().unwrap();
-        let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let (geometry, expected) = loop_preview::install_for_test(&mut app, face, 0);
         assert!(!geometry.as_ref().unwrap().is_empty());
         loop_preview::hover(&mut app, &egui::Context::default(), face, 0);
         assert_eq!(&app.forms_prototype.tools.preview.as_ref().unwrap().4, geometry.as_ref().unwrap());
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().definition(), before);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
         loop_preview::commit(&mut app, &egui::Context::default(), face, 0);
         assert!(app.forms_prototype.pending.is_some(), "the existing command worker handoff owns acceptance");
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().definition(), before);
@@ -404,7 +404,7 @@ mod tests {
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.session.execute("form.prototype.create", &json!({"primitive":"face","dimensions":[12,4,1],"segments":[3,1,1],"levels":0})).unwrap();
         app.session.execute("form.prototype.refine", &json!({"faces":[0,2],"counts":[2,2]})).unwrap();
-        app.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+        app.session.param_check = tanit_engine::schema::ParamCheck::Strict;
         app.forms_prototype.controls.tolerance = "0.01 mm".into();
         app.forms_prototype.tools.mode = Mode::Edge;
         app.forms_prototype.tools.axis = 1;
@@ -484,7 +484,7 @@ mod tests {
     fn hierarchical_loop_cancel_drains_one_worker_and_never_authors_or_accepts_its_result() {
         let (mut app, face) = hierarchical_hover_fixture();
         let before = app.session.forms_prototype.as_ref().unwrap().inspect();
-        let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let _ = loop_preview::install_for_test(&mut app, face, 0);
         loop_preview::cancel(&mut app);
         assert!(loop_preview::has_pending_for_test(&app), "cancellation retains a running worker until its result drains");
@@ -493,7 +493,7 @@ mod tests {
         assert!(!loop_preview::has_ready_for_test(&app));
         assert!(app.forms_prototype.tools.preview.is_none() && app.forms_prototype.pending.is_none());
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect(), before);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
     }
 
     #[test]
@@ -502,16 +502,16 @@ mod tests {
             let (mut app, face) = hierarchical_hover_fixture();
             let _ = loop_preview::install_for_test(&mut app, face, 0);
             if new_document {
-                app.session = solidcraft_engine::Session::default();
+                app.session = tanit_engine::Session::default();
             } else {
                 let p = app.session.forms_prototype.as_ref().unwrap().cage.points[0] + Vec3::new(0.1, 0.0, 0.0);
                 app.session.execute("form.prototype.set_vertices", &json!({"vertices":[0],"positions":[[p.x,p.y,p.z]]})).unwrap();
             }
-            let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+            let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
             loop_preview::poll(&mut app);
             assert!(!loop_preview::has_ready_for_test(&app));
             assert!(app.forms_prototype.tools.preview.is_none() && app.forms_prototype.pending.is_none());
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
         }
     }
 
@@ -530,22 +530,22 @@ mod tests {
                 app.session.execute("form.prototype.finish_options", &json!({"tolerance":"0.02 mm"})).unwrap();
             }
             let before = app.session.forms_prototype.as_ref().unwrap().inspect();
-            let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+            let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
             finish::tick(&mut app);
             assert!(app.forms_prototype.pending.is_none());
             assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect(), before);
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
         }
     }
 
-    fn fixture() -> (SolveApp, Vec<solidcraft_engine::doc::forms::EdgeCurve>, Proj, Pos2, Pos2) {
+    fn fixture() -> (SolveApp, Vec<tanit_engine::doc::forms::EdgeCurve>, Proj, Pos2, Pos2) {
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.session.execute("form.prototype.create", &json!({"primitive":"face","dimensions":[10,10,1],"segments":[1,1,1],"levels":0})).unwrap();
         app.forms_prototype.controls.tolerance = "0.01 mm".into();
         let face = app.session.forms_prototype.as_ref().unwrap().cage.faces[0].clone();
         let a = [face[0].min(face[1]), face[0].max(face[1])];
         let b = [face[2].min(face[3]), face[2].max(face[3])];
-        let curves = solidcraft_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
+        let curves = tanit_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
         fit(&mut app);
         app.cam.pitch = std::f64::consts::FRAC_PI_2;
         let projection = crate::viewport::projection(&app, egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 700.0)));
@@ -558,7 +558,7 @@ mod tests {
     fn insertion_click_fifo_keeps_cached_a_cold_b_then_a_in_actual_click_order() {
         let (mut app, descriptors, projection, a, b) = fixture();
         let original = app.session.forms_prototype.as_ref().unwrap().inspect();
-        let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let expected_a = curves::nearest(&app, &projection, a).unwrap();
         let expected_b = curves::nearest(&app, &projection, b).unwrap();
         curve::point(&mut app, &egui::Context::default(), &projection, a, true);
@@ -575,7 +575,7 @@ mod tests {
             assert!(actual.2.dist(expected.2) < 1e-8);
         }
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect(), original);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
     }
     #[test]
     fn undo_insert_points_removes_the_latest_pending_click_then_the_latest_ready_point() {

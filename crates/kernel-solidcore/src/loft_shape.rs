@@ -20,7 +20,7 @@ use solidcore_record::{Plane, Seg2, Vec2, Vec3};
 
 use crate::{KernelError, Result};
 
-pub use solidcraft_kernel_api::op_values::{LoftEndFrame, LoftLeave, LoftPoint, LoftShape, LoftShown};
+pub use tanit_kernel_api::op_values::{LoftEndFrame, LoftLeave, LoftPoint, LoftShape, LoftShown};
 
 /// An end as solidcore takes it: the angle in radians. The one place degrees become radians.
 fn leave_ops(leave: LoftLeave) -> OpsLeave {
@@ -265,7 +265,7 @@ pub fn loft_outline_place(points: &[Vec3], lengths: &[f64], point: Vec3) -> f64 
     solidcore_ops::sweep::loft_outline_place(&given, lengths, point.into())
 }
 
-pub use solidcraft_kernel_api::op_values::LoftArrowsGiven;
+pub use tanit_kernel_api::op_values::LoftArrowsGiven;
 
 /// The directions a loft end's arrows stand in: the unit direction of the strength arrow at
 /// angle 0, and the unit direction square to it a positive angle turns it towards (`None` where

@@ -66,7 +66,7 @@ pub struct ScanAlignment {
     pub source: Frame3D,
     /// Target right-handed orthonormal frame.
     pub target: Frame3D,
-    /// Column-major 4×4 transform (`m[col][row]`, matching `solidcraft_doc::Mat`).
+    /// Column-major 4×4 transform (`m[col][row]`, matching `tanit_doc::Mat`).
     pub column_major: [[f64; 4]; 4],
     /// Row-major 4×4 transform (`m[row][col]`).
     pub row_major: [[f64; 4]; 4],

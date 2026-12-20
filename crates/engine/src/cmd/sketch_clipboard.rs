@@ -15,9 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cad_values::Vec2;
 use serde_json::{Value, json};
-use solidcraft_doc::Document;
-use solidcraft_geom::Aabb2;
-use solidcraft_sketch::{Analysis, ConstraintKind, CopiedOffsets, CurveKind, LinkKind, LinkSource, Sketch};
+use tanit_doc::Document;
+use tanit_geom::Aabb2;
+use tanit_sketch::{Analysis, ConstraintKind, CopiedOffsets, CurveKind, LinkKind, LinkSource, Sketch};
 
 use super::sketch::edit;
 use super::sketch_store;
@@ -85,8 +85,8 @@ pub struct ClipConstraint {
     pub driven: bool,
     pub text: Option<Vec2>,
     /// Its tolerance, role and count (RFC 0025), pasted with it.
-    pub tolerance: Option<solidcraft_sketch::DimensionTolerance>,
-    pub role: solidcraft_sketch::DimensionRole,
+    pub tolerance: Option<tanit_sketch::DimensionTolerance>,
+    pub role: tanit_sketch::DimensionRole,
     pub count: Option<u32>,
 }
 
@@ -110,7 +110,7 @@ pub struct ClipGroup {
     pub curves: Vec<usize>,
     /// Its axis, when that was copied too.
     pub axis: Option<usize>,
-    pub scale: solidcraft_sketch::GroupScale,
+    pub scale: tanit_sketch::GroupScale,
     pub name: Option<String>,
     /// The constraints it holds, as indices into [`SketchClip::constraints`].
     pub held: Vec<usize>,
@@ -170,15 +170,15 @@ impl SketchClip {
         clip.pastes = 0;
         for c in &mut clip.constraints {
             let Some((expr, unit)) = c.param.as_mut() else { continue };
-            if solidcraft_doc::expr::references(expr).is_empty() {
+            if tanit_doc::expr::references(expr).is_empty() {
                 continue;
             }
             let v = c.kind.value().unwrap_or_default();
-            if solidcraft_doc::expr::unit_info(unit).is_none() {
+            if tanit_doc::expr::unit_info(unit).is_none() {
                 *unit = if c.kind.is_angle() { "rad" } else { "mm" }.into();
             }
-            let value = if c.kind.is_angle() { solidcraft_doc::expr::Value::angle(v) } else { solidcraft_doc::expr::Value::length(v) };
-            let shown = solidcraft_doc::expr::value_in_unit(value, unit);
+            let value = if c.kind.is_angle() { tanit_doc::expr::Value::angle(v) } else { tanit_doc::expr::Value::length(v) };
+            let shown = tanit_doc::expr::value_in_unit(value, unit);
             *expr = format!("{}", if shown.is_finite() { shown } else { 0.0 });
         }
         for (src, _) in &mut clip.texts {
@@ -385,7 +385,7 @@ fn clip_of(doc: &Document, sk: &Sketch, id: u64, ids: &[String], whole: bool, cm
         let mut kind = match sk.held_kind_now(&c.id) {
             Some(kind) => {
                 let in_whole = whole_groups.iter().any(|(b, _)| holds.get(b.id.as_str()).is_some_and(|h| h.contains(&c.id)));
-                if !in_whole && solidcraft_sketch::kind_residual(sk, &kind) > solidcraft_sketch::CONSISTENT {
+                if !in_whole && tanit_sketch::kind_residual(sk, &kind) > tanit_sketch::CONSISTENT {
                     continue;
                 }
                 kind
@@ -550,7 +550,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
 /// in `doc`. A name is found as [`super::features::find_sketch`] finds one: `component`'s own sketch
 /// first, and a name several sketches share is refused with their ids.
 fn sketch_in(doc: &Document, key: &Value, component: Option<u64>, cmd: &str) -> Result<u64> {
-    let is_sketch = |f: &solidcraft_doc::Feature| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. });
+    let is_sketch = |f: &tanit_doc::Feature| matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. });
     let (name, found) = match key {
         Value::Number(n) => {
             let id = n.as_u64().ok_or_else(|| bad(cmd, "`from` must be a sketch id or name"))?;
@@ -573,7 +573,7 @@ fn sketch_in(doc: &Document, key: &Value, component: Option<u64>, cmd: &str) -> 
         _ => return Err(bad(cmd, "`from` must be a sketch id or name")),
     };
     let f = found.ok_or_else(|| bad(cmd, format!("no sketch `{name}`")))?;
-    if !matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. }) {
+    if !matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. }) {
         return Err(bad(cmd, format!("`{name}` is not a sketch")));
     }
     Ok(f.id)
@@ -611,8 +611,7 @@ fn replace(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let clip = match &file {
         Some(path) => {
-            let (other, _) =
-                solidcraft_io::read_design_file(path, None::<fn(solidcraft_io::DesignPreview)>).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
+            let (other, _) = tanit_io::read_design_file(path, None::<fn(tanit_io::DesignPreview)>).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
             let source = sketch_in(&other, from, Some(0), cmd)?;
             whole_clip(&other, source, cmd)?.for_another_design()
         }
@@ -672,8 +671,8 @@ type PastedIds = (Vec<String>, Vec<String>, Vec<String>, BTreeMap<String, String
 /// curves still exist by id. When `keep_ids` is `true`, each copied curve and point takes its
 /// source id where `sk` has no entity of that id yet (a fresh id otherwise).
 fn paste_clip(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: Vec2, same_sketch: bool, keep_ids: bool) -> Result<PastedIds> {
-    if sk.curves.len().saturating_add(clip.curves.len()) > solidcraft_sketch::limits::max_curves() {
-        return Err(solidcraft_sketch::SketchError::TooLarge.into());
+    if sk.curves.len().saturating_add(clip.curves.len()) > tanit_sketch::limits::max_curves() {
+        return Err(tanit_sketch::SketchError::TooLarge.into());
     }
     let mut pts = Vec::with_capacity(clip.points.len());
     let origin = sk.points.iter().position(|q| q.id == ORIGIN);
@@ -689,7 +688,7 @@ fn paste_clip(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: Vec2, s
             None => {
                 let wanted = clip.point_ids.get(i).filter(|_| keep_ids).map(String::as_str).filter(|x| !x.is_empty());
                 let n = match batch.add_point(*q + t, wanted) {
-                    Err(solidcraft_sketch::SketchError::Duplicate(_)) => batch.add_point(*q + t, None)?,
+                    Err(tanit_sketch::SketchError::Duplicate(_)) => batch.add_point(*q + t, None)?,
                     other => other?,
                 };
                 pts.push(n);
@@ -702,7 +701,7 @@ fn paste_clip(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: Vec2, s
         kind.map_points(&|q| pts.get(q).copied().unwrap_or(usize::MAX));
         let wanted = Some(c.id.as_str()).filter(|x| keep_ids && !x.is_empty());
         let i = match batch.add_curve(kind.clone(), wanted) {
-            Err(solidcraft_sketch::SketchError::Duplicate(_)) => batch.add_curve(kind, None)?,
+            Err(tanit_sketch::SketchError::Duplicate(_)) => batch.add_curve(kind, None)?,
             other => other?,
         };
         made.push(i);

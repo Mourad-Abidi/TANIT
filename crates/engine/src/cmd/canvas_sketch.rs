@@ -12,9 +12,9 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
 use serde_json::{Value, json};
-use solidcraft_doc::canvas::{Canvas, image_info};
-use solidcraft_geom::prelude::*;
-use solidcraft_io::Geom2;
+use tanit_doc::canvas::{Canvas, image_info};
+use tanit_geom::prelude::*;
+use tanit_io::Geom2;
 
 use super::CommandSpec;
 use crate::params::{bad, str_};
@@ -77,7 +77,7 @@ fn to_sketch(s: &mut Session, p: &Value) -> Result<Value> {
     let anchored = canvas.anchor.as_ref().and_then(|a| {
         let frame = s.doc.canvas_anchor_frame(&canvas, a, &s.model.state()).ok()?;
         match s.doc.feature(a.sketch).map(|f| &f.kind) {
-            Some(solidcraft_doc::FeatureKind::Sketch { plane, .. }) => Some((plane.clone(), frame)),
+            Some(tanit_doc::FeatureKind::Sketch { plane, .. }) => Some((plane.clone(), frame)),
             _ => None,
         }
     });
@@ -186,7 +186,7 @@ pub(crate) fn shown_picture(bytes: &[u8], orientation: u8, limits: image::Limits
     }
     reader.limits(limits);
     let mut img = reader.decode()?;
-    solidcraft_render::image_orientation::turn(&mut img, orientation);
+    tanit_render::image_orientation::turn(&mut img, orientation);
     Ok(img)
 }
 
@@ -358,8 +358,7 @@ impl TracePlacement {
     pub fn point(&self, q: Vec2) -> Vec2 {
         if let Some([bl, br, _, tl]) = self.frame {
             let xyz = |p: Vec2| [p.x, p.y, 0.0];
-            let [x, y, _] =
-                solidcraft_kernel::affine::parallelogram_point(xyz(bl), xyz(br - bl), xyz(tl - bl), q.x / self.width, 1.0 - q.y / self.height);
+            let [x, y, _] = tanit_kernel::affine::parallelogram_point(xyz(bl), xyz(br - bl), xyz(tl - bl), q.x / self.width, 1.0 - q.y / self.height);
             return Vec2::new(x, y);
         }
         let mut u = q.x * self.scale - self.width * self.scale / 2.0;
@@ -1044,7 +1043,7 @@ mod tests {
         }
         assert_eq!(old_areas, areas(&s, &independent));
         assert_eq!(old_kind, serde_json::to_value(&s.doc.feature(old_id).unwrap().kind).unwrap());
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(old_kind, serde_json::to_value(&reopened.doc.feature(old_id).unwrap().kind).unwrap());
         assert_eq!(old_areas, areas(&reopened, &legacy));
         assert_eq!(areas(&s, &independent), areas(&reopened, &independent));

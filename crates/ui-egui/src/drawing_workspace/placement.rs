@@ -1,16 +1,16 @@
 use cad_values::Vec2;
 use egui::{Stroke, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::doc::drawing::{Drawing, fold::Axonometry, view::Beside};
-use solidcraft_engine::doc::ids::encode;
-use solidcraft_engine::geom::Vec3Geom;
-use solidcraft_engine::geom::drawing_view::ProjectedSide;
+use tanit_engine::doc::Document;
+use tanit_engine::doc::drawing::{Drawing, fold::Axonometry, view::Beside};
+use tanit_engine::doc::ids::encode;
+use tanit_engine::geom::Vec3Geom;
+use tanit_engine::geom::drawing_view::ProjectedSide;
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_engine::geom::paper::Scene;
-use solidcraft_engine::render::VisualStyle;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::tr_by_id;
+use tanit_engine::geom::paper::Scene;
+use tanit_engine::render::VisualStyle;
+use tanit_theme::Tokens;
+use tanit_ui_text::tr_by_id;
 
 use crate::{SolveApp, drawing_sheet_page::Marks, ui_kit};
 
@@ -232,7 +232,7 @@ impl Placement {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn snapshot_marks(mut session: solidcraft_engine::Session, request: &Value) -> Option<Marks> {
+pub(super) fn snapshot_marks(mut session: tanit_engine::Session, request: &Value) -> Option<Marks> {
     // The transient snapshot reads the model. Only the scratch session leaves the drawing.
     session.open_drawing = None;
     let mut reply = session.execute("drawing.view.snapshot", request).ok()?;
@@ -283,7 +283,7 @@ pub(crate) fn on_sheet(
             };
             match app.run(command, params) {
                 Ok(reply) if placement.parent.is_none() => {
-                    placement.parent = reply["view"].as_str().and_then(solidcraft_engine::doc::ids::decode);
+                    placement.parent = reply["view"].as_str().and_then(tanit_engine::doc::ids::decode);
                     if placement.parent.is_none() {
                         super::close_panel(app);
                         return true;

@@ -12,7 +12,7 @@ pub(crate) use solidcore_cadir::{Written, read_bodies};
 #[cfg(feature = "cadir")]
 pub(crate) fn write_body(
     model: &mut cadmpeg_ir::document::Topology,
-    record: &solidcraft_kernel::api::record::brep::Brep,
+    record: &tanit_kernel::api::record::brep::Brep,
     id_prefix: &str,
     name: Option<&str>,
 ) -> Result<Written, String> {
@@ -29,7 +29,7 @@ pub(crate) use off::{Written, read_bodies, write_body};
 mod off {
     use cadmpeg_ir::document::CadIr;
     use cadmpeg_ir::ids::{BodyId, FaceId};
-    use solidcraft_kernel::api::record::brep::Brep;
+    use tanit_kernel::api::record::brep::Brep;
 
     const WHY: &str = "reading and writing exact shapes through CADIR is not available in this build";
 

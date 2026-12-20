@@ -107,7 +107,7 @@ fn parses() -> usize {
 
 /// A body of a box's six faces carrying `faces` as their names.
 fn named_body(label: &str, faces: &[&str]) -> ModelBody {
-    let solid = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
+    let solid = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 6., 4.)).unwrap();
     let mut body = ModelBody::new(label.into(), solid, 1);
     body.names = NameCell::known(Arc::new(faces.iter().map(|f| f.to_string()).collect()));
     body

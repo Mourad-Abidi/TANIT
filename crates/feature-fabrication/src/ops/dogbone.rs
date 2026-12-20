@@ -16,10 +16,10 @@ use crate::dogbone as k;
 use crate::{Refused, Result};
 use std::cell::OnceCell;
 
-use solidcraft_kernel::Body;
-use solidcraft_kernel::api::body_values::EdgeCurveKind;
-use solidcraft_kernel::api::topology::{BodyTopology, TopoLoop, TopoShell};
-use solidcraft_math::Vec3;
+use tanit_kernel::Body;
+use tanit_kernel::api::body_values::EdgeCurveKind;
+use tanit_kernel::api::topology::{BodyTopology, TopoLoop, TopoShell};
+use tanit_math::Vec3;
 
 const OP: &str = "dogbone";
 
@@ -192,7 +192,7 @@ impl<'a> Read<'a> {
     /// [`Read::of`] a record's own topology and geometry, for tests that alter a record in ways
     /// a body would not take (an edge with one use, a seam).
     #[cfg(test)]
-    fn of_record(record: &'a solidcraft_kernel::api::record::brep::Brep) -> Self {
+    fn of_record(record: &'a tanit_kernel::api::record::brep::Brep) -> Self {
         let topology = BodyTopology::Record(record);
         let loops: Vec<Vec<TopoLoop>> = (0..topology.face_count()).map(|f| topology.face_loops(f).unwrap_or_default()).collect();
         let outward = (0..loops.len()).map(|_| OnceCell::new()).collect();
@@ -226,7 +226,7 @@ impl<'a> Read<'a> {
         match self.body {
             Exact::Body(b) => b.edge_curve_kind(e) == EdgeCurveKind::Line,
             #[cfg(test)]
-            Exact::Record(r) => r.edges.get(e).is_some_and(|x| matches!(x.curve, solidcraft_kernel::api::record::brep::Curve::Line { .. })),
+            Exact::Record(r) => r.edges.get(e).is_some_and(|x| matches!(x.curve, tanit_kernel::api::record::brep::Curve::Line { .. })),
         }
     }
 
@@ -235,21 +235,21 @@ impl<'a> Read<'a> {
         self.on_line(e) && self.edge_exact(e).is_some_and(|x| x.form.is_none())
     }
 
-    fn edge_exact(&self, e: usize) -> Option<solidcraft_kernel::EdgeExact> {
+    fn edge_exact(&self, e: usize) -> Option<tanit_kernel::EdgeExact> {
         match self.body {
             Exact::Body(b) => b.edge_exact(e),
             #[cfg(test)]
             Exact::Record(r) => {
-                r.edges.get(e).map(|x| solidcraft_kernel::EdgeExact { curve: x.curve.clone(), form: x.nurbs.clone(), interval: x.interval })
+                r.edges.get(e).map(|x| tanit_kernel::EdgeExact { curve: x.curve.clone(), form: x.nurbs.clone(), interval: x.interval })
             }
         }
     }
 
-    fn face_exact(&self, f: usize) -> Option<solidcraft_kernel::FaceExact> {
+    fn face_exact(&self, f: usize) -> Option<tanit_kernel::FaceExact> {
         match self.body {
             Exact::Body(b) => b.face_exact(f),
             #[cfg(test)]
-            Exact::Record(r) => r.faces.get(f).map(|x| solidcraft_kernel::FaceExact { surface: x.surface.clone(), form: x.nurbs.clone() }),
+            Exact::Record(r) => r.faces.get(f).map(|x| tanit_kernel::FaceExact { surface: x.surface.clone(), form: x.nurbs.clone() }),
         }
     }
 }
@@ -261,7 +261,7 @@ enum Exact<'a> {
     Body(&'a Body),
     /// A record's own, in tests.
     #[cfg(test)]
-    Record(&'a solidcraft_kernel::api::record::brep::Brep),
+    Record(&'a tanit_kernel::api::record::brep::Brep),
 }
 
 /// The record face of `body` that each of `points`

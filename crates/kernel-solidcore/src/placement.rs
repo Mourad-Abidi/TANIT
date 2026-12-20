@@ -85,7 +85,7 @@ impl Rigid {
 
     /// The tight AABB of `bb` moved by this rigid motion (Arvo's method): exact when
     /// [`Self::is_axis_aligned`], and a conservative enclosing AABB for arbitrary rotations.
-    pub(crate) fn transform_aabb(&self, bb: solidcraft_geom::Aabb3) -> Option<solidcraft_geom::Aabb3> {
+    pub(crate) fn transform_aabb(&self, bb: tanit_geom::Aabb3) -> Option<tanit_geom::Aabb3> {
         let lo = [bb.min.x, bb.min.y, bb.min.z];
         let hi = [bb.max.x, bb.max.y, bb.max.z];
         if bb.is_empty() || !lo.into_iter().chain(hi).all(f64::is_finite) {
@@ -104,7 +104,7 @@ impl Rigid {
         if !out_min.into_iter().chain(out_max).all(f64::is_finite) {
             return None;
         }
-        Some(solidcraft_geom::Aabb3 {
+        Some(tanit_geom::Aabb3 {
             min: solidcore_record::Vec3::new(out_min[0], out_min[1], out_min[2]),
             max: solidcore_record::Vec3::new(out_max[0], out_max[1], out_max[2]),
         })

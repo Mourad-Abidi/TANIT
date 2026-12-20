@@ -9,7 +9,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -192,7 +192,7 @@ fn a_box_placed_by_its_centre_stays_centred_when_its_size_changes() {
     assert!(rel(a.volume, 3000.0) < 1e-9, "{a:?}");
     run(&mut s, "timeline.edit", json!({"feature": "Corner", "set": {"length": "30"}}));
     assert!(near(shape(&mut s, "B").bbox, [50.0, 0.0, 0.0, 80.0, 10.0, 10.0]), "{:?}", shape(&mut s, "B"));
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     run(&mut reopened, "timeline.edit", json!({"feature": "Box", "set": {"width": "20", "height": "4"}}));
     assert!(near(shape(&mut reopened, "A").bbox, [-15.0, -10.0, -2.0, 15.0, 10.0, 2.0]), "{:?}", shape(&mut reopened, "A"));
     keeps_shape_through(&mut reopened, &["in", "mm"]);

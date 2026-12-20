@@ -14,10 +14,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use cad_geom::vector::{EFF_ZERO_SQ, angle_between, arc_reach_along, direction_between, reach_along, unit};
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_doc::ModelBody;
-use solidcraft_doc::persistent_name::FaceName;
-use solidcraft_kernel::points::{ClassifiedPoint, PointNormalFace};
-use solidcraft_kernel::{EdgeCurveKind, FaceSurface};
+use tanit_doc::ModelBody;
+use tanit_doc::persistent_name::FaceName;
+use tanit_kernel::points::{ClassifiedPoint, PointNormalFace};
+use tanit_kernel::{EdgeCurveKind, FaceSurface};
 
 use super::CommandSpec;
 use super::inspect::{edge_rows, face_rows};
@@ -312,7 +312,7 @@ fn faces_of(b: &ModelBody, q: &Query, out: &mut Vec<Candidate>, adjacency_found:
     let topology = (!q.adjacent_to.is_empty() || q.furthest.is_some()).then(|| Topology::of(b));
     let around = match (&topology, q.adjacent_to.is_empty()) {
         (Some(_), false) => {
-            let names = solidcraft_doc::naming::face_names(b);
+            let names = tanit_doc::naming::face_names(b);
             match named_faces(&q.adjacent_to, &names) {
                 Some(faces) => Some(faces),
                 None => return Ok(()),
@@ -327,7 +327,7 @@ fn faces_of(b: &ModelBody, q: &Query, out: &mut Vec<Candidate>, adjacency_found:
         if q.geometry.is_some_and(|g| g != geometry) {
             continue;
         }
-        let (normal, axis) = match solidcraft_kernel::face_surface(&b.body, row.index) {
+        let (normal, axis) = match tanit_kernel::face_surface(&b.body, row.index) {
             Some(FaceSurface::Plane { normal, .. }) => (Some(Vec3::from(normal).into()), None),
             Some(FaceSurface::Cylinder { axis, .. } | FaceSurface::Cone { axis, .. }) => (None, Some(Vec3::from(axis).into())),
             _ => (None, None),
@@ -392,7 +392,7 @@ fn faces_of(b: &ModelBody, q: &Query, out: &mut Vec<Candidate>, adjacency_found:
 fn edges_of(b: &ModelBody, q: &Query, out: &mut Vec<Candidate>, adjacency_found: &mut bool) -> Result<()> {
     let rows = edge_rows(b)?;
     let topology = Topology::of(b);
-    let face_names = solidcraft_doc::naming::face_names(b);
+    let face_names = tanit_doc::naming::face_names(b);
     let around = if q.adjacent_to.is_empty() {
         None
     } else {
@@ -468,7 +468,7 @@ fn keep_greatest(found: Vec<Candidate>, value: impl Fn(&Reach) -> f64) -> Vec<Ca
 
 /// Whether face `c` faces `d` where it reaches furthest: its outward normal there (a plane's own,
 /// a cylinder's or cone's from the kernel at that point) within the angle tolerance of `d`.
-fn faces_along(st: &solidcraft_doc::ModelState, c: &Candidate, q: &Query, d: [f64; 3]) -> bool {
+fn faces_along(st: &tanit_doc::ModelState, c: &Candidate, q: &Query, d: [f64; 3]) -> bool {
     if let Some(n) = c.selected.normal {
         return q.along(Some(n), d, false);
     }
@@ -488,7 +488,7 @@ fn faces_along(st: &solidcraft_doc::ModelState, c: &Candidate, q: &Query, d: [f6
 /// along +Z, not the sides that meet it at the top edge; a cylinder's side along a radial
 /// direction, not the caps whose rims touch the same line. Edges tied there are narrowed by their
 /// nearest point instead (a box's top edges, not the upright ones). Ties that are left are kept.
-fn keep_furthest(st: &solidcraft_doc::ModelState, found: Vec<Candidate>, q: &Query, d: [f64; 3]) -> Vec<Candidate> {
+fn keep_furthest(st: &tanit_doc::ModelState, found: Vec<Candidate>, q: &Query, d: [f64; 3]) -> Vec<Candidate> {
     let tied = keep_greatest(found, |r| r.far);
     match q.kind {
         SelectKind::Face => {

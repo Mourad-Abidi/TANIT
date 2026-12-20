@@ -140,7 +140,7 @@ const VERTEX_PRECISION: &str = "usd/export.vertex-precision";
 /// regions) lies so far from the origin for its size that single precision can move its points
 /// past the export's weld distance: a coordinate `x` rounds to within `|x| 2⁻²⁴` (relative, in
 /// any unit), and the weld distance is the distance within which a mesh's points are one
-/// (`solidcraft_geom::weld_distance`, of the mesh's diagonal).
+/// (`tanit_geom::weld_distance`, of the mesh's diagonal).
 pub(crate) fn mesh_only_rounds(ir: &CadIr) -> bool {
     ir.model.tessellations.iter().any(|t| {
         let exact = t.of.body().is_some_and(|b| ir.geometry.regions.iter().any(|r| r.body == *b));
@@ -157,7 +157,7 @@ pub(crate) fn mesh_only_rounds(ir: &CadIr) -> bool {
             }
         }
         let size = (0..3).map(|k| (hi[k] - lo[k]).det_powi(2)).sum::<f64>().sqrt();
-        size.is_finite() && far * f64::from(f32::EPSILON) * 0.5 > solidcraft_geom::weld_distance(size)
+        size.is_finite() && far * f64::from(f32::EPSILON) * 0.5 > tanit_geom::weld_distance(size)
     })
 }
 

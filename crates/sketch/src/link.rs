@@ -12,8 +12,8 @@ use std::f64::consts::TAU;
 
 use cad_values::{Seg2, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::Aabb2;
+use tanit_geom::prelude::*;
 
 use crate::model::{Curve, CurveKind, Result, Sketch, SketchBatch, SketchError, in_range, radius_in_range};
 
@@ -1276,8 +1276,8 @@ fn named_point_map(cur: &[LCurve], old_pos: &[Vec2], fresh: &[LCurve], fresh_pos
                 let (Some(&p0), Some(&p1), Some(&q0), Some(&q1)) = (old_pos.get(a0), old_pos.get(a1), fresh_pos.get(b0), fresh_pos.get(b1)) else {
                     return false;
                 };
-                let fwd = solidcraft_kernel::curves::ordered_nearby_points(&[p0, p1], &[q0, q1], TOL, 16).unwrap_or(false);
-                let rev = solidcraft_kernel::curves::ordered_nearby_points(&[p0, p1], &[q1, q0], TOL, 16).unwrap_or(false);
+                let fwd = tanit_kernel::curves::ordered_nearby_points(&[p0, p1], &[q0, q1], TOL, 16).unwrap_or(false);
+                let rev = tanit_kernel::curves::ordered_nearby_points(&[p0, p1], &[q1, q0], TOL, 16).unwrap_or(false);
                 fwd && !rev
             }
         }
@@ -2660,7 +2660,7 @@ impl Sketch {
             parameters_agree
                 && old
                     .zip(fresh)
-                    .is_some_and(|(old, fresh)| solidcraft_kernel::curves::ordered_nearby_points(&old, &fresh, 1e-6, 4_000_000).unwrap_or(false))
+                    .is_some_and(|(old, fresh)| tanit_kernel::curves::ordered_nearby_points(&old, &fresh, 1e-6, 4_000_000).unwrap_or(false))
         } else {
             false
         };

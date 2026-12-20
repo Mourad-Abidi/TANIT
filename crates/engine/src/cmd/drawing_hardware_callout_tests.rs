@@ -1,9 +1,9 @@
 use serde_json::json;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::note::Note;
-use solidcraft_doc::drawing::view::ViewKind;
-use solidcraft_doc::ids;
-use solidcraft_kernel::api::record::Vec2;
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::note::Note;
+use tanit_doc::drawing::view::ViewKind;
+use tanit_doc::ids;
+use tanit_kernel::api::record::Vec2;
 
 use super::*;
 use crate::drawing_hardware_callout::{holes, style};
@@ -84,7 +84,7 @@ fn a_flat_view_callout_reads_the_record_and_ends_on_its_hole() {
     );
     let sheet = d.view(view).unwrap().sheet;
     let built = crate::drawing_scene::build(&s, &d, sheet).unwrap();
-    assert!(built.notes.iter().all(|n| n.drawn && n.status == solidcraft_doc::drawing::dimension::Status::Ok), "{:?}", built.notes);
+    assert!(built.notes.iter().all(|n| n.drawn && n.status == tanit_doc::drawing::dimension::Status::Ok), "{:?}", built.notes);
     assert_eq!(built.notes.len(), 2);
 }
 
@@ -107,7 +107,7 @@ fn a_callout_follows_the_record_and_a_deleted_hardware_makes_it_lost() {
     assert_eq!(lost["text"], "2× FLUSH NUT M5", "it keeps the text it had: {lost}");
     let d = s.drawing("test").unwrap().clone();
     let built = crate::drawing_scene::build(&s, &d, d.view(view).unwrap().sheet).unwrap();
-    assert!(built.notes.iter().all(|n| matches!(n.status, solidcraft_doc::drawing::dimension::Status::Lost(..))), "{:?}", built.notes);
+    assert!(built.notes.iter().all(|n| matches!(n.status, tanit_doc::drawing::dimension::Status::Lost(..))), "{:?}", built.notes);
     assert!(crate::drawing_hardware_callout::flat_tip(&s, &d, d.notes.by_id(note).unwrap(), "test").is_none(), "no hole, no leader");
 }
 
@@ -148,14 +148,14 @@ fn a_callout_on_a_view_of_the_model_reads_the_record() {
     let id = d.allocate_id(&mut s.ids).unwrap();
     let note = Note {
         id,
-        anchor: solidcraft_doc::drawing::note::Anchor::View(front),
+        anchor: tanit_doc::drawing::note::Anchor::View(front),
         at: [10.0, 10.0],
-        content: solidcraft_geom::cell::Content(vec![solidcraft_geom::cell::Part::Text("old".into())]),
+        content: tanit_geom::cell::Content(vec![tanit_geom::cell::Part::Text("old".into())]),
         cap_mm: None,
         wrap_mm: None,
         align: None,
         branches: Vec::new(),
-        hardware: Some(solidcraft_doc::drawing::hardware_callout::HardwareRef { feature: first, copy: 0 }),
+        hardware: Some(tanit_doc::drawing::hardware_callout::HardwareRef { feature: first, copy: 0 }),
         format: false,
     };
     d.notes.add([Arc::new(note)]);

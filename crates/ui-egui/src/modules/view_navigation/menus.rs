@@ -70,7 +70,7 @@ pub(super) fn slot_menu(app: &SolveApp, state: &ViewState, slot: &Slot, id: &Nod
         SELECTION_MODE => {
             rows.heading("heading", "navbar.selection.heading")?;
             for (mode, icon) in crate::navigation_slots::selection_mode_icons() {
-                if mode == solidcraft_engine::PickMode::Sketch {
+                if mode == tanit_engine::PickMode::Sketch {
                     rows.separator()?;
                 }
                 let key = crate::selection_mode::id(mode);
@@ -205,7 +205,7 @@ pub(super) fn isolate(state: &ViewState, id: NodeId) -> Result<Node, IdError> {
     for (show, key, label) in crate::viewport::ISOLATE_SHOWS {
         rows.row(key, choice(label, "", command("view.isolate_others", json!({"show":key})), state.isolate_others == show))?;
     }
-    if state.isolate_others != solidcraft_engine::schema::view_navigation::IsolateShow::Hidden {
+    if state.isolate_others != tanit_engine::schema::view_navigation::IsolateShow::Hidden {
         for (pick, key, label) in [(true, "pick:select", "ui.isolate_pick_select_row"), (false, "pick:through", "ui.isolate_pick_through_row")] {
             rows.row(key, choice(label, "", command("view.isolate_others", json!({"pick":pick})), state.isolate_pick == pick))?;
         }

@@ -3,9 +3,9 @@
 mod four_bar;
 use four_bar::Result;
 use serde_json::json;
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_sketch::profiling::capture;
 use std::{io::Write, time::Instant};
+use tanit_kernel::api::record::Vec2;
+use tanit_sketch::profiling::capture;
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);

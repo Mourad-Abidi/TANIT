@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -68,10 +68,10 @@ fn properties_part(path: &Path, material: &str, density: Option<f64>, color: [u8
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Cube"}));
     if let Some(density) = density {
-        s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial { name: material.into(), density, appearance: None, physical_card: None });
+        s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: material.into(), density, appearance: None, physical_card: None });
     }
     run(&mut s, "material.assign", json!({"bodies": ["Cube"], "material": material}));
-    s.doc_mut().appearances.bodies.insert("Cube".into(), solidcraft_doc::appearance::Look::custom(color, 0.4));
+    s.doc_mut().appearances.bodies.insert("Cube".into(), tanit_doc::appearance::Look::custom(color, 0.4));
     run(&mut s, "file.save", json!({"path": path}));
     s
 }
@@ -92,7 +92,7 @@ fn sources(dir: &Path) -> (Vec<PathBuf>, Vec<Session>) {
 fn change_sources(sources: &[PathBuf], parts: &mut [Session]) {
     parts[0].doc_mut().user_materials[0].density = 6.5;
     parts[1].doc_mut().user_materials[0].density = 2.5;
-    parts[2].doc_mut().appearances.bodies.insert("Cube".into(), solidcraft_doc::appearance::Look::custom([200, 100, 50], 0.4));
+    parts[2].doc_mut().appearances.bodies.insert("Cube".into(), tanit_doc::appearance::Look::custom([200, 100, 50], 0.4));
     for (part, file) in parts.iter_mut().zip(sources) {
         run(part, "file.save", json!({"path": file}));
     }
@@ -102,12 +102,7 @@ fn change_sources(sources: &[PathBuf], parts: &mut [Session]) {
 /// duplicate copy of the one its design gave it, as designs from before #21182 hold them.
 fn shared_material_assembly(sources: &[PathBuf], links: usize) -> (Session, Vec<u64>) {
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 9.0,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 9.0, appearance: None, physical_card: None });
     let comps: Vec<u64> = (0..links)
         .map(|i| {
             let file = &sources[i % sources.len()];
@@ -120,7 +115,7 @@ fn shared_material_assembly(sources: &[PathBuf], links: usize) -> (Session, Vec<
         let held = s.doc.links[&comp].inherited[0].material.clone();
         let mut dup = s.doc.user_material(&held).unwrap().clone();
         dup.name = format!("{} (linked {})", super::linked_stem(&held), 100 + n);
-        let fingerprint = solidcraft_doc::LinkedBodyProperties::fingerprint(&dup).unwrap();
+        let fingerprint = tanit_doc::LinkedBodyProperties::fingerprint(&dup).unwrap();
         s.doc_mut().materials.insert(body, dup.name.clone());
         let snapshot = &mut s.doc_mut().links.get_mut(&comp).unwrap().inherited[0];
         snapshot.material.clone_from(&dup.name);

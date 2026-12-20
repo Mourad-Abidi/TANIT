@@ -1,6 +1,6 @@
 //! The projection symbol a title block's cell holds (ISO 5456-2, figures A.1 and A.2), drawn on
 //! paper in the drawing's projection. The block's layout says which cells hold it and at what size
-//! ([`solidcraft_geom::title_block`]); this draws it there, beside the block's lines
+//! ([`tanit_geom::title_block`]); this draws it there, beside the block's lines
 //! ([`title_block_paper`]).
 //!
 //! - The symbol is a truncated cone and the cone seen end on, `h` apart, with their outlines `h / 10`
@@ -9,13 +9,13 @@
 //!   group's narrow width on ISO sheets, or half the outline width otherwise. A long dash of 24
 //!   line widths is followed by a gap of 3, a dot and a gap of 3. They run `h / 4` past the outlines
 //!   and cross on a long dash. Its dot is one line width long: under the round caps
-//!   ([`solidcraft_geom::paper::Dashes::under_round_caps`]) a round dot one width across.
+//!   ([`tanit_geom::paper::Dashes::under_round_caps`]) a round dot one width across.
 
 use cad_values::{Loop2, Seg2, Vec2};
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::paper::line::{LineGroup, LineKind};
-use solidcraft_geom::paper::{Dashes, Group, Item};
-use solidcraft_geom::title_block::TitleBlockLayout;
+use tanit_geom::cell::Projection;
+use tanit_geom::paper::line::{LineGroup, LineKind};
+use tanit_geom::paper::{Dashes, Group, Item};
+use tanit_geom::title_block::TitleBlockLayout;
 
 /// The block as one paper group of `object` (its sheet): its lines ([`TitleBlockLayout::paper`]),
 /// then the projection symbol in `projection` centred in each cell that holds it.

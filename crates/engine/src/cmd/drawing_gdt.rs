@@ -1,6 +1,6 @@
 //! GD&T on a drawing (#26059): feature control frames and datum features on its views, and the
-//! drawing's ISO or ASME choice. The grammar is #7362's ([`solidcraft_geom::gdt`]); the record and
-//! what needs attention are [`solidcraft_doc::drawing::gdt`]'s.
+//! drawing's ISO or ASME choice. The grammar is #7362's ([`tanit_geom::gdt`]); the record and
+//! what needs attention are [`tanit_doc::drawing::gdt`]'s.
 //!
 //! Adding or editing refuses a frame its standard or pick refuses, and a datum letter no datum
 //! feature has, so a frame is right when it is made. What later breaks one (a datum feature deleted
@@ -10,11 +10,11 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::dimension::Status;
-use solidcraft_doc::drawing::gdt::{self, Attention, Controls, DatumFeature, FeatureFrame, check_letters, choices};
-use solidcraft_doc::ids;
-use solidcraft_geom::gdt::{Characteristic, DatumReference, Feature, Standard, Zone, ZoneShape};
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::dimension::Status;
+use tanit_doc::drawing::gdt::{self, Attention, Controls, DatumFeature, FeatureFrame, check_letters, choices};
+use tanit_doc::ids;
+use tanit_geom::gdt::{Characteristic, DatumReference, Feature, Standard, Zone, ZoneShape};
 
 use super::CommandSpec;
 use super::drawing_dimension::status_words;

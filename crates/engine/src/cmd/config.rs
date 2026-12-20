@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use solidcraft_doc::DEFAULT_MATERIAL;
-use solidcraft_doc::config::{Column, MAX_COLUMNS, RowKey, RuleEffect, RuleTrace};
-use solidcraft_doc::ids::ObjectId;
+use tanit_doc::DEFAULT_MATERIAL;
+use tanit_doc::config::{Column, MAX_COLUMNS, RowKey, RuleEffect, RuleTrace};
+use tanit_doc::ids::ObjectId;
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, str_, string_list};
@@ -167,9 +167,8 @@ fn column_of(s: &Session, p: &Value, cmd: &str) -> Result<Column> {
                 .ok_or_else(|| bad(cmd, "no face column"));
         }
         if let Some(target) = value.get("target") {
-            solidcraft_doc::config::validate_face_target_json(target).map_err(|error| bad(cmd, error.to_string()))?;
-            let target: solidcraft_doc::config::ConfigFaceTarget =
-                serde_json::from_value(target.clone()).map_err(|error| bad(cmd, error.to_string()))?;
+            tanit_doc::config::validate_face_target_json(target).map_err(|error| bad(cmd, error.to_string()))?;
+            let target: tanit_doc::config::ConfigFaceTarget = serde_json::from_value(target.clone()).map_err(|error| bad(cmd, error.to_string()))?;
             let state = s.model.state();
             let body = state.body(&target.body).ok_or_else(|| bad(cmd, "no face definition"))?;
             s.doc.configuration_face_indices(body, &target).map_err(|error| bad(cmd, error.to_string()))?;
@@ -182,7 +181,7 @@ fn column_of(s: &Session, p: &Value, cmd: &str) -> Result<Column> {
         if body.body.is_mesh() {
             return Err(bad(cmd, "mesh faces have no supported semantic lineage"));
         }
-        let index = solidcraft_doc::appearance::face_index_at(body, point).ok_or_else(|| bad(cmd, "no face at picked point"))?;
+        let index = tanit_doc::appearance::face_index_at(body, point).ok_or_else(|| bad(cmd, "no face at picked point"))?;
         let target = s.doc.configuration_face_target(body, index, point).map_err(|error| bad(cmd, error.to_string()))?;
         s.doc.certify_config_face(&target).map_err(|error| bad(cmd, error.to_string()))?;
         s.doc.configuration_face_indices(body, &target).map_err(|error| bad(cmd, error.to_string()))?;
@@ -395,7 +394,7 @@ fn table(s: &Session, cmd: &str) -> Result<ConfigTable> {
                     format!(
                         "Face: {} / {}",
                         target.body,
-                        solidcraft_doc::persistent_name::split_feature(&target.name).map(|(_, role)| role).unwrap_or(&target.name)
+                        tanit_doc::persistent_name::split_feature(&target.name).map(|(_, role)| role).unwrap_or(&target.name)
                     )
                 }
                 Column::SuppressFolder(id) => {
@@ -484,8 +483,8 @@ fn row(s: &mut Session, p: &Value) -> Result<Value> {
         rows.insert(position, row);
         return row_reply(s, p, id, name, Some(position), false);
     }
-    if idx.is_none() && s.doc.configs.rows.len() >= solidcraft_doc::config::MAX_ROWS {
-        return Err(bad(cmd, format!("configuration table limit is {} rows", solidcraft_doc::config::MAX_ROWS)));
+    if idx.is_none() && s.doc.configs.rows.len() >= tanit_doc::config::MAX_ROWS {
+        return Err(bad(cmd, format!("configuration table limit is {} rows", tanit_doc::config::MAX_ROWS)));
     }
     let from = match p.get("from") {
         None | Some(Value::Null) => None,
@@ -540,7 +539,7 @@ fn row(s: &mut Session, p: &Value) -> Result<Value> {
                     text = s.doc.material_cell(&text).map_err(|e| bad(cmd, e.to_string()))?.unwrap_or_else(|| DEFAULT_MATERIAL.into());
                 }
                 Some(Column::Appearance(_) | Column::ComponentAppearance(_) | Column::FaceAppearance(_)) => {
-                    text = match solidcraft_doc::config::appearance_cell(&text).map_err(|e| bad(cmd, e.to_string()))? {
+                    text = match tanit_doc::config::appearance_cell(&text).map_err(|e| bad(cmd, e.to_string()))? {
                         Some(look) => serde_json::to_string(&look).map_err(|e| bad(cmd, e.to_string()))?,
                         None => String::new(),
                     };
@@ -561,7 +560,7 @@ fn row(s: &mut Session, p: &Value) -> Result<Value> {
     }
     for (column, value) in s.doc.configs.columns.iter().zip(&cells) {
         if matches!(column, Column::Suppress(_) | Column::SuppressJoint(_) | Column::SuppressFolder(_)) {
-            solidcraft_doc::config::suppression_cell(value).map_err(|e| bad(cmd, e.to_string()))?;
+            tanit_doc::config::suppression_cell(value).map_err(|e| bad(cmd, e.to_string()))?;
         }
     }
     let changes: Vec<_> = s
@@ -648,7 +647,7 @@ thread_local! {
 /// Whether row `id` puts the same design on the table's rules now as on the rules of `before`,
 /// the document before a rule edit: the rule edit changes nothing the row sets, so the row builds
 /// as it did. A row either document refuses is not the same.
-fn row_as_before(now: &solidcraft_doc::Document, before: &solidcraft_doc::Document, id: u64) -> bool {
+fn row_as_before(now: &tanit_doc::Document, before: &tanit_doc::Document, id: u64) -> bool {
     let (mut now, mut before) = (now.clone(), before.clone());
     if now.apply_configuration(RowKey::Id(id)).is_err() || before.apply_configuration(RowKey::Id(id)).is_err() {
         return false;
@@ -661,7 +660,7 @@ fn row_as_before(now: &solidcraft_doc::Document, before: &solidcraft_doc::Docume
 /// Checks that every row builds, each on a copy of the design. With `before`, the document before
 /// a rule edit, only the rows the edit changes are built ([`row_as_before`]): each row costs a
 /// rebuild of the design, and a rule edit rebuilt them all (#31847).
-fn validate_rows(s: &Session, before: Option<&solidcraft_doc::Document>, cmd: &str) -> Result<()> {
+fn validate_rows(s: &Session, before: Option<&tanit_doc::Document>, cmd: &str) -> Result<()> {
     if !s.doc.configs.rules.is_empty() && s.doc.configs.rows.is_empty() {
         return Err(bad(cmd, "rules require at least one configuration row"));
     }
@@ -715,8 +714,8 @@ fn put_rule(s: &mut Session, value: &Value, cmd: &str) -> Result<()> {
     let mut value = value.clone();
     resolve_feature_names(s, &mut value, cmd)?;
     let value = &value;
-    solidcraft_doc::config::validate_rules_json(&json!({"configs":{"rules":[value]}})).map_err(|e| bad(cmd, e.to_string()))?;
-    let mut rule: solidcraft_doc::config::ConfigRule = serde_json::from_value(value.clone()).map_err(|e| bad(cmd, e.to_string()))?;
+    tanit_doc::config::validate_rules_json(&json!({"configs":{"rules":[value]}})).map_err(|e| bad(cmd, e.to_string()))?;
+    let mut rule: tanit_doc::config::ConfigRule = serde_json::from_value(value.clone()).map_err(|e| bad(cmd, e.to_string()))?;
     if rule.length_unit.is_none() {
         rule.length_unit = s
             .doc
@@ -731,7 +730,7 @@ fn put_rule(s: &mut Session, value: &Value, cmd: &str) -> Result<()> {
     if let Some(index) = rules.iter().position(|r| r.id == rule.id) {
         rules[index] = rule;
     } else {
-        if rules.len() >= solidcraft_doc::config::MAX_RULES {
+        if rules.len() >= tanit_doc::config::MAX_RULES {
             return Err(bad(cmd, "too many rules"));
         }
         rules.push(rule);
@@ -749,7 +748,7 @@ fn rule(s: &mut Session, p: &Value) -> Result<Value> {
         // rebuild per row instead of one per row and rule, and rules that only hold together,
         // such as a body's and its cut's, can be added).
         let values = values.as_array().ok_or_else(|| bad(cmd, "`rules` is a list of rules"))?;
-        if values.len() > solidcraft_doc::config::MAX_RULES {
+        if values.len() > tanit_doc::config::MAX_RULES {
             return Err(bad(cmd, "too many rules"));
         }
         for value in values {
@@ -806,7 +805,7 @@ fn problems_now(s: &Session) -> RowProblems {
     }
     // Joints the row breaks, and face colours it can't place: failures too.
     if !s.doc.assembly.joints.is_empty() {
-        let joints = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let joints = tanit_doc::joints::solve(&s.doc, &s.model.state());
         problems.failures.extend(joints.errors.iter().map(|(_, name, why)| format!("{name}: {why}")));
         problems.failures.extend(joints.conflicts.iter().map(|(_, name, why)| format!("{name}: conflict: {why}")));
     }
@@ -935,7 +934,7 @@ fn activation(s: &mut Session, p: &Value, failures: Failures) -> Result<ConfigAc
     // Rows built before (the one activated first): a feature on the same inputs as in one of
     // them takes its result there, in the trial and in the session's own evaluation (results
     // taken that way are not cached again). A new row shares most of its features with another.
-    let mut built: Vec<solidcraft_doc::Model> = s.row_models.iter().filter(|(id, _)| Some(*id) == target).map(|(_, m)| m.clone()).collect();
+    let mut built: Vec<tanit_doc::Model> = s.row_models.iter().filter(|(id, _)| Some(*id) == target).map(|(_, m)| m.clone()).collect();
     built.extend(s.row_models.iter().filter(|(id, _)| Some(*id) != target).map(|(_, m)| m.clone()));
     let offered = trial.model.primed_count();
     for m in &built {
@@ -1010,7 +1009,7 @@ pub(crate) fn put_row(s: &mut Session, key: RowKey<'_>, cmd: &str, failures: Fai
     if let Some(sol) = joint_solution
         && (!sol.errors.is_empty() || !sol.conflicts.is_empty())
     {
-        let prior = solidcraft_doc::joints::solve(&before_doc, &before_state);
+        let prior = tanit_doc::joints::solve(&before_doc, &before_state);
         let mut before_problems: BTreeMap<(bool, u64), String> = BTreeMap::new();
         for (id, _, why) in prior.errors {
             before_problems.insert((false, id), why);
@@ -1051,7 +1050,7 @@ pub(crate) fn put_row(s: &mut Session, key: RowKey<'_>, cmd: &str, failures: Fai
 }
 
 /// Take the design's current values into a row (T-686): each cell becomes
-/// [`solidcraft_doc::Document::config_current`] for its column, the same value a new column
+/// [`tanit_doc::Document::config_current`] for its column, the same value a new column
 /// starts with. A parameter cell takes the parameter's expression, not its number, so a cell that
 /// says `base * 2` keeps saying it until the parameter's own expression is edited. A column a
 /// rule drives in this row keeps its cell: activating the row gives the rule's value anyway.
@@ -1280,7 +1279,7 @@ mod tests {
             // For h=4,4.5,5: 400-9pi, 450-10.125pi, 500-11.25pi mm^3.
             let height = 4.0 + 0.5 * i as f64;
             let expected = (100.0 - std::f64::consts::PI * 2.25) * height;
-            let actual = solidcraft_kernel::measure(&body.body).unwrap().volume;
+            let actual = tanit_kernel::measure(&body.body).unwrap().volume;
             assert!((actual - expected).abs() < 1e-5, "row{i}: {actual} != {expected}");
         }
     }
@@ -1404,7 +1403,7 @@ mod tests {
 
     #[test]
     fn configuration_short_activation_keeps_joint_failures_outside_feature_errors() {
-        use solidcraft_doc::joints::{Joint, JointExprs, JointKind, JointOrigin, Snap};
+        use tanit_doc::joints::{Joint, JointExprs, JointKind, JointOrigin, Snap};
 
         let mut s = Session::default();
         let arm = run(&mut s, "component.create", json!({"name":"Arm"}))["occurrence"].as_u64().unwrap();
@@ -1451,11 +1450,11 @@ mod tests {
 
     #[test]
     fn configuration_short_activation_reports_replaced_mesh_bodies() {
-        let mut doc = solidcraft_doc::Document::default();
+        let mut doc = tanit_doc::Document::default();
         doc.add_feature(
-            solidcraft_doc::FeatureKind::MeshImport {
+            tanit_doc::FeatureKind::MeshImport {
                 file: "triangle.stl".into(),
-                meshes: vec![solidcraft_doc::MeshData {
+                meshes: vec![tanit_doc::MeshData {
                     name: "Mesh".into(),
                     positions: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0].into(),
                     triangles: vec![0, 1, 2].into(),
@@ -1489,7 +1488,7 @@ mod tests {
         run(&mut s, "config.configure", json!({"params": ["code", "tag"]}));
         run(&mut s, "config.row", json!({"name": "Long", "values": {"code": "'LONG-' + number(k, 0)", "tag": "k plain"}}));
         run(&mut s, "parameters.rename", json!({"name": "k", "new_name": "n"}));
-        let long = s.doc.configs.row(solidcraft_doc::config::RowKey::Name("Long")).map(|r| r.cells.clone());
+        let long = s.doc.configs.row(tanit_doc::config::RowKey::Name("Long")).map(|r| r.cells.clone());
         assert_eq!(long, Some(vec!["'LONG-' + number(n, 0)".to_string(), "k plain".to_string()]), "a text as typed is not renamed");
         run(&mut s, "config.activate", json!({"row": "Long"}));
         assert_eq!(s.doc.text_value("code", &s.doc.param_values().0).ok().as_deref(), Some("LONG-4"));
@@ -1698,7 +1697,7 @@ mod tests {
         assert_eq!(second.body_names, vec!["Body1"]);
         assert_eq!(second.requested_body_names, vec!["Nut"]);
         let saved = s.doc.to_json();
-        let mut s = Session::new(solidcraft_doc::format::read(&saved).unwrap());
+        let mut s = Session::new(tanit_doc::format::read(&saved).unwrap());
         assert_eq!(s.doc.features.iter().find(|f| f.name == "Second").unwrap().requested_body_names, vec!["Nut"]);
         run(&mut s, "timeline.suppress", json!({"feature": "First", "suppressed": true}));
         run(&mut s, "config.configure", json!({"params": [], "features": ["First", "Second"]}));
@@ -1718,7 +1717,7 @@ mod tests {
     /// with only the second active it is Slug, the 2 × 2 × 10 core it took at x 26..28.
     #[test]
     fn a_kept_body_name_request_returns_when_its_configuration_alternative_is_suppressed() {
-        use solidcraft_geom::MeshGeom as _;
+        use tanit_geom::MeshGeom as _;
         let mut s = Session::default();
         run(&mut s, "solid.box", json!({"name": "Plate", "body_name": "Plate", "length": 40, "width": 10, "height": 10, "operation": "new"}));
         let core = |s: &mut Session, name: &str, x: f64| {
@@ -1825,7 +1824,7 @@ mod tests {
 
         // Save and reopen before activating row B, matching #25969's workflow.
         let saved = s.doc.to_json();
-        let mut s = Session::new(solidcraft_doc::format::read(&saved).unwrap());
+        let mut s = Session::new(tanit_doc::format::read(&saved).unwrap());
         let before_preview = s.doc.clone();
         run(&mut s, "config.preview", json!({"row": "B"}));
         assert_eq!(s.doc, before_preview, "previewing row B must not mutate the document");
@@ -2022,7 +2021,7 @@ mod tests {
     /// it was when the row was built.
     #[test]
     fn going_back_to_a_row_mirrors_a_placed_body_where_it_is_now() {
-        use solidcraft_geom::MeshGeom as _;
+        use tanit_geom::MeshGeom as _;
         let mut s = Session::default();
         let c = run(&mut s, "component.create", json!({"name": "Arm", "grounded": false}));
         let occurrence = c["occurrence"].as_u64().unwrap();
@@ -2055,7 +2054,7 @@ mod tests {
         run(&mut s, "config.row", json!({"name": "With"}));
         run(&mut s, "config.row", json!({"name": "Without", "values": {"suppress:Boss": true}}));
         run(&mut s, "config.activate", json!({"row": "With"}));
-        *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+        *s.model.cache.lock().unwrap() = tanit_doc::EvalCache::with_budget(1);
         let built: Vec<_> = s.model.results.iter().map(|r| r.state.clone()).collect();
         run(&mut s, "config.activate", json!({"row": "Without"}));
         run(&mut s, "config.row", json!({"name": "With, no late box", "from": "With", "values": {"suppress:Late": true}}));
@@ -2081,7 +2080,7 @@ mod tests {
         run(&mut s, "config.row", json!({"name": "With"}));
         run(&mut s, "config.row", json!({"name": "Without", "values": {"suppress:Boss": true}}));
         run(&mut s, "config.activate", json!({"row": "With"}));
-        *s.model.cache.lock().unwrap() = solidcraft_doc::EvalCache::with_budget(1);
+        *s.model.cache.lock().unwrap() = tanit_doc::EvalCache::with_budget(1);
         let built: Vec<_> = s.model.results.iter().map(|r| r.state.clone()).collect();
         run(&mut s, "config.activate", json!({"row": "Without"}));
         assert!((volume(&mut s) - (1000.0 + 3.0 * 125.0)).abs() < 1e-6);
@@ -2096,7 +2095,7 @@ mod tests {
         let without: Vec<_> = s
             .row_models
             .iter()
-            .find(|(id, _)| Some(*id) == s.doc.configs.row(solidcraft_doc::config::RowKey::Name("Without")).map(|r| r.id))
+            .find(|(id, _)| Some(*id) == s.doc.configs.row(tanit_doc::config::RowKey::Name("Without")).map(|r| r.id))
             .map(|(_, m)| m.results.iter().map(|r| r.state.clone()).collect())
             .unwrap();
         run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [70, 0, 0], "operation": "new", "name": "Late"}));
@@ -2340,7 +2339,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "edit.undo", json!({}));
         // Save and reopen after undo: the numeric counter can rewind, but a new row is distinct.
-        let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
         let mut s = Session::new(reopened);
         run(&mut s, "config.row", json!({"name": "Replacement", "values": {"L": "80 mm"}}));
         let replacement = s.doc.configs.row("Replacement".into()).unwrap().id;
@@ -2579,7 +2578,7 @@ mod tests {
         run(&mut s, "config.rule", json!({"id":"limit","delete":true}));
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc, before);
-        let reopened = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+        let reopened = tanit_doc::format::read(&s.doc.to_json()).unwrap();
         assert_eq!(reopened.configs.rules, s.doc.configs.rules);
     }
 
@@ -2851,7 +2850,7 @@ mod tests {
         assert!((volume(&mut s) - 1000.0).abs() < 1e-6, "captured Default preserves geometry in an inch design");
         run(&mut s, "config.row", json!({"name":"Inches", "values":{length.clone():"2", format!("suppress:{feature}"):"NO"}}));
         run(&mut s, "config.activate", json!({"row":"Inches"}));
-        assert_eq!(s.doc.config_current(&solidcraft_doc::config::Column::Param(length.clone())).as_deref(), Some("2 in"));
+        assert_eq!(s.doc.config_current(&tanit_doc::config::Column::Param(length.clone())).as_deref(), Some("2 in"));
         assert!(s.doc.configuration_matches());
         assert!((volume(&mut s) - 5080.0).abs() < 1e-6);
         let feature_id = s.doc.features[0].id;
@@ -2951,7 +2950,7 @@ mod tests {
         let mass = run(&mut s, "inspect.measure", json!({}));
         assert!((mass["bodies"][0]["mass_g"].as_f64().unwrap() - 2.7).abs() < 1e-6);
         assert_eq!(s.doc.appearances.bodies.get(&body).unwrap().opacity, 0.4);
-        let reopened = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+        let reopened = tanit_doc::format::read(&s.doc.to_json()).unwrap();
         assert_eq!(reopened, *s.doc);
         assert!(reopened.configuration_matches());
         run(&mut s, "edit.undo", json!({}));
@@ -3009,7 +3008,7 @@ mod tests {
         run(&mut s, "config.activate", json!({"row": "Default"}));
         assert_eq!(s.doc.appearances.bodies.get(&body).unwrap().name, name);
         assert!(s.doc.configuration_matches());
-        let reopened = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+        let reopened = tanit_doc::format::read(&s.doc.to_json()).unwrap();
         assert!(reopened.configuration_matches());
     }
 
@@ -3044,7 +3043,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(run(&mut s, "config.table", json!({}))["columns"][2], "material:Block");
         run(&mut s, "edit.redo", json!({}));
-        let mut reopened = Session::new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
         run(&mut reopened, "config.activate", json!({"row": "Default"}));
         assert!(!reopened.doc.materials.contains_key("Housing"));
         assert!(!reopened.doc.appearances.bodies.contains_key("Housing"));
@@ -3172,7 +3171,7 @@ mod tests {
     }
 
     fn arm_angle_deg(s: &Session, arm_occ: u64) -> f64 {
-        let m = solidcraft_doc::joints::occurrence_world(&s.doc, arm_occ);
+        let m = tanit_doc::joints::occurrence_world(&s.doc, arm_occ);
         m[0][1].det_atan2(m[0][0]).to_degrees().rem_euclid(360.0)
     }
 
@@ -3357,7 +3356,7 @@ mod tests {
 
         // Numeric `{"joint": angle_id, "delete": true}` must delete `angle_id`, not `hinge_id` named `"{angle_id}"`.
         run(&mut s, "config.column", json!({"joint": angle_id, "delete": true}));
-        assert_eq!(s.doc.configs.columns, vec![solidcraft_doc::config::Column::SuppressJoint(hinge_id)]);
+        assert_eq!(s.doc.configs.columns, vec![tanit_doc::config::Column::SuppressJoint(hinge_id)]);
 
         // Script export must refuse `hinge_id` because its name equals another joint's id / is numeric.
         let err = s.execute("timeline.export_script", &json!({})).unwrap_err().to_string();
@@ -3434,7 +3433,7 @@ mod tests {
 
     #[test]
     fn suppress_folder_refuses_new_joint_conflicts_but_allows_existing_conflicts() {
-        use solidcraft_doc::joints::{Joint, JointExprs, JointKind, JointOrigin, Snap};
+        use tanit_doc::joints::{Joint, JointExprs, JointKind, JointOrigin, Snap};
         let make_joint = |id: u64, name: &str, a_occ: u64, b_occ: u64, b_origin: [f64; 3], suppressed: bool| Joint {
             id,
             name: name.into(),

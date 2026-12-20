@@ -1,12 +1,12 @@
 //! Native CAD map qualification without modifying a shipping renderer.
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{
     Session,
     render_preparation::{Kind, finish_retained, prepare},
 };
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CancelToken, CpuHost, JobId, Phase};
-use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_gpu::wavefront;
+use tanit_render::job::{CancelToken, CpuHost, JobId, Phase};
 
 fn capture(s: &mut Session, p: &Value, o: &Path, k: &str) -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
     let checked = s.execute("render.preflight", p)?;
@@ -49,7 +49,7 @@ fn finish(scene: &mut Session, color: &str, metallic: f64, roughness: f64) -> Re
     Ok(())
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let a: Vec<_> = std::env::args_os().collect();
     if a.len() != 3 {
         return Err("usage: penumbra_planar_maps MAP_DIRECTORY NEW_OUTPUT_DIRECTORY".into());
@@ -119,7 +119,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (role, file) in [("base_color_srgb", "inlay.png"), ("normal_opengl", "normal-inlay.png"), ("roughness_linear", "roughness-inlay.png")] {
         let local = temporary.join(file);
         fs::copy(maps.join(file), &local)?;
-        let digest = solidcraft_engine::doc::render_resources::HdrId::of(&fs::read(&local)?);
+        let digest = tanit_engine::doc::render_resources::HdrId::of(&fs::read(&local)?);
         imports.insert(role.into(), json!({"path":local,"expected_sha256":digest}));
         vis[role] = json!(format!("embedded://{digest}"));
     }
@@ -133,13 +133,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     )?;
     assert_eq!(stored["self_contained"], true);
     assert_eq!(stored["resources"].as_array().ok_or("missing embedded resource receipts")?.len(), 3);
-    let design = solidcraft_io::write_design_container(&s.doc)?;
+    let design = tanit_io::write_design_container(&s.doc)?;
     fs::write(out.join("material-study.solidcraft"), &design)?;
     for file in ["inlay.png", "normal-inlay.png", "roughness-inlay.png"] {
         fs::remove_file(temporary.join(file))?;
     }
     fs::remove_dir(&temporary)?;
-    let mut reopened = Session::new(solidcraft_io::read_design(&design)?);
+    let mut reopened = Session::new(tanit_io::read_design(&design)?);
     reopened.set_render_job_host(Some(CpuHost::cooperative()))?;
     reopened.register_render_job_host(wavefront::host()?)?;
     let mut beauty = raw.clone();

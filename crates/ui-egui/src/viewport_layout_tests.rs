@@ -2,7 +2,7 @@ use super::*;
 use crate::scenario::Harness;
 use crate::viewport::NavMode;
 use serde_json::json;
-use solidcraft_viewport::StandardView;
+use tanit_viewport::StandardView;
 
 /// TANIT's default navigation bar measured on `canvas` with `caps`.
 fn default_bar(canvas: Rect, caps: crate::navigation::NavCaps) -> Rect {
@@ -34,8 +34,8 @@ fn assert_navigator_shared_zoom(app: &crate::SolveApp, camera: Camera) {
             region
                 .fit_rect_with_clearance(
                     1.0,
-                    solidcraft_engine::panels::Point { x: picture.viewport.center().x, y: picture.viewport.center().y },
-                    solidcraft_theme::Tokens::get().space_8,
+                    tanit_engine::panels::Point { x: picture.viewport.center().x, y: picture.viewport.center().y },
+                    tanit_theme::Tokens::get().space_8,
                 )
                 .is_some(),
             "the Render fixture must leave clear picture room: {context}; free={:?}",
@@ -155,7 +155,7 @@ fn navigator_front_probe_shares_zoom_in_measured_and_unmeasured_hosts() {
         for perspective in [false, true] {
             h.app.ui.perspective = perspective;
             h.app.ui.auto_ortho_faces = false;
-            for up in [solidcraft_viewport::UpAxis::Z, solidcraft_viewport::UpAxis::Y] {
+            for up in [tanit_viewport::UpAxis::Z, tanit_viewport::UpAxis::Y] {
                 assert_navigator_shared_zoom(&h.app, Camera { up, fov: 0.95, ..Default::default() });
             }
         }
@@ -175,7 +175,7 @@ fn navigator_render_keeps_the_authored_lens_and_picture() {
             let picture = crate::render_workspace::picture_layout(&h.app, layout);
             let outer = h.app.viewport.rect.unwrap();
             assert!(picture.viewport.width() < outer.width(), "the portrait frame must exercise a distinct projection");
-            for up in [solidcraft_viewport::UpAxis::Z, solidcraft_viewport::UpAxis::Y] {
+            for up in [tanit_viewport::UpAxis::Z, tanit_viewport::UpAxis::Y] {
                 assert_navigator_shared_zoom(&h.app, Camera { up, fov, ..Default::default() });
             }
         }
@@ -255,7 +255,7 @@ fn host_picture_fit_keeps_product_lens_and_padded_corners_in_the_picture_contour
                     }
                 }
                 assert!(
-                    region.contains_rect(logical_rect(footprint.expand(solidcraft_theme::Tokens::get().space_4))),
+                    region.contains_rect(logical_rect(footprint.expand(tanit_theme::Tokens::get().space_4))),
                     "{footprint:?} in {:?}",
                     egui_rect(region.domain)
                 );
@@ -432,7 +432,7 @@ fn host_fit_uses_the_actual_contour_and_model_extent_with_the_full_projection() 
             assert!(usable.contains_rect(logical_rect(control)));
             assert!(obstacles.iter().all(|obstacle| !control.intersect(*obstacle).is_positive()));
         }
-        assert!(!layout.axis_view.expand(solidcraft_theme::Tokens::get().space_4).intersect(layout.navigation).is_positive());
+        assert!(!layout.axis_view.expand(tanit_theme::Tokens::get().space_4).intersect(layout.navigation).is_positive());
         for bounds in [
             Aabb3 { min: Vec3::new(-90.0, -5.0, -2.0), max: Vec3::new(110.0, 5.0, 2.0) },
             Aabb3 { min: Vec3::new(-5.0, -90.0, -2.0), max: Vec3::new(5.0, 110.0, 2.0) },
@@ -474,7 +474,7 @@ fn host_fit_uses_the_actual_contour_and_model_extent_with_the_full_projection() 
 #[test]
 fn host_fit_keeps_narrow_parts_centred_across_window_sizes() {
     use crate::panel_runtime::{egui_rect, logical_rect, resolve_usable_region};
-    use solidcraft_engine::panels::{Point, Size};
+    use tanit_engine::panels::{Point, Size};
     let bounds = Aabb3 { min: Vec3::new(-8.5, -8.5, 0.0), max: Vec3::new(8.5, 8.5, 40.0) };
     for size in [vec2(1000.0, 720.0), vec2(1280.0, 720.0), vec2(1474.0, 1009.0), vec2(1896.0, 1030.0)] {
         let viewport = Rect::from_min_max(pos2(0.0, crate::toolbar::APP_BAR_HEIGHT), pos2(size.x, size.y));
@@ -509,7 +509,7 @@ fn host_fit_keeps_narrow_parts_centred_across_window_sizes() {
                 .place_footprint(
                     Size { width: bar.width(), height: bar.height() },
                     Point { x: bar.center().x, y: bar.center().y },
-                    solidcraft_theme::Tokens::get().space_4,
+                    tanit_theme::Tokens::get().space_4,
                 )
                 .unwrap();
             let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, egui_rect(navigation));
@@ -542,9 +542,7 @@ fn host_fit_keeps_narrow_parts_centred_across_window_sizes() {
                             }
                         }
                     }
-                    assert!(
-                        layout.usable.as_ref().unwrap().contains_rect(logical_rect(footprint.expand(solidcraft_theme::Tokens::get().space_8 - 0.01)))
-                    );
+                    assert!(layout.usable.as_ref().unwrap().contains_rect(logical_rect(footprint.expand(tanit_theme::Tokens::get().space_8 - 0.01))));
                 }
             }
         }
@@ -562,7 +560,7 @@ fn host_fit_finds_other_room_when_a_control_covers_the_panel_centre() {
     let mut camera = Camera::default();
     camera.set_view(StandardView::Front);
     let room = host_framing_room(camera, &bounds, &layout, &usable).expect("a covered centre still leaves fitting room elsewhere");
-    assert!(layout.usable.as_ref().unwrap().contains_rect(logical_rect(room.expand(solidcraft_theme::Tokens::get().space_8 - 0.01))));
+    assert!(layout.usable.as_ref().unwrap().contains_rect(logical_rect(room.expand(tanit_theme::Tokens::get().space_8 - 0.01))));
     assert!(!confirm.contains(room.center()));
     assert!(fit_host_bounds(camera, &bounds, &layout, &usable, 0.0, 1.0).is_some());
 }
@@ -618,7 +616,7 @@ fn host_fit_keeps_thin_and_degenerate_model_footprints_padded_at_both_scales() {
                             }
                         }
                         assert!(projected.is_finite());
-                        let padding = solidcraft_theme::Tokens::get().space_8;
+                        let padding = tanit_theme::Tokens::get().space_8;
                         let padded = projected.expand(padding - 0.01);
                         assert!(
                             safe.contains_rect(logical_rect(padded)),
@@ -954,7 +952,7 @@ fn turn_around_is_only_offered_to_the_focused_tiled_view() {
     h.call("ui.resize", json!({"width":1600,"height":1100}));
     h.call("ui.prefs", json!({"navigator_style":"axes","navigator_turn_around":true,"navigator_fit":false,"look_at_anim":true}));
     let first = h.app.docs.views.active().id;
-    assert_eq!(crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide), 2);
+    assert_eq!(crate::documents::view_layout(&mut h.app, tanit_views::Preset::SideBySide), 2);
     let other = h.app.docs.views.tiles().unwrap().views().into_iter().find(|id| *id != first).unwrap();
     for focused in [first, other] {
         if h.app.docs.views.active().id != focused {
@@ -987,7 +985,7 @@ fn turn_around_is_only_offered_to_the_focused_tiled_view() {
 #[test]
 fn screen_up_policy_leaves_other_view_animations_unchanged() {
     use crate::SolveApp;
-    use solidcraft_viewport::{CameraAnim, ease_in_out};
+    use tanit_viewport::{CameraAnim, ease_in_out};
     let from = Camera { roll: 0.4, ..Default::default() };
     let mut to = from;
     to.rotate_in_view(Vec3::new(0.0, 0.8, 0.0));
@@ -996,7 +994,7 @@ fn screen_up_policy_leaves_other_view_animations_unchanged() {
     for fraction in [0.0, 0.2, 0.5, 0.8] {
         assert_eq!(generic.sample(generic.duration * fraction).0, Camera::interpolate(&from, &to, ease_in_out(fraction)));
     }
-    for to in [Camera { up: solidcraft_viewport::UpAxis::Y, ..to }, Camera { roll: to.roll + 0.3, ..to }, Camera { yaw: f64::NAN, ..to }] {
+    for to in [Camera { up: tanit_viewport::UpAxis::Y, ..to }, Camera { roll: to.roll + 0.3, ..to }, Camera { yaw: f64::NAN, ..to }] {
         let fallback = SolveApp::screen_up_turn(CameraAnim::new(from, to, 0.0));
         assert!(!fallback.is_screen_up_turn(), "different or invalid screen-up directions keep the ordinary path");
         if to.is_valid() {
@@ -1350,7 +1348,7 @@ fn loft_and_sweep_pickers_keep_orbit_pan_and_zoom_available() {
             h.app.run("sketch.rectangle.two_point", json!({"p0":[0,0],"p1":[10,10]})).unwrap();
             h.app.run("sketch.finish", json!({})).unwrap();
             let sketch = h.app.session.model.state().sketches[0].feature;
-            h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+            h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
             h.app.start(command);
             h.frames_after_preview(5);
             let picked = h.app.dialog.as_ref().expect(command).items();
@@ -1400,7 +1398,7 @@ fn extrude_open_with_preview(nav: &str, case: &str) -> (Harness, egui::Pos2) {
     h.app.run("sketch.rectangle.two_point", json!({"p0":[0, 0],"p1":[10, 10]})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     let sketch = h.app.session.model.state().sketches[0].feature;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames_after_preview(5);
     assert!(h.app.dialog.as_ref().is_some_and(|d| !d.items().is_empty()), "{case}: Extrude opens with the profile");

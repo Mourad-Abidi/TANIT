@@ -1,12 +1,12 @@
 //! Native CAD rotor and receiver sharing a calibrated directional flux pass.
 use serde_json::json;
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_gpu::wavefront;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{Session, product_scene};
+use tanit_gpu::wavefront;
+use tanit_render::{
     ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
 };
-use std::{error::Error, fs, path::Path, time::Duration};
 fn map(p: &Path) -> Result<Vec<f32>, Box<dyn Error>> {
     let bytes = fs::read(p)?;
     if bytes.len() != 128 * 128 * 4 {
@@ -39,11 +39,11 @@ fn render(h: &ImageHost, out: &Path, key: &str, i: u64, s: ProductScene, r: &Ima
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
-    use solidcraft_geom::MeshGeom;
-    use solidcraft_kernel_api::Vec3;
-    use solidcraft_render::transmission::Transmission;
-    use solidcraft_viewport::surface::OpaqueSurface;
+    tanit_engine_app::install();
+    use tanit_geom::MeshGeom;
+    use tanit_kernel_api::Vec3;
+    use tanit_render::transmission::Transmission;
+    use tanit_viewport::surface::OpaqueSurface;
     let argv: Vec<_> = std::env::args_os().collect();
     if argv.len() != 5 {
         return Err("usage: sequence DESIGN.sc FLUX_ROOT NEW_OUT all|quick".into());
@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     if bytes.len() > 64 * 1024 * 1024 {
         return Err("CAD document is too large".into());
     }
-    let mut solved = Session::new(solidcraft_io::read_design(&bytes)?);
+    let mut solved = Session::new(tanit_io::read_design(&bytes)?);
     let r: ImageRequest = serde_json::from_value(json!({"width":408,"height":312,"transparent_background":false,
           "background":[16,20,29],"camera":{"target":[58,-35,104],"yaw":0.30,"pitch":0.15,"distance":230.,"fov":0.65}}))?;
     let p: JobOptions = serde_json::from_value(json!({"samples":48,"seed":37,"max_depth":12,"linear_exr":true,"exposure_ev":13.6,

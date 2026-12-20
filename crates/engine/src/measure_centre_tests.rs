@@ -3,12 +3,12 @@
 //! expected value is worked out by hand from the part's dimensions.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{PI, TAU};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -41,7 +41,7 @@ fn hole(s: &Session, r: f64) -> Value {
     let m = b.mesh();
     let n = m.tri_face.iter().map(|f| *f as usize + 1).max().unwrap();
     let f = (0..n)
-        .find(|&f| matches!(solidcraft_kernel::face_surface(&b.body, f), Some(solidcraft_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - r).abs() < 1e-6))
+        .find(|&f| matches!(tanit_kernel::face_surface(&b.body, f), Some(tanit_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - r).abs() < 1e-6))
         .unwrap_or_else(|| panic!("no hole of radius {r}"));
     let p = m.triangles.iter().zip(&m.tri_face).find(|(_, tf)| **tf as usize == f).and_then(|(t, _)| m.tri(t)).unwrap()[0];
     json!({"type": "face", "body": b.name, "index": f, "point": p})
@@ -411,7 +411,7 @@ fn a_slot_cut_in_a_plate_reports_its_sizes_from_an_end() {
     let m = b.mesh();
     let n = m.tri_face.iter().map(|f| *f as usize + 1).max().unwrap();
     let end = (0..n)
-        .find(|&f| matches!(solidcraft_kernel::face_surface(&b.body, f), Some(solidcraft_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 4.0).abs() < 1e-6))
+        .find(|&f| matches!(tanit_kernel::face_surface(&b.body, f), Some(tanit_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 4.0).abs() < 1e-6))
         .expect("slot end");
     let p = m.triangles.iter().zip(&m.tri_face).find(|(_, tf)| **tf as usize == end).and_then(|(t, _)| m.tri(t)).unwrap()[0];
     let name = body(&s);
@@ -697,12 +697,12 @@ fn an_elliptic_edge_is_as_long_as_its_exact_curve() {
 }
 
 /// The first face whose analytic surface satisfies `want`, as a pick.
-fn face_of(s: &Session, want: impl Fn(solidcraft_kernel::FaceSurface) -> bool) -> Value {
+fn face_of(s: &Session, want: impl Fn(tanit_kernel::FaceSurface) -> bool) -> Value {
     let st = s.model.state();
     let b = st.bodies.first().unwrap();
     let m = b.mesh();
     let n = m.tri_face.iter().map(|f| *f as usize + 1).max().unwrap();
-    let f = (0..n).find(|&f| solidcraft_kernel::face_surface(&b.body, f).is_some_and(&want)).expect("face");
+    let f = (0..n).find(|&f| tanit_kernel::face_surface(&b.body, f).is_some_and(&want)).expect("face");
     let p = m.triangles.iter().zip(&m.tri_face).find(|(_, tf)| **tf as usize == f).and_then(|(t, _)| m.tri(t)).unwrap()[0];
     json!({"type": "face", "body": b.name, "index": f, "point": p})
 }
@@ -711,7 +711,7 @@ fn face_of(s: &Session, want: impl Fn(solidcraft_kernel::FaceSurface) -> bool) -
 /// next to its area, and says it is a torus with its ring radius too.
 #[test]
 fn a_fillet_round_a_boss_reports_its_radius() {
-    use solidcraft_kernel::FaceSurface;
+    use tanit_kernel::FaceSurface;
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 40, "width": 40, "height": 10}));
     run(&mut s, "solid.cylinder", json!({"radius": 5, "height": 12, "base": [20, 20, 10], "operation": "join"}));
@@ -729,7 +729,7 @@ fn a_fillet_round_a_boss_reports_its_radius() {
 /// A ball's face reports its radius.
 #[test]
 fn a_sphere_face_reports_its_radius() {
-    use solidcraft_kernel::FaceSurface;
+    use tanit_kernel::FaceSurface;
     let mut s = Session::default();
     run(&mut s, "solid.sphere", json!({"radius": 7, "center": [0, 0, 0]}));
     let ball = face_of(&s, |f| matches!(f, FaceSurface::Sphere { .. }));
@@ -815,7 +815,7 @@ fn box_faces_measure_by_point_only() {
         let pick = json!({"type": "face", "body": "Box", "point": point});
         let r = measure(&mut s, vec![pick.clone()]);
         assert!(close(&r["items"][0]["area_mm2"], area, 1e-9), "{r}");
-        let index = solidcraft_doc::appearance::face_index_at(s.model.state().body("Box").unwrap(), Vec3::from(point)).unwrap();
+        let index = tanit_doc::appearance::face_index_at(s.model.state().body("Box").unwrap(), Vec3::from(point)).unwrap();
         let mut indexed = pick.clone();
         indexed["index"] = json!(index);
         assert_eq!(measure(&mut s, vec![indexed.clone()]), r);
@@ -1109,7 +1109,7 @@ fn a_sketch_ellipse_against_an_arc_just_short_of_a_full_turn_measures_the_arc() 
 #[test]
 fn a_cancelled_ellipse_measure_returns_promptly() {
     struct Stop;
-    impl solidcraft_kernel::watch::Watch for Stop {
+    impl tanit_kernel::watch::Watch for Stop {
         fn cancelled(&self) -> bool {
             true
         }
@@ -1123,7 +1123,7 @@ fn a_cancelled_ellipse_measure_returns_promptly() {
     run(&mut s, "sketch.finish", json!({}));
     let items = json!({"items": [{"type": "sketch_curve", "id": e}, {"type": "sketch_curve", "id": c}]});
     let started = std::time::Instant::now();
-    let r = solidcraft_kernel::watch::watching(std::sync::Arc::new(Stop), || s.execute("inspect.measure", &items));
+    let r = tanit_kernel::watch::watching(std::sync::Arc::new(Stop), || s.execute("inspect.measure", &items));
     let took = started.elapsed();
     assert!(matches!(r, Err(crate::EngineError::Cancelled(_))), "{r:?}");
     assert!(took < std::time::Duration::from_secs(2), "{took:?}");

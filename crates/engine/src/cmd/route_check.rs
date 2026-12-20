@@ -10,12 +10,12 @@
 
 use cad_geom::det::DetMath;
 use serde_json::{Value, json};
-use solidcraft_doc::routes::{CableRoute, RouteAnchor};
-use solidcraft_feature_route::shape::{
+use tanit_doc::routes::{CableRoute, RouteAnchor};
+use tanit_feature_route::shape::{
     Hold, SWEEP_ARC_TURN, Shape, ShapeAnchor, ShapeError, ShapeOptions, Wall, WallContact, WallError, shape, shape_with_wall,
 };
-use solidcraft_feature_route::{RoundedOutcome, RoundedSample, Unresolved, Unrounded, measure, rounded, tube, tube_chord_error};
-use solidcraft_geom::mesh_distance::TriangleSet;
+use tanit_feature_route::{RoundedOutcome, RoundedSample, Unresolved, Unrounded, measure, rounded, tube, tube_chord_error};
+use tanit_geom::mesh_distance::TriangleSet;
 
 use crate::params::bad;
 use crate::schema::motion_play::{ContactStop, LoopStop};
@@ -293,8 +293,8 @@ pub(super) fn check(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad(cmd, "a `wall` needs its `normal`"));
             };
             let normal = Vec3::new(normal[0], normal[1], normal[2]);
-            let unit = solidcraft_feature_route::shape::unit_direction(normal)
-                .ok_or_else(|| bad(cmd, "a `wall`'s `normal` must be [x, y, z] of some length"))?;
+            let unit =
+                tanit_feature_route::shape::unit_direction(normal).ok_or_else(|| bad(cmd, "a `wall`'s `normal` must be [x, y, z] of some length"))?;
             let od = explicit_od.or(saved.and_then(|route| route.od));
             let Some(od) = radius(od, cmd, "`od`")? else {
                 return Err(bad(cmd, "a `wall` is where the cable's surface rests: give `od`, so the solve holds the centreline a radius off it"));
@@ -303,7 +303,7 @@ pub(super) fn check(s: &mut Session, p: &Value) -> Result<Value> {
             // part's own frame, out again at each pose.
             let mut placed = s.scratch();
             placed.clear_pending_moves();
-            let inverse = solidcraft_doc::mat_inverse(&super::path_world(&placed, &path, cmd)?)
+            let inverse = tanit_doc::mat_inverse(&super::path_world(&placed, &path, cmd)?)
                 .ok_or_else(|| bad(cmd, "the wall's occurrence placement is not invertible"))?;
             let local_unit = super::routes::turned(&inverse, unit);
             match given.radius {
@@ -384,10 +384,10 @@ pub(super) fn check(s: &mut Session, p: &Value) -> Result<Value> {
                 .zip(&anchored)
                 .map(|(anchor, (path, _))| {
                     let Some(d) = anchor.direction else { return Ok((path.clone(), None)) };
-                    let inverse = solidcraft_doc::mat_inverse(&super::path_world(&placed, path, cmd)?)
+                    let inverse = tanit_doc::mat_inverse(&super::path_world(&placed, path, cmd)?)
                         .ok_or_else(|| bad(cmd, "the occurrence's placement is not invertible"))?;
                     let local = super::routes::turned(&inverse, Vec3::new(d[0], d[1], d[2]));
-                    let local = solidcraft_feature_route::shape::unit_direction(local)
+                    let local = tanit_feature_route::shape::unit_direction(local)
                         .ok_or_else(|| bad(cmd, "an anchor's `direction` must be [x, y, z] of some length"))?;
                     Ok((path.clone(), Some(local)))
                 })
@@ -407,7 +407,7 @@ pub(super) fn check(s: &mut Session, p: &Value) -> Result<Value> {
     // every checked part, and what the drive asked for and reached (the joints' own values, in
     // the drive's coordinates — a pose the motion stops short of holds at its stop). Poses past
     // a stop are never visited, so they are absent here as they are from `sampled`.
-    let mut solved_frames: Vec<Vec<solidcraft_doc::Mat>> = Vec::new();
+    let mut solved_frames: Vec<Vec<tanit_doc::Mat>> = Vec::new();
     let mut solved_requested: Vec<Vec<(u64, Vec<f64>)>> = Vec::new();
     let mut solved_reached: Vec<Vec<(u64, Vec<f64>)>> = Vec::new();
     // The wall where each reached pose leaves its part, when one was given.
@@ -429,14 +429,14 @@ pub(super) fn check(s: &mut Session, p: &Value) -> Result<Value> {
         match &wall_anchor {
             Some(WallAnchor::Plane { path, point, normal }) => {
                 let m = super::path_world(&t, path, cmd)?;
-                wall_poses.push(Some(Wall::Plane { point: solidcraft_doc::apply_point(&m, *point), normal: super::routes::turned(&m, *normal) }));
+                wall_poses.push(Some(Wall::Plane { point: tanit_doc::apply_point(&m, *point), normal: super::routes::turned(&m, *normal) }));
             }
             Some(WallAnchor::Cylinder { path, origin, axis, radius }) => {
                 let m = super::path_world(&t, path, cmd)?;
                 let axis = super::routes::turned(&m, *axis);
                 wall_poses.push(Some(Wall::Cylinder {
-                    origin: solidcraft_doc::apply_point(&m, *origin),
-                    axis: solidcraft_feature_route::shape::unit_direction(axis).unwrap_or(Vec3::new(0.0, 0.0, 1.0)),
+                    origin: tanit_doc::apply_point(&m, *origin),
+                    axis: tanit_feature_route::shape::unit_direction(axis).unwrap_or(Vec3::new(0.0, 0.0, 1.0)),
                     radius: *radius,
                 }));
             }
@@ -454,14 +454,14 @@ pub(super) fn check(s: &mut Session, p: &Value) -> Result<Value> {
                 let (verts, tris) = tube(&at, clearance.radius, TUBE_SIDES).map_err(|e| bad(cmd, e))?;
                 for (body, set) in clearance.bodies.iter().zip(&clearance.sets) {
                     let frame = super::contact_sweep::path_frame(&t.doc, &body.path, &body.offset)?;
-                    let Some(inverse) = solidcraft_doc::mat_inverse(&frame) else {
+                    let Some(inverse) = tanit_doc::mat_inverse(&frame) else {
                         return Err(bad(cmd, "a checked part's placement is not invertible"));
                     };
                     let tube_set = TriangleSet::try_from_indexed(&verts, &tris, &[], Some(&inverse)).map_err(|e| bad(cmd, e.to_string()))?;
                     if let Some(hit) = set.closest(&tube_set, f64::INFINITY) {
                         let gap = (hit.distance - clearance.chord - body.chord).max(0.0);
                         if clearance_best.as_ref().is_none_or(|&(_, _, _, best)| gap < best) {
-                            let point = solidcraft_doc::apply_point(&frame, hit.a);
+                            let point = tanit_doc::apply_point(&frame, hit.a);
                             clearance_best = Some((k, body.name.clone(), [point.x, point.y, point.z], gap));
                         }
                     }
@@ -743,14 +743,14 @@ fn unbuilt_reason(e: &ShapeError) -> String {
 fn solved_interference(
     solved_at: &[PoseSolved],
     targets: &[super::contact_sweep::AgainstBody],
-    frames: &[Vec<solidcraft_doc::Mat>],
+    frames: &[Vec<tanit_doc::Mat>],
     requested: &[Vec<(u64, Vec<f64>)>],
     reached: &[Vec<(u64, Vec<f64>)>],
     od: f64,
     deadline: Option<web_time::Instant>,
     cmd: &str,
 ) -> Result<RouteSolvedInterference> {
-    let apart = |a: &solidcraft_geom::Aabb3, b: &solidcraft_geom::Aabb3| {
+    let apart = |a: &tanit_geom::Aabb3, b: &tanit_geom::Aabb3| {
         a.max.x < b.min.x || b.max.x < a.min.x || a.max.y < b.min.y || b.max.y < a.min.y || a.max.z < b.min.z || b.max.z < a.min.z
     };
     let mut samples = Vec::with_capacity(solved_at.len());
@@ -775,7 +775,7 @@ fn solved_interference(
         } else {
             match solved {
                 PoseSolved::Leaned { shape, .. } => match shape.arcs(SWEEP_ARC_TURN) {
-                    Some(segs) => match solidcraft_doc::swept_cable_body(od / 2.0, &segs) {
+                    Some(segs) => match tanit_doc::swept_cable_body(od / 2.0, &segs) {
                         Ok(body) => Some(body),
                         Err(e) => {
                             unbuilt = Some(format!("the solved cable's body could not be built at this pose: {e}"));
@@ -856,7 +856,7 @@ fn solved_interference(
                 continue;
             }
             queries += 1;
-            let placed = match solidcraft_kernel::transform_matrix(&target.body, *frame) {
+            let placed = match tanit_kernel::transform_matrix(&target.body, *frame) {
                 Ok(placed) => placed,
                 Err(e) => {
                     parts.push(RouteSolvedVerdict {
@@ -874,7 +874,7 @@ fn solved_interference(
             match crate::cmd::interference::measure_overlap(
                 body,
                 &placed,
-                solidcraft_kernel::measure_mass,
+                tanit_kernel::measure_mass,
                 |m| crate::cmd::interference::impossible_overlap(m, body, &placed),
                 |v| v > threshold,
                 true,
@@ -934,7 +934,7 @@ fn solved_interference(
 }
 
 fn world_point(t: &Session, path: &[u64], local: Vec3, cmd: &str) -> Result<Vec3> {
-    let point = solidcraft_doc::apply_point(&super::path_world(t, path, cmd)?, local);
+    let point = tanit_doc::apply_point(&super::path_world(t, path, cmd)?, local);
     point.is_finite().then_some(point).ok_or_else(|| bad(cmd, "an anchor's world point is not finite"))
 }
 

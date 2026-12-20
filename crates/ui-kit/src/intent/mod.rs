@@ -14,7 +14,7 @@ pub use state::PresentationState;
 
 use egui::{Id, Response};
 use intent::{Act, InstanceEpoch, Intent, IntentSink, NodeId, Phase};
-use solidcraft_ui_intent as intent;
+use tanit_ui_intent as intent;
 
 fn widget_id(instance: &InstanceEpoch, node: &NodeId) -> Id {
     Id::unique(("ui-intent", instance.instance, node))
@@ -41,7 +41,7 @@ impl Presenter<'_> {
     }
 
     fn control(&mut self, node: &NodeId, response: &Response) {
-        solidcraft_ui_registry::publish_target(&format!("intent:{node}"), response.rect);
+        tanit_ui_registry::publish_target(&format!("intent:{node}"), response.rect);
         self.track_focus(node, response);
     }
 

@@ -5,10 +5,10 @@
 //! is refused before anything is built.
 
 use serde_json::Value;
-use solidcraft_doc::expr::{Kind, is_bare_number};
-use solidcraft_doc::{BodyName, FeatureKind, NetworkCurve, Operation, Position, SketchId};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{Construction, Continuity, MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
+use tanit_doc::expr::{Kind, is_bare_number};
+use tanit_doc::{BodyName, FeatureKind, NetworkCurve, Operation, Position, SketchId};
+use tanit_geom::prelude::*;
+use tanit_kernel::{Construction, Continuity, MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
 
 use super::CommandSpec;
 use super::features::{add_feature, feature_sketch, sketch_id};
@@ -19,11 +19,11 @@ use crate::schema::{TypedContract, output_schema_for};
 use crate::{Result, Session};
 
 /// The stations a boundary carries by default (the patch's resolution along the loop).
-const DEFAULT_SAMPLES: usize = solidcraft_doc::BOUNDARY_SAMPLES;
+const DEFAULT_SAMPLES: usize = tanit_doc::BOUNDARY_SAMPLES;
 const CONTRACT: TypedContract<BoundaryParams> = TypedContract::new();
 /// The most sketch curves one network curve may chain, and points picking one chain of edges
 /// (the kernel's own caps).
-use solidcraft_kernel::{MAX_CHAIN_CURVES as MAX_CHAIN, MAX_EDGE_PICKS as MAX_PICKS};
+use tanit_kernel::{MAX_CHAIN_CURVES as MAX_CHAIN, MAX_EDGE_PICKS as MAX_PICKS};
 
 pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new("surface.boundary", "Boundary Surface", crate::checked!("surface.boundary", boundary)).begins_edit()
     .at("SURFACE", "CREATE")
@@ -57,7 +57,7 @@ fn loop_patch(s: &mut Session, p: &Value) -> Result<Value> {
     // of each is the first of the next, and the last boundary's end is the first one's start.
     let state = s.model.state();
     let sk = state.sketch(sketch).ok_or_else(|| bad(cmd, "the sketch has not been solved"))?;
-    let mut ends: Vec<(solidcraft_kernel::api::record::Vec2, solidcraft_kernel::api::record::Vec2)> = Vec::with_capacity(curves.len());
+    let mut ends: Vec<(tanit_kernel::api::record::Vec2, tanit_kernel::api::record::Vec2)> = Vec::with_capacity(curves.len());
     for id in &curves {
         let ci = sk.sketch.curve_index(id).ok_or_else(|| bad(cmd, format!("no sketch curve `{id}`")))?;
         let pieces = sk.sketch.exact_pieces(ci);
@@ -142,7 +142,7 @@ fn loop_patch(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => 0.0,
         Some(v) => v
             .as_f64()
-            .filter(|x| x.is_finite() && (solidcraft_geom::fill::MIN_CROWN..=solidcraft_geom::fill::MAX_CROWN).contains(x))
+            .filter(|x| x.is_finite() && (tanit_geom::fill::MIN_CROWN..=tanit_geom::fill::MAX_CROWN).contains(x))
             .ok_or_else(|| bad(cmd, "`crown` must be a number between -0.9 and 3"))?,
     };
     let samples = match p.get("samples") {
@@ -285,7 +285,7 @@ fn network_curves(s: &Session, p: &Value, key: &str, default_sketch: &mut Option
 /// A network curve's `strength` (`name` names the curve): only on a body's edges with g1 or g2,
 /// a unit-less expression from the kernel's least to its greatest tangent strength. A plain 1 is
 /// the kernel's own length, so it is not saved (none).
-fn strength(s: &Session, o: &Value, name: &str, curve: &NetworkCurve) -> Result<Option<solidcraft_doc::Expr>> {
+fn strength(s: &Session, o: &Value, name: &str, curve: &NetworkCurve) -> Result<Option<tanit_doc::Expr>> {
     let cmd = "surface.boundary";
     if curve.body.is_none() || curve.continuity == Continuity::G0 {
         return Err(bad(cmd, format!("{name}: `strength` applies to a curve on a body's edges with g1 or g2")));

@@ -8,10 +8,10 @@ use cad_geom::det::DetMath;
 use cad_values::Vec2;
 use quick_xml::Reader;
 use quick_xml::events::{BytesRef, BytesStart, Event};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::curves::CubicStanding;
 use std::collections::HashMap;
 use std::ops::Range;
+use tanit_geom::prelude::*;
+use tanit_kernel::curves::CubicStanding;
 
 use crate::sketch2d::{Geom2, MAX_DRAWING_BYTES, MAX_ENTITIES};
 use crate::{IoError, Result};
@@ -213,10 +213,7 @@ fn attrs(e: &BytesStart) -> Vec<(String, String)> {
         .flatten()
         .map(|a| {
             let k = String::from_utf8_lossy(a.key.local_name().as_ref()).to_string();
-            let v = a
-                .unescape_value()
-                .map(|v| v.to_string())
-                .unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
+            let v = a.unescape_value().map(|v| v.to_string()).unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
             (k, v)
         })
         .collect()
@@ -370,7 +367,7 @@ impl Out {
         // is that line; one the kernel's curve check refuses is split exactly into pieces it keeps
         // (lines where a piece lies within the zone tolerance of its chord). Only a cubic that no
         // such split serves stays as drawn, with a warning naming it (#16190).
-        let pieces = match solidcraft_kernel::curves::cubic_pieces(p.map(|q| [q.x, q.y, 0.0])) {
+        let pieces = match tanit_kernel::curves::cubic_pieces(p.map(|q| [q.x, q.y, 0.0])) {
             Ok(pieces) => pieces,
             Err(e) => {
                 let number = self.g.len() + 1;
@@ -1598,12 +1595,12 @@ mod tests {
                 })
                 .collect();
             let region = Region2 { outer: Loop2 { segs }, holes: Vec::new() };
-            let bodies = solidcraft_kernel::extrude(&Plane::XY, &[region], 0.0, 2.0).unwrap();
+            let bodies = tanit_kernel::extrude(&Plane::XY, &[region], 0.0, 2.0).unwrap();
             assert_eq!(bodies.len(), 1, "{name}");
-            let measured = solidcraft_kernel::measure_mass(&bodies[0]).unwrap();
+            let measured = tanit_kernel::measure_mass(&bodies[0]).unwrap();
             assert!((measured.volume - volume).abs() < 0.005, "{name}: {measured:?}");
-            let check = solidcraft_kernel::validity(&bodies[0]);
-            assert!(check.ok() && matches!(check.smlib, Some(solidcraft_kernel::SmlibCheck::Valid)), "{name}: {check:?}");
+            let check = tanit_kernel::validity(&bodies[0]);
+            assert!(check.ok() && matches!(check.smlib, Some(tanit_kernel::SmlibCheck::Valid)), "{name}: {check:?}");
         }
     }
 

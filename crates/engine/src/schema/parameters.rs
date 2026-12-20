@@ -14,8 +14,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::{ParamRow, ParamUser};
+use tanit_doc::expr::Kind;
+use tanit_doc::{ParamRow, ParamUser};
 
 use super::check::{located, whole};
 
@@ -547,7 +547,7 @@ pub struct FailedFeature {
 impl FailedFeature {
     /// A failed sketch solve can retain its previous geometry and have a warning
     /// instead of a feature error. Include it in rebuild diagnostics as well.
-    pub(crate) fn message(r: &solidcraft_doc::FeatureResult) -> Option<String> {
+    pub(crate) fn message(r: &tanit_doc::FeatureResult) -> Option<String> {
         if let Some(error) = &r.error {
             return Some(error.clone());
         }
@@ -562,7 +562,7 @@ impl FailedFeature {
     }
 
     /// The features of `results` that failed.
-    pub fn of(results: &[solidcraft_doc::FeatureResult]) -> Vec<FailedFeature> {
+    pub fn of(results: &[tanit_doc::FeatureResult]) -> Vec<FailedFeature> {
         results.iter().filter_map(|r| Self::message(r).map(|error| FailedFeature { feature: r.name.clone(), error })).collect()
     }
 }
@@ -854,8 +854,8 @@ pub struct ParameterGroup {
     pub namespace: bool,
 }
 
-impl From<&solidcraft_doc::UserParameterGroup> for ParameterGroup {
-    fn from(group: &solidcraft_doc::UserParameterGroup) -> Self {
+impl From<&tanit_doc::UserParameterGroup> for ParameterGroup {
+    fn from(group: &tanit_doc::UserParameterGroup) -> Self {
         Self { id: group.id, name: group.name.clone(), parent: group.parent, namespace: group.namespace }
     }
 }
@@ -910,7 +910,7 @@ pub enum ParameterUser {
     /// The plane a canvas lies on (`input` is its label, e.g. `Offset`).
     Canvas {
         #[schemars(with = "u64")]
-        canvas: solidcraft_doc::ids::ObjectId,
+        canvas: tanit_doc::ids::ObjectId,
         name: String,
         input: String,
     },
@@ -1178,7 +1178,7 @@ impl<'de> Deserialize<'de> for ExprEvaluateParams {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let mut value = Value::deserialize(d)?;
         if let Some(keys) = value.as_object_mut()
-            && keys.get("unit").and_then(Value::as_str).is_some_and(solidcraft_doc::text_params::is_text_unit)
+            && keys.get("unit").and_then(Value::as_str).is_some_and(tanit_doc::text_params::is_text_unit)
         {
             keys.remove("kind");
         }

@@ -5,9 +5,9 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::CurveKind;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_sketch::CurveKind;
 
 use crate::Session;
 
@@ -28,7 +28,7 @@ fn curves(r: &Value) -> Vec<String> {
     r["curves"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
-fn sk(s: &Session) -> solidcraft_sketch::Sketch {
+fn sk(s: &Session) -> tanit_sketch::Sketch {
     s.model.state().sketch(s.active_sketch.unwrap()).unwrap().sketch.clone()
 }
 
@@ -202,13 +202,13 @@ fn chamfers_keep_input_dimensions() {
             };
             assert_eq!(params, ["chamfer_distance", second_name], "{cmd}");
             assert_eq!(params[0] == params[1], cmd.ends_with("equal_distance"));
-            assert_eq!(matches!(dims[1].kind, solidcraft_sketch::ConstraintKind::Angle { .. }), cmd.ends_with("distance_angle"));
+            assert_eq!(matches!(dims[1].kind, tanit_sketch::ConstraintKind::Angle { .. }), cmd.ends_with("distance_angle"));
             let after = s.doc.to_json();
             run(&mut s, "edit.undo", json!({}));
             assert_eq!(s.doc.to_json(), before);
             run(&mut s, "edit.redo", json!({}));
             assert_eq!(s.doc.to_json(), after);
-            let doc = solidcraft_doc::Document::from_json(&after).unwrap();
+            let doc = tanit_doc::Document::from_json(&after).unwrap();
             assert_eq!(doc.sketch(s.active_sketch.unwrap()).unwrap(), s.doc.sketch(s.active_sketch.unwrap()).unwrap());
             if fixed {
                 run(&mut s, "parameters.change", json!({"name": params[0], "expression": "5 mm"}));
@@ -255,17 +255,17 @@ fn chamfer_parameter_names_preserve_existing_parameters() {
         assert!(solved(&s));
     }
     assert_eq!(s.doc.param("chamfer_distance").unwrap().expr, "7 mm");
-    assert_eq!(s.doc.eval("chamfer_distance_2", solidcraft_doc::expr::Kind::Length).unwrap(), 30.0);
+    assert_eq!(s.doc.eval("chamfer_distance_2", tanit_doc::expr::Kind::Length).unwrap(), 30.0);
     assert_eq!(s.doc.text_param("chamfer_second_distance").unwrap().text, "label");
     assert_eq!(s.doc.features[0].param_names, ["chamfer_angle"]);
-    assert_eq!(s.doc.eval("chamfer_angle", solidcraft_doc::expr::Kind::Length).unwrap(), 10.0);
+    assert_eq!(s.doc.eval("chamfer_angle", tanit_doc::expr::Kind::Length).unwrap(), 10.0);
 }
 
 /// The entered angle is measured toward the sharp corner, regardless of line directions.
 #[test]
 fn chamfer_angle_dimensions_follow_line_directions() {
     use cad_values::Vec2;
-    use solidcraft_sketch::ConstraintKind;
+    use tanit_sketch::ConstraintKind;
     for degrees in [-120f64, -90.0, -60.0, 60.0, 90.0, 120.0] {
         for reverse_a in [false, true] {
             for reverse_b in [false, true] {
@@ -322,7 +322,7 @@ fn chamfer_dimensions_keep_the_exact_entered_distances() {
             let k = sk(&s);
             for (id, expected) in out["created"]["dimensions"].as_array().unwrap().iter().zip([distance, 2.0 * distance]) {
                 let dimension = k.constraints.iter().find(|c| c.id == id.as_str().unwrap()).unwrap();
-                let value = s.doc.eval(dimension.param.as_ref().unwrap(), solidcraft_doc::expr::Kind::Length).unwrap();
+                let value = s.doc.eval(dimension.param.as_ref().unwrap(), tanit_doc::expr::Kind::Length).unwrap();
                 assert_eq!(value, expected, "{units}: {out}");
             }
         }
@@ -442,7 +442,7 @@ fn fully_defined_rectangles_keep_their_size_when_all_corners_are_filleted() {
             let expected = 50.0 * if square { 50.0 } else { height } - 4.0 * (9.0 - std::f64::consts::PI * 9.0 / 4.0);
             assert!((area(&s) - expected).abs() < 1e-5, "center={center}, square={square}: {} != {expected}", area(&s));
             let id = s.active_sketch.unwrap();
-            let saved = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+            let saved = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
             assert_eq!(saved.sketch(id).unwrap(), s.doc.sketch(id).unwrap());
             run(&mut s, "edit.undo", json!({}));
             run(&mut s, "edit.redo", json!({}));
@@ -515,7 +515,7 @@ fn a_fillet_keeps_the_dimensions_of_its_corner_on_a_virtual_sharp() {
     assert!((hi.x - lo.x - 90.0).abs() < 1e-6 && (hi.y - lo.y - 120.0).abs() < 1e-6, "{lo:?} {hi:?}");
     // It is kept in the design file, and undo and redo take it away and bring it back.
     let id = s.active_sketch.unwrap();
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(doc.sketch(id).unwrap(), s.doc.sketch(id).unwrap());
     run(&mut s, "edit.undo", json!({}));
     run(&mut s, "edit.undo", json!({}));
@@ -555,7 +555,7 @@ fn a_fillet_of_a_nearly_straight_or_folded_corner_with_dimensions_does_not_panic
 /// by other geometry and a dimensioned length are refused, and change nothing.
 #[test]
 fn a_fillet_or_chamfer_brings_two_separate_lines_to_where_they_meet() {
-    use solidcraft_sketch::CurveKind;
+    use tanit_sketch::CurveKind;
     let lines = |s: &mut Session, a: [[f64; 2]; 2], b: [[f64; 2]; 2]| {
         let la = curves(&run(s, "sketch.line", json!({"points": a, "connect": false})))[0].clone();
         let lb = curves(&run(s, "sketch.line", json!({"points": b, "connect": false})))[0].clone();
@@ -661,8 +661,8 @@ fn a_fillet_brings_two_offset_lines_that_do_not_meet_to_their_corner() {
 /// are refused, and an ordinary corner fillet is as before.
 #[test]
 fn a_fillet_of_two_parallel_lines_is_a_half_circle() {
-    use solidcraft_sketch::{ConstraintKind, Shape};
     use std::f64::consts::PI;
+    use tanit_sketch::{ConstraintKind, Shape};
     let line = |s: &mut Session, a: [f64; 2], b: [f64; 2]| {
         curves(&run(s, "sketch.line", json!({"points": [a, b], "infer": false, "connect": false})))[0].clone()
     };
@@ -733,7 +733,7 @@ fn dist_to(segs: &[cad_values::Seg2], q: Vec2) -> f64 {
 
 /// The unit tangent of curve `ci` where it starts or ends at point `p`, in its direction of
 /// travel.
-fn end_tangent(k: &solidcraft_sketch::Sketch, ci: usize, p: usize) -> Vec2 {
+fn end_tangent(k: &tanit_sketch::Sketch, ci: usize, p: usize) -> Vec2 {
     let segs = k.exact_pieces(ci);
     let (a, _) = k.curves[ci].kind.ends().unwrap();
     let d = if a == p { segs.first().unwrap().derivative(0.0) } else { segs.last().unwrap().derivative(1.0) };
@@ -748,11 +748,11 @@ fn dof(s: &Session) -> usize {
 /// The checks every round of such a corner passes: the arc has radius `r`, each side keeps its id
 /// and ends where the arc does, tangent to it, and the whole kept side lies on the side's original
 /// curve (`before`), so the side was cut back and not reshaped. The sketch solves.
-fn check_round(s: &Session, before: &solidcraft_sketch::Sketch, arc_id: &str, sides: [&str; 2], r: f64) {
+fn check_round(s: &Session, before: &tanit_sketch::Sketch, arc_id: &str, sides: [&str; 2], r: f64) {
     assert!(solved(s), "the sketch solves after the round");
     let k = sk(s);
     let arc = k.curve_index(arc_id).unwrap();
-    let solidcraft_sketch::CurveKind::Arc { c, a, b } = k.curves[arc].kind else { panic!("{arc_id} is an arc") };
+    let tanit_sketch::CurveKind::Arc { c, a, b } = k.curves[arc].kind else { panic!("{arc_id} is an arc") };
     let centre = k.point(c).unwrap();
     for end in [a, b] {
         let q = k.point(end).unwrap();
@@ -804,7 +804,7 @@ fn a_conic_that_is_a_circular_arc_fillets_like_the_arc() {
         let arc = curves(&f)[0].clone();
         check_round(&s, &before, &arc, [&l, &c], 2.0);
         let k = sk(&s);
-        let solidcraft_sketch::CurveKind::Arc { c: ci, a, b } = k.curves[k.curve_index(&arc).unwrap()].kind else { panic!("an arc") };
+        let tanit_sketch::CurveKind::Arc { c: ci, a, b } = k.curves[k.curve_index(&arc).unwrap()].kind else { panic!("an arc") };
         let (centre, pa, pb) = (k.point(ci).unwrap(), k.point(a).unwrap(), k.point(b).unwrap());
         let (on_line, on_round) = if pa.x.abs() < pb.x.abs() { (pa, pb) } else { (pb, pa) };
         assert!(centre.dist(want_c) < 1e-9, "conic {conic}: centre {centre:?}");
@@ -812,9 +812,7 @@ fn a_conic_that_is_a_circular_arc_fillets_like_the_arc() {
         assert!(on_round.dist(want_round) < 1e-9, "conic {conic}: {on_round:?}");
         got.push((centre, on_line, on_round));
         if conic {
-            let solidcraft_sketch::CurveKind::Conic { rho: kept, .. } = k.curves[k.curve_index(&c).unwrap()].kind else {
-                panic!("`{c}` stays a conic")
-            };
+            let tanit_sketch::CurveKind::Conic { rho: kept, .. } = k.curves[k.curve_index(&c).unwrap()].kind else { panic!("`{c}` stays a conic") };
             let (to_end, to_cut) = (Vec2::new(10.0, 0.0), on_round - Vec2::new(0.0, 10.0));
             let half = 0.5 * to_end.cross(to_cut).det_atan2(to_end.dot(to_cut)).abs();
             let w = half.det_cos();
@@ -838,7 +836,7 @@ fn a_fillet_rounds_a_corner_of_two_conics() {
     run(&mut s, "sketch.insert_svg", json!({"text": CURVED_TIP_SVG}));
     let before = sk(&s);
     let dof_before = dof(&s);
-    assert!(matches!(before.curves[before.curve_index("n1").unwrap()].kind, solidcraft_sketch::CurveKind::Conic { .. }));
+    assert!(matches!(before.curves[before.curve_index("n1").unwrap()].kind, tanit_sketch::CurveKind::Conic { .. }));
     let n = before.curves.len();
     let f = run(&mut s, "sketch.fillet", json!({"point": "n1.end", "radius": 1}));
     let arc = curves(&f)[0].clone();
@@ -882,14 +880,14 @@ fn a_fillet_rounds_a_corner_of_a_line_with_a_conic_or_a_control_spline() {
         let sp = curves(&run(&mut s, "sketch.spline.control_point", json!({"points": points})))[0].clone();
         let (before, dof_before) = (sk(&s), dof(&s));
         let bi = before.curve_index(&sp).unwrap();
-        let solidcraft_sketch::CurveKind::Spline { pts: old, .. } = before.curves[bi].kind.clone() else { panic!("a spline") };
+        let tanit_sketch::CurveKind::Spline { pts: old, .. } = before.curves[bi].kind.clone() else { panic!("a spline") };
         // The two control points at the far end, by id.
         let far_ids: Vec<String> = if at_start { old[3..].iter() } else { old[..2].iter() }.map(|p| before.points[*p].id.clone()).collect();
         let f = run(&mut s, "sketch.fillet", json!({"point": corner, "radius": 1}));
         check_round(&s, &before, &curves(&f)[0], [&l, &sp], 1.0);
         let k = sk(&s);
         let si = k.curve_index(&sp).unwrap();
-        let solidcraft_sketch::CurveKind::Spline { pts, control, periodic, degree, .. } = &k.curves[si].kind else { panic!("`{sp}` stays a spline") };
+        let tanit_sketch::CurveKind::Spline { pts, control, periodic, degree, .. } = &k.curves[si].kind else { panic!("`{sp}` stays a spline") };
         assert!(*control && !*periodic && *degree == 3, "{:?}", k.curves[si].kind);
         for id in &far_ids {
             let p = k.point_index(id).unwrap_or_else(|| panic!("`{id}` stays"));
@@ -912,10 +910,10 @@ fn a_fillet_rounds_the_corner_of_an_imported_cubic() {
     let mut s = new_sketch();
     run(&mut s, "sketch.insert_svg", json!({"text": svg}));
     let before = sk(&s);
-    let cubic = before.curves.iter().find(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Spline { .. })).expect("a spline").clone();
-    assert!(matches!(cubic.kind, solidcraft_sketch::CurveKind::Spline { control: true, .. }), "{:?}", cubic.kind);
+    let cubic = before.curves.iter().find(|c| matches!(c.kind, tanit_sketch::CurveKind::Spline { .. })).expect("a spline").clone();
+    assert!(matches!(cubic.kind, tanit_sketch::CurveKind::Spline { control: true, .. }), "{:?}", cubic.kind);
     let (a, _) = cubic.kind.ends().unwrap();
-    let line = before.curves.iter().find(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Line { .. }) && c.kind.uses(a)).unwrap().id.clone();
+    let line = before.curves.iter().find(|c| matches!(c.kind, tanit_sketch::CurveKind::Line { .. }) && c.kind.uses(a)).unwrap().id.clone();
     let f = run(&mut s, "sketch.fillet", json!({"point": before.points[a].id, "radius": 1}));
     check_round(&s, &before, &curves(&f)[0], [&line, &cubic.id], 1.0);
 }
@@ -969,9 +967,8 @@ fn a_fillet_where_a_line_runs_on_smoothly_into_a_conic_is_refused() {
 /// the order the corner names them.
 #[test]
 fn a_chamfer_cuts_a_corner_with_a_curved_side_exactly() {
-    let on = |q: Vec2, segs: &[solidcraft_kernel::api::record::Seg2]| {
-        segs.iter().map(|g| g.point_at(g.closest_param(q)).dist(q)).fold(f64::INFINITY, f64::min)
-    };
+    let on =
+        |q: Vec2, segs: &[tanit_kernel::api::record::Seg2]| segs.iter().map(|g| g.point_at(g.closest_param(q)).dist(q)).fold(f64::INFINITY, f64::min);
     // (how the curved side is drawn, its kind once cut, chamfer command and distances)
     let fit = |s: &mut Session| {
         curves(&run(s, "sketch.spline.fit_point", json!({"points": [[0, 0], [10, 5], [20, -3], [30, 4], [40, 0]], "connect": false})))[0].clone()
@@ -1041,7 +1038,7 @@ fn a_chamfer_cuts_a_corner_of_two_arcs_and_keeps_arc_dimensions_whole() {
     let a1 = curves(&run(&mut s, "sketch.arc.three_point", json!({"start": [90, 0], "end": [100, 0], "through": [95, -5]})))[0].clone();
     let a2 = curves(&run(&mut s, "sketch.arc.three_point", json!({"start": format!("{a1}.end"), "end": [110, 0], "through": [105, 2]})))[0].clone();
     let before = sk(&s);
-    let circle = |k: &solidcraft_sketch::Sketch, id: &str| {
+    let circle = |k: &tanit_sketch::Sketch, id: &str| {
         let CurveKind::Arc { c, a, .. } = k.curves[k.curve_index(id).unwrap()].kind else { panic!("{id} is an arc") };
         (k.point(c).unwrap(), k.point(c).unwrap().dist(k.point(a).unwrap()))
     };
@@ -1085,20 +1082,19 @@ fn a_fit_point_spline_side_is_rounded_exactly() {
     let before = sk(&s);
     let ci = before.curve_index(&sp).unwrap();
     let drawn = before.exact_segs(ci).unwrap();
-    let solidcraft_sketch::CurveKind::Spline { pts, .. } = &before.curves[ci].kind else { panic!("a fit point spline") };
+    let tanit_sketch::CurveKind::Spline { pts, .. } = &before.curves[ci].kind else { panic!("a fit point spline") };
     let fit: Vec<Vec2> = pts.iter().map(|p| before.point(*p).unwrap()).collect();
     let out = run(&mut s, "sketch.fillet", json!({"a": sp, "b": l, "radius": 3}));
     let after = sk(&s);
     let arc = after.curve_index(curves(&out)[0].as_str()).unwrap();
-    let solidcraft_sketch::CurveKind::Arc { c, a, b } = after.curves[arc].kind else { panic!("{out}") };
+    let tanit_sketch::CurveKind::Arc { c, a, b } = after.curves[arc].kind else { panic!("{out}") };
     let (centre, ta, tb) = (after.point(c).unwrap(), after.point(a).unwrap(), after.point(b).unwrap());
     assert!((centre.dist(ta) - 3.0).abs() < 1e-7 && (centre.dist(tb) - 3.0).abs() < 1e-7, "{out}");
     let si = after.curve_index(&sp).unwrap();
-    assert!(matches!(after.curves[si].kind, solidcraft_sketch::CurveKind::Spline { control: true, .. }), "{:?}", after.curves[si].kind);
+    assert!(matches!(after.curves[si].kind, tanit_sketch::CurveKind::Spline { control: true, .. }), "{:?}", after.curves[si].kind);
     let kept = after.exact_segs(si).unwrap();
-    let on = |q: Vec2, segs: &[solidcraft_kernel::api::record::Seg2]| {
-        segs.iter().map(|g| g.point_at(g.closest_param(q)).dist(q)).fold(f64::INFINITY, f64::min)
-    };
+    let on =
+        |q: Vec2, segs: &[tanit_kernel::api::record::Seg2]| segs.iter().map(|g| g.point_at(g.closest_param(q)).dist(q)).fold(f64::INFINITY, f64::min);
     for g in &kept {
         for k in 0..=40 {
             let q = g.point_at(k as f64 / 40.0);
@@ -1196,7 +1192,7 @@ fn rounds_with_a_conic_or_spline_side_refuse_with_the_cause_named() {
         let ci = k.curve_index(&c).unwrap();
         k.constraints
             .iter()
-            .find(|x| matches!(x.kind, solidcraft_sketch::ConstraintKind::PointOnCurve { c, .. } if c == ci))
+            .find(|x| matches!(x.kind, tanit_sketch::ConstraintKind::PointOnCurve { c, .. } if c == ci))
             .expect("a point on the conic")
             .id
             .clone()
@@ -1247,9 +1243,9 @@ fn a_freeform_corner_keeps_what_its_line_side_and_its_partner_point_hold() {
     let sp = curves(&run(&mut s, "sketch.spline.control_point", json!({"points": [format!("{l}.end"), [15, 5], [20, 10]]})))[0].clone();
     let mut k = sk(&s);
     let ci = k.curve_index(&sp).unwrap();
-    if let Some(solidcraft_sketch::CurveKind::Spline { degree, nurbs, .. }) = k.curves.get_mut(ci).map(|c| &mut c.kind) {
+    if let Some(tanit_sketch::CurveKind::Spline { degree, nurbs, .. }) = k.curves.get_mut(ci).map(|c| &mut c.kind) {
         *degree = 2;
-        *nurbs = Some(solidcraft_sketch::Nurbs { knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], weights: vec![1.0, 2.0, 3.0] });
+        *nurbs = Some(tanit_sketch::Nurbs { knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], weights: vec![1.0, 2.0, 3.0] });
     }
     let e = crate::cmd::sketch_corner_freeform::round_freeform_corner(&mut k, &json!({"point": format!("{l}.end")}), 1.0, "sketch.fillet")
         .unwrap_err()
@@ -1266,7 +1262,7 @@ fn a_freeform_corner_keeps_what_its_line_side_and_its_partner_point_hold() {
     let partner = k.resolve_point(&format!("{c}.start")).unwrap();
     let id = k.points[partner].id.clone();
     k.points[partner].fixed = true;
-    k.add_constraint(solidcraft_sketch::ConstraintKind::Coincident { p: end, q: partner }, None).unwrap();
+    k.add_constraint(tanit_sketch::ConstraintKind::Coincident { p: end, q: partner }, None).unwrap();
     super::weld_corner(&mut k, &json!({"a": l, "b": c}));
     let kept = k.point_index(&id).expect("the fixed partner stays");
     assert!(k.points[kept].fixed);
@@ -1286,7 +1282,7 @@ fn fit(s: &Session, id: &str) -> Vec<cad_values::Vec3> {
 }
 
 /// The exact arc of drawn 3D curve `id`.
-fn arc3(s: &Session, id: &str) -> solidcraft_sketch::WireArc {
+fn arc3(s: &Session, id: &str) -> tanit_sketch::WireArc {
     sk(s).wires.iter().find(|w| w.id == id).and_then(|w| w.arc).unwrap_or_else(|| panic!("{id} is not a 3D arc"))
 }
 
@@ -1317,22 +1313,17 @@ fn a_fillet_rounds_the_corner_of_two_3d_lines_with_a_tangent_arc() {
     assert!(near3(fit(&s, &c[1])[0], [100.0, 0.0, 20.0]) && near3(fit(&s, &c[1])[1], [100.0, 0.0, 80.0]), "{:?}", fit(&s, &c[1]));
     let a = arc3(&s, &arc);
     assert!(near3(a.center, [80.0, 0.0, 20.0]) && (a.radius - 20.0).abs() < 1e-9, "{a:?}");
-    assert!((solidcraft_sketch::arc_sweep(&a) - PI / 2.0).abs() < 1e-9, "{}", solidcraft_sketch::arc_sweep(&a));
+    assert!((tanit_sketch::arc_sweep(&a) - PI / 2.0).abs() < 1e-9, "{}", tanit_sketch::arc_sweep(&a));
     assert!(near3(a.start, [80.0, 0.0, 0.0]) && near3(a.end, [100.0, 0.0, 20.0]), "{a:?}");
     // Tangent to each line, and a radius dimension with a parameter of its own.
     let k = sk(&s);
-    let tangents =
-        k.wire_constraints.iter().filter(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Tangent { arc: on, .. } if *on == arc));
+    let tangents = k.wire_constraints.iter().filter(|x| matches!(&x.kind, tanit_sketch::WireConstraintKind::Tangent { arc: on, .. } if *on == arc));
     assert_eq!(tangents.count(), 2, "{:?}", k.wire_constraints);
     let param = r["param"].as_str().expect("a radius parameter").to_string();
-    let radius = k.wire_constraints.iter().find(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Radius { arc: on, .. } if *on == arc));
+    let radius = k.wire_constraints.iter().find(|x| matches!(&x.kind, tanit_sketch::WireConstraintKind::Radius { arc: on, .. } if *on == arc));
     assert_eq!(radius.and_then(|x| x.param.clone()), Some(param), "{:?}", k.wire_constraints);
     // The lines no longer meet at the corner: their joint is gone.
-    assert!(
-        !k.wire_constraints.iter().any(|x| matches!(x.kind, solidcraft_sketch::WireConstraintKind::Coincident { .. })),
-        "{:?}",
-        k.wire_constraints
-    );
+    assert!(!k.wire_constraints.iter().any(|x| matches!(x.kind, tanit_sketch::WireConstraintKind::Coincident { .. })), "{:?}", k.wire_constraints);
     // One undo takes the whole fillet back, and one redo brings it again.
     let after = s.doc.to_json();
     run(&mut s, "edit.undo", json!({}));
@@ -1344,7 +1335,7 @@ fn a_fillet_rounds_the_corner_of_two_3d_lines_with_a_tangent_arc() {
     let sketch = s.doc.features.last().unwrap().id;
     run(&mut s, "solid.pipe", json!({"path_sketch": sketch, "path": [c[0], arc, c[1]], "diameter": 8, "wall": 1}));
     let world = s.world_state().unwrap();
-    let volume = solidcraft_kernel::measure(&world.bodies.last().unwrap().body).unwrap().volume;
+    let volume = tanit_kernel::measure(&world.bodies.last().unwrap().body).unwrap().volume;
     let expected = 7.0 * PI * (80.0 + 10.0 * PI + 60.0);
     assert!((volume - expected).abs() < 0.5, "{volume} against {expected}");
 }
@@ -1375,7 +1366,7 @@ fn a_fillet_on_3d_lines_lies_in_the_plane_of_the_two_lines() {
     assert!(a.start.dist(tb) < 1e-6 && a.end.dist(ta) < 1e-6, "{a:?}");
     assert!((a.start - a.center).dot(v).abs() < 1e-6 && (a.end - a.center).dot(u).abs() < 1e-6, "{a:?}");
     // The arc turns by the angle the path turns: π − θ.
-    assert!((solidcraft_sketch::arc_sweep(&a) - (std::f64::consts::PI - 2.0 * half)).abs() < 1e-9, "{}", solidcraft_sketch::arc_sweep(&a));
+    assert!((tanit_sketch::arc_sweep(&a) - (std::f64::consts::PI - 2.0 * half)).abs() < 1e-9, "{}", tanit_sketch::arc_sweep(&a));
 }
 
 /// #21319: the radius stays editable. A path placed by fixed points keeps its sharp corner as a
@@ -1397,9 +1388,7 @@ fn a_3d_fillet_radius_can_be_edited_and_a_fixed_corner_stays_as_a_point() {
     assert_eq!(r["moved_to_virtual_corner"].as_array().map(Vec::len), Some(1), "{r}");
     let k = sk(&s);
     let fixed = |wire: &str, index: usize| {
-        k.wire_constraints
-            .iter()
-            .any(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Fix { p, .. } if p.wire == wire && p.index == index))
+        k.wire_constraints.iter().any(|x| matches!(&x.kind, tanit_sketch::WireConstraintKind::Fix { p, .. } if p.wire == wire && p.index == index))
     };
     assert!(fixed(&corner, 0) && !fixed(&c[0], 1), "the Fix moved to the corner point: {:?}", k.wire_constraints);
     run(&mut s, "parameters.change", json!({"name": r["param"], "expression": "30 mm"}));
@@ -1424,7 +1413,7 @@ fn a_fillet_rounds_several_3d_corners_with_one_radius() {
     let length = sk(&s)
         .wire_constraints
         .iter()
-        .find(|x| matches!(x.kind, solidcraft_sketch::WireConstraintKind::Distance { .. }))
+        .find(|x| matches!(x.kind, tanit_sketch::WireConstraintKind::Distance { .. }))
         .map(|x| x.id.clone())
         .expect("the length dimension is kept");
     assert_eq!(r["moved_to_virtual_corner"], json!([length]), "{r}");
@@ -1434,11 +1423,11 @@ fn a_fillet_rounds_several_3d_corners_with_one_radius() {
     assert!(near3(arc3(&s, &arcs[0]).center, [85.0, 0.0, 15.0]) && near3(arc3(&s, &arcs[1]).center, [100.0, 15.0, 65.0]));
     assert!(near3(fit(&s, &c[1])[0], [100.0, 0.0, 15.0]) && near3(fit(&s, &c[1])[1], [100.0, 0.0, 65.0]), "{:?}", fit(&s, &c[1]));
     let k = sk(&s);
-    let radii = k.wire_constraints.iter().filter(|x| matches!(x.kind, solidcraft_sketch::WireConstraintKind::Radius { .. })).count();
+    let radii = k.wire_constraints.iter().filter(|x| matches!(x.kind, tanit_sketch::WireConstraintKind::Radius { .. })).count();
     let equal = k
         .wire_constraints
         .iter()
-        .any(|x| matches!(&x.kind, solidcraft_sketch::WireConstraintKind::Equal { a, b, arcs: true } if *a == arcs[0] && *b == arcs[1]));
+        .any(|x| matches!(&x.kind, tanit_sketch::WireConstraintKind::Equal { a, b, arcs: true } if *a == arcs[0] && *b == arcs[1]));
     assert!(radii == 1 && equal, "{:?}", k.wire_constraints);
 }
 
@@ -1778,7 +1767,7 @@ fn fillet_rounds_arcs_and_lines_meeting_at_a_t_junction_or_crossing() {
             .constraints
             .iter()
             .find_map(|c| match c.kind {
-                solidcraft_sketch::ConstraintKind::Midpoint { p: 0, l } => Some(l),
+                tanit_sketch::ConstraintKind::Midpoint { p: 0, l } => Some(l),
                 _ => None,
             })
             .expect("origin midpoint constraint must stay a Midpoint on the full side");
@@ -1787,7 +1776,7 @@ fn fillet_rounds_arcs_and_lines_meeting_at_a_t_junction_or_crossing() {
         let (pa, pb) = (k.point(ma).unwrap(), k.point(mb).unwrap());
         assert!((pa.dist(pb) - 40.0).abs() < 1e-6, "support line must span the original 40 mm side: {pa:?}..{pb:?}");
         assert!(
-            k.constraints.iter().any(|c| matches!(c.kind, solidcraft_sketch::ConstraintKind::Equal { a, b } if a == mid_line || b == mid_line)),
+            k.constraints.iter().any(|c| matches!(c.kind, tanit_sketch::ConstraintKind::Equal { a, b } if a == mid_line || b == mid_line)),
             "Equal constraint must stay on the full-side support line"
         );
     }
@@ -1906,7 +1895,7 @@ fn a_3d_filleted_route_tied_to_moving_parts_solves_and_sweeps_across_hinge_angle
 
         let body = &st.body("B_pipe").expect("B_pipe built").body;
         assert_eq!(body.topology().face_count(), 5, "deg={deg}: expected 5 faces");
-        let measured = solidcraft_kernel::measure(body).unwrap();
+        let measured = tanit_kernel::measure(body).unwrap();
         assert!((measured.volume - expected_vol).abs() < 0.05, "deg={deg}: measured={} vs expected={expected_vol}", measured.volume);
     }
 }

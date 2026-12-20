@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_engine::io::library::{self, Libraries, Place, PlaceEdit, PlaceRow, Scanned};
-use solidcraft_engine::io::vfs;
+use tanit_engine::io::library::{self, Libraries, Place, PlaceEdit, PlaceRow, Scanned};
+use tanit_engine::io::vfs;
 
 use crate::SolveApp;
 use crate::prefs::Prefs;

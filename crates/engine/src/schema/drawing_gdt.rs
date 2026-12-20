@@ -7,7 +7,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use solidcraft_geom::gdt::{Characteristic, MaterialModifier, Standard};
+use tanit_geom::gdt::{Characteristic, MaterialModifier, Standard};
 
 use super::drawing_dimension::{DimensionIdParam, EdgeParam, FaceParam};
 use super::drawing_view::ViewIdParam;
@@ -21,7 +21,7 @@ macro_rules! object_id {
         impl<'de> Deserialize<'de> for $name {
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 match Value::deserialize(d)? {
-                    Value::String(s) => solidcraft_doc::ids::decode(&s).map($name).ok_or_else(|| D::Error::custom(concat!("must be a ", $what, " id"))),
+                    Value::String(s) => tanit_doc::ids::decode(&s).map($name).ok_or_else(|| D::Error::custom(concat!("must be a ", $what, " id"))),
                     _ => Err(D::Error::custom(concat!("must be a ", $what, " id"))),
                 }
             }

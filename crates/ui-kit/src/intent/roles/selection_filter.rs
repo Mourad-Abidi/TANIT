@@ -1,7 +1,7 @@
 //! Classic placements of the selection filter inside the ribbon and navigation menus.
 use crate::Item;
 use crate::menu::MenuActivation;
-use solidcraft_ui_intent::{Action, Availability, Described, Node, NodeKind, TextRole};
+use tanit_ui_intent::{Action, Availability, Described, Node, NodeKind, TextRole};
 
 use super::super::text::{label, reason, resolve};
 

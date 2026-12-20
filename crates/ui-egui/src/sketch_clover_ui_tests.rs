@@ -77,7 +77,7 @@ fn a_clover_drawn_by_clicks_snaps_every_corner_without_redundant_constraints() {
 /// or vertical as before. The tool starts at the choice last made.
 #[test]
 fn the_rectangle_tool_draws_a_rotatable_rectangle_with_its_switch_on_can_turn() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use tanit_engine::sketch::ConstraintKind;
     for on in [false, true] {
         let mut h = Harness::new();
         h.app.run("sketch.create", json!({"plane": "XY"})).unwrap();

@@ -14,7 +14,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcraft_doc::ids::ObjectId;
+use tanit_doc::ids::ObjectId;
 
 use super::check::whole;
 use super::frame::SketchSolve;

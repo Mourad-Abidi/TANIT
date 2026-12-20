@@ -12,13 +12,13 @@ use std::sync::Arc;
 
 use egui::{Pos2, vec2};
 use serde_json::json;
-use solidcraft_engine::browser_find::{self, Kind, MAX_PATTERN_CHARS, Pattern, Search};
-use solidcraft_engine::doc::{Document, FeatureKind, ModelState};
-use solidcraft_engine::{Sel, Session};
+use tanit_engine::browser_find::{self, Kind, MAX_PATTERN_CHARS, Pattern, Search};
+use tanit_engine::doc::{Document, FeatureKind, ModelState};
+use tanit_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::ui_kit::{BackingTooltipExt as _, Item};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// The search, kept with the browser's state.
 #[derive(Default)]
@@ -273,7 +273,9 @@ impl Hits {
                 || (f.kind == Kind::Group
                     && f.key.parse::<u64>().ok().is_some_and(|id| {
                         self.doc.browser_groups.iter().any(|g| {
-                            g.folder == "bodies" && self.doc.group_within(g.id, id.into()) && g.item_keys().any(|name| self.state.body(name).is_some())
+                            g.folder == "bodies"
+                                && self.doc.group_within(g.id, id.into())
+                                && g.item_keys().any(|name| self.state.body(name).is_some())
                         })
                     }))
         })
@@ -343,7 +345,7 @@ fn kind_label(kind: Kind) -> &'static str {
 /// drag's frame, every moved body again.
 pub(crate) fn body_count(app: &SolveApp) -> String {
     let count = crate::open_meshing::still_world(app).bodies.len();
-    solidcraft_ui_text::format(if count == 1 { "ui.browser_bodies_one" } else { "ui.browser_bodies_other" }, &[("count", &count.to_string())])
+    tanit_ui_text::format(if count == 1 { "ui.browser_bodies_one" } else { "ui.browser_bodies_other" }, &[("count", &count.to_string())])
 }
 
 /// The narrowest the header's box gets (`field_row`): the magnifier, a field, the filter and the ×,
@@ -481,7 +483,7 @@ pub(crate) fn results(app: &mut SolveApp, ui: &mut egui::Ui) {
         return;
     }
     let count =
-        solidcraft_ui_text::format(if more { "ui.browser_search_found_more" } else { "ui.browser_search_found" }, &[("count", &total.to_string())]);
+        tanit_ui_text::format(if more { "ui.browser_search_found_more" } else { "ui.browser_search_found" }, &[("count", &total.to_string())]);
     let hid = app.tree.search.hid(&app.session);
     // Wrapped, so a long translation moves a link to the next line rather than cutting it off; a
     // label stays on one line, so the whole link moves, never half its text.
@@ -491,11 +493,7 @@ pub(crate) fn results(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.spacing_mut().item_spacing.x = t.space_12;
         if let Some(hid) = hid {
             let key = if hid == 1 { "ui.browser_search_hid_one" } else { "ui.browser_search_hid_other" };
-            crate::ui_kit::text(
-                ui,
-                &solidcraft_ui_text::format(key, &[("count", &hid.to_string())]),
-                crate::ui_kit::Text::Note("browser_search_hid"),
-            );
+            crate::ui_kit::text(ui, &tanit_ui_text::format(key, &[("count", &hid.to_string())]), crate::ui_kit::Text::Note("browser_search_hid"));
             let r = crate::ui_kit::text_button(ui, tr!("ui.undo"), true);
             crate::scenario::publish_handle("browser:search:undo", r.rect.center());
             if r.clicked() {
@@ -551,7 +549,7 @@ pub(crate) fn group_world_bodies(session: &Session, id: u64, path: &[u64]) -> Ve
     let state = session.model.state();
     let doc = &session.doc;
     // In a placement, one index names every body (`WorldNames`), not a scan of the design each.
-    let names = (!path.is_empty()).then(|| solidcraft_engine::doc::WorldNames::new(doc, &state));
+    let names = (!path.is_empty()).then(|| tanit_engine::doc::WorldNames::new(doc, &state));
     let mut out = Vec::new();
     for g in doc.browser_groups.iter().filter(|g| g.folder == "bodies" && doc.group_within(g.id, id.into())) {
         for name in g.item_keys() {

@@ -1,12 +1,12 @@
 //! Native CAD rotor and receiver sharing a calibrated directional flux pass.
 use serde_json::json;
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_gpu::wavefront;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{Session, product_scene};
+use tanit_gpu::wavefront;
+use tanit_render::{
     ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
 };
-use std::{error::Error, fs, path::Path, time::Duration};
 fn map(p: &Path) -> Result<Vec<f32>, Box<dyn Error>> {
     let bytes = fs::read(p)?;
     if bytes.len() != 128 * 128 * 4 {
@@ -39,12 +39,12 @@ fn render(h: &ImageHost, out: &Path, key: &str, i: u64, s: ProductScene, r: &Ima
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
-    use solidcraft_geom::MeshGeom;
-    use solidcraft_kernel_api::Vec3;
-    use solidcraft_render::transmission::Transmission;
-    use solidcraft_viewport::surface::OpaqueSurface;
+    tanit_engine_app::install();
     use std::sync::Arc;
+    use tanit_geom::MeshGeom;
+    use tanit_kernel_api::Vec3;
+    use tanit_render::transmission::Transmission;
+    use tanit_viewport::surface::OpaqueSurface;
     let argv: Vec<_> = std::env::args_os().collect();
     if argv.len() != 5 {
         return Err("usage: pair MOTION.sc FLUX_DIRECTORY NEW_OUTPUT_DIRECTORY STEP".into());
@@ -56,7 +56,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     if anim.len() > 64 * 1024 * 1024 {
         return Err("motion document too large".into());
     }
-    let mut solved = Session::new(solidcraft_io::read_design(&anim)?);
+    let mut solved = Session::new(tanit_io::read_design(&anim)?);
     solved.execute("motion.play", &json!({"study":"OPUS IV Audit - glass rotor","step":step}))?;
     let mut authored = product_scene::extract_where(&solved, |m| m.name == "Rotor - twelve facet convex glass")?;
     assert_eq!(authored.meshes.len(), 1);

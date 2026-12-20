@@ -12,14 +12,14 @@
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_ops::eval_surface::ExactSurface;
 use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::iso::IsoLine;
 use crate::{KernelError, Result};
 
 /// Fewest and most teeth along one curve, and one tooth: kernel-api's, so every build names them.
-pub use solidcraft_kernel_api::body_values::{CombTooth, MAX_COMB_TEETH, MIN_COMB_TEETH};
+pub use tanit_kernel_api::body_values::{CombTooth, MAX_COMB_TEETH, MIN_COMB_TEETH};
 
 /// Samples along each edge for the first, coarse look for the edge nearest a point.
 const PICK_SAMPLES: usize = 32;

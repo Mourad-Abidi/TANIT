@@ -8,12 +8,12 @@
 
 use std::sync::{Arc, PoisonError};
 
-use solidcraft_engine::plugin::shader::{Shader, ShaderKind};
+use tanit_engine::plugin::shader::{Shader, ShaderKind};
 
 use crate::SolveApp;
 use crate::plugin_shaders::Pending;
 
-const UNREADABLE: solidcraft_ui_text::Msg = msg!("prefs.panel_shader_failed");
+const UNREADABLE: tanit_ui_text::Msg = msg!("prefs.panel_shader_failed");
 
 struct Active {
     key: String,
@@ -60,7 +60,7 @@ pub(crate) fn prepare(app: &mut SolveApp, ctx: &egui::Context) {
         return;
     }
     let Some(rs) = state.render.clone() else { return };
-    if solidcraft_viewport_egui::window_device(&rs).lost.is_lost() {
+    if tanit_viewport_egui::window_device(&rs).lost.is_lost() {
         // The shader may be why the driver gave up: off before the app restarts.
         app.plugin_panels.failed = Some(key.clone());
         app.preferences.panel_shader.clear();
@@ -103,7 +103,7 @@ pub(crate) fn prepare(app: &mut SolveApp, ctx: &egui::Context) {
             Ok(active) => app.plugin_panels.active = Some(active),
             Err(error) => {
                 app.plugin_panels.failed = Some(key.clone());
-                let message = format!("{} {key}: {error}", solidcraft_ui_text::tr(UNREADABLE));
+                let message = format!("{} {key}: {error}", tanit_ui_text::tr(UNREADABLE));
                 log::warn!("{message}");
                 app.set_status(message, true);
                 return;
@@ -122,7 +122,7 @@ pub(crate) fn prepare(app: &mut SolveApp, ctx: &egui::Context) {
     let window = ctx.content_rect().size() * ppp;
     let size = [window.x.round().max(1.0) as u32, window.y.round().max(1.0) as u32];
     let settings = crate::plugin_shaders::settings(&app.preferences.shader_settings, &active.key, &active.shader);
-    let bytes = crate::plugin_shaders::host_uniforms(size, time, ppp, &app.cam, &solidcraft_theme::Tokens::get(), (0.0, [0.0, 0.0]), settings);
+    let bytes = crate::plugin_shaders::host_uniforms(size, time, ppp, &app.cam, &tanit_theme::Tokens::get(), (0.0, [0.0, 0.0]), settings);
     app.blur.set_panel_hook_globals(&bytes);
 }
 

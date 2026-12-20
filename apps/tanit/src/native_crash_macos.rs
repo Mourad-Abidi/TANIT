@@ -6,7 +6,7 @@
 //! instruction arrives on Apple silicon) and SIGABRT now writes, before the process goes, the
 //! same small JSON file as the Windows filter (`native_crash.rs`): the signal, the faulting
 //! module and the offset into it, and a short frame-pointer walk, next to the run's crash journal
-//! (`solidcraft_engine::crash::native_paths`). The next start puts it into the unclean exit's
+//! (`tanit_engine::crash::native_paths`). The next start puts it into the unclean exit's
 //! report. The signal then goes on to the handler that was there before (the standard library's
 //! stack overflow message) or to the default action, so the process still dies of it and macOS
 //! still writes its own crash report (`~/Library/Logs/DiagnosticReports`; the file names the
@@ -46,9 +46,9 @@ static PREVIOUS_FLAGS: [AtomicI32; 6] = [const { AtomicI32::new(0) }; 6];
 /// The handler has started writing (a second signal while it does is only passed on).
 static BUSY: AtomicBool = AtomicBool::new(false);
 
-/// Catch native crashes from now on (after `solidcraft_engine::crash::install`; nothing without it).
+/// Catch native crashes from now on (after `tanit_engine::crash::install`; nothing without it).
 pub fn install() {
-    let Some((info, _)) = solidcraft_engine::crash::native_paths() else { return };
+    let Some((info, _)) = tanit_engine::crash::native_paths() else { return };
     let Ok(path) = CString::new(info.as_os_str().as_bytes()) else { return };
     if PATH.set(path).is_err() {
         return;
@@ -762,15 +762,15 @@ mod tests {
     #[test]
     fn child() {
         let Some(dir) = std::env::var_os("SOLIDCRAFT_NATIVE_CRASH_CHILD") else { return };
-        let build = solidcraft_engine::crash::Build { version: "9.9.9", commit: "abc1234", built: "2026-10-25" };
-        let fresh = solidcraft_engine::crash::install(PathBuf::from(dir), build);
+        let build = tanit_engine::crash::Build { version: "9.9.9", commit: "abc1234", built: "2026-10-25" };
+        let fresh = tanit_engine::crash::install(PathBuf::from(dir), build);
         println!("FRESH {}", serde_json::to_string(&fresh).unwrap_or_default());
         let Some(fault) = std::env::var_os("SOLIDCRAFT_NATIVE_CRASH_FAULT") else {
-            solidcraft_engine::crash::end_session();
+            tanit_engine::crash::end_session();
             return;
         };
         super::install();
-        solidcraft_engine::crash::phase("device creation");
+        tanit_engine::crash::phase("device creation");
         match fault.to_str() {
             Some("abort") => std::process::abort(),
             Some("overflow") => println!("unreachable {}", recurse(0)),
@@ -821,9 +821,9 @@ mod tests {
         // The next start reports it.
         let out = run(&dir, None);
         assert!(out.status.success(), "{out:?}");
-        let reports = solidcraft_engine::crash::list(&dir);
+        let reports = tanit_engine::crash::list(&dir);
         assert_eq!(reports.len(), 1, "{reports:?}");
-        let r = solidcraft_engine::crash::read(&dir, &reports[0].id).unwrap();
+        let r = tanit_engine::crash::read(&dir, &reports[0].id).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         (v, r, stderr)
     }

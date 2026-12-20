@@ -679,19 +679,19 @@ fn benchmark_mirror_large_sheet() {
             let order: [bool; 2] = if run % 2 == 0 { [true, false] } else { [false, true] };
             for fast in order {
                 let placed = transform_matrix(&sheet, rotate).unwrap();
-                solidcraft_profile::reset();
-                solidcraft_profile::set_enabled(!fast && run == 0);
+                tanit_profile::reset();
+                tanit_profile::set_enabled(!fast && run == 0);
                 let t = std::time::Instant::now();
                 let mirrored = if fast { transform_matrix(&placed, MIRROR_Y5) } else { transformed(&placed, &MIRROR_Y5) }.unwrap();
                 let mirror_ms = ms(t);
-                solidcraft_profile::set_enabled(false);
+                tanit_profile::set_enabled(false);
                 println!(
                     "MIRROR_BENCH n={n} faces={} run={run} reflected_record={fast} move_ms={move_ms:.2} mirror_ms={mirror_ms:.1} faces_out={}",
                     sheet.face_count(),
                     mirrored.face_count()
                 );
                 if !fast && run == 0 {
-                    println!("{}", solidcraft_profile::report().table(20));
+                    println!("{}", tanit_profile::report().table(20));
                 }
             }
         }

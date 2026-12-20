@@ -103,8 +103,9 @@ def run_backend(backend, out):
     runtime = Path(f"/run/user/{os.getuid()}")
     if not runtime.is_dir():
         raise RuntimeError(f"{runtime} is missing: snaps expect the login session's runtime directory")
-    env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), SOLIDCRAFT_CONTROL_TOKEN=TOKEN)
-    for name in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "SOLIDCRAFT_WAYLAND"):
+    token = os.environ.get("TANIT_CONTROL_TOKEN") or os.environ.get("SOLIDCRAFT_CONTROL_TOKEN") or TOKEN
+    env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), TANIT_CONTROL_TOKEN=token)
+    for name in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "TANIT_WAYLAND", "SOLIDCRAFT_WAYLAND"):
         env.pop(name, None)
     # The snap can write to the (non-hidden) home folder, not to the host's /tmp.
     work = Path(tempfile.mkdtemp(prefix="tanit-snap-smoke-", dir=Path.home()))

@@ -1,20 +1,20 @@
-//! The router's validity checks ([`solidcraft_kernel_api::validation::BodyChecks`]): whether a
+//! The router's validity checks ([`tanit_kernel_api::validation::BodyChecks`]): whether a
 //! body's record holds together and the kernel's own check takes it. The build without solidcore
 //! checks nothing, so it passes no body.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::validation::BodyChecks;
+use tanit_kernel_api::validation::BodyChecks;
 
-pub use solidcraft_kernel_api::validation::{SmlibCheck, Validity};
+pub use tanit_kernel_api::validation::{SmlibCheck, Validity};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Body, Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// Runs every validity check this build has on `body`: the record's structure and geometry,
 /// and the kernel's own check of it.

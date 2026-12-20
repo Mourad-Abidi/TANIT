@@ -5,7 +5,7 @@
 use solidcore_record::Vec3;
 use solidcore_record::brep::blend::BlendDefinition;
 use solidcore_record::brep::{Brep, Curve, Face, Loop, Surface};
-use solidcraft_geom::Aabb3;
+use tanit_geom::Aabb3;
 
 use crate::Body;
 
@@ -184,7 +184,7 @@ impl Body {
         }
         let Some(n) = unit(n_raw) else { return false };
         // A body another kernel holds: its kernel's proof, so no record of it is made.
-        let column = solidcraft_kernel_api::RunOnColumn {
+        let column = tanit_kernel_api::RunOnColumn {
             origin: o,
             normal: n,
             radius,

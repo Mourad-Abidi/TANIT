@@ -5,8 +5,8 @@
 //! report says what moved where, so a lost face or a flipped joint is found before a part is.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
@@ -79,8 +79,8 @@ fn look(s: &Session) -> Look {
     // In its own part's frame: an origin that turns over on its part is a lost reference; a part
     // the joints place anew is only its consequence. The bodies are grouped by component once for
     // every origin, as the solver groups them.
-    let origins = solidcraft_doc::joints::OriginResolver::new(&s.doc, &st);
-    let frame = |o: &solidcraft_doc::joints::JointOrigin, joint: Option<&solidcraft_doc::joints::Joint>| -> std::result::Result<Frame, String> {
+    let origins = tanit_doc::joints::OriginResolver::new(&s.doc, &st);
+    let frame = |o: &tanit_doc::joints::JointOrigin, joint: Option<&tanit_doc::joints::Joint>| -> std::result::Result<Frame, String> {
         let f = origins.resolve(o).map_err(|e| e.to_string())?;
         let f = joint.map_or(f, |j| j.offset_frame_a(f));
         Ok((Vec3::new(f[3][0], f[3][1], f[3][2]), Vec3::new(f[2][0], f[2][1], f[2][2])))
@@ -90,13 +90,13 @@ fn look(s: &Session) -> Look {
     let unsolved = if s.doc.assembly.joints.is_empty() {
         BTreeMap::new()
     } else {
-        solidcraft_doc::joints::solve(&s.doc, &st).errors.into_iter().map(|(id, _, why)| (id, why)).collect()
+        tanit_doc::joints::solve(&s.doc, &st).errors.into_iter().map(|(id, _, why)| (id, why)).collect()
     };
     let sketches = st
         .sketches
         .iter()
         .map(|k| {
-            let failing = if k.report.status == solidcraft_sketch::SolveStatus::Failed { k.report.failing.clone() } else { Vec::new() };
+            let failing = if k.report.status == tanit_sketch::SolveStatus::Failed { k.report.failing.clone() } else { Vec::new() };
             (k.feature, (k.name.clone(), k.plane.normal(), failing, k.report.folded.clone()))
         })
         .collect();

@@ -15,7 +15,7 @@ const CARD: &str = "drawing:detail";
 const SHAPE_ICONS: [&str; 2] = ["drawing_detail_circle", "drawing_detail_rect"];
 
 fn tr(id: &'static str) -> &'static str {
-    solidcraft_ui_text::tr_by_id(id)
+    tanit_ui_text::tr_by_id(id)
 }
 
 /// The region's shape as icons: Circle, then Rectangle.

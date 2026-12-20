@@ -11,8 +11,8 @@
 
 use cad_values::Vec2;
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{Link, LinkGeom, LinkKind, LinkSource, Sketch};
+use tanit_geom::prelude::*;
+use tanit_sketch::{Link, LinkGeom, LinkKind, LinkSource, Sketch};
 
 use super::sketch::edit;
 use super::sketch_store;
@@ -165,7 +165,7 @@ fn moved(a: &[(String, Vec2)], b: &[(String, Vec2)]) -> bool {
 }
 
 fn placement_info(s: &Session, path: &[u64]) -> PlacementInfo {
-    PlacementInfo { path: path.to_vec(), name: solidcraft_doc::project::path_label(&s.doc, path) }
+    PlacementInfo { path: path.to_vec(), name: tanit_doc::project::path_label(&s.doc, path) }
 }
 
 /// The solve report `edit` returns (`null` when the sketch wasn't solved), typed.
@@ -204,7 +204,7 @@ pub(super) fn touched_links(sk: &Sketch, ids: &[String]) -> Vec<String> {
 
 /// Distance from `p` to the segment `a`–`b`.
 fn seg_dist(p: Vec2, a: Vec2, b: Vec2) -> f64 {
-    solidcraft_kernel::points::polyline_2d_closest_point([p.x, p.y], &[[a.x, a.y], [b.x, b.y]])
+    tanit_kernel::points::polyline_2d_closest_point([p.x, p.y], &[[a.x, a.y], [b.x, b.y]])
         .ok()
         .flatten()
         .map_or(f64::INFINITY, |(distance, _)| distance)
@@ -244,11 +244,11 @@ fn piece_on(sk: &Sketch, ci: usize, g: &LinkGeom, tol: f64) -> bool {
     let probe = match g {
         LinkGeom::Point(p) => vec![*p],
         LinkGeom::Line(a, b) | LinkGeom::Arc { a, b, .. } => vec![g.spot(), *a, *b],
-        LinkGeom::Conic { a, apex, b, rho } => vec![solidcraft_sketch::conic_point(*a, *apex, *b, *rho, 0.5), *a, *b],
+        LinkGeom::Conic { a, apex, b, rho } => vec![tanit_sketch::conic_point(*a, *apex, *b, *rho, 0.5), *a, *b],
         LinkGeom::Circle(c, r) => vec![g.spot(), *c - Vec2::X * *r, *c + Vec2::Y * *r],
         LinkGeom::Ellipse { major, .. } => vec![*major],
         LinkGeom::Spline { pts, control, degree, periodic, nurbs } => {
-            [0.0, 0.5, 1.0].map(|t| solidcraft_sketch::spline_point_mode(pts, *control, *degree, *periodic, nurbs.as_ref(), t)).to_vec()
+            [0.0, 0.5, 1.0].map(|t| tanit_sketch::spline_point_mode(pts, *control, *degree, *periodic, nurbs.as_ref(), t)).to_vec()
         }
     };
     probe.iter().all(|p| on_curve(sk, ci, *p, tol))
@@ -313,11 +313,11 @@ fn covers_turn(spans: &[(f64, f64)], slack: f64) -> bool {
 /// A persistent name as it is written now (the older nested spelling of a blend's name read as the
 /// current one), to compare names however they were saved.
 fn spelled(name: &str) -> std::borrow::Cow<'_, str> {
-    solidcraft_doc::persistent_name::written_now(name)
+    tanit_doc::persistent_name::written_now(name)
 }
 
 /// Before curves and points of a sketch are deleted: each link that keeps some of its members
-/// records the source edges of the members going ([`solidcraft_sketch::Link::omit_edges`], by
+/// records the source edges of the members going ([`tanit_sketch::Link::omit_edges`], by
 /// their persistent names), so exactly those stay deleted when it is next updated, however
 /// its source moves or is resized. A curve on a point that goes, goes too. Returns the links
 /// that stay linked that way.
@@ -329,7 +329,7 @@ fn spelled(name: &str) -> std::borrow::Cow<'_, str> {
 /// what remains of it where it is (#5098).
 pub(super) fn omit_removed(
     sk: &mut Sketch,
-    pieces: &std::collections::BTreeMap<String, std::result::Result<Vec<solidcraft_doc::project::EdgePieces>, String>>,
+    pieces: &std::collections::BTreeMap<String, std::result::Result<Vec<tanit_doc::project::EdgePieces>, String>>,
     curves: &[usize],
     points: &[usize],
     cmd: &str,
@@ -384,7 +384,7 @@ pub(super) fn omit_removed(
                         .collect()
                 })
                 .collect();
-            // The persistent name recorded for a curve of the link ([`solidcraft_sketch::Link::curve_edges`]:
+            // The persistent name recorded for a curve of the link ([`tanit_sketch::Link::curve_edges`]:
             // one name per curve in `link_curves` order, only while they stand one for one; empty
             // for a curve no edge names exactly).
             // Only a Project link keeps them current: an Include link is given them when it is made
@@ -401,7 +401,7 @@ pub(super) fn omit_removed(
             // curve is on none of its edges: that edge is not taken by place at all, and its curves
             // go by name below. A recorded family that is not on the face (an edge renamed upstream)
             // says nothing against the place.
-            let family = |name: &str| solidcraft_doc::project::omit_name(name);
+            let family = |name: &str| tanit_doc::project::omit_name(name);
             let mut other_edges = Vec::new();
             for (i, e) in edges.iter().enumerate() {
                 let here = family(&e.name);
@@ -452,14 +452,14 @@ pub(super) fn omit_removed(
                     // The face has no edge of that name now: the source edge may be gone. Nothing is
                     // recorded for it then, on purpose: a name in `omit_edges` that no edge has makes
                     // the link lost when it is next updated (`omitted_edges` in
-                    // `solidcraft_doc::project` fails on it), where leaving it out lets the update
+                    // `tanit_doc::project` fails on it), where leaving it out lets the update
                     // simply not make the curve, as the face has no such edge to make it from. But
                     // an edge of the same family is the edge renumbered, not gone: it is not told
                     // apart from its family; and it is only gone when every edge the face has
                     // now is accounted for below.
                     [] => {
-                        let family = solidcraft_doc::project::omit_name(name);
-                        if edges.iter().any(|e| solidcraft_doc::project::omit_name(&e.name) == family) {
+                        let family = tanit_doc::project::omit_name(name);
+                        if edges.iter().any(|e| tanit_doc::project::omit_name(&e.name) == family) {
                             return Err("its source edge is one of several told apart only by number or piece".into());
                         }
                         vanished = true;
@@ -476,7 +476,7 @@ pub(super) fn omit_removed(
             // or by its recorded name). An edge nothing accounts for may be the one renamed.
             if vanished {
                 let kept_curves: Vec<usize> = link_curves.iter().copied().filter(|x| !deleted.contains(x)).collect();
-                let accounted = |i: usize, e: &solidcraft_doc::project::EdgePieces| {
+                let accounted = |i: usize, e: &tanit_doc::project::EdgePieces| {
                     covered(i)
                         || kept_curves
                             .iter()
@@ -491,11 +491,11 @@ pub(super) fn omit_removed(
                 if !e.exact {
                     return Err("its source edge's name is not exact".into());
                 }
-                let family = solidcraft_doc::project::omit_name(&e.name);
+                let family = tanit_doc::project::omit_name(&e.name);
                 // One of a family of edges told apart only by numbers (several edges between the
                 // same two faces, or the pieces of a split face, such as a hole's two halves): the
                 // numbers may pass between them, so only the whole family is kept out.
-                if edges.iter().enumerate().any(|(j, other)| j != i && solidcraft_doc::project::omit_name(&other.name) == family && !covered(j)) {
+                if edges.iter().enumerate().any(|(j, other)| j != i && tanit_doc::project::omit_name(&other.name) == family && !covered(j)) {
                     return Err("its source edge is one of several told apart only by number".into());
                 }
                 out.push(family);
@@ -514,7 +514,7 @@ pub(super) fn omit_removed(
             if l.omit_edges.contains(&name) {
                 continue;
             }
-            if l.omit_edges.len() >= solidcraft_sketch::MAX_LINK_OMIT {
+            if l.omit_edges.len() >= tanit_sketch::MAX_LINK_OMIT {
                 return Err(bad(cmd, "too many deleted members of one projection"));
             }
             l.omit_edges.push(name);
@@ -528,13 +528,13 @@ pub(super) fn omit_removed(
 /// (they are left frozen for the caller to decide). Returns the warnings, and the held links whose
 /// named face, edge or vertex is gone: the sketch fails for those, so they are frozen again and
 /// the rest is read as if they had not been held, with the solve that follows.
-fn read_holding(s: &Session, id: u64, sk: &mut Sketch, held: &[String]) -> Result<(Vec<String>, Vec<solidcraft_doc::LostProjection>)> {
+fn read_holding(s: &Session, id: u64, sk: &mut Sketch, held: &[String]) -> Result<(Vec<String>, Vec<tanit_doc::LostProjection>)> {
     for l in held {
         sk.set_link_frozen(l, false)?;
     }
     let mut lost = Vec::new();
     let warnings = super::sketch_project::refresh_detail(s, &s.doc, id, sk, &mut lost);
-    let gone: Vec<solidcraft_doc::LostProjection> = lost.into_iter().filter(|p| held.contains(&p.link)).collect();
+    let gone: Vec<tanit_doc::LostProjection> = lost.into_iter().filter(|p| held.contains(&p.link)).collect();
     if gone.is_empty() {
         return Ok((warnings, gone));
     }
@@ -548,7 +548,7 @@ fn read_holding(s: &Session, id: u64, sk: &mut Sketch, held: &[String]) -> Resul
 /// as Update References with `reproject` would store them, and the frozen projections whose source
 /// is gone; `None` when none is frozen. A live link is read by every evaluation, a frozen one by
 /// nothing until it is resumed.
-fn frozen_reread(s: &Session, id: u64, stored: &Sketch) -> Option<(Sketch, Vec<solidcraft_doc::LostProjection>)> {
+fn frozen_reread(s: &Session, id: u64, stored: &Sketch) -> Option<(Sketch, Vec<tanit_doc::LostProjection>)> {
     let frozen: Vec<String> = stored.links.iter().filter(|l| l.frozen && l.kind == LinkKind::Project).map(|l| l.id.clone()).collect();
     if frozen.is_empty() {
         return None;
@@ -568,7 +568,7 @@ fn link_drift(
     stored: &Sketch,
     fresh: Option<&Sketch>,
     link: &Link,
-    edges: Option<&[solidcraft_doc::project::EdgePieces]>,
+    edges: Option<&[tanit_doc::project::EdgePieces]>,
     lost: bool,
 ) -> (Vec<String>, Vec<String>) {
     if link.kind != LinkKind::Project {
@@ -611,7 +611,7 @@ fn references(s: &mut Session, p: &Value) -> Result<Value> {
         let name = s.doc.feature(id).map(|f| f.name.clone()).unwrap_or_default();
         // What the frozen projections would read now, and the source edges of the projected faces.
         let reread = frozen_reread(s, id, stored);
-        let gone_frozen: &[solidcraft_doc::LostProjection] = reread.as_ref().map_or(&[], |(_, gone)| gone.as_slice());
+        let gone_frozen: &[tanit_doc::LostProjection] = reread.as_ref().map_or(&[], |(_, gone)| gone.as_slice());
         let face_links: Vec<String> = stored
             .links
             .iter()
@@ -734,7 +734,7 @@ fn update_references(s: &mut Session, p: &Value) -> Result<Value> {
             .flat_map(|p| p.source.into_iter().chain(p.author))
             .collect();
         // The exploded view is shown, never captured (as component.capture_position does).
-        let moves: Vec<(u64, solidcraft_doc::Mat)> = s.uncaptured_moves().iter().filter(|(o, _)| read.contains(o)).map(|(o, m)| (*o, *m)).collect();
+        let moves: Vec<(u64, tanit_doc::Mat)> = s.uncaptured_moves().iter().filter(|(o, _)| read.contains(o)).map(|(o, m)| (*o, *m)).collect();
         for (o, _) in &moves {
             s.clear_pending_move(*o);
         }
@@ -762,7 +762,7 @@ fn update_references(s: &mut Session, p: &Value) -> Result<Value> {
         // A held link whose named source is gone is lost (and left as it was); the rest of the
         // sketch is read as it is without `reproject`.
         let (read, gone) = read_holding(s, *id, &mut sk, &held)?;
-        let mut warnings: Vec<String> = gone.iter().map(solidcraft_doc::LostProjection::warning).collect();
+        let mut warnings: Vec<String> = gone.iter().map(tanit_doc::LostProjection::warning).collect();
         warnings.extend(read);
         for l in sk.links.iter().filter(|l| l.kind != LinkKind::Text) {
             let status = if gone.iter().any(|p| p.link == l.id) {

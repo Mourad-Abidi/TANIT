@@ -254,7 +254,7 @@ fn a_url_package_uses_the_existing_review_before_installing_with_approved_folder
     let manifest: Value = serde_json::from_slice(&std::fs::read(root.join("gears/plugin.json")).unwrap()).unwrap();
     assert_eq!(manifest["version"], "1.2.0");
     assert_eq!(manifest["updates"]["github"], "maker/gears");
-    let published = solidcraft_engine::plugin::read_package(&root.join("gears").to_string_lossy()).unwrap();
+    let published = tanit_engine::plugin::read_package(&root.join("gears").to_string_lossy()).unwrap();
     assert_eq!(published.approval, approval, "the reviewed approval covers the manifest published with its repository");
     assert_eq!(h.app.preferences.plugin_grants["gears"].package_hash.as_deref(), Some(approval.as_str()));
     assert_eq!(h.app.preferences.plugin_grants["gears"].folders[0].folder, h.dir);

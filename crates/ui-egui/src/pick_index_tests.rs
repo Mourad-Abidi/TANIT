@@ -1,6 +1,6 @@
 use egui::{Rect, pos2, vec2};
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::viewport::{Hit, pick, pick_all, projection};
@@ -8,7 +8,7 @@ use crate::viewport::{Hit, pick, pick_all, projection};
 #[test]
 fn only_an_outline_pick_builds_the_display_outline_index() {
     use cad_values::Vec3;
-    let mesh = std::sync::Arc::new(solidcraft_engine::geom::Mesh {
+    let mesh = std::sync::Arc::new(tanit_engine::geom::Mesh {
         positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
         triangles: vec![[0, 1, 2]],
         edges: vec![vec![Vec3::ZERO, Vec3::X]],
@@ -35,9 +35,8 @@ fn only_an_outline_pick_builds_the_display_outline_index() {
 fn a_large_mesh_is_indexed_on_the_worker_and_a_small_one_in_the_frame() {
     use cad_values::Vec3;
     let positions = vec![Vec3::ZERO, Vec3::X, Vec3::Y];
-    let small = std::sync::Arc::new(solidcraft_engine::geom::Mesh { positions: positions.clone(), triangles: vec![[0, 1, 2]], ..Default::default() });
-    let large =
-        std::sync::Arc::new(solidcraft_engine::geom::Mesh { positions, triangles: vec![[0, 1, 2]; 4 * super::AT_ONCE], ..Default::default() });
+    let small = std::sync::Arc::new(tanit_engine::geom::Mesh { positions: positions.clone(), triangles: vec![[0, 1, 2]], ..Default::default() });
+    let large = std::sync::Arc::new(tanit_engine::geom::Mesh { positions, triangles: vec![[0, 1, 2]; 4 * super::AT_ONCE], ..Default::default() });
     let indexes = super::PickIndexes::default();
     assert!(indexes.of(&small).is_some(), "a small mesh is indexed in the frame that asks");
     let gate = indexes.gate();
@@ -55,7 +54,7 @@ fn a_large_mesh_is_indexed_on_the_worker_and_a_small_one_in_the_frame() {
 
 /// Overlapping bodies with flat and curved faces, filleted edges and seams.
 fn assembly() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
     s.execute("solid.fillet", &json!({"edges": [[40, 15, 20]], "radius": 4})).unwrap();
     s.execute("solid.cylinder", &json!({"radius": 8, "height": 35, "base": [10, 10, 0], "operation": "new_body"})).unwrap();
@@ -103,7 +102,7 @@ fn indexed_picks_match_the_full_scan() {
 #[test]
 fn hover_yields_to_the_worker_but_a_click_can_pick_a_large_scan() {
     use cad_values::Vec3;
-    use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
+    use tanit_engine::doc::{Document, FeatureKind, MeshData};
     let mut doc = Document::new("Large mesh");
     let mesh = MeshData {
         name: "Scan".into(),
@@ -114,7 +113,7 @@ fn hover_yields_to_the_worker_but_a_click_can_pick_a_large_scan() {
         fan_diagonals: Default::default(),
     };
     doc.add_feature(FeatureKind::MeshImport { file: "scan.stl".into(), meshes: vec![mesh] }, Some("Scan")).unwrap();
-    let mut app = SolveApp::new(solidcraft_engine::Session::new(doc), crate::Services::default());
+    let mut app = SolveApp::new(tanit_engine::Session::new(doc), crate::Services::default());
     app.set_origin_shown(false);
     let rect = Rect::from_min_size(pos2(0., 0.), vec2(640., 480.));
     let proj = projection(&app, rect);
@@ -158,7 +157,7 @@ fn indexes_follow_the_model_state() {
 #[test]
 #[ignore]
 fn pick_timing_on_curved_models() {
-    let mut many = solidcraft_engine_app::session();
+    let mut many = tanit_engine_app::session();
     for i in 0..12 {
         for j in 0..12 {
             let (x, y) = (f64::from(i) * 30.0, f64::from(j) * 30.0);
@@ -166,7 +165,7 @@ fn pick_timing_on_curved_models() {
             many.execute("solid.sphere", &json!({"radius": 8, "center": [x, y, 40], "operation": "new_body"})).unwrap();
         }
     }
-    let mut one = solidcraft_engine_app::session();
+    let mut one = tanit_engine_app::session();
     one.execute("solid.box", &json!({"length": 340, "width": 340, "height": 10, "corner": [-15, -15, -5]})).unwrap();
     for i in 0..8 {
         for j in 0..8 {
@@ -174,7 +173,7 @@ fn pick_timing_on_curved_models() {
             one.execute("solid.cylinder", &json!({"radius": 14, "height": 30, "base": [x, y, 0], "operation": "join"})).unwrap();
         }
     }
-    let mut deep = solidcraft_engine_app::session();
+    let mut deep = tanit_engine_app::session();
     for k in 0..8 {
         for i in 0..8 {
             for j in 0..8 {
@@ -189,7 +188,7 @@ fn pick_timing_on_curved_models() {
     ];
     scenes.push(("eight layers", SolveApp::new(deep, crate::Services::default()), 1.2));
     if let Some(path) = std::env::var_os("SOLIDCRAFT_BENCH_MESH") {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         let component = app.run("file.insert_mesh", json!({"path": path.to_string_lossy()})).unwrap()["component"].clone();
         app.run("component.activate", json!({"component":"root"})).unwrap();
         let size = crate::open_meshing::session_world(&app.session).bodies[0].mesh_bounds().size();
@@ -203,9 +202,7 @@ fn pick_timing_on_curved_models() {
         app.set_origin_shown(false);
         (app.cam.yaw, app.cam.pitch) = (0.6, pitch);
         let st = app.session.world_state().unwrap();
-        app.cam.fit(&solidcraft_engine::render::view_bounds(
-            &st.bodies.iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |a, b| a.union(&b.mesh_bounds())),
-        ));
+        app.cam.fit(&tanit_engine::render::view_bounds(&st.bodies.iter().fold(tanit_engine::geom::Aabb3::EMPTY, |a, b| a.union(&b.mesh_bounds()))));
         let (tris, segs) = st
             .bodies
             .iter()
@@ -268,7 +265,7 @@ fn sketch_hover_timing() {
     // Points on the lines (where Trim and Extend show something), then a grid over the sketch.
     let mut at: Vec<(String, cad_values::Vec2)> = Vec::new();
     for c in &ss.sketch.curves {
-        if let solidcraft_engine::sketch::CurveKind::Line { a, b } = c.kind
+        if let tanit_engine::sketch::CurveKind::Line { a, b } = c.kind
             && at.len() < 60
         {
             let (p, q) = (ss.sketch.point(a).unwrap(), ss.sketch.point(b).unwrap());
@@ -277,7 +274,7 @@ fn sketch_hover_timing() {
             }
         }
     }
-    let bounds: solidcraft_engine::geom::Aabb2 = ss.sketch.points.iter().map(|p| p.pos).collect();
+    let bounds: tanit_engine::geom::Aabb2 = ss.sketch.points.iter().map(|p| p.pos).collect();
     for j in 0..6 {
         for i in 0..10 {
             let size = bounds.max - bounds.min;
@@ -322,7 +319,7 @@ fn sketch_hover_timing() {
     let mut found = 0;
     for _ in 0..10 {
         for (_, q) in &at {
-            found += usize::from(std::hint::black_box(solidcraft_engine::sketch::profile_at_point(&ss.profiles, *q)).is_some());
+            found += usize::from(std::hint::black_box(tanit_engine::sketch::profile_at_point(&ss.profiles, *q)).is_some());
         }
     }
     eprintln!("profile under the cursor: {:.4} ms a point ({found} found)", t.elapsed().as_secs_f64() * 100.0 / at.len() as f64);

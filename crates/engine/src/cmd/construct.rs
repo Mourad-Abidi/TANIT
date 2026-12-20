@@ -8,8 +8,8 @@
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_doc::construct::{AxisDef, DatumItem, GeoRef, PointDef};
-use solidcraft_doc::{FeatureKind, PlaneRef};
+use tanit_doc::construct::{AxisDef, DatumItem, GeoRef, PointDef};
+use tanit_doc::{FeatureKind, PlaneRef};
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr, plane_param, sketch_id};
@@ -199,7 +199,7 @@ pub(crate) fn is_sketch_curve_ref(v: &Value) -> bool {
 }
 
 /// An axis on an edge or round face of the model (`{edge: [x,y,z]}` or `{face: [x,y,z]}`, the
-/// point on it), with the line it gives now (`solidcraft_doc::construct::model_axis`); `None`
+/// point on it), with the line it gives now (`tanit_doc::construct::model_axis`); `None`
 /// for any other form of `axis`. The pick is named in the world, where the axis is found now and
 /// on each evaluation: on a moved component, another edge can pass through the picked point
 /// before the move (#20492).
@@ -210,11 +210,11 @@ pub(super) fn model_axis_param(s: &Session, v: Option<&Value>, cmd: &str) -> Res
         // A Coil finds its edge or face in the world as it evaluates, so its world pick is named
         // there too: an unplaced body's edge may pass through the pick where no placed one does.
         let g = geo_in(s, Some(v), cmd, "axis", &state)?;
-        let line = solidcraft_doc::construct::coil_model_axis(&state, &g);
+        let line = tanit_doc::construct::coil_model_axis(&state, &g);
         (placed_edge_of_pick(s, &state, g), line)
     } else {
         let g = geo_in(s, Some(v), cmd, "axis", &state)?;
-        let line = solidcraft_doc::construct::model_axis_in(Some(&s.doc), &state, &g, 0);
+        let line = tanit_doc::construct::model_axis_in(Some(&s.doc), &state, &g, 0);
         (g, line)
     };
     let (o, d) = line.map_err(|e| bad(cmd, format!("`axis`: {e}")))?;
@@ -224,14 +224,14 @@ pub(super) fn model_axis_param(s: &Session, v: Option<&Value>, cmd: &str) -> Res
 /// A Coil's named edge pick on a placed component, kept as that placement's edge as a dialog pick
 /// is, so it follows the placement it was picked on when another placement shares its edge names.
 /// An edge outside a placement keeps its world pick.
-fn placed_edge_of_pick(s: &Session, world: &solidcraft_doc::ModelState, g: GeoRef) -> GeoRef {
+fn placed_edge_of_pick(s: &Session, world: &tanit_doc::ModelState, g: GeoRef) -> GeoRef {
     let GeoRef::Edge { at, name: Some(name) } = &g else { return g };
-    let Some((world_body, ..)) = solidcraft_doc::construct::named_edge_pick(world, *at, name) else { return g };
+    let Some((world_body, ..)) = tanit_doc::construct::named_edge_pick(world, *at, name) else { return g };
     let doc = s.placed_document();
     let frames = doc.body_frames_with_source(&s.model.state());
     let Some((_, body, _, path, frame)) = frames.into_iter().find(|(placed, ..)| *placed == world_body) else { return g };
-    let Some(inverse) = solidcraft_doc::mat_inverse(&frame).filter(|_| !path.is_empty()) else { return g };
-    let at = solidcraft_doc::apply_point(&inverse, *at);
+    let Some(inverse) = tanit_doc::mat_inverse(&frame).filter(|_| !path.is_empty()) else { return g };
+    let at = tanit_doc::apply_point(&inverse, *at);
     GeoRef::PlacedEdge { body: body.into(), path, author_path: Vec::new(), at, name: name.clone() }
 }
 
@@ -322,7 +322,7 @@ pub(super) fn geo_on_body(s: &Session, v: Option<&Value>, cmd: &str, what: &str,
 }
 
 /// [`geo`], with its picked faces and edges named in `st`: the state the reference is found in.
-fn geo_in(s: &Session, v: Option<&Value>, cmd: &str, what: &str, st: &solidcraft_doc::ModelState) -> Result<GeoRef> {
+fn geo_in(s: &Session, v: Option<&Value>, cmd: &str, what: &str, st: &tanit_doc::ModelState) -> Result<GeoRef> {
     let v = v.ok_or_else(|| bad(cmd, format!("`{what}` is required: {REF}")))?;
     let mut g = match geo_form(v) {
         Ok(GeoForm::Saved(g)) => g,
@@ -399,7 +399,7 @@ fn geo_in(s: &Session, v: Option<&Value>, cmd: &str, what: &str, st: &solidcraft
         && let GeoRef::Face { at, .. } | GeoRef::Edge { at, .. } | GeoRef::Vertex { at, .. } = &mut g
         && let Some(m) = crate::frames::pending_pick_frame(s, *at)
     {
-        *at = solidcraft_doc::apply_point(&m, *at);
+        *at = tanit_doc::apply_point(&m, *at);
     }
     Ok(g)
 }
@@ -407,8 +407,8 @@ fn geo_in(s: &Session, v: Option<&Value>, cmd: &str, what: &str, st: &solidcraft
 /// The construction axis, point or plane (`what`) a command names by its id or its name (#28953):
 /// a name that several construction features share is refused with their ids, for the caller to
 /// give one. `None`: no construction feature has that id or name.
-pub(crate) fn construction_feature<'a>(s: &'a Session, key: &str, what: &str, cmd: &str) -> Result<Option<&'a solidcraft_doc::Feature>> {
-    let construction = |f: &solidcraft_doc::Feature| {
+pub(crate) fn construction_feature<'a>(s: &'a Session, key: &str, what: &str, cmd: &str) -> Result<Option<&'a tanit_doc::Feature>> {
+    let construction = |f: &tanit_doc::Feature| {
         matches!(f.kind, FeatureKind::ConstructionAxis { .. } | FeatureKind::ConstructionPoint { .. } | FeatureKind::ConstructionPlane { .. })
     };
     s.doc.find_one_feature_in(key, Some(s.active_component), construction).map_err(|ids| {
@@ -417,9 +417,9 @@ pub(crate) fn construction_feature<'a>(s: &'a Session, key: &str, what: &str, cm
     })
 }
 
-fn t_param(s: &Session, p: &Value, cmd: &str) -> Result<solidcraft_doc::Expr> {
+fn t_param(s: &Session, p: &Value, cmd: &str) -> Result<tanit_doc::Expr> {
     let t = if p.get("t").is_some() { req_expr(cmd, p, "t")? } else { "0.5".into() };
-    check_expr(s, &t, solidcraft_doc::expr::Kind::Unitless, cmd, "t")?;
+    check_expr(s, &t, tanit_doc::expr::Kind::Unitless, cmd, "t")?;
     Ok(t)
 }
 
@@ -455,7 +455,7 @@ pub(super) fn pick_ref(s: &Session, v: Option<&Value>, cmd: &str, what: &str) ->
 /// are named in the world, where they lie, and keep that name as they move (#30211). Named in
 /// the unmoved model, a pick would take the name of whatever lies at its world position there:
 /// another body of the component, or a root body.
-pub(super) fn pick_names(s: &Session) -> Result<std::sync::Arc<solidcraft_doc::ModelState>> {
+pub(super) fn pick_names(s: &Session) -> Result<std::sync::Arc<tanit_doc::ModelState>> {
     if super::component::moves_into_active_frame(s) { s.world_state() } else { Ok(s.model.state()) }
 }
 
@@ -527,7 +527,7 @@ fn point_average(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The points of a point at their average, read and checked as `construct.point.average` reads
 /// them, with their picks named in `st`.
-fn average_points(s: &Session, cmd: &str, p: &Value, st: &solidcraft_doc::ModelState) -> Result<Vec<GeoRef>> {
+fn average_points(s: &Session, cmd: &str, p: &Value, st: &tanit_doc::ModelState) -> Result<Vec<GeoRef>> {
     let Some(list) = p.get("points").and_then(Value::as_array) else {
         return Err(bad(cmd, format!("`points` is required: a list of two or more of {REF}")));
     };
@@ -550,7 +550,7 @@ pub(crate) fn picked_point(s: &Session, cmd: &str, p: &Value) -> Result<Option<P
 /// [`picked_point`], with its picked faces and edges named in `st`. The frame boundary names an
 /// edit's world picks in the world, where they lie, before it moves them into the component's
 /// frame ([`pick_names`]).
-pub(crate) fn picked_point_in(s: &Session, cmd: &str, p: &Value, st: &solidcraft_doc::ModelState) -> Result<Option<PointDef>> {
+pub(crate) fn picked_point_in(s: &Session, cmd: &str, p: &Value, st: &tanit_doc::ModelState) -> Result<Option<PointDef>> {
     let pick = |key: &str| geo_in(s, p.get(key), cmd, key, st);
     Ok(Some(match cmd {
         "construct.point.vertex" => PointDef::At { point: pick("point")? },
@@ -611,7 +611,7 @@ pub(crate) fn picked_plane(s: &Session, cmd: &str, p: &Value) -> Result<Option<P
 }
 
 /// [`picked_plane`], with its picks named in `st`, as [`picked_point_in`].
-pub(crate) fn picked_plane_in(s: &Session, cmd: &str, p: &Value, st: &solidcraft_doc::ModelState) -> Result<Option<PlaneRef>> {
+pub(crate) fn picked_plane_in(s: &Session, cmd: &str, p: &Value, st: &tanit_doc::ModelState) -> Result<Option<PlaneRef>> {
     let pick = |key: &str| geo_in(s, p.get(key), cmd, key, st).map(Box::new);
     Ok(Some(match cmd {
         "construct.plane.two_edges" => PlaneRef::TwoEdges { a: pick("a")?, b: pick("b")? },
@@ -640,7 +640,7 @@ pub fn picked_plane_refs(plane: &PlaneRef) -> Option<(&'static str, Vec<(&'stati
 /// The construction axes, read from `cmd`'s parameters as that command reads them, with their
 /// picks named in `st` (`None`: `cmd` makes no axis). The world-to-authoring-frame boundary maps
 /// an edit's saved references once with it (`frames`), as [`picked_point_in`] does.
-pub(crate) fn picked_axis_in(s: &Session, cmd: &str, p: &Value, st: &solidcraft_doc::ModelState) -> Result<Option<AxisDef>> {
+pub(crate) fn picked_axis_in(s: &Session, cmd: &str, p: &Value, st: &tanit_doc::ModelState) -> Result<Option<AxisDef>> {
     let pick = |key: &str| geo_in(s, p.get(key), cmd, key, st);
     Ok(Some(match cmd {
         "construct.axis.through_cylinder" => AxisDef::ThroughFace { face: pick("face")? },
@@ -670,7 +670,7 @@ fn plane_tangent(s: &mut Session, p: &Value) -> Result<Value> {
     let at = match (opt_vec3(cmd, p, "at")?, &face) {
         // Where it touches is read where the face is, as the face pick is (`geo_in`).
         (Some(a), _) => match p.get("face").map(geo_form) {
-            Some(Ok(GeoForm::Face(picked))) => crate::frames::pending_pick_frame(s, picked).map_or(a, |m| solidcraft_doc::apply_point(&m, a)),
+            Some(Ok(GeoForm::Face(picked))) => crate::frames::pending_pick_frame(s, picked).map_or(a, |m| tanit_doc::apply_point(&m, a)),
             _ => a,
         },
         (None, GeoRef::Face { at, .. }) => *at,
@@ -684,7 +684,7 @@ fn plane_tangent(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) if reference.is_none() => return Err(bad(cmd, "`angle` turns the plane from a `reference`: give one")),
         Some(_) => {
             let angle = req_expr(cmd, p, "angle")?;
-            check_expr(s, &angle, solidcraft_doc::expr::Kind::Angle, cmd, "angle")?;
+            check_expr(s, &angle, tanit_doc::expr::Kind::Angle, cmd, "angle")?;
             Some(angle)
         }
         None => None,

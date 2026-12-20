@@ -22,7 +22,7 @@ pub(crate) fn option_items(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
     use crate::prefs::Timeline2dUnsuppressMode::{RestoreState, UnsuppressAll};
     use crate::ui_kit::Item;
     let p = &app.preferences;
-    let tr = solidcraft_ui_text::tr_by_id;
+    let tr = tanit_ui_text::tr_by_id;
     let mode = |mode: crate::prefs::Timeline2dUnsuppressMode, key: &str| {
         let item = Item::action("ui.timeline2dUnsuppress", tr(key), "suppress").with(json!({ "mode": mode }));
         if p.timeline_2d_unsuppress_mode == mode { item.key("current") } else { item }
@@ -74,13 +74,13 @@ mod tests {
         crate::i18n::install();
         let feats = [(3, "Boss", "Base"), (5, "Rib", "Base")];
         let en = {
-            let _en = solidcraft_ui_text::scope("en");
+            let _en = tanit_ui_text::scope("en");
             state::Timeline2DState::format_group_tooltip("Ribs", &feats, false)
         };
         assert!(en.starts_with("Ribs (2)\nSteps 03–05 • Rolled back (inactive)"), "{en}");
         assert!(en.contains("Features in this group:") && en.contains("[05] Rib (Base)") && en.ends_with("group options."), "{en}");
         let de = {
-            let _de = solidcraft_ui_text::scope("de");
+            let _de = tanit_ui_text::scope("de");
             state::Timeline2DState::format_group_tooltip("Ribs", &feats[..1], true)
         };
         assert!(de.starts_with("Ribs (1)\nSchritt 03 • Aktiv"), "{de}");
@@ -139,7 +139,7 @@ mod tests {
     /// selection made elsewhere shows in the 2D Timeline.
     #[test]
     fn test_chip_click_selects_the_feature_in_the_session() {
-        use solidcraft_engine::Sel;
+        use tanit_engine::Sel;
         let mut h = Harness::new();
         h.app.preferences.timeline_2d = true;
         h.call("ui.resize", json!({"width": 1400, "height": 900}));
@@ -169,7 +169,7 @@ mod tests {
     /// the ordinary selection alone, as in the 1D timeline.
     #[test]
     fn test_chip_click_picks_the_feature_into_an_open_dialog() {
-        use solidcraft_engine::Sel;
+        use tanit_engine::Sel;
         let mut h = Harness::new();
         h.app.preferences.timeline_2d = true;
         h.call("ui.resize", json!({"width": 1400, "height": 900}));
@@ -199,7 +199,7 @@ mod tests {
     fn grid_height(h: &Harness) -> f32 {
         let frame = h.app.universal_panel_frame().unwrap();
         let body = frame.layout.sections.iter().find(|s| s.instance.0 == "history").and_then(|s| s.body).unwrap();
-        body.size.height - 2.0 * solidcraft_theme::Tokens::get().space_2
+        body.size.height - 2.0 * tanit_theme::Tokens::get().space_2
     }
 
     /// Drags the 2D Timeline panel's top edge by `dy` points (negative is up, taller).
@@ -260,7 +260,7 @@ mod tests {
     fn test_a_collapsed_track_title_fits_under_its_badge() {
         use super::assembly::collapsed_strip_title;
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         let width = |s: &str| s.len() as f32 * 6.0;
         assert_eq!(collapsed_strip_title(false, 200.0, width), Some("Assembly & Joints"));
         assert_eq!(collapsed_strip_title(false, 60.0, width), Some("Assembly"));
@@ -273,7 +273,7 @@ mod tests {
     fn timeline_track_titles_and_counts_use_the_selected_language() {
         use super::assembly::collapsed_strip_title;
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("cs");
+        let _language = tanit_ui_text::scope("cs");
         let width = |s: &str| s.chars().count() as f32 * 6.0;
         assert_eq!(collapsed_strip_title(false, 200.0, width), Some("Sestava a spoje"));
         assert_eq!(collapsed_strip_title(false, 60.0, width), Some("Sestava"));
@@ -319,7 +319,7 @@ mod tests {
     /// design as it was.
     #[test]
     fn a_checked_corridor_narrows_to_the_moves_that_work() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         s.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5, "corner": [30, 0, 0]})).unwrap();
         s.execute("solid.fillet", &json!({"edges": [[5, 0, 10]], "radius": 1})).unwrap();
@@ -459,7 +459,7 @@ mod tests {
     #[test]
     fn opening_or_scrolling_a_long_timeline_checks_the_visible_steps_first() {
         use crate::panel_runtime::{HostControlTarget, HostPointerTarget};
-        use solidcraft_engine::panels::{ControlId, InstanceId};
+        use tanit_engine::panels::{ControlId, InstanceId};
 
         let mut h = Harness::new();
         h.app.home.open = false;
@@ -467,7 +467,7 @@ mod tests {
         let doc = std::sync::Arc::make_mut(&mut h.app.session.doc);
         let first = doc.features[0].clone();
         for i in 1..256 {
-            doc.features.push(solidcraft_engine::doc::Feature { id: first.id + i, name: format!("Step {i}"), ..first.clone() });
+            doc.features.push(tanit_engine::doc::Feature { id: first.id + i, name: format!("Step {i}"), ..first.clone() });
         }
         h.frames(3);
         assert!(panel_rect(&h, "history").is_some());
@@ -498,7 +498,7 @@ mod tests {
         let doc = std::sync::Arc::make_mut(&mut h.app.session.doc);
         let first = doc.features[0].clone();
         for i in 1..64 {
-            doc.features.push(solidcraft_engine::doc::Feature { id: first.id + i, name: format!("Step {i}"), ..first.clone() });
+            doc.features.push(tanit_engine::doc::Feature { id: first.id + i, name: format!("Step {i}"), ..first.clone() });
         }
         h.frames(3);
         let uid = Some(h.app.session.uid);
@@ -599,7 +599,7 @@ mod tests {
         let s = &mut h.app.session;
         let previous = s.model.results[0].state.bodies[0].clone();
         let current = s.model.results[1].state.bodies[1].clone();
-        let body = |source: &solidcraft_engine::doc::ModelBody, name: &str, owner| {
+        let body = |source: &tanit_engine::doc::ModelBody, name: &str, owner| {
             let mut b = source.clone();
             b.name = name.into();
             b.transferred = true;
@@ -1068,7 +1068,7 @@ mod tests {
         // 2. The options are behind the 2D Timeline's settings button: each item flips its option.
         use crate::context_menu::{Target, items, run_item};
         use crate::panel_runtime::{HostControlTarget, HostPointerTarget};
-        use solidcraft_engine::panels::{ControlId, InstanceId};
+        use tanit_engine::panels::{ControlId, InstanceId};
         h.app.home.open = false;
         h.frames(3);
         let button = |instance: &str, action: &str| {
@@ -1165,7 +1165,7 @@ mod tests {
         let j = &visual_joints[0];
         assert_eq!(j.name, "Hinge");
         assert_eq!(j.step_label, "J01");
-        assert_eq!(j.kind, solidcraft_engine::doc::joints::JointKind::Revolute);
+        assert_eq!(j.kind, tanit_engine::doc::joints::JointKind::Revolute);
 
         // 3. Render in split view (both open)
         h.frames(3);

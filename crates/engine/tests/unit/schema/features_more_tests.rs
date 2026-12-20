@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{BoundaryFillParams, CoilParams, EmbossParams, RemoveParams, ReplaceFaceParams, RibParams};
 use crate::Session;

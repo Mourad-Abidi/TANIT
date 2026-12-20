@@ -11,8 +11,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
-use solidcraft_doc::point_cloud::{MAX_POINTS, UNITS};
-use solidcraft_io::Format;
+use tanit_doc::point_cloud::{MAX_POINTS, UNITS};
+use tanit_io::Format;
 
 use super::check::whole;
 use super::sketch_import::{AngleDegrees, DrawingAlign};
@@ -135,7 +135,7 @@ pub enum StepStructureParam {
 pub struct ExportStepParams {
     /// Per-export names by placed body and persistent face reference. Each name can appear on several faces.
     #[serde(default)]
-    pub face_names: solidcraft_io::StepFaceNames,
+    pub face_names: tanit_io::StepFaceNames,
     /// The file to write.
     pub path: String,
     /// Name every exported face that `face_names` leaves out by its persistent name, the one
@@ -426,8 +426,8 @@ pub struct WeldedComponentReport {
     pub reason: String,
 }
 
-impl From<&solidcraft_io::urdf::RobotReport> for RobotExportReport {
-    fn from(r: &solidcraft_io::urdf::RobotReport) -> Self {
+impl From<&tanit_io::urdf::RobotReport> for RobotExportReport {
+    fn from(r: &tanit_io::urdf::RobotReport) -> Self {
         RobotExportReport {
             expanded: r
                 .expanded
@@ -807,12 +807,12 @@ fn flag<E: serde::de::Error>(m: &Map<String, Value>, key: &str) -> Result<Option
 fn quality<E: serde::de::Error>(m: &Map<String, Value>) -> Result<Option<MeshQualityParam>, E> {
     Ok(match m.get("quality") {
         None | Some(Value::Null) => None,
-        Some(v) => Some(match v.as_str().and_then(solidcraft_io::MeshQuality::from_name) {
-            Some(solidcraft_io::MeshQuality::Standard) => MeshQualityParam::Standard,
-            Some(solidcraft_io::MeshQuality::Fine) => MeshQualityParam::Fine,
-            Some(solidcraft_io::MeshQuality::Finest) => MeshQualityParam::Finest,
+        Some(v) => Some(match v.as_str().and_then(tanit_io::MeshQuality::from_name) {
+            Some(tanit_io::MeshQuality::Standard) => MeshQualityParam::Standard,
+            Some(tanit_io::MeshQuality::Fine) => MeshQualityParam::Fine,
+            Some(tanit_io::MeshQuality::Finest) => MeshQualityParam::Finest,
             // `from_name` gives no chord: that is `chord`'s.
-            Some(solidcraft_io::MeshQuality::Chord(_)) | None => {
+            Some(tanit_io::MeshQuality::Chord(_)) | None => {
                 return Err(refuse(format!("`quality` must be standard, fine or finest, not {v}")));
             }
         }),
@@ -823,9 +823,9 @@ fn quality<E: serde::de::Error>(m: &Map<String, Value>) -> Result<Option<MeshQua
 fn chord_value<E: serde::de::Error>(v: &Value) -> Result<Option<f64>, E> {
     match v {
         Value::Null => Ok(None),
-        _ => match v.as_f64().and_then(solidcraft_io::MeshQuality::from_chord) {
+        _ => match v.as_f64().and_then(tanit_io::MeshQuality::from_chord) {
             Some(_) => Ok(v.as_f64()),
-            None => Err(refuse(format!("`chord` must be a number of mm from {} to {}, not {v}", solidcraft_io::MIN_CHORD, solidcraft_io::MAX_CHORD))),
+            None => Err(refuse(format!("`chord` must be a number of mm from {} to {}, not {v}", tanit_io::MIN_CHORD, tanit_io::MAX_CHORD))),
         },
     }
 }
@@ -836,7 +836,7 @@ pub(super) fn chord_mm<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D
 }
 
 pub(super) fn chord_schema(_: &mut SchemaGenerator) -> Schema {
-    json_schema!({"type": ["number", "null"], "minimum": solidcraft_io::MIN_CHORD, "maximum": solidcraft_io::MAX_CHORD})
+    json_schema!({"type": ["number", "null"], "minimum": tanit_io::MIN_CHORD, "maximum": tanit_io::MAX_CHORD})
 }
 
 /// `quality` and `chord` as the handler reads them (`mesh_quality`): one of them at most.
@@ -1283,7 +1283,7 @@ impl JsonSchema for UpParam {
 
 /// What the bodies of a STEP, IGES, FreeCAD or Rhino file are named after.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NamesParam(pub solidcraft_io::StepNames);
+pub struct NamesParam(pub tanit_io::StepNames);
 
 impl<'de> Deserialize<'de> for NamesParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -1378,13 +1378,13 @@ pub enum HistoryParam {
 /// model read straight into B-rep records: a STEP or IGES file decoded by cadmpeg's STEP or IGES
 /// decoder), read as the handler reads it.
 #[derive(Clone, Copy, Debug)]
-pub struct ReaderParam(pub solidcraft_io::StepReader);
+pub struct ReaderParam(pub tanit_io::StepReader);
 
 impl<'de> Deserialize<'de> for ReaderParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Value::deserialize(d)?
             .as_str()
-            .and_then(solidcraft_io::StepReader::parse)
+            .and_then(tanit_io::StepReader::parse)
             .map(ReaderParam)
             .ok_or_else(|| D::Error::custom(whole(crate::cmd::READER_MESSAGE)))
     }
@@ -1855,7 +1855,7 @@ pub struct OpenedPointCloud {
     pub errors: usize,
     /// The cloud's id.
     #[schemars(with = "u64")]
-    pub cloud: solidcraft_doc::ids::ObjectId,
+    pub cloud: tanit_doc::ids::ObjectId,
     /// How many points were kept.
     pub points: usize,
     /// How many points the file has.

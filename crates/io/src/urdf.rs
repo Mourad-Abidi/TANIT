@@ -10,18 +10,18 @@
 //! negated, so each URDF value still equals SolidCraft's).
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
-use solidcraft_doc::joints::{self, Assembly, Joint, JointDynamics, JointKind, JointOrigin};
-use solidcraft_doc::{
+use tanit_doc::joints::{self, Assembly, Joint, JointDynamics, JointKind, JointOrigin};
+use tanit_doc::{
     CollisionShape, DesignLink, Document, FeatureKind, IDENTITY, MAX_PLACEMENT_DEPTH, MAX_PLACEMENTS, Mat, ModelState, Occurrence, PhysicalOverride,
     apply_point, mat_inverse, mat_mul,
 };
-use solidcraft_geom::Mesh;
-use solidcraft_geom::inertia::principal;
+use tanit_geom::Mesh;
+use tanit_geom::inertia::principal;
 
 use crate::{IoError, Result, export_mesh_noted, prepare_metres_stl, stl_binary, stl_binary_facet_count, weld_body_mesh};
 
@@ -276,7 +276,7 @@ impl CollisionGeom {
     }
 }
 
-pub use solidcraft_geom::inertia::Inertial;
+pub use tanit_geom::inertia::Inertial;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -560,11 +560,11 @@ impl Names {
 }
 
 /// One body's mass properties in its component's frame: (mass kg, centre mm, inertia kg mm²).
-pub(crate) type BodyMass = solidcraft_geom::inertia::BodyMass;
+pub(crate) type BodyMass = tanit_geom::inertia::BodyMass;
 
 /// Use the same mass properties as the assembly report. Export tessellation only affects
 /// visual and collision geometry.
-pub(crate) fn measured_body_mass(doc: &Document, state: &ModelState, b: &solidcraft_doc::ModelBody) -> Result<Option<BodyMass>> {
+pub(crate) fn measured_body_mass(doc: &Document, state: &ModelState, b: &tanit_doc::ModelBody) -> Result<Option<BodyMass>> {
     let at = doc.model_body_offset(b).unwrap_or(&IDENTITY);
     weigh_body(state, b, at, doc.density(&b.name))
 }
@@ -572,7 +572,7 @@ pub(crate) fn measured_body_mass(doc: &Document, state: &ModelState, b: &solidcr
 /// The mass, centre of mass and inertia of `b` moved by `at`, at `density` (g/cm³): exact where
 /// the body has exact geometry, less the perforation holes `state`'s sheet has and its body does
 /// not. `None` for a body that is not a closed solid.
-pub(crate) fn weigh_body(state: &ModelState, b: &solidcraft_doc::ModelBody, at: &Mat, density: f64) -> Result<Option<BodyMass>> {
+pub(crate) fn weigh_body(state: &ModelState, b: &tanit_doc::ModelBody, at: &Mat, density: f64) -> Result<Option<BodyMass>> {
     if !b.is_closed() {
         return Ok(None);
     }
@@ -586,7 +586,7 @@ pub(crate) fn weigh_body(state: &ModelState, b: &solidcraft_doc::ModelBody, at: 
             sheet.correct_perforation_mass_properties(&mut moments, &IDENTITY)?;
             (measured.volume, measured.centroid)
         } else {
-            let measured = solidcraft_kernel::measure_mass(&b.body)?;
+            let measured = tanit_kernel::measure_mass(&b.body)?;
             (measured.volume, measured.centroid)
         };
     let gyration = moments.gyration().ok_or_else(|| IoError::Invalid("invalid body gyration".into()))?;
@@ -595,7 +595,7 @@ pub(crate) fn weigh_body(state: &ModelState, b: &solidcraft_doc::ModelBody, at: 
         + l[0][2] * (l[1][0] * l[2][1] - l[1][1] * l[2][0]);
     let mass = volume * det.abs() * density * 1e-6;
     let center = apply_point(at, centroid);
-    let tensor = solidcraft_geom::inertia::from_gyration(&solidcraft_geom::inertia::transformed(&gyration, &l), mass);
+    let tensor = tanit_geom::inertia::from_gyration(&tanit_geom::inertia::transformed(&gyration, &l), mass);
     if !(mass > 0.0 && mass.is_finite() && center.is_finite() && tensor.iter().flatten().all(|x| x.is_finite())) {
         return Err(IoError::Invalid("non-finite or non-positive body mass properties".into()));
     }
@@ -2083,7 +2083,7 @@ fn walk_scope(run: &mut Run<'_>, doc: &Document, st: &ModelState, stem: &str, ct
         visual: root_parts.and_then(|p| p.visual.clone()),
         collision: root_parts.map(|p| p.collision.clone()).unwrap_or_default(),
         color: root_parts.and_then(|p| p.color),
-        inertial: root_parts.and_then(|p| solidcraft_geom::inertia::combine(&p.masses, &IDENTITY)),
+        inertial: root_parts.and_then(|p| tanit_geom::inertia::combine(&p.masses, &IDENTITY)),
         decals: root_decals,
     };
     tree.model.links.push(root_link);
@@ -2434,7 +2434,7 @@ fn in_link(part: Option<&Part>, mesh_origin: &Mat) -> (Vec<CollisionGeom>, Optio
 
 /// What a part's link weighs: its bodies' values, or the override in their place.
 fn link_inertial(part: &Part, to_link: &Mat) -> Option<Inertial> {
-    let computed = solidcraft_geom::inertia::combine(&part.masses, to_link);
+    let computed = tanit_geom::inertia::combine(&part.masses, to_link);
     let Some(o) = part.physical_override else { return computed };
     let com = match (o.com, computed) {
         (Some([x, y, z]), _) => apply_point(to_link, Vec3::new(x, y, z)),
@@ -2526,7 +2526,7 @@ fn append(into: &mut Mesh, m: &Mesh) {
 /// altogether.
 pub(crate) fn decal_dae(name: &str, corners: &[Vec3; 4], image: &str) -> Option<String> {
     // The quad lifted clear of the face on both sides, from the kernel.
-    let (normal, front, back) = solidcraft_kernel::affine::offset_quad(corners.map(|p| [p.x, p.y, p.z]), DECAL_LIFT_MM)?;
+    let (normal, front, back) = tanit_kernel::affine::offset_quad(corners.map(|p| [p.x, p.y, p.z]), DECAL_LIFT_MM)?;
     let normal = Vec3::new(normal[0], normal[1], normal[2]);
     let metres = |[x, y, z]: [f64; 3]| Vec3::new(x, y, z) * 1e-3;
     let positions = front.into_iter().chain(back).map(|p| triple(metres(p))).collect::<Vec<_>>().join(" ");
@@ -3187,7 +3187,7 @@ mod tests {
         let imp = crate::mesh_import_feature(obj_tet.as_bytes(), "tiny.obj").unwrap();
         let mut doc = Document::new("t");
         let id = doc.add_feature(imp.kind, Some(&imp.name)).unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(&doc);
         assert!(model.result(id).unwrap().error.is_none());
         let world = model.state();

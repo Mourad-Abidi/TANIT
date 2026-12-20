@@ -816,7 +816,7 @@ fn a_solve_of_the_most_placements_finds_its_grounded_and_held_parts_in_one_look(
         ..Document::default()
     };
     doc.assembly.joints = (0..pairs).map(|k| pair(n + 1 + k, n - 2 * k, n - 2 * k - 1)).collect();
-    let started = solidcraft_testkit::CpuClock::start();
+    let started = tanit_testkit::CpuClock::start();
     let sol = crate::joints::solve_holding_with_analysis(&doc, &ModelState::default(), &BTreeMap::new(), crate::joints::Analysis::Placement);
     let took = started.elapsed();
     assert!(sol.errors.is_empty(), "{:?}", sol.errors.first());

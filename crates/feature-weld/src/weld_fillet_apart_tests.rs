@@ -8,9 +8,9 @@
 
 use std::f64::consts::SQRT_2;
 
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::Vec3;
-use solidcraft_kernel::{Contour, PointClass, SmlibCheck, box_solid, transform_matrix, validity};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::Vec3;
+use tanit_kernel::{Contour, PointClass, SmlibCheck, box_solid, transform_matrix, validity};
 
 use super::*;
 use crate::weld_joints::{DEFAULT_REACH_MM, find_joints};
@@ -217,7 +217,7 @@ fn a_tab_through_a_slot_is_welded_round_on_top_in_one_piece() {
 fn on_step(right_top: f64, foot: f64) -> ([Body; 2], [FoundJoint; 2]) {
     let left = cuboid([-30.0, -30.0, -5.0], [0.0, 30.0, 0.0]);
     let right = cuboid([0.0, -30.0, right_top - 2.0], [30.0, 30.0, right_top]);
-    let base = solidcraft_kernel::boolean(&left, &right, solidcraft_kernel::BoolOp::Union).unwrap().unwrap();
+    let base = tanit_kernel::boolean(&left, &right, tanit_kernel::BoolOp::Union).unwrap().unwrap();
     let block = cuboid([-10.0, -4.0, foot], [10.0, 4.0, foot + 40.0]);
     let joints = find_joints([&base, &block], DEFAULT_REACH_MM).unwrap();
     let side = |x: f64| {

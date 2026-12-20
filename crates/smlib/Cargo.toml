@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-smlib"
+name = "tanit-smlib"
 description = "SolidCraft: the B-rep kernel, solidcore (tangency-labs/solidcore, the Rust port of NVIDIA's SMLib, Apache-2.0), behind a safe wrapper"
 version.workspace = true
 edition.workspace = true
@@ -16,9 +16,9 @@ solidcore-record = { workspace = true }
 solidcore-ops = { workspace = true }
 log = { workspace = true }
 serde_json = { workspace = true }
-solidcraft-geom = { workspace = true }
-solidcraft-kernel-services = { workspace = true }
-solidcraft-profile = { workspace = true }
+tanit-geom = { workspace = true }
+tanit-kernel-services = { workspace = true }
+tanit-profile = { workspace = true }
 solidcore = { workspace = true }
 
 [features]
@@ -30,5 +30,5 @@ solidcore-profile = ["solidcore/profile", "solidcore-ops/profile"]
 solidcore-attempts = ["solidcore-ops/attempts"]
 
 [dev-dependencies]
-solidcraft-profile = { workspace = true, features = ["enabled"] }
+tanit-profile = { workspace = true, features = ["enabled"] }
 flate2 = "1.1"

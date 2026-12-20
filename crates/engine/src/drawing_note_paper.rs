@@ -13,17 +13,17 @@
 //! a leader ([`label_group`]).
 
 use cad_values::Vec2;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::dimension::Status;
-use solidcraft_doc::drawing::note::{Note, Resolved};
-use solidcraft_feature_drawing::leader;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::HAlign;
-use solidcraft_geom::drawing_view::ViewFrame;
-use solidcraft_geom::paper::annotate::{EndStyle, LANDING_PER_LINE_WIDTH, Leader};
-use solidcraft_geom::paper::{Group, Item, ObjectKind};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{PaperFonts, TextAlign, TextStyle};
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::dimension::Status;
+use tanit_doc::drawing::note::{Note, Resolved};
+use tanit_feature_drawing::leader;
+use tanit_geom::Aabb2;
+use tanit_geom::cell::HAlign;
+use tanit_geom::drawing_view::ViewFrame;
+use tanit_geom::paper::annotate::{EndStyle, LANDING_PER_LINE_WIDTH, Leader};
+use tanit_geom::paper::{Group, Item, ObjectKind};
+use tanit_geom::prelude::*;
+use tanit_sketch::{PaperFonts, TextAlign, TextStyle};
 
 use crate::drawing_dimension_paper::{GAP_MM, Layout, LineRole, OnPaper, TEXT_MM, Text, placed, terminator};
 
@@ -116,10 +116,10 @@ pub(crate) const ISO_LABEL_MM: f64 = 5.0;
 pub(crate) const ASME_LABEL_MM: f64 = 6.0;
 
 /// The capital height of a view or detail label for `standard`.
-pub(crate) fn label_cap_mm(standard: solidcraft_geom::gdt::Standard) -> f64 {
+pub(crate) fn label_cap_mm(standard: tanit_geom::gdt::Standard) -> f64 {
     match standard {
-        solidcraft_geom::gdt::Standard::Iso1101_2017Iso5459_2024 => ISO_LABEL_MM,
-        solidcraft_geom::gdt::Standard::AsmeY14_5_2018 => ASME_LABEL_MM,
+        tanit_geom::gdt::Standard::Iso1101_2017Iso5459_2024 => ISO_LABEL_MM,
+        tanit_geom::gdt::Standard::AsmeY14_5_2018 => ASME_LABEL_MM,
     }
 }
 

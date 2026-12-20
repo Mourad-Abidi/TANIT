@@ -2,7 +2,7 @@
 use super::*;
 use crate::tool_form::{Content, Field, Report};
 
-use solidcraft_ui_intent::form::weld::SizeRow;
+use tanit_ui_intent::form::weld::SizeRow;
 
 fn equal_leg(source: &str, by_leg: bool) -> Option<f64> {
     let source = crate::ui_kit::parse_number(source).filter(|v| *v > 0.0)?;
@@ -25,7 +25,7 @@ pub(super) fn show(host: &mut impl ToolBody, state: &mut WeldPanelState) {
             );
         }
         if state.weld_type == WeldType::Butt {
-            let keys: Vec<_> = solidcraft_engine::doc::weld::GROOVES.iter().map(|shape| format!("ui.weld.groove.{shape}")).collect();
+            let keys: Vec<_> = tanit_engine::doc::weld::GROOVES.iter().map(|shape| format!("ui.weld.groove.{shape}")).collect();
             let labels: Vec<_> = keys.iter().map(|key| tr(key)).collect();
             render(sink, [Field::choice("groove", tr!("ui.weld.groove"), &mut state.groove, &labels)]);
             let mut selected = usize::from(state.partial_penetration);
@@ -99,7 +99,7 @@ pub(super) fn show(host: &mut impl ToolBody, state: &mut WeldPanelState) {
             sink,
             [Field::accessory(
                 "size_figure",
-                crate::tool_form::Accessory::WeldSize(solidcraft_ui_intent::form::weld::SizeSection {
+                crate::tool_form::Accessory::WeldSize(tanit_ui_intent::form::weld::SizeSection {
                     figure,
                     geometry: figure_state,
                     rows,

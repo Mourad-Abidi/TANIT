@@ -1,14 +1,14 @@
 //! ContactIndex scale qualification over the exact retained FP32 Opus shells.
 //! This is the self-contact phase only; not full topology or optical admission.
 use serde_json::{Value, json};
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_geom::MeshGeom;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, time::Instant};
+use tanit_engine::{Session, product_scene};
+use tanit_geom::MeshGeom;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     job::CancelToken,
     optical_boundary::{ContactIndex, forbidden_contact},
 };
-use std::{error::Error, fs, path::Path, time::Instant};
 
 fn check(tris: &[[Vec3; 3]], cancel: &CancelToken) -> Result<Value, Box<dyn Error>> {
     const MAX_STEPS: u64 = 5_000_000;
@@ -53,14 +53,14 @@ fn check(tris: &[[Vec3; 3]], cancel: &CancelToken) -> Result<Value, Box<dyn Erro
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let a: Vec<_> = std::env::args_os().collect();
     if a.len() != 4 {
         return Err("usage: penumbra_opus_contact_probe OPUS.sc MASTER.json NEW_OUT_DIR".into());
     }
     let bytes = fs::read(&a[1])?;
     assert!(bytes.len() <= 64 << 20);
-    let mut s = Session::new(solidcraft_io::read_design(&bytes)?);
+    let mut s = Session::new(tanit_io::read_design(&bytes)?);
     let original = s.doc.to_json();
     let inv = s.execute("render.scene", &json!({}))?;
     let meshes = product_scene::extract(&s)?;

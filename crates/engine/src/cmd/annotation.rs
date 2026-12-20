@@ -1,6 +1,6 @@
 //! Model annotations (RFC 0025): annotation planes, and feature control frames and datum features on
 //! them, attached to faces and edges by persistent name. The records are
-//! [`solidcraft_doc::annotations`]'; the grammar is #7362's ([`solidcraft_geom::gdt`]), and the rules
+//! [`tanit_doc::annotations`]'; the grammar is #7362's ([`tanit_geom::gdt`]), and the rules
 //! and replies follow `drawing.gdt.*` (`cmd/drawing_gdt.rs`), with `plane` in place of `view`.
 //!
 //! Dimensions on a plane are sketch dimensions, with their tolerance (`sketch.dimension`,
@@ -13,13 +13,13 @@
 //! lost reference reads lost.
 
 use serde_json::Value;
-use solidcraft_doc::annotations::{AnnotationPlane, ModelControls, ModelDatum, ModelFrame, PlaneSource, check_name, is_size_dimension};
-use solidcraft_doc::drawing::dimension::{EdgePick, Status};
-use solidcraft_doc::drawing::gdt::{Attention, check_letters, choices};
-use solidcraft_doc::expr::Expr;
-use solidcraft_doc::{Document, PlaneRef};
-use solidcraft_geom::gdt::{Characteristic, DatumReference, Feature, Standard, Zone, ZoneShape};
-use solidcraft_kernel::api::record::{Plane, Vec3};
+use tanit_doc::annotations::{AnnotationPlane, ModelControls, ModelDatum, ModelFrame, PlaneSource, check_name, is_size_dimension};
+use tanit_doc::drawing::dimension::{EdgePick, Status};
+use tanit_doc::drawing::gdt::{Attention, check_letters, choices};
+use tanit_doc::expr::Expr;
+use tanit_doc::{Document, PlaneRef};
+use tanit_geom::gdt::{Characteristic, DatumReference, Feature, Standard, Zone, ZoneShape};
+use tanit_kernel::api::record::{Plane, Vec3};
 
 use super::CommandSpec;
 use super::drawing_dimension::status_words;
@@ -148,7 +148,7 @@ fn plane_add(s: &mut Session, p: &Value) -> Result<Value> {
     if !has_component(&s.doc, request.component) {
         return Err(bad(PLANE_ADD, format!("no component {}", request.component)));
     }
-    if !request.offset_mm.is_finite() || request.offset_mm.abs() > solidcraft_doc::format::MAX_REAL {
+    if !request.offset_mm.is_finite() || request.offset_mm.abs() > tanit_doc::format::MAX_REAL {
         return Err(bad(PLANE_ADD, "`offset_mm` must be a finite distance"));
     }
     let offset = |base: PlaneRef| {
@@ -172,7 +172,7 @@ fn plane_add(s: &mut Session, p: &Value) -> Result<Value> {
             let named = s.doc.face_reference(&s.model, &face.pick, &face.path).map_err(|e| bad(PLANE_ADD, e.to_string()))?;
             let (point, normal) = s.doc.face_plane(&s.model, &face.pick, &face.path).map_err(|e| bad(PLANE_ADD, e.to_string()))?;
             let plane =
-                <Plane as solidcraft_geom::PlaneGeom>::from_normal(point, normal).ok_or_else(|| bad(PLANE_ADD, "the face's plane is degenerate"))?;
+                <Plane as tanit_geom::PlaneGeom>::from_normal(point, normal).ok_or_else(|| bad(PLANE_ADD, "the face's plane is degenerate"))?;
             let name = format!("Face {}", named.name);
             (PlaneSource::Face { face: named, plane, offset_mm: request.offset_mm }, name)
         }
@@ -185,7 +185,7 @@ fn plane_add(s: &mut Session, p: &Value) -> Result<Value> {
         component: request.component,
         name,
         on,
-        sketch: solidcraft_sketch::Sketch::new(),
+        sketch: tanit_sketch::Sketch::new(),
         frames: Vec::new(),
         datums: Vec::new(),
         hidden: false,
@@ -258,13 +258,8 @@ fn plane_delete(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The frames of `component` that name a letter no datum has in `after` but did in `before`.
-fn missing_after(
-    before: &solidcraft_doc::annotations::Annotations,
-    after: &solidcraft_doc::annotations::Annotations,
-    component: u64,
-    units: &str,
-) -> Vec<u64> {
-    let missing = |a: &solidcraft_doc::annotations::Annotations| -> Vec<u64> {
+fn missing_after(before: &tanit_doc::annotations::Annotations, after: &tanit_doc::annotations::Annotations, component: u64, units: &str) -> Vec<u64> {
+    let missing = |a: &tanit_doc::annotations::Annotations| -> Vec<u64> {
         a.findings(units)
             .into_iter()
             .filter_map(|f| match f {
@@ -477,7 +472,7 @@ pub(super) fn reference_status(s: &Session, plane: &AnnotationPlane, controls: &
 /// Why record `id` needs attention, in sentences: its reference's status first, then the findings.
 fn attention(
     s: &Session,
-    annotations: &solidcraft_doc::annotations::Annotations,
+    annotations: &tanit_doc::annotations::Annotations,
     plane: &AnnotationPlane,
     controls: &ModelControls,
     id: u64,
@@ -502,7 +497,7 @@ fn attention(
     (word.into(), out)
 }
 
-fn frame_reply(s: &Session, annotations: &solidcraft_doc::annotations::Annotations, id: u64) -> Result<ItemResult> {
+fn frame_reply(s: &Session, annotations: &tanit_doc::annotations::Annotations, id: u64) -> Result<ItemResult> {
     let (plane, frame) = annotations.frame(id).ok_or_else(|| bad(FRAME_INSPECT, format!("no feature control frame {id}")))?;
     let standard = annotations.standard_in_use(plane.component, &s.doc.units);
     let (status, attention) = attention(s, annotations, plane, &frame.controls, id);
@@ -606,7 +601,7 @@ fn datum_inspect(s: &mut Session, p: &Value) -> Result<Value> {
     json(datum_reply(s, &s.doc.annotations, id)?)
 }
 
-fn datum_reply(s: &Session, annotations: &solidcraft_doc::annotations::Annotations, id: u64) -> Result<ItemResult> {
+fn datum_reply(s: &Session, annotations: &tanit_doc::annotations::Annotations, id: u64) -> Result<ItemResult> {
     let (plane, datum) = annotations.datum(id).ok_or_else(|| bad(DATUM_INSPECT, format!("no datum feature {id}")))?;
     let (status, attention) = attention(s, annotations, plane, &datum.controls, id);
     Ok(ItemResult {
@@ -631,7 +626,7 @@ fn standard(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(STANDARD, format!("no component {component}")));
     }
     let changed = s.doc.annotations.standards.get(&component) != Some(&wanted);
-    let refused = |a: &solidcraft_doc::annotations::Annotations, units: &str| -> Vec<u64> {
+    let refused = |a: &tanit_doc::annotations::Annotations, units: &str| -> Vec<u64> {
         a.findings(units)
             .into_iter()
             .filter_map(|f| match f {
@@ -692,7 +687,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
             for c in sketch.constraints.iter().filter(|c| c.kind.is_dimension()) {
                 let links = dimension_links(sketch, c);
                 let gone = now.is_lost(&c.id);
-                let measured = solidcraft_sketch::measure_dimension(sketch, &c.kind);
+                let measured = tanit_sketch::measure_dimension(sketch, &c.kind);
                 let mut attention = Vec::new();
                 if gone {
                     attention.push("what it measures is gone from the model".to_owned());
@@ -736,7 +731,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
 /// has. A lost link keeps its last geometry, so a lost dimension stays where it was.
 #[derive(Clone, Debug)]
 pub struct PlaneNow {
-    pub sketch: solidcraft_sketch::Sketch,
+    pub sketch: tanit_sketch::Sketch,
     /// The ids of the dimensions whose links' names find nothing now.
     pub lost: Vec<String>,
 }
@@ -760,7 +755,7 @@ pub fn plane_now(s: &Session, plane: &AnnotationPlane) -> PlaneNow {
         .iter()
         .enumerate()
         .filter(|(_, c)| c.driven && c.kind.is_dimension())
-        .filter_map(|(i, c)| solidcraft_sketch::measure_dimension(&sketch, &c.kind).map(|v| (i, v)))
+        .filter_map(|(i, c)| tanit_sketch::measure_dimension(&sketch, &c.kind).map(|v| (i, v)))
         .collect();
     for (i, v) in measured {
         if let Some(c) = sketch.constraints.get_mut(i) {
@@ -778,7 +773,7 @@ pub fn plane_now(s: &Session, plane: &AnnotationPlane) -> PlaneNow {
 }
 
 /// The links (projected model geometry) dimension `c` of `sketch` measures.
-fn dimension_links<'a>(sketch: &'a solidcraft_sketch::Sketch, c: &solidcraft_sketch::Constraint) -> Vec<&'a solidcraft_sketch::Link> {
+fn dimension_links<'a>(sketch: &'a tanit_sketch::Sketch, c: &tanit_sketch::Constraint) -> Vec<&'a tanit_sketch::Link> {
     let (points, curves) = c.kind.indices();
     let mut ids: Vec<&str> = curves.iter().filter_map(|i| sketch.curves.get(*i).and_then(|cu| cu.link.as_deref())).collect();
     ids.extend(points.iter().chain(sketch.constraint_points(&c.kind).iter()).filter_map(|i| sketch.points.get(*i).and_then(|p| p.link.as_deref())));
@@ -788,8 +783,8 @@ fn dimension_links<'a>(sketch: &'a solidcraft_sketch::Sketch, c: &solidcraft_ske
 }
 
 /// The face or edge `link` projects, by persistent name, when it names one.
-fn link_reference(link: &solidcraft_sketch::Link) -> Option<ReferenceResult> {
-    use solidcraft_sketch::LinkSource;
+fn link_reference(link: &tanit_sketch::Link) -> Option<ReferenceResult> {
+    use tanit_sketch::LinkSource;
     let (kind, body) = match &link.source {
         LinkSource::Edge { body, .. } => ("edge", body),
         LinkSource::Face { body, .. } => ("face", body),
@@ -804,8 +799,8 @@ fn link_reference(link: &solidcraft_sketch::Link) -> Option<ReferenceResult> {
 
 /// A plane dimension's text: its measured number (mm, or degrees for an angle; Ø for a diameter,
 /// R for a radius), then its tolerance as the view shows it.
-fn dimension_text(c: &solidcraft_sketch::Constraint, value: f64) -> String {
-    use solidcraft_sketch::ConstraintKind;
+fn dimension_text(c: &tanit_sketch::Constraint, value: f64) -> String {
+    use tanit_sketch::ConstraintKind;
     let angle = c.kind.is_angle();
     let deg = move |v: f64| if angle { v.to_degrees() } else { v };
     let number = format!("{}", (deg(value) * 1e4).round() / 1e4);

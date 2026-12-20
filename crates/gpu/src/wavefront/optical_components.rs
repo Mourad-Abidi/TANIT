@@ -1,8 +1,8 @@
 //! Exact predicate membership witness for closed shells. Valid only after
 //! separate shell certification and absence of inter-surface contact.
 use robust::{Coord, Coord3D, orient2d, orient3d};
-use solidcraft_render::job::{CancelToken, ErrorCode, JobError, Result};
 use std::collections::BTreeMap;
+use tanit_render::job::{CancelToken, ErrorCode, JobError, Result};
 
 pub type Triangle = [[f64; 3]; 3];
 type Point = [f64; 3];

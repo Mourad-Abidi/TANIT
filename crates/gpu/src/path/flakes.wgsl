@@ -1,5 +1,5 @@
 // Original procedural paint flakes under the clear coat: the GPU form of
-// solidcraft_viewport::flakes, which is the f64 contract. See docs/render-flakes.md.
+// tanit_viewport::flakes, which is the f64 contract. See docs/render-flakes.md.
 struct FlakeRecord {
     shape: vec4<f32>, // coverage, inverse flake size per mm, spread, depth
     metal: vec4<f32>, // linear RGB reflectance, metallic

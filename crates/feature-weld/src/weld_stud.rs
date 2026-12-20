@@ -33,10 +33,10 @@ use cad_geom::det::DetMath;
 use std::f64::consts::TAU;
 
 use cad_values::Vec3;
-use solidcraft_kernel::api::record::brep::{Curve as RecordCurve, Surface};
-use solidcraft_kernel::curves as curve;
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, KernelError, affine};
+use tanit_kernel::api::record::brep::{Curve as RecordCurve, Surface};
+use tanit_kernel::curves as curve;
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, KernelError, affine};
 
 use crate::weld::WeldSettings;
 use crate::weld_seam::{add, scale};

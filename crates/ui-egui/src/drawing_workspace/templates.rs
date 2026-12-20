@@ -5,10 +5,10 @@
 //! open them; `engine.execute` never does.
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::drawing::{Drawing, Sheet, template};
-use solidcraft_engine::doc::ids;
-use solidcraft_engine::io::{DRAWING_EXT, TEMPLATE_EXT};
-use solidcraft_theme::Tokens;
+use tanit_engine::doc::drawing::{Drawing, Sheet, template};
+use tanit_engine::doc::ids;
+use tanit_engine::io::{DRAWING_EXT, TEMPLATE_EXT};
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::ui_kit::{self, BackingTooltipExt as _};
@@ -33,7 +33,7 @@ pub(super) struct ApplyTemplate {
 }
 
 fn tr(id: &str) -> &str {
-    solidcraft_ui_text::tr(id)
+    tanit_ui_text::tr(id)
 }
 
 impl ApplyTemplate {
@@ -173,11 +173,11 @@ fn answer(ui: &mut egui::Ui, drawing: &Drawing, reply: &Result<Value, String>) {
     for change in changed {
         let id = change["sheet"].as_str().and_then(ids::decode);
         let Some(sheet) = drawing.sheets.iter().find(|sheet| Some(sheet.id) == id) else { continue };
-        let line = solidcraft_ui_text::format("ui.drawing_template.changes", &[("sheet", &sheet.name)]);
+        let line = tanit_ui_text::format("ui.drawing_template.changes", &[("sheet", &sheet.name)]);
         ui_kit::text(ui, &line, ui_kit::Text::Report("drawing_template_changes", false));
         let lost: Vec<&str> = change["lost"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|cell| cell_label(sheet, cell)).collect();
         if !lost.is_empty() {
-            let line = solidcraft_ui_text::format("ui.drawing_template.lost", &[("cells", &lost.join(", "))]);
+            let line = tanit_ui_text::format("ui.drawing_template.lost", &[("cells", &lost.join(", "))]);
             ui_kit::text(ui, &line, ui_kit::Text::Report("drawing_template_lost", false));
         }
     }
@@ -227,7 +227,7 @@ pub(super) fn save(app: &mut SolveApp) {
             Ok(reply) if reply.get("renamed_from").is_some_and(|from| !from.is_null()) => {}
             Ok(reply) => {
                 let written = reply["path"].as_str().unwrap_or(&path);
-                app.set_status(solidcraft_ui_text::format("ui.drawing_template.saved", &[("path", written)]), false);
+                app.set_status(tanit_ui_text::format("ui.drawing_template.saved", &[("path", written)]), false);
             }
             Err(error) => app.set_status(error, true),
         }

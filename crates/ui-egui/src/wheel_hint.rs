@@ -335,7 +335,7 @@ mod tests {
 
     fn new_app() -> (SolveApp, egui::Context) {
         let ctx = egui::Context::default();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.viewport.rect = Some(egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
         (app, ctx)
     }

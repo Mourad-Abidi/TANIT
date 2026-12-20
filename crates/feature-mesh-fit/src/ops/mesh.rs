@@ -1,14 +1,14 @@
 //! Convert Mesh's Standard method and its Repair option: the kernel's mesh fitting and mesh
-//! repair (`solidcraft_kernel::mesh_fit`), which convert at the record boundary.
+//! repair (`tanit_kernel::mesh_fit`), which convert at the record boundary.
 //!
 //! The calls need the `mesh-convert` feature (on by default); without it only the
 //! representation kinds and the face order version are here, which designs' names keep using.
 
 #[cfg(feature = "mesh-convert")]
-use solidcraft_kernel::api::record::Vec3;
-pub use solidcraft_kernel::mesh_fit::{FACE_ORDER_VERSION, ReconstructionKind};
+use tanit_kernel::api::record::Vec3;
+pub use tanit_kernel::mesh_fit::{FACE_ORDER_VERSION, ReconstructionKind};
 #[cfg(feature = "mesh-convert")]
-pub use solidcraft_kernel::mesh_fit::{MeshFitError, MeshReconstruction, MeshRepair, MeshRepairReport as RepairReport};
+pub use tanit_kernel::mesh_fit::{MeshFitError, MeshReconstruction, MeshRepair, MeshRepairReport as RepairReport};
 
 #[cfg(feature = "mesh-convert")]
 /// Convert a source triangle mesh within the length tolerance, retaining its facets when
@@ -17,7 +17,7 @@ pub use solidcraft_kernel::mesh_fit::{MeshFitError, MeshReconstruction, MeshRepa
 /// # Errors
 /// Malformed source meshes, invalid tolerances and failures during construction or record export.
 pub fn reconstruct_mesh(positions: &[Vec3], triangles: &[[u32; 3]], tolerance: f64) -> Result<MeshReconstruction, MeshFitError> {
-    solidcraft_kernel::mesh_fit::reconstruct_mesh(positions, triangles, tolerance)
+    tanit_kernel::mesh_fit::reconstruct_mesh(positions, triangles, tolerance)
 }
 
 #[cfg(feature = "mesh-convert")]
@@ -28,5 +28,5 @@ pub fn reconstruct_mesh(positions: &[Vec3], triangles: &[[u32; 3]], tolerance: f
 /// # Errors
 /// A malformed or too large mesh, and cancellation.
 pub fn repair_mesh(positions: &[Vec3], triangles: &[[u32; 3]]) -> Result<MeshRepair, MeshFitError> {
-    solidcraft_kernel::mesh_fit::repair_mesh(positions, triangles)
+    tanit_kernel::mesh_fit::repair_mesh(positions, triangles)
 }

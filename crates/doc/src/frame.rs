@@ -15,8 +15,8 @@
 //! clockwise, as [`Region2`] expects.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeMap;
+use tanit_geom::prelude::*;
 
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -46,7 +46,7 @@ pub fn within_profile_size(v: f64) -> bool {
 pub const MIN_PROFILE_DIMENSION: f64 = 0.01;
 /// How far from vertical (radians) a member's line may lean and still count as vertical for its
 /// orientation ([`member_axes`]).
-pub const VERTICAL_TOLERANCE: f64 = solidcraft_feature_frames::frames_route::FRAME_VERTICAL_TOLERANCE;
+pub const VERTICAL_TOLERANCE: f64 = tanit_feature_frames::frames_route::FRAME_VERTICAL_TOLERANCE;
 
 /// A built-in profile and its dimensions (mm). `Option` dimensions take a default worked out from
 /// the profile's size ([`Profile::filled`] says which).
@@ -389,7 +389,7 @@ pub fn parse_pair_id(id: &str) -> Option<u32> {
 }
 
 /// Where a frame member's cross-section comes from.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(tag = "source", rename_all = "snake_case")]
 pub enum MemberProfile {
     /// A built-in profile, from its dimensions.
@@ -409,7 +409,7 @@ pub enum MemberProfile {
 /// One member: the member a `FrameMember` feature lays on one of its lines. A member is known by
 /// its feature and line, not by its body, so its trims (and later its cut list row) stay with it
 /// when its body is rebuilt or renamed.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, tanit_derive::Walk)]
 pub struct TrimMemberRef {
     /// The Frame Member feature, by id (#28953).
     pub feature: crate::FeatureId,
@@ -428,7 +428,7 @@ pub enum Side {
 }
 
 /// What a member is trimmed (or extended) to.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TrimTarget {
     /// A side of another member (a butt joint), worked out from that member's line and profile,
@@ -495,13 +495,13 @@ pub struct MemberRecord {
     /// rotation or a modification entirely inside the outline. Saved states preserve whether
     /// the live body still shares this shape; old caches are evaluated again.
     #[serde(skip)]
-    pub(crate) built: Option<solidcraft_kernel::Body>,
+    pub(crate) built: Option<tanit_kernel::Body>,
 }
 
 impl MemberRecord {
     /// Whether this is the body last built by Frame Member or Trim/Extend.
     /// A later body operation, including a symmetric move, invalidates that identity.
-    pub fn is_unchanged(&self, body: &solidcraft_kernel::Body) -> bool {
+    pub fn is_unchanged(&self, body: &tanit_kernel::Body) -> bool {
         self.built.as_ref().is_some_and(|built| built.same(body))
     }
 }
@@ -1073,7 +1073,7 @@ pub fn mirrored(region: &Region2) -> Region2 {
 /// looking back from its end. `None` for a direction of no length. The kernel's member axes take
 /// world +Z as up; another up axis turns the world so that it is +Z and `across` is +X, and back.
 pub fn member_axes(d: Vec3, angle: f64, up: UpAxis) -> Option<(Vec3, Vec3)> {
-    let axes = |d| solidcraft_feature_frames::frames_route::member_axes(d, angle).ok().flatten();
+    let axes = |d| tanit_feature_frames::frames_route::member_axes(d, angle).ok().flatten();
     if up.is_z() {
         return axes(d);
     }
@@ -1128,7 +1128,7 @@ pub fn placed(region: &Region2, anchor: Vec2, at: Vec2, angle: f64) -> Region2 {
 /// One group of a frame member feature: lines whose members share a placement on the profile
 /// (#4003). This records placement; joined finishing across several groups is explicitly
 /// unsupported until its per-group joint rules are defined.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 pub struct MemberGroup {
     /// The lines, by curve id; none (only in a feature's single group): every straight line drawn
     /// in the frame sketch.

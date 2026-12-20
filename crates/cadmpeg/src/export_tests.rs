@@ -8,28 +8,28 @@
 use std::collections::{HashMap, HashSet};
 
 use cad_values::Vec3;
-use solidcraft_doc::appearance::Look;
-use solidcraft_doc::{IDENTITY, MAX_PLACEMENT_DEPTH};
+use tanit_doc::appearance::Look;
+use tanit_doc::{IDENTITY, MAX_PLACEMENT_DEPTH};
 
 use super::*;
 use crate::export_build::{self, Writes};
 
 /// The mesh the design is drawn with for `body`, as io makes it.
-fn mesh_of(body: &solidcraft_kernel::Body) -> Result<solidcraft_geom::Mesh, String> {
-    body.mesh(&solidcraft_kernel::MeshTolerance::chord(body.size() * 2e-4)).map_err(|e| e.to_string())
+fn mesh_of(body: &tanit_kernel::Body) -> Result<tanit_geom::Mesh, String> {
+    body.mesh(&tanit_kernel::MeshTolerance::chord(body.size() * 2e-4)).map_err(|e| e.to_string())
 }
 
 /// A 10 × 20 × 30 mm box with its corner at `at`.
-fn block(at: Vec3) -> solidcraft_kernel::Body {
-    solidcraft_kernel::box_solid(at, at + Vec3::new(10.0, 20.0, 30.0)).unwrap()
+fn block(at: Vec3) -> tanit_kernel::Body {
+    tanit_kernel::box_solid(at, at + Vec3::new(10.0, 20.0, 30.0)).unwrap()
 }
 
-fn body(name: &str, body: &solidcraft_kernel::Body) -> ExportBody {
+fn body(name: &str, body: &tanit_kernel::Body) -> ExportBody {
     ExportBody {
         name: name.into(),
         definition: name.into(),
         is_mesh: body.is_mesh(),
-        record: solidcraft_kernel::shared_brep_record(body).map_err(|e| e.to_string()),
+        record: tanit_kernel::shared_brep_record(body).map_err(|e| e.to_string()),
         mesh: Some(mesh_of(body)),
         offset: None,
         source_transform: IDENTITY,
@@ -81,7 +81,7 @@ const NEEDLE_AT: [u64; 2] = [11, 12];
 /// A frame holding a needle placed twice, one body in each component (named `frame` and
 /// `needle`); `hidden` holds the needle placements the view hides, and `hidden_in` how many of
 /// the needle's shown placements hide its body.
-fn galvanometer(frame: &solidcraft_kernel::Body, needle: &solidcraft_kernel::Body, hidden: &[usize], hidden_in: usize) -> ExportModel {
+fn galvanometer(frame: &tanit_kernel::Body, needle: &tanit_kernel::Body, hidden: &[usize], hidden_in: usize) -> ExportModel {
     let paths: Vec<Vec<u64>> = NEEDLE_AT.iter().map(|n| vec![FRAME_AT, *n]).collect();
     let shown_needles: Vec<Vec<u64>> = paths.iter().enumerate().filter(|(k, _)| !hidden.contains(k)).map(|(_, p)| p.clone()).collect();
     let part = |b: ExportBody, component, hidden_in| Part { body: b, frame_error: None, component, hidden_in, mass: None };
@@ -342,8 +342,8 @@ fn normal_maps_left_out_do_not_tell_placements_apart() {
 }
 
 /// Two bodies of colours (imported red and blue) and no look of their own.
-fn coloured_pair(boxes: &[solidcraft_kernel::Body; 2]) -> ExportModel {
-    let coloured = |name: &str, body_: &solidcraft_kernel::Body, colour| {
+fn coloured_pair(boxes: &[tanit_kernel::Body; 2]) -> ExportModel {
+    let coloured = |name: &str, body_: &tanit_kernel::Body, colour| {
         let mut b = body(name, body_);
         b.colour = Some(colour);
         shown(b)
@@ -450,8 +450,8 @@ fn a_box_exports_to_rhino_named_after_the_body() {
 #[test]
 fn rhino_export_keeps_colours_and_writes_a_sphere_as_its_mesh() {
     let one = block(Vec3::ZERO);
-    let cylinder = solidcraft_kernel::cylinder(Vec3::new(40.0, 0.0, 0.0), Vec3::Z, 6.0, 15.0).unwrap();
-    let sphere = solidcraft_kernel::sphere(Vec3::new(80.0, 0.0, 0.0), 6.0).unwrap();
+    let cylinder = tanit_kernel::cylinder(Vec3::new(40.0, 0.0, 0.0), Vec3::Z, 6.0, 15.0).unwrap();
+    let sphere = tanit_kernel::sphere(Vec3::new(80.0, 0.0, 0.0), 6.0).unwrap();
     let look = |rgb| Some(Look::custom(rgb, 1.0));
     let (mut a, mut b, mut c) = (body("Body1", &one), body("Body2", &sphere), body("Body3", &cylinder));
     (a.look, b.look, c.look) = (look([255, 128, 0]), look([0, 64, 255]), look([0, 255, 0]));
@@ -485,7 +485,7 @@ fn rhino_export_keeps_colours_and_writes_a_sphere_as_its_mesh() {
 #[test]
 fn a_hidden_body_rhino_writes_as_a_mesh_is_said_to_be_shown() {
     let one = block(Vec3::ZERO);
-    let sphere = solidcraft_kernel::sphere(Vec3::new(80.0, 0.0, 0.0), 6.0).unwrap();
+    let sphere = tanit_kernel::sphere(Vec3::new(80.0, 0.0, 0.0), 6.0).unwrap();
     let hidden = |name, b| ShownBody { hidden: true, ..shown(body(name, b)) };
     let model = flat("Parts", vec![hidden("Body1", &one), hidden("Body2", &sphere)]);
     let exported = export(&model, Format::Rhino, &options("parts.3dm")).unwrap();
@@ -513,7 +513,7 @@ fn a_failed_display_mesh_keeps_the_exact_body() {
     let e = kept_without_mesh(large, true, "Body1", &mut warnings).err();
     assert_eq!(e.as_deref(), Some("Body1: the meshes are too large for the file"));
     assert_eq!(warnings.len(), 1);
-    assert!(kept_without_mesh(Ok(solidcraft_geom::Mesh::default()), false, "Body1", &mut warnings).unwrap().is_some());
+    assert!(kept_without_mesh(Ok(tanit_geom::Mesh::default()), false, "Body1", &mut warnings).unwrap().is_some());
 }
 
 /// In a meshes-only export, a body whose mesh fails is written as its exact shape, when it has
@@ -528,7 +528,7 @@ fn a_meshes_only_export_falls_back_to_the_exact_shape() {
     assert!(!shape_instead(&failed, true, true));
     assert!(!shape_instead(&failed, false, false));
     assert!(!shape_instead(&large, true, false));
-    assert!(!shape_instead(&Ok(solidcraft_geom::Mesh::default()), true, false));
+    assert!(!shape_instead(&Ok(tanit_geom::Mesh::default()), true, false));
 }
 
 /// cadmpeg's single-precision loss is kept quiet for a mesh beside an exact B-rep, and for a mesh
@@ -590,9 +590,9 @@ fn a_usd_file_name_picks_its_encoding() {
 #[test]
 fn a_mesh_is_asked_for_only_where_the_shape_cannot_be_written() {
     let one = block(Vec3::ZERO);
-    let round = solidcraft_kernel::cylinder(Vec3::new(40.0, 0.0, 0.0), Vec3::Z, 6.0, 15.0).unwrap();
-    let sphere = solidcraft_kernel::sphere(Vec3::new(80.0, 0.0, 0.0), 6.0).unwrap();
-    let meshless = |name: &str, b: &solidcraft_kernel::Body| {
+    let round = tanit_kernel::cylinder(Vec3::new(40.0, 0.0, 0.0), Vec3::Z, 6.0, 15.0).unwrap();
+    let sphere = tanit_kernel::sphere(Vec3::new(80.0, 0.0, 0.0), 6.0).unwrap();
+    let meshless = |name: &str, b: &tanit_kernel::Body| {
         let mut e = body(name, b);
         e.mesh = None;
         shown(e)
@@ -618,7 +618,7 @@ fn a_grounded_part_is_fixed_where_it_is_placed() {
     for p in structure.placements.iter_mut().filter(|p| p.component == FRAME) {
         // Column-major: the fourth column is the move.
         let along_x = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [100.0, 0.0, 0.0, 1.0]];
-        p.transform = solidcraft_doc::mat_mul(&along_x, &p.transform);
+        p.transform = tanit_doc::mat_mul(&along_x, &p.transform);
         p.grounded = true;
     }
     let mass = BodyMass { mass: 1.0, centre: Vec3::ZERO, inertia: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] };

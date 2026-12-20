@@ -16,8 +16,8 @@
 use cad_geom::det::DetMath;
 use cad_values::{Seg2, Vec2};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::curves::{CurveAt, CurveOrder};
+use tanit_geom::prelude::*;
+use tanit_kernel::curves::{CurveAt, CurveOrder};
 
 use crate::decompose::Budget;
 use crate::dims::LinearAxis;
@@ -330,7 +330,7 @@ mod spline_memo {
         held: usize,
     }
 
-    type Record = solidcraft_kernel::api::record::brep::Curve;
+    type Record = tanit_kernel::api::record::brep::Curve;
 
     /// What a rational record holds, its knots and homogeneous coordinates, counted against the
     /// memo's room as a shape's pieces or points are.
@@ -570,11 +570,11 @@ impl State<'_> {
                 if let Some(record) =
                     nurbs.as_ref().and_then(|n| self.memoized(c, |m| &mut m.records, spline_memo::record_size, || n.rational_record(&p, *degree)))
                 {
-                    let Some(hit) = solidcraft_kernel::curves::closest_point(&record, [q.x, q.y, 0.0], 1e-9).ok().flatten() else {
+                    let Some(hit) = tanit_kernel::curves::closest_point(&record, [q.x, q.y, 0.0], 1e-9).ok().flatten() else {
                         return f64::INFINITY;
                     };
                     let Some(CurveAt::Velocity { first: tangent, .. }) =
-                        solidcraft_kernel::curves::curve_at(&record, hit.parameter, CurveOrder::Velocity).ok().flatten()
+                        tanit_kernel::curves::curve_at(&record, hit.parameter, CurveOrder::Velocity).ok().flatten()
                     else {
                         return f64::INFINITY;
                     };
@@ -582,7 +582,7 @@ impl State<'_> {
                     return delta.len().copysign(Vec2::new(tangent.x, tangent.y).cross(delta));
                 }
                 if *control
-                    && let Some(hit) = solidcraft_kernel::curves::bspline_closest(
+                    && let Some(hit) = tanit_kernel::curves::bspline_closest(
                         &p,
                         *degree,
                         *periodic,
@@ -601,8 +601,7 @@ impl State<'_> {
         if segs.is_empty() {
             return crate::curves::polyline_signed_dist(&self.poly(c), q);
         }
-        let mut order: Vec<(f64, usize)> =
-            segs.iter().enumerate().map(|(i, seg)| (solidcraft_kernel::curves::seg_ctrl_aabb_dist2(seg, q), i)).collect();
+        let mut order: Vec<(f64, usize)> = segs.iter().enumerate().map(|(i, seg)| (tanit_kernel::curves::seg_ctrl_aabb_dist2(seg, q), i)).collect();
         order.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         let mut best_d = f64::INFINITY;
         let mut best_signed = f64::INFINITY;
@@ -671,10 +670,10 @@ impl State<'_> {
                     nurbs.segs(&p, *degree).unwrap_or_default()
                 } else if *control && *periodic {
                     let pieces = crate::nurbs::closed_control_beziers(&p, *degree).unwrap_or_default();
-                    pieces.iter().filter_map(|span| solidcraft_geom::bezier(span)).collect()
+                    pieces.iter().filter_map(|span| tanit_geom::bezier(span)).collect()
                 } else if *control {
                     let k = (*degree as usize).min(cad_values::MAX_BEZIER_DEGREE).min(p.len().saturating_sub(1)).max(1);
-                    crate::curves::bspline_beziers(&p, k).iter().filter_map(|span| solidcraft_geom::bezier(span)).collect()
+                    crate::curves::bspline_beziers(&p, k).iter().filter_map(|span| tanit_geom::bezier(span)).collect()
                 } else if !handles.is_empty() {
                     let handles: Vec<Vec2> = handles.iter().map(|point| self.p(*point)).collect();
                     crate::curves::fit_beziers_with_handles(&p, &handles, *periodic)
@@ -803,9 +802,9 @@ impl State<'_> {
         if let Some(CurveKind::Spline { pts, control, periodic, degree, nurbs: Some(n), .. }) = self.sk.curves.get(c).map(|c| &c.kind) {
             let p = self.spline_points(pts, *periodic && !*control);
             if let Some(record) = self.memoized(c, |m| &mut m.records, spline_memo::record_size, || n.rational_record(&p, *degree)) {
-                let hit = solidcraft_kernel::curves::closest_point(&record, [q.x, q.y, 0.0], 1e-9).ok().flatten()?;
+                let hit = tanit_kernel::curves::closest_point(&record, [q.x, q.y, 0.0], 1e-9).ok().flatten()?;
                 let Some(CurveAt::Velocity { first, .. }) =
-                    solidcraft_kernel::curves::curve_at(&record, hit.parameter, CurveOrder::Velocity).ok().flatten()
+                    tanit_kernel::curves::curve_at(&record, hit.parameter, CurveOrder::Velocity).ok().flatten()
                 else {
                     return None;
                 };
@@ -1774,7 +1773,7 @@ fn point_on_bspline_gradient(s: &State<'_>, b: &Block<'_>) -> Option<(f64, Vec<(
         return None;
     };
     let ctrl = s.spline_points(pts, false);
-    let hit = solidcraft_kernel::curves::bspline_closest(
+    let hit = tanit_kernel::curves::bspline_closest(
         &ctrl,
         *degree,
         *periodic,

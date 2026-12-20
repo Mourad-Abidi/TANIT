@@ -1,15 +1,15 @@
-//! What a hardware callout (#20112, [`solidcraft_doc::drawing::hardware_callout`]) says and points at
+//! What a hardware callout (#20112, [`tanit_doc::drawing::hardware_callout`]) says and points at
 //! now, for the sheet and for `drawing.note.inspect`: its text read from the hardware record in the
 //! drawing's unit and language, and, on a flat pattern view, where its hole is in the flat. Both are
 //! none when the hole is lost, so the note keeps its saved text and draws no leader there.
 
-use solidcraft_doc::drawing::hardware_callout::{self, HardwareRef};
-use solidcraft_doc::drawing::hole_callout::{DEFAULT_DECIMALS, TextStyle};
-use solidcraft_doc::drawing::note::Note;
-use solidcraft_doc::drawing::{Drawing, Units};
-use solidcraft_doc::{Document, ModelState, expr};
-use solidcraft_kernel::api::record::Vec2;
 use std::sync::{Arc, Weak};
+use tanit_doc::drawing::hardware_callout::{self, HardwareRef};
+use tanit_doc::drawing::hole_callout::{DEFAULT_DECIMALS, TextStyle};
+use tanit_doc::drawing::note::Note;
+use tanit_doc::drawing::{Drawing, Units};
+use tanit_doc::{Document, ModelState, expr};
+use tanit_kernel::api::record::Vec2;
 
 use crate::Session;
 

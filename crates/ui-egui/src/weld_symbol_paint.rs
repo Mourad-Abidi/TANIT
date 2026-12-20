@@ -9,11 +9,11 @@
 //! on geom (L0), and geom cannot depend on egui; the overlay's app host calls this module.
 use cad_values::Seg2;
 use egui::{Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, pos2};
-use solidcraft_engine::geom::{
+use tanit_engine::geom::{
     Seg2Geom,
     paper::{Dashes, Item},
 };
-use solidcraft_feature_weld::symbol_drawing as weld;
+use tanit_feature_weld::symbol_drawing as weld;
 
 /// A uniform paper-to-screen placement, centred in a target rectangle.
 #[derive(Clone, Copy, Debug)]

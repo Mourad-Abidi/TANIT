@@ -20,9 +20,9 @@ use cad_geom::det::DetMath;
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use solidcraft_doc::render_optics::{OpticalBoundary, OpticalMaterial};
-use solidcraft_doc::{Document, Mat, ModelState};
-use solidcraft_geom::Mesh;
+use tanit_doc::render_optics::{OpticalBoundary, OpticalMaterial};
+use tanit_doc::{Document, Mat, ModelState};
+use tanit_geom::Mesh;
 
 use crate::{IoError, MeshQuality, Result, display_mesh_at, selected};
 
@@ -76,7 +76,7 @@ pub(crate) struct GlbGlass {
 
 impl GlbMaterial {
     /// The material of a look, its opacity written as alpha blending.
-    fn of_look(look: &solidcraft_doc::appearance::Look) -> GlbMaterial {
+    fn of_look(look: &tanit_doc::appearance::Look) -> GlbMaterial {
         let (metallic, roughness, ior) =
             look.pbr.map_or((PLAIN_METALLIC, PLAIN_ROUGHNESS, DEFAULT_IOR), |p| (p.metallic(), p.roughness(), p.dielectric_ior()));
         GlbMaterial { name: look.name.clone(), color: look.color, metallic, roughness, ior, alpha: unit(look.opacity), glass: None }
@@ -122,7 +122,7 @@ impl GlbMaterial {
     fn json(&self) -> Value {
         let [r, g, b] = match &self.glass {
             Some(glass) => glass.tint.map(unit),
-            None => self.color.map(solidcraft_color::srgb::decode8),
+            None => self.color.map(tanit_color::srgb::decode8),
         };
         let mut m = json!({
             "name": self.name,
@@ -175,7 +175,7 @@ impl GlbMaterial {
 /// A closed body's thickness for glTF's volume: the smallest side of its mesh's bounding box (0
 /// when it has no points), which a viewer without the geometry uses to darken light through it.
 fn thickness(mesh: &Mesh) -> f64 {
-    let b = solidcraft_geom::MeshGeom::bounds(mesh);
+    let b = tanit_geom::MeshGeom::bounds(mesh);
     let side = (b.max.x - b.min.x).min(b.max.y - b.min.y).min(b.max.z - b.min.z);
     if side.is_finite() { side.max(0.0) } else { 0.0 }
 }
@@ -218,14 +218,14 @@ impl Tree {
     /// not made yet) and its world transform. `None` when the path no longer exists or an
     /// occurrence on it is not a rigid placement, so its bodies are written in the world.
     fn node(&mut self, doc: &Document, path: &[u64]) -> Option<(usize, Mat)> {
-        if path.is_empty() || path.len() > solidcraft_doc::MAX_PLACEMENT_DEPTH + 1 {
+        if path.is_empty() || path.len() > tanit_doc::MAX_PLACEMENT_DEPTH + 1 {
             return None;
         }
         if let Some(found) = self.by_path.get(path) {
             return Some(*found);
         }
         let (parent, above, component) = match path.split_last() {
-            Some((_, [])) => (None, solidcraft_doc::IDENTITY, 0),
+            Some((_, [])) => (None, tanit_doc::IDENTITY, 0),
             Some((_, before)) => {
                 let (node, m) = self.node(doc, before)?;
                 (Some(node), m, doc.path_placement(before)?.0)
@@ -234,10 +234,10 @@ impl Tree {
         };
         let id = *path.last()?;
         let o = doc.occurrences.iter().find(|o| o.id == id && o.parent == component)?;
-        if !solidcraft_doc::is_placement(&o.transform) {
+        if !tanit_doc::is_placement(&o.transform) {
             return None;
         }
-        let m = solidcraft_doc::mat_mul(&above, &o.transform);
+        let m = tanit_doc::mat_mul(&above, &o.transform);
         self.nodes.push(GlbNode { name: o.name.clone(), parent, matrix: o.transform });
         let found = (self.nodes.len() - 1, m);
         self.by_path.insert(path.to_vec(), found);
@@ -248,10 +248,10 @@ impl Tree {
 /// `mesh` moved by `m` (an inverse placement: a rotation and a translation), its normals turned.
 fn moved(mut mesh: Mesh, m: &Mat) -> Mesh {
     for p in &mut mesh.positions {
-        *p = solidcraft_doc::apply_point(m, *p);
+        *p = tanit_doc::apply_point(m, *p);
     }
     for n in &mut mesh.normals {
-        *n = solidcraft_doc::apply_vector(m, *n);
+        *n = tanit_doc::apply_vector(m, *n);
     }
     mesh
 }
@@ -274,7 +274,7 @@ impl GlbOptions {
 
 /// One body's planned GLB placement and which unique mesh job produces its geometry.
 struct PlannedBody<'a> {
-    body: &'a solidcraft_doc::ModelBody,
+    body: &'a tanit_doc::ModelBody,
     name: String,
     parent: Option<usize>,
     job: usize,
@@ -283,18 +283,14 @@ struct PlannedBody<'a> {
 /// One unique tessellation job for GLB export (shared by every placement of a reused definition).
 enum MeshJob<'a> {
     /// A component definition's body, optionally moved by its component-frame offset.
-    Source { body: &'a solidcraft_kernel::Body, offset: Option<Mat> },
+    Source { body: &'a tanit_kernel::Body, offset: Option<Mat> },
     /// A placed body moved back into its occurrence's component frame.
-    Moved { body: &'a solidcraft_kernel::Body, inv: Mat },
+    Moved { body: &'a tanit_kernel::Body, inv: Mat },
     /// A body exported directly in world coordinates.
-    World { body: &'a solidcraft_kernel::Body },
+    World { body: &'a tanit_kernel::Body },
 }
 
-fn run_mesh_job(
-    job: &MeshJob<'_>,
-    quality: MeshQuality,
-    mut mesh_at: impl FnMut(&solidcraft_kernel::Body, MeshQuality) -> Result<Mesh>,
-) -> Result<Mesh> {
+fn run_mesh_job(job: &MeshJob<'_>, quality: MeshQuality, mut mesh_at: impl FnMut(&tanit_kernel::Body, MeshQuality) -> Result<Mesh>) -> Result<Mesh> {
     match job {
         MeshJob::Source { body, offset } => {
             let mesh = mesh_at(body, quality)?;
@@ -322,7 +318,7 @@ pub fn export_glb(doc: &Document, model: &ModelState, world: &ModelState, bodies
         if jobs.len() <= 1 {
             return jobs.iter().map(|job| run_mesh_job(job, quality, display_mesh_at)).collect();
         }
-        solidcraft_kernel::map_on_threads(jobs, crate::EXPORT_THREADS, |job| run_mesh_job(job, quality, display_mesh_at))
+        tanit_kernel::map_on_threads(jobs, crate::EXPORT_THREADS, |job| run_mesh_job(job, quality, display_mesh_at))
             .into_iter()
             .map(|r| r.unwrap_or_else(|| Err(IoError::Invalid("GLB mesh worker failed".into()))))
             .collect()
@@ -338,7 +334,7 @@ fn export_glb_with_mesh(
     bodies: &[String],
     name: &str,
     opts: &GlbOptions,
-    mut mesh_at: impl FnMut(&solidcraft_kernel::Body, MeshQuality) -> Result<Mesh>,
+    mut mesh_at: impl FnMut(&tanit_kernel::Body, MeshQuality) -> Result<Mesh>,
 ) -> Result<Vec<u8>> {
     export_glb_with(doc, model, world, bodies, name, opts, |jobs, quality| jobs.iter().map(|job| run_mesh_job(job, quality, &mut mesh_at)).collect())
 }
@@ -352,7 +348,7 @@ fn export_glb_with(
     opts: &GlbOptions,
     mesh_jobs: impl FnOnce(&[MeshJob<'_>], MeshQuality) -> Result<Vec<Mesh>>,
 ) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("io", "export_glb");
+    let _span = tanit_profile::span("io", "export_glb");
     let sel = selected(world, bodies)?;
     // Each placed body's definition, owner and occurrence path, by its world name.
     let frames: BTreeMap<_, _> = if !opts.hierarchy || doc.occurrences.is_empty() {
@@ -377,10 +373,8 @@ fn export_glb_with(
     for b in sel {
         // Under its occurrence, in the component's frame, named as the component names it; a body
         // not placed through an occurrence stays in the world under its world name.
-        let placed = frames
-            .get(&b.name)
-            .and_then(|(_, _, path)| tree.node(doc, path))
-            .and_then(|(node, m)| solidcraft_doc::mat_inverse(&m).map(|inv| (node, inv)));
+        let placed =
+            frames.get(&b.name).and_then(|(_, _, path)| tree.node(doc, path)).and_then(|(node, m)| tanit_doc::mat_inverse(&m).map(|inv| (node, inv)));
         let (body_name, parent, job) = match placed {
             Some((node, inv)) => {
                 let source = frames
@@ -391,7 +385,7 @@ fn export_glb_with(
                         b.source_key() != 0
                             && source.geometry_key() == Some(b.source_key())
                             && source.definition_name() == b.definition_name()
-                            && doc.model_body_offset(source).is_none_or(solidcraft_doc::is_placement)
+                            && doc.model_body_offset(source).is_none_or(tanit_doc::is_placement)
                     });
                 let job = match source {
                     Some((id, source)) => match canonical.get(&id).copied() {

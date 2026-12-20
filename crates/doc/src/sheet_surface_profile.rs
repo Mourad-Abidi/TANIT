@@ -22,8 +22,8 @@
 //! blank's, which is how every bend's end is settled, not a part of this feature. Past the
 //! tangent line the profile may taper, step and hold holes as it likes.
 
-use solidcraft_feature_sheet_metal::{Joint, JointKind, Rigid3, anchor_past_outer_sharp, edge_fractions, profile_frame, profile_tilt, shift_along};
-use solidcraft_geom::prelude::*;
+use tanit_feature_sheet_metal::{Joint, JointKind, Rigid3, anchor_past_outer_sharp, edge_fractions, profile_frame, profile_tilt, shift_along};
+use tanit_geom::prelude::*;
 
 use crate::sheet::{HeightFrom, WHOLE_EDGE};
 use crate::sheet_surface_convert::{fold_onto, rigid_region};
@@ -337,7 +337,7 @@ mod tests {
     use std::f64::consts::PI;
 
     use crate::sheet_surface_features::{Loop2, Plane, Region2, Vec2, Vec3};
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     /// The flat's outline, its corners only (a corner between two lines that run on in one line
     /// is none), in the base sketch's frame: the flat lies in the base panel's chart, whose y runs

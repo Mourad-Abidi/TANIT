@@ -1,5 +1,5 @@
 //! The router's faces about an axis and surfaces carried on
-//! ([`solidcraft_kernel_api::SurfaceAxes`]): a face's section by a plane through its axis, the
+//! ([`tanit_kernel_api::SurfaceAxes`]): a face's section by a plane through its axis, the
 //! axis faces share, how faces lie about an axis, points round one, the levels where a line meets
 //! a surface carried on, whether two surfaces are one, the faces beside a face and the draft of
 //! the walls round it. The build without solidcore answers none of them.
@@ -7,21 +7,21 @@
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
 use cad_geom::Aabb3;
-use solidcraft_kernel_api::FaceExact;
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::FaceExact;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::SurfaceAxes;
-use solidcraft_kernel_api::face_surface::FaceSurface;
-use solidcraft_kernel_api::record::brep::Surface;
-use solidcraft_kernel_api::record::{Plane, Vec3};
+use tanit_kernel_api::SurfaceAxes;
+use tanit_kernel_api::face_surface::FaceSurface;
+use tanit_kernel_api::record::brep::Surface;
+use tanit_kernel_api::record::{Plane, Vec3};
 
-pub use solidcraft_kernel_api::axes::{AxialPiece, AxisSpread, CommonAxis};
+pub use tanit_kernel_api::axes::{AxialPiece, AxisSpread, CommonAxis};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Body, Result, Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The section of face `face` of `body` by `plane` when its surface is one of revolution the
 /// record holds and the plane holds its axis wherever it passes the body's box. `Ok(None)` for any

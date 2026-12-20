@@ -3,10 +3,10 @@
 use cad_geom::det::DetMath;
 use cad_values::{Plane, Vec2, Vec3};
 use serde_json::{Value, json};
-use solidcraft_doc::PlaneRef;
-use solidcraft_doc::canvas::{Canvas, CanvasAnchor, MAX_CANVAS_BYTES};
-use solidcraft_geom::prelude::*;
-use solidcraft_render::image_orientation::{header, shown};
+use tanit_doc::PlaneRef;
+use tanit_doc::canvas::{Canvas, CanvasAnchor, MAX_CANVAS_BYTES};
+use tanit_geom::prelude::*;
+use tanit_render::image_orientation::{header, shown};
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, num, str_, vec2};
@@ -79,9 +79,9 @@ fn image_bytes(p: &Value, cmd: &str) -> Result<Vec<u8>> {
         return Err(bad(cmd, "`data` is not taken: give the image file as `path`"));
     }
     let path = str_(p, "path").filter(|x| !x.trim().is_empty() && x.len() < 4096).ok_or_else(|| bad(cmd, "give the image file as `path`"))?;
-    let b = solidcraft_io::vfs::read(path, MAX_CANVAS_BYTES).map_err(|e| {
+    let b = tanit_io::vfs::read(path, MAX_CANVAS_BYTES).map_err(|e| {
         if e.kind() == std::io::ErrorKind::InvalidData && e.to_string() == "file too large" {
-            EngineError::Other(format!("{path}: {}", too_large(solidcraft_io::vfs::len(path).ok())))
+            EngineError::Other(format!("{path}: {}", too_large(tanit_io::vfs::len(path).ok())))
         } else {
             EngineError::Other(format!("{path}: {e}"))
         }
@@ -147,11 +147,7 @@ pub(crate) fn place(s: &mut Session, p: &Value, cmd: &str, decal: bool, mut byte
         .or_else(|| {
             let world = p.get("plane").and_then(|v| v.get("face")).and_then(crate::params::vec3)?;
             let frame = s.active_component_frame();
-            if solidcraft_doc::is_identity(&frame) {
-                Some(world)
-            } else {
-                solidcraft_doc::mat_inverse(&frame).map(|inv| solidcraft_doc::apply_point(&inv, world))
-            }
+            if tanit_doc::is_identity(&frame) { Some(world) } else { tanit_doc::mat_inverse(&frame).map(|inv| tanit_doc::apply_point(&inv, world)) }
         })
         .map(|q| pl.to_local(q));
     let center = p.get("center").and_then(vec2).or(at).unwrap_or(Vec2::ZERO);
@@ -521,7 +517,7 @@ fn frame_canvas(s: &mut Session, i: usize, name: Option<&str>, cmd: &str) -> Res
     let corners = (|| {
         let sk = super::sketch_store::read(&s.doc, sketch).ok()?;
         let line = |id: &str| match sk.curves.iter().find(|c| c.id == id).map(|c| &c.kind) {
-            Some(solidcraft_sketch::CurveKind::Line { a, b }) => Some((*a, *b)),
+            Some(tanit_sketch::CurveKind::Line { a, b }) => Some((*a, *b)),
             _ => None,
         };
         let ((b0, b1), (t0, _)) = (line(&side(0)?)?, line(&side(3)?)?);
@@ -551,7 +547,7 @@ fn fill_outline(s: &Session, sketch: u64, [bl, br, tl]: [Vec2; 3]) -> Option<(St
     let centre = Vec2::new((br.x + tl.x) / 2.0, (br.y + tl.y) / 2.0);
     let tolerance = 1e-6 * dist(bl, br).max(dist(bl, tl)).max(1.0);
     let lines = sk.curves.iter().take(MOST_LINES).filter_map(|curve| {
-        let solidcraft_sketch::CurveKind::Line { a, b } = curve.kind else { return None };
+        let tanit_sketch::CurveKind::Line { a, b } = curve.kind else { return None };
         Some([(sk.point(a)?, a), (sk.point(b)?, b)])
     });
     let (corners, edges) = weld(lines, tolerance);
@@ -673,7 +669,7 @@ fn frame_in_sketch(s: &Session, c: &Canvas, sketch: u64, cmd: &str) -> Result<[V
 
 /// [`frame_in_sketch`]'s corners, or `None` when the image does not lie on the sketch's plane.
 fn corners_in_sketch(s: &Session, c: &Canvas, sketch: u64, cmd: &str) -> Result<Option<[Vec2; 3]>> {
-    use solidcraft_kernel::affine;
+    use tanit_kernel::affine;
     let (vals, _) = s.doc.param_values();
     let state = s.model.state();
     let ss = state.sketch(sketch).ok_or_else(|| bad(cmd, "the sketch being edited has not been solved; finish or repair it first"))?;
@@ -681,7 +677,7 @@ fn corners_in_sketch(s: &Session, c: &Canvas, sketch: u64, cmd: &str) -> Result<
     let world = s.doc.canvas_corners(&vals, c, &state).map_err(|e| bad(cmd, e.to_string()))?;
     // …and back into the sketch's component's frame, which its plane is in.
     let m = s.doc.component_transform(s.doc.feature(sketch).map_or(c.component, |f| f.component));
-    let back = if solidcraft_doc::is_identity(&m) {
+    let back = if tanit_doc::is_identity(&m) {
         None
     } else {
         Some(affine::inverse(&m).map_err(|_| bad(cmd, "the sketch's component has no inverse placement"))?)
@@ -710,8 +706,8 @@ mod tests {
     use cad_geom::det::DetMath;
     use cad_values::Vec3;
     use serde_json::json;
-    use solidcraft_doc::ids::ObjectId;
-    use solidcraft_geom::PlaneGeom as _;
+    use tanit_doc::ids::ObjectId;
+    use tanit_geom::PlaneGeom as _;
 
     use crate::Session;
     use crate::tests::image_file;
@@ -745,7 +741,7 @@ mod tests {
                 assert_eq!(plane.normal(), normal, "{name}: the image faces its named view");
             };
             check(&s);
-            check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+            check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         }
     }
 
@@ -772,7 +768,7 @@ mod tests {
                     assert_eq!(tl - bl, Vec3::Z * 20.0, "horizontal mirroring never turns the image upside down");
                 };
                 check(&s);
-                let reopened = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+                let reopened = tanit_io::read_design(&tanit_io::write_design_container(&s.doc).unwrap()).unwrap();
                 check(&Session::new(reopened));
                 s.execute("edit.undo", &json!({})).unwrap();
                 assert!(s.doc.canvases.is_empty());
@@ -783,13 +779,13 @@ mod tests {
 
     #[test]
     fn saved_and_explicit_canvas_planes_keep_their_orientation() {
-        use solidcraft_doc::PlaneRef;
+        use tanit_doc::PlaneRef;
 
         let mut s = Session::default();
         s.execute("canvas.insert", &json!({"path": png(40, 20), "plane": "XZ", "width": 40})).unwrap();
         // A canvas saved before the fix stores the original XZ plane, with its top along -Z.
         s.doc_mut().canvases[0].plane = PlaneRef::Origin { name: "XZ".into() };
-        let reopened = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+        let reopened = tanit_io::read_design(&tanit_io::write_design_container(&s.doc).unwrap()).unwrap();
         let mut s = Session::new(reopened);
         s.execute(
             "canvas.insert",
@@ -868,7 +864,7 @@ mod tests {
         check(&s, 10.0);
         s.execute("edit.redo", &json!({})).unwrap();
         check(&s, 14.0);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()), 14.0);
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()), 14.0);
         s.execute("timeline.suppress", &json!({"feature": "Block", "suppressed": true})).unwrap();
         let (vals, _) = s.doc.param_values();
         let state = s.model.state();
@@ -890,7 +886,7 @@ mod tests {
         let corners = |s: &Session, after: &str| -> Vec<[Vec3; 4]> {
             let (vals, _) = s.doc.param_values();
             let state = s.model.state();
-            let of = |canvas: &solidcraft_doc::canvas::Canvas| {
+            let of = |canvas: &tanit_doc::canvas::Canvas| {
                 let plane = s.doc.canvas_plane(&vals, canvas, &state).unwrap_or_else(|e| panic!("after {after}: {}: {e}", canvas.name));
                 canvas.world_corners(&plane)
             };
@@ -926,7 +922,7 @@ mod tests {
                 }
             };
             check(&s);
-            check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+            check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         }
     }
 
@@ -956,7 +952,7 @@ mod tests {
 
     #[test]
     fn deleting_a_component_takes_its_images_and_decals() {
-        let mut s = Session::new(solidcraft_doc::Document::default());
+        let mut s = Session::new(tanit_doc::Document::default());
         s.execute("canvas.insert", &json!({"path": png(40, 20), "name": "Plan"})).unwrap();
         s.execute("solid.box", &json!({"width": 40, "length": 30, "height": 10})).unwrap();
         s.execute("component.from_bodies", &json!({"bodies": ["Body1"]})).unwrap();
@@ -1009,7 +1005,7 @@ mod tests {
                 let plane = s.doc.canvas_plane(&vals, canvas, &state).unwrap_or_else(|e| panic!("{}: {e}", canvas.name));
                 let expected = if canvas.name == "Offset" { height + 2.0 } else { height };
                 assert!((plane.origin.z - expected).abs() < 1e-9, "{}: {:?}", canvas.name, plane.origin);
-                let anchor = solidcraft_doc::face_anchor::plane_face_anchor(&canvas.plane).unwrap();
+                let anchor = tanit_doc::face_anchor::plane_face_anchor(&canvas.plane).unwrap();
                 assert_eq!(anchor.target.body, body, "{}", canvas.name);
             }
         };
@@ -1020,7 +1016,7 @@ mod tests {
         check(&s, "Plate", 10.0);
         s.execute("edit.redo", &json!({})).unwrap();
         check(&s, "Board", 10.0);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()), "Board", 10.0);
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()), "Board", 10.0);
         s.execute("parameters.change", &json!({"name": "height", "expression": "14 mm"})).unwrap();
         check(&s, "Board", 14.0);
     }
@@ -1051,9 +1047,8 @@ mod tests {
         check(&s);
         s.execute("body.rename", &json!({"body": "Plate", "name": "Board"})).unwrap();
         check(&s);
-        let on = |body: &str| {
-            s.doc.canvases.iter().filter(|c| solidcraft_doc::face_anchor::plane_face_anchor(&c.plane).unwrap().target.body == body).count()
-        };
+        let on =
+            |body: &str| s.doc.canvases.iter().filter(|c| tanit_doc::face_anchor::plane_face_anchor(&c.plane).unwrap().target.body == body).count();
         assert_eq!((on("Board"), on("Plate")), (1, 1), "only the canvas on the renamed body itself changes");
         s.execute("edit.undo", &json!({})).unwrap();
         check(&s);
@@ -1101,7 +1096,7 @@ mod tests {
     #[test]
     fn canvases_on_model_planes_follow_rebuilds_and_reopen() {
         use cad_values::Vec3;
-        use solidcraft_geom::PlaneGeom as _;
+        use tanit_geom::PlaneGeom as _;
 
         let mut s = Session::default();
         for (command, params) in [
@@ -1167,7 +1162,7 @@ mod tests {
         check(&s, 5.0);
         s.execute("parameters.change", &json!({"name": "station", "expression": "0.75"})).unwrap();
         check(&s, 15.0);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()), 15.0);
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()), 15.0);
     }
 
     #[test]
@@ -1176,7 +1171,7 @@ mod tests {
         let params = json!({"path": png(10, 10)});
         let first = s.execute("canvas.insert", &params).unwrap()["canvas"].as_u64().unwrap();
         s.execute("canvas.delete", &json!({"canvas": first})).unwrap();
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
         *s.doc_mut() = doc;
         let second = s.execute("canvas.insert", &params).unwrap()["canvas"].as_u64().unwrap();
         assert!(second > first, "deleted canvas {first} was reused as {second}");
@@ -1211,7 +1206,7 @@ mod tests {
         s.execute("canvas.edit", &json!({"canvas": id, "opacity": 0.9, "visible": false, "name": "Blueprint"})).unwrap();
         assert!(s.doc.canvases[0].locked && !s.doc.canvases[0].visible && s.doc.canvases[0].name == "Blueprint");
         // Saved locked; a design without the field opens unlocked.
-        let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let back = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
         assert!(back.canvases[0].locked && !back.canvases[1].locked);
         assert!(serde_json::to_value(&s.doc.canvases[1]).unwrap().get("locked").is_none(), "an unlocked canvas saves as before");
         // Delete of both deletes the unlocked one and names the locked one.
@@ -1243,7 +1238,7 @@ mod tests {
         assert!((s.doc.canvases[0].center.y - c.center.y * 2.5).abs() < 1e-9);
         s.execute("canvas.edit", &json!({"canvas": "Canvas1", "opacity": 0.8, "angle": 90})).unwrap();
         // Undo-able and saved with the design.
-        let back = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+        let back = tanit_io::read_design(&tanit_io::write_design_container(&s.doc).unwrap()).unwrap();
         assert_eq!(back.canvases, s.doc.canvases);
         s.execute("canvas.delete", &json!({"canvas": id})).unwrap();
         assert!(s.doc.canvases.is_empty());
@@ -1374,7 +1369,7 @@ mod tests {
         let before = s.doc.canvases[0].clone();
         assert_eq!(before.height, Some(80.0));
         let ratio_before = before.height() / before.width;
-        let on_image = |c: &solidcraft_doc::canvas::Canvas, u: f64, v: f64| {
+        let on_image = |c: &tanit_doc::canvas::Canvas, u: f64, v: f64| {
             let [bl, br, _, tl] = c.corners();
             bl + (br - bl) * u + (tl - bl) * v
         };
@@ -1488,19 +1483,19 @@ mod tests {
 
     /// Where a point of the plane is on the image, as fractions (s, t) of its bottom and left
     /// edges, and back: straightening must keep every image point's place relative to the others.
-    fn on_image(c: &solidcraft_doc::canvas::Canvas, p: Vec2) -> (f64, f64) {
+    fn on_image(c: &tanit_doc::canvas::Canvas, p: Vec2) -> (f64, f64) {
         let [bl, br, _, tl] = c.corners();
         let (u, v, w) = (br - bl, tl - bl, p - bl);
         (w.dot(u) / u.dot(u), w.dot(v) / v.dot(v))
     }
 
-    fn at_image(c: &solidcraft_doc::canvas::Canvas, (s, t): (f64, f64)) -> Vec2 {
+    fn at_image(c: &tanit_doc::canvas::Canvas, (s, t): (f64, f64)) -> Vec2 {
         let [bl, br, _, tl] = c.corners();
         bl + (br - bl) * s + (tl - bl) * t
     }
 
     use cad_values::Vec2;
-    use solidcraft_geom::Vec2Geom as _;
+    use tanit_geom::Vec2Geom as _;
 
     /// A line drawn on the image ends up at the asked direction, turned about its first point,
     /// the shorter way, with the image's size kept (#11989).
@@ -1607,7 +1602,7 @@ mod tests {
     #[test]
     fn an_anchored_canvas_follows_its_sketch_points_and_their_parameters() {
         use cad_values::{Vec2, Vec3};
-        use solidcraft_geom::prelude::*;
+        use tanit_geom::prelude::*;
         let mut s = Session::default();
         s.execute("parameters.add", &json!({"name": "w", "expression": "40 mm"})).unwrap();
         let sketch = s.execute("sketch.create", &json!({"plane": "XY"})).unwrap()["sketch"].as_u64().unwrap();
@@ -1661,7 +1656,7 @@ mod tests {
     /// to it, so the image stays where it was, turned and mirrored or not.
     #[test]
     fn frame_sketch_anchors_an_image_where_it_lies() {
-        use solidcraft_geom::prelude::*;
+        use tanit_geom::prelude::*;
         for flip in [false, true] {
             let mut s = Session::default();
             s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 10, "corner": [0, 0, 0]})).unwrap();
@@ -1688,7 +1683,7 @@ mod tests {
     #[test]
     fn an_image_framed_in_the_open_sketch_follows_its_constraints_and_dimensions() {
         use cad_values::Vec3;
-        use solidcraft_geom::prelude::*;
+        use tanit_geom::prelude::*;
         let mut s = Session::default();
         let sketch = s.execute("sketch.create", &json!({"plane": "XY"})).unwrap()["sketch"].as_u64().unwrap();
         s.execute("sketch.line", &json!({"points": [[-50, -50], [-40, -45]]})).unwrap();
@@ -1711,7 +1706,7 @@ mod tests {
         let bottom = sk
             .curves
             .iter()
-            .find(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Line { a, b } if (a, b) == ends || (b, a) == ends))
+            .find(|c| matches!(c.kind, tanit_sketch::CurveKind::Line { a, b } if (a, b) == ends || (b, a) == ends))
             .map(|c| c.id.clone())
             .unwrap();
         s.execute("sketch.dimension", &json!({"entities": [bottom], "value": 30})).unwrap();
@@ -1757,7 +1752,7 @@ mod tests {
     #[test]
     fn an_image_framed_inside_an_outline_fills_it() {
         use cad_values::Vec3;
-        use solidcraft_geom::prelude::*;
+        use tanit_geom::prelude::*;
         let mut s = Session::default();
         let sketch = s.execute("sketch.create", &json!({"plane": "XY"})).unwrap()["sketch"].as_u64().unwrap();
         s.execute("sketch.rectangle.two_point", &json!({"p0": [0, 0], "p1": [50, 50]})).unwrap();
@@ -1911,7 +1906,7 @@ mod tests {
             if let Some(value) = &older {
                 canvas.insert("orientation".into(), value.clone());
             }
-            let mut opened = solidcraft_doc::Document::from_json(&design.to_string()).unwrap();
+            let mut opened = tanit_doc::Document::from_json(&design.to_string()).unwrap();
             opened.canvases[0].data = bytes.clone();
             let c = &opened.canvases[0];
             assert_eq!(c.pixels, [32, 16], "{why}");

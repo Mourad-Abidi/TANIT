@@ -29,7 +29,7 @@ impl Form {
             if !Part::valid_name(&name) {
                 return Err(error("invalid imported Form object name"));
             }
-            if levels > solidcraft_feature_forms::MAX_LEVELS {
+            if levels > tanit_feature_forms::MAX_LEVELS {
                 return Err(error("invalid imported Form subdivision level"));
             }
             let id = form.next_part;

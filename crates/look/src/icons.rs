@@ -1,5 +1,5 @@
 //! The app's centralized icon registry: the supplied TANIT SVG library is its default artwork,
-//! drawn by the kit's renderer (`solidcraft_ui_kit::icons`). Original SolidCraft masters remain
+//! drawn by the kit's renderer (`tanit_ui_kit::icons`). Original SolidCraft masters remain
 //! available only for semantic icons with no appropriate TANIT match, as documented in
 //! `icons/tanit/mapping.toml`.
 //!
@@ -13,7 +13,7 @@
 //! A host that draws these icons plus a few masters of its own installs
 //! `IconSet::extended(DATA, extension)` instead of [`SET`]: the same tables, never a copy.
 
-use solidcraft_ui_kit::icons::{self, IconData, IconSet};
+use tanit_ui_kit::icons::{self, IconData, IconSet};
 
 // The compiled tables: retained palette-role masters, the complete TANIT SVG library, and the
 // semantic mappings that make TANIT artwork authoritative for matched identifiers.
@@ -51,7 +51,7 @@ pub fn install() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_ui_kit::icons::{Doc, Look, PLACEHOLDER, Resolved, render, render_raw, render_tinted};
+    use tanit_ui_kit::icons::{Doc, Look, PLACEHOLDER, Resolved, render, render_raw, render_tinted};
     use tiny_skia as sk;
 
     // SolidCraft's set whether or not it is installed.
@@ -67,7 +67,7 @@ mod tests {
         SET.accent_index(name)
     }
 
-    fn primary(name: &str, dark: bool, vision: solidcraft_theme::ColorVision) -> egui::Color32 {
+    fn primary(name: &str, dark: bool, vision: tanit_theme::ColorVision) -> egui::Color32 {
         SET.primary(name, dark, vision)
     }
 
@@ -117,10 +117,10 @@ mod tests {
 
     #[test]
     fn every_tanit_svg_parses_and_renders_in_light_and_dark_themes() {
-        use solidcraft_theme::ColorVision;
+        use tanit_theme::ColorVision;
         for (id, source) in TANIT_MASTERS {
             for dark in [false, true] {
-                let tokens = solidcraft_theme::Tokens::themed(dark, ColorVision::Off);
+                let tokens = tanit_theme::Tokens::themed(dark, ColorVision::Off);
                 let look = Look::themed(dark, None, ColorVision::Off);
                 let image = render_raw(source, look, tokens.icon, 24).unwrap_or_else(|error| panic!("{id}: {error}"));
                 assert_eq!((image.width(), image.height()), (24, 24), "{id}: output size");
@@ -134,7 +134,7 @@ mod tests {
         let doc = SET.parse("<svg><path d='M0 0L64 0L64 64L0 64Z' fill='#8e9faf'/><circle cx='20' cy='20' r='10' fill='#ffffff'/><circle cx='20' cy='20' r='3' fill='#236ead'/><path d='M8 44L56 44' stroke='#ffffff' stroke-width='6'/><circle cx='44' cy='20' r='6' fill='#ffffff' opacity='0.5'/></svg>").unwrap();
         for dark in [false, true] {
             for accent in std::iter::once(None).chain((0..ACCENT_NAMES.len()).map(Some)) {
-                let look = Look { dark, accent, vision: solidcraft_theme::ColorVision::Off, palette: None };
+                let look = Look { dark, accent, vision: tanit_theme::ColorVision::Off, palette: None };
                 let pm = render(&doc, look, 64).unwrap();
                 assert_eq!(pm.pixel(26, 20).unwrap().alpha(), 0, "fill must reveal the real background");
                 assert_eq!(pm.pixel(20, 44).unwrap().alpha(), 0, "stroke must reveal the real background");
@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn knockout_respects_its_clip_and_combines_explicit_masks_with_clips() {
         let doc = SET.parse("<svg><defs><clipPath id='left'><path d='M0 0L32 0L32 64L0 64Z'/></clipPath><mask id='all'><path d='M0 0L64 0L64 64L0 64Z' fill='white'/></mask></defs><path d='M0 0L64 0L64 64L0 64Z' fill='#8e9faf'/><g clip-path='url(#left)'><circle cx='32' cy='32' r='16' fill='#ffffff' mask='url(#all)'/></g></svg>").unwrap();
-        let pm = render(&doc, Look { dark: false, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None }, 64).unwrap();
+        let pm = render(&doc, Look { dark: false, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, 64).unwrap();
         assert_eq!(pm.pixel(24, 32).unwrap().alpha(), 0);
         assert_eq!(pm.pixel(40, 32).unwrap().alpha(), 255, "cutout must not escape its parent clip");
     }
@@ -156,7 +156,7 @@ mod tests {
     #[test]
     fn accepted_badges_and_environment_sun_have_transparent_holes() {
         for dark in [false, true] {
-            let look = Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None };
+            let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
             assert_eq!(role_colour("gap", look), egui::Color32::TRANSPARENT);
             for (id, x, y) in [("contact_new", 48, 48), ("environment_map", 45, 19), ("line_mid", 35, 28)] {
                 let pm = render(doc_for(id, 64).unwrap(), look, 64).unwrap();
@@ -169,7 +169,7 @@ mod tests {
     fn native_clip_paths_and_plus_mask_keep_the_artwork_inside_its_shape() {
         for dark in [false, true] {
             for px in [16, 24, 64] {
-                let look = Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None };
+                let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
                 for id in ["environment_map", "curvature_map", "iso_analysis", "zebra"] {
                     let doc = doc_for(id, px).unwrap();
                     let pm = render(doc, look, px).unwrap();
@@ -177,8 +177,8 @@ mod tests {
                     assert!(pm.pixel(px / 2, px / 2).unwrap().alpha() > 0, "{id} lost its clipped contents");
                 }
             }
-            let pm = render(doc_for("new", 64).unwrap(), Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None }, 64)
-                .unwrap();
+            let pm =
+                render(doc_for("new", 64).unwrap(), Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, 64).unwrap();
             assert_eq!(pm.pixel(45, 45).unwrap().alpha(), 0, "the plus is genuinely punched out in the native renderer");
         }
     }
@@ -187,7 +187,7 @@ mod tests {
     /// `active-3` values, including the colour vision variants.
     #[test]
     fn tokens_share_the_artworks_primary_strokes() {
-        use solidcraft_theme::icon_strokes as tokens;
+        use tanit_theme::icon_strokes as tokens;
         let role = ROLE_NAMES.iter().position(|r| *r == "active-3").unwrap();
         let primary = |accent: &str| {
             let items = ACCENTS[accent_index(accent).unwrap()];
@@ -214,8 +214,8 @@ mod tests {
     #[test]
     fn semantic_ui_tokens_and_icon_strokes_share_the_palette_including_accessibility() {
         for dark in [false, true] {
-            for vision in solidcraft_theme::ColorVision::ALL {
-                let tokens = solidcraft_theme::Tokens::themed(dark, vision);
+            for vision in tanit_theme::ColorVision::ALL {
+                let tokens = tanit_theme::Tokens::themed(dark, vision);
                 assert_eq!(primary("line", dark, vision), tokens.sketch_accent);
                 assert_eq!(primary("c_parallel", dark, vision), tokens.glyph_text);
                 assert_eq!(primary("centerline", dark, vision), tokens.construction_geom);
@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn semantic_ramps_preserve_silhouettes_and_passive_faces_in_all_themes() {
-        use solidcraft_theme::ColorVision;
+        use tanit_theme::ColorVision;
         for id in ["line", "c_parallel", "construction", "centerline", "sketch_rect_pattern", "surface_extrude", "mesh_export"] {
             let resolved = resolve(id);
             for dark in [false, true] {
@@ -280,7 +280,7 @@ mod tests {
             let accent = if stem == "weld_state_lost_reference" { accent_index("constraint") } else { None };
             assert_eq!(resolved.accent, accent, "{stem}: semantic accent");
             for dark in [false, true] {
-                let look = Look { dark, accent: resolved.accent, vision: solidcraft_theme::ColorVision::Off, palette: None };
+                let look = Look { dark, accent: resolved.accent, vision: tanit_theme::ColorVision::Off, palette: None };
                 for px in [16, 24, 64] {
                     let doc = doc_for(resolved.master, px).unwrap_or_else(|| panic!("{stem}: missing document"));
                     let pm = render(doc, look, px).unwrap_or_else(|| panic!("{stem}: render failed"));
@@ -295,7 +295,7 @@ mod tests {
         let source = MASTERS.iter().find(|(id, fam, _)| *id == "folder" && *fam == "model").unwrap().2;
         let expected = SET.parse(source).unwrap();
         for dark in [false, true] {
-            let look = Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None };
+            let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
             let actual = render(doc_for("folder", 64).unwrap(), look, 64).unwrap();
             let reviewed = render(&expected, look, 64).unwrap();
             assert_eq!(actual.data(), reviewed.data());
@@ -316,11 +316,11 @@ mod tests {
     #[test]
     fn window_icons_are_distinct_and_fit_their_slots_in_both_themes() {
         for dark in [false, true] {
-            let look = Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None };
+            let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
             for px in [11, 12, 14, 16, 24] {
                 let artwork_size = if px <= 12 { 12 } else { 25 };
                 let draw = |current| {
-                    let name = solidcraft_ui_kit::icons::window_icon(current);
+                    let name = tanit_ui_kit::icons::window_icon(current);
                     assert!(!resolve(name).placeholder);
                     let icon = render(doc_for(name, artwork_size).unwrap(), look, px).unwrap();
                     assert!(coverage(&icon) > 8);
@@ -340,7 +340,7 @@ mod tests {
             for dark in [false, true] {
                 for px in [16, 20, 26, 64] {
                     let Some(doc) = doc_for(id, px) else { panic!("{id}") };
-                    let pm = render(doc, Look { dark, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None }, px)
+                    let pm = render(doc, Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, px)
                         .unwrap_or_else(|| panic!("{id} at {px}"));
                     assert!(coverage(&pm) > 8, "{id} at {px}px (dark {dark}) is blank");
                 }
@@ -355,17 +355,17 @@ mod tests {
     #[test]
     fn dark_theme_and_accents_change_colour_not_shape() {
         let doc = doc_for("extrude", 64).unwrap_or_else(|| panic!("extrude"));
-        let light = render(doc, Look { dark: false, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None }, 64)
+        let light = render(doc, Look { dark: false, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, 64)
             .unwrap_or_else(|| panic!("render"));
-        let dark = render(doc, Look { dark: true, accent: None, vision: solidcraft_theme::ColorVision::Off, palette: None }, 64)
+        let dark = render(doc, Look { dark: true, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, 64)
             .unwrap_or_else(|| panic!("render"));
         assert_ne!(rgba(&light), rgba(&dark));
         let r = resolve("surface_extrude");
         assert!(r.master == "extrude" || r.master.ends_with("extrude.svg"));
         let accent = r.accent.or_else(|| accent_index("surface"));
         assert!(accent.is_some());
-        let surface = render(doc, Look { dark: false, accent, vision: solidcraft_theme::ColorVision::Off, palette: None }, 64)
-            .unwrap_or_else(|| panic!("render"));
+        let surface =
+            render(doc, Look { dark: false, accent, vision: tanit_theme::ColorVision::Off, palette: None }, 64).unwrap_or_else(|| panic!("render"));
         assert_ne!(rgba(&light), rgba(&surface));
         // Same silhouette: the alpha channel is identical.
         let alpha = |pm: &sk::Pixmap| pm.pixels().iter().map(|p| p.alpha()).collect::<Vec<_>>();
@@ -388,7 +388,7 @@ mod tests {
     #[test]
     fn danger_tint_preserves_faces_outlines_and_transparent_details() {
         for dark in [false, true] {
-            for vision in solidcraft_theme::ColorVision::ALL {
+            for vision in tanit_theme::ColorVision::ALL {
                 let look = Look { dark, accent: accent_index("constraint"), vision, palette: None };
                 for id in ["delete", "new", "extrude"] {
                     for px in [16, 20, 64] {

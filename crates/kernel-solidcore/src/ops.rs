@@ -5,13 +5,13 @@ use crate::placement::Rigid;
 use cad_geom::det::DetMath;
 use solidcore_record::Vec3;
 use solidcore_record::brep::part;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::history::{BodyHistory, History};
 use crate::{KernelError, Result, guard};
 
-pub use solidcraft_kernel_api::BoolOp;
+pub use tanit_kernel_api::BoolOp;
 
 /// Boolean of two bodies in SMLib. The result may be empty (`Ok(None)`) for a cut that removes
 /// everything or an intersection of disjoint bodies. A result SMLib's check refuses is an error.
@@ -94,7 +94,7 @@ pub fn mirror_symmetric(parts: &[&Body], origin: Vec3, normal: Vec3) -> Result<b
             form.0.copy().map_err(failed)
         })
         .collect::<Result<Vec<_>>>()?;
-    solidcraft_smlib::start();
+    tanit_smlib::start();
     solidcore_ops::symmetry::mirror_symmetric(copies, [origin.x, origin.y, origin.z], [normal.x, normal.y, normal.z]).map_err(failed)
 }
 
@@ -213,7 +213,7 @@ pub fn union_apart_with(bodies: &[Body], join: impl FnOnce(&[Body]) -> Result<Op
         // Every vertex and analytic edge point lies in its body's exact box, so where two bodies'
         // inner boxes, grown alike, meet, their exact boxes meet too: the answer is `None` without
         // measuring any exact box, which on a rounded spline body can take tens of seconds.
-        let inner_boxes: Vec<solidcraft_geom::Aabb3> = bodies.iter().filter_map(grown_inner_box).collect();
+        let inner_boxes: Vec<tanit_geom::Aabb3> = bodies.iter().filter_map(grown_inner_box).collect();
         if any_two_meet(&inner_boxes) {
             return Ok(None);
         }
@@ -237,7 +237,7 @@ pub fn union_apart_with(bodies: &[Body], join: impl FnOnce(&[Body]) -> Result<Op
             to_upgrade.sort_unstable();
             to_upgrade.dedup();
             if to_upgrade.len() > 1 {
-                let upgraded: Vec<solidcraft_geom::Aabb3> = crate::par::map_on_threads(&to_upgrade, 16, |&idx| {
+                let upgraded: Vec<tanit_geom::Aabb3> = crate::par::map_on_threads(&to_upgrade, 16, |&idx| {
                     let b = &bodies[idx];
                     b.exact_bounds().map(|bb| bb.inflated(2.0 * b.tolerance()))
                 })
@@ -265,7 +265,7 @@ pub fn union_apart_with(bodies: &[Body], join: impl FnOnce(&[Body]) -> Result<Op
 /// [`union_apart`] compares them; the first error in body order. Copies of one template share
 /// one bounds cell, so they go on threads only when more than one cell is still to measure, in
 /// the order of [`cold_cells_first`].
-pub(crate) fn grown_bounds(bodies: &[Body]) -> Result<Vec<(solidcraft_geom::Aabb3, bool)>> {
+pub(crate) fn grown_bounds(bodies: &[Body]) -> Result<Vec<(tanit_geom::Aabb3, bool)>> {
     let grown = |b: &Body| b.conservative_bounds().map(|(bb, exact)| (bb.inflated(2.0 * b.tolerance()), exact));
     let (order, cells) = cold_cells_first(bodies);
     if cells < 2 {
@@ -302,7 +302,7 @@ pub(crate) fn cold_cells_first(bodies: &[Body]) -> (Vec<usize>, usize) {
 /// still have a full 3D inner box. Strictly inside the body's exact box, and reads pending lazy
 /// rigid moves directly from their source record without materializing the moved record. `None`
 /// for a body another kernel holds (no record is read for it).
-pub(crate) fn inner_box(x: &Body) -> Option<solidcraft_geom::Aabb3> {
+pub(crate) fn inner_box(x: &Body) -> Option<tanit_geom::Aabb3> {
     use solidcore_record::brep::Curve;
     // Another kernel's body gives no record to read for it: its box alone says where it is.
     if x.held_body().is_some() && x.own().is_none() {
@@ -325,7 +325,7 @@ pub(crate) fn inner_box(x: &Body) -> Option<solidcraft_geom::Aabb3> {
             None => d,
         })
     };
-    let mut b = solidcraft_geom::Aabb3::EMPTY;
+    let mut b = tanit_geom::Aabb3::EMPTY;
     for v in &rec.vertices {
         let p = map_point(v.point);
         if p.is_finite() {
@@ -365,7 +365,7 @@ pub(crate) fn inner_box(x: &Body) -> Option<solidcraft_geom::Aabb3> {
 
 /// Add the exact world-space X/Y/Z extremum points of a full circle or ellipse
 /// `p(θ) = o + u cos θ + v sin θ` to `b`. Every added point lies on the curve itself.
-fn add_full_conic_extrema(b: &mut solidcraft_geom::Aabb3, o: Vec3, u: Vec3, v: Vec3) {
+fn add_full_conic_extrema(b: &mut tanit_geom::Aabb3, o: Vec3, u: Vec3, v: Vec3) {
     for (a, c) in [(u.x, v.x), (u.y, v.y), (u.z, v.z)] {
         let m = a.abs().max(c.abs());
         let len = if m == 0.0 || !m.is_finite() {
@@ -391,12 +391,12 @@ fn add_full_conic_extrema(b: &mut solidcraft_geom::Aabb3, o: Vec3, u: Vec3, v: V
 /// [`inner_box`] grown by twice the body's record tolerance (as its exact box is in [`apart`] and
 /// [`union_apart`]). It lies inside the grown exact box, so where two of them meet, the exact boxes
 /// meet too.
-fn grown_inner_box(x: &Body) -> Option<solidcraft_geom::Aabb3> {
+fn grown_inner_box(x: &Body) -> Option<tanit_geom::Aabb3> {
     inner_box(x).map(|b| b.inflated(2.0 * x.tolerance()))
 }
 
 /// Whether any two of `boxes` meet, swept along x: only boxes whose x ranges overlap are compared.
-fn any_two_meet(boxes: &[solidcraft_geom::Aabb3]) -> bool {
+fn any_two_meet(boxes: &[tanit_geom::Aabb3]) -> bool {
     let mut order: Vec<usize> = (0..boxes.len()).collect();
     order.sort_by(|&i, &j| boxes.get(i).map(|b| b.min.x).unwrap_or(0.0).total_cmp(&boxes.get(j).map(|b| b.min.x).unwrap_or(0.0)));
     for (k, &i) in order.iter().enumerate() {
@@ -417,7 +417,7 @@ fn any_two_meet(boxes: &[solidcraft_geom::Aabb3]) -> bool {
 /// Sweep `entries` (`(grown_box, is_exact)`) along x. Returns `true` immediately when two exact
 /// boxes meet; otherwise records every meeting pair involving at least one conservative box in
 /// `non_exact_pairs` and returns `false`.
-fn any_two_meet_pairs(entries: &[(solidcraft_geom::Aabb3, bool)], non_exact_pairs: &mut Vec<(usize, usize)>) -> bool {
+fn any_two_meet_pairs(entries: &[(tanit_geom::Aabb3, bool)], non_exact_pairs: &mut Vec<(usize, usize)>) -> bool {
     let mut order: Vec<usize> = (0..entries.len()).collect();
     order.sort_by(|&i, &j| entries.get(i).map(|e| e.0.min.x).unwrap_or(0.0).total_cmp(&entries.get(j).map(|e| e.0.min.x).unwrap_or(0.0)));
     for (k, &i) in order.iter().enumerate() {
@@ -442,7 +442,7 @@ fn any_two_meet_pairs(entries: &[(solidcraft_geom::Aabb3, bool)], non_exact_pair
 /// by its record tolerance) meet, swept along x. Pieces whose exact bounds are unavailable or
 /// non-finite are conservatively paired with every other piece.
 pub fn overlapping_piece_pairs(pieces: &[Body]) -> Vec<[usize; 2]> {
-    let mut boxed: Vec<(usize, solidcraft_geom::Aabb3)> = Vec::with_capacity(pieces.len());
+    let mut boxed: Vec<(usize, tanit_geom::Aabb3)> = Vec::with_capacity(pieces.len());
     let mut unboxed: Vec<usize> = Vec::new();
     for (i, p) in pieces.iter().enumerate() {
         match p.exact_bounds() {
@@ -522,7 +522,7 @@ fn joined(bodies: &[Body]) -> Result<(Body, part::Part)> {
 /// planes, a circle becomes an ellipse); any other matrix or body goes through SMLib's transform.
 /// Either way the result's faces and edges are the body's, in its history.
 pub fn transform_matrix(body: &Body, m: [[f64; 4]; 4]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "transform_matrix");
+    let _span = tanit_profile::span("kernel", "transform_matrix");
     if m.iter().flatten().any(|x| !x.is_finite()) {
         return Err(KernelError::Invalid("non-finite transform".into()));
     }
@@ -606,7 +606,7 @@ fn moved_from(history: Option<&History>, f: usize) -> Option<usize> {
 
 /// `body` moved by a matrix that is not a rigid motion, in SMLib, its history from SMLib's tags.
 fn transformed(body: &Body, m: &[[f64; 4]; 4]) -> Result<Body> {
-    let failed = |what: &str, e: solidcraft_smlib::Error| crate::smlib_error(format!("SMLib transform: {what}"), e);
+    let failed = |what: &str, e: tanit_smlib::Error| crate::smlib_error(format!("SMLib transform: {what}"), e);
     let (handle, order) = crate::native::smlib_operand_ordered(body)?;
     let moved = handle.tagged(0).map_err(|e| failed("tag", e))?.transformed(m).map_err(|e| failed("operation", e))?;
     let (result, result_order) = crate::native::body_from_smlib_ordered(&moved)?;
@@ -649,7 +649,7 @@ pub fn transform(body: &Body, translate: Vec3, origin: Vec3, axis: Vec3, angle: 
 /// Split a body with a plane: the parts on the positive and the negative side of the plane
 /// (only the non-empty ones).
 pub fn split_by_plane(body: &Body, plane: &solidcore_record::Plane) -> Result<Vec<Body>> {
-    let _span = solidcraft_profile::span("kernel", "split_by_plane");
+    let _span = tanit_profile::span("kernel", "split_by_plane");
     let mut out = Vec::new();
     for positive in [true, false] {
         out.extend(half_space(body, plane, positive)?.0);
@@ -673,7 +673,7 @@ pub fn half_space_with(
     positive: bool,
     intersect: impl FnOnce(&Body, &Body) -> Result<Option<Body>>,
 ) -> Result<(Option<Body>, Body)> {
-    let _span = solidcraft_profile::span("kernel", "half_space");
+    let _span = tanit_profile::span("kernel", "half_space");
     half_space_cut(body, plane, positive, half_box(body, plane, positive)?, intersect)
 }
 
@@ -694,7 +694,7 @@ pub fn half_space_body_sized_with(
     positive: bool,
     intersect: impl FnOnce(&Body, &Body) -> Result<Option<Body>>,
 ) -> Result<(Option<Body>, Body)> {
-    let _span = solidcraft_profile::span("kernel", "half_space_body_sized");
+    let _span = tanit_profile::span("kernel", "half_space_body_sized");
     half_space_cut(body, plane, positive, body_sized_half_box(body, plane, positive)?, intersect)
 }
 
@@ -755,7 +755,7 @@ pub fn behind_planes_with(
     planes: &[solidcore_record::Plane],
     intersect: impl FnOnce(&Body, &Body) -> Result<Option<Body>>,
 ) -> Result<(Option<Body>, Option<Body>)> {
-    let _span = solidcraft_profile::span("kernel", "behind_planes");
+    let _span = tanit_profile::span("kernel", "behind_planes");
     let mut region: Option<Body> = None;
     for plane in planes {
         match wholly_on_one_side(body, plane, false)? {

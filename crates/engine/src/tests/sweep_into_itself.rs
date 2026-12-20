@@ -1,5 +1,5 @@
 use super::*;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 /// The design of `sweep-leaning-into-itself-0.67.1.sc` (#33632): a disc of radius 1 on a plane
 /// leaning 60° from square to the path, swept along a path in XY that comes back past its start

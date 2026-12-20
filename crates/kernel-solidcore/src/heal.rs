@@ -6,7 +6,7 @@
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_record::Vec3;
 use solidcore_record::brep::Brep;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::Result;
 use crate::body::Body;
@@ -70,7 +70,7 @@ pub(crate) fn curve_points(curve: &solidcore_record::brep::Curve, interval: [f64
 /// Identity (`order.edges` and `order.pieces` empty) returns the record indices directly;
 /// otherwise every SMLib edge whose mapped canonical edge or split piece is kept is returned,
 /// sorted and deduplicated.
-pub(crate) fn smlib_edges_for_record(keep_record: &[usize], record_edge_count: usize, order: &solidcraft_smlib::history::Order) -> Vec<usize> {
+pub(crate) fn smlib_edges_for_record(keep_record: &[usize], record_edge_count: usize, order: &tanit_smlib::history::Order) -> Vec<usize> {
     if order.edges.is_empty() && order.pieces.is_empty() {
         return keep_record.to_vec();
     }
@@ -101,7 +101,7 @@ pub(crate) fn smlib_edges_for_record(keep_record: &[usize], record_edge_count: u
 /// result comes from those of `body` as SMLib's history says (a merged face from every face
 /// merged into it), over `[body]`.
 pub(crate) fn heal(body: &Body, keep: &[Vec<Vec3>]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "heal");
+    let _span = tanit_profile::span("kernel", "heal");
     // SMLib's heal, on solidcore's own form of the body.
     let record = crate::native::shared_brep_record(body)?;
     // Each edge along a split line, by its record edge index.
@@ -124,7 +124,7 @@ pub(crate) fn heal(body: &Body, keep: &[Vec<Vec3>]) -> Result<Body> {
             for &e in &kept_edges {
                 let pts = edge_points(&record, e as u32);
                 let Some(mid) = pts.get(2) else {
-                    return Err(solidcraft_smlib::Error::Argument);
+                    return Err(tanit_smlib::Error::Argument);
                 };
                 kept_pts.push([mid.x, mid.y, mid.z]);
             }
@@ -137,7 +137,7 @@ pub(crate) fn heal(body: &Body, keep: &[Vec<Vec3>]) -> Result<Body> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_smlib::history::{Order, Piece};
+    use tanit_smlib::history::{Order, Piece};
 
     #[test]
     fn smlib_edges_for_record_handles_identity_permuted_and_split_pieces() {
@@ -159,7 +159,7 @@ mod tests {
     }
 
     /// Regression test for #21834: `heal` and `offset_faces` succeed on a body with more than
-    /// `solidcraft_smlib::MAX_POINTS` (4096) edges lying along split lines instead of failing
+    /// `tanit_smlib::MAX_POINTS` (4096) edges lying along split lines instead of failing
     /// with `SMLib healing: operation: invalid argument for SMLib`.
     #[test]
     fn heal_and_offset_face_handle_more_than_max_points_split_edges() {
@@ -194,7 +194,7 @@ mod tests {
             vec![Vec3::new(0.0, w, h), Vec3::new(len, w, h)],
             vec![Vec3::new(500.0, 0.0, 0.0), Vec3::new(500.0, 0.0, h)],
         ];
-        assert!(segs * 4 + 1 > solidcraft_smlib::MAX_POINTS);
+        assert!(segs * 4 + 1 > tanit_smlib::MAX_POINTS);
 
         // Direct heal with 4,101 kept split-line edges succeeds: unkept vertical coplanar seams
         // merge (2054 -> 7 faces), while the kept vertical split at x=500 on y=0 stays apart.

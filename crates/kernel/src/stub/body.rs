@@ -8,40 +8,40 @@
 use std::sync::{Arc, OnceLock};
 
 use cad_geom::det::DetMath;
-use solidcraft_kernel_api::points::{ClassifiedPoint, UnitNormal};
-use solidcraft_kernel_api::record::{Plane, Region2, Vec2, Vec3};
-use solidcraft_kernel_api::topology::{BodyTopology, Numbering, Topology, canonical};
-use solidcraft_kernel_api::{FaceHit, HeldBody, HeldCurve, MembersClosest, OffsetWall, PlanarFaceOn, PlaneDirection, SquareFaceLevel, WallLimits};
+use tanit_kernel_api::points::{ClassifiedPoint, UnitNormal};
+use tanit_kernel_api::record::{Plane, Region2, Vec2, Vec3};
+use tanit_kernel_api::topology::{BodyTopology, Numbering, Topology, canonical};
+use tanit_kernel_api::{FaceHit, HeldBody, HeldCurve, MembersClosest, OffsetWall, PlanarFaceOn, PlaneDirection, SquareFaceLevel, WallLimits};
 
-pub use solidcraft_kernel_api::BoolOp;
-pub use solidcraft_kernel_api::body_values::{
+pub use tanit_kernel_api::BoolOp;
+pub use tanit_kernel_api::body_values::{
     BodyDistance, BoundaryEdge, EdgeCurveKind, EdgeInfo, FaceInfo, FaceLabel, MaterialSides, Members, PhysicalMaterial, PointClass, RayPick,
     UsePcurve,
 };
 /// One body's ray hit, a straight edge, a comb tooth and its limits, a rim circle: kernel-api's
 /// values, as the solidcore build names them.
-pub use solidcraft_kernel_api::body_values::{BodyRayHit, CombTooth, EdgeLine, MAX_COMB_TEETH, MIN_COMB_TEETH, RimCircle};
+pub use tanit_kernel_api::body_values::{BodyRayHit, CombTooth, EdgeLine, MAX_COMB_TEETH, MIN_COMB_TEETH, RimCircle};
 /// Why the kernel refuses a body, and whether a face lies in a plane for a sketch: kernel-api's
 /// values, as the solidcore build names them.
-pub use solidcraft_kernel_api::body_values::{Refusal, SketchPlane};
-pub use solidcraft_kernel_api::face_debug::{BlendKind, CurveKind, FaceDebug, FaceKind, SplineNet};
-pub use solidcraft_kernel_api::face_surface::FaceSurface;
+pub use tanit_kernel_api::body_values::{Refusal, SketchPlane};
+pub use tanit_kernel_api::face_debug::{BlendKind, CurveKind, FaceDebug, FaceKind, SplineNet};
+pub use tanit_kernel_api::face_surface::FaceSurface;
 /// The kind of surface a face lies on: kernel-api's value.
-pub use solidcraft_kernel_api::face_surface::FaceSurfaceKind;
-use solidcraft_kernel_api::history::History;
-pub use solidcraft_kernel_api::look::{COLOUR_NAME_MAX, FacePaint, Paint, colour_name};
+pub use tanit_kernel_api::face_surface::FaceSurfaceKind;
+use tanit_kernel_api::history::History;
+pub use tanit_kernel_api::look::{COLOUR_NAME_MAX, FacePaint, Paint, colour_name};
 /// How [`Body::export_mesh`] meshes and what it reports: kernel-api's values, as the solidcore
 /// build names them.
-pub use solidcraft_kernel_api::mesh_export::{CurvedFaces, FaceModes, MESH_MIN_ANGLE, MeshSpec, PlanStats, PlanarFaces, ShapeLimit, Unshaped};
+pub use tanit_kernel_api::mesh_export::{CurvedFaces, FaceModes, MESH_MIN_ANGLE, MeshSpec, PlanStats, PlanarFaces, ShapeLimit, Unshaped};
 /// A corner's default setback, a short setback's words and the helix's turns: kernel-api's values.
-pub use solidcraft_kernel_api::op_values::{DEFAULT_SETBACK_FACTOR, MAX_HELIX_TURNS, SETBACK_AT_LEAST};
+pub use tanit_kernel_api::op_values::{DEFAULT_SETBACK_FACTOR, MAX_HELIX_TURNS, SETBACK_AT_LEAST};
 /// The iso grid's and the boundary surface's limits: kernel-api's values.
-pub use solidcraft_kernel_api::op_values::{MAX_CHAIN_CURVES, MAX_EDGE_PICKS, MAX_ISO_COUNT, MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
-pub use solidcraft_kernel_api::{DisplayGuide, DisplayGuidePoint, GuidedMesh, Mesh, MeshTolerance};
+pub use tanit_kernel_api::op_values::{MAX_CHAIN_CURVES, MAX_EDGE_PICKS, MAX_ISO_COUNT, MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
+pub use tanit_kernel_api::{DisplayGuide, DisplayGuidePoint, GuidedMesh, Mesh, MeshTolerance};
 
 use super::{NO_KERNEL, unanswered};
 use crate::{KernelError, Result};
-use solidcraft_kernel_api::continuity::{ContinuityReport, ContinuityTolerances, EdgePick};
+use tanit_kernel_api::continuity::{ContinuityReport, ContinuityTolerances, EdgePick};
 
 /// The stub's refusal of `what`: the operation's failure, in the stub's words.
 pub(crate) fn refused<T>(what: &str) -> Result<T> {
@@ -50,11 +50,11 @@ pub(crate) fn refused<T>(what: &str) -> Result<T> {
 
 /// What splits a body (a plane, a face, a sheet, curves swept), over the stub's body: kernel-api's
 /// split tool, as the solidcore build names it over solidcore's.
-pub type SplitTool<'a> = solidcraft_kernel_api::SplitTool<'a, Body>;
+pub type SplitTool<'a> = tanit_kernel_api::SplitTool<'a, Body>;
 
 /// A body another kernel holds. The stub makes none itself. Its faces, edges and vertices are
 /// numbered once, in the record's canonical order, from the topology its kernel gives
-/// ([`solidcraft_kernel_api::topology::canonical`], the solidcore build's walk), so an index means
+/// ([`tanit_kernel_api::topology::canonical`], the solidcore build's walk), so an index means
 /// the same item in both builds.
 #[derive(Clone, Debug)]
 pub struct Body {
@@ -476,7 +476,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it reads no face.
-    pub fn with_trimmed_face<R>(&self, _face: usize, _measure: impl FnOnce(&mut dyn solidcraft_kernel_api::TrimmedFace) -> R) -> Result<Option<R>> {
+    pub fn with_trimmed_face<R>(&self, _face: usize, _measure: impl FnOnce(&mut dyn tanit_kernel_api::TrimmedFace) -> R) -> Result<Option<R>> {
         refused("a face's surface and trims")
     }
 
@@ -508,7 +508,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it meshes no body.
-    pub fn mesh_with_plan(&self, _t: &MeshTolerance, _plan: &solidcraft_kernel_api::TessPlan) -> Result<Mesh> {
+    pub fn mesh_with_plan(&self, _t: &MeshTolerance, _plan: &tanit_kernel_api::TessPlan) -> Result<Mesh> {
         refused("a mesh of the body from its plan")
     }
 
@@ -562,7 +562,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it makes no body of its own.
-    pub fn from_record(_record: solidcraft_kernel_api::record::brep::Brep) -> Result<Body> {
+    pub fn from_record(_record: tanit_kernel_api::record::brep::Brep) -> Result<Body> {
         refused("a body from its record")
     }
 
@@ -570,7 +570,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it numbers no body's record.
-    pub fn try_record(&self) -> Result<&solidcraft_kernel_api::record::brep::Brep> {
+    pub fn try_record(&self) -> Result<&tanit_kernel_api::record::brep::Brep> {
         refused("the body's record")
     }
 
@@ -578,7 +578,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it numbers no body's record.
-    pub fn try_shared_record(&self) -> Result<std::sync::Arc<solidcraft_kernel_api::record::brep::Brep>> {
+    pub fn try_shared_record(&self) -> Result<std::sync::Arc<tanit_kernel_api::record::brep::Brep>> {
         refused("the body's record")
     }
 
@@ -672,7 +672,7 @@ impl Body {
     pub fn classify_points_with_normals(
         &self,
         _points: &[Vec3],
-        _face: Option<solidcraft_kernel_api::points::PointNormalFace>,
+        _face: Option<tanit_kernel_api::points::PointNormalFace>,
     ) -> Result<Vec<ClassifiedPoint>> {
         refused("classifying points with their normals")
     }
@@ -718,7 +718,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it proves no face.
-    pub fn prove(&self, _faces: Option<&[usize]>) -> Result<solidcraft_kernel_api::rigor::Proved> {
+    pub fn prove(&self, _faces: Option<&[usize]>) -> Result<tanit_kernel_api::rigor::Proved> {
         refused("proving the body's faces")
     }
 
@@ -751,7 +751,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build.
-    pub fn region_contacts(&self) -> Result<Vec<solidcraft_kernel_api::record::brep::part::RegionContact>> {
+    pub fn region_contacts(&self) -> Result<Vec<tanit_kernel_api::record::brep::part::RegionContact>> {
         refused("how a body's lumps meet")
     }
 
@@ -837,7 +837,7 @@ impl Body {
     pub fn outline_cuts(
         &self,
         _faces: &[usize],
-        _outline: &solidcraft_kernel_api::record::brep::Curve,
+        _outline: &tanit_kernel_api::record::brep::Curve,
         _interval: [f64; 2],
         _point: Vec3,
         _normal: Vec3,
@@ -1106,7 +1106,7 @@ impl Body {
     /// Where each face came from, for its name. No operation runs in the stub build, so no body
     /// has them.
     #[must_use]
-    pub fn face_sources(&self) -> Option<&[Option<solidcraft_kernel_api::face_sources::FaceSource>]> {
+    pub fn face_sources(&self) -> Option<&[Option<tanit_kernel_api::face_sources::FaceSource>]> {
         None
     }
 
@@ -1156,7 +1156,7 @@ impl Body {
     /// Face `face`'s surface exactly (canonical index), as its kernel gives it; `None` past the
     /// faces, or (counted) where its kernel gives none.
     #[must_use]
-    pub fn face_exact(&self, face: usize) -> Option<solidcraft_kernel_api::FaceExact> {
+    pub fn face_exact(&self, face: usize) -> Option<tanit_kernel_api::FaceExact> {
         let id = self.numbered()?.1.face_id(face)?;
         match self.held.face_exact(id) {
             Some(Ok(exact)) => Some(exact),
@@ -1171,7 +1171,7 @@ impl Body {
     /// Edge `edge`'s curve exactly (canonical index), as its kernel gives it; `None` past the
     /// edges, or (counted) where its kernel gives none.
     #[must_use]
-    pub fn edge_exact(&self, edge: usize) -> Option<solidcraft_kernel_api::EdgeExact> {
+    pub fn edge_exact(&self, edge: usize) -> Option<tanit_kernel_api::EdgeExact> {
         let id = self.numbered()?.1.edge_id(edge)?;
         match self.held.edge_curve(id) {
             Some(Ok(curve)) => curve.exact().or_else(|| unanswered("Body::edge_exact", None)),
@@ -1186,7 +1186,7 @@ impl Body {
     /// Edge `edge` when its curve is one straight line: the stub build reads no line from a
     /// curve, so none (counted).
     #[must_use]
-    pub fn edge_line(&self, _edge: usize) -> Option<solidcraft_kernel_api::body_values::EdgeLine> {
+    pub fn edge_line(&self, _edge: usize) -> Option<tanit_kernel_api::body_values::EdgeLine> {
         unanswered("Body::edge_line", None)
     }
 
@@ -1389,7 +1389,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it reads no topology of its own.
-    pub fn contacts_with(&self, _other: &Body, _reach: f64, _tol: f64) -> Result<Vec<solidcraft_kernel_api::op_values::Contact>> {
+    pub fn contacts_with(&self, _other: &Body, _reach: f64, _tol: f64) -> Result<Vec<tanit_kernel_api::op_values::Contact>> {
         refused("contacts")
     }
 
@@ -1404,7 +1404,7 @@ impl Body {
         _gap: [f64; 2],
         _air: [f64; 3],
         _tol: f64,
-    ) -> Result<Vec<solidcraft_kernel_api::op_values::OpenStretch>> {
+    ) -> Result<Vec<tanit_kernel_api::op_values::OpenStretch>> {
         refused("open stretches")
     }
 
@@ -1421,7 +1421,7 @@ impl Body {
         _origin: [f64; 3],
         _along: [f64; 3],
         _tol: f64,
-    ) -> Result<solidcraft_kernel_api::op_values::SectionNearest> {
+    ) -> Result<tanit_kernel_api::op_values::SectionNearest> {
         refused("nearest points in a section")
     }
 
@@ -1472,9 +1472,8 @@ impl Body {
         _limit: usize,
         _max_coord: f64,
         _nets: &mut usize,
-    ) -> std::result::Result<Option<Vec<solidcraft_kernel_api::record::projection::Projection>>, solidcraft_kernel_api::projection::ProjectionRefused>
-    {
-        Err(solidcraft_kernel_api::projection::ProjectionRefused(format!("projecting an edge: {NO_KERNEL}")))
+    ) -> std::result::Result<Option<Vec<tanit_kernel_api::record::projection::Projection>>, tanit_kernel_api::projection::ProjectionRefused> {
+        Err(tanit_kernel_api::projection::ProjectionRefused(format!("projecting an edge: {NO_KERNEL}")))
     }
 
     /// A weak identity for this body: it matches the same body as [`Body::same`] without
@@ -1488,7 +1487,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it makes no plan.
-    pub fn mesh_of(&self, _plan: &solidcraft_kernel_api::TessPlan) -> Result<Mesh> {
+    pub fn mesh_of(&self, _plan: &tanit_kernel_api::TessPlan) -> Result<Mesh> {
         refused("a mesh of a plan")
     }
 
@@ -1496,7 +1495,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it plans no face.
-    pub fn mesh_plan_shared(&self, _t: &MeshTolerance) -> Result<Arc<solidcraft_kernel_api::TessPlan>> {
+    pub fn mesh_plan_shared(&self, _t: &MeshTolerance) -> Result<Arc<tanit_kernel_api::TessPlan>> {
         refused("a tessellation plan")
     }
 
@@ -1504,7 +1503,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it plans no face.
-    pub fn mesh_plan(&self, _t: &MeshTolerance) -> Result<solidcraft_kernel_api::TessPlan> {
+    pub fn mesh_plan(&self, _t: &MeshTolerance) -> Result<tanit_kernel_api::TessPlan> {
         refused("a tessellation plan")
     }
 
@@ -1512,7 +1511,7 @@ impl Body {
     ///
     /// # Errors
     /// Always, in the stub build: it plans no face.
-    pub fn mesh_plan_and_mesh(&self, _t: &MeshTolerance) -> Result<(Arc<solidcraft_kernel_api::TessPlan>, Mesh)> {
+    pub fn mesh_plan_and_mesh(&self, _t: &MeshTolerance) -> Result<(Arc<tanit_kernel_api::TessPlan>, Mesh)> {
         refused("a tessellation plan")
     }
 
@@ -1520,7 +1519,7 @@ impl Body {
     /// numbered canonically rather than as the holding kernel's plan numbers them, so the viewport
     /// draws the body's mesh, as the solidcore build does for such a body.
     #[must_use]
-    pub fn display_plan(&self, _t: &MeshTolerance) -> Option<Arc<dyn solidcraft_kernel_api::DisplayPlan>> {
+    pub fn display_plan(&self, _t: &MeshTolerance) -> Option<Arc<dyn tanit_kernel_api::DisplayPlan>> {
         None
     }
 
@@ -1621,13 +1620,13 @@ impl DisplayShare {
 /// `plan` moved by the rotation and translation `m`. The stub build makes no plan
 /// ([`Body::mesh_plan_shared`] refuses), so none reaches this; it gives `plan` back unmoved.
 #[must_use]
-pub fn transformed_plan(plan: &solidcraft_kernel_api::TessPlan, _m: &[[f64; 4]; 4]) -> solidcraft_kernel_api::TessPlan {
+pub fn transformed_plan(plan: &tanit_kernel_api::TessPlan, _m: &[[f64; 4]; 4]) -> tanit_kernel_api::TessPlan {
     unanswered("transformed_plan", plan.clone())
 }
 
 impl Body {
     /// The points of face `face`'s surface nearest each of `points`, in order, as the kernel
-    /// holding the body answers ([`solidcraft_kernel_api::HeldBody::face_surface_points`]).
+    /// holding the body answers ([`tanit_kernel_api::HeldBody::face_surface_points`]).
     ///
     /// # Errors
     /// A face past the body's, and where its kernel gives no topology or no answer (an error, or
@@ -1671,14 +1670,14 @@ pub fn faces_closest(_a: &Body, _faces: &[usize], _b: &Body, _to: &[usize]) -> R
 /// ([`body_distance`], [`overlap_witness`]).
 pub struct DistanceShape<'a> {
     body: std::marker::PhantomData<&'a Body>,
-    mesh: &'a solidcraft_kernel_api::Mesh,
+    mesh: &'a tanit_kernel_api::Mesh,
     mesh_transform: Option<[[f64; 4]; 4]>,
     chord: f64,
 }
 
 impl<'a> DistanceShape<'a> {
     /// `mesh` is `body`'s mesh, within `chord` (mm) of its faces.
-    pub fn new(_body: &'a Body, mesh: &'a solidcraft_kernel_api::Mesh, chord: f64) -> DistanceShape<'a> {
+    pub fn new(_body: &'a Body, mesh: &'a tanit_kernel_api::Mesh, chord: f64) -> DistanceShape<'a> {
         let chord = if chord.is_finite() && chord > 0.0 { chord } else { 0.0 };
         DistanceShape { body: std::marker::PhantomData, mesh, mesh_transform: None, chord }
     }
@@ -1688,7 +1687,7 @@ impl<'a> DistanceShape<'a> {
     /// placement, so its box is the placed mesh's, as solidcore's is.
     pub fn with_triangle_set<S>(
         body: &'a Body,
-        mesh: &'a solidcraft_kernel_api::Mesh,
+        mesh: &'a tanit_kernel_api::Mesh,
         mesh_transform: Option<[[f64; 4]; 4]>,
         set: S,
         chord: f64,
@@ -1706,7 +1705,7 @@ impl<'a> DistanceShape<'a> {
     /// The nearest points of the two meshes, if they come within `limit`: unanswered, as the stub
     /// keeps no triangle hierarchy to search.
     #[must_use]
-    pub fn mesh_closest(&self, other: &DistanceShape, limit: f64) -> Option<solidcraft_kernel_api::body_values::MeshClosest> {
+    pub fn mesh_closest(&self, other: &DistanceShape, limit: f64) -> Option<tanit_kernel_api::body_values::MeshClosest> {
         let _ = (other, limit);
         unanswered("DistanceShape::mesh_closest", None)
     }
@@ -1718,10 +1717,10 @@ impl<'a> DistanceShape<'a> {
 
     /// The box around the mesh's finite positions, where the mesh is placed.
     pub fn mesh_bounds(&self) -> cad_geom::Aabb3 {
-        let placed = |p: solidcraft_kernel_api::record::Vec3| match &self.mesh_transform {
+        let placed = |p: tanit_kernel_api::record::Vec3| match &self.mesh_transform {
             Some(m) => {
                 let [x, y, z] = cad_geom::affine::apply_point(m, [p.x, p.y, p.z]);
-                solidcraft_kernel_api::record::Vec3::new(x, y, z)
+                tanit_kernel_api::record::Vec3::new(x, y, z)
             }
             None => p,
         };
@@ -1735,7 +1734,7 @@ impl<'a> DistanceShape<'a> {
 }
 
 /// The surface face `face` of `b` lies on, as its kernel labels it.
-fn held_surface(b: &Body, face: usize) -> Option<solidcraft_kernel_api::HeldSurface> {
+fn held_surface(b: &Body, face: usize) -> Option<tanit_kernel_api::HeldSurface> {
     let id = b.numbered()?.1.face_id(face)?;
     b.held.face_surface(id)?.ok()
 }
@@ -1748,7 +1747,7 @@ pub fn face_surface_kind(b: &Body, face: usize) -> FaceSurfaceKind {
     match held_surface(b, face) {
         Some(held) => match (FaceSurface::from_held(held), held) {
             (Some(surface), _) if surface.well_formed() => FaceSurfaceKind::Analytic(surface),
-            (None, solidcraft_kernel_api::HeldSurface::Spline) => FaceSurfaceKind::Spline,
+            (None, tanit_kernel_api::HeldSurface::Spline) => FaceSurfaceKind::Spline,
             _ => FaceSurfaceKind::Other,
         },
         None => FaceSurfaceKind::Other,
@@ -1762,7 +1761,7 @@ pub fn face_surface_kind_of_found(b: &Body, face: usize, found: Option<FaceSurfa
         Some(surface) if surface.well_formed() => FaceSurfaceKind::Analytic(surface),
         Some(_) => FaceSurfaceKind::Other,
         None => match held_surface(b, face) {
-            Some(solidcraft_kernel_api::HeldSurface::Spline) => FaceSurfaceKind::Spline,
+            Some(tanit_kernel_api::HeldSurface::Spline) => FaceSurfaceKind::Spline,
             _ => FaceSurfaceKind::Other,
         },
     }
@@ -1785,7 +1784,7 @@ pub fn edges_closest(_a: &Body, _edges: &[usize], _b: &Body, _to: Members) -> Re
 /// Edge `edge` of `record` when its curve is one straight line: unanswered, as the stub reads no
 /// curve.
 #[must_use]
-pub fn edge_line(_record: &solidcraft_kernel_api::record::brep::Brep, _edge: usize) -> Option<EdgeLine> {
+pub fn edge_line(_record: &tanit_kernel_api::record::brep::Brep, _edge: usize) -> Option<EdgeLine> {
     unanswered("edge_line", None)
 }
 
@@ -1810,7 +1809,7 @@ pub fn face_min_radius(_body: &Body, _face: usize) -> Result<Option<(f64, Vec3)>
 ///
 /// # Errors
 /// Always, in the stub build: it reads no curvature.
-pub fn iso_comb(_body: &Body, _face: usize, _line: &solidcraft_kernel_api::op_values::IsoLine, _density: usize) -> Result<Vec<CombTooth>> {
+pub fn iso_comb(_body: &Body, _face: usize, _line: &tanit_kernel_api::op_values::IsoLine, _density: usize) -> Result<Vec<CombTooth>> {
     refused("a curvature comb")
 }
 
@@ -1876,7 +1875,7 @@ pub fn loft_arrow_angle(_origin: Vec3, _ray: Vec3, _foot: Vec3, _direction: Vec3
     unanswered("loft_arrow_angle", None)
 }
 
-/// A joint offset's in-plane axes and the map of its offsets, as `solidcraft_kernel::joint_offset`:
+/// A joint offset's in-plane axes and the map of its offsets, as `tanit_kernel::joint_offset`:
 /// the stub has no maths for them, so both refuse.
 pub mod joint_offset {
     use super::refused;
@@ -1918,7 +1917,7 @@ pub fn body_distance(_a: &DistanceShape, _b: &DistanceShape, _limit: f64) -> Res
 ///
 /// # Errors
 /// Always, in the stub build: it measures no body.
-pub fn body_distance_from_mesh(_a: &DistanceShape, _b: &DistanceShape, _m: solidcraft_kernel_api::body_values::MeshClosest) -> Result<BodyDistance> {
+pub fn body_distance_from_mesh(_a: &DistanceShape, _b: &DistanceShape, _m: tanit_kernel_api::body_values::MeshClosest) -> Result<BodyDistance> {
     refused("the distance between bodies")
 }
 
@@ -2053,7 +2052,7 @@ pub fn mesh_body_with_normals(_positions: &[Vec3], _triangles: &[[u32; 3]], _nor
 }
 
 /// The tolerance a body of size `size` is displayed at: a chord of a thousandth of it, at least a
-/// micron, and [`solidcraft_kernel_api::DISPLAY_ANGLE`] ([`MeshTolerance::display_of`], as the
+/// micron, and [`tanit_kernel_api::DISPLAY_ANGLE`] ([`MeshTolerance::display_of`], as the
 /// solidcore build's).
 #[must_use]
 pub fn display_tolerance(size: f64) -> MeshTolerance {
@@ -2164,7 +2163,7 @@ pub fn segment_closest(_start: Vec3, _end: Vec3, _body: &Body, _to: Members) -> 
 ///
 /// # Errors
 /// Always, in the stub build: it reads no face.
-pub fn parallel_faces(_body: &Body, _plane: &Plane) -> Result<solidcraft_kernel_api::ParallelFaces> {
+pub fn parallel_faces(_body: &Body, _plane: &Plane) -> Result<tanit_kernel_api::ParallelFaces> {
     refused("parallel faces")
 }
 
@@ -2226,10 +2225,10 @@ pub fn guard<T>(what: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
     })
 }
 
-/// The stub build's face offsets, as `solidcraft_kernel::surfaces` in the solidcore build.
+/// The stub build's face offsets, as `tanit_kernel::surfaces` in the solidcore build.
 pub mod surfaces {
     use super::{Body, Plane, Region2, Result, Vec3, refused};
-    use solidcraft_kernel_api::refusals::NoCroppedSlab;
+    use tanit_kernel_api::refusals::NoCroppedSlab;
 
     /// Faces `picked` of `body` offset by `distance`, stitched within `tolerance`.
     ///
@@ -2256,7 +2255,7 @@ pub mod surfaces {
     }
 }
 
-/// The stub build's joining of pieces, as `solidcraft_kernel::ops` in the solidcore build.
+/// The stub build's joining of pieces, as `tanit_kernel::ops` in the solidcore build.
 pub mod ops {
     use super::{Body, Result, refused};
 
@@ -2277,7 +2276,7 @@ pub mod ops {
     }
 }
 
-/// The stub build's cap test, as `solidcraft_kernel::splitface` in the solidcore build.
+/// The stub build's cap test, as `tanit_kernel::splitface` in the solidcore build.
 pub mod splitface {
     use super::{Body, Plane, unanswered};
 
@@ -2293,7 +2292,7 @@ pub mod splitface {
 ///
 /// # Errors
 /// Always, in the stub build: it numbers no body's faces and edges.
-pub fn brep_record(_body: &Body) -> Result<solidcraft_kernel_api::record::brep::Brep> {
+pub fn brep_record(_body: &Body) -> Result<tanit_kernel_api::record::brep::Brep> {
     refused("the body's record")
 }
 
@@ -2301,7 +2300,7 @@ pub fn brep_record(_body: &Body) -> Result<solidcraft_kernel_api::record::brep::
 ///
 /// # Errors
 /// As [`brep_record`].
-pub fn shared_brep_record(_body: &Body) -> Result<Arc<solidcraft_kernel_api::record::brep::Brep>> {
+pub fn shared_brep_record(_body: &Body) -> Result<Arc<tanit_kernel_api::record::brep::Brep>> {
     refused("the body's record")
 }
 
@@ -2396,8 +2395,8 @@ impl Body {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_kernel_api::record::brep::{Curve, Surface};
-    use solidcraft_kernel_api::{BackendError, BackendId, Exported, HeldEdge, HeldFace, HeldLoop, HeldRegion, HeldShell, HeldTopology};
+    use tanit_kernel_api::record::brep::{Curve, Surface};
+    use tanit_kernel_api::{BackendError, BackendId, Exported, HeldEdge, HeldFace, HeldLoop, HeldRegion, HeldShell, HeldTopology};
 
     /// A body another kernel holds that gives its counts, box and kind and classifies points.
     #[derive(Debug)]
@@ -2560,15 +2559,15 @@ mod tests {
         fn tangent(&self, _t: f64) -> Option<[f64; 3]> {
             None
         }
-        fn exact(&self) -> Option<solidcraft_kernel_api::EdgeExact> {
-            Some(solidcraft_kernel_api::EdgeExact { curve: Curve::Line { start: self.0, end: self.1 }, form: None, interval: [0.0, 1.0] })
+        fn exact(&self) -> Option<tanit_kernel_api::EdgeExact> {
+            Some(tanit_kernel_api::EdgeExact { curve: Curve::Line { start: self.0, end: self.1 }, form: None, interval: [0.0, 1.0] })
         }
     }
 
     /// The plane z = `z`.
-    fn flat(z: f64) -> solidcraft_kernel_api::FaceExact {
+    fn flat(z: f64) -> tanit_kernel_api::FaceExact {
         let surface = Surface::Plane { origin: [0.0, 0.0, z], u_axis: [1.0, 0.0, 0.0], v_axis: [0.0, 1.0, 0.0] };
-        solidcraft_kernel_api::FaceExact { surface, form: None }
+        tanit_kernel_api::FaceExact { surface, form: None }
     }
 
     impl HeldBody for Triangle {
@@ -2594,7 +2593,7 @@ mod tests {
         fn edge_curve(&self, edge: u64) -> Option<std::result::Result<Box<dyn HeldCurve>, BackendError>> {
             Some(Ok(Box::new(Line([0.0; 3], [edge as f64, 0.0, 0.0]))))
         }
-        fn face_exact(&self, face: u64) -> Option<std::result::Result<solidcraft_kernel_api::FaceExact, BackendError>> {
+        fn face_exact(&self, face: u64) -> Option<std::result::Result<tanit_kernel_api::FaceExact, BackendError>> {
             Some(Ok(flat(face as f64)))
         }
         fn face_sense(&self, _face: u64) -> Option<std::result::Result<bool, BackendError>> {
@@ -2649,7 +2648,7 @@ mod tests {
         assert_eq!(face_surface_kind(&body, 99), FaceSurfaceKind::Other);
         assert!(fire_rays_at(&[&body], &[(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0))], true)[0][0].hit.is_err());
         assert!(export_mesh_refuses(&body));
-        assert!(placed_mesh(&solidcraft_kernel_api::Mesh::default(), &[[0.0; 4]; 4]).is_none());
+        assert!(placed_mesh(&tanit_kernel_api::Mesh::default(), &[[0.0; 4]; 4]).is_none());
     }
 
     /// A distance shape's box is where its mesh is placed: the clearance prefilter skips pairs
@@ -2657,7 +2656,7 @@ mod tests {
     #[test]
     fn a_placed_distance_shape_boxes_the_placed_mesh() {
         let body = Body::held(std::sync::Arc::new(Held));
-        let mesh = solidcraft_kernel_api::Mesh { positions: vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0)], ..Default::default() };
+        let mesh = tanit_kernel_api::Mesh { positions: vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0)], ..Default::default() };
         let mut moved = [[0.0; 4]; 4];
         for (k, row) in moved.iter_mut().enumerate() {
             row[k] = 1.0;
@@ -2681,9 +2680,9 @@ mod tests {
         assert!(contact.meets(0, 1).is_err());
         assert!(matches!(contact.meets(0, 2), Err(KernelError::Invalid(_))));
         contact.skip(0, 1);
-        let mesh = solidcraft_kernel_api::Mesh::default();
+        let mesh = tanit_kernel_api::Mesh::default();
         let shape = DistanceShape::new(&body, &mesh, 0.01);
-        let near = solidcraft_kernel_api::body_values::MeshClosest {
+        let near = tanit_kernel_api::body_values::MeshClosest {
             distance: 1.0,
             a: Vec3::new(0.0, 0.0, 0.0),
             b: Vec3::new(1.0, 0.0, 0.0),
@@ -2692,7 +2691,7 @@ mod tests {
         };
         assert!(body_distance_from_mesh(&shape, &shape, near).is_err());
         let opts = crate::ExtendOptions {
-            mode: solidcraft_kernel_api::op_values::ExtendMode::Natural,
+            mode: tanit_kernel_api::op_values::ExtendMode::Natural,
             limit: crate::ExtendLimit::UpToBody(&body),
             neighbours: false,
             angle: 0.0,
@@ -2710,9 +2709,9 @@ mod tests {
     fn flipped_offsets_section_positions_and_flush_faces_refuse() {
         let body = Body::held(std::sync::Arc::new(Held));
         let up = Vec3::new(0.0, 0.0, 1.0);
-        let curves = solidcraft_kernel_api::op_values::OffsetFrom::Curves(&[]);
+        let curves = tanit_kernel_api::op_values::OffsetFrom::Curves(&[]);
         assert!(crate::offset_on_face_to(&body, 0, curves, 1.0, up, 1e-6, true).is_err());
-        let edge = solidcraft_kernel_api::op_values::OffsetFrom::Edge(up);
+        let edge = tanit_kernel_api::op_values::OffsetFrom::Edge(up);
         assert!(crate::offset_on_face_to(&body, 0, edge, 1.0, up, 1e-6, false).is_err());
         assert!(crate::loft_blend::section_positions(&body, &[up], up, 3).is_err());
         assert!(crate::loft_blend::section_frames(&body, &[up], up, 3).is_err());
@@ -2735,7 +2734,7 @@ mod tests {
     /// query reads the stub's empty record.
     #[test]
     fn revolve_to_plane_refuses_and_queries_read_their_record() {
-        use solidcraft_kernel_api::record::brep;
+        use tanit_kernel_api::record::brep;
         let body = Body::held(std::sync::Arc::new(Held));
         let o = Vec3::new(0.0, 0.0, 0.0);
         let plane = Plane::XY;
@@ -2745,8 +2744,8 @@ mod tests {
         assert!(crate::half_space_body_sized(&body, &plane, true).is_err());
         assert!(crate::half_space(&body, &plane, true).is_err());
         assert!(!crate::has_sweep_end_cap_at(&body, &plane, true));
-        assert_eq!(crate::BUILD_PARAMETER_LIMIT, solidcraft_kernel_api::op_values::BUILD_PARAMETER_LIMIT);
-        assert_eq!(crate::SEAM_ANGLE, solidcraft_kernel_api::op_values::SEAM_ANGLE);
+        assert_eq!(crate::BUILD_PARAMETER_LIMIT, tanit_kernel_api::op_values::BUILD_PARAMETER_LIMIT);
+        assert_eq!(crate::SEAM_ANGLE, tanit_kernel_api::op_values::SEAM_ANGLE);
         // A held body has no sweep for an Offset Face to lose, and no frame a thread starts on.
         assert_eq!(crate::sweep_face_count(&body), 0);
         let axis = cad_geom::vec_geom::Vec3Geom::unit(Vec3::new(0.0, 0.0, 1.0)).unwrap();
@@ -2771,7 +2770,7 @@ mod tests {
         let query = crate::query::Query::new(&record);
         assert_eq!(query.tolerance(), 0.25);
         assert_eq!(query.face_count(), 2);
-        assert_eq!(query.face_loops(1), Some(vec![solidcraft_kernel_api::topology::TopoLoop::Vertex(3)]));
+        assert_eq!(query.face_loops(1), Some(vec![tanit_kernel_api::topology::TopoLoop::Vertex(3)]));
         assert_eq!(query.face_loops(2), None);
         let of_body = crate::query::Query::of(&body);
         assert_eq!((of_body.face_count(), of_body.face_loops(0)), (0, None));
@@ -2805,7 +2804,7 @@ mod tests {
         crate::forget_recent_step_imports();
 
         let t = crate::display_tolerance(2500.0);
-        assert_eq!((t.chord, t.angle), (2.5, Some(solidcraft_kernel_api::DISPLAY_ANGLE)));
+        assert_eq!((t.chord, t.angle), (2.5, Some(tanit_kernel_api::DISPLAY_ANGLE)));
         assert_eq!(crate::display_tolerance(0.1).chord, 1e-3, "a micron at least");
         for path in
             [crate::STEP_BLOCK_EDGE_OFF_ITS_FACE_PATH, crate::STEP_CYLINDER_SEAM_PATH, crate::STEP_PLATE_100_HOLES_PATH, crate::STEP_WASHER_PATH]

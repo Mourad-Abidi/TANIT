@@ -7,7 +7,7 @@ use crate::ui_kit::{self, NavigationEdge, NavigationKind};
 use crate::{SolveApp, viewport::NavMode};
 use egui::{Rect, vec2};
 use serde_json::json;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// What the current canvas lets the camera do: a flat sheet page or a finished render cannot
 /// orbit or pick, the Render workspace has its own caps, and the model has the full set.
@@ -33,7 +33,7 @@ fn isolating(app: &SolveApp) -> bool {
 /// Something is selected that Isolate keeps: a placement, or a body or one of its faces, edges
 /// or vertices.
 fn can_isolate(app: &SolveApp) -> bool {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     // Select All's whole-body scope counts too.
     app.session.all_bodies_selected()
         || app.session.selection.iter().any(|item| match item {
@@ -96,8 +96,8 @@ pub(crate) fn measured(app: &SolveApp, ctx: &egui::Context, content: Rect) -> Ba
     let preferred = bar.rect.center();
     let place = |bar: &BarLayout| {
         region.place_footprint(
-            solidcraft_engine::panels::Size { width: bar.rect.width(), height: bar.rect.height() },
-            solidcraft_engine::panels::Point { x: preferred.x, y: preferred.y },
+            tanit_engine::panels::Size { width: bar.rect.width(), height: bar.rect.height() },
+            tanit_engine::panels::Point { x: preferred.x, y: preferred.y },
             t.space_4,
         )
     };
@@ -194,7 +194,7 @@ fn isolate_show_rows(app: &SolveApp) -> Vec<ui_kit::Item> {
         .iter()
         .map(|(show, id, label)| choice(id, app.tr_by_id(label), app.preferences.isolate_others == *show))
         .collect();
-    if app.preferences.isolate_others != solidcraft_engine::schema::view_navigation::IsolateShow::Hidden {
+    if app.preferences.isolate_others != tanit_engine::schema::view_navigation::IsolateShow::Hidden {
         let pick = app.preferences.isolate_others_pick;
         rows.push(choice("pick:select", tr!(app, "ui.isolate_pick_select_row"), pick));
         rows.push(choice("pick:through", tr!(app, "ui.isolate_pick_through_row"), !pick));
@@ -491,7 +491,7 @@ fn menu(app: &SolveApp, id: &str, zoom: f32) -> Menu {
 /// "What a click picks": the five modes that pick from the model, then sketch geometry. A pick
 /// runs `select.mode` and closes the menu.
 pub(crate) fn selection_menu(app: &SolveApp) -> Menu {
-    use solidcraft_engine::PickMode;
+    use tanit_engine::PickMode;
     let mut entries = vec![ui_kit::Item::heading(tr!(app, "navbar.selection.heading"))];
     for (mode, icon) in crate::navigation_slots::selection_mode_icons() {
         if mode == PickMode::Sketch {
@@ -519,7 +519,7 @@ fn pick_filters_row(app: &SolveApp) -> ui_kit::Item {
         row
     };
     let mut entries = vec![ui_kit::Item::heading(tr!(app, "navbar.filters_solid"))];
-    entries.extend(crate::selection_mode::SOLID_FILTERS.iter().map(|(id, label)| filter(id, solidcraft_ui_text::tr_label(label), false)));
+    entries.extend(crate::selection_mode::SOLID_FILTERS.iter().map(|(id, label)| filter(id, tanit_ui_text::tr_label(label), false)));
     entries.extend([ui_kit::Item::sep(), ui_kit::Item::heading(tr!(app, "navbar.filters_sketch"))]);
     entries.extend(crate::selection_mode::SKETCH_FILTERS.iter().map(|(id, key, indent)| filter(id, app.tr_by_id(key), *indent)));
     entries.extend([
@@ -662,7 +662,7 @@ pub(crate) fn display_menu(app: &SolveApp) -> Menu {
         ("auto_ortho_faces", "Perspective while orbiting, ortho on faces", app.ui.auto_ortho_faces),
         ("tool_cursor", "Show tool at cursor", app.ui.tool_cursor),
     ] {
-        entries.push(row(id, solidcraft_ui_text::tr_label(label), "select", &format!("view:{id}"), on));
+        entries.push(row(id, tanit_ui_text::tr_label(label), "select", &format!("view:{id}"), on));
     }
     // The View angles readout under the orientation gizmo (#6032).
     let mut angles = row("view_angles", tr!(app, "ui.view_angles"), "select", "view:view_angles", app.preferences.show_view_angles);
@@ -774,7 +774,7 @@ mod tests {
         app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         let owner = app.session.sketching_view.unwrap();
         let sketch = app.session.active_sketch;
-        let other = app.docs.views.open(solidcraft_views::ViewKind::Model, None, false);
+        let other = app.docs.views.open(tanit_views::ViewKind::Model, None, false);
         app.docs.views.activate(owner);
         assert!(projection_locked(&app));
         app.viewport.compass_view = Some(other);
@@ -795,7 +795,7 @@ mod tests {
         app.ui.show_grid = false;
         app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         let owner = app.session.sketching_view.unwrap();
-        let other = app.docs.views.open(solidcraft_views::ViewKind::Model, None, false);
+        let other = app.docs.views.open(tanit_views::ViewKind::Model, None, false);
         app.docs.views.activate(owner);
         let grid_checked = |app: &SolveApp| display_menu(app).entries.into_iter().find(|item| item.id == "grid").and_then(|item| item.checked);
 
@@ -840,8 +840,8 @@ mod tests {
             if let (egui::Shape::Rect(live), egui::Shape::Rect(preview)) = (&live.shape, &preview.shape)
                 && live.fill != preview.fill
             {
-                assert_eq!(live.fill, solidcraft_theme::Tokens::get().dialog_body.gamma_multiply(0.97));
-                assert_eq!(preview.fill, solidcraft_theme::Tokens::get().dialog_body);
+                assert_eq!(live.fill, tanit_theme::Tokens::get().dialog_body.gamma_multiply(0.97));
+                assert_eq!(preview.fill, tanit_theme::Tokens::get().dialog_body);
                 let mut opaque = live.clone();
                 opaque.fill = preview.fill;
                 assert_eq!(&opaque, preview, "only the board's opaque editing surface differs");
@@ -917,8 +917,8 @@ mod tests {
         h.app.ui.show_timeline = false;
         h.call("ui.prefs", json!({"navigation_bar":{"slots":["display","fit","home"]}}));
         h.settle();
-        let on_bar = solidcraft_ui_registry::handle_at("nav:slot:display").expect("the View slot is on the bar");
-        assert_eq!(solidcraft_ui_registry::handle_at("nav:view"), Some(on_bar));
+        let on_bar = tanit_ui_registry::handle_at("nav:slot:display").expect("the View slot is on the bar");
+        assert_eq!(tanit_ui_registry::handle_at("nav:view"), Some(on_bar));
         // Many slots before it in a narrow view fold the View slot into More.
         h.call(
             "ui.prefs",
@@ -926,10 +926,10 @@ mod tests {
         );
         h.call("ui.resize", json!({"width":300,"height":600}));
         h.settle();
-        assert!(solidcraft_ui_registry::handle_at("nav:slot:display").is_none() && solidcraft_ui_registry::handle_at("nav:view").is_none(), "folded");
+        assert!(tanit_ui_registry::handle_at("nav:slot:display").is_none() && tanit_ui_registry::handle_at("nav:view").is_none(), "folded");
         h.step(&json!({"click":{"handle":"nav:more"}})).unwrap();
-        let in_more = solidcraft_ui_registry::handle_at("nav:slot:display").expect("More lists the View slot");
-        assert_eq!(solidcraft_ui_registry::handle_at("nav:view"), Some(in_more));
+        let in_more = tanit_ui_registry::handle_at("nav:slot:display").expect("More lists the View slot");
+        assert_eq!(tanit_ui_registry::handle_at("nav:view"), Some(in_more));
     }
 
     /// #8120: Isolate is a slot the user adds, never on a new bar and never added by itself. On
@@ -945,7 +945,7 @@ mod tests {
         h.app.run("browser.visibility", json!({"items": [kept.clone()], "visible": true, "isolate": true})).unwrap();
         h.settle();
         assert!(!h.app.preferences.navigation_bar.slots.iter().any(|id| id == ISOLATE), "not on a new bar");
-        assert!(solidcraft_ui_registry::handle_at("nav:slot:isolate").is_none(), "never added by itself");
+        assert!(tanit_ui_registry::handle_at("nav:slot:isolate").is_none(), "never added by itself");
         h.app.run("browser.unisolate", json!({})).unwrap();
         h.app.preferences.navigation_bar.slots.push(ISOLATE.into());
         h.app.run("select.set", json!({"items": []})).unwrap();
@@ -971,7 +971,7 @@ mod tests {
         let rows: Vec<(&str, bool)> = on.context.iter().map(|item| (item.id.as_str(), item.checked == Some(true))).collect();
         assert_eq!(rows, [("hidden", true), ("transparent", false), ("wireframe", false)], "no click choice while hidden");
         run(&mut h.app, &h.ctx, NavAction::Item { menu: ISOLATE.into(), item: "wireframe".into() });
-        assert_eq!(h.app.preferences.isolate_others, solidcraft_engine::schema::view_navigation::IsolateShow::Wireframe);
+        assert_eq!(h.app.preferences.isolate_others, tanit_engine::schema::view_navigation::IsolateShow::Wireframe);
         let rows: Vec<(String, bool)> = view(&h).context.into_iter().map(|item| (item.id, item.checked == Some(true))).collect();
         let rows: Vec<(&str, bool)> = rows.iter().map(|(id, selected)| (id.as_str(), *selected)).collect();
         assert_eq!(rows, [("hidden", false), ("transparent", false), ("wireframe", true), ("pick:select", true), ("pick:through", false)]);
@@ -988,7 +988,7 @@ mod tests {
         crate::i18n::install();
         for slot in CATALOGUE {
             for language in ["en", "ja", "zh"] {
-                let description = solidcraft_ui_text::Locale::for_language(language).text(slot.description);
+                let description = tanit_ui_text::Locale::for_language(language).text(slot.description);
                 assert!(!description.trim().is_empty() && description != slot.description, "{language}: {} needs a description", slot.id);
                 assert!(description.ends_with(['.', '。']), "{language}: {} must be a sentence", slot.id);
                 let lower = description.to_lowercase();

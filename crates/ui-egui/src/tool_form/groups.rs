@@ -2,7 +2,7 @@
 use super::{Field, render};
 use crate::ui_kit as kit;
 use egui::{Align, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub(crate) fn stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     let t = Tokens::get();

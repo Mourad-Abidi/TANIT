@@ -4,12 +4,12 @@
 //! angle, flip, limits, values, expressions and the motion links it takes part in. Reads only.
 
 use serde_json::Value;
-use solidcraft_doc::joints::{self, Joint, JointOrigin, Snap, XRef};
-use solidcraft_doc::naming::legacy_name;
-use solidcraft_doc::persistent_name::{Base, EdgeName, FaceName, Role};
-use solidcraft_doc::{Document, IDENTITY, MAX_PLACEMENT_DEPTH, Mat, ModelState, Occurrence};
 use std::cell::OnceCell;
 use std::collections::HashMap;
+use tanit_doc::joints::{self, Joint, JointOrigin, Snap, XRef};
+use tanit_doc::naming::legacy_name;
+use tanit_doc::persistent_name::{Base, EdgeName, FaceName, Role};
+use tanit_doc::{Document, IDENTITY, MAX_PLACEMENT_DEPTH, Mat, ModelState, Occurrence};
 
 use super::filter::{Row, RowFilter, contents_groups, omit};
 use super::{active_joint_values, joint_id, link_info, named_value_list, reply};
@@ -90,7 +90,7 @@ impl<'a> Lookup<'a> {
     }
 
     /// Where `o` is in the world, as `Document::origin_world` says.
-    fn origin_world(&self, o: &JointOrigin) -> solidcraft_doc::Result<Mat> {
+    fn origin_world(&self, o: &JointOrigin) -> tanit_doc::Result<Mat> {
         let on_part = self.origins.resolve(o)?;
         let worlds = self.worlds.get_or_init(|| {
             #[cfg(test)]
@@ -102,7 +102,7 @@ impl<'a> Lookup<'a> {
             at
         });
         let placed = if o.occurrence == 0 { IDENTITY } else { worlds.get(&o.occurrence).copied().unwrap_or(IDENTITY) };
-        Ok(solidcraft_doc::mat_mul(&placed, &on_part))
+        Ok(tanit_doc::mat_mul(&placed, &on_part))
     }
 }
 

@@ -9,7 +9,7 @@ use crate::{
     tool_form::{Content, Field},
 };
 use serde_json::{Map, Value, json};
-use solidcraft_engine::{Sel, doc::FeatureKind};
+use tanit_engine::{Sel, doc::FeatureKind};
 
 #[derive(Clone, Debug)]
 pub struct EndPlate {
@@ -154,7 +154,7 @@ pub fn set_face_plate(params: &mut Value, on: bool) {
     if !fp.contains_key("hole")
         && let Some(bolt) = bolt
     {
-        fp.insert("hole".into(), json!(mm(solidcraft_engine::doc::end_plate::clearance(bolt))));
+        fp.insert("hole".into(), json!(mm(tanit_engine::doc::end_plate::clearance(bolt))));
     }
     fp.insert("slot".into(), m.get("slot").cloned().unwrap_or_else(|| json!("0 mm")));
     m.insert("face_plate".into(), Value::Object(fp));
@@ -241,16 +241,16 @@ fn placed(inspect: &Value) -> Vec<(String, bool)> {
 }
 
 /// Why a pick into Member Ends is refused: an end the type can't take, by the engine's rules
-/// ([`solidcraft_engine::cmd::end_plate_refusal`]). A face already picked goes through: the pick
+/// ([`tanit_engine::cmd::end_plate_refusal`]). A face already picked goes through: the pick
 /// takes it out.
-pub(crate) fn refused_end(s: &solidcraft_engine::Session, k: &EndPlate, inputs: &[SelInput], sel: &Sel) -> Option<String> {
+pub(crate) fn refused_end(s: &tanit_engine::Session, k: &EndPlate, inputs: &[SelInput], sel: &Sel) -> Option<String> {
     let Sel::Face { body, index, point } = sel else { return None };
     let picked = crate::selection::items(inputs, 0);
     if picked.iter().any(|p| is_face(p, body, *index)) {
         return None;
     }
     let picks: Vec<Value> = picked.iter().filter_map(face_pick).collect();
-    let why = solidcraft_engine::cmd::end_plate_refusal(s, k.feature, &picks, &json!({"face": point, "body": body, "index": index}))?;
+    let why = tanit_engine::cmd::end_plate_refusal(s, k.feature, &picks, &json!({"face": point, "body": body, "index": index}))?;
     Some(tr!("ui.end_plate.pick_refused", reason = &why).to_string())
 }
 
@@ -322,14 +322,12 @@ fn plate_of<'a>(inspect: &'a Value, picked: &[Sel], hovered: &Sel, face: bool) -
 /// The face of `body` through `point` on the design as it is: the lit ends are numbered as the
 /// preview built the design, which rebuilds a member whose other end has a plate (as
 /// `viewport::build_highlight` finds them again).
-fn design_face(app: &SolveApp, body: &str, index: usize, point: solidcraft_kernel::api::Vec3) -> Option<usize> {
-    use solidcraft_engine::geom::prelude::*;
+fn design_face(app: &SolveApp, body: &str, index: usize, point: tanit_kernel::api::Vec3) -> Option<usize> {
+    use tanit_engine::geom::prelude::*;
     let st = app.session.model.state();
     let b = st.body(body)?;
     let on = |i: usize| {
-        b.body
-            .planar_face(i)
-            .is_some_and(|pl| solidcraft_kernel::affine::distance_along(pl.origin.into(), pl.normal().into(), point.into()).abs() < 1e-6)
+        b.body.planar_face(i).is_some_and(|pl| tanit_kernel::affine::distance_along(pl.origin.into(), pl.normal().into(), point.into()).abs() < 1e-6)
     };
     if on(index) { Some(index) } else { (0..b.body.face_count()).find(|&i| on(i)) }
 }
@@ -339,7 +337,7 @@ fn design_face(app: &SolveApp, body: &str, index: usize, point: solidcraft_kerne
 /// disabled with nothing to do.
 fn ends_buttons(app: &SolveApp, host: &mut impl ToolBody, k: &EndPlate, inputs: &mut [SelInput], undo: &mut crate::dialog_drag_undo::DragUndo) {
     let picked = crate::selection::items(inputs, 0);
-    let room = solidcraft_engine::doc::end_plate::MAX_ENDS.saturating_sub(picked.len());
+    let room = tanit_engine::doc::end_plate::MAX_ENDS.saturating_sub(picked.len());
     // Numbered as the design numbers them; while the reply is from before the last pick, an end
     // picked since can still be lit under the preview's number, so picked ends are dropped here.
     let lit: Vec<Sel> = k
@@ -349,7 +347,7 @@ fn ends_buttons(app: &SolveApp, host: &mut impl ToolBody, k: &EndPlate, inputs: 
         .unwrap_or_default()
         .into_iter()
         .filter_map(|(body, index, [x, y, z])| {
-            let point = solidcraft_kernel::api::Vec3::new(x, y, z);
+            let point = tanit_kernel::api::Vec3::new(x, y, z);
             Some(Sel::Face { index: design_face(app, &body, index, point)?, body, point })
         })
         .filter(|sel| !matches!(sel, Sel::Face { body, index, .. } if picked.iter().any(|p| is_face(p, body, *index))))
@@ -363,7 +361,7 @@ fn ends_buttons(app: &SolveApp, host: &mut impl ToolBody, k: &EndPlate, inputs: 
         // One pass by the engine's rules, each end that fits counted picked for the next.
         let picks: Vec<Value> = picked.iter().filter_map(face_pick).collect();
         let tried: Vec<Value> = lit.iter().filter_map(face_pick).collect();
-        let refusals = solidcraft_engine::cmd::end_plate_refusals(&app.session, k.feature, &picks, &tried);
+        let refusals = tanit_engine::cmd::end_plate_refusals(&app.session, k.feature, &picks, &tried);
         if let Some(input) = inputs.first_mut() {
             for (sel, why) in lit.iter().zip(refusals) {
                 if why.is_some() {
@@ -697,7 +695,7 @@ mod tests {
             "ends": [{"number": 1, "body": "EP-1.1"}, {"number": 3, "body": null}],
             "fitting": [{"body": "Post", "index": 1, "point": [0, 0, 0]}, {"body": "Post2", "index": 4, "point": [200, 0, 0]}],
         });
-        let picked = [Sel::Face { body: "Post2".into(), index: 4, point: solidcraft_kernel::api::Vec3::new(200.0, 0.0, 0.0) }];
+        let picked = [Sel::Face { body: "Post2".into(), index: 4, point: tanit_kernel::api::Vec3::new(200.0, 0.0, 0.0) }];
         assert_eq!(fitting_faces(&inspect, &picked), vec![("Post".to_string(), 1, [0.0, 0.0, 0.0])]);
         assert_eq!(fitting_faces(&json!({}), &[]), vec![]);
         assert_eq!(placed(&inspect), vec![("EP-1.1".to_string(), true), ("EP-1.3".to_string(), false)]);
@@ -705,7 +703,7 @@ mod tests {
 
     #[test]
     fn a_hovered_pick_maps_to_its_ends_plate_past_the_picks_left_out() {
-        let pick = |i: usize| Sel::Face { body: "Post".into(), index: i, point: solidcraft_kernel::api::Vec3::new(0.0, 0.0, 0.0) };
+        let pick = |i: usize| Sel::Face { body: "Post".into(), index: i, point: tanit_kernel::api::Vec3::new(0.0, 0.0, 0.0) };
         let picked = [pick(0), pick(1), pick(2)];
         let inspect = json!({
             "ends": [{"number": 1, "body": "EP-1.1", "face_body": "EP-1.1 FP"}, {"number": 2, "body": null, "face_body": null}],
@@ -759,7 +757,7 @@ mod tests {
     fn an_edit_keeps_a_saved_end_not_found_until_the_user_leaves_it_out() {
         let h = crate::scenario::Harness::new();
         let (_, mut inputs) = start(&h.app, "frame.end_plate").unwrap();
-        inputs[0].items.push(Sel::Face { body: "Post".into(), index: 1, point: solidcraft_kernel::api::Vec3::new(0.0, 0.0, 300.0) });
+        inputs[0].items.push(Sel::Face { body: "Post".into(), index: 1, point: tanit_kernel::api::Vec3::new(0.0, 0.0, 300.0) });
         let mut k = EndPlate { feature: Some(1), unresolved: vec![2], params: params(), ..EndPlate::default() };
         // One end picked again: OK still refuses rather than dropping end 2.
         assert_eq!(commands(&h.app, &k, &inputs, &Map::new()), Err(unresolved(&h.app, &k)));
@@ -788,7 +786,7 @@ mod tests {
         }
         let st = h.app.session.model.state();
         let post = st.body("Post").unwrap();
-        let top = solidcraft_engine::doc::appearance::faces_within(post, solidcraft_kernel::api::Vec3::new(18.5, 0.0, 300.0), 1e-6)[0];
+        let top = tanit_engine::doc::appearance::faces_within(post, tanit_kernel::api::Vec3::new(18.5, 0.0, 300.0), 1e-6)[0];
         let pick = json!({"face": [18.5, 0, 300], "body": "Post", "index": top});
         let r = h.call("engine.execute", json!({"command": "frame.end_plate", "params": {"faces": [pick]}}));
         assert_eq!(r["ok"], true, "{r}");

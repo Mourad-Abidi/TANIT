@@ -10,7 +10,7 @@
 //! The shell's volume is the solid's volume less those two boxes. The open face used to be
 //! pushed out past the lower box's top, cutting a strip through that wall.
 use serde_json::json;
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 fn run(s: &mut Session, id: &str, p: serde_json::Value) {
     if let Err(e) = s.execute(id, &p) {
@@ -41,7 +41,7 @@ fn check(s: &Session, want: f64) {
     let b = &st.bodies[0].body;
     assert!(b.validity().is_empty(), "{:?}", b.validity());
     assert_eq!(b.shell_count(), 1, "one shell");
-    let got = solidcraft_kernel::measure(b).map(|m| m.volume).unwrap_or(f64::NAN);
+    let got = tanit_kernel::measure(b).map(|m| m.volume).unwrap_or(f64::NAN);
     assert!((got - want).abs() < 1e-6 * want, "shell volume {got}, want {want}");
 }
 
@@ -72,7 +72,7 @@ fn bottom_opening_on_a_top_filleted_box_builds_a_valid_shell() {
     let body = &state.bodies[0].body;
     assert!(body.validity().is_empty(), "{:?}", body.validity());
     assert_eq!(body.shell_count(), 1);
-    let volume = solidcraft_kernel::measure(body).expect("measurable shell").volume;
+    let volume = tanit_kernel::measure(body).expect("measurable shell").volume;
     // The body is convex, so the 2 mm inward offset of the R3 top rounds is
     // R1 rounds on the 56 x 36 x 28 cavity. Each round removes (1 - pi/4) r²
     // per unit length along its straight run (176 mm of runs in both cases),

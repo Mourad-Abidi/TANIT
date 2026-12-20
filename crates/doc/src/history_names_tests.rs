@@ -459,7 +459,7 @@ fn a_top_face_keeps_its_exact_name_after_a_thread_narrows_the_hole() {
     // A face made only of an unnamed tool's faces has no exact name.
     let unnamed = Operand::Made(vec![Vec::new()]);
     let one = OperandNames { operand: &unnamed, body: None, names: Arc::default(), edges: OnceLock::new(), no_mesh: false };
-    let only = FaceProv { origins: vec![FaceOrigin::Face { operand: 0, face: 0 }], change: solidcraft_kernel::history::Change::Kept };
+    let only = FaceProv { origins: vec![FaceOrigin::Face { operand: 0, face: 0 }], change: tanit_kernel::history::Change::Kept };
     assert!(from_origins(&only, &[one], 1).is_none());
 }
 
@@ -741,7 +741,7 @@ fn qualifier_status_tracks_surviving_and_missing_context_for_whole_and_split_fac
 
 #[test]
 fn profile_and_cap_origins_count_as_unnamed_new_faces_when_base_face_survives() {
-    use solidcraft_kernel::history::{Change, FaceOrigin, FaceProv};
+    use tanit_kernel::history::{Change, FaceOrigin, FaceProv};
 
     let empty: Vec<OperandNames> = Vec::new();
     let cap = FaceProv { origins: vec![FaceOrigin::Cap { end: true }], change: Change::Generated };
@@ -761,8 +761,8 @@ mod one_pass_lineage {
     use std::sync::Arc;
 
     use cad_values::Vec3;
-    use solidcraft_kernel::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, Side};
-    use solidcraft_kernel::{self as kernel, Body, BoolOp};
+    use tanit_kernel::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, Side};
+    use tanit_kernel::{self as kernel, Body, BoolOp};
 
     use crate::lineage::{COMPOSED, Lineage, Operand};
 

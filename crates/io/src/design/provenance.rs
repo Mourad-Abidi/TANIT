@@ -387,7 +387,7 @@ struct PartEntry {
 }
 
 impl PartEntry {
-    fn from_digest(part: solidcraft_format::container::PartDigest) -> PartEntry {
+    fn from_digest(part: tanit_format::container::PartDigest) -> PartEntry {
         PartEntry { name: part.name, len: part.len, sha256: serde_bytes::ByteBuf::from(part.digest.to_vec()) }
     }
 }
@@ -1060,9 +1060,9 @@ mod tests {
     use ed25519_dalek::Signer as DalekSigner;
     use pgp::ser::Serialize as PgpSerialize;
     use rand::SeedableRng;
-    use solidcraft_doc::Document;
     use std::collections::BTreeMap;
     use std::io::{Cursor, Write};
+    use tanit_doc::Document;
 
     struct TestSigner(ed25519_dalek::SigningKey);
 
@@ -1403,7 +1403,7 @@ mod tests {
         let chain = crate::read_design_provenance_chain(&first).expect("the signed file has a chain");
         let mut doc = Document::new("Noisy import");
         doc.add_feature(
-            solidcraft_doc::FeatureKind::Import {
+            tanit_doc::FeatureKind::Import {
                 file: "noisy.step".into(),
                 step: crate::design::tests::noise(2_600_000).into(),
                 components: Vec::new(),
@@ -1530,7 +1530,7 @@ mod tests {
         assert_eq!(record.signer, ProvenanceSigner::Ed25519 { public_key: signer.public_key(), key_id: sha256(&signer.public_key()) });
         assert_eq!(record.author.as_deref(), Some("Ada"));
         assert_eq!(record.created, Some(1_700_000_000));
-        assert_eq!(record.format, format!("solidcraft/{}", solidcraft_doc::format::FORMAT));
+        assert_eq!(record.format, format!("solidcraft/{}", tanit_doc::format::FORMAT));
         assert!(record.signature_valid && record.covered);
         assert_eq!(report.chain.records.len(), 1);
         assert!(!report.chain.truncated);
@@ -1592,19 +1592,19 @@ mod tests {
     fn a_signed_container_read_from_memory_gives_no_model() {
         let mut doc = Document::new("Plate");
         doc.add_feature(
-            solidcraft_doc::FeatureKind::Box {
-                corner: solidcraft_doc::point_expr(cad_values::Vec3::ZERO),
+            tanit_doc::FeatureKind::Box {
+                corner: tanit_doc::point_expr(cad_values::Vec3::ZERO),
                 length: "10".into(),
                 width: "20".into(),
                 height: "5".into(),
-                operation: solidcraft_doc::Operation::NewBody,
+                operation: tanit_doc::Operation::NewBody,
                 centred: false,
                 turn: None,
             },
             None,
         )
         .unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(&doc);
         let saved = model.saved(&doc).unwrap();
         let unsigned = crate::write_design_container_with_cache(&doc, crate::DesignCompression::Fast, None, Some(&saved)).unwrap();
@@ -2028,9 +2028,9 @@ mod tests {
 
     #[test]
     fn a_changed_drawing_or_plugin_part_was_not_covered_by_the_signature() {
-        use solidcraft_doc::drawing::{Drawing, Source};
-        use solidcraft_doc::ids::IdSource;
-        use solidcraft_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
+        use tanit_doc::drawing::{Drawing, Source};
+        use tanit_doc::ids::IdSource;
+        use tanit_geom::drawing_sheet::{self, DrawingBorderProfile, Orientation, PaperSize};
         let mut ids = IdSource::seeded(3890);
         let mut doc = Document::new("Plate");
         let a3 = drawing_sheet::Sheet::standard(PaperSize::A3, Orientation::Landscape);

@@ -3,9 +3,9 @@
 
 use cad_values::{Plane, Vec2, Vec3};
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{FeatureKind, PlaneRef};
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_doc::{FeatureKind, PlaneRef};
+use tanit_geom::prelude::*;
 
 use crate::Session;
 

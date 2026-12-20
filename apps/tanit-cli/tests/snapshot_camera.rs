@@ -12,21 +12,21 @@ use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
-use solidcraft_mcp::{Headless, Server};
+use tanit_mcp::{Headless, Server};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 /// Whether pictures can be drawn here; installs the renderer the CLI installs, so the MCP
 /// `screenshot` in this process draws as `solidcraft-cli mcp` does.
 fn gpu() -> bool {
-    match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match tanit_viewport_gpu::capture::shared(tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(c) => {
-            solidcraft_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
-                c.rgba(scene, cam, w, h).map(|rgba| solidcraft_engine::capture::Picture { rgba, renderer: c.renderer() }).map_err(|e| e.to_string())
+            tanit_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
+                c.rgba(scene, cam, w, h).map(|rgba| tanit_engine::capture::Picture { rgba, renderer: c.renderer() }).map_err(|e| e.to_string())
             }));
             true
         }
-        Err(e @ solidcraft_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ tanit_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
             eprintln!("skipping: {e}");
             false
         }
@@ -113,7 +113,7 @@ impl Scratch {
 
     /// The PNG the MCP `screenshot` tool writes for the same design.
     fn mcp(&self, script: &Path, out: &str, arguments: Value) -> Vec<u8> {
-        let mut session = solidcraft_engine_app::session();
+        let mut session = tanit_engine_app::session();
         session.run_script(&serde_json::from_slice(&std::fs::read(script).unwrap()).unwrap()).unwrap();
         let mut server = Server::new(Box::new(Headless::new(session)));
         let mut arguments = arguments;
@@ -171,12 +171,12 @@ fn a_saved_view_is_its_camera_and_a_standard_view_is_unchanged() {
     assert_same(&saved, &dir.mcp(&script, "mcp-saved.png", json!({"view": "Detail"})), "the MCP saved view");
     // A standard view frames the model from its direction, as before: the home camera turned.
     let top = dir.snapshot(&script, "top.png", &["--view", "top"]);
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.run_script(&serde_json::from_slice(&std::fs::read(&script).unwrap()).unwrap()).unwrap();
-    let mut cam = solidcraft_engine::view::home_camera(&s).unwrap();
-    cam.set_view(solidcraft_viewport::StandardView::Top);
-    let scene = solidcraft_engine::view::scene(&s, &cam).unwrap();
-    assert_same(&top, &solidcraft_engine::capture::png(&scene, &cam, SIZE.0, SIZE.1).unwrap().bytes, "the home camera turned to the top");
+    let mut cam = tanit_engine::view::home_camera(&s).unwrap();
+    cam.set_view(tanit_viewport::StandardView::Top);
+    let scene = tanit_engine::view::scene(&s, &cam).unwrap();
+    assert_same(&top, &tanit_engine::capture::png(&scene, &cam, SIZE.0, SIZE.1).unwrap().bytes, "the home camera turned to the top");
     assert_same(&top, &dir.mcp(&script, "mcp-top.png", json!({"view": "top"})), "the MCP top view");
     assert_differs(&top, &saved, "top and the saved view");
     let iso = dir.snapshot(&script, "iso.png", &["--view", "iso"]);
@@ -284,7 +284,7 @@ fn a_snapshot_shows_the_part_where_the_camera_puts_it() {
         }
         assert!(lo[0] <= hi[0], "{cam}: the part is not in the picture");
         // Where the camera puts the corners.
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("view.apply", &json!({"camera": cam})).unwrap();
         let c = s.camera.unwrap();
         let vp = c.view_proj(f64::from(SIZE.0) / f64::from(SIZE.1), 1000.0);
@@ -335,12 +335,12 @@ fn a_forced_cpu_snapshot_is_the_cpu_rasterizers_and_says_so() {
     assert_eq!(reply["renderer"], "cpu", "{reply}");
     assert!(reply["warning"].as_str().is_some_and(|w| w.contains("not drawn")), "{reply}");
     assert!(stderr.contains("CPU rasterizer"), "{stderr}");
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.run_script(&serde_json::from_slice(&std::fs::read(&script).unwrap()).unwrap()).unwrap();
-    let mut cam = solidcraft_engine::view::home_camera(&s).unwrap();
-    cam.set_view(solidcraft_viewport::StandardView::Top);
-    let scene = solidcraft_engine::view::scene(&s, &cam).unwrap();
-    let cpu = solidcraft_viewport::render_png(&scene, &cam, SIZE.0 as usize, SIZE.1 as usize).unwrap();
+    let mut cam = tanit_engine::view::home_camera(&s).unwrap();
+    cam.set_view(tanit_viewport::StandardView::Top);
+    let scene = tanit_engine::view::scene(&s, &cam).unwrap();
+    let cpu = tanit_viewport::render_png(&scene, &cam, SIZE.0 as usize, SIZE.1 as usize).unwrap();
     assert_eq!(std::fs::read(dir.0.join("cpu.png")).unwrap(), cpu);
 }
 
@@ -436,14 +436,14 @@ fn a_transparent_snapshot_clears_the_background_and_keeps_the_model_opaque() {
         assert!(model[3] >= 255 - slack, "{policy}: the model is opaque: {model:?}");
         assert!(model.iter().zip(&plain).all(|(a, b)| a.abs_diff(*b) <= 2), "{policy}: {model:?} against {plain:?}");
     }
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.run_script(&serde_json::from_slice(&std::fs::read(&script).unwrap()).unwrap()).unwrap();
     s.execute("view.apply", &json!({"camera": side_camera()})).unwrap();
     let cam = s.camera.unwrap();
-    let guides = solidcraft_engine::view::Guides { grid: false, axes: false };
-    let scene = solidcraft_engine::view::scene_with_guides(&s, &cam, &s.section, guides).unwrap();
-    let canvas = solidcraft_viewport::render_transparent(&scene, &cam, SIZE.0 as usize, SIZE.1 as usize);
-    let expected = solidcraft_viewport::png(canvas.w, canvas.h, canvas.rgba).unwrap();
+    let guides = tanit_engine::view::Guides { grid: false, axes: false };
+    let scene = tanit_engine::view::scene_with_guides(&s, &cam, &s.section, guides).unwrap();
+    let canvas = tanit_viewport::render_transparent(&scene, &cam, SIZE.0 as usize, SIZE.1 as usize);
+    let expected = tanit_viewport::png(canvas.w, canvas.h, canvas.rgba).unwrap();
     assert_eq!(std::fs::read(dir.0.join("cpu-clear.png")).unwrap(), expected);
 }
 

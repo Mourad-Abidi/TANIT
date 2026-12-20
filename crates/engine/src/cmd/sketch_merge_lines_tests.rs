@@ -1,10 +1,10 @@
 //! `sketch.merge_lines` (#20317): lines joined end to end on one straight line become one line.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Sketch};
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec2;
+use tanit_sketch::{ConstraintKind, CurveKind, Sketch};
 
 use crate::Session;
 
@@ -168,8 +168,8 @@ fn a_frame_member_on_the_run_becomes_one_tube() {
     assert_eq!(ids(&out["frames"]).len(), 1, "{out}");
     run(&mut s, "sketch.finish", json!({}));
 
-    let frame = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::FrameMember { lines, names, .. } = &frame.kind else { panic!("not a Frame Member") };
+    let frame = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::FrameMember { .. })).unwrap();
+    let tanit_doc::FeatureKind::FrameMember { lines, names, .. } = &frame.kind else { panic!("not a Frame Member") };
     assert_eq!(lines, &["l1", "l3"]);
     assert!(!names.contains_key("l2"), "{names:?}");
     let m = run(&mut s, "inspect.measure", json!({}));
@@ -214,8 +214,8 @@ fn an_own_turn_on_a_merged_away_line_turns_the_merged_member() {
     let out = run(&mut s, "sketch.merge_lines", json!({"curves": ["l1", "l2"]}));
     assert_eq!(ids(&out["frames"]).len(), 1, "{out}");
     run(&mut s, "sketch.finish", json!({}));
-    let frame = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMember { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::FrameMember { turns, .. } = &frame.kind else { panic!("not a Frame Member") };
+    let frame = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::FrameMember { .. })).unwrap();
+    let tanit_doc::FeatureKind::FrameMember { turns, .. } = &frame.kind else { panic!("not a Frame Member") };
     assert_eq!(turns, &[("l1".to_string(), 90.0)].into());
     // Turned a quarter, the 40 wide, 20 high tube stands 40 high.
     let m = run(&mut s, "inspect.measure", json!({}));
@@ -246,8 +246,8 @@ fn a_rotate_step_on_a_merged_away_line_turns_the_merged_member() {
     assert!(ids(&out["frames"]).iter().any(|f| f.starts_with("Rotate")), "{out}");
     run(&mut s, "sketch.finish", json!({}));
 
-    let turn = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::FrameMemberTurn { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn.kind else { panic!("not a Rotate step") };
+    let turn = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::FrameMemberTurn { .. })).unwrap();
+    let tanit_doc::FeatureKind::FrameMemberTurn { member, .. } = &turn.kind else { panic!("not a Rotate step") };
     assert_eq!(member.line, "l1");
     let m = run(&mut s, "inspect.measure", json!({}));
     let bs = m["bodies"].as_array().unwrap();

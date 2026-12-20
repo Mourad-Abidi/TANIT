@@ -1,7 +1,7 @@
 //! Native Wavefront geometry-only proof for a retained glass support patch.
-use solidcraft_gpu::wavefront::{BondHit, certify_bonded_support, probe_bonded_native_hits};
-use solidcraft_render::job::CancelToken;
 use std::{error::Error, fs, path::Path};
+use tanit_gpu::wavefront::{BondHit, certify_bonded_support, probe_bonded_native_hits};
+use tanit_render::job::CancelToken;
 
 type Face = [[f64; 3]; 3];
 const BOX: [[usize; 3]; 12] =

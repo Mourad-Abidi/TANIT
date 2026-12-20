@@ -4,10 +4,10 @@
 pub(crate) mod remote;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::schema::ParamCheck;
-use solidcraft_engine::view::Guides;
-use solidcraft_viewport::StandardView;
+use tanit_engine::Session;
+use tanit_engine::schema::ParamCheck;
+use tanit_engine::view::Guides;
+use tanit_viewport::StandardView;
 
 /// Structural inventory of a design's resource-visible items (bodies, sketches, features).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,12 +81,12 @@ pub trait Backend {
             if e.starts_with(NOT_RUNNING)
                 || e.starts_with(STILL_RUNNING)
                 || e.contains(REFUSED_UNRUN)
-                || e.starts_with(solidcraft_control::NOT_RUN)
+                || e.starts_with(tanit_control::NOT_RUN)
                 || e.starts_with("cancelled:")
                 || e.starts_with("stopped:")
                 || e.starts_with("unknown method")
                 || e.starts_with("engine.batch unavailable")
-                || solidcraft_engine::panels::commands::structured_error(&e).is_some()
+                || tanit_engine::panels::commands::structured_error(&e).is_some()
             {
                 BatchCallError::AppRefused(e)
             } else {
@@ -147,7 +147,7 @@ pub trait Backend {
     }
     /// Attach or clear a progress reporter for the active tool call (used by bridged waits such as
     /// `control.pending`). Default does nothing.
-    fn set_progress(&mut self, _progress: Option<solidcraft_mcp_server::ProgressReporter>) {}
+    fn set_progress(&mut self, _progress: Option<tanit_mcp_server::ProgressReporter>) {}
     /// Attach or clear an out-of-band cancellation flag for the active tool call
     /// (`notifications/cancelled`). Default does nothing.
     fn set_cancel_flag(&mut self, _cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) {}
@@ -157,9 +157,9 @@ pub trait Backend {
         None
     }
     /// The design as it is now, for a step's `delta`, worked out in the session itself
-    /// (`solidcraft_engine::step_delta`). `None`: the design is elsewhere (a bridged app), and
+    /// (`tanit_engine::step_delta`). `None`: the design is elsewhere (a bridged app), and
     /// the delta reads it through the control channel instead.
-    fn step_state(&mut self) -> Option<std::sync::Arc<solidcraft_engine::step_delta::StepState>> {
+    fn step_state(&mut self) -> Option<std::sync::Arc<tanit_engine::step_delta::StepState>> {
         None
     }
     /// Open a push subscription stream that delivers [`ChangeEvent`]s to `on_event` whenever the
@@ -173,7 +173,7 @@ pub trait Backend {
 /// How a tool error starts when a request is still running in the app after the wait: the
 /// request was not cancelled and its reply waits on the connection; the `pending` tool gets it.
 /// `batch` uses it to tell "still running" from "failed".
-pub(crate) use solidcraft_control::STILL_RUNNING;
+pub(crate) use tanit_control::STILL_RUNNING;
 
 #[cfg(test)]
 pub(crate) use remote::Waits;
@@ -191,7 +191,7 @@ pub(crate) const BODY_LABELS_NOT_ADVERTISED: &str = "screenshot: the connected a
 pub(crate) const REFUSED_UNRUN: &str = "refused this call without running it";
 
 /// An in-process headless session (no window). Its pictures of the model (`ui.render`, which the
-/// `screenshot` tool uses) are drawn by the renderer the host installs ([`solidcraft_engine::capture`]):
+/// `screenshot` tool uses) are drawn by the renderer the host installs ([`tanit_engine::capture`]):
 /// `solidcraft-cli mcp` draws them on a GPU (a software GPU driver where there is no GPU), with the
 /// CPU rasterizer as the last resort.
 pub struct Headless {
@@ -199,10 +199,10 @@ pub struct Headless {
     /// Orientation for renders; the camera is refitted to the model every time.
     pub view: StandardView,
     /// Application layout persists across calls, outside Session/document undo.
-    pub panels: solidcraft_engine::panels::PanelResult<solidcraft_engine::panels::commands::InMemoryPanelBackend>,
+    pub panels: tanit_engine::panels::PanelResult<tanit_engine::panels::commands::InMemoryPanelBackend>,
     /// The design as the last step's `delta` left it ([`Backend::step_state`]): the next one
     /// measures only the bodies that are not the very same as there.
-    last_step: Option<std::sync::Arc<solidcraft_engine::step_delta::StepState>>,
+    last_step: Option<std::sync::Arc<tanit_engine::step_delta::StepState>>,
 }
 
 impl Default for Headless {
@@ -213,7 +213,7 @@ impl Default for Headless {
 
 impl Headless {
     pub fn new(mut session: Session) -> Self {
-        match solidcraft_engine::render::job::CpuHost::for_platform() {
+        match tanit_engine::render::job::CpuHost::for_platform() {
             Ok(host) => {
                 if let Err(e) = session.set_render_job_host(Some(host)) {
                     session.log.push(format!("image host unavailable: {e}"));
@@ -221,14 +221,14 @@ impl Headless {
             }
             Err(e) => session.log.push(format!("image host unavailable: {e}")),
         }
-        Headless { session, view: StandardView::Iso, panels: solidcraft_engine::panels::commands::InMemoryPanelBackend::empty(), last_step: None }
+        Headless { session, view: StandardView::Iso, panels: tanit_engine::panels::commands::InMemoryPanelBackend::empty(), last_step: None }
     }
-    pub fn with_panels(mut self, panels: solidcraft_engine::panels::commands::InMemoryPanelBackend) -> Self {
+    pub fn with_panels(mut self, panels: tanit_engine::panels::commands::InMemoryPanelBackend) -> Self {
         self.panels = Ok(panels);
         self
     }
     fn execute_command(&mut self, id: &str, params: &Value) -> Result<Value, String> {
-        use solidcraft_engine::panels::commands;
+        use tanit_engine::panels::commands;
         if commands::is_command(id) {
             self.panels.as_mut().map_err(|reason| commands::error_text(reason.clone()))?.execute(id, params).map_err(commands::error_text)
         } else {
@@ -236,13 +236,13 @@ impl Headless {
         }
     }
     fn panel_sequence(&mut self, method: &str, p: &Value, steps: &[Value]) -> Result<Value, String> {
-        use solidcraft_engine::panels::{Rule, commands, error};
+        use tanit_engine::panels::{Rule, commands, error};
         if steps.len() > 100_000 {
             return Err("script too long".into());
         }
         let rollback = p.get("rollback").and_then(Value::as_bool).unwrap_or(true);
         if method == "engine.batch"
-            && let Some(refusal) = solidcraft_engine::batch_preflight::check(steps, self.session.param_check, &[])
+            && let Some(refusal) = tanit_engine::batch_preflight::check(steps, self.session.param_check, &[])
         {
             return Ok(refusal.reply(steps.len(), rollback));
         }
@@ -257,7 +257,7 @@ impl Headless {
             return self.panels.as_mut().map_err(|reason| commands::error_text(reason.clone()))?.batch(steps).map_err(commands::error_text);
         }
         // A batch that goes through names the features it leaves failing (#24349).
-        let failing_before = solidcraft_engine::batch_failing::Before::read(&self.session);
+        let failing_before = tanit_engine::batch_failing::Before::read(&self.session);
         let mut results = Vec::new();
         for (i, step) in steps.iter().enumerate() {
             let empty = json!({});
@@ -287,7 +287,7 @@ fn dim(p: &Value, k: &str, default: f64) -> u32 {
 
 impl Headless {
     fn call_at_current_level(&mut self, method: &str, p: Value) -> Result<Value, String> {
-        if matches!(method, "engine.execute" | "command") && step_command(&p).is_some_and(solidcraft_engine::panels::commands::is_command) {
+        if matches!(method, "engine.execute" | "command") && step_command(&p).is_some_and(tanit_engine::panels::commands::is_command) {
             let empty = json!({});
             return self.execute_command(step_command(&p).unwrap_or_default(), p.get("params").filter(|p| !p.is_null()).unwrap_or(&empty));
         }
@@ -295,7 +295,7 @@ impl Headless {
             && let Some(steps) = p
                 .as_array()
                 .or_else(|| p.get("commands").and_then(Value::as_array))
-                .filter(|steps| steps.iter().any(|step| step_command(step).is_some_and(solidcraft_engine::panels::commands::is_command)))
+                .filter(|steps| steps.iter().any(|step| step_command(step).is_some_and(tanit_engine::panels::commands::is_command)))
         {
             return self.panel_sequence(method, &p, steps);
         }
@@ -311,18 +311,18 @@ impl Headless {
             "engine.commands" => s.execute("engine.commands", &json!({})).map_err(|e| e.to_string()),
             "document.inspect" => s.execute("document.inspect", &p).map_err(|e| e.to_string()),
             "document.revision" => s.execute("document.revision", &p).map_err(|e| e.to_string()),
-            "document.selection" => Ok(json!({"selection": solidcraft_engine::selection_context::selection_reply(s)})),
+            "document.selection" => Ok(json!({"selection": tanit_engine::selection_context::selection_reply(s)})),
             "ui.help" if p.get("item").is_none_or(Value::is_null) => {
-                Ok(json!({"version": env!("CARGO_PKG_VERSION"), "commit": solidcraft_engine::io::source_commit()}))
+                Ok(json!({"version": env!("CARGO_PKG_VERSION"), "commit": tanit_engine::io::source_commit()}))
             }
             "ui.view" => {
                 let v = str_p("view").unwrap_or("home");
                 match v {
                     // Fit keeps the orientation, also of a camera `view.apply` chose.
                     "fit" => {
-                        let b = solidcraft_engine::view::bounds(s).map_err(|e| e.to_string())?;
+                        let b = tanit_engine::view::bounds(s).map_err(|e| e.to_string())?;
                         if let Some(c) = s.camera.as_mut() {
-                            c.fit(&solidcraft_engine::render::view_bounds(&b));
+                            c.fit(&tanit_engine::render::view_bounds(&b));
                         }
                     }
                     _ => {
@@ -343,7 +343,7 @@ impl Headless {
                 let cam = match s.camera {
                     Some(cam) => cam,
                     None => {
-                        let mut cam = solidcraft_engine::view::home_camera(s).map_err(|e| e.to_string())?;
+                        let mut cam = tanit_engine::view::home_camera(s).map_err(|e| e.to_string())?;
                         cam.set_view(self.view);
                         cam
                     }
@@ -353,17 +353,17 @@ impl Headless {
                 let guides = Guides { grid: shown("grid"), axes: shown("axes") };
                 let path = str_p("path").ok_or("missing `path`")?;
                 // A path outside the agent's folders is refused before anything is drawn.
-                solidcraft_engine::io::vfs::check(path).map_err(|e| format!("{path}: {e}"))?;
-                let mut scene = solidcraft_engine::view::scene_with_guides(s, &cam, &s.section, guides).map_err(|e| e.to_string())?;
+                tanit_engine::io::vfs::check(path).map_err(|e| format!("{path}: {e}"))?;
+                let mut scene = tanit_engine::view::scene_with_guides(s, &cam, &s.section, guides).map_err(|e| e.to_string())?;
                 // Drawn on the GPU by the renderer the host installed (`solidcraft-cli mcp`).
-                use solidcraft_engine::capture;
+                use tanit_engine::capture;
                 let (png, labels) = if labels {
                     let (png, labels) = capture::png_with_body_labels(s, &mut scene, &cam, w, h, false)?;
                     (png, Some(labels))
                 } else {
                     (capture::png(&scene, &cam, w, h)?, None)
                 };
-                solidcraft_engine::io::vfs::write(path, &png.bytes).map_err(|e| format!("{path}: {e}"))?;
+                tanit_engine::io::vfs::write(path, &png.bytes).map_err(|e| format!("{path}: {e}"))?;
                 let mut reply = json!({
                     "path": path,
                     "bytes": png.bytes.len(),
@@ -397,7 +397,7 @@ impl Headless {
                         && (s == self.session.document_id
                             || s == self.session.doc.name
                             // The same file however its path is spelled, as the desktop app finds a tab.
-                            || self.session.path.as_deref().is_some_and(|p| solidcraft_engine::io::vfs::same_file(p, s)))
+                            || self.session.path.as_deref().is_some_and(|p| tanit_engine::io::vfs::same_file(p, s)))
                 }
                 _ => false,
             };
@@ -438,8 +438,8 @@ impl Backend for Headless {
     fn in_process(&self) -> bool {
         true
     }
-    fn step_state(&mut self) -> Option<std::sync::Arc<solidcraft_engine::step_delta::StepState>> {
-        let now = std::sync::Arc::new(solidcraft_engine::step_delta::StepState::take(&self.session, self.last_step.as_deref()));
+    fn step_state(&mut self) -> Option<std::sync::Arc<tanit_engine::step_delta::StepState>> {
+        let now = std::sync::Arc::new(tanit_engine::step_delta::StepState::take(&self.session, self.last_step.as_deref()));
         self.last_step = Some(now.clone());
         Some(now)
     }

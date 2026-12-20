@@ -21,8 +21,8 @@ pub fn active_backend() -> &'static str {
     #[cfg(all(feature = "solidcore", not(feature = "backend-occt")))]
     {
         #[cfg(feature = "backend-loopback")]
-        if solidcraft_kernel_solidcore::loopback::on() {
-            return solidcraft_kernel_solidcore::loopback::NAME;
+        if tanit_kernel_solidcore::loopback::on() {
+            return tanit_kernel_solidcore::loopback::NAME;
         }
         "solidcore"
     }
@@ -63,8 +63,8 @@ pub fn kernel_route() -> KernelRoute {
     if backend != "solidcore" {
         versions.insert(backend.to_owned(), built_in);
     }
-    let routed = solidcraft_kernel_api::asked::route();
-    let registered = solidcraft_kernel_api::asked::registered().map(|k| (k.backend(), k.version()));
+    let routed = tanit_kernel_api::asked::route();
+    let registered = tanit_kernel_api::asked::registered().map(|k| (k.backend(), k.version()));
     let route = match registered {
         Some((name, version)) => {
             versions.insert(name.0.to_owned(), version.unwrap_or_else(|| "unknown".to_owned()));
@@ -87,11 +87,11 @@ pub fn kernel_route() -> KernelRoute {
 
 /// The route this process runs, as a design records it (`docs/design/kernel-layer.md` §5): each
 /// operation not on solidcore by name, `*` for the kernel asked first for the rest
-/// ([`solidcraft_kernel_api::route::Route::spelling`]). Empty on the all-solidcore route, so a
+/// ([`tanit_kernel_api::route::Route::spelling`]). Empty on the all-solidcore route, so a
 /// design built on it records nothing; a backend the router runs itself (the loopback, Open
 /// CASCADE) is `*` then.
 pub fn route_spelling() -> std::collections::BTreeMap<String, String> {
-    let spelling = solidcraft_kernel_api::asked::route().spelling();
+    let spelling = tanit_kernel_api::asked::route().spelling();
     match active_backend() {
         backend if spelling.is_empty() && backend != "solidcore" => std::collections::BTreeMap::from([("*".to_owned(), backend.to_owned())]),
         _ => spelling,
@@ -101,7 +101,7 @@ pub fn route_spelling() -> std::collections::BTreeMap<String, String> {
 /// A route a design records ([`route_spelling`]) in words, for what a report says: `all
 /// solidcore` for an empty one.
 pub fn route_spelling_words(spelling: &std::collections::BTreeMap<String, String>) -> String {
-    solidcraft_kernel_api::route::Route::from_spelling(spelling).0.words()
+    tanit_kernel_api::route::Route::from_spelling(spelling).0.words()
 }
 
 /// The backend whose persistent geometry caches can be trusted. An experimental
@@ -125,7 +125,7 @@ pub fn persistent_cache_backend() -> Option<&'static str> {
 /// name every cache has today. `None` as [`persistent_cache_backend`].
 pub fn persistent_cache_kernel() -> Option<String> {
     let backend = persistent_cache_backend()?;
-    Some(cache_kernel_name(backend, &solidcraft_kernel_api::asked::route().spelling()))
+    Some(cache_kernel_name(backend, &tanit_kernel_api::asked::route().spelling()))
 }
 
 /// [`persistent_cache_kernel`] of `backend` on the route `spelling` spells.
@@ -158,7 +158,7 @@ mod tests {
     fn a_report_names_the_kernels_route() {
         let route = kernel_route();
         assert_eq!(route.versions.get("solidcore").map(String::as_str), Some(env!("CARGO_PKG_VERSION")));
-        if active_backend() == "solidcore" && solidcraft_kernel_api::asked::registered().is_none() {
+        if active_backend() == "solidcore" && tanit_kernel_api::asked::registered().is_none() {
             assert_eq!(route.route, "all solidcore");
             assert_eq!(route.line(), format!("Kernel: all solidcore (solidcore {})", env!("CARGO_PKG_VERSION")));
         }

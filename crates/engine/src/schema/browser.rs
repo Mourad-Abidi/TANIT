@@ -7,8 +7,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
-use solidcraft_doc::BrowserEntry;
-use solidcraft_doc::ids::ObjectId;
+use tanit_doc::BrowserEntry;
+use tanit_doc::ids::ObjectId;
 
 use super::canvas::CanvasPlane;
 use super::check::{located, whole};
@@ -1214,8 +1214,8 @@ impl OpacityState {
     }
 }
 
-impl From<&solidcraft_doc::display_opacity::DisplayOpacity> for OpacityState {
-    fn from(o: &solidcraft_doc::display_opacity::DisplayOpacity) -> Self {
+impl From<&tanit_doc::display_opacity::DisplayOpacity> for OpacityState {
+    fn from(o: &tanit_doc::display_opacity::DisplayOpacity) -> Self {
         OpacityState {
             bodies: o.bodies().clone(),
             placements: o.placements().map(|p| PlacementOpacityState { path: p.path, percent: p.percent }).collect(),
@@ -1223,8 +1223,8 @@ impl From<&solidcraft_doc::display_opacity::DisplayOpacity> for OpacityState {
     }
 }
 
-impl From<&solidcraft_doc::Visibility> for VisibilityState {
-    fn from(v: &solidcraft_doc::Visibility) -> Self {
+impl From<&tanit_doc::Visibility> for VisibilityState {
+    fn from(v: &tanit_doc::Visibility) -> Self {
         VisibilityState {
             hidden_bodies: v.hidden_bodies.clone(),
             hidden_occurrences: v.hidden_occurrences.clone(),
@@ -1258,7 +1258,7 @@ impl<'de> Deserialize<'de> for OpacityPercent {
 
 /// A percentage as `browser.opacity` reads one.
 pub(crate) fn opacity_percent(value: &Value) -> Option<u8> {
-    value.as_u64().and_then(|p| u8::try_from(p).ok()).filter(|p| *p <= solidcraft_doc::display_opacity::OPAQUE)
+    value.as_u64().and_then(|p| u8::try_from(p).ok()).filter(|p| *p <= tanit_doc::display_opacity::OPAQUE)
 }
 
 impl JsonSchema for OpacityPercent {
@@ -1660,7 +1660,7 @@ fn target_schema() -> Value {
 /// The camera `view.save` keeps, as the handler reads it: finite numbers and a positive
 /// distance. A `name` inside it is replaced by the call's `name`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ViewCamera(pub solidcraft_doc::NamedView);
+pub struct ViewCamera(pub tanit_doc::NamedView);
 
 impl<'de> Deserialize<'de> for ViewCamera {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -1749,7 +1749,7 @@ pub struct ViewResetHomeParams {}
 pub struct ViewHome {
     /// The camera Home goes to now; none: the iso view framing the model.
     #[schemars(with = "Option<ViewEntry>")]
-    pub home: Option<solidcraft_doc::NamedView>,
+    pub home: Option<tanit_doc::NamedView>,
     /// In the warn parameter-check mode: what the call's parameters got wrong.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub param_warnings: Vec<String>,
@@ -1837,7 +1837,7 @@ pub struct PlaneSized {
 pub struct ViewListParams {}
 
 /// A named view, as `view.list` gives it. Only its schema is described here: the reply carries
-/// the design's own [`solidcraft_doc::NamedView`] values.
+/// the design's own [`tanit_doc::NamedView`] values.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ViewEntry {
     /// The view's name.
@@ -1856,7 +1856,7 @@ pub struct ViewEntry {
     pub roll: f64,
     /// World axis pointing up, serialized as "z" or "y".
     #[schemars(with = "String")]
-    pub up: solidcraft_viewport::UpAxis,
+    pub up: tanit_viewport::UpAxis,
     /// The design frame the angles are in: the design's own FRONT and TOP when the view was
     /// saved, or the frame its camera named. Left out: the up axis.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1877,7 +1877,7 @@ pub struct ViewEntryFrame {
 pub struct ViewListResult {
     /// The design's named views, in the order they were made.
     #[schemars(with = "Vec<ViewEntry>")]
-    pub views: Vec<solidcraft_doc::NamedView>,
+    pub views: Vec<tanit_doc::NamedView>,
     /// In the warn parameter-check mode: what the call's parameters got wrong.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub param_warnings: Vec<String>,
@@ -1886,7 +1886,7 @@ pub struct ViewListResult {
 /// The camera `view.apply` turns to, as the handler reads it: `up` is refused, `roll` is finite,
 /// the pitch within ±π/2 and the rest finite with a positive distance.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ApplyCamera(pub solidcraft_viewport::Camera);
+pub struct ApplyCamera(pub tanit_viewport::Camera);
 
 impl<'de> Deserialize<'de> for ApplyCamera {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -1969,13 +1969,13 @@ impl JsonSchema for ViewApplyParams {
 
 /// Which face `view.frame` sets: `front` or `top`, in lower case.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameFaceParam(pub solidcraft_viewport::FrameFace);
+pub struct FrameFaceParam(pub tanit_viewport::FrameFace);
 
 impl<'de> Deserialize<'de> for FrameFaceParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)?.as_str() {
-            Some("front") => Ok(FrameFaceParam(solidcraft_viewport::FrameFace::Front)),
-            Some("top") => Ok(FrameFaceParam(solidcraft_viewport::FrameFace::Top)),
+            Some("front") => Ok(FrameFaceParam(tanit_viewport::FrameFace::Front)),
+            Some("top") => Ok(FrameFaceParam(tanit_viewport::FrameFace::Top)),
             _ => Err(D::Error::custom("must be front or top")),
         }
     }
@@ -1995,7 +1995,7 @@ impl JsonSchema for FrameFaceParam {
 /// key, `null` included; a bad `frame` is refused).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FrameCamera {
-    pub camera: solidcraft_viewport::Camera,
+    pub camera: tanit_viewport::Camera,
     pub framed: bool,
 }
 
@@ -2043,8 +2043,8 @@ pub enum ViewFrameResult {
         top: [f64; 3],
         /// The camera now, looking at the face that was set.
         #[schemars(with = "CameraParam")]
-        #[serde(serialize_with = "solidcraft_viewport::serialize_captured")]
-        camera: solidcraft_viewport::Camera,
+        #[serde(serialize_with = "tanit_viewport::serialize_captured")]
+        camera: tanit_viewport::Camera,
         /// In the warn parameter-check mode: what the call's parameters got wrong.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         param_warnings: Vec<String>,
@@ -2055,8 +2055,8 @@ pub enum ViewFrameResult {
         frame: (),
         /// The camera now, at Home.
         #[schemars(with = "CameraParam")]
-        #[serde(serialize_with = "solidcraft_viewport::serialize_captured")]
-        camera: solidcraft_viewport::Camera,
+        #[serde(serialize_with = "tanit_viewport::serialize_captured")]
+        camera: tanit_viewport::Camera,
         /// In the warn parameter-check mode: what the call's parameters got wrong.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         param_warnings: Vec<String>,

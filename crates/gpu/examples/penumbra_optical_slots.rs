@@ -3,16 +3,16 @@
 // platform's libm is fine here (the workspace bans it elsewhere, #13866).
 #![allow(clippy::disallowed_methods)]
 use serde_json::json;
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductMesh, ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
     transmission::Transmission,
 };
-use solidcraft_viewport::surface::OpaqueSurface;
-use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_viewport::surface::OpaqueSurface;
 type R<T> = Result<T, Box<dyn Error>>;
 const WIDTH: u32 = 280;
 const HEIGHT: u32 = 218;

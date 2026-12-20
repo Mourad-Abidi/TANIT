@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
-use solidcraft_geom::drawing_view::NamedView;
+use tanit_geom::drawing_sheet::{self, Orientation, PaperSize};
+use tanit_geom::drawing_view::NamedView;
 
 use super::*;
 use crate::drawing::table::{Kind, SheetTable};
@@ -268,7 +268,7 @@ fn a_balloon_reads_the_list_it_names_else_the_only_one() {
 /// balloons read counts only those on its sheet.
 #[test]
 fn a_list_counts_only_the_balloons_that_read_it() {
-    use solidcraft_geom::table::Ballooned;
+    use tanit_geom::table::Ballooned;
     let (mut d, [one, two]) = ballooned();
     let sheet = d.sheets[0].id;
     let other = 1 << 40;

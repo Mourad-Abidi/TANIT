@@ -478,7 +478,7 @@ mod tests {
             "kind": "unclean_exit",
             "message": format!("could not read /home/ada/parts/{CANARY}.sc"),
             "location": "C:\\Users\\ada\\src\\crash.rs:12",
-            "backtrace": ["solidcraft_engine::crash (C:\\Users\\ada\\.cargo\\registry\\src\\index\\solidcraft-engine-0.40.0\\src\\crash.rs:12)"],
+            "backtrace": ["tanit_engine::crash (C:\\Users\\ada\\.cargo\\registry\\src\\index\\solidcraft-engine-0.40.0\\src\\crash.rs:12)"],
             "command": {
                 "command": "solid.extrude",
                 "params": {

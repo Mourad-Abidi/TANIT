@@ -11,8 +11,8 @@ use crate::prefs_appearance::*;
 use crate::prefs_appearance_themes::ThemeAction;
 use crate::theme_files::ThemeFile;
 use egui::Ui;
-use solidcraft_theme::{ColorVision, Tokens};
-use solidcraft_ui_registry as registry;
+use tanit_theme::{ColorVision, Tokens};
+use tanit_ui_registry as registry;
 
 /// What the Appearance page needs from its host: the settings, read and written as a whole, which
 /// rows the host can honour, which an organization's policy sets, and the parts of the page the
@@ -42,7 +42,7 @@ pub trait AppearanceHost {
     }
     /// The language the scale presets' percentages are written in: the host's language preference.
     fn language(&self) -> String {
-        solidcraft_ui_text::language().to_owned()
+        tanit_ui_text::language().to_owned()
     }
     /// How many themes the theme browser lists, for the Theme section's heading: by default the
     /// kit's browser's ([`crate::prefs_appearance_themes::theme_choices`]).
@@ -68,7 +68,7 @@ pub trait AppearanceHost {
     /// Whether the operating system is dark now, for the Day and Night themes: by default what the
     /// window toolkit says, else whether the theme in use is dark.
     fn system_dark(&self, ctx: &egui::Context) -> bool {
-        ctx.system_theme().map_or_else(solidcraft_theme::is_dark, |theme| theme == egui::Theme::Dark)
+        ctx.system_theme().map_or_else(tanit_theme::is_dark, |theme| theme == egui::Theme::Dark)
     }
     /// Whether a theme file the host follows is on: the browser then shows no theme as chosen.
     fn following_theme_file(&self) -> bool {
@@ -148,8 +148,8 @@ pub fn appearance_page<H: AppearanceHost>(ui: &mut Ui, host: &mut H) {
     crate::settings_page(ui, |ui| {
         crate::settings_heading_with_tag(
             ui,
-            solidcraft_ui_text::tr_by_id("prefs.structure.appearance"),
-            solidcraft_ui_text::tr_by_id("prefs.structure.appearance_note"),
+            tanit_ui_text::tr_by_id("prefs.structure.appearance"),
+            tanit_ui_text::tr_by_id("prefs.structure.appearance_note"),
             host.heading_tag(),
         );
         theme(host, ui);
@@ -169,8 +169,8 @@ fn theme(host: &mut impl AppearanceHost, ui: &mut Ui) {
     if !host.offers("theme") {
         return;
     }
-    let count = host.theme_count().map(|count| solidcraft_ui_text::format("prefs.appearance.theme_count", &[("count", &count.to_string())]));
-    crate::settings_section_count(ui, "theme", solidcraft_ui_text::tr_by_id("ui.theme"), count.as_deref(), |ui| {
+    let count = host.theme_count().map(|count| tanit_ui_text::format("prefs.appearance.theme_count", &[("count", &count.to_string())]));
+    crate::settings_section_count(ui, "theme", tanit_ui_text::tr_by_id("ui.theme"), count.as_deref(), |ui| {
         let locked = host.locked("theme");
         crate::settings_locked_row(ui, locked, |ui| host.theme_picker(ui));
         host.theme_rows(ui);
@@ -181,9 +181,9 @@ fn theme(host: &mut impl AppearanceHost, ui: &mut Ui) {
 /// view rows has the theme file rows under a neutral heading.
 fn view(host: &mut impl AppearanceHost, ui: &mut Ui, t: &Tokens) {
     let (key, heading) = if host.has_view_rows() {
-        ("viewport_logo", solidcraft_ui_text::tr_by_id("prefs.appearance.viewport_logo"))
+        ("viewport_logo", tanit_ui_text::tr_by_id("prefs.appearance.viewport_logo"))
     } else {
-        ("colour", solidcraft_ui_text::tr_by_id("prefs.appearance.colour"))
+        ("colour", tanit_ui_text::tr_by_id("prefs.appearance.colour"))
     };
     crate::settings_section(ui, key, heading, |ui| {
         crate::settings_form(ui, t.space_24 * 6.0 + t.space_6, |ui| {
@@ -200,7 +200,7 @@ fn scale(s: &mut AppearanceSettings, host: &mut impl AppearanceHost, ui: &mut Ui
     if !offers_scale && !offers_font {
         return;
     }
-    crate::settings_section(ui, "scale", solidcraft_ui_text::tr_by_id("prefs.scale_text"), |ui| {
+    crate::settings_section(ui, "scale", tanit_ui_text::tr_by_id("prefs.scale_text"), |ui| {
         if offers_scale {
             let locked = host.locked("ui_scale");
             let language = host.language();
@@ -222,8 +222,8 @@ fn scale(s: &mut AppearanceSettings, host: &mut impl AppearanceHost, ui: &mut Ui
 /// The interface scale's slider and presets; returns the scale they leave, for the preview.
 fn scale_controls(ui_scale: &mut f32, language: &str, ui: &mut Ui) -> f32 {
     crate::settings_form(ui, 0.0, |ui| {
-        crate::row(ui, solidcraft_ui_text::tr_by_id("prefs.appearance.interface_scale"), |ui| {
-            let response = crate::named_control(ui, solidcraft_ui_text::tr_by_id("prefs.appearance.interface_scale"), |ui| {
+        crate::row(ui, tanit_ui_text::tr_by_id("prefs.appearance.interface_scale"), |ui| {
+            let response = crate::named_control(ui, tanit_ui_text::tr_by_id("prefs.appearance.interface_scale"), |ui| {
                 crate::slider(
                     ui,
                     ui_scale,
@@ -231,12 +231,12 @@ fn scale_controls(ui_scale: &mut f32, language: &str, ui: &mut Ui) -> f32 {
                     crate::Slider { step: Some(0.05), format: |v| format!("{:.0} %", v * 100.0), ..Default::default() },
                 )
             })
-            .backing_on_hover_text(solidcraft_ui_text::tr_by_id("prefs.scale_note"));
+            .backing_on_hover_text(tanit_ui_text::tr_by_id("prefs.scale_note"));
             registry::publish_target("prefs:scale", response.rect);
         });
     });
     ui.horizontal_wrapped(|ui| {
-        let locale = solidcraft_ui_text::Locale::for_language(language);
+        let locale = tanit_ui_text::Locale::for_language(language);
         for value in UI_SCALE_PRESETS {
             let percent = format!("{:.0}", value * 100.0);
             let chip = crate::button(
@@ -256,16 +256,16 @@ fn scale_controls(ui_scale: &mut f32, language: &str, ui: &mut Ui) -> f32 {
 /// The interface font: the host's chooser and font file buttons, then a specimen in the font.
 fn font_rows(host: &mut impl AppearanceHost, ui: &mut Ui) {
     let locked = host.locked("ui_font");
-    crate::settings_font_row(ui, solidcraft_ui_text::tr_by_id("prefs.font"), |ui, part| {
+    crate::settings_font_row(ui, tanit_ui_text::tr_by_id("prefs.font"), |ui, part| {
         if part == 0 {
             crate::settings_locked_row(ui, locked, |ui| host.font_family_row(ui));
             return;
         }
         ui.add_enabled_ui(!locked, |ui| host.font_file_row(ui));
     });
-    ui.scope(|ui| crate::font_specimen(ui, solidcraft_ui_text::tr_by_id("prefs.font_sample")))
+    ui.scope(|ui| crate::font_specimen(ui, tanit_ui_text::tr_by_id("prefs.font_sample")))
         .response
-        .backing_on_hover_text(solidcraft_ui_text::tr_by_id("prefs.font_fallback"));
+        .backing_on_hover_text(tanit_ui_text::tr_by_id("prefs.font_fallback"));
 }
 
 /// The Colour vision section: the mode, then the host's figures in the mode being chosen.
@@ -273,15 +273,15 @@ fn colour_vision(s: &mut AppearanceSettings, host: &mut impl AppearanceHost, ui:
     if !host.offers("color_vision") {
         return;
     }
-    crate::settings_section(ui, "colour_vision", solidcraft_ui_text::tr_by_id("ui.colour_vision"), |ui| {
+    crate::settings_section(ui, "colour_vision", tanit_ui_text::tr_by_id("ui.colour_vision"), |ui| {
         let mode = s.color_vision;
         let locked = host.locked("color_vision");
         crate::settings_locked_below(ui, locked, |ui| {
             crate::settings_form(ui, t.form_label_width, |ui| {
-                let label = solidcraft_ui_text::tr_by_id("ui.colour_vision_mode");
-                crate::settings_row_help(ui, label, solidcraft_ui_text::tr_by_id("prefs.appearance.colour_vision_help"), |ui| {
+                let label = tanit_ui_text::tr_by_id("ui.colour_vision_mode");
+                crate::settings_row_help(ui, label, tanit_ui_text::tr_by_id("prefs.appearance.colour_vision_help"), |ui| {
                     let modes = ColorVision::ALL;
-                    let labels: Vec<_> = modes.iter().map(|m| solidcraft_ui_text::tr_by_id(m.label_id())).collect();
+                    let labels: Vec<_> = modes.iter().map(|m| tanit_ui_text::tr_by_id(m.label_id())).collect();
                     let mut selected = modes.iter().position(|m| *m == mode).unwrap_or(0);
                     if crate::settings_segments(ui, label, &mut selected, &labels)
                         && let Some(chosen) = modes.get(selected)
@@ -292,7 +292,7 @@ fn colour_vision(s: &mut AppearanceSettings, host: &mut impl AppearanceHost, ui:
                         registry::publish_target("prefs:color_vision", rect);
                     }
                     for each in ColorVision::ALL {
-                        if let Some(at) = registry::handle_at(&format!("dialog:{label}:{}", solidcraft_ui_text::tr_by_id(each.label_id()))) {
+                        if let Some(at) = registry::handle_at(&format!("dialog:{label}:{}", tanit_ui_text::tr_by_id(each.label_id()))) {
                             registry::publish_handle(&format!("prefs:color_vision:{}", each.id()), at);
                         }
                     }

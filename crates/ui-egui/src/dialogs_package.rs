@@ -56,8 +56,8 @@ pub fn params(f: &Package, path: &str) -> Value {
 /// OK: ask where to save the package, then make it.
 pub fn run(app: &mut SolveApp, f: &Package) -> Result<(), String> {
     let form = f.clone();
-    let name = format!("{}.{}", app.session.save_as_name(), solidcraft_engine::io::DESIGN_EXT);
-    app.pick_save(&name, &[solidcraft_engine::io::DESIGN_EXT], move |app, path| {
+    let name = format!("{}.{}", app.session.save_as_name(), tanit_engine::io::DESIGN_EXT);
+    app.pick_save(&name, &[tanit_engine::io::DESIGN_EXT], move |app, path| {
         let Some(path) = path else { return };
         if let Ok(r) = app.run("file.package", params(&form, &path)) {
             report(app, &path, &r);
@@ -71,17 +71,14 @@ pub(crate) fn report(app: &mut SolveApp, path: &str, r: &Value) {
     let shown = crate::display_user_path(path).to_string();
     let missing: Vec<&str> = r["not_included"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     match missing.first() {
-        None => app.set_localized_status(solidcraft_ui_text::format("package.done", &[("path", &shown)]), false),
+        None => app.set_localized_status(tanit_ui_text::format("package.done", &[("path", &shown)]), false),
         Some(first) => {
             for m in &missing {
                 app.session.echo(format!("Package: {m}"));
             }
             let count = missing.len().to_string();
             let first = crate::i18n::tr_diagnostic(first);
-            app.set_localized_status(
-                solidcraft_ui_text::format("package.done_missing", &[("path", &shown), ("count", &count), ("first", &first)]),
-                true,
-            );
+            app.set_localized_status(tanit_ui_text::format("package.done_missing", &[("path", &shown), ("count", &count), ("first", &first)]), true);
         }
     }
 }
@@ -119,7 +116,7 @@ mod tests {
 
     #[test]
     fn links_that_could_not_come_in_are_said_in_the_status() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         report(&mut app, "p.sc", &json!({"not_included": ["the history of plate couldn't be brought in"]}));
         assert!(
             app.messages.iter().any(|m| m.text.contains("p.sc") && m.text.contains('1')),

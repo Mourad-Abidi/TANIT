@@ -7,9 +7,9 @@
 use crate::dialogs::tool_body::ToolBody;
 use crate::tool_form::Field;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::Sel;
+use tanit_engine::Session;
+use tanit_engine::doc::expr::Kind as ValueKind;
 
 use crate::SolveApp;
 use crate::dialogs_assembly::Asm;
@@ -108,7 +108,7 @@ fn pick(inputs: &[SelInput], i: usize) -> Option<(&str, cad_values::Vec3)> {
 fn picked_radius(s: &Session, inputs: &[SelInput], i: usize) -> Option<f64> {
     let (body, point) = pick(inputs, i)?;
     let st = crate::open_meshing::session_world(s);
-    solidcraft_engine::kernel::cylinder_face_at(&st.body(body)?.body, point).map(|c| c.radius)
+    tanit_engine::kernel::cylinder_face_at(&st.body(body)?.body, point).map(|c| c.radius)
 }
 
 /// Size `i` in mm: the picked face's radius, or the typed one.
@@ -133,7 +133,7 @@ pub fn rows<H: ToolBody>(app: &mut SolveApp, host: &mut H, f: &mut CouplingForm,
     let (la, lb) = (joints_that(s, true), joints_that(s, turn_b));
     if la.is_empty() || lb.is_empty() {
         let need = if turn_b { "needs two joints that turn" } else { "needs a joint that turns and one that slides" };
-        return host.show([Field::hint("coupling_needs_joints", solidcraft_ui_text::tr_label(need))]);
+        return host.show([Field::hint("coupling_needs_joints", tanit_ui_text::tr_label(need))]);
     }
     // A face picked on a part chooses the joint that part turns on, once.
     for (i, slot) in [&mut f.a, &mut f.b].into_iter().enumerate() {
@@ -160,10 +160,10 @@ pub fn rows<H: ToolBody>(app: &mut SolveApp, host: &mut H, f: &mut CouplingForm,
     let joint_b = Field::choice("cp_b", role_b, &mut pos_b, &labels_b);
     let radius_row = |host: &mut H, i, id, label, value: &mut String| {
         if let Some(radius) = picked_radius(s, inputs, i) {
-            let text = format!("{} mm  ({})", trim(radius), solidcraft_ui_text::tr_label("picked"));
+            let text = format!("{} mm  ({})", trim(radius), tanit_ui_text::tr_label("picked"));
             host.show([Field::value(id, label, &text)])
         } else if pick(inputs, i).is_some() {
-            host.show([Field::value(id, label, solidcraft_ui_text::tr_label("not a round face"))])
+            host.show([Field::value(id, label, tanit_ui_text::tr_label("not a round face"))])
         } else {
             host.show([Field::expr(id, label, value, "")])
         }
@@ -203,7 +203,7 @@ pub fn rows<H: ToolBody>(app: &mut SolveApp, host: &mut H, f: &mut CouplingForm,
     let label = if f.animate { tr!("ui.joint_stop") } else { tr!("ui.joint_play") };
     host.show([Field::labeled_action("animate", "Animate", label, true, &mut toggle_animation)
         .target("dialog:Animate")
-        .with_help(solidcraft_ui_text::tr_label("Play the joint's motion in the view"))]);
+        .with_help(tanit_ui_text::tr_label("Play the joint's motion in the view"))]);
     if toggle_animation {
         f.animate = !f.animate;
     }

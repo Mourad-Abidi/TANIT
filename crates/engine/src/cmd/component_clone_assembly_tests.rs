@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use super::*;
 use cad_values::Vec3;
-use solidcraft_doc::joints::{Coupling, Joint, JointKind, MotionLink, NamedOrigin, Size, Snap, XRef};
-use solidcraft_doc::motion::{ContactSet, ExplodedView, MotionStudy, StudyKey};
-use solidcraft_doc::{IDENTITY, Occurrence};
+use tanit_doc::joints::{Coupling, Joint, JointKind, MotionLink, NamedOrigin, Size, Snap, XRef};
+use tanit_doc::motion::{ContactSet, ExplodedView, MotionStudy, StudyKey};
+use tanit_doc::{IDENTITY, Occurrence};
 
 fn at(occurrence: u64) -> JointOrigin {
     JointOrigin::new(occurrence, Snap::Point { point: Vec3::ZERO, z: None, x: None })
@@ -14,9 +14,9 @@ fn secondary_construction_axis_clone_remaps_the_feature_identity() {
     let source = JointOrigin::new(
         1,
         Snap::Plane {
-            plane: Box::new(solidcraft_doc::PlaneRef::Origin { name: "XY".into() }),
+            plane: Box::new(tanit_doc::PlaneRef::Origin { name: "XY".into() }),
             pick: None,
-            x: Some(serde_json::from_value(solidcraft_derive::json!({"reference": {"type": "construction", "feature": 17}})).unwrap()),
+            x: Some(serde_json::from_value(tanit_derive::json!({"reference": {"type": "construction", "feature": 17}})).unwrap()),
         },
     );
     let doc = Document::default();
@@ -111,7 +111,7 @@ fn documents() -> (Document, Document) {
 
 #[test]
 fn secondary_alignment_hole_axis_clone_remaps_cylinder_face_and_occurrence() {
-    use solidcraft_doc::joints::AlignmentRef;
+    use tanit_doc::joints::AlignmentRef;
     let (mut source, mut destination) = documents();
     source.assembly.joints[0].a.snap = Snap::FaceCenter {
         pick: Vec3::ZERO,
@@ -129,16 +129,14 @@ fn secondary_alignment_hole_axis_clone_remaps_cylinder_face_and_occurrence() {
 
 #[test]
 fn secondary_alignment_circle_center_clone_remaps_both_rim_identities() {
-    use solidcraft_doc::joints::AlignmentRef;
+    use tanit_doc::joints::AlignmentRef;
     let (mut source, mut destination) = documents();
     source.assembly.joints[0].a.snap = Snap::FaceCenter {
         pick: Vec3::ZERO,
         face: Some("F1:top".into()),
         x: Some(XRef::Reference {
-            reference: serde_json::from_value::<AlignmentRef>(
-                solidcraft_derive::json!({"type":"circle_center","name":"F10:bore:side:0","end":"F1:top"}),
-            )
-            .unwrap(),
+            reference: serde_json::from_value::<AlignmentRef>(tanit_derive::json!({"type":"circle_center","name":"F10:bore:side:0","end":"F1:top"}))
+                .unwrap(),
             reverse: true,
         }),
     };
@@ -204,7 +202,7 @@ fn secondary_alignment_copy_remaps_face_names_and_keeps_independent_inversion() 
 
 #[test]
 fn secondary_alignment_feedback_copy_remaps_construction_and_sketch_author_features() {
-    use solidcraft_doc::joints::AlignmentRef;
+    use tanit_doc::joints::AlignmentRef;
     for reference in [AlignmentRef::Construction { feature: 10 }, AlignmentRef::SketchLine { sketch: 10, curve: "l1".into() }] {
         let (mut source, mut destination) = documents();
         source.assembly.joints[0].a.snap =
@@ -323,7 +321,7 @@ fn second_copy_has_unique_names_and_keeps_global_contact_switches_unchanged() {
 #[test]
 fn paste_new_internal_motion_study_drives_only_the_copied_assembly_and_reopens() {
     use serde_json::Value;
-    use solidcraft_derive::json;
+    use tanit_derive::json;
     fn run(s: &mut crate::Session, command: &str, params: Value) -> Value {
         s.execute(command, &params).unwrap_or_else(|e| panic!("{command}: {e}"))
     }
@@ -370,7 +368,7 @@ fn paste_new_internal_motion_study_drives_only_the_copied_assembly_and_reopens()
 #[test]
 fn paste_new_copies_a_joints_suppression_column_to_the_copys_joint() {
     use serde_json::Value;
-    use solidcraft_derive::json;
+    use tanit_derive::json;
     fn run(s: &mut crate::Session, command: &str, params: Value) -> Value {
         s.execute(command, &params).unwrap_or_else(|e| panic!("{command}: {e}"))
     }
@@ -401,7 +399,7 @@ fn paste_new_copies_a_joints_suppression_column_to_the_copys_joint() {
 #[test]
 fn paste_new_gives_the_copys_joint_what_folder_columns_do_to_the_originals() {
     use serde_json::Value;
-    use solidcraft_derive::json;
+    use tanit_derive::json;
     fn run(s: &mut crate::Session, command: &str, params: Value) -> Value {
         s.execute(command, &params).unwrap_or_else(|e| panic!("{command}: {e}"))
     }

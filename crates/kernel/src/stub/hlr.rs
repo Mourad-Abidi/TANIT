@@ -1,13 +1,13 @@
-//! The stub build's hidden lines, as `solidcraft_kernel::hlr`: kernel-api's values under the
+//! The stub build's hidden lines, as `tanit_kernel::hlr`: kernel-api's values under the
 //! names the solidcore build's adapter gives them, a body prepared for drawing that never exists
 //! ([`Prepared`]), and every drawing refused ([`HlrError::Unsupported`] with [`NO_KERNEL`]).
 // The stub answers without reading the arguments.
 #![allow(unused_variables)]
 
-use solidcraft_kernel_api::record::Vec3;
-use solidcraft_kernel_api::record::brep::Brep;
+use tanit_kernel_api::record::Vec3;
+use tanit_kernel_api::record::brep::Brep;
 
-pub use solidcraft_kernel_api::hlr::{
+pub use tanit_kernel_api::hlr::{
     CurveAccuracy, Drawing, EdgeKind, HlrError, Line, MAX_COORDINATE, MAX_ITEMS, MAX_THREADS, MAX_TRIM_SAMPLES, OUTLINE_TRIM_SAMPLES, Options, Piece,
     Placement, Serial, Silhouette, Source, Stats, Unsupported, View, Visibility, Workers,
 };

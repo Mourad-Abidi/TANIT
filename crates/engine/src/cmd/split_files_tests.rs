@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -28,7 +28,7 @@ fn shapes(s: &Session) -> Vec<[i64; 4]> {
         .bodies
         .iter()
         .map(|b| {
-            let m = solidcraft_kernel::measure(&b.body).unwrap();
+            let m = tanit_kernel::measure(&b.body).unwrap();
             let c = [m.centroid.x, m.centroid.y, m.centroid.z].map(|v| (v * 100.0).round() as i64);
             [m.volume.round() as i64, c[0], c[1], c[2]]
         })

@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use solidcraft_doc::metadata::Owner;
-use solidcraft_doc::{Document, IDENTITY, Mat, Metadata};
-use solidcraft_kernel::{ExportBody, StepHeader, step_export_bodies};
+use tanit_doc::metadata::Owner;
+use tanit_doc::{Document, IDENTITY, Mat, Metadata};
+use tanit_kernel::{ExportBody, StepHeader, step_export_bodies};
 
 use super::StepOptions;
 use super::import;
@@ -51,7 +51,7 @@ pub(crate) struct Written {
 /// `folder`. `overwrite` replaces an existing file of the exact same spelling; a case-only clash
 /// with something already in the folder takes a `_N` suffix instead. Without overwrite an existing
 /// case-folded name is refused before any write.
-pub(super) fn write(path: &str, options: &StepOptions, folder: &Path, overwrite: bool, validation: solidcraft_kernel::Validation) -> Result<Written> {
+pub(super) fn write(path: &str, options: &StepOptions, folder: &Path, overwrite: bool, validation: tanit_kernel::Validation) -> Result<Written> {
     if cfg!(target_arch = "wasm32") {
         return Err(bad(CMD, "saving split files needs a disk; it is not available in the web app"));
     }
@@ -66,7 +66,7 @@ pub(super) fn write(path: &str, options: &StepOptions, folder: &Path, overwrite:
     let folder = super::super::design_link::absolute(folder);
     let folder_str = folder.to_string_lossy().into_owned();
     refuse_remote_path(&folder_str)?;
-    solidcraft_io::vfs::check_new(&folder_str).map_err(|e| EngineError::Other(format!("{}: {e}", folder.display())))?;
+    tanit_io::vfs::check_new(&folder_str).map_err(|e| EngineError::Other(format!("{}: {e}", folder.display())))?;
 
     let mut temp = Session::new(Document::new("split"));
     temp.set_validation(validation);
@@ -97,7 +97,7 @@ pub(super) fn write(path: &str, options: &StepOptions, folder: &Path, overwrite:
 
     let mut warnings: Vec<String> =
         imported["warnings"].as_array().map(|w| w.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
-    if options.reader == solidcraft_io::StepReader::Cadmpeg {
+    if options.reader == tanit_io::StepReader::Cadmpeg {
         warnings.push("the cadmpeg reader does not provide product metadata; the split files have none".into());
     }
 
@@ -128,7 +128,7 @@ pub(super) fn write(path: &str, options: &StepOptions, folder: &Path, overwrite:
         ensure_split_folder(&folder)?;
         if let Err(e) = save_leaf(&temp, top, &out, options.y_up, true, step_import.as_ref(), &content_sha256, &mut warnings) {
             if !existed {
-                let _ = solidcraft_io::vfs::remove(&out.to_string_lossy());
+                let _ = tanit_io::vfs::remove(&out.to_string_lossy());
             }
             return Err(e);
         }
@@ -223,20 +223,20 @@ pub(super) fn split_folder_of(path: &str, options: &StepOptions) -> Result<PathB
     // Text-only: refuse UNC / device before absolute() or any disk/network probe.
     refuse_remote_path(&raw)?;
     let folder = super::super::design_link::absolute(Path::new(&raw));
-    solidcraft_io::vfs::check_new(&folder.to_string_lossy()).map_err(|e| EngineError::Other(format!("{}: {e}", folder.display())))?;
+    tanit_io::vfs::check_new(&folder.to_string_lossy()).map_err(|e| EngineError::Other(format!("{}: {e}", folder.display())))?;
     Ok(folder)
 }
 
 fn refuse_remote_path(raw: &str) -> Result<()> {
-    match solidcraft_io::vfs::remote(raw) {
-        Some(solidcraft_io::vfs::Remote::Network(host)) => Err(bad(CMD, format!("`split_folder` on network location \\\\{host} is not supported"))),
-        Some(solidcraft_io::vfs::Remote::Device) => Err(bad(CMD, "`split_folder` names a device or reserved device path")),
+    match tanit_io::vfs::remote(raw) {
+        Some(tanit_io::vfs::Remote::Network(host)) => Err(bad(CMD, format!("`split_folder` on network location \\\\{host} is not supported"))),
+        Some(tanit_io::vfs::Remote::Device) => Err(bad(CMD, "`split_folder` names a device or reserved device path")),
         None => Ok(()),
     }
 }
 
 fn ensure_split_folder(folder: &Path) -> Result<()> {
-    solidcraft_io::vfs::create_new_dir_all(&folder.to_string_lossy()).map_err(|e| EngineError::Other(format!("{}: {e}", folder.display())))
+    tanit_io::vfs::create_new_dir_all(&folder.to_string_lossy()).map_err(|e| EngineError::Other(format!("{}: {e}", folder.display())))
 }
 
 fn file_stem(path: &str, options: &StepOptions) -> String {
@@ -273,7 +273,7 @@ pub(crate) fn sanitize_stem(name: &str) -> String {
     if out.is_empty() || out.chars().all(|c| c == '_') {
         return "Part".into();
     }
-    if solidcraft_io::vfs::is_windows_device_name(out) { format!("_{out}") } else { out.to_string() }
+    if tanit_io::vfs::is_windows_device_name(out) { format!("_{out}") } else { out.to_string() }
 }
 
 /// Unicode format / bidi overrides that must not survive into a file name (see ui-egui `clean_name`).
@@ -296,7 +296,7 @@ fn is_format_or_bidi(c: char) -> bool {
 /// Case-folded, NFC key so `Gear.sc` and `gear.sc`, `Étagère.sc` and `étagère.sc`, and one name in
 /// its composed and decomposed forms collide (Windows / macOS; also within one run on Linux).
 fn name_key(name: &str) -> String {
-    solidcraft_io::vfs::name_key(name)
+    tanit_io::vfs::name_key(name)
 }
 
 /// File / directory names already in `folder`, keyed by [`name_key`]. Missing folder → empty.
@@ -372,7 +372,7 @@ fn unique_path(folder: &Path, stem: &str, overwrite: bool, reserved: &HashSet<St
         }
         let path = folder.join(&name);
         let path_str = path.to_string_lossy();
-        solidcraft_io::vfs::check_new(&path_str).map_err(|e| EngineError::Other(format!("{}: {e}", path.display())))?;
+        tanit_io::vfs::check_new(&path_str).map_err(|e| EngineError::Other(format!("{}: {e}", path.display())))?;
         match classify_target(&path) {
             AtTarget::Other => {
                 return Err(bad(
@@ -392,7 +392,7 @@ fn unique_path(folder: &Path, stem: &str, overwrite: bool, reserved: &HashSet<St
 pub(crate) fn rollback_created(created: &[PathBuf]) -> Vec<(PathBuf, String)> {
     let mut failures = Vec::new();
     for path in created.iter().rev() {
-        match solidcraft_io::vfs::remove(&path.to_string_lossy()) {
+        match tanit_io::vfs::remove(&path.to_string_lossy()) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => failures.push((path.clone(), e.to_string())),
@@ -518,7 +518,7 @@ fn export_owned_bodies<'a>(
     source: &'a Session,
     body_names: &[String],
     stand_up: bool,
-    locals: &'a mut Vec<(String, solidcraft_kernel::Body, Option<[f32; 3]>)>,
+    locals: &'a mut Vec<(String, tanit_kernel::Body, Option<[f32; 3]>)>,
 ) -> Result<Vec<ExportBody<'a>>> {
     let turn = if stand_up { Some(super::quarter_turn_x()) } else { None };
     let state = source.model.state();
@@ -526,12 +526,12 @@ fn export_owned_bodies<'a>(
         let body = state.body(bname).ok_or_else(|| EngineError::Other(format!("split: missing body {bname}")))?;
         let mut offset = source.doc.body_offsets.get(bname).copied().unwrap_or(IDENTITY);
         if let Some(turn) = turn {
-            offset = solidcraft_doc::mat_mul(&turn, &offset);
+            offset = tanit_doc::mat_mul(&turn, &offset);
         }
-        let local = if solidcraft_doc::is_identity(&offset) {
+        let local = if tanit_doc::is_identity(&offset) {
             body.body.clone()
         } else {
-            solidcraft_kernel::place_matrix(&body.body, offset).map_err(|e| EngineError::Other(format!("split: {e}")))?
+            tanit_kernel::place_matrix(&body.body, offset).map_err(|e| EngineError::Other(format!("split: {e}")))?
         };
         let color = source.doc.body_color(body);
         locals.push((bname.clone(), local, color));
@@ -547,9 +547,9 @@ fn add_exported_bodies(dest: &mut Session, name: &str, export: &[ExportBody<'_>]
     }
     let header = StepHeader { file_name: format!("{name}.step"), ..Default::default() };
     let step = step_export_bodies(export, &header).map_err(|e| EngineError::Other(format!("split: {e}")))?;
-    let sf = solidcraft_io::step_import_feature(step.as_bytes(), &format!("{name}.step")).map_err(|e| EngineError::Other(format!("split: {e}")))?;
+    let sf = tanit_io::step_import_feature(step.as_bytes(), &format!("{name}.step")).map_err(|e| EngineError::Other(format!("split: {e}")))?;
     let layers: Vec<Option<String>> = sf.import.bodies.iter().map(|b| b.layer.clone()).collect();
-    let materials: Vec<Option<solidcraft_kernel::FileMaterial>> = sf.import.bodies.iter().map(|b| b.material.clone()).collect();
+    let materials: Vec<Option<tanit_kernel::FileMaterial>> = sf.import.bodies.iter().map(|b| b.material.clone()).collect();
     if wrap {
         let _ = import::add_in_component(
             dest,
@@ -727,7 +727,7 @@ fn save_assembly(
         .map(|o| {
             let mut t = o.transform;
             if let Some(turn) = turn {
-                t = solidcraft_doc::mat_mul(&turn, &t);
+                t = tanit_doc::mat_mul(&turn, &t);
             }
             (o.component, t, Some(o.name.clone()))
         })
@@ -864,7 +864,7 @@ mod sanitize_tests {
         for name in ["CON", "con", "Nul", "PRN", "AUX", "COM1", "com9", "LPT1", "lpt9", "NUL.v2", "Com1 .x", "CONIN$", "COM¹"] {
             let s = sanitize_stem(name);
             assert!(s.starts_with('_'), "{name} → {s}");
-            assert!(!solidcraft_io::vfs::is_windows_device_name(&s), "{name} → {s} still a device");
+            assert!(!tanit_io::vfs::is_windows_device_name(&s), "{name} → {s} still a device");
         }
     }
 

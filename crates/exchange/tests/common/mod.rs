@@ -1,13 +1,13 @@
 //! Designs and measures the contract tests share. Each design is built with the document API and
-//! opened through `solidcraft_exchange::open`; expected values come from the geometry it
+//! opened through `tanit_exchange::open`; expected values come from the geometry it
 //! describes, not from SolidCraft's own output.
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
 
 use cad_values::Vec3;
-use solidcraft_doc::{Document, FeatureKind, Operation, dir_expr, point_expr};
-use solidcraft_exchange::{Body, Edit, Error, MeshVertex, Options, Point, Snapshot, Tolerance, open};
+use tanit_doc::{Document, FeatureKind, Operation, dir_expr, point_expr};
+use tanit_exchange::{Body, Edit, Error, MeshVertex, Options, Point, Snapshot, Tolerance, open};
 
 /// A `length` × 10 × 5 mm box at the origin, its length the user parameter `L`.
 pub fn box_doc(length: &str) -> Document {

@@ -24,7 +24,7 @@ use std::borrow::Cow;
 
 use crate::BackingTooltipExt as _;
 use egui::{Event, Key, Response, Ui, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 use super::grid_tsv::{read_tsv, write_tsv};
 use super::metrics::TableDensity;
@@ -604,7 +604,7 @@ impl<'a> Grid<'a> {
                         table_row.cell_with_info(egui::UiStackInfo::default().with_tag(GRID_CELL), |ui| {
                             let rect = ui.max_rect();
                             if embedded {
-                                solidcraft_ui_registry::publish_rect(&format!("dialog:table:{id}:{key}:cell:{}", column.label), rect);
+                                tanit_ui_registry::publish_rect(&format!("dialog:table:{id}:{key}:cell:{}", column.label), rect);
                             }
                             cells.push((row, col, rect));
                             let cell = Cell { id, sid, row, source_row, col, key: &key, column, rect };
@@ -622,7 +622,7 @@ impl<'a> Grid<'a> {
                 if embedded {
                     // Embedding changes the table's widget namespace, not the grid's public
                     // handles. Keep callers' row targets stable alongside the shared table's.
-                    solidcraft_ui_registry::publish_rect(&format!("dialog:table:{id}:{key}"), response.rect);
+                    tanit_ui_registry::publish_rect(&format!("dialog:table:{id}:{key}"), response.rect);
                 }
                 if let Some(rect) = reveal {
                     table.reveal_row(rect);
@@ -637,7 +637,7 @@ impl<'a> Grid<'a> {
                 let label = label.into_owned();
                 let response = table.add_prompt(ui, &label, &label);
                 if embedded {
-                    solidcraft_ui_registry::publish_target(&format!("dialog:table:{id}:add"), response.rect);
+                    tanit_ui_registry::publish_target(&format!("dialog:table:{id}:add"), response.rect);
                 }
                 if response.clicked() {
                     out.add_row = true;
@@ -906,7 +906,7 @@ fn draw_cell<S: GridSource>(
         info.selected = Some(is_cursor || in_range);
         info
     });
-    solidcraft_ui_registry::publish_target(&handle, rect);
+    tanit_ui_registry::publish_target(&handle, rect);
     // The press's own modifiers: a click and its Shift arrive in the same frame.
     let shift = ui.input(|i| {
         i.events.iter().find_map(|e| match e {
@@ -934,7 +934,7 @@ fn draw_cell<S: GridSource>(
 
 /// A cell's accessible name: "{column}, {row key}" (the column's key when it has no heading).
 fn cell_name(cell: &Cell<'_>) -> String {
-    let column = if cell.column.label.is_empty() { cell.column.key.as_str() } else { solidcraft_ui_text::tr_label(&cell.column.label) };
+    let column = if cell.column.label.is_empty() { cell.column.key.as_str() } else { tanit_ui_text::tr_label(&cell.column.label) };
     format!("{column}, {}", cell.key)
 }
 
@@ -1002,7 +1002,7 @@ fn edit_cell<S: GridSource>(ui: &mut Ui, cell: &Cell<'_>, state: &mut State, sou
         let _ = editor.response.clone().backing_on_hover_text(message.clone());
     }
     let name = cell_name(cell);
-    solidcraft_ui_registry::publish_target(&format!("grid:{}:{}:{}", cell.id, cell.key, cell.column.key), editor.response.rect);
+    tanit_ui_registry::publish_target(&format!("grid:{}:{}:{}", cell.id, cell.key, cell.column.key), editor.response.rect);
     editor.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
     source.drawn(ui, cell.source_row, cell.col, &editor.response, true);
     if editor.taken {
@@ -1453,7 +1453,7 @@ fn paste_block<S: GridSource>(
             if row >= rows && !grows {
                 let fitted = rows.saturating_sub(range.rows.0);
                 out.notice =
-                    Some(solidcraft_ui_text::format("ui.grid_paste_cut_off", &[("rows", &fitted.to_string()), ("total", &block.len().to_string())]));
+                    Some(tanit_ui_text::format("ui.grid_paste_cut_off", &[("rows", &fitted.to_string()), ("total", &block.len().to_string())]));
                 break;
             }
         }

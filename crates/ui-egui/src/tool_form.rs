@@ -21,7 +21,7 @@ mod report;
 pub(crate) use report::filter_claimed_escape;
 pub(crate) mod shaft_figure;
 mod sketch_controls;
-pub(crate) use solidcraft_ui_intent::form::{Accessory, CatalogItem, Content, Control, Element, Field, Numeric, PaletteItem, Report, Swatch};
+pub(crate) use tanit_ui_intent::form::{Accessory, CatalogItem, Content, Control, Element, Field, Numeric, PaletteItem, Report, Swatch};
 
 use crate::ui_kit as kit;
 
@@ -49,7 +49,7 @@ fn render_fields<'a>(ui: &mut egui::Ui, fields: impl IntoIterator<Item = Field<'
     #[cfg(test)]
     let fields = {
         let fields: Vec<_> = fields.into_iter().collect();
-        if let Err(reason) = solidcraft_ui_intent::form::validate(&fields) {
+        if let Err(reason) = tanit_ui_intent::form::validate(&fields) {
             panic!("invalid tool form: {reason}");
         }
         fields
@@ -177,7 +177,7 @@ fn show(
             false
         }
         Element::Binary { label, value, options } => {
-            let translated = options.map(solidcraft_ui_text::tr_label);
+            let translated = options.map(tanit_ui_text::tr_label);
             let mut selected = usize::from(*value);
             let rect = kit::row(ui, label, |ui| ui.scope(|ui| kit::segmented(ui, &mut selected, &translated, Default::default())).response.rect);
             *control_rect = Some(rect);
@@ -187,7 +187,7 @@ fn show(
         Element::Toggle(label, value) => {
             let response = kit::form_checkbox_with_help(ui, label, *value, help);
             *control_rect = Some(response.rect);
-            let translated = solidcraft_ui_text::tr_label(label);
+            let translated = tanit_ui_text::tr_label(label);
             for name in std::iter::once(label).chain((translated != label).then_some(translated)) {
                 for role in ["", "row:", "control:", "checkbox:", "widget:"] {
                     visible_target(ui, &format!("dialog:{role}{name}"), response.rect);
@@ -214,7 +214,7 @@ fn show(
             false
         }
         Element::Status(text, severity) => {
-            use solidcraft_ui_intent::form::ResultSeverity;
+            use tanit_ui_intent::form::ResultSeverity;
             let tone = match severity {
                 ResultSeverity::Normal => kit::StatusTone::Dim,
                 ResultSeverity::Warning => kit::StatusTone::Warning,
@@ -249,12 +249,12 @@ fn show(
                 |ui| render_fields(ui, children, scoped),
             );
             if let Some((scoped, target)) = scoped.zip(delete_target)
-                && let Some(rect) = solidcraft_ui_registry::rect_of(target)
+                && let Some(rect) = tanit_ui_registry::rect_of(target)
             {
                 visible_target(ui, &format!("{scoped}/delete"), rect);
             }
             // The card's stable interaction target toggles its heading even when expanded.
-            *control_rect = solidcraft_ui_registry::rect_of(&format!("dialog:card_header:{label}"));
+            *control_rect = tanit_ui_registry::rect_of(&format!("dialog:card_header:{label}"));
             enter.unwrap_or(false)
         }
         Element::Accessory(control) => accessory::show(ui, id, control, control_rect),

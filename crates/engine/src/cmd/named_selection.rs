@@ -113,8 +113,8 @@ fn held_by_a_file(item: &Value) -> std::result::Result<(), String> {
         match value {
             Value::Number(n) if n.is_f64() => {
                 let x = n.as_f64().unwrap_or(f64::INFINITY);
-                if !x.is_finite() || x.abs() > solidcraft_doc::format::MAX_REAL {
-                    return Err(format!("the number {x} is past what a design file holds ({:e} in size)", solidcraft_doc::format::MAX_REAL));
+                if !x.is_finite() || x.abs() > tanit_doc::format::MAX_REAL {
+                    return Err(format!("the number {x} is past what a design file holds ({:e} in size)", tanit_doc::format::MAX_REAL));
                 }
             }
             Value::Array(values) => stack.extend(values.iter().map(|v| (v, depth + 1))),
@@ -156,8 +156,8 @@ fn with_references(s: &Session, items: Vec<Value>) -> Vec<Value> {
             let index = it.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok());
             let name = match (kind, index) {
                 _ if b.body.is_mesh() || it.get("point").is_none() || it.get("name").is_some() => None,
-                ("face", Some(i)) => solidcraft_doc::naming::face_names(b).get(i).cloned(),
-                ("edge", Some(i)) => solidcraft_doc::naming::edge_names(b).get(i).cloned(),
+                ("face", Some(i)) => tanit_doc::naming::face_names(b).get(i).cloned(),
+                ("edge", Some(i)) => tanit_doc::naming::edge_names(b).get(i).cloned(),
                 _ => None,
             };
             if let Some(o) = it.as_object_mut() {
@@ -176,7 +176,7 @@ fn with_references(s: &Session, items: Vec<Value>) -> Vec<Value> {
 /// renamed to its name after it went, see `Document::rename_body_keys`). A named face or edge is found again by
 /// its name near its saved point; one of a solid with no name has nothing to be found by, and is
 /// gone too. A face or edge of a mesh body, and anything else, is selected as saved.
-fn found(state: &solidcraft_doc::ModelState, mut it: Value) -> Option<Value> {
+fn found(state: &tanit_doc::ModelState, mut it: Value) -> Option<Value> {
     let kind = it.get("type").and_then(Value::as_str).unwrap_or_default().to_string();
     let body_key = match kind.as_str() {
         "body" => "name",
@@ -198,14 +198,14 @@ fn found(state: &solidcraft_doc::ModelState, mut it: Value) -> Option<Value> {
     let Some(name) = it.get("name").and_then(Value::as_str) else {
         return b.body.is_mesh().then_some(it);
     };
-    let near: solidcraft_kernel::api::record::Vec3 = serde_json::from_value(it.get("point")?.clone()).ok()?;
+    let near: tanit_kernel::api::record::Vec3 = serde_json::from_value(it.get("point")?.clone()).ok()?;
     if kind == "face" {
         // A point that picks this face again: once the face has moved off the saved point, its
         // nearest point is on an edge, which the face beside it shares.
-        let (index, point) = solidcraft_doc::naming::face_pick_on_body(state, &body_name, name, near)?;
+        let (index, point) = tanit_doc::naming::face_pick_on_body(state, &body_name, name, near)?;
         Some(json!({"type": "face", "body": body_name, "index": index, "point": point}))
     } else {
-        let point = solidcraft_doc::naming::find_edge(b, name, near).ok()?;
+        let point = tanit_doc::naming::find_edge(b, name, near).ok()?;
         Some(json!({"type": "edge", "body": body_name, "point": point}))
     }
 }
@@ -225,7 +225,7 @@ fn summary(s: &Session, items: &[Value]) -> String {
                     .get("id")
                     .and_then(Value::as_u64)
                     .and_then(|id| s.doc.feature(id))
-                    .is_some_and(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })) =>
+                    .is_some_and(|f| matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })) =>
             {
                 4
             }
@@ -283,7 +283,7 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let count = items.len();
-    s.doc_mut().named_selections.push(solidcraft_doc::NamedSelection { name: name.clone(), items, generated });
+    s.doc_mut().named_selections.push(tanit_doc::NamedSelection { name: name.clone(), items, generated });
     reply(cmd, SelectionSaved { selection: name, count, param_warnings: Vec::new() })
 }
 

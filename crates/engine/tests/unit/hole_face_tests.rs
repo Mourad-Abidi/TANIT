@@ -5,8 +5,8 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::Vec3Geom;
+use tanit_derive::json;
+use tanit_geom::Vec3Geom;
 
 use crate::Session;
 
@@ -27,7 +27,7 @@ fn volume(s: &mut Session) -> f64 {
 
 /// Whether the model holds material at (x, y, z).
 fn solid_at(s: &Session, x: f64, y: f64, z: f64) -> bool {
-    s.model.state().bodies.iter().any(|b| b.body.classify_point(Vec3::new(x, y, z)).unwrap() == solidcraft_kernel::PointClass::Inside)
+    s.model.state().bodies.iter().any(|b| b.body.classify_point(Vec3::new(x, y, z)).unwrap() == tanit_kernel::PointClass::Inside)
 }
 
 /// What the hole feature says (its error and its warning); empty when it is silent.
@@ -266,7 +266,7 @@ fn a_hole_placed_on_a_curved_faces_display_facet_starts_on_the_exact_surface() {
             // before the hole is cut.
             run(&mut s, "timeline.suppress", json!({"feature": "Hole"}));
             let f = s.doc.find_feature("Hole").unwrap().clone();
-            let start_at = solidcraft_doc::hole_start(&s.model.state(), &f, placed, dir);
+            let start_at = tanit_doc::hole_start(&s.model.state(), &f, placed, dir);
             assert!(start_at.dist(start) < 1e-6, "placed {inside} inside at {a}°: hole_start is {start_at:?}, not {start:?}");
         }
     }
@@ -289,7 +289,7 @@ fn an_oblique_axis_from_a_place_inside_a_curved_face_starts_on_the_exact_surface
     );
     run(&mut s, "timeline.suppress", json!({"feature": "Hole"}));
     let f = s.doc.find_feature("Hole").unwrap().clone();
-    let start = solidcraft_doc::hole_start(&s.model.state(), &f, placed, dir);
+    let start = tanit_doc::hole_start(&s.model.state(), &f, placed, dir);
     // The axis meets the cylinder where |(placed - axis) + t dir| = 20, the nearer root.
     let rel = placed - Vec3::new(0.0, 0.0, 20.0);
     let (b, c) = (rel.dot(dir), rel.dot(rel) - 400.0);
@@ -323,7 +323,7 @@ fn a_hole_whose_axis_runs_along_its_face_starts_where_it_was_placed_silently() {
         assert!(solid_at(&s, x, y, z - 10.0), "placed at z = {z}: solid below the bore's bottom");
         run(&mut s, "timeline.suppress", json!({"feature": "Hole"}));
         let f = s.doc.find_feature("Hole").unwrap().clone();
-        let start_at = solidcraft_doc::hole_start(&s.model.state(), &f, placed, dir);
+        let start_at = tanit_doc::hole_start(&s.model.state(), &f, placed, dir);
         assert!(start_at.dist(placed) < 1e-9, "placed at z = {z}: hole_start is {start_at:?}, not {placed:?}");
     }
 }
@@ -554,7 +554,7 @@ fn a_hole_on_a_sketch_alone_skips_pattern_centre_across_parameter_change_and_reo
     assert!(solid_at(&s, cx + 8.0, cy, 5.0), "previous hole site at R=8 must heal");
     check(&mut s, 12.0, "edited R=12");
 
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     check(&mut reopened, 12.0, "reopened R=12");
 
     change(&mut reopened, "R", "6 mm");
@@ -678,7 +678,7 @@ fn a_hole_on_a_sketch_alone_drills_regular_ellipse_at_pattern_centre() {
     assert_eq!(said(&s, "H"), "");
     assert_plate_with_through_holes(&mut s, [60.0, 40.0, 10.0], [30.0, 20.0, 5.0], diameter, &holes, "regular ellipse after redo");
 
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(said(&reopened, "H"), "");
     assert_plate_with_through_holes(&mut reopened, [60.0, 40.0, 10.0], [30.0, 20.0, 5.0], diameter, &holes, "regular ellipse after reopen");
 }
@@ -923,7 +923,7 @@ fn a_hole_on_a_sketch_alone_drills_regular_ellipse_concentric_with_arc() {
         assert_eq!(said(&s, "H"), "", "{label} after redo");
         assert_plate_with_through_holes(&mut s, [60.0, 40.0, 10.0], [30.0, 20.0, 5.0], diameter, &holes, &format!("{label} after redo"));
 
-        let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(said(&reopened, "H"), "", "{label} after reopen");
         assert_plate_with_through_holes(&mut reopened, [60.0, 40.0, 10.0], [30.0, 20.0, 5.0], diameter, &holes, &format!("{label} after reopen"));
     }
@@ -970,7 +970,7 @@ fn a_hole_on_a_sketch_alone_drills_regular_ellipse_concentric_with_arc_at_patter
         assert_eq!(said(&s, "H"), "", "{label} after redo");
         assert_plate_with_through_holes(&mut s, [60.0, 40.0, 10.0], [30.0, 20.0, 5.0], diameter, &holes, &format!("{label} after redo"));
 
-        let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(said(&reopened, "H"), "", "{label} after reopen");
         assert_plate_with_through_holes(&mut reopened, [60.0, 40.0, 10.0], [30.0, 20.0, 5.0], diameter, &holes, &format!("{label} after reopen"));
     }
@@ -1115,7 +1115,7 @@ fn pattern_of_a_flipped_hole_and_round_trip() {
     run(&mut s, "solid.pattern.rectangular", json!({"features": ["H"], "dir1": [1, 0, 0], "count1": 3, "spacing1": 12, "name": "Row"}));
     near(removed(&mut s), 3.0 * 628.3);
     let before = volume(&mut s);
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let mut again = crate::session_new(doc);
     near(volume(&mut again), before);
 }
@@ -1241,7 +1241,7 @@ fn drilled_sketch_points_break_through_a_sloping_back_face() {
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(s.doc.to_json(), saved);
     near(volume(&mut s), left);
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     assert!(reopened.model.result(id).unwrap().error.is_none());
     near(volume(&mut reopened), left);
 }
@@ -1271,7 +1271,7 @@ fn holes_from_a_sketch_on_a_face_drill_that_body_only() {
     for (x, y) in [(5.0, 5.0), (35.0, 35.0), (20.0, 20.0)] {
         assert!(solid_at(&s, x, y, 5.5) && solid_at(&s, x, y, 3.0), "Back is not drilled at ({x}, {y})");
     }
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     near(base - volume(&mut reopened), pi() * 6.25 * 4.0);
 }
 
@@ -1454,7 +1454,7 @@ fn a_saved_hole_turned_towards_a_touching_part_drills_its_own_part_when_opened()
 
 fn hole_direction(s: &Session, name: &str) -> Vec3 {
     match &s.doc.find_feature(name).unwrap().kind {
-        solidcraft_doc::FeatureKind::Hole { direction, .. } => solidcraft_doc::literal_dir(direction).unwrap(),
+        tanit_doc::FeatureKind::Hole { direction, .. } => tanit_doc::literal_dir(direction).unwrap(),
         other => panic!("{name} is not a hole: {}", other.type_name()),
     }
 }
@@ -1558,7 +1558,7 @@ fn a_saved_offset_plane_hole_keeps_starting_at_the_surface() {
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     v["format"] = json!("solidcraft/50");
     v.as_object_mut().unwrap().remove("format_pending");
-    let mut opened = crate::session_new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let mut opened = crate::session_new(tanit_doc::Document::from_json(&v.to_string()).unwrap());
     let from_surface = |s: &Session| {
         !solid_at(s, 20.0, 20.0, 19.0) && !solid_at(s, 20.0, 20.0, 15.5) && solid_at(s, 20.0, 20.0, 14.0) && solid_at(s, 20.0, 20.0, 11.5)
     };
@@ -1645,9 +1645,9 @@ fn a_construction_point_is_not_a_hole_site_and_the_flag_is_saved() {
     assert_eq!((marked["changed"].as_u64(), marked["construction"].as_bool()), (Some(1), Some(true)), "{marked}");
     run(&mut s, "sketch.finish", json!({}));
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).unwrap();
+    let reopened = tanit_doc::Document::from_json(&saved).unwrap();
     let sketch_id = s.model.state().sketches.first().map(|k| k.feature).expect("the sketch");
-    let flags = |d: &solidcraft_doc::Document| d.sketch(sketch_id).unwrap().points.iter().map(|p| (p.id.clone(), p.construction)).collect::<Vec<_>>();
+    let flags = |d: &tanit_doc::Document| d.sketch(sketch_id).unwrap().points.iter().map(|p| (p.id.clone(), p.construction)).collect::<Vec<_>>();
     assert!(flags(&reopened).contains(&("guide".into(), true)) && flags(&reopened).contains(&("mine".into(), false)), "{:?}", flags(&reopened));
     run(&mut s, "solid.hole", json!({"sketch": "Pts", "diameter": 10, "depth": 8, "name": "H"}));
     near(removed(&mut s), 628.3);
@@ -1780,7 +1780,7 @@ fn a_hole_from_its_position_cuts_a_stepped_cylinder_and_survives_reopen_and_para
     };
     check(&mut s, expected);
 
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     reopened.refresh();
     check(&mut reopened, expected);
     change(&mut reopened, "drill_depth", "13 mm");
@@ -2368,10 +2368,14 @@ fn ring_sector_with_tangent_countersink(eps: f64, inward_plane_normal: bool, fli
     );
     {
         let state = s.model.state();
-        let has_outer_radius =
-            state.body("SectorBody").unwrap().body.record().faces.iter().any(
-                |f| matches!(f.surface, solidcraft_kernel::api::record::brep::Surface::Cylinder { radius, .. } if (radius - r_out).abs() < 1e-10),
-            );
+        let has_outer_radius = state
+            .body("SectorBody")
+            .unwrap()
+            .body
+            .record()
+            .faces
+            .iter()
+            .any(|f| matches!(f.surface, tanit_kernel::api::record::brep::Surface::Cylinder { radius, .. } if (radius - r_out).abs() < 1e-10));
         assert!(has_outer_radius, "eps = {eps:e}: outer cylindrical face did not keep radius {r_out}");
     }
     let base_vol = body_volume(&mut s, "SectorBody");
@@ -2713,7 +2717,7 @@ fn a_start_is_on_a_face_by_the_same_fixed_lengths_at_every_size() {
                     assert!(!solid_at(&s, empty.x, empty.y, empty.z) && solid_at(&s, solid.x, solid.y, solid.z), "{what}: the bore ends 3 deep");
                     run(&mut s, "timeline.suppress", json!({"feature": "H"}));
                     let f = s.doc.find_feature("H").unwrap().clone();
-                    let at = solidcraft_doc::hole_start(&s.model.state(), &f, start, *dir);
+                    let at = tanit_doc::hole_start(&s.model.state(), &f, start, *dir);
                     assert!(at.dist(*face) < 1e-6, "{what}: the hole starts at {at:?}, not on the face at {face:?}");
                 }
             }
@@ -3076,9 +3080,9 @@ fn box_with_hole_going(direction: [f64; 3]) -> Session {
 /// reader which changes it already has).
 fn saved_as(file: &Value, format: u32) -> Session {
     let mut file = file.clone();
-    file["format"] = json!(solidcraft_doc::format::format_string(format));
+    file["format"] = json!(tanit_doc::format::format_string(format));
     file.as_object_mut().unwrap().remove("format_pending");
-    crate::session_new(solidcraft_doc::Document::from_json(&file.to_string()).unwrap())
+    crate::session_new(tanit_doc::Document::from_json(&file.to_string()).unwrap())
 }
 
 fn saved_before_this_change(s: &Session) -> Session {
@@ -3086,7 +3090,7 @@ fn saved_before_this_change(s: &Session) -> Session {
 }
 
 fn reopened(s: &Session) -> Session {
-    crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap())
+    crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap())
 }
 
 /// What the drill removes when the away-pointing direction is mirrored into the face: the hole

@@ -1,18 +1,18 @@
 //! How long a body takes to cross a kernel boundary: through STEP text (solidcore's writer, then
 //! its reader, as an adapter without the exact exchange takes a body across) against in memory as
-//! an exact body (`solidcraft_kernel::exact`). Each case is a threaded shaft as the thread
+//! an exact body (`tanit_kernel::exact`). Each case is a threaded shaft as the thread
 //! feature makes one, or a plain body; each crossing runs `RUNS` times and the best is printed.
 //!
 //! `cargo run --release -p solidcraft-kernel-solidcore --example exact_exchange [major pitch turns]...`
 //! (default: M20 x 2.5 over 40 mm, M30 x 1.5 over 100 mm).
 
 // The adapter's own tests and examples, written against the router's name for it.
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
 use std::time::Instant;
 
 use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_kernel::{Body, BoolOp, exact, measure_mass, step_export, step_import};
+use tanit_kernel::{Body, BoolOp, exact, measure_mass, step_export, step_import};
 
 const RUNS: usize = 3;
 
@@ -27,10 +27,10 @@ fn thread(major: f64, pitch: f64, turns: f64) -> Body {
     let section = Loop2::polygon(&[Vec2::new(r0, -half(r0)), Vec2::new(rm, -crest), Vec2::new(rm, crest), Vec2::new(r0, half(r0))]);
     let plane = Plane { origin: Vec3::new(0.0, 0.0, z0), x: Vec3::X, y: Vec3::Z };
     let ridge =
-        solidcraft_kernel::sweep_helix(&plane, &Region2 { outer: section, holes: Vec::new() }, Vec3::ZERO, Vec3::Z, pitch, turns).expect("the ridge");
+        tanit_kernel::sweep_helix(&plane, &Region2 { outer: section, holes: Vec::new() }, Vec3::ZERO, Vec3::Z, pitch, turns).expect("the ridge");
     let core = Region2 { outer: Loop2::circle(Vec2::ZERO, rc), holes: Vec::new() };
-    let core = solidcraft_kernel::extrude(&Plane::XY, &[core], 0.0, len).expect("the core").pop().expect("one core");
-    solidcraft_kernel::boolean(&core, &ridge, BoolOp::Union).expect("the join").expect("a shaft")
+    let core = tanit_kernel::extrude(&Plane::XY, &[core], 0.0, len).expect("the core").pop().expect("one core");
+    tanit_kernel::boolean(&core, &ridge, BoolOp::Union).expect("the join").expect("a shaft")
 }
 
 /// The best of `RUNS` runs of `f`, in seconds, and its last answer.
@@ -62,13 +62,13 @@ fn cross(what: &str, body: &Body) {
     };
     let (out, ex) = best(|| exact::exact_exported(body));
     // No operands here to check a history against.
-    let ex = solidcraft_kernel_api::ExactExported { history: None, ..ex.expect("the exact body") };
+    let ex = tanit_kernel_api::ExactExported { history: None, ..ex.expect("the exact body") };
     let (assembly, _) = best(|| exact::assemble(&ex.body));
     // The same body from a producer that holds no pcurves: every one made.
     let mut bare = ex.body.clone();
     for f in &mut bare.faces {
         for b in &mut f.bounds {
-            if let solidcraft_kernel_api::ExactBound::Edges { uses } = b {
+            if let tanit_kernel_api::ExactBound::Edges { uses } = b {
                 for u in uses {
                     u.pcurve = None;
                 }
@@ -103,9 +103,9 @@ fn main() {
         // M20 x 2.5 over 40 mm and M30 x 1.5 over 100 mm, less a pitch at each end.
         vec![(20.0, 2.5, 14.0), (30.0, 1.5, 64.0)]
     };
-    let block = solidcraft_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 4.0)).expect("a box");
-    let hole = solidcraft_kernel::cylinder(Vec3::new(5.0, 5.0, -1.0), Vec3::Z, 2.0, 6.0).expect("a rod");
-    let drilled = solidcraft_kernel::boolean(&block, &hole, BoolOp::Cut).expect("the cut").expect("a body");
+    let block = tanit_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 4.0)).expect("a box");
+    let hole = tanit_kernel::cylinder(Vec3::new(5.0, 5.0, -1.0), Vec3::Z, 2.0, 6.0).expect("a rod");
+    let drilled = tanit_kernel::boolean(&block, &hole, BoolOp::Cut).expect("the cut").expect("a body");
     cross("a box with a hole", &drilled);
     for (major, pitch, turns) in cases {
         let start = Instant::now();

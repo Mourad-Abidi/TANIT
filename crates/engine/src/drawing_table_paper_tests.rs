@@ -1,7 +1,7 @@
-use solidcraft_doc::drawing::SheetComponent;
-use solidcraft_doc::drawing::table::PartsList;
-use solidcraft_geom::cell::Content;
-use solidcraft_geom::table::Heading;
+use tanit_doc::drawing::SheetComponent;
+use tanit_doc::drawing::table::PartsList;
+use tanit_geom::cell::Content;
+use tanit_geom::table::Heading;
 
 use super::*;
 

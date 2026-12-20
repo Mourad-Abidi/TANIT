@@ -2,7 +2,7 @@
 use crate::job;
 use cad_values::Vec3;
 use robust::{Coord, Coord3D, orient2d, orient3d};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 fn invalid(message: &str) -> job::JobError {
     job::JobError::new(job::ErrorCode::InvalidScene, message)
 }

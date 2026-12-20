@@ -3,9 +3,9 @@ use crate::tool_form::{Field, render};
 use crate::ui_kit as kit;
 use crate::weld_figures::paint_size_figure;
 use egui::{Align, FontId, Layout, Rect, RichText, Sense, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_intent::form::weld::SizeSection;
-use solidcraft_ui_text::tr_by_id as tr;
+use tanit_theme::Tokens;
+use tanit_ui_intent::form::weld::SizeSection;
+use tanit_ui_text::tr_by_id as tr;
 pub(super) fn size(ui: &mut Ui, section: SizeSection<'_>) {
     let t = &Tokens::get();
     let SizeSection { figure, geometry: figure_state, mut rows, focus: focus_dimension, selected } = section;
@@ -20,17 +20,17 @@ pub(super) fn size(ui: &mut Ui, section: SizeSection<'_>) {
     let fields_height = heights.iter().sum::<f32>() + row_gap * rows.len().saturating_sub(1) as f32;
     let figure_height = fw * 120.0 / 176.0;
     let (body, _) = ui.allocate_exact_size(vec2(ui.available_width(), figure_height.max(fields_height)), Sense::hover());
-    solidcraft_ui_registry::publish_rect("weld:size:content", body);
+    tanit_ui_registry::publish_rect("weld:size:content", body);
     let fr = Rect::from_min_size(pos2(body.left(), body.center().y - figure_height / 2.0), vec2(fw, figure_height));
     let mut figure_ui = super::groups::region(ui, fr, "figure");
     let painted = paint_size_figure(&mut figure_ui, t, figure, &figure_state, fw);
-    solidcraft_ui_registry::publish_rect("weld:size:figure", painted.response.rect);
+    tanit_ui_registry::publish_rect("weld:size:figure", painted.response.rect);
     if let Some(letter) = painted.focus {
         *focus_dimension = Some(letter);
         *selected = Some(letter);
     }
     let column = Rect::from_min_size(pos2(fr.right() + t.space_12, body.center().y - fields_height / 2.0), vec2(column_width, fields_height));
-    solidcraft_ui_registry::publish_rect("weld:size:column", column);
+    tanit_ui_registry::publish_rect("weld:size:column", column);
     let mut y = column.top();
     for (index, row) in rows.iter_mut().enumerate() {
         let height = heights.get(index).copied().unwrap_or(t.control_height);
@@ -39,7 +39,7 @@ pub(super) fn size(ui: &mut Ui, section: SizeSection<'_>) {
         let mut letter = super::groups::region(ui, Rect::from_min_size(rect.min, vec2(label_width, t.control_height)), ("letter", row.name));
         letter.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.label(
-                RichText::new(solidcraft_ui_text::tr_by_id(&format!("ui.weld.dim.{}", row.name)))
+                RichText::new(tanit_ui_text::tr_by_id(&format!("ui.weld.dim.{}", row.name)))
                     .font(FontId::monospace(t.font_body))
                     .italics()
                     .color(t.form_dim),
@@ -61,14 +61,14 @@ pub(super) fn size(ui: &mut Ui, section: SizeSection<'_>) {
                 },
             )],
         );
-        solidcraft_ui_registry::publish_rect(&format!("weld:size:input:{index}"), field);
+        tanit_ui_registry::publish_rect(&format!("weld:size:input:{index}"), field);
         if focus {
             *focus_dimension = None;
         }
         if let Some(galley) = hints.get(index).and_then(Option::as_ref) {
             ui.painter().galley(pos2(rect.left(), y + t.control_height + t.space_2), galley.clone(), t.form_dim);
         }
-        solidcraft_ui_registry::publish_rect(&format!("weld:size:row:{index}"), rect);
+        tanit_ui_registry::publish_rect(&format!("weld:size:row:{index}"), rect);
         y += height + row_gap;
     }
 }
@@ -129,7 +129,7 @@ pub(super) fn spot_looks(ui: &mut Ui, labels: &[&str], selected: &mut usize) {
             let mut slot = super::groups::region(ui, rect, index);
             let response =
                 kit::button_at(&mut slot, "specimen", rect, "", if *selected == index { kit::Button::SmallSelected } else { kit::Button::Normal });
-            solidcraft_ui_registry::publish_rect(&format!("weld:look:{index}"), response.rect);
+            tanit_ui_registry::publish_rect(&format!("weld:look:{index}"), response.rect);
             response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), *selected == index, *text));
             let thumb = Rect::from_center_size(
                 pos2(rect.center().x, rect.top() + t.space_4 + (t.control_height * 2.0 - t.space_2) / 2.0),

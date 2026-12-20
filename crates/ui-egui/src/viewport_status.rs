@@ -3,7 +3,7 @@ use crate::{
     SolveApp,
     ui_kit::{self, StatusAction, StatusItem, StatusKind},
 };
-use solidcraft_engine::status_items::{StatusId, StatusItem as Effect, StatusSetting};
+use tanit_engine::status_items::{StatusId, StatusItem as Effect, StatusSetting};
 
 /// An Isolate is in effect and no navigation bar shows an Isolate slot for it (the bar has none,
 /// or the bar is hidden), so a status pill does (#8120).
@@ -90,22 +90,22 @@ pub(crate) fn section_turn(normal: [f64; 3]) -> Option<(usize, [f64; 2])> {
     let n = normal.map(|v| v / len);
     let i = (0..3).max_by(|a, b| n[*a].abs().total_cmp(&n[*b].abs()))?;
     let (x, y, n0) = origin_frame(i)?;
-    let dot = |u: [f64; 3]| solidcraft_kernel::affine::distance_along([0.0; 3], u, n);
+    let dot = |u: [f64; 3]| tanit_kernel::affine::distance_along([0.0; 3], u, n);
     let s = dot(n0).signum();
     let (cx, cy, cz) = (s * dot(x), s * dot(y), s * dot(n0));
     // Rounded to a hundredth of a degree, so a plane on its origin plane reads 0° and not 1e-14°.
     let deg = |r: f64| (r.to_degrees() * 100.0).round() / 100.0 + 0.0;
     // X Angle: the turn from the origin plane's normal towards -y, as the kernel measures it
     // (counter-clockwise, folded into a half turn either way).
-    use solidcraft_kernel::api::Vec2;
-    let a = solidcraft_kernel::affine::counterclockwise_sweep(Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(cz, -cy)).unwrap_or(0.0);
+    use tanit_kernel::api::Vec2;
+    let a = tanit_kernel::affine::counterclockwise_sweep(Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(cz, -cy)).unwrap_or(0.0);
     let a = if a > std::f64::consts::PI { a - std::f64::consts::TAU } else { a };
     Some((i, [deg(a), deg(cx.clamp(-1.0, 1.0).asin())]))
 }
 
 /// The x, y and normal of origin plane `i` (0 "YZ", 1 "XZ", 2 "XY").
 pub(crate) fn origin_frame(i: usize) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
-    let p = solidcraft_kernel::api::Plane::named(["YZ", "XZ", "XY"].get(i)?)?;
+    let p = tanit_kernel::api::Plane::named(["YZ", "XZ", "XY"].get(i)?)?;
     let (x, y) = ([p.x.x, p.x.y, p.x.z], [p.y.x, p.y.y, p.y.z]);
     Some((x, y, [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]))
 }
@@ -138,7 +138,7 @@ pub(crate) fn presentation(app: &SolveApp, effect: &Effect) -> Option<StatusItem
     if !allowed(app).contains(&effect.id) {
         return None;
     }
-    let command = solidcraft_engine::find_command(&effect.command)?;
+    let command = tanit_engine::find_command(&effect.command)?;
     let setting = match effect.setting {
         StatusSetting::Zebra { stripes } => tr!("ui.viewport_status_stripes", count = &stripes.to_string()),
         StatusSetting::Draft { pull, angle_deg } | StatusSetting::Overhang { direction: pull, angle_deg, .. } => {

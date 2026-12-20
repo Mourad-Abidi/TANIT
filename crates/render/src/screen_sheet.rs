@@ -1,7 +1,7 @@
 //! A live plugin screen's picture as renderable geometry: a thin sheet over its face, and the
 //! planar frame that maps the picture onto it (top left at (0, 0), bottom right at (1, 1)).
 
-use solidcraft_geom::Mesh;
+use tanit_geom::Mesh;
 
 use crate::job::textures::PlanarFrame;
 

@@ -10,7 +10,7 @@ mod support;
 #[path = "support/raster.rs"]
 mod raster;
 
-use solidcraft_ui_egui::scenario::Harness;
+use tanit_ui_egui::scenario::Harness;
 
 #[path = "assistant_render.rs"]
 mod assistant_render;

@@ -1,7 +1,7 @@
-//! The router's body-making operations ([`solidcraft_kernel_api::Modelling`]) whose dispatch
+//! The router's body-making operations ([`tanit_kernel_api::Modelling`]) whose dispatch
 //! moved up from solidcore's adapter, family by family (docs/design/kernel-layer.md §1): for each,
 //! the router asks a registered kernel first ([`crate::held_kernel`]) and has the adapter adopt
-//! what it made (`solidcraft_kernel_solidcore::adopt`), else runs the kernel [`which`] names.
+//! what it made (`tanit_kernel_solidcore::adopt`), else runs the kernel [`which`] names.
 //!
 //! The primitives: [`box_solid`], [`cylinder`], [`sphere`], [`torus`], [`wedge`]. Extrusions:
 //! [`extrude`], [`extrude_whole_sides`], [`extrude_planar_regions`], [`extrude_tapered`],
@@ -17,15 +17,15 @@
 //! [`sweep_helix`], [`sweep_helix_radial`], [`swept_volume`], [`loft`], [`loft_with_rails`],
 //! [`loft_regions`], [`loft_to_point`], [`loft_to_point_tangent`], [`loft_to_point_with_rails`].
 
-use solidcraft_kernel_api::record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::{
+use tanit_kernel_api::record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use tanit_kernel_api::{
     Axis2, BoolOp, ChamferSide, DraftCorner, EndChamfer, ExtrudeSides, FilletTurn, HeldBody, HeldKernel, Helix, Modelling, OpKind, Primitive,
     RailFit, RevolveSides, Taper, TrimKeep,
 };
 
 use crate::{Body, PathSeg, PointPath, Result, SplitTool, SweepOptions, Which, which};
-use solidcraft_kernel_solidcore::adopt;
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::adopt;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The axis-aligned box between two opposite corners.
 ///
@@ -77,7 +77,7 @@ fn primitive(p: &Primitive) -> Result<Body> {
         return made.and_then(|made| adopt::primitive(p, made));
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::primitive(p)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::primitive(p)) {
         return made;
     }
     match which(op) {
@@ -113,7 +113,7 @@ fn extruded(plane: &Plane, regions: &[Region2], start: f64, end: f64, sides: Ext
         return made.and_then(|made| adopt::extrusion(plane, regions, start, end, sides, made));
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::extrude(plane, regions, start, end, sides)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::extrude(plane, regions, start, end, sides)) {
         return made;
     }
     match which(op) {
@@ -237,7 +237,7 @@ fn revolved(plane: &Plane, regions: &[Region2], axis: Axis2, angle: f64, whole: 
         return made.and_then(adopt::made_each_from_nothing);
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::revolve(plane, regions, axis, angle, whole, sides)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::revolve(plane, regions, axis, angle, whole, sides)) {
         return made;
     }
     match which(op) {
@@ -270,7 +270,7 @@ fn held_mirror_symmetric(parts: &[&Body], origin: Vec3, normal: Vec3) -> Option<
         Ok(operands) => operands,
         Err(e) => return Some(Err(e)),
     };
-    let held: Vec<&dyn solidcraft_kernel_api::HeldBody> = operands.iter().map(crate::held_kernel::Operand::held).collect();
+    let held: Vec<&dyn tanit_kernel_api::HeldBody> = operands.iter().map(crate::held_kernel::Operand::held).collect();
     crate::held_kernel::ask(what, |k| k.mirror_symmetric(&held, origin, normal))
 }
 
@@ -285,7 +285,7 @@ pub fn boolean(a: &Body, b: &Body, op: BoolOp) -> Result<Option<Body>> {
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::boolean(a, b, op)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::boolean(a, b, op)) {
         return made;
     }
     match which(OpKind::Boolean) {
@@ -296,13 +296,13 @@ pub fn boolean(a: &Body, b: &Body, op: BoolOp) -> Result<Option<Body>> {
 /// The union of `bodies` in one operation, its history over `bodies` in order; at least one
 /// body. Made by the registered kernel the route asks first for booleans when it holds (or
 /// imports) every body and takes it, adopted (`adopt::union_all`); else solidcore's
-/// ([`solidcraft_kernel_solidcore::union_all`]).
+/// ([`tanit_kernel_solidcore::union_all`]).
 ///
 /// # Errors
 /// The run was cancelled, no bodies, or the kernel's refusal (too many bodies, a result its
 /// check refuses).
 pub fn union_all(bodies: &[&Body]) -> Result<Body> {
-    if bodies.len() >= 2 && !solidcraft_kernel_solidcore::watch::cancelled() && !bodies.iter().any(|b| b.is_mesh()) {
+    if bodies.len() >= 2 && !tanit_kernel_solidcore::watch::cancelled() && !bodies.iter().any(|b| b.is_mesh()) {
         let what = OpKind::Boolean.name();
         let operands = match crate::held_kernel::holds_all(bodies, what) {
             Some(Ok(operands)) => Some(operands),
@@ -310,13 +310,13 @@ pub fn union_all(bodies: &[&Body]) -> Result<Body> {
             None => None,
         };
         if let Some(operands) = operands {
-            let held: Vec<&dyn solidcraft_kernel_api::HeldBody> = operands.iter().map(crate::held_kernel::Operand::held).collect();
+            let held: Vec<&dyn tanit_kernel_api::HeldBody> = operands.iter().map(crate::held_kernel::Operand::held).collect();
             if let Some(made) = crate::held_kernel::ask(what, |k| k.union_all(&held)) {
                 return made.and_then(|made| adopt::union_all(made, bodies));
             }
         }
     }
-    crate::held_kernel::reran(OpKind::Boolean.name(), || solidcraft_kernel_solidcore::union_all(bodies))
+    crate::held_kernel::reran(OpKind::Boolean.name(), || tanit_kernel_solidcore::union_all(bodies))
 }
 
 /// The boolean of two bodies the registered kernel the route asks first holds, made by that
@@ -348,10 +348,7 @@ fn held_boolean(a: &Body, b: &Body, op: BoolOp) -> Option<Result<Option<Body>>> 
 fn held_one<T>(
     body: &Body,
     op: OpKind,
-    ask: impl FnOnce(
-        &dyn HeldKernel,
-        &dyn HeldBody,
-    ) -> Option<std::result::Result<(std::sync::Arc<dyn HeldBody>, T), solidcraft_kernel_api::BackendError>>,
+    ask: impl FnOnce(&dyn HeldKernel, &dyn HeldBody) -> Option<std::result::Result<(std::sync::Arc<dyn HeldBody>, T), tanit_kernel_api::BackendError>>,
 ) -> Option<Result<(Body, T)>> {
     crate::result_versions::mark(op);
     let held = match crate::held_kernel::holds(body, op.name())? {
@@ -367,7 +364,7 @@ fn held_one<T>(
 fn held_body_as(
     body: &Body,
     op: OpKind,
-    ask: impl FnOnce(&dyn HeldKernel, &dyn HeldBody) -> Option<std::result::Result<std::sync::Arc<dyn HeldBody>, solidcraft_kernel_api::BackendError>>,
+    ask: impl FnOnce(&dyn HeldKernel, &dyn HeldBody) -> Option<std::result::Result<std::sync::Arc<dyn HeldBody>, tanit_kernel_api::BackendError>>,
     adopt: impl FnOnce(std::sync::Arc<dyn HeldBody>) -> Result<Body>,
 ) -> Option<Result<Body>> {
     crate::result_versions::mark(op);
@@ -382,7 +379,7 @@ fn held_body_as(
 fn held_body(
     body: &Body,
     op: OpKind,
-    ask: impl FnOnce(&dyn HeldKernel, &dyn HeldBody) -> Option<std::result::Result<std::sync::Arc<dyn HeldBody>, solidcraft_kernel_api::BackendError>>,
+    ask: impl FnOnce(&dyn HeldKernel, &dyn HeldBody) -> Option<std::result::Result<std::sync::Arc<dyn HeldBody>, tanit_kernel_api::BackendError>>,
 ) -> Option<Result<Body>> {
     held_one(body, op, |k, h| ask(k, h).map(|r| r.map(|made| (made, ())))).map(|r| r.map(|(b, ())| b))
 }
@@ -398,7 +395,7 @@ pub fn fillet(body: &Body, edges: &[Vec3], radius: f64) -> Result<Body> {
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::fillet(body, edges, radius)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::fillet(body, edges, radius)) {
         return made;
     }
     match which(OpKind::Fillet) {
@@ -418,7 +415,7 @@ pub fn fillet_removing(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTur
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::fillet_removing(body, edges, radius, turn)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::fillet_removing(body, edges, radius, turn)) {
         return made;
     }
     match which(OpKind::Fillet) {
@@ -435,7 +432,7 @@ pub fn fillet_each(body: &Body, edges: &[Vec3], radii: &[f64], turn: FilletTurn)
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::fillet_each(body, edges, radii, turn)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::fillet_each(body, edges, radii, turn)) {
         return made;
     }
     match which(OpKind::Fillet) {
@@ -467,7 +464,7 @@ pub fn chamfer_carrying_face(body: &Body, edges: &[Vec3], distance: f64) -> Resu
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::chamfer_carrying_face(body, edges, distance)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::chamfer_carrying_face(body, edges, distance)) {
         return made;
     }
     match which(OpKind::Chamfer) {
@@ -497,7 +494,7 @@ pub fn chamfer(body: &Body, edges: &[Vec3], distance: f64) -> Result<Body> {
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::chamfer(body, edges, distance)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::chamfer(body, edges, distance)) {
         return made;
     }
     match which(OpKind::Chamfer) {
@@ -549,7 +546,7 @@ pub fn shell(b: &Body, open: &[Vec3], thickness: f64) -> Result<Body> {
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::shell(b, open, thickness)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::shell(b, open, thickness)) {
         return made;
     }
     match which(OpKind::Shell) {
@@ -566,7 +563,7 @@ pub fn thicken(body: &Body, thickness: f64, symmetric: bool) -> Result<Body> {
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::thicken(body, thickness, symmetric)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::thicken(body, thickness, symmetric)) {
         return made;
     }
     match which(OpKind::Thicken) {
@@ -585,7 +582,7 @@ pub fn thicken(body: &Body, thickness: f64, symmetric: bool) -> Result<Body> {
 /// cannot run).
 pub fn delete_faces(body: &Body, faces: &[usize]) -> Result<Body> {
     crate::result_versions::mark_family(crate::result_versions::Family::Offset);
-    solidcraft_kernel_solidcore::delete_faces(body, faces)
+    tanit_kernel_solidcore::delete_faces(body, faces)
 }
 
 /// [`delete_faces`], growing the pick where it refuses (solidcore's adapter's
@@ -593,9 +590,9 @@ pub fn delete_faces(body: &Body, faces: &[usize]) -> Result<Body> {
 ///
 /// # Errors
 /// The plain pick's refusal, where no grown pick heals either.
-pub fn delete_faces_grown(body: &Body, faces: &[usize]) -> Result<solidcraft_kernel_solidcore::Grown> {
+pub fn delete_faces_grown(body: &Body, faces: &[usize]) -> Result<tanit_kernel_solidcore::Grown> {
     crate::result_versions::mark_family(crate::result_versions::Family::Offset);
-    solidcraft_kernel_solidcore::delete_faces_grown(body, faces)
+    tanit_kernel_solidcore::delete_faces_grown(body, faces)
 }
 
 /// The faces nearest `at` moved `distance` along their normals.
@@ -607,7 +604,7 @@ pub fn offset_faces(b: &Body, at: &[Vec3], distance: f64) -> Result<Body> {
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::offset_faces(b, at, distance)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::offset_faces(b, at, distance)) {
         return made;
     }
     match which(OpKind::OffsetFaces) {
@@ -641,7 +638,7 @@ pub fn draft(b: &Body, faces: &[Vec3], neutral: &Plane, pull: Vec3, angle: f64) 
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::draft(b, faces, neutral, pull, angle)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::draft(b, faces, neutral, pull, angle)) {
         return made;
     }
     match which(OpKind::Draft) {
@@ -658,9 +655,7 @@ pub fn draft(b: &Body, faces: &[Vec3], neutral: &Plane, pull: Vec3, angle: f64) 
 /// A face number past the body's faces; the kernel's refusal (a face it cannot tilt).
 pub fn draft_faces(b: &Body, faces: &[usize], neutral: &Plane, pull: Vec3, angle: f64) -> Result<Body> {
     match which(OpKind::Draft) {
-        Which::Solidcore => {
-            crate::held_kernel::reran(OpKind::Draft.name(), || solidcraft_kernel_solidcore::draft_faces(b, faces, neutral, pull, angle))
-        }
+        Which::Solidcore => crate::held_kernel::reran(OpKind::Draft.name(), || tanit_kernel_solidcore::draft_faces(b, faces, neutral, pull, angle)),
     }
 }
 
@@ -671,7 +666,7 @@ pub fn draft_faces(b: &Body, faces: &[usize], neutral: &Plane, pull: Vec3, angle
 pub(crate) fn held_as<M, T>(
     body: &Body,
     op: OpKind,
-    ask: impl FnOnce(&dyn HeldKernel, &dyn HeldBody) -> Option<std::result::Result<M, solidcraft_kernel_api::BackendError>>,
+    ask: impl FnOnce(&dyn HeldKernel, &dyn HeldBody) -> Option<std::result::Result<M, tanit_kernel_api::BackendError>>,
     adopt: impl FnOnce(M) -> Result<T>,
 ) -> Option<Result<T>> {
     crate::result_versions::mark(op);
@@ -704,7 +699,7 @@ fn held_tool<'a>(
     tool: &'a SplitTool,
     sheet: Option<&'a crate::held_kernel::Operand<'_>>,
     k: &dyn HeldKernel,
-) -> Option<solidcraft_kernel_api::HeldSplitTool<'a>> {
+) -> Option<tanit_kernel_api::HeldSplitTool<'a>> {
     adopt::split_tool(tool, sheet.map(crate::held_kernel::Operand::held), k.backend().0)
 }
 
@@ -750,9 +745,7 @@ pub fn split_faces_where_crossed(body: &Body, faces: &[usize], tool: &SplitTool)
         return made;
     }
     match which(OpKind::Split) {
-        Which::Solidcore => {
-            crate::held_kernel::reran(OpKind::Split.name(), || solidcraft_kernel_solidcore::split_faces_where_crossed(body, faces, tool))
-        }
+        Which::Solidcore => crate::held_kernel::reran(OpKind::Split.name(), || tanit_kernel_solidcore::split_faces_where_crossed(body, faces, tool)),
     }
 }
 
@@ -778,7 +771,7 @@ pub fn split_body(body: &Body, tool: &SplitTool) -> Result<Vec<Body>> {
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::split_body(body, tool)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::split_body(body, tool)) {
         return made;
     }
     match which(OpKind::Split) {
@@ -839,7 +832,7 @@ pub fn trim_keep(body: &Body, tool: &SplitTool, keep: TrimKeep) -> Result<Body> 
         return made;
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::trim_keep(body, tool, keep)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::trim_keep(body, tool, keep)) {
         return made;
     }
     match which(OpKind::Split) {
@@ -849,7 +842,7 @@ pub fn trim_keep(body: &Body, tool: &SplitTool, keep: TrimKeep) -> Result<Body> 
 
 /// Two surface bodies trimmed by each other, `a` keeping what `keep_a` says and `b` what `keep_b`
 /// says, one that stops short of the other extended to meet it first when `extend` is set
-/// (`solidcraft_kernel_solidcore::mutual_trim`). Routed here so that it is marked a split
+/// (`tanit_kernel_solidcore::mutual_trim`). Routed here so that it is marked a split
 /// ([`crate::result_versions`]): a saved result names the split family's number. The results'
 /// histories are over `[a]` and `[b]`.
 ///
@@ -860,9 +853,7 @@ pub fn mutual_trim(a: &Body, b: &Body, keep_a: TrimKeep, keep_b: TrimKeep, exten
         return made;
     }
     match which(OpKind::Split) {
-        Which::Solidcore => {
-            crate::held_kernel::reran(OpKind::Split.name(), || solidcraft_kernel_solidcore::mutual_trim(a, b, keep_a, keep_b, extend))
-        }
+        Which::Solidcore => crate::held_kernel::reran(OpKind::Split.name(), || tanit_kernel_solidcore::mutual_trim(a, b, keep_a, keep_b, extend)),
     }
 }
 
@@ -998,7 +989,7 @@ fn helical(plane: &Plane, region: &Region2, helix: &Helix<'_>) -> Result<Body> {
 ///
 /// # Errors
 /// The kernel's refusal (a motion it cannot follow).
-pub fn swept_volume(b: &Body, motion: &solidcraft_kernel_api::sweep::SolidMotion) -> Result<Body> {
+pub fn swept_volume(b: &Body, motion: &tanit_kernel_api::sweep::SolidMotion) -> Result<Body> {
     match which(OpKind::Sweep) {
         Which::Solidcore => crate::held_kernel::reran(OpKind::Sweep.name(), || Solidcore.swept_volume(b, motion)),
     }
@@ -1024,7 +1015,7 @@ pub fn loft_with_rails(sections: &[(Plane, Loop2)], rails: &[Vec<Vec3>], fit: Ra
         return made.and_then(adopt::made_from_nothing);
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::loft_with_rails(sections, rails, fit)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::loft_with_rails(sections, rails, fit)) {
         return made;
     }
     match which(op) {
@@ -1082,7 +1073,7 @@ pub fn loft_to_point_with_rails(plane: &Plane, lp: &Loop2, apex: Vec3, rails: &[
         return made.and_then(adopt::made_from_nothing);
     }
     #[cfg(feature = "backend-occt")]
-    if let Some(made) = crate::foreign::asked(|| solidcraft_kernel_solidcore::occt_exchange::loft_to_point_with_rails(plane, lp, apex, rails, fit)) {
+    if let Some(made) = crate::foreign::asked(|| tanit_kernel_solidcore::occt_exchange::loft_to_point_with_rails(plane, lp, apex, rails, fit)) {
         return made;
     }
     match which(op) {
@@ -1119,8 +1110,8 @@ mod tests {
     /// solidcore alone again.
     #[test]
     fn a_registered_kernel_makes_the_primitives_it_takes() {
-        use solidcraft_kernel_api::asked::{Fallback, with_fallback};
-        use solidcraft_kernel_probe::{NAME, ProbeKernel};
+        use tanit_kernel_api::asked::{Fallback, with_fallback};
+        use tanit_kernel_probe::{NAME, ProbeKernel};
         let probe = || std::sync::Arc::new(ProbeKernel);
         let held_by_probe = |b: &Body| b.held_body().is_some_and(|h| h.backend().0 == NAME);
         let (o, far) = (Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0));
@@ -1145,7 +1136,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_loopbacks_primitives_carry_construction_sources() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let v = Vec3::new;
         let make = || {
             let lid = box_solid(v(100.0, 0.0, 0.0), v(176.8, 89.3, 2.4)).unwrap();
@@ -1176,7 +1167,7 @@ mod tests {
     /// same records as solidcore's builders.
     #[test]
     fn routed_extrusions_and_revolutions_are_solidcores() {
-        use solidcraft_kernel_api::record::Loop2;
+        use tanit_kernel_api::record::Loop2;
         let records = |b: Vec<Body>| b.iter().map(|b| b.record().clone()).collect::<Vec<_>>();
         let poly = |pts: &[(f64, f64)]| Loop2::polygon(&pts.iter().map(|&(x, y)| Vec2::new(x, y)).collect::<Vec<_>>());
         // A side drawn in two pieces, so whole sides join them; set off from the y axis to turn.
@@ -1233,8 +1224,8 @@ mod tests {
     /// solidcore, every region of it.
     #[test]
     fn a_registered_kernel_extrudes_the_profiles_it_takes() {
-        use solidcraft_kernel_api::record::{Loop2, Plane, Region2, Vec2};
-        use solidcraft_kernel_probe::{ProbeBox, ProbeKernel};
+        use tanit_kernel_api::record::{Loop2, Plane, Region2, Vec2};
+        use tanit_kernel_probe::{ProbeBox, ProbeKernel};
         let plane = Plane { origin: Vec3::new(0.0, 0.0, 2.0), x: Vec3::new(0.0, 1.0, 0.0), y: Vec3::new(0.0, 0.0, 1.0) };
         let rect =
             |pts: &[(f64, f64)]| Region2 { outer: Loop2::polygon(&pts.iter().map(|&(x, y)| Vec2::new(x, y)).collect::<Vec<_>>()), holes: Vec::new() };
@@ -1259,8 +1250,8 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_extrudes() {
-        use solidcraft_kernel_api::record::{Loop2, Plane, Region2, Vec2};
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_api::record::{Loop2, Plane, Region2, Vec2};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let plane = Plane::XY;
         let square = |x: f64, y: f64| Region2 {
             outer: Loop2::polygon(&[Vec2::new(x, y), Vec2::new(x + 4.0, y), Vec2::new(x + 4.0, y + 4.0), Vec2::new(x, y + 4.0)]),
@@ -1272,7 +1263,7 @@ mod tests {
             (
                 extrude(&plane, &apart, 0.0, 5.0).unwrap(),
                 extrude_planar_regions(&plane, &overlapping, 0.0, 5.0).unwrap(),
-                extrude_tapered(&plane, &apart[0], 5.0, 1.0, 0.1, solidcraft_kernel_api::DraftCorner::default()).unwrap(),
+                extrude_tapered(&plane, &apart[0], 5.0, 1.0, 0.1, tanit_kernel_api::DraftCorner::default()).unwrap(),
             )
         };
         let (want_apart, want_material, want_tapered) = make();
@@ -1295,8 +1286,8 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernels_extrusions_carry_construction_sources() {
-        use solidcraft_kernel_api::record::{Loop2, Plane, Region2, Vec2};
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_api::record::{Loop2, Plane, Region2, Vec2};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let plane = Plane { origin: Vec3::new(0.0, 0.0, 3.0), ..Plane::XY };
         let holed = Region2 {
             outer: Loop2::polygon(&[Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0), Vec2::new(0.0, 10.0)]),
@@ -1327,8 +1318,8 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_revolves() {
-        use solidcraft_kernel_api::record::{Loop2, Plane, Region2, Vec2};
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_api::record::{Loop2, Plane, Region2, Vec2};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let plane = Plane::XZ;
         let profile = Region2 {
             outer: Loop2::polygon(&[Vec2::new(2.0, 0.0), Vec2::new(5.0, 0.0), Vec2::new(5.0, 3.0), Vec2::new(2.0, 3.0)]),
@@ -1360,8 +1351,8 @@ mod tests {
     /// sphere) is refused in a run that takes no fallback, naming whose it is.
     #[test]
     fn a_registered_kernel_intersects_the_bodies_it_holds() {
-        use solidcraft_kernel_api::asked::{Fallback, with_fallback};
-        use solidcraft_kernel_probe::{ProbeBox, ProbeKernel};
+        use tanit_kernel_api::asked::{Fallback, with_fallback};
+        use tanit_kernel_probe::{ProbeBox, ProbeKernel};
         let probe = || std::sync::Arc::new(ProbeKernel);
         let v = Vec3::new;
         crate::held_kernel::with(probe(), || {
@@ -1393,7 +1384,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernels_booleans_carry_the_operands_roles() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let v = Vec3::new;
         let make = || {
             let a = box_solid(v(0.0, 0.0, 0.0), v(20.0, 20.0, 10.0)).unwrap().with_box_certificate(1).unwrap();
@@ -1424,7 +1415,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_unites_the_bodies_it_holds_at_once() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let v = Vec3::new;
         let make = || {
             let bodies = [
@@ -1485,7 +1476,7 @@ mod tests {
     /// is refused, never run on an empty body.
     #[test]
     fn an_operation_a_registered_kernel_does_not_take_falls_back_counted() {
-        use solidcraft_kernel_probe::ProbeKernel;
+        use tanit_kernel_probe::ProbeKernel;
         let probe = || std::sync::Arc::new(ProbeKernel);
         let boxed = crate::held_kernel::with(probe(), || box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap());
         let chamfered = crate::held_kernel::with(probe(), || chamfer(&boxed, &[Vec3::new(5.0, 0.0, 0.0)], 1.0));
@@ -1503,7 +1494,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_rounds_and_chamfers_the_bodies_it_holds() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let edge = [Vec3::new(5.0, 0.0, 0.0)];
         let solid = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
         let held = hold(solid.clone());
@@ -1542,7 +1533,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_routed_kernel_imports_a_solidcore_operand_once_and_its_results_name_as_solidcore() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let edge = [Vec3::new(5.0, 0.0, 0.0)];
         let top = [Vec3::new(5.0, 10.0, 30.0)];
         let solid = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
@@ -1574,16 +1565,16 @@ mod tests {
 
     #[cfg(feature = "backend-loopback")]
     impl HeldBody for Elsewhere {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId("elsewhere")
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId("elsewhere")
         }
-        fn export(&self) -> std::result::Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
+        fn export(&self) -> std::result::Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
             self.0.held_body().expect("held").export()
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
         }
-        fn topology(&self) -> Option<std::result::Result<solidcraft_kernel_api::HeldTopology, solidcraft_kernel_api::BackendError>> {
+        fn topology(&self) -> Option<std::result::Result<tanit_kernel_api::HeldTopology, tanit_kernel_api::BackendError>> {
             self.0.held_body()?.topology()
         }
     }
@@ -1594,7 +1585,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_routed_kernel_imports_a_body_another_kernel_holds_and_its_results_name_as_solidcore() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let edge = [Vec3::new(5.0, 0.0, 0.0)];
         let solid = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
         let elsewhere = Body::held(std::sync::Arc::new(Elsewhere(hold(solid.clone()))));
@@ -1619,15 +1610,11 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_routed_split_imports_the_sheet_of_its_face_tool() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let solid = box_solid(Vec3::new(-20.0, -20.0, 0.0), Vec3::new(20.0, 20.0, 30.0)).unwrap();
         let tube = cylinder(Vec3::new(0.0, 0.0, -5.0), Vec3::new(0.0, 0.0, 1.0), 10.0, 40.0).unwrap();
-        let side = tube
-            .record()
-            .faces
-            .iter()
-            .position(|f| matches!(f.surface, solidcraft_kernel_api::record::brep::Surface::Cylinder { .. }))
-            .expect("a side");
+        let side =
+            tube.record().faces.iter().position(|f| matches!(f.surface, tanit_kernel_api::record::brep::Surface::Cylinder { .. })).expect("a side");
         let tool = SplitTool::Face { body: &tube, face: side };
         let want = split_body(&solid, &tool).unwrap();
         let got = crate::held_kernel::with(std::sync::Arc::new(LoopbackKernel), || {
@@ -1648,8 +1635,8 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_failure_solidcore_refuses_too_is_a_refusal_not_a_fallback() {
-        use solidcraft_kernel_api::asked::{counts, fallbacks};
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_api::asked::{counts, fallbacks};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let refused = || counts().into_iter().find(|((op, by), _)| op == "fillet" && by == NAME).map_or(0, |(_, c)| c.refused_too);
         let fell = || fallbacks().into_iter().find(|(what, _)| what == "fillet: loopback failed").map_or(0, |(_, n)| n);
         let solid = hold(box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap());
@@ -1681,7 +1668,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_shells_moves_and_drafts_the_bodies_it_holds() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let v = Vec3::new;
         let solid = box_solid(v(0.0, 0.0, 0.0), v(10.0, 20.0, 30.0)).unwrap();
         let held = hold(solid.clone());
@@ -1714,7 +1701,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_cuts_the_bodies_it_holds_at_planes() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let v = Vec3::new;
         let solid = box_solid(v(0.0, 0.0, 0.0), v(10.0, 20.0, 30.0)).unwrap();
         let held = hold(solid.clone());
@@ -1767,8 +1754,8 @@ mod tests {
     #[test]
     fn a_registered_kernel_splits_the_boxes_it_holds() {
         use crate::history::Change;
-        use solidcraft_kernel_api::record::Plane;
-        use solidcraft_kernel_probe::{ProbeBox, ProbeKernel};
+        use tanit_kernel_api::record::Plane;
+        use tanit_kernel_probe::{ProbeBox, ProbeKernel};
         crate::held_kernel::with(std::sync::Arc::new(ProbeKernel), || {
             let a = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
             let probe = |x: &Body| x.held_body().and_then(|h| h.as_any().downcast_ref::<ProbeBox>()).map(ProbeBox::exports);
@@ -1795,8 +1782,8 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_splits_the_bodies_it_holds() {
-        use solidcraft_kernel_api::record::Plane;
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_api::record::Plane;
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let solid = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
         let held = hold(solid.clone());
         let at = Plane { origin: Vec3::new(0.0, 0.0, 12.0), ..Plane::XY };
@@ -1850,8 +1837,8 @@ mod tests {
     /// and options copied to the interface's plain data and back: the same records.
     #[test]
     fn routed_sweeps_and_lofts_are_solidcores() {
-        use solidcraft_kernel_api::SweepOrientation;
-        use solidcraft_kernel_solidcore as adapter;
+        use tanit_kernel_api::SweepOrientation;
+        use tanit_kernel_solidcore as adapter;
         let sq = |h: f64| Loop2::polygon(&[Vec2::new(-h, -h), Vec2::new(h, -h), Vec2::new(h, h), Vec2::new(-h, h)]);
         let rec = |b: Result<Body>| b.map(|b| b.record().clone());
         let region = Region2 { outer: sq(1.0), holes: vec![] };
@@ -1894,7 +1881,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_sweeps_and_lofts() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         let plane = Plane::XY;
         let square = Loop2::polygon(&[Vec2::new(0.0, 0.0), Vec2::new(4.0, 0.0), Vec2::new(4.0, 4.0), Vec2::new(0.0, 4.0)]);
         let region = Region2 { outer: square.clone(), holes: Vec::new() };
@@ -1938,12 +1925,12 @@ mod tests {
     #[derive(Debug)]
     struct Stubbed(&'static str, Body);
 
-    impl solidcraft_kernel_api::HeldBody for Stubbed {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId(self.0)
+    impl tanit_kernel_api::HeldBody for Stubbed {
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId(self.0)
         }
-        fn export(&self) -> std::result::Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-            Ok(solidcraft_kernel_api::Exported { record: self.1.record().clone(), history: None })
+        fn export(&self) -> std::result::Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+            Ok(tanit_kernel_api::Exported { record: self.1.record().clone(), history: None })
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
@@ -1952,13 +1939,13 @@ mod tests {
             &self,
             chord: f64,
             angle: Option<f64>,
-        ) -> Option<std::result::Result<solidcraft_kernel_api::HeldMesh, solidcraft_kernel_api::BackendError>> {
-            let m = match self.1.mesh(&solidcraft_kernel_solidcore::MeshTolerance { chord, angle }) {
+        ) -> Option<std::result::Result<tanit_kernel_api::HeldMesh, tanit_kernel_api::BackendError>> {
+            let m = match self.1.mesh(&tanit_kernel_solidcore::MeshTolerance { chord, angle }) {
                 Ok(m) => m,
-                Err(e) => return Some(Err(solidcraft_kernel_api::BackendError::Invalid(e.to_string()))),
+                Err(e) => return Some(Err(tanit_kernel_api::BackendError::Invalid(e.to_string()))),
             };
             let p = |v: Vec3| [v.x, v.y, v.z];
-            Some(Ok(solidcraft_kernel_api::HeldMesh {
+            Some(Ok(tanit_kernel_api::HeldMesh {
                 positions: m.positions.iter().copied().map(p).collect(),
                 normals: m.normals.iter().copied().map(p).collect(),
                 triangles: m.triangles.clone(),
@@ -1979,8 +1966,8 @@ mod tests {
     /// parts' records: the same answers.
     #[test]
     fn a_registered_kernel_decides_whether_the_parts_it_holds_are_mirror_symmetric() {
-        use solidcraft_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         use std::sync::{Arc, Mutex};
+        use tanit_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         #[derive(Debug)]
         struct Mirrors {
             decides: bool,
@@ -2033,8 +2020,8 @@ mod tests {
     /// the same record either way.
     #[test]
     fn a_registered_kernel_sweeps_along_a_3d_sketch_path() {
-        use solidcraft_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel, SweepOptions};
         use std::sync::{Arc, Mutex};
+        use tanit_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel, SweepOptions};
         #[derive(Debug)]
         struct Sweeps {
             takes: bool,
@@ -2048,7 +2035,7 @@ mod tests {
                 &self,
                 plane: &Plane,
                 region: &Region2,
-                path: &solidcraft_kernel_api::PointPath,
+                path: &tanit_kernel_api::PointPath,
                 options: &SweepOptions,
             ) -> Option<std::result::Result<Arc<dyn HeldBody>, BackendError>> {
                 *self.asked.lock().unwrap() += 1;
@@ -2082,8 +2069,8 @@ mod tests {
     /// from their records: the same pieces.
     #[test]
     fn a_registered_kernel_trims_the_surfaces_it_holds_by_each_other() {
-        use solidcraft_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         use std::sync::{Arc, Mutex};
+        use tanit_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         type Pair = (Arc<dyn HeldBody>, Arc<dyn HeldBody>);
         #[derive(Debug)]
         struct Trims {
@@ -2107,14 +2094,14 @@ mod tests {
                     return None;
                 }
                 let own = |h: &dyn HeldBody| h.as_any().downcast_ref::<Stubbed>().expect("its own sheet").1.clone();
-                let made = solidcraft_kernel_solidcore::mutual_trim(&own(a), &own(b), keep_a, keep_b, extend);
+                let made = tanit_kernel_solidcore::mutual_trim(&own(a), &own(b), keep_a, keep_b, extend);
                 let held = |b: Body| Arc::new(Stubbed("trims", b)) as Arc<dyn HeldBody>;
                 Some(made.map(|(ta, tb)| (held(ta), held(tb))).map_err(|e| BackendError::Invalid(e.to_string())))
             }
         }
         let rect = |plane: &Plane, [u0, v0, u1, v1]: [f64; 4]| {
             let outer = Loop2::polygon(&[Vec2::new(u0, v0), Vec2::new(u1, v0), Vec2::new(u1, v1), Vec2::new(u0, v1)]);
-            solidcraft_kernel_solidcore::patch_region(plane, &Region2 { outer, holes: vec![] }).unwrap()
+            tanit_kernel_solidcore::patch_region(plane, &Region2 { outer, holes: vec![] }).unwrap()
         };
         let floor = rect(&Plane::XY, [-10.0, 0.0, 10.0, 10.0]);
         let wall = rect(&Plane::YZ, [0.0, -10.0, 10.0, 10.0]);
@@ -2150,19 +2137,19 @@ mod tests {
     #[derive(Debug)]
     struct Shifted(&'static str, Body);
 
-    impl solidcraft_kernel_api::HeldBody for Shifted {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId(self.0)
+    impl tanit_kernel_api::HeldBody for Shifted {
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId(self.0)
         }
-        fn export(&self) -> std::result::Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-            Ok(solidcraft_kernel_api::Exported { record: self.1.record().clone(), history: None })
+        fn export(&self) -> std::result::Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+            Ok(tanit_kernel_api::Exported { record: self.1.record().clone(), history: None })
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
         }
-        fn topology(&self) -> Option<std::result::Result<solidcraft_kernel_api::HeldTopology, solidcraft_kernel_api::BackendError>> {
-            use solidcraft_kernel_api::{HeldLoop, HeldShell};
-            let mut t = solidcraft_kernel_api::topology::of_record(self.1.record());
+        fn topology(&self) -> Option<std::result::Result<tanit_kernel_api::HeldTopology, tanit_kernel_api::BackendError>> {
+            use tanit_kernel_api::{HeldLoop, HeldShell};
+            let mut t = tanit_kernel_api::topology::of_record(self.1.record());
             let up = |i: &mut u64| *i += SHIFT;
             for shell in t.regions.iter_mut().flat_map(|r| &mut r.shells) {
                 match shell {
@@ -2198,8 +2185,8 @@ mod tests {
     /// solidcore offset them from the record: the same surface.
     #[test]
     fn a_registered_kernel_offsets_the_faces_it_holds_into_a_surface() {
-        use solidcraft_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         use std::sync::{Arc, Mutex};
+        use tanit_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         const K: u64 = SHIFT;
         #[derive(Debug)]
         struct Offsets {
@@ -2223,7 +2210,7 @@ mod tests {
                 }
                 let own = &body.as_any().downcast_ref::<Shifted>().expect("its own body").1;
                 let picked: Vec<usize> = faces.iter().map(|&id| usize::try_from(id - K).unwrap()).collect();
-                let made = solidcraft_kernel_solidcore::surfaces::offset_faces(own, &picked, distance, tolerance);
+                let made = tanit_kernel_solidcore::surfaces::offset_faces(own, &picked, distance, tolerance);
                 Some(made.map(|b| Arc::new(Stubbed("offsets", b)) as Arc<dyn HeldBody>).map_err(|e| BackendError::Invalid(e.to_string())))
             }
         }
@@ -2249,8 +2236,8 @@ mod tests {
     /// it has solidcore grow it from the record: the same tool.
     #[test]
     fn a_registered_kernel_grows_a_clearance_tool_from_the_body_it_holds() {
-        use solidcraft_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         use std::sync::{Arc, Mutex};
+        use tanit_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         type Asked = (Option<Vec<Vec3>>, f64, Option<f64>);
         #[derive(Debug)]
         struct Tools {
@@ -2273,7 +2260,7 @@ mod tests {
                     return None;
                 }
                 let own = &body.as_any().downcast_ref::<Stubbed>().expect("its own body").1;
-                let made = solidcraft_kernel_solidcore::offset_tool(own, faces, distance, round);
+                let made = tanit_kernel_solidcore::offset_tool(own, faces, distance, round);
                 Some(made.map(|b| Arc::new(Stubbed("tools", b)) as Arc<dyn HeldBody>).map_err(|e| BackendError::Invalid(e.to_string())))
             }
         }
@@ -2298,8 +2285,8 @@ mod tests {
     /// from their records: the same pieces.
     #[test]
     fn a_registered_kernel_splits_the_surface_it_holds_where_a_sheet_cuts_it() {
-        use solidcraft_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         use std::sync::{Arc, Mutex};
+        use tanit_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel};
         type Parts = Option<Vec<Arc<dyn HeldBody>>>;
         #[derive(Debug)]
         struct Splits {
@@ -2316,14 +2303,14 @@ mod tests {
                     return None;
                 }
                 let own = |h: &dyn HeldBody| h.as_any().downcast_ref::<Stubbed>().expect("its own sheet").1.clone();
-                let made = solidcraft_kernel_solidcore::split_sheet_where_it_cuts(&own(body), &own(sheet));
+                let made = tanit_kernel_solidcore::split_sheet_where_it_cuts(&own(body), &own(sheet));
                 let held = |b: Body| Arc::new(Stubbed("splits", b)) as Arc<dyn HeldBody>;
                 Some(made.map(|parts| parts.map(|p| p.into_iter().map(held).collect())).map_err(|e| BackendError::Invalid(e.to_string())))
             }
         }
         let rect = |plane: &Plane, [u0, v0, u1, v1]: [f64; 4]| {
             let outer = Loop2::polygon(&[Vec2::new(u0, v0), Vec2::new(u1, v0), Vec2::new(u1, v1), Vec2::new(u0, v1)]);
-            solidcraft_kernel_solidcore::patch_region(plane, &Region2 { outer, holes: vec![] }).unwrap()
+            tanit_kernel_solidcore::patch_region(plane, &Region2 { outer, holes: vec![] }).unwrap()
         };
         let floor = rect(&Plane::XY, [-10.0, 0.0, 10.0, 10.0]);
         let wall = rect(&Plane::YZ, [0.0, -10.0, 10.0, 10.0]);
@@ -2354,8 +2341,8 @@ mod tests {
     /// record: the same surface.
     #[test]
     fn a_registered_kernel_untrims_a_face_of_the_body_it_holds() {
-        use solidcraft_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel, UntrimHoles};
         use std::sync::{Arc, Mutex};
+        use tanit_kernel_api::{BackendError, BackendId, HeldBody, HeldKernel, UntrimHoles};
         type Asked = (u64, Option<Vec<Vec3>>, bool, bool);
         #[derive(Debug)]
         struct Untrims {
@@ -2384,7 +2371,7 @@ mod tests {
                 }
                 let own = &body.as_any().downcast_ref::<Shifted>().expect("its own body").1;
                 let index = usize::try_from(face - SHIFT).unwrap();
-                let made = solidcraft_kernel_solidcore::untrim(own, index, holes, outer, in_place);
+                let made = tanit_kernel_solidcore::untrim(own, index, holes, outer, in_place);
                 Some(made.map(|b| Arc::new(Stubbed("untrims", b)) as Arc<dyn HeldBody>).map_err(|e| BackendError::Invalid(e.to_string())))
             }
         }

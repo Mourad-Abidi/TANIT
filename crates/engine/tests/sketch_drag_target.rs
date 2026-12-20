@@ -5,8 +5,8 @@ use cad_geom::det::DetMath;
 mod four_bar;
 
 use serde_json::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec2;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec2;
 
 #[test]
 fn angular_drag_keeps_the_horizontal_construction_line() {
@@ -58,8 +58,8 @@ fn an_end_dragged_off_a_horizontal_construction_line_leaves_it_whole() {
             ]) {
                 s.execute(id, &params).unwrap();
             }
-            let point = |s: &solidcraft_engine::Session, id| four_bar::point(s, id).unwrap();
-            let length = |s: &solidcraft_engine::Session| point(s, "c.start").dist(point(s, "c.end"));
+            let point = |s: &tanit_engine::Session, id| four_bar::point(s, id).unwrap();
+            let length = |s: &tanit_engine::Session| point(s, "c.start").dist(point(s, "c.end"));
             let before = length(&s);
             let mut at = point(&s, "l.start");
             for _ in 0..10 {
@@ -114,7 +114,7 @@ fn a_midpoint_line_dragged_off_its_angle_leaves_the_horizontal_line_alone() {
     }
 }
 
-fn drag(s: &mut solidcraft_engine::Session, target: Vec2) {
+fn drag(s: &mut tanit_engine::Session, target: Vec2) {
     let from = four_bar::point(s, "crank.end").unwrap();
     s.execute("sketch.drag", &json!({"entity":"crank.end","from":[from.x,from.y],"to":[target.x,target.y],"live":true})).unwrap();
 }
@@ -215,7 +215,7 @@ fn four_bar_other_joint_follows_the_rocker_arc_and_its_limits() {
     }
 }
 
-fn grab(s: &solidcraft_engine::Session, line: &str, fraction: f64) -> Vec2 {
+fn grab(s: &tanit_engine::Session, line: &str, fraction: f64) -> Vec2 {
     let a = four_bar::point(s, &format!("{line}.start")).unwrap();
     let b = four_bar::point(s, &format!("{line}.end")).unwrap();
     a + (b - a) * fraction
@@ -272,7 +272,7 @@ fn an_offset_edge_grab_rotates_with_the_link_and_does_not_drift() {
         let mut s = four_bar::session().unwrap();
         let target = Vec2::new(-7.0, 11.2);
         let closest = target * (10.0 * local.len() / target.len());
-        let attached = |s: &solidcraft_engine::Session| {
+        let attached = |s: &tanit_engine::Session| {
             let a = four_bar::point(s, "crank.start").unwrap();
             let d = four_bar::point(s, "crank.end").unwrap() - a;
             a + d * local.x + Vec2::new(-d.y, d.x) * local.y
@@ -405,9 +405,9 @@ fn the_coupler_edge_follows_with_both_ends_free_to_rotate() {
 /// Two parallelogram linkages, each held parallel and equal on both pairs of sides (two
 /// redundant constraints each), the upper one hanging off the lower one's moving side and tied
 /// to a fixed pivot by a 30 mm rod: one degree of freedom (#4585).
-fn parallelograms() -> solidcraft_engine::Session {
+fn parallelograms() -> tanit_engine::Session {
     let mut s = crate::session();
-    let run = |s: &mut solidcraft_engine::Session, id: &str, p: serde_json::Value| {
+    let run = |s: &mut tanit_engine::Session, id: &str, p: serde_json::Value| {
         s.execute(id, &p).unwrap_or_else(|e| panic!("{id} {p}: {e}"));
     };
     run(&mut s, "sketch.create", json!({"plane":"XY"}));
@@ -436,7 +436,7 @@ fn parallelograms() -> solidcraft_engine::Session {
 }
 
 /// The parallelograms' lengths, directions and fixed points, as the largest error.
-fn parallelogram_error(s: &solidcraft_engine::Session) -> f64 {
+fn parallelogram_error(s: &tanit_engine::Session) -> f64 {
     let p = |name: &str| four_bar::point(s, name).unwrap();
     let side = |line: &str| p(&format!("{line}.end")) - p(&format!("{line}.start"));
     let mut error = p("bot.start").len().max(p("right.start").dist(Vec2::new(0.0, 20.0)));

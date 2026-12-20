@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use cad_values::Vec3;
-use solidcraft_doc::{Document, Model, ModelBody, ModelState};
+use tanit_doc::{Document, Model, ModelBody, ModelState};
 
 use crate::convert::{self, Budget};
 use crate::error::{Error, FeatureFailure, Result};
@@ -47,7 +47,7 @@ impl Design {
         let mut doc = self.with_overrides(&options.overrides)?;
         let edits = self.apply_edits(&mut doc, &options.edits, allowed)?;
         let (state, failed) = self.evaluate_allowing(&doc, allowed)?;
-        let world = solidcraft_doc::world_state(&doc, &state).map_err(|e| Error::Invalid(format!("placing components: {e}")))?;
+        let world = tanit_doc::world_state(&doc, &state).map_err(|e| Error::Invalid(format!("placing components: {e}")))?;
         if let Some(wanted) = &options.bodies {
             if wanted.len() > MAX_BODIES {
                 return Err(Error::Limit(format!("more than {MAX_BODIES} bodies asked for")));
@@ -169,14 +169,14 @@ impl Design {
                         .collect();
                     let mut features = Vec::with_capacity(crossed.len());
                     for body in &crossed {
-                        let kind = solidcraft_doc::FeatureKind::Split {
-                            body: solidcraft_doc::BodyName(body.0.clone()),
-                            plane: solidcraft_doc::PlaneRef::Custom { plane: cut_plane },
+                        let kind = tanit_doc::FeatureKind::Split {
+                            body: tanit_doc::BodyName(body.0.clone()),
+                            plane: tanit_doc::PlaneRef::Custom { plane: cut_plane },
                             keep_name_at: None,
                             plane_trim: None,
                             tool: None,
                             tool_plane: false,
-                            tool_sheet: solidcraft_doc::SplitSheet::default(),
+                            tool_sheet: tanit_doc::SplitSheet::default(),
                             tool_faces: Vec::new(),
                             tool_bodies: Vec::new(),
                             sketch: None,
@@ -197,13 +197,13 @@ impl Design {
                     if state.body(body.as_str()).is_none() {
                         return Err(Error::NoBody(body.clone()));
                     }
-                    let at = solidcraft_doc::naming::named_face_point(&state, Some(body.as_str()), face.as_str())
+                    let at = tanit_doc::naming::named_face_point(&state, Some(body.as_str()), face.as_str())
                         .map_err(|_| Error::NoFace { body: body.clone(), face: face.clone() })?;
-                    let kind = solidcraft_doc::FeatureKind::SplitFace {
-                        faces: vec![solidcraft_doc::FacePick(at)],
-                        body: Some(solidcraft_doc::BodyName(body.0.clone())),
+                    let kind = tanit_doc::FeatureKind::SplitFace {
+                        faces: vec![tanit_doc::FacePick(at)],
+                        body: Some(tanit_doc::BodyName(body.0.clone())),
                         face_bodies: Vec::new(),
-                        plane: solidcraft_doc::PlaneRef::Custom { plane: cut_plane },
+                        plane: tanit_doc::PlaneRef::Custom { plane: cut_plane },
                         tool: None,
                         sketch: None,
                         loops: false,
@@ -224,7 +224,7 @@ impl Design {
 /// Whether `plane` cuts `b` in pieces: the kernel's split of the exact body (a mesh body is
 /// never cut).
 fn crosses(b: &ModelBody, plane: &cad_values::Plane) -> bool {
-    solidcraft_kernel::split_by_plane(&b.body, plane).is_ok_and(|pieces| pieces.len() > 1)
+    tanit_kernel::split_by_plane(&b.body, plane).is_ok_and(|pieces| pieces.len() > 1)
 }
 
 /// The kernel's plane for an edit's, refused when its point is not finite or the name is empty
@@ -238,7 +238,7 @@ fn edit_plane(kind: &str, name: &str, plane: &Plane) -> Result<cad_values::Plane
     if [x, y, z].iter().any(|c| !c.is_finite() || c.abs() > MAX_VALUE) {
         return Err(Error::Invalid(format!("{kind} `{name}`: the plane's point must be finite")));
     }
-    <cad_values::Plane as solidcraft_geom::PlaneGeom>::from_normal(Vec3::new(x, y, z), Vec3::new(nx, ny, nz))
+    <cad_values::Plane as tanit_geom::PlaneGeom>::from_normal(Vec3::new(x, y, z), Vec3::new(nx, ny, nz))
         .ok_or_else(|| Error::Invalid(format!("{kind} `{name}`: the plane's normal has no direction")))
 }
 

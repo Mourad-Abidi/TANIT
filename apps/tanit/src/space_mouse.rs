@@ -29,13 +29,13 @@ use hidapi::DeviceInfo;
 use hidapi::HidApi;
 use quick_xml::Reader;
 use quick_xml::events::Event;
-use solidcraft_space_mouse::{ButtonSet, Layout};
-use solidcraft_ui_egui::SolveApp;
+use tanit_space_mouse::{ButtonSet, Layout};
+use tanit_ui_egui::SolveApp;
 #[cfg(target_os = "linux")]
-use solidcraft_ui_egui::prefs::SpaceMouseDriver;
+use tanit_ui_egui::prefs::SpaceMouseDriver;
 #[cfg(target_os = "linux")]
-use solidcraft_ui_egui::space_mouse::DriversPresent;
-use solidcraft_ui_egui::space_mouse::{Axes, AxisRule, Calibration, DriverMapping, WheelGuard, calibrated, calibration, navigate_frame};
+use tanit_ui_egui::space_mouse::DriversPresent;
+use tanit_ui_egui::space_mouse::{Axes, AxisRule, Calibration, DriverMapping, WheelGuard, calibrated, calibration, navigate_frame};
 
 /// The fastest the window repaints for the device's reports: a device sends them faster than anyone
 /// sees, and each one used to be a frame of its own.
@@ -61,7 +61,7 @@ static DRIVER_REGISTERED: AtomicBool = AtomicBool::new(false);
 
 const RETRY_AFTER: Duration = Duration::from_secs(2);
 const MAX_PROFILE_BYTES: u64 = 1024 * 1024;
-/// Room for one input report: the 4096 bytes `solidcraft_space_mouse` places fields in, plus the
+/// Room for one input report: the 4096 bytes `tanit_space_mouse` places fields in, plus the
 /// report id. A smaller buffer would cut a longer report short, and a cut report is dropped whole.
 const REPORT_BUFFER_BYTES: usize = 4096 + 1;
 
@@ -377,11 +377,10 @@ impl Reading {
 /// band is for a travel of 350), so a cap whose full push is 50 units does not lose a held full push.
 fn settle_band(calibration: Option<Calibration>) -> Option<u16> {
     let Some(calibration) = calibration else { return Some(HELD_SETTLE_BAND) };
-    if calibration.kind == solidcraft_space_mouse::Kind::Trackball {
+    if calibration.kind == tanit_space_mouse::Kind::Trackball {
         return None;
     }
-    let travel =
-        calibration.axes.iter().filter(|axis| axis.source != solidcraft_space_mouse::NO_SOURCE).flat_map(|axis| axis.full).min().unwrap_or(350);
+    let travel = calibration.axes.iter().filter(|axis| axis.source != tanit_space_mouse::NO_SOURCE).flat_map(|axis| axis.full).min().unwrap_or(350);
     let band = u32::from(HELD_SETTLE_BAND) * u32::from(travel) / 350;
     Some(u16::try_from(band).unwrap_or(HELD_SETTLE_BAND).min(HELD_SETTLE_BAND))
 }
@@ -805,7 +804,7 @@ fn device_layout(device: &hidapi::HidDevice, vendor_id: u16) -> Option<Layout> {
     let mut descriptor = [0_u8; hidapi::MAX_REPORT_DESCRIPTOR_SIZE];
     let read = device.get_report_descriptor(&mut descriptor);
     if let Ok(size @ 1..) = read {
-        return solidcraft_space_mouse::Descriptor::parse(descriptor.get(..size).unwrap_or_default()).layout();
+        return tanit_space_mouse::Descriptor::parse(descriptor.get(..size).unwrap_or_default()).layout();
     }
     let why = match read {
         Err(error) => error.to_string(),
@@ -1381,9 +1380,9 @@ fn read_smed(
 /// as one. Without the driver (or with its helper not running) the HID reader above takes over.
 #[cfg(target_os = "macos")]
 fn start_driver_client(ctx: &Context, shared: &Arc<Mutex<Reading>>) {
-    use solidcraft_3dx_client::Event;
+    use tanit_3dx_client::Event;
     let (ctx, shared) = (ctx.clone(), Arc::clone(shared));
-    let started = solidcraft_3dx_client::start(
+    let started = tanit_3dx_client::start(
         "TANIT",
         move |event| match event {
             Event::DeviceAdded => {
@@ -1530,11 +1529,11 @@ impl SpaceMouse {
     /// The device being read, the buttons down on it (bit N for button N + 1) and those that went
     /// down since the last call, all from one look at the reading, so a button never gets a
     /// device it did not come from.
-    pub fn buttons(&self) -> solidcraft_ui_egui::space_mouse::Buttons {
+    pub fn buttons(&self) -> tanit_ui_egui::space_mouse::Buttons {
         let Ok(mut reading) = self.shared.lock() else { return Default::default() };
         let taps = std::mem::take(&mut reading.taps);
         let long_taps = std::mem::take(&mut reading.long_taps);
-        solidcraft_ui_egui::space_mouse::Buttons {
+        tanit_ui_egui::space_mouse::Buttons {
             device: reading.device.map(Source::key),
             down: reading.buttons,
             taps,
@@ -1562,7 +1561,7 @@ impl SpaceMouse {
         if let Some(device) = app.space_mouse.device.as_deref().filter(|device| device.starts_with("smed ")) {
             // Paused as the keys are for a window with the focus: without it smed shows another
             // page, and the name stays as it was.
-            let paused = !solidcraft_ui_egui::space_mouse::buttons_active(app, ctx, true);
+            let paused = !tanit_ui_egui::space_mouse::buttons_active(app, ctx, true);
             self.drivers.show(lcd::page(app, device, paused), ctx.input(|input| input.focused));
         }
         #[cfg(not(target_os = "linux"))]
@@ -1602,7 +1601,7 @@ impl SpaceMouse {
         if app.space_mouse.logged_device != app.space_mouse.device {
             // Read through smed for the first time: it starts from what was saved for it read directly.
             if let Some(key) = &app.space_mouse.device
-                && solidcraft_ui_egui::space_mouse::adopt_direct_settings(&mut app.preferences, key)
+                && tanit_ui_egui::space_mouse::adopt_direct_settings(&mut app.preferences, key)
             {
                 log::info!("3D mouse: {key} starts from the settings saved for it read directly");
             }
@@ -1692,7 +1691,7 @@ mod fake {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_ui_egui::space_mouse::{DeviceMotion, Motion};
+    use tanit_ui_egui::space_mouse::{DeviceMotion, Motion};
 
     #[test]
     fn hid_guard_skips_a_panicking_probe_and_keeps_other_devices() {
@@ -1784,7 +1783,7 @@ mod tests {
         assert!(decode_report(&[2, 4, 0, 5, 0, 6, 0], layout, &mut reading, later));
         assert_eq!(reading.current(later, Axes::default()), Axes { translation: [0; 3], rotation: [4, 5, 6] });
         // A device sending all six in one report updates both at once.
-        let combined = solidcraft_space_mouse::Descriptor::parse(&[
+        let combined = tanit_space_mouse::Descriptor::parse(&[
             0x05, 0x01, 0x09, 0x08, 0xA1, 0x01, 0x85, 0x01, 0x16, 0xA2, 0xFE, 0x26, 0x5E, 0x01, 0x75, 0x10, 0x95, 0x06, 0x19, 0x30, 0x29, 0x35, 0x81,
             0x02, 0xC0,
         ])
@@ -1799,7 +1798,7 @@ mod tests {
     fn a_group_spread_over_reports_keeps_the_axes_it_already_has() {
         // X in report 1, Y in report 2 (16-bit, -350..350): X arriving mustn't zero Y, and Y
         // arriving mustn't zero X.
-        let split_x_y = solidcraft_space_mouse::Descriptor::parse(&[
+        let split_x_y = tanit_space_mouse::Descriptor::parse(&[
             0x05, 0x01, 0x09, 0x08, 0xA1, 0x01, 0x16, 0xA2, 0xFE, 0x26, 0x5E, 0x01, 0x75, 0x10, 0x95, 0x01, // 1 x 16 bit, -350..350
             0x85, 0x01, 0x09, 0x30, 0x81, 0x02, // report 1: X
             0x85, 0x02, 0x09, 0x31, 0x81, 0x02, // report 2: Y
@@ -1822,8 +1821,7 @@ mod tests {
     fn only_the_axis_itself_keeps_it_alive() {
         // 3Dconnexion's split layout, plus buttons in report 3 (one byte of bits).
         let mut layout = Layout::default();
-        layout.buttons[0] =
-            Some(solidcraft_space_mouse::Field { report_id: 3, bit_offset: 0, bits: 1, logical_min: 0, logical_max: 1, relative: false });
+        layout.buttons[0] = Some(tanit_space_mouse::Field { report_id: 3, bit_offset: 0, bits: 1, logical_min: 0, logical_max: 1, relative: false });
         let now = Instant::now();
         let mut reading = Reading::new(now);
         assert!(decode_report(&[1, 100, 0, 0, 0, 0, 0], layout, &mut reading, now));
@@ -1870,8 +1868,7 @@ mod tests {
     #[test]
     fn a_button_report_asks_for_a_frame_and_a_repeat_only_marks_arrival() {
         let mut layout = Layout::default();
-        layout.buttons[0] =
-            Some(solidcraft_space_mouse::Field { report_id: 3, bit_offset: 0, bits: 1, logical_min: 0, logical_max: 1, relative: false });
+        layout.buttons[0] = Some(tanit_space_mouse::Field { report_id: 3, bit_offset: 0, bits: 1, logical_min: 0, logical_max: 1, relative: false });
         let ctx = Context::default();
         let shared = Mutex::new(Reading::new(Instant::now()));
         let asked = || {
@@ -2037,8 +2034,7 @@ mod tests {
     #[test]
     fn a_press_that_takes_over_counts_as_a_press() {
         let mut layout = Layout::default();
-        layout.buttons[0] =
-            Some(solidcraft_space_mouse::Field { report_id: 3, bit_offset: 0, bits: 1, logical_min: 0, logical_max: 1, relative: false });
+        layout.buttons[0] = Some(tanit_space_mouse::Field { report_id: 3, bit_offset: 0, bits: 1, logical_min: 0, logical_max: 1, relative: false });
         let (none_down, first_down): (&[u8], &[u8]) = (&[3, 0], &[3, 1]);
         let receiver: &[(u64, &[u8])] = &[(0, &[]), (10, &[]), (20, &[])];
         let spacemouse: &[(u64, &[u8])] = &[(5, none_down), (15, first_down), (25, &[])];
@@ -2192,7 +2188,7 @@ mod tests {
 
     #[test]
     fn the_held_settle_band_follows_the_calibrated_travel() {
-        let axis = |source, full: [u16; 2]| solidcraft_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full };
+        let axis = |source, full: [u16; 2]| tanit_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full };
         let calibration =
             |full| Calibration { dead_zone_share: 0.0, kind: Default::default(), axes: std::array::from_fn(|source| axis(source, [full; 2])) };
         assert_eq!(settle_band(None), Some(HELD_SETTLE_BAND));
@@ -2251,13 +2247,13 @@ mod tests {
         let held = Reading { axes, held: true, ..Reading::new(now) };
         let later = now + HELD_SETTLE_AFTER * 4;
         let calibration = |kind| {
-            let axis = |source| solidcraft_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] };
+            let axis = |source| tanit_space_mouse::AxisCalibration { source, reversed: false, rest: 0, dead_zone: 0, full: [350; 2] };
             Calibration { dead_zone_share: 0.0, kind, axes: std::array::from_fn(axis) }
         };
         for (calibration, settles_to_rest) in [
             (None, true),
-            (Some(calibration(solidcraft_space_mouse::Kind::ReturnToCenter)), true),
-            (Some(calibration(solidcraft_space_mouse::Kind::Trackball)), false),
+            (Some(calibration(tanit_space_mouse::Kind::ReturnToCenter)), true),
+            (Some(calibration(tanit_space_mouse::Kind::Trackball)), false),
         ] {
             let read = held.current_with(later, Axes::default(), settle_band(calibration));
             assert_eq!(read == Axes::default(), settles_to_rest, "{calibration:?}");
@@ -2348,7 +2344,7 @@ mod tests {
     fn each_frame_hands_the_view_its_motion_through_the_drivers_mapping() {
         // The reader's latest tilt, and a profile that makes tilt roll: the frame's motion rolls.
         // The frame runs at the reading's own time, so a slow runner can't let the reading go stale.
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let now = Instant::now();
         let mut reading = Reading::new(now);
@@ -2407,7 +2403,7 @@ mod tests {
         Calibration {
             dead_zone_share: 0.0,
             kind: Default::default(),
-            axes: std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration {
+            axes: std::array::from_fn(|source| tanit_space_mouse::AxisCalibration {
                 source,
                 reversed: false,
                 rest: 100,
@@ -2440,7 +2436,7 @@ mod tests {
 
     #[test]
     fn a_calibrated_device_resting_off_zero_doesnt_drift_when_nothing_fresh_arrives() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         app.preferences.space_mouse_calibrations.insert(DEVICE.key(), resting_at_100());
         // A window that has run a frame with focus, as the app's always has by now.
@@ -2462,7 +2458,7 @@ mod tests {
         assert!(!motion(&mut app, fresh, now), "connected, nothing reported yet");
         // The same, while another device's calibration window was open: it ends, and this one
         // doesn't move on the first frame either.
-        app.space_mouse.calibrating = Some(("hid 256f:c63a".into(), solidcraft_space_mouse::Wizard::default()));
+        app.space_mouse.calibrating = Some(("hid 256f:c63a".into(), tanit_space_mouse::Wizard::default()));
         assert!(!motion(&mut app, fresh, now), "connected mid-calibration of another device");
         assert!(app.space_mouse.calibrating.is_none());
         // Translation reported at rest, rotation not for a while.
@@ -2506,7 +2502,7 @@ mod tests {
         cap.raw_input_hook_at(true, &mut raw, now);
         assert!(raw.events.is_empty(), "dropped while the cap moves");
         // Let go, then wait out the quiet time.
-        let later = now + Duration::from_secs_f64(solidcraft_ui_egui::space_mouse::WHEEL_QUIET_S) + Duration::from_millis(60);
+        let later = now + Duration::from_secs_f64(tanit_ui_egui::space_mouse::WHEEL_QUIET_S) + Duration::from_millis(60);
         if let Ok(mut reading) = cap.shared.lock() {
             *reading = Reading::new(later);
         }
@@ -2757,7 +2753,7 @@ mod tests {
         }
         // Its motion reaches the reading navigation takes, as fresh.
         fake.smed_says(r#"{"type":"motion","t":[1,-2,3],"r":[4,5,-6]}"#);
-        let moved = solidcraft_ui_egui::space_mouse::Axes { translation: [1, -2, 3], rotation: [4, 5, -6] };
+        let moved = tanit_ui_egui::space_mouse::Axes { translation: [1, -2, 3], rotation: [4, 5, -6] };
         let until = Instant::now() + Duration::from_secs(3);
         while !{
             let reading = reader.shared.lock().unwrap();
@@ -2783,12 +2779,12 @@ mod tests {
             assert!(Instant::now() < until, "the lock never changed");
             std::thread::sleep(Duration::from_millis(5));
         }
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let ctx = Context::default();
         ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
         let mut raw = egui::RawInput { focused: true, ..Default::default() };
-        solidcraft_ui_egui::space_mouse::buttons_hook(&mut app, &ctx, mouse.buttons(), &mut raw);
+        tanit_ui_egui::space_mouse::buttons_hook(&mut app, &ctx, mouse.buttons(), &mut raw);
         ctx.run_ui(raw, |_| {}).textures_delta.clear();
         assert_eq!(app.space_mouse.lock, Some(false), "Preferences shows the device's lock");
         assert_eq!(fake.world().opens, 0, "the device was left to smed");
@@ -3003,20 +2999,14 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_device_first_read_through_smed_keeps_what_was_saved_for_it_read_directly() {
-        use solidcraft_ui_egui::space_mouse::{ButtonJob, ButtonKey};
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        use tanit_ui_egui::space_mouse::{ButtonJob, ButtonKey};
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let (direct, smed) = ("hid 256f:c633", "smed 256f:c633");
-        let calibration = solidcraft_space_mouse::Calibration {
+        let calibration = tanit_space_mouse::Calibration {
             dead_zone_share: 0.07,
-            kind: solidcraft_space_mouse::Kind::ReturnToCenter,
-            axes: std::array::from_fn(|source| solidcraft_space_mouse::AxisCalibration {
-                source,
-                reversed: false,
-                rest: 3,
-                dead_zone: 9,
-                full: [340; 2],
-            }),
+            kind: tanit_space_mouse::Kind::ReturnToCenter,
+            axes: std::array::from_fn(|source| tanit_space_mouse::AxisCalibration { source, reversed: false, rest: 3, dead_zone: 9, full: [340; 2] }),
         };
         app.preferences.space_mouse_calibrations.insert(direct.into(), calibration);
         app.preferences.space_mouse_buttons.insert(direct.into(), [(23, ButtonJob::Key(ButtonKey::Tab))].into());
@@ -3052,7 +3042,7 @@ mod tests {
     #[test]
     fn the_display_follows_the_jobs_and_the_focus() {
         use smed_client::ClientMessage;
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let (mut mouse, shared, drivers) = display_mouse(Source::Hid(Some((0x256f, 0xc633))));
         let ctx = Context::default();
@@ -3081,8 +3071,8 @@ mod tests {
         assert_eq!(drivers.take_display(false), vec![ClientMessage::Focus { on: false }]);
 
         let device = app.space_mouse.device.clone().unwrap();
-        let mut jobs = solidcraft_ui_egui::space_mouse::button_jobs(&app, &device);
-        jobs.insert(smed_client::key_id("1").unwrap(), solidcraft_ui_egui::space_mouse::ButtonJob::View("front".into()));
+        let mut jobs = tanit_ui_egui::space_mouse::button_jobs(&app, &device);
+        jobs.insert(smed_client::key_id("1").unwrap(), tanit_ui_egui::space_mouse::ButtonJob::View("front".into()));
         app.preferences.space_mouse_buttons.insert(device, jobs);
         frame(&mut mouse, &mut app, false);
         let changed = kinds(drivers.take_display(false));
@@ -3102,7 +3092,7 @@ mod tests {
     #[test]
     fn the_display_says_paused_while_the_keys_do_nothing() {
         use smed_client::ClientMessage;
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let (mut mouse, _shared, drivers) = display_mouse(Source::Smed(Some((0x256f, 0xc633))));
         let ctx = Context::default();
@@ -3151,8 +3141,8 @@ mod tests {
     #[test]
     fn the_display_greys_what_the_keys_would_not_run_and_marks_long_jobs() {
         use smed_client::ClientMessage;
-        use solidcraft_ui_egui::space_mouse::ButtonJob;
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        use tanit_ui_egui::space_mouse::ButtonJob;
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let device = "smed 256f:c633";
         let key = |printed: &str| smed_client::key_id(printed).expect("a printed key");
@@ -3228,10 +3218,10 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn the_first_smed_page_shows_the_jobs_carried_over_from_a_direct_read() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
-        let mut jobs = solidcraft_ui_egui::space_mouse::button_jobs(&app, "hid 256f:c633");
-        jobs.insert(smed_client::key_id("1").unwrap(), solidcraft_ui_egui::space_mouse::ButtonJob::View("front".into()));
+        let mut jobs = tanit_ui_egui::space_mouse::button_jobs(&app, "hid 256f:c633");
+        jobs.insert(smed_client::key_id("1").unwrap(), tanit_ui_egui::space_mouse::ButtonJob::View("front".into()));
         app.preferences.space_mouse_buttons.insert("hid 256f:c633".into(), jobs);
         let (mut mouse, _shared, drivers) = display_mouse(Source::Smed(Some((0x256f, 0xc633))));
         let ctx = Context::default();
@@ -3248,7 +3238,7 @@ mod tests {
     #[test]
     fn the_display_loses_the_focus_to_a_file_picker() {
         use smed_client::ClientMessage;
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let (mut mouse, _shared, drivers) = display_mouse(Source::Smed(Some((0x256f, 0xc633))));
         let ctx = Context::default();
@@ -3265,7 +3255,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_lock_switched_in_preferences_reaches_the_reader() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let now = Instant::now();
         let drivers: Arc<Drivers> = Arc::default();
@@ -3497,7 +3487,7 @@ mod tests {
     #[test]
     fn a_decelerating_ball_on_the_daemon_is_rolling_while_records_arrive_and_stopped_when_they_do_not() {
         use machine::{Fake, Running};
-        use solidcraft_space_mouse::{Kind, Stage, Wizard};
+        use tanit_space_mouse::{Kind, Stage, Wizard};
         // (what arrives after the ball slows, whether the step ends): different values that decode alike,
         // the same value over and over, or one record and then silence.
         for (mode, step_done) in [("alternating", false), ("identical", false), ("silence", true)] {
@@ -3505,7 +3495,7 @@ mod tests {
             *fake.world() = machine::World { device: false, daemon: true, openable: true, ..Default::default() };
             let reader = Running::start(SpaceMouseDriver::Automatic, fake.clone());
             reader.reads("spacenavd");
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+            let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
             app.home.open = false;
             let start = Instant::now();
             let mut mouse = SpaceMouse {
@@ -3579,17 +3569,17 @@ mod tests {
     }
 
     fn held_across_a_switch(order: &str) {
-        use solidcraft_space_mouse::{Field, Layout};
+        use tanit_space_mouse::{Field, Layout};
         let ids = Some((0x046d, 0xc62b));
         let device = Source::Hid(ids).key();
         let mut layout = Layout::default();
         layout.buttons[0] = Some(Field { report_id: 3, bit_offset: 0, bits: 1, logical_min: 0, logical_max: 1, relative: false });
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         app.space_mouse.device = Some(device.clone());
         app.preferences
             .space_mouse_buttons
-            .insert(device.clone(), [(1, solidcraft_ui_egui::space_mouse::ButtonJob::Key(solidcraft_ui_egui::space_mouse::ButtonKey::Esc))].into());
+            .insert(device.clone(), [(1, tanit_ui_egui::space_mouse::ButtonJob::Key(tanit_ui_egui::space_mouse::ButtonKey::Esc))].into());
         let ctx = Context::default();
         ctx.run_ui(egui::RawInput { focused: true, ..Default::default() }, |_| {}).textures_delta.clear();
         let shared = Arc::new(Mutex::new(Reading::new(Instant::now())));
@@ -3607,7 +3597,7 @@ mod tests {
         };
         let escapes = |app: &mut SolveApp, mouse: &SpaceMouse| {
             let mut raw = egui::RawInput { focused: true, ..Default::default() };
-            solidcraft_ui_egui::space_mouse::buttons_hook(app, &ctx, mouse.buttons(), &mut raw);
+            tanit_ui_egui::space_mouse::buttons_hook(app, &ctx, mouse.buttons(), &mut raw);
             ctx.run_ui(raw.clone(), |_| {}).textures_delta.clear();
             raw.events.iter().filter(|e| matches!(e, egui::Event::Key { key: egui::Key::Escape, pressed: true, .. })).count()
         };
@@ -3735,7 +3725,7 @@ mod tests {
             let fake = Fake::default();
             *fake.world() = machine::World { device: true, daemon: true, openable, ..Default::default() };
             let reader = Running::start(before, fake.clone());
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+            let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
             app.home.open = false;
             app.preferences.space_mouse_driver = before;
             if calibrated {
@@ -3774,7 +3764,7 @@ mod tests {
             // The reader as the setting has it before the restore.
             let first = if before == SpaceMouseDriver::Direct && openable { key.as_str() } else { "spacenavd" };
             settle(&mut mouse, &mut app, first);
-            solidcraft_ui_egui::prefs::restore_space_mouse_defaults(&mut app);
+            tanit_ui_egui::prefs::restore_space_mouse_defaults(&mut app);
             assert_eq!(app.preferences.space_mouse_driver, SpaceMouseDriver::Automatic);
             settle(&mut mouse, &mut app, expected);
             assert_eq!(calibration(&app).is_some(), applies, "{before:?}/{openable}/{calibrated}: the calibration that applies");

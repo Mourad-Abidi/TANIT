@@ -1,12 +1,12 @@
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
-use solidcraft_doc::kernel::{Body, EdgeInfo};
-use solidcraft_doc::{ModelBody, ModelState};
 use std::cell::Cell;
+use tanit_doc::kernel::{Body, EdgeInfo};
+use tanit_doc::{ModelBody, ModelState};
 
 use super::{edge_floor, edge_mid};
 use crate::Session;
@@ -41,7 +41,7 @@ fn grouped_face_auto_operation_keeps_implicit_and_explicit_participants() {
             params["operation"] = json!("auto");
             let made = run(&mut actual, "solid.extrude", params);
             let body = actual.model.state().body("Stock").unwrap().body.clone();
-            let volume = solidcraft_kernel::measure(&body).unwrap().volume;
+            let volume = tanit_kernel::measure(&body).unwrap().volume;
             assert!(
                 (volume - (1000. + 100. * distance)).abs() < 1e-6,
                 "offset={offset}, distance={distance}, volume={volume}, feature={:?}",
@@ -55,7 +55,7 @@ fn grouped_face_auto_operation_keeps_implicit_and_explicit_participants() {
             let mut single = s.scratch();
             run(&mut grouped, "solid.extrude", json!({"faces":[[32,2,10],[38,8,10]],"face_body":"Stock","distance":-2,"operation":"cut"}));
             run(&mut single, "solid.extrude", json!({"face":[32,2,10],"face_body":"Stock","distance":-2,"operation":"cut"}));
-            let volume = |session: &Session| solidcraft_kernel::measure(&session.model.state().body("Stock").unwrap().body).unwrap().volume;
+            let volume = |session: &Session| tanit_kernel::measure(&session.model.state().body("Stock").unwrap().body).unwrap().volume;
             assert!((volume(&grouped) - volume(&single)).abs() < 1e-6);
         }
     }
@@ -69,7 +69,7 @@ fn grouped_face_auto_operation_keeps_implicit_and_explicit_participants() {
         let mut p = params.clone();
         p["operation"] = json!(operation);
         run(&mut t, "solid.extrude", p);
-        let volume = |name: &str| solidcraft_kernel::measure(&t.model.state().body(name).unwrap().body).unwrap().volume;
+        let volume = |name: &str| tanit_kernel::measure(&t.model.state().body(name).unwrap().body).unwrap().volume;
         assert!(
             (volume("Stock") - 800.).abs() < 1e-6 && (volume("Other") - 1000.).abs() < 1e-6,
             "{operation}: {} {}",
@@ -103,7 +103,7 @@ fn grouped_face_auto_operation_reads_a_root_plane_in_the_world() {
         let mut params = params;
         params["operation"] = json!("auto");
         run(&mut actual, "solid.extrude", params);
-        let got = solidcraft_kernel::measure(&actual.model.state().body("Stock").unwrap().body).unwrap().volume;
+        let got = tanit_kernel::measure(&actual.model.state().body("Stock").unwrap().body).unwrap().volume;
         assert!((got - volume).abs() < 1e-6, "{plane}: {got}, want {volume}");
     }
 }
@@ -138,7 +138,7 @@ fn sketch_on_a_part_in_another_component_joins_and_cuts_it() {
             run(&mut t, "solid.extrude", p);
             let st = t.model.state();
             assert_eq!(st.bodies.len(), 1, "{params} {operation}: no separate body");
-            let got = solidcraft_kernel::measure(&st.body("Stock").unwrap().body).unwrap().volume;
+            let got = tanit_kernel::measure(&st.body("Stock").unwrap().body).unwrap().volume;
             assert!((got - volume).abs() < 1e-2, "{params} {operation}: volume {got}, expected {volume}");
         }
     }
@@ -200,7 +200,7 @@ fn every_inward_extrude_into_a_part_in_another_component_cuts_it() {
             }
             let st = t.model.state();
             let names: Vec<_> = st.bodies.iter().map(|b| b.name.to_string()).collect();
-            let got = st.body("Stock").and_then(|b| solidcraft_kernel::measure(&b.body).ok()).map(|m| m.volume);
+            let got = st.body("Stock").and_then(|b| tanit_kernel::measure(&b.body).ok()).map(|m| m.volume);
             if names != ["Stock"] || got.is_none_or(|v| (v - volume).abs() > 1e-2) {
                 wrong.push(format!("{params} {operation}: bodies {names:?}, Stock volume {got:?}, expected {volume:.3}"));
             }
@@ -212,7 +212,7 @@ fn every_inward_extrude_into_a_part_in_another_component_cuts_it() {
 /// #5679's part: a 10 mm cube `Stock` in component Part, its placement moved to (30, 5, 2) and
 /// turned 35 degrees about (1, 2, 0), with the top level active; with `base`, the top level has a
 /// body of its own, a 20 x 20 x 5 `Base` at (-40, -40, 0). Returns Part's placement.
-fn turned_part(base: bool) -> (Session, solidcraft_doc::Mat) {
+fn turned_part(base: bool) -> (Session, tanit_doc::Mat) {
     let mut s = Session::default();
     let part = run(&mut s, "component.create", json!({"name": "Part", "grounded": false}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Stock"}));
@@ -235,7 +235,7 @@ fn sketch_on_face(s: &mut Session, at: cad_values::Vec3, draw: impl FnOnce(&mut 
         .iter()
         .rev()
         .find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { plane, .. }, .. } => Some(*plane),
+            tanit_doc::FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Face { plane, .. }, .. } => Some(*plane),
             _ => None,
         })
         .unwrap();
@@ -244,7 +244,7 @@ fn sketch_on_face(s: &mut Session, at: cad_values::Vec3, draw: impl FnOnce(&mut 
 }
 
 fn body_volume(s: &Session, name: &str) -> f64 {
-    solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume
+    tanit_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume
 }
 
 /// #5679: with the top level active, a circle sketched on the top face of a part in a moved and
@@ -257,7 +257,7 @@ fn a_sketch_on_a_turned_sub_components_face_cuts_and_joins_it_from_the_top_level
     let hole = std::f64::consts::PI * 4.0 * 3.0;
     for base in [false, true] {
         let (mut s, placed) = turned_part(base);
-        let top = solidcraft_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
+        let top = tanit_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
         sketch_on_face(&mut s, top, |s, c, _| {
             run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
         });
@@ -383,7 +383,7 @@ fn a_revolve_from_a_turned_sub_components_face_joins_and_cuts_it_from_the_top_le
     let half = std::f64::consts::PI * 3.0;
     for (operation, want) in [("join", 1000.0 + half), ("cut", 1000.0 - half)] {
         let (mut s, placed) = turned_part(true);
-        let top = solidcraft_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
+        let top = tanit_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
         let mut axis = json!(null);
         sketch_on_face(&mut s, top, |s, c, plane| {
             run(s, "sketch.rectangle.two_point", json!({"p0": [c.x - 3.0, c.y], "p1": [c.x + 3.0, c.y + 1.0]}));
@@ -403,7 +403,7 @@ fn a_revolve_from_a_turned_sub_components_face_joins_and_cuts_it_from_the_top_le
 #[test]
 fn a_fixed_face_revolve_from_the_top_level_cuts_the_picked_faces_body() {
     let (mut s, placed) = turned_part(true);
-    let at = |x: f64, y: f64, z: f64| solidcraft_doc::apply_point(&placed, cad_values::Vec3::new(x, y, z));
+    let at = |x: f64, y: f64, z: f64| tanit_doc::apply_point(&placed, cad_values::Vec3::new(x, y, z));
     let (top, origin, along) = (at(5.0, 5.0, 10.0), at(0.0, 0.0, 10.0), at(1.0, 0.0, 10.0));
     let dir = along - origin;
     run(
@@ -422,13 +422,13 @@ fn a_fixed_face_revolve_from_the_top_level_cuts_the_picked_faces_body() {
 #[test]
 fn a_loft_from_a_turned_sub_components_face_joins_it_from_the_top_level() {
     let (mut s, placed) = turned_part(true);
-    let top = solidcraft_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
+    let top = tanit_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
     let mut centre = cad_values::Vec2::new(0.0, 0.0);
     sketch_on_face(&mut s, top, |s, c, _| {
         run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
         centre = c;
     });
-    let low = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let low = s.doc.features.iter().rev().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).unwrap().id;
     let high = run(&mut s, "sketch.create", json!({"plane": {"face": [top.x, top.y, top.z]}, "offset": 5, "project_edges": false}))["sketch"].clone();
     run(&mut s, "sketch.circle.center", json!({"center": [centre.x, centre.y], "radius": 2}));
     run(&mut s, "sketch.finish", json!({}));
@@ -448,7 +448,7 @@ fn a_loft_from_a_turned_sub_components_face_joins_it_from_the_top_level() {
 fn a_cut_from_the_top_level_shows_in_every_placement_and_a_later_placement_is_refused() {
     let (mut s, placed) = turned_part(true);
     let second = run(&mut s, "occurrence.copy", json!({"component": "Part", "translate": [0, 40, 0]}))["occurrence"].as_u64().unwrap();
-    let top = solidcraft_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
+    let top = tanit_doc::apply_point(&placed, cad_values::Vec3::new(5.0, 5.0, 10.0));
     let mut first = s.scratch();
     sketch_on_face(&mut first, top, |s, c, _| {
         run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
@@ -456,13 +456,13 @@ fn a_cut_from_the_top_level_shows_in_every_placement_and_a_later_placement_is_re
     run(&mut first, "solid.extrude", json!({"distance": -3, "operation": "cut"}));
     let world = first.world_state().unwrap();
     let placements: Vec<f64> =
-        world.bodies.iter().filter(|b| b.definition_name() == "Stock").map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect();
+        world.bodies.iter().filter(|b| b.definition_name() == "Stock").map(|b| tanit_kernel::measure(&b.body).unwrap().volume).collect();
     let want = 1000.0 - std::f64::consts::PI * 4.0 * 3.0;
     assert_eq!(placements.len(), 2, "{placements:?}");
     assert!(placements.iter().all(|v| (v - want).abs() < 1e-2), "{placements:?}");
 
     let (_, moved) = s.doc.path_placement(&[second]).unwrap();
-    let top = solidcraft_doc::apply_point(&moved, cad_values::Vec3::new(5.0, 5.0, 10.0));
+    let top = tanit_doc::apply_point(&moved, cad_values::Vec3::new(5.0, 5.0, 10.0));
     sketch_on_face(&mut s, top, |s, c, _| {
         run(s, "sketch.circle.center", json!({"center": [c.x, c.y], "radius": 2}));
     });
@@ -543,12 +543,12 @@ fn separated_profile_cut_preserves_participants_and_removes_only_consumed_bodies
             assert!(state.body("A").is_none());
             for (name, expected) in [("B", 210.), ("C", if explicit { 250. } else { 210. })] {
                 let body = &state.body(name).unwrap().body;
-                assert!((solidcraft_kernel::measure(body).unwrap().volume - expected).abs() < 1e-6);
+                assert!((tanit_kernel::measure(body).unwrap().volume - expected).abs() < 1e-6);
                 assert!(body.validity().is_empty());
             }
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc.to_json(), before);
         run(&mut s, "edit.redo", json!({}));
@@ -735,7 +735,7 @@ fn rib_meets_a_curved_face_across_its_whole_thickness() {
     assert_eq!(measure(&mut s)["body_count"], 1);
     let class = |p: [f64; 3]| {
         let bodies = &s.model.state().bodies;
-        bodies.iter().any(|b| b.body.classify_point(cad_values::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+        bodies.iter().any(|b| b.body.classify_point(cad_values::Vec3::new(p[0], p[1], p[2])).unwrap() == tanit_kernel::PointClass::Inside)
     };
     // Just outside the tube (radius 10.03) near the rib's face, between the tube and where the
     // old wall stopped: material now.
@@ -829,7 +829,7 @@ fn a_rib_along_a_spline_follows_it_exactly() {
             feature.as_object_mut().unwrap().remove("whole_curves");
         }
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
     assert_eq!(faces(&reopened), faces(&sampled), "a rib saved before keeps its outline");
     run(
         &mut reopened,
@@ -837,7 +837,7 @@ fn a_rib_along_a_spline_follows_it_exactly() {
         json!({"feature": "Rib", "command": "solid.rib", "params": {"sketch": "Mid", "curves": ["s1"], "thickness": 2}}),
     );
     assert_eq!(faces(&reopened), faces(&sampled), "Edit Feature keeps the outline the rib has");
-    let cold = Session::new(solidcraft_doc::Document::from_json(&exact.doc.to_json()).unwrap());
+    let cold = Session::new(tanit_doc::Document::from_json(&exact.doc.to_json()).unwrap());
     assert_eq!(faces(&cold), faces(&exact));
 }
 
@@ -884,9 +884,9 @@ fn a_rib_along_the_sketch_normal_follows_its_spline_exactly() {
             feature.as_object_mut().unwrap().remove("whole_curves");
         }
     }
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
     assert_eq!(faces(&reopened), faces(&sampled), "a rib saved before keeps its band");
-    let cold = Session::new(solidcraft_doc::Document::from_json(&exact.doc.to_json()).unwrap());
+    let cold = Session::new(tanit_doc::Document::from_json(&exact.doc.to_json()).unwrap());
     assert_eq!(faces(&cold), faces(&exact));
 }
 
@@ -928,7 +928,7 @@ fn rib_symmetric_grows_to_both_sides_of_its_curves() {
                 .state()
                 .bodies
                 .iter()
-                .any(|b| b.body.classify_point(cad_values::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+                .any(|b| b.body.classify_point(cad_values::Vec3::new(p[0], p[1], p[2])).unwrap() == tanit_kernel::PointClass::Inside)
         };
         for p in [[0.0, 2.5, 0.0], [0.0, -2.5, 0.0], [9.0, 0.0, 1.5]] {
             assert!(inside(&s, p), "{direction}: wall missing at {p:?}");
@@ -937,7 +937,7 @@ fn rib_symmetric_grows_to_both_sides_of_its_curves() {
             assert!(!inside(&s, p), "{direction}: material outside the wall at {p:?}");
         }
         // The option is saved and reloaded.
-        let again = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let again = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(again.model.state().bodies.len(), 1, "{direction}: reload");
     }
 }
@@ -1078,10 +1078,10 @@ fn an_emboss_on_a_picked_face_leaves_a_design_that_saves() {
     // Renamed after the emboss, which follows the rename: still refused, the design still saves.
     assert!(s.execute("body.rename", &json!({"body": "Body1", "name": "Lid\tTop"})).is_err());
     run(&mut s, "body.rename", json!({"body": "Body1", "name": "Lid Top"}));
-    let file = s.design_container(solidcraft_io::DesignCompression::Fast, false, false).unwrap_or_else(|e| panic!("the design saves: {e}"));
-    let reopened = solidcraft_io::read_design(&file).unwrap();
+    let file = s.design_container(tanit_io::DesignCompression::Fast, false, false).unwrap_or_else(|e| panic!("the design saves: {e}"));
+    let reopened = tanit_io::read_design(&file).unwrap();
     let face = reopened.features.iter().find_map(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } => Some(face.body.0.clone()),
+        tanit_doc::FeatureKind::Emboss { face: Some(face), .. } => Some(face.body.0.clone()),
         _ => None,
     });
     assert_eq!(face.as_deref(), Some("Lid Top"));
@@ -1202,7 +1202,7 @@ fn shallow_projected_emboss_and_deboss_keep_distinct_face_names_and_appearances(
         let (base_shallow, caps_shallow) = find_caps(&mut s, cap_z(0.001));
         assert_eq!(caps_shallow.len(), 2, "{mode} at 0.001 mm should have 2 letter caps: {caps_shallow:?}");
         let base_name = base_shallow["name"].as_str().unwrap();
-        assert_eq!(solidcraft_doc::naming::strip_piece(base_name), "F1:+z", "{mode} base face name: {base_name}");
+        assert_eq!(tanit_doc::naming::strip_piece(base_name), "F1:+z", "{mode} base face name: {base_name}");
         assert_eq!(base_shallow["exact"], json!(true), "{mode} base face should be exact");
         for cap in &caps_shallow {
             let name = cap["name"].as_str().unwrap();
@@ -1261,11 +1261,7 @@ fn shallow_cylinder_wrap_emboss_and_deboss_keep_distinct_face_names_and_appearan
         let cap_name = cap["name"].as_str().unwrap();
         assert_eq!(wall["exact"], json!(true), "{mode} cylinder wall should be exact");
         assert!(cap_name.starts_with(&expected_prefix), "{mode} cylinder cap stole wall stem {wall_name}: {cap_name}");
-        assert_ne!(
-            solidcraft_doc::naming::strip_piece(wall_name),
-            solidcraft_doc::naming::strip_piece(cap_name),
-            "{mode} wall and cap stems must differ"
-        );
+        assert_ne!(tanit_doc::naming::strip_piece(wall_name), tanit_doc::naming::strip_piece(cap_name), "{mode} wall and cap stems must differ");
 
         run(&mut s, "appearance.assign", json!({"faces": [wall["point"]], "color": [0, 0, 255]}));
         run(&mut s, "appearance.assign", json!({"faces": [cap["point"]], "color": [255, 0, 0]}));
@@ -1281,7 +1277,7 @@ fn shallow_cylinder_wrap_emboss_and_deboss_keep_distinct_face_names_and_appearan
 #[test]
 fn projected_emboss_on_a_full_revolve_changes_only_the_sketch_side() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass;
+    use tanit_kernel::PointClass;
 
     // The flat top keeps the spline wall clear of the revolve axis. The mark is 6 by 4 mm.
     let mut s = Session::default();
@@ -1311,7 +1307,7 @@ fn projected_emboss_on_a_full_revolve_changes_only_the_sketch_side() {
 #[test]
 fn projected_emboss_keeps_a_tilted_profile_that_already_fit() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass;
+    use tanit_kernel::PointClass;
 
     let mut s = Session::default();
     run(&mut s, "sketch.create", json!({"plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,0,1]},"name":"Profile"}));
@@ -1389,7 +1385,7 @@ fn emboss_on_a_face_refuses_a_profile_off_it_and_leaves_the_design() {
 /// The point an Emboss feature saved for its face.
 fn saved_emboss_face(s: &Session, name: &str) -> cad_values::Vec3 {
     match s.doc.find_feature(name).map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. }) => *face.at,
+        Some(tanit_doc::FeatureKind::Emboss { face: Some(face), .. }) => *face.at,
         other => panic!("{name} saved no face: {other:?}"),
     }
 }
@@ -1618,7 +1614,7 @@ fn emboss_face_off_the_part_says_how_far() {
 /// `Plate`, 60 x 60 x 20 in the moved and turned component `Part`, and at the top level `Label`,
 /// a sketch on the plate's top where it is shown (x and y along the part's), with a 4 x 5
 /// rectangle at (-2, 5)..(2, 10). Also the part's placement.
-fn label_on_a_turned_plate() -> (Session, solidcraft_doc::Mat) {
+fn label_on_a_turned_plate() -> (Session, tanit_doc::Mat) {
     let mut s = Session::default();
     let part = run(&mut s, "component.create", json!({"name": "Part", "grounded": false}));
     run(&mut s, "solid.box", json!({"length": 60, "width": 60, "height": 20, "body_name": "Plate"}));
@@ -1626,8 +1622,8 @@ fn label_on_a_turned_plate() -> (Session, solidcraft_doc::Mat) {
     run(&mut s, "occurrence.move", json!({"occurrence": part["occurrence"], "translate": [30, 5, 2], "axis": [1, 2, 0], "angle": "35 deg"}));
     run(&mut s, "component.capture_position", json!({}));
     let placed = s.doc.component_transform(part["component"].as_u64().unwrap());
-    let o = solidcraft_doc::apply_point(&placed, Vec3::new(20., 20., 20.));
-    let (x, y) = (solidcraft_doc::apply_vector(&placed, Vec3::X), solidcraft_doc::apply_vector(&placed, Vec3::Y));
+    let o = tanit_doc::apply_point(&placed, Vec3::new(20., 20., 20.));
+    let (x, y) = (tanit_doc::apply_vector(&placed, Vec3::X), tanit_doc::apply_vector(&placed, Vec3::Y));
     run(&mut s, "sketch.create", json!({"plane": {"origin": [o.x, o.y, o.z], "x_dir": [x.x, x.y, x.z], "y_dir": [y.x, y.y, y.z]}, "name": "Label"}));
     run(&mut s, "sketch.rectangle.two_point", json!({"p0": [-2, 5], "p1": [2, 10]}));
     run(&mut s, "sketch.finish", json!({}));
@@ -1636,10 +1632,10 @@ fn label_on_a_turned_plate() -> (Session, solidcraft_doc::Mat) {
 
 /// Whether the plate of [`label_on_a_turned_plate`] holds the point `local` of its part, where
 /// the part is shown.
-fn plate_holds(s: &Session, placed: &solidcraft_doc::Mat, local: [f64; 3]) -> bool {
+fn plate_holds(s: &Session, placed: &tanit_doc::Mat, local: [f64; 3]) -> bool {
     let world = s.world_state().unwrap();
-    let mesh = world.body("Plate").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
-    mesh.contains(solidcraft_doc::apply_point(placed, Vec3::new(local[0], local[1], local[2])))
+    let mesh = world.body("Plate").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(0.001)).unwrap();
+    mesh.contains(tanit_doc::apply_point(placed, Vec3::new(local[0], local[1], local[2])))
 }
 
 /// An Emboss with no picked face, made at the top level from a sketch on a moved and turned
@@ -1656,12 +1652,12 @@ fn an_emboss_with_no_face_from_the_top_level_meets_a_moved_parts_body_where_it_i
         let got = body_volume(&s, "Plate") - before;
         assert!((got - change).abs() < 1e-6, "{mode}: {got}");
         assert_eq!(plate_holds(&s, &placed, probe), mode == "emboss", "{mode} where the profile is drawn");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((body_volume(&reopened, "Plate") - before - change).abs() < 1e-6, "{mode} reopened");
         // Moving the part afterwards, 5 mm along its own x, slides the plate under the drawn
         // rectangle. The profile still meets it where the rectangle is drawn, so the probe there
         // keeps its answer, rather than the old result moving away with the part.
-        let x = solidcraft_doc::apply_vector(&placed, Vec3::X);
+        let x = tanit_doc::apply_vector(&placed, Vec3::X);
         run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "translate": [5. * x.x, 5. * x.y, 5. * x.z], "space": "world"}));
         let got = body_volume(&s, "Plate") - before;
         assert!((got - change).abs() < 1e-6, "{mode} after the move: {got}");
@@ -1694,7 +1690,7 @@ fn an_emboss_on_a_moved_part_saved_by_0_62_0_says_it_came_out_differently() {
 /// Whether `p` is in the material of body `name`.
 fn in_body(s: &Session, name: &str, p: [f64; 3]) -> bool {
     let state = s.model.state();
-    let mesh = state.body(name).unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
+    let mesh = state.body(name).unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(0.001)).unwrap();
     mesh.contains(cad_values::Vec3::new(p[0], p[1], p[2]))
 }
 
@@ -1776,7 +1772,7 @@ fn emboss_offsets_give_what_moving_the_text_in_its_sketch_gives() {
             p["offset_y"] = json!(y);
         }
         run(&mut s, "solid.emboss", p);
-        let m = s.model.state().body("Plate").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure();
+        let m = s.model.state().body("Plate").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-4)).unwrap().measure();
         (m.volume, m.centroid)
     };
     let (moved, written) = (lettered([5., 8.], Some([12., 9.])), lettered([17., 17.], None));
@@ -1800,7 +1796,7 @@ fn emboss_placement_is_saved_only_when_given_and_follows_its_parameters() {
     run(&mut s, "solid.emboss", json!({"sketch": "Logo", "depth": 2, "offset_x": "shift", "angle": "45 deg", "name": "Placed"}));
     let placed = serde_json::to_string(&s.doc.find_feature("Placed").unwrap().kind).unwrap();
     assert!(placed.contains("\"offset_x\"") && placed.contains("\"angle\"") && !placed.contains("\"offset_y\""), "{placed}");
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert_eq!(loaded.doc.find_feature("Placed").unwrap().kind, s.doc.find_feature("Placed").unwrap().kind);
@@ -1860,7 +1856,7 @@ fn cylinder_badge() -> Session {
 }
 
 fn exact_cylinder_volume(s: &Session) -> f64 {
-    s.model.state().body("Sleeve").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume
+    s.model.state().body("Sleeve").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume
 }
 
 #[test]
@@ -1877,14 +1873,14 @@ fn cylinder_emboss_persists_selection_and_replays_radial_depth() {
     let state = s.model.state();
     let body = &state.body("Sleeve").unwrap().body;
     assert_eq!(body.shell_count(), 1);
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
+    let mesh = body.mesh(&tanit_kernel::MeshTolerance::chord(0.001)).unwrap();
     assert!(mesh.contains(Vec3::new(-10.5 * 0.15_f64.det_sin(), 10.5 * 0.15_f64.det_cos(), 7.5)));
     let feature = s.doc.find_feature("Raised Badge").unwrap();
     assert!(
-        matches!(&feature.kind,solidcraft_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"&&face.at.dist(Vec3::new(0.,10.,7.5))<1e-10)
+        matches!(&feature.kind,tanit_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"&&face.at.dist(Vec3::new(0.,10.,7.5))<1e-10)
     );
     let saved = s.doc.to_json();
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: tanit_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert!((exact_cylinder_volume(&loaded) - before - 21.0).abs() < 0.02);
@@ -1935,7 +1931,7 @@ fn cylinder_emboss_accepts_a_pick_on_either_half_of_the_wall() {
             let params = json!({"sketch":"Badge","face":pick,"depth":1,"mode":mode,"targets":["Sleeve"],"name":"Badge Wrap"});
             run(&mut s, "solid.emboss", params);
             assert_eq!(s.model.state().body("Sleeve").unwrap().body.shell_count(), 1);
-            let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+            let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
             loaded.refresh();
             assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
             volumes.push(exact_cylinder_volume(&loaded));
@@ -1973,7 +1969,7 @@ fn cylinder_auto_inference_follows_the_offsets() {
     let before = exact_cylinder_volume(&s);
     run(&mut s, "solid.emboss", json!({"sketch":"High","depth":1,"offset_y":-20,"name":"Lowered"}));
     let feature = s.doc.find_feature("Lowered").unwrap();
-    assert!(matches!(&feature.kind, solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } if face.body == "Sleeve"), "{:?}", feature.kind);
+    assert!(matches!(&feature.kind, tanit_doc::FeatureKind::Emboss { face: Some(face), .. } if face.body == "Sleeve"), "{:?}", feature.kind);
     assert!((exact_cylinder_volume(&s) - before - 21.0).abs() < 0.02, "{}", exact_cylinder_volume(&s) - before);
     assert!(in_body(&s, "Sleeve", [0., 10.5, 7.5]));
 }
@@ -1996,7 +1992,7 @@ fn half_round_mark() -> Session {
 fn emboss_placement_on_a_partial_cylinder_wall() {
     let on_wall = |theta: f64, z: f64| round_z(20.5, theta, z);
     let fine_volume =
-        |s: &Session| s.model.state().body("Half").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+        |s: &Session| s.model.state().body("Half").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
     let mut s = half_round_mark();
     let before = fine_volume(&s);
     run(&mut s, "solid.emboss", json!({"sketch": "Mark", "face": [0, 20, 15], "depth": 1, "offset_x": 4, "offset_y": 10}));
@@ -2033,7 +2029,7 @@ fn cylinder_small_chord_pick_is_saved_on_the_exact_surface() {
         .unwrap();
     assert!(((pick.x * pick.x + pick.y * pick.y).sqrt() - 0.1).abs() > 1e-7);
     run(&mut s, "solid.emboss", json!({"sketch":"Badge","profiles":"all","face":[pick.x,pick.y,pick.z],"depth":"0.01mm","targets":["Tiny"]}));
-    let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
+    let tanit_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
         panic!("missing face");
     };
     assert!(((face.at.x * face.at.x + face.at.y * face.at.y).sqrt() - 0.1).abs() < 1e-12);
@@ -2215,7 +2211,7 @@ fn concave_cylinder_emboss_and_deboss_with_sketch_profile_and_text() {
 
     // Verify replay / serialization
     let saved = s.doc.to_json();
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: tanit_doc::Document::from_json(&saved).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert!((volume(&mut loaded) - embossed_vol).abs() < 0.05);
@@ -2399,7 +2395,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
         let a = run(&mut s, "component.create", json!({"name":"Source","grounded":false}))["component"].as_u64().unwrap();
         run(&mut s, "solid.cylinder", json!({"radius":10,"height":20,"body_name":"Sleeve"}));
         let source_feature = s.model.state().bodies.first().unwrap().feature;
-        let source_names = solidcraft_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
+        let source_names = tanit_doc::naming::face_names(s.model.state().body("Sleeve").unwrap());
         let before = exact_cylinder_volume(&s);
         run(&mut s, "occurrence.move", json!({"occurrence":"Source:1","axis":[0,0,1],"angle":"90 deg","translate":[50,0,0]}));
         let second = run(&mut s, "occurrence.copy", json!({"component":a,"translate":[80,0,0]}))["occurrence"].as_u64().unwrap();
@@ -2418,9 +2414,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
             .unwrap()
             .bodies
             .iter()
-            .find(|b| {
-                b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap().contains(cad_values::Vec3::new(40.5 + pick_offset, 0., 7.5))
-            })
+            .find(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(0.001)).unwrap().contains(cad_values::Vec3::new(40.5 + pick_offset, 0., 7.5)))
             .unwrap()
             .name
             .clone();
@@ -2429,7 +2423,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
             "solid.emboss",
             json!({"sketch":"Badge","profiles":"all","face":[40.+pick_offset,0,7.5],"depth":"badge_depth","targets":[target.clone()]}),
         );
-        let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
+        let tanit_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
             panic!("missing selection");
         };
         assert_eq!(face.path, if pick_offset == 0. { s.doc.first_path(a) } else { vec![second] });
@@ -2447,12 +2441,12 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
             assert!(
                 world.bodies.iter().any(|b| b
                     .body
-                    .mesh(&solidcraft_kernel::MeshTolerance::chord(0.001))
+                    .mesh(&tanit_kernel::MeshTolerance::chord(0.001))
                     .unwrap()
                     .contains(cad_values::Vec3::new(x, 0., 7.5)))
             );
         }
-        let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
         loaded.refresh();
         assert!(loaded.model.results.iter().all(|r| r.error.is_none()), "{:?}", loaded.model.results);
         run(&mut loaded, "parameters.change", json!({"name":"badge_depth","expression":"2mm"}));
@@ -2476,7 +2470,7 @@ fn cylinder_cross_component_emboss_keeps_source_owner_and_placements() {
         assert!((exact_cylinder_volume(&loaded) - before - 69.).abs() < 0.02);
         let mut broken = loaded.doc.as_ref().clone();
         let id = broken.features.last().unwrap().id;
-        let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &mut broken.feature_mut(id).unwrap().kind else {
+        let tanit_doc::FeatureKind::Emboss { face: Some(face), .. } = &mut broken.feature_mut(id).unwrap().kind else {
             panic!("missing selection");
         };
         face.path = vec![u64::MAX];
@@ -2505,12 +2499,12 @@ fn check_active_second_source(auto: bool) {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.emboss", json!({"sketch":"Badge","profiles":"all","face":[80,10,7.5],"depth":1}));
     assert!((exact_cylinder_volume(&s) - before - 21.).abs() < 0.02);
-    let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
+    let tanit_doc::FeatureKind::Emboss { face: Some(face), .. } = &s.doc.features.last().unwrap().kind else {
         panic!("missing selection");
     };
     assert_eq!(face.path, vec![second]);
     assert_eq!(face.author_path, vec![second]);
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|r| r.error.is_none()), "{:?}", loaded.model.results);
     assert!((exact_cylinder_volume(&loaded) - before - 21.).abs() < 0.02);
@@ -2604,7 +2598,7 @@ fn check_body_offset(auto: bool) {
             .body("Sleeve")
             .unwrap()
             .body
-            .mesh(&solidcraft_kernel::MeshTolerance::chord(0.001))
+            .mesh(&tanit_kernel::MeshTolerance::chord(0.001))
             .unwrap()
             .contains(cad_values::Vec3::new(0., 10.5, 7.5))
     );
@@ -2743,7 +2737,7 @@ fn align_can_keep_the_offset_to_chosen_axes() {
     let made = run(&mut s, "solid.align", json!({"bodies": ["A"], "from": [0, 0, 0], "to": [1, 2, 3], "axes": [true, true, true]}));
     let id = made["feature"].as_u64().expect("the feature id");
     let f = s.doc.feature(id).expect("the saved feature");
-    assert!(matches!(&f.kind, solidcraft_doc::FeatureKind::Align { axes: None, .. }));
+    assert!(matches!(&f.kind, tanit_doc::FeatureKind::Align { axes: None, .. }));
 }
 
 /// The z range and the x minimum of body `name`.
@@ -2838,7 +2832,7 @@ fn align_by_frames_follows_its_target() {
     // The circle moves: B follows it, and still does in the saved design.
     run(&mut s, "parameters.change", json!({"name": "X", "expression": "30 mm"}));
     assert_bounds(&mut s, "B", [25., -5., 0.], [35., 15., 10.]);
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut r = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_bounds(&mut r, "B", [25., -5., 0.], [35., 15., 10.]);
     // A quarter turn about the circle's z through its centre.
     let mut s = target();
@@ -2888,7 +2882,7 @@ fn align_by_frames_follows_its_target() {
     run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [80, 0, 0], "body_name": "P"}));
     run(&mut s, "component.activate", json!({"component": "root"}));
     assert!(s.execute("solid.align", &json!({"bodies": ["B", "P"], "from_frame": bottom, "to_frame": ring})).is_err());
-    assert!(!s.doc.features.iter().any(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Align { .. })), "nothing refused was added");
+    assert!(!s.doc.features.iter().any(|f| matches!(f.kind, tanit_doc::FeatureKind::Align { .. })), "nothing refused was added");
     // A design file whose frame no longer resolves (here a degenerate one) fails the feature
     // with a message; it never panics.
     let mut s = target();
@@ -2908,7 +2902,7 @@ fn align_by_frames_follows_its_target() {
         }
     }
     spoil(&mut v);
-    let mut r = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let mut r = Session::new(tanit_doc::Document::from_json(&v.to_string()).unwrap());
     measure(&mut r);
     assert!(r.model.results.iter().any(|x| x.error.as_deref().is_some_and(|e| e.contains("degenerate"))), "the Align reports its frame");
 }
@@ -3034,7 +3028,7 @@ fn a_loft_to_a_point_takes_a_tangent_tip() {
         .features
         .iter()
         .filter_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Loft { sections, .. } => sections.last().map(|sec| serde_json::to_value(sec).unwrap()["tip"].clone()),
+            tanit_doc::FeatureKind::Loft { sections, .. } => sections.last().map(|sec| serde_json::to_value(sec).unwrap()["tip"].clone()),
             _ => None,
         })
         .collect();
@@ -3113,18 +3107,18 @@ fn a_flat_body_face_is_a_loft_section_and_the_loft_follows_it() {
     assert!(s.active_sketch.is_none(), "the face sections' sketches are not left open");
     let frustum = |h: f64| h / 3.0 * 700.0;
     assert!(rel(body_volume(&s, "Neck"), frustum(20.0)) < 1e-9, "{}", body_volume(&s, "Neck"));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(rel(body_volume(&reopened, "Neck"), frustum(20.0)) < 1e-9);
     run(&mut s, "timeline.edit", json!({"feature": "LowBox", "set": {"height": "14"}}));
     assert!(rel(body_volume(&s, "Neck"), frustum(16.0)) < 1e-9, "the section stayed where the face was: {}", body_volume(&s, "Neck"));
     // A face section joins as a sketch section does; named targets join both boxes.
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&before).unwrap());
+    let mut s = Session::new(tanit_doc::Document::from_json(&before).unwrap());
     run(&mut s, "solid.loft", json!({"sections": [{"face": [0, 0, 10]}, {"face": [0, 0, 30]}], "operation": "join", "targets": ["Low", "High"]}));
     assert_eq!(s.model.state().bodies.len(), 1);
     assert!(rel(volume(&mut s), 4000.0 + 1000.0 + frustum(20.0)) < 1e-9, "{}", volume(&mut s));
     // No face there, a point as near one body as the other, a curved face, a face given with a
     // sketch: refused, the design unchanged.
-    let mut s = Session::new(solidcraft_doc::Document::from_json(&before).unwrap());
+    let mut s = Session::new(tanit_doc::Document::from_json(&before).unwrap());
     run(&mut s, "solid.cylinder", json!({"radius": 3, "height": 5, "base": [40, 0, 0]}));
     let before = s.doc.to_json();
     for (sections, why) in [
@@ -3172,7 +3166,7 @@ fn a_loft_between_round_faces_of_two_bodies_is_the_frustum_between_them() {
 fn a_coil_cut_wider_than_its_pitch_removes_the_union_of_its_turns_in_the_app() {
     use std::f64::consts::{PI, TAU};
     const DESIGN: &str = r#"{"format":"solidcraft/55","name":"sc-coil-section-wider-than-pitch","units":"mm","params":[],"features":[{"id":1,"name":"Sketch1","suppressed":false,"type":"sketch","plane":{"type":"custom","plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,0,1]}},"sketch":{"points":[{"id":"origin","pos":[0.0,0.0],"fixed":true},{"id":"p1","pos":[0,7],"fixed":false},{"id":"p2","pos":[10,7],"fixed":false},{"id":"p3","pos":[10,12],"fixed":false},{"id":"p4","pos":[0,12],"fixed":false}],"curves":[{"id":"l1","type":"line","a":1,"b":2,"construction":false},{"id":"l2","type":"line","a":2,"b":3,"construction":false},{"id":"l3","type":"line","a":3,"b":4,"construction":false},{"id":"l4","type":"line","a":4,"b":1,"construction":false}],"constraints":[],"counters":{"l":4,"a":0,"c":0,"p":5}}},{"id":2,"name":"Revolve1","suppressed":false,"type":"revolve","sketch":1,"profiles":{"type":"all"},"axis":{"type":"sketch_axis","axis":"x"},"angle":"360 deg","operation":"new_body","convention":"sketch_normal"},{"id":3,"name":"Sketch2","suppressed":false,"type":"sketch","plane":{"type":"custom","plane":{"origin":[0,0,0],"x_dir":[1,0,0],"y_dir":[0,0,1]}},"sketch":{"points":[{"id":"origin","pos":[0.0,0.0],"fixed":true},{"id":"p1","pos":[-1.3,8],"fixed":false},{"id":"p2","pos":[-0.7,8],"fixed":false},{"id":"p3","pos":[-0.15,6],"fixed":false},{"id":"p4","pos":[-1.85,6],"fixed":false}],"curves":[{"id":"l1","type":"line","a":1,"b":2,"construction":false},{"id":"l2","type":"line","a":2,"b":3,"construction":false},{"id":"l3","type":"line","a":3,"b":4,"construction":false},{"id":"l4","type":"line","a":4,"b":1,"construction":false}],"constraints":[],"counters":{"l":4,"a":0,"c":0,"p":5}}},{"id":4,"name":"Coil1","suppressed":false,"type":"coil","base":[-1,0,0],"axis":[1,0,0],"sketch":3,"profiles":{"type":"all"},"pitch":"1.6","turns":"8","operation":"cut"}],"next_id":5}"#;
-    let mut s = Session { doc: solidcraft_doc::Document::from_json(DESIGN).unwrap().into(), ..Default::default() };
+    let mut s = Session { doc: tanit_doc::Document::from_json(DESIGN).unwrap().into(), ..Default::default() };
     s.refresh();
     assert!(s.model.results.iter().all(|f| f.error.is_none()), "{:?}", s.model.results);
     let want = PI * (144.0 - 49.0) * 10.0 - (TAU / 1.6) * 10.0 * (2.5 * (64.0 - 49.0) - (0.55 / 3.0) * (512.0 - 343.0));
@@ -3362,7 +3356,7 @@ fn cylinder_auto_inference_saves_a_profile_anchor_and_replays_both_depth_signs()
         let initial = s.doc.to_json();
         run(&mut s, "solid.emboss", json!({"sketch":"Badge","profiles":"all","depth":"badge_depth","mode":mode,"name":"Auto Badge"}));
         let feature = s.doc.find_feature("Auto Badge").unwrap().clone();
-        let solidcraft_doc::FeatureKind::Emboss { face: Some(face), targets, .. } = &feature.kind else {
+        let tanit_doc::FeatureKind::Emboss { face: Some(face), targets, .. } = &feature.kind else {
             panic!("missing inferred association");
         };
         assert_eq!(targets, &["Sleeve"]);
@@ -3376,18 +3370,14 @@ fn cylinder_auto_inference_saves_a_profile_anchor_and_replays_both_depth_signs()
         let body = &state.body("Sleeve").unwrap().body;
         assert_eq!(body.shell_count(), 1);
         assert_eq!(
-            body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap().contains(Vec3::new(
-                0.,
-                if mode == "emboss" { 10.5 } else { 9.5 },
-                7.5
-            )),
+            body.mesh(&tanit_kernel::MeshTolerance::chord(0.001)).unwrap().contains(Vec3::new(0., if mode == "emboss" { 10.5 } else { 9.5 }, 7.5)),
             mode == "emboss"
         );
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc.to_json(), initial);
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(s.doc.find_feature("Auto Badge").unwrap().kind, feature.kind);
-        let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
         loaded.refresh();
         assert!(loaded.model.results.iter().all(|r| r.error.is_none()), "{:?}", loaded.model.results);
         run(
@@ -3415,13 +3405,10 @@ fn cylinder_auto_inference_ignores_remote_finite_tangent_walls_in_each_body_orde
         run(&mut s, "sketch.rectangle.two_point", json!({"p0":[-2,5],"p1":[2,10]}));
         run(&mut s, "sketch.finish", json!({}));
         let before = exact_cylinder_volume(&s);
-        let remote = s.model.state().body("Remote").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+        let remote = s.model.state().body("Remote").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
         run(&mut s, "solid.emboss", json!({"sketch":"Badge","depth":1}));
         assert!((exact_cylinder_volume(&s) - before - 21.).abs() < 0.02);
-        assert_eq!(
-            s.model.state().body("Remote").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume,
-            remote
-        );
+        assert_eq!(s.model.state().body("Remote").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume, remote);
     }
 }
 
@@ -3442,7 +3429,7 @@ fn cylinder_auto_inference_retains_selected_holes_and_nested_islands() {
         let st = s.model.state();
         let body = &st.body("Sleeve").unwrap().body;
         assert_eq!(body.shell_count(), 1);
-        let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap();
+        let mesh = body.mesh(&tanit_kernel::MeshTolerance::chord(0.001)).unwrap();
         for (s, raised) in [(0., true), (0.75, false), (1.5, true)] {
             let theta = s / 10.0_f64;
             let radius = if mode == "emboss" { 10.5 } else { 9.5 };
@@ -3463,7 +3450,7 @@ fn cylinder_auto_inference_refuses_ambiguity_and_seam_crossing_atomically_and_wr
     assert!(error.contains("multiple tangent cylinders"), "{error}");
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "solid.emboss", json!({"sketch":"Badge","depth":1,"targets":["Sleeve"]}));
-    assert!(matches!(&s.doc.features.last().unwrap().kind,solidcraft_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"));
+    assert!(matches!(&s.doc.features.last().unwrap().kind,tanit_doc::FeatureKind::Emboss{face:Some(face),..} if face.body=="Sleeve"));
     // A circle (#5358) and a 40 mm wide rectangle across the wall face's seam
     // (tangency-labs/solidcore#3409) wrap round the wall: their area times (11² - 10²) / 20.
     // A rectangle longer than the whole turn (2π·10) still can't wrap.
@@ -3524,8 +3511,8 @@ fn loft_joined_onto_a_box_exports_one_connected_mesh() {
     let v = volume(&mut s);
     assert!(rel(v, 24000.0 + loft) < 1e-5, "{v} vs {}", 24000.0 + loft);
     // The exported mesh, its vertices merged, is one connected piece.
-    let mesh = s.model.state().body("Box").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
-    let (positions, triangles) = solidcraft_io::weld(&mesh.positions, &mesh.triangles, 1e-4);
+    let mesh = s.model.state().body("Box").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let (positions, triangles) = tanit_io::weld(&mesh.positions, &mesh.triangles, 1e-4);
     let mut piece: Vec<usize> = (0..positions.len()).collect();
     let root = |piece: &mut Vec<usize>, mut i: usize| {
         while piece[i] != i {
@@ -3562,7 +3549,7 @@ fn assert_loft_leaves_upper_block(s: &Session) {
     assert_eq!(st.bodies.len(), 2, "a hidden body must not be consumed by Join (#1988)");
     for (name, expected) in [("Lower", 1148.0), ("Upper", 500.0)] {
         let body = &st.body(name).unwrap().body;
-        let got = solidcraft_kernel::measure(body).unwrap().volume;
+        let got = tanit_kernel::measure(body).unwrap().volume;
         assert!((got - expected).abs() < 1e-6, "{name}: {got} vs {expected}");
         assert!(body.validity().is_empty());
     }
@@ -3580,7 +3567,7 @@ fn loft_join_keeps_hidden_bodies_and_persists_its_targets() {
     assert_loft_leaves_upper_block(&s);
     // Visibility is only consulted when the feature is made, never when it is rebuilt.
     run(&mut s, "browser.visibility", json!({"items": ["Upper"], "visible": true}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()));
     assert_loft_leaves_upper_block(&reopened);
 }
@@ -3749,7 +3736,7 @@ fn extrude_auto_cut_at_all_from_a_hidden_bodys_face_cuts_it_too() {
     });
     let feature = run(&mut s, "solid.extrude", json!({"distance": -3, "operation": "auto", "all_bodies_touched": true}))["feature"].as_u64().unwrap();
     let f = s.doc.feature(feature).unwrap();
-    assert!(matches!(f.kind, solidcraft_doc::FeatureKind::Extrude { operation: solidcraft_doc::Operation::Cut, .. }), "{:?}", f.kind);
+    assert!(matches!(f.kind, tanit_doc::FeatureKind::Extrude { operation: tanit_doc::Operation::Cut, .. }), "{:?}", f.kind);
     assert!(body_volume(&s, "Stock") < 1000.0 - 1.0, "Stock {:.1}", body_volume(&s, "Stock"));
     assert!((body_volume(&s, "Block") - 1000.0).abs() < 1e-6, "Block {:.1}", body_volume(&s, "Block"));
 }
@@ -3793,7 +3780,7 @@ fn sweep_join_refuses_a_sketch_face_body_whose_placement_is_hidden() {
     let mut s = sketch_on_a_hidden_face("placement", |s, at| {
         run(s, "sketch.circle.center", json!({"center": at(5.0, 5.0), "radius": 2}));
     });
-    let sketch = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let sketch = s.doc.features.iter().rev().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).unwrap().id;
     let path = run(&mut s, "sketch.create", json!({"plane": "XY"}))["sketch"].as_u64().unwrap();
     run(&mut s, "sketch.options", json!({"sketch_3d": true}));
     let wire = run(&mut s, "sketch.line3d", json!({"points": [[5, 5, 10], [5, 5, 15]]}))["curves"][0].as_str().unwrap().to_string();
@@ -3865,7 +3852,7 @@ fn cutting_a_text_removes_each_letter_whether_its_letters_stand_apart_or_touch()
             ids.sort();
             ids
         };
-        let counter = |p: &solidcraft_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
+        let counter = |p: &tanit_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
         let area: f64 = ss.profiles.iter().filter(|p| !counter(p)).map(|p| p.area).sum();
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "solid.extrude", json!({"distance":2,"operation":"cut"}));
@@ -3910,7 +3897,7 @@ fn letters(s: &Session) -> Vec<cad_values::Region2> {
         ids.sort();
         ids
     };
-    let counter = |p: &solidcraft_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
+    let counter = |p: &tanit_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
     ss.profiles.iter().filter(|p| !counter(p)).map(|p| p.region.clone()).collect()
 }
 
@@ -3969,7 +3956,7 @@ fn a_tapered_text_joins_a_block_on_its_face_or_hanging_over_its_edge() {
                 // Half-way up each letter is its outline grown by h/2 tan a: every point of the
                 // straight letter's outline lies inside.
                 let state = t.model.state();
-                let mesh = state.bodies[0].body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
+                let mesh = state.bodies[0].body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
                 for r in &regions {
                     for seg in std::iter::once(&r.outer).chain(&r.holes).flat_map(|l| &l.segs) {
                         for i in 0..8 {
@@ -4080,7 +4067,7 @@ fn a_tapered_foot_under_a_part_joins_as_drawn() {
 /// `a_symmetric_taper_drafts_both_halves_from_the_start`).
 #[test]
 fn a_drafted_extrude_starts_at_an_offset() {
-    use solidcraft_kernel::{FaceSurface, face_surface, measure as measure_body};
+    use tanit_kernel::{FaceSurface, face_surface, measure as measure_body};
     // A 30 x 20 profile, 12 mm long, drafted 6 deg, started 4 mm along the normal.
     let (w, d, h, off) = (30.0, 20.0, 12.0, 4.0);
     let part = |p: Value| -> Session {
@@ -4182,7 +4169,7 @@ fn a_drafted_extrude_starts_at_an_offset() {
 /// of one lump. Its volume, area, height range and faces: `walls` planes leaning by the tapers
 /// and two flat caps, at `z0` and `z1`, none on the plane the halves meet on.
 fn drafted_solid(s: &mut Session, (w, d): (f64, f64), (z0, z1): (f64, f64), walls: usize) -> (f64, f64) {
-    use solidcraft_kernel::{FaceSurface, face_surface, measure as measure_body};
+    use tanit_kernel::{FaceSurface, face_surface, measure as measure_body};
     let v = volume(s);
     let st = s.model.state();
     assert_eq!(st.bodies.len(), 1, "one body");
@@ -4326,7 +4313,7 @@ fn a_taper_on_two_sides_keeps_the_straight_cap_names() {
             }
             run(&mut s, "solid.extrude", p);
             let pts = [cad_values::Vec3::new(w / 2.0, y, z0), cad_values::Vec3::new(w / 2.0, y, z1)];
-            solidcraft_doc::naming::face_names_at(&s.model.state(), &pts)
+            tanit_doc::naming::face_names_at(&s.model.state(), &pts)
         };
         let straight = caps(None);
         assert!(straight.iter().all(|n| !n.is_empty()), "{plane} {p}: {straight:?}");
@@ -4374,11 +4361,11 @@ fn a_taper_with_the_second_side_through_all_or_to_object_is_refused() {
 /// lies wholly in material, so the cut removes exactly the frustum over its profile.
 #[test]
 fn a_drafted_offset_cut_into_a_body_with_history() {
-    use solidcraft_kernel::{FaceSurface, face_surface, measure as measure_body};
+    use tanit_kernel::{FaceSurface, face_surface, measure as measure_body};
     let (w, d, h, off) = (30.0, 20.0, 12.0, 18.0);
     let (ang, t) = (6f64.to_radians(), 6f64.to_radians().det_tan());
     let frustum = w * d * h + (w + d) * t * h * h + 4.0 / 3.0 * t * t * h * h * h;
-    let unnamed = |b: &solidcraft_kernel::Body| (0..b.face_count()).filter(|i| face_surface(b, *i).is_none()).count();
+    let unnamed = |b: &tanit_kernel::Body| (0..b.face_count()).filter(|i| face_surface(b, *i).is_none()).count();
 
     let mut s = Session::default();
     // A 60 x 40 x 30 block, a round boss joined through its far side and out of its top, and a
@@ -4453,12 +4440,7 @@ fn planned(s: &Session) -> f64 {
         .state()
         .bodies
         .iter()
-        .map(|b| {
-            solidcraft_kernel::evaluate::plan_mesh(&b.body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(2e-4)).unwrap())
-                .unwrap()
-                .measure()
-                .volume
-        })
+        .map(|b| tanit_kernel::evaluate::plan_mesh(&b.body.mesh_plan(&tanit_kernel::MeshTolerance::chord(2e-4)).unwrap()).unwrap().measure().volume)
         .sum()
 }
 
@@ -4633,7 +4615,7 @@ fn a_line_of_text_cuts_into_a_block_at_any_depth() {
             ids.sort();
             ids
         };
-        let counter = |p: &solidcraft_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
+        let counter = |p: &tanit_sketch::Profile| ss.profiles.iter().any(|q| q.hole_curves.iter().any(|h| sorted(h) == sorted(&p.outer_curves)));
         area = ss.profiles.iter().filter(|p| !counter(p)).map(|p| p.area).sum();
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "solid.extrude", json!({"distance":-depth,"operation":"cut"}));
@@ -4656,7 +4638,7 @@ fn a_line_of_text_cuts_into_a_block_at_any_depth() {
 #[test]
 fn a_fillet_saved_on_a_piece_of_a_tapered_side_that_is_whole_now_asks_for_its_edge_again() {
     let text = include_str!("../../../../tests/taper/before-1014/two_tapered_bosses_filleted.json");
-    let mut s = Session::new(solidcraft_doc::Document::from_json(text).unwrap());
+    let mut s = Session::new(tanit_doc::Document::from_json(text).unwrap());
     let volume = run(&mut s, "inspect.measure", json!({}))["total"]["volume_mm3"].as_f64().unwrap();
     for name in ["Extrude2", "Fillet1"] {
         let id = s.doc.find_feature(name).unwrap().id;
@@ -4665,7 +4647,7 @@ fn a_fillet_saved_on_a_piece_of_a_tapered_side_that_is_whole_now_asks_for_its_ed
     }
     let fillet = s.doc.find_feature("Fillet2").unwrap().id;
     let error = s.model.result(fillet).unwrap().error.clone().unwrap();
-    assert_eq!(solidcraft_doc::reselect_parts(&error), Some(("Fillet2", "F4:side:c1#1|F4:top#[F4:side:c1]")), "{error}");
+    assert_eq!(tanit_doc::reselect_parts(&error), Some(("Fillet2", "F4:side:c1#1|F4:top#[F4:side:c1]")), "{error}");
     // In closed form: the 80 × 40 × 20 block, the 20 × 20 boss 10 high tapered 5° in (a frustum,
     // top 20 − 20 tan 5° square: 3660.251034), the Ø16 boss tapered alike (a cone frustum, top
     // radius 8 − 10 tan 5°: 1798.751833); less the R1 round along a sloping corner (the corner's
@@ -5184,7 +5166,7 @@ fn a_coil_edge_pick_is_named_where_the_moved_edge_is() {
 
 #[test]
 fn a_coil_follows_its_named_axis_after_redefinition_and_save() {
-    use solidcraft_doc::FeatureKind;
+    use tanit_doc::FeatureKind;
     let mut s = Session::default();
     let axis = |x| json!({"a":{"point":[x,0,0]},"b":{"point":[x,0,10]},"name":"Spin"});
     run(&mut s, "construct.axis.two_points", axis(30));
@@ -5198,11 +5180,11 @@ fn a_coil_follows_its_named_axis_after_redefinition_and_save() {
     }
     run(&mut s, "timeline.rename", json!({"feature":"Spin","name":"RenamedSpin"}));
     let value = serde_json::to_value(&s.doc).unwrap();
-    let loaded: solidcraft_doc::Document = serde_json::from_value(value).unwrap();
+    let loaded: tanit_doc::Document = serde_json::from_value(value).unwrap();
     match &loaded.find_feature("Spring").unwrap().kind {
         FeatureKind::Coil { axis_ref, reversed, .. } => {
             assert!(
-                matches!(axis_ref, Some(solidcraft_doc::AxisRef::Construction { feature }) if *feature == loaded.find_feature("RenamedSpin").unwrap().id)
+                matches!(axis_ref, Some(tanit_doc::AxisRef::Construction { feature }) if *feature == loaded.find_feature("RenamedSpin").unwrap().id)
             );
             assert!(*reversed);
         }
@@ -5421,7 +5403,7 @@ fn coil_cuts_from_end_face_sectors_make_helical_flutes() {
     assert!(rel(volume(&mut s), 4.0 * flute) < 1e-3, "{}", volume(&mut s));
     assert_eq!(s.model.state().bodies.len(), 4, "four flutes");
     // The break showed when such a design was opened: the saved design rebuilds the same.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let reopen_errs: Vec<String> = reopened.model.results.iter().filter_map(|r| r.error.clone()).collect();
     assert!(reopen_errs.is_empty(), "{reopen_errs:?}");
     assert!(rel(volume(&mut reopened), 4.0 * flute) < 1e-3, "{}", volume(&mut reopened));
@@ -5449,7 +5431,7 @@ fn coil_quarter_disk_on_the_top_end_with_a_picked_rim_cuts_and_reopens() {
         }),
     );
     // Rebuilding must execute the feature successfully; stale preview geometry is not success.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for session in [&mut s, &mut reopened] {
         let errors: Vec<String> = session.model.results.iter().filter_map(|r| r.error.clone()).collect();
         assert!(errors.is_empty(), "{errors:?}");
@@ -5501,7 +5483,7 @@ fn a_coil_cut_from_a_shafts_top_face_grooves_its_wall() {
     let full = std::f64::consts::PI * 25.0 * 25.0 * 40.0;
     assert!(rel(full - volume(&mut s), wider) < 1e-6, "{} vs {wider}", full - volume(&mut s));
     // The saved design rebuilds the same.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(rel(full - volume(&mut reopened), wider) < 1e-6);
 }
 
@@ -5573,7 +5555,7 @@ fn a_loaded_coil_cannot_be_both_primitive_and_from_a_sketch() {
     let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let coil = v["features"].as_array_mut().unwrap().iter_mut().find(|f| f["type"] == "coil").unwrap();
     coil["diameter"] = json!("40");
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&v.to_string()).unwrap());
     let err = reopened.model.results.iter().find_map(|r| r.error.clone()).unwrap_or_default();
     assert!(err.contains("cannot also set"), "{err}");
 }
@@ -5589,7 +5571,7 @@ fn a_loaded_sketch_coil_cannot_also_set_the_primitive_section() {
         let mut v: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
         let coil = v["features"].as_array_mut().unwrap().iter_mut().find(|f| f["type"] == "coil").unwrap();
         coil[field] = value;
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&v.to_string()).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&v.to_string()).unwrap());
         let err = reopened.model.results.iter().find_map(|r| r.error.clone()).unwrap_or_default();
         assert!(err.contains("cannot also set"), "{field}: {err}");
     }
@@ -5631,7 +5613,7 @@ fn a_sketch_coil_never_panics_on_hostile_parameters() {
     }
 }
 
-fn placed_bounds(s: &Session, name: &str) -> solidcraft_geom::Aabb3 {
+fn placed_bounds(s: &Session, name: &str) -> tanit_geom::Aabb3 {
     s.world_state().unwrap().body(name).unwrap_or_else(|| panic!("no {name}")).mesh().bounds()
 }
 
@@ -5662,7 +5644,7 @@ fn twice_placed_blade(s: &mut Session) -> (String, String) {
     (names[0].clone(), names[1].clone())
 }
 
-fn shifted(a: solidcraft_geom::Aabb3, b: solidcraft_geom::Aabb3, by: [f64; 3]) -> bool {
+fn shifted(a: tanit_geom::Aabb3, b: tanit_geom::Aabb3, by: [f64; 3]) -> bool {
     [
         (a.min.x, b.min.x, by[0]),
         (a.max.x, b.max.x, by[0]),
@@ -5744,8 +5726,8 @@ fn an_imported_assembly_with_a_repeated_part_moves_as_one() {
 /// component.
 #[test]
 fn an_import_saved_by_an_older_step_reader_opens_with_its_bodies_in_place() {
-    use solidcraft_doc::FeatureKind;
-    use solidcraft_doc::kernel::StepNode;
+    use tanit_doc::FeatureKind;
+    use tanit_doc::kernel::StepNode;
     let dir = std::env::temp_dir().join(format!("solidcraft-13382-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("parts.step").to_string_lossy().to_string();
@@ -5806,8 +5788,8 @@ fn an_import_saved_by_an_older_step_reader_opens_with_its_bodies_in_place() {
 /// matched by the solids' order in the file.
 #[test]
 fn a_solid_left_out_on_opening_keeps_its_name_and_gives_it_to_no_other_body() {
-    use solidcraft_doc::FeatureKind;
-    use solidcraft_doc::kernel::StepNode;
+    use tanit_doc::FeatureKind;
+    use tanit_doc::kernel::StepNode;
     let dir = std::env::temp_dir().join(format!("solidcraft-16857-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("abc.step").to_string_lossy().to_string();
@@ -5895,7 +5877,7 @@ fn placed_plate(s: &mut Session, name: &str, x0: f64, angle: f64) {
     }
 }
 
-fn world_bounds(s: &Session, name: &str) -> solidcraft_geom::Aabb3 {
+fn world_bounds(s: &Session, name: &str) -> tanit_geom::Aabb3 {
     s.world_state().unwrap().body(name).unwrap_or_else(|| panic!("no {name}")).mesh().bounds()
 }
 
@@ -6135,7 +6117,7 @@ fn a_converted_meshs_face_extrudes_on_a_fixed_plane_when_asked() {
         s.doc
             .features
             .iter()
-            .any(|feature| matches!(&feature.kind, solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Custom { .. }, .. }))
+            .any(|feature| matches!(&feature.kind, tanit_doc::FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Custom { .. }, .. }))
     );
     let area = 400.0 - std::f64::consts::PI * 9.0;
     let grown = body_volume(&s, name) - before;
@@ -6168,9 +6150,7 @@ fn a_converted_meshs_face_revolved_on_a_fixed_plane_joins_that_body() {
         "solid.revolve",
         json!({"face": [10, 10, 10], "fixed": true, "axis": {"origin": [0, 0, 10], "dir": [1, 0, 0]}, "angle": "90 deg", "operation": "join"}),
     );
-    let Some(solidcraft_doc::Feature { kind: solidcraft_doc::FeatureKind::Revolve { targets, .. }, .. }) = s.doc.features.last() else {
-        panic!("a revolve")
-    };
+    let Some(tanit_doc::Feature { kind: tanit_doc::FeatureKind::Revolve { targets, .. }, .. }) = s.doc.features.last() else { panic!("a revolve") };
     let targets: Vec<&str> = targets.iter().map(|t| t.0.as_str()).collect();
     assert_eq!(targets, [name.as_str()], "the join keeps to the picked face's body");
 }
@@ -6300,7 +6280,7 @@ fn an_edge_picked_a_little_off_the_body_rounds_that_edge() {
             let v = volume(&mut s);
             assert!((v - (4000.0 - removed)).abs() < 1e-6, "{cmd} {d}: {v}");
             // The saved design builds the same.
-            let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let mut cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
             assert!(cold.model.results.iter().all(|r| r.error.is_none()), "{cmd} {d}: {:?}", cold.model.results);
             assert!((volume(&mut cold) - v).abs() < 1e-9, "{cmd} {d}");
         }
@@ -6580,10 +6560,10 @@ fn slotted_ball() -> Session {
 
 #[cfg(feature = "solidcore")]
 /// The record edge passing nearest `p`, sampled along its exact curve.
-fn record_edge_near(body: &solidcraft_kernel::Body, p: cad_values::Vec3) -> usize {
-    use solidcraft_kernel::api::eval::CurveEval as _;
-    let off = |e: &solidcraft_kernel::api::record::brep::Edge| {
-        let c = solidcraft_kernel::record_curve(e.parameters()).unwrap();
+fn record_edge_near(body: &tanit_kernel::Body, p: cad_values::Vec3) -> usize {
+    use tanit_kernel::api::eval::CurveEval as _;
+    let off = |e: &tanit_kernel::api::record::brep::Edge| {
+        let c = tanit_kernel::record_curve(e.parameters()).unwrap();
         let [t0, t1] = e.interval;
         (0..=256).filter_map(|k| c.point(t0 + (t1 - t0) * k as f64 / 256.0)).map(|q| q.dist(p)).fold(f64::INFINITY, f64::min)
     };
@@ -6783,7 +6763,7 @@ fn a_dome_on_a_box_top_adds_two_thirds_of_its_base_times_its_height_and_survives
     let want = 1000.0 + 2.0 / 3.0 * 100.0 * 5.0;
     assert!((body_volume(&s, "Stock") - want).abs() < 1e-3, "{}", body_volume(&s, "Stock"));
     assert!(s.model.results.iter().all(|f| f.error.is_none()), "{:?}", s.model.results);
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     assert!((body_volume(&loaded, "Stock") - want).abs() < 1e-3, "{}", body_volume(&loaded, "Stock"));
@@ -6907,14 +6887,14 @@ fn a_spline_sides_draft_narrows_each_section_by_its_inward_offset() {
     run(&mut s, "sketch.finish", json!({}));
     let h = 20.0_f64;
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "distance": h, "operation": "new", "body_name": "Part"}));
-    let before = solidcraft_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
+    let before = tanit_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
     let a0 = before.volume / h;
     let l = (before.area - 2.0 * a0) / h;
     let t = 3.0_f64.to_radians().det_tan();
     let expected = a0 * h - l * t * h * h / 2.0 + std::f64::consts::PI * t * t * h * h * h / 3.0;
     assert!((expected - 36140.077).abs() < 1e-3, "{expected}");
     run(&mut s, "solid.draft", json!({"faces": [[30, 0, 10]], "angle": "3 deg", "neutral": "XY", "body": "Part"}));
-    let after = solidcraft_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
+    let after = tanit_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
     assert!((after.volume - expected).abs() <= 1e-6 * expected, "{} vs {expected}", after.volume);
     assert_eq!((after.shells, after.merged.faces), (1, 3));
 }
@@ -6933,7 +6913,7 @@ fn a_spline_plates_side_drafts_under_two_bosses_that_nearly_touch() {
     run(&mut s, "sketch.finish", json!({}));
     let h = 1.0_f64;
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "distance": h, "operation": "new", "body_name": "Part"}));
-    let before = solidcraft_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
+    let before = tanit_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
     let a0 = before.volume / h;
     let l = (before.area - 2.0 * a0) / h;
     let (r, hb) = (0.24_f64, 0.48_f64);
@@ -7389,7 +7369,7 @@ fn check_wrapped_badge(mut s: Session, area: f64) {
         assert!((now - before - sign * want).abs() < 0.02, "{mode}: {} vs {}", now - before, sign * want);
         assert_eq!(s.model.state().body("Sleeve").unwrap().body.shell_count(), 1);
         assert!(s.model.state().body("Sleeve").unwrap().body.validity().is_empty());
-        let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
         loaded.refresh();
         assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{mode}: {:?}", loaded.model.results);
         assert!((exact_cylinder_volume(&loaded) - now).abs() < 1e-6, "{mode}: reload");
@@ -7425,7 +7405,7 @@ fn emboss_and_deboss_merge_profiles_that_touch() {
         let want = 20.0 * (rr * rr - 100.0).abs() / 20.0;
         assert!(((exact_cylinder_volume(&t) - before).abs() - want).abs() < 0.02, "{mode}: {}", exact_cylinder_volume(&t) - before);
         assert_eq!(t.model.state().body("Sleeve").unwrap().body.shell_count(), 1);
-        let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&t.doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut loaded = Session { doc: tanit_doc::Document::from_json(&t.doc.to_json()).unwrap().into(), ..Default::default() };
         loaded.refresh();
         assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{mode}: {:?}", loaded.model.results);
     }
@@ -7613,7 +7593,7 @@ fn a_saved_align_of_two_points_reopens_unchanged() {
         let align = align_of(&mut saved).expect("the Align");
         assert!(!align.contains_key("from_normal") && !align.contains_key("to_normal"), "{align:?}");
         align.insert("flip".into(), json!(flip));
-        let mut reopened = Session { doc: solidcraft_doc::format::read(&saved.to_string()).unwrap().into(), ..Default::default() };
+        let mut reopened = Session { doc: tanit_doc::format::read(&saved.to_string()).unwrap().into(), ..Default::default() };
         reopened.refresh();
         assert_bounds(&mut reopened, "Block", [4.5, -11., -10.], [64.5, 29., 0.]);
     }
@@ -7669,9 +7649,9 @@ fn align_a_point_onto_a_plane_tilted_later_moves_without_turning() {
 
 /// The ways the Align of `s` stores for its two sides.
 fn align_ways(s: &Session) -> (Option<[f64; 3]>, Option<[f64; 3]>) {
-    let way = |n: &Option<solidcraft_doc::Dir>| n.map(|d| d.0.into());
+    let way = |n: &Option<tanit_doc::Dir>| n.map(|d| d.0.into());
     let ways = s.doc.features.iter().find_map(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::Align { from_normal, to_normal, .. } => Some((way(from_normal), way(to_normal))),
+        tanit_doc::FeatureKind::Align { from_normal, to_normal, .. } => Some((way(from_normal), way(to_normal))),
         _ => None,
     });
     ways.expect("an Align")
@@ -7701,7 +7681,7 @@ fn align_face_picks_store_their_exact_normals() {
     assert_way(from, up);
     assert_eq!(to, None, "the target face is held as its plane");
     let plane = s.doc.features.iter().find_map(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::Align { to_plane: Some(solidcraft_doc::PlaneRef::Custom { plane }), .. } => Some(*plane),
+        tanit_doc::FeatureKind::Align { to_plane: Some(tanit_doc::PlaneRef::Custom { plane }), .. } => Some(*plane),
         _ => None,
     });
     assert_way(plane.map(|p| p.normal().into()), up);
@@ -7753,7 +7733,7 @@ fn align_a_point_unflipped_after_its_plane_tilts_only_moves() {
 
 /// A session opened from the saved design `json`, evaluated.
 fn reopen(json: &str) -> Session {
-    let mut s = Session { doc: solidcraft_doc::format::read(json).unwrap().into(), ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(json).unwrap().into(), ..Default::default() };
     s.refresh();
     s
 }
@@ -7769,14 +7749,14 @@ fn legacy_flipped_point_onto_a_plane() -> Session {
     for k in ["from_normal", "to_normal", "flip_moves_only"] {
         align.as_object_mut().unwrap().remove(k);
     }
-    saved["format"] = json!(solidcraft_doc::format::format_string(89));
+    saved["format"] = json!(tanit_doc::format::format_string(89));
     saved.as_object_mut().unwrap().remove("format_pending");
     reopen(&saved.to_string())
 }
 
 /// The Align of `s`: its id and whether it is saved with `flip_moves_only`.
 fn align_moves_only(s: &Session) -> (u64, bool) {
-    let id = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Align { .. })).expect("an Align").id;
+    let id = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Align { .. })).expect("an Align").id;
     let saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let align = saved["features"].as_array().unwrap().iter().find(|f| f["type"] == "align").expect("the saved Align");
     (id, align["flip_moves_only"] == json!(true))
@@ -8220,7 +8200,7 @@ fn square_to_circle(s: &Session, cmd: &str, extra: Value) -> Result<(f64, usize,
     copy.execute(cmd, &square_to_circle_params(cmd, extra)).map_err(|e| e.to_string())?;
     let st = copy.model.state();
     let body = &st.body("Loft").unwrap().body;
-    let m = solidcraft_kernel::measure(body).unwrap();
+    let m = tanit_kernel::measure(body).unwrap();
     if cmd == "surface.loft" {
         let wrong = (body.unmeshed_faces() > 0).then(|| format!("{} face(s) don't mesh", body.unmeshed_faces()));
         return Ok((m.area, body.face_count(), wrong.into_iter().collect()));
@@ -8344,7 +8324,7 @@ fn a_loft_meets_the_extrusion_below_its_face_with_the_continuity_asked() {
 #[test]
 fn a_loft_s_continuity_defaults_to_g0_and_is_kept() {
     let from_top = json!([{"sketch": "Top"}, {"sketch": "Small"}]);
-    let volume = |s: &Session| solidcraft_kernel::measure(&s.model.state().body("Stock").unwrap().body).unwrap().volume;
+    let volume = |s: &Session| tanit_kernel::measure(&s.model.state().body("Stock").unwrap().body).unwrap().volume;
     let mut plain = stock_and_small_circle();
     run(&mut plain, "solid.loft", neck_params(json!({"sections": from_top.clone()})));
     let mut g0 = stock_and_small_circle();
@@ -8355,7 +8335,7 @@ fn a_loft_s_continuity_defaults_to_g0_and_is_kept() {
     run(&mut s, "solid.loft", neck_params(json!({"sections": from_top.clone(), "continuity": ["g2", "g0"]})));
     let tangent = volume(&s);
     assert!(tangent > volume(&plain) * 1.01, "square ends hold more than the cone: {tangent} vs {}", volume(&plain));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.results.iter().all(|r| r.error.is_none()));
     assert_eq!(volume(&reopened).to_bits(), tangent.to_bits());
     let mut again = neck_params(json!({"sections": from_top.clone()}));
@@ -8400,7 +8380,7 @@ fn a_loft_end_above_g0_on_a_face_follows_square_and_drafted_walls() {
     let block = |s: &mut Session| {
         run(s, "sketch.rectangle.two_point", json!({"p0": [-10, -10], "p1": [10, 10]}));
     };
-    let volume = |s: &Session| solidcraft_kernel::measure(&s.model.state().body("Stock").unwrap().body).unwrap().volume;
+    let volume = |s: &Session| tanit_kernel::measure(&s.model.state().body("Stock").unwrap().body).unwrap().volume;
     for (what, profile) in [("disc", &disc as &dyn Fn(&mut Session)), ("ellipse", &ellipse)] {
         for g in ["g1", "g2", "g3"] {
             let mut s = stock(profile, json!({}));
@@ -8609,7 +8589,7 @@ fn a_redefine_that_swaps_the_sections_refuses_to_reapply_the_connectors() {
     let e = s.execute("timeline.redefine", &json!({"feature": "Turned", "command": "solid.loft", "params": swapped})).unwrap_err().to_string();
     assert!(e.contains("give `connectors` for the new sections"), "{e}");
     match &s.doc.find_feature("Turned").unwrap().kind {
-        solidcraft_doc::FeatureKind::Loft { connectors, .. } => assert_eq!(connectors.len(), 1),
+        tanit_doc::FeatureKind::Loft { connectors, .. } => assert_eq!(connectors.len(), 1),
         other => panic!("not a loft: {other:?}"),
     }
 }
@@ -8631,7 +8611,7 @@ fn a_loft_given_last_section_first_builds_the_same_shaped_body() {
     run(&mut copy, "solid.loft", last_first);
     let st = copy.model.state();
     let body = &st.body("Loft").unwrap().body;
-    let volume = solidcraft_kernel::measure(body).unwrap().volume;
+    let volume = tanit_kernel::measure(body).unwrap().volume;
     assert!(a.2.is_empty() && body.validity().is_empty(), "{:?} {:?}", a.2, body.validity());
     assert!((volume - a.0).abs() <= 1e-9 * a.0, "{volume} vs {}", a.0);
     assert_eq!(body.face_count(), a.1);
@@ -8731,7 +8711,7 @@ fn placement(ax: f64, az: f64, t: [f64; 3]) -> [[f64; 4]; 4] {
 
 /// `body` placed by `m`: lazily, not moved yet, where the kernel can move its record.
 fn placed(body: &Body, m: [[f64; 4]; 4]) -> Body {
-    solidcraft_kernel::transform_matrix(body, m).unwrap()
+    tanit_kernel::transform_matrix(body, m).unwrap()
 }
 
 fn state(bodies: Vec<Body>) -> ModelState {
@@ -8741,7 +8721,7 @@ fn state(bodies: Vec<Body>) -> ModelState {
 }
 
 fn block(lo: [f64; 3], hi: [f64; 3]) -> Body {
-    solidcraft_kernel::box_solid(Vec3::new(lo[0], lo[1], lo[2]), Vec3::new(hi[0], hi[1], hi[2])).unwrap()
+    tanit_kernel::box_solid(Vec3::new(lo[0], lo[1], lo[2]), Vec3::new(hi[0], hi[1], hi[2])).unwrap()
 }
 
 /// A box, a tilted cylinder, a sphere and a torus apart from each other, then each of them placed
@@ -8749,9 +8729,9 @@ fn block(lo: [f64; 3], hi: [f64; 3]) -> Body {
 fn parts() -> Vec<Body> {
     let own = [
         block([0.0, 0.0, 0.0], [10.0, 6.0, 4.0]),
-        solidcraft_kernel::cylinder(Vec3::new(25.0, 3.0, 0.0), Vec3::new(0.3, -0.4, 1.0), 3.0, 8.0).unwrap(),
-        solidcraft_kernel::sphere(Vec3::new(-12.0, 4.0, 2.0), 3.5).unwrap(),
-        solidcraft_kernel::torus(Vec3::new(5.0, -15.0, 1.0), 4.0, 1.0).unwrap(),
+        tanit_kernel::cylinder(Vec3::new(25.0, 3.0, 0.0), Vec3::new(0.3, -0.4, 1.0), 3.0, 8.0).unwrap(),
+        tanit_kernel::sphere(Vec3::new(-12.0, 4.0, 2.0), 3.5).unwrap(),
+        tanit_kernel::torus(Vec3::new(5.0, -15.0, 1.0), 4.0, 1.0).unwrap(),
     ];
     let copies: Vec<Body> = own
         .iter()
@@ -8829,7 +8809,7 @@ fn every_sampled_point_lies_in_its_edge_box_and_beyond_its_floor() {
         let Some(edges) = edges_of(b) else { continue };
         boxed += 1;
         let scale = [moved.min, moved.max, own.min, own.max].iter().fold(1.0_f64, |m, v| m.max(v.x.abs()).max(v.y.abs()).max(v.z.abs()));
-        let held = |bounds: solidcraft_geom::Aabb3, p: Vec3| bounds.inflated(1e-9 * scale).contains(p);
+        let held = |bounds: tanit_geom::Aabb3, p: Vec3| bounds.inflated(1e-9 * scale).contains(p);
         // The move succeeds here: every point lies in the moved box.
         for p in edges.iter().flat_map(|e| &e.points) {
             assert!(held(moved, *p), "{p:?} outside {moved:?} (placed and not moved: {pending})");
@@ -9237,7 +9217,7 @@ fn boundary_fill_reads_the_tools_of_a_moved_part_where_they_are_shown() {
                 .iter()
                 .map(|b| {
                     let bb = b.body.exact_bounds().unwrap();
-                    (bb.min.x, bb.max.x, solidcraft_kernel::measure(&b.body).unwrap().volume)
+                    (bb.min.x, bb.max.x, tanit_kernel::measure(&b.body).unwrap().volume)
                 })
                 .collect();
             got.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -9248,7 +9228,7 @@ fn boundary_fill_reads_the_tools_of_a_moved_part_where_they_are_shown() {
             }
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         // The part moves again: the fill goes with its tools.
         run(&mut s, "component.activate", json!({"component": "root"}));
         run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "space": "world", "translate": [0, 50, 0]}));
@@ -9297,8 +9277,7 @@ fn boundary_fill_cuts_with_tools_placed_apart() {
         run(&mut s, "solid.boundary_fill", json!({"tools": tools, "cells": [[135, 15, 10]], "operation": "cut"}));
         let state = s.world_state().unwrap();
         // The cut takes the slab out of the block's middle, so the block is in two pieces.
-        let block: f64 =
-            state.bodies.iter().filter(|b| b.name.starts_with("Block")).map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+        let block: f64 = state.bodies.iter().filter(|b| b.name.starts_with("Block")).map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum();
         assert!((block - 114000.0).abs() < 1e-3, "{tools}: {block}");
     }
 }
@@ -9324,7 +9303,7 @@ mod dome_emboss {
     use cad_geom::det::DetMath;
     use cad_values::Vec3;
     use serde_json::json;
-    use solidcraft_kernel::PointClass;
+    use tanit_kernel::PointClass;
 
     use super::{run, volume};
     use crate::Session;
@@ -9358,7 +9337,7 @@ mod dome_emboss {
     fn nearest_on(s: &Session, body: &str, near: Vec3) -> Vec3 {
         let b = s.model.state().body(body).unwrap().body.clone();
         let faces: Vec<usize> = (0..b.face_count()).collect();
-        solidcraft_kernel::point_closest(near, &b, solidcraft_kernel::Members::Faces(&faces)).unwrap().unwrap().to
+        tanit_kernel::point_closest(near, &b, tanit_kernel::Members::Faces(&faces)).unwrap().unwrap().to
     }
 
     /// Rectangles between each pair of `corners` on the plane `plane`, embossed 1 mm onto the face
@@ -9589,7 +9568,7 @@ fn a_rib_reads_its_chain_however_its_curves_were_drawn_and_listed() {
         params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         run(&mut s, "solid.rib", params);
         let body = s.model.state().body("Body1").unwrap().body.clone();
-        solidcraft_kernel::measure(&body).unwrap().volume
+        tanit_kernel::measure(&body).unwrap().volume
     };
     let line = |a: [f64; 2], b: [f64; 2]| ("sketch.line", json!({"points":[a, b]}));
     let spline = |p: [[f64; 2]; 3]| ("sketch.spline.fit_point", json!({ "points": p }));

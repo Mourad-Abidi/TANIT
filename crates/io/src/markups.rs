@@ -6,7 +6,7 @@
 //! are never part of the design: a markup names a face, an edge, a body, a feature or a component
 //! and owns none of them, so writing them changes neither the design file nor its undo history,
 //! and the file reads with no app running. A markup's pictures are the one part the design holds:
-//! their bytes are entries of the design container ([`solidcraft_doc::markup_image`]), as a
+//! their bytes are entries of the design container ([`tanit_doc::markup_image`]), as a
 //! canvas's image is, and the set names each by its entry.
 //!
 //! Every change is one step on the set as it stands: [`update`] takes the set's lock, reads the
@@ -40,7 +40,7 @@ pub const MAX_MESSAGES: usize = 200;
 /// The most pictures on a markup.
 pub const MAX_IMAGES: usize = 8;
 /// The largest picture, in bytes.
-pub const MAX_IMAGE: usize = solidcraft_doc::markup_image::MAX_BYTES;
+pub const MAX_IMAGE: usize = tanit_doc::markup_image::MAX_BYTES;
 /// The most a set's pictures take together, in bytes.
 pub const MAX_ALL_IMAGES: u64 = 1 << 30;
 /// The longest name (of a person, a body, a face, an edge, a picture), in characters.
@@ -224,7 +224,7 @@ impl Anchor {
 }
 
 /// A picture on a markup: its bytes are the design's entry `file`
-/// ([`solidcraft_doc::Document::markup_images`]).
+/// ([`tanit_doc::Document::markup_images`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Image {
@@ -403,12 +403,12 @@ pub fn is_guid(s: &str) -> bool {
 
 /// Whether `s` is a picture's entry name: a guid and `.png` or `.jpg`.
 pub fn is_image_file(s: &str) -> bool {
-    solidcraft_doc::markup_image::valid_name(s)
+    tanit_doc::markup_image::valid_name(s)
 }
 
 /// The kind of picture `bytes` hold by their first bytes: `png` or `jpg` (`None`: neither).
 pub fn image_kind(bytes: &[u8]) -> Option<&'static str> {
-    solidcraft_doc::markup_image::kind(bytes)
+    tanit_doc::markup_image::kind(bytes)
 }
 
 fn check_point(p: &[f64; 3]) -> Result<(), String> {

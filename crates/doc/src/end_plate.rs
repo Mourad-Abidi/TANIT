@@ -4,11 +4,11 @@ use crate::expr::{Kind, Value};
 use crate::{DocError, Document, Expr, Feature, FeatureKind, ModelBody, ModelState, PlaneRef, Result, frame};
 use cad_geom::det::DetMath;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::{self as kernel, Body, BoolOp};
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, PI};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
+use tanit_kernel::{self as kernel, Body, BoolOp};
 
 /// Most ends one Endplate Connector fits.
 pub const MAX_ENDS: usize = 256;
@@ -28,7 +28,7 @@ thread_local! {
 
 /// One fitted end: the member's planar end face, the member, and its number in the plate names
 /// (`EP-1.3`), kept when other ends are removed.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct End {
     pub plane: PlaneRef,
@@ -42,7 +42,7 @@ pub struct End {
 /// and kept for files: `top` (the outline's edges at z = t) is the Bottom Chamfer, `bottom` (at
 /// z = 0) the Top Chamfer; `hole_top` is the Hole Bottom Chamfer and `hole_bottom` the Hole Top
 /// Chamfer.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct Chamfers {
     #[walk(length = "Corner Chamfer")]
@@ -59,7 +59,7 @@ pub struct Chamfers {
 
 /// A plate's outline in the end face's plane (from the profile's centre, along its x and y),
 /// thickness, hole diameter and chamfers.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct Plate {
     #[walk(length = "X0")]
@@ -87,7 +87,7 @@ pub struct Plate {
 }
 
 /// A hole's centre on the plate, and whether its slot (if any) runs along y.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct Hole {
     #[walk(length = "Hole X")]
@@ -100,7 +100,7 @@ pub struct Hole {
 
 /// The face plate: its own outline, thickness, chamfers and hole diameter, and its own slot
 /// length (0 = round holes), at the type's hole positions.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct FacePlate {
     pub plate: Plate,
@@ -111,7 +111,7 @@ pub struct FacePlate {
 /// The mating surface: holes through the member face each end plate bolts to (found at each
 /// evaluation, never stored), at the type's hole positions, with their own diameter, slot length
 /// (0 = round holes) and chamfers. Never set together with a face plate.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct Mating {
     /// The hole diameter. None: the end plate's hole diameter.
@@ -129,7 +129,7 @@ pub struct Mating {
 }
 
 /// The profile axis an end's cut tilts about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum TiltAxis {
     X,
@@ -292,7 +292,7 @@ pub fn plate_region(p: &PlateNums, holes: &[HoleAt]) -> Result<Region2> {
 /// or more. The same numbers give the same solid, so one built lately for them is given again
 /// ([`PLATES_KEPT`]): an edit evaluates every connector after it again, and a hole tool or a
 /// symmetric plate's other hand often has a plate's numbers already.
-pub fn plate_solid(p: &PlateNums, holes: &[HoleAt]) -> Result<solidcraft_kernel::Body> {
+pub fn plate_solid(p: &PlateNums, holes: &[HoleAt]) -> Result<tanit_kernel::Body> {
     #[cfg(test)]
     PLATE_CALLS.set(PLATE_CALLS.get() + 1);
     let key = PlateKey::of(p, holes);
@@ -392,7 +392,7 @@ impl<K, V: Clone> Recent<K, V> {
 }
 
 /// [`plate_solid`], built.
-fn build_plate_solid(p: &PlateNums, holes: &[HoleAt]) -> Result<solidcraft_kernel::Body> {
+fn build_plate_solid(p: &PlateNums, holes: &[HoleAt]) -> Result<tanit_kernel::Body> {
     #[cfg(test)]
     PLATE_SOLIDS.set(PLATE_SOLIDS.get() + 1);
     let invalid = DocError::Invalid;
@@ -411,7 +411,7 @@ fn build_plate_solid(p: &PlateNums, holes: &[HoleAt]) -> Result<solidcraft_kerne
         return Err(invalid("The top and bottom hole chamfers add up to the plate thickness or more".into()));
     }
     let region = plate_region(p, holes)?;
-    let mut bodies = solidcraft_kernel::extrude(&Plane::XY, std::slice::from_ref(&region), 0.0, p.t)?;
+    let mut bodies = tanit_kernel::extrude(&Plane::XY, std::slice::from_ref(&region), 0.0, p.t)?;
     let mut body = bodies.pop().ok_or_else(|| invalid("the plate is not one solid".into()))?;
     if !bodies.is_empty() {
         return Err(invalid("the plate is not one solid".into()));
@@ -422,7 +422,7 @@ fn build_plate_solid(p: &PlateNums, holes: &[HoleAt]) -> Result<solidcraft_kerne
     let outline = std::slice::from_ref(&region.outer);
     for (loops, d, z) in [(outline, top, p.t), (outline, bottom, 0.0), (&region.holes[..], hole_top, p.t), (&region.holes[..], hole_bottom, 0.0)] {
         if d > TOL && !loops.is_empty() {
-            body = solidcraft_kernel::chamfer(&body, &picks(loops, z), d)?;
+            body = tanit_kernel::chamfer(&body, &picks(loops, z), d)?;
         }
     }
     Ok(body)
@@ -541,10 +541,10 @@ pub(crate) fn along(origin: Vec3, dir: Vec3, p: Vec3) -> f64 {
 /// Whether member body `b` (its line from `origin` along unit `axis`, `len` long) has a face at its
 /// end `at` (0 or `len` along the line) that is neither flat nor runs along the member: the
 /// saddle a tube fitted or coped to a round one ends in.
-fn curved_end(b: &solidcraft_kernel::Body, origin: Vec3, axis: Vec3, at: f64, len: f64) -> bool {
-    use solidcraft_kernel::FaceSurface;
+fn curved_end(b: &tanit_kernel::Body, origin: Vec3, axis: Vec3, at: f64, len: f64) -> bool {
+    use tanit_kernel::FaceSurface;
     (0..b.face_count()).any(|i| {
-        let lengthwise = match solidcraft_kernel::face_surface(b, i) {
+        let lengthwise = match tanit_kernel::face_surface(b, i) {
             Some(FaceSurface::Plane { .. }) => return false,
             Some(FaceSurface::Cylinder { axis: a, .. }) => along(Vec3::ZERO, a.vec(), axis).abs() > 1.0 - 1e-9,
             _ => false,
@@ -772,7 +772,7 @@ fn cut_back(st: &ModelState, fr: &EndFrame, depth: f64) -> Result<(usize, ModelB
     let invalid = |s: &str| DocError::Invalid(s.into());
     let i = st.bodies.iter().position(|b| b.name == fr.body).ok_or_else(|| invalid("the member's body no longer exists"))?;
     let mb = st.bodies.get(i).ok_or_else(|| invalid("the member's body no longer exists"))?;
-    let bb: solidcraft_geom::Aabb2 = fr.section.first().into_iter().flatten().map(|q| Vec2::new(q[0], q[1])).collect();
+    let bb: tanit_geom::Aabb2 = fr.section.first().into_iter().flatten().map(|q| Vec2::new(q[0], q[1])).collect();
     // Behind a face tilted by θ the section lies `depth·tan θ` further along the tilt.
     let m = 1.0 + 0.01 * (bb.max - bb.min).len() + depth * fr.variant.tilt.det_tan().abs();
     let (lo, hi) = (bb.min - Vec2::new(m, m), bb.max + Vec2::new(m, m));
@@ -1050,7 +1050,7 @@ fn plate_checks(p: &PlateNums, holes: &[HoleAt], d: f64, section: Option<&[Vec<[
         let n = holes.len();
         out.push(line(Ok, &format!("{n} hole{}: edge distances and spacing look fine", if n == 1 { "" } else { "s" })));
     }
-    let bb: solidcraft_geom::Aabb2 = section.and_then(|s| s.first()).into_iter().flatten().map(|q| Vec2::new(q[0], q[1])).collect();
+    let bb: tanit_geom::Aabb2 = section.and_then(|s| s.first()).into_iter().flatten().map(|q| Vec2::new(q[0], q[1])).collect();
     if !bb.is_empty() && !(p.x0 <= bb.min.x + 0.01 && p.x1 >= bb.max.x - 0.01 && p.y0 <= bb.min.y + 0.01 && p.y1 >= bb.max.y - 0.01) {
         out.push(line(Info, "The plate doesn't cover the whole section"));
     }
@@ -1060,7 +1060,7 @@ fn plate_checks(p: &PlateNums, holes: &[HoleAt], d: f64, section: Option<&[Vec<[
 /// The distance between segments `a`–`b` and `c`–`d`.
 pub(crate) fn seg_dist(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> f64 {
     let to3 = |v: Vec2| Vec3::new(v.x, v.y, 0.0);
-    let (m, n) = solidcraft_geom::mesh_distance::closest_on_segments(to3(a), to3(b), to3(c), to3(d));
+    let (m, n) = tanit_geom::mesh_distance::closest_on_segments(to3(a), to3(b), to3(c), to3(d));
     m.dist(n)
 }
 
@@ -1080,7 +1080,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::{Expr, FeatureKind, PlaneRef};
     use cad_geom::det::DetMath;
-    use solidcraft_kernel::api::{Plane, Vec3};
+    use tanit_kernel::api::{Plane, Vec3};
 
     pub(crate) fn e(s: &str) -> Expr {
         Expr::from(s)
@@ -1298,7 +1298,7 @@ pub(crate) mod tests {
         PlateNums { x0: -50.0, x1: 50.0, y0: -50.0, y1: 50.0, t: 10.0, hole: 18.0, slot: 0.0, limit: 0.0, ch: [0.0, top, bottom, 0.0, 0.0] }
     }
 
-    pub(crate) fn volume(b: &solidcraft_kernel::Body) -> f64 {
+    pub(crate) fn volume(b: &tanit_kernel::Body) -> f64 {
         b.volume_at(1e-6).unwrap()
     }
 
@@ -1332,7 +1332,7 @@ pub(crate) mod tests {
     }
 
     /// Whether `a` and `b` have the same faces, in the same order, with the same edges.
-    fn same_faces(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> bool {
+    fn same_faces(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> bool {
         a.face_count() == b.face_count()
             && a.vertex_count() == b.vertex_count()
             && (0..a.face_count()).all(|i| a.face_edge_polylines(i) == b.face_edge_polylines(i))
@@ -1513,7 +1513,7 @@ pub(crate) mod tests {
     fn end_frames_of_a_square_end_and_a_mitred_end() {
         // An L of 40 tubes, mitred at (600, 0): the first member's start is square, its end cut at
         // 45° about the profile's vertical axis.
-        let mut sk = solidcraft_sketch::Sketch::new();
+        let mut sk = tanit_sketch::Sketch::new();
         let p: Vec<usize> = [(0.0, 0.0), (600.0, 0.0), (600.0, 400.0)].iter().map(|&(x, y)| sk.add_point(Vec2::new(x, y), None).unwrap()).collect();
         sk.add_line_pts(p[0], p[1], None).unwrap();
         sk.add_line_pts(p[1], p[2], None).unwrap();
@@ -1558,7 +1558,7 @@ pub(crate) mod tests {
         assert!(misfit(&square.variant, &mitre.variant).unwrap().contains("45° cut"));
         // The section lies on the face: 40 square at the square end, 40√2 wide across the mitre.
         let size = |f: &EndFrame| {
-            let b: solidcraft_geom::Aabb2 = f.section[0].iter().map(|q| Vec2::new(q[0], q[1])).collect();
+            let b: tanit_geom::Aabb2 = f.section[0].iter().map(|q| Vec2::new(q[0], q[1])).collect();
             (b.max.x - b.min.x, b.max.y - b.min.y, b.max.x + b.min.x, b.max.y + b.min.y)
         };
         let (w, h, cx, cy) = size(&square);
@@ -1575,7 +1575,7 @@ pub(crate) mod tests {
 
     /// A sketch on XY of `lines`, each from its first point to its second.
     pub(crate) fn lines_sketch(lines: &[[[f64; 2]; 2]]) -> FeatureKind {
-        let mut sk = solidcraft_sketch::Sketch::new();
+        let mut sk = tanit_sketch::Sketch::new();
         for [a, b] in lines {
             let a = sk.add_point(Vec2::new(a[0], a[1]), None).unwrap();
             let b = sk.add_point(Vec2::new(b[0], b[1]), None).unwrap();
@@ -1658,7 +1658,7 @@ pub(crate) mod tests {
         (r.warning.clone(), model.state())
     }
 
-    pub(crate) fn bounds(st: &ModelState, name: &str) -> solidcraft_geom::Aabb3 {
+    pub(crate) fn bounds(st: &ModelState, name: &str) -> tanit_geom::Aabb3 {
         st.body(name).unwrap_or_else(|| panic!("no body {name}")).body.exact_bounds().unwrap()
     }
 
@@ -1835,11 +1835,11 @@ pub(crate) mod tests {
             let b = &st.body(name).unwrap().body;
             let n = fr.plane.normal() * f64::from(fr.hand);
             let at = |x: f64| fr.plane.origin + fr.plane.x * x + fr.plane.y * 50.0 - n * 5.0;
-            let c = solidcraft_kernel::cylinder_face_at(b, at(20.0) + fr.plane.x * 9.0).unwrap();
+            let c = tanit_kernel::cylinder_face_at(b, at(20.0) + fr.plane.x * 9.0).unwrap();
             let off = at(20.0) - c.axis_point;
             let off = off - c.axis.vec() * off.dot(c.axis.vec());
             assert!(off.len() < 1e-6 && (c.radius - 9.0).abs() < 1e-6, "{name}: {c:?}");
-            assert!(solidcraft_kernel::cylinder_face_at(b, at(-20.0) + fr.plane.x * 9.0).is_none_or(|c| (c.axis_point - at(-20.0)).len() > 1.0));
+            assert!(tanit_kernel::cylinder_face_at(b, at(-20.0) + fr.plane.x * 9.0).is_none_or(|c| (c.axis_point - at(-20.0)).len() > 1.0));
         }
         assert!(frames[0].plane.x.dist(frames[1].plane.x) < 1e-9 && frames[0].plane.y.dist(frames[1].plane.y) < 1e-9);
     }
@@ -1966,7 +1966,7 @@ pub(crate) mod tests {
     #[test]
     fn an_inward_plate_on_a_mitred_end_cuts_the_whole_section_back() {
         // An L of 40 tubes mitred at (600, 0); the plate goes on the first member's 45° end.
-        let mut sk = solidcraft_sketch::Sketch::new();
+        let mut sk = tanit_sketch::Sketch::new();
         let p: Vec<usize> = [(0.0, 0.0), (600.0, 0.0), (600.0, 400.0)].iter().map(|&(x, y)| sk.add_point(Vec2::new(x, y), None).unwrap()).collect();
         sk.add_line_pts(p[0], p[1], None).unwrap();
         sk.add_line_pts(p[1], p[2], None).unwrap();
@@ -1991,9 +1991,9 @@ pub(crate) mod tests {
         let o = fr.plane.origin;
         let to_end = [[x.x, y.x, n.x, 0.0], [x.y, y.y, n.y, 0.0], [x.z, y.z, n.z, 0.0], [-o.dot(x), -o.dot(y), -o.dot(n), 1.0]];
         let member = &st.body(&name).unwrap().body;
-        let z = solidcraft_kernel::transform_matrix(member, to_end).unwrap().exact_bounds().unwrap().max.z;
+        let z = tanit_kernel::transform_matrix(member, to_end).unwrap().exact_bounds().unwrap().max.z;
         assert!((z + 22.0).abs() < 1e-6, "{z}");
-        let overlap = solidcraft_kernel::boolean(member, &st.body("EP-1.1").unwrap().body, solidcraft_kernel::BoolOp::Intersect).unwrap();
+        let overlap = tanit_kernel::boolean(member, &st.body("EP-1.1").unwrap().body, tanit_kernel::BoolOp::Intersect).unwrap();
         assert!(overlap.is_none_or(|b| volume(&b) < 1e-6));
     }
 
@@ -2003,7 +2003,7 @@ pub(crate) mod tests {
         // Behind an inward plate 10 thick and a face plate 12 the member is cut back 22, and meets
         // the end plate's back face with its section moved 22 along the tilt (#30889); at depth 0
         // (an outward plate, on the end face itself) the section is the end face's own.
-        let mut sk = solidcraft_sketch::Sketch::new();
+        let mut sk = tanit_sketch::Sketch::new();
         let p: Vec<usize> = [(0.0, 0.0), (600.0, 0.0), (600.0, 400.0)].iter().map(|&(x, y)| sk.add_point(Vec2::new(x, y), None).unwrap()).collect();
         sk.add_line_pts(p[0], p[1], None).unwrap();
         sk.add_line_pts(p[1], p[2], None).unwrap();
@@ -2030,12 +2030,12 @@ pub(crate) mod tests {
             let n = fr.plane.normal() * f64::from(fr.hand);
             let back = fr.plane.origin - n * 22.0;
             let member = &cut.body(&name).unwrap().body;
-            let met: solidcraft_geom::Aabb2 = (0..member.vertex_count())
+            let met: tanit_geom::Aabb2 = (0..member.vertex_count())
                 .filter_map(|i| member.vertex_point(i))
                 .filter(|v| (*v - back).dot(n).abs() < 1e-6)
                 .map(|v| Vec2::new((v - back).dot(fr.plane.x), (v - back).dot(fr.plane.y)))
                 .collect();
-            let box_of = |s: &[Vec<[f64; 2]>]| -> solidcraft_geom::Aabb2 { s.first().into_iter().flatten().map(|q| Vec2::new(q[0], q[1])).collect() };
+            let box_of = |s: &[Vec<[f64; 2]>]| -> tanit_geom::Aabb2 { s.first().into_iter().flatten().map(|q| Vec2::new(q[0], q[1])).collect() };
             let (drawn, face_own) = (box_of(&fr.section_at(22.0)), box_of(&fr.section));
             for (got, want) in [(drawn.min, met.min), (drawn.max, met.max)] {
                 assert!((got - want).len() < 1e-6, "{name}: the section at 22 {drawn:?}, the member meets the back face over {met:?}");
@@ -2050,7 +2050,7 @@ pub(crate) mod tests {
     fn an_inward_stack_reaching_past_a_short_mitred_members_other_end_is_refused() {
         // An L of 40 tubes mitred at (100, 0): the first member's mitred end is 100 from its
         // square one at the centre but only 100 - 20 on the corner side (56.6 across the face).
-        let mut sk = solidcraft_sketch::Sketch::new();
+        let mut sk = tanit_sketch::Sketch::new();
         let p: Vec<usize> = [(0.0, 0.0), (100.0, 0.0), (100.0, 400.0)].iter().map(|&(x, y)| sk.add_point(Vec2::new(x, y), None).unwrap()).collect();
         sk.add_line_pts(p[0], p[1], None).unwrap();
         sk.add_line_pts(p[1], p[2], None).unwrap();

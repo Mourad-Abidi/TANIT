@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use serde_json::Value;
-use solidcraft_engine::plugin::github::fetch;
-pub use solidcraft_engine::plugin::github::{Offer, latest_url, parse_release};
+use tanit_engine::plugin::github::fetch;
+pub use tanit_engine::plugin::github::{Offer, latest_url, parse_release};
 
 use crate::SolveApp;
 use crate::plugins::Plugin;

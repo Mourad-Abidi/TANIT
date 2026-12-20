@@ -1,7 +1,7 @@
 //! Enter submits only the focused Parameters editor row.
 use egui::{Event, Key, Modifiers};
 use serde_json::json;
-use solidcraft_ui_egui::scenario::{self, Harness};
+use tanit_ui_egui::scenario::{self, Harness};
 
 fn open() -> Harness {
     open_in_units("mm")
@@ -207,5 +207,5 @@ fn narrow_parameter_draft_can_save_a_unitless_count() {
     h.step(&json!({"click":{"handle":"dialog:Filter"}})).unwrap();
     let saved = h.app.session.doc.param("hole_count").unwrap();
     assert_eq!((saved.expr.as_str(), saved.unit.as_str()), ("4", ""));
-    assert_eq!(h.app.session.doc.eval("hole_count", solidcraft_engine::doc::expr::Kind::Unitless).unwrap(), 4.0);
+    assert_eq!(h.app.session.doc.eval("hole_count", tanit_engine::doc::expr::Kind::Unitless).unwrap(), 4.0);
 }

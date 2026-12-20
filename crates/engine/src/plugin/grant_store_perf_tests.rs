@@ -57,7 +57,7 @@ fn persist(old: bool, synced: &mut Synced, plugins: &Path, working: &BTreeMap<St
 }
 
 fn root(name: &str) -> PathBuf {
-    let root = solidcraft_io::vfs::temp_dir().join(format!("sc-grant-store-perf-{}-{name}", std::process::id()));
+    let root = tanit_io::vfs::temp_dir().join(format!("sc-grant-store-perf-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     root
@@ -118,7 +118,7 @@ fn approved(groups: &[&str]) -> Grants {
 #[test]
 fn persist_matches_the_old_one_on_random_frames() {
     let (old_root, new_root) = (root("random-old"), root("random-new"));
-    let base = solidcraft_io::vfs::temp_dir().join("sc-grant-store-perf-folders");
+    let base = tanit_io::vfs::temp_dir().join("sc-grant-store-perf-folders");
     let ids = ["gears", "bolts", "nuts", "cams", "Bad_Id"];
     for seed in [0x2812_0000_0000_0001_u64, 0x2812_0bad_5eed_0002, 0x2812_ffff_0000_0003] {
         let mut rng = Rng(seed);
@@ -160,7 +160,7 @@ fn persist_matches_the_old_one_on_random_frames() {
 /// of them, and the new one returns before it. Neither writes, nor touches what it remembers.
 #[test]
 fn equal_maps_write_nothing_on_either_path() {
-    let base = solidcraft_io::vfs::temp_dir().join("sc-grant-store-perf-edge");
+    let base = tanit_io::vfs::temp_dir().join("sc-grant-store-perf-edge");
     let mut slash = base.clone().into_os_string();
     slash.push(std::path::MAIN_SEPARATOR_STR);
     let folder_grant =

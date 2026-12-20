@@ -34,7 +34,7 @@
 
 use cad_values::Vec3;
 pub use solidcore_nurbs::form_fill::linkage::{Jet, MAX_CONTINUITY, Target};
-use solidcraft_kernel_api::eval::SurfaceEval;
+use tanit_kernel_api::eval::SurfaceEval;
 
 /// Read the exact source partials; solidcore-nurbs constructs the directed height jet.
 pub fn surface_jet(s: &(impl SurfaceEval + ?Sized), uv: [f64; 2], normal: Vec3, leave: Vec3, order: usize) -> Option<Jet> {

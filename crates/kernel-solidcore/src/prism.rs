@@ -6,7 +6,7 @@
 //! swept along a direction.
 
 use solidcore_record::{Plane, Region2, Seg2, Vec2};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 pub use solidcore_record::{BoundaryLoop, InputBoundary, RegionWithHistory};
 
@@ -17,7 +17,7 @@ const MAX_PLANAR_SEGMENTS: usize = 8192;
 
 /// How far a free-form boundary may be replaced by lines and arcs where a caller needs lines and
 /// arcs only: kernel-api's value. The booleans here keep free-form curves exact.
-pub use solidcraft_kernel_api::op_values::PLANAR_FIT_TOL;
+pub use tanit_kernel_api::op_values::PLANAR_FIT_TOL;
 
 /// Boolean of planar regions bounded by straight lines, circular arcs and free-form segments,
 /// exact: every boundary of the result is a piece of a boundary of `a` or `b`, cut where it
@@ -41,9 +41,9 @@ pub fn planar_regions_boolean_with_history(a: &[Region2], b: &[Region2], op: Boo
 /// Where `p` lies against `region`, decided exactly by each loop's even–odd test; on a loop or
 /// within rounding of it is the boundary. solidcore's
 /// ([`solidcore_ops::prism::region_place`]).
-pub fn region_place(region: &Region2, p: Vec2) -> Result<solidcraft_kernel_api::RegionPlace> {
+pub fn region_place(region: &Region2, p: Vec2) -> Result<tanit_kernel_api::RegionPlace> {
     use solidcore_ops::prism::RegionPlace as Place;
-    use solidcraft_kernel_api::RegionPlace;
+    use tanit_kernel_api::RegionPlace;
     let place = crate::guard("region place", || {
         solidcore_ops::prism::region_place(region, p).map_err(|e| match e {
             solidcore_ops::Error::Argument => KernelError::Invalid("region place: a point that is not finite".into()),
@@ -59,10 +59,10 @@ pub fn region_place(region: &Region2, p: Vec2) -> Result<solidcraft_kernel_api::
 
 /// A certified lower bound of how far `region`'s outer loop reaches from `from` along `along`
 /// (its support along a direction); `None` where the kernel has no bound. solidcore's
-/// ([`solidcraft_kernel_api::Regions::region_reach_lower`]).
+/// ([`tanit_kernel_api::Regions::region_reach_lower`]).
 #[must_use]
-pub fn region_reach_lower(region: &Region2, from: Vec2, along: solidcraft_kernel_api::PlaneDirection) -> Option<f64> {
-    solidcraft_kernel_api::Regions::region_reach_lower(&crate::backend::Solidcore, region, from, along)
+pub fn region_reach_lower(region: &Region2, from: Vec2, along: tanit_kernel_api::PlaneDirection) -> Option<f64> {
+    tanit_kernel_api::Regions::region_reach_lower(&crate::backend::Solidcore, region, from, along)
 }
 
 /// Every planar face of `body` lying in `plane` within `tolerance`, with its outward unit normal
@@ -81,12 +81,12 @@ pub fn planar_faces_on(body: &Body, plane: &Plane, tolerance: f64) -> Result<Vec
 /// counts of walls and other faces, read to the body's own tolerance. A mesh body, a body without
 /// edges and a face not read exactly are [`KernelError::Invalid`]. solidcore's
 /// ([`solidcore_ops::prism::parallel_faces`]).
-pub fn parallel_faces(body: &Body, plane: &Plane) -> Result<solidcraft_kernel_api::ParallelFaces> {
+pub fn parallel_faces(body: &Body, plane: &Plane) -> Result<tanit_kernel_api::ParallelFaces> {
     let form = body.ops_body_result("parallel faces", || KernelError::Invalid("parallel faces need an exact body".into()))?;
     let (ops, _) = &*form;
     crate::guard("parallel faces", || match solidcore_ops::prism::parallel_faces(ops, plane) {
-        Ok(read) => Ok(solidcraft_kernel_api::ParallelFaces {
-            faces: read.faces.into_iter().map(|f| solidcraft_kernel_api::ParallelFace { regions: f.regions, level: f.level, up: f.up }).collect(),
+        Ok(read) => Ok(tanit_kernel_api::ParallelFaces {
+            faces: read.faces.into_iter().map(|f| tanit_kernel_api::ParallelFace { regions: f.regions, level: f.level, up: f.up }).collect(),
             walls: read.walls,
             other: read.other,
             tolerance: read.tolerance,
@@ -210,7 +210,7 @@ pub fn bridge_walls(left: &Seg2, right: &Seg2, up: Vec2, below: f64) -> Result<s
     })
 }
 
-pub use solidcraft_kernel_api::op_values::{BridgedWalls, ChannelFill, Contour, FillFailure, FillNote, FillOptions, FillRefusal, FillSide};
+pub use tanit_kernel_api::op_values::{BridgedWalls, ChannelFill, Contour, FillFailure, FillNote, FillOptions, FillRefusal, FillSide};
 
 /// A contour as solidcore takes it.
 fn ops_contour(c: Contour) -> solidcore_ops::prism::Contour {
@@ -340,7 +340,7 @@ mod sheets {
     use solidcore_record::Vec3;
     use solidcore_record::brep::Loop;
     use solidcore_record::brep::Surface;
-    use solidcraft_smlib::{BooleanOp, Brep};
+    use tanit_smlib::{BooleanOp, Brep};
 
     use super::*;
     use crate::prism_curve::{Run, projected};

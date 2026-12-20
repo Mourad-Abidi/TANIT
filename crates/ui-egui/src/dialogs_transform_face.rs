@@ -3,11 +3,11 @@
 use super::{Dialog, FACES, Kind, Sel, SelInput, Session, Value, ValueKind, Vec3, json, length_default, pt, shown_expr};
 use crate::SolveApp;
 use crate::gizmo::{self, Change};
-use solidcraft_engine::doc::{Feature, FeatureKind, ModelState, apply_point, apply_vector, is_identity, map_point_expr, map_vector_expr, naming};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_kernel::affine;
 use std::cell::RefCell;
 use std::sync::{Arc, Weak};
+use tanit_engine::doc::{Feature, FeatureKind, ModelState, apply_point, apply_vector, is_identity, map_point_expr, map_vector_expr, naming};
+use tanit_engine::geom::prelude::*;
+use tanit_kernel::affine;
 
 const AXES: [Vec3; 3] = [Vec3::X, Vec3::Y, Vec3::Z];
 

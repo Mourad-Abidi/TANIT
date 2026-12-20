@@ -12,9 +12,9 @@ use std::time::Instant;
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use solidcraft_engine::plugin::check::{Source, TESTS_FOLDER};
-use solidcraft_engine::plugin::{EntryKind, FileGrant, Grants, Manifest};
-use solidcraft_engine::{EngineError, Session};
+use tanit_engine::plugin::check::{Source, TESTS_FOLDER};
+use tanit_engine::plugin::{EntryKind, FileGrant, Grants, Manifest};
+use tanit_engine::{EngineError, Session};
 
 /// The most test cases one package runs.
 const MAX_CASES: usize = 256;
@@ -210,15 +210,15 @@ fn test(args: &[String]) -> Result<(), String> {
         }
         return Err(format!("plugin test: {path} does not pass plugin check"));
     }
-    let (package, source) = solidcraft_engine::plugin::check::read(path).map_err(|p| format!("{}: {}", p.field, p.problem))?;
-    let scratch = solidcraft_engine::io::vfs::temp_dir().join(format!(
+    let (package, source) = tanit_engine::plugin::check::read(path).map_err(|p| format!("{}: {}", p.field, p.problem))?;
+    let scratch = tanit_engine::io::vfs::temp_dir().join(format!(
         "solidcraft-plugin-test-{}-{}",
         std::process::id(),
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or_default()
     ));
     let result = (|| {
         let plugins = scratch.join("plugins");
-        let installed = solidcraft_engine::plugin::install::install(&package, &plugins, false).map_err(|e| e.to_string())?;
+        let installed = tanit_engine::plugin::install::install(&package, &plugins, false).map_err(|e| e.to_string())?;
         // A folder's tests stay where they are; a .zip's were installed with it.
         let tests = match source {
             Source::Folder => Path::new(path).join(TESTS_FOLDER),
@@ -348,7 +348,7 @@ fn read_cases(tests: &Path) -> Result<Vec<(String, Result<Case, String>)>, Strin
         .into_iter()
         .map(|file| {
             let name = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let case = solidcraft_engine::io::vfs::read(&file.to_string_lossy(), MAX_CASE_BYTES)
+            let case = tanit_engine::io::vfs::read(&file.to_string_lossy(), MAX_CASE_BYTES)
                 .map_err(|e| e.to_string())
                 .and_then(|bytes| serde_json::from_slice::<Case>(&bytes).map_err(|e| format!("tests/{name}.json: {e}")));
             (name, case)
@@ -373,7 +373,7 @@ fn read_cases(tests: &Path) -> Result<Vec<(String, Result<Case, String>)>, Strin
 /// The parameters a command's or exporter's dialog would start with: each field's default. `None`
 /// for an importer, which needs a file, and for an entry a required field without a default would
 /// leave empty.
-fn smoke_params(entry: &solidcraft_engine::plugin::Entry) -> Option<Value> {
+fn smoke_params(entry: &tanit_engine::plugin::Entry) -> Option<Value> {
     if entry.kind == EntryKind::Importer {
         return None;
     }
@@ -439,7 +439,7 @@ fn case_grants(manifest: &Manifest, approval: &str, tests: &Path, work: &Path, c
         memory_mib: wanted.memory_mib,
         input_folder: wanted.input_folder,
     };
-    solidcraft_engine::plugin::validate_grants(manifest, &grants).map_err(|e| format!("grants: {e}"))?;
+    tanit_engine::plugin::validate_grants(manifest, &grants).map_err(|e| format!("grants: {e}"))?;
     // Only a grant the app accepts is seeded from its fixture.
     for (folder, grant) in wanted.folders.iter().zip(&grants.folders) {
         if let Some(from) = &folder.from {
@@ -530,7 +530,7 @@ fn run_case(
         let folders = grants.folders.clone();
         // Approved as an install would store it: in the scratch plugins folder's grant store, which
         // the session reads back before the call, as a later run of the command line does.
-        solidcraft_engine::plugin::grant_store::write(plugins, &manifest.id, &grants).map_err(|e| format!("grants: {e}"))?;
+        tanit_engine::plugin::grant_store::write(plugins, &manifest.id, &grants).map_err(|e| format!("grants: {e}"))?;
         s.plugin_state.stored = Some(Default::default());
         s.plugin_state.refresh_stored();
         if s.plugin_state.grants.get(&manifest.id) != Some(&grants) {

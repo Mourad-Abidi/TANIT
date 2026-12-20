@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{
     Export3mfParams, ExportMeshParams, ExportMjcfParams, ExportParams, ExportSdfParams, ExportStepParams, ExportStlParams, ExportUrdfParams,
@@ -132,7 +132,7 @@ fn open_values_are_read_as_the_handler_reads_them() {
     assert!(!ok(json!({"path": "a.ply", "max_points": 1.5})));
     assert!(!ok(json!({"path": "x".repeat(4096)})));
     assert!(ok(json!({"path": "x".repeat(4095)})));
-    let units: Vec<&str> = solidcraft_doc::point_cloud::UNITS.iter().map(|(u, _)| *u).collect();
+    let units: Vec<&str> = tanit_doc::point_cloud::UNITS.iter().map(|(u, _)| *u).collect();
     let schema = input_schema_for::<OpenParams>();
     assert_eq!(schema.as_value()["$defs"]["CloudUnits"]["enum"], json!(units));
     // The same words as pointcloud.insert says them.
@@ -364,7 +364,7 @@ fn mark_a_print_face(s: &mut Session) {
     let (name, bbox) = {
         let world = s.world_state().unwrap_or_else(|e| panic!("{e}"));
         let body = world.bodies.first().expect("a body");
-        (body.name.clone(), solidcraft_kernel::measure_mass(&body.body).expect("measure").bbox)
+        (body.name.clone(), tanit_kernel::measure_mass(&body.body).expect("measure").bbox)
     };
     let point = [bbox.min.x, (bbox.min.y + bbox.max.y) / 2.0, (bbox.min.z + bbox.max.z) / 2.0];
     run(s, "body.print_face", json!({"body": name, "point": point}));

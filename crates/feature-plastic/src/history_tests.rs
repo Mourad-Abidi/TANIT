@@ -2,10 +2,10 @@
 
 use cad_geom::det::DetMath;
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::body::Body;
-use solidcraft_kernel::history::BodyHistory as _;
-use solidcraft_kernel::history::{Change, FaceOrigin};
-use solidcraft_math::prelude::*;
+use tanit_kernel::body::Body;
+use tanit_kernel::history::BodyHistory as _;
+use tanit_kernel::history::{Change, FaceOrigin};
+use tanit_math::prelude::*;
 
 const END: FaceOrigin = FaceOrigin::Cap { end: true };
 
@@ -17,7 +17,7 @@ fn points(b: &Body) -> Vec<Vec<Vec3>> {
 /// Mesh vertices of each face, and its triangles' centres (off a curved face by up to the
 /// mesh's tolerance).
 fn mesh_points(b: &Body) -> (Vec<Vec<Vec3>>, Vec<Vec<Vec3>>) {
-    let m = b.mesh(&solidcraft_kernel::MeshTolerance::chord(b.size() * 1e-3)).unwrap();
+    let m = b.mesh(&tanit_kernel::MeshTolerance::chord(b.size() * 1e-3)).unwrap();
     let (mut corners, mut centres) = (vec![Vec::new(); b.face_count()], vec![Vec::new(); b.face_count()]);
     for (t, f) in m.triangles.iter().zip(&m.tri_face) {
         let c = t.map(|i| m.positions[i as usize]);
@@ -59,8 +59,8 @@ fn check_kept(result: &Body, input: &Body) {
     for (e, p) in re.iter().zip(&h.edges) {
         for o in &p.origins {
             let edge = match o {
-                solidcraft_kernel::history::EdgeOrigin::Edge { operand: 0, edge } => edge,
-                solidcraft_kernel::history::EdgeOrigin::Meet { .. } => continue,
+                tanit_kernel::history::EdgeOrigin::Edge { operand: 0, edge } => edge,
+                tanit_kernel::history::EdgeOrigin::Meet { .. } => continue,
                 _ => panic!("{o:?}"),
             };
             assert!(e.mid.dist(ie[*edge].mid) < 1e-6, "edge {}", e.index);
@@ -79,8 +79,8 @@ fn nearest_edge(result: &Body, face: usize, input: &Body, edges: &[usize]) -> us
 
 #[test]
 fn raised_band_reports_kept_trimmed_and_new_faces() {
-    let b = solidcraft_kernel::box_solid(Vec3::new(-40.0, -30.0, 0.0), Vec3::new(40.0, 30.0, 30.0)).unwrap();
-    let sh = solidcraft_kernel::shell(&b, &[Vec3::new(0.0, 0.0, 30.0)], 2.0).unwrap();
+    let b = tanit_kernel::box_solid(Vec3::new(-40.0, -30.0, 0.0), Vec3::new(40.0, 30.0, 30.0)).unwrap();
+    let sh = tanit_kernel::shell(&b, &[Vec3::new(0.0, 0.0, 30.0)], 2.0).unwrap();
     let lip = crate::lip::raise_band(&sh, Vec3::new(0.0, 29.0, 30.0), 0.5, 1.5, false).unwrap();
     check_kept(&lip, &sh);
     let h = lip.history().unwrap();
@@ -88,7 +88,7 @@ fn raised_band_reports_kept_trimmed_and_new_faces() {
     let [FaceOrigin::Face { operand: 0, face: rim }] = rim.origins.as_slice() else { panic!() };
     // The rim's inner loop: the edges the walls stand on.
     let loop_edges: Vec<usize> =
-        solidcraft_kernel::history::edge_faces(sh.record()).iter().enumerate().filter(|(_, fs)| fs.contains(rim)).map(|(i, _)| i).collect();
+        tanit_kernel::history::edge_faces(sh.record()).iter().enumerate().filter(|(_, fs)| fs.contains(rim)).map(|(i, _)| i).collect();
     let mut walls = 0;
     for (i, f) in h.faces.iter().enumerate() {
         if let [FaceOrigin::Edge { operand: 0, edge }] = f.origins.as_slice() {
@@ -104,7 +104,7 @@ fn raised_band_reports_kept_trimmed_and_new_faces() {
 
 #[test]
 fn emboss_reports_kept_trimmed_and_profile_faces() {
-    let body = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap();
+    let body = tanit_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap();
     let plane = Plane::new(Vec3::Y * 10.0, -Vec3::X, Vec3::Z).unwrap();
     let profile = Region2 { outer: rotated(&rect(-2.0, 5.0, 2.0, 10.0), 1), holes: vec![] };
     for depth in [1.0, -1.0] {
@@ -127,9 +127,9 @@ fn emboss_reports_kept_trimmed_and_profile_faces() {
 /// kept from its original face index and the new cap face is generated.
 #[test]
 fn dome_reports_kept_and_generated_faces() {
-    let cyl = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 13.0, 14.0).unwrap();
+    let cyl = tanit_kernel::cylinder(Vec3::ZERO, Vec3::Z, 13.0, 14.0).unwrap();
     let bottom = cyl.faces(1e-3).unwrap().iter().find(|f| f.centroid.z.abs() < 1e-6).unwrap().index;
-    let domed_cyl = solidcraft_kernel::dome(&cyl, bottom, 3.0, solidcraft_kernel::DomeShape::Elliptical, false).unwrap();
+    let domed_cyl = tanit_kernel::dome(&cyl, bottom, 3.0, tanit_kernel::DomeShape::Elliptical, false).unwrap();
     check_kept(&domed_cyl, &cyl);
     let h = domed_cyl.history().unwrap();
     assert_eq!(h.faces.iter().filter(|f| f.change == Change::Kept).count(), cyl.face_count() - 1);
@@ -144,9 +144,9 @@ fn dome_reports_kept_and_generated_faces() {
         }
     }
 
-    let bx = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(40.0, 30.0, 20.0)).unwrap();
+    let bx = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(40.0, 30.0, 20.0)).unwrap();
     let box_bottom = bx.faces(1e-3).unwrap().iter().find(|f| f.centroid.z.abs() < 1e-6).unwrap().index;
-    let domed_box = solidcraft_kernel::dome(&bx, box_bottom, 4.0, solidcraft_kernel::DomeShape::Elliptical, false).unwrap();
+    let domed_box = tanit_kernel::dome(&bx, box_bottom, 4.0, tanit_kernel::DomeShape::Elliptical, false).unwrap();
     check_kept(&domed_box, &bx);
     let hb = domed_box.history().unwrap();
     assert_eq!(hb.faces.iter().filter(|f| f.change == Change::Kept).count(), bx.face_count() - 1);
@@ -170,9 +170,9 @@ fn dome_reports_kept_and_generated_faces() {
 /// across any face's edge).
 #[test]
 fn emboss_on_a_split_wall_keeps_the_other_pieces_in_place() {
-    let body = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap();
+    let body = tanit_kernel::cylinder(Vec3::ZERO, Vec3::Z, 10.0, 20.0).unwrap();
     let wall = body.faces(1e-3).unwrap().iter().find(|f| (f.centroid.z - 10.0).abs() < 1e-6).unwrap().index;
-    let (split, _) = solidcraft_kernel::split_faces_with_map(&body, &[wall], &solidcraft_kernel::SplitTool::Plane(Plane::XZ)).unwrap();
+    let (split, _) = tanit_kernel::split_faces_with_map(&body, &[wall], &tanit_kernel::SplitTool::Plane(Plane::XZ)).unwrap();
     assert_eq!(split.face_count(), 5);
     // The edges between the pieces: lines along the axis, at the sketch's x (arc length from the
     // line x = 0 the sketch touches, towards -X).

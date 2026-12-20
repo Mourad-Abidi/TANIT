@@ -2,8 +2,8 @@
 //! them, so a face sketch whose projected outline is rebuilt still extrudes the same region.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::MeshGeom;
+use tanit_derive::json;
+use tanit_geom::MeshGeom;
 
 use crate::Session;
 
@@ -47,7 +47,7 @@ fn bodies(s: &Session) -> Vec<(String, f64)> {
         .state()
         .bodies
         .iter()
-        .map(|b| (b.name.clone(), b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume))
+        .map(|b| (b.name.clone(), b.body.mesh(&tanit_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume))
         .collect()
 }
 
@@ -55,8 +55,8 @@ fn bodies(s: &Session) -> Vec<(String, f64)> {
 fn a_port_picked_by_index_stays_a_cut_after_a_width_change() {
     let mut s = enclosure();
     let f = s.doc.features.last().unwrap();
-    let solidcraft_doc::FeatureKind::Extrude { profiles, .. } = &f.kind else { panic!("{:?}", f.kind) };
-    assert!(matches!(profiles, solidcraft_doc::ProfileSel::Curves { .. }), "stored by curves: {profiles:?}");
+    let tanit_doc::FeatureKind::Extrude { profiles, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    assert!(matches!(profiles, tanit_doc::ProfileSel::Curves { .. }), "stored by curves: {profiles:?}");
     let before = bodies(&s);
     assert_eq!(before.len(), 1, "{before:?}");
     run(&mut s, "parameters.change", json!({"name": "width", "expression": "100 mm"}));
@@ -70,14 +70,14 @@ fn a_port_picked_by_index_stays_a_cut_after_a_width_change() {
     assert!((s.model.state().sketch(port).unwrap().plane.origin.x - 50.).abs() < 1e-6);
     let world = s.world_state().unwrap();
     let mesh = world.body("Enclosure").unwrap().mesh();
-    assert!(!mesh.contains(solidcraft_kernel::api::record::Vec3::new(49., 0., 12.)));
-    assert!(mesh.contains(solidcraft_kernel::api::record::Vec3::new(49., 0., 20.)));
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    assert!(!mesh.contains(tanit_kernel::api::record::Vec3::new(49., 0., 12.)));
+    assert!(mesh.contains(tanit_kernel::api::record::Vec3::new(49., 0., 20.)));
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.model.result(id).unwrap().error.is_none());
     let world = reopened.world_state().unwrap();
     let mesh = world.body("Enclosure").unwrap().mesh();
-    assert!(!mesh.contains(solidcraft_kernel::api::record::Vec3::new(49., 0., 12.)));
-    assert!(mesh.contains(solidcraft_kernel::api::record::Vec3::new(49., 0., 20.)));
+    assert!(!mesh.contains(tanit_kernel::api::record::Vec3::new(49., 0., 12.)));
+    assert!(mesh.contains(tanit_kernel::api::record::Vec3::new(49., 0., 20.)));
 }
 
 /// A pick the sketch no longer has is an error on the feature, never a different profile.
@@ -95,7 +95,7 @@ fn a_lost_profile_is_an_error_not_another_pick() {
     // Delete the picked circle: the extrude fails with a message instead of taking the square.
     let sk = s.doc.find_feature("S").unwrap().id;
     let picked = match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Extrude { profiles: solidcraft_doc::ProfileSel::Curves { loops, .. }, .. } => loops[0].clone(),
+        tanit_doc::FeatureKind::Extrude { profiles: tanit_doc::ProfileSel::Curves { loops, .. }, .. } => loops[0].clone(),
         k => panic!("{k:?}"),
     };
     run(&mut s, "sketch.edit", json!({"sketch": sk}));
@@ -138,11 +138,11 @@ fn lost_link() -> Session {
     assert!(s.model.result(skin).is_some_and(|r| r.error.is_none() && r.warning.is_none()), "{:?}", s.model.result(skin));
     let picked = s.doc.feature(skin).map(|f| &f.kind);
     assert!(
-        matches!(picked, Some(solidcraft_doc::FeatureKind::Extrude { profiles: solidcraft_doc::ProfileSel::Curves { .. }, .. })),
+        matches!(picked, Some(tanit_doc::FeatureKind::Extrude { profiles: tanit_doc::ProfileSel::Curves { .. }, .. })),
         "the layer's region is picked by the sketch's curves: {picked:?}"
     );
     let on_top = s.doc.find_feature("OnTop").unwrap().id;
-    if let Some(solidcraft_doc::FeatureKind::Sketch { sketch, .. }) = s.doc_mut().feature_mut(on_top).map(|f| &mut f.kind) {
+    if let Some(tanit_doc::FeatureKind::Sketch { sketch, .. }) = s.doc_mut().feature_mut(on_top).map(|f| &mut f.kind) {
         for link in &mut sketch.links {
             link.curve_edges.clear();
         }
@@ -158,7 +158,7 @@ fn retained(s: &Session, name: &str) -> bool {
     s.model.state().sketch(sketch).is_some_and(|ss| ss.sketch.links.iter().any(|l| l.lost))
 }
 
-fn skin_warning(model: &solidcraft_doc::Model, s: &Session) -> Option<String> {
+fn skin_warning(model: &tanit_doc::Model, s: &Session) -> Option<String> {
     let skin = s.doc.find_feature("Skin").unwrap().id;
     model.result(skin).and_then(|r| r.warning.clone())
 }
@@ -188,7 +188,7 @@ fn a_saved_model_without_the_retained_outline_note_gets_it_on_reopening() {
             }
         }
     }
-    let reopened = solidcraft_doc::Model::adopt(&s.doc, &saved).expect("the saved model is adopted");
+    let reopened = tanit_doc::Model::adopt(&s.doc, &saved).expect("the saved model is adopted");
     let warning = skin_warning(&reopened, &s);
     assert!(says(&warning, "OnTop"), "{warning:?}");
 }
@@ -209,7 +209,7 @@ fn the_retained_outline_note_follows_a_renamed_sketch() {
     assert!(says(&warning, "Lid") && !warning.as_deref().is_some_and(|w| w.contains("OnTop")), "{warning:?}");
     // And a model saved and reopened after the rename.
     let saved = s.model.saved(&s.doc).expect("the model saves");
-    let reopened = solidcraft_doc::Model::adopt(&s.doc, &saved).expect("the saved model is adopted");
+    let reopened = tanit_doc::Model::adopt(&s.doc, &saved).expect("the saved model is adopted");
     let warning = skin_warning(&reopened, &s);
     assert!(says(&warning, "Lid"), "{warning:?}");
 }

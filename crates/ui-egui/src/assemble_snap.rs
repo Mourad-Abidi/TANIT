@@ -4,7 +4,7 @@
 //! brings them within a few pixels: centre to centre, centre to middle, corner to corner. A
 //! centre whose round edge or face has an axis also slides onto another part's parallel axis
 //! (a pin over a hole). The points are the ones point inputs already snap to
-//! (`solidcraft_engine::snap`), so a hole's centre is the same point here as in Move or Measure.
+//! (`tanit_engine::snap`), so a hole's centre is the same point here as in Move or Measure.
 //!
 //! Only the drag's translation changes: the frame still runs `occurrence.drag`, so a snapped drop
 //! is captured in the drag's one undo step. The snap bar (the mode's options panel) turns each
@@ -12,10 +12,10 @@
 //! Align's picks later without the drag changing.
 
 use cad_values::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{Mat, apply_point, mat_inverse};
-use solidcraft_engine::snap::{SnapKind, snap_points_from};
-use solidcraft_viewport::point_snap::{SnapPoint, snap_points};
+use tanit_engine::Sel;
+use tanit_engine::doc::{Mat, apply_point, mat_inverse};
+use tanit_engine::snap::{SnapKind, snap_points_from};
+use tanit_viewport::point_snap::{SnapPoint, snap_points};
 
 use crate::SolveApp;
 use crate::viewport::Proj;
@@ -137,7 +137,7 @@ pub fn gather(app: &SolveApp, path: &[u64], group: &[Vec<u64>], body: &str, face
 
 /// The snap for a frame that would move the dragged placement (now at `world`) by `delta`, seen
 /// through `proj` looking along `view`: the kinds the snap bar has on, picked on screen by
-/// `solidcraft_viewport::point_snap` within [`REACH`].
+/// `tanit_viewport::point_snap` within [`REACH`].
 pub fn snap(points: &Points, kinds: Kinds, proj: &Proj, view: Vec3, world: &Mat, delta: Vec3) -> Option<Snapped> {
     if !kinds.any() || points.own.is_empty() {
         return None;
@@ -162,7 +162,7 @@ pub(crate) fn presentation(app: &SolveApp) -> Option<crate::panel_runtime::Panel
     if !bar_shown(app) {
         return None;
     }
-    let spec = solidcraft_engine::find_command("assemble.begin")?;
+    let spec = tanit_engine::find_command("assemble.begin")?;
     Some(crate::panel_runtime::PanelPresentation {
         title: app.tr_command(spec.id, spec.label).to_owned(),
         icon: spec.icon.into(),

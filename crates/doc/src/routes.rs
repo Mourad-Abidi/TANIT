@@ -140,13 +140,13 @@ impl AcceptedInstallation {
     /// The saved installation as the shape solver's seed: its centrelines stood up as a shape.
     /// `None` where a saved span's points do not make a centreline (two points a segment apart
     /// coincide): the caller solves cold and says so.
-    pub fn seed(&self) -> Option<solidcraft_feature_route::shape::Shape> {
+    pub fn seed(&self) -> Option<tanit_feature_route::shape::Shape> {
         let spans = self
             .spans
             .iter()
-            .map(|span| solidcraft_feature_route::shape::SpanShape::from_points(span.length_mm, span.points.clone()))
+            .map(|span| tanit_feature_route::shape::SpanShape::from_points(span.length_mm, span.points.clone()))
             .collect::<Option<Vec<_>>>()?;
-        Some(solidcraft_feature_route::shape::Shape { spans, energy: 0.0, iterations: 0, taut: false })
+        Some(tanit_feature_route::shape::Shape { spans, energy: 0.0, iterations: 0, taut: false })
     }
 }
 
@@ -179,7 +179,7 @@ impl Document {
             // source file itself, which the fingerprint already pins.
             let (records_sha256, payload_is_file) = self.feature(source.feature).map_or((None, false), |feature| match &feature.kind {
                 crate::FeatureKind::Import { records: Some(records), .. } => {
-                    (solidcraft_kernel::records_digest(records).ok().map(|digest| digest.sha256.clone()), false)
+                    (tanit_kernel::records_digest(records).ok().map(|digest| digest.sha256.clone()), false)
                 }
                 crate::FeatureKind::Import { records: None, step, .. } if !step.is_empty() && source.step_names.is_some() => (None, true),
                 _ => (None, false),

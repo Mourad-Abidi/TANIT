@@ -1,8 +1,8 @@
 //! Shared source-curve preparation and picking for Forms and Insert Point.
 use super::*;
-use solidcraft_kernel::services::forms_view_queries::{self, BoundsIndex, MAX_CURVES, Projection};
+use tanit_kernel::services::forms_view_queries::{self, BoundsIndex, MAX_CURVES, Projection};
 
-type Curve = solidcraft_engine::doc::forms::EdgeCurve;
+type Curve = tanit_engine::doc::forms::EdgeCurve;
 pub(super) const HIT_PIXELS: f32 = 9.0;
 const MAX_CANDIDATES: usize = 256;
 
@@ -10,7 +10,7 @@ const MAX_CANDIDATES: usize = 256;
 pub(super) struct Key {
     document: String,
     authoring: u64,
-    draft: solidcraft_engine::recovery::FormRevision,
+    draft: tanit_engine::recovery::FormRevision,
     preview: (u64, bool),
     context: u64,
     tolerance: u64,
@@ -25,7 +25,7 @@ pub(super) fn source(app: &SolveApp) -> Option<Key> {
     Some(Key {
         document: app.session.document_id.clone(),
         authoring: app.session.authoring_revision(),
-        draft: solidcraft_engine::recovery::form_revision(&app.session)?,
+        draft: tanit_engine::recovery::form_revision(&app.session)?,
         preview: (form.revision, form.has_tool_preview()),
         context: context::key(app),
         tolerance: controls::tolerance(app)?.to_bits(),
@@ -119,8 +119,8 @@ pub(super) fn get(app: &SolveApp, edge: [usize; 2]) -> Option<&Curve> {
     prepared.edges.get(&key).and_then(|&index| prepared.curves.get(index))
 }
 #[cfg(not(target_arch = "wasm32"))]
-fn compute(session: &solidcraft_engine::Session, tolerance: f64) -> Result<Prepared, String> {
-    Prepared::new(solidcraft_engine::forms_prototype::insertion_curves(session, tolerance, &[]).map_err(|error| error.to_string())?)
+fn compute(session: &tanit_engine::Session, tolerance: f64) -> Result<Prepared, String> {
+    Prepared::new(tanit_engine::forms_prototype::insertion_curves(session, tolerance, &[]).map_err(|error| error.to_string())?)
 }
 fn poll(app: &mut SolveApp) {
     let state = &mut app.forms_prototype.curves;
@@ -193,7 +193,7 @@ pub(super) fn prepare_explicit(app: &mut SolveApp, ctx: &egui::Context) {
 #[cfg(any(target_arch = "wasm32", test))]
 fn prepare_accepted(app: &SolveApp) -> Option<Result<Prepared, String>> {
     let exact = live_cad::selection_geometry(app)?;
-    let solidcraft_engine::doc::forms::SelectionGuides::Subdivision(curves) = &exact.guides else {
+    let tanit_engine::doc::forms::SelectionGuides::Subdivision(curves) = &exact.guides else {
         return Some(Err(tr!(app, "forms.face_pick.context_missing_cad").to_owned()));
     };
     // Keep page-side copies and the projected bounds index small. Large exact
@@ -270,13 +270,13 @@ mod tests {
         assert!(prepare_accepted(&app).is_none(), "preparation cannot start a fit when no CAD preview has been accepted");
         live_cad::install_for_test(&mut app);
         let accepted = live_cad::selection_geometry(&app).unwrap().clone();
-        let revision = solidcraft_engine::recovery::form_revision(&app.session);
-        let source = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let revision = tanit_engine::recovery::form_revision(&app.session);
+        let source = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let prepared = prepare_accepted(&app).unwrap().unwrap();
         assert!(!prepared.curves.is_empty());
         assert!(Arc::ptr_eq(&accepted, live_cad::selection_geometry(&app).unwrap()));
-        assert_eq!(solidcraft_engine::recovery::form_revision(&app.session), revision);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), source);
+        assert_eq!(tanit_engine::recovery::form_revision(&app.session), revision);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), source);
         app.session.execute("form.prototype.set_vertices", &json!({"vertices":[0],"positions":[[-4,-4,1]]})).unwrap();
         assert!(prepare_accepted(&app).is_none(), "old accepted guides cannot be reused for a changed cage");
     }

@@ -1,27 +1,27 @@
-//! Tests of `solidcraft_engine::cmd` that need only its public API.
+//! Tests of `tanit_engine::cmd` that need only its public API.
 
 #[allow(unused_imports)]
-pub use solidcraft_engine::cmd::*;
+pub use tanit_engine::cmd::*;
 
-/// [`solidcraft_engine::cmd::command_specs`], with every command family installed first (a test
+/// [`tanit_engine::cmd::command_specs`], with every command family installed first (a test
 /// that lists the commands before making a session would otherwise see the lookup panic).
 #[allow(dead_code)]
 pub(crate) fn command_specs() -> Vec<&'static CommandSpec> {
-    solidcraft_engine_app::install();
-    solidcraft_engine::cmd::command_specs()
+    tanit_engine_app::install();
+    tanit_engine::cmd::command_specs()
 }
 
-/// [`solidcraft_engine::cmd::find_command`], with every command family installed first.
+/// [`tanit_engine::cmd::find_command`], with every command family installed first.
 #[allow(dead_code)]
 pub(crate) fn find_command(id: &str) -> Option<&'static CommandSpec> {
-    solidcraft_engine_app::install();
-    solidcraft_engine::cmd::find_command(id)
+    tanit_engine_app::install();
+    tanit_engine::cmd::find_command(id)
 }
 
 #[path = "."]
 pub(crate) mod assembly_stability {
     #[allow(unused_imports)]
-    pub use solidcraft_engine::cmd::assembly_stability::*;
+    pub use tanit_engine::cmd::assembly_stability::*;
     #[path = "assembly_stability_tests.rs"]
     mod tests;
 }
@@ -229,7 +229,7 @@ pub(crate) mod sketch {
 #[path = "."]
 pub(crate) mod sketch_clipboard {
     #[allow(unused_imports)]
-    pub use solidcraft_engine::cmd::sketch_clipboard::*;
+    pub use tanit_engine::cmd::sketch_clipboard::*;
     #[path = "sketch_clipboard_tests.rs"]
     mod tests;
 }

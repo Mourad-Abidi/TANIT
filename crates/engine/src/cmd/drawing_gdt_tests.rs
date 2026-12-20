@@ -1,9 +1,9 @@
 use super::*;
-use solidcraft_derive::json;
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-use solidcraft_geom::{drawing_view::NamedView, prelude::*};
-use solidcraft_kernel::api::record::{Vec2, Vec3};
+use tanit_derive::json;
+use tanit_doc::drawing::view::{View, ViewKind, ViewPlace};
+use tanit_doc::drawing_view::{ViewDirection, ViewOverrides};
+use tanit_geom::{drawing_view::NamedView, prelude::*};
+use tanit_kernel::api::record::{Vec2, Vec3};
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|e| panic!("{command}: {e}"))
@@ -203,7 +203,7 @@ fn hostile_params_are_refused_without_a_change() {
 
 #[test]
 fn the_sheet_draws_each_frame_and_datum_with_its_leader() {
-    use solidcraft_geom::paper::ObjectKind;
+    use tanit_geom::paper::ObjectKind;
     let (mut s, view, top, _) = fixture();
     run(&mut s, DATUM_ADD, json!({"view": view, "controls": edge(top), "at": [0, 30]}));
     run(
@@ -216,7 +216,7 @@ fn the_sheet_draws_each_frame_and_datum_with_its_leader() {
     for kind in [ObjectKind::FeatureFrame, ObjectKind::DatumFeature] {
         let group = built.scene.groups.iter().find(|g| g.kind == kind).unwrap_or_else(|| panic!("{kind:?} is drawn"));
         // The box's strokes, its lettering and the leader with its arrowhead or triangle (a fill).
-        assert!(group.items.iter().any(|i| matches!(i, solidcraft_geom::paper::Item::Fill { .. })), "{kind:?} has its filled terminator");
+        assert!(group.items.iter().any(|i| matches!(i, tanit_geom::paper::Item::Fill { .. })), "{kind:?} has its filled terminator");
         assert!(built.objects.iter().any(|o| o.kind == kind), "{kind:?} can be picked on the sheet");
     }
 }
@@ -225,7 +225,7 @@ fn the_sheet_draws_each_frame_and_datum_with_its_leader() {
 /// line, and a datum whose dimension is not drawn keeps its box alone.
 #[test]
 fn the_sheet_draws_a_datum_on_a_dimension_with_its_triangle_on_the_dimension_line() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
+    use tanit_geom::paper::{Item, ObjectKind};
     let (mut s, view, _, hole) = fixture();
     let dimension = run(
         &mut s,
@@ -287,7 +287,7 @@ fn the_sheet_draws_a_datum_on_a_dimension_with_its_triangle_on_the_dimension_lin
 /// high) is still drawn with its filled triangle, as one further away is.
 #[test]
 fn the_sheet_draws_a_datum_close_to_its_edge_with_its_triangle() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
+    use tanit_geom::paper::{Item, ObjectKind};
     for (height, what) in [(18, "3 mm from its edge"), (16, "1 mm from its edge"), (30, "15 mm from its edge")] {
         let (mut s, view, top, _) = fixture();
         run(&mut s, DATUM_ADD, json!({"view": view, "controls": edge(top), "at": [0, height]}));
@@ -303,7 +303,7 @@ fn the_sheet_draws_a_datum_close_to_its_edge_with_its_triangle() {
 /// drawing in millimetres, not as 0.127.
 #[test]
 fn the_sheet_writes_a_frames_tolerance_in_the_drawings_units() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
+    use tanit_geom::paper::{Item, ObjectKind};
     let drawn = |tolerance_mm: f64, units: &str| -> Vec<Item> {
         let (mut s, view, top, _) = fixture();
         run(&mut s, DATUM_ADD, json!({"view": view, "controls": edge(top), "at": [0, 30]}));
@@ -372,7 +372,7 @@ fn model_datums_and_a_position_frame_attach_to_faces_by_name_save_reopen_and_und
     assert_eq!(frames["items"].as_array().map(Vec::len), Some(1));
     // Saved and opened again, the annotations are the same.
     let saved = serde_json::to_string(&*s.doc).unwrap();
-    let reopened: solidcraft_doc::Document = serde_json::from_str(&saved).unwrap();
+    let reopened: tanit_doc::Document = serde_json::from_str(&saved).unwrap();
     assert_eq!(reopened.annotations, s.doc.annotations);
     // One undo step each: five steps back is the design as it was.
     for _ in 0..5 {
@@ -531,7 +531,7 @@ fn annotation_check_lists_a_frame_on_a_dimension_that_measures_no_feature_of_siz
         .curves
         .iter()
         .find_map(|c| match c.kind {
-            solidcraft_sketch::CurveKind::Circle { c, .. } => sketch.points.get(c).map(|p| p.id.clone()),
+            tanit_sketch::CurveKind::Circle { c, .. } => sketch.points.get(c).map(|p| p.id.clone()),
             _ => None,
         })
         .unwrap();
@@ -584,11 +584,11 @@ fn a_sketch_dimension_carries_a_tolerance_typed_once() {
         run(&mut s, "sketch.dimension", json!({"entities": ["c1"], "type": "diameter", "value": 10, "tolerance": {"plus": 0.05, "minus": 0.05}}));
     assert!(made["param"].is_string(), "{made}");
     let sketch = s.doc.features.iter().find_map(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::Sketch { sketch, .. } => Some(sketch.clone()),
+        tanit_doc::FeatureKind::Sketch { sketch, .. } => Some(sketch.clone()),
         _ => None,
     });
     let c = sketch.unwrap().constraints.into_iter().find(|c| c.kind.is_dimension()).unwrap();
-    assert_eq!(c.tolerance, Some(solidcraft_sketch::DimensionTolerance::PlusMinus { plus: 0.05, minus: 0.05 }));
+    assert_eq!(c.tolerance, Some(tanit_sketch::DimensionTolerance::PlusMinus { plus: 0.05, minus: 0.05 }));
     // Set without typing the value again: a fit, then exact, which takes none.
     let fit = run(&mut s, "sketch.dimension_tolerance", json!({"dimension": c.id, "tolerance": {"fit": "H7"}}));
     assert_eq!((fit["tolerance"]["fit"].as_str(), fit["changed"].as_bool()), (Some("H7"), Some(true)));
@@ -638,7 +638,7 @@ fn a_plane_dimension_is_a_driven_sketch_dimension_and_a_position_frame_goes_on_i
     assert_eq!(frame["text"], "⌖ | ⌀0.1Ⓜ | A | B | C", "{frame}");
     assert_eq!(frame["status"], "ok");
     // Saved and opened again; then the hole goes: the dimension and its frame are kept, lost.
-    let reopened: solidcraft_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
+    let reopened: tanit_doc::Document = serde_json::from_str(&serde_json::to_string(&*s.doc).unwrap()).unwrap();
     assert_eq!(reopened.annotations, s.doc.annotations);
     run(&mut s, "timeline.delete", json!({"feature": "Hole"}));
     let dims = run(&mut s, "annotation.list", json!({"kind": "dimension"}));
@@ -701,7 +701,7 @@ fn step_export_with_pmi_writes_datums_and_frames_on_their_faces_and_lists_the_re
         assert_eq!(text.matches(entity).count(), count, "{entity}\n{text}");
     }
     assert!(text.contains("GEOMETRIC_TOLERANCE_WITH_MODIFIERS((.MAXIMUM_MATERIAL_REQUIREMENT.))"), "{text}");
-    let ex = solidcraft_kernel::step_import(&text).unwrap();
+    let ex = tanit_kernel::step_import(&text).unwrap();
     assert_eq!(ex.bodies.len(), 1);
     // Without `pmi` the file has none, as before.
     let plain = dir.join("Plain.step");
@@ -802,7 +802,7 @@ fn step_export_with_pmi_writes_datums_and_frames_on_edges_on_their_edge_curves()
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!((reply["pmi"]["datums"].as_u64(), reply["pmi"]["tolerances"].as_u64()), (Some(1), Some(1)), "{reply}");
     assert!(reply["pmi"].get("not_written").is_none(), "nothing is left out: {reply}");
-    let ex = solidcraft_kernel::api::record::step::p21::parse(&text).unwrap();
+    let ex = tanit_kernel::api::record::step::p21::parse(&text).unwrap();
     let named = |kind: &str| ex.entities.iter().filter(|(_, e)| e.name() == kind).map(|(id, e)| (*id, e)).collect::<Vec<_>>();
     let items = |aspect: u64| -> Vec<u64> {
         named("GEOMETRIC_ITEM_SPECIFIC_USAGE")
@@ -843,7 +843,7 @@ fn step_export_with_pmi_writes_what_a_dimension_measures_now() {
     let text = std::fs::read_to_string(&path).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(reply["pmi"]["dimensions"].as_u64(), Some(1), "{reply}");
-    let ex = solidcraft_kernel::api::record::step::p21::parse(&text).unwrap();
+    let ex = tanit_kernel::api::record::step::p21::parse(&text).unwrap();
     let nominal: Vec<f64> = ex
         .entities
         .values()
@@ -898,7 +898,7 @@ fn step_export_with_pmi_writes_a_datum_on_a_size_as_a_size_with_datum_feature() 
     }
     assert!(text.contains(&format!("DIMENSIONAL_SIZE_WITH_DATUM_FEATURE('{letters}','',")), "{text}");
     assert!(text.contains(",.T.,*,'diameter')"), "{text}");
-    assert_eq!(solidcraft_kernel::step_import(&text).unwrap().bodies.len(), 1);
+    assert_eq!(tanit_kernel::step_import(&text).unwrap().bodies.len(), 1);
 }
 
 /// RFC 0025 S3: `file.export_step {pmi: true}` writes an angle between two projected model edges
@@ -921,7 +921,7 @@ fn step_export_with_pmi_writes_an_angle_between_two_model_edges() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(reply["pmi"]["dimensions"].as_u64(), Some(1), "{reply}");
     assert!(reply["pmi"].get("not_written").is_none(), "{reply}");
-    let ex = solidcraft_kernel::api::record::step::p21::parse(&text).unwrap();
+    let ex = tanit_kernel::api::record::step::p21::parse(&text).unwrap();
     let named = |kind: &str| ex.entities.iter().filter(|(_, e)| e.name() == kind).map(|(id, e)| (*id, e)).collect::<Vec<_>>();
     let angles = named("ANGULAR_LOCATION");
     let [(angle, location)] = angles.as_slice() else { panic!("one angle\n{text}") };
@@ -1005,7 +1005,7 @@ fn step_export_with_pmi_writes_plane_dimensions_on_their_faces_and_edges() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(reply["pmi"]["dimensions"].as_u64(), Some(3), "{reply}");
     assert!(reply["pmi"].get("not_written").is_none(), "{reply}");
-    let ex = solidcraft_kernel::api::record::step::p21::parse(&text).unwrap();
+    let ex = tanit_kernel::api::record::step::p21::parse(&text).unwrap();
     let named = |kind: &str| ex.entities.iter().filter(|(_, e)| e.name() == kind).map(|(id, e)| (*id, e)).collect::<Vec<_>>();
     // The entity each shape aspect's usage identifies.
     let items = |aspect: u64| -> Vec<String> {
@@ -1080,7 +1080,7 @@ fn step_export_with_pmi_writes_a_distance_from_a_hole_s_centre_on_its_axis() {
         json!({"sketch": plane, "entities": [{"edge": [46, 0, 15], "body": "Box"}], "type": "diameter", "text_at": [60, 30]}),
     );
     let circle =
-        s.doc.annotations.planes[0].sketch.curves.iter().find(|c| matches!(c.kind, solidcraft_sketch::CurveKind::Circle { .. })).unwrap().id.clone();
+        s.doc.annotations.planes[0].sketch.curves.iter().find(|c| matches!(c.kind, tanit_sketch::CurveKind::Circle { .. })).unwrap().id.clone();
     run(
         &mut s,
         "sketch.dimension",
@@ -1093,7 +1093,7 @@ fn step_export_with_pmi_writes_a_distance_from_a_hole_s_centre_on_its_axis() {
     let text = std::fs::read_to_string(&path).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(reply["pmi"]["dimensions"].as_u64(), Some(2), "{reply}");
-    let ex = solidcraft_kernel::api::record::step::p21::parse(&text).unwrap();
+    let ex = tanit_kernel::api::record::step::p21::parse(&text).unwrap();
     let named = |kind: &str| ex.entities.iter().filter(|(_, e)| e.name() == kind).map(|(id, e)| (*id, e)).collect::<Vec<_>>();
     let centres = named("CENTRE_OF_SYMMETRY");
     let [(centre, _)] = centres.as_slice() else { panic!("one centre\n{text}") };
@@ -1143,7 +1143,7 @@ fn step_export_with_pmi_writes_a_counted_diameter_on_a_pattern_of_like_holes() {
     run(&mut s, "sketch.dimension_tolerance", json!({"sketch": plane, "dimension": id, "count": 2}));
     let (reply, text) = export(&mut s);
     assert_eq!(reply["pmi"]["dimensions"].as_u64(), Some(1), "{reply}");
-    let ex = solidcraft_kernel::api::record::step::p21::parse(&text).unwrap();
+    let ex = tanit_kernel::api::record::step::p21::parse(&text).unwrap();
     let named = |kind: &str| ex.entities.iter().filter(|(_, e)| e.name() == kind).map(|(id, e)| (*id, e)).collect::<Vec<_>>();
     let groups = named("COMPOSITE_GROUP_SHAPE_ASPECT");
     let [(group, g)] = groups.as_slice() else { panic!("one pattern\n{text}") };
@@ -1211,7 +1211,7 @@ fn sketch_project_names_an_annotation_plane_and_a_spacing_is_measured_between_ce
 /// undo step each; a kind the folder doesn't have, or a deeper key, is refused.
 #[test]
 fn the_annotations_type_filter_hides_one_kind_by_its_key() {
-    let mut s = Session::new(solidcraft_doc::Document::default());
+    let mut s = Session::new(tanit_doc::Document::default());
     run(&mut s, "browser.visibility", json!({"tree_folders": ["c0/annotations/frames"], "visible": false}));
     assert!(s.folder_hidden("c0/annotations/frames"));
     assert!(!s.folder_hidden("c0/annotations"), "the folder keeps its own state");
@@ -1241,7 +1241,7 @@ fn a_turned_views_frames_and_datums_turn_with_it() {
     let places = |s: &Session| {
         let d = s.drawing("test").unwrap();
         let end = match &d.feature_frame(face).unwrap().controls {
-            solidcraft_doc::drawing::gdt::Controls::Face { end, .. } => *end,
+            tanit_doc::drawing::gdt::Controls::Face { end, .. } => *end,
             other => panic!("not a face: {other:?}"),
         };
         [d.datum_feature(datum).unwrap().at, d.feature_frame(frame).unwrap().at, d.feature_frame(face).unwrap().at, end]

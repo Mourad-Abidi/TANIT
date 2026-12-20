@@ -1,7 +1,7 @@
 //! `solid.move`: with `copy: true` the original body stays where it was, a new body is
 //! pushed at the transform, and an older design file (no `copy` key at all) still loads.
 use super::*;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 fn run(s: &mut Session, cmd: &str, p: Value) -> Value {
     s.execute(cmd, &p).unwrap()
@@ -11,8 +11,8 @@ fn cube20(s: &mut Session, name: &str) {
     run(s, "solid.box", json!({"length": 20, "width": 20, "height": 20, "body_name": name}));
 }
 
-fn volume(body: &solidcraft_doc::ModelBody) -> f64 {
-    solidcraft_kernel::measure(&body.body).unwrap().volume
+fn volume(body: &tanit_doc::ModelBody) -> f64 {
+    tanit_kernel::measure(&body.body).unwrap().volume
 }
 
 /// A box of 20 mm with its corner at `corner`, as a body of its own.
@@ -67,7 +67,7 @@ fn a_body_copy_keeps_its_placed_position_in_another_component() {
             assert_eq!(s.doc.feature(reply["feature"].as_u64().unwrap()).unwrap().component, owner);
             let want_min = if rotated { Vec3::new(35.0, 10.0, 20.0) } else { Vec3::new(55.0, 10.0, 20.0) };
             let want_max = if rotated { Vec3::new(55.0, 20.0, 50.0) } else { Vec3::new(65.0, 30.0, 50.0) };
-            for session in [&s, &Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap())] {
+            for session in [&s, &Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap())] {
                 let state = session.world_state().unwrap();
                 let bounds = state.body(&copy).unwrap().body.exact_bounds().unwrap();
                 assert!(bounds.min.dist(want_min) < 1e-7 && bounds.max.dist(want_max) < 1e-7, "{rotated}, {target}: {bounds:?}");
@@ -179,7 +179,7 @@ fn saved_copy_placements_are_validated_and_missing_ones_keep_legacy_geometry() {
     let mut old: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let feature = old["features"].as_array_mut().unwrap().iter_mut().find(|f| f["id"] == id).unwrap();
     feature.as_object_mut().unwrap().remove("copy_frames");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
     assert_eq!(reopened.world_state().unwrap().body(&created(&reply)).unwrap().body.exact_bounds().unwrap().min, Vec3::new(5.0, 0.0, 0.0));
     run(
         &mut reopened,
@@ -187,13 +187,13 @@ fn saved_copy_placements_are_validated_and_missing_ones_keep_legacy_geometry() {
         json!({"feature": id, "command": "solid.move", "params": {"bodies": ["Peg"], "copy": true, "translate": [5, 0, 0]}}),
     );
     assert_eq!(reopened.world_state().unwrap().body(&created(&reply)).unwrap().body.exact_bounds().unwrap().min, Vec3::new(5.0, 0.0, 0.0));
-    let mut scaled = solidcraft_doc::IDENTITY;
+    let mut scaled = tanit_doc::IDENTITY;
     scaled[0][0] = 2.0;
-    for frames in [json!([solidcraft_doc::IDENTITY, solidcraft_doc::IDENTITY]), json!([scaled])] {
+    for frames in [json!([tanit_doc::IDENTITY, tanit_doc::IDENTITY]), json!([scaled])] {
         let mut invalid = old.clone();
         let feature = invalid["features"].as_array_mut().unwrap().iter_mut().find(|f| f["id"] == id).unwrap();
         feature["copy_frames"] = frames;
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&invalid.to_string()).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&invalid.to_string()).unwrap());
         assert!(reopened.model.result(id).unwrap().error.is_some());
     }
 }
@@ -334,7 +334,7 @@ fn an_older_design_with_no_copy_key_at_all_still_loads_and_moves_in_place() {
     }
     assert!(touched, "the move feature must be present in the saved design");
 
-    let migrated = solidcraft_doc::Document::from_json(&old.to_string()).unwrap();
+    let migrated = tanit_doc::Document::from_json(&old.to_string()).unwrap();
     let reopened = Session::new(migrated);
     let state = reopened.model.state();
     assert_eq!(state.bodies.len(), 1, "a pre-copy design must still move the one body in place, never duplicate it");
@@ -511,7 +511,7 @@ fn explicit_origin_rotates_in_place_and_survives_reopen() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [100, 0, 0], "body_name": "B"}));
     run(&mut s, "solid.move", json!({"bodies": ["B"], "origin": ["105 mm", "5 mm", 0], "angle": "90 deg"}));
-    for session in [&s, &Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap())] {
+    for session in [&s, &Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap())] {
         assert_bounds(session, "B", Vec3::new(100.0, 0.0, 0.0), Vec3::new(110.0, 10.0, 10.0));
     }
 }
@@ -523,7 +523,7 @@ fn matrix_moves_a_copy_and_survives_reopen() {
         let mut s = Session::default();
         cube20(&mut s, "Cube");
         run(&mut s, "solid.move", json!({"bodies": ["Cube"], "matrix": matrix, "copy": true, "body_name": "Copy"}));
-        for session in [&s, &Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap())] {
+        for session in [&s, &Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap())] {
             assert_bounds(session, "Cube", Vec3::ZERO, Vec3::new(20.0, 20.0, 20.0));
             assert_bounds(session, "Copy", Vec3::new(10.0, 0.0, 0.0), Vec3::new(30.0, 20.0, 20.0));
         }
@@ -547,7 +547,7 @@ fn invalid_move_transforms_are_refused_without_changing_the_design() {
         json!({"axis": "no"}),
         json!({"angle": false}),
         json!({"copy": "true"}),
-        json!({"copy": true, "_copy_frames": [solidcraft_doc::IDENTITY]}),
+        json!({"copy": true, "_copy_frames": [tanit_doc::IDENTITY]}),
         json!({"matrix": [1, 2, 3]}),
         json!({"matrix": [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]}),
         json!({"matrix": [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]}),
@@ -570,7 +570,7 @@ fn invalid_move_transforms_are_refused_without_changing_the_design() {
 /// The axis and angle read back from a matrix rebuild the same rotation, near zero and near a half turn.
 #[test]
 fn matrix_axis_angle_preserves_small_and_half_turns() {
-    use solidcraft_doc::{apply_point, rigid};
+    use tanit_doc::{apply_point, rigid};
     for axis in [Vec3::X, Vec3::Y, Vec3::Z, Vec3::new(0.0, 1.0, -1.0), Vec3::new(-1.0, 2.0, -3.0)] {
         for angle in [0.0, 1e-12, 0.2, std::f64::consts::PI - 1e-8, std::f64::consts::PI, std::f64::consts::PI + 1e-8] {
             let matrix = rigid(Vec3::ZERO, Vec3::ZERO, axis, angle);
@@ -689,7 +689,7 @@ fn a_turn_about_a_picked_edge_follows_the_edge_when_a_move_is_dragged_before_it(
     // turning first and moving after, not one that dips 3.3 mm below the XY plane.
     assert!(same_box(body1_box(&s), turned_then_moved), "{:?} vs {turned_then_moved:?}", body1_box(&s));
     assert_eq!(move1_notes(&s), (None, None));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(same_box(body1_box(&reopened), turned_then_moved), "{:?}", body1_box(&reopened));
 }
 
@@ -724,7 +724,7 @@ fn a_turn_whose_edge_is_not_found_turns_about_the_saved_line_and_says_so() {
         }
     }
     retarget(&mut doc);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&doc.to_string()).unwrap());
     let (error, warning) = move1_notes(&reopened);
     assert_eq!(error, None);
     let warning = warning.expect("the move says its edge was not found");
@@ -808,13 +808,13 @@ fn filleted_spline_extrusion_moved_far_from_origin_still_measures() {
         run(&mut s, "solid.extrude", json!({"sketch": "Outline", "distance": 2.0, "operation": "new", "body_name": "Part"}));
         run(&mut s, "solid.fillet", json!({"edges": [[0.0, -1.65, 2.0]], "radius": 0.17}));
         if base_vol.is_none() {
-            let m = solidcraft_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
+            let m = tanit_kernel::measure(&s.model.state().body("Part").unwrap().body).unwrap();
             assert_eq!((m.faces, m.edges), (4, 5));
             base_vol = Some(m.volume);
             base_area = Some(m.area);
         }
         run(&mut s, "solid.move", move_params.clone());
-        let moved = solidcraft_kernel::measure(&s.model.state().body("Part").unwrap().body)
+        let moved = tanit_kernel::measure(&s.model.state().body("Part").unwrap().body)
             .unwrap_or_else(|e| panic!("moved body should measure for {move_params}: {e}"));
         assert_eq!((moved.faces, moved.edges), (4, 5), "{move_params}");
         let bv = base_vol.unwrap();

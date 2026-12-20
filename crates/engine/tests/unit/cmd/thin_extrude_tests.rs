@@ -3,8 +3,8 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::Session;
 
@@ -92,7 +92,7 @@ fn the_thickness_is_a_parameter_and_the_wall_survives_reopening() {
     let t = f.param_names.iter().zip(f.kind.inputs()).find(|(_, (label, _, _))| *label == "Thickness").map(|(n, _)| n.clone()).unwrap();
     run(&mut s, "parameters.change", json!({"name": t, "expression": "4"}));
     close(volume(&mut s), (44.0 * 24.0 - 36.0 * 16.0) * 10.0);
-    let mut reopened = crate::unit::session_with_doc(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into());
+    let mut reopened = crate::unit::session_with_doc(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into());
     reopened.refresh();
     close(volume(&mut reopened), (44.0 * 24.0 - 36.0 * 16.0) * 10.0);
     // A plain extrude of the same sketch fills the rectangle.
@@ -168,15 +168,15 @@ fn a_thin_wall_of_an_area_follows_its_outline_not_the_whole_curves() {
     assert!(x0 > -2.3 && y0 > -1.01 && x1 < 62.3 && y1 < 42.3, "{x0} {y0} {x1} {y1}");
     // The extrude keeps the area as its pick, and names the three lines as the wall's curves.
     let f = s.doc.features.iter().find(|f| f.name == "Wall").cloned().unwrap();
-    let solidcraft_doc::FeatureKind::Extrude { thin: Some(thin), profiles, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    let tanit_doc::FeatureKind::Extrude { thin: Some(thin), profiles, .. } = &f.kind else { panic!("{:?}", f.kind) };
     assert!(thin.outline);
-    assert!(!matches!(profiles, solidcraft_doc::ProfileSel::All), "{profiles:?}");
+    assert!(!matches!(profiles, tanit_doc::ProfileSel::All), "{profiles:?}");
     let mut curves = thin.curves.clone();
     curves.sort();
     assert_eq!(curves, ["l1", "l2", "l3"]);
     // Its sides are named by the lines they run beside, as a wall along the lines' are.
     let world = s.world_state().unwrap();
-    let names = solidcraft_doc::naming::face_names(world.bodies.first().unwrap());
+    let names = tanit_doc::naming::face_names(world.bodies.first().unwrap());
     for line in ["l1", "l2", "l3"] {
         for side in ["left", "right"] {
             assert!(names.iter().any(|n| n.ends_with(&format!(":wall:{line}:{side}"))), "{line} {side}: {names:?}");
@@ -186,7 +186,7 @@ fn a_thin_wall_of_an_area_follows_its_outline_not_the_whole_curves() {
     let t = f.param_names.iter().zip(f.kind.inputs()).find(|(_, (label, _, _))| *label == "Thickness").map(|(n, _)| n.clone()).unwrap();
     run(&mut s, "parameters.change", json!({"name": t, "expression": "4"}));
     close(volume(&mut s), 160.0 * 4.0 * 10.0);
-    let mut reopened = crate::unit::session_with_doc(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into());
+    let mut reopened = crate::unit::session_with_doc(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into());
     reopened.refresh();
     close(volume(&mut reopened), 160.0 * 4.0 * 10.0);
     // The same lines picked as curves: each wall runs their whole length.
@@ -274,20 +274,20 @@ fn hostile_thin_params_never_panic() {
 // sketch doesn't have, so they are certified by the curves the wall follows: the signature the
 // solid caps had when the wall follows the whole profile.
 
-fn attachment(s: &Session, sketch: &str) -> solidcraft_doc::FaceAttachmentStatus {
+fn attachment(s: &Session, sketch: &str) -> tanit_doc::FaceAttachmentStatus {
     let id = s.doc.find_feature(sketch).map(|f| f.id).unwrap_or_default();
     s.placed_document().sketch_face_attachment(id, &s.model)
 }
 
-fn attached(s: &Session, sketch: &str) -> (solidcraft_kernel::api::record::Plane, Option<solidcraft_doc::config::FaceCertificate>) {
+fn attached(s: &Session, sketch: &str) -> (tanit_kernel::api::record::Plane, Option<tanit_doc::config::FaceCertificate>) {
     match attachment(s, sketch) {
-        solidcraft_doc::FaceAttachmentStatus::Healthy { plane, target, .. } => (plane, target.certificate),
+        tanit_doc::FaceAttachmentStatus::Healthy { plane, target, .. } => (plane, target.certificate),
         other => panic!("{sketch}: {other:?}"),
     }
 }
 
-fn same_plane(a: &solidcraft_kernel::api::record::Plane, b: &solidcraft_kernel::api::record::Plane) {
-    let near = |p: solidcraft_kernel::api::record::Vec3, q: solidcraft_kernel::api::record::Vec3| (p - q).len() < 1e-9;
+fn same_plane(a: &tanit_kernel::api::record::Plane, b: &tanit_kernel::api::record::Plane) {
+    let near = |p: tanit_kernel::api::record::Vec3, q: tanit_kernel::api::record::Vec3| (p - q).len() < 1e-9;
     assert!(near(a.origin, b.origin) && near(a.x, b.x) && near(a.y, b.y), "{a:?} != {b:?}");
 }
 
@@ -296,8 +296,8 @@ fn sketch_on(s: &mut Session, at: [f64; 3], name: &str) {
     run(s, "sketch.finish", json!({}));
 }
 
-fn is_extrude_cap(certificate: &Option<solidcraft_doc::config::FaceCertificate>) -> bool {
-    matches!(certificate, Some(solidcraft_doc::config::FaceCertificate::ExtrudeCap { .. }))
+fn is_extrude_cap(certificate: &Option<tanit_doc::config::FaceCertificate>) -> bool {
+    matches!(certificate, Some(tanit_doc::config::FaceCertificate::ExtrudeCap { .. }))
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn sketches_on_a_solid_extrudes_caps_keep_their_faces_when_it_is_made_thin_and_s
         // The sketch follows the thin wall's height, and keeps its face through a save.
         run(&mut s, "timeline.edit", json!({"feature": "Wall", "set": {"extent": {"distance": "25"}}}));
         assert!((attached(&s, "Top").0.origin.z - 25.0).abs() < 1e-9, "{side}");
-        let mut reopened = crate::unit::session_with_doc(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into());
+        let mut reopened = crate::unit::session_with_doc(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into());
         reopened.refresh();
         no_errors(&reopened, side);
         assert!((attached(&reopened, "Top").0.origin.z - 25.0).abs() < 1e-9, "{side}");
@@ -354,7 +354,7 @@ fn a_thin_wall_along_part_of_the_profile_does_not_take_over_its_cap() {
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "distance": 10, "name": "Wall"}));
     sketch_on(&mut s, [6.0, 6.0, 10.0], "Top");
     let _ = s.execute("timeline.edit", &json!({"feature": "Wall", "set": {"thin": {"curves": [&sides[0], &sides[1]], "thickness": "2"}}}));
-    assert!(matches!(attachment(&s, "Top"), solidcraft_doc::FaceAttachmentStatus::Lost { .. }), "{:?}", attachment(&s, "Top"));
+    assert!(matches!(attachment(&s, "Top"), tanit_doc::FaceAttachmentStatus::Lost { .. }), "{:?}", attachment(&s, "Top"));
 }
 
 #[test]
@@ -369,7 +369,7 @@ fn the_caps_of_walls_apart_attach_by_their_history_names() {
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "thin": true, "thickness": 1, "side": "inside", "distance": 5}));
     sketch_on(&mut s, [0.5, 0.5, 5.0], "Top");
     let (_, certificate) = attached(&s, "Top");
-    assert!(matches!(certificate, Some(solidcraft_doc::config::FaceCertificate::Lineage)), "{certificate:?}");
+    assert!(matches!(certificate, Some(tanit_doc::config::FaceCertificate::Lineage)), "{certificate:?}");
 }
 
 fn no_errors(s: &Session, context: &str) {
@@ -381,7 +381,7 @@ fn no_errors(s: &Session, context: &str) {
 }
 
 /// How far a face's plane lies from the origin along its own normal.
-fn plane_offset(plane: &solidcraft_kernel::api::record::Plane) -> f64 {
+fn plane_offset(plane: &tanit_kernel::api::record::Plane) -> f64 {
     plane.normal().dot(plane.origin)
 }
 
@@ -422,7 +422,7 @@ fn the_walls_of_an_open_thin_extrude_take_sketches_that_follow_their_thickness()
                 assert!(moved < 1e-6 || (moved - 1.0).abs() < 1e-6, "{label}: moved {moved}");
                 moved_by_one += usize::from(moved > 0.5);
             }
-            let mut reopened = crate::unit::session_with_doc(solidcraft_doc::Document::from_json(&t.doc.to_json()).unwrap().into());
+            let mut reopened = crate::unit::session_with_doc(tanit_doc::Document::from_json(&t.doc.to_json()).unwrap().into());
             reopened.refresh();
             no_errors(&reopened, side);
             same_plane(&attached(&reopened, &name).0, &thick);
@@ -439,7 +439,7 @@ fn flat_side_faces(s: &Session) -> Vec<(String, [f64; 3])> {
     let mut out = Vec::new();
     let Some(body) = world.bodies.first() else { return out };
     let mesh = body.mesh();
-    let mut best: std::collections::BTreeMap<usize, (solidcraft_kernel::api::record::Vec3, f64)> = std::collections::BTreeMap::new();
+    let mut best: std::collections::BTreeMap<usize, (tanit_kernel::api::record::Vec3, f64)> = std::collections::BTreeMap::new();
     for (triangle, face) in mesh.triangles.iter().zip(&mesh.tri_face) {
         if let Some([a, b, c]) = mesh.tri(triangle) {
             let area = (b - a).cross(c - a).len();
@@ -467,7 +467,7 @@ fn the_round_sides_of_a_thin_ring_are_named_by_the_circle_they_run_beside() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch": "Outline", "thin": true, "thickness": 2, "distance": 5, "name": "Ring"}));
     let world = s.world_state().unwrap();
-    let names = solidcraft_doc::naming::face_names(world.bodies.first().unwrap());
+    let names = tanit_doc::naming::face_names(world.bodies.first().unwrap());
     // Each round side is one cylinder, closed along its seam, so its name needs no number.
     let walls: Vec<_> = names.iter().filter(|name| name.contains(":wall:")).collect();
     assert_eq!(walls.len(), 2, "{names:?}");
@@ -476,8 +476,8 @@ fn the_round_sides_of_a_thin_ring_are_named_by_the_circle_they_run_beside() {
     for (side, radius) in [("left", 9.0), ("right", 11.0)] {
         let name = format!("F2:wall:c1:{side}");
         assert!(walls.contains(&&name), "{walls:?}");
-        let at = solidcraft_kernel::api::record::Vec3::new(0.0, radius, 2.5);
-        assert_eq!(solidcraft_doc::naming::face_names_at(&s.model.state(), &[at]), vec![name.clone()]);
+        let at = tanit_kernel::api::record::Vec3::new(0.0, radius, 2.5);
+        assert_eq!(tanit_doc::naming::face_names_at(&s.model.state(), &[at]), vec![name.clone()]);
     }
 }
 
@@ -581,13 +581,13 @@ fn island_floor_loop_length(floor: f64) -> f64 {
 fn a_thin_groove_with_spline_corner_walls_chamfers_past_its_rim() {
     let d = 0.3;
     let v: f64 = -2.5;
-    let pick = solidcraft_kernel::api::record::Vec3::new((19.75_f64 * 19.75 - v * v).sqrt(), v, -25.0);
+    let pick = tanit_kernel::api::record::Vec3::new((19.75_f64 * 19.75 - v * v).sqrt(), v, -25.0);
     let chamfer = |s: &mut Session| {
         run(s, "solid.chamfer", json!({"edges": [[pick.x, pick.y, pick.z]], "distance": d, "tangent_chain": true}));
     };
     let plain = |s: &Session| {
         let body = &s.model.state().bodies[0].body;
-        solidcraft_kernel::tangent_chain(body, &[pick]).and_then(|chain| solidcraft_kernel::chamfer(body, &chain, d))
+        tanit_kernel::tangent_chain(body, &[pick]).and_then(|chain| tanit_kernel::chamfer(body, &chain, d))
     };
     let mut s = Session::default();
     rod_with_slanted_groove(&mut s, 20.0, 0.25);
@@ -598,7 +598,7 @@ fn a_thin_groove_with_spline_corner_walls_chamfers_past_its_rim() {
     assert_eq!(body_count(&mut s), 1);
     let mut deep = Session::default();
     rod_with_slanted_groove(&mut deep, 21.0, 1.25);
-    let by_plain = solidcraft_kernel::measure(&plain(&deep).unwrap()).unwrap().volume;
+    let by_plain = tanit_kernel::measure(&plain(&deep).unwrap()).unwrap().volume;
     chamfer(&mut deep);
     close(volume(&mut deep), by_plain);
     run(&mut deep, "solid.cylinder", json!({"radius": 20, "height": 60, "base": [0, 0, -55], "operation": "intersect", "targets": ["Main"]}));
@@ -626,7 +626,7 @@ fn a_thin_wall_along_a_spline_has_one_face_a_side() {
     // Two sides along the spline, two square ends, two caps.
     assert_eq!(faces(&whole), vec![6]);
     let world = whole.world_state().unwrap();
-    let names = solidcraft_doc::naming::face_names(world.bodies.first().unwrap());
+    let names = tanit_doc::naming::face_names(world.bodies.first().unwrap());
     for side in ["left", "right"] {
         assert!(names.iter().any(|n| n == &format!("F2:wall:s1:{side}")), "{names:?}");
     }
@@ -643,7 +643,7 @@ fn a_thin_wall_along_a_spline_has_one_face_a_side() {
             thin.remove("whole_curves");
         }
     }
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
     assert_eq!(faces(&reopened), faces(&pieces), "a wall saved before keeps its faces");
     run(
         &mut reopened,
@@ -651,7 +651,7 @@ fn a_thin_wall_along_a_spline_has_one_face_a_side() {
         json!({"feature": "Wall", "command": "solid.extrude", "params": {"sketch": "Outline", "thin": true, "thickness": 2, "distance": 5}}),
     );
     assert_eq!(faces(&reopened), faces(&pieces), "Edit Feature keeps the faces the wall has");
-    let cold = Session::new(solidcraft_doc::Document::from_json(&whole.doc.to_json()).unwrap());
+    let cold = Session::new(tanit_doc::Document::from_json(&whole.doc.to_json()).unwrap());
     assert_eq!(faces(&cold), faces(&whole));
 }
 
@@ -661,8 +661,8 @@ fn a_thin_wall_along_a_spline_has_one_face_a_side() {
 /// h the wall's section is the sketch's wall moved out by x = h tan(taper).
 #[test]
 fn a_taper_leans_both_sides_of_a_closed_wall_the_same_way() {
-    use solidcraft_kernel::{FaceSurface, face_surface, measure as measure_body};
     use std::f64::consts::PI;
+    use tanit_kernel::{FaceSurface, face_surface, measure as measure_body};
     // A circle r 20, its wall 2 thick and 40 tall. Centred, the section is the ring between
     // 19 + x and 21 + x, of area pi (80 + 4 x); over the height, pi (3200 + 3200 tan). Inside
     // (18 + x to 20 + x) it is pi (3040 + 3200 tan), outside (20 + x to 22 + x) pi (3360 + 3200 tan).
@@ -732,7 +732,7 @@ fn a_taper_leans_both_sides_of_a_closed_wall_the_same_way() {
         }
         // The faces keep the names a straight wall's have: the caps, and each side by the circle
         // it runs beside (its left is its inside) or lies on.
-        let mut names: Vec<String> = solidcraft_doc::naming::face_names(body).to_vec();
+        let mut names: Vec<String> = tanit_doc::naming::face_names(body).to_vec();
         names.sort();
         let mut straight = Session::default();
         run(&mut straight, "sketch.create", json!({"plane": "XY", "name": "Outline"}));
@@ -744,7 +744,7 @@ fn a_taper_leans_both_sides_of_a_closed_wall_the_same_way() {
             json!({"sketch": "Outline", "thin": true, "thickness": 2, "side": side, "distance": 40, "name": "Funnel"}),
         );
         let world = straight.world_state().unwrap();
-        let mut want: Vec<String> = solidcraft_doc::naming::face_names(world.bodies.first().unwrap()).to_vec();
+        let mut want: Vec<String> = tanit_doc::naming::face_names(world.bodies.first().unwrap()).to_vec();
         want.sort();
         assert_eq!(names, want, "{at}");
         assert_eq!(names.iter().filter(|name| name.contains(":wall:c1:") || name.contains(":side:c1")).count(), 2, "{at}: {names:?}");

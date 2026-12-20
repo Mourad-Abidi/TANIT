@@ -1,26 +1,26 @@
 use serde_json::{Value, json};
-use solidcraft_engine::doc::drawing::view::SetBy;
-use solidcraft_engine::doc::drawing::{
+use tanit_engine::doc::drawing::view::SetBy;
+use tanit_engine::doc::drawing::{
     Drawing, MAX_DPI, MAX_NAME_BYTES, MIN_DPI, Sheet,
     dimension::DimensionKind,
     length_format::{DEFAULT_DENOMINATOR, DENOMINATORS, LengthFormat},
     measure::{LinearDirection, Reading},
     table::{Kind, MassFormat, PartsList},
 };
-use solidcraft_engine::doc::drawing_view::{Exploded, HiddenBodies, OccurrencePaths, Shows, TangentEdges};
-use solidcraft_engine::drawing_view::Filter;
+use tanit_engine::doc::drawing_view::{Exploded, HiddenBodies, OccurrencePaths, Shows, TangentEdges};
+use tanit_engine::drawing_view::Filter;
 
 use super::view_bodies::{Bodies, Row};
-use solidcraft_engine::doc::ids;
-use solidcraft_engine::geom::{
+use std::sync::LazyLock;
+use tanit_engine::doc::ids;
+use tanit_engine::geom::{
     drawing_sheet::{DrawingBorderProfile, Orientation, PaperSize, Sheet as Paper, SheetSize},
     drawing_view::Scale,
     table::Heading,
     title_block::{self, TitleBlock},
 };
-use solidcraft_engine::render::VisualStyle;
-use solidcraft_theme::Tokens;
-use std::sync::LazyLock;
+use tanit_engine::render::VisualStyle;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::drawing_sheet_page::{active_sheet, select_sheet};
@@ -101,7 +101,7 @@ impl Tool {
 }
 
 fn tr(id: &'static str) -> &'static str {
-    solidcraft_ui_text::tr_by_id(id)
+    tanit_ui_text::tr_by_id(id)
 }
 
 fn text(ui: &mut egui::Ui, label: &str, value: &str) {
@@ -418,7 +418,7 @@ pub(super) fn view_editor(app: &mut SolveApp, ui: &mut egui::Ui, selected: Optio
         .session
         .drawing("drawing.inspect")
         .ok()
-        .map(|drawing| solidcraft_engine::drawing_hardware_callout::holes(&app.session, drawing, view))
+        .map(|drawing| tanit_engine::drawing_hardware_callout::holes(&app.session, drawing, view))
         .unwrap_or_default();
     let mut callout = None;
     let read = (scale, style, tangent, exploded);
@@ -662,7 +662,7 @@ pub(super) fn dimension_editor(app: &mut SolveApp, ui: &mut egui::Ui, selected: 
         let labels = ["0", "1", "2", "3", "4", "5", "6"];
         edit.decimals = edit.decimals.min(labels.len() - 1);
         ui_kit::choice_row(ui, tr!("ui.drawing_panel.decimals"), "drawing:dimension:decimals", &mut edit.decimals, &labels);
-        ui_kit::text_row(ui, tr!("ui.drawing_panel.text"), &mut edit.text, solidcraft_engine::doc::drawing::dimension::VALUE_TOKEN);
+        ui_kit::text_row(ui, tr!("ui.drawing_panel.text"), &mut edit.text, tanit_engine::doc::drawing::dimension::VALUE_TOKEN);
         let valid = offset_mm(&edit.offset).is_some();
         ui.separator();
         ui.horizontal(|ui| {
@@ -731,7 +731,7 @@ fn dimension(ui: &mut egui::Ui, drawing: Option<&Drawing>, sheet: Option<u64>, s
         text(
             ui,
             tr!("ui.drawing_panel.text"),
-            selected.and_then(|item| item.override_text.as_deref()).unwrap_or(solidcraft_engine::doc::drawing::dimension::VALUE_TOKEN),
+            selected.and_then(|item| item.override_text.as_deref()).unwrap_or(tanit_engine::doc::drawing::dimension::VALUE_TOKEN),
         );
     });
     if let Some(drawing) = drawing {
@@ -760,24 +760,25 @@ fn parts_list(
             .iter()
             .find(|table| matches!(table.kind, Kind::PartsList(_)) && selected.map_or_else(|| Some(table.sheet) == sheet, |id| table.id == id))
     });
-    let fallback = drawing.and_then(|drawing| {
-        let of =
-            drawing.sheets.iter().find(|candidate| Some(candidate.id) == sheet).and_then(|sheet| sheet.documents).or_else(|| {
-                drawing.sources.first().map(|source| solidcraft_engine::doc::drawing::SheetComponent { source: source.id, component: 0 })
-            })?;
-        Some(
-            Kind::PartsList(PartsList {
-                of,
-                view: Default::default(),
-                group: Default::default(),
-                fold: false,
-                purchased_contents: false,
-                mass: MassFormat::default(),
-                hardware: true,
-            })
-            .default_table(),
-        )
-    });
+    let fallback =
+        drawing.and_then(|drawing| {
+            let of =
+                drawing.sheets.iter().find(|candidate| Some(candidate.id) == sheet).and_then(|sheet| sheet.documents).or_else(|| {
+                    drawing.sources.first().map(|source| tanit_engine::doc::drawing::SheetComponent { source: source.id, component: 0 })
+                })?;
+            Some(
+                Kind::PartsList(PartsList {
+                    of,
+                    view: Default::default(),
+                    group: Default::default(),
+                    fold: false,
+                    purchased_contents: false,
+                    mass: MassFormat::default(),
+                    hardware: true,
+                })
+                .default_table(),
+            )
+        });
     let table = stored.map(|stored| &stored.table).or(fallback.as_ref());
     // A list not drawn yet starts with its hardware rows; one saved says what it has.
     let was = stored.is_none_or(|stored| matches!(&stored.kind, Kind::PartsList(list) if list.hardware));
@@ -813,7 +814,7 @@ fn parts_list(
     if let Some(stored) = stored.filter(|_| hardware != was) {
         command = Some((
             "drawing.table.edit",
-            serde_json::json!({"table": solidcraft_engine::doc::ids::encode(stored.id), "set": {"list": {"press_in_hardware": hardware}}}),
+            serde_json::json!({"table": tanit_engine::doc::ids::encode(stored.id), "set": {"list": {"press_in_hardware": hardware}}}),
         ));
     }
     ui_kit::section_heading(ui, tr!("ui.drawing_panel.items"));
@@ -825,7 +826,7 @@ fn parts_list(
 pub(super) struct AddSheet {
     pub(super) document: u64,
     pub(super) drawing: u64,
-    pub(super) window: solidcraft_views::WindowId,
+    pub(super) window: tanit_views::WindowId,
     name: String,
     after: usize,
     paper: PaperChoice,

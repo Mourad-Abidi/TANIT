@@ -7,7 +7,7 @@
 //! edits it, and a right-click opens the item's menu ([`crate::context_menu`]).
 
 use crate::ui_kit::BackingTooltipExt as _;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 #[path = "browser_cache.rs"]
 mod cache;
@@ -60,7 +60,7 @@ pub(crate) fn panel_open(app: &SolveApp) -> bool {
 
 /// Reveal a production panel and its tab so an explicit Find can reach the real rows.
 pub(crate) fn reveal_shared_panel(app: &mut SolveApp, name: &str) {
-    use solidcraft_engine::panels::{LayoutAction, Mutation};
+    use tanit_engine::panels::{LayoutAction, Mutation};
 
     let Some(layout) = app.panel_runtime().map(|runtime| runtime.layout().layout()) else { return };
     let Some(panel) = layout.instances.iter().find(|panel| panel.id.0 == name) else { return };
@@ -87,7 +87,7 @@ pub(crate) fn reveal_shared_panel(app: &mut SolveApp, name: &str) {
 /// Close a production panel in the layout, so the panel state follows the window's flag (#16058).
 /// A layout without that panel keeps the flag alone.
 pub(crate) fn close_shared_panel(app: &mut SolveApp, name: &str) {
-    use solidcraft_engine::panels::{LayoutAction, Mutation};
+    use tanit_engine::panels::{LayoutAction, Mutation};
 
     let Some(layout) = app.panel_runtime().map(|runtime| runtime.layout().layout()) else { return };
     let Some(panel) = layout.instances.iter().find(|panel| panel.id.0 == name) else { return };
@@ -245,7 +245,7 @@ pub(crate) fn reveal_construction(app: &mut SolveApp, id: u64) {
     if !f.kind.is_construction() {
         return;
     }
-    let (component, sel) = (f.component, solidcraft_engine::browser_find::construction_sel(f));
+    let (component, sel) = (f.component, tanit_engine::browser_find::construction_sel(f));
     let _ = app.run("select.set", json!({ "items": [sel] }));
     // With the Construction folder hidden ("Hide the Construction folder"), the History lists it:
     // in the Browser, or in its own panel, as Find in History goes.
@@ -324,7 +324,7 @@ fn body_placement(app: &SolveApp, body: &str) -> Option<(u64, String, Vec<u64>)>
 pub(crate) fn placement_named(app: &SolveApp, source: &str, component: u64, body: &str) -> Option<Vec<u64>> {
     let state = app.session.model.state();
     let doc = &app.session.doc;
-    let names = solidcraft_engine::doc::WorldNames::new(doc, &state);
+    let names = tanit_engine::doc::WorldNames::new(doc, &state);
     doc.placements().into_iter().find(|(owner, path, _)| *owner == component && names.name(source, component, path) == body).map(|(_, path, _)| path)
 }
 
@@ -342,12 +342,12 @@ use std::sync::{Arc, Weak};
 
 use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{BrowserEntry, Document, FeatureKind};
+use tanit_engine::Sel;
+use tanit_engine::doc::{BrowserEntry, Document, FeatureKind};
 
 use crate::context_menu::{Target, isolate_bodies_item};
 use crate::ui_kit::Item;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 
@@ -441,7 +441,7 @@ pub struct TreeState {
     pub view_pick: Option<u64>,
     /// The sketch open when its curves, points or constraints now picked were picked, with those
     /// picks: they name no sketch, so the History lights that sketch only while it is the open one.
-    pub(crate) open_sketch_pick: Option<(u64, Vec<solidcraft_engine::Sel>)>,
+    pub(crate) open_sketch_pick: Option<(u64, Vec<tanit_engine::Sel>)>,
     /// The Edit Canvas / Calibrate panel.
     pub canvas_panel: Option<CanvasPanel>,
     /// The Edit Point Cloud panel.
@@ -452,7 +452,7 @@ pub struct TreeState {
     pub capture_prompt: Option<String>,
     /// The design, undo depth and visibility when the button last went down: a drag over the eyes
     /// merges the steps it made into one (`eye_drag_frame`).
-    eye_press: Option<(u64, Arc<Document>, usize, solidcraft_engine::Visibility)>,
+    eye_press: Option<(u64, Arc<Document>, usize, tanit_engine::Visibility)>,
     pub(crate) content: crate::semantic_content::Frame,
     cache: Option<cache::Cache>,
     /// The tree key of each item row the panel has seen, by its id: a Shift range comes back as ids.
@@ -588,7 +588,7 @@ impl TreeState {
 // ---------------------------------------------------------------------------------------------
 
 /// Is a sketch shown itself (its eye)? A hidden Sketches folder or component still keeps it out
-/// of the viewport (`solidcraft_engine::view::sketch_shown`). A used sketch the open dialog
+/// of the viewport (`tanit_engine::view::sketch_shown`). A used sketch the open dialog
 /// shows for its feature counts as shown, so one click on its eye hides it, and nothing is kept
 /// shown after the dialog closes.
 pub fn sketch_visible(app: &SolveApp, id: u64) -> bool {
@@ -597,7 +597,7 @@ pub fn sketch_visible(app: &SolveApp, id: u64) -> bool {
     }
     app.session.feature_edit_sketch == Some(id)
         || app.session.visibility.shown_sketches.contains(&id)
-        || !solidcraft_engine::view::sketch_consumed(&app.session, id)
+        || !tanit_engine::view::sketch_consumed(&app.session, id)
 }
 
 pub fn set_sketch_visible(app: &mut SolveApp, id: u64, on: bool) {
@@ -610,7 +610,7 @@ pub fn redefine_sketch(app: &mut SolveApp, id: u64) {
     app.tree.redefine_draft = Some(crate::sketch_attachment_ui::Draft::new(app, id));
 }
 
-fn find_group(app: &SolveApp, id: u64) -> Option<&solidcraft_engine::doc::BrowserGroup> {
+fn find_group(app: &SolveApp, id: u64) -> Option<&tanit_engine::doc::BrowserGroup> {
     app.session.doc.browser_groups.iter().find(|g| g.id == id)
 }
 
@@ -739,7 +739,7 @@ pub(crate) fn group_contents_shown(app: &SolveApp, id: u64, scope: &str) -> bool
     let path = scope_path(scope);
     let state = app.session.model.state();
     // In a placement, one index names every body (`WorldNames`), not a scan of the design each.
-    let names = (!path.is_empty()).then(|| solidcraft_engine::doc::WorldNames::new(doc, &state));
+    let names = (!path.is_empty()).then(|| tanit_engine::doc::WorldNames::new(doc, &state));
     let placed = names.as_ref().map(|names| (names, path.as_slice()));
     doc.browser_groups
         .iter()
@@ -752,9 +752,9 @@ pub(crate) fn group_contents_shown(app: &SolveApp, id: u64, scope: &str) -> bool
 /// placement shows, under its placed name.
 fn group_item_shown(
     app: &SolveApp,
-    g: &solidcraft_engine::doc::BrowserGroup,
+    g: &tanit_engine::doc::BrowserGroup,
     key: &str,
-    placed: Option<(&solidcraft_engine::doc::WorldNames<'_>, &[u64])>,
+    placed: Option<(&tanit_engine::doc::WorldNames<'_>, &[u64])>,
 ) -> bool {
     let v = &app.session.visibility;
     match (g.folder.as_str(), placed) {
@@ -831,7 +831,7 @@ pub fn group_items(app: &SolveApp, id: u64, scope: &str) -> Vec<Item> {
         v.push(paste_item(app, g.component, scope, &g.folder, Some(id)));
     }
     // A group inside this one, unless it is already as deep as groups go.
-    if app.session.doc.group_level(id.into()) < solidcraft_engine::doc::MAX_GROUP_NESTING {
+    if app.session.doc.group_level(id.into()) < tanit_engine::doc::MAX_GROUP_NESTING {
         v.push(
             Item::action("ui.newGroup", "New Group", "folder")
                 .with(json!({ "component": g.component, "folder": g.folder, "parent": id, "path": scope_path(scope) })),
@@ -1007,7 +1007,7 @@ pub(crate) fn discard_eye_press(app: &mut SolveApp) {
 
 /// The Origin's own eye is not an undo step (`set_origin_shown`), so the drag's steps do not hold it:
 /// it is left out of the comparison.
-fn without_origin(mut visibility: solidcraft_engine::Visibility) -> solidcraft_engine::Visibility {
+fn without_origin(mut visibility: tanit_engine::Visibility) -> tanit_engine::Visibility {
     visibility.origin_hidden = None;
     visibility
 }
@@ -1081,9 +1081,11 @@ pub fn selection_group(app: &SolveApp, target: &Target) -> Option<Value> {
 /// folder.
 fn group_chain(app: &SolveApp, component: u64, folder: &str, key: &str) -> Vec<u64> {
     let doc = &app.session.doc;
-    std::iter::successors(doc.group_of_item(component, folder, key).map(|g| u64::from(g.id)), |id: &u64| doc.browser_group((*id).into()).and_then(|g| g.parent.map(Into::into)))
-        .take(solidcraft_engine::doc::MAX_GROUP_NESTING + 1)
-        .collect()
+    std::iter::successors(doc.group_of_item(component, folder, key).map(|g| u64::from(g.id)), |id: &u64| {
+        doc.browser_group((*id).into()).and_then(|g| g.parent.map(Into::into))
+    })
+    .take(tanit_engine::doc::MAX_GROUP_NESTING + 1)
+    .collect()
 }
 
 /// Group actions from the menus.
@@ -1396,7 +1398,7 @@ fn sel_of_key(k: &str) -> Option<Sel> {
             _ => None,
         };
     }
-    if let Some((_, item)) = solidcraft_engine::origins::item(k) {
+    if let Some((_, item)) = tanit_engine::origins::item(k) {
         return match item {
             "O" => Some(Sel::ConstructionPoint { name: k.to_string(), feature: None }),
             "X" | "Y" | "Z" => Some(Sel::Axis { name: k.to_string(), feature: None }),
@@ -1789,7 +1791,7 @@ impl Lit {
 
     /// The mark of a placement row: a faint bar when a lit body is placed in it or below it, or
     /// a lit sketch or plane belongs to its component or one inside it.
-    fn placement(&self, doc: &solidcraft_engine::doc::Document, path: &[u64], component: u64) -> Mark {
+    fn placement(&self, doc: &tanit_engine::doc::Document, path: &[u64], component: u64) -> Mark {
         let below = self.paths.iter().any(|p| p.starts_with(path)) || self.components.iter().any(|c| doc.component_within(*c, component));
         if below { Mark::Branch } else { Mark::None }
     }
@@ -1977,7 +1979,7 @@ pub(crate) fn placed_body_path(app: &SolveApp, body: &str) -> Option<Vec<u64>> {
     app.tree.model.as_ref().filter(|model| model.matches(&app.session))?.placed_path(body)
 }
 
-fn model_placement(app: &mut SolveApp, path: &[u64]) -> Option<std::sync::Arc<solidcraft_engine::occurrences::OccurrencePlacement>> {
+fn model_placement(app: &mut SolveApp, path: &[u64]) -> Option<std::sync::Arc<tanit_engine::occurrences::OccurrencePlacement>> {
     prepare_model(app);
     app.tree.model.as_mut()?.placement(&app.session, path)
 }
@@ -2097,7 +2099,7 @@ fn rows_scrolling(app: &mut SolveApp, ui: &mut egui::Ui, acts: &mut Actions, shr
 /// - Single non-CAD document -> that environment's native document tree directly at depth 0.
 /// - Multiple documents in one environment or multiple environments -> `Project -> Environment -> Documents`.
 fn project_hierarchy_rows(app: &mut SolveApp, rows: &mut Rows<'_>, acts: &mut Actions, cache: &mut cache::Cache) {
-    use solidcraft_engine::doc::project_model::{EnvironmentKind, TreePresentationMode};
+    use tanit_engine::doc::project_model::{EnvironmentKind, TreePresentationMode};
 
     match app.project.presentation_mode() {
         TreePresentationMode::Empty | TreePresentationMode::SingleDocument { environment: EnvironmentKind::Cad, .. } => {
@@ -2121,12 +2123,12 @@ fn project_hierarchy_rows(app: &mut SolveApp, rows: &mut Rows<'_>, acts: &mut Ac
 fn project_node_rows(
     app: &mut SolveApp,
     rows: &mut Rows<'_>,
-    node: &solidcraft_engine::doc::project_model::ProjectTreeNode,
+    node: &tanit_engine::doc::project_model::ProjectTreeNode,
     depth: usize,
     acts: &mut Actions,
     cache: &mut cache::Cache,
 ) {
-    use solidcraft_engine::doc::project_model::{EnvironmentKind, ProjectNodeKind};
+    use tanit_engine::doc::project_model::{EnvironmentKind, ProjectNodeKind};
 
     let search_query = app.tree.search.text.trim().to_ascii_lowercase();
     if !search_query.is_empty() && !project_node_matches_search(node, &search_query) {
@@ -2134,21 +2136,12 @@ fn project_node_rows(
     }
 
     match &node.kind {
-        ProjectNodeKind::Document {
-            doc_id,
-            environment: EnvironmentKind::Cad,
-            ..
-        } if *doc_id == app.session.document_id => {
+        ProjectNodeKind::Document { doc_id, environment: EnvironmentKind::Cad, .. } if *doc_id == app.session.document_id => {
             // Render the active CAD document's full native tree at `depth`.
             component_rows(app, rows, 0, depth, acts, cache);
             return;
         }
-        ProjectNodeKind::Document {
-            doc_id,
-            environment: EnvironmentKind::Cad,
-            modified,
-            ..
-        } => {
+        ProjectNodeKind::Document { doc_id, environment: EnvironmentKind::Cad, modified, .. } => {
             // Render inactive CAD document with expand/collapse summary + click/double-click to activate.
             let open = is_open(app, &node.key, false);
             let count_str = if *modified { "*" } else { "" };
@@ -2185,10 +2178,8 @@ fn project_node_rows(
     }
 
     let has_children = !node.children.is_empty();
-    let default_open = matches!(
-        node.kind,
-        ProjectNodeKind::ProjectRoot { .. } | ProjectNodeKind::Environment { .. } | ProjectNodeKind::Document { .. }
-    );
+    let default_open =
+        matches!(node.kind, ProjectNodeKind::ProjectRoot { .. } | ProjectNodeKind::Environment { .. } | ProjectNodeKind::Document { .. });
     let open = has_children && is_open(app, &node.key, default_open);
     let count_text = node.count.map(|c| c.to_string()).unwrap_or_default();
     let (selected, radio, secondary_text) = match &node.kind {
@@ -2237,13 +2228,7 @@ fn project_node_rows(
                 acts.menu = Some((at, Target::ProjectEnvironment { kind: kind.key().to_string() }));
             }
             ProjectNodeKind::Document { doc_id, environment, .. } => {
-                acts.menu = Some((
-                    at,
-                    Target::ProjectDocument {
-                        doc_id: doc_id.clone(),
-                        env: environment.key().to_string(),
-                    },
-                ));
+                acts.menu = Some((at, Target::ProjectDocument { doc_id: doc_id.clone(), env: environment.key().to_string() }));
             }
             _ => {}
         }
@@ -2256,7 +2241,7 @@ fn project_node_rows(
     }
 }
 
-fn project_node_matches_search(node: &solidcraft_engine::doc::project_model::ProjectTreeNode, query: &str) -> bool {
+fn project_node_matches_search(node: &tanit_engine::doc::project_model::ProjectTreeNode, query: &str) -> bool {
     if node.label.to_ascii_lowercase().contains(query) {
         return true;
     }
@@ -2265,12 +2250,8 @@ fn project_node_matches_search(node: &solidcraft_engine::doc::project_model::Pro
 
 fn inactive_cad_summary_rows(app: &mut SolveApp, rows: &mut Rows<'_>, doc_id: &str, depth: usize) {
     let summary = app.project.document(doc_id).and_then(|d| match &d.data {
-        solidcraft_engine::doc::project_model::EnvironmentDocumentData::Cad { document: Some(doc) } => {
-            let sketches = doc
-                .features
-                .iter()
-                .filter(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. }))
-                .count();
+        tanit_engine::doc::project_model::EnvironmentDocumentData::Cad { document: Some(doc) } => {
+            let sketches = doc.features.iter().filter(|f| matches!(f.kind, tanit_engine::doc::FeatureKind::Sketch { .. })).count();
             let features = doc.features.len().saturating_sub(sketches);
             let drawings = doc.drawings.len();
             let views = doc.named_views.len();
@@ -2292,17 +2273,7 @@ fn inactive_cad_summary_rows(app: &mut SolveApp, rows: &mut Rows<'_>, doc_id: &s
     ];
     for (suffix, icon, label, count) in &folders {
         let key = format!("proj:cad:{doc_id}:{suffix}");
-        let r = node_row(
-            rows,
-            Spec { key: &key, ..Default::default() },
-            Row {
-                depth,
-                icon,
-                label,
-                count,
-                ..Default::default()
-            },
-        );
+        let r = node_row(rows, Spec { key: &key, ..Default::default() }, Row { depth, icon, label, count, ..Default::default() });
         if r.double {
             crate::project_tree::activate_document(app, doc_id);
             return;
@@ -3077,7 +3048,7 @@ fn origin_rows_at(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &
         return;
     }
     let component = !path.is_empty();
-    let folder = solidcraft_engine::origins::folder(path);
+    let folder = tanit_engine::origins::folder(path);
     let key = if component { folder.as_str() } else { "origin" };
     let shown = if component { !app.session.folder_hidden(key) } else { app.origin_shown() };
     let faded = !shown || (component && !app.session.occurrence_visible(path));
@@ -3086,7 +3057,7 @@ fn origin_rows_at(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &
     let items: Vec<_> = origin_things()
         .into_iter()
         .map(|(k, icon, thing)| {
-            let name = if component { solidcraft_engine::origins::key(path, k) } else { k.into() };
+            let name = if component { tanit_engine::origins::key(path, k) } else { k.into() };
             let thing = if component {
                 Some(match icon {
                     "plane" => Thing::Plane(name.clone()),
@@ -3136,7 +3107,7 @@ fn origin_rows_at(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &
             Target::Folder {
                 component: app.session.occurrence_placement(path).map_or(0, |p| p.component),
                 folder: "origin".into(),
-                scope: solidcraft_engine::Session::folder_scope(path),
+                scope: tanit_engine::Session::folder_scope(path),
             }
         } else {
             Target::Origin
@@ -3278,7 +3249,7 @@ fn named_selection_rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, a
     let r = node_row(
         rows,
         Spec { key, ..Default::default() },
-        Row { depth, fold: Some(open), icon: "folder", label: solidcraft_ui_text::tr("ui.named_selections"), ..Default::default() },
+        Row { depth, fold: Some(open), icon: "folder", label: tanit_ui_text::tr("ui.named_selections"), ..Default::default() },
     );
     if r.fold || r.clicked {
         toggle(app, key, true);
@@ -3286,8 +3257,8 @@ fn named_selection_rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, a
     if !open {
         return;
     }
-    let select = solidcraft_ui_text::tr("ui.named_selection_select");
-    let update = solidcraft_ui_text::tr("ui.named_selection_update");
+    let select = tanit_ui_text::tr("ui.named_selection_select");
+    let update = tanit_ui_text::tr("ui.named_selection_update");
     let names: Vec<String> = app.session.doc.named_selections.iter().map(|x| x.name.clone()).collect();
     for (i, name) in names.into_iter().enumerate() {
         let row_key = format!("namedselection:{i}");
@@ -3344,8 +3315,8 @@ pub fn selection_savable(app: &SolveApp, target: &Target) -> bool {
 pub fn named_selection_items(app: &SolveApp, name: &str) -> Vec<Item> {
     let something = selection_savable(app, &Target::Viewport);
     vec![
-        Item::action("named_selection.apply", solidcraft_ui_text::tr("ui.named_selection_select"), "select").with(json!({ "selection": name })),
-        Item::action("named_selection.update", solidcraft_ui_text::tr("ui.named_selection_update"), "refresh")
+        Item::action("named_selection.apply", tanit_ui_text::tr("ui.named_selection_select"), "select").with(json!({ "selection": name })),
+        Item::action("named_selection.update", tanit_ui_text::tr("ui.named_selection_update"), "refresh")
             .with(json!({ "selection": name }))
             .on_if(something),
         Item::sep(),
@@ -3371,7 +3342,7 @@ pub fn restore_view(app: &mut SolveApp, name: &str) {
 pub fn restore_saved_view(app: &mut SolveApp, name: &str) {
     let frame = app.session.doc.view_frame;
     let saved = app.session.doc.named_views.iter().find(|v| v.name == name);
-    let Some(camera) = saved.map(|v| solidcraft_engine::named_view_camera(v).in_frame(frame)) else { return };
+    let Some(camera) = saved.map(|v| tanit_engine::named_view_camera(v).in_frame(frame)) else { return };
     app.session.camera = Some(camera);
     app.follow_view_request(true);
 }
@@ -3402,7 +3373,7 @@ pub fn view_items(app: &SolveApp, name: &str) -> Vec<Item> {
 /// to delete it; then a row per plane of the section that is no saved section (a temporary one,
 /// or made from a face's Section View), with its eye, double-click and menu (#822).
 fn analysis_rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &mut Actions) {
-    let mut planes: Vec<(solidcraft_engine::SectionPlane, bool)> =
+    let mut planes: Vec<(tanit_engine::SectionPlane, bool)> =
         app.session.section.iter().map(|c| (*c, true)).chain(app.session.section_hidden.iter().map(|c| (*c, false))).collect();
     planes.sort_unstable_by_key(|(c, _)| c.id);
     let saved: Vec<String> = app.session.doc.saved_sections.iter().map(|s| s.name.clone()).collect();
@@ -3595,7 +3566,8 @@ pub const CANVASES: &str = "c0/canvases";
 
 /// The Canvases folder (reference images) with an eye per canvas.
 fn canvas_rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: &mut Actions) {
-    let mut canvases: Vec<(u64, String, bool, bool)> = app.session.doc.canvases.iter().map(|c| (c.id.into(), c.name.clone(), c.visible, c.locked)).collect();
+    let mut canvases: Vec<(u64, String, bool, bool)> =
+        app.session.doc.canvases.iter().map(|c| (c.id.into(), c.name.clone(), c.visible, c.locked)).collect();
     let searching = app.tree.search.on();
     if let Some(hits) = app.tree.search.hits() {
         canvases.retain(|c| hits.canvas(c.0));
@@ -3907,7 +3879,7 @@ struct Entry {
 }
 
 impl Entry {
-    fn body(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody, world: String) -> Self {
+    fn body(app: &SolveApp, b: &tanit_engine::doc::ModelBody, world: String) -> Self {
         // A mesh body (an imported STL, 3MF, OBJ, …) has no faces to model on; an open shell is a
         // surface body, not a solid.
         let (icon, tip) = if b.body.is_mesh() {
@@ -3938,12 +3910,12 @@ impl Entry {
         }
     }
 
-    fn sketch(app: &SolveApp, f: &solidcraft_engine::doc::Feature) -> Self {
+    fn sketch(app: &SolveApp, f: &tanit_engine::doc::Feature) -> Self {
         let t = Tokens::get();
         let active = app.session.active_sketch == Some(f.id);
         let sketch_state = app.session.model.state().sketch(f.id).map(crate::sketch_state::SketchState::of);
         let lost = app.session.model.result(f.id).is_some_and(|result| result.error.is_some())
-            && matches!(app.session.doc.sketch_face_attachment(f.id, &app.session.model), solidcraft_engine::doc::FaceAttachmentStatus::Lost { .. });
+            && matches!(app.session.doc.sketch_face_attachment(f.id, &app.session.model), tanit_engine::doc::FaceAttachmentStatus::Lost { .. });
         Self {
             key: f.id.to_string(),
             row_key: format!("s:{}", f.id),
@@ -3974,8 +3946,8 @@ impl Entry {
         }
     }
 
-    fn plane(app: &SolveApp, f: &solidcraft_engine::doc::Feature) -> Self {
-        let sel = solidcraft_engine::browser_find::construction_sel(f);
+    fn plane(app: &SolveApp, f: &tanit_engine::doc::Feature) -> Self {
+        let sel = tanit_engine::browser_find::construction_sel(f);
         let thing = match &sel {
             Sel::Axis { name, .. } => Thing::Axis(name.clone()),
             Sel::ConstructionPoint { name, .. } => Thing::Point(name.clone()),
@@ -4067,9 +4039,9 @@ fn entries(app: &SolveApp, comp: u64, folder: &str) -> Vec<Entry> {
 /// A folder's rows in browser order (see `Document::ordered_entries`), then the items in no list
 /// in their natural order. A group's rows are ordered the same way by its own list. `prefix` is
 /// the scope the groups' tree keys start with.
-fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, prefix: &str, all: Vec<Entry>) -> Vec<cache::Row> {
+fn arrange(doc: &tanit_engine::doc::Document, comp: u64, folder: &str, prefix: &str, all: Vec<Entry>) -> Vec<cache::Row> {
     use cache::Row;
-    use solidcraft_engine::doc::BrowserEntry;
+    use tanit_engine::doc::BrowserEntry;
     let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::with_capacity(all.len());
     for (i, e) in all.iter().enumerate() {
         index.entry(e.key.clone()).or_insert(i);
@@ -4077,7 +4049,7 @@ fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, pref
     let mut pool: Vec<Option<Entry>> = all.into_iter().map(Some).collect();
     let mut take = |key: &str| index.get(key).and_then(|i| pool[*i].take()).map(|e| Row::Item(Box::new(e)));
     fn build(
-        doc: &solidcraft_engine::doc::Document,
+        doc: &tanit_engine::doc::Document,
         comp: u64,
         folder: &str,
         prefix: &str,
@@ -4102,7 +4074,7 @@ fn arrange(doc: &solidcraft_engine::doc::Document, comp: u64, folder: &str, pref
     let mut groups: std::collections::HashMap<u64, cache::Group> = std::collections::HashMap::new();
     for e in &order {
         if let BrowserEntry::Group(id) = e {
-            groups.extend(build(doc, comp, folder, prefix, (*id).into(), solidcraft_engine::doc::MAX_GROUP_NESTING, &mut take).map(|g| ((*id).into(), g)));
+            groups.extend(build(doc, comp, folder, prefix, (*id).into(), tanit_engine::doc::MAX_GROUP_NESTING, &mut take).map(|g| ((*id).into(), g)));
         }
     }
     let mut rows = Vec::new();
@@ -4361,7 +4333,9 @@ fn folder_level(
         let level_of = app.session.doc.group_level(id.into());
         let fits = |d: &ItemDrag, parent_level: usize| {
             let doc = &app.session.doc;
-            d.groups.iter().all(|g| !doc.group_within(id.into(), (*g).into()) && parent_level + doc.group_height((*g).into()) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
+            d.groups.iter().all(|g| {
+                !doc.group_within(id.into(), (*g).into()) && parent_level + doc.group_height((*g).into()) <= tanit_engine::doc::MAX_GROUP_NESTING
+            })
         };
         let accept = |d: &Dragged, zone: Zone| {
             same_document(app, d)
@@ -4557,9 +4531,10 @@ fn entry_row(
     let fits = |d: &ItemDrag| {
         let doc = &app.session.doc;
         let level = group.map_or(0, |g| doc.group_level(g.into()));
-        d.groups
-            .iter()
-            .all(|g| group.is_none_or(|h| !doc.group_within(h.into(), (*g).into())) && level + doc.group_height((*g).into()) <= solidcraft_engine::doc::MAX_GROUP_NESTING)
+        d.groups.iter().all(|g| {
+            group.is_none_or(|h| !doc.group_within(h.into(), (*g).into()))
+                && level + doc.group_height((*g).into()) <= tanit_engine::doc::MAX_GROUP_NESTING
+        })
     };
     let accept = |d: &Dragged, zone: Zone| {
         zone == Zone::Before
@@ -4914,7 +4889,7 @@ pub fn dims_overlay(app: &SolveApp, painter: &egui::Painter, proj: &crate::viewp
     for id in shown
         .iter()
         .copied()
-        .filter(|id| solidcraft_engine::view::sketch_shown(&app.session, *id))
+        .filter(|id| tanit_engine::view::sketch_shown(&app.session, *id))
         .chain(edit)
         .filter(|id| app.session.active_sketch != Some(*id))
     {
@@ -4940,14 +4915,14 @@ pub(crate) fn sketch_dims(
     painter: &egui::Painter,
     proj: &crate::viewport::Proj,
     id: u64,
-    sk: &solidcraft_engine::sketch::Sketch,
+    sk: &tanit_engine::sketch::Sketch,
     plane: &cad_values::Plane,
     failing: &[String],
     annotation: bool,
     drawn: &mut Vec<crate::dim_view::ModelDim>,
 ) {
     use cad_values::Vec2;
-    use solidcraft_engine::sketch::{DimFrame, chain_centres, default_text, dim_layout_reaching, dim_reach};
+    use tanit_engine::sketch::{DimFrame, chain_centres, default_text, dim_layout_reaching, dim_reach};
     let rect = painter.clip_rect();
     let tk = Tokens::get();
     let to = |p: Vec2| proj.to_screen(plane.to_world(p));
@@ -4957,13 +4932,13 @@ pub(crate) fn sketch_dims(
     let middle = centres.iter().fold(Vec2::ZERO, |a, p| a + *p) * (1.0 / n);
     let hidden = crate::sketch_group_canvas::hidden_set(sk);
     let units = &app.session.doc.units;
-    let unit_scale = solidcraft_engine::doc::display_units::unit_scale(units).0;
+    let unit_scale = tanit_engine::doc::display_units::unit_scale(units).0;
     let fade = if annotation { crate::model_annotations::edge_on_fade(proj, plane) } else { 1.0 };
     if fade <= 0.0 {
         return;
     }
     let doc = &app.session.doc;
-    let asme = doc.annotations.standard_in_use(doc.sketch_component(id), units) == solidcraft_engine::geom::gdt::Standard::AsmeY14_5_2018;
+    let asme = doc.annotations.standard_in_use(doc.sketch_component(id), units) == tanit_engine::geom::gdt::Standard::AsmeY14_5_2018;
     for c in sk.constraints.iter().filter(|c| !hidden.contains(c.id.as_str())) {
         let Some(frame) = crate::dim_view::shown_frame(app.preferences.ellipse_axes, sk, &c.kind, c.text) else { continue };
         let anchor = match frame {
@@ -4975,8 +4950,8 @@ pub(crate) fn sketch_dims(
         let expr = c.param.as_ref().and_then(|p| app.session.doc.param(p)).map(|p| p.expr.as_str());
         // An auxiliary dimension reads in parentheses as a reference one does; an exact (basic) one
         // is boxed below.
-        let reference = (c.driven && !annotation) || c.role == solidcraft_engine::sketch::DimensionRole::Auxiliary;
-        let basic = c.role == solidcraft_engine::sketch::DimensionRole::Exact;
+        let reference = (c.driven && !annotation) || c.role == tanit_engine::sketch::DimensionRole::Auxiliary;
+        let basic = c.role == tanit_engine::sketch::DimensionRole::Exact;
         let col = if failing.contains(&c.id) {
             crate::viewport::Conflict::glyph_colour(app, &tk)
         } else {

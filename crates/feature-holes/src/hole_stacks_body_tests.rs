@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use cad_values::Vec3;
-use solidcraft_kernel::{BoolOp, boolean, box_solid, cylinder, transform_matrix};
+use tanit_kernel::{BoolOp, boolean, box_solid, cylinder, transform_matrix};
 
 use super::hole_stacks;
 

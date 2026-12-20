@@ -5,8 +5,8 @@
 //! the side the leader comes from. The elbow's offset is in the joint's own frame
 //! ([`frame`]): along the run, toward that side, across both, so it turns with the parts.
 
-use solidcraft_math::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::Vec3;
+use tanit_math::prelude::*;
 
 /// `side` scaled to length one, when it is finite and has a length.
 pub fn unit_side(side: [f64; 3]) -> Option<[f64; 3]> {

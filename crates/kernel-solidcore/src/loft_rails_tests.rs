@@ -7,8 +7,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 use solidcore_record::{Loop2, Plane, Seg2, Vec2, Vec3};
 

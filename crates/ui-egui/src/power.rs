@@ -66,10 +66,7 @@ pub struct PowerProfile {
 
 impl Default for PowerProfile {
     fn default() -> Self {
-        Self {
-            state: PowerState::Charging,
-            saved_prefs: None,
-        }
+        Self { state: PowerState::Charging, saved_prefs: None }
     }
 }
 
@@ -87,38 +84,22 @@ impl PowerProfile {
 
     /// Effective display quality string ("coarse", "normal", "fine", "ultra").
     pub fn effective_display_quality<'a>(&self, pref_quality: &'a str) -> &'a str {
-        if self.state == PowerState::PowerSaverOn {
-            "coarse"
-        } else {
-            pref_quality
-        }
+        if self.state == PowerState::PowerSaverOn { "coarse" } else { pref_quality }
     }
 
     /// Effective MSAA sample count (1 = Off, 2 = 2x, 4 = 4x, 8 = 8x).
     pub fn effective_msaa(&self, pref_msaa: u16) -> u16 {
-        if self.state == PowerState::PowerSaverOn {
-            1
-        } else {
-            pref_msaa
-        }
+        if self.state == PowerState::PowerSaverOn { 1 } else { pref_msaa }
     }
 
     /// Effective ground shadow toggle.
     pub fn effective_ground_shadow(&self, pref_shadow: bool) -> bool {
-        if self.state == PowerState::PowerSaverOn {
-            false
-        } else {
-            pref_shadow
-        }
+        if self.state == PowerState::PowerSaverOn { false } else { pref_shadow }
     }
 
     /// Effective ambient occlusion toggle.
     pub fn effective_ambient_occlusion(&self, pref_ao: bool) -> bool {
-        if self.state == PowerState::PowerSaverOn {
-            false
-        } else {
-            pref_ao
-        }
+        if self.state == PowerState::PowerSaverOn { false } else { pref_ao }
     }
 
     /// Effective max worker threads for kernel `map_on_threads`.
@@ -146,7 +127,11 @@ impl PowerProfile {
             PowerState::PowerSaverOn => 900.0,  // 15 minutes
             PowerState::PowerSaverOff => 300.0, // 5 minutes
             PowerState::Charging => {
-                if default_secs > 0.0 { default_secs } else { 180.0 }
+                if default_secs > 0.0 {
+                    default_secs
+                } else {
+                    180.0
+                }
             }
         }
     }
@@ -162,11 +147,7 @@ impl PowerProfile {
 
     /// Effective camera / UI animation flag.
     pub fn effective_animate(&self, pref_animate: bool) -> bool {
-        if self.state == PowerState::PowerSaverOn {
-            false
-        } else {
-            pref_animate
-        }
+        if self.state == PowerState::PowerSaverOn { false } else { pref_animate }
     }
 }
 

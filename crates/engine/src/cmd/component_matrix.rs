@@ -5,7 +5,7 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_doc::{IDENTITY, Mat};
+use tanit_doc::{IDENTITY, Mat};
 
 use crate::Result;
 use crate::params::bad;
@@ -48,7 +48,7 @@ pub fn with_exprs(v: &Value, mut eval: impl FnMut(&str) -> std::result::Result<f
         if !x.is_finite() || x.abs() > 1e9 {
             return Err(bad(cmd, "matrix translation exceeds supported numeric range"));
         }
-        if !solidcraft_doc::expr::references(e).is_empty()
+        if !tanit_doc::expr::references(e).is_empty()
             && let Some(slot) = kept.get_mut(axis)
         {
             *slot = Some(e.trim().to_string());
@@ -213,9 +213,9 @@ fn inverse_transpose(r: &[[f64; 3]; 3]) -> Option<[[f64; 3]; 3]> {
 
 /// Axis and angle of an already validated rotation (column-major). Near a half turn the
 /// largest diagonal gives the axis without dividing by sin(angle), which is then nearly zero.
-pub fn axis_angle(m: &Mat) -> (solidcraft_kernel::api::record::Vec3, f64) {
-    use solidcraft_geom::prelude::*;
-    use solidcraft_kernel::api::record::Vec3;
+pub fn axis_angle(m: &Mat) -> (tanit_kernel::api::record::Vec3, f64) {
+    use tanit_geom::prelude::*;
+    use tanit_kernel::api::record::Vec3;
     let skew = Vec3::new(m[1][2] - m[2][1], m[2][0] - m[0][2], m[0][1] - m[1][0]);
     let cosine = ((m[0][0] + m[1][1] + m[2][2] - 1.0) * 0.5).clamp(-1.0, 1.0);
     let angle = (skew.len() * 0.5).det_atan2(cosine);

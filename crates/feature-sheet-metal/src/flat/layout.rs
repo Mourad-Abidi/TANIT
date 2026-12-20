@@ -18,11 +18,11 @@ use super::{
 };
 use cad_values::{Loop2, Region2, Seg2};
 use cad_values::{Vec2, Vec3};
-use solidcraft_kernel::api::record::brep::{Curve, Frame};
-use solidcraft_kernel::developables as hermite;
-use solidcraft_kernel::profiles::seg_spans;
-use solidcraft_math::Box2;
-use solidcraft_math::prelude::*;
+use tanit_kernel::api::record::brep::{Curve, Frame};
+use tanit_kernel::developables as hermite;
+use tanit_kernel::profiles::seg_spans;
+use tanit_math::Box2;
+use tanit_math::prelude::*;
 
 /// How far from a unit vector an anchor's direction may be.
 const UNIT_TOL: f64 = 1e-9;
@@ -2300,7 +2300,7 @@ mod tests {
     use crate::flat::{Panel, Rigid2, Sheet};
     use cad_values::Vec2;
     use cad_values::{Loop2, Region2, Seg2};
-    use solidcraft_math::prelude::*;
+    use tanit_math::prelude::*;
 
     /// Where a panel's outline lies inside a band across a bend is read off its own curves. The
     /// bend runs along x from the origin, the other panel toward −y, so a band from `line` to

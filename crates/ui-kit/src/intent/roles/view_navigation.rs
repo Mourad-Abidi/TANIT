@@ -2,7 +2,7 @@
 use super::super::text::resolve;
 use crate::nav_bar::{Menu, SlotView};
 use crate::{Item, MenuNumber};
-use solidcraft_ui_intent::*;
+use tanit_ui_intent::*;
 
 pub fn key(node: &Node) -> &str {
     node.id.as_str().rsplit('/').next().unwrap_or_default()

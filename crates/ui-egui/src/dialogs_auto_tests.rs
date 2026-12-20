@@ -4,8 +4,8 @@
 
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 use super::*;
 use crate::dialogs::Kind;
@@ -147,7 +147,7 @@ fn the_point_window_builds_a_point_from_two_crossing_construction_axes() {
     for (command, params) in cmds {
         h.app.run(&command, params).unwrap();
     }
-    let points = solidcraft_engine::view::construction_points(&h.app.session);
+    let points = tanit_engine::view::construction_points(&h.app.session);
     assert_eq!(points.len(), 1);
     assert!(points[0].2.dist(Vec3::new(30.0, 20.0, 20.0)) < 1e-9, "{:?}", points[0].2);
 

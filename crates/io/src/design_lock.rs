@@ -48,7 +48,7 @@ impl FileStamp {
     }
 
     pub(crate) fn with_bytes(self, bytes: &[u8]) -> Self {
-        Self { len: bytes.len() as u64, sha256: Some(solidcraft_format::container::sha256(bytes)), ..self }
+        Self { len: bytes.len() as u64, sha256: Some(tanit_format::container::sha256(bytes)), ..self }
     }
 
     /// Hash at most the stamped length. If the file changes during the read or cannot be read,

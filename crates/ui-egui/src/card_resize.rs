@@ -50,7 +50,7 @@ impl CardSize {
                 }
             }),
             Resize::Drag { axes, started, moved: delta } => {
-                let t = solidcraft_theme::Tokens::get();
+                let t = tanit_theme::Tokens::get();
                 if started {
                     ctx.data_mut(|m| m.insert_temp(start_id, (width, body)));
                 }
@@ -101,7 +101,7 @@ pub(crate) enum Resize {
 /// right one and the body scrolls, `scrollbar` is the body viewport whose right edge carries the
 /// scrollbar: the side grip skips that span so scrollbar drags still scroll (#13422 review).
 fn edges(ui: &mut egui::Ui, handle: &str, side: crate::frame::Side, scrollbar: Option<egui::Rect>) -> Resize {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let card = ui.min_rect();
     let grip = t.space_6;
     if !card.is_finite() || card.width() < grip * 4.0 || card.height() < t.form_header_height + grip * 2.0 {

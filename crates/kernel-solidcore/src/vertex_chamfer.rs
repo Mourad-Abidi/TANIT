@@ -29,7 +29,7 @@ const REACH: f64 = 1e-3;
 /// corner is not convex or its faces are not flat (the cut would take away more or less than the
 /// corner's tetrahedron), or the result fails the check.
 pub fn chamfer_vertices(body: &Body, vertices: &[Vec3], distances: [f64; 3]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_vertices");
+    let _span = tanit_profile::span("kernel", "chamfer_vertices");
     let checked = || crate::checks::chamfer_vertices(vertices);
     body.require_brep("vertex chamfer")?;
     checked()?;

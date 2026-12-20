@@ -4,10 +4,10 @@
 //! per zone it passes through between crossings; [`trace`] closes the runs inside one zone into
 //! loops along the seam lines, as the classic clip of a region by a strip.
 use cad_values::{Loop2, Seg2, Vec2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use super::{crossings, fail};
-use solidcraft_kernel::Result;
+use tanit_kernel::Result;
 
 /// Where a loop crosses a seam line: the line, the height there, and its number in the emboss
 /// (the vertex the pieces either side share).

@@ -6,7 +6,7 @@
 //! `YES`, and an `NSView` answers `YES` unless it is opaque. winit's view is not overridden, so a
 //! drag that started on a tab or an application bar button moved the whole window before egui
 //! could use it. Answering `NO` leaves the moves to egui: empty bar space starts one with
-//! `ViewportCommand::StartDrag` (`solidcraft_ui_egui::titlebar::drag_area`), tabs and buttons
+//! `ViewportCommand::StartDrag` (`tanit_ui_egui::titlebar::drag_area`), tabs and buttons
 //! keep their drags.
 //!
 //! Adding a method to another crate's Objective-C class has no safe API, hence the `unsafe_code`

@@ -10,10 +10,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 
-use solidcraft_doc::joints::{JointKind, RigidGroup};
-use solidcraft_doc::kernel::{StepImport, StepMetadata, StepNode};
-use solidcraft_doc::{Document, FeatureKind, IDENTITY, Mat};
-use solidcraft_kernel::api::record::Vec3;
+use tanit_doc::joints::{JointKind, RigidGroup};
+use tanit_doc::kernel::{StepImport, StepMetadata, StepNode};
+use tanit_doc::{Document, FeatureKind, IDENTITY, Mat};
+use tanit_kernel::api::record::Vec3;
 
 use crate::{EngineError, Result, Session};
 
@@ -65,7 +65,7 @@ struct PlacementNames {
 }
 
 impl PlacementNames {
-    fn new(occurrences: &[solidcraft_doc::Occurrence]) -> Self {
+    fn new(occurrences: &[tanit_doc::Occurrence]) -> Self {
         let mut used = HashMap::new();
         for o in occurrences {
             *used.entry(o.name.clone()).or_insert(0usize) += 1;
@@ -111,7 +111,7 @@ impl PlacementNames {
 /// What an import's file says about its structure.
 pub(crate) enum Tree<'a> {
     /// Every body in the import's component, optionally already built by the reader.
-    Flat(Option<solidcraft_doc::PreparedMeshImport>),
+    Flat(Option<tanit_doc::PreparedMeshImport>),
     /// A STEP file's products and placements.
     Step(&'a StepImport),
     /// A STEP file brought in flat (`file.insert_step`'s `flatten`): every solid a body of the
@@ -120,13 +120,13 @@ pub(crate) enum Tree<'a> {
     StepFlat(&'a StepImport),
     /// A mesh file's components (glTF nodes), bodies already in their component's frame
     /// (checked with [`mesh_plan_fits`] first).
-    Mesh(&'a solidcraft_io::MeshPlan),
+    Mesh(&'a tanit_io::MeshPlan),
 }
 
 /// Add a STEP file's solids to an existing component: the exact part of an import whose other
 /// bodies are meshes (a KiCad board's substrate next to its copper).
 pub(crate) fn add_step_in_component(s: &mut Session, component: u64, file: &str, step: String, feature_name: &str) -> Result<u64> {
-    let imp = solidcraft_kernel::step_import_shared(&step).map_err(|e| EngineError::Other(format!("import: {e}")))?;
+    let imp = tanit_kernel::step_import_shared(&step).map_err(|e| EngineError::Other(format!("import: {e}")))?;
     let kind = FeatureKind::Import {
         file: file.to_string(),
         step: step.into(),
@@ -156,14 +156,14 @@ pub(crate) fn add_step_in_component(s: &mut Session, component: u64, file: &str,
 }
 
 /// Can the components of `plan` be made as it says? (Otherwise its bodies are built in place.)
-pub(crate) fn mesh_plan_fits(plan: &solidcraft_io::MeshPlan) -> bool {
+pub(crate) fn mesh_plan_fits(plan: &tanit_io::MeshPlan) -> bool {
     Plan::of_mesh(plan).is_some()
 }
 
 impl Plan {
     /// A glTF file's node plan, as it is; `None` when an occurrence can't hold it (a placement
     /// that isn't rigid, or components out of order), so the caller builds the bodies in place.
-    fn of_mesh(plan: &solidcraft_io::MeshPlan) -> Option<Plan> {
+    fn of_mesh(plan: &tanit_io::MeshPlan) -> Option<Plan> {
         let mut made = 0usize;
         let mut places = Vec::with_capacity(plan.places.len());
         for p in &plan.places {
@@ -208,8 +208,8 @@ impl Plan {
         if !has_bodies(node, 0) {
             return;
         }
-        let world = solidcraft_doc::mat_mul(parent_world, &node.transform);
-        let inverse = solidcraft_doc::mat_inverse(&world);
+        let world = tanit_doc::mat_mul(parent_world, &node.transform);
+        let inverse = tanit_doc::mat_inverse(&world);
         // Too deep, too many, or placed in a way an occurrence can't be: the bodies stay where
         // the parent is (they are built in place, so nothing moves).
         let (Some(inverse), true, true, true) = (inverse, depth < MAX_DEPTH, self.slots.len() < MAX_COMPONENTS, subtree_rigid(node, depth)) else {
@@ -239,7 +239,7 @@ impl Plan {
     /// Every body below `node` goes to `parent`.
     fn flatten(&mut self, node: &StepNode, parent: Option<usize>, parent_world: &Mat) {
         let Some(parent) = parent else { return };
-        let Some(inverse) = solidcraft_doc::mat_inverse(parent_world) else { return };
+        let Some(inverse) = tanit_doc::mat_inverse(parent_world) else { return };
         let mut all = Vec::new();
         collect_bodies(node, &mut all, 0);
         self.bodies.extend(all.into_iter().map(|b| (b as usize, parent, inverse)));
@@ -411,7 +411,7 @@ fn matched_bodies(stored: &[StepNode], imp: &StepImport, stored_names: &[String]
 /// name goes to no other body and comes back with the solid when a reader reads it again.
 /// Returns whether anything changed; the feature is left as it is when the trees can't be
 /// matched.
-pub(crate) fn realign_import(f: &mut solidcraft_doc::Feature, imp: &StepImport) -> bool {
+pub(crate) fn realign_import(f: &mut tanit_doc::Feature, imp: &StepImport) -> bool {
     let FeatureKind::Import { components, skip, .. } = &f.kind else { return false };
     if components.is_empty() || *components == imp.tree {
         return false;
@@ -495,7 +495,7 @@ fn by_new_index<T: Clone + Default>(matched: &[Option<usize>], stored: &[T]) -> 
 /// [`realign_import`] for every Import feature of `doc` that is not suppressed, read with the
 /// reader that will build it. The reads are returned so the caller can hold them while it
 /// evaluates `doc`: the evaluation then finds each file read already instead of reading it again.
-pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sync::Arc<StepImport>> {
+pub(crate) fn realign_imports(doc: &mut tanit_doc::Document) -> Vec<std::sync::Arc<StepImport>> {
     let targets: Vec<usize> = doc
         .features
         .iter()
@@ -517,10 +517,10 @@ pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sy
     let cores = std::thread::available_parallelism().map(usize::from).unwrap_or(1);
     #[cfg(target_arch = "wasm32")]
     let cores = 1usize;
-    if targets.len() > 1 && cores > 1 && !solidcraft_doc::progress::cancelled() {
+    if targets.len() > 1 && cores > 1 && !tanit_doc::progress::cancelled() {
         enum RealignPayload {
             Step(std::sync::Arc<str>),
-            Records(solidcraft_doc::SharedRecords),
+            Records(tanit_doc::SharedRecords),
         }
         // Deduplicate identical STEP or records payloads so shared imports decode once across worker threads.
         let mut unique: Vec<RealignPayload> = Vec::new();
@@ -530,7 +530,7 @@ pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sy
             let FeatureKind::Import { step, records, .. } = &doc.features[idx].kind else { continue };
             let (key, payload) = match records {
                 Some(r) => {
-                    let (hash, len) = solidcraft_doc::kernel::records_digest(r).map_or((0, 0), |d| (d.hash, d.bytes));
+                    let (hash, len) = tanit_doc::kernel::records_digest(r).map_or((0, 0), |d| (d.hash, d.bytes));
                     ((1u8, hash, len), RealignPayload::Records(r.clone()))
                 }
                 None => {
@@ -560,13 +560,13 @@ pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sy
         let decoded: Vec<Option<std::sync::Arc<StepImport>>> = if unique.len() > 1 {
             let outer = cores.min(16).min(unique.len());
             let inner = (cores / outer.max(1)).clamp(1, 8);
-            solidcraft_kernel::map_on_threads(&unique, outer, |payload| {
-                if solidcraft_kernel::watch::cancelled() {
+            tanit_kernel::map_on_threads(&unique, outer, |payload| {
+                if tanit_kernel::watch::cancelled() {
                     return None;
                 }
                 match payload {
-                    RealignPayload::Step(step) => solidcraft_doc::kernel::step_import_shared_with_workers(step, inner).ok(),
-                    RealignPayload::Records(r) => solidcraft_doc::kernel::records_import_shared_with_workers(r, inner).ok(),
+                    RealignPayload::Step(step) => tanit_doc::kernel::step_import_shared_with_workers(step, inner).ok(),
+                    RealignPayload::Records(r) => tanit_doc::kernel::records_import_shared_with_workers(r, inner).ok(),
                 }
             })
             .into_iter()
@@ -576,8 +576,8 @@ pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sy
             unique
                 .iter()
                 .map(|payload| match payload {
-                    RealignPayload::Step(step) => solidcraft_doc::kernel::step_import_shared(step).ok(),
-                    RealignPayload::Records(r) => solidcraft_doc::kernel::records_import_shared(r).ok(),
+                    RealignPayload::Step(step) => tanit_doc::kernel::step_import_shared(step).ok(),
+                    RealignPayload::Records(r) => tanit_doc::kernel::records_import_shared(r).ok(),
                 })
                 .collect()
         };
@@ -599,8 +599,8 @@ pub(crate) fn realign_imports(doc: &mut solidcraft_doc::Document) -> Vec<std::sy
         let FeatureKind::Import { step, records, .. } = &f.kind else { continue };
         // A file that doesn't read fails the feature when it is evaluated, which reports it.
         let Ok(imp) = (match records {
-            Some(r) => solidcraft_doc::kernel::records_import_shared(r),
-            None => solidcraft_doc::kernel::step_import_shared(step),
+            Some(r) => tanit_doc::kernel::records_import_shared(r),
+            None => tanit_doc::kernel::step_import_shared(step),
         }) else {
             continue;
         };
@@ -661,7 +661,7 @@ pub(crate) fn add_in_component(
     body_names: Vec<String>,
     hidden: &[bool],
     layers: &[Option<String>],
-    materials: &[Option<solidcraft_kernel::FileMaterial>],
+    materials: &[Option<tanit_kernel::FileMaterial>],
     name: &str,
     tree: Tree<'_>,
     seed_metadata: bool,
@@ -689,7 +689,7 @@ pub(crate) fn add_into_component(
     mut body_names: Vec<String>,
     hidden: &[bool],
     layers: &[Option<String>],
-    materials: &[Option<solidcraft_kernel::FileMaterial>],
+    materials: &[Option<tanit_kernel::FileMaterial>],
     tree: Tree<'_>,
     seed_metadata: bool,
 ) -> Result<(u64, Placed)> {
@@ -706,7 +706,7 @@ pub(crate) fn add_into_component(
     // The occurrences made: what the import's rigid group holds.
     let mut made: Vec<u64> = Vec::with_capacity(plan.places.len());
     let mut names = PlacementNames::new(&s.doc.occurrences);
-    let mut batch = solidcraft_doc::OccurrenceBatch::new(&s.doc);
+    let mut batch = tanit_doc::OccurrenceBatch::new(&s.doc);
     for place in &plan.places {
         let parent_comp = place.parent.and_then(|p| comps.get(p).copied()).unwrap_or(top);
         let occ = if let Some(&comp) = comps.get(place.slot) {
@@ -714,7 +714,7 @@ pub(crate) fn add_into_component(
         } else {
             let slot = plan.slots.get(place.slot).ok_or_else(|| EngineError::Other("import: component plan".into()))?;
             // A translator's made-up name gives way to the component holding this one (#30206).
-            let holder = solidcraft_io::translator_name(&slot.name)
+            let holder = tanit_io::translator_name(&slot.name)
                 .then(|| s.doc.components.iter().find(|c| c.id == parent_comp).map(|c| c.name.clone()))
                 .flatten();
             let label = holder.as_deref().or(Some(slot.name.as_str()).filter(|n| !n.is_empty()));
@@ -750,7 +750,7 @@ pub(crate) fn add_into_component(
     avoid_stale_body_names(s, &kind, imp, &mut body_names);
     // The bodies' names, as the feature will give them (checked once it is built).
     let names = match (&kind, imp) {
-        (FeatureKind::Import { skip, .. }, Some(imp)) => solidcraft_doc::import_body_names(&s.model.state(), &body_names, imp, skip),
+        (FeatureKind::Import { skip, .. }, Some(imp)) => tanit_doc::import_body_names(&s.model.state(), &body_names, imp, skip),
         // Mesh bodies keep their names unless taken (then they are put right once built).
         (FeatureKind::MeshImport { .. }, _) => body_names.iter().cloned().map(Some).collect(),
         _ => Vec::new(),
@@ -820,7 +820,7 @@ pub(crate) fn add_into_component(
     }
     let layered: Vec<(&str, &str)> = built_names.iter().zip(layers).filter_map(|(name, layer)| Some((name.as_deref()?, layer.as_deref()?))).collect();
     put_in_folders(s, id, &layered)?;
-    let stated: Vec<(&str, &solidcraft_kernel::FileMaterial)> =
+    let stated: Vec<(&str, &tanit_kernel::FileMaterial)> =
         built_names.iter().zip(materials).filter_map(|(name, m)| Some((name.as_deref()?, m.as_ref()?))).collect();
     assign_materials(s, id, &stated);
     let name = s.doc.components.iter().find(|c| c.id == top).map(|c| c.name.clone()).unwrap_or_default();
@@ -832,7 +832,7 @@ pub(crate) fn add_into_component(
 /// default, or for which none can be found or made, is left with the default. Each material is
 /// noted as the file's (`file_materials`), so that the body's file colour shows over its look
 /// until another material is assigned; a body of the feature the file gives none has no such note.
-fn assign_materials(s: &mut Session, feature: u64, stated: &[(&str, &solidcraft_kernel::FileMaterial)]) {
+fn assign_materials(s: &mut Session, feature: u64, stated: &[(&str, &tanit_kernel::FileMaterial)]) {
     let built: Vec<String> = s.model.state().bodies.iter().filter(|b| b.feature == feature).map(|b| b.name.clone()).collect();
     for name in &built {
         if s.doc.file_materials.contains_key(name) {
@@ -843,7 +843,7 @@ fn assign_materials(s: &mut Session, feature: u64, stated: &[(&str, &solidcraft_
         if !built.iter().any(|b| b == name) {
             continue;
         }
-        if let Some(material) = file_material(s.doc_mut(), m).filter(|m| m != solidcraft_doc::DEFAULT_MATERIAL) {
+        if let Some(material) = file_material(s.doc_mut(), m).filter(|m| m != tanit_doc::DEFAULT_MATERIAL) {
             s.doc_mut().materials.insert((*name).to_string(), material.clone());
             s.doc_mut().file_materials.insert((*name).to_string(), material);
         }
@@ -860,15 +860,15 @@ fn assign_materials(s: &mut Session, feature: u64, stated: &[(&str, &solidcraft_
 /// - with a density alone, or a density no material may have: none (nothing names it).
 ///
 /// Names are compared without regard to ASCII case; a name is cut to 128 characters, and trimmed
-/// again after the cut, as the design trims a name it looks up ([`solidcraft_doc::Document::user_material`]).
-fn file_material(doc: &mut solidcraft_doc::Document, m: &solidcraft_kernel::FileMaterial) -> Option<String> {
+/// again after the cut, as the design trims a name it looks up ([`tanit_doc::Document::user_material`]).
+fn file_material(doc: &mut tanit_doc::Document, m: &tanit_kernel::FileMaterial) -> Option<String> {
     let cut: String = m.name.as_deref()?.trim().chars().take(128).collect();
     let name = cut.trim_end().to_string();
     if name.is_empty() {
         return None;
     }
     let Some(density) = m.density else { return doc.material_name(&name) };
-    if !solidcraft_doc::valid_density(density) {
+    if !tanit_doc::valid_density(density) {
         return None;
     }
     // A copy keeps the whole name, so a copy made for one name is never taken for another that
@@ -881,21 +881,21 @@ fn file_material(doc: &mut solidcraft_doc::Document, m: &solidcraft_kernel::File
             .and_then(|rest| rest.strip_suffix(')'))
             .is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()))
     };
-    if solidcraft_doc::material_density(&name) == Some(density) {
+    if tanit_doc::material_density(&name) == Some(density) {
         return doc.material_name(&name);
     }
     if let Some(same) = doc.user_materials.iter().find(|u| (u.name.eq_ignore_ascii_case(&name) || copy(&u.name)) && u.density == density) {
         return Some(same.name.clone());
     }
-    if doc.user_materials.len() >= solidcraft_doc::MAX_USER_MATERIALS {
+    if doc.user_materials.len() >= tanit_doc::MAX_USER_MATERIALS {
         return None;
     }
     let new = if doc.material_name(&name).is_none() {
         name
     } else {
-        (1..=solidcraft_doc::MAX_USER_MATERIALS + 1).map(|k| format!("{name} (imported {k})")).find(|n| doc.material_name(n).is_none())?
+        (1..=tanit_doc::MAX_USER_MATERIALS + 1).map(|k| format!("{name} (imported {k})")).find(|n| doc.material_name(n).is_none())?
     };
-    doc.user_materials.push(solidcraft_doc::UserMaterial { name: new.clone(), density, appearance: None, physical_card: None });
+    doc.user_materials.push(tanit_doc::UserMaterial { name: new.clone(), density, appearance: None, physical_card: None });
     Some(new)
 }
 
@@ -915,13 +915,13 @@ fn seed_component_metadata(doc: &mut Document, component: u64, meta: &StepMetada
             map.insert(key.to_string(), serde_json::Value::String(value.clone()));
         }
     }
-    let mut metadata = solidcraft_doc::Metadata(map);
+    let mut metadata = tanit_doc::Metadata(map);
     if !meta.properties.is_empty() {
         let props: serde_json::Map<String, serde_json::Value> =
             meta.properties.iter().map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone()))).collect();
         // The mirror is a namespaced object, so it is limited to 64 KiB; a larger one is left out
         // and the free properties stay on the component.
-        let _ = metadata.set(solidcraft_doc::metadata::Owner::Component, "step.properties", serde_json::Value::Object(props));
+        let _ = metadata.set(tanit_doc::metadata::Owner::Component, "step.properties", serde_json::Value::Object(props));
         c.properties = meta.properties.clone();
     }
     c.metadata = metadata;
@@ -945,7 +945,7 @@ fn put_in_folders(s: &mut Session, feature: u64, layered: &[(&str, &str)]) -> Re
         .collect();
     for (name, component, layer) in placed {
         let mut parent = None;
-        for part in layer.split('/').map(str::trim).filter(|p| !p.is_empty()).take(solidcraft_doc::MAX_GROUP_NESTING) {
+        for part in layer.split('/').map(str::trim).filter(|p| !p.is_empty()).take(tanit_doc::MAX_GROUP_NESTING) {
             let part: String = part.chars().take(128).collect();
             let found = s
                 .doc
@@ -958,14 +958,7 @@ fn put_in_folders(s: &mut Session, feature: u64, layered: &[(&str, &str)]) -> Re
                 None => {
                     let d = s.doc_mut();
                     let id = d.new_object_id()?;
-                    d.browser_groups.push(solidcraft_doc::BrowserGroup {
-                        id,
-                        name: part,
-                        component,
-                        folder: "bodies".into(),
-                        parent,
-                        items: Vec::new(),
-                    });
+                    d.browser_groups.push(tanit_doc::BrowserGroup { id, name: part, component, folder: "bodies".into(), parent, items: Vec::new() });
                     id
                 }
             };
@@ -974,7 +967,7 @@ fn put_in_folders(s: &mut Session, feature: u64, layered: &[(&str, &str)]) -> Re
         if let Some(g) = parent.and_then(|id| s.doc_mut().browser_groups.iter_mut().find(|g| g.id == id))
             && !g.has_item(name)
         {
-            g.items.push(solidcraft_doc::BrowserEntry::item(name));
+            g.items.push(tanit_doc::BrowserEntry::item(name));
         }
     }
     Ok(())
@@ -991,8 +984,7 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
     let active = s.active_occurrence_path.clone().unwrap_or_else(|| s.doc.first_path(s.active_component));
     // The frame the import was placed in: the origin it goes to.
     let parent = s.doc.path_transform(s.active_component, &active).unwrap_or(IDENTITY);
-    let to_parent =
-        solidcraft_doc::mat_inverse(&parent).ok_or_else(|| EngineError::Other("the active component's placement can't be inverted".into()))?;
+    let to_parent = tanit_doc::mat_inverse(&parent).ok_or_else(|| EngineError::Other("the active component's placement can't be inverted".into()))?;
     // This placement of the import only: the bodies whose path runs through its occurrence
     // where it sits in the active component.
     let ours: Vec<String> = s
@@ -1003,14 +995,14 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
         .map(|(name, ..)| name)
         .collect();
     let world = s.world_state()?;
-    let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+    let mut bounds = tanit_geom::Aabb3::EMPTY;
     for body in world.bodies.iter().filter(|b| ours.contains(&b.name)) {
         // Each body's own box in the active component's frame: a turned component's frame would
         // only take a larger box around the world box's corners, leaving the mesh off Z = 0.
-        let b = if solidcraft_doc::is_identity(&to_parent) {
+        let b = if tanit_doc::is_identity(&to_parent) {
             body.body.exact_bounds()?
         } else {
-            solidcraft_doc::kernel::place_matrix(&body.body, to_parent)?.exact_bounds()?
+            tanit_doc::kernel::place_matrix(&body.body, to_parent)?.exact_bounds()?
         };
         if b.is_empty() {
             continue;
@@ -1027,8 +1019,8 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
     let mut by = IDENTITY;
     by[3] = [shift.x, shift.y, shift.z, 1.0];
     if let Some(o) = s.doc_mut().occurrences.iter_mut().find(|o| o.id == occ) {
-        let moved = solidcraft_doc::mat_mul(&by, &o.transform);
-        if !solidcraft_doc::is_placement(&moved) {
+        let moved = tanit_doc::mat_mul(&by, &o.transform);
+        if !tanit_doc::is_placement(&moved) {
             return Err(EngineError::Other("moving the import to the origin takes it out of a placement within 1e9 mm".into()));
         }
         o.transform = moved;
@@ -1041,7 +1033,7 @@ pub(crate) fn move_to_origin(s: &mut Session, placed: &Placed) -> Result<Option<
 /// features that use them) inside a new component named `name`. Each sketch dimension gets a
 /// parameter of its own, and a body named like one the design already has is numbered.
 /// Evaluates the design. Returns the features made and the component.
-pub(crate) fn add_design(s: &mut Session, design: &solidcraft_io::NativeDesign, name: &str) -> Result<(Vec<u64>, Placed)> {
+pub(crate) fn add_design(s: &mut Session, design: &tanit_io::NativeDesign, name: &str) -> Result<(Vec<u64>, Placed)> {
     let (top, top_occ) = new_component(s, name)?;
     let made = add_design_in(s, design, top)?;
     let name = s.doc.components.iter().find(|c| c.id == top).map(|c| c.name.clone()).unwrap_or_default();
@@ -1050,7 +1042,7 @@ pub(crate) fn add_design(s: &mut Session, design: &solidcraft_io::NativeDesign, 
 
 /// Add a design rebuilt from a file (as [`add_design`] does) inside component `top`, which
 /// already exists. Evaluates the design. Returns the features made.
-pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesign, top: u64) -> Result<Vec<u64>> {
+pub(crate) fn add_design_in(s: &mut Session, design: &tanit_io::NativeDesign, top: u64) -> Result<Vec<u64>> {
     let source = &design.doc;
     let mut sketches: BTreeMap<u64, u64> = BTreeMap::new();
     let mut names: BTreeMap<String, String> = BTreeMap::new();
@@ -1084,7 +1076,7 @@ pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesig
             .body_names
             .iter()
             .map(|b| {
-                let n = if used.contains(b) { solidcraft_doc::copy_name(b, |n| used.contains(n)) } else { b.clone() };
+                let n = if used.contains(b) { tanit_doc::copy_name(b, |n| used.contains(n)) } else { b.clone() };
                 used.insert(n.clone());
                 bodies.insert(b.clone(), n.clone());
                 n
@@ -1096,10 +1088,7 @@ pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesig
             FeatureKind::Fillet { edges, body, .. } | FeatureKind::Chamfer { edges, body, .. } => {
                 s.refresh();
                 let st = s.model.state();
-                (
-                    solidcraft_doc::edge_refs(&st, body, &solidcraft_doc::plain(edges)),
-                    solidcraft_doc::edge_names_for(&st, body, &solidcraft_doc::plain(edges)),
-                )
+                (tanit_doc::edge_refs(&st, body, &tanit_doc::plain(edges)), tanit_doc::edge_names_for(&st, body, &tanit_doc::plain(edges)))
             }
             _ => (Vec::new(), Vec::new()),
         };
@@ -1107,7 +1096,7 @@ pub(crate) fn add_design_in(s: &mut Session, design: &solidcraft_io::NativeDesig
         // The features after it reach it by id or through `names`, so they follow the new name.
         // The copies of a file are numbered in the whole design, each in its own component.
         let feature_name = if s.doc.name_clash_anywhere(&kind, &f.name) {
-            solidcraft_doc::copy_name(&f.name, |n| s.doc.name_clash_anywhere(&kind, n))
+            tanit_doc::copy_name(&f.name, |n| s.doc.name_clash_anywhere(&kind, n))
         } else {
             f.name.clone()
         };
@@ -1142,7 +1131,7 @@ fn put_bodies(s: &mut Session, names: &[Option<String>], moves: &[(usize, u64, M
     for (b, comp, offset) in moves {
         let Some(Some(name)) = names.get(*b) else { continue };
         d.body_components.insert(name.clone(), *comp);
-        if !solidcraft_doc::is_identity(offset) {
+        if !tanit_doc::is_identity(offset) {
             d.body_offsets.insert(name.clone(), *offset);
         }
     }
@@ -1214,7 +1203,7 @@ fn avoid_stale_body_names(s: &Session, kind: &FeatureKind, imp: Option<&StepImpo
             }
             continue;
         }
-        let fresh = solidcraft_doc::copy_name(&base, |n| eval_taken.contains(n) || has_owner(n));
+        let fresh = tanit_doc::copy_name(&base, |n| eval_taken.contains(n) || has_owner(n));
         eval_taken.insert(fresh.clone());
         if body_names.len() <= k {
             body_names.resize(k + 1, String::new());

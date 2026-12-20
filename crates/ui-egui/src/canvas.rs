@@ -9,16 +9,16 @@ use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::{Container, Surface};
 use cad_values::{Vec2, Vec3};
 use egui::{Color32, Pos2, Rect, Stroke, vec2};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::{ObjectEnd, PatternDistance};
-use solidcraft_engine::geom::Mesh;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::doc::{ObjectEnd, PatternDistance};
+use tanit_engine::geom::Mesh;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
 use crate::viewport::{Proj, projected_polygon};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// Where the dialog's geometry is: a base point and, for values that can be dragged, the
 /// direction a growing value points.
@@ -47,7 +47,7 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
             .find_map(|ss| ss.sketch.wire_index(id).and_then(|i| ss.sketch.wires.get(i)))
         && !w.pts.is_empty()
     {
-        let mut bounds = solidcraft_engine::geom::Aabb3::EMPTY;
+        let mut bounds = tanit_engine::geom::Aabb3::EMPTY;
         for &p in &w.pts {
             bounds.add(p);
         }
@@ -58,7 +58,7 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
     if matches!(d.kind, Kind::OffsetPlane { .. }) {
         match first {
             Sel::Feature { id } => {
-                let pl = solidcraft_engine::doc::construct::sketch_centre_plane(&st, *id).ok()?;
+                let pl = tanit_engine::doc::construct::sketch_centre_plane(&st, *id).ok()?;
                 return Some((pl.origin, Some(pl.normal())));
             }
             Sel::Face { body, index, .. } => {
@@ -88,7 +88,7 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
                     })
                     .map(|p| p.region.clone())
                     .collect();
-                let regions = solidcraft_engine::sketch::merge_regions(&regions);
+                let regions = tanit_engine::sketch::merge_regions(&regions);
                 let points: Vec<_> = regions.iter().flat_map(|r| r.outer.polyline(1e-2)).collect();
                 points.iter().fold(cad_values::Vec2::default(), |sum, p| sum + *p) * (1.0 / points.len().max(1) as f64)
             } else {
@@ -131,7 +131,7 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
             let pl = crate::dialogs::plane_of_pick(&app.session, name, *feature)
                 .filter(|_| feature.is_some())
                 .or_else(|| cad_values::Plane::named(name))
-                .or_else(|| solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, pl)| pl))
+                .or_else(|| tanit_engine::view::construction_planes(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, pl)| pl))
                 .or_else(|| {
                     // A component origin remains a valid Offset Plane input when its folder is hidden.
                     if matches!(d.kind, Kind::OffsetPlane { .. }) && app.session.doc.find_feature(name).is_none() {
@@ -165,7 +165,7 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
         }
         // A hole on a curved face drills against the face's normal where it was picked.
         Kind::Hole { .. } if matches!(first, Sel::Face { .. }) => {
-            (at, normal.or_else(|| solidcraft_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d)))
+            (at, normal.or_else(|| tanit_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d)))
         }
         // Holes at sketch points go into the part the sketch touches (or away, flipped): the
         // arrow shows which way.
@@ -183,11 +183,11 @@ pub fn anchor(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Option<Vec3>)> {
                 }
             }
             let flip = d.extra.get("flip").and_then(serde_json::Value::as_bool).unwrap_or(false);
-            let dir = by_sketch.first().and_then(|(sk, ids)| solidcraft_engine::doc::sketch_hole_direction(&st, *sk, ids, flip));
+            let dir = by_sketch.first().and_then(|(sk, ids)| tanit_engine::doc::sketch_hole_direction(&st, *sk, ids, flip));
             (at, normal.or(dir.map(|d| -d)))
         }
         // A curved face offsets along its outward normal where it was picked.
-        Kind::OffsetFaces { .. } => (at, normal.or_else(|| solidcraft_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d))),
+        Kind::OffsetFaces { .. } => (at, normal.or_else(|| tanit_engine::doc::hole_direction_at(&st, at, &[]).map(|d| -d))),
         // A section's distance runs against the plane's normal, into the part from a face.
         Kind::Section { .. } => (at, crate::dialogs::section_cut(&app.session, d).ok().map(|(cut, _)| -cut.normal())),
         Kind::OffsetPlane { .. } => (at, normal),
@@ -282,14 +282,14 @@ pub(crate) fn profile_plane(app: &SolveApp, sketch: u64) -> Option<cad_values::P
     let plane = state.sketch(sketch)?.plane;
     let frame = crate::dialogs::feature_frame(&app.session, component);
     cad_values::Plane::new(
-        solidcraft_engine::doc::apply_point(&frame, plane.origin),
-        solidcraft_engine::doc::apply_vector(&frame, plane.x),
-        solidcraft_engine::doc::apply_vector(&frame, plane.y),
+        tanit_engine::doc::apply_point(&frame, plane.origin),
+        tanit_engine::doc::apply_vector(&frame, plane.x),
+        tanit_engine::doc::apply_vector(&frame, plane.y),
     )
 }
 
 /// Where an extrude From a flat face at a slant starts above `centre`, on the face, when the
-/// build starts it there ([`solidcraft_engine::doc::from_slope_height`], which decides by the
+/// build starts it there ([`tanit_engine::doc::from_slope_height`], which decides by the
 /// same rule as the build: To Object on a flat end, Through All (`all`), a nonzero taper (either
 /// of `tapers`), Two Sides (`two_sided`)), and not for an edited extrude kept on its old start
 /// at the face's level (`from_level`). `None` otherwise, so the arrow starts at [`reference_height`] as before.
@@ -313,7 +313,7 @@ fn from_slope_height(
     // An edit that takes To Object off clears `from_level`, as `timeline.edit` does.
     let has_to = d.inputs.iter().any(|input| input.label == "To Object" && !input.items.is_empty());
     let kept_level = d.editing.and_then(|(id, _)| app.session.doc.feature(id)).is_some_and(
-        |f| matches!(&f.kind, solidcraft_engine::doc::FeatureKind::Extrude { extent, .. } if extent.from_level && (has_to || extent.to.is_none())),
+        |f| matches!(&f.kind, tanit_engine::doc::FeatureKind::Extrude { extent, .. } if extent.from_level && (has_to || extent.to.is_none())),
     );
     if kept_level {
         return None;
@@ -321,8 +321,8 @@ fn from_slope_height(
     // A From plane starts the arrow where it meets the line through the profiles' middle
     // ([`reference_height`]).
     let Some(ObjectPlace::Point(p)) = crate::dialogs::object_place(&app.session, &d.inputs, "From Object") else { return None };
-    let ends = solidcraft_engine::doc::ExtrudeEnds { to: None, through_all: all, tapered, two_sided };
-    solidcraft_engine::doc::from_slope_height(&crate::open_meshing::session_world(&app.session), plane, centre, p, to_point, ends)
+    let ends = tanit_engine::doc::ExtrudeEnds { to: None, through_all: all, tapered, two_sided };
+    tanit_engine::doc::from_slope_height(&crate::open_meshing::session_world(&app.session), plane, centre, p, to_point, ends)
 }
 
 /// The height above `plane` along its normal through `centre` of the To or From Object pick at
@@ -334,7 +334,7 @@ pub(crate) fn reference_height(app: &SolveApp, d: &Dialog, end: ObjectEnd, plane
     };
     match crate::dialogs::object_place(&app.session, &d.inputs, label)? {
         crate::dialogs::ObjectPlace::Point(p) => Some(end.height(&crate::open_meshing::session_world(&app.session), plane, centre, p)),
-        crate::dialogs::ObjectPlace::Plane(to) => solidcraft_engine::doc::kernel::level_on_plane(plane, centre, &to).ok(),
+        crate::dialogs::ObjectPlace::Plane(to) => tanit_engine::doc::kernel::level_on_plane(plane, centre, &to).ok(),
     }
 }
 
@@ -427,7 +427,7 @@ pub(crate) fn blend_grow_dir(m: &Mesh, index: usize, p: Vec3) -> Option<Vec3> {
     Some(if edge_concave(&sides, p).unwrap_or(false) { n } else { -n })
 }
 
-type FaceMiddle = (std::sync::Weak<solidcraft_engine::doc::ModelState>, String, usize, Option<Vec3>);
+type FaceMiddle = (std::sync::Weak<tanit_engine::doc::ModelState>, String, usize, Option<Vec3>);
 
 thread_local! {
     /// The last face [`face_middle`] found the middle of, until the model changes. The model is
@@ -437,7 +437,7 @@ thread_local! {
 
 /// The middle (area centroid) of face `index` of `body` as `st` has it: where an Offset Plane
 /// from that face has its origin. Kept for the frames that draw the same pick again.
-fn face_middle(st: &std::sync::Arc<solidcraft_engine::doc::ModelState>, body: &str, index: usize) -> Option<Vec3> {
+fn face_middle(st: &std::sync::Arc<tanit_engine::doc::ModelState>, body: &str, index: usize) -> Option<Vec3> {
     let known = FACE_MIDDLE.with(|c| {
         c.borrow()
             .as_ref()
@@ -447,7 +447,7 @@ fn face_middle(st: &std::sync::Arc<solidcraft_engine::doc::ModelState>, body: &s
     if let Some(middle) = known {
         return middle;
     }
-    let middle = st.body(body).and_then(|b| solidcraft_engine::doc::face_anchor::face_centroid(b, &[index]));
+    let middle = st.body(body).and_then(|b| tanit_engine::doc::face_anchor::face_centroid(b, &[index]));
     FACE_MIDDLE.with(|c| *c.borrow_mut() = Some((std::sync::Arc::downgrade(st), body.to_string(), index, middle)));
     middle
 }
@@ -614,7 +614,7 @@ fn quick_measure_paths(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Pa
 /// Paint cell scale readout badge overlay in the viewport.
 pub fn paint_grid_viewport_overlay(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     let st = app.preferences.grid_style.as_str();
-    let dark = solidcraft_theme::is_dark();
+    let dark = tanit_theme::is_dark();
     let rect = painter.clip_rect();
     let w = rect.width() as f64;
     let h = rect.height() as f64;
@@ -926,7 +926,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj
         if let (crate::gizmo::Change::Rotate { axis, .. }, false, Kind::Section { rx, ry, .. }, Some(p)) =
             (g.change, g.done, &d.kind, ui.input(|i| i.pointer.hover_pos()))
         {
-            let tk = solidcraft_theme::Tokens::get();
+            let tk = tanit_theme::Tokens::get();
             let text = if axis == 0 { rx } else { ry }.replace(" deg", "°");
             let galley = painter.layout_no_wrap(text, egui::FontId::monospace(tk.font_small), tk.text);
             let rect = egui::Rect::from_min_size(p + vec2(18.0, -18.0 - galley.size().y), galley.size()).expand(4.0);
@@ -1125,16 +1125,16 @@ pub(crate) fn along(proj: &Proj, pos: Pos2, base: Vec3, dir: Vec3) -> Option<f64
 }
 
 /// Snapped drag write: Length decimals, but enough places for `step` (#9035).
-pub(crate) fn format_len_drag(doc: &solidcraft_engine::doc::Document, v: f64, step: f64, decimals: u8) -> String {
+pub(crate) fn format_len_drag(doc: &tanit_engine::doc::Document, v: f64, step: f64, decimals: u8) -> String {
     crate::length_input::model_drag(doc, v, step, decimals)
 }
 
-pub(crate) fn format_len(doc: &solidcraft_engine::doc::Document, v: f64) -> String {
+pub(crate) fn format_len(doc: &tanit_engine::doc::Document, v: f64) -> String {
     crate::length_input::model(doc, v)
 }
 
 /// Where a sketch point picked as "<sketch id>:<point id>" (or a bare id of the active sketch) is.
-pub(crate) fn sketch_point_at(app: &SolveApp, st: &solidcraft_engine::doc::ModelState, id: &str) -> Option<Vec3> {
+pub(crate) fn sketch_point_at(app: &SolveApp, st: &tanit_engine::doc::ModelState, id: &str) -> Option<Vec3> {
     let (sketch, point) = match id.split_once(':') {
         Some((sketch, point)) => (sketch.parse().ok()?, point),
         None => (app.session.active_sketch?, id),
@@ -1176,7 +1176,7 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
                 .and_then(serde_json::Value::as_array)
                 .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
                 .unwrap_or_default();
-            let reach = solidcraft_engine::doc::through_all_distance(&state, &plane, 0.0, &targets).ok()?;
+            let reach = tanit_engine::doc::through_all_distance(&state, &plane, 0.0, &targets).ok()?;
             // On the side the extrude goes: the kept Distance's sign picks it, as in the model,
             // unless the extrude edited is an older design's, whose side is Direction's alone.
             let kept = match &d.kind {
@@ -1184,10 +1184,10 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
                 _ => None,
             };
             let kept = match d.editing.and_then(|(id, _)| app.session.doc.feature(id)).map(|f| &f.kind) {
-                Some(solidcraft_engine::doc::FeatureKind::Extrude { extent, .. }) => solidcraft_engine::doc::through_all_kept_distance(extent, kept),
+                Some(tanit_engine::doc::FeatureKind::Extrude { extent, .. }) => tanit_engine::doc::through_all_kept_distance(extent, kept),
                 _ => kept,
             };
-            Some(solidcraft_engine::doc::through_all_side(reach, kept))
+            Some(tanit_engine::doc::through_all_side(reach, kept))
         })
     } else {
         None
@@ -1224,8 +1224,8 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
         d.extra
             .get("convention")
             .cloned()
-            .and_then(|v| serde_json::from_value::<solidcraft_engine::doc::ExtrudeConvention>(v).ok())
-            .unwrap_or(solidcraft_engine::doc::ExtrudeConvention::TotalDistance)
+            .and_then(|v| serde_json::from_value::<tanit_engine::doc::ExtrudeConvention>(v).ok())
+            .unwrap_or(tanit_engine::doc::ExtrudeConvention::TotalDistance)
             .symmetric_half_distance(1.0)
     } else {
         1.0
@@ -1283,8 +1283,7 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
     // Distance 2 stays on the side Direction gives it, whatever the sign of Distance 1. With
     // All the first side is the through-all reach, and the model sends the second side the
     // other way from it. (To Object's side is already in `sign`, and All is off with it.)
-    let second_dir =
-        dir.map(|n| n * solidcraft_engine::doc::second_side(all_span.map_or(sign, |reach| sign * reach), sign < 0.0, all_span.is_some()));
+    let second_dir = dir.map(|n| n * tanit_engine::doc::second_side(all_span.map_or(sign, |reach| sign * reach), sign < 0.0, all_span.is_some()));
     if let (Kind::Extrude { direction: crate::dialogs::TWO_SIDES | crate::dialogs::TWO_SIDES_REVERSED, distance2, .. }, Some(n2)) =
         (&mut d.kind, second_dir)
         && second_is_distance
@@ -1465,7 +1464,7 @@ fn draw(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, proj: &Proj,
     if planes_shown && let Some((centre, n)) = crate::dialogs::section_shown(app, d) {
         let walls = match slice {
             Some(t) => {
-                let half = t.max(solidcraft_engine::SLICE_MIN_MM) / 2.0;
+                let half = t.max(tanit_engine::SLICE_MIN_MM) / 2.0;
                 vec![half, -half]
             }
             None => vec![0.0],
@@ -2180,8 +2179,7 @@ fn value_box_full(
                 if main {
                     box_grip(ui, area);
                 }
-                let caption =
-                    egui::RichText::new(solidcraft_ui_text::tr_label(label)).color(t.text_dim).size(solidcraft_theme::Tokens::get().font_caption);
+                let caption = egui::RichText::new(tanit_ui_text::tr_label(label)).color(t.text_dim).size(tanit_theme::Tokens::get().font_caption);
                 if main {
                     // Its label drags the box rather than selecting its text.
                     ui.add(egui::Label::new(caption).selectable(false));
@@ -2198,7 +2196,7 @@ fn value_box_full(
                     st.store(ui.ctx(), id);
                 }
                 if let Some(note) = note {
-                    ui.label(egui::RichText::new(note).color(t.text_dim).size(solidcraft_theme::Tokens::get().font_caption));
+                    ui.label(egui::RichText::new(note).color(t.text_dim).size(tanit_theme::Tokens::get().font_caption));
                 }
                 field = Some(r.rect);
             });
@@ -2372,7 +2370,7 @@ pub(crate) fn box_size(ui: &egui::Ui, area: egui::Id, label: &str, note: Option<
     let t = Tokens::get();
     let font = egui::FontId::proportional(t.font_caption);
     let width = |text: String| ui.painter().layout_no_wrap(text, font.clone(), t.text_dim).size().x;
-    let mut w = width(solidcraft_ui_text::tr_label(label).to_string()) + t.space_24 * 3.0;
+    let mut w = width(tanit_ui_text::tr_label(label).to_string()) + t.space_24 * 3.0;
     let mut parts = 1;
     if let Some(note) = note {
         w += width(note.to_string());
@@ -2396,7 +2394,7 @@ fn base_dot_area(bs: Pos2) -> egui::Rect {
 /// An extrude's base dot offsets it along `n2` (#25590): One Side becomes Two Sides with the
 /// drag as Distance 2, and back on the sketch it is One Side again. The dot itself stays put.
 fn drag_base_dot(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     ui: &mut egui::Ui,
     proj: &Proj,
     kind: &mut Kind,
@@ -2523,7 +2521,7 @@ pub(crate) fn to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 /// above a placement marker drawn at the base instead of through it.
 #[allow(clippy::too_many_arguments)]
 fn drag_arrow(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -2569,7 +2567,7 @@ fn behind_ink(ink: Color32) -> Color32 {
 
 /// A rectangular pattern direction's (`index` 0 or 1) alignment and Flip, from the dialog's
 /// extra parameters.
-fn pattern_layout(extra: &serde_json::Map<String, serde_json::Value>, index: usize) -> (solidcraft_engine::sketch::PatternAlignment, bool) {
+fn pattern_layout(extra: &serde_json::Map<String, serde_json::Value>, index: usize) -> (tanit_engine::sketch::PatternAlignment, bool) {
     let (alignment, reversed) = if index == 0 { ("alignment", "reversed") } else { ("alignment2", "reversed2") };
     let alignment = extra.get(alignment).cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
     (alignment, extra.get(reversed).and_then(serde_json::Value::as_bool).unwrap_or(false))
@@ -2586,9 +2584,9 @@ fn pattern_heading(extra: &serde_json::Map<String, serde_json::Value>, index: us
 /// first copy goes) and behind it, as fractions (#8523): all ahead, unless the direction is
 /// centred. Centred with Quantity and Extent, each side has its own share: Quantity 4 puts two
 /// steps ahead and one behind. Centred with Spacing and Extent, half is on each side.
-fn extent_sides(doc: &solidcraft_engine::doc::Document, extra: &serde_json::Map<String, serde_json::Value>, index: usize, count: &str) -> (f64, f64) {
+fn extent_sides(doc: &tanit_engine::doc::Document, extra: &serde_json::Map<String, serde_json::Value>, index: usize, count: &str) -> (f64, f64) {
     let (alignment, reversed) = pattern_layout(extra, index);
-    if alignment != solidcraft_engine::sketch::PatternAlignment::Center {
+    if alignment != tanit_engine::sketch::PatternAlignment::Center {
         return (1.0, 0.0);
     }
     if crate::dialogs::pattern_distance(extra, index) != PatternDistance::CountExtent {
@@ -2608,13 +2606,13 @@ fn extent_sides(doc: &solidcraft_engine::doc::Document, extra: &serde_json::Map<
 /// of the original (the way its first copy goes) and behind it, in mm, worked out as the pattern
 /// places its copies. None while the quantity or the list doesn't evaluate.
 fn list_reach(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     extra: &serde_json::Map<String, serde_json::Value>,
     index: usize,
     count: &str,
     list: &str,
 ) -> Option<(f64, f64)> {
-    use solidcraft_engine::doc::{Expr, PatternRowValues};
+    use tanit_engine::doc::{Expr, PatternRowValues};
     let (alignment, reversed) = pattern_layout(extra, index);
     let gaps: Vec<Expr> = crate::dialogs::spacing_list_values(doc, list).into_iter().map(Expr::from).collect();
     let given = PatternRowValues {
@@ -2625,7 +2623,7 @@ fn list_reach(
         spacing_list: &gaps,
         copy_at_end: false,
     };
-    let row = solidcraft_engine::doc::pattern_row(&doc.evaluation_values(), given, alignment).ok()?;
+    let row = tanit_engine::doc::pattern_row(&doc.evaluation_values(), given, alignment).ok()?;
     let heading = pattern_heading(extra, index);
     let along = row.offsets(alignment, reversed).into_iter().map(|o| o * heading);
     Some((along.clone().fold(0.0_f64, f64::max), -along.fold(0.0_f64, f64::min)))
@@ -2636,7 +2634,7 @@ fn list_reach(
 /// the other way. Returns the tip of the arrow that can be dragged.
 #[allow(clippy::too_many_arguments)]
 fn extent_arrow(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -2688,7 +2686,7 @@ fn extent_arrow(
 /// its head on the value's point when `head_on_value` (see [`arrow_ends`]).
 #[allow(clippy::too_many_arguments)]
 fn drag_arrow_looked(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -2757,7 +2755,7 @@ fn one_size_blend(d: &Dialog) -> bool {
 /// that fits, once a preview of the same picks and options was refused with it (#18722). A typed
 /// size is not limited: the window then names the size that fits and offers it.
 fn blend_drag_cap(app: &SolveApp, d: &Dialog) -> Option<f64> {
-    one_size_blend(d).then(|| app.preview.largest_fit()).flatten().and_then(solidcraft_engine::kernel::BlendFit::length_mm)
+    one_size_blend(d).then(|| app.preview.largest_fit()).flatten().and_then(tanit_engine::kernel::BlendFit::length_mm)
 }
 
 /// While the arrow `arrow` is dragged, notes the value it writes (under `left`). Afterwards, a
@@ -2766,7 +2764,7 @@ fn blend_drag_cap(app: &SolveApp, d: &Dialog) -> Option<f64> {
 /// A value typed since differs from the noted one and is not limited.
 fn settle_dragged_blend(
     ctx: &egui::Context,
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     left: egui::Id,
     arrow: egui::Id,
     cap: Option<f64>,
@@ -2791,7 +2789,7 @@ fn settle_dragged_blend(
 /// the stop it took this frame and whether the arrow was double-clicked.
 #[allow(clippy::too_many_arguments)]
 fn drag_arrow_to(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     proj: &Proj,
@@ -2936,7 +2934,7 @@ fn radius_spline_handles(
     handles: &mut Vec<egui::Rect>,
 ) -> bool {
     use serde_json::{Value, json};
-    use solidcraft_engine::doc::kernel::RadiusSpline;
+    use tanit_engine::doc::kernel::RadiusSpline;
     enum Edit {
         /// Control index, radius mm, free (Alt) drag, snap step used when not free.
         Set(usize, f64, bool, f64),
@@ -2973,7 +2971,7 @@ fn radius_spline_handles(
         let Some(radii) = std::iter::once(radius.as_str()).chain(exprs.iter().map(String::as_str)).map(eval).collect::<Option<Vec<f64>>>() else {
             return false;
         };
-        let spline = solidcraft_engine::doc::FilletStyle::spline(&knots, radii);
+        let spline = tanit_engine::doc::FilletStyle::spline(&knots, radii);
         let swap = d.extra.get("swap_ends").and_then(Value::as_bool).unwrap_or(false);
         let start = if swap { b0 } else { a0 };
         // Each edge runs from its end nearest the start, as the fillet builds it.
@@ -3299,7 +3297,7 @@ fn measure_line(
     let mid = sa + (sb - sa) * 0.5;
     let galley = painter.layout_no_wrap(
         crate::prefs::show_measure(app, d, 1, dual),
-        egui::FontId::proportional(solidcraft_theme::Tokens::get().font_label),
+        egui::FontId::proportional(tanit_theme::Tokens::get().font_label),
         t.text,
     );
     let own = egui::Rect::from_min_size(mid + vec2(10.0, -14.0), galley.size() + vec2(10.0, 6.0));
@@ -3473,7 +3471,7 @@ fn measure_components(
             (total.center(), vec2(20.0, 20.0))
         };
         let text = format!("{}: {}", axis.to_uppercase(), crate::prefs::show_measure(app, distance, 1, dual));
-        let galley = painter.layout_no_wrap(text, egui::FontId::proportional(solidcraft_theme::Tokens::get().font_label), t.text);
+        let galley = painter.layout_no_wrap(text, egui::FontId::proportional(tanit_theme::Tokens::get().font_label), t.text);
         let size = galley.size() + vec2(10.0, 6.0);
         let bounds = proj.rect.shrink(4.0);
         let clamp = |rect: egui::Rect| {
@@ -3626,7 +3624,7 @@ pub(crate) fn revolve_axis(app: &SolveApp, d: &Dialog) -> Option<(Vec3, Vec3)> {
                 "Y" => Vec3::Y,
                 _ => Vec3::Z,
             };
-            return Some((solidcraft_engine::doc::apply_point(&frame, Vec3::ZERO), solidcraft_engine::doc::apply_vector(&frame, dir)));
+            return Some((tanit_engine::doc::apply_point(&frame, Vec3::ZERO), tanit_engine::doc::apply_vector(&frame, dir)));
         }
         if let Sel::Axis { name, .. } = selected
             && matches!(name.as_str(), "x" | "y")
@@ -3659,7 +3657,7 @@ fn draw_revolve(
     focus: bool,
 ) {
     let to_mode = d.inputs.iter().any(|input| input.label == "To Object");
-    let extent = revolve_display_extent(app, d, axis).unwrap_or(solidcraft_engine::doc::RevolveExtent {
+    let extent = revolve_display_extent(app, d, axis).unwrap_or(tanit_engine::doc::RevolveExtent {
         start: 0.0,
         sweep: f64::NAN,
         rotation_axis: axis.1,
@@ -3677,8 +3675,8 @@ fn draw_revolve(
             let e1 = (base - centre) / radius;
             let e2 = extent.rotation_axis.cross(e1);
             let handed = match revolve_convention(d) {
-                solidcraft_engine::doc::RevolveConvention::LegacyAxisStart => -direction.dot(extent.rotation_axis),
-                solidcraft_engine::doc::RevolveConvention::SketchNormal => 1.0,
+                tanit_engine::doc::RevolveConvention::LegacyAxisStart => -direction.dot(extent.rotation_axis),
+                tanit_engine::doc::RevolveConvention::SketchNormal => 1.0,
             };
             let at = |angle: f64| centre + (e1 * angle.cos() + e2 * angle.sin()) * radius;
             let points: Vec<_> = (0..=48).filter_map(|i| proj.to_screen(at(extent.display_start + extent.sweep * i as f64 / 48.0))).collect();
@@ -3784,14 +3782,13 @@ fn draw_revolve(
                 } else {
                     "Choose target".into()
                 };
-                ui.label(text)
-                    .backing_on_hover_text(solidcraft_ui_text::tr_label("Determined by To Object. Choose Angle to edit the angular extent."));
+                ui.label(text).backing_on_hover_text(tanit_ui_text::tr_label("Determined by To Object. Choose Angle to edit the angular extent."));
             });
         });
     } else if let Kind::Revolve { angle, .. } = &mut d.kind {
         let dragging = *angle != angle_before;
         let place = BoxPlace { handle_obstacles: &handles, ..box_place(app, proj) };
-        value_box(ui, solidcraft_ui_text::tr_label("Angle"), angle, box_at, focus || dragging, place);
+        value_box(ui, tanit_ui_text::tr_label("Angle"), angle, box_at, focus || dragging, place);
     }
 }
 
@@ -3875,15 +3872,15 @@ fn angle_plane_turn(app: &SolveApp, d: &Dialog) -> Option<AngleTurn> {
 /// about, read as the saved plane reads them (`PlaneRef::from_one_line`): at 0 degrees the plane
 /// goes through the line square to the line's sketch, and it turns about the line, pointing as
 /// a model edge does.
-fn one_line_turn(app: &SolveApp, d: &Dialog) -> Option<(solidcraft_kernel::api::Plane, (Vec3, Vec3))> {
-    use solidcraft_engine::doc::construct::{GeoRef, model_axis_in, sketch_line_plane};
+fn one_line_turn(app: &SolveApp, d: &Dialog) -> Option<(tanit_kernel::api::Plane, (Vec3, Vec3))> {
+    use tanit_engine::doc::construct::{GeoRef, model_axis_in, sketch_line_plane};
     let pick = d.inputs.get(1)?.items.first()?;
     let Sel::SketchCurve { id, sketch } = pick else { return None };
     let sketch = sketch.or_else(|| crate::dialogs::picks_sketch(app, std::slice::from_ref(pick), None))?;
     let st = crate::open_meshing::session_world(&app.session);
     let line = GeoRef::SketchCurve { sketch, curve: id.clone() };
     let axis = model_axis_in(Some(&app.session.doc), &st, &line, 0).ok()?;
-    let square = solidcraft_engine::doc::PlaneRef::Perpendicular { plane: Box::new(sketch_line_plane(&st, &line).ok()?), line: Box::new(line) };
+    let square = tanit_engine::doc::PlaneRef::Perpendicular { plane: Box::new(sketch_line_plane(&st, &line).ok()?), line: Box::new(line) };
     let base = app.session.doc.resolve_plane_in(&Default::default(), &square, 0, 0, Some(&st)).ok()?;
     Some((base, axis))
 }
@@ -3896,7 +3893,7 @@ fn angle_pivot_point(app: &SolveApp, d: &Dialog) -> Option<Vec3> {
             let st = crate::open_meshing::session_world(&app.session);
             sketch_point_at(app, &st, id)
         }
-        Sel::ConstructionPoint { name, feature } => solidcraft_engine::view::construction_points(&app.session)
+        Sel::ConstructionPoint { name, feature } => tanit_engine::view::construction_points(&app.session)
             .into_iter()
             .find(|(f, n, _)| feature.map_or(n == name, |id| *f == id))
             .map(|(_, _, p)| p),
@@ -3961,11 +3958,11 @@ const PATH_PLANE_STEPS: u32 = 64;
 /// memory and match by chance. A path that gave no samples is kept too.
 #[derive(Clone)]
 struct PathPlaneSamples {
-    path: solidcraft_engine::doc::construct::GeoRef,
+    path: tanit_engine::doc::construct::GeoRef,
     chain: bool,
     /// The component of the plane edited, whose frame a saved edge's point is in.
     component: u64,
-    world: std::sync::Weak<solidcraft_engine::doc::ModelState>,
+    world: std::sync::Weak<tanit_engine::doc::ModelState>,
     samples: Option<std::sync::Arc<Vec<(f64, Vec3)>>>,
 }
 
@@ -3974,7 +3971,7 @@ struct PathPlaneSamples {
 /// the path (Tangent chain included). The path is resolved once per path, chain and model, and
 /// the answer kept in the context's memory.
 fn path_plane_samples(app: &SolveApp, ctx: &egui::Context, d: &Dialog) -> Option<std::sync::Arc<Vec<(f64, Vec3)>>> {
-    use solidcraft_engine::doc::construct::GeoRef;
+    use tanit_engine::doc::construct::GeoRef;
     let Kind::PathPlane { sketch, chain, .. } = &d.kind else { return None };
     // A reopened plane keeps its saved edge, name included, until another is picked.
     let saved = d
@@ -4005,10 +4002,10 @@ fn path_plane_samples(app: &SolveApp, ctx: &egui::Context, d: &Dialog) -> Option
         && component != 0
         && let GeoRef::Edge { at, .. } = &mut found
     {
-        *at = solidcraft_engine::doc::apply_point(&crate::dialogs::feature_frame(&app.session, component), *at);
+        *at = tanit_engine::doc::apply_point(&crate::dialogs::feature_frame(&app.session, component), *at);
     }
     let positions: Vec<f64> = (0..=PATH_PLANE_STEPS).map(|k| f64::from(k) / f64::from(PATH_PLANE_STEPS)).collect();
-    let samples = solidcraft_engine::doc::construct::along_path_points(&app.session.doc, &world, &found, *chain, &positions)
+    let samples = tanit_engine::doc::construct::along_path_points(&app.session.doc, &world, &found, *chain, &positions)
         .ok()
         .filter(|s| s.len() > 1)
         .map(std::sync::Arc::new);
@@ -4123,14 +4120,14 @@ fn draw_path_plane(app: &SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, p
     d.path_plane_box = box_at;
 }
 
-fn revolve_convention(d: &Dialog) -> solidcraft_engine::doc::RevolveConvention {
+fn revolve_convention(d: &Dialog) -> tanit_engine::doc::RevolveConvention {
     d.extra
         .get("convention")
         .and_then(|value| serde_json::from_value(value.clone()).ok())
-        .unwrap_or(solidcraft_engine::doc::RevolveConvention::SketchNormal)
+        .unwrap_or(tanit_engine::doc::RevolveConvention::SketchNormal)
 }
 
-fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Option<solidcraft_engine::doc::RevolveExtent> {
+fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Option<tanit_engine::doc::RevolveExtent> {
     let Sel::Profile { sketch, .. } = d.inputs.first()?.items.first()? else { return None };
     let state = crate::open_meshing::session_world(&app.session);
     let ss = state.sketch(*sketch)?;
@@ -4144,7 +4141,7 @@ fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Opt
             _ => None,
         })
         .collect();
-    let regions = solidcraft_engine::sketch::merge_regions(&regions);
+    let regions = tanit_engine::sketch::merge_regions(&regions);
     let plane = profile_plane(app, *sketch)?;
     let to_mode = d.inputs.iter().any(|input| input.label == "To Object");
     let to = if to_mode {
@@ -4168,7 +4165,7 @@ fn revolve_display_extent(app: &SolveApp, d: &Dialog, axis: (Vec3, Vec3)) -> Opt
     };
     // The solid refuses 0° and a sweep past a full turn, and the dialog says so. The handle
     // still uses that boundary, so the grab point stays and the angle can be dragged back.
-    solidcraft_engine::doc::revolve_extent_for_handle(
+    tanit_engine::doc::revolve_extent_for_handle(
         &state,
         &plane,
         &regions,
@@ -4328,7 +4325,7 @@ const NORMAL_ARROW_FACES: usize = 64;
 /// Where to draw on each face of a body: the point of the face nearest the face's centroid, by the
 /// kernel's exact closest-point solve, so it lies on the face even where the face is curved or
 /// its centroid falls outside it.
-fn face_spots(body: &solidcraft_engine::kernel::Body) -> Vec<(usize, Vec3)> {
+fn face_spots(body: &tanit_engine::kernel::Body) -> Vec<(usize, Vec3)> {
     let Ok(faces) = body.faces(body.size() * 1e-3) else { return Vec::new() };
     faces
         .iter()
@@ -4476,7 +4473,7 @@ mod tests {
         let mut worst = f32::NEG_INFINITY;
         for n in [Vec3::X, Vec3::Y, Vec3::Z] {
             for dir in crate::viewport::orbit_directions() {
-                let cam = solidcraft_viewport::Camera::default().looking_from(dir);
+                let cam = tanit_viewport::Camera::default().looking_from(dir);
                 let proj = Proj { cam, vp: cam.view_proj(4.0 / 3.0, 100.0), rect, bounds: None };
                 let h = cam.half_height() * 0.25;
                 let (Some(q), Some(c), Some(side)) =
@@ -4499,18 +4496,18 @@ mod tests {
         assert_eq!(snap_step(40.0), 1.0);
         assert_eq!(snap_step(100.0), 2.0);
         assert_eq!(snap_step(4.0), 0.1);
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), 12.0), "12 mm");
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), -2.5), "-2.5 mm");
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), -0.0001), "-0.0001 mm");
+        assert_eq!(format_len(&tanit_engine::doc::Document::default(), 12.0), "12 mm");
+        assert_eq!(format_len(&tanit_engine::doc::Document::default(), -2.5), "-2.5 mm");
+        assert_eq!(format_len(&tanit_engine::doc::Document::default(), -0.0001), "-0.0001 mm");
         // A free drag or a variable radius writes no binary noise into the field (#15195).
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), 2.8000000000000003), "2.8 mm");
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), 0.1 + 0.2), "0.3 mm");
-        assert_eq!(format_len(&solidcraft_engine::doc::Document::default(), 123456.78912), "123456.78912 mm");
+        assert_eq!(format_len(&tanit_engine::doc::Document::default(), 2.8000000000000003), "2.8 mm");
+        assert_eq!(format_len(&tanit_engine::doc::Document::default(), 0.1 + 0.2), "0.3 mm");
+        assert_eq!(format_len(&tanit_engine::doc::Document::default(), 123456.78912), "123456.78912 mm");
         // Snapped drag residue and Length decimals (#9035, #9036).
         let noisy = (1.2_f64 / 0.2).round() * 0.2;
         assert_ne!(format!("{noisy}"), "1.2");
-        assert_eq!(format_len_drag(&solidcraft_engine::doc::Document::default(), noisy, 0.2, 2), "1.20 mm");
-        assert_eq!(format_len_drag(&solidcraft_engine::doc::Document::default(), noisy, 0.2, 1), "1.2 mm");
+        assert_eq!(format_len_drag(&tanit_engine::doc::Document::default(), noisy, 0.2, 2), "1.20 mm");
+        assert_eq!(format_len_drag(&tanit_engine::doc::Document::default(), noisy, 0.2, 1), "1.2 mm");
     }
 
     /// #6608: a canvas value box never covers the command window: it moves out of it.
@@ -4898,7 +4895,7 @@ mod tests {
     /// focused one has the box: a second box would share the field's id and take each key again.
     #[test]
     fn a_value_box_types_once_with_a_second_view_open() {
-        use solidcraft_engine::doc::naming;
+        use tanit_engine::doc::naming;
         // The top face's middle, and the edge along the top's front.
         let (top, front) = (Vec3::new(20.0, 15.0, 20.0), Vec3::new(20.0, 0.0, 20.0));
         let cases = [("solid.offset_face", "-5"), ("solid.fillet", "3"), ("solid.extrude", "-5")];
@@ -4909,7 +4906,7 @@ mod tests {
             h.app.run("solid.box", serde_json::json!({"length": 40, "width": 30, "height": 20})).unwrap();
             h.app.run("tab.view.open", serde_json::json!({"kind": "model"})).unwrap();
             if tiled {
-                crate::documents::view_layout(&mut h.app, solidcraft_views::Preset::SideBySide);
+                crate::documents::view_layout(&mut h.app, tanit_views::Preset::SideBySide);
             }
             h.settle();
             let case = format!("{cmd}, {}", if tiled { "side by side" } else { "in sub-tabs" });
@@ -5096,7 +5093,7 @@ mod tests {
 mod taper_limit_tests {
     use super::{taper_limits, taper_radii};
     use cad_values::{Loop2, Region2, Vec2};
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::geom::prelude::*;
 
     /// #1602: a drag stops just short of the taper that closes the profile, either way.
     #[test]
@@ -5133,7 +5130,7 @@ mod pattern_arrow_tests {
     #[test]
     fn pattern_extent_arrows_show_each_sides_share() {
         use serde_json::json;
-        let doc = solidcraft_engine::doc::Document::new("Arrows");
+        let doc = tanit_engine::doc::Document::new("Arrows");
         let extra = |v: serde_json::Value| v.as_object().cloned().unwrap_or_default();
         let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-12 && (a.1 - b.1).abs() < 1e-12;
         let count_extent = extra(json!({"distance1": "count_extent"}));
@@ -5159,7 +5156,7 @@ mod pattern_arrow_tests {
     #[test]
     fn a_spacing_list_arrow_reaches_the_last_copy_each_way() {
         use serde_json::json;
-        let doc = solidcraft_engine::doc::Document::new("Arrows");
+        let doc = tanit_engine::doc::Document::new("Arrows");
         let extra = |v: serde_json::Value| v.as_object().cloned().unwrap_or_default();
         let list = "10 mm; 20 mm; 30 mm";
         assert_eq!(list_reach(&doc, &extra(json!({"distance1": "count_list"})), 0, "5", list), Some((70.0, 0.0)));

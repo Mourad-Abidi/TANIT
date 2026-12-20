@@ -7,8 +7,8 @@
 
 use std::sync::Arc;
 
-use solidcraft_geom::prelude::*;
-use solidcraft_render::{
+use tanit_geom::prelude::*;
+use tanit_render::{
     ProductMesh, ProductScene,
     job::textures::{BaseColorMode, MAX_TEXTURE_BINDINGS, RuntimeTextures, TextureBinding, TextureMap},
     screen_sheet::screen_sheet,
@@ -52,7 +52,7 @@ pub(crate) fn apply(
     let filtering = textures.as_ref().is_some_and(|t| t.filtering());
     let mut added = false;
     for picture in s.screen_pictures.iter() {
-        if bindings.len() >= MAX_TEXTURE_BINDINGS || scene.meshes.len() >= solidcraft_render::job::MAX_GPU_PATH_BODIES {
+        if bindings.len() >= MAX_TEXTURE_BINDINGS || scene.meshes.len() >= tanit_render::job::MAX_GPU_PATH_BODIES {
             break;
         }
         let Some((mesh, frame)) = screen_sheet(&picture.tiles, picture.plane) else { continue };

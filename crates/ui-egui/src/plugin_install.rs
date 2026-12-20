@@ -3,7 +3,7 @@
 //! this question is the menu's.
 
 use serde_json::{Value, json};
-use solidcraft_ui_text::{format, tr_by_id};
+use tanit_ui_text::{format, tr_by_id};
 
 use crate::{SolveApp, ui_kit};
 
@@ -25,7 +25,7 @@ pub(crate) struct Ask {
     pub(crate) path: String,
     /// `plugin.install`'s dry-run reply.
     pub(crate) plugin: Value,
-    pub(crate) grants: solidcraft_engine::plugin::Grants,
+    pub(crate) grants: tanit_engine::plugin::Grants,
     /// A downloaded update of an installed plugin (`plugin_updates`).
     pub(crate) update: bool,
     /// URL-only provenance from the dry-run reply, never the manifest's update source.
@@ -42,7 +42,7 @@ pub fn available() -> bool {
 /// Review guideline 2.5.2 bars downloading code that adds features; there plugins install from a
 /// `.zip` the user picks only. `plugin.install` refuses a `url` there too.
 pub fn from_addresses() -> bool {
-    solidcraft_engine::plugin::install::NETWORK_INSTALLS
+    tanit_engine::plugin::install::NETWORK_INSTALLS
 }
 
 /// Install plugin…: the file dialog for a `.zip`, then the question.
@@ -111,7 +111,7 @@ pub(crate) fn described(app: &mut SolveApp, path: String, plugin: Value) {
         .and_then(Value::as_str)
         .and_then(|_| plugin.get("id").and_then(Value::as_str))
         .and_then(|id| app.session.plugin_state.grants.get(id));
-    let grants = solidcraft_engine::plugin::Grants {
+    let grants = tanit_engine::plugin::Grants {
         package_hash: None,
         command_groups: list(permissions.and_then(|p| p.get("command_groups"))).into_iter().collect(),
         folders: permissions
@@ -120,7 +120,7 @@ pub(crate) fn described(app: &mut SolveApp, path: String, plugin: Value) {
             .into_iter()
             .flatten()
             .map(|folder| {
-                let mut grant = solidcraft_engine::plugin::FileGrant {
+                let mut grant = tanit_engine::plugin::FileGrant {
                     name: text(folder, "name"),
                     folder: Default::default(),
                     read: folder.get("read").and_then(Value::as_bool).unwrap_or(false),
@@ -172,13 +172,13 @@ fn browse_folder(app: &mut SolveApp, name: String) {
 /// Install approves it for this package. Within the ceiling there is nothing to approve.
 pub(crate) fn memory_request(plugin: &Value, ceiling: usize) -> Option<usize> {
     let asked = plugin.pointer("/limits/memory_mib").and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok())?;
-    (asked > ceiling && asked <= solidcraft_engine::plugin::MAX_MEMORY_MIB).then_some(asked)
+    (asked > ceiling && asked <= tanit_engine::plugin::MAX_MEMORY_MIB).then_some(asked)
 }
 
 /// The manifest's fuel request when it needs approval above Max plugin fuel.
 pub(crate) fn fuel_request(plugin: &Value, ceiling: u64) -> Option<u64> {
     let asked = plugin.pointer("/limits/fuel").and_then(Value::as_u64)?;
-    (asked > ceiling && asked <= solidcraft_engine::plugin::MAX_APPROVED_FUEL).then_some(asked)
+    (asked > ceiling && asked <= tanit_engine::plugin::MAX_APPROVED_FUEL).then_some(asked)
 }
 
 fn text(plugin: &Value, key: &str) -> String {
@@ -300,13 +300,13 @@ fn replacement_comparison(plugin: &Value) -> Option<String> {
 }
 
 /// Compare named requests with the stored approval, not the selected host paths.
-fn permission_changes(old: &solidcraft_engine::plugin::Grants, new: &solidcraft_engine::plugin::Grants) -> (Vec<String>, Vec<String>) {
+fn permission_changes(old: &tanit_engine::plugin::Grants, new: &tanit_engine::plugin::Grants) -> (Vec<String>, Vec<String>) {
     use std::collections::BTreeMap;
-    fn entries(grants: &solidcraft_engine::plugin::Grants) -> BTreeMap<(u8, String), String> {
+    fn entries(grants: &tanit_engine::plugin::Grants) -> BTreeMap<(u8, String), String> {
         let mut entries = BTreeMap::new();
         for group in &grants.command_groups {
             let label = match group.as_str() {
-                "app" | "doc" | "file" | "plugin" => solidcraft_ui_text::tr_by_id(&std::format!("prefs.plugin_group_{group}")).to_string(),
+                "app" | "doc" | "file" | "plugin" => tanit_ui_text::tr_by_id(&std::format!("prefs.plugin_group_{group}")).to_string(),
                 _ => group.clone(),
             };
             entries.insert((0, group.clone()), label);
@@ -315,10 +315,8 @@ fn permission_changes(old: &solidcraft_engine::plugin::Grants, new: &solidcraft_
             // Read and write are separate permissions, including write without read.
             for (enabled, kind, key) in [(folder.read, 1, "prefs.plugin_folder_read"), (folder.write, 2, "prefs.plugin_folder_write")] {
                 if enabled {
-                    entries.insert(
-                        (kind, folder.name.clone()),
-                        tr!("prefs.plugin_folder", name = &folder.name, access = solidcraft_ui_text::tr_by_id(key)),
-                    );
+                    entries
+                        .insert((kind, folder.name.clone()), tr!("prefs.plugin_folder", name = &folder.name, access = tanit_ui_text::tr_by_id(key)));
                 }
             }
         }
@@ -344,7 +342,7 @@ fn permission_changes(old: &solidcraft_engine::plugin::Grants, new: &solidcraft_
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     show_url(app, ctx);
     let Some(mut ask) = app.plugin_install.ask.take() else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let plugin = &ask.plugin;
     let (name, version, summary) = (text(plugin, "name"), text(plugin, "version"), text(plugin, "description"));
     let replaces = plugin.get("replaces").and_then(Value::as_str).map(str::to_string);
@@ -355,7 +353,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         .and_then(|id| app.session.plugin_state.grants.get(id))
         .map(|old| permission_changes(old, &ask.grants));
     let title = (if ask.update { tr!("plugin_update.title") } else { tr!("plugin_install.title") }).to_string();
-    let install = if ask.update { tr!("plugin_update.update") } else { solidcraft_ui_text::tr_by_id(install_action(plugin)) }.to_string();
+    let install = if ask.update { tr!("plugin_update.update") } else { tanit_ui_text::tr_by_id(install_action(plugin)) }.to_string();
     let cancel = tr!("plugin_install.cancel").to_string();
     let valid = crate::plugins::valid_grants(&ask.grants) && !crate::plugins::busy(app);
     let can_browse = !cfg!(target_arch = "wasm32") && app.services.pick_folder.is_some();
@@ -438,7 +436,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 if !ask.grants.folders.is_empty() {
                     ui_kit::text(ui, tr!("prefs.plugin_folder_note"), ui_kit::Text::Hint("plugin_folder"));
                 }
-                let entries: Vec<solidcraft_engine::plugin::Entry> =
+                let entries: Vec<tanit_engine::plugin::Entry> =
                     plugin.get("entry_points").cloned().and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
                 if !entries.is_empty() {
                     ui_kit::text(ui, tr!("prefs.plugin_entries"), ui_kit::Text::Report("plugin_entries", false));
@@ -447,7 +445,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                     ui_kit::text(ui, &entry.name, ui_kit::Text::Hint("plugin_entry"));
                     for slot in &entry.slots {
                         let (key, name) = match slot {
-                            solidcraft_engine::plugin::UiSlot::Menu { name, .. } => {
+                            tanit_engine::plugin::UiSlot::Menu { name, .. } => {
                                 let name = match crate::plugin_slots::menu_name(name) {
                                     Some("File") => tr!("ui.file"),
                                     Some("Help") => tr!("ui.help"),
@@ -455,7 +453,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                                 };
                                 ("prefs.plugin_slot_menu", name.to_string())
                             }
-                            solidcraft_engine::plugin::UiSlot::Ribbon { name, .. } => (
+                            tanit_engine::plugin::UiSlot::Ribbon { name, .. } => (
                                 "prefs.plugin_slot_ribbon",
                                 // A tab the app doesn't have: the entry goes in the Plugins group.
                                 crate::plugin_slots::ribbon_name(name)
@@ -698,7 +696,7 @@ mod tests {
         assert!(replacement_comparison(&same).unwrap().contains("Incoming: Gear Tools 2.0.0"));
 
         // The actual confirmation draws the replacement text above the permissions.
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.plugin_install.ask = Some(Ask { path: "unused.zip".into(), plugin: newer, grants: Default::default(), update: false, source: None });
         let ctx = crate::fonts::test_context();
         for frame in 0..3 {
@@ -718,7 +716,7 @@ mod tests {
 
     #[test]
     fn url_review_shows_custom_banner_and_repository_but_zip_does_not() {
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         let mut h = crate::scenario::Harness::new();
         // These are the URL-only fields returned by plugin.install's dry run.
         // A zip may name the same repository in its manifest's updates field.
@@ -789,8 +787,8 @@ mod tests {
         for id in ["gears", "other-plugin"] {
             h.app.preferences.plugin_grants.insert(
                 id.into(),
-                solidcraft_engine::plugin::Grants {
-                    folders: vec![solidcraft_engine::plugin::FileGrant { name: "exports".into(), folder: h.dir.clone(), read: true, write: true }],
+                tanit_engine::plugin::Grants {
+                    folders: vec![tanit_engine::plugin::FileGrant { name: "exports".into(), folder: h.dir.clone(), read: true, write: true }],
                     ..Default::default()
                 },
             );
@@ -1061,8 +1059,8 @@ mod tests {
 #[test]
 fn permission_comparison_checks_exact_access_and_ignores_paths() {
     crate::i18n::install();
-    let _language = solidcraft_ui_text::scope("en");
-    use solidcraft_engine::plugin::{FileGrant, Grants};
+    let _language = tanit_ui_text::scope("en");
+    use tanit_engine::plugin::{FileGrant, Grants};
     let old = Grants {
         command_groups: ["doc".to_string()].into_iter().collect(),
         folders: vec![FileGrant { name: "data".into(), folder: "/private/old".into(), read: true, write: false }],

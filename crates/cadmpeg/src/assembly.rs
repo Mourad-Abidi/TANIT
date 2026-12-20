@@ -15,7 +15,7 @@ use cadmpeg_ir::document::CadIr;
 use cadmpeg_ir::ids::OccurrenceId;
 use cadmpeg_ir::products::{Occurrence, ProductDefinition, Storage};
 use cadmpeg_ir::transform::Transform;
-use solidcraft_kernel::{IMPORT_MAX_BODIES, IMPORT_MAX_DEPTH, IMPORT_MAX_VISITS, RecordBody, StepNode};
+use tanit_kernel::{IMPORT_MAX_BODIES, IMPORT_MAX_DEPTH, IMPORT_MAX_VISITS, RecordBody, StepNode};
 
 use crate::validation::Origin;
 
@@ -238,7 +238,7 @@ impl Walk<'_, '_> {
                         }
                         let at = self.bodies.len();
                         node.bodies.push(at);
-                        let placement = solidcraft_doc::mat_mul(&world, &u.record.placement.unwrap_or(IDENTITY));
+                        let placement = tanit_doc::mat_mul(&world, &u.record.placement.unwrap_or(IDENTITY));
                         // The part's first placement keeps the record; each later one is a copy
                         // of it, so the design knows them as one part placed again, and holds none
                         // of its geometry (no record, faces or triangles), not even for a moment.

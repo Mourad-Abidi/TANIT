@@ -1,5 +1,5 @@
 //! Snap points (#5912): while a point input that takes them is active (Move's From and To,
-//! Measure), hovering an edge, a face or a sketch curve wakes the points it offers (`solidcraft_engine::snap`):
+//! Measure), hovering an edge, a face or a sketch curve wakes the points it offers (`tanit_engine::snap`):
 //! a hole's centre, an edge's middle and ends, a face's centre. Woken points are drawn as small
 //! glyphs and picked like vertices from further away, so a centre in empty space can be clicked.
 //! Sketch tools that place points take them too (#11229): a 2D tool's point lands on the
@@ -11,13 +11,13 @@
 
 use cad_values::Vec3;
 use egui::{Painter, Pos2, Stroke};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::snap::{SnapKind, SnapPoint};
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::snap::{SnapKind, SnapPoint};
 
 use crate::SolveApp;
 use crate::viewport::{Hit, Proj};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// How far from the pointer a woken point is picked (screen points): twice a vertex's reach.
 pub const REACH: f32 = 16.0;
@@ -65,9 +65,9 @@ pub(crate) fn pivot_face(app: &SolveApp) -> Option<&Sel> {
 }
 
 /// Validate a committed pick, including one sent directly to the dialog before its first frame.
-pub(crate) fn is_face_snap(s: &solidcraft_engine::Session, face: &Sel, pick: &Sel) -> bool {
+pub(crate) fn is_face_snap(s: &tanit_engine::Session, face: &Sel, pick: &Sel) -> bool {
     matches!((face, pick), (Sel::Face { body, .. }, Sel::Vertex { body: owner, point })
-        if body == owner && solidcraft_engine::snap::snap_points(s, face).iter().any(|p| p.at == *point))
+        if body == owner && tanit_engine::snap::snap_points(s, face).iter().any(|p| p.at == *point))
 }
 
 /// Whether the active dialog input takes snap points (Move, Align, Measure, joints).
@@ -151,7 +151,7 @@ pub fn update(app: &mut SolveApp, hits: &[Hit], keep: bool, near: Option<(&Proj,
             return;
         }
         app.viewport.woken = Woken {
-            points: solidcraft_engine::snap::snap_points(&app.session, face),
+            points: tanit_engine::snap::snap_points(&app.session, face),
             item: Some(face.clone()),
             revision: app.session.revision,
             ..Woken::default()
@@ -225,7 +225,7 @@ pub fn update(app: &mut SolveApp, hits: &[Hit], keep: bool, near: Option<(&Proj,
 /// The points an item offers, found where the design keeps it ([`in_model`]), and the holes'
 /// centres among them, each with a point on its rim (#11476).
 fn offered(app: &SolveApp, item: &Sel) -> (Vec<SnapPoint>, Vec<(Vec3, Vec3)>) {
-    let from = solidcraft_engine::snap::snap_points_from(&app.session, &in_model(app, item));
+    let from = tanit_engine::snap::snap_points_from(&app.session, &in_model(app, item));
     let rims = from.iter().filter(|(p, _)| p.kind == SnapKind::Centre).filter_map(|(p, source)| source.edge.map(|e| (p.at, e))).collect();
     (from.into_iter().map(|(p, _)| p).collect(), rims)
 }
@@ -336,10 +336,10 @@ fn in_reach(app: &SolveApp, proj: &Proj, pos: Pos2) -> bool {
 /// item is picked where the move so far draws the body (see [`shown`]), and its points are
 /// found on the design.
 fn in_model(app: &SolveApp, item: &Sel) -> Sel {
-    let Some((bodies, back)) = crate::dialogs_move::chained(app).and_then(|(b, m)| Some((b, solidcraft_engine::doc::mat_inverse(&m)?))) else {
+    let Some((bodies, back)) = crate::dialogs_move::chained(app).and_then(|(b, m)| Some((b, tanit_engine::doc::mat_inverse(&m)?))) else {
         return item.clone();
     };
-    let undo = |p: &Vec3| solidcraft_engine::doc::apply_point(&back, *p);
+    let undo = |p: &Vec3| tanit_engine::doc::apply_point(&back, *p);
     match item {
         Sel::Edge { body, index, point } if bodies.contains(body) => Sel::Edge { body: body.clone(), index: *index, point: undo(point) },
         Sel::Face { body, index, point } if bodies.contains(body) => Sel::Face { body: body.clone(), index: *index, point: undo(point) },
@@ -356,7 +356,7 @@ pub fn shown(app: &SolveApp) -> Vec<(Vec3, &SnapPoint)> {
     }
     let moved = crate::dialogs_move::chained(app);
     let at = |p: &SnapPoint| match &moved {
-        Some((bodies, m)) if bodies.contains(&p.body) => solidcraft_engine::doc::apply_point(m, p.at),
+        Some((bodies, m)) if bodies.contains(&p.body) => tanit_engine::doc::apply_point(m, p.at),
         _ => p.at,
     };
     // A point of a body or sketch hidden since it woke is not shown or picked.
@@ -378,7 +378,7 @@ fn shown_rims(app: &SolveApp) -> Vec<(Vec3, Vec3)> {
     };
     match crate::dialogs_move::chained(app) {
         Some((bodies, m)) if bodies.iter().any(|b| b == body) => {
-            let at = |p: Vec3| solidcraft_engine::doc::apply_point(&m, p);
+            let at = |p: Vec3| tanit_engine::doc::apply_point(&m, p);
             w.rims.iter().map(|(c, e)| (at(*c), at(*e))).collect()
         }
         _ => w.rims.clone(),

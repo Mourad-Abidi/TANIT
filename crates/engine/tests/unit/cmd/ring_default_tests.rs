@@ -6,7 +6,7 @@
 use std::f64::consts::PI;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -15,7 +15,7 @@ fn run(s: &mut Session, cmd: &str, p: Value) -> Value {
 }
 
 fn volume(s: &Session, body: &str) -> f64 {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
+    tanit_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
 }
 
 /// Two concentric circles, diameter 20 and 10, in a sketch `name` on `plane` at `offset`.

@@ -2,8 +2,8 @@
 use crate::scenario::Harness;
 use cad_values::Vec2;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::{ConstraintKind, CurveKind};
+use tanit_engine::geom::prelude::*;
+use tanit_engine::sketch::{ConstraintKind, CurveKind};
 
 fn start(command: &str) -> Harness {
     let mut h = Harness::new();

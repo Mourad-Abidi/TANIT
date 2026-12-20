@@ -4,18 +4,18 @@
 //! the centre of a circle or arc). A dashed guide and a label show it; placing the point adds
 //! the matching constraint.
 
-use solidcraft_engine::geom::prelude::*;
 use std::cell::RefCell;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec2;
 use egui::Stroke;
 use serde_json::json;
-use solidcraft_engine::sketch::{CurveKind, Sketch};
-use solidcraft_kernel::planar as arcs;
+use tanit_engine::sketch::{CurveKind, Sketch};
+use tanit_kernel::planar as arcs;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -89,12 +89,12 @@ pub(crate) fn add_pending(i: Inference) {
 /// rather than being locked to a single point (`Tangent` from off-circle or rim/center `Center`).
 pub(crate) fn direction_line(sk: &Sketch, prev: Vec2, i: &Inference) -> Option<(Vec2, Vec2)> {
     match i.kind {
-        Kind::Parallel | Kind::Perpendicular => solidcraft_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
-        Kind::Extension => solidcraft_engine::sketch::unit_direction(i.guide.0, i.guide.1).map(|dir| (i.guide.0, dir)),
-        Kind::Center if i.arg.is_none() => solidcraft_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
+        Kind::Parallel | Kind::Perpendicular => tanit_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
+        Kind::Extension => tanit_engine::sketch::unit_direction(i.guide.0, i.guide.1).map(|dir| (i.guide.0, dir)),
+        Kind::Center if i.arg.is_none() => tanit_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir)),
         Kind::Tangent => {
-            if solidcraft_engine::sketch::is_on_circle_rim(sk, &i.curve, prev) {
-                solidcraft_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir))
+            if tanit_engine::sketch::is_on_circle_rim(sk, &i.curve, prev) {
+                tanit_engine::sketch::unit_direction(prev, i.at).map(|dir| (prev, dir))
             } else {
                 None
             }
@@ -228,7 +228,7 @@ fn bisector_centre(start: Vec2, end: Vec2, p: Vec2) -> Option<Vec2> {
 /// side of the chord picks which of its two arcs is drawn. `curve` holds the point's id (#20719).
 pub fn arc_centre(sk: &Sketch, start: Vec2, end: Vec2, lp: Vec2, tol: f64) -> Option<Inference> {
     let now = crate::tools::preview_circumcentre(start, lp, end)?;
-    let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+    let visible = tanit_engine::view::SketchPointVisibility::new(sk);
     let origin = ("origin".to_string(), Vec2::new(0.0, 0.0));
     let mut best: Option<Inference> = None;
     for (id, p) in sk.points.iter().filter(|p| visible.takes(p)).map(|p| (p.id.clone(), p.pos)).chain(std::iter::once(origin)) {
@@ -347,23 +347,23 @@ pub fn through_center(sk: &Sketch, prev: Vec2, lp: Vec2, tol: f64) -> Option<Inf
     keep(best)
 }
 
-fn from_sketch_line_inference(i: solidcraft_engine::sketch::LineInference) -> Inference {
+fn from_sketch_line_inference(i: tanit_engine::sketch::LineInference) -> Inference {
     let kind = match i.kind {
-        solidcraft_engine::sketch::LineInferenceKind::Parallel => Kind::Parallel,
-        solidcraft_engine::sketch::LineInferenceKind::Perpendicular => Kind::Perpendicular,
-        solidcraft_engine::sketch::LineInferenceKind::Extension => Kind::Extension,
+        tanit_engine::sketch::LineInferenceKind::Parallel => Kind::Parallel,
+        tanit_engine::sketch::LineInferenceKind::Perpendicular => Kind::Perpendicular,
+        tanit_engine::sketch::LineInferenceKind::Extension => Kind::Extension,
     };
     Inference { kind, curve: i.curve, at: i.at, dist: i.dist, guide: i.guide, arg: None }
 }
 
 /// Line directions inferred from existing lines: parallel or perpendicular from `prev`.
 pub fn lines_directions(sk: &Sketch, prev: Vec2, lp: Vec2, tol: f64) -> Option<Inference> {
-    keep(solidcraft_engine::sketch::infer_line_direction(sk, prev, lp, tol).map(from_sketch_line_inference))
+    keep(tanit_engine::sketch::infer_line_direction(sk, prev, lp, tol).map(from_sketch_line_inference))
 }
 
 /// Point locus along the infinite extension of an existing line beyond its ends.
 pub fn extension(sk: &Sketch, prev: Vec2, lp: Vec2, tol: f64) -> Option<Inference> {
-    keep(solidcraft_engine::sketch::infer_line_extension(sk, prev, lp, tol).map(from_sketch_line_inference))
+    keep(tanit_engine::sketch::infer_line_extension(sk, prev, lp, tol).map(from_sketch_line_inference))
 }
 
 /// Directions and places from lines: parallel or perpendicular to a line (from `prev`), or on
@@ -421,7 +421,7 @@ pub fn show(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     let Some(ss) = app.session.active_sketch.and_then(|s| st.sketch(s)) else { return };
     let to = |p: Vec2| proj.to_screen(ss.plane.to_world(p));
     let tk = Tokens::get();
-    let mut display_budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+    let mut display_budget = tanit_engine::render::SamplingBudget::new(32_768, 65_536);
     let mut drawn_curves: Vec<String> = Vec::new();
     for i in items {
         if !drawn_curves.contains(&i.curve)
@@ -463,7 +463,7 @@ pub(crate) struct Meeting {
 #[derive(Default)]
 pub(crate) struct Tracking {
     sketch: Option<u64>,
-    document: std::sync::Weak<solidcraft_engine::doc::Document>,
+    document: std::sync::Weak<tanit_engine::doc::Document>,
     anchor: Option<TrackRef>,
     previous: Option<TrackRef>,
     pub(crate) guide: Option<(Vec2, Vec2)>,
@@ -471,7 +471,7 @@ pub(crate) struct Tracking {
 }
 
 impl Tracking {
-    /// `shown` is [`solidcraft_engine::view::sketch_curves_visible`] of `sk`, found once by the
+    /// `shown` is [`tanit_engine::view::sketch_curves_visible`] of `sk`, found once by the
     /// caller, so a loop over the curves does not scan the sketch for each.
     fn reference(sk: &Sketch, index: usize, shown: &[bool]) -> Option<Vec2> {
         if !shown.get(index).copied().unwrap_or(false) {
@@ -487,10 +487,10 @@ impl Tracking {
     /// The sketch points a guide may start from: shown points other than the origin (the sketch
     /// axes already run through it) that are free or belong to at least one shown curve.
     fn point_references(sk: &Sketch) -> Vec<bool> {
-        let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+        let visible = tanit_engine::view::SketchPointVisibility::new(sk);
         let mut used = vec![false; sk.points.len()];
         let mut shown = vec![false; sk.points.len()];
-        let shown_curves = solidcraft_engine::view::sketch_curves_visible(sk);
+        let shown_curves = tanit_engine::view::sketch_curves_visible(sk);
         for (index, curve) in sk.curves.iter().enumerate() {
             let on = shown_curves.get(index).copied().unwrap_or(false);
             for p in curve.kind.point_ids() {
@@ -511,7 +511,7 @@ impl Tracking {
 
     fn point_of(sk: &Sketch, reference: &TrackRef) -> Option<Vec2> {
         match reference {
-            TrackRef::Curve(id) => Self::reference(sk, sk.curve_index(id)?, &solidcraft_engine::view::sketch_curves_visible(sk)),
+            TrackRef::Curve(id) => Self::reference(sk, sk.curve_index(id)?, &tanit_engine::view::sketch_curves_visible(sk)),
             TrackRef::Point(id) => {
                 let index = sk.point_index(id)?;
                 Self::point_references(sk).get(index).copied().unwrap_or(false).then(|| sk.point(index)).flatten()
@@ -522,7 +522,7 @@ impl Tracking {
     /// The straight edges whose midpoint guides are live, with those midpoints, so a point placed
     /// on such a guide can stay lined up with it (#13413).
     pub(crate) fn line_midpoints(&self, sk: &Sketch) -> Vec<(String, Vec2)> {
-        let shown = solidcraft_engine::view::sketch_curves_visible(sk);
+        let shown = tanit_engine::view::sketch_curves_visible(sk);
         [&self.anchor, &self.previous]
             .into_iter()
             .flatten()
@@ -658,7 +658,7 @@ impl Tracking {
         // Centres and midpoints come first, so a point on one of them names the curve.
         let mut nearest = 8.0;
         let mut nearest_ref = None;
-        let shown = solidcraft_engine::view::sketch_curves_visible(sk);
+        let shown = tanit_engine::view::sketch_curves_visible(sk);
         for (index, curve) in sk.curves.iter().enumerate() {
             let Some(p) = Self::reference(sk, index, &shown).and_then(to).filter(|p| proj.rect.contains(*p)) else { continue };
             let distance = cursor.distance(p);
@@ -1001,7 +1001,9 @@ mod tests {
         assert!(a.dist(Vec2::new(k, k)) < 1e-6, "{a:?}");
         assert!(((b - a).x + (b - a).y).abs() < 1e-6 && b.x > a.x + 10.0, "along the tangent: {a:?} {b:?}");
         assert!(
-            sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Tangent { a: x, b: y } if (x, y) == (arc, line) || (x, y) == (line, arc))),
+            sk.constraints.iter().any(
+                |c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Tangent { a: x, b: y } if (x, y) == (arc, line) || (x, y) == (line, arc))
+            ),
             "{:?}",
             sk.constraints
         );
@@ -1115,7 +1117,7 @@ mod tests {
         // Nothing is painted: drop the frame's texture changes.
         output.textures_delta.clear();
         clear();
-        let tk = solidcraft_theme::Tokens::view();
+        let tk = tanit_theme::Tokens::view();
         let expected_stroke = Stroke::new(3.5, tk.sel_edge);
         let mut has_target_curve = false;
         let mut has_center_fill = false;
@@ -1163,7 +1165,7 @@ mod tests {
         let sid = app.session.active_sketch.unwrap();
         let st = crate::open_meshing::session_world(&app.session);
         let sk = &st.sketch(sid).unwrap().sketch;
-        let has_coincident_to_center = sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Coincident { .. }));
+        let has_coincident_to_center = sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Coincident { .. }));
         assert!(has_coincident_to_center, "expected center coincident constraint when endpoint placed via mid:l1");
         drop(st);
 

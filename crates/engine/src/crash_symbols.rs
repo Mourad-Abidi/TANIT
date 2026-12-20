@@ -258,11 +258,11 @@ mod tests {
             let at = capture as *const () as usize;
             // Pretend the image is loaded 4 KiB below this function's address.
             let base = at.checked_sub(0x1000)?;
-            let name = "solidcraft_crash_symbols_test";
+            let name = "tanit_crash_symbols_test";
             let index = Index { names: name.into(), entries: vec![(0x1000, 0, name.len() as u32)], anchor: 0, text_end: 1 << 30 };
             symbolize_at(&index, base)
         }
         let Some(frames) = capture() else { return };
-        assert!(frames.iter().any(|frame| frame == "solidcraft_crash_symbols_test"), "{frames:?}");
+        assert!(frames.iter().any(|frame| frame == "tanit_crash_symbols_test"), "{frames:?}");
     }
 }

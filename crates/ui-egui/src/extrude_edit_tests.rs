@@ -1,8 +1,8 @@
 //! Exercise the actual feature editor, including frames rendered before OK.
 use crate::scenario::Harness;
 use serde_json::{Value, json};
-use solidcraft_engine::doc::{Extent, FeatureKind};
-use solidcraft_engine::geom::MeshGeom;
+use tanit_engine::doc::{Extent, FeatureKind};
+use tanit_engine::geom::MeshGeom;
 
 fn make(params: Value) -> Harness {
     make_in(Harness::new(), params)
@@ -54,7 +54,7 @@ fn new_extrude_keeps_empty_offset_until_profile_plane_is_selected() {
     let mut h = make(json!({}));
     h.app.run("timeline.delete", json!({"feature":"Depth"})).unwrap();
     let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(8);
     h.step(&json!({"click":{"handle":"dialog:section:Advanced"}})).unwrap();
@@ -84,7 +84,7 @@ fn typing_an_extrude_offset_key_by_key_keeps_the_field_focused() {
     // offset keeps it in the block, New past it) as the value is typed.
     let mut h = make(json!({}));
     let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(8);
     h.step(&json!({"click":{"handle":"dialog:section:Advanced"}})).unwrap();
@@ -212,7 +212,7 @@ fn deleting_the_edited_feature_closes_its_editor_and_undo_restores_the_design() 
 /// It changes only dialog picks until OK is pressed.
 #[test]
 fn extrude_profiles_invert_selection_uses_one_sketch_and_preserves_the_design() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let mut h = Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY","name":"Cuts"})).unwrap();
@@ -258,7 +258,7 @@ fn extrude_profiles_invert_selection_uses_one_sketch_and_preserves_the_design() 
 /// inversion. A later explicit pick of another sketch replaces the retained context (#18704).
 #[test]
 fn profile_invert_retains_the_resolved_sketch_after_clearing_all() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let mut h = Harness::new();
     for (name, x) in [("First", 0), ("Later", 30)] {
@@ -328,12 +328,12 @@ fn unchanged_all_profiles_includes_profiles_added_after_edit() {
     open(&mut h);
     h.step(&json!({"widget":"OK"})).unwrap();
     let FeatureKind::Extrude { profiles, .. } = &h.app.session.doc.find_feature("Depth").unwrap().kind else { panic!("extrude") };
-    assert!(matches!(profiles, solidcraft_engine::doc::ProfileSel::All));
+    assert!(matches!(profiles, tanit_engine::doc::ProfileSel::All));
     h.app.run("sketch.edit", json!({"sketch":"Base"})).unwrap();
     h.app.run("sketch.rectangle.two_point", json!({"p0":[20,0],"p1":[25,5]})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     let state = h.app.session.world_state().unwrap();
-    let volume: f64 = state.bodies.iter().map(|b| solidcraft_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
+    let volume: f64 = state.bodies.iter().map(|b| tanit_engine::doc::kernel::measure(&b.body).unwrap().volume).sum();
     assert!((volume - 1250.0).abs() < 1e-7, "{volume}");
 }
 
@@ -373,7 +373,7 @@ fn negative_edit_keeps_downstream_distance_reference_positive() {
     h.app.run("solid.box", json!({"length":10,"width":10,"height":"d1","corner":[30,0,0],"body_name":"Dependent"})).unwrap();
     open(&mut h);
     h.step(&json!({"widget":"OK"})).unwrap();
-    assert_eq!(h.app.session.doc.eval("d1", solidcraft_engine::doc::expr::Kind::Length).unwrap(), 10.0);
+    assert_eq!(h.app.session.doc.eval("d1", tanit_engine::doc::expr::Kind::Length).unwrap(), 10.0);
     assert_eq!(h.app.session.world_state().unwrap().body("Dependent").unwrap().mesh().bounds().max.z, 10.0);
 }
 
@@ -476,8 +476,8 @@ fn explicit_reverse_keeps_original_expression_and_parameter_sign() {
     h.step(&json!({"widget":"Reverse Direction"})).unwrap();
     h.step(&json!({"widget":"OK"})).unwrap();
     assert_eq!(extent(&h).distance, "10");
-    assert_eq!(extent(&h).direction, solidcraft_engine::doc::Direction::Negative);
-    assert_eq!(h.app.session.doc.eval("d1", solidcraft_engine::doc::expr::Kind::Length).unwrap(), 10.0);
+    assert_eq!(extent(&h).direction, tanit_engine::doc::Direction::Negative);
+    assert_eq!(h.app.session.doc.eval("d1", tanit_engine::doc::expr::Kind::Length).unwrap(), 10.0);
     assert_eq!(h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds().min.z, -10.0);
 }
 
@@ -493,7 +493,7 @@ fn failed_edit_and_cancel_keep_full_history_and_existing_redo() {
     let redo = h.app.session.redo.len();
     assert_eq!(undo, 199);
     assert_eq!(redo, 1);
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: "Main".into() }];
+    h.app.session.selection = vec![tanit_engine::Sel::Body { name: "Main".into() }];
     let selection = h.app.session.selection.clone();
     let original = serde_json::to_value(&*h.app.session.doc).unwrap();
     open(&mut h);
@@ -527,7 +527,7 @@ fn tapered_from_and_signed_to_have_correct_start_volume_and_preview_parity() {
         let bounds = body.mesh().bounds();
         assert!((bounds.min.z - lo).abs() < 1e-8 && (bounds.max.z - hi).abs() < 1e-8, "{params}: {bounds:?}");
         let expected = 10.0 * (100.0 + 120.0 + 144.0) / 3.0;
-        let volume = solidcraft_engine::doc::kernel::measure(&body.body).unwrap().volume;
+        let volume = tanit_engine::doc::kernel::measure(&body.body).unwrap().volume;
         assert!((volume - expected).abs() < 1e-5, "{params}: volume{volume} expected{expected}");
         let original = extent(&h);
         open(&mut h);
@@ -679,7 +679,7 @@ fn symmetric_total_distance_preview_handle_drag_apply_and_reopen_agree() {
         h.step(&json!({"drag":[{"handle":"arrow"},{"world":[5,5,60]}]})).unwrap();
         let d = h.app.dialog.as_ref().unwrap();
         let crate::dialogs::Kind::Extrude { distance, .. } = &d.kind else { panic!("extrude") };
-        assert_eq!(h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap(), total_after_drag);
+        assert_eq!(h.app.session.doc.eval(distance, tanit_engine::doc::expr::Kind::Length).unwrap(), total_after_drag);
         let commands = crate::dialogs::apply_commands(&h.app, d).unwrap();
         let preview = h.app.session.preview(&commands).unwrap();
         let preview_bounds = preview.after.body("Main").unwrap().mesh().bounds();
@@ -709,7 +709,7 @@ fn switching_one_side_to_symmetric_in_actual_editor_keeps_total_thickness() {
         assert!((bounds.min.z + 5.0).abs() < 1e-7 && (bounds.max.z - 5.0).abs() < 1e-7);
         h.step(&json!({"widget":"OK"})).unwrap();
         assert_eq!(h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds(), bounds);
-        assert_eq!(extent(&h).convention, solidcraft_engine::doc::ExtrudeConvention::TotalDistance);
+        assert_eq!(extent(&h).convention, tanit_engine::doc::ExtrudeConvention::TotalDistance);
     }
 }
 
@@ -726,7 +726,7 @@ fn symmetric_through_all_handle_drag_switches_to_total_distance() {
     let d = h.app.dialog.as_ref().unwrap();
     let crate::dialogs::Kind::Extrude { distance, all, .. } = &d.kind else { panic!("extrude") };
     assert!(!all);
-    assert_eq!(h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap(), 120.0);
+    assert_eq!(h.app.session.doc.eval(distance, tanit_engine::doc::expr::Kind::Length).unwrap(), 120.0);
     h.step(&json!({"widget":"OK"})).unwrap();
     let bounds = h.app.session.world_state().unwrap().body("Main").unwrap().mesh().bounds();
     assert!((bounds.min.z + 60.0).abs() < 1e-7 && (bounds.max.z - 60.0).abs() < 1e-7);
@@ -755,7 +755,7 @@ fn extrusion_arrow_tracks_the_current_drag_frame() {
         h.frame();
         let d = h.app.dialog.as_ref().unwrap();
         let crate::dialogs::Kind::Extrude { distance, .. } = &d.kind else { panic!("extrude") };
-        let distance = h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let distance = h.app.session.doc.eval(distance, tanit_engine::doc::expr::Kind::Length).unwrap();
         assert!(distance > 10.0);
         let (base, normal) = crate::canvas::anchor(&h.app, d).unwrap();
         let world = base + normal.unwrap() * distance;
@@ -776,7 +776,7 @@ fn on_arrow(h: &Harness, at: f64) -> Value {
 fn dialog_distance(h: &Harness) -> f64 {
     let d = h.app.dialog.as_ref().unwrap();
     let crate::dialogs::Kind::Extrude { distance, .. } = &d.kind else { panic!("extrude") };
-    h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+    h.app.session.doc.eval(distance, tanit_engine::doc::expr::Kind::Length).unwrap()
 }
 
 /// The arrow's stem takes the drag as its tip does (#1740): pressed 4 mm along a 10 mm arrow and
@@ -917,7 +917,7 @@ fn a_click_on_the_extrude_arrow_stem_keeps_the_profile() {
 /// The volume of the body `name`.
 fn volume(h: &Harness, name: &str) -> f64 {
     let state = h.app.session.world_state().unwrap();
-    solidcraft_engine::doc::kernel::measure(&state.body(name).unwrap().body).unwrap().volume
+    tanit_engine::doc::kernel::measure(&state.body(name).unwrap().body).unwrap().volume
 }
 
 /// Two Sides with All (#2700): the editor shows Distance 2 and Reverse for a through-all cut, and
@@ -953,7 +953,7 @@ fn two_sides_with_all_shows_distance_2_and_reverse_swaps_the_sides() {
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
     let e = extent(&h);
-    assert_eq!((e.direction, e.through_all, e.distance2.as_deref()), (solidcraft_engine::doc::Direction::Negative, true, Some("3 mm")));
+    assert_eq!((e.direction, e.through_all, e.distance2.as_deref()), (tanit_engine::doc::Direction::Negative, true, Some("3 mm")));
     assert!((depth(&h) - 33.0).abs() < 0.05, "{}", depth(&h));
     // And it opens reversed again: OK without changes keeps it.
     open(&mut h);
@@ -984,7 +984,7 @@ fn two_sides_second_arrow_stays_put_when_the_first_distance_turns_negative() {
 fn dialog_sides(h: &Harness) -> (usize, f64, f64) {
     let d = h.app.dialog.as_ref().unwrap();
     let crate::dialogs::Kind::Extrude { direction, distance, distance2, .. } = &d.kind else { panic!("extrude") };
-    let eval = |e: &str| h.app.session.doc.eval(e, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let eval = |e: &str| h.app.session.doc.eval(e, tanit_engine::doc::expr::Kind::Length).unwrap();
     (*direction, eval(distance), eval(distance2))
 }
 
@@ -1614,7 +1614,7 @@ fn a_single_click_on_a_face_only_selects_it() {
     h.step(&json!({"click":{"world":[5,5,10]}})).unwrap();
     h.frames(30);
     assert!(h.app.dialog.is_none() && h.app.pending_feature_edit.is_none());
-    assert!(h.app.session.selection.iter().any(|s| matches!(s, solidcraft_engine::Sel::Face { .. })), "{:?}", h.app.session.selection);
+    assert!(h.app.session.selection.iter().any(|s| matches!(s, tanit_engine::Sel::Face { .. })), "{:?}", h.app.session.selection);
     h.step(&json!({"click":{"world":[5,5,10]},"double":true,"shift":true})).unwrap();
     h.frames(8);
     assert!(h.app.dialog.is_none(), "a double-click with a modifier is left to the selection");
@@ -1674,7 +1674,7 @@ fn surface_extrude_dialog_has_the_drag_arrow_on_every_side() {
         else {
             panic!("surface extrude dialog")
         };
-        let total = h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let total = h.app.session.doc.eval(distance, tanit_engine::doc::expr::Kind::Length).unwrap();
         let expected = if direction == "symmetric" { 60.0 } else { 30.0 };
         assert!((total - expected).abs() < 1.0, "{direction}: dragging the arrow sets the distance, got {distance}");
     }
@@ -1731,10 +1731,10 @@ fn surface_extrude_dialog_ends_at_a_picked_face() {
         _ => panic!("surface extrude dialog"),
     };
     let extent = |h: &Harness| match h.app.session.doc.features.iter().find(|f| f.name == "Wall").map(|f| &f.kind) {
-        Some(solidcraft_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.clone(),
+        Some(tanit_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.clone(),
         _ => panic!("the surface extrude"),
     };
-    let top = |h: &Harness| solidcraft_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox.max.z;
+    let top = |h: &Harness| tanit_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox.max.z;
 
     h.step(&json!({"call":"ui.editFeature","params":{"feature":"Wall"}})).unwrap();
     h.frames(4);
@@ -1784,11 +1784,11 @@ fn surface_extrude_dialog_takes_a_taper_angle() {
         _ => panic!("surface extrude dialog"),
     };
     let saved = |h: &Harness| match h.app.session.doc.features.iter().find(|f| f.name == "Wall").map(|f| &f.kind) {
-        Some(solidcraft_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.taper.as_ref().map(|t| t.to_string()),
+        Some(tanit_engine::doc::FeatureKind::SurfaceExtrude { extent, .. }) => extent.taper.as_ref().map(|t| t.to_string()),
         _ => panic!("the surface extrude"),
     };
     let width = |h: &Harness| {
-        let bb = solidcraft_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
+        let bb = tanit_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
         bb.max.x - bb.min.x
     };
     assert_eq!(saved(&h), None);
@@ -1835,10 +1835,10 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
         _ => panic!("surface extrude dialog"),
     };
     let to_next = |h: &Harness| match h.app.session.doc.features.iter().find(|f| f.name == "Wall").map(|f| &f.kind) {
-        Some(solidcraft_engine::doc::FeatureKind::SurfaceExtrude { extent, to_next, .. }) => (*to_next, extent.direction),
+        Some(tanit_engine::doc::FeatureKind::SurfaceExtrude { extent, to_next, .. }) => (*to_next, extent.direction),
         _ => panic!("the surface extrude"),
     };
-    let bbox = |h: &Harness| solidcraft_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
+    let bbox = |h: &Harness| tanit_engine::kernel::measure(&h.app.session.world_state().unwrap().body("Sheet").unwrap().body).unwrap().bbox;
 
     h.step(&json!({"call":"ui.editFeature","params":{"feature":"Wall"}})).unwrap();
     h.frames(4);
@@ -1853,7 +1853,7 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
     }
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert_eq!(to_next(&h), (true, solidcraft_engine::doc::Direction::Positive));
+    assert_eq!(to_next(&h), (true, tanit_engine::doc::Direction::Positive));
     assert!((bbox(&h).max.z - 10.0).abs() < 1e-6, "the surface ends at the lid: {:?}", bbox(&h));
 
     // Editing it again shows To Next; Flipped runs the wall down to the floor's top at z = -7.
@@ -1868,7 +1868,7 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
     h.frames(2);
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
-    assert_eq!(to_next(&h), (true, solidcraft_engine::doc::Direction::Negative));
+    assert_eq!(to_next(&h), (true, tanit_engine::doc::Direction::Negative));
     let bb = bbox(&h);
     assert!((bb.min.z + 7.0).abs() < 1e-6 && bb.max.z.abs() < 1e-6, "the surface ends at the floor: {bb:?}");
     h.step(&json!({"call":"ui.editFeature","params":{"feature":"Wall"}})).unwrap();
@@ -1880,7 +1880,7 @@ fn surface_extrude_dialog_runs_to_the_next_body() {
 /// does, and keeps the distance (#17402); Symmetric has no direction to reverse.
 #[test]
 fn double_click_on_the_arrow_reverses_the_direction() {
-    use solidcraft_engine::doc::Direction;
+    use tanit_engine::doc::Direction;
     let mut h = make(json!({}));
     open(&mut h);
     h.step(&json!({"click":{"handle":"arrow"},"double":true})).unwrap();
@@ -1889,7 +1889,7 @@ fn double_click_on_the_arrow_reverses_the_direction() {
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
     let e = extent(&h);
     assert_eq!(e.direction, Direction::Negative);
-    let distance = h.app.session.doc.eval(e.distance.as_str(), solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let distance = h.app.session.doc.eval(e.distance.as_str(), tanit_engine::doc::expr::Kind::Length).unwrap();
     assert!((distance - 10.0).abs() < 1e-9, "the distance stays: {}", e.distance);
     open(&mut h);
     h.step(&json!({"click":{"handle":"arrow"},"double":true})).unwrap();
@@ -1915,7 +1915,7 @@ fn two_boxes_and_a_bridge() -> (Harness, u64) {
         h.app.run("sketch.create", json!({"plane":{"face":[5,5,10]},"name":"Bridge","project_edges":false})).unwrap()["sketch"].as_u64().unwrap();
     let plane = crate::open_meshing::session_world(&h.app.session).sketch(sketch).unwrap().plane;
     let at = |x: f64, y: f64| {
-        use solidcraft_engine::geom::prelude::*;
+        use tanit_engine::geom::prelude::*;
         let q = plane.to_local(cad_values::Vec3::new(x, y, 10.0));
         json!([q.x, q.y])
     };
@@ -1952,7 +1952,7 @@ fn extrude_cut_only_cuts_the_target_bodies_picked_in_the_dialog() {
         if hidden_left {
             h.app.session.visibility.hidden_bodies.push("Left".into());
         }
-        h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+        h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
         h.app.start("solid.extrude");
         h.frames(4);
         {
@@ -1963,7 +1963,7 @@ fn extrude_cut_only_cuts_the_target_bodies_picked_in_the_dialog() {
             *direction = 1;
             *all = through_all;
             if !through_all {
-                d.pick(&h.app.session, solidcraft_engine::Sel::Vertex { body: "Right".into(), point: cad_values::Vec3::new(35.0, 10.0, 0.0) });
+                d.pick(&h.app.session, tanit_engine::Sel::Vertex { body: "Right".into(), point: cad_values::Vec3::new(35.0, 10.0, 0.0) });
             }
         }
         h.frames(2);
@@ -1972,7 +1972,7 @@ fn extrude_cut_only_cuts_the_target_bodies_picked_in_the_dialog() {
         if picked {
             let d = h.app.dialog.as_mut().unwrap();
             d.active = d.inputs.iter().position(|i| i.label == "Target Bodies").unwrap();
-            d.pick(&h.app.session, solidcraft_engine::Sel::Body { name: "Right".into() });
+            d.pick(&h.app.session, tanit_engine::Sel::Body { name: "Right".into() });
         }
         h.frames(2);
         let undo = h.app.session.undo.len();
@@ -2084,7 +2084,7 @@ fn extrude_join_joins_the_target_bodies_picked_in_the_dialog() {
         let state = crate::open_meshing::session_world(&h.app.session);
         assert_eq!(state.sketch(sketch).unwrap().profiles.len(), 1, "one rectangle, no projected outline");
         let index = 0;
-        h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index }];
+        h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index }];
         h.app.start("solid.extrude");
         h.frames(4);
         {
@@ -2102,7 +2102,7 @@ fn extrude_join_joins_the_target_bodies_picked_in_the_dialog() {
             d.active = d.inputs.iter().position(|i| i.label == "Target Bodies").unwrap();
             // Left is in the box already: a pick of it would take it out.
             for name in picked.iter().filter(|n| **n != "Left") {
-                d.pick(&h.app.session, solidcraft_engine::Sel::Body { name: (*name).into() });
+                d.pick(&h.app.session, tanit_engine::Sel::Body { name: (*name).into() });
             }
             h.frames(2);
             assert_eq!(target_bodies(&h), Some(picked.iter().map(|n| n.to_string()).collect()));
@@ -2138,7 +2138,7 @@ fn extrude_join_joins_the_target_bodies_picked_in_the_dialog() {
 #[test]
 fn a_target_body_pick_stops_the_automatic_operation_at_once() {
     let (mut h, sketch) = two_boxes_and_a_bridge();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(4);
     assert!(
@@ -2147,7 +2147,7 @@ fn a_target_body_pick_stops_the_automatic_operation_at_once() {
     );
     let d = h.app.dialog.as_mut().unwrap();
     d.active = d.inputs.iter().position(|i| i.label == "Target Bodies").expect("Join shows Target Bodies");
-    d.pick(&h.app.session, solidcraft_engine::Sel::Body { name: "Right".into() });
+    d.pick(&h.app.session, tanit_engine::Sel::Body { name: "Right".into() });
     assert!(matches!(d.kind, crate::dialogs::Kind::Extrude { auto_op: false, operation: 1, .. }), "{:?}", d.kind);
     h.frames(4);
     assert_eq!(target_bodies(&h), Some(vec!["Left".to_string(), "Right".to_string()]), "the pick stays, after the body the sketch is on");
@@ -2208,7 +2208,7 @@ fn a_new_extrude_starts_with_its_default_name_and_takes_another() {
         let mut h = make(json!({}));
         h.app.run("timeline.delete", json!({"feature":"Depth"})).unwrap();
         let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-        h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+        h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
         h.app.start("solid.extrude");
         h.frames(8);
         let d = h.app.dialog.as_mut().expect("the extrude dialog");
@@ -2255,7 +2255,7 @@ fn a_default_name_nobody_touched_is_left_to_the_engine() {
     let mut h = make(json!({}));
     h.app.run("timeline.delete", json!({"feature":"Depth"})).unwrap();
     let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(8);
     assert_eq!(h.app.dialog.as_ref().unwrap().extra.get("name"), Some(&json!("Extrude1")));
@@ -2326,7 +2326,7 @@ fn floating_extrude_fields_clear_both_arrow_grips_beside_the_window() {
             }
         }
         let Some(crate::dialogs::Kind::Extrude { distance, distance2, .. }) = h.app.dialog.as_ref().map(|d| &d.kind) else { panic!("Extrude") };
-        let eval = |text: &str| h.app.session.doc.eval(text, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let eval = |text: &str| h.app.session.doc.eval(text, tanit_engine::doc::expr::Kind::Length).unwrap();
         let (first, second) = (eval(distance), eval(distance2));
         let (changed, kept, original) = if secondary { (second, first, 2.0) } else { (first, second, 1.0) };
         assert!((changed - 6.0).abs() < 0.3, "{name}: Distance={first}, Distance2={second}");
@@ -2409,9 +2409,9 @@ fn edited_extrude_to_a_reference_shows_it_and_keeps_it() {
         // A plane is saved by its feature id, so it shows with it; a point is saved by its name.
         let ceiling = h.app.session.doc.find_feature("Ceiling").unwrap().id;
         let shown = if to.get("plane").is_some() {
-            solidcraft_engine::Sel::Plane { name: "Ceiling".into(), feature: Some(ceiling) }
+            tanit_engine::Sel::Plane { name: "Ceiling".into(), feature: Some(ceiling) }
         } else {
-            solidcraft_engine::Sel::ConstructionPoint { name: "Tip".into(), feature: None }
+            tanit_engine::Sel::ConstructionPoint { name: "Tip".into(), feature: None }
         };
         let mut h = make_in(h, json!({"to": to}));
         let stored = extent(&h).to_ref;
@@ -2436,7 +2436,7 @@ fn edited_extrude_to_a_reference_shows_it_and_keeps_it() {
     h.app.run("parameters.change", json!({"name":"H","expression":"40 mm"})).unwrap();
     h.frames(2);
     let state = crate::open_meshing::session_world(&h.app.session);
-    let volume = solidcraft_engine::doc::kernel::measure(&state.body("Main").unwrap().body).unwrap().volume;
+    let volume = tanit_engine::doc::kernel::measure(&state.body("Main").unwrap().body).unwrap().volume;
     assert!((volume - 4000.0).abs() < 1e-6, "{volume}");
 }
 
@@ -2444,7 +2444,7 @@ fn edited_extrude_to_a_reference_shows_it_and_keeps_it() {
 /// follows (#8527): it starts at the From one's height, 5 mm, and reaches the To one's, 25 mm.
 #[test]
 fn the_arrow_runs_between_from_and_to_references() {
-    use solidcraft_engine::geom::PlaneGeom as _;
+    use tanit_engine::geom::PlaneGeom as _;
     for (from, to) in [(json!({"plane":"Floor"}), json!({"plane":"Ceiling"})), (json!({"construct_point":"Low"}), json!({"construct_point":"High"}))]
     {
         let mut h = crate::scenario::Harness::new();
@@ -2458,7 +2458,7 @@ fn the_arrow_runs_between_from_and_to_references() {
         let (base, dir) = crate::canvas::anchor(&h.app, d).unwrap();
         assert!((base.z - 5.0).abs() < 1e-6, "{from}: the arrow starts at z {}", base.z);
         let plane = cad_values::Plane::from_normal(base, dir.unwrap()).unwrap();
-        let span = crate::canvas::reference_height(&h.app, d, solidcraft_engine::doc::ObjectEnd::To, &plane, base).unwrap();
+        let span = crate::canvas::reference_height(&h.app, d, tanit_engine::doc::ObjectEnd::To, &plane, base).unwrap();
         assert!((span - 20.0).abs() < 1e-6, "{to}: the arrow reaches {span} past its start");
     }
 }
@@ -2472,7 +2472,7 @@ fn new_extrude_over_a_box() -> Harness {
     h.app.run("sketch.rectangle.two_point", json!({"p0":[0,0],"p1":[10,10]})).unwrap();
     h.app.run("sketch.finish", json!({})).unwrap();
     let sketch = h.app.session.doc.find_feature("Base").unwrap().id;
-    h.app.session.selection = vec![solidcraft_engine::Sel::Profile { sketch, index: 0 }];
+    h.app.session.selection = vec![tanit_engine::Sel::Profile { sketch, index: 0 }];
     h.app.start("solid.extrude");
     h.frames(8);
     h
@@ -2618,8 +2618,8 @@ fn other_feature_windows_take_a_name_as_the_feature_is_made() {
         h.frames(8);
         let d = h.app.dialog.as_mut().unwrap_or_else(|| panic!("{command}: a window"));
         if command == "solid.mirror" {
-            d.inputs[0].items = vec![solidcraft_engine::Sel::Body { name: "Body1".into() }];
-            d.inputs[1].items = vec![solidcraft_engine::Sel::Plane { name: "YZ".into(), feature: None }];
+            d.inputs[0].items = vec![tanit_engine::Sel::Body { name: "Body1".into() }];
+            d.inputs[1].items = vec![tanit_engine::Sel::Plane { name: "YZ".into(), feature: None }];
         }
         d.extra.insert("feature_edit_name".into(), json!("  Mine "));
         h.frames(2);

@@ -4,13 +4,13 @@
 //! - `SOLIDCRAFT_GPU` (`auto`, `hardware`, `software`, `cpu`): the [`Policy`] that picks the
 //!   adapter headless pictures, the CLI and the path tracer draw with; `auto` when unset.
 //! - `SOLIDCRAFT_CPU_TESS`: set, bodies are built on the CPU on any device (the `force_cpu` of
-//!   [`solidcraft_viewport_gpu::view::tessellation`]).
+//!   [`tanit_viewport_gpu::view::tessellation`]).
 //!
 //! `WGPU_BACKEND` and `WGPU_DX12_COMPILER` are wgpu's own and are read where wgpu reads them.
 
-use solidcraft_viewport_gpu::capture::Headless;
-use solidcraft_viewport_gpu::select::Policy;
-use solidcraft_viewport_gpu::{GpuError, TessGpu};
+use tanit_viewport_gpu::capture::Headless;
+use tanit_viewport_gpu::select::Policy;
+use tanit_viewport_gpu::{GpuError, TessGpu};
 
 /// The variable naming the adapter policy.
 pub const POLICY: &str = "SOLIDCRAFT_GPU";
@@ -53,15 +53,15 @@ pub fn explain(e: &GpuError) -> String {
     }
 }
 
-/// What draws this process's headless pictures under `SOLIDCRAFT_GPU` ([`solidcraft_viewport_gpu::capture::headless`]).
+/// What draws this process's headless pictures under `SOLIDCRAFT_GPU` ([`tanit_viewport_gpu::capture::headless`]).
 pub fn headless() -> Result<Headless, String> {
-    solidcraft_viewport_gpu::capture::headless(policy()?).map_err(explain)
+    tanit_viewport_gpu::capture::headless(policy()?).map_err(explain)
 }
 
 /// A picture of `scene` drawn as [`headless`] draws it ([`Headless::rgba`]).
 pub fn headless_rgba(
-    scene: &solidcraft_viewport::Scene,
-    cam: &solidcraft_viewport::Camera,
+    scene: &tanit_viewport::Scene,
+    cam: &tanit_viewport::Camera,
     width: u32,
     height: u32,
 ) -> Result<(Vec<u8>, &'static str), String> {
@@ -70,10 +70,10 @@ pub fn headless_rgba(
 
 /// Start a multi-frame GPU capture sequence under `SOLIDCRAFT_GPU`, or `Ok(None)` for CPU.
 pub fn headless_sequence(
-    scene: &solidcraft_viewport::Scene,
+    scene: &tanit_viewport::Scene,
     width: u32,
     height: u32,
-) -> Result<Option<solidcraft_viewport_gpu::capture::CaptureSequence>, String> {
+) -> Result<Option<tanit_viewport_gpu::capture::CaptureSequence>, String> {
     headless()?.begin_sequence(scene, width, height)
 }
 
@@ -137,9 +137,9 @@ mod tests {
                 for (n, line) in std::fs::read_to_string(&path).unwrap().lines().enumerate() {
                     let lower = line
                         .to_ascii_lowercase()
-                        .replace("solidcraft_color", "")
+                        .replace("tanit_color", "")
                         .replace("solidcraft-color", "")
-                        .replace("solidcraft_viewport", "")
+                        .replace("tanit_viewport", "")
                         .replace("solidcraft-viewport", "");
                     assert!(!lower.contains("solidcraft"), "{}:{}: {line}", path.display(), n + 1);
                 }

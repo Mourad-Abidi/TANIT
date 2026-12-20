@@ -4,9 +4,9 @@
 use crate::*;
 use cad_geom::det::DetMath;
 use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::bspline::HPoint;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use tanit_geom::bspline::HPoint;
+use tanit_geom::prelude::*;
 
 const R: f64 = 29.0;
 const LENGTH: f64 = 30.0;

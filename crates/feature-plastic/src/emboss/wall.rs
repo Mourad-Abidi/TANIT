@@ -3,7 +3,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// The directions at the line where a plane touches a cylindrical wall.
 #[derive(Clone, Copy)]

@@ -8,7 +8,7 @@
 use cad_geom::det::DetMath;
 use solidcore_record::brep::{Curve, Curve2, Surface};
 use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::{KernelError, Result};
 

@@ -1,9 +1,9 @@
 //! Native combined texture and refractive transport test; experimental only.
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CpuHost, JobId, Phase};
 use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::Session;
+use tanit_gpu::wavefront;
+use tanit_render::job::{CpuHost, JobId, Phase};
 
 fn capture(s: &mut Session, params: &Value, out: &Path, name: &str) -> Result<(), Box<dyn Error>> {
     let checked = s.execute("render.preflight", params)?;
@@ -98,7 +98,7 @@ fn beauty(maps: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     assert_eq!(bodies[1]["triangles"], 20);
     assert_eq!(bodies[1]["bounds"]["min"][2], 7.0);
     fs::write(out.join("beauty-geometry.json"), serde_json::to_vec_pretty(&geom)?)?;
-    let geometry_capture = solidcraft_engine::product_scene::extract(&s)?;
+    let geometry_capture = tanit_engine::product_scene::extract(&s)?;
     let positions: Vec<_> = geometry_capture
         .meshes
         .iter()
@@ -114,7 +114,7 @@ fn beauty(maps: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     let mut source = serde_json::Map::new();
     for (role, file) in [("base_color_srgb", "inlay.png"), ("normal_opengl", "normal-inlay.png"), ("roughness_linear", "roughness-inlay.png")] {
         let path = maps.join(file);
-        let id = solidcraft_engine::doc::render_resources::HdrId::of(&fs::read(&path)?);
+        let id = tanit_engine::doc::render_resources::HdrId::of(&fs::read(&path)?);
         source.insert(role.into(), json!({"path":path,"expected_sha256":id}));
         tex[role] = json!(format!("embedded://{id}"));
     }
@@ -128,9 +128,9 @@ fn beauty(maps: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     )?;
     assert_eq!(imported["self_contained"], true);
     assert_eq!(imported["resources"].as_array().ok_or("saved maps")?.len(), 3);
-    let design = solidcraft_io::write_design_container(&s.doc)?;
+    let design = tanit_io::write_design_container(&s.doc)?;
     fs::write(out.join("OPUS-material-and-glass-study.solidcraft"), &design)?;
-    let mut s = Session::new(solidcraft_io::read_design(&design)?);
+    let mut s = Session::new(tanit_io::read_design(&design)?);
     s.set_render_job_host(Some(CpuHost::cooperative()))?;
     s.register_render_job_host(wavefront::host()?)?;
     let p = json!({"progressive":true,"experimental_executor":"wavefront_v2","samples":96,"max_depth":14,"seed":37,"linear_exr":true,
@@ -150,7 +150,7 @@ fn beauty(maps: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let args: Vec<_> = std::env::args_os().collect();
     if args.len() != 3 {
         return Err("usage: penumbra_mixed_optics SOURCE_MAP_DIRECTORY NEW_OUTPUT_DIRECTORY".into());

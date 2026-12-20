@@ -62,10 +62,10 @@ fn run_results_prints_the_copy_link_check_warning() {
     let source = dir.0.join("assembly.sc");
     let destination = dir.0.join("copy.sc");
     let script = dir.0.join("copy.json");
-    let mut assembly = solidcraft_engine::doc::Document::new("Assembly");
+    let mut assembly = tanit_engine::doc::Document::new("Assembly");
     assembly.links =
-        (1..=65_537).map(|id| (id, solidcraft_engine::doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
-    std::fs::write(&source, solidcraft_engine::io::write_design(&assembly).unwrap()).unwrap();
+        (1..=65_537).map(|id| (id, tanit_engine::doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
+    std::fs::write(&source, tanit_engine::io::write_design(&assembly).unwrap()).unwrap();
     std::fs::write(&script, json!({"commands": [{"command": "file.copy", "params": {"path": source, "destination": destination}}]}).to_string())
         .unwrap();
 
@@ -344,7 +344,7 @@ fn cli_loads_both_design_encodings_by_contents() {
         let saved = dir.0.join(format!("box.{extension}"));
         json_output(cli().arg("run").arg(dir.script()).arg("--save").arg(&saved).output().unwrap());
         let bytes = std::fs::read(&saved).unwrap();
-        assert_eq!(solidcraft_engine::io::is_design_container(&bytes), extension != "json");
+        assert_eq!(tanit_engine::io::is_design_container(&bytes), extension != "json");
         let renamed = dir.0.join(format!("{extension}.unusual"));
         std::fs::write(&renamed, bytes).unwrap();
         let measured = json_output(cli().arg("eval").arg(&renamed).output().unwrap());
@@ -357,7 +357,7 @@ fn cli_loads_both_design_encodings_by_contents() {
 /// dropped on open/resave, in either encoding: it opens with a warning, and saving keeps it.
 #[test]
 fn unknown_pending_concepts_preserve_the_open_design_and_output_files() {
-    use solidcraft_engine::{doc, io};
+    use tanit_engine::{doc, io};
 
     let dir = Scratch::new();
     for version in [33, doc::format::FORMAT] {
@@ -369,7 +369,7 @@ fn unknown_pending_concepts_preserve_the_open_design_and_output_files() {
         {
             let source = dir.0.join(format!("experimental-{version}.{extension}"));
             std::fs::write(&source, &bytes).unwrap();
-            let mut session = solidcraft_engine_app::session();
+            let mut session = tanit_engine_app::session();
             // It opens, and the reply says what it is.
             let reply = session.execute("doc.open", &json!({"path": source})).unwrap();
             let notice = reply["newer_file"]["notice"].as_str().unwrap().to_string();
@@ -404,10 +404,10 @@ fn unknown_pending_concepts_preserve_the_open_design_and_output_files() {
 /// the rest builds, the reply names it, and the saved file still holds it, under the file's number.
 #[test]
 fn the_cli_opens_a_newer_design_and_saving_keeps_what_it_cant_read() {
-    use solidcraft_engine::{doc, io};
+    use tanit_engine::{doc, io};
 
     let dir = Scratch::new();
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4})).unwrap();
     let mut file: Value = serde_json::from_slice(&io::write_design(&session.doc).unwrap()).unwrap();
     let newer = doc::format::format_string(doc::format::FORMAT + 1);
@@ -439,7 +439,7 @@ fn the_cli_opens_a_newer_design_and_saving_keeps_what_it_cant_read() {
 
 #[test]
 fn known_pending_concepts_and_released_files_round_trip_with_inert_metadata() {
-    use solidcraft_engine::{doc, io};
+    use tanit_engine::{doc, io};
 
     let dir = Scratch::new();
     let current = doc::Document::new("Supported");
@@ -707,13 +707,13 @@ fn legacy_extension_and_format_tag_still_open() {
     let resaved = dir.0.join("resaved.solidcraft");
     json_output(cli().args(["run", "--in"]).arg(&legacy).arg(dir.script()).arg("--save").arg(&resaved).output().unwrap());
     assert_eq!(body_count(&resaved), 2);
-    let reopened = solidcraft_engine::io::read_design(&std::fs::read(&resaved).unwrap()).unwrap();
+    let reopened = tanit_engine::io::read_design(&std::fs::read(&resaved).unwrap()).unwrap();
     assert!(reopened.to_json().contains("\"solidcraft/"));
     // `.solidcraft` (before `.sc`) opens as `--in` and as the design to evaluate; `.sc` too.
     let current = dir.0.join("current.sc");
     json_output(cli().args(["run", "--in"]).arg(&resaved).arg(dir.script()).arg("--save").arg(&current).output().unwrap());
     assert_eq!(body_count(&current), 3);
-    assert!(solidcraft_engine::io::is_design_container(&std::fs::read(&current).unwrap()), "a .sc file is a design container");
+    assert!(tanit_engine::io::is_design_container(&std::fs::read(&current).unwrap()), "a .sc file is a design container");
     // The pre-rename extension is no longer ours, but a container saved under it opens by contents.
     let legacy_container = dir.0.join("container.solvecraft");
     std::fs::copy(&current, &legacy_container).unwrap();
@@ -739,7 +739,7 @@ fn snapshot_runs_its_script_on_the_in_design() {
         std::fs::read(&png).unwrap()
     };
     // Pictures are drawn on the GPU: without an adapter only the option checks below run.
-    match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match tanit_viewport_gpu::capture::shared(tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(_) => {
             let alone = shot("alone.png", &[shifted.as_os_str()]);
             let on_base = shot("on_base.png", &[shifted.as_os_str(), "--in".as_ref(), base.as_os_str()]);
@@ -747,7 +747,7 @@ fn snapshot_runs_its_script_on_the_in_design() {
             assert_ne!(alone, on_base, "the script ran on the --in design");
             assert_ne!(base_only, on_base);
         }
-        Err(e @ solidcraft_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ tanit_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
             eprintln!("pictures left out: {e}")
         }
         Err(e) => panic!("{e}"),
@@ -1074,7 +1074,7 @@ fn explicit_plugin_host_settings_allow_reviewed_larger_requests_and_reject_bad_p
     let scratch = Scratch::new();
     let package = scratch.0.join("sample");
     std::fs::create_dir(&package).unwrap();
-    let (package_id, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+    let (package_id, version) = tanit_engine::plugin::API.split_once('@').unwrap();
     let wat = include_str!("../../../crates/engine/src/plugin/fixture.wat")
         .replace("\r\n", "\n")
         .replace("__PACKAGE__", package_id)
@@ -1166,7 +1166,7 @@ fn plugin_approvals_are_kept_between_runs_only_when_asked() {
     let plugins = scratch.0.join("plugins");
     let manifest = json!({"id":"sample","name":"Sample","version":"1","capabilities":["commands@0.1"],"runtime":{"module":"plugin.wasm","entries":["make"],"commands":["solid.box"],"limits":{"fuel":10_000_000_000_000_u64,"memory_mib":256,"deadline_ms":30000}}});
     let zip = scratch.0.join("sample.zip");
-    let bytes = solidcraft_engine::io::safe_zip::write(&[("plugin.json", manifest.to_string().as_bytes()), ("plugin.wasm", b"inert bytes")]).unwrap();
+    let bytes = tanit_engine::io::safe_zip::write(&[("plugin.json", manifest.to_string().as_bytes()), ("plugin.wasm", b"inert bytes")]).unwrap();
     std::fs::write(&zip, bytes).unwrap();
     let run = |keep: bool, command: &str, params: Value| {
         let mut cli = cli();
@@ -1211,7 +1211,7 @@ fn plugin_approvals_are_kept_between_runs_only_when_asked() {
 /// `run --save` over a design another TANIT has open (#16199): the save still happens, and
 /// stderr names who has it open. A stale lock (its app is gone) and no lock say nothing.
 #[test]
-fn run_save_warns_when_another_solidcraft_has_the_design_open() {
+fn run_save_warns_when_another_tanit_has_the_design_open() {
     let scratch = Scratch::new();
     let script = scratch.script();
     let design = scratch.0.join("b.sc");
@@ -1449,7 +1449,7 @@ fn pulled_form_acceptance_reopens_as_the_same_editable_solid() {
     let recipe = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/acceptance/forms_pulled_box.json");
     let saved = dir.0.join("pulled-box.solidcraft");
     let made = json_output(cli().arg("run").arg(recipe).arg("--save").arg(&saved).arg("--results").output().unwrap());
-    assert!(solidcraft_engine::io::is_design_container(&std::fs::read(&saved).unwrap()));
+    assert!(tanit_engine::io::is_design_container(&std::fs::read(&saved).unwrap()));
 
     // The box starts on its top face, with point 0 at the negative X/Y corner.
     let original = made[0]["points"].as_array().unwrap();

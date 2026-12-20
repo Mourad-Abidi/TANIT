@@ -9,7 +9,7 @@
 //! makes the frame right-handed.
 
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::{EdgeAxis, Snap, component_bodies, frame};
 use crate::{DocError, Document, IDENTITY, Mat, ModelBody, ModelState, Result, apply_point, mat_inverse, mat_mul};

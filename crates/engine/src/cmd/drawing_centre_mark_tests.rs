@@ -1,10 +1,10 @@
 use super::*;
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
-use solidcraft_derive::json;
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-use solidcraft_geom::{drawing_view::NamedView, prelude::*};
+use tanit_derive::json;
+use tanit_doc::drawing::view::{View, ViewKind, ViewPlace};
+use tanit_doc::drawing_view::{ViewDirection, ViewOverrides};
+use tanit_geom::{drawing_view::NamedView, prelude::*};
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|e| panic!("{command}: {e}"))
@@ -192,7 +192,7 @@ fn centre_line_commands_reject_coincident_points_and_support_undo() {
     assert_eq!(added["status"], "ok");
     let line = added["line"].clone();
     let saved = s.drawing("test").unwrap().to_json().unwrap();
-    assert_eq!(solidcraft_doc::drawing::Drawing::from_json(&saved).unwrap().centre_lines.len(), 1);
+    assert_eq!(tanit_doc::drawing::Drawing::from_json(&saved).unwrap().centre_lines.len(), 1);
     assert_eq!(run(&mut s, "drawing.center_line.edit", json!({"line": line, "overshoot_mm": 3.0}))["changed"], json!(["overshoot_mm"]));
     run(&mut s, "drawing.center_line.remove", json!({"line": line}));
     assert!(s.execute("drawing.center_line.inspect", &json!({"line": line})).is_err());
@@ -640,9 +640,9 @@ fn a_pitch_circle_needs_its_holes_face_on_and_sound_input() {
 
 #[test]
 fn a_pitch_circle_draws_two_chain_half_circles_and_a_radial_line_per_hole() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::record::Seg2;
     use std::f64::consts::{FRAC_PI_2, PI, TAU};
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::record::Seg2;
     let (mut s, view, rims) = plate(&bolt_circle(4, 45.0));
     let circle = run(&mut s, CIRCLE_ADD, circle_params(view, &rims))["circle"].clone();
     let id = ids::decode(circle.as_str().unwrap()).unwrap();

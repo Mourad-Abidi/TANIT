@@ -2,13 +2,13 @@
 use super::{Definition, FittedSource, Placement, convert_source, edge_curve};
 use crate::kernel::history::{EdgeOrigin, FaceOrigin};
 use crate::{DocError, Result, kernel};
-use solidcraft_feature_forms::hierarchy::QuadCapRim;
-use solidcraft_geom::bspline::NurbsSurface;
-use solidcraft_geom::bspline::{HPoint, SplineError, SplineResult};
-use solidcraft_geom::fill_iso::QuadCapPiece;
-use solidcraft_kernel::api::topology::TopoLoop;
-use solidcraft_kernel::form_maths::{CapPiece, CapSupport, CapTensor};
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_feature_forms::hierarchy::QuadCapRim;
+use tanit_geom::bspline::NurbsSurface;
+use tanit_geom::bspline::{HPoint, SplineError, SplineResult};
+use tanit_geom::fill_iso::QuadCapPiece;
+use tanit_kernel::api::topology::TopoLoop;
+use tanit_kernel::form_maths::{CapPiece, CapSupport, CapTensor};
 
 const CORNERS: [[f64; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
 
@@ -104,7 +104,7 @@ impl FittedQuadCap {
             CapSupport::PlanarRim(surface) => {
                 let sheet = kernel::nurbs_region_sheet_with_planar_support(&surface, &boundaries)?;
                 if sheet.topology().face_count() != 1
-                    || !matches!(sheet.face_exact(0).map(|face| face.surface), Some(solidcraft_kernel::api::record::brep::Surface::Plane { .. }))
+                    || !matches!(sheet.face_exact(0).map(|face| face.surface), Some(tanit_kernel::api::record::brep::Surface::Plane { .. }))
                 {
                     return Err(invalid("quad cap needs a plane bounded by its four source edges"));
                 }
@@ -357,7 +357,7 @@ fn check_atlas_seams(
 }
 
 /// The certified support of a G0 tensor cap over four ordered exact rim sides, its tensor as a
-/// NURBS surface. The router's [`solidcraft_kernel::form_maths::quad_cap_support`] normalises,
+/// NURBS surface. The router's [`tanit_kernel::form_maths::quad_cap_support`] normalises,
 /// embeds, blends and certifies the sides; the pieces are only lent to it, never changed.
 fn quad_cap_support(sides: [&[QuadCapPiece]; 4]) -> SplineResult<CapSupport<NurbsSurface>> {
     let views = sides.map(|side| {
@@ -365,8 +365,7 @@ fn quad_cap_support(sides: [&[QuadCapPiece]; 4]) -> SplineResult<CapSupport<Nurb
             .map(|(range, curve)| CapPiece { range: *range, degree: curve.degree, knots: &curve.knots, controls: &curve.ctrl })
             .collect::<Vec<_>>()
     });
-    let support =
-        solidcraft_kernel::form_maths::quad_cap_support(views.each_ref().map(Vec::as_slice)).map_err(|error| SplineError::Invalid(error.0))?;
+    let support = tanit_kernel::form_maths::quad_cap_support(views.each_ref().map(Vec::as_slice)).map_err(|error| SplineError::Invalid(error.0))?;
     let surface = |tensor: CapTensor| {
         let controls = tensor.controls.into_iter().map(|[x, y, z, w]| HPoint { x, y, z, w }).collect();
         NurbsSurface::from_homogeneous(tensor.degree, tensor.knots, controls)
@@ -386,8 +385,8 @@ mod tests {
     use super::*;
     use cad_geom::det::DetMath;
     use cad_values::Vec3;
-    use solidcraft_geom::bspline::segment;
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::bspline::segment;
+    use tanit_geom::prelude::*;
 
     /// A single tensor cap ([`quad_cap_support`]), refused where only a planar rim is certified
     /// (moved from geom's fill tests with the cap's glue).
@@ -400,7 +399,7 @@ mod tests {
 
     #[test]
     fn exact_quad_cap_reproduces_a_rational_quarter_cylinder_with_split_directed_sides() {
-        use solidcraft_geom::bspline::CurveN;
+        use tanit_geom::bspline::CurveN;
         let w = std::f64::consts::FRAC_1_SQRT_2;
         let arc = [HPoint::weighted(Vec3::X, 1.0), HPoint::weighted(Vec3::new(1.0, 1.0, 0.0), w), HPoint::weighted(Vec3::Y, 1.0)];
         let knots = [0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
@@ -443,7 +442,7 @@ mod tests {
     #[cfg(feature = "solidcore")]
     #[test]
     fn quad_cap_adapter_keeps_source_pieces_intact_on_success_and_refusal() {
-        use solidcraft_geom::bspline::CurveN;
+        use tanit_geom::bspline::CurveN;
         let corners = [[0., 0.], [1., 0.], [1., 1.], [0., 1.]];
         let sides = std::array::from_fn::<_, 4, _>(|i| {
             let [a, b] = [corners[i], corners[(i + 1) % 4]];

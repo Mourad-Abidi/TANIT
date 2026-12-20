@@ -2,18 +2,18 @@
 //! continuous collision detection. A joint drive decides on the exact bodies whether they pass
 //! into each other at a sample ([`ContactGeometry::overlaps`]) and closes in on where they first
 //! touch through placements known to be clear ([`ContactGeometry::gap`]), flat parts such as plates
-//! and pins on their outlines ([`solidcraft_feature_contact`]); gaps and interference
+//! and pins on their outlines ([`tanit_feature_contact`]); gaps and interference
 //! depths are measured on the bodies' contact meshes.
-use solidcraft_geom::prelude::*;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
+use tanit_geom::prelude::*;
 
-use solidcraft_doc::joints;
-use solidcraft_doc::{Document, IDENTITY, Mat, apply_point, mat_inverse, mat_mul};
-use solidcraft_feature_contact::{FlatPair, MetLayers, Outline, outlines};
-use solidcraft_geom::{Aabb3, Bvh, Mesh};
-use solidcraft_kernel::api::record::Vec3;
+use tanit_doc::joints;
+use tanit_doc::{Document, IDENTITY, Mat, apply_point, mat_inverse, mat_mul};
+use tanit_feature_contact::{FlatPair, MetLayers, Outline, outlines};
+use tanit_geom::{Aabb3, Bvh, Mesh};
+use tanit_kernel::api::record::Vec3;
 
 use crate::params::bad;
 use crate::{Result, Session};
@@ -67,7 +67,7 @@ struct CachedBody {
     path: Vec<u64>,
     offset: Mat,
     /// The body itself, for the exact checks, and its exact box in its own frame.
-    body: solidcraft_kernel::Body,
+    body: tanit_kernel::Body,
     exact_box: Aabb3,
     mesh: Arc<Mesh>,
     size: f64,
@@ -88,7 +88,7 @@ impl CachedBody {
     }
 
     /// A point on the axis it is a whole solid of revolution about and the axis's unit direction,
-    /// in its own frame ([`solidcraft_kernel::revolution_axis`]): turning it about that axis
+    /// in its own frame ([`tanit_kernel::revolution_axis`]): turning it about that axis
     /// leaves the space it fills as it was. `None` for any other body, a half cylinder or a cam
     /// among them.
     fn axis(&self) -> Option<([f64; 3], [f64; 3])> {
@@ -97,7 +97,7 @@ impl CachedBody {
             if faces == 0 || faces > MAX_AXIS_FACES {
                 return None;
             }
-            solidcraft_kernel::revolution_axis(&self.body).ok().flatten()
+            tanit_kernel::revolution_axis(&self.body).ok().flatten()
         })
     }
 }
@@ -118,7 +118,7 @@ pub(crate) struct ContactMesh {
     outlines: Outlines,
 }
 
-/// Contact meshes by the body's geometry ([`solidcraft_doc::ModelBody::geometry_key`]), shared
+/// Contact meshes by the body's geometry ([`tanit_doc::ModelBody::geometry_key`]), shared
 /// by a session and its scratch copies: driving a joint again meshes no body that did not change.
 #[derive(Default)]
 pub(crate) struct ContactMeshes(HashMap<u64, ContactMesh>);
@@ -150,9 +150,9 @@ impl BodySetup {
 }
 
 /// Tessellate `body` for contact checks and measure how thin it is.
-fn contact_mesh(body: &solidcraft_doc::ModelBody, setup: BodySetup) -> Result<ContactMesh> {
+fn contact_mesh(body: &tanit_doc::ModelBody, setup: BodySetup) -> Result<ContactMesh> {
     let tolerance = (body.body.size() * 1e-3).max(1e-3);
-    let mesh = body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(tolerance))?;
+    let mesh = body.body.mesh(&tanit_kernel::MeshTolerance::chord(tolerance))?;
     if mesh.triangles.len() > MAX_TRIANGLES || mesh.positions.len().saturating_add(mesh.triangles.len().saturating_mul(4)) > 200_000 {
         return Err(setup.refused("body exceeds contact sweep tessellation budget", "body exceeds the route check tessellation budget"));
     }
@@ -292,7 +292,7 @@ impl<'g> Placed<'g> {
 }
 
 /// A box that holds `body`'s contact mesh placed by `frame`: its exact box placed there, grown by how
-/// far the mesh may be off it: twice the record's tolerance, as [`solidcraft_kernel::apart`] grows
+/// far the mesh may be off it: twice the record's tolerance, as [`tanit_kernel::apart`] grows
 /// it, the mesh's chord, and for rounding a quarter of the least tolerance a pair's boxes are tested
 /// to, as [`super::apart_by_exact_boxes`] does. Where two such boxes are apart, so are the meshes'.
 /// The whole space where that cannot be told (a box that is empty or not finite).
@@ -424,7 +424,7 @@ pub(super) struct AgainstBody {
     pub(super) path: Vec<u64>,
     pub(super) offset: Mat,
     /// The body itself, for the exact checks.
-    pub(super) body: solidcraft_kernel::Body,
+    pub(super) body: tanit_kernel::Body,
     /// Its exact box in its own frame.
     pub(super) exact_box: Aabb3,
 }
@@ -459,7 +459,7 @@ pub(super) fn world_box(local: Aabb3, frame: &Mat) -> Aabb3 {
     for c in 0..8 {
         let pick = |bit: usize, lo: f64, hi: f64| if c & bit == 0 { lo } else { hi };
         let corner = Vec3::new(pick(1, local.min.x, local.max.x), pick(2, local.min.y, local.max.y), pick(4, local.min.z, local.max.z));
-        world.add(solidcraft_doc::apply_point(frame, corner));
+        world.add(tanit_doc::apply_point(frame, corner));
     }
     world
 }
@@ -626,7 +626,7 @@ impl ContactGeometry {
     pub(super) fn pair_moved(&self, i: usize, from: &Document, to: &Document) -> bool {
         let Some((a, b)) = self.pair_bodies(i) else { return true };
         let (Some(a), Some(b)) = (self.bodies.get(a), self.bodies.get(b)) else { return true };
-        let relative = |doc: &Document| Some(mat_mul(&solidcraft_doc::mat_inverse(&Self::frame_in(a, doc).ok()?)?, &Self::frame_in(b, doc).ok()?));
+        let relative = |doc: &Document| Some(mat_mul(&tanit_doc::mat_inverse(&Self::frame_in(a, doc).ok()?)?, &Self::frame_in(b, doc).ok()?));
         let (Some(p), Some(q)) = (relative(from), relative(to)) else { return true };
         // The same placement gives the same frames to rounding. An absolute tolerance (unitless for
         // the axes, mm for the offset), so rounding far from the origin errs towards checking a
@@ -731,7 +731,7 @@ impl ContactGeometry {
     /// [`ContactGeometry::overlaps`] of the pairs of bodies `among` takes, where `frames` has them.
     fn overlaps_among(&self, frames: &[Mat], spent: &mut Spent, all: bool, among: impl Fn((usize, usize)) -> bool) -> Result<Vec<Overlap>> {
         let boxes: Vec<Aabb3> = self.bodies.iter().zip(frames).map(|(b, f)| placed_box(&b.exact_box, f)).collect();
-        let mut placed: Vec<Option<solidcraft_kernel::Body>> = vec![None; self.bodies.len()];
+        let mut placed: Vec<Option<tanit_kernel::Body>> = vec![None; self.bodies.len()];
         let mut out = Vec::new();
         for (a, b, oa, ob) in self.pairs.iter().filter(|(a, b, ..)| among((*a, *b))) {
             let (Some(xa), Some(xb)) = (boxes.get(*a), boxes.get(*b)) else {
@@ -758,15 +758,14 @@ impl ContactGeometry {
             };
             let (pa, pb) = (self.placed_body(*a, frames, &mut placed)?, self.placed_body(*b, frames, &mut placed)?);
             // SMLib's check of the shared part runs here: a part it refuses leaves the pair undecided.
-            let Some(shared) = solidcraft_kernel::validating(solidcraft_kernel::Validation::EachStep, || {
-                solidcraft_kernel::boolean(&pa, &pb, solidcraft_kernel::BoolOp::Intersect)
-            })
-            .0
-            .map_err(|e| undecided(&e))?
+            let Some(shared) =
+                tanit_kernel::validating(tanit_kernel::Validation::EachStep, || tanit_kernel::boolean(&pa, &pb, tanit_kernel::BoolOp::Intersect))
+                    .0
+                    .map_err(|e| undecided(&e))?
             else {
                 continue;
             };
-            if solidcraft_kernel::measure_mass(&shared).map_err(|e| undecided(&e))?.volume > 0.0 {
+            if tanit_kernel::measure_mass(&shared).map_err(|e| undecided(&e))?.volume > 0.0 {
                 out.push(Overlap { a: oa.1.clone(), b: ob.1.clone(), bodies: (*a, *b), met: None });
                 if !all {
                     break;
@@ -812,12 +811,12 @@ impl ContactGeometry {
 
     /// The least gap between the bodies of `pairs` where `frames` has them clear of each other: of flat
     /// parts between the layers that were found overlapping, else their
-    /// exact distance ([`solidcraft_kernel::body_distance`]), less the meshes' chord tolerances
+    /// exact distance ([`tanit_kernel::body_distance`]), less the meshes' chord tolerances
     /// where it could only be measured on the meshes, so the gap is never more than the bodies'.
     /// Between bodies that pass into each other it means nothing (a distance does not tell them
     /// from touching ones): it is asked only of placements known to be clear.
     pub(super) fn gap(&self, frames: &[Mat], pairs: &[Overlap]) -> Result<f64> {
-        let mut placed: Vec<Option<solidcraft_kernel::Body>> = vec![None; self.bodies.len()];
+        let mut placed: Vec<Option<tanit_kernel::Body>> = vec![None; self.bodies.len()];
         let mut least = f64::INFINITY;
         for pair in pairs {
             let (a, b) = pair.bodies;
@@ -837,8 +836,8 @@ impl ContactGeometry {
                 ..Mesh::default()
             };
             let (ma, mb) = (mesh(ca, fa), mesh(cb, fb));
-            let (sa, sb) = (solidcraft_kernel::DistanceShape::new(&pa, &ma, ca.chord), solidcraft_kernel::DistanceShape::new(&pb, &mb, cb.chord));
-            let Some(d) = solidcraft_kernel::body_distance(&sa, &sb, f64::INFINITY)? else {
+            let (sa, sb) = (tanit_kernel::DistanceShape::new(&pa, &ma, ca.chord), tanit_kernel::DistanceShape::new(&pb, &mb, cb.chord));
+            let Some(d) = tanit_kernel::body_distance(&sa, &sb, f64::INFINITY)? else {
                 return Err(limit("invalid contact geometry pair"));
             };
             let gap = if d.exact { d.distance } else { d.distance - ca.chord - cb.chord };
@@ -879,14 +878,14 @@ impl ContactGeometry {
     }
 
     /// Body `i` placed by `frames`, made once per check.
-    fn placed_body(&self, i: usize, frames: &[Mat], placed: &mut [Option<solidcraft_kernel::Body>]) -> Result<solidcraft_kernel::Body> {
+    fn placed_body(&self, i: usize, frames: &[Mat], placed: &mut [Option<tanit_kernel::Body>]) -> Result<tanit_kernel::Body> {
         if let Some(Some(done)) = placed.get(i) {
             return Ok(done.clone());
         }
         let (Some(body), Some(frame)) = (self.bodies.get(i), frames.get(i)) else {
             return Err(limit("invalid contact geometry pair"));
         };
-        let moved = solidcraft_kernel::transform_matrix(&body.body, *frame)?;
+        let moved = tanit_kernel::transform_matrix(&body.body, *frame)?;
         if let Some(slot) = placed.get_mut(i) {
             *slot = Some(moved.clone());
         }
@@ -1006,16 +1005,14 @@ impl ContactGeometry {
             *booleans = booleans.checked_sub(1).ok_or_else(|| format!("the check's {max_booleans} body intersections ran out"))?;
             let failed = |e: &dyn std::fmt::Display| format!("the intersection of {} and {} could not be made ({e})", ba.name, bb.name);
             let (pa, pb) = (
-                solidcraft_kernel::transform_matrix(&ba.body, fa).map_err(|e| failed(&e))?,
-                solidcraft_kernel::transform_matrix(&bb.body, fb).map_err(|e| failed(&e))?,
+                tanit_kernel::transform_matrix(&ba.body, fa).map_err(|e| failed(&e))?,
+                tanit_kernel::transform_matrix(&bb.body, fb).map_err(|e| failed(&e))?,
             );
             // SMLib's check of the shared part runs here: a part it refuses is not measured.
-            let shared = solidcraft_kernel::validating(solidcraft_kernel::Validation::EachStep, || {
-                solidcraft_kernel::boolean(&pa, &pb, solidcraft_kernel::BoolOp::Intersect)
-            })
-            .0;
+            let shared =
+                tanit_kernel::validating(tanit_kernel::Validation::EachStep, || tanit_kernel::boolean(&pa, &pb, tanit_kernel::BoolOp::Intersect)).0;
             if let Some(shared) = shared.map_err(|e| failed(&e))? {
-                total += solidcraft_kernel::measure(&shared).map_err(|e| failed(&e))?.volume;
+                total += tanit_kernel::measure(&shared).map_err(|e| failed(&e))?.volume;
             }
         }
         Ok(total)

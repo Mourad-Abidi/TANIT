@@ -2,8 +2,8 @@
 use crate::Session;
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 fn run(s: &mut Session, cmd: &str, p: Value) -> Value {
     s.execute(cmd, &p).unwrap()
 }
@@ -31,8 +31,8 @@ fn coincident_independent_primitives_keep_their_own_semantic_faces() {
     let state = s.model.state();
     let a = state.body("Cube").unwrap();
     let b = state.body("Other").unwrap();
-    let a_names = solidcraft_doc::naming::face_names(a);
-    let b_names = solidcraft_doc::naming::face_names(b);
+    let a_names = tanit_doc::naming::face_names(a);
+    let b_names = tanit_doc::naming::face_names(b);
     assert!(a_names.contains(&format!("F{first}:+z")));
     assert!(b_names.contains(&format!("F{second}:+z")));
     assert!(!b_names.contains(&format!("F{first}:+z")));
@@ -58,7 +58,7 @@ fn nested_definition_dag_and_histories_are_independent() {
     near(volume(&mut s, parent), 24.0);
     near(volume(&mut s, new), 16.0);
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).unwrap();
+    let reopened = tanit_doc::Document::from_json(&saved).unwrap();
     assert_eq!(reopened.occurrences.iter().filter(|o| o.parent == new).count(), 2);
 }
 
@@ -85,7 +85,7 @@ fn deleting_an_independent_base_keeps_the_copied_component() {
     let part = component(&mut s, "Part");
     run(&mut s, "component.move_bodies", json!({"component":part,"bodies":["Cube"]}));
     let new = copy(&mut s, part)["component"].as_u64().unwrap();
-    let base = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Import { .. })).unwrap();
+    let base = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Import { .. })).unwrap();
     assert!(base.made_component.is_none() && !s.doc.feature_owns_component(base));
     let (base, others) = (base.id, s.doc.features.iter().filter(|f| f.component == new).count() - 1);
     let (components, occurrences, joints) = (s.doc.components.clone(), s.doc.occurrences.clone(), s.doc.assembly.joints.clone());
@@ -177,8 +177,7 @@ fn reassigned_plate_fillet_copy_keeps_editable_independent_geometry() {
 
     let source_radius = s.doc.feature(fillet).unwrap().param_names[0].clone();
     let copied_radius =
-        s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Fillet { .. })).unwrap().param_names[0]
-            .clone();
+        s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Fillet { .. })).unwrap().param_names[0].clone();
     assert_ne!(source_radius, copied_radius);
     run(&mut s, "parameters.change", json!({"name":copied_radius,"expression":"1 mm"}));
     check(&mut s, new, 40.0, 1.0, -60.0);
@@ -188,7 +187,7 @@ fn reassigned_plate_fillet_copy_keeps_editable_independent_geometry() {
     check(&mut s, part, 50.0, 2.0, 0.0);
     check(&mut s, new, 40.0, 1.0, -60.0);
 
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     check(&mut reopened, part, 50.0, 2.0, 0.0);
     check(&mut reopened, new, 40.0, 1.0, -60.0);
@@ -220,13 +219,12 @@ fn reassigned_join_fillet_copy_preserves_external_and_owned_faces() {
         check(&mut s, new, 1.0);
         check(&mut s, part, 1.0);
         let radius =
-            s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Fillet { .. })).unwrap().param_names
-                [0]
-            .clone();
+            s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Fillet { .. })).unwrap().param_names[0]
+                .clone();
         run(&mut s, "parameters.change", json!({"name":radius,"expression":"0.5 mm"}));
         check(&mut s, new, 0.5);
         check(&mut s, part, 1.0);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
         check(&mut reopened, new, 0.5);
         check(&mut reopened, part, 1.0);
@@ -260,14 +258,8 @@ fn generated_feature_parameter_dependencies_are_independent() {
     let result = copy(&mut s, part);
     let clone = result["component"].as_u64().unwrap();
     near(volume(&mut s, clone), 16.0);
-    let clone_names = s
-        .doc
-        .features
-        .iter()
-        .find(|f| f.component == clone && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. }))
-        .unwrap()
-        .param_names
-        .clone();
+    let clone_names =
+        s.doc.features.iter().find(|f| f.component == clone && matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().param_names.clone();
     assert_ne!(clone_names, source_names);
     run(&mut s, "parameters.change", json!({"name":source_names[0],"expression":"3 mm"}));
     near(volume(&mut s, part), 36.0);
@@ -315,12 +307,12 @@ fn copied_sheet_base_targets_its_own_sketch_history() {
     let copied = copy(&mut s, part);
     let new = copied["component"].as_u64().unwrap();
     near(volume(&mut s, new), source_volume);
-    let clone_sketch = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let clone_sketch = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).unwrap().id;
     assert_ne!(clone_sketch, sketch);
-    let base = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::SheetBase { .. })).unwrap();
+    let base = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::SheetBase { .. })).unwrap();
     assert_eq!(base.kind.input_sketches(), vec![clone_sketch]);
     // Mutate only source geometry, then verify the copied base remains unchanged.
-    if let solidcraft_doc::FeatureKind::Sketch { sketch, .. } = &mut s.doc_mut().feature_mut(sketch).unwrap().kind {
+    if let tanit_doc::FeatureKind::Sketch { sketch, .. } = &mut s.doc_mut().feature_mut(sketch).unwrap().kind {
         for p in &mut sketch.points {
             p.pos.x *= 2.0;
         }
@@ -343,8 +335,8 @@ fn renamed_pattern_outputs_and_later_body_operands_follow_clone() {
     near(volume(&mut s, new), 24.0);
     let state = s.model.state();
     let target = state.bodies.iter().find(|b| b.name == "Custom Output (2)").unwrap();
-    near(solidcraft_kernel::measure(&target.body).unwrap().centroid.y, 6.0);
-    assert_eq!(s.doc.features.iter().filter(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Move { .. })).count(), 1);
+    near(tanit_kernel::measure(&target.body).unwrap().centroid.y, 6.0);
+    assert_eq!(s.doc.features.iter().filter(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Move { .. })).count(), 1);
 }
 
 #[test]
@@ -353,7 +345,7 @@ fn configuration_rows_follow_copied_parameters_material_and_strict_face_lineage(
     let part = component(&mut s, "Configured");
     let source = box2(&mut s);
     let length = s.doc.feature(source).unwrap().param_names[0].clone();
-    let target = solidcraft_doc::config::ConfigFaceTarget {
+    let target = tanit_doc::config::ConfigFaceTarget {
         body: "Cube".into(),
         origin_feature: source,
         name: format!("F{source}:+z"),
@@ -361,7 +353,7 @@ fn configuration_rows_follow_copied_parameters_material_and_strict_face_lineage(
         certificate: None,
     };
     run(&mut s, "config.configure", json!({"params":[length],"materials":["Cube"],"component_appearances":[part],"face_appearances":[target]}));
-    let face_key = s.doc.config_key(&solidcraft_doc::config::Column::FaceAppearance(target.clone()));
+    let face_key = s.doc.config_key(&tanit_doc::config::Column::FaceAppearance(target.clone()));
     run(
         &mut s,
         "config.row",
@@ -391,7 +383,7 @@ fn configured_extrude_cap_copy_keeps_independent_semantic_lineage() {
     run(&mut s, "sketch.finish", json!({}));
     let feature = run(&mut s, "solid.extrude", json!({"distance":2}))["feature"].as_u64().unwrap();
     let body_name = s.model.state().bodies.last().unwrap().name.clone();
-    let target = solidcraft_doc::config::ConfigFaceTarget {
+    let target = tanit_doc::config::ConfigFaceTarget {
         body: body_name,
         origin_feature: feature,
         name: format!("F{feature}:top"),
@@ -399,18 +391,18 @@ fn configured_extrude_cap_copy_keeps_independent_semantic_lineage() {
         certificate: None,
     };
     run(&mut s, "config.configure", json!({"face_appearances":[target]}));
-    let key = s.doc.config_key(&solidcraft_doc::config::Column::FaceAppearance(target));
+    let key = s.doc.config_key(&tanit_doc::config::Column::FaceAppearance(target));
     run(&mut s, "config.row", json!({"name":"Painted","values":{key:{"name":"Custom","color":[0,255,0],"opacity":1.0}}}));
     let copied = copy(&mut s, part)["component"].as_u64().unwrap();
     run(&mut s, "config.activate", json!({"row":"Painted"}));
     let state = s.model.state();
     let body = state.bodies.iter().find(|b| b.component == copied).unwrap();
-    assert!(solidcraft_doc::naming::face_names(body).contains(&format!("F{}:top", body.feature)));
+    assert!(tanit_doc::naming::face_names(body).contains(&format!("F{}:top", body.feature)));
     assert!(s.doc.face_colors(body).iter().any(|(_, look)| look.color == [0, 255, 0]));
     assert!(s.doc.configuration_style_status(&state).is_ok());
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).unwrap();
-    let mut model = solidcraft_doc::Model::default();
+    let reopened = tanit_doc::Document::from_json(&saved).unwrap();
+    let mut model = tanit_doc::Model::default();
     model.evaluate(&reopened);
     assert!(reopened.configuration_style_status(&model.state()).is_ok());
 }
@@ -430,8 +422,8 @@ fn selected_second_occurrence_emboss_copy_remaps_target_and_author_paths_and_reo
     let copied = run(&mut s, "component.paste_new", json!({"component":part,"occurrence":second,"path":[second],"translate":[20,0,0]}));
     let new = copied["component"].as_u64().unwrap();
     let placement = copied["occurrence"].as_u64().unwrap();
-    let emboss = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Emboss { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::Emboss { face: Some(face), .. } = &emboss.kind else { panic!("missing selected face") };
+    let emboss = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Emboss { .. })).unwrap();
+    let tanit_doc::FeatureKind::Emboss { face: Some(face), .. } = &emboss.kind else { panic!("missing selected face") };
     assert_eq!(face.body, "Sleeve (2)");
     assert_eq!(face.path, vec![placement]);
     assert_eq!(face.author_path, vec![placement]);
@@ -441,21 +433,21 @@ fn selected_second_occurrence_emboss_copy_remaps_target_and_author_paths_and_reo
     run(&mut s, "parameters.change", json!({"name":height,"expression":"30 mm"}));
     near(volume(&mut s, new), clone_volume);
     assert!(volume(&mut s, part) > original_volume);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(volume(&mut reopened, new), clone_volume);
 }
 
-fn construction_plane_anchor(s: &Session, feature: u64) -> &solidcraft_doc::FaceAnchor {
-    let solidcraft_doc::FeatureKind::ConstructionPlane { plane } = &s.doc.feature(feature).unwrap().kind else { panic!("construction plane") };
+fn construction_plane_anchor(s: &Session, feature: u64) -> &tanit_doc::FaceAnchor {
+    let tanit_doc::FeatureKind::ConstructionPlane { plane } = &s.doc.feature(feature).unwrap().kind else { panic!("construction plane") };
     super::super::sketch::face::anchor(plane).unwrap()
 }
 
 fn construction_plane_z(s: &Session, feature: u64) -> f64 {
     let state = s.model.state();
     let plane = state.construct.iter().find(|c| c.feature == feature).unwrap();
-    let solidcraft_doc::construct::ConstructGeom::Plane(plane) = &plane.geom else { panic!("construction plane") };
+    let tanit_doc::construct::ConstructGeom::Plane(plane) = &plane.geom else { panic!("construction plane") };
     plane.origin.z
 }
 
@@ -475,9 +467,9 @@ fn construction_plane_copy_from_second_occurrence_keeps_an_independent_face_atta
     let copied = run(&mut s, "component.paste_new", json!({"component":part,"occurrence":second,"path":[second],"translate":[20,0,0]}));
     let new = copied["component"].as_u64().unwrap();
     let placement = copied["occurrence"].as_u64().unwrap();
-    let copied_box = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().id;
+    let copied_box = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().id;
     let copied_plane =
-        s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::ConstructionPlane { .. })).unwrap().id;
+        s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::ConstructionPlane { .. })).unwrap().id;
     let anchor = construction_plane_anchor(&s, copied_plane);
     assert_eq!(anchor.component, new);
     assert_eq!(anchor.path, vec![placement]);
@@ -498,7 +490,7 @@ fn construction_plane_copy_from_second_occurrence_keeps_an_independent_face_atta
     near(construction_plane_z(&s, source_plane), 5.0);
     near(construction_plane_z(&s, copied_plane), 6.0);
 
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(construction_plane_z(&reopened, source_plane), 5.0);
     near(construction_plane_z(&reopened, copied_plane), 6.0);
@@ -518,7 +510,7 @@ fn construction_plane_move_copy_on_an_imported_face_survives_undo_and_reopen() {
     let before = s.doc.to_json();
     run(&mut s, "solid.move", json!({"copy":true,"bodies":[],"occurrences":[[occurrence]],"translate":[20,0,0]}));
     let copied_plane =
-        s.doc.features.iter().find(|f| f.component != part && matches!(f.kind, solidcraft_doc::FeatureKind::ConstructionPlane { .. })).unwrap().id;
+        s.doc.features.iter().find(|f| f.component != part && matches!(f.kind, tanit_doc::FeatureKind::ConstructionPlane { .. })).unwrap().id;
     let copied_part = s.doc.feature(copied_plane).unwrap().component;
     let check = |s: &Session| {
         let anchor = construction_plane_anchor(s, copied_plane);
@@ -532,7 +524,7 @@ fn construction_plane_move_copy_on_an_imported_face_survives_undo_and_reopen() {
     };
     check(&s);
     near(volume(&mut s, copied_part), 3000.0);
-    check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+    check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "edit.redo", json!({}));
@@ -550,7 +542,7 @@ fn construction_plane_copy_retains_and_reports_an_external_face_attachment() {
     let copied = copy(&mut s, part);
     let new = copied["component"].as_u64().unwrap();
     let copied_plane =
-        s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::ConstructionPlane { .. })).unwrap().id;
+        s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::ConstructionPlane { .. })).unwrap().id;
     let anchor = construction_plane_anchor(&s, copied_plane);
     assert_eq!(anchor.target, original.target);
     assert_eq!(anchor.component, original.component);
@@ -562,7 +554,7 @@ fn construction_plane_copy_retains_and_reports_an_external_face_attachment() {
     );
     let height = s.doc.feature(source_box).unwrap().param_names[2].clone();
     run(&mut s, "parameters.change", json!({"name":height,"expression":"3 mm"}));
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     near(construction_plane_z(&reopened, source_plane), 5.0);
     near(construction_plane_z(&reopened, copied_plane), 5.0);
 }
@@ -598,7 +590,7 @@ fn reassigned_sample_plate_paste_new_preserves_complex_frozen_geometry() {
     }
     assert_eq!(mesh.contains(boss_probe), source_boss);
     assert_eq!(state.body(&body).unwrap().mesh().contains(boss_probe), source_boss);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert!((volume(&mut reopened, new) - original_volume).abs() < 1e-5 * original_volume);
 }
@@ -615,7 +607,7 @@ fn generated_copy_parameters_cannot_heal_an_unrelated_missing_reference() {
     let missing = probe.new_model_param("2 mm", "mm").unwrap();
     let feature = s.doc_mut().feature_mut(broken).unwrap();
     feature.component = 0;
-    if let solidcraft_doc::FeatureKind::Box { width, .. } = &mut feature.kind {
+    if let tanit_doc::FeatureKind::Box { width, .. } = &mut feature.kind {
         *width = missing.into();
     }
     s.refresh();
@@ -658,7 +650,7 @@ fn external_transfer_entry_and_internal_rotated_transfer_clone_once() {
     assert!(before.min.dist(after.min) < 1e-6);
     assert!(before.max.dist(after.max) < 1e-6);
     assert!(body.transferred);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert!(reopened.model.state().body("Foreign (2)").unwrap().mesh().bounds().min.dist(before.min) < 1e-6);
 }
@@ -672,10 +664,7 @@ fn suppressed_external_entry_does_not_supply_clone_baseline() {
     run(&mut s, "occurrence.move", json!({"occurrence":occurrence,"translate":[25,0,0],"angle":90,"axis":[0,0,1],"capture":true}));
     let skipped = s
         .doc_mut()
-        .add_feature(
-            solidcraft_doc::FeatureKind::BodyTransfer { bodies: vec!["Foreign".into()], from: 0, to: part, transform: solidcraft_doc::IDENTITY },
-            None,
-        )
+        .add_feature(tanit_doc::FeatureKind::BodyTransfer { bodies: vec!["Foreign".into()], from: 0, to: part, transform: tanit_doc::IDENTITY }, None)
         .unwrap();
     s.doc_mut().feature_mut(skipped).unwrap().suppressed = true;
     s.refresh();
@@ -694,12 +683,12 @@ fn transferred_frozen_face_paint_ignores_consumed_legacy_offset() {
     run(&mut s, "appearance.assign", json!({"body":"Foreign","faces":[[1,1,2]],"color":"#00ff00"}));
     s.doc_mut()
         .body_offsets
-        .insert("Foreign".into(), solidcraft_doc::rigid(cad_values::Vec3::new(7.0, 0.0, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0));
+        .insert("Foreign".into(), tanit_doc::rigid(cad_values::Vec3::new(7.0, 0.0, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0));
     s.refresh();
     let part = component(&mut s, "Part");
     run(&mut s, "component.move_bodies", json!({"component":part,"bodies":["Foreign"]}));
     let original = s.doc.appearances.faces.iter().find(|face| face.body == "Foreign").unwrap();
-    let expected = solidcraft_doc::naming::point_on_face(&s.model.state(), original.name.as_ref().unwrap(), original.point).unwrap();
+    let expected = tanit_doc::naming::point_on_face(&s.model.state(), original.name.as_ref().unwrap(), original.point).unwrap();
     copy(&mut s, part);
     let paint = s.doc.appearances.faces.iter().find(|face| face.body == "Foreign (2)").unwrap();
     assert!(paint.point.dist(expected) < 1e-6, "{:?} versus {expected:?}", paint.point);
@@ -708,27 +697,22 @@ fn transferred_frozen_face_paint_ignores_consumed_legacy_offset() {
 #[test]
 fn boundary_material_proof_requires_resolvable_stock_and_void() {
     use cad_values::Vec3;
-    let a = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap().mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
-    let b = solidcraft_kernel::box_solid(Vec3::new(1e-5, 0., 0.), Vec3::new(10.00001, 10., 10.))
+    let a = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.)).unwrap().mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
+    let b = tanit_kernel::box_solid(Vec3::new(1e-5, 0., 0.), Vec3::new(10.00001, 10., 10.))
         .unwrap()
-        .mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3))
+        .mesh(&tanit_kernel::MeshTolerance::chord(1e-3))
         .unwrap();
     let p = Vec3::new(5e-6, 5., 5.);
     assert_ne!(a.contains(p), b.contains(p));
     assert!((super::mesh_distance(&a, p) - 5e-6).abs() < 1e-12);
     assert!((super::mesh_distance(&b, p) - 5e-6).abs() < 1e-12);
     assert!(super::material_probe_matches(&a, &b, p, 1e-3, 1e-3));
-    let shifted = solidcraft_kernel::box_solid(Vec3::new(1., 0., 0.), Vec3::new(11., 10., 10.))
-        .unwrap()
-        .mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3))
-        .unwrap();
+    let shifted =
+        tanit_kernel::box_solid(Vec3::new(1., 0., 0.), Vec3::new(11., 10., 10.)).unwrap().mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
     assert!(!super::material_probe_matches(&a, &shifted, p, 1e-3, 1e-3));
-    let thin =
-        solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 1e-4)).unwrap().mesh(&solidcraft_kernel::MeshTolerance::chord(1e-6)).unwrap();
-    let thin_shifted = solidcraft_kernel::box_solid(Vec3::new(0., 0., 1e-4), Vec3::new(10., 10., 2e-4))
-        .unwrap()
-        .mesh(&solidcraft_kernel::MeshTolerance::chord(1e-6))
-        .unwrap();
+    let thin = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 1e-4)).unwrap().mesh(&tanit_kernel::MeshTolerance::chord(1e-6)).unwrap();
+    let thin_shifted =
+        tanit_kernel::box_solid(Vec3::new(0., 0., 1e-4), Vec3::new(10., 10., 2e-4)).unwrap().mesh(&tanit_kernel::MeshTolerance::chord(1e-6)).unwrap();
     // Every resolvable replacement is void: thin ambiguous material is refused.
     assert!(!super::material_probe_matches(&thin, &thin_shifted, Vec3::new(5., 5., 5e-5), 1e-3, 1e-3));
     assert!(!super::material_probe_matches(&a, &b, p, f64::INFINITY, 1e-3));
@@ -744,13 +728,12 @@ fn frozen_bore_boundary_copy_preserves_stock_void_and_reopen() {
         s
     };
     let mut s = bore(10.);
-    let source = s.model.state().body("Drilled").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
+    let source = s.model.state().body("Drilled").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
     // The exact R4 wall passes through x6; a chord may end either side of that
     // cardinal angle, so its distance is bounded by the requested sag tolerance.
     assert!(super::mesh_distance(&source, Vec3::new(6., 10., 5.)) <= 1e-3);
-    let shifted = bore(11.).model.state().body("Drilled").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
-    let lost =
-        solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(30., 20., 10.)).unwrap().mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
+    let shifted = bore(11.).model.state().body("Drilled").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
+    let lost = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(30., 20., 10.)).unwrap().mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
     assert!(!super::material_probe_matches(&source, &shifted, Vec3::new(6.5, 10., 5.), 1e-3, 1e-3));
     assert!(!super::material_probe_matches(&source, &lost, Vec3::new(10., 10., 5.), 1e-3, 1e-3));
     let created = run(&mut s, "component.from_bodies", json!({"bodies":["Drilled"]}));
@@ -759,7 +742,7 @@ fn frozen_bore_boundary_copy_preserves_stock_void_and_reopen() {
     let check = |session: &Session| {
         let state = session.model.state();
         let body = state.bodies.iter().find(|body| session.doc.model_body_component(body) == copied).unwrap();
-        let mesh = body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
+        let mesh = body.body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
         for (point, stock) in
             [(Vec3::new(5.5, 10., 5.), true), (Vec3::new(6.5, 10., 5.), false), (Vec3::new(10., 10., 5.), false), (Vec3::new(18., 10., 5.), true)]
         {
@@ -767,7 +750,7 @@ fn frozen_bore_boundary_copy_preserves_stock_void_and_reopen() {
         }
     };
     check(&s);
-    check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+    check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
 }
 
 #[cfg(feature = "solidcore")]
@@ -778,7 +761,7 @@ fn frozen_r6_bore_copy_uses_current_geometry_despite_mesh_measure_bias() {
     run(&mut s, "solid.box", json!({"length":20,"width":20,"height":10,"body_name":"Drilled"}));
     run(&mut s, "solid.cylinder", json!({"base":[10,10,0],"radius":6,"height":10,"operation":"cut"}));
     let source = s.model.state().body("Drilled").unwrap().body.clone();
-    let original = solidcraft_kernel::step_export(&[&source], "source").unwrap();
+    let original = tanit_kernel::step_export(&[&source], "source").unwrap();
     let created = run(&mut s, "component.from_bodies", json!({"bodies":["Drilled"]}));
     let part = created["components"][0]["component"].as_u64().unwrap();
     let before = s.doc.to_json();
@@ -786,18 +769,18 @@ fn frozen_r6_bore_copy_uses_current_geometry_despite_mesh_measure_bias() {
     let check = |session: &Session| {
         let state = session.model.state();
         let body = state.bodies.iter().find(|b| session.doc.model_body_component(b) == copied).unwrap();
-        assert_eq!(solidcraft_kernel::certified_prism_equivalent(&source, &body.body).unwrap(), Some(true));
-        let mesh = body.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap();
+        assert_eq!(tanit_kernel::certified_prism_equivalent(&source, &body.body).unwrap(), Some(true));
+        let mesh = body.body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap();
         for (point, material) in
             [(Vec3::new(3., 10., 5.), true), (Vec3::new(5., 10., 5.), false), (Vec3::new(10., 10., 5.), false), (Vec3::new(18., 10., 5.), true)]
         {
             assert_eq!(mesh.contains(point), material, "{point:?}");
         }
         let original_body = state.body("Drilled").unwrap();
-        assert_eq!(solidcraft_kernel::step_export(&[&original_body.body], "source").unwrap(), original);
+        assert_eq!(tanit_kernel::step_export(&[&original_body.body], "source").unwrap(), original);
     };
     check(&s);
-    check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+    check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "edit.redo", json!({}));
@@ -896,7 +879,7 @@ fn paste_new_of_an_import_with_one_label_on_all_solids_moves_the_copy_of_each_bo
     assert_eq!(corners(&s, copied), lifted(), "{:?}", body_names(&s));
     // The copy keeps its bodies and their places when the design is saved and opened again.
     let names = body_names(&s);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(body_names(&reopened), names);
     assert_eq!(corners(&reopened, copied), lifted());
 }
@@ -972,7 +955,7 @@ fn paste_new_of_a_mesh_import_with_one_label_on_all_objects_moves_the_copy_of_ea
 
 #[test]
 fn split_body_plane_trim_clones_its_nested_datum_planes() {
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use tanit_doc::{FeatureKind, PlaneRef};
 
     let mut s = Session::default();
     let parent = component(&mut s, "Parent");
@@ -1029,12 +1012,11 @@ fn cloned_datum_references_follow_the_copy() {
     let new_comp = r["component"].as_u64().unwrap();
     let new_parent_occ = r["occurrence"].as_u64().unwrap();
     let new_child_occ = s.doc.occurrences.iter().find(|o| o.parent == new_comp).unwrap().id;
-    let axis =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::ConstructionAxis { .. })).unwrap();
-    let solidcraft_doc::FeatureKind::ConstructionAxis { def, .. } = &axis.kind else { panic!("expected a construction axis: {:?}", axis.kind) };
-    let solidcraft_doc::construct::AxisDef::TwoPoints { a, .. } = def else { panic!("expected a two-points axis: {def:?}") };
+    let axis = s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::ConstructionAxis { .. })).unwrap();
+    let tanit_doc::FeatureKind::ConstructionAxis { def, .. } = &axis.kind else { panic!("expected a construction axis: {:?}", axis.kind) };
+    let tanit_doc::construct::AxisDef::TwoPoints { a, .. } = def else { panic!("expected a two-points axis: {def:?}") };
     match a {
-        solidcraft_doc::construct::GeoRef::Datum { datum } => {
+        tanit_doc::construct::GeoRef::Datum { datum } => {
             assert_eq!(datum.path, vec![new_parent_occ, new_child_occ], "the datum names the copy's own nested placement");
         }
         other => panic!("expected a datum reference, got {other:?}"),
@@ -1047,8 +1029,8 @@ fn cloned_datum_references_follow_the_copy() {
     run(&mut s, "construct.axis.two_points", json!({"a": format!("o:{outside_occ}/origin/O"), "b": {"point": [12, 0, 0]}, "name": "OutsideAxis"}));
     run(&mut s, "construct.plane.offset", json!({"base": format!("o:{outside_occ}/origin/XY"), "offset": 2, "name": "OutsidePlane"}));
     let copied = run(&mut s, "component.paste_new", json!({"component": parent, "translate": [40, 0, 0]}))["component"].as_u64().unwrap();
-    use solidcraft_doc::construct::{AxisDef, DatumItem, GeoRef};
-    use solidcraft_doc::{FeatureKind, PlaneRef};
+    use tanit_doc::construct::{AxisDef, DatumItem, GeoRef};
+    use tanit_doc::{FeatureKind, PlaneRef};
     let features = || s.doc.features.iter().filter(|f| f.component == copied);
     assert!(
         features().any(|f| matches!(
@@ -1070,8 +1052,8 @@ fn cloned_datum_references_follow_the_copy() {
 
 #[test]
 fn pasted_coil_and_datum_keep_the_selected_ancestor_occurrences() {
-    use solidcraft_doc::construct::{AxisDef, GeoRef};
-    use solidcraft_doc::{AxisRef, FeatureKind};
+    use tanit_doc::construct::{AxisDef, GeoRef};
+    use tanit_doc::{AxisRef, FeatureKind};
 
     for (repeated, different_parent, second_assembly) in [(false, false, false), (true, false, false), (true, true, false), (true, false, true)] {
         let mut s = Session::default();
@@ -1138,8 +1120,8 @@ fn pasted_coil_and_datum_keep_the_selected_ancestor_occurrences() {
 /// not through the Parent's first placement.
 #[test]
 fn pasted_coil_and_datum_go_through_the_parents_second_placement() {
-    use solidcraft_doc::construct::{AxisDef, GeoRef};
-    use solidcraft_doc::{AxisRef, FeatureKind};
+    use tanit_doc::construct::{AxisDef, GeoRef};
+    use tanit_doc::{AxisRef, FeatureKind};
 
     let mut s = Session::default();
     let parent = component(&mut s, "Parent");
@@ -1176,8 +1158,8 @@ fn pasted_coil_and_datum_go_through_the_parents_second_placement() {
 
 #[test]
 fn pasted_move_keeps_its_placed_edge_in_another_component() {
-    use solidcraft_doc::FeatureKind;
-    use solidcraft_doc::construct::GeoRef;
+    use tanit_doc::FeatureKind;
+    use tanit_doc::construct::GeoRef;
 
     let mut s = Session::default();
     let external = component(&mut s, "External");
@@ -1280,7 +1262,7 @@ fn paste_new_copies_a_component_whose_sketch_sits_on_its_own_extruded_face() {
     assert_eq!(top["attachment"], json!("exact_face"), "{top}");
     let hole = top["sketch"].as_u64().unwrap();
     let plane = s.model.state().sketch(hole).unwrap().plane;
-    let centre = solidcraft_kernel::api::Vec3::new(0.0, 0.0, 3.0) - plane.origin;
+    let centre = tanit_kernel::api::Vec3::new(0.0, 0.0, 3.0) - plane.origin;
     run(&mut s, "sketch.circle.center", json!({"center":[centre.dot(plane.x),centre.dot(plane.y)],"radius":3}));
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch":hole,"distance":-3,"operation":"cut"}));
@@ -1297,16 +1279,11 @@ fn paste_new_copies_a_component_whose_sketch_sits_on_its_own_extruded_face() {
         let failing: Vec<String> = s.model.results.iter().filter_map(|r| r.error.as_ref().map(|e| format!("{}: {e}", r.name))).collect();
         assert!(failing.is_empty(), "{failing:?}");
         // The copy's second sketch, the one on its disc's top.
-        let sketches: Vec<u64> = s
-            .doc
-            .features
-            .iter()
-            .filter(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. }))
-            .map(|f| f.id)
-            .collect();
+        let sketches: Vec<u64> =
+            s.doc.features.iter().filter(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).map(|f| f.id).collect();
         assert_eq!(sketches.len(), 2, "{sketches:?}");
         let sketch = sketches[1];
-        assert!(matches!(s.placed_document().sketch_face_attachment(sketch, &s.model), solidcraft_doc::FaceAttachmentStatus::Healthy { .. }));
+        assert!(matches!(s.placed_document().sketch_face_attachment(sketch, &s.model), tanit_doc::FaceAttachmentStatus::Healthy { .. }));
         near(volume(&mut s, new), disc);
     }
 }
@@ -1359,7 +1336,7 @@ fn paste_new_copies_face_features_that_name_no_body() {
 /// copy's own fence (component and path), and the same volume.
 #[test]
 fn paste_new_copies_a_revolve_that_stops_at_a_face_of_its_own_component() {
-    use solidcraft_doc::{FeatureKind, ObjectRef, construct::GeoRef};
+    use tanit_doc::{FeatureKind, ObjectRef, construct::GeoRef};
     let mut s = Session::default();
     let part = component(&mut s, "Part");
     run(&mut s, "solid.box", json!({"corner":[0,0,-2],"length":2,"width":12,"height":4,"body_name":"Fence"}));
@@ -1452,7 +1429,7 @@ fn paste_new_nested_capture_position_and_external_moves_apply_once() {
     near(moved_grand_pos[1], 65.0);
 
     // Round-trip save/load preserves the exact 1x transforms.
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let reopened_session = Session::new(reopened);
     let reopened_grand = occ_world_origin(&reopened_session, &[new_parent_occ, new_child_occ, new_grand_occ]);
     near(reopened_grand[0], 110.0);
@@ -1478,10 +1455,10 @@ fn paste_new_capture_position_keeps_the_input_names_of_the_moves_it_keeps() {
     run(&mut s, "occurrence.move", json!({"occurrence":ext_occ,"path":[ext_occ],"translate":[0,0,5],"capture":false}));
     run(&mut s, "occurrence.move", json!({"occurrence":child_occ,"path":[parent_occ,child_occ],"translate":[10,0,0],"capture":false}));
     run(&mut s, "component.capture_position", json!({}));
-    let is_capture = |f: &&solidcraft_doc::Feature| matches!(f.kind, solidcraft_doc::FeatureKind::CapturePosition { .. });
+    let is_capture = |f: &&tanit_doc::Feature| matches!(f.kind, tanit_doc::FeatureKind::CapturePosition { .. });
     let source = s.doc.features.iter().find(is_capture).unwrap().clone();
     let moved: Vec<u64> = match &source.kind {
-        solidcraft_doc::FeatureKind::CapturePosition { moves, .. } => moves.iter().map(|m| m.occurrence).collect(),
+        tanit_doc::FeatureKind::CapturePosition { moves, .. } => moves.iter().map(|m| m.occurrence).collect(),
         _ => Vec::new(),
     };
     assert_eq!(moved, [ext_occ, child_occ]);
@@ -1495,11 +1472,11 @@ fn paste_new_capture_position_keeps_the_input_names_of_the_moves_it_keeps() {
     let new_parent = copied["component"].as_u64().unwrap();
     let copy = s.doc.features.iter().filter(is_capture).find(|f| f.component == new_parent).unwrap().clone();
     assert_eq!(copy.param_names.len(), copy.kind.inputs().len(), "{:?}", copy.param_names);
-    let plate = s.doc.features.iter().find(|f| f.component == new_parent && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap();
+    let plate = s.doc.features.iter().find(|f| f.component == new_parent && matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap();
     let length = plate.kind.inputs()[0].1.clone();
     assert!(length.contains(copy.param_names[0].as_str()), "the plate's length {length} uses the copy's X distance {:?}", copy.param_names);
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).unwrap();
+    let reopened = tanit_doc::Document::from_json(&saved).unwrap();
     assert_eq!(reopened.feature(copy.id).unwrap().param_names, copy.param_names);
     assert_eq!(reopened.to_json(), saved, "the pasted design opens as it was saved");
 }
@@ -1550,20 +1527,15 @@ fn paste_new_with_uncaptured_pending_move_and_world_capture_preserves_once() {
 
     // Suppressing and unsuppressing the cloned CapturePosition inside new_parent keeps Child
     // cleanly reversible around its baseline (54 + 8 = 62, never 54 + 8 + 8).
-    let cap_in_parent = s
-        .doc
-        .features
-        .iter()
-        .find(|f| f.component == new_parent && matches!(f.kind, solidcraft_doc::FeatureKind::CapturePosition { .. }))
-        .unwrap()
-        .id;
+    let cap_in_parent =
+        s.doc.features.iter().find(|f| f.component == new_parent && matches!(f.kind, tanit_doc::FeatureKind::CapturePosition { .. })).unwrap().id;
     run(&mut s, "timeline.suppress", json!({"feature": cap_in_parent.to_string(), "suppressed": true}));
     near(occ_world_origin(&s, &[new_parent_occ, new_child_occ])[0], 54.0);
     run(&mut s, "timeline.suppress", json!({"feature": cap_in_parent.to_string(), "suppressed": false}));
     near(occ_world_origin(&s, &[new_parent_occ, new_child_occ])[0], 62.0);
 }
 
-fn mat_near(a: &solidcraft_doc::Mat, b: &solidcraft_doc::Mat) {
+fn mat_near(a: &tanit_doc::Mat, b: &tanit_doc::Mat) {
     for (col_a, col_b) in a.iter().zip(b.iter()) {
         for (x, y) in col_a.iter().zip(col_b.iter()) {
             near(*x, *y);
@@ -1600,7 +1572,7 @@ fn paste_new_captured_rotation_and_uncaptured_local_translation_preserves_full_m
     let copied_world = s.occurrence_placement(&[new_parent_occ, new_child_occ]).unwrap().world;
     mat_near(&copied_world, &expected_world);
 
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let reopened_world = reopened.occurrence_placement(&[new_parent_occ, new_child_occ]).unwrap().world;
     mat_near(&reopened_world, &expected_world);
 }
@@ -1661,7 +1633,7 @@ fn paste_new_names_a_copied_cuts_kept_material_as_the_features_after_it_call_it(
     let names: Vec<(&str, u64)> = state.bodies.iter().map(|b| (b.name.as_str(), b.component)).collect();
     let slug = state.body("Slug (2)").unwrap_or_else(|| panic!("the copy's kept material is `Slug (2)`: {names:?}"));
     assert_eq!(slug.component, new, "{names:?}");
-    let m = solidcraft_kernel::measure(&slug.body).unwrap();
+    let m = tanit_kernel::measure(&slug.body).unwrap();
     near(m.volume, 40.0);
     near(m.centroid.z, 35.0);
     assert_eq!(names.len(), 4, "{names:?}");
@@ -1681,9 +1653,8 @@ fn paste_new_copies_keep_their_names_where_a_configuration_suppresses_the_source
     run(&mut s, "solid.box", json!({"name":"First","length":10,"width":10,"height":10,"body_name":"Plate"}));
     run(&mut s, "solid.move", json!({"bodies":["Plate"],"translate":[0,0,5]}));
     let new = copy(&mut s, part)["component"].as_u64().unwrap();
-    let copied = |s: &Session| {
-        s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().clone()
-    };
+    let copied =
+        |s: &Session| s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().clone();
     let first = copied(&s);
     let key = format!("suppress:{}", first.name);
     run(&mut s, "config.configure", json!({"params":[],"features":["First", first.name.clone()]}));
@@ -1691,12 +1662,12 @@ fn paste_new_copies_keep_their_names_where_a_configuration_suppresses_the_source
     run(&mut s, "config.row", json!({"name":"Without","values":{"suppress:First":true, key.clone():false}}));
     run(&mut s, "config.activate", json!({"row":"Without"}));
     assert_eq!(copied(&s).body_names, ["Plate (2)"]);
-    let moved = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, solidcraft_doc::FeatureKind::Move { .. })).unwrap().id;
+    let moved = s.doc.features.iter().find(|f| f.component == new && matches!(f.kind, tanit_doc::FeatureKind::Move { .. })).unwrap().id;
     assert_eq!(s.model.result(moved).and_then(|r| r.error.clone()), None);
     let state = s.model.state();
     let names: Vec<&str> = state.bodies.iter().map(|b| b.name.as_str()).collect();
     let plate = state.body("Plate (2)").unwrap_or_else(|| panic!("{names:?}"));
-    near(solidcraft_kernel::measure(&plate.body).unwrap().centroid.z, 10.0);
+    near(tanit_kernel::measure(&plate.body).unwrap().centroid.z, 10.0);
     assert_eq!(names, ["Plate (2)"]);
     assert_eq!(copied(&s).requested_body_names, ["Plate (2)"]);
 }
@@ -1746,18 +1717,13 @@ fn paste_new_and_move_copy_keep_external_hole_on_reassigned_component() {
         run(&mut s, "edit.redo", json!({}));
         near(volume(&mut s, new_comp), expected_volume);
 
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
         near(volume(&mut reopened, new_comp), expected_volume);
 
-        let hole_diam = s
-            .doc
-            .features
-            .iter()
-            .find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Hole { .. }))
-            .unwrap()
-            .param_names[0]
-            .clone();
+        let hole_diam =
+            s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Hole { .. })).unwrap().param_names[0]
+                .clone();
         run(&mut s, "parameters.change", json!({"name":hole_diam,"expression":"10 mm"}));
         let wider_hole = 40.0 * 40.0 * 20.0 - std::f64::consts::PI * 25.0 * 20.0;
         near(volume(&mut s, new_comp), wider_hole);
@@ -1796,12 +1762,12 @@ fn paste_new_and_move_copy_keep_external_move_on_reassigned_component() {
         run(&mut s, "edit.redo", json!({}));
         near(volume(&mut s, new_comp), 100_000.0);
 
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
         near(volume(&mut reopened, new_comp), 100_000.0);
 
         let copied_move =
-            s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Move { .. })).unwrap().id;
+            s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Move { .. })).unwrap().id;
         let move_z = s.doc.feature(copied_move).unwrap().param_names[2].clone();
         run(&mut s, "parameters.change", json!({"name":move_z,"expression":"50 mm"}));
         let props = run(&mut s, "component.properties", json!({"component":new_comp}));
@@ -1839,19 +1805,19 @@ fn paste_new_keeps_external_hole_and_move_on_owned_component_body() {
     run(&mut s, "edit.redo", json!({}));
     near(volume(&mut s, new_comp), expected_volume);
 
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(volume(&mut reopened, new_comp), expected_volume);
 
     // Every feature in the copy's timeline edits the result, before and after the outside edits.
     let box_len =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().param_names[0]
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().param_names[0]
             .clone();
     let hole_diam =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Hole { .. })).unwrap().param_names[0]
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Hole { .. })).unwrap().param_names[0]
             .clone();
     let move_z =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Move { .. })).unwrap().param_names[2]
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Move { .. })).unwrap().param_names[2]
             .clone();
     run(&mut s, "parameters.change", json!({"name":box_len,"expression":"50 mm"}));
     near(volume(&mut s, new_comp), 50.0 * 40.0 * 20.0 - std::f64::consts::PI * 9.0 * 20.0);
@@ -1897,26 +1863,18 @@ fn paste_new_keeps_later_owned_fillet_editable_after_external_cut() {
         near(volume(&mut s, new_comp), expected(40.0, 2.0));
         near(volume(&mut s, part), expected(40.0, 2.0));
 
-        let copied_radius = s
-            .doc
-            .features
-            .iter()
-            .find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Fillet { .. }))
-            .unwrap()
-            .param_names[0]
+        let copied_radius =
+            s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Fillet { .. })).unwrap().param_names
+                [0]
             .clone();
         run(&mut s, "parameters.change", json!({"name":copied_radius,"expression":"1 mm"}));
         near(volume(&mut s, new_comp), expected(40.0, 1.0));
         near(volume(&mut s, part), expected(40.0, 2.0));
 
         if !reassigned {
-            let copied_box_len = s
-                .doc
-                .features
-                .iter()
-                .find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. }))
-                .unwrap()
-                .param_names[0]
+            let copied_box_len =
+                s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().param_names
+                    [0]
                 .clone();
             run(&mut s, "parameters.change", json!({"name":copied_box_len,"expression":"50 mm"}));
             near(volume(&mut s, new_comp), expected(50.0, 1.0));
@@ -2005,7 +1963,7 @@ fn paste_new_cross_design_keeps_external_hole_on_component() {
     let new_comp = target.doc.occurrences.iter().find(|o| o.id == occ_id).unwrap().component;
     assert_ne!(new_comp, 0);
     near(volume(&mut target, new_comp), expected_volume);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&target.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&target.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(volume(&mut reopened, new_comp), expected_volume);
 }
@@ -2059,7 +2017,7 @@ fn paste_new_handles_transferred_body_removed_externally() {
     assert_ne!(foreign_comp, 0);
     near(volume(&mut target, foreign_comp), 1000.0);
 
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(volume(&mut reopened, new_comp), 1000.0);
 }
@@ -2108,18 +2066,13 @@ fn paste_new_keeps_reentry_after_external_departure_and_move() {
         run(&mut s, "edit.redo", json!({}));
         near(volume(&mut s, new_comp), expected_volume);
 
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
         near(volume(&mut reopened, new_comp), expected_volume);
 
-        let hole_diam = s
-            .doc
-            .features
-            .iter()
-            .find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Hole { .. }))
-            .unwrap()
-            .param_names[0]
-            .clone();
+        let hole_diam =
+            s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Hole { .. })).unwrap().param_names[0]
+                .clone();
         run(&mut s, "parameters.change", json!({"name":hole_diam,"expression":"10 mm"}));
         let wider_hole = 40.0 * 40.0 * 20.0 - std::f64::consts::PI * 25.0 * 20.0;
         near(volume(&mut s, new_comp), wider_hole);
@@ -2174,30 +2127,30 @@ fn paste_new_rebinds_sketch_face_anchor_after_external_move() {
         near(props["total"]["bbox"]["max"][2].as_f64().unwrap(), 50.0);
 
         let copied_sketches: Vec<_> =
-            s.doc.features.iter().filter(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).collect();
+            s.doc.features.iter().filter(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).collect();
         assert_eq!(copied_sketches.len(), 2);
         let first_anchor = crate::cmd::sketch::face::anchor(match &copied_sketches[0].kind {
-            solidcraft_doc::FeatureKind::Sketch { plane, .. } => plane,
+            tanit_doc::FeatureKind::Sketch { plane, .. } => plane,
             _ => panic!("expected sketch"),
         })
         .unwrap();
         if reassigned {
-            assert!(matches!(first_anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::Imported { .. })), "{first_anchor:?}");
+            assert!(matches!(first_anchor.target.certificate, Some(tanit_doc::config::FaceCertificate::Imported { .. })), "{first_anchor:?}");
         } else {
-            assert!(matches!(first_anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::Box { .. })), "{first_anchor:?}");
+            assert!(matches!(first_anchor.target.certificate, Some(tanit_doc::config::FaceCertificate::Box { .. })), "{first_anchor:?}");
         }
         let second_anchor = crate::cmd::sketch::face::anchor(match &copied_sketches[1].kind {
-            solidcraft_doc::FeatureKind::Sketch { plane, .. } => plane,
+            tanit_doc::FeatureKind::Sketch { plane, .. } => plane,
             _ => panic!("expected sketch"),
         })
         .unwrap();
-        assert!(!matches!(second_anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::Imported { .. })), "{second_anchor:?}");
+        assert!(!matches!(second_anchor.target.certificate, Some(tanit_doc::config::FaceCertificate::Imported { .. })), "{second_anchor:?}");
         match s.placed_document().sketch_face_attachment(copied_sketches[0].id, &s.model) {
-            solidcraft_doc::FaceAttachmentStatus::Healthy { plane, .. } => near(plane.origin.z, 40.0),
+            tanit_doc::FaceAttachmentStatus::Healthy { plane, .. } => near(plane.origin.z, 40.0),
             other => panic!("expected healthy first attachment, got {other:?}"),
         }
         match s.placed_document().sketch_face_attachment(copied_sketches[1].id, &s.model) {
-            solidcraft_doc::FaceAttachmentStatus::Healthy { plane, .. } => near(plane.origin.z, 50.0),
+            tanit_doc::FaceAttachmentStatus::Healthy { plane, .. } => near(plane.origin.z, 50.0),
             other => panic!("expected healthy second attachment, got {other:?}"),
         }
         let model_state = s.model.state();
@@ -2217,8 +2170,7 @@ fn paste_new_rebinds_sketch_face_anchor_after_external_move() {
         near(volume(&mut target, foreign_comp), expected(10.0));
 
         let orig_dist = s.doc.feature(ext).unwrap().param_names[0].clone();
-        let copied_ext =
-            s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Extrude { .. })).unwrap();
+        let copied_ext = s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Extrude { .. })).unwrap();
         let copied_dist = copied_ext.param_names[0].clone();
         assert_ne!(orig_dist, copied_dist);
         run(&mut s, "parameters.change", json!({"name":copied_dist,"expression":"20 mm"}));
@@ -2231,7 +2183,7 @@ fn paste_new_rebinds_sketch_face_anchor_after_external_move() {
         run(&mut s, "edit.redo", json!({}));
         near(volume(&mut s, new_comp), expected(10.0));
 
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
         near(volume(&mut reopened, new_comp), expected(10.0));
     }
@@ -2243,7 +2195,7 @@ fn paste_new_rebinds_config_face_column_after_external_move() {
     run(&mut s, "solid.box", json!({"length":10,"width":10,"height":10,"body_name":"Other"}));
     let part = component(&mut s, "Configured");
     let box_id = run(&mut s, "solid.box", json!({"length":20,"width":20,"height":10,"body_name":"Plate"}))["feature"].as_u64().unwrap();
-    let target = solidcraft_doc::config::ConfigFaceTarget {
+    let target = tanit_doc::config::ConfigFaceTarget {
         body: "Plate".into(),
         origin_feature: box_id,
         name: format!("F{box_id}:+z"),
@@ -2252,7 +2204,7 @@ fn paste_new_rebinds_config_face_column_after_external_move() {
     };
     // Configure an unrelated root body column before `Plate` so `clone_targets` skips earlier columns.
     run(&mut s, "config.configure", json!({"materials":["Other"],"face_appearances":[target]}));
-    let face_key = s.doc.config_key(&solidcraft_doc::config::Column::FaceAppearance(target));
+    let face_key = s.doc.config_key(&tanit_doc::config::Column::FaceAppearance(target));
     run(&mut s, "config.row", json!({"name":"Painted","values":{face_key:{"name":"Custom","color":[0,255,0],"opacity":1.0}}}));
 
     run(&mut s, "component.activate", json!({"component":0}));
@@ -2265,8 +2217,8 @@ fn paste_new_rebinds_config_face_column_after_external_move() {
     assert!(s.doc.face_colors(body).iter().any(|(_, look)| look.color == [0, 255, 0]));
     assert!(s.doc.configuration_style_status(&state).is_ok());
 
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-    let mut model = solidcraft_doc::Model::default();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let mut model = tanit_doc::Model::default();
     model.evaluate(&reopened);
     assert!(reopened.configuration_style_status(&model.state()).is_ok());
 }
@@ -2301,7 +2253,7 @@ fn paste_new_handles_owned_body_departed_and_removed_externally() {
     let foreign_comp = target.doc.occurrences.iter().find(|o| o.id == paths[0][0].as_u64().unwrap()).unwrap().component;
     near(volume(&mut target, foreign_comp), 1000.0);
 
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(volume(&mut reopened, new_comp), 1000.0);
 }
@@ -2355,13 +2307,13 @@ fn paste_new_brings_external_edits_in_on_rotated_component_and_sketch_cut() {
 
     // Editing Part's own earlier Box AND brought-in Hole/Move all update `new_comp` independently.
     let box_len =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().param_names[0]
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().param_names[0]
             .clone();
     let hole_diam =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Hole { .. })).unwrap().param_names[0]
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Hole { .. })).unwrap().param_names[0]
             .clone();
     let move_z =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Move { .. })).unwrap().param_names[2]
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Move { .. })).unwrap().param_names[2]
             .clone();
     run(&mut s, "parameters.change", json!({"name":box_len,"expression":"50 mm"}));
     near(volume(&mut s, new_comp), expected(50.0, 4.0));
@@ -2380,7 +2332,7 @@ fn paste_new_brings_external_edits_in_on_rotated_component_and_sketch_cut() {
     run(&mut s, "edit.redo", json!({}));
     near(volume(&mut s, new_comp), expected(40.0, 4.0));
 
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(volume(&mut reopened, new_comp), expected(40.0, 4.0));
 }
@@ -2431,34 +2383,32 @@ fn paste_new_folds_earlier_features_with_notice_when_external_combine_uses_outsi
 
     // Zero dead earlier Box or pre-cut Fillet in the copy's timeline.
     assert!(
-        !s.doc.features.iter().any(
-            |f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. } | solidcraft_doc::FeatureKind::Fillet { .. })
-        ),
+        !s.doc
+            .features
+            .iter()
+            .any(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Box { .. } | tanit_doc::FeatureKind::Fillet { .. })),
         "folded earlier features must be dropped, not left dead"
     );
 
     // Post-cut Sketch is rebound onto the Import certificate and has zero lost links.
-    let copied_sketch =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap();
+    let copied_sketch = s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).unwrap();
     let anchor = crate::cmd::sketch::face::anchor(match &copied_sketch.kind {
-        solidcraft_doc::FeatureKind::Sketch { plane, .. } => plane,
+        tanit_doc::FeatureKind::Sketch { plane, .. } => plane,
         _ => panic!("expected sketch"),
     })
     .unwrap();
-    assert!(matches!(anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::Imported { .. })), "{anchor:?}");
-    assert!(matches!(s.placed_document().sketch_face_attachment(copied_sketch.id, &s.model), solidcraft_doc::FaceAttachmentStatus::Healthy { .. }));
+    assert!(matches!(anchor.target.certificate, Some(tanit_doc::config::FaceCertificate::Imported { .. })), "{anchor:?}");
+    assert!(matches!(s.placed_document().sketch_face_attachment(copied_sketch.id, &s.model), tanit_doc::FaceAttachmentStatus::Healthy { .. }));
     let state = s.model.state();
     assert!(state.sketch(copied_sketch.id).unwrap().sketch.links.iter().all(|l| !l.lost));
 
     // Later Chamfer and Extrude both edit the copy independently.
     let chamfer_dist =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Chamfer { .. })).unwrap().param_names
-            [0]
-        .clone();
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Chamfer { .. })).unwrap().param_names[0]
+            .clone();
     let ext_dist =
-        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, solidcraft_doc::FeatureKind::Extrude { .. })).unwrap().param_names
-            [0]
-        .clone();
+        s.doc.features.iter().find(|f| f.component == new_comp && matches!(f.kind, tanit_doc::FeatureKind::Extrude { .. })).unwrap().param_names[0]
+            .clone();
     run(&mut s, "parameters.change", json!({"name":chamfer_dist,"expression":"2 mm"}));
     near(volume(&mut s, new_comp), expected(2.0, 5.0));
     run(&mut s, "parameters.change", json!({"name":ext_dist,"expression":"10 mm"}));
@@ -2479,7 +2429,7 @@ fn paste_new_folds_earlier_features_with_notice_when_external_combine_uses_outsi
     run(&mut s, "edit.redo", json!({}));
     near(volume(&mut s, new_comp), expected(1.0, 5.0));
 
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(reopened.doc.features.iter().all(|f| reopened.model.result(f.id).is_some_and(|r| r.error.is_none())));
     near(volume(&mut reopened, new_comp), expected(1.0, 5.0));
 }
@@ -2539,7 +2489,7 @@ fn a_pasted_copy_keeps_its_decals_on_its_own_faces() {
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(s.doc.canvases.len(), 2);
-    let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(reopened.doc.canvases.len(), 2);
     let (_, again) = shown(&reopened, &name);
     near(again.z, original.z + 50.0);
@@ -2575,7 +2525,7 @@ fn a_pasted_copys_image_lies_on_the_copied_construction_plane() {
     run(&mut s, "component.paste_new", json!({"component": part_id, "translate": [0, 0, 50]}));
     assert_eq!(s.doc.canvases.len(), 2);
     let copy = s.doc.canvases[1].clone();
-    let (solidcraft_doc::PlaneRef::Construction { feature, .. }, solidcraft_doc::PlaneRef::Construction { feature: first, .. }) =
+    let (tanit_doc::PlaneRef::Construction { feature, .. }, tanit_doc::PlaneRef::Construction { feature: first, .. }) =
         (&copy.plane, &s.doc.canvases[0].plane)
     else {
         panic!("{:?}", copy.plane)
@@ -2751,10 +2701,10 @@ fn paste_new_drops_stale_point_face_appearance_and_keeps_strict_refusal() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 2, "width": 2, "height": 2, "body_name": "Foreign"}));
     run(&mut s, "appearance.assign", json!({"body": "Foreign", "faces": [[1, 1, 2]], "color": "#00ff00"}));
-    s.doc_mut().appearances.faces.push(solidcraft_doc::appearance::FaceLook {
+    s.doc_mut().appearances.faces.push(tanit_doc::appearance::FaceLook {
         body: "Foreign".into(),
         point: cad_values::Vec3::new(100.0, 100.0, 100.0),
-        look: solidcraft_doc::appearance::Look::custom([0xff, 0x00, 0x00], 1.0),
+        look: tanit_doc::appearance::Look::custom([0xff, 0x00, 0x00], 1.0),
         name: None,
         strict_name: false,
         certificate: None,
@@ -2784,11 +2734,11 @@ fn paste_new_recovers_positional_face_name_on_frozen_body() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 2, "width": 2, "height": 2, "body_name": "Foreign"}));
     let top_point = cad_values::Vec3::new(1.0, 1.0, 2.0);
-    let top_index = solidcraft_doc::appearance::face_index_at(s.model.state().body("Foreign").unwrap(), top_point).unwrap();
-    s.doc_mut().appearances.faces.push(solidcraft_doc::appearance::FaceLook {
+    let top_index = tanit_doc::appearance::face_index_at(s.model.state().body("Foreign").unwrap(), top_point).unwrap();
+    s.doc_mut().appearances.faces.push(tanit_doc::appearance::FaceLook {
         body: "Foreign".into(),
         point: top_point,
-        look: solidcraft_doc::appearance::Look::custom([0x00, 0xff, 0x00], 1.0),
+        look: tanit_doc::appearance::Look::custom([0x00, 0xff, 0x00], 1.0),
         name: Some(format!("Foreign:face:{top_index}")),
         strict_name: false,
         certificate: None,
@@ -2805,7 +2755,7 @@ fn paste_new_recovers_positional_face_name_on_frozen_body() {
 
 #[test]
 fn namespace_component_copy_avoids_existing_text_names() {
-    let mut source = solidcraft_doc::Document::new("source");
+    let mut source = tanit_doc::Document::new("source");
     source.create_parameter_group("servo", None, true).unwrap();
     source.set_param("servo.width", "4 mm", None, None).unwrap();
     source.set_param("span", "servo.width * 2", None, None).unwrap();
@@ -2816,10 +2766,10 @@ fn namespace_component_copy_avoids_existing_text_names() {
     assert_eq!(names["servo.width"], "servo_width_2");
     assert_eq!(target.doc.param("span").unwrap().expr, "servo_width_2 * 2");
     assert_eq!(target.doc.param_values().0["span"].v, 8.0);
-    let mut table = solidcraft_doc::config::ConfigTable::default();
-    table.columns.push(solidcraft_doc::config::Column::Param("servo.width".into()));
-    table.clone_targets(&solidcraft_doc::config::ConfigCloneMaps { parameters: names, ..Default::default() }).unwrap();
-    assert!(table.columns.contains(&solidcraft_doc::config::Column::Param("servo_width_2".into())));
-    let reopened = solidcraft_doc::Document::from_json(&target.doc.to_json()).unwrap();
+    let mut table = tanit_doc::config::ConfigTable::default();
+    table.columns.push(tanit_doc::config::Column::Param("servo.width".into()));
+    table.clone_targets(&tanit_doc::config::ConfigCloneMaps { parameters: names, ..Default::default() }).unwrap();
+    assert!(table.columns.contains(&tanit_doc::config::Column::Param("servo_width_2".into())));
+    let reopened = tanit_doc::Document::from_json(&target.doc.to_json()).unwrap();
     assert!(reopened.load_warnings.is_empty(), "{:?}", reopened.load_warnings);
 }

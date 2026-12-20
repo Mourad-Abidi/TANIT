@@ -73,7 +73,7 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
         return Err(HostError::InvalidInput { field: "path".into(), reason: "choose a named, visible file".into() }.into());
     }
     // The caller's file scope decides where the file may go; the plugin itself reaches no file.
-    solidcraft_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
+    tanit_io::vfs::check(path).map_err(|e| HostError::PermissionDenied { permission: e.to_string() })?;
     let package = checked_package(session, exporter)?;
     let runtime = package.manifest.runtime.as_ref().ok_or_else(|| error("no executable runtime"))?;
     let declared = runtime.entries.iter().find(|entry| entry.name == exporter.entry).ok_or_else(|| error("unknown entry"))?;
@@ -113,7 +113,7 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
         // The guest's stack is on this thread's: run it on a thread with room for the stack the
         // exporter asks for and the host's own calls, as an import does.
         let stack = runtime.limits.stack_kib.map_or(512 * 1024, |kib| kib as usize * 1024).saturating_add(8 << 20);
-        let progress = solidcraft_doc::progress::current();
+        let progress = tanit_doc::progress::current();
         let result = std::thread::scope(|scope| {
             std::thread::Builder::new()
                 .name("plugin-export".into())
@@ -121,14 +121,14 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
                 .spawn_scoped(scope, || {
                     // No command an exporter runs reaches a file, not even a font or a linked design.
                     let export = || {
-                        solidcraft_io::vfs::scoped(Some(Default::default()), || {
+                        tanit_io::vfs::scoped(Some(Default::default()), || {
                             let (host, exported) =
                                 craft_plugin_wasm::run_export(host, &package.manifest, &package.component, &exporter.entry, options);
                             exported.map_err(|error| super::messages::with_log(error, host.messages))
                         })
                     };
                     match progress {
-                        Some(progress) => solidcraft_doc::progress::watch(progress, export),
+                        Some(progress) => tanit_doc::progress::watch(progress, export),
                         None => export(),
                     }
                 })
@@ -137,13 +137,13 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
                 .map_err(|_| HostError::Trap { reason: "the export stopped unexpectedly".into() })?
         });
         let bytes = result?;
-        if solidcraft_doc::progress::cancelled() {
+        if tanit_doc::progress::cancelled() {
             return Err(HostError::Cancelled.into());
         }
         let files = if exporter.output == ExportOutput::Files {
             write_archive(path, &bytes, overwrite)?
         } else {
-            solidcraft_io::write_atomic(Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+            tanit_io::write_atomic(Path::new(path), &bytes, false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
             vec![path.to_string()]
         };
         Ok(ExportedFile {
@@ -167,7 +167,7 @@ fn convert(session: &mut Session, exporter: &FormatSlot, path: &str, options: &V
 /// Validate all entries before touching either destination, including a target kept as a zip.
 #[cfg(all(feature = "plugins", any(target_arch = "x86_64", target_arch = "aarch64")))]
 fn write_archive(path: &str, bytes: &[u8], overwrite: bool) -> Result<Vec<String>> {
-    use solidcraft_io::safe_zip::{self, Error};
+    use tanit_io::safe_zip::{self, Error};
     const MAX_BYTES: u64 = craft_plugin::MAX_EXPORT_FILE_BYTES as u64;
     const LIMITS: safe_zip::Limits = safe_zip::Limits { max_entries: 10_000, max_entry_bytes: MAX_BYTES, max_total_bytes: MAX_BYTES };
     let files = safe_zip::read(bytes, LIMITS).map_err(|error| match error {
@@ -178,10 +178,10 @@ fn write_archive(path: &str, bytes: &[u8], overwrite: bool) -> Result<Vec<String
     // A folder that already exists is a folder, whatever its name ends with.
     let folder = std::fs::metadata(path).is_ok_and(|m| m.is_dir());
     if !folder && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) {
-        solidcraft_io::write_atomic(path, bytes, false).map_err(|e| EngineError::Other(e.to_string()))?;
+        tanit_io::write_atomic(path, bytes, false).map_err(|e| EngineError::Other(e.to_string()))?;
         Ok(vec![path.to_string_lossy().into_owned()])
     } else {
-        solidcraft_io::safe_write::write_files_atomic(path, &files, overwrite).map_err(|e| EngineError::Other(e.to_string()))?;
+        tanit_io::safe_write::write_files_atomic(path, &files, overwrite).map_err(|e| EngineError::Other(e.to_string()))?;
         Ok(files.iter().map(|f| path.join(&f.path).to_string_lossy().into_owned()).collect())
     }
 }

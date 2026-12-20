@@ -4,10 +4,10 @@
 //! every feature's faces (#7990, see `lineage::sheet_lineage`).
 
 use cad_values::{Loop2, Seg2, Vec2};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use cad_values::Region2;
-use solidcraft_feature_sheet_metal::{CornerRelief, Development, JointKind, Sheet, Surface};
+use tanit_feature_sheet_metal::{CornerRelief, Development, JointKind, Sheet, Surface};
 
 use crate::sheet_surface::Piece;
 use crate::sheet_surface_convert::{HoleRecord, PanelMade, RimEdge, SheetFace, SheetPart};
@@ -24,7 +24,7 @@ use crate::SurfaceSheet;
 pub(crate) enum FaceRole {
     Cap { surface: bool, at: Vec2 },
     Wall { a: Vec2, b: Vec2, mid: Vec2, source: Option<Vec<crate::sheet_surface::ConvertedEdge>> },
-    Bead { bead: usize, face: solidcraft_feature_sheet_metal::BeadFace },
+    Bead { bead: usize, face: tanit_feature_sheet_metal::BeadFace },
     Perforation { feature: u64, hole: usize, wall: usize },
 }
 
@@ -196,7 +196,7 @@ impl<'a> FaceNamer<'a> {
 }
 
 /// Where the center lines of the zones of the bends `joints` cross in the flat of `dev`: the
-/// middle of their corner's relief (see `solidcraft_feature_sheet_metal`'s corner cut). None where either
+/// middle of their corner's relief (see `tanit_feature_sheet_metal`'s corner cut). None where either
 /// bend has no zone, or the two run alike.
 fn corner_center(dev: &Development, joints: [usize; 2]) -> Option<Vec2> {
     let line = |j: usize| {
@@ -367,19 +367,19 @@ fn on_seg(s: &Seg2, p: Vec2, tol: f64) -> bool {
 /// The names of `body`'s faces from those of the body its operation's first operand was
 /// (`before`), through the operation's history: a face kept, trimmed or split from a named face
 /// keeps its name; a face the operation made has none. All none without a history.
-pub(crate) fn carried<T: Clone>(before: &[Option<T>], body: &solidcraft_kernel::Body) -> Vec<Option<T>> {
+pub(crate) fn carried<T: Clone>(before: &[Option<T>], body: &tanit_kernel::Body) -> Vec<Option<T>> {
     carried_from(before, &[], body)
 }
 
 /// Carry parts from both operands when a result face has exactly one source.
-pub(crate) fn carried_from<T: Clone>(before: &[Option<T>], tool: &[Option<T>], body: &solidcraft_kernel::Body) -> Vec<Option<T>> {
+pub(crate) fn carried_from<T: Clone>(before: &[Option<T>], tool: &[Option<T>], body: &tanit_kernel::Body) -> Vec<Option<T>> {
     let n = body.face_count();
     let Some(h) = body.history().filter(|h| h.faces.len() == n) else { return vec![None; n] };
     h.faces
         .iter()
         .map(|p| match p.origins.as_slice() {
-            [solidcraft_kernel::api::record::brep::history::FaceOrigin::Face { operand: 0, face }] => before.get(*face).cloned().flatten(),
-            [solidcraft_kernel::api::record::brep::history::FaceOrigin::Face { operand: 1, face }] => tool.get(*face).cloned().flatten(),
+            [tanit_kernel::api::record::brep::history::FaceOrigin::Face { operand: 0, face }] => before.get(*face).cloned().flatten(),
+            [tanit_kernel::api::record::brep::history::FaceOrigin::Face { operand: 1, face }] => tool.get(*face).cloned().flatten(),
             _ => None,
         })
         .collect()
@@ -551,7 +551,7 @@ pub(crate) fn root(sheet: &Sheet, recipes: &[(String, PanelMade)], i: usize) -> 
 
 /// The anchor on panel `i` of the bend that makes it, and the span along the anchor the bend's
 /// far side runs; none for a panel no bend makes.
-fn bend_making(sheet: &Sheet, i: usize) -> Option<(solidcraft_feature_sheet_metal::Anchor, (f64, f64))> {
+fn bend_making(sheet: &Sheet, i: usize) -> Option<(tanit_feature_sheet_metal::Anchor, (f64, f64))> {
     sheet.joints.iter().find_map(|j| match &j.kind {
         JointKind::Bend(b) if j.b.panel == i => Some((j.b, b.ends.far)),
         _ => None,
@@ -563,7 +563,7 @@ fn bend_making(sheet: &Sheet, i: usize) -> Option<(solidcraft_feature_sheet_meta
 /// that bend leaves, as a later panel's are what the bend that makes it leaves (its far edge, its
 /// two ends), so none is left for the model to name from geometry. None for any other panel, a
 /// later flange's bend on the panel never counting (a rim keeps its name when one is added).
-fn contour_bend(sheet: &Sheet, recipes: &[(String, PanelMade)], i: usize) -> Option<(solidcraft_feature_sheet_metal::Anchor, (f64, f64))> {
+fn contour_bend(sheet: &Sheet, recipes: &[(String, PanelMade)], i: usize) -> Option<(tanit_feature_sheet_metal::Anchor, (f64, f64))> {
     let made = |k: usize| sheet.panels.get(k).and_then(|p| recipes.iter().find(|(key, _)| *key == p.name)).map(|(_, m)| m);
     let Some(PanelMade::Contour { feature, .. }) = made(i) else { return None };
     sheet.joints.iter().find_map(|j| match &j.kind {
@@ -599,7 +599,7 @@ fn sketch_line(sheet: &Sheet, curves: &[(String, String, Vec2, Vec2)], i: usize,
 fn edge_of_bend(
     sheet: &Sheet,
     outline: &[(Vec2, Vec2)],
-    an: solidcraft_feature_sheet_metal::Anchor,
+    an: tanit_feature_sheet_metal::Anchor,
     (lo, hi): (f64, f64),
     a: Vec2,
     b: Vec2,

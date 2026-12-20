@@ -27,8 +27,8 @@ use std::sync::Arc;
 use egui::{Align, Color32, ColorImage, Id, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2, pos2, vec2};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_theme::Tokens;
+use tanit_kernel::api::record::Vec3;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::ui_kit::{self, BackingTooltipExt as _, Container, Surface};
@@ -185,7 +185,7 @@ impl Row {
                 .anchor
                 .get("face")
                 .and_then(Value::as_str)
-                .and_then(|f| solidcraft_engine::doc::persistent_name::FaceName::parse(f).ok())
+                .and_then(|f| tanit_engine::doc::persistent_name::FaceName::parse(f).ok())
                 .and_then(|f| f.made_by())
                 .map(|f| f.0)
                 .or_else(|| self.anchor.get("maker").and_then(Value::as_u64))
@@ -336,13 +336,13 @@ pub(crate) fn me() -> String {
         .iter()
         .find_map(|k| std::env::var(k).ok())
         .map(|n| n.trim().to_owned())
-        .filter(|n| solidcraft_engine::io::markups::check_person(n).is_ok())
+        .filter(|n| tanit_engine::io::markups::check_person(n).is_ok())
         .unwrap_or_else(|| "reviewer".to_owned())
 }
 
 /// The set's file, beside the design, while the design has one.
 fn set_of(app: &SolveApp) -> Option<String> {
-    app.session.path.as_deref().filter(|p| !p.trim().is_empty()).map(solidcraft_engine::io::markups::beside)
+    app.session.path.as_deref().filter(|p| !p.trim().is_empty()).map(tanit_engine::io::markups::beside)
 }
 
 /// The file's length and change time, where there is a file system to ask.
@@ -478,12 +478,12 @@ pub(crate) fn mark_at(app: &mut SolveApp, rect: Rect, at: Pos2) {
 fn edge_name(app: &SolveApp, body: &str, index: usize) -> Option<String> {
     let st = app.session.world_state().ok()?;
     let b = st.body(body)?;
-    solidcraft_engine::doc::naming::edge_names(b).get(index).filter(|n| !n.is_empty()).cloned()
+    tanit_engine::doc::naming::edge_names(b).get(index).filter(|n| !n.is_empty()).cloned()
 }
 
 /// The body a markup names, else the one body its feature made (renamed since), as
 /// `markup.list` finds it.
-fn body_of<'a>(st: &'a solidcraft_engine::doc::ModelState, row: &Row) -> Option<&'a solidcraft_engine::doc::ModelBody> {
+fn body_of<'a>(st: &'a tanit_engine::doc::ModelState, row: &Row) -> Option<&'a tanit_engine::doc::ModelBody> {
     let name = row.text_of("body");
     st.body(&name).filter(|b| !b.body.is_mesh()).or_else(|| {
         let maker = row.anchor.get("maker").and_then(Value::as_u64).filter(|m| *m != 0)?;
@@ -536,8 +536,8 @@ fn select(app: &mut SolveApp, row: &Row) {
             match kind {
                 "face" => {
                     let name = row.text_of("face");
-                    let names = solidcraft_engine::doc::naming::face_names(b);
-                    let Some(index) = names.iter().position(|n| !n.is_empty() && solidcraft_engine::doc::persistent_name::same_face(n, &name)) else {
+                    let names = tanit_engine::doc::naming::face_names(b);
+                    let Some(index) = names.iter().position(|n| !n.is_empty() && tanit_engine::doc::persistent_name::same_face(n, &name)) else {
                         return;
                     };
                     json!({"type": "face", "body": body, "index": index, "point": at})
@@ -564,13 +564,13 @@ pub(crate) fn on_words(app: &SolveApp, row: &Row) -> String {
         ("body", _) => body,
         ("feature", f) => fmt("review.on_feature", &[("name", &f.unwrap_or_else(|| row.text_of("name")))]),
         ("occurrence", _) => fmt("review.on_component", &[("name", &row.text_of("name"))]),
-        ("point", _) => solidcraft_ui_text::tr("review.on_point").to_owned(),
-        _ => solidcraft_ui_text::tr("review.on_view").to_owned(),
+        ("point", _) => tanit_ui_text::tr("review.on_point").to_owned(),
+        _ => tanit_ui_text::tr("review.on_view").to_owned(),
     }
 }
 
 fn fmt(id: &str, args: &[(&str, &str)]) -> String {
-    solidcraft_ui_text::format(id, args)
+    tanit_ui_text::format(id, args)
 }
 
 /// "5 min ago", from Unix seconds.
@@ -579,7 +579,7 @@ fn ago(at: u64) -> String {
     let s = now.saturating_sub(at);
     let n = |v: u64| v.to_string();
     if s < 60 {
-        solidcraft_ui_text::tr("review.ago_now").to_owned()
+        tanit_ui_text::tr("review.ago_now").to_owned()
     } else if s < 3600 {
         fmt("review.ago_minutes", &[("n", &n(s / 60))])
     } else if s < 86_400 {
@@ -594,19 +594,19 @@ fn row_line(app: &SolveApp, row: &Row) -> (String, bool) {
     match (row.look(), &row.outcome) {
         (Look::Done, Some(o)) => (fmt("review.done_by", &[("by", &o.by), ("reason", &o.reason)]), false),
         (Look::Rejected, Some(o)) => (fmt("review.rejected_why", &[("reason", &o.reason)]), false),
-        (Look::Gone, _) => (solidcraft_ui_text::tr("review.gone_line").to_owned(), true),
-        (Look::Hidden, _) => (solidcraft_ui_text::tr("review.hidden_line").to_owned(), false),
+        (Look::Gone, _) => (tanit_ui_text::tr("review.gone_line").to_owned(), true),
+        (Look::Hidden, _) => (tanit_ui_text::tr("review.hidden_line").to_owned(), false),
         _ => {
             let mut words = vec![on_words(app, row)];
             let replies = row.thread.len().saturating_sub(1);
             if replies == 1 {
-                words.push(solidcraft_ui_text::tr("review.one_reply").to_owned());
+                words.push(tanit_ui_text::tr("review.one_reply").to_owned());
             } else if replies > 1 {
                 words.push(fmt("review.replies", &[("count", &replies.to_string())]));
             }
             match row.images.len() {
                 0 => {}
-                1 => words.push(solidcraft_ui_text::tr("review.one_picture").to_owned()),
+                1 => words.push(tanit_ui_text::tr("review.one_picture").to_owned()),
                 n => words.push(fmt("review.pictures", &[("count", &n.to_string())])),
             }
             (words.join(" · "), false)
@@ -768,7 +768,7 @@ fn pins(app: &mut SolveApp, ui: &mut egui::Ui, proj: &crate::viewport::Proj, rec
             let size = if on { r * 1.25 } else { r };
             paint_pin(&painter, tip, size, colour(m.look(), on), m.look(), Some(m.id), on);
             let hit = Rect::from_center_size(head(tip, size), Vec2::splat(size * 2.4));
-            solidcraft_ui_registry::publish_handle(&format!("review:pin:{}", m.id), head(tip, size));
+            tanit_ui_registry::publish_handle(&format!("review:pin:{}", m.id), head(tip, size));
             let resp = ui.interact(hit, Id::unique(("sc_review_pin", m.id)), Sense::click());
             if resp.clicked() {
                 clicked = Some(m.id);
@@ -816,7 +816,7 @@ fn mark_button(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) -> Option<Rect
     }
     let can = set_of(app).is_some();
     let resp = ui.interact(button, Id::unique("sc_review_mark"), if can { Sense::click() } else { Sense::hover() });
-    solidcraft_ui_registry::publish_handle("review:mark", button.center());
+    tanit_ui_registry::publish_handle("review:mark", button.center());
     let painter = ui.painter_at(rect);
     let fill = if !can {
         t.text_dim
@@ -901,7 +901,7 @@ fn review_list(app: &mut SolveApp, ctx: &egui::Context, rect: Rect) -> Option<Re
     if close {
         let _ = app.run("view.review", json!({"visible": false}));
     }
-    solidcraft_ui_registry::publish_rect("review:list", shown.inner);
+    tanit_ui_registry::publish_rect("review:list", shown.inner);
     Some(shown.inner)
 }
 
@@ -921,14 +921,14 @@ fn list_head(app: &mut SolveApp, ui: &mut egui::Ui, close: &mut bool) {
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let x = small_icon(ui, "close", app.tr("review.close"));
-            solidcraft_ui_registry::publish_handle("review:close", x.rect.center());
+            tanit_ui_registry::publish_handle("review:close", x.rect.center());
             if x.clicked() {
                 *close = true;
             }
             let eye = if app.review.pins_hidden { "suppress" } else { "eye" };
             let tip = if app.review.pins_hidden { app.tr("review.show_pins") } else { app.tr("review.hide_pins") };
             let e = small_icon(ui, eye, tip);
-            solidcraft_ui_registry::publish_handle("review:eye", e.rect.center());
+            tanit_ui_registry::publish_handle("review:eye", e.rect.center());
             if e.clicked() {
                 app.review.pins_hidden = !app.review.pins_hidden;
             }
@@ -949,7 +949,7 @@ fn list_filters(app: &mut SolveApp, ui: &mut egui::Ui) {
             let on = app.review.filter == f;
             let label = fmt(key, &[("count", &n.to_string())]);
             let b = ui_kit::button(ui, label, if on { ui_kit::Button::SmallSelected } else { ui_kit::Button::Small });
-            solidcraft_ui_registry::publish_handle(&format!("review:filter:{handle}"), b.rect.center());
+            tanit_ui_registry::publish_handle(&format!("review:filter:{handle}"), b.rect.center());
             if b.clicked() {
                 app.review.filter = f;
             }
@@ -975,7 +975,7 @@ fn list_rows(app: &mut SolveApp, ui: &mut egui::Ui) -> Option<u64> {
             let width = ui.available_width();
             let height = 48.0;
             let (row, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
-            solidcraft_ui_registry::publish_handle(&format!("review:row:{}", m.id), row.center());
+            tanit_ui_registry::publish_handle(&format!("review:row:{}", m.id), row.center());
             let p = ui.painter();
             if on {
                 p.rect(row, f32::from(t.control_radius), t.accent_soft, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
@@ -1050,7 +1050,7 @@ fn card(app: &mut SolveApp, ctx: &egui::Context, view: Rect, list: Option<Rect>,
         Some(Do::Attach(id)) => attach(app, id),
         None => {}
     }
-    solidcraft_ui_registry::publish_rect("review:card", shown.inner);
+    tanit_ui_registry::publish_rect("review:card", shown.inner);
     Some(shown.inner)
 }
 
@@ -1075,7 +1075,7 @@ fn note_box(ui: &mut egui::Ui, id: Id, text: &mut String, hint: &str) -> egui::R
     }
     #[cfg(target_arch = "wasm32")]
     {
-        ui_kit::text_area(ui, hint, id, text, 3, solidcraft_engine::io::markups::MAX_NOTE)
+        ui_kit::text_area(ui, hint, id, text, 3, tanit_engine::io::markups::MAX_NOTE)
     }
 }
 
@@ -1108,8 +1108,8 @@ fn card_head(ui: &mut egui::Ui, status: &str, tone: Color32, title: &str, out: &
         pill(ui, status, tone);
         ui.label(RichText::new(title).strong().size(t.font_body).color(t.text));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let x = small_icon(ui, "close", solidcraft_ui_text::tr("ui.close"));
-            solidcraft_ui_registry::publish_handle("review:card:close", x.rect.center());
+            let x = small_icon(ui, "close", tanit_ui_text::tr("ui.close"));
+            tanit_ui_registry::publish_handle("review:card:close", x.rect.center());
             if x.clicked() {
                 *out = Some(Do::Close);
             }
@@ -1131,7 +1131,7 @@ fn new_card(app: &mut SolveApp, ui: &mut egui::Ui) -> Option<Do> {
     ui.add_space(t.space_4);
     let id = Id::unique("sc_review_note");
     let field = note_box(ui, id, &mut draft.text, app.tr("review.note_hint"));
-    solidcraft_ui_registry::publish_handle("review:note", field.rect.center());
+    tanit_ui_registry::publish_handle("review:note", field.rect.center());
     if !field.has_focus() && draft.text.is_empty() && !ui.memory(|m| m.has_focus(id)) {
         field.request_focus();
     }
@@ -1139,12 +1139,12 @@ fn new_card(app: &mut SolveApp, ui: &mut egui::Ui) -> Option<Do> {
     ui.horizontal(|ui| {
         let can = !draft.text.trim().is_empty();
         let add = ui.add_enabled_ui(can, |ui| ui_kit::button(ui, app.tr("review.add"), ui_kit::Button::Primary)).inner;
-        solidcraft_ui_registry::publish_handle("review:add", add.rect.center());
+        tanit_ui_registry::publish_handle("review:add", add.rect.center());
         if add.clicked() {
             out = Some(Do::Add);
         }
         let cancel = ui_kit::button(ui, app.tr("review.cancel"), ui_kit::Button::Normal);
-        solidcraft_ui_registry::publish_handle("review:cancel", cancel.rect.center());
+        tanit_ui_registry::publish_handle("review:cancel", cancel.rect.center());
         if cancel.clicked() {
             out = Some(Do::Close);
         }
@@ -1233,7 +1233,7 @@ fn read_card(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row) -> Option<Do> {
     let id = Id::unique(("sc_review_reply", row.id));
     let mut reply = std::mem::take(&mut app.review.reply);
     let field = note_box(ui, id, &mut reply, app.tr("review.reply_hint"));
-    solidcraft_ui_registry::publish_handle("review:reply", field.rect.center());
+    tanit_ui_registry::publish_handle("review:reply", field.rect.center());
     let send_key = field.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
     if send_key {
         // The Enter that sends is not part of the reply.
@@ -1244,7 +1244,7 @@ fn read_card(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row) -> Option<Do> {
     let send = ui.horizontal(|ui| {
         let can = !reply.trim().is_empty();
         let b = ui.add_enabled_ui(can, |ui| ui_kit::button(ui, app.tr("review.send"), ui_kit::Button::Small)).inner;
-        solidcraft_ui_registry::publish_handle("review:send", b.rect.center());
+        tanit_ui_registry::publish_handle("review:send", b.rect.center());
         can && (b.clicked() || send_key)
     });
     if send.inner {
@@ -1262,27 +1262,27 @@ fn read_card(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row) -> Option<Do> {
 fn tools(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row, out: &mut Option<Do>) {
     ui.horizontal_wrapped(|ui| {
         let go = ui_kit::button(ui, app.tr("review.go_there"), ui_kit::Button::Small);
-        solidcraft_ui_registry::publish_handle("review:go_there", go.rect.center());
+        tanit_ui_registry::publish_handle("review:go_there", go.rect.center());
         if go.clicked() {
             *out = Some(Do::GoThere(Box::new(row.clone())));
         }
         if matches!(row.kind(), "face" | "edge" | "body" | "feature") && row.look() != Look::Gone && row.look() != Look::Hidden {
             let s = ui_kit::button(ui, app.tr("review.select"), ui_kit::Button::Small);
-            solidcraft_ui_registry::publish_handle("review:select", s.rect.center());
+            tanit_ui_registry::publish_handle("review:select", s.rect.center());
             if s.clicked() {
                 *out = Some(Do::Select(Box::new(row.clone())));
             }
         }
         if let Some((id, name)) = row.maker().and_then(|id| app.session.doc.feature(id)).map(|f| (f.id, f.name.clone())) {
             let e = ui_kit::button(ui, fmt("review.edit_feature", &[("name", &name)]), ui_kit::Button::Small);
-            solidcraft_ui_registry::publish_handle("review:edit", e.rect.center());
+            tanit_ui_registry::publish_handle("review:edit", e.rect.center());
             if e.clicked() {
                 *out = Some(Do::Edit(id));
             }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let d = ui_kit::button(ui, app.tr("review.delete"), ui_kit::Button::Ghost);
-            solidcraft_ui_registry::publish_handle("review:delete", d.rect.center());
+            tanit_ui_registry::publish_handle("review:delete", d.rect.center());
             if d.clicked() {
                 app.review.ask = Some(Ask::Delete);
             }
@@ -1298,7 +1298,7 @@ fn closing(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row, out: &mut Option<Do
             ui.label(RichText::new(app.tr("review.delete_ask")).color(t.text));
             ui.horizontal(|ui| {
                 let yes = ui_kit::button(ui, app.tr("review.delete"), ui_kit::Button::DangerOutlined);
-                solidcraft_ui_registry::publish_handle("review:delete_yes", yes.rect.center());
+                tanit_ui_registry::publish_handle("review:delete_yes", yes.rect.center());
                 if yes.clicked() {
                     *out = Some(Do::Delete(row.id));
                 }
@@ -1311,13 +1311,13 @@ fn closing(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row, out: &mut Option<Do
             let resolving = matches!(app.review.ask, Some(Ask::Resolve(_)));
             let hint = if resolving { app.tr("review.resolve_hint") } else { app.tr("review.reject_hint") };
             let field = note_box(ui, Id::unique(("sc_review_reason", row.id)), &mut why, hint);
-            solidcraft_ui_registry::publish_handle("review:reason", field.rect.center());
+            tanit_ui_registry::publish_handle("review:reason", field.rect.center());
             ui.horizontal(|ui| {
                 let (label, command) =
                     if resolving { (app.tr("review.resolve_go"), "markup.resolve") } else { (app.tr("review.reject_go"), "markup.reject") };
                 let can = !why.trim().is_empty();
                 let go = ui.add_enabled_ui(can, |ui| ui_kit::button(ui, label, ui_kit::Button::Primary)).inner;
-                solidcraft_ui_registry::publish_handle("review:close_go", go.rect.center());
+                tanit_ui_registry::publish_handle("review:close_go", go.rect.center());
                 if go.clicked() {
                     *out = Some(Do::Run(command.into(), json!({"markup": row.id, "reason": why.trim()})));
                 }
@@ -1332,12 +1332,12 @@ fn closing(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row, out: &mut Option<Do
         None if row.status == "open" => {
             ui.columns(2, |cols| {
                 let r = ui_kit::button(&mut cols[0], app.tr("review.resolve"), ui_kit::Button::Primary);
-                solidcraft_ui_registry::publish_handle("review:resolve", r.rect.center());
+                tanit_ui_registry::publish_handle("review:resolve", r.rect.center());
                 if r.clicked() {
                     app.review.ask = Some(Ask::Resolve(String::new()));
                 }
                 let j = ui_kit::button(&mut cols[1], app.tr("review.reject"), ui_kit::Button::Normal);
-                solidcraft_ui_registry::publish_handle("review:reject", j.rect.center());
+                tanit_ui_registry::publish_handle("review:reject", j.rect.center());
                 if j.clicked() {
                     app.review.ask = Some(Ask::Reject(String::new()));
                 }
@@ -1345,7 +1345,7 @@ fn closing(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row, out: &mut Option<Do
         }
         None => {
             let r = ui_kit::button(ui, app.tr("review.reopen"), ui_kit::Button::Normal);
-            solidcraft_ui_registry::publish_handle("review:reopen", r.rect.center());
+            tanit_ui_registry::publish_handle("review:reopen", r.rect.center());
             if r.clicked() {
                 *out = Some(Do::Run("markup.reopen".into(), json!({"markup": row.id})));
             }
@@ -1369,18 +1369,18 @@ fn pictures(app: &mut SolveApp, ui: &mut egui::Ui, row: &Row, out: &mut Option<D
                 }
             }
             ui.painter().rect_stroke(rect, 6.0, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-            solidcraft_ui_registry::publish_handle(&format!("review:picture:{n}"), rect.center());
+            tanit_ui_registry::publish_handle(&format!("review:picture:{n}"), rect.center());
             resp.backing_on_hover_text(&p.name);
         }
-        if row.images.len() < solidcraft_engine::io::markups::MAX_IMAGES {
+        if row.images.len() < tanit_engine::io::markups::MAX_IMAGES {
             let s = ui_kit::button(ui, app.tr("review.screenshot"), ui_kit::Button::Small).backing_on_hover_text(app.tr("review.screenshot_tip"));
-            solidcraft_ui_registry::publish_handle("review:screenshot", s.rect.center());
+            tanit_ui_registry::publish_handle("review:screenshot", s.rect.center());
             if s.clicked() {
                 *out = Some(Do::Shoot(row.id));
             }
             if cfg!(not(target_arch = "wasm32")) {
                 let a = ui_kit::button(ui, app.tr("review.attach"), ui_kit::Button::Small);
-                solidcraft_ui_registry::publish_handle("review:attach", a.rect.center());
+                tanit_ui_registry::publish_handle("review:attach", a.rect.center());
                 if a.clicked() {
                     *out = Some(Do::Attach(row.id));
                 }
@@ -1447,11 +1447,11 @@ pub(crate) fn receive(app: &mut SolveApp, token: u64, image: Arc<ColorImage>) {
         let b = std::collections::hash_map::RandomState::new().hash_one((a, seed));
         format!("{a:016x}{b:016x}")
     };
-    let path = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-review-{random}-{token}.png"));
+    let path = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-review-{random}-{token}.png"));
     let file = path.to_string_lossy().to_string();
-    if solidcraft_engine::io::safe_write::write_atomic_no_follow(&path, &png).is_ok() {
+    if tanit_engine::io::safe_write::write_atomic_no_follow(&path, &png).is_ok() {
         write(app, "markup.image", json!({"markup": shot.markup, "file": file, "name": "view.png"}));
-        let _ = solidcraft_engine::io::vfs::remove(&file);
+        let _ = tanit_engine::io::vfs::remove(&file);
     }
 }
 

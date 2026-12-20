@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-image-orientation"
+name = "tanit-image-orientation"
 description = "What a PNG or JPEG file's header says: its kind, its stored size and the EXIF orientation it is shown by"
 version.workspace = true
 edition.workspace = true

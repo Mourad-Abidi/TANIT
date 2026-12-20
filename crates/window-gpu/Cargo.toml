@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-window-gpu"
+name = "tanit-window-gpu"
 description = "SolidCraft: its own window painter and runner on a stock egui-wgpu and egui-winit (no eframe)"
 version.workspace = true
 edition.workspace = true

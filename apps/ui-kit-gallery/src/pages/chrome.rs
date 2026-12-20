@@ -4,9 +4,9 @@
 use super::{Group, Page};
 use crate::state;
 use egui::{Rect, pos2, vec2};
-use solidcraft_theme::{AccentRamp, TabAccent, Tokens};
-use solidcraft_ui_kit as ui_kit;
-use solidcraft_ui_kit::{app_bar, history_bar, ribbon, view_compass, window_chrome};
+use tanit_theme::{AccentRamp, TabAccent, Tokens};
+use tanit_ui_kit as ui_kit;
+use tanit_ui_kit::{app_bar, history_bar, ribbon, view_compass, window_chrome};
 
 pub const APP_BAR: Page = Page {
     id: "app-bar",
@@ -37,7 +37,7 @@ for action in out.actions { /* BarAction::Home, File { rect }, Button { id }, â€
         let data = app_bar::AppBar {
             items: None,
             quick_ids: &[],
-            mark: &|painter, at| solidcraft_look::glyphs::brand_mark(painter, at),
+            mark: &|painter, at| tanit_look::glyphs::brand_mark(painter, at),
             name: "TANIT",
             leading: None,
             home: app_bar::BarButton { narrow: false, ..button("home", "home", "Home") },
@@ -418,7 +418,7 @@ ui_kit::theme_card(ui, &ui_kit::ThemeCard { name: "Nord", note: "Built in", samp
         state(ui, "Cards", |ui| {
             ui.horizontal(|ui| {
                 for (i, (name, tokens, dark)) in
-                    [("Light", Tokens::light(), false), ("Dark", Tokens::dark(), true), ("Current", Tokens::get(), solidcraft_theme::is_dark())]
+                    [("Light", Tokens::light(), false), ("Dark", Tokens::dark(), true), ("Current", Tokens::get(), tanit_theme::is_dark())]
                         .into_iter()
                         .enumerate()
                 {

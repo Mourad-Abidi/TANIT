@@ -3,7 +3,7 @@
 use super::*;
 use crate::primitives::Parameters;
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 fn block(dimensions: [f64; 3], segments: [usize; 3]) -> Cage {
     Parameters { dimensions, segments, ..Default::default() }.build().unwrap()

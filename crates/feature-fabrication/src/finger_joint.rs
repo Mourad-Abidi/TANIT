@@ -4,9 +4,9 @@
 //! the vector arithmetic and the numeric layout that define the joint geometry.
 
 use crate::{Refused, Result};
-use solidcraft_kernel::affine::{Matrix, orthonormal_axes};
-use solidcraft_math::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_kernel::affine::{Matrix, orthonormal_axes};
+use tanit_math::Vec3;
+use tanit_math::prelude::*;
 
 const OP: &str = "finger_joint";
 const ANGULAR_TOLERANCE: f64 = 1e-6;
@@ -187,7 +187,7 @@ pub fn allowances(pattern: &mut [Interval], span: [f64; 2], edge_offset: f64, cl
 #[cfg(test)]
 mod tests {
     use super::{bounds_size, normal_dot};
-    use solidcraft_math::Vec3;
+    use tanit_math::Vec3;
 
     #[test]
     fn normal_dot_measures_alignment() {

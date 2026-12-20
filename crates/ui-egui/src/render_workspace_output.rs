@@ -4,8 +4,8 @@ use super::{ImageMethod, cpu, library, materials, setups, studio};
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::{SolveApp, ui_kit};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::Document;
 use std::sync::{Arc, Weak};
+use tanit_engine::doc::Document;
 
 #[path = "render_ui/appearance.rs"]
 pub(super) mod selection_appearance;
@@ -422,7 +422,7 @@ fn scene_stage(app: &mut SolveApp, stage: super::Stage) {
     };
     let _ = app.run("view.render_select", params);
 }
-pub(super) fn apply_camera_draft(app: &mut SolveApp, camera: solidcraft_viewport::Camera) -> Result<(), String> {
+pub(super) fn apply_camera_draft(app: &mut SolveApp, camera: tanit_viewport::Camera) -> Result<(), String> {
     app.run("render.camera.set", json!({"camera":camera}))?;
     app.follow_view_request(false);
     app.render_workspace.view.dirty = true;
@@ -456,7 +456,7 @@ pub(super) fn select_editor(app: &mut SolveApp, editor: Editor) {
             {
                 app.run(
                     "select.set",
-                    json!({"items":group.objects.iter().map(|name| solidcraft_engine::Sel::Body { name: name.clone() }).collect::<Vec<_>>()}),
+                    json!({"items":group.objects.iter().map(|name| tanit_engine::Sel::Body { name: name.clone() }).collect::<Vec<_>>()}),
                 )
                 .unwrap();
             }
@@ -539,7 +539,7 @@ fn renderer_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
 }
 fn output_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
     let side = match app.render_workspace.view.method {
-        ImageMethod::CpuRaytrace | ImageMethod::GpuRaytrace => solidcraft_engine::render::job::MAX_OUTPUT_DIMENSION,
+        ImageMethod::CpuRaytrace | ImageMethod::GpuRaytrace => tanit_engine::render::job::MAX_OUTPUT_DIMENSION,
         ImageMethod::Raster => 4096,
     };
     let before = [app.render_workspace.view.draft.width, app.render_workspace.view.draft.height];
@@ -787,9 +787,9 @@ fn path_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
     super::quality::legacy_samples_note(app, ui, app.render_workspace.view.samples);
     let label = tr!(app, "render.children.depth").to_string();
-    let mut depth = app.render_workspace.view.max_depth.clamp(1, u32::from(solidcraft_engine::render::job::MAX_PATH_DEPTH));
+    let mut depth = app.render_workspace.view.max_depth.clamp(1, u32::from(tanit_engine::render::job::MAX_PATH_DEPTH));
     let response =
-        ui_kit::row(ui, &label, |ui| ui_kit::number_field(ui, &mut depth, 1..=u32::from(solidcraft_engine::render::job::MAX_PATH_DEPTH), 1.0, ""));
+        ui_kit::row(ui, &label, |ui| ui_kit::number_field(ui, &mut depth, 1..=u32::from(tanit_engine::render::job::MAX_PATH_DEPTH), 1.0, ""));
     crate::scenario::publish_target("render:gpu-depth", response.rect);
     if response.changed() {
         app.render_workspace.view.max_depth = depth;
@@ -970,7 +970,7 @@ const QUALITY_IDS: [&str; 3] = ["Q-001", "Q-002", "Q-003"];
 struct QualitySource {
     method: ImageMethod,
     progressive: bool,
-    budget: solidcraft_engine::render::job::CpuBudget,
+    budget: tanit_engine::render::job::CpuBudget,
     adaptive: Option<(u32, u32, [u64; 3])>,
 }
 fn quality_source(app: &SolveApp) -> QualitySource {
@@ -1118,14 +1118,7 @@ fn quality_summary(app: &SolveApp, width: u32, height: u32, samples: u32, depth:
     )
 }
 
-fn cpu_quality_summary(
-    app: &SolveApp,
-    width: u32,
-    height: u32,
-    samples: u32,
-    seed: u32,
-    budget: solidcraft_engine::render::job::CpuBudget,
-) -> String {
+fn cpu_quality_summary(app: &SolveApp, width: u32, height: u32, samples: u32, seed: u32, budget: tanit_engine::render::job::CpuBudget) -> String {
     tr!(
         "render.cpu_quality_summary",
         width = &width.to_string(),
@@ -1296,7 +1289,7 @@ pub(super) fn size_limit_reason(app: &SolveApp, width: u32, height: u32) -> Stri
 }
 
 fn size_selection_limit_reason(app: &SolveApp, width: u32, height: u32) -> String {
-    let profile = solidcraft_engine::render::job::supersampled_dimensions(width, height, 1)
+    let profile = tanit_engine::render::job::supersampled_dimensions(width, height, 1)
         .ok()
         .and_then(|_| cpu::profile_for_size(app, u64::from(width), u64::from(height)));
     size_limit_reason_with(app, width, height, cpu::size_selection_limits(app), profile)
@@ -1306,8 +1299,8 @@ fn size_limit_reason_with(
     app: &SolveApp,
     width: u32,
     height: u32,
-    limits: solidcraft_engine::render::RenderLimits,
-    profile: Option<solidcraft_engine::render::job::CpuBudget>,
+    limits: tanit_engine::render::RenderLimits,
+    profile: Option<tanit_engine::render::job::CpuBudget>,
 ) -> String {
     let (w, h) = limits.fit(u64::from(width), u64::from(height), None).unwrap_or((0, 0));
     let reason = tr!(
@@ -1327,14 +1320,14 @@ fn size_limit_reason_with(
     // CPU raster has no profile selector: the way out includes changing the method.
     let key =
         if app.render_workspace.view.method == ImageMethod::Raster { "render.output_size_method_profile" } else { "render.output_size_profile" };
-    format!("{reason} {}", solidcraft_ui_text::format(key, &args))
+    format!("{reason} {}", tanit_ui_text::format(key, &args))
 }
 /// A preset a CPU method refuses carries the profile that renders it (#8941). Kept short for the
 /// narrow size lists; the reason in its tooltip says what to choose, method included.
 pub(super) fn size_mark(app: &SolveApp, text: &str, size: Option<(u64, u64)>) -> Option<String> {
     let (width, height) = size?;
     // A profile hint must not advertise a size that no new UI selection accepts.
-    solidcraft_engine::render::job::supersampled_dimensions(u32::try_from(width).ok()?, u32::try_from(height).ok()?, 1).ok()?;
+    tanit_engine::render::job::supersampled_dimensions(u32::try_from(width).ok()?, u32::try_from(height).ok()?, 1).ok()?;
     let profile = cpu::budget_name(app, cpu::profile_for_size(app, width, height)?);
     Some(tr!("render.size_needs_profile", size = text, profile = profile))
 }
@@ -1552,10 +1545,9 @@ pub(super) fn apply_quality(app: &mut SolveApp, plan: &Value) -> Result<(), Stri
         u32_at("gpu_options", "seed")?,
     );
     let denoise = plan["gpu_options"]["denoise"].as_bool().ok_or(tr!("render.error_denoise_setting"))?;
-    if !(1..=solidcraft_engine::render::job::MAX_SAMPLES_PER_PIXEL).contains(&samples)
-        || !(1..=u32::from(solidcraft_engine::render::job::MAX_PATH_DEPTH)).contains(&depth)
-        || solidcraft_engine::render::job::GPU_PATH_LIMITS.fit(u64::from(width), u64::from(height), None)
-            != Some((u64::from(width), u64::from(height)))
+    if !(1..=tanit_engine::render::job::MAX_SAMPLES_PER_PIXEL).contains(&samples)
+        || !(1..=u32::from(tanit_engine::render::job::MAX_PATH_DEPTH)).contains(&depth)
+        || tanit_engine::render::job::GPU_PATH_LIMITS.fit(u64::from(width), u64::from(height), None) != Some((u64::from(width), u64::from(height)))
     {
         return Err(tr!("render.error_quality_bounds").into());
     }
@@ -1570,7 +1562,7 @@ pub(super) fn apply_quality(app: &mut SolveApp, plan: &Value) -> Result<(), Stri
     Ok(())
 }
 fn apply_cpu_quality(app: &mut SolveApp, plan: &Value) -> Result<(), String> {
-    use solidcraft_engine::render::job::{CpuBudget, CpuProgressiveOptions, cpu_camera_sampling};
+    use tanit_engine::render::job::{CpuBudget, CpuProgressiveOptions, cpu_camera_sampling};
     let view = &app.render_workspace.view;
     if view.raytrace.progressive.is_none() {
         return Err(tr!(app, "render.cpu_quality_progressive_required").to_string());
@@ -1590,10 +1582,10 @@ fn apply_cpu_quality(app: &mut SolveApp, plan: &Value) -> Result<(), String> {
     }
     let sampling = cpu_camera_sampling(Some(progressive), view.studio.adaptive, budget).map_err(|error| error.to_string())?;
     let (trace_width, trace_height) =
-        solidcraft_engine::render::job::supersampled_dimensions(width, height, view.studio.supersampling).map_err(|error| error.to_string())?;
+        tanit_engine::render::job::supersampled_dimensions(width, height, view.studio.supersampling).map_err(|error| error.to_string())?;
     budget.validate_image(trace_width, trace_height, sampling).map_err(|error| error.to_string())?;
     if view.studio.denoise {
-        solidcraft_engine::render::job::validate_cpu_denoise_image(trace_width, trace_height).map_err(|error| error.to_string())?;
+        tanit_engine::render::job::validate_cpu_denoise_image(trace_width, trace_height).map_err(|error| error.to_string())?;
     }
     let view = &mut app.render_workspace.view;
     view.draft.width = width;

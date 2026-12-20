@@ -2,11 +2,11 @@ use crate::SolveApp;
 use crate::toolbar::{self, MenuPart, RibbonPlace};
 use crate::ui_intent::*;
 use crate::{toolbar_custom, workspace};
-use solidcraft_engine::CommandSpec;
-use solidcraft_engine::cmd::state::{StateOverlay, command_state, ribbon_pressed};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
+use tanit_engine::CommandSpec;
+use tanit_engine::cmd::state::{StateOverlay, command_state, ribbon_pressed};
 
 pub(super) struct CommandCatalog {
     id: ModuleId,
@@ -44,15 +44,15 @@ fn msg(id: &str) -> Text {
 /// catalog entry selected by that lookup, including compact labels shared by several commands.
 fn catalog_label(source: &str, resolved: &str) -> Option<Text> {
     static IDS: LazyLock<BTreeMap<&str, Vec<&str>>> = LazyLock::new(|| {
-        let english = solidcraft_ui_text::Locale::for_language("en").catalog();
+        let english = tanit_ui_text::Locale::for_language("en").catalog();
         let mut ids = BTreeMap::<_, Vec<_>>::new();
         for (id, value) in english.messages() {
             ids.entry(value.as_str()).or_default().push(id.as_str());
         }
         ids
     });
-    let locale = solidcraft_ui_text::locale();
-    if solidcraft_ui_text::Msg::of(source).is_some() && locale.text(source) == resolved {
+    let locale = tanit_ui_text::locale();
+    if tanit_ui_text::Msg::of(source).is_some() && locale.text(source) == resolved {
         return Some(msg(source));
     }
     let candidates = IDS.get(source).into_iter().flatten().rev();
@@ -83,7 +83,7 @@ fn group(id: NodeId, purpose: GroupPurpose, label: Option<Text>, children: Vec<N
 /// that have no ribbon button (including commands found only by exact id).
 pub(super) struct CatalogCommand {
     pub spec: &'static CommandSpec,
-    pub info: solidcraft_engine::CommandInfo,
+    pub info: tanit_engine::CommandInfo,
 }
 
 impl CatalogCommand {
@@ -92,7 +92,7 @@ impl CatalogCommand {
     }
 
     pub(super) fn matching<'a>(app: &'a SolveApp, include: impl Fn(&CommandSpec) -> bool + 'a) -> impl Iterator<Item = Self> + 'a {
-        solidcraft_engine::command_specs().into_iter().filter(move |spec| include(spec)).map(|spec| Self::new(app, spec))
+        tanit_engine::command_specs().into_iter().filter(move |spec| include(spec)).map(|spec| Self::new(app, spec))
     }
 
     pub(super) fn action(&self, app: &SolveApp, overlay: &StateOverlay, compact: bool) -> Action {
@@ -347,7 +347,7 @@ impl<'a> Section<'a> {
                 let owner = format!("split:{}", segment(c.id));
                 let button = self.command(selected, RibbonPlace::Button, Some(&format!("{owner}:primary")))?;
                 let mut choices = vec![button];
-                for variant in family.commands.iter().filter_map(|id| solidcraft_engine::find_command(id)) {
+                for variant in family.commands.iter().filter_map(|id| tanit_engine::find_command(id)) {
                     choices.push(self.command(variant, RibbonPlace::Menu, Some(&owner))?);
                 }
                 let title = workspace::ribbon_family_label(family);
@@ -500,7 +500,7 @@ impl Module<SolveApp> for CommandCatalog {
     }
 
     fn describe(&self, app: &SolveApp) -> Node {
-        let _language = solidcraft_ui_text::scope(&app.preferences.language);
+        let _language = tanit_ui_text::scope(&app.preferences.language);
         let overlay = toolbar::state_overlay(app);
         let mut commands = Commands::new();
         let tabs = if Self::shows_render_jobs(app) {
@@ -520,7 +520,7 @@ impl Module<SolveApp> for CommandCatalog {
     }
 
     fn placement(&self, app: &SolveApp) -> Arc<Described> {
-        let _language = solidcraft_ui_text::scope(&app.preferences.language);
+        let _language = tanit_ui_text::scope(&app.preferences.language);
         let layout = TabLayout::read(app);
         let overlay = toolbar::state_overlay(app);
         let mut cache = self.displayed.borrow_mut();
@@ -558,7 +558,7 @@ impl Module<SolveApp> for CommandCatalog {
         }
         // Re-read the addressed section. An earlier intent in this batch may have
         // changed the workspace, the primary variant, or the command's availability.
-        let _language = solidcraft_ui_text::scope(&app.preferences.language);
+        let _language = tanit_ui_text::scope(&app.preferences.language);
         let mut path = intent.node.as_str().split('/').skip(1);
         let (Some(tab_key), Some(panel_key)) = (path.next(), path.next()) else { return Outcome::default() };
         if Self::shows_render_jobs(app) {
@@ -661,9 +661,9 @@ mod tests {
         h.app.preferences.language = "de".into();
         let german = next_ribbon(&mut h);
         let NodeKind::Group { label: Some(title), .. } = &find(&german.root, "catalog/model/modify").unwrap().kind else { panic!("Modify caption") };
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let shown = match title {
-            Text::Msg { id, .. } => solidcraft_ui_text::locale().text(&id.0).to_owned(),
+            Text::Msg { id, .. } => tanit_ui_text::locale().text(&id.0).to_owned(),
             Text::User(text) => text.clone(),
         };
         assert_eq!(shown, "Ändern");

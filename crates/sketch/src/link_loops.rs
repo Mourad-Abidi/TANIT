@@ -4,9 +4,9 @@ use super::{LCurve, curve_points};
 use crate::{Shape, intersections};
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::TAU;
+use tanit_geom::Aabb2;
+use tanit_geom::prelude::*;
 
 #[cfg(test)]
 thread_local! {

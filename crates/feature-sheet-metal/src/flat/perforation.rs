@@ -37,8 +37,8 @@ use super::layout::loop_box;
 use super::{Rigid2, Rigid3, Zone};
 use cad_values::{Loop2, Region2, Seg2};
 use cad_values::{Vec2, Vec3};
-use solidcraft_math::Box2;
-use solidcraft_math::prelude::*;
+use tanit_math::Box2;
+use tanit_math::prelude::*;
 
 /// A 3 × 3 tensor, row by row.
 type Tensor3 = [[f64; 3]; 3];
@@ -595,7 +595,7 @@ fn overlaps(region: &Region2, c: Vec2, r: f64) -> bool {
 /// decided exactly. A point a loop cannot be decided for (on it, within rounding) is held by
 /// none.
 fn region_holds(region: &Region2, p: Vec2) -> bool {
-    let holds = |l: &Loop2| solidcraft_kernel::affine::loop_holds(l, p) == Some(true);
+    let holds = |l: &Loop2| tanit_kernel::affine::loop_holds(l, p) == Some(true);
     holds(&region.outer) && !region.holes.iter().any(holds)
 }
 

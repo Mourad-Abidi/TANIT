@@ -2,7 +2,7 @@
 //! design with many bodies must not make every frame or every click slower per body squared.
 
 use serde_json::json;
-use solidcraft_engine::geom::MeshGeom;
+use tanit_engine::geom::MeshGeom;
 
 use crate::scenario::Harness;
 
@@ -96,7 +96,7 @@ fn appearance_and_selection_rebuild_cost() {
         let colour = ms(|| drop(crate::viewport::build_scene(&h.app)));
         h.app.run("appearance.assign", json!({"bodies":[body.clone()],"color":"#336699","opacity":0.5})).unwrap();
         let opacity_class = ms(|| drop(crate::viewport::build_scene(&h.app)));
-        let theme_name = if solidcraft_theme::is_dark() { "light" } else { "dark" };
+        let theme_name = if tanit_theme::is_dark() { "light" } else { "dark" };
         let _ = h.call("ui.prefs", json!({"theme": theme_name}));
         let theme = ms(|| drop(crate::viewport::build_scene(&h.app)));
         let geometry = match h.app.run("solid.move", json!({"bodies":[body.clone()], "translate":[1.0, 0.0, 0.0]})) {
@@ -134,7 +134,7 @@ fn large_body_scene_rebuild_cost() {
         let colour = ms(|| drop(crate::viewport::build_scene(&h.app)));
         h.app.run("appearance.assign", json!({"bodies":[body.clone()],"color":"#336699","opacity":0.5})).unwrap();
         let opacity_class = ms(|| drop(crate::viewport::build_scene(&h.app)));
-        let theme_name = if solidcraft_theme::is_dark() { "light" } else { "dark" };
+        let theme_name = if tanit_theme::is_dark() { "light" } else { "dark" };
         let _ = h.call("ui.prefs", json!({"theme": theme_name}));
         let theme = ms(|| drop(crate::viewport::build_scene(&h.app)));
         println!(
@@ -199,7 +199,7 @@ fn assembly_scene_rebuild_cost() {
         let opacity_class = ms(|| drop(crate::viewport::build_scene(&h.app)));
         h.app.run("appearance.assign", json!({"components": ["Wheel"], "color": "#cc6633"})).unwrap();
         let component_colour = ms(|| drop(crate::viewport::build_scene(&h.app)));
-        let theme_name = if solidcraft_theme::is_dark() { "light" } else { "dark" };
+        let theme_name = if tanit_theme::is_dark() { "light" } else { "dark" };
         let _ = h.call("ui.prefs", json!({"theme": theme_name}));
         let theme = ms(|| drop(crate::viewport::build_scene(&h.app)));
         h.app.run("browser.visibility", json!({"visible": false, "items": [part.clone()]})).unwrap();
@@ -277,7 +277,7 @@ fn nested_bolts(each: usize) -> Harness {
 #[test]
 #[ignore = "manual search measurement"]
 fn browser_search_cost() {
-    use solidcraft_engine::browser_find::{Pattern, find};
+    use tanit_engine::browser_find::{Pattern, find};
     for each in [5, 10, 15] {
         let mut h = nested_bolts(each);
         let placements = each + each * each + each * each * each;
@@ -329,7 +329,7 @@ pub(crate) fn view_frame(
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size as f32, size as f32));
     let proj = crate::viewport::projection(app, rect);
     let e = proj.cam.eye().to_f32();
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let none = || std::sync::Arc::new(std::sync::Mutex::new(None));
     crate::gpu::Frame {
         selection_all: false,
@@ -351,8 +351,8 @@ pub(crate) fn view_frame(
         turned_depth: Some(proj.vp.turned_depth_f32()),
         back: proj.cam.back().to_f32(),
         size_px: [size as f32; 2],
-        clip: [[0.0; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
-        clip_hatch: [0; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip: [[0.0; 4]; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip_hatch: [0; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
         cap: [0.0; 4],
         images: Vec::new(),
         clouds: Vec::new(),
@@ -362,9 +362,9 @@ pub(crate) fn view_frame(
         outline: false,
         eye: [e[0], e[1], e[2], if proj.cam.fov > 0.0 { 1.0 } else { 0.0 }],
         ao_radius: 0.0,
-        ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+        ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
         occlusion: false,
-        edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
+        edge_px: tanit_viewport_gpu::view::EDGE_PX,
         sky: [0.0; 4],
         ssaa: 1.0,
         hover_tint: [f32::from(t.hover_face_lift) / 255.0; 3],
@@ -458,9 +458,9 @@ fn assembly_tree_hover_frame_cost() {
 fn frame_cost_of_a_design_file() {
     let Some(path) = std::env::var_os("SOLIDCRAFT_SCALE_DESIGN") else { return };
     let bytes = std::fs::read(&path).unwrap();
-    let doc = solidcraft_engine::io::read_design(&bytes).unwrap();
+    let doc = tanit_engine::io::read_design(&bytes).unwrap();
     let mut h = Harness::new();
-    h.app.session = solidcraft_engine::Session::new(doc);
+    h.app.session = tanit_engine::Session::new(doc);
     h.app.session.world_state().unwrap().warm_meshes(|| true);
     h.frames(3);
     let idle = ms(|| h.frames(5)) / 5.0;
@@ -496,8 +496,8 @@ fn idle_frame_cost_of_two_unsaved_tabs() {
     let Some(path) = std::env::var_os("SOLIDCRAFT_SCALE_DESIGN") else { return };
     let path = path.to_string_lossy().to_string();
     let open = || {
-        let (doc, saved) = solidcraft_engine::io::read_design_file(&path, None::<fn(solidcraft_engine::io::DesignPreview)>).unwrap();
-        let mut s = solidcraft_engine::Session::opened(doc, saved.as_ref());
+        let (doc, saved) = tanit_engine::io::read_design_file(&path, None::<fn(tanit_engine::io::DesignPreview)>).unwrap();
+        let mut s = tanit_engine::Session::opened(doc, saved.as_ref());
         s.doc_mut().favorites.insert("idle-measurement".into());
         s.revision += 1;
         s
@@ -602,7 +602,7 @@ fn step_file_cost() {
     phase(&mut line, "opacity_command", opacity_command);
     let opacity = ms(|| drop(crate::viewport::build_scene(&h.app)));
     phase(&mut line, "opacity_scene", opacity);
-    let theme_name = if solidcraft_theme::is_dark() { "light" } else { "dark" };
+    let theme_name = if tanit_theme::is_dark() { "light" } else { "dark" };
     let _ = h.call("ui.prefs", json!({"theme": theme_name}));
     let theme = ms(|| drop(crate::viewport::build_scene(&h.app)));
     phase(&mut line, "theme_scene", theme);
@@ -736,7 +736,7 @@ fn many_selected_bodies_hover_cost() {
         drop(crate::viewport::build_scene(&h.app));
         for (selected, biggest) in [(false, false), (true, false), (false, true), (true, true)] {
             h.app.session.selection =
-                if selected { bodies.iter().map(|(name, _)| solidcraft_engine::Sel::Body { name: name.clone() }).collect() } else { Vec::new() };
+                if selected { bodies.iter().map(|(name, _)| tanit_engine::Sel::Body { name: name.clone() }).collect() } else { Vec::new() };
             let hover = |h: &mut Harness, i: usize| {
                 let (name, faces) = if biggest { &bodies[big] } else { &bodies[(i * 37) % bodies.len()] };
                 h.app.viewport.hover = Some(crate::viewport::Hit::Face { body: name.clone(), index: (i * 7) % (*faces).max(1), point: Vec3::ZERO });
@@ -1013,10 +1013,10 @@ fn product_preview_rebuild_cost() {
         let mut h = assembly(unique, placed);
         let part = crate::open_meshing::session_world(&h.app.session).bodies.iter().find(|b| b.component == 0).map(|b| b.name.clone()).unwrap();
         let mut cache = crate::render_workspace::ProductCache::default();
-        let extract = |h: &Harness| solidcraft_engine::product_scene::extract(&h.app.session).unwrap();
+        let extract = |h: &Harness| tanit_engine::product_scene::extract(&h.app.session).unwrap();
         let time = |h: &Harness, cache: &mut crate::render_workspace::ProductCache| {
             let scene = extract(h);
-            let placements = solidcraft_engine::product_scene::placements(&h.app.session, &scene);
+            let placements = tanit_engine::product_scene::placements(&h.app.session, &scene);
             ms(|| drop(crate::render_workspace::gpu_scene_cached(&scene, &placements, u64::MAX, cache).unwrap()))
         };
         let cold = time(&h, &mut cache);
@@ -1029,7 +1029,7 @@ fn product_preview_rebuild_cost() {
         let shown = extract(&h);
         let instanced = crate::render_workspace::gpu_scene_cached(
             &shown,
-            &solidcraft_engine::product_scene::placements(&h.app.session, &shown),
+            &tanit_engine::product_scene::placements(&h.app.session, &shown),
             u64::MAX,
             &mut crate::render_workspace::ProductCache::default(),
         )
@@ -1044,7 +1044,7 @@ fn product_preview_rebuild_cost() {
             let e = extract(&h);
             crate::render_workspace::gpu_scene_cached(
                 &e,
-                &solidcraft_engine::product_scene::placements(&h.app.session, &e),
+                &tanit_engine::product_scene::placements(&h.app.session, &e),
                 u64::MAX,
                 &mut crate::render_workspace::ProductCache::default(),
             )

@@ -3,8 +3,8 @@
 use crate::dialogs::Kind;
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{FeatureKind, SketchId, SweepRail};
+use tanit_engine::Sel;
+use tanit_engine::doc::{FeatureKind, SketchId, SweepRail};
 
 /// Circles of radius 5 `Start` about (20, 0, 0) and `End` about (0, 20, 0), each on a plane
 /// square to the quarter circle `bend` of radius 20 between their middles, drawn in `Path` on

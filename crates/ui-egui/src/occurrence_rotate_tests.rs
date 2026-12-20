@@ -2,8 +2,8 @@
 //! it the right button keeps the camera.
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_engine::doc::apply_point;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::doc::apply_point;
+use tanit_engine::geom::prelude::*;
 
 use crate::scenario::Harness;
 

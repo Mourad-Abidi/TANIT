@@ -1,7 +1,7 @@
 use super::*;
 use crate::lighting::{HdrSource, environment_input::EnvironmentInput};
-use solidcraft_geom::{Aabb3, Mesh};
 use std::sync::Arc;
+use tanit_geom::{Aabb3, Mesh};
 
 fn input() -> EnvironmentInput {
     let mut bytes = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\nPRIMARIES=0.64 0.33 0.30 0.60 0.15 0.06 0.3127 0.3290\n\n-Y 2 +X 4\n".to_vec();
@@ -32,8 +32,8 @@ fn scene() -> ProductScene {
     }
 }
 fn request() -> ImageRequest {
-    let mut camera = solidcraft_viewport::Camera { distance: 50.0, ..Default::default() };
-    camera.set_view(solidcraft_viewport::StandardView::Top);
+    let mut camera = tanit_viewport::Camera { distance: 50.0, ..Default::default() };
+    camera.set_view(tanit_viewport::StandardView::Top);
     ImageRequest {
         studio_weights: None,
         environment: None,

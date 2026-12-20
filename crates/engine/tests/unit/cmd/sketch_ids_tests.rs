@@ -4,8 +4,8 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_sketch::{CurveKind, Sketch};
+use tanit_derive::json;
+use tanit_sketch::{CurveKind, Sketch};
 
 use crate::Session;
 
@@ -428,8 +428,8 @@ fn a_curve_id_that_cannot_be_written_into_a_name_is_refused() {
     // seam, on a kernel that keeps the side whole). The id is never cut.
     let world = s.world_state().unwrap();
     let body = world.body("Body1").unwrap();
-    let faces = solidcraft_doc::naming::face_names(body);
-    let names = solidcraft_doc::naming::edge_names(body);
+    let faces = tanit_doc::naming::face_names(body);
+    let names = tanit_doc::naming::edge_names(body);
     let mesh = body.mesh();
     assert_eq!(names.len(), mesh.edge_faces.len());
     let mut sorted = names.clone();
@@ -497,8 +497,8 @@ fn a_curve_id_that_a_design_file_cannot_keep_is_refused() {
     run(&mut s, "sketch.line", outline("edge-1"));
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"profiles": [0], "distance": 2}));
-    let pick = |doc: &solidcraft_doc::Document| serde_json::to_value(&doc.features.last().unwrap().kind).unwrap().to_string();
+    let pick = |doc: &tanit_doc::Document| serde_json::to_value(&doc.features.last().unwrap().kind).unwrap().to_string();
     assert!(pick(&s.doc).contains("\"edge-1\""), "the pick is saved by the ids of its curves: {}", pick(&s.doc));
-    let file = solidcraft_io::write_design(&s.doc).unwrap_or_else(|e| panic!("the design saves: {e}"));
-    assert_eq!(pick(&solidcraft_io::read_design(&file).unwrap()), pick(&s.doc), "and opens with the pick as it was saved");
+    let file = tanit_io::write_design(&s.doc).unwrap_or_else(|e| panic!("the design saves: {e}"));
+    assert_eq!(pick(&tanit_io::read_design(&file).unwrap()), pick(&s.doc), "and opens with the pick as it was saved");
 }

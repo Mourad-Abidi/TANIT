@@ -73,8 +73,8 @@ fn file_stem(name: &str) -> String {
 /// link there, even a dangling one.
 fn already_there(file: &Path) -> bool {
     let path = file.to_string_lossy();
-    solidcraft_io::vfs::exists(&path)
-        || (cfg!(not(target_arch = "wasm32")) && solidcraft_io::vfs::check(&path).is_ok() && std::fs::symlink_metadata(file).is_ok())
+    tanit_io::vfs::exists(&path)
+        || (cfg!(not(target_arch = "wasm32")) && tanit_io::vfs::check(&path).is_ok() && std::fs::symlink_metadata(file).is_ok())
 }
 
 /// The folder new files go in: `folder` when given, else the design's own; refused for a design
@@ -98,7 +98,7 @@ fn save_part(s: &mut Session, p: &Value) -> Result<Value> {
         Some(given) => given.to_string(),
         None => {
             let name = s.doc.components.iter().find(|c| c.id == comp).map(|c| c.name.clone()).unwrap_or_default();
-            let file = folder_for(s, cmd, None)?.join(format!("{}.{}", file_stem(&name), solidcraft_io::PART_EXT));
+            let file = folder_for(s, cmd, None)?.join(format!("{}.{}", file_stem(&name), tanit_io::PART_EXT));
             // The caller never saw this name: whatever is there is not theirs to have replaced.
             if already_there(&file) {
                 return Err(bad(cmd, format!("{} is already there (nothing was written; give `path` to write it, or another name)", file.display())));
@@ -148,10 +148,10 @@ fn split_all(s: &mut Session, p: &Value) -> Result<Value> {
         let stem = file_stem(&c.name);
         let mut n = 1;
         let file = loop {
-            let name = if n == 1 { format!("{stem}.{}", solidcraft_io::PART_EXT) } else { format!("{stem} ({n}).{}", solidcraft_io::PART_EXT) };
+            let name = if n == 1 { format!("{stem}.{}", tanit_io::PART_EXT) } else { format!("{stem} ({n}).{}", tanit_io::PART_EXT) };
             let file = folder.join(name);
             // Never the design's own file, nor one it links: those get another name.
-            if taken.insert(solidcraft_io::vfs::name_key(&file.to_string_lossy())) && super::component_link::file_in_use(s, &file).is_none() {
+            if taken.insert(tanit_io::vfs::name_key(&file.to_string_lossy())) && super::component_link::file_in_use(s, &file).is_none() {
                 break file;
             }
             n += 1;
@@ -183,7 +183,7 @@ fn split_all(s: &mut Session, p: &Value) -> Result<Value> {
         // surely absent is the run's own to take back: one in the storage the save writes to
         // (browser storage too), a link there (even a dangling one), or a lookup that fails is
         // left alone.
-        let absent = !solidcraft_io::vfs::exists(&path)
+        let absent = !tanit_io::vfs::exists(&path)
             && (cfg!(target_arch = "wasm32") || matches!(std::fs::symlink_metadata(&file), Err(e) if e.kind() == std::io::ErrorKind::NotFound));
         if absent {
             created.push(file)
@@ -197,7 +197,7 @@ fn split_all(s: &mut Session, p: &Value) -> Result<Value> {
         parts.push(SplitPart { component, name, path });
     }
     let stem = own.as_ref().and_then(|own| own.file_stem()).map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| file_stem(&s.doc.name));
-    let assembly = folder.join(format!("{stem}.{}", solidcraft_io::ASSEMBLY_EXT)).to_string_lossy().into_owned();
+    let assembly = folder.join(format!("{stem}.{}", tanit_io::ASSEMBLY_EXT)).to_string_lossy().into_owned();
     reply(cmd, SplitAllResult { parts, kept, assembly, warnings, param_warnings: Vec::new() })
 }
 

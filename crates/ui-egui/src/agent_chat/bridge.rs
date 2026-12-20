@@ -24,8 +24,8 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::io::vfs;
+use tanit_engine::Session;
+use tanit_engine::io::vfs;
 
 use super::agents;
 use super::backend::ToolStatus;
@@ -841,7 +841,7 @@ pub(crate) struct PendingWait {
     scope: Option<vfs::PathScope>,
     reply: Sender<ControlResponse>,
     connection: Option<Weak<()>>,
-    ticket: Arc<solidcraft_control::Ticket>,
+    ticket: Arc<tanit_control::Ticket>,
 }
 
 /// Evaluate `target` right now. Returns `Some(result)` when the wait should complete (either
@@ -1113,7 +1113,7 @@ mod tests {
 
     /// A tab behind the shown one (index 1) with a ready agent of its own.
     fn tab_behind(app: &mut SolveApp, title: &str, path: Option<&str>) -> Probe {
-        let mut session = solidcraft_engine_app::session();
+        let mut session = tanit_engine_app::session();
         session.doc_mut().name = title.into();
         session.path = path.map(str::to_string);
         crate::documents::open_tab_behind(app, session).expect("a tab opens behind");
@@ -1697,9 +1697,9 @@ mod tests {
             "assistant.approve",
             "assistant.permission",
         ] {
-            assert!(solidcraft_engine_app::find_command(id).is_none(), "{id} is an engine command");
+            assert!(tanit_engine_app::find_command(id).is_none(), "{id} is an engine command");
         }
-        assert!(solidcraft_engine_app::command_specs().iter().all(|c| !c.id.starts_with("assistant.")));
+        assert!(tanit_engine_app::command_specs().iter().all(|c| !c.id.starts_with("assistant.")));
     }
 
     fn wait_req(

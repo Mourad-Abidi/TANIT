@@ -1,6 +1,6 @@
 use super::*;
 use crate::{Services, dialogs::Dialog};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 fn app() -> SolveApp {
     SolveApp::new(Session::default(), Services::default())
@@ -89,7 +89,7 @@ fn weld_panel_type_ids_match_the_engine_contract() {
     for kind in crate::weld_panel::TYPES {
         state.panel.weld_type = kind.weld_type;
         let p = params(&state).unwrap();
-        assert!(solidcraft_engine::doc::weld::TYPES.contains(&p["weld_type"].as_str().unwrap()));
+        assert!(tanit_engine::doc::weld::TYPES.contains(&p["weld_type"].as_str().unwrap()));
     }
     assert!(start(&app, "weld.create").is_some());
 }
@@ -107,7 +107,7 @@ fn weld_dialog_host_fills_available_tool_height_with_pinned_actions() {
     let ok = crate::scenario::rect_of("dialog:ok").expect("OK");
     let cancel = crate::scenario::rect_of("dialog:cancel").expect("Cancel");
     let apply = crate::scenario::rect_of("dialog:apply").expect("New weld bead");
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let vp = crate::agent_chat::tool_space(&h.app, crate::shell::content_rect(&h.app, h.app.viewport.rect.unwrap()));
     let drag_bounds = crate::shell::tool_drag_rect(&h.app, vp);
     let gap = crate::ui_kit::Container::new(&h.ctx, crate::ui_kit::Surface::Feature).gap();
@@ -140,7 +140,7 @@ fn weld_dialog_host_fills_available_tool_height_with_pinned_actions() {
 #[test]
 fn weld_params_save_type_sizes_names_optional_values_and_symbols() {
     crate::i18n::install();
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let mut dialog = WeldDialog::default();
     for info in crate::weld_panel::TYPES {
         dialog.panel.pick_type(info.weld_type);
@@ -149,7 +149,7 @@ fn weld_params_save_type_sizes_names_optional_values_and_symbols() {
         let p = params(&dialog).unwrap();
         let typ = p["weld_type"].as_str().unwrap();
         let keys: Vec<_> = p["size"].as_object().unwrap().keys().map(String::as_str).collect();
-        assert!(keys.iter().all(|key| solidcraft_engine::doc::weld::size_keys(typ).contains(key)));
+        assert!(keys.iter().all(|key| tanit_engine::doc::weld::size_keys(typ).contains(key)));
         assert_eq!(p["ends"], "tapered");
         assert_eq!(p["spot_look"], "marks_pin");
         assert_eq!(p["reference_plane"], "sketch");
@@ -176,7 +176,7 @@ fn weld_params_save_type_sizes_names_optional_values_and_symbols() {
         s.execute("weld.create", &p).unwrap();
         assert_eq!(s.doc.welds.last().unwrap().symbol.is_some(), supported);
     }
-    let back = solidcraft_engine::doc::format::read(&serde_json::to_string(&s.doc).unwrap()).unwrap();
+    let back = tanit_engine::doc::format::read(&serde_json::to_string(&s.doc).unwrap()).unwrap();
     assert_eq!(back.welds, s.doc.welds);
     dialog.panel.pick_type(crate::weld_panel::WeldType::Fillet);
     assert_eq!(params(&dialog).unwrap()["size"].as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), ["a"]);
@@ -254,7 +254,7 @@ fn weld_tack_modes_and_butt_choices_save_only_applicable_dimensions() {
     for (groove, supported) in (0..9).map(|i| (i, i < 2)) {
         dialog.panel.groove = groove;
         let p = params(&dialog).unwrap();
-        assert_eq!(p["groove"], solidcraft_engine::doc::weld::GROOVES[groove]);
+        assert_eq!(p["groove"], tanit_engine::doc::weld::GROOVES[groove]);
         assert_eq!(!p["symbol"].is_null(), supported);
     }
     dialog.panel.root = 2;
@@ -268,7 +268,7 @@ fn weld_tack_modes_and_butt_choices_save_only_applicable_dimensions() {
 fn weld_standard_preference_is_validated_reset_on_design_and_copied_at_start() {
     let mut app = app();
     assert_eq!(app.preferences.weld_symbol_standard, "iso2553_2019_a");
-    for standard in solidcraft_engine::doc::weld::SYMBOL_STANDARDS {
+    for standard in tanit_engine::doc::weld::SYMBOL_STANDARDS {
         crate::prefs::control(&mut app, &json!({"weld_symbol_standard":standard})).unwrap();
         let (kind, _) = start(&app, "weld.create").unwrap();
         let Kind::Weld(dialog) = kind else { panic!() };

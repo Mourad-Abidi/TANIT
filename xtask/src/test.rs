@@ -573,7 +573,7 @@ mod tests {
 
     #[test]
     fn binary_ids_match_nextest() {
-        assert_eq!(binary_id("solidcraft-kernel", "lib", "solidcraft_kernel"), "solidcraft-kernel");
+        assert_eq!(binary_id("solidcraft-kernel", "lib", "tanit_kernel"), "solidcraft-kernel");
         assert_eq!(binary_id("tanit-cli", "test", "naming_corpus"), "tanit-cli::naming_corpus");
         assert_eq!(binary_id("tanit", "bin", "tanit"), "solidcraft::bin/solidcraft");
         assert_eq!(package_name("path+file:///w/crates/engine#solidcraft-engine@0.45.0"), "solidcraft-engine");

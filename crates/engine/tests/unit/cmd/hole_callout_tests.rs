@@ -6,8 +6,8 @@
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_kernel::PointClass;
+use tanit_derive::json;
+use tanit_kernel::PointClass;
 
 use crate::Session;
 
@@ -342,7 +342,7 @@ fn a_single_hole_at_a_sketch_point_needs_no_point_and_is_lost_with_it() {
     // point's callout is lost, never moved to the hole at c.
     let one = id_of(&s, "One");
     if let Some(f) = std::sync::Arc::make_mut(&mut s.doc).feature_mut(one)
-        && let solidcraft_doc::FeatureKind::Hole { points: Some(sp), .. } = &mut f.kind
+        && let tanit_doc::FeatureKind::Hole { points: Some(sp), .. } = &mut f.kind
     {
         sp.ids.push("d".into());
     }
@@ -386,13 +386,13 @@ fn hostile_callout_input_is_refused_without_a_panic() {
         r.err().map(|e| e.to_string()).unwrap_or_default()
     };
     let component = run(&mut s, "component.create", json!({"name": "Bought"}))["component"].as_u64().unwrap_or_default();
-    let occurrence = std::sync::Arc::make_mut(&mut s.doc).add_occurrence(component, 0, solidcraft_doc::IDENTITY).unwrap_or_default();
+    let occurrence = std::sync::Arc::make_mut(&mut s.doc).add_occurrence(component, 0, tanit_doc::IDENTITY).unwrap_or_default();
     // Notes, rigid groups and configuration rows take their ids from the design's shared counter too.
     let note = run(&mut s, "note.add", json!({"anchor": [0, 0, 0], "text": "Deburr"}))["note"].as_u64().unwrap_or_default();
     let doc = std::sync::Arc::make_mut(&mut s.doc);
     let (group, row) = (doc.allocate_id().unwrap_or_default(), doc.allocate_id().unwrap_or_default());
-    doc.assembly.rigid_groups.push(solidcraft_doc::joints::RigidGroup { id: group, name: "Kit".into(), component, members: vec![occurrence] });
-    doc.configs.rows.push(std::sync::Arc::new(solidcraft_doc::config::ConfigRow { id: row, name: "Short".into(), cells: Vec::new() }));
+    doc.assembly.rigid_groups.push(tanit_doc::joints::RigidGroup { id: group, name: "Kit".into(), component, members: vec![occurrence] });
+    doc.configs.rows.push(std::sync::Arc::new(tanit_doc::config::ConfigRow { id: row, name: "Short".into(), cells: Vec::new() }));
     // Ids: unknown, malformed, of another kind of feature or of an item that is no feature; each
     // refused for its own reason.
     for (p, why) in [
@@ -432,7 +432,7 @@ fn hostile_callout_input_is_refused_without_a_panic() {
     // Values that aren't finite.
     let centre = id_of(&s, "Centre");
     if let Some(f) = std::sync::Arc::make_mut(&mut s.doc).feature_mut(centre)
-        && let solidcraft_doc::FeatureKind::Hole { diameter, .. } = &mut f.kind
+        && let tanit_doc::FeatureKind::Hole { diameter, .. } = &mut f.kind
     {
         *diameter = "1e999 mm".into();
     }
@@ -443,7 +443,7 @@ fn hostile_callout_input_is_refused_without_a_panic() {
     assert_eq!(c["status"], "failed", "{c}");
     // Too many points.
     if let Some(f) = std::sync::Arc::make_mut(&mut s.doc).feature_mut(holes)
-        && let solidcraft_doc::FeatureKind::Hole { points: Some(sp), .. } = &mut f.kind
+        && let tanit_doc::FeatureKind::Hole { points: Some(sp), .. } = &mut f.kind
     {
         sp.ids = (0..10_001).map(|i| format!("p{i}")).collect();
     }
@@ -538,7 +538,7 @@ fn a_tapped_holes_class_and_left_hand_are_in_its_callout() {
     run(&mut s, "solid.hole", json!({"position": [52, 24, 20], "thread": "M8x1-LH", "depth": 12, "name": "LH"}));
     let lh = id_of(&s, "LH");
     let cut: Vec<_> = s.model.state().threads.iter().filter(|t| t.feature == lh).map(|t| t.hand).collect();
-    assert_eq!(cut, [solidcraft_doc::thread_forms::ThreadHand::Left]);
+    assert_eq!(cut, [tanit_doc::thread_forms::ThreadHand::Left]);
     let left = callout(&mut s, "LH");
     assert_eq!((&left["callout"]["thread"], &left["callout"]["hand"]), (&json!("M8x1"), &json!("left")), "{left}");
     assert_eq!(lines(&left), ["M8x1-LH ↧ 12.00"]);
@@ -1319,14 +1319,14 @@ fn a_callout_after_only_cuts_and_sketches_measures_no_hole_space() {
     run(&mut s, "sketch.create", json!({"plane": {"origin": [0, 0, 8], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}, "name": "Marks"}));
     run(&mut s, "sketch.point", json!({"point": [50, 5], "id": "m"}));
     run(&mut s, "sketch.finish", json!({}));
-    let (c, kernel) = solidcraft_kernel::profile::capture(|| callout(&mut s, "H"));
+    let (c, kernel) = tanit_kernel::profile::capture(|| callout(&mut s, "H"));
     assert_eq!(lines(&c), ["Ø6.00 THRU"], "{c}");
     assert_eq!(kernel.boolean_ms, 0.0, "{c}");
     // A join in the hole's neighbourhood (here 2.5 thousandths inside the bore's line, over the
     // mouth slice only) is measured, and still reads the hole open. One clear of it is proved
     // clear from the faces, with no boolean (`the_space_prefilter_measures_what_it_cannot_place`).
     run(&mut s, "solid.box", json!({"corner": [17.9975, 10, 8], "length": 5, "width": 10, "height": 5, "operation": "join"}));
-    let (c, kernel) = solidcraft_kernel::profile::capture(|| callout(&mut s, "H"));
+    let (c, kernel) = tanit_kernel::profile::capture(|| callout(&mut s, "H"));
     assert_eq!(lines(&c), ["Ø6.00 THRU"], "{c}");
     assert!(kernel.boolean_ms > 0.0, "{c}");
 }
@@ -1684,7 +1684,7 @@ fn reading_blind_copies_takes_time_in_proportion_to_their_number() {
         s
     };
     let read = |s: &mut Session, n: usize| {
-        let t = solidcraft_testkit::CpuClock::start();
+        let t = tanit_testkit::CpuClock::start();
         let c = callout(s, "H");
         let took = t.elapsed();
         assert_eq!(lines(&c), [format!("{n}× Ø6.00 ↧ 5.00")], "{c}");
@@ -1867,8 +1867,8 @@ fn which_lump_closes_the_hole_does_not_depend_on_any_body_name() {
 /// both must say the same, whatever the model. Also the boolean time of the second read, which is
 /// nothing when the pre-check proved the space clear.
 fn same_with_and_without_the_prefilter(label: &str, s: &mut Session, feature: &str) -> (Value, f64) {
-    let full = solidcraft_doc::drawing::hole_callout::without_space_prefilter(|| callout(s, feature));
-    let (fast, kernel) = solidcraft_kernel::profile::capture(|| callout(s, feature));
+    let full = tanit_doc::drawing::hole_callout::without_space_prefilter(|| callout(s, feature));
+    let (fast, kernel) = tanit_kernel::profile::capture(|| callout(s, feature));
     assert_eq!(fast, full, "{label}: the pre-check changed the answer");
     (fast, kernel.boolean_ms)
 }
@@ -1892,7 +1892,7 @@ fn sixty_four_open_holes_after_a_far_join_measure_no_hole_space() {
         "solid.cylinder",
         json!({"base": [400, 50, 10], "axis": [0, 0, 1], "diameter": 10, "height": 2, "operation": "join", "name": "Far", "targets": ["Plate"]}),
     );
-    let (all, kernel) = solidcraft_kernel::profile::capture(|| {
+    let (all, kernel) = tanit_kernel::profile::capture(|| {
         let mut read = Vec::new();
         for i in 0..8 {
             for j in 0..8 {

@@ -8,9 +8,9 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
-use solidcraft_doc::joints::cam::MAX_PROFILE_EDGES;
-use solidcraft_doc::joints::{Constraint, Coupling, JointExprs, JointKind, Snap};
-use solidcraft_geom::Vec3Geom;
+use tanit_doc::joints::cam::MAX_PROFILE_EDGES;
+use tanit_doc::joints::{Constraint, Coupling, JointExprs, JointKind, Snap};
+use tanit_geom::Vec3Geom;
 
 use super::check::whole;
 use super::component::OccurrencePath;
@@ -92,9 +92,9 @@ impl AlignmentArg {
             _ => return Err("alignment reverse must be a boolean".into()),
         };
         let x = match (m.get("face"), m.get("reference")) {
-            (Some(Value::String(face)), None) => solidcraft_doc::joints::XRef::Planar { planar_face: face.clone(), reverse },
+            (Some(Value::String(face)), None) => tanit_doc::joints::XRef::Planar { planar_face: face.clone(), reverse },
             (None, Some(r)) => {
-                solidcraft_doc::joints::XRef::Reference { reference: serde_json::from_value(r.clone()).map_err(|e| e.to_string())?, reverse }
+                tanit_doc::joints::XRef::Reference { reference: serde_json::from_value(r.clone()).map_err(|e| e.to_string())?, reverse }
             }
             _ => return Err("select one named face or typed alignment reference".into()),
         };
@@ -239,9 +239,9 @@ pub enum ConflictKind {
     LoopCannotStayClosed,
 }
 
-impl From<solidcraft_doc::joints::ConflictKind> for ConflictKind {
-    fn from(kind: solidcraft_doc::joints::ConflictKind) -> Self {
-        use solidcraft_doc::joints::ConflictKind as K;
+impl From<tanit_doc::joints::ConflictKind> for ConflictKind {
+    fn from(kind: tanit_doc::joints::ConflictKind) -> Self {
+        use tanit_doc::joints::ConflictKind as K;
         match kind {
             K::BothPartsHeld => ConflictKind::BothPartsHeld,
             K::OverConstrainedLoop => ConflictKind::OverConstrainedLoop,
@@ -2802,7 +2802,7 @@ fn origin_x(m: &Map<String, Value>) -> Result<(), String> {
         None | Some(Value::Null) => Ok(()),
         Some(v) if face_name(v) => Ok(()),
         Some(Value::Object(o)) if o.contains_key("reference") || o.contains_key("planar_face") => {
-            let r: solidcraft_doc::joints::XRef = serde_json::from_value(Value::Object(o.clone())).map_err(|e| format!("`x`: {e}"))?;
+            let r: tanit_doc::joints::XRef = serde_json::from_value(Value::Object(o.clone())).map_err(|e| format!("`x`: {e}"))?;
             if r.is_finite() { Ok(()) } else { Err("invalid secondary reference".into()) }
         }
         Some(Value::Object(o)) => match o.get("face") {

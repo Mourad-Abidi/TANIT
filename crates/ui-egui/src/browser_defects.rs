@@ -1,10 +1,10 @@
 //! A body or component whose geometry came in from an import with flaws: the warning mark at
-//! the end of its Browser row and what its tooltip says (`solidcraft_doc::import_defects`).
+//! the end of its Browser row and what its tooltip says (`tanit_doc::import_defects`).
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_engine::doc::import_defects;
-use solidcraft_engine::doc::kernel::ImportIssue;
-use solidcraft_engine::doc::{Document, Model, ModelBody};
+use tanit_engine::doc::import_defects;
+use tanit_engine::doc::kernel::ImportIssue;
+use tanit_engine::doc::{Document, Model, ModelBody};
 
 use crate::ui_kit::StatusTip;
 
@@ -24,7 +24,7 @@ pub(crate) fn component_tips(doc: &Document, model: &Model) -> BTreeMap<u64, Sta
             let name = &doc.components.iter().find(|c| c.id == id)?.name;
             let parts = issues.iter().map(|i| i.item).collect::<BTreeSet<_>>().len();
             let key = if parts == 1 { "browser.defect_lost_one" } else { "browser.defect_lost_other" };
-            let warning = solidcraft_ui_text::format(key, &[("count", &parts.to_string())]);
+            let warning = tanit_ui_text::format(key, &[("count", &parts.to_string())]);
             Some((id, tip(name, warning, &issues)))
         })
         .collect()
@@ -43,7 +43,7 @@ fn tip(head: &str, warning: String, issues: &[&ImportIssue]) -> StatusTip {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_engine::doc::kernel::IssueKind;
+    use tanit_engine::doc::kernel::IssueKind;
 
     #[test]
     fn a_tip_names_the_row_then_says_what_the_import_found() {

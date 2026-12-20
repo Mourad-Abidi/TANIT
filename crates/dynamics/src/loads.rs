@@ -9,7 +9,7 @@
 
 use crate::Vec3;
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::math::Mat3;
 

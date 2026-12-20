@@ -1,8 +1,8 @@
 use super::*;
 use cad_geom::det::DetMath;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
-fn point(sk: &solidcraft_sketch::Sketch, id: &str) -> Vec2 {
+fn point(sk: &tanit_sketch::Sketch, id: &str) -> Vec2 {
     sk.point(sk.resolve_point(id).unwrap()).unwrap()
 }
 
@@ -30,7 +30,7 @@ fn circular_centered_six_holes_span_ninety_degrees_and_flip_about_the_original()
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "edit.redo", json!({}));
-    let mut s = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
     s.refresh();
     // Omitting placement settings must retain them after reopening.
     run(&mut s, "sketch.pattern.circular", json!({"pattern":out["pattern"],"angle":90}));
@@ -91,7 +91,7 @@ fn circular_invalid_alignment_and_flip_roll_back_and_old_saved_defaults_still_lo
     kind.remove("alignment");
     kind.remove("reversed");
     let mut reopened =
-        Session { doc: solidcraft_doc::format::read(&saved.to_string()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+        Session { doc: tanit_doc::format::read(&saved.to_string()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
     reopened.refresh();
     run(&mut reopened, "sketch.pattern.circular", json!({"pattern":out["pattern"],"count":3}));
     assert!(point(&sketch(&reopened), &format!("{}.center", out["curves"][1].as_str().unwrap())).dist(Vec2::new(0., 20.)) < 1e-6);
@@ -126,7 +126,7 @@ fn centered_two_direction_grid_keeps_original_fixed_and_follows_live_guides_afte
     let far = out["curves"][7].as_str().unwrap();
     assert!(point(&sketch(&s), &format!("{far}.center")).dist(Vec2::new(-21., 2.)) < 1e-6);
     let saved = s.doc.to_json();
-    let mut s = Session { doc: solidcraft_doc::format::read(&saved).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(&saved).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
     s.refresh();
     let before = s.doc.to_json();
     let edited = run(&mut s, "sketch.pattern.rectangular", json!({"pattern":out["pattern"],"alignment":"left","alignment2":"right","count":4}));
@@ -161,7 +161,7 @@ fn left_and_right_alignments_are_independent_and_invalid_alignment_values_roll_b
     }
     let mut broken: Value = serde_json::from_str(&before).unwrap();
     broken["features"][0]["sketch"]["patterns"][0]["kind"]["reversed2"] = json!("true");
-    assert!(solidcraft_doc::format::read(&broken.to_string()).is_err());
+    assert!(tanit_doc::format::read(&broken.to_string()).is_err());
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn even_centered_totals_flip_the_extra_side_independently_and_remain_associative
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "edit.redo", json!({}));
     run(&mut s, "edit.redo", json!({}));
-    let mut s = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
     s.refresh();
     run(&mut s, "sketch.drag", json!({"entity":"seed.center","from":[5,5],"to":[7,8]}));
     assert!(point(&sketch(&s), &format!("{}.center", copy_ids[6])).dist(Vec2::new(-39., 0.)) < 1e-6);
@@ -232,7 +232,7 @@ fn two_picked_pattern_lines_remain_live_through_drag_reopen_and_edit() {
     check_relations(&s);
     assert!(point(&sketch(&s), &format!("{copy}.start")).dist(Vec2::new(18.0, 11.0)) < 1e-6);
     let saved = s.doc.to_json();
-    let mut s = Session { doc: solidcraft_doc::format::read(&saved).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(&saved).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
     s.refresh();
     let edited = run(&mut s, "sketch.pattern.rectangular", json!({"pattern":out["pattern"],"count":4,"spacing2":-10}));
     assert_eq!(edited["curves"][0], copy);
@@ -308,7 +308,7 @@ fn malformed_two_direction_patterns_roll_back_and_saved_references_are_validated
         let constraint =
             broken["features"][0]["sketch"]["constraints"].as_array_mut().unwrap().iter_mut().find(|c| c["type"] == "pattern_point").unwrap();
         constraint["directions"] = invalid;
-        assert!(solidcraft_doc::format::read(&broken.to_string()).is_err());
+        assert!(tanit_doc::format::read(&broken.to_string()).is_err());
     }
 }
 
@@ -332,7 +332,7 @@ fn mirrored_chain_endpoints_on_the_axis_remain_on_it_during_source_edits() {
 fn check_relations(s: &Session) {
     let sk = sketch(s);
     for (i, constraint) in sk.constraints.iter().enumerate() {
-        assert!(solidcraft_sketch::constraint_residual(&sk, i).is_some_and(|r| r < 1e-6), "{} {:?}", constraint.id, constraint.kind);
+        assert!(tanit_sketch::constraint_residual(&sk, i).is_some_and(|r| r < 1e-6), "{} {:?}", constraint.id, constraint.kind);
     }
 }
 
@@ -362,10 +362,10 @@ fn default_second_direction_follows_the_first_line_and_legacy_vectors_keep_their
     for key in ["dir2", "direction", "direction2", "alignment", "alignment2", "reversed", "reversed2"] {
         settings.remove(key);
     }
-    let doc = solidcraft_doc::format::read(&saved.to_string()).unwrap();
+    let doc = tanit_doc::format::read(&saved.to_string()).unwrap();
     let sk = doc.sketch(s.active_sketch.unwrap()).unwrap();
     assert!(point(sk, "c3.center").dist(Vec2::new(-15.0, 15.0)) < 1e-6);
-    assert_eq!(doc.format, solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT));
+    assert_eq!(doc.format, tanit_doc::format::format_string(tanit_doc::format::FORMAT));
 }
 
 #[test]
@@ -453,7 +453,7 @@ fn pattern_edits_retain_surviving_ids_and_work_after_undo_and_reopen() {
         assert_eq!(s.doc.to_json(), before);
         run(&mut s, "edit.redo", json!({}));
         let mut reopened =
-            Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+            Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
         reopened.refresh();
         let grown = run(&mut reopened, cmd, json!({"pattern":pattern,"count":5,"spacing":12,"angle":-180}));
         assert_eq!(ids(&grown["curves"])[0], "l2");
@@ -607,14 +607,14 @@ fn malformed_saved_pattern_settings_and_relations_are_refused() {
             "center" => sk["patterns"][0]["kind"]["center"] = json!("missing"),
             _ => sk["constraints"][0]["offset"] = json!([1e308, 0]),
         }
-        assert!(solidcraft_doc::format::read(&value.to_string()).is_err(), "{key}");
+        assert!(tanit_doc::format::read(&value.to_string()).is_err(), "{key}");
     }
     let mut legacy = saved;
     legacy["format"] = json!("solidcraft/19");
     let sk = legacy["features"][0]["sketch"].as_object_mut().unwrap();
     sk.remove("patterns");
     sk.insert("constraints".into(), json!([]));
-    let read = solidcraft_doc::format::read(&legacy.to_string()).unwrap();
+    let read = tanit_doc::format::read(&legacy.to_string()).unwrap();
     assert!(read.sketch(s.active_sketch.unwrap()).unwrap().patterns.is_empty());
 }
 
@@ -659,7 +659,7 @@ fn patterned_arc_ellipse_spline_and_conic_follow_seed_geometry_exactly() {
                 }
             }
         }
-        assert!(solidcraft_doc::format::read(&s.doc.to_json()).is_ok());
+        assert!(tanit_doc::format::read(&s.doc.to_json()).is_ok());
     }
 }
 
@@ -695,10 +695,10 @@ fn circular_quantity_expression_survives_parameter_edits_undo_and_reopen() {
     let mut cold_doc = (*s.doc).clone();
     cold_doc.change_param("holes", "9", None, None).unwrap();
     let mut cold =
-        Session { doc: solidcraft_doc::format::read(&cold_doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+        Session { doc: tanit_doc::format::read(&cold_doc.to_json()).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
     cold.refresh();
     assert_eq!(sketch(&cold).curves.len(), 9);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&saved).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
+    let mut reopened = Session { doc: tanit_doc::format::read(&saved).unwrap().into(), active_sketch: s.active_sketch, ..Default::default() };
     reopened.refresh();
     assert_eq!(sketch(&reopened).curves.len(), 7);
     run(&mut reopened, "parameters.change", json!({"name":"holes","expression":"3"}));
@@ -725,7 +725,7 @@ fn an_older_pattern_count_on_a_parameter_named_after_a_unit_follows_its_rename()
     let mut file: serde_json::Value = serde_json::from_str(&s.doc.to_json().replace("qqg", "g")).unwrap();
     file["format"] = json!("solidcraft/30");
     file.as_object_mut().unwrap().remove("format_pending");
-    let doc = solidcraft_doc::format::read(&file.to_string()).unwrap();
+    let doc = tanit_doc::format::read(&file.to_string()).unwrap();
     let mut opened = Session { doc: doc.into(), active_sketch: s.active_sketch, ..Default::default() };
     opened.refresh();
     assert_eq!(sketch(&opened).patterns[0].count_expression.as_deref(), Some("2 g_param"));
@@ -769,7 +769,7 @@ fn circular_quantity_changes_keep_partial_full_centered_and_reversed_placements(
                 for count in [6, 3] {
                     run(&mut s, "parameters.change", json!({"name":"holes","expression":count}));
                     let sk = sketch(&s);
-                    let solidcraft_sketch::SketchPatternKind::Circular { alignment, .. } = sk.patterns[0].kind else { panic!("circular pattern") };
+                    let tanit_sketch::SketchPatternKind::Circular { alignment, .. } = sk.patterns[0].kind else { panic!("circular pattern") };
                     let step = angle / if angle.abs() == 360.0 { count as f64 } else { (count - 1) as f64 };
                     for instance in &sk.patterns[0].instances {
                         let a = (step * alignment.multiplier(instance.index[0], reversed)).to_radians();
@@ -803,7 +803,7 @@ fn a_pattern_too_large_to_solve_says_why() {
         .execute("sketch.pattern.rectangular", &json!({"entities": lines, "count": 17, "spacing": 6.5, "count2": 20, "spacing2": 6.5}))
         .unwrap_err()
         .to_string();
-    assert!(e.contains("unknowns") && e.contains(&solidcraft_sketch::MAX_COMPONENT_VARS.to_string()) && !e.contains("conflicts with"), "{e}");
+    assert!(e.contains("unknowns") && e.contains(&tanit_sketch::MAX_COMPONENT_VARS.to_string()) && !e.contains("conflicts with"), "{e}");
 }
 
 #[test]
@@ -821,7 +821,7 @@ fn rectangular_pattern_expressions_follow_parameters_and_survive_reopening() {
     let first = ids(&out["curves"])[0].clone();
     assert!(!s.doc.param_users("pitch").is_empty());
     run(&mut s, "sketch.finish", json!({}));
-    let mut s = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     s.refresh();
     run(&mut s, "parameters.change", json!({"name":"pitch","expression":"40"}));
     run(&mut s, "parameters.change", json!({"name":"copies","expression":"4"}));
@@ -877,7 +877,7 @@ fn circular_pattern_expressions_validate_inputs_and_keep_numeric_compatibility()
     let legacy = s.doc.to_json();
     // Numeric patterns omit the optional expression field, just as older files do.
     assert!(!s.doc.to_json().contains("\"expressions\""));
-    let reopened = solidcraft_doc::format::read(&legacy).unwrap();
+    let reopened = tanit_doc::format::read(&legacy).unwrap();
     assert_eq!(reopened.sketch(1).unwrap().patterns[0].instances.len(), 2);
     // A design with plain numbers saves back unchanged and evaluates to the same copies.
     assert_eq!(reopened.to_json(), legacy);
@@ -892,11 +892,11 @@ fn circular_pattern_expressions_validate_inputs_and_keep_numeric_compatibility()
 }
 
 /// Where a pattern's copies stand, in slot order: the centre of each instance's first curve.
-fn copy_centres(sk: &solidcraft_sketch::Sketch) -> Vec<Vec2> {
+fn copy_centres(sk: &tanit_sketch::Sketch) -> Vec<Vec2> {
     sk.patterns[0].instances.iter().map(|instance| point(sk, &format!("{}.center", instance.curves[0]))).collect()
 }
 
-fn assert_centres(sk: &solidcraft_sketch::Sketch, expected: &[[f64; 2]]) {
+fn assert_centres(sk: &tanit_sketch::Sketch, expected: &[[f64; 2]]) {
     let got = copy_centres(sk);
     assert_eq!(got.len(), expected.len(), "{got:?}");
     for (at, [x, y]) in got.iter().zip(expected) {
@@ -934,7 +934,7 @@ fn rectangular_count_extent_spreads_copies_over_the_extent() {
     assert_eq!(s.doc.to_json(), before);
     run(&mut s, "sketch.finish", json!({}));
     // Saved and read again, the extent still follows its parameter.
-    let mut s = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     s.refresh();
     let kind = serde_json::to_value(&s.doc.sketch(1).unwrap().patterns[0].kind).unwrap();
     assert_eq!(kind["row"], json!({"distance":"count_extent","extent":"w"}));
@@ -1030,17 +1030,17 @@ fn rectangular_spacing_extent_and_list_place_copies_by_their_gaps() {
     );
     // Saved and read again, the gaps are where they were.
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::format::read(&saved).unwrap();
+    let reopened = tanit_doc::format::read(&saved).unwrap();
     assert_eq!(reopened.to_json(), saved);
     edit(&mut s, json!({"distance1":"spacing_extent","spacing":4,"extent1":10,"copy_at_end1":true,"count2":1}));
     assert_centres(&sketch(&s), &[[4., 0.], [8., 0.], [10., 0.]]);
     let saved: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     assert_eq!(saved["features"][0]["sketch"]["patterns"][0]["kind"]["row"]["offsets"], json!([0.0, 4.0, 8.0, 10.0]));
-    assert!(solidcraft_doc::format::read(&saved.to_string()).is_ok());
+    assert!(tanit_doc::format::read(&saved.to_string()).is_ok());
     for offsets in [json!([0, 4, 8]), json!([0, 4, 8, 1e308]), json!([1, 4, 8, 10])] {
         let mut broken = saved.clone();
         broken["features"][0]["sketch"]["patterns"][0]["kind"]["row"]["offsets"] = offsets.clone();
-        assert!(solidcraft_doc::format::read(&broken.to_string()).is_err(), "{offsets}");
+        assert!(tanit_doc::format::read(&broken.to_string()).is_err(), "{offsets}");
     }
 }
 
@@ -1101,7 +1101,7 @@ fn rectangular_row_lengths_read_alike_everywhere_and_row_values_are_snapshotted(
     let pattern = sketch(&s).patterns[0].clone();
     for vals in [s.doc.evaluation_values(), s.doc.param_values().0] {
         let mut kind = pattern.kind.clone();
-        solidcraft_doc::resolve_sketch_pattern_rows(&vals, &mut kind, &pattern.expressions).unwrap();
+        tanit_doc::resolve_sketch_pattern_rows(&vals, &mut kind, &pattern.expressions).unwrap();
         assert_eq!(kind, pattern.kind, "the row comes to the same gap with either map");
     }
     // What a value edit compares before and after: the row's gap is in it, so an edit that
@@ -1168,7 +1168,7 @@ fn a_patterns_spacing_turns_driven_and_other_constraints_set_it() {
     copies_at(&s, 0, [15.0, 30.0, 45.0], 0.0);
     let measured = sketch(&s).constraints.iter().find(|c| c.id == k).and_then(|c| c.kind.value()).unwrap();
     assert!(close(measured, 15.0), "the driven dimension measures the spacing: {measured}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     reopened.active_sketch = s.active_sketch;
     copies_at(&reopened, 0, [15.0, 30.0, 45.0], 0.0);
 
@@ -1377,7 +1377,7 @@ fn trimming_or_breaking_a_patterned_circle_releases_the_pattern() {
         }
         check_relations(&s);
         // It saves and reopens, and undo brings the pattern back.
-        solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+        tanit_doc::format::read(&s.doc.to_json()).unwrap();
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.doc.to_json(), before);
         assert_eq!(sketch(&s).patterns.len(), 1);

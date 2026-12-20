@@ -8,15 +8,15 @@
 
 use cad_geom::det::DetMath;
 use cad_values::{Loop2, Region2, Vec2};
-use solidcraft_geom::cell::HAlign;
-use solidcraft_sketch::{PaperFonts, TextAlign, TextStyle};
+use tanit_geom::cell::HAlign;
+use tanit_sketch::{PaperFonts, TextAlign, TextStyle};
 
 use crate::drawing_dimension_paper::{OnPaper, TEXT_MM, Text, placed as set_runs};
-use solidcraft_doc::drawing::symbol::{Piece, PlacedSymbol, Symbol};
-use solidcraft_geom::Similarity2;
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::paper::{Dashes, Group, Item, ObjectKind};
-use solidcraft_geom::prelude::*;
+use tanit_doc::drawing::symbol::{Piece, PlacedSymbol, Symbol};
+use tanit_geom::Similarity2;
+use tanit_geom::paper::line::LineGroup;
+use tanit_geom::paper::{Dashes, Group, Item, ObjectKind};
+use tanit_geom::prelude::*;
 
 /// What `placed` of `symbol` draws, its insertion point at `at` plus `origin` (the centre of the
 /// view it is anchored to, or zero on a sheet), in `line_group`'s lines. Why not, when its scale,

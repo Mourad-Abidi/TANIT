@@ -3,12 +3,12 @@
 //! read back and rebuilt as the same record, and a later operation on the body builds.
 
 // The adapter's own tests and examples, written against the router's name for it.
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
 use solidcore_record::Vec3;
 use solidcore_record::brep::{Brep, Surface};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::*;
+use tanit_geom::prelude::*;
+use tanit_kernel::*;
 
 /// The faces of a record that are blends by their definition.
 fn blends(record: &Brep) -> Vec<usize> {
@@ -115,7 +115,7 @@ fn issue_32211_fillet_large_block_near_origin_passes_surface_test_10() {
         let block = box_solid(Vec3::new(c[0], c[1], c[2]), Vec3::new(c[0] + 60_000.0, c[1] + 40_000.0, c[2] + 25_000.0)).unwrap();
         let rounded = fillet(&block, &edges(c), r).unwrap();
         let sb = smlib_body(&rounded).unwrap();
-        let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
         if !report.is_valid() {
             failures.push(format!("{label}: {}", report.text));
             continue;
@@ -177,7 +177,7 @@ fn issue_32292_fillet_small_shelled_cylinder_far_from_origin() {
         let top = base + axis * h;
         let cup = shell(&cyl, &[top], w).unwrap();
         let cup_sb = smlib_body(&cup).unwrap();
-        let cup_report = cup_sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let cup_report = cup_sb.check(tanit_smlib::CheckLevel::All).unwrap();
         if !cup_report.is_valid() {
             failures.push(format!("{label}: cup check failed: {}", cup_report.text));
             continue;
@@ -191,7 +191,7 @@ fn issue_32292_fillet_small_shelled_cylinder_far_from_origin() {
             }
         };
         let sb = smlib_body(&rounded).unwrap();
-        let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
         if !report.is_valid() {
             failures.push(format!("{label}: check failed: {}", report.text));
             continue;

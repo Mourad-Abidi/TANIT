@@ -10,13 +10,13 @@
 //! point count and tolerance rule applies to it ([`sample3`], [`fit3`]).
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeMap;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec2;
 use cad_values::Vec3;
-use solidcraft_geom::catmull_rom;
-use solidcraft_sketch::{
+use tanit_geom::catmull_rom;
+use tanit_sketch::{
     EquationCurve, MAX_COORD, MAX_EQUATION_TEXT, MAX_SPLINE_POINTS, Sketch, VariableUnit, bezier_distance, bezier_distance3, fit_beziers_mode,
 };
 
@@ -295,7 +295,7 @@ fn check_samples3(points: &[Vec3], closed: bool) -> Result<()> {
 /// How far the 3D spline through `points` strays from the formulas: the largest distance from the
 /// formulas' points a quarter, a half and three quarters of the way between two samples to the
 /// spline's piece between them. The drawn curve's spline is the centripetal Catmull–Rom curve
-/// through the points ([`solidcraft_geom::catmull_rom::beziers`]).
+/// through the points ([`tanit_geom::catmull_rom::beziers`]).
 fn deviation3(vals: &BTreeMap<String, Value>, eq: &EquationCurve, (a, b): (f64, f64), points: &[Vec3], d: Defaults) -> Result<f64> {
     let pieces = match points.len() {
         0 | 1 => return Ok(0.0),
@@ -450,7 +450,7 @@ impl crate::Document {
                 continue;
             }
             let Some(ci) = sk.curve_index(&eq.curve) else { continue };
-            let Some(solidcraft_sketch::CurveKind::Spline { pts, control: false, periodic, .. }) = sk.curves.get(ci).map(|c| &c.kind) else {
+            let Some(tanit_sketch::CurveKind::Spline { pts, control: false, periodic, .. }) = sk.curves.get(ci).map(|c| &c.kind) else {
                 continue;
             };
             let (count, closed) = (pts.len(), *periodic);

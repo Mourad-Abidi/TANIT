@@ -4,7 +4,7 @@
 //! stretch of it that keeps one section ([`groove_weld_over`]).
 //!
 //! SolidCraft's own: solidcore and solidcore-ops hold no weld (bherbruck on #18409). Every read
-//! here is a kernel call through the kernel interface (`solidcraft_kernel`, after #22903); this
+//! here is a kernel call through the kernel interface (`tanit_kernel`, after #22903); this
 //! module adds the weld's rules and refusals. Nothing writes to a part.
 //!
 //! | Rust              | What it is                                                         |
@@ -67,9 +67,9 @@
 
 use cad_geom::det::DetMath;
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::affine;
-use solidcraft_kernel::api::UnitNormal;
-use solidcraft_kernel::{
+use tanit_kernel::affine;
+use tanit_kernel::api::UnitNormal;
+use tanit_kernel::{
     Body, BoolOp, ChannelFill, FillFailure, FillNote, FillOptions, FillSide, KernelError, PlanarPiece, Straight, boolean, extrude_planar_regions,
     fill_channel, fill_margin, loft_regions, profiles, straight_direction,
 };
@@ -247,7 +247,7 @@ impl Chain {
 pub fn chain(pick: &GroovePick<'_>, part: JointPart) -> Result<Chain> {
     let faces = picked(pick, part)?;
     // each face's edges, the outer face's last
-    let edges = faces.iter().chain([&pick.outer]).map(|&f| pick.part.rim_edges(&[f])).collect::<solidcraft_kernel::Result<Vec<_>>>()?;
+    let edges = faces.iter().chain([&pick.outer]).map(|&f| pick.part.rim_edges(&[f])).collect::<tanit_kernel::Result<Vec<_>>>()?;
     let outer_edges = edges.last().map_or(&[][..], Vec::as_slice);
     let shared = |a: &[usize], b: &[usize]| a.iter().copied().filter(|e| b.contains(e)).collect::<Vec<usize>>();
     // each picked face's picked neighbours, by position in `faces`
@@ -1629,9 +1629,9 @@ fn point(v: Vec3) -> [f64; 3] {
     [v.x, v.y, v.z]
 }
 
-/// The middle of edge `edge` of `part` ([`solidcraft_kernel::edge_middle`]).
+/// The middle of edge `edge` of `part` ([`tanit_kernel::edge_middle`]).
 fn edge_middle(part: &Body, edge: usize) -> Result<[f64; 3]> {
-    match solidcraft_kernel::edge_middle(part, edge)? {
+    match tanit_kernel::edge_middle(part, edge)? {
         Some(p) => Ok(point(p)),
         None => Err(GrooveRefusal::Invalid("an edge whose middle the kernel cannot find")),
     }

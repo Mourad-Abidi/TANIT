@@ -7,10 +7,10 @@ use crate::{
     selection::SelInput,
 };
 use serde_json::{Map, Value, json};
-use solidcraft_engine::doc::{CapturedJoint, CapturedOccurrenceMove, Document, Mat, MoveSpace, expr::Kind as ValueKind, joints::JointKind};
-use solidcraft_ui_intent::form::Quantity;
-use solidcraft_ui_text::tr_by_id;
 use std::collections::BTreeMap;
+use tanit_engine::doc::{CapturedJoint, CapturedOccurrenceMove, Document, Mat, MoveSpace, expr::Kind as ValueKind, joints::JointKind};
+use tanit_ui_intent::form::Quantity;
+use tanit_ui_text::tr_by_id;
 
 /// Editable draft for one [`CapturedOccurrenceMove`] inside a `CapturePosition` timeline feature.
 #[derive(Clone, Debug)]
@@ -334,8 +334,8 @@ pub fn commands(app: &SolveApp, c: &CapturePosition) -> Result<Vec<(String, Valu
 mod tests {
     use super::*;
     use crate::scenario::Harness;
-    use solidcraft_engine::doc::FeatureKind;
-    use solidcraft_engine::geom::MeshGeom as _;
+    use tanit_engine::doc::FeatureKind;
+    use tanit_engine::geom::MeshGeom as _;
 
     fn two_part_harness() -> (Harness, u64, u64) {
         let mut h = Harness::new();
@@ -669,7 +669,7 @@ mod tests {
     #[test]
     fn complete_body_edits_only_the_chosen_reference_in_a_mixed_capture() {
         use crate::dialogs::tool_body::{Picks, describe};
-        use solidcraft_ui_intent::form::Element;
+        use tanit_ui_intent::form::Element;
 
         struct EditJoint {
             visits: usize,
@@ -680,7 +680,7 @@ mod tests {
                 assert!(picks.inputs().is_empty());
             }
             fn fields(&mut self, mut fields: Vec<Field<'_>>) {
-                solidcraft_ui_intent::form::validate(&fields).unwrap();
+                tanit_ui_intent::form::validate(&fields).unwrap();
                 if let [field] = fields.as_slice() {
                     assert_eq!(field.id, "name");
                     self.name = true;
@@ -890,7 +890,7 @@ mod tests {
         h.app.preferences.language = "ja".into();
         h.app.edit_feature(cp_id);
         h.frames(3);
-        let ja_loc = solidcraft_ui_text::Locale::for_language("ja");
+        let ja_loc = tanit_ui_text::Locale::for_language("ja");
         let origin_section_ja = format!("dialog:section:{}", ja_loc.text("ui.origin"));
         let joints_section_ja = format!("dialog:section:{}", ja_loc.text("ui.joints"));
         if crate::scenario::handle_at("dialog:Angle").is_none() {
@@ -949,7 +949,7 @@ mod tests {
         for lang in ["ja", "de", "zh"] {
             h.app.preferences.language = lang.into();
             h.frames(1);
-            let loc = solidcraft_ui_text::Locale::for_language(lang);
+            let loc = tanit_ui_text::Locale::for_language(lang);
             let ang_choice = format!("AngJ ({})", loc.label("Angle"));
             let ball_choice = format!("BallJ ({})", loc.label("Ball"));
 

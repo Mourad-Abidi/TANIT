@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_doc::{Document, FeatureKind, ModelBody};
+use tanit_doc::{Document, FeatureKind, ModelBody};
 
 use super::remove_history::{FrozenPayload, freeze, moved, same_shape, shape};
 use crate::params::bad;
@@ -41,7 +41,7 @@ pub(crate) struct FlattenOptions {
     /// Per body, by name: overrides `default`. A name the design has no body for is refused.
     pub bodies: BTreeMap<String, BodyKind>,
     /// The mesh tolerance, as the mesh exports take it (`quality` or `chord`).
-    pub quality: solidcraft_io::MeshQuality,
+    pub quality: tanit_io::MeshQuality,
     /// Keep the assembly's joints and motion. None: kept unless a body is kept as a mesh.
     pub joints: Option<bool>,
 }
@@ -69,11 +69,11 @@ struct Base {
 
 /// The base feature of body `b` kept as a mesh: a mesh body's own mesh, or the body exported as
 /// one at `quality` (what the export could not keep goes to `left_out`).
-fn mesh_base(s: &Session, b: &ModelBody, quality: solidcraft_io::MeshQuality, left_out: &mut Vec<String>) -> Result<FeatureKind> {
+fn mesh_base(s: &Session, b: &ModelBody, quality: tanit_io::MeshQuality, left_out: &mut Vec<String>) -> Result<FeatureKind> {
     let mesh = if b.body.is_mesh() {
         b.mesh()
     } else {
-        let (mesh, notes) = solidcraft_io::export_mesh_noted(&b.body, quality).map_err(|e| bad(CMD, format!("{}: {e}", b.name)))?;
+        let (mesh, notes) = tanit_io::export_mesh_noted(&b.body, quality).map_err(|e| bad(CMD, format!("{}: {e}", b.name)))?;
         left_out.extend(notes.into_iter().map(|n| format!("{}: {n}", b.name)));
         std::sync::Arc::new(mesh)
     };
@@ -140,14 +140,14 @@ pub(crate) fn flattened(s: &Session, opts: &FlattenOptions) -> Result<Flattened>
     let mut mesh_faces: BTreeSet<String> = BTreeSet::new();
     let taken = |doc: &Document, n: &str| doc.features.iter().any(|f| f.name == n);
     for (base, b) in bases.into_iter().zip(&bodies) {
-        let name = if taken(&doc, &base.name) { solidcraft_doc::copy_name(&base.name, |c| taken(&doc, c)) } else { base.name.clone() };
+        let name = if taken(&doc, &base.name) { tanit_doc::copy_name(&base.name, |c| taken(&doc, c)) } else { base.name.clone() };
         let id = doc.add_feature(base.kind, Some(&name))?;
         if let Some(f) = doc.feature_mut(id) {
             f.component = base.component;
             f.body_names = vec![base.name.clone()];
         }
         if base.faces.is_empty() {
-            mesh_faces.extend(solidcraft_doc::naming::face_names(b).iter().filter(|n| !n.is_empty()).cloned());
+            mesh_faces.extend(tanit_doc::naming::face_names(b).iter().filter(|n| !n.is_empty()).cloned());
         }
         for (old, face) in base.faces {
             if old.is_empty() {
@@ -163,10 +163,10 @@ pub(crate) fn flattened(s: &Session, opts: &FlattenOptions) -> Result<Flattened>
         if map.is_empty() || !text.contains(':') || text.len() > 64 * 1024 {
             return None;
         }
-        if solidcraft_doc::remap_topology(text, &none, &none_bodies) != text {
+        if tanit_doc::remap_topology(text, &none, &none_bodies) != text {
             return None;
         }
-        solidcraft_doc::remap_topology_faces(text, &none, &none_bodies, &map).ok().filter(|new| new != text)
+        tanit_doc::remap_topology_faces(text, &none, &none_bodies, &map).ok().filter(|new| new != text)
     };
     for face in &mut doc.appearances.faces {
         if let Some(new) = face.name.as_deref().and_then(rename) {
@@ -178,7 +178,7 @@ pub(crate) fn flattened(s: &Session, opts: &FlattenOptions) -> Result<Flattened>
     }
     if keep_joints {
         // A joint on a mesh body's face has no exact face to hold to.
-        let on_mesh = |j: &solidcraft_doc::joints::Joint| {
+        let on_mesh = |j: &tanit_doc::joints::Joint| {
             let text = serde_json::to_string(j).unwrap_or_default();
             mesh_faces.iter().any(|n| text.contains(n.as_str()))
         };

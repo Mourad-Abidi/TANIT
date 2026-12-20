@@ -3,10 +3,10 @@
 //! an ellipse one conic (inside one quarter) or one rational control spline.
 
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::brep::{Curve as RecordCurve, Frame};
-use solidcraft_kernel::api::record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_sketch::{ConstraintKind, CurveKind, Nurbs, Shape, Sketch};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::brep::{Curve as RecordCurve, Frame};
+use tanit_kernel::api::record::{Plane, Seg2, Vec2, Vec3};
+use tanit_sketch::{ConstraintKind, CurveKind, Nurbs, Shape, Sketch};
 
 use super::sketch_modify::{Boundary, boundary_points, pin, support};
 use super::sketch_rational;
@@ -60,7 +60,7 @@ impl Geometry {
                 .min_by(|a, b| a.1.dist(at).total_cmp(&b.1.dist(at)))
                 .ok_or_else(|| bad(cmd, "the curve has no shape")),
             Self::Rational(curve) => {
-                let hit = solidcraft_kernel::curves::closest_point(curve, [at.x, at.y, 0.0], 1e-9)
+                let hit = tanit_kernel::curves::closest_point(curve, [at.x, at.y, 0.0], 1e-9)
                     .map_err(|e| bad(cmd, e.to_string()))?
                     .ok_or_else(|| bad(cmd, "cannot locate point on spline"))?;
                 Ok((hit.parameter, Vec2::new(hit.point[0], hit.point[1])))
@@ -85,8 +85,8 @@ impl Geometry {
 
 /// Crossings of exact free-form spans. The record keeps each Bézier or rational conic bounded
 /// to its own knot domain, so crossings on another span's continuation are excluded.
-fn recorded(seg: &Seg2, cmd: &str) -> Result<solidcraft_kernel::api::record::brep::Curve> {
-    solidcraft_kernel::curves::seg_curve(seg, &solidcraft_kernel::api::record::Plane::XY)
+fn recorded(seg: &Seg2, cmd: &str) -> Result<tanit_kernel::api::record::brep::Curve> {
+    tanit_kernel::curves::seg_curve(seg, &tanit_kernel::api::record::Plane::XY)
         .map_err(|error| bad(cmd, error.to_string()))?
         .ok_or_else(|| bad(cmd, "invalid curve span"))
 }
@@ -104,7 +104,7 @@ fn support_hits(geo: &Geometry, shape: &Shape, infinite: bool, budget: &mut usiz
             Shape::Line { a, b } => {
                 let d = (b - a).normalized().ok_or_else(|| bad(cmd, "zero-length cutting line"))?;
                 let plane = Plane { origin: Vec3::new(a.x, a.y, 0.0), x: Vec3::new(d.x, d.y, 0.0), y: Vec3::Z };
-                let hits = solidcraft_kernel::curves::plane_crossings(curve, [0.0, 1.0], &plane).map_err(|e| bad(cmd, e.to_string()))?;
+                let hits = tanit_kernel::curves::plane_crossings(curve, [0.0, 1.0], &plane).map_err(|e| bad(cmd, e.to_string()))?;
                 out.extend(hits.into_iter().map(|hit| a + d * hit.x));
             }
             Shape::Round { c, r, .. } => {
@@ -119,7 +119,7 @@ fn support_hits(geo: &Geometry, shape: &Shape, infinite: bool, budget: &mut usiz
 }
 
 fn record_crossings(a: &RecordCurve, b: &RecordCurve, cmd: &str) -> Result<Vec<Vec2>> {
-    let hits = solidcraft_kernel::curves::crossings(a, b, None, 1e-7).map_err(|e| bad(cmd, e.to_string()))?;
+    let hits = tanit_kernel::curves::crossings(a, b, None, 1e-7).map_err(|e| bad(cmd, e.to_string()))?;
     Ok(hits.into_iter().map(|hit| Vec2::new(hit.on_a[0], hit.on_a[1])).collect())
 }
 
@@ -265,7 +265,7 @@ fn add_pieces(sk: &mut Sketch, segs: &[Seg2], start: Option<usize>, end: Option<
                 CurveKind::Conic { a: prev, b: to, apex: x, rho: w / (1.0 + w) }
             }
             Seg2::Bezier { n, p } => {
-                let k = (n as usize).clamp(1, solidcraft_kernel::api::record::MAX_BEZIER_DEGREE);
+                let k = (n as usize).clamp(1, tanit_kernel::api::record::MAX_BEZIER_DEGREE);
                 let mut pts = vec![prev];
                 for q in p.iter().take(k).skip(1) {
                     pts.push(sk.add_point(*q, None)?);
@@ -388,13 +388,13 @@ fn add_spline(sk: &mut Sketch, segs: &[Seg2], start: Option<usize>, end: Option<
 
 /// The unweighted Bézier spline of control points `at` (each span `degree + 1` of them, sharing
 /// its ends) joined by the kernel with its smooth joints taken out
-/// ([`solidcraft_kernel::curves::join_bezier_pieces`]), the moves' certified bounds within 1e-9 of
+/// ([`tanit_kernel::curves::join_bezier_pieces`]), the moves' certified bounds within 1e-9 of
 /// the sketch's size: exact but for rounding. As it was (on `knots`) where the kernel refuses.
 fn compact(at: &[Vec2], degree: usize, knots: Vec<f64>) -> (Vec<Vec2>, Vec<f64>) {
     let size = at.iter().fold(1.0_f64, |m, q| m.max(q.x.abs()).max(q.y.abs()));
     let pieces: Vec<Vec<[f64; 2]>> =
         if degree == 0 { Vec::new() } else { at.windows(degree + 1).step_by(degree).map(|w| w.iter().map(|q| [q.x, q.y]).collect()).collect() };
-    match solidcraft_kernel::curves::join_bezier_pieces(&pieces, 1e-9 * size) {
+    match tanit_kernel::curves::join_bezier_pieces(&pieces, 1e-9 * size) {
         Ok(RecordCurve::Spline { knots, points }) if !pieces.is_empty() && points.len() <= at.len() => {
             (points.iter().map(|p| Vec2::new(p[0], p[1])).collect(), knots)
         }

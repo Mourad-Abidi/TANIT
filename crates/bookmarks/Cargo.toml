@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-bookmarks"
+name = "tanit-bookmarks"
 description = "SolidCraft: security-scoped bookmarks for the Mac App Store build; does nothing elsewhere"
 version.workspace = true
 edition.workspace = true

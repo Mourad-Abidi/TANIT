@@ -37,7 +37,7 @@ impl AgentView {
         let strings: BTreeMap<_, _> = messages
             .into_iter()
             .map(|(id, text)| {
-                let label = text.as_ref().map(crate::ui_kit::present::resolve).unwrap_or_else(|| solidcraft_ui_text::tr_by_id(&id).to_owned());
+                let label = text.as_ref().map(crate::ui_kit::present::resolve).unwrap_or_else(|| tanit_ui_text::tr_by_id(&id).to_owned());
                 (id, label)
             })
             .collect();
@@ -97,7 +97,7 @@ impl AgentView {
 }
 
 fn parse_intent(p: &Value) -> Result<Intent, String> {
-    use solidcraft_engine::schema::{Contract, TypedContract};
+    use tanit_engine::schema::{Contract, TypedContract};
     if !p.is_object() {
         return Err("intent must be an object with node, instance, act and phase".into());
     }

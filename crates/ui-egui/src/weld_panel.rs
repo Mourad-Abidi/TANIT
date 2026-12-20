@@ -2,7 +2,7 @@
 //! The hidden public module is solely the native preview's entry point.
 
 use egui::{Rect, Ui};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 #[path = "weld_panel_sections.rs"]
 mod sections;
@@ -62,7 +62,7 @@ impl WeldType {
     }
 }
 
-pub use solidcraft_ui_intent::form::weld::Face;
+pub use tanit_ui_intent::form::weld::Face;
 
 #[derive(Clone, Debug, Default)]
 pub struct Picks {
@@ -374,7 +374,7 @@ pub enum WeldPanelEvent {
 }
 
 pub(super) fn tr(id: &str) -> &str {
-    solidcraft_ui_text::tr_by_id(id)
+    tanit_ui_text::tr_by_id(id)
 }
 
 #[cfg(test)]

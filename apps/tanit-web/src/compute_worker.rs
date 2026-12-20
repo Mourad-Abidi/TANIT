@@ -5,9 +5,9 @@
 //! app once. Its `main` comes here first: in a worker this answers the page's Form CAD checks,
 //! combined previews and transforms, and never builds the UI or asks for a GPU.
 
-use solidcraft_engine::forms_prototype::BrowserTransform;
-use solidcraft_engine::forms_prototype::validation::BrowserCheck;
-use solidcraft_ui_egui::forms_prototype::BrowserPreview;
+use tanit_engine::forms_prototype::BrowserTransform;
+use tanit_engine::forms_prototype::validation::BrowserCheck;
+use tanit_ui_egui::forms_prototype::BrowserPreview;
 use tanit_web::{Kind, frame, frame_bytes, read};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{DedicatedWorkerGlobalScope, MessageEvent};

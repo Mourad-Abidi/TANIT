@@ -1,12 +1,12 @@
 use super::*;
 use cad_geom::det::DetMath;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap()
 }
 
-fn transferred_profile(revolve: bool) -> (Session, u64, u64, solidcraft_kernel::Body) {
+fn transferred_profile(revolve: bool) -> (Session, u64, u64, tanit_kernel::Body) {
     let mut s = Session::default();
     run(&mut s, "sketch.create", json!({"plane":if revolve { "XZ" } else { "XY" },"name":"Profile"}));
     run(&mut s, "sketch.rectangle.two_point", json!({"p0":[20,0],"p1":[30,5]}));
@@ -28,8 +28,8 @@ fn transferred_profile(revolve: bool) -> (Session, u64, u64, solidcraft_kernel::
 fn check_captured_profile_transfer(revolve: bool) {
     let (mut s, _, occurrence, original) = transferred_profile(revolve);
     let before = s.doc.to_json();
-    let matrix = solidcraft_doc::rigid(Vec3::new(40.0, 0.0, 0.0), Vec3::ZERO, Vec3::X, std::f64::consts::FRAC_PI_4);
-    let expected = solidcraft_kernel::transform_matrix(&original, matrix).unwrap();
+    let matrix = tanit_doc::rigid(Vec3::new(40.0, 0.0, 0.0), Vec3::ZERO, Vec3::X, std::f64::consts::FRAC_PI_4);
+    let expected = tanit_kernel::transform_matrix(&original, matrix).unwrap();
     let expected_bounds = expected.exact_bounds().unwrap();
     let assert_pose = |s: &Session| {
         let state = s.world_state().unwrap();
@@ -37,8 +37,8 @@ fn check_captured_profile_transfer(revolve: bool) {
         let bounds = body.exact_bounds().unwrap();
         assert!(bounds.min.dist(expected_bounds.min) < 0.002, "minimum: {bounds:?}, expected {expected_bounds:?}");
         assert!(bounds.max.dist(expected_bounds.max) < 0.002, "maximum: {bounds:?}, expected {expected_bounds:?}");
-        let measured = solidcraft_kernel::measure(body).unwrap();
-        let expected_measure = solidcraft_kernel::measure(&expected).unwrap();
+        let measured = tanit_kernel::measure(body).unwrap();
+        let expected_measure = tanit_kernel::measure(&expected).unwrap();
         assert!((measured.volume - expected_measure.volume).abs() < 1e-5);
         assert!(measured.centroid.dist(expected_measure.centroid) < 1e-5);
     };
@@ -49,7 +49,7 @@ fn check_captured_profile_transfer(revolve: bool) {
     assert_eq!(s.undo.len(), undo + 1);
     assert!(s.pending_moves.is_empty());
     assert_pose(&s);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert_pose(&reopened);
     run(&mut s, "edit.undo", json!({}));
@@ -97,11 +97,11 @@ fn transferred_profile_frame_follows_transfer_edits_suppression_and_rollback() {
     s.refresh();
     assert_x(&s, 20.0, component);
     if let FeatureKind::BodyTransfer { transform, .. } = &mut s.doc_mut().feature_mut(transfer).unwrap().kind {
-        *transform = solidcraft_doc::rigid(Vec3::new(-7.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
+        *transform = tanit_doc::rigid(Vec3::new(-7.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
     }
     s.refresh();
     assert_x(&s, 27.0, component);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert_x(&reopened, 27.0, component);
 }
@@ -142,7 +142,7 @@ fn recorded_assignment_preserves_sample_joined_material_and_timeline() {
     s.run_script(&crate::sample::script()).unwrap();
     let before = s.model.state();
     assert_eq!(before.bodies.len(), 1);
-    let volume = solidcraft_kernel::measure(&before.body("Plate").unwrap().body).unwrap().volume;
+    let volume = tanit_kernel::measure(&before.body("Plate").unwrap().body).unwrap().volume;
     let created = run(&mut s, "component.from_bodies", json!({"bodies":["Plate"]}));
     let to = created["components"][0]["component"].as_u64().unwrap();
     let feature = created["components"][0]["feature"].as_u64().unwrap();
@@ -151,7 +151,7 @@ fn recorded_assignment_preserves_sample_joined_material_and_timeline() {
     let body = after.body("Plate").unwrap();
     assert_eq!(body.component, to);
     assert!(body.transferred);
-    assert!((solidcraft_kernel::measure(&body.body).unwrap().volume - volume).abs() < 1e-6);
+    assert!((tanit_kernel::measure(&body.body).unwrap().volume - volume).abs() < 1e-6);
     assert!(body.mesh().contains(Vec3::new(40.0, 35.0, 12.0)));
     let index = s.doc.feature_index(feature).unwrap();
     s.doc_mut().marker = Some(index);
@@ -176,12 +176,12 @@ fn transformed_pending_destination_repeated_transfer_preserves_world_pose() {
     assert!(bounds.min.dist(Vec3::ZERO) < 1e-6);
     assert!(bounds.max.dist(Vec3::new(10.0, 10.0, 10.0)) < 1e-6);
     assert!(!s.pending_moves.contains_key(&occurrence));
-    let mut destination_reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut destination_reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     destination_reopened.refresh();
     assert!(destination_reopened.world_state().unwrap().body("Block").unwrap().mesh().bounds().min.dist(Vec3::ZERO) < 1e-6);
     run(&mut s, "component.move_bodies", json!({"component":0,"bodies":["Block"]}));
     assert!(s.world_state().unwrap().body("Block").unwrap().mesh().bounds().min.dist(Vec3::ZERO) < 1e-6);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert!(reopened.world_state().unwrap().body("Block").unwrap().mesh().bounds().min.dist(Vec3::ZERO) < 1e-6);
 }
@@ -209,7 +209,7 @@ fn historical_join_cut_and_new_destination_modeling_keep_material() {
     run(&mut s, "solid.box", json!({"corner":[2,2,0],"length":2,"width":2,"height":10,"operation":"cut"}));
     let original = s.model.state();
     assert_eq!(original.bodies.len(), 1);
-    let v = solidcraft_kernel::measure(&original.body("Block").unwrap().body).unwrap().volume;
+    let v = tanit_kernel::measure(&original.body("Block").unwrap().body).unwrap().volume;
     assert!((v - 1760.0).abs() < 1e-6);
     run(&mut s, "material.assign", json!({"bodies":["Block"],"material":"Brass"}));
     run(&mut s, "appearance.assign", json!({"bodies":["Block"],"color":"#bc8537"}));
@@ -221,15 +221,15 @@ fn historical_join_cut_and_new_destination_modeling_keep_material() {
     run(&mut s, "solid.box", json!({"corner":[18,0,0],"length":2,"width":10,"height":10,"operation":"join"}));
     assert_eq!(s.model.state().bodies.len(), 1);
     assert_eq!(s.model.state().body("Block").unwrap().component, c);
-    let final_volume = solidcraft_kernel::measure(&s.model.state().body("Block").unwrap().body).unwrap().volume;
+    let final_volume = tanit_kernel::measure(&s.model.state().body("Block").unwrap().body).unwrap().volume;
     assert!((final_volume - 1960.0).abs() < 1e-6);
     run(&mut s, "component.move_bodies", json!({"component":0,"bodies":["Block"]}));
     assert_eq!(s.model.state().body("Block").unwrap().component, 0);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.model.state().body("Block").unwrap().component, c);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
-    assert!((solidcraft_kernel::measure(&reopened.model.state().body("Block").unwrap().body).unwrap().volume - final_volume).abs() < 1e-6);
+    assert!((tanit_kernel::measure(&reopened.model.state().body("Block").unwrap().body).unwrap().volume - final_volume).abs() < 1e-6);
 }
 
 #[test]
@@ -241,7 +241,7 @@ fn ownership_only_boundary_invalidates_old_boolean_cache() {
     let c = s.doc_mut().add_component(Some("Destination"), 0).unwrap();
     let id = s
         .doc_mut()
-        .add_feature(FeatureKind::BodyTransfer { bodies: vec!["Block".into()], from: 0, to: c, transform: solidcraft_doc::IDENTITY }, None)
+        .add_feature(FeatureKind::BodyTransfer { bodies: vec!["Block".into()], from: 0, to: c, transform: tanit_doc::IDENTITY }, None)
         .unwrap();
     let index = s.doc.feature_index(id).unwrap();
     let transfer = s.doc_mut().features.remove(index);
@@ -249,7 +249,7 @@ fn ownership_only_boundary_invalidates_old_boolean_cache() {
     s.refresh();
     assert_eq!(s.model.state().bodies.len(), 2);
     assert_eq!(s.model.state().body("Block").unwrap().component, c);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert_eq!(reopened.model.state().bodies.len(), 2);
     assert_eq!(reopened.model.state().body("Block").unwrap().component, c);
@@ -262,7 +262,7 @@ fn failed_transfer_cannot_change_evaluated_world_owner() {
     let c = s.doc_mut().add_component(Some("Destination"), 0).unwrap();
     let id = s
         .doc_mut()
-        .add_feature(FeatureKind::BodyTransfer { bodies: vec!["Block".into()], from: c, to: c, transform: solidcraft_doc::IDENTITY }, None)
+        .add_feature(FeatureKind::BodyTransfer { bodies: vec!["Block".into()], from: c, to: c, transform: tanit_doc::IDENTITY }, None)
         .unwrap();
     s.refresh();
     assert!(s.model.result(id).unwrap().error.is_some());
@@ -283,7 +283,7 @@ fn transferred_thread_follows_body_frame_without_changing_world_axis() {
     let after = s.world_state().unwrap().threads[0].clone();
     assert!(after.axis_point.dist(before.axis_point) < 1e-6);
     assert!(after.axis.dist(*before.axis) < 1e-6);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert!(reopened.world_state().unwrap().threads[0].axis.dist(*before.axis) < 1e-6);
 }
@@ -303,7 +303,7 @@ fn transferred_bored_plate(axis: Option<[i32; 3]>) -> (Session, u64) {
 }
 
 fn assert_transferred_bores(s: &Session, component: u64, centers_y: &[f64]) {
-    use solidcraft_kernel::{FaceSurface, face_surface};
+    use tanit_kernel::{FaceSurface, face_surface};
 
     let state = s.world_state().unwrap();
     assert_eq!(state.bodies.len(), 1);
@@ -434,7 +434,7 @@ fn mirror_hole_that_misses_the_body_warns_without_a_transfer() {
     let state = s.world_state().unwrap();
     let plate = state.body("Plate").unwrap();
     let bores = (0..plate.body.face_count())
-        .filter(|f| matches!(solidcraft_kernel::face_surface(&plate.body, *f), Some(solidcraft_kernel::FaceSurface::Cylinder { .. })))
+        .filter(|f| matches!(tanit_kernel::face_surface(&plate.body, *f), Some(tanit_kernel::FaceSurface::Cylinder { .. })))
         .count();
     assert_eq!(bores, 1);
 }
@@ -447,7 +447,7 @@ fn inherited_component_appearance_and_legacy_assignment_survive_transfer() {
     s.doc_mut()
         .appearances
         .components
-        .insert(source, solidcraft_doc::appearance::Look { name: "Green".into(), color: [0, 150, 0], opacity: 0.7, pbr: None });
+        .insert(source, tanit_doc::appearance::Look { name: "Green".into(), color: [0, 150, 0], opacity: 0.7, pbr: None });
     s.refresh();
     let look = s.doc.model_body_look(s.model.state().body("Block").unwrap()).unwrap();
     run(&mut s, "component.move_bodies", json!({"component":0,"bodies":["Block"]}));
@@ -457,12 +457,12 @@ fn inherited_component_appearance_and_legacy_assignment_survive_transfer() {
     run(&mut legacy, "solid.box", json!({"length":10,"width":10,"height":10,"body_name":"Old"}));
     let c = legacy.doc_mut().add_component(Some("Legacy"), 0).unwrap();
     legacy.doc_mut().body_components.insert("Old".into(), c);
-    legacy.doc_mut().body_offsets.insert("Old".into(), solidcraft_doc::rigid(Vec3::new(7.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    legacy.doc_mut().body_offsets.insert("Old".into(), tanit_doc::rigid(Vec3::new(7.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     legacy.refresh();
     assert!(!legacy.model.state().body("Old").unwrap().transferred);
     run(&mut legacy, "component.move_bodies", json!({"component":0,"bodies":["Old"]}));
     assert!((legacy.world_state().unwrap().body("Old").unwrap().mesh().bounds().min.x - 7.0).abs() < 1e-6);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&legacy.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&legacy.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert!((reopened.world_state().unwrap().body("Old").unwrap().mesh().bounds().min.x - 7.0).abs() < 1e-6);
 }
@@ -478,7 +478,7 @@ fn deleting_external_transfer_source_refuses_without_dangling_archive() {
     let document = s.doc.to_json();
     assert!(s.execute("component.delete", &json!({"component":a})).is_err());
     assert_eq!(s.doc.to_json(), document);
-    assert!(solidcraft_doc::Document::from_json(&document).is_ok());
+    assert!(tanit_doc::Document::from_json(&document).is_ok());
 }
 
 #[test]
@@ -492,7 +492,7 @@ fn earlier_selected_cylinder_emboss_keeps_source_frame_after_transfer_and_edit()
     run(&mut s, "sketch.rectangle.two_point", json!({"p0":[-2,5],"p1":[2,10]}));
     run(&mut s, "sketch.finish", json!({}));
     let emboss = run(&mut s, "solid.emboss", json!({"sketch":"Badge","face":[30,10,7.5],"depth":1}))["feature"].as_u64().unwrap();
-    let before = solidcraft_kernel::measure(&s.world_state().unwrap().body("Sleeve").unwrap().body).unwrap().volume;
+    let before = tanit_kernel::measure(&s.world_state().unwrap().body("Sleeve").unwrap().body).unwrap().volume;
     run(&mut s, "component.activate", json!({"component":0}));
     let destination = run(&mut s, "component.create", json!({"name":"Destination"}));
     let to = destination["component"].as_u64().unwrap();
@@ -500,13 +500,13 @@ fn earlier_selected_cylinder_emboss_keeps_source_frame_after_transfer_and_edit()
     run(&mut s, "occurrence.move", json!({"occurrence":destination_occurrence,"translate":[0,40,0],"axis":[1,0,0],"angle":90,"capture":true}));
     run(&mut s, "component.move_bodies", json!({"component":to,"bodies":["Sleeve"]}));
     assert!(s.doc.features.iter().all(|feature| s.model.result(feature.id).is_some_and(|result| result.error.is_none())));
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert!(reopened.doc.features.iter().all(|feature| reopened.model.result(feature.id).is_some_and(|result| result.error.is_none())));
-    assert!((solidcraft_kernel::measure(&reopened.world_state().unwrap().body("Sleeve").unwrap().body).unwrap().volume - before).abs() < 1e-5);
+    assert!((tanit_kernel::measure(&reopened.world_state().unwrap().body("Sleeve").unwrap().body).unwrap().volume - before).abs() < 1e-5);
     let depth = reopened.doc.feature(emboss).unwrap().param_names[0].clone();
     run(&mut reopened, "parameters.change", json!({"name":depth,"expression":"2 mm"}));
-    assert!(solidcraft_kernel::measure(&reopened.world_state().unwrap().body("Sleeve").unwrap().body).unwrap().volume > before);
+    assert!(tanit_kernel::measure(&reopened.world_state().unwrap().body("Sleeve").unwrap().body).unwrap().volume > before);
 }
 
 #[test]
@@ -568,7 +568,7 @@ fn edited_transfer_destination_updates_history_owner_copy_and_reopen() {
     assert_eq!(s.pending_moves, pending);
     let copied = run(&mut s, "component.paste_new", json!({"component":b}))["component"].as_u64().unwrap();
     assert_eq!(s.model.state().body("Block (2)").unwrap().component, copied);
-    let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+    let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
     reopened.refresh();
     assert_eq!(reopened.model.state().body("Block").unwrap().component, b);
     assert_eq!(reopened.model.state().body("Block (2)").unwrap().component, copied);
@@ -942,7 +942,7 @@ fn assert_moved_bore(s: &Session, component: u64, what: &str) {
 }
 
 fn assert_bore_of(s: &Session, name: &str, component: u64, what: &str) {
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
     let state = s.world_state().unwrap();
     let plate = state.body(name).unwrap();
@@ -967,7 +967,7 @@ fn move_features_keeps_a_bore_in_a_component_turned_about_x() {
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "edit.redo", json!({}));
         assert_moved_bore(&s, component, &format!("{what} after undo and redo"));
-        let reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+        let reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
         let mut reopened = reopened;
         reopened.refresh();
         assert_moved_bore(&reopened, component, &format!("{what} reopened"));
@@ -1002,7 +1002,7 @@ fn paste_keeps_a_bore_in_a_component_turned_about_x() {
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "edit.redo", json!({}));
         assert_bore_of(&s, "Plate (2)", component, &format!("{what} after undo and redo"));
-        let mut reopened = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
+        let mut reopened = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Session::default() };
         reopened.refresh();
         assert_bore_of(&reopened, "Plate (2)", component, &format!("{what} reopened"));
     }
@@ -1019,8 +1019,8 @@ fn a_new_box_in_a_turned_component_is_square_to_the_component() {
     run(&mut s, "occurrence.move", json!({"occurrence": part["occurrence"], "axis": [1, 0, 0], "angle": "30 deg"}));
     run(&mut s, "component.activate", json!({"component": component}));
     run(&mut s, "solid.box", json!({"corner": [0, 0, 0], "length": 10, "width": 10, "height": 10, "body_name": "Cube"}));
-    let feature = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap();
-    assert!(matches!(feature.kind, solidcraft_doc::FeatureKind::Box { turn: None, .. }), "a new box carries no turn: {:?}", feature.kind);
+    let feature = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap();
+    assert!(matches!(feature.kind, tanit_doc::FeatureKind::Box { turn: None, .. }), "a new box carries no turn: {:?}", feature.kind);
     let bounds = s.world_state().unwrap().body("Cube").unwrap().mesh().bounds();
     let span = 10.0 * (30f64.to_radians().det_cos() + 30f64.to_radians().det_sin());
     let (dx, dy, dz) = (bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z);
@@ -1034,12 +1034,12 @@ fn a_new_box_in_a_turned_component_is_square_to_the_component() {
 /// from 40 to 50 leaves the bore at (9, 8) in the world and the plate 50 x 30 x 6 less the bore.
 #[test]
 fn editing_a_moved_box_keeps_its_turn_and_its_bore() {
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
     let (mut s, component) = moved_bored_plate(Some(30.0), true);
-    let name = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().name.clone();
-    let turn_of = |s: &Session| match &s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().kind {
-        solidcraft_doc::FeatureKind::Box { turn, .. } => *turn,
+    let name = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().name.clone();
+    let turn_of = |s: &Session| match &s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().kind {
+        tanit_doc::FeatureKind::Box { turn, .. } => *turn,
         _ => None,
     };
     let before = turn_of(&s);
@@ -1075,11 +1075,11 @@ fn editing_a_moved_wedge_keeps_its_turn() {
     let part = run(&mut s, "component.create", json!({"name": "Destination", "grounded": false}));
     let component = part["component"].as_u64().unwrap();
     run(&mut s, "occurrence.move", json!({"occurrence": part["occurrence"], "axis": [0, 0, 1], "angle": "30 deg"}));
-    let wedge_id = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Wedge { .. })).unwrap().id;
+    let wedge_id = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Wedge { .. })).unwrap().id;
     let wedge_name = s.doc.feature(wedge_id).unwrap().name.clone();
     run(&mut s, "component.move_features", json!({"features": [wedge_id], "to": component}));
     let turn_of = |s: &Session| match &s.doc.feature(wedge_id).unwrap().kind {
-        solidcraft_doc::FeatureKind::Wedge { turn, .. } => *turn,
+        tanit_doc::FeatureKind::Wedge { turn, .. } => *turn,
         _ => None,
     };
     let before = turn_of(&s);
@@ -1104,18 +1104,18 @@ fn putting_a_new_box_into_a_turned_active_component_adds_no_turn() {
     let component = part["component"].as_u64().unwrap();
     run(&mut s, "occurrence.move", json!({"occurrence": part["occurrence"], "axis": [1, 0, 0], "angle": "30 deg"}));
     run(&mut s, "component.activate", json!({"component": component}));
-    let e = |v: &str| solidcraft_doc::Expr::new(v.to_string());
-    let mut kind = solidcraft_doc::FeatureKind::Box {
+    let e = |v: &str| tanit_doc::Expr::new(v.to_string());
+    let mut kind = tanit_doc::FeatureKind::Box {
         corner: [e("0"), e("10"), e("0")],
         length: e("10"),
         width: e("10"),
         height: e("10"),
-        operation: solidcraft_doc::Operation::NewBody,
+        operation: tanit_doc::Operation::NewBody,
         centred: false,
         turn: None,
     };
     crate::cmd::component::to_active_frame_geometry(&s, &mut kind);
-    assert!(matches!(kind, solidcraft_doc::FeatureKind::Box { turn: None, .. }), "a new box carries no turn: {kind:?}");
+    assert!(matches!(kind, tanit_doc::FeatureKind::Box { turn: None, .. }), "a new box carries no turn: {kind:?}");
 }
 
 /// A box's `turn` is a rotation. Whatever else is written there (a scale, a mirror, a shear,
@@ -1123,8 +1123,8 @@ fn putting_a_new_box_into_a_turned_active_component_adds_no_turn() {
 /// real rotations, with the float noise a saved design carries, are still taken.
 #[test]
 fn a_box_turn_must_be_a_rotation() {
-    let turn_of = |s: &Session| match &s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().kind {
-        solidcraft_doc::FeatureKind::Box { turn, .. } => *turn,
+    let turn_of = |s: &Session| match &s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().kind {
+        tanit_doc::FeatureKind::Box { turn, .. } => *turn,
         _ => None,
     };
     let rot_x = |deg: f64| {
@@ -1132,7 +1132,7 @@ fn a_box_turn_must_be_a_rotation() {
         json!([[1, 0, 0, 0], [0, cos, sin, 0], [0, -sin, cos, 0], [0, 0, 0, 1]])
     };
     let (mut s, component) = moved_bored_plate(Some(30.0), true);
-    let name = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().name.clone();
+    let name = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().name.clone();
     let hostile = [
         ("scale 2x", json!([[2, 0, 0, 0], [0, 2, 0, 0], [0, 0, 2, 0], [0, 0, 0, 1]])),
         ("mirror", json!([[-1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])),
@@ -1148,8 +1148,8 @@ fn a_box_turn_must_be_a_rotation() {
     }
     // JSON cannot carry NaN or infinity, but a feature built in code can: refused where it is added.
     for bad in [f64::NAN, f64::INFINITY] {
-        let mut kind = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().kind.clone();
-        if let solidcraft_doc::FeatureKind::Box { turn: Some(t), .. } = &mut kind {
+        let mut kind = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().kind.clone();
+        if let tanit_doc::FeatureKind::Box { turn: Some(t), .. } = &mut kind {
             t[1][1] = bad;
         }
         let e = (*s.doc).clone().add_feature(kind, None);
@@ -1164,7 +1164,7 @@ fn a_box_turn_must_be_a_rotation() {
         let holder = if feature.get("turn").is_some() { feature } else { &mut feature["kind"] };
         holder["turn"] = turn.clone();
         let text = json_doc.to_string();
-        let e = solidcraft_doc::Document::from_json(&text);
+        let e = tanit_doc::Document::from_json(&text);
         let message = format!("{:?}", e.as_ref().err());
         assert!(e.is_err() && message.contains("turn") && message.contains("rotation"), "open with {what}: {message}");
     }
@@ -1175,7 +1175,7 @@ fn a_box_turn_must_be_a_rotation() {
         let e = s.execute("timeline.edit", &json!({"feature": name, "set": {"turn": turn}}));
         assert!(e.is_ok(), "{what} is a rotation: {:?}", e.err());
         assert!(turn_of(&s).is_some(), "{what}: stored");
-        let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json());
+        let reopened = tanit_doc::Document::from_json(&s.doc.to_json());
         assert!(reopened.is_ok(), "{what}: reopens: {:?}", reopened.err());
     }
     let _ = component;
@@ -1186,13 +1186,13 @@ fn a_box_turn_must_be_a_rotation() {
         &json!({"feature": name, "command": "solid.box", "params": {"corner": [0, 0, 0], "length": 50, "width": 30, "height": 6, "turn": hostile[0].1}}),
     );
     for f in s.doc.features.iter() {
-        if let solidcraft_doc::FeatureKind::Box { turn: Some(t), .. } = &f.kind {
-            assert!(solidcraft_doc::is_turn(t), "`{}` holds a turn that is not a rotation: {t:?}", f.name);
+        if let tanit_doc::FeatureKind::Box { turn: Some(t), .. } = &f.kind {
+            assert!(tanit_doc::is_turn(t), "`{}` holds a turn that is not a rotation: {t:?}", f.name);
         }
     }
 }
 
-fn rot_x_matrix(deg: f64) -> solidcraft_doc::Mat {
+fn rot_x_matrix(deg: f64) -> tanit_doc::Mat {
     let (sin, cos) = deg.to_radians().det_sin_cos();
     [[1.0, 0.0, 0.0, 0.0], [0.0, cos, sin, 0.0], [0.0, -sin, cos, 0.0], [0.0, 0.0, 0.0, 1.0]]
 }
@@ -1207,8 +1207,8 @@ fn with_saved_turn(text: &str, turn: &Value) -> String {
     doc.to_string()
 }
 
-fn box_turn_of(s: &Session) -> solidcraft_doc::Mat {
-    s.doc.features.iter().find_map(|f| if let solidcraft_doc::FeatureKind::Box { turn, .. } = &f.kind { *turn } else { None }).unwrap()
+fn box_turn_of(s: &Session) -> tanit_doc::Mat {
+    s.doc.features.iter().find_map(|f| if let tanit_doc::FeatureKind::Box { turn, .. } = &f.kind { *turn } else { None }).unwrap()
 }
 
 fn plate_volume(s: &Session) -> f64 {
@@ -1230,11 +1230,11 @@ fn a_placement_and_a_box_turn_share_one_rotation_tolerance() {
     };
     for by in [1.0, 1.0 + 5e-7, 1.0 - 5e-7, 1.0 + 1.6e-6] {
         let m = scaled(by);
-        assert!(solidcraft_doc::is_placement(&m), "a placement scaled by {by}");
-        assert!(solidcraft_doc::is_turn(&m), "a turn scaled by {by}");
+        assert!(tanit_doc::is_placement(&m), "a placement scaled by {by}");
+        assert!(tanit_doc::is_turn(&m), "a turn scaled by {by}");
     }
     let m = scaled(1.0 + 1e-2);
-    assert!(!solidcraft_doc::is_placement(&m) && !solidcraft_doc::is_turn(&m), "scaled by 1.01 is neither");
+    assert!(!tanit_doc::is_placement(&m) && !tanit_doc::is_turn(&m), "scaled by 1.01 is neither");
 }
 
 /// A saved design whose turn drifted a little (1.6e-6 in a column length) reopens as the nearest
@@ -1253,9 +1253,9 @@ fn a_drifted_saved_turn_reopens_as_the_nearest_rotation() {
     }
     drifted[2][0] += 1.0e-6;
     drifted[0][2] += 1.0e-6;
-    assert!(solidcraft_doc::rotation_deviation(&drifted) > 1.5e-6);
+    assert!(tanit_doc::rotation_deviation(&drifted) > 1.5e-6);
     let text = with_saved_turn(&saved, &json!(drifted));
-    let reopened_doc = solidcraft_doc::Document::from_json(&text);
+    let reopened_doc = tanit_doc::Document::from_json(&text);
     assert!(reopened_doc.is_ok(), "a drift of 1.6e-6 reopens: {:?}", reopened_doc.err());
     let mut reopened = Session { doc: reopened_doc.unwrap().into(), ..Session::default() };
     reopened.refresh();
@@ -1263,13 +1263,13 @@ fn a_drifted_saved_turn_reopens_as_the_nearest_rotation() {
     assert!(((volume - expected) / expected).abs() < 1e-9, "same volume: {volume} vs {expected}");
     assert_bore_of(&reopened, "Plate", component, "drifted turn reopened");
     // What it saves again is an exact rotation.
-    let again = solidcraft_doc::Document::from_json(&reopened.doc.to_json());
+    let again = tanit_doc::Document::from_json(&reopened.doc.to_json());
     assert!(again.is_ok(), "{:?}", again.err());
 
     // Far from a rotation: refused, in words naming `turn`.
     let mut far = exact;
     far[1][1] *= 1.0 + 1e-2;
-    let e = solidcraft_doc::Document::from_json(&with_saved_turn(&saved, &json!(far)));
+    let e = tanit_doc::Document::from_json(&with_saved_turn(&saved, &json!(far)));
     let message = format!("{:?}", e.as_ref().err());
     assert!(e.is_err() && message.contains("turn"), "a drift of 1e-2 is refused: {message}");
 }
@@ -1279,7 +1279,7 @@ fn a_drifted_saved_turn_reopens_as_the_nearest_rotation() {
 #[test]
 fn a_turn_within_the_tolerance_is_stored_as_the_nearest_rotation() {
     let (mut s, _) = moved_bored_plate(Some(30.0), true);
-    let name = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().name.clone();
+    let name = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().name.clone();
     let expected = plate_volume(&s);
     let exact = box_turn_of(&s);
     let mut drifted = exact;
@@ -1300,37 +1300,36 @@ fn a_turn_within_the_tolerance_is_stored_as_the_nearest_rotation() {
 /// save and reopen, and so do two (each step stays a rotation).
 #[test]
 fn composing_noisy_frames_keeps_the_box_turn_a_rotation() {
-    let e = |v: &str| solidcraft_doc::Expr::new(v.to_string());
-    let mut kind = solidcraft_doc::FeatureKind::Box {
+    let e = |v: &str| tanit_doc::Expr::new(v.to_string());
+    let mut kind = tanit_doc::FeatureKind::Box {
         corner: [e("0"), e("0"), e("0")],
         length: e("10"),
         width: e("10"),
         height: e("10"),
-        operation: solidcraft_doc::Operation::NewBody,
+        operation: tanit_doc::Operation::NewBody,
         centred: false,
         turn: None,
     };
-    let mut frame =
-        solidcraft_doc::rigid(Vec3::new(1.0, 2.0, 3.0), Vec3::ZERO, Vec3::new(1.0, 2.0, 3.0) * (1.0 / 14.0_f64.sqrt()), 0.35_f64.to_radians());
+    let mut frame = tanit_doc::rigid(Vec3::new(1.0, 2.0, 3.0), Vec3::ZERO, Vec3::new(1.0, 2.0, 3.0) * (1.0 / 14.0_f64.sqrt()), 0.35_f64.to_radians());
     for row in frame.iter_mut().take(3) {
         for v in row.iter_mut().take(3) {
             *v *= 1.0 + 4e-7;
         }
     }
-    assert!(solidcraft_doc::is_placement(&frame), "the frame is within the placement tolerance");
+    assert!(tanit_doc::is_placement(&frame), "the frame is within the placement tolerance");
     for step in 1..=1000 {
         kind.transform_geometry(&frame);
-        let solidcraft_doc::FeatureKind::Box { turn: Some(turn), .. } = &kind else {
+        let tanit_doc::FeatureKind::Box { turn: Some(turn), .. } = &kind else {
             assert!(step == 0, "step {step}: the box has a turn");
             continue;
         };
         let turn = *turn;
-        assert!(solidcraft_doc::is_turn(&turn), "step {step}: {turn:?}");
+        assert!(tanit_doc::is_turn(&turn), "step {step}: {turn:?}");
         if step <= 3 || step == 1000 {
-            let mut doc = solidcraft_doc::Document::default();
+            let mut doc = tanit_doc::Document::default();
             let added = doc.add_feature(kind.clone(), None);
             assert!(added.is_ok(), "step {step}: add: {:?}", added.err());
-            let reopened = solidcraft_doc::Document::from_json(&doc.to_json());
+            let reopened = tanit_doc::Document::from_json(&doc.to_json());
             assert!(reopened.is_ok(), "step {step}: reopens: {:?}", reopened.err());
         }
     }
@@ -1341,7 +1340,7 @@ fn composing_noisy_frames_keeps_the_box_turn_a_rotation() {
 #[test]
 fn a_box_turn_of_the_wrong_shape_is_refused_naming_turn() {
     let (mut s, _) = moved_bored_plate(Some(30.0), true);
-    let name = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).unwrap().name.clone();
+    let name = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).unwrap().name.clone();
     let saved = s.doc.to_json();
     let shapes = [
         ("3 x 3", json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]])),
@@ -1354,13 +1353,13 @@ fn a_box_turn_of_the_wrong_shape_is_refused_naming_turn() {
         let e = s.execute("timeline.edit", &json!({"feature": name, "set": {"turn": turn}}));
         let message = format!("{:?}", e.as_ref().err());
         assert!(e.is_err() && message.contains("turn"), "edit with {what}: {message}");
-        let e = solidcraft_doc::Document::from_json(&with_saved_turn(&saved, turn));
+        let e = tanit_doc::Document::from_json(&with_saved_turn(&saved, turn));
         let message = format!("{:?}", e.as_ref().err());
         assert!(e.is_err() && message.contains("turn"), "open with {what}: {message}");
     }
     assert_eq!(s.doc.to_json(), saved, "the design is unchanged");
     // `null` is no turn, as older files wrote it.
-    let e = solidcraft_doc::Document::from_json(&with_saved_turn(&saved, &Value::Null));
+    let e = tanit_doc::Document::from_json(&with_saved_turn(&saved, &Value::Null));
     assert!(e.is_ok(), "null is no turn: {:?}", e.err());
 }
 
@@ -1449,7 +1448,7 @@ fn reparenting_ancestor_and_pattern_placements_and_mirror_face_plane_rebase_clea
     let markers = s.pattern_markers("solid.pattern.rectangular", &pat_params).unwrap();
     let skipped = markers
         .iter()
-        .find(|m| matches!(m.member.2, solidcraft_doc::PatternMemberKey::Stable(solidcraft_doc::PatternMemberIdentity::Body { .. })))
+        .find(|m| matches!(m.member.2, tanit_doc::PatternMemberKey::Stable(tanit_doc::PatternMemberIdentity::Body { .. })))
         .expect("expected body pattern marker with path identity");
     pat_params["skip_members"] = json!([skipped.member]);
     let pat = run(&mut s, "solid.pattern.rectangular", pat_params)["feature"].as_u64().unwrap();
@@ -1467,9 +1466,9 @@ fn reparenting_ancestor_and_pattern_placements_and_mirror_face_plane_rebase_clea
     assert_eq!(m_placements, &vec![vec![group_occ, sub_occ, part_occ]]);
     let FeatureKind::Pattern { placements: p_placements, pattern, .. } = &s.doc.feature(pat).unwrap().kind else { panic!("expected pattern") };
     assert_eq!(p_placements, &vec![vec![group_occ, sub_occ, part_occ]]);
-    if let solidcraft_doc::PatternKind::Rectangular { skip_members, .. } = pattern {
+    if let tanit_doc::PatternKind::Rectangular { skip_members, .. } = pattern {
         for member in skip_members {
-            if let solidcraft_doc::PatternMemberKey::Stable(solidcraft_doc::PatternMemberIdentity::Body { path, .. }) = &member.2 {
+            if let tanit_doc::PatternMemberKey::Stable(tanit_doc::PatternMemberIdentity::Body { path, .. }) = &member.2 {
                 assert_eq!(path, &vec![group_occ, sub_occ, part_occ]);
             }
         }

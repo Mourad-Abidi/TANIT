@@ -1,12 +1,12 @@
 //! One field for geometry picked in the viewport, including the optional chain and item list.
 use crate::ui_kit::{self as kit, BackingTooltipExt as _};
-use solidcraft_ui_intent::form::{GeometryPick, PickOutcome};
+use tanit_ui_intent::form::{GeometryPick, PickOutcome};
 
 /// The same accessible selection status for ordinary and inline geometry pickers.
 pub(super) fn selection_chip(ui: &mut egui::Ui, label: &str, text: &str, state: kit::Selection, enabled: bool) -> egui::Response {
     let chip = ui.add_enabled_ui(enabled, |ui| kit::selection_field(ui, text, state)).inner;
     chip.widget_info(|| {
-        let name = if label.is_empty() { text } else { solidcraft_ui_text::tr_label(label) };
+        let name = if label.is_empty() { text } else { tanit_ui_text::tr_label(label) };
         let mut info = egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled() && enabled, name);
         info.current_text_value = Some(text.to_owned());
         info
@@ -15,7 +15,7 @@ pub(super) fn selection_chip(ui: &mut egui::Ui, label: &str, text: &str, state: 
 }
 
 pub(super) fn show(ui: &mut egui::Ui, id: &str, pick: &GeometryPick<'_>, out: &mut PickOutcome) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     out.shown = true;
     kit::row(ui, pick.label, |ui| {
         ui.horizontal(|ui| {
@@ -32,7 +32,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, pick: &GeometryPick<'_>, out: &m
                 out.clear = clear.clicked();
                 if let Some(open) = pick.expanded {
                     let at = rect.translate(egui::vec2(-square.x, 0.0));
-                    let tip = solidcraft_ui_text::tr_label(if open { "Hide the picked items" } else { "Show the picked items" });
+                    let tip = tanit_ui_text::tr_label(if open { "Hide the picked items" } else { "Show the picked items" });
                     let toggle = kit::disclosure_button_at(ui, at, open, tip);
                     crate::scenario::publish_handle(&format!("dialog:list_toggle:{}", pick.label), toggle.rect.center());
                     out.toggle = toggle.clicked();

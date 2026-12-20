@@ -2,9 +2,9 @@
 //! which of overlapping sketch curves a click picks.
 
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::CurveKind;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::sketch::CurveKind;
 
 use crate::scenario::Harness;
 
@@ -12,7 +12,7 @@ use crate::scenario::Harness;
 fn select_other_feedback_is_local_when_the_browser_hover_expires() {
     let mut h = Harness::new();
     h.app.run("solid.box", json!({"length":10,"width":10,"height":10,"body_name":"Body1"})).unwrap();
-    let view = crate::documents::view_beside(&mut h.app, None, solidcraft_views::Edge::Right).unwrap();
+    let view = crate::documents::view_beside(&mut h.app, None, tanit_views::Edge::Right).unwrap();
     h.frames(4);
     let body_row = crate::browser::drawn_rows().into_iter().find(|(label, ..)| label == "Body1").unwrap().1.center();
     h.step(&json!({"move":[body_row.x,body_row.y]})).unwrap();
@@ -782,7 +782,7 @@ fn a_small_body_on_a_large_one_is_not_picked_through() {
 
 #[test]
 fn a_curve_from_intersect_is_labelled_intersected_and_one_from_project_projected() {
-    use solidcraft_engine::sketch::LinkKind;
+    use tanit_engine::sketch::LinkKind;
     let mut h = Harness::new();
     h.app.run("solid.box", json!({"length":40,"width":10,"height":10,"body_name":"Block"})).unwrap();
     let label = |h: &Harness, kind: LinkKind| {
@@ -975,7 +975,7 @@ fn hold_inside_extrude_reaches_both_ends_of_an_enclosed_cavity() {
     let disk = &world.bodies.iter().find(|b| b.name != "Housing").unwrap().body;
     let bounds = disk.exact_bounds().unwrap();
     assert!((bounds.min.z - 3.0).abs() < 1e-6 && (bounds.max.z - 4.0).abs() < 1e-6);
-    let volume = solidcraft_engine::kernel::measure(disk).unwrap().volume;
+    let volume = tanit_engine::kernel::measure(disk).unwrap().volume;
     assert!((volume - 25.0 * std::f64::consts::PI).abs() < 1e-5);
 }
 
@@ -1024,7 +1024,7 @@ fn approximate_long_click_reaches_profiles_and_shows_all_eight_rows() {
         h.frames(4);
     }
     let rect = crate::scenario::rect_of("select_other").unwrap();
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = tanit_theme::Tokens::get();
     assert!(rect.height() > 8.0 * (tokens.control_height + tokens.space_2), "all eight shared rows plus header: {rect:?}");
     for i in 0..8 {
         assert!(rect.contains(crate::scenario::handle_at(&format!("select_other:{i}")).unwrap()), "row {i}: {rect:?}");
@@ -1167,8 +1167,7 @@ fn hidden_edge_mode_is_scoped_and_invalidates_hover_without_pointer_motion() {
     assert!(!pick_cached(&mut h.app, &proj, pos).iter().any(target));
     h.app.session.visibility.hidden_bodies.clear();
     // The section removes the target entirely: even hidden-edge mode must exclude it.
-    h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, -5.0), normal: cad_values::Vec3::Z }];
+    h.app.session.section = vec![tanit_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, -5.0), normal: cad_values::Vec3::Z }];
     assert!(!pick_all(&h.app, &proj, pos).iter().any(target));
     h.app.session.section = Vec::new();
     h.call("ui.prefs", json!({"select_hidden_edges":false}));
@@ -1201,13 +1200,11 @@ fn hidden_edge_mode_keeps_section_caps_as_occluders() {
     let target = |hit: &Hit| matches!(hit, Hit::Edge { body, .. } if body == "Target");
     assert!(pick_all(&h.app, &proj, pos).iter().any(target), "an ordinary face permits hidden edges");
     // The target remains below the cut, but the section cap through the cover hides it.
-    h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, 25.0), normal: cad_values::Vec3::Z }];
+    h.app.session.section = vec![tanit_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, 25.0), normal: cad_values::Vec3::Z }];
     assert!(!pick(&h.app, &proj, pos).iter().any(target), "ordinary picking must respect the cap");
     assert!(!pick_all(&h.app, &proj, pos).iter().any(target), "Select Other must respect the cap");
     // A plane between the bodies removes the cover without making a cap over the target.
-    h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, 15.0), normal: cad_values::Vec3::Z }];
+    h.app.session.section = vec![tanit_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, 15.0), normal: cad_values::Vec3::Z }];
     assert!(pick_all(&h.app, &proj, pos).iter().any(target));
 }
 
@@ -1227,8 +1224,7 @@ fn hidden_edge_mode_keeps_caps_behind_a_nearer_kept_face() {
     let pos = proj.to_screen(cad_values::Vec3::new(5.0, 0.02, 10.0)).unwrap();
     let target = |hit: &Hit| matches!(hit, Hit::Edge { body, .. } if body == "Target");
     assert!(pick_all(&h.app, &proj, pos).iter().any(target), "ordinary faces permit hidden edges");
-    h.app.session.section =
-        vec![solidcraft_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, 25.0), normal: cad_values::Vec3::Z }];
+    h.app.session.section = vec![tanit_engine::SectionPlane { id: 1, origin: cad_values::Vec3::new(0.0, 0.0, 25.0), normal: cad_values::Vec3::Z }];
     for enabled in [false, true] {
         h.app.preferences.select_hidden_edges = enabled;
         for hits in [pick(&h.app, &proj, pos), pick_all(&h.app, &proj, pos)] {
@@ -1340,7 +1336,7 @@ fn hidden_edge_clicks_feed_fillet_before_and_after_opening_the_dialog() {
         assert_eq!(h.app.session.doc.features.len(), before + 1);
         assert!(h.app.session.model.results.iter().all(|r| r.error.is_none()));
         let state = h.app.session.world_state().unwrap();
-        let volume = |name| solidcraft_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+        let volume = |name| tanit_engine::kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
         let expected = 1000.0 - 10.0 * (1.0 - std::f64::consts::FRAC_PI_4);
         assert!((volume("Target") - expected).abs() < 0.02, "radius-1 fillet on a length-10 edge: {}", volume("Target"));
         assert!((volume("Cover") - 9000.0).abs() < 1e-6, "the cover must stay intact");
@@ -1368,7 +1364,7 @@ fn save_hidden_edge_evidence(h: &Harness, name: &str) {
         size,
         None,
         [0.0; 8],
-        crate::gpu::analysis_colors(&solidcraft_theme::Tokens::get().analysis),
+        crate::gpu::analysis_colors(&tanit_theme::Tokens::get().analysis),
     )
     .expect("a GPU is required when evidence capture is requested");
     std::fs::create_dir_all(&dir).unwrap();
@@ -1668,7 +1664,7 @@ fn spline_holds_leave_other_curves_and_empty_space_alone() {
         let state = crate::open_meshing::session_world(&h.app.session);
         let sk = &state.sketch(sid).unwrap().sketch;
         let point = if command == "sketch.line" {
-            solidcraft_kernel::api::Vec2::new(4.0, 3.2)
+            tanit_kernel::api::Vec2::new(4.0, 3.2)
         } else {
             sk.exact_segs(sk.curve_index(&curve).unwrap()).unwrap()[0].point_at(0.4)
         };

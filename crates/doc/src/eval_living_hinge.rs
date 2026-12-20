@@ -3,8 +3,8 @@
 //! the prisms, apart from each other, are one tool: the plate is cut once, not once per slot.
 
 use super::*;
-use solidcraft_feature_cell_grid::living_hinge::data::{HingeClip, LivingHingePlan, LivingHingeSpec, SlotKind};
-use solidcraft_feature_cell_grid::route;
+use tanit_feature_cell_grid::living_hinge::data::{HingeClip, LivingHingePlan, LivingHingeSpec, SlotKind};
+use tanit_feature_cell_grid::route;
 
 /// The most slots one living hinge cuts into a body. The kernel's boolean and its check take time
 /// that grows faster than the slot count, as for a cell grid's cells. Release, 3 mm plate, the
@@ -82,7 +82,7 @@ pub(crate) fn spec_and_field(doc: &Document, vals: &BTreeMap<String, Value>, f: 
         st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch} (it must come earlier in the timeline)")))?,
         f,
     )?;
-    let regions = solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?);
+    let regions = tanit_sketch::merge_regions(&select_profiles(&ss, profiles)?);
     let field: Vec<Loop2> = regions.iter().flat_map(|r| r.loops().cloned()).collect();
     let defaults = route::default_living_hinge();
     let spec = LivingHingeSpec {

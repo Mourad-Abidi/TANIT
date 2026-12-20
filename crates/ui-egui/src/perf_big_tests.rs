@@ -276,7 +276,7 @@ fn bodies(h: &Harness) -> usize {
 }
 
 fn wanted(action: &str) -> bool {
-    match solidcraft_engine::geom::env::var("PERF_BIG_ONLY") {
+    match tanit_engine::geom::env::var("PERF_BIG_ONLY") {
         Some(only) => only.split(',').any(|w| action.contains(w.trim())),
         None => true,
     }
@@ -452,7 +452,7 @@ fn designs(scale: f64) -> (std::path::PathBuf, std::path::PathBuf, f64, usize) {
     let dir = std::env::temp_dir().join(format!("solidcraft-perf-big-{}", (scale * 1000.0).round() as u64));
     let _ = std::fs::create_dir_all(&dir);
     let (cached, plain) = (dir.join("robot.sc"), dir.join("robot-nocache.sc"));
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let began = Instant::now();
     for (i, (id, p)) in robot(scale).iter().enumerate() {
         if let Err(e) = s.execute(id, p) {
@@ -482,7 +482,7 @@ fn open(path: &std::path::Path, t: &mut Timing) -> Harness {
 #[test]
 #[ignore = "a benchmark: cargo xtask perf-big"]
 fn perf_big() {
-    let scale = solidcraft_engine::geom::env::var("PERF_BIG_SCALE").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.2);
+    let scale = tanit_engine::geom::env::var("PERF_BIG_SCALE").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.2);
     let (cached, plain, built, count) = designs(scale);
     eprintln!("robot: {count} bodies, built in {built:.0} ms");
     let mut out = Vec::new();
@@ -551,7 +551,7 @@ fn report(count: usize, out: &[Timing]) {
             t.note
         );
     }
-    if let Some(path) = solidcraft_engine::geom::env::var("PERF_BIG_JSON") {
+    if let Some(path) = tanit_engine::geom::env::var("PERF_BIG_JSON") {
         let rows: Vec<Value> = out
             .iter()
             .map(|t| {
@@ -565,7 +565,7 @@ fn report(count: usize, out: &[Timing]) {
 
 #[test]
 fn a_small_robot_builds() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (id, p) in robot(0.05) {
         s.execute(&id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
     }

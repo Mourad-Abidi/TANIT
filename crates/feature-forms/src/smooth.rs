@@ -3,12 +3,12 @@
 use super::hierarchy::{Hierarchy, edge_uses};
 use super::{Cage, EdgeCrease, Result, bad};
 use cad_values::Vec3;
-use solidcraft_kernel::form_services::form_cage::{self, SmoothLevel};
-use solidcraft_kernel::form_services::form_subdivision::decay_sharpness;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_kernel::form_services::form_cage::{self, SmoothLevel};
+use tanit_kernel::form_services::form_subdivision::decay_sharpness;
 
-pub use solidcraft_kernel::form_services::form_cage::Smoothing;
+pub use tanit_kernel::form_services::form_cage::Smoothing;
 
 fn creased(creases: &[EdgeCrease]) -> Vec<[usize; 2]> {
     creases.iter().filter(|crease| crease.sharpness > 0.0).map(|crease| crease.edge).collect()
@@ -102,7 +102,7 @@ pub fn smooth_points(
 mod tests {
     use super::*;
     use crate::primitive;
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     /// The point of `cage` above (x, y).
     fn at(cage: &Cage, x: f64, y: f64) -> usize {

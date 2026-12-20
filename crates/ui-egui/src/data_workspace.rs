@@ -5,9 +5,9 @@
 use egui::{Align, Align2, Rect, Sense, Stroke, StrokeKind, vec2};
 use gridcraft_core::{CellRef, Value};
 use gridcraft_model::{Cell, Formula, Sheet};
-use solidcraft_theme::Tokens;
-use solidcraft_views::ViewKind;
 use std::sync::Arc;
+use tanit_theme::Tokens;
+use tanit_views::ViewKind;
 
 use crate::SolveApp;
 
@@ -68,10 +68,7 @@ pub fn col_to_name(mut col: u32) -> String {
 /// Return a mutable reference to the active DATA document's workbook (or fall back to the
 /// CAD document's embedded spreadsheet when no DATA project document is active).
 fn active_workbook_mut(app: &mut SolveApp) -> &mut gridcraft_model::Workbook {
-    let active_is_data = app
-        .project
-        .active_document()
-        .is_some_and(|d| d.environment == solidcraft_engine::doc::project_model::EnvironmentKind::Data);
+    let active_is_data = app.project.active_document().is_some_and(|d| d.environment == tanit_engine::doc::project_model::EnvironmentKind::Data);
     if active_is_data
         && let Some(doc) = app.project.active_document_mut()
         && let Some(wb) = doc.workbook_mut()
@@ -83,7 +80,7 @@ fn active_workbook_mut(app: &mut SolveApp) -> &mut gridcraft_model::Workbook {
 
 fn active_workbook(app: &SolveApp) -> Option<&gridcraft_model::Workbook> {
     if let Some(doc) = app.project.active_document()
-        && doc.environment == solidcraft_engine::doc::project_model::EnvironmentKind::Data
+        && doc.environment == tanit_engine::doc::project_model::EnvironmentKind::Data
         && let Some(wb) = doc.workbook()
     {
         return Some(wb.as_ref());

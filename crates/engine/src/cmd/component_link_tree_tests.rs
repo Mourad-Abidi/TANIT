@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -633,7 +633,7 @@ fn each_occurrence_of_a_subassembly_is_rigid_or_flexible_and_has_its_own_pose() 
     assert_eq!((centre(&mut s, first), centre(&mut s, second)), (vec![17857, 11607, 52982], vec![17857, 108393, 52982]));
     let file = dir.join("line.step");
     run(&mut s, "file.export", json!({"path": file}));
-    let exported = solidcraft_kernel::step_import(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let exported = tanit_kernel::step_import(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let mut read: Vec<[i64; 6]> = exported
         .bodies
         .iter()
@@ -1010,7 +1010,7 @@ fn a_design_with_a_damaged_pose_still_opens() {
     std::fs::write(&file, serde_json::to_string(&design).unwrap()).unwrap();
     let back = open(&file);
     assert!(
-        back.doc.assembly.poses.iter().all(|p| solidcraft_doc::is_placement(&p.transform) && p.occurrence != 987_654),
+        back.doc.assembly.poses.iter().all(|p| tanit_doc::is_placement(&p.transform) && p.occurrence != 987_654),
         "{:?}",
         back.doc.assembly.poses
     );
@@ -1168,7 +1168,7 @@ fn a_datum_plane_of_a_part_in_a_flexible_occurrence_goes_with_that_copy() {
                "a": {"occurrence": arm, "path": [second, arm], "plane": "XY"},
                "b": {"occurrence": "Block", "plane": "XY"}}),
     );
-    let solved = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+    let solved = tanit_doc::joints::solve(&s.doc, &s.model.state());
     assert!(solved.errors.is_empty() && solved.conflicts.is_empty(), "{:?} {:?}", solved.errors, solved.conflicts);
     // Stored on the second hinge's own copy of the arm.
     let side = &s.doc.assembly.joints.iter().find(|j| j.name == "On arm").unwrap().a;
@@ -1347,7 +1347,7 @@ fn a_flexible_occurrence_inside_a_linked_design_shows_in_the_pose_that_design_ha
     assert_eq!(boxes(&back), expected);
     let file = dir.join("top.step");
     run(&mut back, "file.export", json!({"path": file}));
-    let exported = solidcraft_kernel::step_import(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let exported = tanit_kernel::step_import(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let mut read: Vec<[i64; 6]> = exported
         .bodies
         .iter()
@@ -1456,7 +1456,7 @@ fn two_components_of_one_occurrence_are_joined_only_where_its_joints_move_them()
     // The arm turns against the base: a joint of this design between them is one more on the
     // same axis, and the two agree.
     run(&mut s, "joint.create", joint);
-    let solved = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+    let solved = tanit_doc::joints::solve(&s.doc, &s.model.state());
     assert!(solved.errors.is_empty() && solved.conflicts.is_empty(), "{:?} {:?}", solved.errors, solved.conflicts);
     run(&mut s, "joint.delete", json!({"joint": "Mine"}));
     // Two origins on the base, which the hinge's joint does not move.
@@ -1570,7 +1570,7 @@ fn a_flexible_occurrence_carries_the_joints_of_the_flexible_occurrences_inside_i
     assert_eq!(boxes(&back), posed);
     let file = dir.join("machine.step");
     run(&mut back, "file.export", json!({"path": file}));
-    let exported = solidcraft_kernel::step_import(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let exported = tanit_kernel::step_import(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let mut read: Vec<[i64; 6]> = exported
         .bodies
         .iter()
@@ -1799,7 +1799,7 @@ fn a_reference_picked_on_a_part_in_a_pose_is_refused_and_one_on_a_part_as_design
     let axis = |s: &Session, name: &str| {
         let state = s.model.state();
         match state.construct.iter().find(|c| c.name == name).map(|c| c.geom.clone()) {
-            Some(solidcraft_doc::construct::ConstructGeom::Axis { origin, dir }) => (origin, dir),
+            Some(tanit_doc::construct::ConstructGeom::Axis { origin, dir }) => (origin, dir),
             other => panic!("{name}: {other:?}"),
         }
     };
@@ -1854,7 +1854,7 @@ fn a_point_picked_on_a_part_of_a_linked_subassembly_is_on_that_part() {
     let made = s.doc.assembly.origins[0].origin.clone();
     assert_eq!(made.occurrence, arm, "on the arm, not on the base ({base}) below it: {made:?}");
     // In the arm's own coordinates: the middle of the box (0, 0, 0)..(30, 4, 4).
-    let solidcraft_doc::joints::Snap::Point { point, .. } = &made.snap else { panic!("{made:?}") };
+    let tanit_doc::joints::Snap::Point { point, .. } = &made.snap else { panic!("{made:?}") };
     assert_eq!([point.x, point.y, point.z].map(|v| (v * 1e3).round() as i64), [15_000, 2_000, 2_000]);
     // A point in the base, 3 mm below the arm, is on the base as before.
     run(&mut s, "joint.origin", json!({"name": "On base", "point": [20, 10, 52], "z": [0, 0, 1]}));
@@ -1874,7 +1874,7 @@ fn a_previewed_study_is_where_a_shown_placement_is_asked_for() {
     let arm = placements(&s, component(&s, "arm"), top)[0];
     let (_, name) = joint_of(&s, top, first);
     // A placement's origin in the world, in micrometres.
-    let origin = |world: solidcraft_doc::Mat| [world[3][0], world[3][1], world[3][2]].map(|v| (v * 1e3).round() as i64);
+    let origin = |world: tanit_doc::Mat| [world[3][0], world[3][1], world[3][2]].map(|v| (v * 1e3).round() as i64);
     let shown = |s: &Session| origin(s.occurrence_placement(&[first, arm]).unwrap().world);
     let designed = |s: &Session| origin(s.occurrence_placement_with(&[first, arm], &s.uncaptured_moves()).unwrap().world);
     assert_eq!((shown(&s), designed(&s)), ([0, 8_000, 55_000], [0, 8_000, 55_000]));
@@ -2026,11 +2026,11 @@ fn a_design_full_of_joints_takes_the_joint_that_replaces_one_in_its_linked_desig
     let inserted = run(&mut s, "component.insert_design", json!({"path": hinge, "translate": [0, 0, 50], "flexible": true}));
     let (top, first) = (inserted["component"].as_u64().unwrap(), inserted["occurrence"].as_u64().unwrap());
     assert_eq!(joint_of(&s, top, first).1, "Hinge");
-    let limit = solidcraft_doc::joints::MAX_JOINTS;
+    let limit = tanit_doc::joints::MAX_JOINTS;
     let mut doc = (*s.doc).clone();
     for k in doc.assembly.joints.len()..limit {
         let id = doc.allocate_id().unwrap();
-        doc.assembly.joints.push(solidcraft_doc::joints::Joint { id, name: format!("Spare {k}"), suppressed: true, ..mine.clone() });
+        doc.assembly.joints.push(tanit_doc::joints::Joint { id, name: format!("Spare {k}"), suppressed: true, ..mine.clone() });
     }
     s.set_doc(doc);
     assert_eq!(s.doc.assembly.joints.len(), limit);
@@ -2089,12 +2089,12 @@ fn every_placement_is_refused_where_a_design_has_more_placements_than_can_be_lis
         for (component, parent, name) in [(rack, 0, "Rack"), (slot, rack, "Slot")] {
             let id = doc.allocate_id().unwrap();
             let name = format!("{name}:{k}");
-            doc.occurrences.push(solidcraft_doc::Occurrence {
+            doc.occurrences.push(tanit_doc::Occurrence {
                 id,
                 component,
                 parent,
                 name,
-                transform: solidcraft_doc::IDENTITY,
+                transform: tanit_doc::IDENTITY,
                 base_transform: None,
                 grounded: false,
                 bom_type: None,
@@ -2269,15 +2269,15 @@ fn a_joint_on_the_origin_plane_of_a_part_its_design_moves_into_another_component
     let datum = |s: &Session| {
         let side = &s.doc.assembly.joints.iter().find(|j| j.name == "On pin").expect("the joint is kept").a;
         match &side.snap {
-            solidcraft_doc::joints::Snap::Plane { plane, .. } => match plane.as_ref() {
-                solidcraft_doc::PlaneRef::Datum { datum } => datum.path.clone(),
+            tanit_doc::joints::Snap::Plane { plane, .. } => match plane.as_ref() {
+                tanit_doc::PlaneRef::Datum { datum } => datum.path.clone(),
                 other => panic!("{other:?}"),
             },
             other => panic!("{other:?}"),
         }
     };
     let solved = |s: &Session| {
-        let solution = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let solution = tanit_doc::joints::solve(&s.doc, &s.model.state());
         (solution.errors, solution.conflicts)
     };
     assert_eq!(datum(&s), vec![unit_here, pins[0]]);
@@ -2347,7 +2347,7 @@ fn a_cam_tip_on_a_part_its_design_moves_into_another_component_is_still_found() 
     let cam = json!({"a": "Turn", "b": "Slide", "profile": {"sketch": "CamSketch"}, "tip": {"point": [tip, h, 2.5], "path": [second, bar]}});
     run(&mut s, "joint.cam", cam);
     let tip_side = |s: &Session| match s.doc.assembly.links.first().and_then(|l| l.coupling.clone()) {
-        Some(solidcraft_doc::joints::Coupling::Cam(cam)) => cam.tip.map(|o| (o.occurrence, o.inside)),
+        Some(tanit_doc::joints::Coupling::Cam(cam)) => cam.tip.map(|o| (o.occurrence, o.inside)),
         other => panic!("{other:?}"),
     };
     let worked_out = |s: &mut Session| {
@@ -2413,7 +2413,7 @@ fn a_joint_origin_picked_in_a_second_placement_inside_a_linked_subassembly_follo
     run(&mut s, "joint.gear", json!({"a": "A", "b": "B", "ra": {"circle": [53, 0, 5], "path": second}, "rb": 5}));
     let tip = |s: &Session| s.doc.assembly.origins.iter().find(|o| o.name == "Tip").map(|o| o.origin.clone()).expect("the origin is kept");
     let radius = |s: &Session| match s.doc.assembly.links.first().and_then(|l| l.coupling.clone()) {
-        Some(solidcraft_doc::joints::Coupling::Gear { ra: solidcraft_doc::joints::Size::Circle(o), .. }) => o,
+        Some(tanit_doc::joints::Coupling::Gear { ra: tanit_doc::joints::Size::Circle(o), .. }) => o,
         other => panic!("{other:?}"),
     };
     // Both are on the second `Sub`, and inside it on the pin.
@@ -2433,7 +2433,7 @@ fn a_joint_origin_picked_in_a_second_placement_inside_a_linked_subassembly_follo
     let state = s.model.state();
     for o in [tip(&s), radius(&s)] {
         assert_eq!((o.occurrence, o.inside.clone()), (rack_here, vec![cell_here[0], pin_here]));
-        assert!(solidcraft_doc::joints::resolve_origin(&s.doc, &state, &o).is_ok(), "{o:?}");
+        assert!(tanit_doc::joints::resolve_origin(&s.doc, &state, &o).is_ok(), "{o:?}");
     }
     // A joint made from the origin now solves: a free block goes onto the pin's top.
     run(&mut s, "component.create", json!({"name": "Block"}));
@@ -2442,7 +2442,7 @@ fn a_joint_origin_picked_in_a_second_placement_inside_a_linked_subassembly_follo
     let on_tip =
         json!({"type": "rigid", "name": "On tip", "flip": true, "a": "Tip", "b": {"occurrence": "Block", "point": [0, 100, 0], "z": [0, 0, 1]}});
     run(&mut s, "joint.create", on_tip);
-    let solved = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+    let solved = tanit_doc::joints::solve(&s.doc, &s.model.state());
     assert!(solved.errors.is_empty() && solved.conflicts.is_empty(), "{:?} {:?}", solved.errors, solved.conflicts);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -2572,7 +2572,7 @@ fn a_side_through_the_first_place_of_a_flexible_occurrence_is_on_its_copy() {
     for (occurrence, inside) in [(flexible, vec![arm]), (holder, vec![flexible, arm])] {
         let side = &mut s.doc_mut().assembly.joints[at].a;
         (side.occurrence, side.inside) = (occurrence, inside.clone());
-        let solved = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let solved = tanit_doc::joints::solve(&s.doc, &s.model.state());
         assert!(solved.errors.is_empty() && solved.conflicts.is_empty(), "{occurrence} {inside:?}: {:?} {:?}", solved.errors, solved.conflicts);
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -2598,7 +2598,7 @@ fn a_side_whose_origin_is_lost_on_a_moving_copy_is_left_out_and_says_so() {
     let at = s.doc.assembly.joints.iter().position(|j| j.name == "On arm").unwrap();
     // The arm is a plain box: it has no round face for this origin to find.
     s.doc_mut().assembly.joints[at].a.snap = serde_json::from_value(json!({"type": "circle_center", "pick": [15, 10, 9]})).unwrap();
-    let solved = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+    let solved = tanit_doc::joints::solve(&s.doc, &s.model.state());
     let id = s.doc.assembly.joints[at].id;
     assert!(solved.errors.iter().any(|(j, _, why)| *j == id && why.contains("can't be found")), "{:?}", solved.errors);
     let _ = std::fs::remove_dir_all(&dir);
@@ -2737,7 +2737,7 @@ fn insert_design_carries_body_groups_through_save_collisions_updates_and_structu
     let inserted = run(&mut asm, "component.insert_design", json!({"path": house_path}));
     let comp = inserted["component"].as_u64().unwrap();
 
-    fn groups_of(s: &Session, c: u64) -> Vec<&solidcraft_doc::BrowserGroup> {
+    fn groups_of(s: &Session, c: u64) -> Vec<&tanit_doc::BrowserGroup> {
         s.doc.browser_groups.iter().filter(|g| g.component == c && g.folder == "bodies").collect()
     }
     let groups = groups_of(&asm, comp);
@@ -3236,13 +3236,8 @@ fn an_envelope_of_a_kept_component_is_refused_before_anything_is_evaluated() {
     let mut s = Session::default();
     run(&mut s, "component.insert_design", json!({"path": unit, "structure": true}));
     let plate = component(&s, "plate");
-    let kind = solidcraft_doc::FeatureKind::BoundingSolid {
-        bodies: Vec::new(),
-        body_features: Vec::new(),
-        contents: true,
-        margin: "0".into(),
-        margins: None,
-    };
+    let kind =
+        tanit_doc::FeatureKind::BoundingSolid { bodies: Vec::new(), body_features: Vec::new(), contents: true, margin: "0".into(), margins: None };
     let default_name = s.doc.unique_name(kind.base_name());
     let (design, undo, recomputed) = (serde_json::to_string(&*s.doc).unwrap(), s.undo.len(), s.model.recomputed);
     for (params, name) in [(json!({"component": plate}), default_name.as_str()), (json!({"component": plate, "name": " Hull ", "margin": 2}), "Hull")]

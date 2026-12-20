@@ -5,15 +5,15 @@
 // A developer tool run by hand, not a process another program starts (see print_stderr in Cargo.toml).
 #![allow(clippy::print_stderr)]
 use serde_json::{Value, json};
-use solidcraft_engine::{
-    Session,
-    doc::render_settings::{RenderJob, RenderSetup},
-    render::job::{CpuHost, ErrorCode, JobId, Phase},
-};
 use std::{
     io::Read,
     path::Path,
     time::{Duration, Instant},
+};
+use tanit_engine::{
+    Session,
+    doc::render_settings::{RenderJob, RenderSetup},
+    render::job::{CpuHost, ErrorCode, JobId, Phase},
 };
 
 fn read_json(path: &str) -> Result<Value, String> {
@@ -70,9 +70,9 @@ fn run() -> Result<(), String> {
     let generation_start = Instant::now();
     let (commands, command_timings) = session.run_script_timed(&recipe, false, &mut |_, _| {}).map_err(|e| e.to_string())?;
     let generation_seconds = generation_start.elapsed().as_secs_f64();
-    let design_path = output.with_extension(solidcraft_engine::io::DESIGN_EXT);
+    let design_path = output.with_extension(tanit_engine::io::DESIGN_EXT);
     session.execute("file.save_as", &json!({"path":design_path})).map_err(|e| e.to_string())?;
-    let scene = solidcraft_engine::product_scene::extract(&session).map_err(|e| e.to_string())?;
+    let scene = tanit_engine::product_scene::extract(&session).map_err(|e| e.to_string())?;
     let bodies: Vec<Value> = scene
         .meshes
         .iter()
@@ -87,10 +87,10 @@ fn run() -> Result<(), String> {
     // Vulkan device, parse GPU policy or initialize a GPU host.
     let (adapter_report, gpu_host_seconds) = if needs_gpu(&session, &params)? {
         let gpu_host_start = Instant::now();
-        let policy = solidcraft_gpu::env::policy().map_err(|e| e.to_string())?;
+        let policy = tanit_gpu::env::policy().map_err(|e| e.to_string())?;
         let (adapter, report) =
-            solidcraft_viewport_gpu::select::pick_path(policy, |_| true).ok_or("no Vulkan or Metal adapter satisfies the requested GPU policy")?;
-        session.register_render_job_host(solidcraft_gpu::path::host_on_adapter(&adapter).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            tanit_viewport_gpu::select::pick_path(policy, |_| true).ok_or("no Vulkan or Metal adapter satisfies the requested GPU policy")?;
+        session.register_render_job_host(tanit_gpu::path::host_on_adapter(&adapter).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         (Some(report), Some(gpu_host_start.elapsed().as_secs_f64()))
     } else {
         (None, None)
@@ -149,6 +149,6 @@ fn run() -> Result<(), String> {
 }
 
 fn main() -> Result<(), String> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     run()
 }

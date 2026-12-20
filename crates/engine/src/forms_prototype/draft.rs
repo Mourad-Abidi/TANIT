@@ -11,12 +11,12 @@ use serde::{Deserialize, Serialize};
 use super::{Form, Part, Snapshot, checked_finish_options, error};
 use crate::doc::{Feature, FeatureKind, Operation, forms::Definition};
 use crate::{Result, Session};
-use solidcraft_feature_forms::{MAX_LEVELS, pipe_network::SegmentGeometry};
+use tanit_feature_forms::{MAX_LEVELS, pipe_network::SegmentGeometry};
 
 const VERSION: u32 = 1;
 const MAX_HISTORY: usize = 8;
 const MAX_PARTS: usize = 16;
-const MAX_BYTES: usize = solidcraft_io::MAX_FORM_DRAFT_BYTES;
+const MAX_BYTES: usize = tanit_io::MAX_FORM_DRAFT_BYTES;
 
 pub(super) fn new_identity() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);

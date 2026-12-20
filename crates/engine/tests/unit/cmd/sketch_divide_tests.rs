@@ -2,10 +2,10 @@
 //! shares of the length as the curves change.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::Vec2Geom as _;
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Sketch};
+use tanit_derive::json;
+use tanit_geom::Vec2Geom as _;
+use tanit_kernel::api::record::Vec2;
+use tanit_sketch::{ConstraintKind, CurveKind, Sketch};
 
 use crate::Session;
 
@@ -151,7 +151,7 @@ fn breaking_and_trimming_a_divided_spline_use_only_the_picked_piece() {
         let marks = strs(&run(&mut s, "sketch.point.divide", json!({"curve": spline, "segments": 4}))["points"]);
         let before = sketch(&s);
         let ci = before.curve_index(&spline).unwrap();
-        let pick = solidcraft_sketch::point_along(&before, ci, 0.36).unwrap();
+        let pick = tanit_sketch::point_along(&before, ci, 0.36).unwrap();
         run(&mut s, "sketch.point", json!({"point": [pick.x, pick.y], "id": "free", "connect": false}));
         let before = sketch(&s);
         let preview = crate::cmd::trim_piece(&before, &spline, pick).unwrap();
@@ -207,13 +207,13 @@ fn a_closed_spline_keeps_the_piece_across_its_parameter_seam() {
     let sk = sketch(&s);
     let ci = sk.curve_index(&id).unwrap();
     let mark = |s: &mut Session, fraction| {
-        let q = solidcraft_sketch::point_along(&sk, ci, fraction).unwrap();
+        let q = tanit_sketch::point_along(&sk, ci, fraction).unwrap();
         run(s, "sketch.point", json!({"point": format!("on:{id}:{},{}", q.x, q.y)}))["point"].as_str().unwrap().to_owned()
     };
     let near_start = mark(&mut s, 0.125);
     let other = mark(&mut s, 0.5);
     let near_end = mark(&mut s, 0.875);
-    let seam = solidcraft_sketch::point_along(&sk, ci, 0.0).unwrap();
+    let seam = tanit_sketch::point_along(&sk, ci, 0.0).unwrap();
     let sk = sketch(&s);
     let preview = crate::cmd::trim_piece(&sk, &id, seam).unwrap();
     assert!(preview.first().unwrap().dist(pt(&sk, &near_end)) < 1e-6);

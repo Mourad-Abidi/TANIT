@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-profile"
+name = "tanit-profile"
 description = "SolidCraft profiler: nested, per-thread timed spans of kernel calls, kernel operations, feature evaluation, commands and imports, as a table and a Chrome trace"
 version.workspace = true
 edition.workspace = true

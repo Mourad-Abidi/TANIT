@@ -151,7 +151,7 @@ pub const THEME_FILE: &str = "ThemeFile";
 /// Features that send data outside the organization, or keep a copy of a design on the
 /// computer, and that its policy can turn off: the policy's value name (`REG_DWORD`, 0 turns the
 /// feature off, 1 leaves it on) and the feature. The host reads `crash_reports` before it installs
-/// crash capture (`solidcraft_engine::crash`).
+/// crash capture (`tanit_engine::crash`).
 pub const ALLOWS: &[(&str, &str)] =
     &[("AllowCrashReports", "crash_reports"), ("AllowEasyPrint", "easyprint"), ("AllowProblemReports", "problem_reports")];
 
@@ -417,8 +417,8 @@ fn parse(kind: Kind, value: &Value) -> Option<Setting> {
         }
         (Kind::Language, Value::Text(text)) if text.len() <= MAX_CHOICE => {
             let text = text.trim();
-            if text.eq_ignore_ascii_case(solidcraft_ui_text::SYSTEM) {
-                return Some(Setting::Text(solidcraft_ui_text::SYSTEM.into()));
+            if text.eq_ignore_ascii_case(tanit_ui_text::SYSTEM) {
+                return Some(Setting::Text(tanit_ui_text::SYSTEM.into()));
             }
             crate::i18n::LOCALES.iter().find(|locale| locale.id.eq_ignore_ascii_case(text)).map(|locale| Setting::Text(locale.id.into()))
         }
@@ -881,7 +881,7 @@ pub fn badge(app: &mut SolveApp, ui: &mut egui::Ui, span: egui::Rect, labeled: b
 /// (Preferences and About). `handle` names it for scenarios.
 pub fn note(app: &SolveApp, ui: &mut egui::Ui, handle: &str) {
     let Some(text) = app.policy.managed_by() else { return };
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let line = ui.horizontal(|ui| {
         let (icon, _) = ui.allocate_exact_size(egui::vec2(t.space_16, t.space_16), egui::Sense::hover());
         crate::icons::paint_ink(ui.painter(), icon, "briefcase", t.text_dim);
@@ -1077,7 +1077,7 @@ mod tests {
 
     #[test]
     fn language_takes_system_or_a_language_the_app_has_and_anything_else_is_not_set() {
-        assert_eq!(one("Language", Value::Text("System".into())), text(solidcraft_ui_text::SYSTEM));
+        assert_eq!(one("Language", Value::Text("System".into())), text(tanit_ui_text::SYSTEM));
         for locale in crate::i18n::LOCALES {
             assert_eq!(one("Language", Value::Text(locale.id.to_ascii_uppercase())), text(locale.id), "{}", locale.id);
         }
@@ -1484,7 +1484,7 @@ mod tests {
     #[test]
     fn any_mandatory_value_makes_the_computer_managed_and_a_recommended_one_does_not() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         assert!(!Policy::default().managed());
         assert_eq!(Policy::default().managed_by(), None);
         let named = Policy::from_json(r#"{"OrganizationName": "ACME"}"#);
@@ -1602,7 +1602,7 @@ mod tests {
         h.frame();
         assert!(h.app.preferences.show_discord_button);
         // Preferences shows each row greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         crate::prefs::reveal_preference(&mut h, "prefs:show_donate_button");
         let tree = h.output.accesskit_update.as_ref().expect("an accessibility tree");
         for (label, on) in [("Show Donate button", false), ("Show Discord button", true)] {
@@ -1641,7 +1641,7 @@ mod tests {
         assert!(h.widget("Set by your organization").is_some(), "the export dialog says who set the choice");
         h.app.dialog = None;
         // Preferences shows the status bar row greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         h.call("ui.prefs", json!({"open": "Layout"}));
         h.frames(3);
         crate::prefs::reveal_preference(&mut h, "prefs:status_bar");
@@ -1786,7 +1786,7 @@ mod tests {
         h.frame();
         assert_eq!((h.app.preferences.layout, h.app.ui.layout), (LayoutMode::Docked, LayoutMode::Docked));
         // Preferences shows the Panel style greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         h.call("ui.prefs", json!({"open": "Layout"}));
         h.frames(3);
         let tree = h.output.accesskit_update.as_ref().expect("an accessibility tree");
@@ -1814,8 +1814,8 @@ mod tests {
         // Send to Slicer and Open in EasyPrint both start on the organization's slicer, greyed out and
         // noted; it stays when it is not installed, and sending keeps the person's own choice. On a
         // machine with installs of it, the dialog starts on one of them (`orca#<install>`).
-        let installed: Vec<String> = solidcraft_engine::slicers::detect().into_iter().filter(|s| s.base_id() == "orca").map(|s| s.id).collect();
-        let _language = solidcraft_ui_text::scope("en");
+        let installed: Vec<String> = tanit_engine::slicers::detect().into_iter().filter(|s| s.base_id() == "orca").map(|s| s.id).collect();
+        let _language = tanit_ui_text::scope("en");
         h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 10})).unwrap();
         for id in ["file.send_to_slicer", "file.open_in_easyprint"] {
             h.app.dialog = None;
@@ -1832,7 +1832,7 @@ mod tests {
         assert_eq!(saved(&h.app)["send_slicer"], json!("prusa"));
         // A slicer none of the choices is no policy, and the choices are the engine's slicers and EasyPrint.
         assert!(Policy::from_json(r#"{"Slicer": "custom"}"#).locked().is_empty());
-        let known: Vec<_> = solidcraft_engine::slicers::ids().chain(["easyprint"]).collect();
+        let known: Vec<_> = tanit_engine::slicers::ids().chain(["easyprint"]).collect();
         assert_eq!(SLICERS, known.as_slice());
     }
 
@@ -1868,7 +1868,7 @@ mod tests {
         assert_eq!(h.call("ui.prefs", json!({"theme_follow": "other.json"}))["ok"], json!(false));
         assert_eq!(h.app.preferences.theme, "nord");
         // Preferences shows the theme greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         h.call("ui.prefs", json!({"open": "Appearance"}));
         h.frames(3);
         assert!(h.widget("Set by your organization").is_some());
@@ -1884,7 +1884,7 @@ mod tests {
     fn the_interface_font_is_set_by_the_policy_and_an_unknown_one_leaves_the_built_in_font() {
         use serde_json::json;
         crate::i18n::install();
-        let family = solidcraft_engine::sketch::DEFAULT_FONT_FAMILY;
+        let family = tanit_engine::sketch::DEFAULT_FONT_FAMILY;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.policy = Policy::from_json(&json!({ "InterfaceFont": format!(" {family} ") }).to_string());
@@ -1896,7 +1896,7 @@ mod tests {
         assert_eq!(refused["ok"], json!(false), "{refused}");
         assert_eq!(h.app.preferences.ui_font, family);
         // Preferences shows the font greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         h.call("ui.prefs", json!({"open": "Appearance"}));
         h.frames(3);
         assert!(h.widget("Set by your organization").is_some());
@@ -1915,7 +1915,7 @@ mod tests {
     fn a_theme_file_policy_is_followed_and_cannot_be_stopped_or_changed() {
         use egui::Color32;
         use serde_json::json;
-        use solidcraft_theme::Tokens;
+        use tanit_theme::Tokens;
         crate::i18n::install();
         let dir = std::env::temp_dir().join(format!("solidcraft-policy-theme-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1968,7 +1968,7 @@ mod tests {
         assert!(out["result"]["policy"]["locked"].as_array().is_some_and(|l| l.contains(&json!("theme_follow"))), "{out}");
 
         // Preferences shows the row greyed out with who set it.
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         h.call("ui.prefs", json!({"open": "Appearance"}));
         h.frames(4);
         crate::prefs::reveal_preference(&mut h, "prefs:theme_follow_toggle");
@@ -2017,7 +2017,7 @@ mod tests {
         for unit in crate::prefs::UNITS {
             assert!(admx.contains(&format!("<string>{unit}</string>")), "DefaultUnits offers no {unit}");
         }
-        solidcraft_look::install_tables();
+        tanit_look::install_tables();
         assert!(crate::theme_files::builtin().len() > 2, "the built-in themes are installed");
         for id in ["dark", "light"].into_iter().chain(crate::theme_files::builtin().iter().map(|t| t.id.as_str())) {
             assert!(admx.contains(&format!("<string>{id}</string>")), "Theme offers no {id}");

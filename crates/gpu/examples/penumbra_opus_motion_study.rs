@@ -1,15 +1,15 @@
 //! Isolated render of a reconstructed native Opus motion study.
 use serde_json::{Value, json};
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductMesh, ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
     transmission::Transmission,
 };
-use solidcraft_viewport::surface::OpaqueSurface;
-use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_viewport::surface::OpaqueSurface;
 fn add(mesh: &mut Mesh, tri: [Vec3; 3]) {
     let n = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized().unwrap();
     let i = mesh.positions.len() as u32;
@@ -67,8 +67,8 @@ fn pose_error(a: &Value, b: &Value) -> Result<f64, Box<dyn Error>> {
     Ok(mx)
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
-    use solidcraft_engine::{Session, doc::render_resources::HdrId, product_scene};
+    tanit_engine_app::install();
+    use tanit_engine::{Session, doc::render_resources::HdrId, product_scene};
     let args: Vec<_> = std::env::args_os().collect();
     let regression = args.get(5).is_some_and(|s| s == "--regression");
     if !(args.len() == 5 || args.len() == 6 && regression) {
@@ -80,7 +80,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("motion document too large".into());
     }
     let sha = HdrId::of(&bytes).to_string();
-    let mut s = Session::new(solidcraft_io::read_design(&bytes)?);
+    let mut s = Session::new(tanit_io::read_design(&bytes)?);
     let hold = s.execute("render.scene", &json!({}))?;
     assert_eq!(hold["bodies"].as_array().ok_or("bodies")?.len(), 511);
     let start = hold["bodies"].as_array().unwrap().iter().find(|r| r["name"] == NAME).ok_or("rotor body")?;

@@ -15,7 +15,7 @@
 //! before anything of it is built.
 //!
 //! All of these are named in [`NewerFile::not_understood`] and go back into the file when it is
-//! saved ([`restore`]), as they came. What keeps them is the shared `solidcraft_format::newer`; what
+//! saved ([`restore`]), as they came. What keeps them is the shared `tanit_format::newer`; what
 //! is a design's (its features kept as placeholders, its parameters left out, the sections a design
 //! can't open without) is here. Saving keeps the file's own format number and change list:
 //! the file still holds what the newer build wrote, and a lower number would make that build
@@ -27,12 +27,12 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use solidcraft_format::newer::{leave_out_unreadable, looks_default, read_around, short};
+use tanit_format::newer::{leave_out_unreadable, looks_default, read_around, short};
 
 use crate::format::{self, DESIGN, Newer};
 use crate::{DocError, Document, Result};
 
-pub use solidcraft_format::newer::NewerFile;
+pub use tanit_format::newer::NewerFile;
 
 /// The app, as a newer file's notice names it.
 const APP: &str = "SolidCraft";

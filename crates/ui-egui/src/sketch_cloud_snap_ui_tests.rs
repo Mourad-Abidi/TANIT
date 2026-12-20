@@ -2,9 +2,9 @@
 #![allow(clippy::unwrap_used)]
 use cad_values::{Vec2, Vec3};
 use serde_json::json;
-use solidcraft_engine::doc::point_cloud::{ColorBy, Colors, PointCloud, Points};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_viewport::Camera;
+use tanit_engine::doc::point_cloud::{ColorBy, Colors, PointCloud, Points};
+use tanit_engine::geom::prelude::*;
+use tanit_viewport::Camera;
 
 use crate::scenario::Harness;
 use crate::viewport::Proj;
@@ -37,7 +37,7 @@ fn cloud_of(points: &[[f32; 3]], visible: bool) -> PointCloud {
         source_points: points.len() as u64,
         units: "mm".into(),
         up: Default::default(),
-        transform: solidcraft_engine::doc::IDENTITY,
+        transform: tanit_engine::doc::IDENTITY,
         point_size: 4.0,
         color_by: ColorBy::File,
         color: None,
@@ -174,7 +174,7 @@ fn a_traced_point_shows_its_offset_and_stays_put_when_the_cloud_moves_or_goes() 
     let path = dir.join("traced.solidcraft");
     h.app.run("file.save_as", json!({"path": path})).unwrap();
     let sketch = h.app.session.active_sketch.unwrap();
-    let mut reopened = solidcraft_engine::Session::default();
+    let mut reopened = tanit_engine::Session::default();
     reopened.execute("doc.open", &json!({"path": path.to_string_lossy()})).unwrap();
     let st = reopened.world_state().unwrap();
     let points = &st.sketch(sketch).expect("the sketch is saved").sketch.points;
@@ -202,7 +202,7 @@ fn a_traced_point_shows_its_offset_and_stays_put_when_the_cloud_moves_or_goes() 
 /// A sample a cloud's filter hides can't take the snap (#14352).
 #[test]
 fn a_filtered_sample_takes_no_snap() {
-    use solidcraft_engine::doc::point_cloud::{Column, Complex, Filter, Floats, Keep, On};
+    use tanit_engine::doc::point_cloud::{Column, Complex, Filter, Floats, Keep, On};
     let mut c = cloud(true);
     c.complex = Complex {
         columns: vec![Column { name: "intensity".into(), on: On::Point, integer: false, values: Floats(vec![0.2].into()) }],

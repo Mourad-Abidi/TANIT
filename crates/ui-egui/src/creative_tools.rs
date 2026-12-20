@@ -13,8 +13,8 @@
 use std::cell::RefCell;
 
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::Dialog;
@@ -77,7 +77,7 @@ pub(crate) fn fitting(app: &SolveApp) -> Vec<&'static str> {
 #[derive(Clone)]
 struct Key {
     selection: Vec<Sel>,
-    model: std::sync::Arc<solidcraft_engine::doc::ModelState>,
+    model: std::sync::Arc<tanit_engine::doc::ModelState>,
     features: usize,
     undo: usize,
     redo: usize,
@@ -108,7 +108,7 @@ impl Key {
 /// count). A loft needs two profiles.
 fn takes_selection(app: &SolveApp, id: &str) -> bool {
     let sel = &app.session.selection;
-    if sel.is_empty() || !solidcraft_engine::find_command(id).is_some_and(|c| c.info(&app.session).enabled) {
+    if sel.is_empty() || !tanit_engine::find_command(id).is_some_and(|c| c.info(&app.session).enabled) {
         return false;
     }
     // A surface command on a solid body would only fail; on faces and sheets it has its place.
@@ -140,7 +140,7 @@ fn overlapping(app: &SolveApp, a: &str, others: &[String]) -> bool {
     let Some(ba) = st.body(a).map(|b| b.mesh().bounds()) else { return false };
     // Boxes that only touch share no material: Join, Cut and Intersect there would do nothing,
     // so the boxes must overlap by some depth on every axis.
-    let shares_material = |bo: &solidcraft_engine::geom::Aabb3| {
+    let shares_material = |bo: &tanit_engine::geom::Aabb3| {
         let common = ba.intersection(bo);
         let depth = common.max - common.min;
         depth.x > 0.0 && depth.y > 0.0 && depth.z > 0.0
@@ -176,12 +176,12 @@ pub(crate) fn booleans(app: &SolveApp) -> Vec<Item> {
 
 thread_local! {
     /// The last face middle worked out, with the model state it was measured in.
-    static FACE_MIDDLE: RefCell<Option<(std::sync::Arc<solidcraft_engine::doc::ModelState>, String, usize, Option<solidcraft_kernel_api::Vec3>)>> = const { RefCell::new(None) };
+    static FACE_MIDDLE: RefCell<Option<(std::sync::Arc<tanit_engine::doc::ModelState>, String, usize, Option<tanit_kernel_api::Vec3>)>> = const { RefCell::new(None) };
 }
 
 /// The middle of a body face (its tessellated centroid), measured once per model state so the
 /// pill, which asks every frame, tessellates the face only when the model changes.
-fn face_middle(app: &SolveApp, body: &str, face: usize) -> Option<solidcraft_kernel_api::Vec3> {
+fn face_middle(app: &SolveApp, body: &str, face: usize) -> Option<tanit_kernel_api::Vec3> {
     let st = crate::open_meshing::session_world(&app.session);
     let known =
         FACE_MIDDLE.with(|c| c.borrow().as_ref().filter(|(s, b, f, _)| std::sync::Arc::ptr_eq(s, &st) && b == body && *f == face).map(|x| x.3));
@@ -246,7 +246,7 @@ pub(crate) fn items(app: &SolveApp) -> Vec<Item> {
         if quick && id == "solid.combine" {
             continue;
         }
-        v.push(crate::context_menu::cmd(app, id, solidcraft_ui_text::tr_label(crate::command_label(id))));
+        v.push(crate::context_menu::cmd(app, id, tanit_ui_text::tr_label(crate::command_label(id))));
     }
     if let Some(p) = pole(app) {
         v.insert((first + 2).min(v.len()), p);
@@ -400,7 +400,7 @@ mod tests {
     fn pole_foot(h: &Harness) -> (f64, f64) {
         let st = h.app.session.model.state();
         let c = st.construct.last().expect("a pole");
-        let solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } = c.geom else { panic!("not an axis") };
+        let tanit_engine::doc::construct::ConstructGeom::Axis { origin, dir } = c.geom else { panic!("not an axis") };
         assert!(dir.x.abs() < 1e-9 && dir.y.abs() < 1e-9, "the pole stays upright: {dir:?}");
         (origin.x, origin.y)
     }

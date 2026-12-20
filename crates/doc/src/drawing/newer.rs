@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
-use solidcraft_geom::revision::{self, RevisionRow, Tag};
+use tanit_geom::revision::{self, RevisionRow, Tag};
 
 use super::image::{self, ImageFile, SheetImage};
 use super::table::{Kind, SheetTable};
@@ -225,7 +225,7 @@ impl NewerDrawing {
         })?;
         plan.read(value, image::FILES, "image", image::MAX_IMAGES, |_: ImageFile| [None, None])?;
         plan.read(value, image::PLACED, "placed image", image::MAX_SHEET_IMAGES, |image: SheetImage| [Some(image.sheet), Some(image.image)])?;
-        plan.read(value, image::LOGOS, "title block logo", super::MAX_SHEETS * solidcraft_geom::title_block::MAX_CELLS, |logo: image::LogoCell| {
+        plan.read(value, image::LOGOS, "title block logo", super::MAX_SHEETS * tanit_geom::title_block::MAX_CELLS, |logo: image::LogoCell| {
             [Some(logo.sheet), Some(logo.image)]
         })?;
         plan.read(value, "/revisions/rows", "revision row", revision::MAX_ROWS, |row: RevisionRow| [row.sheet, None])?;

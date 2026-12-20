@@ -5,52 +5,45 @@
 //! sheet metal already, are Recognize's (`recognize`), which reads one side of them.
 
 use cad_geom::det::DetMath;
-use solidcraft_derive::json;
 use std::f64::consts::{FRAC_PI_2, PI, SQRT_2};
+use tanit_derive::json;
 
 use cad_values::{Region2, Seg2, Vec3};
-use solidcraft_doc::sheet::{BendReliefShape, ReliefShape};
-use solidcraft_doc::{ConvertRule, SheetFaces, SurfaceConversion, convert_surfaces};
-use solidcraft_geom::Aabb3;
+use tanit_doc::sheet::{BendReliefShape, ReliefShape};
+use tanit_doc::{ConvertRule, SheetFaces, SurfaceConversion, convert_surfaces};
+use tanit_geom::Aabb3;
 
 use super::*;
 
 /// Converts the body `name` to sheet metal.
-fn convert(
-    s: &Session,
-    name: &str,
-    rule: ConvertRule,
-    bends: &[[f64; 3]],
-    skip: &[[f64; 3]],
-    outward: bool,
-) -> solidcraft_doc::Result<SurfaceConversion> {
+fn convert(s: &Session, name: &str, rule: ConvertRule, bends: &[[f64; 3]], skip: &[[f64; 3]], outward: bool) -> tanit_doc::Result<SurfaceConversion> {
     let state = s.model.state();
     let Some(mb) = state.bodies.iter().find(|b| b.name == name) else { panic!("no body {name}") };
     let v = |p: &[f64; 3]| Vec3::new(p[0], p[1], p[2]);
     let skip: Vec<Vec3> = skip.iter().map(v).collect();
-    convert_surfaces(mb, &fixed(rule), &bends.iter().map(v).collect::<Vec<_>>(), SheetFaces::AllBut(&skip), &[], outward, &solidcraft_doc::IDENTITY)
+    convert_surfaces(mb, &fixed(rule), &bends.iter().map(v).collect::<Vec<_>>(), SheetFaces::AllBut(&skip), &[], outward, &tanit_doc::IDENTITY)
 }
 
 /// Recognizes the body `name` as sheet metal (#6748): a shell or a bent section, read from its
 /// larger side, less the faces at `skip`.
-fn recognize(s: &Session, name: &str, rule: ConvertRule, bends: &[[f64; 3]], skip: &[[f64; 3]]) -> solidcraft_doc::Result<SurfaceConversion> {
+fn recognize(s: &Session, name: &str, rule: ConvertRule, bends: &[[f64; 3]], skip: &[[f64; 3]]) -> tanit_doc::Result<SurfaceConversion> {
     let state = s.model.state();
     let Some(mb) = state.bodies.iter().find(|b| b.name == name) else { panic!("no body {name}") };
     let v = |p: &[f64; 3]| Vec3::new(p[0], p[1], p[2]);
     let skip: Vec<Vec3> = skip.iter().map(v).collect();
     let faces = SheetFaces::Sheet { face: None, skip: &skip };
-    convert_surfaces(mb, &fixed(rule), &bends.iter().map(v).collect::<Vec<_>>(), faces, &[], false, &solidcraft_doc::IDENTITY)
+    convert_surfaces(mb, &fixed(rule), &bends.iter().map(v).collect::<Vec<_>>(), faces, &[], false, &tanit_doc::IDENTITY)
 }
 
 /// The rule's values whatever the sheet's thickness.
-fn fixed(rule: ConvertRule) -> impl Fn(Option<f64>) -> solidcraft_doc::Result<ConvertRule> {
+fn fixed(rule: ConvertRule) -> impl Fn(Option<f64>) -> tanit_doc::Result<ConvertRule> {
     move |_| Ok(rule)
 }
 
 /// The flat pattern's size, the shorter side last.
 fn size(c: &SurfaceConversion) -> (f64, f64) {
     let flat: Vec<Region2> = c.flat().unwrap_or_else(|e| panic!("{e}"));
-    let mut b = solidcraft_geom::Aabb2::EMPTY;
+    let mut b = tanit_geom::Aabb2::EMPTY;
     for r in &flat {
         b = b.union(&r.outer.polyline(1e-4).bounds());
     }
@@ -63,10 +56,10 @@ fn area(c: &SurfaceConversion) -> f64 {
     c.flat().unwrap_or_else(|e| panic!("{e}")).iter().map(|r| r.area()).sum()
 }
 
-/// A body's volume, integrated on its exact faces (to `solidcraft_smlib::MEASURE_ACCURACY`), so
+/// A body's volume, integrated on its exact faces (to `tanit_smlib::MEASURE_ACCURACY`), so
 /// however its faces happen to be split it measures alike.
-fn fine_volume(b: &solidcraft_kernel::Body) -> f64 {
-    solidcraft_kernel::measure_mass(b).map_or(f64::NAN, |m| m.volume)
+fn fine_volume(b: &tanit_kernel::Body) -> f64 {
+    tanit_kernel::measure_mass(b).map_or(f64::NAN, |m| m.volume)
 }
 
 /// The folded sheet's volume and box.
@@ -256,7 +249,7 @@ fn a_conversion_shows_in_the_flat_pattern() {
     assert_eq!(flat["roll_lines"].as_array().map(Vec::len), Some(6), "each roll's start, end and middle: {flat}");
     let saved = s.doc.to_json();
     assert!(saved.contains("\"sheet_recognize\""), "the feature saves as a recognition");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap_or_else(|e| panic!("{e}")));
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&saved).unwrap_or_else(|e| panic!("{e}")));
     assert_eq!(size(&run(&mut reopened, "sheet.flat_pattern", json!({"body": "Section"}))), (w, h));
 }
 
@@ -380,7 +373,7 @@ fn a_thin_block_converts_to_six_panels_parted_by_rips() {
     rule(&mut s, "Foil", t, TEST.k_factor, t, gap);
     thin_block(&mut s);
     let c = convert(&s, "Block", ConvertRule { thickness: t, bend_radius: t, gap, ..TEST }, &[], &[], false).unwrap_or_else(|e| panic!("{e}"));
-    let ripped = c.sheet.joints.iter().filter(|j| matches!(j.kind, solidcraft_feature_sheet_metal::JointKind::Rip(_))).count();
+    let ripped = c.sheet.joints.iter().filter(|j| matches!(j.kind, tanit_feature_sheet_metal::JointKind::Rip(_))).count();
     assert_eq!((c.sheet.panels.len(), ripped, c.development.zones.len(), c.development.pieces.len()), (6, 12, 0, 6));
     assert!(c.thickness == t && c.own_thickness.is_none(), "the rule's thickness, none read off the body");
     let cut = t + gap / SQRT_2;
@@ -569,9 +562,9 @@ fn a_corner_relief_belongs_to_the_corner_whichever_sheet_is_largest() {
         assert!(c.notes.is_empty() && c.sheet.corners.len() == 4, "{height}: {:?} {:?}", c.notes, c.sheet.corners);
         let centers = relief_centers(&c, rule.corner_relief_size / 2.0);
         assert_eq!(centers.len(), 4, "{height}: {centers:?}");
-        let mut b = solidcraft_geom::Aabb2::EMPTY;
+        let mut b = tanit_geom::Aabb2::EMPTY;
         for p in &centers {
-            b = b.union(&solidcraft_geom::Aabb2 { min: *p, max: *p });
+            b = b.union(&tanit_geom::Aabb2 { min: *p, max: *p });
         }
         let got = (b.size().x.max(b.size().y), b.size().x.min(b.size().y));
         assert!(same_size(got, (92.0 + ba, 52.0 + ba), 1e-6), "{height}: {got:?}");
@@ -612,8 +605,8 @@ fn a_shorter_wall_bends_where_it_stands_beside_its_bend_relief() {
 }
 
 /// An icosahedron, edge 50, as a solid body.
-fn icosahedron() -> (solidcraft_doc::ModelBody, Vec<Vec3>, Vec<[usize; 3]>) {
-    use solidcraft_kernel::{EdgeSpec, FaceSpec, SurfSpec};
+fn icosahedron() -> (tanit_doc::ModelBody, Vec<Vec3>, Vec<[usize; 3]>) {
+    use tanit_kernel::{EdgeSpec, FaceSpec, SurfSpec};
     let g = (1.0 + 5f64.sqrt()) / 2.0;
     let mut v = Vec::new();
     for a in [-1.0, 1.0] {
@@ -643,8 +636,8 @@ fn icosahedron() -> (solidcraft_doc::ModelBody, Vec<Vec3>, Vec<[usize; 3]>) {
             probe: None,
         })
         .collect();
-    let body = solidcraft_kernel::sew(&specs).unwrap_or_else(|e| panic!("{e}"));
-    (solidcraft_doc::ModelBody::new("Ico".into(), body, 0), v, faces)
+    let body = tanit_kernel::sew(&specs).unwrap_or_else(|e| panic!("{e}"));
+    (tanit_doc::ModelBody::new("Ico".into(), body, 0), v, faces)
 }
 
 /// An icosahedron converted whole, its faces bent along a spanning tree of them and every other
@@ -690,7 +683,7 @@ fn an_icosahedron_bends_whole_edges_to_its_corners() {
         SheetFaces::AllBut(&[]),
         &[],
         false,
-        &solidcraft_doc::IDENTITY,
+        &tanit_doc::IDENTITY,
     )
     .unwrap_or_else(|e| panic!("{e}"));
     assert!(c.notes.is_empty(), "{:?}", c.notes);
@@ -701,8 +694,8 @@ fn an_icosahedron_bends_whole_edges_to_its_corners() {
 
 /// A tombstone as a solid: a plate `r` either side of x = 0 from `y0` up to y = 23, topped by a
 /// half round of radius `r` about (0, 23), standing from `z0` to `z1`.
-fn tombstone_body(name: &str, r: f64, y0: f64, z0: f64, z1: f64) -> solidcraft_doc::ModelBody {
-    use solidcraft_kernel::{EdgeSpec, FaceSpec, SurfSpec};
+fn tombstone_body(name: &str, r: f64, y0: f64, z0: f64, z1: f64) -> tanit_doc::ModelBody {
+    use tanit_kernel::{EdgeSpec, FaceSpec, SurfSpec};
     let at = |x: f64, y: f64, z: f64| Vec3::new(x, y, z);
     // The outline counter-clockwise from above: the bottom, the right side, the half round, the
     // left side.
@@ -732,14 +725,14 @@ fn tombstone_body(name: &str, r: f64, y0: f64, z0: f64, z1: f64) -> solidcraft_d
             probe,
         });
     }
-    let body = solidcraft_kernel::sew(&faces).unwrap_or_else(|e| panic!("{e}"));
-    solidcraft_doc::ModelBody::new(name.into(), body, 0)
+    let body = tanit_kernel::sew(&faces).unwrap_or_else(|e| panic!("{e}"));
+    tanit_doc::ModelBody::new(name.into(), body, 0)
 }
 
-fn ends(e: &solidcraft_kernel::EdgeSpec) -> (Vec3, Vec3) {
+fn ends(e: &tanit_kernel::EdgeSpec) -> (Vec3, Vec3) {
     match e {
-        solidcraft_kernel::EdgeSpec::Line { a, b } | solidcraft_kernel::EdgeSpec::Arc { a, b, .. } => (*a, *b),
-        solidcraft_kernel::EdgeSpec::Chain { ctrl, .. } => (ctrl.first().copied().unwrap_or_default(), ctrl.last().copied().unwrap_or_default()),
+        tanit_kernel::EdgeSpec::Line { a, b } | tanit_kernel::EdgeSpec::Arc { a, b, .. } => (*a, *b),
+        tanit_kernel::EdgeSpec::Chain { ctrl, .. } => (ctrl.first().copied().unwrap_or_default(), ctrl.last().copied().unwrap_or_default()),
     }
 }
 
@@ -774,7 +767,7 @@ fn a_tombstone_rips_along_its_round_as_along_its_sides() {
                 SheetFaces::AllBut(&[]),
                 &[],
                 false,
-                &solidcraft_doc::IDENTITY,
+                &tanit_doc::IDENTITY,
             ),
         ),
         (
@@ -786,7 +779,7 @@ fn a_tombstone_rips_along_its_round_as_along_its_sides() {
                 SheetFaces::AllBut(&[]),
                 &[],
                 true,
-                &solidcraft_doc::IDENTITY,
+                &tanit_doc::IDENTITY,
             ),
         ),
     ];
@@ -1040,9 +1033,7 @@ fn flanges_meeting_at_a_corner_close_it_as_converting_the_same_metal_does() {
 /// How many rips the sheet made from surfaces has.
 fn rips(s: &Session) -> usize {
     let st = s.model.state();
-    st.surface_sheets
-        .first()
-        .map_or(0, |k| k.sheet.joints.iter().filter(|j| matches!(j.kind, solidcraft_feature_sheet_metal::JointKind::Rip(_))).count())
+    st.surface_sheets.first().map_or(0, |k| k.sheet.joints.iter().filter(|j| matches!(j.kind, tanit_feature_sheet_metal::JointKind::Rip(_))).count())
 }
 
 /// Four flanges round a plate make a tray (#6748), each corner closed: the same as a box 100 x
@@ -1164,7 +1155,7 @@ fn a_flange_trims_the_leaning_side_of_a_converted_wall_it_meets() {
 
 /// The two source edges the Corner Join dialog finds from a pick on each of two walls: the
 /// corner's bend joints at the picks, named by their sources.
-fn picked_corner(s: &Session, picks: [Vec3; 2]) -> solidcraft_doc::Result<[solidcraft_doc::SheetEdgeName; 2]> {
+fn picked_corner(s: &Session, picks: [Vec3; 2]) -> tanit_doc::Result<[tanit_doc::SheetEdgeName; 2]> {
     let state = s.model.state();
     let (Some(sheet), Some(body)) = (state.surface_sheets.first(), state.body("Plate")) else { panic!("no sheet Plate") };
     let [first, second] = sheet.corner_joints_at(&body.body, picks, 1e-6)?;

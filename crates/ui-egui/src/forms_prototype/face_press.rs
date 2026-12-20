@@ -43,10 +43,10 @@ mod jobs {
 mod jobs {
     use super::*;
     use face_pick::{Answer, CaptureError, Owner, Query};
-    use solidcraft_kernel::services::ray::{ClipDepth, FrontError, ProofError};
     use std::collections::VecDeque;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{self, Receiver, TryRecvError};
+    use tanit_kernel::services::ray::{ClipDepth, FrontError, ProofError};
 
     type Result = std::result::Result<Answer, FrontError>;
 

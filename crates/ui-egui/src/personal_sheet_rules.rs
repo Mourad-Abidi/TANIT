@@ -4,14 +4,14 @@
 //! design keeps its own copy, so it builds the same where the profile has no such rule.
 
 use serde::{Deserialize, Serialize, de};
-use solidcraft_engine::doc::sheet::{AngleDisplay, BendReliefShape, ReliefShape, SheetRule, UnfoldMethod};
-use solidcraft_engine::doc::{DocError, Document, expr};
 use std::collections::BTreeMap;
+use tanit_engine::doc::sheet::{AngleDisplay, BendReliefShape, ReliefShape, SheetRule, UnfoldMethod};
+use tanit_engine::doc::{DocError, Document, expr};
 
 use crate::dialogs::{Dialog, Kind};
 use crate::dialogs_sheet::{ANGLE_DISPLAYS, BEND_RELIEF_SHAPES, RELIEF_SHAPES, RULE_FIELDS, Sm, UNFOLD_METHODS, design_rules, unfold_index};
 use crate::ui_kit::{self, Text};
-use solidcraft_ui_text::tr_by_id;
+use tanit_ui_text::tr_by_id;
 
 const MAX_RULES: usize = 64;
 /// The longest rule name `sheet.manage_rules` takes.
@@ -473,7 +473,7 @@ pub(crate) fn name_prompt(ctx: &egui::Context, d: &mut Dialog, library: &mut Lib
     let state = d.personal_presets.get_or_insert_with(Default::default);
     let title = tr_by_id(if prompt.renaming { "sheet.personal_rules.rename" } else { "sheet.personal_rules.save" });
     let (closed, action) = ui_kit::Confirm::new(egui::Id::unique("personal_sheet_rule_name"), "save", title)
-        .actions(if prompt.renaming { tr!("sheet.personal_rules.rename") } else { solidcraft_ui_text::tr_label("Save") }, "Cancel", None)
+        .actions(if prompt.renaming { tr!("sheet.personal_rules.rename") } else { tanit_ui_text::tr_label("Save") }, "Cancel", None)
         .show(ctx, true, |ui| {
             ui_kit::row(ui, "sheet.personal_rules.name", |ui| {
                 ui_kit::focused_text_field(ui, &mut prompt.name, tr!("sheet.personal_rules.name_hint"))

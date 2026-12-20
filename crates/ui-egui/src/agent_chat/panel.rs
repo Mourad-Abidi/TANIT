@@ -4,15 +4,15 @@ use crate::ui_kit::BackingTooltipExt as _;
 use crate::ui_kit::type_face::RichTextExt as _;
 use crate::ui_kit::{Container, Edge, Surface};
 use egui::{Align, Align2, Color32, Id, Layout, Rect, RichText, Sense, Stroke, pos2, vec2};
-use solidcraft_engine::panels::Flow;
+use tanit_engine::panels::Flow;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::export::export_dialog;
 use super::*;
 use crate::ui_kit;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::format as trf;
-use solidcraft_ui_text::tr;
+use tanit_theme::Tokens;
+use tanit_ui_text::format as trf;
+use tanit_ui_text::tr;
 
 const MIN_WIDTH: f32 = 280.0;
 
@@ -319,7 +319,7 @@ impl PanelView {
             model_warning: settings::model_warning(app),
             toggle_keys: crate::keymap::keys(app, "ui.assistant"),
             capturing_keys: crate::keymap::capturing(app),
-            rtl: crate::i18n::panel_direction(&app.preferences.language) == solidcraft_engine::panels::Direction::Rtl,
+            rtl: crate::i18n::panel_direction(&app.preferences.language) == tanit_engine::panels::Direction::Rtl,
             shared: crate::panel_runtime::shared_content_measurement(ctx),
             composer_height: crate::panel_runtime::shared_content_composer_height(ctx),
             mixed_picker: app.services.pick_files_or_folders.is_some(),
@@ -433,7 +433,7 @@ pub fn reveal(app: &mut SolveApp) {
 
 /// [`toggle`], or with `only_show` [`reveal`]: what the button does, but never hiding the panel.
 fn toggle_or_reveal(app: &mut SolveApp, only_show: bool) {
-    use solidcraft_engine::panels::{LayoutAction, Mutation};
+    use tanit_engine::panels::{LayoutAction, Mutation};
 
     let shared = app.panel_runtime().filter(|_| !app.preferences.agent_chat_popped).and_then(|runtime| {
         let layout = runtime.layout().layout();
@@ -465,7 +465,7 @@ fn toggle_or_reveal(app: &mut SolveApp, only_show: bool) {
         if let Err(reason) = app.dispatch_panel_layout(action) {
             app.agent_chat.open = was_open;
             let _ = crate::panel_runtime::refresh_production(app);
-            app.set_status(solidcraft_engine::panels::commands::error_text(reason), true);
+            app.set_status(tanit_engine::panels::commands::error_text(reason), true);
         }
         return;
     }
@@ -502,12 +502,7 @@ pub(crate) fn owns_keyboard_input(app: &mut SolveApp, ctx: &egui::Context) -> bo
     app.agent_chat.keyboard_owned
 }
 
-fn update_hover(
-    app: &mut SolveApp,
-    ctx: &egui::Context,
-    before_links: &super::entity_links::LinkViewportHover,
-    before_chips: &[solidcraft_engine::Sel],
-) {
+fn update_hover(app: &mut SolveApp, ctx: &egui::Context, before_links: &super::entity_links::LinkViewportHover, before_chips: &[tanit_engine::Sel]) {
     light_hovered(app);
     if before_links != &app.agent_chat.link_hover || before_chips != app.agent_chat.hover.as_slice() {
         ctx.request_repaint();
@@ -599,7 +594,7 @@ pub(crate) fn finish_shared(app: &mut SolveApp, ctx: &egui::Context) {
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    if !shared_section(app).is_some_and(|section| section.location.zone() == solidcraft_engine::panels::Zone::Window) {
+    if !shared_section(app).is_some_and(|section| section.location.zone() == tanit_engine::panels::Zone::Window) {
         gallery_window(&mut app.agent_chat, ctx);
         export_dialog(&mut app.agent_chat, ctx);
     }
@@ -652,11 +647,11 @@ pub fn draw_content(chat: &mut AgentChat, view: &PanelView, prefs: &AgentPanelPr
     }
     chat.panel_rect = Some(rect);
     chat.drop_rect = Some(rect);
-    solidcraft_ui_registry::publish_rect("agent_chat:panel", rect);
+    tanit_ui_registry::publish_rect("agent_chat:panel", rect);
     ui_kit::scope(ui, |ui| content(chat, view, ui, flow, prefs));
 }
 
-fn shared_section(app: &SolveApp) -> Option<&solidcraft_engine::panels::Section> {
+fn shared_section(app: &SolveApp) -> Option<&tanit_engine::panels::Section> {
     let layout = app.panel_runtime()?.layout().layout();
     let instance = layout.instances.iter().find(|instance| instance.kind.0 == "solidcraft.assistant")?;
     let section = layout.containing(&instance.id).ok()?;
@@ -665,7 +660,7 @@ fn shared_section(app: &SolveApp) -> Option<&solidcraft_engine::panels::Section>
 
 /// Keep feature editors clear of the Assistant when it occupies an outer side.
 pub(crate) fn tool_space(app: &SolveApp, mut available: Rect) -> Rect {
-    use solidcraft_engine::panels::{SectionLocation, Zone};
+    use tanit_engine::panels::{SectionLocation, Zone};
 
     let Some(section) = shared_section(app) else { return available };
     if !shown(app) || !app.agent_chat.open || app.preferences.agent_chat_popped || section.collapsed {
@@ -771,7 +766,7 @@ fn context_chips(ui: &mut egui::Ui, context: &Context, gone: &[bool], handle: &s
                                     .inner
                                 })
                                 .response;
-                            solidcraft_ui_registry::publish_handle(&format!("{handle}:chip:{place}"), chip.rect.center());
+                            tanit_ui_registry::publish_handle(&format!("{handle}:chip:{place}"), chip.rect.center());
                             // Hovering a chip lights its target in the model.
                             if chip.hovered() {
                                 events.hovered = Some(*place);
@@ -833,7 +828,7 @@ fn picture_strip(ui: &mut egui::Ui, n: usize, pictures: &[Picture]) -> Option<us
             };
             let size = fit(texture.size_vec2(), vec2(THUMB_MAX.0, THUMB_MAX.1));
             let thumb = ui.add(egui::Image::new((texture.id(), size)).corner_radius(t.radius_sm).sense(Sense::click()));
-            solidcraft_ui_registry::publish_handle(&format!("agent_chat:picture:{n}:{i}"), thumb.rect.center());
+            tanit_ui_registry::publish_handle(&format!("agent_chat:picture:{n}:{i}"), thumb.rect.center());
             let hover_max = (ui.ctx().content_rect().size() * 0.5).min(vec2(PREVIEW_MAX.0, PREVIEW_MAX.1));
             let thumb = thumb.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_ui(|ui| {
                 ui.add(egui::Image::new((texture.id(), fit(texture.size_vec2(), hover_max))).corner_radius(t.radius_sm));
@@ -872,9 +867,9 @@ fn gallery_window(chat: &mut AgentChat, ctx: &egui::Context) {
         ui.set_max_width(max.x);
         ui.horizontal(|ui| {
             let prev = ui_kit::button(ui, tr!("ui.agent_chat_previous_picture"), ui_kit::Button::Enabled(count > 1));
-            solidcraft_ui_registry::publish_handle("agent_chat:gallery_prev", prev.rect.center());
+            tanit_ui_registry::publish_handle("agent_chat:gallery_prev", prev.rect.center());
             let next = ui_kit::button(ui, tr!("ui.agent_chat_next_picture"), ui_kit::Button::Enabled(count > 1));
-            solidcraft_ui_registry::publish_handle("agent_chat:gallery_next", next.rect.center());
+            tanit_ui_registry::publish_handle("agent_chat:gallery_next", next.rect.center());
             if prev.clicked() {
                 step = -1;
             }
@@ -887,7 +882,7 @@ fn gallery_window(chat: &mut AgentChat, ctx: &egui::Context) {
             match picture.texture(ui.ctx()) {
                 Shown::Ready(texture) => {
                     let resp = ui.add(egui::Image::new((texture.id(), fit(texture.size_vec2(), max))).corner_radius(t.radius_sm));
-                    solidcraft_ui_registry::publish_rect("agent_chat:gallery_picture", resp.rect);
+                    tanit_ui_registry::publish_rect("agent_chat:gallery_picture", resp.rect);
                 }
                 Shown::Loading => {
                     ui.add(egui::Spinner::new().size(t.space_24));
@@ -933,7 +928,7 @@ fn drop_hint(ctx: &egui::Context, area: Rect) {
     let text = painter.layout(tr!("ui.agent_chat_drop_hint").to_string(), font, t.text, (zone.width() - 24.0).max(40.0));
     let at = zone.center() - text.size() / 2.0;
     painter.galley(at, text, t.text);
-    solidcraft_ui_registry::publish_rect("agent_chat:drop_hint", zone);
+    tanit_ui_registry::publish_rect("agent_chat:drop_hint", zone);
 }
 
 /// New chat (when the chat has focus).
@@ -975,9 +970,8 @@ fn save_conversation(app: &mut SolveApp, ctx: &egui::Context, include_tools: boo
     let wake = ctx.clone();
     app.pick_save("assistant-conversation.md", &["md"], move |app, path| {
         let Some(path) = path else { return };
-        let worker = Worker::spawn("assistant-export", wake, move || {
-            solidcraft_engine::io::write_atomic(std::path::Path::new(&path), markdown.as_bytes(), false)
-        });
+        let worker =
+            Worker::spawn("assistant-export", wake, move || tanit_engine::io::write_atomic(std::path::Path::new(&path), markdown.as_bytes(), false));
         let worker = match worker {
             Ok(worker) => worker,
             Err(error) => return report_conversation_save(app, Err(error)),
@@ -1064,7 +1058,7 @@ fn window(chat: &mut AgentChat, view: &PanelView, ctx: &egui::Context, prefs: &m
             // Floating inside the app: its handles are the main window's, as the panel's are. The
             // app's own drop handling sees the drops, so the window counts as the chat's place
             // (the hint is drawn by the caller).
-            solidcraft_ui_registry::publish_rect("agent_chat:window", r.response.rect);
+            tanit_ui_registry::publish_rect("agent_chat:window", r.response.rect);
             chat.panel_rect = Some(r.response.rect);
             chat.drop_rect = Some(r.response.rect);
             return;
@@ -1132,8 +1126,8 @@ fn glyph_button(ui: &mut egui::Ui, kind: &str, tip: &str) -> egui::Response {
         }
         _ => {}
     }
-    solidcraft_ui_registry::publish_rect(&format!("agent_chat:{kind}"), r);
-    solidcraft_ui_registry::publish_handle(&format!("agent_chat:{kind}"), r.center());
+    tanit_ui_registry::publish_rect(&format!("agent_chat:{kind}"), r);
+    tanit_ui_registry::publish_handle(&format!("agent_chat:{kind}"), r.center());
     resp.backing_on_hover_text(tip)
 }
 
@@ -1195,7 +1189,7 @@ fn header(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, prefs: &mut
                 let (rect, _) = ui.allocate_exact_size(vec2(t.form_close_size, t.form_close_size), Sense::hover());
                 let enabled = chat.can_export_conversation();
                 let button = ui.add_enabled_ui(enabled, |ui| ui_kit::icon_button_at(ui, rect, "export", tr!("ui.agent_chat_export"))).inner;
-                solidcraft_ui_registry::publish_target("agent_chat:export-chat", button.rect);
+                tanit_ui_registry::publish_target("agent_chat:export-chat", button.rect);
                 if button.clicked() {
                     request_export(chat);
                 } else if !enabled {
@@ -1207,8 +1201,8 @@ fn header(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, prefs: &mut
                 }
                 let tip = if view.follow_opened_tabs { tr!("ui.agent_follow_opened_tabs_tip") } else { tr!("ui.agent_follow_opened_tabs_off_tip") };
                 let follow = ui_kit::icon_button_at(ui, rect, "eye", tip);
-                solidcraft_ui_registry::publish_target("agent_chat:follow-opened-tabs", follow.rect);
-                solidcraft_ui_registry::publish_handle("agent_chat:follow-opened-tabs", follow.rect.center());
+                tanit_ui_registry::publish_target("agent_chat:follow-opened-tabs", follow.rect);
+                tanit_ui_registry::publish_handle("agent_chat:follow-opened-tabs", follow.rect.center());
                 if follow.clicked() {
                     chat.actions.push(PanelAction::SetFollowOpenedTabs(!view.follow_opened_tabs));
                 }
@@ -1294,7 +1288,7 @@ fn new_chat_confirmation(chat: &mut AgentChat, ui: &mut egui::Ui) {
                 ui_kit::text(ui, tr!("ui.agent_chat_new_confirm"), ui_kit::Text::Report("new_chat", false));
                 ui.horizontal(|ui| {
                     let yes = ui_kit::button(ui, tr!("ui.agent_chat_new"), ui_kit::Button::Normal);
-                    solidcraft_ui_registry::publish_target("agent_chat:new_confirm", yes.rect);
+                    tanit_ui_registry::publish_target("agent_chat:new_confirm", yes.rect);
                     if yes.clicked() {
                         chat.actions.push(PanelAction::NewChat);
                     }
@@ -1371,7 +1365,7 @@ fn top_controls(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state
         .auto_shrink([false, true]);
     let provider_scroll = if reveal_confirmation { provider_scroll.vertical_scroll_offset(0.0) } else { provider_scroll };
     let picker = provider_scroll.show(ui, |ui| {
-        solidcraft_ui_registry::publish_rect("agent_chat:providers", ui.clip_rect());
+        tanit_ui_registry::publish_rect("agent_chat:providers", ui.clip_rect());
         if shared {
             new_chat_confirmation(chat, ui);
             ui_kit::assistant_controls(ui, |ui| switcher(chat, view, ui));
@@ -1439,13 +1433,13 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                                 .size(Tokens::get().font_small),
                         );
                         let jump = ui_kit::button(ui, tr!("ui.agent_chat_switch_to_tab"), ui_kit::Button::Small);
-                        solidcraft_ui_registry::publish_handle("agent_chat:switch_to_tab", jump.rect.center());
+                        tanit_ui_registry::publish_handle("agent_chat:switch_to_tab", jump.rect.center());
                         if jump.clicked() {
                             chat.actions.push(PanelAction::SwitchTab(*tab_index));
                         }
                     });
                 });
-                solidcraft_ui_registry::publish_rect("agent_chat:other_tab_banner", banner.response.rect);
+                tanit_ui_registry::publish_rect("agent_chat:other_tab_banner", banner.response.rect);
             }
             let boxed = ui_kit::assistant_composer(ui, focused && input_enabled, |ui| {
                 // The files for the next message (#1744), as chips of their own. Only create the
@@ -1497,7 +1491,7 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                                 .inner
                         })
                         .inner;
-                    solidcraft_ui_registry::publish_rect("agent_chat:input", r.rect);
+                    tanit_ui_registry::publish_rect("agent_chat:input", r.rect);
                     chat.report.focus.push(r.clone());
                     // macOS shows a window's cursors only while it is the active window: over the text box of a
                     // chat window that isn't, the pointer stays an arrow. Coming from the main window, the chat
@@ -1527,22 +1521,22 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                         tr_by_id(if busy { "ui.agent_chat_stop_turn_tip" } else { "ui.agent_chat_send" }),
                     );
                     if busy {
-                        solidcraft_ui_registry::publish_handle("agent_chat:stopturn", action.rect.center());
+                        tanit_ui_registry::publish_handle("agent_chat:stopturn", action.rect.center());
                         stop_clicked = action.clicked();
                         let queued = ui_kit::button(ui, tr!("ui.agent_chat_queue"), ui_kit::Button::Enabled(input_enabled && !reading));
-                        solidcraft_ui_registry::publish_rect("agent_chat:send", queued.rect);
-                        solidcraft_ui_registry::publish_handle("agent_chat:send", queued.rect.center());
+                        tanit_ui_registry::publish_rect("agent_chat:send", queued.rect);
+                        tanit_ui_registry::publish_handle("agent_chat:send", queued.rect.center());
                         send_clicked = input_enabled && queued.clicked();
                     } else {
-                        solidcraft_ui_registry::publish_rect("agent_chat:send", action.rect);
-                        solidcraft_ui_registry::publish_handle("agent_chat:send", action.rect.center());
+                        tanit_ui_registry::publish_rect("agent_chat:send", action.rect);
+                        tanit_ui_registry::publish_handle("agent_chat:send", action.rect.center());
                         send_clicked = input_enabled && action.clicked();
                     }
                     if compact_setup {
                         let setup = ui_kit::button(ui, tr!("ui.ai_add_agent"), ui_kit::Button::Small)
                             .backing_on_hover_text(tr!("ui.agent_chat_setup_to_send"));
-                        solidcraft_ui_registry::publish_rect("agent_chat:setup_hint", setup.rect);
-                        solidcraft_ui_registry::publish_handle("agent_chat:setup", setup.rect.center());
+                        tanit_ui_registry::publish_rect("agent_chat:setup_hint", setup.rect);
+                        tanit_ui_registry::publish_handle("agent_chat:setup", setup.rect.center());
                         if setup.clicked() {
                             chat.actions.push(PanelAction::AddAgent);
                         }
@@ -1555,16 +1549,16 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                 if no_agent && !compact_setup {
                     ui.horizontal_wrapped(|ui| {
                         let hint = ui_kit::text(ui, tr!("ui.agent_chat_setup_to_send"), ui_kit::Text::Hint("setup_to_send"));
-                        solidcraft_ui_registry::publish_rect("agent_chat:setup_hint", hint.rect);
+                        tanit_ui_registry::publish_rect("agent_chat:setup_hint", hint.rect);
                         let setup = ui_kit::button(ui, tr!("ui.ai_add_agent"), ui_kit::Button::Small);
-                        solidcraft_ui_registry::publish_handle("agent_chat:setup", setup.rect.center());
+                        tanit_ui_registry::publish_handle("agent_chat:setup", setup.rect.center());
                         if setup.clicked() {
                             chat.actions.push(PanelAction::AddAgent);
                         }
                     });
                 }
             });
-            solidcraft_ui_registry::publish_rect("agent_chat:composer_box", boxed.response.rect);
+            tanit_ui_registry::publish_rect("agent_chat:composer_box", boxed.response.rect);
             ui.allocate_ui_with_layout(
                 vec2(ui.available_width().max(0.0), Tokens::get().control_height),
                 Layout::left_to_right(Align::Center).with_main_wrap(true),
@@ -1577,7 +1571,7 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                         .inner
                         .backing_on_hover_text(tr!("ui.agent_chat_attach_view_tip"))
                         .backing_on_disabled_hover_text(tr!("ui.agent_chat_no_images"));
-                    solidcraft_ui_registry::publish_handle("agent_chat:attach", attach.rect.center());
+                    tanit_ui_registry::publish_handle("agent_chat:attach", attach.rect.center());
                     // What is selected in the model goes with the message: text for the agent,
                     // chips in the conversation.
                     let selected = view.selected;
@@ -1590,11 +1584,11 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                         .add_enabled_ui(input_enabled, |ui| ui_kit::checkbox(ui, &label, &mut chat.attach_selection))
                         .inner
                         .backing_on_hover_text(tr!("ui.agent_chat_attach_selection_tip"));
-                    solidcraft_ui_registry::publish_handle("agent_chat:attach_selection", pick.rect.center());
+                    tanit_ui_registry::publish_handle("agent_chat:attach_selection", pick.rect.center());
                     // Choose faces, edges, features and bodies on purpose, then OK.
                     let picker = ui_kit::button(ui, tr!("ui.agent_chat_pick_context"), ui_kit::Button::Enabled(input_enabled && !view.dialog_open))
                         .backing_on_hover_text(tr!("ui.agent_chat_pick_context_tip"));
-                    solidcraft_ui_registry::publish_handle("agent_chat:pick_context", picker.rect.center());
+                    tanit_ui_registry::publish_handle("agent_chat:pick_context", picker.rect.center());
                     pick_clicked = input_enabled && picker.clicked();
                     let mode = view.permission;
                     let permissions = ui
@@ -1618,8 +1612,8 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                         })
                         .inner;
                     let permissions = permissions.backing_on_hover_text(mode.label());
-                    solidcraft_ui_registry::publish_rect("agent_chat:permissions", permissions.rect);
-                    solidcraft_ui_registry::publish_handle("agent_chat:permissions", permissions.rect.center());
+                    tanit_ui_registry::publish_rect("agent_chat:permissions", permissions.rect);
+                    tanit_ui_registry::publish_handle("agent_chat:permissions", permissions.rect.center());
                     if let Some(turn) = &chat.turn {
                         let n = turn.changes.to_string();
                         let count = match view.turn_limit {
@@ -1632,12 +1626,12 @@ fn composer(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, state: St
                         let (short, tip) = format_usage(usage);
                         let readout =
                             ui.label(RichText::new(short).color(Tokens::get().text_dim).size(Tokens::get().font_small)).backing_on_hover_text(tip);
-                        solidcraft_ui_registry::publish_rect("agent_chat:usage", readout.rect);
+                        tanit_ui_registry::publish_rect("agent_chat:usage", readout.rect);
                     }
                 },
             );
         });
-        solidcraft_ui_registry::publish_rect("agent_chat:composer_footer", footer.response.rect);
+        tanit_ui_registry::publish_rect("agent_chat:composer_footer", footer.response.rect);
         // The enclosing bottom panel can clamp its response to the remaining
         // viewport. Reserve the actual footer content on the next frame.
         footer.response.rect.height()
@@ -1829,8 +1823,8 @@ fn quote_selection_overlay(chat: &mut AgentChat, ui: &egui::Ui, prose_rects: &[R
     let resp = area.inner;
     chat.quote_anchor.button_rect = Some(resp.rect);
     chat.quote_anchor.button_size = Some(resp.rect.size());
-    solidcraft_ui_registry::publish_rect("agent_chat:quote_selection", resp.rect);
-    solidcraft_ui_registry::publish_handle("agent_chat:quote_selection", resp.rect.center());
+    tanit_ui_registry::publish_rect("agent_chat:quote_selection", resp.rect);
+    tanit_ui_registry::publish_handle("agent_chat:quote_selection", resp.rect.center());
     if resp.clicked() {
         ctx.plugin::<egui::text_selection::LabelSelectionState>().lock().clear_selection();
         chat.quote_anchor.clear();
@@ -1852,7 +1846,7 @@ fn transcript_body(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) ->
             let line = ui
                 .add(egui::Label::new(RichText::new(&label).color(t.text_dim).size(t.font_small)).truncate().selectable(false))
                 .backing_on_hover_text(&label);
-            solidcraft_ui_registry::publish_rect("agent_chat:current_stage", line.rect);
+            tanit_ui_registry::publish_rect("agent_chat:current_stage", line.rect);
         });
     }
     let stage_height = ui.cursor().top() - top;
@@ -1875,7 +1869,7 @@ fn transcript_body(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) ->
             // Last, so the scroll goes to this area and not to one nested in the conversation.
             scroll_while_selecting(ui);
         });
-    solidcraft_ui_registry::publish_rect("agent_chat:conversation", conversation.inner_rect);
+    tanit_ui_registry::publish_rect("agent_chat:conversation", conversation.inner_rect);
     quote_selection_overlay(chat, ui, &prose_rects);
     stage_height + conversation.content_size.y
 }
@@ -1933,7 +1927,7 @@ fn switcher(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
                     for e in all {
                         let sel = current.as_ref().is_some_and(|c| c.id == e.id);
                         let r = ui_kit::list_picker(ui, &e.id, &e.name, sel).backing_on_hover_text(format!("{} {}", e.detail(), e.login));
-                        solidcraft_ui_registry::publish_handle(&format!("agent_chat:agent:{}", e.id), r.rect.center());
+                        tanit_ui_registry::publish_handle(&format!("agent_chat:agent:{}", e.id), r.rect.center());
                         if r.clicked() {
                             picked = Some(e.id.clone());
                         }
@@ -1948,8 +1942,8 @@ fn switcher(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
                 })
             })
             .inner;
-        solidcraft_ui_registry::publish_rect("agent_chat:switcher", combo.rect);
-        solidcraft_ui_registry::publish_handle("agent_chat:switcher", combo.rect.center());
+        tanit_ui_registry::publish_rect("agent_chat:switcher", combo.rect);
+        tanit_ui_registry::publish_handle("agent_chat:switcher", combo.rect.center());
         combo.backing_on_hover_text(tr!("ui.ai_switch_tip"));
         if add {
             chat.actions.push(PanelAction::AddAgent);
@@ -1975,8 +1969,8 @@ fn switcher(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
                     })
                 })
                 .inner;
-            solidcraft_ui_registry::publish_rect("agent_chat:mode", r.rect);
-            solidcraft_ui_registry::publish_handle("agent_chat:mode", r.rect.center());
+            tanit_ui_registry::publish_rect("agent_chat:mode", r.rect);
+            tanit_ui_registry::publish_handle("agent_chat:mode", r.rect.center());
             r.backing_on_hover_text(tr!("ui.ai_agent_mode_tip"));
             if let Some(m) = pick {
                 chat.actions.push(PanelAction::SetMode(m));
@@ -2041,7 +2035,7 @@ fn switcher(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
                 let label = if chat.state() == State::Failed { "ui.agent_chat_retry" } else { "ui.agent_chat_connect" };
                 ui_kit::button(ui, tr_by_id(label), ui_kit::Button::Normal)
             };
-            solidcraft_ui_registry::publish_handle("agent_chat:connect", b.rect.center());
+            tanit_ui_registry::publish_handle("agent_chat:connect", b.rect.center());
             if b.clicked() {
                 chat.actions.push(if starting { PanelAction::Disconnect } else { PanelAction::Connect });
             }
@@ -2050,7 +2044,7 @@ fn switcher(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
     if chat.state().shows_auth_status()
         && let Some(a) = &chat.auth_status
     {
-        ui.label(RichText::new(a).color(t.text_dim).size(solidcraft_theme::Tokens::get().font_small));
+        ui.label(RichText::new(a).color(t.text_dim).size(tanit_theme::Tokens::get().font_small));
     }
 }
 
@@ -2090,7 +2084,7 @@ pub(super) fn no_agents(ui: &mut egui::Ui) {
     if flatpak {
         // The Copy button comes before the long command so it shows without scrolling.
         let copy = ui_kit::button(ui, tr!("ui.agent_chat_copy"), ui_kit::Button::Small);
-        solidcraft_ui_registry::publish_handle("agent_chat:flatpak_override", copy.rect.center());
+        tanit_ui_registry::publish_handle("agent_chat:flatpak_override", copy.rect.center());
         if copy.clicked() {
             ui.ctx().copy_text(FLATPAK_OVERRIDE.to_string());
         }
@@ -2121,13 +2115,13 @@ fn service_tier_picker(chat: &mut AgentChat, ui: &mut egui::Ui, entry: &agents::
     let response = ui_kit::bounded_dropdown_menu(ui, "sc_agent_service_tier", &label, width, |ui| {
         for &tier in tiers {
             let choice = ui_kit::list_picker(ui, tier.id(), tier.label(), tier == current);
-            solidcraft_ui_registry::publish_handle(&format!("agent_chat:service_tier:{}", tier.id()), choice.rect.center());
+            tanit_ui_registry::publish_handle(&format!("agent_chat:service_tier:{}", tier.id()), choice.rect.center());
             if choice.clicked() && tier != current {
                 chat.actions.push(PanelAction::SetServiceTier(tier));
             }
         }
     });
-    solidcraft_ui_registry::publish_target("agent_chat:service_tier", response.rect);
+    tanit_ui_registry::publish_target("agent_chat:service_tier", response.rect);
     response.widget_info(|| {
         let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), tr!("ui.agent_chat_service_tier"));
         info.current_text_value = Some(current.label().to_owned());
@@ -2276,12 +2270,12 @@ fn config_select(chat: &mut AgentChat, ui: &mut egui::Ui, option: &acp::ConfigOp
         picked = picker.inner;
         // Under the names every kind of agent's model picker goes by.
         let rows = format!("{handles}:");
-        for (name, at) in solidcraft_ui_registry::handles(&rows) {
+        for (name, at) in tanit_ui_registry::handles(&rows) {
             if let Some(row) = name.strip_prefix(&rows) {
-                solidcraft_ui_registry::publish_handle(&format!("agent_chat:model:{row}"), at);
+                tanit_ui_registry::publish_handle(&format!("agent_chat:model:{row}"), at);
             }
         }
-        solidcraft_ui_registry::publish_target("agent_chat:model", picker.response.rect);
+        tanit_ui_registry::publish_target("agent_chat:model", picker.response.rect);
         picker.response
     } else {
         let response = ui
@@ -2302,7 +2296,7 @@ fn config_select(chat: &mut AgentChat, ui: &mut egui::Ui, option: &acp::ConfigOp
                             let row = row.backing_on_hover_text(
                                 [name, choice.description.as_str()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join("\n"),
                             );
-                            solidcraft_ui_registry::publish_handle(&format!("{handles}:{}", choice.value), row.rect.center());
+                            tanit_ui_registry::publish_handle(&format!("{handles}:{}", choice.value), row.rect.center());
                             if row.clicked() {
                                 picked = Some(ui_kit::Picked::Listed(choice.value.clone()));
                             }
@@ -2312,9 +2306,9 @@ fn config_select(chat: &mut AgentChat, ui: &mut egui::Ui, option: &acp::ConfigOp
                 .inner
             })
             .inner;
-        solidcraft_ui_registry::publish_target(&handles, response.rect);
+        tanit_ui_registry::publish_target(&handles, response.rect);
         if option.category == "mode" {
-            solidcraft_ui_registry::publish_handle("agent_chat:mode", response.rect.center());
+            tanit_ui_registry::publish_handle("agent_chat:mode", response.rect.center());
         }
         response
     };
@@ -2369,7 +2363,7 @@ mod config_ui_tests {
     }
 
     fn draw_switcher_with_events(app: &mut SolveApp, ctx: &egui::Context, width: f32, events: Vec<egui::Event>) {
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, 700.0));
         let view = PanelView::of(app, ctx);
         ctx.run_ui(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ui| {
@@ -2382,7 +2376,7 @@ mod config_ui_tests {
     }
 
     fn click_switcher_control(app: &mut SolveApp, ctx: &egui::Context, width: f32, handle: &str) {
-        let pos = solidcraft_ui_registry::handle_at(handle).expect(handle);
+        let pos = tanit_ui_registry::handle_at(handle).expect(handle);
         for pressed in [true, false] {
             let events = vec![
                 egui::Event::PointerMoved(pos),
@@ -2395,7 +2389,7 @@ mod config_ui_tests {
 
     #[test]
     fn service_tier_picker_offers_endpoint_choices_and_dispatches_the_selection() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.preferences.agents.push(agents::AgentConfig {
             id: "api".into(),
             kind: agents::Kind::Api,
@@ -2407,11 +2401,11 @@ mod config_ui_tests {
         for _ in 0..3 {
             draw_switcher(&mut app, &ctx, 280.0);
         }
-        let rect = solidcraft_ui_registry::rect_of("agent_chat:service_tier").expect("endpoint tier control");
+        let rect = tanit_ui_registry::rect_of("agent_chat:service_tier").expect("endpoint tier control");
         assert!(rect.left() >= 0.0 && rect.right() <= 280.0);
         click_switcher_control(&mut app, &ctx, 280.0, "agent_chat:service_tier");
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:service_tier:default").is_some());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:service_tier:fast").is_some());
+        assert!(tanit_ui_registry::handle_at("agent_chat:service_tier:default").is_some());
+        assert!(tanit_ui_registry::handle_at("agent_chat:service_tier:fast").is_some());
         click_switcher_control(&mut app, &ctx, 280.0, "agent_chat:service_tier:ultrafast");
         let actions = std::mem::take(&mut app.agent_chat.actions);
         assert_eq!(actions, [PanelAction::SetServiceTier(agents::ServiceTier::Ultrafast)]);
@@ -2424,13 +2418,13 @@ mod config_ui_tests {
         app.preferences.agents[0].openai_responses = false;
         draw_switcher(&mut app, &ctx, 280.0);
         click_switcher_control(&mut app, &ctx, 280.0, "agent_chat:service_tier");
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:service_tier:fast").is_some());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:service_tier:ultrafast").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:service_tier:fast").is_some());
+        assert!(tanit_ui_registry::handle_at("agent_chat:service_tier:ultrafast").is_none());
     }
 
     #[test]
     fn acp_speed_picker_keeps_the_advertised_wire_ids() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         let fast_mode = option("fast-mode", "speed", &[("off", "Off", None), ("on", "On", None)]);
         assert_eq!(config_choice_name(&fast_mode, &fast_mode.options[0]), tr!("ui.standard"));
         assert_eq!(config_choice_name(&fast_mode, &fast_mode.options[1]), agents::ServiceTier::Fast.label());
@@ -2439,7 +2433,7 @@ mod config_ui_tests {
         for _ in 0..3 {
             draw_switcher(&mut app, &ctx, 280.0);
         }
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:service_tier").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:service_tier").is_none());
         click_switcher_control(&mut app, &ctx, 280.0, "agent_chat:config:fast-mode");
         click_switcher_control(&mut app, &ctx, 280.0, "agent_chat:config:fast-mode:on");
         assert_eq!(app.agent_chat.actions, [PanelAction::SetConfigOption { id: "fast-mode".into(), value: "on".into() }]);
@@ -2461,7 +2455,7 @@ mod config_ui_tests {
     #[test]
     fn config_options_share_one_row_when_they_fit_and_wrap_without_legacy_duplicates() {
         assert_eq!(compact_text("Énergie très élevée", 7), "Énergie…");
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         // Make legacy provider/model pickers eligible so their absence is meaningful.
         app.agent_chat.state = Some(State::Ready);
         app.agent_chat.modes = vec![("legacy".into(), "Legacy mode".into())];
@@ -2482,7 +2476,7 @@ mod config_ui_tests {
         ]);
         let ctx = crate::fonts::test_context();
         draw_switcher(&mut app, &ctx, 760.0);
-        let at = |name| solidcraft_ui_registry::handle_at(name).expect("config picker handle");
+        let at = |name| tanit_ui_registry::handle_at(name).expect("config picker handle");
         let agent = at("agent_chat:switcher");
         let model = at("agent_chat:config:engine");
         let effort = at("agent_chat:config:thought");
@@ -2491,11 +2485,11 @@ mod config_ui_tests {
         assert!(model.x < effort.x && effort.x < mode.x && mode.x < 760.0);
         assert_eq!(at("agent_chat:model"), model);
         assert_eq!(at("agent_chat:mode"), mode);
-        assert_eq!(solidcraft_ui_registry::handles("agent_chat:mode").iter().filter(|(name, _)| name == "agent_chat:mode").count(), 1);
-        assert_eq!(solidcraft_ui_registry::handles("agent_chat:model").iter().filter(|(name, _)| name == "agent_chat:model").count(), 1);
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:provider").is_none());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:model:old").is_none());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:model:other").is_none());
+        assert_eq!(tanit_ui_registry::handles("agent_chat:mode").iter().filter(|(name, _)| name == "agent_chat:mode").count(), 1);
+        assert_eq!(tanit_ui_registry::handles("agent_chat:model").iter().filter(|(name, _)| name == "agent_chat:model").count(), 1);
+        assert!(tanit_ui_registry::handle_at("agent_chat:provider").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:model:old").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:model:other").is_none());
 
         draw_switcher(&mut app, &ctx, 280.0);
         let model = at("agent_chat:config:engine");
@@ -2503,25 +2497,25 @@ mod config_ui_tests {
         let mode = at("agent_chat:config:workflow");
         assert!(model.y < effort.y && (effort.y - mode.y).abs() < 2.0, "only the long model needs its own line: {model:?}, {effort:?}, {mode:?}");
         for id in ["engine", "thought", "workflow"] {
-            let rect = solidcraft_ui_registry::rect_of(&format!("agent_chat:config:{id}")).expect("config control bounds");
+            let rect = tanit_ui_registry::rect_of(&format!("agent_chat:config:{id}")).expect("config control bounds");
             assert!(rect.left() >= 0.0 && rect.right() <= 280.0, "{id} exceeds the narrow panel: {rect:?}");
         }
 
         app.agent_chat.config_options = Some(vec![option("engine", "model", &[("fast", "Fast", None)])]);
         app.agent_chat.config_pending = true;
         draw_switcher(&mut app, &ctx, 280.0);
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:config:engine").is_some());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:config:thought").is_none());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:config:workflow").is_none());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:switcher").is_some());
+        assert!(tanit_ui_registry::handle_at("agent_chat:config:engine").is_some());
+        assert!(tanit_ui_registry::handle_at("agent_chat:config:thought").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:config:workflow").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:switcher").is_some());
 
         app.agent_chat.config_options = Some(vec![]);
         draw_switcher(&mut app, &ctx, 280.0);
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:switcher").is_some());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:config:engine").is_none());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:mode").is_none());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:provider").is_none());
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:model").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:switcher").is_some());
+        assert!(tanit_ui_registry::handle_at("agent_chat:config:engine").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:mode").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:provider").is_none());
+        assert!(tanit_ui_registry::handle_at("agent_chat:model").is_none());
     }
 }
 
@@ -2565,7 +2559,7 @@ fn agent_list(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
     for e in all {
         let selected = current.as_ref().is_some_and(|c| c.id == e.id);
         let resp = ui_kit::list_picker(ui, &e.id, &e.name, selected).backing_on_hover_text(format!("{} {}", e.detail(), e.login));
-        solidcraft_ui_registry::publish_handle(&format!("agent_chat:pick:{}", e.id), resp.rect.center());
+        tanit_ui_registry::publish_handle(&format!("agent_chat:pick:{}", e.id), resp.rect.center());
         if resp.clicked() {
             chat.agent_id = Some(e.id.clone());
         }
@@ -2592,7 +2586,7 @@ pub(super) fn missing_agents(ui: &mut egui::Ui, id: &str, heading: &str, default
             ui.horizontal(|ui| {
                 ui_kit::text(ui, agent.name, ui_kit::Text::Inline);
                 let copy = ui_kit::button(ui, tr!("ui.agent_chat_copy"), ui_kit::Button::Small).backing_on_hover_text(agent.install);
-                solidcraft_ui_registry::publish_handle(&format!("{id}:copy:{}", agent.id), copy.rect.center());
+                tanit_ui_registry::publish_handle(&format!("{id}:copy:{}", agent.id), copy.rect.center());
                 if copy.clicked() {
                     ui.ctx().copy_text(agent.install.to_string());
                 }
@@ -2613,7 +2607,7 @@ fn auth_box(chat: &mut AgentChat, ui: &mut egui::Ui) {
             ui_kit::text(ui, tr!("ui.agent_chat_auth_none"), ui_kit::Text::Note("auth_none"));
         }
         for m in methods {
-            ui.add_space(solidcraft_theme::Tokens::get().space_4);
+            ui.add_space(tanit_theme::Tokens::get().space_4);
             let desc = m.description.trim();
             ui_kit::text(
                 ui,
@@ -2633,7 +2627,7 @@ fn auth_box(chat: &mut AgentChat, ui: &mut egui::Ui) {
                 }
                 acp::AuthKind::Agent => {
                     let b = ui_kit::button(ui, tr!("ui.agent_chat_auth_agent", name = &m.name), ui_kit::Button::Normal);
-                    solidcraft_ui_registry::publish_handle(&format!("agent_chat:auth:{}", m.id), b.rect.center());
+                    tanit_ui_registry::publish_handle(&format!("agent_chat:auth:{}", m.id), b.rect.center());
                     if b.clicked() {
                         chat.authenticate(&m.id);
                     }
@@ -2643,9 +2637,9 @@ fn auth_box(chat: &mut AgentChat, ui: &mut egui::Ui) {
                 }
             }
         }
-        ui.add_space(solidcraft_theme::Tokens::get().space_4);
+        ui.add_space(tanit_theme::Tokens::get().space_4);
         let retry = ui_kit::button(ui, tr!("ui.agent_chat_auth_retry"), ui_kit::Button::Normal);
-        solidcraft_ui_registry::publish_handle("agent_chat:auth_retry", retry.rect.center());
+        tanit_ui_registry::publish_handle("agent_chat:auth_retry", retry.rect.center());
         if retry.clicked() {
             chat.actions.push(PanelAction::Connect);
         }
@@ -2658,7 +2652,7 @@ fn auth_box(chat: &mut AgentChat, ui: &mut egui::Ui) {
 #[cfg(not(target_arch = "wasm32"))]
 fn copy_message_button(ui: &mut egui::Ui, n: usize, text: &str) {
     let b = ui_kit::button(ui, tr!("ui.agent_chat_copy_message"), ui_kit::Button::Small);
-    solidcraft_ui_registry::publish_handle(&format!("agent_chat:copy:{n}"), b.rect.center());
+    tanit_ui_registry::publish_handle(&format!("agent_chat:copy:{n}"), b.rect.center());
     if b.clicked() {
         ui.ctx().copy_text(text.to_owned());
     }
@@ -2691,7 +2685,7 @@ fn took_line(ui: &mut egui::Ui, stamp: &times::Stamp) {
 /// ends the selection before the click is reported.
 #[cfg(not(target_arch = "wasm32"))]
 fn copy_message_menu(ui: &egui::Ui, response: &egui::Response, n: usize, text: &str, allow_quote: bool) -> Option<String> {
-    solidcraft_ui_registry::publish_rect(&format!("agent_chat:msg:{n}"), response.rect);
+    tanit_ui_registry::publish_rect(&format!("agent_chat:msg:{n}"), response.rect);
     ui_kit::keep_selection_on_right_click(response);
     let selection_id = response.id.with("selection");
     let opening = !ui_kit::Menu::response_is_open(response);
@@ -2853,7 +2847,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                             let (rect, _) = ui.allocate_exact_size(vec2(t.control_height, t.control_height), Sense::hover());
                             let label = tr_by_id(if open { "ui.agent_chat_thinking_hide" } else { "ui.agent_chat_thinking_show" });
                             let arrow = ui_kit::disclosure_button_at(ui, rect, open, label).backing_on_hover_text(label);
-                            solidcraft_ui_registry::publish_handle(&format!("agent_chat:thought:{n}"), arrow.rect.center());
+                            tanit_ui_registry::publish_handle(&format!("agent_chat:thought:{n}"), arrow.rect.center());
                             let title = RichText::new(tr!("ui.agent_chat_thinking")).italics().color(t.text_dim).size(t.font_small);
                             let title = ui.add(egui::Label::new(title).sense(Sense::click()));
                             arrow.clicked() || title.clicked()
@@ -2958,7 +2952,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
             Item::Permission { title, options, answer: given, plan, .. } => {
                 let card = ui_kit::assistant_approval(
                     ui,
-                    &tr!("ui.agent_chat_permission", title = &crate::agent_label::card_title(solidcraft_ui_text::locale(), title)),
+                    &tr!("ui.agent_chat_permission", title = &crate::agent_label::card_title(tanit_ui_text::locale(), title)),
                     |ui| {
                         // The plan the question asks to approve, in full (#19571).
                         if let Some(plan) = plan {
@@ -2974,7 +2968,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                             if let Some(entity) = shown.inner.clicked {
                                 chat.actions.push(PanelAction::NavigateEntity(entity));
                             }
-                            solidcraft_ui_registry::publish_rect("agent_chat:plan", shown.response.rect);
+                            tanit_ui_registry::publish_rect("agent_chat:plan", shown.response.rect);
                         }
                         match given {
                             Some(a) => {
@@ -2990,7 +2984,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                                         } else {
                                             ui_kit::button(ui, &o.name, ui_kit::Button::Normal)
                                         };
-                                        solidcraft_ui_registry::publish_handle(&format!("agent_chat:permission:{}", o.id), r.rect.center());
+                                        tanit_ui_registry::publish_handle(&format!("agent_chat:permission:{}", o.id), r.rect.center());
                                         if r.clicked() {
                                             answer = Some((n, Some(o.id.clone())));
                                         }
@@ -2998,7 +2992,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                                     ui.with_layout(Layout::left_to_right(Align::Center).with_main_wrap(true), |ui| {
                                         for o in options.iter().filter(|o| !matches!(o.kind.as_str(), "allow_once" | "allow_always")) {
                                             let r = ui_kit::button(ui, &o.name, ui_kit::Button::Normal);
-                                            solidcraft_ui_registry::publish_handle(&format!("agent_chat:permission:{}", o.id), r.rect.center());
+                                            tanit_ui_registry::publish_handle(&format!("agent_chat:permission:{}", o.id), r.rect.center());
                                             if r.clicked() {
                                                 answer = Some((n, Some(o.id.clone())));
                                             }
@@ -3037,8 +3031,8 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                         ui_kit::assistant_actions(ui, |ui| {
                             let apply = ui.add_enabled_ui(ready, |ui| ui_kit::primary_button(ui, tr("ui.apply"))).inner;
                             let cancel = ui_kit::button(ui, tr("ui.cancel"), ui_kit::Button::Normal);
-                            solidcraft_ui_registry::publish_handle("agent_chat:hole_review:apply", apply.rect.center());
-                            solidcraft_ui_registry::publish_handle("agent_chat:hole_review:cancel", cancel.rect.center());
+                            tanit_ui_registry::publish_handle("agent_chat:hole_review:apply", apply.rect.center());
+                            tanit_ui_registry::publish_handle("agent_chat:hole_review:cancel", cancel.rect.center());
                             if apply.clicked() {
                                 approval = Some((*id, Some(true)));
                             }
@@ -3054,7 +3048,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                     ui_kit::assistant_tool_detail(ui, |ui| {
                         super::markdown_view::selectable(
                             ui,
-                            egui::Label::new(RichText::new(crate::agent_label::card_title(solidcraft_ui_text::locale(), title)).size(t.font_caption))
+                            egui::Label::new(RichText::new(crate::agent_label::card_title(tanit_ui_text::locale(), title)).size(t.font_caption))
                                 .wrap(),
                             false,
                         );
@@ -3076,9 +3070,9 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                                         ui_kit::button(ui, tr!("ui.agent_chat_deny"), ui_kit::Button::Normal)
                                     })
                                     .inner;
-                                solidcraft_ui_registry::publish_handle("agent_chat:allow", allow.rect.center());
-                                solidcraft_ui_registry::publish_handle("agent_chat:always", always.rect.center());
-                                solidcraft_ui_registry::publish_handle("agent_chat:deny", deny.rect.center());
+                                tanit_ui_registry::publish_handle("agent_chat:allow", allow.rect.center());
+                                tanit_ui_registry::publish_handle("agent_chat:always", always.rect.center());
+                                tanit_ui_registry::publish_handle("agent_chat:deny", deny.rect.center());
                                 if allow.clicked() {
                                     approval = Some((*id, Some(true)));
                                 }
@@ -3129,14 +3123,14 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                                     tr!("ui.agent_chat_show_model_changes")
                                 };
                                 let b = ui_kit::button(ui, label, ui_kit::Button::Normal);
-                                solidcraft_ui_registry::publish_handle("agent_chat:model_changes", b.rect.center());
+                                tanit_ui_registry::publish_handle("agent_chat:model_changes", b.rect.center());
                                 if b.clicked() {
                                     toggle_model_changes = Some(n);
                                 }
                             }
                             let b = ui_kit::button(ui, tr!("ui.agent_chat_undo_changes"), ui_kit::Button::Normal)
                                 .backing_on_hover_text(tr!("ui.ai_undo_tip"));
-                            solidcraft_ui_registry::publish_handle("agent_chat:undo", b.rect.center());
+                            tanit_ui_registry::publish_handle("agent_chat:undo", b.rect.center());
                             if b.clicked() {
                                 undo = Some(n);
                             }
@@ -3159,7 +3153,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
             ui.label(RichText::new(tr!("ui.agent_chat_interrupted")).color(t.text_dim).size(t.font_small));
             let b =
                 ui_kit::button(ui, tr!("ui.agent_chat_continue"), ui_kit::Button::Normal).backing_on_hover_text(tr!("ui.agent_chat_continue_tip"));
-            solidcraft_ui_registry::publish_handle("agent_chat:continue", b.rect.center());
+            tanit_ui_registry::publish_handle("agent_chat:continue", b.rect.center());
             if b.clicked() {
                 chat.actions.push(PanelAction::Continue);
             }
@@ -3197,16 +3191,16 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 let tag = if stopped && !busy { "ui.agent_chat_queued_stopped" } else { "ui.agent_chat_queued" };
-                ui.label(RichText::new(tr_by_id(tag)).color(t.accent).semibold().size(solidcraft_theme::Tokens::get().font_small));
+                ui.label(RichText::new(tr_by_id(tag)).color(t.accent).semibold().size(tanit_theme::Tokens::get().font_small));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let x = ui_kit::button(ui, "×", ui_kit::Button::Small).backing_on_hover_text(tr!("ui.agent_chat_remove"));
-                    solidcraft_ui_registry::publish_handle(&format!("agent_chat:pending_remove:{n}"), x.rect.center());
+                    tanit_ui_registry::publish_handle(&format!("agent_chat:pending_remove:{n}"), x.rect.center());
                     if x.clicked() {
                         remove = Some(n);
                     }
                     if editing.as_ref().is_none_or(|(i, _)| *i != n) {
                         let e = ui_kit::button(ui, tr!("ui.agent_chat_edit"), ui_kit::Button::Small);
-                        solidcraft_ui_registry::publish_handle(&format!("agent_chat:pending_edit:{n}"), e.rect.center());
+                        tanit_ui_registry::publish_handle(&format!("agent_chat:pending_edit:{n}"), e.rect.center());
                         if e.clicked() {
                             start_edit = Some((n, p.text.clone()));
                         }
@@ -3216,7 +3210,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
             match (&editing, edit_buf.as_mut()) {
                 (Some((i, _)), Some(buf)) if *i == n => {
                     let te = ui_kit::message_field(ui, Id::unique(("sc_agent_pending_input", n)), buf, "");
-                    solidcraft_ui_registry::publish_rect("agent_chat:pending_input", te.rect);
+                    tanit_ui_registry::publish_rect("agent_chat:pending_input", te.rect);
                     chat.report.focus.push(te.clone());
                     ui.horizontal(|ui| {
                         if ui_kit::button(ui, tr!("ui.agent_chat_save"), ui_kit::Button::Normal).clicked() {
@@ -3234,9 +3228,7 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                         hovered = Some(Hovered::Group { sent: false, at: n, group });
                     }
                     if p.image {
-                        ui.label(
-                            RichText::new(tr!("ui.agent_chat_view_attached")).color(t.text_dim).size(solidcraft_theme::Tokens::get().font_small),
-                        );
+                        ui.label(RichText::new(tr!("ui.agent_chat_view_attached")).color(t.text_dim).size(tanit_theme::Tokens::get().font_small));
                     }
                     let (rest, rest_flags, places) = unplaced(&p.context, &[]);
                     if let Some(place) = context_chips(ui, &rest, &rest_flags, &format!("agent_chat:queued:{n}")).hovered
@@ -3256,11 +3248,11 @@ fn conversation(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, room:
                 if busy {
                     let b = ui_kit::button(ui, tr!("ui.agent_chat_send_now"), ui_kit::Button::Normal)
                         .backing_on_hover_text(tr!("ui.agent_chat_send_now_tip"));
-                    solidcraft_ui_registry::publish_handle("agent_chat:send_now", b.rect.center());
+                    tanit_ui_registry::publish_handle("agent_chat:send_now", b.rect.center());
                     send_now_clicked = can_send && b.clicked();
                 } else {
                     let b = ui_kit::primary_button(ui, tr!("ui.agent_chat_send"));
-                    solidcraft_ui_registry::publish_handle("agent_chat:send_queue", b.rect.center());
+                    tanit_ui_registry::publish_handle("agent_chat:send_queue", b.rect.center());
                     send_queue_clicked = can_send && b.clicked();
                 }
             });
@@ -3342,7 +3334,7 @@ fn new_chat_intro(ui: &mut egui::Ui, room: f32) {
         .response
         .rect
     });
-    solidcraft_ui_registry::publish_rect("agent_chat:intro", intro);
+    tanit_ui_registry::publish_rect("agent_chat:intro", intro);
     if known.is_none_or(|height| (height - intro.height()).abs() > 0.5) {
         ui.data_mut(|data| data.insert_temp(id, intro.height()));
         ui.ctx().request_discard("Assistant intro measured");
@@ -3429,12 +3421,12 @@ fn user_text(
     // Where each pill is, for tests and scripts.
     for span in pills::spans(text) {
         let row = galley.pos_from_cursor(egui::text::CCursor::new(span.start + 2));
-        solidcraft_ui_registry::publish_handle(&format!("{handle}:pill:{}", span.id), response.rect.min + row.center().to_vec2());
+        tanit_ui_registry::publish_handle(&format!("{handle}:pill:{}", span.id), response.rect.min + row.center().to_vec2());
     }
     for span in pills::quote_spans(text) {
         if quotes.iter().any(|q| q.id == span.id) {
             let row = galley.pos_from_cursor(egui::text::CCursor::new(span.start + 2));
-            solidcraft_ui_registry::publish_handle(&format!("{handle}:quote:{}", span.id), response.rect.min + row.center().to_vec2());
+            tanit_ui_registry::publish_handle(&format!("{handle}:quote:{}", span.id), response.rect.min + row.center().to_vec2());
         }
     }
     // The pointer on a pill: which one is read from the text layout, which starts at the label's corner.
@@ -3536,7 +3528,7 @@ fn pill_input(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui, focused
     for span in pills::quote_spans(&chat.input) {
         if chat.quotes.iter().any(|q| q.id == span.id) {
             let row = out.galley.pos_from_cursor(egui::text::CCursor::new(span.start + 2));
-            solidcraft_ui_registry::publish_handle(&format!("agent_chat:input:quote:{}", span.id), out.galley_pos + row.center().to_vec2());
+            tanit_ui_registry::publish_handle(&format!("agent_chat:input:quote:{}", span.id), out.galley_pos + row.center().to_vec2());
         }
     }
     // `@` typed as a new word opens the picker (the host opens it after the frame), and is not
@@ -3676,14 +3668,14 @@ fn loading_chip(ui: &mut egui::Ui, name: &str, importing: bool, i: usize, w: f32
                 let s = Stroke::new(1.3, if x.hovered() { t.text } else { t.text_dim });
                 ui.painter().line_segment([c + vec2(-3.5, -3.5), c + vec2(3.5, 3.5)], s);
                 ui.painter().line_segment([c + vec2(-3.5, 3.5), c + vec2(3.5, -3.5)], s);
-                solidcraft_ui_registry::publish_handle(&format!("agent_chat:file_loading_remove:{i}"), c);
+                tanit_ui_registry::publish_handle(&format!("agent_chat:file_loading_remove:{i}"), c);
                 clicked = x
                     .backing_on_hover_text(tr_by_id(if importing { "ui.agent_chat_remove_imported" } else { "ui.agent_chat_remove_file" }))
                     .clicked();
             });
         },
     );
-    solidcraft_ui_registry::publish_handle(&format!("agent_chat:file_loading:{i}"), r.response.rect.center());
+    tanit_ui_registry::publish_handle(&format!("agent_chat:file_loading:{i}"), r.response.rect.center());
     clicked
 }
 
@@ -3731,7 +3723,7 @@ fn chip(ui: &mut egui::Ui, thumbs: &mut std::collections::HashMap<u64, egui::Tex
                             r.center(),
                             Align2::CENTER_CENTER,
                             f.mark(),
-                            egui::FontId::proportional(solidcraft_theme::Tokens::get().font_micro),
+                            egui::FontId::proportional(tanit_theme::Tokens::get().font_micro),
                             color,
                         );
                         r.width()
@@ -3749,12 +3741,12 @@ fn chip(ui: &mut egui::Ui, thumbs: &mut std::collections::HashMap<u64, egui::Tex
                 let s = Stroke::new(1.3, if x.hovered() { t.text } else { t.text_dim });
                 ui.painter().line_segment([c + vec2(-3.5, -3.5), c + vec2(3.5, 3.5)], s);
                 ui.painter().line_segment([c + vec2(-3.5, 3.5), c + vec2(3.5, -3.5)], s);
-                solidcraft_ui_registry::publish_handle(&format!("agent_chat:file_remove:{i}"), c);
+                tanit_ui_registry::publish_handle(&format!("agent_chat:file_remove:{i}"), c);
                 clicked = x.backing_on_hover_text(remove_tip(f)).clicked();
             });
         },
     );
-    solidcraft_ui_registry::publish_target(&format!("agent_chat:file:{i}"), r.response.rect);
+    tanit_ui_registry::publish_target(&format!("agent_chat:file:{i}"), r.response.rect);
     clicked
 }
 
@@ -3765,9 +3757,9 @@ fn chip(ui: &mut egui::Ui, thumbs: &mut std::collections::HashMap<u64, egui::Tex
 fn add_menu(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
     let takes_paths = view.current.as_ref().is_some_and(|e| !e.kind.is_api());
     let entry = |id: &str, label: &'static str, handle: &str, tip: Option<&'static str>| {
-        let mut item = ui_kit::Item::action(id, solidcraft_ui_text::tr_by_id(label), if id == "paste_picture" { "paste" } else { "open" });
+        let mut item = ui_kit::Item::action(id, tanit_ui_text::tr_by_id(label), if id == "paste_picture" { "paste" } else { "open" });
         item.aliases.push(handle.into());
-        item.tip = tip.map(|key| solidcraft_ui_text::tr_by_id(key).to_string());
+        item.tip = tip.map(|key| tanit_ui_text::tr_by_id(key).to_string());
         item
     };
     let mut items = if !takes_paths {
@@ -3782,7 +3774,7 @@ fn add_menu(chat: &mut AgentChat, view: &PanelView, ui: &mut egui::Ui) {
     };
     items.push(entry("paste_picture", "ui.agent_chat_paste_picture", "agent_chat:paste_picture", None));
     let response = ui_kit::assistant_add(ui, ui.is_enabled(), tr!("ui.agent_chat_add"));
-    solidcraft_ui_registry::publish_handle("agent_chat:add", response.rect.center());
+    tanit_ui_registry::publish_handle("agent_chat:add", response.rect.center());
     let picked = ui_kit::Menu::button_items(&response, &items);
     if let Some(item) = picked {
         match item.id.as_str() {
@@ -3878,7 +3870,7 @@ fn tool_group_header(ui: &mut egui::Ui, n: usize, id: Id, open: bool, items: &[I
             let (rect, _) = ui.allocate_exact_size(vec2(t.control_height, t.control_height), Sense::hover());
             let tip = if open { tr!("ui.agent_chat_tools_hide") } else { tr!("ui.agent_chat_tools_show") };
             let arrow = ui_kit::disclosure_button_at(ui, rect, open, tip);
-            solidcraft_ui_registry::publish_handle(&format!("agent_chat:tools:{n}"), arrow.rect.center());
+            tanit_ui_registry::publish_handle(&format!("agent_chat:tools:{n}"), arrow.rect.center());
             let count_str = count.to_string();
             let count_text = if count == 1 {
                 tr!("ui.agent_chat_tools_count_one", count = &count_str)
@@ -3957,7 +3949,7 @@ fn tool_card(ui: &mut egui::Ui, n: usize, call: &ToolCall) {
             });
         });
         let click = ui.interact(head.response.rect, id.with("head"), Sense::click());
-        solidcraft_ui_registry::publish_handle(&format!("agent_chat:tool:{n}"), head.response.rect.center());
+        tanit_ui_registry::publish_handle(&format!("agent_chat:tool:{n}"), head.response.rect.center());
         if details && click.clicked() {
             state_.toggle(ui);
         }
@@ -3969,11 +3961,11 @@ fn tool_card(ui: &mut egui::Ui, n: usize, call: &ToolCall) {
                 if let Some(input) = call.input {
                     let text = serde_json::to_string_pretty(input).unwrap_or_default();
                     let copy = tool_detail(ui, tr!("ui.ai_tool_arguments"), &text, id.with("in"));
-                    solidcraft_ui_registry::publish_handle(&format!("agent_chat:tool:{n}:copy:arguments"), copy.rect.center());
+                    tanit_ui_registry::publish_handle(&format!("agent_chat:tool:{n}:copy:arguments"), copy.rect.center());
                 }
                 if let Some(o) = call.output {
                     let copy = tool_detail(ui, tr!("ui.ai_tool_result"), o, id.with("out"));
-                    solidcraft_ui_registry::publish_handle(&format!("agent_chat:tool:{n}:copy:result"), copy.rect.center());
+                    tanit_ui_registry::publish_handle(&format!("agent_chat:tool:{n}:copy:result"), copy.rect.center());
                 }
             });
         });
@@ -4040,7 +4032,7 @@ mod tests {
     fn empty_discovery_explains_the_sandbox() {
         const CHILD: &str = "SOLIDCRAFT_TEST_SANDBOX_MESSAGE";
         if let Ok(case) = std::env::var(CHILD) {
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
             app.agent_chat.detection = Some(discover::Detection::default());
             assert!(agents::entries(&app).is_empty());
             let message = no_agents_message();
@@ -4056,7 +4048,7 @@ mod tests {
                     assert!(crate::test_support::text_shapes(&output).any(|text| text.galley.text() == FLATPAK_OVERRIDE));
                     output.textures_delta.clear();
                 }
-                let at = solidcraft_ui_registry::handle_at("agent_chat:flatpak_override").expect("copy override");
+                let at = tanit_ui_registry::handle_at("agent_chat:flatpak_override").expect("copy override");
                 let mut copied = false;
                 for pressed in [true, false] {
                     let mut output = ctx.run_ui(egui::RawInput { events: crate::test_support::pointer(at, pressed), ..input.clone() }, |ui| {
@@ -4120,14 +4112,14 @@ mod tests {
     #[test]
     fn the_send_button_records_the_message_for_the_host_to_send() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.agent_chat.detection = Some(discover::Detection::default());
         app.agent_chat.picking = Some(false);
         app.agent_chat.state = Some(State::Ready);
         app.agent_chat.input = "Make a plate".to_string();
         let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 720.0));
         let frame = |app: &mut SolveApp, events: Vec<egui::Event>| {
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let input = egui::RawInput { screen_rect: Some(screen), focused: true, events, ..Default::default() };
             let mut output = ctx.run_ui(input, |ui| {
                 let prefs = AgentPanelPrefs::read(&app.preferences);
@@ -4140,7 +4132,7 @@ mod tests {
         for _ in 0..3 {
             frame(&mut app, Vec::new());
         }
-        let at = solidcraft_ui_registry::handle_at("agent_chat:send").expect("the send button is drawn");
+        let at = tanit_ui_registry::handle_at("agent_chat:send").expect("the send button is drawn");
         for pressed in [true, false] {
             frame(&mut app, crate::test_support::pointer(at, pressed));
         }
@@ -4153,7 +4145,7 @@ mod tests {
     #[test]
     fn no_agent_composer_disables_send_and_offers_setup() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.agent_chat.detection = Some(discover::Detection::default());
         app.agent_chat.picking = Some(false);
         app.agent_chat.input = "Make a plate".into();
@@ -4161,9 +4153,9 @@ mod tests {
         for _ in 0..4 {
             composer_frame(&ctx, &mut app, Vec::new());
         }
-        assert!(solidcraft_ui_registry::rect_of("agent_chat:setup_hint").is_some(), "the explanation is beside the composer");
-        assert!(solidcraft_ui_registry::handle_at("agent_chat:setup").is_some(), "Add agent is one click away");
-        let send = solidcraft_ui_registry::handle_at("agent_chat:send").expect("the Send button");
+        assert!(tanit_ui_registry::rect_of("agent_chat:setup_hint").is_some(), "the explanation is beside the composer");
+        assert!(tanit_ui_registry::handle_at("agent_chat:setup").is_some(), "Add agent is one click away");
+        let send = tanit_ui_registry::handle_at("agent_chat:send").expect("the Send button");
         for pressed in [true, false] {
             composer_frame(&ctx, &mut app, crate::test_support::pointer(send, pressed));
         }
@@ -4184,7 +4176,7 @@ mod tests {
         assert!(app.agent_chat.actions.is_empty(), "Enter and Ctrl+Enter also cannot send");
         assert_eq!(app.agent_chat.input, "Make a plate", "the draft stays until setup is complete");
 
-        let setup = solidcraft_ui_registry::handle_at("agent_chat:setup").unwrap();
+        let setup = tanit_ui_registry::handle_at("agent_chat:setup").unwrap();
         for pressed in [true, false] {
             composer_frame(&ctx, &mut app, crate::test_support::pointer(setup, pressed));
         }
@@ -4197,12 +4189,12 @@ mod tests {
     #[test]
     fn the_continue_button_records_the_task_to_continue() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.agent_chat.state = Some(State::Ready);
         app.agent_chat.unfinished = Some(("make a gearbox".into(), false, None, Vec::new()));
         let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 720.0));
         let frame = |app: &mut SolveApp, events: Vec<egui::Event>| {
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let input = egui::RawInput { screen_rect: Some(screen), focused: true, events, ..Default::default() };
             let view = PanelView::of(app, &ctx);
             // The conversation is drawn in the room it has before it scrolls (#17355).
@@ -4215,7 +4207,7 @@ mod tests {
             output.textures_delta.clear();
         };
         frame(&mut app, Vec::new());
-        let at = solidcraft_ui_registry::handle_at("agent_chat:continue").expect("the continue button is drawn");
+        let at = tanit_ui_registry::handle_at("agent_chat:continue").expect("the continue button is drawn");
         for pressed in [true, false] {
             frame(&mut app, crate::test_support::pointer(at, pressed));
         }
@@ -4225,7 +4217,7 @@ mod tests {
 
     /// The composer of `app` drawn once with `events`, as the host draws it, its actions left unrun.
     fn composer_frame(ctx: &egui::Context, app: &mut SolveApp, events: Vec<egui::Event>) {
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 720.0));
         let input = egui::RawInput { screen_rect: Some(screen), focused: true, events, ..Default::default() };
         let mut output = ctx.run_ui(input, |ui| {
@@ -4238,7 +4230,7 @@ mod tests {
 
     /// A chat ready to take a message, with "Make a plate" in the box.
     fn ready_app() -> SolveApp {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.agent_chat.detection = Some(discover::Detection::default());
         app.agent_chat.picking = Some(false);
         app.agent_chat.state = Some(State::Ready);
@@ -4257,7 +4249,7 @@ mod tests {
         for _ in 0..3 {
             composer_frame(&ctx, &mut app, Vec::new());
         }
-        let at = solidcraft_ui_registry::handle_at("agent_chat:pick_context").expect("the button is drawn");
+        let at = tanit_ui_registry::handle_at("agent_chat:pick_context").expect("the button is drawn");
         for pressed in [true, false] {
             composer_frame(&ctx, &mut app, crate::test_support::pointer(at, pressed));
         }
@@ -4287,7 +4279,7 @@ mod tests {
         PanelView {
             shown: true,
             document: "Plate".into(),
-            revision: Revision::of(&solidcraft_engine::Session::default().doc),
+            revision: Revision::of(&tanit_engine::Session::default().doc),
             undo_history: None,
             hole_review: None,
             model_view_visible: true,
@@ -4336,7 +4328,7 @@ mod tests {
         let mut prefs = AgentPanelPrefs { popped: false, window: None };
         let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 800.0));
         let frame = |chat: &mut AgentChat, prefs: &mut AgentPanelPrefs, events: Vec<egui::Event>| {
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let input = egui::RawInput { screen_rect: Some(screen), focused: true, events, ..Default::default() };
             let mut output = ctx.run_ui(input, |ui| draw_content(chat, &view, prefs, ui, Flow::Tall));
             output.textures_delta.clear();
@@ -4344,7 +4336,7 @@ mod tests {
         for _ in 0..3 {
             frame(&mut chat, &mut prefs, Vec::new());
         }
-        let at = solidcraft_ui_registry::handle_at("agent_chat:send").expect("the send button is drawn");
+        let at = tanit_ui_registry::handle_at("agent_chat:send").expect("the send button is drawn");
         for pressed in [true, false] {
             frame(&mut chat, &mut prefs, crate::test_support::pointer(at, pressed));
         }
@@ -4374,7 +4366,7 @@ mod tests {
         let (drawn_on, _, height) = report.extent.expect("the height the content needs is kept");
         assert_eq!(Some(drawn_on), layer);
         assert!(height > 0.0);
-        let input = solidcraft_ui_registry::rect_of("agent_chat:input").expect("the text box is drawn");
+        let input = tanit_ui_registry::rect_of("agent_chat:input").expect("the text box is drawn");
         assert_eq!(report.focus.iter().map(|r| r.rect).collect::<Vec<_>>(), [input], "the text box takes the keyboard");
         assert!(chat.actions.is_empty());
     }
@@ -4384,7 +4376,7 @@ mod tests {
     #[test]
     fn the_first_frame_after_opening_shows_the_agents_being_detected() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         toggle(&mut app);
         assert!(app.agent_chat.open && app.agent_chat.detection.is_none() && app.agent_chat.detecting.is_none());
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 800.0))), ..Default::default() };
@@ -4401,11 +4393,11 @@ mod tests {
     #[test]
     fn assistant_header_and_composer_keep_actions_inside_each_panel_width() {
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for width in [280.0, 440.0, 760.0] {
                 let ctx = crate::fonts::test_context();
-                solidcraft_theme::apply(&ctx);
-                let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+                tanit_theme::apply(&ctx);
+                let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
                 app.agent_chat.detection = Some(discover::Detection::default());
                 app.agent_chat.picking = Some(false);
                 app.agent_chat.state = Some(State::Ready);
@@ -4413,7 +4405,7 @@ mod tests {
                 let input =
                     egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(width + 16.0, 720.0))), ..Default::default() };
                 for _ in 0..2 {
-                    solidcraft_ui_registry::clear_handles();
+                    tanit_ui_registry::clear_handles();
                     let mut output = ctx.run_ui(input.clone(), |ui| {
                         ui.set_width(width);
                         ui_kit::scope(ui, |ui| {
@@ -4429,7 +4421,7 @@ mod tests {
                     .into_iter()
                     .map(|name| {
                         let key = format!("agent_chat:{name}");
-                        let rect = solidcraft_ui_registry::rect_of(&key).unwrap_or_else(|| panic!("missing {key}"));
+                        let rect = tanit_ui_registry::rect_of(&key).unwrap_or_else(|| panic!("missing {key}"));
                         assert!(rect.left() >= 0.0 && rect.right() <= width + 16.0, "{key} outside {width}: {rect:?}");
                         rect
                     })
@@ -4447,7 +4439,7 @@ mod tests {
     fn assistant_permissions_keep_provider_choices_and_responsive_approval_actions() {
         for width in [280.0, 440.0, 760.0] {
             let ctx = crate::fonts::test_context();
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
             app.agent_chat.items.push(Item::Permission {
                 key: 4,
                 title: "Run solid.fillet".into(),
@@ -4461,7 +4453,7 @@ mod tests {
                 ],
             });
             let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(width + 16.0, 720.0))), ..Default::default() };
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let view = PanelView::of(&mut app, &ctx);
             let mut output = ctx.run_ui(input, |ui| {
                 ui.set_width(width);
@@ -4469,11 +4461,11 @@ mod tests {
             });
             output.textures_delta.clear();
             for id in ["reject", "remember", "once", "custom"] {
-                let at = solidcraft_ui_registry::handle_at(&format!("agent_chat:permission:{id}")).expect("provider option retained");
+                let at = tanit_ui_registry::handle_at(&format!("agent_chat:permission:{id}")).expect("provider option retained");
                 assert!(at.x > 0.0 && at.x < width + 16.0, "choice outside {width}: {id} {at:?}");
             }
-            let once = solidcraft_ui_registry::handle_at("agent_chat:permission:once").expect("once");
-            let always = solidcraft_ui_registry::handle_at("agent_chat:permission:remember").expect("always");
+            let once = tanit_ui_registry::handle_at("agent_chat:permission:once").expect("once");
+            let always = tanit_ui_registry::handle_at("agent_chat:permission:remember").expect("always");
             assert!(once.x > always.x, "primary once choice remains on the right");
             assert_eq!(app.agent_chat.waiting(), 1, "drawing never answers an approval");
         }
@@ -4485,7 +4477,7 @@ mod tests {
     fn the_plan_a_question_asks_to_approve_is_shown_above_its_answers() {
         for width in [280.0, 440.0, 760.0] {
             let ctx = crate::fonts::test_context();
-            let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+            let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
             app.agent_chat.items.push(Item::Permission {
                 key: 9,
                 title: "Ready to code?".into(),
@@ -4497,18 +4489,18 @@ mod tests {
                 ],
             });
             let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(width + 16.0, 720.0))), ..Default::default() };
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let view = PanelView::of(&mut app, &ctx);
             let mut output = ctx.run_ui(input, |ui| {
                 ui.set_width(width);
                 ui_kit::scope(ui, |ui| conversation(&mut app.agent_chat, &view, ui, 720.0));
             });
             output.textures_delta.clear();
-            let plan = solidcraft_ui_registry::rect_of("agent_chat:plan").expect("the plan is drawn");
+            let plan = tanit_ui_registry::rect_of("agent_chat:plan").expect("the plan is drawn");
             assert!(plan.left() >= 0.0 && plan.right() <= width + 16.0, "plan outside {width}: {plan:?}");
             assert!(plan.height() > 40.0, "a heading and two steps: {plan:?}");
             for id in ["exit-plan-default", "reject"] {
-                let at = solidcraft_ui_registry::handle_at(&format!("agent_chat:permission:{id}")).expect("answer drawn");
+                let at = tanit_ui_registry::handle_at(&format!("agent_chat:permission:{id}")).expect("answer drawn");
                 assert!(at.y > plan.bottom(), "{id} below the plan at {width}: {at:?} {plan:?}");
             }
         }
@@ -4518,7 +4510,7 @@ mod tests {
     #[test]
     fn assistant_mode_picker_shows_the_mode_name_whole() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.agent_chat.state = Some(State::Ready);
         app.agent_chat.detection = Some(discover::Detection::default());
         app.agent_chat.agent_id = Some("fixture".into());
@@ -4531,7 +4523,7 @@ mod tests {
         app.agent_chat.modes = vec![("acceptEdits".into(), "Accept Edits".into()), ("plan".into(), "Plan Mode".into())];
         app.agent_chat.mode = "acceptEdits".into();
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(456.0, 720.0))), ..Default::default() };
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         let view = PanelView::of(&mut app, &ctx);
         let mut name = 0.0;
         let mut output = ctx.run_ui(input, |ui| {
@@ -4541,7 +4533,7 @@ mod tests {
             ui_kit::scope(ui, |ui| switcher(&mut app.agent_chat, &view, ui));
         });
         output.textures_delta.clear();
-        let mode = solidcraft_ui_registry::rect_of("agent_chat:mode").expect("mode picker drawn");
+        let mode = tanit_ui_registry::rect_of("agent_chat:mode").expect("mode picker drawn");
         assert!(mode.width() >= name + 20.0, "the picker ({:.1}) holds the name ({name:.1}) and its arrow: {mode:?}", mode.width());
         assert!(mode.right() <= 456.0, "inside the panel: {mode:?}");
     }
@@ -4549,7 +4541,7 @@ mod tests {
     #[test]
     fn assistant_agent_mode_and_model_wrap_without_escaping_narrow_width() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.agent_chat.state = Some(State::Ready);
         app.agent_chat.detection = Some(discover::Detection::default());
         app.agent_chat.agent_id = Some("fixture".into());
@@ -4571,7 +4563,7 @@ mod tests {
         ];
         app.agent_chat.model = "model".into();
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(296.0, 720.0))), ..Default::default() };
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         let view = PanelView::of(&mut app, &ctx);
         let mut output = ctx.run_ui(input, |ui| {
             ui.set_width(280.0);
@@ -4581,7 +4573,7 @@ mod tests {
         let rects: Vec<_> = ["switcher", "mode", "model"]
             .into_iter()
             .map(|name| {
-                let rect = solidcraft_ui_registry::rect_of(&format!("agent_chat:{name}")).expect("picker retained");
+                let rect = tanit_ui_registry::rect_of(&format!("agent_chat:{name}")).expect("picker retained");
                 assert!(rect.left() >= 0.0 && rect.right() <= 296.0, "{name} outside narrow panel: {rect:?}");
                 rect
             })
@@ -4598,7 +4590,7 @@ mod tests {
     #[test]
     fn assistant_model_picker_shows_a_single_provider_model_name_whole() {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.agent_chat.state = Some(State::Ready);
         app.agent_chat.detection = Some(discover::Detection::default());
         app.agent_chat.agent_id = Some("fixture".into());
@@ -4613,7 +4605,7 @@ mod tests {
         app.agent_chat.model = "gpt-5.4-mini".into();
         assert!(app.agent_chat.model_providers().is_empty(), "one provider");
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(456.0, 720.0))), ..Default::default() };
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         let view = PanelView::of(&mut app, &ctx);
         let mut name = 0.0;
         let mut output = ctx.run_ui(input, |ui| {
@@ -4623,7 +4615,7 @@ mod tests {
             ui_kit::scope(ui, |ui| switcher(&mut app.agent_chat, &view, ui));
         });
         output.textures_delta.clear();
-        let model = solidcraft_ui_registry::rect_of("agent_chat:model").expect("model picker drawn");
+        let model = tanit_ui_registry::rect_of("agent_chat:model").expect("model picker drawn");
         assert!(model.width() >= name + 20.0, "the picker ({:.1}) holds the name ({name:.1}) and its arrow: {model:?}", model.width());
         assert!(model.right() <= 456.0, "inside the panel: {model:?}");
     }
@@ -4632,7 +4624,7 @@ mod tests {
     /// returns the texts drawn in the last one.
     fn new_chat_texts(size: egui::Vec2) -> Vec<String> {
         let ctx = crate::fonts::test_context();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.preferences.agents.push(agents::AgentConfig { id: "plate".into(), name: "Plate agent".into(), ..Default::default() });
         app.agent_chat.detection = Some(discover::Detection::default());
         app.agent_chat.picking = Some(false);
@@ -4640,7 +4632,7 @@ mod tests {
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() };
         let mut texts = Vec::new();
         for _ in 0..3 {
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let mut output = ctx.run_ui(input.clone(), |ui| {
                 let mut prefs = AgentPanelPrefs::read(&app.preferences);
                 let view = PanelView::of(&mut app, ui.ctx());
@@ -4662,9 +4654,9 @@ mod tests {
             assert!(texts.iter().any(|text| text == tr_by_id(id)), "{id} is drawn: {texts:?}");
         }
         assert!(!texts.iter().any(|text| text == tr!("ui.agent_chat_intro")), "the long introduction is not");
-        let intro = solidcraft_ui_registry::rect_of("agent_chat:intro").expect("the introduction is drawn");
-        let conversation = solidcraft_ui_registry::rect_of("agent_chat:conversation").expect("the conversation is drawn");
-        let composer = solidcraft_ui_registry::rect_of("agent_chat:composer_box").expect("the message box is drawn");
+        let intro = tanit_ui_registry::rect_of("agent_chat:intro").expect("the introduction is drawn");
+        let conversation = tanit_ui_registry::rect_of("agent_chat:conversation").expect("the conversation is drawn");
+        let composer = tanit_ui_registry::rect_of("agent_chat:composer_box").expect("the message box is drawn");
         let t = Tokens::get();
         assert!(intro.top() > conversation.top() + 100.0, "the introduction is not at the top: {intro:?} in {conversation:?}");
         assert!(intro.bottom() <= conversation.bottom(), "the introduction is not cut off: {intro:?} in {conversation:?}");
@@ -4677,8 +4669,8 @@ mod tests {
     #[test]
     fn a_new_chat_introduction_taller_than_the_panel_keeps_the_hint_in_view() {
         new_chat_texts(vec2(300.0, 260.0));
-        let intro = solidcraft_ui_registry::rect_of("agent_chat:intro").expect("the introduction is drawn");
-        let conversation = solidcraft_ui_registry::rect_of("agent_chat:conversation").expect("the conversation is drawn");
+        let intro = tanit_ui_registry::rect_of("agent_chat:intro").expect("the introduction is drawn");
+        let conversation = tanit_ui_registry::rect_of("agent_chat:conversation").expect("the conversation is drawn");
         assert!(intro.height() > conversation.height(), "the introduction is taller than the conversation: {intro:?} in {conversation:?}");
         assert!(intro.bottom() <= conversation.bottom(), "the hint is not cut off: {intro:?} in {conversation:?}");
         assert!(intro.bottom() > conversation.top(), "the hint is not scrolled out of view: {intro:?} in {conversation:?}");

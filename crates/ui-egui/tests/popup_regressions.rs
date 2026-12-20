@@ -3,9 +3,9 @@ use crate::raster;
 
 use egui::{ColorImage, Rect, TextureId, pos2};
 use serde_json::json;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_egui::scenario::{self, Harness};
 use std::collections::HashMap;
+use tanit_theme::Tokens;
+use tanit_ui_egui::scenario::{self, Harness};
 
 fn setup(dark: bool, ppp: f32) -> Harness {
     let mut h = Harness::new();
@@ -21,8 +21,8 @@ fn capture(h: &mut Harness, name: &str) -> (image::RgbaImage, egui::FullOutput) 
     // the initial font atlas and every icon texture, including the white fill texel.
     h.ctx = egui::Context::default();
     h.ctx.set_pixels_per_point(h.app.preferences.ui_scale);
-    solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-    solidcraft_theme::apply(&h.ctx);
+    tanit_ui_egui::fonts::setup_fonts(&h.ctx);
+    tanit_theme::apply(&h.ctx);
     let mut textures: HashMap<TextureId, ColorImage> = HashMap::new();
     for _ in 0..8 {
         raster::paint(h, &mut textures, vec![]);
@@ -76,7 +76,7 @@ fn parameter_transfer_buttons_use_existing_distinct_tray_arrows_at_1x_and_2x() {
                 // Narrow headers use the kit's icon-only button; labelled actions keep 14 pt icons.
                 let icon_side = if button.width() <= t.control_height { button.width() - 2.0 * t.form_icon_inset } else { t.space_14 };
                 let expected = format!("icon:{id}:{}", (icon_side * ppp) as u32);
-                assert_ne!(solidcraft_ui_egui::icon_svg::resolve(id).master, "placeholder");
+                assert_ne!(tanit_ui_egui::icon_svg::resolve(id).master, "placeholder");
                 assert!(
                     meshes.iter().any(|clipped| match &clipped.primitive {
                         egui::epaint::Primitive::Mesh(mesh) =>
@@ -89,7 +89,7 @@ fn parameter_transfer_buttons_use_existing_distinct_tray_arrows_at_1x_and_2x() {
                 let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/popup-regressions");
                 crop(&image, button, ppp).save(dir.join(format!("{id}-{label}-{dark}-{ppp}x.png"))).unwrap();
             }
-            assert_ne!(solidcraft_ui_egui::icon_svg::resolve("import_tray").master, solidcraft_ui_egui::icon_svg::resolve("export_tray").master);
+            assert_ne!(tanit_ui_egui::icon_svg::resolve("import_tray").master, tanit_ui_egui::icon_svg::resolve("export_tray").master);
         }
     }
 }

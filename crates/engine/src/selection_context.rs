@@ -9,7 +9,7 @@ use cad_geom::det::DetMath;
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
-use solidcraft_kernel::api::record::Vec3;
+use tanit_kernel::api::record::Vec3;
 
 use crate::{Sel, Session};
 

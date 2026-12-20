@@ -6,8 +6,8 @@
 //! ([`ObjectKind::ViewLabel`] with a boundary) on its parent.
 use egui::{CursorIcon, PointerButton, Pos2, Rect, Stroke, StrokeKind, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{
+use tanit_engine::geom::prelude::*;
+use tanit_engine::{
     doc::{
         drawing::{
             Drawing,
@@ -18,8 +18,8 @@ use solidcraft_engine::{
     drawing_scene::{self, SheetObject},
     geom::{Aabb2, drawing_detail::MIN_WINDOW_MM, paper::ObjectKind},
 };
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_theme::Tokens;
+use tanit_kernel::api::record::Vec2;
+use tanit_theme::Tokens;
 
 use super::OnScreen;
 use crate::SolveApp;
@@ -61,7 +61,7 @@ pub(super) struct Drag {
 /// its parent is drawn out of date (`stale`): the outline is the parent's last drawing, and a region
 /// read from an old scale would be saved at the new one.
 fn target(app: &SolveApp, drawing: &Drawing, objects: &[SheetObject], stale: &[u64]) -> Option<(u64, Shape)> {
-    let [solidcraft_engine::Sel::Drawing { drawing: of, object }] = app.session.selection.as_slice() else { return None };
+    let [tanit_engine::Sel::Drawing { drawing: of, object }] = app.session.selection.as_slice() else { return None };
     let ViewKind::Detail { parent, boundary, .. } = drawing.view(*object).filter(|_| *of == drawing.id)?.kind else { return None };
     if stale.contains(&parent) || stale.contains(object) {
         return None;
@@ -188,7 +188,7 @@ fn boundary_mm(shape: Shape) -> Value {
 
 /// Follow the pointer; on release the region is kept, as one undo step. `None`: the drag is over.
 pub(super) fn drag(app: &mut SolveApp, ui: &egui::Ui, response: &egui::Response, at: OnScreen, mut drag: Drag) -> Option<Drag> {
-    let still_selected = matches!(app.session.selection.as_slice(), [solidcraft_engine::Sel::Drawing { object, .. }] if *object == drag.view);
+    let still_selected = matches!(app.session.selection.as_slice(), [tanit_engine::Sel::Drawing { object, .. }] if *object == drag.view);
     if drag.revision != app.session.revision || !still_selected {
         return None;
     }

@@ -1,5 +1,5 @@
 use super::*;
-use solidcraft_math::{Loop2Geom, Seg2Geom};
+use tanit_math::{Loop2Geom, Seg2Geom};
 
 #[test]
 fn a_leader_drops_square_onto_a_straight_line_and_keeps_off_its_ends() {

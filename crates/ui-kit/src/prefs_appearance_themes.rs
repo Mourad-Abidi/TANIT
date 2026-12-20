@@ -10,10 +10,10 @@ use crate::prefs_appearance_page::AppearanceHost;
 use crate::theme_files::{OptionValue, ThemeFile};
 use crate::{ThemeGlyph as Glyph, ThemeSegment};
 use egui::Ui;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_registry as registry;
-use solidcraft_ui_text::tr_by_id;
 use std::collections::BTreeMap;
+use tanit_theme::Tokens;
+use tanit_ui_registry as registry;
+use tanit_ui_text::tr_by_id;
 
 /// The modes the browser lists before the theme files, `(id, English label)`.
 const MODES: [(&str, &str); 2] = [("dark", "Dark"), ("light", "Light")];
@@ -55,17 +55,17 @@ pub struct Classification {
 /// near-maximal text/background contrast: four shipped palettes measure 21:1, while
 /// every other shipped palette is at most 16.006:1. No theme ids are special-cased.
 pub fn theme_traits(t: &Tokens) -> Classification {
-    let linear = solidcraft_color::srgb::decode8;
+    let linear = tanit_color::srgb::decode8;
     let luminance = 0.2126 * linear(t.dialog_footer.r()) + 0.7152 * linear(t.dialog_footer.g()) + 0.0722 * linear(t.dialog_footer.b());
-    Classification { dark: luminance < 0.5, high: solidcraft_theme::contrast_ratio(t.form_ink, t.dialog_footer) >= 20.0 }
+    Classification { dark: luminance < 0.5, high: tanit_theme::contrast_ratio(t.form_ink, t.dialog_footer) >= 20.0 }
 }
 
 /// Every theme the browser offers, as `(id, name)`: Light and Dark first, then the built-in,
 /// imported (`custom`) and plugin theme files together by name, ignoring case (#8637).
 pub fn theme_choices(custom: &[ThemeFile]) -> Vec<(String, String)> {
-    let modes = MODES.iter().map(|(id, label)| ((*id).to_string(), solidcraft_ui_text::tr_label(label).to_string()));
+    let modes = MODES.iter().map(|(id, label)| ((*id).to_string(), tanit_ui_text::tr_label(label).to_string()));
     // Built-in names are UI labels; a custom theme keeps the name its author gave it.
-    let builtins = crate::theme_files::builtin().iter().map(|t| (t.id.clone(), solidcraft_ui_text::tr_label(&t.name).to_string()));
+    let builtins = crate::theme_files::builtin().iter().map(|t| (t.id.clone(), tanit_ui_text::tr_label(&t.name).to_string()));
     let custom = custom.iter().map(|t| (t.id.clone(), t.name.clone()));
     let plugins = crate::theme_files::plugin_theme_choices().into_iter();
     let mut choices: Vec<_> = modes.chain(builtins).chain(custom).chain(plugins).collect();
@@ -113,7 +113,7 @@ pub fn theme_file_in_effect<'a>(
 pub struct AppliedAppearance {
     /// Whether the theme in use is dark.
     pub dark: bool,
-    /// Whether the visuals were set again this frame ([`solidcraft_theme::apply`]).
+    /// Whether the visuals were set again this frame ([`tanit_theme::apply`]).
     pub restyled: bool,
 }
 
@@ -133,7 +133,7 @@ const WINDOW_THEME: &str = "sc_appearance_window_theme";
 /// Tells the native window which appearance to take (#8983): the operating system's while the
 /// theme follows it (`follows_system`, with no theme file followed), otherwise the theme's own
 /// (`dark`), so the title bar matches. egui's own window sync (`Options::sync_window_theme`) went
-/// by the egui theme, which [`solidcraft_theme::apply`] always sets to light or dark. A macOS
+/// by the egui theme, which [`tanit_theme::apply`] always sets to light or dark. A macOS
 /// window told to be light stays light and no longer reports the system appearance changing, so a
 /// theme following the system never turned with it. `last` is the appearance last asked of the
 /// window: it is told again only when that changes.
@@ -184,14 +184,14 @@ pub fn apply_appearance(
             },
             |r| r.tokens,
         );
-        solidcraft_theme::Custom { dark: file.base.is_dark(), tokens }
+        tanit_theme::Custom { dark: file.base.is_dark(), tokens }
     });
-    let changed = solidcraft_theme::set_custom(palette);
-    let restyled = changed || solidcraft_theme::is_dark() != dark || solidcraft_theme::vision() != settings.color_vision;
+    let changed = tanit_theme::set_custom(palette);
+    let restyled = changed || tanit_theme::is_dark() != dark || tanit_theme::vision() != settings.color_vision;
     if restyled {
-        solidcraft_theme::set_dark(dark);
-        solidcraft_theme::set_vision(settings.color_vision);
-        solidcraft_theme::apply(ctx);
+        tanit_theme::set_dark(dark);
+        tanit_theme::set_vision(settings.color_vision);
+        tanit_theme::apply(ctx);
     }
     // `apply` above pins egui's theme to light or dark; the window keeps following the system.
     let key = egui::Id::unique((WINDOW_THEME, ctx.viewport_id()));
@@ -543,7 +543,7 @@ fn picker_contents<H: AppearanceHost + ?Sized>(host: &mut H, ui: &mut Ui) {
     let mut card = |ui: &mut Ui, index: usize, width: f32| {
         let Some(e) = visible.get(index) else { return };
         let source = if e.imported { tr_by_id("prefs.imported_file") } else { tr_by_id("prefs.built_in") };
-        let note = if e.class.high { solidcraft_ui_text::format("prefs.picker.high_note", &[("source", source)]) } else { source.to_owned() };
+        let note = if e.class.high { tanit_ui_text::format("prefs.picker.high_note", &[("source", source)]) } else { source.to_owned() };
         let day = system && day_id == e.id;
         let night = system && night_id == e.id;
         let selected = !following && if system { day || night } else { settings.theme == e.id };
@@ -579,9 +579,9 @@ fn picker_contents<H: AppearanceHost + ?Sized>(host: &mut H, ui: &mut Ui) {
         if !offered {
             return;
         }
-        let mut menu = vec![crate::Item::action("theme_export", solidcraft_ui_text::tr_label("Export…"), "export")];
+        let mut menu = vec![crate::Item::action("theme_export", tanit_ui_text::tr_label("Export…"), "export")];
         if e.imported {
-            let mut remove = crate::Item::action("theme_remove", solidcraft_ui_text::tr_label("Remove"), "delete");
+            let mut remove = crate::Item::action("theme_remove", tanit_ui_text::tr_label("Remove"), "delete");
             remove.danger = true;
             menu.push(remove);
         }

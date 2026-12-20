@@ -3,17 +3,17 @@
 mod planar_patches;
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
-use solidcraft_geom::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
+use tanit_geom::prelude::*;
 
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductScene,
     job::{CancelToken, ErrorCode, JobError, Result},
     transmission::Transmission,
 };
-use solidcraft_viewport::surface::{OpaqueSurface, srgb8_to_linear};
+use tanit_viewport::surface::{OpaqueSurface, srgb8_to_linear};
 
 pub(super) struct Triangle {
     pub p: [Vec3; 3],
@@ -80,8 +80,8 @@ pub(super) const FLAKE_PARAMETER_BYTES: usize = MAX_FLAKE_LAYERS * 64;
 /// The shader's paint flake table. Positions reach the shader relative to `origin`, so each
 /// layer also carries `origin` in its own cells: the whole cells modulo the pattern period
 /// and the fraction, so the GPU finds the same world cells as the CPU.
-pub(super) fn flake_parameters(layers: &[solidcraft_viewport::flakes::FlakeLayer], origin: Vec3) -> Result<Vec<u8>> {
-    use solidcraft_viewport::flakes::FLAKE_PERIOD;
+pub(super) fn flake_parameters(layers: &[tanit_viewport::flakes::FlakeLayer], origin: Vec3) -> Result<Vec<u8>> {
+    use tanit_viewport::flakes::FLAKE_PERIOD;
     if layers.len() > MAX_FLAKE_LAYERS {
         return Err(invalid("at most 64 distinct paint flake layers are supported"));
     }
@@ -177,7 +177,7 @@ fn grid_cell(pixel_mm: f64) -> f64 {
 
 fn origin_from_extent(extent: Extent, camera_target: Vec3, pixel_mm: f64) -> Vec3 {
     let Some((lo, hi)) = extent.filter(|(lo, hi)| lo.x <= hi.x && lo.y <= hi.y && lo.z <= hi.z) else { return camera_target };
-    let bounds = solidcraft_geom::Aabb3 { min: lo, max: hi };
+    let bounds = tanit_geom::Aabb3 { min: lo, max: hi };
     let (centre, size) = (bounds.center(), bounds.size());
     let half = size.x.max(size.y).max(size.z) * 0.5;
     let offset = camera_target - centre;
@@ -232,7 +232,7 @@ pub(super) struct PreparedKey {
 /// A `Weak` keeps the allocation (so its address cannot be reused by another mesh) without
 /// keeping the vertex data alive; the mesh cannot change while an `Arc` to it exists.
 struct MeshFacts {
-    mesh: std::sync::Weak<solidcraft_geom::Mesh>,
+    mesh: std::sync::Weak<tanit_geom::Mesh>,
     digest: [u8; 32],
     extent: Extent,
 }
@@ -254,7 +254,7 @@ const MESH_MEMO_SWEEP_FLOOR: usize = 64;
 impl MeshMemo {
     /// The vertex box of `mesh`: the remembered one when its facts are known, otherwise a scan of
     /// its positions. Nothing is hashed or remembered here.
-    fn extent(&self, mesh: &Arc<solidcraft_geom::Mesh>) -> Extent {
+    fn extent(&self, mesh: &Arc<tanit_geom::Mesh>) -> Extent {
         let id = Arc::as_ptr(mesh) as usize;
         if let Some(found) = self.entries.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&id)
             && found.mesh.strong_count() > 0
@@ -264,7 +264,7 @@ impl MeshMemo {
         vertex_extent(&mesh.positions)
     }
 
-    fn facts(&self, mesh: &Arc<solidcraft_geom::Mesh>, cancel: &CancelToken) -> Result<([u8; 32], Extent)> {
+    fn facts(&self, mesh: &Arc<tanit_geom::Mesh>, cancel: &CancelToken) -> Result<([u8; 32], Extent)> {
         let id = Arc::as_ptr(mesh) as usize;
         if let Some(found) = self.entries.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&id)
             && found.mesh.strong_count() > 0
@@ -540,7 +540,7 @@ impl<T> PreparedSceneCache<T> {
 pub(super) struct Upload {
     pub geometry: Vec<u8>,
     /// Distinct paint flake layers, indexed by each triangle's `flakes` entry - 1.
-    pub flakes: Vec<solidcraft_viewport::flakes::FlakeLayer>,
+    pub flakes: Vec<tanit_viewport::flakes::FlakeLayer>,
     pub nodes: Vec<u8>,
     pub epsilon: f32,
     pub active_glass_model: bool,
@@ -585,7 +585,7 @@ pub(super) fn flatten_with_media(scene: &ProductScene, origin: Vec3, cancel: &Ca
     let vertex_count = scene.meshes.iter().map(|m| m.mesh.positions.len()).sum::<usize>();
     let mut vertices = reserved(vertex_count * 32)?;
     let mut vertex_offset = 0u32;
-    let mut media_bounds = reserved::<super::media_hierarchy::Region>(solidcraft_render::job::MAX_GPU_DIELECTRICS)?;
+    let mut media_bounds = reserved::<super::media_hierarchy::Region>(tanit_render::job::MAX_GPU_DIELECTRICS)?;
     let mut optical_lo = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
     let mut optical_hi = -optical_lo;
     let mut flake_layers = Vec::new();
@@ -614,7 +614,7 @@ pub(super) fn flatten_with_media(scene: &ProductScene, origin: Vec3, cancel: &Ca
             if !position.is_finite() || [position.x, position.y, position.z].iter().any(|x| x.abs() > 1e7) {
                 return Err(invalid("path geometry must be finite and within 1e7 mm of the scene centre (rebase origin)"));
             }
-            let normal = solidcraft_viewport::surface::unit_direction(*normal).map_err(|_| invalid("invalid mesh normal"))?;
+            let normal = tanit_viewport::surface::unit_direction(*normal).map_err(|_| invalid("invalid mesh normal"))?;
             vector(&mut vertices, position, 0.0);
             vector(&mut vertices, normal, 0.0);
         }
@@ -730,7 +730,7 @@ pub(super) fn flatten_with_media(scene: &ProductScene, origin: Vec3, cancel: &Ca
         validate_medium(&triangles[body_start..], &sources, &body.name, cancel)?;
         let body_triangles = &triangles[body_start..];
         if body_triangles.iter().any(|t| t.transmission.is_some()) {
-            if media_bounds.len() >= solidcraft_render::job::MAX_GPU_DIELECTRICS {
+            if media_bounds.len() >= tanit_render::job::MAX_GPU_DIELECTRICS {
                 return Err(invalid("at most 128 disjoint dielectric bodies are supported"));
             }
             let closed = body_triangles.iter().any(|t| t.transmission.is_some_and(|v| v.thin_wall_thickness_mm().is_none()));

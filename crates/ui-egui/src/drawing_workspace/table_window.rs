@@ -2,8 +2,8 @@
 //! panel. The window is the kit's centred card; each frame it takes the width its table asked for,
 //! and the card itself stays inside the app window. Its body is the table's rows
 //! ([`super::revision_table::editor`]). A parts list is edited in the right panel, as before.
-use solidcraft_engine::doc::drawing::table::Kind;
-use solidcraft_theme::Tokens;
+use tanit_engine::doc::drawing::table::Kind;
+use tanit_theme::Tokens;
 
 use crate::{SolveApp, ui_kit};
 
@@ -13,7 +13,7 @@ use crate::{SolveApp, ui_kit};
 pub(super) struct TableWindow {
     table: u64,
     width: f32,
-    window: solidcraft_views::WindowId,
+    window: tanit_views::WindowId,
 }
 
 /// Whether `table` is a revision table of the open drawing.
@@ -54,8 +54,8 @@ pub(super) fn show(app: &mut SolveApp, ctx: &egui::Context) {
     if !super::active(app) {
         return;
     }
-    let title = solidcraft_ui_text::tr("ui.drawing_panel.revision_table");
-    let icon = solidcraft_engine::find_command("drawing.revision_table").map_or("", |c| c.icon);
+    let title = tanit_ui_text::tr("ui.drawing_panel.revision_table");
+    let icon = tanit_engine::find_command("drawing.revision_table").map_or("", |c| c.icon);
     // A table an undo took away keeps the window, which says so; its close button closes it.
     let here = is_revision_table(app, open.table);
     let mut overflow = 0.0;
@@ -65,7 +65,7 @@ pub(super) fn show(app: &mut SolveApp, ctx: &egui::Context) {
             if here {
                 overflow = super::revision_table::editor(app, ui, open.table);
             } else {
-                ui_kit::text(ui, solidcraft_ui_text::tr("ui.drawing_table_window.gone"), ui_kit::Text::Note("drawing_table_window_gone"));
+                ui_kit::text(ui, tanit_ui_text::tr("ui.drawing_table_window.gone"), ui_kit::Text::Note("drawing_table_window_gone"));
             }
         });
     // Esc the grid left (no cell edit or range to cancel) closes the window, as a footer's Cancel

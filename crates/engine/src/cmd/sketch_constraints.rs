@@ -4,8 +4,8 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Sketch};
+use tanit_geom::prelude::*;
+use tanit_sketch::{ConstraintKind, CurveKind, Sketch};
 
 use super::sketch::{add_c, dof_now, edit, keep_redundant, listed, redundancy, residual_of};
 use super::sketch_store;
@@ -196,7 +196,7 @@ const MAX_TRIALS: usize = 2000;
 
 /// Add `k` if it removes a degree of freedom and the sketch still solves; else leave the
 /// sketch as it was. Returns the new dof when kept.
-fn try_add(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKind, dof: usize, dim: bool) -> Result<Option<usize>> {
+fn try_add(sk: &mut Sketch, doc: &mut tanit_doc::Document, k: ConstraintKind, dof: usize, dim: bool) -> Result<Option<usize>> {
     let saved = sk.clone();
     let param = if dim {
         let Some(v) = k.value() else { return Ok(None) };
@@ -212,7 +212,7 @@ fn try_add(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKin
         return Ok(None);
     }
     let mut trial = sk.clone();
-    let rep = solidcraft_sketch::solve_with(&mut trial, &solidcraft_sketch::Hold::default(), None, solidcraft_sketch::Analysis::Freedom, None);
+    let rep = tanit_sketch::solve_with(&mut trial, &tanit_sketch::Hold::default(), None, tanit_sketch::Analysis::Freedom, None);
     if rep.ok() && rep.dof < dof {
         *sk = trial;
         return Ok(Some(rep.dof));
@@ -224,7 +224,7 @@ fn try_add(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKin
     Ok(None)
 }
 
-fn run_auto(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, p: &Value, datum: usize, mut dof: usize) -> Result<(Vec<String>, usize)> {
+fn run_auto(sk: &mut Sketch, doc: &mut tanit_doc::Document, p: &Value, datum: usize, mut dof: usize) -> Result<(Vec<String>, usize)> {
     use ConstraintKind::*;
     let tol = num(p, "tolerance").filter(|t| *t > 0.0).unwrap_or(0.01);
     let atol = num(p, "angle_tolerance").filter(|t| *t > 0.0).unwrap_or(1.0).to_radians();
@@ -243,7 +243,7 @@ fn run_auto(sk: &mut Sketch, doc: &mut solidcraft_doc::Document, p: &Value, datu
             !(ps.iter().all(|p| points.get(*p).copied().unwrap_or(false)) && cs.iter().all(|c| curves.get(*c).copied().unwrap_or(false)))
         })
     };
-    let mut attempt = |sk: &mut Sketch, doc: &mut solidcraft_doc::Document, k: ConstraintKind, dim: bool, dof: &mut usize| -> Result<()> {
+    let mut attempt = |sk: &mut Sketch, doc: &mut tanit_doc::Document, k: ConstraintKind, dim: bool, dof: &mut usize| -> Result<()> {
         if *dof == 0 || trials >= MAX_TRIALS || groups.hold(&k) || outside_open(&k) {
             return Ok(());
         }
@@ -385,7 +385,7 @@ fn guess(sk: &Sketch, ents: &[String], cmd: &str) -> Result<ConstraintKind> {
         sk.resolve_point(r).map(|p| (Some(p), None)).ok_or_else(|| bad(cmd, format!("unknown sketch entity `{r}`")))
     };
     let line_dir = |c: usize| match sk.shape(c) {
-        Some(solidcraft_sketch::Shape::Line { a, b }) => (b - a).normalized(),
+        Some(tanit_sketch::Shape::Line { a, b }) => (b - a).normalized(),
         _ => None,
     };
     let round = |c: usize| matches!(sk.curves.get(c).map(|c| &c.kind), Some(CurveKind::Circle { .. } | CurveKind::Arc { .. }));
@@ -414,9 +414,7 @@ fn guess(sk: &Sketch, ents: &[String], cmd: &str) -> Result<ConstraintKind> {
                     if cross < 0.2 {
                         // Parallel; on one line → collinear.
                         let off = match (sk.shape(x), sk.shape(y)) {
-                            (Some(solidcraft_sketch::Shape::Line { a, .. }), Some(solidcraft_sketch::Shape::Line { a: b0, .. })) => {
-                                u.cross(b0 - a).abs()
-                            }
+                            (Some(tanit_sketch::Shape::Line { a, .. }), Some(tanit_sketch::Shape::Line { a: b0, .. })) => u.cross(b0 - a).abs(),
                             _ => f64::INFINITY,
                         };
                         let len = sk.polyline(x).windows(2).map(|w| w[0].dist(w[1])).sum::<f64>();
@@ -525,7 +523,7 @@ fn toggle_driven(s: &mut Session, p: &Value) -> Result<Value> {
         // A point that crossed the edge of a circle while its dimension only measured stays where
         // it is once the dimension drives.
         let mut kind = c.kind.clone();
-        solidcraft_sketch::settle_point_side(sk, &mut kind);
+        tanit_sketch::settle_point_side(sk, &mut kind);
         let slot = sk.constraints.iter_mut().find(|c| c.id == cid).ok_or_else(|| bad(cmd, "constraint"))?;
         if driven {
             let old_param = slot.param.take();
@@ -559,7 +557,7 @@ fn toggle_driven(s: &mut Session, p: &Value) -> Result<Value> {
         slot.kind = kind;
         slot.param = Some(match old_driven {
             Some(old_name) => {
-                doc.params.push(solidcraft_doc::Param { name: old_name.clone(), expr: e, unit, comment: String::new(), model: true });
+                doc.params.push(tanit_doc::Param { name: old_name.clone(), expr: e, unit, comment: String::new(), model: true });
                 old_name
             }
             None => doc.new_model_param(&e, &unit)?,
@@ -606,9 +604,9 @@ fn reference_line(sk: &Sketch, l: usize) -> bool {
             || c.link.as_deref().and_then(|k| sk.link(k)).is_some_and(|k| {
                 matches!(
                     k.source,
-                    solidcraft_sketch::LinkSource::Axis { .. }
-                        | solidcraft_sketch::LinkSource::ConstructionAxis { .. }
-                        | solidcraft_sketch::LinkSource::SketchAxis { .. }
+                    tanit_sketch::LinkSource::Axis { .. }
+                        | tanit_sketch::LinkSource::ConstructionAxis { .. }
+                        | tanit_sketch::LinkSource::SketchAxis { .. }
                 )
             }))
 }
@@ -653,21 +651,19 @@ fn toggle_diameter(s: &mut Session, p: &Value) -> Result<Value> {
             let others: Vec<String> = doc
                 .param_users(name)
                 .into_iter()
-                .filter(
-                    |u| !matches!(u, solidcraft_doc::ParamUser::Dimension { feature, constraint, .. } if *feature == sketch && *constraint == cid),
-                )
+                .filter(|u| !matches!(u, tanit_doc::ParamUser::Dimension { feature, constraint, .. } if *feature == sketch && *constraint == cid))
                 .map(|u| u.describe())
                 .collect();
             if !others.is_empty() {
                 return Err(bad(cmd, format!("`{name}` is also used by {}; switching `{cid}` would change them", others.join(", "))));
             }
             let e = doc.param(name).map(|p| p.expr.clone()).ok_or_else(|| bad(cmd, format!("no parameter `{name}`")))?;
-            let e = if solidcraft_doc::expr::references(&e).is_empty() {
+            let e = if tanit_doc::expr::references(&e).is_empty() {
                 doc.design_length(value).1
             } else if diameter {
-                format!("2 * ({})", solidcraft_doc::expr::without_formula_marker(&e))
+                format!("2 * ({})", tanit_doc::expr::without_formula_marker(&e))
             } else {
-                format!("({}) / 2", solidcraft_doc::expr::without_formula_marker(&e))
+                format!("({}) / 2", tanit_doc::expr::without_formula_marker(&e))
             };
             doc.set_param(name, &e, None, None).map_err(|e| bad(cmd, e.to_string()))?;
         }

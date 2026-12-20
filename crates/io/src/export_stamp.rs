@@ -427,7 +427,7 @@ fn from_step(list: &[String]) -> Option<ExportStamp> {
 /// A design container signed with a test Ed25519 key made from `seed`, appending to `chain`: for
 /// tests that need a signed design without GnuPG.
 #[cfg(any(test, feature = "test-support"))]
-pub fn signed_container_for_tests(doc: &solidcraft_doc::Document, seed: u8, chain: &crate::ProvenanceChain) -> crate::Result<Vec<u8>> {
+pub fn signed_container_for_tests(doc: &tanit_doc::Document, seed: u8, chain: &crate::ProvenanceChain) -> crate::Result<Vec<u8>> {
     struct Key(ed25519_dalek::SigningKey);
     impl crate::Signer for Key {
         fn public_key(&self) -> [u8; 32] {
@@ -530,7 +530,7 @@ mod tests {
     /// old content, which no longer is the file's.
     #[test]
     fn a_signed_designs_facts_name_what_each_record_signed() {
-        let doc = solidcraft_doc::Document::new("Plate");
+        let doc = tanit_doc::Document::new("Plate");
         let signed = signed_container_for_tests(&doc, 7, &crate::ProvenanceChain::default()).unwrap();
         let facts = crate::design_stamp_facts(&signed).unwrap();
         assert_eq!(facts.content, crate::design_content_sha256(&signed).unwrap());

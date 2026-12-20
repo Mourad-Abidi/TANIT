@@ -4,7 +4,7 @@
 //! carry equal codes whatever the design, its numbers or its names (RFC 0016).
 //!
 //! The kernel leaves the code of the last call that failed on each thread
-//! ([`solidcraft_smlib::failure`]). The application takes it for work that failed in the kernel
+//! ([`tanit_smlib::failure`]). The application takes it for work that failed in the kernel
 //! ([`clear`] before the work, [`last`] after it failed); [`code_in`] gives it only for an error
 //! whose text carries that call's error word for word. A failure on another thread (a pool thread
 //! of a feature that works on its bodies side by side) leaves its code there: the work's failure
@@ -17,12 +17,12 @@ thread_local! {
     static TRANSLATED: RefCell<Option<(crate::KernelError, ErrorCode)>> = const { RefCell::new(None) };
 }
 
-pub use solidcraft_kernel_api::ErrorCode;
+pub use tanit_kernel_api::ErrorCode;
 
 /// The code of a failed call of the solidcore wrapper, as data to keep and send: its call, kind,
 /// routine and class copied over.
 #[must_use]
-pub fn error_code(c: solidcraft_smlib::failure::FailureCode) -> ErrorCode {
+pub fn error_code(c: tanit_smlib::failure::FailureCode) -> ErrorCode {
     ErrorCode { call: c.call.to_owned(), kind: c.kind, operation: c.operation.to_owned(), class: c.class.name().to_owned() }
 }
 
@@ -36,7 +36,7 @@ pub fn corner_edges_not_computed(code: &ErrorCode) -> bool {
 /// Forgets the last failed call on this thread: before the work whose failure [`code_in`] is
 /// asked about.
 pub fn clear() {
-    solidcraft_smlib::failure::clear();
+    tanit_smlib::failure::clear();
     let _ = TRANSLATED.try_with(|entry| entry.replace(None));
 }
 
@@ -44,14 +44,14 @@ pub fn clear() {
 /// failed in the kernel, the call it failed with.
 #[must_use]
 pub fn last() -> Option<ErrorCode> {
-    solidcraft_smlib::failure::last().map(|(code, _)| error_code(code))
+    tanit_smlib::failure::last().map(|(code, _)| error_code(code))
 }
 
 /// The code of the last kernel call that failed on this thread, when `error` (an error's text,
 /// as the application words it) carries that call's error: the failure `error` was made from.
 #[must_use]
 pub fn code_in(error: &str) -> Option<ErrorCode> {
-    solidcraft_smlib::failure::code_in(error).map(error_code)
+    tanit_smlib::failure::code_in(error).map(error_code)
 }
 
 /// The code associated with this error, including an adapter's translated refusal.
@@ -97,7 +97,7 @@ pub fn and_said(error: crate::KernelError, words: &str) -> crate::KernelError {
 }
 
 /// Preserve the code when an adapter replaces the original kernel message.
-pub(crate) fn translated(source: solidcraft_smlib::Error, map: impl FnOnce(solidcraft_smlib::Error) -> crate::KernelError) -> crate::KernelError {
+pub(crate) fn translated(source: tanit_smlib::Error, map: impl FnOnce(tanit_smlib::Error) -> crate::KernelError) -> crate::KernelError {
     let code = code_in(&source.to_string());
     remember(map(source), code)
 }

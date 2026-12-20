@@ -25,7 +25,7 @@ impl ToolkitCheck {
 }
 
 fn is_toolkit(name: &str) -> bool {
-    matches!(name, "ui_kit" | "solidcraft_ui_kit" | "Painter")
+    matches!(name, "ui_kit" | "tanit_ui_kit" | "Painter")
         || crate::layers::UI_CRATES.iter().any(|pattern| match pattern.strip_suffix('*') {
             Some(prefix) => name.starts_with(prefix),
             None => name == *pattern || name.replace('_', "-") == *pattern,
@@ -231,7 +231,7 @@ mod tests {
         for source in [
             "use egui as e;",
             "use eframe::*;",
-            "use solidcraft_ui_kit;",
+            "use tanit_ui_kit;",
             "use wgpu::*;",
             "use winit::*;",
             "use {egui_wgpu as backend, std::fmt};",

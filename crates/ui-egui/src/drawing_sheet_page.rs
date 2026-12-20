@@ -36,17 +36,17 @@ use std::time::Duration;
 use cad_values::{Loop2, Region2, Seg2, Vec2};
 use egui::{Color32, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::drawing_scene::{self, SheetObject, SheetPicture, Status};
-use solidcraft_engine::geom::paper::text::TextRun;
-use solidcraft_engine::geom::paper::{Clip, Dashes, Group, Item, ObjectKind, Prepared, Scene};
-use solidcraft_engine::geom::pixel_grid::{GridWindow, PixelGrid};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::geom::{Aabb2, Region2Geom, Seg2Geom};
-use solidcraft_viewport::Camera;
+use tanit_engine::drawing_scene::{self, SheetObject, SheetPicture, Status};
+use tanit_engine::geom::paper::text::TextRun;
+use tanit_engine::geom::paper::{Clip, Dashes, Group, Item, ObjectKind, Prepared, Scene};
+use tanit_engine::geom::pixel_grid::{GridWindow, PixelGrid};
+use tanit_engine::geom::prelude::*;
+use tanit_engine::geom::{Aabb2, Region2Geom, Seg2Geom};
+use tanit_viewport::Camera;
 
 use crate::SolveApp;
 use crate::ui_kit;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// The least and most the page zooms, as a share of true size.
 pub const ZOOM: std::ops::RangeInclusive<f64> = 0.05..=32.0;
@@ -164,7 +164,7 @@ pub fn stage_and_paper(paper: Color32, backdrop: Color32) -> (Color32, Color32) 
 pub fn sheet_colours(app: &SolveApp) -> (Color32, Color32, Color32) {
     let t = Tokens::get();
     let colour = SheetColour::parse(&app.preferences.drawing_sheet_colour).unwrap_or(SheetColour::White);
-    let (paper, ink) = colour.paper(&t, solidcraft_theme::is_dark());
+    let (paper, ink) = colour.paper(&t, tanit_theme::is_dark());
     let (stage, paper) = stage_and_paper(paper, t.viewport_top);
     (stage, paper, ink)
 }
@@ -202,7 +202,7 @@ pub struct Page {
     view_tools: view_tools::State,
     /// The object under the pointer on the last frame, as the selection names it: what a
     /// right-click's menu is about.
-    hover: Option<solidcraft_engine::Sel>,
+    hover: Option<tanit_engine::Sel>,
     /// The sheet the last frame drew and where its paper was on screen: a right-click's menu finds
     /// the model line under the pointer with it ([`line_under`]).
     drawn_at: Option<(u64, OnScreen)>,
@@ -234,12 +234,12 @@ impl Default for Page {
 pub(crate) fn activate_view(app: &mut SolveApp, id: u64) {
     let open: Vec<_> = crate::view_windows::layout_views(app)
         .into_iter()
-        .filter(|(_, view)| view.kind == solidcraft_views::ViewKind::Sheet)
+        .filter(|(_, view)| view.kind == tanit_views::ViewKind::Sheet)
         .map(|(_, view)| view.id)
         .collect();
     let mut sheets: Vec<_> = crate::view_windows::layout_views(app)
         .into_iter()
-        .filter(|(_, view)| view.kind == solidcraft_views::ViewKind::Sheet)
+        .filter(|(_, view)| view.kind == tanit_views::ViewKind::Sheet)
         .filter_map(|(_, view)| crate::sheet_views::resolve_for_session(&app.session, view.subject.as_deref()))
         .collect();
     if app.drawing_workspace.page_view == 0
@@ -262,7 +262,7 @@ pub(crate) fn activate_view(app: &mut SolveApp, id: u64) {
 pub(crate) fn retire_closed(app: &mut SolveApp) {
     let current = app.drawing_workspace.page_view;
     let survives = current == 0
-        || crate::view_windows::layout_views(app).into_iter().any(|(_, view)| view.id == current && view.kind == solidcraft_views::ViewKind::Sheet);
+        || crate::view_windows::layout_views(app).into_iter().any(|(_, view)| view.id == current && view.kind == tanit_views::ViewKind::Sheet);
     activate_view(app, if survives { current } else { 0 });
 }
 
@@ -270,7 +270,7 @@ pub(crate) fn retire_closed(app: &mut SolveApp) {
 pub(crate) fn show_view(app: &mut SolveApp, ui: &mut egui::Ui, id: u64) -> bool {
     let descriptor = crate::view_windows::layout_views(app)
         .into_iter()
-        .find(|(_, view)| view.id == id && view.kind == solidcraft_views::ViewKind::Sheet)
+        .find(|(_, view)| view.id == id && view.kind == tanit_views::ViewKind::Sheet)
         .map(|(_, view)| view.clone());
     let Some(descriptor) = descriptor else {
         message(ui, ui.max_rect(), tr!(app, "sheet_views.missing"), Tokens::get().error);
@@ -325,12 +325,12 @@ pub(crate) fn show_view(app: &mut SolveApp, ui: &mut egui::Ui, id: u64) -> bool 
 }
 
 pub(crate) fn view_badge(app: &SolveApp, id: u64, ctx: &egui::Context) -> Option<(String, String)> {
-    let view = app.docs.views.get(id).filter(|view| view.kind == solidcraft_views::ViewKind::Sheet)?;
+    let view = app.docs.views.get(id).filter(|view| view.kind == tanit_views::ViewKind::Sheet)?;
     let (drawing, sheet) = crate::sheet_views::resolve(app, view.subject.as_deref()).ok()?;
     let sheet = app.session.doc.drawing(drawing)?.sheets.iter().find(|record| record.id == sheet)?;
     let paper = match sheet.sheet.size {
-        solidcraft_engine::geom::drawing_sheet::SheetSize::Standard(size) => format!("{size:?}"),
-        solidcraft_engine::geom::drawing_sheet::SheetSize::Custom { sides_mm } => format!("{} × {}", sides_mm[0], sides_mm[1]),
+        tanit_engine::geom::drawing_sheet::SheetSize::Standard(size) => format!("{size:?}"),
+        tanit_engine::geom::drawing_sheet::SheetSize::Custom { sides_mm } => format!("{} × {}", sides_mm[0], sides_mm[1]),
     };
     let page = if app.drawing_workspace.page_view == id { Some(&app.drawing_workspace.page) } else { app.drawing_workspace.pages.get(&id) };
     let state = match page {
@@ -373,14 +373,14 @@ pub(crate) fn select_sheet(app: &mut SolveApp, sheet: u64) {
 }
 
 /// The object of the open drawing under the pointer on the last frame, as the selection names it.
-pub(crate) fn hovered(app: &SolveApp) -> Option<solidcraft_engine::Sel> {
+pub(crate) fn hovered(app: &SolveApp) -> Option<tanit_engine::Sel> {
     app.drawing_workspace.page.hover.clone()
 }
 
 /// The model line under screen point `at` on the sheet the last frame drew, within the band the
 /// page's hover uses: the view it is in and the body that drew it. `None` over paper with no line,
 /// off the paper, or before the sheet has been drawn.
-pub(crate) fn line_under(app: &mut SolveApp, at: Pos2) -> Option<(u64, solidcraft_engine::drawing_view::Shown)> {
+pub(crate) fn line_under(app: &mut SolveApp, at: Pos2) -> Option<(u64, tanit_engine::drawing_view::Shown)> {
     let (sheet, on_screen) = app.drawing_workspace.page.drawn_at?;
     let point = on_screen.paper(at);
     let band = HOVER_BAND / on_screen.scale;
@@ -402,7 +402,7 @@ pub(crate) fn selected_drawing_view(app: &SolveApp) -> Option<u64> {
     let sheet = active_sheet(app)?;
     let drawing = app.session.drawing(drawing_scene::CMD).ok()?;
     match app.session.selection.as_slice() {
-        [solidcraft_engine::Sel::Drawing { drawing: owner, object }]
+        [tanit_engine::Sel::Drawing { drawing: owner, object }]
             if *owner == drawing.id && drawing.view(*object).is_some_and(|view| view.sheet == sheet) =>
         {
             Some(*object)
@@ -579,7 +579,7 @@ fn distance_for(scale: f64, height: f32) -> f64 {
 
 /// Selects this sheet for the worker, then reads the scene after its tick. The final synchronous
 /// step can finish with no work left, so painting the earlier scene would miss its new marks.
-fn scene_for_frame(app: &mut SolveApp, sheet: u64) -> solidcraft_engine::Result<(drawing_scene::SheetView, bool)> {
+fn scene_for_frame(app: &mut SolveApp, sheet: u64) -> tanit_engine::Result<(drawing_scene::SheetView, bool)> {
     drawing_scene::extract(&mut app.session, sheet)?;
     let working = crate::drawing_jobs::tick(app);
     let view = drawing_scene::extract(&mut app.session, sheet)?;
@@ -779,7 +779,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
     }
     let hit = hover.filter(|_| !placing).and_then(|p| drawing_scene::hit(&view.objects, p, HOVER_BAND / at.scale)).or(annotation);
     app.drawing_workspace.page.hover =
-        hit.filter(|hit| drawing.has_object(hit.object)).map(|hit| solidcraft_engine::Sel::Drawing { drawing: drawing.id, object: hit.object });
+        hit.filter(|hit| drawing.has_object(hit.object)).map(|hit| tanit_engine::Sel::Drawing { drawing: drawing.id, object: hit.object });
     app.drawing_workspace.page.drawn_at = Some((sheet, at));
     // A right-click, as in the model and a sketch: it finishes the tool in hand, or else opens the
     // menu on what is under the pointer.
@@ -856,7 +856,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) -> bool {
         page.fitted_on = None;
         ui.ctx().request_repaint();
     }
-    let encode = solidcraft_engine::doc::ids::encode;
+    let encode = tanit_engine::doc::ids::encode;
     let paper_mm = at.visible(canvas);
     app.drawing_workspace.page.shown = Some(json!({
         "drawing": encode(drawing.id),
@@ -968,7 +968,7 @@ fn view_states(painter: &egui::Painter, at: &OnScreen, views: &[drawing_scene::V
             Status::Failed(_) => t.error,
         };
         out.push(json!({
-            "view": solidcraft_engine::doc::ids::encode(state.view),
+            "view": tanit_engine::doc::ids::encode(state.view),
             "status": state.status.name(),
             "out_of_date": out_of_date,
             "words": words,
@@ -1008,7 +1008,7 @@ fn say(painter: &egui::Painter, r: Rect, text: String, colour: Color32, view: u6
     let chip = Rect::from_min_size(at, galley.size()).expand2(vec2(t.space_4, t.space_2));
     painter.rect_filled(chip, chip.height() / 2.0, t.panel);
     painter.galley(at, galley, colour);
-    crate::scenario::publish_rect(&format!("sheet:view:{}:state", solidcraft_engine::doc::ids::encode(view)), chip);
+    crate::scenario::publish_rect(&format!("sheet:view:{}:state", tanit_engine::doc::ids::encode(view)), chip);
 }
 
 /// The views placed on the sheet whose first lines are still being worked out: each says
@@ -1016,12 +1016,7 @@ fn say(painter: &egui::Painter, r: Rect, text: String, colour: Color32, view: u6
 /// is never silence. Their ids, for `ui.inspect`. Where it says so is the view's centre, which the
 /// drawing has without measuring anything: the window never works a view's extents out for it. A
 /// view drawn before keeps its last lines and says Needs update instead ([`view_states`]).
-fn waiting_views(
-    painter: &egui::Painter,
-    at: &OnScreen,
-    drawing: &solidcraft_engine::doc::drawing::Drawing,
-    view: &drawing_scene::SheetView,
-) -> Vec<u64> {
+fn waiting_views(painter: &egui::Painter, at: &OnScreen, drawing: &tanit_engine::doc::drawing::Drawing, view: &drawing_scene::SheetView) -> Vec<u64> {
     let t = Tokens::get();
     let waiting: Vec<u64> =
         view.stale.iter().copied().filter(|id| !view.objects.iter().any(|o| o.kind == ObjectKind::View && o.object == *id)).collect();
@@ -1435,12 +1430,12 @@ const SMOOTH_TURN_COS: f64 = 0.866;
 const SAME_POINT_PX: f64 = 1e-3;
 
 /// A line through `points` with round caps and round joins, as every writer strokes it
-/// ([`solidcraft_geom::paper`]): egui strokes with butt caps and unlimited miters, so the line is
+/// ([`tanit_geom::paper`]): egui strokes with butt caps and unlimited miters, so the line is
 /// drawn in the runs the kernel cuts it into at each sharper turn, with a disc one width across at
 /// the ends of every run. A line that closes without a sharp turn is one loop with no ends.
 fn round_line(shapes: &mut Vec<egui::Shape>, points: &[Pos2], closed: bool, stroke: Stroke) {
     let points: Vec<[f64; 2]> = points.iter().map(|p| [f64::from(p.x), f64::from(p.y)]).collect();
-    let runs = solidcraft_feature_drawing::ops::stroke_runs::runs(&points, closed, SAME_POINT_PX, SMOOTH_TURN_COS);
+    let runs = tanit_feature_drawing::ops::stroke_runs::runs(&points, closed, SAME_POINT_PX, SMOOTH_TURN_COS);
     let r = stroke.width / 2.0;
     let on_screen = |p: &[f64; 2]| pos2(p[0] as f32, p[1] as f32);
     for run in &runs {
@@ -1534,7 +1529,7 @@ impl PictureTextures {
                 } else {
                     "frame"
                 };
-                let view = solidcraft_engine::doc::ids::encode(u.view);
+                let view = tanit_engine::doc::ids::encode(u.view);
                 (*source, json!({"source": source, "view": view, "shown": shown, "tiles": u.tiles.len(), "stale": u.stale, "why": u.why}))
             })
             .collect();

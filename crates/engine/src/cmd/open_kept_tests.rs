@@ -5,13 +5,13 @@ use serde_json::{Value, json};
 use super::super::Session;
 
 fn volumes(s: &Session) -> Vec<(String, f64)> {
-    s.model.state().bodies.iter().map(|b| (b.name.clone(), solidcraft_kernel::measure(&b.body).unwrap().volume)).collect()
+    s.model.state().bodies.iter().map(|b| (b.name.clone(), tanit_kernel::measure(&b.body).unwrap().volume)).collect()
 }
 
 /// The bytes of `doc` saved with `saved` as its model cache, stamped as another day's build's.
-fn with_stale_model(dir: &std::path::Path, name: &str, doc: &solidcraft_doc::Document, saved: &solidcraft_doc::SavedModel) -> std::path::PathBuf {
+fn with_stale_model(dir: &std::path::Path, name: &str, doc: &tanit_doc::Document, saved: &tanit_doc::SavedModel) -> std::path::PathBuf {
     use std::io::{Read as _, Write as _};
-    let bytes = solidcraft_io::write_design_container_with_cache(doc, solidcraft_io::DesignCompression::Fast, None, Some(saved)).unwrap();
+    let bytes = tanit_io::write_design_container_with_cache(doc, tanit_io::DesignCompression::Fast, None, Some(saved)).unwrap();
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     let mut out = std::io::Cursor::new(Vec::new());
     let mut zip = zip::ZipWriter::new(&mut out);
@@ -133,7 +133,7 @@ fn a_rebuild_on_another_kernel_starts_the_rebuild_beside_the_window_again() {
 #[test]
 fn a_tube_weld_another_build_saved_is_built_here_and_told_where_it_stops() {
     let with_beads = |s: &Session| {
-        let beads = s.weld_beads().iter().map(|b| (b.name.clone(), solidcraft_kernel::measure(&b.body).unwrap().volume)).collect::<Vec<_>>();
+        let beads = s.weld_beads().iter().map(|b| (b.name.clone(), tanit_kernel::measure(&b.body).unwrap().volume)).collect::<Vec<_>>();
         [volumes(s), beads].concat()
     };
     let dir = tempfile::tempdir().unwrap();

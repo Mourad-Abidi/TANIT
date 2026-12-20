@@ -1,6 +1,6 @@
 //! Exact rational Duffy composition through the shared kernel construction.
 use crate::{KernelError, Result};
-use solidcraft_geom::bspline::{HPoint, NurbsSurface};
+use tanit_geom::bspline::{HPoint, NurbsSurface};
 
 pub(super) fn triangle(source: &NurbsSurface, corners: [usize; 3]) -> Result<NurbsSurface> {
     let controls = source.homogeneous().iter().map(|p| [p.x, p.y, p.z, p.w]).collect::<Vec<_>>();

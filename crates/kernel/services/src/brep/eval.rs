@@ -16,8 +16,8 @@ use crate::plan_glue::{EvalCurve, EvalSurface, MAX_EVAL_KNOTS, MAX_EVAL_POINTS};
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use solidcore_record::brep::MAX_SPLINE_DEGREE;
-use solidcraft_math::prelude::*;
 use std::f64::consts::{FRAC_PI_2, TAU};
+use tanit_math::prelude::*;
 
 /// Why a record's point could not be had: the record is malformed or out of bounds (`Invalid`),
 /// the evaluation failed or the geometry is not supported (`Failed`), or it would exceed its caps
@@ -596,9 +596,9 @@ fn solve3(rows: [Vec3; 3], rhs: [f64; 3]) -> Option<Vec3> {
     x.is_finite().then_some(x)
 }
 
-const _: () = assert!(solidcraft_kernel_api::eval::MAX_PARTIAL_ORDER == crate::plan_glue::partials::MAX_PARTIAL_ORDER);
+const _: () = assert!(tanit_kernel_api::eval::MAX_PARTIAL_ORDER == crate::plan_glue::partials::MAX_PARTIAL_ORDER);
 
-impl solidcraft_kernel_api::eval::CurveEval for CurveEval {
+impl tanit_kernel_api::eval::CurveEval for CurveEval {
     fn point(&self, t: f64) -> Option<Vec3> {
         CurveEval::point(self, t)
     }
@@ -607,25 +607,25 @@ impl solidcraft_kernel_api::eval::CurveEval for CurveEval {
     }
 }
 
-impl solidcraft_kernel_api::eval::SurfaceEval for SurfaceEval {
+impl tanit_kernel_api::eval::SurfaceEval for SurfaceEval {
     fn point(&self, uv: [f64; 2]) -> Option<Vec3> {
         SurfaceEval::point(self, uv)
     }
     fn derivs(&self, u: f64, v: f64) -> Option<(Vec3, Vec3, Vec3)> {
         SurfaceEval::derivs(self, u, v)
     }
-    fn partials(&self, u: f64, v: f64) -> Option<solidcraft_kernel_api::eval::Partials> {
+    fn partials(&self, u: f64, v: f64) -> Option<tanit_kernel_api::eval::Partials> {
         SurfaceEval::partials(self, u, v)
     }
-    fn domain(&self) -> solidcraft_kernel_api::eval::ParamDomain {
+    fn domain(&self) -> tanit_kernel_api::eval::ParamDomain {
         let Domain { range, period } = SurfaceEval::domain(self);
-        solidcraft_kernel_api::eval::ParamDomain { range, period }
+        tanit_kernel_api::eval::ParamDomain { range, period }
     }
     fn project(&self, p: Vec3, near: Option<[f64; 2]>, accept: f64) -> Option<[f64; 2]> {
         SurfaceEval::project(self, p, near, accept)
     }
-    fn form(&self) -> solidcraft_kernel_api::eval::SurfaceForm<'_> {
-        use solidcraft_kernel_api::eval::{FormFrame, SurfaceForm};
+    fn form(&self) -> tanit_kernel_api::eval::SurfaceForm<'_> {
+        use tanit_kernel_api::eval::{FormFrame, SurfaceForm};
         let frame = |a: &Axes| FormFrame { origin: a.o, x: a.x, y: a.y, z: a.z };
         match self {
             SurfaceEval::Eval(EvalSurface::Plane { origin, du, dv }, _) => SurfaceForm::Plane { origin: *origin, du: *du, dv: *dv },

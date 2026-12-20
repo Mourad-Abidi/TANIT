@@ -7,7 +7,7 @@
 //! navigation takes them with 3DxWare's object-mode mapping, as the Linux app does without a
 //! profile.
 
-use solidcraft_ui_egui::space_mouse::{Axes, Calibration, FULL_SCALE, calibrated};
+use tanit_ui_egui::space_mouse::{Axes, Calibration, FULL_SCALE, calibrated};
 
 /// Logitech's vendor id, which older 3Dconnexion devices carry, and those devices' product ids
 /// (usb.ids). Logitech's own gamepads and wheels carry the same vendor id.
@@ -107,12 +107,12 @@ mod browser {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
-    use solidcraft_ui_egui::SolveApp;
-    use solidcraft_ui_egui::space_mouse::{Axes, DriverMapping, calibration, navigate_frame};
+    use tanit_ui_egui::SolveApp;
+    use tanit_ui_egui::space_mouse::{Axes, DriverMapping, calibration, navigate_frame};
     use wasm_bindgen::JsCast as _;
     use wasm_bindgen::closure::Closure;
 
-    use solidcraft_ui_egui::space_mouse::WheelGuard;
+    use tanit_ui_egui::space_mouse::WheelGuard;
 
     use super::{Cached, axes, choose, device_key, moving_as_cached, source, wakes};
 
@@ -243,8 +243,7 @@ mod tests {
 
     #[test]
     fn the_idle_page_wakes_for_motion_as_calibrated_not_as_read() {
-        let axis =
-            |source, rest, full| solidcraft_ui_egui::space_mouse::AxisCalibration { source, reversed: false, rest, dead_zone: 0, full: [full; 2] };
+        let axis = |source, rest, full| tanit_ui_egui::space_mouse::AxisCalibration { source, reversed: false, rest, dead_zone: 0, full: [full; 2] };
         // A short-range device: 15 of its 50 is under the raw dead zone, but 105 of 350 calibrated.
         let short = Calibration { dead_zone_share: 0.0, kind: Default::default(), axes: std::array::from_fn(|r| axis(r, 0, 50)) };
         let push = Axes { translation: [15, 0, 0], rotation: [0; 3] };

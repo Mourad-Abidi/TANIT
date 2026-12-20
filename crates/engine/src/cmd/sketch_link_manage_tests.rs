@@ -6,9 +6,9 @@ use super::Vec2;
 use crate::Session;
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{CurveKind, LinkGeom, Sketch};
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_sketch::{CurveKind, LinkGeom, Sketch};
 
 #[test]
 fn projection_member_distance_stays_on_the_segment_and_handles_collapsed_edges() {
@@ -137,7 +137,7 @@ fn construction_takes_projections_out_of_profiles_and_survives_moves_and_reopen(
         assert_eq!(st.sketch(sketch).unwrap().profiles.len(), 0);
     };
     check(&s);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     check(&reopened);
     // Back to normal lines: profiles again, still linked.
@@ -166,7 +166,7 @@ fn deleted_members_stay_deleted_and_shared_points_stay() {
     run(&mut s, "sketch.update_references", json!({}));
     assert_eq!(after(&s).0, 3);
     assert!((hole_centre(&s, sketch, &face) - Vec2::new(120.0, 23.0)).len() < 1e-6);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     assert_eq!(after(&reopened).0, 3);
     // Undo brings the member back.
@@ -246,7 +246,7 @@ fn freeze_holds_the_geometry_and_resume_follows_again() {
     assert!((hole_centre(&s, sketch, &face) - Vec2::new(120.0, 20.0)).len() < 1e-6, "frozen");
     let refs = run(&mut s, "sketch.references", json!({"sketch":sketch}));
     assert_eq!(refs["references"][0]["status"], "frozen");
-    let saved = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let saved = tanit_doc::format::read(&s.doc.to_json()).unwrap();
     assert!(saved.sketch(sketch).unwrap().link(&face).unwrap().frozen);
     run(&mut s, "sketch.resume_link", json!({"sketch":sketch,"link":face}));
     assert!((hole_centre(&s, sketch, &face) - Vec2::new(120.0, 29.0)).len() < 1e-6, "follows again");
@@ -597,7 +597,7 @@ fn a_turned_source_keeps_its_face_projection_and_ids() {
     assert_eq!(ids(&s, true), before);
     // Turned again, saved and reopened: still the same curves.
     run(&mut s, "occurrence.move", json!({"occurrence":a2,"space":"world","axis":[0,0,1],"angle":"95 deg","origin":[100,0,0]}));
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     assert!(!reopened.model.state().sketch(sketch).unwrap().sketch.link(&face).unwrap().lost);
     assert_eq!(ids(&reopened, false), before);
@@ -615,7 +615,7 @@ fn a_placement_turned_by_a_rounded_rotation_keeps_its_projection() {
     let reopen = |s: &Session, a2: u64| {
         let mut doc = (*s.doc).clone();
         doc.occurrences.iter_mut().find(|o| o.id == a2).unwrap().transform = rounded;
-        let mut s = Session { doc: solidcraft_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
+        let mut s = Session { doc: tanit_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
         s.refresh();
         s
     };
@@ -726,7 +726,7 @@ fn a_deleted_edge_stays_that_edge_when_the_source_is_resized() {
     };
     check(&s, false);
     check(&s, true);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     check(&reopened, false);
     // Back to 40 mm and wider again: still the same edge left out.
@@ -770,7 +770,7 @@ fn plate_saved_with_a_halved_hole() -> (Session, u64, String) {
         .collect();
     assert_eq!(halved.iter().filter(|g| matches!(g, LinkGeom::Arc { .. })).count(), 2, "premise: the fresh hole was one circle");
     assert!(sk.update_link(&face, &halved).unwrap(), "premise: the stored rim is rebuilt as two halves");
-    let mut s = Session { doc: solidcraft_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut s = Session { doc: tanit_doc::format::read(&doc.to_json()).unwrap().into(), ..Default::default() };
     s.refresh();
     run(&mut s, "sketch.edit", json!({"sketch":sketch}));
     (s, sketch, face)
@@ -796,7 +796,7 @@ fn the_whole_hole_stays_deleted_through_a_resize(mut s: Session, sketch: u64, fa
         assert!(on_x(&link_lines(s, sketch, face, false), 500.0).is_some(), "the right edge moved with the width");
     };
     check(&s);
-    let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut reopened = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     reopened.refresh();
     check(&reopened);
 }
@@ -958,7 +958,7 @@ fn a_deleted_exact_spline_member_is_matched_to_its_source_edge() {
 /// probed; a piece that is not on the curve is not matched.
 #[test]
 fn exact_spline_and_conic_pieces_lie_on_their_curves() {
-    use solidcraft_sketch::LinkGeom;
+    use tanit_sketch::LinkGeom;
     let mut s = Session::default();
     let sketch = run(&mut s, "sketch.create", json!({"plane":"XY"}))["sketch"].as_u64().unwrap();
     run(&mut s, "sketch.spline.control_point", json!({"points":[[0,0],[0,12],[20,12],[20,0]],"connect":false}));
@@ -1026,7 +1026,7 @@ fn partial_projection_delete_defaults_to_break_and_explicit_preservation_survive
             run(&mut s, "occurrence.move", json!({"occurrence":a2,"translate":[0,3,0]}));
             run(&mut s, "sketch.update_references", json!({}));
             assert_link(&s, true);
-            let mut reopened = Session { doc: solidcraft_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+            let mut reopened = Session { doc: tanit_doc::format::read(&s.doc.to_json()).unwrap().into(), ..Default::default() };
             reopened.refresh();
             assert_link(&reopened, true);
         }
@@ -1191,18 +1191,18 @@ fn successive_deletes_from_one_link_keep_its_edge_names_one_for_one() {
 fn named_link_and_live_edges(
     stored_radius: f64,
     live_radius: f64,
-) -> (Sketch, String, usize, std::collections::BTreeMap<String, std::result::Result<Vec<solidcraft_doc::project::EdgePieces>, String>>) {
+) -> (Sketch, String, usize, std::collections::BTreeMap<String, std::result::Result<Vec<tanit_doc::project::EdgePieces>, String>>) {
     let line = |x: f64| LinkGeom::Line(Vec2::new(x, 0.0), Vec2::new(x, 10.0));
     let centre = Vec2::new(15.0, 5.0);
     let names = ["F1:left|F1:top", "F1:right|F1:top", "F1:hole|F1:top"].map(String::from).to_vec();
     let geom = vec![line(0.0), line(30.0), LinkGeom::Circle(centre, stored_radius)];
     let mut sk = Sketch::new();
-    let source = solidcraft_sketch::LinkSource::Face { body: "Plate".into(), at: crate::Vec3::ZERO };
-    let link = sk.add_link(solidcraft_sketch::LinkKind::Project, source, &geom).unwrap();
+    let source = tanit_sketch::LinkSource::Face { body: "Plate".into(), at: crate::Vec3::ZERO };
+    let link = sk.add_link(tanit_sketch::LinkKind::Project, source, &geom).unwrap();
     sk.set_link_curve_edges(&link, &geom, &names);
     assert_eq!(sk.link(&link).unwrap().curve_edges, names, "premise: the link knows its edges' names");
     let round = sk.curves.iter().position(|c| matches!(c.kind, CurveKind::Circle { .. })).unwrap();
-    let edge = |name: &str, g: LinkGeom| solidcraft_doc::project::EdgePieces { name: name.to_string(), exact: true, geom: vec![g] };
+    let edge = |name: &str, g: LinkGeom| tanit_doc::project::EdgePieces { name: name.to_string(), exact: true, geom: vec![g] };
     let live = vec![edge(&names[0], line(0.0)), edge(&names[1], line(30.0)), edge(&names[2], LinkGeom::Circle(centre, live_radius))];
     let mut pieces = std::collections::BTreeMap::new();
     pieces.insert(link.clone(), Ok(live));
@@ -1213,7 +1213,7 @@ fn named_link_and_live_edges(
 /// no live edge, by the name its link saved for it, it is the hole's edge.
 #[test]
 fn omit_removed_tells_an_out_of_date_curve_by_its_edge_name_and_refuses_what_it_cannot_name() {
-    let omit = solidcraft_doc::project::omit_name;
+    let omit = tanit_doc::project::omit_name;
     let run_omit = |sk: &mut Sketch, pieces: &_, round: usize| super::omit_removed(sk, pieces, &[round], &[], "sketch.delete").unwrap();
 
     // The hole was resized: held by the name of its source edge, whose family is kept out.
@@ -1273,7 +1273,7 @@ fn omit_removed_tells_an_out_of_date_curve_by_its_edge_name_and_refuses_what_it_
 
     // The edge's name is the older nested spelling of the live one: the same edge, not a gone one.
     let (old, now) = ("F5:blend:F2:side:l1|F2:top", "F5:blend(F2:side:l1|F2:top)");
-    assert_ne!(solidcraft_doc::persistent_name::written_now(old), old, "premise: the old form is read as the new one");
+    assert_ne!(tanit_doc::persistent_name::written_now(old), old, "premise: the old form is read as the new one");
     let (mut sk, link, round, mut pieces) = named_link_and_live_edges(5.0, 6.0);
     sk.links.iter_mut().for_each(|l| l.curve_edges[2] = old.to_string());
     if let Some(Ok(edges)) = pieces.get_mut(&link) {
@@ -1301,7 +1301,7 @@ fn omit_removed_tells_an_out_of_date_curve_by_its_edge_name_and_refuses_what_it_
     let (mut sk, link, round, mut pieces) = named_link_and_live_edges(5.0, 6.0);
     if let Some(Ok(edges)) = pieces.get_mut(&link) {
         edges.retain(|e| e.name != "F1:hole|F1:top");
-        edges.push(solidcraft_doc::project::EdgePieces {
+        edges.push(tanit_doc::project::EdgePieces {
             name: "F1:extra|F1:top".to_string(),
             exact: true,
             geom: vec![LinkGeom::Line(Vec2::new(50.0, 0.0), Vec2::new(50.0, 10.0))],
@@ -1315,7 +1315,7 @@ fn omit_removed_tells_an_out_of_date_curve_by_its_edge_name_and_refuses_what_it_
     // curve is deleted by place, as it always was, whatever the names say (here they are shifted).
     let (mut sk, link, _, pieces) = named_link_and_live_edges(5.0, 5.0);
     sk.links.iter_mut().for_each(|l| {
-        l.kind = solidcraft_sketch::LinkKind::Include;
+        l.kind = tanit_sketch::LinkKind::Include;
         l.curve_edges.rotate_left(2);
     });
     let left = sk.curves.iter().position(|c| matches!(c.kind, CurveKind::Line { .. })).unwrap();
@@ -1337,7 +1337,7 @@ fn a_stale_line_along_another_edges_piece_is_told_by_its_own_edge_name() {
     let left = sk.curves.iter().position(|c| matches!(c.kind, CurveKind::Line { .. })).unwrap();
     let (kept, broken) = super::omit_removed(&mut sk, &pieces, &[left], &[], "sketch.delete").unwrap();
     assert!(broken.is_empty() && kept.contains(&link), "{broken:?}");
-    assert_eq!(sk.link(&link).unwrap().omit_edges, vec![solidcraft_doc::project::omit_name("F1:left|F1:top")]);
+    assert_eq!(sk.link(&link).unwrap().omit_edges, vec![tanit_doc::project::omit_name("F1:left|F1:top")]);
 }
 
 /// A deleted line found on a live edge whose family is not the one recorded for it, when that
@@ -1354,7 +1354,7 @@ fn a_recorded_edge_that_the_face_no_longer_has_does_not_overrule_the_place() {
     let left = sk.curves.iter().position(|c| matches!(c.kind, CurveKind::Line { .. })).unwrap();
     let (kept, broken) = super::omit_removed(&mut sk, &pieces, &[left], &[], "sketch.delete").unwrap();
     assert!(broken.is_empty() && kept.contains(&link), "{broken:?}");
-    assert_eq!(sk.link(&link).unwrap().omit_edges, vec![solidcraft_doc::project::omit_name("F1:right|F1:top")]);
+    assert_eq!(sk.link(&link).unwrap().omit_edges, vec![tanit_doc::project::omit_name("F1:right|F1:top")]);
 }
 
 /// A 40 x 40 x 10 plate with a hole of radius `r` (a parameter, 5 mm) through (20, 20), and a
@@ -1543,7 +1543,7 @@ fn numbered_projection_reopens_after_a_rigid_move() {
     assert_eq!(link.face_name.as_deref(), Some(whole.as_str()));
     link.face_name = Some(numbered.clone());
     link.lost = true;
-    let doc = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let doc = tanit_doc::format::read(&s.doc.to_json()).unwrap();
     let reopened = Session::new(doc);
     let state = reopened.model.state();
     let actual = &state.sketch(sketch).expect("numbered moved face must reopen").sketch;

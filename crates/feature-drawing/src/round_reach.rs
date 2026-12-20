@@ -3,7 +3,7 @@
 //! of an arc seen end-on or a cylinder's silhouette seen from the side.
 
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use crate::{Refused, Result};
 

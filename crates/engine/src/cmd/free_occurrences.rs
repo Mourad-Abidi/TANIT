@@ -1,7 +1,7 @@
 //! Free occurrences (`inspect.free_occurrences`, #24111): the top-level occurrences that are not
 //! grounded and that the joints leave free (`dof > 0`, or no joint at all), each with its nearest
 //! neighbour and whether it is a library fastener that no joint seats. The degrees of freedom
-//! are the joint solve's ([`solidcraft_doc::joints::solve`], as `joint.list` reports them), the
+//! are the joint solve's ([`tanit_doc::joints::solve`], as `joint.list` reports them), the
 //! neighbours are `inspect.clearance`'s nearest bodies (boxes first, then the exact distance), so
 //! nothing here measures geometry itself. An occurrence another one places (a mirror image that
 //! follows its source, a component-pattern copy) moves only with it: it is listed apart, under
@@ -10,7 +10,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde_json::{Value, json};
-use solidcraft_doc::Document;
+use tanit_doc::Document;
 
 use super::CommandSpec;
 use crate::params::{MAX_STRING_LIST, bad};
@@ -85,7 +85,7 @@ fn free_occurrences(s: &mut Session, p: &Value) -> Result<Value> {
 
     // The joint solve, as joint.list reports it: remaining degrees of freedom per occurrence.
     let model_state = s.model.state();
-    let solution = solidcraft_doc::joints::solve(&s.doc, &model_state);
+    let solution = tanit_doc::joints::solve(&s.doc, &model_state);
 
     // The occurrence each driven one follows, and how (a mirror image, a pattern copy): neither
     // moves on its own. Only an active occurrence places one or is placed: a copy of a suppressed
@@ -93,7 +93,7 @@ fn free_occurrences(s: &mut Session, p: &Value) -> Result<Value> {
     let follows = s.doc.followed_occurrences();
 
     // (id, name, component) of the top-level occurrences the joints leave free, in document order.
-    let by_id: HashMap<u64, &solidcraft_doc::Occurrence> = s.doc.occurrences.iter().map(|o| (o.id, o)).collect();
+    let by_id: HashMap<u64, &tanit_doc::Occurrence> = s.doc.occurrences.iter().map(|o| (o.id, o)).collect();
     let (driven, free): (Vec<(u64, String, u64)>, Vec<(u64, String, u64)>) = s
         .doc
         .loose_occurrences(&solution.dof)

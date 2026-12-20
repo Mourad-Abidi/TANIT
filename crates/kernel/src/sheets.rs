@@ -1,6 +1,6 @@
 //! The router's surface bodies made from curves (docs/design/kernel-layer.md §1): for each, the
 //! router asks a registered kernel first, after solidcore's checks of the inputs
-//! (`solidcraft_kernel_solidcore::checks`), and has the adapter adopt what it made; else solidcore
+//! (`tanit_kernel_solidcore::checks`), and has the adapter adopt what it made; else solidcore
 //! runs it.
 //!
 //! Extruded: [`extrude_sheet`], [`extrude_sheet_whole_curves`]. Revolved: [`revolve_sheet`],
@@ -11,12 +11,12 @@
 
 use std::sync::Arc;
 
-use solidcraft_kernel_api::record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::{Axis2, BackendError, HeldBody, HeldKernel, RailFit};
+use tanit_kernel_api::record::{Plane, Seg2, Vec2, Vec3};
+use tanit_kernel_api::{Axis2, BackendError, HeldBody, HeldKernel, RailFit};
 
 use crate::{Body, PathSeg, PointPath, Result, SweepOptions};
-use solidcraft_kernel_solidcore as adapter;
-use solidcraft_kernel_solidcore::{adopt, checks};
+use tanit_kernel_solidcore as adapter;
+use tanit_kernel_solidcore::{adopt, checks};
 
 /// One curve of a sheet continuing another, as a caller's `one_curve` says.
 type OneCurve<'a> = &'a dyn Fn(&Seg2, &Seg2) -> bool;
@@ -29,7 +29,7 @@ fn held_sheet(
     check: impl FnOnce() -> Result<()>,
     ask: impl FnOnce(&dyn HeldKernel) -> Option<std::result::Result<Arc<dyn HeldBody>, BackendError>>,
 ) -> Option<Result<Body>> {
-    solidcraft_kernel_api::asked::active_for(what)?;
+    tanit_kernel_api::asked::active_for(what)?;
     if let Err(e) = check() {
         return Some(Err(e));
     }
@@ -48,7 +48,7 @@ fn held_extrusion(plane: &Plane, chains: &[Vec<Seg2>], start: f64, end: f64) -> 
 /// # Errors
 /// The kernel's refusal (a zero or unbounded distance, a chain with a gap).
 pub fn extrude_sheet(plane: &Plane, chains: &[Vec<Seg2>], start: f64, end: f64) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Extrude);
+    let _ = crate::which(tanit_kernel_api::OpKind::Extrude);
     if let Some(made) = held_extrusion(plane, chains, start, end) {
         return made;
     }
@@ -61,7 +61,7 @@ pub fn extrude_sheet(plane: &Plane, chains: &[Vec<Seg2>], start: f64, end: f64) 
 /// # Errors
 /// As [`extrude_sheet`].
 pub fn extrude_sheet_whole_curves(plane: &Plane, chains: &[Vec<Seg2>], start: f64, end: f64, one_curve: OneCurve<'_>) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Extrude);
+    let _ = crate::which(tanit_kernel_api::OpKind::Extrude);
     if let Some(made) = held_extrusion(plane, chains, start, end) {
         return made;
     }
@@ -81,7 +81,7 @@ fn held_revolution(plane: &Plane, chains: &[Vec<Seg2>], axis: Axis2, start: f64,
 /// # Errors
 /// The kernel's refusal (a zero angle, curves crossing the axis).
 pub fn revolve_sheet(plane: &Plane, chains: &[Vec<Seg2>], axis_origin: Vec2, axis_dir: Vec2, start: f64, sweep: f64) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Revolve);
+    let _ = crate::which(tanit_kernel_api::OpKind::Revolve);
     if let Some(made) = held_revolution(plane, chains, Axis2 { origin: axis_origin, dir: axis_dir }, start, sweep, true) {
         return made;
     }
@@ -103,7 +103,7 @@ pub fn revolve_sheet_whole_curves(
     sweep: f64,
     one_curve: OneCurve<'_>,
 ) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Revolve);
+    let _ = crate::which(tanit_kernel_api::OpKind::Revolve);
     if let Some(made) = held_revolution(plane, chains, Axis2 { origin: axis_origin, dir: axis_dir }, start, sweep, true) {
         return made;
     }
@@ -116,7 +116,7 @@ pub fn revolve_sheet_whole_curves(
 /// # Errors
 /// As [`revolve_sheet`].
 pub fn revolve_sheet_legacy_sides(plane: &Plane, chains: &[Vec<Seg2>], axis_origin: Vec2, axis_dir: Vec2, start: f64, sweep: f64) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Revolve);
+    let _ = crate::which(tanit_kernel_api::OpKind::Revolve);
     if let Some(made) = held_revolution(plane, chains, Axis2 { origin: axis_origin, dir: axis_dir }, start, sweep, false) {
         return made;
     }
@@ -143,7 +143,7 @@ pub fn sweep_sheet(plane: &Plane, chains: &[Vec<Seg2>], path: &[PathSeg]) -> Res
 /// # Errors
 /// As [`sweep_sheet`], and options solidcore does not take.
 pub fn sweep_sheet_with(plane: &Plane, chains: &[Vec<Seg2>], path: &[PathSeg], ctl: &SweepOptions) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Sweep);
+    let _ = crate::which(tanit_kernel_api::OpKind::Sweep);
     if let Some(made) = held_sweep(plane, chains, path, ctl) {
         return made;
     }
@@ -156,7 +156,7 @@ pub fn sweep_sheet_with(plane: &Plane, chains: &[Vec<Seg2>], path: &[PathSeg], c
 /// # Errors
 /// As [`sweep_sheet_with`].
 pub fn sweep_sheet_whole_curves(plane: &Plane, chains: &[Vec<Seg2>], path: &[PathSeg], ctl: &SweepOptions, one_curve: OneCurve<'_>) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Sweep);
+    let _ = crate::which(tanit_kernel_api::OpKind::Sweep);
     if let Some(made) = held_sweep(plane, chains, path, ctl) {
         return made;
     }
@@ -218,7 +218,7 @@ pub fn loft_sheet(sections: &[(Plane, Vec<Seg2>)]) -> Result<Body> {
 /// # Errors
 /// As [`loft_sheet`], and rails that miss a section.
 pub fn loft_sheet_with_rails(sections: &[(Plane, Vec<Seg2>)], rails: &[Vec<Vec3>], fit: RailFit) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Loft);
+    let _ = crate::which(tanit_kernel_api::OpKind::Loft);
     if let Some(made) = held_sheet("loft sheet", || Ok(()), |k| k.loft_sheet(sections, rails, fit)) {
         return made;
     }
@@ -228,7 +228,7 @@ pub fn loft_sheet_with_rails(sections: &[(Plane, Vec<Seg2>)], rails: &[Vec<Vec3>
 #[cfg(all(test, feature = "backend-loopback"))]
 mod tests {
     use super::*;
-    use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+    use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
 
     /// With the loopback registered, surface bodies made from curves (a line extruded, turned,
     /// swept and lofted) are made by it, held by it, with solidcore's faces and history

@@ -54,7 +54,7 @@ impl Presenter<'_> {
     pub(super) fn action_row(&mut self, ui: &mut Ui, owner: &Node, children: &[Node]) {
         let (overflow, visible): (Vec<_>, Vec<_>) =
             children.iter().filter(|n| *availability(n) != Availability::Hidden).partition(|n| n.hints.priority == Some(Priority::Overflow));
-        let more = solidcraft_ui_text::tr_by_id("ui.app_bar_more");
+        let more = tanit_ui_text::tr_by_id("ui.app_bar_more");
         let mut items: Vec<_> = visible.into_iter().map(|n| (Some(n), row_item_width(ui, n))).collect();
         if !overflow.is_empty() {
             items.push((None, crate::icon_label_width(ui, more, Some("chevron"), false)));

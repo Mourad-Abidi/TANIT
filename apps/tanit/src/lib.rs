@@ -13,12 +13,12 @@
 //! `--control <port>` (or `SOLIDCRAFT_CONTROL_PORT`) starts a localhost JSON-lines control
 //! server: `{"id":1,"method":"engine.execute","params":{"command":"solid.box","params":{…}}}`.
 //! Without them the channel still opens, on the default port, unless Preferences turns it off.
-//! See `solidcraft_ui_egui::control` and docs/control-protocol.md.
+//! See `tanit_ui_egui::control` and docs/control-protocol.md.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![deny(unsafe_code)]
 
 #[cfg(not(target_os = "macos"))]
-use solidcraft_viewport::app_icon;
+use tanit_viewport::app_icon;
 #[cfg(target_os = "windows")]
 mod cli_console;
 #[cfg(test)]
@@ -61,8 +61,8 @@ mod watchdog;
 mod window_fit;
 mod winit_pointers;
 
-use solidcraft_engine::{Session, io};
-use solidcraft_ui_egui::{OpenFilter, Services, SolveApp};
+use tanit_engine::{Session, io};
+use tanit_ui_egui::{OpenFilter, Services, SolveApp};
 
 /// Windows: put the restored window back inside the monitor's work area if it is out of reach
 /// (a gone monitor, another scale, a taskbar edge). Sizes are in points, the work area in pixels.
@@ -92,19 +92,19 @@ fn fit_window_to_work_area(ctx: &egui::Context, window: &dyn raw_window_handle::
 /// `SOLIDCRAFT_PROFILE_STARTUP=1` prints the time since launch at each startup step.
 fn mark(step: &str) {
     static START: std::sync::OnceLock<(std::time::Instant, bool)> = std::sync::OnceLock::new();
-    let (start, on) = START.get_or_init(|| (std::time::Instant::now(), solidcraft_engine::geom::env::var_os("PROFILE_STARTUP").is_some()));
+    let (start, on) = START.get_or_init(|| (std::time::Instant::now(), tanit_engine::geom::env::var_os("PROFILE_STARTUP").is_some()));
     if *on {
-        solidcraft_engine::note!("startup {:>6.0} ms  {step}", start.elapsed().as_secs_f64() * 1000.0);
+        tanit_engine::note!("startup {:>6.0} ms  {step}", start.elapsed().as_secs_f64() * 1000.0);
     }
 }
 
 struct App {
     solve: SolveApp,
     /// The setup still to run, a step a frame, behind the starting page (#1210).
-    setup: solidcraft_ui_egui::starting::Starting<App>,
+    setup: tanit_ui_egui::starting::Starting<App>,
     /// The viewport's shader compile, running beside the window while the start page shows (it no
     /// longer waits for it); the app waits for it when it closes (#1210).
-    gpu_job: Option<solidcraft_ui_egui::starting::Worker<solidcraft_ui_egui::WgpuBuilt>>,
+    gpu_job: Option<tanit_ui_egui::starting::Worker<tanit_ui_egui::WgpuBuilt>>,
     /// The settings folder whose start marker clears once startup is over (`startup::started`):
     /// the first app frame presented and the 3D view's shader compile done.
     starting: Option<std::path::PathBuf>,
@@ -164,15 +164,15 @@ struct App {
     settings_input: bool,
     /// Brackets the touchpad's swipes (winit sends pixels only for it, #15353).
     #[cfg(target_os = "windows")]
-    wheel_gestures: solidcraft_ui_egui::WebWheelGestures,
+    wheel_gestures: tanit_ui_egui::WebWheelGestures,
 }
 
 /// Flushes the stored settings with the background effect off; false when none was stored.
 fn clear_stored_background(storage: &mut dyn eframe::Storage) -> bool {
-    let Some(cleared) = solidcraft_ui_egui::prefs::stored(|key| storage.get_string(key)).as_deref().and_then(without_background) else {
+    let Some(cleared) = tanit_ui_egui::prefs::stored(|key| storage.get_string(key)).as_deref().and_then(without_background) else {
         return false;
     };
-    storage.set_string(solidcraft_ui_egui::prefs::STORAGE_KEY, cleared);
+    storage.set_string(tanit_ui_egui::prefs::STORAGE_KEY, cleared);
     storage.flush();
     true
 }
@@ -247,7 +247,7 @@ impl PrefsWriter {
             self.pending_until = Some(now + wait);
             return Some(wait);
         }
-        storage.set_string(solidcraft_ui_egui::prefs::STORAGE_KEY, prefs.clone());
+        storage.set_string(tanit_ui_egui::prefs::STORAGE_KEY, prefs.clone());
         storage.flush();
         self.written = Some(prefs);
         self.last_write = Some(now);
@@ -335,13 +335,13 @@ impl eframe::App for App {
         self.continue_recovery(ctx);
         self.prove_full_graphics(ctx);
         // The design on screen is the one whose commands a crash report replays.
-        self.solve.session.crash_journal = solidcraft_engine::crash::enabled();
+        self.solve.session.crash_journal = tanit_engine::crash::enabled();
         // The OS closing the window (Alt+F4, Cmd+Q, the window manager): ask about unsaved
         // designs first; the window closes once they are answered (`quit_requested`).
         if ctx.input(|i| i.viewport().close_requested()) && !self.solve.ready_to_quit() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if !self.solve.quit_requested {
-                solidcraft_ui_egui::documents::request_quit(&mut self.solve);
+                tanit_ui_egui::documents::request_quit(&mut self.solve);
             }
             // Closed from the taskbar or a window switcher while another app had the focus: the
             // "save changes?" prompt is only seen once the window comes forward.
@@ -370,7 +370,7 @@ impl eframe::App for App {
             }
             // Workshop links: from this launch's command line, another launch or macOS.
             for link in single_instance::take_links() {
-                solidcraft_ui_egui::workshop::open_link(&mut self.solve, ctx, &link);
+                tanit_ui_egui::workshop::open_link(&mut self.solve, ctx, &link);
             }
         }
         #[cfg(target_os = "macos")]
@@ -422,7 +422,7 @@ impl eframe::App for App {
             return None;
         };
         let pos = pointer_in_points(position.x, position.y, self.ctx.pixels_per_point())?;
-        solidcraft_ui_egui::viewport::follow_pointer_without_frame(&mut self.solve, &self.ctx, pos).then_some(false)
+        tanit_ui_egui::viewport::follow_pointer_without_frame(&mut self.solve, &self.ctx, pos).then_some(false)
     }
     /// Raw mouse motion (not tied to a window) paints no frame while the 3D view is quiet: the
     /// window's own pointer motion decides then, above.
@@ -435,21 +435,21 @@ impl eframe::App for App {
     /// mouse, then the app's own hook.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         // Before anything adds events: the platform's queued pointer motion, joined.
-        solidcraft_ui_egui::window_chrome::collapse_pointer_motion(ctx, raw);
+        tanit_ui_egui::window_chrome::collapse_pointer_motion(ctx, raw);
         // Then the release of a press the last frame handed to a window move or resize (#13334).
-        solidcraft_ui_egui::window_chrome::release_press_taken_by_os(ctx, raw);
+        tanit_ui_egui::window_chrome::release_press_taken_by_os(ctx, raw);
         // A native dialog or lost focus may have kept a release (#16460).
-        solidcraft_ui_egui::window_chrome::release_stale_input(ctx, raw);
+        tanit_ui_egui::window_chrome::release_stale_input(ctx, raw);
         // Windows touchpad: winit sends its two-finger scroll as pixels, which this brackets (#15353).
         #[cfg(target_os = "windows")]
         {
             let now = raw.time.unwrap_or_else(|| ctx.input(|i| i.time));
-            if let Some(delay) = self.wheel_gestures.update(raw, now, solidcraft_ui_egui::prefs::BrowserScrollWheel::Automatic) {
+            if let Some(delay) = self.wheel_gestures.update(raw, now, tanit_ui_egui::prefs::BrowserScrollWheel::Automatic) {
                 ctx.request_repaint_after(delay);
             }
         }
         // Wayland shows the last program's cursor until the window sets its own again (#16581).
-        solidcraft_ui_egui::window_chrome::reapply_cursor_on_return(ctx, raw);
+        tanit_ui_egui::window_chrome::reapply_cursor_on_return(ctx, raw);
         #[cfg(target_os = "macos")]
         if let Some(menu) = &mut self.native_menu {
             menu.raw_input_hook(&mut self.solve, ctx, raw);
@@ -463,12 +463,12 @@ impl eframe::App for App {
             space_mouse.buttons()
         });
         #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
-        let read: Option<solidcraft_ui_egui::space_mouse::Buttons> = None;
+        let read: Option<tanit_ui_egui::space_mouse::Buttons> = None;
         // The 3D mouse's buttons, before the app reads the frame: Esc and held modifiers join its input.
         // A device app's keys instead while it is the 3D mouse read; the reader's are taken all the same,
         // so a press made meanwhile isn't run once the app goes.
         if let Some(seen) = self.nav_bridge.buttons().or_else(|| self.openaxis.buttons()).or(read) {
-            solidcraft_ui_egui::space_mouse::buttons_hook(&mut self.solve, ctx, seen, raw);
+            tanit_ui_egui::space_mouse::buttons_hook(&mut self.solve, ctx, seen, raw);
         }
         self.solve.raw_input_hook_with_pointers(ctx, raw, self.pointers.take());
     }
@@ -519,7 +519,7 @@ impl eframe::App for App {
                     .map(|monitor| {
                         let position = monitor.position();
                         let size = monitor.size();
-                        solidcraft_ui_egui::panel_runtime::NativeMonitor {
+                        tanit_ui_egui::panel_runtime::NativeMonitor {
                             name: monitor.name(),
                             bounds: egui::Rect::from_min_size(
                                 egui::pos2(position.x as f32, position.y as f32),
@@ -532,7 +532,7 @@ impl eframe::App for App {
                     .collect()
             };
             self.solve.refresh_panel_monitors(monitors);
-            solidcraft_ui_egui::view_windows::refresh_displays(&mut self.solve, monitors);
+            tanit_ui_egui::view_windows::refresh_displays(&mut self.solve, monitors);
         }
         // Only painted passes count: a logic-only control update presents nothing (#743).
         if self.frames < 2 && ctx.current_pass_index() == 0 {
@@ -544,16 +544,16 @@ impl eframe::App for App {
                 // A DMG install has no installer step: put solidcraft-cli on PATH, quietly.
                 // A system out of threads skips it: the next launch tries again (#26214).
                 #[cfg(target_os = "macos")]
-                if let Err(e) = solidcraft_ui_egui::worker::spawn("cli link", solidcraft_ui_egui::cli_link::install_on_launch) {
+                if let Err(e) = tanit_ui_egui::worker::spawn("cli link", tanit_ui_egui::cli_link::install_on_launch) {
                     log::warn!("solidcraft-cli was not linked onto PATH: {e}");
                 }
                 // Automation runs (a control port was asked for) leave the user's AI apps alone.
                 if !self.take_focus_unwanted {
-                    solidcraft_ui_egui::ai_connect::begin(&mut self.solve);
-                    solidcraft_ui_egui::agent_chat::begin(&mut self.solve);
+                    tanit_ui_egui::ai_connect::begin(&mut self.solve);
+                    tanit_ui_egui::agent_chat::begin(&mut self.solve);
                 }
                 if !self.setup.settled() {
-                    solidcraft_engine::crash::phase("viewport pipelines (shader compile)");
+                    tanit_engine::crash::phase("viewport pipelines (shader compile)");
                 }
             }
         }
@@ -563,7 +563,7 @@ impl eframe::App for App {
         if !self.up && self.frames >= 2 && self.setup.settled() {
             self.up = true;
             mark("app up (3D view ready)");
-            solidcraft_engine::crash::phase(solidcraft_engine::crash::RUNNING);
+            tanit_engine::crash::phase(tanit_engine::crash::RUNNING);
             if let Some((path, attempt)) = self.backend_attempt.take()
                 && let Err(reason) = startup::confirm_backend_start(&path, &attempt)
             {
@@ -578,9 +578,9 @@ impl eframe::App for App {
                 self.full_graphics_up = Some(std::time::Instant::now());
             }
         }
-        solidcraft_ui_egui::view_windows::prepare(&mut self.solve, ui.ctx());
+        tanit_ui_egui::view_windows::prepare(&mut self.solve, ui.ctx());
         content_ui(&mut self.solve, ui);
-        solidcraft_ui_egui::view_windows::show(&mut self.solve, ui.ctx(), frame.wgpu_render_state());
+        tanit_ui_egui::view_windows::show(&mut self.solve, ui.ctx(), frame.wgpu_render_state());
         self.solve.retain_view_pictures(frame.wgpu_render_state());
         // After the frame's UI, so a setting changed in it (Preferences' OK) is written now.
         let now = std::time::Instant::now();
@@ -601,10 +601,10 @@ impl eframe::App for App {
                 return;
             }
         };
-        storage.set_string(solidcraft_ui_egui::prefs::STORAGE_KEY, prefs.clone());
+        storage.set_string(tanit_ui_egui::prefs::STORAGE_KEY, prefs.clone());
         self.prefs_writer.written = Some(prefs);
         #[cfg(feature = "usage-stats")]
-        storage.set_string(solidcraft_ui_egui::usage_stats::STORAGE_KEY, self.solve.usage_stats_for_storage());
+        storage.set_string(tanit_ui_egui::usage_stats::STORAGE_KEY, self.solve.usage_stats_for_storage());
     }
     /// The app is closing: work still running beside the window ends first, then the session.
     fn on_exit(&mut self) {
@@ -629,31 +629,31 @@ impl eframe::App for App {
         // shutdown concurrently before flushing saves and recovery snapshots (#25422). A wait the
         // system gives no thread is done here, first: the saves below still happen (#26214).
         let gpu_wait = self.gpu_job.take().and_then(|job| {
-            solidcraft_ui_egui::worker::spawn_or_run("shader compile wait", move || {
+            tanit_ui_egui::worker::spawn_or_run("shader compile wait", move || {
                 if !job.wait(std::time::Duration::from_secs(10)) {
                     log::warn!("the viewport's shader compile was still running as the app closed");
                 }
             })
         });
-        let capture_wait = solidcraft_ui_egui::worker::spawn_or_run("picture capture wait", || {
+        let capture_wait = tanit_ui_egui::worker::spawn_or_run("picture capture wait", || {
             // Pictures still being drawn off the window thread (Home cards, file previews) end
             // before the GPU is torn down: one drawn while the process exits can crash the driver.
-            if !solidcraft_engine::capture::close(std::time::Duration::from_secs(5)) {
+            if !tanit_engine::capture::close(std::time::Duration::from_secs(5)) {
                 log::warn!("a picture was still being drawn as the app closed");
             }
         });
-        let agent_waits = solidcraft_ui_egui::agent_chat::begin_shutdown(&mut self.solve);
+        let agent_waits = tanit_ui_egui::agent_chat::begin_shutdown(&mut self.solve);
         // A save still being written ends before recovery decides what to keep.
-        solidcraft_ui_egui::save_job::tick(&mut self.solve, true);
-        self.unkept = solidcraft_ui_egui::recovery_ui::close(&mut self.solve);
+        tanit_ui_egui::save_job::tick(&mut self.solve, true);
+        self.unkept = tanit_ui_egui::recovery_ui::close(&mut self.solve);
         for design in &self.unkept {
             log::error!("recovery: unsaved changes not kept: {design}");
-            solidcraft_engine::note!("TANIT: unsaved changes not kept for recovery: {design}");
+            tanit_engine::note!("TANIT: unsaved changes not kept for recovery: {design}");
         }
         // A GPU path tracer setup still running did not stop the app (#9236), and a GPU path
         // render ends before the GPU is torn down (#26384).
-        solidcraft_ui_egui::render_workspace::close(&mut self.solve);
-        solidcraft_ui_egui::open_elsewhere::close(&mut self.solve);
+        tanit_ui_egui::render_workspace::close(&mut self.solve);
+        tanit_ui_egui::open_elsewhere::close(&mut self.solve);
         // Ensure shader compile, picture captures, and all child agents have finished before
         // `painter.destroy()` and `Drop for App` tear down GPU resources or restart.
         if let Some(handle) = gpu_wait {
@@ -666,10 +666,10 @@ impl eframe::App for App {
             let _ = handle.join();
         }
         // Before a restart (`App::start_next`) starts the next instance, which would otherwise get
-        // nothing from the 3D mouse driver (`solidcraft_3dx_client::stop`).
+        // nothing from the 3D mouse driver (`tanit_3dx_client::stop`).
         #[cfg(target_os = "macos")]
-        solidcraft_3dx_client::stop();
-        solidcraft_engine::crash::end_session();
+        tanit_3dx_client::stop();
+        tanit_engine::crash::end_session();
         // The next start (after a lost device, or into an update) begins once the window is gone
         // (`App::start_next`), when the settings are on disk.
     }
@@ -711,8 +711,8 @@ impl App {
         }
         // Restart only after eframe has flushed settings. Graphics restarts also reopen
         // the saved designs collected by the normal quit flow.
-        let graphics_restart = solidcraft_ui_egui::update::take_graphics_restart(&mut self.solve);
-        if let Some((program, args)) = solidcraft_ui_egui::update::take_launch(&mut self.solve) {
+        let graphics_restart = tanit_ui_egui::update::take_graphics_restart(&mut self.solve);
+        if let Some((program, args)) = tanit_ui_egui::update::take_launch(&mut self.solve) {
             let mut command = if graphics_restart {
                 graphics_restart_command(&program, &args, &self.solve.preferences.open_designs)
             } else {
@@ -795,7 +795,7 @@ fn graphics_restart_args(args: impl IntoIterator<Item = String>) -> Vec<String> 
 
 /// The window's graphics device, watched for its loss.
 struct LostWatch {
-    lost: solidcraft_ui_egui::gpu::DeviceLost,
+    lost: tanit_ui_egui::gpu::DeviceLost,
     /// Whether this launch already followed a recent non-OOM device loss.
     after_loss: bool,
     /// Whether this launch runs on the software renderer.
@@ -825,7 +825,7 @@ impl App {
     fn prefs_for_storage(&self, storage: &dyn eframe::Storage) -> Result<String, String> {
         self.solve.try_prefs().or_else(|reason| {
             log::warn!("Panel layout changes were not saved: {reason}");
-            let previous = solidcraft_ui_egui::prefs::stored(|key| storage.get_string(key));
+            let previous = tanit_ui_egui::prefs::stored(|key| storage.get_string(key));
             self.solve.prefs_with_stored_panel_layout(previous.as_deref())
         })
     }
@@ -842,11 +842,11 @@ impl App {
         if self.up && self.recovery.available() {
             let software = self.recovery.lost();
             log::error!("graphics: the device was lost ({reason}); making a new one (loss {} this session)", self.recovery.losses);
-            solidcraft_engine::note!("TANIT graphics: the device was lost ({reason}); making a new one, software {software}");
+            tanit_engine::note!("TANIT graphics: the device was lost ({reason}); making a new one, software {software}");
             // No crash: the session goes on and nothing closed. The loss is still kept, as a report
             // of its own kind (`device_lost_recovered`, with the renderer), so it can be counted.
-            solidcraft_engine::crash::device_lost_recovered(&reason);
-            solidcraft_engine::crash::phase(&format!("graphics device lost, making a new one: {reason}"));
+            tanit_engine::crash::device_lost_recovered(&reason);
+            tanit_engine::crash::phase(&format!("graphics device lost, making a new one: {reason}"));
             // A full-graphics launch that lost its device failed, recovered or not.
             self.full_graphics_up = None;
             if let Some(path) = self.safe_graphics_record.take() {
@@ -862,11 +862,11 @@ impl App {
             return;
         }
         log::error!("graphics: the device was lost ({reason}); closing to start again");
-        solidcraft_engine::note!("TANIT graphics: the device was lost ({reason}); starting again");
+        tanit_engine::note!("TANIT graphics: the device was lost ({reason}); starting again");
         // A report the next start offers, as it does a crash's, with this run's renderer and log
         // (before the step below, which would read as a startup step in it).
-        solidcraft_engine::crash::device_lost(&reason);
-        solidcraft_engine::crash::phase(&format!("graphics device lost: {reason}"));
+        tanit_engine::crash::device_lost(&reason);
+        tanit_engine::crash::phase(&format!("graphics device lost: {reason}"));
         gpu.lost_at = Some(device_lost::now_secs());
         gpu.reason = reason;
         self.solve.quit_requested = true;
@@ -886,7 +886,7 @@ impl App {
     pub(crate) fn device_recreated(&mut self, render_state: Option<&eframe::egui_wgpu::RenderState>) {
         let Some(rs) = render_state else {
             log::error!("graphics: no new device could be made; closing to start again");
-            solidcraft_engine::note!("TANIT graphics: no new device could be made; starting again");
+            tanit_engine::note!("TANIT graphics: no new device could be made; starting again");
             if let Some(lost) = self.recovery.lost.take() {
                 lost.lost.mark("no new device could be made");
                 self.gpu = Some(lost);
@@ -899,14 +899,9 @@ impl App {
         // The fallback (the software renderer) may be what was made.
         self.recovery.on_software = software;
         let (after_loss, cpu_renderer) = self.recovery.lost.as_ref().map_or((true, software), |l| (l.after_loss, l.cpu_renderer || software));
-        solidcraft_ui_egui::gpu::log_window_errors(rs);
-        self.gpu = Some(LostWatch {
-            lost: solidcraft_ui_egui::gpu::watch_window(rs, 1).lost,
-            after_loss,
-            cpu_renderer,
-            lost_at: None,
-            reason: String::new(),
-        });
+        tanit_ui_egui::gpu::log_window_errors(rs);
+        self.gpu =
+            Some(LostWatch { lost: tanit_ui_egui::gpu::watch_window(rs, 1).lost, after_loss, cpu_renderer, lost_at: None, reason: String::new() });
         self.recovery.lost = None;
         self.solve.device_replaced();
         let inputs = self.recovery.inputs;
@@ -925,7 +920,7 @@ impl App {
         let Some(setup) = self.recovery.setup.take() else { return };
         if view_step(self, ctx, &setup) {
             // Running again: a crash from now on is no startup crash.
-            solidcraft_engine::crash::phase(solidcraft_engine::crash::RUNNING);
+            tanit_engine::crash::phase(tanit_engine::crash::RUNNING);
         } else {
             self.recovery.setup = Some(setup);
         }
@@ -1040,7 +1035,7 @@ impl DialogFolder {
     fn answer(&self, kind: DialogKind, picked: Option<rfd::FileHandle>) -> Option<String> {
         let picked = picked?;
         self.picked(kind, picked.path());
-        solidcraft_bookmarks::remember(picked.path());
+        tanit_bookmarks::remember(picked.path());
         Some(picked.path().to_string_lossy().into_owned())
     }
 
@@ -1050,7 +1045,7 @@ impl DialogFolder {
         if let Some(first) = picked.first() {
             self.chosen(first.path());
         }
-        picked.iter().for_each(|p| solidcraft_bookmarks::remember(p.path()));
+        picked.iter().for_each(|p| tanit_bookmarks::remember(p.path()));
         picked.iter().map(|p| p.path().to_string_lossy().into_owned()).collect()
     }
 
@@ -1070,7 +1065,7 @@ impl DialogFolder {
     fn answer_folder(&self, picked: Option<rfd::FileHandle>) -> Option<String> {
         let picked = picked?;
         self.chosen_folder(picked.path());
-        solidcraft_bookmarks::remember(picked.path());
+        tanit_bookmarks::remember(picked.path());
         Some(picked.path().to_string_lossy().into_owned())
     }
 
@@ -1142,7 +1137,7 @@ fn case_variants(exts: &[&str]) -> Vec<String> {
 }
 
 /// The open dialog's filters: the command's groups first, then everything the app opens.
-fn with_open_filters(mut dialog: rfd::AsyncFileDialog, filters: &[solidcraft_ui_egui::OpenFilter]) -> rfd::AsyncFileDialog {
+fn with_open_filters(mut dialog: rfd::AsyncFileDialog, filters: &[tanit_ui_egui::OpenFilter]) -> rfd::AsyncFileDialog {
     for filter in filters {
         let extensions: Vec<&str> = filter.extensions.iter().map(String::as_str).collect();
         let label = if filter.label.is_empty() {
@@ -1160,7 +1155,7 @@ fn with_open_filters(mut dialog: rfd::AsyncFileDialog, filters: &[solidcraft_ui_
     for (_, exts) in &plugins {
         everything.extend(exts.iter().map(String::as_str).filter(|e| !io::formats::open_extensions(true).contains(e)));
     }
-    dialog = dialog.add_filter(solidcraft_ui_egui::tr!("file.open.drawing_filter"), &case_variants(&everything));
+    dialog = dialog.add_filter(tanit_ui_egui::tr!("file.open.drawing_filter"), &case_variants(&everything));
     for (label, exts) in io::formats::import_filters(true) {
         dialog = dialog.add_filter(label, &case_variants(&exts));
     }
@@ -1176,7 +1171,7 @@ fn with_open_filters(mut dialog: rfd::AsyncFileDialog, filters: &[solidcraft_ui_
 fn content_ui(app: &mut SolveApp, ui: &mut egui::Ui) {
     let content = ui.ctx().content_rect();
     let above = egui::Rect::from_min_max(ui.max_rect().min, egui::pos2(ui.max_rect().right(), content.top()));
-    ui.painter().rect_filled(above, 0.0, solidcraft_theme::Tokens::get().app_bar);
+    ui.painter().rect_filled(above, 0.0, tanit_theme::Tokens::get().app_bar);
     ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| app.ui(ui));
 }
 
@@ -1258,7 +1253,7 @@ fn services(cc: &eframe::CreationContext<'_>, native_window: Option<&winit::wind
             Box::pin(async move { folder.answer(DialogKind::Open, future.await) })
         })),
         // Insert Mesh: the same dialog, with several files allowed.
-        pick_open_many: Some(Box::new(move |filters: &[solidcraft_ui_egui::OpenFilter]| {
+        pick_open_many: Some(Box::new(move |filters: &[tanit_ui_egui::OpenFilter]| {
             #[cfg(target_os = "linux")]
             desktop_chooser::note_opening(&chooser_many);
             let dialog = with_open_filters(many_folder.start(DialogKind::Open, many_parent.clone()), filters);
@@ -1414,21 +1409,21 @@ fn services(cc: &eframe::CreationContext<'_>, native_window: Option<&winit::wind
 }
 
 /// HTTPS GET for the update check, using the engine's shared GitHub client.
-fn http_get(url: &str) -> Result<Vec<u8>, solidcraft_ui_egui::update::FetchError> {
-    solidcraft_engine::plugin::github_http::get(url)
+fn http_get(url: &str) -> Result<Vec<u8>, tanit_ui_egui::update::FetchError> {
+    tanit_engine::plugin::github_http::get(url)
 }
 
 /// HTTPS download of an update package, using the engine's shared GitHub client.
-fn http_download(url: &str, to: &std::path::Path, progress: &dyn Fn(u64, Option<u64>) -> bool) -> Result<(), solidcraft_ui_egui::update::FetchError> {
-    solidcraft_engine::plugin::github_http::download(url, to, progress)
+fn http_download(url: &str, to: &std::path::Path, progress: &dyn Fn(u64, Option<u64>) -> bool) -> Result<(), tanit_ui_egui::update::FetchError> {
+    tanit_engine::plugin::github_http::download(url, to, progress)
 }
 
 /// HTTPS GET for Workshop links (docs/workshop-links.md): workshop.solidcraft.io only, no
 /// redirects, certificates from the operating system, a 30 s limit, at most 32 MB, and the
 /// response's signature headers, which the index is checked against.
-fn workshop_get(url: &str) -> Result<solidcraft_ui_egui::workshop::Signed, String> {
+fn workshop_get(url: &str) -> Result<tanit_ui_egui::workshop::Signed, String> {
     use std::time::Duration;
-    let host = solidcraft_ui_egui::workshop::index::HOST;
+    let host = tanit_ui_egui::workshop::index::HOST;
     if !url.strip_prefix("https://").and_then(|rest| rest.strip_prefix(host)).is_some_and(|path| path.starts_with('/')) {
         return Err(format!("only {host} is asked"));
     }
@@ -1454,13 +1449,13 @@ fn workshop_get(url: &str) -> Result<solidcraft_ui_egui::workshop::Signed, Strin
     let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
     let (signature, key_id) = (header("x-workshop-signature"), header("x-workshop-key-id"));
     let body = response.body_mut().with_config().limit(32 << 20).read_to_vec().map_err(|e| e.to_string())?;
-    Ok(solidcraft_ui_egui::workshop::Signed { body, signature, key_id })
+    Ok(tanit_ui_egui::workshop::Signed { body, signature, key_id })
 }
 
 /// Shared `ureq` transport for the agent chat's API agents (OpenAI-compatible and
 /// Anthropic-compatible endpoints): plain HTTP allowed for localhost, no redirects (a key must
 /// not follow one elsewhere).
-fn agent_http_response(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Result<ureq::http::Response<ureq::Body>, String> {
+fn agent_http_response(r: &tanit_ui_egui::agent_chat::backend::HttpRequest) -> Result<ureq::http::Response<ureq::Body>, String> {
     use std::time::Duration;
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
@@ -1494,7 +1489,7 @@ fn agent_http_response(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest)
 /// HTTP for the agent chat's API agents (OpenAI-compatible endpoints, docs/agent-chat.md): to the
 /// URL the user configured, which may be plain HTTP on this computer (Ollama, LM Studio). No
 /// redirects (a key must not follow one elsewhere), at most 16 MB back.
-fn agent_http(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Result<(u16, Vec<u8>), String> {
+fn agent_http(r: &tanit_ui_egui::agent_chat::backend::HttpRequest) -> Result<(u16, Vec<u8>), String> {
     let mut response = agent_http_response(r)?;
     let status = response.status().as_u16();
     let body = response.body_mut().with_config().limit(16 << 20).read_to_vec().map_err(|e| e.to_string())?;
@@ -1505,11 +1500,11 @@ fn agent_http(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Resul
 /// when the server answers `200` with `text/event-stream`, stopping immediately when `on_line`
 /// returns `false` (cancellation). Non-SSE or error responses fall back to reading the full body.
 fn agent_http_stream(
-    r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest,
+    r: &tanit_ui_egui::agent_chat::backend::HttpRequest,
     on_line: &mut dyn FnMut(&str) -> bool,
-) -> Result<solidcraft_ui_egui::agent_chat::backend::HttpStreamResponse, String> {
-    use solidcraft_ui_egui::agent_chat::backend::HttpStreamResponse;
+) -> Result<tanit_ui_egui::agent_chat::backend::HttpStreamResponse, String> {
     use std::io::BufRead;
+    use tanit_ui_egui::agent_chat::backend::HttpStreamResponse;
     let mut response = agent_http_response(r)?;
     let status = response.status().as_u16();
     let content_type = response.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
@@ -1540,12 +1535,12 @@ fn agent_http_stream(
 /// Open with EasyPrint: upload the model to Printables' import endpoint on a worker and answer on
 /// `done` with the address to open. Through [`agent_http`]: no redirects, a timeout, no cookies.
 fn easyprint_upload(name: &str, bytes: Vec<u8>, done: std::sync::mpsc::Sender<Result<String, String>>) {
-    use solidcraft_engine::easyprint;
+    use tanit_engine::easyprint;
     let name = name.to_string();
     let refused = done.clone();
     let spawned = std::thread::Builder::new().name("easyprint upload".into()).spawn(move || {
         let (content_type, body) = easyprint::multipart(&name, &bytes);
-        let request = solidcraft_ui_egui::agent_chat::backend::HttpRequest {
+        let request = tanit_ui_egui::agent_chat::backend::HttpRequest {
             method: "POST",
             url: easyprint::IMPORT_URL.into(),
             headers: vec![("Content-Type".into(), content_type), ("Accept".into(), "application/json".into())],
@@ -1613,10 +1608,10 @@ fn unavailable_linux_keyring_names_the_recovery_step() {
 /// HTTP to the ticket server for problem reports (docs/problem-reports.md): on a worker thread, HTTPS
 /// only (a local test server aside), no redirects (the token must not follow one), at most 16 MB
 /// back. The answer comes on `done`.
-fn tickets_http(r: solidcraft_ui_egui::agent_chat::backend::HttpRequest, done: std::sync::mpsc::Sender<solidcraft_ui_egui::tickets::Reply>) {
+fn tickets_http(r: tanit_ui_egui::agent_chat::backend::HttpRequest, done: std::sync::mpsc::Sender<tanit_ui_egui::tickets::Reply>) {
     let spawned = std::thread::Builder::new().name("tickets-http".into()).spawn(move || {
         // HTTPS, or plain HTTP to this computer (a test server): the host compared exactly.
-        let reply = if solidcraft_ui_egui::tickets::api::allowed_url(&r.url) { tickets_call(&r) } else { Err("only HTTPS is allowed".into()) };
+        let reply = if tanit_ui_egui::tickets::api::allowed_url(&r.url) { tickets_call(&r) } else { Err("only HTTPS is allowed".into()) };
         let _ = done.send(reply);
     });
     // Without a worker the sender is dropped with the closure: the report sees no answer and
@@ -1627,16 +1622,15 @@ fn tickets_http(r: solidcraft_ui_egui::agent_chat::backend::HttpRequest, done: s
 /// Sends a usage statistics request on a worker thread, to its endpoints only
 /// (`usage_stats::allowed_url`); anything else is refused. The answer comes on `done`.
 #[cfg(feature = "usage-stats")]
-fn usage_http(r: solidcraft_ui_egui::agent_chat::backend::HttpRequest, done: std::sync::mpsc::Sender<solidcraft_ui_egui::tickets::Reply>) {
+fn usage_http(r: tanit_ui_egui::agent_chat::backend::HttpRequest, done: std::sync::mpsc::Sender<tanit_ui_egui::tickets::Reply>) {
     let spawned = std::thread::Builder::new().name("usage-stats-http".into()).spawn(move || {
-        let reply =
-            if solidcraft_ui_egui::usage_stats::allowed_url(&r.url) { tickets_call(&r) } else { Err("not the usage statistics endpoint".into()) };
+        let reply = if tanit_ui_egui::usage_stats::allowed_url(&r.url) { tickets_call(&r) } else { Err("not the usage statistics endpoint".into()) };
         let _ = done.send(reply);
     });
     drop(spawned);
 }
 
-fn tickets_call(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Result<(u16, Vec<u8>), String> {
+fn tickets_call(r: &tanit_ui_egui::agent_chat::backend::HttpRequest) -> Result<(u16, Vec<u8>), String> {
     use std::time::Duration;
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
@@ -1679,7 +1673,7 @@ fn tickets_call(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Res
     Ok((status, body))
 }
 
-impl solidcraft_ui_egui::agent_chat::backend::Secrets for Keychain {
+impl tanit_ui_egui::agent_chat::backend::Secrets for Keychain {
     fn get(&self, id: &str) -> Result<Option<String>, String> {
         match self.entry(id)?.get_password() {
             Ok(p) => Ok(Some(p)),
@@ -1716,14 +1710,14 @@ fn graphics_path() -> Option<std::path::PathBuf> {
 /// first. The old folders are never changed.
 fn adopt_legacy_settings() {
     let Some(current) = settings_dir().ok().flatten() else { return };
-    if let Err(e) = adopt_settings(&current, &solidcraft_engine::io::legacy_flatpak_paths(&current)) {
+    if let Err(e) = adopt_settings(&current, &tanit_engine::io::legacy_flatpak_paths(&current)) {
         log::warn!("settings: could not copy the previous release's settings into {}: {e}", current.display());
     }
 }
 
 fn adopt_settings(current: &std::path::Path, old_flatpak: &[std::path::PathBuf]) -> std::io::Result<()> {
     for old in old_flatpak {
-        solidcraft_engine::io::adopt_legacy_dir(current, old)?;
+        tanit_engine::io::adopt_legacy_dir(current, old)?;
     }
     Ok(())
 }
@@ -1768,9 +1762,9 @@ fn backend_preference() -> Option<String> {
 }
 
 /// The viewport scene's sample count, by the rule the web app shares
-/// (`solidcraft_ui_egui::gpu::scene_samples`).
+/// (`tanit_ui_egui::gpu::scene_samples`).
 fn scene_samples(backend: eframe::wgpu::Backend, samples: u32, supported: &[u32]) -> u32 {
-    solidcraft_ui_egui::gpu::scene_samples(backend, samples, supported)
+    tanit_ui_egui::gpu::scene_samples(backend, samples, supported)
 }
 
 /// The scene's sample count on the software renderer (a CPU adapter: safe mode, the `cpu` backend,
@@ -1810,7 +1804,7 @@ fn recovery_msaa(graphics_path: Option<&str>, safe_mode: bool) -> Option<u16> {
 }
 
 /// Windows and Linux: no OS title bar; the application bar is the title bar
-/// (`solidcraft_ui_egui::titlebar`). macOS keeps its traffic lights over the integrated bar.
+/// (`tanit_ui_egui::titlebar`). macOS keeps its traffic lights over the integrated bar.
 const CUSTOM_TITLEBAR: bool = !cfg!(target_os = "macos");
 
 /// Linux: the window manager's own decorations (server-side, or the compositor's frame) can be
@@ -1820,7 +1814,7 @@ fn app_titlebar_wanted() -> bool {
         return true;
     }
     let setting = graphics().and_then(|v| v.get("titlebar").and_then(serde_json::Value::as_str).map(str::to_string));
-    titlebar_choice(solidcraft_engine::geom::env::var("TITLEBAR").as_deref(), setting.as_deref())
+    titlebar_choice(tanit_engine::geom::env::var("TITLEBAR").as_deref(), setting.as_deref())
 }
 
 /// Linux: whether the application bar is the title bar. `SOLIDCRAFT_TITLEBAR` (else
@@ -1849,21 +1843,21 @@ fn app_viewport(custom_titlebar: bool) -> Result<egui::ViewportBuilder, eframe::
     #[cfg(not(target_os = "macos"))]
     let icon =
         egui::IconData { rgba: app_icon::rgba(64).map_err(|e| eframe::Error::AppCreation(std::io::Error::other(e).into()))?, width: 64, height: 64 };
-    Ok(solidcraft_ui_egui::window_chrome::viewport("TANIT", APP_ID, custom_titlebar).with_icon(icon))
+    Ok(tanit_ui_egui::window_chrome::viewport("TANIT", APP_ID, custom_titlebar).with_icon(icon))
 }
 
 /// The window's app id: it names the desktop entry, so it is the packages' reverse-DNS id.
 const APP_ID: &str = "tn.tanitengineering.tanit";
 
 /// Disconnects from the 3D mouse driver when dropped, as `main` returns or a panic unwinds out
-/// of it (`solidcraft_3dx_client::stop`).
+/// of it (`tanit_3dx_client::stop`).
 #[cfg(target_os = "macos")]
 struct DriverClient;
 
 #[cfg(target_os = "macos")]
 impl Drop for DriverClient {
     fn drop(&mut self) {
-        solidcraft_3dx_client::stop();
+        tanit_3dx_client::stop();
     }
 }
 
@@ -1898,11 +1892,11 @@ pub use tanit_cli::register_kernel;
 /// `tanit` program. A binary that adds its own kernel ([`register_kernel`]) calls this after.
 pub fn run() -> eframe::Result {
     // The command families that live in crates of their own, before the first command lookup.
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     // The commit and build date, stamped in the CLI crate (its build_stamp.rs), not in the library
     // crates, so a new commit rebuilds only the programs.
-    solidcraft_engine::io::set_source_commit(tanit_cli::COMMIT);
-    solidcraft_ui_egui::help::set_build(tanit_cli::SHORT_COMMIT, tanit_cli::BUILD_DATE);
+    tanit_engine::io::set_source_commit(tanit_cli::COMMIT);
+    tanit_ui_egui::help::set_build(tanit_cli::SHORT_COMMIT, tanit_cli::BUILD_DATE);
     // `tanit --gpu-probe <api>`: the graphics start-up test's child (`gpu_probe`). It runs
     // before anything else: no window, no crash handler, nothing written.
     if std::env::args_os().nth(1).is_some_and(|a| a == gpu_probe::ARG) {
@@ -1919,7 +1913,7 @@ pub fn run() -> eframe::Result {
         cli_exit(tanit_cli::run());
     }
     // The agent chat starts this executable with `--cli` as its agent's MCP server.
-    solidcraft_ui_egui::agent_chat::set_runs_cli();
+    tanit_ui_egui::agent_chat::set_runs_cli();
     // macOS: the helper that starts the app again after a crash; it never shows anything.
     #[cfg(target_os = "macos")]
     if std::env::args_os().nth(1).is_some_and(|a| a == watchdog::WATCH_ARG) {
@@ -1935,20 +1929,20 @@ pub fn run() -> eframe::Result {
     objc2_foundation::NSProcessInfo::processInfo().setProcessName(objc2_foundation::ns_string!("TANIT"));
     mark("main");
     // The kernel's fix set, named to solidcore-ops before any call runs on it.
-    solidcraft_engine::kernel::start();
+    tanit_engine::kernel::start();
     // Each design's work runs with its own "Certify geometry" (tests and the rig, which never
     // ask, always certify).
-    solidcraft_engine::kernel::rigor::follow_designs();
+    tanit_engine::kernel::rigor::follow_designs();
     // The kernel SOLIDCRAFT_KERNEL names, of those this build has (none in shipped builds).
     tanit_cli::install_kernel();
     // Designs that hold STEP files open from the converted imports this build kept.
-    solidcraft_engine::use_step_import_store();
+    tanit_engine::use_step_import_store();
     // A large importer plugin compiles once per version, not at the first file of every session.
-    solidcraft_engine::plugin::configure_compile_cache();
-    solidcraft_ui_egui::i18n::install();
-    solidcraft_look::install_tables();
-    solidcraft_ui_egui::workspace::install_tabs();
-    solidcraft_ui_egui::navigation_slots::install();
+    tanit_engine::plugin::configure_compile_cache();
+    tanit_ui_egui::i18n::install();
+    tanit_look::install_tables();
+    tanit_ui_egui::workspace::install_tabs();
+    tanit_ui_egui::navigation_slots::install();
     // On OCLP-patched Macs, wgpu picks a Metal Shading Language standard that the system's
     // compiler refuses (`invalid value 'metal3.2'`), because the patched OS reports a newer
     // macOS version than the GPU's Metal compiler supports. Re-launching with
@@ -1960,16 +1954,16 @@ pub fn run() -> eframe::Result {
         log::warn!("startup: OCLP check failed (continuing normally): {e}");
     }
     // SOLIDCRAFT_PROFILE=1: the profiler records from the start (diagnostics.profile reads it).
-    solidcraft_engine::timing::profile_from_env();
+    tanit_engine::timing::profile_from_env();
     // Validate before legacy adoption, crash markers or any user preference read.
     let settings = settings_dir().map_err(|error| eframe::Error::AppCreation(error.into()))?;
     // The Mac App Store build reopens files through bookmarks kept here; elsewhere a no-op.
-    solidcraft_bookmarks::init(settings.as_ref().map(|d| d.join("bookmarks")));
+    tanit_bookmarks::init(settings.as_ref().map(|d| d.join("bookmarks")));
     if std::env::var_os("SOLIDCRAFT_SETTINGS_DIR").is_none() {
         adopt_legacy_settings();
     }
     let mut safe_mode = startup::env_on(std::env::var(startup::SAFE_MODE_ENV).ok().as_deref());
-    let mut control_port: Option<u16> = solidcraft_engine::geom::env::var("CONTROL_PORT").and_then(|p| p.parse().ok());
+    let mut control_port: Option<u16> = tanit_engine::geom::env::var("CONTROL_PORT").and_then(|p| p.parse().ok());
     let mut files = Vec::new();
     let mut sample = false;
     // `--theme-file PATH`: follow that theme file for this run without saving it (#7573).
@@ -2029,7 +2023,7 @@ pub fn run() -> eframe::Result {
             }
             "--safe-mode" => safe_mode = true,
             "--view" => {
-                solidcraft_ui_egui::new_window::set_start_view(&args.next().unwrap_or_default());
+                tanit_ui_egui::new_window::set_start_view(&args.next().unwrap_or_default());
                 per_run = true;
             }
             "--version" | "-V" => {
@@ -2037,10 +2031,10 @@ pub fn run() -> eframe::Result {
                 return Ok(());
             }
             "--crash-log" => {
-                match solidcraft_engine::crash::default_dir() {
+                match tanit_engine::crash::default_dir() {
                     Some(dir) => {
                         println!("crash reports: {}", dir.display());
-                        for r in solidcraft_engine::crash::list(&dir).iter().take(5) {
+                        for r in tanit_engine::crash::list(&dir).iter().take(5) {
                             println!("  {}  {}  {}", r.id, r.kind, r.message);
                         }
                         println!("more: solidcraft-cli crashes");
@@ -2061,7 +2055,7 @@ pub fn run() -> eframe::Result {
     // A start after a crash comes back to the crashed run's designs, not to the files and link the
     // first start was given (opening one may be what crashed it); with no record of them it opens
     // those files again. Safe mode, asked for, recovers nothing by itself.
-    let restore: Option<Vec<solidcraft_engine::recovery::Run>> = restart.as_ref().filter(|r| r.restore && !safe_mode).map(|r| r.crashed.clone());
+    let restore: Option<Vec<tanit_engine::recovery::Run>> = restart.as_ref().filter(|r| r.restore && !safe_mode).map(|r| r.crashed.clone());
     let launch_files = if restart.is_some() { std::mem::take(&mut files) } else { Vec::new() };
     let launch_read_only: Vec<String> = if read_only { launch_files.iter().map(|f| single_instance::absolute(f)).collect() } else { Vec::new() };
     if restart.is_some() {
@@ -2113,25 +2107,25 @@ pub fn run() -> eframe::Result {
     // An organization's `LogFolder` policy moves it; when that folder can't be written the log
     // stays in the data folder and says so. Read here because the logger comes first: the app's
     // own read of the policy later logs any value it ignores.
-    let managed = solidcraft_ui_egui::policy::load().log_folder().map(std::path::Path::to_path_buf);
-    let moved = managed.as_deref().and_then(solidcraft_ui_egui::log_file::install);
+    let managed = tanit_ui_egui::policy::load().log_folder().map(std::path::Path::to_path_buf);
+    let moved = managed.as_deref().and_then(tanit_ui_egui::log_file::install);
     if moved.is_none() {
-        if let Some(dir) = solidcraft_engine::recovery::data_dir() {
-            solidcraft_ui_egui::log_file::install(&dir.join("logs"));
+        if let Some(dir) = tanit_engine::recovery::data_dir() {
+            tanit_ui_egui::log_file::install(&dir.join("logs"));
         }
         if let Some(folder) = &managed {
             log::warn!("policy: LogFolder {} can't be written; the log stays in the data folder", folder.display());
         }
     }
-    log::info!("TANIT {} ({}) started", solidcraft_ui_egui::help::VERSION, solidcraft_ui_egui::help::commit());
+    log::info!("TANIT {} ({}) started", tanit_ui_egui::help::VERSION, tanit_ui_egui::help::commit());
     if let Some(why) = ignored_command_line {
         log::warn!("startup: {why}; the command line is ignored");
     }
     // `--max-file-size 2GB`: the largest files this run reads, over Preferences, never saved (#4086).
     if let Some(value) = max_file_size {
-        let applied = startup::max_file_size(value.as_deref()).and_then(|bytes| solidcraft_engine::io::limits::set_override(Some(bytes)));
+        let applied = startup::max_file_size(value.as_deref()).and_then(|bytes| tanit_engine::io::limits::set_override(Some(bytes)));
         if let Err(error) = applied {
-            solidcraft_engine::note!("TANIT: {error}");
+            tanit_engine::note!("TANIT: {error}");
             return Err(eframe::Error::AppCreation(std::io::Error::other(error).into()));
         }
     }
@@ -2140,7 +2134,7 @@ pub fn run() -> eframe::Result {
     let mut notes: Vec<String> = Vec::new();
     let mut failed_starts = 0;
     if let Some(dir) = &settings {
-        notes.extend(startup::check_settings(dir, &[solidcraft_ui_egui::prefs::STORAGE_KEY]));
+        notes.extend(startup::check_settings(dir, &[tanit_ui_egui::prefs::STORAGE_KEY]));
         failed_starts = startup::begin(dir);
     }
     if failed_starts >= startup::FAILED_STARTS_FOR_SAFE_MODE && !safe_mode {
@@ -2194,7 +2188,7 @@ pub fn run() -> eframe::Result {
     // graphics driver again (#24655).
     let tracked = control_port.is_none();
     let previous_failed = failed_starts > 0 || after_driver_loss;
-    let safe_build = format!("{} {}|{}", solidcraft_ui_egui::help::VERSION, solidcraft_ui_egui::help::commit(), gpu_probe::drivers_fingerprint());
+    let safe_build = format!("{} {}|{}", tanit_ui_egui::help::VERSION, tanit_ui_egui::help::commit(), gpu_probe::drivers_fingerprint());
     let safe_graphics = match backend_path_for_safe.as_ref() {
         Some(path) => match startup::update_safe_graphics(path, |record| {
             if let Some((failures, sticky)) = record.for_build(&safe_build) {
@@ -2223,7 +2217,7 @@ pub fn run() -> eframe::Result {
         None => safe_mode.then_some(startup::SafeGraphicsReason::Asked),
     };
     if let Some(reason) = safe_graphics {
-        solidcraft_engine::note!("TANIT graphics: safe graphics mode ({reason:?})");
+        tanit_engine::note!("TANIT graphics: safe graphics mode ({reason:?})");
     }
     let safe = safe_graphics.is_some();
     if safe_mode {
@@ -2232,7 +2226,7 @@ pub fn run() -> eframe::Result {
     let fallback_note = std::env::var(startup::FALLBACK_NOTE_ENV).ok().map(|s| s.chars().take(4096).collect::<String>()).or(backend_note);
     if let Some(note) = &fallback_note {
         log::warn!("{note}");
-        solidcraft_engine::note!("TANIT: {note}");
+        tanit_engine::note!("TANIT: {note}");
         notes.push(note.clone());
     }
     let saved_samples = if safe_mode { None } else { msaa() };
@@ -2252,12 +2246,12 @@ pub fn run() -> eframe::Result {
     let probe = if cpu_renderer {
         gpu_probe::Choice::default()
     } else {
-        let build = format!("{} {}", solidcraft_ui_egui::help::VERSION, solidcraft_ui_egui::help::commit());
+        let build = format!("{} {}", tanit_ui_egui::help::VERSION, tanit_ui_egui::help::commit());
         let adapter = graphics().and_then(|v| v.get("adapter").and_then(serde_json::Value::as_str).map(str::to_string));
         let choice = gpu_probe::run_for_launch(settings.as_deref(), backend_launch.backend.as_deref(), adapter.as_deref(), &build, previous_failed);
         mark("graphics start-up test");
         if !choice.waited.is_zero() {
-            solidcraft_engine::note!("TANIT graphics: start-up test took {:.0} ms", choice.waited.as_secs_f64() * 1000.0);
+            tanit_engine::note!("TANIT graphics: start-up test took {:.0} ms", choice.waited.as_secs_f64() * 1000.0);
         }
         choice
     };
@@ -2265,7 +2259,7 @@ pub fn run() -> eframe::Result {
     if probe.software {
         let why = probe.why.as_deref().unwrap_or_default();
         log::warn!("graphics: the start-up test failed ({why}); using the software renderer");
-        solidcraft_engine::note!("TANIT graphics: start-up test failed ({why}); using the software renderer");
+        tanit_engine::note!("TANIT graphics: start-up test failed ({why}); using the software renderer");
         cpu_renderer = true;
         // A newly chosen API that failed the test goes back to the one before; it is not
         // confirmed by a launch that ran on the software renderer.
@@ -2314,10 +2308,10 @@ pub fn run() -> eframe::Result {
     let mut restore_files = Vec::new();
     if let Some(restart) = &restart {
         let mut behind = None;
-        if let (Some(runs), Some(dir)) = (&restore, solidcraft_engine::recovery::default_dir()) {
-            let stuck = solidcraft_engine::recovery::stuck_reopen(&dir);
+        if let (Some(runs), Some(dir)) = (&restore, tanit_engine::recovery::default_dir()) {
+            let stuck = tanit_engine::recovery::stuck_reopen(&dir);
             if !stuck.is_empty() {
-                solidcraft_engine::recovery::clear_reopen(&dir);
+                tanit_engine::recovery::clear_reopen(&dir);
                 notes.push(format!(
                     "The last session stopped while reopening {}. It was not reopened this time; open it yourself if you need it.",
                     stuck.join(", ")
@@ -2338,22 +2332,22 @@ pub fn run() -> eframe::Result {
     }
     // The administrator's policy, read once here: it may turn crash capture off, and the app
     // keeps it below.
-    let policy = solidcraft_ui_egui::policy::load();
-    // Crashes leave a report in the crash folder (solidcraft_engine::crash, docs/crash-reports.md),
+    let policy = tanit_ui_egui::policy::load();
+    // Crashes leave a report in the crash folder (tanit_engine::crash, docs/crash-reports.md),
     // unless the policy turns them off: then nothing is captured, natively either.
-    let crashed = solidcraft_engine::crash::default_dir()
+    let crashed = tanit_engine::crash::default_dir()
         .filter(|_| policy.allows("crash_reports"))
         .map(|dir| {
-            let build = solidcraft_engine::crash::Build {
-                version: solidcraft_ui_egui::help::VERSION,
-                commit: solidcraft_ui_egui::help::commit(),
-                built: solidcraft_ui_egui::help::build_date(),
+            let build = tanit_engine::crash::Build {
+                version: tanit_ui_egui::help::VERSION,
+                commit: tanit_ui_egui::help::commit(),
+                built: tanit_ui_egui::help::build_date(),
             };
-            solidcraft_engine::crash::install(dir, build)
+            tanit_engine::crash::install(dir, build)
         })
         .unwrap_or_default();
     // The recovery folder also holds the reopen guard marker (#5064); read once, reused below.
-    let recovery_dir = solidcraft_engine::recovery::default_dir();
+    let recovery_dir = tanit_engine::recovery::default_dir();
     // A crash in native code (a graphics driver) says where it happened: the exception or signal
     // and the module on Windows and macOS, and on every system the startup step the app was in.
     #[cfg(target_os = "windows")]
@@ -2361,14 +2355,14 @@ pub fn run() -> eframe::Result {
     #[cfg(target_os = "macos")]
     native_crash_macos::install();
     #[cfg(target_os = "macos")]
-    watchdog::start_helper(solidcraft_engine::crash::native_paths().map(|(native, _)| native), restart.as_ref());
+    watchdog::start_helper(tanit_engine::crash::native_paths().map(|(native, _)| native), restart.as_ref());
     // Windows with only OpenGL to start: the system title bar instead of ours (#2063).
     let started = match &wgpu_options.wgpu_setup {
         eframe::egui_wgpu::WgpuSetup::CreateNew(setup) => setup.instance_descriptor.backends,
         _ => eframe::wgpu::Backends::all(),
     };
     let custom_titlebar = CUSTOM_TITLEBAR && app_titlebar_wanted() && !startup::system_title_bar(cfg!(target_os = "windows"), started);
-    solidcraft_engine::crash::phase("window");
+    tanit_engine::crash::phase("window");
     // The control channel's wake (#743): eframe's event loop proxy, handed over when the loop
     // starts, so the control server serves requests without waiting for a GUI frame.
     let wake = control_server::Wake::default();
@@ -2411,7 +2405,7 @@ pub fn run() -> eframe::Result {
     #[cfg(all(unix, not(target_os = "macos")))]
     let x11 = {
         // SOLIDCRAFT_WAYLAND wins over Preferences › Graphics › Window system (#3083).
-        let environment = solidcraft_engine::geom::env::var("WAYLAND");
+        let environment = tanit_engine::geom::env::var("WAYLAND");
         let preference = window_system_preference();
         let wayland_override = environment.as_deref().or(window_system_override(preference.as_deref()));
         let wayland_display = std::env::var_os("WAYLAND_DISPLAY").is_some();
@@ -2470,12 +2464,12 @@ pub fn run() -> eframe::Result {
             None => cc,
         };
         created_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
-        solidcraft_engine::crash::phase("app setup");
+        tanit_engine::crash::phase("app setup");
         mark("window and device ready");
-        solidcraft_ui_egui::install_logic_input_guard(&cc.egui_ctx);
-        solidcraft_ui_egui::fonts::setup_bundled_fonts(&cc.egui_ctx);
-        solidcraft_ui_egui::fonts::load_system_fonts_in_background(&cc.egui_ctx);
-        solidcraft_ui_egui::fonts::add_system_font_fallback(&cc.egui_ctx);
+        tanit_ui_egui::install_logic_input_guard(&cc.egui_ctx);
+        tanit_ui_egui::fonts::setup_bundled_fonts(&cc.egui_ctx);
+        tanit_ui_egui::fonts::load_system_fonts_in_background(&cc.egui_ctx);
+        tanit_ui_egui::fonts::add_system_font_fallback(&cc.egui_ctx);
         mark("fonts");
         let dialog_folder = DialogFolder::default();
         // The file chooser that opens may not be the desktop's own: the session bus is asked
@@ -2483,7 +2477,7 @@ pub fn run() -> eframe::Result {
         #[cfg(target_os = "linux")]
         desktop_chooser::start(&cc.egui_ctx);
         let mut app = SolveApp::new(Session::default(), services(cc, native_window.as_deref(), &dialog_folder));
-        app.apply_off_thread = Some(solidcraft_ui_egui::dialogs::APPLY_AT_ONCE);
+        app.apply_off_thread = Some(tanit_ui_egui::dialogs::APPLY_AT_ONCE);
         // Windows with OpenGL picked among every backend (the standard GPU startup): the
         // system title bar after all, as an OpenGL-only start gets it (#22530, #2063).
         let picked = cc.wgpu_render_state.as_ref().map(|rs| rs.adapter.get_info().backend);
@@ -2492,7 +2486,7 @@ pub fn run() -> eframe::Result {
         let custom_titlebar = custom_titlebar && !opengl_window;
         if switch_to_system {
             cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
-            solidcraft_engine::note!("TANIT window: OpenGL adapter; using the system title bar");
+            tanit_engine::note!("TANIT window: OpenGL adapter; using the system title bar");
         }
         app.custom_titlebar = custom_titlebar;
         #[cfg(target_os = "windows")]
@@ -2500,7 +2494,7 @@ pub fn run() -> eframe::Result {
             // Windows: the taskbar button shows the mark even when slow first frames keep the
             // taskbar waiting for the window's icon.
             if !native_frame::set_class_icon(creation_window) {
-                solidcraft_engine::note!("TANIT window: no class icon; the taskbar may show a generic one");
+                tanit_engine::note!("TANIT window: no class icon; the taskbar may show a generic one");
             }
             // Every window that draws TANIT's title bar hands it to Windows: the main
             // window here, a pop-out when it first draws its bar (#13996).
@@ -2509,21 +2503,21 @@ pub fn run() -> eframe::Result {
             // message (#1381).
             app.native_resize_border = custom_titlebar && native_frame::install(creation_window);
             if custom_titlebar && !app.native_resize_border {
-                solidcraft_engine::note!("TANIT window: no native resize border; egui edge zones instead");
+                tanit_engine::note!("TANIT window: no native resize border; egui edge zones instead");
             }
         }
         // macOS: AppKit must not move the window from a press on a tab or a bar button. On our
         // own runner the `CreationContext` has no window, so this takes the runner's (#13005).
         #[cfg(target_os = "macos")]
         if !native_titlebar_macos::install(creation_window) {
-            solidcraft_engine::note!("TANIT window: could not stop native title bar drags; tabs may move the window");
+            tanit_engine::note!("TANIT window: could not stop native title bar drags; tabs may move the window");
         }
         app.integrated_titlebar = cfg!(target_os = "macos");
         app.cpu_meshing = safe_mode || safe;
         app.safe_graphics = safe;
         app.graphics_probe_failed = probe_failed;
         app.graphics_fallback = fallback_note.clone();
-        let stored_ui = cc.storage.and_then(|s| solidcraft_ui_egui::prefs::stored(|k| s.get_string(k)));
+        let stored_ui = cc.storage.and_then(|s| tanit_ui_egui::prefs::stored(|k| s.get_string(k)));
         restore_preferences(&mut app, stored_ui.as_deref(), graphics().as_ref(), safe_mode);
         // Plugin approvals live in the plugins folder's grant store, shared with the command
         // line and headless MCP; safe mode keeps to its own empty preferences.
@@ -2532,16 +2526,16 @@ pub fn run() -> eframe::Result {
         }
         // The administrator's policy holds in safe mode too.
         app.policy = policy;
-        solidcraft_ui_egui::policy::enforce(&mut app);
+        tanit_ui_egui::policy::enforce(&mut app);
         // A person with no saved settings gets the organization's settings profile, once. Safe
         // mode keeps to the defaults, so it does not import the optional customization.
         if stored_ui.is_none() && !safe_mode {
-            solidcraft_ui_egui::policy::apply_settings_profile(&mut app);
+            tanit_ui_egui::policy::apply_settings_profile(&mut app);
         }
         #[cfg(feature = "usage-stats")]
-        app.load_usage_stats(cc.storage.and_then(|s| s.get_string(solidcraft_ui_egui::usage_stats::STORAGE_KEY)).as_deref());
+        app.load_usage_stats(cc.storage.and_then(|s| s.get_string(tanit_ui_egui::usage_stats::STORAGE_KEY)).as_deref());
         if let Some(path) = &theme_file
-            && let Err(e) = solidcraft_ui_egui::prefs::follow_theme_file_for_run(&mut app, path)
+            && let Err(e) = tanit_ui_egui::prefs::follow_theme_file_for_run(&mut app, path)
         {
             app.set_status(format!("--theme-file: {e}"), true);
         }
@@ -2557,10 +2551,10 @@ pub fn run() -> eframe::Result {
         // pictures drawn on it look (`gpu::window_device`). egui draws 1x (`multisampling`).
         // A GPU error before the 3D view's setup is logged, not wgpu's panic.
         if let Some(rs) = cc.wgpu_render_state.as_ref() {
-            solidcraft_ui_egui::gpu::log_window_errors(rs);
+            tanit_ui_egui::gpu::log_window_errors(rs);
         }
         let gpu = cc.wgpu_render_state.as_ref().map(|rs| LostWatch {
-            lost: solidcraft_ui_egui::gpu::watch_window(rs, 1).lost,
+            lost: tanit_ui_egui::gpu::watch_window(rs, 1).lost,
             after_loss: after_driver_loss,
             cpu_renderer,
             lost_at: None,
@@ -2576,7 +2570,7 @@ pub fn run() -> eframe::Result {
         // (docs/control-protocol.md).
         let ctx = cc.egui_ctx.clone();
         let control_wake = wake.clone();
-        solidcraft_ui_egui::control_switch::launch(
+        tanit_ui_egui::control_switch::launch(
             &mut app,
             Box::new(move |listen| control_server::start(listen, ctx.clone(), control_wake.clone())),
             control_port,
@@ -2610,17 +2604,17 @@ pub fn run() -> eframe::Result {
         // another stop, even during the setup, cannot bring it back.
         let cleared_background = after_loss && !app.preferences.background_shader.is_empty();
         if cleared_background {
-            let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
-            notes.push(solidcraft_ui_egui::tr!(language, "prefs.background_shader_after_loss", name = &app.preferences.background_shader));
+            let language = tanit_ui_text::Locale::for_language(&app.preferences.language);
+            notes.push(tanit_ui_egui::tr!(language, "prefs.background_shader_after_loss", name = &app.preferences.background_shader));
             app.preferences.background_shader.clear();
         }
         // After a crash: the design files the crashed run had open (its unsaved ones are recovered
         // below), marked as reopening as the last session's are (#5064).
         let files = if let (Some(_), Some(dir)) = (&restore, recovery_dir.as_deref()) {
-            solidcraft_engine::recovery::begin_reopen(dir, &restore_files);
+            tanit_engine::recovery::begin_reopen(dir, &restore_files);
             restore_files
         } else if files.is_empty() && !sample && control_port.is_none() {
-            let (reopen, skipped) = solidcraft_ui_egui::documents::reopen_plan(&app, recovery_dir.as_deref());
+            let (reopen, skipped) = tanit_ui_egui::documents::reopen_plan(&app, recovery_dir.as_deref());
             if !skipped.is_empty() {
                 let names: Vec<String> = skipped
                     .iter()
@@ -2652,7 +2646,7 @@ pub fn run() -> eframe::Result {
         let opening = sample || !files.is_empty();
         // Driven over the control channel, the app still waits for it before it takes commands:
         // clients take pictures of the view as soon as they are connected.
-        let mut setup = solidcraft_ui_egui::starting::Starting::default();
+        let mut setup = tanit_ui_egui::starting::Starting::default();
         if let Some(gpu_setup) = gpu_setup {
             if control_port.is_some() {
                 setup = setup.until("", move |a: &mut App, ctx| view_step(a, ctx, &gpu_setup));
@@ -2662,10 +2656,10 @@ pub fn run() -> eframe::Result {
         }
         let setup = setup
             .then(if opening { "starting.design" } else { "" }, move |a: &mut App, _ctx| {
-                solidcraft_engine::crash::phase("design");
+                tanit_engine::crash::phase("design");
                 let app = &mut a.solve;
                 if sample {
-                    if let Err(e) = app.session.run_script(&solidcraft_engine::sample::script()) {
+                    if let Err(e) = app.session.run_script(&tanit_engine::sample::script()) {
                         app.set_status(format!("sample: {e}"), true);
                     }
                     app.session.doc_mut().name = "Sample Plate".into();
@@ -2673,12 +2667,12 @@ pub fn run() -> eframe::Result {
                     app.session.undo.clear();
                     // Built straight into the session, so nothing asked for a fit: frame it at the
                     // home view as any opened design is (#9195). The fit waits for the first layout.
-                    app.cam.set_view(solidcraft_viewport::StandardView::Iso);
+                    app.cam.set_view(tanit_viewport::StandardView::Iso);
                     app.fit_view();
                 }
                 // Lock files next to open designs: a design open on another computer says so (#5467),
                 // the files given at launch included.
-                solidcraft_ui_egui::open_elsewhere::start(app);
+                tanit_ui_egui::open_elsewhere::start(app);
                 for (i, f) in files.iter().enumerate() {
                     // After a crash, the files the first start opened read-only open read-only again.
                     if i < read_only_count || launch_read_only.contains(f) {
@@ -2690,7 +2684,7 @@ pub fn run() -> eframe::Result {
                 // No file and no sample: the empty design takes Units of new designs (#1205).
                 // An opened file and the sample part keep the units they were saved or built with.
                 if files.is_empty() && !sample {
-                    solidcraft_ui_egui::prefs::apply_new_design(app);
+                    tanit_ui_egui::prefs::apply_new_design(app);
                 }
                 // No design given: the start page (not when driven over the control channel, whose
                 // clients expect the design view; `ui.home` shows it there).
@@ -2700,20 +2694,20 @@ pub fn run() -> eframe::Result {
                 }
             })
             .then("starting.recovery", move |a: &mut App, _ctx| {
-                solidcraft_engine::crash::phase("recovery");
+                tanit_engine::crash::phase("recovery");
                 let app = &mut a.solve;
                 // Autosave, and offer what crashed sessions left behind.
                 if let Some(dir) = recovery_dir.as_ref() {
-                    solidcraft_ui_egui::recovery_ui::start(app, dir, std::time::Duration::MAX);
-                    solidcraft_ui_egui::prefs::set_autosave(app);
+                    tanit_ui_egui::recovery_ui::start(app, dir, std::time::Duration::MAX);
+                    tanit_ui_egui::prefs::set_autosave(app);
                     // The copies follow every change, so a start after a crash loses nothing.
                     if let Some(autosave) = app.autosave.as_mut() {
                         autosave.keep_current = true;
                     }
-                    solidcraft_engine::recovery::prune_open_designs(dir);
+                    tanit_engine::recovery::prune_open_designs(dir);
                     // After a crash: its unsaved designs come back without asking.
                     if let Some(runs) = &restore {
-                        solidcraft_ui_egui::recovery_ui::restore_after_crash(app, runs);
+                        tanit_ui_egui::recovery_ui::restore_after_crash(app, runs);
                     }
                     // Safe mode keeps autosaving but offers nothing: the entries wait for a normal start.
                     if safe_mode {
@@ -2724,7 +2718,7 @@ pub fn run() -> eframe::Result {
                 // A start that restored the designs after a crash says so in its note instead of
                 // opening the crash report; the report is listed there as any other.
                 if restore.is_none() {
-                    solidcraft_ui_egui::crash_ui::announce(app, &crashed);
+                    tanit_ui_egui::crash_ui::announce(app, &crashed);
                 }
                 if !notes.is_empty() {
                     app.set_status(notes.join(" "), true);
@@ -2747,7 +2741,7 @@ pub fn run() -> eframe::Result {
                     a.native_menu = native_menu;
                 }
                 mark("app created");
-                solidcraft_engine::crash::phase("first frame");
+                tanit_engine::crash::phase("first frame");
             });
         Ok(App {
             // Before `app` moves: the settings as read, already on disk.
@@ -2787,7 +2781,7 @@ pub fn run() -> eframe::Result {
             #[cfg(target_os = "windows")]
             window_move,
             #[cfg(target_os = "windows")]
-            wheel_gestures: solidcraft_ui_egui::WebWheelGestures::every_point_swipes(),
+            wheel_gestures: tanit_ui_egui::WebWheelGestures::every_point_swipes(),
         })
     };
     let mut kept = None;
@@ -2844,18 +2838,14 @@ fn gpu_setup(app: &mut SolveApp, rs: &eframe::egui_wgpu::RenderState, saved_samp
         _ => None,
     };
     if !app.preferences.graphics_adapter.is_empty() && !info.name.eq_ignore_ascii_case(app.preferences.graphics_adapter.as_str()) {
-        solidcraft_engine::note!(
-            "TANIT graphics: preferred adapter {:?} was not used; using {:?} instead",
-            app.preferences.graphics_adapter,
-            info.name
-        );
+        tanit_engine::note!("TANIT graphics: preferred adapter {:?} was not used; using {:?} instead", app.preferences.graphics_adapter, info.name);
     }
     let samples = scene_msaa_request(saved_samples);
     // Read from the device itself: no second instance lists every adapter for it.
     let float_depth = !safe && rs.device.features().contains(startup::FLOAT_DEPTH_STENCIL);
     let depth_bits = if float_depth { FLOAT_DEPTH_BITS } else { DEPTH_BITS };
     let supported = scene_sample_choices(depth_bits, STENCIL_BITS, |depth| {
-        solidcraft_ui_egui::gpu::supported_msaa_samples(&rs.adapter, &rs.device, rs.target_format, depth)
+        tanit_ui_egui::gpu::supported_msaa_samples(&rs.adapter, &rs.device, rs.target_format, depth)
     });
     // Safe graphics draws the scene without anti-aliasing; the saved choice is kept. The
     // software renderer draws 1x unless a level was chosen (#3321).
@@ -2877,19 +2867,19 @@ fn compile_pipelines_off_thread(backend: eframe::wgpu::Backend) -> bool {
 /// view is being prepared. The pipelines go in use the frame after it is done. `true` once it is
 /// over: the view has its pipelines, or says it can't draw (the compile failed).
 ///
-/// [`Worker`]: solidcraft_ui_egui::starting::Worker
+/// [`Worker`]: tanit_ui_egui::starting::Worker
 fn view_step(a: &mut App, ctx: &egui::Context, gpu: &GpuSetup) -> bool {
-    use solidcraft_ui_egui::starting::{Poll, Worker};
+    use tanit_ui_egui::starting::{Poll, Worker};
     let gpu_meshing = !a.solve.cpu_meshing;
     let (scene_samples, depth_bits) = (gpu.scene_samples, gpu.depth_bits);
     let build = move |rs: &eframe::egui_wgpu::RenderState| {
         let built = SolveApp::build_wgpu_split(rs, depth_bits, STENCIL_BITS, scene_samples, gpu_meshing);
-        solidcraft_ui_egui::gpu::install_picture_renderer(rs);
+        tanit_ui_egui::gpu::install_picture_renderer(rs);
         built
     };
     let Some(job) = &a.gpu_job else {
         let info = gpu.rs.adapter.get_info();
-        solidcraft_engine::note!(
+        tanit_engine::note!(
             "TANIT graphics: {:?}, MSAA {scene_samples}x (requested {}x), {} ({:?})",
             info.backend,
             gpu.samples,
@@ -2898,10 +2888,10 @@ fn view_step(a: &mut App, ctx: &egui::Context, gpu: &GpuSetup) -> bool {
         );
         // A new device after a loss is no startup step (`device_recovery`).
         if !a.up {
-            solidcraft_engine::crash::phase("viewport pipelines (shader compile)");
+            tanit_engine::crash::phase("viewport pipelines (shader compile)");
         }
         // Home's pictures, drawn off the window thread, wait for the renderer the compile installs.
-        solidcraft_engine::capture::coming(true);
+        tanit_engine::capture::coming(true);
         a.solve.viewport.gpu_preparing = true;
         if !compile_pipelines_off_thread(info.backend) {
             log::info!("viewport pipelines: {:?} uses one context; compiling on the window's thread", info.backend);
@@ -2927,7 +2917,7 @@ fn view_step(a: &mut App, ctx: &egui::Context, gpu: &GpuSetup) -> bool {
         // than staying empty.
         Poll::Failed => {
             a.solve.gpu_unavailable();
-            solidcraft_engine::capture::coming(false);
+            tanit_engine::capture::coming(false);
         }
     }
     a.gpu_job = None;
@@ -2936,7 +2926,7 @@ fn view_step(a: &mut App, ctx: &egui::Context, gpu: &GpuSetup) -> bool {
 }
 
 /// The viewport's pipelines, compiled beside the window, in use.
-fn gpu_ready(a: &mut App, gpu: &GpuSetup, built: solidcraft_ui_egui::WgpuBuilt) {
+fn gpu_ready(a: &mut App, gpu: &GpuSetup, built: tanit_ui_egui::WgpuBuilt) {
     let app = &mut a.solve;
     app.adopt_wgpu(&gpu.rs, built);
     let scene_samples = app.viewport.gpu.map_or(gpu.scene_samples, |g| g.samples);
@@ -2946,11 +2936,11 @@ fn gpu_ready(a: &mut App, gpu: &GpuSetup, built: solidcraft_ui_egui::WgpuBuilt) 
     #[cfg(target_os = "windows")]
     native_crash::reinstall();
     // Reflect a confirmed probe fallback or an unsupported saved count in Graphics.
-    solidcraft_ui_egui::prefs::check_msaa(app, u32::from(gpu.samples));
+    tanit_ui_egui::prefs::check_msaa(app, u32::from(gpu.samples));
     let info = gpu.rs.adapter.get_info();
     // As the adapter step names it (`startup_step`), so a report reads the API, adapter and driver
     // of the run that failed (`crash::graphics`).
-    solidcraft_engine::crash::set_environment(&format!(
+    tanit_engine::crash::set_environment(&format!(
         "Renderer: {:?} {} ({:?}, driver {} {}), MSAA {scene_samples}x",
         info.backend, info.name, info.device_type, info.driver, info.driver_info
     ));
@@ -2982,10 +2972,10 @@ fn wgpu_options(cpu: bool, preference: Option<&str>) -> eframe::egui_wgpu::WgpuC
         // egui-wgpu reads BackendOptions straight from the environment. Override only the
         // compiler so the main window and software recovery share the headless/probe policy:
         // Windows must never load an unrelated DXC from PATH.
-        setup.instance_descriptor.backend_options.dx12.shader_compiler = solidcraft_viewport_gpu::dx12_compiler();
+        setup.instance_descriptor.backend_options.dx12.shader_compiler = tanit_viewport_gpu::dx12_compiler();
         let env_set = std::env::var(startup::WGPU_BACKEND_ENV).is_ok_and(|v| !v.trim().is_empty());
         if let Some(backends) = startup::window_backends(cfg!(target_os = "windows"), env_set, cpu, preference) {
-            solidcraft_engine::note!("TANIT graphics: starting {backends:?}");
+            tanit_engine::note!("TANIT graphics: starting {backends:?}");
             setup.instance_descriptor.backends = backends;
         }
         let environment = std::env::var("WGPU_ADAPTER_NAME").ok();
@@ -2995,7 +2985,7 @@ fn wgpu_options(cpu: bool, preference: Option<&str>) -> eframe::egui_wgpu::WgpuC
         // adapter's own sample counts and 32-bit float depth with stencil where offered
         // (`window_device_request`).
         let base = setup.device_descriptor.clone();
-        setup.device_descriptor = std::sync::Arc::new(move |adapter| solidcraft_viewport_gpu::window_device_request(adapter, base(adapter)));
+        setup.device_descriptor = std::sync::Arc::new(move |adapter| tanit_viewport_gpu::window_device_request(adapter, base(adapter)));
     }
     options
 }
@@ -3010,12 +3000,12 @@ fn no_window(
     backend_attempt: Option<&(std::path::PathBuf, startup::BackendAttempt)>,
 ) -> eframe::Result {
     log::error!("the window could not open: {error}");
-    solidcraft_engine::note!("TANIT: the window could not open: {error}");
+    tanit_engine::note!("TANIT: the window could not open: {error}");
     // This failure was handled, so neither the marker nor the journal should call it a crash.
     if let Some(dir) = settings {
         startup::started(dir);
     }
-    solidcraft_engine::crash::end_session();
+    tanit_engine::crash::end_session();
     // A rejected UI choice goes back to its previous API before the software renderer.
     // This is separate from startup::started: a handled failure is not confirmation.
     if let Some((path, attempt)) = backend_attempt {
@@ -3043,7 +3033,7 @@ fn no_window(
         let previous = std::env::var(startup::FALLBACK_NOTE_ENV).unwrap_or_default();
         let note = startup::fallback_note(&previous, &error.to_string());
         log::warn!("{note}");
-        solidcraft_engine::note!("TANIT: {note}");
+        tanit_engine::note!("TANIT: {note}");
         let mut command = std::process::Command::new(exe);
         command
             .args(std::env::args_os().skip(1))
@@ -3054,10 +3044,10 @@ fn no_window(
         // without a safe graphics record (`--control`, no settings folder) gets no safe graphics
         // mode to bring eframe's back (`own_runner::chosen`).
         // Only `own` or `eframe` is a choice; anything else is no choice and gets eframe's too.
-        let named = solidcraft_engine::geom::env::var(own_runner::ENV)
+        let named = tanit_engine::geom::env::var(own_runner::ENV)
             .is_some_and(|v| v.trim().eq_ignore_ascii_case("own") || v.trim().eq_ignore_ascii_case("eframe"));
         if !named {
-            command.env(format!("{}{}", solidcraft_engine::geom::env::PREFIX, own_runner::ENV), "eframe");
+            command.env(format!("{}{}", tanit_engine::geom::env::PREFIX, own_runner::ENV), "eframe");
         }
         match command.status() {
             Ok(status) if status.success() => return Ok(()),
@@ -3262,8 +3252,8 @@ mod backend_tests {
 #[cfg(test)]
 mod tickets_http_tests {
     use super::tickets_call;
-    use solidcraft_ui_egui::agent_chat::backend::HttpRequest;
     use std::io::{Read, Write};
+    use tanit_ui_egui::agent_chat::backend::HttpRequest;
 
     /// A server that answers without a length and keeps the connection open unless the request
     /// asked to close it: the reply ends only when the connection does (#17932).
@@ -3377,8 +3367,8 @@ mod prefs_writer_tests {
     #[test]
     fn app_management_mcp_tools_reach_the_real_ui_without_dialogs() {
         use serde_json::{Value, json};
-        struct Desktop(solidcraft_ui_egui::scenario::Harness);
-        impl solidcraft_mcp::Backend for Desktop {
+        struct Desktop(tanit_ui_egui::scenario::Harness);
+        impl tanit_mcp::Backend for Desktop {
             fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
                 let reply = self.0.call(method, params);
                 if reply["ok"] == true {
@@ -3395,13 +3385,13 @@ mod prefs_writer_tests {
             }
         }
         fn call(b: &mut Desktop, tool: &str, args: Value, fails: bool) -> Value {
-            let reply = solidcraft_mcp::call_tool(b, tool, &args);
+            let reply = tanit_mcp::call_tool(b, tool, &args);
             assert_eq!(reply["isError"] == true, fails, "{tool}: {reply}");
             assert!(b.0.app.docs.closing.is_none() && b.0.app.docs.quitting.is_none());
             assert!(!b.0.app.prefs_window.shell.open);
             reply
         }
-        let mut b = Desktop(solidcraft_ui_egui::scenario::Harness::new());
+        let mut b = Desktop(tanit_ui_egui::scenario::Harness::new());
         b.0.app.run("parameters.add", json!({"name": "width", "expression": "12 mm"})).unwrap();
         let original = b.0.app.session.document_id.clone();
         call(&mut b, "documents", json!({"action": "new"}), false);
@@ -3424,7 +3414,7 @@ mod prefs_writer_tests {
         if let Ok(dir) = std::env::var("SOLIDCRAFT_APP_TOOLS_EVIDENCE") {
             // Real egui UI paint, not a native-window or geometry-rendering claim.
             let ctx = egui::Context::default();
-            solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
+            tanit_ui_egui::fonts::setup_bundled_fonts(&ctx);
             let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 1000.0));
             let mut textures = std::collections::HashMap::new();
             let mut shapes = Vec::new();
@@ -3434,13 +3424,11 @@ mod prefs_writer_tests {
                     b.0.app.logic(ui.ctx());
                     b.0.app.ui(ui);
                 });
-                solidcraft_ui_kit::test_textures_update(&mut textures, &output.textures_delta);
+                tanit_ui_kit::test_textures_update(&mut textures, &output.textures_delta);
                 shapes = output.shapes;
             }
             std::fs::create_dir_all(&dir).unwrap();
-            solidcraft_ui_kit::test_raster(&ctx, shapes, 1.0, screen, &textures)
-                .save(std::path::Path::new(&dir).join("app-tools-no-dialog.png"))
-                .unwrap();
+            tanit_ui_kit::test_raster(&ctx, shapes, 1.0, screen, &textures).save(std::path::Path::new(&dir).join("app-tools-no-dialog.png")).unwrap();
         }
         call(&mut b, "documents", json!({"action": "close", "force": true}), false);
         assert_eq!(b.0.app.docs.count(), 1);
@@ -3455,8 +3443,8 @@ mod prefs_writer_tests {
     #[test]
     fn assistant_mcp_tools_reach_the_real_ui_and_leave_the_composer_alone() {
         use serde_json::{Value, json};
-        struct Desktop(solidcraft_ui_egui::scenario::Harness);
-        impl solidcraft_mcp::Backend for Desktop {
+        struct Desktop(tanit_ui_egui::scenario::Harness);
+        impl tanit_mcp::Backend for Desktop {
             fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
                 let reply = self.0.call(method, params);
                 if reply["ok"] == true {
@@ -3473,23 +3461,23 @@ mod prefs_writer_tests {
             }
         }
         let text = |reply: &Value| reply["content"][0]["text"].as_str().unwrap_or_default().to_string();
-        let mut b = Desktop(solidcraft_ui_egui::scenario::Harness::new());
+        let mut b = Desktop(tanit_ui_egui::scenario::Harness::new());
         b.0.app.preferences.ai_features = true;
         b.0.app.agent_chat.input = "a half-written message".into();
 
-        let list = solidcraft_mcp::call_tool(&mut b, "assistant_list", &json!({}));
+        let list = tanit_mcp::call_tool(&mut b, "assistant_list", &json!({}));
         assert_ne!(list["isError"], true, "{list}");
         let listed: Value = serde_json::from_str(&text(&list)).unwrap();
         assert_eq!(listed["tabs"].as_array().map(Vec::len), Some(1), "{listed}");
         assert_eq!(listed["tabs"][0]["document"], json!(b.0.app.session.document_id));
 
-        let read = solidcraft_mcp::call_tool(&mut b, "assistant_read", &json!({"include_model_summary": true}));
+        let read = tanit_mcp::call_tool(&mut b, "assistant_read", &json!({"include_model_summary": true}));
         assert_ne!(read["isError"], true, "{read}");
         let read: Value = serde_json::from_str(&text(&read)).unwrap();
         assert_eq!((read["items"].clone(), read["failures"].clone()), (json!([]), json!([])), "{read}");
         assert_eq!((read["model"]["bodies_count"].as_u64(), read["model"]["features_count"].as_u64()), (Some(0), Some(0)), "{read}");
 
-        let wait = solidcraft_mcp::call_tool(&mut b, "assistant_wait", &json!({"timeout_ms": 5_000, "summary_only": true}));
+        let wait = tanit_mcp::call_tool(&mut b, "assistant_wait", &json!({"timeout_ms": 5_000, "summary_only": true}));
         assert_ne!(wait["isError"], true, "{wait}");
         let waited: Value = serde_json::from_str(&text(&wait)).unwrap();
         assert_eq!(
@@ -3500,15 +3488,15 @@ mod prefs_writer_tests {
         assert_eq!(waited["model"]["features_count"], 0, "{waited}");
 
         // No agent is installed or configured here: the start fails, so nothing was sent.
-        let sent = solidcraft_mcp::call_tool(&mut b, "assistant_send", &json!({"prompt": "Add a 5 mm hole"}));
+        let sent = tanit_mcp::call_tool(&mut b, "assistant_send", &json!({"prompt": "Add a 5 mm hole"}));
         assert_eq!(sent["isError"], true, "{sent}");
         assert!(text(&sent).contains("nothing was sent"), "{sent}");
         assert_eq!(b.0.app.agent_chat.input, "a half-written message");
-        assert!(!b.0.app.agent_chat.items.iter().any(|i| matches!(i, solidcraft_ui_egui::agent_chat::Item::User { .. })));
+        assert!(!b.0.app.agent_chat.items.iter().any(|i| matches!(i, tanit_ui_egui::agent_chat::Item::User { .. })));
 
-        let stop = solidcraft_mcp::call_tool(&mut b, "assistant_stop", &json!({}));
+        let stop = tanit_mcp::call_tool(&mut b, "assistant_stop", &json!({}));
         assert_ne!(stop["isError"], true, "{stop}");
-        let reset = solidcraft_mcp::call_tool(&mut b, "assistant_reset", &json!({}));
+        let reset = tanit_mcp::call_tool(&mut b, "assistant_reset", &json!({}));
         assert_ne!(reset["isError"], true, "{reset}");
         let reset_val: Value = serde_json::from_str(&text(&reset)).unwrap();
         assert_eq!(reset_val["reset"], true, "{reset_val}");
@@ -3523,16 +3511,16 @@ mod prefs_writer_tests {
             ("assistant_reset", json!({})),
             ("assistant_wait", json!({})),
         ] {
-            let reply = solidcraft_mcp::call_tool(&mut b, tool, &args);
+            let reply = tanit_mcp::call_tool(&mut b, tool, &args);
             assert_eq!(reply["isError"], true, "{tool}: {reply}");
             assert!(text(&reply).contains("turned off"), "{tool}: {reply}");
         }
     }
 
     use super::PrefsWriter;
-    use solidcraft_ui_egui::prefs::{NavigatorStyle, STORAGE_KEY};
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
+    use tanit_ui_egui::prefs::{NavigatorStyle, STORAGE_KEY};
 
     /// eframe's settings file: what was flushed to disk is what the next start reads.
     #[derive(Default)]
@@ -3558,8 +3546,8 @@ mod prefs_writer_tests {
         }
     }
 
-    fn new_app() -> solidcraft_ui_egui::SolveApp {
-        solidcraft_ui_egui::SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default())
+    fn new_app() -> tanit_ui_egui::SolveApp {
+        tanit_ui_egui::SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default())
     }
 
     #[test]
@@ -3600,7 +3588,7 @@ mod prefs_writer_tests {
 
         // The next start reads them.
         let mut next = new_app();
-        let stored = solidcraft_ui_egui::prefs::stored(|k| disk.flushed.get(k).cloned()).expect("settings on disk");
+        let stored = tanit_ui_egui::prefs::stored(|k| disk.flushed.get(k).cloned()).expect("settings on disk");
         next.load_prefs(&stored);
         assert_eq!(next.preferences.navigator_style, NavigatorStyle::Custom);
         assert_eq!(next.preferences.display_quality, "fine");
@@ -3712,7 +3700,7 @@ mod prefs_writer_tests {
         assert_eq!(writer.store(&mut disk, app.prefs(), then), None);
         assert_eq!(disk.flushes, 3);
         let mut next = new_app();
-        let stored = solidcraft_ui_egui::prefs::stored(|k| disk.flushed.get(k).cloned()).expect("settings on disk");
+        let stored = tanit_ui_egui::prefs::stored(|k| disk.flushed.get(k).cloned()).expect("settings on disk");
         next.load_prefs(&stored);
         assert_eq!(next.preferences.ui_scale, 1.25 + 93.0 / 100.0, "the value the drag ended at");
         assert!(!writer.due(false, then + frame), "nothing waits any more");
@@ -3856,11 +3844,11 @@ mod viewport_tests {
     fn fullscreen_bar_starts_at_the_top_and_undo_redo_keep_working() {
         use egui::{Event, PointerButton, Pos2, RawInput, Rect, ViewportId, vec2};
         use serde_json::json;
-        use solidcraft_ui_egui::scenario::handle_at;
+        use tanit_ui_egui::scenario::handle_at;
 
         for (zoom, retina) in [(1.0, 1.0), (1.0, 2.0), (1.5, 2.0), (2.0, 2.0)] {
             let ctx = egui::Context::default();
-            solidcraft_ui_egui::fonts::setup_bundled_fonts(&ctx);
+            tanit_ui_egui::fonts::setup_bundled_fonts(&ctx);
             ctx.set_zoom_factor(zoom);
             let mut app = super::SolveApp::new(super::Session::default(), Default::default());
             app.integrated_titlebar = true;
@@ -3955,8 +3943,8 @@ mod msaa_tests {
     /// compiler selection with the same bundle policy used by headless instances.
     #[test]
     fn window_and_recovery_use_the_shared_dx12_compiler() {
-        let expected = format!("{:?}", solidcraft_viewport_gpu::dx12_compiler());
-        let headless = solidcraft_viewport_gpu::instance_descriptor_from_env();
+        let expected = format!("{:?}", tanit_viewport_gpu::dx12_compiler());
+        let headless = tanit_viewport_gpu::instance_descriptor_from_env();
         assert_eq!(format!("{:?}", headless.backend_options.dx12.shader_compiler), expected);
         for options in [super::wgpu_options(false, None), super::wgpu_options(true, None), super::software_wgpu_options()] {
             let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = options.wgpu_setup else { panic!("the window creates its instance") };
@@ -3978,7 +3966,7 @@ mod msaa_tests {
     #[test]
     fn safe_mode_preserves_graphics_choices_when_changing_antialiasing() {
         use serde_json::{Value, json};
-        use solidcraft_ui_egui::scenario::Harness;
+        use tanit_ui_egui::scenario::Harness;
 
         for choice in ["wayland", "x11"] {
             let mut h = Harness::new();
@@ -4017,7 +4005,7 @@ mod msaa_tests {
     #[test]
     fn a_recovered_device_takes_the_antialiasing_saved_now() {
         use serde_json::json;
-        use solidcraft_ui_egui::scenario::Harness;
+        use tanit_ui_egui::scenario::Harness;
 
         let mut h = Harness::new();
         let path = h.dir.join("graphics.json");
@@ -4050,7 +4038,7 @@ mod msaa_tests {
     #[test]
     fn startup_window_system_survives_changing_antialiasing() {
         use serde_json::{Value, json};
-        use solidcraft_ui_egui::scenario::Harness;
+        use tanit_ui_egui::scenario::Harness;
 
         for choice in ["wayland", "x11", "auto", " wayland ", " x11 "] {
             for stale in [None, Some("auto"), Some("wayland"), Some("x11")] {

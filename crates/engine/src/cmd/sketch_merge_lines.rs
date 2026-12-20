@@ -12,10 +12,10 @@ use std::f64::consts::{PI, TAU};
 
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_doc::{FeatureKind, SketchId};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::affine;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Sketch};
+use tanit_doc::{FeatureKind, SketchId};
+use tanit_geom::prelude::*;
+use tanit_kernel::affine;
+use tanit_sketch::{ConstraintKind, CurveKind, Sketch};
 
 use super::sketch::{add_c, coincident_points, edit};
 use super::sketch_store;
@@ -246,7 +246,7 @@ fn merge(sk: &mut Sketch, ids: &[String], cmd: &str) -> Result<(String, Vec<Stri
 /// went: the line list names the merged line `kept` in its place, and its names and corner
 /// overrides go. A Rotate step, or a member's own turn, on a line that went turns the merged line. The names of the
 /// features changed.
-fn follow_frames(doc: &mut solidcraft_doc::Document, sketch: u64, kept: &str, removed: &[String]) -> Vec<String> {
+fn follow_frames(doc: &mut tanit_doc::Document, sketch: u64, kept: &str, removed: &[String]) -> Vec<String> {
     let gone = |l: &str| removed.iter().any(|r| r == l);
     let mut changed = Vec::new();
     let mut frames = Vec::new();

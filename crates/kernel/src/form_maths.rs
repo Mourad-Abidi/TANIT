@@ -1,4 +1,4 @@
-//! The Forms editor's maths the router answers, as `solidcraft_kernel::form_maths`: directions
+//! The Forms editor's maths the router answers, as `tanit_kernel::form_maths`: directions
 //! and components along them ([`segment_direction`], [`component_along`]), editing frames
 //! ([`selection_unit`], [`selection_normal`], [`selection_axes`], [`selection_frame`],
 //! [`guide_frame`], [`transport_detail`]), boundary readings ([`winding_normal`],
@@ -29,16 +29,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::affine::Matrix;
-use solidcraft_kernel_api::record::brep::Curve;
-use solidcraft_kernel_api::record::{Plane, Vec3};
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::affine::Matrix;
+use tanit_kernel_api::record::brep::Curve;
+use tanit_kernel_api::record::{Plane, Vec3};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::services;
+use tanit_kernel_solidcore::services;
 
 /// A Forms call refused, in the kernel's words.
 #[derive(Clone, Debug, PartialEq, Eq)]

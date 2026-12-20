@@ -4,10 +4,10 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
-use solidcraft_feature_sheet_metal::Query;
-use solidcraft_kernel::api::Vec3;
-use solidcraft_kernel::history::{Change, FaceOrigin, FaceProv, History};
-use solidcraft_kernel::{Body, BoolOp, CommonAxis, FaceSurface, PointClass, face_surface};
+use tanit_feature_sheet_metal::Query;
+use tanit_kernel::api::Vec3;
+use tanit_kernel::history::{Change, FaceOrigin, FaceProv, History};
+use tanit_kernel::{Body, BoolOp, CommonAxis, FaceSurface, PointClass, face_surface};
 
 use crate::ModelBody;
 use crate::lineage::{Lineage, Operand};
@@ -44,7 +44,7 @@ impl ThreadedHole {
     /// A cylinder of `radius` about the hole's axis, just past both rims.
     fn tool(&self, radius: f64) -> Option<Body> {
         let base = self.origin + self.axis * (self.span.0 - self.past);
-        solidcraft_kernel::cylinder(base, self.axis, radius, self.span.1 - self.span.0 + 2.0 * self.past).ok()
+        tanit_kernel::cylinder(base, self.axis, radius, self.span.1 - self.span.0 + 2.0 * self.past).ok()
     }
 }
 
@@ -90,32 +90,32 @@ pub fn plain_threaded_holes(b: &Body) -> Option<(Body, Vec<Option<usize>>)> {
         return None;
     }
     let tol = b.tolerance();
-    let volume = |x: &Body| solidcraft_kernel::measure_mass(x).ok().map(|m| m.volume);
+    let volume = |x: &Body| tanit_kernel::measure_mass(x).ok().map(|m| m.volume);
     for h in &holes {
-        if let Some(cut) = solidcraft_kernel::boolean(b, &h.tool(h.crest)?, BoolOp::Intersect).ok()?
+        if let Some(cut) = tanit_kernel::boolean(b, &h.tool(h.crest)?, BoolOp::Intersect).ok()?
             && volume(&cut)? > h.slack(h.crest, tol)
         {
             return None;
         }
     }
     let faces: Vec<usize> = holes.iter().flat_map(|h| h.faces.iter().copied()).collect();
-    let mut body = solidcraft_kernel::delete_faces(b, &faces).ok()?;
+    let mut body = tanit_kernel::delete_faces(b, &faces).ok()?;
     let mut from: Vec<Option<usize>> = single_origins(&body)?;
     for h in &holes {
-        body = solidcraft_kernel::boolean(&body, &h.tool(h.crest)?, BoolOp::Cut).ok()??;
+        body = tanit_kernel::boolean(&body, &h.tool(h.crest)?, BoolOp::Cut).ok()??;
         from = single_origins(&body)?.into_iter().map(|m| m.and_then(|m| from.get(m).copied().flatten())).collect();
     }
     // Material may only be added, and only within each thread's reach.
     let slack: f64 = holes.iter().map(|h| h.slack(h.reach(), tol)).sum();
-    if let Some(removed) = solidcraft_kernel::boolean(b, &body, BoolOp::Cut).ok()?
+    if let Some(removed) = tanit_kernel::boolean(b, &body, BoolOp::Cut).ok()?
         && volume(&removed)? > slack
     {
         return None;
     }
-    let mut added = solidcraft_kernel::boolean(&body, b, BoolOp::Cut).ok()?;
+    let mut added = tanit_kernel::boolean(&body, b, BoolOp::Cut).ok()?;
     for h in &holes {
         let Some(left) = added else { break };
-        added = solidcraft_kernel::boolean(&left, &h.tool(h.reach())?, BoolOp::Cut).ok()?;
+        added = tanit_kernel::boolean(&left, &h.tool(h.reach())?, BoolOp::Cut).ok()?;
     }
     match added {
         Some(beyond) if volume(&beyond)? > slack => None,
@@ -208,19 +208,19 @@ fn hole_of(b: &Body, kinds: &[Option<FaceSurface>], mut faces: Vec<usize>, rims:
         return None;
     }
     revolved.extend(rims.iter().map(|r| (b, *r)));
-    let CommonAxis::About { origin, axis, .. } = solidcraft_kernel::common_axis(&revolved).ok()? else { return None };
+    let CommonAxis::About { origin, axis, .. } = tanit_kernel::common_axis(&revolved).ok()? else { return None };
     let (origin, axis) = (Vec3::new(origin[0], origin[1], origin[2]), Vec3::new(axis[0], axis[1], axis[2]));
     // A thread's flanks wind right round the axis and each leans along it; the crest is the
     // nearest they come to it, the root the farthest. A cone or cylinder reaching past them (an
     // entry chamfer, a countersink) is no part of the thread: the hole stays as it is.
     let tol = b.tolerance();
     for &f in &flanks {
-        if !(solidcraft_kernel::faces_about_axis(b, &[f], origin, axis).ok()?.lean > FLANK_LEAN) {
+        if !(tanit_kernel::faces_about_axis(b, &[f], origin, axis).ok()?.lean > FLANK_LEAN) {
             return None;
         }
     }
-    let wound = solidcraft_kernel::faces_about_axis(b, &flanks, origin, axis).ok()?;
-    let wall = solidcraft_kernel::faces_about_axis(b, &faces, origin, axis).ok()?;
+    let wound = tanit_kernel::faces_about_axis(b, &flanks, origin, axis).ok()?;
+    let wall = tanit_kernel::faces_about_axis(b, &faces, origin, axis).ok()?;
     let (crest, root) = (wound.near, wound.far);
     let allow = 10.0 * tol + 1e-3 * (root - crest);
     if !(wound.gap < FLANK_GAP && crest > tol && root - crest > tol && wall.near > crest - allow && wall.far < root + allow) {
@@ -228,7 +228,7 @@ fn hole_of(b: &Body, kinds: &[Option<FaceSurface>], mut faces: Vec<usize>, rims:
     }
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
     for &r in rims {
-        for level in solidcraft_kernel::meeting_levels_on_axis(kinds[r].as_ref()?, origin, axis)? {
+        for level in tanit_kernel::meeting_levels_on_axis(kinds[r].as_ref()?, origin, axis)? {
             (lo, hi) = (lo.min(level), hi.max(level));
         }
     }
@@ -242,7 +242,7 @@ fn hole_of(b: &Body, kinds: &[Option<FaceSurface>], mut faces: Vec<usize>, rims:
         .iter()
         .all(|level| matches!(b.classify_point(origin + axis * *level), Ok(PointClass::Outside)));
     // A hole's thread is cut into material round it; an external thread's root has air beyond it.
-    let held = solidcraft_kernel::points_round_axis(origin, axis, 0.5 * (lo + hi), 0.5 * (root + hole.reach()), 4)?
+    let held = tanit_kernel::points_round_axis(origin, axis, 0.5 * (lo + hi), 0.5 * (root + hole.reach()), 4)?
         .into_iter()
         .all(|p| matches!(b.classify_point(p), Ok(PointClass::Inside)));
     (open && held).then_some(hole)

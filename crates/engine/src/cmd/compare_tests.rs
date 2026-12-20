@@ -2,7 +2,7 @@ use cad_geom::det::DetMath;
 use std::time::Duration;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -350,19 +350,19 @@ fn a_cancelled_cut_says_so_and_the_bodies_cut_again() {
     let budget = super::CutLimits { checks: super::cut_budget(a, b), time: super::CUT_TIME_LIMIT };
     assert!(budget.checks >= super::CUT_BUDGET_BASE);
 
-    let stop = solidcraft_kernel::Stop::new();
+    let stop = tanit_kernel::Stop::new();
     stop.stop();
     let r = stop.within(|| super::cut_pieces(a, b, budget));
     assert!(matches!(r, Err(super::CutFailure::Cancelled)), "{r:?}");
 
     struct Cancelled;
-    impl solidcraft_kernel::watch::Watch for Cancelled {
+    impl tanit_kernel::watch::Watch for Cancelled {
         fn cancelled(&self) -> bool {
             true
         }
         fn progress(&self, _stage: &'static str, _done: usize, _total: usize) {}
     }
-    let r = solidcraft_kernel::watch::watching(std::sync::Arc::new(Cancelled), || super::cut_pieces(a, b, budget));
+    let r = tanit_kernel::watch::watching(std::sync::Arc::new(Cancelled), || super::cut_pieces(a, b, budget));
     assert!(matches!(r, Err(super::CutFailure::Cancelled)), "{r:?}");
 
     let r = super::cut_pieces(a, b, super::CutLimits { checks: 1, ..budget });
@@ -419,7 +419,7 @@ fn the_cut_timer_stops_late_work_and_ends_with_quick_work() {
     let (stopped, late) = super::within_time(Duration::from_millis(20), || {
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(20) {
-            if solidcraft_kernel::stop_token().is_some_and(|t| t.is_cancelled()) {
+            if tanit_kernel::stop_token().is_some_and(|t| t.is_cancelled()) {
                 return true;
             }
             std::thread::sleep(Duration::from_millis(1));
@@ -514,13 +514,12 @@ fn a_cancelled_cut_does_not_fall_back_to_sampled() {
         Err(e) => panic!("{e}"),
     };
     let (Some(a), Some(b)) = (st.body("Before"), st.body("After")) else { panic!("the brackets are missing") };
-    let mesh_tol = solidcraft_kernel::MeshTolerance::chord(0.0025);
+    let mesh_tol = tanit_kernel::MeshTolerance::chord(0.0025);
     let mesh_a = a.body.mesh(&mesh_tol).unwrap();
     let mesh_b = b.body.mesh(&mesh_tol).unwrap();
-    let c =
-        solidcraft_geom::compare::compare(&mesh_a, &mesh_b, &solidcraft_geom::compare::CompareOptions::default(), &solidcraft_geom::compare::serial);
+    let c = tanit_geom::compare::compare(&mesh_a, &mesh_b, &tanit_geom::compare::CompareOptions::default(), &tanit_geom::compare::serial);
     assert_eq!(c.regions.len(), 2, "{:?}", c.regions);
-    let stop = solidcraft_kernel::Stop::new();
+    let stop = tanit_kernel::Stop::new();
     stop.stop();
     let (measures, notes) = stop.within(|| super::exact_regions(&a.body, &b.body, &c, c.spacing.max(0.01)));
     assert_eq!(measures.len(), 2);

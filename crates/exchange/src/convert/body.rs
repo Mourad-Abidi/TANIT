@@ -1,13 +1,13 @@
 //! A body: its welded mesh, and its faces, edges and corners as the kernel's record and the
 //! naming know them. Nothing is reconstructed: the weld gives each edge's mesh vertices, the
-//! record (`solidcraft_kernel::brep_record`, in the body's own face, edge and vertex order) each
+//! record (`tanit_kernel::brep_record`, in the body's own face, edge and vertex order) each
 //! edge's corners and the NURBS nets, the naming every name.
 
 use cad_values::Vec3;
-use solidcraft_doc::{Document, ModelBody};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::FaceSurface;
-use solidcraft_kernel::api::record::brep::{Brep, Curve as RecordCurve, Surface as RecordSurface};
+use tanit_doc::{Document, ModelBody};
+use tanit_geom::prelude::*;
+use tanit_kernel::FaceSurface;
+use tanit_kernel::api::record::brep::{Brep, Curve as RecordCurve, Surface as RecordSurface};
 
 use super::Budget;
 use crate::error::{Error, Result};
@@ -35,8 +35,7 @@ pub(crate) fn body(doc: &Document, b: &ModelBody, tolerance: Tolerance, mass: bo
         Tolerance::Relative(r) => (b.body.size() * r).max(MIN_TOLERANCE_MM),
         Tolerance::Absolute(a) => a,
     };
-    let (mesh, paths, edge_faces) =
-        solidcraft_io::tagged_mesh_with_edges(&b.body, tol).map_err(|e| Error::Invalid(format!("body {}: {e}", b.name)))?;
+    let (mesh, paths, edge_faces) = tanit_io::tagged_mesh_with_edges(&b.body, tol).map_err(|e| Error::Invalid(format!("body {}: {e}", b.name)))?;
     let face_count = mesh.faces as usize;
     if face_count > budget.faces || mesh.triangles.len() > budget.triangles {
         return Err(Error::Limit(format!(
@@ -52,8 +51,8 @@ pub(crate) fn body(doc: &Document, b: &ModelBody, tolerance: Tolerance, mass: bo
     let positions: Vec<Point> = mesh.positions.iter().map(|p| point(*p)).collect();
 
     // A mesh body has no record: no surfaces, curves or corners then.
-    let record = solidcraft_kernel::brep_record(&b.body).ok();
-    let names = solidcraft_doc::naming::face_names(b);
+    let record = tanit_kernel::brep_record(&b.body).ok();
+    let names = tanit_doc::naming::face_names(b);
     let mut by_face: Vec<Vec<[MeshVertex; 3]>> = vec![Vec::new(); face_count];
     for (t, f) in mesh.triangles.iter().zip(&mesh.tri_faces) {
         if let Some(list) = by_face.get_mut(*f as usize) {
@@ -66,7 +65,7 @@ pub(crate) fn body(doc: &Document, b: &ModelBody, tolerance: Tolerance, mass: bo
         faces.push(Face {
             index: FaceIndex(index32(i)),
             features: super::features::feature_ids(&name),
-            inferred: !solidcraft_doc::naming::face_name_exact(b, i),
+            inferred: !tanit_doc::naming::face_name_exact(b, i),
             name: FaceName(name),
             surface: surface(&b.body, record.as_ref(), i, budget, &b.name)?,
             triangles,
@@ -75,7 +74,7 @@ pub(crate) fn body(doc: &Document, b: &ModelBody, tolerance: Tolerance, mass: bo
     }
 
     let corner = |v: u32| record.as_ref()?.vertices.get(v as usize).map(|v| Vec3::from(v.point));
-    let edge_names = solidcraft_doc::naming::edge_names(b);
+    let edge_names = tanit_doc::naming::edge_names(b);
     let at = |v: MeshVertex| mesh.positions.get(v.index()).copied();
     let edges: Vec<Edge> = paths
         .into_iter()
@@ -108,7 +107,7 @@ pub(crate) fn body(doc: &Document, b: &ModelBody, tolerance: Tolerance, mass: bo
         })
         .collect::<Result<_>>()?;
 
-    let vertex_names = solidcraft_doc::naming::vertex_names(b);
+    let vertex_names = tanit_doc::naming::vertex_names(b);
     // The edges ending at each corner, in edge order, found once.
     let mut at_corner: Vec<Vec<&Edge>> = vec![Vec::new(); record.as_ref().map_or(0, |r| r.vertices.len())];
     for e in &edges {
@@ -154,7 +153,7 @@ pub(crate) fn body(doc: &Document, b: &ModelBody, tolerance: Tolerance, mass: bo
         .collect();
 
     let mass = if mass {
-        let m = solidcraft_kernel::measure_mass(&b.body).map_err(|e| Error::Invalid(format!("body {}: mass properties: {e}", b.name)))?;
+        let m = tanit_kernel::measure_mass(&b.body).map_err(|e| Error::Invalid(format!("body {}: mass properties: {e}", b.name)))?;
         Some(Mass { volume: m.volume, area: m.area, centroid: point(m.centroid), min: point(m.bbox.min), max: point(m.bbox.max) })
     } else {
         None
@@ -197,8 +196,8 @@ fn is_closed(triangles: &[[u32; 3]]) -> bool {
 }
 
 /// Face `i`'s surface: analytic, else its NURBS patch, else other.
-fn surface(body: &solidcraft_kernel::Body, record: Option<&Brep>, i: usize, budget: &mut Budget, name: &str) -> Result<Surface> {
-    if let Some(s) = solidcraft_kernel::face_surface(body, i) {
+fn surface(body: &tanit_kernel::Body, record: Option<&Brep>, i: usize, budget: &mut Budget, name: &str) -> Result<Surface> {
+    if let Some(s) = tanit_kernel::face_surface(body, i) {
         return Ok(match s {
             FaceSurface::Plane { normal, point: p } => Surface::Plane { point: point(p), normal: direction(normal.vec()) },
             FaceSurface::Cylinder { origin, axis, radius } => {
@@ -284,7 +283,7 @@ fn is_line(c: &RecordCurve) -> bool {
 }
 
 /// Edge `i`'s curve: a line (between its corners), a circle, else other.
-fn curve(body: &solidcraft_kernel::Body, record: Option<&Brep>, i: usize) -> Curve {
+fn curve(body: &tanit_kernel::Body, record: Option<&Brep>, i: usize) -> Curve {
     if let Some(record) = record
         && let Some(e) = record.edges.get(i)
         && is_line(&e.curve)
@@ -294,7 +293,7 @@ fn curve(body: &solidcraft_kernel::Body, record: Option<&Brep>, i: usize) -> Cur
             return Curve::Line { start: point(start), end: point(end) };
         }
     }
-    match solidcraft_kernel::edge_circle(body, i) {
+    match tanit_kernel::edge_circle(body, i) {
         Some(c) => Curve::Circle { center: point(c.center), axis: direction(c.axis.vec()), radius: Mm(c.radius), angle: Radians(c.angle) },
         None => Curve::Other,
     }

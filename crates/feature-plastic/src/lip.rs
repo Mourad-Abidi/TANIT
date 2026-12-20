@@ -5,19 +5,19 @@
 
 use cad_geom::det::DetMath;
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec3};
-use solidcraft_geom::Ring;
-use solidcraft_kernel::affine::loop_crosses_itself;
-pub use solidcraft_kernel::api::LipRefusal;
-use solidcraft_kernel::api::record::brep::{Curve, Frame, Surface};
-use solidcraft_math::prelude::*;
+use tanit_geom::Ring;
+use tanit_kernel::affine::loop_crosses_itself;
+pub use tanit_kernel::api::LipRefusal;
+use tanit_kernel::api::record::brep::{Curve, Frame, Surface};
+use tanit_math::prelude::*;
 
-use solidcraft_kernel::Body;
-use solidcraft_kernel::affine::{LoopPlacement, loop_placement};
-use solidcraft_kernel::api::record::brep::history::{Change, FaceOrigin, FaceProv};
-use solidcraft_kernel::api::topology::{TopoLoop, TopoShell};
-use solidcraft_kernel::assemble::{AFace, AUse, Assembly, AssemblyError};
-use solidcraft_kernel::offset::Surf;
-use solidcraft_kernel::{KernelError, Result, guard};
+use tanit_kernel::Body;
+use tanit_kernel::affine::{LoopPlacement, loop_placement};
+use tanit_kernel::api::record::brep::history::{Change, FaceOrigin, FaceProv};
+use tanit_kernel::api::topology::{TopoLoop, TopoShell};
+use tanit_kernel::assemble::{AFace, AUse, Assembly, AssemblyError};
+use tanit_kernel::offset::Surf;
+use tanit_kernel::{KernelError, Result, guard};
 
 fn fail(m: &str) -> KernelError {
     KernelError::Failed(format!("raising a band: {m}"))
@@ -88,11 +88,11 @@ fn face_at(body: &Body, at: Vec3) -> Result<(usize, Vec3)> {
 
 /// The face's loop moved `w` into the face (to the left of its edges, as a face's boundary has
 /// its inside on the left), as the kernel moves a closed profile in the face's plane
-/// ([`solidcraft_feature_sheet_metal::ops::offset_closed_contour`]): each line shifted and each arc's radius
+/// ([`tanit_feature_sheet_metal::ops::offset_closed_contour`]): each line shifted and each arc's radius
 /// changed, the moved pieces meeting again at every corner (at a sharp one beside an arc, where
 /// the moved curves cross).
 fn offset_loop(pieces: &[Piece], n: Vec3, w: f64, tol: f64) -> Result<Vec<Piece>> {
-    use solidcraft_feature_sheet_metal::ops::{ContourRefusal, offset_closed_contour};
+    use tanit_feature_sheet_metal::ops::{ContourRefusal, offset_closed_contour};
     let origin = pieces.first().map(|p| p.a).ok_or_else(|| fail("piece"))?;
     let plane = Plane::from_normal(origin, n).ok_or_else(|| fail("rim plane"))?;
     // A corner turning through an angle parts the moved ends by about `w` times it: where that
@@ -146,7 +146,7 @@ fn pieces(edges: &[RimEdge], n: Vec3) -> Result<Vec<Piece>> {
         .map(|e| {
             let (a, b) = (e.a, e.b);
             // The arc's angles, on the circle itself (its NURBS form, if any, is parameterised otherwise).
-            let [t0, t1] = solidcraft_kernel::curves::curve_interval(&e.curve, e.form.as_ref(), e.interval).ok_or_else(|| fail("edge"))?;
+            let [t0, t1] = tanit_kernel::curves::curve_interval(&e.curve, e.form.as_ref(), e.interval).ok_or_else(|| fail("edge"))?;
             match &e.curve {
                 Curve::Line { .. } => Ok(Piece { a, b, arc: None }),
                 Curve::Circle { frame, .. } => {
@@ -445,7 +445,7 @@ pub fn raise_band(body: &Body, at: Vec3, width: f64, height: f64, outside: bool)
     let sized = width > 1e-6 && height > 1e-6 && width.is_finite() && height.is_finite();
     // A kernel holding the body that raises bands itself: its band, the body never taken apart.
     // Checked as solidcore's band is, before it becomes the lip.
-    if sized && let Some(made) = solidcraft_kernel::assemble::held_raise_band(body, at, width, height, outside) {
+    if sized && let Some(made) = tanit_kernel::assemble::held_raise_band(body, at, width, height, outside) {
         let made = made?;
         let problems = made.validity();
         if !problems.is_empty() {
@@ -458,7 +458,7 @@ pub fn raise_band(body: &Body, at: Vec3, width: f64, height: f64, outside: bool)
         return Err(KernelError::Invalid("the band's width and height must be positive".into()));
     }
     // Solidcore's operation, on its own form of the body.
-    let rec = solidcraft_kernel::shared_brep_record(body)?;
+    let rec = tanit_kernel::shared_brep_record(body)?;
     if rec.shells.len() != 1 {
         return Err(fail("a body in one piece"));
     }
@@ -571,21 +571,21 @@ pub fn raise_band(body: &Body, at: Vec3, width: f64, height: f64, outside: bool)
         // rises from (the band's inner wall along the edge it runs beside), and the band's top
         // an offset of the face.
         let loop_edges: Vec<Option<usize>> = along.iter().map(|u| asm.edges.get(u.edge as usize).and_then(|e| e.source)).collect();
-        let mut history: Vec<FaceProv> = solidcraft_kernel::api::history::kept_except(rec.faces.len(), fi).collect();
-        history.push(solidcraft_kernel::api::history::from_face(0, fi, Change::Modified));
+        let mut history: Vec<FaceProv> = tanit_kernel::api::history::kept_except(rec.faces.len(), fi).collect();
+        history.push(tanit_kernel::api::history::from_face(0, fi, Change::Modified));
         for _ in 0..2 {
             for e in &loop_edges {
                 let e = e.ok_or_else(|| fail("a loop edge the body doesn't have"))?;
-                history.push(solidcraft_kernel::api::history::generated(vec![FaceOrigin::Edge { operand: 0, edge: e }]));
+                history.push(tanit_kernel::api::history::generated(vec![FaceOrigin::Edge { operand: 0, edge: e }]));
             }
         }
-        history.push(solidcraft_kernel::api::history::generated(vec![FaceOrigin::Offset { operand: 0, face: fi }]));
+        history.push(tanit_kernel::api::history::generated(vec![FaceOrigin::Offset { operand: 0, face: fi }]));
         asm.face(rest);
         for w in walls {
             asm.face(w);
         }
         asm.face(top);
-        let b = solidcraft_kernel::assemble::body_with_history(&asm, body, history)?;
+        let b = tanit_kernel::assemble::body_with_history(&asm, body, history)?;
         let problems = b.validity();
         if !problems.is_empty() {
             return Err(fail(&problems.join("; ")));

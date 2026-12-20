@@ -62,7 +62,7 @@ pub(crate) fn begin(app: &mut SolveApp) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let w = &mut app.frame_watch;
-        if w.watcher.is_none() && solidcraft_engine::crash::enabled() {
+        if w.watcher.is_none() && tanit_engine::crash::enabled() {
             w.watcher = Watcher::start(STUCK_MS, LOOK_MS, Box::new(to_journal));
         }
         if let Some(watcher) = &w.watcher {
@@ -111,9 +111,9 @@ pub(crate) fn end(app: &mut SolveApp) {
     if ms > app.frame_watch.slowest.0 {
         app.frame_watch.slowest = (ms, phase);
     }
-    if ms > SLOW_MS && solidcraft_engine::geom::env::var_os("PROFILE_FRAMES").is_some() {
+    if ms > SLOW_MS && tanit_engine::geom::env::var_os("PROFILE_FRAMES").is_some() {
         let steps: Vec<String> = app.frame_watch.steps.iter().filter(|(_, t)| *t >= 1.0).map(|(n, t)| format!("{n} {t:.0}")).collect();
-        solidcraft_engine::note!("TANIT slow frame: {ms:.0} ms ({phase}) [{}]", steps.join(", "));
+        tanit_engine::note!("TANIT slow frame: {ms:.0} ms ({phase}) [{}]", steps.join(", "));
     }
 }
 
@@ -178,11 +178,11 @@ fn to_journal(line: Line) {
     match line {
         Line::Stuck { what, ms } => {
             log::warn!("the window has been in one frame for {ms} ms, {what}");
-            solidcraft_engine::crash::window_stuck(Some(&what), ms);
+            tanit_engine::crash::window_stuck(Some(&what), ms);
         }
         Line::Ended { ms } => {
             log::warn!("that frame ended after {ms} ms");
-            solidcraft_engine::crash::window_stuck(None, ms);
+            tanit_engine::crash::window_stuck(None, ms);
         }
     }
 }

@@ -313,7 +313,7 @@ fn job_weight(ex: &Exchange, job: &Job) -> u64 {
 pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
     // On a worker thread: the span says which item of the file it reads (#22473); a part read
     // before is placed again, and the import's own span names the file's feature.
-    let span = solidcraft_profile::span("import", "step.body");
+    let span = tanit_profile::span("import", "step.body");
     let _span = match &job.source {
         Source::Item { item, .. } => span.arg("item", format_args!("#{item}")),
         Source::Oriented(_) => span,
@@ -335,7 +335,7 @@ pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
                         surface_part(ex, *item, *units, refused)
                     })
                 };
-                let (mut part, read) = match solidcraft_smlib::stop::token() {
+                let (mut part, read) = match tanit_smlib::stop::token() {
                     Some(token) => solidcore_ops::cancel::within(&token, read),
                     None => read(),
                 }?;
@@ -346,7 +346,7 @@ pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
             }
         }
     };
-    let body = solidcraft_profile::scope("import", "step.place", || placed(&part.body, &job.placement))
+    let body = tanit_profile::scope("import", "step.place", || placed(&part.body, &job.placement))
         .map_err(|e| Failure { read: false, msg: e.to_string() })?;
     // Counted on the part (a placement meshes the same faces). A part not moved is the body
     // itself: it keeps the display plan its check made, which its display then takes.
@@ -354,7 +354,7 @@ pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
         false => (body, 0),
         true if job.placement == IDENTITY => {
             let body = body.keeping_plans();
-            let span = solidcraft_profile::span("import", "step.mesh_check");
+            let span = tanit_profile::span("import", "step.mesh_check");
             let _span = match &job.source {
                 Source::Item { item, .. } => span.arg("item", format_args!("#{item}")),
                 Source::Oriented(_) => span,
@@ -364,7 +364,7 @@ pub(super) fn prepare(ex: &Exchange, job: &Job) -> Prepared {
             (body, missing)
         }
         true => {
-            let span = solidcraft_profile::span("import", "step.mesh_check");
+            let span = tanit_profile::span("import", "step.mesh_check");
             let _span = match &job.source {
                 Source::Item { item, .. } => span.arg("item", format_args!("#{item}")),
                 Source::Oriented(_) => span,
@@ -524,8 +524,8 @@ pub(super) fn placed(body: &Body, m: &M4) -> crate::Result<Body> {
     // Shell counts are invariant under placement. Inspect the source so this test does not
     // materialize every single-shell instance's lazy record just to find it needs no form.
     if proven && body.record().regions.iter().any(|r| r.shells.len() > 1) {
-        let _span = solidcraft_profile::span("import", "step.place_form");
-        if let Ok(form) = solidcraft_smlib::Brep::from_record_enclosing_first(moved.record(), true) {
+        let _span = tanit_profile::span("import", "step.place_form");
+        if let Ok(form) = tanit_smlib::Brep::from_record_enclosing_first(moved.record(), true) {
             moved.smlib.keep(form, moved.smlib.releases());
         }
     }
@@ -536,8 +536,8 @@ pub(super) fn placed(body: &Body, m: &M4) -> crate::Result<Body> {
 /// and brought back as a body: the part SMLib made of the file. A solid the reader or SMLib
 /// refuses fails with the reason ([`surface_part`] then imports what it can of it).
 pub(super) fn smlib_part(ex: &Exchange, item: u64, units: Units) -> std::result::Result<(Part, Vec<Note>), Failure> {
-    let _span = solidcraft_profile::span("import", "step.read_solid").arg("item", format_args!("#{item}"));
-    let solid = solidcore_step::topology::read_solid_with(ex, item, units, &solidcraft_smlib::pcurves::SmlibImportTrims)
+    let _span = tanit_profile::span("import", "step.read_solid").arg("item", format_args!("#{item}"));
+    let solid = solidcore_step::topology::read_solid_with(ex, item, units, &tanit_smlib::pcurves::SmlibImportTrims)
         .map_err(|msg| Failure { read: true, msg })?;
     drop(_span);
     let part = solid_part(&solid)?;
@@ -721,8 +721,8 @@ const MAX_LEFT_OUT_ROUNDS: usize = 8;
 /// Where SMLib cannot stitch them either, or there is no face to import, the solid stays refused
 /// with the reason it was: a B-rep SMLib refuses is never kept as a mesh of its faces.
 fn surface_part(ex: &Exchange, item: u64, units: Units, refused: Failure) -> std::result::Result<(Part, Vec<Note>), Failure> {
-    let _span = solidcraft_profile::span("import", "step.refused_surfaces").arg("item", format_args!("#{item}"));
-    let trims = &solidcraft_smlib::pcurves::SmlibImportTrims;
+    let _span = tanit_profile::span("import", "step.refused_surfaces").arg("item", format_args!("#{item}"));
+    let trims = &tanit_smlib::pcurves::SmlibImportTrims;
     let Ok(faces) = solidcore_step::topology::read_faces_with(ex, item, units, trims) else { return Err(refused) };
     let of_solid: std::collections::HashSet<u64> = faces.iter().map(|f| f.face).collect();
     // The faces left out, each with the refusal that names it, in the order they were found.
@@ -768,7 +768,7 @@ fn surface_part(ex: &Exchange, item: u64, units: Units, refused: Failure) -> std
         }
         rounds += 1;
         let skip: std::collections::HashSet<u64> = left_out.iter().map(|(f, _)| *f).collect();
-        let read = solidcraft_profile::scope("import", "step.read_without", || {
+        let read = tanit_profile::scope("import", "step.read_without", || {
             if open_shell {
                 solidcore_step::topology::read_solid_as_sheets(ex, item, units, trims)
             } else {
@@ -964,7 +964,7 @@ impl Queue {
         // away without exceeding the two-window memory bound (#25383).
         if !self.seeded {
             // The threads `map_on_threads` starts run under this thread's stop token and watch.
-            let stopped = || crate::watch::cancelled() || solidcraft_smlib::stop::current().is_some_and(|stop| stop.is_stopped());
+            let stopped = || crate::watch::cancelled() || tanit_smlib::stop::current().is_some_and(|stop| stop.is_stopped());
             if stopped() {
                 return;
             }
@@ -1064,9 +1064,9 @@ fn guarded_prepare(ex: &Exchange, job: &Job) -> Prepared {
 pub(super) fn with_queue(ex: &Exchange, count: usize, first: usize, read: impl FnOnce(Option<&mut Queue>)) {
     let shared = Arc::new((Mutex::new(SharedQueue::default()), Condvar::new()));
     let validation = crate::validation::current();
-    let traced = solidcraft_smlib::trace::current();
-    let parent = solidcraft_smlib::stop::current();
-    let stop = solidcraft_smlib::stop::Stop::new();
+    let traced = tanit_smlib::trace::current();
+    let parent = tanit_smlib::stop::current();
+    let stop = tanit_smlib::stop::Stop::new();
     let watch = crate::watch::current();
     #[cfg(test)]
     let dispatched = Arc::new(Mutex::new(Vec::new()));
@@ -1104,15 +1104,15 @@ pub(super) fn with_queue(ex: &Exchange, count: usize, first: usize, read: impl F
     };
     let work = || {
         crate::watch::scoped(watch.clone(), || {
-            solidcraft_smlib::trace::scoped(traced.clone(), || {
-                solidcraft_smlib::stop::scoped(parent.clone(), || stop.within(|| crate::validation::within(validation.clone(), run_jobs)))
+            tanit_smlib::trace::scoped(traced.clone(), || {
+                tanit_smlib::stop::scoped(parent.clone(), || stop.within(|| crate::validation::within(validation.clone(), run_jobs)))
             })
         })
     };
     std::thread::scope(|scope| {
         struct ShutdownGuard<'a> {
             shared: &'a (Mutex<SharedQueue>, Condvar),
-            stop: &'a solidcraft_smlib::stop::Stop,
+            stop: &'a tanit_smlib::stop::Stop,
         }
         impl Drop for ShutdownGuard<'_> {
             fn drop(&mut self) {

@@ -200,7 +200,7 @@ fn polygon_and_margin(points: &[[f64; 3]], com: [f64; 3]) -> (Vec<[f64; 2]>, f64
             // Two contacts stand on a line: the centre of mass is held only where it lies on
             // the segment itself (at zero margin), and is outside the support anywhere else.
             let (d, _) = distance_to_segment(c, polygon[0], polygon[1]);
-            let on = d <= solidcraft_geom::EPS;
+            let on = d <= tanit_geom::EPS;
             (polygon, if on { 0.0 } else { -d }, on, Some(0))
         }
         _ => {

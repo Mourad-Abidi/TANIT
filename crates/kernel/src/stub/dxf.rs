@@ -1,13 +1,13 @@
 //! The stub build's DXF geometry, as the router's [`crate::dxf`] asks it: the same calls the
-//! kernel's [`solidcraft_kernel_api::dxf::Dxf`] answers. The stub has no kernel to convert,
+//! kernel's [`tanit_kernel_api::dxf::Dxf`] answers. The stub has no kernel to convert,
 //! bound or check a path, so it refuses every path and piece, takes no path item
 //! ([`MAX_PATH_ITEMS`] is 0), passes no check, and answers the transforms with values no caller
 //! takes for an answer (NaN).
 // The refusals answer without reading their arguments.
 #![allow(unused_variables)]
 
-use solidcraft_kernel_api::dxf::{Bounds, EllipseSupport, PathRefusal, PathShape, PathStyle, ScalarEncoding, Vertex};
-use solidcraft_kernel_api::record::{Seg2, Vec2};
+use tanit_kernel_api::dxf::{Bounds, EllipseSupport, PathRefusal, PathShape, PathStyle, ScalarEncoding, Vertex};
+use tanit_kernel_api::record::{Seg2, Vec2};
 
 use super::{NO_KERNEL, unanswered};
 

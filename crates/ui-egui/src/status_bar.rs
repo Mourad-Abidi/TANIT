@@ -16,9 +16,9 @@ use crate::status_sampler::WasmSystemSampler;
 use crate::status_sampler::{MeterSmoother, SystemSample, SystemSampler, threshold_tint};
 use crate::ui_intent::{Arg, MessageId, Text};
 use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit::BackingTooltipExt as _;
 use std::sync::Mutex;
+use tanit_theme::Tokens;
+use tanit_ui_kit::BackingTooltipExt as _;
 use web_time::{Duration, Instant};
 
 /// The bar's height (logical pixels).
@@ -208,7 +208,7 @@ pub(crate) enum SketchState {
 }
 
 impl SketchState {
-    pub(crate) fn of(ss: &solidcraft_engine::doc::SolvedSketch) -> SketchState {
+    pub(crate) fn of(ss: &tanit_engine::doc::SolvedSketch) -> SketchState {
         if !ss.report.shown_ok() {
             SketchState::Conflict
         } else if !crate::sketch_palette::has_geometry(&ss.sketch) {
@@ -299,7 +299,7 @@ pub(crate) fn toggle_menu(app: &mut SolveApp, target: Target) {
         crate::context_menu::close(app);
         return;
     }
-    let button = solidcraft_ui_registry::rect_of(handle).unwrap_or(egui::Rect::ZERO);
+    let button = tanit_ui_registry::rect_of(handle).unwrap_or(egui::Rect::ZERO);
     crate::context_menu::toggle_for(app, button, button.right_top(), target);
 }
 
@@ -334,8 +334,8 @@ fn show_collapsed(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.preferences.status_bar_collapsed = false;
     }
 
-    solidcraft_ui_registry::publish_target("status:collapsed", fab_rect);
-    solidcraft_ui_registry::publish_target("status:bar", fab_rect);
+    tanit_ui_registry::publish_target("status:collapsed", fab_rect);
+    tanit_ui_registry::publish_target("status:bar", fab_rect);
 }
 
 fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
@@ -390,7 +390,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
     let current_sample = SMOOTHER.lock().unwrap().current;
 
-    let is_data_mode = app.docs.views.active().kind == solidcraft_views::ViewKind::Data;
+    let is_data_mode = app.docs.views.active().kind == tanit_views::ViewKind::Data;
     let contents = describe_contents(app);
 
     // 1. LEFT COLUMN: Module icon + editing status + sketch state
@@ -412,7 +412,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let display_active = app.viewport.context_menu.is_some() && app.menu.target == Target::Display;
         let display_btn_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         let display_resp = show_status_icon_button(ui, display_btn_rect, "status_display_btn", "display", display_active, false, "Display", &t);
-        solidcraft_ui_registry::publish_target("status:display", display_btn_rect);
+        tanit_ui_registry::publish_target("status:display", display_btn_rect);
         if display_resp.clicked() {
             let target = Target::Display;
             if app.viewport.context_menu.is_some() && app.menu.target == target {
@@ -437,7 +437,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         };
 
         let bs_btn_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        solidcraft_ui_registry::publish_target("status:battery_saver", bs_btn_rect);
+        tanit_ui_registry::publish_target("status:battery_saver", bs_btn_rect);
 
         let bs_resp = show_status_icon_button(ui, bs_btn_rect, "status_battery_saver_btn", bs_icon, bs_active, bs_disabled, bs_tooltip, &t);
         if !bs_disabled && bs_resp.clicked() {
@@ -453,9 +453,21 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let current_quality = app.power_profile.effective_display_quality(&app.preferences.display_quality);
         let quality_disabled = power_state.controls_disabled();
         let quality_modes = [
-            ("quality", if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Max Quality" }, current_quality == "ultra" || current_quality == "fine"),
-            ("balanced_mode", if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Balanced Mode" }, current_quality == "normal"),
-            ("perfermance", if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Max Performance" }, current_quality == "coarse"),
+            (
+                "quality",
+                if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Max Quality" },
+                current_quality == "ultra" || current_quality == "fine",
+            ),
+            (
+                "balanced_mode",
+                if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Balanced Mode" },
+                current_quality == "normal",
+            ),
+            (
+                "perfermance",
+                if quality_disabled { "Graphics locked to Max Performance while Battery Saver is On" } else { "Max Performance" },
+                current_quality == "coarse",
+            ),
         ];
 
         for (mode_id, label, active) in quality_modes {
@@ -511,8 +523,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         if crate::toolbar::design_shown(app) && !app.home.open {
             let creative_on = crate::creative_mode::on(app);
             let creative_rect = Rect::from_min_size(pos2(x_text, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-            solidcraft_ui_registry::publish_target("status:creative", creative_rect);
-            solidcraft_ui_registry::publish_target("titlebar:creative", creative_rect);
+            tanit_ui_registry::publish_target("status:creative", creative_rect);
+            tanit_ui_registry::publish_target("titlebar:creative", creative_rect);
 
             let tip = app.tr(if creative_on { "creative_mode.switch_on_tip" } else { "creative_mode.switch_off_tip" }).to_string();
             let creative_resp = show_status_icon_button(ui, creative_rect, "sb_creative_btn", "creative", creative_on, false, &tip, &t);
@@ -535,7 +547,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             let item_rect = Rect::from_min_max(pos2(x_text, bar_rect.top()), pos2(x_text + vx(galley.size()) + t.space_6 * s, bar_rect.bottom()));
             let at = pos2(x_text, cy - vy(galley.size()) / 2.0);
             ui.painter().with_clip_rect(left_rect).galley(at, galley, t.text);
-            solidcraft_ui_registry::publish_target("status:editing", item_rect);
+            tanit_ui_registry::publish_target("status:editing", item_rect);
             x_text = item_rect.right() + t.space_6 * s;
         }
 
@@ -547,7 +559,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             let item_rect = Rect::from_min_max(pos2(x_text, bar_rect.top()), pos2(x_text + vx(galley.size()) + t.space_6 * s, bar_rect.bottom()));
             let at = pos2(x_text, cy - vy(galley.size()) / 2.0);
             ui.painter().with_clip_rect(left_rect).galley(at, galley, text_color);
-            solidcraft_ui_registry::publish_target("status:sketch", item_rect);
+            tanit_ui_registry::publish_target("status:sketch", item_rect);
             x_text = item_rect.right();
         }
     }
@@ -582,11 +594,11 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
 
         // 1. Selection pick modes (Faces & edges, Bodies, Features, Parts, Components)
         let pick_modes = [
-            ("select_faces_edges", "Faces & edges", solidcraft_engine::PickMode::Faces),
-            ("select_bodies", "Bodies", solidcraft_engine::PickMode::Bodies),
-            ("select_features", "Features", solidcraft_engine::PickMode::Features),
-            ("select_parts", "Parts", solidcraft_engine::PickMode::Parts),
-            ("select_components", "Components", solidcraft_engine::PickMode::Components),
+            ("select_faces_edges", "Faces & edges", tanit_engine::PickMode::Faces),
+            ("select_bodies", "Bodies", tanit_engine::PickMode::Bodies),
+            ("select_features", "Features", tanit_engine::PickMode::Features),
+            ("select_parts", "Parts", tanit_engine::PickMode::Parts),
+            ("select_components", "Components", tanit_engine::PickMode::Components),
         ];
 
         for (mode_id, label, mode) in pick_modes {
@@ -605,12 +617,12 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         x_cursor += 8.0 * s;
 
         // 2. Sketch geometry toggle
-        let sketch_active = current_pick == solidcraft_engine::PickMode::Sketch;
+        let sketch_active = current_pick == tanit_engine::PickMode::Sketch;
         let sketch_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         let sketch_resp =
             show_status_icon_button(ui, sketch_btn_rect, "pick_btn_select_sketch", "select_sketch", sketch_active, false, "Sketch geometry", &t);
         if sketch_resp.clicked() {
-            crate::selection_mode::set(app, solidcraft_engine::PickMode::Sketch);
+            crate::selection_mode::set(app, tanit_engine::PickMode::Sketch);
         }
         x_cursor += 26.0 * s;
 
@@ -623,7 +635,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let filter_active = app.viewport.context_menu.is_some() && app.menu.target == Target::SelectionMode;
         let filter_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         let filter_resp = show_status_icon_button(ui, filter_btn_rect, "pick_btn_filter", "filter", filter_active, false, "Pick filters", &t);
-        solidcraft_ui_registry::publish_target("status:pick_filters", filter_btn_rect);
+        tanit_ui_registry::publish_target("status:pick_filters", filter_btn_rect);
         if filter_resp.clicked() {
             let target = Target::SelectionMode;
             if app.viewport.context_menu.is_some() && app.menu.target == target {
@@ -704,7 +716,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let spin_active = app.viewport.spin;
         let spin_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         let spin_resp = show_status_icon_button(ui, spin_rect, "status_btn_spin", "spin", spin_active, false, "Spin", &t);
-        solidcraft_ui_registry::publish_target("status:spin", spin_rect);
+        tanit_ui_registry::publish_target("status:spin", spin_rect);
         if spin_resp.clicked() {
             let _ = app.run("view.spin", serde_json::json!({"on": !spin_active}));
         }
@@ -714,10 +726,10 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let isolate_active = isolating;
         let can_iso = app.session.all_bodies_selected()
             || app.session.selection.iter().any(|item| match item {
-                solidcraft_engine::Sel::Occurrence { .. } | solidcraft_engine::Sel::Body { .. } => true,
-                solidcraft_engine::Sel::Face { body, .. }
-                | solidcraft_engine::Sel::Edge { body, .. }
-                | solidcraft_engine::Sel::Vertex { body, .. } => !body.is_empty(),
+                tanit_engine::Sel::Occurrence { .. } | tanit_engine::Sel::Body { .. } => true,
+                tanit_engine::Sel::Face { body, .. } | tanit_engine::Sel::Edge { body, .. } | tanit_engine::Sel::Vertex { body, .. } => {
+                    !body.is_empty()
+                }
                 _ => false,
             });
         let isolate_enabled = can_iso || isolating;
@@ -727,7 +739,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let isolate_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         let isolate_resp =
             show_status_icon_button(ui, isolate_rect, "status_btn_isolate", isolate_icon, isolate_active, !isolate_enabled, isolate_tooltip, &t);
-        solidcraft_ui_registry::publish_target("status:isolate", isolate_rect);
+        tanit_ui_registry::publish_target("status:isolate", isolate_rect);
         if isolate_resp.clicked() && isolate_enabled {
             let command = if isolating { "browser.unisolate" } else { "browser.isolate" };
             let _ = app.run(command, serde_json::json!({}));
@@ -744,7 +756,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let fill_enabled = !matches!(grid_style.as_str(), "Studio" | "Sky");
         let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         let id_handle = "status:grid_fill";
-        solidcraft_ui_registry::publish_target(id_handle, btn_rect);
+        tanit_ui_registry::publish_target(id_handle, btn_rect);
 
         let current_label = match app.preferences.grid_fill.as_str() {
             "#ffffff" => "White",
@@ -796,11 +808,11 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     if app.preferences.status_bar_info && !hide_left_and_info {
         // Active workspace name
         let ws_name = match app.docs.views.active().kind {
-            solidcraft_views::ViewKind::Data => "DATA",
-            solidcraft_views::ViewKind::Sheet => "DRAWING",
-            solidcraft_views::ViewKind::Render => "RENDER",
-            solidcraft_views::ViewKind::Animation => "ANIMATION",
-            solidcraft_views::ViewKind::Model => {
+            tanit_views::ViewKind::Data => "DATA",
+            tanit_views::ViewKind::Sheet => "DRAWING",
+            tanit_views::ViewKind::Render => "RENDER",
+            tanit_views::ViewKind::Animation => "ANIMATION",
+            tanit_views::ViewKind::Model => {
                 if app.ui.tab == "SKETCH" {
                     "SKETCH"
                 } else {
@@ -823,7 +835,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let units_open = app.viewport.context_menu.is_some() && app.menu.target == Target::Units;
 
         // Publish target BEFORE handling click so toggle_menu reads the newly published rect
-        solidcraft_ui_registry::publish_target("status:units", units_rect);
+        tanit_ui_registry::publish_target("status:units", units_rect);
 
         let units_resp = ui.interact(units_rect, egui::Id::unique("status_units_btn"), Sense::click());
         if units_resp.hovered() || units_open {
@@ -849,7 +861,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let nav_open = app.viewport.context_menu.is_some() && app.menu.target == Target::Navigation;
 
         // Publish target BEFORE handling click so toggle_menu reads the newly published rect
-        solidcraft_ui_registry::publish_target("status:navigation", nav_rect);
+        tanit_ui_registry::publish_target("status:navigation", nav_rect);
 
         let nav_resp = ui.interact(nav_rect, egui::Id::unique("status_nav_btn"), Sense::click());
         if nav_resp.hovered() || nav_open {
@@ -868,7 +880,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let rpt_label = "Report";
         let rpt_w = if hide_labels { 20.0 } else { 65.0 } * s;
         let rpt_rect = Rect::from_min_size(pos2(right_cursor - rpt_w, cy - 10.0 * s), vec2(rpt_w, 20.0 * s));
-        solidcraft_ui_registry::publish_target("status:report", rpt_rect);
+        tanit_ui_registry::publish_target("status:report", rpt_rect);
         let rpt_resp = ui.interact(rpt_rect, egui::Id::unique("sb_report_btn"), Sense::click());
         if rpt_resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -896,7 +908,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             let ai_label = "AI";
             let ai_w = if hide_labels { 20.0 } else { 45.0 } * s;
             let ai_rect = Rect::from_min_size(pos2(right_cursor - ai_w, cy - 10.0 * s), vec2(ai_w, 20.0 * s));
-            solidcraft_ui_registry::publish_target("status:ai", ai_rect);
+            tanit_ui_registry::publish_target("status:ai", ai_rect);
             let ai_resp = ui.interact(ai_rect, egui::Id::unique("sb_ai_btn"), Sense::click());
             if ai_resp.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -931,31 +943,20 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         // Suggestions button (.sb-btn: height 20, padding 0 7, 11px/500, 14px icon + label)
         let sug_mode = app.preferences.suggestions_mode.as_str();
         let (sug_icon, sug_label, sug_tooltip, sug_color, sug_active) = match sug_mode {
-            "on" => (
-                "suggestions_on",
-                "On",
-                "Suggestions On",
-                Color32::from_rgb(0x22, 0xc5, 0x5e),
-                true,
-            ),
-            "smart" => (
-                "suggestions_smart",
-                "Smart",
-                "Smart Suggestions",
-                Color32::from_rgb(0x22, 0xc5, 0x5e),
-                true,
-            ),
-            _ => (
-                "suggestions_off",
-                "Off",
-                "Suggestions Off",
-                t.text,
-                false,
-            ),
+            "on" => ("suggestions_on", "On", "Suggestions On", Color32::from_rgb(0x22, 0xc5, 0x5e), true),
+            "smart" => ("suggestions_smart", "Smart", "Smart Suggestions", Color32::from_rgb(0x22, 0xc5, 0x5e), true),
+            _ => ("suggestions_off", "Off", "Suggestions Off", t.text, false),
         };
-        let sug_w = if hide_labels { 20.0 } else { match sug_mode { "smart" => 60.0, _ => 50.0 } } * s;
+        let sug_w = if hide_labels {
+            20.0
+        } else {
+            match sug_mode {
+                "smart" => 60.0,
+                _ => 50.0,
+            }
+        } * s;
         let sug_rect = Rect::from_min_size(pos2(right_cursor - sug_w, cy - 10.0 * s), vec2(sug_w, 20.0 * s));
-        solidcraft_ui_registry::publish_target("status:suggestions", sug_rect);
+        tanit_ui_registry::publish_target("status:suggestions", sug_rect);
         let sug_resp = ui.interact(sug_rect, egui::Id::unique("sb_suggestions_btn"), Sense::click());
         if sug_resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -968,13 +969,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let sug_icon_rect = Rect::from_center_size(pos2(sug_rect.left() + 10.0 * s, py(sug_rect.center())), vec2(14.0 * s, 14.0 * s));
         crate::icons::paint_ink(ui.painter(), sug_icon_rect, sug_icon, sug_color);
         if !hide_labels {
-            let galley =
-                ui.painter().layout_no_wrap(sug_label.into(), FontId::proportional(t.font_small * s), sug_color);
-            ui.painter().galley(
-                pos2(sug_icon_rect.right() + 4.0 * s, py(sug_rect.center()) - vy(galley.size()) / 2.0),
-                galley,
-                sug_color,
-            );
+            let galley = ui.painter().layout_no_wrap(sug_label.into(), FontId::proportional(t.font_small * s), sug_color);
+            ui.painter().galley(pos2(sug_icon_rect.right() + 4.0 * s, py(sug_rect.center()) - vy(galley.size()) / 2.0), galley, sug_color);
         }
         let sug_resp = sug_resp.backing_on_hover_text(sug_tooltip);
         if sug_resp.clicked() {
@@ -995,7 +991,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let msg_label = "Messages";
         let msg_w = if hide_labels { 20.0 } else { 80.0 } * s;
         let msg_rect = Rect::from_min_size(pos2(right_cursor - msg_w, cy - 10.0 * s), vec2(msg_w, 20.0 * s));
-        solidcraft_ui_registry::publish_target("status:messages", msg_rect);
+        tanit_ui_registry::publish_target("status:messages", msg_rect);
         let msg_resp = ui.interact(msg_rect, egui::Id::unique("sb_messages_btn"), Sense::click());
         if msg_resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1025,7 +1021,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         // Log button (icon-only, width 24, height 20)
         let log_active = app.log_window.open;
         let log_rect = Rect::from_min_size(pos2(right_cursor - 24.0 * s, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        solidcraft_ui_registry::publish_target("status:log", log_rect);
+        tanit_ui_registry::publish_target("status:log", log_rect);
         let log_resp = show_status_icon_button(ui, log_rect, "sb_log_btn", "log", log_active, false, &tr!(app, "log.title"), &t);
         if log_resp.clicked() {
             app.log_window.open = !app.log_window.open;
@@ -1037,7 +1033,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let cursor_icon = if cursor_active { "tanit_cursor_on" } else { "tanit_cursor_off" };
         let cursor_tooltip = if cursor_active { tr!(app, "ui.tanit_cursor_on") } else { tr!(app, "ui.tanit_cursor_off") };
         let cursor_rect = Rect::from_min_size(pos2(right_cursor - 24.0 * s, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        solidcraft_ui_registry::publish_target("status:tanit_cursor", cursor_rect);
+        tanit_ui_registry::publish_target("status:tanit_cursor", cursor_rect);
         let cursor_resp = show_status_icon_button(ui, cursor_rect, "sb_tanit_cursor_btn", cursor_icon, cursor_active, false, &cursor_tooltip, &t);
         if cursor_resp.clicked() {
             app.preferences.tanit_cursor = !app.preferences.tanit_cursor;
@@ -1080,7 +1076,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     }
 
-    solidcraft_ui_registry::publish_target("status:bar", bar_rect);
+    tanit_ui_registry::publish_target("status:bar", bar_rect);
 }
 
 fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Color32, stroke_width: f32) {
@@ -1138,10 +1134,10 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             let green = Color32::from_rgb(0x22, 0xc5, 0x5e);
             crate::icons::paint_ink(painter, icon_rect, mode, green);
         }
-        "battery_saver_off" | "creative" | "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan" | "zoom" | "spin" | "isolate"
-        | "unisolate" | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts" | "select_components" | "select_sketch"
-        | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" | "log" | "tanit_cursor_on" | "tanit_cursor_off"
-        | "suggestions_off" | "suggestions_on" | "suggestions_smart" => {
+        "battery_saver_off" | "creative" | "style_shaded_edges" | "style_shaded" | "style_wireframe" | "style_hidden_edges" | "orbit" | "pan"
+        | "zoom" | "spin" | "isolate" | "unisolate" | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts"
+        | "select_components" | "select_sketch" | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" | "log"
+        | "tanit_cursor_on" | "tanit_cursor_off" | "suggestions_off" | "suggestions_on" | "suggestions_smart" => {
             let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }
@@ -1303,9 +1299,9 @@ mod tests {
         h.app.preferences.status_bar = true;
         h.app.preferences.status_bar_collapsed = false;
         h.frames(3);
-        let ai_rect = solidcraft_ui_registry::rect_of("status:ai").expect("status:ai button should be present");
-        let rpt_rect = solidcraft_ui_registry::rect_of("status:report").expect("status:report button should be present");
-        let msg_rect = solidcraft_ui_registry::rect_of("status:messages").expect("status:messages button should be present");
+        let ai_rect = tanit_ui_registry::rect_of("status:ai").expect("status:ai button should be present");
+        let rpt_rect = tanit_ui_registry::rect_of("status:report").expect("status:report button should be present");
+        let msg_rect = tanit_ui_registry::rect_of("status:messages").expect("status:messages button should be present");
         assert!(ai_rect.width() > 0.0 && rpt_rect.width() > 0.0 && msg_rect.width() > 0.0);
 
         let was_open = h.app.agent_chat.open;
@@ -1319,7 +1315,7 @@ mod tests {
         h.step(&serde_json::json!({"click":{"handle":"status:messages"}})).unwrap();
         assert_ne!(h.app.messages.open, was_msg, "clicking status:messages toggles messages.open");
 
-        let log_rect = solidcraft_ui_registry::rect_of("status:log").expect("status:log button should be present");
+        let log_rect = tanit_ui_registry::rect_of("status:log").expect("status:log button should be present");
         assert!(log_rect.width() > 0.0);
         let was_log = h.app.log_window.open;
         h.step(&serde_json::json!({"click":{"handle":"status:log"}})).unwrap();
@@ -1332,8 +1328,8 @@ mod tests {
         h.app.preferences.status_bar = true;
         h.app.preferences.status_bar_collapsed = false;
         h.frames(3);
-        let spin_rect = solidcraft_ui_registry::rect_of("status:spin").expect("status:spin button should be present");
-        let isolate_rect = solidcraft_ui_registry::rect_of("status:isolate").expect("status:isolate button should be present");
+        let spin_rect = tanit_ui_registry::rect_of("status:spin").expect("status:spin button should be present");
+        let isolate_rect = tanit_ui_registry::rect_of("status:isolate").expect("status:isolate button should be present");
         assert!(spin_rect.width() > 0.0 && isolate_rect.width() > 0.0);
 
         let was_spin = h.app.viewport.spin;
@@ -1361,7 +1357,7 @@ mod tests {
         // Default style is Grid
         assert_eq!(h.app.preferences.grid_style, "Grid");
         let handle = "status:grid_fill";
-        let rect = solidcraft_ui_registry::rect_of(handle).unwrap_or_else(|| panic!("{handle} should be present in status bar"));
+        let rect = tanit_ui_registry::rect_of(handle).unwrap_or_else(|| panic!("{handle} should be present in status bar"));
         assert!(rect.width() > 0.0);
     }
 
@@ -1391,7 +1387,7 @@ mod tests {
         h.app.preferences.status_bar = true;
         h.app.preferences.status_bar_collapsed = false;
         h.frames(3);
-        let bs_rect = solidcraft_ui_registry::rect_of("status:battery_saver").expect("status:battery_saver button should be present");
+        let bs_rect = tanit_ui_registry::rect_of("status:battery_saver").expect("status:battery_saver button should be present");
         assert!(bs_rect.width() > 0.0);
 
         let was_on = h.app.preferences.battery_saver;
@@ -1413,7 +1409,7 @@ mod tests {
         h.app.preferences.status_bar_collapsed = false;
         h.app.preferences.suggestions_mode = "off".to_string();
         h.frames(3);
-        let sug_rect = solidcraft_ui_registry::rect_of("status:suggestions").expect("status:suggestions button should be published");
+        let sug_rect = tanit_ui_registry::rect_of("status:suggestions").expect("status:suggestions button should be published");
         assert!(sug_rect.width() > 0.0);
 
         // State: off -> on
@@ -1436,7 +1432,7 @@ mod tests {
         h.app.preferences.status_bar_collapsed = false;
         h.app.preferences.tanit_cursor = true;
         h.frames(3);
-        let cursor_rect = solidcraft_ui_registry::rect_of("status:tanit_cursor").expect("status:tanit_cursor button should be published");
+        let cursor_rect = tanit_ui_registry::rect_of("status:tanit_cursor").expect("status:tanit_cursor button should be published");
         assert!(cursor_rect.width() > 0.0);
 
         // State: true -> false

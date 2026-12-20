@@ -7,7 +7,7 @@ use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
-use solidcraft_engine::plugin::API;
+use tanit_engine::plugin::API;
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -210,7 +210,7 @@ fn test_runs_the_packages_cases_on_the_real_host() {
     let manifest = command_manifest().to_string();
     let component = command_component("call $box");
     let case = one_box.to_string();
-    let zip = solidcraft_engine::io::safe_zip::write(&[
+    let zip = tanit_engine::io::safe_zip::write(&[
         ("boxer/plugin.json", manifest.as_bytes()),
         ("boxer/boxer.wasm", &component),
         ("boxer/tests/one-box.json", case.as_bytes()),
@@ -236,7 +236,7 @@ fn a_json_design_a_case_runs_on_is_not_read_as_a_case() {
     let scratch = Scratch::new();
     let on_plate = json!({"entry":"make","design":"plate.json","expect":{"model":{"body_count":2,"total":{"volume_mm3":1024}}}});
     let path = package(&scratch.0, &command_manifest(), &command_component("call $box"), &[("on-plate", on_plate)]);
-    let mut made = solidcraft_engine_app::session_new(solidcraft_engine::doc::Document::new("Plate"));
+    let mut made = tanit_engine_app::session_new(tanit_engine::doc::Document::new("Plate"));
     made.execute("solid.box", &json!({"length":10,"width":10,"height":10})).unwrap();
     std::fs::write(Path::new(&path).join("tests/plate.json"), serde_json::to_vec(&*made.doc).unwrap()).unwrap();
     let output = cli(&["plugin", "test", &path, "--json"]);
@@ -274,7 +274,7 @@ fn test_user_settings_are_isolated_from_the_user_and_other_cases() {
         let component = wat::parse_str(fixture.replace("__CODE__", write)).unwrap();
         let path = package(&scratch.0, &manifest, &component, &[("first", case.clone()), ("second", case)]);
         if importer {
-            let design = solidcraft_engine::io::write_design(&solidcraft_engine::doc::Document::new("Bracket")).unwrap();
+            let design = tanit_engine::io::write_design(&tanit_engine::doc::Document::new("Bracket")).unwrap();
             std::fs::write(Path::new(&path).join("tests/bracket.smp"), design).unwrap();
         }
         // A successful write must not replace the same plugin's saved personal settings.
@@ -328,9 +328,9 @@ fn an_importers_cases_open_their_files_and_check_the_loss_report() {
     let cases = [("open", open), ("traps", traps), ("refuses", refuses)];
     let path = package(&scratch.0, &importer_manifest(), &wat::parse_str(fixture("importer")).unwrap(), &cases);
     // The fixture copies the file into the design: give it a design's bytes. A file starting with T traps.
-    let mut made = solidcraft_engine_app::session_new(solidcraft_engine::doc::Document::new("Bracket"));
+    let mut made = tanit_engine_app::session_new(tanit_engine::doc::Document::new("Bracket"));
     made.execute("solid.box", &json!({"length":10,"width":20,"height":5})).unwrap();
-    std::fs::write(Path::new(&path).join("tests/bracket.smp"), solidcraft_engine::io::write_design(&made.doc).unwrap()).unwrap();
+    std::fs::write(Path::new(&path).join("tests/bracket.smp"), tanit_engine::io::write_design(&made.doc).unwrap()).unwrap();
     std::fs::write(Path::new(&path).join("tests/trap.smp"), b"T").unwrap();
     std::fs::write(Path::new(&path).join("tests/sketch.smp"), b"U").unwrap();
     let output = cli(&["plugin", "test", &path]);
@@ -353,7 +353,7 @@ fn require_cases_fails_an_untested_entry_in_a_folder_and_a_zip() {
     assert!(output.status.success() && stdout.contains("copier 1.0.0: 0 passed, 0 failed, 1 skipped"), "{stdout}");
     let manifest = importer_manifest().to_string();
     let component = wat::parse_str(fixture("importer")).unwrap();
-    let zip = solidcraft_engine::io::safe_zip::write(&[("copier/plugin.json", manifest.as_bytes()), ("copier/copier.wasm", &component)]).unwrap();
+    let zip = tanit_engine::io::safe_zip::write(&[("copier/plugin.json", manifest.as_bytes()), ("copier/copier.wasm", &component)]).unwrap();
     std::fs::write(scratch.0.join("copier.zip"), zip).unwrap();
     for package in [path, scratch.path("copier.zip")] {
         let output = cli(&["plugin", "test", &package, "--require-cases"]);

@@ -15,7 +15,7 @@ use cad_geom::det::DetMath;
 pub use cad_geom::path::PathSpan;
 use cad_geom::vector::{EFF_ZERO_SQ, angle_between};
 use cad_values::Vec3;
-use solidcraft_math::Vec3Geom;
+use tanit_math::Vec3Geom;
 
 /// How far the cable turns between two points the swept arcs pass through, radians: the finest
 /// the fitted arcs resolve a solved centreline for sweeping. Exact arcs sweep to tori, which

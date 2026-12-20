@@ -1,6 +1,6 @@
 use super::*;
 use serde_json::json;
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 fn volume_of(session: &Session, prefix: &str) -> f64 {
     session
@@ -9,7 +9,7 @@ fn volume_of(session: &Session, prefix: &str) -> f64 {
         .bodies
         .iter()
         .filter(|b| b.name.starts_with(prefix))
-        .map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume)
+        .map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume)
         .sum()
 }
 
@@ -24,7 +24,7 @@ fn component_volume(session: &Session, component: u64) -> f64 {
         .bodies
         .iter()
         .filter(|b| b.component == component)
-        .map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume)
+        .map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume)
         .sum()
 }
 
@@ -48,7 +48,7 @@ fn settle(app: &mut SolveApp) {
 
 /// Saves a box design at `path`; `extra` adds a second box on top of it.
 fn save_box(path: &std::path::Path, size: [f64; 3], extra: bool) {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": size[0], "width": size[1], "height": size[2]})).unwrap();
     if extra {
         s.execute("solid.box", &json!({"length": 5, "width": 5, "height": 10, "corner": [0, 0, size[2]], "operation": "join"})).unwrap();
@@ -96,7 +96,7 @@ fn context(app: &SolveApp) -> PartContext {
 }
 
 fn save_configured_plate(path: &std::path::Path, active_row: &str) {
-    let mut source = solidcraft_engine_app::session();
+    let mut source = tanit_engine_app::session();
     for (command, params) in [
         ("parameters.add", json!({"name": "L", "expression": "10 mm"})),
         ("solid.box", json!({"length": "L", "width": 20, "height": 30})),
@@ -142,7 +142,7 @@ fn a_selected_configuration_opens_on_its_row_and_restores_the_saved_row_on_finis
     assert_eq!(f.app.docs.count(), 1);
     assert!(showing(&f.app, &f.folder.join("case.solidcraft")));
 
-    let mut reopened = solidcraft_engine_app::session();
+    let mut reopened = tanit_engine_app::session();
     reopened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     assert_eq!(reopened.doc.configs.active.as_deref(), Some("Short"));
     assert!(reopened.doc.configuration_matches());
@@ -199,7 +199,7 @@ fn finishing_a_configured_edit_without_changes_does_not_rewrite_the_file() {
     assert_eq!(std::fs::read(&f.plate_file).unwrap(), source_bytes);
 
     // Already-open clean tab on Short: stays open, switches silently to Long, restores Short cleanly.
-    let mut opened = solidcraft_engine_app::session();
+    let mut opened = tanit_engine_app::session();
     opened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     crate::documents::open_tab(&mut f.app, opened).unwrap();
     crate::documents::switch(&mut f.app, 0);
@@ -239,7 +239,7 @@ fn command_flow_file_save_then_finish_edit_restores_the_saved_row() {
     assert_eq!(f.app.docs.count(), 1);
     assert!((volume(&f.app) - 11_000.0).abs() < 1e-6, "{}", volume(&f.app));
 
-    let mut reopened = solidcraft_engine_app::session();
+    let mut reopened = tanit_engine_app::session();
     reopened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     assert_eq!(reopened.doc.configs.active.as_deref(), Some("Short"));
     assert!((volume_of(&reopened, "") - 7000.0).abs() < 1e-6);
@@ -252,7 +252,7 @@ fn already_open_dirty_source_on_another_configuration_refuses_edit_in_place() {
     f.app.run("component.relink", json!({"component": f.plate, "path": f.plate_file, "configuration": "Long"})).unwrap();
     f.app.run("file.save", json!({})).unwrap();
 
-    let mut opened = solidcraft_engine_app::session();
+    let mut opened = tanit_engine_app::session();
     opened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     opened.execute("solid.box", &json!({"length": 2, "width": 2, "height": 2, "operation": "new"})).unwrap();
     crate::documents::open_tab(&mut f.app, opened).unwrap();
@@ -285,7 +285,7 @@ fn deleted_or_replaced_configuration_row_refuses_edit_in_place_without_leaving_t
     f.app.run("file.save", json!({})).unwrap();
 
     // Delete Long on disk.
-    let mut source = solidcraft_engine_app::session();
+    let mut source = tanit_engine_app::session();
     source.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     source.execute("config.row", &json!({"name": "Long", "delete": true})).unwrap();
     source.execute("file.save", &json!({"overwrite": true})).unwrap();
@@ -298,7 +298,7 @@ fn deleted_or_replaced_configuration_row_refuses_edit_in_place_without_leaving_t
     assert!(f.app.status.as_ref().is_some_and(|(s, _, err)| *err && s.contains("no longer")), "{:?}", f.app.status);
 
     // Recreate a row with the same numeric id as Long by undoing and re-adding under a new name.
-    let mut source2 = solidcraft_engine_app::session();
+    let mut source2 = tanit_engine_app::session();
     for (command, params) in [
         ("parameters.add", json!({"name": "L", "expression": "10 mm"})),
         ("solid.box", json!({"length": "L", "width": 20, "height": 30})),
@@ -408,7 +408,7 @@ fn reentering_another_configuration_or_saved_state_preserves_original_saved_row(
 #[test]
 fn german_edit_in_place_configuration_banner_keeps_given_names() {
     crate::i18n::install();
-    let _language = solidcraft_ui_text::scope("de");
+    let _language = tanit_ui_text::scope("de");
     let sentence = "Stitch result `A` remains open (boundary edges: 2).";
     let stitch = crate::i18n::tr_diagnostic(sentence);
     assert_ne!(stitch, sentence);
@@ -421,7 +421,7 @@ fn german_edit_in_place_configuration_banner_keeps_given_names() {
     settle(&mut f.app);
     f.app.edit_in_place.active.as_mut().unwrap().assembly_name = sentence.to_string();
     let banner = banner_text(&f.app).unwrap();
-    let language = solidcraft_ui_text::Locale::for_language("de");
+    let language = tanit_ui_text::Locale::for_language("de");
     assert_eq!(banner, tr!(language, "ui.edit_in_place_banner_configuration", name = sentence, configuration = "Long"));
     assert!(!banner.contains(&stitch), "{banner}");
 }
@@ -473,7 +473,7 @@ fn reentering_saved_state_or_pinned_saved_row_preserves_pending_disk_restoration
         settle(&mut f.app);
         assert_eq!(f.app.docs.count(), 1);
 
-        let mut reopened = solidcraft_engine_app::session();
+        let mut reopened = tanit_engine_app::session();
         reopened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
         assert_eq!(reopened.doc.configs.active.as_deref(), Some("Short"));
         assert!((volume_of(&reopened, "") - 7000.0).abs() < 1e-6);
@@ -489,7 +489,7 @@ fn clean_unmatched_source_refuses_configured_edit_in_place() {
 
     // Save plate with an overridden parameter value so it stays on active row Short cleanly while
     // not matching the table row's stored values.
-    let mut src = solidcraft_engine_app::session();
+    let mut src = tanit_engine_app::session();
     src.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     src.execute("parameters.change", &json!({"name": "L", "expression": "12 mm"})).unwrap();
     assert_eq!(src.doc.configs.active.as_deref(), Some("Short"));
@@ -554,7 +554,7 @@ fn command_finish_edit_waits_for_browser_persist_design_and_saves_restored_row()
     assert!(crate::documents::same_path(&saved_path, &f.plate_file.to_string_lossy()));
     let check_path = f.folder.join("host-saved-check.solidcraft");
     std::fs::write(&check_path, &restored_bytes).unwrap();
-    let mut check = solidcraft_engine_app::session();
+    let mut check = tanit_engine_app::session();
     check.execute("doc.open", &json!({"path": check_path})).unwrap();
     assert_eq!(check.doc.configs.active.as_deref(), Some("Short"));
     assert!((volume_of(&check, "") - 7000.0).abs() < 1e-6);
@@ -677,7 +677,7 @@ fn finish_edit_refuses_when_original_row_is_deleted_and_restores_renamed_row() {
     finish(&mut g.app);
     settle(&mut g.app);
     assert_eq!(g.app.docs.count(), 1);
-    let mut reopened = solidcraft_engine_app::session();
+    let mut reopened = tanit_engine_app::session();
     reopened.execute("doc.open", &json!({"path": g.plate_file})).unwrap();
     assert_eq!(reopened.doc.configs.active.as_deref(), Some("Compact"));
 }
@@ -1012,7 +1012,7 @@ fn an_edit_whose_part_does_not_open_is_forgotten() {
     assert_eq!(f.app.docs.count(), 1);
     // The part opened by hand later is a plain tab, not an old edit
     save_box(&f.plate_file, [10.0, 20.0, 30.0], false);
-    let mut opened = solidcraft_engine_app::session();
+    let mut opened = tanit_engine_app::session();
     opened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     crate::documents::open_tab(&mut f.app, opened).unwrap();
     assert!(showing(&f.app, &f.plate_file));
@@ -1079,7 +1079,7 @@ fn with_the_assembly_closed_the_edit_stays_and_says_so() {
 #[test]
 fn a_part_already_open_is_reused_and_stays_open() {
     let mut f = assembly("reused");
-    let mut opened = solidcraft_engine_app::session();
+    let mut opened = tanit_engine_app::session();
     opened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     crate::documents::open_tab(&mut f.app, opened).unwrap();
     crate::documents::switch(&mut f.app, 0);
@@ -1098,7 +1098,7 @@ fn a_part_already_open_is_reused_and_stays_open() {
 fn finish_edit_waits_for_the_browser_to_save_an_already_open_part() {
     let mut f = assembly("browser-finish");
     f.app.preferences.update_changed_links = false;
-    let mut opened = solidcraft_engine_app::session();
+    let mut opened = tanit_engine_app::session();
     opened.execute("doc.open", &json!({"path": f.plate_file})).unwrap();
     crate::documents::open_tab(&mut f.app, opened).unwrap();
     crate::documents::switch(&mut f.app, 0);
@@ -1155,7 +1155,7 @@ fn the_parts_of_a_linked_assembly_are_not_context_around_it() {
     let mut f = assembly("subassembly");
     // A unit that links the plate, linked into the assembly beside the plate and the post.
     let unit_file = f.folder.join("unit.solidcraft");
-    let mut unit = solidcraft_engine_app::session();
+    let mut unit = tanit_engine_app::session();
     unit.execute("component.insert_design", &json!({"path": f.plate_file, "translate": [0, 0, 40]})).unwrap();
     unit.execute("file.save", &json!({"path": unit_file})).unwrap();
     let made = f.app.run("component.insert_design", json!({"path": unit_file, "translate": [0, 200, 0], "structure": true})).unwrap();
@@ -1278,7 +1278,7 @@ fn finish_editing_is_a_model_tab_button_only_while_a_part_is_edited_in_place() {
     // Under a press Finish Edit stays plain, as Finish Sketch does; the release finishes.
     let button = crate::scenario::rect_of("button:component.finish_edit").unwrap();
     h.frame_with(crate::test_support::pointer(button.center(), true));
-    let soft = solidcraft_theme::Tokens::get().accent_soft;
+    let soft = tanit_theme::Tokens::get().accent_soft;
     let lit = h.shapes.iter().any(|s| match &s.shape {
         egui::Shape::Rect(r) => r.rect == button && r.fill == soft,
         egui::Shape::Vec(v) => v.iter().any(|s| matches!(s, egui::Shape::Rect(r) if r.rect == button && r.fill == soft)),
@@ -1538,11 +1538,11 @@ fn what_is_done_in_the_assembly_while_it_refreshes_stays() {
 fn the_ribbon_button_reads_finish_edit_not_a_surface_finish() {
     crate::i18n::install();
     // A bare "Finish" is a surface finish in other catalogs (German "Oberfläche")
-    let label = crate::workspace::ribbon_button_label(solidcraft_engine_app::find_command("component.finish_edit").unwrap());
+    let label = crate::workspace::ribbon_button_label(tanit_engine_app::find_command("component.finish_edit").unwrap());
     assert_eq!(label, "Finish Edit");
-    assert_eq!(solidcraft_ui_text::Locale::for_language("de").label(label), "Bearbeitung beenden");
+    assert_eq!(tanit_ui_text::Locale::for_language("de").label(label), "Bearbeitung beenden");
     for language in ["ar", "he", "ja", "vi", "zh"] {
-        assert_ne!(solidcraft_ui_text::Locale::for_language(language).label(label), label, "{language}");
+        assert_ne!(tanit_ui_text::Locale::for_language(language).label(label), label, "{language}");
     }
 }
 
@@ -1888,11 +1888,11 @@ fn context_visibility_filtering_and_non_pickability_stay_exact() {
 #[test]
 fn german_edit_in_place_statuses_keep_a_stitch_diagnostic_assembly_name() {
     crate::i18n::install();
-    let _language = solidcraft_ui_text::scope("de");
+    let _language = tanit_ui_text::scope("de");
     let sentence = "Stitch result `A` remains open (boundary edges: 2).";
     let stitch = crate::i18n::tr_diagnostic(sentence);
     assert_ne!(stitch, sentence, "the sample is a known engine sentence");
-    let language = solidcraft_ui_text::Locale::for_language("de");
+    let language = tanit_ui_text::Locale::for_language("de");
     let said = |app: &SolveApp| app.status.as_ref().map(|status| status.0.clone()).unwrap_or_default();
     // Updating links in the assembly.
     let mut f = assembly("german-refreshing");
@@ -1930,11 +1930,11 @@ fn multi_level_edit_in_place_guards_cycles_and_cross_assembly_conflicts() {
     let other_file = folder.join("other_assy.solidcraft");
     save_box(&leaf_file, [10.0, 10.0, 10.0], false);
 
-    let mut sub = solidcraft_engine_app::session();
+    let mut sub = tanit_engine_app::session();
     let leaf_in_sub = sub.execute("component.insert_design", &json!({"path": leaf_file})).unwrap()["component"].as_u64().unwrap();
     sub.execute("file.save", &json!({"path": sub_file, "overwrite": true})).unwrap();
 
-    let mut other = solidcraft_engine_app::session();
+    let mut other = tanit_engine_app::session();
     let leaf_in_other = other.execute("component.insert_design", &json!({"path": leaf_file})).unwrap()["component"].as_u64().unwrap();
     other.execute("file.save", &json!({"path": other_file, "overwrite": true})).unwrap();
 

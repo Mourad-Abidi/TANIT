@@ -9,7 +9,7 @@
 //! Parallel lines (in 3D or in the view) and skew lines with one seen end-on are refused.
 
 use cad_values::{Plane, Vec2, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use crate::{Refused, Result};
 

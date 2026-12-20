@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use cad_values::Vec3;
 use egui::{Color32, Mesh, Shape, TextureHandle, TextureId, pos2};
-use solidcraft_engine::doc::{blob::Blob, canvas::Canvas};
+use tanit_engine::doc::{blob::Blob, canvas::Canvas};
 
 use crate::SolveApp;
 use crate::gpu::GpuImage;
@@ -47,7 +47,7 @@ type Cover = Option<Arc<Vec<[[f32; 2]; 3]>>>;
 /// A canvas's [`Cover`] with what it was worked out from: the model (kept, so its allocation is
 /// not reused for another) and the canvas's placement.
 struct CachedCover {
-    state: Arc<solidcraft_engine::doc::ModelState>,
+    state: Arc<tanit_engine::doc::ModelState>,
     placed: Canvas,
     cover: Cover,
 }
@@ -72,7 +72,7 @@ fn pixels(c: &Canvas) -> Option<Decoded> {
             return cached.decoded.clone();
         }
         let d = decode_reference(c.bytes()).map(|mut i| {
-            solidcraft_engine::render::image_orientation::turn(&mut i, c.orientation);
+            tanit_engine::render::image_orientation::turn(&mut i, c.orientation);
             let i = if i.width() > MAX_SIDE || i.height() > MAX_SIDE { i.thumbnail(MAX_SIDE, MAX_SIDE) } else { i };
             let rgba = i.to_rgba8();
             let v = VERSION.with(|v| {
@@ -102,10 +102,10 @@ fn forget_removed(app: &SolveApp) {
 }
 
 /// The part of canvas `c` its face shows, a hole cut after it left out (#25562): the face's
-/// region in image coordinates ([`solidcraft_engine::doc::Document::canvas_face_cover`]),
+/// region in image coordinates ([`tanit_engine::doc::Document::canvas_face_cover`]),
 /// worked out again only when the model or the canvas's placement changes. `None` for a canvas
 /// on any other plane: all of it shows.
-fn cover(app: &SolveApp, c: &Canvas, state: &Arc<solidcraft_engine::doc::ModelState>) -> Cover {
+fn cover(app: &SolveApp, c: &Canvas, state: &Arc<tanit_engine::doc::ModelState>) -> Cover {
     // The placement without the picture, which the cover does not depend on.
     let placed = Canvas { data: Default::default(), ..c.clone() };
     COVER.with(|m| {
@@ -126,13 +126,13 @@ fn cover(app: &SolveApp, c: &Canvas, state: &Arc<solidcraft_engine::doc::ModelSt
 
 /// Whether the view draws no faces (Wireframe), so no picture on a face either (#25562).
 fn faces_hidden(app: &SolveApp) -> bool {
-    app.ui.visual_style == solidcraft_engine::schema::view_navigation::VisualStyle::Wireframe.index()
+    app.ui.visual_style == tanit_engine::schema::view_navigation::VisualStyle::Wireframe.index()
 }
 
 /// Canvas `c` is drawn at its first placement (used by unit tests for root bodies/canvases).
 #[cfg(test)]
 fn drawn(app: &SolveApp, c: &Canvas) -> bool {
-    use solidcraft_engine::schema::view_navigation::IsolateShow;
+    use tanit_engine::schema::view_navigation::IsolateShow;
     if !c.visible || app.session.doc.canvas_rolled_back(c) {
         return false;
     }
@@ -151,9 +151,9 @@ fn drawn(app: &SolveApp, c: &Canvas) -> bool {
 /// for an older design by the face's name at the picked point. `None` for a canvas on any other
 /// plane, or when the face is gone.
 fn face_body(app: &SolveApp, c: &Canvas) -> Option<String> {
-    use solidcraft_engine::doc::PlaneRef;
+    use tanit_engine::doc::PlaneRef;
     let state = app.session.model.state();
-    if let Some(anchor) = solidcraft_engine::doc::face_anchor::plane_face_anchor(&c.plane) {
+    if let Some(anchor) = tanit_engine::doc::face_anchor::plane_face_anchor(&c.plane) {
         return app.session.doc.anchored_body(&state, &anchor.target).map(|b| b.name.clone());
     }
     let mut plane = &c.plane;
@@ -163,7 +163,7 @@ fn face_body(app: &SolveApp, c: &Canvas) -> Option<String> {
                 plane = base
             }
             PlaneRef::Face { at, name: Some(name), anchor: None, .. } => {
-                let hit = solidcraft_engine::doc::naming::locate_face(&state, name, *at)?;
+                let hit = tanit_engine::doc::naming::locate_face(&state, name, *at)?;
                 return state.bodies.get(hit.body).map(|b| b.name.clone());
             }
             _ => return None,
@@ -181,9 +181,9 @@ fn face_body(app: &SolveApp, c: &Canvas) -> Option<String> {
 /// A picture on a face is part of its body's look (#25562): it shows only the part of the face
 /// there is (`cover`), hides with its body, and is not drawn in Wireframe, which draws no faces.
 /// A picture on any other plane is a reference and stays. The one being edited stays in sight.
-fn placed_canvases(app: &SolveApp) -> Vec<(&Canvas, solidcraft_engine::doc::canvas::CanvasCorners, Cover)> {
-    use solidcraft_engine::doc::{WorldNames, apply_point, is_identity};
-    use solidcraft_engine::schema::view_navigation::IsolateShow;
+fn placed_canvases(app: &SolveApp) -> Vec<(&Canvas, tanit_engine::doc::canvas::CanvasCorners, Cover)> {
+    use tanit_engine::doc::{WorldNames, apply_point, is_identity};
+    use tanit_engine::schema::view_navigation::IsolateShow;
 
     let doc = &app.session.doc;
     if doc.canvases.is_empty() || app.session.folder_hidden(crate::browser::CANVASES) {
@@ -325,7 +325,7 @@ fn trace_texture(ctx: &egui::Context, image: &GpuImage) -> TextureId {
 fn picture_point(bl: Vec3, br: Vec3, tl: Vec3) -> impl Fn(f64, f64) -> [f64; 3] {
     let arr = |p: Vec3| [p.x, p.y, p.z];
     let (corner, u, v) = (arr(bl), arr(br - bl), arr(tl - bl));
-    move |s, t| solidcraft_kernel::affine::parallelogram_point(corner, u, v, s, t)
+    move |s, t| tanit_kernel::affine::parallelogram_point(corner, u, v, s, t)
 }
 
 /// A cover's triangles placed on a picture with these corners, each corner `[x, y, z, s, t]`.
@@ -488,7 +488,7 @@ mod codec_tests {
         assert_eq!(&first.rgba[..4], &[255, 0, 0, 255]);
         let first_texture = super::texture(&h.ctx, &h.app.session.doc.canvases[0]).unwrap();
 
-        crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut h.app, tanit_engine::Session::default()).unwrap();
         h.app.run("canvas.insert", json!({"path": crate::scenario::image_file(&blue), "plane": "XY"})).unwrap();
         let second = super::gpu_images(&h.app).remove(0);
         assert_eq!(first.id, second.id, "each design starts with the same canvas id");
@@ -581,7 +581,7 @@ mod codec_tests {
     #[test]
     fn a_canvas_is_hidden_while_an_isolate_hides_the_other_parts() {
         use serde_json::json;
-        use solidcraft_engine::schema::view_navigation::IsolateShow;
+        use tanit_engine::schema::view_navigation::IsolateShow;
 
         let mut h = crate::scenario::Harness::new();
         let mut png = std::io::Cursor::new(Vec::new());
@@ -648,7 +648,7 @@ mod codec_tests {
         // A region's triangles in image coordinates, their area, and whether one of them holds a
         // point, as the kernel reads them.
         use cad_values::{Loop2, Vec2};
-        use solidcraft_kernel::affine::{loop_holds, loop_signed_area};
+        use tanit_kernel::affine::{loop_holds, loop_signed_area};
         let loops = |r: &[[[f32; 5]; 3]]| -> Vec<Loop2> {
             r.iter().map(|tri| Loop2::polygon(&tri.map(|[_, _, _, s, t]| Vec2::new(f64::from(s), f64::from(t))))).collect()
         };
@@ -710,7 +710,7 @@ mod codec_tests {
     #[test]
     fn a_decal_hides_with_its_body_and_in_wireframe_but_a_canvas_stays() {
         use serde_json::json;
-        use solidcraft_engine::schema::view_navigation::VisualStyle;
+        use tanit_engine::schema::view_navigation::VisualStyle;
 
         let mut png = std::io::Cursor::new(Vec::new());
         image::DynamicImage::new_rgba8(4, 2).write_to(&mut png, image::ImageFormat::Png).unwrap();

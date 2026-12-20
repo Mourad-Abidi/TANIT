@@ -47,7 +47,7 @@ const MAX_UNZIPPED: u64 = 1 << 30;
 
 /// The host's HTTPS download to a file: calls `progress(done, total)` as it goes and stops when
 /// that returns false.
-pub use solidcraft_engine::plugin::github::HttpDownload;
+pub use tanit_engine::plugin::github::HttpDownload;
 
 /// How an installation is updated in place.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -181,7 +181,7 @@ impl Progress {
         let selected = self.selected.lock().unwrap_or_else(|e| e.into_inner());
         match selected.as_ref() {
             None => tr!("update.refresh_checking").to_string(),
-            Some((release, fallback)) => solidcraft_ui_text::format(
+            Some((release, fallback)) => tanit_ui_text::format(
                 if *fallback { "update.refresh_fallback" } else { "update.refresh_selected" },
                 &[("version", release.version())],
             ),

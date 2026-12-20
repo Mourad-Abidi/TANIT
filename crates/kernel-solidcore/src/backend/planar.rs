@@ -3,7 +3,7 @@
 
 use solidcore_ops::{constraint, footprint, joint_turn, section_corners, sketch_arc};
 use solidcore_record::{Loop2, Plane, Vec2, Vec3};
-use solidcraft_kernel_api::planar::{Planar, PlanarRefused};
+use tanit_kernel_api::planar::{Planar, PlanarRefused};
 
 use super::Solidcore;
 

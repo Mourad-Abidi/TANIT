@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use solidcraft_feature_fabrication::tab_slot_body::{self as kernel_ts, Layout, Plane, TabSlotSpec};
-use solidcraft_kernel::Body;
+use tanit_feature_fabrication::tab_slot_body::{self as kernel_ts, Layout, Plane, TabSlotSpec};
+use tanit_kernel::Body;
 
 use super::{ModelState, append_warning, val};
 use crate::ModelBody;
@@ -163,7 +163,7 @@ fn slot_relief(
     tab_roots: Option<bool>,
     diameter: impl Fn(&str) -> Result<f64>,
 ) -> Result<Option<kernel_ts::SlotRelief>> {
-    use solidcraft_feature_fabrication::dogbone as db;
+    use tanit_feature_fabrication::dogbone as db;
     let Some(relief) = relief else { return Ok(None) };
     let Some(d) = bit_diameter else {
         return Err(DocError::Invalid("the router bit's diameter is needed for slot reliefs".into()));
@@ -732,7 +732,7 @@ mod tests {
     /// relief without a bit diameter is refused, and the style, side and roots reach the spec.
     #[test]
     fn tab_slot_spec_of_takes_a_router_relief() {
-        use solidcraft_feature_fabrication::dogbone as db;
+        use tanit_feature_fabrication::dogbone as db;
         assert!(spec(serde_json::json!({"clearance": "0.1"})).unwrap().relief.is_none());
         assert!(spec(serde_json::json!({"clearance": "0.1", "bit_diameter": "3"})).unwrap().relief.is_none());
         let err = spec(serde_json::json!({"clearance": "0.1", "relief": "dogbone"})).unwrap_err().to_string();
@@ -770,7 +770,7 @@ mod tests {
     #[test]
     fn tab_slot_apply_cuts_one_pair_on_fixture_f() {
         use cad_values::Vec3;
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         let mut st = ModelState::default();
         let bottom = kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(160.0, 100.0, 6.0)).unwrap();
         let wall = kernel::box_solid(Vec3::new(20.0, 30.0, 6.0), Vec3::new(140.0, 36.0, 66.0)).unwrap();
@@ -790,7 +790,7 @@ mod tests {
     /// Wall's 6 mm: Bottom 93 745.68 − 162(π/2 − 1), Wall 45 360 − 81(π/2 − 1) mm³.
     #[test]
     fn tab_slot_apply_cuts_dogbone_reliefs_on_fixture_f() {
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         // As the evaluation starts each feature: every plate is a body of the model before it.
         let before = |mut st: ModelState| {
             st.bodies.iter_mut().for_each(|b| b.made = crate::lineage::Made::Before);
@@ -845,7 +845,7 @@ mod tests {
     #[test]
     fn tab_slot_apply_reports_the_joint_and_tool_faces_on_fixture_f() {
         use cad_values::Vec3;
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         let mut st = ModelState::default();
         let bottom = kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(160.0, 100.0, 6.0)).unwrap();
         let wall = kernel::box_solid(Vec3::new(20.0, 30.0, 6.0), Vec3::new(140.0, 36.0, 66.0)).unwrap();
@@ -904,7 +904,7 @@ mod tests {
     #[test]
     fn tab_slot_apply_lays_out_each_pair_by_its_own_thickness() {
         use cad_values::Vec3;
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         let mut st = ModelState::default();
         let bottom = kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(160.0, 100.0, 6.0)).unwrap();
         let thin = kernel::box_solid(Vec3::new(20.0, 30.0, 6.0), Vec3::new(140.0, 36.0, 66.0)).unwrap();
@@ -971,7 +971,7 @@ mod tests {
     #[test]
     fn tab_slot_joint_with_every_tab_dropped_is_named() {
         use cad_values::Vec3;
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         let mut st = ModelState::default();
         let bottom = kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(160.0, 100.0, 6.0)).unwrap();
         let thick = kernel::box_solid(Vec3::new(20.0, 60.0, 6.0), Vec3::new(140.0, 70.0, 66.0)).unwrap();
@@ -997,8 +997,8 @@ mod tests {
     #[test]
     fn tab_slot_skips_every_pair_with_a_sheet_metal_plate() {
         use cad_values::{Loop2, Region2, Vec2, Vec3};
-        use solidcraft_geom::prelude::*;
-        use solidcraft_kernel as kernel;
+        use tanit_geom::prelude::*;
+        use tanit_kernel as kernel;
         let mut st = ModelState::default();
         let bottom = kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(160.0, 100.0, 6.0)).unwrap();
         let wall = kernel::box_solid(Vec3::new(20.0, 60.0, 6.0), Vec3::new(140.0, 66.0, 66.0)).unwrap();
@@ -1057,7 +1057,7 @@ mod tests {
     /// Fixture F's Bottom and Wall, and `more` (name, min, max) boxes, in the state.
     fn fixture_f_with(more: &[(&str, [f64; 3], [f64; 3])]) -> ModelState {
         use cad_values::Vec3;
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         let mut st = ModelState::default();
         let mut add = |n: &str, a: [f64; 3], b: [f64; 3]| {
             let body = kernel::box_solid(Vec3::new(a[0], a[1], a[2]), Vec3::new(b[0], b[1], b[2])).unwrap();
@@ -1091,7 +1091,7 @@ mod tests {
     /// other pairs are cut as before (Wall 45 360, Bottom 93 745.68 mm³ as fixture F).
     #[test]
     fn tab_slot_skips_a_pair_whose_plate_is_gone() {
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         let mut st = fixture_f_with(&[]);
         let mut warning = None;
         let report = apply(&BTreeMap::new(), &tab_slot_of(&["Wall", "Ghost"], &["Bottom"]), true, &mut st, &mut warning).unwrap();
@@ -1111,7 +1111,7 @@ mod tests {
     /// feature fails `no_plate_joint` naming each pair, and the plates are left as they were.
     #[test]
     fn tab_slot_with_every_pair_skipped_fails_no_plate_joint() {
-        use solidcraft_kernel as kernel;
+        use tanit_kernel as kernel;
         let mut st = fixture_f_with(&[("Far", [20.0, 60.0, 10.0], [140.0, 66.0, 70.0])]);
         let mut warning = None;
         let err = apply(&BTreeMap::new(), &tab_slot_of(&["Ghost"], &["Bottom"]), true, &mut st, &mut warning).unwrap_err().to_string();

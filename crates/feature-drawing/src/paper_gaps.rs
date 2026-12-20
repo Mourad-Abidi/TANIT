@@ -8,7 +8,7 @@ use crate::{Refused, Result};
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 pub(super) const LIMIT: f64 = 100_000.0;
 pub(super) const MAX_MARGIN: f64 = 5_000.0;

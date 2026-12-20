@@ -2,12 +2,12 @@
 //! the steps that matter, and a fixed set of seeds that must keep running clean.
 
 use cad_geom::det::DetMath;
-#[cfg(feature = "solidcore")]
-use solidcraft_geom::MeshGeom;
 use std::f64::consts::PI;
+#[cfg(feature = "solidcore")]
+use tanit_geom::MeshGeom;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::run;
 use crate::Session;
@@ -65,7 +65,7 @@ fn cut_whose_end_touches_an_arc_side_leaves_no_sliver() {
         ]))
     };
     let (touching, clear) = (plate(-10.0), plate(-10.1));
-    let area = |s: &Session| s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).map(|m| m.area).unwrap_or(0.0)).sum::<f64>();
+    let area = |s: &Session| s.model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).map(|m| m.area).unwrap_or(0.0)).sum::<f64>();
     let dv = total_volume(&clear) - total_volume(&touching);
     assert!((dv - PI * 25.0 * 0.1).abs() < 1e-4, "volume: clear − touching = {dv}, not π 5² 0.1");
     let da = area(&touching) - area(&clear);
@@ -185,8 +185,8 @@ fn shell_thicker_than_half_a_step_keeps_the_step_solid() {
     assert!((total_volume(&s) - (body - cavity)).abs() < 1e-6, "{}", total_volume(&s));
     let bodies = &s.model.state().bodies;
     assert_eq!(bodies.len(), 1);
-    let v = solidcraft_kernel::validity(&bodies[0].body);
-    assert!(v.ok() && matches!(v.smlib, Some(solidcraft_kernel::SmlibCheck::Valid)), "{v:?}");
+    let v = tanit_kernel::validity(&bodies[0].body);
+    assert!(v.ok() && matches!(v.smlib, Some(tanit_kernel::SmlibCheck::Valid)), "{v:?}");
 }
 
 /// A shell thicker than a small chamfer can survive (#17130, robustness seeds 12 and 324): a
@@ -227,7 +227,7 @@ fn shell_thicker_than_a_chamfer_drops_the_chamfer_from_its_cavity() {
 }
 
 fn total_volume(s: &Session) -> f64 {
-    s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).map(|m| m.volume).unwrap_or(0.0)).sum()
+    s.model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).map(|m| m.volume).unwrap_or(0.0)).sum()
 }
 
 /// Volume of a box L×W×H with its vertical edges rounded (R) and its bottom loop filleted
@@ -469,12 +469,7 @@ fn planned_volume(s: &Session) -> f64 {
         .state()
         .bodies
         .iter()
-        .map(|b| {
-            solidcraft_kernel::evaluate::plan_mesh(&b.body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(2e-4)).unwrap())
-                .unwrap()
-                .measure()
-                .volume
-        })
+        .map(|b| tanit_kernel::evaluate::plan_mesh(&b.body.mesh_plan(&tanit_kernel::MeshTolerance::chord(2e-4)).unwrap()).unwrap().measure().volume)
         .sum()
 }
 
@@ -591,8 +586,8 @@ fn a_closed_hollow_of_a_tiny_lens_builds_and_measures() {
         let state = s.model.state();
         let base = state.bodies.iter().find(|b| b.name == "Base").unwrap();
         assert!(base.body.validity().is_empty(), "{wall}: {:?}", base.body.validity());
-        solidcraft_kernel::check_kept(&base.body).unwrap_or_else(|e| panic!("{wall}: {e}"));
-        let m = solidcraft_kernel::measure(&base.body).unwrap();
+        tanit_kernel::check_kept(&base.body).unwrap_or_else(|e| panic!("{wall}: {e}"));
+        let m = tanit_kernel::measure(&base.body).unwrap();
         assert_eq!(m.shells, 2, "{wall}: the lens's wall and its cavity");
         let want = lens_volume(0.5, 0.6) - lens_volume(0.5 - wall, 0.6 - wall);
         assert!((m.volume - want).abs() < 1e-9 * want, "{wall}: {} mm3, the lens less its offset {want}", m.volume);

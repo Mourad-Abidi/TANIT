@@ -1,6 +1,6 @@
 //! The router's blends whose kernel solidcore's adapter used to choose part-way through the
 //! operation (docs/design/kernel-layer.md §1): for each, the router asks a registered kernel that
-//! holds the body first, after solidcore's checks of the inputs (`solidcraft_kernel_solidcore::checks`),
+//! holds the body first, after solidcore's checks of the inputs (`tanit_kernel_solidcore::checks`),
 //! and has the adapter adopt what it made; else it runs the kernel [`which`] names.
 //!
 //! G2 rounds: [`fillet_g2`], [`fillet_g2_corners`], [`fillet_g2_with_g2_corners`]. Other
@@ -11,12 +11,12 @@
 
 use std::sync::Arc;
 
-use solidcraft_kernel_api::record::Vec3;
-use solidcraft_kernel_api::{BackendError, HeldBody, HeldKernel, OpKind};
+use tanit_kernel_api::record::Vec3;
+use tanit_kernel_api::{BackendError, HeldBody, HeldKernel, OpKind};
 
 use crate::{Body, RadiusSpline, Result, Taper, Which, which};
-use solidcraft_kernel_solidcore as adapter;
-use solidcraft_kernel_solidcore::{adopt, checks};
+use tanit_kernel_solidcore as adapter;
+use tanit_kernel_solidcore::{adopt, checks};
 
 /// `op` on `body` made by the registered kernel the route asks first for it, when that kernel
 /// holds the body and `check` takes the inputs, adopted (`adopt::made_from`) with what the
@@ -231,8 +231,8 @@ mod tests {
     /// what the kernel does not take, naming the kernel.
     #[test]
     fn an_operation_on_a_body_the_routed_kernel_does_not_hold_is_counted_or_refused() {
-        use solidcraft_kernel_api::asked::{Fallback, with_fallback};
-        use solidcraft_kernel_probe::ProbeKernel;
+        use tanit_kernel_api::asked::{Fallback, with_fallback};
+        use tanit_kernel_probe::ProbeKernel;
         let probe = || std::sync::Arc::new(ProbeKernel);
         let ball = crate::sphere(Vec3::new(0.0, 0.0, 0.0), 4.0).unwrap();
         let before = crate::held_kernel::fallbacks();
@@ -255,7 +255,7 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_registered_kernel_makes_the_blends() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let edge = [Vec3::new(5.0, 0.0, 0.0)];
         let solid = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
         let held = hold(solid.clone());

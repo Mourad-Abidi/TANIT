@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -32,7 +32,7 @@ fn secondary_alignment_script_replays_persistent_axis_and_planar_references() {
     assert_eq!(t.doc.assembly.joints[0].a.snap, s.doc.assembly.joints[0].a.snap);
     let st = s.model.state();
     let a = s.doc.find_component("A").unwrap();
-    let face = solidcraft_doc::joints::face_name_at(&s.doc, &st, a, cad_values::Vec3::new(20.0, 10.0, 5.0), false).unwrap();
+    let face = tanit_doc::joints::face_name_at(&s.doc, &st, a, cad_values::Vec3::new(20.0, 10.0, 5.0), false).unwrap();
     run(&mut s, "joint.edit", json!({"joint":"Aligned","a_alignment":{"face":face,"reverse":true}}));
     let t = replay(&script(&mut s));
     assert_eq!(t.doc.assembly.joints[0].a.snap, s.doc.assembly.joints[0].a.snap);
@@ -63,7 +63,7 @@ fn volume(s: &mut Session) -> f64 {
     run(s, "inspect.measure", json!({}))["total"]["volume_mm3"].as_f64().unwrap_or(f64::NAN)
 }
 
-fn params(s: &Session) -> Vec<solidcraft_doc::Param> {
+fn params(s: &Session) -> Vec<tanit_doc::Param> {
     let mut v = s.doc.params.clone();
     v.sort_by(|a, b| a.name.cmp(&b.name));
     v
@@ -361,7 +361,7 @@ fn configured(s: &mut Session) {
 }
 
 /// A table by what a replay keeps: row ids are new, everything else is the same.
-fn table(s: &Session) -> (Vec<solidcraft_doc::config::Column>, Vec<(String, Vec<String>)>, Vec<solidcraft_doc::config::ConfigRule>, Option<String>) {
+fn table(s: &Session) -> (Vec<tanit_doc::config::Column>, Vec<(String, Vec<String>)>, Vec<tanit_doc::config::ConfigRule>, Option<String>) {
     let t = &s.doc.configs;
     (t.columns.clone(), t.rows.iter().map(|r| (r.name.clone(), r.cells.clone())).collect(), t.rules.clone(), t.active.clone())
 }
@@ -413,7 +413,7 @@ fn a_column_for_a_text_parameter_leaves_the_table_out() {
     let mut s = Session::default();
     plate(&mut s);
     // The script does not create text parameters, so a replay would have no `Label` to configure.
-    s.doc_mut().text_params.push(solidcraft_doc::text_params::TextParam {
+    s.doc_mut().text_params.push(tanit_doc::text_params::TextParam {
         name: "Label".into(),
         text: "Plate".into(),
         comment: String::new(),
@@ -746,7 +746,7 @@ fn a_3d_sketch_with_dimensions_and_constraints_replays() {
     let mut t = replay(&script(&mut s));
     let sketch = |s: &Session| {
         s.doc.features.iter().find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { sketch, .. } => Some(sketch.clone()),
+            tanit_doc::FeatureKind::Sketch { sketch, .. } => Some(sketch.clone()),
             _ => None,
         })
     };
@@ -1255,7 +1255,7 @@ fn items_renumbered_past_a_gap_keep_ownership_and_behaviour() {
     assert_ne!(s.doc.components.first().unwrap().id, t.doc.components.first().unwrap().id);
     same_rebuilt(&mut s, &mut t);
     for (x, y) in s.doc.features.iter().zip(t.doc.features.iter()) {
-        let owners = |f: &solidcraft_doc::Feature, s: &Session| s.doc.components.iter().position(|c| c.id == f.component);
+        let owners = |f: &tanit_doc::Feature, s: &Session| s.doc.components.iter().position(|c| c.id == f.component);
         assert_eq!(owners(x, &s), owners(y, &t), "ownership of {}", x.name);
     }
 }
@@ -1276,11 +1276,10 @@ fn datum_paths_follow_their_place_and_nested_ones_refuse() {
     run(&mut s, "sketch.finish", json!({}));
     let holder = s.doc.occurrences.iter().find(|o| o.name == "Holder:1").unwrap().id;
     let sketch = s.doc.features.iter().find(|f| f.name == "Placed").unwrap().id;
-    let datum = |path: Vec<u64>| solidcraft_doc::PlaneRef::Datum {
-        datum: solidcraft_doc::construct::DatumRef { path, item: solidcraft_doc::construct::DatumItem::XY },
-    };
+    let datum =
+        |path: Vec<u64>| tanit_doc::PlaneRef::Datum { datum: tanit_doc::construct::DatumRef { path, item: tanit_doc::construct::DatumItem::XY } };
     let place_on = |s: &mut Session, path: Vec<u64>| {
-        if let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &mut s.doc_mut().feature_mut(sketch).unwrap().kind {
+        if let tanit_doc::FeatureKind::Sketch { plane, .. } = &mut s.doc_mut().feature_mut(sketch).unwrap().kind {
             *plane = datum(path);
         }
     };
@@ -1486,7 +1485,7 @@ fn rule_lengths_keep_their_size_through_a_script_export_after_a_units_switch() {
     run(&mut s, "document.units", json!({"units": "in"}));
     assert_eq!(s.doc.plastic.rules[0].thickness, "0.1", "the rule text is still bare millimetres");
     let t = replay(&script(&mut s));
-    let mm = |t: &Session, text: &str| t.doc.eval(text, solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN);
+    let mm = |t: &Session, text: &str| t.doc.eval(text, tanit_doc::expr::Kind::Length).unwrap_or(f64::NAN);
     let (plastic, sheet) = (&t.doc.plastic.rules[0], &t.doc.sheet.rules[0]);
     assert!((mm(&t, &plastic.thickness) - 0.1).abs() < 1e-9, "plastic thickness {:?}", plastic.thickness);
     assert!((mm(&t, &sheet.thickness) - 0.05).abs() < 1e-9, "sheet thickness {:?}", sheet.thickness);

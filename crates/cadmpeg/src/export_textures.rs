@@ -22,7 +22,7 @@ use cadmpeg_ir::assets::{Asset, AssetContent, AssetData, AssetId};
 use cadmpeg_ir::scalar::{Angle, FiniteReal};
 use cadmpeg_ir::tessellation::{TextureCoordinateAddressing, TextureCoordinates};
 use cadmpeg_ir::units::FinitePoint2;
-use solidcraft_doc::{Mat, apply_point, apply_vector};
+use tanit_doc::{Mat, apply_point, apply_vector};
 
 use crate::SurfacePlan;
 
@@ -151,7 +151,7 @@ const DECAL_LIFT_MM: f64 = 0.2;
 /// whichever way the face does) and its texture coordinates (the image's bottom-left at (0, 0),
 /// its top-right at (1, 1)). `None` when the corners give no plane.
 pub(crate) fn decal_quad(corners: [[f64; 3]; 4]) -> Option<(Vec<[f64; 3]>, Vec<[f64; 3]>, Vec<[u32; 3]>, TextureCoordinates)> {
-    let (normal, front, back) = solidcraft_kernel::affine::offset_quad(corners, DECAL_LIFT_MM)?;
+    let (normal, front, back) = tanit_kernel::affine::offset_quad(corners, DECAL_LIFT_MM)?;
     let points: Vec<[f64; 3]> = front.into_iter().chain(back).collect();
     let flipped = normal.map(|x| -x);
     let normals: Vec<[f64; 3]> = std::iter::repeat_n(normal, 4).chain(std::iter::repeat_n(flipped, 4)).collect();
@@ -285,7 +285,7 @@ mod tests {
     fn coordinates_follow_the_projection() {
         let points = [Vec3::new(10.0, 0.0, 0.0), Vec3::new(30.0, 7.0, 2.5)];
         let st = |flip: bool| -> Vec<[f64; 2]> {
-            coordinates(&points, &plan(flip), &solidcraft_doc::IDENTITY).unwrap().values.iter().map(|p| [p.get().u, p.get().v]).collect()
+            coordinates(&points, &plan(flip), &tanit_doc::IDENTITY).unwrap().values.iter().map(|p| [p.get().u, p.get().v]).collect()
         };
         assert_eq!(st(true), [[0.0, 0.0], [1.0, 0.5]]);
         assert_eq!(st(false), [[0.0, 0.0], [1.0, -0.5]]);
@@ -294,7 +294,7 @@ mod tests {
     /// Moving the body moves the projection with it: the definition frame taken 100 mm along x.
     #[test]
     fn coordinates_follow_the_body_frame() {
-        let mut moved = solidcraft_doc::IDENTITY;
+        let mut moved = tanit_doc::IDENTITY;
         moved[3][0] = 100.0;
         let points = [Vec3::new(130.0, 0.0, 2.5)];
         let got = coordinates(&points, &plan(true), &moved).unwrap();

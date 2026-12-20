@@ -1,22 +1,22 @@
-//! The router's mesh fitting and repair ([`solidcraft_kernel_api::MeshFit`]), as
-//! `solidcraft_kernel::mesh_fit`: a closed source triangle mesh fitted as a solid, and a damaged
+//! The router's mesh fitting and repair ([`tanit_kernel_api::MeshFit`]), as
+//! `tanit_kernel::mesh_fit`: a closed source triangle mesh fitted as a solid, and a damaged
 //! source mesh repaired toward a closed one, by the kernel that runs the call. Convert Mesh's
 //! Standard method and its Repair option call them; the stub build refuses both.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::MeshFit;
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::record::Vec3;
+use tanit_kernel_api::MeshFit;
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::record::Vec3;
 
-pub use solidcraft_kernel_api::mesh_fit::{FACE_ORDER_VERSION, MeshFitError, MeshReconstruction, MeshRepair, MeshRepairReport, ReconstructionKind};
+pub use tanit_kernel_api::mesh_fit::{FACE_ORDER_VERSION, MeshFitError, MeshReconstruction, MeshRepair, MeshRepairReport, ReconstructionKind};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::NO_KERNEL;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The closed source mesh `triangles` over `positions` fitted within the length `tolerance`, as
 /// the kernel that runs the call fits it: certified planes and cylinders, or its own facets where

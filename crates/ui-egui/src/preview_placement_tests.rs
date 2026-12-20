@@ -9,9 +9,9 @@
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::{FeatureKind, PlaneRef};
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Session;
+use tanit_engine::doc::{FeatureKind, PlaneRef};
+use tanit_engine::geom::prelude::*;
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|e| panic!("{command} {params}: {e}"))
@@ -23,7 +23,7 @@ fn run(s: &mut Session, command: &str, params: Value) -> Value {
 /// in the geometry), then its occurrence moved by [10, 20, 0] and left uncaptured: the
 /// occurrence transform is what the viewport draws.
 fn ear(mirror: bool) -> (Session, u64, u64) {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let created = run(&mut s, "component.create", json!({"name": "Ear", "grounded": false}));
     let (component, occurrence) = (created["component"].as_u64().unwrap(), created["occurrence"].as_u64().unwrap());
     run(&mut s, "solid.box", json!({"length": 40, "width": 20, "height": 10, "body_name": "EarBlock"}));
@@ -109,7 +109,7 @@ fn assert_tool_at(built: &crate::preview::Built, colors: crate::preview::Colors,
 fn extrude_cut_preview_on_a_face_sketch_in_a_translated_component_sits_at_the_sketch() {
     let (mut s, component, occurrence) = ear(false);
     let (commands, sketch) = two_circle_cut_on_face(&mut s, component, occurrence, [30.0, 30.0, 10.0]);
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::dark());
     let built = crate::preview::compute(&s, &commands, colors).unwrap();
     // Placed: the local top-face centre (20, 10, 10) plus [10, 20, 0]; the tool cuts 5 mm down.
     assert_tool_at(&built, colors, [30.0, 30.0, 7.5], [20.0, 10.0, 7.5]);
@@ -120,7 +120,7 @@ fn extrude_cut_preview_on_a_face_sketch_in_a_translated_component_sits_at_the_sk
 #[test]
 fn transform_face_preview_and_redefine_draw_the_placed_support() {
     let (mut s, _, _) = ear(false);
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::dark());
     let params = |rise| json!({"body":"EarBlock","face":[30,30,10],"translate":[0,0,rise]});
     let command = "solid.transform_face";
     let check = |s: &Session, id: &str, p: Value, height: f64| {
@@ -142,7 +142,7 @@ fn transform_face_preview_and_redefine_draw_the_placed_support() {
 fn extrude_cut_preview_on_a_face_sketch_in_a_mirrored_component_sits_at_the_sketch() {
     let (mut s, component, occurrence) = ear(true);
     let (commands, sketch) = two_circle_cut_on_face(&mut s, component, occurrence, [30.0, 30.0, 10.0]);
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::dark());
     let built = crate::preview::compute(&s, &commands, colors).unwrap();
     assert_tool_at(&built, colors, [30.0, 30.0, 7.5], [20.0, 10.0, 7.5]);
     let FeatureKind::Sketch { plane: PlaneRef::Face { .. }, .. } = s.doc.feature(sketch).unwrap().kind else { panic!("a sketch on a face") };
@@ -153,11 +153,11 @@ fn extrude_cut_preview_on_a_face_sketch_in_a_mirrored_component_sits_at_the_sket
 /// reaches them instead of showing nothing.
 #[test]
 fn pattern_of_components_preview_shows_the_placed_copies() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     run(&mut s, "component.create", json!({"name": "Peg"}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [0, 0, 0], "body_name": "PegBody"}));
     run(&mut s, "component.activate", json!({"component": 0}));
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::dark());
     let rect = |extra: Value| {
         let mut p = json!({"dir1": [1, 0, 0], "count1": 3, "spacing1": 20});
         p.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
@@ -174,11 +174,11 @@ fn pattern_of_components_preview_shows_the_placed_copies() {
 /// same part and for a new opposite-hand part, not beside the original or not at all.
 #[test]
 fn mirror_of_components_preview_shows_the_copy_across_the_plane() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     run(&mut s, "component.create", json!({"name": "Peg"}));
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [20, 0, 0], "body_name": "PegBody"}));
     run(&mut s, "component.activate", json!({"component": 0}));
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::dark());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::dark());
     for how in ["instance", "opposite_hand"] {
         let cmds = vec![("solid.mirror".to_string(), json!({"components": ["Peg"], "plane": "YZ", "as": how}))];
         let built = crate::preview::compute(&s, &cmds, colors).unwrap();

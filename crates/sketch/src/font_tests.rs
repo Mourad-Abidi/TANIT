@@ -3,8 +3,8 @@
 //! a real one.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::path::PathBuf;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec2;
 

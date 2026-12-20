@@ -6,7 +6,7 @@
 
 use cad_geom::det::DetMath;
 use serde_json::{Value, json};
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 use crate::oracle::{ABS_FRAC, Checks, REL_TOL, totals, v3};
 use crate::{read_json, recipe};
@@ -14,7 +14,7 @@ use crate::{read_json, recipe};
 /// The kernel the cases run on: the one `SOLIDCRAFT_KERNEL` names (`cargo xtask kernel-cases
 /// --kernel NAME`), else solidcore.
 fn kernel() -> String {
-    let asked = std::env::var(solidcraft_engine::kernel::held_kernel::KERNEL_ENV).ok();
+    let asked = std::env::var(tanit_engine::kernel::held_kernel::KERNEL_ENV).ok();
     asked.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()).unwrap_or_else(|| "solidcore".into())
 }
 
@@ -24,7 +24,7 @@ fn kernel() -> String {
 /// binary is built with ([`crate::compiled_kernels`]) are known.
 fn kernel_known() -> Result<(), String> {
     let name = kernel();
-    if solidcraft_engine::kernel::held_kernel::built_in(&name) || crate::compiled_kernels().iter().any(|k| k.backend().0 == name) {
+    if tanit_engine::kernel::held_kernel::built_in(&name) || crate::compiled_kernels().iter().any(|k| k.backend().0 == name) {
         return Ok(());
     }
     Err(format!("kernel-cases: SOLIDCRAFT_KERNEL={name}: this build has no such kernel, so the cases would run on solidcore"))
@@ -129,7 +129,7 @@ impl std::io::Write for Fnv {
 /// digest of the bodies after it (their records, exactly). Read from the results the commands
 /// already computed: nothing is evaluated again. A body shared by several features' states is
 /// digested once.
-fn feature_results(s: &solidcraft_engine::Session) -> Value {
+fn feature_results(s: &tanit_engine::Session) -> Value {
     let mut bodies: std::collections::HashMap<usize, u64> = std::collections::HashMap::new();
     let features: Vec<Value> = s
         .model
@@ -174,7 +174,7 @@ pub(crate) fn profiler_lock() -> std::sync::MutexGuard<'static, ()> {
 /// every call into the kernel). Unlike a time, a count does not depend on the machine or how busy
 /// it is, so two builds' counts compare exactly. `self_ms`, each span's own time (less the spans
 /// inside it) in ms: where a slowdown's time went. `None` in a build without the profiler.
-fn work(spent: &solidcraft_engine::profile::Report) -> Option<Value> {
+fn work(spent: &tanit_engine::profile::Report) -> Option<Value> {
     if !spent.compiled {
         return None;
     }
@@ -257,11 +257,10 @@ const SEAM_ANGLE_DEG: f64 = 1.0;
 /// least `clear` (mm, along the seam) from each vertex where two of those seams turn (a corner of
 /// the patch's boundary, where its neighbours' own G1 seams end and no surface is G2 to both),
 /// with how many seams and stations clear there were. An error where the seams can't be measured.
-fn curvature_jumps(body: &solidcraft_engine::kernel::Body, near: [f64; 3], within: f64, clear: f64) -> Result<Value, String> {
+fn curvature_jumps(body: &tanit_engine::kernel::Body, near: [f64; 3], within: f64, clear: f64) -> Result<Value, String> {
     use cad_values::Vec3;
-    let tol =
-        solidcraft_engine::kernel::ContinuityTolerances { gap_mm: 1e-3, angle_deg: SEAM_ANGLE_DEG, curvature_per_mm: 0.0, ..Default::default() };
-    let report = solidcraft_engine::kernel::seam_diagnostics(body, &[], SEAM_SAMPLES, tol).map_err(|e| e.to_string())?;
+    let tol = tanit_engine::kernel::ContinuityTolerances { gap_mm: 1e-3, angle_deg: SEAM_ANGLE_DEG, curvature_per_mm: 0.0, ..Default::default() };
+    let report = tanit_engine::kernel::seam_diagnostics(body, &[], SEAM_SAMPLES, tol).map_err(|e| e.to_string())?;
     let at = Vec3::new(near[0], near[1], near[2]);
     let seams: Vec<_> = report
         .seams
@@ -269,7 +268,7 @@ fn curvature_jumps(body: &solidcraft_engine::kernel::Body, near: [f64; 3], withi
         .filter(|s| s.normal_angle_deg.value <= SEAM_ANGLE_DEG && s.points.len() >= 2 && s.points.iter().all(|p| p.dist(at) <= within))
         .collect();
     // Each seam's end directions, pointing into it.
-    let ends = |s: &solidcraft_engine::kernel::SeamReport| -> Option<[(Vec3, Vec3); 2]> {
+    let ends = |s: &tanit_engine::kernel::SeamReport| -> Option<[(Vec3, Vec3); 2]> {
         let (p0, p1) = (*s.points.first()?, *s.points.last()?);
         let (q0, q1) = (*s.points.get(1)?, *s.points.get(s.points.len() - 2)?);
         Some([(p0, (q0 - p0).normalized()?), (p1, (q1 - p1).normalized()?)])
@@ -310,20 +309,20 @@ fn curvature_jumps(body: &solidcraft_engine::kernel::Body, near: [f64; 3], withi
 /// rounded edges were) and is not one. `corner`, those of them on a corner patch. A list of
 /// points `[[x,y,z], …]`, the edges nearest them, as Continuity Analysis picks them. An error for
 /// anything else, or a point near no edge.
-fn continuity_seams(b: &solidcraft_engine::doc::ModelBody, edges: &Value) -> Result<Vec<(usize, &'static str)>, String> {
-    use solidcraft_engine::doc::naming::BlendSeamKind;
+fn continuity_seams(b: &tanit_engine::doc::ModelBody, edges: &Value) -> Result<Vec<(usize, &'static str)>, String> {
+    use tanit_engine::doc::naming::BlendSeamKind;
     if let Some(points) = edges.as_array() {
         let picks = points
             .iter()
-            .map(|p| v3(p).map(|[x, y, z]| solidcraft_engine::kernel::EdgePick::Point(cad_values::Vec3::new(x, y, z))))
+            .map(|p| v3(p).map(|[x, y, z]| tanit_engine::kernel::EdgePick::Point(cad_values::Vec3::new(x, y, z))))
             .collect::<Option<Vec<_>>>()
             .ok_or("continuity `edges` points must each be [x,y,z]")?;
-        let picked = solidcraft_engine::kernel::pick_edges(&b.body, &picks).map_err(|e| e.to_string())?;
+        let picked = tanit_engine::kernel::pick_edges(&b.body, &picks).map_err(|e| e.to_string())?;
         return Ok(picked.into_iter().map(|e| (e, "picked")).collect());
     }
-    let all = solidcraft_engine::doc::naming::blend_seams(b).into_iter().filter(|s| s.kind == BlendSeamKind::Contact || s.corner);
+    let all = tanit_engine::doc::naming::blend_seams(b).into_iter().filter(|s| s.kind == BlendSeamKind::Contact || s.corner);
     let label =
-        |s: &solidcraft_engine::doc::naming::BlendSeam| (s.edge, if s.kind == BlendSeamKind::Blend { "with_blends" } else { "with_contact_faces" });
+        |s: &tanit_engine::doc::naming::BlendSeam| (s.edge, if s.kind == BlendSeamKind::Blend { "with_blends" } else { "with_contact_faces" });
     match edges.as_str().unwrap_or("blend") {
         "blend" => Ok(all.map(|s| label(&s)).collect()),
         "corner" => Ok(all.filter(|s| s.corner).map(|s| label(&s)).collect()),
@@ -335,14 +334,14 @@ fn continuity_seams(b: &solidcraft_engine::doc::ModelBody, edges: &Value) -> Res
 /// `seams: [{order, edges, exact}, ...]`, each read the same way, for seams that reach different
 /// orders (`edges` points picking each). Nothing where it asks for no order (the curvature-jump
 /// form, or none); an `order` that is not g0…g4 is an error.
-fn continuity_wants(cont: &Value) -> Vec<Result<(&Value, solidcraft_engine::kernel::Continuity, bool), String>> {
-    fn one(w: &Value) -> Option<Result<(&Value, solidcraft_engine::kernel::Continuity, bool), String>> {
+fn continuity_wants(cont: &Value) -> Vec<Result<(&Value, tanit_engine::kernel::Continuity, bool), String>> {
+    fn one(w: &Value) -> Option<Result<(&Value, tanit_engine::kernel::Continuity, bool), String>> {
         let order = w.get("order").filter(|o| !o.is_null())?;
         let exact = w["exact"].as_bool().unwrap_or(false);
         Some(
             order
                 .as_str()
-                .and_then(solidcraft_engine::kernel::Continuity::parse)
+                .and_then(tanit_engine::kernel::Continuity::parse)
                 .map(|o| (&w["edges"], o, exact))
                 .ok_or_else(|| format!("continuity `order` {order} is not g0…g4")),
         )
@@ -359,12 +358,12 @@ fn continuity_wants(cont: &Value) -> Vec<Result<(&Value, solidcraft_engine::kern
 /// failing metric is furthest past its tolerance), its faces' names and that metric's worst value.
 /// `Ok((report, ok))`, `ok` where every seam meets `want` (`exact`: reaches it and no more).
 fn continuity_order(
-    b: &solidcraft_engine::doc::ModelBody,
-    want: solidcraft_engine::kernel::Continuity,
+    b: &tanit_engine::doc::ModelBody,
+    want: tanit_engine::kernel::Continuity,
     edges: &Value,
     exact: bool,
 ) -> Result<(Value, bool), String> {
-    use solidcraft_engine::kernel::{self as k, Continuity};
+    use tanit_engine::kernel::{self as k, Continuity};
     let seams = continuity_seams(b, edges)?;
     let selected: Vec<usize> = seams.iter().map(|s| s.0).collect();
     if selected.is_empty() {
@@ -387,7 +386,7 @@ fn continuity_order(
             past(b).total_cmp(&past(a))
         })
     });
-    let edge_names = solidcraft_engine::doc::naming::edge_names(b);
+    let edge_names = tanit_engine::doc::naming::edge_names(b);
     let order_word = |o: Option<Continuity>| o.map_or("none (the faces do not meet)", Continuity::as_str);
     // How many seams reach each order, by what the blend meets there.
     let kind = |edge: usize| seams.iter().find(|s| s.0 == edge).map_or("picked", |s| s.1);
@@ -613,8 +612,8 @@ fn output_checks(c: &mut Checks, want: &Value, out: &str, results: &[Value], rel
 /// The word a `surface_types` check names a face's surface by, as the record holds it: an
 /// analytic kind, `ball_patch` (a corner's patch on a sphere), `bspline` (a B-spline or NURBS
 /// surface), `revolution` (a revolved curve) or `blend` (a round by its definition, on its net).
-fn surface_word(s: &solidcraft_engine::kernel::api::record::brep::Surface) -> &'static str {
-    use solidcraft_engine::kernel::api::record::brep::Surface as S;
+fn surface_word(s: &tanit_engine::kernel::api::record::brep::Surface) -> &'static str {
+    use tanit_engine::kernel::api::record::brep::Surface as S;
     match s {
         S::Plane { .. } | S::PlaneThrough { .. } => "plane",
         S::Cylinder { .. } => "cylinder",
@@ -633,8 +632,8 @@ fn surface_word(s: &solidcraft_engine::kernel::api::record::brep::Surface) -> &'
 /// the modelled range), the lower first, so a surface parameterised the other way round reads the
 /// same. `None` for a surface that is not a B-spline. A blend face is read on its net, its NURBS
 /// form.
-fn spline_shape(s: &solidcraft_engine::kernel::api::record::brep::Surface) -> Option<[[u64; 2]; 2]> {
-    use solidcraft_engine::kernel::api::record::brep::Surface as S;
+fn spline_shape(s: &tanit_engine::kernel::api::record::brep::Surface) -> Option<[[u64; 2]; 2]> {
+    use tanit_engine::kernel::api::record::brep::Surface as S;
     let (u, v, nu, nv) = match s {
         S::Spline { u_knots, v_knots, points } => (u_knots, v_knots, points.len(), points.first().map_or(0, Vec::len)),
         S::RationalSpline { u_knots, v_knots, homogeneous } => (u_knots, v_knots, homogeneous.len(), homogeneous.first().map_or(0, Vec::len)),
@@ -688,9 +687,9 @@ const CONSTRUCT_DIR_TOL: f64 = 1e-6;
 /// `dir` (either way) and whose line passes within `tol` of `through`; a plane whose normal is
 /// parallel to `normal` (either way) and which passes within `tol` of `through`. An axis or plane
 /// is graded as the line or plane it is, never by the origin it happens to keep.
-fn check_construction(s: &solidcraft_engine::Session, want: &Value, tol: f64, c: &mut Checks) {
+fn check_construction(s: &tanit_engine::Session, want: &Value, tol: f64, c: &mut Checks) {
     use cad_values::Vec3;
-    use solidcraft_engine::view::{construction_axes, construction_planes, construction_points};
+    use tanit_engine::view::{construction_axes, construction_planes, construction_points};
     let Some(named) = want.as_object() else {
         c.push("construction", json!("`construction` must map names to {point} | {axis} | {plane}"), json!("an object"), false);
         return;
@@ -795,12 +794,7 @@ fn flat_pattern_checks(c: &mut Checks, want: &Value, results: &[Value], rel: f64
 
 /// [`check_case_in`], and with `export` the case's corpus entry written under it
 /// ([`crate::kernel_cases_export`]).
-fn check_case(
-    dir: &str,
-    dumps: Option<&std::path::Path>,
-    validation: solidcraft_engine::kernel::Validation,
-    export: Option<&std::path::Path>,
-) -> Value {
+fn check_case(dir: &str, dumps: Option<&std::path::Path>, validation: tanit_engine::kernel::Validation, export: Option<&std::path::Path>) -> Value {
     let mut capture = export.map(|_| crate::kernel_cases_export::Capture::default());
     let out = check_case_in(dir, dumps, validation, capture.as_mut());
     if let (Some(root), Some(capture)) = (export, capture)
@@ -818,7 +812,7 @@ fn check_case(
 fn check_case_in(
     dir: &str,
     dumps: Option<&std::path::Path>,
-    validation: solidcraft_engine::kernel::Validation,
+    validation: tanit_engine::kernel::Validation,
     mut capture: Option<&mut crate::kernel_cases_export::Capture>,
 ) -> Value {
     let (area, name) = case_name(dir);
@@ -869,27 +863,27 @@ fn check_case_in(
             out["error"] = json!(format!("--dumps: {}: {e}", folder.display()));
             return out;
         }
-        solidcraft_engine::kernel::smlib_dump_dir(Some(&folder));
+        tanit_engine::kernel::smlib_dump_dir(Some(&folder));
     }
-    let mut s = solidcraft_engine::Session::default();
+    let mut s = tanit_engine::Session::default();
     s.set_validation(validation);
     // The commands' work as the profiler counts it (see `work`); recording costs one span per
     // kernel call, well under the run's timing noise.
     #[cfg(test)]
     let profiler = profiler_lock();
-    let recording = solidcraft_engine::profile::enabled();
-    solidcraft_engine::profile::set_enabled(true);
-    let mark = solidcraft_engine::profile::mark();
+    let recording = tanit_engine::profile::enabled();
+    tanit_engine::profile::set_enabled(true);
+    let mark = tanit_engine::profile::mark();
     // The fallbacks counted before this case: the process counts across every case it runs.
-    let fell_before: std::collections::BTreeMap<String, u64> = solidcraft_engine::kernel::held_kernel::fallbacks().into_iter().collect();
+    let fell_before: std::collections::BTreeMap<String, u64> = tanit_engine::kernel::held_kernel::fallbacks().into_iter().collect();
     let clock = std::time::Instant::now();
     if capture.is_some() {
-        solidcraft_engine::kernel::smlib_trace::start();
+        tanit_engine::kernel::smlib_trace::start();
     }
     let ran = s.run_script(&commands);
     // The trace ends with the commands: grading reads the bodies through the kernel too.
     if let Some(c) = &mut capture {
-        c.events = solidcraft_engine::kernel::smlib_trace::finish();
+        c.events = tanit_engine::kernel::smlib_trace::finish();
         c.ran = Some(match &ran {
             Ok(_) => s.world_state().map(|w| w.bodies.iter().map(|b| (b.name.clone(), b.body.record().clone())).collect()).map_err(|e| e.to_string()),
             Err(e) => Err(e.to_string()),
@@ -899,7 +893,7 @@ fn check_case_in(
     out["seconds"] = json!(clock.elapsed().as_secs_f64());
     // On another kernel, what of the commands' work fell back to solidcore, by kind (the rig's
     // `--strict` grades on it); nothing on solidcore.
-    let fallbacks: std::collections::BTreeMap<String, u64> = solidcraft_engine::kernel::held_kernel::fallbacks()
+    let fallbacks: std::collections::BTreeMap<String, u64> = tanit_engine::kernel::held_kernel::fallbacks()
         .into_iter()
         .filter_map(|(what, n)| {
             let own = n.saturating_sub(fell_before.get(&what).copied().unwrap_or(0));
@@ -911,7 +905,7 @@ fn check_case_in(
     }
     // Grading is not the commands' work: recording stops here unless it was on before the case.
     let spent = mark.report();
-    solidcraft_engine::profile::set_enabled(recording);
+    tanit_engine::profile::set_enabled(recording);
     #[cfg(test)]
     drop(profiler);
     if let Some(w) = work(&spent) {
@@ -967,7 +961,7 @@ fn check_case_in(
     };
     out["features"] = feature_results(&s);
     // This build's number for every family, which a saved tag's numbers are held against.
-    out["result_versions"] = solidcraft_engine::kernel::result_versions::RESULT_VERSIONS
+    out["result_versions"] = tanit_engine::kernel::result_versions::RESULT_VERSIONS
         .iter()
         .map(|(f, v)| (f.name().to_string(), json!(v)))
         .collect::<serde_json::Map<_, _>>()
@@ -994,7 +988,7 @@ fn check_case_in(
         let declared = record.edges.iter().map(|e| e.tolerance).chain(record.vertices.iter().map(|v| v.tolerance));
         worst_tolerance = declared.filter(|t| t.is_finite()).fold(worst_tolerance, f64::max);
         if !b.body.is_mesh() {
-            worst_gap = match solidcraft_engine::kernel::largest_gap(&b.body) {
+            worst_gap = match tanit_engine::kernel::largest_gap(&b.body) {
                 Ok(gap) => worst_gap.map(|w| gap.map_or(w, |g| if g.is_nan() { f64::INFINITY } else { w.max(g) })),
                 Err(_) => None,
             };
@@ -1003,8 +997,9 @@ fn check_case_in(
             kinds.insert(surface_word(&f.surface));
             // A blend's or a sweep's net is its NURBS form: the spline check reads its degrees there.
             let net = match &f.surface {
-                solidcraft_engine::kernel::api::record::brep::Surface::Blend { .. }
-                | solidcraft_engine::kernel::api::record::brep::Surface::Sweep { .. } => f.nurbs.as_ref(),
+                tanit_engine::kernel::api::record::brep::Surface::Blend { .. } | tanit_engine::kernel::api::record::brep::Surface::Sweep { .. } => {
+                    f.nurbs.as_ref()
+                }
                 _ => None,
             };
             spline_faces.extend(spline_shape(net.unwrap_or(&f.surface)));
@@ -1012,7 +1007,7 @@ fn check_case_in(
         boundary += record.edges.iter().filter(|e| e.uses.len() == 1).count() as u64;
     }
     for b in &world.bodies {
-        let m = match solidcraft_engine::kernel::measure(&b.body) {
+        let m = match tanit_engine::kernel::measure(&b.body) {
             Ok(m) => m,
             Err(e) => {
                 c.push("measure", json!(format!("{}: {e}", b.name)), json!("measurable"), false);
@@ -1032,7 +1027,7 @@ fn check_case_in(
         // coarser one that is enough to compare.
         let default_tol = if want["watertight"].as_bool() == Some(true) { MESH_TOL } else { TALLY_TOL };
         let tol = want["tolerance"]["mesh_mm"].as_f64().unwrap_or(default_tol);
-        let meshed = b.body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(tol)).map(|mesh| {
+        let meshed = b.body.mesh(&tanit_engine::kernel::MeshTolerance::chord(tol)).map(|mesh| {
             let (open, over) = open_edges(&mesh.positions, &mesh.triangles, want["tolerance"]["weld_mm"].as_f64().unwrap_or(1e-4));
             (mesh.triangles.len(), open, over)
         });
@@ -1096,13 +1091,13 @@ fn check_case_in(
             if want_shells.is_none() {
                 c.push("shells", json!(format!("{}: {}", b.name, m.shells)), json!(1), m.shells == 1);
             }
-            let v = solidcraft_engine::kernel::validity(&b.body);
+            let v = tanit_engine::kernel::validity(&b.body);
             c.push("record_valid", json!(v.record.clone().err().unwrap_or_else(|| "ok".into())), json!("ok"), v.record.is_ok());
             match &v.smlib {
-                Some(solidcraft_engine::kernel::SmlibCheck::Valid) => c.push("smlib_check", json!("ok"), json!("ok"), true),
-                Some(solidcraft_engine::kernel::SmlibCheck::Invalid(e)) => c.push("smlib_check", json!(e), json!("ok"), false),
+                Some(tanit_engine::kernel::SmlibCheck::Valid) => c.push("smlib_check", json!("ok"), json!("ok"), true),
+                Some(tanit_engine::kernel::SmlibCheck::Invalid(e)) => c.push("smlib_check", json!(e), json!("ok"), false),
                 // No verdict: the record can't be built in SMLib yet. Shown, not graded.
-                Some(solidcraft_engine::kernel::SmlibCheck::NotSupported(e)) => {
+                Some(tanit_engine::kernel::SmlibCheck::NotSupported(e)) => {
                     c.push("smlib_check", json!(format!("no verdict: {e}")), json!("ok"), true)
                 }
                 None => {}
@@ -1245,15 +1240,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
     // `--validation=MODE`: the cases' features are checked under MODE (each_step, each_feature,
     // off; default each_feature, the app's default).
     let validation = match args.iter().find_map(|a| a.strip_prefix("--validation=")) {
-        Some(m) => solidcraft_engine::kernel::Validation::parse(m)
+        Some(m) => tanit_engine::kernel::Validation::parse(m)
             .ok_or_else(|| format!("kernel-cases: --validation= must be each_step, each_feature or off, not `{m}`"))?,
-        None => solidcraft_engine::kernel::Validation::default(),
+        None => tanit_engine::kernel::Validation::default(),
     };
     // `--certify=off`: the cases' designs are built as a design with "Certify geometry" off is
     // (sampled bounds), for comparing the two; default on, every proof (the rig's own mode).
     match args.iter().find_map(|a| a.strip_prefix("--certify=")) {
         None | Some("on") => {}
-        Some("off") => solidcraft_engine::kernel::rigor::follow_designs(),
+        Some("off") => tanit_engine::kernel::rigor::follow_designs(),
         Some(m) => return Err(format!("kernel-cases: --certify= must be on or off, not `{m}`")),
     }
     // `--export=DIR`: each case's kernel operations, their input records and its expected values
@@ -1264,7 +1259,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let results: Vec<Value> = dirs.iter().map(|d| check_case(d, dumps.as_deref(), validation, export.as_deref())).collect();
     if dumps.is_some() {
-        solidcraft_engine::kernel::smlib_dump_dir(None);
+        tanit_engine::kernel::smlib_dump_dir(None);
     }
     report(args, &results);
     failures(&results).map_or(Ok(()), Err)
@@ -1295,7 +1290,7 @@ mod tests {
     /// and a build without the profiler reports none rather than zeros.
     #[test]
     fn work_counts_each_span_and_sums_them_per_category() {
-        use solidcraft_engine::profile::{Report, Row};
+        use tanit_engine::profile::{Report, Row};
         let row = |category, name, count| Row { category, name, count, self_time: std::time::Duration::from_micros(1234 * count), ..Row::default() };
         let spent = Report {
             compiled: true,
@@ -1329,7 +1324,7 @@ mod tests {
     /// (two per side) with no open edge, and its commands call into the kernel.
     #[test]
     fn a_case_reports_its_work_and_mesh() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let root = std::env::temp_dir().join(format!("kc-work-{}", std::process::id()));
         let dir = case_dir(
             &root,
@@ -1337,14 +1332,14 @@ mod tests {
             &json!({"commands": [{"command": "solid.box", "params": {"corner": [0, 0, 0], "length": 10, "width": 10, "height": 10}}]}),
         );
         std::fs::write(format!("{dir}/expected.json"), json!({"source": "analytic", "volume_mm3": 1000.0, "faces": 6}).to_string()).unwrap();
-        let r = check_case(&dir, None, solidcraft_engine::kernel::Validation::default(), None);
+        let r = check_case(&dir, None, tanit_engine::kernel::Validation::default(), None);
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(r["status"], "pass", "{r}");
         assert_eq!(r["mesh"]["triangles"], 12, "{r}");
         assert_eq!((&r["mesh"]["open_edges"], &r["mesh"]["over_shared_edges"], &r["mesh"]["unmeshed"]), (&json!(0), &json!(0), &json!(0)));
         // Other tests run cases at the same time and switch the process-wide profiler too, so only
         // the shape is checked here; the rig runs one case per process.
-        if solidcraft_engine::profile::COMPILED {
+        if tanit_engine::profile::COMPILED {
             assert!(r["work"]["calls"].is_object() && r["work"]["spans"].is_object(), "{r}");
         }
     }
@@ -1354,7 +1349,7 @@ mod tests {
     /// counting costs little: the same cylinder gives fewer triangles without `watertight`.
     #[test]
     fn the_counted_mesh_is_coarse_unless_the_case_asks() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let root = std::env::temp_dir().join(format!("kc-tally-{}", std::process::id()));
         let triangles = |name: &str, want: Value| {
             let dir = case_dir(
@@ -1363,7 +1358,7 @@ mod tests {
                 &json!({"commands": [{"command": "solid.cylinder", "params": {"base": [0, 0, 0], "radius": 20, "height": 10}}]}),
             );
             std::fs::write(format!("{dir}/expected.json"), want.to_string()).unwrap();
-            let r = check_case(&dir, None, solidcraft_engine::kernel::Validation::default(), None);
+            let r = check_case(&dir, None, tanit_engine::kernel::Validation::default(), None);
             assert_eq!(r["mesh"]["open_edges"], 0, "{r}");
             r["mesh"]["triangles"].as_u64().unwrap()
         };
@@ -1396,7 +1391,7 @@ mod tests {
     /// either order of directions, spans only where given, and every face must be accounted for.
     #[test]
     fn splines_match_degrees_and_spans_in_either_order() {
-        use solidcraft_engine::kernel::api::record::brep::Surface;
+        use tanit_engine::kernel::api::record::brep::Surface;
         let knots = |p: usize, spans: usize| -> Vec<f64> {
             let mut k = vec![0.0; p + 1];
             k.extend((1..spans).map(|i| i as f64));
@@ -1533,7 +1528,7 @@ mod tests {
 
     #[test]
     fn construction_is_graded_as_the_point_line_or_plane_it_is() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let script = json!({"commands": [
             {"command": "construct.point.three_planes", "params": {"a": "XY", "b": "XZ", "c": "YZ", "name": "Pin"}},
             {"command": "construct.axis.two_planes", "params": {"a": "XZ", "b": "YZ", "name": "Spine"}},
@@ -1603,7 +1598,7 @@ mod tests {
     /// read as the one-order form; the curvature-jump form asks for none.
     #[test]
     fn continuity_asks_for_one_order_or_one_per_seam() {
-        use solidcraft_engine::kernel::Continuity;
+        use tanit_engine::kernel::Continuity;
         let read = |c: Value| {
             continuity_wants(&c).into_iter().map(|w| w.map(|(e, o, x)| (e.clone(), o, x))).collect::<Vec<Result<(Value, Continuity, bool), String>>>()
         };

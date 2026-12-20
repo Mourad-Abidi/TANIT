@@ -3,7 +3,7 @@
 //! `crate::gusset`; this layer sequences them with the kernel's planar boolean.
 
 use cad_values::{Plane, Region2, Seg2, Vec3};
-use solidcraft_kernel::{BoolOp, planar_regions_boolean};
+use tanit_kernel::{BoolOp, planar_regions_boolean};
 
 use crate::frames_api::GussetFailure;
 use crate::gusset as geometry;

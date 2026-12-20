@@ -144,7 +144,7 @@ fn last_log_lines(messages: &[crate::schema::plugin::PluginMessage]) -> String {
 
 /// `id`'s text in this thread's language, or its English when no catalog has it.
 pub(super) fn say(id: &str, args: &[(&str, &str)]) -> String {
-    let text = solidcraft_ui_text::format(id, args);
+    let text = tanit_ui_text::format(id, args);
     if text != id {
         return text;
     }
@@ -285,7 +285,7 @@ impl PluginFailure {
 pub(super) fn format_limits(session: &super::Session, folder: &str) -> Option<serde_json::Value> {
     super::with_installed(session, folder, || {
         let path = std::path::Path::new(folder).join("plugin.json");
-        let bytes = solidcraft_io::vfs::read(&path.to_string_lossy(), craft_plugin::MAX_MANIFEST_BYTES).ok()?;
+        let bytes = tanit_io::vfs::read(&path.to_string_lossy(), craft_plugin::MAX_MANIFEST_BYTES).ok()?;
         serde_json::from_slice::<serde_json::Value>(&bytes).ok()?.pointer("/runtime/limits").cloned()
     })
 }

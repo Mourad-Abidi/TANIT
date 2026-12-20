@@ -1,20 +1,20 @@
 //! Experimental Penumbra validation of saved FDM material coupons, not a shipping selector.
 use serde_json::json;
-use solidcraft_engine::{
+use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_engine::{
     Session,
     doc::{apply_point, apply_vector, render_surface::SurfaceSource},
     product_scene,
 };
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     job::{
         CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase,
         textures::{BaseColorMode, PlanarFrame, RuntimeTextures, TextureBinding, TextureMap},
     },
     texture_input::MapRole,
 };
-use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
 type R<T> = Result<T, Box<dyn Error>>;
 const BODY: &str = "Printed PLA coupon";
 fn run(host: &ImageHost, out: &Path, key: &str, num: u64, r: ImageRequest, o: JobOptions, s: &Session) -> R<()> {
@@ -30,7 +30,7 @@ fn run(host: &ImageHost, out: &Path, key: &str, num: u64, r: ImageRequest, o: Jo
     Ok(())
 }
 fn main() -> R<()> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut a = std::env::args_os().skip(1);
     let input = a.next().ok_or("missing .sc input folder")?;
     let input = Path::new(&input);
@@ -48,7 +48,7 @@ fn main() -> R<()> {
    "camera":{"target":[0,0,2],"yaw":0.0,"pitch":std::f64::consts::FRAC_PI_2,"distance":8.0,"fov":0.0}}))?;
     for (i, key) in ["pla_x", "pla_y", "pla_double"].into_iter().enumerate() {
         let bits = fs::read(input.join(format!("{key}.sc")))?;
-        let mut s = Session::new(solidcraft_io::read_design(&bits)?);
+        let mut s = Session::new(tanit_io::read_design(&bits)?);
         let inv = s.execute("render.scene", &json!({}))?;
         let b = s.doc.render.setups.get(key).ok_or("missing material setup")?.surfaces.iter().next().ok_or("missing surface assignment")?;
         let stable = serde_json::to_value(&b.target)?;

@@ -17,7 +17,7 @@ impl FilmPlan {
     }
 
     pub fn with_tile(width: u32, height: u32, scale: u32, tile: [u32; 2]) -> Result<Self> {
-        solidcraft_render::job::linear_exr::encoded_limit(width, height)?;
+        tanit_render::job::linear_exr::encoded_limit(width, height)?;
         if !matches!(scale, 1 | 2) || tile.contains(&0) {
             return Err(invalid("Penumbra film needs supersampling 1 or 2 and a nonempty tile"));
         }
@@ -215,7 +215,7 @@ impl ImageExecutor for TiledExecutor {
     }
     fn descriptor(&self) -> Result<ExecutorDescriptor> {
         let mut d = self.base.descriptor()?;
-        d.limits = RenderLimits { max_dimension: 8192, max_pixels: solidcraft_render::job::MAX_OUTPUT_PIXELS, max_scratch_bytes: TILED_WORK_LIMIT };
+        d.limits = RenderLimits { max_dimension: 8192, max_pixels: tanit_render::job::MAX_OUTPUT_PIXELS, max_scratch_bytes: TILED_WORK_LIMIT };
         d.profiles.retain(|p| p.mode == RenderMode::Final);
         for p in &mut d.profiles {
             p.features.retain(|f| *f != RenderFeature::Progressive);
@@ -227,7 +227,7 @@ impl ImageExecutor for TiledExecutor {
         let (plan, tile, options) = Self::layout(request, options)?;
         let mut a = self.base.admit(scene, &tile, options)?;
         let pixels = u64::from(request.width) * u64::from(request.height);
-        let full_exr = if options.linear_exr { solidcraft_render::job::linear_exr::encoded_limit(request.width, request.height)? } else { 0 };
+        let full_exr = if options.linear_exr { tanit_render::job::linear_exr::encoded_limit(request.width, request.height)? } else { 0 };
         a.encoded_limit = pixels * 8 + 65536;
         a.pixel_scratch_bytes += pixels * 4 + plan.scanline_band_bytes();
         a.preparation_bytes += u64::from(request.width) * 16 + 4096;
@@ -312,8 +312,8 @@ impl TiledExecutor {
         band.resize((plan.output[0] * plan.tile[1]) as usize, [0.; 4]);
         let exr = if options.linear_exr {
             let mut out = Vec::new();
-            reserve(&mut out, solidcraft_render::job::linear_exr::encoded_limit(request.width, request.height)? as usize)?;
-            Some(solidcraft_render::job::linear_exr::ExrScanlineWriter::new(out, request.width, request.height, cancel.clone())?)
+            reserve(&mut out, tanit_render::job::linear_exr::encoded_limit(request.width, request.height)? as usize)?;
+            Some(tanit_render::job::linear_exr::ExrScanlineWriter::new(out, request.width, request.height, cancel.clone())?)
         } else {
             None
         };
@@ -395,10 +395,10 @@ struct TiledWork {
     tile: ImageRequest,
     options: JobOptions,
     cancel: CancelToken,
-    display: solidcraft_render::job::presentation::Display,
+    display: tanit_render::job::presentation::Display,
     band: Vec<[f32; 4]>,
     rgba: Vec<u8>,
-    exr: Option<solidcraft_render::job::linear_exr::ExrScanlineWriter<Vec<u8>>>,
+    exr: Option<tanit_render::job::linear_exr::ExrScanlineWriter<Vec<u8>>>,
     exr_bytes: Option<Vec<u8>>,
     png: Option<PngTask>,
     x: u32,

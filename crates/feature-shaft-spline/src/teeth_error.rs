@@ -13,7 +13,7 @@
 //! The enums here are exhaustive: a record that mirrors them field for field
 //! (the record's shaft spline) is checked against every variant when it is converted.
 //! Deviations: not upstream. A failure says in plain words what to change; no failure names an
-//! entity. The failure's `operation` path says which public function of `solidcraft_feature_shaft_spline` refused.
+//! entity. The failure's `operation` path says which public function of `tanit_feature_shaft_spline` refused.
 
 /// The class of a [`TeethFailure`]: what a caller does with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +52,7 @@ pub enum TeethFailure {
     /// Each number is acceptable, but together they do not make teeth: why, as a typed reason.
     Invalid(Why),
     /// The shaft-spline planner's refusal, or one of a tooth profile: the number to change and
-    /// why (`solidcraft_feature_shaft_spline::shaft_spline`, `solidcraft_feature_shaft_spline::section`).
+    /// why (`tanit_feature_shaft_spline::shaft_spline`, `tanit_feature_shaft_spline::section`).
     Refused(PlanRefusal),
     /// A bound could not be proved within the work allowed.
     NotProved {
@@ -420,7 +420,7 @@ impl core::fmt::Display for Why {
 }
 
 /// A number of a shaft spline that a refusal is about: one variant for each number of
-/// `solidcraft_feature_shaft_spline::shaft_spline::SplineNumbers` the planner names. An application maps each to
+/// `tanit_feature_shaft_spline::shaft_spline::SplineNumbers` the planner names. An application maps each to
 /// its own parameter; [`SplineQuantity::words`] names it in plain English.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SplineQuantity {

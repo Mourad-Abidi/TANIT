@@ -119,7 +119,7 @@ pub(crate) fn assistant_overview(app: &SolveApp) -> AssistantOverview {
     if !shown(app) {
         return overview;
     }
-    let locale = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let locale = tanit_ui_text::Locale::for_language(&app.preferences.language);
     for (index, status) in tab_statuses(app).into_iter().enumerate() {
         let active = index == app.docs.active;
         if status.is_none() && !active {

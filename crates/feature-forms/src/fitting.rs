@@ -2,10 +2,10 @@
 //! Reported deviation is a sampled check on the next refinement level, not a bound.
 use super::{Cage, Result, bad};
 use cad_values::Vec3;
-use solidcraft_geom::bspline::NurbsSurface;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::form_services::form_subdivision::{converged_limit, crease_limit, smooth_limit};
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_geom::bspline::NurbsSurface;
+use tanit_geom::prelude::*;
+use tanit_kernel::form_services::form_subdivision::{converged_limit, crease_limit, smooth_limit};
 
 mod regular;
 pub(super) mod root_grid;
@@ -449,8 +449,7 @@ fn fit_grid(samples: &[Vec3], n: usize) -> Result<NurbsSurface> {
 type CornerTangents = [[Option<Vec3>; 2]; 4];
 const NO_CORNER_TANGENTS: CornerTangents = [[None; 2]; 4];
 fn fit_grid_parameters(samples: &[Vec3], parameters: &[f64], tangents: &CornerTangents) -> Result<NurbsSurface> {
-    let fit =
-        solidcraft_kernel::form_services::form_cage::fit_cubic_tensor(samples, parameters, tangents).map_err(|error| bad(&error.to_string()))?;
+    let fit = tanit_kernel::form_services::form_cage::fit_cubic_tensor(samples, parameters, tangents).map_err(|error| bad(&error.to_string()))?;
     let points = fit.controls.into_iter().map(|[x, y, z]| Vec3::new(x, y, z)).collect::<Vec<_>>();
     NurbsSurface::new([3, 3], [fit.knots.clone(), fit.knots], &points, &vec![1.0; points.len()]).map_err(|e| bad(&e.to_string()))
 }
@@ -514,7 +513,7 @@ fn corner_tangents(
     indices: &BTreeSet<usize>,
     parameters: &[f64],
 ) -> Result<Vec<CornerTangents>> {
-    use solidcraft_kernel::form_services::{form_cage::cubic_start_tangent, form_subdivision::star_tangents};
+    use tanit_kernel::form_services::{form_cage::cubic_start_tangent, form_subdivision::star_tangents};
     let mut tangents = vec![NO_CORNER_TANGENTS; grids.len()];
     for ring in rings {
         let mut plain = Vec::with_capacity(ring.len());
@@ -625,7 +624,7 @@ pub(crate) fn edge_charts(
 
 #[cfg(test)]
 mod tests {
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     #[test]
     fn a_form_fit_budget_error_names_a_tolerance_that_passes() {
@@ -751,7 +750,7 @@ mod tests {
             assert_eq!(fit.patches.len(), cage.faces.len());
             assert!(fit.sampled_deviation <= 0.01);
             assert!(fit.patches.iter().all(|p| p.count().iter().all(|&n| n <= 33)));
-            solidcraft_geom::note!(
+            tanit_geom::note!(
                 "root fit: {} faces, level{}, controls{:?}, deviation{}",
                 fit.patches.len(),
                 fit.subdivision_level,
@@ -796,7 +795,7 @@ mod tests {
         use super::StarFit::{Independent, SharedTangentPlane};
         let normal = |patch: &super::NurbsSurface, uv: [f64; 2]| {
             let (_, du, dv) = patch.derivs(uv).unwrap();
-            solidcraft_kernel::form_services::form_curves::selection_normal(du, dv).unwrap()
+            tanit_kernel::form_services::form_curves::selection_normal(du, dv).unwrap()
         };
         // The widest angle between the normals of the patches at one of `stars`.
         let widest = |cage: &super::Cage, fit: super::StarFit, stars: &[usize]| {

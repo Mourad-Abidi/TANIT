@@ -273,7 +273,7 @@ impl JsonSchema for RecordedFeature {
 
 /// The model parameters of `timeline.add`: read by the handler's own reader.
 #[derive(Clone, Debug)]
-pub struct StepParams(pub Vec<solidcraft_doc::Param>);
+pub struct StepParams(pub Vec<tanit_doc::Param>);
 
 impl<'de> Deserialize<'de> for StepParams {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -291,7 +291,7 @@ impl JsonSchema for StepParams {
         json_schema!({
             "description": "Model parameters the feature's sketch dimensions use.",
             "type": "array",
-            "maxItems": solidcraft_sketch::MAX_CONSTRAINTS,
+            "maxItems": tanit_sketch::MAX_CONSTRAINTS,
             "items": {
                 "type": "object",
                 "properties": {

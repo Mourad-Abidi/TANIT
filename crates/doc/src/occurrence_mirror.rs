@@ -13,8 +13,8 @@
 
 use cad_values::{Plane, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::Body;
+use tanit_geom::prelude::*;
+use tanit_kernel::Body;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -53,8 +53,8 @@ pub fn is_reflection(m: &Mat) -> bool {
         && m[3][..3].iter().all(|v| v.abs() <= 1e9)
         && [m[0][3], m[1][3], m[2][3]].iter().all(|v| v.abs() < 1e-9)
         && (m[3][3] - 1.0).abs() < 1e-9
-        && solidcraft_kernel::affine::is_rigid(m, 1e-6, 1e-9)
-        && solidcraft_kernel::affine::linear_determinant(m) < 0.0
+        && tanit_kernel::affine::is_rigid(m, 1e-6, 1e-9)
+        && tanit_kernel::affine::linear_determinant(m) < 0.0
 }
 
 /// The mirror plane of `m` in world coordinates.
@@ -286,7 +286,7 @@ impl<'a> ComponentShape<'a> {
 
     /// Each body placed in the component's frame, by the kernel.
     fn placed(&self) -> Option<Vec<Body>> {
-        self.parts.iter().map(|(body, at)| solidcraft_kernel::transform_matrix(body, *at).ok()).collect()
+        self.parts.iter().map(|(body, at)| tanit_kernel::transform_matrix(body, *at).ok()).collect()
     }
 
     /// The box of the shape in the component's frame: each placed body's exact box.
@@ -341,7 +341,7 @@ pub fn mid_plane(shape: &ComponentShape, axis: usize) -> Option<Plane> {
 pub fn symmetric_about(shape: &ComponentShape, pl: &Plane) -> bool {
     let Some(placed) = shape.placed() else { return false };
     let parts: Vec<&Body> = placed.iter().collect();
-    !parts.is_empty() && solidcraft_kernel::mirror_symmetric(&parts, pl.origin, pl.normal()).ok().flatten() == Some(true)
+    !parts.is_empty() && tanit_kernel::mirror_symmetric(&parts, pl.origin, pl.normal()).ok().flatten() == Some(true)
 }
 
 #[cfg(test)]
@@ -349,7 +349,7 @@ mod tests {
     use super::*;
 
     fn block(lo: Vec3, hi: Vec3) -> Body {
-        solidcraft_kernel::box_solid(lo, hi).unwrap()
+        tanit_kernel::box_solid(lo, hi).unwrap()
     }
 
     fn shape(bodies: &[Body]) -> ComponentShape<'_> {
@@ -393,10 +393,10 @@ mod tests {
             assert!(symmetric_about(&nested, &mid_plane(&nested, axis).unwrap()), "nested, axis {axis}");
         }
         // A small off-centre hole, far finer than any sampling, breaks the symmetry across it.
-        let drilled = solidcraft_kernel::boolean(
+        let drilled = tanit_kernel::boolean(
             &block(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)),
             &block(Vec3::new(31.0, 49.95, -1.0), Vec3::new(31.1, 50.05, 11.0)),
-            solidcraft_kernel::BoolOp::Cut,
+            tanit_kernel::BoolOp::Cut,
         )
         .unwrap()
         .unwrap();

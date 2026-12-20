@@ -24,7 +24,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use solidcraft_kernel_api::{BackendError, BackendId, ClassifiedPoint, Exported, FaceHit, HeldBody, HeldCurve, HeldMesh, HeldPlane, HeldSurface};
+use tanit_kernel_api::{BackendError, BackendId, ClassifiedPoint, Exported, FaceHit, HeldBody, HeldCurve, HeldMesh, HeldPlane, HeldSurface};
 
 use crate::body::Body;
 
@@ -115,7 +115,7 @@ pub(crate) fn unhold(body: Body) -> Body {
 }
 
 /// The loopback kernel as the composition root hands it to the router
-/// ([`solidcraft_kernel_api::HeldKernel`]): each operation it takes runs solidcore's on its own
+/// ([`tanit_kernel_api::HeldKernel`]): each operation it takes runs solidcore's on its own
 /// form of the bodies and holds the result, so a registered kernel's whole path (the router
 /// asking it, the result held, its history renumbered) is exercised on solidcore's results.
 #[derive(Debug, Default)]
@@ -140,7 +140,7 @@ impl LoopbackKernel {
     }
 
     /// [`LoopbackKernel::held`] for a body from profiles, the refusal in solidcore's words.
-    fn held_profile(made: Result<Body, solidcraft_kernel_api::ProfileRefused>) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
+    fn held_profile(made: Result<Body, tanit_kernel_api::ProfileRefused>) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Some(made.map(Self::hold_made).map_err(|e| BackendError::Failed(e.0)))
     }
 
@@ -151,8 +151,8 @@ impl LoopbackKernel {
 
     /// A split tool as solidcore takes it: a face tool's body the loopback's own form. `None`
     /// for a face of a body the loopback does not hold.
-    fn tool<'a>(tool: &solidcraft_kernel_api::HeldSplitTool<'a>) -> Option<crate::SplitTool<'a>> {
-        use solidcraft_kernel_api::HeldSplitTool;
+    fn tool<'a>(tool: &tanit_kernel_api::HeldSplitTool<'a>) -> Option<crate::SplitTool<'a>> {
+        use tanit_kernel_api::HeldSplitTool;
         Some(match *tool {
             HeldSplitTool::Plane(p) => crate::SplitTool::Plane(p),
             HeldSplitTool::Face { body, face } => crate::SplitTool::Face { body: Self::own(body)?, face: usize::try_from(face).ok()? },
@@ -182,14 +182,14 @@ impl LoopbackKernel {
     }
 }
 
-impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
+impl tanit_kernel_api::HeldKernel for LoopbackKernel {
     /// The loopback is solidcore behind the held interface: it builds what solidcore builds.
-    fn continuity_levels(&self, by: solidcraft_kernel_api::Construction) -> solidcraft_kernel_api::ContinuityLevels {
+    fn continuity_levels(&self, by: tanit_kernel_api::Construction) -> tanit_kernel_api::ContinuityLevels {
         crate::continuity_order::solidcore_levels(by)
     }
 
-    fn backend(&self) -> solidcraft_kernel_api::BackendId {
-        solidcraft_kernel_api::BackendId(NAME)
+    fn backend(&self) -> tanit_kernel_api::BackendId {
+        tanit_kernel_api::BackendId(NAME)
     }
 
     /// A body from its record alone, as another kernel imports one: what a route that sends
@@ -197,23 +197,23 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
     /// record crosses (nothing solidcore keeps beside it: its faces' construction sources, its
     /// rounds), so the run measures what the exchange format carries. Its ids are its record's
     /// indices.
-    fn import(&self, exported: &Exported) -> Option<Result<solidcraft_kernel_api::Imported, BackendError>> {
+    fn import(&self, exported: &Exported) -> Option<Result<tanit_kernel_api::Imported, BackendError>> {
         let body = match Body::from_record_unheld(exported.record.clone()) {
             Ok(body) => body,
             Err(e) => return Some(Err(e.into())),
         };
         let ids = |n: usize| (0u64..).take(n).collect::<Vec<u64>>();
         let (faces, edges) = (ids(body.record().faces.len()), ids(body.record().edges.len()));
-        Some(Ok(solidcraft_kernel_api::Imported { body: Arc::new(Loopback { body }), faces, edges }))
+        Some(Ok(tanit_kernel_api::Imported { body: Arc::new(Loopback { body }), faces, edges }))
     }
 
-    fn primitive(&self, p: &solidcraft_kernel_api::Primitive) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+    fn primitive(&self, p: &tanit_kernel_api::Primitive) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.primitive(p))
     }
 
     fn boolean(&self, a: &dyn HeldBody, b: &dyn HeldBody, op: crate::BoolOp) -> Option<Result<Option<Arc<dyn HeldBody>>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         let made = crate::backend::Solidcore.boolean(Self::own(a)?, Self::own(b)?, op);
         Some(made.map(|left| left.map(Self::hold_made)).map_err(BackendError::from))
     }
@@ -228,11 +228,11 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edges: &[solidcore_record::Vec3],
         radius: f64,
-        turn: solidcraft_kernel_api::FilletTurn,
+        turn: tanit_kernel_api::FilletTurn,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         let own = Self::own(body)?;
         Self::held(match turn {
-            solidcraft_kernel_api::FilletTurn::Mitre => crate::fillet(own, edges, radius),
+            tanit_kernel_api::FilletTurn::Mitre => crate::fillet(own, edges, radius),
             _ => return None,
         })
     }
@@ -242,7 +242,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edges: &[solidcore_record::Vec3],
         radius: f64,
-        turn: solidcraft_kernel_api::FilletTurn,
+        turn: tanit_kernel_api::FilletTurn,
     ) -> Option<Result<(Arc<dyn HeldBody>, Vec<solidcore_record::Vec3>), BackendError>> {
         let (made, gone) = match crate::fillet_removing(Self::own(body)?, edges, radius, turn) {
             Ok((made, gone)) => (Ok(made), gone),
@@ -256,7 +256,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edges: &[solidcore_record::Vec3],
         radii: &[f64],
-        turn: solidcraft_kernel_api::FilletTurn,
+        turn: tanit_kernel_api::FilletTurn,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::fillet_each(Self::own(body)?, edges, radii, turn))
     }
@@ -266,13 +266,13 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edges: &[solidcore_record::Vec3],
         d1: f64,
-        side: solidcraft_kernel_api::ChamferSide,
+        side: tanit_kernel_api::ChamferSide,
         flip: bool,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::chamfer_sides(Self::own(body)?, edges, d1, side, flip))
     }
 
-    fn chamfer_end(&self, body: &dyn HeldBody, end: &solidcraft_kernel_api::EndChamfer) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
+    fn chamfer_end(&self, body: &dyn HeldBody, end: &tanit_kernel_api::EndChamfer) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::chamfer_end(Self::own(body)?, end))
     }
 
@@ -300,7 +300,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edges: &[solidcore_record::Vec3],
         d1: f64,
-        side: solidcraft_kernel_api::ChamferSide,
+        side: tanit_kernel_api::ChamferSide,
         flip: bool,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::chamfer_sides_carrying_face(Self::own(body)?, edges, d1, side, flip))
@@ -311,7 +311,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edge_at: solidcore_record::Vec3,
         start: solidcore_record::Vec3,
-        law: &solidcraft_kernel_api::op_values::RadiusSpline,
+        law: &tanit_kernel_api::op_values::RadiusSpline,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::fillet_variable_spline(Self::own(body)?, edge_at, start, law))
     }
@@ -321,7 +321,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edges: &[solidcore_record::Vec3],
         start: solidcore_record::Vec3,
-        law: &solidcraft_kernel_api::op_values::RadiusSpline,
+        law: &tanit_kernel_api::op_values::RadiusSpline,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::fillet_variable_spline_chain(Self::own(body)?, edges, start, law))
     }
@@ -331,7 +331,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         body: &dyn HeldBody,
         edges: &[solidcore_record::Vec3],
         radius: f64,
-    ) -> Option<Result<(Arc<dyn HeldBody>, Vec<Option<solidcraft_kernel_api::op_values::Taper>>), BackendError>> {
+    ) -> Option<Result<(Arc<dyn HeldBody>, Vec<Option<tanit_kernel_api::op_values::Taper>>), BackendError>> {
         let made = crate::fillet_tapered(Self::own(body)?, edges, radius).map(|(made, tapers)| (Self::hold_made(made), tapers));
         Some(made.map_err(BackendError::from))
     }
@@ -405,7 +405,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         plane: &solidcore_record::Plane,
         chains: &[Vec<solidcore_record::Seg2>],
-        axis: solidcraft_kernel_api::Axis2,
+        axis: tanit_kernel_api::Axis2,
         start: f64,
         sweep: f64,
         faced: bool,
@@ -423,8 +423,8 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         plane: &solidcore_record::Plane,
         chains: &[Vec<solidcore_record::Seg2>],
-        path: &[solidcraft_kernel_api::PathSpan],
-        options: &solidcraft_kernel_api::SweepOptions,
+        path: &[tanit_kernel_api::PathSpan],
+        options: &tanit_kernel_api::SweepOptions,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         let made =
             crate::sweep_api::segs(path).and_then(|path| crate::held_kernel::bypassed(|| crate::sweep_sheet_with(plane, chains, &path, options)));
@@ -435,7 +435,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         sections: &[(solidcore_record::Plane, Vec<solidcore_record::Seg2>)],
         rails: &[Vec<solidcore_record::Vec3>],
-        fit: solidcraft_kernel_api::RailFit,
+        fit: tanit_kernel_api::RailFit,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::held_kernel::bypassed(|| crate::loft_sheet_with_rails(sections, rails, fit)))
     }
@@ -518,7 +518,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         body: &dyn HeldBody,
         faces: &[u64],
-        tool: &solidcraft_kernel_api::HeldSplitTool<'_>,
+        tool: &tanit_kernel_api::HeldSplitTool<'_>,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         let faces = Self::indices(faces)?;
         Self::held(crate::split_faces(Self::own(body)?, &faces, &Self::tool(tool)?))
@@ -528,7 +528,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         body: &dyn HeldBody,
         faces: &[u64],
-        tool: &solidcraft_kernel_api::HeldSplitTool<'_>,
+        tool: &tanit_kernel_api::HeldSplitTool<'_>,
     ) -> Option<Result<(Arc<dyn HeldBody>, Vec<u64>), BackendError>> {
         let faces = Self::indices(faces)?;
         let made = crate::splitface::split_faces_where_crossed(Self::own(body)?, &faces, &Self::tool(tool)?);
@@ -576,9 +576,9 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         base_face: u64,
         control: &dyn HeldBody,
         control_face: u64,
-        options: &solidcraft_kernel_api::HeldMorph,
+        options: &tanit_kernel_api::HeldMorph,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::op_values::{MorphMapMode, MorphOptions, MorphProjection};
+        use tanit_kernel_api::op_values::{MorphMapMode, MorphOptions, MorphProjection};
         let options = MorphOptions {
             projection: options.along.map_or(MorphProjection::Normal, MorphProjection::Direction),
             map_mode: if options.translate { MorphMapMode::Translate } else { MorphMapMode::NormalToNormal },
@@ -596,11 +596,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         Self::held(crate::morph_surface(Self::own(target)?, Self::own(base)?, base_face, Self::own(control)?, control_face, &options))
     }
 
-    fn split_body(
-        &self,
-        body: &dyn HeldBody,
-        tool: &solidcraft_kernel_api::HeldSplitTool<'_>,
-    ) -> Option<Result<Vec<Arc<dyn HeldBody>>, BackendError>> {
+    fn split_body(&self, body: &dyn HeldBody, tool: &tanit_kernel_api::HeldSplitTool<'_>) -> Option<Result<Vec<Arc<dyn HeldBody>>, BackendError>> {
         Self::held_each(crate::split_body(Self::own(body)?, &Self::tool(tool)?))
     }
 
@@ -643,8 +639,8 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
     fn trim_keep(
         &self,
         body: &dyn HeldBody,
-        tool: &solidcraft_kernel_api::HeldSplitTool<'_>,
-        keep: solidcraft_kernel_api::TrimKeep<'_>,
+        tool: &tanit_kernel_api::HeldSplitTool<'_>,
+        keep: tanit_kernel_api::TrimKeep<'_>,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
         Self::held(crate::trim_keep(Self::own(body)?, &Self::tool(tool)?, keep))
     }
@@ -653,7 +649,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         body: &dyn HeldBody,
         face: u64,
-        holes: solidcraft_kernel_api::UntrimHoles<'_>,
+        holes: tanit_kernel_api::UntrimHoles<'_>,
         outer: bool,
         in_place: bool,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
@@ -668,8 +664,8 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         a: &dyn HeldBody,
         b: &dyn HeldBody,
-        keep_a: solidcraft_kernel_api::TrimKeep<'_>,
-        keep_b: solidcraft_kernel_api::TrimKeep<'_>,
+        keep_a: tanit_kernel_api::TrimKeep<'_>,
+        keep_b: tanit_kernel_api::TrimKeep<'_>,
         extend: bool,
     ) -> Option<Result<(Arc<dyn HeldBody>, Arc<dyn HeldBody>), BackendError>> {
         let made = crate::mutual_trim(Self::own(a)?, Self::own(b)?, keep_a, keep_b, extend);
@@ -678,30 +674,30 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
 
     fn revolve_curves(
         &self,
-        profile: &[solidcraft_kernel_api::ProfileCurve],
+        profile: &[tanit_kernel_api::ProfileCurve],
         origin: [f64; 3],
         axis: [f64; 3],
         angle: f64,
         cap: bool,
-        place: Option<&solidcraft_kernel_api::affine::Matrix>,
+        place: Option<&tanit_kernel_api::affine::Matrix>,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Profiles as _;
+        use tanit_kernel_api::Profiles as _;
         Self::held_profile(crate::backend::Solidcore.revolve_curves(profile, origin, axis, angle, cap, place))
     }
 
     fn extrude_curves(
         &self,
-        profile: &[solidcraft_kernel_api::ProfileCurve],
+        profile: &[tanit_kernel_api::ProfileCurve],
         direction: [f64; 3],
         distance: f64,
         cap: bool,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Profiles as _;
+        use tanit_kernel_api::Profiles as _;
         Self::held_profile(crate::backend::Solidcore.extrude_curves(profile, direction, distance, cap))
     }
 
-    fn planar_faces(&self, loops: &[solidcraft_kernel_api::ProfileCurve]) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Profiles as _;
+    fn planar_faces(&self, loops: &[tanit_kernel_api::ProfileCurve]) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
+        use tanit_kernel_api::Profiles as _;
         Self::held_profile(crate::backend::Solidcore.planar_faces(loops))
     }
 
@@ -709,9 +705,9 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         center: [f64; 3],
         radius: f64,
-        place: Option<&solidcraft_kernel_api::affine::Matrix>,
+        place: Option<&tanit_kernel_api::affine::Matrix>,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Profiles as _;
+        use tanit_kernel_api::Profiles as _;
         Self::held_profile(crate::backend::Solidcore.ball(center, radius, place))
     }
 
@@ -719,11 +715,11 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         plane: &solidcore_record::Plane,
         region: &solidcore_record::Region2,
-        path: &[solidcraft_kernel_api::PathSpan],
-        options: &solidcraft_kernel_api::SweepOptions,
+        path: &[tanit_kernel_api::PathSpan],
+        options: &tanit_kernel_api::SweepOptions,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
-        Self::held(crate::backend::Solidcore.sweep(plane, region, path, options, solidcraft_kernel_api::ExtrudeSides::AsDrawn))
+        use tanit_kernel_api::Modelling as _;
+        Self::held(crate::backend::Solidcore.sweep(plane, region, path, options, tanit_kernel_api::ExtrudeSides::AsDrawn))
     }
 
     fn extrude(
@@ -732,9 +728,9 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         regions: &[solidcore_record::Region2],
         start: f64,
         end: f64,
-        sides: solidcraft_kernel_api::ExtrudeSides<'_>,
+        sides: tanit_kernel_api::ExtrudeSides<'_>,
     ) -> Option<Result<Vec<Arc<dyn HeldBody>>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Some(
             crate::backend::Solidcore
                 .extrude(plane, regions, start, end, sides)
@@ -750,7 +746,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         start: f64,
         end: f64,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.extrude_material(plane, regions, start, end))
     }
 
@@ -758,9 +754,9 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         plane: &solidcore_record::Plane,
         region: &solidcore_record::Region2,
-        taper: &solidcraft_kernel_api::Taper,
+        taper: &tanit_kernel_api::Taper,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.extrude_tapered(plane, region, taper))
     }
 
@@ -768,12 +764,12 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         plane: &solidcore_record::Plane,
         regions: &[solidcore_record::Region2],
-        axis: solidcraft_kernel_api::Axis2,
+        axis: tanit_kernel_api::Axis2,
         angle: f64,
         whole: bool,
-        sides: solidcraft_kernel_api::RevolveSides<'_>,
+        sides: tanit_kernel_api::RevolveSides<'_>,
     ) -> Option<Result<Vec<Arc<dyn HeldBody>>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Some(
             crate::backend::Solidcore
                 .revolve(plane, regions, axis, angle, whole, sides)
@@ -786,10 +782,10 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         plane: &solidcore_record::Plane,
         region: &solidcore_record::Region2,
-        path: &solidcraft_kernel_api::PointPath,
-        options: &solidcraft_kernel_api::SweepOptions,
+        path: &tanit_kernel_api::PointPath,
+        options: &tanit_kernel_api::SweepOptions,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.sweep_points(plane, region, path, options))
     }
 
@@ -807,14 +803,14 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         plane: &solidcore_record::Plane,
         region: &solidcore_record::Region2,
-        helix: &solidcraft_kernel_api::Helix<'_>,
+        helix: &tanit_kernel_api::Helix<'_>,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.sweep_helix(plane, region, helix))
     }
 
     fn loft_regions(&self, sections: &[(solidcore_record::Plane, solidcore_record::Region2)]) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.loft_regions(sections))
     }
 
@@ -824,9 +820,9 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         section: &solidcore_record::Loop2,
         apex: solidcore_record::Vec3,
         rails: &[Vec<solidcore_record::Vec3>],
-        fit: solidcraft_kernel_api::RailFit,
+        fit: tanit_kernel_api::RailFit,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.loft_to_point(plane, section, apex, rails, fit))
     }
 
@@ -836,7 +832,7 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         section: &solidcore_record::Loop2,
         apex: solidcore_record::Vec3,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.loft_to_point_tangent(plane, section, apex))
     }
 
@@ -844,20 +840,20 @@ impl solidcraft_kernel_api::HeldKernel for LoopbackKernel {
         &self,
         sections: &[(solidcore_record::Plane, solidcore_record::Loop2)],
         rails: &[Vec<solidcore_record::Vec3>],
-        fit: solidcraft_kernel_api::RailFit,
+        fit: tanit_kernel_api::RailFit,
     ) -> Option<Result<Arc<dyn HeldBody>, BackendError>> {
-        use solidcraft_kernel_api::Modelling as _;
+        use tanit_kernel_api::Modelling as _;
         Self::held(crate::backend::Solidcore.loft(sections, rails, fit))
     }
 }
 
 /// The loopback kernel's version, as it tags the bodies it stores
-/// ([`solidcraft_kernel_api::HeldBody::store`]).
+/// ([`tanit_kernel_api::HeldBody::store`]).
 const VERSION: &str = concat!("loopback (solidcraft-kernel ", env!("CARGO_PKG_VERSION"), ")");
 
 /// The body the loopback kernel stored as `stored` ([`HeldBody::store`]: solidcore's native file
 /// of the body it holds), held by it again. `Err` for another version's.
-pub(crate) fn restore(stored: &solidcraft_kernel_api::StoredBody) -> crate::Result<Body> {
+pub(crate) fn restore(stored: &tanit_kernel_api::StoredBody) -> crate::Result<Body> {
     if stored.version != VERSION {
         return Err(crate::KernelError::Invalid(format!("native B-rep: a body of {}, not {VERSION}", stored.version)));
     }
@@ -874,7 +870,7 @@ struct Loopback {
 
 impl Loopback {
     /// The loopback's own form of `body`, made only of what solidcore's adapter exports
-    /// ([`solidcraft_kernel_api::Backend::export`]: the record and the history over its operands)
+    /// ([`tanit_kernel_api::Backend::export`]: the record and the history over its operands)
     /// and imported again, as another kernel imports a body it is handed: a body of its own,
     /// sharing nothing with `body` but what the kernel interface carried (no forms, caches, face
     /// sources, rounds or faces left unproved). Everything the loopback answers and makes after is
@@ -898,7 +894,7 @@ impl Loopback {
 /// those to the kernel with the record whenever it goes in again, so the form's proof
 /// ([`HeldBody::prove`]) proves them rather than finding none to prove.
 fn round_trip(body: &Body) -> crate::Result<Body> {
-    use solidcraft_kernel_api::Backend as _;
+    use tanit_kernel_api::Backend as _;
     let Exported { record, history } = crate::backend::Solidcore.export(body)?;
     // `Backend::import`, unheld: in this build `Body::from_record` holds what it makes, and the
     // form is solidcore's own body.
@@ -910,7 +906,7 @@ fn round_trip(body: &Body) -> crate::Result<Body> {
 /// ([`solidcore_ops::query::Query`], the record path's own), ids its record's indices.
 struct LoopbackQueries<'a>(solidcore_ops::query::Query<'a>);
 
-impl solidcraft_kernel_api::HeldQueries for LoopbackQueries<'_> {
+impl tanit_kernel_api::HeldQueries for LoopbackQueries<'_> {
     fn edge_at(&self, edge: u64, t: f64) -> Option<([f64; 3], [f64; 3])> {
         self.0.edge_at(usize::try_from(edge).ok()?, t).map(|(p, d)| (arr3(p), arr3(d)))
     }
@@ -936,15 +932,15 @@ impl solidcraft_kernel_api::HeldQueries for LoopbackQueries<'_> {
         &self,
         view: [f64; 3],
         size: f64,
-    ) -> Result<Vec<solidcraft_kernel_api::query::OutlineStretch>, solidcraft_kernel_api::query::QueryRefused> {
+    ) -> Result<Vec<tanit_kernel_api::query::OutlineStretch>, tanit_kernel_api::query::QueryRefused> {
         self.0
             .outline_stretches(v3(view), size)
             .map(|s| {
                 s.into_iter()
-                    .map(|s| solidcraft_kernel_api::query::OutlineStretch { edge: s.edge, range: s.range, ends: s.ends, whole: s.whole })
+                    .map(|s| tanit_kernel_api::query::OutlineStretch { edge: s.edge, range: s.range, ends: s.ends, whole: s.whole })
                     .collect()
             })
-            .map_err(|e| solidcraft_kernel_api::query::QueryRefused(e.to_string()))
+            .map_err(|e| tanit_kernel_api::query::QueryRefused(e.to_string()))
     }
 
     fn edge_distance(&self, edge: u64, point: [f64; 3], sag: f64) -> Option<f64> {
@@ -988,10 +984,10 @@ impl solidcraft_kernel_api::HeldQueries for LoopbackQueries<'_> {
         self.0.cylinder_angle_in_v(usize::try_from(face).ok()?)
     }
 
-    fn cylinder_axial_extent(&self, face: u64, tolerance: f64) -> Option<solidcraft_kernel_api::query::AxialExtent> {
+    fn cylinder_axial_extent(&self, face: u64, tolerance: f64) -> Option<tanit_kernel_api::query::AxialExtent> {
         self.0
             .cylinder_axial_extent(usize::try_from(face).ok()?, tolerance)
-            .map(|e| solidcraft_kernel_api::query::AxialExtent { range: e.range, within_tolerance: e.within_tolerance })
+            .map(|e| tanit_kernel_api::query::AxialExtent { range: e.range, within_tolerance: e.within_tolerance })
     }
 
     fn face_point(&self, face: u64, uv: [f64; 2]) -> Option<[f64; 3]> {
@@ -1069,15 +1065,15 @@ impl HeldBody for Loopback {
         Some(self.body.face_hits_by_ray(origin, direction).map_err(BackendError::from))
     }
 
-    fn topology(&self) -> Option<Result<solidcraft_kernel_api::HeldTopology, BackendError>> {
+    fn topology(&self) -> Option<Result<tanit_kernel_api::HeldTopology, BackendError>> {
         // Its topology is its record's, read without moving a placed copy's record (as
         // solidcore's own body reads it, [`Body::topology`]).
         Some(Ok(crate::topology::of_record(self.body.record.topology())))
     }
 
-    fn history(&self) -> Option<Result<solidcraft_kernel_api::HeldHistory, BackendError>> {
+    fn history(&self) -> Option<Result<tanit_kernel_api::HeldHistory, BackendError>> {
         let h = self.body.history()?;
-        Some(Ok(solidcraft_kernel_api::HeldHistory {
+        Some(Ok(tanit_kernel_api::HeldHistory {
             operands: h.operands,
             faces: h.faces.iter().cloned().zip(0u64..).map(|(f, id)| (id, f)).collect(),
             edges: h.edges.iter().zip(0u64..).map(|(e, id)| (id, e.origins.clone())).collect(),
@@ -1137,7 +1133,7 @@ impl HeldBody for Loopback {
         )
     }
 
-    fn store(&self) -> Option<Result<solidcraft_kernel_api::StoredBody, BackendError>> {
+    fn store(&self) -> Option<Result<tanit_kernel_api::StoredBody, BackendError>> {
         // Only the kernel's part: the shape. What the app keeps on a body (colour, paint, face
         // splits and sources, history, measured size) the router stores beside it from the body
         // it holds; the copy made at hold time may carry other values of them.
@@ -1153,15 +1149,15 @@ impl HeldBody for Loopback {
             ..self.body.clone()
         };
         let bytes = crate::native::encode_native_body(&shape).map_err(BackendError::from);
-        Some(bytes.map(|bytes| solidcraft_kernel_api::StoredBody { version: VERSION.to_owned(), bytes }))
+        Some(bytes.map(|bytes| tanit_kernel_api::StoredBody { version: VERSION.to_owned(), bytes }))
     }
 
-    fn queries(&self) -> Option<Result<Box<dyn solidcraft_kernel_api::HeldQueries + '_>, BackendError>> {
+    fn queries(&self) -> Option<Result<Box<dyn tanit_kernel_api::HeldQueries + '_>, BackendError>> {
         // solidcore's record queries on its own body; its ids are its record's indices.
         Some(Ok(Box::new(LoopbackQueries(solidcore_ops::query::Query::new(self.body.record())))))
     }
 
-    fn face_exact(&self, face: u64) -> Option<Result<solidcraft_kernel_api::FaceExact, BackendError>> {
+    fn face_exact(&self, face: u64) -> Option<Result<tanit_kernel_api::FaceExact, BackendError>> {
         let exact = usize::try_from(face).ok().and_then(|f| self.body.face_exact(f));
         Some(exact.ok_or_else(|| BackendError::Invalid(format!("no face {face}"))))
     }
@@ -1198,21 +1194,21 @@ impl HeldBody for Loopback {
         Some(crate::ops::transform_matrix(&self.body, matrix).map(LoopbackKernel::hold_made).map_err(BackendError::from))
     }
 
-    fn check(&self, _faces: Option<&[u64]>, _rigor: solidcraft_kernel_api::Rigor) -> Option<Result<solidcraft_kernel_api::Validity, BackendError>> {
+    fn check(&self, _faces: Option<&[u64]>, _rigor: tanit_kernel_api::Rigor) -> Option<Result<tanit_kernel_api::Validity, BackendError>> {
         // solidcore's check of its own form of the body, as a feature's end checks a body it keeps.
         Some(crate::validation::validity(&self.body).map_err(BackendError::from))
     }
 
-    fn prove(&self, faces: Option<&[u64]>) -> Option<Result<Vec<(u64, solidcraft_kernel_api::Certainty)>, BackendError>> {
+    fn prove(&self, faces: Option<&[u64]>) -> Option<Result<Vec<(u64, tanit_kernel_api::Certainty)>, BackendError>> {
         // solidcore's proof of its own body's faces built fast; ids are its record's indices.
         let asked: Option<Vec<usize>> = faces.map(|f| f.iter().filter_map(|&id| usize::try_from(id).ok()).collect());
         Some(self.body.prove(asked.as_deref()).map(|p| p.faces.into_iter().map(|(f, c)| (f as u64, c)).collect()).map_err(BackendError::from))
     }
 
-    fn mass(&self) -> Option<Result<solidcraft_kernel_api::HeldMass, BackendError>> {
+    fn mass(&self) -> Option<Result<tanit_kernel_api::HeldMass, BackendError>> {
         // solidcore's integration of its own body, kept on it as for any body it measures.
         let m = crate::measure::measure_mass(&self.body);
-        Some(m.map(|m| solidcraft_kernel_api::HeldMass { volume: m.volume, area: m.area, centroid: m.centroid.into() }).map_err(BackendError::from))
+        Some(m.map(|m| tanit_kernel_api::HeldMass { volume: m.volume, area: m.area, centroid: m.centroid.into() }).map_err(BackendError::from))
     }
 
     fn face_line_hit(&self, face: u64, through: [f64; 3], direction: [f64; 3]) -> Option<Result<Option<[f64; 3]>, BackendError>> {
@@ -1229,7 +1225,7 @@ impl HeldBody for Loopback {
         face: u64,
         direction: [f64; 3],
         origin: [f64; 3],
-    ) -> Option<Result<Option<solidcraft_kernel_api::SquareFaceLevel>, BackendError>> {
+    ) -> Option<Result<Option<tanit_kernel_api::SquareFaceLevel>, BackendError>> {
         // solidcore's answer on its own body; ids are its record's indices.
         let Ok(face) = usize::try_from(face) else {
             return Some(Err(BackendError::Invalid(format!("no face {face}"))));
@@ -1254,7 +1250,7 @@ impl HeldBody for Loopback {
         Some(crate::blend::edges_within(&self.body, &edges, angle).map_err(BackendError::from))
     }
 
-    fn edge_chain(&self, seeds: &[u64], passed_over: &[u64], angles: solidcraft_kernel_api::ChainAngles) -> Option<Result<Vec<u64>, BackendError>> {
+    fn edge_chain(&self, seeds: &[u64], passed_over: &[u64], angles: tanit_kernel_api::ChainAngles) -> Option<Result<Vec<u64>, BackendError>> {
         // solidcore's walk on its own body; ids are its record's indices.
         let index = |ids: &[u64]| ids.iter().map(|&id| usize::try_from(id).ok()).collect::<Option<Vec<usize>>>();
         let (Some(seeds), Some(passed_over)) = (index(seeds), index(passed_over)) else {
@@ -1337,10 +1333,10 @@ impl HeldBody for Loopback {
         Some(self.body.point_within_face_outline(face, at, tolerance).map(|p| p.map(|p| [p.x, p.y, p.z])).map_err(BackendError::from))
     }
 
-    fn faces_clear_of_run_on(&self, column: &solidcraft_kernel_api::RunOnColumn) -> Option<Result<bool, BackendError>> {
+    fn faces_clear_of_run_on(&self, column: &tanit_kernel_api::RunOnColumn) -> Option<Result<bool, BackendError>> {
         // solidcore's proof on its own body.
         let v = |a: [f64; 3]| solidcore_record::Vec3::new(a[0], a[1], a[2]);
-        let column_box = solidcraft_geom::Aabb3 { min: v(column.column_min), max: v(column.column_max) };
+        let column_box = tanit_geom::Aabb3 { min: v(column.column_min), max: v(column.column_max) };
         Some(Ok(self.body.faces_clear_above_plane_in_box(
             v(column.origin),
             v(column.normal),
@@ -1352,7 +1348,7 @@ impl HeldBody for Loopback {
         )))
     }
 
-    fn point_classes(&self, points: &[[f64; 3]]) -> Option<Result<Vec<solidcraft_kernel_api::body_values::PointClass>, BackendError>> {
+    fn point_classes(&self, points: &[[f64; 3]]) -> Option<Result<Vec<tanit_kernel_api::body_values::PointClass>, BackendError>> {
         // solidcore's classification of its own body, all at once: the same as the record's.
         let points: Vec<solidcore_record::Vec3> = points.iter().map(|p| solidcore_record::Vec3::new(p[0], p[1], p[2])).collect();
         Some(self.body.classify_points(&points).map_err(BackendError::from))
@@ -1367,22 +1363,18 @@ impl HeldBody for Loopback {
         Some(self.body.face_normal_at(face, at).map(|n| n.map(|n| [n.x, n.y, n.z])).map_err(BackendError::from))
     }
 
-    fn material_sides_at(
-        &self,
-        point: [f64; 3],
-        normal: [f64; 3],
-    ) -> Option<Result<solidcraft_kernel_api::body_values::MaterialSides, BackendError>> {
+    fn material_sides_at(&self, point: [f64; 3], normal: [f64; 3]) -> Option<Result<tanit_kernel_api::body_values::MaterialSides, BackendError>> {
         // solidcore's sides on its own body.
         let v = |a: [f64; 3]| solidcore_record::Vec3::new(a[0], a[1], a[2]);
         Some(self.body.material_sides_at(v(point), v(normal)).map_err(BackendError::from))
     }
 
-    fn edge_datum(&self, edge: u64) -> Option<Result<solidcraft_kernel_api::EdgeDatum, BackendError>> {
+    fn edge_datum(&self, edge: u64) -> Option<Result<tanit_kernel_api::EdgeDatum, BackendError>> {
         // solidcore's datum reading of its own record's edge (ids are its record's indices): only
         // "not straight" and "not a circle" say what the edge is not. Any other refusal (an edge
         // with no length, say) is an error, so the record answers with solidcore's own refusal.
-        use solidcraft_kernel_api::datum::DatumRefusal;
-        use solidcraft_kernel_api::{DatumRefused, Datums as _};
+        use tanit_kernel_api::datum::DatumRefusal;
+        use tanit_kernel_api::{DatumRefused, Datums as _};
         let edge = usize::try_from(edge).ok()?;
         let record = self.body.record();
         let refused = |e: DatumRefused| BackendError::Invalid(e.to_string());
@@ -1396,7 +1388,7 @@ impl HeldBody for Loopback {
             Err(DatumRefused::Refused(DatumRefusal::NotCircular { .. })) => None,
             Err(e) => return Some(Err(refused(e))),
         };
-        Some(Ok(solidcraft_kernel_api::EdgeDatum { line, circle }))
+        Some(Ok(tanit_kernel_api::EdgeDatum { line, circle }))
     }
 
     fn region_contacts(&self) -> Option<Result<Vec<solidcore_record::brep::part::RegionContact>, BackendError>> {
@@ -1409,7 +1401,7 @@ impl HeldBody for Loopback {
         Some(self.body.parts(groups).map(|parts| parts.into_iter().map(LoopbackKernel::hold_made).collect()).map_err(BackendError::from))
     }
 
-    fn fire_rays(&self, rays: &[([f64; 3], [f64; 3])]) -> Option<Vec<Result<Option<solidcraft_kernel_api::HeldRayPick>, BackendError>>> {
+    fn fire_rays(&self, rays: &[([f64; 3], [f64; 3])]) -> Option<Vec<Result<Option<tanit_kernel_api::HeldRayPick>, BackendError>>> {
         // solidcore's rays at its own body; ids are its record's indices.
         let v = |a: [f64; 3]| solidcore_record::Vec3::new(a[0], a[1], a[2]);
         let rays: Vec<(solidcore_record::Vec3, solidcore_record::Vec3)> = rays.iter().map(|&(o, d)| (v(o), v(d))).collect();
@@ -1420,7 +1412,7 @@ impl HeldBody for Loopback {
                 .into_iter()
                 .map(|hit| {
                     hit.map(|hit| {
-                        hit.map(|h| solidcraft_kernel_api::HeldRayPick {
+                        hit.map(|h| tanit_kernel_api::HeldRayPick {
                             face: id(h.face),
                             edge: h.edge.map(id),
                             vertex: h.vertex.map(id),
@@ -1435,7 +1427,7 @@ impl HeldBody for Loopback {
         )
     }
 
-    fn point_class(&self, point: [f64; 3]) -> Option<Result<solidcraft_kernel_api::body_values::PointClass, BackendError>> {
+    fn point_class(&self, point: [f64; 3]) -> Option<Result<tanit_kernel_api::body_values::PointClass, BackendError>> {
         // solidcore's classification of its own body: the same as the record's answer.
         Some(self.body.classify_point(solidcore_record::Vec3::new(point[0], point[1], point[2])).map_err(BackendError::from))
     }
@@ -1458,19 +1450,19 @@ impl HeldCurve for LoopbackCurve {
         self.0.tangent(t).map(|p| [p.x, p.y, p.z])
     }
 
-    fn kind(&self) -> solidcraft_kernel_api::HeldCurveKind {
+    fn kind(&self) -> tanit_kernel_api::HeldCurveKind {
         self.0.kind().to_held()
     }
 
-    fn exact(&self) -> Option<solidcraft_kernel_api::EdgeExact> {
+    fn exact(&self) -> Option<tanit_kernel_api::EdgeExact> {
         self.0.exact()
     }
 }
 
 /// solidcore's display mesh as a held body's: the same triangles, edges and edge kinds.
-fn held_mesh(m: solidcraft_geom::Mesh) -> HeldMesh {
+fn held_mesh(m: tanit_geom::Mesh) -> HeldMesh {
     // Copied as solidcore gave it: no geometry is worked out here.
-    let solidcraft_geom::Mesh { positions, normals, triangles, tri_face, edges, edge_faces, seams, smooth_edges, sharp_edges, .. } = m;
+    let tanit_geom::Mesh { positions, normals, triangles, tri_face, edges, edge_faces, seams, smooth_edges, sharp_edges, .. } = m;
     let p = |v: solidcore_record::Vec3| [v.x, v.y, v.z];
     // Its ids are its record's indices (its topology is its record's), so its edges are listed
     // by them.
@@ -1502,7 +1494,7 @@ mod tests {
     /// twice, each one its body's topology has. Anything else is refused, never matched by guessing.
     #[test]
     fn an_import_that_does_not_map_the_record_one_to_one_is_refused() {
-        use solidcraft_kernel_api::HeldKernel;
+        use tanit_kernel_api::HeldKernel;
         let solid = boxed();
         let exported = Exported { record: solid.record().clone(), history: None };
         let good = LoopbackKernel.import(&exported).unwrap().unwrap();
@@ -1707,7 +1699,7 @@ mod tests {
     /// the box's six faces, with a history over the split box.
     #[test]
     fn a_held_bodys_faces_on_one_plane_are_joined_by_its_kernel() {
-        use solidcraft_geom::prelude::*;
+        use tanit_geom::prelude::*;
         let block = boxed();
         let on_side = |b: &Body, f: usize| b.planar_face(f).is_some_and(|p| p.normal().dot(Vec3::X) > 0.999);
         let side = (0..block.face_count()).find(|&f| on_side(&block, f)).unwrap();
@@ -1986,7 +1978,7 @@ mod tests {
         let held = hold(solid.clone());
         let up = Vec3::new(0.0, 0.0, 1.0);
         let column =
-            |o: Vec3, top: f64| solidcraft_geom::Aabb3 { min: Vec3::new(o.x - 2.5, o.y - 2.5, o.z), max: Vec3::new(o.x + 2.5, o.y + 2.5, o.z + top) };
+            |o: Vec3, top: f64| tanit_geom::Aabb3 { min: Vec3::new(o.x - 2.5, o.y - 2.5, o.z), max: Vec3::new(o.x + 2.5, o.y + 2.5, o.z + top) };
         let cases = [(Vec3::new(5.0, 10.0, 30.0), 20.0, true), (Vec3::new(5.0, 10.0, 10.0), 30.0, false)];
         for (o, top, clear) in cases {
             let want = solid.faces_clear_above_plane_in_box(o, up, 2.0, top, column(o, top), 0.5, 1e-6);
@@ -2153,7 +2145,7 @@ mod tests {
     /// edge is not one, with no record made.
     #[test]
     fn a_held_bodys_edge_datum_is_its_kernels_with_no_record() {
-        use solidcraft_kernel_api::Datums as _;
+        use tanit_kernel_api::Datums as _;
         let rod = crate::cylinder(Vec3::new(5.0, 5.0, -1.0), Vec3::new(0.0, 0.0, 1.0), 3.0, 40.0).unwrap();
         let drilled = crate::boolean(&boxed(), &rod, crate::BoolOp::Cut).unwrap().unwrap();
         let held = hold(drilled.clone());
@@ -2249,7 +2241,7 @@ mod tests {
         let drilled = crate::boolean(&boxed(), &rod, crate::BoolOp::Cut).unwrap().unwrap();
         for (what, solid) in [("slotted ball", slotted), ("drilled box", drilled)] {
             let held = hold(Body::from_record_unheld(solid.record().clone()).unwrap());
-            let mesh = solidcraft_geom::Mesh::default();
+            let mesh = tanit_geom::Mesh::default();
             assert_eq!(crate::seam_flags(&held, &mesh), crate::seam_flags(&solid, &mesh), "{what}");
             for e in 0..solid.edge_count() {
                 assert_eq!(crate::whole_edge(&held, e), crate::whole_edge(&solid, e), "{what}: edge {e}");
@@ -2266,7 +2258,7 @@ mod tests {
     }
 
     /// Exact face and edge queries of a held body (solidcore's
-    /// [`solidcraft_kernel_api::Queries::query_of`]) read the loopback's own form, as solidcore's:
+    /// [`tanit_kernel_api::Queries::query_of`]) read the loopback's own form, as solidcore's:
     /// the same faces at a point and the same edge points, with no record made.
     #[test]
     fn a_held_body_answers_exact_queries_on_its_own_form_with_no_record() {
@@ -2274,7 +2266,7 @@ mod tests {
         let drilled = crate::boolean(&boxed(), &rod, crate::BoolOp::Cut).unwrap().unwrap();
         let held = hold(Body::from_record_unheld(drilled.record().clone()).unwrap());
         use crate::backend::Solidcore;
-        use solidcraft_kernel_api::Queries;
+        use tanit_kernel_api::Queries;
         let (q, solid) = (Solidcore.query_of(&held), Solidcore.query_of(&drilled));
         for p in [Vec3::new(8.0, 5.0, 10.0), Vec3::new(0.0, 10.0, 15.0), Vec3::new(10.0, 20.0, 30.0)] {
             assert_eq!(Solidcore.query_faces_at(&q, p, 1e-6), Solidcore.query_faces_at(&solid, p, 1e-6), "at {p:?}");
@@ -2312,13 +2304,13 @@ mod tests {
         };
         let want = make(&|a, b| crate::box_solid(a, b).unwrap(), &|a, b, op| crate::boolean(a, b, op).unwrap().unwrap());
         let adopted = |a, b| {
-            use solidcraft_kernel_api::HeldKernel;
-            let p = solidcraft_kernel_api::Primitive::Box { a, b };
+            use tanit_kernel_api::HeldKernel;
+            let p = tanit_kernel_api::Primitive::Box { a, b };
             crate::adopt::primitive(&p, LoopbackKernel.primitive(&p).unwrap().unwrap()).unwrap()
         };
         // The loopback's boolean as the router asks for it and adopts it.
         let joined = |a: &Body, b: &Body, op| {
-            use solidcraft_kernel_api::HeldKernel;
+            use tanit_kernel_api::HeldKernel;
             let made = || {
                 let made = LoopbackKernel.boolean(a.held_body().unwrap(), b.held_body().unwrap(), op).unwrap().unwrap();
                 crate::adopt::boolean(a, b, op, made)
@@ -2468,13 +2460,13 @@ mod tests {
     /// apart through later rebuilds, as solidcore's do.
     #[test]
     fn a_held_split_keeps_its_pieces_apart_as_solidcores_does() {
-        use solidcraft_kernel_api::HeldKernel as _;
+        use tanit_kernel_api::HeldKernel as _;
         let solid = boxed();
         let held = hold(solid.clone());
         let top = solid.face_at(Vec3::new(5.0, 10.0, 30.0), 1e-6).unwrap();
         let plane = solidcore_record::Plane { origin: Vec3::new(5.0, 0.0, 0.0), x: Vec3::new(0.0, 1.0, 0.0), y: Vec3::new(0.0, 0.0, 1.0) };
         let want = crate::split_faces(&solid, &[top], &crate::SplitTool::Plane(plane)).unwrap();
-        let tool = solidcraft_kernel_api::HeldSplitTool::Plane(plane);
+        let tool = tanit_kernel_api::HeldSplitTool::Plane(plane);
         let made = LoopbackKernel.split_faces(held.held_body().unwrap(), &[top as u64], &tool).unwrap().unwrap();
         let (got, map) = crate::adopt::split_faces(made, &held).unwrap();
         assert_eq!((got.face_count(), want.face_count()), (7, 7));
@@ -2512,7 +2504,7 @@ mod tests {
     /// what solidcore knows of its own rounds on its form, as a kernel keeps its own state.
     #[test]
     fn a_registered_kernels_later_round_blends_the_corner_its_rounds_left() {
-        use solidcraft_kernel_api::{FilletTurn, HeldKernel as _};
+        use tanit_kernel_api::{FilletTurn, HeldKernel as _};
         let bx = crate::box_solid(Vec3::ZERO, Vec3::new(20.0, 20.0, 20.0)).unwrap();
         let (a, b, c) = (Vec3::new(20.0, 10.0, 20.0), Vec3::new(10.0, 0.0, 20.0), Vec3::new(20.0, 0.0, 10.0));
         let want = crate::fillet(&crate::fillet(&bx, &[a, b], 2.0).unwrap(), &[c], 3.0).unwrap();
@@ -2527,12 +2519,12 @@ mod tests {
     /// moves that piece alone, as on solidcore's split, not the whole face it came from.
     #[test]
     fn a_loopback_split_keeps_its_pieces_apart_on_its_form() {
-        use solidcraft_kernel_api::HeldKernel as _;
+        use tanit_kernel_api::HeldKernel as _;
         let solid = boxed();
         let top = solid.face_at(Vec3::new(5.0, 10.0, 30.0), 1e-6).unwrap();
         let plane = solidcore_record::Plane { origin: Vec3::new(5.0, 0.0, 0.0), x: Vec3::new(0.0, 1.0, 0.0), y: Vec3::new(0.0, 0.0, 1.0) };
         let want = crate::split_faces(&solid, &[top], &crate::SplitTool::Plane(plane)).unwrap();
-        let tool = solidcraft_kernel_api::HeldSplitTool::Plane(plane);
+        let tool = tanit_kernel_api::HeldSplitTool::Plane(plane);
         let made = LoopbackKernel.split_faces(&*LoopbackKernel::hold_made(solid), &[top as u64], &tool).unwrap().unwrap();
         let piece = Vec3::new(2.0, 10.0, 30.0);
         let moved = LoopbackKernel.offset_faces(&*made, &[piece], 2.0).unwrap().unwrap();
@@ -2550,7 +2542,7 @@ mod tests {
     #[test]
     fn a_held_body_keeps_the_faces_built_fast() {
         let made = boxed().with_unchecked_faces(vec![0, 2]);
-        let want: Vec<(u64, solidcraft_kernel_api::Certainty)> = made.prove(None).unwrap().faces.into_iter().map(|(f, c)| (f as u64, c)).collect();
+        let want: Vec<(u64, tanit_kernel_api::Certainty)> = made.prove(None).unwrap().faces.into_iter().map(|(f, c)| (f as u64, c)).collect();
         let held = hold(made.clone());
         assert_eq!(own(&held).unwrap().unchecked_faces(), [0, 2]);
         let handed = LoopbackKernel::hold_made(made);

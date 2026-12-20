@@ -95,7 +95,7 @@ fn lines_of(sketch: Option<&Value>) -> Result<HashSet<String>> {
     let Some(curves) = sketch.and_then(|f| f.pointer("/sketch/curves")).and_then(Value::as_array) else {
         return Ok(HashSet::new());
     };
-    if curves.len() > solidcraft_sketch::CEILING_CURVES {
+    if curves.len() > tanit_sketch::CEILING_CURVES {
         return Err(DocError::Invalid("damaged design: sketch too large".into()));
     }
     Ok(curves

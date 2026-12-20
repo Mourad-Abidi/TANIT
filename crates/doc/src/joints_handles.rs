@@ -1,8 +1,8 @@
 //! The instantaneous motion a joint value gives a selected occurrence. Probe the same
 //! placement graph and loop solver as a drive, including reversed joints and motion links.
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeSet;
+use tanit_geom::prelude::*;
 
 use super::{Analysis, Held, MAX_LOOP_VALUES, Solution, apply_links, build, joint_values, link_chains, solve_as_given};
 use crate::{Document, Mat, ModelState, apply_point, apply_vector, mat_inverse, mat_mul};

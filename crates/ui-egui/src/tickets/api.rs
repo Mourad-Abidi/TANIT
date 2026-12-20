@@ -26,9 +26,7 @@ pub const TANIT_GITHUB_REPO: &str = "https://github.com/Tanit-Engineering/TANIT"
 /// Resolve active API key (defaults to publishable key, or env override if provided).
 pub fn api_key() -> String {
     #[cfg(not(target_arch = "wasm32"))]
-    if let Ok(key) = std::env::var("TANIT_SUPABASE_KEY")
-        .or_else(|_| std::env::var("SUPABASE_SECRET_KEY"))
-        .or_else(|_| std::env::var("SUPABASE_KEY"))
+    if let Ok(key) = std::env::var("TANIT_SUPABASE_KEY").or_else(|_| std::env::var("SUPABASE_SECRET_KEY")).or_else(|_| std::env::var("SUPABASE_KEY"))
     {
         if !key.trim().is_empty() {
             return key.trim().to_string();
@@ -132,13 +130,7 @@ pub fn create_storage_upload(file_path: &str, content_type: &str, bytes: &[u8]) 
         ("Content-Type".to_string(), content_type.to_string()),
         ("x-upsert".to_string(), "true".to_string()),
     ];
-    Request {
-        method: "POST",
-        url,
-        headers,
-        body: Some(bytes.to_vec()),
-        timeout_s: 120,
-    }
+    Request { method: "POST", url, headers, body: Some(bytes.to_vec()), timeout_s: 120 }
 }
 
 /// Public storage URL for a file in TANIT_report bucket.
@@ -300,11 +292,7 @@ pub fn create_supabase_report(report: &super::payload::Outgoing) -> Request {
 
 /// A report draft for `ticket` (the same fields as a ticket): sends to TANIT Supabase.
 pub fn create_draft(ticket: &Value) -> Request {
-    let report = super::payload::Outgoing {
-        ticket: ticket.clone(),
-        files: Vec::new(),
-        filed: None,
-    };
+    let report = super::payload::Outgoing { ticket: ticket.clone(), files: Vec::new(), filed: None };
     create_supabase_report(&report)
 }
 
@@ -326,36 +314,16 @@ pub fn parse_draft(v: &Value) -> Result<Draft, Failure> {
     if v.is_null() || v == &Value::Null {
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let id = format!("rep-{}", now);
-        return Ok(Draft {
-            id,
-            upload_token: "supabase_direct".to_string(),
-            url: format!("{TANIT_GITHUB_REPO}/issues"),
-        });
+        return Ok(Draft { id, upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") });
     }
-    let item = if let Some(arr) = v.as_array() {
-        arr.first().cloned().unwrap_or(v.clone())
-    } else {
-        v.clone()
-    };
+    let item = if let Some(arr) = v.as_array() { arr.first().cloned().unwrap_or(v.clone()) } else { v.clone() };
     if let Some(id) = item.get("id").and_then(Value::as_str) {
-        Ok(Draft {
-            id: id.to_string(),
-            upload_token: "supabase_direct".to_string(),
-            url: format!("{TANIT_GITHUB_REPO}/issues"),
-        })
+        Ok(Draft { id: id.to_string(), upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") })
     } else if let Some(id) = text(v, "draft_id") {
-        Ok(Draft {
-            id,
-            upload_token: "supabase_direct".to_string(),
-            url: format!("{TANIT_GITHUB_REPO}/issues"),
-        })
+        Ok(Draft { id, upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") })
     } else {
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        Ok(Draft {
-            id: format!("rep-{}", now),
-            upload_token: "supabase_direct".to_string(),
-            url: format!("{TANIT_GITHUB_REPO}/issues"),
-        })
+        Ok(Draft { id: format!("rep-{}", now), upload_token: "supabase_direct".to_string(), url: format!("{TANIT_GITHUB_REPO}/issues") })
     }
 }
 

@@ -4,8 +4,8 @@
 //! the system keyboard closed while it does (by leaving the frame without IME output).
 
 use egui::{Rect, Ui, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::tr_by_id;
+use tanit_theme::Tokens;
+use tanit_ui_text::tr_by_id;
 
 /// What a key on the pad does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

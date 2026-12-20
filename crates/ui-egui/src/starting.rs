@@ -22,7 +22,7 @@ use std::collections::VecDeque;
 use egui::{Align2, FontId, Id, Sense, Stroke, ViewportCommand, vec2};
 
 use crate::ui_kit::{Container, Surface};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// How often the page is drawn while a step waits for its worker.
 const WAIT_FRAME: std::time::Duration = std::time::Duration::from_millis(100);
@@ -154,13 +154,7 @@ impl<T> Starting<T> {
                 painter.rect_filled(egui::Rect::from_min_size(egui::pos2(x, bar.min.y), vec2(24.0, bar.height())), 2.0, t.accent_soft);
             }
             if !label.is_empty() {
-                painter.text(
-                    c + vec2(0.0, 20.0),
-                    Align2::CENTER_TOP,
-                    solidcraft_ui_text::tr_by_id(label),
-                    FontId::proportional(t.font_body),
-                    t.text_dim,
-                );
+                painter.text(c + vec2(0.0, 20.0), Align2::CENTER_TOP, tanit_ui_text::tr_by_id(label), FontId::proportional(t.font_body), t.text_dim);
             }
             painter.rect_stroke(rect, 0.0, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
         });

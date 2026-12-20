@@ -6,7 +6,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use cad_values::Vec3;
-use solidcraft_kernel::{SmlibCheck, box_solid, cylinder, validity};
+use tanit_kernel::{SmlibCheck, box_solid, cylinder, validity};
 
 use super::*;
 use crate::weld::WeldSettings;

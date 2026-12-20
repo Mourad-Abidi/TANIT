@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{SaveAsParams, SaveParams, SaveResult};
 use crate::Session;
@@ -203,7 +203,7 @@ fn a_newer_files_reply_matches_the_output_schema() {
     let plain = dir.join("plain.json");
     run(&mut s, "file.save_as", json!({"path": plain}));
     let mut file: Value = serde_json::from_str(&std::fs::read_to_string(&plain).unwrap_or_default()).unwrap_or_default();
-    file["format"] = json!(solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1));
+    file["format"] = json!(tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1));
     file["future_section"] = json!({"anything": [1, 2, 3]});
     file["features"][0]["draft_v2"] = json!({"angle": 3.0});
     let newer = dir.join("newer.json");
@@ -242,10 +242,9 @@ fn a_newer_files_reply_matches_the_output_schema() {
 fn an_incomplete_link_check_reply_matches_the_output_schema() {
     let dir = folder("save-link-limit-schema");
     let source = dir.join("assembly.sc");
-    let mut assembly = solidcraft_doc::Document::new("Assembly");
-    assembly.links =
-        (1..=65_537).map(|id| (id, solidcraft_doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
-    std::fs::write(&source, solidcraft_io::write_design(&assembly).unwrap()).unwrap();
+    let mut assembly = tanit_doc::Document::new("Assembly");
+    assembly.links = (1..=65_537).map(|id| (id, tanit_doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
+    std::fs::write(&source, tanit_io::write_design(&assembly).unwrap()).unwrap();
     let mut s = crate::schema::tests::session_at(ParamCheck::Warn);
     s.execute("doc.open", &json!({"path": source})).unwrap();
     let saved = s.execute("file.save_as", &json!({"path": dir.join("copy.sc")})).unwrap();
@@ -264,7 +263,7 @@ fn a_script_or_agent_cannot_sign_a_save() {
     let saved = s.execute("file.save", &json!({"path": path, "sign": true})).expect("the save is written, unsigned");
     assert!(path.exists(), "the file is written");
     assert!(saved.get("signature").is_none_or(serde_json::Value::is_null), "no signature: {saved}");
-    assert!(solidcraft_io::read_design_provenance_chain(&std::fs::read(&path).unwrap()).is_none_or(|chain| chain.records.is_empty()));
+    assert!(tanit_io::read_design_provenance_chain(&std::fs::read(&path).unwrap()).is_none_or(|chain| chain.records.is_empty()));
     let warning = saved["warnings"][0].as_str().unwrap_or_default();
     assert!(warning.contains("only available from the app's Save"), "{saved}");
     let _ = std::fs::remove_file(&path);
@@ -288,8 +287,8 @@ fn cache_level_sets_how_hard_one_save_compresses_the_saved_model() {
         let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{e}"));
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes.as_slice())).unwrap_or_else(|e| panic!("{e}"));
         let size = zip.by_name("cache/bodies.bin").unwrap_or_else(|e| panic!("{e}")).compressed_size();
-        assert_eq!(solidcraft_io::read_design(&bytes).unwrap_or_else(|e| panic!("{e}")), *s.doc);
-        assert!(solidcraft_io::read_design_geometry(&bytes).is_some(), "{}", path.display());
+        assert_eq!(tanit_io::read_design(&bytes).unwrap_or_else(|e| panic!("{e}")), *s.doc);
+        assert!(tanit_io::read_design_geometry(&bytes).is_some(), "{}", path.display());
         size
     };
     let mut sizes = Vec::new();

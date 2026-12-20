@@ -1627,7 +1627,7 @@ pub struct FilletResult {
 
 /// A pattern's alignment under `key`, as `cmd::alignment_param` reads it, with its message.
 /// `null` is refused, as the reader refuses it.
-fn alignment_at<'de, D: Deserializer<'de>>(d: D, key: &str) -> Result<Option<solidcraft_sketch::PatternAlignment>, D::Error> {
+fn alignment_at<'de, D: Deserializer<'de>>(d: D, key: &str) -> Result<Option<tanit_sketch::PatternAlignment>, D::Error> {
     serde_json::from_value(Value::deserialize(d)?).map(Some).map_err(|_| D::Error::custom(whole(format!("`{key}` must be left, center or right"))))
 }
 
@@ -1638,11 +1638,11 @@ fn reversed_at<'de, D: Deserializer<'de>>(d: D, key: &str) -> Result<Option<bool
 }
 
 // serde's `deserialize_with` takes a path, not a closure, so each key has its own reader.
-fn pattern_alignment<'de, D: Deserializer<'de>>(d: D) -> Result<Option<solidcraft_sketch::PatternAlignment>, D::Error> {
+fn pattern_alignment<'de, D: Deserializer<'de>>(d: D) -> Result<Option<tanit_sketch::PatternAlignment>, D::Error> {
     alignment_at(d, "alignment")
 }
 
-fn pattern_alignment2<'de, D: Deserializer<'de>>(d: D) -> Result<Option<solidcraft_sketch::PatternAlignment>, D::Error> {
+fn pattern_alignment2<'de, D: Deserializer<'de>>(d: D) -> Result<Option<tanit_sketch::PatternAlignment>, D::Error> {
     alignment_at(d, "alignment2")
 }
 
@@ -1694,7 +1694,7 @@ pub struct PatternCircularParams {
     /// Where the original sits in the pattern. Default: right, the original stays fixed.
     #[serde(default, deserialize_with = "pattern_alignment", skip_serializing_if = "Option::is_none")]
     #[schemars(schema_with = "super::sketch_modify::alignment_schema")]
-    pub alignment: Option<solidcraft_sketch::PatternAlignment>,
+    pub alignment: Option<tanit_sketch::PatternAlignment>,
     /// Flip the pattern's direction; for an even count centred, selects the extra side.
     #[serde(default, deserialize_with = "reversed_flag", skip_serializing_if = "Option::is_none")]
     #[schemars(with = "bool")]
@@ -1707,7 +1707,7 @@ pub struct PatternCircularParams {
     /// Entire placements to omit, using public instance numbers (2 is the first copy) or saved placement steps.
     #[serde(default, deserialize_with = "skipped_pattern_instances", skip_serializing_if = "Option::is_none")]
     #[schemars(schema_with = "skipped_pattern_instances_schema")]
-    pub skip: Option<Vec<solidcraft_doc::PatternAddress>>,
+    pub skip: Option<Vec<tanit_doc::PatternAddress>>,
     /// Individually omitted copies as [instance, source feature name or ID, zero-based member].
     /// The original is 1 and cannot be skipped; the first copy is 2. For bodies the source is 0.
     /// Saved placement steps and stable member identities can be sent back unchanged.
@@ -1881,7 +1881,7 @@ fn rectangular_required(schema: &mut Schema) {
     require(schema, "dir1");
 }
 
-fn skipped_pattern_instances<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<solidcraft_doc::PatternAddress>>, D::Error> {
+fn skipped_pattern_instances<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<tanit_doc::PatternAddress>>, D::Error> {
     crate::params::pattern_skip(&Value::deserialize(d)?).map(Some).map_err(|error| D::Error::custom(whole(error)))
 }
 
@@ -2008,11 +2008,11 @@ pub struct PatternRectangularParams {
     /// the original at the start.
     #[serde(default, deserialize_with = "pattern_alignment", skip_serializing_if = "Option::is_none")]
     #[schemars(schema_with = "super::sketch_modify::alignment_schema")]
-    pub alignment: Option<solidcraft_sketch::PatternAlignment>,
+    pub alignment: Option<tanit_sketch::PatternAlignment>,
     /// Where the original sits along the second direction. Default: right.
     #[serde(default, deserialize_with = "pattern_alignment2", skip_serializing_if = "Option::is_none")]
     #[schemars(schema_with = "super::sketch_modify::alignment_schema")]
-    pub alignment2: Option<solidcraft_sketch::PatternAlignment>,
+    pub alignment2: Option<tanit_sketch::PatternAlignment>,
     /// Flip the first direction; for an even count centred, selects the extra side.
     #[serde(default, deserialize_with = "reversed_flag", skip_serializing_if = "Option::is_none")]
     #[schemars(with = "bool")]
@@ -2061,7 +2061,7 @@ pub struct PatternRectangularParams {
     /// One-based copy numbers to leave out. The original (1) always remains.
     #[serde(default, deserialize_with = "skipped_pattern_instances", skip_serializing_if = "Option::is_none")]
     #[schemars(schema_with = "skipped_pattern_instances_schema")]
-    pub skip: Option<Vec<solidcraft_doc::PatternAddress>>,
+    pub skip: Option<Vec<tanit_doc::PatternAddress>>,
 
     /// Individually omitted copies as [instance, source feature name or ID, zero-based member].
     /// The original is 1 and cannot be skipped; the first copy is 2. For bodies the source is 0.
@@ -2291,7 +2291,7 @@ pub struct PatternPathParams {
     /// Entire placements to omit, using public instance numbers (2 is the first copy) or saved placement steps.
     #[serde(default, deserialize_with = "skipped_pattern_instances", skip_serializing_if = "Option::is_none")]
     #[schemars(schema_with = "skipped_pattern_instances_schema")]
-    pub skip: Option<Vec<solidcraft_doc::PatternAddress>>,
+    pub skip: Option<Vec<tanit_doc::PatternAddress>>,
     /// Individually omitted copies as [instance, source feature name or ID, zero-based member].
     /// The original is 1 and cannot be skipped; the first copy is 2. For bodies the source is 0.
     /// Saved placement steps and stable member identities can be sent back unchanged.

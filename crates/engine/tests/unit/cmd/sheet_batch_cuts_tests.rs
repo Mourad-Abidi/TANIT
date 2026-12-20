@@ -2,7 +2,7 @@
 //! sketch or one feature each, all keeping the geometry and flat pattern of cutting them one by one.
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 

@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
-use solidcraft_ui_intent::*;
+use tanit_ui_intent::*;
 
 fn id(path: &str) -> NodeId {
     NodeId::new(path).unwrap()

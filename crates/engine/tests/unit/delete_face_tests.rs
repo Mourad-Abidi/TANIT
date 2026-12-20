@@ -1,7 +1,7 @@
 //! Delete Face: a fillet, a hole and a chamfer taken off, healed from the neighbouring planes.
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -195,7 +195,7 @@ fn a_delete_face_saved_without_grow_stays_refused() {
     assert!(s.model.result(id).is_some_and(|r| r.state.grown_faces(id).is_none()));
     let edit = json!({"feature": id, "command": "face.delete", "params": {"faces": wall, "body": "Plate"}});
     assert!(s.execute("timeline.redefine", &edit).is_err(), "an edit keeps growth off");
-    assert!(matches!(s.doc.feature(id).map(|f| &f.kind), Some(solidcraft_doc::FeatureKind::DeleteFace { grow: false, .. })));
+    assert!(matches!(s.doc.feature(id).map(|f| &f.kind), Some(tanit_doc::FeatureKind::DeleteFace { grow: false, .. })));
 }
 
 /// The Delete key on the wall grows the same way, and its reply carries the note.

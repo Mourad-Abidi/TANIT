@@ -1,20 +1,20 @@
-//! The router's exchange helpers ([`solidcraft_kernel_api::Exchange`]), as
-//! `solidcraft_kernel::step_string` and `solidcraft_kernel::step_brep_with_forms`, and the model
+//! The router's exchange helpers ([`tanit_kernel_api::Exchange`]), as
+//! `tanit_kernel::step_string` and `tanit_kernel::step_brep_with_forms`, and the model
 //! cache's read of a stored body, [`decode_native_body`], which hands a body another kernel stored
 //! back to that kernel. CADIR
 //! (cadmpeg's neutral CAD model) is not the kernel's: `crates/cadmpeg` reads and writes it
 //! through `solidcore-cadir` (RFC 0021).
 
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::Exchange;
-use solidcraft_kernel_api::record::brep::{Brep, Surface};
-use solidcraft_kernel_api::{OpKind, StepRefused};
+use tanit_kernel_api::Exchange;
+use tanit_kernel_api::record::brep::{Brep, Surface};
+use tanit_kernel_api::{OpKind, StepRefused};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::NO_KERNEL;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// `text` as a STEP string literal, quoted and escaped; `None` where the build has no kernel to
 /// write STEP (the stub build), so a caller keeps what it had rather than write a blank name.
@@ -59,7 +59,7 @@ pub fn step_brep_with_forms(record: &Brep, name: &str, use_form: fn(&Surface) ->
 pub fn decode_native_body(bytes: &[u8]) -> crate::Result<crate::Body> {
     #[cfg(feature = "solidcore")]
     {
-        solidcraft_kernel_solidcore::decode_native_body_with(bytes, &crate::held_kernel::restore)
+        tanit_kernel_solidcore::decode_native_body_with(bytes, &crate::held_kernel::restore)
     }
     #[cfg(not(feature = "solidcore"))]
     {
@@ -77,7 +77,7 @@ mod stub_tests {
     fn the_stub_writes_no_step() {
         assert_eq!(step_string("it's"), None, "the stub writes no STEP string, not a blank one");
         let empty = Brep {
-            version: solidcraft_kernel_api::record::brep::VERSION,
+            version: tanit_kernel_api::record::brep::VERSION,
             tolerance: 1e-6,
             regions: Vec::new(),
             shells: Vec::new(),
@@ -123,8 +123,8 @@ mod tests {
     /// misses the cache (the design replays).
     #[test]
     fn a_registered_kernel_reads_back_the_bodies_it_stored() {
-        use solidcraft_kernel_api::record::Vec3;
-        use solidcraft_kernel_probe::{ProbeBox, ProbeKernel};
+        use tanit_kernel_api::record::Vec3;
+        use tanit_kernel_probe::{ProbeBox, ProbeKernel};
         let (bytes, back) = crate::held_kernel::with(std::sync::Arc::new(ProbeKernel), || {
             let boxed = crate::box_solid(Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0)).unwrap();
             assert!(boxed.held_body().is_some(), "the probe makes the box");

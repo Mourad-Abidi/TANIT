@@ -13,7 +13,7 @@
 //! components follow the linked component as any occurrence no joint places does, and no
 //! command moves one on its own, so they need no joint and cost the solver nothing, however
 //! many they are. A joint of this design made to one of them is on the subassembly's occurrence
-//! for the solver (`solidcraft_doc::joints::placed`), so the whole of it moves.
+//! for the solver (`tanit_doc::joints::placed`), so the whole of it moves.
 //!
 //! Each occurrence of the linked component can be made flexible on its own ([`Keep`]). The
 //! linked design's own joints are then joints here too, once for each flexible occurrence, on
@@ -30,8 +30,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
-use solidcraft_doc::joints::{Coupling, Joint, JointOrigin, MotionLink, Size};
-use solidcraft_doc::{Document, LinkTree, Mat, Metadata, ModelState};
+use tanit_doc::joints::{Coupling, Joint, JointOrigin, MotionLink, Size};
+use tanit_doc::{Document, LinkTree, Mat, Metadata, ModelState};
 
 use crate::{EngineError, Result, Session};
 
@@ -55,7 +55,7 @@ pub(super) struct SourceOccurrence {
     pub parent: u64,
     pub transform: Mat,
     /// How it counts in the design's bill of materials, in place of its component's type.
-    pub bom_type: Option<solidcraft_doc::BomType>,
+    pub bom_type: Option<tanit_doc::BomType>,
 }
 
 /// The structure of a linked design: the components it places, where, and which of them each
@@ -154,11 +154,11 @@ impl SourceTree {
     /// The components `doc` places and their placements, found from the design down: a
     /// component nothing places is not part of what the design shows. `bodies` is left empty.
     pub(super) fn of(doc: &Document) -> SourceTree {
-        let mut inside: BTreeMap<u64, Vec<&solidcraft_doc::Occurrence>> = BTreeMap::new();
+        let mut inside: BTreeMap<u64, Vec<&tanit_doc::Occurrence>> = BTreeMap::new();
         for o in &doc.occurrences {
             inside.entry(o.parent).or_default().push(o);
         }
-        let by_id: BTreeMap<u64, &solidcraft_doc::Component> = doc.components.iter().map(|c| (c.id, c)).collect();
+        let by_id: BTreeMap<u64, &tanit_doc::Component> = doc.components.iter().map(|c| (c.id, c)).collect();
         let mut tree = SourceTree::default();
         let (mut components, mut occurrences) = (BTreeSet::new(), BTreeSet::new());
         let mut queue = VecDeque::from([0u64]);
@@ -182,7 +182,7 @@ impl SourceTree {
                 }
             }
         }
-        tree.suppressing = solidcraft_doc::bom::suppressing_components(doc).filter(|id| components.contains(id)).collect();
+        tree.suppressing = tanit_doc::bom::suppressing_components(doc).filter(|id| components.contains(id)).collect();
         // In the design's own order: an occurrence inside a component is reached through that
         // component's first occurrence, which is to be the same one here as there.
         let mut order: HashMap<u64, usize> = HashMap::new();
@@ -223,7 +223,7 @@ impl SourceTree {
         let known = |o: &JointOrigin| (o.occurrence == 0 || placed.contains(&o.occurrence)) && o.inside.iter().all(|id| placed.contains(id));
         // A design file is not trusted: an id used twice stands for one joint.
         let mut seen = BTreeSet::new();
-        let joints: Vec<&Joint> = doc.assembly.joints.iter().take(solidcraft_doc::joints::MAX_JOINTS).filter(|j| seen.insert(j.id)).collect();
+        let joints: Vec<&Joint> = doc.assembly.joints.iter().take(tanit_doc::joints::MAX_JOINTS).filter(|j| seen.insert(j.id)).collect();
         let sides: Vec<&JointOrigin> = joints.iter().flat_map(|j| [&j.a, &j.b]).collect();
         let solved = doc.sides_as_solved(st, &sides);
         let mut left = 0usize;
@@ -235,7 +235,7 @@ impl SourceTree {
                 (Some(a), Some(b)) => {
                     // A side read as a frame is no datum plane or axis any more, which is what
                     // `flip` counts from: it turns with that, so the joint does what it did.
-                    let flip = j.flip != solidcraft_doc::joints::both_datums(&j.a.snap, &j.b.snap);
+                    let flip = j.flip != tanit_doc::joints::both_datums(&j.a.snap, &j.b.snap);
                     // What Capture Position saved in the linked design is that design's: here
                     // a joint has none until this design captures its own.
                     self.joints.push(Joint { a, b, flip, exprs: Default::default(), captured: None, ..(*j).clone() });
@@ -260,7 +260,7 @@ impl SourceTree {
             let cam = l.is_cam();
             self.links.push(MotionLink { coupling: None, lift: if cam { l.lift.clone() } else { Vec::new() }, carried_cam: cam, ..l.clone() });
         }
-        self.fixed = solidcraft_doc::joints::solve(doc, st).fixed.iter().copied().filter(|o| placed.contains(o)).collect();
+        self.fixed = tanit_doc::joints::solve(doc, st).fixed.iter().copied().filter(|o| placed.contains(o)).collect();
         self
     }
 }
@@ -390,7 +390,7 @@ pub(super) fn is_noop_empty(doc: &Document, top: u64, source: &SourceTree, keep:
     if !source.is_empty()
         || !source.occurrences.is_empty()
         || !source.joints.is_empty()
-        || doc.assembly.joints.len() > solidcraft_doc::joints::MAX_JOINTS
+        || doc.assembly.joints.len() > tanit_doc::joints::MAX_JOINTS
         || doc.components.len() > 10_000
         || doc.occurrences.len() > 100_000
     {
@@ -413,11 +413,11 @@ pub(super) fn fits_doc(doc: &Document, top: u64, source: &SourceTree, keep: Keep
     let flexible = if source.joints.is_empty() { 0 } else { keep.flexible_in(doc, top).len() };
     let recorded: BTreeSet<u64> = kept.iter().flat_map(|tree| tree.flexible.values()).flat_map(|joints| joints.values().copied()).collect();
     let others = doc.assembly.joints.iter().filter(|j| !recorded.contains(&j.id)).count();
-    if others.saturating_add(flexible.saturating_mul(source.joints.len())) > solidcraft_doc::joints::MAX_JOINTS {
+    if others.saturating_add(flexible.saturating_mul(source.joints.len())) > tanit_doc::joints::MAX_JOINTS {
         return Err(EngineError::Other(format!(
             "{top_name}: {flexible} flexible occurrences with the {} joints of the linked design each are more joints than a design holds ({}): make fewer occurrences flexible",
             source.joints.len(),
-            solidcraft_doc::joints::MAX_JOINTS
+            tanit_doc::joints::MAX_JOINTS
         )));
     }
     // A component the design no longer has goes, with every feature in it. A feature made
@@ -437,7 +437,7 @@ pub(super) fn fits_doc(doc: &Document, top: u64, source: &SourceTree, keep: Keep
         }
         // A body moved out of such a component, or into it, is recorded in the timeline: the
         // component can't go while that record names it.
-        let moved = |f: &solidcraft_doc::Feature| matches!(&f.kind, solidcraft_doc::FeatureKind::BodyTransfer { from, to, .. } if lost.contains(from) || lost.contains(to));
+        let moved = |f: &tanit_doc::Feature| matches!(&f.kind, tanit_doc::FeatureKind::BodyTransfer { from, to, .. } if lost.contains(from) || lost.contains(to));
         if let Some(transfer) = doc.features.iter().find(|f| !lost.contains(&f.component) && moved(f)) {
             return Err(EngineError::Other(format!(
                 "{top_name}: the linked design no longer has a component that `{}` moved a body out of or into: delete that step from the timeline, then update again",
@@ -480,7 +480,7 @@ pub(super) fn admit(top_name: &str, source: &SourceTree) -> Result<()> {
     if rings(source) {
         return Err(EngineError::Other(format!("{top_name}: a component of the linked design contains itself")));
     }
-    if source.occurrences.iter().any(|o| !solidcraft_doc::is_placement(&o.transform)) {
+    if source.occurrences.iter().any(|o| !tanit_doc::is_placement(&o.transform)) {
         return Err(EngineError::Other(format!("{top_name}: an occurrence in the linked design is not placed by a rigid motion within 1e9 mm")));
     }
     Ok(())
@@ -490,12 +490,12 @@ pub(super) fn admit(top_name: &str, source: &SourceTree) -> Result<()> {
 /// placed in `top` to `inner`, each placed in the component of the one before. A component on
 /// the way is reached through the occurrence of it among `named`, when there is one, else
 /// through its first occurrence, which is the way a joint of the linked design reaches it
-/// (`solidcraft_doc::joints::placed`). `at` has each occurrence's component and parent, and
+/// (`tanit_doc::joints::placed`). `at` has each occurrence's component and parent, and
 /// `first` each component's first occurrence. `None` when `inner` is not inside `top`.
 fn way_down(top: u64, at: &HashMap<u64, (u64, u64)>, first: &HashMap<u64, u64>, named: &[u64], inner: u64) -> Option<Vec<u64>> {
     let mut way = Vec::new();
     let mut cur = inner;
-    for _ in 0..=solidcraft_doc::MAX_PLACEMENT_DEPTH {
+    for _ in 0..=tanit_doc::MAX_PLACEMENT_DEPTH {
         let (_, parent) = *at.get(&cur)?;
         way.push(cur);
         if parent == top {
@@ -557,7 +557,7 @@ fn sync_doc_inner(
     warnings: &mut Vec<String>,
 ) -> Result<SyncedDoc> {
     let top_name = d.components.iter().find(|c| c.id == top).map(|c| c.name.clone()).unwrap_or_default();
-    let fail = |e: solidcraft_doc::DocError| EngineError::Other(format!("{top_name}: {e}"));
+    let fail = |e: tanit_doc::DocError| EngineError::Other(format!("{top_name}: {e}"));
     fits_doc(d, top, source, keep)?;
     let kept = d.links.get(&top).and_then(|link| link.tree.clone()).unwrap_or_default();
     // An occurrence is flexible by the joints it has from the linked design: a design without
@@ -589,9 +589,7 @@ fn sync_doc_inner(
             o.inside.is_empty()
                 && matches!(
                     o.snap,
-                    solidcraft_doc::joints::Snap::FaceCenter { .. }
-                        | solidcraft_doc::joints::Snap::CircleCenter { .. }
-                        | solidcraft_doc::joints::Snap::Edge { .. }
+                    tanit_doc::joints::Snap::FaceCenter { .. } | tanit_doc::joints::Snap::CircleCenter { .. } | tanit_doc::joints::Snap::Edge { .. }
                 )
                 && top_occs.contains(&o.occurrence)
         };
@@ -599,8 +597,8 @@ fn sync_doc_inner(
         // have only the first placement of a part the design places several times, so a side
         // on another placement would be read on the first one, or not be found.
         let frozen = |o: &JointOrigin| {
-            let frame = solidcraft_doc::joints::resolve_origin(d, found_on, o).ok()?;
-            Some(JointOrigin::new(o.occurrence, solidcraft_doc::joints::frame_snap(&frame)))
+            let frame = tanit_doc::joints::resolve_origin(d, found_on, o).ok()?;
+            Some(JointOrigin::new(o.occurrence, tanit_doc::joints::frame_snap(&frame)))
         };
         let joint_updates: Vec<(usize, Option<JointOrigin>, Option<JointOrigin>)> = d
             .assembly
@@ -746,7 +744,7 @@ fn sync_doc_inner(
     for o in &source.occurrences {
         let parent = if o.parent == 0 { Some(top) } else { components.get(&o.parent).copied() };
         let (Some(&component), Some(parent)) = (components.get(&o.component), parent) else { continue };
-        if !solidcraft_doc::is_placement(&o.transform) {
+        if !tanit_doc::is_placement(&o.transform) {
             return Err(EngineError::Other(format!("{top_name}: an occurrence in the linked design is not placed by a rigid motion within 1e9 mm")));
         }
         let here = kept
@@ -790,7 +788,7 @@ fn sync_doc_inner(
                 let count = counts.entry(component).or_default();
                 let name = names.next(named.get(&component).map_or("", String::as_str), *count);
                 *count += 1;
-                d.occurrences.push(solidcraft_doc::Occurrence {
+                d.occurrences.push(tanit_doc::Occurrence {
                     id,
                     component,
                     parent,
@@ -889,7 +887,7 @@ fn sync_doc_inner(
             };
             let Some(way) = way_down(top, &at, &first, old_way, *inner) else { return };
             let rerouted: Vec<u64> = above.iter().chain(&way).chain(below).copied().collect();
-            if rerouted.len() <= solidcraft_doc::MAX_PLACEMENT_DEPTH {
+            if rerouted.len() <= tanit_doc::MAX_PLACEMENT_DEPTH {
                 *path = rerouted;
             }
         };
@@ -967,7 +965,7 @@ fn sync_doc_inner(
         let by_slot: Vec<(String, usize)> = if stored.len() >= expected && !named.is_empty() && built.iter().all(|name| named.contains(name)) {
             stored.iter().enumerate().filter(|(_, name)| !name.is_empty()).map(|(slot, name)| (name.clone(), slot)).collect()
         } else if state.is_none()
-            && let Some(solidcraft_doc::FeatureKind::MeshImport { meshes, .. }) = d.feature(feat).map(|f| &f.kind)
+            && let Some(tanit_doc::FeatureKind::MeshImport { meshes, .. }) = d.feature(feat).map(|f| &f.kind)
             && !meshes.is_empty()
         {
             meshes
@@ -1019,7 +1017,7 @@ fn sync_doc_inner(
             let Some((component, offset)) = list.get(*slot) else { continue };
             let Some(&component) = components.get(component) else { continue };
             d.body_components.insert(name.clone(), component);
-            if !solidcraft_doc::is_identity(offset) {
+            if !tanit_doc::is_identity(offset) {
                 d.body_offsets.insert(name.clone(), *offset);
             }
         }
@@ -1032,7 +1030,7 @@ fn sync_doc_inner(
     // Each flexible occurrence of the linked component has the design's joints for itself. A
     // side is that occurrence and, inside it, the occurrences kept for the design's down to the
     // one the side is on, through the first occurrence of each component on the way
-    // (`solidcraft_doc::joints::placed`). A side on the design's own bodies is on the
+    // (`tanit_doc::joints::placed`). A side on the design's own bodies is on the
     // occurrence itself.
     let at: HashMap<u64, (u64, u64)> = d.occurrences.iter().map(|o| (o.id, (o.component, o.parent))).collect();
     let mut first: HashMap<u64, u64> = HashMap::new();
@@ -1046,7 +1044,7 @@ fn sync_doc_inner(
         for id in &o.inside {
             inside.push(*occurrences.get(id)?);
         }
-        (inside.len() <= solidcraft_doc::MAX_PLACEMENT_DEPTH).then_some(JointOrigin { occurrence, inside, snap: o.snap.clone() })
+        (inside.len() <= tanit_doc::MAX_PLACEMENT_DEPTH).then_some(JointOrigin { occurrence, inside, snap: o.snap.clone() })
     };
     let fixed: BTreeSet<u64> =
         if flexible.is_empty() { BTreeSet::new() } else { source.fixed.iter().filter_map(|o| occurrences.get(o).copied()).collect() };
@@ -1095,7 +1093,7 @@ fn sync_doc_inner(
                     // The joint is the design's; where it stands, its name and whether it is
                     // suppressed are this design's.
                     let mut values = if here.kind == j.kind && here.values.len() == j.values.len() { here.values.clone() } else { j.values.clone() };
-                    solidcraft_doc::joints::clamp(j, &mut values);
+                    tanit_doc::joints::clamp(j, &mut values);
                     let captured = here.captured.clone();
                     let next_joint = Joint { id: here.id, name: here.name.clone(), suppressed: here.suppressed, captured, a, b, values, ..j.clone() };
                     if *here != next_joint {
@@ -1104,7 +1102,7 @@ fn sync_doc_inner(
                     }
                     here.id
                 }
-                None if staying.saturating_add(carried.len()) < solidcraft_doc::joints::MAX_JOINTS => {
+                None if staying.saturating_add(carried.len()) < tanit_doc::joints::MAX_JOINTS => {
                     let id = d.allocate_id().map_err(fail)?;
                     let name = joint_names.next(tops.get(occurrence).map_or(top_name.as_str(), String::as_str), &j.name);
                     joint_at.insert(id, d.assembly.joints.len());
@@ -1172,9 +1170,9 @@ fn sync_doc_inner(
     for (occurrence, through, inner, transform) in &source.poses {
         let through: Option<Vec<u64>> = through.iter().map(|under| occurrences.get(under).copied()).collect();
         if let (Some(&occurrence), Some(through), Some(&inner)) = (occurrences.get(occurrence), through, occurrences.get(inner))
-            && solidcraft_doc::is_placement(transform)
+            && tanit_doc::is_placement(transform)
         {
-            d.assembly.poses.push(solidcraft_doc::joints::PlacedPose { occurrence, through, inner, transform: *transform });
+            d.assembly.poses.push(tanit_doc::joints::PlacedPose { occurrence, through, inner, transform: *transform });
         }
     }
     d.assembly.order_poses();
@@ -1323,16 +1321,16 @@ pub(super) fn copy_placement(d: &mut Document, from: u64, to: u64) -> Result<()>
     if top != to_top || from == to {
         return Ok(());
     }
-    let fail = |e: solidcraft_doc::DocError| EngineError::Other(format!("{to_name}: {e}"));
+    let fail = |e: tanit_doc::DocError| EngineError::Other(format!("{to_name}: {e}"));
     let moved = |side: &JointOrigin| JointOrigin { occurrence: if side.occurrence == from { to } else { side.occurrence }, ..side.clone() };
     let mut made: BTreeMap<u64, u64> = BTreeMap::new();
     let mut theirs: BTreeMap<u64, u64> = BTreeMap::new();
     let mut names = JointNames::of(d);
     // The copy is flexible with every joint or not at all.
-    if d.assembly.joints.len().saturating_add(mine.len()) > solidcraft_doc::joints::MAX_JOINTS {
+    if d.assembly.joints.len().saturating_add(mine.len()) > tanit_doc::joints::MAX_JOINTS {
         return Err(EngineError::Other(format!(
             "{to_name}: the design has no room for the joints of a flexible copy (at most {} joints): make `{from_name}` rigid first",
-            solidcraft_doc::joints::MAX_JOINTS
+            tanit_doc::joints::MAX_JOINTS
         )));
     }
     let joint_at: HashMap<u64, usize> = d.assembly.joints.iter().enumerate().map(|(at, j)| (j.id, at)).collect();
@@ -1349,13 +1347,8 @@ pub(super) fn copy_placement(d: &mut Document, from: u64, to: u64) -> Result<()>
     let links: Vec<MotionLink> =
         d.assembly.links.iter().filter_map(|l| Some(MotionLink { a: *theirs.get(&l.a)?, b: *theirs.get(&l.b)?, ..l.clone() })).collect();
     d.assembly.links.extend(links);
-    let poses: Vec<solidcraft_doc::joints::PlacedPose> = d
-        .assembly
-        .poses
-        .iter()
-        .filter(|p| p.occurrence == from)
-        .map(|p| solidcraft_doc::joints::PlacedPose { occurrence: to, ..p.clone() })
-        .collect();
+    let poses: Vec<tanit_doc::joints::PlacedPose> =
+        d.assembly.poses.iter().filter(|p| p.occurrence == from).map(|p| tanit_doc::joints::PlacedPose { occurrence: to, ..p.clone() }).collect();
     d.assembly.poses.retain(|p| p.occurrence != to);
     d.assembly.poses.extend(poses);
     d.assembly.order_poses();

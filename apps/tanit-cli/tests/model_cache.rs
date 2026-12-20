@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::{ModelBody, ModelState, SavedModel};
+use tanit_engine::Session;
+use tanit_engine::doc::{ModelBody, ModelState, SavedModel};
 
 fn corpus() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus");
@@ -23,17 +23,17 @@ fn temp(name: &str) -> PathBuf {
 }
 
 fn open(path: &Path) -> Session {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("doc.open", &json!({"path": path.to_string_lossy()})).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     s
 }
 
 fn body(name: &str, b: &ModelBody) -> Value {
-    let measured = solidcraft_engine::kernel::measure(&b.body).ok();
+    let measured = tanit_engine::kernel::measure(&b.body).ok();
     json!({
         "name": b.name, "feature": b.feature, "component": b.component, "source": b.source_name, "transferred": b.transferred,
-        "brep": solidcraft_engine::kernel::encode_native_body(&b.body).map(|bytes| format!("{:x}", sha(&bytes))).unwrap_or_else(|e| format!("{name}: {e}")),
-        "faces": *solidcraft_engine::doc::naming::face_names(b),
+        "brep": tanit_engine::kernel::encode_native_body(&b.body).map(|bytes| format!("{:x}", sha(&bytes))).unwrap_or_else(|e| format!("{name}: {e}")),
+        "faces": *tanit_engine::doc::naming::face_names(b),
         "volume": measured.as_ref().map(|m| m.volume.to_bits()), "area": measured.as_ref().map(|m| m.area.to_bits()),
         "look": b.imported.as_ref().map(|l| format!("{l:?}")),
     })
@@ -85,8 +85,8 @@ fn edit(s: &mut Session) {
 /// `before`, most first.
 /// Printed (run with `--nocapture --test-threads 1`, the counts are the process's), never failed.
 #[allow(clippy::print_stderr)] // the report is for the person running the test
-fn report_reads(name: &str, phase: &str, before: &solidcraft_kernel::RecordReads) -> solidcraft_kernel::RecordReads {
-    let now = solidcraft_kernel::record_reads();
+fn report_reads(name: &str, phase: &str, before: &tanit_kernel::RecordReads) -> tanit_kernel::RecordReads {
+    let now = tanit_kernel::record_reads();
     if now.reads > before.reads {
         let earlier =
             |file: &str, line: u32| before.sites.iter().find(|s| s.file == file && s.line == line).map_or((0, 0), |s| (s.reads, s.conversions));
@@ -110,18 +110,18 @@ fn report_reads(name: &str, phase: &str, before: &solidcraft_kernel::RecordReads
 
 fn check(name: &str, mut built: Session) {
     let path = temp(name);
-    let reads = solidcraft_kernel::record_reads();
+    let reads = tanit_kernel::record_reads();
     built.execute("file.save_as", &json!({"path": path.to_string_lossy()})).unwrap();
     let reads = report_reads(name, "saving", &reads);
     let bytes = std::fs::read(&path).unwrap();
-    assert!(solidcraft_engine::io::read_design_geometry(&bytes).is_some(), "{name}: the save keeps the model");
+    assert!(tanit_engine::io::read_design_geometry(&bytes).is_some(), "{name}: the save keeps the model");
     let mut cached = open(&path);
     report_reads(name, "opening", &reads);
     assert_eq!(cached.model.last_recomputed, 0, "{name}: opened without evaluating");
-    let mut rebuilt = solidcraft_engine_app::session_new(solidcraft_engine::io::read_design(&bytes).unwrap());
+    let mut rebuilt = tanit_engine_app::session_new(tanit_engine::io::read_design(&bytes).unwrap());
     assert!(rebuilt.model.last_recomputed > 0);
     assert_eq!(model(name, &cached), model(name, &rebuilt), "{name}: opened from the file's model");
-    let reads = solidcraft_kernel::record_reads();
+    let reads = tanit_kernel::record_reads();
     edit(&mut cached);
     report_reads(name, "editing after opening", &reads);
     edit(&mut rebuilt);
@@ -140,13 +140,13 @@ fn corpus_designs_open_from_their_model_as_evaluated() {
         let s = open(&p);
         // Names saved before format 14 are found again through names worked out from geometry on
         // demand, which a saved model does not keep.
-        let legacy = s.doc.to_json().contains(&format!("\"{}", solidcraft_engine::doc::naming::LEGACY_MARK));
+        let legacy = s.doc.to_json().contains(&format!("\"{}", tanit_engine::doc::naming::LEGACY_MARK));
         if s.model.results.iter().any(|r| r.error.is_some()) || legacy {
             // Not kept: a model with errors, or names saved before format 14.
             let path = temp(&name);
             let mut s = s;
             s.execute("file.save_as", &json!({"path": path.to_string_lossy()})).unwrap();
-            assert!(solidcraft_engine::io::read_design_geometry(&std::fs::read(&path).unwrap()).is_none(), "{name}");
+            assert!(tanit_engine::io::read_design_geometry(&std::fs::read(&path).unwrap()).is_none(), "{name}");
             let _ = std::fs::remove_file(&path);
             let _ = std::fs::remove_file(format!("{}.bak", path.display()));
             continue;
@@ -157,8 +157,8 @@ fn corpus_designs_open_from_their_model_as_evaluated() {
 
 #[test]
 fn sample_designs_open_from_their_model_as_evaluated() {
-    for sample in solidcraft_engine::sample::samples() {
-        let mut s = solidcraft_engine_app::session();
+    for sample in tanit_engine::sample::samples() {
+        let mut s = tanit_engine_app::session();
         for c in (sample.script)()["commands"].as_array().unwrap() {
             s.execute(c["command"].as_str().unwrap(), &c["params"]).unwrap_or_else(|e| panic!("{}: {e}", sample.name));
         }
@@ -180,7 +180,7 @@ fn reopened_patterns_and_mirrors_keep_the_faces_the_source_cut_split() {
             ("pattern", "solid.pattern.rectangular", pattern.clone()),
             ("mirror", "solid.mirror", json!({"features":["Boss","Slot"],"plane":"YZ"})),
         ] {
-            let mut built = solidcraft_engine_app::session();
+            let mut built = tanit_engine_app::session();
             for (command, params) in [
                 ("solid.box", json!({"length":80,"width":10,"height":10,"corner":[-40,0,-10],"body_name":"Bar"})),
                 ("sketch.create", json!({"plane":"XY","name":"B"})),
@@ -203,9 +203,9 @@ fn reopened_patterns_and_mirrors_keep_the_faces_the_source_cut_split() {
                 let pieces: Vec<Vec<(usize, usize)>> = (0..saved.bodies.len()).map(|i| vec![(i, 1 << 20)]).collect();
                 let (saved, _, _) = saved.thinned(&pieces, 0).unwrap();
                 assert_eq!(saved.records["states"].as_array().unwrap().len(), 1);
-                let bytes = solidcraft_engine::io::write_design_container_with_cache(
+                let bytes = tanit_engine::io::write_design_container_with_cache(
                     &built.design(),
-                    solidcraft_engine::io::DesignCompression::Fast,
+                    tanit_engine::io::DesignCompression::Fast,
                     None,
                     Some(&saved),
                 )
@@ -226,7 +226,7 @@ fn reopened_patterns_and_mirrors_keep_the_faces_the_source_cut_split() {
             assert_eq!(model(name, &cached), model(name, &built), "{name}: the same edit before and after reopening");
             let state = cached.model.state();
             assert_eq!(state.bodies.len(), 1);
-            let volume = solidcraft_engine::kernel::measure(&state.bodies[0].body).unwrap().volume;
+            let volume = tanit_engine::kernel::measure(&state.bodies[0].body).unwrap().volume;
             // Bar + two bosses, each minus its slot: 80*10*10 + 2*(30*10*5 - 10*10*5).
             assert!((volume - 10_000.0).abs() < 1e-6, "{name}: volume {volume}");
             std::fs::remove_file(path).unwrap();
@@ -237,14 +237,14 @@ fn reopened_patterns_and_mirrors_keep_the_faces_the_source_cut_split() {
 #[test]
 fn imported_assemblies_open_from_their_model_as_evaluated() {
     // A STEP assembly of the hinge sample: parts placed several times.
-    let mut source = solidcraft_engine_app::session();
-    let hinge = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Hinge Assembly").unwrap();
+    let mut source = tanit_engine_app::session();
+    let hinge = tanit_engine::sample::samples().into_iter().find(|s| s.name == "Hinge Assembly").unwrap();
     for c in (hinge.script)()["commands"].as_array().unwrap() {
         source.execute(c["command"].as_str().unwrap(), &c["params"]).unwrap();
     }
     let step = std::env::temp_dir().join(format!("solidcraft-model-cache-{}-hinge.step", std::process::id()));
     source.execute("file.export", &json!({"path": step.to_string_lossy()})).unwrap();
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("file.insert_step", &json!({"path": step.to_string_lossy()})).unwrap();
     s.execute("file.insert_step", &json!({"path": step.to_string_lossy(), "matrix": [1, 0, 0, 200, 0, 1, 0, 0, 0, 0, 1, 0]})).unwrap();
     let _ = std::fs::remove_file(&step);
@@ -265,13 +265,12 @@ fn imported_assemblies_open_from_their_model_as_evaluated() {
 /// each state it kept, after undoing that, and with the marker moved there and back.
 fn check_thinned(name: &str, built: &Session, saved: &SavedModel) {
     let design = built.design();
-    let bytes =
-        solidcraft_engine::io::write_design_container_with_cache(&design, solidcraft_engine::io::DesignCompression::Fast, None, Some(saved)).unwrap();
-    assert!(solidcraft_engine::io::read_design_geometry(&bytes).is_some(), "{name}: the file keeps the final state");
+    let bytes = tanit_engine::io::write_design_container_with_cache(&design, tanit_engine::io::DesignCompression::Fast, None, Some(saved)).unwrap();
+    assert!(tanit_engine::io::read_design_geometry(&bytes).is_some(), "{name}: the file keeps the final state");
     let path = temp(&name.replace(' ', "-"));
     std::fs::write(&path, &bytes).unwrap();
     let mut cached = open(&path);
-    let mut rebuilt = solidcraft_engine_app::session_new(solidcraft_engine::io::read_design(&bytes).unwrap());
+    let mut rebuilt = tanit_engine_app::session_new(tanit_engine::io::read_design(&bytes).unwrap());
     let features = saved.records["features"].as_array().unwrap();
     let unkept = features.iter().filter(|f| f["skipped"] == false && f.get("state").is_none()).count();
     assert!(unkept > 0, "{name}: some states left out");
@@ -314,9 +313,9 @@ fn check_thinned(name: &str, built: &Session, saved: &SavedModel) {
 fn thinned_models_open_as_evaluated() {
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/components-arm.solidcraft");
     for sample in ["Sample Plate", "Plastic Enclosure", "components-arm"] {
-        let built = match solidcraft_engine::sample::samples().into_iter().find(|s| s.name == sample) {
+        let built = match tanit_engine::sample::samples().into_iter().find(|s| s.name == sample) {
             Some(s) => {
-                let mut built = solidcraft_engine_app::session();
+                let mut built = tanit_engine_app::session();
                 for c in (s.script)()["commands"].as_array().unwrap() {
                     built.execute(c["command"].as_str().unwrap(), &c["params"]).unwrap();
                 }
@@ -344,8 +343,8 @@ fn thinned_models_open_as_evaluated() {
 /// saved states before it are kept as they were read (the same states, not evaluated again).
 #[test]
 fn an_edit_after_opening_evaluates_from_the_feature_it_changes() {
-    let plate = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
-    let mut built = solidcraft_engine_app::session();
+    let plate = tanit_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
+    let mut built = tanit_engine_app::session();
     for c in (plate.script)()["commands"].as_array().unwrap() {
         built.execute(c["command"].as_str().unwrap(), &c["params"]).unwrap();
     }
@@ -381,8 +380,8 @@ fn an_edit_after_opening_evaluates_from_the_feature_it_changes() {
 /// An edit made after opening and undone finds the saved results again: undo evaluates nothing.
 #[test]
 fn undoing_an_edit_after_opening_reuses_the_saved_results() {
-    let plate = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
-    let mut built = solidcraft_engine_app::session();
+    let plate = tanit_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
+    let mut built = tanit_engine_app::session();
     for c in (plate.script)()["commands"].as_array().unwrap() {
         built.execute(c["command"].as_str().unwrap(), &c["params"]).unwrap();
     }
@@ -403,8 +402,8 @@ fn undoing_an_edit_after_opening_reuses_the_saved_results() {
 /// the same mode it is taken as it is, under another the design is evaluated again.
 #[test]
 fn a_model_saved_under_another_check_mode_is_evaluated_again() {
-    let plate = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
-    let mut built = solidcraft_engine_app::session();
+    let plate = tanit_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
+    let mut built = tanit_engine_app::session();
     for c in (plate.script)()["commands"].as_array().unwrap() {
         built.execute(c["command"].as_str().unwrap(), &c["params"]).unwrap();
     }
@@ -413,11 +412,11 @@ fn a_model_saved_under_another_check_mode_is_evaluated_again() {
     let same = open(&path);
     assert_eq!(same.model.validation(), built.model.validation());
     assert_eq!(same.model.recomputed, 0, "taken from the file");
-    let mut other = solidcraft_engine_app::session();
-    other.set_validation(solidcraft_engine::kernel::Validation::EachStep);
+    let mut other = tanit_engine_app::session();
+    other.set_validation(tanit_engine::kernel::Validation::EachStep);
     assert_ne!(other.validation(), built.model.validation());
     other.execute("doc.open", &json!({"path": path.to_string_lossy()})).unwrap();
-    assert_eq!(other.validation(), solidcraft_engine::kernel::Validation::EachStep);
+    assert_eq!(other.validation(), tanit_engine::kernel::Validation::EachStep);
     assert!(other.model.recomputed > 0, "evaluated again under its own mode");
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(format!("{}.bak", path.display()));
@@ -431,7 +430,7 @@ fn a_model_saved_under_another_check_mode_is_evaluated_again() {
 /// and exact Pappus volume 7928.743041406826 mm³, the same body as the design evaluated anew.
 #[test]
 fn a_later_round_after_opening_blends_the_saved_rounds_again() {
-    let mut built = solidcraft_engine_app::session();
+    let mut built = tanit_engine_app::session();
     built.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "body_name": "Box"})).unwrap();
     built.execute("solid.fillet", &json!({"edges": [[20, 10, 20], [10, 0, 20]], "radius": 2})).unwrap();
     let path = temp("later-round");
@@ -439,7 +438,7 @@ fn a_later_round_after_opening_blends_the_saved_rounds_again() {
     let bytes = std::fs::read(&path).unwrap();
     let mut cached = open(&path);
     assert_eq!(cached.model.last_recomputed, 0, "opened without evaluating");
-    let mut rebuilt = solidcraft_engine_app::session_new(solidcraft_engine::io::read_design(&bytes).unwrap());
+    let mut rebuilt = tanit_engine_app::session_new(tanit_engine::io::read_design(&bytes).unwrap());
     let (small_r, big_r) = (2.0_f64, 3.0_f64);
     let pi = std::f64::consts::PI;
     let spandrel = 1.0 - 0.25 * pi;
@@ -451,7 +450,7 @@ fn a_later_round_after_opening_blends_the_saved_rounds_again() {
         s.execute("solid.fillet", &json!({"edges": [[20, 0, 10]], "radius": 3})).unwrap();
         let st = s.model.state();
         let b = &st.body("Box").unwrap().body;
-        let v = solidcraft_engine::kernel::measure(b).unwrap().volume;
+        let v = tanit_engine::kernel::measure(b).unwrap().volume;
         assert_eq!(b.face_count(), 10);
         assert!((v - want).abs() < 1e-6, "{v} vs {want}");
     }
@@ -467,8 +466,8 @@ fn a_later_round_after_opening_blends_the_saved_rounds_again() {
 /// 5,484-feature design); `doc.open` pinned them after opening, which marked the design changed.
 #[test]
 fn a_design_saved_before_names_were_pinned_opens_pinned_and_unchanged() {
-    let plate = solidcraft_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
-    let mut built = solidcraft_engine_app::session();
+    let plate = tanit_engine::sample::samples().into_iter().find(|s| s.name == "Sample Plate").unwrap();
+    let mut built = tanit_engine_app::session();
     for c in (plate.script)()["commands"].as_array().unwrap() {
         built.execute(c["command"].as_str().unwrap(), &c["params"]).unwrap();
     }
@@ -477,17 +476,16 @@ fn a_design_saved_before_names_were_pinned_opens_pinned_and_unchanged() {
         f.body_names.clear();
     }
     doc.reserved_body_names.clear();
-    let unpinned = solidcraft_engine_app::session_new(doc);
+    let unpinned = tanit_engine_app::session_new(doc);
     let design = unpinned.design();
     let saved = unpinned.model.saved(&design).unwrap();
-    let bytes = solidcraft_engine::io::write_design_container_with_cache(&design, solidcraft_engine::io::DesignCompression::Fast, None, Some(&saved))
-        .unwrap();
+    let bytes = tanit_engine::io::write_design_container_with_cache(&design, tanit_engine::io::DesignCompression::Fast, None, Some(&saved)).unwrap();
     let path = temp("unpinned");
     std::fs::write(&path, &bytes).unwrap();
     let file = path.to_string_lossy().to_string();
     // As the command line opens a design (`load`), and as the app does (`doc.open`).
-    let (doc, saved) = solidcraft_engine::io::read_design_file(&file, None::<fn(solidcraft_engine::io::DesignPreview)>).unwrap();
-    for (how, mut s) in [("opened_at", solidcraft_engine_app::session_opened_at(doc, saved.as_ref(), Some(&file))), ("doc.open", open(&path))] {
+    let (doc, saved) = tanit_engine::io::read_design_file(&file, None::<fn(tanit_engine::io::DesignPreview)>).unwrap();
+    for (how, mut s) in [("opened_at", tanit_engine_app::session_opened_at(doc, saved.as_ref(), Some(&file))), ("doc.open", open(&path))] {
         assert_eq!(s.model.last_recomputed, 0, "{how}: taken from the file");
         assert!(s.doc.features.iter().any(|f| !f.body_names.is_empty()), "{how}: the names are pinned");
         assert!(!s.is_dirty(), "{how}: opening is no change");

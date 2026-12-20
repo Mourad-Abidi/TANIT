@@ -6,9 +6,9 @@ use crate::drawing::view::{View, ViewKind, ViewPlace};
 use crate::drawing::{OnSheet, Source};
 use crate::drawing_view::{ViewDirection, ViewOverrides};
 use crate::ids::IdSource;
-use solidcraft_geom::drawing_sheet::{Orientation, Sheet};
-use solidcraft_geom::drawing_view::NamedView;
-use solidcraft_geom::gdt::{MaterialModifier, ZoneShape};
+use tanit_geom::drawing_sheet::{Orientation, Sheet};
+use tanit_geom::drawing_view::NamedView;
+use tanit_geom::gdt::{MaterialModifier, ZoneShape};
 
 fn drawing(paper: PaperSize) -> (Drawing, u64, IdSource) {
     let mut ids = IdSource::seeded(26059);
@@ -185,7 +185,7 @@ fn model_plane() -> crate::annotations::AnnotationPlane {
         component: 0,
         name: "Front".into(),
         on: PlaneSource::Plane { plane: crate::PlaneRef::Origin { name: "XZ".into() } },
-        sketch: solidcraft_sketch::Sketch::new(),
+        sketch: tanit_sketch::Sketch::new(),
         frames: vec![ModelFrame {
             id: 12,
             controls: ModelControls::Edge { edge, along: Some(0.5) },

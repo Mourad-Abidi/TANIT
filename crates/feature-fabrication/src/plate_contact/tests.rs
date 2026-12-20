@@ -4,7 +4,7 @@
 
 use super::*;
 use cad_geom::det::DetMath;
-use solidcraft_math::MAX_BEZIER_CTRL;
+use tanit_math::MAX_BEZIER_CTRL;
 
 fn plane(px: f64, py: f64, pz: f64, nx: f64, ny: f64, nz: f64) -> Plane {
     Plane::through(Vec3::new(px, py, pz), Vec3::new(nx, ny, nz)).expect("plane")
@@ -258,12 +258,12 @@ fn frame_at(origin: [f64; 3], x_axis: [f64; 3], y_axis: [f64; 3]) -> SketchPlane
 }
 
 fn areas(regions: &[Region2]) -> Vec<f64> {
-    regions.iter().map(|r| solidcraft_kernel::affine::loop_signed_area(&r.outer).expect("area").value).collect()
+    regions.iter().map(|r| tanit_kernel::affine::loop_signed_area(&r.outer).expect("area").value).collect()
 }
 
 /// The one body of `region` extruded on `plane` from `from` to `to`.
 fn extruded(plane: &SketchPlane, region: &Region2, from: f64, to: f64) -> Body {
-    let mut bodies = solidcraft_kernel::extrude(plane, std::slice::from_ref(region), from, to).expect("extrusion");
+    let mut bodies = tanit_kernel::extrude(plane, std::slice::from_ref(region), from, to).expect("extrusion");
     assert_eq!(bodies.len(), 1);
     bodies.remove(0)
 }
@@ -329,7 +329,7 @@ fn the_footprint_across_p_is_the_section_of_t() {
 
 /// A box `lo`–`hi` (axis-aligned).
 fn box_solid(lo: [f64; 3], hi: [f64; 3]) -> Body {
-    solidcraft_kernel::box_solid(Vec3::from(lo), Vec3::from(hi)).expect("box")
+    tanit_kernel::box_solid(Vec3::from(lo), Vec3::from(hi)).expect("box")
 }
 
 /// Design v2 16.1 [m22]: S stepped, 160 × 100, top P at z = 12: 12 thick under x ∈ [0, 80], 6

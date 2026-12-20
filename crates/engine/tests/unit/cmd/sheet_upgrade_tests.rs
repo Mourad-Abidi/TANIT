@@ -2,7 +2,7 @@ use std::f64::consts::PI;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -82,7 +82,7 @@ fn saved_by_main() -> Value {
 /// rebuilds with no errors, as main built it.
 #[test]
 fn a_flange_and_a_hem_main_saved_rebuild_on_their_edges() {
-    let doc = solidcraft_doc::Document::from_json(&saved_by_main().to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&saved_by_main().to_string()).unwrap();
     let names = |id: u64| doc.feature(id).map(|f| f.edge_names.clone()).unwrap_or_default();
     assert_eq!(names(3), ["F2:side:l1|F2:top"]);
     assert_eq!(names(4), ["F3:far:F2:side:l1|F3:top:F2:side:l1"]);
@@ -109,16 +109,16 @@ fn a_flange_and_a_hem_main_saved_rebuild_on_their_edges() {
     let before = s.model.state_before(4);
     let body = before.bodies.first().unwrap();
     for (x, end) in [(0.0, "end1"), (100.0, "end0")] {
-        assert_eq!(solidcraft_doc::naming::face_name_at_body(body, Vec3::new(x, 0.5, 12.0)), Some(format!("F3:{end}:F2:side:l1")), "x = {x}");
+        assert_eq!(tanit_doc::naming::face_name_at_body(body, Vec3::new(x, 0.5, 12.0)), Some(format!("F3:{end}:F2:side:l1")), "x = {x}");
     }
-    let edges = solidcraft_doc::naming::edge_names(body);
+    let edges = tanit_doc::naming::edge_names(body);
     for (name, near) in [
         ("F3:far:F2:side:l1|F3:top:F2:side:l1", Vec3::new(50.0, 1.0, 20.0)),
         ("F3:end1:F2:side:l1|F3:top:F2:side:l1", Vec3::new(0.0, 1.0, 10.0)),
         ("F3:bottom:F2:side:l1|F3:end0:F2:side:l1", Vec3::new(100.0, 0.0, 10.0)),
     ] {
         assert!(edges.iter().any(|n| n == name), "{name} is no edge's name: {edges:?}");
-        let hit = solidcraft_doc::naming::locate_edge(body, name, near).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let hit = tanit_doc::naming::locate_edge(body, name, near).unwrap_or_else(|e| panic!("{name}: {e}"));
         assert!(hit.on_point, "{name} is not at {near:?}: {hit:?}");
     }
 }
@@ -160,7 +160,7 @@ fn holes_main_saved_on_a_sheets_numbered_faces_open_on_those_faces() {
         ]);
     }
     design["next_id"] = json!(10);
-    let doc = solidcraft_doc::Document::from_json(&design.to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&design.to_string()).unwrap();
     let mut s = crate::session_new(doc);
     let errors: Vec<_> = s.model.results.iter().filter_map(|r| r.error.as_ref().map(|e| (&r.name, e))).collect();
     assert!(errors.len() == 1 && errors[0].1.contains("`F2:face:0`"), "{errors:?}");
@@ -193,7 +193,7 @@ fn holes_saved_on_a_sheets_numbered_face_with_its_neighbours_open_on_that_face()
         ]);
     }
     design["next_id"] = json!(10);
-    let doc = solidcraft_doc::Document::from_json(&design.to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&design.to_string()).unwrap();
     let mut s = crate::session_new(doc);
     let errors: Vec<_> = s.model.results.iter().filter_map(|r| r.error.as_ref().map(|e| (&r.name, e))).collect();
     assert!(errors.len() == 1 && errors[0].0 == "Hole4" && errors[0].1.contains("no longer exists as it was picked"), "{errors:?}");
@@ -225,7 +225,7 @@ fn a_fillet_main_saved_on_a_flanges_numbered_faces_rounds_those_edges() {
         ]);
     }
     design["next_id"] = json!(8);
-    let doc = solidcraft_doc::Document::from_json(&design.to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&design.to_string()).unwrap();
     let mut s = crate::session_new(doc);
     let errors: Vec<_> = s.model.results.iter().filter_map(|r| r.error.as_ref().map(|e| (&r.name, e))).collect();
     assert!(errors.len() == 1 && errors[0].0 == "Fillet2" && errors[0].1.contains("`F3:face:1|F3:face:2`"), "{errors:?}");
@@ -248,7 +248,7 @@ fn a_part_main_mirrored_after_its_flanges_rebuilds_both_copies() {
         }));
     }
     design["next_id"] = json!(7);
-    let doc = solidcraft_doc::Document::from_json(&design.to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&design.to_string()).unwrap();
     assert_eq!(doc.feature(3).map(|f| f.edge_names.clone()).unwrap_or_default(), ["F2:side:l1|F2:top"]);
     let mut s = crate::session_new(doc);
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results.iter().map(|r| (&r.name, &r.error)).collect::<Vec<_>>());
@@ -265,7 +265,7 @@ fn a_flange_main_saved_without_the_upgrade_asks_for_its_edge() {
     if let Some(pending) = design["format_pending"].as_array_mut() {
         pending.push(json!("sheet-edge-names"));
     }
-    let doc = solidcraft_doc::Document::from_json(&design.to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&design.to_string()).unwrap();
     assert_eq!(doc.feature(3).map(|f| f.edge_names.clone()).unwrap_or_default(), ["base:l1:top"]);
     let s = crate::session_new(doc);
     let error = s.model.result(3).and_then(|r| r.error.clone()).unwrap_or_default();
@@ -351,7 +351,7 @@ fn multi_component_sheet_flanges_rebuild_for_every_component() {
             "next_id": 14,
             "sheet": {"rules": [rule], "active": "R1"},
         });
-        let doc = solidcraft_doc::Document::from_json(&design.to_string()).unwrap();
+        let doc = tanit_doc::Document::from_json(&design.to_string()).unwrap();
         let names = |id: u64| doc.feature(id).map(|f| f.edge_names.clone()).unwrap_or_default();
         assert_eq!(names(5), ["F4:side:l1|F4:top"], "reversed={reversed}");
         assert_eq!(names(6), ["F4:side:l3|F4:top"], "reversed={reversed}");

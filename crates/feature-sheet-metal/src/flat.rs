@@ -26,7 +26,7 @@
 //!
 //! What is exact and what is not:
 //! - A panel's flat is the kernel's chart of its surface at the neutral depth
-//!   (`solidcraft_kernel::developables`). A plane's flat is its own chart, a cylinder's a linear
+//!   (`tanit_kernel::developables`). A plane's flat is its own chart, a cylinder's a linear
 //!   map of its chart (a line stays a line, an arc becomes exact elliptical conics, every Bézier
 //!   and conic keeps its kind), a cone's polar: a ruling stays a line and a circle round the axis
 //!   becomes an arc about the apex. A bend's zone is its neutral arc's length wide, and its fold
@@ -117,7 +117,7 @@ pub use layout::{crossings, curve_through, develop};
 pub use meet::{overlap_across, rip_gap_limit, shared_edge_ways, zone_middle, zones_cross};
 pub use perforation::{HoleBend, HoleRefusal, cut_holes, flat_hole_masses, hole_masses};
 pub use refusal::{CornerTailRefusal, JointRefusal, PanelRefusal, Refusal, RuleRefusal};
-pub use solidcraft_math::{Rigid2, Rigid3};
+pub use tanit_math::{Rigid2, Rigid3};
 
 pub use slit::{
     ApartCorner, inside_corner_depth, inside_corner_slit, opening_corner_apart, opening_corner_slit, slit_side_across, stretch_through, tear_slit,

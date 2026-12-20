@@ -3,10 +3,10 @@
 //! bodies. Used by headless `view.pick`, the running app's `view.pick`, and interactive viewport
 //! picking so every path agrees on which point is picked.
 
-use solidcraft_doc::point_cloud::PointCloud;
-use solidcraft_geom::PointCloudIndex;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::{Plane, Vec2, Vec3};
+use tanit_doc::point_cloud::PointCloud;
+use tanit_geom::PointCloudIndex;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::{Plane, Vec2, Vec3};
 
 use crate::SectionPlane;
 
@@ -26,7 +26,7 @@ const FRONT_BAND_FACTOR: f64 = 2.0;
 /// One picked point of a point cloud.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CloudPickHit {
-    pub cloud: solidcraft_doc::ids::ObjectId,
+    pub cloud: tanit_doc::ids::ObjectId,
     pub cloud_name: String,
     pub index: usize,
     pub point: Vec3,
@@ -251,7 +251,7 @@ pub fn project_cloud_point(cloud: &PointCloud, index: usize, plane: &Plane) -> O
 /// `view.pick`'s `sketch` (#14352): the plane of that sketch where `st` solved it, so each
 /// point-cloud hit can say where it projects onto the sketch. Absent or `null`: none. A value that
 /// is not a sketch of the design is refused. Read the same way headless and by the running app.
-pub fn requested_sketch_plane(st: &solidcraft_doc::ModelState, p: &serde_json::Value) -> std::result::Result<Option<Plane>, String> {
+pub fn requested_sketch_plane(st: &tanit_doc::ModelState, p: &serde_json::Value) -> std::result::Result<Option<Plane>, String> {
     match p.get("sketch") {
         None | Some(serde_json::Value::Null) => Ok(None),
         Some(v) => {

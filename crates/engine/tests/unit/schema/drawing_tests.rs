@@ -1,4 +1,4 @@
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::*;
 use crate::schema::tests::{assert_keys, conforms, drawing_session};
@@ -6,7 +6,7 @@ use crate::schema::{ParamCheck, input_schema_for, output_schema_for};
 
 #[test]
 fn profile_settings_accept_ids_or_complete_validated_copies() {
-    let profile = solidcraft_doc::drafting_profile::DraftingProfile::library().into_iter().find(|p| p.id == "asme_y14_5").unwrap();
+    let profile = tanit_doc::drafting_profile::DraftingProfile::library().into_iter().find(|p| p.id == "asme_y14_5").unwrap();
     let profile = serde_json::to_value(profile).unwrap();
     assert_eq!(profile["trailing_zeros_outside_mm"], true);
     let union = input_schema_for::<ProfileParam>();

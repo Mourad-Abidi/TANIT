@@ -4,8 +4,8 @@ use std::rc::Rc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use solidcraft_engine::forms_prototype::validation::BrowserCheck;
-use solidcraft_ui_egui::forms_prototype::{
+use tanit_engine::forms_prototype::validation::BrowserCheck;
+use tanit_ui_egui::forms_prototype::{
     BrowserCheckHost, BrowserCheckOutcome, BrowserPreview, BrowserPreviewHost, BrowserPreviewOutcome, BrowserTransformHost, BrowserTransformOutcome,
 };
 use tanit_web::{Kind, frame, frame_bytes, read};

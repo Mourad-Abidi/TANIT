@@ -21,7 +21,7 @@ pub(super) struct Inputs {
 impl Inputs {
     pub(super) fn new(app: &SolveApp) -> Self {
         let mut names: Vec<(String, Option<u64>)> = ["YZ", "XZ", "XY"].map(|name| (name.to_owned(), None)).into();
-        names.extend(solidcraft_engine::view::construction_planes(&app.session).into_iter().map(|(feature, name, _)| (name, Some(feature))));
+        names.extend(tanit_engine::view::construction_planes(&app.session).into_iter().map(|(feature, name, _)| (name, Some(feature))));
         let form = app.session.forms_prototype.as_ref();
         let own = form.and_then(|f| f.symmetry.as_ref()).and_then(|s| s.own_plane());
         let current = form
@@ -38,7 +38,7 @@ pub(super) fn params(app: &SolveApp, state: &State) -> Result<serde_json::Value,
     match inputs.plane {
         0..=2 => given["axis"] = json!(inputs.plane),
         // A construction plane goes by its feature id: its name may be read as another feature's id.
-        NAMED => given["plane"] = json!(inputs.names.get(inputs.name).map(|(name, feature)| solidcraft_engine::Sel::pick_key(name, *feature))),
+        NAMED => given["plane"] = json!(inputs.names.get(inputs.name).map(|(name, feature)| tanit_engine::Sel::pick_key(name, *feature))),
         CURRENT => given["plane"] = json!(inputs.current),
         _ => {
             let (body, index, point) = inputs.face.as_ref().ok_or_else(|| tr!(app, "forms.symmetry.face_required").to_owned())?;

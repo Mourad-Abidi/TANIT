@@ -4,7 +4,7 @@
 //! their stored points, so the hole follows them when the part changes.
 
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::kernel::KernelError;
 use crate::{DocError, ModelBody, ModelState, Result};
@@ -137,7 +137,7 @@ pub fn reference_frame(st: &ModelState, at: Vec3, dir: Vec3, edges: &[(Vec3, Opt
 /// offset is measured along.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CircleFrame {
-    /// The body and the circle's edge (its index in [`solidcraft_kernel::Body::edges`]).
+    /// The body and the circle's edge (its index in [`tanit_kernel::Body::edges`]).
     pub body: String,
     pub edge: usize,
     /// The circle's centre, on the hole's face (see [`circle_frame`]).
@@ -160,12 +160,12 @@ impl CircleFrame {
         if !(oy.is_finite() && oy.abs() < 1e9) {
             return Err(DocError::Invalid("the circle offset's Y must be a length".into()));
         }
-        Ok(solidcraft_kernel::affine::parallelogram_point(self.centre.into(), self.x.into(), self.y.into(), ox, oy).into())
+        Ok(tanit_kernel::affine::parallelogram_point(self.centre.into(), self.x.into(), self.y.into(), ox, oy).into())
     }
 
     /// The offset (X, Y) of `p` from the centre.
     pub fn offset_of(&self, p: Vec3) -> [f64; 2] {
-        let along = |axis: Vec3| solidcraft_kernel::affine::distance_along(self.centre.into(), axis.into(), p.into());
+        let along = |axis: Vec3| tanit_kernel::affine::distance_along(self.centre.into(), axis.into(), p.into());
         [along(self.x), along(self.y)]
     }
 }
@@ -178,7 +178,7 @@ impl CircleFrame {
 /// the drill. Read from the edge's exact curve.
 pub fn circle_frame(st: &ModelState, at: Vec3, dir: Vec3, edge: (Vec3, Option<&str>), exact: bool) -> Result<CircleFrame> {
     let (p, name) = edge;
-    let down: Vec3 = solidcraft_kernel::affine::directed_unit(dir.into()).ok_or_else(|| DocError::Invalid("hole direction".into()))?.into();
+    let down: Vec3 = tanit_kernel::affine::directed_unit(dir.into()).ok_or_else(|| DocError::Invalid("hole direction".into()))?.into();
     if !at.is_finite() || !p.is_finite() {
         return Err(DocError::Invalid("a reference circle needs a finite point".into()));
     }
@@ -199,20 +199,20 @@ pub fn circle_frame(st: &ModelState, at: Vec3, dir: Vec3, edge: (Vec3, Option<&s
     let c = crate::kernel::edge_circle(&b.body, index)
         .ok_or_else(|| DocError::Invalid("the reference edge is not a circle or an arc: pick a round edge".into()))?;
     let axis: Vec3 = *c.axis;
-    if solidcraft_kernel::affine::distance_along([0.0; 3], down.into(), axis.into()).abs() < 1.0 - 1e-6 {
+    if tanit_kernel::affine::distance_along([0.0; 3], down.into(), axis.into()).abs() < 1.0 - 1e-6 {
         return Err(DocError::Invalid("the reference circle's axis is not along the hole's direction: pick a circle square to it".into()));
     }
     // The kernel's frame about the drill, its `y` along world X's part square to the drill
     // (world Y's where the drill is along world X): that is the offset's X, and the frame's `x`
     // is the offset's Y, the axis out of the material crossed with it.
-    let [y, x] = solidcraft_kernel::affine::frame_axes(down.into(), [1.0, 0.0, 0.0])
-        .or_else(|_| solidcraft_kernel::affine::frame_axes(down.into(), [0.0, 1.0, 0.0]))
+    let [y, x] = tanit_kernel::affine::frame_axes(down.into(), [1.0, 0.0, 0.0])
+        .or_else(|_| tanit_kernel::affine::frame_axes(down.into(), [0.0, 1.0, 0.0]))
         .map_err(|_| DocError::Invalid("the reference circle's plane".into()))?;
     let (x, y) = (Vec3::from(x), Vec3::from(y));
     // The circle's axis (along the drill) meets the face's plane through the hole's point at the
     // centre: the circle's centre moved along the drill by the hole point's distance along it.
-    let lift = solidcraft_kernel::affine::distance_along(c.center.into(), down.into(), at.into());
-    let centre: Vec3 = solidcraft_kernel::affine::parallelogram_point(c.center.into(), down.into(), x.into(), lift, 0.0).into();
+    let lift = tanit_kernel::affine::distance_along(c.center.into(), down.into(), at.into());
+    let centre: Vec3 = tanit_kernel::affine::parallelogram_point(c.center.into(), down.into(), x.into(), lift, 0.0).into();
     Ok(CircleFrame { body: b.name.clone(), edge: index, centre, x, y, radius: c.radius })
 }
 
@@ -368,7 +368,7 @@ fn flat_face(b: &ModelBody, at: Vec3, dir: Vec3, edges: &[(Vec3, Vec3, usize)]) 
 fn face_side(b: &ModelBody, face: usize, mid: Vec3, across: Vec3, normal: Vec3, size: f64) -> Option<f64> {
     let step = (size * 1e-3).max(1e-6);
     let lands = |s: f64| {
-        let point = solidcraft_kernel::affine::parallelogram_point(mid.into(), across.into(), normal.into(), s * step, 0.0);
+        let point = tanit_kernel::affine::parallelogram_point(mid.into(), across.into(), normal.into(), s * step, 0.0);
         matches!(b.body.point_lies_on_face(face, point.into(), step * 1e-3), Ok(Some(_)))
     };
     match (lands(1.0), lands(-1.0)) {
@@ -383,7 +383,7 @@ fn nearest_exact_face(b: &ModelBody, p: Vec3) -> Result<Option<(f64, usize)>> {
     let mut near: Option<(f64, usize)> = None;
     for f in 0..b.body.face_count() {
         // A face solved in closed form has no check of its own.
-        if solidcraft_kernel::stop_token().is_some_and(|token| token.is_cancelled()) {
+        if tanit_kernel::stop_token().is_some_and(|token| token.is_cancelled()) {
             return Err(KernelError::Stopped("the nearest face to a hole: cancelled".into()).into());
         }
         let hit = match b.body.closest_to_point(&[f], &[], p.into()) {

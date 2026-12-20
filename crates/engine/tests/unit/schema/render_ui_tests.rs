@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{CloseResultParams, OutputSize, RESULT_VIEW_FORMS, ResultViewName, ResultViewParams, ResultViewResult};
 use crate::schema::render_jobs::Job;
@@ -138,7 +138,7 @@ fn the_two_commands_answer_as_their_output_schema_says() {
 #[test]
 fn a_guide_mask_answer_carries_the_result_identity() {
     let mut s = crate::session();
-    s.set_render_job_host(Some(solidcraft_render::job::CpuHost::cooperative())).unwrap();
+    s.set_render_job_host(Some(tanit_render::job::CpuHost::cooperative())).unwrap();
     s.execute("render.settings.set", &json!({"name": "Tiny", "set": {"width": 8, "height": 8}})).unwrap();
     let started = s.execute("render.start", &json!({"setup": "Tiny"})).unwrap();
     let job: Job = serde_json::from_value(started["job"].clone()).unwrap();

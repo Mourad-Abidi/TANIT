@@ -24,9 +24,11 @@ use core::{Device, Light, Run, Studio, Triangle, V3, cross, dot, sub, vec4};
 pub use core::{LayoutCache, LayoutStats};
 #[doc(hidden)]
 pub use preview_capture::{MatchedMattePreview, capture_matched_matte_preview};
-use solidcraft_geom::{MeshGeom, UnitVec3};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use tanit_geom::{MeshGeom, UnitVec3};
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     Availability, ExecutorDescriptor, ExecutorId, ProductScene, RenderFeature, RenderFormat, RenderLimits, RenderMode, RenderOperation,
     RenderProfile, ScratchLayout,
     job::{
@@ -34,9 +36,7 @@ use solidcraft_render::{
         Phase, PngTask, Progress, Result, TaskPoll, linear_exr::ExrTask, presentation::Presentation,
     },
 };
-use solidcraft_viewport::surface::{OpaqueSurface, srgb8_to_linear};
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use tanit_viewport::surface::{OpaqueSurface, srgb8_to_linear};
 
 const LIMITS: RenderLimits = RenderLimits { max_dimension: 1024, max_pixels: 524_288, max_scratch_bytes: 256 << 20 };
 const LIMIT_TRIANGLES: u64 = 150_000;
@@ -48,7 +48,7 @@ const COMBINED_BENCHMARK_TRIANGLES: u64 = 400_000;
 const EXTENDED_AUTHORED_TRIANGLES: u64 = 550_000;
 pub const LARGE_GEOMETRY_BENCHMARK_TRIANGLES: u64 = 750_000;
 const LARGE_GEOMETRY_BENCHMARK_BYTES: u64 = 768 << 20;
-pub use solidcraft_render::EXPERIMENTAL_WAVEFRONT_V2_ID as EXECUTOR_ID;
+pub use tanit_render::EXPERIMENTAL_WAVEFRONT_V2_ID as EXECUTOR_ID;
 
 fn invalid(m: impl Into<String>) -> JobError {
     JobError::new(ErrorCode::InvalidRequest, m)
@@ -83,17 +83,17 @@ pub fn importance_lights_benchmark_host() -> Result<ImageHost> {
 /// Isolated native benchmark input, not a document or render request option.
 /// The existing 4-light shared CAD schema remains untouched.
 #[doc(hidden)]
-pub fn studio_panels_benchmark_host(panels: Vec<solidcraft_render::job::AreaLight>, weighted: bool) -> Result<ImageHost> {
+pub fn studio_panels_benchmark_host(panels: Vec<tanit_render::job::AreaLight>, weighted: bool) -> Result<ImageHost> {
     experimental_panel_host(panels, weighted, false)
 }
 
 /// Isolated opaque-scene proposal test, with a visibility hint for the dominant panel.
 #[doc(hidden)]
-pub fn studio_occlusion_benchmark_host(panels: Vec<solidcraft_render::job::AreaLight>) -> Result<ImageHost> {
+pub fn studio_occlusion_benchmark_host(panels: Vec<tanit_render::job::AreaLight>) -> Result<ImageHost> {
     experimental_panel_host(panels, true, true)
 }
 
-fn experimental_panel_host(panels: Vec<solidcraft_render::job::AreaLight>, weighted: bool, occlusion_hint: bool) -> Result<ImageHost> {
+fn experimental_panel_host(panels: Vec<tanit_render::job::AreaLight>, weighted: bool, occlusion_hint: bool) -> Result<ImageHost> {
     if panels.is_empty() || panels.len() > core::LIGHT_CAP {
         return Err(invalid("studio benchmark requires 1..16 rectangular panels"));
     }
@@ -404,7 +404,7 @@ pub fn capture_matte_guides(
     request: &ImageRequest,
     o: JobOptions,
     cancel: &CancelToken,
-) -> Result<Vec<solidcraft_render::denoise_guard::GuidePixel>> {
+) -> Result<Vec<tanit_render::denoise_guard::GuidePixel>> {
     cancel.check()?;
     check_request(request, o)?;
     // <=256 Ki pixels and <=75K triangles conservatively bound the separate
@@ -538,7 +538,7 @@ impl Workload {
         }
     }
 
-    fn atlas_for(self, maps: &solidcraft_render::job::textures::RuntimeTextures) -> textured::AtlasPolicy {
+    fn atlas_for(self, maps: &tanit_render::job::textures::RuntimeTextures) -> textured::AtlasPolicy {
         if self == Self::TiledFinal { textured::tiled_atlas_policy(maps) } else { self.atlas() }
     }
 
@@ -668,7 +668,7 @@ impl BrushedAppearance {
         )
     }
 
-    fn validate_turned_cap(&self, coupon: &solidcraft_render::ProductMesh, center: [f64; 3], origin: Vec3) -> Result<()> {
+    fn validate_turned_cap(&self, coupon: &tanit_render::ProductMesh, center: [f64; 3], origin: Vec3) -> Result<()> {
         use cad_geom::mesh_qualification::PlanarCapError;
         let c = bounded(Vec3::new(center[0], center[1], center[2]) - origin)?;
         self.turned_cap(c)
@@ -1689,7 +1689,7 @@ fn camera_window_aspect(
     let aging = if o.aging.active() {
         o.aging.gpu_layers([c.target.x, c.target.y, c.target.z])?
     } else {
-        [[0.0; 20]; solidcraft_render::job::aging::MAX_AGING_LAYERS]
+        [[0.0; 20]; tanit_render::job::aging::MAX_AGING_LAYERS]
     };
     for value in aging.into_iter().flatten() {
         b.extend_from_slice(&value.to_le_bytes());
@@ -2068,7 +2068,7 @@ impl ImageExecutor for Executor {
         };
         let preparation_bytes = triangles * 488 + (1 << 20) + optical_bytes + adaptive_bytes + texture_bytes + hdr_bytes;
         let encoded_limit = pixels * 8 + 65536;
-        let exr = if o.linear_exr { solidcraft_render::job::linear_exr::encoded_limit(request.width, request.height)? } else { 0 };
+        let exr = if o.linear_exr { tanit_render::job::linear_exr::encoded_limit(request.width, request.height)? } else { 0 };
         let estimated_total_bytes = geometry_bytes + pixel_scratch_bytes + preparation_bytes + encoded_limit + exr;
         if estimated_total_bytes > self.memory_limit_bytes() {
             return Err(JobError::new(
@@ -2285,8 +2285,8 @@ mod tests {
     }
 
     use super::*;
-    use solidcraft_geom::{Aabb3, Mesh};
-    use solidcraft_render::{FaceAppearance, ProductMesh};
+    use tanit_geom::{Aabb3, Mesh};
+    use tanit_render::{FaceAppearance, ProductMesh};
 
     fn single(face_color: [u8; 3], origin: Vec3) -> ProductScene {
         let mesh =

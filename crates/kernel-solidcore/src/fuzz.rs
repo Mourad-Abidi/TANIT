@@ -6,7 +6,7 @@ use solidcore_record::Vec3;
 
 /// The generator, the primitives and a check's findings: kernel-api's values, so a build with no
 /// kernel names them too.
-pub use solidcraft_kernel_api::fuzz::{BoolCase, Rng, Shape, boolean_shapes};
+pub use tanit_kernel_api::fuzz::{BoolCase, Rng, Shape, boolean_shapes};
 
 use crate::{Body, BoolOp, boolean, box_solid, cylinder, measure, sphere, torus};
 

@@ -167,7 +167,7 @@ fn read_backend_settings(path: &Path) -> Result<GraphicsSettings, String> {
 /// new record, never a selected API whose recovery data was only partly written.
 fn write_backend_settings(path: &Path, graphics: &GraphicsSettings) -> Result<(), String> {
     let bytes = serde_json::to_vec(graphics).map_err(|error| format!("could not encode graphics settings: {error}"))?;
-    solidcraft_engine::io::safe_write::write_atomic(path, &bytes, false).map_err(|error| format!("could not save graphics settings: {error}"))
+    tanit_engine::io::safe_write::write_atomic(path, &bytes, false).map_err(|error| format!("could not save graphics settings: {error}"))
 }
 
 /// UI choices are single API names. The previous value remains verbatim, including legacy
@@ -188,9 +188,9 @@ fn backend_trial(graphics: &GraphicsSettings) -> Option<(BackendAttempt, bool)> 
 
 /// Describe a restored choice using the same catalog as the Graphics preferences page.
 pub(super) fn backend_reverted_note(requested: &str, previous: &str) -> String {
-    let requested = solidcraft_ui_egui::prefs::graphics_backend_label(requested);
-    let previous = solidcraft_ui_egui::prefs::graphics_backend_label(previous);
-    solidcraft_ui_egui::tr!("prefs.graphics_api_start_reverted", requested = &requested, previous = &previous)
+    let requested = tanit_ui_egui::prefs::graphics_backend_label(requested);
+    let previous = tanit_ui_egui::prefs::graphics_backend_label(previous);
+    tanit_ui_egui::tr!("prefs.graphics_api_start_reverted", requested = &requested, previous = &previous)
 }
 
 /// Prepare a UI-selected API before any adapter is opened. Safe mode, an explicit environment
@@ -690,7 +690,7 @@ pub fn relaunch_with_version_compat() -> Result<bool, String> {
         return Ok(false);
     }
     log::info!("startup: OCLP detected; re-launching with {}=1", SYSTEM_VERSION_COMPAT_ENV);
-    solidcraft_engine::note!("TANIT: OCLP detected; re-launching with {}=1", SYSTEM_VERSION_COMPAT_ENV);
+    tanit_engine::note!("TANIT: OCLP detected; re-launching with {}=1", SYSTEM_VERSION_COMPAT_ENV);
     let exe = std::env::current_exe().map_err(|e| format!("could not find own executable: {e}"))?;
     let status = std::process::Command::new(&exe)
         .args(std::env::args_os().skip(1))
@@ -724,7 +724,7 @@ pub fn system_title_bar_for_adapter(windows: bool, backend: eframe::wgpu::Backen
 /// saving anything. A missing or bad value stops the start with this error.
 pub fn max_file_size(value: Option<&str>) -> Result<u64, String> {
     let value = value.ok_or("--max-file-size needs a size, for example --max-file-size 2GB")?;
-    solidcraft_engine::io::limits::parse_flag(value).map_err(|e| format!("--max-file-size: {e}"))
+    tanit_engine::io::limits::parse_flag(value).map_err(|e| format!("--max-file-size: {e}"))
 }
 
 /// The message shown when no window could be opened at all.
@@ -833,7 +833,7 @@ mod tests {
         // Not an open-url launch: the ordinary parser reads the arguments.
         assert_eq!(open_url_argument(args(&["--control", "1234", "part.sc"])), None);
         // The crafted text is refused by the link parser, so nothing is looked up.
-        assert!(solidcraft_ui_egui::workshop::link::parse(crafted).is_none());
+        assert!(tanit_ui_egui::workshop::link::parse(crafted).is_none());
     }
 
     use super::*;
@@ -1230,8 +1230,8 @@ mod tests {
 
     #[test]
     fn interrupted_backend_start_restores_the_exact_previous_choice_once() {
-        solidcraft_ui_egui::i18n::install();
-        let _language = solidcraft_ui_text::scope("en");
+        tanit_ui_egui::i18n::install();
+        let _language = tanit_ui_text::scope("en");
         let dir = scratch("backend-interrupted");
         let path = dir.join("graphics.json");
         for (previous, label) in [("auto", "Automatic"), (" dx12, vulkan ", " dx12, vulkan "), ("", "Automatic")] {
@@ -1540,7 +1540,7 @@ mod tests {
         std::fs::write(&path, pending_backend("auto").to_string()).unwrap();
         let attempt = prepare_backend_start(&path, true).unwrap().attempt.unwrap();
         let ctx = egui::Context::default();
-        let solve = solidcraft_ui_egui::SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let solve = tanit_ui_egui::SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         let mut app = crate::App {
             prefs_writer: crate::PrefsWriter::read(solve.prefs()),
             solve,
@@ -1573,7 +1573,7 @@ mod tests {
             window_move: crate::native_frame::WindowMove::default(),
             clear_stored_background: false,
             #[cfg(target_os = "windows")]
-            wheel_gestures: solidcraft_ui_egui::WebWheelGestures::every_point_swipes(),
+            wheel_gestures: tanit_ui_egui::WebWheelGestures::every_point_swipes(),
         };
         let mut frame = eframe::Frame::_new_kittest();
         let input = egui::RawInput::default();
@@ -1590,7 +1590,7 @@ mod tests {
         // A staged startup can remain busy across control updates and painted starting pages.
         let ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let setup_ready = ready.clone();
-        app.setup = solidcraft_ui_egui::starting::Starting::default().until("", move |_, _| setup_ready.load(std::sync::atomic::Ordering::SeqCst));
+        app.setup = tanit_ui_egui::starting::Starting::default().until("", move |_, _| setup_ready.load(std::sync::atomic::Ordering::SeqCst));
         ctx.run_ui(input.clone(), |ui| {
             app.logic(ui.ctx(), &mut frame);
             app.ui(ui, &mut frame);
@@ -1650,7 +1650,7 @@ mod tests {
         if cfg!(target_os = "windows") && std::env::var_os(WGPU_BACKEND_ENV).is_none() {
             assert_eq!(backends, eframe::wgpu::Backends::DX12);
         }
-        let mut desc = solidcraft_viewport_gpu::instance_descriptor_from_env();
+        let mut desc = tanit_viewport_gpu::instance_descriptor_from_env();
         desc.backends = backends;
         let instance = eframe::wgpu::Instance::new(desc);
         let adapters = pollster::block_on(instance.enumerate_adapters(backends));

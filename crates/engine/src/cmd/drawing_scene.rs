@@ -12,7 +12,7 @@
 //! deferred drawing draw from the model as it is now.
 
 use serde_json::Value;
-use solidcraft_doc::ids;
+use tanit_doc::ids;
 
 use super::CommandSpec;
 use crate::drawing_scene::{BalloonState, CMD, DimensionState, NoteState, TableState};
@@ -87,7 +87,7 @@ fn status(s: &mut Session, p: &Value) -> Result<Value> {
     let wanted: Vec<(u64, u64)> = d.dimensions.iter().map(|dimension| (dimension.id, dimension.view)).collect();
     // Each on the session its view draws from (#13048), as the sheet reads it.
     let read = crate::drawing_view::ViewSessions::new(s)
-        .read_on(&d, &wanted, solidcraft_doc::Document::resolve_dimensions)
+        .read_on(&d, &wanted, tanit_doc::Document::resolve_dimensions)
         .map_err(|e| crate::params::bad(STATUS, e.to_string()))?;
     let dimensions = wanted
         .iter()
@@ -153,7 +153,7 @@ fn line(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A flat's place as `drawing.dimension.add`'s flat kinds take it: its kind and a point on it.
-pub(crate) fn flat_place_json(place: &solidcraft_doc::drawing::flat_ref::FlatRef) -> serde_json::Value {
+pub(crate) fn flat_place_json(place: &tanit_doc::drawing::flat_ref::FlatRef) -> serde_json::Value {
     serde_json::json!({ place.kind().name(): place.at() })
 }
 

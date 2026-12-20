@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{PropagateParams, PropagateResult, WhereUsedParams, WhereUsedResult};
 use crate::Session;
@@ -83,7 +83,7 @@ fn matches(schema: schemars::Schema, id: &str, reply: &Value) {
 /// output schema and carries no warning, a dry run and a real one alike.
 #[test]
 fn replies_match_the_output_schema() {
-    let root: PathBuf = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-where-used-schema-{}", std::process::id()));
+    let root: PathBuf = tanit_io::vfs::temp_dir().join(format!("solidcraft-where-used-schema-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let (child, sub, master) = (root.join("child.sc"), root.join("sub.sc"), root.join("master.sc"));

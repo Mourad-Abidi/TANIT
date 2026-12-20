@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{Document, FeatureKind, ProfileSel};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_sketch::{CurveKind, Sketch};
+use tanit_derive::json;
+use tanit_doc::{Document, FeatureKind, ProfileSel};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec2;
+use tanit_sketch::{CurveKind, Sketch};
 
 use crate::{Session, Snapshot};
 
@@ -348,7 +348,7 @@ fn offset_guard_unfix_refuses_offset_pinned_point_until_broken() {
     assert!(!broken.points[a].fixed);
     run(&mut s, "sketch.constraint.fix", json!({"entities": [pt_id.as_str()], "fixed": true}));
     let fixed = solved(&s, sketch);
-    let fix_id = fixed.constraints.iter().find(|c| matches!(c.kind, solidcraft_sketch::ConstraintKind::Fix { p } if p == a)).unwrap().id.clone();
+    let fix_id = fixed.constraints.iter().find(|c| matches!(c.kind, tanit_sketch::ConstraintKind::Fix { p } if p == a)).unwrap().id.clone();
     run(&mut s, "sketch.delete", json!({"entities": [fix_id.as_str()]}));
     assert!(!solved(&s, sketch).point_locked(a));
 }

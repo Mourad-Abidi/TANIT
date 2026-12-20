@@ -3,7 +3,7 @@
 
 use cad_geom::det::DetMath;
 use solidcore_record::{Plane, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::{Body, BoolOp, build::box_solid, build::cylinder, ops::boolean, ops::split_by_plane};
 

@@ -2,7 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use solidcraft_doc::{BodyName, Document, Feature, FeatureId, FeatureKind, Mat, ModelBody, Operation, ScaleAbout};
+use tanit_doc::{BodyName, Document, Feature, FeatureId, FeatureKind, Mat, ModelBody, Operation, ScaleAbout};
 
 use super::{ExternalBodyChange, Source};
 
@@ -129,7 +129,7 @@ fn feature_has_disallowed_external_names(
         &BroughtExternal { target_comp, affected_bodies: affected_bodies.to_vec(), frame_delta: None, is_dependency: false },
         None,
     );
-    for body in scoped_kind.input_bodies().into_iter().chain(solidcraft_doc::feature_face_anchor_bodies(f)) {
+    for body in scoped_kind.input_bodies().into_iter().chain(tanit_doc::feature_face_anchor_bodies(f)) {
         let in_selected = before_by_name.get(body.as_str()).copied().is_some_and(|b| selected.contains(&source_body_comp(b)));
         if !in_selected {
             return true;
@@ -189,7 +189,7 @@ fn dep_references_external_body(
             return true;
         }
     }
-    for b in solidcraft_doc::feature_face_anchor_bodies(dep) {
+    for b in tanit_doc::feature_face_anchor_bodies(dep) {
         if !body_ok(&b) {
             return true;
         }
@@ -203,7 +203,7 @@ fn dep_references_external_body(
             }
         }
         for constraint in &sketch.wire_constraints {
-            if let Some(solidcraft_sketch::PlaneOf::Model(plane)) = constraint.kind.plane() {
+            if let Some(tanit_sketch::PlaneOf::Model(plane)) = constraint.kind.plane() {
                 for b in plane.source.bodies() {
                     if !body_ok(b) {
                         return true;
@@ -217,13 +217,13 @@ fn dep_references_external_body(
 
 fn compute_frame_delta(source: &Document, from_comp: u64, to_comp: u64) -> Option<Mat> {
     if from_comp == to_comp {
-        return Some(solidcraft_doc::IDENTITY);
+        return Some(tanit_doc::IDENTITY);
     }
     let src_frame = source.component_transform(from_comp);
     let dst_frame = source.component_transform(to_comp);
-    let inv_dst = solidcraft_doc::mat_inverse(&dst_frame)?;
-    let delta = solidcraft_doc::mat_mul(&inv_dst, &src_frame);
-    if !solidcraft_doc::is_identity(&delta) {
+    let inv_dst = tanit_doc::mat_inverse(&dst_frame)?;
+    let delta = tanit_doc::mat_mul(&inv_dst, &src_frame);
+    if !tanit_doc::is_identity(&delta) {
         let occ_count = |c: u64| source.occurrences.iter().filter(|o| o.component == c).count();
         if (from_comp != 0 && occ_count(from_comp) > 1) || (to_comp != 0 && occ_count(to_comp) > 1) {
             return None;
@@ -314,7 +314,7 @@ fn try_bring_external_feature(
     };
     let frame_delta = if needs_delta {
         let delta = compute_frame_delta(source, from_comp, target_comp)?;
-        if require_identity && !solidcraft_doc::is_identity(&delta) {
+        if require_identity && !tanit_doc::is_identity(&delta) {
             return None;
         }
         Some(delta)
@@ -355,7 +355,7 @@ fn try_bring_external_feature(
             return None;
         }
         let dep_delta = compute_frame_delta(source, dep.component, target_comp)?;
-        if (origin.other_design || !solidcraft_doc::is_identity(&dep_delta))
+        if (origin.other_design || !tanit_doc::is_identity(&dep_delta))
             && let FeatureKind::Sketch { sketch, .. } = &dep.kind
             && sketch.links.iter().any(|link| link.placement.is_some())
         {
@@ -396,7 +396,7 @@ fn try_bring_external_feature(
         collect_feature_exprs(dep, &mut exprs);
     }
     for expr in exprs {
-        for r in solidcraft_doc::expr::references(expr) {
+        for r in tanit_doc::expr::references(expr) {
             if generated_parameters.contains(r.as_str()) && !allowed_model_params.contains(r.as_str()) {
                 return None;
             }
@@ -408,7 +408,7 @@ fn try_bring_external_feature(
 
 fn feature_read_bodies(f: &Feature) -> BTreeSet<String> {
     let mut bodies: BTreeSet<String> = f.kind.input_bodies().into_iter().collect();
-    bodies.extend(solidcraft_doc::feature_face_anchor_bodies(f));
+    bodies.extend(tanit_doc::feature_face_anchor_bodies(f));
     bodies.extend(f.participants.iter().cloned());
     if let FeatureKind::Sketch { sketch, .. } = &f.kind {
         for link in &sketch.links {
@@ -417,7 +417,7 @@ fn feature_read_bodies(f: &Feature) -> BTreeSet<String> {
             }
         }
         for constraint in &sketch.wire_constraints {
-            if let Some(solidcraft_sketch::PlaneOf::Model(plane)) = constraint.kind.plane() {
+            if let Some(tanit_sketch::PlaneOf::Model(plane)) = constraint.kind.plane() {
                 for b in plane.source.bodies() {
                     bodies.insert(b.to_string());
                 }
@@ -686,7 +686,7 @@ pub(super) fn plan_external_features(
             let mut exprs = Vec::new();
             collect_feature_exprs(g, &mut exprs);
             for expr in exprs {
-                g_expr_refs.extend(solidcraft_doc::expr::references(expr));
+                g_expr_refs.extend(tanit_doc::expr::references(expr));
             }
             for h in &candidate_feats {
                 if needed.contains(&h.id) {
@@ -853,7 +853,7 @@ pub(super) fn prepare_brought_feature(
         f.participants = info.affected_bodies.clone();
     }
     if let Some(delta) = info.frame_delta
-        && !solidcraft_doc::is_identity(&delta)
+        && !tanit_doc::is_identity(&delta)
     {
         match &mut f.kind {
             FeatureKind::Sketch { plane, .. } | FeatureKind::ConstructionPlane { plane } | FeatureKind::Mirror { plane, .. } => {
@@ -862,14 +862,14 @@ pub(super) fn prepare_brought_feature(
             _ => {}
         }
         f.kind.transform_geometry(&delta);
-        let dep_delta = |id: u64| brought.get(&id).and_then(|b| b.frame_delta).unwrap_or(solidcraft_doc::IDENTITY);
+        let dep_delta = |id: u64| brought.get(&id).and_then(|b| b.frame_delta).unwrap_or(tanit_doc::IDENTITY);
         match &mut f.kind {
             FeatureKind::Sketch { plane, sketch } => {
-                solidcraft_doc::project::reframe_link_sketch_placements(sketch, &delta, dep_delta)?;
-                solidcraft_doc::reframe_plane_placements(plane, &delta, dep_delta)?;
+                tanit_doc::project::reframe_link_sketch_placements(sketch, &delta, dep_delta)?;
+                tanit_doc::reframe_plane_placements(plane, &delta, dep_delta)?;
             }
             FeatureKind::ConstructionPlane { plane } => {
-                solidcraft_doc::reframe_plane_placements(plane, &delta, dep_delta)?;
+                tanit_doc::reframe_plane_placements(plane, &delta, dep_delta)?;
             }
             _ => {}
         }
@@ -878,26 +878,26 @@ pub(super) fn prepare_brought_feature(
         && let Some(sketch_id) = f.kind.constructor_profile_sketch()
         && let Some(old_o) = source.feature(sketch_id).map(|g| g.component)
     {
-        let delta = info.frame_delta.unwrap_or(solidcraft_doc::IDENTITY);
+        let delta = info.frame_delta.unwrap_or(tanit_doc::IDENTITY);
         let sketch_brought = brought.get(&sketch_id);
         let new_o = sketch_brought.map_or(old_o, |b| b.target_comp);
         let old_lca = source.common_ancestor(old.component, old_o);
         let new_lca = source.common_ancestor(info.target_comp, new_o);
         let old_owner_in_lca = source.component_transform_in(old_o, old_lca);
         let new_owner_in_lca = source.component_transform_in(new_o, new_lca);
-        let sketch_delta = if let Some(b) = sketch_brought { b.frame_delta.unwrap_or(solidcraft_doc::IDENTITY) } else { solidcraft_doc::IDENTITY };
-        let updated = solidcraft_doc::mat_inverse(&old_owner_in_lca)
+        let sketch_delta = if let Some(b) = sketch_brought { b.frame_delta.unwrap_or(tanit_doc::IDENTITY) } else { tanit_doc::IDENTITY };
+        let updated = tanit_doc::mat_inverse(&old_owner_in_lca)
             .and_then(|inv_old_o| {
-                solidcraft_doc::mat_inverse(&delta).map(|inv_d| {
-                    solidcraft_doc::mat_mul(
-                        &solidcraft_doc::mat_mul(&new_owner_in_lca, &sketch_delta),
-                        &solidcraft_doc::mat_mul(&inv_old_o, &solidcraft_doc::mat_mul(&m, &inv_d)),
+                tanit_doc::mat_inverse(&delta).map(|inv_d| {
+                    tanit_doc::mat_mul(
+                        &tanit_doc::mat_mul(&new_owner_in_lca, &sketch_delta),
+                        &tanit_doc::mat_mul(&inv_old_o, &tanit_doc::mat_mul(&m, &inv_d)),
                     )
                 })
             })
-            .filter(solidcraft_doc::is_placement)
+            .filter(tanit_doc::is_placement)
             .unwrap_or(m);
-        f.profile_frame = if new_o == info.target_comp && solidcraft_doc::is_identity(&updated) { None } else { Some(updated) };
+        f.profile_frame = if new_o == info.target_comp && tanit_doc::is_identity(&updated) { None } else { Some(updated) };
     }
     if let FeatureKind::Move { carry, leave, .. } = &mut f.kind {
         let kept_ids: BTreeSet<FeatureId> = features.keys().copied().map(FeatureId).collect();
@@ -918,13 +918,11 @@ pub(super) fn rebase_owned_profile_frame(f: &mut Feature, old: &Feature, source:
         let new_lca = source.common_ancestor(old.component, new_o);
         let old_owner_in_lca = source.component_transform_in(old_o, old_lca);
         let new_owner_in_lca = source.component_transform_in(new_o, new_lca);
-        let sketch_delta = sketch_brought.frame_delta.unwrap_or(solidcraft_doc::IDENTITY);
-        let updated = solidcraft_doc::mat_inverse(&old_owner_in_lca)
-            .map(|inv_old_o| {
-                solidcraft_doc::mat_mul(&solidcraft_doc::mat_mul(&new_owner_in_lca, &sketch_delta), &solidcraft_doc::mat_mul(&inv_old_o, &m))
-            })
-            .filter(solidcraft_doc::is_placement)
+        let sketch_delta = sketch_brought.frame_delta.unwrap_or(tanit_doc::IDENTITY);
+        let updated = tanit_doc::mat_inverse(&old_owner_in_lca)
+            .map(|inv_old_o| tanit_doc::mat_mul(&tanit_doc::mat_mul(&new_owner_in_lca, &sketch_delta), &tanit_doc::mat_mul(&inv_old_o, &m)))
+            .filter(tanit_doc::is_placement)
             .unwrap_or(m);
-        f.profile_frame = if new_o == old.component && solidcraft_doc::is_identity(&updated) { None } else { Some(updated) };
+        f.profile_frame = if new_o == old.component && tanit_doc::is_identity(&updated) { None } else { Some(updated) };
     }
 }

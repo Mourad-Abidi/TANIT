@@ -7,9 +7,9 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec2;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec2;
 
 use crate::Session;
 
@@ -20,7 +20,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
     }
 }
 
-fn sketch(s: &Session) -> solidcraft_sketch::Sketch {
+fn sketch(s: &Session) -> tanit_sketch::Sketch {
     s.model.state().sketch(s.active_sketch.unwrap()).unwrap().sketch.clone()
 }
 
@@ -157,13 +157,13 @@ fn a_tube_keeps_its_bore_when_its_inner_diameter_changes() {
         assert!((volume / (100.0 * area) - 1.0).abs() < 0.001, "{m}");
         let body = &s.model.state().bodies[0].body;
         assert_eq!(
-            body.classify_point(solidcraft_kernel::api::record::Vec3::new(0.0, 0.0, 50.0)).unwrap(),
-            solidcraft_kernel::PointClass::Outside,
+            body.classify_point(tanit_kernel::api::record::Vec3::new(0.0, 0.0, 50.0)).unwrap(),
+            tanit_kernel::PointClass::Outside,
             "the bore stays empty"
         );
         assert_eq!(
-            body.classify_point(solidcraft_kernel::api::record::Vec3::new(inner + 5.0, 0.0, 50.0)).unwrap(),
-            solidcraft_kernel::PointClass::Inside,
+            body.classify_point(tanit_kernel::api::record::Vec3::new(inner + 5.0, 0.0, 50.0)).unwrap(),
+            tanit_kernel::PointClass::Inside,
             "the wall stays solid"
         );
     }
@@ -186,7 +186,7 @@ fn a_tube_keeps_its_bore_when_its_inner_diameter_changes() {
         check(&mut s, 10.0);
         run(&mut s, "edit.redo", json!({}));
         check(&mut s, 25.0);
-        let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         check(&mut reopened, 25.0);
         run(&mut reopened, "parameters.change", json!({"name": name, "expression": "6 mm"}));
         check(&mut reopened, 3.0);
@@ -218,7 +218,7 @@ fn the_dimensions_undo_and_reopen() {
     run(&mut s, "sketch.dimension", json!({"entities": ["pt", "c1"], "value": 9}));
     let saved = s.doc.to_json();
     assert!(saved.contains("\"point_circle_distance\"") && saved.contains("\"circle_circle_distance\""), "not saved");
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     run(&mut reopened, "sketch.edit", json!({"sketch": "Sketch1"}));
     near(&reopened, "c2.center", [24.0, 10.0]);
     near(&reopened, "pt", [10.0, 24.0]);
@@ -316,7 +316,7 @@ fn far_edges_save_reopen_and_undo() {
     run(&mut s, "sketch.dimension", json!({"entities": ["c1", "c2"], "far": ["c1", "c2"], "value": 30}));
     let saved = s.doc.to_json();
     assert!(saved.contains("\"overall\""), "not saved");
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     run(&mut reopened, "sketch.edit", json!({"sketch": "Sketch1"}));
     near(&reopened, "c2.center", [32.0, 10.0]);
     let kinds = |s: &Session| sketch(s).constraints.iter().map(|c| c.kind.clone()).collect::<Vec<_>>();
@@ -328,7 +328,7 @@ fn far_edges_save_reopen_and_undo() {
     run(&mut s, "sketch.dimension", json!({"entities": ["l1", "c1"], "far": ["c1"], "value": 30}));
     let saved = s.doc.to_json();
     assert!(saved.contains("\"far\":true") || saved.contains("\"far\": true"), "not saved");
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     run(&mut reopened, "sketch.edit", json!({"sketch": "Sketch1"}));
     near(&reopened, "c1.center", [20.0, 25.0]);
 }
@@ -370,7 +370,7 @@ fn two_circles_off_level() -> Session {
 }
 
 /// The kind of the sketch's last constraint.
-fn last(s: &Session) -> solidcraft_sketch::ConstraintKind {
+fn last(s: &Session) -> tanit_sketch::ConstraintKind {
     sketch(s).constraints.last().unwrap().kind.clone()
 }
 
@@ -380,7 +380,7 @@ fn last(s: &Session) -> solidcraft_sketch::ConstraintKind {
 /// and 12 along y, radii 5 and 3: the gap is 12 along x and 4 along y.
 #[test]
 fn the_text_of_a_dimension_between_circles_chooses_aligned_horizontal_or_vertical() {
-    use solidcraft_sketch::{ConstraintKind as K, LinearAxis as A};
+    use tanit_sketch::{ConstraintKind as K, LinearAxis as A};
     let aligned = cad_geom::det::hypot(20.0, 12.0) - 8.0;
     for (at, axis, want) in [
         ([14.0, 26.0], A::Aligned, aligned),
@@ -404,7 +404,7 @@ fn the_text_of_a_dimension_between_circles_chooses_aligned_horizontal_or_vertica
 /// to the near or far edges `far` names: both far edges are 28 apart along x.
 #[test]
 fn a_dimension_between_circles_takes_horizontal_or_vertical_by_type() {
-    use solidcraft_sketch::{ConstraintKind as K, LinearAxis as A, TwoCircles};
+    use tanit_sketch::{ConstraintKind as K, LinearAxis as A, TwoCircles};
     let mut s = two_circles_off_level();
     for (p, axis, want) in [
         (json!({"type": "horizontal"}), A::Horizontal, 12.0),
@@ -433,7 +433,7 @@ fn a_horizontal_dimension_between_circles_saves_reopens_and_undoes() {
     near(&s, "c2.center", [28.0, 22.0]);
     let saved = s.doc.to_json();
     assert!(saved.contains("\"axis\":\"horizontal\"") || saved.contains("\"axis\": \"horizontal\""), "not saved");
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     run(&mut reopened, "sketch.edit", json!({"sketch": "Sketch1"}));
     near(&reopened, "c2.center", [28.0, 22.0]);
     let kinds = |s: &Session| sketch(s).constraints.iter().map(|c| c.kind.clone()).collect::<Vec<_>>();
@@ -448,7 +448,7 @@ fn a_horizontal_dimension_between_circles_saves_reopens_and_undoes() {
 /// along x, and 24 + 10 = 34 overall along y.
 #[test]
 fn a_slots_caps_dimension_along_x_or_y() {
-    use solidcraft_sketch::{ConstraintKind as K, LinearAxis as A, TwoCircles};
+    use tanit_sketch::{ConstraintKind as K, LinearAxis as A, TwoCircles};
     let mut s = crate::session();
     run(&mut s, "sketch.create", json!({"plane": "XY"}));
     let sl = run(&mut s, "sketch.slot.center_point", json!({"center": [0, 0], "end": [16, 12], "width": 10}));
@@ -467,7 +467,7 @@ fn a_slots_caps_dimension_along_x_or_y() {
 /// refused, and text pulled up past it keeps the aligned distance, 30.07 − 10 + 1.
 #[test]
 fn a_far_edge_inside_the_other_circles_reach_along_an_axis_stays_aligned() {
-    use solidcraft_sketch::{ConstraintKind as K, LinearAxis as A};
+    use tanit_sketch::{ConstraintKind as K, LinearAxis as A};
     let mut s = crate::session();
     run(&mut s, "sketch.create", json!({"plane": "XY"}));
     add_circle(&mut s, [10.0, 10.0], 10.0, true);
@@ -487,7 +487,7 @@ fn a_far_edge_inside_the_other_circles_reach_along_an_axis_stays_aligned() {
 /// (20.396 − 8); an explicit horizontal measures how far they overlap along x, 5 + 3 − 4 = 4.
 #[test]
 fn near_edges_that_overlap_along_an_axis_stay_aligned_unless_asked() {
-    use solidcraft_sketch::{ConstraintKind as K, LinearAxis as A, TwoCircles};
+    use tanit_sketch::{ConstraintKind as K, LinearAxis as A, TwoCircles};
     let mut s = crate::session();
     run(&mut s, "sketch.create", json!({"plane": "XY"}));
     add_circle(&mut s, [0.0, 0.0], 5.0, true);
@@ -514,7 +514,7 @@ fn circle_and_free_point(at: [f64; 2]) -> Session {
 /// 9 above it, 15 from it; the radius is 5. Either pick order gives the same.
 #[test]
 fn a_point_dimensions_to_either_edge_of_a_circle_aligned_or_along_an_axis() {
-    use solidcraft_sketch::{ConstraintKind as K, LinearAxis as A};
+    use tanit_sketch::{ConstraintKind as K, LinearAxis as A};
     let mut s = circle_and_free_point([32.0, 24.0]);
     for (p, is_far, axis, want) in [
         (json!({}), false, A::Aligned, 10.0),
@@ -548,7 +548,7 @@ fn a_horizontal_distance_to_a_circles_far_edge_drives_saves_reopens_and_undoes()
     let r = run(&mut s, "sketch.dimension", json!({"entities": ["pt", "c1"], "far": ["c1"], "type": "horizontal", "value": 30}));
     near(&s, "pt", [45.0, 24.0]);
     let saved = s.doc.to_json();
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     run(&mut reopened, "sketch.edit", json!({"sketch": "Sketch1"}));
     let kinds = |s: &Session| sketch(s).constraints.iter().map(|c| c.kind.clone()).collect::<Vec<_>>();
     assert_eq!(kinds(&reopened), kinds(&s));
@@ -597,7 +597,7 @@ fn a_reference_distance_whose_point_crossed_the_edge_drives_it_where_it_is() {
     run(&mut s, "sketch.toggle_driven", json!({"constraint": id, "driven": false}));
     near(&s, "pt", [23.0, 15.0]);
     assert!(
-        matches!(last(&s), solidcraft_sketch::ConstraintKind::PointCircleDistance { value, inside: true, .. } if (value - 2.0).abs() < 1e-6),
+        matches!(last(&s), tanit_sketch::ConstraintKind::PointCircleDistance { value, inside: true, .. } if (value - 2.0).abs() < 1e-6),
         "{:?}",
         last(&s)
     );
@@ -620,7 +620,7 @@ fn far_names_a_bodys_round_edge_as_entities_does() {
     for (far, ty, want) in [(json!([]), "auto", 20.0), (json!([rim]), "auto", 30.0), (json!([rim]), "horizontal", 25.0)] {
         for entities in [json!(["pt", rim]), json!([rim, "pt"])] {
             run(&mut s, "sketch.dimension", json!({"entities": entities, "far": far, "type": ty}));
-            let solidcraft_sketch::ConstraintKind::PointCircleDistance { value, .. } = last(&s) else { panic!("{:?}", last(&s)) };
+            let tanit_sketch::ConstraintKind::PointCircleDistance { value, .. } = last(&s) else { panic!("{:?}", last(&s)) };
             assert!((value - want).abs() < 1e-6, "{entities} {far} {ty}: {value}");
             assert_eq!(sketch(&s).links.len(), 1);
             run(&mut s, "edit.undo", json!({}));
@@ -636,6 +636,6 @@ fn far_names_a_bodys_round_edge_as_entities_does() {
     run(&mut s, "sketch.constraint.coincident", json!({"a": "pt", "b": "origin"}));
     let r = run(&mut s, "sketch.dimension", json!({"entities": ["pt", rim], "far": [rim], "if_redundant": "driven"}));
     assert_eq!(r["redundant"], json!(true), "{r}");
-    let measured = solidcraft_sketch::measure_dimension(&sketch(&s), &last(&s)).unwrap();
+    let measured = tanit_sketch::measure_dimension(&sketch(&s), &last(&s)).unwrap();
     assert!((measured - 30.0).abs() < 1e-6, "{measured}");
 }

@@ -13,7 +13,7 @@ mod tests {
     #[test]
     fn weld_named_settings_spans_and_type_sizes() {
         let mut s = Session::default();
-        for typ in solidcraft_doc::weld::TYPES {
+        for typ in tanit_doc::weld::TYPES {
             let result = s.execute("weld.create", &json!({"weld_type":typ})).unwrap();
             assert!(result["id"].is_u64());
             s.doc.welds.last().unwrap().settings.validate().unwrap();
@@ -230,15 +230,15 @@ mod tests {
         assert_eq!(r["execution_class"], "EXC2", "{r}");
         assert!(conforms(&schema, &schema, &r), "{r}");
         assert_eq!(saved(&s)["weld_execution_class"], "EXC2");
-        let back = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
-        assert_eq!(back.weld_execution_class, Some(solidcraft_doc::weld::ExecutionClass::Exc2), "read back");
+        let back = tanit_doc::format::read(&s.doc.to_json()).unwrap();
+        assert_eq!(back.weld_execution_class, Some(tanit_doc::weld::ExecutionClass::Exc2), "read back");
         let undo = s.undo.len();
         s.execute("weld.execution_class", &json!({"class":"EXC2"})).unwrap();
         assert_eq!(s.execute("weld.execution_class", &json!({})).unwrap()["execution_class"], "EXC2");
         assert_eq!(s.undo.len(), undo, "setting the class it has, or reading it, adds no undo step");
         s.execute("weld.execution_class", &json!({"class":"EXC3"})).unwrap();
         s.execute("edit.undo", &json!({})).unwrap();
-        assert_eq!(s.doc.weld_execution_class, Some(solidcraft_doc::weld::ExecutionClass::Exc2), "undone");
+        assert_eq!(s.doc.weld_execution_class, Some(tanit_doc::weld::ExecutionClass::Exc2), "undone");
         for wrong in [json!({"class":"EXC5"}), json!({"class":"exc2"}), json!({"class":"EXC1","clear":true}), json!({"level":"EXC1"})] {
             assert!(s.execute("weld.execution_class", &wrong).is_err(), "{wrong}");
         }
@@ -248,7 +248,7 @@ mod tests {
         // a class this build does not know is dropped on reading, not the design
         let mut v = saved(&s);
         v["weld_execution_class"] = json!("EXC9");
-        assert_eq!(solidcraft_doc::format::read(&v.to_string()).unwrap().weld_execution_class, None);
+        assert_eq!(tanit_doc::format::read(&v.to_string()).unwrap().weld_execution_class, None);
     }
     /// T355: a fillet's leg up to a plate's edge is measured once, as a number; nothing is saved,
     /// and a pick off the joint's faces is refused in words.
@@ -593,7 +593,7 @@ pub struct WeldCreateParams {
     /// Welding symbol built from the settings; validated using the geometry record's rules.
     #[serde(default)]
     #[schemars(with = "Option<SymbolSchema>")]
-    pub symbol: Option<solidcraft_feature_weld::symbol_drawing::Weld>,
+    pub symbol: Option<tanit_feature_weld::symbol_drawing::Weld>,
 }
 
 /// Non-destructive testing of one weld.

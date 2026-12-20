@@ -18,13 +18,13 @@
 use cad_geom::det::DetMath;
 
 pub(crate) use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_feature_sheet_metal::Cut;
-use solidcraft_feature_sheet_metal::set_back_past_to_line;
-use solidcraft_feature_sheet_metal::{
+use tanit_feature_sheet_metal::Cut;
+use tanit_feature_sheet_metal::set_back_past_to_line;
+use tanit_feature_sheet_metal::{
     Anchor, Bend, Datum, Development, Joint, JointKind, Lap, Panel, Relief, Rigid3, Rip, Sheet, Surface, Tail, ZoneEnds, develop,
 };
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::BoolOp;
+use tanit_geom::prelude::*;
+use tanit_kernel::BoolOp;
 
 use crate::sheet::{HeightFrom, WHOLE_EDGE};
 use crate::sheet_surface::{RegionOrigins, charge_sources, compose_regions, entry, split_sources, union_sources};
@@ -53,13 +53,13 @@ fn trace_tail(region: &Region2, work: &mut crate::sheet::FlatWork) -> bool {
             .segs
             .len()
             .checked_add(2)
-            .and_then(|n| n.checked_mul(std::mem::size_of::<Option<[Option<solidcraft_feature_sheet_metal::CornerTailParent>; 3]>>()))
+            .and_then(|n| n.checked_mul(std::mem::size_of::<Option<[Option<tanit_feature_sheet_metal::CornerTailParent>; 3]>>()))
             .and_then(|n| n.checked_mul(3)),
     )
 }
 
 fn tail_origins(
-    outer: &[Option<[Option<solidcraft_feature_sheet_metal::CornerTailParent>; 3]>],
+    outer: &[Option<[Option<tanit_feature_sheet_metal::CornerTailParent>; 3]>],
     input: RegionOrigins,
     work: &mut crate::sheet::FlatWork,
 ) -> RegionOrigins {
@@ -91,8 +91,8 @@ fn err<T>(msg: impl Into<String>) -> Result<T> {
     Err(DocError::Invalid(msg.into()))
 }
 
-fn corner_tail_message(reason: solidcraft_feature_sheet_metal::CornerTailRefusal) -> &'static str {
-    use solidcraft_feature_sheet_metal::CornerTailRefusal::*;
+fn corner_tail_message(reason: tanit_feature_sheet_metal::CornerTailRefusal) -> &'static str {
+    use tanit_feature_sheet_metal::CornerTailRefusal::*;
     match reason {
         NoLength => "the corner has no length",
         AlongBend => "the corner side runs along its bend",
@@ -108,11 +108,11 @@ fn corner_tail_message(reason: solidcraft_feature_sheet_metal::CornerTailRefusal
     }
 }
 
-fn panel_overlap(first: &[solidcraft_kernel::Body], second: &[solidcraft_kernel::Body]) -> Result<f64> {
+fn panel_overlap(first: &[tanit_kernel::Body], second: &[tanit_kernel::Body]) -> Result<f64> {
     let mut volume = 0.0;
     for left in first {
         for right in second {
-            if let Some(common) = solidcraft_kernel::boolean(left, right, BoolOp::Intersect)? {
+            if let Some(common) = tanit_kernel::boolean(left, right, BoolOp::Intersect)? {
                 volume += common
                     .volume_at(1e-8)
                     .filter(|value| value.is_finite())
@@ -563,7 +563,7 @@ impl SurfaceSheet {
         Ok(source)
     }
 
-    /// Changes the corner shared by two bend joints, as [`solidcraft_feature_sheet_metal::Corner`] keys
+    /// Changes the corner shared by two bend joints, as [`tanit_feature_sheet_metal::Corner`] keys
     /// reliefs. The caller resolves saved source-edge identities to `joints` in the current
     /// build. `covering_joint` is one of those bends, never a panel name or pick index.
     /// An empty gap uses the rule's gap. Full overlap follows the sheet's thickness; partial
@@ -657,7 +657,7 @@ impl SurfaceSheet {
             let target = next.panels.get_mut(panel).ok_or_else(|| DocError::Invalid("the corner panel is no longer present".into()))?;
             let source = next_origins.get(panel).map(|source| copied_origins(source, &mut history_work)).unwrap_or_default();
             let (region, source) = if trace_tail(&target.region, &mut history_work) {
-                let result = solidcraft_feature_sheet_metal::retarget_corner_tail_with_history(
+                let result = tanit_feature_sheet_metal::retarget_corner_tail_with_history(
                     &target.region,
                     [start, end],
                     anchor.origin,
@@ -670,7 +670,7 @@ impl SurfaceSheet {
                 let source = tail_origins(&result.outer, source, &mut history_work);
                 (result.region, source)
             } else {
-                let region = solidcraft_feature_sheet_metal::retarget_corner_tail(
+                let region = tanit_feature_sheet_metal::retarget_corner_tail(
                     &target.region,
                     [start, end],
                     anchor.origin,
@@ -736,7 +736,7 @@ impl SurfaceSheet {
         Ok(())
     }
 
-    fn corner_panel_solids(&self, dev: &Development) -> Result<Vec<Vec<solidcraft_kernel::Body>>> {
+    fn corner_panel_solids(&self, dev: &Development) -> Result<Vec<Vec<tanit_kernel::Body>>> {
         use crate::sheet_surface::Piece;
 
         let folded = crate::sheet_surface_convert::fold_onto(&self.sheet, dev, &self.places)?;
@@ -753,7 +753,7 @@ impl SurfaceSheet {
             };
             let frame = crate::sheet_surface_cuts::lift(&place, &at.inverse());
             let plane = Plane::new(frame.shift, frame.x, frame.y).ok_or_else(|| DocError::Invalid("a corner panel has no plane".into()))?;
-            slot.push(solidcraft_kernel::extrude_planar_regions(&plane, &[region], 0.0, self.sheet.thickness)?);
+            slot.push(tanit_kernel::extrude_planar_regions(&plane, &[region], 0.0, self.sheet.thickness)?);
         }
         Ok(solids)
     }
@@ -1288,7 +1288,7 @@ impl SurfaceSheet {
     /// either side of its sharp (one turning away from the material) moves its flange `spread`
     /// further out than that, toward the other flange. The slit is the rule's gap wide and as much
     /// wider as takes up that move of both flanges, so that laid flat they still lie the gap
-    /// apart (the kernel's [`solidcraft_feature_sheet_metal::flat::inside_corner_slit`]). A corner the panel's
+    /// apart (the kernel's [`tanit_feature_sheet_metal::flat::inside_corner_slit`]). A corner the panel's
     /// material fills (a corner of the outline) is closed as before (see `close_corners`). The
     /// edges as the slits leave them, in order: an end at a corner slit moves to where the slit
     /// cuts the edge's line; every other end, and an edge with neither, stays as it was.
@@ -1308,7 +1308,7 @@ impl SurfaceSheet {
                 }
                 let Some(region) = self.sheet.panels.get(e.panel).map(|p| &p.region) else { continue };
                 if let Some(slit) =
-                    solidcraft_feature_sheet_metal::flat::inside_corner_slit(&region.outer, &region.holes, v, from_e, from_f, gap, spread, depth)
+                    tanit_feature_sheet_metal::flat::inside_corner_slit(&region.outer, &region.holes, v, from_e, from_f, gap, spread, depth)
                 {
                     slits.push((e.panel, v, slit));
                 }
@@ -1352,10 +1352,10 @@ impl SurfaceSheet {
 
     /// The straight stretch of free edge `e`'s panel's outline or holes that `e` lies on once
     /// the slits of [`SurfaceSheet::slit_inside_corners`] have cut it, through `e`'s middle,
-    /// running its way (the kernel's [`solidcraft_feature_sheet_metal::flat::stretch_through`]).
+    /// running its way (the kernel's [`tanit_feature_sheet_metal::flat::stretch_through`]).
     fn slit_edge(&self, e: &FreeEdge) -> Option<FreeEdge> {
         let region = &self.sheet.panels.get(e.panel)?.region;
-        let [a, b] = solidcraft_feature_sheet_metal::flat::stretch_through(&region.outer, &region.holes, e.a, e.b)?;
+        let [a, b] = tanit_feature_sheet_metal::flat::stretch_through(&region.outer, &region.holes, e.a, e.b)?;
         Some(FreeEdge { a, b, ..*e })
     }
 
@@ -2210,7 +2210,7 @@ impl SurfaceSheet {
                     if !taken_cut.get(j).copied().unwrap_or(false) {
                         continue;
                     }
-                    let meet = solidcraft_kernel::planar_regions_boolean(&[(*r).clone()], &[(*other).clone()], BoolOp::Intersect, 1e-9)?;
+                    let meet = tanit_kernel::planar_regions_boolean(&[(*r).clone()], &[(*other).clone()], BoolOp::Intersect, 1e-9)?;
                     if meet.iter().any(|g| g.area() > 0.0) {
                         if let Some(slot) = taken_cut.get_mut(k) {
                             *slot = true;
@@ -2229,7 +2229,7 @@ impl SurfaceSheet {
             (vec![region.clone()], vec![origin])
         } else {
             let material = compose_regions(
-                solidcraft_kernel::planar_regions_boolean_with_history(std::slice::from_ref(region), &own_cuts, BoolOp::Cut, 1e-9)?,
+                tanit_kernel::planar_regions_boolean_with_history(std::slice::from_ref(region), &own_cuts, BoolOp::Cut, 1e-9)?,
                 &[origin],
                 &[],
                 &mut crate::sheet::FlatWork::new(),
@@ -2251,7 +2251,7 @@ impl SurfaceSheet {
             .chain(own_cuts.iter().cloned())
             .collect();
         let chords: Vec<Region2> =
-            if cut_outs.is_empty() { outline_band } else { solidcraft_kernel::planar_regions_boolean(&outline_band, &cut_outs, BoolOp::Cut, 1e-9)? }
+            if cut_outs.is_empty() { outline_band } else { tanit_kernel::planar_regions_boolean(&outline_band, &cut_outs, BoolOp::Cut, 1e-9)? }
                 .into_iter()
                 .filter(|p| {
                     let (lo, hi) = extent(p, n);
@@ -2355,7 +2355,7 @@ impl SurfaceSheet {
             (0..pieces.len()).filter(|k| pieces.get(*k).is_some_and(|g| overlap(edges, &edges_on_any(g, (n, u), level, tol), tol))).collect()
         };
         let all_cut = compose_regions(
-            solidcraft_kernel::planar_regions_boolean_with_history(&material, &chords, BoolOp::Cut, 1e-9)?,
+            tanit_kernel::planar_regions_boolean_with_history(&material, &chords, BoolOp::Cut, 1e-9)?,
             &material_origins,
             &[],
             &mut crate::sheet::FlatWork::new(),
@@ -2489,7 +2489,7 @@ impl SurfaceSheet {
             (all_cut.clone(), all_cut_origins)
         } else {
             let result = compose_regions(
-                solidcraft_kernel::planar_regions_boolean_with_history(&material, &cut, BoolOp::Cut, 1e-9)?,
+                tanit_kernel::planar_regions_boolean_with_history(&material, &cut, BoolOp::Cut, 1e-9)?,
                 &material_origins,
                 &[],
                 &mut crate::sheet::FlatWork::new(),
@@ -2716,7 +2716,7 @@ impl SurfaceSheet {
             let (lo, hi) = (m.start, m.start + m.bend.length);
             let reach = [n * s0 + u * lo, n * s0 + u * hi, n * (s0 + ba) + u * hi, n * (s0 + ba) + u * lo];
             let reach = Region2 { outer: Loop2::polygon(&reach).ccw(), holes: Vec::new() };
-            let lacks = solidcraft_kernel::planar_regions_boolean(&[reach], std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
+            let lacks = tanit_kernel::planar_regions_boolean(&[reach], std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
             for g in lacks.into_iter().filter(|g| width(g) > SLIVER) {
                 let (glo, ghi) = extent(&g, u);
                 let gap = glo > lo + tol && ghi < hi - tol;
@@ -2750,7 +2750,7 @@ impl SurfaceSheet {
             }
         };
         for (c, o) in gaps.iter().flat_map(|c| others.iter().map(move |o| (c, o))) {
-            let hit = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(c), std::slice::from_ref(o), BoolOp::Intersect, 1e-9)?;
+            let hit = tanit_kernel::planar_regions_boolean(std::slice::from_ref(c), std::slice::from_ref(o), BoolOp::Intersect, 1e-9)?;
             if hit.iter().any(|g| width(g) > SLIVER) {
                 return err(FOLD_ZONE_OVER_FLAT_PANEL);
             }
@@ -2772,7 +2772,7 @@ impl SurfaceSheet {
                 if b.max.x < reach.min.x || reach.max.x < b.min.x || b.max.y < reach.min.y || reach.max.y < b.min.y {
                     continue;
                 }
-                left = solidcraft_kernel::planar_regions_boolean(&left, std::slice::from_ref(o), BoolOp::Cut, 1e-9)?
+                left = tanit_kernel::planar_regions_boolean(&left, std::slice::from_ref(o), BoolOp::Cut, 1e-9)?
                     .into_iter()
                     .filter(|g| width(g) > SLIVER)
                     .collect();
@@ -2909,7 +2909,7 @@ impl SurfaceSheet {
             let reach = [n * s0 + u * lo, n * s0 + u * hi, n * (s0 + ba) + u * hi, n * (s0 + ba) + u * lo];
             let mut zone = vec![Region2 { outer: Loop2::polygon(&reach).ccw(), holes: Vec::new() }];
             for c in &cuts {
-                zone = solidcraft_kernel::planar_regions_boolean(&zone, std::slice::from_ref(c), BoolOp::Cut, 1e-9)?;
+                zone = tanit_kernel::planar_regions_boolean(&zone, std::slice::from_ref(c), BoolOp::Cut, 1e-9)?;
             }
             let joint = Joint {
                 a: Anchor { panel: i, origin: n * s0 + u * m.start, dir: u },
@@ -3293,17 +3293,14 @@ impl SurfaceSheet {
     /// its frame in the body; and a box round every piece of the sheet in the body (each flat
     /// panel's material, each bend's zone, each loose piece), the panel's index for a panel's.
     #[allow(clippy::type_complexity)]
-    pub(crate) fn pieces_in_space(&self) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<usize>, solidcraft_geom::Aabb3)>)> {
+    pub(crate) fn pieces_in_space(&self) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<usize>, tanit_geom::Aabb3)>)> {
         self.pieces_in_space_of(&self.develop().ok()?)
     }
 
     /// [`Self::pieces_in_space`] of the sheet laid out as `dev`, the sheet's own [`Self::develop`], for a
     /// caller that reads the development too and need not work it out twice.
     #[allow(clippy::type_complexity)]
-    pub(crate) fn pieces_in_space_of(
-        &self,
-        dev: &Development,
-    ) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<usize>, solidcraft_geom::Aabb3)>)> {
+    pub(crate) fn pieces_in_space_of(&self, dev: &Development) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<usize>, tanit_geom::Aabb3)>)> {
         let (panels, boxes) = self.piece_boxes_in_space_of(dev)?;
         let own = |piece: Option<crate::sheet_surface::Piece>| match piece {
             Some(crate::sheet_surface::Piece::Panel(i)) => Some(i),
@@ -3317,7 +3314,7 @@ impl SurfaceSheet {
     #[allow(clippy::type_complexity)]
     pub(crate) fn piece_boxes_in_space(
         &self,
-    ) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<crate::sheet_surface::Piece>, solidcraft_geom::Aabb3, PieceMetal)>)> {
+    ) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<crate::sheet_surface::Piece>, tanit_geom::Aabb3, PieceMetal)>)> {
         self.piece_boxes_in_space_of(&self.develop().ok()?)
     }
 
@@ -3326,7 +3323,7 @@ impl SurfaceSheet {
     fn piece_boxes_in_space_of(
         &self,
         dev: &Development,
-    ) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<crate::sheet_surface::Piece>, solidcraft_geom::Aabb3, PieceMetal)>)> {
+    ) -> Option<(Vec<(usize, Rigid3, Region2)>, Vec<(Option<crate::sheet_surface::Piece>, tanit_geom::Aabb3, PieceMetal)>)> {
         let frames = crate::sheet_surface_cuts::frames(self, dev).ok()?;
         let fold = if self.unfolded { None } else { Some(crate::sheet_surface_convert::fold_onto(&self.sheet, dev, &self.places).ok()?) };
         let pieces = crate::sheet_surface::pieces(dev, &[], &[], &mut crate::sheet::FlatWork::new()).ok()?.geometry;
@@ -3336,7 +3333,7 @@ impl SurfaceSheet {
         let slab = |frame: &Rigid3, r: &Region2| {
             // Each face of the slab is the outline placed by the frame, an affine map: its box
             // holds it (see [`crate::sheet_surface_cuts::loop_box_in`]).
-            let mut b = solidcraft_geom::Aabb3::EMPTY;
+            let mut b = tanit_geom::Aabb3::EMPTY;
             for z in [0.0, t] {
                 b = b.union(&crate::sheet_surface_cuts::loop_box_in(&r.outer, |p| frame.point(Vec3::new(p.x, p.y, z))));
             }
@@ -3554,7 +3551,7 @@ impl SurfaceSheet {
     /// Resolves two temporary picks on a folded body's flange faces to its bend-joint pair.
     /// The points are in the body's coordinates. Saved parameters must keep the source edges'
     /// [`SheetEdgeName`] identities, not these picks or the returned indices.
-    pub fn corner_joints_at(&self, body: &solidcraft_kernel::Body, picks: [Vec3; 2], tol: f64) -> Result<[usize; 2]> {
+    pub fn corner_joints_at(&self, body: &tanit_kernel::Body, picks: [Vec3; 2], tol: f64) -> Result<[usize; 2]> {
         if self.unfolded {
             return err("pick corner joins on the folded sheet");
         }
@@ -3801,7 +3798,7 @@ impl SurfaceSheet {
         let mut breaks = vec![0.0, len];
         for r in &cuts {
             for l in std::iter::once(&r.outer).chain(&r.holes) {
-                breaks.extend(solidcraft_feature_sheet_metal::crossings(&line, &l.segs).iter().map(|c| (c.4 - a_in).dot(d)));
+                breaks.extend(tanit_feature_sheet_metal::crossings(&line, &l.segs).iter().map(|c| (c.4 - a_in).dot(d)));
             }
         }
         breaks.retain(|s| (0.0..=len).contains(s));
@@ -3859,8 +3856,7 @@ impl SurfaceSheet {
         // the setback along such an edge is the bend's own. An end lies on a bend that crosses
         // the edge when it is on the bend's anchor on the edge's panel and the other end is not
         // (an edge along the anchor would have both).
-        let on =
-            |p: Vec2, an: &solidcraft_feature_sheet_metal::Anchor, length: f64| dist_to_segment(p, an.origin, an.origin + an.dir * length) <= 1e-6;
+        let on = |p: Vec2, an: &tanit_feature_sheet_metal::Anchor, length: f64| dist_to_segment(p, an.origin, an.origin + an.dir * length) <= 1e-6;
         let back = |p: Vec2, other: Vec2| {
             self.sheet
                 .joints
@@ -4238,7 +4234,7 @@ pub(crate) fn close_corners_on(
             };
             let mut work = crate::sheet::FlatWork::new();
             if trace_tail(&moved.region, &mut work) {
-                match solidcraft_feature_sheet_metal::set_back_past_to_line_with_history(
+                match tanit_feature_sheet_metal::set_back_past_to_line_with_history(
                     &moved.region,
                     moved.base,
                     m,
@@ -4575,7 +4571,7 @@ fn band(region: &Region2, n: Vec2, from: f64, to: f64) -> Result<Vec<Region2>> {
     let corners = [n * from - d * big, n * from + d * big, n * to + d * big, n * to - d * big];
     let strip = Region2 { outer: Loop2::polygon(&corners).ccw(), holes: Vec::new() };
     let tol = (b.size().len() * 1e-9).max(1e-9);
-    Ok(solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&strip), BoolOp::Intersect, tol)?)
+    Ok(tanit_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&strip), BoolOp::Intersect, tol)?)
 }
 
 /// The least and the greatest of `x · w` over a region's outline, read off the points of its
@@ -4735,10 +4731,10 @@ fn part_rip(
 /// Where a fold's `joint` puts one of its panels in space with the other at `at` (the `a` panel
 /// held where `held_a`, else the `b` panel), and its bend there: as the sheet's fold carries one
 /// from the other. Both panels' charts are the flat's.
-fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) -> Option<(Rigid3, solidcraft_feature_sheet_metal::Bent)> {
+fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) -> Option<(Rigid3, tanit_feature_sheet_metal::Bent)> {
     let mut pair = joint.clone();
     (pair.a.panel, pair.b.panel) = (0, 1);
-    let sheet = solidcraft_feature_sheet_metal::Sheet {
+    let sheet = tanit_feature_sheet_metal::Sheet {
         thickness: t,
         k_factor,
         panels: vec![Panel::default(), Panel::default()],
@@ -4746,8 +4742,8 @@ fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) 
         ..Default::default()
     };
     let (held, other) = if held_a { (0, 1) } else { (1, 0) };
-    let dev = develop(&sheet, &[(held, solidcraft_feature_sheet_metal::Rigid2::IDENTITY)]).ok()?;
-    let fold = solidcraft_feature_sheet_metal::fold(&sheet, &dev, &[at]).ok()?;
+    let dev = develop(&sheet, &[(held, tanit_feature_sheet_metal::Rigid2::IDENTITY)]).ok()?;
+    let fold = tanit_feature_sheet_metal::fold(&sheet, &dev, &[at]).ok()?;
     Some((fold.places.get(other).copied().flatten()?, fold.bends.first().copied().flatten()?))
 }
 
@@ -4763,7 +4759,7 @@ fn folded_joint(t: f64, k_factor: f64, joint: &Joint, at: Rigid3, held_a: bool) 
 fn keeps_clear(
     zone: &[Region2],
     piece: &Region2,
-    (bent, moved, here): (&solidcraft_feature_sheet_metal::Bent, Rigid3, Rigid3),
+    (bent, moved, here): (&tanit_feature_sheet_metal::Bent, Rigid3, Rigid3),
     toward: bool,
     other: &Region2,
     there: Rigid3,
@@ -4821,7 +4817,7 @@ pub(crate) enum PieceMetal {
 /// linear in the depth), so least and greatest at their ends; and round the turn least and
 /// greatest at its ends, or where the arc faces along the axis (φ = atan2(b, a)) or against it
 /// (half a turn on), where that lies within the turn.
-fn bent_box(bent: &solidcraft_feature_sheet_metal::Bent, region: &Region2, t: f64) -> solidcraft_geom::Aabb3 {
+fn bent_box(bent: &tanit_feature_sheet_metal::Bent, region: &Region2, t: f64) -> tanit_geom::Aabb3 {
     use std::f64::consts::{FRAC_PI_2, PI, TAU};
     let way = bent.flat_way();
     let (mut along, mut turn) = ((f64::INFINITY, f64::NEG_INFINITY), (f64::INFINITY, f64::NEG_INFINITY));
@@ -4830,7 +4826,7 @@ fn bent_box(bent: &solidcraft_feature_sheet_metal::Bent, region: &Region2, t: f6
         along = (along.0.min(l), along.1.max(l));
         turn = (turn.0.min(phi), turn.1.max(phi));
     }
-    let mut out = solidcraft_geom::Aabb3::EMPTY;
+    let mut out = tanit_geom::Aabb3::EMPTY;
     if !(along.0 <= along.1 && turn.0 <= turn.1) {
         return out;
     }
@@ -4862,7 +4858,7 @@ fn bent_box(bent: &solidcraft_feature_sheet_metal::Bent, region: &Region2, t: f6
 /// `depth` into the material, as `bent` folds it. Folded, `f` is `k + c·along + a·cos φ + b·sin φ`
 /// in the length `along` the bend and the turn `φ` round it, both linear along the edge: its
 /// greatest is at an end, or where its rate along the edge is nothing, found in closed form.
-fn bent_max(bent: &solidcraft_feature_sheet_metal::Bent, f: &dyn Fn(Vec3) -> f64, (p, q): (Vec2, Vec2), depth: f64) -> f64 {
+fn bent_max(bent: &tanit_feature_sheet_metal::Bent, f: &dyn Fn(Vec3) -> f64, (p, q): (Vec2, Vec2), depth: f64) -> f64 {
     use std::f64::consts::{FRAC_PI_2, PI, TAU};
     let at = |along: f64, phi: f64| f(bent.at(along, phi, depth));
     let (f0, f_half, f_pi) = (at(0.0, 0.0), at(0.0, FRAC_PI_2), at(0.0, PI));
@@ -4902,7 +4898,7 @@ fn half(region: &Region2, n: Vec2, from: f64) -> Result<Vec<Region2>> {
     let box_ = [o - d * big, o + d * big, o + d * big + n * big, o - d * big + n * big];
     let half = Region2 { outer: Loop2::polygon(&box_).ccw(), holes: Vec::new() };
     let tol = (b.size().len() * 1e-9).max(1e-9);
-    Ok(solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&half), BoolOp::Intersect, tol)?)
+    Ok(tanit_kernel::planar_regions_boolean(std::slice::from_ref(region), std::slice::from_ref(&half), BoolOp::Intersect, tol)?)
 }
 
 fn area(r: &[Region2]) -> f64 {
@@ -5009,7 +5005,7 @@ pub(crate) fn reaches(region: &Region2, band: &LapBand) -> Vec<(f64, f64)> {
                 along.push((sa.min(sb), sa.max(sb), inside.dot(band.into) > 0.0));
                 breaks.extend([sa, sb]);
             } else {
-                breaks.extend(solidcraft_feature_sheet_metal::crossings(&line, std::slice::from_ref(s)).iter().map(|c| band.at(c.4).0));
+                breaks.extend(tanit_feature_sheet_metal::crossings(&line, std::slice::from_ref(s)).iter().map(|c| band.at(c.4).0));
             }
         }
     }
@@ -5141,7 +5137,7 @@ fn foot_moved(
     let mut work = crate::sheet::FlatWork::new();
     let observe = charge_sources(&mut work, [origins.outer.get(k), origins.outer.get(next)].into_iter().flatten(), 3, false);
     let mut before = if observe { origins.outer.get(k).and_then(split_sources) } else { None };
-    if solidcraft_kernel::planar::on_line(p.into(), o.into(), d.into(), tol) {
+    if tanit_kernel::planar::on_line(p.into(), o.into(), d.into(), tol) {
         chain.extend(path.iter().enumerate().map(|(i, p)| (*p, if i == 0 { before.take() } else { None })));
     } else {
         chain.extend(path.iter().rev().enumerate().map(|(i, p)| (*p, if i == 0 { before.take() } else { None })));
@@ -5433,10 +5429,10 @@ mod tests {
     use std::f64::consts::PI;
 
     use cad_values::{Loop2, Region2, Seg2, Vec2, Vec3};
-    use solidcraft_feature_sheet_metal::{
+    use tanit_feature_sheet_metal::{
         Anchor, Bend, CornerRelief, Datum, Joint, JointKind, Panel, Relief, Rigid2, Rigid3, Sheet, Tail, ZoneEnds, develop, fold,
     };
-    use solidcraft_sketch::Sketch;
+    use tanit_sketch::Sketch;
 
     use super::*;
     use crate::{Document, FeatureKind, FlangeEdge, Model, ModelBody, PlaneRef, ProfileSel, SketchId};
@@ -6024,7 +6020,7 @@ mod tests {
 
     #[test]
     fn corner_join_keeps_the_gap_between_folded_slanted_flanges() {
-        use solidcraft_kernel::{DistanceShape, MeshTolerance, body_distance};
+        use tanit_kernel::{DistanceShape, MeshTolerance, body_distance};
 
         let gap = 0.5;
         let chord = 1e-3;
@@ -6251,9 +6247,9 @@ mod tests {
             assert!(body.validity().is_empty(), "{what}: {:?}", body.validity());
             let area = 200.0 * 100.0 - (2.0 * r * (100.0 - c) + PI * r * r / 2.0);
             assert!(
-                (solidcraft_kernel::measure(&body).unwrap().volume - area * t).abs() < 1e-6 * area * t,
+                (tanit_kernel::measure(&body).unwrap().volume - area * t).abs() < 1e-6 * area * t,
                 "{what}: {} vs {}",
-                solidcraft_kernel::measure(&body).unwrap().volume,
+                tanit_kernel::measure(&body).unwrap().volume,
                 area * t
             );
             // Mid-thickness on the flange, halfway up it: in the notch is no material, beside it is.
@@ -6262,8 +6258,8 @@ mod tests {
             let panel = s.sheet.joints[j].b.panel;
             let place = folded.places[panel].unwrap();
             let on_flange = |x: f64| place.point(Vec3::new(x, -95.0, t / 2.0));
-            assert!(matches!(body.classify_point(on_flange(x0 + r)), Ok(solidcraft_kernel::PointClass::Outside)), "{what}");
-            assert!(matches!(body.classify_point(on_flange(x0 - 10.0)), Ok(solidcraft_kernel::PointClass::Inside)), "{what}");
+            assert!(matches!(body.classify_point(on_flange(x0 + r)), Ok(tanit_kernel::PointClass::Outside)), "{what}");
+            assert!(matches!(body.classify_point(on_flange(x0 - 10.0)), Ok(tanit_kernel::PointClass::Inside)), "{what}");
             let flat: f64 = s.regions.iter().map(|f| f.outer.signed_area().abs() - f.holes.iter().map(|h| h.signed_area().abs()).sum::<f64>()).sum();
             assert!((flat - area).abs() < 0.02, "{what}: flat {flat} vs {area}");
         }
@@ -6311,7 +6307,7 @@ mod tests {
         let body = sheet.build().unwrap();
         assert!(body.validity().is_empty(), "{:?}", body.validity());
         let want = (120.0 * 80.0 - (40.0 * 50.0 - 35.0 * 40.0)) * rule.thickness;
-        let got = solidcraft_kernel::measure(&body).unwrap().volume;
+        let got = tanit_kernel::measure(&body).unwrap().volume;
         assert!((got - want).abs() < 1e-6 * want, "{got} vs {want}");
     }
 
@@ -6510,7 +6506,7 @@ mod tests {
         let solid = sheet.build().unwrap();
         assert_eq!(solid.validity(), Vec::<String>::new(), "folded solid must be valid");
         assert_eq!(solid.shell_count(), 1, "folded solid must have one shell");
-        let folded_vol = solidcraft_kernel::measure(&solid).unwrap().volume;
+        let folded_vol = tanit_kernel::measure(&solid).unwrap().volume;
         let flat_area: f64 = sheet.regions.iter().map(Region2::area).sum();
         eprintln!("folded_vol={folded_vol:.3}, flat_area*t={:.3}", flat_area * 2.0);
         assert!((folded_vol - flat_area * 2.0).abs() / (flat_area * 2.0) < 5e-3, "folded volume {folded_vol} vs flat*t {}", flat_area * 2.0);
@@ -6822,7 +6818,7 @@ mod tests {
         let pieces = crate::sheet_surface::pieces(&dev, &[], &[], &mut crate::sheet::FlatWork::new()).unwrap();
         let parts: Vec<Region2> = pieces.geometry.into_iter().map(|(_, r)| r).collect();
         let sum: f64 = parts.iter().map(|r| r.area().abs()).sum();
-        let union = solidcraft_kernel::planar_regions_boolean(&parts[..1], &parts[1..], BoolOp::Union, 1e-7).unwrap();
+        let union = tanit_kernel::planar_regions_boolean(&parts[..1], &parts[1..], BoolOp::Union, 1e-7).unwrap();
         (union.iter().map(|r| r.area().abs()).sum(), sum)
     }
 
@@ -6833,7 +6829,7 @@ mod tests {
         let hole = [v(50.0, 50.0), v(150.0, 50.0), v(150.0, 150.0), v(50.0, 150.0)];
         for offset in [0.0, 5.0, -3.0, 8.0] {
             let (mut sheet, edges) = plate_with_edges(&outer, &[&hole], &[v(100.0, 50.0), v(50.0, 100.0)]);
-            let depth = solidcraft_feature_sheet_metal::flat::inside_corner_depth(1.0, 2.0, PI / 2.0, offset);
+            let depth = tanit_feature_sheet_metal::flat::inside_corner_depth(1.0, 2.0, PI / 2.0, offset);
             let spread = PI / 2.0 * (1.0 + 0.44 * 2.0) - 2.0;
             let cut_edges = sheet.slit_inside_corners(&edges, depth, spread).unwrap();
             // Exact line endpoints of the terminal wall, in the mirrored panel chart.
@@ -7352,7 +7348,7 @@ mod tests {
             assert_eq!(moved.region.outer.segs.len(), 5);
             assert_eq!(moved.origins.outer, vec![tag(0), None, tag(3), tag(4), tag(5)]);
             assert!(
-                solidcraft_feature_sheet_metal::set_back_past_to_line_with_history(
+                tanit_feature_sheet_metal::set_back_past_to_line_with_history(
                     &moved.region,
                     moved.base,
                     Vec2::Y,

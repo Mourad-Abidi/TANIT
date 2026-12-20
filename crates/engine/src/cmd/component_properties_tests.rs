@@ -2,8 +2,8 @@ use crate::Session;
 use cad_geom::det::DetMath;
 use cad_values::{Vec2, Vec3};
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 fn run(s: &mut Session, cmd: &str, params: Value) -> Value {
     s.execute(cmd, &params).unwrap()
@@ -335,19 +335,19 @@ fn perforated_sheet_correction_rejects_invalid_metadata_without_partial_changes(
     let mut s = Session::default();
     perforated_panel(&mut s);
     let state = s.model.state();
-    let measured = solidcraft_kernel::measure(&state.bodies[0].body).unwrap();
+    let measured = tanit_kernel::measure(&state.bodies[0].body).unwrap();
     for pitch in [0.0, -1.0, f64::NAN, f64::INFINITY] {
         let mut sheet = state.surface_sheets[0].clone();
         sheet.perforations[0].pitch = pitch;
         let mut actual = measured.clone();
-        assert!(sheet.correct_perforation_properties(&mut actual, &solidcraft_doc::IDENTITY).is_err());
+        assert!(sheet.correct_perforation_properties(&mut actual, &tanit_doc::IDENTITY).is_err());
         assert_eq!(actual.volume, measured.volume);
         assert_eq!(actual.area, measured.area);
         assert_eq!(actual.centroid, measured.centroid);
     }
-    let mut scaled = solidcraft_doc::IDENTITY;
+    let mut scaled = tanit_doc::IDENTITY;
     scaled[0][0] = 2.0;
-    let mut sheared = solidcraft_doc::IDENTITY;
+    let mut sheared = tanit_doc::IDENTITY;
     sheared[0][1] = 0.5;
     for placement in [scaled, sheared] {
         let mut actual = measured.clone();
@@ -425,7 +425,7 @@ fn perforated_sheet_inertia_removes_analytic_hole_cylinders_and_turns_with_the_s
     );
     let turned = run(&mut s, "component.properties", json!({}));
     let rotation = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
-    let rotated = solidcraft_geom::inertia::transformed(&expected, &rotation);
+    let rotated = tanit_geom::inertia::transformed(&expected, &rotation);
     tensor_close(&turned["total"]["inertia_g_mm2"], rotated, 1e-9);
     verify_assembly(&mut s, rotated, [100.0 - center[1], 40.0 + center[0], 10.0 + center[2]]);
 }
@@ -492,9 +492,9 @@ fn perforated_sheet_hole_a_later_fold_runs_through_weighs_as_the_same_hole_cut_a
         // (SMLib integrates each body to 1e-8 of its own).
         let (plate, want) = (exact_mass(&perforated), exact_mass(&cut));
         let mut got = plate;
-        perforated.model.state().surface_sheets[0].correct_perforation_mass_properties(&mut got, &solidcraft_doc::IDENTITY).unwrap();
+        perforated.model.state().surface_sheets[0].correct_perforation_mass_properties(&mut got, &tanit_doc::IDENTITY).unwrap();
         // The hole: what the plate loses, taken about the hole's own centre.
-        let shifted = solidcraft_geom::inertia::shifted;
+        let shifted = tanit_geom::inertia::shifted;
         let v = plate.volume - got.volume;
         let at = (plate.centroid * plate.volume - got.centroid * got.volume) / v;
         let mut lost = shifted(&plate.inertia, plate.volume, got.centroid - plate.centroid);
@@ -514,12 +514,12 @@ fn perforated_sheet_hole_a_later_fold_runs_through_weighs_as_the_same_hole_cut_a
 
 #[cfg(feature = "solidcore")]
 /// The session's first body's volume, centre and inertia at unit density, integrated by SMLib on
-/// its exact faces (at `solidcraft_smlib::MEASURE_ACCURACY`, 1e-8).
-fn exact_mass(s: &Session) -> solidcraft_geom::MassProperties {
+/// its exact faces (at `tanit_smlib::MEASURE_ACCURACY`, 1e-8).
+fn exact_mass(s: &Session) -> tanit_geom::MassProperties {
     let state = s.model.state();
     let m = state.bodies[0].body.smlib().unwrap().mass_properties(1e-8).unwrap();
     let [x, y, z] = m.centroid;
-    solidcraft_geom::MassProperties { volume: m.volume, centroid: Vec3::new(x, y, z), inertia: m.inertia_tensor() }
+    tanit_geom::MassProperties { volume: m.volume, centroid: Vec3::new(x, y, z), inertia: m.inertia_tensor() }
 }
 
 /// A U plate folded across one arm, with a field on the other arm at the fold's height: its holes
@@ -763,7 +763,7 @@ fn compact_exponentially_instanced_assembly_refuses_partial_totals() {
     for _ in 0..17 {
         let parent = s.active_component;
         let component = s.doc_mut().add_component(None, parent).unwrap();
-        last_occurrence = s.doc_mut().add_occurrence(component, parent, solidcraft_doc::IDENTITY).unwrap();
+        last_occurrence = s.doc_mut().add_occurrence(component, parent, tanit_doc::IDENTITY).unwrap();
         s.active_component = component;
     }
     for command in ["component.properties", "occurrence.properties"] {
@@ -822,7 +822,7 @@ fn user_defined_material_is_edited_renamed_and_deleted() {
     assert_eq!(created["appearance"]["color"], "#1c1c1c", "{created}");
     let list = run(&mut s, "material.list", json!({}));
     let materials = list["materials"].as_array().unwrap();
-    assert_eq!(materials.len(), solidcraft_doc::MATERIALS.len() + 1);
+    assert_eq!(materials.len(), tanit_doc::MATERIALS.len() + 1);
     let rubber = materials.last().unwrap();
     assert_eq!((rubber["name"].as_str(), rubber["user"].as_bool()), (Some("Rubber"), Some(true)));
 
@@ -896,7 +896,7 @@ fn user_defined_material_survives_save_and_reopen() {
     run(&mut s, "material.create", json!({"name": "Leather", "density_g_cm3": 0.86, "appearance": "Rubber - Black"}));
     run(&mut s, "material.assign", json!({"bodies": ["Tab"], "material": "Leather"}));
     run(&mut s, "file.save", json!({"path": path}));
-    assert!(s.doc.to_json().contains(&format!("\"{}\"", solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT))));
+    assert!(s.doc.to_json().contains(&format!("\"{}\"", tanit_doc::format::format_string(tanit_doc::format::FORMAT))));
 
     run(&mut s, "file.new", json!({}));
     run(&mut s, "doc.open", json!({"path": path}));
@@ -933,13 +933,13 @@ fn designs_without_user_materials_open_unchanged() {
     legacy["materials"] = json!({"Plate": "Broken"});
     std::fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
     run(&mut s, "doc.open", json!({"path": path}));
-    close(&mass(&mut s), solidcraft_doc::DEFAULT_DENSITY);
+    close(&mass(&mut s), tanit_doc::DEFAULT_DENSITY);
     // #4783: it reads as the material it weighs; the file's assignment is kept as it is.
     let props = run(&mut s, "component.properties", json!({"component": "root"}));
     assert_eq!(props["bodies"][0]["material"], "Default", "{props}");
     let measured = run(&mut s, "inspect.measure", json!({}));
     assert_eq!(measured["bodies"][0]["material"], "Default", "{measured}");
-    close(&measured["bodies"][0]["density_g_cm3"], solidcraft_doc::DEFAULT_DENSITY);
+    close(&measured["bodies"][0]["density_g_cm3"], tanit_doc::DEFAULT_DENSITY);
     assert_eq!(s.doc.materials.get("Plate").map(String::as_str), Some("Broken"));
     assert_eq!(s.doc.material_look("Broken").map(|l| l.opacity), Some(1.0));
     // Assigning the default material, in any case, clears the damaged assignment.
@@ -1009,15 +1009,15 @@ fn a_placed_body_measures_as_its_placed_copy() {
     run(&mut s, "solid.box", json!({"length": 10, "width": 20, "height": 5}));
     let state = s.model.state();
     let placements = [
-        solidcraft_doc::IDENTITY,
-        solidcraft_doc::rigid(Vec3::new(5.0, -3.0, 7.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2),
-        solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 1.0, 1.0), 0.5),
+        tanit_doc::IDENTITY,
+        tanit_doc::rigid(Vec3::new(5.0, -3.0, 7.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2),
+        tanit_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 1.0, 1.0), 0.5),
     ];
     for body in &state.bodies {
         for m in placements {
             let fast = super::measure_placed(body, m).unwrap();
-            let placed = solidcraft_kernel::transform_matrix(&body.body, m).unwrap();
-            let slow = solidcraft_kernel::measure(&placed).unwrap();
+            let placed = tanit_kernel::transform_matrix(&body.body, m).unwrap();
+            let slow = tanit_kernel::measure(&placed).unwrap();
             let near = |a: f64, b: f64, tol: f64| assert!((a - b).abs() <= tol * b.abs().max(1.0), "{} {a} != {b}", body.name);
             near(fast.volume, slow.volume, 1e-4);
             near(fast.area, slow.area, 1e-4);
@@ -1040,12 +1040,12 @@ fn a_watcher_sees_the_bodies_measured_and_can_stop_them() {
     for i in 1..4 {
         run(&mut s, "occurrence.copy", json!({"component": component, "translate": [20 * i, 0, 0]}));
     }
-    let progress = Arc::new(solidcraft_doc::progress::Progress::default());
-    let r = solidcraft_doc::progress::watch(progress.clone(), || s.execute("component.properties", &json!({"component": "root"})));
+    let progress = Arc::new(tanit_doc::progress::Progress::default());
+    let r = tanit_doc::progress::watch(progress.clone(), || s.execute("component.properties", &json!({"component": "root"})));
     assert_eq!(r.unwrap()["body_count"], 4);
     assert_eq!(progress.work(), Some(("measuring", 4, 4)));
     progress.cancel();
-    let stopped = solidcraft_doc::progress::watch(progress, || s.execute("component.properties", &json!({"component": "root"})));
+    let stopped = tanit_doc::progress::watch(progress, || s.execute("component.properties", &json!({"component": "root"})));
     assert!(stopped.unwrap_err().to_string().contains("cancelled"));
 }
 
@@ -1114,7 +1114,7 @@ fn a_body_hides_its_edge_lines_and_the_others_keep_theirs() {
     let out = run(&mut s, "body.edge_lines", json!({"body": "Label", "show": false}));
     assert_eq!(out, json!({"bodies": ["Label"], "show": false}));
     assert_eq!(s.doc.edgeless_bodies.iter().collect::<Vec<_>>(), ["Label"], "the plate keeps its edge lines");
-    let reopened = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::format::read(&s.doc.to_json()).unwrap();
     assert!(reopened.edgeless_bodies.contains("Label"), "saved in the design");
     run(&mut s, "body.rename", json!({"body": "Label", "name": "Badge"}));
     assert_eq!(s.doc.edgeless_bodies.iter().collect::<Vec<_>>(), ["Badge"], "follows the rename");
@@ -1146,7 +1146,7 @@ fn a_mesh_body_shows_its_triangle_edges_when_set_to() {
     let out = run(&mut s, "body.triangle_edges", json!({"body": "Mesh"}));
     assert_eq!(out, json!({"bodies": ["Mesh"], "show": true}), "show defaults to true");
     assert_eq!(s.doc.triangle_edge_bodies.iter().collect::<Vec<_>>(), ["Mesh"]);
-    let reopened = solidcraft_doc::format::read(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::format::read(&s.doc.to_json()).unwrap();
     assert!(reopened.triangle_edge_bodies.contains("Mesh"), "saved in the design");
     run(&mut s, "body.rename", json!({"body": "Mesh", "name": "Scan"}));
     assert_eq!(s.doc.triangle_edge_bodies.iter().collect::<Vec<_>>(), ["Scan"], "follows the rename");
@@ -1309,10 +1309,10 @@ fn a_reported_placement_goes_back_into_occurrence_move() {
 
 /// A closed B-rep body (its portable record decodes cleanly and it reports closed) that the
 /// kernel cannot measure ("nonpositive mass or volume"), as an invalid imported solid would be.
-fn unmeasurable_closed_body() -> solidcraft_kernel::Body {
+fn unmeasurable_closed_body() -> tanit_kernel::Body {
     let body = crate::cmd::view_pick::tests::body_without_solidcore_form();
     assert!(!body.is_surface(), "body must still report as topologically closed");
-    assert!(solidcraft_kernel::measure_mass(&body).is_err(), "measure_mass must reject this body");
+    assert!(tanit_kernel::measure_mass(&body).is_err(), "measure_mass must reject this body");
     body
 }
 
@@ -1320,7 +1320,7 @@ fn unmeasurable_closed_body() -> solidcraft_kernel::Body {
 fn inject_unmeasurable(s: &mut Session, name: &str) {
     let last = s.model.results.last_mut().unwrap();
     let mut next = (*last.state).clone();
-    let broken = solidcraft_doc::ModelBody::new(name.into(), unmeasurable_closed_body(), last.id);
+    let broken = tanit_doc::ModelBody::new(name.into(), unmeasurable_closed_body(), last.id);
     assert!(broken.is_closed(), "injected test body must report as closed");
     next.bodies.push(broken);
     last.state = std::sync::Arc::new(next);
@@ -1429,7 +1429,7 @@ fn replies_have_no_warnings_when_every_body_measures() {
 
 /// A closed mesh body (a cube of 5e-5 mm) so small that its mesh encloses less than the 1e-12 mm³
 /// an inertia is worked out from: it measures as a closed solid of tiny mass, but has no inertia.
-fn tiny_mesh_body() -> solidcraft_kernel::Body {
+fn tiny_mesh_body() -> tanit_kernel::Body {
     let e = 5e-5;
     let p = |x: f64, y: f64, z: f64| Vec3::new(x * e, y * e, z * e);
     let positions = [
@@ -1444,7 +1444,7 @@ fn tiny_mesh_body() -> solidcraft_kernel::Body {
     ];
     let triangles: [[u32; 3]; 12] =
         [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
-    solidcraft_kernel::mesh_body(&positions, &triangles).unwrap()
+    tanit_kernel::mesh_body(&positions, &triangles).unwrap()
 }
 
 #[test]
@@ -1457,7 +1457,7 @@ fn a_body_of_unknown_inertia_keeps_the_total_null_and_reports_the_partial_tensor
     let (component, _, body) = box_in(&mut s, "Block");
     let last = s.model.results.last_mut().unwrap();
     let mut next = (*last.state).clone();
-    let tiny = solidcraft_doc::ModelBody::new("TinyShell".into(), tiny_mesh_body(), last.id);
+    let tiny = tanit_doc::ModelBody::new("TinyShell".into(), tiny_mesh_body(), last.id);
     assert!(tiny.is_closed(), "injected test body must report as closed");
     next.bodies.push(tiny);
     last.state = std::sync::Arc::new(next);

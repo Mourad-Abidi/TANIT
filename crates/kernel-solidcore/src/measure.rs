@@ -1,24 +1,24 @@
 use solidcore_record::Vec3;
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::Aabb3;
+use tanit_geom::prelude::*;
 
 use crate::Result;
 use crate::body::Body;
 use crate::topo::merged_topology;
-pub use solidcraft_kernel_api::measure::{BodyMeasure, MassMeasure, TopoCounts};
+pub use tanit_kernel_api::measure::{BodyMeasure, MassMeasure, TopoCounts};
 
 /// The relative accuracy SMLib integrates at: the finest the C API takes
-/// ([`solidcraft_smlib::MEASURE_ACCURACY`], 1e-8). `smlib_brep_mass_properties` calls the
+/// ([`tanit_smlib::MEASURE_ACCURACY`], 1e-8). `smlib_brep_mass_properties` calls the
 /// kernel's integration directly because SmApiBrepComputeMassProperties clamps to [1e-4, 1e-1],
 /// which leaves curved faces off by 1e-5 to 1e-3; asking 1e-4 here threw that away.
-const ACCURACY: f64 = solidcraft_smlib::MEASURE_ACCURACY;
+const ACCURACY: f64 = tanit_smlib::MEASURE_ACCURACY;
 
 /// Measure a body. A B-rep body's volume, area and centre are SMLib's, integrated on its exact
 /// surfaces over its material regions (a sheet's: its faces' area and their centre, volume 0),
 /// and its box is SMLib's exact box; a body SMLib cannot measure is an error. A mesh body is
 /// measured from its triangles, exactly.
 pub fn measure(b: &Body) -> Result<BodyMeasure> {
-    let _span = solidcraft_profile::span("kernel", "measure");
+    let _span = tanit_profile::span("kernel", "measure");
     if let Some(mb) = &b.mesh {
         // Exact for a mesh body; topology counts are facets, sides and vertices.
         let (mm, bbox) = mb.measure();
@@ -63,7 +63,7 @@ const MEASURE_THREADS: usize = 16;
 /// record so repeated measurements (such as `assembly.bom` followed by `component.properties`)
 /// reuse it without re-integrating.
 pub fn measure_mass(b: &Body) -> Result<MassMeasure> {
-    let _span = solidcraft_profile::span("kernel", "measure_mass");
+    let _span = tanit_profile::span("kernel", "measure_mass");
     if let Some(mb) = &b.mesh {
         let (mm, bbox) = mb.measure();
         return Ok(MassMeasure { volume: mm.volume, area: mm.area, centroid: mm.centroid, bbox, measured_by: "mesh", notes: Vec::new() });
@@ -129,7 +129,7 @@ fn integrate(b: &Body) -> Result<crate::body::MassKept> {
 /// body, a body another kernel holds) there is no exact inertia here. A body SMLib integrates
 /// that has no material (a sheet), or whose tensor is not finite, is an error.
 pub fn measure_inertia(b: &Body) -> Result<Option<[[f64; 3]; 3]>> {
-    let _span = solidcraft_profile::span("kernel", "measure_inertia");
+    let _span = tanit_profile::span("kernel", "measure_inertia");
     if !b.caches_smlib_mass() {
         return Ok(None);
     }
@@ -151,7 +151,7 @@ pub fn measure_inertia(b: &Body) -> Result<Option<[[f64; 3]; 3]>> {
 /// Respects cooperative cancellation via [`crate::watch`]: if cancelled before starting a body,
 /// that body returns a cancelled error without starting new kernel work.
 pub fn measure_many(bodies: &[&Body]) -> Vec<Result<BodyMeasure>> {
-    let _span = solidcraft_profile::span("kernel", "measure_many");
+    let _span = tanit_profile::span("kernel", "measure_many");
     if bodies.is_empty() {
         return Vec::new();
     }
@@ -179,7 +179,7 @@ pub fn measure_many(bodies: &[&Body]) -> Vec<Result<BodyMeasure>> {
 ///
 /// Respects cooperative cancellation via [`crate::watch`].
 pub fn measure_mass_many(bodies: &[&Body]) -> Vec<Result<MassMeasure>> {
-    let _span = solidcraft_profile::span("kernel", "measure_mass_many");
+    let _span = tanit_profile::span("kernel", "measure_mass_many");
     if bodies.is_empty() {
         return Vec::new();
     }
@@ -206,7 +206,7 @@ pub fn measure_mass_many(bodies: &[&Body]) -> Vec<Result<MassMeasure>> {
 /// its exact box read there), so the span is the body's own, not the shadow of its world box.
 /// A mesh body has no solidcore form and is refused.
 pub fn levels_along(b: &Body, plane: &solidcore_record::Plane) -> Result<[f64; 2]> {
-    let _span = solidcraft_profile::span("kernel", "levels_along");
+    let _span = tanit_profile::span("kernel", "levels_along");
     // Along an axis the body's own exact box gives the span: no copy turned into the plane's frame.
     let n = plane.normal();
     let len = n.len();
@@ -239,7 +239,7 @@ pub fn levels_along(b: &Body, plane: &solidcore_record::Plane) -> Result<[f64; 2
 /// [`levels_along`] the plane through `at` square to `dir`: how far `b` reaches along `dir`, measured
 /// from `at`. Refused when `dir` is not a direction.
 pub fn levels_along_direction(b: &Body, at: Vec3, dir: Vec3) -> Result<[f64; 2]> {
-    use solidcraft_geom::PlaneGeom;
+    use tanit_geom::PlaneGeom;
     let plane = solidcore_record::Plane::from_normal(at, dir)
         .ok_or_else(|| crate::KernelError::Invalid("the reach along a direction needs a direction that is not zero".into()))?;
     levels_along(b, &plane)
@@ -279,7 +279,7 @@ pub fn past_plane_by_box_or_vertex(b: &Body, plane: &solidcore_record::Plane, to
 /// Whether some of `b` lies more than `tol` past `plane` (along its normal): its box or its vertices tell
 /// ([`past_plane_by_box_or_vertex`]), and only else is its reach measured ([`levels_along`], which turns a copy).
 pub fn reaches_past_plane(b: &Body, plane: &solidcore_record::Plane, tol: f64) -> Result<bool> {
-    let _span = solidcraft_profile::span("kernel", "reaches_past_plane");
+    let _span = tanit_profile::span("kernel", "reaches_past_plane");
     match past_plane_by_box_or_vertex(b, plane, tol)? {
         Some(past) => Ok(past),
         None => Ok(levels_along(b, plane)?[1] > tol),
@@ -300,7 +300,7 @@ pub fn line_meets_box(b: &Aabb3, o: Vec3, d: Vec3) -> bool {
 /// ([`solidcore_ops::section_corners::reach_past`]); 0 when none of it lies past. A mesh body has
 /// no solidcore form and is refused.
 pub fn reach_past(b: &Body, end: solidcore_record::Vec3, toward: solidcore_record::Vec3) -> Result<f64> {
-    let _span = solidcraft_profile::span("kernel", "reach_past");
+    let _span = tanit_profile::span("kernel", "reach_past");
     let Some(form) = b.ops_body() else {
         return Err(crate::KernelError::Failed("how far the body runs past its end: the body has no solidcore form".into()));
     };
@@ -311,17 +311,17 @@ pub fn reach_past(b: &Body, end: solidcore_record::Vec3, toward: solidcore_recor
 
 /// The turn (radians, in (-PI/2, PI/2]) about `axis` that makes a direction square to `axis`
 /// (with normal `face_normal`) parallel to `line`: solidcore's, its refusal as kernel-api's
-/// [`solidcraft_kernel_api::measure::ParallelTurnError`], case for case.
+/// [`tanit_kernel_api::measure::ParallelTurnError`], case for case.
 ///
 /// # Errors
-/// [`solidcraft_kernel_api::measure::ParallelTurnError`], see its variants.
+/// [`tanit_kernel_api::measure::ParallelTurnError`], see its variants.
 pub fn turn_to_parallel(
     axis: [f64; 3],
     face_normal: [f64; 3],
     line: [f64; 3],
-) -> std::result::Result<f64, solidcraft_kernel_api::measure::ParallelTurnError> {
+) -> std::result::Result<f64, tanit_kernel_api::measure::ParallelTurnError> {
     use solidcore_ops::measure::ParallelTurnError as Ops;
-    use solidcraft_kernel_api::measure::ParallelTurnError as Api;
+    use tanit_kernel_api::measure::ParallelTurnError as Api;
     solidcore_ops::measure::turn_to_parallel(axis, face_normal, line).map_err(|e| match e {
         Ops::NotASide => Api::NotASide,
         Ops::NotALine => Api::NotALine,
@@ -430,7 +430,7 @@ mod tests {
     /// lies in the plane. A pull with no direction is refused.
     #[test]
     fn pull_side_facts_read_each_face_against_the_pull() {
-        use solidcraft_kernel_api::pull_side::{Catch, Lie, Pull, Shape};
+        use tanit_kernel_api::pull_side::{Catch, Lie, Pull, Shape};
         let block = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let hole = cylinder(Vec3::new(5.0, -1.0, 5.0), Vec3::Y, 2.0, 12.0).unwrap();
         let holed = boolean(&block, &hole, BoolOp::Cut).unwrap().unwrap();

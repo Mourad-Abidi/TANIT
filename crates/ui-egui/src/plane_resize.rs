@@ -6,9 +6,9 @@ use std::cell::RefCell;
 use cad_values::{Plane, Vec2, Vec3};
 use egui::{CursorIcon, Painter, Pos2, Rect, Stroke, StrokeKind, vec2};
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_theme::Tokens;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
@@ -62,7 +62,7 @@ fn target(app: &SolveApp) -> Option<(u64, String, Plane)> {
         return None;
     }
     // The picked plane by its id when the pick carries one: another can share its name (#28984).
-    solidcraft_engine::view::construction_planes(&app.session).into_iter().find(|(f, n, _)| feature.map_or(n == name, |id| *f == id))
+    tanit_engine::view::construction_planes(&app.session).into_iter().find(|(f, n, _)| feature.map_or(n == name, |id| *f == id))
 }
 
 pub(crate) fn handle_at(e: [f64; 4], (sx, sy): Side) -> Vec2 {

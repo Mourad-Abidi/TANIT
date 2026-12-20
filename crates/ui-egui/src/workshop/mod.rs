@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use solidcraft_ui_text::tr;
+use tanit_ui_text::tr;
 
 use crate::{SolveApp, ui_kit};
 use index::{Refusal, Resolved, Tier};
@@ -137,13 +137,13 @@ pub(crate) fn lookup(
         && highest.is_none_or(|h| index.sequence > h)
     {
         let _ = path.parent().map(std::fs::create_dir_all);
-        let _ = solidcraft_engine::io::safe_write::write_atomic(path, index.sequence.to_string().as_bytes(), false);
+        let _ = tanit_engine::io::safe_write::write_atomic(path, index.sequence.to_string().as_bytes(), false);
     }
     index::resolve(&index, link, app_version)
 }
 
 fn sequence_file() -> Option<PathBuf> {
-    solidcraft_engine::recovery::data_dir().map(|d| d.join("workshop").join("index-sequence"))
+    tanit_engine::recovery::data_dir().map(|d| d.join("workshop").join("index-sequence"))
 }
 
 fn unix_now() -> i64 {
@@ -160,7 +160,7 @@ fn download_name(item: &Resolved) -> String {
     } else {
         "item"
     };
-    let ext = if item.kind == Kind::Model { solidcraft_engine::io::DESIGN_EXT } else { "zip" };
+    let ext = if item.kind == Kind::Model { tanit_engine::io::DESIGN_EXT } else { "zip" };
     std::format!("{id}-{}.{ext}", item.version)
 }
 
@@ -318,7 +318,7 @@ pub(crate) fn question(item: &Resolved) -> Question {
         Kind::Part => ("workshop.title_part", "workshop.install", "workshop.kind_part", "workshop.next_part"),
     };
     let mut rows = vec![
-        (tr!("workshop.kind").to_string(), solidcraft_ui_text::tr_by_id(kind).to_string()),
+        (tr!("workshop.kind").to_string(), tanit_ui_text::tr_by_id(kind).to_string()),
         (tr!("workshop.author").to_string(), item.author.clone()),
         (tr!("workshop.tier").to_string(), tier_text(item.tier).to_string()),
         (tr!("workshop.version").to_string(), item.version.to_string()),
@@ -341,15 +341,15 @@ pub(crate) fn question(item: &Resolved) -> Question {
         warnings.push(tr!("workshop.warning", reason = reason));
     }
     Question {
-        title: solidcraft_ui_text::tr_by_id(title).to_string(),
-        ok: solidcraft_ui_text::tr_by_id(ok).to_string(),
+        title: tanit_ui_text::tr_by_id(title).to_string(),
+        ok: tanit_ui_text::tr_by_id(ok).to_string(),
         heading: std::format!("{} {}", item.name, item.version),
         summary: item.summary.clone(),
         rows,
         permissions,
         tone: if warnings.is_empty() { Tone::Info } else { Tone::Warning },
         warnings,
-        next: solidcraft_ui_text::tr_by_id(next).to_string(),
+        next: tanit_ui_text::tr_by_id(next).to_string(),
     }
 }
 
@@ -376,13 +376,13 @@ pub(crate) fn refusal_text(refusal: &Refusal) -> String {
 
 /// A plugin link in a build that installs plugins from a file only: said, nothing looked up.
 fn file_only(app: &mut SolveApp) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     log::warn!("workshop plugin link refused: this build installs plugins from a file only");
     app.set_status(tr!("plugin_install.file_only").to_string(), true);
 }
 
 fn refuse(app: &mut SolveApp, refusal: &Refusal) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let text = refusal_text(refusal);
     log::warn!("workshop link refused: {text}");
     app.set_status(text, true);
@@ -482,7 +482,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let now = ctx.input(|i| i.time);
     let asked_at = *app.workshop.asked_at.get_or_insert(now);
     hold_keys(ctx, now - asked_at);
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let q = question(&item);
     let cancel = tr!("workshop.cancel").to_string();
     let tone = match q.tone {

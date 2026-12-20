@@ -5,8 +5,8 @@
 //! the sheet its area pick names.
 
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{affine, box_solid, transform_matrix};
+use tanit_geom::prelude::*;
+use tanit_kernel::{affine, box_solid, transform_matrix};
 
 use super::*;
 

@@ -308,7 +308,7 @@ impl Model {
     /// when that state is still among the model's held states the solid is proved held in O(1);
     /// only solids whose witness left the model scan held states to re-verify or release them.
     pub fn release_left(&self) {
-        let _span = solidcraft_profile::span("doc", "release");
+        let _span = tanit_profile::span("doc", "release");
         let shown = self.state();
         let shown_stale = self.results.iter().rev().find(|r| !r.skipped).is_some_and(|r| r.stale);
         let held_now = self.held_now(&shown);

@@ -7,8 +7,8 @@ use crate::dialogs_surface::Surf;
 use crate::scenario::Harness;
 use crate::viewport::Hit;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{FeatureKind, PathEntry, RailFit, SketchId, SweepRail};
+use tanit_engine::Sel;
+use tanit_engine::doc::{FeatureKind, PathEntry, RailFit, SketchId, SweepRail};
 
 /// Circles `Base` (z = 0) and `Top` (z = 40) and in `R` on XZ a rail `out` from (10, 0, 0) out to
 /// x = 15 halfway and back to (10, 0, 40); the circles' and the rail's sketch ids.
@@ -245,7 +245,7 @@ fn loft_profiles_picked_together_in_one_sketch_are_one_section() {
     let ws = h.app.session.world_state().unwrap();
     assert_eq!(ws.bodies.len(), 1, "{:?}", h.app.session.log);
     // Frustum of a 40 mm square to a 30 mm one, 30 mm tall: h/3 (A + B + sqrt(AB)) = 37000 mm³.
-    let volume = solidcraft_engine::doc::kernel::measure(&ws.bodies[0].body).unwrap().volume;
+    let volume = tanit_engine::doc::kernel::measure(&ws.bodies[0].body).unwrap().volume;
     assert!((volume - 37000.0).abs() < 1.0, "{volume}");
     let name = h.app.session.doc.features.last().unwrap().name.clone();
     h.step(&json!({"call":"ui.editFeature","params":{"feature":name}})).unwrap();
@@ -271,7 +271,7 @@ fn an_unchanged_loft_edit_keeps_a_section_of_all_profiles() {
         k => panic!("{k:?}"),
     };
     let stored = sections(&h);
-    assert_eq!(stored[0], solidcraft_engine::doc::ProfileSel::All);
+    assert_eq!(stored[0], tanit_engine::doc::ProfileSel::All);
     h.step(&json!({"call":"ui.editFeature","params":{"feature":name}})).unwrap();
     h.frames(8);
     let commands = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
@@ -393,7 +393,7 @@ fn a_loft_to_a_point_keeps_the_point_section_when_reopened_for_editing() {
 /// when the loft is edited; Pointed, the default, is left out of the design.
 #[test]
 fn the_loft_dialogs_tip_row_makes_a_tangent_tip_and_keeps_it_through_an_edit() {
-    use solidcraft_engine::doc::LoftTip;
+    use tanit_engine::doc::LoftTip;
     let mut h = Harness::new();
     h.app.run("sketch.create", json!({"plane": "XY", "name": "Base"})).unwrap();
     h.app.run("sketch.circle.center", json!({"center": [0, 0], "radius": 10})).unwrap();
@@ -546,8 +546,8 @@ fn a_loft_of_five_rails_edits_with_five_filled_rows_and_one_empty() {
 #[test]
 fn loft_rail_row_labels_are_translated() {
     crate::i18n::install();
-    let _de = solidcraft_ui_text::scope("de");
-    assert_eq!(solidcraft_ui_text::tr_label("Rail 3"), "Leitkurve 3");
+    let _de = tanit_ui_text::scope("de");
+    assert_eq!(tanit_ui_text::tr_label("Rail 3"), "Leitkurve 3");
 }
 
 /// One rail picked as two pieces from two sketches (#15267): the arc's lower half in `Lo` and its
@@ -632,7 +632,7 @@ fn flat_body_faces_picked_in_the_loft_dialog_are_its_sections() {
     let loft_volume = |h: &Harness| {
         let st = h.app.session.model.state();
         let b = st.bodies.iter().find(|b| b.name != "Low" && b.name != "High").unwrap();
-        solidcraft_kernel::measure(&b.body).unwrap().volume
+        tanit_kernel::measure(&b.body).unwrap().volume
     };
     assert!((loft_volume(&h) - frustum).abs() < 1e-6 * frustum, "{}", loft_volume(&h));
     let sections = |h: &Harness| match &h.app.session.doc.find_feature(&name).unwrap().kind {

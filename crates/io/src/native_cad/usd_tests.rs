@@ -4,8 +4,8 @@
 
 use super::*;
 use cad_values::Vec3;
-use solidcraft_doc::appearance::Look;
-use solidcraft_doc::{Document, FeatureKind, Model, ModelState, Operation, point_expr};
+use tanit_doc::appearance::Look;
+use tanit_doc::{Document, FeatureKind, Model, ModelState, Operation, point_expr};
 
 /// A 10 × 20 × 30 mm box with its corner at `at`, as a new body in component `component`.
 fn add_box(doc: &mut Document, at: Vec3, component: u64) {
@@ -42,15 +42,15 @@ fn export_model_of(
     world: &ModelState,
     bodies: &[String],
     options: &crate::CadmpegOptions,
-) -> solidcraft_cadmpeg::ExportModel {
-    let needs = solidcraft_cadmpeg::needs(solidcraft_cadmpeg::Format::Usd, &solidcraft_cadmpeg::ExportOptions::default());
+) -> tanit_cadmpeg::ExportModel {
+    let needs = tanit_cadmpeg::needs(tanit_cadmpeg::Format::Usd, &tanit_cadmpeg::ExportOptions::default());
     super::super::cadir_out::export_model(doc, st, world, bodies, options, crate::MeshQuality::Standard, needs)
 }
 
 /// The design as an OpenUSD file called `file`, as `file.export` writes it: `bodies` chosen (all
 /// when empty), at `quality`.
 fn usd_at(doc: &Document, model: &Model, bodies: &[String], file: &str, quality: crate::MeshQuality) -> (Vec<u8>, Vec<String>) {
-    let world = solidcraft_doc::world_state(doc, &model.state()).unwrap();
+    let world = tanit_doc::world_state(doc, &model.state()).unwrap();
     crate::usd_from_design(doc, &model.state(), &world, bodies, &crate::CadmpegOptions::default(), file, quality).unwrap()
 }
 
@@ -80,9 +80,9 @@ fn galvanometer() -> (Document, Model) {
     let needle = doc.add_component(Some("Needle"), frame).unwrap();
     add_box(&mut doc, Vec3::ZERO, frame);
     add_box(&mut doc, Vec3::new(5.0, 0.0, 0.0), needle);
-    let turned = solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2);
+    let turned = tanit_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, std::f64::consts::FRAC_PI_2);
     doc.occurrences.iter_mut().find(|o| o.component == needle).unwrap().transform = turned;
-    doc.add_occurrence(needle, frame, solidcraft_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
+    doc.add_occurrence(needle, frame, tanit_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0)).unwrap();
     let mut model = Model::new();
     model.evaluate(&doc);
     (doc, model)
@@ -358,7 +358,7 @@ fn other_contents_and_empty_layers_are_refused() {
 /// never a panic, within the time budget (#469).
 #[test]
 fn hostile_usd_never_panics() {
-    use solidcraft_testkit::{mutations, survives};
+    use tanit_testkit::{mutations, survives};
     let read = |file: &'static str| move |b: &[u8]| crate::read_usd(b, file).ok().map(|(g, _)| g.feature.body_names.len());
     survives("OpenUSD (.usda)", &mutations(HAND_WRITTEN.as_bytes(), true, 0x05da), usize::MAX, read("fuzz.usda"));
     let (doc, model) = galvanometer();
@@ -375,7 +375,7 @@ fn one_cylinder() -> (Document, Model) {
     doc.add_feature(
         FeatureKind::Cylinder {
             base: point_expr(Vec3::ZERO),
-            axis: solidcraft_doc::dir_expr(Vec3::Z),
+            axis: tanit_doc::dir_expr(Vec3::Z),
             radius: "5".into(),
             height: "20".into(),
             operation: Operation::NewBody,
@@ -402,7 +402,7 @@ fn exact_bodies(sf: &crate::StepFeature) -> Vec<(bool, f64, [[f64; 3]; 2])> {
         .bodies
         .iter()
         .map(|b| {
-            let m = solidcraft_kernel::measure(&b.body).unwrap();
+            let m = tanit_kernel::measure(&b.body).unwrap();
             (b.body.is_mesh(), m.volume, [[m.bbox.min.x, m.bbox.min.y, m.bbox.min.z], [m.bbox.max.x, m.bbox.max.y, m.bbox.max.z]])
         })
         .collect();
@@ -484,7 +484,7 @@ fn exact_reads_an_assembly_with_its_placements() {
         assert!(!mesh && (volume - 6000.0).abs() < 1e-6, "{got:?}");
         assert_close(bbox, w, 1e-6);
     }
-    fn walk(nodes: &[solidcraft_kernel::StepNode], out: &mut Vec<String>) {
+    fn walk(nodes: &[tanit_kernel::StepNode], out: &mut Vec<String>) {
         for n in nodes {
             out.push(n.name.clone());
             walk(&n.children, out);
@@ -564,7 +564,7 @@ fn exact_reads_colours_as_srgb() {
 /// error through the exact route, never a panic; what cannot be read is refused naming the file.
 #[test]
 fn hostile_usd_through_exact_never_panics() {
-    use solidcraft_testkit::{mutations, survives};
+    use tanit_testkit::{mutations, survives};
     let read =
         |file: &'static str| move |b: &[u8]| crate::usd_import_feature(b, file, crate::StepNames::default()).ok().map(|(f, _)| f.body_names.len());
     let (doc, model) = galvanometer();
@@ -639,7 +639,7 @@ fn pbr_and_transparent_looks_write_their_values() {
     let names: Vec<String> = model.state().bodies.iter().map(|b| b.name.clone()).collect();
     let mut steel = Look::custom([128, 128, 128], 1.0);
     steel.name = "Steel".into();
-    steel.pbr = Some(solidcraft_doc::pbr_appearance::PbrParameters::new(0.75, 0.25, 1.5).unwrap());
+    steel.pbr = Some(tanit_doc::pbr_appearance::PbrParameters::new(0.75, 0.25, 1.5).unwrap());
     let mut glass = Look::custom([0, 128, 255], 0.375);
     glass.name = "Glass".into();
     doc.appearances.bodies.insert(names[0].clone(), steel);
@@ -667,7 +667,7 @@ fn a_face_with_its_own_look_gets_its_own_material() {
     doc.appearances.bodies.insert(body.clone(), Look::custom([200, 200, 200], 1.0));
     let mut red = Look::custom([255, 0, 0], 1.0);
     red.name = "Red".into();
-    doc.appearances.faces.push(solidcraft_doc::appearance::FaceLook {
+    doc.appearances.faces.push(tanit_doc::appearance::FaceLook {
         body,
         point: Vec3::new(5.0, 10.0, 30.0),
         look: red.clone(),
@@ -675,11 +675,11 @@ fn a_face_with_its_own_look_gets_its_own_material() {
         strict_name: false,
         certificate: None,
     });
-    let (st, world) = (model.state(), solidcraft_doc::world_state(&doc, &model.state()).unwrap());
+    let (st, world) = (model.state(), tanit_doc::world_state(&doc, &model.state()).unwrap());
     let exported = export_model_of(&doc, &st, &world, &[], &crate::CadmpegOptions::default());
     let [shown] = exported.shown.as_ref().unwrap().as_slice() else { panic!("one body") };
     assert_eq!(shown.body.look, Some(Look::custom([200, 200, 200], 1.0)));
-    let mesh = st.bodies[0].body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let mesh = st.bodies[0].body.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
     let top = mesh
         .triangles
         .iter()
@@ -694,24 +694,24 @@ fn a_face_with_its_own_look_gets_its_own_material() {
 }
 
 /// The model holds the placements the design's own walk reaches, however deep: a chain nested two
-/// levels past [`solidcraft_doc::MAX_PLACEMENT_DEPTH`] is walked to one level past it, and the
+/// levels past [`tanit_doc::MAX_PLACEMENT_DEPTH`] is walked to one level past it, and the
 /// walk says it did not reach every placement.
 #[test]
 fn the_model_holds_the_placements_the_design_walks() {
     let mut doc = Document::new("Chain");
     add_box(&mut doc, Vec3::ZERO, 0);
     let mut parent = 0;
-    for k in 0..solidcraft_doc::MAX_PLACEMENT_DEPTH + 2 {
+    for k in 0..tanit_doc::MAX_PLACEMENT_DEPTH + 2 {
         parent = doc.add_component(Some(&format!("Level {k}")), parent).unwrap();
     }
     let mut model = Model::new();
     model.evaluate(&doc);
-    let (st, world) = (model.state(), solidcraft_doc::world_state(&doc, &model.state()).unwrap());
+    let (st, world) = (model.state(), tanit_doc::world_state(&doc, &model.state()).unwrap());
     let exported = export_model_of(&doc, &st, &world, &[], &crate::CadmpegOptions::default());
     let structure = exported.structure.as_ref().unwrap();
     let walked: std::collections::HashSet<Vec<u64>> = doc.placements().into_iter().map(|(_, path, _)| path).collect();
     assert_eq!(structure.walked, walked);
-    assert_eq!(structure.walked.iter().map(Vec::len).max(), Some(solidcraft_doc::MAX_PLACEMENT_DEPTH + 1));
+    assert_eq!(structure.walked.iter().map(Vec::len).max(), Some(tanit_doc::MAX_PLACEMENT_DEPTH + 1));
     assert!(!structure.complete);
     assert_eq!(structure.placements.len(), doc.occurrences.len());
     assert_eq!(structure.components.len(), doc.components.len());
@@ -725,7 +725,7 @@ fn the_model_holds_what_the_view_hides() {
     let (paths, body) = needles(&doc, &model);
     let needle = doc.components.iter().find(|c| c.name == "Needle").unwrap().id;
     let st = model.state();
-    let world = solidcraft_doc::world_state(&doc, &st).unwrap();
+    let world = tanit_doc::world_state(&doc, &st).unwrap();
     let of = |hidden: crate::Hidden| {
         let options = crate::CadmpegOptions { hidden, ..Default::default() };
         let exported = export_model_of(&doc, &st, &world, &[], &options);
@@ -737,7 +737,7 @@ fn the_model_holds_what_the_view_hides() {
     let (shown, hidden, _) = of(crate::Hidden { bodies: Default::default(), placements: vec![paths[0].clone()] });
     assert_eq!((shown, hidden), (vec![paths[1].clone()], [paths[0].clone()].into_iter().collect()));
     // The body is hidden in one placement, or in both.
-    let names = solidcraft_doc::WorldNames::new(&doc, &st);
+    let names = tanit_doc::WorldNames::new(&doc, &st);
     let placed: Vec<String> = paths.iter().map(|p| names.name(&body, needle, p)).collect();
     let (shown, _, hidden_in) = of(crate::Hidden { bodies: [placed[0].clone()].into(), placements: Vec::new() });
     assert_eq!((shown.len(), hidden_in), (2, 1));
@@ -760,7 +760,7 @@ fn the_model_holds_what_the_view_hides() {
 fn the_model_holds_the_physics_only_where_it_fits() {
     let (doc, model) = galvanometer();
     let st = model.state();
-    let world = solidcraft_doc::world_state(&doc, &st).unwrap();
+    let world = tanit_doc::world_state(&doc, &st).unwrap();
     let asked = crate::CadmpegOptions { physics: true, ..Default::default() };
     let exported = export_model_of(&doc, &st, &world, &[], &asked);
     assert!(exported.physics.is_some());
@@ -791,7 +791,7 @@ fn a_placement_that_is_not_rigid_is_written_where_the_world_has_it() {
     let o = doc.occurrences.iter_mut().find(|o| o.name.starts_with("Needle")).unwrap();
     o.transform[0][0] = -1.0;
     let name = o.name.clone();
-    let world = solidcraft_doc::world_state(&doc, &st).unwrap();
+    let world = tanit_doc::world_state(&doc, &st).unwrap();
     let (bytes, warnings) =
         crate::usd_from_design(&doc, &st, &world, &[], &crate::CadmpegOptions::default(), "mirror.usda", crate::MeshQuality::Standard).unwrap();
     assert!(warnings.iter().any(|w| w.contains(&name)), "{warnings:?}");
@@ -799,7 +799,7 @@ fn a_placement_that_is_not_rigid_is_written_where_the_world_has_it() {
         .bodies
         .iter()
         .map(|b| {
-            let bb = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+            let bb = tanit_kernel::measure(&b.body).unwrap().bbox;
             [[bb.min.x, bb.min.y, bb.min.z], [bb.max.x, bb.max.y, bb.max.z]]
         })
         .collect();
@@ -836,7 +836,7 @@ fn nonfinite_placements_never_panic() {
 /// The design as an OpenUSD text file, `bodies` chosen (all when empty), with what `hidden`
 /// hides written hidden.
 fn usda_hidden(doc: &Document, model: &Model, bodies: &[String], hidden: &crate::Hidden) -> (String, Vec<String>) {
-    let world = solidcraft_doc::world_state(doc, &model.state()).unwrap();
+    let world = tanit_doc::world_state(doc, &model.state()).unwrap();
     let options = crate::CadmpegOptions { hidden: hidden.clone(), ..Default::default() };
     let (bytes, warnings) =
         crate::usd_from_design(doc, &model.state(), &world, bodies, &options, "design.usda", crate::MeshQuality::Standard).unwrap();
@@ -893,7 +893,7 @@ fn a_body_hidden_in_its_placements_is_written_hidden_and_in_some_warns() {
     let (paths, body) = needles(&doc, &model);
     let needle = doc.components.iter().find(|c| c.name == "Needle").unwrap().id;
     let state = model.state();
-    let names = solidcraft_doc::WorldNames::new(&doc, &state);
+    let names = tanit_doc::WorldNames::new(&doc, &state);
     let placed: Vec<String> = paths.iter().map(|p| names.name(&body, needle, p)).collect();
     let all = crate::Hidden { bodies: placed.iter().cloned().collect(), placements: Vec::new() };
     let (text, warnings) = usda_hidden(&doc, &model, &[], &all);
@@ -994,7 +994,7 @@ fn array(text: &str, head: &str) -> Vec<f64> {
 fn a_render_setup_image_is_packaged_with_the_projections_coordinates() {
     let (doc, model) = one_box();
     let body = model.state().bodies[0].name.clone();
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = tanit_doc::world_state(&doc, &model.state()).unwrap();
     let options = crate::CadmpegOptions { surfaces: vec![box_surface(&body)], ..Default::default() };
     let (bytes, warnings) = crate::usd_from_design(&doc, &model.state(), &world, &[], &options, "box.usdz", crate::MeshQuality::Standard).unwrap();
     assert!(warnings.is_empty(), "{warnings:?}");
@@ -1017,7 +1017,7 @@ fn a_render_setup_image_is_packaged_with_the_projections_coordinates() {
 fn a_render_setup_image_outside_a_package_warns() {
     let (doc, model) = one_box();
     let body = model.state().bodies[0].name.clone();
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = tanit_doc::world_state(&doc, &model.state()).unwrap();
     let options = crate::CadmpegOptions { surfaces: vec![box_surface(&body)], ..Default::default() };
     let (bytes, warnings) = crate::usd_from_design(&doc, &model.state(), &world, &[], &options, "box.usda", crate::MeshQuality::Standard).unwrap();
     assert!(warnings.iter().any(|w| w.contains("written only in a .usdz package")), "{warnings:?}");
@@ -1034,7 +1034,7 @@ fn an_image_on_one_placement_of_two_warns() {
     let mut plan = box_surface(&body);
     plan.component = needle;
     plan.path = paths[0].clone();
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = tanit_doc::world_state(&doc, &model.state()).unwrap();
     let options = crate::CadmpegOptions { surfaces: vec![plan], ..Default::default() };
     let (bytes, warnings) = crate::usd_from_design(&doc, &model.state(), &world, &[], &options, "g.usdz", crate::MeshQuality::Standard).unwrap();
     assert!(warnings.iter().any(|w| w.contains(&body) && w.contains("different images")), "{warnings:?}");
@@ -1064,9 +1064,9 @@ fn a_metallic_look_on_glass_is_written_transmitting() {
     let body = model.state().bodies[0].name.clone();
     let mut steel = Look::custom([128, 128, 128], 1.0);
     steel.name = "Steel".into();
-    steel.pbr = Some(solidcraft_doc::pbr_appearance::PbrParameters::new(1.0, 0.25, 1.5).unwrap());
+    steel.pbr = Some(tanit_doc::pbr_appearance::PbrParameters::new(1.0, 0.25, 1.5).unwrap());
     doc.appearances.bodies.insert(body.clone(), steel);
-    let world = solidcraft_doc::world_state(&doc, &model.state()).unwrap();
+    let world = tanit_doc::world_state(&doc, &model.state()).unwrap();
     let options = crate::CadmpegOptions { optics: vec![glass(&body, 1.52)], ..Default::default() };
     let (bytes, _) = crate::usd_from_design(&doc, &model.state(), &world, &[], &options, "glass.usda", crate::MeshQuality::Standard).unwrap();
     let text = String::from_utf8(bytes).unwrap();

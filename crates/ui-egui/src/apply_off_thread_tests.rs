@@ -46,7 +46,7 @@ fn until_applied(h: &mut Harness) {
 }
 
 /// An evaluated result held behind a channel, so widget assertions do not race the worker.
-fn hold_result(h: &mut Harness, different_commands: bool) -> std::sync::mpsc::Sender<Result<solidcraft_engine::ComputedCommands, String>> {
+fn hold_result(h: &mut Harness, different_commands: bool) -> std::sync::mpsc::Sender<Result<tanit_engine::ComputedCommands, String>> {
     let cmds = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
     let (finish, done) = std::sync::mpsc::channel();
     h.app.applying = Some(crate::dialogs::Applying {
@@ -61,7 +61,7 @@ fn hold_result(h: &mut Harness, different_commands: bool) -> std::sync::mpsc::Se
     finish
 }
 
-fn result(h: &Harness) -> Result<solidcraft_engine::ComputedCommands, String> {
+fn result(h: &Harness) -> Result<tanit_engine::ComputedCommands, String> {
     let dialog = h.app.dialog.as_ref().unwrap();
     let commands = crate::dialogs::apply_commands(&h.app, dialog).unwrap();
     match &h.app.editing_state {
@@ -80,8 +80,8 @@ fn ok_computes_off_the_window_thread_saying_so_then_applies() {
     assert!(h.widget("Computing\u{2026} 0 s").is_some(), "the dialog says it computes");
     h.step(&json!({"key": "Enter"})).unwrap();
     finish.send(prepared).ok().unwrap();
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || until_applied(&mut h));
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || until_applied(&mut h));
     assert_eq!(window.features(), (0, 0), "adoption does not evaluate the model");
     assert!(h.app.dialog.is_none());
     h.step(&json!({"expect": {"bodies": 1, "volume": 13000}})).unwrap();
@@ -218,7 +218,7 @@ fn switching_tabs_cancels_the_transaction_without_changing_either_document() {
     let prepared = result(&h);
     let finish = hold_result(&mut h, false);
     let progress = h.app.applying.as_ref().unwrap().progress.clone();
-    let other = solidcraft_engine::Session::default();
+    let other = tanit_engine::Session::default();
     let other_doc = other.doc.clone();
     crate::documents::open_tab(&mut h.app, other).unwrap();
     assert!(progress.is_cancelled());
@@ -244,7 +244,7 @@ fn switching_tabs_while_ok_computes_keeps_parameters_and_design_properties_with_
     h.app.params.as_mut().unwrap().editing.insert("width".into(), "90 mm".into());
     crate::design_properties::open(&mut h.app);
     *h.app.design_properties.as_mut().unwrap().fields.first_mut().unwrap() = "Typed, not saved".into();
-    crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine::Session::default()).unwrap();
     assert!(progress.is_cancelled(), "the feature still computing is cancelled");
     assert!(finish.send(prepared).is_err());
     assert!(h.app.applying.is_none() && h.app.dialog.is_none());
@@ -303,8 +303,8 @@ fn inputs_changed_while_ok_computes_are_computed_off_the_thread_too() {
     let prepared = result(&h);
     let finish = hold_result(&mut h, true);
     finish.send(prepared).ok().unwrap();
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || until_applied(&mut h));
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || until_applied(&mut h));
     assert_eq!(window.features(), (0, 0));
     assert!(h.app.dialog.is_none());
     assert_eq!(h.app.session.doc.features.len(), features + 1);
@@ -340,8 +340,8 @@ fn hole_ok_adopts_real_cut_without_window_evaluation() {
     h.step(&json!({"click":{"handle":"dialog:Diameter"}})).unwrap();
     h.step(&json!({"key":"A","cmd":true})).unwrap();
     h.step(&json!({"text":"4 mm"})).unwrap();
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || {
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || {
         h.step(&json!({"click":{"handle":"dialog:OK"}})).unwrap();
         until_applied(&mut h);
     });
@@ -390,8 +390,8 @@ fn changed_first_cut_adopts_its_entire_suffix_without_window_evaluation() {
     h.step(&json!({"click":{"handle":"dialog:Distance"}})).unwrap();
     h.step(&json!({"key":"A","cmd":true})).unwrap();
     h.step(&json!({"text":"9 mm"})).unwrap();
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || {
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || {
         h.step(&json!({"click":{"handle":"dialog:OK"}})).unwrap();
         for _ in 0..5000 {
             h.frames(1);
@@ -440,8 +440,8 @@ fn an_edit_without_a_preview_adopts_its_suffix_without_window_evaluation() {
     // frames, and a window thread held up under load would find it in and apply it at once.
     let (finish, gate) = std::sync::mpsc::channel();
     h.app.apply_gate = Some(std::sync::Arc::new(std::sync::Mutex::new(gate)));
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || {
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || {
         h.step(&json!({"click":{"handle":"dialog:OK"}})).unwrap();
         assert!(h.app.applying.is_some(), "computing beside the window");
         finish.send(()).unwrap();
@@ -453,7 +453,7 @@ fn an_edit_without_a_preview_adopts_its_suffix_without_window_evaluation() {
     assert_eq!(h.app.session.undo.len(), undo + 1);
     let shelf = &h.app.session.doc.feature(plane).unwrap().kind;
     assert!(
-        matches!(shelf, solidcraft_engine::doc::FeatureKind::ConstructionPlane { plane: solidcraft_engine::doc::PlaneRef::Offset { distance, .. } } if *distance == "15"),
+        matches!(shelf, tanit_engine::doc::FeatureKind::ConstructionPlane { plane: tanit_engine::doc::PlaneRef::Offset { distance, .. } } if *distance == "15"),
         "{shelf:?}"
     );
     h.step(&json!({"expect":{"bodies":1,"volume":24500}})).unwrap();
@@ -470,14 +470,14 @@ fn cancelling_an_edit_restores_pinned_geometry_without_evaluating_an_evicted_suf
     h.call("ui.editFeature", json!({"feature":target}));
     crate::dialogs::sync_feature_edit(&mut h.app);
     let sketch = h.app.session.feature_edit_sketch.expect("edited Extrude exposes its sketch");
-    assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketch));
+    assert!(tanit_engine::view::sketch_shown(&h.app.session, sketch));
     let prepared = result(&h);
     let finish = hold_result(&mut h, false);
     *h.app.session.model.cache.lock().unwrap() = Default::default();
     // Picks are view state: cancellation keeps a newer selection.
-    h.app.session.selection = vec![solidcraft_engine::Sel::Axis { name: "X".into(), feature: None }];
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || {
+    h.app.session.selection = vec![tanit_engine::Sel::Axis { name: "X".into(), feature: None }];
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || {
         h.step(&json!({"key":"Escape"})).unwrap();
     });
     assert_eq!(window.features(), (0, 0), "Cancel never rebuilds the old suffix on the window thread");
@@ -488,7 +488,7 @@ fn cancelling_an_edit_restores_pinned_geometry_without_evaluating_an_evicted_suf
     assert_eq!(h.app.session.doc.marker, None);
     assert_eq!((h.app.session.undo.len(), h.app.session.redo.len()), history);
     assert!(std::sync::Arc::ptr_eq(&before, &h.app.session.world_state().unwrap()));
-    assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Axis { name: "X".into(), feature: None }]);
+    assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Axis { name: "X".into(), feature: None }]);
 }
 
 #[test]
@@ -568,7 +568,7 @@ fn a_worker_error_then_cancel_preserves_original_world_history_redo_and_selectio
     let world = h.app.session.world_state().unwrap();
     let document = h.app.session.doc.clone();
     let history = (h.app.session.undo.len(), h.app.session.redo.len());
-    h.app.session.selection = vec![solidcraft_engine::Sel::Feature { id: target }];
+    h.app.session.selection = vec![tanit_engine::Sel::Feature { id: target }];
     let selection = h.app.session.selection.clone();
     h.call("ui.editFeature", json!({"feature":target}));
     let prefix = h.app.session.doc.clone();
@@ -577,8 +577,8 @@ fn a_worker_error_then_cancel_preserves_original_world_history_redo_and_selectio
         *distance = "missing_extent".into();
     }
     let dialog = dialog.clone();
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || {
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || {
         // Exercise the production worker directly: a preview may disable the OK widget
         // for this deliberately invalid expression before a synthetic click reaches it.
         h.app.applying = crate::dialogs::begin_applying(&h.app, &dialog);
@@ -600,8 +600,8 @@ fn another_interactive_command_closes_the_editor_without_rebuilding_its_old_suff
     let (mut h, target) = cut_chain();
     let document = h.app.session.doc.clone();
     h.call("ui.editFeature", json!({"feature":target}));
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || h.app.start("solid.hole"));
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || h.app.start("solid.hole"));
     assert_eq!(window.features(), (0, 0));
     assert!(std::sync::Arc::ptr_eq(&document, &h.app.session.doc));
     assert!(h.app.editing_state.is_none());
@@ -629,7 +629,7 @@ fn a_changed_display_quality_warms_the_result_without_replaying_commands() {
 /// level each frame kept the result waiting until `until_applied` gave up.
 #[test]
 fn a_result_warmed_for_a_new_display_quality_is_adopted_while_another_window_draws_at_its_own() {
-    use solidcraft_engine::doc::display_quality::DisplayQuality;
+    use tanit_engine::doc::display_quality::DisplayQuality;
     let mut h = square_on_a_block();
     h.app.apply_off_thread = Some(Duration::ZERO);
     let prepared = result(&h);
@@ -651,9 +651,9 @@ fn a_result_warmed_for_a_new_display_quality_is_adopted_while_another_window_dra
 /// undo step.
 #[test]
 fn a_section_stack_is_computed_beside_the_window() {
-    use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
-    let body = solidcraft_engine::kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.)).unwrap();
-    let mesh = body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
+    use tanit_engine::doc::{Document, FeatureKind, MeshData};
+    let body = tanit_engine::kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.)).unwrap();
+    let mesh = body.mesh(&tanit_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -672,13 +672,13 @@ fn a_section_stack_is_computed_beside_the_window() {
     .unwrap();
     let mut h = Harness::new();
     h.app.home.open = false;
-    h.app.session = solidcraft_engine::Session::new(doc);
+    h.app.session = tanit_engine::Session::new(doc);
     h.app.apply_off_thread = Some(Duration::ZERO);
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: "Mesh".into() }];
+    h.app.session.selection = vec![tanit_engine::Sel::Body { name: "Mesh".into() }];
     h.app.start("mesh.section_stack");
     h.frames(2);
     let d = h.app.dialog.as_mut().expect("the Section Stack dialog");
-    d.inputs[1].items = vec![solidcraft_engine::Sel::Plane { name: "XY".into(), feature: None }];
+    d.inputs[1].items = vec![tanit_engine::Sel::Plane { name: "XY".into(), feature: None }];
     if let crate::dialogs::Kind::MeshSectionStack { spacing, .. } = &mut d.kind {
         *spacing = "10 mm".into();
     }
@@ -697,9 +697,9 @@ fn a_section_stack_is_computed_beside_the_window() {
 
 /// An imported 10 × 20 × 30 box mesh, selected, with the Convert Mesh dialog open on it.
 fn imported_mesh_for_conversion() -> Harness {
-    use solidcraft_engine::doc::{Document, FeatureKind, MeshData};
-    let body = solidcraft_engine::kernel::box_solid(solidcraft_kernel::api::Vec3::ZERO, solidcraft_kernel::api::Vec3::new(10., 20., 30.)).unwrap();
-    let mesh = body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
+    use tanit_engine::doc::{Document, FeatureKind, MeshData};
+    let body = tanit_engine::kernel::box_solid(tanit_kernel::api::Vec3::ZERO, tanit_kernel::api::Vec3::new(10., 20., 30.)).unwrap();
+    let mesh = body.mesh(&tanit_engine::kernel::MeshTolerance::chord(0.01)).unwrap();
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -718,9 +718,9 @@ fn imported_mesh_for_conversion() -> Harness {
     .unwrap();
     let mut h = Harness::new();
     h.app.home.open = false;
-    h.app.session = solidcraft_engine::Session::new(doc);
+    h.app.session = tanit_engine::Session::new(doc);
     h.app.apply_off_thread = Some(Duration::ZERO);
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: "Mesh".into() }];
+    h.app.session.selection = vec![tanit_engine::Sel::Body { name: "Mesh".into() }];
     h.app.start("mesh.convert");
     h.frames(1);
     assert!(!h.app.dialog.as_ref().unwrap().previews(), "Convert Mesh has no live preview");
@@ -739,8 +739,8 @@ fn convert_mesh_is_computed_beside_the_window() {
     assert!(h.app.applying.is_some(), "OK computes beside the window");
     assert_eq!(h.app.session.doc.to_json(), before, "nothing applied in the frame OK starts");
     finish.send(()).unwrap();
-    let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-    solidcraft_engine::doc::progress::watch(window.clone(), || until_applied(&mut h));
+    let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+    tanit_engine::doc::progress::watch(window.clone(), || until_applied(&mut h));
     assert_eq!(window.features(), (0, 0), "adoption does not evaluate on the window thread");
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     assert!(!h.app.session.model.state().body("Mesh").unwrap().body.is_mesh(), "rebuilt as faces");
@@ -793,7 +793,7 @@ fn edit_round(h: &mut Harness, radius: &str) {
 }
 
 /// Features built so far by this design's models: the window's, its previews', OK's (they
-/// share one evaluation cache, [`solidcraft_engine::doc::EvalCache::built`]).
+/// share one evaluation cache, [`tanit_engine::doc::EvalCache::built`]).
 fn built(h: &Harness) -> usize {
     h.app.session.model.cache.lock().unwrap().built
 }
@@ -852,19 +852,19 @@ fn ok_refuses_the_previews_round_with_the_words_building_it_gives() {
     let dir = std::env::temp_dir().join(format!("solidcraft-27101-ui-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("block.step");
-    std::fs::write(&path, solidcraft_kernel::STEP_BLOCK_EDGE_OFF_ITS_FACE).unwrap();
+    std::fs::write(&path, tanit_kernel::STEP_BLOCK_EDGE_OFF_ITS_FACE).unwrap();
     let mut h = Harness::new();
     h.app.home.open = false;
     h.app.apply_off_thread = Some(Duration::ZERO);
     h.app.insert_path_with(&path.to_string_lossy(), &Default::default(), false).unwrap();
-    let import = h.app.session.doc.features.iter().find(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Import { .. })).unwrap().id;
+    let import = h.app.session.doc.features.iter().find(|f| matches!(f.kind, tanit_engine::doc::FeatureKind::Import { .. })).unwrap().id;
     h.app.session.model.result(import).and_then(|r| r.import_report.clone()).expect("the import's check").settled().expect("the check ends");
     h.frames(2);
     // Made with the check off: on this part the check refuses a round (its input already fails it).
-    h.app.preferences.validation = solidcraft_engine::kernel::Validation::Off;
+    h.app.preferences.validation = tanit_engine::kernel::Validation::Off;
     h.frames(1);
     h.app.run("solid.fillet", json!({"edges": [[10, 30, 10]], "radius": 1, "body": "Bloco", "name": "Round"})).unwrap();
-    h.app.preferences.validation = solidcraft_engine::kernel::Validation::EachFeature;
+    h.app.preferences.validation = tanit_engine::kernel::Validation::EachFeature;
     h.frames(1);
     edit_round(&mut h, "1.5");
     let ok = built(&h);

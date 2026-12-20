@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{
     BodyRenameParams, BodyRenamed, BrowserFoldParams, BrowserFoldResult, BrowserGroupMade, BrowserGroupParams, BrowserGroupRenamed,
@@ -334,7 +334,7 @@ fn the_browser_schemas_take_what_the_handlers_read() {
 /// The typed visibility has the keys the saved one has, with every field set.
 #[test]
 fn the_visibility_reply_type_matches_the_design_s() {
-    let v = solidcraft_doc::Visibility {
+    let v = tanit_doc::Visibility {
         hidden_bodies: vec!["A".into()],
         hidden_occurrences: vec![vec![1, 2]],
         hidden_origin: vec!["X".into()],
@@ -348,17 +348,17 @@ fn the_visibility_reply_type_matches_the_design_s() {
         locked_bodies: vec!["B".into()],
         hidden_folders: vec!["c0/bodies".into()],
         opacity: {
-            let mut opacity = solidcraft_doc::display_opacity::DisplayOpacity::default();
+            let mut opacity = tanit_doc::display_opacity::DisplayOpacity::default();
             opacity.set_body("A", 40);
             opacity.set_placement(&[1, 2], 0);
             opacity.into()
         },
         disabled_occurrences: vec![vec![1, 9]],
         // Never saved, so the reply leaves it out too.
-        before_isolate: Some(solidcraft_doc::BeforeIsolate::default()),
+        before_isolate: Some(tanit_doc::BeforeIsolate::default()),
     };
     assert_eq!(serde_json::to_value(VisibilityState::from(&v)).unwrap(), serde_json::to_value(&v).unwrap());
-    let empty = solidcraft_doc::Visibility::default();
+    let empty = tanit_doc::Visibility::default();
     assert_eq!(serde_json::to_value(VisibilityState::from(&empty)).unwrap(), serde_json::to_value(&empty).unwrap());
 }
 

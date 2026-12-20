@@ -190,7 +190,7 @@ fn hovering_a_glyph_lights_the_joint_not_the_geometry_under_it() {
     h.frames(2);
     assert_eq!(h.app.viewport.hover_glyph, Some(hinge));
     assert!(h.app.viewport.hover.is_none(), "the glyph takes the hover, not the corner under it");
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let (core, rim) = crate::dialogs_assembly::glyph_strokes(&h.app, hinge, false, false);
     assert_eq!((core.color, rim.map(|r| r.color)), (t.hover_edge, Some(t.hover_edge_halo)));
     h.step(&json!({"move": [5.0, 5.0]})).unwrap();

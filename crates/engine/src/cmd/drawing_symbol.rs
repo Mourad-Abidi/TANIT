@@ -2,18 +2,18 @@
 //! shape of strokes, fills and text made once to be placed many times; `.place`, `.placed.edit` and
 //! `.placed.delete`: where each sits, anchored as a note is; `.placed.inspect`: where its anchor
 //! stands with the model now and what its texts say, as `drawing.note.inspect` gives a note. The
-//! drawing's rules check each definition and placement ([`solidcraft_doc::drawing::symbol`]). Each
+//! drawing's rules check each definition and placement ([`tanit_doc::drawing::symbol`]). Each
 //! change is one undo step of the drawing, none when nothing changes, and none evaluates the model.
 //! A placement is also deleted as a drawing's other objects are (`selection.delete`).
 
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::bom::Tree;
-use solidcraft_doc::drawing::OnSheet;
-use solidcraft_doc::drawing::fields::Values;
-use solidcraft_doc::drawing::symbol::{PlacedSymbol, Symbol};
-use solidcraft_doc::ids;
+use tanit_doc::bom::Tree;
+use tanit_doc::drawing::OnSheet;
+use tanit_doc::drawing::fields::Values;
+use tanit_doc::drawing::symbol::{PlacedSymbol, Symbol};
+use tanit_doc::ids;
 
 use super::CommandSpec;
 use super::drawing_dimension::status_words;
@@ -249,7 +249,7 @@ fn placed_inspect(s: &mut Session, p: &Value) -> Result<Value> {
     let symbol = d.symbols.by_id(placed.symbol).ok_or_else(|| missing(PLACED_INSPECT, placed.symbol))?;
     // On the model its view shows (another configuration row's, if it shows one), as Check Drawing reads it.
     let read = crate::drawing_view::ViewSessions::new(s)
-        .read_on(d, &[(id, placed.anchor.view().unwrap_or_default())], solidcraft_doc::Document::resolve_placements)
+        .read_on(d, &[(id, placed.anchor.view().unwrap_or_default())], tanit_doc::Document::resolve_placements)
         .map_err(|e| bad(PLACED_INSPECT, e.to_string()))?;
     let end = read.into_iter().next().ok_or_else(|| bad(PLACED_INSPECT, format!("placed symbol {} wasn't read", ids::encode(id))))?;
     let (status, why, candidates) = status_words(end.status);

@@ -117,8 +117,8 @@ pub(super) fn eval(vals: &BTreeMap<String, Value>, f: &Feature, st: &mut ModelSt
 #[cfg(test)]
 mod tests {
     use crate::{DocError, FeatureKind};
-    use solidcraft_kernel::KernelError;
-    use solidcraft_kernel::nets::NetEditRefused;
+    use tanit_kernel::KernelError;
+    use tanit_kernel::nets::NetEditRefused;
 
     /// solidcraft#32569's review: a stopped rebuild is passed on as the kernel's stopped work, as
     /// midsurface passes it on; a refusal stays the design's invalid input, with its code.

@@ -4,17 +4,17 @@
 //! a midpoint or a curve adds the matching constraint; lining up adds none. The suppress-snap
 //! chord is configurable (default Ctrl/Cmd or Alt/Option; see `prefs::suppress_sketch_snap`).
 
-use solidcraft_engine::geom::prelude::*;
 use std::cell::{Cell, RefCell};
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec2;
 use egui::Stroke;
 use serde_json::{Value, json};
-use solidcraft_engine::sketch::{ConstraintKind, CurveKind, Sketch};
+use tanit_engine::sketch::{ConstraintKind, CurveKind, Sketch};
 
 use crate::SolveApp;
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// What the dragged point or curve snapped to.
 #[derive(Clone, Debug, PartialEq)]
@@ -248,7 +248,7 @@ fn find_inner(
     let cursor_tol = CURSOR_PX * mm_px;
     let near_cursor = |pt: Vec2| cursor.is_none_or(|c| pt.dist(c) <= cursor_tol);
     let id = |i: usize| sk.points.get(i).map(|p| p.id.clone()).unwrap_or_default();
-    let visible = solidcraft_engine::view::SketchPointVisibility::new(sk);
+    let visible = tanit_engine::view::SketchPointVisibility::new(sk);
     let targets: Vec<(usize, Vec2)> =
         sk.points.iter().enumerate().filter(|(i, p)| !exclude.contains(i) && visible.takes(p)).map(|(i, p)| (i, p.pos)).collect();
     // A projected curve that pieces were cut from (#8979) is hidden: its pieces are the targets.
@@ -316,7 +316,7 @@ fn find_inner(
         if filter_near
             && best.is_none()
             && let (Some(entity), Some(c)) = (dragged_entity, cursor)
-            && let Some(hit) = solidcraft_engine::sketch::find_tangent_drag(sk, entity, c, delta, exclude, CURVE_PX * mm_px, cursor_tol)
+            && let Some(hit) = tanit_engine::sketch::find_tangent_drag(sk, entity, c, delta, exclude, CURVE_PX * mm_px, cursor_tol)
         {
             offer(
                 &mut best,
@@ -460,7 +460,7 @@ pub fn satisfied_after_drag(sk: &Sketch, s: &Snap, mm_px: f64) -> bool {
                 s.guides.iter().all(|(from, to)| if (from.y - to.y).abs() < 1e-9 { (p.y - from.y).abs() <= tol } else { (p.x - from.x).abs() <= tol })
             }
         }
-        Target::Tangent { dragged, target } => solidcraft_engine::sketch::curves_tangent_within(sk, dragged, target, tol),
+        Target::Tangent { dragged, target } => tanit_engine::sketch::curves_tangent_within(sk, dragged, target, tol),
     }
 }
 
@@ -555,7 +555,7 @@ pub fn show(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
         }
         Target::Mid(id) | Target::On(id) | Target::Tangent { target: id, .. } => {
             if let Some(ci) = ss.sketch.curve_index(id) {
-                let mut display_budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+                let mut display_budget = tanit_engine::render::SamplingBudget::new(32_768, 65_536);
                 crate::tools::highlight_curve(&ss.sketch, ci, &ss.plane, painter, proj, &mut display_budget);
             }
         }
@@ -594,7 +594,7 @@ mod tests {
     /// A centre rectangle 30 × 20 round `center`, as Center Rectangle draws it: the centre `p5`
     /// held at the middle of the diagonal `l5`.
     fn centre_rectangle(center: [f64; 2]) -> Sketch {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let _ = s.execute("sketch.create", &json!({"plane": "XY"}));
         let corner = [center[0] + 15.0, center[1] + 10.0];
         let _ = s.execute("sketch.rectangle.center", &json!({"center": center, "corner": corner}));

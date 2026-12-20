@@ -11,7 +11,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use solidcraft_math::{Loop2, Region2, Vec2};
+use tanit_math::{Loop2, Region2, Vec2};
 
 use crate::paper::Item;
 

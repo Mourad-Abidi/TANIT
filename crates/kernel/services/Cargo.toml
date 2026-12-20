@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-kernel-services"
+name = "tanit-kernel-services"
 description = "Record and spline services shared by the kernel adapter and its geometry foundation"
 version.workspace = true
 edition.workspace = true
@@ -20,6 +20,6 @@ cad-mesh = { workspace = true }
 cad-values = { workspace = true }
 # The kernel interface: the record's exact NURBS forms (`forms`, re-exported as `brep::form`)
 # and its read-only eval traits.
-solidcraft-kernel-api = { workspace = true }
-solidcraft-math = { workspace = true }
+tanit-kernel-api = { workspace = true }
+tanit-math = { workspace = true }
 thiserror = { workspace = true }

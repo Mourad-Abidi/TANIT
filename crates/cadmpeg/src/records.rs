@@ -10,7 +10,7 @@ use crate::validation::Origin;
 use crate::{ExchangeError, Refused, assembly, decode};
 
 /// What [`records_of`] returns: the records, the decoder's warnings and the bodies refused.
-pub(crate) type Read = (solidcraft_kernel::ImportRecords, Vec<String>, Vec<Refused>);
+pub(crate) type Read = (tanit_kernel::ImportRecords, Vec<String>, Vec<Refused>);
 
 /// A model cadmpeg's codec `codec` decoded from `bytes` (the contents of file `name`), read into
 /// records written by the program `system` names, with what cadmpeg could not bring over: the
@@ -53,11 +53,11 @@ pub(crate) fn records_of(
     // about the file kept with its records, so the import's report (the History tooltip, the
     // status line, Copy Warning Message) has it, as SolidCraft's reader reports the file.
     if !ir.model.declared_measures.is_empty()
-        && let Ok(imp) = solidcraft_kernel::records_import_shared(&records)
+        && let Ok(imp) = tanit_kernel::records_import_shared(&records)
     {
         let notes = crate::validation::check(&ir, &records, &origins, &imp);
         if !notes.is_empty() {
-            records = solidcraft_kernel::records_noted(records, &imp, notes).map_err(|e| ExchangeError::Unreadable(e.to_string()))?.0;
+            records = tanit_kernel::records_noted(records, &imp, notes).map_err(|e| ExchangeError::Unreadable(e.to_string()))?.0;
         }
     }
     Ok((records, warnings, refused))
@@ -65,7 +65,7 @@ pub(crate) fn records_of(
 
 /// `ir`'s bodies as an import kept as records, written by `system`: each body region assembled
 /// into a record by [`solidcore_cadir::read_bodies`], its pcurves without a closed form made as a STEP import's
-/// are ([`solidcraft_kernel::import_trims`]). Nothing passes through STEP text. CADIR's bodies
+/// are ([`tanit_kernel::import_trims`]). Nothing passes through STEP text. CADIR's bodies
 /// come with their own names, visibility and rigid placements, which the records keep. Where the
 /// file has a product structure (occurrences), the tree is that structure and each body is placed
 /// once for each use of its part ([`assembly`]); otherwise the bodies are one product called
@@ -81,10 +81,10 @@ pub(crate) fn traced_records(
     system: &str,
     colours: bool,
     shown: bool,
-) -> (solidcraft_kernel::ImportRecords, Vec<Origin>, Vec<Refused>) {
-    use solidcraft_kernel::{ImportRecords, RecordBody, StepNode};
-    let _span = solidcraft_profile::span("import", "cadir.records");
-    let read = crate::cadir::read_bodies(ir, Some(solidcraft_kernel::import_trims()));
+) -> (tanit_kernel::ImportRecords, Vec<Origin>, Vec<Refused>) {
+    use tanit_kernel::{ImportRecords, RecordBody, StepNode};
+    let _span = tanit_profile::span("import", "cadir.records");
+    let read = crate::cadir::read_bodies(ir, Some(tanit_kernel::import_trims()));
     let by_id: std::collections::HashMap<&str, &cadmpeg_ir::topology::Body> = ir.geometry.bodies.iter().map(|b| (b.id.as_str(), b)).collect();
     let label = |id: &str| by_id.get(id).and_then(|b| b.name.clone()).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| id.to_string());
     let mut warnings = Vec::new();
@@ -178,7 +178,7 @@ pub(crate) fn traced_records(
         // that colour, where colours are taken.
         if let (Some(_), None, Meshed::Definition { color: Some(c), .. }) = (&looks, color, &t.of) {
             color = Some([c.r() as f32, c.g() as f32, c.b() as f32]);
-            paint = Some(solidcraft_kernel::Paint { opacity: c.a() as f32, faces: Vec::new(), name: None, layer: None });
+            paint = Some(tanit_kernel::Paint { opacity: c.a() as f32, faces: Vec::new(), name: None, layer: None });
         }
         // Its product on a hidden layer hides it, as it hides the product's bodies.
         let owner_hidden = matches!(&t.of, Meshed::Definition { definition, .. } if layers.definitions.contains(definition.as_str()));
@@ -199,7 +199,7 @@ pub(crate) fn traced_records(
             face_origin: Vec::new(),
             sheet: false,
             copy_of: None,
-            mesh: Some(solidcraft_kernel::RecordMesh {
+            mesh: Some(tanit_kernel::RecordMesh {
                 positions: t.vertices().iter().map(|p| p.coordinates().map(|c| c.get())).collect(),
                 triangles: t.triangles(),
             }),
@@ -236,16 +236,16 @@ pub(crate) fn traced_records(
 /// body replaced is added to `refused`.
 pub(crate) fn meshes_for_refused(
     ir: &CadIr,
-    mut records: solidcraft_kernel::ImportRecords,
+    mut records: tanit_kernel::ImportRecords,
     origins: &[Origin],
     refused_bodies: &mut Vec<Refused>,
-) -> solidcraft_kernel::ImportRecords {
-    let Ok(imp) = solidcraft_kernel::records_import_shared(&records) else { return records };
+) -> tanit_kernel::ImportRecords {
+    let Ok(imp) = tanit_kernel::records_import_shared(&records) else { return records };
     let refused: std::collections::BTreeMap<usize, String> = imp
         .report
         .issues
         .iter()
-        .filter(|i| i.kind == solidcraft_kernel::IssueKind::NotImported)
+        .filter(|i| i.kind == tanit_kernel::IssueKind::NotImported)
         .filter_map(|i| Some((usize::try_from(i.item?).ok()?, i.detail.clone())))
         .collect();
     let mut changed = false;
@@ -259,12 +259,11 @@ pub(crate) fn meshes_for_refused(
         if triangles.is_empty() {
             continue;
         }
-        r.mesh =
-            Some(solidcraft_kernel::RecordMesh { positions: t.vertices().iter().map(|p| p.coordinates().map(|c| c.get())).collect(), triangles });
+        r.mesh = Some(tanit_kernel::RecordMesh { positions: t.vertices().iter().map(|p| p.coordinates().map(|c| c.get())).collect(), triangles });
         r.brep = None;
         r.face_origin = Vec::new();
         r.sheet = false;
-        r.paint = r.paint.take().map(|p| solidcraft_kernel::Paint { faces: Vec::new(), ..p });
+        r.paint = r.paint.take().map(|p| tanit_kernel::Paint { faces: Vec::new(), ..p });
         records.warnings.push(format!("{why}; it came in as the mesh the file shows it with"));
         let body = ir.geometry.bodies.iter().find(|b| b.id.as_str() == origin.body).and_then(|b| b.name.clone()).filter(|n| !n.trim().is_empty());
         refused_bodies.push(Refused { body: body.unwrap_or_else(|| origin.body.clone()), reason: why, as_mesh: true });
@@ -361,25 +360,25 @@ impl<'a> Looks<'a> {
     /// Body `body`'s colour and paint (its opacity, the colour's name, and each face of
     /// `face_origin`, indices into the model's faces, with a colour of its own), as a STEP import
     /// paints a solid: `None` for both where the file colours neither the body nor its faces.
-    fn paint_of(&self, ir: &CadIr, body: &str, face_origin: &[u64]) -> (Option<[f32; 3]>, Option<solidcraft_kernel::Paint>) {
+    fn paint_of(&self, ir: &CadIr, body: &str, face_origin: &[u64]) -> (Option<[f32; 3]>, Option<tanit_kernel::Paint>) {
         let rgb = |a: &cadmpeg_ir::appearance::Appearance| a.base_color.map(|c| [c.r() as f32, c.g() as f32, c.b() as f32]);
         let opacity = |a: &cadmpeg_ir::appearance::Appearance| a.base_color.map_or(1.0, |c| c.a() as f32);
         let named = |a: &cadmpeg_ir::appearance::Appearance| {
-            a.name.clone().filter(|n| !n.trim().is_empty()).map(|n| n.chars().take(solidcraft_kernel::COLOUR_NAME_MAX).collect())
+            a.name.clone().filter(|n| !n.trim().is_empty()).map(|n| n.chars().take(tanit_kernel::COLOUR_NAME_MAX).collect())
         };
         let own = self.bodies.get(body).copied();
-        let faces: Vec<solidcraft_kernel::FacePaint> = face_origin
+        let faces: Vec<tanit_kernel::FacePaint> = face_origin
             .iter()
             .filter_map(|&f| {
                 let face = ir.geometry.faces.get(usize::try_from(f).ok()?)?;
                 let look = self.faces.get(face.id.as_str()).copied()?;
-                Some(solidcraft_kernel::FacePaint { face: usize::try_from(f).ok()?, color: rgb(look)?, opacity: opacity(look), name: named(look) })
+                Some(tanit_kernel::FacePaint { face: usize::try_from(f).ok()?, color: rgb(look)?, opacity: opacity(look), name: named(look) })
             })
             .collect();
         if own.is_none() && faces.is_empty() {
             return (None, None);
         }
         let color = own.and_then(rgb);
-        (color, Some(solidcraft_kernel::Paint { opacity: own.map_or(1.0, opacity), faces, name: own.and_then(named), layer: None }))
+        (color, Some(tanit_kernel::Paint { opacity: own.map_or(1.0, opacity), faces, name: own.and_then(named), layer: None }))
     }
 }

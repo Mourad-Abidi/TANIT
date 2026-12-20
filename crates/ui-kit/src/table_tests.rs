@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support as harness;
-use solidcraft_ui_registry as registry;
+use tanit_ui_registry as registry;
 
 #[test]
 fn minimum_card_width_matches_the_rendered_card() {
@@ -92,8 +92,8 @@ fn cell_selection_coordinates_normalise_ranges_and_clear() {
 #[test]
 fn cell_range_is_one_snapped_fill_and_inside_outline_across_hairlines_and_bands() {
     for dark in [false, true] {
-        let t = Tokens::themed(dark, solidcraft_theme::ColorVision::default());
-        let _tokens = solidcraft_theme::scoped_tokens(t);
+        let t = Tokens::themed(dark, tanit_theme::ColorVision::default());
+        let _tokens = tanit_theme::scoped_tokens(t);
         for ppp in [1.0, 1.25, 2.0] {
             let ctx = harness::context();
             ctx.set_pixels_per_point(ppp);
@@ -111,7 +111,7 @@ fn cell_range_is_one_snapped_fill_and_inside_outline_across_hairlines_and_bands(
             let selected_cells = tree.nodes.iter().filter(|(_, node)| node.role() == egui::Role::Cell && node.is_selected() == Some(true)).count();
             assert_eq!(selected_cells, 9);
             let background = t.panel.blend(t.card_fill).blend(t.selected_bg).blend(t.form_primary.gamma_multiply(0.15));
-            assert!(solidcraft_theme::contrast_ratio(t.form_ink, background) >= 4.5);
+            assert!(tanit_theme::contrast_ratio(t.form_ink, background) >= 4.5);
             let mut fills = Vec::new();
             let mut outlines = Vec::new();
             for (index, s) in output.shapes.iter().enumerate() {
@@ -1048,9 +1048,9 @@ fn painted_frame(ctx: &egui::Context, events: Vec<egui::Event>, mut add: impl Fn
 
 #[test]
 fn card_and_header_are_translucent_in_both_themes_and_keep_the_token_geometry() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         let t = Tokens::get();
         let ctx = crate::test_support::context();
         let output = painted_frame(&ctx, vec![], |ui| {
@@ -1083,7 +1083,7 @@ fn card_and_header_are_translucent_in_both_themes_and_keep_the_token_geometry() 
         assert!(output.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.fill == crate::CardSurface(t).band_fill()
             && r.rect.width() == viewport.width() && r.rect.height() == header.height())));
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }
 
 #[test]
@@ -1131,8 +1131,8 @@ fn consecutive_selection_is_one_rounded_painted_block_without_internal_rules_or_
 #[test]
 fn section_counts_are_filled_round_pills_in_both_themes() {
     for dark in [false, true] {
-        let t = Tokens::themed(dark, solidcraft_theme::ColorVision::default());
-        let _tokens = solidcraft_theme::scoped_tokens(t);
+        let t = Tokens::themed(dark, tanit_theme::ColorVision::default());
+        let _tokens = tanit_theme::scoped_tokens(t);
         let ctx = harness::context();
         let output = painted_frame(&ctx, vec![], |ui| {
             table_custom(ui, "pill", &[Column::new("Name", 1.0).flex()], "Empty", |ui, table| {
@@ -1272,8 +1272,8 @@ fn focused_table_dropdown_paints_one_inside_control_radius_ring() {
 #[test]
 fn active_configuration_pill_keeps_an_opaque_contrasting_surface_on_selection() {
     for dark in [false, true] {
-        let t = Tokens::themed(dark, solidcraft_theme::ColorVision::default());
-        let _tokens = solidcraft_theme::scoped_tokens(t);
+        let t = Tokens::themed(dark, tanit_theme::ColorVision::default());
+        let _tokens = tanit_theme::scoped_tokens(t);
         let ctx = harness::context();
         let output = painted_frame(&ctx, vec![], |ui| {
             table_custom(ui, "active", &[Column::new("Name", 1.0).flex()], "Empty", |ui, table| {
@@ -1285,7 +1285,7 @@ fn active_configuration_pill_keeps_an_opaque_contrasting_surface_on_selection() 
         let rect = registry::rect_of("dialog:inline:Active").unwrap();
         assert!(output.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.rect == rect && r.fill == t.control_fill)));
         assert_eq!(t.control_fill.a(), 255);
-        assert!(solidcraft_theme::contrast_ratio(t.form_primary, t.control_fill) >= 4.5);
+        assert!(tanit_theme::contrast_ratio(t.form_primary, t.control_fill) >= 4.5);
         assert!(
             harness::text_shapes(&output).any(|text| text.galley.job.text == "Active" && text.galley.job.sections[0].format.color == t.form_primary)
         );
@@ -1346,7 +1346,7 @@ fn empty_groups_do_not_hide_the_empty_state_and_nonempty_collapsed_groups_do() {
         let empty = output
             .shapes
             .iter()
-            .filter(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.job.text == solidcraft_ui_text::tr_label("Empty")))
+            .filter(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.job.text == tanit_ui_text::tr_label("Empty")))
             .count();
         assert_eq!(empty, usize::from(count == 0));
         assert!(registry::rect_of("dialog:table:empty_groups:add").is_some());
@@ -1498,8 +1498,8 @@ fn fitted_tables_keep_overlarge_column_minimums_inside_the_hovered_card() {
 #[test]
 fn compact_table_drops_space_8_and_fits_editors_dropdowns_groups_and_add_row() {
     for dark in [false, true] {
-        let t = Tokens::themed(dark, solidcraft_theme::ColorVision::default());
-        let _tokens = solidcraft_theme::scoped_tokens(t);
+        let t = Tokens::themed(dark, tanit_theme::ColorVision::default());
+        let _tokens = tanit_theme::scoped_tokens(t);
         for ppp in [1.0, 2.0] {
             let ctx = harness::context();
             ctx.set_pixels_per_point(ppp);

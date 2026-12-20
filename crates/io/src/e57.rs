@@ -18,7 +18,7 @@
 //! up to more than the file (scans that share their points would be read again and again).
 
 use cad_geom::det::DetMath;
-use solidcraft_doc::point_cloud::{Column, Complex, Floats, MAX_POINTS, On};
+use tanit_doc::point_cloud::{Column, Complex, Floats, MAX_POINTS, On};
 
 use crate::ply_complex::PlyCloud;
 use crate::{IoError, Result};
@@ -188,10 +188,7 @@ fn element(e: &quick_xml::events::BytesStart) -> Node {
         .flatten()
         .map(|a| {
             let k = String::from_utf8_lossy(a.key.local_name().as_ref()).to_string();
-            let v = a
-                .unescape_value()
-                .map(|v| v.to_string())
-                .unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
+            let v = a.unescape_value().map(|v| v.to_string()).unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
             (k, v)
         })
         .collect();

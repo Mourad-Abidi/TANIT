@@ -11,10 +11,10 @@
 
 use cad_geom::det::DetMath;
 use cad_values::{Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::PlaneDirection;
+use tanit_kernel_api::PlaneDirection;
 // The outward-rounded interval of the bend-clearance bound: the kernel's, until the router
 // offers the bound.
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// A validated exact segment and its terminal data, independent of display polylines: the
 /// record's piece ([`crate::frame_data::PieceData`]), made and checked here.
@@ -285,12 +285,12 @@ pub fn terminal_planes(path: &[Piece], at: Vec2, turn: f64) -> Result<[Plane; 2]
 }
 
 /// How far `region` reaches in from `at` along `along`, as the kernel bounds it from below
-/// ([`solidcraft_kernel::region_reach_lower`]), never above zero.
+/// ([`tanit_kernel::region_reach_lower`]), never above zero.
 ///
 /// # Errors
 /// [`Refusal::Profile`] when the kernel has no certified bound.
 fn section_inward(region: &Region2, at: Vec2, along: PlaneDirection) -> Result<f64, Refusal> {
-    let lo = solidcraft_kernel::region_reach_lower(region, at, along).ok_or(Refusal::Profile)?;
+    let lo = tanit_kernel::region_reach_lower(region, at, along).ok_or(Refusal::Profile)?;
     Ok(lo.min(0.0))
 }
 

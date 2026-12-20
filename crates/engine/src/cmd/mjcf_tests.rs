@@ -6,14 +6,14 @@ use cad_geom::det::DetMath;
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_io::MjcfPackage;
+use tanit_derive::json;
+use tanit_io::MjcfPackage;
 
 use super::urdf_tests::{M4, fan, hinge, joint, link, m4_apply, m4_mul, m4_rot, m4_shift, occ, run, temp, tool_frame, two_cubes};
 use crate::Session;
 
 fn package(s: &Session) -> MjcfPackage {
-    match solidcraft_io::mjcf(&s.doc, &s.doc.painted(&s.model.state()), "t") {
+    match tanit_io::mjcf(&s.doc, &s.doc.painted(&s.model.state()), "t") {
         Ok(p) => p,
         Err(e) => panic!("{e}"),
     }

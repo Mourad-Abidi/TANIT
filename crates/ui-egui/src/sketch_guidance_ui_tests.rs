@@ -4,8 +4,8 @@ use crate::sketch_modify_ui::{Mod, candidate};
 use crate::viewport::Hit;
 use cad_values::{Vec2, Vec3};
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 fn step(h: &mut Harness, value: Value) {
     h.step(&value).unwrap();
@@ -115,7 +115,7 @@ fn sketch_dialog_offset_precise_distance_flip_and_editable_dimension() {
     let state = h.app.session.world_state().unwrap();
     let sk = &state.sketch(1).unwrap().sketch;
     assert_eq!(sk.offsets[0].distance, -3.0);
-    assert!(sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::OffsetDistance { .. })));
+    assert!(sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::OffsetDistance { .. })));
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn sketch_modify_previews_use_the_active_occurrences_world_placement() {
         .run("occurrence.move", json!({"occurrence":part["occurrence"],"translate":[100,30,20],"axis":[0,0,1],"angle":"35 deg","capture":false}))
         .unwrap();
     let original = h.app.session.doc.to_json();
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::get());
     for (command, params) in [
         ("sketch.mirror", json!({"entities":["l1"],"line":"l2"})),
         ("sketch.pattern.rectangular", json!({"entities":["l1"],"count":3,"spacing":10})),
@@ -529,7 +529,7 @@ fn lining_up_fixture(points: &[(&str, Value)]) -> Harness {
 /// The active sketch's point at `at`, and the points level (`Horizontal`) or plumb (`Vertical`)
 /// constraints tie it to.
 fn point_and_alignments(h: &Harness, at: [f64; 2]) -> Option<(String, Vec<(&'static str, String)>)> {
-    use solidcraft_engine::sketch::ConstraintKind::{HorizontalPoints, VerticalPoints};
+    use tanit_engine::sketch::ConstraintKind::{HorizontalPoints, VerticalPoints};
     let st = crate::open_meshing::session_world(&h.app.session);
     let sk = &st.sketch(h.app.session.active_sketch?)?.sketch;
     let at = cad_values::Vec2::new(at[0], at[1]);
@@ -599,7 +599,7 @@ fn a_rectangle_corner_lines_up_with_two_points_at_once_and_keeps_both() {
 /// preference off, the guide only places the point, as before.
 #[test]
 fn a_point_on_a_midpoint_guide_stays_lined_up_with_the_midpoint() {
-    use solidcraft_engine::sketch::ConstraintKind::{Midpoint, VerticalPoints};
+    use tanit_engine::sketch::ConstraintKind::{Midpoint, VerticalPoints};
     for aligning in [true, false] {
         let mut h = lining_up_fixture(&[("sketch.line", json!({"points":[[10.37,5.21],[30.37,5.21]],"infer":false}))]);
         h.app.preferences.sketch_align_points = aligning;
@@ -641,7 +641,7 @@ fn a_point_on_a_midpoint_guide_stays_lined_up_with_the_midpoint() {
 /// the point, as before.
 #[test]
 fn a_point_where_two_midpoint_guides_cross_stays_lined_up_with_both() {
-    use solidcraft_engine::sketch::ConstraintKind::Midpoint;
+    use tanit_engine::sketch::ConstraintKind::Midpoint;
     for (aligning, crossing) in [(true, true), (true, false), (false, true)] {
         let mut h = lining_up_fixture(&[
             ("sketch.rectangle.two_point", json!({"p0":[20,10],"p1":[100,50]})),
@@ -700,10 +700,7 @@ fn a_horizontal_line_ends_plumb_with_a_point_above_and_keeps_both() {
     assert_eq!(tied, [("Vertical", above)]);
     let st = crate::open_meshing::session_world(&h.app.session);
     let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
-    assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Horizontal { .. })),
-        "the line stays horizontal"
-    );
+    assert!(sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Horizontal { .. })), "the line stays horizontal");
 }
 
 /// #7114: a point placed near a visible grid intersection lands on that intersection. The
@@ -717,7 +714,7 @@ fn a_point_near_a_visible_grid_intersection_snaps_to_it_7114() {
     h.settle();
     h.step(&json!({"start":"sketch.point"})).unwrap();
     // The drawn grid's own spacing, and a crossing of its lines.
-    let minor = solidcraft_engine::view::grid_step(h.app.cam.half_height()).0;
+    let minor = tanit_engine::view::grid_step(h.app.cam.half_height()).0;
     let at = Vec2::new(minor * 4.0, minor * 4.0);
     // A little off that crossing: on the hidden finer lattice the point would land beside it,
     // on the grid the user can see it lands on it.
@@ -805,7 +802,7 @@ fn drawn_rectangle(cmd: &str, a: [f64; 2], b: [f64; 2], square: bool, preference
             hi = Vec2::new(hi.x.max(p.x), hi.y.max(p.y));
         }
     }
-    let equal = sketch.constraints.iter().any(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Equal { .. }));
+    let equal = sketch.constraints.iter().any(|k| matches!(k.kind, tanit_engine::sketch::ConstraintKind::Equal { .. }));
     ((hi.x - lo.x, hi.y - lo.y), equal)
 }
 
@@ -847,7 +844,7 @@ fn typed_sizes_win_over_shift_and_leave_no_failed_equal() {
     let sketch = &world.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
     assert!(sketch.curves.len() >= 7, "the 10 x 25 rectangle was drawn");
     assert!(
-        !sketch.constraints.iter().any(|k| matches!(k.kind, solidcraft_engine::sketch::ConstraintKind::Equal { .. })),
+        !sketch.constraints.iter().any(|k| matches!(k.kind, tanit_engine::sketch::ConstraintKind::Equal { .. })),
         "the typed sizes define it, no Equal beside them"
     );
 }

@@ -44,7 +44,7 @@ use egui::{
     Color32, CursorIcon, Id, LayerId, Order, PointerButton, Pos2, Rect, ResizeDirection, Sense, Stroke, Ui, ViewportBuilder, ViewportCommand, pos2,
     vec2,
 };
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub mod caption;
 pub mod native_menu;
@@ -548,7 +548,7 @@ pub fn reapply_cursor_on_return(ctx: &egui::Context, raw: &egui::RawInput) {
 
 /// The tooltip of caption button `c`, in the current language; `max` says the window is maximized.
 fn caption_tip(c: Caption, max: bool) -> &'static str {
-    solidcraft_ui_text::tr_by_id(match c {
+    tanit_ui_text::tr_by_id(match c {
         Caption::Minimize => "ui.window_minimize",
         Caption::Maximize if max => "ui.window_restore",
         Caption::Maximize => "ui.window_maximize",
@@ -724,7 +724,7 @@ struct SystemCaption;
 
 impl egui::Plugin for SystemCaption {
     fn debug_name(&self) -> &'static str {
-        "solidcraft_system_caption"
+        "tanit_system_caption"
     }
 
     // Raw input, before the pass: what the system kept for itself goes in as the input the UI

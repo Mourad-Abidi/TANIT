@@ -1,15 +1,15 @@
 //! `annotation.check` (RFC 0025, S5): what makes a design's model annotations wrong, as data a
 //! person or a script acts on, each finding with the fix. Each comes from the rule that already
 //! says it: a plane's and a reference's status as `annotation.list` gives it, the GD&T findings
-//! ([`solidcraft_doc::annotations::Annotations::findings`]) and a bend note's status as
+//! ([`tanit_doc::annotations::Annotations::findings`]) and a bend note's status as
 //! `bend_note.list` gives it. Beside those, two rules of its own: a frame or datum feature names a
 //! face or edge of a body of another component than its plane's, and one on a plane dimension
 //! needs that dimension to measure a feature of size. Nothing is refused or changed.
 
 use serde_json::Value;
-use solidcraft_doc::annotations::{AnnotationPlane, ModelControls};
-use solidcraft_doc::drawing::dimension::Status;
-use solidcraft_doc::drawing::gdt::Attention;
+use tanit_doc::annotations::{AnnotationPlane, ModelControls};
+use tanit_doc::drawing::dimension::Status;
+use tanit_doc::drawing::gdt::Attention;
 
 use super::CommandSpec;
 use super::annotation::{PlaneNow, plane_now, reference_status};
@@ -189,8 +189,8 @@ fn reference_findings(
 /// distance that doesn't run between two model edges, faces or corners tells nothing, and nothing
 /// is listed.
 fn not_a_size(s: &Session, plane: &AnnotationPlane, now: &PlaneNow, constraint: &str) -> Option<String> {
-    use solidcraft_geom::{PlaneGeom, Vec2Geom};
-    use solidcraft_sketch::{ConstraintKind, CurveKind, DimFrame, LinkSource};
+    use tanit_geom::{PlaneGeom, Vec2Geom};
+    use tanit_sketch::{ConstraintKind, CurveKind, DimFrame, LinkSource};
     let sketch = &now.sketch;
     let c = sketch.constraints.iter().find(|c| c.id == constraint)?;
     let centre = |p: &usize| {
@@ -219,7 +219,7 @@ fn not_a_size(s: &Session, plane: &AnnotationPlane, now: &PlaneNow, constraint: 
     if a == b {
         return None;
     }
-    let DimFrame::Linear { dir, .. } = solidcraft_sketch::dim_frame(sketch, &c.kind)? else { return None };
+    let DimFrame::Linear { dir, .. } = tanit_sketch::dim_frame(sketch, &c.kind)? else { return None };
     let st = s.model.state();
     let frame = s.doc.annotation_plane_frame(&s.doc.evaluation_values(), &st, plane).ok()?;
     let (along, across, side) = (frame.dir_to_world(dir), frame.normal(), frame.dir_to_world(dir.perp()));
@@ -233,7 +233,7 @@ fn not_a_size(s: &Session, plane: &AnnotationPlane, now: &PlaneNow, constraint: 
         let (LinkSource::Edge { body, at } | LinkSource::Face { body, at } | LinkSource::Vertex { body, at }) = &link.source else { return None };
         let b = st.body(body)?;
         // A probe the kernel can't classify leaves the end untold.
-        let inside = |p| b.body.classify_point(p).ok().map(|class| class == solidcraft_kernel::PointClass::Inside);
+        let inside = |p| b.body.classify_point(p).ok().map(|class| class == tanit_kernel::PointClass::Inside);
         let (mut ahead, mut behind) = (false, false);
         for depth in [-step, 0.0, step] {
             for beside in [-step, 0.0, step] {

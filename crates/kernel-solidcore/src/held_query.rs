@@ -1,5 +1,5 @@
 //! A body another kernel holds made ready for exact queries by that kernel
-//! ([`solidcraft_kernel_api::HeldBody::queries`]) and asked in the body's own indices: what the
+//! ([`tanit_kernel_api::HeldBody::queries`]) and asked in the body's own indices: what the
 //! router's `Query` answers such a body with, so its record is not made for them.
 //!
 //! Each face and edge index is numbered into the kernel's id through the body's topology
@@ -8,8 +8,8 @@
 //! answers. A kernel that panics answers nothing (logged), as a query with no answer.
 
 use solidcore_record::Vec3;
-use solidcraft_kernel_api::HeldQueries;
-use solidcraft_kernel_api::query::{AxialExtent, OutlineStretch, QueryRefused};
+use tanit_kernel_api::HeldQueries;
+use tanit_kernel_api::query::{AxialExtent, OutlineStretch, QueryRefused};
 
 use crate::topology::Numbering;
 
@@ -375,17 +375,17 @@ mod tests {
     fn a_kernel_with_queries_but_no_topology_is_not_asked() {
         #[derive(Debug)]
         struct NoTopology(solidcore_record::brep::Brep);
-        impl solidcraft_kernel_api::HeldBody for NoTopology {
-            fn backend(&self) -> solidcraft_kernel_api::BackendId {
-                solidcraft_kernel_api::BackendId("no-topology")
+        impl tanit_kernel_api::HeldBody for NoTopology {
+            fn backend(&self) -> tanit_kernel_api::BackendId {
+                tanit_kernel_api::BackendId("no-topology")
             }
-            fn export(&self) -> Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-                Ok(solidcraft_kernel_api::Exported { record: self.0.clone(), history: None })
+            fn export(&self) -> Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+                Ok(tanit_kernel_api::Exported { record: self.0.clone(), history: None })
             }
             fn as_any(&self) -> &dyn std::any::Any {
                 self
             }
-            fn queries(&self) -> Option<Result<Box<dyn HeldQueries + '_>, solidcraft_kernel_api::BackendError>> {
+            fn queries(&self) -> Option<Result<Box<dyn HeldQueries + '_>, tanit_kernel_api::BackendError>> {
                 Some(Ok(Box::new(Unknown)))
             }
         }

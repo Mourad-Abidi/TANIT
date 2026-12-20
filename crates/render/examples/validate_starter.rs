@@ -12,8 +12,16 @@ use cad_values::Vec3;
 use image::ImageDecoder;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use solidcraft_geom::prelude::*;
-use solidcraft_render::{
+use std::{
+    error::Error,
+    f64::consts::PI,
+    fs::File,
+    io::{self, Read},
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+use tanit_geom::prelude::*;
+use tanit_render::{
     lighting::{DecodedHdr, HdrDecodeTask, HdrSource, HdrTaskPoll},
     texture_input::{
         MapRole, TextureSource,
@@ -24,15 +32,7 @@ use solidcraft_render::{
         mips::{MAX_MIP_TAIL_BYTES, MipChain},
     },
 };
-use solidcraft_viewport::surface::unit_direction;
-use std::{
-    error::Error,
-    f64::consts::PI,
-    fs::File,
-    io::{self, Read},
-    path::{Path, PathBuf},
-    process::ExitCode,
-};
+use tanit_viewport::surface::unit_direction;
 
 const PACK: &str = "assets/render/starter";
 const LIMIT: usize = 16 * 1024 * 1024;
@@ -504,7 +504,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_render::{lighting::HdrErrorCode, texture_sampling::mips::MipError};
+    use tanit_render::{lighting::HdrErrorCode, texture_sampling::mips::MipError};
 
     #[test]
     fn portable_paths_reject_escapes_and_ambiguous_windows_forms() {

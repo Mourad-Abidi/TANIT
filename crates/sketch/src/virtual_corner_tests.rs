@@ -2,7 +2,7 @@
 
 use crate::{Constraint, ConstraintKind, CurveKind, Sketch};
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 fn point(sk: &mut Sketch, x: f64, y: f64) -> usize {
     sk.add_point(Vec2::new(x, y), None).unwrap()

@@ -3,7 +3,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use cad_values::{Loop2, Vec2};
-use solidcraft_kernel::{BoolOp, boolean, extrude_planar_regions, measure_mass, transform_matrix};
+use tanit_kernel::{BoolOp, boolean, extrude_planar_regions, measure_mass, transform_matrix};
 
 use super::*;
 use crate::segments::{area, box_gap, distance, inside};
@@ -157,7 +157,7 @@ fn both_say(a: &Body, b: &Body, at: &Mat) -> bool {
 fn crossing_outlines_share_area_and_touching_ones_do_not() {
     let v = Vec2::new;
     let layer = |outer: Loop2, holes: Vec<Loop2>, by: Vec2| {
-        let moved = |l: &Loop2| Loop2 { segs: l.segs.iter().map(|s| s.mapped(|p| p + by, solidcraft_math::ArcMap::turn(0.0, false))).collect() };
+        let moved = |l: &Loop2| Loop2 { segs: l.segs.iter().map(|s| s.mapped(|p| p + by, tanit_math::ArcMap::turn(0.0, false))).collect() };
         Layer::new(0.0, 1.0, vec![Region2 { outer: moved(&outer), holes: holes.iter().map(moved).collect() }])
     };
     let bar = |by: Vec2| layer(rect(0.0, 0.0, 10.0, 4.0), Vec::new(), by);
@@ -297,7 +297,7 @@ fn a_cap_split_into_two_faces_is_read_whole() {
         .find(|f| matches!(face_surface(&whole, *f), Some(FaceSurface::Plane { normal, .. }) if normal.vec().z > 0.5))
         .unwrap();
     let cut = Plane { origin: Vec3::new(25.0, 0.0, 0.0), x: Vec3::Y, y: Vec3::Z };
-    let split = solidcraft_kernel::split_faces(&whole, &[cap], &solidcraft_kernel::SplitTool::Plane(cut)).unwrap();
+    let split = tanit_kernel::split_faces(&whole, &[cap], &tanit_kernel::SplitTool::Plane(cut)).unwrap();
     assert_eq!(split.face_count(), whole.face_count() + 1);
     let read = outlines(&split);
     let along_z = |o: &&Outline| parallel(o.plane.normal(), Vec3::Z);
@@ -386,7 +386,7 @@ fn a_stepped_part_is_read_as_layers() {
     let plane = Plane { origin: Vec3::new(15.0, 10.0, 0.0), x: Vec3::X, y: Vec3::Z };
     let v = Vec2::new;
     let cone = Region2 { outer: Loop2::polygon(&[v(0.0, 7.0), v(5.0, 12.0), v(0.0, 12.0)]), holes: Vec::new() };
-    let cone = solidcraft_kernel::revolve(&plane, &[cone], v(0.0, 0.0), v(0.0, 1.0), TAU).unwrap();
+    let cone = tanit_kernel::revolve(&plane, &[cone], v(0.0, 0.0), v(0.0, 1.0), TAU).unwrap();
     assert!(outlines(&less(&block(), &cone[0])).is_empty());
 }
 
@@ -527,9 +527,9 @@ fn what_is_not_rigid_or_not_solid_is_refused() {
     // An open box: its sections close, but it holds no material.
     let top =
         (0..part.face_count()).find(|f| matches!(face_surface(&part, *f), Some(FaceSurface::Plane { normal, .. }) if normal.vec().z > 0.5)).unwrap();
-    assert!(outlines(&solidcraft_kernel::remove_faces(&part, &[top]).unwrap()).is_empty());
+    assert!(outlines(&tanit_kernel::remove_faces(&part, &[top]).unwrap()).is_empty());
     // One rounded edge leaves a prism along that edge; two that are square to each other leave none.
-    let rounded = |edges: &[Vec3]| outlines(&solidcraft_kernel::fillet(&part, edges, 1.0).unwrap()).len();
+    let rounded = |edges: &[Vec3]| outlines(&tanit_kernel::fillet(&part, edges, 1.0).unwrap()).len();
     assert_eq!(rounded(&[Vec3::new(5.0, 0.0, 5.0)]), 1);
     assert_eq!(rounded(&[Vec3::new(5.0, 0.0, 5.0), Vec3::new(0.0, 5.0, 5.0)]), 0);
 }
@@ -566,7 +566,7 @@ fn walls_split_where_the_section_is_taken_are_read_whole() {
     let is_wall = |f: &usize| !matches!(face_surface(&whole, *f), Some(FaceSurface::Plane { normal, .. }) if normal.vec().z.abs() > 0.5);
     let walls: Vec<usize> = (0..whole.face_count()).filter(is_wall).collect();
     let half = Plane { origin: Vec3::new(0.0, 0.0, 2.5), x: Vec3::X, y: Vec3::Y };
-    let split = solidcraft_kernel::split_faces(&whole, &walls, &solidcraft_kernel::SplitTool::Plane(half)).unwrap();
+    let split = tanit_kernel::split_faces(&whole, &walls, &tanit_kernel::SplitTool::Plane(half)).unwrap();
     assert_eq!(split.face_count(), whole.face_count() + walls.len());
     assert_layers(&split, &[(0.0, 5.0, 800.0 - 16.0 * PI)]);
     let pin = round(10.0, 10.0, 3.0, 0.0, 5.0);

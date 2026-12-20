@@ -62,7 +62,7 @@ pub struct Page {
 impl Page {
     /// Whether the sidebar's (lower-case) filter finds this page.
     pub fn matches(&self, filter: &str) -> bool {
-        solidcraft_ui_text::tr_by_id(self.title).to_lowercase().contains(filter)
+        tanit_ui_text::tr_by_id(self.title).to_lowercase().contains(filter)
             || self.id.contains(filter)
             || self.items.iter().any(|i| i.to_lowercase().contains(filter))
     }

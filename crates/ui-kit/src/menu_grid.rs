@@ -6,7 +6,7 @@ use super::popup::record_presentation;
 use super::{Item, Menu, MenuAnchor, MenuOutput, place};
 use crate::{BackingTooltipExt as _, Container, Surface};
 use egui::{Context, Id, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// A grid cell: the icon twice the size of a list row's, with room around it.
 pub const GRID_CELL: f32 = 48.0;
@@ -492,7 +492,7 @@ fn grid_cell(ui: &mut egui::Ui, item: &Item, rect: Rect, id: Id, pin: &GridPin, 
     }
     if ui.clip_rect().contains(rect.center()) {
         for handle in std::iter::once(format!("menu:{}", item.id)).chain(item.aliases.iter().cloned()) {
-            solidcraft_ui_registry::publish_target(&handle, rect);
+            tanit_ui_registry::publish_target(&handle, rect);
         }
     }
     out.rows.push((item.clone(), response.clone()));
@@ -500,7 +500,7 @@ fn grid_cell(ui: &mut egui::Ui, item: &Item, rect: Rect, id: Id, pin: &GridPin, 
         return false;
     }
     // The name and help in the tooltip, as a ribbon button shows them.
-    let name = solidcraft_ui_text::tr_label(&item.label).to_string();
+    let name = tanit_ui_text::tr_label(&item.label).to_string();
     let shortcut = item.shortcut.clone();
     let tip = item.tip.clone().filter(|tip| !tip.starts_with(&name));
     let response = response.backing_on_hover_ui(|ui| {
@@ -527,8 +527,8 @@ fn grid_cell(ui: &mut egui::Ui, item: &Item, rect: Rect, id: Id, pin: &GridPin, 
         }
     }
     if let (Some(pin_response), Some(action)) = (pin_response, pin_action) {
-        solidcraft_ui_registry::publish_handle(&format!("{}{}", pin.handle, item.id), pr.center());
-        if pin_response.backing_on_hover_text(solidcraft_ui_text::tr_label(&action.label)).clicked() {
+        tanit_ui_registry::publish_handle(&format!("{}{}", pin.handle, item.id), pr.center());
+        if pin_response.backing_on_hover_text(tanit_ui_text::tr_label(&action.label)).clicked() {
             out.picked = Some(action.clone());
             return true;
         }

@@ -3,8 +3,8 @@ use crate::services::tess::EvaluateMesh as _;
 use crate::*;
 use cad_geom::det::DetMath;
 use solidcore_record::Vec3;
-use solidcraft_geom::MeshGeom;
 use std::f64::consts::PI;
+use tanit_geom::MeshGeom;
 
 const R_WALL: f64 = 21.0;
 const HEIGHT: f64 = 10.0;

@@ -2,12 +2,12 @@
 //! solidcore's [`solidcore_ops::pull_side`], with each face's surface as [`face_surface`] reads
 //! it. Nothing is measured here: the surfaces and the pull are handed to solidcore as they are.
 //!
-//! [`Measures::pull_side_facts`]: solidcraft_kernel_api::Measures::pull_side_facts
+//! [`Measures::pull_side_facts`]: tanit_kernel_api::Measures::pull_side_facts
 
 use solidcore_ops::face_surface::Analytic;
 use solidcore_ops::pull_side as ps;
 use solidcore_record::Vec3;
-use solidcraft_kernel_api::pull_side::{Catch, FaceFacts, Lie, PlaneFaces, Pull, Shape, Tangent};
+use tanit_kernel_api::pull_side::{Catch, FaceFacts, Lie, PlaneFaces, Pull, Shape, Tangent};
 
 use crate::{Body, FaceSurface, KernelError, Result};
 

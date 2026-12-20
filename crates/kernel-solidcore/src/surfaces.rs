@@ -16,14 +16,14 @@
 //! offset face carries the tag of the face it was made from through SMLib.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeSet;
+use tanit_geom::prelude::*;
 
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_record::brep::{self as b, Brep, Curve2};
 use solidcore_record::{Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::bspline::{HPoint, NurbsSurface};
-use solidcraft_kernel_api::refusals::NoCroppedSlab;
+use tanit_geom::bspline::{HPoint, NurbsSurface};
+use tanit_kernel_api::refusals::NoCroppedSlab;
 
 use crate::body::Body;
 use crate::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History};
@@ -306,7 +306,7 @@ fn record_body(r: &Brep) -> Result<(Body, bool)> {
 }
 
 /// A morph's options, the interface's.
-pub use solidcraft_kernel_api::op_values::{MorphMapMode, MorphOptions, MorphProjection};
+pub use tanit_kernel_api::op_values::{MorphMapMode, MorphOptions, MorphProjection};
 
 /// kernel-api's morph options as solidcore's morph takes them.
 fn ops_morph(o: &MorphOptions) -> solidcore_ops::morph::MorphOptions {
@@ -483,7 +483,7 @@ const PATCH_TOLERANCE: f64 = 1e-5;
 /// A record tolerance for geometry spanning `points`: 10⁻⁶ of its size, at least 10⁻⁵ mm (the
 /// kernel's working tolerance).
 fn tolerance_of(points: impl Iterator<Item = Vec3>) -> f64 {
-    let mut bx = solidcraft_geom::Aabb3::EMPTY;
+    let mut bx = tanit_geom::Aabb3::EMPTY;
     for p in points {
         bx.add(p);
     }
@@ -1275,8 +1275,7 @@ fn without_t_junctions_noted(c: Canonical, offsets: &Offsets, tol: f64) -> Resul
         let reach = samples.windows(2).map(|w| w[0].dist(w[1])).fold(0.0, f64::max) + tol;
         // The distance to the enclosing box is a lower bound on the
         // distance to every sample. Retain the same narrow tests and order.
-        let envelope =
-            (!samples.is_empty() && samples.iter().all(|p| p.is_finite())).then(|| samples.iter().copied().collect::<solidcraft_geom::Aabb3>());
+        let envelope = (!samples.is_empty() && samples.iter().all(|p| p.is_finite())).then(|| samples.iter().copied().collect::<tanit_geom::Aabb3>());
         for (v, kv) in input_of_vertex.iter().enumerate() {
             let Some(p) = point(index(v)?) else { continue };
             if kv == ke
@@ -1297,7 +1296,7 @@ fn without_t_junctions_noted(c: Canonical, offsets: &Offsets, tol: f64) -> Resul
     if splits.is_empty() {
         return Ok((c, noted));
     }
-    let split = solidcraft_geom::brep::split_edges(r, &splits, &crate::record_geometry::RecordGeometry)
+    let split = tanit_geom::brep::split_edges(r, &splits, &crate::record_geometry::RecordGeometry)
         .map_err(|e| failed(format!("stitch: splitting edges at the other sheets' vertices: {e}")))?;
     let faces =
         split.faces.iter().map(|f| c.faces.get(*f as usize).copied().ok_or_else(|| failed("stitch: a face reference"))).collect::<Result<_>>()?;
@@ -1831,7 +1830,7 @@ fn joining(one_curve: &dyn Fn(&Seg2, &Seg2) -> bool) -> impl Fn(&Seg2, &Seg2) ->
 /// One chain of a sheet as SMLib sweeps it: its curves on a plane, its segments in the order the
 /// curves run (with their numbers), and the numbers of each run of segments swept as one curve.
 struct SweptChain {
-    curves: Vec<solidcraft_smlib::sweeps::Curve>,
+    curves: Vec<tanit_smlib::sweeps::Curve>,
     numbered: Vec<Numbered>,
     runs: Vec<BTreeSet<usize>>,
 }
@@ -2259,7 +2258,7 @@ pub fn loft_sheet_square_ends(
     named_sheet(r, sources, &matched, all_closed, faced)
 }
 
-pub use solidcraft_kernel_api::op_values::SpaceLoftSection;
+pub use tanit_kernel_api::op_values::SpaceLoftSection;
 
 /// [`loft_sheet_with_rails`] for sections that include 3D sketch curves (or mixed planar and 3D
 /// sketch sections), all open, following up to 16 guide rails (`fit` saying how they reshape the
@@ -2391,7 +2390,7 @@ fn sheet_rows(
     all_closed: bool,
     rails: &[Vec<Vec3>],
     fit: crate::RailFit,
-) -> Result<Vec<Vec<solidcraft_geom::bspline::CurveN<4>>>> {
+) -> Result<Vec<Vec<tanit_geom::bspline::CurveN<4>>>> {
     let lofted = crate::loft_rails::railed(matched, all_closed, rails, fit)?;
     let curves: usize = lofted.iter().map(Vec::len).sum();
     if curves > solidcore_ops::sweep::MAX_CURVES {
@@ -2692,7 +2691,7 @@ fn closed_space_sections(sections: &[SpaceLoftSection], joins: Option<&[Vec<bool
                 }
                 let joined = solidcore_ops::sweep::join_loft_piece_parts(&pieces).map_err(|_| unpaired())?;
                 let solidcore_ops::sweep::Curve::Nurbs { degree, points, knots } = joined else { return Err(unpaired()) };
-                Ok(solidcraft_geom::bspline::CurveN {
+                Ok(tanit_geom::bspline::CurveN {
                     degree,
                     knots,
                     ctrl: points.iter().map(|q| [q[0] * q[3], q[1] * q[3], q[2] * q[3], q[3]]).collect(),
@@ -2787,7 +2786,7 @@ fn closed_runs(
     loops: &[(Plane, solidcore_record::Loop2)],
     flat: &[bool],
     pins: Pins,
-    curve: impl Fn(&[usize], &Plane, &Seg2) -> Result<solidcraft_geom::bspline::CurveN<4>>,
+    curve: impl Fn(&[usize], &Plane, &Seg2) -> Result<tanit_geom::bspline::CurveN<4>>,
 ) -> Result<(Vec<crate::loft_rails::Section>, bool)> {
     let reversed = crate::build::loft_reversed(loops)?;
     let numbered = loops.iter().map(|(p, _)| *p).zip(crate::numbered::number_loops(loops.iter().map(|(_, l)| l))).collect::<Vec<_>>();
@@ -2885,7 +2884,7 @@ fn open_runs(
     // Without connectors, the sections as open lofts have always been paired (existing designs
     // keep their walls); with them, as solidcore matches them.
     let given = if connectors.is_empty() { open_given(sections, joins) } else { open_given_matched(sections, joins, connectors)? };
-    let pieces: Vec<(Vec<solidcraft_geom::bspline::CurveN<4>>, Vec<bool>)> = given
+    let pieces: Vec<(Vec<tanit_geom::bspline::CurveN<4>>, Vec<bool>)> = given
         .iter()
         .map(|(plane, segs, joined)| {
             let curves = segs.iter().map(|(s, _)| crate::loft_rails::nurbs(&crate::freeform::segment(plane, s)?.0)).collect::<Result<_>>()?;
@@ -3018,7 +3017,7 @@ fn reversed_joins(joined: &[bool]) -> Vec<bool> {
 ///
 /// `tangent` (the new rules) also makes the tangent joints between runs tangent across the
 /// sections where their proportions differ.
-fn loft_runs(sections: &[(Vec<solidcraft_geom::bspline::CurveN<4>>, Vec<bool>)], tangent: bool) -> Result<Vec<Vec<solidcore_ops::sweep::LoftRun>>> {
+fn loft_runs(sections: &[(Vec<tanit_geom::bspline::CurveN<4>>, Vec<bool>)], tangent: bool) -> Result<Vec<Vec<solidcore_ops::sweep::LoftRun>>> {
     let given: Vec<solidcore_ops::sweep::LoftRunSection> = sections
         .iter()
         .map(|(curves, joins)| solidcore_ops::sweep::LoftRunSection {
@@ -3046,7 +3045,7 @@ fn too_many_pieces(n: usize) -> KernelError {
 fn open_space_sections(sections: &[SpaceLoftSection], joins: Option<&[Vec<bool>]>) -> Result<Vec<crate::loft_rails::Section>> {
     struct Raw {
         plane: Option<Plane>,
-        items: Vec<(solidcraft_geom::bspline::CurveN<4>, Option<Seg2>, usize)>,
+        items: Vec<(tanit_geom::bspline::CurveN<4>, Option<Seg2>, usize)>,
         joined: Vec<bool>,
     }
     let mut raw: Vec<Raw> = Vec::with_capacity(sections.len());
@@ -3122,7 +3121,7 @@ fn open_space_sections(sections: &[SpaceLoftSection], joins: Option<&[Vec<bool>]
     }
     let mut prev: Option<(Vec3, Vec3)> = None;
     for sec in &mut raw {
-        let ends = |items: &[(solidcraft_geom::bspline::CurveN<4>, Option<Seg2>, usize)]| {
+        let ends = |items: &[(tanit_geom::bspline::CurveN<4>, Option<Seg2>, usize)]| {
             let (s, _) = crate::loft_rails::curve_ends(&items.first()?.0)?;
             let (_, e) = crate::loft_rails::curve_ends(&items.last()?.0)?;
             Some((s, e))
@@ -3139,7 +3138,7 @@ fn open_space_sections(sections: &[SpaceLoftSection], joins: Option<&[Vec<bool>]
         }
         prev = ends(&sec.items);
     }
-    let pieces: Vec<(Vec<solidcraft_geom::bspline::CurveN<4>>, Vec<bool>)> =
+    let pieces: Vec<(Vec<tanit_geom::bspline::CurveN<4>>, Vec<bool>)> =
         raw.iter().map(|sec| (sec.items.iter().map(|(c, _, _)| c.clone()).collect(), sec.joined.clone())).collect();
     let runs = loft_runs(&pieces, joins.is_some())?;
     Ok(raw
@@ -3162,12 +3161,12 @@ fn open_space_sections(sections: &[SpaceLoftSection], joins: Option<&[Vec<bool>]
 /// SMLib's side of this module.
 mod imp {
     use cad_geom::det::DetMath;
-    use solidcraft_smlib::sweeps::{Affine, Curve, Ends, SweepFrame};
-    use solidcraft_smlib::{Brep as SmBrep, CheckLevel};
+    use tanit_smlib::sweeps::{Affine, Curve, Ends, SweepFrame};
+    use tanit_smlib::{Brep as SmBrep, CheckLevel};
 
     use super::*;
 
-    fn sm(what: &'static str) -> impl Fn(solidcraft_smlib::Error) -> KernelError {
+    fn sm(what: &'static str) -> impl Fn(tanit_smlib::Error) -> KernelError {
         move |e| crate::smlib_error(format!("SMLib {what}"), e)
     }
 
@@ -3312,9 +3311,9 @@ mod imp {
     /// (#32051): a distance past the face's radius of curvature on that side, where the offset
     /// folds over itself, or equal to it, where it collapses to a line. Each names the limit the
     /// kernel found. Anything else stays SMLib's own error.
-    fn offset_refused(d: f64, e: solidcraft_smlib::Error) -> KernelError {
+    fn offset_refused(d: f64, e: tanit_smlib::Error) -> KernelError {
         use solidcore_ops::{Error as Ops, OffsetRefusal as Why};
-        use solidcraft_smlib::Error as Sm;
+        use tanit_smlib::Error as Sm;
         let mm = crate::blend::trimmed_mm;
         let words = match &e {
             Sm::WallFolds { largest: Some(largest), .. } if largest.is_finite() && *largest > 0.0 => Some(format!(
@@ -3361,7 +3360,7 @@ mod imp {
     /// The sheet of SMLib's `curves` extruded `distance` along the unit `n`: one face each.
     pub(super) fn extruded_curves(curves: &[Curve], n: Vec3, distance: f64) -> Result<Brep> {
         checked(
-            &SmBrep::extrude(curves, a3(n), distance, 0.0, solidcraft_smlib::sweeps::DraftCorner::default(), false).map_err(sm("surface extrude"))?,
+            &SmBrep::extrude(curves, a3(n), distance, 0.0, tanit_smlib::sweeps::DraftCorner::default(), false).map_err(sm("surface extrude"))?,
             "surface extrude",
         )
     }
@@ -3608,7 +3607,7 @@ mod imp {
 
     /// The curves [`lofted`] skins its rows `sections` through, and the degree across them: ruled
     /// between two, cubic through four or more.
-    fn sheet_skin(sections: &[Vec<solidcraft_geom::bspline::CurveN<4>>]) -> (Vec<Vec<solidcore_ops::sweep::Curve>>, u32) {
+    fn sheet_skin(sections: &[Vec<tanit_geom::bspline::CurveN<4>>]) -> (Vec<Vec<solidcore_ops::sweep::Curve>>, u32) {
         let curves: Vec<Vec<solidcore_ops::sweep::Curve>> = sections
             .iter()
             .map(|s| {
@@ -3627,7 +3626,7 @@ mod imp {
     /// The first strip of the sheet [`lofted`] skins through its rows `sections` that has no area,
     /// as (row, curve, whether the skin's degree is above 1, so the whole column is on the line)
     /// (`solidcore_ops::sweep::loft_strip_without_area`, at the model's zone tolerance).
-    pub(super) fn strip_without_area(sections: &[Vec<solidcraft_geom::bspline::CurveN<4>>]) -> Result<Option<(usize, usize, bool)>> {
+    pub(super) fn strip_without_area(sections: &[Vec<tanit_geom::bspline::CurveN<4>>]) -> Result<Option<(usize, usize, bool)>> {
         let (curves, degree) = sheet_skin(sections);
         let tol = solidcore_ops::sweep::zone_tolerance().map_err(|e| failed(format!("surface loft: {e}")))?;
         Ok(solidcore_ops::sweep::loft_strip_without_area(&curves, degree, tol).map(|(section, curve)| (section, curve, degree > 1)))
@@ -3637,7 +3636,7 @@ mod imp {
     /// row and arrives at its last, with no end condition (#16528): solidcore's frames
     /// (`solidcore_ops::sweep::loft_sheet_end_frames`) at the middle of each end row's first curve,
     /// in the order of the rows.
-    pub(super) fn lofted_end_frames(sections: &[Vec<solidcraft_geom::bspline::CurveN<4>>]) -> Result<[crate::LoftEndFrame; 2]> {
+    pub(super) fn lofted_end_frames(sections: &[Vec<tanit_geom::bspline::CurveN<4>>]) -> Result<[crate::LoftEndFrame; 2]> {
         let (curves, degree) = sheet_skin(sections);
         let middle = solidcore_ops::sweep::LoftEndAt { curve: 0, fraction: 0.5 };
         let frames =
@@ -3680,7 +3679,7 @@ mod imp {
     /// solidcore's skin with those ends (`solidcore_ops::sweep::loft_sheet_with_ends`), checked as
     /// [`lofted`] checks its sheet.
     pub(super) fn lofted_with_ends(
-        sections: &[Vec<solidcraft_geom::bspline::CurveN<4>>],
+        sections: &[Vec<tanit_geom::bspline::CurveN<4>>],
         ends: [solidcore_ops::sweep::LoftEnd; 2],
     ) -> Result<(Brep, Option<Vec<Vec<usize>>>)> {
         let (curves, _) = sheet_skin(sections);
@@ -3697,7 +3696,7 @@ mod imp {
     }
 
     pub(super) fn lofted(
-        sections: &[Vec<solidcraft_geom::bspline::CurveN<4>>],
+        sections: &[Vec<tanit_geom::bspline::CurveN<4>>],
         leaves: [solidcore_ops::sweep::LoftLeave; 2],
         reversed: bool,
     ) -> Result<(Brep, Option<Vec<Vec<usize>>>)> {
@@ -4348,7 +4347,7 @@ mod tests {
         let plane = Plane { origin: Vec3::new(20.0, 0.0, 0.0), x: Vec3::X, y: Vec3::Z };
         let band = sweep_sheet_point_path_with(&plane, std::slice::from_ref(&line), &path, &SweepOptions::default()).unwrap();
         let length: f64 =
-            solidcraft_geom::catmull_rom::beziers(&flat).unwrap().into_iter().map(|p| SpaceBezier::cubic(p).unwrap().length().unwrap()).sum();
+            tanit_geom::catmull_rom::beziers(&flat).unwrap().into_iter().map(|p| SpaceBezier::cubic(p).unwrap().length().unwrap()).sum();
         // One wall, its two ends one seam: the seam and the line's two ends round the path.
         assert!(band.is_surface() && band.face_count() == 1 && band.edge_count() == 3, "{} faces, {} edges", band.face_count(), band.edge_count());
         let area = measure(&band).unwrap().area;
@@ -5050,8 +5049,8 @@ mod tests {
     /// moves by at most 2πr·t·(R1/R)²·τ(1 + sin α_r)/cos α_r. The result's own edge
     /// tolerances stay within τ·R1/R, the offset of the input's.
     fn thicken_a_sphere_patch_across_its_seam(outer: f64) {
-        use solidcraft_kernel_api::profiles::{ProfileCurve, Profiles as _};
         use std::f64::consts::{PI, TAU};
+        use tanit_kernel_api::profiles::{ProfileCurve, Profiles as _};
         let (a, t, top, inner) = (2.655, 0.03, 0.5f64, outer - 1.0);
         let arc = |r: f64| ProfileCurve::Arc { center: [0.0; 3], axis: [0.0, 1.0, 0.0], reference: [0.0, 0.0, 1.0], radius: r, start: 0.0, end: top };
         let at = |r: f64| [r * top.det_sin(), 0.0, r * top.det_cos()];

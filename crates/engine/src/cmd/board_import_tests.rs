@@ -2,9 +2,9 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_io::{DrillArc, DrillHit, DrillSlot, Drills, Geom2};
-use solidcraft_kernel::api::record::{Vec2, Vec3};
+use tanit_derive::json;
+use tanit_io::{DrillArc, DrillHit, DrillSlot, Drills, Geom2};
+use tanit_kernel::api::record::{Vec2, Vec3};
 
 use super::{Board, Finish, Origin, build_board, trace_steps};
 use crate::Session;
@@ -98,7 +98,7 @@ fn a_board_with_four_holes_has_the_volume_of_the_board_less_the_holes() {
     let board = st.bodies.iter().find(|b| b.name == "Board").unwrap_or_else(|| panic!("no Board"));
     let colours = s.doc.face_colors(board);
     for (z, want) in [(1.6, [0x1d, 0x6b, 0x40]), (0.0, [0x1d, 0x6b, 0x40])] {
-        let face = solidcraft_doc::appearance::face_index_at(board, Vec3::new(15.0, 10.0, z)).unwrap_or_else(|| panic!("no face at z {z}"));
+        let face = tanit_doc::appearance::face_index_at(board, Vec3::new(15.0, 10.0, z)).unwrap_or_else(|| panic!("no face at z {z}"));
         let look = colours.iter().find(|(i, _)| *i == face).map(|(_, l)| l.color);
         assert_eq!(look, Some(want), "the mask at z {z}: {colours:?}");
     }

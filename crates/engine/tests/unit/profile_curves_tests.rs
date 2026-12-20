@@ -3,11 +3,11 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::MeshGeom;
+use tanit_derive::json;
+use tanit_geom::MeshGeom;
 
 use crate::Session;
-use solidcraft_doc::{FeatureKind, ProfileSel};
+use tanit_doc::{FeatureKind, ProfileSel};
 
 fn run(s: &mut Session, id: &str, p: Value) -> Value {
     match s.execute(id, &p) {
@@ -17,7 +17,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 }
 
 fn volumes(s: &Session) -> Vec<f64> {
-    s.model.state().bodies.iter().map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume).collect()
+    s.model.state().bodies.iter().map(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(1e-2)).unwrap().measure().volume).collect()
 }
 
 fn last_error(s: &Session) -> Option<String> {
@@ -71,7 +71,7 @@ fn a_profile_picked_by_curves_follows_a_parameter_change() {
     if let Some(f) = s.doc_mut().feature_mut(id)
         && let FeatureKind::Extrude { profiles, .. } = &mut f.kind
     {
-        *profiles = ProfileSel::Points { points: vec![solidcraft_kernel::api::record::Vec2::new(25.0, 10.0)] };
+        *profiles = ProfileSel::Points { points: vec![tanit_kernel::api::record::Vec2::new(25.0, 10.0)] };
     }
     s.refresh();
     assert!((volumes(&s)[0] - 6000.0).abs() < 1.0);
@@ -125,7 +125,7 @@ fn spans(s: &Session, id: &str) -> Vec<usize> {
 /// The bodies' exact volumes: a region bounded by a conic or a spline is off by the chord error
 /// in [`volumes`].
 fn exact_volumes(s: &Session) -> Vec<f64> {
-    s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect()
+    s.model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).collect()
 }
 
 /// A vertical line `id` at x = 1 from the parabola up to the chord, in the sketch being edited.
@@ -389,7 +389,7 @@ fn explicit_curve_pick_normalizes_repeats_before_save_and_parameter_edit() {
     run(&mut s, "solid.extrude", json!({"sketch":"Tray","profiles":[{"curves":["top","bottom","div","left","bottom","top"]}],"distance":10}));
     let ProfileSel::Curves { loops, .. } = extrude_kind(&s) else { panic!("{:?}", extrude_kind(&s)) };
     assert_eq!(loops, vec![vec!["top", "bottom", "div", "left"]]);
-    let mut reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     run(&mut reopened, "parameters.change", json!({"name":"split","expression":"20 mm"}));
     assert_eq!(last_error(&reopened), None);
     assert!((volumes(&reopened)[0] - 4000.0).abs() < 1.0);
@@ -406,7 +406,7 @@ fn repeated_explicit_curve_ids_do_not_count_split_graph_spans() {
     run(&mut s, "solid.extrude", json!({"sketch":"S","profiles":[{"curves":["d","a","a","a","c","b"]}],"distance":2}));
     let ProfileSel::Curves { loops, .. } = extrude_kind(&s) else { panic!("{:?}", extrude_kind(&s)) };
     assert_eq!(loops, vec![vec!["d", "a", "c", "b"]]);
-    let reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     assert_eq!(last_error(&reopened), None);
     assert!((volumes(&reopened)[0] - 200.0).abs() < 1e-3);
 }
@@ -477,7 +477,7 @@ fn curve_picks_save_load_and_edit() {
         json!({"sketch": "Tray", "profiles": [{"curves": ["left", "bottom", "div", "top"]}], "distance": 10, "name": "Bay"}),
     );
     let text = serde_json::to_string(&*s.doc).unwrap();
-    let doc = solidcraft_doc::format::read(&text).unwrap();
+    let doc = tanit_doc::format::read(&text).unwrap();
     let mut t = crate::session_new(doc);
     assert_eq!(extrude_kind(&t), extrude_kind(&s));
     run(&mut t, "parameters.change", json!({"name": "split", "expression": "20 mm"}));
@@ -492,7 +492,7 @@ fn curve_picks_save_load_and_edit() {
     let saved = serde_json::to_string(&extrude_kind(&s)).unwrap();
     let old = text.replace(&saved, r#"{"type":"points","points":[[25.0,10.0]]}"#);
     assert_ne!(old, text);
-    let t = crate::session_new(solidcraft_doc::format::read(&old).unwrap());
+    let t = crate::session_new(tanit_doc::format::read(&old).unwrap());
     assert!((volumes(&t)[0] - 6000.0).abs() < 1.0, "{:?}", volumes(&t));
 }
 
@@ -539,7 +539,7 @@ fn a_profiles_list_can_mix_an_index_with_curves_and_points() {
     run(&mut s, "solid.extrude", json!({"sketch": "Pair", "profiles": [{"point": [5, 5]}, ["b1", "b2", "b3", "b4"]], "distance": 5}));
     assert!((volumes(&s).iter().sum::<f64>() - 1000.0).abs() < 1e-3, "{:?}", volumes(&s));
     let mut s = two_squares();
-    let first = solidcraft_doc::profile_selection_indices(
+    let first = tanit_doc::profile_selection_indices(
         s.model.state().sketch(s.doc.features.last().map(|f| f.id).unwrap_or(0)).unwrap(),
         &ProfileSel::Curves { loops: vec![vec!["a1".into(), "a2".into(), "a3".into(), "a4".into()]], sides: Vec::new() },
     )
@@ -663,7 +663,7 @@ fn twin_regions_picked_by_a_mixed_list_follow_a_change_of_the_regions() {
         let first = {
             let st = s.model.state();
             let profiles = &st.sketch(id).unwrap().profiles;
-            solidcraft_sketch::profile_at_point(profiles, solidcraft_kernel::api::record::Vec2::new(TWIN_PICKS[0][0], TWIN_PICKS[0][1])).unwrap()
+            tanit_sketch::profile_at_point(profiles, tanit_kernel::api::record::Vec2::new(TWIN_PICKS[0][0], TWIN_PICKS[0][1])).unwrap()
         };
         let profiles = json!([first, {"point": TWIN_PICKS[1]}, {"point": TWIN_PICKS[2]}, {"point": TWIN_PICKS[3]}, {"point": ELLIPSE_PICK}]);
         run(&mut s, "solid.extrude", json!({"sketch": "s", "profiles": profiles, "distance": 2, "name": "E"}));
@@ -684,7 +684,7 @@ fn twin_regions_picked_by_a_mixed_list_follow_a_change_of_the_regions() {
     // Each point is kept as it is alone in a list; the ellipse's region is saved by its boundary.
     assert!(matches!(&picks[1..4], [ProfileSel::Points { .. }, ProfileSel::Points { .. }, ProfileSel::Points { .. }]), "{picks:?}");
     assert!(matches!(&picks[4], ProfileSel::WholeBoundaries { .. }), "{picks:?}");
-    assert_eq!(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved picks reopen");
+    assert_eq!(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved picks reopen");
     assert!((total(&s) - total(&by_points("3.04 mm", &TWIN_PICKS))).abs() < 1e-3);
     // The radius grows until the line no longer cuts the lens: the regions are renumbered.
     run(&mut s, "parameters.change", json!({"name": "r", "expression": "3.45 mm"}));
@@ -797,7 +797,7 @@ fn a_rectangle_corner_bounded_by_a_parabolic_conic_extrudes() {
     let bodies = &s.model.state().bodies;
     assert_eq!(bodies.len(), 1);
     assert!(bodies[0].body.validity().is_empty(), "{:?}", bodies[0].body.validity());
-    let measured = solidcraft_kernel::measure(&bodies[0].body).unwrap();
+    let measured = tanit_kernel::measure(&bodies[0].body).unwrap();
     assert!((measured.volume - 500.0 / 3.0).abs() < 1e-6, "{}", measured.volume);
 }
 

@@ -18,7 +18,7 @@
 //! reason. Everything this module refuses is an error, never a quietly worse surface.
 
 use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::bridge::{Frame, bridge};
@@ -27,7 +27,7 @@ use crate::{KernelError, Result};
 /// The most stations a boundary of a patch may carry.
 const MAX_SAMPLES: usize = 512;
 
-pub use solidcraft_kernel_api::op_values::Boundary;
+pub use tanit_kernel_api::op_values::Boundary;
 
 /// A two-sided patch: one face that meets boundary `i` at the continuity its `order` asks for (G0 up
 /// to G3), with `samples` stations every boundary must carry and `crown` shaping the middle of the

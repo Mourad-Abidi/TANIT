@@ -1,29 +1,29 @@
 // The root of each engine test binary includes this file (`include!`), so its tests name these as
 // `crate::session()` and so on. Every session a test makes comes from here: the commands of the
-// family crates (crates/engine-*) are installed first (`solidcraft_engine_app::install`), and a
+// family crates (crates/engine-*) are installed first (`tanit_engine_app::install`), and a
 // command lookup before that panics.
 
-/// [`solidcraft_engine::Session::default`], with every command family installed.
+/// [`tanit_engine::Session::default`], with every command family installed.
 #[allow(dead_code)]
-pub(crate) fn session() -> solidcraft_engine::Session {
-    solidcraft_engine_app::install();
-    solidcraft_engine::Session::default()
+pub(crate) fn session() -> tanit_engine::Session {
+    tanit_engine_app::install();
+    tanit_engine::Session::default()
 }
 
-/// [`solidcraft_engine::Session::new`], with every command family installed.
+/// [`tanit_engine::Session::new`], with every command family installed.
 #[allow(dead_code)]
-pub(crate) fn session_new(doc: solidcraft_doc::Document) -> solidcraft_engine::Session {
-    solidcraft_engine_app::install();
-    solidcraft_engine::Session::new(doc)
+pub(crate) fn session_new(doc: tanit_doc::Document) -> tanit_engine::Session {
+    tanit_engine_app::install();
+    tanit_engine::Session::new(doc)
 }
 
-/// [`solidcraft_engine::Session::opened_at`], with every command family installed.
+/// [`tanit_engine::Session::opened_at`], with every command family installed.
 #[allow(dead_code)]
 pub(crate) fn session_opened_at(
-    doc: solidcraft_doc::Document,
-    saved: Option<&solidcraft_doc::SavedModel>,
+    doc: tanit_doc::Document,
+    saved: Option<&tanit_doc::SavedModel>,
     path: Option<&str>,
-) -> solidcraft_engine::Session {
-    solidcraft_engine_app::install();
-    solidcraft_engine::Session::opened_at(doc, saved, path)
+) -> tanit_engine::Session {
+    tanit_engine_app::install();
+    tanit_engine::Session::opened_at(doc, saved, path)
 }

@@ -14,13 +14,13 @@ mod core {
 
 use optical_components::Triangle as Retained;
 use retained_separation::{SeparationBudget, certify_pair, clearance_if_close};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::job::{CancelToken, ErrorCode, JobError};
 use std::{
     error::Error,
     fs,
     path::{Path, PathBuf},
 };
+use tanit_kernel_api::Vec3;
+use tanit_render::job::{CancelToken, ErrorCode, JobError};
 
 // The standalone example shares pair and clearance code. These never enter the
 // runtime validate() entrypoint, which requires the renderer's packed records.

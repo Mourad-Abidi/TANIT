@@ -28,8 +28,8 @@
 use std::fmt::Write;
 
 use cad_values::Vec2;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::paper::{Clip, FillRule, GridDashes, GridItem, GridPath, GridPoint, GridReport, Picture, Pictures, Piece, Prepared};
+use tanit_geom::Aabb2;
+use tanit_geom::paper::{Clip, FillRule, GridDashes, GridItem, GridPath, GridPoint, GridReport, Picture, Pictures, Piece, Prepared};
 
 use super::png::{PICTURE_DPI, picture_png};
 use super::{LineRole, Lines, NANOMETRES, PaperColour, line_role};
@@ -208,7 +208,7 @@ impl Writer {
             self.out.push('"');
         }
         self.out.push_str(" href=\"data:image/png;base64,");
-        self.out.push_str(&solidcraft_doc::canvas::base64_encode(&png));
+        self.out.push_str(&tanit_doc::canvas::base64_encode(&png));
         Ok(true)
     }
 

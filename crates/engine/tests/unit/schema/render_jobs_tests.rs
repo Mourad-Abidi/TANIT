@@ -1,6 +1,6 @@
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_render::job::{CpuHost, JobId, Phase};
+use tanit_derive::json;
+use tanit_render::job::{CpuHost, JobId, Phase};
 
 use super::{
     CancelParams, CopyParams, ExportParams, ImageCopied, ImageExported, JobPhase, PinParams, RegradeParams, RenderCancelled, RenderProgress,

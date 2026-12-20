@@ -3,7 +3,7 @@ use cad_geom::det::DetMath;
 use solidcore_record::brep::{
     Brep as Record, Curve, Curve2, Edge, EdgeUseRef, Face, Loop, OrientedEdge, OrientedFace, Region, Shell, Surface, Vertex,
 };
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 /// A closed polyhedron record from its corner points and its faces, each a cycle of corner
 /// indices counter-clockwise seen from outside: planar faces, straight edges, canonical order.
@@ -245,7 +245,7 @@ fn arcs_past_a_turn_come_a_turn_back() {
 fn only_a_tube_clear_of_its_axis_is_a_ring_torus() {
     let ring = |major: f64| {
         let frame = solidcore_record::brep::Frame { origin: [major, 0.0, 0.0], x_axis: [1.0, 0.0, 0.0], y_axis: [0.0, 0.0, 1.0] };
-        let (profile, _) = solidcraft_kernel_services::brep::form::curve(&Curve::Circle { frame, radius: 1.0 }, [-1.0, 1.0]).unwrap();
+        let (profile, _) = tanit_kernel_services::brep::form::curve(&Curve::Circle { frame, radius: 1.0 }, [-1.0, 1.0]).unwrap();
         let identity = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
         let surface =
             Surface::PlacedRevolution { profile: Box::new(profile), origin: [0.0; 3], axis: [0.0, 0.0, 1.0], matrix: identity, forward: false };
@@ -282,7 +282,7 @@ fn a_ring_torus_from_a_revolution_keeps_its_tube_within_one_turn() {
     let half_turn = [[1.0, 0.0, 0.0, 0.0], [0.0, c, s, 0.0], [0.0, -s, c, 0.0], [5.0, 7.0, -3.0, 1.0]];
     for (t0, t1) in [(0.0, FRAC_PI_2), (-0.5, 0.5), (-FRAC_PI_2, 0.0), (FRAC_PI_2, PI), (-PI, -FRAC_PI_2), (0.2, 1.3), (3.0, 3.5)] {
         let frame = solidcore_record::brep::Frame { origin: [3.0, 0.0, 0.0], x_axis: [1.0, 0.0, 0.0], y_axis: [0.0, 0.0, 1.0] };
-        let (profile, interval) = solidcraft_kernel_services::brep::form::curve(&Curve::Circle { frame, radius: 1.0 }, [t0, t1]).unwrap();
+        let (profile, interval) = tanit_kernel_services::brep::form::curve(&Curve::Circle { frame, radius: 1.0 }, [t0, t1]).unwrap();
         for matrix in [identity, half_turn] {
             let surface =
                 Surface::PlacedRevolution { profile: Box::new(profile.clone()), origin: [0.0; 3], axis: [0.0, 0.0, 1.0], matrix, forward: false };

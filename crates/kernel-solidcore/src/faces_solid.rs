@@ -6,7 +6,7 @@
 use solidcore_step::geom::{BSplineCurve, Curve, CurveForm, KnotSpec, Logical, Placement, Surface};
 use solidcore_step::p21::Param;
 use solidcore_step::write::{GeomWriter, Writer};
-use solidcraft_kernel_api::faces::{self, Frame};
+use tanit_kernel_api::faces::{self, Frame};
 
 use crate::body::Body;
 use crate::{KernelError, Result};
@@ -42,7 +42,7 @@ fn usable(body: Body) -> Result<Body> {
         Ok(crate::validation::Checked::Failed(failure)) if crate::validation::fails_beyond_warnings(&failure) => Err(KernelError::Invalid(format!(
             "the reconstructed solid fails SMLib's check, so modelling features would refuse it ({failure}): convert the mesh with the Standard method instead"
         ))),
-        Err(stopped) if crate::watch::cancelled() || solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Err(stopped),
+        Err(stopped) if crate::watch::cancelled() || tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Err(stopped),
         _ => Ok(body),
     }
 }

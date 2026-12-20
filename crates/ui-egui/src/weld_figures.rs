@@ -2,9 +2,9 @@
 //! These are illustrations only; dimension hit targets focus the corresponding form field.
 
 use egui::{Color32, FontId, Painter, Pos2, Sense, Shape, Stroke, TextFormat, Vec2, pos2, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
-pub(crate) use solidcraft_ui_intent::form::weld::{FigureState, SizeFigure};
+pub(crate) use tanit_ui_intent::form::weld::{FigureState, SizeFigure};
 
 pub(crate) fn from_panel(p: &crate::weld_panel::WeldPanelState) -> FigureState {
     let s = &p.size;
@@ -81,7 +81,7 @@ pub(crate) fn paint_size_figure(ui: &mut egui::Ui, tokens: &Tokens, figure: Size
     for (letter, bounds) in drawing.letters.into_inner() {
         let hit = bounds.expand(tokens.space_2).intersect(rect);
         let button = ui.interact(hit, ui.make_persistent_id(("dimension", letter)), Sense::click());
-        solidcraft_ui_registry::publish_target(&format!("weld:dimension:{letter}"), hit);
+        tanit_ui_registry::publish_target(&format!("weld:dimension:{letter}"), hit);
         if button.clicked() {
             focus = Some(letter);
         }
@@ -172,7 +172,7 @@ impl Drawing<'_> {
         let font_size = self.tokens.font_body.max(self.tokens.font_body * self.scale);
         let mut job = egui::text::LayoutJob::default();
         job.append(
-            solidcraft_ui_text::tr_by_id(&format!("ui.weld.dim.{text}")),
+            tanit_ui_text::tr_by_id(&format!("ui.weld.dim.{text}")),
             0.0,
             TextFormat { font_id: FontId::monospace(font_size), color: self.tokens.text, italics: true, ..Default::default() },
         );

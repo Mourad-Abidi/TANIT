@@ -80,10 +80,10 @@ use std::sync::Arc;
 use super::measure::{self, AngleFrom, Cone, Cylinder, LinearDirection, Measured, Reading, SilhouetteSide, Sphere, Torus};
 use cad_values::{Plane, Seg2, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::drawing_view::{Invalid, is_paper_coordinate};
-use solidcraft_geom::paper::MAX_SIDE_MM;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::brep::{Curve, Frame};
+use tanit_geom::drawing_view::{Invalid, is_paper_coordinate};
+use tanit_geom::paper::MAX_SIDE_MM;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::brep::{Curve, Frame};
 
 use super::coverage::{edge_makers, face_maker};
 use super::flat_ref::{self, FlatFeatures, FlatPlace, FlatRef};
@@ -99,9 +99,9 @@ use crate::tolerance::{
     DimensionStyle, DimensionValue, DimensionWarning, Repeat, Role, Tolerance, TolerancePresentation, ToleranceText, format_dimension,
     format_limits_pair,
 };
-use solidcraft_feature_drawing::arc_span::{CircleArc, arcs_span_across};
-use solidcraft_feature_drawing::line_intersection::{self, Line3};
-use solidcraft_kernel::{EdgeCircle, FaceSurface, PointClass, edge_circle, face_surface};
+use tanit_feature_drawing::arc_span::{CircleArc, arcs_span_across};
+use tanit_feature_drawing::line_intersection::{self, Line3};
+use tanit_kernel::{EdgeCircle, FaceSurface, PointClass, edge_circle, face_surface};
 
 use crate::appearance::{face_index_at, pick_tolerance};
 pub use crate::model_ref::{
@@ -306,7 +306,7 @@ pub(crate) const DIAMETER_SIGN: &str = "Ø";
 
 /// A tolerance or ISO 286 fit code on a single dimension (#26390): the one type sketch dimensions,
 /// model annotations and drawing dimensions share (RFC 0025, §4.3), saved as drawings always saved it.
-pub use solidcraft_sketch::DimensionTolerance;
+pub use tanit_sketch::DimensionTolerance;
 
 /// One dimension of a drawing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -350,10 +350,10 @@ pub struct Dimension {
     /// ([`super::Drawing::dimension_ends`]): whichever end the view shows on the left. A radius has
     /// this end only, and a diameter's is the rim nearest its text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first_end: Option<solidcraft_geom::paper::annotate::EndStyle>,
+    pub first_end: Option<tanit_geom::paper::annotate::EndStyle>,
     /// How its dimension lines end at the other end, over its sheet's end style.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub second_end: Option<solidcraft_geom::paper::annotate::EndStyle>,
+    pub second_end: Option<tanit_geom::paper::annotate::EndStyle>,
 }
 
 /// One of the model's own dimensions, by what defines it: ids, so it is still the same one after
@@ -928,7 +928,7 @@ impl Document {
         let b = picker.state.bodies.get(body).ok_or_else(|| DocError::Invalid("the body picked no longer exists".into()))?;
         let not_straight = || DocError::Invalid(format!("edge {edge} of `{}` isn't straight: give a straight edge", b.name));
         // The model's edges are listed in the record's order, so the pick's index is the record's.
-        if !b.body.edge_exact(edge).is_some_and(|e| matches!(e.curve, solidcraft_kernel::api::record::brep::Curve::Line { .. })) {
+        if !b.body.edge_exact(edge).is_some_and(|e| matches!(e.curve, tanit_kernel::api::record::brep::Curve::Line { .. })) {
             return Err(not_straight());
         }
         let ends = b.body.topology().edge_vertices(edge).ok_or_else(not_straight)?;
@@ -996,7 +996,7 @@ impl Document {
     pub fn face_round_ends(&self, model: &Model, pick: &EdgePick, path: &[u64]) -> Option<[usize; 2]> {
         let mut picker = Picker::new(self, model, path);
         let (body, face) = picker.face(pick).ok()?;
-        let edges = solidcraft_kernel::face_edge_indices(&picker.state.bodies.get(body)?.body, face);
+        let edges = tanit_kernel::face_edge_indices(&picker.state.bodies.get(body)?.body, face);
         let mut round: Vec<usize> = edges.into_iter().filter(|&edge| picker.round(body, edge).is_ok()).collect();
         round.sort_unstable();
         round.dedup();
@@ -1089,7 +1089,7 @@ impl Document {
         let mut square: Vec<(usize, f64)> = Vec::new();
         for f in 0..b.body.face_count() {
             let Some(plane) = b.body.planar_face(f) else { continue };
-            match solidcraft_kernel::affine::square_plane_offset(&frame, plane.origin.into(), plane.normal().into(), axis) {
+            match tanit_kernel::affine::square_plane_offset(&frame, plane.origin.into(), plane.normal().into(), axis) {
                 Ok(Some(offset)) => square.push((f, offset)),
                 Ok(None) => {}
                 Err(why) => return Err(axis_refusal(why)),
@@ -1176,7 +1176,7 @@ impl Document {
         }
         for (i, (surface, faces)) in rounds.iter().enumerate() {
             if let Curved::Sphere(sphere) = surface {
-                let offset = |point: Vec3| solidcraft_kernel::affine::distance_along([0.0; 3], along.into(), point.into());
+                let offset = |point: Vec3| tanit_kernel::affine::distance_along([0.0; 3], along.into(), point.into());
                 if let Some(from) = sphere_tangent(b, frame, *sphere, faces, -along, tol).map(offset)
                     && low.is_none_or(|(_, at, _)| from < at - tol)
                 {
@@ -1190,7 +1190,7 @@ impl Document {
                 continue;
             }
             let Curved::Cylinder(c) = surface else { continue };
-            let round = solidcraft_feature_drawing::round_reach::Round {
+            let round = tanit_feature_drawing::round_reach::Round {
                 origin: apply_point(frame, c.origin),
                 axis: apply_vector(frame, c.axis),
                 radius: c.radius,
@@ -1243,7 +1243,7 @@ impl Document {
         tol: f64,
     ) -> Option<DimensionKind> {
         let along = if vertical { basis.y } else { basis.x };
-        let offset = |point: Vec3| solidcraft_kernel::affine::distance_along([0.0; 3], along.into(), point.into());
+        let offset = |point: Vec3| tanit_kernel::affine::distance_along([0.0; 3], along.into(), point.into());
         let corners: Vec<(Vec3, f64)> =
             (0..b.body.vertex_count()).filter_map(|v| b.body.vertex_point(v)).map(|p| apply_point(frame, p)).map(|p| (p, offset(p))).collect();
         let low = corners.iter().map(|c| c.1).min_by(f64::total_cmp)?;
@@ -1262,7 +1262,7 @@ impl Document {
         };
         // Of the corners at each extreme, the pair nearest one depth: a line in the view's plane
         // isn't foreshortened, so its reading can't be switched to a longer true length.
-        let depth = |p: Vec3| solidcraft_kernel::affine::distance_along([0.0; 3], basis.normal().into(), p.into());
+        let depth = |p: Vec3| tanit_kernel::affine::distance_along([0.0; 3], basis.normal().into(), p.into());
         let (lows, highs) = (named(low), named(high));
         let (a, b) = lows
             .iter()
@@ -1302,7 +1302,7 @@ impl Document {
         let tol = surface_tolerance(b);
         let fits = |radius: f64| (2.0 * radius - extent).abs() <= tol * 10.0;
         // Worked in the body's own frame, which the occurrence carries rigidly to the design's.
-        let local = |d: Vec3| solidcraft_kernel::affine::line_in_frame(frame, [0.0; 3], d.into()).ok().map(|(_, d)| d);
+        let local = |d: Vec3| tanit_kernel::affine::line_in_frame(frame, [0.0; 3], d.into()).ok().map(|(_, d)| d);
         let way = local(if vertical { basis.y } else { basis.x })?;
         let view = local(basis.normal())?;
         // How nearly `a` runs along `b`, either way (the kernel's cosine).
@@ -1351,7 +1351,7 @@ impl Document {
         let state = model.state();
         let b = state.bodies.iter().find(|b| b.name == body && !b.body.is_mesh())?;
         let frame = self.body_frame_at(b, path).ok()?;
-        let along_one = solidcraft_kernel::affine::along_own_axes(&frame, axis.into()).ok()?;
+        let along_one = tanit_kernel::affine::along_own_axes(&frame, axis.into()).ok()?;
         if along_one { body_extent(b, &frame, axis.into()).ok() } else { None }
     }
 
@@ -1712,7 +1712,7 @@ fn edge_plane_crossings(b: &ModelBody, frame: &Mat, index: usize, plane: &Plane)
     let local = mat_inverse(frame).and_then(|back| map_plane(&back, plane)).ok_or("its body isn't placed")?;
     // The interval is in the parameter of the form the kernel holds the edge as, when it has one.
     let curve = exact.form.as_ref().unwrap_or(&exact.curve);
-    let hits = solidcraft_kernel::curves::piece_plane_crossings(&[(curve, exact.interval)], &local).map_err(|e| e.to_string())?;
+    let hits = tanit_kernel::curves::piece_plane_crossings(&[(curve, exact.interval)], &local).map_err(|e| e.to_string())?;
     Ok(hits.into_iter().map(|q| apply_point(frame, local.to_world(q))).collect())
 }
 
@@ -1827,9 +1827,9 @@ struct OnCylinder {
 
 impl OnCylinder {
     /// Whether the silhouette `way` from the axis reaches the trimmed faces.
-    fn covers(&self, b: &ModelBody, way: Vec3) -> solidcraft_kernel::Result<bool> {
+    fn covers(&self, b: &ModelBody, way: Vec3) -> tanit_kernel::Result<bool> {
         let Cylinder { origin, axis, radius } = self.local_cylinder;
-        let local = mat_inverse(&self.frame).ok_or_else(|| solidcraft_kernel::KernelError::Invalid("its occurrence flattens it".into()))?;
+        let local = mat_inverse(&self.frame).ok_or_else(|| tanit_kernel::KernelError::Invalid("its occurrence flattens it".into()))?;
         let radial = apply_vector(&local, way);
         let [through, normal] = cad_geom::cylinder::generator(origin.into(), axis.into(), radius, radial.into()).map(Vec3::from);
         b.body.cylinder_generator_meets_faces(&self.faces, through, axis, normal, self.tol)
@@ -1847,7 +1847,7 @@ impl OnCylinder {
             .face_boundary_ends(&self.faces, axis)
             .map_err(|e| Status::Unmeasurable(e.to_string()))?
             .ok_or_else(|| Status::Unmeasurable("the cylinder's faces have no boundary curves".into()))?;
-        Ok(ends.map(|p| solidcraft_kernel::affine::distance_along(origin.into(), axis.into(), p.into())))
+        Ok(ends.map(|p| tanit_kernel::affine::distance_along(origin.into(), axis.into(), p.into())))
     }
 
     /// Put the extension points at the full axial span, on this side of the cylinder.
@@ -1872,7 +1872,7 @@ impl OnPlane {
     /// The face's two ends as the view through `basis` sees it, edge-on: a line on paper.
     fn ends(&self, b: &ModelBody, basis: &Plane) -> std::result::Result<Option<[Vec3; 2]>, Status> {
         let across = basis.normal().cross(self.normal);
-        let across = solidcraft_kernel::affine::directed_unit(across.into())
+        let across = tanit_kernel::affine::directed_unit(across.into())
             .map(Vec3::from)
             .ok_or_else(|| Status::Unmeasurable("a face isn't edge-on in this view".into()))?;
         let local = mat_inverse(&self.frame).ok_or_else(|| Status::lost("its occurrence flattens it"))?;
@@ -1887,7 +1887,7 @@ impl OnPlane {
 /// one of the trimmed faces on the sphere. The occurrence frame is rigid.
 fn sphere_tangent(b: &ModelBody, frame: &Mat, sphere: Sphere, faces: &[usize], way: Vec3, tol: f64) -> Option<Vec3> {
     let local_way = apply_vector(&mat_inverse(frame)?, way);
-    let local_way = Vec3::from(solidcraft_kernel::affine::directed_unit(local_way.into())?);
+    let local_way = Vec3::from(tanit_kernel::affine::directed_unit(local_way.into())?);
     let point = sphere.center + local_way * sphere.radius;
     faces.iter().any(|&f| b.body.point_lies_on_face(f, point, tol).is_ok_and(|p| p.is_some())).then(|| apply_point(frame, point))
 }
@@ -1937,7 +1937,7 @@ impl Bound {
             }
             Bound::Round(on) => {
                 let Cylinder { origin, axis, radius } = on.cylinder;
-                let round = solidcraft_feature_drawing::round_reach::Round { origin, axis, radius };
+                let round = tanit_feature_drawing::round_reach::Round { origin, axis, radius };
                 let (way, point) = round.tangent_away(along, other.origin(), on.tol).map_err(|e| Status::Unmeasurable(e.reason.to_string()))?;
                 let b = state.bodies.get(on.body).ok_or_else(|| Status::lost("its body no longer exists"))?;
                 if !on.sees(b, way)? {
@@ -1948,7 +1948,7 @@ impl Bound {
             Bound::Sphere(on, sphere) => {
                 let b = state.bodies.get(on.body).ok_or_else(|| Status::lost("its body no longer exists"))?;
                 let tangent = |way| sphere_tangent(b, &on.frame, *sphere, &on.faces, way, on.tol).map(|point| (point, way));
-                let gap = solidcraft_kernel::affine::distance_along(self.origin().into(), along.into(), other.origin().into());
+                let gap = tanit_kernel::affine::distance_along(self.origin().into(), along.into(), other.origin().into());
                 // A trim can leave just one tangent, even when the other face is level with
                 // the centre or lies between that centre and the surviving tangent.
                 let side = match (tangent(-along), tangent(along)) {
@@ -2212,7 +2212,7 @@ impl<'a> Lookup<'a> {
                     set.farthest.foreshortened = true;
                 }
                 // A zero-distance ordinate is implied by the origin's 0 on paper. A baseline needs a span for each member.
-                if baseline && set.members.iter().any(|m| m.value <= solidcraft_geom::EPS) {
+                if baseline && set.members.iter().any(|m| m.value <= tanit_geom::EPS) {
                     return Err(Status::Unmeasurable("a target in line with its origin has no distance to dimension".into()));
                 }
                 Ok(Found { members: set.members, ..Found::new(set.farthest, points, exact) })
@@ -2447,7 +2447,7 @@ impl<'a> Lookup<'a> {
             Curved::Sphere(_) | Curved::Torus(_) => None,
         })?;
         let origin = apply_point(&on.frame, local_origin);
-        let dir = solidcraft_kernel::affine::directed_unit(apply_vector(&on.frame, local_axis).into())
+        let dir = tanit_kernel::affine::directed_unit(apply_vector(&on.frame, local_axis).into())
             .map(Vec3::from)
             .ok_or_else(|| Status::lost("its occurrence flattens it"))?;
         Ok((on, origin, dir))
@@ -2466,13 +2466,13 @@ impl<'a> Lookup<'a> {
         };
         let (on, origin, axis) = self.axis(face)?;
         // Within EDGE_ON (a sine) of the view's normal: 1 - |cos| is then at most EDGE_ON² / 2.
-        let cosine = solidcraft_kernel::direction_cosine(axis.into(), basis.normal().into());
+        let cosine = tanit_kernel::direction_cosine(axis.into(), basis.normal().into());
         if cosine.is_none_or(|c| 1.0 - c.abs() <= EDGE_ON * EDGE_ON / 2.0) {
             return Err(Status::Unmeasurable(format!("the view looks along face `{}`'s axis: it draws no line there", face.name)));
         }
         let state = Arc::clone(&self.state);
         let b = state.bodies.get(on.body).ok_or_else(|| Status::lost("its body no longer exists"))?;
-        let along = |p: Vec3| solidcraft_kernel::affine::distance_along(origin.into(), axis.into(), apply_point(&on.frame, p).into());
+        let along = |p: Vec3| tanit_kernel::affine::distance_along(origin.into(), axis.into(), apply_point(&on.frame, p).into());
         let local = mat_inverse(&on.frame).ok_or_else(|| Status::lost("its occurrence flattens it"))?;
         let ends = b.body.face_boundary_ends(&on.faces, apply_vector(&local, axis)).map_err(|e| Status::Unmeasurable(e.to_string()))?;
         let span = ends.map(|ends| ends.map(along)).map(|[p, q]| (p.min(q), p.max(q)));
@@ -2980,7 +2980,7 @@ impl<'a> Lookup<'a> {
 /// frame (any length), by solidcore's `extent_along`. Tight when `axis` runs along the body's own axes.
 fn body_extent(b: &ModelBody, frame: &Mat, axis: [f64; 3]) -> Result<f64> {
     let bounds = b.body.exact_bounds().map_err(|e| DocError::Invalid(e.to_string()))?;
-    solidcraft_kernel::affine::extent_along(bounds.min.into(), bounds.max.into(), frame, axis).map_err(axis_refusal)
+    tanit_kernel::affine::extent_along(bounds.min.into(), bounds.max.into(), frame, axis).map_err(axis_refusal)
 }
 
 /// How far body `b`, placed by `frame`, reaches along the view through `basis`: along its height
@@ -2990,7 +2990,7 @@ fn body_extent(b: &ModelBody, frame: &Mat, axis: [f64; 3]) -> Result<f64> {
 /// drawn square to it has a box that is loose along the view's axes.
 fn body_extent_in_view(b: &ModelBody, frame: &Mat, basis: &Plane, vertical: bool) -> Result<f64> {
     let axis: [f64; 3] = (if vertical { basis.y } else { basis.x }).into();
-    if solidcraft_kernel::affine::along_own_axes(frame, axis).map_err(axis_refusal)? {
+    if tanit_kernel::affine::along_own_axes(frame, axis).map_err(axis_refusal)? {
         return body_extent(b, frame, axis);
     }
     // Rows: the view's width, height and normal, so the turn takes the design's frame to the view's.
@@ -3000,15 +3000,15 @@ fn body_extent_in_view(b: &ModelBody, frame: &Mat, basis: &Plane, vertical: bool
         [at(rows[0]), at(rows[1]), at(rows[2]), 0.0]
     };
     let turn: Mat = [column(0), column(1), column(2), [0.0, 0.0, 0.0, 1.0]];
-    let turned = solidcraft_kernel::transform_matrix(&b.body, crate::mat_mul(&turn, frame)).map_err(|e| DocError::Invalid(e.to_string()))?;
+    let turned = tanit_kernel::transform_matrix(&b.body, crate::mat_mul(&turn, frame)).map_err(|e| DocError::Invalid(e.to_string()))?;
     let bounds = turned.exact_bounds().map_err(|e| DocError::Invalid(e.to_string()))?;
     let extent = if vertical { bounds.max.y - bounds.min.y } else { bounds.max.x - bounds.min.x };
-    if extent.is_finite() { Ok(extent) } else { Err(axis_refusal(solidcraft_kernel::affine::AxisRefusal::NotFinite)) }
+    if extent.is_finite() { Ok(extent) } else { Err(axis_refusal(tanit_kernel::affine::AxisRefusal::NotFinite)) }
 }
 
 /// The refusal of one of solidcore's axis ops, in the words of a dimension on a view.
-fn axis_refusal(why: solidcraft_kernel::affine::AxisRefusal) -> DocError {
-    use solidcraft_kernel::affine::AxisRefusal;
+fn axis_refusal(why: tanit_kernel::affine::AxisRefusal) -> DocError {
+    use tanit_kernel::affine::AxisRefusal;
     DocError::Invalid(
         match why {
             AxisRefusal::ZeroAxis => "the view's axis is zero",
@@ -3424,7 +3424,7 @@ fn same_cylinder(a: &Cylinder, b: &Cylinder, tol: f64) -> bool {
 /// ends of its edges' curves by up to that tolerance, so `p` can be any of them; every edge that
 /// uses the vertex is then at the corner, whichever end was given. Also says whether one of those
 /// points lies within `tol` itself, not only within a vertex's tolerance.
-fn edges_at_vertex(body: &solidcraft_kernel::Body, p: Vec3, tol: f64) -> (Vec<usize>, bool) {
+fn edges_at_vertex(body: &tanit_kernel::Body, p: Vec3, tol: f64) -> (Vec<usize>, bool) {
     let topology = body.topology();
     let edges = body.edge_count();
     let ends = |e: usize| -> Option<[(u32, Vec3); 2]> {
@@ -3458,7 +3458,7 @@ fn edges_at_vertex(body: &solidcraft_kernel::Body, p: Vec3, tol: f64) -> (Vec<us
 /// no other edge, each once, from the body's topology: where that edge ends alone. A closed
 /// edge's one vertex is both its ends, and a joint between two pieces is the end of both, so
 /// neither counts.
-fn lone_vertices(body: &solidcraft_kernel::Body, edges: &[usize]) -> Vec<usize> {
+fn lone_vertices(body: &tanit_kernel::Body, edges: &[usize]) -> Vec<usize> {
     let topology = body.topology();
     let ends_at = |v: u32| -> usize {
         (0..topology.edge_count()).filter_map(|e| topology.edge_vertices(e)).map(|[a, b]| usize::from(a == v) + usize::from(b == v)).sum()

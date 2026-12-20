@@ -3,7 +3,7 @@ use crate::BackingTooltipExt as _;
 use crate::icons;
 use crate::icons::glyphs::badge;
 use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 const ROW_H: f32 = super::TREE_ROW_HEIGHT;
 const INDENT: f32 = 14.0;
 const DIM_ICON_OPACITY: f32 = 0.4;
@@ -195,8 +195,8 @@ pub fn install_row_names(names: RowNames) {
 fn row_text(label: &str, name: bool) -> String {
     match ROW_NAMES.get() {
         Some(names) => names(label, name),
-        None if name => solidcraft_ui_text::bidi::visual(label).into_owned(),
-        None => solidcraft_ui_text::tr_label(label).to_string(),
+        None if name => tanit_ui_text::bidi::visual(label).into_owned(),
+        None => tanit_ui_text::tr_label(label).to_string(),
     }
 }
 
@@ -273,7 +273,7 @@ pub(crate) fn tree_row_with_badges(
     let dragged_over = egui::DragAndDrop::has_any_payload(ui.ctx()) && ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| r.contains(p));
     let mut out = RowResp { rect: Some(r), row_id: Some(id), hovered: resp.hovered() || dragged_over, ..Default::default() };
     if row.selected {
-        ui.painter().rect_filled(r, if row.compact { 0 } else { t.radius_sm.saturating_sub(1) }, solidcraft_theme::TabAccent::current(ui.ctx()).soft);
+        ui.painter().rect_filled(r, if row.compact { 0 } else { t.radius_sm.saturating_sub(1) }, tanit_theme::TabAccent::current(ui.ctx()).soft);
     } else if resp.hovered() || row.mark == Mark::Here {
         ui.painter().rect_filled(r, t.radius_sm.saturating_sub(1), t.hover);
     }
@@ -297,7 +297,7 @@ pub(crate) fn tree_row_with_badges(
     let mut x = r.left() + if row.compact { t.space_8 + row.depth as f32 * t.space_14 } else { 2.0 + row.depth as f32 * INDENT };
     let cy = r.top() + row_height / 2.0;
     // Where the row's depth puts it, whatever controls it has.
-    solidcraft_ui_registry::publish_handle(&format!("indent:{handle}"), pos2(x, cy));
+    tanit_ui_registry::publish_handle(&format!("indent:{handle}"), pos2(x, cy));
     let action_width = if row.compact { t.space_16 } else { t.form_close_size };
     let action_left = (r.right() - if row.compact { t.space_8 } else { t.space_4 } - action_width * row.actions.len() as f32).max(r.left());
     for (index, action) in row.actions.iter().enumerate() {
@@ -323,9 +323,9 @@ pub(crate) fn tree_row_with_badges(
             Some(reason) => response.backing_on_disabled_hover_text(format!("{}\n{reason}", action.label)),
             None => response.backing_on_hover_text(action.label),
         };
-        solidcraft_ui_registry::publish_rect(action.target, rect);
+        tanit_ui_registry::publish_rect(action.target, rect);
         if action.reason.is_none() {
-            solidcraft_ui_registry::publish_target(action.target, rect);
+            tanit_ui_registry::publish_target(action.target, rect);
         }
         out.actions.push(response);
     }
@@ -374,7 +374,7 @@ pub(crate) fn tree_row_with_badges(
         crate::disclosure(ui.painter(), pos2(x + 6.0, cy), open, if hover_on == 1 { t.text } else { t.text_dim });
         out.fold = resp.clicked() && click_on == 1;
         out.fold_at = Some(fold_r.center());
-        solidcraft_ui_registry::publish_handle(&format!("fold:{handle}"), fold_r.center());
+        tanit_ui_registry::publish_handle(&format!("fold:{handle}"), fold_r.center());
     }
     x += if row.compact { t.space_16 } else { 14.0 };
     // Eye.
@@ -406,7 +406,7 @@ pub(crate) fn tree_row_with_badges(
         }
         out.eye_rect = Some(eye_r.intersect(ui.clip_rect()));
         out.eye_at = Some(er.center());
-        solidcraft_ui_registry::publish_handle(&format!("eye:{handle}"), er.center());
+        tanit_ui_registry::publish_handle(&format!("eye:{handle}"), er.center());
     }
     if !row.compact {
         x += slot;
@@ -420,7 +420,7 @@ pub(crate) fn tree_row_with_badges(
         }
         out.radio = resp.clicked() && click_on == 3;
         out.radio_at = Some(radio_r.center());
-        solidcraft_ui_registry::publish_handle(&format!("radio:{handle}"), radio_r.center());
+        tanit_ui_registry::publish_handle(&format!("radio:{handle}"), radio_r.center());
         x += 15.0;
     }
     if !row.icon.is_empty() && !(row.compact && row.swatch.is_some()) {
@@ -448,11 +448,8 @@ pub(crate) fn tree_row_with_badges(
         ui.painter().rect_stroke(swatch, radius, t.control_border_stroke(t.control_border), egui::StrokeKind::Inside);
         x += if row.compact { t.space_14 + t.space_6 } else { t.space_16 };
     }
-    let col = if row.selected {
-        solidcraft_theme::TabAccent::current(ui.ctx()).ink
-    } else {
-        row.color.unwrap_or(if row.dim { t.text_dim } else { t.text })
-    };
+    let col =
+        if row.selected { tanit_theme::TabAccent::current(ui.ctx()).ink } else { row.color.unwrap_or(if row.dim { t.text_dim } else { t.text }) };
     let label_display = row_text(row.label, row.name);
     let font = if row.selected { crate::type_face::semibold(t.font_label) } else { FontId::proportional(t.font_label) };
     // The label stops before the badges, which follow it, and the count, status and card edge
@@ -464,7 +461,7 @@ pub(crate) fn tree_row_with_badges(
         right -= t.space_16;
         let sr = Rect::from_center_size(pos2(right + t.space_8, cy), vec2(t.space_14, t.space_14));
         icons::paint_icon(ui.painter(), sr, status.icon(), 1.0);
-        solidcraft_ui_registry::publish_handle(&format!("status:{}:{handle}", status.icon()), sr.center());
+        tanit_ui_registry::publish_handle(&format!("status:{}:{handle}", status.icon()), sr.center());
         right -= t.space_4;
     }
     for text in [row.count, row.secondary, if row.compact { row.subtitle } else { "" }] {
@@ -515,7 +512,7 @@ pub(crate) fn tree_row_with_badges(
     let galley = ui.painter().layout_job(job);
     let lw = galley.size().x;
     let elided = galley.elided;
-    solidcraft_ui_registry::publish_rect(&format!("row_label:{handle}"), Rect::from_min_size(pos2(x, cy - galley.size().y / 2.0), galley.size()));
+    tanit_ui_registry::publish_rect(&format!("row_label:{handle}"), Rect::from_min_size(pos2(x, cy - galley.size().y / 2.0), galley.size()));
     ui.painter().with_clip_rect(ui.painter().clip_rect().intersect(r)).galley(pos2(x, cy - galley.size().y / 2.0), galley, col);
     if row.cut {
         let inside = r.shrink2(vec2(t.space_2, t.space_2));
@@ -527,7 +524,7 @@ pub(crate) fn tree_row_with_badges(
     for b in row.badges {
         let br = Rect::from_center_size(pos2(bx + 6.0, cy), vec2(t.space_12, t.space_12));
         badge(ui.painter(), br, b, t.text_dim);
-        solidcraft_ui_registry::publish_rect(&format!("row_badge:{b}:{handle}"), br);
+        tanit_ui_registry::publish_rect(&format!("row_badge:{b}:{handle}"), br);
         bx += 15.0;
     }
     // The name's action button sits right after the label; a press on it is not a press on the row.
@@ -545,22 +542,18 @@ pub(crate) fn tree_row_with_badges(
         let ir = Rect::from_center_size(action_r.center(), vec2(t.space_14, t.space_14));
         icons::paint_icon(ui.painter(), ir, icon, if action_hover { 1.0 } else { 0.6 });
         out.action = resp.clicked() && action_click;
-        solidcraft_ui_registry::publish_handle(&format!("action:{handle}"), action_r.center());
+        tanit_ui_registry::publish_handle(&format!("action:{handle}"), action_r.center());
     }
-    solidcraft_ui_registry::publish_handle(&format!("row:{handle}"), r.center());
+    tanit_ui_registry::publish_handle(&format!("row:{handle}"), r.center());
     let tip = match hover_on {
-        0 if action_hover => row.action.map(|(_, tip)| solidcraft_ui_text::tr_label(tip)),
-        1 => Some(if row.fold == Some(true) { solidcraft_ui_text::tr_by_id("ui.collapse") } else { solidcraft_ui_text::tr_by_id("ui.expand") }),
-        2 => Some(if row.eye == Some(true) { solidcraft_ui_text::tr_by_id("ui.hide") } else { solidcraft_ui_text::tr_by_id("ui.show") }),
+        0 if action_hover => row.action.map(|(_, tip)| tanit_ui_text::tr_label(tip)),
+        1 => Some(if row.fold == Some(true) { tanit_ui_text::tr_by_id("ui.collapse") } else { tanit_ui_text::tr_by_id("ui.expand") }),
+        2 => Some(if row.eye == Some(true) { tanit_ui_text::tr_by_id("ui.hide") } else { tanit_ui_text::tr_by_id("ui.show") }),
         3 if !row.radio_hint.is_empty() => Some(row.radio_hint),
-        3 => Some(if row.radio == Some(true) {
-            solidcraft_ui_text::tr_by_id("ui.active_component")
-        } else {
-            solidcraft_ui_text::tr_by_id("ui.activate")
-        }),
+        3 => Some(if row.radio == Some(true) { tanit_ui_text::tr_by_id("ui.active_component") } else { tanit_ui_text::tr_by_id("ui.activate") }),
         _ => None,
     };
-    let state = row.kind_tip.map(solidcraft_ui_text::tr_by_id).or(row.tip);
+    let state = row.kind_tip.map(tanit_ui_text::tr_by_id).or(row.tip);
     let resp = match (tip, state) {
         // The eye at the row's end shows its tip there, not under the name.
         (Some(t), _) if hover_on == 2 && eye_end => {
@@ -603,7 +596,7 @@ pub fn tree_header(ui: &mut egui::Ui, title: &str, lens: &mut usize, labels: &[&
     let (band, _) = ui.allocate_exact_size(vec2(ui.available_width(), t.form_header_height), Sense::hover());
     let search = Rect::from_center_size(pos2(band.right() - t.space_8 - t.space_12, band.center().y), vec2(t.space_24, t.space_24));
     let response = super::quiet_icon_button_at(ui, search, "zoom", search_label);
-    solidcraft_ui_registry::publish_target("render:tree:search", search);
+    tanit_ui_registry::publish_target("render:tree:search", search);
     let lens_width = labels
         .iter()
         .map(|label| ui.painter().layout_no_wrap((*label).into(), crate::type_face::semibold(t.font_small), t.text).size().x + t.space_16 + t.space_4)

@@ -1,5 +1,5 @@
-//! The router's thread catalogue ([`solidcraft_kernel_api::threads::Threads`]), as
-//! `solidcraft_kernel::threads`: the catalogue of standard threads with the facts of each series,
+//! The router's thread catalogue ([`tanit_kernel_api::threads::Threads`]), as
+//! `tanit_kernel::threads`: the catalogue of standard threads with the facts of each series,
 //! the sizes of a series (as a side takes them, by their numbers, the size a cylinder takes), a
 //! thread found by its designation with its dimensions, form and tolerance classes (and the starts,
 //! hand and class the designation gives), its full spelling, the limits of size of one class, the
@@ -11,23 +11,23 @@
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(not(feature = "solidcore"))]
-use solidcraft_kernel_api::record::threads::ThreadSides;
+use tanit_kernel_api::record::threads::ThreadSides;
 /// The thread record's values and refusals, named here so that app code reaches them through the
 /// kernel and not through solidcore (docs/design/kernel-layer.md §3).
-pub use solidcraft_kernel_api::record::threads::{
+pub use tanit_kernel_api::record::threads::{
     CatalogueItem, CatalogueThread, ClassLimits, CustomProfile, DefaultDrill, DrillClass, DrillTable, FitRule, TapDrill, TapDrillFrom, ThreadClass,
     ThreadDimensions, ThreadFamily, ThreadGroove, ThreadGroup, ThreadItem, ThreadProfile, ThreadRefusal, ThreadSide, ThreadUnit, TipStandard,
 };
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::threads::Threads;
+use tanit_kernel_api::threads::Threads;
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The stub build's refusal: no kernel holds the catalogue.
 #[cfg(not(feature = "solidcore"))]

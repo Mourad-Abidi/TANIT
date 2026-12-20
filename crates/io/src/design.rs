@@ -25,8 +25,8 @@ pub use text::{design_text, large_file_text};
 pub use thumbnail::{THUMBNAIL_SIZE, read_design_thumbnail, read_design_thumbnail_file};
 
 use serde_json::{Map, Value, json};
-use solidcraft_doc::{Document, FeatureKind, MeshData};
-use solidcraft_format::container::{Limits, Reader, Writer, digest};
+use tanit_doc::{Document, FeatureKind, MeshData};
+use tanit_format::container::{Limits, Reader, Writer, digest};
 
 use crate::{IoError, Result, design_metadata::replace};
 
@@ -75,7 +75,7 @@ const MAX_PREVIEW_BYTES: usize = 8 << 20;
 const MAX_PREVIEW_TRIANGLES: usize = 100_000;
 /// The most bodies the import records parts of one design may hold together. A part is counted
 /// once however many imports name it, since they share what it holds ([`RecordsParts`]). An import
-/// holds at most [`solidcraft_kernel::IMPORT_MAX_BODIES`] (100,000), so this is ten imports
+/// holds at most [`tanit_kernel::IMPORT_MAX_BODIES`] (100,000), so this is ten imports
 /// of the most bodies one can have, far more than any design keeps. A body takes about 512 bytes
 /// in memory, so the bodies of a design's records parts stay near 512 MB, and the bodies of one
 /// part more (51 MB) while it is refused. Records written inline in `document.json` are not counted
@@ -109,7 +109,7 @@ pub struct PreviewInstance {
     /// Index of the mesh shown: an earlier one, stored in full.
     pub of: usize,
     /// Where it goes: a point `p` of that mesh shows at `[p.x p.y p.z 1] · placement`
-    /// (`solidcraft_doc::Mat`, `cad_geom::affine::Matrix`).
+    /// (`tanit_doc::Mat`, `cad_geom::affine::Matrix`).
     pub placement: [[f64; 4]; 4],
 }
 
@@ -155,7 +155,7 @@ fn decode_placed_copy(bytes: &[u8]) -> Option<Result<PreviewInstance>> {
 }
 
 /// Fast favors interactive file operations; Compact trades CPU time for space.
-pub use solidcraft_format::container::Compression as DesignCompression;
+pub use tanit_format::container::Compression as DesignCompression;
 
 fn invalid(message: impl std::fmt::Display) -> IoError {
     IoError::Invalid(format!("design container: {message}"))
@@ -168,11 +168,11 @@ fn cancelled() -> IoError {
 
 /// The shared container's refusals are a design container's; a cancelled build is a cancelled
 /// save.
-impl From<solidcraft_format::FormatError> for IoError {
-    fn from(e: solidcraft_format::FormatError) -> Self {
+impl From<tanit_format::FormatError> for IoError {
+    fn from(e: tanit_format::FormatError) -> Self {
         match e {
-            solidcraft_format::FormatError::Cancelled => cancelled(),
-            solidcraft_format::FormatError::TooLarge { size, limit } => invalid(format!(
+            tanit_format::FormatError::Cancelled => cancelled(),
+            tanit_format::FormatError::TooLarge { size, limit } => invalid(format!(
                 "expanded package too large ({} unpacked; the limit is {}). {}",
                 crate::limits::describe(size),
                 crate::limits::describe(limit),
@@ -185,7 +185,7 @@ impl From<solidcraft_format::FormatError> for IoError {
 
 /// Detect the package signature independently of the file name.
 pub fn is_design_container(bytes: &[u8]) -> bool {
-    solidcraft_format::container::is_container(bytes)
+    tanit_format::container::is_container(bytes)
 }
 
 fn fields(pairs: impl IntoIterator<Item = (&'static str, Value)>) -> Map<String, Value> {
@@ -217,11 +217,11 @@ const WRITTEN_LIMITS: Limits = Limits { check_size: |_| Ok(()), ..SAVE_LIMITS };
 pub const SAVED_MODEL_LEVEL: i64 = 6;
 
 /// The Deflate levels a save may be asked to write the saved model at.
-pub const SAVED_MODEL_LEVELS: std::ops::RangeInclusive<u8> = solidcraft_doc::metadata::CACHE_LEVELS;
+pub const SAVED_MODEL_LEVELS: std::ops::RangeInclusive<u8> = tanit_doc::metadata::CACHE_LEVELS;
 
 /// The level one save writes the saved model at (#19988), from what may name one, first to last:
 /// the save's own `explicit` level (`file.save`'s `cache_level`), the level the design `file`
-/// carries ([`solidcraft_doc::Metadata::cache_level`]), the `preference` of whoever saves (the
+/// carries ([`tanit_doc::Metadata::cache_level`]), the `preference` of whoever saves (the
 /// window's "Saved model compression", which an organization's policy may have set), then
 /// [`SAVED_MODEL_LEVEL`]. A level outside [`SAVED_MODEL_LEVELS`] names nothing.
 pub fn saved_model_level(explicit: Option<u8>, file: Option<u8>, preference: Option<u8>) -> u8 {
@@ -342,7 +342,7 @@ pub fn write_design_container_with_cache(
     doc: &Document,
     compression: DesignCompression,
     preview: Option<&DesignPreview>,
-    geometry: Option<&solidcraft_doc::SavedModel>,
+    geometry: Option<&tanit_doc::SavedModel>,
 ) -> Result<Vec<u8>> {
     write_design_container_with_thumbnail(doc, compression, preview, geometry, None)
 }
@@ -353,10 +353,10 @@ pub fn write_design_container_with_thumbnail(
     doc: &Document,
     compression: DesignCompression,
     preview: Option<&DesignPreview>,
-    geometry: Option<&solidcraft_doc::SavedModel>,
+    geometry: Option<&tanit_doc::SavedModel>,
     thumbnail: Option<&[u8]>,
 ) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("io", "write_design_container_with_thumbnail");
+    let _span = tanit_profile::span("io", "write_design_container_with_thumbnail");
     // A design's own level is for every save of it, also one that goes straight to this writer; a
     // level the save was asked for still wins (#19988).
     let own = if ASKED_SAVED_MODEL_LEVEL.with(|asked| asked.get()).is_none() { doc.metadata.cache_level() } else { None };
@@ -410,11 +410,11 @@ pub fn write_design_container_reusing(
     doc: &Document,
     compression: DesignCompression,
     preview: Option<&DesignPreview>,
-    geometry: Option<&solidcraft_doc::SavedModel>,
+    geometry: Option<&tanit_doc::SavedModel>,
     thumbnail: Option<&[u8]>,
     reuse: &[u8],
 ) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("io", "write_design_container_with_thumbnail");
+    let _span = tanit_profile::span("io", "write_design_container_with_thumbnail");
     // Reusing is only ever a shortcut: a source that cannot be copied from (damaged or cut short
     // on disk) never fails a save the document alone would make.
     reopens(match write_container(doc, compression, preview, geometry, thumbnail, max_design(), ContainerContents::Design, Some(reuse)) {
@@ -432,11 +432,11 @@ pub fn write_design_container_with_provenance(
     doc: &Document,
     compression: DesignCompression,
     preview: Option<&DesignPreview>,
-    geometry: Option<&solidcraft_doc::SavedModel>,
+    geometry: Option<&tanit_doc::SavedModel>,
     thumbnail: Option<&[u8]>,
     save: &ProvenanceSave<'_>,
 ) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("io", "write_design_container_with_provenance");
+    let _span = tanit_profile::span("io", "write_design_container_with_provenance");
     reopens(write_container(doc, compression, preview, geometry, thumbnail, max_design(), ContainerContents::Signed(save), None)?)
 }
 
@@ -452,17 +452,17 @@ fn write_container(
     doc: &Document,
     compression: DesignCompression,
     preview: Option<&DesignPreview>,
-    geometry: Option<&solidcraft_doc::SavedModel>,
+    geometry: Option<&tanit_doc::SavedModel>,
     thumbnail: Option<&[u8]>,
     budget: usize,
     contents: ContainerContents<'_>,
     reuse: Option<&[u8]>,
 ) -> Result<Vec<u8>> {
     doc.render.validate().map_err(invalid)?;
-    if doc.plugin_data.keys().filter(|key| solidcraft_doc::plugin_data::valid_key(key)).take(solidcraft_doc::plugin_data::MAX_FILES + 1).count()
-        > solidcraft_doc::plugin_data::MAX_FILES
+    if doc.plugin_data.keys().filter(|key| tanit_doc::plugin_data::valid_key(key)).take(tanit_doc::plugin_data::MAX_FILES + 1).count()
+        > tanit_doc::plugin_data::MAX_FILES
     {
-        return Err(invalid(format!("plugin data exceeds {} files", solidcraft_doc::plugin_data::MAX_FILES)));
+        return Err(invalid(format!("plugin data exceeds {} files", tanit_doc::plugin_data::MAX_FILES)));
     }
     // A source that is not a container it can read is not reused; it never fails the save.
     let mut reuse = reuse.and_then(|bytes| PackageReader::new(Cursor::new(bytes)).ok());
@@ -480,7 +480,7 @@ fn write_container(
                 let mut replaced = fields([("step", Value::String(String::new())), ("step_blob", blob)]);
                 // An import kept as records: they go in a part of their own, compressed as STEP.
                 if let Some(r) = records {
-                    let text = solidcraft_kernel::records_text(r)?;
+                    let text = tanit_kernel::records_text(r)?;
                     replaced.insert("records".into(), Value::Null);
                     replaced.insert("records_blob".into(), blob_reusing(&mut writer, reuse.as_mut(), text.as_bytes(), "records", true)?);
                 }
@@ -518,7 +518,7 @@ fn write_container(
     let mut canvases = Vec::with_capacity(doc.canvases.len());
     for canvas in &doc.canvases {
         let bytes = canvas.bytes();
-        if !matches!(canvas.format.as_str(), "png" | "jpeg") || bytes.len() > solidcraft_doc::canvas::MAX_CANVAS_BYTES {
+        if !matches!(canvas.format.as_str(), "png" | "jpeg") || bytes.len() > tanit_doc::canvas::MAX_CANVAS_BYTES {
             return Err(invalid("invalid canvas format or size"));
         }
         let blob = writer.blob(bytes, &canvas.format, false)?;
@@ -583,7 +583,7 @@ fn write_container(
             .flat_map(|d| {
                 d.images
                     .iter()
-                    .map(|i| solidcraft_doc::blob::part_name(&i.data, &i.format))
+                    .map(|i| tanit_doc::blob::part_name(&i.data, &i.format))
                     .chain(d.newer_file.iter().flat_map(|file| file.part_names().map(String::from)))
             })
             .collect();
@@ -593,7 +593,7 @@ fn write_container(
             object.insert("drawing_parts".into(), json!(parts));
         }
     }
-    solidcraft_doc::newer_file::restore(doc, &mut metadata);
+    tanit_doc::newer_file::restore(doc, &mut metadata);
     doc.plugin_data.write_omissions(&mut metadata);
     let metadata = serde_json::to_vec(&metadata).map_err(invalid)?;
     writer.part("document.json", &metadata, true)?;
@@ -622,10 +622,10 @@ fn write_container(
     }
     drawing::write(&mut writer, doc)?;
     for (key, data) in &doc.plugin_data {
-        writer.part(&format!("{}{key}", solidcraft_doc::plugin_data::PREFIX), data, true)?;
+        writer.part(&format!("{}{key}", tanit_doc::plugin_data::PREFIX), data, true)?;
     }
     for (name, data) in &doc.markup_images {
-        writer.part(&format!("{}{name}", solidcraft_doc::markup_image::PREFIX), data, false)?;
+        writer.part(&format!("{}{name}", tanit_doc::markup_image::PREFIX), data, false)?;
     }
     // The signature binds every authoritative part written above (never the optional caches), and
     // is written before them so their budget sees its bytes.
@@ -773,7 +773,7 @@ fn decode_mesh(bytes: &[u8], mesh: &mut MeshData) -> Result<()> {
 
 /// A point cloud's points and colours: the magic, the point count and whether there are
 /// colours (u64 each, little-endian), then x, y, z per point (f32) and r, g, b per point.
-fn encode_cloud(cloud: &solidcraft_doc::point_cloud::PointCloud) -> Result<Vec<u8>> {
+fn encode_cloud(cloud: &tanit_doc::point_cloud::PointCloud) -> Result<Vec<u8>> {
     let n = cloud.points.len();
     let colored = !cloud.colors.is_empty();
     // No open-size filter: a save writes a design over that limit and says so (#18686); a
@@ -793,7 +793,7 @@ fn encode_cloud(cloud: &solidcraft_doc::point_cloud::PointCloud) -> Result<Vec<u
 /// A cloud's segments, triangles and properties' numbers, `None` when it has none: the magic, then
 /// the segment and triangle index counts, the property count and each property's value count (u64
 /// each, little-endian), then the indices (u32) and each property's values (f32) in order.
-fn encode_complex(complex: &solidcraft_doc::point_cloud::Complex) -> Result<Option<Vec<u8>>> {
+fn encode_complex(complex: &tanit_doc::point_cloud::Complex) -> Result<Option<Vec<u8>>> {
     let (segments, triangles) = (&complex.segments.0, &complex.triangles.0);
     if segments.is_empty() && triangles.is_empty() && complex.columns.iter().all(|c| c.values.0.is_empty()) {
         return Ok(None);
@@ -824,8 +824,8 @@ fn complex_len(header: usize, segments: usize, triangles: usize, counts: &[usize
 
 /// Fills `complex`, read from its record with empty numbers, from its part ([`encode_complex`]).
 /// What the numbers mean is checked with the points ([`decode_cloud`]).
-fn decode_complex(bytes: &[u8], complex: &mut solidcraft_doc::point_cloud::Complex) -> Result<()> {
-    use solidcraft_doc::point_cloud::{Floats, Indices, MAX_CELLS, MAX_COLUMNS, MAX_POINTS};
+fn decode_complex(bytes: &[u8], complex: &mut tanit_doc::point_cloud::Complex) -> Result<()> {
+    use tanit_doc::point_cloud::{Floats, Indices, MAX_CELLS, MAX_COLUMNS, MAX_POINTS};
     if bytes.get(..8) != Some(COMPLEX_MAGIC.as_slice()) {
         return Err(invalid("unsupported point cloud complex blob version"));
     }
@@ -856,8 +856,8 @@ fn decode_complex(bytes: &[u8], complex: &mut solidcraft_doc::point_cloud::Compl
     Ok(())
 }
 
-fn decode_cloud(bytes: &[u8], cloud: &mut solidcraft_doc::point_cloud::PointCloud) -> Result<()> {
-    use solidcraft_doc::point_cloud::{Colors, MAX_POINTS, Points};
+fn decode_cloud(bytes: &[u8], cloud: &mut tanit_doc::point_cloud::PointCloud) -> Result<()> {
+    use tanit_doc::point_cloud::{Colors, MAX_POINTS, Points};
     if bytes.get(..8) != Some(POINTS_MAGIC.as_slice()) {
         return Err(invalid("unsupported point cloud blob version"));
     }
@@ -1234,13 +1234,13 @@ impl<R: Read + Seek> DesignContainerReader<R> {
     }
 
     /// The saved model, when this build wrote it for exactly this document.
-    pub fn geometry(&mut self) -> Option<solidcraft_doc::SavedModel> {
+    pub fn geometry(&mut self) -> Option<tanit_doc::SavedModel> {
         let document = self.reader.document(16 << 20).ok()?;
         native_cache::read_geometry_with(&mut self.reader, &document).ok()
     }
 
     /// [`Self::geometry`], a model cache another build computed too, saying which it read.
-    pub fn geometry_any_build(&mut self) -> Option<(solidcraft_doc::SavedModel, CacheStanding)> {
+    pub fn geometry_any_build(&mut self) -> Option<(tanit_doc::SavedModel, CacheStanding)> {
         let document = self.reader.document(16 << 20).ok()?;
         native_cache::read_geometry_any_build(&mut self.reader, &document).ok()
     }
@@ -1252,7 +1252,7 @@ impl<R: Read + Seek> DesignContainerReader<R> {
 
     /// [`Self::cache_before_document`], a stale cache's bodies left unread: `Err` with its
     /// manifest, read and checked as that reads it ([`UnreadStale`]).
-    fn cache_or_stale_manifest(&mut self) -> Option<std::result::Result<(solidcraft_doc::SavedModel, CacheStanding), Value>> {
+    fn cache_or_stale_manifest(&mut self) -> Option<std::result::Result<(tanit_doc::SavedModel, CacheStanding), Value>> {
         if !self.has_model_cache() {
             return None;
         }
@@ -1264,13 +1264,13 @@ impl<R: Read + Seek> DesignContainerReader<R> {
     }
 
     /// [`Self::geometry`] when [`Self::read_document`] follows: it validates the document.
-    fn geometry_before_document(&mut self) -> Option<solidcraft_doc::SavedModel> {
+    fn geometry_before_document(&mut self) -> Option<tanit_doc::SavedModel> {
         // This caller never displays stale bodies, so stop at their manifest.
         self.cache_or_stale_manifest()?.ok().map(|(model, _)| model)
     }
 
     /// [`Self::geometry_before_document`], a stale cache too, saying which it read.
-    fn cache_before_document(&mut self) -> Option<(solidcraft_doc::SavedModel, CacheStanding)> {
+    fn cache_before_document(&mut self) -> Option<(tanit_doc::SavedModel, CacheStanding)> {
         if !self.has_model_cache() {
             return None;
         }
@@ -1381,7 +1381,7 @@ fn hash_plain_json_content(bytes: &[u8]) -> Result<String> {
 
     // Plain designs have no cache entries. Ignore layout of JSON text and object order.
     let doc: Value = serde_json::from_slice(bytes).map_err(invalid)?;
-    if !doc.get("format").and_then(Value::as_str).is_some_and(|f| solidcraft_doc::format::version_of(f).is_some()) {
+    if !doc.get("format").and_then(Value::as_str).is_some_and(|f| tanit_doc::format::version_of(f).is_some()) {
         return Err(invalid("this JSON is not a SolidCraft design"));
     }
     let mut hash = Sha256::new();
@@ -1428,7 +1428,7 @@ fn design_format_tag<'de, D: serde::Deserializer<'de>>(input: D) -> std::result:
 impl ComponentLinks {
     fn paths(self) -> Result<Vec<String>> {
         // The design reader also accepts untagged format 1 documents.
-        if self.format.as_deref().is_some_and(|tag| solidcraft_doc::format::version_of(tag).is_none_or(|n| n == 0)) {
+        if self.format.as_deref().is_some_and(|tag| tanit_doc::format::version_of(tag).is_none_or(|n| n == 0)) {
             return Err(invalid("this file is not a SolidCraft design"));
         }
         Ok(self.links.into_values().map(|link| link.path).collect())
@@ -1551,11 +1551,11 @@ pub fn read_recovery_container(bytes: &[u8]) -> Result<(Document, Option<Vec<u8>
 
 /// Open from disk (or browser VFS), publishing only provisional display before
 /// authoritative blob hydration, with the model the file keeps when this build saved it for
-/// exactly this document ([`solidcraft_doc::Model::adopt`] takes it as the evaluation). Desktop
+/// exactly this document ([`tanit_doc::Model::adopt`] takes it as the evaluation). Desktop
 /// keeps one seekable file handle instead of buffering the complete archive. JSON continues
 /// through the normal migrations.
-pub fn read_design_file(path: &str, notify: Option<impl FnOnce(DesignPreview)>) -> Result<(Document, Option<solidcraft_doc::SavedModel>)> {
-    let _span = solidcraft_profile::span("io", "read_design_file");
+pub fn read_design_file(path: &str, notify: Option<impl FnOnce(DesignPreview)>) -> Result<(Document, Option<tanit_doc::SavedModel>)> {
+    let _span = tanit_profile::span("io", "read_design_file");
     let mut source = open_regular_file(path)?;
     if is_container_source(&mut source)? {
         let mut reader = DesignContainerReader::new(source)?;
@@ -1579,8 +1579,8 @@ pub fn read_design_file(path: &str, notify: Option<impl FnOnce(DesignPreview)>) 
 /// it, except that a container with a provenance entry gives no model: a signed design is
 /// evaluated from its timeline, never from a cache its signature does not cover. The entry and
 /// the model come from the same bytes, so the decision is about the file the model came from.
-pub fn read_design_with_model(bytes: &[u8]) -> Result<(Document, Option<solidcraft_doc::SavedModel>)> {
-    let _span = solidcraft_profile::span("io", "read_design_file");
+pub fn read_design_with_model(bytes: &[u8]) -> Result<(Document, Option<tanit_doc::SavedModel>)> {
+    let _span = tanit_profile::span("io", "read_design_file");
     let mut reader = DesignContainerReader::new(Cursor::new(bytes))?;
     let model = if reader.has_provenance() { None } else { reader.geometry_before_document() };
     Ok((reader.read_document()?, model))
@@ -1589,7 +1589,7 @@ pub fn read_design_with_model(bytes: &[u8]) -> Result<(Document, Option<solidcra
 /// A design container already in memory, with the model cache another build wrote for exactly
 /// its document ([`DesignFile::stale`]), which [`read_design_with_model`] leaves out. `None` for a
 /// plain JSON design, a signed one, one without a cache, or one whose cache this build takes.
-pub fn read_design_with_stale_model(bytes: &[u8]) -> Option<(Document, solidcraft_doc::SavedModel)> {
+pub fn read_design_with_stale_model(bytes: &[u8]) -> Option<(Document, tanit_doc::SavedModel)> {
     if !is_design_container(bytes) {
         return None;
     }
@@ -1613,7 +1613,7 @@ pub struct DesignFile {
     pub disk: Option<crate::design_lock::FileStamp>,
     /// The model the file keeps; `None` for a signed file, which is evaluated from its timeline
     /// (its signature does not cover the cache).
-    pub model: Option<solidcraft_doc::SavedModel>,
+    pub model: Option<tanit_doc::SavedModel>,
     /// The file has a provenance entry.
     pub signed: bool,
     /// Its provenance records, unverified: what a save appends to.
@@ -1624,12 +1624,12 @@ pub struct DesignFile {
     /// same one on another platform: [`CacheStanding::Stale`]), when the file keeps no current
     /// one. Its bodies may be shown while this build evaluates the design; it is never the
     /// design's model, never saved as one, and `None` for a signed file.
-    pub stale: Option<solidcraft_doc::SavedModel>,
+    pub stale: Option<tanit_doc::SavedModel>,
     /// A signed file's model cache, from this build or another, read only for a window
     /// ([`read_design_file_to_show`]): its final state is shown, view-only, while this build
     /// evaluates the design from its timeline, since the signature does not cover it. Never the
     /// design's model, never compared with or kept, and `None` for an unsigned file.
-    pub shown: Option<solidcraft_doc::SavedModel>,
+    pub shown: Option<tanit_doc::SavedModel>,
     /// What the design was read from, as a digest, when the file keeps no model this build takes
     /// and is not signed: what names the model a build keeps for it
     /// ([`ImportCache::design_key`]). `None` otherwise, and for a container whose parts cannot be
@@ -1708,7 +1708,7 @@ pub struct UnreadStale {
 
 impl UnreadStale {
     /// The model, as [`DesignFile::stale`] holds it when read at once: `None` when it cannot be read.
-    pub fn read(self) -> Option<solidcraft_doc::SavedModel> {
+    pub fn read(self) -> Option<tanit_doc::SavedModel> {
         let mut reader = PackageReader::new(self.source).ok()?;
         native_cache::decode_geometry(&mut reader, self.manifest).ok()
     }
@@ -1761,7 +1761,7 @@ fn read_design_file_for(
     show_signed: bool,
     unread: Option<&mut Option<UnreadStale>>,
 ) -> Result<DesignFile> {
-    let _span = solidcraft_profile::span("io", "read_design_file");
+    let _span = tanit_profile::span("io", "read_design_file");
     let mut source = open_regular_file(path)?;
     #[cfg(not(target_arch = "wasm32"))]
     let disk = crate::design_lock::FileStamp::from_file(&source);
@@ -1872,14 +1872,14 @@ fn is_container_source(source: &mut FileSource) -> Result<bool> {
 fn records_read_whole(text: &[u8]) -> Result<()> {
     // As records first, which refuses more bodies than an import makes before the text is read
     // as values.
-    let records: solidcraft_kernel::ImportRecords = serde_json::from_slice(text).map_err(invalid)?;
+    let records: tanit_kernel::ImportRecords = serde_json::from_slice(text).map_err(invalid)?;
     records_whole(text, &records)
 }
 
 /// [`records_read_whole`] for records already read from `text`.
-fn records_whole(text: &[u8], records: &solidcraft_kernel::ImportRecords) -> Result<()> {
+fn records_whole(text: &[u8], records: &tanit_kernel::ImportRecords) -> Result<()> {
     let original: Value = serde_json::from_slice(text).map_err(invalid)?;
-    let again: Value = serde_json::from_str(&solidcraft_kernel::records_text(records)?).map_err(invalid)?;
+    let again: Value = serde_json::from_str(&tanit_kernel::records_text(records)?).map_err(invalid)?;
     if again != original {
         return Err(invalid("records with fields this build does not read"));
     }
@@ -1892,7 +1892,7 @@ fn records_whole(text: &[u8], records: &solidcraft_kernel::ImportRecords) -> Res
 /// [`MAX_RECORD_BODIES`] bodies together.
 struct RecordsParts {
     /// Each part read so far, by name, with its records or why they do not read.
-    read: BTreeMap<String, std::result::Result<Arc<solidcraft_kernel::ImportRecords>, String>>,
+    read: BTreeMap<String, std::result::Result<Arc<tanit_kernel::ImportRecords>, String>>,
     /// The bodies of the parts kept so far.
     bodies: usize,
     /// The most bodies the parts kept may hold together.
@@ -1907,13 +1907,13 @@ impl RecordsParts {
     }
 
     /// The records of the part the feature `value` names in its `records_blob`.
-    fn get<R: Read + Seek>(&mut self, reader: &mut PackageReader<R>, value: &Value) -> Result<Arc<solidcraft_kernel::ImportRecords>> {
+    fn get<R: Read + Seek>(&mut self, reader: &mut PackageReader<R>, value: &Value) -> Result<Arc<tanit_kernel::ImportRecords>> {
         let name = value.get("records_blob").and_then(Value::as_str).ok_or_else(|| invalid("missing `records_blob` reference"))?;
         self.get_named(reader, name)
     }
 
     /// The records of the part named `name`.
-    fn get_named<R: Read + Seek>(&mut self, reader: &mut PackageReader<R>, name: &str) -> Result<Arc<solidcraft_kernel::ImportRecords>> {
+    fn get_named<R: Read + Seek>(&mut self, reader: &mut PackageReader<R>, name: &str) -> Result<Arc<tanit_kernel::ImportRecords>> {
         // Every reference still counts against what a design may expand to.
         let text = reader.blob_named(name, "records")?;
         if let Some(read) = self.read.get(name) {
@@ -1925,10 +1925,10 @@ impl RecordsParts {
     }
 
     /// The records of a part not read before, counted with the parts kept.
-    fn parse(&mut self, text: &[u8]) -> Result<Arc<solidcraft_kernel::ImportRecords>> {
+    fn parse(&mut self, text: &[u8]) -> Result<Arc<tanit_kernel::ImportRecords>> {
         // Records of more bodies than an import makes are refused as they are read, as other
         // damaged records are.
-        let records: solidcraft_kernel::ImportRecords = serde_json::from_slice(text).map_err(invalid)?;
+        let records: tanit_kernel::ImportRecords = serde_json::from_slice(text).map_err(invalid)?;
         let bodies = self.bodies.saturating_add(records.bodies.len());
         if bodies > self.limit {
             return Err(invalid(format!("imports of more than {} bodies in all", self.limit)));
@@ -1980,7 +1980,7 @@ fn hydrate_newer<R: Read + Seek>(
         };
         if let Err(why) = readable {
             file.not_understood.push(format!("feature `{}` ({why})", feature.name));
-            feature.kind = FeatureKind::NewerFileFeature { raw: solidcraft_doc::newer_file::RawFeature(Box::new(value.clone())) };
+            feature.kind = FeatureKind::NewerFileFeature { raw: tanit_doc::newer_file::RawFeature(Box::new(value.clone())) };
         }
     }
     let canvases_read = doc.canvases.iter().enumerate().all(|(i, canvas)| {
@@ -2018,7 +2018,7 @@ fn hydrate_newer<R: Read + Seek>(
     file.strings(&mut used);
     for feature in &doc.features {
         if let FeatureKind::NewerFileFeature { raw } = &feature.kind {
-            solidcraft_format::newer::strings_in(&raw.0, &mut used);
+            tanit_format::newer::strings_in(&raw.0, &mut used);
         }
     }
     for name in &names {
@@ -2037,7 +2037,7 @@ fn hydrate_newer<R: Read + Seek>(
 
 /// The plugin data key of a container part under `plugins/`, when it is one this build keeps.
 fn plugin_part(name: &str) -> Option<&str> {
-    name.strip_prefix(solidcraft_doc::plugin_data::PREFIX).filter(|key| solidcraft_doc::plugin_data::valid_key(key))
+    name.strip_prefix(tanit_doc::plugin_data::PREFIX).filter(|key| tanit_doc::plugin_data::valid_key(key))
 }
 
 /// Open every supported part that fits and can be read. Missing data is named in the document's
@@ -2052,7 +2052,7 @@ fn hydrate_plugin_data<R: Read + Seek>(doc: &mut Document, reader: &mut PackageR
 /// Review markup pictures: each `markups/<guid>.png` or `.jpg` part, as its bytes. One that does
 /// not read, or is not a picture, is left out; the design opens all the same.
 fn hydrate_markup_images<R: Read + Seek>(doc: &mut Document, reader: &mut PackageReader<R>) {
-    use solidcraft_doc::markup_image::{MAX_BYTES, MAX_FILES, MAX_TOTAL_BYTES, PREFIX, kind, valid_name};
+    use tanit_doc::markup_image::{MAX_BYTES, MAX_FILES, MAX_TOTAL_BYTES, PREFIX, kind, valid_name};
     let mut total = 0u64;
     for name in reader.part_names() {
         let Some(file) = name.strip_prefix(PREFIX).filter(|f| valid_name(f)) else { continue };
@@ -2114,7 +2114,7 @@ fn read_document_within<R: Read + Seek>(reader: &mut PackageReader<R>, record_bo
         });
     let generator = container.get("generator").filter(|value| is_generator_metadata(value)).cloned();
     let text = std::str::from_utf8(&bytes).map_err(invalid)?;
-    let newer = newer_container || unknown_parts || solidcraft_doc::format::says_newer(text);
+    let newer = newer_container || unknown_parts || tanit_doc::format::says_newer(text);
 
     let check_empty_mesh = |mesh: &MeshData| {
         if !mesh.positions.is_empty() || !mesh.triangles.is_empty() {
@@ -2134,8 +2134,8 @@ fn read_document_within<R: Read + Seek>(reader: &mut PackageReader<R>, record_bo
     // design opens, the notice names it, and saving writes it and its parts back.
     if !kept.is_empty() {
         let file = doc.newer_file.get_or_insert_with(|| {
-            let current = solidcraft_doc::format::FORMAT;
-            Arc::new(solidcraft_doc::newer_file::newer_file(&solidcraft_doc::format::Newer {
+            let current = tanit_doc::format::FORMAT;
+            Arc::new(tanit_doc::newer_file::newer_file(&tanit_doc::format::Newer {
                 format: current,
                 reads_up_to: current,
                 unknown_changes: vec!["a newer drawing format".into()],
@@ -2166,12 +2166,12 @@ fn read_known_document<R: Read + Seek>(
     check_hdr_manifest(bytes)?;
     check_texture_manifest(bytes)?;
     let refs = extract_container_refs(bytes)?;
-    let mut parts = solidcraft_doc::render_resources::ContainerParts { defer_point_cloud_complex: true, ..Default::default() };
+    let mut parts = tanit_doc::render_resources::ContainerParts { defer_point_cloud_complex: true, ..Default::default() };
     hydrate_hdr_from_refs(&refs.hdr_blobs, reader, &mut parts)?;
     hydrate_texture_from_refs(&refs.texture_blobs, reader, &mut parts)?;
     // Migrations and all document validation run directly on the JSON text without an extra Value
     // round-trip; binary arrays have their own equivalent numeric/index validation below.
-    let mut doc = solidcraft_doc::render_resources::with_container_parts(parts, || Document::from_json(text))?;
+    let mut doc = tanit_doc::render_resources::with_container_parts(parts, || Document::from_json(text))?;
     if !doc.drawings.is_empty() {
         return Err(invalid("ambiguous drawings in document.json and in their own entries"));
     }
@@ -2192,7 +2192,7 @@ fn read_known_document<R: Read + Seek>(
                         return Err(invalid("ambiguous embedded import records and blob"));
                     }
                     let rec_name = opt.as_deref().ok_or_else(|| invalid("missing `records_blob` reference"))?;
-                    *records = Some(solidcraft_kernel::SharedRecords::from(records_parts.get_named(reader, rec_name)?));
+                    *records = Some(tanit_kernel::SharedRecords::from(records_parts.get_named(reader, rec_name)?));
                 }
             }
             FeatureKind::MeshImport { meshes, .. } => {
@@ -2212,7 +2212,7 @@ fn read_known_document<R: Read + Seek>(
         }
         let img_name = refs.canvases.get(&index).map(String::as_str).ok_or_else(|| invalid("missing `image_blob` reference"))?;
         let bytes = reader.blob_named(img_name, &canvas.format)?;
-        if bytes.len() > solidcraft_doc::canvas::MAX_CANVAS_BYTES {
+        if bytes.len() > tanit_doc::canvas::MAX_CANVAS_BYTES {
             return Err(invalid("canvas too large"));
         }
         canvas.data = bytes.into();
@@ -2243,16 +2243,15 @@ fn read_newer_document<R: Read + Seek>(
     record_bodies: usize,
     check_empty_mesh: &impl Fn(&MeshData) -> Result<()>,
 ) -> Result<Document> {
-    let mut metadata: Value =
-        solidcraft_doc::json_budget::from_slice_bounded(bytes, solidcraft_doc::json_budget::MAX_VALUE_MEMORY_BYTES).map_err(invalid)?;
+    let mut metadata: Value = tanit_doc::json_budget::from_slice_bounded(bytes, tanit_doc::json_budget::MAX_VALUE_MEMORY_BYTES).map_err(invalid)?;
     // What the drawings' images are, for a release that can't read the drawings: this build reads
     // them from the drawings and writes the list again on every save.
     let named_drawing_parts = metadata.as_object_mut().and_then(|object| object.remove("drawing_parts")).is_some();
     // HDR's typed JSON representation is deliberately strict: no empty placeholders or
     // container-only blob fields may reach the document deserializer. A newer build's section that
     // doesn't pass stays as it is, which the document reader then leaves out.
-    let mut parts = solidcraft_doc::render_resources::ContainerParts::default();
-    let mut found = solidcraft_doc::render_resources::ContainerParts::default();
+    let mut parts = tanit_doc::render_resources::ContainerParts::default();
+    let mut found = tanit_doc::render_resources::ContainerParts::default();
     let done = check_hdr_manifest(bytes).and_then(|()| check_texture_manifest(bytes)).and_then(|()| {
         let hdr = hydrate_hdr_resources(&metadata, reader, &mut found)?;
         Ok(hydrate_texture_resources(&metadata, reader, &mut found)? || hdr)
@@ -2267,20 +2266,17 @@ fn read_newer_document<R: Read + Seek>(
     } else {
         std::str::from_utf8(bytes).map_err(invalid)?
     };
-    let mut doc = solidcraft_doc::render_resources::with_container_parts(parts, || Document::from_json(text))?;
+    let mut doc = tanit_doc::render_resources::with_container_parts(parts, || Document::from_json(text))?;
     if !doc.drawings.is_empty() {
         return Err(invalid("ambiguous drawings in document.json and in their own entries"));
     }
     if (newer_container || unknown_parts) && doc.newer_file.is_none() {
-        let current = solidcraft_doc::format::FORMAT;
+        let current = tanit_doc::format::FORMAT;
         let says =
             if newer_container { container.get("format").and_then(Value::as_str).unwrap_or("a later container") } else { "unknown container parts" }
                 .to_string();
-        let file = solidcraft_doc::newer_file::newer_file(&solidcraft_doc::format::Newer {
-            format: current,
-            reads_up_to: current,
-            unknown_changes: vec![says],
-        });
+        let file =
+            tanit_doc::newer_file::newer_file(&tanit_doc::format::Newer { format: current, reads_up_to: current, unknown_changes: vec![says] });
         doc.newer_file = Some(Arc::new(file));
     }
     let mut records_parts = RecordsParts::new(doc.newer_file.is_some(), record_bodies);
@@ -2301,7 +2297,7 @@ fn read_newer_document<R: Read + Seek>(
                     if records.is_some() {
                         return Err(invalid("ambiguous embedded import records and blob"));
                     }
-                    *records = Some(solidcraft_kernel::SharedRecords::from(records_parts.get(reader, value)?));
+                    *records = Some(tanit_kernel::SharedRecords::from(records_parts.get(reader, value)?));
                 }
             }
             FeatureKind::MeshImport { meshes, .. } => {
@@ -2320,7 +2316,7 @@ fn read_newer_document<R: Read + Seek>(
         }
         let value = metadata.get("canvases").and_then(|v| v.get(index)).ok_or_else(|| invalid("missing canvas metadata"))?;
         let bytes = reader.blob(value, "image_blob", &canvas.format)?;
-        if bytes.len() > solidcraft_doc::canvas::MAX_CANVAS_BYTES {
+        if bytes.len() > tanit_doc::canvas::MAX_CANVAS_BYTES {
             return Err(invalid("canvas too large"));
         }
         canvas.data = bytes.into();
@@ -2369,8 +2365,8 @@ impl PointCloudBlobRefs {
 
 #[derive(Default)]
 struct ContainerRefs {
-    hdr_blobs: BTreeMap<solidcraft_doc::render_resources::HdrId, String>,
-    texture_blobs: BTreeMap<solidcraft_doc::render_resources::HdrId, String>,
+    hdr_blobs: BTreeMap<tanit_doc::render_resources::HdrId, String>,
+    texture_blobs: BTreeMap<tanit_doc::render_resources::HdrId, String>,
     features: BTreeMap<usize, FeatureBlobRefs>,
     canvases: BTreeMap<usize, String>,
     point_clouds: BTreeMap<usize, PointCloudBlobRefs>,
@@ -2380,7 +2376,7 @@ struct ContainerRefs {
 /// sections without allocating a `serde_json::Value` DOM.
 fn extract_container_refs(bytes: &[u8]) -> Result<ContainerRefs> {
     use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
-    use solidcraft_doc::render_resources::HdrId;
+    use tanit_doc::render_resources::HdrId;
 
     struct OptStringSeed;
     impl<'de> DeserializeSeed<'de> for OptStringSeed {
@@ -2623,7 +2619,7 @@ fn extract_container_refs(bytes: &[u8]) -> Result<ContainerRefs> {
                 fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> std::result::Result<Self::Value, A::Error> {
                     let mut out = BTreeMap::new();
                     let mut idx = 0usize;
-                    while idx <= solidcraft_doc::MAX_FEATURES {
+                    while idx <= tanit_doc::MAX_FEATURES {
                         let Some(item) = seq.next_element_seed(FeatureItemSeed)? else { break };
                         if !item.is_empty() {
                             out.insert(idx, item);
@@ -2918,11 +2914,11 @@ fn extract_container_refs(bytes: &[u8]) -> Result<ContainerRefs> {
 }
 
 fn hydrate_hdr_from_refs<R: Read + Seek>(
-    blobs: &BTreeMap<solidcraft_doc::render_resources::HdrId, String>,
+    blobs: &BTreeMap<tanit_doc::render_resources::HdrId, String>,
     reader: &mut PackageReader<R>,
-    parts: &mut solidcraft_doc::render_resources::ContainerParts,
+    parts: &mut tanit_doc::render_resources::ContainerParts,
 ) -> Result<()> {
-    use solidcraft_doc::render_resources::{HdrId, MAX_HDR_BYTES, MAX_HDR_RESOURCE_BYTES, MAX_HDR_RESOURCES};
+    use tanit_doc::render_resources::{HdrId, MAX_HDR_BYTES, MAX_HDR_RESOURCE_BYTES, MAX_HDR_RESOURCES};
     if blobs.len() > MAX_HDR_RESOURCES {
         return Err(invalid("at most 64 embedded HDR resources"));
     }
@@ -2940,11 +2936,11 @@ fn hydrate_hdr_from_refs<R: Read + Seek>(
 }
 
 fn hydrate_texture_from_refs<R: Read + Seek>(
-    blobs: &BTreeMap<solidcraft_doc::render_resources::HdrId, String>,
+    blobs: &BTreeMap<tanit_doc::render_resources::HdrId, String>,
     reader: &mut PackageReader<R>,
-    parts: &mut solidcraft_doc::render_resources::ContainerParts,
+    parts: &mut tanit_doc::render_resources::ContainerParts,
 ) -> Result<()> {
-    use solidcraft_doc::{
+    use tanit_doc::{
         render_resources::HdrId,
         render_texture_resources::{MAX_TEXTURE_BYTES, MAX_TEXTURE_RESOURCE_BYTES, MAX_TEXTURE_RESOURCES},
     };
@@ -2971,7 +2967,7 @@ fn check_hdr_manifest(bytes: &[u8]) -> Result<()> {
         Deserialize,
         de::{MapAccess, Visitor},
     };
-    use solidcraft_doc::render_resources::{HdrId, MAX_HDR_RESOURCES};
+    use tanit_doc::render_resources::{HdrId, MAX_HDR_RESOURCES};
     #[derive(Default, Deserialize)]
     struct Render {
         #[serde(default, deserialize_with = "resources")]
@@ -3050,9 +3046,9 @@ fn check_hdr_manifest(bytes: &[u8]) -> Result<()> {
 fn hydrate_hdr_resources<R: Read + Seek>(
     metadata: &Value,
     reader: &mut PackageReader<R>,
-    parts: &mut solidcraft_doc::render_resources::ContainerParts,
+    parts: &mut tanit_doc::render_resources::ContainerParts,
 ) -> Result<bool> {
-    use solidcraft_doc::render_resources::{HdrId, MAX_HDR_RESOURCE_BYTES, MAX_HDR_RESOURCES};
+    use tanit_doc::render_resources::{HdrId, MAX_HDR_RESOURCE_BYTES, MAX_HDR_RESOURCES};
 
     let Some(resources) = metadata.get("render").and_then(|render| render.get("resources")) else {
         return Ok(false);
@@ -3070,7 +3066,7 @@ fn hydrate_hdr_resources<R: Read + Seek>(
         {
             return Err(invalid("HDR metadata requires radiance_hdr, empty data and one blob; inline data plus blob is ambiguous"));
         }
-        let remaining = MAX_HDR_RESOURCE_BYTES.saturating_sub(total).min(solidcraft_doc::render_resources::MAX_HDR_BYTES);
+        let remaining = MAX_HDR_RESOURCE_BYTES.saturating_sub(total).min(tanit_doc::render_resources::MAX_HDR_BYTES);
         let bytes = reader.limited_blob(value, "hdr_blob", "hdr", remaining)?;
         if HdrId::of(bytes) != id {
             return Err(invalid("HDR resource key does not match its blob hash"));
@@ -3090,7 +3086,7 @@ fn check_texture_manifest(bytes: &[u8]) -> Result<()> {
         Deserialize,
         de::{MapAccess, Visitor},
     };
-    use solidcraft_doc::{
+    use tanit_doc::{
         render_resources::HdrId,
         render_texture_resources::{MAX_TEXTURE_RESOURCES, TextureProvenance},
     };
@@ -3181,9 +3177,9 @@ fn check_texture_manifest(bytes: &[u8]) -> Result<()> {
 fn hydrate_texture_resources<R: Read + Seek>(
     metadata: &Value,
     reader: &mut PackageReader<R>,
-    parts: &mut solidcraft_doc::render_resources::ContainerParts,
+    parts: &mut tanit_doc::render_resources::ContainerParts,
 ) -> Result<bool> {
-    use solidcraft_doc::{
+    use tanit_doc::{
         render_resources::HdrId,
         render_texture_resources::{MAX_TEXTURE_BYTES, MAX_TEXTURE_RESOURCE_BYTES, MAX_TEXTURE_RESOURCES},
     };
@@ -3292,14 +3288,14 @@ mod tests {
     #[test]
     fn a_watched_container_stops_when_its_save_is_cancelled() {
         struct Stop;
-        impl solidcraft_kernel::watch::Watch for Stop {
+        impl tanit_kernel::watch::Watch for Stop {
             fn cancelled(&self) -> bool {
                 true
             }
             fn progress(&self, _: &'static str, _: usize, _: usize) {}
         }
         let doc = Document::new("Cancelled");
-        let e = solidcraft_kernel::watch::watching(std::sync::Arc::new(Stop), || {
+        let e = tanit_kernel::watch::watching(std::sync::Arc::new(Stop), || {
             write_design_container_with_thumbnail(&doc, DesignCompression::Fast, None, None, None)
         })
         .unwrap_err();
@@ -3378,11 +3374,11 @@ mod tests {
     /// the real one.
     #[test]
     fn a_coloured_cloud_over_the_open_limit_is_still_encoded() {
-        use solidcraft_doc::point_cloud::{ColorBy, Colors, Complex, PointCloud, Points};
+        use tanit_doc::point_cloud::{ColorBy, Colors, Complex, PointCloud, Points};
         crate::limits::test_cap::set(Some(1 << 20));
         let n = max_design() / 15 + 1;
         let cloud = PointCloud {
-            id: solidcraft_doc::ids::ObjectId::numbered(1),
+            id: tanit_doc::ids::ObjectId::numbered(1),
             name: "Scan".into(),
             file: "scan.ply".into(),
             origin: cad_values::Vec3::new(0.0, 0.0, 0.0),
@@ -3391,7 +3387,7 @@ mod tests {
             source_points: n as u64,
             units: "mm".into(),
             up: Default::default(),
-            transform: solidcraft_doc::IDENTITY,
+            transform: tanit_doc::IDENTITY,
             point_size: 2.0,
             color_by: ColorBy::File,
             color: None,
@@ -3478,7 +3474,7 @@ mod tests {
 
     /// A saved model of one state holding `bodies`, none made by rounds (no document evaluated
     /// it: enough for the container, which stores whatever model it is given).
-    fn saved_model(bodies: Vec<solidcraft_kernel::Body>) -> solidcraft_doc::SavedModel {
+    fn saved_model(bodies: Vec<tanit_kernel::Body>) -> tanit_doc::SavedModel {
         let records: Vec<Value> = (0..bodies.len())
             .map(|i| json!({"name": format!("Body{i}"), "feature": 1, "component": 0, "key": "0000000000000001", "names": 0, "body": i}))
             .collect();
@@ -3486,7 +3482,7 @@ mod tests {
             "bodies": [[0, bodies.len()]], "sketches": [], "body_counter": 7, "sheets": [], "construct": [], "threads": [],
             "sketch_key_set": 0, "blend_edges": {}, "fitted": {}, "tapered": {}, "named_faces": [],
         });
-        solidcraft_doc::SavedModel {
+        tanit_doc::SavedModel {
             records: json!({
                 "features": [{"id": 1, "fingerprint": "0000000000000000", "ms": 0.0, "skipped": false, "state": 0}],
                 "states": [state], "model_bodies": records, "names": [{"faces": [], "info": []}], "sketches": [], "sheets": [],
@@ -3496,8 +3492,8 @@ mod tests {
         }
     }
 
-    fn native_geometry() -> solidcraft_doc::SavedModel {
-        saved_model(vec![solidcraft_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.)).unwrap()])
+    fn native_geometry() -> tanit_doc::SavedModel {
+        saved_model(vec![tanit_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.)).unwrap()])
     }
 
     #[test]
@@ -3921,7 +3917,7 @@ mod tests {
                     let Some((line, text)) = text
                         .lines()
                         .enumerate()
-                        .find_map(|(i, l)| (l.contains("solidcraft_viewport") || l.contains("solidcraft_render")).then_some((i + 1, l.trim())))
+                        .find_map(|(i, l)| (l.contains("tanit_viewport") || l.contains("tanit_render")).then_some((i + 1, l.trim())))
                     else {
                         continue;
                     };
@@ -3986,11 +3982,11 @@ mod tests {
     #[test]
     fn model_cache_stores_repeated_parts_once_and_keeps_placed_copies() {
         use cad_values::Vec3;
-        let part = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-        let share = solidcraft_kernel::DisplayShare::new(part.clone());
+        let part = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+        let share = tanit_kernel::DisplayShare::new(part.clone());
         let mut bodies = vec![part.clone(), part.clone()];
         for x in [50., 90.] {
-            let moved = solidcraft_kernel::transform(&part, Vec3::new(x, 0., 0.), Vec3::ZERO, Vec3::Z, 0.).unwrap();
+            let moved = tanit_kernel::transform(&part, Vec3::new(x, 0., 0.), Vec3::ZERO, Vec3::Z, 0.).unwrap();
             let t = [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.], [x, 0., 0., 1.]];
             bodies.push(moved.with_display_share(&share, t));
         }
@@ -4007,7 +4003,7 @@ mod tests {
         assert_eq!(copies[1].1[3][0], 90.);
         assert!(read.bodies[0].display_share().is_none());
         for (a, b) in model.bodies.iter().zip(&read.bodies) {
-            assert_eq!(solidcraft_kernel::encode_native_body(a).unwrap(), solidcraft_kernel::encode_native_body(b).unwrap());
+            assert_eq!(tanit_kernel::encode_native_body(a).unwrap(), tanit_kernel::encode_native_body(b).unwrap());
         }
     }
 
@@ -4016,7 +4012,7 @@ mod tests {
         use cad_values::Vec3;
         // A quad as two triangles with its fan diagonal marked, as an OBJ's reader marks it
         // (#26924): a design reopened from its cache shows the same edges as before saving.
-        let body = solidcraft_kernel::mesh_body_with_fan_diagonals(
+        let body = tanit_kernel::mesh_body_with_fan_diagonals(
             &[Vec3::ZERO, Vec3::new(1., 0., 0.), Vec3::new(1., 1., 0.), Vec3::new(0., 1., 0.)],
             &[[0, 1, 2], [0, 2, 3]],
             &[],
@@ -4036,10 +4032,10 @@ mod tests {
     #[test]
     fn the_model_cache_manifest_is_what_a_json_tree_writes() {
         use cad_values::Vec3;
-        let part = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-        let share = solidcraft_kernel::DisplayShare::new(part.clone());
+        let part = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+        let share = tanit_kernel::DisplayShare::new(part.clone());
         let t = [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.], [50.5, -0.25, 1e-7, 1.]];
-        let moved = solidcraft_kernel::transform(&part, Vec3::new(50.5, -0.25, 1e-7), Vec3::ZERO, Vec3::Z, 0.).unwrap();
+        let moved = tanit_kernel::transform(&part, Vec3::new(50.5, -0.25, 1e-7), Vec3::ZERO, Vec3::Z, 0.).unwrap();
         let model = saved_model(vec![part.clone(), moved.with_display_share(&share, t)]);
         let bytes = write_design_container_with_cache(&document(), DesignCompression::Fast, None, Some(&model)).unwrap();
         let manifest = &parts(&bytes)["cache/model.json"];
@@ -4054,9 +4050,9 @@ mod tests {
     #[test]
     fn an_import_kept_as_records_survives_saving_and_opening() {
         use cad_values::Vec3;
-        let part = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-        let brep = solidcraft_kernel::brep_record(&part).unwrap();
-        let body = solidcraft_kernel::RecordBody {
+        let part = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+        let brep = tanit_kernel::brep_record(&part).unwrap();
+        let body = tanit_kernel::RecordBody {
             name: "Block".into(),
             path: vec!["block".into()],
             instance: None,
@@ -4071,7 +4067,7 @@ mod tests {
             mesh: None,
             unchecked_faces: Vec::new(),
         };
-        let tree = vec![solidcraft_kernel::StepNode {
+        let tree = vec![tanit_kernel::StepNode {
             name: "block".into(),
             occurrence: None,
             transform: [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.], [0., 0., 0., 1.]],
@@ -4081,7 +4077,7 @@ mod tests {
             left_out: Vec::new(),
             children: Vec::new(),
         }];
-        let records = Arc::new(solidcraft_kernel::ImportRecords::new(vec![body], tree, Vec::new(), "FreeCAD".into()));
+        let records = Arc::new(tanit_kernel::ImportRecords::new(vec![body], tree, Vec::new(), "FreeCAD".into()));
         let mut doc = Document::new("Records");
         let kind = FeatureKind::Import {
             file: "block.FCStd".into(),
@@ -4093,13 +4089,13 @@ mod tests {
         };
         doc.add_feature(kind, None).unwrap();
         let volume = |doc: &Document| {
-            let mut model = solidcraft_doc::Model::new();
+            let mut model = tanit_doc::Model::new();
             model.evaluate(doc);
             assert!(model.results.iter().all(|r| r.error.is_none()), "{:?}", model.results.iter().map(|r| &r.error).collect::<Vec<_>>());
             let body = &model.state().bodies[0].body;
             // The evaluated body has the record's colour.
             assert_eq!(body.color(), Some([0.2, 0.4, 0.6]));
-            solidcraft_kernel::measure(body).unwrap().volume
+            tanit_kernel::measure(body).unwrap().volume
         };
         assert!((volume(&doc) - 6000.0).abs() < 1e-6);
         let bytes = write_design_container(&doc).unwrap();
@@ -4119,15 +4115,15 @@ mod tests {
     #[test]
     fn model_cache_keeps_the_names_of_imported_colours() {
         use cad_values::Vec3;
-        let part = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-        let faces = vec![solidcraft_kernel::FacePaint { face: 0, color: [0., 0., 1.], opacity: 1., name: Some("Accent".into()) }];
-        let named = part.with_color(Some([0.5, 0.5, 0.5])).with_paint(Some(solidcraft_kernel::Paint {
+        let part = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+        let faces = vec![tanit_kernel::FacePaint { face: 0, color: [0., 0., 1.], opacity: 1., name: Some("Accent".into()) }];
+        let named = part.with_color(Some([0.5, 0.5, 0.5])).with_paint(Some(tanit_kernel::Paint {
             opacity: 1.,
             faces,
             name: Some("Body grey".into()),
             layer: None,
         }));
-        let step = solidcraft_kernel::step_export(&[&named], "named").unwrap();
+        let step = tanit_kernel::step_export(&[&named], "named").unwrap();
         let mut doc = Document::new("Named colours");
         doc.add_feature(
             FeatureKind::Import {
@@ -4141,9 +4137,9 @@ mod tests {
             None,
         )
         .unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(&doc);
-        let names = |model: &solidcraft_doc::Model| {
+        let names = |model: &tanit_doc::Model| {
             let state = model.state();
             let paint = state.bodies[0].body.paint().cloned().unwrap();
             (paint.name, paint.faces.iter().map(|f| f.name.clone()).collect::<Vec<_>>())
@@ -4154,7 +4150,7 @@ mod tests {
         let bytes = write_design_container_with_cache(&doc, DesignCompression::Fast, None, Some(&saved)).unwrap();
         let read = DesignContainerReader::new(Cursor::new(&bytes)).unwrap().geometry().expect("the cache reads back");
         assert!(read.bodies.iter().all(|b| b.paint().is_none_or(|p| p.name.is_none())), "the body encoding has no names");
-        let reopened = solidcraft_doc::Model::adopt(&doc, &read).unwrap();
+        let reopened = tanit_doc::Model::adopt(&doc, &read).unwrap();
         assert_eq!(names(&reopened), evaluated);
     }
 
@@ -4162,11 +4158,11 @@ mod tests {
     fn model_cache_keeps_mesh_bodies_with_the_rest_of_the_model() {
         use cad_values::Vec3;
         let corners = [Vec3::ZERO, Vec3::new(10., 0., 0.), Vec3::new(0., 10., 0.), Vec3::new(0., 0., 10.)];
-        let tetra = solidcraft_kernel::mesh_body(&corners, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+        let tetra = tanit_kernel::mesh_body(&corners, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
             .unwrap()
             .with_color(Some([0.25, 0.5, 0.75]))
-            .with_paint(Some(solidcraft_kernel::Paint { opacity: 0.5, faces: Vec::new(), name: None, layer: None }));
-        let block = solidcraft_kernel::box_solid(Vec3::new(40., 0., 0.), Vec3::new(60., 20., 20.)).unwrap();
+            .with_paint(Some(tanit_kernel::Paint { opacity: 0.5, faces: Vec::new(), name: None, layer: None }));
+        let block = tanit_kernel::box_solid(Vec3::new(40., 0., 0.), Vec3::new(60., 20., 20.)).unwrap();
         let model = saved_model(vec![block, tetra.clone()]);
         let doc = document();
         let bytes = write_design_container_with_cache(&doc, DesignCompression::Fast, None, Some(&model)).unwrap();
@@ -4175,7 +4171,7 @@ mod tests {
         assert_eq!(manifest["slices"].as_array().unwrap().len(), 2);
         let read = DesignContainerReader::new(Cursor::new(&bytes)).unwrap().geometry().unwrap();
         assert_eq!(read.records, model.records);
-        assert_eq!(solidcraft_kernel::encode_native_body(&read.bodies[0]).unwrap(), solidcraft_kernel::encode_native_body(&model.bodies[0]).unwrap());
+        assert_eq!(tanit_kernel::encode_native_body(&read.bodies[0]).unwrap(), tanit_kernel::encode_native_body(&model.bodies[0]).unwrap());
         let mesh = &read.bodies[1];
         assert_eq!(mesh.triangle_mesh(), tetra.triangle_mesh());
         assert_eq!((mesh.color(), mesh.paint()), (tetra.color(), tetra.paint()));
@@ -4281,9 +4277,9 @@ mod tests {
     #[test]
     fn unencodable_body_refusal_identifies_body_and_feature_name() -> Result<()> {
         use cad_values::Vec3;
-        let broken = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.))?.with_paint(Some(solidcraft_kernel::Paint {
+        let broken = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 10., 10.))?.with_paint(Some(tanit_kernel::Paint {
             opacity: 1.0,
-            faces: vec![solidcraft_kernel::FacePaint { face: usize::MAX, color: [1.0, 0.0, 0.0], opacity: 1.0, name: None }],
+            faces: vec![tanit_kernel::FacePaint { face: usize::MAX, color: [1.0, 0.0, 0.0], opacity: 1.0, name: None }],
             name: None,
             layer: None,
         }));
@@ -4313,20 +4309,18 @@ mod tests {
     }
 
     /// A box the cache cannot store exactly (a paint on a face it does not have).
-    fn unencodable_box() -> solidcraft_kernel::Body {
-        solidcraft_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 10., 10.)).unwrap().with_paint(Some(
-            solidcraft_kernel::Paint {
-                opacity: 1.0,
-                faces: vec![solidcraft_kernel::FacePaint { face: usize::MAX, color: [1.0, 0.0, 0.0], opacity: 1.0, name: None }],
-                name: None,
-                layer: None,
-            },
-        ))
+    fn unencodable_box() -> tanit_kernel::Body {
+        tanit_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 10., 10.)).unwrap().with_paint(Some(tanit_kernel::Paint {
+            opacity: 1.0,
+            faces: vec![tanit_kernel::FacePaint { face: usize::MAX, color: [1.0, 0.0, 0.0], opacity: 1.0, name: None }],
+            name: None,
+            layer: None,
+        }))
     }
 
     /// A model of one feature per entry of `held`, whose state holds the first `held[i]` bodies:
     /// body `k` is made by feature `k + 1` (named `Body{k}`).
-    fn held_timeline_model(bodies: Vec<solidcraft_kernel::Body>, held: &[usize]) -> solidcraft_doc::SavedModel {
+    fn held_timeline_model(bodies: Vec<tanit_kernel::Body>, held: &[usize]) -> tanit_doc::SavedModel {
         let mut model = saved_model(bodies);
         for k in 0..held.iter().copied().max().unwrap_or(0) {
             model.records["model_bodies"][k]["feature"] = json!(k + 1);
@@ -4351,7 +4345,7 @@ mod tests {
     /// and the note names the body, its feature and why, never the design file budget.
     #[test]
     fn a_body_that_fails_the_round_trip_leaves_out_only_the_states_holding_it() -> Result<()> {
-        let healthy = || solidcraft_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.));
+        let healthy = || tanit_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.));
         // Feature 1 makes a healthy body, feature 2 a body that cannot be stored, feature 3 merges
         // it away: the final state is healthy, the state of feature 2 is not.
         let mut model = held_timeline_model(vec![healthy()?, unencodable_box()], &[1, 2, 1]);
@@ -4394,7 +4388,7 @@ mod tests {
     /// and the refusal names the body and the reason, not the design file budget (#21610).
     #[test]
     fn a_failing_body_in_the_final_state_still_refuses_the_cache_naming_it() -> Result<()> {
-        let healthy = solidcraft_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.))?;
+        let healthy = tanit_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10., 20., 30.))?;
         let mut model = held_timeline_model(vec![healthy, unencodable_box()], &[1, 2]);
         model.records["model_bodies"][1]["name"] = json!("CoolingFin");
         let metadata = serde_json::to_vec(&json!({"features": [{"id": 1, "name": "Base"}, {"id": 2, "name": "Fin Import"}]})).map_err(invalid)?;
@@ -4496,15 +4490,15 @@ mod tests {
         // the converted part's many faces and edges are). The saved model keeps it (its file pays
         // for its items), so the design opens with it instead of evaluating its history again.
         use cad_values::Vec3;
-        use solidcraft_kernel::api::record::brep::{Curve, MAX_ITEMS};
+        use tanit_kernel::api::record::brep::{Curve, MAX_ITEMS};
 
         let per_edge = MAX_ITEMS / 5 + 1;
-        let mut record = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0))?.try_record().unwrap().clone();
+        let mut record = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0))?.try_record().unwrap().clone();
         for edge in &mut record.edges[..5] {
             edge.curve = Curve::Polyline { points: (0..per_edge).map(|i| [i as f64 * 1e-6, 0., 0.]).collect() };
         }
         assert!(record.validate().is_err(), "the record must be past the fixed item cap");
-        let body = solidcraft_kernel::Body::from_record(record)?;
+        let body = tanit_kernel::Body::from_record(record)?;
 
         let model = saved_model(vec![body]);
         let bytes = write_design_container_with_cache(&document(), DesignCompression::Fast, None, Some(&model))?;
@@ -4522,11 +4516,11 @@ mod tests {
     #[test]
     fn native_cache_prededup_encodes_unique_bodies_once_and_preserves_metadata() -> Result<()> {
         use cad_values::Vec3;
-        use solidcraft_kernel::{DisplayShare, FacePaint, Paint};
+        use tanit_kernel::{DisplayShare, FacePaint, Paint};
 
-        let base = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0))?;
+        let base = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 10.0))?;
         let share = DisplayShare::new(base.clone());
-        let shared_placed = base.clone().with_display_share(&share, solidcraft_doc::IDENTITY);
+        let shared_placed = base.clone().with_display_share(&share, tanit_doc::IDENTITY);
         let colored = base.clone().with_color(Some([0.2, 0.4, 0.6]));
         let painted = base.clone().with_paint(Some(Paint {
             opacity: 0.5,
@@ -4575,7 +4569,7 @@ mod tests {
     #[test]
     fn opening_adopts_the_model_with_a_large_point_clouds_properties() {
         use cad_values::Vec3;
-        use solidcraft_doc::point_cloud::{ColorBy, Colors, Column, Complex, Floats, On, PointCloud, Points};
+        use tanit_doc::point_cloud::{ColorBy, Colors, Column, Complex, Floats, On, PointCloud, Points};
 
         let mut doc = Document::new("With a scan");
         doc.add_feature(FeatureKind::MeshImport { file: "reference.obj".into(), meshes: vec![mesh()] }, None).unwrap();
@@ -4594,7 +4588,7 @@ mod tests {
             source_points: count as u64,
             units: "mm".into(),
             up: Default::default(),
-            transform: solidcraft_doc::IDENTITY,
+            transform: tanit_doc::IDENTITY,
             point_size: 2.0,
             color_by: ColorBy::File,
             color: None,
@@ -4612,7 +4606,7 @@ mod tests {
             source: String::new(),
             max_points: None,
         });
-        let mut evaluated = solidcraft_doc::Model::new();
+        let mut evaluated = tanit_doc::Model::new();
         evaluated.evaluate(&doc);
         let saved = evaluated.saved(&doc).expect("the evaluated model can be kept");
         let bytes = write_design_container_with_cache(&doc, DesignCompression::Fast, None, Some(&saved)).unwrap();
@@ -4627,7 +4621,7 @@ mod tests {
         std::fs::write(&path, bytes).unwrap();
         let (opened, cached) = read_design_file(path.to_str().unwrap(), None::<fn(DesignPreview)>).unwrap();
         assert!(opened.point_clouds == doc.point_clouds, "the cloud and its properties round trip");
-        let adopted = solidcraft_doc::Model::adopt(&opened, &cached.expect("normal Open reads the saved model")).unwrap();
+        let adopted = tanit_doc::Model::adopt(&opened, &cached.expect("normal Open reads the saved model")).unwrap();
         assert_eq!(adopted.last_recomputed, 0);
         assert_eq!(adopted.state().bodies[0].body.triangle_mesh(), evaluated.state().bodies[0].body.triangle_mesh());
     }
@@ -4635,10 +4629,9 @@ mod tests {
     /// A saved model of four features (5, 50, 20 and 1 ms) whose states each hold the eight
     /// bodies all of them share and eight of their own (a body each feature replaces). No
     /// document evaluated it.
-    fn timeline_model() -> solidcraft_doc::SavedModel {
-        let bodies: Vec<_> = (0..40)
-            .map(|i| solidcraft_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10. + f64::from(i), 20., 30.)).unwrap())
-            .collect();
+    fn timeline_model() -> tanit_doc::SavedModel {
+        let bodies: Vec<_> =
+            (0..40).map(|i| tanit_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10. + f64::from(i), 20., 30.)).unwrap()).collect();
         let records: Vec<Value> = (0..40)
             .map(|i| json!({"name": format!("Body{i}"), "feature": 1 + i / 8, "component": 0, "key": "0000000000000001", "names": 0, "body": i}))
             .collect();
@@ -4657,7 +4650,7 @@ mod tests {
             .enumerate()
             .map(|(i, ms)| json!({"id": i + 1, "fingerprint": "0000000000000000", "ms": ms, "skipped": false, "state": i}))
             .collect();
-        solidcraft_doc::SavedModel {
+        tanit_doc::SavedModel {
             records: json!({
                 "features": features, "states": states, "model_bodies": records, "names": [{"faces": [], "info": []}], "sketches": [],
                 "threads": [], "validation": "each_feature", "rounds": [], "sketch_key_sets": [{"set": [], "drop": []}],
@@ -4738,7 +4731,7 @@ mod tests {
             let (manifest, payload) = native_cache::encode_model(&thin, document, usize::MAX).unwrap();
             (manifest.len(), payload.len())
         };
-        let encoded = |i: usize| solidcraft_kernel::encode_native_body(&model.bodies[i]).unwrap().len();
+        let encoded = |i: usize| tanit_kernel::encode_native_body(&model.bodies[i]).unwrap().len();
         // What a state's own bodies add: more than the records of the caches below, so the sizes
         // below pick one set of states each.
         let own = (8..40).step_by(8).map(|s| (s..s + 8).map(encoded).sum::<usize>()).min().unwrap();
@@ -4759,7 +4752,7 @@ mod tests {
         let part = model.bodies[0].clone();
         model.bodies.iter_mut().for_each(|b| *b = part.clone());
         let document = b"{}";
-        let size = |m: &solidcraft_doc::SavedModel| {
+        let size = |m: &tanit_doc::SavedModel| {
             let (manifest, payload) = native_cache::encode_model(m, document, usize::MAX).unwrap();
             (manifest.len() + payload.len(), serde_json::from_slice::<Value>(&manifest).unwrap()["slices"].as_array().unwrap().len())
         };
@@ -4878,21 +4871,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let cache = ImportCache::new(dir.clone());
         let body = native_geometry().bodies.remove(0);
-        let text = solidcraft_kernel::step_export_bodies(
-            &[solidcraft_kernel::ExportBody { body: &body, name: "Box".into(), color: None }],
-            &solidcraft_kernel::StepHeader::default(),
+        let text = tanit_kernel::step_export_bodies(
+            &[tanit_kernel::ExportBody { body: &body, name: "Box".into(), color: None }],
+            &tanit_kernel::StepHeader::default(),
         )
         .unwrap();
         let mut doc = Document::new("Box");
         doc.add_feature(crate::step_import_feature(text.as_bytes(), "box.step").unwrap().kind, None).unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(&doc);
         let mut saved = model.saved(&doc).unwrap();
         // Reset `saved.bodies[0]` to a fresh unmeasured decode so `write_after` must warm it itself.
-        let raw_native = solidcraft_kernel::encode_native_body(&saved.bodies[0]).unwrap();
-        saved.bodies[0] = solidcraft_kernel::decode_native_body(&raw_native).unwrap();
-        let uncached_copy = solidcraft_kernel::decode_native_body(&raw_native).unwrap();
-        let want_mass = solidcraft_kernel::measure_mass(&uncached_copy).unwrap();
+        let raw_native = tanit_kernel::encode_native_body(&saved.bodies[0]).unwrap();
+        saved.bodies[0] = tanit_kernel::decode_native_body(&raw_native).unwrap();
+        let uncached_copy = tanit_kernel::decode_native_body(&raw_native).unwrap();
+        let want_mass = tanit_kernel::measure_mass(&uncached_copy).unwrap();
         let want_bounds = uncached_copy.exact_bounds().unwrap();
         assert!(!saved.bodies[0].has_cached_mass(), "body starts unmeasured before write_after");
         assert!(!saved.bodies[0].has_cached_exact_bounds(), "body starts without exact bounds before write_after");
@@ -4906,7 +4899,7 @@ mod tests {
             assert!(b.has_cached_mass(), "cached import body must restore mass properties");
             assert!(b.has_cached_exact_bounds(), "cached import body must restore exact bounds");
         }
-        let got_mass = solidcraft_kernel::measure_mass(&loaded.bodies[0]).unwrap();
+        let got_mass = tanit_kernel::measure_mass(&loaded.bodies[0]).unwrap();
         let got_bounds = loaded.bodies[0].exact_bounds().unwrap();
         assert_eq!(got_mass.volume.to_bits(), want_mass.volume.to_bits());
         assert_eq!(got_mass.area.to_bits(), want_mass.area.to_bits());
@@ -4952,14 +4945,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut cache = ImportCache::new(dir.clone());
         let body = native_geometry().bodies.remove(0);
-        let text = solidcraft_kernel::step_export_bodies(
-            &[solidcraft_kernel::ExportBody { body: &body, name: "Box".into(), color: None }],
-            &solidcraft_kernel::StepHeader::default(),
+        let text = tanit_kernel::step_export_bodies(
+            &[tanit_kernel::ExportBody { body: &body, name: "Box".into(), color: None }],
+            &tanit_kernel::StepHeader::default(),
         )
         .unwrap();
         let mut doc = Document::new("Box");
         doc.add_feature(crate::step_import_feature(text.as_bytes(), "box.step").unwrap().kind, None).unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(&doc);
         let saved = model.saved(&doc).unwrap();
         let key = ImportCache::key(text.as_bytes(), "box.step", &json!({}));
@@ -4970,7 +4963,7 @@ mod tests {
         let (back, saved, out) = cache.read(&key).unwrap();
         assert_eq!(out, reply);
         assert_eq!(back.to_json(), doc.to_json());
-        assert_eq!(solidcraft_doc::Model::adopt(&back, &saved).unwrap().last_recomputed, 0);
+        assert_eq!(tanit_doc::Model::adopt(&back, &saved).unwrap().last_recomputed, 0);
         let original = parts(&original_bytes);
         for field in ["format", "producer", "evaluation", "document", "payload"] {
             let mut entries = original.clone();
@@ -5038,14 +5031,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let cache = ImportCache::new(dir.clone());
         let body = native_geometry().bodies.remove(0);
-        let text = solidcraft_kernel::step_export_bodies(
-            &[solidcraft_kernel::ExportBody { body: &body, name: "Box".into(), color: None }],
-            &solidcraft_kernel::StepHeader::default(),
+        let text = tanit_kernel::step_export_bodies(
+            &[tanit_kernel::ExportBody { body: &body, name: "Box".into(), color: None }],
+            &tanit_kernel::StepHeader::default(),
         )
         .unwrap();
         let mut doc = Document::new("Box");
         doc.add_feature(crate::step_import_feature(text.as_bytes(), "box.step").unwrap().kind, None).unwrap();
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(&doc);
         let saved = model.saved(&doc).unwrap();
         let key = ImportCache::key(text.as_bytes(), "box.step", &json!({}));
@@ -5083,11 +5076,11 @@ mod tests {
         let mut doc = Document::new("Sketched box");
         doc.add_feature(
             FeatureKind::Box {
-                corner: solidcraft_doc::point_expr(cad_values::Vec3::ZERO),
+                corner: tanit_doc::point_expr(cad_values::Vec3::ZERO),
                 length: "10".into(),
                 width: "20".into(),
                 height: "5".into(),
-                operation: solidcraft_doc::Operation::NewBody,
+                operation: tanit_doc::Operation::NewBody,
                 centred: false,
                 turn: None,
             },
@@ -5095,14 +5088,14 @@ mod tests {
         )
         .unwrap();
         for _ in 0..sketches {
-            let mut sketch = solidcraft_sketch::Sketch::new();
+            let mut sketch = tanit_sketch::Sketch::new();
             let bottom = (0..teeth).map(|i| Vec2::new(i as f64, 0.0));
             let top = (0..teeth).map(|i| Vec2::new((teeth - 1 - i) as f64, if i % 2 == 0 { 10.0 } else { 11.0 }));
             let points: Vec<usize> = bottom.chain(top).map(|p| sketch.add_point(p, None).unwrap()).collect();
             for (i, &p) in points.iter().enumerate() {
                 sketch.add_line_pts(p, points[(i + 1) % points.len()], None).unwrap();
             }
-            doc.add_feature(FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() }, sketch }, None).unwrap();
+            doc.add_feature(FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Origin { name: "XY".into() }, sketch }, None).unwrap();
         }
         doc
     }
@@ -5110,7 +5103,7 @@ mod tests {
     /// `doc` evaluated, its model kept in `cache` as an open keeps it ([`ImportCache::design_key`]),
     /// and the key and file of the entry.
     fn keep_design(cache: &ImportCache, dir: &std::path::Path, doc: &Document) -> (String, std::path::PathBuf) {
-        let mut model = solidcraft_doc::Model::new();
+        let mut model = tanit_doc::Model::new();
         model.evaluate(doc);
         let saved = model.saved(doc).unwrap();
         let key = ImportCache::design_key(&doc.to_json(), "/designs/sketched-box.sc");
@@ -5139,7 +5132,7 @@ mod tests {
         assert_eq!(standing, CacheStanding::Current);
         assert_eq!(model.records, alone.records);
         assert_eq!(model.bodies.len(), alone.bodies.len());
-        assert_eq!(solidcraft_doc::Model::adopt(&doc, &model).unwrap().last_recomputed, 0);
+        assert_eq!(tanit_doc::Model::adopt(&doc, &model).unwrap().last_recomputed, 0);
 
         // A broken document whose cache is signed for it: a miss, as when the model checked it.
         let mut entries = parts(&entry);
@@ -5175,7 +5168,7 @@ mod tests {
         assert!(document > 16 << 20, "{document} bytes is not past 16 MiB");
         let (model, current) = cache.read_design(&key).expect("the kept model reads back");
         assert!(current);
-        assert_eq!(solidcraft_doc::Model::adopt(&doc, &model).unwrap().last_recomputed, 0);
+        assert_eq!(tanit_doc::Model::adopt(&doc, &model).unwrap().last_recomputed, 0);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -5317,7 +5310,7 @@ mod tests {
         assert!(read_design_geometry(&package(&entries)).is_none());
         // The kernel that computed it is recorded, and a model the C++ kernel computed (an earlier
         // build's) is evaluated again (a cache without one is a miss too).
-        assert_eq!(written(&original)["kernel"], json!(solidcraft_kernel::active_backend()));
+        assert_eq!(written(&original)["kernel"], json!(tanit_kernel::active_backend()));
         let bytes = with(&[("kernel", "smlib")]);
         assert!(read_design_geometry(&bytes).is_none(), "the C++ kernel's cache");
         assert_eq!(crate::read_design(&bytes).unwrap().to_json(), doc.to_json());
@@ -5334,7 +5327,7 @@ mod tests {
         let bytes = write_design_container_with_cache(&doc, DesignCompression::Fast, None, Some(&native_geometry())).unwrap();
         let mut entries = parts(&bytes);
         let mut manifest: Value = serde_json::from_slice(&entries["cache/model.json"]).unwrap();
-        let active = solidcraft_kernel::active_backend();
+        let active = tanit_kernel::active_backend();
         assert_eq!(manifest["kernel"], json!(active));
         assert!(read_design_geometry(&bytes).is_some());
 
@@ -5441,7 +5434,7 @@ mod tests {
         for bytes in [crate::write_design(&doc).unwrap(), write_design_container(&doc).unwrap()] {
             let back = crate::read_design(&bytes).unwrap();
             assert_eq!(back, doc);
-            let mut model = solidcraft_doc::Model::new();
+            let mut model = tanit_doc::Model::new();
             model.evaluate(&back);
             let mesh = model.state().bodies[0].mesh();
             assert!((mesh.normals[0].x - 2f64.sqrt().recip()).abs() < 1e-12);
@@ -5497,8 +5490,7 @@ mod tests {
         // The payloads (images among them) need a container; a plain design is also a .json one.
         let (mut payloads, mut plain) = (document(), Document::new("Plain"));
         assert!(write_design_container(&payloads).is_ok() && crate::write_design(&plain).is_ok());
-        let far =
-            solidcraft_doc::NamedView { name: "Far".into(), target: cad_values::Vec3::new(1e12, 0.0, 0.0), distance: 1.0, ..Default::default() };
+        let far = tanit_doc::NamedView { name: "Far".into(), target: cad_values::Vec3::new(1e12, 0.0, 0.0), distance: 1.0, ..Default::default() };
         payloads.named_views.push(far.clone());
         plain.named_views.push(far);
         for error in [write_design_container(&payloads).unwrap_err(), crate::write_design(&plain).unwrap_err()] {
@@ -5529,14 +5521,14 @@ mod tests {
         other.color = None;
         doc.add_feature(FeatureKind::MeshImport { file: "example.obj".into(), meshes: vec![mesh(), other] }, None).unwrap();
         let id = doc.new_object_id().unwrap();
-        doc.canvases.push(solidcraft_doc::canvas::Canvas {
+        doc.canvases.push(tanit_doc::canvas::Canvas {
             id,
             name: "Reference".into(),
             format: "png".into(),
             data: b"original image bytes".into(),
             pixels: [1, 1],
             orientation: 1,
-            plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
+            plane: tanit_doc::PlaneRef::Origin { name: "XY".into() },
             center: Vec2::new(0.0, 0.0),
             width: 10.0,
             height: None,
@@ -5565,7 +5557,7 @@ mod tests {
         let doc = document();
         let mut entries = parts(&write_design_container(&doc).unwrap());
         let mut metadata: Value = serde_json::from_slice(&entries["document.json"]).unwrap();
-        let newer = solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1);
+        let newer = tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1);
         metadata["format"] = json!(newer);
         let payload = b"a future payload".to_vec();
         let blob = format!("blobs/{}.lattice", digest(&payload));
@@ -5623,7 +5615,7 @@ mod tests {
     fn a_newer_builds_container_keeps_exactly_the_blobs_its_unread_parts_name() {
         let mut entries = parts(&write_design_container(&document()).unwrap());
         let mut metadata: Value = serde_json::from_slice(&entries["document.json"]).unwrap();
-        metadata["format"] = json!(solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1));
+        metadata["format"] = json!(tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1));
         let blobs: Vec<String> = (0..9_000).map(|i| format!("blobs/{i}")).collect();
         let every = |step: usize| blobs.iter().step_by(step).cloned().collect::<Vec<_>>();
         // An unread feature names every third blob, deep in its record and after a long list.
@@ -5670,10 +5662,10 @@ mod tests {
     #[test]
     fn a_newer_builds_records_this_build_cannot_read_cost_only_their_import() {
         use cad_values::Vec3;
-        let part = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
-        let brep = solidcraft_kernel::brep_record(&part).unwrap();
+        let part = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10., 20., 30.)).unwrap();
+        let brep = tanit_kernel::brep_record(&part).unwrap();
         let face_origin = (0..brep.faces.len() as u64).collect();
-        let body = solidcraft_kernel::RecordBody {
+        let body = tanit_kernel::RecordBody {
             name: "Block".into(),
             path: Vec::new(),
             instance: None,
@@ -5688,7 +5680,7 @@ mod tests {
             mesh: None,
             unchecked_faces: Vec::new(),
         };
-        let records = Arc::new(solidcraft_kernel::ImportRecords::new(vec![body], Vec::new(), Vec::new(), String::new()));
+        let records = Arc::new(tanit_kernel::ImportRecords::new(vec![body], Vec::new(), Vec::new(), String::new()));
         let mut doc = document();
         let kind = FeatureKind::Import {
             file: "block.FCStd".into(),
@@ -5701,7 +5693,7 @@ mod tests {
         doc.add_feature(kind, Some("Imported block")).unwrap();
         let entries = parts(&write_design_container(&doc).unwrap());
         let mut metadata: Value = serde_json::from_slice(&entries["document.json"]).unwrap();
-        metadata["format"] = json!(solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1));
+        metadata["format"] = json!(tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1));
         let import = metadata["features"].as_array().unwrap().iter().find(|f| f.get("records_blob").is_some()).unwrap();
         let old = import["records_blob"].as_str().unwrap().to_string();
         let ours: Value = serde_json::from_slice(&entries[&old]).unwrap();
@@ -5754,7 +5746,7 @@ mod tests {
     /// they always did.
     #[test]
     fn import_records_of_more_bodies_than_an_import_makes_are_refused_as_they_are_read() {
-        let max = solidcraft_kernel::IMPORT_MAX_BODIES;
+        let max = tanit_kernel::IMPORT_MAX_BODIES;
         // The records of `count` tiny bodies and the parts of a design whose import keeps them,
         // with the name and text of its records part.
         let design = |count: usize, newer: bool| {
@@ -5794,8 +5786,8 @@ mod tests {
     }
 
     /// Import records of `count` bodies of a dozen bytes of text each, told apart by `system`.
-    fn tiny_records(count: usize, system: &str) -> solidcraft_kernel::ImportRecords {
-        let tiny = solidcraft_kernel::RecordBody {
+    fn tiny_records(count: usize, system: &str) -> tanit_kernel::ImportRecords {
+        let tiny = tanit_kernel::RecordBody {
             name: String::new(),
             path: Vec::new(),
             instance: None,
@@ -5810,11 +5802,11 @@ mod tests {
             sheet: false,
             unchecked_faces: Vec::new(),
         };
-        solidcraft_kernel::ImportRecords::new(vec![tiny; count], Vec::new(), Vec::new(), system.into())
+        tanit_kernel::ImportRecords::new(vec![tiny; count], Vec::new(), Vec::new(), system.into())
     }
 
     /// An import kept as these records.
-    fn records_import(records: &Arc<solidcraft_kernel::ImportRecords>) -> FeatureKind {
+    fn records_import(records: &Arc<tanit_kernel::ImportRecords>) -> FeatureKind {
         FeatureKind::Import {
             file: "many.FCStd".into(),
             step: "".into(),
@@ -5831,7 +5823,7 @@ mod tests {
     }
 
     /// The records of each import of a design, by feature.
-    fn read_records(doc: &Document) -> Vec<Option<&Arc<solidcraft_kernel::ImportRecords>>> {
+    fn read_records(doc: &Document) -> Vec<Option<&Arc<tanit_kernel::ImportRecords>>> {
         doc.features
             .iter()
             .map(|f| if let FeatureKind::Import { records, .. } = &f.kind { records.as_ref().map(|r| r.as_arc()) } else { None })
@@ -5847,7 +5839,7 @@ mod tests {
     /// build's.
     #[test]
     fn imports_naming_one_records_part_share_one_reading_of_it() {
-        let max = solidcraft_kernel::IMPORT_MAX_BODIES;
+        let max = tanit_kernel::IMPORT_MAX_BODIES;
         let count = MAX_RECORD_BODIES / max + 1;
         let records = Arc::new(tiny_records(max, ""));
         let mut doc = Document::new("Records");
@@ -6018,9 +6010,9 @@ mod tests {
         // made from it has the parts. Text that is not base64 is left out; the design still opens.
         let mut older: Value = serde_json::from_str(&opened.to_json()).unwrap();
         older["plugin_data"] = json!({
-            "gear-maker/state.json": solidcraft_doc::canvas::base64_encode(br#"{"teeth":24}"#),
-            "gear-maker/cache/table.bin": solidcraft_doc::canvas::base64_encode(&binary),
-            "other-tool/notes.txt": solidcraft_doc::canvas::base64_encode(b"kept"),
+            "gear-maker/state.json": tanit_doc::canvas::base64_encode(br#"{"teeth":24}"#),
+            "gear-maker/cache/table.bin": tanit_doc::canvas::base64_encode(&binary),
+            "other-tool/notes.txt": tanit_doc::canvas::base64_encode(b"kept"),
             "other-tool/broken.bin": "not base64!",
         });
         let from_json = Document::from_json(&older.to_string()).unwrap();
@@ -6034,7 +6026,7 @@ mod tests {
     #[test]
     fn plugin_data_container_preserves_every_file_at_the_limit() {
         let mut doc = Document::new("Plugin files without an installed plugin");
-        for i in 0..solidcraft_doc::plugin_data::MAX_FILES {
+        for i in 0..tanit_doc::plugin_data::MAX_FILES {
             doc.plugin_data.insert(format!("uninstalled-plugin/file-{i:04}.bin"), i.to_le_bytes().to_vec().into());
         }
         assert!(doc.features.is_empty(), "the file limit must not depend on mesh imports");
@@ -6043,7 +6035,7 @@ mod tests {
             assert_eq!(opened.plugin_data, doc.plugin_data);
         }
         let resaved = parts(&write_design_container(&doc).unwrap());
-        assert_eq!(resaved.keys().filter(|name| name.starts_with("plugins/")).count(), solidcraft_doc::plugin_data::MAX_FILES);
+        assert_eq!(resaved.keys().filter(|name| name.starts_with("plugins/")).count(), tanit_doc::plugin_data::MAX_FILES);
         for (key, encoded) in &doc.plugin_data {
             assert_eq!(resaved[&format!("plugins/{key}")], encoded.as_bytes());
         }
@@ -6053,12 +6045,12 @@ mod tests {
     fn plugin_data_container_opens_excess_files_and_keeps_omissions_in_copies() {
         let doc = Document::new("Too many opaque plugin files");
         let mut entries = parts(&write_design_container(&doc).unwrap());
-        for i in 0..=solidcraft_doc::plugin_data::MAX_FILES {
+        for i in 0..=tanit_doc::plugin_data::MAX_FILES {
             entries.insert(format!("plugins/uninstalled-plugin/file-{i:04}.bin"), i.to_le_bytes().to_vec());
         }
         let opened = crate::read_design(&package(&entries)).unwrap();
         assert_eq!(opened.name, doc.name);
-        assert_eq!(opened.plugin_data.len(), solidcraft_doc::plugin_data::MAX_FILES);
+        assert_eq!(opened.plugin_data.len(), tanit_doc::plugin_data::MAX_FILES);
         assert!(opened.plugin_data.warnings().iter().any(|warning| warning.contains("uninstalled-plugin/file-1024.bin")));
         for result in [write_design_container(&opened), write_design_container_as_is(&opened), write_recovery_container(&opened, None)] {
             let copy = crate::read_design(&result.unwrap()).unwrap();
@@ -6070,7 +6062,7 @@ mod tests {
     #[test]
     fn plugin_data_container_writer_refuses_excess_valid_files() {
         let mut doc = Document::new("Too many opaque plugin files");
-        for i in 0..=solidcraft_doc::plugin_data::MAX_FILES {
+        for i in 0..=tanit_doc::plugin_data::MAX_FILES {
             doc.plugin_data.insert(format!("uninstalled-plugin/file-{i:04}.bin"), i.to_le_bytes().to_vec().into());
         }
         assert!(doc.features.is_empty(), "the file limit must not depend on mesh imports");
@@ -6123,19 +6115,19 @@ mod tests {
         let doc = Document::new("Newer plugin files with invalid legacy text");
         let mut raw: Value = serde_json::from_str(&doc.to_json()).unwrap();
         let mut files = Map::new();
-        for i in 0..solidcraft_doc::plugin_data::MAX_FILES {
-            files.insert(format!("uninstalled-plugin/file-{i:04}.bin"), json!(solidcraft_doc::canvas::base64_encode(&i.to_le_bytes())));
+        for i in 0..tanit_doc::plugin_data::MAX_FILES {
+            files.insert(format!("uninstalled-plugin/file-{i:04}.bin"), json!(tanit_doc::canvas::base64_encode(&i.to_le_bytes())));
         }
         files.insert("uninstalled-plugin/invalid.bin".into(), json!("not base64!"));
         raw["plugin_data"] = Value::Object(files);
-        raw["format"] = json!(solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1));
+        raw["format"] = json!(tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1));
         let mut entries = parts(&write_design_container(&doc).unwrap());
         entries.insert("document.json".into(), serde_json::to_vec(&raw).unwrap());
         // The container replaces a decoded key; it does not add a file beyond the limit.
         entries.insert("plugins/uninstalled-plugin/file-0000.bin".into(), b"replacement bytes".to_vec());
         let opened = crate::read_design(&package(&entries)).unwrap();
         assert!(opened.newer_file.is_some());
-        assert_eq!(opened.plugin_data.len(), solidcraft_doc::plugin_data::MAX_FILES);
+        assert_eq!(opened.plugin_data.len(), tanit_doc::plugin_data::MAX_FILES);
         assert_eq!(opened.plugin_data["uninstalled-plugin/file-0000.bin"].as_bytes(), b"replacement bytes");
         assert!(!opened.plugin_data.contains_key("uninstalled-plugin/invalid.bin"));
         assert!(opened.plugin_data.warnings().iter().any(|warning| warning.contains("uninstalled-plugin/invalid.bin")));
@@ -6146,17 +6138,17 @@ mod tests {
     #[test]
     fn plugin_data_newer_container_opens_legacy_overflow_with_parts() {
         let mut raw: Value = serde_json::from_str(&Document::new("Newer plugin files").to_json()).unwrap();
-        let files: std::collections::BTreeMap<_, _> = (0..=solidcraft_doc::plugin_data::MAX_FILES)
-            .map(|i| (format!("uninstalled-plugin/file-{i:04}.bin"), solidcraft_doc::canvas::base64_encode(&i.to_le_bytes())))
+        let files: std::collections::BTreeMap<_, _> = (0..=tanit_doc::plugin_data::MAX_FILES)
+            .map(|i| (format!("uninstalled-plugin/file-{i:04}.bin"), tanit_doc::canvas::base64_encode(&i.to_le_bytes())))
             .collect();
         raw["plugin_data"] = serde_json::to_value(files).unwrap();
-        raw["format"] = json!(solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1));
+        raw["format"] = json!(tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1));
         let mut entries = parts(&write_design_container(&Document::new("Container shell")).unwrap());
         entries.insert("document.json".into(), serde_json::to_vec(&raw).unwrap());
         entries.insert("plugins/uninstalled-plugin/from-container.bin".into(), b"separate part".to_vec());
         let opened = crate::read_design(&package(&entries)).unwrap();
         assert!(opened.newer_file.is_some());
-        assert_eq!(opened.plugin_data.len(), solidcraft_doc::plugin_data::MAX_FILES);
+        assert_eq!(opened.plugin_data.len(), tanit_doc::plugin_data::MAX_FILES);
         let warnings = opened.plugin_data.warnings();
         assert!(warnings.iter().any(|warning| warning.contains("uninstalled-plugin/file-1024.bin")));
         assert!(warnings.iter().any(|warning| warning.contains("uninstalled-plugin/from-container.bin")));
@@ -6233,12 +6225,12 @@ mod tests {
 
         let refused = crate::write_design(&doc).unwrap_err().to_string();
         assert!(refused.contains("images") && refused.contains(".sc"), "{refused}");
-        assert!(!doc.to_json().contains(&solidcraft_doc::canvas::base64_encode(b"original image bytes")), "never written as text");
+        assert!(!doc.to_json().contains(&tanit_doc::canvas::base64_encode(b"original image bytes")), "never written as text");
 
         // An older plain JSON design kept the image as base64 in `data`.
         let mut older: Value = serde_json::from_str(&without_images(&doc).to_json()).unwrap();
         let mut canvas = serde_json::to_value(&doc.canvases[0]).unwrap();
-        canvas["data"] = json!(solidcraft_doc::canvas::base64_encode(b"original image bytes"));
+        canvas["data"] = json!(tanit_doc::canvas::base64_encode(b"original image bytes"));
         older["canvases"] = json!([canvas]);
         let opened = Document::from_json(&older.to_string()).unwrap();
         assert_eq!(opened.canvases, doc.canvases);
@@ -6253,10 +6245,10 @@ mod tests {
     /// doesn't know inside them, or numbers it can't read at all, still open and save back.
     #[test]
     fn a_newer_builds_point_cloud_numbers_open_and_save_back_whole() {
-        use solidcraft_doc::point_cloud::{ColorBy, Colors, Column, Complex, Floats, Indices, On, PointCloud, Points};
+        use tanit_doc::point_cloud::{ColorBy, Colors, Column, Complex, Floats, Indices, On, PointCloud, Points};
         let mut doc = Document::new("Scan");
         doc.point_clouds.push(PointCloud {
-            id: solidcraft_doc::ids::ObjectId::numbered(7),
+            id: tanit_doc::ids::ObjectId::numbered(7),
             name: "Scan".into(),
             file: "scan.ply".into(),
             origin: cad_values::Vec3::new(0.0, 0.0, 0.0),
@@ -6265,7 +6257,7 @@ mod tests {
             source_points: 3,
             units: "mm".into(),
             up: Default::default(),
-            transform: solidcraft_doc::IDENTITY,
+            transform: tanit_doc::IDENTITY,
             point_size: 2.0,
             color_by: ColorBy::File,
             color: None,
@@ -6295,7 +6287,7 @@ mod tests {
         // An older file kept them inline, base64: it opens the same.
         let mut older = parts(&file);
         let mut metadata = saved.clone();
-        let b64 = |words: Vec<[u8; 4]>| json!(solidcraft_doc::canvas::base64_encode(&words.concat()));
+        let b64 = |words: Vec<[u8; 4]>| json!(tanit_doc::canvas::base64_encode(&words.concat()));
         metadata["point_clouds"][0].as_object_mut().unwrap().remove("complex_blob");
         metadata["point_clouds"][0]["complex"]["segments"] = b64(vec![0u32.to_le_bytes(), 1u32.to_le_bytes()]);
         metadata["point_clouds"][0]["complex"]["triangles"] = b64([0u32, 1, 2].map(u32::to_le_bytes).to_vec());
@@ -6305,7 +6297,7 @@ mod tests {
         // A plain JSON design can't hold the points: saving one is refused, naming them.
         assert!(crate::write_design(&doc).unwrap_err().to_string().contains("point clouds"));
 
-        let newer = solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1);
+        let newer = tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1);
         for complex in [json!("future curvature"), json!("columns this build can't read")] {
             let mut entries = parts(&file);
             let mut metadata: Value = serde_json::from_slice(&entries["document.json"]).unwrap();
@@ -6719,7 +6711,7 @@ mod tests {
     /// through with shorter columns than its counts.
     #[test]
     fn a_point_cloud_complex_whose_counts_overflow_its_length_is_refused() {
-        use solidcraft_doc::point_cloud::{Column, Complex, Floats, Indices, MAX_CELLS, MAX_COLUMNS, MAX_POINTS, On};
+        use tanit_doc::point_cloud::{Column, Complex, Floats, Indices, MAX_CELLS, MAX_COLUMNS, MAX_POINTS, On};
         let column = Column { name: "nz".into(), on: On::Point, integer: false, values: Floats::default() };
         let saved = Complex {
             segments: Indices(vec![0, 1].into()),
@@ -6910,8 +6902,8 @@ mod tests {
     /// compresses; otherwise it is repetitive like the text of a real large export.
     fn padded_step(length: usize, noisy: bool) -> String {
         use cad_values::Vec3;
-        let cube = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
-        let step = solidcraft_kernel::step_export(&[&cube], "padded").unwrap();
+        let cube = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
+        let step = tanit_kernel::step_export(&[&cube], "padded").unwrap();
         let (head, tail) = step.split_at(step.find("DATA;").unwrap() + 5);
         let end = length - tail.len() - 2;
         let mut out = String::with_capacity(length);
@@ -7060,7 +7052,7 @@ mod tests {
             encoder.finish().unwrap().len() as u64
         };
         let boxes = (1..=24)
-            .map(|i| solidcraft_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10. + f64::from(i), 20., 30.)).unwrap())
+            .map(|i| tanit_kernel::box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(10. + f64::from(i), 20., 30.)).unwrap())
             .collect::<Vec<_>>();
         let model = saved_model(boxes);
         let doc = document();
@@ -7093,7 +7085,7 @@ mod tests {
         // A design with a level of its own is written at it by the writer itself, and a level the
         // save was asked for wins over it.
         let mut own = doc.clone();
-        own.metadata.set(solidcraft_doc::metadata::Owner::Design, solidcraft_doc::metadata::CACHE_LEVEL, serde_json::json!(1)).unwrap();
+        own.metadata.set(tanit_doc::metadata::Owner::Design, tanit_doc::metadata::CACHE_LEVEL, serde_json::json!(1)).unwrap();
         let write_own = || write_design_container_with_cache(&own, DesignCompression::Fast, None, Some(&model)).unwrap();
         let raw_own = parts(&write_own())["cache/bodies.bin"].clone();
         assert_eq!(size(&write_own()), deflated(&raw_own, 1), "the design's own level");
@@ -7111,7 +7103,7 @@ mod tests {
             let bytes = write_design_container_with_compression(&doc, policy).unwrap();
             let mut entries = parts(&bytes);
             let mut metadata: Value = serde_json::from_slice(&entries["document.json"]).unwrap();
-            assert_eq!(metadata["format"], solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT));
+            assert_eq!(metadata["format"], tanit_doc::format::format_string(tanit_doc::format::FORMAT));
             let blob = metadata["features"][0]["meshes"][0]["mesh_blob"].as_str().unwrap();
             let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
             assert_eq!(archive.by_name(blob).unwrap().compression(), method);
@@ -7283,7 +7275,7 @@ mod tests {
     #[test]
     fn a_route_is_saved_without_joints_or_other_assembly_records() {
         use cad_values::Vec3;
-        use solidcraft_doc::routes::{CableRoute, RouteAnchor};
+        use tanit_doc::routes::{CableRoute, RouteAnchor};
 
         let mut doc = Document::new("Static cable");
         let id = doc.allocate_id().unwrap();
@@ -7318,8 +7310,8 @@ mod tests {
         // is added. If it had to keep the whole unknown `assembly` object, its edit would
         // replace that object and lose the routes.
         let mut old = serde_json::to_value(Document::new("Static cable")).unwrap();
-        let format = solidcraft_doc::format::FORMAT;
-        let mut keep = solidcraft_doc::newer_file::newer_file(&solidcraft_doc::format::Newer {
+        let format = tanit_doc::format::FORMAT;
+        let mut keep = tanit_doc::newer_file::newer_file(&tanit_doc::format::Newer {
             format,
             reads_up_to: format - 1,
             unknown_changes: vec!["assembly-routes".into()],
@@ -7340,11 +7332,11 @@ mod tests {
         use cad_values::Vec3;
         let mut doc = Document::new("Sections");
         assert!(!String::from_utf8_lossy(&crate::write_design(&doc).unwrap()).contains("saved_sections"), "none saved, nothing written");
-        let plane = solidcraft_doc::SavedSectionPlane { id: 1, origin: Vec3::new(0.0, 15.0, 0.0), normal: Vec3::Y, hidden: false, slice: None };
-        doc.saved_sections.push(solidcraft_doc::SavedSection { name: "Wall".into(), planes: vec![plane.clone()], hatch: true });
-        doc.saved_sections.push(solidcraft_doc::SavedSection {
+        let plane = tanit_doc::SavedSectionPlane { id: 1, origin: Vec3::new(0.0, 15.0, 0.0), normal: Vec3::Y, hidden: false, slice: None };
+        doc.saved_sections.push(tanit_doc::SavedSection { name: "Wall".into(), planes: vec![plane.clone()], hatch: true });
+        doc.saved_sections.push(tanit_doc::SavedSection {
             name: "Hidden".into(),
-            planes: vec![solidcraft_doc::SavedSectionPlane { hidden: true, ..plane }],
+            planes: vec![tanit_doc::SavedSectionPlane { hidden: true, ..plane }],
             hatch: false,
         });
         let back = crate::read_design(&crate::write_design(&doc).unwrap()).unwrap();
@@ -7359,9 +7351,9 @@ mod tests {
     fn metadata_round_trip_preserves_new_and_existing_fields() {
         let mut doc = Document::new("Empty");
         doc.units = "in".into();
-        doc.named_views.push(solidcraft_doc::NamedView { name: "View".into(), ..Default::default() });
+        doc.named_views.push(tanit_doc::NamedView { name: "View".into(), ..Default::default() });
         doc.param_comments.insert("test".into(), "metadata".into());
-        let setup = solidcraft_doc::render_settings::RenderSetup { exposure_ev: 1.5, ..Default::default() };
+        let setup = tanit_doc::render_settings::RenderSetup { exposure_ev: 1.5, ..Default::default() };
         std::sync::Arc::make_mut(&mut doc.render).setups.insert("Studio".into(), setup);
         // Design properties and other tools' data (#1015), kept as they are in both forms.
         doc.metadata = serde_json::from_value(json!({
@@ -7399,7 +7391,7 @@ mod tests {
 
     #[test]
     fn embedded_hdr_is_one_required_blob_shared_by_cpu_gpu_and_strictly_hydrated() {
-        use solidcraft_doc::{render_resources::HdrResource, render_settings::RenderSettings};
+        use tanit_doc::{render_resources::HdrResource, render_settings::RenderSettings};
         let mut source = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\nPRIMARIES=0.64 0.33 0.30 0.60 0.15 0.06 0.3127 0.3290\n\n-Y 2 +X 4\n".to_vec();
         for _ in 0..8 {
             source.extend_from_slice(&[128, 64, 32, 129]);
@@ -7462,13 +7454,13 @@ mod tests {
     /// and the section still names them. Nothing is dropped on save.
     #[test]
     fn a_newer_files_unread_render_section_keeps_its_hdr_and_texture_parts() {
-        use solidcraft_doc::render_resources::HdrResource;
-        use solidcraft_doc::render_texture_resources::{TextureProvenance, TextureResource};
+        use tanit_doc::render_resources::HdrResource;
+        use tanit_doc::render_texture_resources::{TextureProvenance, TextureResource};
         let mut hdr = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\nPRIMARIES=0.64 0.33 0.30 0.60 0.15 0.06 0.3127 0.3290\n\n-Y 2 +X 4\n".to_vec();
         for _ in 0..8 {
             hdr.extend_from_slice(&[128, 64, 32, 129]);
         }
-        let texture = solidcraft_doc::SURF_027_BASE_COLOR.to_vec();
+        let texture = tanit_doc::SURF_027_BASE_COLOR.to_vec();
         let provenance = TextureProvenance {
             author: "Original SolidCraft test".into(),
             source: "original bundled diagnostic".into(),
@@ -7483,7 +7475,7 @@ mod tests {
         assert_eq!((&entries[&hdr_part], &entries[&texture_part]), (&hdr, &texture));
         // A newer build saved it with a render setup this build can't read.
         let mut metadata: Value = serde_json::from_slice(&entries["document.json"]).unwrap();
-        metadata["format"] = json!(solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT + 1));
+        metadata["format"] = json!(tanit_doc::format::format_string(tanit_doc::format::FORMAT + 1));
         metadata["render"]["setups"] = json!({"Future": {"job": {"method": "a_future_renderer"}}});
         let section = metadata["render"].clone();
         entries.insert("document.json".into(), serde_json::to_vec(&metadata).unwrap());
@@ -7501,12 +7493,12 @@ mod tests {
 
     #[test]
     fn embedded_texture_container_keeps_exact_blobs_provenance_and_offline_bindings() {
-        use solidcraft_doc::{
+        use tanit_doc::{
             render_settings::{GpuJob, RenderJob, RenderSetup},
             render_surface::{EmbeddedSurfaceKind, EmbeddedSurfaceSource, RenderBodyTarget, SavedSurface, SurfaceSource},
             render_texture_resources::{TextureProvenance, TextureResource},
         };
-        let source = solidcraft_doc::SURF_027_BASE_COLOR.to_vec();
+        let source = tanit_doc::SURF_027_BASE_COLOR.to_vec();
         let resource = TextureResource::new(
             source.clone(),
             TextureProvenance {
@@ -7589,7 +7581,7 @@ mod tests {
 
     #[test]
     fn embedded_hdr_container_refuses_oversized_part_before_reading_payload() {
-        use solidcraft_doc::render_resources::{HdrId, MAX_HDR_BYTES};
+        use tanit_doc::render_resources::{HdrId, MAX_HDR_BYTES};
         let source = vec![0u8; MAX_HDR_BYTES + 1];
         let id = HdrId::of(&source).to_string();
         let blob = format!("blobs/{id}.hdr");
@@ -7640,10 +7632,10 @@ mod tests {
         let bodies: Vec<_> = (0..512)
             .map(|i| {
                 let corner = Vec3::new((i % 32) as f64 * 12.0, (i / 32) as f64 * 12.0, 0.0);
-                solidcraft_kernel::box_solid(corner, corner + Vec3::new(10.0, 10.0, 10.0)).unwrap()
+                tanit_kernel::box_solid(corner, corner + Vec3::new(10.0, 10.0, 10.0)).unwrap()
             })
             .collect();
-        let step = solidcraft_kernel::step_export(&bodies.iter().collect::<Vec<_>>(), "SolidCraft storage benchmark").unwrap();
+        let step = tanit_kernel::step_export(&bodies.iter().collect::<Vec<_>>(), "SolidCraft storage benchmark").unwrap();
         let mut doc = Document::new("Generated STEP benchmark");
         doc.add_feature(
             FeatureKind::Import {
@@ -7754,8 +7746,8 @@ mod tests {
     fn inspect_design_links_and_content_sha256_matches_separate_calls() {
         // 1. Packaged `.sc` container with component links and authoritative STEP + mesh blobs.
         let mut doc = document();
-        doc.links.insert(1, solidcraft_doc::DesignLink { path: "parts/bracket.sc".into(), ..Default::default() });
-        doc.links.insert(2, solidcraft_doc::DesignLink { path: "parts/bolt.sc".into(), ..Default::default() });
+        doc.links.insert(1, tanit_doc::DesignLink { path: "parts/bracket.sc".into(), ..Default::default() });
+        doc.links.insert(2, tanit_doc::DesignLink { path: "parts/bolt.sc".into(), ..Default::default() });
         let container = write_design_container(&doc).unwrap();
         let (links_single, sha_single) = inspect_design_links_and_content_sha256(&container);
         assert_eq!(links_single.unwrap(), read_design_link_paths_bytes(&container).unwrap());
@@ -7768,17 +7760,15 @@ mod tests {
         assert_eq!(sha_single.unwrap(), design_content_sha256(&json_bytes).unwrap());
 
         // 3. Drawing container: content_sha256 must return the drawing error just like design_content_sha256.
-        let mut ids = solidcraft_doc::ids::IdSource::seeded(27254);
-        let sheet = solidcraft_geom::drawing_sheet::Sheet::standard(
-            solidcraft_geom::drawing_sheet::PaperSize::A3,
-            solidcraft_geom::drawing_sheet::Orientation::Landscape,
-        );
-        let drawing = solidcraft_doc::drawing::Drawing::new(
+        let mut ids = tanit_doc::ids::IdSource::seeded(27254);
+        let sheet =
+            tanit_geom::drawing_sheet::Sheet::standard(tanit_geom::drawing_sheet::PaperSize::A3, tanit_geom::drawing_sheet::Orientation::Landscape);
+        let drawing = tanit_doc::drawing::Drawing::new(
             "Sheet",
             "en-GB",
             "Sheet 1",
             sheet,
-            Some(solidcraft_geom::drawing_sheet::DrawingBorderProfile::iso()),
+            Some(tanit_geom::drawing_sheet::DrawingBorderProfile::iso()),
             &BTreeSet::new(),
             &mut ids,
         )

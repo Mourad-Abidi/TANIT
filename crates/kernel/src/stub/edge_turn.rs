@@ -6,7 +6,7 @@
 // The stub answers without reading the arguments.
 #![allow(unused_variables)]
 
-use solidcraft_kernel_api::measure::ParallelTurnError;
+use tanit_kernel_api::measure::ParallelTurnError;
 
 use super::unanswered;
 

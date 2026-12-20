@@ -1,8 +1,8 @@
 //! Joint plates (#21885): a plate laid over the frame members meeting at a joint, a second one
 //! under them when both sides are plated, and packers under the members whose faces stop short of
-//! a plate. The layout is feature-frames', through its route (`solidcraft_feature_frames::
+//! a plate. The layout is feature-frames', through its route (`tanit_feature_frames::
 //! frames_route::joint_plate_joint`, `joint_plate_layout`, its values
-//! `solidcraft_feature_frames::joint_plate_data`); this module finds each joint's members,
+//! `tanit_feature_frames::joint_plate_data`); this module finds each joint's members,
 //! measures their bodies and extrudes what it lays out.
 use std::collections::{BTreeMap, btree_map};
 
@@ -12,10 +12,10 @@ use crate::gusset::{Member, free_name, length};
 use crate::{DocError, Document, Expr, Feature, FeatureKind, ModelState, PlaneRef, Result};
 use cad_values::Vec3;
 use serde::{Deserialize, Serialize};
-use solidcraft_feature_frames::frames_api::JointPlateFailure;
-use solidcraft_feature_frames::frames_route::JOINT_PLATE_OFF_SQUARE;
-use solidcraft_feature_frames::joint_plate_data as recipe;
-use solidcraft_kernel::KernelError;
+use tanit_feature_frames::frames_api::JointPlateFailure;
+use tanit_feature_frames::frames_route::JOINT_PLATE_OFF_SQUARE;
+use tanit_feature_frames::joint_plate_data as recipe;
+use tanit_kernel::KernelError;
 
 /// Most joints one feature plates.
 pub const MAX_JOINTS: usize = 64;
@@ -29,7 +29,7 @@ pub const MAX_HOLES_PER_RUN: u32 = 60;
 const MAX_REACH: f64 = 1500.0;
 
 /// A member at a joint, and its own reach when it isn't the feature's.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct JointMember {
     pub member: Member,
@@ -39,7 +39,7 @@ pub struct JointMember {
 }
 
 /// A joint: the picked face the plate lies on (its outward side) and the members meeting there.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(deny_unknown_fields)]
 pub struct Joint {
     pub plane: PlaneRef,
@@ -47,7 +47,7 @@ pub struct Joint {
 }
 
 /// The outline's edges between the corners the plate covers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum Edges {
     Straight,
@@ -55,7 +55,7 @@ pub enum Edges {
 }
 
 /// Which sides of the joint are plated.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum Sides {
     One,
@@ -63,7 +63,7 @@ pub enum Sides {
 }
 
 /// The hole lines along each member.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum Lines {
     None,
@@ -72,7 +72,7 @@ pub enum Lines {
 }
 
 /// How two hole lines' holes sit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, solidcraft_derive::Walk)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, tanit_derive::Walk)]
 #[serde(rename_all = "snake_case")]
 pub enum Pattern {
     Opposite,
@@ -226,7 +226,7 @@ fn laid_out(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, st: &Mo
             }
             // The face's plane in the feature's frame, its normal out of the member: the plate's side.
             let face = doc.resolve_face_anchor(anchor, f.component, st)?;
-            let joint = match solidcraft_feature_frames::frames_route::joint_plate_joint(&face, &lines) {
+            let joint = match tanit_feature_frames::frames_route::joint_plate_joint(&face, &lines) {
                 Ok(joint) => joint,
                 Err(JointPlateFailure::Unmet(why)) => {
                     unmet = Some(why);
@@ -236,10 +236,10 @@ fn laid_out(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, st: &Mo
             };
             let mut measured = Vec::with_capacity(found.len());
             for (axes, (body, (width, height, outer_radius), reach)) in joint.axes.iter().zip(found) {
-                let bounds = solidcraft_kernel::transform_matrix(body, axes.to_local)?.exact_bounds()?;
+                let bounds = tanit_kernel::transform_matrix(body, axes.to_local)?.exact_bounds()?;
                 measured.push(recipe::Measured { lo: bounds.min, hi: bounds.max, width, height, outer_radius, reach });
             }
-            match solidcraft_feature_frames::frames_route::joint_plate_layout(&joint, &measured, &settings) {
+            match tanit_feature_frames::frames_route::joint_plate_layout(&joint, &measured, &settings) {
                 // Measured off its line's frame because it was moved, not because it was turned.
                 Err(JointPlateFailure::Refused(why)) if why == JOINT_PLATE_OFF_SQUARE && !moved.is_empty() => {
                     Err(invalid(format!("not supported yet: a frame member moved after it was made ({})", moved.join(", "))))
@@ -276,7 +276,7 @@ fn member<'a>(
     m: &Member,
     to_component: &crate::Mat,
     segments: &mut BTreeMap<u64, Lines3>,
-) -> Result<Option<((Vec3, Vec3), &'a solidcraft_kernel::Body, (f64, f64, f64))>> {
+) -> Result<Option<((Vec3, Vec3), &'a tanit_kernel::Body, (f64, f64, f64))>> {
     let Some(source) = doc.feature(m.feature.0) else { return Ok(None) };
     let FeatureKind::FrameMember { profile, .. } = &source.kind else { return Ok(None) };
     // By its line, as Gusset finds a member (`frame_members` keeps only members built without corners).
@@ -345,7 +345,7 @@ pub(crate) fn evaluate(doc: &Document, vals: &BTreeMap<String, Value>, f: &Featu
         // Pieces of one member's packer can touch at a vertex: each is extruded alone.
         for (slot, plate, slab) in slabs {
             let k = base.saturating_add(slot);
-            let mut bodies = solidcraft_kernel::extrude(&slab.plane, std::slice::from_ref(&slab.region), slab.from, slab.to)?;
+            let mut bodies = tanit_kernel::extrude(&slab.plane, std::slice::from_ref(&slab.region), slab.from, slab.to)?;
             let body = bodies.pop().filter(|_| bodies.is_empty()).ok_or_else(|| invalid("a joint plate or packer must be one solid"))?;
             // A stored name (a body name given, a rename or a copy's names) in its slot wins.
             let name = if f.body_names.get(k).is_some_and(|n| !n.is_empty()) {

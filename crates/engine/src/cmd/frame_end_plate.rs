@@ -10,12 +10,12 @@ use crate::schema::end_plate::{
 use crate::schema::{Contract, TypedContract, output_schema_for};
 use crate::{Result, Session};
 use serde_json::{Value, json};
-use solidcraft_doc::end_plate::{self, Chamfers, CheckLevel, End, FacePlate, Hole, Mating, Plate, PlateNums, TiltAxis};
-use solidcraft_doc::end_plate_mating::{self, HoleState, MatingKind};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::{Expr, FeatureKind, PlaneRef, end_cap, frame};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::{Vec3, WallVerdict};
+use tanit_doc::end_plate::{self, Chamfers, CheckLevel, End, FacePlate, Hole, Mating, Plate, PlateNums, TiltAxis};
+use tanit_doc::end_plate_mating::{self, HoleState, MatingKind};
+use tanit_doc::expr::Kind;
+use tanit_doc::{Expr, FeatureKind, PlaneRef, end_cap, frame};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::{Vec3, WallVerdict};
 
 const CONTRACT: TypedContract<EndPlateParams> = TypedContract::new();
 const INSPECT_CONTRACT: TypedContract<InspectParams> = TypedContract::new();
@@ -61,7 +61,7 @@ fn picked_normal(plane: &PlaneRef) -> Option<Vec3> {
 /// compare there (as it is without an anchor).
 fn world_dir(s: &Session, plane: &PlaneRef, component: u64, v: Vec3) -> Vec3 {
     match super::sketch::face::anchor(plane).and_then(|a| a.author_frame(&s.doc, component).ok()) {
-        Some(frame) => solidcraft_doc::apply_vector(&frame, v),
+        Some(frame) => tanit_doc::apply_vector(&frame, v),
         None => v,
     }
 }
@@ -84,9 +84,9 @@ fn taken_ends(s: &Session, except: Option<u64>) -> Vec<(String, end_cap::Member,
         .collect()
 }
 
-/// `a` · `b`: how far `b` reaches along `a` (the kernel's [`solidcraft_kernel::affine::distance_along`]).
+/// `a` · `b`: how far `b` reaches along `a` (the kernel's [`tanit_kernel::affine::distance_along`]).
 fn along(a: Vec3, b: Vec3) -> f64 {
-    solidcraft_kernel::affine::distance_along([0.0; 3], a.into(), b.into())
+    tanit_kernel::affine::distance_along([0.0; 3], a.into(), b.into())
 }
 
 /// The planar faces looked at for [`fitting`], at most.
@@ -107,7 +107,7 @@ pub struct MemberEndFace {
 /// body in the state's order: the planar ones across the member's line. A face along the member is
 /// never an end. What [`fitting`] tries, and what the view picks while the Endplate Connector
 /// picks ends.
-pub fn member_end_faces<'a>(doc: &'a solidcraft_doc::Document, st: &'a solidcraft_doc::ModelState) -> impl Iterator<Item = MemberEndFace> + 'a {
+pub fn member_end_faces<'a>(doc: &'a tanit_doc::Document, st: &'a tanit_doc::ModelState) -> impl Iterator<Item = MemberEndFace> + 'a {
     // Each body's member and the direction of its line, each Frame Member feature laid out once
     // for all its bodies (once per body made it O(members²)).
     let mut by_feature = std::collections::BTreeMap::<u64, Vec<usize>>::new();
@@ -206,7 +206,7 @@ fn mating(s: &Session, m: MatingParams) -> Result<Mating> {
 /// `picked` already, it isn't a member end, or it is of another profile or cut).
 fn fit(
     s: &Session,
-    vals: &std::collections::BTreeMap<String, solidcraft_doc::expr::Value>,
+    vals: &std::collections::BTreeMap<String, tanit_doc::expr::Value>,
     taken: &[(String, end_cap::Member, Vec3)],
     picked: &[(end_cap::Member, Vec3)],
     variant: Option<&end_plate::Variant>,
@@ -487,7 +487,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     let FeatureKind::FrameEndPlate { mark, variant, ends, plate, holes, bolt, slot, face, mating, direction, .. } = &f.kind else {
         return Err(bad(cmd, format!("{} is not an Endplate Connector", f.name)));
     };
-    let doc_err = |e: solidcraft_doc::DocError| bad(cmd, e.to_string());
+    let doc_err = |e: tanit_doc::DocError| bad(cmd, e.to_string());
     let vals = s.doc.evaluation_values();
     let ep = end_plate::nums(&vals, plate, bolt, slot).map_err(doc_err)?;
     let fp = match face {

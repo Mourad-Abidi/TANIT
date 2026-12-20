@@ -2,8 +2,8 @@ use super::*;
 use egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, vec2};
 
 fn render(ctx: &Context, state: &mut WeldPanelState, dark: bool, events: Vec<Event>) -> (WeldPanelEvent, Measurements) {
-    solidcraft_theme::set_dark(dark);
-    solidcraft_theme::apply(ctx);
+    tanit_theme::set_dark(dark);
+    tanit_theme::apply(ctx);
     let t = Tokens::get();
     let mut result = None;
     let mut output =
@@ -19,7 +19,7 @@ fn render(ctx: &Context, state: &mut WeldPanelState, dark: bool, events: Vec<Eve
 fn context() -> Context {
     crate::i18n::install();
     let ctx = Context::default();
-    solidcraft_look::install(&ctx);
+    tanit_look::install(&ctx);
     ctx
 }
 
@@ -165,7 +165,7 @@ fn weld_panel_actions_and_type_selection_emit_events_without_commands() {
 fn weld_panel_type_table_covers_the_board_and_has_registered_icons() {
     crate::i18n::install();
     assert_eq!(TYPES.len(), 9);
-    assert_eq!(TYPES.iter().map(|info| info.label.trim_start_matches("ui.weld.type.")).collect::<Vec<_>>(), solidcraft_engine::doc::weld::TYPES);
+    assert_eq!(TYPES.iter().map(|info| info.label.trim_start_matches("ui.weld.type.")).collect::<Vec<_>>(), tanit_engine::doc::weld::TYPES);
     assert_eq!(TYPES.iter().filter(|info| info.visible).count(), 4);
     assert_eq!(TYPES.iter().filter(|info| info.look_tbd).count(), 0);
     for info in TYPES {
@@ -243,8 +243,8 @@ fn weld_panel_advanced_header_is_frameless_and_stays_inside_the_card() {
     for dark in [false, true] {
         for open in [false, true] {
             let ctx = context();
-            solidcraft_theme::set_dark(dark);
-            solidcraft_theme::apply(&ctx);
+            tanit_theme::set_dark(dark);
+            tanit_theme::apply(&ctx);
             let mut state = WeldPanelState::specimen(WeldType::Fillet, open);
             let mut measured = None;
             let mut output =
@@ -316,8 +316,8 @@ fn weld_panel_type_labels_have_their_own_two_line_slot_in_both_themes() {
 fn weld_panel_more_types_paints_a_full_width_dashed_outline() {
     for dark in [false, true] {
         let ctx = context();
-        solidcraft_theme::set_dark(dark);
-        solidcraft_theme::apply(&ctx);
+        tanit_theme::set_dark(dark);
+        tanit_theme::apply(&ctx);
         let t = Tokens::get();
         let mut state = WeldPanelState::specimen(WeldType::Fillet, false);
         let mut measured = None;
@@ -397,8 +397,8 @@ fn weld_panel_horizontal_host_keeps_width_and_vertical_section_order() {
 
 fn symbol_frame(state: &WeldPanelState, dark: bool) -> (bool, Rect, Vec<egui::Shape>, Vec<String>) {
     let ctx = context();
-    solidcraft_theme::set_dark(dark);
-    solidcraft_theme::apply(&ctx);
+    tanit_theme::set_dark(dark);
+    tanit_theme::apply(&ctx);
     // The pinned symbol row is wide: the symbol keeps one scale and is centred in it.
     let rect =
         Rect::from_min_size(egui::pos2(20.0, 20.0), vec2(320.0, sections::chrome::symbol_band_height(&Tokens::get()) - 2.0 * Tokens::get().space_8));
@@ -418,12 +418,12 @@ fn symbol_frame(state: &WeldPanelState, dark: bool) -> (bool, Rect, Vec<egui::Sh
 
 #[test]
 fn weld_panel_left_new_bead_button_fits_narrow_cards_in_both_themes() {
-    assert!(!solidcraft_look::icons::SET.resolve("weld_new_bead").placeholder);
+    assert!(!tanit_look::icons::SET.resolve("weld_new_bead").placeholder);
     for dark in [false, true] {
         for width in [344.0, 240.0, 180.0] {
             let ctx = context();
-            solidcraft_theme::set_dark(dark);
-            solidcraft_theme::apply(&ctx);
+            tanit_theme::set_dark(dark);
+            tanit_theme::apply(&ctx);
             let mut state = WeldPanelState::default();
             let mut measured = None;
             let mut output = ctx.run_ui(RawInput::default(), |ui| {
@@ -439,7 +439,7 @@ fn weld_panel_left_new_bead_button_fits_narrow_cards_in_both_themes() {
             assert!(footer.contains_rect(apply) && footer.contains_rect(cancel) && footer.contains_rect(ok), "dark={dark}, width={width}");
             close(apply.left(), footer.left() + Tokens::get().space_12, 0.5);
             assert!(apply.right() <= cancel.left() && cancel.right() <= ok.left(), "dark={dark}, width={width}");
-            assert_eq!(solidcraft_ui_registry::count_of("dialog:apply:enabled"), Some(1.0));
+            assert_eq!(tanit_ui_registry::count_of("dialog:apply:enabled"), Some(1.0));
         }
     }
 }
@@ -448,8 +448,8 @@ fn weld_panel_left_new_bead_button_fits_narrow_cards_in_both_themes() {
 fn weld_panel_700_point_card_pins_chrome_while_only_body_scrolls() {
     for dark in [false, true] {
         let ctx = context();
-        solidcraft_theme::set_dark(dark);
-        solidcraft_theme::apply(&ctx);
+        tanit_theme::set_dark(dark);
+        tanit_theme::apply(&ctx);
         let mut state = WeldPanelState::specimen(WeldType::Fillet, true);
         let mut frame = |events| {
             let mut measured = None;
@@ -510,7 +510,7 @@ fn weld_panel_700_point_card_pins_chrome_while_only_body_scrolls() {
         let mut output = ctx.run_ui(RawInput::default(), |ui| {
             ui.set_width(342.0);
             crate::ui_kit::footer(ui, "OK", tr!("ui.weld.cancel"), true, crate::ui_kit::Footer::default());
-            reference = Some((solidcraft_ui_registry::rect_of("dialog:cancel").unwrap(), solidcraft_ui_registry::rect_of("dialog:ok").unwrap()));
+            reference = Some((tanit_ui_registry::rect_of("dialog:cancel").unwrap(), tanit_ui_registry::rect_of("dialog:ok").unwrap()));
         });
         output.textures_delta.clear();
         let (cancel, ok) = reference.unwrap();
@@ -600,7 +600,7 @@ fn weld_symbol_flipped_side_moves_the_weld_to_the_other_side_of_the_line() {
 
 #[test]
 fn weld_symbol_record_maps_size_contour_sides_flags_and_process() {
-    use solidcraft_feature_weld::symbol_drawing::{Contour, Kind, Size};
+    use tanit_feature_weld::symbol_drawing::{Contour, Kind, Size};
     crate::i18n::install();
     let mut state = WeldPanelState {
         size_by_leg: true,
@@ -696,7 +696,7 @@ fn weld_panel_type_defaults_and_filtered_process_tables() {
 
 #[test]
 fn weld_symbol_full_penetration_keeps_contour_side_and_tail() {
-    use solidcraft_feature_weld::symbol_drawing::{Contour, Kind};
+    use tanit_feature_weld::symbol_drawing::{Contour, Kind};
     let mut state = WeldPanelState::default();
     state.pick_type(WeldType::Butt);
     state.side = 1;
@@ -797,7 +797,7 @@ fn weld_symbol_settings_change_painted_geometry_or_labels() {
 
 #[test]
 fn weld_standards_use_the_decided_identification_position_and_keep_the_arrow() {
-    use solidcraft_feature_weld::symbol_drawing::{Convention, IdentificationLine};
+    use tanit_feature_weld::symbol_drawing::{Convention, IdentificationLine};
     let mut state = WeldPanelState::default();
     // ISO 2553:2019 4.7.1 A: the dashed line is drawn below for the arrow side and the other side alike.
     for side in [0, 1] {
@@ -822,9 +822,9 @@ fn weld_standards_use_the_decided_identification_position_and_keep_the_arrow() {
 
 #[test]
 fn weld_symbol_iso_a_side_shows_by_the_line_the_symbol_sits_on() {
-    use solidcraft_engine::geom::paper::Item;
-    use solidcraft_feature_weld::symbol_drawing::{Style, TextRole};
-    use solidcraft_kernel::api::record::Seg2;
+    use tanit_engine::geom::paper::Item;
+    use tanit_feature_weld::symbol_drawing::{Style, TextRole};
+    use tanit_kernel::api::record::Seg2;
     let h = Style::default().height_mm;
     let mut state = WeldPanelState::default();
     // Arrow side: the size sits above the continuous line (y = 0). Other side: below the dashed line.
@@ -893,7 +893,7 @@ fn weld_body_exposes_dimension_edits_to_a_host_without_a_canvas() {
     state.size_by_leg = true;
     assert_eq!(
         symbol::record(&state).unwrap().arrow_side.unwrap().size,
-        Some(solidcraft_feature_weld::symbol_drawing::Size::Leg(10.0 * std::f64::consts::SQRT_2))
+        Some(tanit_feature_weld::symbol_drawing::Size::Leg(10.0 * std::f64::consts::SQRT_2))
     );
 }
 
@@ -914,7 +914,7 @@ fn weld_equal_leg_hint_uses_the_parsed_number_and_hides_for_expressions() {
 
 #[test]
 fn editing_fillet_size_preserves_the_physical_weld_when_switching_dimension() {
-    use solidcraft_feature_weld::symbol_drawing::Size;
+    use tanit_feature_weld::symbol_drawing::Size;
     let ctx = context();
     let mut state = WeldPanelState::default();
     let type_dimension = |state: &mut WeldPanelState, letter, input: &str| {
@@ -948,7 +948,7 @@ fn weld_sketch_dimension_click_focuses_the_corresponding_field() {
     state.size.z2 = "6".into();
     render(&ctx, &mut state, false, vec![]);
     for letter in ["a", "z1", "z2"] {
-        let rect = solidcraft_ui_registry::rect_of(&format!("weld:dimension:{letter}")).unwrap();
+        let rect = tanit_ui_registry::rect_of(&format!("weld:dimension:{letter}")).unwrap();
         click(&ctx, &mut state, rect.center());
         assert!(ctx.memory(|m| m.focused().is_some()), "{letter} focuses an expression editor");
         assert!(state.focus_dimension.is_none(), "{letter} was consumed by its field");

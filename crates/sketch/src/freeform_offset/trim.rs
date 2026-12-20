@@ -14,7 +14,7 @@ use super::{Certificate, H, MAX_OFFSET_WORK, MAX_PIECES, OFFSET_TOLERANCE, Resul
 use crate::{CurveKind, Sketch, fit_beziers_mode};
 use cad_geom::det::DetMath;
 use cad_values::{Seg2, Vec2};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 /// Samples of the plain offset used to find its crossings (whole chain).
 const MAX_SAMPLES: usize = 32_768;
@@ -680,7 +680,7 @@ struct Nearness {
     on_piece: Vec<bool>,
     /// The bounds of each run of `NEAR_CHUNK` samples, grown by `reach` and a margin. Empty (every
     /// sample measured) when a sample or `reach` is not finite or is huge.
-    boxes: Vec<solidcraft_geom::Aabb2>,
+    boxes: Vec<tanit_geom::Aabb2>,
 }
 
 impl Nearness {
@@ -695,11 +695,8 @@ impl Nearness {
         // The margin outweighs the rounding of the grown sides: past one, `q - p` still rounds to at
         // least `reach` on that axis for every sample `p` of the run, so its distance is no smaller.
         let grow = reach + 1e-9 * scale;
-        let boxes = if tame {
-            src.chunks(NEAR_CHUNK).map(|c| c.iter().copied().collect::<solidcraft_geom::Aabb2>().inflated(grow)).collect()
-        } else {
-            Vec::new()
-        };
+        let boxes =
+            if tame { src.chunks(NEAR_CHUNK).map(|c| c.iter().copied().collect::<tanit_geom::Aabb2>().inflated(grow)).collect() } else { Vec::new() };
         Nearness { reach, on_piece, boxes }
     }
 }

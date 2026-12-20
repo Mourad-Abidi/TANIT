@@ -4,11 +4,11 @@
 use super::{
     ImageRequest, JobOptions, ProductScene, Result, camera, check_request, core, core_setup_error, device_error, invalid, lighting, lower_scene,
 };
-use solidcraft_render::{
+use std::sync::Arc;
+use tanit_render::{
     denoise_guard::{GuidePixel, protect},
     job::CancelToken,
 };
-use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct MatchedMattePreview {

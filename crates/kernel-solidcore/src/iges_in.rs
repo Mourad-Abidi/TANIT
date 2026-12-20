@@ -17,7 +17,7 @@ mod assembly;
 /// Largest IGES file we read by default.
 pub const MAX_IGES_BYTES: usize = 512 << 20;
 
-/// The largest IGES text [`translate`] reads, in bytes; `solidcraft_io::limits` keeps it at the
+/// The largest IGES text [`translate`] reads, in bytes; `tanit_io::limits` keeps it at the
 /// limit in force (Preferences › General › Largest file to open, or `--max-file-size`), so
 /// the reader reads every file the size check let through (#20304).
 static MAX_BYTES: AtomicUsize = AtomicUsize::new(MAX_IGES_BYTES);
@@ -1477,7 +1477,7 @@ pub fn iges_to_step(text: &str) -> std::result::Result<(String, Vec<String>), St
 
 /// Restate raw IGES cards as STEP. The caller supplies the file's text decoder for field values.
 pub fn iges_to_step_bytes(bytes: &[u8], decode: &dyn Fn(&[u8]) -> String) -> R<(String, Vec<String>)> {
-    let _span = solidcraft_profile::span("import", "iges.to_step");
+    let _span = tanit_profile::span("import", "iges.to_step");
     crate::guard("IGES import", || translate(bytes, decode).map_err(crate::KernelError::Invalid)).map_err(|e| match e {
         crate::KernelError::Invalid(m) => m,
         other => other.to_string(),
@@ -1488,7 +1488,7 @@ fn translate(bytes: &[u8], decode: &dyn Fn(&[u8]) -> String) -> std::result::Res
     if bytes.len() > max_bytes() {
         return Err("IGES file too large".into());
     }
-    let f = solidcraft_profile::scope("import", "iges.parse", || parse(bytes, decode))?;
+    let f = tanit_profile::scope("import", "iges.parse", || parse(bytes, decode))?;
     let tol = (f.resolution * f.unit).clamp(1e-6, 0.05).max(1e-5);
     let mut t = Tr {
         f: &f,
@@ -2080,7 +2080,7 @@ fn brep_edge(t: &mut Tr, sw: &mut Sewer, list: i64, ndx: i64, xf: &Xf) -> R<(usi
 
 /// Read IGES text: its solids, or its surfaces sewn into shells, as the STEP reader gives them.
 pub fn iges_import(text: &str) -> crate::Result<crate::StepImport> {
-    let _span = solidcraft_profile::span("import", "iges.import");
+    let _span = tanit_profile::span("import", "iges.import");
     let (step, warnings) = iges_to_step(text).map_err(crate::KernelError::Invalid)?;
     let mut imp = crate::step_import(&step)?;
     imp.warnings.splice(0..0, warnings);

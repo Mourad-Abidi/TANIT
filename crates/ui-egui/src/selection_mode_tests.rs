@@ -1,6 +1,6 @@
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::{PickMode, Sel};
+use tanit_engine::{PickMode, Sel};
 
 use crate::scenario::Harness;
 use crate::viewport::Hit;
@@ -218,8 +218,8 @@ fn the_bar_slot_switches_the_mode_and_shows_it() {
         assert!(rows.is_sorted(), "the menu lists the modes in order: {rows:?}");
         h.step(&json!({"click": {"handle": format!("nav:selection:{}", crate::selection_mode::id(mode))}})).unwrap();
         assert_eq!(h.app.ui.pick_mode, mode);
-        let label = solidcraft_engine::find_command("select.mode").unwrap().label;
-        let echo = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", label)]);
+        let label = tanit_engine::find_command("select.mode").unwrap().label;
+        let echo = tanit_ui_text::Locale::for_language(&h.app.preferences.language).format("ui.command_done", &[("command", label)]);
         assert!(h.app.session.log.iter().skip(log).any(|line| line == &echo), "{mode:?}: select.mode was not run");
         let icon = crate::navigation_slots::selection_mode_icons().find(|(m, _)| *m == mode).unwrap().1;
         assert_eq!(slot.current_icon(crate::navigation_slots::value(&h.app.ui, slot)), icon);

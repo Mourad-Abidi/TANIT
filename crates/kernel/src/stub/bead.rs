@@ -4,7 +4,7 @@
 //! adapter's `angle_between` has no caller and no stub twin: the name is solidcore's vector maths
 //! (`cargo xtask maths-copies`).
 
-pub use solidcraft_kernel_api::bead_values::{
+pub use tanit_kernel_api::bead_values::{
     AngleRange, BeadFace, BeadStop, BeadStretch, Between, CutShort, End, HoleUnder, JointRead, Meet, MeetRead, Placed, PlacedStop, Run, Size,
     StopCause,
 };

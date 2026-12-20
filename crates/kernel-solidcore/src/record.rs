@@ -13,7 +13,7 @@ use crate::body::Body;
 use crate::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, edge_faces};
 
 /// The face provenance builders, kernel-api's, under the path the builders always used.
-pub use solidcraft_kernel_api::history::{cap, from_face, generated, kept_except, profile};
+pub use tanit_kernel_api::history::{cap, from_face, generated, kept_except, profile};
 
 pub(crate) use solidcore_record::brep::history::mark_shared_split;
 

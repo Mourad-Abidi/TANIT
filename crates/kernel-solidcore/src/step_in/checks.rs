@@ -75,11 +75,11 @@ pub(super) struct Paints {
 
 /// One body of an import replaced by its part healed ([`ImportHeals`]; kernel-api's, over this
 /// adapter's body).
-pub type HealedBody = solidcraft_kernel_api::import::HealedBody<Body>;
+pub type HealedBody = tanit_kernel_api::import::HealedBody<Body>;
 
 /// The bodies of an import whose parts the checks healed, in the order of the import's bodies
 /// ([`ImportChecks::heals`]; kernel-api's, over this adapter's body).
-pub type ImportHeals = solidcraft_kernel_api::import::ImportHeals<Body>;
+pub type ImportHeals = tanit_kernel_api::import::ImportHeals<Body>;
 
 /// The heals of `bodies`, with their digest.
 fn heals_of(bodies: Vec<HealedBody>) -> ImportHeals {
@@ -114,7 +114,7 @@ impl Outcome {
 /// Check `job`'s body under the token and validation mode of this thread.
 pub(super) fn check(job: &Job) -> Outcome {
     // On a worker thread: the span says which part it checks (#22473).
-    let _span = solidcraft_profile::span("import", "step.check").arg("part", &job.label);
+    let _span = tanit_profile::span("import", "step.check").arg("part", &job.label);
     check_body(&job.body)
 }
 
@@ -127,7 +127,7 @@ fn check_body(body: &Body) -> Outcome {
         // keeps the part as read ([`heal_item`]). The read never sends a mesh, or a body SMLib
         // refuses as read, to be checked (it says that itself).
         Ok(crate::validation::Checked::NotChecked(why)) => Outcome::CouldNotRun(format!("SMLib's check did not run: {why}")),
-        Err(_) if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Outcome::Stopped,
+        Err(_) if tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Outcome::Stopped,
         Err(e) => Outcome::CouldNotRun(format!("SMLib's check could not run: {e}")),
     }
 }
@@ -177,7 +177,7 @@ fn to_heal(jobs: &[Job], outcomes: &[Outcome]) -> Vec<(u64, Vec<usize>)> {
 /// such job it is checked here, on `part.body`.
 fn heal_item(jobs: &[Job], outcomes: &[Outcome], item: u64, of: &[usize], heals: &Heals) -> ItemHeal {
     // On a worker thread: the span says which item and part it heals (#22473).
-    let span = solidcraft_profile::span("import", "step.heal").arg("item", format_args!("#{item}"));
+    let span = tanit_profile::span("import", "step.heal").arg("item", format_args!("#{item}"));
     let _span = match of.first().and_then(|k| jobs.get(*k)) {
         Some(first) => span.arg("part", &first.label),
         None => span,
@@ -209,13 +209,13 @@ fn heal_item(jobs: &[Job], outcomes: &[Outcome], item: u64, of: &[usize], heals:
             return ItemHeal::default();
         }
     };
-    let place = |m: &M4| solidcraft_smlib::stop::unstoppable(|| parallel::placed(&healed.body, m));
+    let place = |m: &M4| tanit_smlib::stop::unstoppable(|| parallel::placed(&healed.body, m));
     let mut bodies = Vec::new();
     // A part placed more than once shows its first instance's mesh, placed.
     let mut shown: Option<(Arc<crate::body::SharedDisplay>, M4)> = None;
     for (index, (_, m)) in heals.instances.iter().enumerate().filter(|(_, (i, _))| *i == item) {
         // each placement runs unstoppable: a stop met between them ends the item, nothing kept
-        if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) {
+        if tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) {
             return ItemHeal { stopped: true, ..ItemHeal::default() };
         }
         let Ok(body) = place(m) else {
@@ -304,7 +304,7 @@ fn heal_parts(
     let mut notes = HashMap::new();
     let mut bodies = Vec::new();
     // A heal the token stopped may have ended as no heal: the run is stopped, whatever finished.
-    let mut stopped = solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped());
+    let mut stopped = tanit_smlib::stop::current().is_some_and(|s| s.is_stopped());
     for (done, (item, _)) in done.into_iter().zip(&items) {
         stopped |= done.stopped;
         for (k, outcome) in done.rechecked {
@@ -374,7 +374,7 @@ fn run(
     heals: &Heals,
     workers: usize,
     scope: Option<Arc<crate::validation::Scope>>,
-    over: Option<solidcraft_smlib::stop::Stop>,
+    over: Option<tanit_smlib::stop::Stop>,
 ) {
     let own = shared.stop.clone();
     // A test that holds the runs open ([`ImportChecks::hold_open_for_tests`]) lets this one end.
@@ -383,7 +383,7 @@ fn run(
     // Whatever happens here, a waiter is woken: a panic outside the per-check guard ends the run
     // as stopped (its list incomplete) instead of leaving `wait` blocked.
     let settled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        solidcraft_smlib::stop::scoped(over, || {
+        tanit_smlib::stop::scoped(over, || {
             own.within(|| {
                 crate::validation::within(scope, || {
                     let outcomes = crate::par::map_on_threads(jobs, workers.max(1), |job| {
@@ -441,7 +441,7 @@ struct Shared {
     /// of the same import is not taken for this one.
     serial: u64,
     /// Stops the checks when nobody holds the import any more.
-    stop: solidcraft_smlib::stop::Stop,
+    stop: tanit_smlib::stop::Stop,
     settled: Mutex<Option<Settled>>,
     done: Condvar,
     /// Called once when the run ends ([`Shared::finish`]): a window's request for the frame its
@@ -592,7 +592,7 @@ impl PartialEq for ImportChecks {
 }
 
 /// The report's view of the run: what it has found, waiting for it, and whether it runs.
-impl solidcraft_kernel_api::import::ImportCheckRun for ImportChecks {
+impl tanit_kernel_api::import::ImportCheckRun for ImportChecks {
     fn issues(&self) -> Option<Arc<Vec<ImportIssue>>> {
         ImportChecks::issues(self)
     }
@@ -610,7 +610,7 @@ impl ImportChecks {
     fn shared(settled: Option<Settled>) -> (ImportChecks, Arc<Shared>) {
         let shared = Arc::new(Shared {
             serial: NEXT_RUN.fetch_add(1, Ordering::Relaxed),
-            stop: solidcraft_smlib::stop::Stop::new(),
+            stop: tanit_smlib::stop::Stop::new(),
             settled: Mutex::new(settled),
             done: Condvar::new(),
             wake: Mutex::new(None),
@@ -668,7 +668,7 @@ impl ImportChecks {
     /// ([`Heals`]), under the calling thread's validation mode, and under `over` too when given
     /// (a token that stops them with the caller's work). With no threads (the browser, or none
     /// can start), they run here before this returns.
-    pub(super) fn start(jobs: Vec<Job>, heals: Heals, workers: usize, over: Option<solidcraft_smlib::stop::Stop>) -> ImportChecks {
+    pub(super) fn start(jobs: Vec<Job>, heals: Heals, workers: usize, over: Option<tanit_smlib::stop::Stop>) -> ImportChecks {
         if jobs.is_empty() {
             return ImportChecks::default();
         }
@@ -791,13 +791,11 @@ impl ImportChecks {
     pub fn wait_until(&self, mut stop: impl FnMut() -> bool) -> ImportCheckWait {
         match &self.0 {
             None => ImportCheckWait::Finished(Arc::default()),
-            Some(h) => {
-                match h.0.wait_until(|| stop() || solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) || crate::watch::cancelled()) {
-                    Some(s) if s.stopped => ImportCheckWait::Cancelled,
-                    Some(s) => ImportCheckWait::Finished(s.issues),
-                    None => ImportCheckWait::Stopped,
-                }
-            }
+            Some(h) => match h.0.wait_until(|| stop() || tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) || crate::watch::cancelled()) {
+                Some(s) if s.stopped => ImportCheckWait::Cancelled,
+                Some(s) => ImportCheckWait::Finished(s.issues),
+                None => ImportCheckWait::Stopped,
+            },
         }
     }
 }
@@ -854,7 +852,7 @@ mod tests {
         assert!(peer.is_running());
         assert!(!peer.cancelling());
         // Stopping through the thread's stop token wakes a blocked wait on the timed poll.
-        let stop = solidcraft_smlib::stop::Stop::new();
+        let stop = tanit_smlib::stop::Stop::new();
         let stop_later = stop.clone();
         let waiter = std::thread::spawn(move || stop.within(|| checks.wait_until(|| false)));
         std::thread::sleep(std::time::Duration::from_millis(30));

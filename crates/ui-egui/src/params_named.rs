@@ -35,7 +35,7 @@ pub(super) struct State {
 }
 
 fn tr(id: &'static str) -> &'static str {
-    solidcraft_ui_text::tr_by_id(id)
+    tanit_ui_text::tr_by_id(id)
 }
 fn view_id() -> egui::Id {
     egui::Id::unique("sc_parameters_view")
@@ -105,8 +105,8 @@ pub(super) fn listed(app: &mut SolveApp, d: &mut ParamsDialog) -> Arc<Vec<Row>> 
     all
 }
 
-pub(super) fn measure(sketch: &solidcraft_engine::sketch::Sketch, kind: &solidcraft_engine::sketch::ConstraintKind) -> String {
-    use solidcraft_engine::sketch::ConstraintKind as C;
+pub(super) fn measure(sketch: &tanit_engine::sketch::Sketch, kind: &tanit_engine::sketch::ConstraintKind) -> String {
+    use tanit_engine::sketch::ConstraintKind as C;
     let curve = |index: usize| sketch.curves.get(index).map(|c| c.id.clone()).unwrap_or_default();
     let point = |index: usize| sketch.points.get(index).map(|p| p.id.clone()).unwrap_or_default();
     let (label, entities) = match kind {
@@ -146,7 +146,7 @@ pub(super) fn columns(name_floor: f32, unit_width: f32, order: &[usize]) -> Vec<
     {
         *actions = ui_kit::GridColumn::new("actions", "Actions", 0.0, ui_kit::CellKind::Custom)
             .icon_only()
-            .min_content_width(solidcraft_theme::Tokens::get().form_label_width * 1.5);
+            .min_content_width(tanit_theme::Tokens::get().form_label_width * 1.5);
     }
     all.push(ui_kit::GridColumn::new("used_by", tr!("parameters.redesign.used_by"), 0.5, ui_kit::CellKind::Custom));
     all.push(ui_kit::GridColumn::new("measures", tr!("parameters.redesign.measures"), 1.5, ui_kit::CellKind::ReadOnly).flex());
@@ -217,7 +217,7 @@ pub(super) fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialo
 fn header(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialog, all: &[Row], counts: &[usize], selected: &mut usize) -> bool {
     let labels = [tr!("parameters.redesign.named"), tr!("parameters.redesign.dimensions")];
     ui.horizontal(|ui| {
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         ui.spacing_mut().item_spacing.x = t.space_6;
         let narrow = ui.available_width() < t.control_height * 20.0;
         let pages = ui_kit::PageSwitch::new("parameter_pages", &labels).counts(counts).targets(&["params:view:named", "params:view:dimensions"]);
@@ -260,7 +260,7 @@ fn header(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialog, all: &[Ro
             ui.spacing_mut().item_spacing.x = t.space_6;
             ui.allocate_ui(egui::vec2(search_width, t.control_height), |ui| {
                 let id = ui.make_persistent_id("parameter_filter");
-                let response = ui_kit::search_field(ui, id, &mut d.filter, solidcraft_ui_text::tr_label("Filter"));
+                let response = ui_kit::search_field(ui, id, &mut d.filter, tanit_ui_text::tr_label("Filter"));
                 crate::scenario::publish_target("dialog:Filter", response.rect);
             });
             for (label, icon, ext) in actions {
@@ -332,7 +332,7 @@ pub(super) fn finish_view_edit(app: &mut SolveApp, ctx: &egui::Context, d: &mut 
 }
 
 pub(super) fn follow_selection(app: &SolveApp, d: &mut ParamsDialog, sections: &mut Sections<'_>) {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let selected_id = crate::timeline::selected_feature_ids(app).last().copied().or_else(|| {
         app.session.selection.iter().rev().find_map(|selection| match selection {
             Sel::Profile { sketch, .. } | Sel::ExternalSketchCurve { sketch, .. } | Sel::ExternalSketchPoint { sketch, .. } => Some(*sketch),
@@ -367,7 +367,7 @@ pub(super) fn follow_selection(app: &SolveApp, d: &mut ParamsDialog, sections: &
 
 pub(super) fn validate_name(app: &SolveApp, old: &str, new: &str, promoting: bool) -> Result<(), String> {
     let new = new.trim();
-    if solidcraft_engine::doc::Document::param_name_problem(new).is_some() || (promoting && auto_name(new)) {
+    if tanit_engine::doc::Document::param_name_problem(new).is_some() || (promoting && auto_name(new)) {
         return Err(tr!("parameters.redesign.invalid_name").to_owned());
     }
     let taken = app.session.doc.param(new).is_some()
@@ -396,7 +396,7 @@ pub(super) fn name_editor(app: &SolveApp, ui: &mut egui::Ui, r: &Row, id: egui::
     if !named(r) && response.has_focus() {
         let suggestions = suggestions(r);
         let kind = tr!("parameters.redesign.suggestions");
-        let color = solidcraft_theme::Tokens::get().form_ink;
+        let color = tanit_theme::Tokens::get().form_ink;
         let options: Vec<_> = suggestions.iter().map(|text| ui_kit::PopupOption { text, detail: "", kind, color }).collect();
         if let Some(index) = ui_kit::popup_list(
             ui.ctx(),
@@ -430,15 +430,15 @@ pub(super) fn renamed(app: &SolveApp, d: &mut ParamsDialog, old: &str, new: &str
     }
     for (name, expression) in d.editing.iter_mut().chain(d.applying.iter_mut()).chain(d.redesign.compact.iter_mut().flat_map(|m| m.iter_mut())) {
         if app.session.doc.text_param(name).is_none() {
-            *expression = solidcraft_engine::doc::expr::rename_reference(expression, old, new);
+            *expression = tanit_engine::doc::expr::rename_reference(expression, old, new);
         }
     }
     for (name, (before, after)) in &mut d.applied {
         if app.session.doc.text_param(name).is_some() {
             continue;
         }
-        *before = solidcraft_engine::doc::expr::rename_reference(before, old, new);
-        *after = solidcraft_engine::doc::expr::rename_reference(after, old, new);
+        *before = tanit_engine::doc::expr::rename_reference(before, old, new);
+        *after = tanit_engine::doc::expr::rename_reference(after, old, new);
     }
     d.redesign.selected.remove(old);
     d.redesign.selected.insert(new.to_owned());
@@ -460,9 +460,7 @@ fn reader_feature(app: &SolveApp, reader: &str) -> Option<u64> {
         .find(|f| {
             f.param_names.iter().any(|n| n == reader)
                 || match &f.kind {
-                    solidcraft_engine::doc::FeatureKind::Sketch { sketch, .. } => {
-                        sketch.constraints.iter().any(|c| c.param.as_deref() == Some(reader))
-                    }
+                    tanit_engine::doc::FeatureKind::Sketch { sketch, .. } => sketch.constraints.iter().any(|c| c.param.as_deref() == Some(reader)),
                     _ => false,
                 }
         })
@@ -537,7 +535,7 @@ pub(super) fn used_by(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialo
         }
     }
     if features.len() > 1 {
-        let mut item = ui_kit::Item::action("all", solidcraft_ui_text::tr_label("Select All"), "select");
+        let mut item = ui_kit::Item::action("all", tanit_ui_text::tr_label("Select All"), "select");
         item.aliases.push(format!("param:readers:{}:all", r.name));
         items.push(item);
     }
@@ -551,7 +549,7 @@ pub(super) fn used_by(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialo
     }
     let picked = {
         // User names and already resolved captions must remain literal.
-        let _names = solidcraft_ui_text::resolved_labels();
+        let _names = tanit_ui_text::resolved_labels();
         ui_kit::Menu::button_items(&response, &items)
     };
     if let Some(picked) = picked {
@@ -596,13 +594,13 @@ pub(super) fn row_menu(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDial
     if r.source != "user" {
         items.push(ui_kit::Item::action("demote", tr!("parameters.redesign.demote"), "rename"));
     } else {
-        items.push(ui_kit::Item::action("delete", solidcraft_ui_text::tr_label("Delete"), "delete"));
+        items.push(ui_kit::Item::action("delete", tanit_ui_text::tr_label("Delete"), "delete"));
         let users = members.iter().copied().filter(|row| row.source == "user").collect::<Vec<_>>();
         if let Some(index) = users.iter().position(|row| row.name == r.name) {
             for (label, side, neighbour) in
                 [("Move up", "before", index.checked_sub(1).and_then(|i| users.get(i))), ("Move down", "after", users.get(index + 1))]
             {
-                let mut item = ui_kit::Item::action(side, solidcraft_ui_text::tr_label(label), "reorder")
+                let mut item = ui_kit::Item::action(side, tanit_ui_text::tr_label(label), "reorder")
                     .on_if(d.sort == ui_kit::Sort::Listed && neighbour.is_some());
                 item.aliases.push(format!("param:{side}:{}", r.name));
                 if let Some(neighbour) = neighbour {
@@ -646,7 +644,7 @@ pub(super) fn row_menu(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDial
                 }
                 let mut comment = d.comments.get(&r.name).cloned().unwrap_or_else(|| r.comment.clone());
                 let id = ui.make_persistent_id("menu_comment");
-                let response = ui_kit::cell_editor(ui, id, &mut comment, solidcraft_ui_text::tr_label("Comment"), false);
+                let response = ui_kit::cell_editor(ui, id, &mut comment, tanit_ui_text::tr_label("Comment"), false);
                 if response.changed() {
                     d.comments.insert(r.name.clone(), comment.clone());
                 }
@@ -784,7 +782,7 @@ pub(super) fn bulk(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialog, 
             ui_kit::SelectionAction { label: tr!("parameters.redesign.unpin"), icon: "star", enabled: named },
             ui_kit::SelectionAction { label: tr!("parameters.redesign.copy"), icon: "copy", enabled: true },
             ui_kit::SelectionAction {
-                label: solidcraft_ui_text::tr_label("Delete"),
+                label: tanit_ui_text::tr_label("Delete"),
                 icon: "delete",
                 enabled: selected.iter().all(|r| r.source == "user"),
             },
@@ -858,7 +856,7 @@ pub(super) fn states(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialog
     if all.iter().any(|r| r.error.is_some())
         && !app.preferences.parameters_apply_live
         && !held(d, all).is_empty()
-        && ui_kit::button(ui, solidcraft_ui_text::tr_label("Apply"), ui_kit::Button::Normal).clicked()
+        && ui_kit::button(ui, tanit_ui_text::tr_label("Apply"), ui_kit::Button::Normal).clicked()
     {
         apply_held(app, d, all);
     }
@@ -866,7 +864,7 @@ pub(super) fn states(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialog
         if revision == app.session.revision {
             ui.horizontal(|ui| {
                 ui_kit::text(ui, &message, ui_kit::Text::Hint("named_toast"));
-                if ui_kit::button(ui, solidcraft_ui_text::tr_label("Undo"), ui_kit::Button::Normal).clicked() {
+                if ui_kit::button(ui, tanit_ui_text::tr_label("Undo"), ui_kit::Button::Normal).clicked() {
                     d.error = app.run("edit.undo", json!({})).err();
                     d.redesign.toast = None;
                 }
@@ -938,7 +936,7 @@ fn compact(app: &mut SolveApp, ui: &mut egui::Ui, d: &mut ParamsDialog, all: &[R
             }
         });
     }
-    let reset = ui_kit::button(ui, solidcraft_ui_text::tr_label("Reset"), ui_kit::Button::Normal);
+    let reset = ui_kit::button(ui, tanit_ui_text::tr_label("Reset"), ui_kit::Button::Normal);
     crate::scenario::publish_target("params:key:reset", reset.rect);
     if reset.clicked() {
         let edits: Vec<_> = all

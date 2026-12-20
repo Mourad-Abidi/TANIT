@@ -29,11 +29,11 @@ use crate::{Refused, Result};
 use cad_geom::det;
 use cad_geom::det::DetMath;
 use cad_values::Plane as SketchPlane;
-use solidcraft_kernel::affine::{LoopPlacement, loop_holds, loop_placement, region_extent_along, segment_crossings};
-use solidcraft_kernel::{Body, KernelError, extrude, faces_closest, planar_faces_on, plane_section_regions, regions_overlap};
-use solidcraft_math::prelude::*;
-use solidcraft_math::{Loop2, Region2, Seg2, Vec2, Vec3};
 use std::collections::BTreeMap;
+use tanit_kernel::affine::{LoopPlacement, loop_holds, loop_placement, region_extent_along, segment_crossings};
+use tanit_kernel::{Body, KernelError, extrude, faces_closest, planar_faces_on, plane_section_regions, regions_overlap};
+use tanit_math::prelude::*;
+use tanit_math::{Loop2, Region2, Seg2, Vec2, Vec3};
 
 /// Two plane normals within this angle (radians) of each other are parallel; a normal within it
 /// of square to another is square. Picked well under any angle a person draws on purpose and well

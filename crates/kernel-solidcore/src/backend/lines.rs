@@ -1,7 +1,7 @@
 //! solidcore's line solves ([`Lines`]): `solidcore_ops::lines`, the kernel's own.
 
 use solidcore_ops::lines;
-use solidcraft_kernel_api::Lines;
+use tanit_kernel_api::Lines;
 
 use super::Solidcore;
 
@@ -17,7 +17,7 @@ impl Lines for Solidcore {
 
 #[cfg(test)]
 mod tests {
-    use solidcraft_kernel_api::Lines;
+    use tanit_kernel_api::Lines;
 
     use crate::backend::Solidcore;
 

@@ -1,7 +1,7 @@
 //! Original local-coordinate drafting geometry, using the existing paper strokes.
 use std::f64::consts::TAU;
 
-use solidcraft_math::{Loop2, Region2, Seg2, Vec2};
+use tanit_math::{Loop2, Region2, Seg2, Vec2};
 
 use crate::{Aabb2, paper::Item};
 

@@ -1,8 +1,8 @@
 //! solidcore's measurements ([`Measures`]): the calls of this crate's measure module, unchanged.
 
 use solidcore_record::{Plane, Vec3};
-use solidcraft_kernel_api::measure::{BodyMeasure, MassMeasure, Measures};
-use solidcraft_kernel_api::pull_side::{FaceFacts, Pull};
+use tanit_kernel_api::measure::{BodyMeasure, MassMeasure, Measures};
+use tanit_kernel_api::pull_side::{FaceFacts, Pull};
 
 use super::Solidcore;
 use crate::Result;
@@ -45,7 +45,7 @@ impl Measures for Solidcore {
         crate::pull_side::pull_side_facts(body, pull)
     }
 
-    fn faces_on_pull_plane(&self, body: &Body, pull: &Pull) -> Result<solidcraft_kernel_api::pull_side::PlaneFaces> {
+    fn faces_on_pull_plane(&self, body: &Body, pull: &Pull) -> Result<tanit_kernel_api::pull_side::PlaneFaces> {
         crate::pull_side::faces_on_pull_plane(body, pull)
     }
 }

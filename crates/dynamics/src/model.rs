@@ -3,8 +3,8 @@
 
 use cad_geom::det::DetMath;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::Vec3;
+use tanit_geom::prelude::*;
+use tanit_kernel_api::Vec3;
 
 use crate::math::{Mat3, Quat};
 use crate::{DynamicsError, Result};

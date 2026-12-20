@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use cad_values::Vec3;
-use solidcraft_kernel::history::{FaceOrigin, FaceProv, History};
+use tanit_kernel::history::{FaceOrigin, FaceProv, History};
 
 use crate::ModelBody;
 use crate::lineage::{Lineage, Operand};
@@ -677,7 +677,7 @@ fn pushed_faces(mut named: Vec<Named>, o: &NamingOrigin, h: &History, operands: 
     for (k, tool) in operands.iter().enumerate() {
         let Operand::Made(roles) = tool.operand else { continue };
         let Some((far, link)) = pushed_cap(roles, sketch, links) else { continue };
-        let (solidcraft_sketch::LinkSource::Face { body, .. }, Some(name)) = (&link.source, link.face_name.as_deref()) else { continue };
+        let (tanit_sketch::LinkSource::Face { body, .. }, Some(name)) = (&link.source, link.face_name.as_deref()) else { continue };
         // The face that was pushed, in the body before the feature.
         let Some(before) = operands.iter().find(|op| matches!(op.operand, Operand::Body(n) if n == body)) else { continue };
         let name = cap_end_name(name);
@@ -726,7 +726,7 @@ fn cap_end_name(name: &str) -> std::borrow::Cow<'_, str> {
 /// The far cap (its face in the tool) of a tool with `roles` that pushes a face, and the link of
 /// `sketch` that projects that face (see [`pushed_faces`]): the tool has a `start` cap, one `top`
 /// or `bottom` cap, and sides all drawn on curves of one link among `links`.
-fn pushed_cap<'a>(roles: &[Vec<String>], sketch: &'a solidcraft_sketch::Sketch, links: &[String]) -> Option<(usize, &'a solidcraft_sketch::Link)> {
+fn pushed_cap<'a>(roles: &[Vec<String>], sketch: &'a tanit_sketch::Sketch, links: &[String]) -> Option<(usize, &'a tanit_sketch::Link)> {
     let (mut start, mut far, mut link) = (false, None, None::<&str>);
     for (face, names) in roles.iter().enumerate() {
         // A face whose role is not known says nothing of what the tool is.

@@ -9,8 +9,8 @@ use std::time::Instant;
 
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
+use tanit_geom::Mesh;
+use tanit_geom::prelude::*;
 
 use super::{TRIANGLES_READ, exact_or_mesh, face_min_radius};
 use crate::Session;

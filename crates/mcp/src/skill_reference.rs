@@ -49,7 +49,7 @@ const SKILLS: &[Skill] = &[
         name: "solidcraft-sheetmetal",
         files: &[
             ("SKILL.md", include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-sheetmetal/SKILL.md"))),
-            ("reference.md", solidcraft_engine::doc::develop::SHEETMETAL_REFERENCE),
+            ("reference.md", tanit_engine::doc::develop::SHEETMETAL_REFERENCE),
         ],
     },
 ];

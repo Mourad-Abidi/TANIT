@@ -3,16 +3,16 @@
 //! SOLIDCRAFT_BENCH_OUTPUT_DIR is the folder for JSON evidence. Not a CI speed threshold.
 #![cfg(not(target_arch = "wasm32"))]
 use serde_json::json;
-use solidcraft_engine::geom::Aabb3;
-use solidcraft_geom::MeshGeom;
-use solidcraft_gpu as gpu;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_viewport::Camera;
-use solidcraft_viewport_gpu::view::{Frame, GpuScene, GpuTarget, Renderer};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
+use tanit_engine::geom::Aabb3;
+use tanit_geom::MeshGeom;
+use tanit_gpu as gpu;
+use tanit_kernel_api::Vec3;
+use tanit_viewport::Camera;
+use tanit_viewport_gpu::view::{Frame, GpuScene, GpuTarget, Renderer};
 
 #[test]
 #[ignore = "manual CPU/GPU measurement; requires a timestamp-capable adapter"]
@@ -21,7 +21,7 @@ fn measure_ground_ao_renderer_cost() -> Result<(), Box<dyn std::error::Error>> {
     ao_comparison(1)
 }
 fn ao_comparison(ground: u32) -> Result<(), Box<dyn std::error::Error>> {
-    let (adapter, _) = solidcraft_viewport_gpu::select::pick(gpu::env::policy().map_err(std::io::Error::other)?).ok_or("no matching adapter")?;
+    let (adapter, _) = tanit_viewport_gpu::select::pick(gpu::env::policy().map_err(std::io::Error::other)?).ok_or("no matching adapter")?;
     let info = adapter.get_info();
     let features = wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     if !adapter.features().contains(features) {
@@ -42,7 +42,7 @@ fn ao_comparison(ground: u32) -> Result<(), Box<dyn std::error::Error>> {
         oit: false,
         edges: false,
     };
-    let mut session = solidcraft_engine::Session::default();
+    let mut session = tanit_engine::Session::default();
     for corner in [[-65, -10, 0], [45, -10, 0]] {
         session.execute("solid.box", &json!({"length":20,"width":20,"height":20,"corner":corner,"operation":"new"}))?;
     }
@@ -220,8 +220,8 @@ fn comparison_frame(scene: GpuScene, cam: &Camera, width: u32, height: u32, key:
         turned_depth: None,
         back: cam.back().to_f32(),
         size_px: [width as f32, height as f32],
-        clip: [[0.0; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
-        clip_hatch: [0; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip: [[0.0; 4]; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip_hatch: [0; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
         cap: [0.0; 4],
         images: Vec::new(),
         clouds: Vec::new(),
@@ -231,10 +231,10 @@ fn comparison_frame(scene: GpuScene, cam: &Camera, width: u32, height: u32, key:
         outline: false,
         eye: [0.0; 4],
         ao_radius: 0.0,
-        ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+        ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
         occlusion: false,
         coarse_lod_px: None,
-        edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
+        edge_px: tanit_viewport_gpu::view::EDGE_PX,
         hover_tint: [0.0; 3],
         selection_all: false,
         hover_body: None,
@@ -249,10 +249,6 @@ fn comparison_frame(scene: GpuScene, cam: &Camera, width: u32, height: u32, key:
 }
 
 fn receiver(sc: &mut GpuScene, b: Aabb3, cam: &Camera, radius: f64) {
-    sc.ground_ao = solidcraft_viewport_gpu::view::GroundAo::new(
-        solidcraft_render::view_bounds(&b),
-        b.min.z - 0.001 * (1.0 + b.diagonal()),
-        cam.up,
-        radius as f32,
-    );
+    sc.ground_ao =
+        tanit_viewport_gpu::view::GroundAo::new(tanit_render::view_bounds(&b), b.min.z - 0.001 * (1.0 + b.diagonal()), cam.up, radius as f32);
 }

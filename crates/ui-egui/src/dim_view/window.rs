@@ -30,7 +30,7 @@
 
 use super::*;
 use crate::prefs::{DIMENSION_STEP_DEG, DIMENSION_STEP_MM, DimensionInput};
-use solidcraft_engine::doc::expr::{Kind, unit_info};
+use tanit_engine::doc::expr::{Kind, unit_info};
 
 /// The window's area.
 const AREA: &str = "sc_dim_window";
@@ -59,7 +59,7 @@ fn steps(app: &SolveApp) -> (f64, f64) {
 }
 
 /// Whether a dimension's value is a length or an angle, from its parameter's unit.
-fn kind(doc: &solidcraft_engine::doc::Document, param: &str) -> Kind {
+fn kind(doc: &tanit_engine::doc::Document, param: &str) -> Kind {
     doc.param(param).and_then(|p| unit_info(&p.unit)).map_or(Kind::Length, |(kind, _)| kind)
 }
 
@@ -102,12 +102,12 @@ fn places(amount: f64) -> usize {
 /// sketch it gives, or the refusal OK would show. It runs OK's own command on a scratch copy of
 /// the session, so nothing reaches the design.
 struct Existing {
-    doc: Arc<solidcraft_engine::doc::Document>,
+    doc: Arc<tanit_engine::doc::Document>,
     param: String,
     expr: String,
     /// The parameter rows' changes it was worked out with (see [`parameter_changes`]).
     changes: Changes,
-    sketch: Option<Arc<solidcraft_engine::doc::SolvedSketch>>,
+    sketch: Option<Arc<tanit_engine::doc::SolvedSketch>>,
     error: Option<String>,
     /// Why `parameters.change` refuses the rows' changes.
     row_error: Option<String>,
@@ -119,13 +119,13 @@ pub(crate) type Changes = serde_json::Map<String, serde_json::Value>;
 /// The user parameters a dimension's value `expr` names, each once in the order they first appear
 /// (#16319): what the window offers rows for. Not the dimension's own parameter `own`, the name a
 /// definition (`w = 20`) gives, nor a dimension's or feature's parameter (`d1`).
-pub(super) fn parameter_rows(doc: &solidcraft_engine::doc::Document, own: &str, expr: &str) -> Vec<String> {
+pub(super) fn parameter_rows(doc: &tanit_engine::doc::Document, own: &str, expr: &str) -> Vec<String> {
     let text = expr.trim();
-    let (defined, value) = match solidcraft_engine::doc::expr::definition(text) {
+    let (defined, value) = match tanit_engine::doc::expr::definition(text) {
         Some((name, value)) => (Some(name), value),
         None => (None, text),
     };
-    solidcraft_engine::doc::expr::references(value)
+    tanit_engine::doc::expr::references(value)
         .into_iter()
         .filter(|name| name != own && Some(name.as_str()) != defined && doc.param(name).is_some_and(|p| !p.model))
         .collect()
@@ -136,7 +136,7 @@ pub(super) fn parameter_rows(doc: &solidcraft_engine::doc::Document, own: &str, 
 /// a unitless parameter's number, an explicit unit and an expression as typed.
 fn in_unit(text: &str, unit: &str) -> String {
     let unit = unit.trim();
-    if solidcraft_engine::doc::expr::is_bare_number(text) && unit_info(unit).is_some_and(|(kind, _)| kind != Kind::Unitless) {
+    if tanit_engine::doc::expr::is_bare_number(text) && unit_info(unit).is_some_and(|(kind, _)| kind != Kind::Unitless) {
         format!("{text} {unit}")
     } else {
         text.to_string()
@@ -146,7 +146,7 @@ fn in_unit(text: &str, unit: &str) -> String {
 /// The rows' typed values (`typed`) that differ from their parameter's expression, for the rows
 /// `expr` still shows, each as its parameter keeps it ([`in_unit`]). None: nothing to change.
 pub(crate) fn parameter_changes(
-    doc: &solidcraft_engine::doc::Document,
+    doc: &tanit_engine::doc::Document,
     own: &str,
     expr: &str,
     typed: &std::collections::BTreeMap<String, String>,
@@ -188,7 +188,7 @@ fn existing(
     param: &str,
     expr: &str,
     changes: &Changes,
-) -> (Option<Arc<solidcraft_engine::doc::SolvedSketch>>, Option<String>, Option<String>) {
+) -> (Option<Arc<tanit_engine::doc::SolvedSketch>>, Option<String>, Option<String>) {
     EXISTING.with(|cell| {
         let mut cell = cell.borrow_mut();
         let current =
@@ -252,7 +252,7 @@ pub(super) fn paint(app: &SolveApp, painter: &egui::Painter, proj: &Proj) {
     };
     let state = app.session.world_state().ok();
     let changes = after.and_then(|after| crate::preview::sketch_changes(state.as_ref().and_then(|state| state.sketch(sketch)), &after));
-    let mut budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+    let mut budget = tanit_engine::render::SamplingBudget::new(32_768, 65_536);
     let curves = changes.map_or(0, |changes| crate::preview::paint_sketch(&changes, painter, proj, &mut budget, None));
     crate::scenario::publish_count("dimwin:preview_curves", curves as f64);
 }
@@ -408,7 +408,7 @@ pub(super) fn show(app: &mut SolveApp, ctx: &egui::Context, e: &mut Edit, at: Po
                         let can_step = step(&e.expr, 1.0).is_some();
                         let tip = |id: &str| {
                             if can_step {
-                                solidcraft_ui_text::format(id, &[("step", &step_text)])
+                                tanit_ui_text::format(id, &[("step", &step_text)])
                             } else {
                                 tr!("dialog.dimension_step_expression").to_string()
                             }

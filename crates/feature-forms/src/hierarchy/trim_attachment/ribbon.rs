@@ -1,6 +1,6 @@
 //! Exact rational sweep of a fitted isoparametric trim segment.
 use super::*;
-use solidcraft_geom::bspline::{Dir, HPoint, NurbsSurface};
+use tanit_geom::bspline::{Dir, HPoint, NurbsSurface};
 
 pub(super) fn ruled_patch(skin: &NurbsSurface, [a, b]: [[f64; 2]; 2], delta: Vec3) -> Result<NurbsSurface> {
     let varying = match (a[0] == b[0], a[1] == b[1]) {
@@ -26,7 +26,7 @@ pub(super) fn ruled_patch(skin: &NurbsSurface, [a, b]: [[f64; 2]; 2], delta: Vec
         }
     }
     let seam = seam.into_iter().map(|p| [p.x, p.y, p.z, p.w]).collect::<Vec<_>>();
-    let controls = solidcraft_kernel::form_services::form_cage::ruled_strip(&seam, delta)
+    let controls = tanit_kernel::form_services::form_cage::ruled_strip(&seam, delta)
         .map_err(|e| bad(&e.to_string()))?
         .into_iter()
         .map(|[x, y, z, w]| HPoint { x, y, z, w })

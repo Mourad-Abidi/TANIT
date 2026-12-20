@@ -17,7 +17,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4, FRAC_PI_6, PI, SQRT_2};
 
 use cad_values::Vec2;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use super::region::{Bounds, clip_halfplane, poly_area};
 use super::{CellGridError, CellShape, DotGrid, MAX_SIDES};

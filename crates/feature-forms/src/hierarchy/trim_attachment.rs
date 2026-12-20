@@ -1,6 +1,6 @@
 //! Resolve a logical trim without modifying either side of its subdivision stencil.
 use super::*;
-use solidcraft_geom::bspline::NurbsSurface;
+use tanit_geom::bspline::NurbsSurface;
 
 mod ribbon;
 

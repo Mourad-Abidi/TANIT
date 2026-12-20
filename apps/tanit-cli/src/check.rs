@@ -3,7 +3,7 @@
 //! report, as `oracle` fails after its report, so a script or a CI job can stop on it.
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 /// The command's usage, from the same lines the top-level usage lists.
 fn usage() -> String {

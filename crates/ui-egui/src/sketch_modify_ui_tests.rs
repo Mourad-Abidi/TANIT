@@ -9,8 +9,8 @@
 //! spacing.
 
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 use crate::dialogs::{Kind, apply_commands};
 use crate::scenario::Harness;
@@ -306,7 +306,7 @@ fn mirror_uses_the_only_preselected_construction_line_among_multiple_lines() {
         let state = h.app.session.model.state();
         let sketch = &state.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         assert_eq!(sketch.curves.len(), 4, "neither the reference nor the unselected construction line is copied");
-        let solidcraft_engine::sketch::CurveKind::Circle { c, r } = &sketch.curves.last().unwrap().kind else { panic!("expected mirrored circle") };
+        let tanit_engine::sketch::CurveKind::Circle { c, r } = &sketch.curves.last().unwrap().kind else { panic!("expected mirrored circle") };
         let at = sketch.point(*c).unwrap();
         let expected_x = if second_axis { 0.0 } else { -10.0 };
         assert!((at.x - expected_x).abs() < 1e-6 && at.y.abs() < 1e-6);
@@ -386,7 +386,7 @@ fn mirror_takes_a_circle_clicked_while_the_mirror_line_is_active_into_the_entiti
         .curves
         .iter()
         .filter_map(|c| match c.kind {
-            solidcraft_engine::sketch::CurveKind::Circle { c, .. } => sketch.point(c),
+            tanit_engine::sketch::CurveKind::Circle { c, .. } => sketch.point(c),
             _ => None,
         })
         .filter(|p| p.x < 0.0)
@@ -517,7 +517,7 @@ fn the_window_reflects_the_picked_circle_across_the_line() {
     assert_eq!(sk.curves.len(), 3, "{:?}", h.app.status);
     let made = sk.curves.last().unwrap();
     // `CurveKind` is not Copy: match the field behind its reference.
-    let solidcraft_engine::sketch::CurveKind::Circle { c, r } = &made.kind else { panic!("{:?}", made.kind) };
+    let tanit_engine::sketch::CurveKind::Circle { c, r } = &made.kind else { panic!("{:?}", made.kind) };
     let at = sk.point(*c).unwrap();
     assert!((at.x + 10.0).abs() < 1e-6 && at.y.abs() < 1e-6, "{at:?}");
     assert!((*r - 3.0).abs() < 1e-6, "{r}");
@@ -537,7 +537,7 @@ fn moved(x: &str, y: &str, angle: &str) -> Mod {
 
 #[test]
 fn the_command_now_has_a_toolbar_placement_and_opens_a_window() {
-    let spec = solidcraft_engine_app::find_command("sketch.move").expect("sketch.move is registered");
+    let spec = tanit_engine_app::find_command("sketch.move").expect("sketch.move is registered");
     assert_eq!((spec.tab, spec.panel), ("SKETCH", "MODIFY"));
     assert_eq!(spec.icon, "sketch_move");
     assert_eq!(crate::icon_svg::resolve(spec.icon).master, "move", "reuse the finished Move drawing");
@@ -900,7 +900,7 @@ fn offset_takes_no_curve_on_a_corner_of_a_closed_shape_until_a_pick_opens_it() {
         let found = sk
             .curves
             .iter()
-            .find(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { a, b } if at(sk.points[a].pos) && at(sk.points[b].pos)));
+            .find(|c| matches!(c.kind, tanit_engine::sketch::CurveKind::Line { a, b } if at(sk.points[a].pos) && at(sk.points[b].pos)));
         found.unwrap().id.clone()
     };
     let top = line(&h, |p| p.y.abs() < 1e-6);
@@ -1052,7 +1052,7 @@ fn rectangular_pattern_window_opens_instead_of_a_click_tool() {
 
 #[test]
 fn rectangular_sections_flip_and_center_independently_and_restore_even_counts_when_editing() {
-    use solidcraft_engine::sketch::PatternAlignment;
+    use tanit_engine::sketch::PatternAlignment;
     let (mut h, id) = open("sketch.pattern.rectangular");
     h.app.dialog.as_mut().unwrap().inputs[0].items = vec![Sel::SketchCurve { id, sketch: None }];
     rect(&mut h, "4", "20", "2", "10");
@@ -1225,7 +1225,7 @@ fn the_spacing_gets_a_canvas_arrow_along_the_pattern_direction() {
 /// sent as it always was.
 #[test]
 fn rectangular_pattern_distance_type_shows_its_fields_and_is_kept_when_editing() {
-    use solidcraft_engine::sketch::{PatternDistance, SketchPatternKind};
+    use tanit_engine::sketch::{PatternDistance, SketchPatternKind};
     let (mut h, id) = open("sketch.pattern.rectangular");
     h.app.dialog.as_mut().unwrap().inputs[0].items = vec![Sel::SketchCurve { id, sketch: None }];
     rect(&mut h, "5", "20", "1", "10");
@@ -1262,7 +1262,7 @@ fn rectangular_pattern_distance_type_shows_its_fields_and_is_kept_when_editing()
     let Some(Kind::SketchModify(Mod::PatternRect { extent, spacing, .. })) = h.app.dialog.as_ref().map(|d| &d.kind) else {
         panic!("the pattern window")
     };
-    let dragged = h.app.session.doc.eval(extent, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let dragged = h.app.session.doc.eval(extent, tanit_engine::doc::expr::Kind::Length).unwrap();
     assert!((dragged - 60.0).abs() < 0.5 && spacing == "20", "the arrow dragged to 60 mm gave an extent of {dragged} and a spacing of {spacing}");
     // Dragged back past the original, an extent stops at zero: it is a length, where a spacing
     // would turn negative and reverse the direction (#5497).
@@ -1273,7 +1273,7 @@ fn rectangular_pattern_distance_type_shows_its_fields_and_is_kept_when_editing()
     let Some(Kind::SketchModify(k)) = h.app.dialog.as_ref().map(|d| &d.kind) else { panic!("the pattern window") };
     assert!(!k.pattern_arrow_signed(false) && k.pattern_arrow_signed(true), "Extent stays above zero, Spacing 2 may reverse");
     let Mod::PatternRect { extent, .. } = k else { panic!("the pattern window") };
-    let back = h.app.session.doc.eval(extent, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let back = h.app.session.doc.eval(extent, tanit_engine::doc::expr::Kind::Length).unwrap();
     assert!(back >= 0.0, "the extent arrow dragged back past the original gave {back}");
     set(&mut h, &|k| {
         if let Mod::PatternRect { extent, .. } = k {
@@ -1334,7 +1334,7 @@ fn rectangular_pattern_distance_type_shows_its_fields_and_is_kept_when_editing()
         .as_array()
         .unwrap()
         .iter()
-        .map(|gap| h.app.session.doc.eval(gap.as_str().unwrap(), solidcraft_engine::doc::expr::Kind::Length).unwrap())
+        .map(|gap| h.app.session.doc.eval(gap.as_str().unwrap(), tanit_engine::doc::expr::Kind::Length).unwrap())
         .collect();
     assert!((gaps[0] - 25.4).abs() < 1e-9 && (gaps[1] - 2.0).abs() < 1e-9, "{p}");
 }
@@ -1355,7 +1355,7 @@ fn dragging_a_spacing_arrow_past_zero_gives_a_negative_spacing() {
         let Some(Kind::SketchModify(Mod::PatternRect { spacing, spacing2, .. })) = h.app.dialog.as_ref().map(|d| &d.kind) else {
             panic!("the pattern window")
         };
-        h.app.session.doc.eval(if second { spacing2 } else { spacing }, solidcraft_engine::doc::expr::Kind::Length).unwrap()
+        h.app.session.doc.eval(if second { spacing2 } else { spacing }, tanit_engine::doc::expr::Kind::Length).unwrap()
     };
     let (at, dir) = crate::canvas::anchor(&h.app, h.app.dialog.as_ref().unwrap()).expect("an anchor");
     let dir = dir.expect("a direction");
@@ -1395,16 +1395,13 @@ fn dragging_an_offset_arrow_across_its_curve_offsets_the_other_way() {
             h.step(&json!({"drag": [{"handle": "arrow"}, {"world": [to.x, to.y, to.z]}], "ctrl": true})).unwrap();
         }
         let Some(Kind::SketchModify(Mod::Offset { distance, .. })) = h.app.dialog.as_ref().map(|d| &d.kind) else { panic!("the offset window") };
-        let value = h.app.session.doc.eval(distance, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let value = h.app.session.doc.eval(distance, tanit_engine::doc::expr::Kind::Length).unwrap();
         h.step(&json!({"widget": "OK"})).unwrap();
         assert!(h.app.dialog.is_none(), "{:?}", h.app.status);
         let st = h.app.session.model.state();
         let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
-        let radii: Vec<f64> = sk
-            .curves
-            .iter()
-            .filter_map(|c| if let solidcraft_engine::sketch::CurveKind::Circle { r, .. } = c.kind { Some(r) } else { None })
-            .collect();
+        let radii: Vec<f64> =
+            sk.curves.iter().filter_map(|c| if let tanit_engine::sketch::CurveKind::Circle { r, .. } = c.kind { Some(r) } else { None }).collect();
         (value, radii)
     };
     // The circle's offset to the left of its curve is inside it; the other way is outside.
@@ -1464,7 +1461,7 @@ fn an_empty_pen_or_finger_tap_places_a_circular_pattern_centre() {
             d.inputs[1].items.clear();
             d.active = 1;
         }
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+        h.app.cam.set_view(tanit_viewport::StandardView::Top);
         h.app.cam.distance = 120.0;
         h.app.cam_anim = None;
         h.frames(3);
@@ -1486,7 +1483,7 @@ fn an_empty_pen_or_finger_tap_places_a_circular_pattern_centre() {
         tap(&mut h, at);
         let d = h.app.dialog.as_ref().expect("placing a centre leaves the pattern window open");
         assert!(
-            matches!(d.inputs[1].items.as_slice(), [Sel::Vertex { point, .. }] if point.dist(solidcraft_engine::kernel::api::Vec3::new(10.0, 25.0, 0.0)) < 1e-4),
+            matches!(d.inputs[1].items.as_slice(), [Sel::Vertex { point, .. }] if point.dist(tanit_engine::kernel::api::Vec3::new(10.0, 25.0, 0.0)) < 1e-4),
             "an empty tap places the circular pattern centre"
         );
         assert!(!d.confirm);
@@ -1557,7 +1554,7 @@ fn the_total_angle_has_step_arrows() {
 
 #[test]
 fn circular_flip_and_center_buttons_apply_and_reopen_the_saved_placement() {
-    use solidcraft_engine::sketch::{PatternAlignment, SketchPatternKind};
+    use tanit_engine::sketch::{PatternAlignment, SketchPatternKind};
     let (mut h, _) = open_circ();
     circ(&mut h, "6", "90 deg");
     h.frames(3);
@@ -1675,7 +1672,7 @@ fn mirror_origin_axis_picks_use_the_same_reference_as_symmetry() {
         let st = h.app.session.model.state();
         let sk = &st.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         assert!(sk.sketch_axis_curve(expected).is_some());
-        assert_eq!(sk.constraints.iter().filter(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Symmetric { .. })).count(), 2);
+        assert_eq!(sk.constraints.iter().filter(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Symmetric { .. })).count(), 2);
     }
     let mut h = Harness::new();
     h.app.run("sketch.create", json!({"plane":{"origin":[0,5,0],"x_dir":[1,1,0],"y_dir":[-1,1,0]}})).unwrap();
@@ -1851,7 +1848,7 @@ fn groups_are_made_edited_ungrouped_and_deleted_from_the_ribbon_menu_glyph_and_b
     assert!(chip.width() > 0.0 && !chip.contains(at), "{chip:?} beside the glyph at {at:?}");
     let b = h.app.session.doc.sketch(sid).unwrap().groups.iter().find(|b| b.id == group).cloned().unwrap();
     {
-        let _en = solidcraft_ui_text::scope("en");
+        let _en = tanit_ui_text::scope("en");
         assert_eq!(crate::sketch_group_canvas::label(&b), "Dove (Free scale, 4 curves), double-click to edit");
     }
 
@@ -2126,7 +2123,7 @@ fn a_closed_group_hides_its_constraints_and_dimensions_until_shown() {
     // Group Properties's checkbox.
     assert!(crate::sketch_modify_ui::edit_group(&mut h.app, &group));
     h.frames(3);
-    let label = solidcraft_ui_text::tr("ui.group_show_constraints");
+    let label = tanit_ui_text::tr("ui.group_show_constraints");
     h.step(&json!({"click":{"handle":format!("dialog:{label}")}})).unwrap();
     let d = h.app.dialog.clone().expect("Group Properties is open");
     assert!(matches!(&d.kind, Kind::SketchModify(Mod::Group { show: true, editing: true, .. })), "the checkbox ticks: {:?}", d.kind);
@@ -2201,7 +2198,7 @@ fn rectangular_pattern_direction_picks_never_fall_into_entities() {
             .find(|c| {
                 matches!(
                     c.kind,
-                    solidcraft_engine::sketch::CurveKind::Line { a, b }
+                    tanit_engine::sketch::CurveKind::Line { a, b }
                         if check((sk.points[a].pos.x, sk.points[a].pos.y), (sk.points[b].pos.x, sk.points[b].pos.y))
                 )
             })
@@ -2278,7 +2275,7 @@ fn offset_field_stays_by_its_base_when_the_tip_leaves_the_view() {
     // the base stays on-screen.
     let view = h.app.viewport.rect.expect("viewport rect");
     let proj = crate::viewport::projection(&h.app, view);
-    let v3 = |x: f64, y: f64, z: f64| solidcraft_engine::kernel::api::Vec3::new(x, y, z);
+    let v3 = |x: f64, y: f64, z: f64| tanit_engine::kernel::api::Vec3::new(x, y, z);
     let base = proj.to_screen(v3(0.0, -0.185, 0.0)).expect("base projects");
     assert!(view.contains(base), "the repro needs the arrow base on-screen, got {base:?} in {view:?}");
     for side in [-2.0, 2.0] {

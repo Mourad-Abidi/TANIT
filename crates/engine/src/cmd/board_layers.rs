@@ -1,6 +1,6 @@
 //! Copper, solder-mask and silkscreen layers of an inserted board (#12797).
 //!
-//! Each layer's area is read exactly (`solidcraft_io::read_gerber_layer`) into hidden sketches in
+//! Each layer's area is read exactly (`tanit_io::read_gerber_layer`) into hidden sketches in
 //! the board's component, where later work (machining) can use it. Each side's layers are also
 //! drawn into one image, laid on that side of the board, so the board looks like a made one:
 //! green mask, lighter where copper runs under it, exposed copper tinned or gold, white print.
@@ -8,8 +8,8 @@
 
 use cad_geom::det::DetMath;
 use serde_json::{Value, json};
-use solidcraft_io::{Geom2, MAX_DRAWING_BYTES};
-use solidcraft_kernel::api::record::Vec2;
+use tanit_io::{Geom2, MAX_DRAWING_BYTES};
+use tanit_kernel::api::record::Vec2;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Transform};
 
 use super::board_import::{CMD, fetch, run};
@@ -107,21 +107,21 @@ pub(super) enum Source<'a> {
 }
 
 /// Read the layers' files; their warnings go to `warnings`, named by file.
-pub(super) fn read(given: &[(Role, Source)], set: Option<&solidcraft_io::GerberSet>, warnings: &mut Vec<String>) -> Result<Vec<Layer>> {
+pub(super) fn read(given: &[(Role, Source)], set: Option<&tanit_io::GerberSet>, warnings: &mut Vec<String>) -> Result<Vec<Layer>> {
     let mut out = Vec::with_capacity(given.len());
     for (role, src) in given {
         let (label, text) = match src {
             Source::Path(path) => fetch(set, path)?,
             Source::Text(t) => (format!("{} text", role.name.to_lowercase()), (*t).to_string()),
         };
-        let layer = solidcraft_io::read_gerber_layer(&text).map_err(|e| EngineError::Other(format!("{label}: {e}")))?;
+        let layer = tanit_io::read_gerber_layer(&text).map_err(|e| EngineError::Other(format!("{label}: {e}")))?;
         warnings.extend(layer.warnings.iter().map(|w| format!("{label}: {w}")));
         out.push(Layer { role: *role, file: label, loops: layer.loops });
     }
     Ok(out)
 }
 
-/// Most sketch points one layer sketch holds (below `solidcraft_sketch::MAX_POINTS`); a layer
+/// Most sketch points one layer sketch holds (below `tanit_sketch::MAX_POINTS`); a layer
 /// with more is split over several sketches.
 const POINTS_PER_SKETCH: usize = 15_000;
 

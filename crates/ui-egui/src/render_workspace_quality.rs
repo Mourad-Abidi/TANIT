@@ -1,10 +1,10 @@
 //! Shared quality controls. Edits retain the selected output size and saved shot intent.
 use crate::ui_kit::BackingTooltipExt as _;
 use crate::{SolveApp, ui_kit};
-use solidcraft_engine::render::job::{DenoiseGuideClass, MAX_CPU_THREADS};
+use tanit_engine::render::job::{DenoiseGuideClass, MAX_CPU_THREADS};
 
 /// New selections are bounded without rewriting larger legacy jobs on paint or load.
-pub(super) const MAX_UI_SAMPLES: u32 = solidcraft_engine::render::job::MAX_UI_SAMPLES;
+pub(super) const MAX_UI_SAMPLES: u32 = tanit_engine::render::job::MAX_UI_SAMPLES;
 
 pub(super) fn sample_presets(ui: &mut egui::Ui, samples: &mut u32, range: std::ops::RangeInclusive<u32>, prefix: &str) -> bool {
     let mut changed = false;
@@ -262,7 +262,7 @@ pub(super) fn diagnostics(app: &mut SolveApp, ui: &mut egui::Ui) {
     let total: u64 = report.counts.iter().sum();
     let summary = tr!("render.denoise_diagnostics_counts", eligible = &eligible.to_string(), skipped = &total.saturating_sub(eligible).to_string());
     ui_kit::text(ui, &summary, ui_kit::Text::Inline);
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     for &class in DenoiseGuideClass::ALL {
         let count = report.pixels(class);
         if count == 0 {

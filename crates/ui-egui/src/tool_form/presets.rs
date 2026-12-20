@@ -1,8 +1,8 @@
 //! Shared controls for personal Hole presets and Sheet Rules. Storage stays with each tool.
 use super::{Accessory, Content, Control, Field};
 use crate::dialogs::tool_body::{ToolBody, render};
-use solidcraft_ui_text::tr_by_id;
 use std::borrow::Cow;
+use tanit_ui_text::tr_by_id;
 
 /// Hand a host a borrowed caption, including when a source formats one on demand.
 fn captions<'a>(get: impl Fn(usize) -> Option<Cow<'a, str>>) -> impl Fn(usize, &mut dyn FnMut(&str)) {

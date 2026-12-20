@@ -7,7 +7,7 @@
 //! with the same appearances assigned, and a script can do the same thing without the options.
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 /// How see-through the bodies around a `--tool` are drawn: enough to read the tool through them,
 /// solid enough to keep the shape of the material it meets.
@@ -17,11 +17,11 @@ pub const TARGET_OPACITY: f64 = 0.3;
 /// so a cut's tool looks in a picture the way the preview looks in the window.
 pub const TOOL_COLOR: &str = "#e8542c";
 
-/// The colour of a body with no appearance of its own ([`solidcraft_engine::view::colors::BODY`]),
+/// The colour of a body with no appearance of its own ([`tanit_engine::view::colors::BODY`]),
 /// as `appearance.assign` takes it. Giving a body an opacity means giving it a look, and a look
 /// carries a colour: this keeps the one it is already drawn in.
 fn default_body_hex() -> String {
-    let c = solidcraft_engine::view::colors::BODY;
+    let c = tanit_engine::view::colors::BODY;
     format!("#{:02x}{:02x}{:02x}", c.0, c.1, c.2)
 }
 

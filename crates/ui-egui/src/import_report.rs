@@ -8,8 +8,8 @@
 //! be copied or saved, and the last one stays open from Plugins › Last import report… after OK.
 
 use serde_json::Value;
-use solidcraft_engine::plugin::{LossReport, LossSeverity};
-use solidcraft_ui_text::tr_by_id;
+use tanit_engine::plugin::{LossReport, LossSeverity};
+use tanit_ui_text::tr_by_id;
 
 use crate::{SolveApp, ui_kit};
 
@@ -260,8 +260,8 @@ fn save(app: &mut SolveApp) {
         let Some(path) = path else { return };
         let as_json = std::path::Path::new(&path).extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
         // Through `vfs`, like every other save: the web app hands it out as a download.
-        let written = if as_json { json } else { Ok(text) }
-            .and_then(|body| solidcraft_engine::io::vfs::write(&path, body.as_bytes()).map_err(|e| e.to_string()));
+        let written =
+            if as_json { json } else { Ok(text) }.and_then(|body| tanit_engine::io::vfs::write(&path, body.as_bytes()).map_err(|e| e.to_string()));
         match written {
             Ok(()) => app.set_localized_status(tr!("import_report.saved", path = crate::display_user_path(&path)), false),
             Err(error) => app.set_localized_status(save_failed_status(&error), true),
@@ -292,10 +292,8 @@ fn draw_outline(ui: &mut egui::Ui, nodes: &[Node]) {
             }
         }
     }
-    let columns = [
-        ui_kit::Column::new(solidcraft_ui_text::tr_by_id("Name"), 1.0).flex(),
-        ui_kit::Column::new(solidcraft_ui_text::tr_by_id("Value"), 2.0).flex(),
-    ];
+    let columns =
+        [ui_kit::Column::new(tanit_ui_text::tr_by_id("Name"), 1.0).flex(), ui_kit::Column::new(tanit_ui_text::tr_by_id("Value"), 2.0).flex()];
     ui_kit::report_list(ui, "import_report_outline", ui_kit::table_row_height() * 8.0, &columns, "", |ui, table| rows(ui, table, nodes, "root"));
 }
 
@@ -359,7 +357,7 @@ pub(crate) fn detail_lines(report: &LossReport) -> Vec<String> {
 /// The window, while a report is open.
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(shown) = app.import_report.as_ref().filter(|shown| shown.open) else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let title = tr!("import_report.title").to_string();
     let ok = tr!("import_report.ok").to_string();
     let heading = tr!("import_report.heading", name = &shown.design, plugin = &shown.plugin);
@@ -578,7 +576,7 @@ mod tests {
     #[test]
     fn import_report_stays_after_ok_and_the_plugins_menu_shows_it_again() {
         crate::i18n::install();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let reply = serde_json::json!({"name":"Bracket","plugin":"Sample","loss_report":{"summary":"done","items":[],"details":details()}});
         offer(&mut app, &reply);
         let shown = app.import_report.as_mut().expect("a report");
@@ -596,7 +594,7 @@ mod tests {
         crate::i18n::install();
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.language = "de".into();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let reply = serde_json::json!({"name":"Bracket","plugin":"Sample","loss_report":{"summary":"done","items":[]}});
         offer(&mut h.app, &reply);
         let slot: crate::picker_test_support::Slot = Default::default();
@@ -615,7 +613,7 @@ mod tests {
     #[test]
     fn german_import_report_save_failure_translates_an_engine_error() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let error = "Stitch result `A` remains open (boundary edges: 2).";
         let translated = crate::i18n::tr_diagnostic(error);
         assert_ne!(translated, error, "the sample is a known engine sentence");

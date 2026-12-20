@@ -5,7 +5,7 @@
 //! continuation when nothing it could help with changed.
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::construct::switch;
 use crate::model::{ConstraintKind, CurveKind, Sketch};

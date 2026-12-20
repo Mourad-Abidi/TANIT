@@ -20,7 +20,7 @@ mod tests {
     #[test]
     fn the_mark_is_saved_only_on_frame_members_that_have_it() {
         let mut d = crate::Document::new("A");
-        let base = crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: solidcraft_sketch::Sketch::new() };
+        let base = crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: tanit_sketch::Sketch::new() };
         d.add_feature(base, Some("Frame")).unwrap();
         let older_id = d.allocate_id().unwrap();
         let newer_id = d.allocate_id().unwrap();

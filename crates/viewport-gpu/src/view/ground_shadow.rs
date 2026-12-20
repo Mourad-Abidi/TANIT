@@ -2,8 +2,8 @@
 //! of the viewing camera; a bounded separable Gaussian is recomputed only when casters change.
 
 use cad_values::Vec3;
-use solidcraft_viewport::vec::Bounds;
-use solidcraft_viewport::{Camera, UpAxis};
+use tanit_viewport::vec::Bounds;
+use tanit_viewport::{Camera, UpAxis};
 use wgpu::util::DeviceExt;
 
 use super::{

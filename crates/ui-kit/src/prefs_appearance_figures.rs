@@ -2,7 +2,7 @@
 //! (a field, OK and a feature row), the status colours and what the colour vision modes recolour,
 //! drawn with the kit's painters. Every colour and metric comes from tokens.
 use egui::{FontId, Rect, Sense, Ui, pos2, vec2};
-use solidcraft_theme::{ColorVision, Tokens};
+use tanit_theme::{ColorVision, Tokens};
 
 /// The interface scale's live preview: a field, OK and a feature row, at `scale`.
 pub fn scale_specimen(ui: &mut Ui, scale: f32) {
@@ -15,13 +15,13 @@ pub fn scale_specimen(ui: &mut Ui, scale: f32) {
     p.text(
         r.right_top() + vec2(-t.space_8, t.space_8),
         egui::Align2::RIGHT_TOP,
-        solidcraft_ui_text::tr_by_id("prefs.live_preview").to_uppercase(),
+        tanit_ui_text::tr_by_id("prefs.live_preview").to_uppercase(),
         FontId::proportional(t.font_micro),
         t.form_dim,
     );
     let origin = r.min + vec2(t.space_10, t.space_24);
     let line_h = t.control_height * scale;
-    let distance = solidcraft_ui_text::tr_label("Distance");
+    let distance = tanit_ui_text::tr_label("Distance");
     let label = p.layout_no_wrap(distance.to_owned(), font.clone(), t.form_dim);
     p.galley(origin + vec2(0.0, (line_h - label.size().y) / 2.0 - egui::galley_cap_ink_rise(&p, &label)), label.clone(), t.form_dim);
     let field = Rect::from_min_size(origin + vec2(label.size().x + t.space_8 * scale, 0.0), vec2((t.form_label_width + t.space_6) * scale, line_h));
@@ -38,7 +38,7 @@ pub fn scale_specimen(ui: &mut Ui, scale: f32) {
     crate::centred_text(
         &p,
         button,
-        solidcraft_ui_text::tr_label("OK"),
+        tanit_ui_text::tr_label("OK"),
         crate::type_face::semibold(t.font_label * scale),
         if t.borders.bevel.is_some() { t.form_ink } else { t.on_accent },
     );
@@ -63,7 +63,7 @@ pub fn status_palette_sample(ui: &mut Ui, mode: ColorVision) {
         return;
     }
     let t = Tokens::get();
-    let colours = Tokens::themed(solidcraft_theme::is_dark(), mode);
+    let colours = Tokens::themed(tanit_theme::is_dark(), mode);
     ui.horizontal_wrapped(|ui| {
         for (label, icon, fill) in [
             ("prefs.status_selected", "finish", colours.form_primary),
@@ -71,11 +71,11 @@ pub fn status_palette_sample(ui: &mut Ui, mode: ColorVision) {
             ("prefs.status_error", "close", colours.error),
             ("prefs.status_done", "finish", colours.form_success),
         ] {
-            let ink = if solidcraft_theme::contrast_ratio(t.on_accent, fill) >= 4.5 { t.on_accent } else { t.tab_on_fill_dark };
-            let label = solidcraft_ui_text::tr_by_id(label);
+            let ink = if tanit_theme::contrast_ratio(t.on_accent, fill) >= 4.5 { t.on_accent } else { t.tab_on_fill_dark };
+            let label = tanit_ui_text::tr_by_id(label);
             let galley = ui.painter().layout_no_wrap(label.to_owned(), crate::type_face::semibold(t.font_small), ink);
             let (r, _) = ui.allocate_exact_size(vec2(galley.size().x + t.space_24 + t.space_16, t.space_24), Sense::hover());
-            solidcraft_ui_registry::publish_rect(&format!("prefs:status_sample:{label}"), r);
+            tanit_ui_registry::publish_rect(&format!("prefs:status_sample:{label}"), r);
             ui.painter().rect_filled(r, t.radius_xl, fill);
             crate::icons::paint_ink(
                 ui.painter(),
@@ -107,16 +107,16 @@ pub fn colour_vision_sample(ui: &mut Ui, t: &Tokens) {
     let width = ((crate::dimension(ui.available_width()) - gap * (count - 1.0)) / count).min(t.space_24 * 3.0 + t.space_12);
     let figure_height = t.space_24 + t.space_16 + t.space_4;
     let (area, _) = ui.allocate_exact_size(vec2(width * count + gap * (count - 1.0), figure_height + t.space_3 + t.space_16), Sense::hover());
-    solidcraft_ui_registry::publish_rect("prefs:colour_vision_samples", area);
+    tanit_ui_registry::publish_rect("prefs:colour_vision_samples", area);
     let p = ui.painter_at(area);
     for (i, name) in COLOUR_VISION_SAMPLE.iter().enumerate() {
         let cell = Rect::from_min_size(area.min + vec2((width + gap) * i as f32, 0.0), vec2(width, figure_height));
-        solidcraft_ui_registry::publish_rect(&format!("prefs:colour_vision_sample:{i}"), cell);
+        tanit_ui_registry::publish_rect(&format!("prefs:colour_vision_sample:{i}"), cell);
         crate::paint_colour_vision(&p, cell, i, t);
         crate::centred_text(
             &p,
             Rect::from_min_size(cell.left_bottom() + vec2(0.0, t.space_3), vec2(cell.width(), t.space_16)),
-            solidcraft_ui_text::tr_by_id(name),
+            tanit_ui_text::tr_by_id(name),
             FontId::proportional(t.font_small),
             t.text_dim,
         );

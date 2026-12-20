@@ -17,7 +17,7 @@ use super::prune;
 use super::{Joint, JointKind, Lap, Sheet, Zone};
 use cad_values::Vec2;
 use cad_values::{Region2, Seg2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// How far (mm) a point may lie off a line and still lie on it, and how long a stretch two
 /// edges share must be to count: the planar booleans' rounding of the edges they cut.
@@ -73,9 +73,9 @@ pub fn overlap_across(a: &Region2, common: &[Region2], zone: &Zone) -> Option<(f
     let side = if (centre - m).dot(e.perp()) < 0.0 { -1.0 } else { 1.0 };
     let n = e.perp() * side;
     // Along `n`: where `a` ends, and where `common` begins and ends (holes lie inside an outline).
-    let (_, far) = solidcraft_kernel::affine::region_extent_along(a, n, REACH)?;
+    let (_, far) = tanit_kernel::affine::region_extent_along(a, n, REACH)?;
     let (lo, hi) = common.iter().try_fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), r| {
-        let (l, h) = solidcraft_kernel::affine::region_extent_along(r, n, REACH)?;
+        let (l, h) = tanit_kernel::affine::region_extent_along(r, n, REACH)?;
         Some((lo.min(l), hi.max(h)))
     })?;
     Some(((far - lo).max(0.0), (hi - lo).max(0.0)))

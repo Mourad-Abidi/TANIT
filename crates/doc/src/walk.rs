@@ -120,15 +120,15 @@ impl Walk for crate::frame::CornerType {}
 impl Walk for crate::frame::Side {}
 impl Walk for crate::frame::TrimEnd {}
 impl Walk for crate::frame_cope::End {}
-impl Walk for solidcraft_sketch::Sketch {}
-impl Walk for solidcraft_sketch::PatternAlignment {}
-impl Walk for solidcraft_kernel::StepNode {}
+impl Walk for tanit_sketch::Sketch {}
+impl Walk for tanit_sketch::PatternAlignment {}
+impl Walk for tanit_kernel::StepNode {}
 // An import kept as records holds no expressions, references or names to walk.
-impl Walk for Option<solidcraft_kernel::SharedRecords> {}
+impl Walk for Option<tanit_kernel::SharedRecords> {}
 impl Walk for crate::document::Operation {}
 impl Walk for crate::hardware_catalog::HardwareKind {}
-impl Walk for solidcraft_kernel::Continuity {}
-impl Walk for solidcraft_kernel::DraftCorner {}
+impl Walk for tanit_kernel::Continuity {}
+impl Walk for tanit_kernel::DraftCorner {}
 impl Walk for crate::MorphMapMode {}
 impl Walk for crate::document::Direction {}
 impl Walk for crate::document::HoleMeasure {}
@@ -136,10 +136,10 @@ impl Walk for crate::document::PatternDistance {}
 // A sheet pick names a sheet metal joint, not a body, sketch or feature, and holds no expression.
 impl Walk for crate::document::SheetPick {}
 impl Walk for crate::document::CellGridMode {}
-impl Walk for solidcraft_feature_cell_grid::data::CellShape {}
-impl Walk for solidcraft_feature_cell_grid::data::DotGrid {}
-impl Walk for solidcraft_feature_cell_grid::data::Clip {}
-impl Walk for solidcraft_feature_cell_grid::living_hinge::data::HingeClip {}
+impl Walk for tanit_feature_cell_grid::data::CellShape {}
+impl Walk for tanit_feature_cell_grid::data::DotGrid {}
+impl Walk for tanit_feature_cell_grid::data::Clip {}
+impl Walk for tanit_feature_cell_grid::living_hinge::data::HingeClip {}
 impl Walk for crate::document::FilletFit {}
 impl Walk for crate::document::FilletCorner {}
 impl Walk for crate::document::FilletTurn {}

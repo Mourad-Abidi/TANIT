@@ -14,7 +14,7 @@ mod member {
 
     use crate::prism_member::{End, Member, Refusal, Side, axis, butt, extent, gap_moves, run_on, to_line, to_plane, to_point};
     use cad_values::{Plane as Frame, Vec2, Vec3};
-    use solidcraft_math::prelude::*;
+    use tanit_math::prelude::*;
 
     type Point3 = Vec3;
 

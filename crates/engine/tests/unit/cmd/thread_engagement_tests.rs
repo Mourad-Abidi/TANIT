@@ -250,7 +250,7 @@ fn linked_tapped_body_and_its_mirror_report_threads_in_inspect_holes() {
 /// the copy's hole; with `retap`, the copy's hole is tapped M6 right-hand (`solid.thread`) before
 /// the screw goes in. Returns the session, the screw's world name and the copy's.
 fn screw_in_a_mirrored_plate(retap: bool) -> (Session, String, String) {
-    use solidcraft_doc::thread_forms::ThreadHand;
+    use tanit_doc::thread_forms::ThreadHand;
     let mut s = crate::session();
     run(&mut s, "solid.box", json!({"length": 40, "width": 30, "height": 10, "corner": [30, -15, -10], "operation": "new", "body_name": "Plate"}));
     run(&mut s, "solid.hole", json!({"position": [50, 0, 0], "direction": [0, 0, -1], "thread": "M6"}));

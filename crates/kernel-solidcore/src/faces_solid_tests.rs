@@ -147,7 +147,7 @@ fn a_closed_solid_that_fails_the_check_is_refused_with_the_standard_method_as_th
     let checked = |text: &str| {
         let body = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
         let failures = text.lines().count();
-        crate::validation::know(&body, |k| k.check = Some(solidcraft_smlib::CheckReport { failures, text: text.into() }));
+        crate::validation::know(&body, |k| k.check = Some(tanit_smlib::CheckReport { failures, text: text.into() }));
         usable(body)
     };
     let coincident = "SmFace::Test #34 Face has partially Coincident Edges: Face has partially Coincident Edges. [owner SmFace]";

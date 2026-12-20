@@ -6,13 +6,13 @@
 //! by an offset on its face (#18047).
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::FeatureKind;
+use tanit_derive::json;
+use tanit_doc::FeatureKind;
 
 use crate::{EngineError, Session};
 
@@ -24,7 +24,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 }
 
 fn solid_at(s: &Session, p: Vec3) -> bool {
-    s.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == solidcraft_kernel::PointClass::Inside)
+    s.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == tanit_kernel::PointClass::Inside)
 }
 
 /// The bore (5 mm across, 4 mm deep, down from the top face at z = `top`) is about (x, y):
@@ -41,7 +41,7 @@ fn bore_at(s: &Session, x: f64, y: f64, top: f64) {
 }
 
 /// The last feature's position and reference edges.
-fn hole(s: &Session) -> (Vec3, Vec<solidcraft_doc::HoleReference>) {
+fn hole(s: &Session) -> (Vec3, Vec<tanit_doc::HoleReference>) {
     match &s.doc.features.last().map(|f| &f.kind) {
         Some(FeatureKind::Hole { position, references, .. }) => (position.0, references.clone()),
         other => panic!("the last feature is not a hole: {other:?}"),
@@ -98,7 +98,7 @@ fn a_larger_hole_goes_on_the_centre_of_a_hole_already_drilled() {
     );
     let (position, _) = hole(&s);
     assert!(position.dist(Vec3::new(25.0, 20.0, 10.0)) < 1e-6, "the hole is placed at (25, 20), not {position:?}");
-    let volume = |s: &Session| solidcraft_kernel::measure(&s.model.state().bodies[0].body).unwrap().volume;
+    let volume = |s: &Session| tanit_kernel::measure(&s.model.state().bodies[0].body).unwrap().volume;
     let expect = 50.0 * 40.0 * 10.0 - PI * 100.0 * 10.0;
     assert!((volume(&s) - expect).abs() < 1e-6 * expect, "{} != {expect}", volume(&s));
     // Rebuilt from the design (the edges found again): still on the face.
@@ -146,7 +146,7 @@ fn a_hole_follows_its_edges_when_the_box_grows() {
     run(&mut s, "parameters.change", json!({"name": "len", "expression": "30 mm"}));
     bore_at(&s, 20.0, 45.0, 10.0);
     // Saved and reopened, the hole keeps its references and its place.
-    let mut t = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut t = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     t.refresh();
     bore_at(&t, 20.0, 45.0, 10.0);
     assert_eq!(hole(&t).1, hole(&s).1);
@@ -289,7 +289,7 @@ fn hostile_references_never_panic() {
 }
 
 /// The last feature's base and reference edges.
-fn cylinder(s: &Session) -> (solidcraft_doc::PointExpr, Vec<solidcraft_doc::HoleReference>) {
+fn cylinder(s: &Session) -> (tanit_doc::PointExpr, Vec<tanit_doc::HoleReference>) {
     match &s.doc.features.last().map(|f| &f.kind) {
         Some(FeatureKind::Cylinder { base, references, .. }) => (base.clone(), references.clone()),
         other => panic!("the last feature is not a cylinder: {other:?}"),
@@ -383,7 +383,7 @@ fn a_cylinder_follows_its_edges_when_the_plate_changes() {
     run(&mut s, "edit.redo", json!({}));
     pin_at(&s, 70.0, 20.0);
     // Saved and reopened, it keeps its references and its place.
-    let mut t = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut t = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     t.refresh();
     pin_at(&t, 70.0, 20.0);
     assert_eq!(cylinder(&t).1, cylinder(&s).1);
@@ -712,7 +712,7 @@ fn a_hole_goes_on_the_centre_of_a_round_edge_and_follows_it() {
     bore_at(&s, 30.0, 22.0, 15.0);
     assert!(solid_at(&s, Vec3::new(20.0, 15.0, 8.0)), "the old spot is solid again");
     // Saved and reopened, it keeps its reference and its place.
-    let mut t = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut t = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     t.refresh();
     bore_at(&t, 30.0, 22.0, 15.0);
     assert_eq!(hole(&t).1, hole(&s).1);
@@ -787,7 +787,7 @@ fn a_cylinder_stands_on_the_centre_of_a_round_edge() {
 }
 
 /// The last feature's base and reference edges, a cone's.
-fn cone(s: &Session) -> (solidcraft_doc::PointExpr, Vec<solidcraft_doc::HoleReference>) {
+fn cone(s: &Session) -> (tanit_doc::PointExpr, Vec<tanit_doc::HoleReference>) {
     match &s.doc.features.last().map(|f| &f.kind) {
         Some(FeatureKind::Cone { base, references, .. }) => (base.clone(), references.clone()),
         other => panic!("the last feature is not a cone: {other:?}"),
@@ -842,7 +842,7 @@ fn a_cone_follows_its_edges_when_the_plate_changes() {
     run(&mut s, "edit.redo", json!({}));
     cone_at(&s, 70.0, 20.0);
     // Saved and reopened, it keeps its references and its place.
-    let mut t = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut t = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     t.refresh();
     cone_at(&t, 70.0, 20.0);
     assert_eq!(cone(&t).1, cone(&s).1);

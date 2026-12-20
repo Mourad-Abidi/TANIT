@@ -2,7 +2,7 @@
 //! before the interface existed, their refusals' words kept whole.
 
 use solidcore_ops::sweep::railed;
-use solidcraft_kernel_api::sections::{BlendFrame, FramesRefused, Sections, TurnRefusal};
+use tanit_kernel_api::sections::{BlendFrame, FramesRefused, Sections, TurnRefusal};
 
 use super::Solidcore;
 

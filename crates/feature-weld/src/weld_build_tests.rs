@@ -6,8 +6,8 @@
 use cad_geom::det::DetMath;
 use std::f64::consts::TAU;
 
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, BoolOp};
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, BoolOp};
 
 use super::{WeldBuildRefusal, WeldNotice, build_weld};
 use crate::weld::{WeldPick, WeldRecord, WeldSettings, WeldSpans};
@@ -62,7 +62,7 @@ fn a_weld_that_runs_closed_round_its_joint_gets_the_all_around_mark() {
         s.face = "flat".into();
         s.size_by_leg = true;
     };
-    let rod = solidcraft_kernel::cylinder([0.0, 0.0, 8.0].into(), UP.into(), 10.0, 30.0).unwrap();
+    let rod = tanit_kernel::cylinder([0.0, 0.0, 8.0].into(), UP.into(), 10.0, 30.0).unwrap();
     let plate = block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]);
     let side = rod.face_hits_by_ray([30.0, 0.0, 20.0], [-1.0, 0.0, 0.0]).unwrap()[0];
     let top = [20.0, 0.0, 8.0];
@@ -72,10 +72,9 @@ fn a_weld_that_runs_closed_round_its_joint_gets_the_all_around_mark() {
     let kept_off = WeldSettings { all_around_kept_off: true, ..round_rod };
     assert!(!marked(kept_off, &[("rod", &rod), ("plate", &plate)]), "round a rod, kept off");
 
-    let pocket =
-        solidcraft_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 20.0]), &block([-15.0, -15.0, 8.0], [15.0, 15.0, 21.0]), BoolOp::Cut)
-            .unwrap()
-            .unwrap();
+    let pocket = tanit_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 20.0]), &block([-15.0, -15.0, 8.0], [15.0, 15.0, 21.0]), BoolOp::Cut)
+        .unwrap()
+        .unwrap();
     let floor = face_at(&pocket, UP, [0.0, 0.0, 8.0]);
     let walls = [
         ([0.0, -15.0, 14.0], [0.0, 1.0, 0.0], [0.0, -10.0, 8.0]),
@@ -101,7 +100,7 @@ fn a_weld_that_runs_closed_round_its_joint_gets_the_all_around_mark() {
 #[test]
 fn a_flare_bevel_groove_weld_builds_from_its_record() {
     let build = |there: bool| {
-        let rod = solidcraft_kernel::cylinder([0.0, -30.0, 13.0].into(), [0.0, 1.0, 0.0].into(), 5.0, 60.0).unwrap();
+        let rod = tanit_kernel::cylinder([0.0, -30.0, 13.0].into(), [0.0, 1.0, 0.0].into(), 5.0, 60.0).unwrap();
         let [rod, plate] = placed([rod, block([-30.0, -40.0, 0.0], [30.0, 40.0, 8.0])], there);
         let side = rod.face_hits_by_ray(at([30.0, 0.0, 13.0], there), dir([-1.0, 0.0, 0.0], there)).unwrap()[0];
         let top = at([20.0, 0.0, 8.0], there);
@@ -126,7 +125,7 @@ fn a_flare_bevel_groove_weld_builds_from_its_record() {
 /// or with a backing strip (its root and its pick), it is refused; without them it builds.
 #[test]
 fn a_flare_groove_weld_with_an_added_fillet_or_a_backing_strip_is_refused() {
-    let rod = solidcraft_kernel::cylinder([0.0, -30.0, 13.0].into(), [0.0, 1.0, 0.0].into(), 5.0, 60.0).unwrap();
+    let rod = tanit_kernel::cylinder([0.0, -30.0, 13.0].into(), [0.0, 1.0, 0.0].into(), 5.0, 60.0).unwrap();
     let plate = block([-30.0, -40.0, 0.0], [30.0, 40.0, 8.0]);
     let side = rod.face_hits_by_ray([30.0, 0.0, 13.0], [-1.0, 0.0, 0.0]).unwrap()[0];
     let top = [20.0, 0.0, 8.0];
@@ -159,7 +158,7 @@ fn a_flare_groove_weld_with_an_added_fillet_or_a_backing_strip_is_refused() {
 #[test]
 fn a_flare_v_groove_weld_builds_from_its_record() {
     let build = |there: bool, band: Option<f64>| {
-        let rod = |x: f64| solidcraft_kernel::cylinder([x, -30.0, 13.0].into(), [0.0, 1.0, 0.0].into(), 5.0, 60.0).unwrap();
+        let rod = |x: f64| tanit_kernel::cylinder([x, -30.0, 13.0].into(), [0.0, 1.0, 0.0].into(), 5.0, 60.0).unwrap();
         let [a, b] = placed([rod(-5.5), rod(5.5)], there);
         let hit = |r: &Body, x: f64| r.face_hits_by_ray(at([x, 0.0, 40.0], there), dir([0.0, 0.0, -1.0], there)).unwrap()[0];
         let (ha, hb) = (hit(&a, -5.5), hit(&b, 5.5));
@@ -194,7 +193,7 @@ fn a_flare_v_groove_weld_builds_from_its_record() {
 fn a_fillet_round_a_stud_away_from_the_origin_builds_from_its_record() {
     let build = |[cx, cy]: [f64; 2], contour: &str| -> f64 {
         let plate = block([cx - 50.0, cy - 50.0, 0.0], [cx + 50.0, cy + 50.0, 10.0]);
-        let stud = solidcraft_kernel::cylinder([cx, cy, 10.0].into(), [0.0, 0.0, 1.0].into(), 5.0, 40.0).unwrap();
+        let stud = tanit_kernel::cylinder([cx, cy, 10.0].into(), [0.0, 0.0, 1.0].into(), 5.0, 40.0).unwrap();
         let (side, top) = ([cx + 5.0, cy, 30.0], [cx - 20.0, cy - 30.0, 10.0]);
         let on_side = stud.face_at_point(side.into()).unwrap().unwrap();
         let line = vec![face("stud", on_side, side), face("plate", face_at(&plate, UP, top), top)];
@@ -222,7 +221,7 @@ fn a_fillet_round_a_stud_away_from_the_origin_builds_from_its_record() {
 #[test]
 fn a_fillet_over_a_hole_under_its_toe_names_the_part() {
     let web = block([-4.0, -20.0, 8.0], [4.0, 20.0, 40.0]);
-    let base = solidcraft_kernel::boolean(&block([-30.0, -20.0, 0.0], [30.0, 20.0, 8.0]), &block([-9.0, -5.0, -1.0], [-5.0, 5.0, 9.0]), BoolOp::Cut)
+    let base = tanit_kernel::boolean(&block([-30.0, -20.0, 0.0], [30.0, 20.0, 8.0]), &block([-9.0, -5.0, -1.0], [-5.0, 5.0, 9.0]), BoolOp::Cut)
         .unwrap()
         .unwrap();
     let (w, b) = ([-4.0, -15.0, 20.0], [-15.0, -15.0, 8.0]);
@@ -289,10 +288,9 @@ fn a_fillet_between_two_parts_builds_from_its_record() {
 /// legs-2.5 triangle along 52 mm and turned a quarter round each corner, 178.862 mm³).
 #[test]
 fn a_fillet_round_a_tab_through_a_slot_builds_one_ring_from_its_record() {
-    let plate =
-        solidcraft_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
-            .unwrap()
-            .unwrap();
+    let plate = tanit_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
+        .unwrap()
+        .unwrap();
     let tab = block([-10.0, -3.0, -40.0], [10.0, 3.0, 3.0]);
     let sides = [
         ([10.0, 0.0, 1.5], [1.0, 0.0, 0.0], [15.0, 0.0, 0.0]),
@@ -318,10 +316,9 @@ fn a_fillet_round_a_tab_through_a_slot_builds_one_ring_from_its_record() {
 /// plate's top is refused rather than taken for whichever corner has that face.
 #[test]
 fn a_fillet_across_a_gap_refuses_a_pair_of_picks_on_one_face() {
-    let plate =
-        solidcraft_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
-            .unwrap()
-            .unwrap();
+    let plate = tanit_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
+        .unwrap()
+        .unwrap();
     let tab = block([-10.0, -3.0, -40.0], [10.0, 3.0, 3.0]);
     let side = [10.0, 0.0, 1.5];
     let (p, q) = ([15.0, 0.0, 0.0], [0.0, 8.0, 0.0]);
@@ -341,10 +338,9 @@ fn a_fillet_across_a_gap_refuses_a_pair_of_picks_on_one_face() {
 #[test]
 fn an_edge_weld_round_a_flush_tab_takes_its_face_from_its_record() {
     // a 20 × 6 tab flush in a slot 0.3 wider all round; its top and the plate's picked
-    let plate =
-        solidcraft_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
-            .unwrap()
-            .unwrap();
+    let plate = tanit_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
+        .unwrap()
+        .unwrap();
     let tab = block([-10.0, -3.0, -40.0], [10.0, 3.0, 0.0]);
     let (t, p) = ([0.0, 0.0, 0.0], [15.0, 0.0, 0.0]);
     let area = vec![face("tab", face_at(&tab, UP, t), t), face("plate", face_at(&plate, UP, p), p)];
@@ -556,7 +552,7 @@ fn a_fillet_s_size_is_taken_up_to_an_edge_a_face_or_a_vertex() {
 
     // a part and an index alone are an edge, in `line` and as the target: on one tee, its right
     // inside edge the joint, the plate's top right edge 8 from the web
-    let tee = solidcraft_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
+    let tee = tanit_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
     let bare = |p: [f64; 3]| WeldPick { edge: None, ..edge("tee", &tee, p, 0) };
     let s = saved("fillet", &[("z", 1.0)], vec![("line", vec![bare([4.0, 0.0, 8.0])])], |s| s.face = "flat".into());
     assert!(near(size_up_to(&s, &[("tee", &tee)], "z", &bare([12.0, 0.0, 8.0])), 8.0));
@@ -658,9 +654,9 @@ fn a_part_found_apart_under_a_one_click_spot_is_not_of_its_stack() {
 #[test]
 fn a_spot_under_a_tilted_sheet_touching_it_is_exact_and_tells_the_tilt() {
     let lower = sheet(0.0, 1.5);
-    let tilted = solidcraft_kernel::transform_matrix(
+    let tilted = tanit_kernel::transform_matrix(
         &sheet(1.5, 1.0),
-        solidcraft_kernel::affine::rotation([0.0, 0.0, 1.5], [0.0, 1.0, 0.0], 5f64.to_radians()).unwrap(),
+        tanit_kernel::affine::rotation([0.0, 0.0, 1.5], [0.0, 1.0, 0.0], 5f64.to_radians()).unwrap(),
     )
     .unwrap();
     let under = face_at(&lower, [0.0, 0.0, -1.0], [0.0; 3]);
@@ -779,7 +775,7 @@ fn a_plug_weld_builds_from_its_record() {
         let l = |a: [f64; 2], b: [f64; 2]| Curve::Line { start: [a[0], 0.0, a[1]], end: [b[0], 0.0, b[1]] };
         let outline = [l([0.0, -1.0], [6.0, -1.0]), l([6.0, -1.0], [6.0, 9.0]), l([6.0, 9.0], [0.0, 9.0]), l([0.0, 9.0], [0.0, -1.0])];
         let hole = profiles::revolve_curves(&outline, [0.0; 3], UP, TAU, true, None).unwrap();
-        let top = solidcraft_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), &hole, BoolOp::Cut).unwrap().unwrap();
+        let top = tanit_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), &hole, BoolOp::Cut).unwrap().unwrap();
         let [top, below] = placed([top, block([-30.0, -30.0, -5.0], [30.0, 30.0, 0.0])], there);
         let wall = top.face_hits_by_ray(at([0.0, 0.0, 4.0], there), dir([1.0, 0.0, 0.0], there)).unwrap()[0];
         let under = at([20.0, 20.0, -5.0], there);
@@ -901,7 +897,7 @@ fn surfacing_builds_from_its_record_beside_another_part() {
 #[test]
 fn a_stud_weld_builds_from_its_record() {
     let build = |there: bool| {
-        let stud = solidcraft_kernel::cylinder([0.0, 0.0, 0.0].into(), [0.0, 0.0, 1.0].into(), 5.0, 14.0).unwrap();
+        let stud = tanit_kernel::cylinder([0.0, 0.0, 0.0].into(), [0.0, 0.0, 1.0].into(), 5.0, 14.0).unwrap();
         let [plate, stud] = placed([block([-15.0, -15.0, -4.0], [15.0, 15.0, 0.0]), stud], there);
         let side = stud.face_hits_by_ray(at([20.0, 0.0, 7.0], there), dir([-1.0, 0.0, 0.0], there)).unwrap()[0];
         let p = at([10.0, 10.0, 0.0], there);
@@ -970,7 +966,7 @@ fn an_intermittent_fillet_between_two_parts_builds_from_its_record() {
 #[test]
 fn an_intermittent_fillet_on_one_part_builds_and_its_lengths_stop_at_the_joint_s_end() {
     let [web, base] = web_on_base(false);
-    let part = solidcraft_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
+    let part = tanit_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
     let s = intermittent(&part, &part, ["part", "part"], WeldSpans { count: 2, length_mm: 10.0, pitch_mm: 25.0 }, false);
     let built = build_weld(&s, &[("part", &part)]).unwrap_or_else(|e| panic!("{e}"));
     let volume: f64 = built.bodies.iter().map(|b| b.volume_at(1e-9).unwrap()).sum();
@@ -1139,7 +1135,7 @@ fn an_intermittent_fillet_on_a_web_longer_than_its_base_lies_along_the_joint() {
 #[test]
 fn an_intermittent_fillet_over_an_opening_in_its_base_is_refused_for_now() {
     let web = block([-4.0, 0.0, 8.0], [4.0, 100.0, 40.0]);
-    let base = solidcraft_kernel::boolean(&block([-30.0, 0.0, 0.0], [30.0, 100.0, 8.0]), &block([-10.0, 65.0, -1.0], [10.0, 85.0, 9.0]), BoolOp::Cut)
+    let base = tanit_kernel::boolean(&block([-30.0, 0.0, 0.0], [30.0, 100.0, 8.0]), &block([-10.0, 65.0, -1.0], [10.0, 85.0, 9.0]), BoolOp::Cut)
         .unwrap()
         .unwrap();
     let s = web_and_base_at(&web, &base, 30.0, WeldSpans { count: 2, length_mm: 10.0, pitch_mm: 25.0 });
@@ -1211,7 +1207,7 @@ fn a_spot_from_one_click_on_the_top_sheet_builds_from_its_record() {
 fn a_plug_weld_from_its_hole_s_wall_alone_builds_from_its_record() {
     let build = |there: bool| {
         let hole = block([-10.0, -3.0, -1.0], [10.0, 3.0, 9.0]);
-        let top = solidcraft_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), &hole, BoolOp::Cut).unwrap().unwrap();
+        let top = tanit_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), &hole, BoolOp::Cut).unwrap().unwrap();
         let [top, below] = placed([top, block([-30.0, -30.0, -5.0], [30.0, 30.0, 0.0])], there);
         let wall = top.face_hits_by_ray(at([0.0, 0.0, 4.0], there), dir([0.0, 1.0, 0.0], there)).unwrap()[0];
         let s = saved("plug", &[("h", 1.0)], vec![("hole", vec![face("top", wall.face, wall.point)])], |s| s.face = "flat".into());
@@ -1223,7 +1219,7 @@ fn a_plug_weld_from_its_hole_s_wall_alone_builds_from_its_record() {
 #[test]
 fn a_plug_weld_from_its_wall_alone_takes_the_part_down_its_hole_not_the_part_nearest_its_rim() {
     let hole = block([-10.0, -3.0, -1.0], [10.0, 3.0, 9.0]);
-    let top = solidcraft_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), &hole, BoolOp::Cut).unwrap().unwrap();
+    let top = tanit_kernel::boolean(&block([-30.0, -30.0, 0.0], [30.0, 30.0, 8.0]), &hole, BoolOp::Cut).unwrap().unwrap();
     // the part below 1.5 mm under the hole; a part on the top face 0.5 mm beside the hole's rim
     let below = block([-30.0, -30.0, -6.5], [30.0, 30.0, -1.5]);
     let beside = block([10.5, -10.0, 8.0], [20.0, 10.0, 12.0]);
@@ -1238,7 +1234,7 @@ fn a_plug_weld_from_its_wall_alone_takes_the_part_down_its_hole_not_the_part_nea
 /// is marked on both outer faces: the upper sheet's top and the lower sheet's underside.
 #[test]
 fn a_resistance_seam_is_marked_on_both_outer_faces() {
-    use solidcraft_kernel::PointClass;
+    use tanit_kernel::PointClass;
     let bodies = on_sheets("seam", None, &[("w", 5.0)], "line", &SEAM, false);
     // the marks are 0.006 w = 0.03 thick; probe half that off each outer face, under the path
     for (p, what) in [([-5.0, 0.0, 2.5 + 0.015], "on the top"), ([-5.0, 0.0, -0.015], "under the lower sheet")] {
@@ -1332,10 +1328,9 @@ fn different_halves_alone_builds_as_one_arc() {
 /// its slot of [`a_fillet_round_a_tab_through_a_slot_builds_one_ring_from_its_record`] says so.
 #[test]
 fn halves_across_a_gap_are_not_built_yet() {
-    let plate =
-        solidcraft_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
-            .unwrap()
-            .unwrap();
+    let plate = tanit_kernel::boolean(&block([-30.0, -30.0, -6.0], [30.0, 30.0, 0.0]), &block([-10.3, -3.3, -7.0], [10.3, 3.3, 1.0]), BoolOp::Cut)
+        .unwrap()
+        .unwrap();
     let tab = block([-10.0, -3.0, -40.0], [10.0, 3.0, 3.0]);
     let (side, p) = ([10.0, 0.0, 1.5], [15.0, 0.0, 0.0]);
     let line = vec![face("tab", face_at(&tab, [1.0, 0.0, 0.0], side), side), face("plate", face_at(&plate, UP, p), p)];

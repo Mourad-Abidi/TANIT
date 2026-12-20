@@ -23,7 +23,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use solidcraft_io::{AirfoilFormat, MAX_AIRFOIL_BYTES, MAX_DRAWING_BYTES};
+use tanit_io::{AirfoilFormat, MAX_AIRFOIL_BYTES, MAX_DRAWING_BYTES};
 
 use super::check::{located, whole};
 use super::sketch_ends::SketchTarget;

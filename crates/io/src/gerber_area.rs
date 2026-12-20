@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use cad_values::Vec2;
 use cavalier_contours::core::math::Vector2;
 use cavalier_contours::polyline::{BooleanOp, BooleanResultInfo, PlineSource, PlineSourceMut, Polyline};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::Geom2;
 

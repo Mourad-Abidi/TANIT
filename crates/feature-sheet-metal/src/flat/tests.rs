@@ -15,8 +15,8 @@ use super::{
 use cad_values::Vec2;
 use cad_values::Vec3;
 use cad_values::{Loop2, Region2, Seg2};
-use solidcraft_math::Box2;
-use solidcraft_math::prelude::*;
+use tanit_math::Box2;
+use tanit_math::prelude::*;
 
 const T: f64 = 2.0;
 const R: f64 = 2.0;
@@ -447,15 +447,14 @@ fn a_hole_in_a_roll_flattens_to_an_exact_ellipse() {
     let (r, c, hole) = (40.0, Vec2::new(50.0, 30.0), 10.0);
     let on_surface = |p: Vec2| Vec2::new(p.x, p.y / r);
     let at = |h: [f64; 3]| on_surface(Vec2::new(h[0] / h[2], h[1] / h[2]));
-    let quarters: Vec<Seg2> =
-        solidcraft_kernel::profiles::seg_spans(&Seg2::Arc { center: c, radius: hole, start: 0.0, sweep: std::f64::consts::TAU })
-            .unwrap_or_default()
-            .into_iter()
-            .map(|s| match s.as_slice() {
-                &[a, apex, b] => Seg2::Conic { a: at(a), apex: at(apex), b: at(b), w: apex[2] },
-                other => panic!("{other:?}"),
-            })
-            .collect();
+    let quarters: Vec<Seg2> = tanit_kernel::profiles::seg_spans(&Seg2::Arc { center: c, radius: hole, start: 0.0, sweep: std::f64::consts::TAU })
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| match s.as_slice() {
+            &[a, apex, b] => Seg2::Conic { a: at(a), apex: at(apex), b: at(b), w: apex[2] },
+            other => panic!("{other:?}"),
+        })
+        .collect();
     let mut panel = roll(r, false, 100.0, 60.0 / r);
     panel.region.holes.push(Loop2 { segs: quarters }.reversed());
     let sheet = Sheet { thickness: T, k_factor: K, panels: vec![panel], joints: Vec::new(), corners: Vec::new(), cuts: Vec::new() };

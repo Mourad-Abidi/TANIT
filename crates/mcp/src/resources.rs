@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use solidcraft_mcp_server::{Contents, Reference};
+use tanit_mcp_server::{Contents, Reference};
 
 use crate::backend::Backend;
 use crate::skill_reference;

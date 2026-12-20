@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
-use solidcraft_doc::ids;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::Vec2;
+use tanit_doc::ids;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::Vec2;
 
 use crate::Session;
 
@@ -73,9 +73,9 @@ fn every_kind_on_a_sheet_moves_by_the_same_way_in_one_undo_step() {
     assert!(close(after.notes.by_id(note).unwrap().at, by(before.notes.by_id(note).unwrap().at)));
     assert!(close(after.datum_feature(datum).unwrap().at, by(before.datum_feature(datum).unwrap().at)));
     assert!(close(after.feature_frame(frame).unwrap().at, by(before.feature_frame(frame).unwrap().at)));
-    let tag_at = |d: &solidcraft_doc::drawing::Drawing| d.revisions.tags().iter().find(|t| t.id == tag).unwrap().at;
+    let tag_at = |d: &tanit_doc::drawing::Drawing| d.revisions.tags().iter().find(|t| t.id == tag).unwrap().at;
     assert!(close(tag_at(&after), by(tag_at(&before))));
-    use solidcraft_doc::drawing::table::Place;
+    use tanit_doc::drawing::table::Place;
     match (table_place, after.tables.by_id(table).unwrap().place) {
         (Place::Anchor { corner: was, offset_mm: from }, Place::Anchor { corner, offset_mm }) => {
             assert_eq!(corner, was, "the table keeps its anchor");

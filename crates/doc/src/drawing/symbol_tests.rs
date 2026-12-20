@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use cad_values::Vec2;
 use serde_json::{Value, json};
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
+use tanit_geom::drawing_sheet::{self, Orientation, PaperSize};
 
 use super::*;
 use crate::format::{DRAWING, MAX_REAL};
@@ -251,7 +251,7 @@ fn placed() -> (Drawing, [u64; 3], u64) {
     use crate::drawing::dimension::ModelEdge;
     use crate::drawing::view::{View, ViewKind, ViewPlace};
     use crate::drawing_view::{ViewDirection, ViewOverrides};
-    use solidcraft_geom::drawing_view::NamedView;
+    use tanit_geom::drawing_view::NamedView;
     let (mut d, [mark, _]) = with_symbols();
     let mut id_source = IdSource::seeded(SEED + 1);
     let source = d.allocate_id(&mut id_source).unwrap();

@@ -5,7 +5,7 @@ pub use super::preferences_figure_ops::paint_colour_vision;
 use super::{metrics::dimension, text::paint_text};
 use crate::BackingTooltipExt as _;
 use egui::{Color32, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub(super) const PAGE_SCROLL_GUTTER: &str = "sc_page_scroll_gutter";
 
@@ -33,7 +33,7 @@ pub fn blur_cost_meter(ui: &mut Ui, radius: f32, tip: &str) {
             ui.painter().rect_filled(bar, t.radius_sm, if i < filled { t.form_primary } else { t.dialog_rule });
         }
     }
-    solidcraft_ui_registry::publish_rect("prefs:blur_cost", rect);
+    tanit_ui_registry::publish_rect("prefs:blur_cost", rect);
     response.backing_on_hover_text(tip);
 }
 
@@ -46,15 +46,15 @@ pub fn theme_option_notice(ui: &mut Ui, id: &str, text: &str, dismiss_label: &st
         let t = Tokens::get();
         let actions = super::ContentWidth::button(ui, dismiss_label)
             + t.space_8
-            + if can_undo { super::ContentWidth::button(ui, solidcraft_ui_text::tr_by_id("ui.undo")) + t.space_8 } else { 0.0 };
+            + if can_undo { super::ContentWidth::button(ui, tanit_ui_text::tr_by_id("ui.undo")) + t.space_8 } else { 0.0 };
         let mut draw_actions = |ui: &mut Ui| {
             if can_undo {
-                let response = super::text_button(ui, solidcraft_ui_text::tr_by_id("ui.undo"), true);
-                solidcraft_ui_registry::publish_target("prefs:theme_notice_undo:guard", response.rect);
+                let response = super::text_button(ui, tanit_ui_text::tr_by_id("ui.undo"), true);
+                tanit_ui_registry::publish_target("prefs:theme_notice_undo:guard", response.rect);
                 undo = response.clicked();
             }
             let response = super::text_button(ui, dismiss_label, true);
-            solidcraft_ui_registry::publish_target(&format!("prefs:theme_notice_dismiss:{id}"), response.rect);
+            tanit_ui_registry::publish_target(&format!("prefs:theme_notice_dismiss:{id}"), response.rect);
             dismiss = response.clicked();
         };
         let width = dimension(ui.available_width());
@@ -78,7 +78,7 @@ pub fn theme_option_notice(ui: &mut Ui, id: &str, text: &str, dismiss_label: &st
             });
         }
     });
-    solidcraft_ui_registry::publish_rect(&format!("prefs:theme_notice:{id}"), response.response.rect);
+    tanit_ui_registry::publish_rect(&format!("prefs:theme_notice:{id}"), response.response.rect);
     (undo, dismiss)
 }
 
@@ -201,7 +201,7 @@ pub fn theme_options_list(
     use super::preferences_layout::{Entry, Width, choice_width, layout};
     use crate::theme_files::OptionKind;
     // Label/help/choice text is already resolved, including the theme's English fallback.
-    let _labels = solidcraft_ui_text::resolved_labels();
+    let _labels = tanit_ui_text::resolved_labels();
     if options.is_empty() {
         return false;
     }
@@ -253,11 +253,11 @@ pub fn theme_options_list(
         super::settings_inline_note(ui, &(text.count)(options.len()));
         if options.iter().any(|option| values.get(&option.definition.id).is_some_and(|v| *v != option.definition.default_value())) {
             let response = super::text_button(ui, text.reset, true);
-            solidcraft_ui_registry::publish_target("prefs:theme_options_reset", response.rect);
+            tanit_ui_registry::publish_target("prefs:theme_options_reset", response.rect);
             reset = response.clicked();
         }
     });
-    solidcraft_ui_registry::publish_rect("prefs:theme_options_header", header.response.rect);
+    tanit_ui_registry::publish_rect("prefs:theme_options_header", header.response.rect);
     let mut draw_rows = |ui: &mut Ui, rows: &[Vec<usize>]| {
         let mut section = None;
         for row in rows {
@@ -301,10 +301,7 @@ pub fn theme_options_list(
                             }
                         });
                         if let Some(option) = cell.first().and_then(|i| options.get(*i)) {
-                            solidcraft_ui_registry::publish_rect(
-                                &format!("prefs:theme_option_cell:{}", option.definition.id),
-                                response.response.rect,
-                            );
+                            tanit_ui_registry::publish_rect(&format!("prefs:theme_option_cell:{}", option.definition.id), response.response.rect);
                         }
                     });
                 }
@@ -316,8 +313,8 @@ pub fn theme_options_list(
         if plan.more_count > 0 {
             let title = (text.more)(plan.more_count);
             super::section(ui, "more", &title, false, |ui| draw_rows(ui, &plan.more));
-            if let Some(rect) = solidcraft_ui_registry::rect_of(&format!("dialog:section:{title}")) {
-                solidcraft_ui_registry::publish_target("prefs:theme_options_more", rect);
+            if let Some(rect) = tanit_ui_registry::rect_of(&format!("dialog:section:{title}")) {
+                tanit_ui_registry::publish_target("prefs:theme_options_more", rect);
             }
         }
     });
@@ -390,7 +387,7 @@ pub fn theme_option_control(
                                         super::text(ui, &label, super::Text::Inline);
                                     },
                                 );
-                                solidcraft_ui_registry::publish_rect(&format!("prefs:theme_option_readout:{}", def.id), readout.response.rect);
+                                tanit_ui_registry::publish_rect(&format!("prefs:theme_option_readout:{}", def.id), readout.response.rect);
                                 if option.blur {
                                     blur_cost_meter(ui, *n, text.blur_cost);
                                 }
@@ -422,10 +419,10 @@ pub fn theme_option_control(
         .response
     });
     let response = response.inner.backing_on_hover_text(&option.help);
-    solidcraft_ui_registry::publish_target(&format!("prefs:theme_option:{}", def.id), response.rect);
+    tanit_ui_registry::publish_target(&format!("prefs:theme_option:{}", def.id), response.rect);
     if let Some(reason) = &option.reason {
         let note = ui.horizontal(|ui| super::settings_inline_note(ui, reason));
-        solidcraft_ui_registry::publish_rect(&format!("prefs:theme_option_reason:{}", def.id), note.response.rect);
+        tanit_ui_registry::publish_rect(&format!("prefs:theme_option_reason:{}", def.id), note.response.rect);
     }
     if active && value != before {
         values.insert(def.id.clone(), value);
@@ -452,17 +449,17 @@ fn accent_control(ui: &mut Ui, view: &AccentView, value: &mut crate::theme_files
     for (i, color) in view.swatches.iter().enumerate() {
         let (_, response) = button(ui, *color, chosen == Some(i));
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), chosen == Some(i), label));
-        solidcraft_ui_registry::publish_target(&format!("prefs:accent:{i}"), response.rect);
+        tanit_ui_registry::publish_target(&format!("prefs:accent:{i}"), response.rect);
         if response.clicked() {
             *value = OptionValue::Num(i as f32);
         }
     }
     let Some(custom) = &view.custom else { return };
     let (hue, vividness) = if let OptionValue::Accent { hue, vividness } = value { (*hue, *vividness) } else { custom.default };
-    let solve = |h: f32, v: f32| solidcraft_theme::solve_accent(h, v, custom.band, custom.surface, custom.floor);
+    let solve = |h: f32, v: f32| tanit_theme::solve_accent(h, v, custom.band, custom.surface, custom.floor);
     let color = solve(hue, vividness);
     let (inner, response) = button(ui, color, chosen.is_none());
-    let ink = if solidcraft_theme::contrast_ratio(t.on_accent, color) >= solidcraft_theme::contrast_ratio(t.tab_on_fill_dark, color) {
+    let ink = if tanit_theme::contrast_ratio(t.on_accent, color) >= tanit_theme::contrast_ratio(t.tab_on_fill_dark, color) {
         t.on_accent
     } else {
         t.tab_on_fill_dark
@@ -474,7 +471,7 @@ fn accent_control(ui: &mut Ui, view: &AccentView, value: &mut crate::theme_files
         ink.gamma_multiply(0.6),
     );
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &custom.tip));
-    solidcraft_ui_registry::publish_target("prefs:accent:custom", response.rect);
+    tanit_ui_registry::publish_target("prefs:accent:custom", response.rect);
     let mut edited = (hue, vividness);
     let span_start = custom.hue.0;
     let width = (custom.hue.1 - custom.hue.0).rem_euclid(360.0);
@@ -495,7 +492,7 @@ fn accent_control(ui: &mut Ui, view: &AccentView, value: &mut crate::theme_files
         .show(|ui| {
             super::scope(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = t.space_10;
-                let names = [solidcraft_ui_text::tr_by_id("color.hue"), custom.vibrancy.as_str()];
+                let names = [tanit_ui_text::tr_by_id("color.hue"), custom.vibrancy.as_str()];
                 let label_width = names.iter().map(|n| super::ContentWidth::label(ui, n)).fold(0.0, f32::max) + t.space_4;
                 let mut hue_at = along / width.max(1.0);
                 let mut vivid_at = (edited.1 - low) / (high - low);
@@ -553,7 +550,7 @@ pub(crate) fn theme_option_switch_with_focus_ring(ui: &mut Ui, label: &str, on: 
         ui.painter().rect_stroke(rect, t.control_radius, Stroke::new(t.space_2, t.form_primary), egui::StrokeKind::Inside);
     }
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), *on, label));
-    solidcraft_ui_registry::publish_target(&format!("prefs:theme_option_switch:{label}"), response.rect);
+    tanit_ui_registry::publish_target(&format!("prefs:theme_option_switch:{label}"), response.rect);
     response
 }
 
@@ -630,7 +627,7 @@ pub fn settings_heading_with_tag(ui: &mut Ui, title: &str, description: &str, ta
         super::text(ui, description, super::Text::Hint("settings_heading"));
     });
     if page {
-        solidcraft_ui_registry::publish_rect("prefs:page_heading", heading.response.rect);
+        tanit_ui_registry::publish_rect("prefs:page_heading", heading.response.rect);
     }
 }
 
@@ -699,14 +696,14 @@ fn settings_section_count_spaced<R>(
         ui.spacing_mut().item_spacing.y = t.space_10;
     }
     let result = super::section_count(ui, key, title, true, count, |ui| {
-        if let Some(rect) = solidcraft_ui_registry::rect_of(&format!("dialog:section:{title}")) {
-            solidcraft_ui_registry::publish_rect(&format!("prefs:section:{key}"), rect);
+        if let Some(rect) = tanit_ui_registry::rect_of(&format!("dialog:section:{title}")) {
+            tanit_ui_registry::publish_rect(&format!("prefs:section:{key}"), rect);
         }
         ui.spacing_mut().item_spacing.y = if page { t.space_14 } else { t.space_8 };
         let start = ui.next_widget_position();
         let result = add(ui);
         if page {
-            solidcraft_ui_registry::publish_rect(&format!("prefs:section:{key}:body"), Rect::from_min_max(start, ui.min_rect().max));
+            tanit_ui_registry::publish_rect(&format!("prefs:section:{key}:body"), Rect::from_min_max(start, ui.min_rect().max));
         }
         result
     });
@@ -768,7 +765,7 @@ pub fn settings_badge(ui: &mut Ui, text: &str, warning: bool) {
         return;
     }
     let ink =
-        if warning { if solidcraft_theme::contrast_ratio(t.warning, t.dialog_body) >= 4.5 { t.warning } else { t.form_ink } } else { t.form_success };
+        if warning { if tanit_theme::contrast_ratio(t.warning, t.dialog_body) >= 4.5 { t.warning } else { t.form_ink } } else { t.form_success };
     let fill = if warning { t.warning.gamma_multiply(0.1) } else { t.form_success_fill };
     let galley = ui.painter().layout_no_wrap(text.to_owned(), crate::type_face::semibold(t.font_small), ink);
     let (r, _) = ui.allocate_exact_size(vec2(galley.size().x + t.space_16, t.space_24), Sense::hover());
@@ -877,7 +874,7 @@ pub fn option_card(ui: &mut Ui, label: &str, note: Option<&str>, selected: bool,
         ui.painter().line_segment([centre + vec2(-t.space_2, t.space_2), centre + vec2(t.space_4, -t.space_3)], Stroke::new(2.0, ink));
     }
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, selected, label));
-    solidcraft_ui_registry::publish_target(&format!("prefs:option:{label}"), rect);
+    tanit_ui_registry::publish_target(&format!("prefs:option:{label}"), rect);
     let response = response.backing_on_hover_text(label);
     if enabled { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response }
 }

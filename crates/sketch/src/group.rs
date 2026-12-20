@@ -14,8 +14,8 @@
 
 use cad_geom::det::DetMath;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
 use std::collections::{HashMap, HashSet};
+use tanit_geom::prelude::*;
 
 use crate::model::{Constraint, ConstraintKind, CurveKind, Result, Sketch, SketchError, Vec2, in_range};
 

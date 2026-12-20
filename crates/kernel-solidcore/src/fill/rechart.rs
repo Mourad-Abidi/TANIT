@@ -2,9 +2,9 @@
 //! reported distance is sampled in both directions, independently of the guide
 //! points, just as subdivision-to-NURBS fitting reports a sampled distance.
 use solidcore_ops::form_fill::rechart as geometry;
-use solidcraft_geom::bspline::{HPoint, NurbsSurface};
-use solidcraft_geom::fill_general::{Across, MAX_FILL_POINTS};
-use solidcraft_geom::fill_iso::{IsoEdge, IsoFill, IsoSpec, iso_fill};
+use tanit_geom::bspline::{HPoint, NurbsSurface};
+use tanit_geom::fill_general::{Across, MAX_FILL_POINTS};
+use tanit_geom::fill_iso::{IsoEdge, IsoFill, IsoSpec, iso_fill};
 
 use crate::{KernelError, Result};
 

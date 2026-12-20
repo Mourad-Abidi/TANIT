@@ -50,7 +50,7 @@ impl Prompt {
             return Ok(false);
         }
         let chosen = loop {
-            if solidcraft_doc::progress::cancelled() {
+            if tanit_doc::progress::cancelled() {
                 return Err(HostError::Cancelled);
             }
             match rx.recv_timeout(std::time::Duration::from_millis(50)) {

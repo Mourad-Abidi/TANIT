@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::run;
 use crate::Session;

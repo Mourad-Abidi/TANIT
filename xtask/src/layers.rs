@@ -104,7 +104,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("cadmpeg", Class::Layer(3)),
     ("engine", Class::Layer(4)),
     // command families in crates of their own, each built on the engine, and the crate that hands
-    // every family to the engine for each program (solidcraft_engine_app::install)
+    // every family to the engine for each program (tanit_engine_app::install)
     ("engine-cam", Class::Layer(4)),
     ("engine-app", Class::Layer(4)),
     ("ui-egui", Class::Layer(5)),
@@ -385,7 +385,7 @@ impl std::fmt::Display for Violation {
             Violation::AdapterOutsideRouter { krate, dep } => {
                 write!(
                     f,
-                    "{krate} depends on kernel adapter `{dep}`; only the router ({ROUTER_CRATE}, crates/kernel) names an adapter: call the kernel through solidcraft_kernel (docs/design/kernel-layer.md §1)"
+                    "{krate} depends on kernel adapter `{dep}`; only the router ({ROUTER_CRATE}, crates/kernel) names an adapter: call the kernel through tanit_kernel (docs/design/kernel-layer.md §1)"
                 )
             }
         }
@@ -790,7 +790,7 @@ pub fn is_cadir_boundary(crate_path: &str, dep: &str) -> bool {
 const RECORD: &str = "solidcore-record";
 
 /// The adapter rule: a SolidCraft crate reaches solidcore through the kernel adapter
-/// ([`ADAPTER_CRATES`]), taking solidcore's services from `solidcraft_kernel::services`. Any other
+/// ([`ADAPTER_CRATES`]), taking solidcore's services from `tanit_kernel::services`. Any other
 /// crate's dependency, of any kind, on a solidcore crate other than [`RECORD`] must be named in
 /// `allow` (lines `crate-path -> solidcore-crate  reason`; `#` comments). The list only shrinks: a
 /// listed use that is gone is an error too. Returns the messages, sorted.
@@ -826,7 +826,7 @@ pub fn adapter_check(crates: &[Crate], allow: &str) -> Vec<String> {
                 continue;
             }
             if d.name == "solidcraft-kernel-services" && c.path != "crates/geom" {
-                errors.push(format!("{} must use solidcraft_kernel::services", c.path));
+                errors.push(format!("{} must use tanit_kernel::services", c.path));
             }
             if !(is_solidcore_name(&d.name) || d.from_solidcore) || d.name == RECORD || is_cadir_boundary(&c.path, &d.name) {
                 continue;
@@ -838,7 +838,7 @@ pub fn adapter_check(crates: &[Crate], allow: &str) -> Vec<String> {
             used.push(key.clone());
             if !listed.contains(&key) {
                 errors.push(format!(
-                    "{} ({}) uses solidcore crate `{}` [{:?}]: only the kernel adapter (crates/kernel-solidcore) may; take it from solidcraft_kernel::services, or the operation from solidcraft_kernel (docs/design/kernel-layer.md)",
+                    "{} ({}) uses solidcore crate `{}` [{:?}]: only the kernel adapter (crates/kernel-solidcore) may; take it from tanit_kernel::services, or the operation from tanit_kernel (docs/design/kernel-layer.md)",
                     c.path, c.name, d.name, d.kind
                 ));
             }
@@ -1271,7 +1271,7 @@ mod tests {
     }
 
     #[test]
-    fn plugin_crates_must_not_use_any_solidcraft_crate() {
+    fn plugin_crates_must_not_use_any_tanit_crate() {
         for plugin in ["craft-plugin", "craft-plugin-wasm"] {
             for kind in [Normal, Dev, Build] {
                 // Even shared SolidCraft crates and dependencies outside the workspace are forbidden.
@@ -1337,7 +1337,7 @@ mod tests {
     }
 
     #[test]
-    fn plugin_crates_must_not_reach_solidcraft_indirectly() {
+    fn plugin_crates_must_not_reach_tanit_indirectly() {
         let classes = |pkg: &str| if pkg == "generic-helper" { Some(Class::Shared) } else { classify(pkg) };
         let g = [
             c("craft-plugin-wasm", &[("craft-plugin", Normal, true)]),
@@ -1389,11 +1389,7 @@ mod tests {
             for dep in ["solidcore-ops", "solidcore-tess", "solidcore-step", "solidcore-cadir", "solidcore"] {
                 let e = adapter_check(&[app_crate("crates/doc", dep, kind)], "");
                 assert_eq!(e.len(), 1, "{dep} {kind:?}");
-                assert!(
-                    e[0].contains("crates/doc") && e[0].contains(&format!("`{dep}`")) && e[0].contains("solidcraft_kernel::services"),
-                    "{}",
-                    e[0]
-                );
+                assert!(e[0].contains("crates/doc") && e[0].contains(&format!("`{dep}`")) && e[0].contains("tanit_kernel::services"), "{}", e[0]);
             }
         }
     }
@@ -1596,7 +1592,7 @@ mod tests {
     }
 
     #[test]
-    fn standalone_solidcraft_crate_fails() {
+    fn standalone_tanit_crate_fails() {
         let e = sc("solidcore/crates/ops/Cargo.toml", "[dependencies]\nsolidcraft-geom = \"0.1\"\n");
         assert_eq!(e.len(), 1, "{e:?}");
         assert!(e[0].contains("solidcraft-geom"));

@@ -1,21 +1,21 @@
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
-use solidcraft_kernel::api::record::brep::{Brep, Curve, Loop, Surface};
+use tanit_kernel::api::record::brep::{Brep, Curve, Loop, Surface};
 
 use super::*;
 use crate::RefusedKind;
-use solidcraft_kernel::ops::BoolOp;
-use solidcraft_kernel::{KernelError, SplitTool, boolean, split_faces};
-use solidcraft_math::prelude::*;
+use tanit_kernel::ops::BoolOp;
+use tanit_kernel::{KernelError, SplitTool, boolean, split_faces};
+use tanit_math::prelude::*;
 
 /// The box of side lengths `size` from `origin`.
 fn make_box(origin: [f64; 3], size: [f64; 3]) -> std::result::Result<Body, KernelError> {
-    solidcraft_kernel::box_solid(Vec3::from(origin), Vec3::new(origin[0] + size[0], origin[1] + size[1], origin[2] + size[2]))
+    tanit_kernel::box_solid(Vec3::from(origin), Vec3::new(origin[0] + size[0], origin[1] + size[1], origin[2] + size[2]))
 }
 
 /// The cylinder along +z from `base`.
 fn make_cylinder(base: [f64; 3], radius: f64, height: f64) -> std::result::Result<Body, KernelError> {
-    solidcraft_kernel::cylinder(Vec3::from(base), Vec3::Z, radius, height)
+    tanit_kernel::cylinder(Vec3::from(base), Vec3::Z, radius, height)
 }
 
 const R: f64 = 1.5;
@@ -40,7 +40,7 @@ fn slotted() -> Body {
 }
 
 fn volume(b: &Body) -> f64 {
-    solidcraft_kernel::measure_mass(b).unwrap().volume
+    tanit_kernel::measure_mass(b).unwrap().volume
 }
 
 fn record(b: &Body) -> Brep {
@@ -310,7 +310,7 @@ fn sloped() -> Body {
     let slope = make_box([-10.0, -30.0, 0.0], [60.0, 90.0, 60.0]).unwrap();
     // A turn about x taking z to (0, -0.6, 0.8), then up 2.
     let slope =
-        solidcraft_kernel::ops::transform_matrix(&slope, [[1.0, 0.0, 0.0, 0.0], [0.0, 0.8, 0.6, 0.0], [0.0, -0.6, 0.8, 0.0], [0.0, 0.0, 2.0, 1.0]])
+        tanit_kernel::ops::transform_matrix(&slope, [[1.0, 0.0, 0.0, 0.0], [0.0, 0.8, 0.6, 0.0], [0.0, -0.6, 0.8, 0.0], [0.0, 0.0, 2.0, 1.0]])
             .unwrap();
     cut(make_box([0.0; 3], [40.0, 30.0, 30.0]).unwrap(), vec![slope])
 }

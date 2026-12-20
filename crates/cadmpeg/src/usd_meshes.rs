@@ -12,8 +12,8 @@ use cadmpeg_ir::document::CadIr;
 use cadmpeg_ir::products::{Occurrence, ProductDefinition, Storage};
 use cadmpeg_ir::tessellation::{Meshed, Tessellation};
 use cadmpeg_ir::topology::Color;
-use solidcraft_doc::MeshData;
-use solidcraft_doc::appearance::Look;
+use tanit_doc::MeshData;
+use tanit_doc::appearance::Look;
 
 use crate::{MeshPlace, MeshScene};
 
@@ -71,7 +71,7 @@ pub(crate) fn read_usd_meshes(bytes: &[u8], file: &str, max_bytes: u64) -> Resul
 
 type M4 = [[f64; 4]; 4];
 
-const IDENTITY: M4 = solidcraft_doc::IDENTITY;
+const IDENTITY: M4 = tanit_doc::IDENTITY;
 
 /// Occurrence `o`'s whole placement in its parent (none stated is none), column-major, when
 /// finite.
@@ -278,7 +278,7 @@ impl<'a> Reader<'a> {
                 && let (Some(metallic), Some(roughness)) = (scalar("metallic").or(Some(0.0)), scalar("roughness").or(Some(0.5)))
                 && (scalar("metallic").is_some() || scalar("roughness").is_some())
             {
-                look.pbr = solidcraft_doc::pbr_appearance::PbrParameters::new(metallic, roughness, 1.5).ok();
+                look.pbr = tanit_doc::pbr_appearance::PbrParameters::new(metallic, roughness, 1.5).ok();
             }
             for target in targets {
                 self.looks.insert(target, look.clone());
@@ -371,7 +371,7 @@ impl<'a> Reader<'a> {
         let kids = self.children.get(o.prototype.as_str()).cloned().unwrap_or_default();
         let component = bake.is_none() && is_rigid(&local) && depth < MAX_COMPONENT_DEPTH && self.slots.len() < MAX_COMPONENTS;
         if !component {
-            let frame = solidcraft_doc::mat_mul(bake.unwrap_or(&IDENTITY), &local);
+            let frame = tanit_doc::mat_mul(bake.unwrap_or(&IDENTITY), &local);
             if let Some(d) = definition {
                 for b in &d.bodies {
                     self.body_meshes(b.as_str(), &label, parent, &frame);
@@ -510,11 +510,11 @@ impl<'a> Reader<'a> {
                 .iter()
                 .map(|p| {
                     let p = p.get();
-                    solidcraft_doc::apply_point(bake, Vec3::new(p.x, p.y, p.z))
+                    tanit_doc::apply_point(bake, Vec3::new(p.x, p.y, p.z))
                 })
                 .collect();
             let triangles: Vec<[u32; 3]> = triangles.into_iter().map(|t| if flip { [t[0], t[2], t[1]] } else { t }).collect();
-            if let Err(e) = solidcraft_kernel::mesh_body(&positions, &triangles) {
+            if let Err(e) = tanit_kernel::mesh_body(&positions, &triangles) {
                 self.warnings.push(format!("mesh `{name}`: not imported: {e}"));
                 return true;
             }
@@ -531,7 +531,7 @@ impl<'a> Reader<'a> {
                     .iter()
                     .flat_map(|n| {
                         let n = n.get();
-                        let v = solidcraft_doc::apply_vector(bake, Vec3::new(n.x, n.y, n.z));
+                        let v = tanit_doc::apply_vector(bake, Vec3::new(n.x, n.y, n.z));
                         [v.x, v.y, v.z]
                     })
                     .collect()

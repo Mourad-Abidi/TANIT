@@ -9,9 +9,9 @@
 use crate::dialogs::tool_body::ToolBody;
 use crate::tool_form::{Control, Field};
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::doc::joints::{self, Constraint, RefShape};
+use tanit_engine::Sel;
+use tanit_engine::doc::Document;
+use tanit_engine::doc::joints::{self, Constraint, RefShape};
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
@@ -127,7 +127,7 @@ pub(crate) fn shape(s: &SnapPt) -> RefShape {
 
 /// A rule's name in the user's language.
 pub(crate) fn label(c: Constraint) -> &'static str {
-    solidcraft_ui_text::tr(match c {
+    tanit_ui_text::tr(match c {
         Constraint::Mate => msg!("constrain.rule_mate"),
         Constraint::Flush => msg!("constrain.rule_flush"),
         Constraint::Distance => msg!("constrain.rule_distance"),
@@ -425,7 +425,7 @@ pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, f: &mut ConstrainForm,
         Err(message) => {
             let waiting = ["constrain.pick_hint", "constrain.center_hint", "constrain.center_part_hint"]
                 .into_iter()
-                .any(|id| message == solidcraft_ui_text::tr_by_id(id));
+                .any(|id| message == tanit_ui_text::tr_by_id(id));
             host.show([if waiting { Field::hint("waiting", &message) } else { Field::error_status("problem", &message) }]);
         }
     }
@@ -447,9 +447,9 @@ pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, f: &mut ConstrainForm,
                     &format!("constraint_{id}_actions"),
                     Control::Actions {
                         buttons: vec![
-                            (&targets[0], solidcraft_ui_text::tr_label("Edit"), true, &mut edit),
-                            (&targets[1], solidcraft_ui_text::tr_label(if suppressed { "Unsuppress" } else { "Suppress" }), true, &mut toggle),
-                            (&targets[2], solidcraft_ui_text::tr_label("Delete"), true, &mut delete),
+                            (&targets[0], tanit_ui_text::tr_label("Edit"), true, &mut edit),
+                            (&targets[1], tanit_ui_text::tr_label(if suppressed { "Unsuppress" } else { "Suppress" }), true, &mut toggle),
+                            (&targets[2], tanit_ui_text::tr_label("Delete"), true, &mut delete),
                         ],
                     },
                 ),
@@ -531,7 +531,7 @@ fn ordinary_command(app: &SolveApp, f: &ConstrainForm, inputs: &[SelInput], refs
 /// The Center mode builds two joint origins. The wall pair and optional part pair share
 /// the same format and validation; a plane or axis on its own uses the ordinary snap.
 fn center_command(app: &SolveApp, f: &ConstrainForm, inputs: &[SelInput]) -> Result<(RuleCommand, (u64, u64)), String> {
-    let text = |id: &str| solidcraft_ui_text::tr_by_id(id).to_string();
+    let text = |id: &str| tanit_ui_text::tr_by_id(id).to_string();
     if let Some(id) = editing(f, inputs)
         && let Some(j) = app.session.doc.assembly.joints.iter().find(|j| j.id == id)
     {

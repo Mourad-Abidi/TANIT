@@ -1,23 +1,23 @@
-//! The router's planar projection ([`solidcraft_kernel_api::Projections`]), as
-//! `solidcraft_kernel::projection`: sketch curves carried between planes, body edges read in a
+//! The router's planar projection ([`tanit_kernel_api::Projections`]), as
+//! `tanit_kernel::projection`: sketch curves carried between planes, body edges read in a
 //! plane as sketch geometry, and projected outlines tidied.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::Projections;
-use solidcraft_kernel_api::record::brep::{Brep, Curve};
-use solidcraft_kernel_api::record::{Plane, Seg2, Vec2, Vec3};
+use tanit_kernel_api::Projections;
+use tanit_kernel_api::record::brep::{Brep, Curve};
+use tanit_kernel_api::record::{Plane, Seg2, Vec2, Vec3};
 
-pub use solidcraft_kernel_api::projection::ProjectionRefused;
-pub use solidcraft_kernel_api::record::projection::{OutlinePiece, PlanarPiece, PlanarSpline, PlaneRelation, Projection};
+pub use tanit_kernel_api::projection::ProjectionRefused;
+pub use tanit_kernel_api::record::projection::{OutlinePiece, PlanarPiece, PlanarSpline, PlaneRelation, Projection};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The budget of one body's big nets ([`is_big_net`]): a caller that reads many edges of one body
 /// starts at this and passes it to each read ([`project_curve_within`]).

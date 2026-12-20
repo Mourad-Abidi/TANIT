@@ -9,8 +9,8 @@ use crate::body::Body;
 
 /// The analytic surface a face lies on, with its outward side: kernel-api's, under the path its
 /// callers always used.
-pub use solidcraft_kernel_api::brep_values::Surf;
-pub(crate) use solidcraft_kernel_api::brep_values::surf_from;
+pub use tanit_kernel_api::brep_values::Surf;
+pub(crate) use tanit_kernel_api::brep_values::surf_from;
 
 /// What surface face `face` of the record `b` lies on, as its record says (planes, cylinders,
 /// cones, spheres and tori; `None` for a free-form face). The record's analytic surfaces have
@@ -26,11 +26,11 @@ pub fn surf_of(b: &Brep, face: usize) -> Option<Surf> {
 /// which may run against its surface.
 pub(crate) fn record_face_sense(b: &Brep, face: usize) -> Option<bool> {
     let f = b.faces.get(face)?;
-    Some(solidcraft_kernel_api::brep_values::natural_out(b, face)? != solidcore_ops::label::form_turns(f)?)
+    Some(tanit_kernel_api::brep_values::natural_out(b, face)? != solidcore_ops::label::form_turns(f)?)
 }
 
 /// The record edges each face of `b` uses: kernel-api's, under the path its callers always used.
-pub use solidcraft_kernel_api::brep_values::face_edges;
+pub use tanit_kernel_api::brep_values::face_edges;
 
 /// The chosen faces and every face on the same surface joined to them (the halves of a hole's
 /// wall), as face indices. Pieces of a face split on purpose (Split Face) stay apart.

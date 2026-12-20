@@ -39,8 +39,8 @@ pub struct SavedBreaks {
     pub breaks: Vec<BreakBand>,
 }
 
-impl From<&solidcraft_doc::drawing::view::ViewBreaks> for SavedBreaks {
-    fn from(value: &solidcraft_doc::drawing::view::ViewBreaks) -> Self {
+impl From<&tanit_doc::drawing::view::ViewBreaks> for SavedBreaks {
+    fn from(value: &tanit_doc::drawing::view::ViewBreaks) -> Self {
         Self {
             angle_rad: value.line_angle,
             shortening_axis: value.shortening_axis,

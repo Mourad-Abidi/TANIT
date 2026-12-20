@@ -8,12 +8,12 @@ use crate::{
     texture_sampling::{TextureView, mips},
 };
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
-use solidcraft_viewport::surface::{MIN_ROUGHNESS, srgb8_to_linear};
 use std::{
     io::{self, BufRead, Read, Seek, SeekFrom},
     sync::Arc,
 };
+use tanit_geom::prelude::*;
+use tanit_viewport::surface::{MIN_ROUGHNESS, srgb8_to_linear};
 
 /// The existing whole-image texture decoder's bounded workspace, not a raised host cap.
 const CODEC_BYTES: usize = crate::texture_input::MAX_CODEC_BYTES as usize;
@@ -530,9 +530,9 @@ impl PreparedMap {
         rgb: [f64; 3],
         minification: f64,
     ) -> Result<ShadingSurface> {
-        let shading = solidcraft_viewport::surface::unit_direction(original.shading_normal).map_err(|error| invalid(error.to_string()))?;
-        let geometric = solidcraft_viewport::surface::unit_direction(point.geometric_normal).map_err(|error| invalid(error.to_string()))?;
-        let view = solidcraft_viewport::surface::unit_direction(point.view_direction).map_err(|error| invalid(error.to_string()))?;
+        let shading = tanit_viewport::surface::unit_direction(original.shading_normal).map_err(|error| invalid(error.to_string()))?;
+        let geometric = tanit_viewport::surface::unit_direction(point.geometric_normal).map_err(|error| invalid(error.to_string()))?;
+        let view = tanit_viewport::surface::unit_direction(point.view_direction).map_err(|error| invalid(error.to_string()))?;
         if geometric.dot(view) <= 0.0 {
             return Err(invalid("CPU mapped surface view crosses its oriented geometric surface"));
         }

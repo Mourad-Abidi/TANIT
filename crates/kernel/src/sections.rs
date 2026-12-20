@@ -1,20 +1,20 @@
-//! The router's blend sections ([`solidcraft_kernel_api::sections::Sections`]), as
-//! `solidcraft_kernel::sections`: the frames of a cross-section given by its points, and which
+//! The router's blend sections ([`tanit_kernel_api::sections::Sections`]), as
+//! `tanit_kernel::sections`: the frames of a cross-section given by its points, and which
 //! open sections of a blend to turn round.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::sections::Sections;
+use tanit_kernel_api::sections::Sections;
 
-pub use solidcraft_kernel_api::sections::{BlendFrame, FramesRefused, TurnRefusal};
+pub use tanit_kernel_api::sections::{BlendFrame, FramesRefused, TurnRefusal};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::NO_KERNEL;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The frames of a cross-section given by its points in order (the polyline through them), at
 /// `stations` stations of even arc length, leaving along `leave` with no bend.

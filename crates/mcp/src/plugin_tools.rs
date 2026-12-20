@@ -8,7 +8,7 @@
 //! as plugin text.
 
 use serde_json::{Map, Value, json};
-use solidcraft_mcp_server::{Effect, tool};
+use tanit_mcp_server::{Effect, tool};
 
 use crate::backend::Backend;
 
@@ -20,7 +20,7 @@ const MAX_DESCRIPTION: usize = 1000;
 
 /// Whether `name` is a plugin tool's: `<plugin>.<entry>`. No built-in tool has a dot.
 pub fn is_plugin_tool(name: &str) -> bool {
-    name.split_once('.').is_some_and(|(plugin, entry)| solidcraft_engine::plugin::valid_id(plugin) && solidcraft_engine::plugin::valid_id(entry))
+    name.split_once('.').is_some_and(|(plugin, entry)| tanit_engine::plugin::valid_id(plugin) && tanit_engine::plugin::valid_id(entry))
 }
 
 /// The installed, enabled plugins' tools as `plugin.tools` lists them; none when the app or
@@ -126,7 +126,7 @@ pub fn call(b: &mut dyn Backend, name: &str, args: &Map<String, Value>) -> Resul
     };
     let args = Value::Object(args.clone());
     if let Some(schema) = t.get("input_schema") {
-        solidcraft_engine::plugin::check_input(schema, &args).map_err(|e| format!("`{name}`: {e}"))?;
+        tanit_engine::plugin::check_input(schema, &args).map_err(|e| format!("`{name}`: {e}"))?;
     }
     let exec = |b: &mut dyn Backend, command: &str, params: Value| b.call("engine.execute", json!({"command": command, "params": params}));
     match str_field(t, "kind") {
@@ -152,5 +152,5 @@ pub fn call(b: &mut dyn Backend, name: &str, args: &Map<String, Value>) -> Resul
 /// A plugin tool refusal as data for the result's `structuredContent`: the missing grant, or the
 /// import or command a read entry was refused.
 pub fn structured_error(text: &str) -> Option<Value> {
-    solidcraft_engine::plugin::structured_tool_error(text)
+    tanit_engine::plugin::structured_tool_error(text)
 }

@@ -12,13 +12,13 @@ use super::sketch_ends::SketchTarget;
 
 /// Whether a group keeps its size: `fixed` or `free`, with the handler's message.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScaleParam(pub solidcraft_sketch::GroupScale);
+pub struct ScaleParam(pub tanit_sketch::GroupScale);
 
 /// The handler's reading of `scale`.
-pub(crate) fn scale_of(v: &Value) -> Option<solidcraft_sketch::GroupScale> {
+pub(crate) fn scale_of(v: &Value) -> Option<tanit_sketch::GroupScale> {
     match v.as_str()?.to_ascii_lowercase().as_str() {
-        "fixed" => Some(solidcraft_sketch::GroupScale::Fixed),
-        "free" => Some(solidcraft_sketch::GroupScale::Free),
+        "fixed" => Some(tanit_sketch::GroupScale::Fixed),
+        "free" => Some(tanit_sketch::GroupScale::Free),
         _ => None,
     }
 }

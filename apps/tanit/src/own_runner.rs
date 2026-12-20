@@ -1,4 +1,4 @@
-//! The window on our own runner (`solidcraft_window_gpu::runner`) instead of eframe's. It is the
+//! The window on our own runner (`tanit_window_gpu::runner`) instead of eframe's. It is the
 //! default; `SOLIDCRAFT_WINDOW_RUNNER=eframe` runs eframe's instead, and so does safe graphics
 //! mode (asked for, or entered after a failed start), so a start that fails on our runner has
 //! eframe's to fall back to ([`chosen`]).
@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use eframe::App as _;
-use solidcraft_window_gpu::runner::{self, Created, Frame, RunOptions};
+use tanit_window_gpu::runner::{self, Created, Frame, RunOptions};
 
 /// The variable that chooses the runner (after the `SOLIDCRAFT_` prefix): `eframe` runs eframe's,
 /// `own` ours.
@@ -26,7 +26,7 @@ pub const ENV: &str = "WINDOW_RUNNER";
 /// for, or entered after a failed start), which runs eframe's, so a start our runner can't make
 /// still has a way in.
 pub fn chosen(safe_graphics: bool) -> bool {
-    chosen_from(solidcraft_engine::geom::env::var(ENV).as_deref(), safe_graphics)
+    chosen_from(tanit_engine::geom::env::var(ENV).as_deref(), safe_graphics)
 }
 
 /// [`chosen`] for the variable's value `setting`.
@@ -120,7 +120,7 @@ impl runner::App for OnRunner<'_> {
     fn repaint_on_device_event(&mut self, event: &winit::event::DeviceEvent) -> Option<bool> {
         self.app.repaint_on_device_event(event)
     }
-    fn window_settings(&mut self, settings: solidcraft_window_gpu::egui_winit::WindowSettings) {
+    fn window_settings(&mut self, settings: tanit_window_gpu::egui_winit::WindowSettings) {
         if self.persist_window {
             eframe::set_value(&mut self.settings, WINDOW, &settings);
         }
@@ -160,7 +160,7 @@ pub fn run(
     wake: &crate::control_server::Wake,
     kept: &mut Option<Box<crate::App>>,
 ) -> eframe::Result {
-    solidcraft_engine::note!("TANIT: the window runs on its own runner (SOLIDCRAFT_{ENV}=eframe runs eframe's)");
+    tanit_engine::note!("TANIT: the window runs on its own runner (SOLIDCRAFT_{ENV}=eframe runs eframe's)");
     let renderer = eframe::egui_wgpu::RendererOptions {
         msaa_samples: u32::from(options.multisampling.max(1)),
         depth_stencil_format: eframe::egui_wgpu::depth_format_from_bits(options.depth_buffer, options.stencil_buffer),
@@ -183,10 +183,17 @@ pub fn run(
     };
     let settings = Settings::open(options.persistence_path.clone());
     let persist_window = options.persist_window;
-    let window_settings =
-        if persist_window { eframe::get_value::<solidcraft_window_gpu::egui_winit::WindowSettings>(&settings, WINDOW) } else { None };
-    let run_options =
-        RunOptions { viewport: options.viewport, wgpu: options.wgpu_options, renderer, transparent, event_loop_builder, window_settings, surface_host: None, memory: None };
+    let window_settings = if persist_window { eframe::get_value::<tanit_window_gpu::egui_winit::WindowSettings>(&settings, WINDOW) } else { None };
+    let run_options = RunOptions {
+        viewport: options.viewport,
+        wgpu: options.wgpu_options,
+        renderer,
+        transparent,
+        event_loop_builder,
+        window_settings,
+        surface_host: None,
+        memory: None,
+    };
     let failed: std::rc::Rc<std::cell::RefCell<Option<String>>> = std::rc::Rc::default();
     let failed_in_create = failed.clone();
     let wake = wake.clone();

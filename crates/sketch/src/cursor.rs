@@ -11,7 +11,7 @@ use crate::{
 };
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 const MAX_VARIABLES: usize = 400;
 const MAX_STEPS: usize = 96;

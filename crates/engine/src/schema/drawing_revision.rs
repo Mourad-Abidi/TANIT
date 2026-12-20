@@ -14,9 +14,7 @@ pub struct RowIdParam(pub u64);
 impl<'de> Deserialize<'de> for RowIdParam {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => {
-                solidcraft_doc::ids::decode(&s).map(RowIdParam).ok_or_else(|| serde::de::Error::custom("must be a revision row's id"))
-            }
+            Value::String(s) => tanit_doc::ids::decode(&s).map(RowIdParam).ok_or_else(|| serde::de::Error::custom("must be a revision row's id")),
             _ => Err(serde::de::Error::custom("must be a revision row's id")),
         }
     }
@@ -38,9 +36,7 @@ pub struct TagIdParam(pub u64);
 impl<'de> Deserialize<'de> for TagIdParam {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => {
-                solidcraft_doc::ids::decode(&s).map(TagIdParam).ok_or_else(|| serde::de::Error::custom("must be a revision tag's id"))
-            }
+            Value::String(s) => tanit_doc::ids::decode(&s).map(TagIdParam).ok_or_else(|| serde::de::Error::custom("must be a revision tag's id")),
             _ => Err(serde::de::Error::custom("must be a revision tag's id")),
         }
     }

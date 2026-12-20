@@ -11,9 +11,9 @@ use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, Stroke};
 
 /// Opens a pill's marker.
-pub const OPEN: char = solidcraft_engine::selection_context::PILL_OPEN;
+pub const OPEN: char = tanit_engine::selection_context::PILL_OPEN;
 /// Closes it.
-pub const CLOSE: char = solidcraft_engine::selection_context::PILL_CLOSE;
+pub const CLOSE: char = tanit_engine::selection_context::PILL_CLOSE;
 /// Opens a quote pill's marker.
 pub const QUOTE_OPEN: char = '“';
 /// Closes a quote pill's marker.
@@ -24,7 +24,7 @@ pub const QUOTE_MAX_LABEL: usize = 30;
 const MAX_MARKER: usize = 120;
 /// The longest label a marker carries.
 #[cfg(test)]
-const MAX_LABEL: usize = solidcraft_engine::selection_context::PILL_MAX_LABEL;
+const MAX_LABEL: usize = tanit_engine::selection_context::PILL_MAX_LABEL;
 /// The most digits of a pill's number.
 const MAX_DIGITS: usize = 6;
 
@@ -93,7 +93,7 @@ fn marker_at(chars: &[char], start: usize, open: char, close: char) -> Option<Sp
 
 /// The marker for pill `id` with `label` (made safe: no brackets, one line, a bounded length).
 pub fn marker(id: u32, label: &str) -> String {
-    solidcraft_engine::selection_context::pill_marker(id, label)
+    tanit_engine::selection_context::pill_marker(id, label)
 }
 
 /// Compact single-line excerpt for a quote pill (no marker delimiters, collapsed whitespace, bounded).

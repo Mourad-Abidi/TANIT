@@ -3,7 +3,7 @@
 //! again from it (`from_data`) before it is used.
 
 use cad_values::{Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::KernelError;
+use tanit_kernel::KernelError;
 
 use crate::frame_data::{Axis, Cut, Dimensions, End, Extent, MemberData, PieceData, Placement, Prepared, SupportData, SupportFrames};
 use crate::frames_api::{GussetFailure, JointPlateFailure, MemberRefusal, PathFailure, PathRefusal, RunOn, TrimRefusal, TrimTarget};
@@ -24,7 +24,7 @@ fn refused(why: PathRefusal) -> PathFailure {
 /// `f` run as the kernel call `frame_member`, as the kernel's own calls are guarded: a refusal is
 /// that call's failure (its failure code names `FrameMember`), and a panic in `f` its error.
 fn guarded<T>(f: impl FnOnce() -> Result<T, PathFailure>) -> Result<T, PathFailure> {
-    solidcraft_kernel::runtime::guarded_refusable("frame_member", "FrameMember", f).map_err(|e| PathFailure::Failed(e.to_string()))?
+    tanit_kernel::runtime::guarded_refusable("frame_member", "FrameMember", f).map_err(|e| PathFailure::Failed(e.to_string()))?
 }
 
 fn piece(data: &PieceData) -> Result<stock::Piece, PathFailure> {

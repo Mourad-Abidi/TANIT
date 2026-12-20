@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 
 use cad_values::Vec3;
-use solidcraft_kernel_api::record::brep::{Brep, Curve, Edge, Frame, Loop, Surface};
-use solidcraft_math::prelude::*;
+use tanit_kernel_api::record::brep::{Brep, Curve, Edge, Frame, Loop, Surface};
+use tanit_math::prelude::*;
 
 /// The most faces a body may have to be scanned (hole stacks' bound).
 pub const MAX_FACES: usize = 20_000;

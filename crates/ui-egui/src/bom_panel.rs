@@ -10,12 +10,12 @@ use std::rc::Rc;
 
 use egui::RichText;
 use serde_json::{Map, Value, json};
-use solidcraft_engine::doc::metadata::{self, BOM_KEYS, FINISH, MATERIAL};
+use tanit_engine::doc::metadata::{self, BOM_KEYS, FINISH, MATERIAL};
 
 use crate::SolveApp;
 use crate::ui_kit;
 use crate::ui_kit::BackingTooltipExt as _;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// The panel's state; the rows come from the engine.
 #[derive(Default)]
@@ -149,7 +149,7 @@ fn edit_keys() -> impl Iterator<Item = &'static str> {
 
 /// The label of one of [`edit_keys`].
 fn field_label(key: &str) -> &str {
-    metadata::key(key).map_or(key, |k| solidcraft_ui_text::tr_by_id(k.label))
+    metadata::key(key).map_or(key, |k| tanit_ui_text::tr_by_id(k.label))
 }
 
 /// The fields a row opens with: its part properties, then its static material (what the row says
@@ -274,14 +274,14 @@ fn actions(ui: &mut egui::Ui, selected: bool) -> Option<Action> {
     let buttons = |ui: &mut egui::Ui| {
         let mut action = None;
         if selected {
-            let response = crate::ui_kit::button(ui, solidcraft_ui_text::tr_label("Apply"), crate::ui_kit::Button::Normal);
+            let response = crate::ui_kit::button(ui, tanit_ui_text::tr_label("Apply"), crate::ui_kit::Button::Normal);
             crate::panel_runtime::register_content_focus(ui.ctx(), &response);
             if response.clicked() {
                 action = Some(Action::Apply);
             }
         }
         for (label, ext) in [("Export CSV…", "csv"), ("Export JSON…", "json")] {
-            let response = ui.push_id(ext, |ui| crate::ui_kit::button(ui, solidcraft_ui_text::tr_label(label), crate::ui_kit::Button::Normal)).inner;
+            let response = ui.push_id(ext, |ui| crate::ui_kit::button(ui, tanit_ui_text::tr_label(label), crate::ui_kit::Button::Normal)).inner;
             crate::panel_runtime::register_content_focus(ui.ctx(), &response);
             if response.clicked() {
                 action = Some(Action::Export(ext));
@@ -314,7 +314,7 @@ fn options(ui: &mut egui::Ui, d: &mut BomPanel) {
                 })
                 .inner
                 .response;
-            solidcraft_ui_registry::publish_target(key, response.rect);
+            tanit_ui_registry::publish_target(key, response.rect);
             *option = selected == 1;
             ui.separator();
         }
@@ -400,7 +400,7 @@ fn table(ui: &mut egui::Ui, d: &mut BomPanel, rows: &[Value]) {
                             .inner
                             .backing_on_hover_text(&item);
                         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), picked, &item));
-                        solidcraft_ui_registry::publish_target(&format!("dialog:list:{i}"), response.rect);
+                        tanit_ui_registry::publish_target(&format!("dialog:list:{i}"), response.rect);
                         if picked || response.has_focus() {
                             crate::panel_runtime::register_content_focus(ui.ctx(), &response);
                         }
@@ -711,28 +711,28 @@ mod tests {
         for width in [720.0, 420.0, 280.0, 250.0, 240.0] {
             let mut painted = Vec::new();
             for _ in 0..2 {
-                solidcraft_ui_registry::clear_handles();
+                tanit_ui_registry::clear_handles();
                 painted = test_support::raw_frame(&ctx, egui::RawInput::default(), |ui| {
                     ui.set_width(width);
                     super::table(ui, &mut super::BomPanel::default(), &rows);
                 })
                 .shapes;
             }
-            let viewport = solidcraft_ui_registry::rect_of("dialog:table:bom:viewport").unwrap();
-            let content = solidcraft_ui_registry::count_of("dialog:table:bom:content_width").unwrap() as f32;
+            let viewport = tanit_ui_registry::rect_of("dialog:table:bom:viewport").unwrap();
+            let content = tanit_ui_registry::count_of("dialog:table:bom:content_width").unwrap() as f32;
             assert!(viewport.width() <= width, "the card stays inside the panel: {viewport:?}");
             assert!(content + 1.0 >= viewport.width(), "the table is never narrower than its card: {width}, {content}, {viewport:?}");
             for column in ["Rev", "Definition"] {
-                assert!(solidcraft_ui_registry::rect_of(&format!("dialog:column:bom:{column}")).is_some(), "{column} stays reachable at {width}");
+                assert!(tanit_ui_registry::rect_of(&format!("dialog:column:bom:{column}")).is_some(), "{column} stays reachable at {width}");
             }
-            let item = solidcraft_ui_registry::rect_of("dialog:table:bom:0:cell:Item").unwrap();
-            let picker = solidcraft_ui_registry::rect_of("dialog:list:0").unwrap();
+            let item = tanit_ui_registry::rect_of("dialog:table:bom:0:cell:Item").unwrap();
+            let picker = tanit_ui_registry::rect_of("dialog:list:0").unwrap();
             assert!(item.contains_rect(picker), "the item picker fits its cell");
             assert!((item.right() - picker.right()).abs() < 1.0, "item numbers align to the right");
-            let qty = solidcraft_ui_registry::rect_of("dialog:table:bom:0:cell:Qty").unwrap();
-            let value = solidcraft_ui_registry::rect_of("dialog:inline:12").unwrap();
+            let qty = tanit_ui_registry::rect_of("dialog:table:bom:0:cell:Qty").unwrap();
+            let value = tanit_ui_registry::rect_of("dialog:inline:12").unwrap();
             assert!((qty.right() - value.right()).abs() < 1.0, "quantity is right aligned: {qty:?}, {value:?}");
-            let other = solidcraft_ui_registry::rect_of("dialog:inline:34").unwrap();
+            let other = tanit_ui_registry::rect_of("dialog:inline:34").unwrap();
             assert!((value.right() - other.right()).abs() < 1.0 && (value.width() - other.width()).abs() < 1.0, "quantities use tabular alignment");
             let mut numbers = 0;
             let mut truncated_description = false;
@@ -820,29 +820,29 @@ mod tests {
             let cached = &h.app.bom.as_ref().unwrap().cache.as_ref().unwrap().2;
             assert_eq!(cached["rows"].as_array().unwrap().len(), 2);
             assert_eq!(cached["total_occurrences"], 5);
-            let viewport = solidcraft_ui_registry::rect_of("dialog:table:bom:viewport").unwrap();
+            let viewport = tanit_ui_registry::rect_of("dialog:table:bom:viewport").unwrap();
             let section = h.app.universal_panel_frame().unwrap().layout.sections.iter().find(|section| section.instance.0 == "bom").unwrap();
             assert!((section.outer.size.width - width as f32).abs() <= 1.0, "the test exercises the requested whole-panel width {width}");
             let panel = crate::panel_runtime::egui_rect(section.outer).expand(1.0);
             assert!(panel.contains_rect(viewport), "the table stays inside the whole panel at {width}: {viewport:?} {panel:?}");
             for key in ["bom:levels", "bom:group-by", "dialog:note:bom-summary"] {
-                let rect = solidcraft_ui_registry::rect_of(key).unwrap();
+                let rect = tanit_ui_registry::rect_of(key).unwrap();
                 assert!(panel.contains_rect(rect), "{key} stays inside the whole panel at {width}: {rect:?}, {panel:?}");
             }
             for label in ["Sub-parts in their part's row", "Export CSV…", "Export JSON…"] {
                 let [x, y] = h.widget(label).unwrap();
                 assert!(panel.contains(egui::pos2(x as f32, y as f32)), "{label} stays inside the whole panel at {width}");
             }
-            let quantity = solidcraft_ui_registry::rect_of("dialog:column:bom:Qty").unwrap();
+            let quantity = tanit_ui_registry::rect_of("dialog:column:bom:Qty").unwrap();
             assert!(viewport.expand(1.0).contains_rect(quantity), "quantity is visible at panel width {width}");
-            let part = solidcraft_ui_registry::rect_of("dialog:column:bom:Part number").unwrap();
+            let part = tanit_ui_registry::rect_of("dialog:column:bom:Part number").unwrap();
             assert!(viewport.expand(1.0).contains_rect(part), "part numbers are visible at panel width {width}");
             if width == 900 {
                 let rows = cached["rows"].as_array().unwrap();
                 let index = rows.iter().position(|row| row["part_number"] == "PL-100").unwrap();
                 for (column, value) in [("Material", "304, 2 mm"), ("Finish", "Brushed")] {
-                    let cell = solidcraft_ui_registry::rect_of(&format!("dialog:table:bom:{index}:cell:{column}")).unwrap();
-                    let caption = solidcraft_ui_registry::rect_of(&format!("dialog:inline:{value}")).unwrap();
+                    let cell = tanit_ui_registry::rect_of(&format!("dialog:table:bom:{index}:cell:{column}")).unwrap();
+                    let caption = tanit_ui_registry::rect_of(&format!("dialog:inline:{value}")).unwrap();
                     // The report scrolls vertically beside the editor; column fit concerns X.
                     let visible = viewport.expand(1.0);
                     assert!(
@@ -866,7 +866,7 @@ mod tests {
         open_report(&mut h);
         let undo = h.app.session.undo.len();
         for value in [description, "1"] {
-            let rect = solidcraft_ui_registry::rect_of(&format!("dialog:inline:{value}")).unwrap();
+            let rect = tanit_ui_registry::rect_of(&format!("dialog:inline:{value}")).unwrap();
             h.frame_with(test_support::pointer(rect.left_center(), true));
             h.frame_with(vec![egui::Event::PointerMoved(rect.right_center())]);
             h.frame_with(test_support::pointer(rect.right_center(), false));

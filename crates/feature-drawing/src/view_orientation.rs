@@ -3,7 +3,7 @@
 
 use cad_geom::view_orientation::{in_plane_degrees, paper_sight, same_sight, turned_looking};
 use cad_values::Vec3;
-use solidcraft_geom::drawing_view::NamedView;
+use tanit_geom::drawing_view::NamedView;
 
 /// Direction and `up` vectors for `view` turned anticlockwise on paper by an angle whose sine
 /// and cosine are `sin` and `cos`.

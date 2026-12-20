@@ -3,8 +3,8 @@
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::Session;
 
@@ -227,7 +227,7 @@ fn canvases_move_with_their_component() {
     let root = s.doc.canvases.iter().find(|c| c.name == "Root").unwrap();
     assert!(near(s.doc.canvas_plane(&vals, root, &s.model.state()).unwrap().origin, Vec3::ZERO));
     // The component survives a save and reopen.
-    let back = solidcraft_io::read_design(&solidcraft_io::write_design_container(&s.doc).unwrap()).unwrap();
+    let back = tanit_io::read_design(&tanit_io::write_design_container(&s.doc).unwrap()).unwrap();
     assert_eq!(back.canvases, s.doc.canvases);
 }
 
@@ -298,7 +298,7 @@ fn canvas_and_decal_on_activated_moved_components_face() {
     run(&mut s, "occurrence.move", json!({"occurrence": occ2, "space": "world", "axis": [0, 0, 1], "angle": "90 deg", "origin": [0, 100, 0]}));
     run(&mut s, "component.activate", json!({"component": "Part", "occurrence": occ2, "path": [occ2]}));
     let frame2 = s.active_component_frame();
-    let world_pick = solidcraft_doc::apply_point(&frame2, Vec3::new(15.0, 10.0, 10.0));
+    let world_pick = tanit_doc::apply_point(&frame2, Vec3::new(15.0, 10.0, 10.0));
     let body2 = s.doc.world_body_name(&s.model.state(), "Body1", part, &[occ2]);
     let pick2 = json!({
         "body": body2,
@@ -313,7 +313,7 @@ fn canvas_and_decal_on_activated_moved_components_face() {
         let c = s.doc.canvases.iter().find(|c| c.name == name).unwrap();
         assert_eq!(c.component, part, "{name}");
         let local = s.doc.canvas_plane_local(&vals, c, &s.model.state()).unwrap();
-        let on_occ2 = solidcraft_doc::apply_point(&frame2, local.to_world(c.center));
+        let on_occ2 = tanit_doc::apply_point(&frame2, local.to_world(c.center));
         assert!(near(on_occ2, world_pick), "{name}: {on_occ2:?} vs {world_pick:?}");
     }
 }
@@ -366,7 +366,7 @@ fn transform_face_uses_the_picked_components_frame_on_create_and_redefine() {
     let st = s.model.state();
     let b = st.body("Body1").unwrap();
     let local_top = b.body.face_at_point(Vec3::new(20., 30., 10.)).unwrap().unwrap();
-    let name = &solidcraft_doc::naming::face_names(b)[local_top];
+    let name = &tanit_doc::naming::face_names(b)[local_top];
     let cmd = "solid.transform_face";
     run(&mut s, cmd, json!({"face":name,"translate":[0,0,"travel"],"name":"Raise"}));
     let check = |s: &Session, rise| {
@@ -411,7 +411,7 @@ fn move_expression_distances_keep_parameters_through_rebuild_and_reopen() {
         assert_shift(&s, 4.0);
         run(&mut s, "parameters.change", json!({"name": "travel", "expression": "8 mm"}));
         assert_shift(&s, 8.0);
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_shift(&reopened, 8.0);
         run(&mut reopened, "parameters.change", json!({"name": "travel", "expression": "12 mm"}));
         assert_shift(&reopened, 12.0);
@@ -503,8 +503,8 @@ fn a_move_about_an_edge_of_a_moved_and_turned_part_turns_about_that_edge() {
     let block = |s: &mut Session| {
         run(s, "solid.box", json!({"length": 40, "width": 30, "height": 10, "body_name": "Block"}));
     };
-    let turn = |frame: &solidcraft_doc::Mat| {
-        let y = solidcraft_doc::apply_vector(frame, Vec3::Y);
+    let turn = |frame: &tanit_doc::Mat| {
+        let y = tanit_doc::apply_vector(frame, Vec3::Y);
         json!({"bodies": ["Block"], "origin": shown(frame, 40.0, 0.0, 10.0), "axis": [y.x, y.y, y.z], "angle": "10 deg",
             "about": {"edge": shown(frame, 40.0, 15.0, 10.0), "body": "Block"}})
     };
@@ -533,7 +533,7 @@ fn a_saved_move_about_an_edge_of_a_moved_part_is_made_again_on_open() {
         run(s, "solid.box", json!({"length": 40, "width": 30, "height": 10, "body_name": "Block"}));
     };
     let (mut flat, frame) = turned_part(block, false, (Active::Part, true));
-    let y = solidcraft_doc::apply_vector(&frame, Vec3::Y);
+    let y = tanit_doc::apply_vector(&frame, Vec3::Y);
     run(
         &mut flat,
         "solid.move",
@@ -542,7 +542,7 @@ fn a_saved_move_about_an_edge_of_a_moved_part_is_made_again_on_open() {
     );
     let want = own_bounds(&flat, "Block");
     let bytes = include_bytes!("tests/fixtures/move-about-edge-of-moved-part-0.62.0.sc");
-    let mut reader = solidcraft_io::DesignContainerReader::new(std::io::Cursor::new(&bytes[..])).unwrap();
+    let mut reader = tanit_io::DesignContainerReader::new(std::io::Cursor::new(&bytes[..])).unwrap();
     let (saved, _) = reader.geometry_any_build().unwrap();
     let doc = reader.read_document().unwrap();
     let s = Session::opened(doc, Some(&saved));
@@ -773,7 +773,7 @@ fn scale_of_a_moved_and_turned_part_is_about_the_world_point() {
         run(&mut s, "solid.box", json!({"length": 30, "width": 20, "height": 10, "body_name": "Block"}));
         run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "translate": [37, -12, 5]}));
         run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "axis": [1, 2, 3], "angle": "30 deg", "origin": [3, 4, 5]}));
-        let corner = solidcraft_doc::apply_point(&s.active_component_frame(), Vec3::new(30.0, 20.0, 0.0));
+        let corner = tanit_doc::apply_point(&s.active_component_frame(), Vec3::new(30.0, 20.0, 0.0));
         if root {
             run(&mut s, "component.activate", json!({"component": "root"}));
         }
@@ -819,7 +819,7 @@ fn fillet_faces_setbacks_and_start_map_into_a_moved_component() {
         let state = s.model.state();
         let body = &state.body("Body1").unwrap().body;
         let at = |x: f64| body.classify_point(Vec3::new(x, 0.5, 9.5)).unwrap();
-        assert_eq!((at(0.5), at(29.5)), (solidcraft_kernel::PointClass::Inside, solidcraft_kernel::PointClass::Outside), "turned: {turn}");
+        assert_eq!((at(0.5), at(29.5)), (tanit_kernel::PointClass::Inside, tanit_kernel::PointClass::Outside), "turned: {turn}");
     }
 }
 
@@ -929,7 +929,7 @@ fn root_picks_on_a_moved_component_build_where_it_is_shown() {
     assert!((lid.origin.z - 10.0).abs() < 1e-6 && lid.normal().z.abs() > 1.0 - 1e-9, "{lid:?}");
     let st = s.model.state();
     let axis = st.construct.iter().find(|c| c.name == "FrontEdge").map(|c| c.geom.clone()).unwrap();
-    let solidcraft_doc::construct::ConstructGeom::Axis { origin, dir } = axis else { panic!("{axis:?}") };
+    let tanit_doc::construct::ConstructGeom::Axis { origin, dir } = axis else { panic!("{axis:?}") };
     assert!(origin.y.abs() < 1e-6 && origin.z.abs() < 1e-6 && dir.x.abs() > 1.0 - 1e-9, "{origin:?} {dir:?}");
     let v0 = volume(&mut s);
     run(&mut s, "solid.hole", json!({"position": [60, 10, 10], "diameter": 4, "depth": 5}));
@@ -1178,7 +1178,7 @@ fn body_volume(s: &Session, body: &str) -> f64 {
 /// The body the last feature, a fillet or chamfer, keeps.
 fn blend_body(s: &Session) -> Option<String> {
     match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Fillet { body, .. } | solidcraft_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
+        tanit_doc::FeatureKind::Fillet { body, .. } | tanit_doc::FeatureKind::Chamfer { body, .. } => body.as_ref().map(|b| b.0.clone()),
         k => panic!("{k:?}"),
     }
 }
@@ -1186,7 +1186,7 @@ fn blend_body(s: &Session) -> Option<String> {
 /// The points the last feature, a fillet or chamfer, keeps.
 fn blend_edges(s: &Session) -> Vec<Vec3> {
     match &s.doc.features.last().unwrap().kind {
-        solidcraft_doc::FeatureKind::Fillet { edges, .. } | solidcraft_doc::FeatureKind::Chamfer { edges, .. } => edges.iter().map(|p| p.0).collect(),
+        tanit_doc::FeatureKind::Fillet { edges, .. } | tanit_doc::FeatureKind::Chamfer { edges, .. } => edges.iter().map(|p| p.0).collect(),
         k => panic!("{k:?}"),
     }
 }
@@ -1313,8 +1313,8 @@ fn a_hole_picked_on_a_turned_part_drills_it_past_other_parts_frames() {
         run(&mut s, "solid.hole", json!({"position": at, "diameter": 4, "depth": 5, "name": "H"}));
         let f = s.doc.find_feature("H").unwrap();
         let participants = f.participants.clone();
-        let solidcraft_doc::FeatureKind::Hole { direction, .. } = &f.kind else { panic!("{case}: not a hole") };
-        let direction = solidcraft_doc::literal_dir(direction).unwrap();
+        let tanit_doc::FeatureKind::Hole { direction, .. } = &f.kind else { panic!("{case}: not a hole") };
+        let direction = tanit_doc::literal_dir(direction).unwrap();
         let (b, c) = (body_volume(&s, "Base block"), body_volume(&s, "Cap block"));
         // The box's 6 faces, 12 edges and 8 corners, and the hole's wall and floor, its two rims
         // and the wall's seam, and the seam's two ends.
@@ -1364,7 +1364,7 @@ fn a_hole_by_reference_edges_on_a_turned_part_finds_its_edges() {
     let references = json!([{"edge": [-10, -15, 10], "distance": 10}, {"edge": [-30, 0, 10], "distance": 12}]);
     run(&mut s, "solid.hole", json!({"position": [-30, -15, 10], "diameter": 4, "depth": 5, "references": references, "name": "H"}));
     let f = s.doc.find_feature("H").unwrap();
-    let solidcraft_doc::FeatureKind::Hole { position, .. } = &f.kind else { panic!("not a hole") };
+    let tanit_doc::FeatureKind::Hole { position, .. } = &f.kind else { panic!("not a hole") };
     assert!(near(position.0, Vec3::new(10.0, 12.0, 10.0)), "{:?}", position.0);
     assert_eq!(body_volume(&s, "Base block"), BLOCK);
     let cap = body_volume(&s, "Cap block");
@@ -1388,7 +1388,7 @@ fn reference_edges_and_circles_on_a_moved_and_turned_part_are_found() {
         for cmd in ["solid.cylinder", "solid.cone"] {
             for (by_circle, centre) in [(false, Vec3::new(9.0, 6.0, 10.0)), (true, Vec3::new(8.0, 10.0, 10.0))] {
                 let (mut s, frame) = turned_part(drilled, true, (Active::Part, captured));
-                let up = solidcraft_doc::apply_vector(&frame, Vec3::Z);
+                let up = tanit_doc::apply_vector(&frame, Vec3::Z);
                 let references = if by_circle {
                     json!([{"circle": shown(&frame, 11.0, 10.0, 10.0)}])
                 } else {
@@ -1424,7 +1424,7 @@ fn editing_a_peg_or_a_hole_on_references_on_a_moved_and_turned_part_keeps_its_ce
         run(s, "solid.hole", json!({"position": [8, 10, 10], "diameter": 6}));
     };
     // What Edit Feature sends for each saved reference: `at` gives its point.
-    let sent = |r: &solidcraft_doc::HoleReference, at: Value| match &r.circle {
+    let sent = |r: &tanit_doc::HoleReference, at: Value| match &r.circle {
         Some(o) => json!({"circle": at, "offset": [o.x.to_string(), o.y.to_string()]}),
         None => json!({"edge": at, "distance": r.distance.to_string()}),
     };
@@ -1433,7 +1433,7 @@ fn editing_a_peg_or_a_hole_on_references_on_a_moved_and_turned_part_keeps_its_ce
         for saved_points in [false, true] {
             for (by_circle, centre) in [(false, Vec3::new(9.0, 6.0, 10.0)), (true, Vec3::new(8.0, 10.0, 10.0))] {
                 let (mut s, frame) = turned_part(drilled, true, (Active::Part, captured));
-                let up = solidcraft_doc::apply_vector(&frame, Vec3::Z);
+                let up = tanit_doc::apply_vector(&frame, Vec3::Z);
                 let shown_refs = if by_circle {
                     vec![shown(&frame, 11.0, 10.0, 10.0)]
                 } else {
@@ -1447,7 +1447,7 @@ fn editing_a_peg_or_a_hole_on_references_on_a_moved_and_turned_part_keeps_its_ce
                 let p = json!({"base": shown(&frame, 20.0, 12.0, 10.0), "radius": 2, "height": 5, "axis": [up.x, up.y, up.z],
                     "operation": "new", "body_name": "Peg", "name": "Peg", "references": references});
                 run(&mut s, "solid.cylinder", p);
-                let solidcraft_doc::FeatureKind::Cylinder { base, axis, references, .. } = saved(&s, "Peg") else { panic!("Peg is no cylinder") };
+                let tanit_doc::FeatureKind::Cylinder { base, axis, references, .. } = saved(&s, "Peg") else { panic!("Peg is no cylinder") };
                 let back: Vec<Value> = references
                     .iter()
                     .zip(&shown_refs)
@@ -1469,7 +1469,7 @@ fn editing_a_peg_or_a_hole_on_references_on_a_moved_and_turned_part_keeps_its_ce
                 "references": [{"circle": circle}]});
             run(&mut s, "solid.hole", p);
             let v0 = body_volume(&s, "Block");
-            let solidcraft_doc::FeatureKind::Hole { references, .. } = saved(&s, "Counterbore") else { panic!("Counterbore is no hole") };
+            let tanit_doc::FeatureKind::Hole { references, .. } = saved(&s, "Counterbore") else { panic!("Counterbore is no hole") };
             let back: Vec<Value> =
                 references.iter().map(|r| sent(r, if saved_points { json!([r.edge.0.x, r.edge.0.y, r.edge.0.z]) } else { circle.clone() })).collect();
             let params = json!({"position": shown(&frame, 20.0, 12.0, 10.0), "diameter": 10, "depth": 4, "references": back});
@@ -1791,7 +1791,7 @@ fn press_pull_on_an_edge_where_two_parts_meet_takes_body() {
 fn edge_picks_with_no_placement_to_look_through_are_checked() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 40, "width": 30, "height": 10, "body_name": "Box"}));
-    let mut flat = solidcraft_doc::IDENTITY;
+    let mut flat = tanit_doc::IDENTITY;
     flat[2][2] = 0.0;
     s.doc_mut().body_offsets.insert("Box".into(), flat);
     let err = refused(&mut s, "solid.chamfer", json!({"edges": [[20, 15, 10]], "distance": 1}));
@@ -1805,7 +1805,7 @@ fn edge_picks_with_no_placement_to_look_through_are_checked() {
 /// where the component was when it was picked (#7313).
 #[test]
 fn cross_component_sketch_refs_follow_the_component() {
-    use solidcraft_doc::construct::DatumItem;
+    use tanit_doc::construct::DatumItem;
     let mut s = Session::default();
     let made = run(&mut s, "component.create", json!({"name": "Assembly", "grounded": false}));
     let (parent, first) = (made["component"].as_u64().unwrap(), made["occurrence"].as_u64().unwrap());
@@ -1818,7 +1818,7 @@ fn cross_component_sketch_refs_follow_the_component() {
     let plane = crate::origins::key(&[first, child], "XY");
     let sid = run(&mut s, "sketch.create", json!({"plane": plane, "name": "On child"}))["sketch"].as_u64().unwrap();
     let f = s.doc.feature(sid).unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Datum { datum }, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    let tanit_doc::FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Datum { datum }, .. } = &f.kind else { panic!("{:?}", f.kind) };
     assert_eq!(datum.item, DatumItem::XY);
     assert_eq!(datum.path, vec![first, child]);
     run(&mut s, "construct.plane.offset", json!({"base": plane, "offset": "5 mm", "name": "Off child"}));
@@ -1882,7 +1882,7 @@ fn a_mirror_or_pattern_of_a_root_cut_lands_where_shown_in_a_placed_component() {
     };
     let body_volume = |s: &Session, name: &str| {
         let state = s.model.state();
-        solidcraft_kernel::measure(&state.body(name).unwrap_or_else(|| panic!("{name}")).body).unwrap().volume
+        tanit_kernel::measure(&state.body(name).unwrap_or_else(|| panic!("{name}")).body).unwrap().volume
     };
     let faces = |s: &Session, name: &str| s.model.state().body(name).map_or(0, |b| b.body.face_count());
     // Mirrored across x = 5: the copy is at x 3..9, so each body loses x 1..9 (A 400, B 200 mm³),
@@ -1981,7 +1981,7 @@ fn adding_primitives_after_combine_evaluates_once_and_skips_world_placement() {
     run(&mut s, "solid.cylinder", moved_cyl);
     let world = s.world_state().unwrap();
     let moved_pin = world.body("MovedPin").expect("MovedPin body");
-    let center = solidcraft_doc::kernel::measure_mass(&moved_pin.body).unwrap().centroid;
+    let center = tanit_doc::kernel::measure_mass(&moved_pin.body).unwrap().centroid;
     assert!((center.x - 110.0).abs() < 1e-6 && (center.y - 20.0).abs() < 1e-6 && (center.z - 5.0).abs() < 1e-6, "{center:?}");
 }
 
@@ -2001,8 +2001,8 @@ fn already_refreshed_is_guarded_against_pending_and_unsettled_import_checks() {
     assert!(s.model.checking_imports());
     assert!(s.model.has_pending_import_checks());
     assert!(!s.already_refreshed(), "running import check must prevent refresh reuse");
-    end(vec![solidcraft_doc::kernel::ImportIssue {
-        kind: solidcraft_doc::kernel::IssueKind::NeedsRepair,
+    end(vec![tanit_doc::kernel::ImportIssue {
+        kind: tanit_doc::kernel::IssueKind::NeedsRepair,
         item: None,
         part: "A".into(),
         paths: Vec::new(),
@@ -2092,17 +2092,17 @@ fn copy_block(place: Option<CopyPlace>) -> Session {
 }
 
 /// The block's placement frame.
-fn block_frame(s: &Session) -> solidcraft_doc::Mat {
-    s.body_frames().iter().find(|(w, _, _)| w == "Block").map(|(.., m)| *m).unwrap_or(solidcraft_doc::IDENTITY)
+fn block_frame(s: &Session) -> tanit_doc::Mat {
+    s.body_frames().iter().find(|(w, _, _)| w == "Block").map(|(.., m)| *m).unwrap_or(tanit_doc::IDENTITY)
 }
 
 fn to_world_point(s: &Session, p: [f64; 3]) -> Value {
-    let q = solidcraft_doc::apply_point(&block_frame(s), Vec3::new(p[0], p[1], p[2]));
+    let q = tanit_doc::apply_point(&block_frame(s), Vec3::new(p[0], p[1], p[2]));
     json!([q.x, q.y, q.z])
 }
 
 fn to_world_dir(s: &Session, d: [f64; 3]) -> Value {
-    let q = solidcraft_doc::apply_vector(&block_frame(s), Vec3::new(d[0], d[1], d[2]));
+    let q = tanit_doc::apply_vector(&block_frame(s), Vec3::new(d[0], d[1], d[2]));
     json!([q.x, q.y, q.z])
 }
 
@@ -2124,12 +2124,12 @@ fn copies_world(s: &Session) -> Vec<([f64; 6], f64)> {
 }
 
 /// The box of a local box carried by the placement `m` (exact for quarter turns).
-fn placed_box(m: &solidcraft_doc::Mat, b: [f64; 6]) -> [f64; 6] {
+fn placed_box(m: &tanit_doc::Mat, b: [f64; 6]) -> [f64; 6] {
     let mut lo = [f64::INFINITY; 3];
     let mut hi = [f64::NEG_INFINITY; 3];
     for i in 0..8 {
         let c = Vec3::new(b[3 * (i & 1)], b[1 + 3 * ((i >> 1) & 1)], b[2 + 3 * ((i >> 2) & 1)]);
-        let q = solidcraft_doc::apply_point(m, c);
+        let q = tanit_doc::apply_point(m, c);
         for (k, v) in [q.x, q.y, q.z].into_iter().enumerate() {
             lo[k] = lo[k].min(v);
             hi[k] = hi[k].max(v);
@@ -2341,13 +2341,13 @@ fn placed_draft_neutral_plane_in_the_air_maps_into_the_blocks_frame() {
     let world = |s: &Session, local: [f64; 3]| {
         let frames = s.body_frames();
         let (_, _, m) = frames.iter().find(|(w, _, _)| w == "Block").expect("Block is placed");
-        let p = solidcraft_doc::apply_point(m, Vec3::new(local[0], local[1], local[2]));
+        let p = tanit_doc::apply_point(m, Vec3::new(local[0], local[1], local[2]));
         json!([p.x, p.y, p.z])
     };
     let world_dir = |s: &Session, local: [f64; 3]| {
         let frames = s.body_frames();
         let (_, _, m) = frames.iter().find(|(w, _, _)| w == "Block").expect("Block is placed");
-        let d = solidcraft_doc::apply_vector(m, Vec3::new(local[0], local[1], local[2]));
+        let d = tanit_doc::apply_vector(m, Vec3::new(local[0], local[1], local[2]));
         json!([d.x, d.y, d.z])
     };
     for neutral_z in [-30.0, 5.0] {
@@ -2388,7 +2388,7 @@ fn vertex_chamfer_refuses_multi_body_picks_and_targets_moved_body() {
 /// Component Part holds "Block", 30 x 20 x 10 with a pocket 10 x 8 x 4 deep from (10, 6) in its
 /// top, moved by (37, -12, 5) and then turned 30 deg about (1, 2, 3); the root is active when
 /// `root`. With the frame Part shows in, to give picks in the world as the viewport does.
-fn pocketed_turned_part(root: bool) -> (Session, solidcraft_doc::Mat) {
+fn pocketed_turned_part(root: bool) -> (Session, tanit_doc::Mat) {
     let mut s = Session::default();
     run(&mut s, "component.create", json!({"name": "Part", "grounded": false}));
     run(&mut s, "solid.box", json!({"length": 30, "width": 20, "height": 10, "body_name": "Block"}));
@@ -2403,8 +2403,8 @@ fn pocketed_turned_part(root: bool) -> (Session, solidcraft_doc::Mat) {
 }
 
 /// Where the part's point (x, y, z) shows in the world, as a pick.
-fn shown(frame: &solidcraft_doc::Mat, x: f64, y: f64, z: f64) -> Value {
-    let p = solidcraft_doc::apply_point(frame, Vec3::new(x, y, z));
+fn shown(frame: &tanit_doc::Mat, x: f64, y: f64, z: f64) -> Value {
+    let p = tanit_doc::apply_point(frame, Vec3::new(x, y, z));
     json!([p.x, p.y, p.z])
 }
 
@@ -2422,7 +2422,7 @@ fn dogbone_picks_map_into_a_moved_and_turned_part() {
         assert!((one - relief).abs() < 1e-6 * v0, "root active {root}: one corner took {one}, want {relief}");
         // The pocket's floor: all four corners, the bit along the part's Z.
         let (mut s, frame) = pocketed_turned_part(root);
-        let z = solidcraft_doc::apply_vector(&frame, Vec3::new(0.0, 0.0, 1.0));
+        let z = tanit_doc::apply_vector(&frame, Vec3::new(0.0, 0.0, 1.0));
         run(&mut s, "solid.dogbone", json!({"faces": [shown(&frame, 15.0, 10.0, 6.0)], "diameter": 2, "along": [z.x, z.y, z.z]}));
         let four = v0 - body_volume(&s, "Block");
         assert!((four - 4.0 * relief).abs() < 1e-6 * v0, "root active {root}: the floor's corners took {four}, want {}", 4.0 * relief);
@@ -2487,7 +2487,7 @@ fn press_in_hardware_on_a_moved_and_turned_sheet() {
             let (mut s, frame) = plate(true, root);
             let mut p = json!({"kind": "nut", "thread": "M3", "position": shown(&frame, 50.0, 30.0, 2.0)});
             if with_direction {
-                let down = solidcraft_doc::apply_vector(&frame, Vec3::new(0.0, 0.0, -1.0));
+                let down = tanit_doc::apply_vector(&frame, Vec3::new(0.0, 0.0, -1.0));
                 p["direction"] = json!([down.x, down.y, down.z]);
             }
             run(&mut s, "sheet.hardware", p);
@@ -2513,7 +2513,7 @@ const PLACINGS: [(Active, bool); 6] =
 /// Component Part, built by `build`, moved by (37, -12, 5) and then turned 30 deg about (1, 2, 3)
 /// when `turned`, the moves captured or left pending (`captured`); `active` is then made active.
 /// With the frame Part shows in.
-fn turned_part(build: impl Fn(&mut Session), turned: bool, (active, captured): (Active, bool)) -> (Session, solidcraft_doc::Mat) {
+fn turned_part(build: impl Fn(&mut Session), turned: bool, (active, captured): (Active, bool)) -> (Session, tanit_doc::Mat) {
     let mut s = Session::default();
     run(&mut s, "component.create", json!({"name": "Part", "grounded": false}));
     build(&mut s);
@@ -2561,7 +2561,7 @@ fn split_face_picks_map_into_a_moved_and_turned_part() {
             if by_tool {
                 p["tool"] = json!({"body": "Cutter", "point": shown(&frame, 10.0, 14.0, 2.0)});
             } else {
-                let x = solidcraft_doc::apply_vector(&frame, Vec3::X);
+                let x = tanit_doc::apply_vector(&frame, Vec3::X);
                 p["plane"] = json!({"origin": shown(&frame, 10.0, 0.0, 0.0), "normal": [x.x, x.y, x.z]});
             }
             run(&mut s, "solid.split_face", p);
@@ -2915,18 +2915,18 @@ fn an_isoparametric_curve_on_a_moved_and_turned_part_runs_along_the_direction_sh
     for placing in PLACINGS {
         let (mut s, frame) = turned_part(block, true, placing);
         run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Mark"}));
-        let d = solidcraft_doc::apply_vector(&frame, Vec3::new(1.0, 1.0, 0.0));
+        let d = tanit_doc::apply_vector(&frame, Vec3::new(1.0, 1.0, 0.0));
         run(&mut s, "sketch.isoparametric_curve", json!({"face": shown(&frame, 15.0, 10.0, 10.0), "direction": [d.x, d.y, d.z]}));
         let sketch_frame = s.active_component_frame();
         run(&mut s, "sketch.finish", json!({}));
         let wires = run(&mut s, "sketch.inspect", json!({"sketch": "Mark"}))["wires"].clone();
-        let to_part = solidcraft_doc::mat_mul(&solidcraft_doc::mat_inverse(&frame).unwrap(), &sketch_frame);
+        let to_part = tanit_doc::mat_mul(&tanit_doc::mat_inverse(&frame).unwrap(), &sketch_frame);
         let mut ends: Vec<Vec3> = wires
             .as_array()
             .unwrap()
             .iter()
             .flat_map(|w| [w["start"].clone(), w["end"].clone()])
-            .map(|e| solidcraft_doc::apply_point(&to_part, Vec3::new(e[0].as_f64().unwrap(), e[1].as_f64().unwrap(), e[2].as_f64().unwrap())))
+            .map(|e| tanit_doc::apply_point(&to_part, Vec3::new(e[0].as_f64().unwrap(), e[1].as_f64().unwrap(), e[2].as_f64().unwrap())))
             .collect();
         ends.sort_by(|a, b| a.x.total_cmp(&b.x));
         assert!(ends.len() == 2 && near(ends[0], Vec3::new(5.0, 0.0, 10.0)) && near(ends[1], Vec3::new(25.0, 20.0, 10.0)), "{placing:?}: {ends:?}");
@@ -2951,10 +2951,10 @@ fn construction_picks_on_a_part_whose_move_is_pending_are_found_where_the_design
         let (mut s, frame) = turned_part(build, true, placing);
         // Where the design has the part: where it is shown once its moves are captured, and
         // where it was made while they are pending.
-        let design = if placing.1 { frame } else { solidcraft_doc::IDENTITY };
+        let design = if placing.1 { frame } else { tanit_doc::IDENTITY };
         let at = |x: f64, y: f64, z: f64| shown(&frame, x, y, z);
-        let placed = |x: f64, y: f64, z: f64| solidcraft_doc::apply_point(&design, Vec3::new(x, y, z));
-        let turned = |x: f64, y: f64, z: f64| solidcraft_doc::apply_vector(&design, Vec3::new(x, y, z));
+        let placed = |x: f64, y: f64, z: f64| tanit_doc::apply_point(&design, Vec3::new(x, y, z));
+        let turned = |x: f64, y: f64, z: f64| tanit_doc::apply_vector(&design, Vec3::new(x, y, z));
         // The plane touching the rod's side where it faces +Y, and its vertical axis.
         run(&mut s, "construct.plane.tangent", json!({"face": {"face": at(55.0, 10.0, 5.0)}, "at": at(50.0, 15.0, 5.0), "name": "Touch"}));
         run(&mut s, "construct.axis.through_cylinder", json!({"face": {"face": at(55.0, 10.0, 5.0)}, "name": "Spin"}));
@@ -2997,13 +2997,13 @@ fn offset_curve_picks_on_a_moved_and_turned_part_are_read_where_it_is_shown() {
         let sketch_frame = s.active_component_frame();
         run(&mut s, "sketch.finish", json!({}));
         let wires = run(&mut s, "sketch.inspect", json!({"sketch": "Mark"}))["wires"].clone();
-        let to_part = solidcraft_doc::mat_mul(&solidcraft_doc::mat_inverse(&frame).unwrap(), &sketch_frame);
+        let to_part = tanit_doc::mat_mul(&tanit_doc::mat_inverse(&frame).unwrap(), &sketch_frame);
         let mut ends: Vec<Vec3> = wires
             .as_array()
             .unwrap()
             .iter()
             .flat_map(|w| [w["start"].clone(), w["end"].clone()])
-            .map(|e| solidcraft_doc::apply_point(&to_part, Vec3::new(e[0].as_f64().unwrap(), e[1].as_f64().unwrap(), e[2].as_f64().unwrap())))
+            .map(|e| tanit_doc::apply_point(&to_part, Vec3::new(e[0].as_f64().unwrap(), e[1].as_f64().unwrap(), e[2].as_f64().unwrap())))
             .collect();
         ends.sort_by(|a, b| a.x.total_cmp(&b.x));
         assert!(ends.len() == 2 && near(ends[0], Vec3::new(0.0, 5.0, 10.0)) && near(ends[1], Vec3::new(30.0, 5.0, 10.0)), "{placing:?}: {ends:?}");
@@ -3052,7 +3052,7 @@ fn fold_jog_and_unfold_on_a_moved_and_turned_sheet() {
     };
     let unmoved = (Active::Part, true);
     for (cmd, extra) in [("sheet.fold", json!({"angle": "90 deg"})), ("sheet.jog", json!({"offset": 15}))] {
-        let params = |frame: &solidcraft_doc::Mat| {
+        let params = |frame: &tanit_doc::Mat| {
             let mut p = extra.clone();
             p["points"] = json!([shown(frame, 70.0, 0.0, 2.0), shown(frame, 70.0, 60.0, 2.0)]);
             p["fixed"] = shown(frame, 90.0, 30.0, 2.0);
@@ -3136,7 +3136,7 @@ fn a_revolve_to_a_plane_object_turns_to_it_in_a_moved_component() {
         json!({"sketch": "Ring", "axis": {"origin": [50, 0, 0], "dir": [0, 0, 1]}, "to": {"plane": {"origin": [50, 0, 0], "normal": [1, 0, 0]}}, "operation": "new", "name": "Turn"}),
     );
     let state = s.model.state();
-    let volume = solidcraft_doc::kernel::measure(&state.bodies.last().unwrap().body).unwrap().volume;
+    let volume = tanit_doc::kernel::measure(&state.bodies.last().unwrap().body).unwrap().volume;
     let quarter = std::f64::consts::PI * (10.0 * 10.0 - 5.0 * 5.0) * 5.0 / 4.0;
     assert!((volume - quarter).abs() < 1e-3 * quarter, "{volume} against {quarter}");
 }
@@ -3223,7 +3223,7 @@ fn surface_trim_keeps_and_planes_map_into_a_moved_and_turned_part() {
         assert!(close(wall, (0.0, 0.0, 0.0, 10.0)), "{placing:?}: wall {wall:?}");
 
         let (mut s, f) = turned_part(sheets, true, placing);
-        let n = solidcraft_doc::apply_vector(&f, Vec3::new(1.0, 0.0, 0.0));
+        let n = tanit_doc::apply_vector(&f, Vec3::new(1.0, 0.0, 0.0));
         let plane =
             json!({"body": "Floor", "plane": {"origin": shown(&f, 2.0, 0.0, 0.0), "normal": [n.x, n.y, n.z]}, "keep": shown(&f, 5.0, 5.0, 0.0)});
         run(&mut s, "surface.trim", plane);
@@ -3241,7 +3241,7 @@ fn surface_trim_keeps_and_planes_map_into_a_moved_and_turned_part() {
         assert!(close(floor, (0.0, 10.0, 0.0, 0.0)), "captured {captured}: floor cut by the wall's face {floor:?}");
 
         let (mut s, f) = turned_part(sheets, true, (Active::Part, captured));
-        let z = solidcraft_doc::apply_vector(&f, Vec3::new(0.0, 0.0, 1.0));
+        let z = tanit_doc::apply_vector(&f, Vec3::new(0.0, 0.0, 1.0));
         let curves = json!({"sketch": "Cut", "direction": [z.x, z.y, z.z]});
         run(&mut s, "surface.trim", json!({"body": "Floor", "curves": curves, "keep": shown(&f, 5.0, 5.0, 0.0)}));
         let floor = x_span(&s, "Floor");
@@ -3264,11 +3264,11 @@ fn redefining_a_trim_by_curves_in_a_turned_part_keeps_its_direction() {
         run(s, "sketch.finish", json!({}));
     };
     let saved = |s: &Session, id: u64| match s.doc.feature(id).map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::SurfaceTrim { curves: Some(c), .. }) => c.direction.map(|d| d.0),
+        Some(tanit_doc::FeatureKind::SurfaceTrim { curves: Some(c), .. }) => c.direction.map(|d| d.0),
         _ => None,
     };
     let (mut s, f) = turned_part(build, true, (Active::Part, true));
-    let z = solidcraft_doc::apply_vector(&f, Vec3::new(0.0, 0.0, 1.0));
+    let z = tanit_doc::apply_vector(&f, Vec3::new(0.0, 0.0, 1.0));
     let curves = json!({"sketch": "Cut", "curves": ["c"], "direction": [z.x, z.y, z.z]});
     let made = run(&mut s, "surface.trim", json!({"body": "Floor", "curves": curves, "keep": shown(&f, 5.0, 5.0, 0.0)}));
     let id = made["feature"].as_u64().unwrap();
@@ -3283,7 +3283,7 @@ fn redefining_a_trim_by_curves_in_a_turned_part_keeps_its_direction() {
     let (lo, hi) = own_bounds(&s, "Floor");
     assert!((lo.x - 3.0).abs() < 1e-6 && (hi.x - 10.0).abs() < 1e-6, "{lo:?} {hi:?}");
 
-    let tilted = solidcraft_doc::apply_vector(&f, Vec3::new(1.0, 0.0, 1.0));
+    let tilted = tanit_doc::apply_vector(&f, Vec3::new(1.0, 0.0, 1.0));
     let new = json!({"sketch": "Cut", "curves": ["c"], "direction": [tilted.x, tilted.y, tilted.z]});
     let params = json!({"body": "Floor", "curves": new, "keep": shown(&f, 5.0, 5.0, 0.0)});
     run(&mut s, "timeline.redefine", json!({"feature": id, "command": "surface.trim", "params": params}));
@@ -3314,7 +3314,7 @@ fn a_mutual_trims_other_keep_points_go_into_the_first_sheets_frame() {
     // The floor is shown moved by (37, -12, 5) and the wall 2 mm higher.
     let params = json!({"body": "Floor", "keep": [42, -7, 5], "with": "Wall", "keep_with": [[37, -7, 12]]});
     let made = run(&mut s, "surface.trim", params);
-    let Some(solidcraft_doc::FeatureKind::SurfaceTrim { keep_with, .. }) = made["feature"].as_u64().and_then(|id| s.doc.feature(id)).map(|f| &f.kind)
+    let Some(tanit_doc::FeatureKind::SurfaceTrim { keep_with, .. }) = made["feature"].as_u64().and_then(|id| s.doc.feature(id)).map(|f| &f.kind)
     else {
         panic!("no trim")
     };
@@ -3349,7 +3349,7 @@ fn a_combine_offset_on_a_face_of_a_moved_and_turned_tool_grows_that_face() {
     run(&mut s, "timeline.redefine", json!({"feature": made["feature"], "command": "solid.combine", "params": p}));
     let v = body_volume(&s, "Block");
     assert!((v - 4900.0).abs() < 1e-6, "picked again: {v}");
-    let Some(solidcraft_doc::FeatureKind::Combine { offset_faces, .. }) = made["feature"].as_u64().and_then(|id| s.doc.feature(id)).map(|f| &f.kind)
+    let Some(tanit_doc::FeatureKind::Combine { offset_faces, .. }) = made["feature"].as_u64().and_then(|id| s.doc.feature(id)).map(|f| &f.kind)
     else {
         panic!("no combine")
     };
@@ -3384,7 +3384,7 @@ fn a_revolve_about_an_axis_object_finds_the_sketch_where_the_part_is_shown() {
     let quarter = std::f64::consts::PI * (10.0 * 10.0 - 5.0 * 5.0) * 5.0 / 4.0;
     for placing in PLACINGS {
         let (mut s, frame) = turned_part(build, true, placing);
-        let z = solidcraft_doc::apply_vector(&frame, Vec3::Z);
+        let z = tanit_doc::apply_vector(&frame, Vec3::Z);
         let axis = json!({"origin": shown(&frame, 0.0, 0.0, 0.0), "dir": [z.x, z.y, z.z]});
         for (n, form) in point_forms(&axis["origin"]).into_iter().enumerate() {
             let name = format!("Turn{n}");
@@ -3417,7 +3417,7 @@ fn an_extrude_up_to_a_plane_or_a_point_in_the_air_measures_from_where_the_part_i
     };
     for placing in PLACINGS {
         let (mut s, frame) = turned_part(build, true, placing);
-        let up = solidcraft_doc::apply_vector(&frame, Vec3::Z);
+        let up = tanit_doc::apply_vector(&frame, Vec3::Z);
         let over = shown(&frame, 0.0, 0.0, 30.0);
         let under = shown(&frame, 10.0, 10.0, -8.0);
         for (n, form) in point_forms(&over).into_iter().enumerate() {
@@ -3459,7 +3459,7 @@ fn align_to_a_plane_object_lands_on_it_in_a_moved_and_turned_part() {
     for placing in PLACINGS {
         for from_plane in [false, true] {
             let (mut s, frame) = turned_part(build, true, placing);
-            let up = solidcraft_doc::apply_vector(&frame, Vec3::Z);
+            let up = tanit_doc::apply_vector(&frame, Vec3::Z);
             let p = if from_plane {
                 // The peg's bottom, as a plane facing down, onto the block's top face.
                 json!({"bodies": ["Peg"], "from_plane": {"origin": shown(&frame, 50.0, 0.0, 0.0), "normal": [-up.x, -up.y, -up.z]}, "to_face": shown(&frame, 20.0, 15.0, 20.0)})
@@ -3634,7 +3634,7 @@ fn a_face_extruded_up_to_a_point_on_a_moved_part_ends_where_it_is_shown() {
     let ceiling = |s: &mut Session| {
         run(s, "solid.box", json!({"length": 30, "width": 30, "height": 2, "corner": [-10, -10, 25], "operation": "new", "body_name": "Ceiling"}));
     };
-    let extrude = |s: &mut Session, face_frame: &solidcraft_doc::Mat, to_frame: &solidcraft_doc::Mat, placing: (Active, bool), what: &str| {
+    let extrude = |s: &mut Session, face_frame: &tanit_doc::Mat, to_frame: &tanit_doc::Mat, placing: (Active, bool), what: &str| {
         let p = json!({
             "face": shown(face_frame, 5.0, 5.0, 10.0),
             "face_body": "Source",
@@ -3666,7 +3666,7 @@ fn a_face_extruded_up_to_a_point_on_a_moved_part_ends_where_it_is_shown() {
     run(&mut s, "occurrence.move", json!({"occurrence": "Lid:1", "translate": [0, 0, 100], "capture": false}));
     let lid_frame = s.active_component_frame();
     run(&mut s, "component.activate", json!({"component": "root"}));
-    extrude(&mut s, &solidcraft_doc::IDENTITY, &lid_frame, (Active::Root, false), "ceiling in a moved lid part");
+    extrude(&mut s, &tanit_doc::IDENTITY, &lid_frame, (Active::Root, false), "ceiling in a moved lid part");
 }
 
 /// A pipe and a sweep along an edge of a block in a part moved and turned in the assembly, with
@@ -3708,7 +3708,7 @@ fn a_pipe_and_a_sweep_along_a_body_edge_find_it_where_the_part_is_shown() {
             }
             let (active, captured) = placing;
             let designed = Vec3::new(20.0, 0.0, 0.0);
-            let shown_middle = solidcraft_doc::apply_point(&frame, designed);
+            let shown_middle = tanit_doc::apply_point(&frame, designed);
             let lies_about = |s: &Session, about: Vec3| {
                 for body in ["Tube", "Rail"] {
                     let (lo, hi) = world_bbox(s, body);

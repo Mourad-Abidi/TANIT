@@ -3,13 +3,13 @@ use crate::raster;
 
 use egui::{ColorImage, Rect, TextureId};
 use serde_json::json;
-use solidcraft_engine::panels::LogicalRect;
-use solidcraft_ui_egui::{
+use std::collections::HashMap;
+use tanit_engine::panels::LogicalRect;
+use tanit_ui_egui::{
     panel_runtime::HostSection,
     scenario::{self, Harness},
     ui_kit::LayoutMode,
 };
-use std::collections::HashMap;
 
 fn panel<'a>(h: &'a Harness, id: &str) -> &'a HostSection {
     h.app.universal_panel_frame().unwrap().layout.sections.iter().find(|section| section.instance.0 == id).unwrap()
@@ -21,7 +21,7 @@ fn rect(value: LogicalRect) -> Rect {
 
 #[test]
 fn appearance_and_browser_folds_keep_handles_and_render_both_states() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/disclosure-review");
     std::fs::create_dir_all(&dir).unwrap();
     for dark in [false, true] {
@@ -31,7 +31,7 @@ fn appearance_and_browser_folds_keep_handles_and_render_both_states() {
         h.call("ui.set", json!({"dark":dark}));
         h.app.ui.layout = LayoutMode::Floating;
         h.app.run("solid.box", json!({"length":10,"width":10,"height":10})).unwrap();
-        h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: "Body1".into() }];
+        h.app.session.selection = vec![tanit_engine::Sel::Body { name: "Body1".into() }];
         h.app.start("appearance.assign");
         h.frames(3);
         for open in [true, false] {
@@ -46,8 +46,8 @@ fn appearance_and_browser_folds_keep_handles_and_render_both_states() {
             assert_eq!(scenario::handle_at("appearance:search").is_some(), open);
             // Fresh context transfers all textures to the software renderer, including fonts.
             h.ctx = egui::Context::default();
-            solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-            solidcraft_theme::apply(&h.ctx);
+            tanit_ui_egui::fonts::setup_fonts(&h.ctx);
+            tanit_theme::apply(&h.ctx);
             let mut textures: HashMap<TextureId, ColorImage> = HashMap::new();
             for _ in 0..8 {
                 raster::paint(&mut h, &mut textures, vec![]);
@@ -66,14 +66,14 @@ fn appearance_and_browser_folds_keep_handles_and_render_both_states() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }
 
 #[test]
 fn trim_cutting_sheet_and_missing_inputs_render_at_full_and_small_sizes() {
     use cad_values::Vec3;
-    use solidcraft_engine::Sel;
-    use solidcraft_ui_egui::dialogs;
+    use tanit_engine::Sel;
+    use tanit_ui_egui::dialogs;
 
     let dir = std::env::var_os("SOLIDCRAFT_SCENARIO_SHOTS")
         .map(std::path::PathBuf::from)
@@ -99,8 +99,8 @@ fn trim_cutting_sheet_and_missing_inputs_render_at_full_and_small_sizes() {
         h.app.run("view.fit", json!({})).unwrap();
         h.app.start("surface.trim");
         h.ctx = egui::Context::default();
-        solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-        solidcraft_theme::apply(&h.ctx);
+        tanit_ui_egui::fonts::setup_fonts(&h.ctx);
+        tanit_theme::apply(&h.ctx);
         let mut textures = HashMap::new();
         let size = egui::vec2(width as f32, height as f32);
         for state in ["missing", "ready"] {
@@ -144,7 +144,7 @@ fn render_browser_uses_shared_rows_in_both_lenses_and_themes() {
     for dark in [false, true] {
         let mut h = Harness::new();
         h.app.home.open = false;
-        h.app.session.run_script(&solidcraft_engine::sample::script()).unwrap();
+        h.app.session.run_script(&tanit_engine::sample::script()).unwrap();
         h.app.run("solid.box", json!({"corner":[60,0,0],"length":10,"width":10,"height":10,"body_name":"Detail block"})).unwrap();
         h.app.run("appearance.assign", json!({"bodies":["Plate"],"appearance":"ABS - Red"})).unwrap();
         h.app.run("appearance.assign", json!({"bodies":["Detail block"],"appearance":"ABS - Blue"})).unwrap();
@@ -162,8 +162,8 @@ fn render_browser_uses_shared_rows_in_both_lenses_and_themes() {
         h.app.run("render.settings.set", json!({"name":"Detail","set":{"job":{"method":"raster"}}})).unwrap();
         h.call("ui.workspace", json!({"workspace":"render"}));
         h.ctx = egui::Context::default();
-        solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-        solidcraft_theme::apply(&h.ctx);
+        tanit_ui_egui::fonts::setup_fonts(&h.ctx);
+        tanit_theme::apply(&h.ctx);
         let mut textures: HashMap<TextureId, ColorImage> = HashMap::new();
         for _ in 0..8 {
             raster::paint(&mut h, &mut textures, vec![]);
@@ -194,7 +194,7 @@ fn render_browser_uses_shared_rows_in_both_lenses_and_themes() {
             for action in ["render:tree:lights:add", "render:tree:light:0:solo", "render:tree:light:0:mute", "render:tree:shots:add"] {
                 assert!(scenario::rect_of(action).is_some(), "{action}");
             }
-            assert_eq!(solidcraft_theme::is_dark(), dark);
+            assert_eq!(tanit_theme::is_dark(), dark);
             assert_eq!(scenario::rect_of("render:tree:look:0").is_some(), lens == "look");
             let browser = rect(panel(&h, "render-browser").outer);
             let screenshot = raster::raster(&mut h, &textures, output);
@@ -215,7 +215,7 @@ fn render_browser_uses_shared_rows_in_both_lenses_and_themes() {
 
 #[test]
 fn stand_up_memory_controls_apply_and_forget_with_visible_evidence() {
-    use solidcraft_ui_egui::stand_up::Answer;
+    use tanit_ui_egui::stand_up::Answer;
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/stand-up-memory-review");
     std::fs::create_dir_all(&dir).unwrap();
     let mut h = Harness::new();
@@ -228,10 +228,7 @@ fn stand_up_memory_controls_apply_and_forget_with_visible_evidence() {
     let reveal = |h: &mut Harness, handles: &[&str]| {
         for _ in 0..32 {
             let page = scenario::rect_of("dialog:page_body").unwrap();
-            if handles
-                .iter()
-                .all(|name| scenario::handle_at(name).is_some_and(|at| page.shrink(solidcraft_theme::Tokens::get().space_16).contains(at)))
-            {
+            if handles.iter().all(|name| scenario::handle_at(name).is_some_and(|at| page.shrink(tanit_theme::Tokens::get().space_16).contains(at))) {
                 return;
             }
             h.call("ui.scroll", json!({"x":page.center().x,"y":page.center().y,"delta":-100}));
@@ -260,8 +257,8 @@ fn stand_up_memory_controls_apply_and_forget_with_visible_evidence() {
     assert_eq!(h.app.preferences.stand_up_answers.get(&digest), None);
     let capture = |h: &mut Harness, name: &str| {
         h.ctx = egui::Context::default();
-        solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-        solidcraft_theme::apply(&h.ctx);
+        tanit_ui_egui::fonts::setup_fonts(&h.ctx);
+        tanit_theme::apply(&h.ctx);
         let mut textures: HashMap<TextureId, ColorImage> = HashMap::new();
         for _ in 0..8 {
             raster::paint(h, &mut textures, vec![]);
@@ -294,8 +291,8 @@ fn stand_up_memory_controls_apply_and_forget_with_visible_evidence() {
         // The raster pass keeps its own clock; the harness goes on with a fresh context, so its
         // later frames are not earlier than the ones the raster pass ran.
         h.ctx = egui::Context::default();
-        solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-        solidcraft_theme::apply(&h.ctx);
+        tanit_ui_egui::fonts::setup_fonts(&h.ctx);
+        tanit_theme::apply(&h.ctx);
     };
     capture(&mut h, "preferences.png");
     h.call("ui.prefs", json!({"button":"ok", "stand_up_unknown":"ask"}));
@@ -308,9 +305,9 @@ fn stand_up_memory_controls_apply_and_forget_with_visible_evidence() {
     assert!(h.app.stand_up.is_some());
     capture(&mut h, "first-offer.png");
     h.step(&json!({"click":{"handle":"stand_up:stand"}})).unwrap();
-    let stood = solidcraft_engine::view::bounds(&h.app.session).unwrap();
+    let stood = tanit_engine::view::bounds(&h.app.session).unwrap();
     h.app.open_path_with(&path, &Default::default()).unwrap();
     assert!(h.app.stand_up.is_none());
-    assert_eq!(solidcraft_engine::view::bounds(&h.app.session).unwrap(), stood);
+    assert_eq!(tanit_engine::view::bounds(&h.app.session).unwrap(), stood);
     capture(&mut h, "reopened.png");
 }

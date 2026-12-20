@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -97,9 +97,9 @@ fn legacy_hole_names_keep_their_numbering_until_a_point_is_lost() {
     let plate = three_hole_plate();
     let mut old: Value = serde_json::from_str(&plate.doc.to_json()).unwrap();
     // The design as the release before v67 (`hole-point-face-roles.rs`) saved it.
-    old["format"] = json!(solidcraft_doc::format::format_string(66));
+    old["format"] = json!(tanit_doc::format::format_string(66));
     old.as_object_mut().unwrap().remove("format_pending");
-    let mut legacy = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let mut legacy = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
     let legacy_names = |s: &mut Session| {
         let result = run(s, "model.faces", json!({"body": "Body1"}));
         let mut names: Vec<_> = result["faces"]
@@ -174,7 +174,7 @@ fn linked_cosmetic_threads_keep_their_bodies_placements_and_saved_records() {
     run(&mut reopened, "doc.open", json!({"path": assembly}));
     check(&reopened);
     // A fresh evaluation must work without either the source or the saved model cache.
-    check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+    check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
     // Older STEP readers may have stored these same two bodies in the opposite order.
     let mut renumbered = (*s.doc).clone();
     let f = renumbered.feature_mut(feature).unwrap();
@@ -182,7 +182,7 @@ fn linked_cosmetic_threads_keep_their_bodies_placements_and_saved_records() {
     f.body_names.reverse();
     f.link_faces.reverse();
     f.link_threads.reverse();
-    fn reverse_indices(nodes: &mut [solidcraft_doc::kernel::StepNode]) {
+    fn reverse_indices(nodes: &mut [tanit_doc::kernel::StepNode]) {
         for node in nodes {
             for index in &mut node.bodies {
                 assert!(*index < 2);
@@ -191,7 +191,7 @@ fn linked_cosmetic_threads_keep_their_bodies_placements_and_saved_records() {
             reverse_indices(&mut node.children);
         }
     }
-    if let solidcraft_doc::FeatureKind::Import { components, .. } = &mut f.kind {
+    if let tanit_doc::FeatureKind::Import { components, .. } = &mut f.kind {
         assert!(!components.is_empty());
         reverse_indices(components);
     }
@@ -297,7 +297,7 @@ fn linked_cosmetic_threads_refuse_invalid_saved_records_without_partial_state() 
             1 => record.end = record.start - 1.0,
             _ => record.starts = 9,
         }
-        let opened = Session::new(solidcraft_doc::Document::from_json(&doc.to_json()).unwrap());
+        let opened = Session::new(tanit_doc::Document::from_json(&doc.to_json()).unwrap());
         let error = opened.model.result(feature).unwrap().error.as_deref().unwrap();
         assert!(error.contains("invalid cosmetic thread record"), "{error}");
         assert!(opened.model.state().threads.is_empty());
@@ -413,7 +413,7 @@ fn update_links_follows_the_canvases_a_linked_design_brings() {
     assert!(!pairs.is_empty() && pairs.iter().all(|p| p.as_array().is_some_and(|p| p.len() == 2 && p.iter().all(|id| id.is_u64()))), "{saved}");
     let mut text = saved.clone();
     text["canvases"][0][0] = json!("00000000000000000000000034");
-    assert!(serde_json::from_value::<solidcraft_doc::DesignLink>(text).is_err(), "a text canvas id in a link is refused");
+    assert!(serde_json::from_value::<tanit_doc::DesignLink>(text).is_err(), "a text canvas id in a link is refused");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -431,13 +431,13 @@ fn a_design_held_in_the_session_is_inserted_without_being_saved_first() {
     let mut source = Session::default();
     run(&mut source, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Cube"}));
     run(&mut source, "material.assign", json!({"bodies": ["Cube"], "material": "Steel"}));
-    source.doc_mut().appearances.bodies.insert("Cube".into(), solidcraft_doc::appearance::Look::custom([12, 34, 56], 0.4));
+    source.doc_mut().appearances.bodies.insert("Cube".into(), tanit_doc::appearance::Look::custom([12, 34, 56], 0.4));
     run(&mut source, "document.metadata.set", json!({"values": {"part_number": "P-1", "revision": "A"}}));
     assert!(source.path.is_none(), "the design has no file yet");
     let faces: Vec<String> = {
         let state = source.world_state().unwrap();
         let body = state.bodies.iter().find(|b| b.name == "Cube").expect("the design has its body");
-        solidcraft_doc::naming::face_names(body).as_ref().clone()
+        tanit_doc::naming::face_names(body).as_ref().clone()
     };
 
     let mut s = Session::default();
@@ -475,10 +475,10 @@ fn properties_part(path: &Path, material: &str, density: Option<f64>, color: [u8
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Cube"}));
     if let Some(density) = density {
-        s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial { name: material.into(), density, appearance: None, physical_card: None });
+        s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: material.into(), density, appearance: None, physical_card: None });
     }
     run(&mut s, "material.assign", json!({"bodies": ["Cube"], "material": material}));
-    s.doc_mut().appearances.bodies.insert("Cube".into(), solidcraft_doc::appearance::Look::custom(color, 0.4));
+    s.doc_mut().appearances.bodies.insert("Cube".into(), tanit_doc::appearance::Look::custom(color, 0.4));
     run(&mut s, "file.save", json!({"path": path}));
     s
 }
@@ -524,7 +524,7 @@ fn linked_design_properties_follow_source_only_edits_and_keep_local_overrides() 
     let mut s = Session::default();
     let c = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     run(&mut part, "material.assign", json!({"bodies": ["Cube"], "material": "Aluminum"}));
-    part.doc_mut().appearances.bodies.insert("Cube".into(), solidcraft_doc::appearance::Look::custom([80, 90, 100], 0.4));
+    part.doc_mut().appearances.bodies.insert("Cube".into(), tanit_doc::appearance::Look::custom([80, 90, 100], 0.4));
     run(&mut part, "file.save", json!({}));
     assert_eq!(run(&mut s, "component.update_links", json!({}))["updated"].as_array().unwrap().len(), 1);
     assert_link_properties(&mut s, c, "Aluminum", 2.7, [80, 90, 100]);
@@ -533,11 +533,11 @@ fn linked_design_properties_follow_source_only_edits_and_keep_local_overrides() 
     run(&mut s, "edit.redo", json!({}));
     assert_link_properties(&mut s, c, "Aluminum", 2.7, [80, 90, 100]);
     run(&mut s, "material.assign", json!({"bodies": ["Cube"], "material": "Brass"}));
-    s.doc_mut().appearances.bodies.insert("Cube".into(), solidcraft_doc::appearance::Look::custom([1, 2, 3], 0.4));
+    s.doc_mut().appearances.bodies.insert("Cube".into(), tanit_doc::appearance::Look::custom([1, 2, 3], 0.4));
     run(&mut part, "material.assign", json!({"bodies": ["Cube"], "material": "Steel"}));
     run(&mut part, "file.save", json!({}));
     run(&mut s, "component.update_links", json!({}));
-    assert_link_properties(&mut s, c, "Brass", solidcraft_doc::material_density("Brass").unwrap(), [1, 2, 3]);
+    assert_link_properties(&mut s, c, "Brass", tanit_doc::material_density("Brass").unwrap(), [1, 2, 3]);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -547,12 +547,7 @@ fn linked_design_properties_do_not_replace_conflicting_custom_materials() {
     let file = dir.join("source.solidcraft");
     properties_part(&file, "Custom alloy", Some(4.2), [12, 34, 56]);
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 9.0,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 9.0, appearance: None, physical_card: None });
     let c = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     let p = run(&mut s, "component.properties", json!({"component": c}));
     let assigned = p["bodies"][0]["material"].as_str().unwrap();
@@ -571,12 +566,7 @@ fn linked_bodies_with_one_conflicting_material_share_its_copy() {
     let file = dir.join("source.solidcraft");
     properties_part(&file, "Custom alloy", Some(4.2), [12, 34, 56]);
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 9.0,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 9.0, appearance: None, physical_card: None });
     let mut assigned = Vec::new();
     for _ in 0..3 {
         let c = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
@@ -602,12 +592,7 @@ fn legacy_duplicate_linked_materials_consolidate_on_insert_and_keep_tracking_upd
     properties_part(&file_b, "Another alloy", Some(3.1), [90, 80, 70]);
 
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 9.0,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 9.0, appearance: None, physical_card: None });
     let c1 = run(&mut s, "component.insert_design", json!({"path": file_a}))["component"].as_u64().unwrap();
     let c2 = run(&mut s, "component.insert_design", json!({"path": file_a}))["component"].as_u64().unwrap();
 
@@ -616,14 +601,14 @@ fn legacy_duplicate_linked_materials_consolidate_on_insert_and_keep_tracking_upd
     let canonical = s.doc.user_materials.iter().find(|m| m.name == "Custom alloy (linked 1)").unwrap().clone();
     let body2 = s.doc.links[&c2].feature;
     let body2_name = s.model.state().bodies.iter().find(|b| b.feature == body2).unwrap().name.clone();
-    for i in 2..solidcraft_doc::MAX_USER_MATERIALS {
+    for i in 2..tanit_doc::MAX_USER_MATERIALS {
         let mut dup = canonical.clone();
         dup.name = format!("Custom alloy (linked {i})");
         s.doc_mut().user_materials.push(dup);
     }
-    assert_eq!(s.doc.user_materials.len(), solidcraft_doc::MAX_USER_MATERIALS);
+    assert_eq!(s.doc.user_materials.len(), tanit_doc::MAX_USER_MATERIALS);
     let dup2 = s.doc.user_material("Custom alloy (linked 2)").unwrap().clone();
-    let dup2_fp = solidcraft_doc::LinkedBodyProperties::fingerprint(&dup2).unwrap();
+    let dup2_fp = tanit_doc::LinkedBodyProperties::fingerprint(&dup2).unwrap();
     s.doc_mut().materials.insert(body2_name.clone(), "Custom alloy (linked 2)".into());
     let snap2 = &mut s.doc_mut().links.get_mut(&c2).unwrap().inherited[0];
     snap2.material = "Custom alloy (linked 2)".into();
@@ -659,12 +644,7 @@ fn update_links_consolidates_pinned_duplicates_and_remaps_configuration_cells() 
     properties_part(&file, "Custom alloy", Some(4.2), [12, 34, 56]);
 
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 9.0,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 9.0, appearance: None, physical_card: None });
     let _c1 = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     let c2 = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     let body2_feat = s.doc.links[&c2].feature;
@@ -672,12 +652,12 @@ fn update_links_consolidates_pinned_duplicates_and_remaps_configuration_cells() 
 
     let mut dup2 = s.doc.user_material("Custom alloy (linked 1)").unwrap().clone();
     dup2.name = "Custom alloy (linked 2)".into();
-    let dup2_fp = solidcraft_doc::LinkedBodyProperties::fingerprint(&dup2).unwrap();
+    let dup2_fp = tanit_doc::LinkedBodyProperties::fingerprint(&dup2).unwrap();
     s.doc_mut().user_materials.push(dup2);
     s.doc_mut().materials.insert(body2_name.clone(), "Custom alloy (linked 2)".into());
     s.doc_mut().links.get_mut(&c2).unwrap().inherited[0].material = "Custom alloy (linked 2)".into();
     s.doc_mut().links.get_mut(&c2).unwrap().inherited[0].material_fingerprint = Some(dup2_fp);
-    s.doc_mut().configs.columns.push(solidcraft_doc::config::Column::Material(body2_name.clone()));
+    s.doc_mut().configs.columns.push(tanit_doc::config::Column::Material(body2_name.clone()));
     s.doc_mut().add_configuration_row("Alt".into(), vec!["Custom alloy (linked 2)".into()]).unwrap();
 
     run(&mut s, "component.update_links", json!({}));
@@ -698,12 +678,7 @@ fn orphaned_linked_materials_are_pruned_on_update_and_component_delete() {
     let mut part = properties_part(&file, "Custom alloy", Some(4.2), [12, 34, 56]);
 
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 9.0,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 9.0, appearance: None, physical_card: None });
     let c = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     assert_eq!(s.doc.user_materials.len(), 2);
     assert!(s.doc.user_material("Custom alloy (linked 1)").is_some());
@@ -738,19 +713,14 @@ fn user_created_material_with_linked_suffix_is_never_pruned_or_consolidated() {
 
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "LocalBox"}));
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Workshop alloy".into(),
-        density: 4.2,
-        appearance: None,
-        physical_card: None,
-    });
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Workshop alloy".into(), density: 4.2, appearance: None, physical_card: None });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial {
         name: "Workshop alloy (linked 1)".into(),
         density: 4.2,
         appearance: None,
         physical_card: None,
     });
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial {
         name: "Unused authored (linked 1)".into(),
         density: 2.5,
         appearance: None,
@@ -788,8 +758,8 @@ fn truncated_64_char_prefix_does_not_consolidate_unrelated_long_material_names()
     properties_part(&file, &name_pb, Some(4.2), [12, 34, 56]);
 
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial { name: name_pa.clone(), density: 4.2, appearance: None, physical_card: None });
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial { name: name_pb.clone(), density: 9.0, appearance: None, physical_card: None });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: name_pa.clone(), density: 4.2, appearance: None, physical_card: None });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: name_pb.clone(), density: 9.0, appearance: None, physical_card: None });
     let c = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     let p = run(&mut s, "component.properties", json!({"component": c}));
     let assigned = p["bodies"][0]["material"].as_str().unwrap().to_string();
@@ -815,23 +785,13 @@ fn deleting_subcomponent_of_surviving_import_clears_its_material_and_prunes_link
     let mut part = Session::default();
     run(&mut part, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "First"}));
     run(&mut part, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [20, 0, 0], "body_name": "Second"}));
-    part.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 4.2,
-        appearance: None,
-        physical_card: None,
-    });
+    part.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 4.2, appearance: None, physical_card: None });
     run(&mut part, "material.assign", json!({"bodies": ["First"], "material": "Custom alloy"}));
     run(&mut part, "material.assign", json!({"bodies": ["Second"], "material": "Steel"}));
     run(&mut part, "file.save_as", json!({"path": file}));
 
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Custom alloy".into(),
-        density: 9.0,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Custom alloy".into(), density: 9.0, appearance: None, physical_card: None });
     let parent = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     assert!(s.doc.user_material("Custom alloy (linked 1)").is_some());
 
@@ -857,12 +817,7 @@ fn linked_design_properties_keep_distinct_names_for_equal_material_properties() 
     let file = dir.join("source.solidcraft");
     properties_part(&file, "Source alloy", Some(4.2), [12, 34, 56]);
     let mut s = Session::default();
-    s.doc_mut().user_materials.push(solidcraft_doc::UserMaterial {
-        name: "Different alloy".into(),
-        density: 4.2,
-        appearance: None,
-        physical_card: None,
-    });
+    s.doc_mut().user_materials.push(tanit_doc::UserMaterial { name: "Different alloy".into(), density: 4.2, appearance: None, physical_card: None });
     let c = run(&mut s, "component.insert_design", json!({"path": file}))["component"].as_u64().unwrap();
     assert_link_properties(&mut s, c, "Source alloy", 4.2, [12, 34, 56]);
     let count = s.doc.user_materials.len();
@@ -1014,12 +969,12 @@ fn linked_design_properties_update_density_without_geometry_and_keep_edited_card
 #[test]
 fn linked_design_properties_keep_opaque_pbr_and_face_color_after_reload() {
     use cad_values::Vec3;
-    use solidcraft_doc::appearance::{FaceLook, Look};
+    use tanit_doc::appearance::{FaceLook, Look};
     let dir = folder("properties-optics");
     let file = dir.join("source.solidcraft");
     let mut part = properties_part(&file, "Steel", None, [12, 34, 56]);
     let mut look = Look::custom([12, 34, 56], 1.0);
-    look.pbr = Some(solidcraft_doc::pbr_appearance::PbrParameters::new(0.8, 0.23, 1.5).unwrap());
+    look.pbr = Some(tanit_doc::pbr_appearance::PbrParameters::new(0.8, 0.23, 1.5).unwrap());
     part.doc_mut().appearances.bodies.insert("Cube".into(), look.clone());
     let top = Vec3::new(5.0, 5.0, 10.0);
     part.doc_mut().appearances.faces.push(FaceLook {
@@ -1039,7 +994,7 @@ fn linked_design_properties_keep_opaque_pbr_and_face_color_after_reload() {
         let state = s.model.state();
         let body = state.bodies.iter().find(|b| b.component == c).unwrap();
         assert_eq!(s.doc.model_body_look(body), Some(look.clone()));
-        let face = solidcraft_doc::appearance::face_index_at(body, top).unwrap();
+        let face = tanit_doc::appearance::face_index_at(body, top).unwrap();
         let face_looks = s.doc.face_colors(body);
         let face_look = &face_looks.iter().find(|(f, _)| *f == face).unwrap().1;
         assert_eq!(face_look.color, [190, 20, 30]);
@@ -1057,7 +1012,7 @@ fn linked_design_properties_keep_opaque_pbr_and_face_color_after_reload() {
 #[test]
 fn linked_face_overrides_update_independently_and_preserve_local_edits_and_removals() {
     use cad_values::Vec3;
-    use solidcraft_doc::appearance::{FaceLook, Look};
+    use tanit_doc::appearance::{FaceLook, Look};
     let dir = folder("properties-faces");
     let file = dir.join("source.solidcraft");
     let mut part = properties_part(&file, "Steel", None, [12, 34, 56]);
@@ -1079,7 +1034,7 @@ fn linked_face_overrides_update_independently_and_preserve_local_edits_and_remov
     let color = |s: &Session, point| {
         let state = s.model.state();
         let body = state.bodies.iter().find(|b| b.component == c).unwrap();
-        let index = solidcraft_doc::appearance::face_index_at(body, point).unwrap();
+        let index = tanit_doc::appearance::face_index_at(body, point).unwrap();
         s.doc.face_colors(body).into_iter().find(|(face, _)| *face == index).map(|(_, look)| look.color)
     };
     assert_eq!(color(&s, top), Some([190, 20, 30]));
@@ -1144,7 +1099,7 @@ fn linked_properties_update_every_component_and_session_sharing_a_cached_source(
 
 #[test]
 fn linked_face_removal_without_a_body_look_does_not_reveal_baked_source_paint() {
-    use solidcraft_doc::appearance::{FaceLook, Look};
+    use tanit_doc::appearance::{FaceLook, Look};
     let dir = folder("properties-unpainted-body");
     let file = dir.join("source.solidcraft");
     let mut part = properties_part(&file, "Steel", None, [12, 34, 56]);
@@ -1173,8 +1128,8 @@ fn linked_face_removal_without_a_body_look_does_not_reveal_baked_source_paint() 
 
 #[test]
 fn linked_split_face_strips_keep_distinct_colours_through_link_reopen_update_and_local_edits() {
-    use solidcraft_doc::appearance::Look;
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_doc::appearance::Look;
+    use tanit_kernel::api::record::Vec3;
 
     let dir = folder("split-face-strip-colours");
     let part_path = dir.join("cp.sc");
@@ -1194,7 +1149,7 @@ fn linked_split_face_strips_keep_distinct_colours_through_link_reopen_update_and
         let idx = {
             let state = s.model.state();
             let b = state.body("Bar")?;
-            solidcraft_doc::appearance::face_index_at(b, Vec3::new(pt[0], pt[1], pt[2]))?
+            tanit_doc::appearance::face_index_at(b, Vec3::new(pt[0], pt[1], pt[2]))?
         };
         let out = run(s, "appearance.chain", json!({"target": {"body": "Bar", "face": idx}}));
         out["steps"][0]["look"]["color"].as_str().map(String::from)
@@ -1203,7 +1158,7 @@ fn linked_split_face_strips_keep_distinct_colours_through_link_reopen_update_and
         let state = s.model.state();
         let b = state.body("Bar")?;
         let p = Vec3::new(pt[0], pt[1], pt[2]);
-        let idx = solidcraft_doc::appearance::face_index_at(b, p)?;
+        let idx = tanit_doc::appearance::face_index_at(b, p)?;
         s.doc.face_colors(b).into_iter().find(|(i, _)| *i == idx).map(|(_, l)| l.color)
     };
 
@@ -1218,7 +1173,7 @@ fn linked_split_face_strips_keep_distinct_colours_through_link_reopen_update_and
     assert_eq!(chain_color(&mut asm, [15.0, 5.0, 10.0]).as_deref(), Some("#00ff00"));
     assert_eq!(chain_color(&mut asm, [25.0, 5.0, 10.0]).as_deref(), Some("#0000ff"));
     assert!(
-        asm.doc.appearances.faces.iter().all(|f| f.name.as_deref().is_some_and(solidcraft_doc::naming::names_split_piece)),
+        asm.doc.appearances.faces.iter().all(|f| f.name.as_deref().is_some_and(tanit_doc::naming::names_split_piece)),
         "linked split strip face overrides should carry piece-role qualifiers: {:?}",
         asm.doc.appearances.faces
     );
@@ -1283,7 +1238,7 @@ fn linked_split_face_strips_keep_distinct_colours_through_link_reopen_update_and
 
 #[test]
 fn unchanged_linked_face_overrides_do_not_reorder_assignments_or_report_updates() {
-    use solidcraft_doc::appearance::{FaceLook, Look};
+    use tanit_doc::appearance::{FaceLook, Look};
     let dir = folder("properties-face-cache");
     let file = dir.join("source.solidcraft");
     let mut part = properties_part(&file, "Steel", None, [12, 34, 56]);
@@ -1350,9 +1305,9 @@ fn linked_design_properties_repair_old_links_without_overwriting_assignments() {
     assert_link_properties(&mut s, c, "Steel", 7.85, [12, 34, 56]);
     s.doc_mut().links.get_mut(&c).unwrap().inherited.clear();
     run(&mut s, "material.assign", json!({"bodies": ["Cube"], "material": "Brass"}));
-    s.doc_mut().appearances.bodies.insert("Cube".into(), solidcraft_doc::appearance::Look::custom([1, 2, 3], 0.4));
+    s.doc_mut().appearances.bodies.insert("Cube".into(), tanit_doc::appearance::Look::custom([1, 2, 3], 0.4));
     run(&mut s, "component.update_links", json!({}));
-    assert_link_properties(&mut s, c, "Brass", solidcraft_doc::material_density("Brass").unwrap(), [1, 2, 3]);
+    assert_link_properties(&mut s, c, "Brass", tanit_doc::material_density("Brass").unwrap(), [1, 2, 3]);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -1432,7 +1387,7 @@ fn linked_part_properties_of_old_links_fill_gaps_without_overwriting_and_follow_
     let mut s = Session::default();
     let c = run(&mut s, "component.insert_design", json!({"path": first}))["component"].as_u64().unwrap();
     // A link made before it kept the properties it took: what the component has is its own.
-    s.doc_mut().links.get_mut(&c).unwrap().inherited_metadata = solidcraft_doc::Metadata::default();
+    s.doc_mut().links.get_mut(&c).unwrap().inherited_metadata = tanit_doc::Metadata::default();
     run(&mut s, "component.metadata.set", json!({"component": c, "part_number": "LOCAL", "revision": null}));
     let r = run(&mut s, "component.update_links", json!({}));
     assert_eq!(part_property(&s, c, "part_number").as_deref(), Some("LOCAL"));
@@ -1568,7 +1523,7 @@ fn relink_takes_a_json_design_as_insert_design_does() {
     let (container, plain) = (dir.join("source.sc"), dir.join("source.json"));
     part(&container, 30);
     part(&plain, 45);
-    assert!(!solidcraft_io::is_design_container(&std::fs::read(&plain).unwrap()), "file.save writes a .json design as plain JSON");
+    assert!(!tanit_io::is_design_container(&std::fs::read(&plain).unwrap()), "file.save writes a .json design as plain JSON");
     let mut s = Session::default();
     let component = run(&mut s, "component.insert_design", json!({"path": container}))["component"].as_u64().unwrap();
     let to_json = run(&mut s, "component.relink", json!({"component": component, "path": plain}));
@@ -1611,7 +1566,7 @@ fn relink_keeps_joint_definitions_and_reports_solver_diagnostics() {
     // A deliberately lost named face exercises the ordinary solver diagnostics, without
     // requiring relink to guess which face of a different design was intended.
     let joint = s.doc_mut().assembly.joints.first_mut().unwrap();
-    joint.b.snap = solidcraft_doc::joints::Snap::FaceCenter { pick: cad_values::Vec3::ZERO, face: Some("no-such-linked-face".to_string()), x: None };
+    joint.b.snap = tanit_doc::joints::Snap::FaceCenter { pick: cad_values::Vec3::ZERO, face: Some("no-such-linked-face".to_string()), x: None };
     s.refresh();
     let result = run(&mut s, "component.relink", json!({"component": component, "path": replacement}));
     assert!(result["joint_errors"].as_array().unwrap().iter().any(|e| e["name"] == "Seat"));
@@ -1830,7 +1785,7 @@ fn relink_of_one_placement_keeps_timeline_groups_contiguous_and_patterns_intact(
 
     let reply = run(&mut s, "component.relink", json!({"component": orig_comp, "occurrence": first_occ, "path": taller}));
     assert_eq!(reply["warnings"], json!([]), "{reply}");
-    assert_eq!(solidcraft_doc::non_contiguous_timeline_group(&s.doc.features, &s.doc.timeline_groups), None);
+    assert_eq!(tanit_doc::non_contiguous_timeline_group(&s.doc.features, &s.doc.timeline_groups), None);
     assert!(s.model.results.iter().all(|r| r.error.is_none() && r.warning.is_none()));
     // untouched(1000) + relinked(2000) + pattern copy(2000) = 5,000 mm³.
     assert!((volume(&mut s) - 5000.0).abs() < 1e-3, "volume {}", volume(&mut s));
@@ -1908,7 +1863,7 @@ fn relink_of_one_placement_moves_its_joints_to_the_same_faces() {
     let (index, face) = {
         let state = s.model.state();
         let body = state.bodies.iter().find(|b| b.component == component).unwrap();
-        let names = solidcraft_doc::naming::face_names(body);
+        let names = tanit_doc::naming::face_names(body);
         (names.len() - 1, names[names.len() - 1].clone())
     };
     run(
@@ -1924,7 +1879,7 @@ fn relink_of_one_placement_moves_its_joints_to_the_same_faces() {
     let names = {
         let state = s.model.state();
         let body = state.bodies.iter().find(|b| b.component == linked).unwrap();
-        solidcraft_doc::naming::face_names(body).to_vec()
+        tanit_doc::naming::face_names(body).to_vec()
     };
     let moved = s.doc.assembly.joints[0].b.snap.face_names().into_iter().next().cloned().unwrap();
     assert_ne!(moved, face);
@@ -2071,7 +2026,7 @@ fn linked_configurations_keep_distinct_sizes_through_reuse_updates_and_offline_r
     for (occurrence, length) in occurrences.into_iter().zip([27.0, 30.0, 30.0]) {
         assert_variant_length(&mut reopened, occurrence, length);
     }
-    let mut uncached = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut uncached = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     for (occurrence, length) in occurrences.into_iter().zip([27.0, 30.0, 30.0]) {
         assert_variant_length(&mut uncached, occurrence, length);
     }
@@ -2751,12 +2706,12 @@ fn saved_without_linked_bodies(dir: &Path, part: &Path, assembly: &str) -> (Sess
 
 /// The STEP text or records each link's Import feature holds in the design file at `file`.
 fn linked_payloads(file: &Path) -> Vec<bool> {
-    let doc = solidcraft_io::read_design(&std::fs::read(file).unwrap()).unwrap();
+    let doc = tanit_io::read_design(&std::fs::read(file).unwrap()).unwrap();
     assert!(!doc.links.is_empty());
     doc.links
         .values()
         .map(|link| match &doc.feature(link.feature).unwrap().kind {
-            solidcraft_doc::FeatureKind::Import { step, records, .. } => !step.is_empty() || records.is_some(),
+            tanit_doc::FeatureKind::Import { step, records, .. } => !step.is_empty() || records.is_some(),
             _ => panic!("a link's feature is an Import"),
         })
         .collect()
@@ -2806,19 +2761,19 @@ fn a_design_saved_without_linked_bodies_reads_them_from_the_linked_files_when_it
         run(&mut opened, "file.save", json!({"linked_bodies": true}));
         assert_eq!(linked_payloads(&copy), [true]);
         assert!(opened.linked_bodies);
-        let again = Session::opened_at(solidcraft_io::read_design(&std::fs::read(&copy).unwrap()).unwrap(), None, copy.to_str());
+        let again = Session::opened_at(tanit_io::read_design(&std::fs::read(&copy).unwrap()).unwrap(), None, copy.to_str());
         assert!(again.linked_bodies);
     }
     let _ = std::fs::remove_dir_all(dir);
 }
 
-fn corrupt_first_link_record(kind: &mut solidcraft_doc::FeatureKind) {
-    let solidcraft_doc::FeatureKind::Import { records: Some(records), .. } = kind else { panic!("native linked records expected") };
+fn corrupt_first_link_record(kind: &mut tanit_doc::FeatureKind) {
+    let tanit_doc::FeatureKind::Import { records: Some(records), .. } = kind else { panic!("native linked records expected") };
     let mut bad = (**records).clone();
     // Structurally valid, but the vertex no longer meets its incident edge curves.
     bad.bodies[0].brep.as_mut().unwrap().vertices[0].point[2] += 0.5;
     bad.warnings.push("historical read notice that must not repeat".into());
-    *records = solidcraft_kernel::SharedRecords::new(bad);
+    *records = tanit_kernel::SharedRecords::new(bad);
 }
 
 #[test]
@@ -2845,7 +2800,7 @@ fn unchanged_link_reports_a_host_record_refused_on_reopen() {
     assert_eq!(linked_payloads(&file), [false]);
     assert_eq!(opened.model.state().bodies.len(), 1, "only the host's own box survives");
     let report = opened.model.result(feature).unwrap().import_report.as_ref().unwrap();
-    let issue = report.issues.iter().find(|i| solidcraft_doc::import_defects::lost_kind(i.kind)).unwrap();
+    let issue = report.issues.iter().find(|i| tanit_doc::import_defects::lost_kind(i.kind)).unwrap();
     assert!(issue.detail.contains("geometry disagrees"), "{issue:?}");
     let warnings = reply["warnings"].as_array().expect("doc.open must not silently drop a linked body");
     assert!(warnings.iter().any(|w| w.as_str().is_some_and(|w| w.contains(&name) && w.contains(&issue.detail))), "{reply}");
@@ -2872,11 +2827,8 @@ fn unchanged_link_reports_a_source_record_refused_during_evaluation() {
     corrupt_first_link_record(&mut import.kind);
     run(&mut part, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [50,0,0], "body_name": "Survivor"}));
     let refusal = part.model.result(feature).unwrap().import_report.as_ref().unwrap();
-    assert!(
-        refusal.issues.iter().any(|i| solidcraft_doc::import_defects::lost_kind(i.kind) && i.detail.contains("geometry disagrees")),
-        "{refusal:?}"
-    );
-    std::fs::write(&source, solidcraft_io::write_design_container(&part.doc).unwrap()).unwrap();
+    assert!(refusal.issues.iter().any(|i| tanit_doc::import_defects::lost_kind(i.kind) && i.detail.contains("geometry disagrees")), "{refusal:?}");
+    std::fs::write(&source, tanit_io::write_design_container(&part.doc).unwrap()).unwrap();
     let source_bytes = std::fs::read(&source).unwrap();
     let (_, file) = saved_without_linked_bodies(&dir, &source, "assembly.json");
     assert_eq!(linked_payloads(&file), [false]);
@@ -2907,14 +2859,14 @@ fn a_link_names_the_refusal_when_its_source_keeps_no_body() {
     let feature = inserted["feature"].as_u64().unwrap();
     let lost_name = part.doc.feature(feature).unwrap().body_names[0].clone();
     // Linked while its one body is good; the source then holds that Import alone, refused.
-    std::fs::write(&source, solidcraft_io::write_design_container(&part.doc).unwrap()).unwrap();
+    std::fs::write(&source, tanit_io::write_design_container(&part.doc).unwrap()).unwrap();
     let (_, file) = saved_without_linked_bodies(&dir, &source, "assembly.json");
     let doc = part.doc_mut();
     doc.links.clear();
     corrupt_first_link_record(&mut doc.feature_mut(feature).unwrap().kind);
     part.refresh();
     assert!(part.model.state().bodies.is_empty(), "the source keeps no body");
-    std::fs::write(&source, solidcraft_io::write_design_container(&part.doc).unwrap()).unwrap();
+    std::fs::write(&source, tanit_io::write_design_container(&part.doc).unwrap()).unwrap();
     let mut opened = Session::default();
     let said = match opened.execute("doc.open", &json!({"path": file})) {
         Ok(reply) => {
@@ -3368,12 +3320,12 @@ fn recovering_a_design_saved_without_linked_bodies_reads_only_the_folders_allowe
 /// The Import feature of each link in the design saved at `file`: whether the link is to a STEP
 /// file, and whether its bodies are in the file.
 fn bodies_in_file(file: &Path) -> Vec<(bool, bool)> {
-    let doc = solidcraft_io::read_design(&std::fs::read(file).unwrap()).unwrap();
+    let doc = tanit_io::read_design(&std::fs::read(file).unwrap()).unwrap();
     let mut kept: Vec<(bool, bool)> = doc
         .links
         .values()
         .map(|link| match &doc.feature(link.feature).unwrap().kind {
-            solidcraft_doc::FeatureKind::Import { step, records, .. } => (link.step_names.is_some(), !step.is_empty() || records.is_some()),
+            tanit_doc::FeatureKind::Import { step, records, .. } => (link.step_names.is_some(), !step.is_empty() || records.is_some()),
             _ => panic!("a link's feature is an Import"),
         })
         .collect();
@@ -3486,12 +3438,12 @@ fn a_save_without_linked_bodies_leaves_out_a_linked_designs_mesh_bodies() {
     assert_eq!(meshes(&s), chip);
     let file = dir.join("assembly.json");
     run(&mut s, "file.save", json!({"path": file, "linked_bodies": false}));
-    let doc = solidcraft_io::read_design(&std::fs::read(&file).unwrap()).unwrap();
+    let doc = tanit_io::read_design(&std::fs::read(&file).unwrap()).unwrap();
     let held: Vec<usize> = doc
         .features
         .iter()
         .filter_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::MeshImport { meshes, .. } => Some(meshes.len()),
+            tanit_doc::FeatureKind::MeshImport { meshes, .. } => Some(meshes.len()),
             _ => None,
         })
         .collect();
@@ -3516,7 +3468,7 @@ fn a_save_without_linked_bodies_leaves_out_a_linked_designs_mesh_bodies() {
     let mut lost = Session::default();
     assert_eq!(run(&mut lost, "doc.open", json!({"path": file}))["errors"], 0);
     assert!(meshes(&lost).is_empty(), "{:?}", meshes(&lost));
-    assert!(!lost.doc.features.iter().any(|f| matches!(f.kind, solidcraft_doc::FeatureKind::MeshImport { .. })));
+    assert!(!lost.doc.features.iter().any(|f| matches!(f.kind, tanit_doc::FeatureKind::MeshImport { .. })));
     assert!((volume(&mut lost) - 400.0).abs() < 1e-5);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -3588,11 +3540,9 @@ fn a_save_without_linked_bodies_keeps_a_mesh_inserted_in_a_linked_component() {
     let file = dir.join("assembly.json");
     run(&mut s, "file.save", json!({"path": file, "linked_bodies": false}));
     assert_eq!(bodies_in_file(&file), [(false, false)], "the linked design's solids are left out");
-    let doc = solidcraft_io::read_design(&std::fs::read(&file).unwrap()).unwrap();
+    let doc = tanit_io::read_design(&std::fs::read(&file).unwrap()).unwrap();
     assert!(
-        doc.features
-            .iter()
-            .any(|f| f.component == comp && matches!(&f.kind, solidcraft_doc::FeatureKind::MeshImport { meshes, .. } if meshes.len() == 1)),
+        doc.features.iter().any(|f| f.component == comp && matches!(&f.kind, tanit_doc::FeatureKind::MeshImport { meshes, .. } if meshes.len() == 1)),
         "the inserted mesh keeps its triangles"
     );
     let mut opened = Session::default();
@@ -3604,7 +3554,7 @@ fn a_save_without_linked_bodies_keeps_a_mesh_inserted_in_a_linked_component() {
 
 /// A board with one 2 x 2 x 10 pin part placed twice, at x = 0 and x = `second`, as a STEP file.
 fn step_board(path: &Path, second: f64) {
-    use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+    use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
     let at = |x: f64| [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [x, 0.0, 0.0, 1.0]];
     let pin = box_solid(cad_values::Vec3::ZERO, cad_values::Vec3::new(2.0, 2.0, 10.0)).unwrap();
     let products = vec![
@@ -3785,7 +3735,7 @@ fn hole_on_linked_qualified_face_survives_relink_when_distant_cut_deleted() {
         assert_eq!(res.error, None, "hole on assembly-split linked face must survive relink");
         assert_eq!(res.warning, None);
 
-        let reopened = Session::new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+        let reopened = Session::new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
         let reopened_res = reopened.model.result(hole_id).unwrap();
         assert_eq!(reopened_res.error, None, "cold reopen must keep hole resolved");
         assert_eq!(reopened_res.warning, None);
@@ -4014,8 +3964,8 @@ fn between_faces_midplane_origin_survives_component_relink() {
     assert_eq!(created["errors"], json!([]), "{created}");
 
     let pin_mid = |s: &Session| {
-        let t = solidcraft_doc::joints::occurrence_world(&s.doc, pin_occ);
-        solidcraft_doc::apply_point(&t, cad_values::Vec3::new(0.0, 0.0, 8.0))
+        let t = tanit_doc::joints::occurrence_world(&s.doc, pin_occ);
+        tanit_doc::apply_point(&t, cad_values::Vec3::new(0.0, 0.0, 8.0))
     };
     let before = pin_mid(&asm);
     assert!((before.x - 16.0).abs() < 1e-6 && (before.y - 20.0).abs() < 1e-6 && (before.z - 15.0).abs() < 1e-6, "{before:?}");
@@ -4046,8 +3996,8 @@ fn link_status_ignores_cache_only_resaves_and_detects_design_edits() {
     let uncached = std::fs::read(&source).unwrap();
     assert_ne!(cached, uncached, "the cache toggle must change the saved container");
     assert_eq!(
-        solidcraft_io::write_design(&solidcraft_io::read_design(&cached).unwrap()).unwrap(),
-        solidcraft_io::write_design(&solidcraft_io::read_design(&uncached).unwrap()).unwrap(),
+        tanit_io::write_design(&tanit_io::read_design(&cached).unwrap()).unwrap(),
+        tanit_io::write_design(&tanit_io::read_design(&uncached).unwrap()).unwrap(),
         "the cache toggle must preserve the design"
     );
     let mut reopened = Session::default();
@@ -4248,8 +4198,8 @@ fn damage_unused_blob(bytes: Vec<u8>) -> Vec<u8> {
 fn replace_with_fallback_source(path: &Path) -> String {
     let bytes = std::fs::read(path).unwrap();
     let bytes = if path.extension().unwrap() == "json" { without_design_format(&bytes) } else { damage_unused_blob(bytes) };
-    solidcraft_io::read_design(&bytes).unwrap();
-    let digest = solidcraft_doc::DesignLink::file_digest(&bytes);
+    tanit_io::read_design(&bytes).unwrap();
+    let digest = tanit_doc::DesignLink::file_digest(&bytes);
     std::fs::write(path, bytes).unwrap();
     digest
 }
@@ -4334,8 +4284,8 @@ fn relink_uses_a_whole_file_digest_for_a_damaged_unused_blob() {
 fn cycle_walk_follows_links_in_untagged_json_dependencies() {
     let dir = folder("untagged-link-cycle");
     let (assembly, _) = link_chain(&dir);
-    let untagged = without_design_format(&solidcraft_io::write_design(&assembly.doc).unwrap());
-    assert_eq!(solidcraft_io::read_design(&untagged).unwrap().links.len(), 1);
+    let untagged = without_design_format(&tanit_io::write_design(&assembly.doc).unwrap());
+    assert_eq!(tanit_io::read_design(&untagged).unwrap().links.len(), 1);
     std::fs::write(dir.join("a.sc"), untagged).unwrap();
 
     let mut leaf = Session::default();
@@ -4357,17 +4307,17 @@ fn a_long_acyclic_link_graph_opens_and_can_be_inserted() {
     run(&mut assembly, "file.save", json!({"path": entry}));
     let mut doc = (*assembly.doc).clone();
     doc.links.values_mut().next().unwrap().path = "node0.sc".into();
-    std::fs::write(&entry, solidcraft_io::write_design(&doc).unwrap()).unwrap();
+    std::fs::write(&entry, tanit_io::write_design(&doc).unwrap()).unwrap();
 
     // The descendants need only link metadata. The entry retains the real body's snapshot.
-    let mut node = solidcraft_doc::Document::new("Dependency");
+    let mut node = tanit_doc::Document::new("Dependency");
     for i in 0..4_097 {
         if i < 4_096 {
-            node.links.insert(1, solidcraft_doc::DesignLink { path: format!("node{}.sc", i + 1), ..Default::default() });
+            node.links.insert(1, tanit_doc::DesignLink { path: format!("node{}.sc", i + 1), ..Default::default() });
         } else {
             node.links.clear();
         }
-        std::fs::write(dir.join(format!("node{i}.sc")), solidcraft_io::write_design(&node).unwrap()).unwrap();
+        std::fs::write(dir.join(format!("node{i}.sc")), tanit_io::write_design(&node).unwrap()).unwrap();
     }
 
     let mut opened = Session::default();
@@ -4379,8 +4329,8 @@ fn a_long_acyclic_link_graph_opens_and_can_be_inserted() {
     // A loop at the far end, node4095 <-> node4096, does not pass through the unsaved session
     // the entry is linked into: nothing can link back to a design that has no file, so the new
     // edge closes no loop and the insert is valid. Opening the entry still warns about the loop.
-    node.links.insert(1, solidcraft_doc::DesignLink { path: "node4095.sc".into(), ..Default::default() });
-    std::fs::write(dir.join("node4096.sc"), solidcraft_io::write_design(&node).unwrap()).unwrap();
+    node.links.insert(1, tanit_doc::DesignLink { path: "node4095.sc".into(), ..Default::default() });
+    std::fs::write(dir.join("node4096.sc"), tanit_io::write_design(&node).unwrap()).unwrap();
     let inserted = Session::default().execute("component.insert_design", &json!({"path": entry}));
     assert!(inserted.is_ok(), "{}", inserted.unwrap_err());
     let reopened = run(&mut Session::default(), "doc.open", json!({"path": entry}));
@@ -4484,9 +4434,9 @@ fn design_linking(path: &Path, links: &[&str]) {
     run(&mut s, "solid.box", json!({"length": 1, "width": 1, "height": 1, "corner": [100, 0, 0]}));
     let mut doc = (*s.doc).clone();
     for (id, link) in (1u64..).zip(links) {
-        doc.links.insert(id, solidcraft_doc::DesignLink { path: (*link).into(), feature: 1, ..Default::default() });
+        doc.links.insert(id, tanit_doc::DesignLink { path: (*link).into(), feature: 1, ..Default::default() });
     }
-    std::fs::write(path, solidcraft_io::write_design(&doc).unwrap()).unwrap();
+    std::fs::write(path, tanit_io::write_design(&doc).unwrap()).unwrap();
 }
 
 /// B links C and C links B, both saved: a loop on disk below B.
@@ -4534,7 +4484,7 @@ fn save_as_and_copy_of_a_design_linking_into_a_loop_are_not_refused() {
     let copied = Session::default().execute("file.copy", &json!({"path": x, "destination": z}));
     assert!(copied.is_ok(), "{}", copied.unwrap_err());
     for file in [&y, &z] {
-        let doc = solidcraft_io::read_design(&std::fs::read(file).unwrap()).unwrap();
+        let doc = tanit_io::read_design(&std::fs::read(file).unwrap()).unwrap();
         assert_eq!(doc.links.len(), 1, "{}", file.display());
     }
     // Writing into the loop itself is still refused: C -> B -> C.
@@ -4552,10 +4502,10 @@ fn a_loop_past_the_edge_limit_is_never_silent_on_insert_or_open() {
     run(&mut bs, "solid.box", json!({"length": 3, "width": 3, "height": 3, "corner": [0, 0, 0]}));
     let mut doc = (*bs.doc).clone();
     for id in 0..=65_536u64 {
-        doc.links.insert(id, solidcraft_doc::DesignLink { path: "missing.sc".into(), feature: 1, ..Default::default() });
+        doc.links.insert(id, tanit_doc::DesignLink { path: "missing.sc".into(), feature: 1, ..Default::default() });
     }
-    doc.links.insert(65_537, solidcraft_doc::DesignLink { path: "a.sc".into(), feature: 1, ..Default::default() });
-    std::fs::write(&b, solidcraft_io::write_design_container(&doc).unwrap()).unwrap();
+    doc.links.insert(65_537, tanit_doc::DesignLink { path: "a.sc".into(), feature: 1, ..Default::default() });
+    std::fs::write(&b, tanit_io::write_design_container(&doc).unwrap()).unwrap();
     part(&a, 10);
     let mut s = Session::default();
     run(&mut s, "doc.open", json!({"path": a}));
@@ -4572,10 +4522,9 @@ fn transfer_with_missing_links(command: &str, filename: &str, link_count: u64) -
     let dir = folder(&format!("{command}-{filename}-{link_count}"));
     let source = dir.join("assembly.sc");
     let destination = dir.join(filename);
-    let mut assembly = solidcraft_doc::Document::new("Assembly");
-    assembly.links =
-        (1..=link_count).map(|id| (id, solidcraft_doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
-    let bytes = solidcraft_io::write_design(&assembly).unwrap();
+    let mut assembly = tanit_doc::Document::new("Assembly");
+    assembly.links = (1..=link_count).map(|id| (id, tanit_doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
+    let bytes = tanit_io::write_design(&assembly).unwrap();
     std::fs::write(&source, &bytes).unwrap();
 
     let reply = Session::default().execute(command, &json!({"path": source, "destination": destination}));
@@ -4660,16 +4609,16 @@ fn update_links_split_face_follows_each_stored_pick() {
     );
     run(&mut assembly, "joint.origin", json!({"name":"RightSeat","occurrence":"linked","face":[30,15,10]}));
     let attached = assembly.doc.features.iter().find(|f| f.name == "Attached").unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &attached.kind else { panic!("not a sketch") };
-    let mut whole_face = solidcraft_doc::face_anchor::plane_face_anchor(plane).unwrap().target.clone();
+    let tanit_doc::FeatureKind::Sketch { plane, .. } = &attached.kind else { panic!("not a sketch") };
+    let mut whole_face = tanit_doc::face_anchor::plane_face_anchor(plane).unwrap().target.clone();
     // The slot removes this stored point, but the lineage still covers both remaining pieces.
     whole_face.point = crate::Vec3::new(20., 15., 10.);
     assembly.doc_mut().print_faces.insert(whole_face.body.clone(), whole_face.clone());
-    assembly.doc_mut().configs.columns.push(solidcraft_doc::config::Column::FaceAppearance(whole_face.clone()));
-    assembly.doc_mut().appearances.faces.push(solidcraft_doc::appearance::FaceLook {
+    assembly.doc_mut().configs.columns.push(tanit_doc::config::Column::FaceAppearance(whole_face.clone()));
+    assembly.doc_mut().appearances.faces.push(tanit_doc::appearance::FaceLook {
         body: whole_face.body.clone(),
         point: whole_face.point,
-        look: solidcraft_doc::appearance::Look::custom([190, 20, 30], 1.0),
+        look: tanit_doc::appearance::Look::custom([190, 20, 30], 1.0),
         name: Some(whole_face.name.clone()),
         strict_name: true,
         certificate: whole_face.certificate.clone(),
@@ -4692,22 +4641,20 @@ fn update_links_split_face_follows_each_stored_pick() {
     assert!(x < 18., "{joints}");
     let sketch = assembly.doc.features.iter().find(|f| f.name == "Attached").unwrap().id;
     assert_eq!(assembly.model.result(sketch).unwrap().error, None);
-    let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &assembly.doc.feature(sketch).unwrap().kind else { panic!("not a sketch") };
-    let anchor = solidcraft_doc::face_anchor::plane_face_anchor(plane).unwrap();
+    let tanit_doc::FeatureKind::Sketch { plane, .. } = &assembly.doc.feature(sketch).unwrap().kind else { panic!("not a sketch") };
+    let anchor = tanit_doc::face_anchor::plane_face_anchor(plane).unwrap();
     let state = assembly.model.state();
     let body = state.bodies.iter().find(|b| b.definition_name() == anchor.target.body).unwrap();
     let indices = assembly.doc.configuration_face_indices(body, &anchor.target).unwrap();
     assert_eq!(indices.len(), 1);
     assert!(body.body.point_lies_on_face(indices[0], crate::Vec3::new(30., 15., 10.), 1e-6).unwrap().is_some());
     let named = assembly.doc.assembly.origins.iter().find(|o| o.name == "RightSeat").unwrap();
-    let frame = solidcraft_doc::joints::resolve_origin(&assembly.doc, &state, &named.origin).unwrap();
-    assert!(solidcraft_doc::apply_point(&frame, crate::Vec3::ZERO).x > 22., "the named origin follows the right piece beyond the slot");
+    let frame = tanit_doc::joints::resolve_origin(&assembly.doc, &state, &named.origin).unwrap();
+    assert!(tanit_doc::apply_point(&frame, crate::Vec3::ZERO).x > 22., "the named origin follows the right piece beyond the slot");
     let print = assembly.doc.print_faces.get(&whole_face.body).unwrap();
-    let solidcraft_doc::config::Column::FaceAppearance(configured) = assembly.doc.configs.columns.last().unwrap() else {
-        panic!("not a face column")
-    };
+    let tanit_doc::config::Column::FaceAppearance(configured) = assembly.doc.configs.columns.last().unwrap() else { panic!("not a face column") };
     let appearance = assembly.doc.appearances.faces.iter().find(|f| f.look.color == [190, 20, 30]).unwrap();
-    let painted = solidcraft_doc::config::ConfigFaceTarget {
+    let painted = tanit_doc::config::ConfigFaceTarget {
         name: appearance.name.clone().unwrap(),
         certificate: appearance.certificate.clone(),
         ..whole_face.clone()
@@ -4726,10 +4673,9 @@ fn update_links_split_face_follows_each_stored_pick() {
 fn save_as_says_when_the_link_check_stops_at_its_limit_as_opening_the_copy_does() {
     let dir = folder("save-as-link-check-limit");
     let source = dir.join("assembly.sc");
-    let mut assembly = solidcraft_doc::Document::new("Assembly");
-    assembly.links =
-        (1..=65_537).map(|id| (id, solidcraft_doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
-    std::fs::write(&source, solidcraft_io::write_design(&assembly).unwrap()).unwrap();
+    let mut assembly = tanit_doc::Document::new("Assembly");
+    assembly.links = (1..=65_537).map(|id| (id, tanit_doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() })).collect();
+    std::fs::write(&source, tanit_io::write_design(&assembly).unwrap()).unwrap();
     let mut s = Session::default();
     run(&mut s, "doc.open", json!({"path": source}));
 
@@ -4893,7 +4839,7 @@ fn relink_sync_names_batches_multi_body_and_preserves_refs_and_warnings() {
     assert!(!s.doc.appearances.bodies.contains_key("Beta"));
     let comb = s.doc.feature(comb_id).unwrap();
     assert!(
-        matches!(&comb.kind, solidcraft_doc::FeatureKind::Combine { target, .. } if target == "SyncA"),
+        matches!(&comb.kind, tanit_doc::FeatureKind::Combine { target, .. } if target == "SyncA"),
         "downstream combine target should follow batched rename: {:?}",
         comb.kind
     );
@@ -4935,7 +4881,7 @@ fn relink_sync_names_batches_multi_body_and_preserves_refs_and_warnings() {
     assert!(s.doc.appearances.bodies.contains_key("SyncA"));
     let comb_b = s.doc.feature(comb_b_id).unwrap();
     assert!(
-        matches!(&comb_b.kind, solidcraft_doc::FeatureKind::Combine { target, .. } if target == "SyncA"),
+        matches!(&comb_b.kind, tanit_doc::FeatureKind::Combine { target, .. } if target == "SyncA"),
         "chained batch must not double-rename second body target to AlphaRenamed: {:?}",
         comb_b.kind
     );
@@ -5026,7 +4972,7 @@ fn relink_sync_names_batch_updates_placed_combine_tool_after_freeing_label() {
 
     let comb_feat = s.doc.feature(comb).unwrap();
     let tools: Vec<&str> = match &comb_feat.kind {
-        solidcraft_doc::FeatureKind::Combine { tools, .. } => tools.iter().map(|t| t.0.as_str()).collect(),
+        tanit_doc::FeatureKind::Combine { tools, .. } => tools.iter().map(|t| t.0.as_str()).collect(),
         other => panic!("expected Combine feature, got {other:?}"),
     };
     assert_eq!(tools, ["X (K:2)"], "placed Combine tool should follow post-batch world name `X (K:2)`");
@@ -5256,7 +5202,7 @@ fn update_links_keeps_references_off_the_body_that_took_a_deleted_bodys_number()
         assert!(warnings.contains(&format!("unknown body `{gone}`")), "deleted {deleted}: {warnings}");
         // Neither surviving body was moved in the deleted one's place.
         for b in s.model.state().bodies.iter() {
-            let z = solidcraft_kernel::measure(&b.body).unwrap().centroid.z;
+            let z = tanit_kernel::measure(&b.body).unwrap().centroid.z;
             assert!((z - 5.0).abs() < 1e-6, "deleted {deleted}: {} at z {z}", b.name);
         }
         let _ = std::fs::remove_dir_all(dir);

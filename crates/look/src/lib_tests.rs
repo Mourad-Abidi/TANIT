@@ -1,7 +1,7 @@
 //! What installing SolidCraft's look gives the kit.
 use super::*;
-use solidcraft_theme::{AccentRamp, TabStyle, TabTable};
-use solidcraft_ui_kit::{icons as kit_icons, theme_files, type_face};
+use tanit_theme::{AccentRamp, TabStyle, TabTable};
+use tanit_ui_kit::{icons as kit_icons, theme_files, type_face};
 
 /// The host's tab table, which is not the look's: it has none of the tabs the built-in themes
 /// key per-tab surfaces by (Onyx's `tabs`), and every built-in loads under it.
@@ -13,7 +13,7 @@ const TABS: TabTable = TabTable::new(&[
 
 #[test]
 fn install_gives_the_kit_solidcrafts_icons_glyphs_fonts_and_themes() {
-    solidcraft_theme::install_tabs(TABS);
+    tanit_theme::install_tabs(TABS);
     let ctx = egui::Context::default();
     install(&ctx);
     install(&ctx);
@@ -44,7 +44,7 @@ fn install_gives_the_kit_solidcrafts_icons_glyphs_fonts_and_themes() {
 /// without the per-tab surfaces it keys by SolidCraft's tab names.
 #[test]
 fn every_builtin_theme_loads_under_a_host_with_other_tabs() {
-    solidcraft_theme::install_tabs(TABS);
+    tanit_theme::install_tabs(TABS);
     // The look's icon set, which the built-ins' icon palettes are read against.
     install_tables();
     let read = theme_files::read_builtin(themes::BUILTIN).unwrap_or_else(|e| panic!("the built-in themes read: {e}"));
@@ -60,11 +60,11 @@ fn every_builtin_theme_loads_under_a_host_with_other_tabs() {
 fn every_builtin_theme_keeps_text_and_icons_readable_on_their_surfaces() {
     install_tables();
     let read = theme_files::read_builtin(themes::BUILTIN).unwrap_or_else(|e| panic!("the built-in themes read: {e}"));
-    let mut themes = vec![("dark".to_string(), solidcraft_theme::Tokens::dark()), ("light".to_string(), solidcraft_theme::Tokens::light())];
+    let mut themes = vec![("dark".to_string(), tanit_theme::Tokens::dark()), ("light".to_string(), tanit_theme::Tokens::light())];
     themes.extend(read.iter().map(|t| (t.id.clone(), theme_files::resolve(t))));
-    let c = solidcraft_theme::contrast_ratio;
-    let over = solidcraft_theme::composite;
-    let ink_on = solidcraft_ui_kit::ink_on;
+    let c = tanit_theme::contrast_ratio;
+    let over = tanit_theme::composite;
+    let ink_on = tanit_ui_kit::ink_on;
     let mut failures = Vec::new();
     for (id, t) in &themes {
         let selected = over(t.selected_bg, t.dialog_body);
@@ -104,9 +104,9 @@ fn app_bar_edit_palette_reads_on_onyx() {
     let color = |name: &str| {
         onyx_file.colors.get(name).and_then(|v| v.as_str()).and_then(theme_files::parse_color).unwrap_or_else(|| panic!("Onyx's {name}"))
     };
-    let t = solidcraft_theme::Tokens { app_bar: color("app_bar"), app_bar_text: color("app_bar_text"), ..solidcraft_theme::Tokens::dark() };
-    let c = solidcraft_theme::contrast_ratio;
-    let p = solidcraft_ui_kit::app_bar::edit_palette(t);
+    let t = tanit_theme::Tokens { app_bar: color("app_bar"), app_bar_text: color("app_bar_text"), ..tanit_theme::Tokens::dark() };
+    let c = tanit_theme::contrast_ratio;
+    let p = tanit_ui_kit::app_bar::edit_palette(t);
     let (a, b, foreground) = (c(p.card, p.item), c(p.item, p.hover), c(t.app_bar_text, p.hover));
     assert!(a >= 1.25 && b >= 1.25, "Onyx: separate levels {a}/{b}");
     assert!(foreground >= 4.5, "Onyx: hovered text remains legible {foreground}");

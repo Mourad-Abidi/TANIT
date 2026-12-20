@@ -1,13 +1,13 @@
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{Body, BoolOp};
-use solidcraft_kernel_api::Vec3;
+use tanit_geom::prelude::*;
+use tanit_kernel::{Body, BoolOp};
+use tanit_kernel_api::Vec3;
 
-use solidcraft_kernel::api::TessPlan;
-use solidcraft_kernel::services::tess::EvalSurface;
-use solidcraft_viewport_gpu::{GpuError, PackedPlans, SHADER, TessGpu, VERTEX_STRIDE};
+use tanit_kernel::api::TessPlan;
+use tanit_kernel::services::tess::EvalSurface;
+use tanit_viewport_gpu::{GpuError, PackedPlans, SHADER, TessGpu, VERTEX_STRIDE};
 
 /// The adapter policy this crate's GPU tests run under: the host's, from its environment.
-pub(crate) fn policy() -> solidcraft_viewport_gpu::select::Policy {
+pub(crate) fn policy() -> tanit_viewport_gpu::select::Policy {
     crate::env::policy().unwrap_or_else(|e| panic!("{e}"))
 }
 
@@ -15,11 +15,11 @@ pub(crate) fn policy() -> solidcraft_viewport_gpu::select::Policy {
 type GeomPlan = TessPlan;
 
 /// A plan written out in solidcore-tess's form, for plans built from literal numbers.
-type KernelPlan = solidcraft_kernel::services::tess::TessPlan;
+type KernelPlan = tanit_kernel::services::tess::TessPlan;
 
-/// `plan` as the model hands it to the GPU ([`solidcraft_engine::doc::gpu_plan`]).
+/// `plan` as the model hands it to the GPU ([`tanit_engine::doc::gpu_plan`]).
 fn gpu_form(plan: &GeomPlan) -> TessPlan {
-    solidcraft_engine::doc::gpu_plan::gpu_plan(plan)
+    tanit_engine::doc::gpu_plan::gpu_plan(plan)
 }
 
 /// The GPU, or `None` with a note when the machine has no adapter (CI runners without a GPU).
@@ -64,7 +64,7 @@ fn shared_device() -> Result<Opened, GpuError> {
     shared().map(|opened| (*opened).clone())
 }
 
-/// An adapter, device and queue, as [`solidcraft_viewport_gpu::open_headless`] hands them out.
+/// An adapter, device and queue, as [`tanit_viewport_gpu::open_headless`] hands them out.
 type Opened = (wgpu::Adapter, wgpu::Device, wgpu::Queue);
 
 /// [`shared_device`]'s device as its sharers hold it: one allocation for each open device.
@@ -80,7 +80,7 @@ fn shared() -> Result<std::sync::Arc<Opened>, GpuError> {
     let opened = match shared.upgrade() {
         Some(opened) => opened,
         None => {
-            let opened = Arc::new(solidcraft_viewport_gpu::open_headless(crate::tests::policy())?);
+            let opened = Arc::new(tanit_viewport_gpu::open_headless(crate::tests::policy())?);
             *shared = Arc::downgrade(&opened);
             opened
         }
@@ -295,9 +295,9 @@ fn a_pipeline_the_device_rejects_is_an_error_not_a_crash() {
     assert!(matches!(TessGpu::with_shader(name.clone(), device.clone(), queue.clone(), "fn main( {"), Err(GpuError::Pipeline(_))));
     // The same device then builds the real pipeline and evaluates on it.
     let gpu = ok(TessGpu::new(name, device, queue));
-    let body = ok(solidcraft_kernel::torus(Vec3::ZERO, 6.0, 1.5));
-    let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(0.01)));
-    assert_eq!(ok(gpu.evaluate(&gpu_form(&plan))).positions.len(), ok(solidcraft_kernel::evaluate::plan_mesh(&plan)).positions.len());
+    let body = ok(tanit_kernel::torus(Vec3::ZERO, 6.0, 1.5));
+    let plan = ok(body.mesh_plan(&tanit_kernel::MeshTolerance::chord(0.01)));
+    assert_eq!(ok(gpu.evaluate(&gpu_form(&plan))).positions.len(), ok(tanit_kernel::evaluate::plan_mesh(&plan)).positions.len());
 }
 
 /// The shader as the D3D12 backend translates it (naga's HLSL for shader model 5.1, the FXC
@@ -308,7 +308,7 @@ fn a_pipeline_the_device_rejects_is_an_error_not_a_crash() {
 /// the CPU evaluates the GPU evaluates too.
 #[test]
 fn the_shader_takes_every_degree_the_cpu_evaluator_does() {
-    let slots = format!("const W: u32 = {}u;", solidcraft_geom::bspline::MAX_SPLINE_DEGREE + 1);
+    let slots = format!("const W: u32 = {}u;", tanit_geom::bspline::MAX_SPLINE_DEGREE + 1);
     assert!(SHADER.contains(&slots), "tess.wgsl must declare `{slots}`");
 }
 
@@ -436,20 +436,20 @@ fn ok<T, E: std::fmt::Debug>(r: std::result::Result<T, E>) -> T {
 }
 
 fn bodies() -> Vec<(&'static str, Body)> {
-    let bx = ok(solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 4.0)));
-    let pin = ok(solidcraft_kernel::cylinder(Vec3::new(5.0, 5.0, -1.0), Vec3::Z, 2.0, 6.0));
-    let cross = ok(solidcraft_kernel::cylinder(Vec3::new(5.0, -1.0, 2.0), Vec3::Y, 1.0, 12.0));
-    let cut = |a: &Body, b: &Body| ok(solidcraft_kernel::boolean(a, b, BoolOp::Cut)).unwrap_or_else(|| a.clone());
+    let bx = ok(tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 10.0, 4.0)));
+    let pin = ok(tanit_kernel::cylinder(Vec3::new(5.0, 5.0, -1.0), Vec3::Z, 2.0, 6.0));
+    let cross = ok(tanit_kernel::cylinder(Vec3::new(5.0, -1.0, 2.0), Vec3::Y, 1.0, 12.0));
+    let cut = |a: &Body, b: &Body| ok(tanit_kernel::boolean(a, b, BoolOp::Cut)).unwrap_or_else(|| a.clone());
     let edges = [Vec3::new(5.0, 0.0, 4.0), Vec3::new(10.0, 5.0, 4.0), Vec3::new(5.0, 10.0, 4.0), Vec3::new(0.0, 5.0, 4.0)];
     vec![
         ("box with a hole", cut(&bx, &pin)),
         ("cross hole", cut(&pin, &cross)),
-        ("torus", ok(solidcraft_kernel::torus(Vec3::ZERO, 6.0, 1.5))),
-        ("fillets", ok(solidcraft_kernel::fillet(&bx, &edges, 1.5))),
-        ("sphere", ok(solidcraft_kernel::sphere(Vec3::ZERO, 12.0))),
+        ("torus", ok(tanit_kernel::torus(Vec3::ZERO, 6.0, 1.5))),
+        ("fillets", ok(tanit_kernel::fillet(&bx, &edges, 1.5))),
+        ("sphere", ok(tanit_kernel::sphere(Vec3::ZERO, 12.0))),
         (
             "mirrored",
-            ok(solidcraft_kernel::transform_matrix(&pin, [[-1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [3.0, 0.0, 1.0, 1.0]])),
+            ok(tanit_kernel::transform_matrix(&pin, [[-1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [3.0, 0.0, 1.0, 1.0]])),
         ),
     ]
 }
@@ -460,7 +460,7 @@ fn higher_order_rational_pole_normals_match_their_exact_plane_on_the_gpu() {
     let mut plan = KernelPlan::default();
     let mut expected_normals = Vec::new();
 
-    for degree in [2, 6, solidcraft_geom::bspline::MAX_SPLINE_DEGREE] {
+    for degree in [2, 6, tanit_geom::bspline::MAX_SPLINE_DEGREE] {
         for scale in [1e-7, 1.0, 1e7] {
             for rational in [false, true] {
                 for reverse in [false, true] {
@@ -489,7 +489,7 @@ fn higher_order_rational_pole_normals_match_their_exact_plane_on_the_gpu() {
                             let uv = if swap { [t, pole] } else { [pole, t] };
                             let surface_id = plan.surfaces.len() as u32;
                             plan.surfaces.push(surface.clone());
-                            plan.faces.push(solidcraft_kernel::services::tess::FacePlan {
+                            plan.faces.push(tanit_kernel::services::tess::FacePlan {
                                 face: surface_id,
                                 surface: Some(surface_id),
                                 uv: vec![uv],
@@ -515,20 +515,20 @@ fn higher_order_rational_pole_normals_match_their_exact_plane_on_the_gpu() {
 #[test]
 fn rational_sphere_pole_normals_follow_rigid_placements_on_cpu_and_gpu() {
     let Some(gpu) = gpu() else { return };
-    let body = ok(solidcraft_kernel::sphere(Vec3::new(0.0, 1.0, 2.0), 3.0));
-    let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance { chord: (body.size() * 1e-3).max(1e-3), angle: Some(20f64.to_radians()) }));
-    let local = ok(solidcraft_kernel::evaluate::plan_mesh(&plan));
+    let body = ok(tanit_kernel::sphere(Vec3::new(0.0, 1.0, 2.0), 3.0));
+    let plan = ok(body.mesh_plan(&tanit_kernel::MeshTolerance { chord: (body.size() * 1e-3).max(1e-3), angle: Some(20f64.to_radians()) }));
+    let local = ok(tanit_kernel::evaluate::plan_mesh(&plan));
     for matrix in [
-        solidcraft_engine::doc::rigid(Vec3::new(10.0, 20.0, 30.0), Vec3::ZERO, Vec3::Z, 0.7),
-        solidcraft_engine::doc::rigid(Vec3::new(-4.0, 5.0, 1.0), Vec3::new(1.0, 1.0, 0.0), Vec3::X, 1.1),
+        tanit_engine::doc::rigid(Vec3::new(10.0, 20.0, 30.0), Vec3::ZERO, Vec3::Z, 0.7),
+        tanit_engine::doc::rigid(Vec3::new(-4.0, 5.0, 1.0), Vec3::new(1.0, 1.0, 0.0), Vec3::X, 1.1),
     ] {
-        let placed = solidcraft_kernel::transformed_plan(&plan, &matrix);
-        let cpu = ok(solidcraft_kernel::evaluate::plan_mesh(&placed));
+        let placed = tanit_kernel::transformed_plan(&plan, &matrix);
+        let cpu = ok(tanit_kernel::evaluate::plan_mesh(&placed));
         let gpu = ok(gpu.evaluate(&gpu_form(&placed)));
         assert_eq!(cpu.normals.len(), local.normals.len());
         assert_eq!(gpu.normals.len(), local.normals.len());
         for (index, ((local, cpu), gpu)) in local.normals.iter().zip(&cpu.normals).zip(&gpu.normals).enumerate() {
-            let expected = solidcraft_engine::doc::apply_vector(&matrix, *local);
+            let expected = tanit_engine::doc::apply_vector(&matrix, *local);
             assert!(expected.dist(*cpu) < 1e-9, "CPU pole placement vertex{index}: expected{expected:?}, actual{cpu:?}");
             assert!(expected.dist(*gpu) < 2e-3, "GPU pole placement vertex{index}: expected{expected:?}, actual{gpu:?}");
         }
@@ -538,8 +538,8 @@ fn rational_sphere_pole_normals_follow_rigid_placements_on_cpu_and_gpu() {
 fn gpu_evaluation_matches_the_cpu() {
     let Some(gpu) = gpu() else { return };
     for (name, body) in bodies() {
-        let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(0.01)));
-        let cpu = ok(solidcraft_kernel::evaluate::plan_mesh(&plan));
+        let plan = ok(body.mesh_plan(&tanit_kernel::MeshTolerance::chord(0.01)));
+        let cpu = ok(tanit_kernel::evaluate::plan_mesh(&plan));
         let got = ok(gpu.evaluate(&gpu_form(&plan)));
         assert_eq!(got.triangles, cpu.triangles, "{name}");
         assert_eq!(got.tri_face, cpu.tri_face, "{name}");
@@ -569,8 +569,8 @@ fn gpu_evaluation_matches_the_cpu() {
 #[test]
 fn a_spheres_pole_normal_is_the_surfaces_normal_on_the_gpu() {
     let Some(gpu) = gpu() else { return };
-    let body = ok(solidcraft_kernel::sphere(Vec3::ZERO, 12.0));
-    let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(0.01)));
+    let body = ok(tanit_kernel::sphere(Vec3::ZERO, 12.0));
+    let plan = ok(body.mesh_plan(&tanit_kernel::MeshTolerance::chord(0.01)));
     let got = ok(gpu.evaluate(&gpu_form(&plan)));
     let mut poles = 0;
     for (p, n) in got.positions.iter().zip(&got.normals) {
@@ -590,12 +590,12 @@ fn a_spheres_pole_normal_is_the_surfaces_normal_on_the_gpu() {
 #[test]
 fn a_cones_apex_has_each_triangles_normal_on_the_gpu() {
     let Some(gpu) = gpu() else { return };
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     ok(session.execute("solid.cone", &serde_json::json!({"radius": 10, "height": 20})));
     let state = session.model.state();
     let body = ok(state.bodies.first().ok_or("no cone"));
-    let plan = ok(body.body.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(0.01)));
-    let cpu = ok(solidcraft_kernel::evaluate::plan_mesh(&plan));
+    let plan = ok(body.body.mesh_plan(&tanit_kernel::MeshTolerance::chord(0.01)));
+    let cpu = ok(tanit_kernel::evaluate::plan_mesh(&plan));
     let got = ok(gpu.evaluate(&gpu_form(&plan)));
     let (mut corners, mut across) = (0, std::collections::BTreeSet::new());
     for (k, ((p, n), m)) in got.positions.iter().zip(&got.normals).zip(&cpu.normals).enumerate() {
@@ -615,8 +615,8 @@ fn a_cones_apex_has_each_triangles_normal_on_the_gpu() {
 fn a_resident_mesh_matches_the_cpu() {
     let Some(gpu) = gpu() else { return };
     for (name, body) in bodies() {
-        let plan = ok(body.mesh_plan(&solidcraft_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) }));
-        let cpu = ok(solidcraft_kernel::evaluate::plan_mesh(&plan));
+        let plan = ok(body.mesh_plan(&tanit_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) }));
+        let cpu = ok(tanit_kernel::evaluate::plan_mesh(&plan));
         let mesh = ok(gpu.prepare(&gpu_form(&plan)));
         assert_eq!(mesh.vertex_count as usize, cpu.positions.len(), "{name}");
         assert_eq!(mesh.index_count as usize, cpu.triangles.len() * 3, "{name}");
@@ -658,10 +658,10 @@ fn a_scene_in_one_dispatch_matches_each_body_on_the_cpu() {
     let Some(gpu) = gpu() else { return };
     let plans: Vec<GeomPlan> = bodies()
         .iter()
-        .map(|(_, b)| ok(b.mesh_plan(&solidcraft_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) })))
+        .map(|(_, b)| ok(b.mesh_plan(&tanit_kernel::MeshTolerance { chord: 0.01, angle: Some(std::f64::consts::PI / 9.0) })))
         .collect();
     let gpu_plans: Vec<TessPlan> = plans.iter().map(gpu_form).collect();
-    let refs: Vec<&dyn solidcraft_viewport_gpu::DisplayPlan> = gpu_plans.iter().map(|p| p as &dyn solidcraft_viewport_gpu::DisplayPlan).collect();
+    let refs: Vec<&dyn tanit_viewport_gpu::DisplayPlan> = gpu_plans.iter().map(|p| p as &dyn tanit_viewport_gpu::DisplayPlan).collect();
     let mesh = ok(gpu.prepare_many(&refs));
     assert_eq!(mesh.parts.len(), plans.len());
     let d = gpu.device();
@@ -681,7 +681,7 @@ fn a_scene_in_one_dispatch_matches_each_body_on_the_cpu() {
     ok(d.poll(wgpu::PollType::wait_indefinitely()));
     let out: Vec<f32> = ok(slice.get_mapped_range()).as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
     for ((plan, part), (name, _)) in plans.iter().zip(&mesh.parts).zip(bodies()) {
-        let cpu = ok(solidcraft_kernel::evaluate::plan_mesh(plan));
+        let cpu = ok(tanit_kernel::evaluate::plan_mesh(plan));
         assert_eq!((part.vertices.end - part.vertices.start) as usize, cpu.positions.len(), "{name}");
         assert_eq!((part.indices.end - part.indices.start) as usize, cpu.triangles.len() * 3, "{name}");
         for (k, p) in cpu.positions.iter().enumerate() {
@@ -697,7 +697,7 @@ fn a_scene_in_one_dispatch_matches_each_body_on_the_cpu() {
 #[test]
 #[ignore]
 fn bench_plate() {
-    use solidcraft_kernel_api::{Loop2, Plane, Region2, Seg2, Vec2};
+    use tanit_kernel_api::{Loop2, Plane, Region2, Seg2, Vec2};
     let rect = |w: f64| Loop2 {
         segs: vec![
             Seg2::Line { a: Vec2::new(0.0, 0.0), b: Vec2::new(w, 0.0) },
@@ -712,7 +712,7 @@ fn bench_plate() {
             Loop2 { segs: vec![Seg2::Arc { center: c, radius: 3.0, start: 0.0, sweep: -std::f64::consts::TAU }] }
         })
         .collect();
-    let plate = ok(solidcraft_kernel::extrude(&Plane::XY, &[Region2 { outer: rect(200.0), holes }], 0.0, 5.0)).remove(0);
+    let plate = ok(tanit_kernel::extrude(&Plane::XY, &[Region2 { outer: rect(200.0), holes }], 0.0, 5.0)).remove(0);
     let gpu = gpu();
     let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1e3;
     let median = |mut v: Vec<f64>| {
@@ -726,14 +726,14 @@ fn bench_plate() {
         let (mut nr, mut np) = (0, 0);
         for _ in 0..5 {
             let t = std::time::Instant::now();
-            let m = ok(plate.mesh(&solidcraft_kernel::MeshTolerance::chord(tol)));
+            let m = ok(plate.mesh(&tanit_kernel::MeshTolerance::chord(tol)));
             r.push(ms(t));
             nr = m.triangles.len();
             let t = std::time::Instant::now();
-            let plan = ok(plate.mesh_plan(&solidcraft_kernel::MeshTolerance::chord(tol)));
+            let plan = ok(plate.mesh_plan(&tanit_kernel::MeshTolerance::chord(tol)));
             p.push(ms(t));
             let t = std::time::Instant::now();
-            let m = ok(solidcraft_kernel::evaluate::plan_mesh(&plan));
+            let m = ok(tanit_kernel::evaluate::plan_mesh(&plan));
             c.push(ms(t));
             np = m.triangles.len();
             if let Some(gpu) = &gpu {
@@ -750,7 +750,7 @@ fn bench_plate() {
 /// Plans that use every packed field: a plane face with a pinned node, a flipped rational NURBS
 /// face closed along u, and a revolved face with its parameters swapped under a mirroring transform.
 fn synthetic_plans() -> Vec<KernelPlan> {
-    use solidcraft_kernel::services::tess::{EvalCurve, EvalSurface, FacePlan};
+    use tanit_kernel::services::tess::{EvalCurve, EvalSurface, FacePlan};
     let plane = EvalSurface::Plane { origin: Vec3::new(1.0, 2.0, 3.0), du: Vec3::new(0.5, 0.0, 0.0), dv: Vec3::new(0.0, 0.25, 0.0) };
     let w = std::f64::consts::FRAC_1_SQRT_2;
     let ctrl = vec![[1.0, 0.0, 0.0, 1.0], [w, w, 0.0, w], [0.0, 1.0, 0.0, 1.0], [1.0, 0.0, 2.0, 1.0], [w, w, 2.0 * w, w], [0.0, 1.0, 2.0, 1.0]];
@@ -793,7 +793,7 @@ fn synthetic_plans() -> Vec<KernelPlan> {
 /// FNV-1a over what the shader reads of packed plans (surface headers, data, vertices) and what
 /// the blocking evaluation restores (the pinned nodes), so packing is pinned byte for byte.
 fn packed_digest(plans: &[&TessPlan]) -> u64 {
-    let plans: Vec<&dyn solidcraft_viewport_gpu::DisplayPlan> = plans.iter().map(|p| *p as &dyn solidcraft_viewport_gpu::DisplayPlan).collect();
+    let plans: Vec<&dyn tanit_viewport_gpu::DisplayPlan> = plans.iter().map(|p| *p as &dyn tanit_viewport_gpu::DisplayPlan).collect();
     let packed = ok(PackedPlans::of(&plans));
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut eat = |bytes: &[u8]| {
@@ -825,7 +825,7 @@ fn packed_digest(plans: &[&TessPlan]) -> u64 {
 /// x86-64 and arm64, so real bodies are only required to pack, and to pack the same way twice.
 #[test]
 fn plans_pack_to_the_same_bytes() {
-    let tol = solidcraft_kernel::MeshTolerance::chord(0.05);
+    let tol = tanit_kernel::MeshTolerance::chord(0.05);
     let real: Vec<TessPlan> = bodies().into_iter().map(|(_, b)| gpu_form(&ok(b.mesh_plan(&tol)))).collect();
     for plan in &real {
         assert_eq!(packed_digest(&[plan]), packed_digest(&[plan]), "packing a plan twice gives the same bytes");
@@ -846,7 +846,7 @@ fn plans_pack_to_the_same_bytes() {
 fn a_plan_with_pole_nodes_is_refused_by_name() {
     let mut plan = gpu_form(&synthetic_plans()[0].to_data());
     let face = plan.faces.get_mut(1).map(|f| {
-        f.poles.push(solidcraft_kernel::services::tess::PoleNode { node: 0, rule: solidcraft_kernel::services::tess::PoleRule::Averaged });
+        f.poles.push(tanit_kernel::services::tess::PoleNode { node: 0, rule: tanit_kernel::services::tess::PoleRule::Averaged });
         f.face
     });
     assert_eq!(face, Some(1));

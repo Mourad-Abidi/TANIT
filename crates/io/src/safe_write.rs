@@ -94,11 +94,11 @@ pub fn cancelled_error() -> std::io::Error {
 
 /// The watch over this thread's work asked it to stop.
 pub(crate) fn cancelled() -> bool {
-    solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled())
+    tanit_kernel::watch::current().is_some_and(|w| w.cancelled())
 }
 
 /// Write `bytes` to a new file at `path` and flush it, a piece at a time: a watched write
-/// ([`solidcraft_kernel::watch`]) reports how far it is (`report`) and stops when cancelled. A write
+/// ([`tanit_kernel::watch`]) reports how far it is (`report`) and stops when cancelled. A write
 /// that fails or is cancelled removes the file it made; a name it could not create (`create_new`
 /// refuses anything already there) is left as it is.
 /// `like`: the permissions of the file it will replace. The new file takes them before a byte is
@@ -145,7 +145,7 @@ enum Destination {
 
 /// Both destinations report progress. Only a new file can be discarded on Cancel.
 fn write_chunks(f: &mut fs::File, bytes: &[u8], report: bool, destination: Destination) -> std::io::Result<()> {
-    let watch = solidcraft_kernel::watch::current();
+    let watch = tanit_kernel::watch::current();
     let mut done = 0usize;
     bytes.chunks(CHUNK).try_for_each(|chunk| {
         if matches!(destination, Destination::NewFile) && watch.as_ref().is_some_and(|w| w.cancelled()) {
@@ -1659,7 +1659,7 @@ mod tests {
         let p = d.join("render.exr");
         let watch = watched(usize::MAX);
         watch.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
-        let result = solidcraft_kernel::watch::watching(watch, || create_atomic(&p, &vec![5u8; 2 * CHUNK]));
+        let result = tanit_kernel::watch::watching(watch, || create_atomic(&p, &vec![5u8; 2 * CHUNK]));
         assert_eq!(result.map_err(|e| e.kind()), Err(std::io::ErrorKind::Interrupted));
         assert!(!p.exists(), "nothing has the name");
         assert!(stale_temps(&p).is_empty(), "no temporary file is left");
@@ -1681,7 +1681,7 @@ mod tests {
         cancelled: std::sync::atomic::AtomicBool,
     }
 
-    impl solidcraft_kernel::watch::Watch for TestWatch {
+    impl tanit_kernel::watch::Watch for TestWatch {
         fn cancelled(&self) -> bool {
             self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
         }
@@ -1711,7 +1711,7 @@ mod tests {
         let big = vec![7u8; 3 * CHUNK + 5];
         // Written to the end: each piece reported, the last the whole file.
         let watch = watched(usize::MAX);
-        solidcraft_kernel::watch::watching(watch.clone(), || write_atomic(&path, &big, true)).unwrap();
+        tanit_kernel::watch::watching(watch.clone(), || write_atomic(&path, &big, true)).unwrap();
         let reported = watch.reported.lock().unwrap().clone();
         assert_eq!(reported.len(), 4, "{reported:?}");
         assert_eq!(reported.last(), Some(&("writing", big.len(), big.len())));
@@ -1720,7 +1720,7 @@ mod tests {
         // Cancelled after the first piece: refused as cancelled, nothing replaced.
         let watch = watched(1);
         let newer = vec![9u8; 3 * CHUNK];
-        let e = solidcraft_kernel::watch::watching(watch.clone(), || write_atomic(&path, &newer, true)).unwrap_err();
+        let e = tanit_kernel::watch::watching(watch.clone(), || write_atomic(&path, &newer, true)).unwrap_err();
         assert_eq!(e.kind(), std::io::ErrorKind::Interrupted);
         assert_eq!(watch.reported.lock().unwrap().len(), 1, "stopped at the next piece");
         assert_eq!(fs::read(&path).unwrap(), big, "the file is as it was");
@@ -1728,7 +1728,7 @@ mod tests {
         assert!(stale_temps(&path).is_empty(), "no temporary file left");
         // A new file (nothing to back up) cancelled is never created.
         let fresh = d.join("New.solidcraft");
-        let e = solidcraft_kernel::watch::watching(watched(1), || write_atomic(&fresh, &newer, true)).unwrap_err();
+        let e = tanit_kernel::watch::watching(watched(1), || write_atomic(&fresh, &newer, true)).unwrap_err();
         assert_eq!(e.kind(), std::io::ErrorKind::Interrupted);
         assert!(!fresh.exists() && stale_temps(&fresh).is_empty());
         let _ = fs::remove_dir_all(&d);
@@ -1748,7 +1748,7 @@ mod tests {
             // The watch asks to stop exactly when the temp file's last piece is reported: after
             // its write and before the backup is linked or copied.
             let bytes = b"new file";
-            let e = solidcraft_kernel::watch::watching(watched(bytes.len()), || write_atomic(&path, bytes, true)).unwrap_err();
+            let e = tanit_kernel::watch::watching(watched(bytes.len()), || write_atomic(&path, bytes, true)).unwrap_err();
             assert_eq!(e.kind(), std::io::ErrorKind::Interrupted);
             assert_eq!(fs::read(&path).unwrap(), b"backed up", "the target is as it was, refused {refused}");
             assert_eq!(fs::read(backup_path(&path)).unwrap(), b"old", "and the backup was not refreshed, refused {refused}");
@@ -2181,7 +2181,7 @@ mod tests {
         watch.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
 
         SIMULATE_PORTAL.with(|p| p.set(true));
-        let result = solidcraft_kernel::watch::watching(watch, || write_atomic(&path, b"replacement", false));
+        let result = tanit_kernel::watch::watching(watch, || write_atomic(&path, b"replacement", false));
         SIMULATE_PORTAL.with(|p| p.set(false));
 
         assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
@@ -2198,7 +2198,7 @@ mod tests {
         let watch = watched(CHUNK);
 
         SIMULATE_PORTAL.with(|p| p.set(true));
-        let result = solidcraft_kernel::watch::watching(watch.clone(), || write_atomic(&path, &bytes, false));
+        let result = tanit_kernel::watch::watching(watch.clone(), || write_atomic(&path, &bytes, false));
         SIMULATE_PORTAL.with(|p| p.set(false));
 
         result.unwrap();

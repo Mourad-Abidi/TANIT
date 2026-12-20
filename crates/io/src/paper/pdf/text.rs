@@ -22,8 +22,8 @@ use std::fmt::Write as _;
 
 use cad_values::{Seg2, Vec2};
 use pdf_writer::{Name, Pdf, Ref};
-use solidcraft_geom::paper::text::{Embed, Font, FontGlyph, TextRun};
-use solidcraft_geom::prelude::*;
+use tanit_geom::paper::text::{Embed, Font, FontGlyph, TextRun};
+use tanit_geom::prelude::*;
 
 use super::{Refs, quadratic_controls};
 use crate::{IoError, MAX_DRAWING_BYTES, Result};

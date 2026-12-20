@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use solidcore_record::brep::blend::BlendDefinition;
 use solidcore_record::brep::{Brep, Curve, Loop, Shell, Surface};
-use solidcraft_kernel_api::HeldSurface;
-pub use solidcraft_kernel_api::face_debug::{BlendKind, CurveKind, FaceDebug, FaceKind, SplineNet};
+use tanit_kernel_api::HeldSurface;
+pub use tanit_kernel_api::face_debug::{BlendKind, CurveKind, FaceDebug, FaceKind, SplineNet};
 
 use crate::Body;
 

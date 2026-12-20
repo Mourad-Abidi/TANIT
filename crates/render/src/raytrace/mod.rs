@@ -6,7 +6,7 @@
 
 use crate::job::CancelToken;
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 mod aging;
 mod anisotropic_faces;

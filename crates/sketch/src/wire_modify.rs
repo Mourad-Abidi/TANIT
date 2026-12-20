@@ -8,7 +8,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::TAU;
 
 use cad_values::{Plane, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::model::{CurveKind, Result, Sketch, SketchError, in_range3};
 use crate::wire::{ARC_TOL, BREAK_GAP, Wire, WireArc, arc_polyline, arc_sweep, drawn_polyline, over_plane_arc_point, over_plane_point};
@@ -78,7 +78,7 @@ impl WireFrame {
     }
 }
 
-/// Column-major 4x4 affine point transform, matching `solidcraft_doc::apply_point`.
+/// Column-major 4x4 affine point transform, matching `tanit_doc::apply_point`.
 fn apply_point(m: &[[f64; 4]; 4], p: Vec3) -> Vec3 {
     Vec3::new(
         m[0][0] * p.x + m[1][0] * p.y + m[2][0] * p.z + m[3][0],
@@ -87,7 +87,7 @@ fn apply_point(m: &[[f64; 4]; 4], p: Vec3) -> Vec3 {
     )
 }
 
-/// Column-major 4x4 affine vector transform, matching `solidcraft_doc::apply_vector`.
+/// Column-major 4x4 affine vector transform, matching `tanit_doc::apply_vector`.
 fn apply_vector(m: &[[f64; 4]; 4], v: Vec3) -> Vec3 {
     Vec3::new(
         m[0][0] * v.x + m[1][0] * v.y + m[2][0] * v.z,

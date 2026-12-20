@@ -6,12 +6,12 @@
 // The adapter's own tests and examples, written against the router's name for it.
 use cad_geom::det::DetMath;
 
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::MeshGeom;
-use solidcraft_kernel::{BoolOp, boolean, box_solid, measure, revolve};
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI, TAU};
+use tanit_geom::MeshGeom;
+use tanit_kernel::{BoolOp, boolean, box_solid, measure, revolve};
 
 const R: f64 = 3.0;
 
@@ -81,7 +81,7 @@ fn a_half_slot_revolved_about_a_centreline_in_a_face_cuts_it() {
         for turn in [PI, -PI, TAU] {
             let tool = revolve(&plane, std::slice::from_ref(&r), Vec2::ZERO, Vec2::new(1.0, 0.0), turn).unwrap().pop().unwrap();
             // A half turn into the plate, or a full one, cuts a groove; a half turn out of it misses.
-            let into = turn.abs() > PI || tool.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap().bounds().min.z < 9.0;
+            let into = turn.abs() > PI || tool.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap().bounds().min.z < 9.0;
             let cut = boolean(&plate, &tool, BoolOp::Cut).unwrap().unwrap();
             assert!(cut.validity().is_empty(), "flip {flip}, {turn}: {:?}", cut.validity());
             let removed = whole - measure(&cut).unwrap().volume;
@@ -206,11 +206,10 @@ fn a_spline_moved_onto_the_axis_still_turns_as_one_face() {
         let one_curve = |s: &Seg2, t: &Seg2| drawn(s) && drawn(t);
         let r = region(vec![spans[0], spans[1], line((6.0, 1.0), (0.0, -past))]);
         for turn in [PI, TAU] {
-            let body =
-                solidcraft_kernel::revolve_whole_sides(&Plane::XY, std::slice::from_ref(&r), Vec2::ZERO, Vec2::new(1.0, 0.0), turn, &one_curve)
-                    .unwrap()
-                    .pop()
-                    .unwrap();
+            let body = tanit_kernel::revolve_whole_sides(&Plane::XY, std::slice::from_ref(&r), Vec2::ZERO, Vec2::new(1.0, 0.0), turn, &one_curve)
+                .unwrap()
+                .pop()
+                .unwrap();
             // The spline's face and the line's cone, and a full turn has no ends.
             let ends = if turn == TAU { 0 } else { 2 };
             assert_eq!(body.face_count(), 2 + ends, "{past} turned {turn}");

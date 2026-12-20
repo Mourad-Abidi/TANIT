@@ -47,7 +47,7 @@ pub(crate) fn formats(cmd: &str, p: &Value, s: &Session) -> Result<Vec<&'static 
 /// replaced: the `.2` of a design saved as `rev 1.2` is part of its name (`rev 1.2.stl`).
 pub fn sibling_path(design: &str, format: &str) -> String {
     let extension = FORMATS.iter().find(|(f, _)| *f == format).map_or(format, |(_, e)| *e);
-    if solidcraft_io::is_design_path(design) {
+    if tanit_io::is_design_path(design) {
         std::path::Path::new(design).with_extension(extension).to_string_lossy().into_owned()
     } else {
         format!("{design}.{extension}")
@@ -80,21 +80,21 @@ fn export_one(s: &mut Session, design: &str, path: &str, format: &str, writer: O
         return Err("the browser keeps only the design file".into());
     }
     // Local only: a design on a network share has its exports written nowhere else.
-    if solidcraft_io::vfs::remote(design).is_some() || solidcraft_io::vfs::remote(path).is_some() {
+    if tanit_io::vfs::remote(design).is_some() || tanit_io::vfs::remote(path).is_some() {
         return Err("exports beside a design are written only on this computer, not to a network location".into());
     }
     // The same folders the save itself may write to.
-    solidcraft_io::vfs::check(path).map_err(|e| e.to_string())?;
+    tanit_io::vfs::check(path).map_err(|e| e.to_string())?;
     let target = std::path::Path::new(path);
     if target.is_dir() {
         return Err("a folder has that name".into());
     }
-    if solidcraft_io::safe_write::name_too_long(target) {
+    if tanit_io::safe_write::name_too_long(target) {
         let name = target.file_name().unwrap_or_default().to_string_lossy();
         return Err(format!("the file name {name} is longer than a file system allows"));
     }
     // A file the design links is a source of the design: an export never takes its place.
-    let linked = |link: &str| solidcraft_io::vfs::same_file(&super::design_link::resolve(Some(design), link).to_string_lossy(), path);
+    let linked = |link: &str| tanit_io::vfs::same_file(&super::design_link::resolve(Some(design), link).to_string_lossy(), path);
     if s.doc.links.values().any(|link| linked(&link.path)) {
         return Err("the design links the file of that name, so it was not replaced".into());
     }
@@ -109,7 +109,7 @@ fn export_one(s: &mut Session, design: &str, path: &str, format: &str, writer: O
     }
     super::file::export(s, &params).map_err(|e| e.to_string())?;
     let bytes = std::fs::read(&staged).map_err(|e| e.to_string())?;
-    solidcraft_io::write_atomic(target, &bytes, false).map_err(|e| e.to_string())
+    tanit_io::write_atomic(target, &bytes, false).map_err(|e| e.to_string())
 }
 
 /// The private folder an export is written in before it replaces the file beside the design;
@@ -122,7 +122,7 @@ impl Staging {
     fn new(target: &std::path::Path) -> std::io::Result<Self> {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
         // The design's name may fill a file name: the folder's then repeats only its start.
-        let dir = solidcraft_io::safe_write::name_beside(target, ".", &format!(".{}.{nanos}.export", std::process::id()));
+        let dir = tanit_io::safe_write::name_beside(target, ".", &format!(".{}.{nanos}.export", std::process::id()));
         // A new folder only, never one already there.
         std::fs::create_dir(&dir)?;
         Ok(Self { dir })

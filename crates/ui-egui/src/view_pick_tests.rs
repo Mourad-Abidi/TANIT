@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use cad_values::Vec3;
-use solidcraft_viewport::Camera;
+use tanit_viewport::Camera;
 
 use crate::scenario::Harness;
 
@@ -339,7 +339,7 @@ fn a_profile_on_the_section_plane_stays_pickable() {
 #[test]
 fn a_profile_hidden_by_a_face_is_still_the_profiles_pick() {
     use crate::viewport::{Hit, candidate, candidates, pick, projection};
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let mut h = Harness::new();
     h.app.run("solid.box", json!({"length": 100, "width": 60, "height": 10})).unwrap();
     h.app.run("sketch.create", json!({"plane": {"origin": [30, 0, 0], "x_dir": [0, 1, 0], "y_dir": [0, 0, 1]}, "name": "Upright"})).unwrap();
@@ -429,7 +429,7 @@ fn covered_split_plate(cover_z: f64, cover_height: f64) -> Harness {
 #[test]
 fn a_covered_split_face_uses_the_plane_of_the_first_extrude_pick() {
     use crate::viewport::{Hit, build_highlight};
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let mut h = covered_split_plate(5.0, 2.0);
     h.step(&json!({"start":"solid.extrude"})).unwrap();
@@ -483,7 +483,7 @@ fn a_visible_sketch_establishes_the_plane_for_a_covered_split_face() {
 #[test]
 fn extrude_collects_a_second_sketch_region_through_the_cover_before_switching_to_object() {
     use crate::viewport::Hit;
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let mut h = covered_split_plate(5.0, 2.0);
     h.app.preferences.extrude_auto_to_object = true;
@@ -555,7 +555,7 @@ fn a_shallow_cover_still_allows_coplanar_extrude_face_picks() {
 #[test]
 fn a_covered_profile_picked_in_select_other_stays_visible_before_extrude() {
     use crate::viewport::{Hit, build_highlight};
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let (mut h, sketch) = covered_sketch(20);
     let profile = Sel::Profile { sketch, index: 0 };
@@ -612,7 +612,7 @@ fn an_extrude_profile_only_hovers_through_the_cover_on_its_hidden_side() {
 #[test]
 fn a_picked_extrude_profile_stays_marked_through_a_body() {
     use crate::viewport::{Hit, build_highlight};
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let (mut h, sketch) = profile_dialog_over_a_covered_sketch("solid.extrude", 20);
     assert!(build_highlight(&h.app).merged().xray.is_empty());
@@ -643,7 +643,7 @@ fn a_picked_extrude_profile_stays_marked_through_a_body() {
 
 #[test]
 fn a_picked_revolve_profile_stays_marked_through_a_body() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     let (mut h, sketch) = profile_dialog_over_a_covered_sketch("solid.revolve", 20);
     h.step(&json!({"click":{"world":[2,2,0]}})).unwrap();
@@ -654,7 +654,7 @@ fn a_picked_revolve_profile_stays_marked_through_a_body() {
 
 fn assert_covered_profile_feedback(h: &mut Harness, sketch: u64) {
     use crate::viewport::{Hit, build_highlight};
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     h.step(&json!({"move":{"world":[2,2,0]}})).unwrap();
     assert_eq!(h.app.viewport.hover, Some(Hit::Profile { sketch, index: 0 }));
@@ -725,8 +725,8 @@ fn a_section_pick_skips_edges_and_vertices_in_the_removed_half() {
 /// construction-point and Measure tools (#8933).
 #[test]
 fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
-    use solidcraft_engine::doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, On, PointCloud, Points};
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::doc::point_cloud::{ColorBy, Colors, Column, Complex, Filter, Floats, Keep, On, PointCloud, Points};
+    use tanit_engine::geom::prelude::*;
     let mut h = Harness::new();
     // Three points on the z = 12 plane plus one point (index 0) on a back wall at z = 2 behind index 1.
     // Cloud origin is (10, 0, 0), so local (0, 0, 12) -> world (10, 0, 12).
@@ -740,7 +740,7 @@ fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
         source_points: 4,
         units: "mm".into(),
         up: Default::default(),
-        transform: solidcraft_engine::doc::IDENTITY,
+        transform: tanit_engine::doc::IDENTITY,
         point_size: 4.0,
         color_by: ColorBy::File,
         color: None,
@@ -803,7 +803,7 @@ fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
     );
     h.app.start("construct.point.vertex");
     let picked = crate::viewport::candidate(&h.app, &hits).expect("construct.point.vertex accepts cloud points");
-    assert!(matches!(picked.1, solidcraft_engine::Sel::PointCloudPoint { cloud: 1, index: 1, .. }), "{picked:?}");
+    assert!(matches!(picked.1, tanit_engine::Sel::PointCloudPoint { cloud: 1, index: 1, .. }), "{picked:?}");
     let cref = crate::dialogs::construct_ref(&h.app, &picked.1).expect("construct_ref produces {point}");
     assert_eq!(cref, json!({"point": [10.0, 0.0, 12.0]}));
     h.app.dialog = None;
@@ -815,7 +815,7 @@ fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
         let phits = crate::viewport::pick(&h.app, &proj, sp);
         h.app.start("construct.plane.three_points");
         let cand = crate::viewport::candidate(&h.app, &phits).expect("construct.plane.three_points accepts cloud points");
-        assert!(matches!(cand.1, solidcraft_engine::Sel::PointCloudPoint { cloud: 1, index, .. } if index == want_idx), "{cand:?}");
+        assert!(matches!(cand.1, tanit_engine::Sel::PointCloudPoint { cloud: 1, index, .. } if index == want_idx), "{cand:?}");
         plane_refs.push(crate::dialogs::construct_ref(&h.app, &cand.1).expect("construct_ref"));
         h.app.dialog = None;
     }
@@ -864,7 +864,7 @@ fn point_cloud_points_pick_in_view_pick_viewport_and_construct_tools() {
 #[test]
 fn a_balls_seam_ending_on_a_rim_is_no_vertex_of_it() {
     use crate::viewport::{Hit, pick as mouse_pick, projection};
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::geom::prelude::*;
     let mut h = Harness::new();
     h.call("engine.execute", json!({"command": "solid.sphere", "params": {"center": [0, 0, 12.5], "radius": 12.5}}));
     let cut = json!({"corner": [-7, -30, -4.5], "length": 14, "width": 60, "height": 9, "operation": "cut"});

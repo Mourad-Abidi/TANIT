@@ -1,4 +1,4 @@
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{EquationCurveParams, EquationCurveResult, EquationEditParams, EquationEditResult};
 use crate::Session;

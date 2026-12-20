@@ -1,6 +1,6 @@
 //! Finger-joint tool generation through the router's modelling.
 
-use solidcraft_kernel::{Body, KernelError, Result};
+use tanit_kernel::{Body, KernelError, Result};
 
 /// Refuses a body the joint cannot cut as one plate, saying which it is (`which`: "first" or
 /// "second") and why: a mesh body, a body of several separate pieces, or one with an enclosed

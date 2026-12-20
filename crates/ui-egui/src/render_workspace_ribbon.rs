@@ -3,8 +3,8 @@
 use super::{cpu, inspector, library, setups, studio};
 use crate::SolveApp;
 use serde_json::json;
-use solidcraft_engine::render::job::Phase;
-use solidcraft_engine::{CommandInfo, CommandSpec};
+use tanit_engine::render::job::Phase;
+use tanit_engine::{CommandInfo, CommandSpec};
 
 fn is_job_action(id: &str) -> bool {
     matches!(
@@ -178,7 +178,7 @@ pub(super) fn perform_job(app: &mut SolveApp, id: &str) -> Result<(), String> {
         "render.preflight" => {
             let request = super::image_params(app)?;
             if super::prepare::enabled(app) {
-                return super::prepare::begin_ui(app, solidcraft_engine::render_preparation::Kind::Check, request);
+                return super::prepare::begin_ui(app, tanit_engine::render_preparation::Kind::Check, request);
             }
             let reply = match app.run(id, request.clone()) {
                 Ok(reply) => reply,
@@ -255,10 +255,10 @@ fn submit_final(app: &mut SolveApp, action: &str, params: serde_json::Value) -> 
 pub(super) struct PendingFinal {
     action: String,
     params: serde_json::Value,
-    document: std::sync::Weak<solidcraft_engine::doc::Document>,
+    document: std::sync::Weak<tanit_engine::doc::Document>,
     revision: u64,
-    model: std::sync::Weak<solidcraft_engine::doc::ModelState>,
-    moves: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    model: std::sync::Weak<tanit_engine::doc::ModelState>,
+    moves: std::collections::BTreeMap<u64, tanit_engine::doc::Mat>,
     shot: String,
     visual: serde_json::Value,
 }
@@ -293,7 +293,7 @@ pub(super) fn submit_deferred(app: &mut SolveApp, pending: PendingFinal) -> Resu
         }
         "render.start" => {
             if super::prepare::enabled(app) {
-                return super::prepare::begin_ui(app, solidcraft_engine::render_preparation::Kind::Start, pending.params);
+                return super::prepare::begin_ui(app, tanit_engine::render_preparation::Kind::Start, pending.params);
             }
             let reply = app.run(id, pending.params)?;
             follow_started(app, &reply)?;
@@ -336,9 +336,9 @@ pub(super) fn follow_started(app: &mut SolveApp, reply: &serde_json::Value) -> R
     Ok(())
 }
 
-pub(super) fn presentation(app: &SolveApp) -> solidcraft_engine::render::job::presentation::Presentation {
+pub(super) fn presentation(app: &SolveApp) -> tanit_engine::render::job::presentation::Presentation {
     let view = &app.render_workspace.view;
-    solidcraft_engine::render::job::presentation::Presentation {
+    tanit_engine::render::job::presentation::Presentation {
         exposure_ev: view.draft.exposure_ev,
         tone_map: view.studio.tone_map,
         finishing: view.studio.finishing,

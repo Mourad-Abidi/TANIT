@@ -1,12 +1,12 @@
 //! Preview view breaks on supplied lines or save them on an open drawing's view.
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::dimension::{Dimension, Resolved};
-use solidcraft_doc::drawing::view::ViewBreaks;
-use solidcraft_doc::ids;
-use solidcraft_geom::drawing_break::{Band, BreakMap, MAX_BREAKS};
-use solidcraft_geom::drawing_view::{Scale, ViewFrame};
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::dimension::{Dimension, Resolved};
+use tanit_doc::drawing::view::ViewBreaks;
+use tanit_doc::ids;
+use tanit_geom::drawing_break::{Band, BreakMap, MAX_BREAKS};
+use tanit_geom::drawing_view::{Scale, ViewFrame};
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -88,7 +88,7 @@ fn check_view_dimension_anchors(s: &Session, drawing: &Drawing, view: u64) -> Re
     }
     let wanted: Vec<_> = dimensions.iter().map(|dimension| (dimension.id, dimension.view)).collect();
     let read = crate::drawing_view::ViewSessions::new(s)
-        .read_on(drawing, &wanted, solidcraft_doc::Document::resolve_dimensions)
+        .read_on(drawing, &wanted, tanit_doc::Document::resolve_dimensions)
         .map_err(|why| bad(SAVE, why.to_string()))?;
     if read.len() != dimensions.len() {
         return Err(bad(SAVE, "not every dimension on the view could be read"));
@@ -120,8 +120,7 @@ fn dimension_anchor_frame(drawing: &Drawing, id: u64, cmd: &str) -> Result<Optio
 
 fn check_anchors(dimension: &Dimension, resolved: &Resolved, frame: &ViewFrame, map: &BreakMap, cmd: &str) -> Result<()> {
     for point in &resolved.points {
-        let retained =
-            solidcraft_feature_drawing::view_break::paper_point(frame, map, frame.to_paper(*point)).map_err(|why| bad(cmd, why.to_string()))?;
+        let retained = tanit_feature_drawing::view_break::paper_point(frame, map, frame.to_paper(*point)).map_err(|why| bad(cmd, why.to_string()))?;
         if retained.is_none() {
             return Err(bad(cmd, format!("dimension {} has an anchor inside a removed break span", ids::encode(dimension.id))));
         }
@@ -145,7 +144,7 @@ fn run(session: &mut Session, value: &Value) -> Result<Value> {
 
 fn preview(_session: &mut Session, value: &Value) -> Result<Value> {
     let p: PreviewParams = serde_json::from_value(value.clone()).map_err(|e| bad(ID, e.to_string()))?;
-    let scale: Scale = p.scale.parse().map_err(|e: solidcraft_geom::drawing_view::Invalid| bad(ID, e.to_string()))?;
+    let scale: Scale = p.scale.parse().map_err(|e: tanit_geom::drawing_view::Invalid| bad(ID, e.to_string()))?;
     let bands: Vec<_> = p.breaks.iter().map(|b| Band { start: b.start, end: b.end, gap_mm: b.gap_mm }).collect();
     let map = BreakMap::new(p.angle_rad, Vec2::new(p.shortening_axis[0], p.shortening_axis[1]), scale, &bands).map_err(|e| bad(ID, e.to_string()))?;
     let mut lines = Vec::new();

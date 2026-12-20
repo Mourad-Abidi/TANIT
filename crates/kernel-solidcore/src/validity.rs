@@ -4,7 +4,7 @@
 
 use crate::{Body, brep_record};
 
-pub use solidcraft_kernel_api::validation::{SmlibCheck, Validity};
+pub use tanit_kernel_api::validation::{SmlibCheck, Validity};
 
 /// Runs every validity check this build has on `body`.
 pub fn validity(body: &Body) -> Validity {
@@ -39,7 +39,7 @@ fn smlib_validity(body: &Body) -> Option<SmlibCheck> {
             return Some(if e.contains("not supported yet") { SmlibCheck::NotSupported(e) } else { SmlibCheck::Invalid(e) });
         }
     };
-    Some(match b.check(solidcraft_smlib::CheckLevel::All) {
+    Some(match b.check(tanit_smlib::CheckLevel::All) {
         Ok(r) if r.is_valid() => SmlibCheck::Valid,
         Ok(r) => SmlibCheck::Invalid(format!("SMLib check: {r}")),
         Err(e) => SmlibCheck::Invalid(format!("SMLib check: {e}")),
@@ -47,10 +47,10 @@ fn smlib_validity(body: &Body) -> Option<SmlibCheck> {
 }
 
 /// Where every kernel call that fails from now on leaves its inputs for replay
-/// (`solidcraft_smlib::set_dump_dir`: the call and its B-reps, which `Brep::read` reads back);
+/// (`tanit_smlib::set_dump_dir`: the call and its B-reps, which `Brep::read` reads back);
 /// `None` stops it.
 pub fn smlib_dump_dir(dir: Option<&std::path::Path>) {
-    solidcraft_smlib::set_dump_dir(dir);
+    tanit_smlib::set_dump_dir(dir);
 }
 
 /// The construction paths the blends tried since the last call, as JSON Lines

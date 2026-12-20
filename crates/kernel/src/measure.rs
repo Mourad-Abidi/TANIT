@@ -1,22 +1,22 @@
-//! The router's measurements ([`solidcraft_kernel_api::Measures`]): a body's volume, area, centre,
+//! The router's measurements ([`tanit_kernel_api::Measures`]): a body's volume, area, centre,
 //! box, topology counts and inertia, and how far it reaches along a plane's normal or past a point.
 //! The build without solidcore measures nothing and refuses.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::Measures;
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::pull_side::{FaceFacts, Pull};
-use solidcraft_kernel_api::record::{Plane, Vec3};
+use tanit_kernel_api::Measures;
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::pull_side::{FaceFacts, Pull};
+use tanit_kernel_api::record::{Plane, Vec3};
 
-pub use solidcraft_kernel_api::measure::{BodyMeasure, MassMeasure, TopoCounts};
+pub use tanit_kernel_api::measure::{BodyMeasure, MassMeasure, TopoCounts};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::NO_KERNEL;
 use crate::{Body, KernelError, Result, Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The stub build's answer: no kernel measures a body.
 #[cfg(not(feature = "solidcore"))]

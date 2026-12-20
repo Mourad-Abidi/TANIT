@@ -1,14 +1,14 @@
-//! The generated plugin-author builders and `panel!` macro (plugin-ui/solidcraft_ui.rs)
+//! The generated plugin-author builders and `panel!` macro (plugin-ui/tanit_ui.rs)
 //! compile and make trees the vocabulary takes. A test of its own, so `cargo xtask plugin-ui` (the
 //! library's staleness test) still builds when the generated file is out of date.
 
 use serde_json::{Value, json};
-use solidcraft_ui_kit::plugin_ui::check;
+use tanit_ui_kit::plugin_ui::check;
 
 #[allow(dead_code)]
 #[macro_use]
 mod author_types {
-    include!("../plugin-ui/solidcraft_ui.rs");
+    include!("../plugin-ui/tanit_ui.rs");
 }
 use author_types::*;
 

@@ -1,7 +1,7 @@
 [package]
 # Include the ignored inputs staged by scripts/package-inputs.py before cargo package/publish.
 include = ["**"]
-name = "solidcraft-io"
+name = "tanit-io"
 description = "SolidCraft file formats: designs (JSON), STL, OBJ, STEP, IGES, 3MF and glTF, and FreeCAD/Rhino import"
 version.workspace = true
 edition.workspace = true
@@ -14,12 +14,12 @@ workspace = true
 default = ["solidcore", "cadir"]
 # solidcore, the kernel we ship (crates/kernel's `solidcore`); off in the kernel stub build
 # (`cargo xtask kernel-stub`, docs/design/kernel-layer.md §3).
-solidcore = ["solidcraft-kernel/solidcore"]
-# FreeCAD, Rhino, OpenUSD and IGES bodies as exact shapes (solidcraft-cadmpeg's `cadir`, which
+solidcore = ["tanit-kernel/solidcore"]
+# FreeCAD, Rhino, OpenUSD and IGES bodies as exact shapes (tanit-cadmpeg's `cadir`, which
 # needs solidcore-cadir). A default, so io's own build and tests have it; the workspace dependency
 # leaves the defaults off, the app roots turn it on, and the kernel stub build
 # (`--no-default-features`, its `--tests` pass included) leaves it out.
-cadir = ["solidcraft-cadmpeg/cadir"]
+cadir = ["tanit-cadmpeg/cadir"]
 # Tests only: preserve frozen legacy DXF byte/error baselines during migration.
 dxf-legacy-baseline-tests = []
 # Tests only: simulate a Document Portal runtime directory for an export.
@@ -31,22 +31,22 @@ trust-unknown-source = []
 # det: the transcendental functions, the same bits on every platform (#13866).
 cad-geom = { workspace = true }
 cad-values = { workspace = true }
-solidcraft-feature-holes = { workspace = true }
-solidcraft-feature-weld = { workspace = true }
-solidcraft-color = { workspace = true }
-solidcraft-geom = { workspace = true }
-solidcraft-feature-forms = { workspace = true }
-solidcraft-kernel = { workspace = true }
-solidcraft-doc = { workspace = true }
-solidcraft-format = { workspace = true }
+tanit-feature-holes = { workspace = true }
+tanit-feature-weld = { workspace = true }
+tanit-color = { workspace = true }
+tanit-geom = { workspace = true }
+tanit-feature-forms = { workspace = true }
+tanit-kernel = { workspace = true }
+tanit-doc = { workspace = true }
+tanit-format = { workspace = true }
 # Signed provenance records in a design container (`src/design/provenance.rs`).
 ciborium = { workspace = true }
 serde_bytes = { workspace = true }
 coset = { workspace = true }
 ed25519-dalek = { workspace = true }
 pgp = { workspace = true }
-solidcraft-profile = { workspace = true }
-solidcraft-sketch = { workspace = true }
+tanit-profile = { workspace = true }
+tanit-sketch = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 zip = { workspace = true }
@@ -58,7 +58,7 @@ sha2 = { workspace = true }
 chardetng = { workspace = true }
 encoding_rs = { workspace = true }
 # FreeCAD, Rhino, OpenUSD and IGES import read through crates/cadmpeg (RFC 0021).
-solidcraft-cadmpeg = { workspace = true }
+tanit-cadmpeg = { workspace = true }
 # Sheet PNGs (src/paper/png.rs).
 png = { workspace = true }
 tiny-skia = { workspace = true }
@@ -103,7 +103,7 @@ sysinfo = { workspace = true }
 trash = "5.2.9"
 
 [dev-dependencies]
-solidcraft-sketch = { workspace = true }
-solidcraft-testkit = { workspace = true }
+tanit-sketch = { workspace = true }
+tanit-testkit = { workspace = true }
 # Provenance tests sign with a software OpenPGP key, so they need no GnuPG or smartcard.
 rand = "0.8"

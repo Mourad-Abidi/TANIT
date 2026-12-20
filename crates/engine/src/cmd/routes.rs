@@ -6,8 +6,8 @@
 //! index, and the route is never silently shortened or re-bound to another copy.
 
 use serde_json::Value;
-use solidcraft_doc::routes::{AcceptedInstallation, AcceptedSpan, CableRoute, RouteAnchor};
-use solidcraft_geom::Vec3Geom;
+use tanit_doc::routes::{AcceptedInstallation, AcceptedSpan, CableRoute, RouteAnchor};
+use tanit_geom::Vec3Geom;
 
 use crate::params::{bad, unique_reference, vec3};
 use crate::schema::route_check::RouteAnchorParam;
@@ -95,7 +95,7 @@ pub(super) fn anchor_at(t: &Session, anchor: &RouteAnchor, shown: bool) -> std::
     if sources.iter().any(|source| !source.is_known()) || sources != anchor.sources {
         return Err(Broken::Source);
     }
-    let point = solidcraft_doc::apply_point(&placement.world, anchor.point);
+    let point = tanit_doc::apply_point(&placement.world, anchor.point);
     point.is_finite().then_some(point).ok_or(Broken::Point)
 }
 
@@ -192,17 +192,15 @@ fn make_anchor(s: &Session, given: &RouteAnchorParam, cmd: &str) -> Result<Route
         (0, at, direction)
     } else {
         let placement = s.shown_occurrence_placement(&path).map_err(|e| bad(cmd, e.to_string()))?;
-        let inverse = solidcraft_doc::mat_inverse(&placement.world)
-            .ok_or_else(|| bad(cmd, "cannot convert `point` into the occurrence's local coordinates"))?;
-        let local = Some(solidcraft_doc::apply_point(&inverse, at))
+        let inverse =
+            tanit_doc::mat_inverse(&placement.world).ok_or_else(|| bad(cmd, "cannot convert `point` into the occurrence's local coordinates"))?;
+        let local = Some(tanit_doc::apply_point(&inverse, at))
             .filter(|p| p.is_finite())
             .ok_or_else(|| bad(cmd, "cannot convert `point` into the occurrence's local coordinates"))?;
         (placement.component, local, direction.map(|d| turned(&inverse, d)))
     };
     let direction = direction
-        .map(|d| {
-            solidcraft_feature_route::shape::unit_direction(d).ok_or_else(|| bad(cmd, "an anchor's `direction` must be [x, y, z] of some length"))
-        })
+        .map(|d| tanit_feature_route::shape::unit_direction(d).ok_or_else(|| bad(cmd, "an anchor's `direction` must be [x, y, z] of some length")))
         .transpose()?;
     let sources = s.doc.route_sources(&path);
     if let Some(source) = sources.iter().find(|source| !source.is_known()) {
@@ -218,8 +216,8 @@ fn make_anchor(s: &Session, given: &RouteAnchorParam, cmd: &str) -> Result<Route
 }
 
 /// A direction carried through a placement: the matrix's turn alone, without its move.
-pub(super) fn turned(m: &solidcraft_doc::Mat, d: Vec3) -> Vec3 {
-    solidcraft_doc::apply_point(m, d) - solidcraft_doc::apply_point(m, Vec3::new(0.0, 0.0, 0.0))
+pub(super) fn turned(m: &tanit_doc::Mat, d: Vec3) -> Vec3 {
+    tanit_doc::apply_point(m, d) - tanit_doc::apply_point(m, Vec3::new(0.0, 0.0, 0.0))
 }
 
 /// A saved anchor's direction as a world direction at the shown placement, if it resolves.
@@ -262,7 +260,7 @@ fn cable_lengths(s: &Session, anchors: &[RouteAnchor], lengths: Option<Vec<f64>>
         (None, Some(cut)) => {
             let cut = radius(Some(cut), cmd, "`cut_length`")?.unwrap_or(0.0);
             let points = shown()?;
-            solidcraft_feature_route::shape::lengths_for_cut(&points, cut).map(Some).ok_or_else(|| {
+            tanit_feature_route::shape::lengths_for_cut(&points, cut).map(Some).ok_or_else(|| {
                 let reach: f64 = points.windows(2).map(|p| (p[1] - p[0]).len()).sum();
                 bad(cmd, format!("`cut_length` {cut} mm is shorter than the anchors are apart as shown ({reach} mm)"))
             })
@@ -334,11 +332,8 @@ impl Session {
             // for a part of the route the design no longer has.
             let points: Option<Vec<Vec3>> = route.anchors.iter().map(|anchor| anchor_at(self, anchor, true).ok()).collect();
             let Some(points) = points else { continue };
-            let line = if bends.corners.is_empty() {
-                points
-            } else {
-                solidcraft_feature_route::centreline(&points, &bends.corners, STEPS).unwrap_or(points)
-            };
+            let line =
+                if bends.corners.is_empty() { points } else { tanit_feature_route::centreline(&points, &bends.corners, STEPS).unwrap_or(points) };
             out.push((route.name.clone(), line));
         }
         out
@@ -476,7 +471,7 @@ pub(super) fn accept(s: &mut Session, p: &Value) -> Result<Value> {
     let params: RouteAcceptParams = serde_json::from_value(p.clone()).map_err(|e| bad(cmd, e.to_string()))?;
     let key = params.route.clone().ok_or_else(|| bad(cmd, "`route` must be an id or a name"))?;
     let index = route_index(s, &key, cmd)?;
-    let (solved, placed) = solidcraft_doc::installation_now(&s.doc, &s.doc.cable_routes[index])?;
+    let (solved, placed) = tanit_doc::installation_now(&s.doc, &s.doc.cable_routes[index])?;
     let length_mm: f64 = solved.spans.iter().map(|span| span.length_mm).sum();
     let accepted = AcceptedInstallation {
         spans: solved.spans.iter().map(|span| AcceptedSpan { length_mm: span.length_mm, points: span.points.clone() }).collect(),
@@ -514,6 +509,6 @@ pub(super) fn body(s: &mut Session, p: &Value) -> Result<Value> {
     if !route.od.is_some_and(|d| d.is_finite() && d > 0.0) {
         return Err(bad(cmd, format!("route `{}` has no outside diameter: give it one with route.edit od", route.name)));
     }
-    let kind = solidcraft_doc::FeatureKind::CableBody { route: route.id };
+    let kind = tanit_doc::FeatureKind::CableBody { route: route.id };
     super::super::features::add_feature(s, p, kind)
 }

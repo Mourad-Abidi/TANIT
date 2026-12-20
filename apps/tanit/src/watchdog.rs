@@ -39,7 +39,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-use solidcraft_engine::recovery::Run;
+use tanit_engine::recovery::Run;
 
 /// The token file a watchdog made for this start ([`claim`]).
 pub const CHILD_ENV: &str = "SOLIDCRAFT_WATCHDOG_CHILD";
@@ -179,7 +179,7 @@ pub fn wanted(args: &[OsString], mode: Option<&str>, control_env: bool) -> bool 
 
 fn wanted_here() -> bool {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let control_env = solidcraft_engine::geom::env::var("CONTROL_PORT").is_some_and(|p| !p.trim().is_empty());
+    let control_env = tanit_engine::geom::env::var("CONTROL_PORT").is_some_and(|p| !p.trim().is_empty());
     wanted(&args, std::env::var(MODE_ENV).ok().as_deref(), control_env)
 }
 
@@ -252,13 +252,13 @@ pub fn leaving() {
 }
 
 /// What a crashed run's journal says, from the crash folder, if anything.
-pub fn dead_session(run: &Run) -> Option<solidcraft_engine::crash::DeadSession> {
-    solidcraft_engine::crash::default_dir().and_then(|dir| solidcraft_engine::crash::dead_session(&dir, run))
+pub fn dead_session(run: &Run) -> Option<tanit_engine::crash::DeadSession> {
+    tanit_engine::crash::default_dir().and_then(|dir| tanit_engine::crash::dead_session(&dir, run))
 }
 
 /// Whether a crash was in the graphics, as far as its journal tells: unknown without a native
 /// crash record or a graphics startup step.
-fn graphics_of(dead: Option<&solidcraft_engine::crash::DeadSession>) -> Option<bool> {
+fn graphics_of(dead: Option<&tanit_engine::crash::DeadSession>) -> Option<bool> {
     dead.filter(|d| d.native || d.graphics).map(|d| d.graphics)
 }
 
@@ -271,7 +271,7 @@ fn after_crash(run: Run, before: Option<&Restart>, crashes: Option<&Path>) -> Op
     crashed.retain(|r| now.saturating_sub(r.to) <= WINDOW_SECS);
     crashed.push(run);
     let history: Vec<u64> = crashed.iter().map(|r| r.to).collect();
-    let dead = crashes.and_then(|dir| solidcraft_engine::crash::dead_session(dir, &run));
+    let dead = crashes.and_then(|dir| tanit_engine::crash::dead_session(dir, &run));
     let graphics = graphics_of(dead.as_ref());
     let (restore, software) = match next(&history, now, graphics, before.is_some_and(|r| r.software)) {
         Next::Restore { software } => (true, software),
@@ -385,7 +385,7 @@ pub fn supervise() {
     let stop = std::sync::Arc::new(Stop::default());
     #[cfg(all(unix, not(target_os = "macos")))]
     pass_on_stop_signals(&stop);
-    let crashes = solidcraft_engine::crash::default_dir();
+    let crashes = tanit_engine::crash::default_dir();
     let Some(code) = run(&exe, &args, &[], crashes.as_deref(), &stop, |_| {}) else { return };
     std::process::exit(code);
 }
@@ -442,7 +442,7 @@ pub fn run(
                 return None;
             }
             Err(e) => {
-                solidcraft_engine::note!("TANIT: could not start again after a crash: {e}");
+                tanit_engine::note!("TANIT: could not start again after a crash: {e}");
                 return Some(1);
             }
         };
@@ -458,7 +458,7 @@ pub fn run(
                     log::warn!("watchdog: could not start the app: {e}; running unwatched");
                     return None;
                 }
-                solidcraft_engine::note!("TANIT: could not start again after a crash: {e}");
+                tanit_engine::note!("TANIT: could not start again after a crash: {e}");
                 return Some(1);
             }
         };
@@ -476,7 +476,7 @@ pub fn run(
         token.remove();
         let Ok(status) = status else { return Some(1) };
         if let Some(dir) = crashes {
-            solidcraft_engine::crash::record_exit(dir, &ran, status);
+            tanit_engine::crash::record_exit(dir, &ran, status);
         }
         let (why, code) = match classify(&status) {
             Exit::Plain(code) => return Some(code),
@@ -487,7 +487,7 @@ pub fn run(
         }
         match after_crash(ran, restart.as_ref(), crashes) {
             Some(again) => {
-                solidcraft_engine::note!(
+                tanit_engine::note!(
                     "TANIT: crashed ({why}); starting again{}{}",
                     if again.restore { " into the open designs" } else { " normally" },
                     if again.software { " on the software renderer" } else { "" }
@@ -495,7 +495,7 @@ pub fn run(
                 restart = Some(again);
             }
             None => {
-                solidcraft_engine::note!("TANIT: crashed ({why}) {} times within {} minutes; not starting again", MAX_CRASHES + 1, WINDOW_SECS / 60);
+                tanit_engine::note!("TANIT: crashed ({why}) {} times within {} minutes; not starting again", MAX_CRASHES + 1, WINDOW_SECS / 60);
                 return Some(code);
             }
         }
@@ -582,12 +582,12 @@ pub fn helper() -> ! {
         std::process::exit(0);
     }
     let ran = Run { pid: watch.pid, from: watch.from, to: now_secs() };
-    let crashes = solidcraft_engine::crash::default_dir();
+    let crashes = tanit_engine::crash::default_dir();
     let Some(again) = after_crash(ran, watch.restart.as_ref(), crashes.as_deref()) else { std::process::exit(0) };
     let (Ok(exe), Ok(token)) = (std::env::current_exe(), Token::create(Some(&again))) else { std::process::exit(0) };
     if let Err(e) = command(&exe, &watch.args, &token, Some(&again)).spawn() {
         token.remove();
-        solidcraft_engine::note!("TANIT: could not start again after a crash: {e}");
+        tanit_engine::note!("TANIT: could not start again after a crash: {e}");
     }
     std::process::exit(0)
 }
@@ -610,10 +610,10 @@ pub struct Reopen {
 /// start while being reopened (`stuck`, #5064).
 pub fn files_to_reopen(recovery: &Path, runs: &[Run], stuck: &[String]) -> Reopen {
     let recovered: Vec<String> =
-        solidcraft_engine::recovery::orphans(recovery).into_iter().filter(|e| runs.iter().any(|r| r.wrote(&e.id))).filter_map(|e| e.path).collect();
+        tanit_engine::recovery::orphans(recovery).into_iter().filter(|e| runs.iter().any(|r| r.wrote(&e.id))).filter_map(|e| e.path).collect();
     let mut reopen = Reopen { behind: Some(0), ..Default::default() };
     for run in runs {
-        let Some(open) = solidcraft_engine::recovery::open_designs_of(recovery, run) else {
+        let Some(open) = tanit_engine::recovery::open_designs_of(recovery, run) else {
             reopen.behind = None;
             continue;
         };
@@ -631,7 +631,7 @@ pub fn files_to_reopen(recovery: &Path, runs: &[Run], stuck: &[String]) -> Reope
 /// What a crash restart tells the user: what happened, whether anything was lost, and the renderer
 /// it now uses. `behind`: copies the crashed runs' records said were behind (`None`: unknown);
 /// `dead`: what the last crashed run's journal says.
-pub fn note(restart: &Restart, behind: Option<usize>, dead: Option<&solidcraft_engine::crash::DeadSession>) -> String {
+pub fn note(restart: &Restart, behind: Option<usize>, dead: Option<&tanit_engine::crash::DeadSession>) -> String {
     let what = if restart.graphics == Some(true) { "a graphics driver crash" } else { "a crash" };
     let mut note = if restart.restore {
         match dead {
@@ -696,7 +696,7 @@ mod tests {
         log(format!("start restore={:?}", restart.as_ref().map(|r| (r.restore, r.software, r.crashed.len()))));
         match (mode.as_str(), restart) {
             ("report_exit" | "report_abort" | "read_report", _) => {
-                use solidcraft_engine::crash;
+                use tanit_engine::crash;
                 let crashes = dir.join("crashes");
                 let reports = crash::install(crashes.clone(), crash::Build::default());
                 if reports.is_empty() && mode != "read_report" {
@@ -722,20 +722,16 @@ mod tests {
             ("crash_with_edit", None) => {
                 let recovery = dir.join("recovery");
                 let saved = dir.join("bracket.sc");
-                let mut session = solidcraft_engine_app::session();
+                let mut session = tanit_engine_app::session();
                 session.execute("solid.box", &serde_json::json!({"length": 10, "width": 10, "height": 10})).unwrap();
                 session.execute("file.save", &serde_json::json!({"path": saved})).unwrap();
                 session.execute("solid.box", &serde_json::json!({"length": 5, "width": 5, "height": 30})).unwrap();
-                let mut saver = solidcraft_engine::recovery::Autosaver::new(&recovery, std::time::Duration::ZERO).unwrap();
+                let mut saver = tanit_engine::recovery::Autosaver::new(&recovery, std::time::Duration::ZERO).unwrap();
                 saver.save(&session).unwrap();
                 let other = dir.join("other.sc");
-                solidcraft_engine_app::session().execute("file.save", &serde_json::json!({"path": other})).unwrap();
+                tanit_engine_app::session().execute("file.save", &serde_json::json!({"path": other})).unwrap();
                 let files = vec![saved.to_string_lossy().into_owned(), other.to_string_lossy().into_owned()];
-                solidcraft_engine::recovery::record_open_designs(
-                    &recovery,
-                    &solidcraft_engine::recovery::OpenDesigns { files, ..Default::default() },
-                )
-                .unwrap();
+                tanit_engine::recovery::record_open_designs(&recovery, &tanit_engine::recovery::OpenDesigns { files, ..Default::default() }).unwrap();
                 // The process dies holding the entry's lock, as a crash does.
                 std::mem::forget(saver);
                 std::process::abort();
@@ -743,10 +739,10 @@ mod tests {
             ("crash_with_edit", Some(restart)) => {
                 let recovery = dir.join("recovery");
                 let Reopen { files, behind, .. } = files_to_reopen(&recovery, &restart.crashed, &[]);
-                let recovered: Vec<_> = solidcraft_engine::recovery::orphans(&recovery)
+                let recovered: Vec<_> = tanit_engine::recovery::orphans(&recovery)
                     .into_iter()
                     .filter(|e| restart.crashed.iter().any(|r| r.wrote(&e.id)))
-                    .map(|e| solidcraft_engine::recovery::load(&recovery, &e.id).unwrap().0.features.len())
+                    .map(|e| tanit_engine::recovery::load(&recovery, &e.id).unwrap().0.features.len())
                     .collect();
                 let names: Vec<_> = files.iter().map(|f| Path::new(f).file_name().unwrap().to_string_lossy().into_owned()).collect();
                 log(format!("reopen {names:?} recovered {recovered:?} behind {behind:?}"));
@@ -778,7 +774,7 @@ mod tests {
 
     #[test]
     fn a_crash_starts_the_app_again_into_its_designs() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let (code, log, starts) = watch("restore", "crash_with_edit", &stop());
         assert_eq!(code, Some(0), "{log:?}");
         assert_eq!(starts, 2, "{log:?}");
@@ -942,7 +938,7 @@ mod tests {
         let all = Run { pid: std::process::id(), from: 0, to: u64::MAX };
         assert_eq!(files_to_reopen(&dir, &[all], &[]), Reopen { files: vec![], behind: None, recorded: false });
         let files = vec![here.to_string_lossy().into_owned(), dir.join("moved.sc").to_string_lossy().into_owned()];
-        solidcraft_engine::recovery::record_open_designs(&dir, &solidcraft_engine::recovery::OpenDesigns { files, ..Default::default() }).unwrap();
+        tanit_engine::recovery::record_open_designs(&dir, &tanit_engine::recovery::OpenDesigns { files, ..Default::default() }).unwrap();
         let reopen = files_to_reopen(&dir, &[all], &[]);
         assert_eq!(reopen, Reopen { files: vec![here.to_string_lossy().into_owned()], behind: None, recorded: true });
         // A design that stopped a start while being reopened is left out.
@@ -954,12 +950,12 @@ mod tests {
     fn the_note_says_what_was_lost() {
         let run = Run { pid: 1, from: 1, to: 2 };
         let restart = Restart { crashed: vec![run], restore: true, software: false, graphics: Some(true) };
-        let nothing = solidcraft_engine::crash::DeadSession { complete: true, ..Default::default() };
+        let nothing = tanit_engine::crash::DeadSession { complete: true, ..Default::default() };
         assert_eq!(note(&restart, Some(0), Some(&nothing)), "TANIT restarted after a graphics driver crash; nothing was lost.");
         // A copy behind (another tab's still being written), or no record: not "nothing".
         assert!(note(&restart, Some(1), Some(&nothing)).contains("may miss the last changes"));
         assert!(note(&restart, None, Some(&nothing)).contains("may miss the last changes"));
-        let two = solidcraft_engine::crash::DeadSession { complete: true, changes_since_copy: 2, ..Default::default() };
+        let two = tanit_engine::crash::DeadSession { complete: true, changes_since_copy: 2, ..Default::default() };
         assert!(note(&restart, Some(0), Some(&two)).contains("the last 2 changes before the crash may not be in them"));
         assert!(note(&restart, Some(0), None).contains("may miss the last changes"));
         let software = Restart { software: true, graphics: None, ..restart.clone() };

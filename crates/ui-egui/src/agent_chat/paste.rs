@@ -105,7 +105,7 @@ fn uri_path(rest: &str) -> Option<PathBuf> {
     // A link to another machine or a device is text, judged from the link alone, with the rule
     // design paths follow. A server the user allowed in Preferences is reached as a design link
     // to it would be.
-    if solidcraft_engine::io::vfs::design_path_refusal(&s, None).is_some() {
+    if tanit_engine::io::vfs::design_path_refusal(&s, None).is_some() {
         return None;
     }
     Some(Path::new(&s).to_path_buf())

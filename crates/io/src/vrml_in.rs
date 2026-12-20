@@ -14,8 +14,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use cad_values::Vec3;
-use solidcraft_doc::{Mat, mat_mul, rigid};
-use solidcraft_geom::prelude::*;
+use tanit_doc::{Mat, mat_mul, rigid};
+use tanit_geom::prelude::*;
 
 use crate::{IoError, Result};
 
@@ -72,7 +72,7 @@ pub fn read_vrml(bytes: &[u8], file: &str) -> Result<VrmlMesh> {
     }
     let mut reader = Reader { mesh: VrmlMesh::default(), bumped: 0 };
     for node in &roots {
-        reader.walk(node, &solidcraft_doc::IDENTITY, 0);
+        reader.walk(node, &tanit_doc::IDENTITY, 0);
     }
     if reader.mesh.positions.is_empty() {
         return Err(IoError::Invalid(format!("VRML model `{file}` has no geometry")));
@@ -437,7 +437,7 @@ impl Reader {
         }
         match node.kind.to_ascii_lowercase().as_str() {
             "transform" => {
-                let mut local = solidcraft_doc::IDENTITY;
+                let mut local = tanit_doc::IDENTITY;
                 if let Some(scale) = node.numbers("scale") {
                     let s = [scale.first().copied().unwrap_or(1.0), scale.get(1).copied().unwrap_or(1.0), scale.get(2).copied().unwrap_or(1.0)];
                     if s.iter().all(|v| v.is_finite() && *v > 0.0) {
@@ -544,7 +544,7 @@ impl Reader {
                 self.warn("VRML model has a non-finite point");
                 return;
             }
-            local.push(solidcraft_doc::apply_point(transform, p));
+            local.push(tanit_doc::apply_point(transform, p));
         }
         let Some(indices) = node.numbers("coordIndex") else {
             self.warn("VRML IndexedFaceSet has no coordIndex");
@@ -601,7 +601,7 @@ impl Reader {
                 self.warn("VRML model has a non-finite point");
                 return;
             }
-            local.push(solidcraft_doc::apply_point(transform, p));
+            local.push(tanit_doc::apply_point(transform, p));
         }
         if self.mesh.positions.len().saturating_add(local.len()) > MAX_VERTICES {
             self.warn("VRML model exceeds the vertex limit");
@@ -645,7 +645,7 @@ impl Reader {
         }
         let base = self.mesh.positions.len() as u32;
         for p in [a, b, c] {
-            self.mesh.positions.push(solidcraft_doc::apply_point(transform, p));
+            self.mesh.positions.push(tanit_doc::apply_point(transform, p));
         }
         self.mesh.triangles.push([base, base + 1, base + 2]);
     }
@@ -708,7 +708,7 @@ impl Reader {
 }
 
 fn diag(x: f64, y: f64, z: f64) -> Mat {
-    let mut m = solidcraft_doc::IDENTITY;
+    let mut m = tanit_doc::IDENTITY;
     m[0][0] = x;
     m[1][1] = y;
     m[2][2] = z;

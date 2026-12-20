@@ -3,7 +3,7 @@
 //!
 //! Bodies are measured as `component.properties` measures them (docs/assembly-properties.md):
 //! volume and centre from the kernel's measurement, the inertia from how the welded export mesh
-//! spreads that volume (`solidcraft_geom::inertia`), at the body's material density (the default
+//! spreads that volume (`tanit_geom::inertia`), at the body's material density (the default
 //! material's when none is assigned). Each body is measured once however often it is placed;
 //! each placement moves its centre and turns its tensor, and an occurrence's bodies combine by
 //! the parallel-axis theorem. An open body adds no mass and is counted.
@@ -21,16 +21,16 @@
 //! Inside a linked subassembly, the copy that a flexible occurrence's joints move is a group of
 //! its own, and what they do not move belongs to the occurrence's group.
 
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_doc::joints::{self, JointKind, MAX_JOINTS};
-use solidcraft_doc::{
+use tanit_doc::joints::{self, JointKind, MAX_JOINTS};
+use tanit_doc::{
     Document, IDENTITY, MAX_PLACEMENT_DEPTH, MAX_PLACEMENTS, Mat, ModelState, Occurrence, WorldNames, apply_point, mat_inverse, mat_mul,
 };
-use solidcraft_geom::inertia::{self, Tensor3};
+use tanit_geom::inertia::{self, Tensor3};
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -428,7 +428,7 @@ pub fn assembly(doc: &Document, state: &ModelState, every_placement: bool) -> Re
     for (k, &owner) in owners.iter().enumerate() {
         bodies_by_comp.entry(owner).or_default().push(k);
     }
-    let shapes = solidcraft_kernel::map_on_threads(&measured, 16, |&i| -> Shape {
+    let shapes = tanit_kernel::map_on_threads(&measured, 16, |&i| -> Shape {
         let Some(body) = state.bodies.get(i) else {
             return Shape {
                 closed: false,
@@ -447,7 +447,7 @@ pub fn assembly(doc: &Document, state: &ModelState, every_placement: bool) -> Re
         let volume_centroid: Result<(f64, Vec3)> = if sheet.is_some() {
             super::inspect::measure_body(body, Some(state)).map(|measured| (measured.volume, measured.centroid))
         } else {
-            solidcraft_kernel::measure_mass(&body.body).map(|measured| (measured.volume, measured.centroid)).map_err(EngineError::from)
+            tanit_kernel::measure_mass(&body.body).map(|measured| (measured.volume, measured.centroid)).map_err(EngineError::from)
         };
         let (volume, centroid) = match volume_centroid {
             Ok(pair) => pair,
@@ -462,7 +462,7 @@ pub fn assembly(doc: &Document, state: &ModelState, every_placement: bool) -> Re
                 };
             }
         };
-        let (gyration, inertia_error) = match solidcraft_io::inertia_properties(&body.body) {
+        let (gyration, inertia_error) = match tanit_io::inertia_properties(&body.body) {
             Ok(Some(mut moments)) => {
                 if let Some(sheet) = sheet {
                     match sheet.correct_perforation_mass_properties(&mut moments, &IDENTITY) {

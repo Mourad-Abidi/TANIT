@@ -1,6 +1,6 @@
 //! The design's first part is grounded; dragging a free part moves it (#2804).
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -80,7 +80,7 @@ fn ungrounded_designs_stay_ungrounded_through_new_parts_and_reopening() {
     run(&mut s, "occurrence.ground", json!({"occurrence": first, "grounded": false}));
     let (_, second) = part(&mut s, "B", [20.0, 0.0, 0.0]);
     assert!(!grounded(&s, first) && !grounded(&s, second), "a part added later grounds nothing");
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let back = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert!(!back.occurrences.iter().any(|o| o.grounded), "opening a design grounds nothing");
     // With every part gone, the next one is the design's first part again.
     for c in ["A", "B"] {
@@ -162,7 +162,7 @@ fn rotate_turns_a_free_part_about_a_world_line_and_refuses_bad_turns() {
     near(origin(&s, &[b]), [30.0, -20.0, 0.0]);
     // The centre stays where it was.
     let w = s.occurrence_placement(&[b]).unwrap().world;
-    near(arr(solidcraft_doc::apply_point(&w, cad_values::Vec3::new(25.0, 5.0, 5.0))), [25.0, 5.0, 5.0]);
+    near(arr(tanit_doc::apply_point(&w, cad_values::Vec3::new(25.0, 5.0, 5.0))), [25.0, 5.0, 5.0]);
     // Turning back puts it back.
     let back = json!({"origin": [25, 5, 5], "axis": [0, 0, 1], "angle": -std::f64::consts::FRAC_PI_2});
     run(&mut s, "occurrence.drag", json!({"occurrence": b, "rotate": back}));
@@ -199,7 +199,7 @@ fn rotate_in_a_turned_subassembly_turns_about_the_world_line() {
     let path = vec![sub_occ, p_occ];
     let world_of = |s: &Session, local: [f64; 3]| -> [f64; 3] {
         let w = s.occurrence_placement(&path).unwrap().world;
-        arr(solidcraft_doc::apply_point(&w, cad_values::Vec3::new(local[0], local[1], local[2])))
+        arr(tanit_doc::apply_point(&w, cad_values::Vec3::new(local[0], local[1], local[2])))
     };
     let centre = world_of(&s, [25.0, 5.0, 5.0]);
     let corner = world_of(&s, [20.0, 0.0, 0.0]);
@@ -224,7 +224,7 @@ fn dragging_moves_a_free_part_by_the_grabbed_point_in_one_undo_step() {
     assert_eq!(s.undo.len(), undo + 1);
     assert_eq!(s.undo.last().map(|u| u.label.as_str()), Some("Drag Occurrence"));
     // Saved and opened again, it is where it was dragged.
-    let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let back = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let t = back.occurrences.iter().find(|o| o.id == free).unwrap().transform;
     near([t[3][0], t[3][1], t[3][2]], [10.0, 5.0, 0.0]);
     run(&mut s, "edit.undo", json!({}));
@@ -613,7 +613,7 @@ fn assemble_mode_drags_are_captured_and_keep_earlier_cuts_on_the_part() {
         .features
         .iter()
         .filter_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::CapturePosition { moves, .. } => Some(moves.len()),
+            tanit_doc::FeatureKind::CapturePosition { moves, .. } => Some(moves.len()),
             _ => None,
         })
         .collect();

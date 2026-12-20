@@ -32,7 +32,7 @@ use crate::{KernelError, Result};
 
 /// Where converted imports are kept, and who computed them: kernel-api's trait, so a build with
 /// no kernel names it too.
-pub use solidcraft_kernel_api::import::ImportStore;
+pub use tanit_kernel_api::import::ImportStore;
 
 static STORE: RwLock<Option<Arc<dyn ImportStore>>> = RwLock::new(None);
 
@@ -83,7 +83,7 @@ fn key(identity: &str, text: &str, body_index: Option<usize>, heal: bool, rigor:
 /// The import kept under `key`, `None` when there is none or it does not read back whole.
 pub(super) fn load(store: &dyn ImportStore, key: &str) -> Option<StepImport> {
     let bytes = store.read(key)?;
-    let _span = solidcraft_profile::span("import", "step.stored");
+    let _span = tanit_profile::span("import", "step.stored");
     decode(&bytes).map_err(|e| log::info!("a kept STEP import is not used: {e}")).ok()
 }
 
@@ -302,7 +302,7 @@ impl KeptKnown {
             return;
         }
         let Some((failures, text)) = self.check else { return };
-        let check = solidcraft_smlib::CheckReport { failures, text };
+        let check = tanit_smlib::CheckReport { failures, text };
         let heal = |k: Option<KeptUntaken>| k.map(|k| crate::validation::Heal { untaken: k.untaken(), on: None });
         crate::validation::know(body, |k| {
             k.check = Some(check);
@@ -428,7 +428,7 @@ fn warm_measures(bodies: &[&crate::Body], until: Arc<dyn crate::watch::Watch>) {
 /// model cache keeps placed copies the same way). The bodies are measured first, until `until` is
 /// cancelled ([`warm_measures`]).
 fn encode_with(read: &StepImport, check: Option<(&[ImportIssue], &[HealedBody])>, until: Arc<dyn crate::watch::Watch>) -> Result<Vec<u8>> {
-    let _span = solidcraft_profile::span("import", "step.keep");
+    let _span = tanit_profile::span("import", "step.keep");
     let mut all_bodies: Vec<&crate::Body> = read.bodies.iter().map(|b| &b.body).collect();
     if let Some((_, healed)) = check {
         all_bodies.extend(healed.iter().map(|h| &h.body));

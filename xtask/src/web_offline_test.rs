@@ -108,7 +108,7 @@ pub fn run_api(site: &str, smoke: bool) -> Result<(), String> {
     cdp.call("Emulation.setFocusEmulationEnabled", json!({"enabled": true}))?;
     // Use the app's normal backend selection, including WebGPU where available.
     cdp.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{}{PREFIX}", server.port)}))?;
-    wait_for(&mut cdp, "!!window.solidcraft && !document.getElementById('solidcraft_loading')", "the browser API is ready", |v| v == true)?;
+    wait_for(&mut cdp, "!!window.solidcraft && !document.getElementById('tanit_loading')", "the browser API is ready", |v| v == true)?;
     println!("web-api-test: mouse buttons: {}", mouse_test(&mut cdp)?);
     let result = cdp.eval(API_TEST)?;
     let path = downloads.join("Untitled-view.dxf");
@@ -134,7 +134,7 @@ pub fn run_api(site: &str, smoke: bool) -> Result<(), String> {
     let mut preview_tab = browser.new_tab()?;
     preview_tab.call("Emulation.setDeviceMetricsOverride", json!({"width": 1280, "height": 900, "deviceScaleFactor": 1, "mobile": false}))?;
     preview_tab.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{}{PREFIX}?embed=editor", server.port)}))?;
-    wait_for(&mut preview_tab, "!!window.solidcraft && !document.getElementById('solidcraft_loading')", "the preview test page is ready", |value| {
+    wait_for(&mut preview_tab, "!!window.solidcraft && !document.getElementById('tanit_loading')", "the preview test page is ready", |value| {
         value == true
     })?;
     let preview = preview_tab.eval(FORM_PREVIEW_TEST)?;
@@ -153,7 +153,7 @@ fn smoke_test(cdp: &mut Cdp, port: u16, downloads: &Path) -> Result<(), String> 
     cdp.call("Emulation.setDeviceMetricsOverride", json!({"width": 1280, "height": 720, "deviceScaleFactor": 1, "mobile": false}))?;
     cdp.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{port}{PREFIX}")}))?;
     loop {
-        let state = match cdp.eval("({error: window.smokeError, ready: !!window.solidcraft && !document.getElementById('solidcraft_loading')})") {
+        let state = match cdp.eval("({error: window.smokeError, ready: !!window.solidcraft && !document.getElementById('tanit_loading')})") {
             Ok(state) => state,
             // Navigation can replace about:blank's execution context during the first poll.
             Err(e) if e.contains("Execution context was destroyed") || e.contains("Cannot find context") => Value::Null,
@@ -276,7 +276,7 @@ fn drawing_test(browser: &Chrome, port: u16) -> Result<String, String> {
 /// The app started afresh at `?drawing={step}`, then [`DRAWING_TEST`] run in it with `kept`.
 fn start_and_run(tab: &mut Cdp, port: u16, step: &str, kept: &Value) -> Result<Value, String> {
     tab.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{port}{PREFIX}?drawing={step}")}))?;
-    let ready = format!("location.search === '?drawing={step}' && !!window.solidcraft && !document.getElementById('solidcraft_loading')");
+    let ready = format!("location.search === '?drawing={step}' && !!window.solidcraft && !document.getElementById('tanit_loading')");
     wait_for(tab, &ready, &format!("the app starts ({step})"), |v| v == true)?;
     tab.eval(&format!("{DRAWING_TEST}({PLATE}, {kept})"))
 }
@@ -296,7 +296,7 @@ fn views_test(browser: &Chrome, port: u16) -> Result<String, String> {
 /// The app started afresh at `?views={step}`, then [`VIEWS_TEST`] run in it with `left`.
 fn start_views_step(tab: &mut Cdp, port: u16, step: &str, left: &Value) -> Result<Value, String> {
     tab.call("Page.navigate", json!({"url": format!("http://127.0.0.1:{port}{PREFIX}?views={step}")}))?;
-    let ready = format!("location.search === '?views={step}' && !!window.solidcraft && !document.getElementById('solidcraft_loading')");
+    let ready = format!("location.search === '?views={step}' && !!window.solidcraft && !document.getElementById('tanit_loading')");
     wait_for(tab, &ready, &format!("the app starts ({step})"), |v| v == true)?;
     tab.eval(&format!("{VIEWS_TEST}({left})"))
 }
@@ -482,7 +482,7 @@ fn mouse_test(cdp: &mut Cdp) -> Result<String, String> {
     // canvas's next sibling, and back to the canvas, and the window hears each blur too.
     let focus = |cdp: &mut Cdp, to: &str| -> Result<(), String> {
         let js = format!(
-            "(() => {{ const c = document.getElementById('solidcraft_canvas'), t = c && c.nextElementSibling; if (!t || t.tagName !== 'INPUT') return 'no hidden text input after the canvas'; const e = {to}; e.focus(); return document.activeElement === e ? 'ok' : 'the focus did not move to ' + e.tagName; }})()"
+            "(() => {{ const c = document.getElementById('tanit_canvas'), t = c && c.nextElementSibling; if (!t || t.tagName !== 'INPUT') return 'no hidden text input after the canvas'; const e = {to}; e.focus(); return document.activeElement === e ? 'ok' : 'the focus did not move to ' + e.tagName; }})()"
         );
         match cdp.eval(&js)? {
             Value::String(s) if s == "ok" => Ok(()),
@@ -681,7 +681,7 @@ const FORM_PREVIEW_TEST: &str = r#"(async () => {
 /// default action isn't cancelled, while Tab's is (the app moves between its fields with it).
 const KEYS_TEST: &str = r#"(async () => {
     const check = (condition, message) => { if (!condition) throw new Error(message); };
-    const canvas = document.getElementById('solidcraft_canvas');
+    const canvas = document.getElementById('tanit_canvas');
     canvas.focus();
     canvas.dispatchEvent(new FocusEvent('focus'));
     const cancelled = init => {
@@ -921,7 +921,7 @@ pub fn run(root: &Path, site: Option<&str>, required: bool) -> Result<(), String
                 std::fs::write(&index, mark(&html, build)?).map_err(|e| format!("{}: {e}", index.display()))?;
             }
             // The wasm ran: the loading message is gone (started) or says why it couldn't start.
-            "(() => { const el = document.getElementById('solidcraft_loading'); return !el || !el.innerText.startsWith('Loading'); })()"
+            "(() => { const el = document.getElementById('tanit_loading'); return !el || !el.innerText.startsWith('Loading'); })()"
         }
         None => {
             let registration = registration_script(root)?;

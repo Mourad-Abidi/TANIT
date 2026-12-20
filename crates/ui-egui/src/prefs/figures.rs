@@ -3,7 +3,7 @@
 //! kit's ([`ui_kit::prefs_appearance_figures`]). Every colour and metric comes from tokens.
 use crate::ui_kit::{self, BackingTooltipExt as _, dimension};
 use egui::{FontId, Rect, Sense, Stroke, Ui, pos2, vec2};
-use solidcraft_theme::{ColorVision, Tokens};
+use tanit_theme::{ColorVision, Tokens};
 
 /// The interface scale's live preview: a field, OK and a feature row, at `scale` (the kit's,
 /// [`ui_kit::prefs_appearance_figures::scale_specimen`]).
@@ -34,7 +34,7 @@ pub(crate) fn autosave_timeline(ui: &mut Ui, minutes: f64) {
     let line = r;
     let page = ui_kit::settings_page_active(ui);
     if page {
-        solidcraft_ui_registry::publish_rect("prefs:autosave_timeline", r);
+        tanit_ui_registry::publish_rect("prefs:autosave_timeline", r);
     }
     ui.painter().hline(line.x_range(), r.top() + t.space_10, Stroke::new(2.0, t.dialog_rule));
     if minutes.is_finite() && minutes > 0.0 {
@@ -57,7 +57,7 @@ pub(crate) fn autosave_timeline(ui: &mut Ui, minutes: f64) {
             } else {
                 egui::Align2::CENTER_TOP
             },
-            solidcraft_ui_text::tr_by_id(key),
+            tanit_ui_text::tr_by_id(key),
             FontId::proportional(t.font_small),
             t.form_dim,
         );
@@ -82,9 +82,5 @@ pub(crate) fn pointer_preview(ui: &mut Ui, visible: bool, speed: &str, follows_c
     let caption_rect = Rect::from_min_max(rect.min + vec2(t.space_8, t.space_4), pos2(rect.right() - t.space_8, rect.top() + t.space_24));
     ui_kit::paint_text(ui, caption_rect, &caption, FontId::proportional(t.font_small), t.form_dim, false);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), &caption));
-    response.backing_on_hover_text(solidcraft_ui_text::tr_by_id(if follows_camera {
-        "ai.prefs.follow_camera_on"
-    } else {
-        "ai.prefs.follow_camera_off"
-    }));
+    response.backing_on_hover_text(tanit_ui_text::tr_by_id(if follows_camera { "ai.prefs.follow_camera_on" } else { "ai.prefs.follow_camera_off" }));
 }

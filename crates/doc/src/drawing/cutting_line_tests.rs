@@ -1,7 +1,7 @@
 use super::*;
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
-use solidcraft_geom::drawing_view::NamedView;
+use tanit_geom::drawing_view::NamedView;
 
 /// A small deterministic generator for seeded test data.
 struct Lcg(u64);
@@ -50,12 +50,8 @@ fn a_line_along_a_paper_axis_gives_the_parent_turned_about_it() {
     // On a top view, a horizontal line with its arrows up gives the front view: as projected below it.
     let top = NamedView::Top.basis();
     assert_eq!(axes(full((0.0, 5.0), (40.0, 5.0), Left).basis(&top).unwrap()), axes(NamedView::Front.basis()));
-    let projected = solidcraft_geom::drawing_view::projected_basis(
-        &top,
-        solidcraft_geom::drawing_view::ProjectedSide::Below,
-        solidcraft_geom::cell::Projection::Third,
-    )
-    .unwrap();
+    let projected =
+        tanit_geom::drawing_view::projected_basis(&top, tanit_geom::drawing_view::ProjectedSide::Below, tanit_geom::cell::Projection::Third).unwrap();
     assert_eq!(axes(full((0.0, 5.0), (40.0, 5.0), Left).basis(&top).unwrap()), axes(projected));
 }
 
@@ -302,8 +298,8 @@ fn a_line_round_trips_and_a_bad_one_is_refused_on_reading() {
 fn a_section_sits_where_a_projected_view_looking_its_way_sits() {
     use ArrowSide::{Left, Right};
     use ProjectedSide::{Above, Below};
-    use solidcraft_geom::cell::Projection;
-    use solidcraft_geom::drawing_view::{ProjectedSide, projected_basis};
+    use tanit_geom::cell::Projection;
+    use tanit_geom::drawing_view::{ProjectedSide, projected_basis};
     let front = NamedView::Front.basis();
     let cases = [
         // Horizontal, arrows down, then up; then drawn right to left, arrows down.
@@ -397,10 +393,10 @@ fn an_offset_section_closes_a_step_within_the_tolerance_at_every_part_size() {
     let parent = NamedView::Top.basis();
     let mut failures = Vec::new();
     let mut boxes: Vec<(f64, f64, f64)> = [1e-3, 1e-2, 0.1, 1.0, 10.0, 100.0, 1e3, 1e4].iter().map(|&k| (k, 0.5 * k, 0.2 * k)).collect();
-    let tol = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)).unwrap().try_record().unwrap().tolerance;
+    let tol = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)).unwrap().try_record().unwrap().tolerance;
     boxes.extend([(1.0, 50.0 * tol, 1.0), (0.1, 10.0 * tol, 0.1)]);
     for (w, d, h) in boxes {
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(w, d, h)).unwrap_or_else(|e| panic!("box {w} x {d} x {h}: {e}"));
+        let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(w, d, h)).unwrap_or_else(|e| panic!("box {w} x {d} x {h}: {e}"));
         assert_eq!(body.try_record().unwrap().tolerance, tol, "the record tolerance is one absolute length");
         let block = crate::ModelBody::new("Block".into(), body, 1);
         let a = 0.2 * d;
@@ -436,7 +432,7 @@ fn an_offset_section_closes_a_step_within_the_tolerance_at_every_part_size() {
 /// is refused in words rather than closed to a precision measured from its triangles.
 #[test]
 fn a_cutting_lines_steps_are_closed_by_the_exact_body_never_a_mesh() {
-    let tetra = solidcraft_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap();
+    let tetra = tanit_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap();
     let mesh = crate::ModelBody::new("Mesh".into(), tetra, 1);
     let stepped = line(SectionKind::Offset, &[(-0.1, 0.2), (0.5, 0.2), (0.5, 0.2 + 1e-6), (1.1, 0.2 + 1e-6)], ArrowSide::Right).unwrap();
     let why = mesh.section_line(&stepped).err().map(|e| e.to_string()).unwrap_or_default();
@@ -444,7 +440,7 @@ fn a_cutting_lines_steps_are_closed_by_the_exact_body_never_a_mesh() {
     // A B-rep block's closing distance is its record tolerance, an absolute length: the same
     // at every part size.
     for k in [1e-3, 1.0, 1e4] {
-        let block = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(k, 0.5 * k, 0.2 * k)).unwrap();
+        let block = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(k, 0.5 * k, 0.2 * k)).unwrap();
         let tol = block.try_record().unwrap().tolerance;
         let block = crate::ModelBody::new("Block".into(), block, 1);
         assert_eq!(block.section_closing().unwrap(), tol, "box {k}");
@@ -455,7 +451,7 @@ fn a_cutting_lines_steps_are_closed_by_the_exact_body_never_a_mesh() {
 /// step the line keeps (longer than the tolerance) or a line without one has none.
 #[test]
 fn a_closed_step_is_said_with_its_length_and_the_tolerance() {
-    let block = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 5.0, 2.0)).unwrap();
+    let block = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 5.0, 2.0)).unwrap();
     let tol = block.try_record().unwrap().tolerance;
     let block = crate::ModelBody::new("Block".into(), block, 1);
     let stepped = |jog: f64| line(SectionKind::Offset, &[(-1.0, 1.0), (5.0, 1.0), (5.0, 1.0 + jog), (11.0, 1.0 + jog)], ArrowSide::Right).unwrap();
@@ -481,7 +477,7 @@ fn a_step_the_kernel_cannot_cut_on_a_large_part_is_refused_in_words() {
     let step = 1e-4;
     // (size, leg, may the kernel's limit refuse it)
     for (size, leg, refusal_allowed) in [(1e4, 0.0, true), (1e3, 0.0, false), (1e4, 1e3, false)] {
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(size, size, size)).unwrap();
+        let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(size, size, size)).unwrap();
         let tol = body.try_record().unwrap().tolerance;
         assert!(step > tol && step <= 10.0 * tol, "{tol}");
         assert_eq!(refusal_allowed, size >= 1e4 && leg == 0.0, "a refusal is for a 1e4 mm part with a leg on y = 0 only");
@@ -519,7 +515,7 @@ fn a_step_the_kernel_cannot_cut_on_a_large_part_is_refused_in_words() {
 #[test]
 fn a_staircase_of_short_steps_says_the_step_it_adds_up_to() {
     let parent = NamedView::Top.basis();
-    let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(1.0, 0.5, 0.2)).unwrap();
+    let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(1.0, 0.5, 0.2)).unwrap();
     let tol = body.try_record().unwrap().tolerance;
     assert!((18e-6..27e-6).contains(&tol), "9e-6 and 18e-6 close, 27e-6 stays: {tol:e}");
     let block = crate::ModelBody::new("Block".into(), body, 1);

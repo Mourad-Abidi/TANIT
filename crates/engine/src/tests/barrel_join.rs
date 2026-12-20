@@ -1,5 +1,5 @@
 use super::*;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 /// A barrel joined under a plate's back edge, its ends flush with the sides of the leaf it hangs
 /// from (#827 without its fillets): the join is exact, so the command's reply carries no warning,
@@ -27,6 +27,6 @@ fn a_barrel_joined_between_the_sides_of_a_leaf_is_exact() {
     }
     // A quarter of the barrel lies in the leaf.
     let expected = 5500. + 0.75 * PI * 25. * 14.;
-    let actual = plate.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
+    let actual = plate.mesh(&tanit_kernel::MeshTolerance::chord(1e-4)).unwrap().measure().volume;
     assert!(rel(actual, expected) < 1e-5, "{actual} vs {expected}");
 }

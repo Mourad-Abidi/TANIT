@@ -1,21 +1,21 @@
 //! The stub build's exact record queries, under the names the solidcore build re-exports from
-//! its adapter (`solidcraft_kernel::query`). The stub reads no curve or surface, so an answer
+//! its adapter (`tanit_kernel::query`). The stub reads no curve or surface, so an answer
 //! that can refuse refuses ([`QueryRefused`] in the stub's words), one that is an `Option` is
 //! `None`, and one that can do neither (a list, a predicate) is counted through
 //! [`super::unanswered`]. What the record itself says (whether an edge is a line) is read as the
 //! solidcore build reads it.
 
-use solidcraft_kernel_api::record::Vec3;
-use solidcraft_kernel_api::record::brep::Brep;
+use tanit_kernel_api::record::Vec3;
+use tanit_kernel_api::record::brep::Brep;
 
-pub use solidcraft_kernel_api::query::{AxialExtent, OutlineStretch, QueryRefused, SurfacePoint};
+pub use tanit_kernel_api::query::{AxialExtent, OutlineStretch, QueryRefused, SurfacePoint};
 
 use super::{NO_KERNEL, Never, unanswered};
 
 /// The record a stub query of a body reads ([`Query::of`]): the stub holds no body's record, so
 /// one with no faces, edges or vertices.
 static NO_RECORD: Brep = Brep {
-    version: solidcraft_kernel_api::record::brep::VERSION,
+    version: tanit_kernel_api::record::brep::VERSION,
     tolerance: 1e-6,
     regions: Vec::new(),
     shells: Vec::new(),
@@ -65,8 +65,8 @@ impl<'a> Query<'a> {
     /// Face `f`'s loops in stored order, a loop of one vertex included, from the record's
     /// topology. `None` past the faces.
     #[must_use]
-    pub fn face_loops(&self, f: usize) -> Option<Vec<solidcraft_kernel_api::topology::TopoLoop>> {
-        solidcraft_kernel_api::topology::BodyTopology::Record(self.record).face_loops(f)
+    pub fn face_loops(&self, f: usize) -> Option<Vec<tanit_kernel_api::topology::TopoLoop>> {
+        tanit_kernel_api::topology::BodyTopology::Record(self.record).face_loops(f)
     }
 
     /// The point and tangent of edge `e` at `t`: none, in the stub build.
@@ -90,7 +90,7 @@ impl<'a> Query<'a> {
     /// Whether edge `e` lies on a line, as its record says.
     #[must_use]
     pub fn edge_is_line(&self, e: usize) -> bool {
-        self.record.edges.get(e).is_some_and(|x| matches!(x.curve, solidcraft_kernel_api::record::brep::Curve::Line { .. }))
+        self.record.edges.get(e).is_some_and(|x| matches!(x.curve, tanit_kernel_api::record::brep::Curve::Line { .. }))
     }
 
     /// Points along edge `e` within `sag`: none, in the stub build.
@@ -154,12 +154,7 @@ impl<'a> Query<'a> {
 
     /// `source` with its coarse flat triangles subdivided for sampling: none, in the stub build.
     #[must_use]
-    pub fn subdivide_flat_edges(
-        &self,
-        _source: &solidcraft_kernel_api::Mesh,
-        _max_edge: f64,
-        _max_verts: usize,
-    ) -> Option<solidcraft_kernel_api::Mesh> {
+    pub fn subdivide_flat_edges(&self, _source: &tanit_kernel_api::Mesh, _max_edge: f64, _max_verts: usize) -> Option<tanit_kernel_api::Mesh> {
         None
     }
 

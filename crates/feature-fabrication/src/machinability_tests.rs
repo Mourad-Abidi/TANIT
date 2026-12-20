@@ -4,11 +4,9 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
-use solidcraft_kernel::api::record::brep::{
-    Brep, Curve, Curve2, Edge, EdgeUseRef, Face, Frame, Loop, OrientedEdge, OrientedFace, Shell, Surface, Vertex,
-};
-use solidcraft_kernel::query::Query;
-use solidcraft_math::prelude::*;
+use tanit_kernel::api::record::brep::{Brep, Curve, Curve2, Edge, EdgeUseRef, Face, Frame, Loop, OrientedEdge, OrientedFace, Shell, Surface, Vertex};
+use tanit_kernel::query::Query;
+use tanit_math::prelude::*;
 
 use super::{
     ACCEPT, BACK, CENTER_OUT, GRID, Gap, Grid, LEVEL, Limits, MAX_CHECKS, MAX_PAIRS, PARALLEL, Report, Row, SAG, Slab, ThinWall, across, analyse,

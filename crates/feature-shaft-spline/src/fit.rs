@@ -65,9 +65,9 @@ use crate::{MAX_CURVE_POINTS, MAX_LENGTH, in_range};
 use cad_geom::det::DetMath;
 use cad_geom::interval::{gamma, next_up};
 use cad_values::{MAX_BEZIER_CTRL, Vec2};
-use solidcraft_kernel::affine::solve_banded;
-use solidcraft_kernel::curves::{self, Spline as KernelSpline};
-use solidcraft_math::prelude::*;
+use tanit_kernel::affine::solve_banded;
+use tanit_kernel::curves::{self, Spline as KernelSpline};
+use tanit_math::prelude::*;
 
 /// The degree [`fitted`] uses: cubic, as CAD kernels most often hold their curves.
 pub const DEFAULT_DEGREE: usize = 3;

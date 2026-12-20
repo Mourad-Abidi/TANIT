@@ -8,8 +8,8 @@
 use std::cell::Cell;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{Document, FeatureKind, Operation, point_expr};
+use tanit_derive::json;
+use tanit_doc::{Document, FeatureKind, Operation, point_expr};
 
 use crate::{Session, has_component_pattern};
 
@@ -52,9 +52,9 @@ fn boxes(doc: &mut Document, n: usize) {
     for i in 0..n {
         let kind = FeatureKind::Box {
             corner: point_expr(cad_values::Vec3::new(i as f64, 0.0, 0.0)),
-            length: solidcraft_doc::Expr::new("1 mm".to_string()),
-            width: solidcraft_doc::Expr::new("1 mm".to_string()),
-            height: solidcraft_doc::Expr::new("1 mm".to_string()),
+            length: tanit_doc::Expr::new("1 mm".to_string()),
+            width: tanit_doc::Expr::new("1 mm".to_string()),
+            height: tanit_doc::Expr::new("1 mm".to_string()),
             operation: Operation::NewBody,
             centred: false,
             turn: None,

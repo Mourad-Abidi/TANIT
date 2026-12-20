@@ -1,12 +1,12 @@
 //! Two exact recovered OPUS IV bodies using their original published material maps.
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{
     Session,
     render_preparation::{Kind, finish_retained, prepare},
 };
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CancelToken, CpuHost, JobId, Phase};
-use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_gpu::wavefront;
+use tanit_render::job::{CancelToken, CpuHost, JobId, Phase};
 
 fn capture(s: &mut Session, p: &Value, o: &Path, k: &str) -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
     let checked = s.execute("render.preflight", p)?;
@@ -79,9 +79,9 @@ fn over_cap(out: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
-    use solidcraft_engine::doc::{apply_point, apply_vector, render_resources::HdrId};
-    use solidcraft_kernel_api::Vec3;
+    tanit_engine_app::install();
+    use tanit_engine::doc::{apply_point, apply_vector, render_resources::HdrId};
+    use tanit_kernel_api::Vec3;
     let a: Vec<_> = std::env::args_os().collect();
     if a.len() == 3 && a[1] == "--over-cap" {
         return over_cap(Path::new(&a[2]));
@@ -93,7 +93,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     assert!(bytes.len() < (1 << 20));
     let info: Value = serde_json::from_slice(&fs::read(&a[2])?)?;
     assert_eq!(HdrId::of(&bytes).to_string(), info["subset_sha256"].as_str().ok_or("subset sha")?);
-    let doc = solidcraft_io::read_design(&bytes)?;
+    let doc = tanit_io::read_design(&bytes)?;
     let mut scene = Session::new(doc);
     scene.set_render_job_host(Some(CpuHost::cooperative()))?;
     scene.register_render_job_host(wavefront::host()?)?;
@@ -102,7 +102,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let inv = scene.execute("render.scene", &json!({}))?;
     assert_eq!(inv["bodies"].as_array().ok_or("native rows")?.len(), 2);
     let world = scene.world_state()?;
-    let meshes = solidcraft_engine::product_scene::extract(&scene)?;
+    let meshes = tanit_engine::product_scene::extract(&scene)?;
     let mut mapped = Vec::new();
     let mut atlas = std::collections::BTreeSet::new();
     let point = |v: &Value| -> Result<Vec3, Box<dyn Error>> {

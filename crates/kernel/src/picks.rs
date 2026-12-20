@@ -1,4 +1,4 @@
-//! The router's face and edge picks ([`solidcraft_kernel_api::FacePicks`]): the edges round a
+//! The router's face and edge picks ([`tanit_kernel_api::FacePicks`]): the edges round a
 //! face, the circle an edge lies on, the cylinder or cone a face lies on, and whether material
 //! fills a ring about a face's axis; the edge nearest a point, an edge's closest point, distance
 //! and middle; which side of a split tool the pieces of a split face lie. The build without
@@ -7,17 +7,17 @@
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::FacePicks;
-use solidcraft_kernel_api::record::Vec3;
-use solidcraft_kernel_api::{Mesh, OpKind};
+use tanit_kernel_api::FacePicks;
+use tanit_kernel_api::record::Vec3;
+use tanit_kernel_api::{Mesh, OpKind};
 
-pub use solidcraft_kernel_api::picks::{CylinderFace, CylinderStart, EdgeCircle, FieldKind, PieceSides};
+pub use tanit_kernel_api::picks::{CylinderFace, CylinderStart, EdgeCircle, FieldKind, PieceSides};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Body, Result, SplitTool, Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The record edges that bound face `face` of `b` (none for a face out of range).
 #[must_use]

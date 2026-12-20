@@ -44,7 +44,7 @@
 
 use cad_geom::run;
 use cad_values::Vec3;
-use solidcraft_kernel::{Body, Contact, ContactKind, Result, RunArc, open_stretches_among};
+use tanit_kernel::{Body, Contact, ContactKind, Result, RunArc, open_stretches_among};
 
 use crate::weld::{WeldPick, WeldSettings};
 use crate::weld_tab_slot::tab_in_slot;

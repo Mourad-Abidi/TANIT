@@ -69,8 +69,8 @@ macro_rules! sketch_preferences {
             manipulator_free_alt: bool = true, PAGE_SKETCH;
             /// The most points or curves one sketch holds (#10874): from the default (20000), which
             /// sketches have always had, up to 200000, so a dense SVG or DXF drawing fits in one sketch.
-            max_sketch_points: usize = solidcraft_engine::sketch::limits::DEFAULT_POINTS, PAGE_SKETCH,
-                accept(solidcraft_engine::sketch::limits::DEFAULT_POINTS..=solidcraft_engine::sketch::limits::CEILING_POINTS);
+            max_sketch_points: usize = tanit_engine::sketch::limits::DEFAULT_POINTS, PAGE_SKETCH,
+                accept(tanit_engine::sketch::limits::DEFAULT_POINTS..=tanit_engine::sketch::limits::CEILING_POINTS);
             /// Prefer movable sketch points on exact selection ties; off keeps point insertion order.
             prefer_free_sketch_points: bool = true, PAGE_SKETCH;
             /// Open Project's options before picking; off restores its previous direct-pick workflow.
@@ -105,7 +105,7 @@ macro_rules! sketch_preferences {
             sketch_align_points: bool = false, PAGE_SKETCH;
             /// A shape drawn in a sketch gets all its dimensions at once: the typed values, and every
             /// other size the shape has at its size as drawn (`sketch.draw.dimensioned` with `as_drawn`).
-            /// Shapes `solidcraft_engine::dimension_roles` doesn't list are drawn as before.
+            /// Shapes `tanit_engine::dimension_roles` doesn't list are drawn as before.
             sketch_auto_dimensions: bool = false, PAGE_SKETCH;
             /// With `sketch_auto_dimensions`: new shapes are also placed from the sketch origin until they
             /// are fully constrained (`sketch.draw.dimensioned` with `locate`). A shape already anchored to

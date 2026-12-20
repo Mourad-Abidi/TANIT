@@ -1,8 +1,8 @@
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{Constraint, ConstraintKind, CurveKind, LinkKind, Sketch};
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_sketch::{Constraint, ConstraintKind, CurveKind, LinkKind, Sketch};
 
 use crate::{Sel, Session};
 
@@ -159,7 +159,7 @@ fn every_kind_of_sketch_geometry_pastes() {
     // The text came as a new, editable text 100 mm up.
     let texts: Vec<_> = sk.links.iter().filter(|l| l.kind == LinkKind::Text).collect();
     assert_eq!(texts.len(), 2);
-    let Some(solidcraft_sketch::LinkSource::Text { at, text, .. }) =
+    let Some(tanit_sketch::LinkSource::Text { at, text, .. }) =
         texts.iter().map(|l| &l.source).find(|src| !before.links.iter().any(|b| &b.source == *src))
     else {
         panic!()
@@ -285,7 +285,7 @@ fn sketch_geometry_pastes_into_another_design_with_values_not_foreign_parameters
     assert!(at.iter().zip(&corner).all(|(p, q)| p.dist(*q) < 1e-6), "{at:?} vs {corner:?}");
     let exprs: Vec<String> = sk.constraints.iter().filter_map(|c| c.param.as_ref()).filter_map(|n| b.doc.param(n)).map(|p| p.expr.clone()).collect();
     assert_eq!(exprs.len(), 2, "{exprs:?}");
-    assert!(exprs.iter().all(|e| solidcraft_doc::expr::references(e).is_empty()), "{exprs:?}");
+    assert!(exprs.iter().all(|e| tanit_doc::expr::references(e).is_empty()), "{exprs:?}");
     assert!(exprs.iter().any(|e| e == "10"), "{exprs:?}");
     let width = sk.constraints.iter().filter_map(|c| c.kind.value()).fold(0.0_f64, f64::max);
     assert!((width - 25.4).abs() < 1e-6, "the width stays 1 in, not the other design's w: {width}");
@@ -297,7 +297,7 @@ fn sketch_geometry_pastes_into_another_design_with_values_not_foreign_parameters
 }
 
 fn volume(s: &Session) -> f64 {
-    s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum()
+    s.model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum()
 }
 
 /// A design with sketch `Small` (a 10 x 10 square from the origin) extruded 5 mm, then sketch
@@ -531,7 +531,7 @@ fn replace_sketch_takes_a_sketch_from_another_design_file() {
 fn replace_sketch_refuses_bad_requests_and_leaves_the_design_as_it_was() {
     let mut s = two_sketches();
     let before = s.doc.to_json();
-    let extrude = s.doc.features.iter().find(|f| !matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).unwrap().id;
+    let extrude = s.doc.features.iter().find(|f| !matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).unwrap().id;
     for bad in [
         json!({"sketch": "Small"}),
         json!({"sketch": "Small", "from": "Small"}),
@@ -986,7 +986,7 @@ fn a_pasted_offset_keeps_the_parameter_its_distance_names() {
     let pasted = strs(&run(&mut other, "sketch.paste", json!({}))["curves"]);
     assert!((left_of(sketch(&other, id), &pasted[0], &pasted[1]) - 6.0).abs() < 1e-9);
     let name = offset_param(&other, id, &pasted);
-    assert!(solidcraft_doc::expr::references(&other.doc.param(&name).unwrap().expr).is_empty());
+    assert!(tanit_doc::expr::references(&other.doc.param(&name).unwrap().expr).is_empty());
     run(&mut other, "parameters.change", json!({"name": name, "expression": "9"}));
     assert!((left_of(sketch(&other, id), &pasted[0], &pasted[1]) - 9.0).abs() < 1e-9);
 }
@@ -1208,7 +1208,7 @@ fn a_pasted_offset_is_undone_in_one_step_and_survives_reopening() {
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(s.doc.to_json(), after);
 
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&after).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&after).unwrap());
     assert_eq!(reopened.doc.to_json(), after);
     let name = offset_param(&reopened, sid, &pasted);
     run(&mut reopened, "parameters.change", json!({"name": name, "expression": "8"}));

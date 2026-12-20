@@ -30,7 +30,7 @@ use objc2_metal::{
     MTLTextureDescriptor, MTLTextureUsage,
 };
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
-use solidcraft_design_preview::{Grab, Matrices, Model, Orbit, Pan, Vertex};
+use tanit_design_preview::{Grab, Matrices, Model, Orbit, Pan, Vertex};
 
 /// The shaders: corners in, a light from the viewer (with a little ambient and a soft highlight)
 /// out. Normals face the viewer whichever way a triangle winds, so nothing is culled.

@@ -123,7 +123,7 @@ pub struct ScanAlignResult {
     /// Aligned point cloud id, when `target_kind == "cloud"`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<u64>")]
-    pub cloud: Option<solidcraft_doc::ids::ObjectId>,
+    pub cloud: Option<tanit_doc::ids::ObjectId>,
     /// Aligned occurrence ids, when `target_kind == "occurrences"`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub occurrences: Vec<u64>,
@@ -146,7 +146,7 @@ pub struct ScanAlignResult {
     pub source_frame: ScanFrameInfo,
     /// Resolved right-handed target frame.
     pub target_frame: ScanFrameInfo,
-    /// World-space proper rigid delta (column-major 4×4 `m[col][row]`, matching `solidcraft_doc::Mat`).
+    /// World-space proper rigid delta (column-major 4×4 `m[col][row]`, matching `tanit_doc::Mat`).
     pub world_transform: [[f64; 4]; 4],
     /// World-space proper rigid delta as 16 row-major numbers.
     pub world_matrix: Vec<f64>,

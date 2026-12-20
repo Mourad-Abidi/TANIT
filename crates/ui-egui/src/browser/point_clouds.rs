@@ -7,8 +7,8 @@
 //! one opening are one undo step.
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::point_cloud::{COORDINATES, ColorBy, Filter, Keep, MAX_FILTERS, Names, PLAIN, PointCloud, UNITS, Up, byte, label_color};
-use solidcraft_engine::view::POINT_CLOUDS_FOLDER;
+use tanit_engine::doc::point_cloud::{COORDINATES, ColorBy, Filter, Keep, MAX_FILTERS, Names, PLAIN, PointCloud, UNITS, Up, byte, label_color};
+use tanit_engine::view::POINT_CLOUDS_FOLDER;
 
 use super::{Actions, Row, Rows, Spec, is_open, node_row, rows_start_open, toggle, toggle_folder};
 use crate::SolveApp;
@@ -24,7 +24,7 @@ use point_cloud_tracks::{Ask, Paint, Tracks};
 use range_track::{Part, Track, range_track};
 
 /// Filters the GPU applies; the others are kept but not drawn.
-pub const DRAWN_FILTERS: usize = solidcraft_viewport_gpu::view::FILTERS;
+pub const DRAWN_FILTERS: usize = tanit_viewport_gpu::view::FILTERS;
 
 /// The Edit Point Cloud card: the cloud, the undo depth when it opened, what it worked out once
 /// for the cloud's data (the automatic height range, the number of dots), its tracks' bars, and
@@ -304,11 +304,11 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
         .fields()
         .actions("", tr!("ui.close"), None)
         .show(ctx, true, |ui| {
-            ui_kit::row(ui, solidcraft_ui_text::tr_label("Points"), |ui| ui.label(c.len().to_string()));
+            ui_kit::row(ui, tanit_ui_text::tr_label("Points"), |ui| ui.label(c.len().to_string()));
             // The dots' size, where some points are dots: those no segment or triangle ends on.
             if dots > 0 {
                 if dots < c.len() {
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label("Dots"), |ui| ui.label(dots.to_string()));
+                    ui_kit::row(ui, tanit_ui_text::tr_label("Dots"), |ui| ui.label(dots.to_string()));
                 }
                 let mut size = c.point_size;
                 if ui_kit::row(ui, tr!("ui.point_cloud_size"), |ui| ui_kit::slider(ui, &mut size, 0.5..=16.0, Default::default()))
@@ -364,7 +364,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                 ColorBy::File => {}
                 ColorBy::Single => {
                     let mut rgb = c.color.unwrap_or(PLAIN).map(byte);
-                    if ui_kit::row(ui, solidcraft_ui_text::tr_label("Colour"), |ui| ui_kit::color_field(ui, &mut rgb)).changed() {
+                    if ui_kit::row(ui, tanit_ui_text::tr_label("Colour"), |ui| ui_kit::color_field(ui, &mut rgb)).changed() {
                         edit = Some(json!({ "cloud": c.id, "color": rgb.map(|v| f64::from(v) / 255.0) }));
                     }
                 }
@@ -436,9 +436,9 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                         && ui_kit::button(
                             ui,
                             if playing {
-                                format!("⏸ {}", solidcraft_ui_text::tr_label("Pause"))
+                                format!("⏸ {}", tanit_ui_text::tr_label("Pause"))
                             } else {
-                                format!("▶ {}", solidcraft_ui_text::tr_label("Play"))
+                                format!("▶ {}", tanit_ui_text::tr_label("Play"))
                             },
                             ui_kit::Button::Small,
                         )
@@ -456,7 +456,7 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
                 match (&f.keep, span) {
                     (Keep::Values { .. }, _) => match label(&c, &f.property) {
                         Some(names) if legend_shown.is_some_and(|l| l.property == names.property) => {
-                            ui.weak(solidcraft_ui_text::tr_label("Shown and hidden in the legend above"));
+                            ui.weak(tanit_ui_text::tr_label("Shown and hidden in the legend above"));
                         }
                         Some(names) => {
                             if let Some(v) = legend(ui, &c, names) {
@@ -534,10 +534,10 @@ pub(crate) fn panel(app: &mut SolveApp, ctx: &egui::Context) {
             }
             let all: Vec<&str> = c.property_names().collect();
             if c.filters.len() < MAX_FILTERS {
-                let mut add_labels = vec![solidcraft_ui_text::tr_label("Add filter…")];
+                let mut add_labels = vec![tanit_ui_text::tr_label("Add filter…")];
                 add_labels.extend(all.iter().copied());
                 let mut pick = 0;
-                ui_kit::row(ui, solidcraft_ui_text::tr_label("Filter by"), |ui| ui_kit::dropdown(ui, "point_cloud_add_filter", &mut pick, &add_labels));
+                ui_kit::row(ui, tanit_ui_text::tr_label("Filter by"), |ui| ui_kit::dropdown(ui, "point_cloud_add_filter", &mut pick, &add_labels));
                 if let Some(name) = all.get(pick.wrapping_sub(1)) {
                     // A label keeps all its values at first, anything else its whole span.
                     let keep = match (label(&c, name), c.span(name)) {
@@ -618,7 +618,7 @@ mod tests {
         }
         h.app.run("pointcloud.edit", json!({"cloud": id, "color_by": "height"})).unwrap();
         h.frames(2);
-        assert!(h.widget(solidcraft_ui_text::tr_by_id("ui.point_cloud_auto_range")).is_some());
+        assert!(h.widget(tanit_ui_text::tr_by_id("ui.point_cloud_auto_range")).is_some());
         h.step(&json!({"widget": "Close"})).unwrap();
         h.frames(2);
         assert!(h.app.tree.cloud_panel.is_none());

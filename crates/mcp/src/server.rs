@@ -12,10 +12,10 @@ use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use solidcraft_engine::io::vfs::{self, PathScope};
-use solidcraft_mcp_server::{Contents, Info, ProgressReporter, Reference, ResourceError, Tools, notification};
+use tanit_engine::io::vfs::{self, PathScope};
+use tanit_mcp_server::{Contents, Info, ProgressReporter, Reference, ResourceError, Tools, notification};
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_mcp_server::{Incoming, cancelled_notification, read_message, response};
+use tanit_mcp_server::{Incoming, cancelled_notification, read_message, response};
 
 use crate::backend::{Backend, DesignState};
 #[cfg(not(target_arch = "wasm32"))]
@@ -121,7 +121,7 @@ fn is_active_document_revision_call(name: &str, args: &Value) -> bool {
         "call_command" => args.get("id").and_then(Value::as_str),
         _ => None,
     };
-    cmd.and_then(solidcraft_engine::normalize_command_id).is_some_and(|id| id == "document.revision")
+    cmd.and_then(tanit_engine::normalize_command_id).is_some_and(|id| id == "document.revision")
 }
 
 /// Extract `(document_id, revision)` from a tool's first JSON text content block, if present.
@@ -159,10 +159,10 @@ const TAB_TURNING_COMMANDS: &[&str] = &[
 /// Whether command `id` (resolved as the engine resolves it) with `params` turns the app to another
 /// design tab: one of [`TAB_TURNING_COMMANDS`], or `document.close` told which tab to show next.
 fn turns_tab_command(id: Option<&str>, params: Option<&Value>) -> bool {
-    let Some(id) = id.and_then(solidcraft_engine::normalize_command_id) else {
+    let Some(id) = id.and_then(tanit_engine::normalize_command_id) else {
         return false;
     };
-    let id = solidcraft_engine::find_command(id).map_or(id, |spec| spec.id);
+    let id = tanit_engine::find_command(id).map_or(id, |spec| spec.id);
     TAB_TURNING_COMMANDS.iter().any(|c| c.eq_ignore_ascii_case(id))
         || (id.eq_ignore_ascii_case("document.close") && params.and_then(|p| p.get("then_activate")).is_some_and(|t| !t.is_null()))
 }
@@ -933,7 +933,7 @@ fn start_thread<'scope, T: Send + 'scope>(
 
 /// SolidCraft's MCP server over a [`Backend`].
 pub struct Server {
-    inner: solidcraft_mcp_server::Server<Agent>,
+    inner: tanit_mcp_server::Server<Agent>,
     #[cfg(not(target_arch = "wasm32"))]
     poll_interval: Duration,
     #[cfg(not(target_arch = "wasm32"))]
@@ -946,7 +946,7 @@ pub struct Server {
 
 impl Server {
     pub fn new(backend: Box<dyn Backend>) -> Self {
-        let info = Info { name: "solidcraft", title: "SolidCraft", version: env!("CARGO_PKG_VERSION"), max_line: solidcraft_engine::MAX_LINE };
+        let info = Info { name: "solidcraft", title: "SolidCraft", version: env!("CARGO_PKG_VERSION"), max_line: tanit_engine::MAX_LINE };
         let agent = Agent {
             backend,
             scope: None,
@@ -967,7 +967,7 @@ impl Server {
             remote_call_succeeded: false,
         };
         Self {
-            inner: solidcraft_mcp_server::Server::new(info, agent),
+            inner: tanit_mcp_server::Server::new(info, agent),
             #[cfg(not(target_arch = "wasm32"))]
             poll_interval: DEFAULT_POLL_INTERVAL,
             #[cfg(not(target_arch = "wasm32"))]
@@ -1105,7 +1105,7 @@ impl Server {
                 let reader = start_thread(refuse, "mcp stdin reader", scope, move || -> std::io::Result<()> {
                     let _done = ReaderDoneGuard(&reader_tx);
                     let mut input = input;
-                    while let Some(incoming) = read_message(&mut input, solidcraft_engine::MAX_LINE)? {
+                    while let Some(incoming) = read_message(&mut input, tanit_engine::MAX_LINE)? {
                         if let Incoming::Line(line) = &incoming {
                             if let Some(cancelled) = cancelled_notification(line) {
                                 let cancel_remote = flight.lock().ok().is_some_and(|mut f| f.cancel(&cancelled.request_id));
@@ -1129,7 +1129,7 @@ impl Server {
                             if in_flight.load(Ordering::SeqCst) > 0
                                 && let Some((id, tool_name, args)) = side_call(line)
                                 && let Some((mut remote, options, scope_paths, own)) = side_probe(side)
-                                && solidcraft_mcp_server::check_arguments(&tool_definitions_with(options), &tool_name, &args).is_ok()
+                                && tanit_mcp_server::check_arguments(&tool_definitions_with(options), &tool_name, &args).is_ok()
                             {
                                 let side_out = reader_out.clone();
                                 let own_args = with_own_document(&tool_name, &args, own.as_deref());
@@ -1390,9 +1390,8 @@ impl Server {
     /// Bind a loopback-only TCP listener on `addr` and serve MCP Streamable HTTP (`POST /mcp`,
     /// `GET /mcp`, `DELETE /mcp`) until `config.shutdown` is triggered.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn serve_http(&mut self, addr: std::net::SocketAddr, config: solidcraft_mcp_server::HttpConfig) -> std::io::Result<()> {
-        let config =
-            if config.session_id_generator.is_none() { config.with_session_id_generator(solidcraft_control::server::new_token) } else { config };
+    pub fn serve_http(&mut self, addr: std::net::SocketAddr, config: tanit_mcp_server::HttpConfig) -> std::io::Result<()> {
+        let config = if config.session_id_generator.is_none() { config.with_session_id_generator(tanit_control::server::new_token) } else { config };
         self.share_session();
         self.inner.serve_http(addr, config)
     }
@@ -1407,9 +1406,8 @@ impl Server {
     /// Serve MCP Streamable HTTP on an already-bound loopback `listener` until `config.shutdown`
     /// is triggered. Multiple local MCP clients share this warm session in strict FIFO order.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn serve_http_listener(&mut self, listener: std::net::TcpListener, config: solidcraft_mcp_server::HttpConfig) -> std::io::Result<()> {
-        let config =
-            if config.session_id_generator.is_none() { config.with_session_id_generator(solidcraft_control::server::new_token) } else { config };
+    pub fn serve_http_listener(&mut self, listener: std::net::TcpListener, config: tanit_mcp_server::HttpConfig) -> std::io::Result<()> {
+        let config = if config.session_id_generator.is_none() { config.with_session_id_generator(tanit_control::server::new_token) } else { config };
         self.share_session();
         self.inner.serve_http_listener(listener, config)
     }

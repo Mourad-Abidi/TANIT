@@ -1,18 +1,18 @@
 //! The stub build's STEP and IGES export, under the solidcore build's names: kernel-api's values
-//! ([`solidcraft_kernel_api::step_export`]) over the stub's body, every write and translation
+//! ([`tanit_kernel_api::step_export`]) over the stub's body, every write and translation
 //! refused, and no like features found.
 // The refusals answer without reading their arguments.
 #![allow(unused_variables)]
 
-use solidcraft_kernel_api::step_export::{RoundFeature, StepExport, StepHeader, StepPmi};
+use tanit_kernel_api::step_export::{RoundFeature, StepExport, StepHeader, StepPmi};
 
 use super::NO_KERNEL;
 use crate::{Body, KernelError, Result};
 
 /// A named, optionally coloured body to export, over the stub's body.
-pub type ExportBody<'a> = solidcraft_kernel_api::step_export::ExportBody<'a, Body>;
+pub type ExportBody<'a> = tanit_kernel_api::step_export::ExportBody<'a, Body>;
 /// A part or assembly to export, over the stub's body.
-pub type ExportProduct<'a> = solidcraft_kernel_api::step_export::ExportProduct<'a, Body>;
+pub type ExportProduct<'a> = tanit_kernel_api::step_export::ExportProduct<'a, Body>;
 
 fn refused<T>(what: &str) -> Result<T> {
     Err(KernelError::Failed(format!("{what}: {NO_KERNEL}")))

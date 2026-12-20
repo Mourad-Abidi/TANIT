@@ -4,9 +4,9 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{Document, FeatureKind, MeshData};
-use solidcraft_sketch::CurveKind;
+use tanit_derive::json;
+use tanit_doc::{Document, FeatureKind, MeshData};
+use tanit_sketch::CurveKind;
 
 use super::{stack_extrudes, stack_offsets};
 use crate::{Sel, Session};
@@ -31,11 +31,11 @@ fn close(a: &[f64], b: &[f64]) -> bool {
 
 /// A design whose only feature imports `solids`, meshed at a 0.01 mm chord, as the one mesh body
 /// `Mesh`.
-fn mesh_session(solids: &[solidcraft_kernel::Body]) -> Session {
+fn mesh_session(solids: &[tanit_kernel::Body]) -> Session {
     let mut positions = Vec::new();
     let mut triangles = Vec::new();
     for solid in solids {
-        let mesh = solid.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+        let mesh = solid.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
         let first = u32::try_from(positions.len() / 3).unwrap();
         positions.extend(mesh.positions.iter().flat_map(|p| [p.x, p.y, p.z]));
         triangles.extend(mesh.triangles.iter().flatten().map(|i| i + first));
@@ -59,8 +59,8 @@ fn mesh_session(solids: &[solidcraft_kernel::Body]) -> Session {
     Session::new(doc)
 }
 
-fn boxed(a: [f64; 3], b: [f64; 3]) -> solidcraft_kernel::Body {
-    solidcraft_kernel::box_solid(Vec3::new(a[0], a[1], a[2]), Vec3::new(b[0], b[1], b[2])).unwrap()
+fn boxed(a: [f64; 3], b: [f64; 3]) -> tanit_kernel::Body {
+    tanit_kernel::box_solid(Vec3::new(a[0], a[1], a[2]), Vec3::new(b[0], b[1], b[2])).unwrap()
 }
 
 /// The 10 x 20 x 30 mm box from the origin.
@@ -249,7 +249,7 @@ fn a_box_mesh_gets_one_rectangle_sketch_on_each_plane() {
     }
     assert!(r["slabs"].as_array().unwrap().is_empty() && r["bodies"].as_array().unwrap().is_empty());
     // One folder holds the stack; the mesh body is as it was.
-    let group = solidcraft_doc::ids::ObjectId::from_json(&r["group"]).unwrap();
+    let group = tanit_doc::ids::ObjectId::from_json(&r["group"]).unwrap();
     let folder = s.doc.timeline_groups.iter().find(|g| g.id == group).unwrap();
     assert_eq!(folder.features, sketches);
     assert_eq!(folder.name, "Section stack (Mesh)");
@@ -286,7 +286,7 @@ fn the_stack_runs_along_the_planes_normal() {
 
 #[test]
 fn a_cylinder_mesh_gets_one_circle_on_each_plane() {
-    let cylinder = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::new(0., 0., 1.), 7.0, 30.0).unwrap();
+    let cylinder = tanit_kernel::cylinder(Vec3::ZERO, Vec3::new(0., 0., 1.), 7.0, 30.0).unwrap();
     let mut s = mesh_session(&[cylinder]);
     let r = run(&mut s, "mesh.section_stack", json!({"body": "Mesh", "plane": "XY", "from": 3, "to": 27, "spacing": 8}));
     let sketches = ids(&r["sketches"]);
@@ -307,8 +307,8 @@ fn a_cylinder_mesh_gets_one_circle_on_each_plane() {
 #[test]
 fn slabs_of_a_plate_keep_its_hole_open() {
     let plate = boxed([0., 0., 0.], [60., 40., 6.]);
-    let bore = solidcraft_kernel::cylinder(Vec3::new(30., 20., -1.), Vec3::new(0., 0., 1.), 5.0, 8.0).unwrap();
-    let holed = solidcraft_kernel::boolean(&plate, &bore, solidcraft_kernel::BoolOp::Cut).unwrap().unwrap();
+    let bore = tanit_kernel::cylinder(Vec3::new(30., 20., -1.), Vec3::new(0., 0., 1.), 5.0, 8.0).unwrap();
+    let holed = tanit_kernel::boolean(&plate, &bore, tanit_kernel::BoolOp::Cut).unwrap().unwrap();
     let mut s = mesh_session(&[holed]);
     let r = run(&mut s, "mesh.section_stack", json!({"body": "Mesh", "plane": "XY", "from": 1, "to": 5, "spacing": 2, "extrude": true}));
     let sketches = ids(&r["sketches"]);
@@ -375,7 +375,7 @@ fn two_boxes_in_one_mesh_each_get_their_outline_and_slabs() {
 /// the planes at 0.001, 1.001, …, 19.001 and 19.798, the three below and the four above miss it.
 #[test]
 fn planes_that_miss_the_mesh_make_no_sketch() {
-    let cylinder = solidcraft_kernel::cylinder(Vec3::new(7., 7., 0.), Vec3::new(0., 0., 1.), 7.0, 10.0).unwrap();
+    let cylinder = tanit_kernel::cylinder(Vec3::new(7., 7., 0.), Vec3::new(0., 0., 1.), 7.0, 10.0).unwrap();
     let mut s = mesh_session(&[cylinder]);
     let plane = json!({"origin": [0, 0, 0], "x_dir": [0, 0, 1], "y_dir": [1, -1, 0]});
     let r = run(&mut s, "mesh.section_stack", json!({"body": "Mesh", "plane": plane, "spacing": 1}));
@@ -395,7 +395,7 @@ fn the_stack_is_one_undo_step() {
     let timeline = |s: &Session| {
         let features: Vec<(u64, String, String)> =
             s.doc.features.iter().map(|f| (f.id, f.name.clone(), format!("{:?}", std::mem::discriminant(&f.kind)))).collect();
-        let folders: Vec<(solidcraft_doc::ids::ObjectId, Vec<u64>)> = s.doc.timeline_groups.iter().map(|g| (g.id, g.features.clone())).collect();
+        let folders: Vec<(tanit_doc::ids::ObjectId, Vec<u64>)> = s.doc.timeline_groups.iter().map(|g| (g.id, g.features.clone())).collect();
         (features, folders)
     };
     let mut s = box_mesh();
@@ -553,7 +553,7 @@ fn an_inserted_mesh_is_cut_where_it_is_placed() {
 /// of its plane (radius √(100 − z²)) run 4 mm up, the last 1.999 mm to just under the top.
 #[test]
 fn slabs_of_a_sphere_whose_sections_all_differ_are_built() {
-    let sphere = solidcraft_kernel::sphere(Vec3::ZERO, 10.0).unwrap();
+    let sphere = tanit_kernel::sphere(Vec3::ZERO, 10.0).unwrap();
     let mut s = mesh_session(&[sphere]);
     let r = run(&mut s, "mesh.section_stack", json!({"body": "Mesh", "plane": "XY", "from": -8, "to": 8, "spacing": 4, "extrude": true}));
     let sketches = ids(&r["sketches"]);
@@ -604,7 +604,7 @@ fn slabs_of_a_mount_with_a_boss_are_built() {
     let names: Vec<String> = r["bodies"].as_array().unwrap().iter().map(|b| b.as_str().unwrap().to_string()).collect();
     assert_eq!(names.len(), 10, "{r}");
     for ((id, h), name) in ids(&r["sketches"]).into_iter().zip(heights).zip(&names) {
-        let profiles = crate::cmd::sketch_store::read(&s.doc, id).map(solidcraft_sketch::find_profiles).unwrap();
+        let profiles = crate::cmd::sketch_store::read(&s.doc, id).map(tanit_sketch::find_profiles).unwrap();
         let area: f64 =
             super::material_outlines(&profiles).iter().filter_map(|outer| profiles.iter().find(|p| &p.outer_curves == outer)).map(|p| p.area).sum();
         let got = body_volume(&mut s, name);

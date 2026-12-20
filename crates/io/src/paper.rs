@@ -3,8 +3,8 @@
 
 use std::fmt::Write;
 
-pub use solidcraft_color::SheetLines;
-use solidcraft_geom::paper::{Grid, GridItem, Item, ObjectKind};
+pub use tanit_color::SheetLines;
+use tanit_geom::paper::{Grid, GridItem, Item, ObjectKind};
 
 use crate::{IoError, Result};
 

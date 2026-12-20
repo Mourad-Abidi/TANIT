@@ -49,7 +49,7 @@ pub fn form_errors(session: &Session, schema: &Value, params: &Value) -> BTreeMa
         }
     }
     for (key, value) in values {
-        if solidcraft_doc::progress::cancelled() {
+        if tanit_doc::progress::cancelled() {
             errors.insert("params".into(), invalid("validation cancelled".into()));
             return errors;
         }
@@ -107,7 +107,7 @@ pub fn form_errors(session: &Session, schema: &Value, params: &Value) -> BTreeMa
             continue;
         };
         for item in items {
-            if solidcraft_doc::progress::cancelled() {
+            if tanit_doc::progress::cancelled() {
                 errors.insert("params".into(), invalid("validation cancelled".into()));
                 return errors;
             }
@@ -154,14 +154,14 @@ fn pick_exists(session: &Session, pick: &crate::Sel) -> bool {
                 return false;
             }
             crate::kernel::start();
-            solidcraft_kernel::points::stored_face(&b.body, *index, [point.x, point.y, point.z]).is_ok_and(|exists| exists)
+            tanit_kernel::points::stored_face(&b.body, *index, [point.x, point.y, point.z]).is_ok_and(|exists| exists)
         }),
         Sel::Edge { body, index, point } => state.body(body).is_some_and(|b| {
             if b.body.is_mesh() {
                 return false;
             }
             crate::kernel::start();
-            solidcraft_kernel::points::stored_edge(&b.body, *index, [point.x, point.y, point.z]).is_ok_and(|exists| exists)
+            tanit_kernel::points::stored_edge(&b.body, *index, [point.x, point.y, point.z]).is_ok_and(|exists| exists)
         }),
         Sel::Profile { sketch, index } => state.sketch(*sketch).is_some_and(|s| s.profiles.get(*index).is_some()),
         Sel::ExternalSketchPoint { sketch, id } => state.sketch(*sketch).is_some_and(|s| s.sketch.point_index(id).is_some()),

@@ -5,9 +5,9 @@
 //! joint changes.
 
 use cad_values::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_feature_sheet_metal::{Cut, Development, JointKind, Rigid3, Surface};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::BoolOp;
+use tanit_feature_sheet_metal::{Cut, Development, JointKind, Rigid3, Surface};
+use tanit_geom::prelude::*;
+use tanit_kernel::BoolOp;
 
 use crate::sheet::{FlatWork, TAB_ADDS_NOTHING, TAB_APART, TAB_CUT_AWAY, TAB_IN_BEND, TAB_OFF_SHEET, TAB_OVERLAPS, TAB_PAST_BEND, TAB_SEVERAL};
 use crate::sheet_surface::{Piece, RegionOrigins, compose_regions};
@@ -107,7 +107,7 @@ impl SurfaceSheet {
                 // a panel it does not lay out.
                 let Some(there) = dev.placements.get(c.panel).copied().flatten() else { continue };
                 let cut = there.then(&back).region(&c.region);
-                let inside = solidcraft_kernel::planar_regions_boolean(profile, std::slice::from_ref(&cut), BoolOp::Intersect, 1e-9)?;
+                let inside = tanit_kernel::planar_regions_boolean(profile, std::slice::from_ref(&cut), BoolOp::Intersect, 1e-9)?;
                 if area(&inside) > 1e-6 {
                     met.push((k, cut));
                 }
@@ -115,7 +115,7 @@ impl SurfaceSheet {
         }
         // The panel's joints: each runs along a line of its chart, the panel's material on one
         // side (an `a` anchor's on its left, a `b` anchor's on its right, see
-        // [`solidcraft_feature_sheet_metal::Anchor`]). Across the line, along its length, is the bend's zone
+        // [`tanit_feature_sheet_metal::Anchor`]). Across the line, along its length, is the bend's zone
         // or the next panel: no part of this one. These are the strips across them, along what
         // `cuts` (panel `i`'s chart) leave of each bend: where a cut took a bend away, the tab
         // may fill the gap (see [`Self::fill_cuts`], which checks what it fills).
@@ -162,7 +162,7 @@ impl SurfaceSheet {
     fn join_outline(&mut self, i: usize, profile: &[Region2], region: &Region2, strips: &[Region2]) -> Result<()> {
         clear_of(profile, strips)?;
         let (one, origins) = joined(region, profile, self.panel_origins(i))?;
-        let added = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(&one), std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
+        let added = tanit_kernel::planar_regions_boolean(std::slice::from_ref(&one), std::slice::from_ref(region), BoolOp::Cut, 1e-9)?;
         if area(&added) <= 1e-6 * area(std::slice::from_ref(region)).max(1.0) {
             return err(TAB_ADDS_NOTHING);
         }
@@ -216,7 +216,7 @@ impl SurfaceSheet {
         let t = self.thickness;
         let dev = self.develop().map_err(|e| DocError::Invalid(e.to_string()))?;
         let Some(frame) = crate::sheet_surface_cuts::frames(self, &dev)?.get(i).copied().flatten() else { return Ok(()) };
-        let mut b = solidcraft_geom::Aabb3::EMPTY;
+        let mut b = tanit_geom::Aabb3::EMPTY;
         for r in added {
             for p in &r.outer.polyline(1e-3) {
                 for z in [0.0, t] {
@@ -225,13 +225,13 @@ impl SurfaceSheet {
             }
         }
         let shrink = (t * 1e-3).max(1e-6);
-        let overlaps = |o: &solidcraft_geom::Aabb3| {
+        let overlaps = |o: &tanit_geom::Aabb3| {
             let part = |lo: f64, hi: f64, olo: f64, ohi: f64| hi.min(ohi) - lo.max(olo) > shrink;
             part(b.min.x, b.max.x, o.min.x, o.max.x) && part(b.min.y, b.max.y, o.min.y, o.max.y) && part(b.min.z, b.max.z, o.min.z, o.max.z)
         };
         let slab_body = |frame: &Rigid3, regions: &[Region2]| {
             let plane = Plane::new(frame.shift, frame.x, frame.y).ok_or_else(|| DocError::Invalid(TAB_OVERLAPS.into()))?;
-            Ok::<_, DocError>(solidcraft_kernel::extrude_planar_regions(&plane, regions, 0.0, t)?)
+            Ok::<_, DocError>(tanit_kernel::extrude_planar_regions(&plane, regions, 0.0, t)?)
         };
         let mut tab = None;
         for (o, piece, metal) in &others.pieces {
@@ -254,9 +254,9 @@ impl SurfaceSheet {
                 Some(body) => &*body,
                 None => &*tab.insert(slab_body(&frame, added)?),
             };
-            let meets = match solidcraft_kernel::boolean(tab, &theirs, BoolOp::Intersect) {
+            let meets = match tanit_kernel::boolean(tab, &theirs, BoolOp::Intersect) {
                 Ok(None) => false,
-                Ok(Some(common)) => solidcraft_kernel::measure_mass(&common).map_or(true, |m| m.volume > 0.0 && overlaps(&m.bbox)),
+                Ok(Some(common)) => tanit_kernel::measure_mass(&common).map_or(true, |m| m.volume > 0.0 && overlaps(&m.bbox)),
                 Err(_) => true,
             };
             if meets {
@@ -309,7 +309,7 @@ impl SurfaceSheet {
         )?
         .geometry;
         for r in &with {
-            let held = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(r), &before, BoolOp::Intersect, 1e-9)?;
+            let held = tanit_kernel::planar_regions_boolean(std::slice::from_ref(r), &before, BoolOp::Intersect, 1e-9)?;
             if area(&held) <= tiny {
                 return err(TAB_APART);
             }
@@ -319,15 +319,14 @@ impl SurfaceSheet {
             &mut FlatWork::new(),
         )?
         .geometry;
-        let back = solidcraft_kernel::planar_regions_boolean(profile, &taken, BoolOp::Intersect, 1e-9)?;
+        let back = tanit_kernel::planar_regions_boolean(profile, &taken, BoolOp::Intersect, 1e-9)?;
         // What it gives back past a joint's line belongs to the pieces the cuts took it from:
         // the outline there would lie on them in the flat (past the trim, which ends a thickness
         // past the line, short of a bend's far side). A profile that runs on past what the cuts
         // took there lies on what is left past the line: it joins the outline whole, and the
         // checks below refuse it, as they refuse whatever runs past a cut.
-        let past = solidcraft_kernel::planar_regions_boolean(&back, strips.1, BoolOp::Intersect, 1e-9)?;
-        let outline =
-            if area(&past) > tiny { solidcraft_kernel::planar_regions_boolean(profile, &past, BoolOp::Cut, 1e-9)? } else { profile.to_vec() };
+        let past = tanit_kernel::planar_regions_boolean(&back, strips.1, BoolOp::Intersect, 1e-9)?;
+        let outline = if area(&past) > tiny { tanit_kernel::planar_regions_boolean(profile, &past, BoolOp::Cut, 1e-9)? } else { profile.to_vec() };
         let (one, origins) = match outline.is_empty() {
             true => (region.clone(), self.panel_origins(i)),
             false => joined(region, &outline, self.panel_origins(i)).or_else(|_| joined(region, profile, self.panel_origins(i)))?,
@@ -353,7 +352,7 @@ impl SurfaceSheet {
             };
             let onto = here.then(&there.inverse());
             let cover: Vec<Region2> = profile.iter().map(|r| oriented(onto.region(r))).collect();
-            let left = solidcraft_kernel::planar_regions_boolean(std::slice::from_ref(&c.region), &cover, BoolOp::Cut, 1e-9)?;
+            let left = tanit_kernel::planar_regions_boolean(std::slice::from_ref(&c.region), &cover, BoolOp::Cut, 1e-9)?;
             // What is left of the cut, however small, stays cut; only the booleans' slivers of no
             // width, where the profile's edge lies along the cut's, are none.
             cuts.extend(
@@ -382,11 +381,11 @@ impl SurfaceSheet {
         }
         // All it gives back rides with the panel.
         let after = crate::sheet_surface::planar_union(crate::sheet_surface::Regions::unknown(riding), &mut FlatWork::new())?.geometry;
-        let lost = solidcraft_kernel::planar_regions_boolean(&back, &after, BoolOp::Cut, 1e-9)?;
+        let lost = tanit_kernel::planar_regions_boolean(&back, &after, BoolOp::Cut, 1e-9)?;
         if area(&lost) > tiny {
             return err(TAB_CUT_AWAY);
         }
-        let added = solidcraft_kernel::planar_regions_boolean(&after, &before, BoolOp::Cut, 1e-9)?;
+        let added = tanit_kernel::planar_regions_boolean(&after, &before, BoolOp::Cut, 1e-9)?;
         if area(&added) <= tiny {
             return err(TAB_ADDS_NOTHING);
         }
@@ -400,15 +399,15 @@ impl SurfaceSheet {
 /// [`SurfaceSheet::piece_boxes_in_space`]); and, where a bend's zone is among them, the sheet's
 /// development and its fold, which carry the zone into space.
 struct Others {
-    pieces: Vec<(solidcraft_geom::Aabb3, Option<Piece>, PieceMetal)>,
-    fold: Option<(Development, solidcraft_feature_sheet_metal::Fold)>,
+    pieces: Vec<(tanit_geom::Aabb3, Option<Piece>, PieceMetal)>,
+    fold: Option<(Development, tanit_feature_sheet_metal::Fold)>,
 }
 
 /// No part of `profile` lies in `strips`, the strips across its panel's joints (see
 /// [`SurfaceSheet::tab_on`]).
 fn clear_of(profile: &[Region2], strips: &[Region2]) -> Result<()> {
     for strip in strips {
-        let inside = solidcraft_kernel::planar_regions_boolean(profile, std::slice::from_ref(strip), BoolOp::Intersect, 1e-9)?;
+        let inside = tanit_kernel::planar_regions_boolean(profile, std::slice::from_ref(strip), BoolOp::Intersect, 1e-9)?;
         if area(&inside) > 1e-6 {
             return err(TAB_IN_BEND);
         }
@@ -420,7 +419,7 @@ fn clear_of(profile: &[Region2], strips: &[Region2]) -> Result<()> {
 /// the outline.
 fn joined(region: &Region2, profile: &[Region2], origin: RegionOrigins) -> Result<(Region2, RegionOrigins)> {
     let joined = compose_regions(
-        solidcraft_kernel::planar_regions_boolean_with_history(std::slice::from_ref(region), profile, BoolOp::Union, 1e-9)?,
+        tanit_kernel::planar_regions_boolean_with_history(std::slice::from_ref(region), profile, BoolOp::Union, 1e-9)?,
         &[origin],
         &[],
         &mut crate::sheet::FlatWork::new(),

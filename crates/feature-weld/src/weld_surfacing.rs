@@ -26,10 +26,10 @@
 //! Bead rows on flat faces only.
 
 use cad_values::{Plane, Region2, Vec3};
-use solidcraft_kernel::api::record::brep::Curve as RecordCurve;
-use solidcraft_kernel::curves as curve;
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, BoolOp, KernelError, affine};
+use tanit_kernel::api::record::brep::Curve as RecordCurve;
+use tanit_kernel::curves as curve;
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, BoolOp, KernelError, affine};
 
 use crate::weld::WeldSettings;
 use crate::weld_seam::{add, scale, sub};
@@ -176,10 +176,10 @@ pub fn surfacing(
         return Err(SurfacingRefusal::RowsOnOneFace);
     }
     let at: Vec<Vec3> = points.iter().map(|p| Vec3::new(p[0], p[1], p[2])).collect();
-    let sheet = solidcraft_kernel::copy_faces(part, &at)?;
+    let sheet = tanit_kernel::copy_faces(part, &at)?;
     let total = t * style.layers as f64;
     let thick = |d: f64| -> Result<Body> {
-        match solidcraft_kernel::thicken(&sheet, d, false) {
+        match tanit_kernel::thicken(&sheet, d, false) {
             Ok(b) => Ok(b),
             Err(e) => Err(match largest_that_builds(&sheet, d) {
                 Some(fits) => SurfacingRefusal::TooThick { fits },
@@ -195,7 +195,7 @@ pub fn surfacing(
     };
     let cut = |b: Body| -> Result<Body> {
         match &clip {
-            Some(c) => solidcraft_kernel::boolean(&b, c, BoolOp::Intersect)?.ok_or(SurfacingRefusal::RegionOff),
+            Some(c) => tanit_kernel::boolean(&b, c, BoolOp::Intersect)?.ok_or(SurfacingRefusal::RegionOff),
             None => Ok(b),
         }
     };
@@ -218,11 +218,11 @@ pub fn surfacing(
             _ => reach,
         };
         let layer = match &below {
-            Some(b) => solidcraft_kernel::boolean(&reach, b, BoolOp::Cut)?.ok_or(SurfacingRefusal::Invalid("a surfacing layer left empty"))?,
+            Some(b) => tanit_kernel::boolean(&reach, b, BoolOp::Cut)?.ok_or(SurfacingRefusal::Invalid("a surfacing layer left empty"))?,
             None => reach.clone(),
         };
         below = Some(match below {
-            Some(b) => solidcraft_kernel::union_all(&[&b, &layer])?,
+            Some(b) => tanit_kernel::union_all(&[&b, &layer])?,
             None => reach,
         });
         layers.push(layer);
@@ -237,7 +237,7 @@ fn largest_that_builds(sheet: &Body, d: f64) -> Option<f64> {
     let (mut built, mut refused) = (0.0, d);
     for _ in 0..12 {
         let mid = (built + refused) / 2.0;
-        if solidcraft_kernel::thicken(sheet, mid, false).is_ok() {
+        if tanit_kernel::thicken(sheet, mid, false).is_ok() {
             built = mid;
         } else {
             refused = mid;
@@ -263,8 +263,8 @@ fn edged(part: &Body, layer: &Body, t: f64, total: f64, edges: LayerEdges) -> st
         return Ok(layer.clone());
     }
     let made = match edges {
-        LayerEdges::Rounded => solidcraft_kernel::fillet(layer, &away, t),
-        LayerEdges::RunOut => solidcraft_kernel::chamfer(layer, &away, t),
+        LayerEdges::Rounded => tanit_kernel::fillet(layer, &away, t),
+        LayerEdges::RunOut => tanit_kernel::chamfer(layer, &away, t),
         LayerEdges::Square => Ok(layer.clone()),
     };
     made.map_err(|e| e.to_string())
@@ -277,7 +277,7 @@ fn edged(part: &Body, layer: &Body, t: f64, total: f64, edges: LayerEdges) -> st
 /// shortcut: a region within the tolerance of the faces' edges along part of its outline only is
 /// built as drawn; snap that part too when a reviewer or user asks (needs the outline split).
 fn snapped(prism: Body, outer: &Body, t: f64, settings: &WeldSettings, level: Level, notices: &mut Vec<SurfacingNotice>) -> Result<Option<Body>> {
-    let Some(rest) = solidcraft_kernel::boolean(outer, &prism, BoolOp::Cut)? else {
+    let Some(rest) = tanit_kernel::boolean(outer, &prism, BoolOp::Cut)? else {
         return Ok(None);
     };
     let tol = profiles::zone_tolerance()?;
@@ -291,10 +291,10 @@ fn snapped(prism: Body, outer: &Body, t: f64, settings: &WeldSettings, level: Le
         }
     }
     // a trial that cannot grow the region (a hole narrower than the band closes) does not snap it
-    let Ok(grown) = solidcraft_kernel::offset_faces(&prism, &at, within) else {
+    let Ok(grown) = tanit_kernel::offset_faces(&prism, &at, within) else {
         return Ok(Some(prism));
     };
-    if solidcraft_kernel::boolean(&rest, &grown, BoolOp::Cut)?.is_none() {
+    if tanit_kernel::boolean(&rest, &grown, BoolOp::Cut)?.is_none() {
         notices.push(SurfacingNotice::RegionSnapped { within });
         return Ok(None);
     }
@@ -309,7 +309,7 @@ fn region_prism(region: SurfacingRegion, layers: &Body) -> Result<Body> {
         + (b.max.z - b.min.z).abs()
         + [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].iter().fold(0.0_f64, |m, c| m.max(c.abs()))
         + 1.0;
-    Ok(solidcraft_kernel::extrude_planar_regions(region.plane, region.regions, -far, far)?)
+    Ok(tanit_kernel::extrude_planar_regions(region.plane, region.regions, -far, far)?)
 }
 
 /// The outermost layer as bead rows on the flat face of `part` at `point`, standing `base` off it,
@@ -348,10 +348,10 @@ fn bead_rows(part: &Body, point: [f64; 3], room: &Body, base: f64, t: f64, rows:
         profile.push(Curve::Line { start: p(w / 2.0, 0.0), end: p(-w / 2.0, 0.0) });
         beads.push(profiles::extrude_curves(&profile, a, length, true)?);
     }
-    let rows = solidcraft_kernel::union_all(&beads.iter().collect::<Vec<_>>())?;
+    let rows = tanit_kernel::union_all(&beads.iter().collect::<Vec<_>>())?;
     // within the smooth layer's footprint, however high the beads stand: the layer grown up by t
-    let tall = solidcraft_kernel::union_all(&[room, &solidcraft_kernel::transform_matrix(room, translation(scale(n, t)))?])?;
-    solidcraft_kernel::boolean(&rows, &tall, BoolOp::Intersect)?.ok_or(SurfacingRefusal::Invalid("bead rows left empty"))
+    let tall = tanit_kernel::union_all(&[room, &tanit_kernel::transform_matrix(room, translation(scale(n, t)))?])?;
+    tanit_kernel::boolean(&rows, &tall, BoolOp::Intersect)?.ok_or(SurfacingRefusal::Invalid("bead rows left empty"))
 }
 
 /// The record face of `part` that `point` lies on: the one nearest it.
@@ -381,7 +381,7 @@ fn longest_edge(part: &Body, face: usize) -> Result<[f64; 3]> {
     Ok(sub(q, p))
 }
 
-/// The move by `d`, as a column-major 4 x 4 matrix ([`solidcraft_kernel::transform_matrix`]).
+/// The move by `d`, as a column-major 4 x 4 matrix ([`tanit_kernel::transform_matrix`]).
 fn translation(d: [f64; 3]) -> [[f64; 4]; 4] {
     [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [d[0], d[1], d[2], 1.0]]
 }

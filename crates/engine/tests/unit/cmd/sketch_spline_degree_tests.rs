@@ -3,9 +3,9 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::MeshGeom;
-use solidcraft_sketch::{CurveKind, Sketch};
+use tanit_derive::json;
+use tanit_geom::MeshGeom;
+use tanit_sketch::{CurveKind, Sketch};
 
 use crate::{EngineError, Session};
 
@@ -41,7 +41,7 @@ fn spline_of(sk: &Sketch) -> (u8, bool, usize) {
 fn volume(s: &Session) -> f64 {
     let bodies = &s.model.state().bodies;
     assert_eq!(bodies.len(), 1);
-    bodies[0].body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume
+    bodies[0].body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume
 }
 
 /// The open spline over `heights` at x = 0, 10, 20, …, closed by the x axis, finished and

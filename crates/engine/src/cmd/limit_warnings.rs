@@ -2,7 +2,7 @@
 //! `motion.study` used to leave it to the limits to hold the value, or to the later playing of the
 //! study, without telling the caller. (Tested with the commands, in `motion_limits_tests.rs`.)
 
-use solidcraft_doc::joints::Joint;
+use tanit_doc::joints::Joint;
 
 /// A value asked for beyond one of its joint's limits.
 pub(crate) struct Beyond {

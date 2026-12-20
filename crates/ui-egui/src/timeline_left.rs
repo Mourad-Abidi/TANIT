@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::history_rows::{HistoryFeature, HistoryRows};
 use crate::timeline::{TimelineKind, delete_features, selected_feature_ids};
 use crate::{SolveApp, icons};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 mod plan;
 
@@ -83,7 +83,7 @@ fn nearest_vertical_slot(slots: &[VerticalSlot], y: f32) -> Option<VerticalSlot>
     slots.iter().min_by(|a, b| (a.y - y).abs().total_cmp(&(b.y - y).abs())).copied()
 }
 
-fn valid_folder_target(items: &DragItems, groups: &[solidcraft_engine::doc::TimelineGroup], target: u64) -> bool {
+fn valid_folder_target(items: &DragItems, groups: &[tanit_engine::doc::TimelineGroup], target: u64) -> bool {
     !items.groups.iter().any(|source| *source == target || group_is_descendant(groups, target, *source))
 }
 
@@ -94,7 +94,7 @@ fn vertical_drop_group(
     pointer: egui::Pos2,
     slot: VerticalSlot,
     folder_drop_zones: &[(Rect, u64)],
-    groups: &[solidcraft_engine::doc::TimelineGroup],
+    groups: &[tanit_engine::doc::TimelineGroup],
     panel_left: f32,
     drag_x: f32,
     source_group: Option<u64>,
@@ -138,11 +138,11 @@ fn vertical_drop_group(
     target
 }
 
-fn drop_level_anchor(panel_left: f32, group: Option<u64>, groups: &[solidcraft_engine::doc::TimelineGroup]) -> f32 {
+fn drop_level_anchor(panel_left: f32, group: Option<u64>, groups: &[tanit_engine::doc::TimelineGroup]) -> f32 {
     panel_left + DROP_LEVEL_ANCHOR + group.map(|id| (group_depth(groups, id) + 1) as f32 * FOLDER_INDENT).unwrap_or(0.0)
 }
 
-fn vertical_drop_bar_left(panel_left: f32, target: Option<u64>, groups: &[solidcraft_engine::doc::TimelineGroup]) -> f32 {
+fn vertical_drop_bar_left(panel_left: f32, target: Option<u64>, groups: &[tanit_engine::doc::TimelineGroup]) -> f32 {
     target.map(|group| panel_left + DROP_BAR_INSET + (group_depth(groups, group) + 1) as f32 * FOLDER_INDENT).unwrap_or(panel_left + DROP_BAR_INSET)
 }
 
@@ -164,7 +164,7 @@ fn vertical_marker(app: &mut SolveApp, ui: &mut egui::Ui, drag: &mut Option<Drag
     rect.center().y
 }
 
-pub(crate) fn group_for(groups: &[solidcraft_engine::doc::TimelineGroup], feature: u64) -> Option<u64> {
+pub(crate) fn group_for(groups: &[tanit_engine::doc::TimelineGroup], feature: u64) -> Option<u64> {
     groups.iter().find(|group| group.features.contains(&feature)).map(|group| group.id.into())
 }
 
@@ -305,7 +305,7 @@ fn select_item(app: &mut SolveApp, ui: &egui::Ui, item: TimelineItem, order: &[T
     }
 }
 
-pub(crate) fn selection_items(app: &SolveApp, groups: &[solidcraft_engine::doc::TimelineGroup], feature_menu: bool) -> Vec<crate::ui_kit::Item> {
+pub(crate) fn selection_items(app: &SolveApp, groups: &[tanit_engine::doc::TimelineGroup], feature_menu: bool) -> Vec<crate::ui_kit::Item> {
     use crate::ui_kit::Item;
     let features = selected_feature_ids(app);
     let selected_groups = app.tree.picked_timeline_groups.clone();
@@ -462,7 +462,7 @@ fn folder_joints(app: &SolveApp, roots: &[u64]) -> Vec<u64> {
         .collect()
 }
 
-fn group_is_descendant(groups: &[solidcraft_engine::doc::TimelineGroup], group: u64, ancestor: u64) -> bool {
+fn group_is_descendant(groups: &[tanit_engine::doc::TimelineGroup], group: u64, ancestor: u64) -> bool {
     let mut current = groups.iter().find(|candidate| candidate.id == group).and_then(|candidate| candidate.parent);
     let mut steps = 0usize;
     while let Some(id) = current {
@@ -479,7 +479,7 @@ fn group_is_descendant(groups: &[solidcraft_engine::doc::TimelineGroup], group: 
 }
 
 /// A parent sorts immediately before its descendants, including folders with only joints.
-fn group_path(groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> Vec<u64> {
+fn group_path(groups: &[tanit_engine::doc::TimelineGroup], id: u64) -> Vec<u64> {
     let mut path = Vec::new();
     let mut current: Option<u64> = Some(id);
     for _ in 0..groups.len() {
@@ -491,7 +491,7 @@ fn group_path(groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> Vec<
     path
 }
 
-fn group_depth(groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> usize {
+fn group_depth(groups: &[tanit_engine::doc::TimelineGroup], id: u64) -> usize {
     let mut depth = 0;
     let mut current: Option<u64> = groups.iter().find(|group| group.id == id).and_then(|group| group.parent.map(Into::into));
     while let Some(parent) = current {
@@ -504,7 +504,7 @@ fn group_depth(groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> usi
     depth
 }
 
-fn group_is_open(app: &SolveApp, groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> bool {
+fn group_is_open(app: &SolveApp, groups: &[tanit_engine::doc::TimelineGroup], id: u64) -> bool {
     let mut current: Option<u64> = Some(id);
     let mut steps = 0usize;
     while let Some(group_id) = current {
@@ -522,7 +522,7 @@ fn group_is_open(app: &SolveApp, groups: &[solidcraft_engine::doc::TimelineGroup
 
 /// The reference the cached [`RowPlan`] is tested against.
 #[cfg(test)]
-fn group_ancestors_are_open(app: &SolveApp, groups: &[solidcraft_engine::doc::TimelineGroup], id: u64) -> bool {
+fn group_ancestors_are_open(app: &SolveApp, groups: &[tanit_engine::doc::TimelineGroup], id: u64) -> bool {
     let mut current = groups.iter().find(|group| group.id == id).and_then(|group| group.parent);
     let mut steps = 0usize;
     while let Some(group_id) = current {
@@ -541,7 +541,7 @@ fn group_ancestors_are_open(app: &SolveApp, groups: &[solidcraft_engine::doc::Ti
 /// The reference the cached [`RowPlan`] is tested against.
 #[cfg(test)]
 fn group_first_feature(
-    groups: &[solidcraft_engine::doc::TimelineGroup],
+    groups: &[tanit_engine::doc::TimelineGroup],
     features: &[(u64, String, &'static str, bool, &'static str, TimelineKind)],
     id: u64,
 ) -> Option<usize> {
@@ -554,7 +554,7 @@ fn group_first_feature(
 /// The reference the cached [`RowPlan`] is tested against.
 #[cfg(test)]
 fn group_last_feature(
-    groups: &[solidcraft_engine::doc::TimelineGroup],
+    groups: &[tanit_engine::doc::TimelineGroup],
     features: &[(u64, String, &'static str, bool, &'static str, TimelineKind)],
     id: u64,
 ) -> Option<usize> {
@@ -567,7 +567,7 @@ fn group_last_feature(
 /// A folder with only joints shares its nearest feature-bearing ancestor's position.
 #[cfg(test)]
 fn group_position(
-    groups: &[solidcraft_engine::doc::TimelineGroup],
+    groups: &[tanit_engine::doc::TimelineGroup],
     features: &[(u64, String, &'static str, bool, &'static str, TimelineKind)],
     id: u64,
 ) -> Option<usize> {
@@ -593,7 +593,7 @@ pub(crate) fn nests(app: &SolveApp) -> bool {
 fn drawn_rows(app: &SolveApp, nest: bool) -> HistoryRows {
     let doc = &app.session.doc;
     if !nest {
-        let sketch = |feature: &solidcraft_engine::doc::Feature| matches!(feature.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. });
+        let sketch = |feature: &tanit_engine::doc::Feature| matches!(feature.kind, tanit_engine::doc::FeatureKind::Sketch { .. });
         return HistoryRows::in_order(doc.features.iter().map(|feature| (feature.id, sketch(feature))));
     }
     let features: Vec<HistoryFeature> = doc.features.iter().map(HistoryFeature::of).collect();
@@ -610,7 +610,7 @@ pub(crate) fn sketches_key(feature: u64) -> String {
 fn visible_order(
     app: &SolveApp,
     features: &[(u64, String, &'static str, bool, &'static str, TimelineKind)],
-    groups: &[solidcraft_engine::doc::TimelineGroup],
+    groups: &[tanit_engine::doc::TimelineGroup],
     rows: &HistoryRows,
 ) -> Vec<TimelineItem> {
     let mut order = Vec::new();
@@ -655,7 +655,7 @@ pub(crate) fn start_folder_rename(app: &mut SolveApp, group: u64) {
 fn timeline_group_name(
     app: &mut SolveApp,
     ui: &mut egui::Ui,
-    group: &solidcraft_engine::doc::TimelineGroup,
+    group: &tanit_engine::doc::TimelineGroup,
     rect: Rect,
     offset: f32,
     names: bool,
@@ -673,12 +673,12 @@ fn timeline_group_name(
     }
     if names {
         // Right-to-left folder names are painted in their visual order, as main paints them.
-        let display_name = solidcraft_ui_text::bidi::visual(&group.name);
+        let display_name = tanit_ui_text::bidi::visual(&group.name);
         ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())).text(
             pos2(label_left, rect.center().y),
             egui::Align2::LEFT_CENTER,
             &display_name,
-            egui::FontId::proportional(solidcraft_theme::Tokens::get().font_body),
+            egui::FontId::proportional(tanit_theme::Tokens::get().font_body),
             if faint { t.text.gamma_multiply(0.42) } else { t.text },
         );
     }
@@ -694,7 +694,7 @@ fn vertical_group_row(
     app: &mut SolveApp,
     names: bool,
     ui: &mut egui::Ui,
-    group: &solidcraft_engine::doc::TimelineGroup,
+    group: &tanit_engine::doc::TimelineGroup,
     table: &RowPlan,
     contents: &[u64],
     joints: &[u64],
@@ -725,7 +725,7 @@ fn vertical_group_row(
         ui.painter().rect_filled(
             rect,
             t.radius_sm.saturating_sub(1),
-            if selected { solidcraft_theme::TabAccent::current(ui.ctx()).soft } else { t.hover },
+            if selected { tanit_theme::TabAccent::current(ui.ctx()).soft } else { t.hover },
         );
     }
     let offset = if names { depth as f32 * 14.0 } else { 0.0 };
@@ -812,12 +812,7 @@ fn vertical_group_row(
     open
 }
 
-fn folder_joint_rows(
-    app: &mut SolveApp,
-    ui: &mut egui::Ui,
-    group: &solidcraft_engine::doc::TimelineGroup,
-    groups: &[solidcraft_engine::doc::TimelineGroup],
-) {
+fn folder_joint_rows(app: &mut SolveApp, ui: &mut egui::Ui, group: &tanit_engine::doc::TimelineGroup, groups: &[tanit_engine::doc::TimelineGroup]) {
     let gid: u64 = group.id.into();
     if !group.joints.is_empty() && group_is_open(app, groups, gid) {
         ui.scope_builder(egui::UiBuilder::new().id_salt(("folder_joints", gid)), |ui| {
@@ -1044,7 +1039,7 @@ pub(crate) fn vertical_features(app: &mut SolveApp, ui: &mut egui::Ui, names: bo
                 ui.painter(),
                 Rect::from_min_max(pos2(left, slot.y), pos2(ui.max_rect().right() - 5.0, slot.y)),
                 true,
-                if matches!(active, Drag::Marker) { solidcraft_theme::TabAccent::current(ui.ctx()).color } else { t.sketch_accent },
+                if matches!(active, Drag::Marker) { tanit_theme::TabAccent::current(ui.ctx()).color } else { t.sketch_accent },
             );
         }
     }
@@ -1344,7 +1339,7 @@ mod tests {
         h.app.run("timeline.group", json!({"name": "My folder"})).unwrap();
         h.frames(4);
         h.step(&json!({"click": {"handle": "timeline-folder:My folder"}, "button": "right"})).unwrap();
-        let label = solidcraft_ui_text::Locale::for_language("ja").label("Delete Selected Folders");
+        let label = tanit_ui_text::Locale::for_language("ja").label("Delete Selected Folders");
         let [x, y] = h.widget(label).unwrap();
         h.call("ui.move", json!({"x": x, "y": y}));
         h.frames(90);
@@ -1404,7 +1399,7 @@ mod tests {
         harness.frames(4);
         assert!(handle_at("timeline:Base").is_some(), "Find in Timeline must open the folders holding the feature");
         let base = harness.app.session.doc.find_feature("Base").unwrap().id;
-        assert_eq!(harness.app.session.selection, vec![solidcraft_engine::Sel::Feature { id: base }]);
+        assert_eq!(harness.app.session.selection, vec![tanit_engine::Sel::Feature { id: base }]);
     }
 
     /// The handle `name` drawn inside the vertical history (the browser publishes the same names).
@@ -1456,7 +1451,7 @@ mod tests {
         let other = in_history("row:Other").unwrap();
         h.call("ui.click", json!({"x": other.x, "y": other.y}));
         h.frames(2);
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Body { name: "Other".into() }]);
+        assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Body { name: "Other".into() }]);
 
         // Neither the marker nor a feature drops among these rows.
         let order = |h: &Harness| h.app.session.doc.features.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
@@ -1575,7 +1570,7 @@ mod tests {
             .session
             .selection
             .iter()
-            .any(|selection| matches!(selection, solidcraft_engine::Sel::Feature { id } if harness.app.session.doc.feature(*id).is_some_and(|feature| feature.name == "Loose"))));
+            .any(|selection| matches!(selection, tanit_engine::Sel::Feature { id } if harness.app.session.doc.feature(*id).is_some_and(|feature| feature.name == "Loose"))));
         harness.step(&json!({"drag": [{"handle": "timeline:Loose"}, {"handle": "timeline-folder:Destination"}]})).unwrap();
         let source = harness.app.session.doc.timeline_groups.iter().find(|entry| entry.id == group).unwrap();
         let target = harness.app.session.doc.timeline_groups.iter().find(|entry| entry.id == destination).unwrap();
@@ -1590,10 +1585,10 @@ mod tests {
         let at_end = VerticalSlot { y: 60.0, position: 2, group: None, indent_group: Some(3) };
         let folder_rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(200.0, 20.0));
         let groups = vec![
-            solidcraft_engine::doc::TimelineGroup { id: 1, name: "Outer".into(), parent: None, features: vec![], joints: vec![] },
-            solidcraft_engine::doc::TimelineGroup { id: 2, name: "Middle".into(), parent: Some(1), features: vec![], joints: vec![] },
-            solidcraft_engine::doc::TimelineGroup { id: 3, name: "Inner".into(), parent: Some(2), features: vec![], joints: vec![] },
-            solidcraft_engine::doc::TimelineGroup { id: 7, name: "Target".into(), parent: None, features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 1, name: "Outer".into(), parent: None, features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 2, name: "Middle".into(), parent: Some(1), features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 3, name: "Inner".into(), parent: Some(2), features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 7, name: "Target".into(), parent: None, features: vec![], joints: vec![] },
         ];
 
         assert_eq!(
@@ -2391,7 +2386,7 @@ mod tests {
         assert!(row_y("timeline:Copy") < row_y(reference));
 
         h.step(&json!({"click": {"handle": reference}})).unwrap();
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Feature { id: profile }], "the reference row selects the sketch");
+        assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Feature { id: profile }], "the reference row selects the sketch");
         h.app.run("select.clear", json!({})).unwrap();
         // Hovering it lights up the same sketch: in the 3D view, and in its row under Block.
         h.step(&json!({"move": {"handle": reference}})).unwrap();
@@ -2439,7 +2434,7 @@ mod tests {
         h.settle();
         h.step(&json!({"click": {"handle": "timeline-sketches-fold:Block"}})).unwrap();
         h.step(&json!({"click": {"handle": "timeline:Profile"}})).unwrap();
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Feature { id: profile }], "the row under the feature is the sketch");
+        assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Feature { id: profile }], "the row under the feature is the sketch");
         h.step(&json!({"click": {"handle": "timeline:Profile"}, "button": "right"})).unwrap();
         // A sketch's row names the item as the Browser does (#14366).
         h.step(&json!({"widget": "Edit Sketch"})).unwrap();
@@ -2521,7 +2516,7 @@ mod tests {
         h.step(&json!({"click": {"handle": "dialog:Object Type:Features"}})).unwrap();
         h.step(&json!({"click": {"handle": "timeline:Block"}})).unwrap();
         let picked = h.app.dialog.as_ref().map(|dialog| dialog.inputs[0].items.clone());
-        assert_eq!(picked, Some(vec![solidcraft_engine::Sel::Feature { id: block }]), "the feature row's click goes to the dialog");
+        assert_eq!(picked, Some(vec![tanit_engine::Sel::Feature { id: block }]), "the feature row's click goes to the dialog");
         // Wait out the double-click time: a double click edits.
         h.frames(30);
         h.step(&json!({"click": {"handle": "timeline:Profile"}})).unwrap();
@@ -2541,7 +2536,7 @@ mod tests {
         crate::context_menu::run_item(&mut h.app, &item, pos2(0.0, 0.0));
         h.settle();
         assert!(row_y("timeline:Block") < row_y("timeline:Profile"), "Find in Timeline opens the feature's fold");
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Feature { id: profile }]);
+        assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Feature { id: profile }]);
     }
 
     #[test]
@@ -2571,7 +2566,7 @@ mod tests {
     /// have to place as the per-frame searches did.
     fn tangled_folders(h: &mut Harness) {
         let ids: Vec<u64> = h.app.session.doc.features.iter().map(|feature| feature.id).collect();
-        let group = |id: u64, name: &str, parent: Option<u64>, features: Vec<u64>, joints: Vec<u64>| solidcraft_engine::doc::TimelineGroup {
+        let group = |id: u64, name: &str, parent: Option<u64>, features: Vec<u64>, joints: Vec<u64>| tanit_engine::doc::TimelineGroup {
             id,
             name: name.into(),
             parent,
@@ -2623,7 +2618,7 @@ mod tests {
                 .collect();
             assert_eq!(table.joints[at], joints, "{}", group.name);
         }
-        let index_of = |group: &solidcraft_engine::doc::TimelineGroup| groups.iter().position(|candidate| std::ptr::eq(candidate, group)).unwrap();
+        let index_of = |group: &tanit_engine::doc::TimelineGroup| groups.iter().position(|candidate| std::ptr::eq(candidate, group)).unwrap();
         for index in 0..n {
             let mut at_index: Vec<_> = groups.iter().filter(|group| group_position(groups, features, group.id) == Some(index)).collect();
             at_index.sort_by_key(|group| group_path(groups, group.id));
@@ -2721,9 +2716,9 @@ mod tests {
         check(&mut h, "sketches in order");
         // Another design in the same window.
         let other = h.app.session.doc.clone();
-        h.app.session = solidcraft_engine::Session::new(solidcraft_engine::doc::Document::default());
+        h.app.session = tanit_engine::Session::new(tanit_engine::doc::Document::default());
         check(&mut h, "new design");
-        h.app.session = solidcraft_engine::Session::new((*other).clone());
+        h.app.session = tanit_engine::Session::new((*other).clone());
         check(&mut h, "the first design again");
     }
 
@@ -2851,7 +2846,7 @@ mod tests {
                     let id = next;
                     next += 1;
                     let parent = if k % 4 == 3 { previous } else { None };
-                    doc.timeline_groups.push(solidcraft_engine::doc::TimelineGroup {
+                    doc.timeline_groups.push(tanit_engine::doc::TimelineGroup {
                         id,
                         name: format!("Folder {k}"),
                         parent,

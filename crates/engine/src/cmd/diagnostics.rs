@@ -1,6 +1,6 @@
 //! Crash reports, for agents and people (see `crate::crash` and docs/crash-reports.md): list
 //! them, read one, delete them. They live on this computer and are never sent anywhere. And the
-//! profiler (`solidcraft_profile`, docs/perf.md): where the time goes, SMLib's calls to commands.
+//! profiler (`tanit_profile`, docs/perf.md): where the time goes, SMLib's calls to commands.
 
 use serde_json::Value;
 
@@ -155,7 +155,7 @@ fn clear(_: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn crash_test_enabled(_: &Session) -> std::result::Result<(), String> {
-    if solidcraft_geom::env::var_os("CRASH_TEST").is_some() { Ok(()) } else { Err("set SOLIDCRAFT_CRASH_TEST to use the crash test".into()) }
+    if tanit_geom::env::var_os("CRASH_TEST").is_some() { Ok(()) } else { Err("set SOLIDCRAFT_CRASH_TEST to use the crash test".into()) }
 }
 
 /// `diagnostics.crash_test`: the one deliberate panic. It proves the crash reports work, and runs
@@ -168,15 +168,15 @@ fn crash_test(_: &mut Session, p: &Value) -> Result<Value> {
     match str_(p, "mode") {
         Some("panic") => std::panic::panic_any(String::from("crash test: an internal error in a command")),
         Some("kernel") => {
-            solidcraft_kernel::crash_test()?;
+            tanit_kernel::crash_test()?;
             Err(EngineError::Other("crash test: the kernel error was not caught".into()))
         }
         Some("worker") => {
-            solidcraft_kernel::crash_test_worker_panic("an internal error in the kernel on a worker")?;
+            tanit_kernel::crash_test_worker_panic("an internal error in the kernel on a worker")?;
             Err(EngineError::Other("crash test: the kernel error was not caught".into()))
         }
         Some("worker_raw") => {
-            solidcraft_kernel::crash_test_worker_panic_raw("a worker panic in a command")?;
+            tanit_kernel::crash_test_worker_panic_raw("a worker panic in a command")?;
             Err(EngineError::Other("crash test: the worker panic was not resumed".into()))
         }
         Some("abort") => std::process::abort(),
@@ -194,7 +194,7 @@ fn validation(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(v) => Some(
             v.as_str()
-                .and_then(solidcraft_kernel::Validation::parse)
+                .and_then(tanit_kernel::Validation::parse)
                 .ok_or_else(|| bad(cmd, format!("`mode` {}", crate::schema::diagnostics::VALIDATION_MODES)))?,
         ),
     };
@@ -212,9 +212,9 @@ fn validation(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Proves the faces every body of the design was built with Certify Geometry off
-/// ([`solidcraft_kernel::Body::prove`]), as a check of the bodies asks first.
+/// ([`tanit_kernel::Body::prove`]), as a check of the bodies asks first.
 fn prove_bodies(s: &Session, cmd: &str) -> Result<crate::schema::diagnostics::FacesProved> {
-    use solidcraft_kernel::rigor::Certainty;
+    use tanit_kernel::rigor::Certainty;
     let mut out = crate::schema::diagnostics::FacesProved::default();
     for b in &s.model.state().bodies {
         if b.body.unchecked_faces().is_empty() {
@@ -252,20 +252,20 @@ fn profile(_: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(_) => Some(str_(p, "trace").filter(|t| !t.trim().is_empty() && t.len() < 4096).ok_or_else(|| bad(cmd, "`trace` must be a file path"))?),
     };
-    let report = solidcraft_profile::report();
+    let report = tanit_profile::report();
     let mut out = crate::schema::diagnostics::ProfileReport::new(&report, top);
     if let Some(path) = trace {
         let mut bytes = Vec::new();
-        solidcraft_profile::write_chrome_trace(&mut bytes).map_err(|e| bad(cmd, format!("trace: {e}")))?;
-        solidcraft_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        tanit_profile::write_chrome_trace(&mut bytes).map_err(|e| bad(cmd, format!("trace: {e}")))?;
+        tanit_io::vfs::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         out.trace = Some(path.to_string());
     }
     if reset == Some(true) {
-        solidcraft_profile::reset();
+        tanit_profile::reset();
     }
     if let Some(on) = enabled {
-        solidcraft_profile::set_enabled(on);
-        out.enabled = solidcraft_profile::enabled();
+        tanit_profile::set_enabled(on);
+        out.enabled = tanit_profile::enabled();
     }
     serde_json::to_value(out).map_err(|e| EngineError::Other(format!("{cmd}: {e}")))
 }

@@ -104,7 +104,7 @@ fn cancelled_retry_returns_cancelled_not_original_refusal() {
 
     // A stopped SMLib stop token also surfaces cancellation rather than a geometry refusal.
     crate::failure::clear();
-    let stop = solidcraft_smlib::stop::Stop::new();
+    let stop = tanit_smlib::stop::Stop::new();
     stop.stop();
     let err = stop.within(|| fillet_removing(&body, &picks, r, FilletTurn::Mitre)).expect_err("stopped call must fail");
     assert!(err.to_string().contains("cancelled"), "stop: {err}");

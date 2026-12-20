@@ -1,7 +1,7 @@
 //! `textconv` prints a design file as text for `git diff` (#626). Git runs it on each side of a diff
 //! when `.gitattributes` gives the design files the `solidcraft` diff driver and git config sets
 //! `diff.solidcraft.textconv` (the user guide's "Designs in Git" section). The text comes from
-//! [`solidcraft_engine::io::design_text`], which says what it shows and leaves out.
+//! [`tanit_engine::io::design_text`], which says what it shows and leaves out.
 //!
 //! Git stops the whole diff when this command fails. So a file it can read but not show prints one
 //! line with its size and SHA-256 and exits 0. That covers a file over the design file limit, one
@@ -12,7 +12,7 @@
 
 use std::io::Write as _;
 
-use solidcraft_engine::io::limits::{self, Kind};
+use tanit_engine::io::limits::{self, Kind};
 
 /// The command's usage, from the same lines the top-level usage lists.
 fn usage() -> String {
@@ -22,10 +22,10 @@ fn usage() -> String {
 pub fn run(args: &[String]) -> Result<(), String> {
     let [path] = args else { return Err(usage()) };
     let text = match limits::read(path, Kind::Design) {
-        Ok(bytes) => solidcraft_engine::io::design_text(&bytes),
+        Ok(bytes) => tanit_engine::io::design_text(&bytes),
         // Over the design file limit. Its SHA-256, read a piece at a time, still shows a change.
         Err(e) if e.kind() == std::io::ErrorKind::InvalidData => std::fs::File::open(path)
-            .and_then(|file| solidcraft_engine::io::large_file_text("too large to show, over the design file limit", file))
+            .and_then(|file| tanit_engine::io::large_file_text("too large to show, over the design file limit", file))
             .map_err(|e| format!("{path}: {e}"))?,
         Err(e) => return Err(format!("{path}: {e}")),
     };

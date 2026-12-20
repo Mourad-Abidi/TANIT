@@ -1,6 +1,6 @@
 //! What the user does with a design's views from the tab strip: the menus' rows, the handler for
 //! the strip's view actions, and the notices a sheet view shows. The views themselves are
-//! [`solidcraft_views`]; this file only maps a chosen row to a `documents::view_*` call.
+//! [`tanit_views`]; this file only maps a chosen row to a `documents::view_*` call.
 //!
 //! Plug-in point for sheets: when a sheet view exists, call [`deleted_sheet_notice`] while its
 //! sheet is gone and [`stale_source_notice`] while its design has unsaved changes, draw the result
@@ -11,7 +11,7 @@ use std::path::Path;
 use crate::app_bar::TabAction;
 use crate::ui_kit::Item;
 use crate::{SolveApp, documents, new_window, ui_kit};
-use solidcraft_views::ViewKind;
+use tanit_views::ViewKind;
 
 /// Menu row ids of a view's right-click menu ([`view_menu_definition`]).
 pub const VIEW_RENAME: &str = "view.rename";
@@ -29,7 +29,7 @@ pub const DESIGN_CLOSE: &str = "design.close";
 /// Menu row ids of the "+" menu ([`plus_menu`]); a row that opens a kind is `plus.` and its key.
 pub const PLUS_DUPLICATE: &str = "plus.duplicate";
 pub const PLUS_BESIDE: &str = "plus.beside";
-/// A layout row is `layout.` and the preset's key ([`solidcraft_views::Preset::key`]).
+/// A layout row is `layout.` and the preset's key ([`tanit_views::Preset::key`]).
 const LAYOUT_PREFIX: &str = "layout.";
 pub const PLUS_REOPEN: &str = "plus.reopen";
 
@@ -41,10 +41,10 @@ pub const SWITCHER_AS_TABS: &str = "switcher.as_tabs";
 /// Shared menu definition for moving a view; window choices are filled by the caller.
 pub(crate) fn move_to_window_menu() -> Item {
     let mut item = tab_menu_rules(
-        tab_menu_item(VIEW_MOVE_TO_WINDOW, "multi_window.move_to_window", "", solidcraft_ui_kit::icons::window_icon(false)),
+        tab_menu_item(VIEW_MOVE_TO_WINDOW, "multi_window.move_to_window", "", tanit_ui_kit::icons::window_icon(false)),
         &["needs_local_view"],
     );
-    item.children = vec![tab_menu_item(VIEW_NEW_WINDOW, "multi_window.new_window", "", solidcraft_ui_kit::icons::window_icon(false))];
+    item.children = vec![tab_menu_item(VIEW_NEW_WINDOW, "multi_window.new_window", "", tanit_ui_kit::icons::window_icon(false))];
     item
 }
 
@@ -73,7 +73,7 @@ pub(crate) fn view_menu_definition() -> Vec<Item> {
         local(tab_menu_item(VIEW_BESIDE, "Show beside", "", "tiles")),
         other_local(tab_menu_item("view.place", "design_view.place", "", "tiles")),
         move_to_window_menu(),
-        tab_menu_rules(tab_menu_item(VIEW_RETURN, "view_menu.return", "", solidcraft_ui_kit::icons::window_icon(true)), &["needs_remote_view"]),
+        tab_menu_rules(tab_menu_item(VIEW_RETURN, "view_menu.return", "", tanit_ui_kit::icons::window_icon(true)), &["needs_remote_view"]),
         Item::sep(),
         tab_menu_item(VIEW_CLOSE, "Close view", "Ctrl+W", "close"),
         other_local(tab_menu_item(VIEW_CLOSE_OTHERS, "Close other views", "", "")),
@@ -89,7 +89,7 @@ pub(crate) fn window_menu_entries(app: &SolveApp) -> Vec<(String, String)> {
 
 pub(crate) fn window_menu_rows(app: &SolveApp, entries: &[(String, String)]) -> Vec<Item> {
     let current = app.view_windows.current_window();
-    let mut new = tab_menu_item(VIEW_NEW_WINDOW, "multi_window.new_window", "", solidcraft_ui_kit::icons::window_icon(false));
+    let mut new = tab_menu_item(VIEW_NEW_WINDOW, "multi_window.new_window", "", tanit_ui_kit::icons::window_icon(false));
     if !crate::view_windows::can_create(app) {
         new.enabled = false;
         new.tip = Some(tr!(app, "multi_window.too_many").to_string());
@@ -99,7 +99,7 @@ pub(crate) fn window_menu_rows(app: &SolveApp, entries: &[(String, String)]) -> 
         .chain(entries.iter().map(|(id, label)| {
             let here = window_menu_target(id) == Some(current);
             let label = if here { tr!(app, "view_layout.this_window") } else { label };
-            let mut item = tab_menu_item(id, label, "", solidcraft_ui_kit::icons::window_icon(here));
+            let mut item = tab_menu_item(id, label, "", tanit_ui_kit::icons::window_icon(here));
             item.checked = Some(here);
             item
         }))
@@ -271,7 +271,7 @@ fn view_menu(app: &mut SolveApp, index: usize, id: &str) -> bool {
         }
         VIEW_BESIDE => {
             let beside = (view != app.docs.views.active().id).then_some(view);
-            return documents::view_beside(app, beside, solidcraft_views::Edge::Right).is_some();
+            return documents::view_beside(app, beside, tanit_views::Edge::Right).is_some();
         }
         "view.place" => {
             app.docs.view_placement = Some((app.docs.active_tab(), view));
@@ -299,9 +299,9 @@ fn view_menu(app: &mut SolveApp, index: usize, id: &str) -> bool {
     true
 }
 
-pub(crate) fn window_layout(app: &SolveApp) -> solidcraft_ui_kit::view_layout_menu::LayoutMenu {
-    use solidcraft_ui_kit::view_layout_menu::{LayoutMenu, LayoutText, LayoutView, LayoutWindow};
-    use solidcraft_views::CameraLinkMode;
+pub(crate) fn window_layout(app: &SolveApp) -> tanit_ui_kit::view_layout_menu::LayoutMenu {
+    use tanit_ui_kit::view_layout_menu::{LayoutMenu, LayoutText, LayoutView, LayoutWindow};
+    use tanit_views::CameraLinkMode;
 
     let choices = crate::view_windows::window_choices(app);
     let views = crate::view_windows::layout_views(app);
@@ -318,7 +318,7 @@ pub(crate) fn window_layout(app: &SolveApp) -> solidcraft_ui_kit::view_layout_me
                     id: view.id,
                     name: crate::i18n::tr_name(&view.name),
                     kind: view.kind.key().to_owned(),
-                    accent: crate::workspace::view_icon_colour(documents::kind_word(view.kind), solidcraft_theme::is_dark()),
+                    accent: crate::workspace::view_icon_colour(documents::kind_word(view.kind), tanit_theme::is_dark()),
                 })
                 .collect(),
         })
@@ -435,27 +435,27 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     }
     match id {
         "plus.cad" => {
-            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Cad, None);
+            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Cad, None);
             return true;
         }
         "plus.data" => {
-            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Data, None);
+            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Data, None);
             return true;
         }
         "plus.sim" => {
-            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Sim, None);
+            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Sim, None);
             return true;
         }
         "plus.pcb" => {
-            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Pcb, None);
+            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Pcb, None);
             return true;
         }
         "plus.cam" => {
-            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Cam, None);
+            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Cam, None);
             return true;
         }
         "plus.fieldcraft" => {
-            crate::project_tree::create_document(app, solidcraft_engine::doc::project_model::EnvironmentKind::Fieldcraft, None);
+            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Fieldcraft, None);
             return true;
         }
         "plus.vc" => {
@@ -474,7 +474,7 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
         app.docs.layout_fill = fill;
         return true;
     }
-    if let Some(preset) = id.strip_prefix(LAYOUT_PREFIX).and_then(solidcraft_views::Preset::from_key) {
+    if let Some(preset) = id.strip_prefix(LAYOUT_PREFIX).and_then(tanit_views::Preset::from_key) {
         let window = app.view_windows.current_window();
         if let Err(reason) = app.run("tab.view.layout", serde_json::json!({"layout": preset.key(), "window": window})) {
             show_move_error(app, reason);
@@ -483,7 +483,7 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     }
     match id {
         PLUS_BESIDE => {
-            documents::view_beside(app, None, solidcraft_views::Edge::Right);
+            documents::view_beside(app, None, tanit_views::Edge::Right);
         }
         PLUS_DUPLICATE => {
             let active = app.docs.views.active().id;
@@ -537,7 +537,7 @@ pub(crate) fn show_move_error(app: &mut SolveApp, reason: String) {
 /// Move the shown design to a new window (on the view named `view`, a [`ViewKind::key`]). A design
 /// that is not saved says so and stays; one that starts the new window leaves this one.
 fn open_new_window(app: &mut SolveApp, view: Option<&str>) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let name = crate::i18n::tr_name(&documents::tab_name(app, &app.session));
     let path = app.session.path.clone().filter(|_| !new_window::needs_save_first(app.session.path.as_deref(), app.session.is_dirty()));
     let Some(path) = path else {
@@ -550,7 +550,7 @@ fn open_new_window(app: &mut SolveApp, view: Option<&str>) {
             app.set_localized_status(tr!("ui.new_window.opened", name = &name), false);
         }
         Err(error) => {
-            let reason = if error == "ui.new_window.unsupported" { solidcraft_ui_text::tr_by_id(&error).to_string() } else { error };
+            let reason = if error == "ui.new_window.unsupported" { tanit_ui_text::tr_by_id(&error).to_string() } else { error };
             app.set_status(tr!("ui.new_window.failed", error = &reason), true);
         }
     }
@@ -606,7 +606,7 @@ pub fn stale_source_notice(design: &str) -> Notice {
 
 /// Draw `notice` as a warning band with its two buttons; the button pressed this frame.
 pub fn show_notice(ui: &mut egui::Ui, notice: &Notice) -> Option<NoticeChoice> {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     ui_kit::banner(ui, ui_kit::AssistantTone::Warning, |ui| {
         ui.add(egui::Label::new(egui::RichText::new(&notice.title).color(t.form_ink)).wrap());
         if !notice.body.is_empty() {
@@ -634,7 +634,7 @@ mod tests {
     fn tearing_off_a_tab_stops_when_a_file_picker_refuses_the_switch() {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
-        documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+        documents::open_tab(&mut h.app, tanit_engine::Session::default()).unwrap();
         documents::switch(&mut h.app, 0);
         h.app.services.pick_open = Some(Box::new(|_| Box::pin(std::future::pending())));
         h.app.pick_open(|_, _| {});
@@ -707,7 +707,7 @@ mod tests {
     #[test]
     fn german_new_window_status_keeps_a_stitch_diagnostic_design_name() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let sentence = "Stitch result `A` remains open (boundary edges: 2).";
         let stitch = crate::i18n::tr_diagnostic(sentence);
         assert_ne!(stitch, sentence, "the sample is a known engine sentence");
@@ -716,7 +716,7 @@ mod tests {
         std::sync::Arc::make_mut(&mut h.app.session.doc).name = sentence.to_string();
         open_new_window(&mut h.app, None);
         let said = h.app.status.as_ref().map(|s| s.0.clone()).unwrap_or_default();
-        let language = solidcraft_ui_text::Locale::for_language("de");
+        let language = tanit_ui_text::Locale::for_language("de");
         let name = crate::i18n::tr_name(&documents::tab_name(&h.app, &h.app.session));
         assert!(name.contains(sentence), "{name}");
         assert_eq!(said, tr!(language, "ui.new_window.save_first", name = &name));

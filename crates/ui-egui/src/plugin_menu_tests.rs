@@ -112,7 +112,7 @@ fn prefilled_validation_runs_off_thread_and_discards_changed_inputs() {
     // A cancelled reply can arrive after inputs return to its original key. It must still
     // be discarded, rather than caching its cancellation as an error for the current inputs.
     let key = dialog.validation.lock().unwrap().cached.as_ref().unwrap().key.clone();
-    let progress = Arc::new(solidcraft_engine::doc::progress::Progress::default());
+    let progress = Arc::new(tanit_engine::doc::progress::Progress::default());
     progress.cancel();
     let (reply, received) = std::sync::mpsc::channel();
     reply.send(validation_failed()).unwrap();
@@ -203,17 +203,17 @@ fn validation_worker_disconnect_retries_and_field_errors_stay_cached() {
     assert_eq!(dialog.field_errors(&h.app)["params"], tr!(h.app, "ui.plugin_start_failed"));
     checked_prefill(&h.app);
     assert!(!dialog.field_errors(&h.app).contains_key("params"), "a stopped worker must be retryable without editing inputs");
-    let errors = [("edges".into(), solidcraft_engine::schema::plugin::FormFieldError::MissingPick)].into();
+    let errors = [("edges".into(), tanit_engine::schema::plugin::FormFieldError::MissingPick)].into();
     dialog.validation.lock().unwrap().cached = Some(CachedValidation { key, errors });
     assert!(dialog.field_errors(&h.app).contains_key("edges"));
     assert!(dialog.validation.lock().unwrap().running.is_none(), "actual field errors stay cached");
 }
 
 fn deliver_form_reply(app: &mut SolveApp, value: Value) {
-    let (request, reply) = solidcraft_control::ControlRequest::new("engine.execute", json!({}));
+    let (request, reply) = tanit_control::ControlRequest::new("engine.execute", json!({}));
     request.reply.send(value).unwrap();
     let source_guard =
-        solidcraft_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
+        tanit_engine::schema::plugin::FormGuard { document_id: app.session.document_id.clone(), revision: app.session.design_revision() };
     app.plugin_menu.dialogs.last_mut().unwrap().running =
         Some(Running { serial: request.serial, reply, ticket: request.ticket, received: None, source_guard: Some(source_guard) });
 }
@@ -244,7 +244,7 @@ fn completed_form_replies_wait_for_the_originating_session() {
             json!({"ok":true,"result":{"result":{},"forms":[{"plugin":"inserts","entry":"seats","params":{"depth":7}}]}})
         };
         deliver_form_reply(&mut h.app, value);
-        crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
         let other = h.app.session.doc.clone();
         poll(&mut h.app);
         assert_eq!(h.app.plugin_menu.dialogs.len(), 1, "{kind}: no forms on the other tab");
@@ -291,7 +291,7 @@ fn requested_forms_keep_the_dispatch_revision_across_edits_and_deferred_replies(
             let reply = json!({"ok":true,"result":{"result":{},"forms":[{"plugin":"inserts","entry":"seats","params":{"depth":7}}]}});
             request.reply.send(reply).unwrap();
             if deferred {
-                crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+                crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
                 poll(&mut h.app);
                 let running = h.app.plugin_menu.dialog().unwrap().running.as_ref().unwrap();
                 assert!(running.received.is_some(), "the completed reply waits for its original session");
@@ -554,11 +554,11 @@ fn edit_form_renders_prefilled_values_and_missing_pick_error() {
     let mut h = box_and_pick_plugin();
     h.app.home.open = false;
     h.ctx = crate::fonts::test_context();
-    solidcraft_theme::apply(&h.ctx);
+    tanit_theme::apply(&h.ctx);
     let state = h.app.session.model.state();
     let body = state.bodies.first().unwrap();
     let point = cad_values::Vec3::new(10.0, 0.0, 0.0);
-    let index = solidcraft_engine::kernel::blend_edges(&body.body, &[point]).unwrap()[0];
+    let index = tanit_engine::kernel::blend_edges(&body.body, &[point]).unwrap()[0];
     let pick = json!({"type":"edge","body":body.name,"index":index,"point":[10,0,0]});
     let values = json!({"depth":7.5,"edges":[pick],"body":[{"type":"body","name":body.name}]});
     open_form(&mut h.app, "inserts", "seats", &values).unwrap();
@@ -624,7 +624,7 @@ fn edit_form_renders_prefilled_values_and_missing_pick_error() {
 #[test]
 fn plugin_schema_edits_through_a_headless_host_preserve_bounds_and_choice_values() {
     use crate::dialogs::tool_body::{Picks, ToolBody};
-    use solidcraft_ui_intent::form::{Element, Field as ToolField, Numeric};
+    use tanit_ui_intent::form::{Element, Field as ToolField, Numeric};
 
     /// Edits the fields as a headless host would; holds the design's units.
     struct GearEditor(String);
@@ -680,7 +680,7 @@ fn plugin_schema_edits_through_a_headless_host_preserve_bounds_and_choice_values
 #[test]
 fn a_millimetre_field_is_a_length_in_the_designs_units() {
     use crate::dialogs::tool_body::{Picks, ToolBody};
-    use solidcraft_ui_intent::form::{Element, Field as ToolField, Numeric};
+    use tanit_ui_intent::form::{Element, Field as ToolField, Numeric};
 
     /// Records each number field's control and units, and sets each length field to `.1` mm.
     struct Lengths(Vec<(String, Option<String>)>, f64);
@@ -842,7 +842,7 @@ fn font_fields_follow_conditions_and_keep_edited_full_names() {
 /// Real plugin window meshes, rasterised using the same fixture as other dialog evidence.
 #[test]
 fn font_dialog_filters_picks_with_keyboard_and_click_and_renders() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let mut make = entry("make", "edit", json!([]));
     make.input_schema = json!({"type":"object","required":["font"],"properties":{
         "font":{"type":"string","title":"Font","x-solidcraft-font":true,"default":"Liberation Sans"}
@@ -936,12 +936,12 @@ fn font_dialog_filters_picks_with_keyboard_and_click_and_renders() {
 
 #[test]
 fn shared_field_definitions_are_drawn_like_inline_fields() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let manifest = json!({"id":"sample","name":"Sample","version":"1","capabilities":["commands@0.1"],
         "$defs":{"angle":{"type":"string","title":"Angle","enum":["14.5","20","25"],"default":"20"}},
         "runtime":{"module":"plugin.wasm","commands":[],"entries":[{"name":"make","input_schema":{"type":"object",
             "properties":{"pressure_angle":{"$ref":"#/$defs/angle","default":"25"}}}}]}});
-    let manifest = solidcraft_engine::plugin::parse_manifest(&serde_json::to_vec(&manifest).unwrap(), "sample").unwrap();
+    let manifest = tanit_engine::plugin::parse_manifest(&serde_json::to_vec(&manifest).unwrap(), "sample").unwrap();
     let schema = &manifest.runtime.unwrap().entries[0].input_schema;
     let fields = form(schema).expect("a $ref field does not turn the dialog off");
     let angles: Vec<String> = vec!["14.5".into(), "20".into(), "25".into()];
@@ -1236,7 +1236,7 @@ fn swatch_dialog_dropdown_and_filtered_grid_render_and_send_const_values() {
     let mut tick = 0;
     let mut frame = |app: &mut SolveApp, events: Vec<egui::Event>, capture: Option<&str>| {
         tick += 1;
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         let mut output =
             ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), time: Some(tick as f64 / 60.0), events, ..Default::default() }, |ui| {
                 ui_kit::scope(ui, |_ui| show(app, &ctx));
@@ -1365,7 +1365,7 @@ fn option_swatch_is_the_fallback_for_a_missing_picture_and_oversized_swatches_ar
     let mut tick = 0;
     let mut frame = |app: &mut SolveApp, events: Vec<egui::Event>| {
         tick += 1;
-        solidcraft_ui_registry::clear_handles();
+        tanit_ui_registry::clear_handles();
         ctx.run_ui(egui::RawInput { screen_rect: Some(bounds), time: Some(tick as f64 / 60.0), events, ..Default::default() }, |ui| {
             ui_kit::scope(ui, |_ui| show(app, &ctx));
         })
@@ -1435,7 +1435,7 @@ fn set_input(fields: &mut [(Field, Input)], key: &str, input: Input) {
 
 #[test]
 fn dialog_preserves_declared_property_order_when_visibility_changes() {
-    let command: solidcraft_engine::plugin::Entry = serde_json::from_str(
+    let command: tanit_engine::plugin::Entry = serde_json::from_str(
         r#"{"name":"make","input_schema":{
             "type":"object","x-solidcraft-field-order":"declared","required":["alpha","extra","zeta"],"properties":{
             "zeta":{"type":"number","default":1},
@@ -1500,7 +1500,7 @@ fn unrecorded_dialog_fields_keep_required_then_alphabetical_order() {
 
 #[test]
 fn dialog_field_order_and_initial_picks_require_explicit_opt_in() {
-    let command: solidcraft_engine::plugin::Entry = serde_json::from_str(
+    let command: tanit_engine::plugin::Entry = serde_json::from_str(
         r#"{"name":"make","input_schema":{"type":"object","required":["a_pick","z_pick","b_required"],"properties":{
             "zeta":{"type":"number","default":1},
             "z_pick":{"type":"array","x-solidcraft-selection":{"version":1,"accept":["body"]}},
@@ -1628,7 +1628,7 @@ fn conditional_dialog_and_composed_input_share_hidden_controllers() {
         let expected = if gate { json!({"gate":true,"mode":true,"secret":7}) } else { json!({"gate":false}) };
         assert_eq!(params(&fields), Ok(expected));
         let secret = if gate { json!(7) } else { json!("hidden") };
-        assert_eq!(solidcraft_engine::plugin::check_input(&composed, &json!({"gate":gate,"mode":true,"secret":secret})), Ok(()));
+        assert_eq!(tanit_engine::plugin::check_input(&composed, &json!({"gate":gate,"mode":true,"secret":secret})), Ok(()));
         for key in ["mode", "secret"] {
             assert_eq!(fields.iter().find(|(f, _)| f.key == key).unwrap().0.visible, gate);
         }
@@ -1657,9 +1657,9 @@ fn hook_dialog_harness() -> crate::scenario::Harness {
     h
 }
 
-fn computed_hook_reply(dialog: &EntryDialog) -> solidcraft_engine::plugin::dialog::Update {
+fn computed_hook_reply(dialog: &EntryDialog) -> tanit_engine::plugin::dialog::Update {
     let hook = dialog.hook.as_ref().unwrap();
-    solidcraft_engine::plugin::dialog::apply(
+    tanit_engine::plugin::dialog::apply(
         &hook.schema,
         &json!({"width":1,"size":"large"}),
         &Default::default(),
@@ -1678,7 +1678,7 @@ fn exporter_dialog_keeps_hook_values_and_waits_for_its_session_before_showing_co
     assert!(apply_hook_reply(dialog, 0, update));
     assert_eq!(h.app.plugin_menu.dialog().unwrap().ready(&h.app).unwrap()["width"], 24.0);
     deliver_form_reply(&mut h.app, json!({"ok":true,"result":{"path":"bracket.smp","warnings":["export note"]}}));
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     poll(&mut h.app);
     assert!(h.app.plugin_menu.dialog().unwrap().running.as_ref().unwrap().received.is_some());
     crate::documents::switch(&mut h.app, 0);
@@ -1697,7 +1697,7 @@ fn german_exporter_status_keeps_a_stitch_diagnostic_file_name() {
     crate::i18n::install();
     let mut h = hook_dialog_harness();
     h.app.preferences.language = "de".into();
-    let _language = solidcraft_ui_text::scope("de");
+    let _language = tanit_ui_text::scope("de");
     let sentence = "Stitch result `A` remains open (boundary edges: 2).";
     let stitch = crate::i18n::tr_diagnostic(sentence);
     assert_ne!(stitch, sentence, "the sample is a known engine sentence");
@@ -1714,7 +1714,7 @@ fn export_save_callback_queues_for_the_dialogs_original_session() {
     let mut h = hook_dialog_harness();
     let dialog = h.app.plugin_menu.dialog().unwrap();
     let (id, session) = (dialog.id, dialog.session);
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     queue(&mut h.app, id, json!({"command":"file.export","params":{"path":"bracket.smp"}}), None);
     let request = h.app.control_held.pop_back().unwrap();
     assert_eq!(h.app.plugin_menu.pending.last(), Some(&(request.serial, session)));
@@ -1745,7 +1745,7 @@ fn dialog_hook_prefilled_values_stay_protected_and_hidden_values_are_validated()
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     let fields = dialog.fields.as_ref().unwrap();
     let protected = fields.iter().filter(|(field, _)| field.edited).map(|(field, _)| field.key.clone()).collect();
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = tanit_engine::plugin::dialog::apply(
         &dialog.hook.as_ref().unwrap().schema,
         &hook_values(fields),
         &protected,
@@ -1782,7 +1782,7 @@ fn dialog_hook_hints_show_under_their_field_while_the_reply_stands() {
     let hint = "The part is d25 and the pipe d110: reducers are added";
     let reply = |dialog: &EntryDialog, patch: &str| {
         let hook = dialog.hook.as_ref().unwrap();
-        solidcraft_engine::plugin::dialog::apply(&hook.schema, &json!({"width":1,"size":"large"}), &Default::default(), Some(patch), false).unwrap()
+        tanit_engine::plugin::dialog::apply(&hook.schema, &json!({"width":1,"size":"large"}), &Default::default(), Some(patch), false).unwrap()
     };
     let drawn = |h: &crate::scenario::Harness, dialog: &mut EntryDialog| {
         let output = form_frame(&h.ctx, |ui| {
@@ -1814,7 +1814,7 @@ fn dialog_hook_defaults_take_precedence_after_computed_controllers_change() {
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     dialog.fields = form(&schema);
     dialog.hook.as_mut().unwrap().schema = schema.clone();
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = tanit_engine::plugin::dialog::apply(
         &schema,
         &json!({}),
         &Default::default(),
@@ -1848,7 +1848,7 @@ fn dialog_hook_narrowing_preserves_an_edited_choice_until_the_user_selects_an_av
         open_entry(&mut h.app, 0, 0);
         let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
         set_input(dialog.fields.as_mut().unwrap(), "size", Input::Choice(Some(0)));
-        let update = solidcraft_engine::plugin::dialog::apply(
+        let update = tanit_engine::plugin::dialog::apply(
             &dialog.hook.as_ref().unwrap().schema,
             &json!({"width":1,"size":"small"}),
             &std::collections::BTreeSet::from(["size".into()]),
@@ -1887,8 +1887,7 @@ fn dialog_hook_selection_defaults_preserve_viewport_edits() {
     take_picks(dialog, &picker, &doc);
     assert!(dialog.fields.as_ref().unwrap()[0].0.edited, "viewport picks are user edits");
     let update =
-        solidcraft_engine::plugin::dialog::apply(&schema, &json!({}), &Default::default(), Some(r#"{"bodies":{"default":["computed"]}}"#), false)
-            .unwrap();
+        tanit_engine::plugin::dialog::apply(&schema, &json!({}), &Default::default(), Some(r#"{"bodies":{"default":["computed"]}}"#), false).unwrap();
     apply_hook_reply(dialog, 0, update);
     assert_eq!(params(dialog.fields.as_ref().unwrap()).unwrap()["bodies"], json!(["chosen"]));
 }
@@ -1906,7 +1905,7 @@ fn dialog_hook_discards_selection_baselines_when_the_document_changes() {
         dialog.hook.as_mut().unwrap().schema = schema.clone();
         let (_, input) = dialog.fields.as_mut().unwrap().iter_mut().find(|(f, _)| f.key == "bodies").unwrap();
         *input = Input::Selection(vec![Sel::Body { name: "prefilled-a".into() }]);
-        let update = solidcraft_engine::plugin::dialog::apply(
+        let update = tanit_engine::plugin::dialog::apply(
             &schema,
             &json!({"bodies":["prefilled-a"],"width":1}),
             &Default::default(),
@@ -1946,7 +1945,7 @@ fn dialog_hook_keeps_its_last_reply_on_screen_while_the_next_one_is_pending() {
             "x-solidcraft-visible-when":{"field":"plinth","eq":true}}
     }});
     let reply = || {
-        solidcraft_engine::plugin::dialog::apply(
+        tanit_engine::plugin::dialog::apply(
             &schema,
             &json!({"reveal":2,"plinth":false,"plinth_type":"legs"}),
             &Default::default(),
@@ -1990,7 +1989,7 @@ fn dialog_hook_request_keeps_a_selection_its_pre_hook_controller_shows() {
     dialog.hook.as_mut().unwrap().schema = schema.clone();
     let (_, input) = dialog.fields.as_mut().unwrap().iter_mut().find(|(f, _)| f.key == "bodies").unwrap();
     *input = Input::Selection(vec![Sel::Body { name: "a".into() }]);
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = tanit_engine::plugin::dialog::apply(
         &schema,
         &json!({"plinth":true,"bodies":["a"]}),
         &Default::default(),
@@ -2012,8 +2011,7 @@ fn dialog_hook_restored_field_takes_the_conditional_default_its_controller_now_g
         "mode":{"type":"boolean","default":false},
         "depth":{"type":"number","default":1,"x-solidcraft-defaults":[{"when":{"field":"mode","eq":true},"value":5}]}
     }});
-    let reply =
-        |values: Value, patch: &str| solidcraft_engine::plugin::dialog::apply(&schema, &values, &Default::default(), Some(patch), false).unwrap();
+    let reply = |values: Value, patch: &str| tanit_engine::plugin::dialog::apply(&schema, &values, &Default::default(), Some(patch), false).unwrap();
     let mut h = hook_dialog_harness();
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     dialog.fields = form(&schema);
@@ -2082,7 +2080,7 @@ fn dialog_hook_wait_keeps_fields_and_run_interactive_and_renders_computed_defaul
     let reply = computed_hook_reply(dialog);
     dialog.hook.as_mut().unwrap().pending = Some((generation, receive));
     h.ctx = crate::fonts::test_context();
-    solidcraft_theme::apply(&h.ctx);
+    tanit_theme::apply(&h.ctx);
     let mut textures = std::collections::HashMap::new();
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/plugin-dialog-hook");
     std::fs::create_dir_all(&dir).unwrap();
@@ -2167,7 +2165,7 @@ fn conditional_dialog_dropdown_renders_before_and_after_switching() {
     open_entry(&mut h.app, 0, 0);
     h.app.plugin_menu.dialogs.last_mut().unwrap().preview = false;
     h.ctx = crate::fonts::test_context();
-    solidcraft_theme::apply(&h.ctx);
+    tanit_theme::apply(&h.ctx);
     let mut textures = std::collections::HashMap::new();
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/plugin-conditional-fields");
     std::fs::create_dir_all(&dir).unwrap();
@@ -2413,11 +2411,11 @@ fn run_waits_for_required_fields_and_valid_values() {
     );
 }
 
-pub(crate) fn entry(name: &str, effect: &str, slots: Value) -> solidcraft_engine::plugin::Entry {
+pub(crate) fn entry(name: &str, effect: &str, slots: Value) -> tanit_engine::plugin::Entry {
     serde_json::from_value(json!({"name":name,"effect":effect,"input_schema":{"type":"object"},"slots":slots})).unwrap()
 }
 
-pub(crate) fn listed(id: &str, entries: Vec<solidcraft_engine::plugin::Entry>) -> Listed {
+pub(crate) fn listed(id: &str, entries: Vec<tanit_engine::plugin::Entry>) -> Listed {
     Listed {
         id: id.into(),
         name: format!("{id} plugin"),
@@ -2474,7 +2472,7 @@ fn schema_titles_and_descriptions_reach_grouped_menus_and_dialogs() {
     plugin.entries[2].slots = entry("inspect", "read", json!([{"kind":"menu","name":"Inspect Tool"}])).slots;
     plugin.entries[2].input_schema = json!({"type":"object","title":"Inspection"});
     assert_eq!(command_title(&plugin, &plugin.entries[2]), "Inspection");
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![plugin];
     let buttons = ribbon_buttons(&app);
     let standalone = buttons.iter().find(|b| b.id == "plugin_entry:gears:inspect").unwrap();
@@ -2494,7 +2492,7 @@ fn schema_titles_and_descriptions_reach_grouped_menus_and_dialogs() {
 
 #[test]
 fn declared_ribbon_group_replaces_only_its_entries_and_lists_them_in_order() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![grouped_gears()];
     let buttons = ribbon_buttons(&app);
     assert_eq!(buttons.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["plugin_group:gears:0", "plugin_entry:gears:inspect"]);
@@ -2513,7 +2511,7 @@ fn declared_ribbon_group_replaces_only_its_entries_and_lists_them_in_order() {
 
 #[test]
 fn plugins_menu_nests_each_ribbon_group_in_the_plugins_submenu_and_keeps_ungrouped_entries_flat() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![grouped_gears()];
     let menu = rows(&app);
     assert_eq!(menu.len(), 4);
@@ -2534,7 +2532,7 @@ fn plugins_menu_nests_each_ribbon_group_in_the_plugins_submenu_and_keeps_ungroup
 
 #[test]
 fn plugins_menu_without_ribbon_groups_is_unchanged() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let mut plugin = grouped_gears();
     plugin.ribbon_groups.clear();
     app.plugin_menu.listed = vec![plugin];
@@ -2546,7 +2544,7 @@ fn plugins_menu_without_ribbon_groups_is_unchanged() {
 
 #[test]
 fn grouped_entries_with_saved_individual_ribbon_pins_keep_their_own_button() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![grouped_gears()];
     for pin in ["gears.spur", "plugin_entry:gears:spur"] {
         app.toolbar_custom.load(&json!({"version":4,"panels":{"DESIGN/MODEL/CREATE":[pin]}}));
@@ -2565,7 +2563,7 @@ fn grouped_entries_with_saved_individual_ribbon_pins_keep_their_own_button() {
 
 #[test]
 fn multiple_entries_without_ribbon_groups_keep_the_original_buttons() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let mut plugin = grouped_gears();
     plugin.ribbon_groups.clear();
     app.plugin_menu.listed = vec![plugin];
@@ -2595,7 +2593,7 @@ fn panel_bins() -> Listed {
             entry("inspect", "read", json!([])),
         ],
     );
-    let ui: solidcraft_engine::plugin::ui::Declarations = serde_json::from_value(json!({
+    let ui: tanit_engine::plugin::ui::Declarations = serde_json::from_value(json!({
         "ui_version": 1,
         "panels": [{
             "id": "bins", "title": "Bins", "zones": ["right"],
@@ -2623,7 +2621,7 @@ fn panel_bins() -> Listed {
 
 #[test]
 fn entries_only_a_docked_panel_runs_stay_out_of_the_plugins_group_and_menu() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![panel_bins()];
     assert_eq!(
         app.plugin_menu.listed[0].panel_entries.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -2716,7 +2714,7 @@ fn a_numeric_plugin_editor_interrupts_external_joint_drive() {
 
 #[test]
 fn the_menu_lists_install_then_entries_with_a_submenu_for_several() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let empty = rows(&app);
     assert!({
         let i = &empty[0];
@@ -2758,7 +2756,7 @@ fn the_menu_lists_install_then_entries_with_a_submenu_for_several() {
 
 #[test]
 fn importer_menu_rows_use_the_same_entry_icon_for_single_entries_and_submenus() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let importer = |name: &str| {
         serde_json::from_value(json!({"name":name,"kind":"importer","extensions":["sample"],
             "input_schema":{"type":"object","x-solidcraft-icon":"format.svg"}}))
@@ -2805,7 +2803,7 @@ fn importer_menu_rows_use_the_same_entry_icon_for_single_entries_and_submenus() 
 /// name) and its own ribbon button, and a plugin turned off in Preferences shows in neither.
 #[test]
 fn each_plugin_command_has_its_own_menu_row_and_ribbon_button_and_a_disabled_plugin_is_hidden() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![
         listed("gears", vec![entry("spur", "edit", json!([]))]),
         listed("tools", vec![entry("measure", "read", json!([])), entry("tidy", "edit", json!([{"kind":"ribbon","name":"Tidy up"}]))]),
@@ -2869,7 +2867,7 @@ fn each_plugin_command_has_its_own_menu_row_and_ribbon_button_and_a_disabled_plu
 
 #[test]
 fn plugin_ribbon_slot_labels_and_model_tab_opt_out() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let mold = listed(
         "mold",
         vec![
@@ -2927,7 +2925,7 @@ fn plugin_slots_display_custom_label_on_ribbon_tab() {
 
 #[test]
 fn plugin_dialog_titles_are_the_command_alone_and_plugin_text_has_no_long_dashes() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let mut gears = listed("gears", vec![entry("spur", "edit", json!([]))]);
     gears.name = "Gears".into();
     app.plugin_menu.listed = vec![gears];
@@ -2953,7 +2951,7 @@ fn plugin_dialog_titles_are_the_command_alone_and_plugin_text_has_no_long_dashes
 /// File › Plugins… is one row that opens Preferences on the Plugins page, at any window width.
 #[test]
 fn file_plugins_row_opens_preferences_on_the_plugins_page() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let rows = crate::toolbar::file_rows(&app);
     let settings = rows
         .iter()
@@ -2985,7 +2983,7 @@ fn file_plugins_row_opens_preferences_on_the_plugins_page() {
 /// Each plugin entry has its own dialog: opening a second one leaves the first open with its values.
 #[test]
 fn each_plugin_entry_has_its_own_dialog_with_its_own_values() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let with_size = |name: &str| {
         let mut e = entry(name, "edit", json!([]));
         e.input_schema = json!({"type":"object","properties":{"size":{"type":"number","default":1.0}}});
@@ -3163,7 +3161,7 @@ fn a_profile_field_keeps_profiles_from_several_sketches() {
     open_entry(&mut h.app, 0, 0);
     h.frames(2);
     let sketches: Vec<u64> =
-        h.app.session.doc.features.iter().filter(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })).map(|f| f.id).collect();
+        h.app.session.doc.features.iter().filter(|f| matches!(f.kind, tanit_engine::doc::FeatureKind::Sketch { .. })).map(|f| f.id).collect();
     assert_eq!(sketches.len(), 2);
     for sketch in &sketches {
         let session = h.app.session.scratch();
@@ -3223,7 +3221,7 @@ fn a_files_export_dialog_offers_folder_and_zip_pickers_and_queues_file_export() 
         h.app.home.open = false;
         h.ctx = egui::Context::default();
         crate::fonts::setup_bundled_fonts(&h.ctx);
-        solidcraft_theme::apply(&h.ctx);
+        tanit_theme::apply(&h.ctx);
         let mut textures = std::collections::HashMap::new();
         for _ in 0..8 {
             raster::paint(&mut h, &mut textures, vec![]);
@@ -3267,7 +3265,7 @@ fn a_files_export_dialog_offers_folder_and_zip_pickers_and_queues_file_export() 
 
 #[test]
 fn ungranted_command_groups_keep_run_off_and_are_named() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     let mut plugin = listed("files", vec![entry("export", "edit", json!([]))]);
     plugin.groups = ["file".to_string()].into();
     app.plugin_menu.listed = vec![plugin];
@@ -3308,8 +3306,8 @@ fn a_directory_field_browses_a_folder_and_an_outside_folder_stays_ungranted() {
     let mut command = entry("export", "edit", json!([]));
     command.input_schema = schema;
     h.app.plugin_menu.listed = vec![listed("files", vec![command])];
-    let grants = solidcraft_engine::plugin::Grants {
-        folders: vec![solidcraft_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true }],
+    let grants = tanit_engine::plugin::Grants {
+        folders: vec![tanit_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true }],
         ..Default::default()
     };
     h.app.session.plugin_state.grants.insert("files".into(), grants.clone());
@@ -3388,7 +3386,7 @@ fn prefilled_directory_values_keep_extras_and_require_the_install_grant() {
     // Keep the injected registry when open_form ensures installed entries are listed.
     h.app.plugin_menu.loaded = true;
     let grants = h.app.session.plugin_state.grants.entry("files".into()).or_default();
-    grants.folders.push(solidcraft_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true });
+    grants.folders.push(tanit_engine::plugin::FileGrant { name: "work".into(), folder: granted.clone(), read: true, write: true });
     open_form(&mut h.app, "files", "export", &json!({"folder":outside.to_string_lossy(),"operation_id":"saved"})).unwrap();
     checked_prefill(&h.app);
     let dialog = h.app.plugin_menu.dialog().unwrap();
@@ -3403,7 +3401,7 @@ fn prefilled_directory_values_keep_extras_and_require_the_install_grant() {
 
 #[test]
 fn a_previewed_run_has_none_of_the_plugins_grants() {
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     let grants = session.plugin_state.grants.entry("inserts".into()).or_default();
     grants.package_hash = Some("hash".into());
     grants.command_groups.insert("file".into());
@@ -3418,7 +3416,7 @@ fn a_previewed_run_has_none_of_the_plugins_grants() {
     assert!(session.plugin_state.grants["other"].command_groups.contains("doc"), "other plugins keep theirs");
 }
 
-fn importer_entry(name: &str) -> solidcraft_engine::plugin::Entry {
+fn importer_entry(name: &str) -> tanit_engine::plugin::Entry {
     serde_json::from_value(json!({"name":name,"kind":"importer","extensions":["sample"],"input_schema":gear_schema()})).unwrap()
 }
 
@@ -3458,7 +3456,7 @@ fn importer_options_are_remembered_per_entry_on_run_and_survive_preferences_relo
     assert!(h.app.preferences.plugin_importer_options["gears"]["open"].remember);
     assert_eq!(h.app.session.doc.to_json(), before, "options are user bookkeeping, outside the design");
 
-    let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&h.app.prefs());
     restored.plugin_menu.listed = h.app.plugin_menu.listed.clone();
     open_entry(&mut restored, 0, 0);
@@ -3494,7 +3492,7 @@ fn running_with_the_checkbox_off_forgets_the_entry_and_leaves_the_others() {
 
 #[test]
 fn stale_importer_values_fall_back_individually_to_the_current_schema_defaults() {
-    let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.plugin_menu.listed = vec![listed("gears", vec![importer_entry("open")])];
     remember_options(
         &mut app,
@@ -3596,7 +3594,7 @@ mod native {
         let root = std::env::temp_dir().join(format!("solidcraft-plugin-menu-{}-{tag}", std::process::id()));
         let dir = root.join("boxes");
         std::fs::create_dir_all(&dir).unwrap();
-        let (name, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (name, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
         let wat = include_str!("plugin_menu_fixture.wat").replace("PLUGIN_PACKAGE", name).replace("PLUGIN_VERSION", version);
         std::fs::write(dir.join("plugin.wasm"), wat::parse_str(&wat).unwrap()).unwrap();
         let schema = json!({"type":"object","required":["length","width","height"],"properties":{
@@ -3621,7 +3619,7 @@ mod native {
                 "bind":"/jobs","row_id":"id","columns":[{"key":"state","label":"state","unit":null}],"select":"single","on_select":"make","on_edit":"make"
             }}}]}}],"workspaces":[]}
         }});
-        let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+        let (package, version) = tanit_engine::plugin::API.split_once('@').unwrap();
         let source = include_str!("../../craft-plugin-wasm/src/ui_fixture.wat")
             .replace("__PACKAGE__", package)
             .replace("__VERSION__", version)
@@ -3640,7 +3638,7 @@ mod native {
         let mut h = crate::scenario::Harness::new();
         write_panel_plugin(&h.dir.join("sample"));
         h.app.session.plugin_state.plugins_dir = Some(h.dir.clone());
-        let mut other = solidcraft_engine_app::session();
+        let mut other = tanit_engine_app::session();
         other.plugin_state.plugins_dir = Some(h.dir.clone());
         assert!(other.plugin_panels().is_empty());
         crate::documents::open_tab(&mut h.app, other).unwrap();
@@ -3659,7 +3657,7 @@ mod native {
         let (initial, _) = h.call_queued("engine.execute", json!({"command":"sample.make","params":{"approval":inspected["approval"],"params":{}}}));
         assert_eq!(initial["ok"], true, "{initial}");
         h.frames(3);
-        assert_eq!(h.app.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&solidcraft_engine::plugin::ui::UiValue::Text("ready".into())));
+        assert_eq!(h.app.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&tanit_engine::plugin::ui::UiValue::Text("ready".into())));
         let at = crate::scenario::rect_of("plugin-panel:sample:jobs:row:op1").expect("a real shared-host table row").center();
         for pressed in [true, false] {
             h.frame_with(crate::test_support::pointer(at, pressed));
@@ -3668,7 +3666,7 @@ mod native {
         h.frames(2);
         assert_eq!(
             h.app.session.plugin_panels()[0].data.get("/jobs/0/state"),
-            Some(&solidcraft_engine::plugin::ui::UiValue::Text("posted".into())),
+            Some(&tanit_engine::plugin::ui::UiValue::Text("posted".into())),
             "clicks must reach the worker and adopt a later set-data"
         );
         assert!(h.app.session.doc.features.is_empty(), "read actions never edit the design");
@@ -3680,9 +3678,9 @@ mod native {
             "sample".into(),
             pinned.approval.clone(),
             "make".into(),
-            solidcraft_engine::plugin::ui::UiEvent {
+            tanit_engine::plugin::ui::UiEvent {
                 panel: "jobs".into(),
-                event: solidcraft_engine::plugin::ui::EventKind::Select,
+                event: tanit_engine::plugin::ui::EventKind::Select,
                 path: "/jobs".into(),
                 row: Some("op1".into()),
                 value: None,
@@ -3706,9 +3704,9 @@ mod native {
             .instance
             .clone();
         h.app
-            .dispatch_panel_layout(solidcraft_engine::panels::LayoutAction::Apply {
+            .dispatch_panel_layout(tanit_engine::panels::LayoutAction::Apply {
                 expected_revision: None,
-                mutations: vec![solidcraft_engine::panels::Mutation::Close { instance: id.clone() }],
+                mutations: vec![tanit_engine::panels::Mutation::Close { instance: id.clone() }],
             })
             .unwrap();
         h.frames(1);
@@ -3719,7 +3717,7 @@ mod native {
             h.app.universal_panel_frame().unwrap().layout.sections.iter().any(|section| section.instance == id),
             "a later show-panel(true) reopens the panel"
         );
-        use solidcraft_engine::panels::{Destination, LayoutAction, Mutation, Point, SectionId, SectionLocation, Size};
+        use tanit_engine::panels::{Destination, LayoutAction, Mutation, Point, SectionId, SectionLocation, Size};
         let location = SectionLocation::Floating { origin: Point { x: 420.0, y: 180.0 } };
         h.app
             .dispatch_panel_layout(LayoutAction::Apply {
@@ -3820,7 +3818,7 @@ mod native {
         run_panel(&mut h.app, "sample.make".into(), json!({})).unwrap();
         let request = h.app.control_held.pop_back().unwrap();
         check_dispatch(&mut h.app, &request).unwrap();
-        crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
         request.reply.send(asks).unwrap();
         poll(&mut h.app);
         assert!(opened(&h).is_none(), "not over another design");
@@ -3842,7 +3840,7 @@ mod native {
         h.app.home.open = false;
         let folder = h.dir.join("sample");
         std::fs::create_dir_all(&folder).unwrap();
-        let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+        let (package, version) = tanit_engine::plugin::API.split_once('@').unwrap();
         let invalid_input_return = "      i32.const 0 i32.const 1 i32.store8\n      i32.const 4 i32.const 4 i32.store8\n      i32.const 8 i32.const 4200 i32.store\n      i32.const 12 i32.const 3 i32.store\n      i32.const 16 i32.const 4216 i32.store\n      i32.const 20 i32.const 16 i32.store\n      i32.const 0\n      return";
         let trap_return = "      i32.const 0 i32.const 1 i32.store8\n      i32.const 4 i32.const 5 i32.store8\n      i32.const 8 i32.const 4248 i32.store\n      i32.const 12 i32.const 4 i32.store\n      i32.const 0\n      return";
         let source = include_str!("../../craft-plugin-wasm/src/ui_fixture.wat")
@@ -4006,7 +4004,7 @@ mod native {
     fn interactive_guest_import_opens_the_same_prefilled_form_after_success() {
         let root = package("guest-form");
         let dir = root.join("boxes");
-        let (name, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (name, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
         let original = include_str!("plugin_menu_fixture.wat").replace("PLUGIN_PACKAGE", name).replace("PLUGIN_VERSION", version);
         let source = original.replace("/commands@","/forms@").replace("\"run\"","\"open\"").replace("(param \"command\" string)","(param \"entry\" string)").replace("(param \"args\" 1)","(param \"params\" 1)")
             .replace("(result 1 (error 3))","(result (error 3))")
@@ -4037,7 +4035,7 @@ mod native {
         assert_eq!(h.app.session.doc, preview.doc, "this preview commits nothing");
         let refused =
             h.app.session.execute("plugin.run", &json!({"path":plugin.path,"approval":plugin.approval,"entry":"choose","params":{}})).unwrap_err();
-        assert!(matches!(refused.host_error(), Some(solidcraft_engine::plugin::HostError::InteractiveRequired { .. })), "{refused}");
+        assert!(matches!(refused.host_error(), Some(tanit_engine::plugin::HostError::InteractiveRequired { .. })), "{refused}");
         let before = h.app.session.doc.clone();
         open_entry(&mut h.app, 0, 0);
         run(&mut h.app).unwrap();
@@ -4127,7 +4125,7 @@ mod native {
         open_entry(&mut h.app, 0, 0);
         let first = h.app.session.uid;
         // Another tab, then Run: refused at once, nothing queued.
-        crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
         assert_ne!(h.app.session.uid, first);
         assert_eq!(run(&mut h.app), Err(h.app.tr_by_id("ui.plugin_dialog_other_design").to_string()));
         assert!(h.app.control_held.is_empty());
@@ -4281,7 +4279,7 @@ mod native {
         assert!(!h.app.preview.active, "nothing is drawn for a run that failed");
         h.frames(2);
         let line = tr!("ui.plugin_dialog_preview_failed", error = &error);
-        let shown = solidcraft_ui_registry::rect_of(&format!("dialog:status:{line}")).expect("the dialog shows the preview's error");
+        let shown = tanit_ui_registry::rect_of(&format!("dialog:status:{line}")).expect("the dialog shows the preview's error");
         // Above the Preview box, which comes after the fields.
         let preview_box = h.widget("Preview").expect("the Preview box");
         assert!(f64::from(shown.center().y) < preview_box[1], "the error is above the fields and the Preview box: {shown:?} vs {preview_box:?}");
@@ -4330,7 +4328,7 @@ mod native {
         let root = std::env::temp_dir().join(format!("solidcraft-plugin-view-{}-{tag}", std::process::id()));
         let dir = root.join("frames");
         std::fs::create_dir_all(&dir).unwrap();
-        let (name, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (name, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
         let wat = include_str!("plugin_view_fixture.wat").replace("PLUGIN_PACKAGE", name).replace("PLUGIN_VERSION", version);
         std::fs::write(dir.join("plugin.wasm"), wat::parse_str(&wat).unwrap()).unwrap();
         let entry = |entry_name: &str, label: &str| json!({"name": entry_name, "effect": "edit", "input_schema": {"type": "object"}, "slots": [{"kind": "menu", "name": label}]});
@@ -4361,7 +4359,7 @@ mod native {
         let mut h = crate::scenario::Harness::new();
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         h.app.plugin_menu.loaded = true;
-        assert!(!solidcraft_engine::frames::placed(&h.app.session), "a design with nothing placed");
+        assert!(!tanit_engine::frames::placed(&h.app.session), "a design with nothing placed");
         open_entry(&mut h.app, 0, 3);
         previewed(&mut h);
         assert!(h.app.preview.active, "the moved box is drawn: {:?}", h.app.preview.error);
@@ -4371,7 +4369,7 @@ mod native {
         let (_, id, cmds) = preview_commands(&h.app).expect("the dialog is previewed");
         let mut scratch = h.app.session.scratch();
         dry_run(&mut scratch, &id);
-        let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get());
+        let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::get());
         let built = crate::preview::compute(&scratch, &cmds, colors).unwrap();
         let (vertices, rest) = built.scene.tris.as_chunks::<{ crate::gpu::TRI_SIZE }>();
         assert!(rest.is_empty() && !vertices.is_empty(), "the box is drawn");
@@ -4381,9 +4379,9 @@ mod native {
         // Run leaves it there too.
         run(&mut h.app).unwrap();
         settle(&mut h);
-        use solidcraft_engine::geom::MeshGeom as _;
+        use tanit_engine::geom::MeshGeom as _;
         let world = h.app.session.world_state().unwrap();
-        let placed = world.bodies.iter().fold(solidcraft_engine::geom::Aabb3::EMPTY, |acc, body| acc.union(&body.mesh().bounds()));
+        let placed = world.bodies.iter().fold(tanit_engine::geom::Aabb3::EMPTY, |acc, body| acc.union(&body.mesh().bounds()));
         assert_eq!((placed.min.x.round(), placed.max.x.round()), (100.0, 110.0));
         let _ = std::fs::remove_dir_all(root);
     }
@@ -4398,7 +4396,7 @@ mod native {
         h.app.preferences.preview_tint_new_faces = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         h.app.plugin_menu.loaded = true;
-        assert!(!solidcraft_engine::frames::placed(&h.app.session), "the component starts at its definition");
+        assert!(!tanit_engine::frames::placed(&h.app.session), "the component starts at its definition");
         let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
         let entry = h.app.plugin_menu.listed[0].entries.iter().position(|entry| entry.name == "move").unwrap();
         open_entry(&mut h.app, 0, entry);
@@ -4410,7 +4408,7 @@ mod native {
         let (_, id, cmds) = preview_commands(&h.app).expect("the dialog is previewed");
         let mut scratch = h.app.session.scratch();
         dry_run(&mut scratch, &id);
-        let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get()) };
+        let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&tanit_theme::Tokens::get()) };
         assert_ne!(colors.body, colors.added);
         assert_ne!(colors.body, colors.new_body);
         let built = crate::preview::compute(&scratch, &cmds, colors).unwrap();
@@ -4465,7 +4463,7 @@ mod native {
             if start != 0 {
                 h.app.run("occurrence.move", json!({"occurrence": "Part:1", "translate": [start, 0, 0]})).unwrap();
             }
-            assert_eq!(solidcraft_engine::frames::placed(&h.app.session), start != 0);
+            assert_eq!(tanit_engine::frames::placed(&h.app.session), start != 0);
             h.app.plugin_menu.listed = list(&h.app, Some(&root));
             h.app.plugin_menu.loaded = true;
             let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
@@ -4474,7 +4472,7 @@ mod native {
             let (_, id, cmds) = preview_commands(&h.app).expect("the dialog is previewed");
             let mut scratch = h.app.session.scratch();
             dry_run(&mut scratch, &id);
-            let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get()) };
+            let colors = crate::preview::Colors { tint_new: true, ..crate::preview::Colors::from_tokens(&tanit_theme::Tokens::get()) };
             assert_ne!(colors.body, colors.added);
             assert_ne!(colors.body, colors.new_body);
             let built = crate::preview::compute(&scratch, &cmds, colors).unwrap();
@@ -4509,7 +4507,7 @@ mod native {
         }
     }
 
-    fn same_camera(a: &solidcraft_viewport::Camera, b: &solidcraft_viewport::Camera) -> bool {
+    fn same_camera(a: &tanit_viewport::Camera, b: &tanit_viewport::Camera) -> bool {
         let near = |p: cad_values::Vec3, q: cad_values::Vec3| (p.x - q.x).abs() < 1e-6 && (p.y - q.y).abs() < 1e-6 && (p.z - q.z).abs() < 1e-6;
         near(a.target, b.target) && (a.distance - b.distance).abs() < 1e-6 && (a.yaw - b.yaw).abs() < 1e-9 && (a.pitch - b.pitch).abs() < 1e-9
     }
@@ -4522,14 +4520,14 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let fit = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "fit").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(tanit_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
         open_entry(&mut h.app, 0, fit);
         previewed(&mut h);
         assert!(h.app.preview.active, "the box is drawn: {:?}", h.app.preview.error);
-        let bounds = solidcraft_engine::geom::Aabb3 { min: cad_values::Vec3::ZERO, max: cad_values::Vec3::new(20.0, 10.0, 3.0) };
+        let bounds = tanit_engine::geom::Aabb3 { min: cad_values::Vec3::ZERO, max: cad_values::Vec3::new(20.0, 10.0, 3.0) };
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(!same_camera(&parked, &h.app.cam), "the first preview moves the camera to its result");
         assert!(same_camera(&expected, &h.app.cam), "the last command is Fit, retaining the Front direction");
@@ -4577,7 +4575,7 @@ mod native {
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let home = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "home").unwrap();
         let edit = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "edit").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(tanit_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         open_entry(&mut h.app, 0, edit);
@@ -4588,7 +4586,7 @@ mod native {
         previewed(&mut h);
         assert!(h.app.preview.active);
         let mut iso = parked;
-        iso.set_view(solidcraft_viewport::StandardView::Iso);
+        iso.set_view(tanit_viewport::StandardView::Iso);
         assert_eq!((h.app.cam.yaw, h.app.cam.pitch), (iso.yaw, iso.pitch), "Home turns to the home direction");
         assert!(h.app.cam.distance < parked.distance, "Home fits the previewed box");
         let _ = std::fs::remove_dir_all(root);
@@ -4602,7 +4600,7 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let sketch = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "sketch").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+        h.app.cam.set_view(tanit_viewport::StandardView::Top);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         open_entry(&mut h.app, 0, sketch);
@@ -4611,7 +4609,7 @@ mod native {
         assert_eq!(h.app.preview.sketches.len(), 1);
         assert_eq!(h.app.preview.bounds.max.z, 0.0, "the first result is a planar sketch");
         // The rectangle spans (100,20)..(120,30) in the XY plane, away from the origin.
-        let bounds = solidcraft_engine::geom::Aabb3 { min: cad_values::Vec3::new(100.0, 20.0, 0.0), max: cad_values::Vec3::new(120.0, 30.0, 0.0) };
+        let bounds = tanit_engine::geom::Aabb3 { min: cad_values::Vec3::new(100.0, 20.0, 0.0), max: cad_values::Vec3::new(120.0, 30.0, 0.0) };
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&expected, &h.app.cam), "Fit frames the preview's sketch geometry");
         assert!(h.app.plugin_menu.dialogs[0].preview_drawn, "the first sketch result consumes the view action");
@@ -4640,11 +4638,11 @@ mod native {
         h.app.run("sketch.rectangle.two_point", json!({"p0":[100,20],"p1":[120,30]})).unwrap();
         h.app.run("sketch.finish", json!({})).unwrap();
         let sketch = h.app.session.world_state().unwrap().sketches[0].feature;
-        assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketch));
+        assert!(tanit_engine::view::sketch_shown(&h.app.session, sketch));
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let fit = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "fit").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+        h.app.cam.set_view(tanit_viewport::StandardView::Top);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         let (doc, undo) = (h.app.session.doc.clone(), h.app.session.undo.len());
@@ -4653,7 +4651,7 @@ mod native {
         assert!(h.app.preview.active, "the preview is ready: {:?}", h.app.preview.error);
         assert!(h.app.preview.sketches.is_empty(), "the existing sketch is unchanged by the run");
         // The new box spans (0,0,0)..(20,10,3); the shown rectangle extends to (120,30,0).
-        let bounds = solidcraft_engine::geom::Aabb3 { min: cad_values::Vec3::ZERO, max: cad_values::Vec3::new(120.0, 30.0, 3.0) };
+        let bounds = tanit_engine::geom::Aabb3 { min: cad_values::Vec3::ZERO, max: cad_values::Vec3::new(120.0, 30.0, 3.0) };
         assert_eq!(h.app.preview.bounds, bounds, "framing includes the unchanged shown sketch");
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&expected, &h.app.cam), "the first preview fits all shown geometry");
@@ -4664,8 +4662,8 @@ mod native {
         run(&mut h.app).unwrap();
         settle(&mut h);
         h.frames(2);
-        assert!(solidcraft_engine::view::sketch_shown(&h.app.session, sketch));
-        assert_eq!(solidcraft_engine::view::bounds(&h.app.session).unwrap(), bounds);
+        assert!(tanit_engine::view::sketch_shown(&h.app.session, sketch));
+        assert_eq!(tanit_engine::view::bounds(&h.app.session).unwrap(), bounds);
         // The bounds above are the preview's; the dialog has closed, so Fit has the whole viewport.
         let committed = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&committed, &h.app.cam), "preview and committed Fit frame the same geometry");
@@ -4680,21 +4678,17 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let entry = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "consumed").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+        h.app.cam.set_view(tanit_viewport::StandardView::Top);
         h.app.cam.distance = 800.0;
         let parked = h.app.cam;
         open_entry(&mut h.app, 0, entry);
         previewed(&mut h);
         assert!(h.app.preview.active, "the preview is ready: {:?}", h.app.preview.error);
         assert_eq!(h.app.preview.sketches.len(), 1, "the run changed the distant sketch's geometry");
-        assert_eq!(
-            solidcraft_engine::view::sketch_bounds(&h.app.preview.sketches[0].sketch).max.x,
-            120.0,
-            "the sketch itself extends past the solid"
-        );
+        assert_eq!(tanit_engine::view::sketch_bounds(&h.app.preview.sketches[0].sketch).max.x, 120.0, "the sketch itself extends past the solid");
         // The rectangle extrudes to (0,0,0)..(10,10,10). Its sketch also has a construction
         // line ending at (120,30), which must not enlarge Fit once the sketch is consumed.
-        let bounds = solidcraft_engine::geom::Aabb3 { min: cad_values::Vec3::new(0.0, 0.0, 0.0), max: cad_values::Vec3::new(10.0, 10.0, 10.0) };
+        let bounds = tanit_engine::geom::Aabb3 { min: cad_values::Vec3::new(0.0, 0.0, 0.0), max: cad_values::Vec3::new(10.0, 10.0, 10.0) };
         assert_eq!(h.app.preview.bounds, bounds, "only the shown box contributes to framing");
         let expected = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&expected, &h.app.cam), "the first preview fits only shown geometry");
@@ -4706,9 +4700,9 @@ mod native {
         settle(&mut h);
         h.frames(2);
         let sketch = h.app.session.world_state().unwrap().sketches[0].feature;
-        assert!(solidcraft_engine::view::sketch_consumed(&h.app.session, sketch), "the extrusion consumes the sketch");
-        assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, sketch), "the consumed sketch is hidden");
-        assert_eq!(solidcraft_engine::view::bounds(&h.app.session).unwrap(), bounds);
+        assert!(tanit_engine::view::sketch_consumed(&h.app.session, sketch), "the extrusion consumes the sketch");
+        assert!(!tanit_engine::view::sketch_shown(&h.app.session, sketch), "the consumed sketch is hidden");
+        assert_eq!(tanit_engine::view::bounds(&h.app.session).unwrap(), bounds);
         // The bounds above are the preview's; the dialog has closed, so Fit has the whole viewport.
         let committed = h.app.fitted_bounds(parked, &bounds);
         assert!(same_camera(&committed, &h.app.cam), "preview and committed Fit frame the same geometry");
@@ -4723,10 +4717,10 @@ mod native {
         h.app.plugin_menu.loaded = true;
         h.app.plugin_menu.listed = list(&h.app, Some(&root));
         let zero = h.app.plugin_menu.listed[0].entries.iter().position(|e| e.name == "zero").unwrap();
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(tanit_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
         let mut iso = h.app.cam;
-        iso.set_view(solidcraft_viewport::StandardView::Iso);
+        iso.set_view(tanit_viewport::StandardView::Iso);
         open_entry(&mut h.app, 0, zero);
         previewed(&mut h);
         assert!(h.app.preview.active, "the empty result is ready: {:?}", h.app.preview.error);
@@ -4753,7 +4747,7 @@ mod native {
         let index = |name: &str| h.app.plugin_menu.listed[0].entries.iter().position(|entry| entry.name == name).expect(name);
         let home = index("home");
         let _ = (index("edit"), index("fail"));
-        h.app.cam.set_view(solidcraft_viewport::StandardView::Front);
+        h.app.cam.set_view(tanit_viewport::StandardView::Front);
         h.app.cam.distance = 800.0;
         h.app.cam.target = cad_values::Vec3::ZERO;
         let parked = h.app.cam;
@@ -4847,7 +4841,7 @@ fn replacing_an_importer_file_invalidates_pending_general_patches_before_reading
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     let id = dialog.id;
     let generation = dialog.hook.as_ref().unwrap().generation;
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = tanit_engine::plugin::dialog::apply(
         &dialog.hook.as_ref().unwrap().schema,
         &json!({}),
         &Default::default(),
@@ -4891,21 +4885,21 @@ fn importer_file_conditions_and_general_patches_share_defaults_without_overwriti
     set_input(dialog.fields.as_mut().unwrap(), "part", Input::Text("chosen".into()));
     dialog.source = Some("parts.asm".into());
     dialog.file_generation = 1;
-    let file = solidcraft_engine::plugin::dialog::FileFacts {
+    let file = tanit_engine::plugin::dialog::FileFacts {
         name: "parts.asm".into(),
         extension: "asm".into(),
         size: 42,
         format: "sample.convert".into(),
         generation: 1,
     };
-    let bound = solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
+    let bound = tanit_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
     let (send, receive) = std::sync::mpsc::channel();
     dialog.file_job = Some(FileJob { generation: 1, reply: receive });
-    send.send(Ok(solidcraft_engine::plugin::ImportDialog { file, schema: bound.clone(), hook: false })).unwrap();
+    send.send(Ok(tanit_engine::plugin::ImportDialog { file, schema: bound.clone(), hook: false })).unwrap();
     poll_file(dialog);
     assert_eq!(dialog.hook.as_ref().unwrap().schema, bound);
     assert_eq!(params(dialog.fields.as_ref().unwrap()).unwrap()["width"], 6.0);
-    let update = solidcraft_engine::plugin::dialog::apply(
+    let update = tanit_engine::plugin::dialog::apply(
         &bound,
         &json!({"part":"chosen"}),
         &std::collections::BTreeSet::from(["part".into()]),
@@ -4927,14 +4921,14 @@ fn importer_file_conditions_and_general_patches_share_defaults_without_overwriti
     assert!(dialog.ready(&h.app).is_ok());
 }
 
-fn importing_entry() -> solidcraft_engine::plugin::Entry {
+fn importing_entry() -> tanit_engine::plugin::Entry {
     serde_json::from_value(json!({"name":"convert","kind":"importer","effect":"open","extensions":["smp"],
         "input_schema":{"type":"object","properties":{"part":{"type":"string","default":"initial"}}}}))
     .unwrap()
 }
 
 /// The same importer, whose manifest asks to choose the file before its options.
-fn file_first_entry() -> solidcraft_engine::plugin::Entry {
+fn file_first_entry() -> tanit_engine::plugin::Entry {
     let mut entry = importing_entry();
     entry.file_first = true;
     entry
@@ -4979,8 +4973,8 @@ fn importer_file_generations_discard_late_updates_and_close_disconnects_the_work
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     dialog.source = Some("new.smp".into());
     dialog.file_generation = 2;
-    let result = |generation, name: &str| solidcraft_engine::plugin::ImportDialog {
-        file: solidcraft_engine::plugin::dialog::FileFacts {
+    let result = |generation, name: &str| tanit_engine::plugin::ImportDialog {
+        file: tanit_engine::plugin::dialog::FileFacts {
             name: name.into(),
             extension: "smp".into(),
             size: 24,
@@ -5015,7 +5009,7 @@ fn importer_file_generations_discard_late_updates_and_close_disconnects_the_work
 
 #[test]
 fn interactive_open_and_drop_reuse_the_file_and_do_not_start_importing_before_the_form() {
-    let root = solidcraft_engine::io::vfs::temp_dir().join(format!("sc-plugin-file-form-{}", std::process::id()));
+    let root = tanit_engine::io::vfs::temp_dir().join(format!("sc-plugin-file-form-{}", std::process::id()));
     let folder = root.join("plugins/sample");
     std::fs::create_dir_all(&folder).unwrap();
     let manifest = json!({"id":"sample","name":"Sample","version":"1","capabilities":["formats@0.2"],"runtime":{
@@ -5066,28 +5060,28 @@ fn importer_file_facts_drive_visibility_enabled_choices_and_defaults_without_run
         "flatten":{"type":"boolean","x-solidcraft-visible-when":{"file":"format","eq":"sample.convert"},
             "x-solidcraft-enabled-when":{"file":"extension","eq":"asm"}}
     }});
-    let mut file = solidcraft_engine::plugin::dialog::FileFacts {
+    let mut file = tanit_engine::plugin::dialog::FileFacts {
         name: "parts.asm".into(),
         extension: "asm".into(),
         size: 42,
         format: "sample.convert".into(),
         generation: 1,
     };
-    let mut fields = form(&solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
+    let mut fields = form(&tanit_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
     assert_eq!(params(&fields).unwrap()["count"], 3);
     assert!(fields.iter().find(|(f, _)| f.key == "flatten").unwrap().0.enabled);
     set_input(&mut fields, "part", Input::Choice(Some(1)));
     set_input(&mut fields, "count", Input::Integer(8));
     file.extension = "txt".into();
     file.generation = 2;
-    let mut updated = form(&solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
+    let mut updated = form(&tanit_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
     retain_edits(&mut updated, &fields);
     refresh_conditions(&mut updated);
     assert_eq!(params(&updated).unwrap()["part"], "whole", "an unavailable edited choice resets");
     assert_eq!(params(&updated).unwrap()["count"], 8, "custom input survives the file change");
     assert!(!updated.iter().find(|(f, _)| f.key == "flatten").unwrap().0.enabled);
     file.format = "different.convert".into();
-    let fields = form(&solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
+    let fields = form(&tanit_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap()).unwrap();
     assert!(params(&fields).unwrap().get("flatten").is_none());
 }
 
@@ -5095,7 +5089,7 @@ fn importer_file_facts_drive_visibility_enabled_choices_and_defaults_without_run
 fn import_options_long_help_does_not_cover_footer() {
     let help = "Choose the direction that should point upwards after import. The source file may use a different coordinate convention from this design. Inspect the preview before opening the model and choose the axis that keeps the part in its intended working position. This choice rotates the imported geometry without changing its dimensions. If the file contains several parts, the same direction applies to every part so their relative positions stay consistent. Check the orientation of mounting faces and holes as well as the overall outline. When comparing several files from the same source, use the same axis convention for each import to keep their working directions aligned.";
     for language in ["en", "de"] {
-        let _language = solidcraft_ui_text::scope(language);
+        let _language = tanit_ui_text::scope(language);
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.language = language.into();
         let mut importer = importing_entry();
@@ -5134,8 +5128,8 @@ fn import_options_long_help_does_not_cover_footer() {
 fn finish_import_fields(dialog: &mut EntryDialog, schema: Value) {
     let (tx, rx) = std::sync::mpsc::channel();
     dialog.file_job = Some(FileJob { generation: dialog.file_generation, reply: rx });
-    tx.send(Ok(solidcraft_engine::plugin::ImportDialog {
-        file: solidcraft_engine::plugin::dialog::FileFacts {
+    tx.send(Ok(tanit_engine::plugin::ImportDialog {
+        file: tanit_engine::plugin::dialog::FileFacts {
             name: "part.smp".into(),
             extension: "smp".into(),
             size: 24,
@@ -5195,7 +5189,7 @@ fn bounded_text_choice_updates_remain_drawable_and_keep_original_constraints() {
         json!({"fields":{"part":{"enum":["plate","cover"],"default":"plate"}}}),
         json!({"fields":{"part":{"oneOf":[{"const":"plate","title":"Plate"},{"const":"cover","title":"Cover"}],"default":"plate"}}}),
     ] {
-        let updated = solidcraft_engine::plugin::dialog::apply_update(&schema, &update).unwrap();
+        let updated = tanit_engine::plugin::dialog::apply_update(&schema, &update).unwrap();
         assert_eq!(updated["properties"]["part"]["minLength"], 4);
         assert_eq!(updated["properties"]["part"]["maxLength"], 32);
         let mut h = crate::scenario::Harness::new();
@@ -5214,7 +5208,7 @@ fn bounded_text_choice_updates_remain_drawable_and_keep_original_constraints() {
     }
     for value in [json!("bad"), json!("x".repeat(33))] {
         let update = json!({"fields":{"part":{"enum":[value]}}});
-        assert!(solidcraft_engine::plugin::dialog::apply_update(&schema, &update).is_err());
+        assert!(tanit_engine::plugin::dialog::apply_update(&schema, &update).is_err());
     }
     assert!(
         form(&json!({"type":"object","properties":{
@@ -5244,16 +5238,15 @@ fn hook_defaults_trigger_another_update_until_submitted_values_match_the_form() 
     dialog.hook_values = Some(dialog_values(dialog));
     let submitted = dialog.hook_values.clone();
     assert_eq!(submitted, Some(json!({"mode":false,"part":"same"})));
-    let file = solidcraft_engine::plugin::dialog::FileFacts {
+    let file = tanit_engine::plugin::dialog::FileFacts {
         name: "part.smp".into(),
         extension: "smp".into(),
         size: 24,
         format: "sample.convert".into(),
         generation: dialog.file_generation,
     };
-    let bound = solidcraft_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
-    let first =
-        solidcraft_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","old"],"default":"same"}}})).unwrap();
+    let bound = tanit_engine::plugin::conditions::bind_file_conditions(&schema, Some(&file)).unwrap();
+    let first = tanit_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","old"],"default":"same"}}})).unwrap();
     finish_import_fields(dialog, first);
     assert_eq!(dialog.hook_values, submitted, "displayed defaults were never submitted to this hook");
     assert_eq!(dialog_values(dialog), json!({"mode":true,"part":"same"}));
@@ -5262,8 +5255,7 @@ fn hook_defaults_trigger_another_update_until_submitted_values_match_the_form() 
     let dialog = h.app.plugin_menu.dialogs.last_mut().unwrap();
     assert!(dialog.file_job.is_some(), "poll queues the missing update");
     assert_eq!(dialog.hook_values, Some(json!({"mode":true,"part":"same"})));
-    let second =
-        solidcraft_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","new"],"default":"same"}}})).unwrap();
+    let second = tanit_engine::plugin::dialog::apply_update(&bound, &json!({"fields":{"part":{"enum":["same","new"],"default":"same"}}})).unwrap();
     finish_import_fields(dialog, second);
     assert_eq!(dialog.hook_values.as_ref(), Some(&dialog_values(dialog)));
     assert_eq!(h.app.plugin_menu.dialog().unwrap().ready(&h.app).unwrap(), json!({"mode":true,"part":"same"}));
@@ -5273,7 +5265,7 @@ fn hook_defaults_trigger_another_update_until_submitted_values_match_the_form() 
 
 #[test]
 fn dialog_hook_folder_defaults_do_not_grant_access_or_overwrite_a_browsed_folder() {
-    use solidcraft_engine::plugin::dialog::apply;
+    use tanit_engine::plugin::dialog::apply;
 
     let mut h = hook_dialog_harness();
     let root = h.dir.join("hook-library");
@@ -5416,7 +5408,7 @@ fn scoped_ui_file_import_keeps_its_caller_scope_when_submitted_from_a_normal_fra
         dialog.fields = form(&update.schema);
         dialog.hook_values = Some(dialog_values(dialog));
     }
-    assert!(solidcraft_engine::io::vfs::current_scope().is_none());
+    assert!(tanit_engine::io::vfs::current_scope().is_none());
     h.app.services.pick_open = Some(Box::new(|_| Box::pin(std::future::pending())));
     h.app.pick_open_for(&["smp"], |_, _| {});
     run_dialog(&mut h.app, id).unwrap();
@@ -5437,7 +5429,7 @@ fn scoped_ui_file_import_keeps_its_caller_scope_when_submitted_from_a_normal_fra
 fn every_plugin_dialog_message_has_text() {
     crate::i18n::install();
     let mut missing: Vec<&str> =
-        include_str!("plugin_menu.rs").split('"').filter(|s| s.starts_with("ui.plugin_dialog_") && solidcraft_ui_text::tr_by_id(s) == *s).collect();
+        include_str!("plugin_menu.rs").split('"').filter(|s| s.starts_with("ui.plugin_dialog_") && tanit_ui_text::tr_by_id(s) == *s).collect();
     missing.sort_unstable();
     missing.dedup();
     assert!(missing.is_empty(), "no text for {missing:?}");

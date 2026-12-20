@@ -1,5 +1,5 @@
 //! TANIT's macOS menu bar: its entries as kit menu items
-//! (`solidcraft_ui_egui::window_chrome::native_menu`), each with a command id or a `ui.*` id, run
+//! (`tanit_ui_egui::window_chrome::native_menu`), each with a command id or a `ui.*` id, run
 //! through the same actions as the application bar's File menu (`toolbar::FileAction`).
 //!
 //! Entries that are control actions use their ids and do the same there: `app.quit`,
@@ -14,7 +14,7 @@
 //! on every system.
 
 use serde_json::{Value, json};
-use solidcraft_ui_egui::{
+use tanit_ui_egui::{
     SolveApp,
     toolbar::FileAction,
     ui_kit::Item,
@@ -82,7 +82,7 @@ const HELP: [&str; 7] = ["docs", "updates", "shortcuts", "messages", "report", "
 fn help_label<'a>(app: &'a SolveApp, item: &str) -> &'a str {
     match item {
         "docs" => app.tr_label("Documentation"),
-        "updates" => solidcraft_ui_egui::tr!(app, "update.check_for_updates"),
+        "updates" => tanit_ui_egui::tr!(app, "update.check_for_updates"),
         "shortcuts" => app.tr_label("Keyboard Shortcuts"),
         "messages" => app.tr_label("Messages\u{2026}"),
         "report" => app.tr_label("Report an Issue\u{2026}"),
@@ -170,54 +170,53 @@ fn submenu(id: &str, label: &str, children: Vec<Item>) -> Item {
 fn recent_items(app: &SolveApp, paths: &[String]) -> Vec<Item> {
     let mut items: Vec<Item> = paths.iter().map(|path| item(path, &FileAction::OpenRecent(path.clone()))).collect();
     items.push(Item::sep());
-    items.push(item(solidcraft_ui_egui::tr!(app, "ui.clear_recent"), &FileAction::ClearRecent));
+    items.push(item(tanit_ui_egui::tr!(app, "ui.clear_recent"), &FileAction::ClearRecent));
     items
 }
 
 fn menu_bar(app: &SolveApp, recent: &[String]) -> MenuBar {
     let more = |key: &str| format!("{}\u{2026}", app.tr_by_id(key));
-    let mut file = vec![item(solidcraft_ui_egui::tr!(app, "ui.new_design"), &FileAction::New)];
-    file.push(item(solidcraft_ui_egui::tr!(app, "ui.new_drawing"), &FileAction::NewDrawing));
-    file.push(item(solidcraft_ui_egui::tr!(app, "ui.new_part"), &FileAction::NewPart));
-    file.push(item(solidcraft_ui_egui::tr!(app, "ui.new_assembly"), &FileAction::NewAssembly));
-    file.push(item(&format!("{}\u{2026}", solidcraft_ui_egui::tr!(app, "ui.new_drawing_file")), &FileAction::NewDrawingFile));
+    let mut file = vec![item(tanit_ui_egui::tr!(app, "ui.new_design"), &FileAction::New)];
+    file.push(item(tanit_ui_egui::tr!(app, "ui.new_drawing"), &FileAction::NewDrawing));
+    file.push(item(tanit_ui_egui::tr!(app, "ui.new_part"), &FileAction::NewPart));
+    file.push(item(tanit_ui_egui::tr!(app, "ui.new_assembly"), &FileAction::NewAssembly));
+    file.push(item(&format!("{}\u{2026}", tanit_ui_egui::tr!(app, "ui.new_drawing_file")), &FileAction::NewDrawingFile));
     file.extend([
         item(&more("ui.open"), &FileAction::Open),
-        submenu(RECENT, solidcraft_ui_egui::tr!(app, "ui.open_recent"), recent_items(app, recent)),
+        submenu(RECENT, tanit_ui_egui::tr!(app, "ui.open_recent"), recent_items(app, recent)),
         Item::sep(),
     ]);
     file.extend(INSERTS.iter().map(|(label, action)| item(app.tr_label(label), action)));
     file.extend([
         Item::sep(),
-        item(solidcraft_ui_egui::tr!(app, "ui.save"), &FileAction::Save),
+        item(tanit_ui_egui::tr!(app, "ui.save"), &FileAction::Save),
         item(&more("ui.save_as"), &FileAction::SaveAs),
-        item(solidcraft_ui_egui::tr!(app, "cmd.file.save_all"), &FileAction::SaveAll),
-        item(solidcraft_ui_egui::tr!(app, "ui.revert_to_saved"), &FileAction::Revert),
+        item(tanit_ui_egui::tr!(app, "cmd.file.save_all"), &FileAction::SaveAll),
+        item(tanit_ui_egui::tr!(app, "ui.revert_to_saved"), &FileAction::Revert),
         item(app.tr_label("Save As JSON\u{2026}"), &FileAction::SaveJson),
-        item(solidcraft_ui_egui::tr!(app, "cmd.file.verify"), &FileAction::VerifySignature),
+        item(tanit_ui_egui::tr!(app, "cmd.file.verify"), &FileAction::VerifySignature),
         Item::sep(),
     ]);
     file.extend(EXPORTS.iter().map(|(label, action)| item(app.tr_label(label), action)));
     file.extend([Item::sep(), item(app.tr_label("Design Properties"), &DESIGN_PROPERTIES)]);
-    let edit =
-        vec![item(solidcraft_ui_egui::tr!(app, "ui.undo"), &FileAction::Undo), item(solidcraft_ui_egui::tr!(app, "ui.redo"), &FileAction::Redo)];
+    let edit = vec![item(tanit_ui_egui::tr!(app, "ui.undo"), &FileAction::Undo), item(tanit_ui_egui::tr!(app, "ui.redo"), &FileAction::Redo)];
     let window = vec![item(app.tr_label("Agent Chat"), &FileAction::AgentChat)];
     // The Mac App Store build has no Check for Updates (`update::STORE_BUILD`).
     let help = HELP
         .iter()
-        .filter(|h| **h != "updates" || !solidcraft_ui_egui::update::STORE_BUILD)
+        .filter(|h| **h != "updates" || !tanit_ui_egui::update::STORE_BUILD)
         .map(|h| Item::action(HELP_ID, help_label(app, h), "").with(json!({ "item": h })))
         .collect();
     MenuBar {
         title: "TANIT".into(),
         version: env!("CARGO_PKG_VERSION").into(),
         app: vec![item(&more("ui.preferences"), &FileAction::Settings), item(&more("ui.keyboard_shortcuts"), &FileAction::Shortcuts)],
-        quit: item(&format!("{} TANIT", solidcraft_ui_egui::tr!(app, "ui.quit")), &FileAction::Quit),
+        quit: item(&format!("{} TANIT", tanit_ui_egui::tr!(app, "ui.quit")), &FileAction::Quit),
         menus: vec![
-            submenu("menu.file", solidcraft_ui_egui::tr!(app, "ui.file"), file),
+            submenu("menu.file", tanit_ui_egui::tr!(app, "ui.file"), file),
             submenu("menu.edit", app.tr_label("Edit"), edit),
             submenu(native_menu::WINDOW, "Window", window),
-            submenu("menu.help", solidcraft_ui_egui::tr!(app, "ui.help"), help),
+            submenu("menu.help", tanit_ui_egui::tr!(app, "ui.help"), help),
         ],
     }
 }
@@ -234,7 +233,7 @@ impl NativeMenu {
     pub fn new(app: &SolveApp, ctx: &egui::Context) -> Result<Self, String> {
         let recent_paths: Vec<String> = app.home.recent.iter().take(RECENT_COUNT).cloned().collect();
         // The system's About and Hide entries are labelled here, outside any frame's language.
-        let _language = solidcraft_ui_text::scope(&app.preferences.language);
+        let _language = tanit_ui_text::scope(&app.preferences.language);
         let menu = native_menu::NativeMenu::new(&menu_bar(app, &recent_paths), ctx)?;
         let native = Self { menu, recent_paths };
         native.update(app, ctx);
@@ -244,7 +243,7 @@ impl NativeMenu {
     pub fn raw_input_hook(&mut self, app: &mut SolveApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
         for (id, params) in self.menu.events() {
             match entry_of(&id, params.as_ref()) {
-                Some(Entry::Help(item)) => solidcraft_ui_egui::help::run(app, ctx, item),
+                Some(Entry::Help(item)) => tanit_ui_egui::help::run(app, ctx, item),
                 // A focused text field takes its own Undo and Redo.
                 Some(Entry::File(action @ (FileAction::Undo | FileAction::Redo))) if ctx.egui_wants_keyboard_input() => {
                     raw.events.push(egui::Event::Key {
@@ -265,7 +264,7 @@ impl NativeMenu {
         let focus = ctx.egui_wants_keyboard_input();
         self.menu.update(|id, params| match entry_of(id, params) {
             Some(Entry::File(action)) => action.menu_enabled(app, focus),
-            Some(Entry::Help(item)) => solidcraft_ui_egui::help::available(app, item),
+            Some(Entry::Help(item)) => tanit_ui_egui::help::available(app, item),
             None => false,
         });
     }
@@ -365,7 +364,7 @@ mod tests {
                 }
             }
         }
-        let app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let bar = menu_bar(&app, &["/work/a.solidcraft".to_string()]);
         let mut entries = vec![];
         leaves(&bar.app, &mut entries);
@@ -386,7 +385,7 @@ mod tests {
     /// the menu.
     #[test]
     fn shared_ids_mean_the_same_over_the_control_channel() {
-        use solidcraft_ui_egui::scenario::Harness;
+        use tanit_ui_egui::scenario::Harness;
         let mut h = Harness::new();
         h.app.preferences.ai_features = true;
         h.app.agent_chat.open = false;

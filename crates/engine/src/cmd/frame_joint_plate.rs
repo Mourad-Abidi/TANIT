@@ -8,7 +8,7 @@ use crate::schema::joint_plate::{
 use crate::schema::{Contract, TypedContract, output_schema_for};
 use crate::{Result, Session};
 use serde_json::{Value, json};
-use solidcraft_doc::{FeatureKind, gusset, joint_plate};
+use tanit_doc::{FeatureKind, gusset, joint_plate};
 const CONTRACT: TypedContract<JointPlateParams> = TypedContract::new();
 const CHECK_CONTRACT: TypedContract<JointPlateCheckParams> = TypedContract::new();
 pub static COMMANDS: &[CommandSpec] = &[

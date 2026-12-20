@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_doc::ModelBody;
+use tanit_doc::ModelBody;
 
 use super::{SHARED_BODIES, ThicknessBudget, thickness_shares};
 use crate::{Session, ThicknessMap};

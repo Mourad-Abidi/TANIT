@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use solidcraft_doc::{IDENTITY, Mat};
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_kernel::{affine, points};
-use solidcraft_sketch::{DEFAULT_INK_DIAMETER, MAX_FIT_POINTS, Sketch, WirePoint, WireSpace};
+use tanit_doc::{IDENTITY, Mat};
+use tanit_kernel::api::record::Vec3;
+use tanit_kernel::{affine, points};
+use tanit_sketch::{DEFAULT_INK_DIAMETER, MAX_FIT_POINTS, Sketch, WirePoint, WireSpace};
 
 use super::{edit, edit_drawn, inverse_owner_frame, owner_frame, place_points, point_values, points3, reply, sketch_store};
 use crate::cmd::{CommandSpec, component};
@@ -121,9 +121,9 @@ fn paste_ink(s: &mut Session, p: &Value) -> Result<Value> {
         sketch_store::write(s.doc_mut(), id, sketch)?;
         id
     } else {
-        let plane = solidcraft_doc::PlaneRef::Origin { name: "XY".into() };
+        let plane = tanit_doc::PlaneRef::Origin { name: "XY".into() };
         let component = s.active_component;
-        let feature = solidcraft_doc::FeatureKind::Sketch { plane, sketch };
+        let feature = tanit_doc::FeatureKind::Sketch { plane, sketch };
         let name = s.doc.unique_name("Brush");
         let id = s.doc_mut().add_feature(feature, Some(&name))?;
         if let Some(feature) = s.doc_mut().feature_mut(id) {

@@ -3,8 +3,8 @@ use super::{Cage, Result, bad, key as edge_key};
 use cad_geom::symmetry::MirrorPlane;
 use cad_values::Vec3;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_geom::prelude::*;
 
 const PARTNER_TOLERANCE: f64 = 2e-6;
 /// A normal this close to a coordinate axis is saved as that axis, so that the rounding of a

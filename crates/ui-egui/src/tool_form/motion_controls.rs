@@ -1,8 +1,8 @@
 //! Shared rendering for time series, keyframes and playback controls.
 use crate::ui_kit::BackingTooltipExt as _;
 use egui::{Align2, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_intent::form::Transport;
+use tanit_theme::Tokens;
+use tanit_ui_intent::form::Transport;
 
 fn short(v: f64) -> String {
     let a = v.abs();
@@ -51,7 +51,7 @@ pub(super) fn chart(ui: &mut egui::Ui, xs: &[f64], ys: &[f64], unit: &str, total
         }
         let pts: Vec<egui::Pos2> = xs.iter().zip(ys).filter(|(_, v)| v.is_finite()).map(|(s, v)| pos2(x(*s), y(*v))).collect();
         p.add(egui::Shape::line(pts, Stroke::new(1.5, t.accent)));
-        let font = FontId::proportional(solidcraft_theme::Tokens::get().font_micro);
+        let font = FontId::proportional(tanit_theme::Tokens::get().font_micro);
         p.text(r.left_top() + vec2(4.0, 2.0), Align2::LEFT_TOP, format!("{} {unit}", short(hi)), font.clone(), t.text_dim);
         p.text(r.left_bottom() + vec2(4.0, -2.0), Align2::LEFT_BOTTOM, format!("{} {unit}", short(lo)), font.clone(), t.text_dim);
         if let Some(v) = value_at(xs, ys, now) {
@@ -101,8 +101,8 @@ pub(super) fn transport(ui: &mut egui::Ui, what: Transport, tip: &str) -> egui::
             p.add(bar(c.x + 6.0));
         }
     }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), solidcraft_ui_text::tr_label(tip)));
-    resp.backing_on_hover_text(solidcraft_ui_text::tr_label(tip))
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), tanit_ui_text::tr_label(tip)));
+    resp.backing_on_hover_text(tanit_ui_text::tr_label(tip))
 }
 
 pub(super) fn key_strip(ui: &mut egui::Ui, keys: &[u32], total: u32, now: u32, t: &Tokens) {

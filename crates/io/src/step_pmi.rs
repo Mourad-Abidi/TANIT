@@ -1,6 +1,6 @@
 //! Model annotations (RFC 0025) as AP242 semantic PMI for a flat STEP export: which datum and
 //! which frame becomes which record. The kernel's STEP writer writes the entities
-//! (`solidcraft_kernel::step_export_bodies_with_pmi`).
+//! (`tanit_kernel::step_export_bodies_with_pmi`).
 //!
 //! - A datum on a face, or on a Ø or R dimension's cylinder, cone or sphere, becomes a datum
 //!   feature and its datum.
@@ -22,15 +22,15 @@
 //!   an angle from the sketch's own axes, arc sweeps and other dimension kinds, distances from a circle's centre, counts
 //!   of like features, a basic dimension with a tolerance, and a fit between two classes.
 
-use solidcraft_doc::ModelBody;
-use solidcraft_doc::annotations::{AnnotationPlane, Annotations, ModelControls, annotated_face};
-use solidcraft_doc::model_ref::{ModelEdge, ModelFace};
-use solidcraft_geom::gdt::{Characteristic, MaterialModifier, ZoneShape};
-use solidcraft_kernel::{
+use tanit_doc::ModelBody;
+use tanit_doc::annotations::{AnnotationPlane, Annotations, ModelControls, annotated_face};
+use tanit_doc::model_ref::{ModelEdge, ModelFace};
+use tanit_geom::gdt::{Characteristic, MaterialModifier, ZoneShape};
+use tanit_kernel::{
     FaceSurface, PmiDatum, PmiDatumRef, PmiDimension, PmiEdge, PmiFace, PmiFit, PmiItem, PmiMaterial, PmiMeasured, PmiQualifier, PmiSize,
     PmiTolerance, PmiToleranceKind, PmiVertex, PmiZone, StepPmi,
 };
-use solidcraft_sketch::{Constraint, ConstraintKind, CurveKind, DimensionRole, DimensionTolerance, LinkKind, LinkSource, Sketch};
+use tanit_sketch::{Constraint, ConstraintKind, CurveKind, DimensionRole, DimensionTolerance, LinkKind, LinkSource, Sketch};
 
 /// How far a Ø or R dimension's saved model point may lie off its face and still find it, mm.
 const ON_FACE: f64 = 1e-4;
@@ -101,7 +101,7 @@ fn edge_of(bodies: &[&ModelBody], edge: &ModelEdge) -> Result<PmiEdge, String> {
         .enumerate()
         .find(|(_, b)| b.name == edge.body && b.feature == edge.origin_feature)
         .ok_or_else(|| format!("body `{}` is not in the export", edge.body))?;
-    let names = solidcraft_doc::naming::edge_names(b);
+    let names = tanit_doc::naming::edge_names(b);
     let mut named = names.iter().enumerate().filter(|(_, n)| **n == edge.name).map(|(i, _)| i);
     match (named.next(), named.next()) {
         (Some(found), None) => Ok(PmiEdge { body: index, edge: found }),
@@ -146,7 +146,7 @@ fn circle_faces(bodies: &[&ModelBody], sketch: &Sketch, curve: usize) -> Result<
     };
     let mut faces: Vec<PmiFace> = candidates
         .iter()
-        .filter(|f| !matches!(solidcraft_kernel::face_surface(&b.body, **f), Some(FaceSurface::Plane { .. })))
+        .filter(|f| !matches!(tanit_kernel::face_surface(&b.body, **f), Some(FaceSurface::Plane { .. })))
         .map(|face| PmiFace { body: index, face: *face })
         .collect();
     faces.sort();
@@ -159,12 +159,12 @@ fn circle_faces(bodies: &[&ModelBody], sketch: &Sketch, curve: usize) -> Result<
 }
 
 /// The like features of the feature whose faces a `n×` Ø or R measures, each by its faces: the
-/// kernel finds them (`solidcraft_kernel::like_features`, whole round holes or bosses of one
+/// kernel finds them (`tanit_kernel::like_features`, whole round holes or bosses of one
 /// radius and length); the count names how many there are.
 fn like_features(bodies: &[&ModelBody], faces: &[PmiFace], n: u32) -> Result<Vec<Vec<PmiItem>>, String> {
     let Some(first) = faces.first() else { return Err("its feature has no faces".into()) };
     let b = bodies.get(first.body).ok_or_else(|| "its body is not in the export".to_owned())?;
-    let groups = solidcraft_kernel::like_features(&b.body).map_err(|e| format!("its like features are not found: {e}"))?;
+    let groups = tanit_kernel::like_features(&b.body).map_err(|e| format!("its like features are not found: {e}"))?;
     let group = groups
         .iter()
         .find(|g| g.iter().any(|f| faces.iter().all(|x| x.body == first.body && f.faces.contains(&x.face))))
@@ -189,7 +189,7 @@ fn end_edge(bodies: &[&ModelBody], sketch: &Sketch, link: &str, curve: Option<us
         _ => return Err("one of its ends is not on a model edge or face".into()),
     };
     let (index, b) = bodies.iter().enumerate().find(|(_, b)| b.name == *body).ok_or_else(|| format!("body `{body}` is not in the export"))?;
-    let names = solidcraft_doc::naming::edge_names(b);
+    let names = tanit_doc::naming::edge_names(b);
     let named: Vec<usize> = name.iter().flat_map(|n| names.iter().enumerate().filter(move |(_, x)| *x == n).map(|(i, _)| i)).collect();
     let edge = match (named.as_slice(), &link.source) {
         ([edge], _) => *edge,
@@ -198,7 +198,7 @@ fn end_edge(bodies: &[&ModelBody], sketch: &Sketch, link: &str, curve: Option<us
         (_, LinkSource::Edge { .. }) => {
             let reach = (b.body.size() * 2e-3).max(1e-3);
             let near: Vec<usize> =
-                (0..names.len()).filter(|e| solidcraft_kernel::edge_distance(&b.body, *e, at).ok().flatten().is_some_and(|d| d <= reach)).collect();
+                (0..names.len()).filter(|e| tanit_kernel::edge_distance(&b.body, *e, at).ok().flatten().is_some_and(|d| d <= reach)).collect();
             match near.as_slice() {
                 [edge] => *edge,
                 _ => return Err(format!("no single edge of `{body}` is found where one of its ends was projected from")),
@@ -213,11 +213,11 @@ fn end_edge(bodies: &[&ModelBody], sketch: &Sketch, link: &str, curve: Option<us
 /// else the vertex at its saved point.
 fn end_vertex(bodies: &[&ModelBody], body: &str, at: cad_values::Vec3, name: Option<&str>) -> Result<PmiItem, String> {
     let (index, b) = bodies.iter().enumerate().find(|(_, b)| b.name == body).ok_or_else(|| format!("body `{body}` is not in the export"))?;
-    let names = solidcraft_doc::naming::vertex_names(b);
+    let names = tanit_doc::naming::vertex_names(b);
     let mut named = names.iter().enumerate().filter(|(_, n)| Some(n.as_str()) == name).map(|(i, _)| i);
     let vertex = match (named.next(), named.next()) {
         (Some(found), None) => found,
-        _ => solidcraft_doc::naming::vertex_index_at(b, at)
+        _ => tanit_doc::naming::vertex_index_at(b, at)
             .ok_or_else(|| format!("no corner of `{body}` is found where one of its ends was projected from"))?,
     };
     Ok(PmiItem::Vertex(PmiVertex { body: index, vertex }))
@@ -308,7 +308,7 @@ fn dimension(bodies: &[&ModelBody], plane: &AnnotationPlane, c: &Constraint) -> 
 
 /// An ISO 286 class (`H7`, `js6`) split into its deviation letters and its grade.
 fn fit_class(fit: &str) -> Result<PmiFit, String> {
-    if !solidcraft_sketch::tolerance::valid_fit(fit) {
+    if !tanit_sketch::tolerance::valid_fit(fit) {
         return Err(format!("its fit {fit} is not one ISO 286 tolerance class; a fit between two classes is not written yet"));
     }
     let deviation = fit.trim_end_matches(|c: char| c.is_ascii_digit());

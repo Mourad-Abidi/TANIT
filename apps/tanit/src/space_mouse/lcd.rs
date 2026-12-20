@@ -6,8 +6,8 @@
 //! sends are ignored. smed draws the page; TANIT sends names, labels and SVG icons.
 
 use smed_client::{App, ClientMessage, Command, Environment};
-use solidcraft_ui_egui::space_mouse::ButtonJob;
 use std::collections::BTreeMap;
+use tanit_ui_egui::space_mouse::ButtonJob;
 
 /// The one environment's id. Its name is the Buttons section's, translated.
 const ENVIRONMENT: &str = "buttons";
@@ -42,21 +42,21 @@ pub struct Tile {
 
 /// The page for `device`'s jobs on keys 1–12, short and long, `paused` while the keys do nothing.
 /// Nothing is greyed while paused: the header says why no key runs, and the tiles stay readable.
-pub fn page(app: &solidcraft_ui_egui::SolveApp, device: &str, paused: bool) -> Page {
+pub fn page(app: &tanit_ui_egui::SolveApp, device: &str, paused: bool) -> Page {
     page_of(
-        &solidcraft_ui_egui::space_mouse::button_jobs(app, device),
-        &solidcraft_ui_egui::space_mouse::button_long_jobs(app, device),
-        |job| solidcraft_ui_egui::prefs::button_job_label(app, false, Some(job)),
-        |job| paused || solidcraft_ui_egui::space_mouse::job_runs_now(app, job),
+        &tanit_ui_egui::space_mouse::button_jobs(app, device),
+        &tanit_ui_egui::space_mouse::button_long_jobs(app, device),
+        |job| tanit_ui_egui::prefs::button_job_label(app, false, Some(job)),
+        |job| paused || tanit_ui_egui::space_mouse::job_runs_now(app, job),
         name(app, paused),
     )
 }
 
 /// The environment's name: the Buttons section's, with "paused" while the keys do nothing, so the
 /// display tells why a key does not run what its tile shows.
-fn name(app: &solidcraft_ui_egui::SolveApp, paused: bool) -> String {
-    let buttons = solidcraft_ui_egui::tr!(app, "ui.3d_mouse_buttons");
-    if paused { solidcraft_ui_egui::tr!(app, "ui.3d_mouse_display_paused", name = buttons) } else { buttons.to_string() }
+fn name(app: &tanit_ui_egui::SolveApp, paused: bool) -> String {
+    let buttons = tanit_ui_egui::tr!(app, "ui.3d_mouse_buttons");
+    if paused { tanit_ui_egui::tr!(app, "ui.3d_mouse_display_paused", name = buttons) } else { buttons.to_string() }
 }
 
 /// The page for the short `jobs` and the `long` ones (by button number), each named by `label`;
@@ -151,7 +151,7 @@ fn command_id(job: &ButtonJob) -> String {
 /// toolbar's. Other views and keys show their label only.
 fn job_icon(job: &ButtonJob) -> Option<&'static str> {
     match job {
-        ButtonJob::Command(id) => solidcraft_engine::find_command(id).map(|command| command.icon).filter(|icon| !icon.is_empty()),
+        ButtonJob::Command(id) => tanit_engine::find_command(id).map(|command| command.icon).filter(|icon| !icon.is_empty()),
         ButtonJob::Settings => Some("prefs_mouse3d"),
         ButtonJob::View(view) if view == "fit" => Some("fit"),
         ButtonJob::View(view) if view == "home" => Some("home"),
@@ -162,12 +162,12 @@ fn job_icon(job: &ButtonJob) -> Option<&'static str> {
 /// The SVG master of icon `name`, the small variant when there is one (the display draws icons at
 /// about 24 px); none for a name the set only has a placeholder for.
 fn icon_svg(name: &str) -> Option<&'static str> {
-    let resolved = solidcraft_look::icons::SET.resolve(name);
+    let resolved = tanit_look::icons::SET.resolve(name);
     if resolved.placeholder {
         return None;
     }
     let mut found = None;
-    for (master, family, svg) in solidcraft_look::icons::DATA.masters {
+    for (master, family, svg) in tanit_look::icons::DATA.masters {
         if *master != resolved.master {
             continue;
         }
@@ -182,7 +182,7 @@ fn icon_svg(name: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_ui_egui::space_mouse::ButtonKey;
+    use tanit_ui_egui::space_mouse::ButtonKey;
 
     fn label(job: &ButtonJob) -> String {
         format!("{job:?}")
@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn a_command_shows_its_own_icon() {
-        let command = solidcraft_engine_app::find_command("sketch.line").expect("the line command");
+        let command = tanit_engine_app::find_command("sketch.line").expect("the line command");
         let page = page_of_short(&jobs(&[("5", ButtonJob::Command(command.id.into()))]), label, String::new());
         assert_eq!(page.tiles[0].command, "sketch.line");
         assert_eq!(page.tiles[0].icon, Some(command.icon).filter(|icon| !icon.is_empty()));
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn a_long_job_marks_its_key_and_joins_the_catalogue() {
-        let line = solidcraft_engine_app::find_command("sketch.line").expect("the line command");
+        let line = tanit_engine_app::find_command("sketch.line").expect("the line command");
         let page = page_of(
             &jobs(&[("1", ButtonJob::Settings), ("2", ButtonJob::View("front".into()))]),
             &jobs(&[
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn what_would_not_run_is_unavailable_once_and_sorted() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let command = |id: &str| ButtonJob::Command(id.into());
         let page = page_of(
             &jobs(&[("1", command("sketch.line")), ("2", command("sketch.arc")), ("3", ButtonJob::Settings), ("4", command("edit.undo"))]),
@@ -299,8 +299,8 @@ mod tests {
         assert!(!messages(&page).iter().any(|message| matches!(message, ClientMessage::SetUnavailable { .. })), "sent on its own");
     }
 
-    fn app() -> solidcraft_ui_egui::SolveApp {
-        solidcraft_ui_egui::SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default())
+    fn app() -> tanit_ui_egui::SolveApp {
+        tanit_ui_egui::SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default())
     }
 
     #[test]
@@ -329,7 +329,7 @@ mod tests {
         assert_eq!(icon_svg("no such icon"), None);
         // The display draws icons small: the small master where the set has one, also when a larger
         // one comes after it.
-        let masters = solidcraft_look::icons::DATA.masters;
+        let masters = tanit_look::icons::DATA.masters;
         let (name, small) = masters
             .iter()
             .enumerate()

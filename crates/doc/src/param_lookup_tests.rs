@@ -4,7 +4,7 @@
 use std::cell::Cell;
 
 use cad_values::Vec2;
-use solidcraft_sketch::{ConstraintKind, Sketch};
+use tanit_sketch::{ConstraintKind, Sketch};
 
 use crate::expr::{self, Kind};
 use crate::{DocError, Document, FeatureKind, Param, PlaneRef};

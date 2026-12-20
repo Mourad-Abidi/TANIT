@@ -15,7 +15,7 @@
 //! The points come back in Selig order, so the sketch gets one loop whatever the file's layout.
 
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::{IoError, Result};
 
@@ -222,8 +222,7 @@ fn normalized_points(pairs: &[(usize, Vec2)]) -> Result<Vec<Vec2>> {
             if p.x > trailing_x {
                 return Err(IoError::Invalid(format!("line {line}: x = {} is outside {}..{trailing_x}", p.x, leading.x)));
             }
-            let q =
-                solidcraft_kernel::affine::chord_coordinates(*p, leading.x, trailing_x).map_err(|e| IoError::Invalid(format!("line {line}: {e}")))?;
+            let q = tanit_kernel::affine::chord_coordinates(*p, leading.x, trailing_x).map_err(|e| IoError::Invalid(format!("line {line}: {e}")))?;
             if q.y.abs() > 1.0 {
                 return Err(IoError::Invalid(format!("line {line}: y = {} is outside -1..1", q.y)));
             }

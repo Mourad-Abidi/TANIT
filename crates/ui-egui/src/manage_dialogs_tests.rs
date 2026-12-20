@@ -5,8 +5,8 @@ use crate::{
     ui_kit::LayoutMode,
 };
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_theme::Tokens;
+use tanit_engine::Sel;
+use tanit_theme::Tokens;
 
 fn fixture() -> Harness {
     let mut h = Harness::new();
@@ -607,7 +607,7 @@ fn configuration_add_column_menu_filters_as_typed_and_resets_on_close() {
     h.step(&json!({"key":"Enter"})).unwrap();
     h.frames(3);
     assert!(
-        h.app.session.doc.configs.columns.iter().any(|c| matches!(c, solidcraft_engine::doc::config::Column::Suppress(_))),
+        h.app.session.doc.configs.columns.iter().any(|c| matches!(c, tanit_engine::doc::config::Column::Suppress(_))),
         "Enter picks the one match"
     );
     assert!(h.app.dialog.is_some(), "Enter in the filter does not submit the card");
@@ -870,7 +870,7 @@ fn physical_material_clicked_save_then_cancel_persists_without_assigning_or_chan
     assert!(h.app.dialog.is_none());
     assert_eq!(h.app.session.doc.materials, assignments);
     assert_eq!(h.app.run("component.properties", json!({})).unwrap(), mass);
-    let reopened = solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
+    let reopened = tanit_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
     assert_eq!(reopened.user_materials, h.app.session.doc.user_materials);
     h.app.run("edit.undo", json!({})).unwrap();
     assert!(h.app.session.doc.user_material("Unassigned authored material").is_none());
@@ -1036,7 +1036,7 @@ fn physical_material_editor_preserves_all_sources_conditions_anisotropy_and_pbr_
     let mut editor = crate::material_editor::Editor::default();
     editor.begin(&h.app.session.doc, Some("Renamed complete substrate"), false);
     assert!(editor.draft.as_ref().unwrap().command(&h.app.session.doc).unwrap().is_none());
-    let reopened = solidcraft_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
+    let reopened = tanit_engine::doc::Document::from_json(&h.app.session.doc.to_json()).unwrap();
     assert_eq!(reopened.user_materials, h.app.session.doc.user_materials);
     h.app.run("edit.undo", json!({})).unwrap();
     assert_eq!(h.app.session.doc.user_material("Complete substrate"), Some(&original));
@@ -1110,7 +1110,7 @@ fn a_new_cards_density_takes_the_assigned_density_and_can_be_saved() {
     assert_eq!(density.values, vec!["7850".to_string()]);
     assert_eq!(draft.card.sources.len(), 1, "{:?}", draft.card.sources);
     let source = &draft.card.sources[0];
-    assert_eq!(source.kind, solidcraft_engine::doc::physical_material::SourceKind::UserSupplied);
+    assert_eq!(source.kind, tanit_engine::doc::physical_material::SourceKind::UserSupplied);
     assert_eq!(density.source_id, source.id);
     assert!(!source.title.trim().is_empty());
     assert!(draft.command(&doc).is_ok(), "{:?}", draft.command(&doc));
@@ -1392,7 +1392,7 @@ fn configurations_as_columns_swap_the_table_and_its_keys() {
 #[test]
 fn configurations_as_columns_top_bar_and_empty_rules_margin() {
     let mut h = configuration_cells();
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     // Default mode: "+ Add column" on the top bar, "+ Add configuration" below the table.
     assert!(scenario::rect_of("dialog:menu:Add Column").is_some());
     assert!(scenario::rect_of("dialog:menu:Add Row").is_none());
@@ -1591,7 +1591,7 @@ fn configuration_joint_suppression_columns_add_toggle_activate_and_remove() {
     h.step(&json!({"key": "Enter"})).unwrap();
     h.frames(3);
     assert!(
-        h.app.session.doc.configs.columns.iter().any(|c| matches!(c, solidcraft_engine::doc::config::Column::SuppressJoint(_))),
+        h.app.session.doc.configs.columns.iter().any(|c| matches!(c, tanit_engine::doc::config::Column::SuppressJoint(_))),
         "FixedAngle joint suppression column was added"
     );
 
@@ -1639,9 +1639,9 @@ fn configuration_folder_suppression_columns_add_toggle_activate_and_remove() {
     h.frames(4);
     assert_eq!(
         h.app.session.doc.configs.columns,
-        vec![solidcraft_engine::doc::config::Column::Param("width".into()), solidcraft_engine::doc::config::Column::SuppressFolder(folder),]
+        vec![tanit_engine::doc::config::Column::Param("width".into()), tanit_engine::doc::config::Column::SuppressFolder(folder),]
     );
-    let col_key = h.app.session.doc.config_key(&solidcraft_engine::doc::config::Column::SuppressFolder(folder));
+    let col_key = h.app.session.doc.config_key(&tanit_engine::doc::config::Column::SuppressFolder(folder));
     assert_eq!(col_key, "suppress_folder:ExtraGroup");
 
     // Add a second row, toggle the folder checkbox in that row, and activate it.
@@ -1665,7 +1665,7 @@ fn configuration_folder_suppression_columns_add_toggle_activate_and_remove() {
     let remove = scenario::rect_of("dialog:button:Suppress Folder: ExtraGroup:×").unwrap();
     h.step(&json!({"click":[remove.center().x, remove.center().y]})).unwrap();
     h.frames(4);
-    assert_eq!(h.app.session.doc.configs.columns, vec![solidcraft_engine::doc::config::Column::Param("width".into())]);
+    assert_eq!(h.app.session.doc.configs.columns, vec![tanit_engine::doc::config::Column::Param("width".into())]);
 }
 
 #[test]
@@ -1716,7 +1716,7 @@ fn personal_materials_full_library_reports_design_only_and_allows_replacement() 
     h.app.run("material.create", json!({"name":"Saved 0","density_g_cm3":0.7})).unwrap();
     let template = h.app.session.doc.user_material("Saved 0").unwrap().clone();
     h.app.session.doc_mut().user_materials.clear();
-    h.app.personal_materials = (0..solidcraft_engine::doc::MAX_USER_MATERIALS)
+    h.app.personal_materials = (0..tanit_engine::doc::MAX_USER_MATERIALS)
         .map(|i| {
             let mut material = template.clone();
             material.name = format!("Saved {i}");
@@ -1726,7 +1726,7 @@ fn personal_materials_full_library_reports_design_only_and_allows_replacement() 
     // This older design still has room even though the personal library is full.
     h.app.run("material.create", json!({"name":"Design only","density_g_cm3":0.8})).unwrap();
     assert!(h.app.session.doc.user_material("Design only").is_some());
-    assert_eq!(h.app.personal_materials.len(), solidcraft_engine::doc::MAX_USER_MATERIALS);
+    assert_eq!(h.app.personal_materials.len(), tanit_engine::doc::MAX_USER_MATERIALS);
     assert!(!h.app.personal_materials.iter().any(|m| m.name == "Design only"));
     let (message, _, error) = h.app.status.as_ref().unwrap();
     assert_eq!(message, "Saved in this design only: your personal library is full (1000 materials).");
@@ -1735,7 +1735,7 @@ fn personal_materials_full_library_reports_design_only_and_allows_replacement() 
     h.app.status = None;
     h.app.run("material.create", json!({"name":"sAVED 0","density_g_cm3":1.2})).unwrap();
     assert!(h.app.status.is_none());
-    assert_eq!(h.app.personal_materials.len(), solidcraft_engine::doc::MAX_USER_MATERIALS);
+    assert_eq!(h.app.personal_materials.len(), tanit_engine::doc::MAX_USER_MATERIALS);
     let saved = h.app.personal_materials.iter().find(|m| m.name.eq_ignore_ascii_case("Saved 0")).unwrap();
     assert_eq!(saved.density, 1.2);
     let mut restarted = Harness::new();

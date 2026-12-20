@@ -1,14 +1,14 @@
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
-use solidcraft_geom::drawing_view::NamedView;
-use solidcraft_geom::paper::line::LineGroup;
+use tanit_geom::cell::Projection;
+use tanit_geom::drawing_sheet::{self, Orientation, PaperSize};
+use tanit_geom::drawing_view::NamedView;
+use tanit_geom::paper::line::LineGroup;
 
 use super::*;
 use crate::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
@@ -1691,7 +1691,7 @@ fn a_quarter_turn_maps_a_flat_exactly() {
     let want = [Vec2::new(100.0, 0.0), Vec2::new(0.0, 100.0), Vec2::new(-100.0, 0.0), Vec2::new(0.0, -100.0)];
     for (turn, want) in QuarterTurn::ALL.into_iter().zip(want) {
         let basis = turn.basis();
-        solidcraft_geom::section::validate_plane(&basis).unwrap();
+        tanit_geom::section::validate_plane(&basis).unwrap();
         assert_eq!(basis.to_local(Vec3::new(100.0, 0.0, 0.0)), want, "{turn:?}");
     }
 }
@@ -1732,7 +1732,7 @@ fn a_turned_view_draws_turned_and_its_children_dont() {
     assert_eq!(d.resolve_view(below).unwrap().basis, below_before, "its child folds from the model's basis");
     assert_eq!(d.resolve_view(below).unwrap().rotation, 0.0, "a turn isn't inherited");
     let drawn = turned.drawn();
-    solidcraft_geom::section::validate_plane(&drawn).unwrap();
+    tanit_geom::section::validate_plane(&drawn).unwrap();
     let p = Vec3::new(12.0, -7.0, 31.0);
     let (unturned, (sin, cos)) = (turned.basis.to_local(p), 30f64.to_radians().det_sin_cos());
     let want = Vec2::new(unturned.x * cos - unturned.y * sin, unturned.x * sin + unturned.y * cos);
@@ -1751,7 +1751,7 @@ fn a_quarter_turned_view_draws_on_exact_axes() {
     for (degrees, want) in [(90.0, Vec2::new(0.0, 100.0)), (180.0, Vec2::new(-100.0, 0.0)), (270.0, Vec2::new(0.0, -100.0))] {
         view_mut(&mut d, top).rotation = degrees;
         let drawn = d.resolve_view(top).unwrap().drawn();
-        solidcraft_geom::section::validate_plane(&drawn).unwrap();
+        tanit_geom::section::validate_plane(&drawn).unwrap();
         assert_eq!(drawn.to_local(p), want, "{degrees}");
     }
 }
@@ -2032,7 +2032,7 @@ fn broken_view_static_limits_keep_future_edits_explicit() {
 #[test]
 fn broken_views_allow_sheet_notes_but_refuse_unmapped_view_anchors() {
     use crate::drawing::note::{Anchor, Note};
-    use solidcraft_geom::cell::{Content, Part};
+    use tanit_geom::cell::{Content, Part};
 
     let (mut drawing, mut source, base) = front();
     view_mut(&mut drawing, base).breaks = Some(parallel_breaks());

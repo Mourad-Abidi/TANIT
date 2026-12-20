@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::HoleParams;
 use crate::Session;
@@ -16,7 +16,7 @@ fn plate(level: ParamCheck) -> Session {
 }
 
 fn plate_volume(s: &Session) -> f64 {
-    solidcraft_kernel::measure(&s.model.state().body("Plate").unwrap_or_else(|| panic!("no Plate")).body).unwrap_or_else(|e| panic!("{e}")).volume
+    tanit_kernel::measure(&s.model.state().body("Plate").unwrap_or_else(|| panic!("no Plate")).body).unwrap_or_else(|e| panic!("{e}")).volume
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn a_hole_saved_by_0_62_0_opens_and_is_redefined_in_strict() {
     assert!(err.contains("unknown key `dpeth`; did you mean `depth`?"), "{err}");
     assert_eq!(hole(&s), saved, "the refused edit leaves the hole as it was");
     s.execute("timeline.redefine", &redefine("depth")).unwrap_or_else(|e| panic!("{e}"));
-    let solidcraft_doc::FeatureKind::Hole { diameter, depth: Some(depth), .. } = hole(&s) else { panic!("not a blind hole") };
-    let mm = |e: &solidcraft_doc::Expr| s.doc.eval(e, solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN);
+    let tanit_doc::FeatureKind::Hole { diameter, depth: Some(depth), .. } = hole(&s) else { panic!("not a blind hole") };
+    let mm = |e: &tanit_doc::Expr| s.doc.eval(e, tanit_doc::expr::Kind::Length).unwrap_or(f64::NAN);
     assert_eq!((mm(&diameter), mm(&depth)), (5.0, 15.0), "redefined: Ø5 x 15");
 }

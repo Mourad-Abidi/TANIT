@@ -8,9 +8,9 @@ mod core {
 #[path = "../src/wavefront/closed_mesh.rs"]
 mod closed_mesh;
 use optical_components::{MembershipBudget, Triangle, component_membership};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::job::CancelToken;
 use std::{error::Error, fs, path::Path};
+use tanit_kernel_api::Vec3;
+use tanit_render::job::CancelToken;
 
 fn payload(path: &Path) -> Result<(bool, Vec<Triangle>), Box<dyn Error>> {
     if fs::metadata(path)?.len() > 8 + 100_000 * 72 {

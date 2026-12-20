@@ -3,12 +3,12 @@
 //! axis, and follow it when a parameter moves the cylinder.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 use cad_values::{Plane, Vec3};
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 use crate::view::construction_planes;
@@ -61,7 +61,7 @@ fn revolve_about_a_circular_edge_follows_the_cylinder() {
     assert!(rel(volume(&mut s), SHAFT + ring(6.5)) < 1e-4, "follows the shaft: {}", volume(&mut s));
     // Saved and opened again it still follows.
     let saved = s.doc.to_json();
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
     assert!(rel(volume(&mut reopened), volume(&mut s)) < 1e-9);
     run(&mut reopened, "parameters.change", json!({"name": "cx", "expression": "40 mm"}));
     assert!(rel(volume(&mut reopened), SHAFT + ring(7.0)) < 1e-4);
@@ -73,10 +73,8 @@ fn revolve_about_a_cylinder_wall() {
     ring_profile(&mut s);
     run(&mut s, "solid.revolve", json!({"sketch": "Profile", "axis": {"face": [45, 0, 5]}, "operation": "new"}));
     assert!(rel(volume(&mut s), SHAFT + ring(7.0)) < 1e-4, "{}", volume(&mut s));
-    let Some(solidcraft_doc::Feature { kind: solidcraft_doc::FeatureKind::Revolve { axis, .. }, .. }) = s.doc.features.last() else {
-        panic!("no revolve")
-    };
-    assert!(matches!(axis, solidcraft_doc::AxisRef::Model { .. }), "kept as a reference: {axis:?}");
+    let Some(tanit_doc::Feature { kind: tanit_doc::FeatureKind::Revolve { axis, .. }, .. }) = s.doc.features.last() else { panic!("no revolve") };
+    assert!(matches!(axis, tanit_doc::AxisRef::Model { .. }), "kept as a reference: {axis:?}");
 }
 
 #[test]
@@ -105,17 +103,13 @@ fn circular_pattern_about_a_boss_wall_follows_the_boss() {
         let body = &st.bodies[0].body;
         [(r, 0.0), (0.0, r), (-r, 0.0), (0.0, -r)]
             .iter()
-            .all(|(dx, dy)| body.classify_point(Vec3::new(cx + dx, 100.0 + dy, 2.5)).unwrap() == solidcraft_kernel::PointClass::Outside)
+            .all(|(dx, dy)| body.classify_point(Vec3::new(cx + dx, 100.0 + dy, 2.5)).unwrap() == tanit_kernel::PointClass::Outside)
     };
     assert!(holes(&s, 100.0, 30.0), "four holes round the boss");
     run(&mut s, "parameters.change", json!({"name": "cx", "expression": "90 mm"}));
     assert!(holes(&s, 90.0, 40.0), "the copies turn about the boss where it is now");
     let st = s.world_state().unwrap();
-    assert_eq!(
-        st.bodies[0].body.classify_point(Vec3::new(100.0, 130.0, 2.5)).unwrap(),
-        solidcraft_kernel::PointClass::Inside,
-        "not where the boss was"
-    );
+    assert_eq!(st.bodies[0].body.classify_point(Vec3::new(100.0, 130.0, 2.5)).unwrap(), tanit_kernel::PointClass::Inside, "not where the boss was");
 }
 
 #[test]
@@ -142,10 +136,10 @@ fn plane_at_angle_on_a_face_about_an_edge_follows_both() {
         json!({"base": {"face": [5, 5, 20]}, "axis": {"edge": [20, 0, 20]}, "angle": "45 deg", "name": "Slanted"}),
     );
     let feature = s.doc.find_feature("Slanted").unwrap();
-    let solidcraft_doc::FeatureKind::ConstructionPlane { plane: solidcraft_doc::PlaneRef::AtAngle { base, line, .. } } = &feature.kind else {
+    let tanit_doc::FeatureKind::ConstructionPlane { plane: tanit_doc::PlaneRef::AtAngle { base, line, .. } } = &feature.kind else {
         panic!("at_angle plane: {:?}", feature.kind)
     };
-    assert!(matches!(base.as_ref(), solidcraft_doc::PlaneRef::Face { anchor: Some(_), .. }), "{base:?}");
+    assert!(matches!(base.as_ref(), tanit_doc::PlaneRef::Face { anchor: Some(_), .. }), "{base:?}");
     assert!(line.is_some(), "the edge is kept as a model reference");
     let plane = |s: &Session| construction_planes(s).into_iter().find(|p| p.1 == "Slanted").map(|p| p.2).unwrap();
     let half = 0.5_f64.sqrt();
@@ -170,10 +164,10 @@ fn plane_at_angle_about_an_edge_needs_no_base() {
     run(&mut s, "construct.plane.at_angle", json!({"axis": {"edge": [20, 0, 20]}, "angle": "45 deg", "name": "Slanted"}));
     run(&mut s, "construct.plane.at_angle", json!({"axis": {"edge": [20, 0, 20]}, "angle": "0 deg", "base": null, "name": "Flat"}));
     let feature = s.doc.find_feature("Slanted").unwrap();
-    let solidcraft_doc::FeatureKind::ConstructionPlane { plane: solidcraft_doc::PlaneRef::AtAngle { base, .. } } = &feature.kind else {
+    let tanit_doc::FeatureKind::ConstructionPlane { plane: tanit_doc::PlaneRef::AtAngle { base, .. } } = &feature.kind else {
         panic!("at_angle plane: {:?}", feature.kind)
     };
-    assert!(matches!(base.as_ref(), solidcraft_doc::PlaneRef::Face { anchor: Some(_), .. }), "a face of the box: {base:?}");
+    assert!(matches!(base.as_ref(), tanit_doc::PlaneRef::Face { anchor: Some(_), .. }), "a face of the box: {base:?}");
     let plane = |s: &Session, name: &str| construction_planes(s).into_iter().find(|p| p.1 == name).map(|p| p.2).unwrap();
     let half = 0.5_f64.sqrt();
     let pl = plane(&s, "Slanted");
@@ -236,8 +230,8 @@ fn redefining_a_reversed_plane_from_an_axis_alone_keeps_the_reference_it_was_mad
         run(&mut s, "construct.plane.at_angle", json!({"axis": "Y", "angle": "0 deg", "reverse": reverse, "name": "Slanted"}));
         assert!(slanted(&s).normal().dist(normal) < 1e-9, "made, reverse {reverse}: {:?}", slanted(&s));
         let f = s.doc.features.iter().find(|f| f.name == "Slanted").unwrap();
-        let solidcraft_doc::FeatureKind::ConstructionPlane { plane } = &f.kind else { panic!("a plane") };
-        let solidcraft_doc::PlaneRef::AtAngle { axis_origin, axis_dir, .. } = plane.unreversed().0 else { panic!("a plane at an angle: {plane:?}") };
+        let tanit_doc::FeatureKind::ConstructionPlane { plane } = &f.kind else { panic!("a plane") };
+        let tanit_doc::PlaneRef::AtAngle { axis_origin, axis_dir, .. } = plane.unreversed().0 else { panic!("a plane at an angle: {plane:?}") };
         let axis = json!({"origin": axis_origin, "dir": [axis_dir.x, axis_dir.y, axis_dir.z]});
         let params = json!({"axis": axis, "angle": "0 deg", "reverse": reverse});
         let id = f.id;
@@ -251,7 +245,7 @@ fn redefining_a_reversed_plane_from_an_axis_alone_keeps_the_reference_it_was_mad
 fn plane_at_angle_from_a_construction_axis_alone_follows_it_after_reopening() {
     let s = slanted_about_a_named_axis(Value::Null);
     assert!(slanted(&s).height(Vec3::new(20.0, 0.0, 20.0)).abs() < 1e-9);
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     run(&mut reopened, "parameters.change", json!({"name": "h", "expression": "50 mm"}));
     let pl = slanted(&reopened);
     for x in [0.0, 40.0] {
@@ -265,7 +259,7 @@ fn plane_at_angle_reselects_the_reference_when_an_axis_turns_vertical_and_back()
     let mut s = Session::default();
     run(&mut s, "construct.axis.two_points", json!({"a": {"point": [3, 5, 7]}, "b": {"point": [23, 5, 7]}, "name": "Hinge"}));
     run(&mut s, "construct.plane.at_angle", json!({"axis": "Hinge", "angle": "30 deg", "name": "Slanted"}));
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let cos = 3.0_f64.sqrt() / 2.0;
     for (end, normal) in [([3.0, 5.0, 27.0], Vec3::new(-0.5, cos, 0.0)), ([23.0, 5.0, 7.0], Vec3::new(0.0, -0.5, cos))] {
         run(&mut reopened, "timeline.edit", json!({"feature": "Hinge", "set": {"def.b": {"type": "point", "p": end}}}));
@@ -303,11 +297,11 @@ fn slanted(s: &Session) -> Plane {
 fn plane_at_angle_about_a_named_axis_follows_the_axis() {
     let mut s = slanted_about_a_named_axis(json!({"face": [5, 5, 20]}));
     let feature = s.doc.find_feature("Slanted").unwrap();
-    let solidcraft_doc::FeatureKind::ConstructionPlane { plane: solidcraft_doc::PlaneRef::AtAngle { line, .. } } = &feature.kind else {
+    let tanit_doc::FeatureKind::ConstructionPlane { plane: tanit_doc::PlaneRef::AtAngle { line, .. } } = &feature.kind else {
         panic!("at_angle plane: {:?}", feature.kind)
     };
     let rim = s.doc.find_feature("Rim").unwrap().id;
-    assert!(matches!(line.as_deref(), Some(solidcraft_doc::construct::GeoRef::Axis { feature }) if *feature == rim), "{line:?}");
+    assert!(matches!(line.as_deref(), Some(tanit_doc::construct::GeoRef::Axis { feature }) if *feature == rim), "{line:?}");
     let half = 0.5_f64.sqrt();
     let pl = slanted(&s);
     assert!(pl.height(Vec3::new(0.0, 0.0, 20.0)).abs() < 1e-6, "through the rim: {pl:?}");
@@ -319,7 +313,7 @@ fn plane_at_angle_about_a_named_axis_follows_the_axis() {
     assert!(pl.height(Vec3::new(0.0, 0.0, 20.0)).abs() > 1.0, "not where it was: {pl:?}");
     assert!((pl.normal().z.abs() - half).abs() < 1e-9 && pl.normal().x.abs() < 1e-9, "{pl:?}");
     // Saved and opened again it still follows.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     run(&mut reopened, "parameters.change", json!({"name": "h", "expression": "35 mm"}));
     assert!(slanted(&reopened).height(Vec3::new(0.0, 0.0, 35.0)).abs() < 1e-6);
 }
@@ -343,7 +337,7 @@ fn a_plane_at_angle_saved_with_a_fixed_axis_stays_fixed() {
         }
     }
     assert_eq!(stripped, 1, "the reference is saved in the plane: {json}");
-    let mut old = Session::new(solidcraft_doc::Document::from_json(&json.to_string()).unwrap());
+    let mut old = Session::new(tanit_doc::Document::from_json(&json.to_string()).unwrap());
     run(&mut old, "parameters.change", json!({"name": "h", "expression": "50 mm"}));
     let pl = slanted(&old);
     // Followed, the plane would pass through the moved rim (0, 0, 50); with the axis fixed at
@@ -441,7 +435,7 @@ fn plane_at_angle_from_a_base_about_a_sketch_line_follows_the_line() {
     run(&mut s, "parameters.change", json!({"name": "d", "expression": "25 mm"}));
     through(&s, 25.0);
     // Saved and opened again it still follows.
-    let mut again = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut again = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     run(&mut again, "parameters.change", json!({"name": "d", "expression": "40 mm"}));
     through(&again, 40.0);
 }
@@ -547,7 +541,7 @@ fn an_axis_picked_on_a_moved_component_is_the_edge_at_the_pick() {
         .bodies
         .iter()
         .filter(|b| b.name.starts_with("Cube"))
-        .find(|b| b.body.classify_point(Vec3::new(45.5, -0.5, 0.5)).unwrap() == solidcraft_kernel::PointClass::Inside);
+        .find(|b| b.body.classify_point(Vec3::new(45.5, -0.5, 0.5)).unwrap() == tanit_kernel::PointClass::Inside);
     assert!(copy.is_some(), "the copy is turned about A's edge: {:?}", st.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
 }
 

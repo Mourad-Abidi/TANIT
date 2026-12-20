@@ -112,7 +112,7 @@ pub(super) fn heal_through_later_round(body: &Body, rec: &Brep, del: &BTreeSet<u
     if marks.is_empty() {
         return Ok(None);
     }
-    let stopped = || solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped());
+    let stopped = || tanit_smlib::stop::current().is_some_and(|s| s.is_stopped());
 
     // 1. The later round off (as Delete Face takes off a chain of rounds).
     let whole: Vec<usize> = later.iter().copied().collect();
@@ -315,7 +315,7 @@ fn past_later_neighbour(
     steps: &[History],
     picked: &[usize],
 ) -> Result<Option<(Body, Vec<History>)>> {
-    let stopped = || solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped());
+    let stopped = || tanit_smlib::stop::current().is_some_and(|s| s.is_stopped());
     let refs: Vec<&History> = steps.iter().collect();
     let crec = current.record();
     let origin = |g: usize| traced_body_face(&refs, g).filter(|o| o.len() == 1).and_then(|o| o.into_iter().next());
@@ -403,7 +403,7 @@ struct Undone {
 /// face, not by the feature alone, and the piece done again would not be the feature's whole
 /// change once the face is gone (a window cut into the volume a deleted round took away).
 fn undo_near(body: &Body, made: &BTreeSet<usize>, margin: f64, earlier: &Body, all_kept: bool, apart: &BTreeSet<usize>) -> Result<Option<Undone>> {
-    let stopped = || solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped());
+    let stopped = || tanit_smlib::stop::current().is_some_and(|s| s.is_stopped());
     let boolean = |a: &Body, b: &Body, op: crate::BoolOp| -> Result<Option<Option<Body>>> {
         match crate::boolean(a, b, op) {
             Ok(r) => Ok(Some(r)),

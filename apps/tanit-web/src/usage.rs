@@ -1,12 +1,12 @@
-//! Sends a usage statistics request with `fetch` (`solidcraft_ui_egui::usage_stats`): to its
+//! Sends a usage statistics request with `fetch` (`tanit_ui_egui::usage_stats`): to its
 //! endpoints only (`allowed_url`), without cookies or credentials. The answer comes on the channel; the page never
 //! waits on it.
 
 use std::sync::mpsc::Sender;
 
 use js_sys::Uint8Array;
-use solidcraft_ui_egui::agent_chat::backend::HttpRequest;
-use solidcraft_ui_egui::tickets::Reply;
+use tanit_ui_egui::agent_chat::backend::HttpRequest;
+use tanit_ui_egui::tickets::Reply;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
@@ -14,8 +14,7 @@ use crate::files::err;
 
 pub fn post(r: HttpRequest, done: Sender<Reply>) {
     spawn_local(async move {
-        let reply =
-            if solidcraft_ui_egui::usage_stats::allowed_url(&r.url) { send(&r).await } else { Err("not the usage statistics endpoint".into()) };
+        let reply = if tanit_ui_egui::usage_stats::allowed_url(&r.url) { send(&r).await } else { Err("not the usage statistics endpoint".into()) };
         let _ = done.send(reply);
     });
 }

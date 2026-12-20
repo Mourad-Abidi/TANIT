@@ -85,8 +85,7 @@ impl Presenter<'_> {
                     // Reserve the trailing button's actual translated width, then fill the rest with the picks.
                     let (r, clear) = ui
                         .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let clear =
-                                (!picks.is_empty()).then(|| crate::button(ui, solidcraft_ui_text::tr_by_id("ui.clear"), crate::Button::Small));
+                            let clear = (!picks.is_empty()).then(|| crate::button(ui, tanit_ui_text::tr_by_id("ui.clear"), crate::Button::Small));
                             (crate::selection_field(ui, &picks.join(", "), crate::Selection { active: false, filled: !picks.is_empty() }), clear)
                         })
                         .inner;
@@ -96,7 +95,7 @@ impl Presenter<'_> {
                     }
                     if let Some(clear) = clear {
                         self.track_focus(id, &clear);
-                        solidcraft_ui_registry::publish_target(&format!("intent:{id}:clear"), clear.rect);
+                        tanit_ui_registry::publish_target(&format!("intent:{id}:clear"), clear.rect);
                         if clear.clicked() {
                             self.post(id, Act::Set(ValueData::Reference(Vec::new())), Phase::Commit);
                         }
@@ -363,7 +362,7 @@ impl Presenter<'_> {
         if cardinality == Cardinality::Many || options.len() <= 4 {
             semantics(&group.response, if cardinality == Cardinality::Many { Role::Group } else { Role::RadioGroup }, title);
         }
-        solidcraft_ui_registry::publish_target(&format!("intent:{}", node.id), group.response.rect);
+        tanit_ui_registry::publish_target(&format!("intent:{}", node.id), group.response.rect);
         if let Some(o) = pick {
             let mut selected = if cardinality == Cardinality::Many { picks.to_vec() } else { Vec::new() };
             if selected.contains(&o.id) {

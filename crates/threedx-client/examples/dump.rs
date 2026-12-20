@@ -5,7 +5,7 @@
 #![allow(clippy::print_stderr)]
 
 fn main() {
-    if let Err(error) = solidcraft_3dx_client::start(
+    if let Err(error) = tanit_3dx_client::start(
         "SolidCraft dump",
         |event| println!("{event:?}"),
         |connected| {

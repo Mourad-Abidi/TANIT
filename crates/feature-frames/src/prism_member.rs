@@ -22,7 +22,7 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord)] // NaN-refusing tests, kept as written
 
 use cad_values::{Plane, Vec2, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// A member laid out: its section's frame at the line's start (the profile's own origin at the
 /// frame's origin, `x × y` along the line), the line's unit direction and length, and the

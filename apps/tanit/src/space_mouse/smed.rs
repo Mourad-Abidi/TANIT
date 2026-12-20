@@ -6,10 +6,10 @@
 //! is plain socket I/O here, so a test can stand in for the daemon with a socket pair.
 
 use smed_client::{API_VERSION, ClientMessage, Press, ServerMessage, to_line};
-use solidcraft_ui_egui::space_mouse::Axes;
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
+use tanit_ui_egui::space_mouse::Axes;
 
 /// The longest line smed sends is far below this; a longer one is no smed and ends the read.
 const MAX_LINE: usize = 64 * 1024;

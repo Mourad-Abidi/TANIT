@@ -172,13 +172,12 @@ fn a_bad_entry_stays_listed_as_refused_and_the_rest_of_the_library_reads() {
 fn an_unknown_field_inside_a_material_card_reads_as_newer() {
     let dir = tempfile::tempdir().unwrap();
     shop(dir.path(), ID);
-    let card = solidcraft_doc::physical_material::ValidatedCard::from_value(
-        &json!({"schema_version":1,"designation":"Original synthetic card","family":"other",
+    let card =
+        tanit_doc::physical_material::ValidatedCard::from_value(&json!({"schema_version":1,"designation":"Original synthetic card","family":"other",
         "sources":[{"id":"fixture","title":"Original invented constants","kind":"illustrative"}],
         "properties":[{"source_id":"fixture","data":{"kind":"elasticity","model":{
-            "symmetry":"isotropic","young_modulus_pa":12.25e9,"poisson_ratio":0.25}}}]}),
-    )
-    .unwrap();
+            "symmetry":"isotropic","young_modulus_pa":12.25e9,"poisson_ratio":0.25}}}]}))
+        .unwrap();
     let definition = Definition::Material(LibraryMaterial { name: "Carded".into(), density_g_cm3: 2.0, appearance: None, physical_card: Some(card) });
     let mut entry = serde_json::to_value(Entry::with_id(ID, "carded", definition, Provenance::default()).unwrap()).unwrap();
     let file = dir.path().join("materials/carded.json");
@@ -441,7 +440,7 @@ fn the_built_in_library_has_fixed_ids_and_todays_values() {
             from("crates/doc/embedded/assets/appearances/opaque_finishes.rs"),
             from("crates/doc/embedded/assets/appearances/starter_pack.rs")
         ],
-        [14, solidcraft_doc::appearance::LIBRARY.len(), solidcraft_doc::appearance::OPAQUE_FINISHES.len(), 34]
+        [14, tanit_doc::appearance::LIBRARY.len(), tanit_doc::appearance::OPAQUE_FINISHES.len(), 34]
     );
     // Written out, not read from the starter pack: renaming a preset there must fail here.
     assert_eq!(
@@ -739,7 +738,7 @@ fn hostile_place_lists_and_library_files_are_refused_with_a_reason() {
         let entry_file = !file.ends_with(MANIFEST_SUFFIX);
         let file = fuzz.join(file);
         let good = std::fs::read(&file).unwrap();
-        solidcraft_testkit::survives(&path(&file), &solidcraft_testkit::mutations(&good, true, seed), 2 * LIMITS.entries_per_kind, |bytes| {
+        tanit_testkit::survives(&path(&file), &tanit_testkit::mutations(&good, true, seed), 2 * LIMITS.entries_per_kind, |bytes| {
             put(&file, bytes);
             let found = scan(&Place::Library(path(&fuzz)));
             let Some(library) = found.libraries().first() else {

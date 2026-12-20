@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{AddParams, AddResult, CopyParams, CopyResult, ExportScriptParams, ExportScriptResult, PasteParams, PasteResult};
 use crate::Session;
@@ -319,7 +319,7 @@ const RELATIVE_CHILD: &str = "SOLIDCRAFT_TIMELINE_RELATIVE_CHILD";
 
 /// A new temporary folder for one test, removed when it goes out of scope, a panic included.
 fn temp_folder() -> tempfile::TempDir {
-    tempfile::Builder::new().prefix("solidcraft-timeline-schema-").tempdir_in(solidcraft_io::vfs::temp_dir()).unwrap_or_else(|e| panic!("{e}"))
+    tempfile::Builder::new().prefix("solidcraft-timeline-schema-").tempdir_in(tanit_io::vfs::temp_dir()).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// Add every step of a design's script in Warn, with its parameters: each `timeline.add` reply

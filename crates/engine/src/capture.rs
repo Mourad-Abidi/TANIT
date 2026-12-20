@@ -12,7 +12,7 @@ use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use solidcraft_viewport::{Camera, Rgb, Scene};
+use tanit_viewport::{Camera, Rgb, Scene};
 
 pub use self::body_labels::BodyLabels;
 use self::body_labels::BodyRef;
@@ -210,7 +210,7 @@ pub fn png_with_body_labels(
     if bodies.len() != scene.meshes.len() {
         return Err("the scene meshes do not match the design's shown bodies".into());
     }
-    let visibility = solidcraft_viewport::mesh_visibility(scene, cam, width as usize, height as usize)?;
+    let visibility = tanit_viewport::mesh_visibility(scene, cam, width as usize, height as usize)?;
     let renderer = installed();
     let Picture { mut rgba, renderer } = if transparent {
         rgba_transparent_with(renderer.as_deref(), scene, cam, width, height)?
@@ -218,14 +218,14 @@ pub fn png_with_body_labels(
         rgba_with(renderer.as_deref(), scene, cam, width, height)?
     };
     let labels = body_labels::overlay(&mut rgba, width, height, bodies, &visibility)?;
-    let bytes = solidcraft_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
+    let bytes = tanit_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
     Ok((Png { bytes, renderer }, labels))
 }
 
-fn snapshot_body_refs(session: &Session, world: &solidcraft_doc::ModelState) -> Result<Vec<BodyRef>, String> {
+fn snapshot_body_refs(session: &Session, world: &tanit_doc::ModelState) -> Result<Vec<BodyRef>, String> {
     // The document walks the same placements in world body order. A move or pose changes
     // their transforms, while each body's path and the occurrence at its end stay the same.
-    let paths = solidcraft_doc::world_body_paths(&session.doc, &session.model.state());
+    let paths = tanit_doc::world_body_paths(&session.doc, &session.model.state());
     if paths.len() != world.bodies.len() {
         return Err("the placement paths do not match the design's world bodies".into());
     }
@@ -281,12 +281,12 @@ fn validate_picture(picture: Picture, width: u32, height: u32) -> Result<Picture
 /// [`png`] with `renderer` instead of the installed one.
 pub fn png_with(renderer: Option<&Renderer>, scene: &Scene, cam: &Camera, width: u32, height: u32) -> Result<Png, String> {
     let Picture { rgba, renderer } = rgba_with(renderer, scene, cam, width, height)?;
-    let bytes = solidcraft_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
+    let bytes = tanit_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
     Ok(Png { bytes, renderer })
 }
 
 /// [`rgba_with`] on a transparent background: `scene` drawn over black and over white, each
-/// pixel's alpha recovered from the difference ([`solidcraft_viewport::unblend`]). Straight RGBA:
+/// pixel's alpha recovered from the difference ([`tanit_viewport::unblend`]). Straight RGBA:
 /// alpha 0 where nothing is drawn, 255 on an opaque body, in between on anti-aliased edges,
 /// see-through bodies and faded lines. Any renderer, at the cost of two drawings.
 /// `scene.background` is put back as it was, also on an error.
@@ -295,7 +295,7 @@ pub fn rgba_transparent_with(renderer: Option<&Renderer>, scene: &mut Scene, cam
     let drawn = over_black_and_white(renderer, scene, cam, width, height);
     scene.background = keep;
     let (over_black, mut over_white) = drawn?;
-    solidcraft_viewport::unblend(&mut over_white.rgba, &over_black.rgba);
+    tanit_viewport::unblend(&mut over_white.rgba, &over_black.rgba);
     Ok(over_white)
 }
 
@@ -313,7 +313,7 @@ fn over_black_and_white(renderer: Option<&Renderer>, scene: &mut Scene, cam: &Ca
 /// [`rgba_transparent_with`] by the installed renderer, as PNG.
 pub fn png_transparent(scene: &mut Scene, cam: &Camera, width: u32, height: u32) -> Result<Png, String> {
     let Picture { rgba, renderer } = rgba_transparent_with(installed().as_deref(), scene, cam, width, height)?;
-    let bytes = solidcraft_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
+    let bytes = tanit_viewport::png(width as usize, height as usize, rgba).ok_or_else(|| "PNG encoding failed".to_string())?;
     Ok(Png { bytes, renderer })
 }
 
@@ -336,7 +336,7 @@ mod tests {
 
     #[test]
     fn snapshot_names_a_nested_body_beyond_ten_thousand_placements() {
-        use solidcraft_doc::{Component, IDENTITY, Occurrence};
+        use tanit_doc::{Component, IDENTITY, Occurrence};
 
         let mut session = Session::default();
         session.execute("solid.box", &json!({"length": 1, "width": 1, "height": 1, "body_name": "Root"})).unwrap();

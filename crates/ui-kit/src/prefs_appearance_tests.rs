@@ -5,8 +5,8 @@ use crate::prefs_appearance_page::*;
 use crate::prefs_window::{Host, HostPage, Labels, Options, Page, State, show};
 use crate::test_support::pointer;
 use crate::{Icon, settings_search};
-use solidcraft_theme::ColorVision;
-use solidcraft_ui_registry as registry;
+use tanit_theme::ColorVision;
+use tanit_ui_registry as registry;
 
 /// A host with no SolidCraft code: it keeps the settings and the window's state, counts its hooks,
 /// and can change its theme from its own theme rows, as a host's theme browser does.
@@ -151,7 +151,7 @@ fn the_defaults_are_the_settings_a_fresh_install_starts_from() {
 /// kit has it: the ids the page names, the colour vision modes and the policy note.
 #[test]
 fn the_pages_words_are_in_the_shared_catalogue() {
-    let english: serde_json::Map<String, serde_json::Value> = serde_json::from_str(solidcraft_ui_text::SHARED_ENGLISH).unwrap();
+    let english: serde_json::Map<String, serde_json::Value> = serde_json::from_str(tanit_ui_text::SHARED_ENGLISH).unwrap();
     let source = include_str!("prefs_appearance_page.rs");
     let mut ids: Vec<&str> = source.split("tr_by_id(\"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
     assert!(ids.len() > 10 && ids.contains(&"ui.theme") && ids.contains(&"ui.colour_vision_mode"), "the page's ids are read: {ids:?}");

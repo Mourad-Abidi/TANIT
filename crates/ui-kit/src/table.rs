@@ -3,7 +3,7 @@ use super::metrics::*;
 use crate::BackingTooltipExt as _;
 use crate::{Container, Surface};
 use egui::{Response, Ui, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 // Match the upstream capacity of persisted column widths, including wide configuration tables.
 const MAX_COLUMNS: usize = 1024;
@@ -296,8 +296,8 @@ fn table_sized<'a, R>(
                 })
         })
         .inner;
-    solidcraft_ui_registry::publish_rect(&format!("dialog:table:{id}:viewport"), output.inner_rect);
-    solidcraft_ui_registry::publish_count(&format!("dialog:table:{id}:content_width"), f64::from(output.content_size.x));
+    tanit_ui_registry::publish_rect(&format!("dialog:table:{id}:viewport"), output.inner_rect);
+    tanit_ui_registry::publish_count(&format!("dialog:table:{id}:content_width"), f64::from(output.content_size.x));
     // The nested horizontal ScrollArea consumes vertical scroll targets too. Request the
     // reveal here so it reaches the card's vertical scroller, only after an explicit action.
     if let Some(rect) = reveal {
@@ -404,11 +404,11 @@ impl<'a> Table<'a> {
     /// table's one shared header. Aliases do not create additional widgets.
     pub(crate) fn header_aliases(&self, id: &str) {
         for (index, column) in self.columns.iter().enumerate() {
-            if let Some(rect) = solidcraft_ui_registry::rect_of(&format!("dialog:column:{}:{}", self.id, column.label)) {
-                solidcraft_ui_registry::publish_rect(&format!("dialog:column:{id}:{}", column.label), rect);
+            if let Some(rect) = tanit_ui_registry::rect_of(&format!("dialog:column:{}:{}", self.id, column.label)) {
+                tanit_ui_registry::publish_rect(&format!("dialog:column:{id}:{}", column.label), rect);
             }
-            if let Some(rect) = solidcraft_ui_registry::rect_of(&format!("dialog:column_divider:{}:{index}", self.id)) {
-                solidcraft_ui_registry::publish_target(&format!("dialog:column_divider:{id}:{index}"), rect);
+            if let Some(rect) = tanit_ui_registry::rect_of(&format!("dialog:column_divider:{}:{index}", self.id)) {
+                tanit_ui_registry::publish_target(&format!("dialog:column_divider:{id}:{index}"), rect);
             }
         }
     }
@@ -511,7 +511,7 @@ impl<'a> Table<'a> {
         }
         let count =
             selection.range().map_or(0, |(rows, columns)| (rows.end() - rows.start() + 1).saturating_mul(columns.end() - columns.start() + 1));
-        solidcraft_ui_registry::publish_count(&format!("dialog:table:{}:selection:cells", self.id), count as f64);
+        tanit_ui_registry::publish_count(&format!("dialog:table:{}:selection:cells", self.id), count as f64);
         let t = Tokens::get();
         if block.is_positive() {
             // The visual cell box includes padding around the content. The stroke stays
@@ -521,7 +521,7 @@ impl<'a> Table<'a> {
             let ppp = ui.ctx().pixels_per_point().max(0.5);
             block.min = (block.min.to_vec2() * ppp).round().to_pos2() / ppp;
             block.max = (block.max.to_vec2() * ppp).round().to_pos2() / ppp;
-            solidcraft_ui_registry::publish_rect(&format!("dialog:table:{}:selection", self.id), block);
+            tanit_ui_registry::publish_rect(&format!("dialog:table:{}:selection", self.id), block);
             if let Some(paint) = &self.cell_paint {
                 let card = super::CardSurface(t);
                 paint.painter.set(paint.fill, card.cell_selection(block));
@@ -608,10 +608,7 @@ impl<'a> Table<'a> {
             let ppp = ui.ctx().pixels_per_point().max(0.5);
             let x = (divider_x * ppp).round() / ppp;
             ui.painter().vline(x, y_range, super::CardSurface(t).rule_stroke());
-            solidcraft_ui_registry::publish_rect(
-                &format!("dialog:table:{}:frozen_right_divider", self.id),
-                egui::Rect::from_x_y_ranges(x..=x, y_range),
-            );
+            tanit_ui_registry::publish_rect(&format!("dialog:table:{}:frozen_right_divider", self.id), egui::Rect::from_x_y_ranges(x..=x, y_range));
         }
     }
 
@@ -659,7 +656,7 @@ impl<'a> Table<'a> {
                     }
                 },
             );
-            solidcraft_ui_registry::publish_rect(&format!("dialog:column:{}:{}", self.id, column.label), placed.rect);
+            tanit_ui_registry::publish_rect(&format!("dialog:column:{}:{}", self.id, column.label), placed.rect);
             let is_frozen_right = index >= self.columns.len().saturating_sub(trailing);
             if !is_frozen_right
                 && index + 1 < self.columns.len()
@@ -688,7 +685,7 @@ impl<'a> Table<'a> {
         let response = ui
             .interact(grip, ui.make_persistent_id((&self.id, "column_divider", index)), egui::Sense::click_and_drag())
             .on_hover_cursor(egui::CursorIcon::ResizeColumn);
-        solidcraft_ui_registry::publish_target(&format!("dialog:column_divider:{}:{index}", self.id), grip);
+        tanit_ui_registry::publish_target(&format!("dialog:column_divider:{}:{index}", self.id), grip);
         if response.hovered() || response.dragged() {
             let inset = row.height() * 0.25;
             ui.painter().vline(x, row.top() + inset..=row.bottom() - inset, t.control_border_stroke(t.control_border));
@@ -771,8 +768,8 @@ impl<'a> Table<'a> {
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::DisclosureTriangle, ui.is_enabled(), *open, label));
         ui.ctx().accesskit_node_builder(response.id, |node| node.set_expanded(*open));
         let id = format!("dialog:table:{}:group:{key}", self.id);
-        solidcraft_ui_registry::publish_rect(&id, rect);
-        solidcraft_ui_registry::publish_handle(&id, rect.center());
+        tanit_ui_registry::publish_rect(&id, rect);
+        tanit_ui_registry::publish_handle(&id, rect.center());
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     }
 
@@ -859,11 +856,11 @@ impl<'a> Table<'a> {
                 egui::Rect::from_min_size(full.min + vec2(self.scroll_x, 0.0), vec2(full.width().min(self.view_width).max(0.0), full.height()));
             (shown, ui.interact(shown, ui.make_persistent_id((&self.id, "add_prompt")), egui::Sense::click()))
         };
-        paint_icon_button(ui, rect, &response, solidcraft_ui_text::tr_label(label), false);
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), solidcraft_ui_text::tr_label(label)));
-        solidcraft_ui_registry::publish_handle(&format!("dialog:table:{}:add", self.id), rect.center());
-        solidcraft_ui_registry::publish_rect(&format!("dialog:table:{}:add", self.id), rect);
-        response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(solidcraft_ui_text::tr_label(tooltip))
+        paint_icon_button(ui, rect, &response, tanit_ui_text::tr_label(label), false);
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), tanit_ui_text::tr_label(label)));
+        tanit_ui_registry::publish_handle(&format!("dialog:table:{}:add", self.id), rect.center());
+        tanit_ui_registry::publish_rect(&format!("dialog:table:{}:add", self.id), rect);
+        response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(tanit_ui_text::tr_label(tooltip))
     }
 
     fn row_content(&mut self, ui: &mut Ui, key: &str, selected: bool, force: bool, add: impl FnOnce(&mut TableRow<'_>)) -> Response {
@@ -942,7 +939,7 @@ impl<'a> Table<'a> {
             self.background(ui.painter(), egui::Shape::rect_filled(rect, t.radius_md, t.hover));
         }
         response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, key));
-        solidcraft_ui_registry::publish_rect(&format!("dialog:table:{}:{key}", self.id), rect);
+        tanit_ui_registry::publish_rect(&format!("dialog:table:{}:{key}", self.id), rect);
         let compact = self.is_compact();
         ui.push_id((&self.id, key), |ui| {
             add(&mut TableRow {
@@ -1011,7 +1008,7 @@ impl TableRow<'_> {
         let label = self.columns.get(self.column).map_or("", |c| c.label);
         let at = egui::Rect::from_min_size(egui::pos2(self.left, self.rect.top()), vec2(width, self.rect.height()));
         let placed = self.placed.get(self.column).copied().unwrap_or(PlacedCell { rect: at, clip_left: None, clip_right: None });
-        solidcraft_ui_registry::publish_rect(&format!("{}:cell:{label}", self.id), placed.rect);
+        tanit_ui_registry::publish_rect(&format!("{}:cell:{label}", self.id), placed.rect);
         self.column += 1;
         self.left += width + Tokens::get().space_8;
         let mut stack = info.with_tag_value(super::layout::LABEL, label.to_owned());
@@ -1033,7 +1030,7 @@ impl TableRow<'_> {
                     ui.set_clip_rect(placed.clip(ui.clip_rect()));
                     // Native dropdowns use the same inside focus border as cell editors.
                     // Keep this local to table cells; regular forms retain their styling.
-                    let focus = solidcraft_theme::TabAccent::number_focus_color(ui);
+                    let focus = tanit_theme::TabAccent::number_focus_color(ui);
                     let t = Tokens::get();
                     let visuals = ui.visuals_mut();
                     visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, t.control_border.lerp_to_gamma(t.form_dim, 0.35));
@@ -1069,10 +1066,10 @@ pub fn label_actions(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui)) {
 fn header_label(ui: &mut Ui, label: &str) {
     let t = Tokens::get();
     ui.add(
-        egui::Label::new(egui::RichText::new(solidcraft_ui_text::tr_label(label)).font(crate::type_face::semibold(t.font_small)).color(t.form_dim))
+        egui::Label::new(egui::RichText::new(tanit_ui_text::tr_label(label)).font(crate::type_face::semibold(t.font_small)).color(t.form_dim))
             .truncate(),
     )
-    .backing_on_hover_text(solidcraft_ui_text::tr_label(label));
+    .backing_on_hover_text(tanit_ui_text::tr_label(label));
 }
 
 /// How a table orders its rows by one column. `Listed` keeps the order the owner gave them.
@@ -1145,7 +1142,7 @@ pub fn sort_header(ui: &mut Ui, label: &str, sort: &mut Sort) -> Response {
     if response.hovered() {
         ui.painter().rect_filled(rect, t.control_radius, t.hover);
     }
-    let text = solidcraft_ui_text::tr_label(label);
+    let text = tanit_ui_text::tr_label(label);
     let font = crate::type_face::semibold(t.font_small);
     let width = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), t.form_dim).size().x.ceil();
     let text_rect = egui::Rect::from_min_max(rect.min, egui::pos2((rect.left() + width).min(rect.right() - t.space_14 - t.space_4), rect.bottom()));
@@ -1168,7 +1165,7 @@ pub fn sort_header(ui: &mut Ui, label: &str, sort: &mut Sort) -> Response {
         Sort::Descending => "Back to the original order",
     };
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), text));
-    response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(solidcraft_ui_text::tr_label(tip))
+    response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(tanit_ui_text::tr_label(tip))
 }
 
 /// Column removal appears inside the hovered header only. Keeps the former × button handle.
@@ -1186,8 +1183,8 @@ pub fn removable_header(ui: &mut Ui, label: &str) -> bool {
         return false;
     }
     let response = super::actions::icon_button_colored(ui, button, "close", "Remove the column", Some(t.form_error));
-    solidcraft_ui_registry::publish_handle(&format!("dialog:button:{label}:×"), button.center());
-    solidcraft_ui_registry::publish_rect(&format!("dialog:button:{label}:×"), button);
+    tanit_ui_registry::publish_handle(&format!("dialog:button:{label}:×"), button.center());
+    tanit_ui_registry::publish_rect(&format!("dialog:button:{label}:×"), button);
     response.clicked()
 }
 
@@ -1198,11 +1195,11 @@ pub fn bin_button(ui: &mut Ui, tooltip: &str) -> Response {
     let (rect, _) = ui.allocate_exact_size(vec2(size, size), egui::Sense::hover());
     let response = super::actions::icon_button_colored(ui, rect, "delete", tooltip, Some(t.form_error));
     for (row, label) in
-        [("Actions", "Delete"), ("Actions", "×"), (super::layout::label(ui), solidcraft_ui_text::tr_label("Delete")), (super::layout::label(ui), "×")]
+        [("Actions", "Delete"), ("Actions", "×"), (super::layout::label(ui), tanit_ui_text::tr_label("Delete")), (super::layout::label(ui), "×")]
     {
         let key = format!("dialog:button:{row}:{label}");
-        solidcraft_ui_registry::publish_handle(&key, rect.center());
-        solidcraft_ui_registry::publish_rect(&key, rect);
+        tanit_ui_registry::publish_handle(&key, rect.center());
+        tanit_ui_registry::publish_rect(&key, rect);
     }
     response
 }
@@ -1230,15 +1227,15 @@ pub fn plus_button(ui: &mut Ui, label: &str) -> Response {
     let (rect, _) = ui.allocate_exact_size(vec2(size, size), egui::Sense::hover());
     let response = super::actions::icon_button_at(ui, rect, "plus", label);
     let key = format!("dialog:button:{}:{label}", super::layout::label(ui));
-    solidcraft_ui_registry::publish_handle(&key, rect.center());
-    solidcraft_ui_registry::publish_rect(&key, rect);
+    tanit_ui_registry::publish_handle(&key, rect.center());
+    tanit_ui_registry::publish_rect(&key, rect);
     response
 }
 
 fn add_menu_button<R>(ui: &mut Ui, label: &str, sibling_label: &str, tooltip: &str, handle: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     let t = Tokens::get();
-    let shown = solidcraft_ui_text::tr_label(label);
-    let sibling = solidcraft_ui_text::tr_label(sibling_label);
+    let shown = tanit_ui_text::tr_label(label);
+    let sibling = tanit_ui_text::tr_label(sibling_label);
     let font = egui::FontId::proportional(t.font_label);
     let text_w = ui
         .painter()
@@ -1251,9 +1248,9 @@ fn add_menu_button<R>(ui: &mut Ui, label: &str, sibling_label: &str, tooltip: &s
     let (rect, response) = ui.allocate_exact_size(vec2(width, t.control_height), egui::Sense::click());
     paint_icon_button(ui, rect, &response, shown, true);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), shown));
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(solidcraft_ui_text::tr_label(tooltip));
-    solidcraft_ui_registry::publish_handle(handle, rect.center());
-    solidcraft_ui_registry::publish_rect(handle, rect);
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).backing_on_hover_text(tanit_ui_text::tr_label(tooltip));
+    tanit_ui_registry::publish_handle(handle, rect.center());
+    tanit_ui_registry::publish_rect(handle, rect);
     let popup = Container::new(ui.ctx(), Surface::Popup).menu(&response).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
     let open = popup.is_open();
     let result = popup.show(|ui| super::scope(ui, add)).map(|r| r.inner);
@@ -1278,14 +1275,14 @@ pub fn add_row_button<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> Option<
 /// Active configuration status, on the same line as the name and optional Apply action.
 pub fn active_pill(ui: &mut Ui) {
     let t = Tokens::get();
-    let label = solidcraft_ui_text::tr_label("Active");
+    let label = tanit_ui_text::tr_label("Active");
     let width = label_width(ui, label) + t.space_16;
     let (rect, response) = ui.allocate_exact_size(vec2(width, t.font_small + t.space_6), egui::Sense::hover());
     ui.painter().rect(rect, t.radius_xl, t.control_fill, t.control_border_stroke(t.control_border), egui::StrokeKind::Inside);
     super::text::paint_text(ui, rect.shrink2(vec2(t.space_8, 0.0)), label, crate::type_face::semibold(t.font_small), t.form_primary, false);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), label));
-    solidcraft_ui_registry::publish_handle(&format!("dialog:inline:{label}"), rect.center());
-    solidcraft_ui_registry::publish_rect(&format!("dialog:inline:{label}"), rect);
+    tanit_ui_registry::publish_handle(&format!("dialog:inline:{label}"), rect.center());
+    tanit_ui_registry::publish_rect(&format!("dialog:inline:{label}"), rect);
 }
 
 #[cfg(test)]

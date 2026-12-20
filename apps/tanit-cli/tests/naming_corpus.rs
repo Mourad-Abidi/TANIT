@@ -23,14 +23,14 @@
 // clippy.toml `allow-print-in-tests` covers only #[test] functions.
 #![allow(clippy::print_stderr)]
 
-use solidcraft_engine::geom::prelude::*;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::{FaceAttachmentStatus, Feature, FeatureKind, ModelBody, ModelState, PlaneRef, naming};
+use tanit_engine::Session;
+use tanit_engine::doc::{FaceAttachmentStatus, Feature, FeatureKind, ModelBody, ModelState, PlaneRef, naming};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -61,8 +61,8 @@ fn designs() -> Vec<(String, Source)> {
     add("regressions", root.join("examples/regressions"), "json");
     add("demo", root.join("examples/demo"), "json");
     add("typical", root.join("tests/action_matrix/designs"), "json");
-    add("demo", root.join("tests/action_matrix/designs"), solidcraft_engine::io::DESIGN_EXT);
-    add("fixtures", root.join("crates/engine/src/tests/fixtures"), solidcraft_engine::io::DESIGN_EXT);
+    add("demo", root.join("tests/action_matrix/designs"), tanit_engine::io::DESIGN_EXT);
+    add("fixtures", root.join("crates/engine/src/tests/fixtures"), tanit_engine::io::DESIGN_EXT);
     add("hole_matrix", root.join("tests/hole_matrix/old-0.9"), "json");
     add("taper", root.join("tests/taper/before-1014"), "json");
     add("projection", root.join("tests/projection/before-1508"), "json");
@@ -72,7 +72,7 @@ fn designs() -> Vec<(String, Source)> {
     for c in cases {
         out.push((format!("oracle/{}", c.file_name().unwrap_or_default().to_string_lossy()), Source::File(c.join("recipe.json"))));
     }
-    for sample in solidcraft_engine::sample::samples() {
+    for sample in tanit_engine::sample::samples() {
         let stem: String = sample.name.to_lowercase().split_whitespace().collect::<Vec<_>>().join("-");
         out.push((format!("samples/{stem}"), Source::Sample(sample.script)));
     }
@@ -82,10 +82,10 @@ fn designs() -> Vec<(String, Source)> {
 /// Builds a design. A design file (also a design saved as JSON) is opened, and a script is run. A
 /// `.sc` file (or one of an older extension) is opened whether it holds a container or JSON.
 fn load(source: &Source) -> Result<Session, String> {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let script = match source {
         Source::Sample(script) => script(),
-        Source::File(path) if solidcraft_engine::io::is_design_container_path(path) => {
+        Source::File(path) if tanit_engine::io::is_design_container_path(path) => {
             s.execute("doc.open", &json!({"path": path.to_string_lossy()})).map_err(|e| e.to_string())?;
             return Ok(s);
         }
@@ -176,7 +176,7 @@ fn record_refs(out: &mut Vec<(String, bool)>, s: &Session, f: &Feature) {
     // Faces a feature picks by point and stores by name (shell, draft, hole, …).
     let explicit_emboss = matches!(&f.kind, FeatureKind::Emboss { face: Some(_), .. });
     if f.face_names.iter().any(|n| !n.is_empty()) {
-        let fst = solidcraft_engine::doc::face_point_state(doc, &before, &f.kind, f.component).unwrap();
+        let fst = tanit_engine::doc::face_point_state(doc, &before, &f.kind, f.component).unwrap();
         for (k, (p, n)) in f.kind.face_points().into_iter().zip(&f.face_names).enumerate() {
             if n.is_empty() {
                 continue;
@@ -212,8 +212,8 @@ fn record_refs(out: &mut Vec<(String, bool)>, s: &Session, f: &Feature) {
         let named = |k: usize| f.edge_names.get(k).filter(|n| !n.is_empty());
         match &f.kind {
             FeatureKind::Fillet { edges, body, .. } | FeatureKind::Chamfer { edges, body, .. } => {
-                let pts: Vec<Vec3> = solidcraft_engine::doc::plain(edges);
-                match solidcraft_engine::doc::blend_target(&before, body, &pts).ok().and_then(|i| before.bodies.get(i)) {
+                let pts: Vec<Vec3> = tanit_engine::doc::plain(edges);
+                match tanit_engine::doc::blend_target(&before, body, &pts).ok().and_then(|i| before.bodies.get(i)) {
                     Some(b) => {
                         for (k, p) in pts.iter().enumerate() {
                             if let Some(n) = named(k) {
@@ -226,7 +226,7 @@ fn record_refs(out: &mut Vec<(String, bool)>, s: &Session, f: &Feature) {
             }
             FeatureKind::SheetConvert { body, bends, .. } => match before.body(body) {
                 Some(b) => {
-                    for (k, p) in solidcraft_engine::doc::plain::<Vec3, _>(bends).iter().enumerate() {
+                    for (k, p) in tanit_engine::doc::plain::<Vec3, _>(bends).iter().enumerate() {
                         if let Some(n) = named(k) {
                             edge(out, b, k, n, *p);
                         }
@@ -240,10 +240,10 @@ fn record_refs(out: &mut Vec<(String, bool)>, s: &Session, f: &Feature) {
             FeatureKind::SheetFlange { .. } | FeatureKind::SheetHem { .. } => {
                 let pts: Vec<Vec3> = match &f.kind {
                     FeatureKind::SheetFlange { edges, .. } => edges.iter().map(|e| e.point.0).collect(),
-                    FeatureKind::SheetHem { edges, .. } => solidcraft_engine::doc::plain(edges),
+                    FeatureKind::SheetHem { edges, .. } => tanit_engine::doc::plain(edges),
                     _ => Vec::new(),
                 };
-                let finds = |sh: &solidcraft_engine::doc::SurfaceSheet, n: &str, p: Vec3| {
+                let finds = |sh: &tanit_engine::doc::SurfaceSheet, n: &str, p: Vec3| {
                     let hit = before.body(&sh.body).and_then(|b| naming::locate_edge(b, n, p).ok());
                     hit.is_some_and(|hit| matches!(sh.free_edge_at(hit.point), Ok(Some(_))))
                 };
@@ -293,7 +293,7 @@ fn record_refs(out: &mut Vec<(String, bool)>, s: &Session, f: &Feature) {
             FaceAttachmentStatus::Legacy { .. } => match name {
                 // The face its name finds, as the sketch finds it.
                 Some(n) => {
-                    let fst = solidcraft_engine::doc::state_in_frame(doc, &before, f.component).unwrap();
+                    let fst = tanit_engine::doc::state_in_frame(doc, &before, f.component).unwrap();
                     match naming::locate_face(&fst, n, *at) {
                         Some(hit) => format!("by name: {}{}", face_label(&fst, hit.body, hit.face), flags(&[(!hit.verified, "geometric")])),
                         None => {
@@ -334,9 +334,9 @@ fn saves_alike(s: &Session) -> Result<(), String> {
     if !s.doc.binary_data().is_empty() {
         return Ok(());
     }
-    let saved = solidcraft_engine::io::write_design(&s.doc).map_err(|e| format!("it does not save as JSON ({e})"))?;
-    let opened = solidcraft_engine::io::read_design(&saved).map_err(|e| format!("the JSON it saves does not open again ({e})"))?;
-    let again = solidcraft_engine::io::write_design(&opened).map_err(|e| format!("opened again, it does not save ({e})"))?;
+    let saved = tanit_engine::io::write_design(&s.doc).map_err(|e| format!("it does not save as JSON ({e})"))?;
+    let opened = tanit_engine::io::read_design(&saved).map_err(|e| format!("the JSON it saves does not open again ({e})"))?;
+    let again = tanit_engine::io::write_design(&opened).map_err(|e| format!("opened again, it does not save ({e})"))?;
     if again == saved {
         return Ok(());
     }
@@ -566,7 +566,7 @@ fn kernel_run(results: &[(String, Result<(Build, Build), String>)], kernel: &str
 /// records were still read: the lines that make the record of a held body, most first. `None`
 /// when no record of a held body was read.
 fn record_reads_report() -> Option<String> {
-    let reads = solidcraft_kernel::record_reads();
+    let reads = tanit_kernel::record_reads();
     if reads.reads == 0 {
         return None;
     }
@@ -723,7 +723,7 @@ fn check(designs: Vec<(String, Source)>, whole: bool) {
     // The kernel `SOLIDCRAFT_KERNEL` names, as the CLI registers it (none by default, and none for
     // the loopback, which the router handles itself, unless `SOLIDCRAFT_LOOPBACK_OPERATIONS=1`
     // registers its operations).
-    let registered = solidcraft_cli::install_kernel();
+    let registered = tanit_cli::install_kernel();
     // Every design is built twice, as two jobs: (design, which build). The heaviest go first.
     let rank = |name: &str| HEAVIEST.iter().position(|h| *h == name).unwrap_or(HEAVIEST.len());
     let mut jobs: Vec<(usize, usize)> = (0..designs.len()).flat_map(|d| [(d, 0), (d, 1)]).collect();
@@ -762,14 +762,14 @@ fn check(designs: Vec<(String, Source)>, whole: bool) {
     // What fell back to solidcore with a kernel registered, by kind: the operations it has yet to
     // take.
     if let Some(kernel) = registered {
-        let fallbacks = solidcraft_kernel::held_kernel::fallbacks();
+        let fallbacks = tanit_kernel::held_kernel::fallbacks();
         eprintln!("kernel {kernel}: {} fallback(s) to solidcore", fallbacks.iter().map(|(_, n)| n).sum::<u64>());
         for (what, n) in &fallbacks {
             eprintln!("  {n:>6}  {what}");
         }
         // Per operation, what the kernel made of what it was asked, and the operands it imported
         // (a route of single operations) with the time that took.
-        for ((op, by), c) in solidcraft_kernel::held_kernel::counts() {
+        for ((op, by), c) in tanit_kernel::held_kernel::counts() {
             eprintln!(
                 "  {op} on {by}: {} made, {} declined, {} failed ({} refused by solidcore too), {} on operands not its own, {} imported in {:.3} s",
                 c.made,

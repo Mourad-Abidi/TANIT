@@ -7,7 +7,7 @@ use crate::{Document, FeatureKind, Model, PlaneRef};
 
 /// A real design: a sketched disc and its extrusion, and a parameter.
 fn design() -> Document {
-    use solidcraft_sketch::Sketch;
+    use tanit_sketch::Sketch;
     let mut d = Document::new("Plate");
     d.set_param("depth", "5 mm", Some("mm"), None).unwrap();
     let mut sketch = Sketch::new();

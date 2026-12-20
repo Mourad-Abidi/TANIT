@@ -482,7 +482,7 @@ fn project_records(
 /// piece too big for a sketch spline is left to the sketch import, which draws it as before.)
 fn knotted_pieces(degree: f64, ctrl: &[Vec2], knots: &[f64], weights: &[f64], work: &mut usize) -> Option<Vec<Geom2>> {
     use cad_values::Vec3;
-    use solidcraft_geom::bspline::{self, HPoint};
+    use tanit_geom::bspline::{self, HPoint};
     let (n, max) = (ctrl.len(), cad_values::MAX_BEZIER_DEGREE);
     if !(degree.is_finite() && degree >= 1.0 && degree <= max as f64 && degree.fract() == 0.0) {
         return None;

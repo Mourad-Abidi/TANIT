@@ -1,7 +1,7 @@
 use crate::SolveApp;
 use crate::selection_mode;
 use crate::ui_intent::*;
-use solidcraft_engine::PickMode;
+use tanit_engine::PickMode;
 
 enum Choice {
     Heading,
@@ -58,7 +58,7 @@ impl SelectionFilter {
 }
 
 fn message(key: &str) -> Text {
-    super::command_catalog::label(key, solidcraft_ui_text::tr_label(key))
+    super::command_catalog::label(key, tanit_ui_text::tr_label(key))
 }
 
 fn mode_target(current: PickMode, mode: PickMode, toggle: bool) -> PickMode {

@@ -1,6 +1,6 @@
 //! Submitted gesture transforms and acceptance status, never measured shape motion.
 use super::*;
-use solidcraft_engine::forms_prototype::validation::Stamp;
+use tanit_engine::forms_prototype::validation::Stamp;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Value {
@@ -34,9 +34,9 @@ pub(super) fn gizmo_value(change: crate::gizmo::Change, drag: &Drag, handle: cra
         crate::gizmo::Change::Translate(delta) if drag.scale => {
             let factors = if handle == crate::gizmo::Handle::Ball {
                 let (r, u, _) = camera.basis();
-                solidcraft_kernel::services::form_transform::uniform_factors(delta, drag.length, r, u)
+                tanit_kernel::services::form_transform::uniform_factors(delta, drag.length, r, u)
             } else {
-                solidcraft_kernel::services::form_transform::scale_factors(delta, drag.length, drag.basis)
+                tanit_kernel::services::form_transform::scale_factors(delta, drag.length, drag.basis)
             };
             Value::Scale(factors)
         }
@@ -82,11 +82,11 @@ pub(super) fn current(app: &SolveApp) -> Option<Snapshot> {
     finite.then_some(Snapshot { value: feedback.value, basis: feedback.basis, soft: feedback.soft, phase })
 }
 pub(super) fn text(app: &SolveApp, snapshot: Snapshot) -> String {
-    let locale = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let locale = tanit_ui_text::Locale::for_language(&app.preferences.language);
     let length = |v: f64| crate::prefs::format_length(if v.abs() < 1e-12 { 0.0 } else { v }, &app.session.doc.units, app.preferences.length_decimals);
     let value = match snapshot.value {
         Value::Move(delta) => {
-            let (magnitude, components) = solidcraft_kernel::services::form_transform::translation_measure(delta, snapshot.basis);
+            let (magnitude, components) = tanit_kernel::services::form_transform::translation_measure(delta, snapshot.basis);
             let components = components.map(length);
             tr!(locale, "forms.feedback.move", distance = &length(magnitude), x = &components[0], y = &components[1], z = &components[2])
         }

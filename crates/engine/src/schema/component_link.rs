@@ -16,7 +16,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcraft_geom::Vec3Geom as _;
+use tanit_geom::Vec3Geom as _;
 
 use super::check::{located, whole};
 use super::config::RowRef;

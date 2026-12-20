@@ -56,8 +56,8 @@ fn icon_data() -> Result<(), String> {
         if ok { Ok(s.to_ascii_lowercase()) } else { Err(format!("{what}: `{s}` is not #rrggbb")) }
     };
     let rgb = |h: &str| format!("[0x{}, 0x{}, 0x{}]", &h[1..3], &h[3..5], &h[5..7]);
-    println!("cargo:rerun-if-changed={}", solidcraft_color::ICON_PALETTE_PATH);
-    let palette = solidcraft_color::ICON_PALETTE.parse::<toml::Table>().map_err(|e| e.to_string())?;
+    println!("cargo:rerun-if-changed={}", tanit_color::ICON_PALETTE_PATH);
+    let palette = tanit_color::ICON_PALETTE.parse::<toml::Table>().map_err(|e| e.to_string())?;
     let roles = palette.get("roles").and_then(toml::Value::as_table).ok_or("palette.toml: no [roles]")?;
     let names: Vec<&String> = roles.keys().collect();
     let mut out = String::new();

@@ -1,14 +1,14 @@
 //! The Move window's main value: the one the canvas box shows and the keyboard types into.
 //! It follows the move type, because each type uses a different value.
 use serde_json::json;
-use solidcraft_engine::PickMode;
+use tanit_engine::PickMode;
 
 use super::*;
 use crate::Services;
 use crate::dialogs::Dialog;
 
 fn move_dialog(mode: usize) -> Dialog {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
     let mut app = SolveApp::new(s, Services::default());
     app.start("solid.move");
@@ -226,7 +226,7 @@ fn rotate_handle_follows_an_offset_axis_and_preserves_full_turns() {
 /// box before enough geometry is picked to draw a handle.
 #[test]
 fn every_move_type_has_somewhere_to_put_its_value_box() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
     let app = SolveApp::new(s, Services::default());
     for mode in [FREE, TRANSLATE, ROTATE, POINT_TO_POINT, POINT_TO_POSITION] {
@@ -323,7 +323,7 @@ fn point_placement_picks_planar_spatial_and_construction_points() {
 /// dragging it, the angle of a ring after turning it; typing then edits that value.
 #[test]
 fn the_box_shows_the_dragged_axis() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
     let app = SolveApp::new(s, Services::default());
     let mut d = move_dialog(FREE);
@@ -437,7 +437,7 @@ fn sketch_move_box_follows_the_dragged_arrow_and_tab() {
 /// Dragging a sketch move's ring shows its Angle in the box, the field Tab then steps from.
 #[test]
 fn sketch_move_ring_drag_shows_the_angle() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let mut h = crate::scenario::Harness::new();
     let sketch = h.app.run("sketch.create", json!({"plane": "XY", "name": "Flat"})).unwrap()["sketch"].as_u64().unwrap();
     h.app.session.visibility.origin_hidden = Some(true);
@@ -461,7 +461,7 @@ fn sketch_move_ring_drag_shows_the_angle() {
 /// back to X: X, Y, Angle in a flat sketch; X, Y, Z, Angle in a 3D sketch, where Z is also there.
 #[test]
 fn sketch_move_tab_cycles_the_fields_its_sketch_has() {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     for three_d in [false, true] {
         let mut h = crate::scenario::Harness::new();
         let sketch = h.app.run("sketch.create", json!({"plane": "XY", "name": "Flat"})).unwrap()["sketch"].as_u64().unwrap();
@@ -590,7 +590,7 @@ fn move_reference_box_selection_can_still_use_an_inactive_body() {
 #[test]
 fn inch_move_lengths_agree_in_the_triad_and_every_numeric_move_route() {
     for mode in [FREE, TRANSLATE, POINT_TO_POSITION] {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length":20,"width":20,"height":20})).unwrap();
         s.execute("document.units", &json!({"units":"in"})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
@@ -893,7 +893,7 @@ fn a_triad_drag_on_a_gpu_moves_its_layer_and_uploads_nothing() {
     assert_eq!((h.app.preview.key, moved.key), (still, layer.key), "a step of the drag hands the renderer no scene");
     assert!((h.app.preview.bounds.min.x - 20.0).abs() < 1e-6, "{:?}", h.app.preview.bounds);
     // Isocurves follow the bodies' places, which a layer moves on the GPU alone: built whole.
-    h.app.session.isocurves.push(solidcraft_engine::IsoPick { body: "Body1".into(), at: cad_values::Vec3::new(10.0, 15.0, 10.0), count: 3 });
+    h.app.session.isocurves.push(tanit_engine::IsoPick { body: "Body1".into(), at: cad_values::Vec3::new(10.0, 15.0, 10.0), count: 3 });
     h.frames(2);
     assert!(h.app.preview.moving_layer().is_none() && h.app.preview.active, "drawn where it lands, in the preview's own scene");
     assert_ne!(h.app.preview.key, still);
@@ -967,7 +967,7 @@ fn a_typed_move_drawn_as_a_layer_lights_no_moved_triangles() {
     assert!(drawn_as_layer(&h.app));
     assert_eq!(lit(&h), 0, "the layer draws the moved body");
     let moving = h.app.preview.waiting_layer_for_tests().expect("the layer's moving scene");
-    let own = crate::viewport::c4(solidcraft_theme::Tokens::get().body);
+    let own = crate::viewport::c4(tanit_theme::Tokens::get().body);
     let fills: Vec<[u8; 4]> = moving
         .tris
         .chunks(crate::gpu::TRI_SIZE)
@@ -1033,7 +1033,7 @@ fn select_other_returns_crossings_in_the_move_previews_frame() {
 #[test]
 fn changing_the_move_type_keeps_the_move_made_so_far() {
     let mut h = translated_box();
-    let corners = |b: solidcraft_engine::geom::Aabb3| [b.min, b.max];
+    let corners = |b: tanit_engine::geom::Aabb3| [b.min, b.max];
     let before = corners(crate::open_meshing::session_world(&h.app.session).body("Body1").unwrap().mesh().bounds());
     let mut d = h.app.dialog.take().unwrap();
     switch_type(&h.app, &mut d, ROTATE);
@@ -1052,7 +1052,7 @@ fn changing_the_move_type_keeps_the_move_made_so_far() {
     }
     let after = crate::open_meshing::session_world(&h.app.session).body("Body1").unwrap().mesh().bounds();
     let turn = |p: Vec3| Vec3::new(-p.y, p.x + 10.0, p.z);
-    let mut want = solidcraft_engine::geom::Aabb3::EMPTY;
+    let mut want = tanit_engine::geom::Aabb3::EMPTY;
     for c in before {
         want.add(turn(c));
     }
@@ -1106,8 +1106,7 @@ fn a_pick_on_the_moved_body_is_taken_back_by_the_current_move() {
 fn woken_points_of_the_moved_body_follow_the_preview() {
     let mut h = translated_box();
     let kept = Vec3::new(20.0, 30.0, 10.0);
-    h.app.viewport.woken.points =
-        vec![solidcraft_engine::snap::SnapPoint { at: kept, kind: solidcraft_engine::snap::SnapKind::Middle, body: "Body1".into() }];
+    h.app.viewport.woken.points = vec![tanit_engine::snap::SnapPoint { at: kept, kind: tanit_engine::snap::SnapKind::Middle, body: "Body1".into() }];
     let shown: Vec<Vec3> = crate::snap_wake::shown(&h.app).into_iter().map(|(at, _)| at).collect();
     assert_eq!(shown, vec![Vec3::new(30.0, 30.0, 10.0)]);
     h.app.viewport.woken.points[0].body = "Other".into();
@@ -1435,7 +1434,7 @@ fn a_component_picked_without_create_copy_moves_its_placement() {
     assert!(h.app.session.pending_moves.is_empty(), "captured");
     assert!((placement_x(&h, occurrence) - 15.0).abs() < 1e-6, "{}", placement_x(&h, occurrence));
     assert_eq!(h.app.session.doc.features.len(), features + 1, "CapturePosition feature added to the timeline");
-    assert!(matches!(h.app.session.doc.features.last().map(|f| &f.kind), Some(solidcraft_engine::doc::FeatureKind::CapturePosition { .. })));
+    assert!(matches!(h.app.session.doc.features.last().map(|f| &f.kind), Some(tanit_engine::doc::FeatureKind::CapturePosition { .. })));
     h.app.run("edit.undo", json!({})).unwrap();
     assert!(h.app.session.pending_moves.is_empty(), "one Undo takes the move back, not to a pending move");
     assert_eq!(h.app.session.doc.features.len(), features, "one Undo removes the CapturePosition feature");
@@ -1543,7 +1542,7 @@ fn opened_on_components_and_bodies_together_the_components_win() {
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     assert!((placement_x(&h, part) - 10.0).abs() < 1e-6 && (placement_x(&h, other) - 10.0).abs() < 1e-6);
     assert_eq!(h.app.session.doc.features.len(), features + 1, "one CapturePosition feature for the components; no Move feature for the root body");
-    assert!(matches!(h.app.session.doc.features.last().map(|f| &f.kind), Some(solidcraft_engine::doc::FeatureKind::CapturePosition { .. })));
+    assert!(matches!(h.app.session.doc.features.last().map(|f| &f.kind), Some(tanit_engine::doc::FeatureKind::CapturePosition { .. })));
 }
 
 #[test]
@@ -1702,7 +1701,7 @@ fn capture_all_positions_also_captures_the_components_moved_before() {
     press_ok(&mut h);
     assert!(h.app.session.pending_moves.is_empty(), "both captured");
     assert!((placement_x(&h, part) - 10.0).abs() < 1e-6 && (placement_x(&h, other) - 5.0).abs() < 1e-6);
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.features.last().unwrap().kind else {
+    let tanit_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.features.last().unwrap().kind else {
         panic!("expected CapturePosition");
     };
     let other_move = moves.iter().find(|m| m.occurrence == other).expect("pre-existing pending move captured");
@@ -1756,7 +1755,7 @@ fn a_child_in_a_turned_component_moves_along_the_worlds_axes() {
     let centre = |h: &crate::scenario::Harness| {
         let world = crate::open_meshing::session_world(&h.app.session);
         let names = h.app.session.occurrence_bodies(&path, true).unwrap();
-        names.iter().filter_map(|n| world.body(n)).fold(solidcraft_engine::geom::Aabb3::EMPTY, |bb, b| bb.union(&b.mesh().bounds())).center()
+        names.iter().filter_map(|n| world.body(n)).fold(tanit_engine::geom::Aabb3::EMPTY, |bb, b| bb.union(&b.mesh().bounds())).center()
     };
     let before = centre(&h);
     open_on_occurrence(&mut h.app, path.clone(), false);
@@ -1877,11 +1876,7 @@ fn a_woken_point_behind_a_face_is_not_picked() {
     let mut h = holed_plate_picking_from();
     h.step(&json!({ "move": { "world": [49, 20, 10] } })).unwrap();
     let hidden = Vec3::new(20.0, 20.0, 0.0);
-    h.app.viewport.woken.points.push(solidcraft_engine::snap::SnapPoint {
-        at: hidden,
-        kind: solidcraft_engine::snap::SnapKind::Middle,
-        body: String::new(),
-    });
+    h.app.viewport.woken.points.push(tanit_engine::snap::SnapPoint { at: hidden, kind: tanit_engine::snap::SnapKind::Middle, body: String::new() });
     h.step(&json!({ "click": { "world": [20, 20, 0] } })).unwrap();
     let from = &h.app.dialog.as_ref().unwrap().inputs[1].items;
     assert!(!matches!(from.as_slice(), [Sel::Vertex { point, .. }] if point.dist(hidden) < 1e-6), "{from:?}");
@@ -1959,7 +1954,7 @@ fn a_second_crossed_face_replaces_the_firsts_points() {
     // A face's snap centre is its area centre from the snap's own tessellation, so it is only
     // near the centroid of `faces` (a holed face differs by a few thousandths).
     let has_centre = |h: &crate::scenario::Harness, at: Vec3| {
-        h.app.viewport.woken.points.iter().any(|p| p.kind == solidcraft_engine::snap::SnapKind::FaceCentre && p.at.dist(at) < 0.05)
+        h.app.viewport.woken.points.iter().any(|p| p.kind == tanit_engine::snap::SnapKind::FaceCentre && p.at.dist(at) < 0.05)
     };
     for (face, gone) in [(top, None), (side, Some(top.centroid))] {
         h.app.viewport.hover = Some(crate::viewport::Hit::Face { body: "Body1".into(), index: face.index, point: face.centroid });
@@ -2172,7 +2167,7 @@ fn construct_point_saves_a_snapped_centre_as_a_reference() {
     let saved = serde_json::to_value(&f.kind).unwrap();
     assert_eq!(saved["def"]["point"]["type"], "snap", "{saved}");
     assert_eq!(saved["def"]["point"]["kind"], "centre", "{saved}");
-    let at = solidcraft_engine::view::construction_points(&h.app.session).into_iter().map(|p| p.2).next().unwrap();
+    let at = tanit_engine::view::construction_points(&h.app.session).into_iter().map(|p| p.2).next().unwrap();
     assert!(at.dist(Vec3::new(45.0, 20.0, 10.0)) < 1e-6, "{at:?}");
 }
 
@@ -2180,7 +2175,7 @@ fn construct_point_saves_a_snapped_centre_as_a_reference() {
 /// reference, and with the point removed the plane goes back to its distance.
 #[test]
 fn offset_plane_through_a_snapped_middle_keeps_it_when_edited() {
-    use solidcraft_engine::snap::{SnapKind, SnapPoint};
+    use tanit_engine::snap::{SnapKind, SnapPoint};
     let mut h = holed_plate_picking_from();
     h.app.dialog = None;
     h.app.start("construct.plane.offset");
@@ -2196,7 +2191,7 @@ fn offset_plane_through_a_snapped_middle_keeps_it_when_edited() {
     h.step(&json!({ "key": "Enter" })).unwrap();
     assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
     h.frames(3);
-    let (id, _, pl) = solidcraft_engine::view::construction_planes(&h.app.session).into_iter().next().expect("the plane");
+    let (id, _, pl) = tanit_engine::view::construction_planes(&h.app.session).into_iter().next().expect("the plane");
     assert!((pl.origin.z - 10.0).abs() < 1e-6, "{pl:?}");
     let saved = serde_json::to_value(&h.app.session.doc.feature(id).unwrap().kind).unwrap();
     assert_eq!(saved["plane"]["point"]["kind"], "middle", "{saved}");
@@ -2251,7 +2246,7 @@ fn another_edge_within_reach_of_a_woken_point_keeps_them() {
     let screen = |p: Vec3| proj.to_screen(p).unwrap();
     let Some(Sel::Edge { body, index, point }) = crate::dialogs::edge_sel(&h.app.session, Vec3::new(49.0, 20.0, 0.0)) else { panic!("the far rim") };
     h.app.viewport.hover = Some(crate::viewport::Hit::Edge { body, index, mid: point, point });
-    let points = solidcraft_engine::snap::snap_points(&h.app.session, &rim);
+    let points = tanit_engine::snap::snap_points(&h.app.session, &rim);
     h.app.viewport.woken = crate::snap_wake::Woken { item: Some(rim), points, revision: h.app.session.revision, ..Default::default() };
     crate::snap_wake::update(&mut h.app, &[], false, Some((&proj, screen(centre))));
     assert!(woken_has(&h, centre), "at the centre: {:?}", h.app.viewport.woken);
@@ -2347,14 +2342,14 @@ fn a_click_on_an_arrow_puts_the_box_on_its_axis() {
 #[test]
 fn editing_a_move_keeps_its_parametric_origin() {
     for axis in [[0, 0, 1], [1, 1, 0]] {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("parameters.change", &json!({"name": "pivot", "expression": "10 mm"})).unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "body_name": "B"})).unwrap();
         let result = s.execute("solid.move", &json!({"bodies": ["B"], "origin": ["pivot", "10 mm", 0], "axis": axis, "angle": "90 deg"})).unwrap();
         let feature = s.doc.feature(result["feature"].as_u64().unwrap()).unwrap().kind.clone();
         let app = SolveApp::new(s, Services::default());
         let mut d = move_dialog(FREE);
-        for_feature(&app.session.doc, &mut d, &feature, &solidcraft_engine::doc::IDENTITY);
+        for_feature(&app.session.doc, &mut d, &feature, &tanit_engine::doc::IDENTITY);
         let p = params(&app, &d).unwrap();
         assert_eq!(p["origin"], json!(["pivot", "10 mm", "0"]));
         assert_eq!(p["angle"], "90 deg");
@@ -2364,7 +2359,7 @@ fn editing_a_move_keeps_its_parametric_origin() {
 /// Reopening and applying a Move of a body in a turned placement leaves the body where it was.
 #[test]
 fn editing_a_placed_body_move_preserves_its_world_transform() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let part = s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
     s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 8, "corner": [100,0,0], "body_name": "B"})).unwrap();
     s.execute("occurrence.move", &json!({"occurrence": part["occurrence"], "axis": [1,0,0], "angle": "90 deg", "translate": [10,20,30]})).unwrap();
@@ -2384,7 +2379,7 @@ fn editing_a_placed_body_move_preserves_its_world_transform() {
 
 #[test]
 fn editing_a_copy_of_a_turned_instance_keeps_its_captured_frame() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
     s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 8, "body_name": "B"})).unwrap();
     s.execute("component.activate", &json!({"component": "root"})).unwrap();
@@ -2401,7 +2396,7 @@ fn editing_a_copy_of_a_turned_instance_keeps_its_captured_frame() {
     let shown = Vec3::new(len(&app, x).unwrap(), len(&app, y).unwrap(), len(&app, z).unwrap());
     assert!(shown.dist(Vec3::new(5.0, 0.0, 0.0)) < 1e-7, "{shown:?}");
     let commands = crate::dialogs::preview_commands(&app, &d).unwrap();
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::get());
     assert!(crate::move_preview::MovePreview::default().compute(&app, &commands, colors).is_none(), "captured copies use the evaluated preview");
     for (command, params) in crate::dialogs::apply_commands(&app, &d).unwrap() {
         app.run(&command, params).unwrap();
@@ -2493,7 +2488,7 @@ fn whole_move(h: &crate::scenario::Harness) -> Mat {
 /// sends a value one of them reads differently draws the body somewhere it doesn't land. An edit
 /// is checked as the app opens it, rolled back to before the move.
 fn assert_shown_where_ok_puts_it(app: &mut SolveApp, d: &Dialog) {
-    use solidcraft_engine::geom::Aabb3;
+    use tanit_engine::geom::Aabb3;
     let mut ok = app.session.scratch();
     let back = app.session.doc.marker;
     if let Some((id, _)) = d.editing {
@@ -2501,7 +2496,7 @@ fn assert_shown_where_ok_puts_it(app: &mut SolveApp, d: &Dialog) {
         crate::dialogs::roll_marker(app, Some(at)).unwrap();
     }
     let cmds = crate::dialogs::preview_commands(app, d).unwrap();
-    let colors = crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get());
+    let colors = crate::preview::Colors::from_tokens(&tanit_theme::Tokens::get());
     let drawn = crate::move_preview::MovePreview::default().compute(app, &cmds, colors).expect("the fast preview takes it").expect("drawn").bounds;
     let m = transform(app, &params(app, d).unwrap()).unwrap();
     let names = bodies_of(app, d);
@@ -2572,7 +2567,7 @@ fn going_back_to_an_earlier_ring_starts_its_angle_over_and_keeps_the_turns() {
 /// A dragged angle stays within one turn: a full turn is back at 0, not 360 (or -580).
 #[test]
 fn a_dragged_angle_stays_within_one_turn() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
     let app = SolveApp::new(s, Services::default());
     for (from, by, want) in [
@@ -2599,7 +2594,7 @@ fn a_dragged_angle_stays_within_one_turn() {
 /// reaches exactly zero on the way back. A click on a ring changes nothing.
 #[test]
 fn a_ring_dragged_back_to_its_start_is_back_at_its_angle() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
     let app = SolveApp::new(s, Services::default());
     let rx_of = |d: &Dialog| match &d.kind {
@@ -2767,7 +2762,7 @@ fn a_turned_copy_of_a_placed_component_turns_on_its_centre() {
     let p = params(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
     assert!(p["occurrences"] == json!([[occurrence]]) && p.get("angle").is_some(), "{p}");
     let copy = h.app.session.execute("solid.move", &p).unwrap()["occurrences"][0].as_u64().unwrap();
-    let mut landed = solidcraft_engine::geom::Aabb3::EMPTY;
+    let mut landed = tanit_engine::geom::Aabb3::EMPTY;
     for name in h.app.session.occurrence_bodies(&[copy], true).unwrap() {
         landed = landed.union(&h.app.session.world_state().unwrap().body(&name).unwrap().mesh().bounds());
     }
@@ -2863,7 +2858,7 @@ fn component_move_with_capture_false_forwards_translate_expressions_to_capture_p
 
     let cap = h.app.run("component.capture_position", json!({})).unwrap();
     let cp_id = cap["feature"].as_u64().unwrap();
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
+    let tanit_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert_eq!(moves[0].translate, ["gap + 10 mm", "dy", "0 mm"]);
@@ -2915,7 +2910,7 @@ fn component_move_forwards_single_axis_free_and_rotate_angle_expressions() {
     assert!(h.app.dialog.is_none());
     let cap = h.app.run("component.capture_position", json!({})).unwrap();
     let cp_id = cap["feature"].as_u64().unwrap();
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
+    let tanit_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert_eq!(moves[0].angle.as_deref(), Some("theta"));
@@ -3000,7 +2995,7 @@ fn component_move_with_capture_true_preserves_translate_expr_in_timeline_capture
     press_ok(&mut h);
     assert!(h.app.dialog.is_none());
     assert_eq!(h.app.session.doc.features.len(), features + 1, "Capture All Positions creates a CapturePosition timeline feature");
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.features.last().unwrap().kind else {
+    let tanit_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.features.last().unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert_eq!(moves[0].translate[0].as_ref(), "gap");
@@ -3026,7 +3021,7 @@ fn component_move_inch_design_preserves_expr_and_normalizes_bare_number() {
     press_ok(&mut h);
     let cap = h.app.run("component.capture_position", json!({})).unwrap();
     let cp_id = cap["feature"].as_u64().unwrap();
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
+    let tanit_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert_eq!(moves[0].translate[0], "gap");
@@ -3057,7 +3052,7 @@ fn component_move_free_zero_valued_angle_param_expr_is_emitted_and_follows_chang
     press_ok(&mut h);
     let cap = h.app.run("component.capture_position", json!({})).unwrap();
     let cp_id = cap["feature"].as_u64().unwrap();
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
+    let tanit_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h.app.session.doc.feature(cp_id).unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert_eq!(moves[0].angle.as_deref(), Some("theta"));
@@ -3085,7 +3080,7 @@ fn component_move_free_zero_valued_angle_param_expr_is_emitted_and_follows_chang
     assert_eq!(cmds2[1].0, "component.capture_position");
     press_ok(&mut h2);
     assert!((placement_x(&h2, occ2) - 10.0).abs() < 1e-6);
-    let solidcraft_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h2.app.session.doc.features.last().unwrap().kind else {
+    let tanit_engine::doc::FeatureKind::CapturePosition { moves, .. } = &h2.app.session.doc.features.last().unwrap().kind else {
         panic!("expected CapturePosition");
     };
     assert_eq!(moves[0].angle.as_deref(), Some("theta"));
@@ -3414,7 +3409,7 @@ mod keep_axes {
     fn pole_foot(h: &Harness) -> (f64, f64) {
         let st = h.app.session.model.state();
         let c = st.construct.iter().find(|c| c.name == "Center Pole").expect("a pole");
-        let solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } = c.geom else { panic!("not an axis") };
+        let tanit_engine::doc::construct::ConstructGeom::Axis { origin, dir } = c.geom else { panic!("not an axis") };
         assert!(dir.x.abs() < 1e-9 && dir.y.abs() < 1e-9, "the pole stays upright: {dir:?}");
         (origin.x, origin.y)
     }
@@ -3584,7 +3579,7 @@ fn point_to_point_copies_to_each_to_point() {
 /// told apart by where it is; taking one row out leaves the other two.
 #[test]
 fn the_to_list_shows_each_point_picked_on_one_face() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
     let mut app = SolveApp::new(s, Services::default());
     app.start("solid.move");
@@ -3722,7 +3717,7 @@ fn pen_and_finger_taps_finish_move_only_on_empty_canvas() {
         let finishes = source != Source::Mouse && empty;
         assert_eq!(h.app.dialog.is_none(), finishes, "{source:?}, empty: {empty}");
         if finishes {
-            assert!(h.app.session.doc.features.iter().any(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Move { .. })));
+            assert!(h.app.session.doc.features.iter().any(|f| matches!(f.kind, tanit_engine::doc::FeatureKind::Move { .. })));
             let count = h.app.session.doc.features.len();
             h.app.run("edit.undo", json!({})).unwrap();
             assert_eq!(h.app.session.doc.features.len(), count - 1, "one undo removes the move");
@@ -4055,7 +4050,7 @@ fn empty_taps_leave_pattern_markers_available_for_selection() {
 /// failing with `expression: empty expression`.
 #[test]
 fn clearing_move_fields_defaults_to_zero_without_error() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20})).unwrap();
     let app = SolveApp::new(s, Services::default());
 

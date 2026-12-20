@@ -41,8 +41,8 @@ use cadmpeg_ir::references::InstanceTarget;
 use cadmpeg_ir::scalar::{Angle, FiniteReal, Length, NonNegativeReal, PositiveReal};
 use cadmpeg_ir::transform::Transform;
 use cadmpeg_ir::units::{FinitePoint3, UnitVector3};
-use solidcraft_doc::joints::{Coupling, Joint, JointKind, MotionLink};
-use solidcraft_doc::{IDENTITY, Mat};
+use tanit_doc::joints::{Coupling, Joint, JointKind, MotionLink};
+use tanit_doc::{IDENTITY, Mat};
 
 use crate::{BodyMass, ExportPhysics, ExportPlacement, Side};
 
@@ -269,8 +269,8 @@ pub(crate) fn build(
             angular_velocity: None,
             starts_asleep: false,
         });
-        let bodies: Vec<solidcraft_geom::inertia::BodyMass> = bodies.iter().map(|m| (m.mass, m.centre, m.inertia)).collect();
-        let Some(inertial) = solidcraft_geom::inertia::combine(&bodies, &IDENTITY) else { continue };
+        let bodies: Vec<tanit_geom::inertia::BodyMass> = bodies.iter().map(|m| (m.mass, m.centre, m.inertia)).collect();
+        let Some(inertial) = tanit_geom::inertia::combine(&bodies, &IDENTITY) else { continue };
         // kg m² back to kg mm².
         let tensor = inertial.inertia.map(|row| row.map(|x| x * 1e6));
         let inertia = principal(tensor).and_then(|(moments, axes)| match moments.map(|m| NonNegativeReal::new(m.max(0.0))) {
@@ -473,9 +473,9 @@ const EQUAL_MOMENTS: f64 = 1e-9;
 
 /// The principal moments of the symmetric tensor `t` and the rotation whose columns are its
 /// principal axes (`t = R · diag(moments) · Rᵀ`), `None` when they are the tensor's own axes;
-/// [`solidcraft_geom::inertia::principal`] finds them. `None` for a tensor with non-finite entries.
+/// [`tanit_geom::inertia::principal`] finds them. `None` for a tensor with non-finite entries.
 pub(crate) fn principal(t: [[f64; 3]; 3]) -> Option<([f64; 3], Option<Transform>)> {
-    let (moments, [a, b, c]) = solidcraft_geom::inertia::principal(&t, EQUAL_MOMENTS)?;
+    let (moments, [a, b, c]) = tanit_geom::inertia::principal(&t, EQUAL_MOMENTS)?;
     let own = [a, b, c] == [cad_values::Vec3::X, cad_values::Vec3::Y, cad_values::Vec3::Z];
     let axes = if own { None } else { Transform::affine([[a.x, b.x, c.x, 0.0], [a.y, b.y, c.y, 0.0], [a.z, b.z, c.z, 0.0]]) };
     Some((moments, axes))
@@ -599,8 +599,8 @@ mod tests {
         use cadmpeg_ir::design::dimension::Dimension;
         use cadmpeg_ir::design::ids::FeatureId;
         use cadmpeg_ir::design::ops::shared::Coupling as Coupled;
-        use solidcraft_doc::joints::{Coupling, JointKind, MotionLink, Size};
         use std::collections::HashMap;
+        use tanit_doc::joints::{Coupling, JointKind, MotionLink, Size};
 
         fn joint(n: u64) -> FeatureId {
             FeatureId::try_from(format!("test:physics:joint#{n}")).unwrap()

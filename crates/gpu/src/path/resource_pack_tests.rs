@@ -2,7 +2,7 @@
 //! native composition. Not a visual certification or all-pairs material matrix.
 use super::*;
 use serde_json::json;
-use solidcraft_render::job::{JobId, Phase};
+use tanit_render::job::{JobId, Phase};
 
 #[test]
 fn all_authored_surfaces_and_native_studios_render_from_saved_exact_bindings() {
@@ -16,7 +16,7 @@ fn all_authored_surfaces_and_native_studios_render_from_saved_exact_bindings() {
     let mut receipts = Vec::new();
     for (kind, count) in [("surface", 48), ("studio", 25)] {
         for index in 1..=count {
-            let mut session = solidcraft_engine_app::session();
+            let mut session = tanit_engine_app::session();
             session.register_render_job_host(host.clone()).unwrap();
             session.execute("solid.box", &json!({"length":20,"width":15,"height":4,"body_name":"Original coupon"})).unwrap();
             let geometry = session.doc.features.clone();
@@ -49,7 +49,7 @@ fn all_authored_surfaces_and_native_studios_render_from_saved_exact_bindings() {
             } else {
                 studio
             };
-            let reopened = solidcraft_engine::io::read_design(&solidcraft_engine::io::write_design_container(&session.doc).unwrap()).unwrap();
+            let reopened = tanit_engine::io::read_design(&tanit_engine::io::write_design_container(&session.doc).unwrap()).unwrap();
             assert_eq!(reopened.render.setups["Smoke"], session.doc.render.setups["Smoke"]);
             assert_eq!(session.doc.features, geometry);
             assert_eq!(session.doc.materials, materials);

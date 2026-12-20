@@ -10,14 +10,14 @@ use solidcore_ops::face_surface::{Exact, FaceSurface as ExactSurface};
 use solidcore_record::Vec3;
 use solidcore_record::brep::blend::{BlendDefinition, ExactClassRecord};
 use solidcore_record::brep::{Brep, Curve, Face, Surface};
-use solidcraft_geom::UnitVec3;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::HeldSurface;
+use tanit_geom::UnitVec3;
+use tanit_geom::prelude::*;
+use tanit_kernel_api::HeldSurface;
 
 use crate::offset::{Surf, surf_of};
 use crate::{Body, KernelError, Result};
 
-pub use solidcraft_kernel_api::face_surface::FaceSurface;
+pub use tanit_kernel_api::face_surface::FaceSurface;
 
 /// The surface of face `face` (in face order), if it is one of the analytic kinds.
 pub fn face_surface(b: &Body, face: usize) -> Option<FaceSurface> {
@@ -55,7 +55,7 @@ pub(crate) fn held_label(b: &Body, face: usize) -> HeldSurface {
 
 /// What kind of surface a face lies on, with the defining data of an analytic one
 /// ([`face_surface_kind`]): kernel-api's value, so every build names it.
-pub use solidcraft_kernel_api::face_surface::FaceSurfaceKind;
+pub use tanit_kernel_api::face_surface::FaceSurfaceKind;
 
 /// The kind of face `face` of `b`, given what [`face_surface`] found for it (so a caller that
 /// already asked it does not ask again): [`FaceSurfaceKind::Analytic`] for a surface whose
@@ -94,10 +94,10 @@ fn label_kind(surface: &Surface) -> FaceSurfaceKind {
     }
 }
 
-pub use solidcraft_kernel_api::body_values::FaceLabel;
+pub use tanit_kernel_api::body_values::FaceLabel;
 
 /// The label of face `face` of `b` ([`FaceLabel`]). A body another kernel holds gives it
-/// ([`solidcraft_kernel_api::HeldBody::face_surface`]) with no record read when its kernel
+/// ([`tanit_kernel_api::HeldBody::face_surface`]) with no record read when its kernel
 /// answers; a body solidcore holds reads its record's label (a plane given by a frame or by
 /// three points).
 pub fn face_label(b: &Body, face: usize) -> FaceLabel {
@@ -147,7 +147,7 @@ pub fn sweep_face_count(b: &Body) -> usize {
 /// Whether `a` and `b` are one surface within `tol` inside `region`, the box of the faces
 /// compared ([`solidcore_ops::face_surface::same_surface`]). A surface or box the kernel
 /// refuses (a number that is not finite, an empty box) is not one surface with any.
-pub fn same_surface(a: &FaceSurface, b: &FaceSurface, tol: f64, region: &solidcraft_geom::Aabb3) -> bool {
+pub fn same_surface(a: &FaceSurface, b: &FaceSurface, tol: f64, region: &tanit_geom::Aabb3) -> bool {
     use solidcore_ops::face_surface::{Analytic, same_surface};
     let arr = |v: Vec3| [v.x, v.y, v.z];
     let ops = |s: &FaceSurface| match *s {
@@ -174,7 +174,7 @@ pub fn same_face_record_surface(a: &Face, b: &Face, tol: f64) -> bool {
 
 /// [`same_face_record_surface`] on two faces' exact surfaces ([`crate::Body::face_exact`]), of
 /// bodies any kernel holds.
-pub fn same_exact_surface(a: &solidcraft_kernel_api::FaceExact, b: &solidcraft_kernel_api::FaceExact, tol: f64) -> bool {
+pub fn same_exact_surface(a: &tanit_kernel_api::FaceExact, b: &tanit_kernel_api::FaceExact, tol: f64) -> bool {
     same_face_surface((&a.surface, a.form.as_ref()), (&b.surface, b.form.as_ref()), tol)
 }
 
@@ -487,7 +487,7 @@ pub fn revolution_axis(b: &Body) -> Result<Option<([f64; 3], [f64; 3])>> {
 
 /// A whole round hole or boss of a body: kernel-api's plain value of solidcore's
 /// [`solidcore_ops::like_features::RoundFeature`], its faces the body's face indices.
-pub use solidcraft_kernel_api::step_export::RoundFeature;
+pub use tanit_kernel_api::step_export::RoundFeature;
 
 /// The whole round holes and bosses of `b`, grouped into like features (same way, radius and
 /// length within the body's tolerance): solidcore's [`solidcore_ops::like_features::like_features`],
@@ -534,7 +534,7 @@ fn arr(v: Vec3) -> [f64; 3] {
     [v.x, v.y, v.z]
 }
 
-pub use solidcraft_kernel_api::picks::EdgeCircle;
+pub use tanit_kernel_api::picks::EdgeCircle;
 
 /// The record edges that bound face `face` of `b` (none for a face out of range).
 pub fn face_edge_indices(b: &Body, face: usize) -> Vec<usize> {
@@ -599,7 +599,7 @@ pub fn edge_circle(b: &Body, edge: usize) -> Option<EdgeCircle> {
 }
 
 /// A circular edge with its axis out of the body ([`rim_circle`]): kernel-api's value.
-pub use solidcraft_kernel_api::body_values::RimCircle;
+pub use tanit_kernel_api::body_values::RimCircle;
 
 /// The circular edge of `b` (in the order of [`Body::edges`]) point `p` picks, of the edges in
 /// `among` (every edge when it is empty), with its distance: on the edge or at its circle's

@@ -3,8 +3,8 @@
 //! degenerate is left behind).
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::Session;
 

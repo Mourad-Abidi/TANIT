@@ -13,24 +13,24 @@
 //! A circle or arc edge picked as Reference 1 (#18047) places the hole on its centre instead:
 //! Distance 1 and Reference 2 make way for Offset X and Y (both 0 when it is picked, so the hole
 //! jumps onto the centre), measured in the circle's frame
-//! ([`solidcraft_engine::doc::hole_reference::circle_frame`]). Typing an offset moves the hole;
+//! ([`tanit_engine::doc::hole_reference::circle_frame`]). Typing an offset moves the hole;
 //! moving the hole measures the offsets again. OK sends it as `{circle, offset}`.
 
 use cad_values::Vec3;
 use egui::{Color32, Pos2, Stroke, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::HoleReference;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::hole_reference::{CircleFrame, ReferenceFrame, circle_frame, on_reference_face, reference_frame};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{Sel, Session};
+use tanit_engine::doc::HoleReference;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::doc::hole_reference::{CircleFrame, ReferenceFrame, circle_frame, on_reference_face, reference_frame};
+use tanit_engine::geom::prelude::*;
+use tanit_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind};
 use crate::place_gizmo::Freedom;
 use crate::selection::{EDGES, FACES, PLANAR_FACES, SelInput, VERTICES};
 use crate::viewport::Proj;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// The reference edge inputs, after the face input.
 pub(crate) const REFERENCES: [&str; 2] = ["Reference 1", "Reference 2"];
@@ -228,7 +228,7 @@ fn direction(s: &Session, d: &Dialog, at: Vec3) -> Option<Vec3> {
     d.extra
         .get("direction")
         .and_then(|v| crate::dialogs::axis_now(s, v))
-        .or_else(|| solidcraft_engine::doc::hole_direction_at(&crate::open_meshing::session_world(s), at, &[]))
+        .or_else(|| tanit_engine::doc::hole_direction_at(&crate::open_meshing::session_world(s), at, &[]))
 }
 
 /// The face's frame at the place for the picked edges (and which reference inputs they are), found
@@ -529,8 +529,9 @@ pub(crate) fn input_rows(d: &mut Dialog, host: &mut impl crate::dialogs::tool_bo
         if on_circle {
             if let Some(refs) = refs_mut(d) {
                 for (k, label) in OFFSETS.iter().enumerate() {
-                    enter |= host.show([crate::tool_form::Field::expr(label, label, &mut refs.offset[k], "")
-                        .with_quantity(solidcraft_ui_intent::form::Quantity::Length)]);
+                    enter |= host
+                        .show([crate::tool_form::Field::expr(label, label, &mut refs.offset[k], "")
+                            .with_quantity(tanit_ui_intent::form::Quantity::Length)]);
                     // The field no longer shows the saved or measured value: the user now owns
                     // what drives it, also when it is typed back to the rounded form.
                     if refs.offset_shown[k].as_deref().is_some_and(|shown| shown != refs.offset[k].as_str()) {
@@ -545,7 +546,7 @@ pub(crate) fn input_rows(d: &mut Dialog, host: &mut impl crate::dialogs::tool_bo
         if let Some(refs) = refs_mut(d)
             && let (Some(label), Some(value)) = (DISTANCES.get(k), refs.distance.get_mut(k))
         {
-            enter |= host.show([crate::tool_form::Field::expr(label, label, value, "").with_quantity(solidcraft_ui_intent::form::Quantity::Length)]);
+            enter |= host.show([crate::tool_form::Field::expr(label, label, value, "").with_quantity(tanit_ui_intent::form::Quantity::Length)]);
             // The field no longer shows the measured value: the user now owns what drives it.
             if refs.shown[k].as_deref().is_some_and(|shown| shown != value.as_str()) {
                 refs.exact[k] = None;
@@ -623,7 +624,7 @@ pub(crate) fn restore(s: &Session, d: &mut Dialog, references: &[HoleReference],
             // A literal distance shows at the document's precision; its exact value stays for the
             // model. An expression stays as written, since rounding it would break its parameters.
             let exact = r.distance.to_string();
-            let literal = if solidcraft_engine::doc::expr::is_literal(&exact) { s.doc.eval(&exact, ValueKind::Length).ok() } else { None };
+            let literal = if tanit_engine::doc::expr::is_literal(&exact) { s.doc.eval(&exact, ValueKind::Length).ok() } else { None };
             match literal {
                 Some(value) => {
                     let shown = crate::prefs::format_length(value, &s.doc.units, decimals);
@@ -658,7 +659,7 @@ pub(crate) fn restore(s: &Session, d: &mut Dialog, references: &[HoleReference],
 
 /// Editing a hole (or a cylinder) on a reference circle (#18047): the circle picked again where it
 /// is now, its offsets, and the place where they put it now.
-fn restore_circle(s: &Session, d: &mut Dialog, edge: Vec3, offset: &solidcraft_engine::doc::CircleOffset, name: Option<&str>, decimals: u8) {
+fn restore_circle(s: &Session, d: &mut Dialog, edge: Vec3, offset: &tanit_engine::doc::CircleOffset, name: Option<&str>, decimals: u8) {
     let Some(at) = place(d) else { return };
     let st = crate::open_meshing::session_world(s);
     let found = direction(s, d, at).and_then(|dir| circle_frame(&st, at, dir, (edge, name), false).ok());
@@ -682,7 +683,7 @@ fn restore_circle(s: &Session, d: &mut Dialog, edge: Vec3, offset: &solidcraft_e
     // An expression stays as written, since rounding it would break its parameters.
     for (k, e) in [&offset.x, &offset.y].into_iter().enumerate() {
         let t = e.to_string();
-        match solidcraft_engine::doc::expr::is_literal(&t).then(|| s.doc.eval(&t, ValueKind::Length).ok()).flatten() {
+        match tanit_engine::doc::expr::is_literal(&t).then(|| s.doc.eval(&t, ValueKind::Length).ok()).flatten() {
             Some(v) => set_offset(s, refs, k, t, v, decimals),
             None => {
                 refs.offset[k] = t;

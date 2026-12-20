@@ -1,8 +1,8 @@
 //! Stable browser data, indexed once for an evaluated document and borrowed on redraw.
 use super::*;
-use solidcraft_engine::doc::{Document, ModelState};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Weak};
+use tanit_engine::doc::{Document, ModelState};
 
 #[derive(Default)]
 struct Component {
@@ -91,7 +91,7 @@ pub(super) struct Folder {
     pub key: String,
     pub rows: Vec<Row>,
     /// The top-level rows as drawn: the order a drop among them keeps.
-    pub top_order: Vec<solidcraft_engine::doc::BrowserEntry>,
+    pub top_order: Vec<tanit_engine::doc::BrowserEntry>,
     /// How many items the folder holds, groups included.
     pub count: usize,
 }
@@ -133,7 +133,7 @@ impl Cache {
         let state = app.session.model.state();
         let t = Tokens::get();
         let colors = [t.error, t.sketch_accent];
-        let language = solidcraft_ui_text::locale().catalog().id;
+        let language = tanit_ui_text::locale().catalog().id;
         if self.sketch == app.session.active_sketch
             && self.colors == colors
             && self.language == language
@@ -166,7 +166,7 @@ impl Cache {
         self.root = Node {
             name: component_name(app, 0),
             key: "c0".into(),
-            children: self.children(app, 0, &[], solidcraft_engine::doc::MAX_PLACEMENTS),
+            children: self.children(app, 0, &[], tanit_engine::doc::MAX_PLACEMENTS),
             ..Default::default()
         };
         self.scheduled = self.root.children.len();
@@ -257,9 +257,9 @@ impl Cache {
         let keeper = self.kept_by.get(&occurrence.id).and_then(|top| doc.components.iter().find(|c| c.id == *top));
         if let Some(keeper) = keeper {
             tooltip.push('\n');
-            tooltip.push_str(&solidcraft_ui_text::format("browser.kept_by_link", &[("name", &keeper.name)]));
+            tooltip.push_str(&tanit_ui_text::format("browser.kept_by_link", &[("name", &keeper.name)]));
         }
-        let children = self.children(app, component, path, solidcraft_engine::doc::MAX_PLACEMENTS.saturating_sub(self.scheduled));
+        let children = self.children(app, component, path, tanit_engine::doc::MAX_PLACEMENTS.saturating_sub(self.scheduled));
         self.scheduled += children.len();
         Some((
             path.to_vec(),
@@ -326,8 +326,8 @@ impl Cache {
         let top_order = rows
             .iter()
             .map(|r| match r {
-                Row::Item(e) => solidcraft_engine::doc::BrowserEntry::item(&e.key),
-                Row::Group(g) => solidcraft_engine::doc::BrowserEntry::Group(g.id.into()),
+                Row::Item(e) => tanit_engine::doc::BrowserEntry::item(&e.key),
+                Row::Group(g) => tanit_engine::doc::BrowserEntry::Group(g.id.into()),
             })
             .collect();
         let count = rows.iter().map(Row::count).sum();

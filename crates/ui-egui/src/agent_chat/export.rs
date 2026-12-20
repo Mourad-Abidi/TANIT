@@ -1,7 +1,7 @@
 //! Markdown export for the conversation currently retained by Assistant.
 
 use egui::Id;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 use super::panel::PanelAction;
 use super::{AgentChat, Item, ToolStatus};
@@ -14,15 +14,15 @@ pub(super) fn export_dialog(chat: &mut AgentChat, ctx: &egui::Context) {
         .actions(tr!("ui.save"), tr!("ui.cancel"), None)
         .show(ctx, valid, |ui| {
             let checkbox = ui_kit::checkbox(ui, tr!("ui.agent_chat_export_tools"), include_tools);
-            solidcraft_ui_registry::publish_target("agent_chat:export_tools", checkbox.rect);
+            tanit_ui_registry::publish_target("agent_chat:export_tools", checkbox.rect);
             if *include_tools {
                 ui.add_space(Tokens::get().space_8);
                 ui_kit::text(ui, tr!("ui.agent_chat_export_warning"), ui_kit::Text::Report("assistant_export_warning", false));
             }
         });
     for (handle, button) in [("agent_chat:export_save", "dialog:ok"), ("agent_chat:export_cancel", "dialog:cancel")] {
-        if let Some(rect) = solidcraft_ui_registry::rect_of(button) {
-            solidcraft_ui_registry::publish_target(handle, rect);
+        if let Some(rect) = tanit_ui_registry::rect_of(button) {
+            tanit_ui_registry::publish_target(handle, rect);
         }
     }
     if !closed && action == ui_kit::Action::Ok {

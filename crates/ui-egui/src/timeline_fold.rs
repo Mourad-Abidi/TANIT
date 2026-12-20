@@ -23,12 +23,12 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use serde_json::json;
-use solidcraft_engine::doc::Component;
+use tanit_engine::doc::Component;
 
 use crate::SolveApp;
 use crate::timeline_folders::Span;
 use crate::ui_kit::HistoryGroupChip;
-use solidcraft_theme::TabAccent;
+use tanit_theme::TabAccent;
 
 /// A history with no more features than this never folds: it still fits a window's width.
 pub(crate) const FOLD_FROM: usize = 50;
@@ -120,7 +120,7 @@ pub(crate) struct View {
 impl View {
     /// The features of the components in `within`, or all of them, leaving out those of the
     /// components marked out of the History bar unless `show_hidden` asks for them (#10393).
-    pub(crate) fn of(doc: &solidcraft_engine::doc::Document, within: Option<&HashSet<u64>>, show_hidden: bool) -> Self {
+    pub(crate) fn of(doc: &tanit_engine::doc::Document, within: Option<&HashSet<u64>>, show_hidden: bool) -> Self {
         Self::showing(doc, within, show_hidden, None)
     }
 
@@ -128,7 +128,7 @@ impl View {
     /// one of those components owns (#25288). A feature of a component marked out of the bar
     /// stays out unless `show_hidden` asks for it.
     pub(crate) fn showing(
-        doc: &solidcraft_engine::doc::Document,
+        doc: &tanit_engine::doc::Document,
         within: Option<&HashSet<u64>>,
         show_hidden: bool,
         shared: Option<&HashSet<u64>>,
@@ -472,8 +472,8 @@ impl HistoryMarksKey {
 
 /// Hash only the selection variants that [`crate::timeline::feature_of_sel`] can map to a feature
 /// id, avoiding O(N) scans over large body/face selections and avoiding any JSON serialization.
-fn hash_feature_sel(sel: &solidcraft_engine::Sel, h: &mut impl Hasher) -> bool {
-    use solidcraft_engine::Sel;
+fn hash_feature_sel(sel: &tanit_engine::Sel, h: &mut impl Hasher) -> bool {
+    use tanit_engine::Sel;
     match sel {
         Sel::Feature { id } => {
             1u8.hash(h);
@@ -502,7 +502,7 @@ fn hash_feature_sel(sel: &solidcraft_engine::Sel, h: &mut impl Hasher) -> bool {
     }
 }
 
-fn feature_selection_hash(items: &[solidcraft_engine::Sel]) -> u64 {
+fn feature_selection_hash(items: &[tanit_engine::Sel]) -> u64 {
     if items.is_empty() {
         return 0;
     }
@@ -614,7 +614,7 @@ fn build_plan(app: &SolveApp, marker: usize) -> HistoryPlan {
     HistoryPlan { entries, folders: Arc::new(folders), view: Arc::new(view), within, has_folds: true, id_to_slot, unique_ids }
 }
 
-fn from_view_slots(plan: &HistoryPlan, doc: &solidcraft_engine::doc::Document, from_view: [Option<u64>; 2]) -> Vec<usize> {
+fn from_view_slots(plan: &HistoryPlan, doc: &tanit_engine::doc::Document, from_view: [Option<u64>; 2]) -> Vec<usize> {
     if !plan.has_folds || from_view == [None, None] {
         return Vec::new();
     }
@@ -866,7 +866,7 @@ fn group_menu(app: &mut SolveApp, response: &egui::Response, group: &Group, view
 
 #[cfg(test)]
 mod tests {
-    use solidcraft_engine::doc::Component;
+    use tanit_engine::doc::Component;
 
     use super::{Entry, FOLD_DEPTH_MAX, FOLD_FROM, FOLD_MIN, Folder, Group, Opens, chains, entries};
     use crate::timeline_folders::Span;
@@ -1051,7 +1051,7 @@ mod tests {
             marker,
             from_view: [Some(hovered_id), None],
             floating: true,
-            accent: crate::workspace::tab_accent(&solidcraft_theme::Tokens::get(), &h.app.ui.tab),
+            accent: crate::workspace::tab_accent(&tanit_theme::Tokens::get(), &h.app.ui.tab),
         };
         let fresh = super::history(&h.app, &strip);
         assert!(fresh.inside(0, fresh.view.len(), false).hovered, "hovered feature inside folded run lights its chip");

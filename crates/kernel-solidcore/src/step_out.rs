@@ -16,10 +16,10 @@ pub use pmi::{
 };
 
 /// A named, optionally coloured body to export (coordinates in its part's frame, mm).
-pub type ExportBody<'a> = solidcraft_kernel_api::step_export::ExportBody<'a, Body>;
+pub type ExportBody<'a> = tanit_kernel_api::step_export::ExportBody<'a, Body>;
 /// A part or assembly: its own bodies and placed child products.
-pub type ExportProduct<'a> = solidcraft_kernel_api::step_export::ExportProduct<'a, Body>;
-pub use solidcraft_kernel_api::step_export::{StepExport, StepHeader};
+pub type ExportProduct<'a> = tanit_kernel_api::step_export::ExportProduct<'a, Body>;
+pub use tanit_kernel_api::step_export::{StepExport, StepHeader};
 
 /// The header solidcore-step writes: SolidCraft as the program and system that wrote the file.
 fn product_header(h: &StepHeader) -> product::Header {
@@ -67,7 +67,7 @@ fn kernel_error(e: ExportError) -> KernelError {
 /// STEP text (AP242) for products with bodies and assembly placements; `root` is the top product.
 /// A mesh body is refused before anything is written.
 pub fn step_export_products(products: &[ExportProduct], root: usize, header: &StepHeader) -> Result<String> {
-    let _span = solidcraft_profile::span("kernel", "step_export_products");
+    let _span = tanit_profile::span("kernel", "step_export_products");
     for b in products.iter().flat_map(|p| &p.bodies) {
         b.body.require_brep("STEP export")?;
     }
@@ -94,7 +94,7 @@ pub fn step_export_bodies_with_face_names(
     header: &StepHeader,
     face_name: impl Fn(usize, usize) -> String,
 ) -> Result<StepExport> {
-    let _span = solidcraft_profile::span("kernel", "step_export_bodies");
+    let _span = tanit_profile::span("kernel", "step_export_bodies");
     for b in bodies {
         b.body.require_brep("STEP export")?;
     }
@@ -117,7 +117,7 @@ pub fn step_export_bodies_with_pmi(
     pmi: &StepPmi,
 ) -> Result<StepExport> {
     let written = step_export_bodies_with_face_names(bodies, header, face_name)?;
-    let _span = solidcraft_profile::span("kernel", "step_export_pmi");
+    let _span = tanit_profile::span("kernel", "step_export_pmi");
     let records: Vec<&Brep> = bodies.iter().map(|b| b.body.record()).collect();
     let text = pmi::write_pmi(&written.text, &records, &written.face_ids, &written.edge_ids, &written.vertex_ids, pmi)?;
     Ok(StepExport { text, ..written })
@@ -129,7 +129,7 @@ mod tests {
     use cad_geom::det::DetMath;
     use solidcore_record::Vec3;
     use solidcore_step::p21;
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     #[test]
     fn exported_face_ids_find_the_same_faces_after_import() {

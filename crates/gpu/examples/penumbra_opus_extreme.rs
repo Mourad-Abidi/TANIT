@@ -1,14 +1,14 @@
 //! OPUS Extreme staged derivative, not a reconstruction of OPUS IV.
 //! Real SolidCraft CAD bodies, explicit plan, bounded render, native exports.
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CpuHost, JobId, Phase};
 use std::{
     error::Error,
     fs,
     time::{Duration, Instant},
 };
+use tanit_engine::Session;
+use tanit_gpu::wavefront;
+use tanit_render::job::{CpuHost, JobId, Phase};
 
 fn color(s: &mut Session, n: &str, c: &str, metal: Option<f64>) -> Result<(), Box<dyn Error>> {
     let v = if let Some(r) = metal {
@@ -201,7 +201,7 @@ fn large(s: &mut Session, out: &std::path::Path, profile: &str) -> Result<(), Bo
     if bodies != 29 + target as usize || triangles != 22620 + 4832 * u64::from(target) {
         return Err(format!("large native geometry differs: {bodies}/{triangles}").into());
     }
-    fs::write(out.join("OPUS-Extreme-Large.solidcraft"), solidcraft_io::write_design_container(&s.doc)?)?;
+    fs::write(out.join("OPUS-Extreme-Large.solidcraft"), tanit_io::write_design_container(&s.doc)?)?;
     let mut params = shot(0.0, 0);
     params["samples"] = json!(18);
     params["settings"] = json!({"width":460,"height":248,"camera":{"target":[148.,16.,3.],"yaw":0.0,"pitch":0.92,
@@ -271,7 +271,7 @@ fn large(s: &mut Session, out: &std::path::Path, profile: &str) -> Result<(), Bo
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut args = std::env::args_os().skip(1);
     let output = args
         .next()
@@ -314,7 +314,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     for b in bodies {
         triangles = triangles.checked_add(b["triangles"].as_u64().ok_or("missing triangle count")?).ok_or("triangle count overflow")?;
     }
-    fs::write(out.join("OPUS-Extreme-pilot.solidcraft"), solidcraft_io::write_design_container(&s.doc)?)?;
+    fs::write(out.join("OPUS-Extreme-pilot.solidcraft"), tanit_io::write_design_container(&s.doc)?)?;
     fs::write(out.join("scene.json"), serde_json::to_vec_pretty(&scene)?)?;
     let mut results = Vec::new();
     for (k, yaw) in [-0.48, 0.02, 0.54].into_iter().enumerate().take(if frames == 0 { 1 } else { frames }) {

@@ -10,7 +10,7 @@
 
 use super::{curve_controls, seg_box};
 use cad_values::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// Coordinates (and tolerances) past this size, or not finite, keep a scan in its full form.
 const LIMIT: f64 = 1e9;
@@ -69,7 +69,7 @@ pub(super) fn along(a: Vec2, b: Vec2, points: &[Vec2], tol: f64) -> Vec<f64> {
         c.along_calls += 1;
         c.along_points += points.len() as u64;
     });
-    solidcraft_kernel::affine::points_along_segment(a, b, points, tol)
+    tanit_kernel::affine::points_along_segment(a, b, points, tol)
 }
 
 /// `lp.contains(p)`, counted.

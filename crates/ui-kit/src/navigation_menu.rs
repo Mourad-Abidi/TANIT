@@ -1,7 +1,7 @@
 //! Popup and tooltip skin from the approved navigation boards.
 use super::{Container, Surface, navigation::*};
 use egui::{Align2, Rect, Response, pos2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub fn navigation_popup_frame() -> egui::Frame {
     crate::Menu::frame()

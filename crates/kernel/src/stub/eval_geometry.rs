@@ -4,7 +4,7 @@
 //! build's carry, but only a kernel reads them off a body, so no value of either type exists here:
 //! [`face_geometry`] and [`edge_geometry`] refuse, and the readers need no answer.
 use solidcore_nurbs::plan::{EvalCurve, EvalSurface};
-use solidcraft_kernel_api::record::Vec3;
+use tanit_kernel_api::record::Vec3;
 
 use super::body::Body;
 use super::{NO_KERNEL, Never};

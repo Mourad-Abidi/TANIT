@@ -92,31 +92,31 @@ pub use mesh::MeshMeasure;
 pub use mesh::TANGENT_CHAIN;
 pub use mesh::find_close_pair;
 pub use mesh::weld_distance;
-pub use solidcraft_math::Aabb2;
-pub use solidcraft_math::ArcMap;
-pub use solidcraft_math::Chain;
-pub use solidcraft_math::Closed;
-pub use solidcraft_math::Ends;
-pub use solidcraft_math::Loop2Geom;
-pub use solidcraft_math::MAX_DERIVATIVE_ORDER;
-pub use solidcraft_math::Open;
-pub use solidcraft_math::Path;
-pub use solidcraft_math::Planar;
-pub use solidcraft_math::PlaneGeom;
-pub use solidcraft_math::Region2Geom;
-pub use solidcraft_math::Ring;
-pub use solidcraft_math::Seg2Geom;
-pub use solidcraft_math::Similarity2;
-pub use solidcraft_math::UnitVec3;
-pub use solidcraft_math::Vec2Geom;
-pub use solidcraft_math::Vec3Geom;
-pub use solidcraft_math::bezier;
-pub use solidcraft_math::chord_step;
-pub use solidcraft_math::cubic_cleanup_chord;
-pub use solidcraft_math::regions_apart;
+pub use tanit_math::Aabb2;
+pub use tanit_math::ArcMap;
+pub use tanit_math::Chain;
+pub use tanit_math::Closed;
+pub use tanit_math::Ends;
+pub use tanit_math::Loop2Geom;
+pub use tanit_math::MAX_DERIVATIVE_ORDER;
+pub use tanit_math::Open;
+pub use tanit_math::Path;
+pub use tanit_math::Planar;
+pub use tanit_math::PlaneGeom;
+pub use tanit_math::Region2Geom;
+pub use tanit_math::Ring;
+pub use tanit_math::Seg2Geom;
+pub use tanit_math::Similarity2;
+pub use tanit_math::UnitVec3;
+pub use tanit_math::Vec2Geom;
+pub use tanit_math::Vec3Geom;
+pub use tanit_math::bezier;
+pub use tanit_math::chord_step;
+pub use tanit_math::cubic_cleanup_chord;
+pub use tanit_math::regions_apart;
 
 /// The geometry traits of the record's plain data ([`cad_values::Vec3`],
-/// [`cad_values::Plane`], the profile types), in scope with `use solidcraft_geom::prelude::*`.
+/// [`cad_values::Plane`], the profile types), in scope with `use tanit_geom::prelude::*`.
 pub mod prelude {
     pub use crate::Loop2ArcFit as _;
     pub use crate::Loop2Geom as _;
@@ -131,7 +131,7 @@ pub mod prelude {
 }
 
 /// Geometric tolerance for coincidence tests (mm).
-pub use solidcraft_math::EPS;
+pub use tanit_math::EPS;
 /// Linear tolerance used for "same point" decisions in modelling (mm).
 pub const LINEAR_TOL: f64 = 1e-6;
 

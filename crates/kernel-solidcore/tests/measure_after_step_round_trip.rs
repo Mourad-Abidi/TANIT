@@ -7,10 +7,10 @@
 // The adapter's own tests and examples, written against the router's name for it.
 use cad_geom::det::DetMath;
 
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
 use solidcore_record::Vec3;
-use solidcraft_kernel::{BoolOp, boolean, cylinder, measure_mass, step_export, step_import};
+use tanit_kernel::{BoolOp, boolean, cylinder, measure_mass, step_export, step_import};
 
 #[test]
 fn a_tube_measures_the_same_after_a_step_round_trip() {
@@ -38,7 +38,7 @@ fn a_tube_measures_the_same_after_a_step_round_trip() {
 
 #[test]
 fn tiny_ellipsoid_step_round_trip_far_from_origin() {
-    use solidcraft_kernel::{sphere, transform_matrix};
+    use tanit_kernel::{sphere, transform_matrix};
     let expected = 4.0 / 3.0 * std::f64::consts::PI * 0.001 * 1.25;
     // The issue's own turn and move (#29923: its `solid.move` rows, here as columns), the same
     // turn kept at the origin, and a second turn 100 m out along every axis.

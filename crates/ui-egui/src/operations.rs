@@ -8,9 +8,9 @@
 //! behind it, a feature dialog's OK computing, the history's commands and a delete's check
 //! computing off the window thread, an agent's command, a save being written, the bodies of an opened design
 //! being meshed), so nothing has to be registered or forgotten. Work reports its progress, and
-//! learns it was cancelled, through [`solidcraft_engine::doc::progress::Progress`]: the timeline's
+//! learns it was cancelled, through [`tanit_engine::doc::progress::Progress`]: the timeline's
 //! evaluation reports each feature it reaches, and long work inside one reports its steps through
-//! the kernel's watch ([`solidcraft_engine::kernel::watch::Watch`]); each stops at its next check
+//! the kernel's watch ([`tanit_engine::kernel::watch::Watch`]); each stops at its next check
 //! once cancelled. Each says how it ended ([`ended`]): its row fades out done (a full bar), failed
 //! (red, saying why) or cancelled, and `ui.operations` ([`control`]) lists it for a minute; it
 //! also cancels operations from the control channel.
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 use crate::SolveApp;
 use crate::ui_kit::BackingTooltipExt as _;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// How long a finished operation takes to fade out (ms).
 pub const FADE_MS: f64 = 400.0;
@@ -363,10 +363,10 @@ pub fn current(app: &SolveApp) -> Vec<Row> {
 
 /// The operations panel's row for an import's background check or heal: one stage each, since
 /// they run one after the other, named by the stage and the run's number.
-fn import_check_row(id: u64, run: u64, progress: solidcraft_engine::kernel::ImportCheckProgress) -> Row {
+fn import_check_row(id: u64, run: u64, progress: tanit_engine::kernel::ImportCheckProgress) -> Row {
     let (stage, label) = match progress.stage {
-        solidcraft_engine::kernel::ImportCheckStage::Checking => ("check", tr!("operations.import_check")),
-        solidcraft_engine::kernel::ImportCheckStage::Healing => ("heal", tr!("operations.import_heal")),
+        tanit_engine::kernel::ImportCheckStage::Checking => ("check", tr!("operations.import_check")),
+        tanit_engine::kernel::ImportCheckStage::Healing => ("heal", tr!("operations.import_heal")),
     };
     Row {
         // One step: the work inside it is a part's, so the bar's stripe says it is running.
@@ -379,7 +379,7 @@ fn import_check_row(id: u64, run: u64, progress: solidcraft_engine::kernel::Impo
 
 /// The operations panel's row for the SMLib checks of the last features' bodies: one row for the
 /// batch, how many feature checks ended of how many started.
-fn feature_check_row(progress: solidcraft_engine::doc::FeatureChecksProgress) -> Row {
+fn feature_check_row(progress: tanit_engine::doc::FeatureChecksProgress) -> Row {
     Row {
         // One check: the bar's stripe says it is running. The count is completed checks, not
         // the one under way.
@@ -392,7 +392,7 @@ fn feature_check_row(progress: solidcraft_engine::doc::FeatureChecksProgress) ->
 }
 
 /// Long work's steps (a file read or written), and whether they are bytes ([`Row::percent`]).
-fn work_steps(progress: &solidcraft_engine::doc::progress::Progress) -> Option<((usize, usize), bool)> {
+fn work_steps(progress: &tanit_engine::doc::progress::Progress) -> Option<((usize, usize), bool)> {
     progress.work().map(|(stage, done, total)| ((done, total), bytes_stage(stage)))
 }
 
@@ -403,7 +403,7 @@ pub(crate) fn bytes_stage(stage: &str) -> bool {
 
 /// How far a watched evaluation is: the long work inside one feature while there is some, else
 /// the features evaluated of the timeline's.
-fn evaluation_steps(progress: &solidcraft_engine::doc::progress::Progress) -> Option<(usize, usize)> {
+fn evaluation_steps(progress: &tanit_engine::doc::progress::Progress) -> Option<(usize, usize)> {
     if let Some((_, done, total)) = progress.work().filter(|(_, done, total)| done < total) {
         return Some((done, total));
     }
@@ -437,7 +437,7 @@ pub(crate) fn overall_steps(features: (usize, usize), work: Option<(&str, usize,
 /// the file it reads in MB, or the part it converts (`Feature 12 of 40 · 123.4 / 470.0 MB`).
 pub(crate) fn overall_text(features: (usize, usize), work: Option<(&str, usize, usize)>) -> Option<String> {
     let (done, total) = features;
-    let count = |key: &str, d: usize, t: usize| solidcraft_ui_text::format(key, &[("done", &(d + 1).min(t).to_string()), ("total", &t.to_string())]);
+    let count = |key: &str, d: usize, t: usize| tanit_ui_text::format(key, &[("done", &(d + 1).min(t).to_string()), ("total", &t.to_string())]);
     let feature = (total > 0).then(|| count("file_load.step_feature", done, total));
     let inner = work.filter(|(_, d, t)| *t > 0 && d < t).map(|(stage, d, t)| match stage {
         s if bytes_stage(s) => format!("{} / {} MB", mb(d), mb(t)),
@@ -827,7 +827,7 @@ fn paint_row(ui: &egui::Ui, painter: &egui::Painter, t: &Tokens, row: &Row, alph
     let fade = |c: Color32| c.gamma_multiply(alpha);
     let accent = match row.ended {
         Some(Outcome::Failed(_)) => t.error,
-        _ if row.agent => solidcraft_look::pointer::agent(),
+        _ if row.agent => tanit_look::pointer::agent(),
         _ => t.form_primary,
     };
     // Over the row (the X's own tip wins over its corner), opening beside the panel so no row is
@@ -1070,7 +1070,7 @@ mod tests {
         panel.finished.push(Finished { key: "f".into(), label: "f".into(), outcome: Outcome::Failed("no room".into()), at: 295.0 });
         panel.update(Vec::new(), 295.0 + FADE_MS);
         let failed = |panel: &Panel, at: f64| panel.rows(at).find(|(r, _)| r.key == "f").map(|(r, alpha)| (r.steps, r.status(), alpha));
-        let says = Some(solidcraft_ui_text::tr_by_id("operations.failed").to_string());
+        let says = Some(tanit_ui_text::tr_by_id("operations.failed").to_string());
         assert_eq!(failed(&panel, 295.0 + FADE_MS + FAILED_MS - 1.0), Some((Some((2, 5)), says, 1.0)), "shown in full while it holds");
         panel.update(Vec::new(), 300.0 + 2.0 * FADE_MS + FAILED_MS);
         assert!(failed(&panel, 300.0 + 2.0 * FADE_MS + FAILED_MS).is_none(), "then gone");
@@ -1087,7 +1087,7 @@ mod tests {
         let (b, _) = panel.rows(310.0 + FADE_MS).next().unwrap();
         assert_eq!(
             (b.steps, &b.ended, b.status()),
-            (Some((3, 9)), &Some(Outcome::Cancelled), Some(solidcraft_ui_text::tr_by_id("operations.stopped").to_string()))
+            (Some((3, 9)), &Some(Outcome::Cancelled), Some(tanit_ui_text::tr_by_id("operations.stopped").to_string()))
         );
         panel.update(Vec::new(), 400.0 + 2.0 * FADE_MS);
         assert!(panel.is_empty());
@@ -1194,7 +1194,7 @@ mod tests {
             .find(|(r, _)| r.key == key)
             .map(|(r, _)| r.clone())
             .expect("its row stays a while");
-        assert_eq!(row.status(), Some(solidcraft_ui_text::tr_by_id("operations.failed").to_string()));
+        assert_eq!(row.status(), Some(tanit_ui_text::tr_by_id("operations.failed").to_string()));
         // Done within the app's wait (never a row): not listed.
         h.app.apply_off_thread = Some(std::time::Duration::from_secs(60));
         h.app.run_heavy("edit.undo", json!({})).unwrap();
@@ -1237,7 +1237,7 @@ mod tests {
     /// and X cancels the batch.
     #[test]
     fn a_feature_check_is_an_operation_with_progress_and_cancel() {
-        use solidcraft_engine::doc::FeatureChecksProgress;
+        use tanit_engine::doc::FeatureChecksProgress;
         let row = feature_check_row(FeatureChecksProgress { serial: 9, done: 2, total: 5, cancelling: false });
         assert_eq!((row.key.as_str(), row.label.as_str()), ("feature-check:9", tr!("operations.feature_check")));
         assert_eq!(row.steps, Some((2, 5)));
@@ -1256,11 +1256,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("solidcraft-import-check-operation-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("block.step");
-        std::fs::write(&path, solidcraft_kernel::STEP_BLOCK_EDGE_OFF_ITS_FACE).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        std::fs::write(&path, tanit_kernel::STEP_BLOCK_EDGE_OFF_ITS_FACE).unwrap();
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.insert_path_with(&path.to_string_lossy(), &Default::default(), false).unwrap();
-        let id =
-            app.session.doc.features.iter().find(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Import { .. })).expect("the import").id;
+        let id = app.session.doc.features.iter().find(|f| matches!(f.kind, tanit_engine::doc::FeatureKind::Import { .. })).expect("the import").id;
         // Hold a check running: this file is small, so its check otherwise ends at once.
         let end = app.session.model.running_import_check_for_tests(id);
         let row = current(&app).into_iter().find(|r| r.key.starts_with(&format!("import-check:{id}:"))).expect("the check is an operation");
@@ -1305,7 +1304,7 @@ mod tests {
     /// a new operation.
     #[test]
     fn an_imports_check_and_heal_rows_name_their_stage() {
-        use solidcraft_engine::kernel::{ImportCheckProgress, ImportCheckStage};
+        use tanit_engine::kernel::{ImportCheckProgress, ImportCheckStage};
         let checking = import_check_row(7, 3, ImportCheckProgress { stage: ImportCheckStage::Checking, done: 3, total: 100, cancelled: false });
         assert_eq!((checking.key.as_str(), checking.label.as_str()), ("import-check:7:3", tr!("operations.import_check")));
         assert_eq!(checking.steps, Some((3, 100)));

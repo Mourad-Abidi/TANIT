@@ -9,7 +9,7 @@ use crate::{
     tool_form::{Content, Field, Report},
 };
 use serde_json::{Map, Value, json};
-use solidcraft_engine::{Sel, doc::FeatureKind};
+use tanit_engine::{Sel, doc::FeatureKind};
 
 const CMD: &str = "solid.tab_slot";
 
@@ -48,7 +48,7 @@ const RELIEFS: [&str; 3] = ["none", "dogbone", "tbone"];
 const DEFAULT_BIT: &str = "3.175 mm";
 
 /// A new dialog's values: every field auto but the clearance, 0.1 mm in the design's unit.
-fn new_tab_slot(doc: &solidcraft_engine::doc::Document) -> TabSlot {
+fn new_tab_slot(doc: &tanit_engine::doc::Document) -> TabSlot {
     TabSlot { clearance: crate::length_input::shown(doc, 0.1), relief_tab_roots: true, ..TabSlot::default() }
 }
 
@@ -91,7 +91,7 @@ pub fn rows(app: &SolveApp, host: &mut impl ToolBody, t: &mut TabSlot, _inputs: 
     }
     enter |= relief_rows(app, host, t);
     if let Some(reply) = &app.preview.report {
-        let locale = solidcraft_ui_text::locale();
+        let locale = tanit_ui_text::locale();
         let lines: Vec<_> = summary_args(reply)
             .into_iter()
             .chain(relief_summary(t))
@@ -169,7 +169,7 @@ fn fresh_seed(old: &str) -> u64 {
 fn summary_args(reply: &Value) -> Vec<(&'static str, Vec<(&'static str, String)>)> {
     let joints = reply["plate_joints"].as_array().map_or(0, Vec::len);
     let tabs = reply["tabs"].as_u64().unwrap_or(0);
-    let count = |n: u64, one: &str, many: &str| solidcraft_ui_text::format(if n == 1 { one } else { many }, &[("count", &n.to_string())]);
+    let count = |n: u64, one: &str, many: &str| tanit_ui_text::format(if n == 1 { one } else { many }, &[("count", &n.to_string())]);
     let joints = count(joints as u64, "ui.tab_slot.plate_joints_one", "ui.tab_slot.plate_joints");
     let tabs = count(tabs, "ui.tab_slot.tabs_one", "ui.tab_slot.tabs");
     let mut lines = vec![("ui.tab_slot.summary", vec![("plate_joints", joints), ("tabs", tabs)])];
@@ -192,7 +192,7 @@ fn summary_args(reply: &Value) -> Vec<(&'static str, Vec<(&'static str, String)>
 /// the dialog cuts one; none for a laser joint.
 fn relief_summary(t: &TabSlot) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     let style = ["ui.tab_slot.relief_dogbone", "ui.dogbone.t_bone"].get(t.relief.checked_sub(1)?)?;
-    let args = vec![("relief", solidcraft_ui_text::tr_by_id(style).to_string()), ("diameter", t.bit_diameter.trim().to_string())];
+    let args = vec![("relief", tanit_ui_text::tr_by_id(style).to_string()), ("diameter", t.bit_diameter.trim().to_string())];
     Some(("ui.tab_slot.summary_relief", args))
 }
 
@@ -309,7 +309,7 @@ pub fn for_feature(app: &SolveApp, kind: &FeatureKind) -> Option<(Kind, Vec<SelI
         return None;
     };
     let (_, mut inputs) = start(app, CMD)?;
-    let text = |e: &Option<solidcraft_engine::doc::Expr>| e.as_ref().map_or_else(String::new, |e| e.as_str().to_string());
+    let text = |e: &Option<tanit_engine::doc::Expr>| e.as_ref().map_or_else(String::new, |e| e.as_str().to_string());
     let t = TabSlot {
         layout: usize::from(count.is_none() && spacing.is_some()),
         count: text(count),
@@ -324,7 +324,7 @@ pub fn for_feature(app: &SolveApp, kind: &FeatureKind) -> Option<(Kind, Vec<SelI
         seed: text(seed),
         relief: relief.map_or(0, |r| RELIEFS.iter().position(|id| *id == r.id()).unwrap_or(0)),
         bit_diameter: text(bit_diameter),
-        relief_side: usize::from(*relief_side == Some(solidcraft_engine::doc::dogbone::DogboneSide::Shorter)),
+        relief_side: usize::from(*relief_side == Some(tanit_engine::doc::dogbone::DogboneSide::Shorter)),
         relief_tab_roots: relief_tab_roots.unwrap_or(true),
     };
     // The picks hold source names, the selection world names: prefill each plate with the
@@ -347,7 +347,7 @@ pub fn for_feature(app: &SolveApp, kind: &FeatureKind) -> Option<(Kind, Vec<SelI
 mod tests {
     use super::*;
     use crate::Services;
-    use solidcraft_engine::Session;
+    use tanit_engine::Session;
 
     /// The plate picks and the filled rows become the command's arguments; empty rows are left
     /// out (auto), and only the layout's own row is sent.
@@ -474,7 +474,7 @@ mod edit_tests {
     /// key and near point, a new plate as a plain name, and `next_plate_key`.
     #[test]
     fn tab_slot_for_feature_sends_the_stored_keys_back() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         for (corner, size, name) in [([0, 0, 0], [160, 100, 6], "Bottom"), ([20, 30, 6], [120, 6, 60], "Wall")] {
             let p = json!({"corner": corner, "length": size[0], "width": size[1], "height": size[2], "body_name": name, "operation": "new"});
             s.execute("solid.box", &p).unwrap();
@@ -504,7 +504,7 @@ mod edit_tests {
     fn tab_slot_summary_from_the_reply() {
         // The counts are formatted from the catalogs, which the host installs (English in tests).
         crate::i18n::install();
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         for (corner, size, name) in [([0, 0, 0], [160, 100, 6], "Bottom"), ([20, 30, 6], [120, 6, 60], "Wall")] {
             let p = json!({"corner": corner, "length": size[0], "width": size[1], "height": size[2], "body_name": name, "operation": "new"});
             s.execute("solid.box", &p).unwrap();
@@ -533,7 +533,7 @@ mod edit_tests {
             (json!({"relief": "dogbone", "bit_diameter": "3 mm"}), (1, "3 mm", 0, true)),
             (json!({}), (0, "", 0, true)),
         ] {
-            let mut s = solidcraft_engine_app::session();
+            let mut s = tanit_engine_app::session();
             for (corner, size, name) in [([0, 0, 0], [160, 100, 6], "Bottom"), ([20, 30, 6], [120, 6, 60], "Wall")] {
                 let p = json!({"corner": corner, "length": size[0], "width": size[1], "height": size[2], "body_name": name, "operation": "new"});
                 s.execute("solid.box", &p).unwrap();
@@ -559,7 +559,7 @@ mod edit_tests {
             let line = relief_summary(&t);
             assert_eq!(line.is_some(), t.relief != 0, "{relief}");
             if let Some((id, args)) = line {
-                let text = solidcraft_ui_text::locale().format(id, &args.iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>());
+                let text = tanit_ui_text::locale().format(id, &args.iter().map(|(k, v)| (*k, v.as_str())).collect::<Vec<_>>());
                 assert!(text.contains(keys.1), "{text}");
             }
         }

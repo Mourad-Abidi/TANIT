@@ -1,7 +1,7 @@
 //! Original light and dark palette values.
 use crate::{IconColors, Tokens};
 use egui::Color32;
-use solidcraft_color::AnalysisColors;
+use tanit_color::AnalysisColors;
 
 /// The primary (`active-3`) strokes, light then dark, that the tokens share with SolidCraft's icon artwork
 /// (`crates/color/inputs/palette.toml`, including its colour vision variants). The look crate's icon tests hold them equal.

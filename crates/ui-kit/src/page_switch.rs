@@ -27,8 +27,8 @@ impl<'a> PageSwitch<'a> {
         self
     }
     pub fn width(&self, ui: &Ui) -> f32 {
-        let t = solidcraft_theme::Tokens::get();
-        let shown: Vec<_> = self.labels.iter().map(|label| solidcraft_ui_text::tr_label(label)).collect();
+        let t = tanit_theme::Tokens::get();
+        let shown: Vec<_> = self.labels.iter().map(|label| tanit_ui_text::tr_label(label)).collect();
         super::choice::segment_widths(ui, &shown, &[], self.segments.counts, true, t.font_label).iter().sum::<f32>() + t.space_2 * 2.0
     }
     pub fn show(self, ui: &mut Ui, selected: &mut usize) -> bool {
@@ -70,7 +70,7 @@ impl Slide {
         if !duration.is_finite() || duration <= 0.0 || !now.is_finite() {
             return self.to;
         }
-        let progress = solidcraft_theme::panel_motion_ease(((now - self.started) / f64::from(duration)) as f32);
+        let progress = tanit_theme::panel_motion_ease(((now - self.started) / f64::from(duration)) as f32);
         [egui::lerp(self.from[0]..=self.to[0], progress), egui::lerp(self.from[1]..=self.to[1], progress)]
     }
     /// Retarget from the current position, so rapid reversals do not jump.
@@ -89,8 +89,8 @@ impl Slide {
 }
 
 pub(super) fn highlight(ui: &Ui, track: egui::Rect, target: egui::Rect, reduced: bool) -> egui::Shape {
-    let t = solidcraft_theme::Tokens::get();
-    let duration = solidcraft_theme::panel_motion_duration(ui.ctx(), reduced).min(0.14);
+    let t = tanit_theme::Tokens::get();
+    let duration = tanit_theme::panel_motion_duration(ui.ctx(), reduced).min(0.14);
     let now = ui.input(|i| i.time);
     let target = [target.left() - track.left(), target.right() - track.left()];
     let key = ui.make_persistent_id("page_switch_slide");
@@ -102,7 +102,7 @@ pub(super) fn highlight(ui: &Ui, track: egui::Rect, target: egui::Rect, reduced:
     }
     let pill = egui::Rect::from_min_max(egui::pos2(track.left() + position[0], track.top()), egui::pos2(track.left() + position[1], track.bottom()))
         .shrink2(vec2(0.0, t.space_2));
-    solidcraft_ui_registry::publish_rect("page_switch:highlight", pill);
+    tanit_ui_registry::publish_rect("page_switch:highlight", pill);
     egui::Shape::Vec(vec![
         egui::Shape::rect_filled(pill, t.control_radius, t.selected_bg),
         egui::Shape::rect_stroke(
@@ -115,13 +115,13 @@ pub(super) fn highlight(ui: &Ui, track: egui::Rect, target: egui::Rect, reduced:
 }
 
 pub(super) fn badge_width(ui: &Ui, count: usize) -> f32 {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     (ui.painter().layout_no_wrap(count.to_string(), super::type_face::semibold(t.font_small), t.form_dim).size().x + t.space_10)
         .max(t.space_16 + t.space_2)
 }
 
 pub(super) fn badge(ui: &Ui, rect: egui::Rect, count: usize, active: bool) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let rect = egui::Rect::from_center_size(rect.center(), vec2(rect.width(), t.space_16));
     ui.painter().rect_filled(rect, t.radius_lg, if active { t.selected_bg } else { t.dialog_rule });
     let font = super::type_face::semibold(t.font_small);

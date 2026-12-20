@@ -44,7 +44,7 @@ mod tests {
     #[test]
     fn an_older_design_keeps_the_mark_through_saving() {
         let mut d = crate::Document::new("A");
-        let base = crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: solidcraft_sketch::Sketch::new() };
+        let base = crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: tanit_sketch::Sketch::new() };
         d.add_feature(base.clone(), Some("Base")).unwrap();
         assert!(d.features.iter().all(|f| !f.least_face_piece_order));
         let mut file: serde_json::Value = serde_json::from_str(&d.to_json()).unwrap();

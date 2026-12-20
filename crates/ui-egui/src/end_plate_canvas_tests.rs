@@ -1,8 +1,8 @@
 use super::*;
 use crate::end_plate_geom::{no_room, stayed, stopped, through};
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 /// An IPE 120's section, plate mm: 120 deep, 64 wide, 6.3 flanges, 4.4 web.
 fn ibeam() -> Vec<Vec<[f64; 2]>> {
@@ -243,7 +243,7 @@ fn end_plate_ghost_hole_shows_its_distances_to_the_plate_and_the_section() {
 /// expression places stays where it is, and the sketch says so.
 #[test]
 fn end_plate_moving_the_plate_moves_its_holes() {
-    let vals = Vals::from([("a".to_string(), solidcraft_engine::doc::expr::Value::length(20.0))]);
+    let vals = Vals::from([("a".to_string(), tanit_engine::doc::expr::Value::length(20.0))]);
     let mut base = params();
     base["holes"] = json!([{"x": "-30 mm", "y": "40 mm"}, {"x": "a", "y": "-40 mm"}]);
     let mut p = base.clone();
@@ -447,7 +447,7 @@ fn end_plate_moving_the_plate_moves_both_plates() {
     assert_eq!(centre_plate(&mut p, true, &none()), Ok(None));
     assert_eq!((p["plate"]["x0"].as_str(), p["face_plate"]["x0"].as_str(), xy(&p, 0).0), (Some("-70 mm"), Some("-50 mm"), json!("-10 mm")));
     // An expression drives the face plate's outline: the end plate's move is refused too.
-    let vals = Vals::from([("a".to_string(), solidcraft_engine::doc::expr::Value::length(40.0))]);
+    let vals = Vals::from([("a".to_string(), tanit_engine::doc::expr::Value::length(40.0))]);
     let mut p = base.clone();
     p["face_plate"]["x1"] = json!("a + 20 mm");
     assert!(drives_expression(&p, false, &Hit::Plate));
@@ -913,8 +913,8 @@ fn end_plate_pick_of_an_end_that_does_not_fit_is_not_added() {
     let st = h.app.session.model.state();
     let post = st.body("Post").unwrap();
     // The post's side is no member end.
-    let side = solidcraft_engine::doc::appearance::faces_within(post, solidcraft_kernel::api::Vec3::new(20.0, 0.0, 150.0), 1e-6)[0];
-    let sel = Sel::Face { body: "Post".into(), index: side, point: solidcraft_kernel::api::Vec3::new(20.0, 0.0, 150.0) };
+    let side = tanit_engine::doc::appearance::faces_within(post, tanit_kernel::api::Vec3::new(20.0, 0.0, 150.0), 1e-6)[0];
+    let sel = Sel::Face { body: "Post".into(), index: side, point: tanit_kernel::api::Vec3::new(20.0, 0.0, 150.0) };
     let session = &h.app.session;
     let d = h.app.dialog.as_mut().unwrap();
     d.pick(session, sel);
@@ -1096,8 +1096,8 @@ fn end_plate_apply_to_the_lit_ends_and_remove_from_all_but_the_first() {
 fn end_plate_click_on_a_lit_end_of_a_rebuilt_member_picks_it() {
     let mut h = editor_on(1, [18.5, 0.0, 0.0]);
     assert!(h.app.preview.effective_replaced().contains(&"Post".to_string()), "the preview rebuilds the post");
-    let top = solidcraft_kernel::api::Vec3::new(18.5, 0.0, 300.0);
-    let design = solidcraft_engine::doc::appearance::faces_within(h.app.session.model.state().body("Post").unwrap(), top, 1e-6)[0];
+    let top = tanit_kernel::api::Vec3::new(18.5, 0.0, 300.0);
+    let design = tanit_engine::doc::appearance::faces_within(h.app.session.model.state().body("Post").unwrap(), top, 1e-6)[0];
     let lit = crate::dialogs_end_plate::lit_ends(&h.app);
     assert_eq!(lit.len(), 1, "its top lights");
     assert_ne!(lit[0].1, design, "the preview numbers the top differently");
@@ -1118,7 +1118,7 @@ fn end_plate_click_on_a_lit_end_of_a_rebuilt_member_picks_it() {
 fn end_plate_apply_on_a_stale_inspect_keeps_the_picked_end() {
     let mut h = editor_on(1, [18.5, 0.0, 0.0]);
     let stale = h.app.preview.report.clone();
-    let top = solidcraft_kernel::api::Vec3::new(18.5, 0.0, 300.0);
+    let top = tanit_kernel::api::Vec3::new(18.5, 0.0, 300.0);
     h.app.fit_view();
     h.frames(2);
     h.step(&json!({"click": {"world": [top.x, top.y, top.z]}})).unwrap();
@@ -1176,7 +1176,7 @@ const BEAM_END: [f64; 3] = [20.0, 0.0, 131.5];
 
 /// The view looking at [`BEAM_END`] from -x (a little from above and the side), through the column.
 fn look_at_beam_end(h: &mut crate::scenario::Harness) {
-    h.app.cam.target = solidcraft_kernel::api::Vec3::new(BEAM_END[0], BEAM_END[1], BEAM_END[2]);
+    h.app.cam.target = tanit_kernel::api::Vec3::new(BEAM_END[0], BEAM_END[1], BEAM_END[2]);
     h.app.cam.distance = 800.0;
     h.app.cam.yaw = std::f64::consts::FRAC_PI_2 + 0.2;
     h.app.cam.pitch = 0.2;
@@ -1195,8 +1195,8 @@ fn open_end_plate_on_column(h: &mut crate::scenario::Harness) {
 
 /// The beam's end face's index.
 fn beam_end_face(h: &crate::scenario::Harness) -> usize {
-    let at = solidcraft_kernel::api::Vec3::new(BEAM_END[0], BEAM_END[1], BEAM_END[2]);
-    solidcraft_engine::doc::appearance::faces_within(h.app.session.model.state().body("Beam").unwrap(), at, 1e-6)[0]
+    let at = tanit_kernel::api::Vec3::new(BEAM_END[0], BEAM_END[1], BEAM_END[2]);
+    tanit_engine::doc::appearance::faces_within(h.app.session.model.state().body("Beam").unwrap(), at, 1e-6)[0]
 }
 
 /// A beam butted against a column has its end face behind the column: while the Endplate
@@ -1262,8 +1262,8 @@ fn end_plate_picks_the_ends_of_a_member_added_since() {
 #[test]
 fn end_plate_hovered_member_end_lights_its_plate() {
     let mut h = editor_on(2, [18.5, 0.0, 300.0]);
-    let top = solidcraft_kernel::api::Vec3::new(118.5, 0.0, 300.0);
-    let index = solidcraft_engine::doc::appearance::faces_within(h.app.session.model.state().body("Post2").unwrap(), top, 1e-6)[0];
+    let top = tanit_kernel::api::Vec3::new(118.5, 0.0, 300.0);
+    let index = tanit_engine::doc::appearance::faces_within(h.app.session.model.state().body("Post2").unwrap(), top, 1e-6)[0];
     h.app.dialog.as_mut().unwrap().inputs[0].items.push(Sel::Face { body: "Post2".into(), index, point: top });
     h.frames_after_preview(30);
     let items = h.app.dialog.as_ref().map(|d| d.inputs[0].items.clone()).unwrap();

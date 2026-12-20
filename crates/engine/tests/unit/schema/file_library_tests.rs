@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{FileTransferParams, FileTransferResult, FileTrashParams, FileTrashResult};
 use crate::Session;
@@ -135,7 +135,7 @@ fn folder(tag: &str) -> std::path::PathBuf {
 /// A saved design file in `dir`, as small as one can be, by its path.
 fn saved(dir: &std::path::Path, name: &str) -> String {
     let path = dir.join(name);
-    let bytes = solidcraft_io::write_design(&solidcraft_doc::Document::new(name)).unwrap_or_else(|e| panic!("{e}"));
+    let bytes = tanit_io::write_design(&tanit_doc::Document::new(name)).unwrap_or_else(|e| panic!("{e}"));
     std::fs::write(&path, bytes).unwrap_or_else(|e| panic!("{e}"));
     path.to_string_lossy().into_owned()
 }

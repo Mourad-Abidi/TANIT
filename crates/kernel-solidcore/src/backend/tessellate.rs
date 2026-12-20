@@ -1,7 +1,7 @@
 //! solidcore's planar fills ([`Tessellate`]): the solidcore-tess calls this crate's callers made
 //! before the interface existed, their refusals' words kept whole.
 
-use solidcraft_kernel_api::tessellate::{PlanarFill, TessRefused, Tessellate};
+use tanit_kernel_api::tessellate::{PlanarFill, TessRefused, Tessellate};
 
 use super::Solidcore;
 

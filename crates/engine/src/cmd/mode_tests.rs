@@ -43,10 +43,10 @@ fn drag(s: &mut Session, occurrence: u64, by: [f64; 3]) {
 }
 
 /// Each Capture Position marker: how many inputs it has, and their names.
-fn marker_names(s: &solidcraft_doc::Document) -> Vec<(usize, Vec<String>)> {
+fn marker_names(s: &tanit_doc::Document) -> Vec<(usize, Vec<String>)> {
     s.features
         .iter()
-        .filter(|f| matches!(f.kind, solidcraft_doc::FeatureKind::CapturePosition { .. }))
+        .filter(|f| matches!(f.kind, tanit_doc::FeatureKind::CapturePosition { .. }))
         .map(|f| (f.kind.inputs().len(), f.param_names.clone()))
         .collect()
 }
@@ -72,7 +72,7 @@ fn a_marker_names_every_move_it_takes() {
     assert_eq!(names.len(), *inputs, "every input of the marker is named: {names:?}");
     assert!(names.iter().all(|n| !n.is_empty()));
     assert_eq!(names[..first[0].1.len()], first[0].1[..], "the part dragged again keeps its names");
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(marker_names(&reopened), marker_names(&s.doc), "the design opens as it was saved");
     run(&mut s, "assemble.finish", json!({}));
     assert_eq!(origin(&s, free), [5.0, 10.0, 0.0]);

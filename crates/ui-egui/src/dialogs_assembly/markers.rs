@@ -4,9 +4,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Weak};
 
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::joints::{AxisRef, AxisTarget, JointOrigin, Snap, resolve_origin};
-use solidcraft_engine::doc::{Document, IDENTITY, Mat, ModelState, mat_mul};
+use tanit_engine::Session;
+use tanit_engine::doc::joints::{AxisRef, AxisTarget, JointOrigin, Snap, resolve_origin};
+use tanit_engine::doc::{Document, IDENTITY, Mat, ModelState, mat_mul};
 
 type Moves = BTreeMap<u64, Mat>;
 

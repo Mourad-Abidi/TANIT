@@ -146,7 +146,7 @@ pub struct Tickets {
     /// The agent report being sent or waiting in the dialog (`agent`), and the agents' reports
     /// waiting their turn.
     pub agent: Option<String>,
-    pub agent_waiting: Vec<solidcraft_engine::report_issue::Request>,
+    pub agent_waiting: Vec<tanit_engine::report_issue::Request>,
     /// An old keyring entry has been looked for (once a run).
     old_token_cleared: bool,
 }

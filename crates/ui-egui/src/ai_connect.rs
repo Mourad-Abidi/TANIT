@@ -1,6 +1,6 @@
 //! Makes TANIT available to the AI apps on this computer without a step from the user: at
 //! start-up, off the window thread, the `solidcraft` entry is added to each installed client
-//! (`solidcraft_engine::agent_setup`), and a status message names the clients that got it for the
+//! (`tanit_engine::agent_setup`), and a status message names the clients that got it for the
 //! first time. The preference "Make TANIT available to AI apps on this computer" turns it
 //! off, which takes the entries out again. Best effort: nothing here can fail the launch.
 
@@ -24,7 +24,7 @@ pub fn begin(app: &mut SolveApp) {
 
 /// The clients already announced, so a client is named once however often its entry is made again.
 fn announced_file() -> Option<std::path::PathBuf> {
-    solidcraft_engine::recovery::data_dir().map(|d| d.join("ai-apps-connected.json"))
+    tanit_engine::recovery::data_dir().map(|d| d.join("ai-apps-connected.json"))
 }
 
 fn read_announced(path: &std::path::Path) -> Vec<String> {
@@ -59,7 +59,7 @@ pub fn client_name(id: &str) -> &str {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn spawn(remove: bool) -> Option<std::sync::mpsc::Receiver<Vec<&'static str>>> {
-    use solidcraft_engine::agent_setup as setup;
+    use tanit_engine::agent_setup as setup;
     let cli = crate::agent_chat::find_cli()?;
     let cli = setup::plain_path(&cli.canonicalize().unwrap_or(cli));
     // Removal only matches the program's name, so it needs no lasting path.

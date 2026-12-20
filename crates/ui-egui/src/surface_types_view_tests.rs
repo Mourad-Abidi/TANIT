@@ -2,14 +2,14 @@ use super::*;
 
 /// A cylinder body with a red look of its own.
 fn rod_app() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.cylinder", &json!({"radius": 5, "height": 12, "body_name": "Rod"})).unwrap();
     let mut app = SolveApp::new(s, crate::Services::default());
     app.run("appearance.assign", json!({"bodies": ["Rod"], "color": "#dc3c28"})).unwrap();
     app
 }
 
-fn rod(app: &SolveApp) -> solidcraft_engine::doc::ModelBody {
+fn rod(app: &SolveApp) -> tanit_engine::doc::ModelBody {
     app.session.world_state().unwrap().body("Rod").cloned().unwrap()
 }
 
@@ -24,7 +24,7 @@ fn the_window_colours_each_face_by_its_kernel_kind_over_its_look() {
     assert_eq!(base, red);
     assert!(faces.iter().all(|f| *f == red));
     app.run("inspect.surface_types", json!({"enabled": true})).unwrap();
-    let kinds = solidcraft_kernel::face_kinds(&rod(&app).body);
+    let kinds = tanit_kernel::face_kinds(&rod(&app).body);
     let (base, faces) = crate::viewport::body_face_rgba(&app, &rod(&app));
     let rgba = |c: Color32| [c.r(), c.g(), c.b(), 255];
     assert_eq!(base, rgba(t.body), "the body's look is not shown");
@@ -67,7 +67,7 @@ fn kinds_use_the_component_palette_and_the_theme_s_body_colour() {
         assert_eq!(kind_colour(&t, FaceKind::Plane), t.body);
         for kind in FaceKind::ALL.iter().filter(|k| !matches!(k, FaceKind::Plane | FaceKind::PlaneThrough)) {
             let c = kind_colour(&t, *kind);
-            assert!(solidcraft_engine::doc::component_color::PALETTE.contains(&[c.r(), c.g(), c.b()]), "{kind:?}");
+            assert!(tanit_engine::doc::component_color::PALETTE.contains(&[c.r(), c.g(), c.b()]), "{kind:?}");
         }
     }
 }
@@ -77,7 +77,7 @@ fn kinds_use_the_component_palette_and_the_theme_s_body_colour() {
 #[test]
 fn the_tooltip_describes_a_cylinder_wall() {
     let mut app = rod_app();
-    let kinds = solidcraft_kernel::face_kinds(&rod(&app).body);
+    let kinds = tanit_kernel::face_kinds(&rod(&app).body);
     let wall = kinds.iter().position(|k| *k == FaceKind::Cylinder).unwrap();
     let v = app.session.execute("inspect.face_kernel_info", &json!({"body": "Rod", "face": wall})).unwrap();
     assert_eq!(heading(FaceKind::Cylinder, &v), "Cylinder");

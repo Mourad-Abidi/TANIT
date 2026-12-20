@@ -13,15 +13,15 @@ use std::sync::mpsc::Receiver;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::config::RowKey;
-use solidcraft_engine::doc::{Document, Mat, apply_point, mat_inverse, mat_mul};
-use solidcraft_engine::geom::{Aabb3, MeshGeom};
-use solidcraft_engine::io::design_lock::FileStamp;
+use tanit_engine::Session;
+use tanit_engine::doc::config::RowKey;
+use tanit_engine::doc::{Document, Mat, apply_point, mat_inverse, mat_mul};
+use tanit_engine::geom::{Aabb3, MeshGeom};
+use tanit_engine::io::design_lock::FileStamp;
 
 use crate::SolveApp;
 use crate::gpu::{GpuScene, INSTANCE_SIZE, InstanceLook, InstancedMesh, SharedTris};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// One unique assembly mesh drawn faded at every placement around a part edited in place.
 #[derive(Clone)]
@@ -61,7 +61,7 @@ pub struct SavedRowRestore {
     /// The source document before our automatic row switch on a clean tab.
     pub original_doc: Arc<Document>,
     /// The source visibility before our automatic row switch on a clean tab.
-    pub original_visibility: solidcraft_engine::Visibility,
+    pub original_visibility: tanit_engine::Visibility,
     /// The source document right after our automatic row switch + `mark_saved()`.
     pub entered_doc: Arc<Document>,
     /// The source file's disk stamp when this restoration state entered or last returned.
@@ -107,7 +107,7 @@ struct Refresh {
     /// The assembly's file, and its document when the run started: a result for an assembly
     /// changed since is dropped (showing it changes nothing).
     assembly: String,
-    base: Arc<solidcraft_engine::doc::Document>,
+    base: Arc<tanit_engine::doc::Document>,
     /// The updated session paired with the linked files' disk stamps captured right before reading.
     done: Receiver<Result<(Session, Vec<(u64, crate::linked_source::Stamp)>), String>>,
 }
@@ -304,7 +304,7 @@ fn snapshot(session: &Session, component: u64, placement: &[u64]) -> Option<(usi
     let frame = session.occurrence_placement(placement).ok().and_then(|p| mat_inverse(&p.world))?;
     let world = crate::open_meshing::session_world(session);
     let (mut bodies, mut meshes, mut bounds) = (0, Vec::<ContextMesh>::new(), Aabb3::default());
-    let mut by_mesh: HashMap<usize, (Arc<solidcraft_engine::geom::Mesh>, Aabb3, Option<usize>)> = HashMap::new();
+    let mut by_mesh: HashMap<usize, (Arc<tanit_engine::geom::Mesh>, Aabb3, Option<usize>)> = HashMap::new();
     // The part's own bodies are not around it: a linked assembly's are also those of the
     // components its link keeps for the assembly's own.
     let kept = session.doc.links.get(&component).and_then(|link| link.tree.as_ref());
@@ -427,8 +427,8 @@ fn validate_target_row<'a>(
     part: &str,
     row_id: u64,
     row_identity: Option<u64>,
-    lang: solidcraft_ui_text::Locale,
-) -> Result<&'a solidcraft_engine::doc::config::ConfigRow, String> {
+    lang: tanit_ui_text::Locale,
+) -> Result<&'a tanit_engine::doc::config::ConfigRow, String> {
     let Some(row) = doc.configs.row(RowKey::Id(row_id)) else {
         return Err(tr!(lang, "ui.edit_in_place_configuration_missing", name = &file_name(part)));
     };
@@ -515,7 +515,7 @@ fn prepare(app: &mut SolveApp, component: u64, path: Option<Vec<u64>>, ask: bool
         }
     }
     if let Some(existing) = crate::documents::session_at(app, &part) {
-        let lang = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+        let lang = tanit_ui_text::Locale::for_language(&app.preferences.language);
         let existing_restore = crate::documents::edit_at(app, &part).and_then(|e| e.restore.as_ref());
         if let Some(cfg) = &configuration {
             validate_target_row(&existing.doc, &part, cfg.row_id, cfg.row_identity, lang)?;
@@ -556,8 +556,7 @@ fn prepare(app: &mut SolveApp, component: u64, path: Option<Vec<u64>>, ask: bool
         #[cfg(not(target_arch = "wasm32"))]
         if app.locks.is_some()
             && crate::documents::session_at(app, &part).is_none()
-            && solidcraft_engine::io::design_lock::held_elsewhere(std::path::Path::new(&part), solidcraft_engine::io::design_lock::now_secs())
-                .is_some()
+            && tanit_engine::io::design_lock::held_elsewhere(std::path::Path::new(&part), tanit_engine::io::design_lock::now_secs()).is_some()
         {
             return Err(tr!("ui.edit_in_place_open_elsewhere", name = &file_name(&part)));
         }
@@ -611,7 +610,7 @@ pub(crate) fn attach(app: &mut SolveApp) {
         context.opened |= old.opened;
     }
     let old_restore = old.as_ref().and_then(|o| o.restore.clone());
-    let lang = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let lang = tanit_ui_text::Locale::for_language(&app.preferences.language);
     if let Some(cfg) = context.configuration.as_mut() {
         let row_name = match validate_target_row(&app.session.doc, &context.part, cfg.row_id, cfg.row_identity, lang) {
             Ok(row) => row.name.clone(),
@@ -856,7 +855,7 @@ fn take_refresh(app: &mut SolveApp) {
             (context.bodies, context.meshes, context.bounds) = (bodies, Arc::new(meshes), bounds);
         }
     }
-    let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let language = tanit_ui_text::Locale::for_language(&app.preferences.language);
     app.set_status(
         language
             .format("ui.command_done", &[("command", language.command("component.update_links", crate::command_label("component.update_links")))]),
@@ -901,7 +900,7 @@ fn finish_with(app: &mut SolveApp, save: bool) -> Result<bool, String> {
         app.session.mark_saved();
     }
     let dirty = app.session.is_dirty();
-    let lang = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let lang = tanit_ui_text::Locale::for_language(&app.preferences.language);
     let restore_state = app.edit_in_place.active.as_ref().and_then(|c| c.restore.as_ref());
     let restore_row = match restore_state {
         Some(r) => match validate_target_row(&app.session.doc, &part, r.target.id, r.target.identity, lang) {
@@ -1210,7 +1209,7 @@ pub(crate) fn draw_context(app: &SolveApp, sc: &mut GpuScene) {
 /// The Browser strip text while a part is edited in place.
 pub(crate) fn banner_text(app: &SolveApp) -> Option<String> {
     let context = app.edit_in_place.active.as_ref()?;
-    let lang = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let lang = tanit_ui_text::Locale::for_language(&app.preferences.language);
     let refreshing = app.edit_in_place.refresh.as_ref().is_some_and(|r| crate::documents::same_path(&r.assembly, &context.assembly));
     if refreshing {
         return Some(tr!(lang, "ui.edit_in_place_refreshing", name = &context.assembly_name));

@@ -35,7 +35,7 @@ impl ToolBody for DesktopToolBody<'_> {
             PickLayout::Scroll { visible_rows } => {
                 egui::ScrollArea::vertical()
                     .id_salt("tool_picks_scroll")
-                    .max_height(solidcraft_theme::Tokens::get().control_height * visible_rows)
+                    .max_height(tanit_theme::Tokens::get().control_height * visible_rows)
                     .show(self.ui, show);
             }
         }
@@ -136,7 +136,7 @@ impl ToolBody for DesktopToolBody<'_> {
     fn shaft_figure(
         &mut self,
         target: &str,
-        preview: Option<&solidcraft_engine::cmd::SplinePreview>,
+        preview: Option<&tanit_engine::cmd::SplinePreview>,
         view: crate::tool_form::shaft_figure::View,
         look: &crate::tool_form::shaft_figure::Look<'_>,
     ) {
@@ -182,7 +182,7 @@ impl ToolBody for DesktopToolBody<'_> {
         let rect = crate::tool_form::groups::block(self.ui, key, title, first, |ui| {
             body(&mut |fields| render(ui, fields));
         });
-        solidcraft_ui_registry::publish_rect(&format!("dialog:group:{key}"), rect);
+        tanit_ui_registry::publish_rect(&format!("dialog:group:{key}"), rect);
     }
 }
 
@@ -190,10 +190,10 @@ fn paint_highlight<R>(ui: &mut egui::Ui, label: &str, show: impl FnOnce(&mut egu
     let background = ui.painter().add(egui::Shape::Noop);
     let top = ui.cursor().top();
     let result = show(ui);
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let rect = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
     ui.painter().set(background, egui::Shape::rect_filled(rect, t.radius_sm, t.hover));
-    solidcraft_ui_registry::publish_rect(&format!("dialog:lit:{label}"), rect);
+    tanit_ui_registry::publish_rect(&format!("dialog:lit:{label}"), rect);
     result
 }
 
@@ -243,7 +243,7 @@ impl ToolBody for egui::Ui {
     fn shaft_figure(
         &mut self,
         target: &str,
-        preview: Option<&solidcraft_engine::cmd::SplinePreview>,
+        preview: Option<&tanit_engine::cmd::SplinePreview>,
         view: crate::tool_form::shaft_figure::View,
         look: &crate::tool_form::shaft_figure::Look<'_>,
     ) {

@@ -1,10 +1,10 @@
 //! Independent, additive Opus V stations. Dimensions are millimetres.
 use serde_json::json;
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{ProductMesh, ProductScene, job::JobOptions, transmission::Transmission};
-use solidcraft_viewport::{Camera, surface::OpaqueSurface};
 use std::{error::Error, f64::consts::TAU, sync::Arc};
+use tanit_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
+use tanit_kernel_api::Vec3;
+use tanit_render::{ProductMesh, ProductScene, job::JobOptions, transmission::Transmission};
+use tanit_viewport::{Camera, surface::OpaqueSurface};
 
 type R<T> = Result<T, Box<dyn Error>>;
 type Station = (ProductScene, Camera, JobOptions);
@@ -288,7 +288,7 @@ fn materials() -> R<Vec<ProductMesh>> {
         });
         let mut finish = solid(name, mesh, color, metallic, rough, ior)?;
         if id == 4 {
-            use solidcraft_viewport::clear_coat::ClearCoat;
+            use tanit_viewport::clear_coat::ClearCoat;
             finish.surface = Some(OpaqueSurface::new(rgb(color), 0., 0.39, ior)?.with_clear_coat(ClearCoat::new(0.82, 0.14, 1.49)?));
         }
         out.push(finish);

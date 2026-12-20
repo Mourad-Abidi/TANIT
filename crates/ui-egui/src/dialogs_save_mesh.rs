@@ -25,12 +25,12 @@ use std::collections::{BTreeMap, HashMap};
 #[cfg(test)]
 use egui::Color32;
 use serde_json::{Value, json};
-use solidcraft_engine::slicers::{self, Slicer};
+use tanit_engine::slicers::{self, Slicer};
 
 use crate::SolveApp;
 use crate::dialogs::Kind;
 use crate::selection::{BODIES, PLANAR_FACES, SelInput};
-use solidcraft_engine::Sel;
+use tanit_engine::Sel;
 
 /// The formats, as shown and as `file.save_mesh` names them.
 /// (label, `format` parameter, file extension).
@@ -224,7 +224,7 @@ fn spawn_wait(
 /// Run `file.send_to_slicer` and report what happened. A slicer that has to be started first is
 /// started and waited for in the background.
 fn send_to_slicer(app: &mut SolveApp, params: Value) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     if let Some(wait) = &app.slicer_wait {
         // Whatever was picked this time (another slicer, other bodies): nothing else is sent.
         let line = tr!("ui.slicer_still_starting", slicer = &wait.slicer.name);
@@ -274,7 +274,7 @@ pub fn tick_wait(app: &mut SolveApp, ctx: &egui::Context) {
         Err(TryRecvError::Disconnected) => false,
     };
     let Some(wait) = app.slicer_wait.take() else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let path = wait.result.get("path").and_then(Value::as_str).unwrap_or_default().to_string();
     if ready && path.is_empty() {
         // Nothing was written to send (the answer had no path): say so, rather than open "".
@@ -631,7 +631,7 @@ fn slicer_combo(app: &mut SolveApp, host: &mut impl ToolBody, k: &mut SaveMesh, 
     if app.services.pick_program.is_some() {
         items.push(CatalogItem {
             key: CUSTOM.into(),
-            label: solidcraft_ui_text::tr_label("Custom…").into(),
+            label: tanit_ui_text::tr_label("Custom…").into(),
             tip: tr!("ui.custom_program_tip").into(),
             removable: false,
             target: "dialog:Slicer:Custom".into(),
@@ -645,7 +645,7 @@ fn slicer_combo(app: &mut SolveApp, host: &mut impl ToolBody, k: &mut SaveMesh, 
         Accessory::Catalog {
             label: "Slicer",
             current: &k.slicer,
-            placeholder: solidcraft_ui_text::tr_label("No slicer found"),
+            placeholder: tanit_ui_text::tr_label("No slicer found"),
             items,
             selected: &mut chosen,
             removed: &mut delete,
@@ -800,7 +800,7 @@ pub fn run(app: &mut SolveApp, k: &SaveMesh, inputs: &[SelInput]) -> Result<(), 
 /// Queue the mesh export after the save picker has returned its destination.
 fn save(app: &mut SolveApp, params: Value, path: &str) {
     // Runs from the file picker's answer, outside the frame's language scope.
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let Value::Object(options) = params else { return };
     let mut request = crate::file_load::Request::new(path, crate::file_load::Kind::ExportMesh);
     request.options = options;
@@ -856,7 +856,7 @@ pub(crate) fn report(app: &mut SolveApp, result: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
 
     #[test]
     fn save_as_mesh_can_draw_frames_while_the_export_worker_is_held() {
@@ -918,7 +918,7 @@ mod tests {
 
     #[test]
     fn without_a_program_dialog_send_to_slicer_is_unavailable_and_starts_nothing() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         assert!(app.services.pick_program.is_none());
         assert!(!available(&app));
         app.preferences.send_slicer = "prusa".into();
@@ -940,7 +940,7 @@ mod tests {
         let (script, seen) = (dir.join("fake-slicer"), dir.join("seen"));
         std::fs::write(&script, format!("#!/bin/sh\necho \"$@\" >> {}\n", seen.display())).unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Part"})).unwrap();
         app.preferences.custom_slicers = vec![script.to_string_lossy().into_owned()];
         let params = json!({"slicer": script, "bodies": ["Part"], "wait": "no"});
@@ -979,7 +979,7 @@ mod tests {
         assert!(app.dialog.is_none());
         assert_eq!(sent(&seen), 1);
         let _ = std::fs::remove_dir_all(seen.parent().unwrap());
-        solidcraft_engine::slicers::set_chosen_programs(&[]);
+        tanit_engine::slicers::set_chosen_programs(&[]);
     }
 
     #[cfg(unix)]
@@ -1027,7 +1027,7 @@ mod tests {
         let (Kind::SaveMesh(off), _) = start(&app, "file.send_to_slicer").unwrap() else { panic!("not the mesh dialog") };
         assert!(!off.copy && off.copy_folder.is_empty());
         let _ = std::fs::remove_dir_all(seen.parent().unwrap());
-        solidcraft_engine::slicers::set_chosen_programs(&[]);
+        tanit_engine::slicers::set_chosen_programs(&[]);
     }
 
     #[cfg(unix)]
@@ -1064,12 +1064,12 @@ mod tests {
         assert_eq!(sent(&seen), 1, "one send");
         assert!(app.status.as_ref().is_some_and(|(_, _, error)| !*error), "{:?}", app.status);
         let _ = std::fs::remove_dir_all(seen.parent().unwrap());
-        solidcraft_engine::slicers::set_chosen_programs(&[]);
+        tanit_engine::slicers::set_chosen_programs(&[]);
     }
 
     #[test]
     fn a_started_slicer_that_can_not_be_found_again_is_reported() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let result = json!({"starting": "Ghost Slicer", "path": "/tmp/part.3mf"});
         begin_wait(&mut app, json!({"slicer": "no such slicer anywhere", "bodies": ["Part"]}), &result);
         assert!(app.slicer_wait.is_none());
@@ -1109,7 +1109,7 @@ mod tests {
         assert_eq!(names, ["fake-slicer", "part.3mf", "seen"], "no second file");
         assert!(app.status.as_ref().is_some_and(|(m, _, error)| !*error && m.contains("Sent")), "{:?}", app.status);
         let _ = std::fs::remove_dir_all(dir);
-        solidcraft_engine::slicers::set_chosen_programs(&[]);
+        tanit_engine::slicers::set_chosen_programs(&[]);
     }
 
     #[cfg(unix)]
@@ -1125,7 +1125,7 @@ mod tests {
         let (script, seen) = (folder.join("PrusaSlicer"), dir.join("seen"));
         std::fs::write(&script, format!("#!/bin/sh\necho \"$@\" >> {}\n", seen.display())).unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Part"})).unwrap();
         let spec = script.to_string_lossy().into_owned();
         app.preferences.custom_slicers = vec![spec.clone()];
@@ -1156,7 +1156,7 @@ mod tests {
         let second = std::fs::read_to_string(&seen).unwrap().lines().nth(1).unwrap().to_string();
         assert_eq!(second, "--single-instance /tmp/part.3mf");
         let _ = std::fs::remove_dir_all(dir);
-        solidcraft_engine::slicers::set_chosen_programs(&[]);
+        tanit_engine::slicers::set_chosen_programs(&[]);
     }
 
     #[cfg(unix)]
@@ -1180,7 +1180,7 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(100));
         assert!(!seen.exists(), "the slicer was not started with an empty path");
         let _ = std::fs::remove_dir_all(seen.parent().unwrap());
-        solidcraft_engine::slicers::set_chosen_programs(&[]);
+        tanit_engine::slicers::set_chosen_programs(&[]);
     }
 
     #[cfg(unix)]
@@ -1499,7 +1499,7 @@ mod tests {
         {
             h.app.preferences.slicer_file_name = template.into();
             let made = name(&h).unwrap_or_else(|| panic!("{template:?} makes a name"));
-            assert_eq!(solidcraft_engine::slicer_files::check_name(&made), Ok(()), "{template:?} gave {made:?}");
+            assert_eq!(tanit_engine::slicer_files::check_name(&made), Ok(()), "{template:?} gave {made:?}");
         }
     }
 
@@ -1518,7 +1518,7 @@ mod tests {
         assert!(std::fs::read(&file).unwrap().starts_with(b"PK"), "the file is written");
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir_all(seen.parent().unwrap());
-        solidcraft_engine::slicers::set_chosen_programs(&[]);
+        tanit_engine::slicers::set_chosen_programs(&[]);
     }
 
     /// A picked body of a multi-body design keeps its own name; selecting every body uses
@@ -1553,7 +1553,7 @@ mod tests {
         // A click on the face of `body` at `point` in the Print face input; that face's index.
         let pick = |h: &mut crate::scenario::Harness, body: &str, point: [f64; 3]| {
             let p = cad_values::Vec3::new(point[0], point[1], point[2]);
-            let index = solidcraft_engine::doc::appearance::face_index_at(h.app.session.world_state().unwrap().body(body).unwrap(), p).unwrap();
+            let index = tanit_engine::doc::appearance::face_index_at(h.app.session.world_state().unwrap().body(body).unwrap(), p).unwrap();
             let d = h.app.dialog.as_mut().unwrap();
             d.active = 1;
             d.pick(&h.app.session, Sel::Face { body: body.into(), index, point: p });
@@ -1687,9 +1687,9 @@ mod tests {
     #[test]
     fn german_save_mesh_report_keeps_a_stitch_diagnostic_file_name() {
         crate::i18n::install();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.preferences.language = "de".into();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let file = "Stitch result `A` remains open (boundary edges: 2).stl";
         let path = format!("/work/{file}");
         let stitch = crate::i18n::tr_diagnostic("Stitch result `A` remains open (boundary edges: 2).");

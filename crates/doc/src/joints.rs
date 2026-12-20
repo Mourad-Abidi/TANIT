@@ -16,15 +16,15 @@
 
 use cad_geom::det;
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use tanit_geom::prelude::*;
 
 use cad_values::{Plane, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::Aabb3;
+use tanit_geom::Aabb3;
 
-use solidcraft_sketch::linalg;
+use tanit_sketch::linalg;
 
 use crate::construct::{ConstructGeom, DatumRef};
 use crate::{DocError, Document, IDENTITY, Mat, ModelState, PlaneRef, Result, apply_point, apply_vector, mat_inverse, mat_mul};
@@ -936,7 +936,7 @@ impl RefShape {
                 .or_else(|| crate::construct::saved_edge(st, *at, name));
             if let Some((body, edge)) = found
                 && let Some(b) = st.body(&body)
-                && solidcraft_kernel::edge_circle(&b.body, edge).is_some()
+                && tanit_kernel::edge_circle(&b.body, edge).is_some()
             {
                 return RefShape::Round;
             }
@@ -1831,7 +1831,7 @@ fn named_pick(doc: &Document, st: &ModelState, component: u64, pick: Vec3, face:
 /// placed by its offset, as a named face is).
 fn nearest_plane(doc: &Document, st: &ModelState, o: &JointOrigin, pick: Vec3) -> Result<(Vec3, Vec3)> {
     let comp = component_of(doc, o.part())?;
-    let mut best: Option<(f64, &crate::ModelBody, solidcraft_kernel::FaceInfo, Vec3)> = None;
+    let mut best: Option<(f64, &crate::ModelBody, tanit_kernel::FaceInfo, Vec3)> = None;
     for b in component_bodies(doc, st, comp) {
         let offset = doc.model_body_offset(b);
         for f in b.joint_faces()?.iter() {
@@ -2083,7 +2083,7 @@ fn origin_key<'a, B: IntoIterator<Item = &'a crate::ModelBody>>(
     doc: &Document,
     o: &JointOrigin,
     bodies_for: &impl Fn(u64) -> B,
-) -> Option<((String, u64, Vec<u64>), Vec<solidcraft_kernel::Body>)> {
+) -> Option<((String, u64, Vec<u64>), Vec<tanit_kernel::Body>)> {
     use std::hash::{Hash, Hasher};
     if o.snap.helper_alignment() {
         return None;
@@ -2290,11 +2290,11 @@ fn round_of(doc: &Document, st: &ModelState, o: &JointOrigin) -> Result<face::Ro
     let cyl = component_bodies(doc, st, comp)
         .into_iter()
         .filter_map(|b| match doc.model_body_offset(b) {
-            Some(m) => solidcraft_kernel::cylinder_face_at(&b.body, apply_point(&mat_inverse(m)?, pick)).map(|c| face::placed(m, c)),
-            None => solidcraft_kernel::cylinder_face_at(&b.body, pick),
+            Some(m) => tanit_kernel::cylinder_face_at(&b.body, apply_point(&mat_inverse(m)?, pick)).map(|c| face::placed(m, c)),
+            None => tanit_kernel::cylinder_face_at(&b.body, pick),
         })
         .min_by(|a, b| {
-            let off = |c: &solidcraft_kernel::CylinderFace| {
+            let off = |c: &tanit_kernel::CylinderFace| {
                 let v = pick - c.axis_point;
                 ((v - c.axis * v.dot(c.axis)).len() - c.radius).abs()
             };
@@ -2312,7 +2312,7 @@ fn round_of(doc: &Document, st: &ModelState, o: &JointOrigin) -> Result<face::Ro
 }
 
 /// The cylindrical face of a circle-centre snap (component coordinates).
-fn circle_at(doc: &Document, st: &ModelState, o: &JointOrigin) -> Result<solidcraft_kernel::CylinderFace> {
+fn circle_at(doc: &Document, st: &ModelState, o: &JointOrigin) -> Result<tanit_kernel::CylinderFace> {
     round_of(doc, st, o).map(|r| r.cylinder)
 }
 

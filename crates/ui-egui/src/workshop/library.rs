@@ -24,7 +24,7 @@ const REFUSED: &[&str] = &[
 
 /// Where libraries are installed: `<data>/parts-libraries`.
 pub fn root() -> Option<PathBuf> {
-    solidcraft_engine::recovery::data_dir().map(|d| d.join("parts-libraries"))
+    tanit_engine::recovery::data_dir().map(|d| d.join("parts-libraries"))
 }
 
 /// Unpack `zip` as library `id` at `version` under `root`, and give the folder the panel shows:

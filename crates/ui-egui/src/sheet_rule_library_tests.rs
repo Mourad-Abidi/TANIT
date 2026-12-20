@@ -123,24 +123,24 @@ fn a_rule_pack_imports_into_the_personal_rules_and_they_export_as_one() {
     h.step(&json!({"click":{"handle":"dialog:sheet.library:export"}})).unwrap();
     h.frames(4);
     let written = std::fs::read(&out).unwrap();
-    let back = solidcraft_engine::doc::sheet_library::read(&written).unwrap();
+    let back = tanit_engine::doc::sheet_library::read(&written).unwrap();
     assert_eq!(back.pack.rules.iter().map(|r| r.rule.clone()).collect::<Vec<_>>(), rules);
     // A rule that unfolds from a chart's 90° value keeps its `unfold_method` and `unfold_value`
     // on export (alongside the K-factor it works out to). One whose value reads a design's
     // parameter cannot be worked out outside that design: left out and named (#6794, #25852).
-    let chart = |name: &str, value: &str| solidcraft_engine::doc::sheet::SheetRule {
+    let chart = |name: &str, value: &str| tanit_engine::doc::sheet::SheetRule {
         thickness: "2 mm".into(),
         bend_radius: "2 mm".into(),
         k_factor: "0.3".into(),
         unfold_method: "deduction".into(),
         unfold_value: value.into(),
-        ..solidcraft_engine::doc::sheet::SheetRule::named(name)
+        ..tanit_engine::doc::sheet::SheetRule::named(name)
     };
     let (added, _) = h.app.preferences.personal_sheet_rules.import(&[chart("Chart 3.5", "3.5 mm"), chart("Chart BD90", "BD90")]);
     assert_eq!(added, 2);
     h.step(&json!({"click":{"handle":"dialog:sheet.library:export"}})).unwrap();
     h.frames(4);
-    let back = solidcraft_engine::doc::sheet_library::read(&std::fs::read(&out).unwrap()).unwrap();
+    let back = tanit_engine::doc::sheet_library::read(&std::fs::read(&out).unwrap()).unwrap();
     let rule_of = |name: &str| back.pack.rules.iter().find(|r| r.rule.name == name).map(|r| &r.rule);
     let exported = rule_of("Chart 3.5").expect("Chart 3.5 exported");
     assert_eq!((exported.unfold_method.as_str(), exported.unfold_value.as_str()), ("deduction", "3.5 mm"));
@@ -177,13 +177,13 @@ fn a_library_pick_takes_a_rule_that_unfolds_by_bend_deduction_back_to_its_k_fact
     assert_eq!(ok_commands(&h)[0].1["unfold_method"], "deduction");
     // The pick itself, as the section's gauge menu makes it. (The click on Unfold scrolled the
     // library section out of the card's view, so its menus are not clicked here.)
-    let entry = solidcraft_engine::doc::sheet_library::standard_rule("Mild steel (cold-rolled)", "1.5 mm").expect("the library's 1.5 mm mild steel");
+    let entry = tanit_engine::doc::sheet_library::standard_rule("Mild steel (cold-rolled)", "1.5 mm").expect("the library's 1.5 mm mild steel");
     let doc = h.app.session.doc.clone();
     let Some(Kind::Sheet(sm)) = h.app.dialog.as_mut().map(|d| &mut d.kind) else { panic!("no manager") };
     // The switch filled the 90° field from the K-factor (the default rule's radius is `Thickness`).
     let Sm::Rules { values, .. } = &*sm else { panic!("no rules") };
     assert!(values.last().is_some_and(|value| !value.is_empty()), "{values:?}");
-    super::fill(sm, entry, &doc, solidcraft_engine::doc::sheet_library::BendMethod::Air);
+    super::fill(sm, entry, &doc, tanit_engine::doc::sheet_library::BendMethod::Air);
     // The pick clears it: it was the old thickness's, and Bend Deduction again starts from the pick's K.
     let Sm::Rules { values, .. } = &*sm else { panic!("no rules") };
     assert_eq!(values.last().map(String::as_str), Some(""), "{values:?}");

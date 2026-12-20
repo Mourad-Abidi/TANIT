@@ -2,15 +2,15 @@
 //! triangle hierarchy per shared mesh. Per-placement node bounds are small; projected
 //! triangle coordinates are evaluated only in visited leaves. Covered line intervals prune
 //! subsequent nodes and instances, including the entire query once coverage is complete.
-use solidcraft_geom::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use tanit_geom::prelude::*;
 use web_time::Instant;
 
 use cad_values::Vec3;
-use solidcraft_doc::{apply_point, apply_vector};
-use solidcraft_geom::{Aabb3, Mesh};
+use tanit_doc::{apply_point, apply_vector};
+use tanit_geom::{Aabb3, Mesh};
 
 use super::Refused;
 use super::meshes::{Placement, Scene, claim, every_core, transformed_bounds};
@@ -32,7 +32,7 @@ const WORK_PER_SEGMENT: usize = 400;
 const EDGE_ON: f64 = 1e-3;
 
 fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Result<R, Refused> + Sync) -> Result<Vec<R>, Refused> {
-    solidcraft_kernel::map_on_threads(items, every_core(), f).into_iter().map(|r| r.ok_or("export worker failed")?).collect()
+    tanit_kernel::map_on_threads(items, every_core(), f).into_iter().map(|r| r.ok_or("export worker failed")?).collect()
 }
 
 struct Node {
@@ -822,7 +822,7 @@ pub(crate) fn drawing_from(scene: &Scene, index: &Index, sketch: &[Part], view: 
 mod tests {
     use super::*;
     use cad_geom::det::DetMath;
-    use solidcraft_viewport::Camera;
+    use tanit_viewport::Camera;
     #[test]
     fn coverage_handles_disjoint_spans_and_early_complete_coverage() {
         let mut c = Coverage::default();
@@ -856,7 +856,7 @@ mod tests {
         scene.meshes.push(Arc::new(box_mesh()));
         scene.placements.push(Placement {
             mesh: 0,
-            transform: solidcraft_doc::IDENTITY,
+            transform: tanit_doc::IDENTITY,
             visibility: Vec::new(),
             edge_clips: std::collections::BTreeMap::new(),
             silhouette_clips: Vec::new(),
@@ -912,7 +912,7 @@ mod tests {
         let mut placements = Vec::new();
         let mut flat = Vec::new();
         for (offset, angle) in [(Vec3::ZERO, 0.), (Vec3::new(3., 2., 4.), 0.3), (Vec3::new(2., 1., -4.), -0.6)] {
-            let transform = solidcraft_doc::rigid(offset, Vec3::ZERO, Vec3::Z, angle);
+            let transform = tanit_doc::rigid(offset, Vec3::ZERO, Vec3::Z, angle);
             placements.push(Placement {
                 mesh: 0,
                 transform,
@@ -954,7 +954,7 @@ mod tests {
     fn an_index_takes_what_was_made_of_the_same_mesh() {
         let placement = |x: f64| Placement {
             mesh: 0,
-            transform: solidcraft_doc::rigid(Vec3::new(x, 0., 0.), Vec3::ZERO, Vec3::Z, 0.),
+            transform: tanit_doc::rigid(Vec3::new(x, 0., 0.), Vec3::ZERO, Vec3::Z, 0.),
             edge_clips: Default::default(),
             silhouette_clips: Vec::new(),
             visibility: vec![true; 12],
@@ -992,8 +992,8 @@ mod tests {
         // #16814: half a cylinder about Y, seen from the front along its axis. Its middle row
         // of points sits halfway between the end rows' angles, so every triangle has corners
         // at three different angles and tilts toward the eye or away from it by turns.
-        use solidcraft_viewport::StandardView;
         use std::sync::Arc;
+        use tanit_viewport::StandardView;
         const N: usize = 8;
         let mut mesh = Mesh::default();
         let mut rows = Vec::new();
@@ -1028,7 +1028,7 @@ mod tests {
             meshes: vec![Arc::new(mesh)],
             placements: vec![Placement {
                 mesh: 0,
-                transform: solidcraft_doc::IDENTITY,
+                transform: tanit_doc::IDENTITY,
                 edge_clips: Default::default(),
                 silhouette_clips: Vec::new(),
                 visibility: Vec::new(),
@@ -1052,8 +1052,8 @@ mod tests {
 
     #[test]
     fn repeated_surface_over_one_million_triangles_keeps_one_mesh_and_exports_all_placements() {
-        use solidcraft_viewport::StandardView;
         use std::sync::Arc;
+        use tanit_viewport::StandardView;
         let mut mesh = Mesh::default();
         for y in 0..=100 {
             for x in 0..=100 {
@@ -1075,7 +1075,7 @@ mod tests {
         let placements = (0..60)
             .map(|i| Placement {
                 mesh: 0,
-                transform: solidcraft_doc::rigid(Vec3::new((i % 10) as f64 * 20., (i / 10) as f64 * 20., 0.), Vec3::ZERO, Vec3::Z, 0.),
+                transform: tanit_doc::rigid(Vec3::new((i % 10) as f64 * 20., (i / 10) as f64 * 20., 0.), Vec3::ZERO, Vec3::Z, 0.),
                 edge_clips: Default::default(),
                 silhouette_clips: Vec::new(),
                 visibility: vec![true; 4],

@@ -1,17 +1,17 @@
 //! Compare Bodies: two versions of one part laid over each other. Both are measured, each
 //! surface's distance to the other is sampled, and the places where only one of them has
 //! material are found, measured and, on request, coloured. The places are found from the
-//! surfaces ([`solidcraft_geom::compare`]), so bodies that share almost every face compare as
+//! surfaces ([`tanit_geom::compare`]), so bodies that share almost every face compare as
 //! well as any; each place's volume, centre and box are then measured exactly, on the pieces of
 //! the two cuts a − b and b − a that lie there, as `inspect.measure` measures a body.
 
 use std::time::Duration;
 
 use serde_json::Value;
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::compare::{self, CompareOptions, Side};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_geom::Aabb3;
+use tanit_geom::compare::{self, CompareOptions, Side};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec3;
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -72,7 +72,7 @@ fn number(cmd: &str, p: &Value, key: &str, default: f64, range: std::ops::RangeI
 }
 
 /// The two bodies: `a` and `b`, else the two selected bodies, else the design's only two.
-fn pair(s: &Session, st: &solidcraft_doc::ModelState, p: &Value, cmd: &str) -> Result<(String, String)> {
+fn pair(s: &Session, st: &tanit_doc::ModelState, p: &Value, cmd: &str) -> Result<(String, String)> {
     let given = |k: &str| -> Result<Option<String>> {
         match p.get(k) {
             None | Some(Value::Null) => Ok(None),
@@ -144,14 +144,14 @@ fn difference(ma: &Value, mb: &Value) -> Difference {
 }
 
 /// The volume a closed mesh encloses (divergence theorem, about its box's centre).
-fn enclosed_volume(m: &solidcraft_geom::Mesh) -> f64 {
+fn enclosed_volume(m: &tanit_geom::Mesh) -> f64 {
     let o = m.bounds().center();
     m.triangles.iter().filter_map(|t| m.tri(t)).map(|[a, b, c]| (a - o).dot((b - o).cross(c - o)) / 6.0).sum()
 }
 
 /// What makes the comparison less certain: a body whose surface does not enclose what it
 /// measures (open, or faces that failed).
-fn warnings(bodies: [(&str, &Value, &solidcraft_geom::Mesh); 2], chord: f64) -> Vec<String> {
+fn warnings(bodies: [(&str, &Value, &tanit_geom::Mesh); 2], chord: f64) -> Vec<String> {
     let mut out = Vec::new();
     for (name, measure, mesh) in bodies {
         let (Some(v), area) = (measure["volume_mm3"].as_f64(), measure["area_mm2"].as_f64().unwrap_or(0.0)) else { continue };
@@ -204,7 +204,7 @@ impl RegionMeasure {
 const CUT_TIME_LIMIT: Duration = Duration::from_secs(30);
 
 /// The work each exact cut may do, in the kernel's checks for a stop
-/// ([`solidcraft_kernel::within_polls`]: a count of work, never of time, so a cut stops at the same
+/// ([`tanit_kernel::within_polls`]: a count of work, never of time, so a cut stops at the same
 /// point on every machine): [`CUT_BUDGET_BASE`] and [`CUT_BUDGET_PER_FACE`] for each face of the
 /// two bodies. A deterministic upper bound, under [`CUT_TIME_LIMIT`], which is the practical one:
 /// how many checks a boolean makes a second is not measured.
@@ -218,7 +218,7 @@ const CUT_BUDGET_BASE: u64 = 4_000_000;
 const CUT_BUDGET_PER_FACE: u64 = 2_000;
 
 /// The work budget of the cut of `a` and `b`, either way round ([`CUT_BUDGET_BASE`]).
-fn cut_budget(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> u64 {
+fn cut_budget(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> u64 {
     let faces = u64::try_from(a.face_count().saturating_add(b.face_count())).unwrap_or(u64::MAX);
     CUT_BUDGET_BASE.saturating_add(CUT_BUDGET_PER_FACE.saturating_mul(faces))
 }
@@ -297,7 +297,7 @@ enum CutFailure {
 /// Whether the work running on this thread was cancelled by whoever waits for it: the token over
 /// it (a design closing, a job's Cancel) or the watch over it (an agent's request cancelled).
 fn caller_cancelled() -> bool {
-    solidcraft_kernel::stop_token().is_some_and(|t| t.is_cancelled()) || solidcraft_kernel::watch::cancelled()
+    tanit_kernel::stop_token().is_some_and(|t| t.is_cancelled()) || tanit_kernel::watch::cancelled()
 }
 
 /// Run `f` with its kernel work stopped once `limit` has passed, at the kernel's next check: a
@@ -307,7 +307,7 @@ fn caller_cancelled() -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn within_time<R>(limit: Duration, f: impl FnOnce() -> R) -> (R, bool) {
     use std::sync::mpsc;
-    let timer = solidcraft_kernel::Stop::new();
+    let timer = tanit_kernel::Stop::new();
     if limit.is_zero() {
         timer.stop();
     }
@@ -347,21 +347,19 @@ pub(super) fn within_time<R>(_: Duration, f: impl FnOnce() -> R) -> (R, bool) {
 /// `inspect.measure` measures a body (none when `tool` takes all of it), the cut and its measures
 /// stopped at `limits`. A cut stopped builds on copies: the bodies are as they were, and the
 /// kernel it ran on is replaced.
-fn cut_pieces(from: &solidcraft_kernel::Body, tool: &solidcraft_kernel::Body, limits: CutLimits) -> std::result::Result<Vec<Measured>, CutFailure> {
+fn cut_pieces(from: &tanit_kernel::Body, tool: &tanit_kernel::Body, limits: CutLimits) -> std::result::Result<Vec<Measured>, CutFailure> {
     let ((made, spent), late) = within_time(limits.time, || {
-        solidcraft_kernel::within_polls(limits.checks, || -> std::result::Result<Vec<Measured>, String> {
+        tanit_kernel::within_polls(limits.checks, || -> std::result::Result<Vec<Measured>, String> {
             // SMLib's check of the difference runs here: one it refuses is not measured.
-            let rest = solidcraft_kernel::validating(solidcraft_kernel::Validation::EachStep, || {
-                solidcraft_kernel::boolean(from, tool, solidcraft_kernel::BoolOp::Cut)
-            })
-            .0
-            .map_err(|e| e.to_string())?;
+            let rest = tanit_kernel::validating(tanit_kernel::Validation::EachStep, || tanit_kernel::boolean(from, tool, tanit_kernel::BoolOp::Cut))
+                .0
+                .map_err(|e| e.to_string())?;
             let Some(rest) = rest else { return Ok(Vec::new()) };
             rest.lumps()
                 .map_err(|e| e.to_string())?
                 .iter()
                 .map(|piece| {
-                    let m = solidcraft_kernel::measure_mass(piece).map_err(|e| e.to_string())?;
+                    let m = tanit_kernel::measure_mass(piece).map_err(|e| e.to_string())?;
                     Ok(Measured { volume: m.volume, center: m.centroid, bbox: m.bbox })
                 })
                 .collect()
@@ -391,11 +389,11 @@ fn overlap(piece: &Aabb3, region: &Aabb3, pad: f64) -> f64 {
 /// Each region's exact measure: the pieces of the cut on its side (a − b for material only `a`
 /// has, b − a for material only `b` has), each given to the region of that side whose box holds
 /// most of it, summed. When a side's cut fails (`Failed`, `OverBudget`, or `OverTime`), its
-/// regions fall back to the line-sampled volume estimate computed by `solidcraft_geom::compare`
+/// regions fall back to the line-sampled volume estimate computed by `tanit_geom::compare`
 /// (`MeasureKind::Sampled`) when finite and positive; cancelled cuts and regions without a cut
 /// piece stay `Unmeasured`. Each side's cut runs on its own, so one failing leaves the other's
 /// exact measures intact.
-fn exact_regions(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body, c: &compare::Comparison, pad: f64) -> (Vec<RegionMeasure>, Vec<String>) {
+fn exact_regions(a: &tanit_kernel::Body, b: &tanit_kernel::Body, c: &compare::Comparison, pad: f64) -> (Vec<RegionMeasure>, Vec<String>) {
     let sides = [Side::OnlyInA, Side::OnlyInB];
     let wanted: Vec<Side> = sides.into_iter().filter(|side| c.regions.iter().any(|r| r.side == *side)).collect();
     // Each cut's limits, taken here: the cuts run on other threads.
@@ -409,7 +407,7 @@ fn exact_regions(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body, c: &c
     let (given, time, forced_failure) = (|_: Side| -> Option<u64> { None }, CUT_TIME_LIMIT, |_: Side| -> Option<&'static str> { None });
     let limits = |side: Side| CutLimits { checks: given(side).unwrap_or_else(|| cut_budget(a, b)), time };
     let jobs: Vec<(Side, CutLimits, Option<&'static str>)> = wanted.iter().map(|side| (*side, limits(*side), forced_failure(*side))).collect();
-    let cuts = solidcraft_kernel::map_on_threads(&jobs, 2, |(side, limits, failure)| {
+    let cuts = tanit_kernel::map_on_threads(&jobs, 2, |(side, limits, failure)| {
         if let Some(msg) = failure {
             return Err(CutFailure::Failed((*msg).to_string()));
         }
@@ -542,12 +540,11 @@ fn compare_bodies(s: &mut Session, p: &Value) -> Result<Value> {
     // Meshed within a quarter of the tolerance (the kernel goes no finer than a millionth of a
     // body's size), so two meshes of one surface agree well within it.
     let chord = tolerance / 4.0;
-    let mut done = solidcraft_kernel::map_on_threads(&[ba, bb], 2, |b| {
-        (super::inspect::measure_json(b), b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(chord)))
-    })
-    .into_iter()
-    .zip([&na, &nb]);
-    let mut next = || -> Result<(Value, solidcraft_geom::Mesh)> {
+    let mut done =
+        tanit_kernel::map_on_threads(&[ba, bb], 2, |b| (super::inspect::measure_json(b), b.body.mesh(&tanit_kernel::MeshTolerance::chord(chord))))
+            .into_iter()
+            .zip([&na, &nb]);
+    let mut next = || -> Result<(Value, tanit_geom::Mesh)> {
         let Some((r, name)) = done.next() else { return Err(bad(cmd, "no such body")) };
         let (m, mesh) = r.ok_or_else(|| bad(cmd, format!("`{name}`: measuring it failed")))?;
         let mesh = mesh.map_err(|e| bad(cmd, format!("`{name}`: {e}")))?;
@@ -560,7 +557,7 @@ fn compare_bodies(s: &mut Session, p: &Value) -> Result<Value> {
     let options = CompareOptions { tolerance, spacing, max_points, max_regions, ..CompareOptions::default() };
     let each = |n: usize, job: &(dyn Fn(usize) + Sync)| {
         let jobs: Vec<usize> = (0..n).collect();
-        solidcraft_kernel::for_each_on_threads(&jobs, 16, |i| job(*i));
+        tanit_kernel::for_each_on_threads(&jobs, 16, |i| job(*i));
     };
     let c = compare::compare(&mesh_a, &mesh_b, &options, &each);
     // The regions' exact volumes, from the cuts of two bodies that enclose volumes, with a
@@ -728,12 +725,11 @@ fn faces_to_color(c: &compare::Comparison, r: &compare::Region) -> Vec<(usize, u
 /// Give the faces holding each region the colour of its side (a face holding several takes the
 /// largest one's); returns how many face appearances were set.
 fn color_regions(s: &mut Session, c: &compare::Comparison, names: [&String; 2], colors: [[u8; 3]; 2]) -> Result<usize> {
-    use solidcraft_doc::appearance::{FaceLook, Look};
+    use tanit_doc::appearance::{FaceLook, Look};
     let st = s.model.state();
     // Where each face of the two bodies is, as the design file names and finds it. A body placed
     // by an occurrence is coloured where it is defined, if at all.
-    let found: Vec<_> =
-        names.iter().map(|n| st.body(n).map(|b| (solidcraft_doc::naming::face_spots(b), solidcraft_doc::naming::face_names(b)))).collect();
+    let found: Vec<_> = names.iter().map(|n| st.body(n).map(|b| (tanit_doc::naming::face_spots(b), tanit_doc::naming::face_names(b)))).collect();
     let mut picks: Vec<(String, Vec3, Option<String>, Look)> = Vec::new();
     // Smallest region first, so the largest one's colour is the one that stays.
     for r in c.regions.iter().rev() {

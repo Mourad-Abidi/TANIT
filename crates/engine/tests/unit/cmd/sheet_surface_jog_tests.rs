@@ -271,7 +271,7 @@ fn a_design_with_a_jog_saves_and_reopens_as_it_was() {
     let (v, f, b) = (volume(&mut s), flat(&mut s), bbox(&mut s));
     let saved = s.doc.to_json();
     assert!(saved.contains("\"sheet_jog\""), "the feature saves as a jog");
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap_or_else(|e| panic!("{e}")));
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap_or_else(|e| panic!("{e}")));
     t.refresh();
     assert!(t.model.results.iter().all(|r| r.error.is_none()), "{:?}", t.model.results);
     assert!(rel(volume(&mut t), v) < 1e-9, "{} {v}", volume(&mut t));
@@ -319,7 +319,7 @@ fn a_jog_stores_the_side_that_stays_and_takes_the_other_when_asked() {
     jog_plate(&mut s);
     run(&mut s, "sheet.jog", json!({"points": line, "offset": 20}));
     let side = match s.doc.features.last().map(|f| &f.kind) {
-        Some(solidcraft_doc::FeatureKind::SheetJog { stays, .. }) => *stays,
+        Some(tanit_doc::FeatureKind::SheetJog { stays, .. }) => *stays,
         _ => None,
     };
     let side = side.unwrap_or_else(|| panic!("the jog stores no side"));
@@ -329,7 +329,7 @@ fn a_jog_stores_the_side_that_stays_and_takes_the_other_when_asked() {
     };
     let (lo, hi) = x(&mut s);
     assert!((hi - 120.0).abs() < 1e-6 && lo > 1.0, "{lo} {hi}");
-    let other = if side == solidcraft_doc::FoldSide::Left { "right" } else { "left" };
+    let other = if side == tanit_doc::FoldSide::Left { "right" } else { "left" };
     let mut o = crate::session();
     jog_plate(&mut o);
     run(&mut o, "sheet.jog", json!({"points": line, "offset": 20, "stays": other}));
@@ -350,7 +350,7 @@ fn a_jog_given_a_side_ignores_its_fixed_point() {
     jog_plate(&mut o);
     run(&mut o, "sheet.jog", json!({"points": line, "offset": 20, "stays": "left"}));
     let kind = |s: &Session| s.doc.features.last().map(|f| f.kind.clone());
-    assert!(matches!(kind(&s), Some(solidcraft_doc::FeatureKind::SheetJog { fixed: None, stays: Some(_), .. })), "{:?}", kind(&s));
+    assert!(matches!(kind(&s), Some(tanit_doc::FeatureKind::SheetJog { fixed: None, stays: Some(_), .. })), "{:?}", kind(&s));
     assert_eq!(kind(&s), kind(&o));
     assert_eq!(bbox(&mut s), bbox(&mut o));
 }
@@ -368,5 +368,5 @@ fn a_jog_refuses_a_fixed_point_off_the_sheet_and_keeps_only_its_side() {
     assert_eq!(s.doc.features.len(), before, "nothing was added");
     jog(&mut s, json!({"offset": 20})).unwrap();
     let kept = s.doc.features.last().map(|f| f.kind.clone());
-    assert!(matches!(kept, Some(solidcraft_doc::FeatureKind::SheetJog { fixed: None, stays: Some(_), .. })), "{kept:?}");
+    assert!(matches!(kept, Some(tanit_doc::FeatureKind::SheetJog { fixed: None, stays: Some(_), .. })), "{kept:?}");
 }

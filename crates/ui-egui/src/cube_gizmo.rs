@@ -8,8 +8,8 @@ use std::collections::{HashMap, HashSet};
 use super::*;
 use cad_values::Vec3;
 use egui::{Color32, CornerRadius, CursorIcon, Mesh, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, emath, epaint, pos2, vec2};
-use solidcraft_engine::geom::Vec3Geom;
-use solidcraft_theme::Tokens;
+use tanit_engine::geom::Vec3Geom;
+use tanit_theme::Tokens;
 
 use crate::prefs::{CubePlate, CubeSkin};
 

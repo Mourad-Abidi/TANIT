@@ -157,7 +157,7 @@ pub fn moved_out(plane: &Plane, at: Vec3, by: f64) -> Vec3 {
 }
 
 /// The map that takes world coordinates into the plane's frame (x, y, normal; the origin to
-/// zero), as the matrix [`solidcraft_kernel::transform_matrix`] takes. None where the kernel proves no inverse
+/// zero), as the matrix [`tanit_kernel::transform_matrix`] takes. None where the kernel proves no inverse
 /// of the plane's placement.
 #[must_use]
 pub fn into_frame(plane: &Plane) -> Option<[[f64; 4]; 4]> {

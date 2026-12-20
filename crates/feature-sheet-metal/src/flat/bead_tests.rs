@@ -12,7 +12,7 @@ use super::{
 use crate::data::BeadSection;
 use cad_values::{Loop2, Region2, Seg2};
 use cad_values::{Vec2, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 const T: f64 = 1.0;
 

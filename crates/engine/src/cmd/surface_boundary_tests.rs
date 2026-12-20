@@ -4,7 +4,7 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -122,7 +122,7 @@ fn a_network_of_3d_lines_is_a_hyperbolic_paraboloid() {
     // cent of the body); the measuring mesh is refined onto the surface.
     assert!((face - want).abs() < 1e-2 * want && (total - want).abs() < 1e-3 * want, "{face} / {total} vs {want}");
     let st = s.world_state().unwrap();
-    let mesh = st.body(&body).map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01))).and_then(Result::ok).unwrap_or_default();
+    let mesh = st.body(&body).map(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(0.01))).and_then(Result::ok).unwrap_or_default();
     assert!(!mesh.positions.is_empty());
     for p in &mesh.positions {
         assert!((p.z - p.x * p.y / 10.0).abs() < 1e-6, "{p:?} is off the paraboloid");
@@ -242,7 +242,7 @@ fn a_tangent_strength_is_built_saved_and_reloaded() {
         eprintln!("{name}: strength {sigma}, top {z} mm (want {})", want(*sigma));
         assert!((z - want(*sigma)).abs() < 0.01, "{name}: top {z}, want {}", want(*sigma));
         let feature = s.doc.find_feature(name).map(|f| f.kind.clone());
-        let Some(solidcraft_doc::FeatureKind::SurfaceNetwork { u, .. }) = feature else { panic!("{name}: {feature:?}") };
+        let Some(tanit_doc::FeatureKind::SurfaceNetwork { u, .. }) = feature else { panic!("{name}: {feature:?}") };
         assert_eq!(u[0].strength.as_ref().map(|e| e.as_str()), *saved, "{name}");
         let json = serde_json::to_string(&u[0]).unwrap_or_default();
         assert_eq!(json.contains("\"strength\""), saved.is_some(), "{name}: {json}");
@@ -260,7 +260,7 @@ fn a_tangent_strength_is_built_saved_and_reloaded() {
     assert!(e.as_ref().is_err_and(|e| e.to_string().contains(folds)), "{e:?}");
     let steep = json!({"body": sheet, "edges": [[5.0, 10.0, 0.0]], "continuity": "g1", "strength": "k - 0.5"});
     run(&mut s, "surface.boundary", json!({"u": [steep, {"sketch": "Wall", "curves": [wall]}], "name": "Steep", "body_name": "Steep"}));
-    let mut loaded = Session { doc: solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
+    let mut loaded = Session { doc: tanit_doc::Document::from_json(&s.doc.to_json()).unwrap().into(), ..Default::default() };
     loaded.refresh();
     assert!(loaded.model.results.iter().all(|f| f.error.is_none()), "{:?}", loaded.model.results);
     for (name, _, sigma, _) in &cases {
@@ -284,7 +284,7 @@ fn a_tangent_strength_is_built_saved_and_reloaded() {
 /// kernel's (#24168 review): the documentation is a static text, so this keeps it in step.
 #[test]
 fn the_documented_strength_range_is_the_kernels() {
-    use solidcraft_kernel::{MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
+    use tanit_kernel::{MAX_TANGENT_STRENGTH, MIN_TANGENT_STRENGTH};
     let range = format!("strength?: expr {MIN_TANGENT_STRENGTH}…{MAX_TANGENT_STRENGTH} ");
     assert!(crate::cmd::surface_boundary::COMMANDS[0].params.contains(&range), "the docs do not state {range}");
 }
@@ -386,11 +386,11 @@ fn an_edit_turns_a_loop_into_a_network_and_back() {
     let network = json!({"sketch": "Square", "u": [sides[0], sides[2]], "v": [sides[1], sides[3]]});
     run(&mut s, "timeline.redefine", json!({"feature": "Patch", "command": "surface.boundary", "params": network}));
     let kind = |s: &Session| s.doc.find_feature("Patch").map(|f| f.kind.clone());
-    assert!(matches!(kind(&s), Some(solidcraft_doc::FeatureKind::SurfaceNetwork { .. })), "{:?}", kind(&s));
+    assert!(matches!(kind(&s), Some(tanit_doc::FeatureKind::SurfaceNetwork { .. })), "{:?}", kind(&s));
     let body = s.world_state().unwrap().bodies.first().map(|b| b.name.clone()).unwrap_or_default();
     assert!((areas(&mut s, &body).0 - 100.0).abs() < 1e-6);
     run(&mut s, "timeline.redefine", json!({"feature": "Patch", "command": "surface.boundary", "params": {"sketch": "Square", "curves": sides}}));
-    assert!(matches!(kind(&s), Some(solidcraft_doc::FeatureKind::SurfaceBoundary { .. })), "{:?}", kind(&s));
+    assert!(matches!(kind(&s), Some(tanit_doc::FeatureKind::SurfaceBoundary { .. })), "{:?}", kind(&s));
     assert!((areas(&mut s, &body).0 - 100.0).abs() < 1e-6);
 }
 

@@ -88,7 +88,7 @@ pub(super) fn filter_bounded(
         || w == 0
         || h == 0
         || w.checked_mul(h) != Some(rgb.len())
-        || limit > solidcraft_render::job::master_derivative::MAX_DERIVATIVE_PIXELS
+        || limit > tanit_render::job::master_derivative::MAX_DERIVATIVE_PIXELS
         || rgb.len() > limit
         || rgb.iter().flatten().any(|c| !c.is_finite() || *c < 0.)
     {

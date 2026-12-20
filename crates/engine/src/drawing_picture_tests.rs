@@ -1,8 +1,8 @@
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_render::VisualStyle::{Shaded, Visible, VisibleHidden};
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec2;
+use tanit_render::VisualStyle::{Shaded, Visible, VisibleHidden};
 
 use super::*;
 use crate::Session;
@@ -431,7 +431,7 @@ fn a_shaded_exploded_view_from_a_file_draws_no_lines_and_no_picture() {
     // The file's record: the shaded view draws the exploded view.
     let mut d = (**s.drawing("test").unwrap()).clone();
     let at = d.views.iter().position(|v| v.id == id).unwrap();
-    std::sync::Arc::make_mut(&mut d.views[at]).settings.exploded = Some(solidcraft_doc::drawing_view::Exploded::View(apart));
+    std::sync::Arc::make_mut(&mut d.views[at]).settings.exploded = Some(tanit_doc::drawing_view::Exploded::View(apart));
     s.doc_mut().put_drawing(std::sync::Arc::new(d));
 
     let d = s.drawing("test").unwrap().clone();
@@ -449,7 +449,7 @@ fn a_shaded_exploded_view_from_a_file_draws_no_lines_and_no_picture() {
 /// hides without painting; C shaded under the model is a picture of its own, left out of the model's.
 #[test]
 fn a_views_picture_keeps_only_the_bodies_it_draws() {
-    use solidcraft_render::job::BodyRole::{DepthOnly, Painted};
+    use tanit_render::job::BodyRole::{DepthOnly, Painted};
     let (mut s, sheet, id, [b, c]) = three_parts();
     let shown = crate::drawing_view::shown(&s).unwrap();
     let place = |occurrence: &Value| {

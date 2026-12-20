@@ -2,12 +2,12 @@
 //! space beside the body. Check the shipped script and rebuild its saved design from scratch.
 
 use cad_geom::det::DetMath;
-use solidcraft_engine::geom::MeshGeom;
 use std::f64::consts::PI;
+use tanit_engine::geom::MeshGeom;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_engine::{Session, io, kernel};
+use tanit_engine::{Session, io, kernel};
 
 fn assert_two_through_holes(session: &Session, stage: &str) {
     let errors: Vec<_> = session.model.results.iter().filter_map(|r| r.error.as_ref().map(|e| (&r.name, e))).collect();
@@ -28,8 +28,8 @@ fn assert_two_through_holes(session: &Session, stage: &str) {
     let expected = 2.0 * PI * 4.0_f64.det_powi(2) * 6.0;
     assert!((removed - expected).abs() < expected * 1e-3, "{stage}: the two holes remove {removed} mm³, expected {expected} mm³");
 
-    let before_mesh = uncut.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
-    let after_mesh = bracket.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let before_mesh = uncut.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let after_mesh = bracket.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
     let down = Vec3::new(0.0, 0.0, -1.0);
     for y in [-15.0, -45.0] {
         let center = Vec3::new(25.0, y, 1.0);
@@ -51,7 +51,7 @@ fn assert_two_through_holes(session: &Session, stage: &str) {
 #[test]
 fn bracket_example_cuts_two_through_holes_and_reopens() {
     let script: Value = serde_json::from_str(include_str!("../../../examples/bracket.json")).unwrap();
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.run_script(&script).unwrap();
     assert_two_through_holes(&session, "script");
 
@@ -59,6 +59,6 @@ fn bracket_example_cuts_two_through_holes_and_reopens() {
     let saved = io::write_design_container(&session.doc).unwrap();
     let document = io::read_design(&saved).unwrap();
     assert_eq!(document.features, session.doc.features, "saving preserves the example's feature parameters");
-    let reopened = solidcraft_engine_app::session_new(document);
+    let reopened = tanit_engine_app::session_new(document);
     assert_two_through_holes(&reopened, "reopened");
 }

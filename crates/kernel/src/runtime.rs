@@ -1,18 +1,18 @@
-//! The router's runtime ([`solidcraft_kernel_api::runtime::Runtime`]), as
-//! `solidcraft_kernel::runtime`: the cancel token the kernel's work polls, for work outside the
+//! The router's runtime ([`tanit_kernel_api::runtime::Runtime`]), as
+//! `tanit_kernel::runtime`: the cancel token the kernel's work polls, for work outside the
 //! kernel that stops with it (a sketch solve), and the code of the kernel's last failed call.
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::runtime::Runtime;
+use tanit_kernel_api::runtime::Runtime;
 
-pub use solidcraft_kernel_api::runtime::{ErrorClass, FailureCode};
+pub use tanit_kernel_api::runtime::{ErrorClass, FailureCode};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::Stub;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The kernel whose runtime this is.
 #[cfg(feature = "solidcore")]
@@ -108,7 +108,7 @@ pub fn take_failure_code() -> Option<FailureCode> {
 pub fn map_on_threads<T: Sync, R: Send>(items: &[T], max_threads: usize, f: impl Fn(&T) -> R + Sync) -> Vec<Option<R>> {
     match which(OpKind::Runtime) {
         #[cfg(feature = "solidcore")]
-        Which::Solidcore => solidcraft_kernel_solidcore::map_on_threads(items, max_threads, f),
+        Which::Solidcore => tanit_kernel_solidcore::map_on_threads(items, max_threads, f),
         #[cfg(not(feature = "solidcore"))]
         Which::Stub => items.iter().map(|item| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(item))).ok()).collect(),
     }
@@ -119,18 +119,22 @@ pub fn map_on_threads<T: Sync, R: Send>(items: &[T], max_threads: usize, f: impl
 /// under it refuse to start or stop at their next check. solidcore's, in the build with it.
 pub fn set_thread_limit_override(limit: usize) {
     #[cfg(feature = "solidcore")]
-    solidcraft_kernel_solidcore::set_thread_limit_override(limit);
+    tanit_kernel_solidcore::set_thread_limit_override(limit);
 }
 
 pub fn thread_limit_override() -> usize {
     #[cfg(feature = "solidcore")]
-    { solidcraft_kernel_solidcore::thread_limit_override() }
+    {
+        tanit_kernel_solidcore::thread_limit_override()
+    }
     #[cfg(not(feature = "solidcore"))]
-    { 0 }
+    {
+        0
+    }
 }
 
 #[cfg(feature = "solidcore")]
-pub use solidcraft_kernel_solidcore::Stop;
+pub use tanit_kernel_solidcore::Stop;
 
 /// The stub build's stop: a shared flag. No kernel work runs here to stop, so the work within it
 /// runs as it is.
@@ -173,7 +177,7 @@ pub fn for_each_on_threads<T: Sync>(items: &[T], max_threads: usize, f: impl Fn(
 pub fn kernel_thread(name: &str) -> std::thread::Builder {
     match which(OpKind::Runtime) {
         #[cfg(feature = "solidcore")]
-        Which::Solidcore => solidcraft_kernel_solidcore::kernel_thread(name),
+        Which::Solidcore => tanit_kernel_solidcore::kernel_thread(name),
         #[cfg(not(feature = "solidcore"))]
         Which::Stub => std::thread::Builder::new().name(name.to_owned()),
     }

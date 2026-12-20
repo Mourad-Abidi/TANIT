@@ -6,7 +6,7 @@
 use std::time::Instant;
 
 use cad_values::Vec2;
-use solidcraft_sketch::{
+use tanit_sketch::{
     Analysis, Budget, ConstraintKind, Hold, PatternAlignment, Sketch, SketchPattern, SketchPatternKind, SolveReport, solve, solve_with,
 };
 

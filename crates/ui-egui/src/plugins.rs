@@ -19,11 +19,11 @@ use crate::ui_kit::BackingTooltipExt as _;
 mod policy_tests;
 
 /// Route namespaced entries through the existing approval gate and dedicated transaction worker.
-pub(crate) fn normalize_request(session: &solidcraft_engine::Session, method: &str, params: &mut serde_json::Value) -> Result<(), String> {
-    fn normalize(session: &solidcraft_engine::Session, step: &mut serde_json::Value) -> Result<(), String> {
+pub(crate) fn normalize_request(session: &tanit_engine::Session, method: &str, params: &mut serde_json::Value) -> Result<(), String> {
+    fn normalize(session: &tanit_engine::Session, step: &mut serde_json::Value) -> Result<(), String> {
         let Some(command) = step.get("command").or_else(|| step.get("id")).and_then(serde_json::Value::as_str) else { return Ok(()) };
         let inputs = step.get("params").unwrap_or(&serde_json::Value::Null);
-        let Some(resolved) = solidcraft_engine::plugin::resolve_call(session, command, inputs).map_err(|e| e.to_string())? else { return Ok(()) };
+        let Some(resolved) = tanit_engine::plugin::resolve_call(session, command, inputs).map_err(|e| e.to_string())? else { return Ok(()) };
         if let Some(step) = step.as_object_mut() {
             step.remove("id");
             step.insert("command".into(), "plugin.run".into());
@@ -34,7 +34,7 @@ pub(crate) fn normalize_request(session: &solidcraft_engine::Session, method: &s
     match method {
         "engine.execute" | "command" => normalize(session, params),
         "engine.batch" | "engine.script" => {
-            solidcraft_engine::script_steps(params).map_err(|e| e.to_string())?;
+            tanit_engine::script_steps(params).map_err(|e| e.to_string())?;
             let steps = if params.is_array() { params.as_array_mut() } else { params.get_mut("commands").and_then(serde_json::Value::as_array_mut) };
             if let Some(steps) = steps {
                 for step in steps.iter_mut() {
@@ -52,13 +52,13 @@ pub(crate) fn normalize_request(session: &solidcraft_engine::Session, method: &s
 /// `file.export` through an installed exporter, alone or as a batch step. The chat asks before
 /// such a request in every mode, whatever was allowed before: running a plugin's code needs the
 /// user's go each time.
-pub(crate) fn runs_plugin_code(session: &solidcraft_engine::Session, method: &str, params: &serde_json::Value) -> bool {
+pub(crate) fn runs_plugin_code(session: &tanit_engine::Session, method: &str, params: &serde_json::Value) -> bool {
     let step = |step: &serde_json::Value| {
         let Some(command) = step.get("command").or_else(|| step.get("id")).and_then(serde_json::Value::as_str) else { return false };
         let params = step.get("params").unwrap_or(&serde_json::Value::Null);
         command.eq_ignore_ascii_case("plugin.run")
-            || solidcraft_engine::cmd::runs_plugin_importer(session, command, params)
-            || solidcraft_engine::cmd::runs_plugin_exporter(session, command, params)
+            || tanit_engine::cmd::runs_plugin_importer(session, command, params)
+            || tanit_engine::cmd::runs_plugin_exporter(session, command, params)
     };
     match method {
         "engine.execute" | "command" => step(params),
@@ -76,7 +76,7 @@ pub const MAX_DISABLED: usize = 256;
 pub const MAX_PICTURES: usize = 64;
 pub const MAX_PICTURE_PATH: usize = 1024;
 /// `plugin.json` larger than this is refused.
-const MAX_MANIFEST_BYTES: u64 = solidcraft_engine::plugin::MAX_MANIFEST_BYTES as u64;
+const MAX_MANIFEST_BYTES: u64 = tanit_engine::plugin::MAX_MANIFEST_BYTES as u64;
 
 /// One installed plugin, as its manifest describes it.
 #[derive(Clone, Debug)]
@@ -90,8 +90,8 @@ pub struct Plugin {
     pub approval: String,
     pub disabled: bool,
     pub groups: std::collections::BTreeSet<String>,
-    pub entries: Vec<solidcraft_engine::plugin::Entry>,
-    pub ribbon_groups: Vec<solidcraft_engine::plugin::RibbonGroup>,
+    pub entries: Vec<tanit_engine::plugin::Entry>,
+    pub ribbon_groups: Vec<tanit_engine::plugin::RibbonGroup>,
     /// The entries a docked panel of its `runtime.ui` runs (buttons, form changes, list and table
     /// picks). The Plugins menu and the Model tab's Plugins group leave these out unless the entry
     /// also declares a `menu` or `ribbon` slot (#22060).
@@ -100,7 +100,7 @@ pub struct Plugin {
     /// with the icon name it is drawn by.
     pub images: std::collections::BTreeMap<String, String>,
     /// Its static panel and workspace declarations; inert data, read with the manifest.
-    pub declarations: solidcraft_engine::plugin::ui::Declarations,
+    pub declarations: tanit_engine::plugin::ui::Declarations,
     pub(crate) swatches: crate::plugin_images::Swatches,
     /// Its view backgrounds (`shaders@0.1`): the preference's key, `id/shader`, and the name.
     pub shaders: Vec<(String, String)>,
@@ -109,7 +109,7 @@ pub struct Plugin {
     /// Its panel shaders (`shaders@0.2`), as `shaders`.
     pub panels: Vec<(String, String)>,
     /// The sliders of its shaders that have any, by the same key.
-    pub shader_settings: std::collections::BTreeMap<String, Vec<solidcraft_engine::plugin::shader::ShaderSetting>>,
+    pub shader_settings: std::collections::BTreeMap<String, Vec<tanit_engine::plugin::shader::ShaderSetting>>,
     /// Its textures a person chooses (`choose` in the manifest): `plugin/shader/<texture name>` and the label.
     pub pictures: Vec<(String, String)>,
     /// The GitHub `owner/repo` its updates come from (`plugin_updates`).
@@ -117,7 +117,7 @@ pub struct Plugin {
     /// Its colour themes (`themes@0.1`): key `plugin:id/theme`, name and theme file.
     pub themes: Vec<(String, String, String)>,
     /// Its live screen (`screen@0.1`): the frames it draws on a face of the model.
-    pub screen: Option<solidcraft_engine::plugin::screen::ScreenSpec>,
+    pub screen: Option<tanit_engine::plugin::screen::ScreenSpec>,
     /// The shader that draws its screen's picture, if one does: key (`plugin/shader`) and name.
     pub screen_shader: Option<(String, String)>,
     /// Its screen draws frames (`runtime.screen`); without them its shader draws it alone.
@@ -213,11 +213,11 @@ type ListedKey = (Vec<u8>, Option<(u64, std::time::SystemTime)>);
 /// (Preferences, menus, ribbon slots). Hashing a large component stalls the thread that does it
 /// (#21228), so an unchanged manifest and component reuse the hash worked out before. Running a
 /// plugin never takes this path: it reads and hashes the package again (`read_package`).
-fn read_package_listed(dir: &Path, folder: &str) -> Result<(solidcraft_engine::plugin::Manifest, String), String> {
+fn read_package_listed(dir: &Path, folder: &str) -> Result<(tanit_engine::plugin::Manifest, String), String> {
     static LISTED: std::sync::Mutex<Option<std::collections::HashMap<std::path::PathBuf, (ListedKey, String)>>> = std::sync::Mutex::new(None);
-    let key = || -> Option<(solidcraft_engine::plugin::Manifest, ListedKey)> {
+    let key = || -> Option<(tanit_engine::plugin::Manifest, ListedKey)> {
         let bytes = std::fs::read(dir.join("plugin.json")).ok()?;
-        let manifest = solidcraft_engine::plugin::parse_package_manifest(&bytes, folder, dir).ok()?;
+        let manifest = tanit_engine::plugin::parse_package_manifest(&bytes, folder, dir).ok()?;
         let component = match &manifest.runtime {
             Some(runtime) => {
                 let meta = std::fs::metadata(dir.join(&runtime.module)).ok()?;
@@ -237,7 +237,7 @@ fn read_package_listed(dir: &Path, folder: &str) -> Result<(solidcraft_engine::p
     {
         return Ok((manifest.clone(), approval.clone()));
     }
-    let package = solidcraft_engine::plugin::read_package(&dir.to_string_lossy()).map_err(|e| e.to_string())?;
+    let package = tanit_engine::plugin::read_package(&dir.to_string_lossy()).map_err(|e| e.to_string())?;
     if let Some((_, key)) = known
         && let Ok(mut listed) = LISTED.lock()
     {
@@ -253,11 +253,11 @@ fn read_plugin(dir: &Path, folder: &str) -> Result<(Plugin, bool), String> {
         return Err("plugin.json is missing or larger than 128 KiB".into());
     }
     let (parsed, approval) = read_package_listed(dir, folder)?;
-    let of = |kind: solidcraft_engine::plugin::shader::ShaderKind| -> Vec<(String, String)> {
+    let of = |kind: tanit_engine::plugin::shader::ShaderKind| -> Vec<(String, String)> {
         parsed.shaders.iter().filter(|s| s.kind == kind).map(|shader| (format!("{}/{}", parsed.id, shader.id), shader.name.clone())).collect()
     };
-    let (shaders, tints) = (of(solidcraft_engine::plugin::shader::ShaderKind::Background), of(solidcraft_engine::plugin::shader::ShaderKind::Tint));
-    let panels = of(solidcraft_engine::plugin::shader::ShaderKind::Panel);
+    let (shaders, tints) = (of(tanit_engine::plugin::shader::ShaderKind::Background), of(tanit_engine::plugin::shader::ShaderKind::Tint));
+    let panels = of(tanit_engine::plugin::shader::ShaderKind::Panel);
     let screen_shader = parsed
         .screen
         .as_ref()
@@ -317,8 +317,8 @@ fn read_plugin(dir: &Path, folder: &str) -> Result<(Plugin, bool), String> {
 
 /// The entry names the docked panels of `ui` run: buttons, toolbar buttons, form field changes,
 /// and list, tree and table picks or edits. Workspace hooks are not panel actions.
-pub(crate) fn panel_entries(ui: &solidcraft_engine::plugin::ui::Declarations) -> std::collections::BTreeSet<String> {
-    use solidcraft_engine::plugin::ui::Widget;
+pub(crate) fn panel_entries(ui: &tanit_engine::plugin::ui::Declarations) -> std::collections::BTreeSet<String> {
+    use tanit_engine::plugin::ui::Widget;
     let mut names = std::collections::BTreeSet::new();
     for node in ui.panels.iter().flat_map(|panel| &panel.layout.nodes) {
         match &node.widget {
@@ -414,14 +414,14 @@ pub(crate) fn inventory<'a>(dir: Option<&Path>, inspected: impl Iterator<Item = 
 
 /// Exact integer controls retain all u64 ceilings, without a float slider conversion.
 pub(crate) struct LimitInputs {
-    applied: solidcraft_engine::plugin::HostLimits,
+    applied: tanit_engine::plugin::HostLimits,
     fuel: String,
     memory: String,
     host_calls: String,
     deadline_ms: String,
 }
-impl From<solidcraft_engine::plugin::HostLimits> for LimitInputs {
-    fn from(applied: solidcraft_engine::plugin::HostLimits) -> Self {
+impl From<tanit_engine::plugin::HostLimits> for LimitInputs {
+    fn from(applied: tanit_engine::plugin::HostLimits) -> Self {
         Self {
             fuel: applied.max_fuel.to_string(),
             memory: applied.max_memory_mib.to_string(),
@@ -431,8 +431,8 @@ impl From<solidcraft_engine::plugin::HostLimits> for LimitInputs {
         }
     }
 }
-pub(crate) fn host_limits(p: &crate::prefs::Prefs) -> solidcraft_engine::plugin::HostLimits {
-    solidcraft_engine::plugin::HostLimits {
+pub(crate) fn host_limits(p: &crate::prefs::Prefs) -> tanit_engine::plugin::HostLimits {
+    tanit_engine::plugin::HostLimits {
         max_fuel: p.plugin_max_fuel,
         max_memory_mib: p.plugin_max_memory_mib,
         max_host_calls: p.plugin_max_host_calls,
@@ -445,7 +445,7 @@ pub(crate) fn sync_policy(app: &mut SolveApp) {
         .http_get
         .clone()
         .zip(app.services.http_download.clone())
-        .map(|(get, download)| solidcraft_engine::plugin::github::Client { get, download });
+        .map(|(get, download)| tanit_engine::plugin::github::Client { get, download });
     // A failed write is retried by the next sync; the command that changed the grants reports it.
     if let Err(e) = sync_store(app) {
         log::warn!("plugins: {e}");
@@ -457,7 +457,7 @@ pub(crate) fn sync_policy(app: &mut SolveApp) {
 ///
 /// It runs every frame, and on most frames the session already holds all of it: each copy is made
 /// only when it would change something. Ids compare byte for byte; grants too ([`same_grants`]).
-pub(crate) fn apply_policy(session: &mut solidcraft_engine::Session, preferences: &crate::prefs::Prefs) {
+pub(crate) fn apply_policy(session: &mut tanit_engine::Session, preferences: &crate::prefs::Prefs) {
     if session.disabled_plugins != preferences.disabled_plugins {
         #[cfg(test)]
         policy_tests::count(preferences.disabled_plugins.len());
@@ -475,8 +475,8 @@ pub(crate) fn apply_policy(session: &mut solidcraft_engine::Session, preferences
 /// field of their grants exactly, except each folder: `Path` compares components, so `/a/b/`
 /// equals `/a/b`. Those are compared as bytes too, so a folder spelt another way is still copied.
 fn same_grants(
-    a: &std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>,
-    b: &std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>,
+    a: &std::collections::BTreeMap<String, tanit_engine::plugin::Grants>,
+    b: &std::collections::BTreeMap<String, tanit_engine::plugin::Grants>,
 ) -> bool {
     // Equal maps hold equal grants in the same order, each with as many folders in the same order.
     a == b && a.values().zip(b.values()).all(|(x, y)| x.folders.iter().zip(&y.folders).all(|(f, g)| f.folder.as_os_str() == g.folder.as_os_str()))
@@ -498,7 +498,7 @@ pub(crate) fn persist_grants(app: &mut SolveApp) -> Result<(), String> {
 /// Start sharing grants through the plugins folder's grant store ([`SolveApp::share_plugin_grants`]).
 pub(crate) fn share_grants(app: &mut SolveApp) {
     let Some(dir) = app.session.plugin_state.plugins_dir() else { return };
-    let mut synced = solidcraft_engine::plugin::grant_store::Synced::default();
+    let mut synced = tanit_engine::plugin::grant_store::Synced::default();
     if let Err(e) = synced.adopt(&dir, &mut app.preferences.plugin_grants) {
         log::warn!("plugins: approvals could not be shared with the command line: {e}");
     }
@@ -519,18 +519,18 @@ fn sync_store(app: &mut SolveApp) -> Result<(), String> {
 }
 
 /// Bound persisted grants as strictly as manifest permissions, including host folder paths.
-pub(crate) fn valid_grants(grants: &solidcraft_engine::plugin::Grants) -> bool {
-    solidcraft_engine::plugin::grant_store::valid_record(grants)
+pub(crate) fn valid_grants(grants: &tanit_engine::plugin::Grants) -> bool {
+    tanit_engine::plugin::grant_store::valid_record(grants)
 }
 
 pub(crate) enum PackageAction {
     Describe { path: String },
     Install,
     Remove,
-    Control { request: crate::control::ControlRequest, level: Option<solidcraft_engine::schema::ParamCheck> },
+    Control { request: crate::control::ControlRequest, level: Option<tanit_engine::schema::ParamCheck> },
 }
 
-type PackageReply = Result<(serde_json::Value, solidcraft_engine::plugin::AppState), String>;
+type PackageReply = Result<(serde_json::Value, tanit_engine::plugin::AppState), String>;
 
 /// How long a package job may run before the app gives up on it and takes the next one (#20814).
 /// Reading, checking and unpacking even the largest package takes seconds; a job still silent after
@@ -586,7 +586,7 @@ fn job_subject(command: &str, params: &serde_json::Value) -> Option<String> {
 pub(crate) struct PackageJob {
     command: &'static str,
     action: PackageAction,
-    grants_before: std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>,
+    grants_before: std::collections::BTreeMap<String, tanit_engine::plugin::Grants>,
     /// `PrefsWindow::grants_revision` when the job started.
     revision: u64,
     done: std::sync::mpsc::Receiver<PackageReply>,
@@ -609,7 +609,7 @@ impl PackageJob {
         command: &'static str,
         subject: Option<String>,
         action: PackageAction,
-        grants_before: std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>,
+        grants_before: std::collections::BTreeMap<String, tanit_engine::plugin::Grants>,
         revision: u64,
         done: std::sync::mpsc::Receiver<PackageReply>,
     ) -> Self {
@@ -637,7 +637,7 @@ fn busy_message_at(app: &SolveApp, now: web_time::Instant) -> String {
     };
     let running = now.saturating_duration_since(job.started).as_secs().to_string();
     // The saved language, as `SolveApp::tr` reads it: the control channel has no render scope.
-    solidcraft_ui_text::Locale::for_language(&app.preferences.language)
+    tanit_ui_text::Locale::for_language(&app.preferences.language)
         .format("prefs.plugin_busy_running", &[("what", &what), ("seconds", &running), ("limit", &PACKAGE_DEADLINE.as_secs().to_string())])
 }
 
@@ -646,15 +646,15 @@ pub(crate) fn busy(app: &SolveApp) -> bool {
 }
 
 pub(crate) fn start_package(app: &mut SolveApp, command: &'static str, params: serde_json::Value, action: PackageAction) -> Result<(), String> {
-    spawn_package(app, command, params, solidcraft_engine::io::vfs::current_scope(), None, action)
+    spawn_package(app, command, params, tanit_engine::io::vfs::current_scope(), None, action)
 }
 
 fn spawn_package(
     app: &mut SolveApp,
     command: &'static str,
     params: serde_json::Value,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
-    level: Option<solidcraft_engine::schema::ParamCheck>,
+    scope: Option<tanit_engine::io::vfs::PathScope>,
+    level: Option<tanit_engine::schema::ParamCheck>,
     action: PackageAction,
 ) -> Result<(), String> {
     if busy(app) {
@@ -673,7 +673,7 @@ fn spawn_package(
         std::thread::Builder::new()
             .name("plugin-package".into())
             .spawn(move || {
-                let reply = solidcraft_engine::io::vfs::scoped(scope, || {
+                let reply = tanit_engine::io::vfs::scoped(scope, || {
                     copy.execute(command, &params).map(|reply| (reply, copy.plugin_state)).map_err(|e| e.to_string())
                 });
                 let _ = send.send(reply);
@@ -711,7 +711,7 @@ fn tick_at(app: &mut SolveApp, ctx: &egui::Context, wait: bool, now: web_time::I
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
                 return;
             }
-            Err(std::sync::mpsc::TryRecvError::Empty) => Err(solidcraft_ui_text::Locale::for_language(&app.preferences.language)
+            Err(std::sync::mpsc::TryRecvError::Empty) => Err(tanit_ui_text::Locale::for_language(&app.preferences.language)
                 .format("prefs.plugin_job_abandoned", &[("command", job.command), ("seconds", &PACKAGE_DEADLINE.as_secs().to_string())])),
             Err(error) => Err(error.to_string()),
         }
@@ -801,7 +801,7 @@ pub(crate) fn offload_control(
     }
     let Ok(execute) = crate::control_params::parse::<crate::control_params::Execute>(&request.params) else { return Some(request) };
     let Some(command) =
-        solidcraft_engine::find_command(&execute.command).map(|spec| spec.id).filter(|id| matches!(*id, "plugin.install" | "plugin.remove"))
+        tanit_engine::find_command(&execute.command).map(|spec| spec.id).filter(|id| matches!(*id, "plugin.install" | "plugin.remove"))
     else {
         return Some(request);
     };
@@ -857,8 +857,8 @@ fn remove_confirmation(app: &mut SolveApp, ctx: &egui::Context) {
     }
 }
 
-fn parsed_limits(input: &LimitInputs) -> Option<solidcraft_engine::plugin::HostLimits> {
-    let limits = solidcraft_engine::plugin::HostLimits {
+fn parsed_limits(input: &LimitInputs) -> Option<tanit_engine::plugin::HostLimits> {
+    let limits = tanit_engine::plugin::HostLimits {
         max_fuel: input.fuel.trim().parse().ok()?,
         max_memory_mib: input.memory.trim().parse().ok()?,
         max_host_calls: input.host_calls.trim().parse().ok()?,
@@ -976,7 +976,7 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
             crate::scenario::publish_rect("prefs:plugins:file_only", note.rect);
         }
         ui.add_space(8.0);
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let path = dir.display().to_string();
         let searching = crate::ui_kit::settings_search::querying(ui);
         // The page's own box is for browsing Plugins. The dialog search is the filter while it is active.
@@ -1057,7 +1057,7 @@ pub(crate) fn page_in_dir(app: &mut SolveApp, ui: &mut egui::Ui, dir: Option<&Pa
 /// What was approved at install for `plugin`'s current package, in plain words: command groups,
 /// folders with their access, fuel and memory. Grants made for another version count for nothing.
 pub(crate) fn approved_text(app: &SolveApp, plugin: &Plugin) -> String {
-    use solidcraft_ui_text::tr_by_id;
+    use tanit_ui_text::tr_by_id;
     let Some(grants) = app.session.plugin_state.grants.get(&plugin.id).filter(|g| g.package_hash.as_deref() == Some(plugin.approval.as_str())) else {
         return tr!("prefs.plugin_approved_nothing").to_string();
     };
@@ -1096,7 +1096,7 @@ fn plugin_card(app: &mut SolveApp, ui: &mut egui::Ui, dir: &Path, plugin: &Plugi
     let offer = crate::plugin_updates::offered(app, plugin).map(|offer| offer.version.clone());
     let update_label = offer.as_ref().map(|version| tr!("plugin_update.button", version = version));
     let labels = ui_kit::PluginCardLabels {
-        show_in_folder: solidcraft_ui_text::tr_label("Show in folder"),
+        show_in_folder: tanit_ui_text::tr_label("Show in folder"),
         enabled: tr!("prefs.plugins_enabled"),
         update: update_label.as_deref(),
     };
@@ -1112,7 +1112,7 @@ fn plugin_card(app: &mut SolveApp, ui: &mut egui::Ui, dir: &Path, plugin: &Plugi
                 |ui| {
                     #[cfg(not(target_arch = "wasm32"))]
                     plugin_settings(app, ui, plugin, was_on);
-                    ui.add_space(solidcraft_theme::Tokens::get().space_8);
+                    ui.add_space(tanit_theme::Tokens::get().space_8);
                     ui_kit::icon_label_button(ui, &remove_label, "delete", can_remove, false)
                 },
             )
@@ -1121,9 +1121,9 @@ fn plugin_card(app: &mut SolveApp, ui: &mut egui::Ui, dir: &Path, plugin: &Plugi
     let response = card.response;
     let ((folder, check, update), remove) = card.inner;
     // What the user approved for this exact package, under its card.
-    ui.add_space(solidcraft_theme::Tokens::get().space_2);
+    ui.add_space(tanit_theme::Tokens::get().space_2);
     let approved = approved_text(app, plugin);
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     ui.horizontal_wrapped(|ui| {
         ui.add_space(t.space_12);
         ui.label(RichText::new(approved).size(t.font_small).color(t.text_dim));
@@ -1416,9 +1416,9 @@ mod tests {
         h.app.session.plugin_state.plugins_dir = Some(root.clone());
         let path = package(&h, "workshop-helper");
         hand_install(&path, &root, "workshop-helper");
-        let package = solidcraft_engine::plugin::install::unpack(&std::fs::read(zip_package(&path)).unwrap()).unwrap();
-        let grants = solidcraft_engine::plugin::Grants { command_groups: ["file".into()].into(), ..Default::default() };
-        solidcraft_engine::plugin::store_grants(&mut h.app.session, &package, grants).unwrap();
+        let package = tanit_engine::plugin::install::unpack(&std::fs::read(zip_package(&path)).unwrap()).unwrap();
+        let grants = tanit_engine::plugin::Grants { command_groups: ["file".into()].into(), ..Default::default() };
+        tanit_engine::plugin::store_grants(&mut h.app.session, &package, grants).unwrap();
         let grants = h.app.session.plugin_state.grants["workshop-helper"].clone();
         persist_grants(&mut h.app).unwrap();
         let ctx = crate::fonts::test_context();
@@ -1431,7 +1431,7 @@ mod tests {
         crate::prefs::control(&mut h.app, &json!({"button":"cancel"})).unwrap();
         assert_eq!(h.app.preferences.plugin_grants["workshop-helper"], grants);
         capture_page(&mut h.app, &root, "plugin-list-remove.png");
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(restored.session.plugin_state.grants["workshop-helper"], grants);
         crate::prefs::control(&mut h.app, &json!({"open":"Plugins"})).unwrap();
@@ -1484,8 +1484,8 @@ mod tests {
             h.app.session.plugin_state.user.user_settings_dir = Some(settings.clone());
             let path = package(&h, "workshop-helper");
             hand_install(&path, &root, "workshop-helper");
-            let store = solidcraft_engine::plugin::user_storage::Data::from([("hinge".into(), json!(42))]);
-            solidcraft_engine::plugin::user_storage::save(&settings, "workshop-helper", &store).unwrap();
+            let store = tanit_engine::plugin::user_storage::Data::from([("hinge".into(), json!(42))]);
+            tanit_engine::plugin::user_storage::save(&settings, "workshop-helper", &store).unwrap();
             let ctx = crate::fonts::test_context();
             crate::prefs::control(&mut h.app, &json!({"open":"Plugins"})).unwrap();
             for _ in 0..3 {
@@ -1502,7 +1502,7 @@ mod tests {
             click_page(&mut h.app, &ctx, &root, "dialog:ok");
             tick(&mut h.app, &ctx, true);
             assert!(!root.join("workshop-helper").exists());
-            let data = solidcraft_engine::plugin::user_storage::load(&settings, "workshop-helper").unwrap();
+            let data = tanit_engine::plugin::user_storage::load(&settings, "workshop-helper").unwrap();
             assert_eq!(data.is_empty(), remove_data);
         }
     }
@@ -1561,7 +1561,7 @@ mod tests {
         assert!(request.ticket.take());
         let ticket = request.ticket.clone();
         assert!(offload_control(&mut h.app, &h.ctx, request).is_none());
-        assert!(matches!(ticket.cancel(), solidcraft_control::Cancel::Running));
+        assert!(matches!(ticket.cancel(), tanit_control::Cancel::Running));
         let (concurrent, refused) = crate::control::ControlRequest::new(
             "engine.execute",
             json!({"command":"plugin.remove","params":{"id":"controlled-plugin","remove_user_data":false}}),
@@ -1619,7 +1619,7 @@ mod tests {
             h.app.session.plugin_state.plugins_dir = Some(root.clone());
             let path = package(&h, "workshop-helper");
             let zip = zip_package(&path);
-            let package = solidcraft_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
+            let package = tanit_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
             if change != "revoked_first" {
                 crate::prefs::set(&mut h.app, &json!({"plugin_grants":{"workshop-helper":{"command_groups":["file"]}}})).unwrap();
             }
@@ -1655,7 +1655,7 @@ mod tests {
             }
             assert_eq!(h.app.session.plugin_state.grants.get("other-plugin"), before.get("other-plugin"));
             assert_eq!(h.app.preferences.plugin_grants, h.app.session.plugin_state.grants, "{change}: persist the merged grants");
-            let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
             restored.load_prefs(&h.app.prefs());
             assert_eq!(restored.session.plugin_state.grants, h.app.session.plugin_state.grants, "{change}: reload preserves the merge");
         }
@@ -1745,11 +1745,11 @@ mod tests {
         std::fs::create_dir_all(&inside).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
         let grants = |folder: &std::path::Path| json!({"plugin_grants":{"workshop-helper":{"folders":[{"name":"work","folder":folder,"read":true,"write":false}]}}});
-        let scope = || Some(solidcraft_engine::io::vfs::PathScope::new([inside.clone()]));
-        let refused = solidcraft_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&outside)));
+        let scope = || Some(tanit_engine::io::vfs::PathScope::new([inside.clone()]));
+        let refused = tanit_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&outside)));
         assert!(refused.is_err(), "a folder outside the caller's scope is refused");
         assert!(h.app.preferences.plugin_grants.is_empty());
-        solidcraft_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&inside))).unwrap();
+        tanit_engine::io::vfs::scoped(scope(), || crate::prefs::set(&mut h.app, &grants(&inside))).unwrap();
         assert_eq!(h.app.preferences.plugin_grants.len(), 1, "a folder inside it is accepted");
     }
 
@@ -1798,7 +1798,7 @@ mod tests {
     #[test]
     fn shared_approvals_move_to_the_grant_store_once_and_then_follow_it() {
         use serde_json::json;
-        use solidcraft_engine::plugin::{Grants, grant_store};
+        use tanit_engine::plugin::{Grants, grant_store};
         let mut h = crate::scenario::Harness::new();
         let root = h.dir.join("installed");
         h.app.session.plugin_state.plugins_dir = Some(root.clone());
@@ -1822,7 +1822,7 @@ mod tests {
         assert_eq!(h.app.run("plugin.revoke", json!({"id":"bolts"})).unwrap()["revoked"], true);
         assert!(grant_store::read_all(&root).is_empty() && h.app.preferences.plugin_grants.is_empty());
         // Once the store exists it is the whole truth: a record left in older preferences stays gone.
-        let mut restarted = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restarted = SolveApp::new(tanit_engine::Session::default(), Default::default());
         restarted.session.plugin_state.plugins_dir = Some(root.clone());
         restarted.preferences.plugin_grants.insert("gears".into(), approved(&["file"]));
         restarted.share_plugin_grants();
@@ -1832,12 +1832,12 @@ mod tests {
     #[test]
     fn a_shared_revocation_holds_through_a_running_install_and_a_failed_shared_write_fails_the_revoke() {
         use serde_json::json;
-        use solidcraft_engine::plugin::grant_store;
+        use tanit_engine::plugin::grant_store;
         let mut h = crate::scenario::Harness::new();
         let root = h.dir.join("installed");
         h.app.session.plugin_state.plugins_dir = Some(root.clone());
         let zip = zip_package(&package(&h, "workshop-helper"));
-        let package = solidcraft_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
+        let package = tanit_engine::plugin::install::unpack(&std::fs::read(&zip).unwrap()).unwrap();
         let approved = json!({"plugin_grants":{"workshop-helper":{"command_groups":["file"]}}});
         crate::prefs::set(&mut h.app, &approved).unwrap();
         h.app.share_plugin_grants();
@@ -1861,8 +1861,8 @@ mod tests {
         assert!(grant_store::read_all(&root).contains_key("workshop-helper"));
         let elsewhere = h.dir.join("elsewhere");
         std::fs::create_dir_all(&elsewhere).unwrap();
-        let scope = Some(solidcraft_engine::io::vfs::PathScope::new([elsewhere]));
-        let refused = solidcraft_engine::io::vfs::scoped(scope, || h.app.run("plugin.revoke", json!({"id":"workshop-helper"})));
+        let scope = Some(tanit_engine::io::vfs::PathScope::new([elsewhere]));
+        let refused = tanit_engine::io::vfs::scoped(scope, || h.app.run("plugin.revoke", json!({"id":"workshop-helper"})));
         assert!(refused.unwrap_err().to_string().contains("shared"));
         assert!(grant_store::read_all(&root).contains_key("workshop-helper"));
     }
@@ -1875,7 +1875,7 @@ mod tests {
     #[test]
     fn switching_tabs_keeps_the_plugin_approval_given_in_another_tab() {
         use serde_json::json;
-        use solidcraft_engine::plugin::grant_store;
+        use tanit_engine::plugin::grant_store;
         let mut h = crate::scenario::Harness::new();
         let root = h.dir.join("installed");
         h.app.session.plugin_state.plugins_dir = Some(root.clone());
@@ -1883,7 +1883,7 @@ mod tests {
         let first = h.app.session.document_id.clone();
         // A design in a tab of its own, which finds the test's plugins folder, never the per-user one.
         let new_tab = |h: &mut crate::scenario::Harness| {
-            let mut session = solidcraft_engine::Session::default();
+            let mut session = tanit_engine::Session::default();
             session.plugin_state.plugins_dir = Some(root.clone());
             crate::documents::open_tab(&mut h.app, session).unwrap();
             h.app.session.document_id.clone()
@@ -1894,7 +1894,7 @@ mod tests {
             assert_eq!(reply["ok"], true, "{reply}");
             reply["result"]["approval"].as_str().unwrap().to_owned()
         };
-        let approval = |grants: &std::collections::BTreeMap<String, solidcraft_engine::plugin::Grants>| {
+        let approval = |grants: &std::collections::BTreeMap<String, tanit_engine::plugin::Grants>| {
             grants.get("workshop-helper").and_then(|grants| grants.package_hash.clone())
         };
         // Version 1.2.3 of the plugin, then 1.2.4 of it: another package, so another approval.
@@ -1962,9 +1962,9 @@ mod tests {
 
     #[test]
     fn plugins_production_composition_publishes_page_heading_and_section_geometry() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             let mut h = crate::scenario::Harness::new();
             let dir = h.dir.join("page-geometry");
             let ctx = crate::fonts::test_context();
@@ -1976,14 +1976,14 @@ mod tests {
             let heading = crate::scenario::rect_of("prefs:page_heading").unwrap();
             let section = crate::scenario::rect_of("prefs:section:plugins_installed").unwrap();
             let body = crate::scenario::rect_of("prefs:section:plugins_installed:body").unwrap();
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             assert!(heading.height() >= t.space_24 && heading.bottom() < section.top());
             assert!((section.left() - heading.left()).abs() <= 1.0 && (section.right() - heading.right()).abs() <= 1.0);
             assert!((section.height() - (t.control_height + t.space_2)).abs() <= 1.0);
             assert!((body.top() - section.bottom() - t.space_10).abs() <= 1.0);
             assert!(!dir.exists(), "production layout does not create the plugin folder");
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     /// A new user's Plugins page leads with installation help. Resource controls remain
@@ -2009,7 +2009,7 @@ mod tests {
         assert!(h.app.preferences.plugin_limits_expanded);
         assert!(h.app.prefs_window.plugin_limit_inputs.is_some(), "Advanced shows the old resource fields");
 
-        let mut reopened = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut reopened = SolveApp::new(tanit_engine::Session::default(), Default::default());
         reopened.load_prefs(&h.app.prefs());
         assert!(reopened.preferences.plugin_limits_expanded, "the old layout remains a saved preference");
         click_page(&mut h.app, &ctx, &dir, "prefs:plugins:advanced_limits");
@@ -2073,11 +2073,11 @@ mod tests {
 
     #[test]
     fn plugin_card_actions_share_a_row_at_normal_width_and_stay_inside_narrow_cards() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for language in ["en", "de"] {
-                let _language = solidcraft_ui_text::scope(language);
+                let _language = tanit_ui_text::scope(language);
                 for width in [646.0, 200.0] {
                     let mut h = crate::scenario::Harness::new();
                     let dir = h.dir.join("plugin-action-layout");
@@ -2117,7 +2117,7 @@ mod tests {
                         assert!(card.height() > 62.0 && remove.top() > folder.bottom(), "host removal action stays in its own row inside the card");
                         assert_eq!(folder.height(), 24.0);
                         assert_eq!(checkbox.size(), egui::vec2(32.0, 18.0), "on and off is a slide switch, not a check box");
-                        let t = solidcraft_theme::Tokens::get();
+                        let t = tanit_theme::Tokens::get();
                         let icon = crate::scenario::rect_of("prefs:plugin:public-one:icon").unwrap();
                         assert_eq!(icon.size(), egui::vec2(36.0, 36.0));
                         assert!((icon.left() - card.left() - 13.0).abs() <= 1.0, "12 pt padding inside the border");
@@ -2148,7 +2148,7 @@ mod tests {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     #[test]
@@ -2223,8 +2223,8 @@ mod tests {
     fn legacy_shader_plugins_show_no_picture_rows() {
         let mut h = crate::scenario::Harness::new();
         let dir = h.dir.join("public-plugins");
-        write(&dir, "dusk", solidcraft_engine::PLUGIN_DUSK_MANIFEST);
-        write(&dir, "panorama", solidcraft_engine::PLUGIN_PANORAMA_MANIFEST);
+        write(&dir, "dusk", tanit_engine::PLUGIN_DUSK_MANIFEST);
+        write(&dir, "panorama", tanit_engine::PLUGIN_PANORAMA_MANIFEST);
         crate::prefs::control(&mut h.app, &serde_json::json!({"open":"Plugins"})).unwrap();
         let ctx = crate::fonts::test_context();
         for _ in 0..3 {
@@ -2282,9 +2282,9 @@ mod tests {
     #[test]
     fn plugin_cards_open_their_own_folder_and_cancel_restores_enabled_state() {
         use std::{cell::RefCell, rc::Rc};
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             let mut h = crate::scenario::Harness::new();
             let dir = h.dir.join("public-plugins");
             write(&dir, "public-one", r#"{"id":"public-one","name":"Public one","version":"1.2.3","description":"Public fixture."}"#);
@@ -2309,7 +2309,7 @@ mod tests {
             crate::prefs::control(&mut h.app, &serde_json::json!({"button":"cancel"})).unwrap();
             assert!(enabled(&h.app, "public-one") && enabled(&h.app, "public-two"));
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     #[test]
@@ -2480,14 +2480,14 @@ mod tests {
     #[test]
     fn turning_a_plugin_off_is_saved_and_restore_defaults_turns_it_back_on() {
         use serde_json::json;
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         assert!(enabled(&app, "ftc-frc-parts"));
         crate::prefs::set(&mut app, &json!({"disabled_plugins": ["ftc-frc-parts"]})).unwrap();
         assert!(!enabled(&app, "ftc-frc-parts"));
         let err = crate::prefs::set(&mut app, &json!({"disabled_plugins": ["Bad Id"]})).unwrap_err();
         assert!(err.contains("disabled_plugins"), "{err}");
         assert!(!enabled(&app, "ftc-frc-parts"), "a refused list leaves the previous choice");
-        let mut other = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut other = crate::SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         other.load_prefs(&app.prefs());
         assert!(!enabled(&other, "ftc-frc-parts"));
         crate::prefs::control(&mut app, &json!({"open": "Plugins", "button": "defaults"})).unwrap();
@@ -2501,7 +2501,7 @@ mod tests {
         use serde_json::json;
         let mut h = crate::scenario::Harness::new();
         let initial = host_limits(&h.app.preferences);
-        assert_eq!(initial, solidcraft_engine::plugin::HostLimits::default());
+        assert_eq!(initial, tanit_engine::plugin::HostLimits::default());
         let before = h.app.session.doc.to_json();
         let changed = json!({"plugin_max_fuel":u64::MAX,"plugin_max_memory_mib":512});
         let reply = h.call("ui.prefs", changed.clone());
@@ -2518,7 +2518,7 @@ mod tests {
             assert_eq!(h.call("ui.prefs", bad)["ok"], false);
             assert_eq!(h.app.preferences.plugin_max_fuel, u64::MAX);
         }
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
         assert_eq!(host_limits(&restored.preferences), host_limits(&h.app.preferences));
         assert_eq!(restored.session.plugin_limits.max_fuel, u64::MAX);
@@ -2550,7 +2550,7 @@ mod tests {
         let saved: serde_json::Value = serde_json::from_str(&h.app.prefs()).unwrap();
         assert_eq!(saved["preferences"]["plugin_max_host_calls"], 2048);
         assert_eq!(saved["preferences"]["plugin_max_deadline_ms"], 120000);
-        let mut restored = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
         restored.load_prefs(&saved.to_string());
         assert_eq!(host_limits(&restored.preferences), host_limits(&h.app.preferences));
         for bad in [
@@ -2574,7 +2574,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<serde_json::Value>(&h.app.prefs()).unwrap()["preferences"]["plugin_max_host_calls"], 2048);
         assert_eq!(serde_json::from_str::<serde_json::Value>(&h.app.prefs()).unwrap()["preferences"]["plugin_max_deadline_ms"], 120000);
         let read = crate::prefs::lenient(&json!({"plugin_max_host_calls":0,"plugin_max_deadline_ms":0,"language":"en"}));
-        assert_eq!(host_limits(&read), solidcraft_engine::plugin::HostLimits::default());
+        assert_eq!(host_limits(&read), tanit_engine::plugin::HostLimits::default());
         assert!(h.app.session.undo.is_empty());
     }
     #[test]

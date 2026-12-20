@@ -1,9 +1,9 @@
 //! Blender interchange is pure Rust and uses the same transactional Form editor.
 use super::*;
 use crate::doc::forms::{Definition, Placement};
-use solidcraft_feature_forms::primitives::Parameters;
-use solidcraft_io::blend::{Import, Object};
 use std::collections::BTreeSet;
+use tanit_feature_forms::primitives::Parameters;
+use tanit_io::blend::{Import, Object};
 mod surface;
 
 fn error(e: impl ToString) -> EngineError {
@@ -25,13 +25,13 @@ fn definition(object: &Object, file: &str) -> Definition {
     let mut cage = object.cage.clone();
     let (min, max) = cage.points.iter().fold(
         (
-            solidcraft_kernel::api::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
-            solidcraft_kernel::api::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
+            tanit_kernel::api::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY),
+            tanit_kernel::api::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
         ),
         |(a, b), &p| {
             (
-                solidcraft_kernel::api::Vec3::new(a.x.min(p.x), a.y.min(p.y), a.z.min(p.z)),
-                solidcraft_kernel::api::Vec3::new(b.x.max(p.x), b.y.max(p.y), b.z.max(p.z)),
+                tanit_kernel::api::Vec3::new(a.x.min(p.x), a.y.min(p.y), a.z.min(p.z)),
+                tanit_kernel::api::Vec3::new(b.x.max(p.x), b.y.max(p.y), b.z.max(p.z)),
             )
         },
     );
@@ -72,8 +72,8 @@ pub(super) fn import(s: &mut Session, p: &Value) -> Result<Value> {
     if args.objects.len() > 16 || args.objects.iter().any(|n| n.is_empty() || n.len() > 256) {
         return Err(error("select at most 16 bounded object names"));
     }
-    let bytes = solidcraft_io::vfs::read(&args.path, solidcraft_io::blend::MAX_BLEND_BYTES).map_err(error)?;
-    let Import { mut objects, rejected } = solidcraft_io::blend::read(&bytes).map_err(error)?;
+    let bytes = tanit_io::vfs::read(&args.path, tanit_io::blend::MAX_BLEND_BYTES).map_err(error)?;
+    let Import { mut objects, rejected } = tanit_io::blend::read(&bytes).map_err(error)?;
     if !args.objects.is_empty() {
         let names: BTreeSet<_> = args.objects.iter().collect();
         if names.len() != args.objects.len() || names.iter().any(|n| objects.iter().filter(|o| &o.name == *n).count() != 1) {
@@ -168,23 +168,23 @@ pub(super) fn export(s: &mut Session, p: &Value) -> Result<Value> {
     if args.features.iter().copied().collect::<BTreeSet<_>>().len() != args.features.len() {
         return Err(error("duplicate export feature ids"));
     }
-    solidcraft_io::vfs::check(&args.path).map_err(error)?;
+    tanit_io::vfs::check(&args.path).map_err(error)?;
     let (bytes, objects, rejected) = if args.surface {
         let (objects, warnings) = surface::objects(s, &args)?;
         let summaries = objects
             .iter()
             .map(|o| params::BlendObject { name: o.name.clone(), points: o.mesh.positions.len(), faces: o.mesh.triangle_count(), levels: 0 })
             .collect();
-        (solidcraft_io::blend::write_surfaces(&objects).map_err(error)?, summaries, warnings)
+        (tanit_io::blend::write_surfaces(&objects).map_err(error)?, summaries, warnings)
     } else {
         let objects = cages(s, &args)?;
         let summaries = summaries(&objects);
-        (solidcraft_io::blend::write(&objects).map_err(error)?, summaries, Vec::new())
+        (tanit_io::blend::write(&objects).map_err(error)?, summaries, Vec::new())
     };
     #[cfg(not(target_arch = "wasm32"))]
-    solidcraft_io::write_atomic(std::path::Path::new(&args.path), &bytes, true).map_err(error)?;
+    tanit_io::write_atomic(std::path::Path::new(&args.path), &bytes, true).map_err(error)?;
     #[cfg(target_arch = "wasm32")]
-    solidcraft_io::vfs::write(&args.path, &bytes).map_err(error)?;
+    tanit_io::vfs::write(&args.path, &bytes).map_err(error)?;
     serde_json::to_value(params::BlendReply {
         path: args.path,
         objects,

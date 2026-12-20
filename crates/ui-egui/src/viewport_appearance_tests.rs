@@ -2,12 +2,12 @@ use super::build_scene;
 use crate::{Services, SolveApp};
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::geom::{Vec2Geom as _, Vec3Geom as _};
-use solidcraft_engine::{Session, doc, kernel};
+use tanit_engine::geom::{Vec2Geom as _, Vec3Geom as _};
+use tanit_engine::{Session, doc, kernel};
 
 #[test]
 fn a_finished_sketch_on_a_face_draws_a_halo_under_its_own_curves_only() {
-    use solidcraft_theme::{ColorVision, Tokens};
+    use tanit_theme::{ColorVision, Tokens};
 
     let mut app = SolveApp::new(Session::default(), Services::default());
     app.run("solid.box", json!({"length":40,"width":30,"height":20})).unwrap();
@@ -16,16 +16,16 @@ fn a_finished_sketch_on_a_face_draws_a_halo_under_its_own_curves_only() {
     app.run("sketch.circle.center", json!({"center":[0,0],"radius":3})).unwrap();
     app.run("sketch.line", json!({"points":[[-4,0],[4,0]]})).unwrap();
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-    let original_dark = solidcraft_theme::is_dark();
-    let original_vision = solidcraft_theme::vision();
+    let original_dark = tanit_theme::is_dark();
+    let original_vision = tanit_theme::vision();
     for finished in [false, true] {
         if finished {
             app.run("sketch.finish", json!({})).unwrap();
         }
         for dark in [false, true] {
             for vision in ColorVision::ALL {
-                solidcraft_theme::set_dark(dark);
-                solidcraft_theme::set_vision(vision);
+                tanit_theme::set_dark(dark);
+                tanit_theme::set_vision(vision);
                 let tokens = Tokens::get();
                 crate::prefs::set(&mut app, &json!({"sketch_halo": true})).unwrap();
                 let projection = super::projection(&app, rect);
@@ -75,8 +75,8 @@ fn a_finished_sketch_on_a_face_draws_a_halo_under_its_own_curves_only() {
             }
         }
     }
-    solidcraft_theme::set_dark(original_dark);
-    solidcraft_theme::set_vision(original_vision);
+    tanit_theme::set_dark(original_dark);
+    tanit_theme::set_vision(original_vision);
 }
 
 /// With a component active, a finished sketch of another component is drawn faded, in the colour
@@ -101,7 +101,7 @@ fn sketches_of_other_components_fade_while_a_component_is_active() {
 
     let faded = |app: &SolveApp, sketch: u64| super::outside_work(app, super::WorkItem::Sketch(sketch));
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-    let finished = super::c4(solidcraft_theme::Tokens::get().sketch_fixed);
+    let finished = super::c4(tanit_theme::Tokens::get().sketch_fixed);
     let greyed = super::faded_colour(finished);
     assert_eq!(greyed[..3], finished[..3], "faded keeps the theme's hue");
     assert!(greyed[3] < finished[3], "and is faint");
@@ -154,7 +154,7 @@ fn standalone_points_of_other_components_fade_while_a_component_is_active() {
     for sketch in [sketch_a, sketch_b] {
         assert_eq!(points.iter().filter(|(s, _)| *s == sketch).count(), 1, "one point per sketch: {points:?}");
     }
-    let full = solidcraft_theme::Tokens::get().sketch;
+    let full = tanit_theme::Tokens::get().sketch;
     let faint = super::faded_colour(super::c4(full));
     let colour = |app: &SolveApp, sketch: u64| super::standalone_point_colour(app, sketch);
     assert_eq!(colour(&app, sketch_a), faint, "A's point fades");
@@ -273,7 +273,7 @@ fn placed_step_body_uses_imported_opacity_until_a_design_look_overrides_it() {
         )
         .unwrap();
     document.features.iter_mut().find(|f| f.id == feature).unwrap().component = component;
-    let mut session = solidcraft_engine_app::session_new(document);
+    let mut session = tanit_engine_app::session_new(document);
     let source = session.model.state().bodies[0].name.clone();
     assert!((session.doc.model_body_opacity(&session.model.state().bodies[0]) - 0.4).abs() < 1e-6);
     session.execute("occurrence.copy", &json!({"component":component,"translate":[30,0,0]})).unwrap();
@@ -281,7 +281,7 @@ fn placed_step_body_uses_imported_opacity_until_a_design_look_overrides_it() {
     app.ui.ground_shadow = false;
     app.set_origin_shown(false);
     let placed = app.session.world_state().unwrap().bodies.iter().find(|b| b.name != source).unwrap().name.clone();
-    app.session.selection = vec![solidcraft_engine::Sel::Body { name: placed }];
+    app.session.selection = vec![tanit_engine::Sel::Body { name: placed }];
     app.start("appearance.assign");
     let crate::dialogs::Kind::Appearance(appearance) = &app.dialog.as_ref().unwrap().kind else { panic!("appearance dialog") };
     assert!((appearance.opacity - 0.4).abs() < 1e-6);
@@ -346,7 +346,7 @@ fn projected_centerline_has_the_same_dashes_and_dots_as_a_drawn_centerline() {
             .map(|line| (f32::from_le_bytes(line[0..4].try_into().unwrap()), f32::from_le_bytes(line[12..16].try_into().unwrap())))
             .collect::<Vec<_>>()
     };
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = tanit_theme::Tokens::get();
     let drawn = spans(tokens.sketch_centerline);
     assert!(drawn.len() >= 2 && drawn[0].1 - drawn[0].0 > drawn[1].1 - drawn[1].0, "expected a dash followed by a dot: {drawn:?}");
     assert_eq!(spans(tokens.sketch_projected), drawn);
@@ -376,7 +376,7 @@ fn selection_does_not_rebuild_the_model_scene() {
     // Clear the scene the first frame uploaded; an untouched model must not upload another.
     let _ = h.app.viewport.slot.lock().unwrap().take();
     let name = h.app.session.world_state().unwrap().bodies[0].name.clone();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name }];
+    h.app.session.selection = vec![tanit_engine::Sel::Body { name }];
     camera_rested(&mut h.app);
     h.frame();
     assert_eq!(h.app.viewport.key, key, "a selection does not change the model scene key");
@@ -396,7 +396,7 @@ fn camera_rested(app: &mut SolveApp) {
 /// setting its own level inside this window's frame rebuilt the scenes with nothing changed here.
 #[test]
 fn scene_keys_follow_this_windows_display_quality_while_another_window_draws_at_its_own() {
-    use solidcraft_engine::doc::display_quality::DisplayQuality;
+    use tanit_engine::doc::display_quality::DisplayQuality;
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
     h.app.ui.ground_shadow = false;
@@ -431,7 +431,7 @@ fn scene_keys_follow_this_windows_display_quality_while_another_window_draws_at_
 /// curves were drawn with the key unchanged, so a cached scene and a rebuilt one disagreed.
 #[test]
 fn isocurves_are_drawn_at_this_windows_display_quality_while_another_window_draws_at_its_own() {
-    use solidcraft_engine::doc::display_quality::{DisplayQuality, current, set_current};
+    use tanit_engine::doc::display_quality::{DisplayQuality, current, set_current};
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
     h.app.viewport.suspend_refinement = true;
@@ -621,7 +621,7 @@ fn a_placed_parts_triangles_and_edges_are_uploaded_once_and_a_part_added_alone_a
         .bodies
         .iter()
         .rev()
-        .map(|b| std::sync::Arc::new(solidcraft_viewport_gpu::view::SharedEdges::new(&b.mesh(), |_| true, Vec::new())))
+        .map(|b| std::sync::Arc::new(tanit_viewport_gpu::view::SharedEdges::new(&b.mesh(), |_| true, Vec::new())))
         .collect();
     let edge_bytes = |k: usize| if with_edges { edges[k].levels.iter().map(|(r, _)| r.len() as u64).sum() } else { 0 };
     let bytes = |k: usize| (meshes[k].vertices.len() + meshes[k].indices.len() * 4) as u64 + edge_bytes(k);
@@ -630,11 +630,11 @@ fn a_placed_parts_triangles_and_edges_are_uploaded_once_and_a_part_added_alone_a
         let mut sc = crate::gpu::GpuScene::default();
         let red = sc.color([200, 30, 30, 255]);
         for (k, tris) in meshes.iter().take(parts).enumerate() {
-            let mut inst = solidcraft_viewport_gpu::view::InstancedMesh {
+            let mut inst = tanit_viewport_gpu::view::InstancedMesh {
                 key: k as u64 + 1,
                 tris: tris.clone(),
                 instances: Vec::new(),
-                look: solidcraft_viewport_gpu::view::InstanceLook::Opaque,
+                look: tanit_viewport_gpu::view::InstanceLook::Opaque,
                 levels: Vec::new(),
                 closed: true,
                 edges: with_edges.then(|| edges[k].clone()),
@@ -732,7 +732,7 @@ fn theme_switches_refresh_cached_viewport_colours_without_remeshing() {
     h.app.viewport.gpu =
         Some(super::GpuTarget { format: egui_wgpu::wgpu::TextureFormat::Rgba8Unorm, depth: None, samples: 1, tess: false, oit: false, edges: false });
     let body = crate::open_meshing::session_world(&h.app.session).bodies[0].name.clone();
-    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: body.clone() }];
+    h.app.session.selection = vec![tanit_engine::Sel::Body { name: body.clone() }];
     h.frame();
     let revision = h.app.session.revision;
     let mesh = crate::open_meshing::session_world(&h.app.session).bodies[0].cached_mesh().unwrap();
@@ -751,7 +751,7 @@ fn theme_switches_refresh_cached_viewport_colours_without_remeshing() {
         let scene = h.app.viewport.slot.lock().unwrap().take().expect("new model colours uploaded").merged();
         let (vertices, remainder) = scene.tris.as_chunks::<{ crate::gpu::TRI_SIZE }>();
         assert!(remainder.is_empty() && !vertices.is_empty());
-        let colour = super::c4(solidcraft_theme::Tokens::get().body);
+        let colour = super::c4(tanit_theme::Tokens::get().body);
         assert!(vertices.iter().all(|v| vertex_color(&scene, v) == colour), "{theme}: stale body colour");
         assert_eq!(h.app.session.revision, revision, "theme changes must not edit the design");
         assert!(std::sync::Arc::ptr_eq(&mesh, &crate::open_meshing::session_world(&h.app.session).bodies[0].cached_mesh().unwrap()));
@@ -817,7 +817,7 @@ fn inspect_menu_toggles_component_colors_without_a_dialog_and_refreshes_scene() 
     let mut h = crate::scenario::Harness::new();
     h.app.preferences.language = "en".into();
     h.frames(3);
-    let command = solidcraft_engine_app::find_command("inspect.colored_components").unwrap();
+    let command = tanit_engine_app::find_command("inspect.colored_components").unwrap();
     let info = command.info(&h.app.session);
     assert_eq!((info.label, info.icon), ("Component Colors", "colored_components"));
     h.step(&json!({"click": {"handle": "tab:INSPECT"}})).unwrap();
@@ -920,7 +920,7 @@ fn conflicting_curves_points_glyphs_and_dimensions_take_the_conflict_colour_unti
         json!({"theme_import": {"format":"solidcraft-theme/1","name":"Conflict marker","base":"light","colors":{"sketch_conflict":"#12ab34"}}}),
     );
     h.frame();
-    assert_eq!(solidcraft_theme::Tokens::get().sketch_conflict, marker);
+    assert_eq!(tanit_theme::Tokens::get().sketch_conflict, marker);
     // `w` places a guide line; a second sketch ends a 12 mm line on it. Moving the guide out of
     // reach makes the second sketch's constraints conflict (#7244).
     let app = &mut h.app;
@@ -989,7 +989,7 @@ fn conflicting_curves_points_glyphs_and_dimensions_take_the_conflict_colour_unti
             assert_eq!((lines, shapes), (0, 0), "w = {w}, preference {preference}: nothing in the conflict colour");
         }
         if conflicting && !preference {
-            let error = solidcraft_theme::Tokens::get().error;
+            let error = tanit_theme::Tokens::get().error;
             assert!(painted_in(&h.shapes, error) > 0, "the failing glyphs and dimensions stay red");
         }
     }
@@ -1061,7 +1061,7 @@ fn vertex_markers_leave_out_where_a_seam_splits_a_rim() {
 /// floor that left the depth map's precision to show as specks; nothing drawn, or AO off, is off.
 #[test]
 fn the_ambient_occlusion_radius_follows_what_is_drawn() {
-    use solidcraft_engine::geom::Aabb3;
+    use tanit_engine::geom::Aabb3;
 
     let mut app = SolveApp::new(Session::default(), Services::default());
     app.preferences.ambient_occlusion = true;
@@ -1103,7 +1103,7 @@ fn a_pbr_appearance_reaches_the_model_palette_and_the_finish_preference_the_shad
     }
     let old: crate::prefs::Prefs = serde_json::from_value(json!({"msaa": 4})).unwrap();
     assert!(old.viewport_material_finish, "older preferences get the finish too (a changed default)");
-    let up = solidcraft_viewport::UpAxis::Z;
+    let up = tanit_viewport::UpAxis::Z;
     let sky = |app: &SolveApp| {
         super::sky_uniform(app.preferences.dark_parts_shading, app.preferences.viewport_material_finish, app.preferences.studio_look, up)
     };
@@ -1208,8 +1208,8 @@ fn sketch_lines_in(app: &SolveApp, colour: egui::Color32) -> usize {
 #[test]
 fn a_shown_sketch_failing_for_a_lost_projection_draws_its_last_geometry() {
     let (mut h, outline, _) = part_lost(true);
-    let t = solidcraft_theme::Tokens::get();
-    assert!(!solidcraft_engine::view::sketch_shown(&h.app.session, outline), "used by Peg");
+    let t = tanit_theme::Tokens::get();
+    assert!(!tanit_engine::view::sketch_shown(&h.app.session, outline), "used by Peg");
     assert_eq!(sketch_lines_in(&h.app, t.sketch_lost), 0, "used by Peg");
     h.app.session.visibility.shown_sketches.push(outline);
     assert!(sketch_lines_in(&h.app, t.sketch_lost) > 0, "the lost projection is drawn");
@@ -1226,7 +1226,7 @@ fn a_shown_sketch_failing_for_a_lost_projection_draws_its_last_geometry() {
 /// follows its component when the component moves.
 #[test]
 fn a_lost_projection_marks_where_its_face_was_on_the_model() {
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::geom::prelude::*;
     let (mut h, outline, part) = part_lost(true);
     assert!(super::lost_sources(&h.app).is_empty(), "used by Peg, not shown");
     h.app.session.visibility.shown_sketches.push(outline);
@@ -1293,7 +1293,7 @@ fn lost_without_components(offset: f64, copies: usize) -> (crate::scenario::Harn
 fn a_shown_failed_sketch_follows_its_edits_in_a_design_without_components() {
     let (mut h, sketches) = lost_without_components(30.0, 1);
     let outline = sketches[0];
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let drawn = |h: &crate::scenario::Harness| {
         let (shown, _) = super::failed_sketches(&h.app);
         shown.iter().find(|ss| ss.feature == outline).map(|ss| (ss.sketch.curves.len(), ss.plane.origin))
@@ -1323,7 +1323,7 @@ fn a_shown_failed_sketch_follows_its_edits_in_a_design_without_components() {
 #[test]
 fn dragging_in_a_later_sketch_does_not_build_an_earlier_failed_one_again() {
     let (mut h, _) = lost_without_components(30.0, 1);
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     h.app.run("sketch.create", json!({"plane":"XY","offset":50,"name":"Later"})).unwrap();
     h.app.run("sketch.line", json!({"points":[[0,0],[10,0]]})).unwrap();
     h.app.finish_sketch();
@@ -1381,7 +1381,7 @@ fn a_failed_sketch_far_from_the_bodies_is_in_the_depth_range_not_in_fit() {
     let (h, _) = lost_without_components(10_000.0, 1);
     let (shown, far) = super::failed_sketches(&h.app);
     assert_eq!(shown.len(), 1);
-    let inside = |b: &solidcraft_engine::geom::Aabb3| {
+    let inside = |b: &tanit_engine::geom::Aabb3| {
         [(b.min.x, b.max.x, far.min.x, far.max.x), (b.min.y, b.max.y, far.min.y, far.max.y), (b.min.z, b.max.z, far.min.z, far.max.z)]
             .into_iter()
             .all(|(lo, hi, flo, fhi)| lo <= flo + 1e-6 && fhi <= hi + 1e-6)
@@ -1396,7 +1396,7 @@ fn a_failed_sketch_far_from_the_bodies_is_in_the_depth_range_not_in_fit() {
 #[test]
 fn failed_sketches_drawn_each_have_their_own_sampling_budget() {
     let (mut h, sketches) = lost_without_components(30.0, 2);
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     h.app.session.visibility.hidden_sketches.push(sketches[1]);
     let one = sketch_lines_in(&h.app, t.sketch_lost);
     assert!(one > 0);
@@ -1405,9 +1405,9 @@ fn failed_sketches_drawn_each_have_their_own_sampling_budget() {
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let proj = super::projection(&h.app, rect);
     let ppp = h.app.viewport.pixels_per_point();
-    let mut all = solidcraft_engine::render::SamplingBudget::new(131_072, 1_048_576);
+    let mut all = tanit_engine::render::SamplingBudget::new(131_072, 1_048_576);
     let need: usize = (0..ss.sketch.curves.len())
-        .filter(|i| solidcraft_engine::view::sketch_curve_visible(&ss.sketch, *i))
+        .filter(|i| tanit_engine::view::sketch_curve_visible(&ss.sketch, *i))
         .map(|i| crate::sketch_display::curve_with_budget(&ss.sketch, i, &ss.plane, &proj, ppp, &mut all).vertex_count)
         .sum();
     h.app.session.visibility.hidden_sketches.clear();
@@ -1422,8 +1422,8 @@ fn failed_sketches_drawn_each_have_their_own_sampling_budget() {
 #[test]
 fn a_failed_sketch_is_not_drawn_while_the_model_cannot_be_placed() {
     let (mut h, outline, part) = part_lost(false);
-    let t = solidcraft_theme::Tokens::get();
-    assert!(solidcraft_engine::view::sketch_shown(&h.app.session, outline));
+    let t = tanit_theme::Tokens::get();
+    assert!(tanit_engine::view::sketch_shown(&h.app.session, outline));
     assert!(sketch_lines_in(&h.app, t.sketch_lost) > 0);
     h.app.session.pending_moves.insert(part, [[0.0; 4]; 4]);
     assert!(h.app.session.world_state().is_err(), "the model can't be placed");
@@ -1457,12 +1457,12 @@ fn editing_a_sketch_fades_other_sketch_geometry_on_the_same_plane() {
     let working = app.session.active_sketch.unwrap();
     app.preferences.sketch_halo = false;
     app.preferences.dimension_rim = false;
-    let original_dark = solidcraft_theme::is_dark();
+    let original_dark = tanit_theme::is_dark();
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let saved = serde_json::to_value(&app.session.doc).unwrap();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
-        let t = solidcraft_theme::Tokens::get();
+        tanit_theme::set_dark(dark);
+        let t = tanit_theme::Tokens::get();
         let scene = super::build_sketch_scene(&app, &super::projection(&app, rect));
         let (lines, rest) = scene.lines.as_chunks::<{ crate::gpu::LINE_SIZE }>();
         assert!(rest.is_empty());
@@ -1488,9 +1488,9 @@ fn editing_a_sketch_fades_other_sketch_geometry_on_the_same_plane() {
         assert_eq!(super::standalone_point_colour(&app, working), super::c4(t.sketch));
         assert_eq!(serde_json::to_value(&app.session.doc).unwrap(), saved, "display does not edit either sketch");
     }
-    solidcraft_theme::set_dark(original_dark);
+    tanit_theme::set_dark(original_dark);
     app.run("sketch.finish", json!({})).unwrap();
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     assert_eq!(super::standalone_point_colour(&app, reference), super::c4(t.sketch), "finishing returns to the ordinary finished-sketch appearance");
 }
 
@@ -1548,10 +1548,9 @@ fn rectangle_hover_distinguishes_an_external_sketch_without_projecting_it() {
         }
         h.step(&json!({"move":{"world":[17,-4,0]}})).unwrap();
         h.frames(2);
-        for (sketch, y, colour) in [
-            (reference, -10.0, solidcraft_theme::Tokens::get().sketch_projected),
-            (working, 10.0, solidcraft_theme::Tokens::get().hover_profile_edge),
-        ] {
+        for (sketch, y, colour) in
+            [(reference, -10.0, tanit_theme::Tokens::get().sketch_projected), (working, 10.0, tanit_theme::Tokens::get().hover_profile_edge)]
+        {
             let [x, screen_y] = h.at(&json!({"world":[7,y,0]})).unwrap();
             h.step(&json!({"move":[x,screen_y]})).unwrap();
             h.frames(2);
@@ -1567,7 +1566,7 @@ fn rectangle_hover_distinguishes_an_external_sketch_without_projecting_it() {
             if sketch == reference {
                 let [cx, cy] = h.at(&json!({"handle":"woken_centre"})).unwrap();
                 assert!(
-                    ring_at(&h.shapes, egui::pos2(cx as f32, cy as f32), solidcraft_theme::Tokens::get().hover_profile_edge),
+                    ring_at(&h.shapes, egui::pos2(cx as f32, cy as f32), tanit_theme::Tokens::get().hover_profile_edge),
                     "the working circle keeps its own centre colour over a reference line"
                 );
             }
@@ -1604,7 +1603,7 @@ fn evidence_inactive_sketch_and_rectangle_reference_feedback() {
         if width == 640 {
             // Fold the Browser with its normal layout action, then pan both guides into
             // the exposed canvas below its header and to the left of the sketch palette.
-            use solidcraft_engine::panels::{InstanceId, LayoutAction, Mutation};
+            use tanit_engine::panels::{InstanceId, LayoutAction, Mutation};
             let layout = h.app.panel_runtime().unwrap().layout().layout();
             let section = layout.containing(&InstanceId::new("browser").unwrap()).unwrap().id.clone();
             h.app
@@ -1621,7 +1620,7 @@ fn evidence_inactive_sketch_and_rectangle_reference_feedback() {
         }
         h.ctx = egui::Context::default();
         crate::fonts::setup_bundled_fonts(&h.ctx);
-        solidcraft_theme::apply(&h.ctx);
+        tanit_theme::apply(&h.ctx);
         let mut gpu = crate::gpu::EguiFixture::new(&mut h.app, [width, height]).expect("review captures require the actual viewport renderer");
         let paint = |gpu: &mut crate::gpu::EguiFixture, h: &mut crate::scenario::Harness, events| {
             gpu.frame(&h.ctx, events, |ui| {
@@ -1694,7 +1693,7 @@ fn editing_a_sketch_keeps_the_other_component_fade_preference() {
     app.run("sketch.point", json!({"point":[10,5]})).unwrap();
     app.run("sketch.finish", json!({})).unwrap();
     let working = app.run("sketch.create", json!({"plane":"XY"})).unwrap()["sketch"].as_u64().unwrap();
-    let full = super::c4(solidcraft_theme::Tokens::get().sketch);
+    let full = super::c4(tanit_theme::Tokens::get().sketch);
     let faded = super::faded_colour(full);
     for enabled in [false, true] {
         crate::prefs::set(&mut app, &json!({"fade_other_component_sketches":enabled})).unwrap();
@@ -1730,7 +1729,7 @@ fn rectangle_snap_to_an_inactive_line_marks_the_actual_reference_point() {
     h.step(&json!({"move":{"world":[7,-10,0]}})).unwrap();
     h.frames(2);
     assert!(
-        matches!(h.app.viewport.woken.item.as_ref(), Some(solidcraft_engine::Sel::ExternalSketchCurve { sketch, id }) if *sketch == reference && id == "edge"),
+        matches!(h.app.viewport.woken.item.as_ref(), Some(tanit_engine::Sel::ExternalSketchCurve { sketch, id }) if *sketch == reference && id == "edge"),
         "the actual reference curve woke its points"
     );
     let [x, y] = h.at(&json!({"world":[0,-10,0]})).unwrap();
@@ -1745,12 +1744,12 @@ fn rectangle_snap_to_an_inactive_line_marks_the_actual_reference_point() {
     let actual = h.app.tool.as_ref().unwrap().hover.as_ref().unwrap().0;
     assert!(actual.distance(kernel::api::Vec2::new(0.0, -10.0)) < 1e-9, "the actual Rectangle point follows the reference middle");
     let at = egui::pos2(x as f32, y as f32);
-    assert!(ring_at(&h.shapes, at, solidcraft_theme::Tokens::view().sketch_projected), "the Rectangle cursor marks its actual external inference");
+    assert!(ring_at(&h.shapes, at, tanit_theme::Tokens::view().sketch_projected), "the Rectangle cursor marks its actual external inference");
     assert_eq!(serde_json::to_value(&h.app.session.doc).unwrap(), saved, "waking and snapping do not project geometry");
     crate::prefs::set(&mut h.app, &json!({"snap_points":false})).unwrap();
     h.frames(2);
     assert!(h.app.viewport.woken.points.is_empty(), "the existing snap preference still disables the handles");
-    assert!(ring_at(&h.shapes, at, solidcraft_theme::Tokens::view().sketch_accent), "the ordinary cursor returns with the snap disabled");
+    assert!(ring_at(&h.shapes, at, tanit_theme::Tokens::view().sketch_accent), "the ordinary cursor returns with the snap disabled");
     crate::prefs::set(&mut h.app, &json!({"snap_points":true})).unwrap();
     for tool in ["sketch.trim", "sketch.break"] {
         h.app.start("sketch.rectangle.two_point");
@@ -1842,10 +1841,10 @@ fn a_thin_stroke_keeps_its_shaded_colour_at_board_scale() {
 /// state colour (#28149); over an uncoloured or a hidden part nothing changes.
 #[test]
 fn a_sketch_curve_blending_into_its_coloured_host_gets_a_halo_and_keeps_its_colour() {
-    let original_dark = solidcraft_theme::is_dark();
+    let original_dark = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
-        let tokens = solidcraft_theme::Tokens::get();
+        tanit_theme::set_dark(dark);
+        let tokens = tanit_theme::Tokens::get();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
         let halo = super::c4(tokens.sketch_halo);
         let ink = super::c4(tokens.sketch_fixed);
@@ -1877,5 +1876,5 @@ fn a_sketch_curve_blending_into_its_coloured_host_gets_a_halo_and_keeps_its_colo
         assert_eq!(drawn(None, false).0, 0, "dark {dark}: an uncoloured host changes nothing");
         assert_eq!(drawn(Some(on_ink), true).0, 0, "dark {dark}: a hidden host changes nothing");
     }
-    solidcraft_theme::set_dark(original_dark);
+    tanit_theme::set_dark(original_dark);
 }

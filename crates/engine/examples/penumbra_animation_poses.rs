@@ -1,9 +1,9 @@
 //! Drive a renderer's read-only ProductScene from existing CAD animation tools.
 //! Run with: cargo run -p solidcraft-engine --example penumbra_animation_poses
 use serde_json::{Value, json};
-use solidcraft_engine::{EngineError, Result, Session, product_scene};
 use std::cell::Cell;
 use std::sync::Arc;
+use tanit_engine::{EngineError, Result, Session, product_scene};
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|e| panic!("{command}: {e}"))
@@ -28,7 +28,7 @@ fn right_edge(s: &Session) -> Result<f64> {
 }
 
 fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut s = rail();
     run(&mut s, "contact.create", json!({"occurrences":["A","B"]}));
     let study = run(&mut s, "motion.study", json!({"name":"Push","steps":12,"keys":[{"joint":"Rail","points":[[0,10],[12,-5]]}]}));
@@ -109,8 +109,8 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     assert_eq!(baseline_wire, s.doc.to_json());
 
     // Stable recorded IDs survive project serialization and reopening.
-    let bytes = solidcraft_io::write_design(&s.doc)?;
-    let reloaded = Session::new(solidcraft_io::read_design(&bytes)?);
+    let bytes = tanit_io::write_design(&s.doc)?;
+    let reloaded = Session::new(tanit_io::read_design(&bytes)?);
     let (reopened, _) = read(&reloaded, &json!({"view":view["view"],"back":true}), 5, 0..5);
     assert_eq!(reopened, apart);
     println!(

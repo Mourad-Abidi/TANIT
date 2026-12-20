@@ -1,20 +1,20 @@
-//! The router's planar fills ([`solidcraft_kernel_api::tessellate::Tessellate`]), as
-//! `solidcraft_kernel::tessellate`: closed planar loops, or the union of planar regions, filled
+//! The router's planar fills ([`tanit_kernel_api::tessellate::Tessellate`]), as
+//! `tanit_kernel::tessellate`: closed planar loops, or the union of planar regions, filled
 //! with triangles.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::tessellate::Tessellate;
+use tanit_kernel_api::tessellate::Tessellate;
 
-pub use solidcraft_kernel_api::tessellate::{PlanarFill, TessRefused};
+pub use tanit_kernel_api::tessellate::{PlanarFill, TessRefused};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::NO_KERNEL;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// Closed planar boundary loops filled, their holes kept: the first loop is the outer boundary,
 /// the rest are holes.

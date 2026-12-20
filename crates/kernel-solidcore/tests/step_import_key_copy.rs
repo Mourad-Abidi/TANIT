@@ -3,15 +3,13 @@
 //! under the same keys. `step_import_peak_memory` (ignored) measures how far a read raises this
 //! process's peak memory past the text itself.
 
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use solidcore_record::Vec3;
-use solidcraft_kernel::{
-    ExportBody, ImportStore, StepHeader, StepReading, box_solid, step_export_bodies, step_import, step_import_shared_with_workers,
-};
+use tanit_kernel::{ExportBody, ImportStore, StepHeader, StepReading, box_solid, step_export_bodies, step_import, step_import_shared_with_workers};
 
 /// A box exported with `time_stamp` in its header, then `pad` bytes of unreferenced points in
 /// its data section: a large file with one solid to convert.
@@ -35,7 +33,7 @@ fn step_text(time_stamp: &str, pad: usize) -> String {
     }
     text.push_str(&exported[end..]);
     // The stamp is pinned on a copy of the same length: there is something to pin.
-    let pinned = solidcraft_geom::step_text::normalize_header_timestamps(text.as_bytes());
+    let pinned = tanit_geom::step_text::normalize_header_timestamps(text.as_bytes());
     assert!(matches!(pinned, std::borrow::Cow::Owned(_)), "no time stamp to pin");
     assert_eq!(pinned.len(), text.len());
     text
@@ -69,18 +67,18 @@ fn a_moved_header_time_stamp_reads_the_same_cached_import() {
     let first = step_text("2026-01-02T03:04:05", 2 << 20);
     let second = step_text("2026-06-07T08:09:10", 2 << 20);
     let store = Arc::new(Recording::default());
-    let (a, b, c) = solidcraft_kernel::with_import_store(store.clone(), || {
+    let (a, b, c) = tanit_kernel::with_import_store(store.clone(), || {
         let a = step_import_shared_with_workers(&first, 1).unwrap();
         // In memory: the import read for the first text, under the second text's stamp.
         let mut reading = StepReading::new(&second).unwrap();
         assert!(!reading.step(), "the second text was read again");
         let b = reading.finish_shared().unwrap();
-        let summary = |imp: &solidcraft_kernel::StepImport| (imp.bodies.len(), imp.warnings.clone(), imp.time_stamp.clone(), imp.file_name.clone());
+        let summary = |imp: &tanit_kernel::StepImport| (imp.bodies.len(), imp.warnings.clone(), imp.time_stamp.clone(), imp.file_name.clone());
         let (a_summary, b_summary) = (summary(&a), summary(&b));
         // The check ends before the import is let go, so the read is kept.
         a.report.checks.wait();
         drop((a, b));
-        solidcraft_kernel::wait_for_kept_imports();
+        tanit_kernel::wait_for_kept_imports();
         // In the store, once the memory cache let it go: found under the same key.
         let c = step_import_shared_with_workers(&second, 1).unwrap();
         (a_summary, b_summary, summary(&c))

@@ -10,7 +10,7 @@ use cad_geom::det::DetMath;
 mod annular_samples;
 
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::boolean_record::tests::{self, Reach, changes, to_edge, to_face};
@@ -725,7 +725,7 @@ mod smlib {
     #[test]
     fn a_refused_shell_names_only_a_wall_that_builds() {
         use crate::offset_backend::{thinner_shell_hint, thinner_walls};
-        use solidcraft_smlib::Error as SmError;
+        use tanit_smlib::Error as SmError;
         let walls = thinner_walls(2.0, Some(0.8));
         assert_eq!(walls.len(), 3);
         assert!(walls.iter().all(|w| *w < 0.8 && *w > 0.0), "{walls:?}");
@@ -745,7 +745,7 @@ mod smlib {
     #[test]
     fn a_folding_shell_no_thinner_wall_fixes_says_so_in_its_words() {
         use crate::offset_backend::thinner_shell_hint;
-        use solidcraft_smlib::Error as SmError;
+        use tanit_smlib::Error as SmError;
         let folds = SmError::WallFolds { largest: None, at: None };
         let e = thinner_shell_hint(1.5875, &folds, crate::KernelError::Invalid("fold".into()), |_| false);
         assert_eq!(
@@ -764,7 +764,7 @@ mod smlib {
     /// and the bound is at or over the radius, so "the wall must be thinner than" it is true.
     #[test]
     fn a_fold_names_a_bound_at_or_over_the_radius() {
-        use solidcraft_kernel_api::error::fold_wall_bound;
+        use tanit_kernel_api::error::fold_wall_bound;
         for (radius, bound) in
             [(0.668634, 0.67), (0.6747217659156589, 0.68), (0.25, 0.25), (1.457435, 1.46), (2.0, 2.0), (0.0834, 0.084), (0.005, 0.005)]
         {
@@ -797,7 +797,7 @@ mod smlib {
     #[test]
     fn a_shell_refused_at_every_wall_for_another_reason_keeps_the_kernels_refusal() {
         use crate::offset_backend::thinner_shell_hint;
-        use solidcraft_smlib::Error as SmError;
+        use tanit_smlib::Error as SmError;
         let not_solid = SmError::RefusedWithDiagnostic {
             refusal: solidcore_ops::Error::NotSolid,
             diagnostic: "offset::offset_executive::p2::shell_brep: the body built is not a manifold solid, as its input was".into(),
@@ -826,7 +826,7 @@ mod smlib {
     fn a_shell_hint_names_the_kernels_own_cause() {
         use crate::offset_backend::thinner_shell_hint;
         use solidcore_ops::{Error as Ops, OffsetRefusal as Why, Unsoundness};
-        use solidcraft_smlib::Error as SmError;
+        use tanit_smlib::Error as SmError;
         let typed = |why| SmError::RefusedWithDiagnostic { refusal: Ops::OffsetRefused { face: None, why }, diagnostic: "offset::…".into() };
         let cases = [
             (typed(Why::EdgeVanishes), "an edge of the wall closes to nothing"),
@@ -864,7 +864,7 @@ mod smlib {
     fn a_shell_where_the_walls_meet_asks_for_a_thinner_wall_than_the_refused_one() {
         use crate::offset_backend::thinner_shell_hint;
         use solidcore_ops::{Error as Ops, OffsetRefusal as Why};
-        use solidcraft_smlib::Error as SmError;
+        use tanit_smlib::Error as SmError;
         let failure = SmError::RefusedWithDiagnostic {
             refusal: Ops::OffsetRefused { face: None, why: Why::WallsMeetAcross { distance: -2.0, largest: 2.0 } },
             diagnostic: "offset::…".into(),
@@ -877,7 +877,7 @@ mod smlib {
     }
 
     /// The typed refusal SMLib gives a closed shell of `b` with a wall of `t`.
-    fn closed_shell_refusal(b: &Body, t: f64) -> solidcraft_smlib::Error {
+    fn closed_shell_refusal(b: &Body, t: f64) -> tanit_smlib::Error {
         let (sb, _) = crate::native::smlib_body_ordered(b).unwrap();
         sb.tagged(0).unwrap().shell(&[], 1e-3, -t).err().unwrap_or_else(|| panic!("a closed shell of {t} builds"))
     }
@@ -905,7 +905,7 @@ mod smlib {
             )
         };
         assert!(
-            matches!(&refusal, solidcraft_smlib::Error::RefusedWithDiagnostic { refusal, .. } | solidcraft_smlib::Error::Refused(refusal) if parted(refusal)),
+            matches!(&refusal, tanit_smlib::Error::RefusedWithDiagnostic { refusal, .. } | tanit_smlib::Error::Refused(refusal) if parted(refusal)),
             "{refusal:?}"
         );
         for t in [1.0, 2.0] {
@@ -951,7 +951,7 @@ mod smlib {
         let vanishes =
             |r: &solidcore_ops::Error| matches!(r, solidcore_ops::Error::OffsetRefused { why: solidcore_ops::OffsetRefusal::EdgeVanishes, .. });
         assert!(
-            matches!(&refusal, solidcraft_smlib::Error::RefusedWithDiagnostic { refusal, .. } | solidcraft_smlib::Error::Refused(refusal) if vanishes(refusal)),
+            matches!(&refusal, tanit_smlib::Error::RefusedWithDiagnostic { refusal, .. } | tanit_smlib::Error::Refused(refusal) if vanishes(refusal)),
             "{refusal:?}"
         );
         let e = offset_backend::shell(&b, &[], 3.0).unwrap_err().to_string();
@@ -1062,7 +1062,7 @@ mod smlib {
     #[test]
     fn only_a_bounded_fold_skips_the_thinner_walls() {
         use crate::offset_backend::fold_bound;
-        use solidcraft_smlib::Error as SmError;
+        use tanit_smlib::Error as SmError;
         assert_eq!(fold_bound(&SmError::WallFolds { largest: Some(0.67), at: Some([1.0, 2.0, 3.0]) }, 3.0), Some(0.67));
         assert_eq!(fold_bound(&SmError::WallFolds { largest: Some(0.0), at: None }, 3.0), Some(0.0));
         assert_eq!(fold_bound(&SmError::WallFolds { largest: None, at: None }, 3.0), None);

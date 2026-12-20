@@ -2,8 +2,8 @@
 //! the file's own layouts; no Blender implementation is linked or required.
 //! Format reference: <https://developer.blender.org/docs/features/core/dna/>.
 use crate::{IoError, Result};
-use solidcraft_feature_forms::Cage;
 use std::io::Read;
+use tanit_feature_forms::Cage;
 
 mod dna;
 mod mesh;
@@ -24,7 +24,7 @@ pub struct Object {
 #[derive(Clone, Debug)]
 pub struct SurfaceObject {
     pub name: String,
-    pub mesh: std::sync::Arc<solidcraft_geom::Mesh>,
+    pub mesh: std::sync::Arc<tanit_geom::Mesh>,
 }
 
 #[derive(Clone, Debug, Default)]

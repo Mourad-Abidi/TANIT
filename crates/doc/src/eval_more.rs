@@ -8,8 +8,8 @@ use crate::sheet;
 use cad_geom::det::DetMath;
 use cad_geom::plane_geom::FaceOntoPlane;
 use cad_values::{Loop2, Seg2};
-use solidcraft_feature_sheet_metal::Rigid3;
-use solidcraft_geom::{Aabb3, ArcMap, Ring};
+use tanit_feature_sheet_metal::Rigid3;
+use tanit_geom::{Aabb3, ArcMap, Ring};
 
 pub(super) fn eval(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, st: &mut ModelState, warning: &mut Option<String>) -> Result<()> {
     match &f.kind {
@@ -59,14 +59,14 @@ pub(super) fn eval(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, 
                 // A sketch tangent to a cylinder wall, outside or a bore, takes the wrap (whose
                 // refusals stand): a complete wall, or any other wall face bounded by two arcs and
                 // two lines (#12029); a sketch off the wall and every other face are projected.
-                let traced = match solidcraft_feature_plastic::emboss::cylinder_emboss_anchor(&mb.body, hit.face, hit.point) {
-                    Ok(at) if solidcraft_feature_plastic::emboss::infer_cylinder_emboss(&mb.body, &plane, &regions, signed)?.is_some() => {
-                        let result = solidcraft_feature_plastic::emboss::emboss_cylinder_at(&mb.body, at, &plane, &regions, signed)?;
+                let traced = match tanit_feature_plastic::emboss::cylinder_emboss_anchor(&mb.body, hit.face, hit.point) {
+                    Ok(at) if tanit_feature_plastic::emboss::infer_cylinder_emboss(&mb.body, &plane, &regions, signed)?.is_some() => {
+                        let result = tanit_feature_plastic::emboss::emboss_cylinder_at(&mb.body, at, &plane, &regions, signed)?;
                         Traced::step(result, &[&mb.traced()])
                     }
                     _ => {
-                        let at = solidcraft_feature_plastic::emboss::emboss_anchor(&mb.body, hit.face, hit.point)?;
-                        let pieces = solidcraft_feature_plastic::emboss::emboss_project_pieces(&mb.body, hit.face, at, &plane, &regions, signed)?;
+                        let at = tanit_feature_plastic::emboss::emboss_anchor(&mb.body, hit.face, hit.point)?;
+                        let pieces = tanit_feature_plastic::emboss::emboss_project_pieces(&mb.body, hit.face, at, &plane, &regions, signed)?;
                         apply_emboss_pieces(mb.traced(), pieces, signed)?
                     }
                 };
@@ -195,7 +195,7 @@ pub fn align_motion(doc: &Document, vals: &BTreeMap<String, Value>, kind: &Featu
     else {
         return Err(DocError::Invalid("not an Align".into()));
     };
-    use solidcraft_kernel::affine;
+    use tanit_kernel::affine;
     let unit = |v: Vec3| affine::directed_unit(v.into()).map(Vec3::from);
     // A plane on either side is worked out now, so the bodies follow it when it moves.
     let (mut from, mut from_normal) = (from.0, from_normal.and_then(|n| unit(n.0)));
@@ -362,9 +362,9 @@ pub(super) fn planar_normal_at(b: &Body, p: Vec3) -> Option<Vec3> {
             let mut pts = Vec::new();
             for (e, forward) in edges {
                 let Some(edge) = b.edge_exact(e as usize) else { continue };
-                let Ok(eval) = solidcraft_kernel::record_eval().curve(edge.parameters()) else { continue };
+                let Ok(eval) = tanit_kernel::record_eval().curve(edge.parameters()) else { continue };
                 let [t0, t1] = edge.interval;
-                let n_samples = if matches!(edge.parameters(), solidcraft_kernel::api::record::brep::Curve::Line { .. }) { 1 } else { 8 };
+                let n_samples = if matches!(edge.parameters(), tanit_kernel::api::record::brep::Curve::Line { .. }) { 1 } else { 8 };
                 for k in 0..n_samples {
                     let frac0 = k as f64 / n_samples as f64;
                     let frac1 = (k + 1) as f64 / n_samples as f64;
@@ -521,7 +521,7 @@ fn rib_tool(
     let insides: Vec<_> = meshes.iter().map(|m| m.inside_index()).collect();
     // The rays below cross each mesh hundreds of times: through its triangles' index, the same
     // nearest hit (ties included) as the plain scan of every triangle.
-    let indexes: Vec<_> = meshes.iter().map(|m| solidcraft_geom::MeshIndex::new(m)).collect();
+    let indexes: Vec<_> = meshes.iter().map(|m| tanit_geom::MeshIndex::new(m)).collect();
     let inside = |q: Vec2, off: f64| {
         let w = ss.plane.to_world(q) + normal * off;
         insides.iter().any(|m| m.contains(w))
@@ -936,7 +936,7 @@ fn rib_tool_normal(
     let tol = 1e-7 * (1.0 + reach);
     let inside = |q: Vec3| meshes.iter().any(|m| m.contains(q));
     // As in [`rib_tool`]: the rays through each mesh's triangle index.
-    let indexes: Vec<_> = meshes.iter().map(|m| solidcraft_geom::MeshIndex::new(m)).collect();
+    let indexes: Vec<_> = meshes.iter().map(|m| tanit_geom::MeshIndex::new(m)).collect();
     // Where the body begins from each point of the curves, along `sign` × the sketch normal:
     // the ray's crossings of the bodies' surfaces, each span between two tested at its middle,
     // so no thin wall is stepped over (#16874).
@@ -1084,10 +1084,7 @@ fn trim_rib_to_next_face(st: &ModelState, band: Traced, probes: &[Vec3]) -> Trac
         .iter()
         .enumerate()
         .filter_map(|(idx, lump)| {
-            lump.classify_points(probes)
-                .ok()
-                .is_some_and(|classes| classes.into_iter().any(|c| c == solidcraft_kernel::PointClass::Inside))
-                .then_some(idx)
+            lump.classify_points(probes).ok().is_some_and(|classes| classes.into_iter().any(|c| c == tanit_kernel::PointClass::Inside)).then_some(idx)
         })
         .collect();
     if kept.is_empty() || kept.len() == lumps.len() {
@@ -1104,10 +1101,10 @@ fn trim_rib_to_next_face(st: &ModelState, band: Traced, probes: &[Vec3]) -> Trac
 }
 
 /// A rib band along the sketch normal from the curves' exact pieces: the region a thin
-/// Extrude's wall `half` to each side of the curves covers (`solidcraft_sketch::thin_wall_regions`:
+/// Extrude's wall `half` to each side of the curves covers (`tanit_sketch::thin_wall_regions`:
 /// lines and arcs moved exactly, free-form pieces by cubics within 0.1 µm, square ends). With
 /// each segment of its outline, for a free-form one, the curve (index in `ids`) and side it runs
-/// beside ([`solidcraft_sketch::offset_owners`]), so the pieces of one curve's offset are swept as one
+/// beside ([`tanit_sketch::offset_owners`]), so the pieces of one curve's offset are swept as one
 /// wall. None when the curves do
 /// not make one band (a wall thicker than a curve bends, curves that do not meet end to end):
 /// the sampled band is kept then.
@@ -1119,12 +1116,12 @@ fn exact_rib_band(ss: &SolvedSketch, ids: &[String], half: f64) -> Option<(Regio
             Some(ss.sketch.exact_segs(ci).unwrap_or_else(|| ss.sketch.segs(ci)))
         })
         .collect::<Option<Vec<_>>>()?;
-    let mut regions = solidcraft_sketch::thin_wall_regions(&curves, half, half).ok()?;
+    let mut regions = tanit_sketch::thin_wall_regions(&curves, half, half).ok()?;
     if regions.len() != 1 {
         return None;
     }
     let region = regions.pop()?;
-    let owners = solidcraft_sketch::offset_owners(&curves, &region, half, half);
+    let owners = tanit_sketch::offset_owners(&curves, &region, half, half);
     Some((region, owners))
 }
 
@@ -1205,9 +1202,9 @@ fn named_free_edge(st: &ModelState, sk: &crate::SurfaceSheet, name: &str, near: 
     let body = st.body(&sk.body)?;
     let hit = crate::naming::locate_edge(body, name, near).ok()?;
     let reach = crate::name_lookup::pick_reach(body);
-    let on_it = solidcraft_kernel::edge_distance(&body.body, hit.edge, hit.point).ok().flatten().is_some_and(|d| d <= reach);
+    let on_it = tanit_kernel::edge_distance(&body.body, hit.edge, hit.point).ok().flatten().is_some_and(|d| d <= reach);
     on_it
-        .then(|| solidcraft_kernel::edge_middle(&body.body, hit.edge).ok().flatten())
+        .then(|| tanit_kernel::edge_middle(&body.body, hit.edge).ok().flatten())
         .flatten()
         .and_then(|mid| sk.free_edge_at(mid).ok().flatten())
         .or_else(|| sk.free_edge_at(hit.point).ok().flatten())
@@ -1923,7 +1920,7 @@ pub(super) fn sheet_eval(
     match &f.kind {
         FeatureKind::SheetBase { sketch, profiles, rule, flip } => {
             let ss = st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch}")))?.clone();
-            let regions = solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?);
+            let regions = tanit_sketch::merge_regions(&select_profiles(&ss, profiles)?);
             let r = doc.sheet_rule(rule.as_deref());
             let rule = convert_rule(&doc.rule_values(vals, &r)?);
             // The sketch's lines, in the sheet's plane: the rims of the panel it makes are named after them.
@@ -2224,7 +2221,7 @@ pub(super) fn sheet_eval(
             // bisector parts them first, deeper than any of their bends' tangent lines lie inside
             // their edges (see `SurfaceSheet::slit_inside_corners`).
             let steepest = picks.iter().flat_map(|(_, runs)| runs.iter().map(|run| run.3)).fold(0.0, f64::max);
-            let depth = solidcraft_feature_sheet_metal::flat::inside_corner_depth(rr, t, steepest, offset);
+            let depth = tanit_feature_sheet_metal::flat::inside_corner_depth(rr, t, steepest, offset);
             // How much further out than the sheet unfolded about its sharp each flange lies flat:
             // its bend's allowance less the setbacks either side of the sharp, the bend's outside
             // (R + T) tan(θ/2) where it turns toward the material and its inside R tan(θ/2) where
@@ -2288,7 +2285,7 @@ pub(super) fn sheet_eval(
                 };
                 if own_k.is_some() {
                     for &joint in &joints {
-                        if let Some(solidcraft_feature_sheet_metal::JointKind::Bend(bend)) = sk.sheet.joints.get_mut(joint).map(|j| &mut j.kind) {
+                        if let Some(tanit_feature_sheet_metal::JointKind::Bend(bend)) = sk.sheet.joints.get_mut(joint).map(|j| &mut j.kind) {
                             bend.k_factor = k_at(bend.angle);
                         }
                     }
@@ -2610,7 +2607,7 @@ pub(super) fn sheet_eval(
         }
         FeatureKind::SheetTab { sketch, profiles, body } => {
             let ss = st.sketch(sketch.0).ok_or_else(|| DocError::Unknown(format!("sketch {sketch}")))?.clone();
-            let regions = solidcraft_sketch::merge_regions(&select_profiles(&ss, profiles)?);
+            let regions = tanit_sketch::merge_regions(&select_profiles(&ss, profiles)?);
             // The named sheet, else the one sheet with a face that takes the profile: which is never
             // a matter of the sheets' order, so a tab two sheets would take is refused.
             let candidates: Vec<usize> = match body {
@@ -2717,7 +2714,7 @@ pub(super) fn sheet_eval(
                 (Some(e), None) => val(vals, e, Kind::Angle)?,
                 (None, Some(e)) => {
                     let c = val(vals, e, Kind::Length)?;
-                    solidcraft_feature_sheet_metal::bead_flank_angle(d, w, c)
+                    tanit_feature_sheet_metal::bead_flank_angle(d, w, c)
                         .map_err(|_| DocError::Invalid(format!("a bead's crown width ({c}) must be at least 0 and less than its width ({w})")))?
                 }
                 (None, None) => std::f64::consts::FRAC_PI_4,
@@ -2902,12 +2899,12 @@ fn extrude_cut(st: &ModelState, f: &Feature) -> Result<Option<ExtrudeCut>> {
         return Ok(None);
     }
     let Some(ss) = st.sketch(sketch.0) else { return Ok(None) };
-    let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, profiles)?);
+    let regions = tanit_sketch::merge_regions(&select_profiles(ss, profiles)?);
     let text: Vec<Seg2> = ss
         .sketch
         .links
         .iter()
-        .filter(|l| matches!(l.source, solidcraft_sketch::LinkSource::Text { .. }))
+        .filter(|l| matches!(l.source, tanit_sketch::LinkSource::Text { .. }))
         .flat_map(|l| ss.sketch.link_curves(&l.id))
         .flat_map(|ci| ss.sketch.exact_segs(ci).unwrap_or_else(|| ss.sketch.segs(ci)))
         .collect();
@@ -3370,7 +3367,7 @@ pub(super) fn surface_sheet_join(
     if c.plane != ss.plane {
         return Ok(Vec::new());
     }
-    let regions = solidcraft_sketch::merge_regions(&select_profiles(ss, profiles)?);
+    let regions = tanit_sketch::merge_regions(&select_profiles(ss, profiles)?);
     let plane = ss.plane;
     let n = plane.normal();
     let (lo, hi) = (c.interval.0.min(c.interval.1), c.interval.0.max(c.interval.1));
@@ -3609,7 +3606,7 @@ pub(super) fn surface_corner_graze_refused(f: &Feature, st: &ModelState, targets
                 .fold(f64::INFINITY, f64::min);
             // On the corner: within the model's linear resolution (a folded panel's corner lies
             // where its fold puts it, to a rounding far below that).
-            if near > solidcraft_geom::LINEAR_TOL && near < reach {
+            if near > tanit_geom::LINEAR_TOL && near < reach {
                 return Err(DocError::Invalid(format!(
                     "the cut passes {near:.1e} mm from a corner of `{}` at ({:.4}, {:.4}, {:.4}): nearer than the model's tolerance ({reach:.1e} mm) \
                      but not through it, so it can't be built as drawn. Draw the cut through the corner, or at least {reach:.1e} mm from it",
@@ -3986,14 +3983,14 @@ pub(super) fn plastic_eval(doc: &Document, vals: &BTreeMap<String, Value>, f: &F
             };
             // A lip: the band raised from the rim's own faces, its walls continuing the walls below.
             if !*groove {
-                let b = solidcraft_feature_plastic::lip::raise_band(&mb.body, face.0, w, h, *outside)?;
+                let b = tanit_feature_plastic::lip::raise_band(&mb.body, face.0, w, h, *outside)?;
                 let slot = st.bodies.iter_mut().find(|x| x.name == target).ok_or_else(|| DocError::Invalid("body".into()))?;
                 *slot = ModelBody::traced_new(target.clone(), Traced::step(b, &[&mb.traced()]), slot.feature);
                 return Ok(());
             }
             // A groove: the band along the chosen edge, inside the rim face, its gap included,
             // cut down from the face.
-            let (plane, band) = solidcraft_feature_plastic::lip::rim_band(&mb.body, face.0, w + g, 0.0, *outside)?;
+            let (plane, band) = tanit_feature_plastic::lip::rim_band(&mb.body, face.0, w + g, 0.0, *outside)?;
             let tool = kernel::extrude(&plane, &[band], -(h + g), 0.0)?.into_iter().map(|b| crate::lineage::part_tool(b, "groove")).collect();
             apply_traced(doc, st, f, tool, Operation::Cut, std::slice::from_ref(&target))
         }
@@ -4117,7 +4114,7 @@ enum PanelsBy<'a> {
 /// keys are never names: the model names the panels' faces (see `lineage::sheet_lineage`).
 fn tag_panels(sk: &mut crate::SurfaceSheet, before: Option<&crate::SurfaceSheet>, from: usize, feature: u64, by: PanelsBy<'_>) {
     use crate::sheet_surface_convert::{PanelMade, SheetPart};
-    use solidcraft_feature_sheet_metal::JointKind;
+    use tanit_feature_sheet_metal::JointKind;
     let n = sk.sheet.panels.len();
     // The joints the feature made: those past the ones the sheet had.
     let had = before.map_or(0, |b| b.sheet.joints.len());

@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::mesh_distance::box_gap;
+use tanit_derive::json;
+use tanit_geom::Aabb3;
+use tanit_geom::mesh_distance::box_gap;
 
 use super::nearest_lists;
 use crate::Session;
@@ -623,7 +623,7 @@ fn unchecked_pairs_are_excluded_from_nearest() {
     use std::cell::RefCell;
 
     use cad_values::Vec3;
-    use solidcraft_geom::Aabb3;
+    use tanit_geom::Aabb3;
 
     use super::{PairContext, PairResult, collect_pair_results};
 
@@ -639,7 +639,7 @@ fn unchecked_pairs_are_excluded_from_nearest() {
     let close = [(0, 1), (3, 0)];
     let results = [
         Ok(PairResult { unchecked: Some("an intersection was missed".into()), ..PairResult::default() }),
-        Err(solidcraft_kernel::KernelError::Failed("boolean failed".into())),
+        Err(tanit_kernel::KernelError::Failed("boolean failed".into())),
     ];
     let mut unchecked = Vec::new();
     let asked = RefCell::new(Vec::new());
@@ -881,7 +881,7 @@ fn nested_two_level_linked_subassembly_detects_overlap() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `solidcraft_kernel::overlap_witness` detects interior overlap when a rib pierces a cylinder
+/// `tanit_kernel::overlap_witness` detects interior overlap when a rib pierces a cylinder
 /// wall without any vertex of either solid lying inside the other, and returns `None` when two
 /// solids only touch along a planar face (0 mm gap).
 #[test]
@@ -895,13 +895,13 @@ fn overlap_witness_catches_rib_penetrating_cylinder_without_interior_vertices() 
     let rib = st.body("Rib").unwrap();
     let touch = st.body("Touch").unwrap();
     let (mc, mr, mt) = (cyl.mesh(), rib.mesh(), touch.mesh());
-    let sc = solidcraft_kernel::DistanceShape::new(&cyl.body, &mc, cyl.display_tol());
-    let sr = solidcraft_kernel::DistanceShape::new(&rib.body, &mr, rib.display_tol());
-    let stouch = solidcraft_kernel::DistanceShape::new(&touch.body, &mt, touch.display_tol());
+    let sc = tanit_kernel::DistanceShape::new(&cyl.body, &mc, cyl.display_tol());
+    let sr = tanit_kernel::DistanceShape::new(&rib.body, &mr, rib.display_tol());
+    let stouch = tanit_kernel::DistanceShape::new(&touch.body, &mt, touch.display_tol());
 
-    let witness = solidcraft_kernel::overlap_witness(&sc, &sr).unwrap();
+    let witness = tanit_kernel::overlap_witness(&sc, &sr).unwrap();
     assert!(witness.is_some(), "rib penetrating cylinder wall must yield an exact overlap witness");
-    let no_witness = solidcraft_kernel::overlap_witness(&sc, &stouch).unwrap();
+    let no_witness = tanit_kernel::overlap_witness(&sc, &stouch).unwrap();
     assert!(no_witness.is_none(), "touching-only solids must not produce an overlap witness: {no_witness:?}");
 }
 
@@ -1107,8 +1107,8 @@ fn flush_tenon_in_slot_is_contact_and_penetration_is_overlap() {
 #[test]
 fn unchecked_pair_carries_non_boolean_distance_while_staying_excluded_from_nearest() {
     use cad_values::Vec3;
-    use solidcraft_geom::Aabb3;
-    use solidcraft_kernel::BodyDistance;
+    use tanit_geom::Aabb3;
+    use tanit_kernel::BodyDistance;
 
     use super::{PairContext, PairResult, collect_pair_results};
 
@@ -1295,13 +1295,12 @@ fn low_host_memory_returns_error_and_preserves_session() {
     cube(&mut s, "A", 10.0, [0.0, 0.0, 0.0]);
     cube(&mut s, "B", 10.0, [11.0, 0.0, 0.0]);
 
-    let low = solidcraft_kernel::with_available_memory_for_test(Some(64 << 20), || s.execute("inspect.clearance", &json!({"clearance": 2.0})));
+    let low = tanit_kernel::with_available_memory_for_test(Some(64 << 20), || s.execute("inspect.clearance", &json!({"clearance": 2.0})));
     let err = low.unwrap_err().to_string();
     assert!(err.contains("not enough available memory"), "{err}");
 
     // Once memory headroom recovers, the session and design are intact and the same call succeeds.
-    let ok =
-        solidcraft_kernel::with_available_memory_for_test(Some(16u64 << 30), || s.execute("inspect.clearance", &json!({"clearance": 2.0}))).unwrap();
+    let ok = tanit_kernel::with_available_memory_for_test(Some(16u64 << 30), || s.execute("inspect.clearance", &json!({"clearance": 2.0}))).unwrap();
     let near = ok["near"].as_array().cloned().unwrap_or_default();
     assert_eq!(near.len(), 1, "{ok}");
     assert!((f(&near[0]["distance_mm"]) - 1.0).abs() < 1e-6, "{ok}");
@@ -1443,7 +1442,7 @@ fn nearest_lists_deduplicates_shared_candidates_in_each_round() {
     use std::collections::{HashMap, HashSet};
 
     use cad_values::Vec3;
-    use solidcraft_geom::Aabb3;
+    use tanit_geom::Aabb3;
 
     use super::nearest_lists;
 
@@ -1458,7 +1457,7 @@ fn nearest_lists_deduplicates_shared_candidates_in_each_round() {
         batches.borrow_mut().push(pairs.to_vec());
         let unique: HashSet<(usize, usize)> = pairs.iter().copied().collect();
         assert_eq!(unique.len(), pairs.len(), "duplicate pairs in round: {pairs:?}");
-        pairs.iter().map(|&(i, j)| Ok(Some(solidcraft_geom::mesh_distance::box_gap(&boxes[i], &boxes[j])))).collect()
+        pairs.iter().map(|&(i, j)| Ok(Some(tanit_geom::mesh_distance::box_gap(&boxes[i], &boxes[j])))).collect()
     });
 
     assert!(!batches.borrow().is_empty());
@@ -1602,14 +1601,14 @@ fn mirrored_countersunk_nuts_in_rails_are_contact_and_penetration_is_overlap() {
 #[test]
 fn reframed_intersect_recovers_empty_and_overlap_and_tracks_unchecked_count() {
     use cad_values::Vec3;
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     use super::{ReframedIntersect, retry_reframed_intersect};
 
     // Far from origin: exercises translation recentering for both flush contact (Empty) and overlap.
-    let far_a = solidcraft_kernel::box_solid(Vec3::new(800.0, -40.0, -40.0), Vec3::new(810.0, -30.0, -30.0)).unwrap();
-    let far_flush = solidcraft_kernel::box_solid(Vec3::new(810.0, -40.0, -40.0), Vec3::new(820.0, -30.0, -30.0)).unwrap();
-    let far_overlap = solidcraft_kernel::box_solid(Vec3::new(808.0, -40.0, -40.0), Vec3::new(818.0, -30.0, -30.0)).unwrap();
+    let far_a = tanit_kernel::box_solid(Vec3::new(800.0, -40.0, -40.0), Vec3::new(810.0, -30.0, -30.0)).unwrap();
+    let far_flush = tanit_kernel::box_solid(Vec3::new(810.0, -40.0, -40.0), Vec3::new(820.0, -30.0, -30.0)).unwrap();
+    let far_overlap = tanit_kernel::box_solid(Vec3::new(808.0, -40.0, -40.0), Vec3::new(818.0, -30.0, -30.0)).unwrap();
 
     assert!(matches!(retry_reframed_intersect(&far_a, &far_flush, Vec3::new(810.0, -35.0, -35.0), &|| false), ReframedIntersect::Empty));
     match retry_reframed_intersect(&far_a, &far_overlap, Vec3::new(809.0, -35.0, -35.0), &|| false) {
@@ -1624,9 +1623,9 @@ fn reframed_intersect_recovers_empty_and_overlap_and_tracks_unchecked_count() {
     assert!(matches!(retry_reframed_intersect(&far_a, &far_overlap, Vec3::new(809.0, -35.0, -35.0), &|| true), ReframedIntersect::Cancelled));
 
     // Near origin (`at = ZERO`): exercises SO(3) rotation + inverse rotation back to world space.
-    let near_a = solidcraft_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
-    let near_flush = solidcraft_kernel::box_solid(Vec3::new(10.0, 0.0, 0.0), Vec3::new(20.0, 10.0, 10.0)).unwrap();
-    let near_overlap = solidcraft_kernel::box_solid(Vec3::new(8.0, 0.0, 0.0), Vec3::new(18.0, 10.0, 10.0)).unwrap();
+    let near_a = tanit_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
+    let near_flush = tanit_kernel::box_solid(Vec3::new(10.0, 0.0, 0.0), Vec3::new(20.0, 10.0, 10.0)).unwrap();
+    let near_overlap = tanit_kernel::box_solid(Vec3::new(8.0, 0.0, 0.0), Vec3::new(18.0, 10.0, 10.0)).unwrap();
 
     assert!(matches!(retry_reframed_intersect(&near_a, &near_flush, Vec3::ZERO, &|| false), ReframedIntersect::Empty));
     match retry_reframed_intersect(&near_a, &near_overlap, Vec3::ZERO, &|| false) {
@@ -2006,7 +2005,7 @@ fn nearest_lists_old(
     boxes: &[Aabb3],
     allowed: &dyn Fn(usize, usize) -> bool,
     known: &mut HashMap<(usize, usize), f64>,
-    mut measure: impl FnMut(&[(usize, usize)]) -> Vec<solidcraft_kernel::Result<Option<f64>>>,
+    mut measure: impl FnMut(&[(usize, usize)]) -> Vec<tanit_kernel::Result<Option<f64>>>,
 ) -> BTreeMap<usize, Vec<(usize, f64)>> {
     let key = |i: usize, j: usize| (i.min(j), i.max(j));
     let gap_of = |i: usize, j: usize| match (boxes.get(i), boxes.get(j)) {
@@ -2123,14 +2122,14 @@ fn call(case: &Case, new: bool) -> Seen {
         case.refuse_one_in == 0 || !mix(i.min(j), i.max(j), seed).is_multiple_of(case.refuse_one_in)
     };
     let batches = RefCell::new(Vec::<Vec<(usize, usize)>>::new());
-    let measure = |pairs: &[(usize, usize)]| -> Vec<solidcraft_kernel::Result<Option<f64>>> {
+    let measure = |pairs: &[(usize, usize)]| -> Vec<tanit_kernel::Result<Option<f64>>> {
         batches.borrow_mut().push(pairs.to_vec());
         pairs
             .iter()
             .map(|&(a, b)| {
                 let h = mix(a, b, seed ^ 0xA5A5);
                 if case.fail_one_in > 0 && h.is_multiple_of(case.fail_one_in) {
-                    return if h.is_multiple_of(2) { Err(solidcraft_kernel::KernelError::Failed("no distance".into())) } else { Ok(None) };
+                    return if h.is_multiple_of(2) { Err(tanit_kernel::KernelError::Failed("no distance".into())) } else { Ok(None) };
                 }
                 if case.nan_one_in > 0 && (h >> 8).is_multiple_of(case.nan_one_in) {
                     return Ok(Some(f64::NAN));
@@ -2396,14 +2395,14 @@ fn clearance_tries_the_other_order_after_a_misread() {
     let st = s.world_state().unwrap();
     let (a, b) = (st.body("A").unwrap(), st.body("B").unwrap());
     let (ma, mb) = (a.mesh(), b.mesh());
-    let sa = solidcraft_kernel::DistanceShape::new(&a.body, &ma, a.display_tol());
-    let sb = solidcraft_kernel::DistanceShape::new(&b.body, &mb, b.display_tol());
+    let sa = tanit_kernel::DistanceShape::new(&a.body, &ma, a.display_tol());
+    let sb = tanit_kernel::DistanceShape::new(&b.body, &mb, b.display_tol());
     let calls = Cell::new(0usize);
     // (A, B) gives a 1 000 000 mm³ part for two 1 000 mm³ cubes; (B, A) runs the real boolean.
-    let boolean = |x: &solidcraft_kernel::Body, y: &solidcraft_kernel::Body| {
+    let boolean = |x: &tanit_kernel::Body, y: &tanit_kernel::Body| {
         calls.set(calls.get() + 1);
         if std::ptr::eq(x, &a.body) {
-            solidcraft_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 100.0)).map(Some)
+            tanit_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 100.0)).map(Some)
         } else {
             super::run_intersect(x, y)
         }
@@ -2452,9 +2451,9 @@ fn near_pairs_are_body_distances_answer_to_the_bit() {
         let (Some(a), Some(b)) = (n["a"].as_str(), n["b"].as_str()) else { panic!("{n}") };
         let (ba, bb) = (st.body(a).unwrap(), st.body(b).unwrap());
         let (ma, mb) = (ba.mesh(), bb.mesh());
-        let sa = solidcraft_kernel::DistanceShape::new(&ba.body, &ma, ba.display_tol());
-        let sb = solidcraft_kernel::DistanceShape::new(&bb.body, &mb, bb.display_tol());
-        let mut want = solidcraft_kernel::body_distance(&sa, &sb, gap).unwrap().unwrap();
+        let sa = tanit_kernel::DistanceShape::new(&ba.body, &ma, ba.display_tol());
+        let sb = tanit_kernel::DistanceShape::new(&bb.body, &mb, bb.display_tol());
+        let mut want = tanit_kernel::body_distance(&sa, &sb, gap).unwrap().unwrap();
         if want.distance < 1e-6 {
             want.distance = 0.0;
             contact += 1;

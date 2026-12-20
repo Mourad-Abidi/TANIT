@@ -5,8 +5,8 @@
 //! fails and takes its body (and everything after it) with it.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::MeshGeom;
+use tanit_derive::json;
+use tanit_geom::MeshGeom;
 
 use crate::Session;
 
@@ -20,7 +20,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 }
 
 fn volume(s: &Session) -> f64 {
-    s.model.state().bodies.iter().map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume).sum()
+    s.model.state().bodies.iter().map(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume).sum()
 }
 
 fn result(s: &Session, name: &str) -> (Option<String>, Option<String>) {
@@ -247,7 +247,7 @@ fn a_picked_profile_and_the_sketch_on_its_cap_survive_together() {
     assert!(result(&s, "E1").1.is_some_and(|w| w.contains("`l2` no longer on it")));
     assert_hole_follows(&s, 8000.0, true);
     // Saved and opened again, it evaluates the same way.
-    let reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     assert_hole_follows(&reopened, 8000.0, true);
 }
 
@@ -306,7 +306,7 @@ fn indices_at(s: &Session, points: &[[f64; 2]]) -> Vec<usize> {
     let id = s.doc.find_feature("s").unwrap().id;
     let st = s.model.state();
     let profiles = &st.sketch(id).unwrap().profiles;
-    points.iter().map(|p| solidcraft_sketch::profile_at_point(profiles, solidcraft_kernel::api::record::Vec2::new(p[0], p[1])).unwrap()).collect()
+    points.iter().map(|p| tanit_sketch::profile_at_point(profiles, tanit_kernel::api::record::Vec2::new(p[0], p[1])).unwrap()).collect()
 }
 
 /// The same twins picked by their indices, as Maverick's translator picks them: after the change
@@ -320,7 +320,7 @@ fn twin_regions_picked_by_index_follow_a_change_of_the_regions() {
     assert_eq!(result(&s, "E").0, None);
     let saved = serde_json::to_value(&s.doc.find_feature("E").unwrap().kind).unwrap().to_string();
     assert!(saved.contains("\"sided_curves\""), "the picks are saved by the sides of their curves: {saved}");
-    assert_eq!(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved picks reopen");
+    assert_eq!(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved picks reopen");
     let before = volume(&s);
     let by_points = volume(&twin_regions("3.04 mm", &TWIN_PICKS));
     assert!((before - by_points).abs() < 1e-3, "{before} by index, {by_points} by points");
@@ -371,7 +371,7 @@ fn twins_picked_by_index_beside_a_region_on_both_sides_of_a_line_follow_a_change
     assert_eq!(result(&s, "E").0, None);
     let saved = serde_json::to_value(&s.doc.find_feature("E").unwrap().kind).unwrap().to_string();
     assert!(saved.contains("\"sided_curves\"") && saved.contains("\"both\""), "saved by the sides of their curves: {saved}");
-    assert_eq!(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved picks reopen");
+    assert_eq!(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved picks reopen");
     assert!((volume(&s) - ring).abs() < 0.5, "{} on r = 5 mm (expected {ring})", volume(&s));
     run(&mut s, "parameters.change", json!({"name": "r", "expression": "3 mm"}));
     assert_ne!(indices_at(&s, &SLIT_RING_PICKS), indices, "the change moves the indices");
@@ -383,7 +383,7 @@ fn twins_picked_by_index_beside_a_region_on_both_sides_of_a_line_follow_a_change
 /// ordinals. The radius change leaves the selected C and twins forming the same complete ring.
 #[test]
 fn legacy_twin_extrude_keeps_its_regions_when_a_sketch_dimension_changes() {
-    use solidcraft_doc::{Document, FeatureKind, ProfileSel};
+    use tanit_doc::{Document, FeatureKind, ProfileSel};
 
     let ring = std::f64::consts::PI * (12.0 * 12.0 - 4.0 * 4.0) * 2.0;
     let mut s = slit_ring("5 mm");
@@ -450,7 +450,7 @@ fn a_region_a_change_makes_a_twin_of_another_keeps_building() {
         assert_eq!(result(&s, "E").0, None);
         let saved = serde_json::to_value(&s.doc.find_feature("E").unwrap().kind).unwrap().to_string();
         assert!(saved.contains("\"curves\"") && saved.contains("\"sides\""), "saved by its curves and their sides: {saved}");
-        assert_eq!(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved pick reopens");
+        assert_eq!(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap(), *s.doc, "the saved pick reopens");
         let before = volume(&s);
         run(&mut s, "parameters.change", json!({"name": "r2", "expression": "4 mm"}));
         assert_eq!(result(&s, "E").0, None, "by index: {by_index}");
@@ -668,12 +668,12 @@ fn an_extrude_keeps_a_sliver_on_a_spline_whose_pieces_change_with_a_parameter() 
         if cal == "6.83 mm" {
             // A command's pick stays exact: the saved list names no profile exactly now.
             let saved = match &s.doc.features.last().unwrap().kind {
-                solidcraft_doc::FeatureKind::Extrude { profiles, .. } => profiles.clone(),
+                tanit_doc::FeatureKind::Extrude { profiles, .. } => profiles.clone(),
                 k => panic!("{k:?}"),
             };
             let sketch = &s.model.state().sketches[0];
-            assert!(solidcraft_doc::profile_selection_indices(sketch, &saved).is_err(), "{saved:?}");
-            assert!(solidcraft_doc::profile_selection_indices_lenient(sketch, &saved).is_ok());
+            assert!(tanit_doc::profile_selection_indices(sketch, &saved).is_err(), "{saved:?}");
+            assert!(tanit_doc::profile_selection_indices_lenient(sketch, &saved).is_ok());
         }
         let changed = volume(&s);
         // The measure is of the mesh: a thousandth of the volume covers its chords.

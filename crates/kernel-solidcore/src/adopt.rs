@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use solidcore_record::{Plane, Region2, Vec3};
-use solidcraft_kernel_api::{BoolOp, ExtrudeSides, HeldBody, HeldSplitTool, Primitive};
+use tanit_kernel_api::{BoolOp, ExtrudeSides, HeldBody, HeldSplitTool, Primitive};
 
 use crate::SplitTool;
 
@@ -89,9 +89,9 @@ pub fn joined_pieces(made: Arc<dyn HeldBody>, bodies: &[&Body], with_history: bo
 
 /// A morph's options as the kernel interface spells them, `faces` the kernel's ids of the target
 /// faces it moves (none: every face).
-pub fn held_morph(options: &solidcraft_kernel_api::op_values::MorphOptions, faces: Option<Vec<u64>>) -> solidcraft_kernel_api::HeldMorph {
-    use solidcraft_kernel_api::op_values::{MorphMapMode, MorphProjection};
-    solidcraft_kernel_api::HeldMorph {
+pub fn held_morph(options: &tanit_kernel_api::op_values::MorphOptions, faces: Option<Vec<u64>>) -> tanit_kernel_api::HeldMorph {
+    use tanit_kernel_api::op_values::{MorphMapMode, MorphProjection};
+    tanit_kernel_api::HeldMorph {
         along: match options.projection {
             MorphProjection::Normal => None,
             MorphProjection::Direction(d) => Some(d),
@@ -140,7 +140,7 @@ impl Import {
 }
 
 /// `body` (solidcore's, or one another kernel holds) imported into `kernel` from its record
-/// ([`solidcraft_kernel_api::HeldKernel::import`]), and whether this call made the import. Each
+/// ([`tanit_kernel_api::HeldKernel::import`]), and whether this call made the import. Each
 /// body (with its clones, which share its record) is imported into each kernel once, the first
 /// time it is asked for, and kept by the record's identity while the record lives
 /// ([`crate::held::imports`]). Another kernel's body is imported from the record it exports,
@@ -149,7 +149,7 @@ impl Import {
 /// body has no faces: a mesh); an error when the export or the import failed, panicked or maps
 /// the record's faces and edges other than one to one ([`crate::held::Exchanged::of`]). Which
 /// kernel to import into, and when, is the router's call.
-pub fn import(body: &Body, kernel: &dyn solidcraft_kernel_api::HeldKernel) -> (std::result::Result<Option<Import>, String>, bool) {
+pub fn import(body: &Body, kernel: &dyn tanit_kernel_api::HeldKernel) -> (std::result::Result<Option<Import>, String>, bool) {
     if body.is_mesh() {
         return (Ok(None), false);
     }
@@ -158,8 +158,8 @@ pub fn import(body: &Body, kernel: &dyn solidcraft_kernel_api::HeldKernel) -> (s
             // Another kernel's body exports its record here (a read, counted where it is made).
             let record = body.record.arc();
             body.record_failed("import into a routed kernel")?;
-            let exported = solidcraft_kernel_api::Exported { record: (**record).clone(), history: None };
-            let Some(imported) = solidcraft_kernel_api::asked::bypassed(|| kernel.import(&exported)) else { return Ok(None) };
+            let exported = tanit_kernel_api::Exported { record: (**record).clone(), history: None };
+            let Some(imported) = tanit_kernel_api::asked::bypassed(|| kernel.import(&exported)) else { return Ok(None) };
             crate::held::Exchanged::of(imported.map_err(crate::KernelError::from)?, record).map(|e| Some(Arc::new(e)))
         });
         made.map_err(|e| e.to_string())
@@ -381,7 +381,7 @@ pub fn primitive(p: &Primitive, made: Arc<dyn HeldBody>) -> Result<Body> {
 /// the top of a box from z 2.4 asked 4.0 tall is at 6.3999999999999995, where its corner says
 /// 6.4). A box whose faces are not six such planes, one at each end of each axis, keeps none.
 fn with_box_sources(body: Body, a: Vec3, b: Vec3) -> Body {
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
     let (lo, hi) = (a.min(b), a.max(b));
     let tolerance = body.tolerance();
     let along = |v: Vec3| [v.x, v.y, v.z];
@@ -427,13 +427,13 @@ pub fn named_primitive(p: &Primitive, body: Body) -> Result<Body> {
 }
 
 /// A sweep path as the kernel interface's plain data, span for span, to ask a kernel with.
-pub fn sweep_path(path: &[crate::PathSeg]) -> Vec<solidcraft_kernel_api::PathSpan> {
+pub fn sweep_path(path: &[crate::PathSeg]) -> Vec<tanit_kernel_api::PathSpan> {
     crate::sweep_api::spans(path)
 }
 
 /// A path through 3D sketch curves as the kernel interface's plain data, piece for piece, to ask
 /// a kernel with.
-pub fn point_path(path: &crate::PointPath) -> solidcraft_kernel_api::PointPath {
+pub fn point_path(path: &crate::PointPath) -> tanit_kernel_api::PointPath {
     crate::sweep_api::point_path(path)
 }
 

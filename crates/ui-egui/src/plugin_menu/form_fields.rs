@@ -185,7 +185,7 @@ pub(super) fn describe_field(
             let before = text.clone();
             let families = host.font_families();
             let names =
-                || std::iter::once(solidcraft_engine::sketch::DEFAULT_FONT_FAMILY).chain(families.iter().flat_map(|f| f.iter().map(String::as_str)));
+                || std::iter::once(tanit_engine::sketch::DEFAULT_FONT_FAMILY).chain(families.iter().flat_map(|f| f.iter().map(String::as_str)));
             let targets = names().map(|name| format!("plugin_dialog:font:{}:{name}", field.key)).collect::<Vec<_>>();
             let mut highlighted = None;
             show(

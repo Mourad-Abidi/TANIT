@@ -276,7 +276,7 @@ pub(crate) fn apply(app: &mut SolveApp, raw: &mut RawInput) {
 /// Whether `to` is farther than [`DRAG_SLOP`] from `from`; the kernel measures it.
 fn beyond_slop(from: Pos2, to: Pos2) -> bool {
     let point = |p: Pos2| [f64::from(p.x), f64::from(p.y), 0.0];
-    solidcraft_kernel::points::point_distance(point(from), point(to)).map_or(true, |d| d.value > f64::from(DRAG_SLOP))
+    tanit_kernel::points::point_distance(point(from), point(to)).map_or(true, |d| d.value > f64::from(DRAG_SLOP))
 }
 
 fn secondary(pos: Pos2, pressed: bool) -> Event {

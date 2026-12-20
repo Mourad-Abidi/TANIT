@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 use super::*;
 use crate::agent_chat::backend::HttpRequest;
@@ -27,7 +27,7 @@ fn app_with_server(status: Option<u16>) -> (SolveApp, Requests) {
     let mut app = SolveApp::new(Session::default(), services);
     app.usage = UsageStats { hosted: true, ..UsageStats::default() };
     app.usage.store.notice_ok = true;
-    let _ = solidcraft_engine::usage::take();
+    let _ = tanit_engine::usage::take();
     (app, requests)
 }
 
@@ -79,7 +79,7 @@ fn a_finished_day_is_sent_once_to_the_endpoint_with_exactly_the_reported_fields(
         for (source, ids) in body[bucket].as_object().unwrap() {
             assert!(["ui", "agent", "script"].contains(&source.as_str()), "{source}");
             for (id, count) in ids.as_object().unwrap() {
-                assert!(id == "plugin" || solidcraft_engine::find_command(id).is_some(), "only registered command ids: {id}");
+                assert!(id == "plugin" || tanit_engine::find_command(id).is_some(), "only registered command ids: {id}");
                 assert!(count.is_u64());
             }
         }
@@ -113,7 +113,7 @@ fn off_by_policy_environment_or_preference_counts_keeps_and_sends_nothing() {
         assert!(app.usage.store.days.is_empty(), "{off_by:?}: nothing is kept or queued");
         assert!(requests.lock().unwrap().is_empty(), "{off_by:?}: nothing is sent");
         assert_eq!(next_report_json(&app), None, "{off_by:?}: nothing to show");
-        assert!(solidcraft_engine::usage::take().is_empty());
+        assert!(tanit_engine::usage::take().is_empty());
     }
 }
 
@@ -244,7 +244,7 @@ fn only_what_the_person_or_an_agent_did_is_counted_never_a_replay() {
     scratch.execute("solid.box", &json!({"length": 2, "width": 2, "height": 2})).unwrap();
     // An agent's action is counted under `agent`.
     {
-        let _agent = solidcraft_engine::usage::from(solidcraft_engine::usage::Source::Agent);
+        let _agent = tanit_engine::usage::from(tanit_engine::usage::Source::Agent);
         make_box(&mut app);
     }
     tick_at(&mut app, T0, 0.0, false);
@@ -274,7 +274,7 @@ fn a_tool_started_from_the_ui_counts_even_when_cancelled() {
 #[test]
 fn a_tool_applied_is_timed_as_applied() {
     let _turn = TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let _ = solidcraft_engine::usage::take();
+    let _ = tanit_engine::usage::take();
     let mut h = crate::scenario::Harness::new();
     h.app.home.open = false;
     h.app.usage = UsageStats { hosted: true, ..UsageStats::default() };
@@ -302,7 +302,7 @@ fn a_tool_applied_is_timed_as_applied() {
 
 #[test]
 fn failures_count_the_kind_of_error_only_and_operations_their_time() {
-    use solidcraft_engine::usage::{compute_bucket, error_kind};
+    use tanit_engine::usage::{compute_bucket, error_kind};
     let _turn = TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let (mut app, _) = app_with_server(Some(200));
     tick_at(&mut app, T0, 0.0, false);
@@ -331,22 +331,17 @@ fn failures_count_the_kind_of_error_only_and_operations_their_time() {
     for (ms, expected) in [(0.0, "0-100ms"), (99.9, "0-100ms"), (100.0, "100ms-1s"), (999.0, "100ms-1s"), (1000.0, "1s-10s"), (10_000.0, "10s+")] {
         assert_eq!(compute_bucket(ms), expected, "{ms}");
     }
-    assert_eq!(error_kind(&solidcraft_engine::EngineError::Cancelled("x".into())), None, "a cancel is no failure");
-    let feature = solidcraft_engine::EngineError::Feature(Box::new(solidcraft_engine::FeatureFailure {
+    assert_eq!(error_kind(&tanit_engine::EngineError::Cancelled("x".into())), None, "a cancel is no failure");
+    let feature = tanit_engine::EngineError::Feature(Box::new(tanit_engine::FeatureFailure {
         error: "the fillet radius is too large for the Secret Bracket".into(),
-        code: solidcraft_engine::kernel::ErrorCode {
-            call: "Blend".into(),
-            kind: 7,
-            operation: "smlib::blend::rolling".into(),
-            class: "unclassed".into(),
-        },
+        code: tanit_engine::kernel::ErrorCode { call: "Blend".into(), kind: 7, operation: "smlib::blend::rolling".into(), class: "unclassed".into() },
     }));
     assert_eq!(error_kind(&feature).as_deref(), Some("kernel.blend.7"), "the call and the kernel's number only");
 }
 
 #[test]
 fn background_commands_are_never_counted_and_plugins_count_as_one_script_id() {
-    use solidcraft_engine::usage::{Bucket, counted};
+    use tanit_engine::usage::{Bucket, counted};
     for background in ["select.set", "select.clear", "view.fit", "view.home", "browser.visibility", "camera.orbit"] {
         assert!(!counted(background), "{background}");
     }
@@ -356,8 +351,8 @@ fn background_commands_are_never_counted_and_plugins_count_as_one_script_id() {
     let _turn = TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let (mut app, _) = app_with_server(Some(200));
     tick_at(&mut app, T0, 0.0, false);
-    solidcraft_engine::usage::note(Bucket::Operations, "plugin.run");
-    solidcraft_engine::usage::note(Bucket::Operations, "select.set");
+    tanit_engine::usage::note(Bucket::Operations, "plugin.run");
+    tanit_engine::usage::note(Bucket::Operations, "select.set");
     tick_at(&mut app, T0, 0.0, false);
     let day = &app.usage.store.days["2023-11-14"];
     assert_eq!(day.operations, [("script".to_string(), [("plugin".to_string(), 1)].into())].into());
@@ -436,7 +431,7 @@ fn nothing_is_counted_or_sent_before_ok_and_ok_starts_it() {
     assert!(!app.session.count_usage);
     assert!(app.usage.store.days.is_empty(), "nothing queued before OK");
     assert!(requests.lock().unwrap().is_empty(), "nothing sent before OK");
-    assert!(solidcraft_engine::usage::take().is_empty());
+    assert!(tanit_engine::usage::take().is_empty());
     // × hides it for this run only, and still nothing counts.
     act(&mut app, NoticeAction::Close);
     assert!(!notice_pending(&app));

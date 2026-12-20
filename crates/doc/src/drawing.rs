@@ -18,7 +18,7 @@
 //!   **language** is the content's, a BCP 47 tag chosen when the drawing is made, whatever the
 //!   interface's is. **Properties** follow [`Metadata`]'s rules.
 //! - The **font** its text is set in: a font family's name, never a file, so the drawing travels
-//!   (none: the built-in font; [`solidcraft_sketch::check_family`]).
+//!   (none: the built-in font; [`tanit_sketch::check_family`]).
 //! - **Views** of its designs on its sheets, base and projected ([`view`]), and the **projection**
 //!   (first or third angle) every projected view follows.
 //! - **Dimensions** on its views, each measuring named corners or edges of the view's model
@@ -58,14 +58,14 @@ use std::sync::Arc;
 use cad_values::Vec2;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_sheet::{self, DrawingBorderProfile};
-use solidcraft_geom::drawing_view::Scale;
-use solidcraft_geom::paper::annotate::EndStyle;
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::revision::{RevisionRecord, Tag};
-use solidcraft_geom::title_block::{TitleBlock, TitleBlockLayout};
+use tanit_geom::Aabb2;
+use tanit_geom::cell::Projection;
+use tanit_geom::drawing_sheet::{self, DrawingBorderProfile};
+use tanit_geom::drawing_view::Scale;
+use tanit_geom::paper::annotate::EndStyle;
+use tanit_geom::paper::line::LineGroup;
+use tanit_geom::revision::{RevisionRecord, Tag};
+use tanit_geom::title_block::{TitleBlock, TitleBlockLayout};
 
 use crate::display_units::{NumberFormat, unit_scale};
 use crate::drafting_profile::DraftingProfile;
@@ -258,7 +258,7 @@ pub struct Drawing {
     pub placed_symbols: ById<PlacedSymbol>,
     /// ISO or ASME for its GD&T, once chosen ([`Drawing::gdt_standard_in_use`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gdt_standard: Option<solidcraft_geom::gdt::Standard>,
+    pub gdt_standard: Option<tanit_geom::gdt::Standard>,
     /// Its feature control frames, by id ([`gdt`]).
     #[serde(default, skip_serializing_if = "ById::is_empty")]
     pub feature_frames: ById<gdt::FeatureFrame>,
@@ -635,7 +635,7 @@ impl Drawing {
     /// The saved profile, or the built-in for a drawing's standard when it has no profile.
     pub fn drafting_profile(&self) -> &DraftingProfile {
         self.drafting_profile.as_ref().unwrap_or_else(|| {
-            use solidcraft_geom::gdt::Standard;
+            use tanit_geom::gdt::Standard;
             let [default, _, asme] = DraftingProfile::built_ins();
             match self.gdt_standard_in_use() {
                 Standard::AsmeY14_5_2018 => asme,
@@ -1101,7 +1101,7 @@ impl Drawing {
         require(is_language_tag(&self.language), || {
             format!("the language is not a BCP 47 tag of 2 to {MAX_LANGUAGE_CHARS} characters (such as `en` or `en-GB`)")
         })?;
-        solidcraft_sketch::check_family(&self.font).map_err(|e| DocError::Invalid(format!("the drawing's font: {e}")))?;
+        tanit_sketch::check_family(&self.font).map_err(|e| DocError::Invalid(format!("the drawing's font: {e}")))?;
         require(TEXT_HEIGHT_MM.contains(&self.text_height), || {
             format!("the drawing's text height is {} to {} mm", TEXT_HEIGHT_MM.start(), TEXT_HEIGHT_MM.end())
         })?;
@@ -1178,7 +1178,7 @@ impl Drawing {
             require(fields::overridable(sheet.title_block.as_ref(), name), named)?;
         }
         let texts = sheet.title_block_overrides.values().map(String::as_str);
-        solidcraft_geom::cell::check_text(texts).map_err(|e| DocError::Invalid(e.to_string()))?;
+        tanit_geom::cell::check_text(texts).map_err(|e| DocError::Invalid(e.to_string()))?;
         require((MIN_DPI..=MAX_DPI).contains(&sheet.dpi), || format!("its pictures are {MIN_DPI} to {MAX_DPI} dpi"))?;
         match sheet.documents {
             Some(SheetComponent { source, .. }) => {
@@ -1456,7 +1456,7 @@ struct DrawingWire<'a> {
     #[serde(default)]
     placed_symbols: ById<PlacedSymbol>,
     #[serde(default)]
-    gdt_standard: Option<solidcraft_geom::gdt::Standard>,
+    gdt_standard: Option<tanit_geom::gdt::Standard>,
     #[serde(default)]
     feature_frames: ById<gdt::FeatureFrame>,
     #[serde(default)]

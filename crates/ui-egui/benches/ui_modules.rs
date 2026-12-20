@@ -7,9 +7,9 @@ use std::time::Instant;
 use egui::{Event, MouseWheelSource, MouseWheelUnit, TouchPhase};
 use serde::Serialize;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_ui_egui::scenario::{Harness, rect_of};
-use solidcraft_ui_egui::{bench_support, browser};
+use tanit_engine::Sel;
+use tanit_ui_egui::scenario::{Harness, rect_of};
+use tanit_ui_egui::{bench_support, browser};
 
 const WARMUP: usize = 12;
 const SAMPLES: usize = 60;
@@ -192,7 +192,7 @@ fn run() -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join("ui-modules-bench.json");
     let bytes = serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?;
-    solidcraft_io::write_atomic(&path, &bytes, false).map_err(|e| format!("{}: {e}", path.display()))?;
+    tanit_io::write_atomic(&path, &bytes, false).map_err(|e| format!("{}: {e}", path.display()))?;
     println!("JSON: {}", path.display());
     Ok(())
 }

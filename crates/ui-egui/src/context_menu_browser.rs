@@ -5,7 +5,7 @@ use crate::context_menu::{RenameWhat, Target, id_of, open_for, remove_history_re
 use crate::ui_kit::Item;
 use egui::Pos2;
 use serde_json::{Value, json};
-use solidcraft_engine::doc::FeatureKind;
+use tanit_engine::doc::FeatureKind;
 
 pub(crate) fn run(app: &mut SolveApp, item: &Item, p: &Value, bodies: &[String], at: Pos2) -> bool {
     if crate::project_tree::handle_context_action(app, &item.id, p) {
@@ -407,9 +407,9 @@ pub(crate) fn run(app: &mut SolveApp, item: &Item, p: &Value, bodies: &[String],
 /// Replace Sketch from a file: the design file's sketches to choose from, in a menu at `at`;
 /// a file with one sketch replaces at once.
 fn replace_sketch_from_file(app: &mut SolveApp, sketch: u64, at: Pos2) {
-    app.pick_open_for(&solidcraft_engine::io::DESIGN_EXTS, move |app, path| {
+    app.pick_open_for(&tanit_engine::io::DESIGN_EXTS, move |app, path| {
         let Some(path) = path else { return };
-        let sketches: Vec<(u64, String)> = match solidcraft_engine::io::read_design_file(&path, None::<fn(solidcraft_engine::io::DesignPreview)>) {
+        let sketches: Vec<(u64, String)> = match tanit_engine::io::read_design_file(&path, None::<fn(tanit_engine::io::DesignPreview)>) {
             Ok((doc, _)) => doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::Sketch { .. })).map(|f| (f.id, f.name.clone())).collect(),
             Err(e) => {
                 app.set_localized_status(format!("{}: {}", crate::display_user_path(&path), crate::i18n::tr_diagnostic(&e.to_string())), true);
@@ -435,7 +435,7 @@ fn sketches_to_parts(app: &mut SolveApp, p: Value) {
     let mut why: Vec<String> = Vec::new();
     for kept in out.get("kept").and_then(Value::as_array).into_iter().flatten() {
         let code = kept.get("code").and_then(Value::as_str).unwrap_or_default();
-        let reason = solidcraft_ui_text::tr_by_id(&format!("browser.sketches_to_parts_{code}")).to_string();
+        let reason = tanit_ui_text::tr_by_id(&format!("browser.sketches_to_parts_{code}")).to_string();
         if !why.contains(&reason) {
             why.push(reason);
         }

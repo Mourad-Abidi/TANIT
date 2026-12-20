@@ -1,8 +1,8 @@
 //! Rigid Form placement is independent of its local subdivision controls.
 use crate::{DocError, Mat, Result};
 use serde::{Deserialize, Serialize};
-use solidcraft_kernel::api::Vec3;
-use solidcraft_kernel::form_maths as affine;
+use tanit_kernel::api::Vec3;
+use tanit_kernel::form_maths as affine;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,7 +41,7 @@ impl Placement {
         Ok(())
     }
     pub fn point(&self, p: Vec3) -> Vec3 {
-        solidcraft_kernel::affine::apply_point(&self.matrix(), p.into()).into()
+        tanit_kernel::affine::apply_point(&self.matrix(), p.into()).into()
     }
     pub fn vector(&self, v: Vec3) -> Vec3 {
         affine::vector(&self.matrix(), v)

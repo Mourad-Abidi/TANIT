@@ -27,10 +27,10 @@
 //! are merged into regions. Walls that cross or meet come out as one region where they touch.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb2, ArcMap, regions_apart};
 use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::{PI, TAU};
+use tanit_geom::prelude::*;
+use tanit_geom::{Aabb2, ArcMap, regions_apart};
 
 use cad_values::{Loop2, Region2, Seg2, Vec2};
 

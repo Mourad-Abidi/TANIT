@@ -9,8 +9,8 @@
 //! timings, so two builds can be checked to draw the same pictures.
 use super::*;
 use serde_json::json;
-use solidcraft_viewport::Camera;
 use std::{sync::Arc, time::Duration};
+use tanit_viewport::Camera;
 
 const TUBE: f64 = 40.0;
 const WALL: f64 = 2.0;

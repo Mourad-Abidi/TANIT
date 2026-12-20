@@ -15,7 +15,7 @@
 
 use cad_geom::det::DetMath;
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 struct Script {
     commands: Vec<Value>,
@@ -171,7 +171,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let script = bicycle(scale);
     if let Some(path) = flag("--script-out") {
         let text = serde_json::to_string_pretty(&script).map_err(|e| e.to_string())?;
-        return solidcraft_engine::io::vfs::write(path, text.as_bytes()).map_err(|e| format!("{path}: {e}"));
+        return tanit_engine::io::vfs::write(path, text.as_bytes()).map_err(|e| format!("{path}: {e}"));
     }
     let commands = script["commands"].as_array().cloned().unwrap_or_default();
     let mut s = Session::default();
@@ -206,10 +206,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     );
     let path = match flag("--save") {
         Some(p) => p.clone(),
-        None => std::env::temp_dir()
-            .join(format!("bench-agent-{}.{}", std::process::id(), solidcraft_engine::io::DESIGN_EXT))
-            .to_string_lossy()
-            .into_owned(),
+        None => {
+            std::env::temp_dir().join(format!("bench-agent-{}.{}", std::process::id(), tanit_engine::io::DESIGN_EXT)).to_string_lossy().into_owned()
+        }
     };
     s.execute("file.save", &json!({"path": path})).map_err(|e| e.to_string())?;
     let r = crate::cmd_bench_open(std::slice::from_ref(&path));
@@ -229,7 +228,7 @@ mod tests {
     #[test]
     fn a_small_bicycle_builds() {
         let script = bicycle(0.03);
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         for c in script["commands"].as_array().into_iter().flatten() {
             let id = c["command"].as_str().unwrap_or_default();
             if let Err(e) = s.execute(id, &c["params"]) {

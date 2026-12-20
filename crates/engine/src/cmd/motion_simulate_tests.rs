@@ -5,7 +5,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::TAU;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -107,7 +107,7 @@ fn ball_joint_reports_preserve_negative_pitch_and_whole_turn_branches() {
     // Keep the branch the design started on, including either Euler singularity.
     for values in [[20.0_f64, -40.0, 10.0], [450.0, 30.0, -390.0], [450.0, 0.0, -360.0], [35.0, 180.0, -25.0]] {
         let radians = values.map(f64::to_radians);
-        let pose = solidcraft_doc::joints::motion(solidcraft_doc::joints::JointKind::Ball, &radians);
+        let pose = tanit_doc::joints::motion(tanit_doc::joints::JointKind::Ball, &radians);
         let axes = [0, 1, 2].map(|col| [pose[col][0], pose[col][1], pose[col][2]]);
         check_stationary_ball(values, axes);
     }
@@ -116,8 +116,8 @@ fn ball_joint_reports_preserve_negative_pitch_and_whole_turn_branches() {
 #[test]
 fn ball_reporting_refuses_degrees_that_would_overflow() {
     let (s, joint) = joint_at("ball", &[0.0; 3]);
-    let (model, mut map) = super::model_of(&s, solidcraft_kernel::api::record::Vec3::ZERO).unwrap();
-    let trajectory = solidcraft_dynamics::simulate(&model, &solidcraft_dynamics::Settings::rk4(0.001, 0.001, 0.001)).unwrap();
+    let (model, mut map) = super::model_of(&s, tanit_kernel::api::record::Vec3::ZERO).unwrap();
+    let trajectory = tanit_dynamics::simulate(&model, &tanit_dynamics::Settings::rk4(0.001, 0.001, 0.001)).unwrap();
     let first = &trajectory.samples[0];
     // The reusable inverse can return finite radians whose degree representation overflows.
     // Inject that internal branch directly; public joint commands already bound their values.
@@ -172,7 +172,7 @@ fn simulation_keeps_the_joint_lateral_offsets_and_mate_transform() {
     assert_eq!(listed["frame_a"]["origin"], json!([12.0, -7.0, 0.0]));
     let (doc, model, pending, undo) = (s.doc.clone(), s.model.state(), s.pending_moves.clone(), s.undo.len());
     let occurrence = s.doc.occurrences.iter().find(|o| !o.grounded).unwrap().id;
-    let placed = solidcraft_doc::joints::occurrence_world(&s.doc, occurrence);
+    let placed = tanit_doc::joints::occurrence_world(&s.doc, occurrence);
     let (sin, cos) = 30.0_f64.to_radians().det_sin_cos();
     let expected = [[cos, sin, 0.0], [-sin, cos, 0.0], [0.0, 0.0, 1.0], [12.0, -7.0, 5.0]];
     for (col, want) in expected.iter().enumerate() {
@@ -846,7 +846,7 @@ fn the_summary_holds_the_peaks_and_rms_values_and_summary_only_drops_the_samples
 fn the_whole_result_can_be_written_to_a_file() {
     let mut s = Session::default();
     arm(&mut s);
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-simulate-{}", std::process::id()));
+    let dir = tanit_io::vfs::temp_dir().join(format!("solidcraft-simulate-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("run.json");
     let r = ramp_run(&mut s, json!({"summary_only": true, "output_path": path.to_string_lossy()}));
@@ -858,7 +858,7 @@ fn the_whole_result_can_be_written_to_a_file() {
     // For an agent the file lands only inside its folders.
     let root = dir.join("root");
     std::fs::create_dir_all(&root).unwrap();
-    solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.clone()])), || {
+    tanit_io::vfs::scoped(Some(tanit_io::vfs::PathScope::new([root.clone()])), || {
         let outside = dir.join("outside.json");
         let e = s.execute("motion.simulate", &json!({"duration": 0.1, "output_path": outside.to_string_lossy()})).unwrap_err();
         assert!(e.to_string().contains("outside the folders this agent may use"), "{e}");

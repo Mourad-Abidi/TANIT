@@ -51,7 +51,7 @@ struct KeepSelection {
 
 impl egui::Plugin for KeepSelection {
     fn debug_name(&self) -> &'static str {
-        "solidcraft_keep_selection"
+        "tanit_keep_selection"
     }
 
     fn input_hook(&mut self, ctx: &Context, input: &mut egui::RawInput) {

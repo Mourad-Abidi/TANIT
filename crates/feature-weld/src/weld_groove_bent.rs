@@ -38,7 +38,7 @@
 use std::collections::BTreeMap;
 
 use cad_values::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_kernel::{
+use tanit_kernel::{
     Body, ChannelFill, FillOptions, KernelError, PathSeg, affine, edge_circle, edge_middle, edge_path, fill_channel, revolved_face_section, sweep,
 };
 

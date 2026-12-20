@@ -5,7 +5,7 @@
 use cad_geom::det::DetMath;
 use cad_values::{Plane, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::link::{Link, LinkGeom, LinkKind, LinkSource};
 use crate::model::{Result, Sketch, SketchError, in_range3, radius_in_range};
@@ -100,7 +100,7 @@ pub struct Wire {
 /// One exact piece of a 3D sketch curve ([`Wire::exact`]): a record curve on its interval.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WireCurve {
-    pub curve: solidcraft_kernel::api::record::brep::Curve,
+    pub curve: tanit_kernel::api::record::brep::Curve,
     pub interval: [f64; 2],
 }
 
@@ -108,7 +108,7 @@ impl WireCurve {
     /// The piece carried by the rigid motion `point` of points and `vector` of directions (a
     /// placement). `None` for an intersection curve, whose surfaces are not carried here.
     pub fn mapped(&self, point: &impl Fn(Vec3) -> Vec3, vector: &impl Fn(Vec3) -> Vec3) -> Option<WireCurve> {
-        use solidcraft_kernel::api::record::brep::{Curve, Frame};
+        use tanit_kernel::api::record::brep::{Curve, Frame};
         let a = |q: [f64; 3]| Vec3::new(q[0], q[1], q[2]);
         let b = |v: Vec3| [v.x, v.y, v.z];
         let p = |q: [f64; 3]| b(point(a(q)));
@@ -174,9 +174,9 @@ pub const MAX_FIT_POINTS: usize = 500;
 
 /// The polyline of a drawn 3D curve through `fit`: the point itself, the line, or the centripetal
 /// Catmull–Rom spline through the points (smooth, no overshoot loops), sampled
-/// ([`solidcraft_geom::catmull_rom`] has the curve itself, exactly).
+/// ([`tanit_geom::catmull_rom`] has the curve itself, exactly).
 pub fn fit_polyline(fit: &[Vec3]) -> Vec<Vec3> {
-    solidcraft_geom::catmull_rom::samples(fit)
+    tanit_geom::catmull_rom::samples(fit)
 }
 
 /// Fewest control points of a 3D control point spline: two would make a line.
@@ -208,18 +208,18 @@ pub fn control_curve(ctrl: &[Vec3], degree: u8) -> Option<WireCurve> {
     }
     let knots = control_knots(ctrl.len(), control_degree(ctrl.len(), degree));
     let points = ctrl.iter().map(|p| [p.x, p.y, p.z]).collect();
-    Some(WireCurve { curve: solidcraft_kernel::api::record::brep::Curve::Spline { knots, points }, interval: [0.0, 1.0] })
+    Some(WireCurve { curve: tanit_kernel::api::record::brep::Curve::Spline { knots, points }, interval: [0.0, 1.0] })
 }
 
 /// The polyline of the control point spline of `degree` over `ctrl`: each knot span as its
-/// Bézier piece ([`solidcraft_geom::bspline::segment`], the pieces a sweep follows), sampled
+/// Bézier piece ([`tanit_geom::bspline::segment`], the pieces a sweep follows), sampled
 /// evenly, from the first control point to the last. Empty when the spline does not evaluate.
 pub fn control_polyline(ctrl: &[Vec3], degree: u8) -> Vec<Vec3> {
     control_samples(ctrl, degree).unwrap_or_default()
 }
 
 fn control_samples(ctrl: &[Vec3], degree: u8) -> Option<Vec<Vec3>> {
-    use solidcraft_geom::bspline::{HPoint, bezier_point, segment};
+    use tanit_geom::bspline::{HPoint, bezier_point, segment};
     let (first, last) = (*ctrl.first()?, *ctrl.last()?);
     if ctrl.len() < 2 || degree == 0 {
         return None;
@@ -1032,10 +1032,10 @@ mod tests {
         let (start, end) = (dir(pts[0], pts[1]), dir(pts[n - 2], pts[n - 1]));
         let mid = |i: usize| dir(pts[i - 1], pts[i]).dot(dir(pts[i], pts[i + 1]));
         assert!(
-            start.dot(end) >= mid(solidcraft_geom::catmull_rom::SPAN_SAMPLES) - 1e-9,
+            start.dot(end) >= mid(tanit_geom::catmull_rom::SPAN_SAMPLES) - 1e-9,
             "turn at the close {}, at a fit point {}",
             start.dot(end),
-            mid(solidcraft_geom::catmull_rom::SPAN_SAMPLES)
+            mid(tanit_geom::catmull_rom::SPAN_SAMPLES)
         );
         let open = fit_polyline(&ring[..12]);
         assert_eq!(open.first(), ring.first());
@@ -1147,7 +1147,7 @@ mod tests {
         assert_eq!((pts.first(), pts.last()), (c.first(), c.last()));
         let joint = (c[1] + c[2] * 2.0 + c[3]) * 0.25;
         assert!(pts[CONTROL_SPAN_SAMPLES].dist(joint) < 1e-12, "{:?} is not {joint:?}", pts[CONTROL_SPAN_SAMPLES]);
-        let Some(WireCurve { curve: solidcraft_kernel::api::record::brep::Curve::Spline { knots, points }, interval }) = control_curve(&c, 3) else {
+        let Some(WireCurve { curve: tanit_kernel::api::record::brep::Curve::Spline { knots, points }, interval }) = control_curve(&c, 3) else {
             panic!("a control spline is a record spline")
         };
         assert_eq!(knots, vec![0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0]);

@@ -2,13 +2,13 @@
 //! Temporary sample geometry only: this is not a Drawing workspace or a file format.
 use cad_values::Vec2;
 use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
-use solidcraft_engine::Session;
-use solidcraft_engine::geom::drawing_break::{Band, BreakMap};
-use solidcraft_engine::geom::drawing_view::Scale;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::schema::drawing_break::{BreakBand, PreviewParams, PreviewResult};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::tr_label as tr;
+use tanit_engine::Session;
+use tanit_engine::geom::drawing_break::{Band, BreakMap};
+use tanit_engine::geom::drawing_view::Scale;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::schema::drawing_break::{BreakBand, PreviewParams, PreviewResult};
+use tanit_theme::Tokens;
+use tanit_ui_text::tr_label as tr;
 
 use crate::ui_kit::{self, Button};
 
@@ -86,7 +86,7 @@ impl BreakPreview {
     }
 
     fn map(&self) -> Result<BreakMap, String> {
-        let scale: Scale = self.scale_text().parse().map_err(|e: solidcraft_engine::geom::drawing_view::Invalid| e.to_string())?;
+        let scale: Scale = self.scale_text().parse().map_err(|e: tanit_engine::geom::drawing_view::Invalid| e.to_string())?;
         let bands: Vec<_> = self.bands.iter().map(|b| Band { start: b.start, end: b.end, gap_mm: b.gap_mm }).collect();
         BreakMap::new(self.angle.to_radians(), Vec2::new(1.0, 0.0), scale, &bands).map_err(|e| e.to_string())
     }

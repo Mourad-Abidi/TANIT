@@ -17,7 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
-use solidcraft_sketch::{LinkKind, LinkSource, Sketch};
+use tanit_sketch::{LinkKind, LinkSource, Sketch};
 
 pub fn step(v: &mut Value) -> crate::Result<()> {
     let Some(features) = v.get_mut("features").and_then(Value::as_array_mut) else { return Ok(()) };
@@ -30,7 +30,7 @@ pub fn step(v: &mut Value) -> crate::Result<()> {
         let (Some(id), Some(raw)) = (feature.get("id").and_then(Value::as_u64), feature.get("sketch")) else { continue };
         // Only a bounded sketch holding an automatic face projection is of interest: leave the rest
         // alone, unjudged.
-        let bounded = raw.get("curves").and_then(Value::as_array).is_some_and(|curves| curves.len() <= solidcraft_sketch::MAX_LINK_ENTITIES);
+        let bounded = raw.get("curves").and_then(Value::as_array).is_some_and(|curves| curves.len() <= tanit_sketch::MAX_LINK_ENTITIES);
         let projects_a_face = raw
             .get("links")
             .and_then(Value::as_array)
@@ -77,7 +77,7 @@ pub fn step(v: &mut Value) -> crate::Result<()> {
 /// holes, and nothing else bounds a profile.
 fn face_only_sketch(raw: &Value) -> Option<(String, BTreeSet<String>)> {
     // Keep migration work bounded even before the typed document has been validated.
-    if raw.get("curves").and_then(Value::as_array).is_none_or(|curves| curves.len() > solidcraft_sketch::MAX_LINK_ENTITIES) {
+    if raw.get("curves").and_then(Value::as_array).is_none_or(|curves| curves.len() > tanit_sketch::MAX_LINK_ENTITIES) {
         return None;
     }
     let sketch: Sketch = serde_json::from_value(raw.clone()).ok()?;
@@ -95,7 +95,7 @@ fn face_only_sketch(raw: &Value) -> Option<(String, BTreeSet<String>)> {
     if ids.len() != sketch.curves.len() {
         return None;
     }
-    let search = solidcraft_sketch::find_profiles_checked(&sketch);
+    let search = tanit_sketch::find_profiles_checked(&sketch);
     let [profile] = search.profiles.as_slice() else { return None };
     let (outer, holes) = profile.whole_curve_boundaries()?;
     (!search.incomplete && holes.is_empty() && outer.iter().cloned().collect::<BTreeSet<_>>() == ids).then(|| (link.id.clone(), ids))

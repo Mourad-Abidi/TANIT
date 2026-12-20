@@ -3,7 +3,7 @@
 //! (90°/20 mm over 150 mm, then 45°/15 mm over 50 mm) and the three-stretch variant. A change that
 //! moves the bend geometry shows up here as a different volume.
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 fn run(s: &mut Session, id: &str, params: Value) -> Value {
     s.execute(id, &params).unwrap_or_else(|e| panic!("{id} {params}: {e}"))

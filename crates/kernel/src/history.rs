@@ -1,12 +1,12 @@
-//! The router's body history, as `solidcraft_kernel::history`: the record's history types, the
+//! The router's body history, as `tanit_kernel::history`: the record's history types, the
 //! faces each edge separates, and what a history needs a body for ([`BodyHistory`]). The build
 //! with solidcore names solidcore's own trait, the one its operations write histories with; the
 //! build without it has the same trait over its own bodies.
 
-pub use solidcraft_kernel_api::history::edge_faces;
-pub use solidcraft_kernel_api::record::brep::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, Side};
+pub use tanit_kernel_api::history::edge_faces;
+pub use tanit_kernel_api::record::brep::history::{Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History, Side};
 #[cfg(feature = "solidcore")]
-pub use solidcraft_kernel_solidcore::history::BodyHistory;
+pub use tanit_kernel_solidcore::history::BodyHistory;
 
 #[cfg(not(feature = "solidcore"))]
 use crate::{Body, FaceSource, KernelError, Result};
@@ -32,7 +32,7 @@ pub trait BodyHistory {
 impl BodyHistory for History {
     fn identity(body: &Body) -> History {
         let topology = body.topology();
-        solidcraft_kernel_api::history::identity(body.face_count(), (0..topology.edge_count()).map(|edge| topology.edge_faces(edge)))
+        tanit_kernel_api::history::identity(body.face_count(), (0..topology.edge_count()).map(|edge| topology.edge_faces(edge)))
     }
 
     fn check(&self, result: &Body, operands: &[&Body]) -> Result<()> {
@@ -41,6 +41,6 @@ impl BodyHistory for History {
     }
 
     fn face_sources(&self, _operands: &[&Body]) -> Vec<Option<FaceSource>> {
-        solidcraft_kernel_api::history::carried_sources(self, |_, _| None)
+        tanit_kernel_api::history::carried_sources(self, |_, _| None)
     }
 }

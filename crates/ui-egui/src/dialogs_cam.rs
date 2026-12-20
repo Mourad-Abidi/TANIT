@@ -6,9 +6,9 @@
 
 use crate::dialogs::tool_body::ToolBody;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::joints::JointKind;
+use tanit_engine::Sel;
+use tanit_engine::Session;
+use tanit_engine::doc::joints::JointKind;
 
 use super::{ROUND, joint_row, occurrence, pick, picked_radius, trim, turn};
 use crate::SolveApp;
@@ -95,7 +95,7 @@ pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, f: &mut CamForm, input
     let s = &app.session;
     let (cams, followers) = (joints_of(s, &[JointKind::Revolute]), joints_of(s, &[JointKind::Slider, JointKind::Revolute]));
     if cams.is_empty() || followers.len() < 2 && followers.iter().all(|j| cams.iter().any(|c| c.0 == j.0)) {
-        host.show([Field::hint("cam_missing_joints", solidcraft_ui_text::tr_label("needs a joint that turns and one that slides or swings"))]);
+        host.show([Field::hint("cam_missing_joints", tanit_ui_text::tr_label("needs a joint that turns and one that slides or swings"))]);
         return false;
     }
     // A profile picked on a part chooses the joint that part turns on, once.
@@ -114,7 +114,7 @@ pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, f: &mut CamForm, input
     }
     joint_row(host, "Cam", "cam_a", &cams, &mut f.a);
     joint_row(host, "Follower", "cam_b", &followers, &mut f.b);
-    let labels = FOLLOWER_LABELS.map(solidcraft_ui_text::tr_label);
+    let labels = FOLLOWER_LABELS.map(tanit_ui_text::tr_label);
     host.show([Field::choice("cam_follower", "Type", &mut f.follower, &labels)]);
 
     let mut fields = Vec::new();
@@ -122,11 +122,11 @@ pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, f: &mut CamForm, input
     if FOLLOWERS.get(f.follower) == Some(&"roller") {
         match (pick(inputs, ROLLER), picked_radius(s, inputs, ROLLER)) {
             (_, Some(r)) => {
-                picked_radius_text = format!("{} mm  ({})", trim(r), solidcraft_ui_text::tr_label("picked"));
+                picked_radius_text = format!("{} mm  ({})", trim(r), tanit_ui_text::tr_label("picked"));
                 fields.push(Field::value("cam_radius", "Radius", &picked_radius_text));
             }
             (Some(_), None) => {
-                fields.push(Field::value("cam_radius_error", "Radius", solidcraft_ui_text::tr_label("not a round face")));
+                fields.push(Field::value("cam_radius_error", "Radius", tanit_ui_text::tr_label("not a round face")));
             }
             (None, None) => fields.push(Field::expr("cam_radius", "Radius", &mut f.radius, "")),
         }
@@ -137,7 +137,7 @@ pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, f: &mut CamForm, input
     let label = if f.animate { tr!("ui.joint_stop") } else { tr!("ui.joint_play") };
     host.show([Field::labeled_action("animate", "Animate", label, true, &mut toggle_animation)
         .target("dialog:Animate")
-        .with_help(solidcraft_ui_text::tr_label("Play the joint's motion in the view"))]);
+        .with_help(tanit_ui_text::tr_label("Play the joint's motion in the view"))]);
     if toggle_animation {
         f.animate = !f.animate;
     }

@@ -4,7 +4,7 @@
 //! Rust panic: the panic hook never runs and the next start only found "an unclean exit". An
 //! unhandled-exception filter now writes, before the process goes, a small JSON file with the
 //! exception code, the faulting module and the offset into it, and a minidump, next to the run's
-//! crash journal (`solidcraft_engine::crash::native_paths`). The next start puts both into the
+//! crash journal (`tanit_engine::crash::native_paths`). The next start puts both into the
 //! unclean exit's report, with the startup step the journal says the app was in.
 //!
 //! Installing an exception filter and asking the system which module holds an address have no
@@ -47,9 +47,9 @@ const STATUS_ACCESS_VIOLATION: u32 = 0xC000_0005;
 const STATUS_IN_PAGE_ERROR: u32 = 0xC000_0006;
 const STATUS_STACK_OVERFLOW: u32 = 0xC000_00FD;
 
-/// Catch native crashes from now on (after `solidcraft_engine::crash::install`; nothing without it).
+/// Catch native crashes from now on (after `tanit_engine::crash::install`; nothing without it).
 pub fn install() {
-    let Some((info, dump)) = solidcraft_engine::crash::native_paths() else { return };
+    let Some((info, dump)) = tanit_engine::crash::native_paths() else { return };
     let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
     if PATHS.set(Paths { info: wide(&info), dump: wide(&dump) }).is_ok() {
         set_filter();
@@ -241,15 +241,15 @@ mod tests {
     #[test]
     fn child() {
         let Some(dir) = std::env::var_os("SOLIDCRAFT_NATIVE_CRASH_CHILD") else { return };
-        let build = solidcraft_engine::crash::Build { version: "9.9.9", commit: "abc1234", built: "2026-10-14" };
-        let fresh = solidcraft_engine::crash::install(PathBuf::from(dir), build);
+        let build = tanit_engine::crash::Build { version: "9.9.9", commit: "abc1234", built: "2026-10-14" };
+        let fresh = tanit_engine::crash::install(PathBuf::from(dir), build);
         println!("FRESH {}", serde_json::to_string(&fresh).unwrap_or_default());
         if std::env::var_os("SOLIDCRAFT_NATIVE_CRASH_FAULT").is_none() {
-            solidcraft_engine::crash::end_session();
+            tanit_engine::crash::end_session();
             return;
         }
         super::install();
-        solidcraft_engine::crash::phase("device creation");
+        tanit_engine::crash::phase("device creation");
         // SAFETY: none; this is the crash under test (a read of address 16, as a null struct
         // pointer's field would be).
         let v = unsafe { std::ptr::read_volatile(16 as *const u64) };
@@ -282,9 +282,9 @@ mod tests {
         // The next start reports it.
         let out = run(&dir, false);
         assert!(out.status.success(), "{out:?}");
-        let reports = solidcraft_engine::crash::list(&dir);
+        let reports = tanit_engine::crash::list(&dir);
         assert_eq!(reports.len(), 1, "{reports:?}");
-        let r = solidcraft_engine::crash::read(&dir, &reports[0].id).unwrap();
+        let r = tanit_engine::crash::read(&dir, &reports[0].id).unwrap();
         assert!(r["message"].as_str().unwrap().contains("EXCEPTION_ACCESS_VIOLATION (0xC0000005) in solidcraft"), "{r}");
         assert!(r["message"].as_str().unwrap().contains("during startup (device creation"), "{r}");
         assert!(r.get("minidump_path").is_some(), "{r}");

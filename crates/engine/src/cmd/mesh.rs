@@ -2,9 +2,9 @@
 //! one.
 
 use serde_json::{Value, json};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::{FeatureKind, MeshConvertMethod};
-use solidcraft_geom::PlaneGeom;
+use tanit_doc::expr::Kind;
+use tanit_doc::{FeatureKind, MeshConvertMethod};
+use tanit_geom::PlaneGeom;
 
 use super::{
     CommandSpec,
@@ -174,11 +174,11 @@ pub(crate) fn stack_extrudes(ats: &[f64], step: f64, far: f64) -> Vec<Option<f64
 }
 
 /// The outer curve ids of a sketch's material profiles, by the rule an extrude takes when it is
-/// given none ([`solidcraft_doc::material_profiles`]). Read from the sketch, not the model: the
+/// given none ([`tanit_doc::material_profiles`]). Read from the sketch, not the model: the
 /// model is evaluated once the whole stack is made. A section's fitted outlines never cross, so it
 /// has no enclosed gaps.
-fn material_outlines(profiles: &[solidcraft_sketch::Profile]) -> Vec<Vec<String>> {
-    solidcraft_doc::material_profiles(profiles, &[]).into_iter().map(|p| p.outer_curves.clone()).collect()
+fn material_outlines(profiles: &[tanit_sketch::Profile]) -> Vec<Vec<String>> {
+    tanit_doc::material_profiles(profiles, &[]).into_iter().map(|p| p.outer_curves.clone()).collect()
 }
 
 /// A length key: `None` when absent, else its value in mm, refused when it doesn't evaluate as a
@@ -209,12 +209,11 @@ fn section_stack(s: &mut Session, p: &Value) -> Result<Value> {
     // are in, as Fit Curves reads it.
     let owner = s.doc.model_body_component(source);
     let at_top = s.active_component == 0 && s.active_occurrence_path.is_none();
-    let measured: solidcraft_kernel::Body = if owner == s.active_component {
+    let measured: tanit_kernel::Body = if owner == s.active_component {
         source.body.clone()
     } else if at_top && s.doc.component_within(owner, s.active_component) {
         let world = s.world_state()?;
-        let placed: Vec<&solidcraft_doc::ModelBody> =
-            world.bodies.iter().filter(|b| s.own_body_name(&b.name).as_deref() == Some(body.as_str())).collect();
+        let placed: Vec<&tanit_doc::ModelBody> = world.bodies.iter().filter(|b| s.own_body_name(&b.name).as_deref() == Some(body.as_str())).collect();
         match placed.as_slice() {
             [one] => one.body.clone(),
             _ => {
@@ -259,7 +258,7 @@ fn section_stack(s: &mut Session, p: &Value) -> Result<Value> {
     let vals = s.doc.evaluation_values();
     let plane = s.doc.resolve_plane_in(&vals, &base, 0, s.active_component, Some(state.as_ref())).map_err(|e| bad(cmd, e.to_string()))?;
     let v3 = |v: cad_values::Vec3| [v.x, v.y, v.z];
-    let reach = solidcraft_kernel::affine::span_along(v3(bounds.min), v3(bounds.max), v3(plane.origin), v3(plane.normal()))
+    let reach = tanit_kernel::affine::span_along(v3(bounds.min), v3(bounds.max), v3(plane.origin), v3(plane.normal()))
         .map_err(|_| bad(cmd, "the mesh body's reach along the plane's normal is not a finite length"))?;
     let from = length(s, p, "from", cmd)?.unwrap_or(reach[0]);
     let to = length(s, p, "to", cmd)?.unwrap_or(reach[1]);
@@ -353,7 +352,7 @@ fn section_stack(s: &mut Session, p: &Value) -> Result<Value> {
             }
             // Read from the sketch itself: the model is evaluated once the whole stack is made.
             let outlines =
-                super::sketch_store::read(&s.doc, *sketch).map(|sk| material_outlines(&solidcraft_sketch::find_profiles(sk))).unwrap_or_default();
+                super::sketch_store::read(&s.doc, *sketch).map(|sk| material_outlines(&tanit_sketch::find_profiles(sk))).unwrap_or_default();
             if outlines.is_empty() {
                 skipped.push(SkippedSection { sketch: *sketch, reason: "no closed outline to extrude".into() });
                 continue;
@@ -525,7 +524,7 @@ fn reduce(s: &mut Session, p: &Value) -> Result<Value> {
 /// The facet of the mesh body `b` nearest `p` and its distance: a mesh body has no exact faces, its
 /// facets (the faces its triangles are grouped in) are its faces. `None` for a B-rep body, whose
 /// faces are found on its exact geometry, or a mesh with no triangle.
-pub(crate) fn nearest_facet(b: &solidcraft_doc::ModelBody, p: cad_values::Vec3) -> Option<(u32, f64)> {
+pub(crate) fn nearest_facet(b: &tanit_doc::ModelBody, p: cad_values::Vec3) -> Option<(u32, f64)> {
     if !b.body.is_mesh() {
         return None;
     }
@@ -543,8 +542,8 @@ pub(crate) fn nearest_facet(b: &solidcraft_doc::ModelBody, p: cad_values::Vec3) 
 
 /// The normals of facet `facet`'s triangles of the mesh body `b`, in triangle order (a degenerate
 /// triangle has none). Empty for a B-rep body, whose face normals come from its exact surface.
-pub(crate) fn facet_normals(b: &solidcraft_doc::ModelBody, facet: u32) -> Vec<cad_values::Vec3> {
-    use solidcraft_geom::prelude::*;
+pub(crate) fn facet_normals(b: &tanit_doc::ModelBody, facet: u32) -> Vec<cad_values::Vec3> {
+    use tanit_geom::prelude::*;
     if !b.body.is_mesh() {
         return Vec::new();
     }
@@ -560,7 +559,7 @@ pub(crate) fn facet_normals(b: &solidcraft_doc::ModelBody, facet: u32) -> Vec<ca
 
 /// The distance from `p` to the triangle abc (to its nearest side for a degenerate one: infinite).
 pub(crate) fn point_triangle_dist(p: cad_values::Vec3, a: cad_values::Vec3, b: cad_values::Vec3, c: cad_values::Vec3) -> f64 {
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
     let n = (b - a).cross(c - a);
     let Some(nn) = n.normalized() else { return f64::INFINITY };
     let h = (p - a).dot(nn);

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use solidcraft_engine::panels::*;
+use tanit_engine::panels::*;
 
 use super::*;
 
@@ -14,8 +14,8 @@ fn bottom(bounds: LogicalRect) -> f32 {
     bounds.origin.y + bounds.size.height
 }
 
-fn surface_test_palette(dark: bool) -> solidcraft_theme::Tokens {
-    let mut tokens = if dark { solidcraft_theme::Tokens::dark() } else { solidcraft_theme::Tokens::light() };
+fn surface_test_palette(dark: bool) -> tanit_theme::Tokens {
+    let mut tokens = if dark { tanit_theme::Tokens::dark() } else { tanit_theme::Tokens::light() };
     tokens.panel = if dark { egui::Color32::BLACK } else { egui::Color32::WHITE };
     tokens.toolbar = tokens.panel;
     let ink = if dark { egui::Color32::WHITE } else { egui::Color32::BLACK };
@@ -30,7 +30,7 @@ fn surface_test_palette(dark: bool) -> solidcraft_theme::Tokens {
 #[test]
 fn panel_surface_policy_keeps_disabled_host_storage_small() {
     assert!(
-        std::mem::size_of::<HostSurfaceStyle>() < std::mem::size_of::<solidcraft_theme::Tokens>(),
+        std::mem::size_of::<HostSurfaceStyle>() < std::mem::size_of::<tanit_theme::Tokens>(),
         "disabled host policy must not embed whole palettes in SolveApp"
     );
 }
@@ -39,7 +39,7 @@ fn panel_surface_policy_keeps_disabled_host_storage_small() {
 fn panel_surface_contrast_covers_actual_light_dark_and_bundled_high_contrast() {
     crate::test_support::host_data();
     use egui::Color32;
-    use solidcraft_color::srgb::{decode8, encode8};
+    use tanit_color::srgb::{decode8, encode8};
     let high_contrast = crate::theme_files::resolve(crate::theme_files::find("high-contrast", &[]).unwrap());
     // Independent stored-premultiplied source-over for both real renderer target
     // formats. This does not call the production contrast/bounds predicate.
@@ -54,17 +54,15 @@ fn panel_surface_contrast_covers_actual_light_dark_and_bundled_high_contrast() {
         };
         Color32::from_rgb(channel(source.r(), ground.r()), channel(source.g(), ground.g()), channel(source.b(), ground.b()))
     };
-    let inks = |tokens: &solidcraft_theme::Tokens| [tokens.text, tokens.text_dim, tokens.form_ink, tokens.form_dim, tokens.dialog_label];
-    for (name, authored) in
-        [("light", solidcraft_theme::Tokens::light()), ("dark", solidcraft_theme::Tokens::dark()), ("high-contrast", high_contrast)]
-    {
+    let inks = |tokens: &tanit_theme::Tokens| [tokens.text, tokens.text_dim, tokens.form_ink, tokens.form_dim, tokens.dialog_label];
+    for (name, authored) in [("light", tanit_theme::Tokens::light()), ("dark", tanit_theme::Tokens::dark()), ("high-contrast", high_contrast)] {
         let ctx = egui::Context::default();
-        let _scope = solidcraft_theme::scoped_panel_tokens(authored);
+        let _scope = tanit_theme::scoped_panel_tokens(authored);
         assert!(inks(&authored).iter().all(|ink| ink.a() == 255), "these shipped canonical ink pairs are opaque: {name}");
         for floating in [false, true] {
             let raw = crate::ui_kit::panel_host_frame(&ctx, floating).fill.to_srgba_unmultiplied();
             let opaque = Color32::from_rgb(raw[0], raw[1], raw[2]);
-            let impossible = inks(&authored).iter().any(|ink| solidcraft_theme::contrast_ratio(*ink, opaque) < 4.5);
+            let impossible = inks(&authored).iter().any(|ink| tanit_theme::contrast_ratio(*ink, opaque) < 4.5);
             for translucency_percent in [0.0_f32, 50.0, 100.0] {
                 let requested = 1.0 - translucency_percent / 100.0;
                 let style = HostSurfaceStyle::capture(&ctx, false, Some(requested), None);
@@ -74,11 +72,11 @@ fn panel_surface_contrast_covers_actual_light_dark_and_bundled_high_contrast() {
                     ContrastOutcome::Readable { effective_background_alpha } => {
                         assert!(*effective_background_alpha >= requested);
                         for (before, after) in inks(&authored).into_iter().zip(inks(palette)) {
-                            if solidcraft_theme::contrast_ratio(before, opaque) >= 4.5 {
+                            if tanit_theme::contrast_ratio(before, opaque) >= 4.5 {
                                 assert_eq!(before, after, "ordinary resolution preserves every readable canonical ink: {name}");
                             } else {
                                 assert!(impossible);
-                                assert!(solidcraft_theme::contrast_ratio(after, opaque) >= 4.5, "an unreadable ink is lifted: {name}");
+                                assert!(tanit_theme::contrast_ratio(after, opaque) >= 4.5, "an unreadable ink is lifted: {name}");
                             }
                         }
                     }
@@ -92,7 +90,7 @@ fn panel_surface_contrast_covers_actual_light_dark_and_bundled_high_contrast() {
                         for ink in inks(palette) {
                             let physical_ink = blend(ink, background, linear);
                             assert!(
-                                solidcraft_theme::contrast_ratio(physical_ink, background) >= 4.5,
+                                tanit_theme::contrast_ratio(physical_ink, background) >= 4.5,
                                 "{name}: primary/muted text at translucency {translucency_percent}, viewport {viewport}, linear={linear}"
                             );
                         }
@@ -108,7 +106,7 @@ fn captured_panel_surfaces_protect_all_inks_at_requested_translucencies() {
     let ctx = egui::Context::default();
     for dark in [false, true] {
         let tokens = surface_test_palette(dark);
-        let _scope = solidcraft_theme::scoped_panel_tokens(tokens);
+        let _scope = tanit_theme::scoped_panel_tokens(tokens);
         for translucency_percent in [0.0_f32, 50.0, 100.0] {
             let opacity = 1.0 - translucency_percent / 100.0;
             let style = HostSurfaceStyle::capture(&ctx, false, Some(opacity), None);
@@ -120,11 +118,11 @@ fn captured_panel_surfaces_protect_all_inks_at_requested_translucencies() {
                 assert!(effective_background_alpha >= opacity);
                 assert_eq!(effective_background_alpha, f32::from(appearance.fill.a()) / 255.0);
                 assert_eq!(style.palette(appearance), &tokens);
-                assert!(solidcraft_theme::panel_surface_readable(appearance.fill, style.palette(appearance)));
+                assert!(tanit_theme::panel_surface_readable(appearance.fill, style.palette(appearance)));
                 if appearance.fill.a() > (opacity * 255.0).ceil() as u8 {
                     let [r, g, b, alpha] = appearance.fill.to_srgba_unmultiplied();
                     let previous = egui::Color32::from_rgba_unmultiplied(r, g, b, alpha - 1);
-                    assert!(!solidcraft_theme::panel_surface_readable(previous, &tokens), "chosen byte is the first readable candidate");
+                    assert!(!tanit_theme::panel_surface_readable(previous, &tokens), "chosen byte is the first readable candidate");
                 }
             }
             assert_eq!(style.appearance(PanelSurface::Opaque, false).fill.a(), 255);
@@ -139,19 +137,19 @@ fn panel_contrast_checks_interior_luminance_and_translucent_muted_inks() {
     // viewport background can match it exactly. Endpoint checks alone are false.
     let middle = egui::Color32::from_gray(117);
     tokens.form_dim = middle;
-    assert!(solidcraft_theme::contrast_ratio(middle, egui::Color32::BLACK) >= 4.5);
-    assert!(solidcraft_theme::contrast_ratio(middle, egui::Color32::WHITE) >= 4.5);
-    assert!(!solidcraft_theme::panel_surface_readable(egui::Color32::TRANSPARENT, &tokens));
+    assert!(tanit_theme::contrast_ratio(middle, egui::Color32::BLACK) >= 4.5);
+    assert!(tanit_theme::contrast_ratio(middle, egui::Color32::WHITE) >= 4.5);
+    assert!(!tanit_theme::panel_surface_readable(egui::Color32::TRANSPARENT, &tokens));
     tokens.form_dim = egui::Color32::from_rgba_unmultiplied(0, 0, 0, 240);
-    assert!(solidcraft_theme::panel_surface_readable(egui::Color32::WHITE, &tokens), "RGBA ink is composited rather than rejected");
+    assert!(tanit_theme::panel_surface_readable(egui::Color32::WHITE, &tokens), "RGBA ink is composited rather than rejected");
     tokens.form_dim = egui::Color32::TRANSPARENT;
-    assert!(!solidcraft_theme::panel_surface_readable(egui::Color32::WHITE, &tokens), "invisible muted ink cannot satisfy contrast");
+    assert!(!tanit_theme::panel_surface_readable(egui::Color32::WHITE, &tokens), "invisible muted ink cannot satisfy contrast");
 }
 
 #[test]
 fn panel_contrast_encloses_actual_premultiplied_gpu_blends() {
     use egui::Color32;
-    use solidcraft_color::srgb::{decode8, encode8};
+    use tanit_color::srgb::{decode8, encode8};
     // Independent physical source-over oracle: read stored premultiplied bytes,
     // never the production readability predicate or unpremultiplication helper.
     let physical = |source: Color32, background: Color32, linear: bool, dither: f64| {
@@ -171,10 +169,10 @@ fn panel_contrast_encloses_actual_premultiplied_gpu_blends() {
     let premultiplied = Color32::from_rgba_premultiplied(32, 32, 32, 128);
     let ground = Color32::from_gray(1);
     assert_eq!(physical(premultiplied, ground, false, 0.0), Color32::from_gray(32));
-    assert_eq!(solidcraft_theme::composite(premultiplied, ground), Color32::from_gray(33), "round-trip reconstruction is a different blend");
+    assert_eq!(tanit_theme::composite(premultiplied, ground), Color32::from_gray(33), "round-trip reconstruction is a different blend");
     for background in [0, 1, 64, 117, 192, 254, 255] {
         let ground = Color32::from_gray(background);
-        let (low, high) = solidcraft_theme::panel_composite_bounds(premultiplied, ground);
+        let (low, high) = tanit_theme::panel_composite_bounds(premultiplied, ground);
         for (linear, dither) in [(false, -0.475), (false, 0.0), (false, 0.475), (true, 0.0)] {
             let actual = physical(premultiplied, ground, linear, dither);
             assert!(low.r() <= actual.r() && actual.r() <= high.r(), "actual stored-byte blend lies inside conservative bounds");
@@ -184,7 +182,7 @@ fn panel_contrast_encloses_actual_premultiplied_gpu_blends() {
     for dark in [false, true] {
         let mut tokens = surface_test_palette(dark);
         tokens.form_dim = if dark { Color32::from_rgba_unmultiplied(255, 255, 255, 240) } else { Color32::from_rgba_unmultiplied(0, 0, 0, 240) };
-        let _scope = solidcraft_theme::scoped_panel_tokens(tokens);
+        let _scope = tanit_theme::scoped_panel_tokens(tokens);
         let style = HostSurfaceStyle::capture(&ctx, false, Some(0.0), None);
         let appearance = style.appearance(PanelSurface::Translucent, false);
         assert!(matches!(appearance.contrast, Some(ContrastOutcome::Readable { .. })));
@@ -194,7 +192,7 @@ fn panel_contrast_encloses_actual_premultiplied_gpu_blends() {
                 for ink in [tokens.text, tokens.text_dim, tokens.form_ink, tokens.form_dim, tokens.dialog_label] {
                     let text = physical(ink, background, linear, 0.0);
                     assert!(
-                        solidcraft_theme::contrast_ratio(text, background) >= 4.5,
+                        tanit_theme::contrast_ratio(text, background) >= 4.5,
                         "independent framebuffer blend preserves both primary and muted text"
                     );
                 }
@@ -208,18 +206,18 @@ fn panel_surface_cache_tracks_dark_mode_even_with_identical_authored_tokens() {
     struct RestoreDark(bool);
     impl Drop for RestoreDark {
         fn drop(&mut self) {
-            solidcraft_theme::set_dark(self.0);
+            tanit_theme::set_dark(self.0);
         }
     }
-    let _restore = RestoreDark(solidcraft_theme::is_dark());
+    let _restore = RestoreDark(tanit_theme::is_dark());
     let ctx = egui::Context::default();
     let mut tokens = surface_test_palette(false);
     // A translucent-clear ink cannot be lifted, so only the known-theme fallback reads.
     tokens.form_dim = egui::Color32::TRANSPARENT;
-    let _scope = solidcraft_theme::scoped_panel_tokens(tokens);
-    solidcraft_theme::set_dark(false);
+    let _scope = tanit_theme::scoped_panel_tokens(tokens);
+    tanit_theme::set_dark(false);
     let light = HostSurfaceStyle::capture(&ctx, false, Some(0.5), None);
-    solidcraft_theme::set_dark(true);
+    tanit_theme::set_dark(true);
     let dark = HostSurfaceStyle::capture(&ctx, false, Some(0.5), Some(&light));
     let light_appearance = light.appearance(PanelSurface::Translucent, false);
     let dark_appearance = dark.appearance(PanelSurface::Translucent, false);
@@ -234,7 +232,7 @@ fn invalid_panel_theme_reports_failure_and_uses_opaque_known_tokens() {
     // A translucent-clear ink cannot be lifted, so only the known-theme fallback reads.
     tokens.form_dim = egui::Color32::TRANSPARENT;
     tokens.space_4 = 7.0;
-    let _scope = solidcraft_theme::scoped_panel_tokens(tokens);
+    let _scope = tanit_theme::scoped_panel_tokens(tokens);
     for override_alpha in [Some(0.5), Some(f32::NAN), Some(f32::INFINITY), Some(-0.1), Some(1.1)] {
         let style = HostSurfaceStyle::capture(&ctx, false, override_alpha, None);
         let appearance = style.appearance(PanelSurface::Translucent, false);
@@ -245,7 +243,7 @@ fn invalid_panel_theme_reports_failure_and_uses_opaque_known_tokens() {
         };
         assert_eq!(appearance.contrast, Some(ContrastOutcome::RetainReadableFallback { reason: expected }));
         assert_eq!(appearance.fill.a(), 255);
-        assert!(solidcraft_theme::panel_surface_readable(appearance.fill, style.palette(appearance)));
+        assert!(tanit_theme::panel_surface_readable(appearance.fill, style.palette(appearance)));
         assert_eq!(style.palette(appearance).space_4, tokens.space_4, "fallback does not change layout metrics");
         let cached = HostSurfaceStyle::capture(&ctx, false, override_alpha, Some(&style));
         assert_eq!(cached, style, "even an invalid raw NaN override has a stable bitwise cache key");
@@ -260,16 +258,16 @@ fn built_in_themes_keep_their_own_panel_colours_and_lift_only_failing_inks() {
     struct RestoreDark(bool);
     impl Drop for RestoreDark {
         fn drop(&mut self) {
-            solidcraft_theme::set_dark(self.0);
+            tanit_theme::set_dark(self.0);
         }
     }
-    let _restore = RestoreDark(solidcraft_theme::is_dark());
-    let inks = |t: &solidcraft_theme::Tokens| [t.text, t.text_dim, t.form_ink, t.form_dim, t.dialog_label];
+    let _restore = RestoreDark(tanit_theme::is_dark());
+    let inks = |t: &tanit_theme::Tokens| [t.text, t.text_dim, t.form_ink, t.form_dim, t.dialog_label];
     let mut lifted = Vec::new();
     for theme in crate::theme_files::builtin() {
         let authored = crate::theme_files::resolve(theme);
-        solidcraft_theme::set_dark(theme.base.is_dark());
-        let _scope = solidcraft_theme::scoped_panel_tokens(authored);
+        tanit_theme::set_dark(theme.base.is_dark());
+        let _scope = tanit_theme::scoped_panel_tokens(authored);
         let ctx = egui::Context::default();
         let style = HostSurfaceStyle::capture(&ctx, false, None, None);
         let appearance = style.appearance(PanelSurface::Opaque, false);
@@ -278,12 +276,12 @@ fn built_in_themes_keep_their_own_panel_colours_and_lift_only_failing_inks() {
         let own = crate::ui_kit::panel_host_frame(&ctx, false).fill.to_opaque();
         assert_eq!(appearance.fill.to_opaque(), own, "{id}: the panel keeps its own fill");
         let palette = style.palette(appearance);
-        assert!(solidcraft_theme::panel_surface_readable(appearance.fill, palette), "{id}");
+        assert!(tanit_theme::panel_surface_readable(appearance.fill, palette), "{id}");
         for (before, after) in inks(&authored).into_iter().zip(inks(palette)) {
-            if solidcraft_theme::contrast_ratio(before, own) >= 4.5 {
+            if tanit_theme::contrast_ratio(before, own) >= 4.5 {
                 assert_eq!(before, after, "{id}: a readable ink stays as authored");
             } else {
-                assert!(solidcraft_theme::contrast_ratio(after, own) >= 4.5, "{id}: a lifted ink reads");
+                assert!(tanit_theme::contrast_ratio(after, own) >= 4.5, "{id}: a lifted ink reads");
             }
         }
         if inks(&authored) != inks(palette) {
@@ -302,7 +300,7 @@ fn built_in_themes_keep_their_own_panel_colours_and_lift_only_failing_inks() {
                     appearance.fill,
                     style.paint_palette(appearance),
                     |_, _| {
-                        painted = Some(solidcraft_theme::Tokens::get());
+                        painted = Some(tanit_theme::Tokens::get());
                     },
                 );
             });
@@ -323,7 +321,7 @@ fn panel_surface_capture_matches_shared_frames_and_respects_accessibility() {
     let ctx = egui::Context::default();
     let mut tokens = surface_test_palette(false);
     tokens.toolbar = egui::Color32::from_rgba_unmultiplied(220, 230, 240, 180);
-    let _scope = solidcraft_theme::scoped_panel_tokens(tokens);
+    let _scope = tanit_theme::scoped_panel_tokens(tokens);
     let style = HostSurfaceStyle::capture(&ctx, false, None, None);
     for floating in [false, true] {
         assert_eq!(style.appearance(PanelSurface::Translucent, floating).fill, tokens.toolbar);
@@ -334,36 +332,36 @@ fn panel_surface_capture_matches_shared_frames_and_respects_accessibility() {
     for floating in [false, true] {
         let appearance = forced.appearance(PanelSurface::Translucent, floating);
         assert_eq!(appearance.fill.a(), 255);
-        assert!(solidcraft_theme::panel_surface_readable(appearance.fill, forced.palette(appearance)));
+        assert!(tanit_theme::panel_surface_readable(appearance.fill, forced.palette(appearance)));
     }
     let second_context = egui::Context::default();
     assert_eq!(HostSurfaceStyle::capture(&second_context, false, None, Some(&style)), style);
     let mut changed = tokens;
     changed.text_dim = egui::Color32::from_gray(20);
-    let _changed = solidcraft_theme::scoped_panel_tokens(changed);
+    let _changed = tanit_theme::scoped_panel_tokens(changed);
     assert_ne!(HostSurfaceStyle::capture(&ctx, false, None, Some(&style)), style);
 }
 
 #[test]
 fn panel_paint_palette_scope_restores_nested_tokens_without_changing_base_theme() {
-    let before = solidcraft_theme::Tokens::get();
-    let base = solidcraft_theme::Tokens::base();
+    let before = tanit_theme::Tokens::get();
+    let base = tanit_theme::Tokens::base();
     let mut outer = before;
     outer.text = outer.file_primary_ink;
     {
-        let _outer = solidcraft_theme::scoped_panel_tokens(outer);
-        assert_eq!(solidcraft_theme::Tokens::get(), outer);
-        assert_eq!(solidcraft_theme::Tokens::get_in(solidcraft_theme::ColorVision::Off), outer);
-        assert_eq!(solidcraft_theme::Tokens::base(), base);
+        let _outer = tanit_theme::scoped_panel_tokens(outer);
+        assert_eq!(tanit_theme::Tokens::get(), outer);
+        assert_eq!(tanit_theme::Tokens::get_in(tanit_theme::ColorVision::Off), outer);
+        assert_eq!(tanit_theme::Tokens::base(), base);
         {
             let inner = surface_test_palette(false);
-            let _inner = solidcraft_theme::scoped_panel_tokens(inner);
-            assert_eq!(solidcraft_theme::Tokens::get(), inner);
+            let _inner = tanit_theme::scoped_panel_tokens(inner);
+            assert_eq!(tanit_theme::Tokens::get(), inner);
         }
-        assert_eq!(solidcraft_theme::Tokens::get(), outer);
+        assert_eq!(tanit_theme::Tokens::get(), outer);
     }
-    assert_eq!(solidcraft_theme::Tokens::get(), before);
-    assert_eq!(solidcraft_theme::Tokens::base(), base);
+    assert_eq!(tanit_theme::Tokens::get(), before);
+    assert_eq!(tanit_theme::Tokens::base(), base);
 }
 
 fn prepare_preference_fixture(app: &mut crate::SolveApp) {
@@ -375,7 +373,7 @@ fn prepare_preference_fixture(app: &mut crate::SolveApp) {
 }
 
 fn remembered_preference_fixture() -> crate::SolveApp {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     super::specimen::control_specimen(&mut app, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut app);
     app
@@ -383,7 +381,7 @@ fn remembered_preference_fixture() -> crate::SolveApp {
 
 #[test]
 fn detached_panel_host_follows_workspace_and_remembers_its_own_placement() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     super::production::enable_production(&mut app).unwrap();
     let root = app.panel_runtime().unwrap().environment().window.clone();
     let review = WorkspaceId::new("solidcraft.review").unwrap();
@@ -446,7 +444,7 @@ fn application_panel_preferences_round_trip_named_layouts_columns_and_expansion(
     assert!(stored["users"].is_array() && stored["builtins"].is_array(), "the catalogue is plain JSON, never base64: {stored}");
     assert!(std::sync::Arc::ptr_eq(&document, &app.session.doc));
     assert_eq!(revision, app.session.revision);
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&saved);
     assert!(restored.panel_runtime().is_none(), "saved layouts do not enable a host or alter Classic defaults");
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
@@ -474,7 +472,7 @@ fn application_panel_workspace_selection_is_explicit_and_remembered() {
     assert_eq!(app.session.document_id, "other-document");
     assert!(std::sync::Arc::ptr_eq(&document, &app.session.doc));
     let saved = app.prefs();
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&saved);
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut restored);
@@ -484,7 +482,7 @@ fn application_panel_workspace_selection_is_explicit_and_remembered() {
 #[test]
 fn future_application_panel_record_is_retained_without_legacy_reimport() {
     let future = serde_json::json!({"version":99,"future":{"exact":[1,"two",null]}});
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.load_prefs(&serde_json::json!({"panel_layout":future,"preferences":{"browser_width":777.0}}).to_string());
     assert_eq!(preferences_value(&app), Some(future.clone()));
     super::specimen::control_specimen(&mut app, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
@@ -494,7 +492,7 @@ fn future_application_panel_record_is_retained_without_legacy_reimport() {
     assert_eq!(value.get("rejected"), Some(&future));
     assert!(value.get("legacy").is_some_and(serde_json::Value::is_null), "a present unreadable record blocks old-field migration");
     let saved = app.prefs();
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&saved);
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut restored);
@@ -509,7 +507,7 @@ fn unreadable_saved_layout_is_reset_on_its_own_and_the_rest_is_kept() {
     let layout = app.panel_runtime().unwrap().layout().layout().clone();
     let mut value = preferences_value(&app).unwrap();
     corrupt_saved_preset(&mut value, "Break me");
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&serde_json::json!({"panel_layout":value}).to_string());
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut restored);
@@ -526,8 +524,8 @@ fn an_older_base64_catalogue_still_reads_and_saves_as_plain_json() {
     let mut app = remembered_preference_fixture();
     app.run_panel_command("layout.save", &serde_json::json!({"name":"Kept"})).unwrap();
     let mut value = preferences_value(&app).unwrap();
-    let bytes = solidcraft_engine::panels::commands::snapshot_from_value(&value["catalogue"]).unwrap();
-    value["catalogue"] = solidcraft_engine::doc::canvas::base64_encode(&bytes).into();
+    let bytes = tanit_engine::panels::commands::snapshot_from_value(&value["catalogue"]).unwrap();
+    value["catalogue"] = tanit_engine::doc::canvas::base64_encode(&bytes).into();
     let restored = start_with_saved_layouts(&value);
     assert_eq!(user_preset_names(&restored), ["Kept"]);
     let again = preferences_value(&restored).unwrap();
@@ -543,7 +541,7 @@ fn corrupt_saved_preset(value: &mut serde_json::Value, name: &str) {
 }
 
 fn start_with_saved_layouts(value: &serde_json::Value) -> crate::SolveApp {
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&serde_json::json!({"panel_layout":value}).to_string());
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut restored);
@@ -637,7 +635,7 @@ fn fully_valid_saved_record_restores_without_a_notice() {
     let app = remembered_preference_fixture();
     let layout = app.panel_runtime().unwrap().layout().layout().clone();
     let saved = app.prefs();
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&saved);
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut restored);
@@ -652,7 +650,7 @@ fn saved_production_layout_retries_small_startup_without_a_recovery_notice() {
         let layout = h.app.panel_runtime().unwrap().layout().layout().clone();
         let saved = h.app.prefs();
         h.call("ui.resize", serde_json::json!({"width":200,"height":100}));
-        *h.app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        *h.app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
         h.app.load_prefs(&saved);
         let recovery = h.app.tr_by_id("prefs.panel_layout.recovery").to_string();
         h.frame();
@@ -716,7 +714,7 @@ fn with_one_unreadable_workspace(panel_layout: &mut serde_json::Value) {
 }
 
 fn restart_with(h: &mut crate::scenario::Harness, saved: &serde_json::Value) {
-    *h.app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    *h.app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     h.app.load_prefs(&saved.to_string());
     h.frames(3);
 }
@@ -794,7 +792,7 @@ fn native_window_placement_falls_back_to_a_portable_one_without_native_windows()
 
 #[test]
 fn invalid_packed_catalogue_and_unknown_legacy_fields_remain_recoverable() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.load_prefs("{\"preferences\":{\"browser_width\":333}}");
     super::specimen::control_specimen(&mut app, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     let valid = preferences_value(&app).unwrap();
@@ -803,12 +801,12 @@ fn invalid_packed_catalogue_and_unknown_legacy_fields_remain_recoverable() {
     for malformed in ["!invalid!", "Zg", "Zh=="] {
         let mut raw = valid.clone();
         raw["catalogue"] = malformed.into();
-        let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
         restored.load_prefs(&serde_json::json!({"panel_layout":raw}).to_string());
         super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
         assert_eq!(preferences_value(&restored).unwrap()["rejected"], raw);
     }
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&serde_json::json!({"panel_layout":unknown_legacy}).to_string());
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     // A legacy snapshot this build can't read only seeds a first layout: it is left out, and the
@@ -821,7 +819,7 @@ fn invalid_packed_catalogue_and_unknown_legacy_fields_remain_recoverable() {
 
 #[test]
 fn legacy_panel_placement_inputs_survive_unmapped_fixture_restart() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.load_prefs(&serde_json::json!({"preferences":{"browser_width":333.0,"agent_chat_popped":true}}).to_string());
     super::specimen::control_specimen(&mut app, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut app);
@@ -829,7 +827,7 @@ fn legacy_panel_placement_inputs_survive_unmapped_fixture_restart() {
     assert_eq!(first["legacy"]["browser_width"], 333.0);
     assert_eq!(first["legacy"]["imported"], serde_json::json!([]));
     let saved = app.prefs();
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&saved);
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut restored);
@@ -847,7 +845,7 @@ fn legacy_panel_capture_uses_the_presented_collapse_and_history_location() {
     for (left, under, card_collapsed, column_collapsed, collapsed, stacked) in
         [(true, false, false, true, true, false), (true, true, true, false, false, true), (false, true, true, false, true, false)]
     {
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.load_prefs(
             &serde_json::json!({"preferences":{
                 "timeline_left":left,"timeline_under_browser":under,
@@ -970,7 +968,7 @@ fn panel_layout_tile_selection_tracks_complete_arrangements_and_manual_reversion
 /// is converted again.
 #[test]
 fn a_save_with_the_same_panel_layout_reuses_the_portable_preferences() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use commands::LayoutCatalogue as _;
     let mut fixture = PanelMountHarness::new(true).unwrap();
     fixture.command("panel.open", &panel_command_editor()).unwrap();
@@ -1036,7 +1034,7 @@ fn a_save_with_the_same_panel_layout_reuses_the_portable_preferences() {
 
 #[test]
 fn panel_preference_disk_projection_removes_native_geometry_without_changing_the_live_or_recovery_state() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use commands::LayoutCatalogue as _;
     let mut fixture = PanelMountHarness::new(true).unwrap();
     fixture.command("panel.open", &panel_command_editor()).unwrap();
@@ -1151,7 +1149,7 @@ fn preference_restore_retains_live_controller_draft_and_failed_admission_is_atom
     let mut fixture = PanelMountHarness::new(false).unwrap();
     open_editor(&mut fixture);
     let probe = fixture.probe.clone();
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.enable_panel_runtime(
         fixture.runtime,
         Box::new(AppFixtureServices {
@@ -1182,7 +1180,7 @@ fn preference_restore_retains_live_controller_draft_and_failed_admission_is_atom
     assert!(probe.state(&key).unwrap().transaction_live);
     assert_eq!(probe.state(&key).unwrap().cancels, 0);
 
-    let mut larger = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut larger = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     super::specimen::control_specimen(&mut larger, &serde_json::json!({"preset":"overflow","remember":true})).unwrap();
     let before = preferences_value(&app);
     let layout = app.panel_runtime().unwrap().layout().inspect();
@@ -1197,16 +1195,16 @@ fn preference_restore_retains_live_controller_draft_and_failed_admission_is_atom
 
 #[test]
 fn unchanged_absent_record_cancel_preserves_deferred_legacy_and_explicit_null_recovery() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.load_prefs(&serde_json::json!({"preferences":{"browser_width":333.0}}).to_string());
     restore_preferences(&mut app, None).unwrap();
     super::specimen::control_specimen(&mut app, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     assert_eq!(preferences_value(&app).unwrap()["legacy"]["browser_width"], 333.0);
-    let mut broken = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut broken = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     broken.load_prefs("{\"panel_layout\":null}");
     super::specimen::control_specimen(&mut broken, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     let saved = broken.prefs();
-    let mut restored = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut restored = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     restored.load_prefs(&saved);
     super::specimen::control_specimen(&mut restored, &serde_json::json!({"preset":"docks","remember":true})).unwrap();
     prepare_preference_fixture(&mut restored);
@@ -3223,7 +3221,7 @@ impl RawPanelHost {
             // foreground container. Warmed frames establish real egui ownership.
             if let Some(bounds) = self.foreign_cover {
                 let container = crate::ui_kit::Container::new(ui.ctx(), crate::ui_kit::Surface::Window);
-                let frame = container.frame(ui.ctx(), solidcraft_theme::Tokens::get().dialog_body, crate::frame::Side::Left).inner_margin(0);
+                let frame = container.frame(ui.ctx(), tanit_theme::Tokens::get().dialog_body, crate::frame::Side::Left).inner_margin(0);
                 container
                     .area(egui::Id::unique("unrelated_test_window"))
                     .order(self.foreign_order)
@@ -3281,7 +3279,7 @@ impl RawPanelHost {
             }
             let modal = self.late_modal.then(|| {
                 let container = crate::ui_kit::Container::new(ui.ctx(), crate::ui_kit::Surface::Window);
-                let frame = container.frame(ui.ctx(), solidcraft_theme::Tokens::get().dialog_body, crate::frame::Side::Left);
+                let frame = container.frame(ui.ctx(), tanit_theme::Tokens::get().dialog_body, crate::frame::Side::Left);
                 container.modal(egui::Id::unique("unrelated_test_modal")).frame(frame).show(ui.ctx(), |ui| {
                     ui.set_min_size(egui::vec2(200.0, 80.0));
                     ui.label("Independent modal content");
@@ -3559,7 +3557,7 @@ fn raw_host_float_puts_a_panel_where_it_showed_and_a_listed_one_at_its_shown_siz
         raw.click(HostControlTarget::Shared { instance: id("editor"), action: HostSharedAction::Move(Zone::Floating) }, true);
         raw.frame(Vec::new(), false);
         let floated = raw.content.runtime.layout().layout().containing(&id("editor")).unwrap().clone();
-        let step = solidcraft_theme::Tokens::get().space_24;
+        let step = tanit_theme::Tokens::get().space_24;
         let origin = Point { x: shown.origin.x + step, y: shown.origin.y - step };
         assert_eq!(floated.location, SectionLocation::Floating { origin });
         if in_place {
@@ -3995,7 +3993,7 @@ fn raw_host_wider_perimeters_win_over_cards_tabs_and_clear_below_without_fallbac
                         assert!(output_paints_rect(
                             &output,
                             preview.bounds,
-                            Some(solidcraft_theme::Tokens::get().form_primary.gamma_multiply(0.12)),
+                            Some(tanit_theme::Tokens::get().form_primary.gamma_multiply(0.12)),
                             None
                         ));
                         let shown = preview.projected.unwrap();
@@ -4096,12 +4094,7 @@ fn raw_host_perimeter_anchors_survive_source_detach_and_commit_the_exact_preview
                     );
                     assert!(preview.rejection.is_none(), "{preview:?}");
                     assert_eq!(preview.targets.len(), 1);
-                    assert!(output_paints_rect(
-                        &output,
-                        preview.bounds,
-                        Some(solidcraft_theme::Tokens::get().form_primary.gamma_multiply(0.12)),
-                        None
-                    ));
+                    assert!(output_paints_rect(&output, preview.bounds, Some(tanit_theme::Tokens::get().form_primary.gamma_multiply(0.12)), None));
                     let shown = preview.projected.unwrap();
                     assert_eq!(raw.content.runtime.layout().inspect(), before);
                     assert_eq!(raw.content.native.commits, commits);
@@ -5196,7 +5189,7 @@ fn raw_below_short_card_previews_and_commits_halfway_through_clear_space_before_
 #[test]
 fn raw_drag_title_tracks_only_the_source_text_without_changing_host_state_or_footprints() {
     fn feedback(output: &egui::FullOutput, title: &str, source: egui::Rect, tab: bool, faded: bool, badge: bool) {
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let (mut originals, mut badges, mut others) = (0, 0, 0);
         for clipped in &output.shapes {
             crate::test_support::each_shape(&clipped.shape, &mut |shape| {
@@ -5494,9 +5487,9 @@ fn raw_host_inactive_tab_widget_drag_obeys_threshold_and_moves_only_its_retained
         assert!(preview.rejection.is_none());
         assert_eq!(preview.destination, Some(Destination::JoinTab { section: section("destination"), index: 2 }));
         let projected = preview.projected.clone().unwrap();
-        assert!(output_paints_rect(&output, preview.bounds, Some(solidcraft_theme::Tokens::get().form_primary.gamma_multiply(0.12)), None));
+        assert!(output_paints_rect(&output, preview.bounds, Some(tanit_theme::Tokens::get().form_primary.gamma_multiply(0.12)), None));
         assert!(
-            output_paints_rect(&output, preview.tab_marker.unwrap(), Some(solidcraft_theme::Tokens::get().form_primary), None),
+            output_paints_rect(&output, preview.tab_marker.unwrap(), Some(tanit_theme::Tokens::get().form_primary), None),
             "paint the actual inserted-tab edge, not a nominal body highlight"
         );
         assert_eq!(raw.content.runtime.layout().inspect(), before, "preview cannot activate the tab or change layout");
@@ -6754,7 +6747,7 @@ struct AppFixtureServices {
     refreshed: u64,
 }
 impl AppPanelServices for AppFixtureServices {
-    fn refresh_read_only(&mut self, _session: &solidcraft_engine::Session) -> PanelResult<()> {
+    fn refresh_read_only(&mut self, _session: &tanit_engine::Session) -> PanelResult<()> {
         self.refreshed += 1;
         Ok(())
     }
@@ -6765,7 +6758,7 @@ impl AppPanelServices for AppFixtureServices {
 
 #[test]
 fn solve_app_integration_is_opt_in_and_cannot_dirty_or_mutate_document() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     assert!(app.panel_runtime().is_none());
     let doc = app.session.doc.clone();
     let model = app.session.model.state();
@@ -7166,7 +7159,7 @@ fn prepare_app_commands(app: &mut crate::SolveApp) {
 #[test]
 fn application_structural_commands_require_a_captured_host_environment() {
     let PanelMountHarness { runtime, .. } = PanelMountHarness::new(false).unwrap();
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.enable_panel_runtime(runtime, Box::new(FakeAppPanelServices { models: FakeModels { editable: true }, ..Default::default() })).unwrap();
     assert_eq!(app.run_panel_command("panel.open", &panel_command_editor()).unwrap_err().rule, Rule::Availability);
     app.enable_universal_panel_host(HostOptions::default()).unwrap();
@@ -7178,7 +7171,7 @@ fn application_structural_commands_require_a_captured_host_environment() {
 
 #[test]
 fn panel_commands_use_runtime_guards_and_keep_every_authoritative_state_on_preflight_failure() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use commands::LayoutCatalogue;
     let mut h = PanelMountHarness::new(true).unwrap();
     h.command("panel.open", &panel_command_editor()).unwrap();
@@ -7229,7 +7222,7 @@ fn panel_commands_use_runtime_guards_and_keep_every_authoritative_state_on_prefl
 
 #[test]
 fn panel_commands_replace_layouts_and_workspaces_on_retained_runtime_with_live_hidden_services() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut h = PanelMountHarness::new(false).unwrap();
     h.command("panel.open", &panel_command_editor()).unwrap();
     h.tick().unwrap();
@@ -7262,7 +7255,7 @@ fn panel_commands_replace_layouts_and_workspaces_on_retained_runtime_with_live_h
 
 #[test]
 fn panel_workspace_commands_reuse_each_workspaces_controller_and_background_draft() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut h = PanelMountHarness::new(false).unwrap();
     let mut input = panel_command_editor();
     input["kind"] = serde_json::json!("fixture.log");
@@ -7293,7 +7286,7 @@ fn panel_workspace_commands_reuse_each_workspaces_controller_and_background_draf
 
 #[test]
 fn panel_native_close_command_redocks_without_cancelling_or_replacing_editor() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut h = PanelMountHarness::new(true).unwrap();
     h.command("panel.open", &panel_command_editor()).unwrap();
     h.tick().unwrap();
@@ -7318,7 +7311,7 @@ fn panel_native_close_command_redocks_without_cancelling_or_replacing_editor() {
 fn solve_app_panel_commands_use_injected_services_without_document_camera_or_cache_changes() {
     let PanelMountHarness { runtime, probe, .. } = PanelMountHarness::new(false).unwrap();
     let trace = std::rc::Rc::new(std::cell::RefCell::new(ForwardingTrace::default()));
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let revision = app.session.revision;
     let doc = app.session.doc.clone();
     let model = app.session.model.state();
@@ -7357,7 +7350,7 @@ fn solve_app_panel_commands_use_injected_services_without_document_camera_or_cac
     assert!(std::sync::Arc::ptr_eq(&model, &app.session.model.state()));
 }
 impl AppPanelServices for ForwardingAppServices {
-    fn refresh_read_only(&mut self, _session: &solidcraft_engine::Session) -> PanelResult<()> {
+    fn refresh_read_only(&mut self, _session: &tanit_engine::Session) -> PanelResult<()> {
         let mut trace = self.trace.try_borrow_mut().map_err(|_| error(Rule::Lifecycle, "trace borrowed"))?;
         trace.refreshes += 1;
         trace.content_calls = self.commands.calls;
@@ -7376,7 +7369,7 @@ fn solve_app_forwards_dispatch_mount_content_switch_and_ticks_to_its_injected_pr
     let PanelMountHarness { runtime, probe, .. } = PanelMountHarness::new(false).unwrap();
     let catalogue = fixture_command_catalogue(runtime.layout().registry()).unwrap();
     let trace = std::rc::Rc::new(std::cell::RefCell::new(ForwardingTrace::default()));
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let revision = app.session.revision;
     let doc = app.session.doc.clone();
     let model = app.session.model.state();
@@ -7460,7 +7453,7 @@ struct CurrentContextServices {
     refreshes: std::rc::Rc<std::cell::RefCell<Vec<(String, String)>>>,
 }
 impl AppPanelServices for CurrentContextServices {
-    fn refresh_read_only(&mut self, session: &solidcraft_engine::Session) -> PanelResult<()> {
+    fn refresh_read_only(&mut self, session: &tanit_engine::Session) -> PanelResult<()> {
         let editable = session.doc.param("fixture_editable").is_some_and(|param| param.expr.trim() == "1");
         self.models.0.borrow_mut().insert(DocumentId::new(session.document_id.clone())?, editable);
         self.refreshes.borrow_mut().push((session.document_id.clone(), session.doc.name.clone()));
@@ -7472,7 +7465,7 @@ impl AppPanelServices for CurrentContextServices {
 }
 fn current_context_app() -> (crate::SolveApp, FixtureProbe) {
     let PanelMountHarness { runtime, probe, .. } = PanelMountHarness::new(false).unwrap();
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.execute("file.new", &serde_json::json!({"name":"Same name"})).unwrap();
     session.document_id = "context-a".into();
     session.execute("parameters.change", &serde_json::json!({"name":"fixture_editable","expression":1,"unit":""})).unwrap();
@@ -7505,7 +7498,7 @@ fn application_command_query_and_failure_refresh_same_named_document_before_any_
     app.run("panel.open", panel_command_editor()).unwrap();
     let a = ControllerKey { instance: id("editor"), owner: ContentOwner::Document(DocumentId::new("context-a").unwrap()) };
     probe.edit(&a, |state| state.draft = "document A draft".into()).unwrap();
-    let mut b = solidcraft_engine_app::session();
+    let mut b = tanit_engine_app::session();
     b.execute("file.new", &serde_json::json!({"name":"Same name"})).unwrap();
     b.document_id = "context-b".into();
     app.session.replace_design(b);
@@ -7561,7 +7554,7 @@ fn unsupported_atomic_intent_mixtures_refuse_before_context_or_controller_public
     let before = app.panel_runtime().unwrap().layout().inspect();
     let controllers = app.panel_runtime().unwrap().controller_count();
     let retained = probe.state(&key).unwrap();
-    let mut next = solidcraft_engine_app::session();
+    let mut next = tanit_engine_app::session();
     next.document_id = "context-b".into();
     app.session.replace_design(next);
     for commands in [
@@ -7642,7 +7635,7 @@ fn solve_app_gui_and_command_routes_share_native_owner_and_refuse_adapter_hot_sw
     let PanelMountHarness { runtime, probe, .. } = PanelMountHarness::new(true).unwrap();
     let catalogue = fixture_command_catalogue(runtime.layout().registry()).unwrap();
     let native = std::rc::Rc::new(std::cell::RefCell::new(FakeNativeAdapter::new(true)));
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.enable_panel_runtime(runtime, Box::new(FakeAppPanelServices { models: FakeModels { editable: true }, ..Default::default() })).unwrap();
     app.panel_runtime_mut().unwrap().set_command_adapters(Box::new(catalogue), Box::new(SharedCommandNative(native.clone()))).unwrap();
     prepare_app_commands(&mut app);
@@ -7761,7 +7754,7 @@ impl BoundaryServices {
     }
 }
 impl AppPanelServices for BoundaryServices {
-    fn refresh_read_only(&mut self, session: &solidcraft_engine::Session) -> PanelResult<()> {
+    fn refresh_read_only(&mut self, session: &tanit_engine::Session) -> PanelResult<()> {
         let mut state = self.trace.borrow_mut();
         state.refreshes += 1;
         if state.fail_refresh {
@@ -7881,7 +7874,7 @@ fn same_frame_session_switch_after_logic_cancels_old_capture_menu_focus_and_rout
         let old_focus = h.ctx.memory(|memory| memory.focused());
         let saved = h.app.panel_runtime().unwrap().layout().layout().clone();
         let drop = egui::pos2(1500.0, 600.0);
-        let incoming_session = solidcraft_engine_app::session();
+        let incoming_session = tanit_engine_app::session();
         let document = incoming_session.doc.clone();
         let model = incoming_session.model.state();
         let undo = incoming_session.undo.len();
@@ -7943,7 +7936,7 @@ fn same_frame_refresh_refusal_fails_closed_before_render_dispatch_or_content_act
         h.frame_with(vec![egui::Event::PointerMoved(at), button_event(at, true)]);
         let before = probe.state(&key).unwrap();
         let saved = h.app.panel_runtime().unwrap().layout().inspect();
-        let mut incoming = Some(solidcraft_engine_app::session());
+        let mut incoming = Some(tanit_engine_app::session());
         boundary_frame(&mut h, vec![button_event(at + egui::vec2(500.0, 0.0), false)], |app| {
             crate::documents::open_tab(app, incoming.take().unwrap()).unwrap();
             app.home.open = false;
@@ -7980,7 +7973,7 @@ fn same_frame_programmatic_actions_and_mount_reconcile_a_switch_after_host_prepa
     let (mut h, probe, trace) = boundary_app();
     let old_key = app_editor_key(&h.app);
     let before = probe.state(&old_key).unwrap();
-    let mut incoming = Some(solidcraft_engine_app::session());
+    let mut incoming = Some(tanit_engine_app::session());
     let time = h.ctx.input(|input| input.time) + 1.0 / 60.0;
     let mut output =
         h.ctx.run_ui(egui::RawInput { screen_rect: Some(egui_rect(capacity())), time: Some(time), focused: true, ..Default::default() }, |ui| {
@@ -8080,7 +8073,7 @@ fn app_native_owner_is_persistent_with_host_off_or_on_and_refusals_preserve_reso
     for shared_host in [false, true] {
         let PanelMountHarness { runtime, probe, .. } = PanelMountHarness::new(true).unwrap();
         let trace = BoundaryProbe::default();
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
         app.enable_panel_runtime(runtime, Box::new(BoundaryServices::new(trace.clone()))).unwrap();
         prepare_app_commands(&mut app);
         app.dispatch_panel_layout(transaction(vec![fixture_open("fixture.editor", "editor", "editor-section", Zone::Left, 0).unwrap()])).unwrap();
@@ -8588,7 +8581,7 @@ fn raw_split_preview_paints_the_exact_landing_and_changed_neighbours_before_one_
             let preview = moving.preview.unwrap();
             assert!(preview.rejection.is_none());
             let projected = preview.projected.unwrap();
-            assert!(output_paints_rect(&output, preview.bounds, Some(solidcraft_theme::Tokens::get().form_primary.gamma_multiply(0.12)), None));
+            assert!(output_paints_rect(&output, preview.bounds, Some(tanit_theme::Tokens::get().form_primary.gamma_multiply(0.12)), None));
             let changed = projected
                 .sections
                 .iter()
@@ -8598,7 +8591,7 @@ fn raw_split_preview_paints_the_exact_landing_and_changed_neighbours_before_one_
                 .collect::<Vec<_>>();
             assert!(!changed.is_empty());
             for card in changed {
-                assert!(output_paints_rect(&output, card.outer, None, Some(solidcraft_theme::Tokens::get().form_primary.gamma_multiply(0.7))));
+                assert!(output_paints_rect(&output, card.outer, None, Some(tanit_theme::Tokens::get().form_primary.gamma_multiply(0.7))));
             }
             assert_eq!(raw.content.runtime.layout().inspect(), before);
             assert_eq!(raw.host.frame().unwrap().layout.usable, initial.usable, "landing paint never commits the candidate usable region");
@@ -9147,7 +9140,7 @@ fn floating_handles_agree_with_input_regions_and_leave_content_presses_alone() {
     }
     let header = raw.host.frame().unwrap().layout.sections.iter().find(|candidate| candidate.section == section("editor-section")).unwrap().header;
     let reach = super::FLOATING_GRAB_REACH;
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = tanit_theme::Tokens::get();
     let (outer_box, inner_box) =
         (egui_rect(card).expand(reach), egui_rect(card).shrink2(egui::vec2(tokens.space_4.min(reach), tokens.space_2.min(reach))));
     for control in layout.controls.iter().filter(|control| matches!(control.target, HostPointerTarget::Resize { .. })) {
@@ -9458,7 +9451,7 @@ fn a_widened_docked_sash_grab_stays_inside_the_input_area_and_the_cards_content_
     let target = HostPointerTarget::Sash { first: sash.first, second: sash.second };
     let control = layout.control(&target).unwrap();
     assert!(control.bounds.size.width.max(control.bounds.size.height) >= sash.bounds.size.width.max(sash.bounds.size.height));
-    let tokens = solidcraft_theme::Tokens::get();
+    let tokens = tanit_theme::Tokens::get();
     let (reach, inset) = if sash.bounds.size.width < sash.bounds.size.height {
         ((control.bounds.size.width - sash.bounds.size.width) / 2.0, tokens.space_4)
     } else {
@@ -10078,7 +10071,7 @@ fn tick_failed_document_refresh_preserves_old_owners_and_attempts_services_once(
             let layout = h.app.panel_runtime().unwrap().layout().layout().clone();
             let factory_keys = trace.borrow().factory_keys.clone();
             let controllers = h.app.panel_runtime().unwrap().controller_count();
-            let incoming = solidcraft_engine_app::session();
+            let incoming = tanit_engine_app::session();
             crate::documents::open_tab(&mut h.app, incoming).unwrap();
             h.app.home.open = false;
             // Switching documents has its own revision invalidation. The
@@ -10187,7 +10180,7 @@ fn tick_failed_document_refresh_preserves_old_owners_and_attempts_services_once(
     let key = app_editor_key(&h.app);
     let environment = h.app.panel_runtime().unwrap().environment().clone();
     probe.edit(&key, |state| state.fail_update = true).unwrap();
-    crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
     trace.borrow_mut().fail_refresh = true;
     assert_eq!(h.app.tick_panel_runtime().unwrap_err(), error(Rule::Availability, "boundary refresh refused"));
     assert_eq!(h.app.panel_runtime().unwrap().environment(), &environment);
@@ -10462,7 +10455,7 @@ fn explicit_late_foreign_raise_blocks_popup_actions_but_lower_and_background_lay
 
 #[test]
 fn native_reply_capabilities_match_live_sink_across_prepare_show_finish_stale_and_error_paths() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     for layout_native in [false, true] {
         for adapter_native in [false, true] {
             let mut content = PanelMountHarness::new(layout_native).unwrap();
@@ -10657,7 +10650,7 @@ impl PanelController for ReviewController {
                     crate::ui_kit::bounded_cell_editor(ui, editor_id, &mut self.draft, "Review editable value", false, 4096)
                 };
                 if self.key.instance.0 == "wrapping-editor" {
-                    let tokens = solidcraft_theme::Tokens::get();
+                    let tokens = tanit_theme::Tokens::get();
                     let width = (response.rect.width() - 2.0 * tokens.form_inset).max(1.0);
                     let galley =
                         ui.fonts_mut(|fonts| fonts.layout(self.draft.clone(), egui::FontId::monospace(tokens.font_label), tokens.form_ink, width));
@@ -11333,7 +11326,7 @@ fn command_storage_refusal_uses_the_same_host_admission_before_any_runtime_publi
 fn standalone_registered_action_needs_neither_host_environment_nor_layout_store() {
     let (mut h, trace) = review_cohort_host(|_| {});
     h.dispatch(vec![fixture_open("fixture.log", "log", "log", Zone::Left, 0).unwrap()]).unwrap();
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.enable_panel_runtime(h.runtime, Box::new(FakeAppPanelServices { models: FakeModels { editable: true }, ..Default::default() })).unwrap();
     let mut catalogue = commands::InMemoryCatalogue::default();
     catalogue.fail_stage = true;
@@ -11641,7 +11634,7 @@ fn raw_full_envelope_reservations_skip_quarantine_and_native_return_ids_and_canc
 
 #[test]
 fn atomic_batch_growing_projections_reuse_one_private_cohort_and_measure_each_new_controller_once() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (mut h, trace) = review_cohort_host(|_| {});
     let mut host = WorkspacePanelHost::new(HostOptions::default()).unwrap();
     host.capture_metrics(&h.runtime, &h.models).unwrap();
@@ -11730,7 +11723,7 @@ struct SharedHeightServices {
     local: FakeLocalServices,
 }
 impl AppPanelServices for SharedHeightServices {
-    fn refresh_read_only(&mut self, _session: &solidcraft_engine::Session) -> PanelResult<()> {
+    fn refresh_read_only(&mut self, _session: &tanit_engine::Session) -> PanelResult<()> {
         Ok(())
     }
     fn services(&mut self) -> ContentServices<'_> {
@@ -11802,7 +11795,7 @@ fn immutable_metric_drift_inside_catalogue_prepare_rejects_retained_and_staged_o
                     },
                 )
                 .unwrap();
-            let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
             app.enable_panel_runtime(
                 runtime,
                 Box::new(SharedHeightServices {
@@ -12547,7 +12540,7 @@ fn raw_bottom_thickness_release_without_move_cannot_commit_an_unseen_landing() {
 
 #[test]
 fn atomic_overlapping_explicit_pair_commands_keep_composed_tiers_and_one_cohort() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     for direction in [Direction::Ltr, Direction::Rtl] {
         let (mut raw, trace) = priority_raw_stack(1.0, direction, Zone::Left, 1000.0);
         let factories = trace.borrow().factories.clone();
@@ -12707,7 +12700,7 @@ fn raw_bottom_tab_header_top_edge_resize_owns_label_grip_and_close_overlaps() {
             let key = editor_key(&content);
             content.probe.edit(&key, |state| state.draft = "resize retains this document draft".into()).unwrap();
             let PanelMountHarness { runtime, probe, catalogue, .. } = content;
-            let mut session = solidcraft_engine_app::session();
+            let mut session = tanit_engine_app::session();
             session.document_id = "fixture.document".into();
             let mut app = crate::SolveApp::new(session, Default::default());
             app.enable_panel_runtime(runtime, Box::new(FakeAppPanelServices { models: FakeModels { editable: true }, ..Default::default() }))
@@ -12813,7 +12806,7 @@ fn raw_bottom_tab_header_top_edge_resize_owns_label_grip_and_close_overlaps() {
 
 #[test]
 fn raw_bottom_two_tab_expanded_120_drag_down_88_reaches_inline_32_without_changing_width_intent() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     for scale in [1.0, 2.0] {
         for direction in [Direction::Ltr, Direction::Rtl] {
             let (mut h, trace) = review_cohort_host(|spec| {
@@ -13031,7 +13024,7 @@ fn assert_context_batch_identity(raw: &RawPanelHost, trace: &ReviewTrace, before
 
 #[test]
 fn raw_pair_batch_and_closed_outgoing_unavailable_floating_open_share_one_captured_cohort_in_either_order() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use commands::LayoutCatalogue;
     for scale in [1.0, 2.0] {
         for direction in [Direction::Ltr, Direction::Rtl] {
@@ -13091,7 +13084,7 @@ fn raw_pair_batch_and_closed_outgoing_unavailable_floating_open_share_one_captur
 
 #[test]
 fn raw_open_or_move_into_stack_before_pair_uses_captured_prefix_geometry_and_true_unavailable_refuses() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use commands::LayoutCatalogue;
     for scale in [1.0, 2.0] {
         for direction in [Direction::Ltr, Direction::Rtl] {
@@ -13380,7 +13373,7 @@ fn actual_catalogue_prepare_context_only_drift_refuses_command_widget_and_owned_
 
 #[test]
 fn runtime_sink_without_shared_host_forwards_full_recovery_context_and_retains_native_lifecycle() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut h = PanelMountHarness::new(true).unwrap();
     open_editor(&mut h);
     h.tick().unwrap();
@@ -13450,7 +13443,7 @@ fn bare_host_context_is_incomplete_and_only_full_envelope_capture_admits_authore
 
 #[test]
 fn app_atomic_workspace_replacements_accept_distinct_incoming_contexts_and_match_headless_commit() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use commands::LayoutCatalogue;
     let mut outcomes = Vec::new();
     for admitted in [false, true] {
@@ -13553,7 +13546,7 @@ fn app_atomic_workspace_replacements_accept_distinct_incoming_contexts_and_match
         let factories = trace.borrow().factories.len();
         let (reply, state, count, hosts, commits) = if admitted {
             let native = std::rc::Rc::new(std::cell::RefCell::new(FakeNativeAdapter::new(true)));
-            let mut session = solidcraft_engine_app::session();
+            let mut session = tanit_engine_app::session();
             session.document_id = "fixture.document".into();
             let mut app = crate::SolveApp::new(session, Default::default());
             let doc = app.session.doc.clone();
@@ -13985,7 +13978,7 @@ fn shared_menu_keyboard_entry_end_and_escape_restore_actual_opener() {
         scroll_real_host_popup_to_end(&mut raw);
         assert_eq!(raw.ctx.memory(|memory| memory.focused()), Some(first.id));
         let scrolled = raw.focused_response.as_ref().unwrap().clone();
-        let inner = egui_rect(raw.host.frame().unwrap().menu_bounds.unwrap()).shrink(solidcraft_theme::Tokens::get().space_6);
+        let inner = egui_rect(raw.host.frame().unwrap().menu_bounds.unwrap()).shrink(tanit_theme::Tokens::get().space_6);
         assert!(scrolled.rect.bottom() < inner.top(), "manual scrolling can leave the focused first item outside the visible menu");
         raw.frame(Vec::new(), false);
         assert_eq!(raw.focused_response.as_ref().unwrap().rect, scrolled.rect, "idle repaint must not pull manual scroll back to the focused row");
@@ -14001,7 +13994,7 @@ fn shared_menu_keyboard_entry_end_and_escape_restore_actual_opener() {
         let response = raw.focused_response.as_ref().unwrap();
         assert_eq!(response.id, focused);
         let menu = egui_rect(raw.host.frame().unwrap().menu_bounds.unwrap());
-        let inner = menu.shrink(solidcraft_theme::Tokens::get().space_6);
+        let inner = menu.shrink(tanit_theme::Tokens::get().space_6);
         assert!(inner.contains_rect(response.rect), "final action {:?} should fit in the menu {inner:?}", response.rect);
         assert!(response.interact_rect.is_positive());
         assert_eq!(response.interact_rect, response.rect, "the focused row must be fully interactable too");
@@ -14410,8 +14403,8 @@ fn production_controller_keys(app: &crate::SolveApp) -> Vec<ControllerKey> {
         .collect()
 }
 
-fn plugin_table_snapshot() -> solidcraft_engine::plugin::PanelSnapshot {
-    use solidcraft_engine::plugin::ui::*;
+fn plugin_table_snapshot() -> tanit_engine::plugin::PanelSnapshot {
+    use tanit_engine::plugin::ui::*;
     let mut data = PanelData::default();
     let updates: Vec<_> = (0..1000)
         .flat_map(|row| {
@@ -14424,19 +14417,19 @@ fn plugin_table_snapshot() -> solidcraft_engine::plugin::PanelSnapshot {
         .collect();
     data.set_data(&updates).unwrap();
     data.merge_frame();
-    solidcraft_engine::plugin::PanelSnapshot {
+    tanit_engine::plugin::PanelSnapshot {
         plugin: "machining".into(),
         plugin_name: "Machining".into(),
         approval: "fixture".into(),
         ui_version: UI_VERSION,
         units: "in".into(),
-        panel: solidcraft_engine::plugin::ui::PanelSpec {
+        panel: tanit_engine::plugin::ui::PanelSpec {
             id: "tools".into(),
             title: "Tool library".into(),
             zones: vec![DockZone::Bottom],
             initially_visible: true,
             default_height: None,
-            layout: solidcraft_engine::plugin::ui::Layout {
+            layout: tanit_engine::plugin::ui::Layout {
                 root: 0,
                 nodes: vec![Node {
                     widget: Widget::Table(TableSpec {
@@ -14461,7 +14454,7 @@ fn plugin_table_snapshot() -> solidcraft_engine::plugin::PanelSnapshot {
 
 #[test]
 fn plugin_panels_register_declared_zones_and_draw_virtual_table_actions() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     let spec = super::plugin::registration(&panel).unwrap();
     assert_eq!(spec.default_zone, Zone::Bottom);
@@ -14516,7 +14509,7 @@ fn plugin_panels_register_declared_zones_and_draw_virtual_table_actions() {
 
 #[test]
 fn plugin_panel_toolbar_button_receives_selected_table_row() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     panel.panel.layout = Layout {
         root: 0,
@@ -14573,7 +14566,7 @@ fn plugin_panel_toolbar_button_receives_selected_table_row() {
 
 #[test]
 fn plugin_panel_button_after_a_long_table_stays_in_the_panel_as_it_resizes() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     panel.data = PanelData::default();
     let updates: Vec<_> = (0..80)
@@ -14649,7 +14642,7 @@ fn plugin_panel_button_after_a_long_table_stays_in_the_panel_as_it_resizes() {
 
 #[test]
 fn plugin_panel_table_double_click_on_cell_text_runs_on_edit() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
 
     let run_draw = |on_select: Option<String>, target_text: &str| -> Vec<(String, UiEvent)> {
         let mut panel = plugin_table_snapshot();
@@ -14745,7 +14738,7 @@ fn plugin_panel_table_double_click_on_cell_text_runs_on_edit() {
 
 #[test]
 fn plugin_panels_table_rows_support_optional_indent_level() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     let ctx = crate::fonts::test_context();
 
@@ -14825,7 +14818,7 @@ fn plugin_panels_visibility_requests_are_scoped_to_the_document() {
         h.app.panel_runtime().unwrap().layout().layout().instance(&instance).unwrap().requested_open,
         "the second document's first request is independent"
     );
-    h.app.session.uid = solidcraft_engine_app::session().uid;
+    h.app.session.uid = tanit_engine_app::session().uid;
     h.app.session.plugin_state.panels.get_mut("machining").unwrap().visible.insert("tools".into(), false);
     h.frames(2);
     assert!(
@@ -14868,7 +14861,7 @@ fn plugin_panels_docked_beside_a_sized_side_section_get_a_usable_height() {
     h.call("ui.resize", serde_json::json!({"width":1600,"height":600}));
     h.frames(2);
     let mut first = plugin_table_snapshot();
-    first.panel.zones = vec![solidcraft_engine::plugin::ui::DockZone::Right];
+    first.panel.zones = vec![tanit_engine::plugin::ui::DockZone::Right];
     let mut second = first.clone();
     second.panel.id = "help".into();
     second.panel.title = "Help".into();
@@ -14894,7 +14887,7 @@ fn plugin_panels_docked_beside_a_sized_side_section_get_a_usable_height() {
 #[test]
 fn plugin_panels_open_in_the_bottom_dock_at_their_declared_height_until_the_user_resizes() {
     // #27008: a bottom panel with a button row over a one-row table opened 320 points tall.
-    let min = solidcraft_theme::Tokens::get().control_height;
+    let min = tanit_theme::Tokens::get().control_height;
     let max = super::plugin::MAX_DEFAULT_HEIGHT;
     let mut panel = plugin_table_snapshot();
     let mut opening = |requested: Option<f32>| {
@@ -14912,8 +14905,7 @@ fn plugin_panels_open_in_the_bottom_dock_at_their_declared_height_until_the_user
     let declared = plugin_table_snapshot().panel;
     assert_eq!(
         super::plugin::instance_for("machining", &declared).unwrap(),
-        super::plugin::instance_for("machining", &solidcraft_engine::plugin::ui::PanelSpec { default_height: Some(160.0), ..declared.clone() })
-            .unwrap(),
+        super::plugin::instance_for("machining", &tanit_engine::plugin::ui::PanelSpec { default_height: Some(160.0), ..declared.clone() }).unwrap(),
         "a changed height keeps the user's placement memory"
     );
 
@@ -14944,7 +14936,7 @@ fn plugin_panels_docked_alone_follow_a_drag_of_their_edge() {
     // #27762: a docked plugin panel showed the resize cursor on its edge, but a drag of the edge
     // left its height as it was. A table before other controls has the panel ask for the frame
     // again at each step of the drag, and the host dropped the drag in the frame it discarded.
-    use solidcraft_engine::plugin::ui::DockZone;
+    use tanit_engine::plugin::ui::DockZone;
     for zone in [DockZone::Right, DockZone::Bottom] {
         let (mut h, card, base) = lone_docked_plugin_panel(zone);
         let before = card(&h);
@@ -14968,7 +14960,7 @@ fn plugin_panels_keep_a_height_released_in_a_frame_drawn_again() {
     // #27762 review: egui runs a discarded frame again without its input events. When the last
     // move and the release of an edge drag arrive in one frame, the table's height changes, the
     // panel asks for the frame again, and the release must still end the drag at its height.
-    use solidcraft_engine::plugin::ui::DockZone;
+    use tanit_engine::plugin::ui::DockZone;
     // Three and four moves: the frames a panel asks to draw again alternate with the moves.
     for (zone, moves) in [(DockZone::Right, 3), (DockZone::Right, 4), (DockZone::Bottom, 3), (DockZone::Bottom, 4)] {
         let (mut h, card, base) = lone_docked_plugin_panel(zone);
@@ -15001,9 +14993,9 @@ fn plugin_panels_keep_a_height_released_in_a_frame_drawn_again() {
 /// The #27762 report's plugin panel (a toolbar, a table of 15 rows, a text and a form), docked
 /// alone in `zone`: the harness, the panel's card and the centre of its edge's resize handle.
 fn lone_docked_plugin_panel(
-    zone: solidcraft_engine::plugin::ui::DockZone,
+    zone: tanit_engine::plugin::ui::DockZone,
 ) -> (crate::scenario::Harness, impl Fn(&crate::scenario::Harness) -> HostSection, egui::Pos2) {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut h = plugin_panel_harness();
     h.call("ui.resize", serde_json::json!({"width":1280,"height":720}));
     h.frames(2);
@@ -15080,7 +15072,7 @@ fn plugin_panels_failed_open_does_not_starve_a_later_close() {
         .unwrap();
     h.call("ui.resize", serde_json::json!({"width":350,"height":800}));
     let mut blocked = closing;
-    blocked.panel.zones = vec![solidcraft_engine::plugin::ui::DockZone::Right];
+    blocked.panel.zones = vec![tanit_engine::plugin::ui::DockZone::Right];
     blocked.visibility_revision = 1;
     let blocked = (0..100)
         .find_map(|index| {
@@ -15115,8 +15107,8 @@ fn plugin_panel_harness() -> crate::scenario::Harness {
     h
 }
 
-fn install_plugin_panel(app: &mut crate::SolveApp, panel: solidcraft_engine::plugin::PanelSnapshot) {
-    use solidcraft_engine::plugin::{PanelPackage, ui::Declarations};
+fn install_plugin_panel(app: &mut crate::SolveApp, panel: tanit_engine::plugin::PanelSnapshot) {
+    use tanit_engine::plugin::{PanelPackage, ui::Declarations};
     let package = app.session.plugin_state.panels.entry(panel.plugin).or_insert_with(|| PanelPackage {
         name: panel.plugin_name,
         approval: panel.approval,
@@ -15133,7 +15125,7 @@ fn install_plugin_panel(app: &mut crate::SolveApp, panel: solidcraft_engine::plu
 
 #[test]
 fn plugin_panels_text_draft_survives_an_older_worker_acknowledgement() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     panel.panel.layout.nodes = vec![Node {
         widget: Widget::Form(FormSpec {
@@ -15149,7 +15141,7 @@ fn plugin_panels_text_draft_survives_an_older_worker_acknowledgement() {
     }];
     let ctx = crate::fonts::test_context();
     let mut actions = Vec::new();
-    let mut frame = |panel: &solidcraft_engine::plugin::PanelSnapshot, events| {
+    let mut frame = |panel: &tanit_engine::plugin::PanelSnapshot, events| {
         crate::test_support::frame(&ctx, egui::RawInput { events, ..Default::default() }, |ui| {
             super::plugin::draw(ui, panel, 0, &mut actions, "in", 0)
         })
@@ -15187,7 +15179,7 @@ fn plugin_panels_text_draft_survives_an_older_worker_acknowledgement() {
 
 #[test]
 fn plugin_panels_text_draft_keeps_deletion_while_an_older_ack_is_pending() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     panel.panel.layout.nodes = vec![Node {
         widget: Widget::Form(FormSpec {
@@ -15203,7 +15195,7 @@ fn plugin_panels_text_draft_keeps_deletion_while_an_older_ack_is_pending() {
     }];
     let ctx = crate::fonts::test_context();
     let mut actions = Vec::new();
-    let mut frame = |panel: &solidcraft_engine::plugin::PanelSnapshot, events| {
+    let mut frame = |panel: &tanit_engine::plugin::PanelSnapshot, events| {
         crate::test_support::frame(&ctx, egui::RawInput { events, ..Default::default() }, |ui| {
             super::plugin::draw(ui, panel, 0, &mut actions, "in", 0)
         })
@@ -15230,7 +15222,7 @@ fn plugin_panels_text_draft_keeps_deletion_while_an_older_ack_is_pending() {
 
 #[test]
 fn plugin_panels_choice_field_emits_change_when_option_is_picked() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     panel.panel.layout.nodes = vec![Node {
         widget: Widget::Form(FormSpec {
@@ -15284,7 +15276,7 @@ fn plugin_panels_choice_field_emits_change_when_option_is_picked() {
 #[test]
 fn plugin_panels_unknown_widgets_draw_a_newer_host_placeholder() {
     let mut panel = plugin_table_snapshot();
-    panel.panel.layout.nodes = vec![solidcraft_engine::plugin::ui::Node { widget: solidcraft_engine::plugin::ui::Widget::Unknown }];
+    panel.panel.layout.nodes = vec![tanit_engine::plugin::ui::Node { widget: tanit_engine::plugin::ui::Widget::Unknown }];
     let ctx = crate::fonts::test_context();
     let output = crate::test_support::frame(&ctx, Default::default(), |ui| super::plugin::draw(ui, &panel, 0, &mut Vec::new(), "in", 0));
     assert!(crate::test_support::text_shapes(&output).any(|shape| shape.galley.job.text == tr!("ui.plugin_panel_newer")));
@@ -15306,10 +15298,7 @@ fn production_browser_and_history_mount_existing_content_once_and_preserve_combi
             assert_eq!(crate::scenario::handle_at(&format!("timeline:{name}")).is_some(), !combined);
         }
         if combined {
-            assert!(
-                rows.iter().any(|row| row.0 == solidcraft_ui_text::tr_by_id("ui.history_title")),
-                "combined History keeps its real Browser folder"
-            );
+            assert!(rows.iter().any(|row| row.0 == tanit_ui_text::tr_by_id("ui.history_title")), "combined History keeps its real Browser folder");
         } else {
             let history = frame.layout.sections.iter().find(|card| card.instance == id("history")).unwrap();
             assert!(history.inline, "Bottom History uses the generic one-row composition");
@@ -15325,7 +15314,7 @@ fn production_browser_and_history_mount_existing_content_once_and_preserve_combi
 fn production_tab_collapse_and_move_keep_real_selection_document_camera_and_retained_owners() {
     let mut h = production_content_harness(false, false);
     let feature = h.app.session.doc.features[0].id;
-    h.app.run("select.set", serde_json::json!({"items":[solidcraft_engine::Sel::Feature { id: feature }]})).unwrap();
+    h.app.run("select.set", serde_json::json!({"items":[tanit_engine::Sel::Feature { id: feature }]})).unwrap();
     h.frames(2);
     let session = h.app.session.uid;
     let document = h.app.session.doc.clone();
@@ -15754,7 +15743,7 @@ fn universal_chrome_controls_have_real_accessible_widgets_and_stable_ids_at_both
                     };
                     assert_eq!(node.role(), expected_role, "the actual widget role follows its typed target: {control:?}");
                     if matches!(&control.target, HostControlTarget::Pointer(HostPointerTarget::Menu { .. })) {
-                        assert_eq!(control.accessible_name, solidcraft_ui_text::tr_by_id("ui.panel_host.menu"));
+                        assert_eq!(control.accessible_name, tanit_ui_text::tr_by_id("ui.panel_host.menu"));
                     }
                 }
             }
@@ -15879,7 +15868,7 @@ fn universal_sole_content_gap_is_navigable_while_declared_fill_uses_the_column()
     let outer = crate::panel_runtime::egui_rect(content.outer);
     let gap = egui::Rect::from_center_size(egui::pos2(outer.center().x, outer.bottom() + 20.0), egui::vec2(4.0, 4.0));
     assert!(frame.layout.usable.contains_rect(logical_rect(gap)));
-    assert!(!frame.layout.consumes_pointer(solidcraft_engine::panels::Point { x: gap.center().x, y: gap.center().y }));
+    assert!(!frame.layout.consumes_pointer(tanit_engine::panels::Point { x: gap.center().x, y: gap.center().y }));
     assert!(frame.layout.resolved.rails.is_empty() && frame.layout.overflow.is_empty());
     let original = fill.outer.size.height;
     let target = HostControlTarget::Pointer(HostPointerTarget::Resize { section: fill.section.clone(), edge: HostResizeEdge::Bottom });
@@ -15903,7 +15892,7 @@ fn universal_inline_specimen_uses_one_total_row_with_real_content_and_shared_con
     let section = frame.layout.sections.first().unwrap();
     assert!(section.inline && !section.collapsed);
     assert_eq!(section.header, section.outer);
-    assert!(section.outer.size.height <= solidcraft_theme::PANEL_INLINE_MAX_HEIGHT);
+    assert!(section.outer.size.height <= tanit_theme::PANEL_INLINE_MAX_HEIGHT);
     assert!(section.body.is_none() && section.footer.is_none());
     assert!(!frame.controls.iter().any(|control| matches!(control.target, HostControlTarget::Pointer(HostPointerTarget::HeaderAction { .. }))));
     let runtime = h.app.panel_runtime().unwrap();
@@ -15911,8 +15900,8 @@ fn universal_inline_specimen_uses_one_total_row_with_real_content_and_shared_con
     assert!(runtime.layout().registry().get(&instance.kind).unwrap().header_actions.is_empty(), "the inline log declares no custom or debug actions");
     assert!(frame.controls.iter().any(|control| matches!(control.target, HostControlTarget::Pointer(HostPointerTarget::Menu { .. }))));
     assert!(frame.controls.iter().any(|control| matches!(control.target, HostControlTarget::Pointer(HostPointerTarget::Collapse { .. }))));
-    assert!(h.widget(solidcraft_ui_text::tr_by_id("ui.panel_fixture.inline")).is_some());
-    assert!(h.widget(solidcraft_ui_text::tr_by_id("ui.panel_fixture.caption")).is_none());
+    assert!(h.widget(tanit_ui_text::tr_by_id("ui.panel_fixture.inline")).is_some());
+    assert!(h.widget(tanit_ui_text::tr_by_id("ui.panel_fixture.caption")).is_none());
 }
 
 #[test]
@@ -15935,9 +15924,9 @@ fn universal_registered_header_command_invokes_only_the_declared_synthetic_bindi
     assert_eq!(after["runtime"]["probe"]["content_command_calls"], before["runtime"]["probe"]["content_command_calls"].as_u64().unwrap() + 1);
     assert_eq!(before["session"], after["session"]);
     let rejected = h.app.run_panel_command("panel.action", &serde_json::json!({"target":{"type":"instance","id":"specimen-1"},"action":"apply"}));
-    assert_eq!(rejected.unwrap_err().rule, solidcraft_engine::panels::Rule::Capability);
+    assert_eq!(rejected.unwrap_err().rule, tanit_engine::panels::Rule::Capability);
     let undeclared = h.app.run_panel_command("panel.action", &serde_json::json!({"target":{"type":"instance","id":"specimen-0"},"action":"cancel"}));
-    assert_eq!(undeclared.unwrap_err().rule, solidcraft_engine::panels::Rule::Capability, "a content action is not automatically a header action");
+    assert_eq!(undeclared.unwrap_err().rule, tanit_engine::panels::Rule::Capability, "a content action is not automatically a header action");
     let refused = inspect_host_specimen(&mut h.app).unwrap();
     assert_eq!(applies(&after), applies(&refused));
     assert_eq!(after["runtime"]["probe"]["content_command_calls"], refused["runtime"]["probe"]["content_command_calls"]);
@@ -16010,7 +15999,7 @@ fn production_history_resize_paints_and_commits_each_width_above_regular_minimum
             assert!(
                 h.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Rect(rect)
                 if rect.rect == egui_rect(preview.bounds)
-                && rect.fill == solidcraft_theme::Tokens::get().form_primary.gamma_multiply(0.12))),
+                && rect.fill == tanit_theme::Tokens::get().form_primary.gamma_multiply(0.12))),
                 "guide was not painted at {width} from {start}"
             );
             h.frame_with(vec![button(end, false)]);
@@ -16081,7 +16070,7 @@ fn header_content_takes_the_titles_place_after_the_grip() {
 fn pop_out_browser_draws_after_the_main_browser_without_replacing_its_rows() {
     use crate::semantic_content::{self, ContentOwner, ContentRequest};
 
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     let mut detached = semantic_content::Detached::default();
     let request = ContentRequest::Browser { shrink_height: true };
@@ -16976,7 +16965,7 @@ fn browser_history_and_parts_library_float_where_let_go_dock_again_resize_and_re
             let location = h.app.panel_runtime().unwrap().layout().layout().containing(&id(instance)).unwrap().clone();
             let saved = h.app.prefs();
             let mut restart = crate::scenario::Harness::new();
-            *restart.app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+            *restart.app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
             restart.app.load_prefs(&saved);
             settle_panels(&mut restart);
             let reopened = restart.app.panel_runtime().unwrap().layout().layout().containing(&id(instance)).unwrap().clone();
@@ -17039,7 +17028,7 @@ fn a_panel_let_go_on_the_toolbar_band_floats_just_below_it_drawn_every_frame() {
 /// presses and changes by node id to the entries the tree names, with the values from its data.
 #[test]
 fn plugin_controls_panel_sends_presses_and_changes_by_node_id() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     let mut data = PanelData::default();
     data.set_data(&[Datum { path: "/coolant".into(), value: UiValue::Flag(true) }]).unwrap();
@@ -17092,7 +17081,7 @@ fn plugin_controls_panel_sends_presses_and_changes_by_node_id() {
 /// row id would have the whole press refused.
 #[test]
 fn plugin_panel_button_beside_an_unselected_item_list_sends_no_row() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     panel.panel.layout = Layout {
         root: 0,
@@ -17135,7 +17124,7 @@ fn plugin_panel_button_beside_an_unselected_item_list_sends_no_row() {
 /// no selection are drawn after it.
 #[test]
 fn plugin_panel_button_sends_the_picked_row_beside_tables_without_selection() {
-    use solidcraft_engine::plugin::ui::*;
+    use tanit_engine::plugin::ui::*;
     let mut panel = plugin_table_snapshot();
     let table = |bind: &str, select| {
         Widget::Table(TableSpec {
@@ -17189,7 +17178,7 @@ fn plugin_panel_button_sends_the_picked_row_beside_tables_without_selection() {
 /// so designs opened one after another, far more than the 32 owners, all keep their panels.
 #[test]
 fn designs_opened_one_after_another_keep_their_panels() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     super::production::enable_production(&mut app).unwrap();
     let mut retained = None;
     for opening in 0..40 {
@@ -17214,7 +17203,7 @@ fn assistant_header_follow_opened_tabs_toggles_pref_and_pressed_state() {
     let pres = production::Product::Assistant.presentation(&h.app);
     let binding = pres.actions.iter().find(|a| a.id == action_id).expect("follow-opened-tabs in Assistant header");
     assert_eq!(binding.pressed, Some(true));
-    assert_eq!(binding.label, solidcraft_ui_text::tr_by_id("ui.agent_follow_opened_tabs_tip"));
+    assert_eq!(binding.label, tanit_ui_text::tr_by_id("ui.agent_follow_opened_tabs_tip"));
 
     let control = h
         .app
@@ -17232,12 +17221,12 @@ fn assistant_header_follow_opened_tabs_toggles_pref_and_pressed_state() {
     let pres = production::Product::Assistant.presentation(&h.app);
     let binding = pres.actions.iter().find(|a| a.id == action_id).unwrap();
     assert_eq!(binding.pressed, Some(false));
-    assert_eq!(binding.label, solidcraft_ui_text::tr_by_id("ui.agent_follow_opened_tabs_off_tip"));
+    assert_eq!(binding.label, tanit_ui_text::tr_by_id("ui.agent_follow_opened_tabs_off_tip"));
 
     h.step(&serde_json::json!({"click": [at.x, at.y]})).unwrap();
     h.frames(3);
     assert!(h.app.preferences.agent_follow_opened_tabs, "clicking header icon again toggles follow-opened-tabs back on");
     let pres = production::Product::Assistant.presentation(&h.app);
     let binding = pres.actions.iter().find(|a| a.id == action_id).unwrap();
-    assert_eq!(binding.label, solidcraft_ui_text::tr_by_id("ui.agent_follow_opened_tabs_tip"));
+    assert_eq!(binding.label, tanit_ui_text::tr_by_id("ui.agent_follow_opened_tabs_tip"));
 }

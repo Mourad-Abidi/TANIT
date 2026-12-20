@@ -9,7 +9,7 @@
 //! packers with the planar boolean. It computes no geometric quantity.
 
 use cad_values::{Loop2, Plane, Region2, Vec3};
-use solidcraft_kernel::{BoolOp, KernelError, planar_regions_boolean};
+use tanit_kernel::{BoolOp, KernelError, planar_regions_boolean};
 
 use crate::Refused;
 use crate::frames_api::JointPlateFailure;

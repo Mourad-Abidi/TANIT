@@ -23,8 +23,8 @@
 //! between the sections' and its weights with them, so the weights need not agree either.
 
 use solidcore_record::{Plane, Seg2, Vec3};
-use solidcraft_geom::bspline::{CurveN, HPoint};
-use solidcraft_geom::prelude::*;
+use tanit_geom::bspline::{CurveN, HPoint};
+use tanit_geom::prelude::*;
 
 use crate::sweep_path::RailFit;
 use crate::{KernelError, Result};
@@ -113,9 +113,9 @@ pub(crate) fn path_seg_nurbs(s: &crate::PathSeg) -> Result<CurveN<4>> {
 pub(crate) fn split_curve_half(c: &CurveN<4>) -> Result<(CurveN<4>, CurveN<4>)> {
     let c = normalized(c)?;
     let h: Vec<HPoint> = c.ctrl.iter().map(|q| hpoint(*q)).collect();
-    let fail = |e: solidcraft_geom::bspline::SplineError| KernelError::Failed(format!("loft section split: {e}"));
-    let (k0, c0) = solidcraft_geom::bspline::segment(c.degree, &c.knots, &h, 0.0, 0.5).map_err(fail)?;
-    let (k1, c1) = solidcraft_geom::bspline::segment(c.degree, &c.knots, &h, 0.5, 1.0).map_err(fail)?;
+    let fail = |e: tanit_geom::bspline::SplineError| KernelError::Failed(format!("loft section split: {e}"));
+    let (k0, c0) = tanit_geom::bspline::segment(c.degree, &c.knots, &h, 0.0, 0.5).map_err(fail)?;
+    let (k1, c1) = tanit_geom::bspline::segment(c.degree, &c.knots, &h, 0.5, 1.0).map_err(fail)?;
     let left = normalized(&CurveN { degree: c.degree, knots: k0, ctrl: c0.into_iter().map(array).collect() })?;
     let right = normalized(&CurveN { degree: c.degree, knots: k1, ctrl: c1.into_iter().map(array).collect() })?;
     Ok((left, right))
@@ -131,7 +131,7 @@ pub(crate) fn curve_length(c: &CurveN<4>) -> f64 {
             continue;
         }
         let (mid, half) = (0.5 * (a + b), 0.5 * (b - a));
-        for (x, wt) in solidcraft_geom::bspline::GAUSS_8 {
+        for (x, wt) in tanit_geom::bspline::GAUSS_8 {
             let Some(([hx, hy, hz, hw], [dx, dy, dz, dw])) = c.eval(mid + half * x) else { continue };
             if !(hw.abs() > 1e-300) {
                 continue;
@@ -326,7 +326,7 @@ fn railed_ending(sections: &[Section], closed: bool, rails: &[Vec<Vec3>], fit: R
         })
         .collect();
     let ctrl: Vec<Vec<Vec<Vec3>>> = sections.iter().map(|s| s.curves.iter().map(|c| points(c).0).collect()).collect();
-    let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+    let mut bounds = tanit_geom::Aabb3::EMPTY;
     for p in ctrl.iter().flatten().flatten() {
         if !p.is_finite() {
             return Err(fail("sections"));
@@ -758,7 +758,7 @@ pub(crate) fn rail_points(sections: &[(Plane, &[Seg2])], rails: &[Vec<Vec3>]) ->
     let secs =
         sections.iter().map(|(plane, segs)| Section::of(plane, segs, (0..segs.len()).map(|i| vec![i]).collect())).collect::<Result<Vec<_>>>()?;
     let ctrl: Vec<Vec<Vec<Vec3>>> = secs.iter().map(|s| s.curves.iter().map(|c| points(c).0).collect()).collect();
-    let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+    let mut bounds = tanit_geom::Aabb3::EMPTY;
     for p in ctrl.iter().flatten().flatten() {
         if !p.is_finite() {
             return Err(fail("sections"));
@@ -791,7 +791,7 @@ pub(crate) fn rail_points(sections: &[(Plane, &[Seg2])], rails: &[Vec<Vec3>]) ->
 /// `g`, and the closest point on the section.
 fn rail_curve_hit(rail: &[Vec3], curves: &[CurveN<4>], from: (usize, f64), tol: f64) -> Option<(Vec3, (usize, f64), f64, Vec3)> {
     const SEC_SAMPLES: usize = 128;
-    let mut aabb = solidcraft_geom::Aabb3::EMPTY;
+    let mut aabb = tanit_geom::Aabb3::EMPTY;
     let mut polys: Vec<Vec<Vec3>> = Vec::with_capacity(curves.len());
     let mut max_step = 0.0f64;
     for c in curves {
@@ -816,7 +816,7 @@ fn rail_curve_hit(rail: &[Vec3], curves: &[CurveN<4>], from: (usize, f64), tol: 
         let (a_full, b) = (*rail.get(k)?, *rail.get(k + 1)?);
         let base = if k == k0 { u0 } else { 0.0 };
         let a = if k == k0 { a_full.lerp(b, u0) } else { a_full };
-        let mut seg_box = solidcraft_geom::Aabb3::EMPTY;
+        let mut seg_box = tanit_geom::Aabb3::EMPTY;
         seg_box.add(a);
         seg_box.add(b);
         let overlaps = seg_box.max.x >= padded.min.x
@@ -975,7 +975,7 @@ fn wire_point(section: &[CurveN<4>], g: f64) -> Result<Vec3> {
 /// sections and 3D sections without planes untouched).
 pub(crate) fn resolve_planes(sections: &[Section]) -> Vec<Section> {
     let ctrl: Vec<Vec<Vec<Vec3>>> = sections.iter().map(|s| s.curves.iter().map(|c| points(c).0).collect()).collect();
-    let mut bounds = solidcraft_geom::Aabb3::EMPTY;
+    let mut bounds = tanit_geom::Aabb3::EMPTY;
     for p in ctrl.iter().flatten().flatten() {
         if p.is_finite() {
             bounds.add(*p);
@@ -1039,7 +1039,7 @@ fn centroid(section: &[CurveN<4>]) -> Option<Vec3> {
                 continue;
             }
             let (mid, half) = (0.5 * (a + b), 0.5 * (b - a));
-            for (x, wt) in solidcraft_geom::bspline::GAUSS_8 {
+            for (x, wt) in tanit_geom::bspline::GAUSS_8 {
                 let ([hx, hy, hz, hw], [dx, dy, dz, dw]) = c.eval(mid + half * x)?;
                 if !(hw.abs() > 1e-300) {
                     return None;

@@ -226,14 +226,14 @@ fn scenario_tests() {
 }
 
 /// `$OUT_DIR/locales/<id>.tbl.z`: each catalog as a table of its texts in the order of the English
-/// catalog's sorted ids (`solidcraft_ui_text::numbered`), for messages named by their place
+/// catalog's sorted ids (`tanit_ui_text::numbered`), for messages named by their place
 /// (`msg!`) and for the catalogs that are embedded without their JSON. A text is stored as it is
 /// shown: a right-to-left catalog's in display order, as `Catalog::shown` gives them.
 fn numbered_tables(
     catalogs: &std::collections::BTreeMap<String, serde_json::Map<String, serde_json::Value>>,
     out: &std::path::Path,
 ) -> Result<(), String> {
-    use solidcraft_ui_text::{bidi, numbered};
+    use tanit_ui_text::{bidi, numbered};
     let english = catalogs.get("en").ok_or("no English catalog")?;
     // In the order of their bytes, as `msg!` counts them.
     let ids: std::collections::BTreeSet<&str> = english.keys().map(String::as_str).collect();

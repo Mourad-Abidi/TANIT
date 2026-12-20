@@ -1,5 +1,5 @@
 //! Live operation previews. While a feature dialog is open, its commands are evaluated on a
-//! scratch copy of the session ([`solidcraft_engine::Session::preview`]), off the UI thread
+//! scratch copy of the session ([`tanit_engine::Session::preview`]), off the UI thread
 //! where threads exist, and the result is drawn in place of the bodies it changes: new surface
 //! tinted (unless Graphics' Tint new surface in a preview is off, when a changed body is drawn
 //! as itself), and where material is removed, the faces that cut it in red. The last good
@@ -21,23 +21,23 @@
 //! A Mirror of bodies shows its copies as green see-through ghosts, joined or not, and says
 //! whether a copy meets the body it was made from: the dialog sets its operation from that.
 
-use solidcraft_engine::geom::prelude::*;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::ModelState;
-use solidcraft_engine::doc::progress::Progress;
-use solidcraft_engine::geom::{Aabb3, Mesh, Ring};
-use solidcraft_engine::kernel::history::Change;
+use tanit_engine::Session;
+use tanit_engine::doc::ModelState;
+use tanit_engine::doc::progress::Progress;
+use tanit_engine::geom::{Aabb3, Mesh, Ring};
+use tanit_engine::kernel::history::Change;
 
 use crate::SolveApp;
 use crate::gpu::{GpuScene, SceneSlot};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// Colours a preview is drawn with (straight sRGBA).
 #[derive(Clone, Copy, Debug)]
@@ -121,7 +121,7 @@ impl Colors {
 }
 
 pub struct SketchPreview {
-    pub sketch: std::sync::Arc<solidcraft_engine::doc::SolvedSketch>,
+    pub sketch: std::sync::Arc<tanit_engine::doc::SolvedSketch>,
     pub curves: Vec<usize>,
     pub points: Vec<usize>,
     /// The drawn 3D curves that are new or changed (a Fillet on two 3D lines, #21319).
@@ -130,7 +130,7 @@ pub struct SketchPreview {
 
 /// The two flange panels of a corner in the actual computed preview mesh.
 pub struct FlangeCornerFaces {
-    pub sources: [solidcraft_engine::doc::SheetEdgeName; 2],
+    pub sources: [tanit_engine::doc::SheetEdgeName; 2],
     pub body: String,
     pub mesh: Arc<Mesh>,
     pub faces: [Vec<usize>; 2],
@@ -157,10 +157,10 @@ pub struct Built {
     /// (`fit: reduce`).
     pub applied: Option<(f64, f64)>,
     /// The radius spline of each edge a fillet tapered (`fit: taper`), with a point on the edge.
-    pub tapered: Vec<(Vec3, solidcraft_engine::kernel::Taper)>,
+    pub tapered: Vec<(Vec3, tanit_engine::kernel::Taper)>,
     /// The faces a previewed Delete Face deletes beyond its pick: `scene` marks them on the body
     /// as it was, and the dialog says so.
-    pub grown: Option<solidcraft_engine::doc::GrownFaces>,
+    pub grown: Option<tanit_engine::doc::GrownFaces>,
     /// The reply of a previewed drive that stopped short of the asked values (the dialog says
     /// where and why, in the UI's language).
     pub stopped: Option<serde_json::Value>,
@@ -175,7 +175,7 @@ pub struct Built {
     /// it leaves the tool (`{"dof": n}` or `{"error"}`), for the Combine dialog's line.
     pub placed: Option<serde_json::Value>,
     /// Source-rim pairs offered by the evaluated flange command.
-    pub flange_corners: Vec<[solidcraft_engine::doc::SheetEdgeName; 2]>,
+    pub flange_corners: Vec<[tanit_engine::doc::SheetEdgeName; 2]>,
     /// Current mesh faces for those source-rim pairs.
     pub flange_faces: Vec<FlangeCornerFaces>,
     /// The plate bodies an Endplate Connector's report names, with their preview meshes: hovering
@@ -190,7 +190,7 @@ pub struct Built {
     /// The joints the preview posed, with their effective values now: the ones it drove and the
     /// ones it moved (a motion link's follower, a joint a closed loop moved). Empty when the
     /// preview posed no joint.
-    pub joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>,
+    pub joints: Vec<tanit_engine::schema::joints::ReachedJoint>,
     /// The last view command from a previewed plugin run, applied with its first drawn result.
     pub plugin_view: Option<Value>,
     /// The members of a previewed Frame Member (`dialogs_frame::centrelines`).
@@ -207,7 +207,7 @@ pub struct Built {
 pub struct Evaluation {
     pub cmds: Vec<(String, Value)>,
     pub revision: u64,
-    pub model: solidcraft_engine::Evaluated,
+    pub model: tanit_engine::Evaluated,
 }
 
 /// The solved joint pose a preview shows: the joints it posed, with what posed them and the
@@ -219,7 +219,7 @@ pub struct JointPose {
     /// The generation of the completed pose: each pose applied to the preview a new one.
     pub generation: u64,
     /// The joints the pose posed, with their effective values now.
-    pub joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>,
+    pub joints: Vec<tanit_engine::schema::joints::ReachedJoint>,
 }
 
 /// What a preview only moves, as a layer of its own ([`crate::gpu::MovingLayer`]): scenes built
@@ -232,7 +232,7 @@ pub struct Layer {
     /// when the preview already shows the scenes of `key` ([`PreviewState::layer_shown`]).
     pub scenes: Option<(GpuScene, GpuScene)>,
     /// From where the moving scene was built to where it is drawn.
-    pub motion: solidcraft_engine::doc::Mat,
+    pub motion: tanit_engine::doc::Mat,
 }
 
 type Job = Result<Built, String>;
@@ -261,9 +261,9 @@ pub struct JointInteraction {
     pub source_revision: u64,
     /// The solver's actual fixed roots, including its implicit root for a floating assembly.
     pub fixed_occurrences: Vec<u64>,
-    pub document: std::sync::Arc<solidcraft_engine::doc::Document>,
+    pub document: std::sync::Arc<tanit_engine::doc::Document>,
     pub state: std::sync::Arc<ModelState>,
-    pub to_document: std::collections::HashMap<String, solidcraft_engine::doc::Mat>,
+    pub to_document: std::collections::HashMap<String, tanit_engine::doc::Mat>,
 }
 
 #[derive(Default)]
@@ -301,7 +301,7 @@ pub struct PreviewState {
     /// The largest size that fits a blend, as the last refusal in a setup ([`stream_key`]: every
     /// input but the dragged size) named it (#18722). It is kept even when the refusal came for a
     /// size the drag has since left, so a radius arrow can stop there.
-    fit: Option<(u64, solidcraft_engine::kernel::BlendFit)>,
+    fit: Option<(u64, tanit_engine::kernel::BlendFit)>,
     /// The running job is a joint pose (see [`motion_key`]): once obsolete, it gets
     /// [`STALE_MOTION_MS`].
     running_motion: bool,
@@ -356,9 +356,9 @@ pub struct PreviewState {
     /// good one stays while the next computes.
     pub report: Option<serde_json::Value>,
     /// The radius splines the previewed fillet tapered its edges with.
-    pub tapered: Vec<(Vec3, solidcraft_engine::kernel::Taper)>,
+    pub tapered: Vec<(Vec3, tanit_engine::kernel::Taper)>,
     /// The faces the previewed Delete Face deletes beyond its pick (see [`Built::grown`]).
-    pub grown: Option<solidcraft_engine::doc::GrownFaces>,
+    pub grown: Option<tanit_engine::doc::GrownFaces>,
     /// Whether the previewed Mirror's copy meets its body (see [`Built::mirror_meets`]).
     pub mirror_meets: Option<(u64, bool)>,
     /// The construction points the preview shows (see [`Built::points`]).
@@ -371,7 +371,7 @@ pub struct PreviewState {
     /// The sampled lines of a joint preview (including an empty set if none resolve).
     pub routes: Option<Vec<(String, Vec<Vec3>)>>,
     /// Flange corners from the successful preview of the current inputs only.
-    pub flange_corners: Vec<[solidcraft_engine::doc::SheetEdgeName; 2]>,
+    pub flange_corners: Vec<[tanit_engine::doc::SheetEdgeName; 2]>,
     pub flange_faces: Vec<FlangeCornerFaces>,
     pub hovered_corner: Option<usize>,
     /// The plates of an Endplate Connector's preview (see [`Built::plates`]).
@@ -389,7 +389,7 @@ pub struct PreviewState {
     /// holds while the scenes do: `key` names what they are built from (the bodies, the colours,
     /// the ghost), and the renderer keeps the moving one only as long as every frame draws it
     /// ([`PreviewState::layer_not_drawn`]).
-    layer: Option<(u64, solidcraft_engine::doc::Mat)>,
+    layer: Option<(u64, tanit_engine::doc::Mat)>,
     /// The solved joint pose the preview shows: the joints it posed, with what posed them and
     /// the generation that counts the completed poses. `None`: no joint preview is up.
     pub pose: Option<JointPose>,
@@ -426,7 +426,7 @@ impl PreviewState {
 
     /// Bodies the model scene should hide for the preview (empty while rolled back).
     /// The model the shown preview evaluated for exactly `cmds` on the design of `revision`.
-    pub(crate) fn evaluated_for(&self, cmds: &[(String, Value)], revision: u64) -> Option<&solidcraft_engine::Evaluated> {
+    pub(crate) fn evaluated_for(&self, cmds: &[(String, Value)], revision: u64) -> Option<&tanit_engine::Evaluated> {
         self.evaluated.as_ref().filter(|e| e.cmds == cmds && e.revision == revision).map(|e| &e.model)
     }
 
@@ -492,7 +492,7 @@ impl PreviewState {
     #[cfg(test)]
     pub(crate) fn show_layer_for_tests(&mut self, key: u64) {
         self.active = true;
-        self.layer = Some((key, solidcraft_engine::doc::IDENTITY));
+        self.layer = Some((key, tanit_engine::doc::IDENTITY));
     }
 
     /// The moving scene waiting in the layer's slot for the renderer, if one is.
@@ -616,7 +616,7 @@ impl PreviewState {
 
     /// The pose a completed preview shows: the joints it posed. A preview that poses no joint
     /// leaves no pose: what it shows is the design as it was.
-    fn set_pose(&mut self, joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>) {
+    fn set_pose(&mut self, joints: Vec<tanit_engine::schema::joints::ReachedJoint>) {
         self.pose = self.completed_joint_pose(self.source, joints);
     }
 
@@ -624,7 +624,7 @@ impl PreviewState {
     pub(crate) fn completed_joint_pose(
         &mut self,
         source: Option<&'static str>,
-        joints: Vec<solidcraft_engine::schema::joints::ReachedJoint>,
+        joints: Vec<tanit_engine::schema::joints::ReachedJoint>,
     ) -> Option<JointPose> {
         if joints.is_empty() {
             return None;
@@ -729,14 +729,14 @@ impl PreviewState {
             Ok(b) => b.error.as_deref(),
             Err(e) => Some(e.as_str()),
         };
-        if let (Some(setup), Some(fit)) = (setup, error.and_then(solidcraft_engine::kernel::named_blend_fit)) {
+        if let (Some(setup), Some(fit)) = (setup, error.and_then(tanit_engine::kernel::named_blend_fit)) {
             self.fit = Some((setup, fit));
         }
     }
 
     /// The largest size that fits the blend of the current inputs, when a preview in their setup
     /// was refused with one (#18722): a dragged radius or distance stops there.
-    pub(crate) fn largest_fit(&self) -> Option<solidcraft_engine::kernel::BlendFit> {
+    pub(crate) fn largest_fit(&self) -> Option<tanit_engine::kernel::BlendFit> {
         self.fit.filter(|(setup, _)| self.stream_now == Some(*setup)).map(|(_, fit)| fit)
     }
 
@@ -1173,7 +1173,7 @@ pub fn update(app: &mut SolveApp, ctx: &egui::Context) {
 
 fn hole_review_model_view(app: &SolveApp) -> bool {
     !app.home.open
-        && app.docs.views.active().kind == solidcraft_views::ViewKind::Model
+        && app.docs.views.active().kind == tanit_views::ViewKind::Model
         && !crate::render_workspace::active(app)
         && !crate::drawing_workspace::active(app)
 }
@@ -1183,10 +1183,10 @@ fn hole_review_model_view(app: &SolveApp) -> bool {
 pub(crate) fn hole_review_state(app: &SolveApp, commands: &[(String, Value)]) -> Result<bool, String> {
     let preview = &app.preview;
     if !hole_review_model_view(app) {
-        return Err(solidcraft_ui_text::tr("ui.agent_hole_review_model_view").to_owned());
+        return Err(tanit_ui_text::tr("ui.agent_hole_review_model_view").to_owned());
     }
     if app.dialog.is_some() || app.tool.is_some() {
-        return Err(solidcraft_ui_text::tr("ui.agent_hole_review_busy").to_owned());
+        return Err(tanit_ui_text::tr("ui.agent_hole_review_busy").to_owned());
     }
     if preview.source != Some(crate::agent_chat::HOLE_REVIEW_COMMAND)
         || preview.shown_key != Some(job_key(commands, app.session.revision, colors(app)))
@@ -1197,7 +1197,7 @@ pub(crate) fn hole_review_state(app: &SolveApp, commands: &[(String, Value)]) ->
         return Err(error.clone());
     }
     if preview.replaced.is_empty() {
-        return Err(solidcraft_ui_text::tr("ui.agent_hole_review_no_cut").to_owned());
+        return Err(tanit_ui_text::tr("ui.agent_hole_review_no_cut").to_owned());
     }
     Ok(preview.active)
 }
@@ -1234,7 +1234,7 @@ fn insert_preview_bounds(app: &mut SolveApp) {
 /// The commands OK runs and the Join the window's operation check evaluated for them, when the
 /// window previews a Join (`cmds`, a tool's commands) and that check is done (T-4536). The
 /// preview then shows the joined body from that evaluation, rather than the tool alone.
-fn joined_ahead(app: &SolveApp, cmds: &[(String, Value)]) -> Option<(Vec<(String, Value)>, solidcraft_engine::Evaluated)> {
+fn joined_ahead(app: &SolveApp, cmds: &[(String, Value)]) -> Option<(Vec<(String, Value)>, tanit_engine::Evaluated)> {
     let (_, op) = as_new_body(cmds)?;
     if op != "join" {
         return None;
@@ -1250,7 +1250,7 @@ fn joined_ahead(app: &SolveApp, cmds: &[(String, Value)]) -> Option<(Vec<(String
 fn lit_bodies(app: &SolveApp) -> Vec<String> {
     let mut names = Vec::new();
     for item in app.highlighted() {
-        if let solidcraft_engine::Sel::Body { name } = item
+        if let tanit_engine::Sel::Body { name } = item
             && !names.contains(&name)
         {
             names.push(name);
@@ -1278,9 +1278,7 @@ fn spawn(pv: &mut PreviewState, key: u64, scratch: Session, cmds: Vec<(String, V
     let watched = progress.clone();
     let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
         let job = scratch.stop_token().within(|| {
-            solidcraft_engine::doc::progress::watch(watched, || {
-                compute_candidate(&scratch, &cmds, colors, tool, joined.as_deref(), fallback.as_deref())
-            })
+            tanit_engine::doc::progress::watch(watched, || compute_candidate(&scratch, &cmds, colors, tool, joined.as_deref(), fallback.as_deref()))
         });
         let _ = tx.send(with_revision(job, revision));
     });
@@ -1334,7 +1332,7 @@ fn compute_candidate(
     result
 }
 
-fn flange_faces(after: &ModelState, sources: &[[solidcraft_engine::doc::SheetEdgeName; 2]]) -> Vec<FlangeCornerFaces> {
+fn flange_faces(after: &ModelState, sources: &[[tanit_engine::doc::SheetEdgeName; 2]]) -> Vec<FlangeCornerFaces> {
     sources
         .iter()
         .filter_map(|sources| {
@@ -1531,7 +1529,7 @@ pub(crate) fn extrusion_target_error(s: &Session, cmds: &[(String, Value)], befo
     for (id, params) in cmds {
         let params = extrusion_params(id, params)?;
         let op = params.get("operation").and_then(Value::as_str).unwrap_or("new");
-        if op == "new" || solidcraft_engine::doc::Operation::names_new_component(op) {
+        if op == "new" || tanit_engine::doc::Operation::names_new_component(op) {
             continue;
         }
         let targets = params
@@ -1632,7 +1630,7 @@ fn compute_mirror(s: &Session, p: &Value, colors: Colors) -> Job {
         m.insert("combine".into(), Value::Bool(false));
     }
     let preview = s.preview_world(&[("solid.mirror".to_string(), apart)]).map_err(|e| e.to_string())?;
-    let sources: Vec<String> = solidcraft_engine::params::string_list_or_default(p, "bodies");
+    let sources: Vec<String> = tanit_engine::params::string_list_or_default(p, "bodies");
     let mut b = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build_copies(&preview.before, &preview.after, &sources, colors)))
         .map_err(|_| "the preview failed".to_string())?;
     b.bounds = state_bounds(&preview.after);
@@ -1785,7 +1783,7 @@ fn as_new_body(cmds: &[(String, Value)]) -> Option<(Vec<(String, Value)>, String
         }
         let p = if p.get("command").is_some() { p.get_mut("params")? } else { p };
         if let Some(op) = p.get_mut("operation")
-            && let Some(o) = op.as_str().filter(|o| *o != "new" && !solidcraft_engine::doc::Operation::names_new_component(o)).map(str::to_string)
+            && let Some(o) = op.as_str().filter(|o| *o != "new" && !tanit_engine::doc::Operation::names_new_component(o)).map(str::to_string)
         {
             *op = Value::from("new");
             changed = Some(o);
@@ -1802,7 +1800,7 @@ fn as_new_body(cmds: &[(String, Value)]) -> Option<(Vec<(String, Value)>, String
 /// How free a previewed Combine's placement leaves its tool (#23542): `{"dof": n}`, or `{"error"}`
 /// when its rules can't be met. The Combine is the one the commands make, or the feature they
 /// redefine. `None` without a placement.
-fn combine_freedom(cmds: &[(String, Value)], p: &solidcraft_engine::Preview) -> Option<Value> {
+fn combine_freedom(cmds: &[(String, Value)], p: &tanit_engine::Preview) -> Option<Value> {
     let id = combine_feature(cmds, p)?;
     Some(match p.model.combine_placement(&p.doc, id)? {
         Ok(placed) => serde_json::json!({"dof": placed.dof}),
@@ -1811,7 +1809,7 @@ fn combine_freedom(cmds: &[(String, Value)], p: &solidcraft_engine::Preview) -> 
 }
 
 /// The Combine feature the previewed commands make, or the one they redefine.
-fn combine_feature(cmds: &[(String, Value)], p: &solidcraft_engine::Preview) -> Option<u64> {
+fn combine_feature(cmds: &[(String, Value)], p: &tanit_engine::Preview) -> Option<u64> {
     cmds.iter().zip(&p.replies).find_map(|((command, params), reply)| match command.as_str() {
         "solid.combine" => reply.get("feature").and_then(Value::as_u64),
         "timeline.redefine" => params.get("feature").and_then(Value::as_u64),
@@ -1825,21 +1823,21 @@ struct Combine {
     op: String,
     target: String,
     tools: Vec<String>,
-    placed: Option<solidcraft_engine::doc::Mat>,
+    placed: Option<tanit_engine::doc::Mat>,
 }
 
 /// `m` moved by `place`: a placed tool's copy, drawn where it cuts.
-fn placed_mesh(m: &Mesh, place: &solidcraft_engine::doc::Mat) -> Mesh {
+fn placed_mesh(m: &Mesh, place: &tanit_engine::doc::Mat) -> Mesh {
     let mut out = m.clone();
     for p in &mut out.positions {
-        *p = solidcraft_engine::doc::apply_point(place, *p);
+        *p = tanit_engine::doc::apply_point(place, *p);
     }
     for n in &mut out.normals {
-        *n = solidcraft_engine::doc::apply_vector(place, *n);
+        *n = tanit_engine::doc::apply_vector(place, *n);
     }
     for line in &mut out.edges {
         for p in line.iter_mut() {
-            *p = solidcraft_engine::doc::apply_point(place, *p);
+            *p = tanit_engine::doc::apply_point(place, *p);
         }
     }
     out
@@ -1856,7 +1854,7 @@ fn combine_of(cmds: &[(String, Value)]) -> Option<Combine> {
         Some(Combine {
             op: p.get("operation").and_then(Value::as_str).unwrap_or("join").to_string(),
             target: p.get("target").and_then(Value::as_str)?.to_string(),
-            tools: solidcraft_engine::params::string_list_or_default(p, "tools"),
+            tools: tanit_engine::params::string_list_or_default(p, "tools"),
             placed: None,
         })
     })
@@ -1922,7 +1920,7 @@ fn build_as(before: &ModelState, after: &ModelState, c: Colors, combine: Option<
 /// The colour each body the previewed commands make has once they are applied (its look,
 /// material or imported colour), by name: a plugin's live preview shows them as Run will
 /// (#19707). Bodies without one keep the New Body colour.
-fn new_body_looks(p: &solidcraft_engine::Preview) -> HashMap<String, [u8; 4]> {
+fn new_body_looks(p: &tanit_engine::Preview) -> HashMap<String, [u8; 4]> {
     let to8 = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
     p.after
         .bodies
@@ -1964,10 +1962,10 @@ fn build_scene(
         if before.construct.iter().any(|old| old == construct) {
             continue;
         }
-        if let solidcraft_engine::doc::construct::ConstructGeom::Point(p) = construct.geom {
+        if let tanit_engine::doc::construct::ConstructGeom::Point(p) = construct.geom {
             points.push(p);
         }
-        if let solidcraft_engine::doc::construct::ConstructGeom::Plane(plane) = construct.geom {
+        if let tanit_engine::doc::construct::ConstructGeom::Plane(plane) = construct.geom {
             let (o, x, y) = (plane.origin, plane.x * 10.0, plane.y * 10.0);
             let quad = [o - x - y, o + x - y, o + x + y, o - x + y];
             for triangle in [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]] {
@@ -2196,7 +2194,7 @@ fn build_scene(
 
 /// The faces a Delete Face deletes beyond its pick, on the body as it was: drawn through the
 /// model in the colour of material a preview drops, apart from the picked faces' selection blue.
-fn mark_grown(sc: &mut GpuScene, before: &ModelState, grown: &solidcraft_engine::doc::GrownFaces, c: Colors) {
+fn mark_grown(sc: &mut GpuScene, before: &ModelState, grown: &tanit_engine::doc::GrownFaces, c: Colors) {
     let Some(body) = before.body(&grown.body) else { return };
     let colour = sc.color(c.lost);
     crate::viewport::mesh_faces(&body.mesh(), |f| grown.faces.contains(&(f as usize)), |p, n| sc.xray_tri(p, n, colour));
@@ -2218,8 +2216,8 @@ const FACE_SAMPLES: usize = 24;
 /// or points moved, the points that moved and the drawn 3D curves that changed (`None`: nothing
 /// did).
 pub(crate) fn sketch_changes(
-    old: Option<&solidcraft_engine::doc::SolvedSketch>,
-    sketch: &std::sync::Arc<solidcraft_engine::doc::SolvedSketch>,
+    old: Option<&tanit_engine::doc::SolvedSketch>,
+    sketch: &std::sync::Arc<tanit_engine::doc::SolvedSketch>,
 ) -> Option<SketchPreview> {
     let old_curves = old.into_iter().flat_map(|s| s.sketch.curves.iter().map(|c| (c.id.as_str(), c))).collect::<std::collections::HashMap<_, _>>();
     let old_points =
@@ -2418,7 +2416,7 @@ pub fn paint_sketches(app: &SolveApp, painter: &egui::Painter, proj: &crate::vie
         Some(crate::dialogs::Kind::InsertDrawing(p)) => Some(p),
         _ => None,
     };
-    let mut budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+    let mut budget = tanit_engine::render::SamplingBudget::new(32_768, 65_536);
     let curves: usize = app.preview.sketches.iter().map(|preview| paint_sketch(preview, painter, proj, &mut budget, place)).sum();
     crate::scenario::publish_count("sketch_preview_curves", curves as f64);
 }
@@ -2429,7 +2427,7 @@ pub(crate) fn paint_sketch(
     preview: &SketchPreview,
     painter: &egui::Painter,
     proj: &crate::viewport::Proj,
-    budget: &mut solidcraft_engine::render::SamplingBudget,
+    budget: &mut tanit_engine::render::SamplingBudget,
     place: Option<&crate::dialogs_insert_drawing::Place>,
 ) -> usize {
     let stroke = egui::Stroke::new(2.5, Tokens::get().preview_sketch);
@@ -2469,7 +2467,7 @@ mod tests {
     #[test]
     fn tool_preview_follows_tab_without_recolouring_removal_or_idle_previews() {
         for dark in [false, true] {
-            for vision in solidcraft_theme::ColorVision::ALL {
+            for vision in tanit_theme::ColorVision::ALL {
                 let t = Tokens::themed(dark, vision);
                 let base = Colors::from_tokens(&t);
                 for tab in ["MODEL", "SKETCH", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "MANAGE", "VIEW", "SHEET METAL", "RENDER"] {
@@ -2586,7 +2584,7 @@ mod tests {
     /// the arrow can stop there. Another setup (other edges) does not take it.
     #[test]
     fn an_obsolete_refusal_still_gives_the_largest_fit_of_its_setup() {
-        use solidcraft_engine::kernel::BlendFit;
+        use tanit_engine::kernel::BlendFit;
         let mut pv = PreviewState::default();
         let (tx, rx) = std::sync::mpsc::channel();
         pv.running = Some((1, rx));
@@ -2724,7 +2722,7 @@ mod tests {
 
     /// A result drawn as a layer of scenes `key`, handed over when `scenes`, moved `x` along X.
     fn layered(key: u64, scenes: bool, x: f64) -> Built {
-        let mut motion = solidcraft_engine::doc::IDENTITY;
+        let mut motion = tanit_engine::doc::IDENTITY;
         motion[3][0] = x;
         Built { layer: Some(Layer { key, scenes: scenes.then(|| (GpuScene::default(), GpuScene::default())), motion }), ..pose() }
     }
@@ -2845,8 +2843,8 @@ mod tests {
     #[test]
     fn flange_corner_preview_metadata_is_current_only() {
         let sources = vec![[
-            solidcraft_engine::doc::SheetEdgeName::parse("F7:top(F1:side:l1)|F7:bend.inner(F1:side:l1)").unwrap(),
-            solidcraft_engine::doc::SheetEdgeName::parse("F7:top(F1:side:l2)|F7:bend.inner(F1:side:l2)").unwrap(),
+            tanit_engine::doc::SheetEdgeName::parse("F7:top(F1:side:l1)|F7:bend.inner(F1:side:l1)").unwrap(),
+            tanit_engine::doc::SheetEdgeName::parse("F7:top(F1:side:l2)|F7:bend.inner(F1:side:l2)").unwrap(),
         ]];
         let built = || Built { flange_corners: sources.clone(), ..pose() };
         let mut preview = PreviewState::default();
@@ -3183,7 +3181,7 @@ mod tests {
                 vec![(json!({"count":20}), 19), (json!({"count":2}), 1)],
             ),
         ] {
-            let mut s = solidcraft_engine_app::session();
+            let mut s = tanit_engine_app::session();
             s.execute("sketch.create", &json!({"plane":"XY"}))?;
             s.execute("sketch.circle.center", &json!({"center":[-50,0],"radius":2,"id":"seed"}))?;
             let pattern = s.execute(command, &initial)?;
@@ -3206,7 +3204,7 @@ mod tests {
 
     #[test]
     fn sketch_preview_includes_changed_curve_shapes() -> Result<(), Box<dyn std::error::Error>> {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("sketch.create", &json!({"plane":"XY"}))?;
         s.execute("sketch.circle.center", &json!({"center":[0,0],"radius":2,"id":"circle"}))?;
         s.execute("sketch.line", &json!({"points":[[10,0],[20,0]],"ids":["line"]}))?;
@@ -3216,8 +3214,8 @@ mod tests {
             let sketch = &mut std::sync::Arc::make_mut(sketch).sketch;
             for curve in &mut sketch.curves {
                 match &mut curve.kind {
-                    solidcraft_engine::sketch::CurveKind::Circle { r, .. } => *r = 3.0,
-                    solidcraft_engine::sketch::CurveKind::Line { a, b } => std::mem::swap(a, b),
+                    tanit_engine::sketch::CurveKind::Circle { r, .. } => *r = 3.0,
+                    tanit_engine::sketch::CurveKind::Line { a, b } => std::mem::swap(a, b),
                     _ => {}
                 }
             }
@@ -3237,7 +3235,7 @@ mod tests {
     /// intersect".
     #[test]
     fn combine_previews_its_result_without_an_error() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "body_name": "Cube"})).unwrap();
         s.execute("solid.cylinder", &json!({"base": [10, 10, -5], "diameter": 6, "height": 30, "body_name": "Pin"})).unwrap();
         for op in ["cut", "join", "intersect"] {
@@ -3251,7 +3249,7 @@ mod tests {
     /// it replaced the hidden body with a drilled one while the dialog was open.
     #[test]
     fn a_hole_preview_leaves_hidden_bodies_out() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 5, "body_name": "Plate"})).unwrap();
         s.execute("solid.box", &json!({"corner": [0, 0, 5], "length": 40, "width": 40, "height": 20, "operation": "new", "body_name": "Block"}))
             .unwrap();
@@ -3270,7 +3268,7 @@ mod tests {
     /// not drawn as a new body.
     #[test]
     fn combine_fills_only_what_it_takes_away() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "center": [10, 10, 10], "body_name": "Cube"})).unwrap();
         s.execute("solid.cylinder", &json!({"base": [10, 10, -5], "diameter": 6, "height": 30, "body_name": "Pin"})).unwrap();
         s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 4, "center": [10, 10, 10], "body_name": "Slab"})).unwrap();
@@ -3344,7 +3342,7 @@ mod tests {
     /// body, and nothing is ghosted in the body colour. Edit Feature's redefinition does the same.
     #[test]
     fn a_kept_conversion_body_is_ghosted_so_its_sheet_shows() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 100, "width": 60, "height": 30, "body_name": "Block"})).unwrap();
         let c = colors();
         let ghost = [c.body[0], c.body[1], c.body[2], c.removed[3]];
@@ -3377,7 +3375,7 @@ mod tests {
     /// shown, on its top face, not at right angles to it in the component's own frame.
     #[test]
     fn a_tool_on_a_turned_component_previews_where_it_is_shown() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let made = s.execute("component.create", &json!({"name": "Plate", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 8, "height": 30, "corner": [0, 0, -30], "body_name": "Plate"})).unwrap();
         s.execute("occurrence.move", &json!({"occurrence": made["occurrence"], "axis": [1, 0, 0], "angle": "90 deg"})).unwrap();
@@ -3409,7 +3407,7 @@ mod tests {
     /// and plane apart from the operation.
     #[test]
     fn a_mirror_previews_its_copy_as_a_ghost_and_says_whether_it_meets() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         let c = colors();
         let mirror = |x: f64, combine: bool| {
@@ -3440,7 +3438,7 @@ mod tests {
     #[test]
     fn the_mirror_dialog_joins_a_copy_that_meets_its_body() {
         use crate::scenario::Harness;
-        use solidcraft_engine::Sel;
+        use tanit_engine::Sel;
         let mut h = Harness::new();
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         h.app.run("construct.plane.offset", json!({"base": "YZ", "offset": 30, "name": "Far"})).unwrap();
@@ -3482,7 +3480,7 @@ mod tests {
     #[test]
     fn a_mirror_ok_before_its_preview_sets_the_operation_the_preview_would() {
         use crate::scenario::Harness;
-        use solidcraft_engine::Sel;
+        use tanit_engine::Sel;
         let mut h = Harness::new();
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         h.app.run("construct.plane.offset", json!({"base": "YZ", "offset": 30, "name": "Far"})).unwrap();
@@ -3525,7 +3523,7 @@ mod tests {
     /// lands in the view, not where it lies in the component's own frame.
     #[test]
     fn a_point_along_a_path_in_a_moved_component_previews_where_it_lands() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         s.execute("occurrence.move", &json!({"occurrence": "Part:1", "translate": [50, 0, 0]})).unwrap();
@@ -3537,7 +3535,7 @@ mod tests {
 
     #[test]
     fn a_hole_shows_its_cut_faces_red() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let p = s.preview(&[("solid.hole".to_string(), json!({"position": [20, 15, 20], "diameter": 5, "depth": 10}))]).unwrap();
         let c = colors();
@@ -3559,7 +3557,7 @@ mod tests {
     /// feature replaces are left out, and the body itself is still drawn.
     #[test]
     fn removed_material_can_be_left_fully_transparent() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         let cmds = [("solid.hole".to_string(), json!({"position": [20, 15, 20], "diameter": 5, "depth": 10}))];
         let p = s.preview(&cmds).unwrap();
@@ -3584,8 +3582,8 @@ mod tests {
 
     #[test]
     fn assembly_motion_keeps_the_real_part_solid_and_only_the_original_pose_red() {
-        let mut a = solidcraft_engine_app::session();
-        let mut b = solidcraft_engine_app::session();
+        let mut a = tanit_engine_app::session();
+        let mut b = tanit_engine_app::session();
         a.execute("solid.box", &json!({"length":100,"width":80,"height":10})).unwrap();
         // Stand in for the small volume drift of a moved display mesh. The caller knows
         // these are two placements, not a material-removing feature.
@@ -3603,7 +3601,7 @@ mod tests {
     }
 
     fn plate() -> Session {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         for (id, p) in [
             ("sketch.create", json!({"plane": "XY"})),
             ("sketch.rectangle.two_point", json!({"p0": [0, 0], "p1": [40, 30]})),
@@ -3800,7 +3798,7 @@ mod tests {
     /// the fillet generated can tell.
     #[test]
     fn a_small_round_on_a_large_part_is_tinted_as_new() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         for (id, p) in [
             ("sketch.create", json!({"plane": "XY"})),
             ("sketch.rectangle.two_point", json!({"p0": [0, 0], "p1": [200, 150]})),
@@ -3835,7 +3833,7 @@ mod tests {
     /// A new body is all new surface and replaces nothing; a bad value is an error.
     #[test]
     fn extrude_preview_scene() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("sketch.create", &json!({"plane": "XY"})).unwrap();
         s.execute("sketch.circle.center", &json!({"center": [0, 0], "radius": 5})).unwrap();
         s.execute("sketch.finish", &json!({})).unwrap();
@@ -3855,7 +3853,7 @@ mod tests {
     /// commands' new bodies keep it whatever their look.
     #[test]
     fn new_bodies_are_drawn_in_the_colour_they_are_given() {
-        let s = solidcraft_engine_app::session();
+        let s = tanit_engine_app::session();
         let cmds = [
             ("solid.box".to_owned(), json!({"length": 10, "width": 10, "height": 2, "body_name": "Plate"})),
             ("solid.box".to_owned(), json!({"length": 4, "width": 4, "height": 4, "corner": [20, 0, 0], "body_name": "Text"})),
@@ -3874,7 +3872,7 @@ mod tests {
     }
 
     fn session_of(cmds: &[(&str, Value)]) -> Session {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         for (id, p) in cmds {
             s.execute(id, p).unwrap();
         }
@@ -3929,7 +3927,7 @@ mod tests {
         let cmds = vec![("solid.extrude".to_string(), params.clone())];
         assert_eq!(extrusion_target_error(&s, &cmds, &s.model.state()), None);
         s.execute("solid.extrude", &params).unwrap();
-        let volume = s.model.state().body("Block").map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
+        let volume = s.model.state().body("Block").map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
         assert!((volume - (1000.0 - 160.0)).abs() < 1e-6, "{volume}");
     }
 

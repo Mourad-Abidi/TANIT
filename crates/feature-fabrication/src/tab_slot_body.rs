@@ -11,8 +11,8 @@ use crate::Refused;
 use crate::ops::plate_contact::PlateBody as _;
 
 use cad_values::Vec3;
-use solidcraft_kernel::Body;
-use solidcraft_kernel::{KernelError, Result, guard};
+use tanit_kernel::Body;
+use tanit_kernel::{KernelError, Result, guard};
 
 /// What the guard and the messages name.
 const WHAT: &str = "tab and slot";
@@ -127,14 +127,14 @@ pub fn joints_each(
 mod tests {
     use super::*;
     use cad_values::Vec3;
-    use solidcraft_math::prelude::*;
+    use tanit_math::prelude::*;
 
     const TOL: f64 = 1.0e-3;
 
     /// Fixture F (design 16): Bottom (0,0,0)-(160,100,6), Wall (20,30,6)-(140,36,66) on its top.
     fn fixture_f() -> (Body, Body, Plane) {
-        let bottom = solidcraft_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(160.0, 100.0, 6.0)).unwrap();
-        let wall = solidcraft_kernel::box_solid(Vec3::new(20.0, 30.0, 6.0), Vec3::new(140.0, 36.0, 66.0)).unwrap();
+        let bottom = tanit_kernel::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(160.0, 100.0, 6.0)).unwrap();
+        let wall = tanit_kernel::box_solid(Vec3::new(20.0, 30.0, 6.0), Vec3::new(140.0, 36.0, 66.0)).unwrap();
         (wall, bottom, Plane { normal: crate::ops::plate_contact::Vec3::Z, offset: 6.0 })
     }
 
@@ -156,12 +156,12 @@ mod tests {
     }
 
     fn volume(b: &Body) -> f64 {
-        solidcraft_kernel::measure_mass(b).unwrap().volume
+        tanit_kernel::measure_mass(b).unwrap().volume
     }
 
     fn one_lump_checked(b: &Body) {
         assert_eq!(b.lumps().unwrap().len(), 1);
-        solidcraft_kernel::check_kept(b).unwrap();
+        tanit_kernel::check_kept(b).unwrap();
     }
 
     /// 16.3, E1 laser on F with `box_solid` (count 3, W 20, e 10, c 0.1), planned and cut: the
@@ -212,7 +212,7 @@ mod tests {
         let (wall, bottom, p) = fixture_f();
         let s = spec(Layout::Count(3), 20.0, 10.0);
         let pos = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 10.0)];
-        let mesh = solidcraft_kernel::mesh_body(&pos, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]).unwrap();
+        let mesh = tanit_kernel::mesh_body(&pos, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]).unwrap();
         assert!(mesh.is_mesh());
         assert!(matches!(plan(&mesh, &bottom, p, s, TOL), Err(KernelError::Invalid(_))));
         assert!(matches!(plan(&wall, &mesh, p, s, TOL), Err(KernelError::Invalid(_))));
@@ -234,10 +234,10 @@ mod tests {
         assert!((q.normal.dot(p.normal) - 1.0).abs() < 1e-9 && (q.offset - p.offset).abs() < 1e-9, "{q:?}");
         let (q, _) = joint_plane(&wall, &bottom, Some(Vec3::new(80.0, 33.0, 6.0)), TOL).unwrap().unwrap();
         assert!((q.offset - p.offset).abs() < 1e-9, "{q:?}");
-        let lifted = solidcraft_kernel::box_solid(Vec3::new(20.0, 30.0, 10.0), Vec3::new(140.0, 36.0, 70.0)).unwrap();
+        let lifted = tanit_kernel::box_solid(Vec3::new(20.0, 30.0, 10.0), Vec3::new(140.0, 36.0, 70.0)).unwrap();
         assert!(joint_plane(&lifted, &bottom, None, TOL).unwrap().is_err());
         let pos = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0), Vec3::new(0.0, 0.0, 10.0)];
-        let mesh = solidcraft_kernel::mesh_body(&pos, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]).unwrap();
+        let mesh = tanit_kernel::mesh_body(&pos, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]).unwrap();
         assert!(matches!(joint_plane(&wall, &mesh, None, TOL), Err(KernelError::Invalid(_))));
     }
 

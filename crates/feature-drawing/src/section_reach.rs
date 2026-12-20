@@ -14,7 +14,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// How far a box with half sizes `half` (its centre at the origin, its sides along the axes)
 /// reaches along the direction `axis`: the sum of each half size times the size of the

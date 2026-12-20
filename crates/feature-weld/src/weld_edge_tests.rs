@@ -8,7 +8,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
 use cad_values::Vec3;
-use solidcraft_kernel::{SmlibCheck, box_solid, validity};
+use tanit_kernel::{SmlibCheck, box_solid, validity};
 
 use super::*;
 use crate::weld::WeldSettings;
@@ -263,7 +263,7 @@ fn a_step_less_than_the_cap_is_filled_with_a_notice() {
     assert!(matches!(e.notices[..], [EdgeNotice::Step { by, outside: None }] if (by - 0.8).abs() < 1e-9), "{:?}", e.notices);
     // the cap stands on the lower end and never runs into the higher plate
     let higher = plate(0.0, 3.0, 0.0);
-    let into = solidcraft_kernel::boolean(&e.body, &higher, BoolOp::Intersect).unwrap();
+    let into = tanit_kernel::boolean(&e.body, &higher, BoolOp::Intersect).unwrap();
     assert!(into.is_none_or(|b| volume(&b) < 1e-9), "the cap runs into the higher plate");
 }
 
@@ -295,7 +295,7 @@ fn a_leaning_end_gives_a_notice() {
     let th = 2.0_f64.to_radians();
     let (c, s) = (th.det_cos(), th.det_sin());
     let turn = [[c, 0.0, -s, 0.0], [0.0, 1.0, 0.0, 0.0], [s, 0.0, c, 0.0], [4.5 - 4.5 * c, 0.0, 4.5 * s, 1.0]];
-    let b = solidcraft_kernel::transform_matrix(&b, turn).unwrap();
+    let b = tanit_kernel::transform_matrix(&b, turn).unwrap();
     let plates = [EdgePlate { body: &a, end: end(&a, 1.5, 15.0) }, EdgePlate { body: &b, end: end(&b, 4.5, 15.0) }];
     let e = edge_weld_on(&plates, [3.0, 0.0, 0.0], &[SeamPiece::Line { to: [3.0, 30.0, 0.0] }], None, &WeldSettings::default(), Level::C).unwrap();
     check(&e.body, "leaning end");
@@ -308,7 +308,7 @@ fn a_stack_that_widens_along_the_path_takes_each_width_with_a_notice() {
     let a = plate(0.0, 3.0, 0.0);
     let near = box_solid(Vec3::new(3.0, 0.0, -15.0), Vec3::new(6.0, 10.0, 0.0)).unwrap();
     let wide = box_solid(Vec3::new(3.0, 10.0, -15.0), Vec3::new(6.5, 30.0, 0.0)).unwrap();
-    let b = solidcraft_kernel::union_all(&[&near, &wide]).unwrap();
+    let b = tanit_kernel::union_all(&[&near, &wide]).unwrap();
     let plates = [EdgePlate { body: &a, end: end(&a, 1.5, 15.0) }, EdgePlate { body: &b, end: end(&b, 4.5, 5.0) }];
     let path = [SeamPiece::Line { to: [3.0, 15.0, 0.0] }, SeamPiece::Line { to: [3.0, 30.0, 0.0] }];
     let e = edge_weld_on(&plates, [3.0, 0.0, 0.0], &path, None, &WeldSettings::default(), Level::C).unwrap();
@@ -320,7 +320,7 @@ fn a_stack_that_widens_along_the_path_takes_each_width_with_a_notice() {
 /// Plate 2 as `near` for y below 10 and `beyond` above, on a path that turns into its second piece at 15.
 fn on_two_changing(near: Body, beyond: Body) -> Result<Edge> {
     let a = plate(0.0, 3.0, 0.0);
-    let b = solidcraft_kernel::union_all(&[&near, &beyond]).unwrap();
+    let b = tanit_kernel::union_all(&[&near, &beyond]).unwrap();
     let plates = [EdgePlate { body: &a, end: end(&a, 1.5, 15.0) }, EdgePlate { body: &b, end: end(&b, 5.5, 5.0) }];
     let path = [SeamPiece::Line { to: [3.0, 15.0, 0.0] }, SeamPiece::Line { to: [3.0, 30.0, 0.0] }];
     edge_weld_on(&plates, [3.0, 0.0, 0.0], &path, None, &WeldSettings::default(), Level::C)
@@ -393,12 +393,12 @@ fn the_weld_on_a_flush_joint_found_between_two_plates_is_the_one_on_its_picks() 
 #[test]
 fn the_weld_on_a_found_joint_follows_the_plates_turned_and_read_back() {
     let (a, b) = (plate(0.0, 3.0, 0.0), plate(3.0, 6.0, 0.0));
-    let m = solidcraft_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
+    let m = tanit_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
     let m = [m[0], m[1], m[2], [m[3][0] + 10.0, m[3][1] - 20.0, m[3][2] + 5.0, 1.0]];
-    let moved = |p: &Body| Body::from_record(solidcraft_kernel::transform_matrix(p, m).unwrap().try_record().unwrap().clone()).unwrap();
+    let moved = |p: &Body| Body::from_record(tanit_kernel::transform_matrix(p, m).unwrap().try_record().unwrap().clone()).unwrap();
     let weld = |a: &Body, b: &Body, mid: [f64; 3]| edge_weld_found([a, b], &found_at([a, b], mid), None, &WeldSettings::default(), Level::C).unwrap();
     let here = weld(&a, &b, [3.0, 15.0, 0.0]);
-    let there = weld(&moved(&a), &moved(&b), solidcraft_kernel::affine::apply_point(&m, [3.0, 15.0, 0.0]));
+    let there = weld(&moved(&a), &moved(&b), tanit_kernel::affine::apply_point(&m, [3.0, 15.0, 0.0]));
     close(volume(&there.body), volume(&here.body), 1e-9, "moved");
     let (p, q) = (moved(&here.body).exact_bounds().unwrap(), there.body.exact_bounds().unwrap());
     for (u, v) in [(p.min, q.min), (p.max, q.max)] {
@@ -428,7 +428,7 @@ fn a_flush_joint_round_a_bend_is_refused() {
     // seam: a flush joint carrying an arc is refused.
     let (a, b) = (plate(0.0, 3.0, 0.0), plate(3.0, 6.0, 0.0));
     let mut bend = found_at([&a, &b], [3.0, 15.0, 0.0]);
-    bend.arc = Some(solidcraft_kernel::RunArc { centre: [3.0, 15.0, -13.0], axis: [1.0, 0.0, 0.0], radius: 13.0, sweep: FRAC_PI_2 });
+    bend.arc = Some(tanit_kernel::RunArc { centre: [3.0, 15.0, -13.0], axis: [1.0, 0.0, 0.0], radius: 13.0, sweep: FRAC_PI_2 });
     let got = edge_weld_found([&a, &b], &bend, None, &WeldSettings::default(), Level::C);
     assert!(matches!(got, Err(EdgeRefusal::Invalid(_))), "{got:?}");
 }
@@ -630,8 +630,8 @@ fn the_other_side_of_a_found_joint_is_the_plates_far_ends() {
     assert_eq!(both.len(), 2);
     assert!(both[0].body.exact_bounds().unwrap().min.z > -1e-6, "the arrow side first");
     // plate b's far end with a round bar along y under its middle
-    let round = solidcraft_kernel::cylinder(Vec3::new(4.5, 0.0, -15.0), Vec3::new(0.0, 1.0, 0.0), 1.0, 30.0).unwrap();
-    let b_round = solidcraft_kernel::union_all(&[&b, &round]).unwrap();
+    let round = tanit_kernel::cylinder(Vec3::new(4.5, 0.0, -15.0), Vec3::new(0.0, 1.0, 0.0), 1.0, 30.0).unwrap();
+    let b_round = tanit_kernel::union_all(&[&b, &round]).unwrap();
     let got = on(&a, &b_round, EdgeSide::Other);
     assert!(matches!(got, Err(EdgeRefusal::NoOtherSide { plate: 1 })), "{:?}", got.map(|w| w.len()));
 }

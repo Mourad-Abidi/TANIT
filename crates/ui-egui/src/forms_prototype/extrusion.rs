@@ -9,21 +9,21 @@ struct Source {
     // This source key pins document/source identities and bounded context
     // metadata. Autosave's dirty-state key would compare whole documents on
     // every unsaved pointer/paint frame.
-    stamp: Option<solidcraft_engine::forms_prototype::validation::Stamp>,
+    stamp: Option<tanit_engine::forms_prototype::validation::Stamp>,
 }
 impl Source {
     fn current(app: &SolveApp) -> Self {
         Self {
             document: app.session.document_id.clone(),
             revision: app.session.authoring_revision(),
-            stamp: solidcraft_engine::forms_prototype::validation::Stamp::current(&app.session),
+            stamp: tanit_engine::forms_prototype::validation::Stamp::current(&app.session),
         }
     }
 }
 struct Pending {
-    preview: Option<std::sync::mpsc::Receiver<Result<solidcraft_engine::forms_prototype::ExtrusionResponse, String>>>,
+    preview: Option<std::sync::mpsc::Receiver<Result<tanit_engine::forms_prototype::ExtrusionResponse, String>>>,
     sequence: u64,
-    done: std::sync::mpsc::Receiver<Result<solidcraft_engine::ComputedCommands, String>>,
+    done: std::sync::mpsc::Receiver<Result<tanit_engine::ComputedCommands, String>>,
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct WorkerPermit(std::sync::Arc<std::sync::atomic::AtomicBool>);
@@ -46,9 +46,9 @@ pub(super) fn worker_gate() -> std::sync::Arc<std::sync::atomic::AtomicBool> {
     GATE.get_or_init(|| std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))).clone()
 }
 struct Gesture {
-    response: Option<solidcraft_engine::forms_prototype::ExtrusionResponse>,
+    response: Option<tanit_engine::forms_prototype::ExtrusionResponse>,
     axis: Option<Vec3>,
-    feedback: Option<(u64, solidcraft_engine::forms_prototype::ExtrusionPreview)>,
+    feedback: Option<(u64, tanit_engine::forms_prototype::ExtrusionPreview)>,
     feedback_error: Option<String>,
     preview_attempted: bool,
     source: Source,
@@ -235,7 +235,7 @@ fn stale(app: &mut SolveApp) {
     app.set_status(tr!(app, "forms.prototype.changed_during_fit").to_owned(), true);
 }
 fn displacement(parameters: &serde_json::Value) -> Result<Vec3, String> {
-    let args: solidcraft_engine::schema::forms_prototype::ExtrudeDrag = serde_json::from_value(parameters.clone()).map_err(|e| e.to_string())?;
+    let args: tanit_engine::schema::forms_prototype::ExtrudeDrag = serde_json::from_value(parameters.clone()).map_err(|e| e.to_string())?;
     Ok(Vec3::new(args.displacement[0], args.displacement[1], args.displacement[2]))
 }
 fn feedback(gesture: &mut Gesture, enabled: bool) {
@@ -259,7 +259,7 @@ fn feedback(gesture: &mut Gesture, enabled: bool) {
         }
     }
 }
-pub(super) fn preview(app: &SolveApp) -> Option<&solidcraft_engine::forms_prototype::ExtrusionPreview> {
+pub(super) fn preview(app: &SolveApp) -> Option<&tanit_engine::forms_prototype::ExtrusionPreview> {
     if !app.preferences.forms_mesh_while_dragging {
         return None;
     }
@@ -429,7 +429,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context) {
             // cannot permit another expensive native solve until this exits.
             if prepare_preview {
                 let preview = (|| {
-                    let args: solidcraft_engine::schema::forms_prototype::ExtrudeDrag =
+                    let args: tanit_engine::schema::forms_prototype::ExtrudeDrag =
                         serde_json::from_value(preview_parameters).map_err(|e| e.to_string())?;
                     let form = copy.forms_prototype.as_ref().ok_or_else(|| "No Form remains for extrusion feedback".to_owned())?;
                     let displacement = Vec3::new(args.displacement[0], args.displacement[1], args.displacement[2]);
@@ -506,10 +506,10 @@ mod tests {
 
     #[test]
     fn extrusion_stamp_ignores_display_history_and_saved_document_comparison_but_pins_document_identity() {
-        let mut document = solidcraft_engine::doc::Document::new("Source stamp fixture");
+        let mut document = tanit_engine::doc::Document::new("Source stamp fixture");
         document.params.extend((0..1000).map(|i| serde_json::from_value(json!({"name":format!("p{i}"),"expr":"1 mm","unit":"mm"})).unwrap()));
         let mut app = SolveApp::new(Default::default(), Default::default());
-        app.session = solidcraft_engine::Session::new(document);
+        app.session = tanit_engine::Session::new(document);
         app.session.execute("form.prototype.create", &json!({"primitive":"face","segments":[2,2,1],"levels":0})).unwrap();
         for step in 1..=64 {
             let p = app.session.forms_prototype.as_ref().unwrap().cage.points[0];
@@ -522,7 +522,7 @@ mod tests {
         let model = app.session.model.state();
         let before = app.session.forms_prototype.as_ref().unwrap().inspect();
         assert_eq!(before["undo"], 64);
-        let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let source = Source::current(&app);
         let surface = std::sync::Arc::make_mut(&mut app.session.forms_prototype.as_mut().unwrap().surface);
         surface.mesh.positions.extend(std::iter::repeat_n(Vec3::ZERO, 100_000));
@@ -532,13 +532,13 @@ mod tests {
         assert!(std::sync::Arc::ptr_eq(&document, &app.session.doc));
         assert!(std::sync::Arc::ptr_eq(&model, &app.session.model.state()));
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect(), before);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
 
         // An equal-looking replacement is still a different captured design;
         // autosave's boolean dirty state and all public counters stay equal.
-        let old_recovery_key = solidcraft_engine::recovery::form_revision(&app.session);
+        let old_recovery_key = tanit_engine::recovery::form_revision(&app.session);
         app.session.doc = std::sync::Arc::new((*app.session.doc).clone());
-        assert_eq!(solidcraft_engine::recovery::form_revision(&app.session), old_recovery_key);
+        assert_eq!(tanit_engine::recovery::form_revision(&app.session), old_recovery_key);
         assert!(Source::current(&app) != source);
     }
     #[test]
@@ -556,7 +556,7 @@ mod tests {
         assert!(Source::current(&app) != source, "changing then restoring Finish options still invalidates an outstanding result");
         assert!(source.stamp.as_ref().unwrap().same_definition(Source::current(&app).stamp.as_ref().unwrap()));
         let current = Source::current(&app);
-        app.session.pending_moves.insert(23, solidcraft_engine::doc::rigid(Vec3::X, Vec3::ZERO, Vec3::Z, 0.0));
+        app.session.pending_moves.insert(23, tanit_engine::doc::rigid(Vec3::X, Vec3::ZERO, Vec3::Z, 0.0));
         assert!(Source::current(&app) != current);
         app.session.pending_moves.clear();
         assert!(Source::current(&app) == current);
@@ -566,7 +566,7 @@ mod tests {
             .as_mut()
             .unwrap()
             .parts
-            .insert(17, solidcraft_engine::forms_prototype::Part { name: "Staged".into(), definition: definition.clone(), levels: None });
+            .insert(17, tanit_engine::forms_prototype::Part { name: "Staged".into(), definition: definition.clone(), levels: None });
         assert!(Source::current(&app) != current);
         let staged = Source::current(&app);
         app.session.forms_prototype.as_mut().unwrap().parts.get_mut(&17).unwrap().definition = std::sync::Arc::new((*definition).clone());
@@ -630,7 +630,7 @@ mod tests {
             let mut app = SolveApp::new(Default::default(), Default::default());
             app.session.execute("form.prototype.create", &json!({"primitive":"face","segments":[2,2,1],"levels":1})).unwrap();
             let source = app.session.forms_prototype.as_ref().unwrap().inspect();
-            let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+            let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
             assert!(command(&mut app, json!({"surface":true,"faces":[0],"displacement":[0,0,0.2]}), None));
             ready(&mut app);
             let response = app.session.forms_prototype.as_ref().unwrap().prepare_surface_extrusion_preview(&[0], &[], Vec3::Z * 0.2, true).unwrap();
@@ -640,7 +640,7 @@ mod tests {
             assert!(!active(&app));
             assert!(preview(&app).is_none());
             assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect(), source);
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -852,9 +852,9 @@ mod tests {
         assert_eq!(app.forms_prototype.selected, translated.iter().flatten().copied().collect());
         assert!(!app.forms_prototype.elements.contains(&Element::Edge(edge)));
     }
-    fn delayed_feedback(app: &mut SolveApp) -> std::sync::mpsc::Sender<Result<solidcraft_engine::ComputedCommands, String>> {
+    fn delayed_feedback(app: &mut SolveApp) -> std::sync::mpsc::Sender<Result<tanit_engine::ComputedCommands, String>> {
         let gesture = app.forms_prototype.extrusion.gesture.as_ref().unwrap();
-        let args: solidcraft_engine::schema::forms_prototype::ExtrudeDrag = serde_json::from_value(gesture.parameters.clone()).unwrap();
+        let args: tanit_engine::schema::forms_prototype::ExtrudeDrag = serde_json::from_value(gesture.parameters.clone()).unwrap();
         let form = app.session.forms_prototype.as_ref().unwrap();
         let response = form
             .prepare_extrusion_preview(
@@ -876,7 +876,7 @@ mod tests {
     fn latest_ghost_moves_before_the_first_qualified_result_without_authoring_an_edit() {
         let (mut app, face) = matched();
         let source = app.session.forms_prototype.as_ref().unwrap().inspect();
-        let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         app.now = 10.0;
         request(&mut app, face, 0.2);
         let _delay = delayed_feedback(&mut app);
@@ -911,7 +911,7 @@ mod tests {
         assert!(!app.forms_prototype.extrusion.gesture.as_ref().unwrap().accepted);
         assert!(app.forms_prototype.extrusion.gesture.as_ref().unwrap().pending.is_some());
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect(), source);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
         app.preferences.forms_mesh_while_dragging = false;
         assert!(preview(&app).is_none());
         app.preferences.forms_mesh_while_dragging = true;
@@ -933,7 +933,7 @@ mod tests {
         h.frames(3);
         let source = h.app.session.forms_prototype.as_ref().unwrap().inspect();
         let document = h.app.session.doc.clone();
-        let recovery = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+        let recovery = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
         let proj = crate::viewport::projection(&h.app, h.app.viewport.rect.unwrap());
         let center = proj.to_screen(super::triad(&h.app).unwrap().center).unwrap();
         let form = h.app.session.forms_prototype.as_ref().unwrap();
@@ -965,7 +965,7 @@ mod tests {
         assert_eq!(h.app.forms_prototype.elements, [Element::Face(face)].into_iter().collect());
         assert_eq!(h.app.session.forms_prototype.as_ref().unwrap().inspect(), source);
         assert_eq!(h.app.session.doc, document);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), recovery);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), recovery);
         release(&mut h.app);
         h.frame_with(vec![egui::Event::PointerMoved(other.0)]);
         assert!(active(&h.app));

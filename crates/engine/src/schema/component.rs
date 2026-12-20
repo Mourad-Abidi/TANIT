@@ -8,7 +8,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcraft_doc::Occurrence;
+use tanit_doc::Occurrence;
 
 use super::check::{located, whole};
 use super::component_link::{ComponentRef, component_key, require};
@@ -832,7 +832,7 @@ pub struct PlacementInfo {
     /// left out when it counts as its component.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
-    pub bom_type: Option<solidcraft_doc::BomType>,
+    pub bom_type: Option<tanit_doc::BomType>,
 }
 
 impl From<&Occurrence> for PlacementInfo {
@@ -866,7 +866,7 @@ pub struct CompactPlacement {
     /// left out when it counts as its component.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<String>")]
-    pub bom_type: Option<solidcraft_doc::BomType>,
+    pub bom_type: Option<tanit_doc::BomType>,
 }
 
 /// A placement in a component's `occurrences`: in full, or compact.
@@ -1590,7 +1590,7 @@ impl JsonSchema for MatrixTolerance {
 /// drag passes it, in the layout of a placement's `transform` (4 columns of 4 numbers): finite,
 /// affine (the fourth number of the first three columns is 0, of the last 1) and invertible.
 #[derive(Clone, Debug, PartialEq)]
-pub struct BaseTransform(pub solidcraft_doc::Mat);
+pub struct BaseTransform(pub tanit_doc::Mat);
 
 impl<'de> Deserialize<'de> for BaseTransform {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {

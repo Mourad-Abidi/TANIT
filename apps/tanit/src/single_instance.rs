@@ -133,12 +133,7 @@ pub fn valid_files(paths: &[String]) -> Vec<String> {
 /// The Workshop links of a request that could be links at all; anything else is dropped. The
 /// window parses each one strictly before it does anything with it.
 pub fn valid_links(links: &[String]) -> Vec<String> {
-    links
-        .iter()
-        .take(MAX_FILES)
-        .filter(|l| solidcraft_ui_egui::workshop::link::looks_like_link(l) && !l.chars().any(char::is_control))
-        .cloned()
-        .collect()
+    links.iter().take(MAX_FILES).filter(|l| tanit_ui_egui::workshop::link::looks_like_link(l) && !l.chars().any(char::is_control)).cloned().collect()
 }
 
 /// A request line: the token and the files, and whether they open read-only (`read_only_files` in
@@ -146,7 +141,7 @@ pub fn valid_links(links: &[String]) -> Vec<String> {
 pub fn parse_request(line: &str, token: &str) -> Result<Handed, &'static str> {
     let value: Value = serde_json::from_str(line).map_err(|_| "not a request")?;
     let given = value.get("token").and_then(Value::as_str).ok_or("no token")?;
-    if !solidcraft_control::auth::tokens_match(given, token) {
+    if !tanit_control::auth::tokens_match(given, token) {
         return Err("wrong token");
     }
     // A bare launch asks the window to come forward: no file and no link travels with it.
@@ -283,7 +278,7 @@ fn listen_while(endpoint: &Endpoint, sink: Sink, open: Arc<AtomicBool>) -> bool 
     if forward(endpoint, &[]) {
         return false;
     }
-    let Some(token) = solidcraft_control::server::new_token() else { return false };
+    let Some(token) = tanit_control::server::new_token() else { return false };
     if write_token(&endpoint.token, &token).is_err() {
         return false;
     }

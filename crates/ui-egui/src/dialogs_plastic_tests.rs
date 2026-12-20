@@ -6,7 +6,7 @@ use crate::Services;
 use crate::dialogs::{apply_commands, face_sel, for_feature as edit_dialog};
 
 fn app_with(cmds: &[(&str, Value)]) -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (id, p) in cmds {
         s.execute(id, p).unwrap();
     }
@@ -64,7 +64,7 @@ fn boss_panel_shows_its_fields_and_shared_actions() {
     }
     let labels: Vec<_> = crate::test_support::text_shapes(&frame).map(|shape| shape.galley.text()).collect();
     for label in ["Height", "Cancel", "OK"] {
-        assert!(labels.contains(&solidcraft_ui_text::tr_label(label)), "{labels:?}");
+        assert!(labels.contains(&tanit_ui_text::tr_label(label)), "{labels:?}");
     }
 }
 
@@ -121,7 +121,7 @@ fn snap_lip_rest() {
 
 #[test]
 fn plastic_rule_literal_display_uses_document_units_and_keeps_expressions() {
-    let mut doc = solidcraft_engine::doc::Document::default();
+    let mut doc = tanit_engine::doc::Document::default();
     for (units, source, shown) in [
         ("mm", "0.1 in", "2.54 mm"),
         ("mm", "0.14 in", "3.556 mm"),
@@ -141,7 +141,7 @@ fn plastic_rule_literal_display_uses_document_units_and_keeps_expressions() {
 
 #[test]
 fn plastic_rule_literal_display_does_not_round_editable_values() {
-    let mut doc = solidcraft_engine::doc::Document::default();
+    let mut doc = tanit_engine::doc::Document::default();
     for unit in ["mm", "in"] {
         doc.units = unit.into();
         for number in ["0.123456789012345", "0.00000000000000000012"] {
@@ -272,7 +272,7 @@ fn inch_plastic_rule_edit_preserves_material_angles_and_stored_lengths() {
 #[test]
 fn optional_field_hints_have_messages() {
     crate::i18n::install();
-    let ja = solidcraft_ui_text::Locale::for_language("ja");
+    let ja = tanit_ui_text::Locale::for_language("ja");
     for hint in ["no hole", "to the face", "from the rule", "none", "at the face", "solid"] {
         assert_ne!(ja.label(hint), hint, "`{hint}` has a Japanese message");
     }

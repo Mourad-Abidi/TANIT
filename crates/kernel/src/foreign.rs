@@ -1,7 +1,7 @@
 //! A second kernel compiled in beside solidcore, for measurement: which kernel runs the
 //! operations Open CASCADE takes (`docs/design/kernel-layer.md` §3, §8). The router's choice; the
 //! exchange that takes a body there and back as the record is the adapter's
-//! (`solidcraft_kernel_solidcore::occt_exchange`).
+//! (`tanit_kernel_solidcore::occt_exchange`).
 //!
 //! Only builds with the `backend-occt` feature have this module, and no build we ship turns it
 //! on (`docs/kernel-support.md`). Without it the router is solidcore alone, and every call is
@@ -16,7 +16,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-pub use solidcraft_kernel_solidcore::occt_exchange::{fell_back, occt_version};
+pub use tanit_kernel_solidcore::occt_exchange::{fell_back, occt_version};
 
 /// Which kernel a build with another kernel compiled in sends the operations that kernel takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

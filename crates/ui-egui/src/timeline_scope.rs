@@ -21,7 +21,7 @@ use std::sync::Arc;
 use egui::{Painter, Rect, Sense, pos2, vec2};
 
 use crate::SolveApp;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// A step's name is cut at this width (its tooltip has it whole).
 const STEP_MAX: f32 = 120.0;
@@ -300,7 +300,7 @@ fn components_toggle(app: &mut SolveApp, ui: &mut egui::Ui, p: &Painter, x: f32,
 
 fn step_name(app: &SolveApp, step: Step) -> String {
     match step {
-        Step::All => solidcraft_ui_text::tr_label("All components").to_string(),
+        Step::All => tanit_ui_text::tr_label("All components").to_string(),
         Step::More(_) => "\u{2026}".to_string(),
         Step::Component(c) => crate::timeline_fold::name(app, c),
     }

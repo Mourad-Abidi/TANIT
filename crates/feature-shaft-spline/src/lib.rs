@@ -33,7 +33,7 @@
 //!   the Bezier pieces of a profile, a degree a profile does not hold lowered within a stated
 //!   tolerance. What a CAD kernel holds as one edge. The splines are the kernel's NURBS curves:
 //!   evaluated, solved for, cut into pieces and bounded by the kernel's own routines
-//!   ([`solidcraft_kernel::curves`]).
+//!   ([`tanit_kernel::curves`]).
 //! - [`shaft_spline`]: a spline on a shaft and in its hub planned from one set of numbers, with
 //!   every refusal naming the number to change.
 //! - [`seat`]: where a spline sits on a round face of a part (the frame at its free end, angle 0
@@ -63,7 +63,7 @@
 //! whose operation names the function.
 //!
 //! ```
-//! use solidcraft_feature_shaft_spline::involute::{External, Fit, hub_for, spline_pair};
+//! use tanit_feature_shaft_spline::involute::{External, Fit, hub_for, spline_pair};
 //!
 //! // A splined shaft: 20 teeth of module 1.5 with 30 degree flanks, cut by a round-tipped rack.
 //! let shaft = External {
@@ -93,7 +93,7 @@
 //! let gaps = spline_pair(&shaft, &fit, 1e-6)?.through_a_cycle(4, 0.5)?;
 //! let least = gaps.least.map(|g| g.distance).unwrap_or(f64::NAN);
 //! assert!((least - 0.06 * 30f64.to_radians().cos() / 2.0).abs() < 1e-5);
-//! # Ok::<(), solidcraft_feature_shaft_spline::Refused>(())
+//! # Ok::<(), tanit_feature_shaft_spline::Refused>(())
 //! ```
 //!
 //! Not upstream: SolidCraft's tooth outlines, kernel primitives because they compute geometry any

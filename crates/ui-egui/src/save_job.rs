@@ -4,8 +4,8 @@
 //! a file picker, and the outcome is taken up as running the command here would have left it.
 
 use serde_json::Value;
-use solidcraft_engine::Session;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+use tanit_engine::Session;
 
 use crate::SolveApp;
 
@@ -15,7 +15,7 @@ pub struct Saving {
     done: SaveDone,
     /// How far the file is written, and its Cancel: until the file is replaced, a cancelled save
     /// leaves the file and its backup as they were, and the design unsaved.
-    pub(crate) progress: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
+    pub(crate) progress: std::sync::Arc<tanit_engine::doc::progress::Progress>,
     /// An agent's save (#29137): answered once it is taken up. Boxed: a save still under way is
     /// handed back by `take_outcome`, and most saves are the window's own.
     request: Option<Box<ControlSave>>,
@@ -26,19 +26,19 @@ struct ControlSave {
     reply: Sender<Value>,
     /// The command's params, as `SolveApp::run` would have taken them.
     params: Value,
-    check: Option<solidcraft_engine::schema::ParamCheck>,
+    check: Option<tanit_engine::schema::ParamCheck>,
     /// The caller's folders, which what the save is taken up with stays within.
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    scope: Option<tanit_engine::io::vfs::PathScope>,
     chat_turn: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 enum SaveDone {
-    Single(Receiver<(Session, solidcraft_engine::Result<Value>)>),
+    Single(Receiver<(Session, tanit_engine::Result<Value>)>),
     All { done: Receiver<Vec<SaveAllOutcome>>, skipped: Vec<SaveAllSkippedEntry> },
 }
 
 enum SaveFinished {
-    Single(Box<Option<(Session, solidcraft_engine::Result<Value>)>>),
+    Single(Box<Option<(Session, tanit_engine::Result<Value>)>>),
     All { outcomes: Option<Vec<SaveAllOutcome>>, skipped: Vec<SaveAllSkippedEntry> },
 }
 
@@ -67,8 +67,8 @@ struct SaveAllOutcome {
 impl Saving {
     fn single(
         command: &'static str,
-        done: Receiver<(Session, solidcraft_engine::Result<Value>)>,
-        progress: std::sync::Arc<solidcraft_engine::doc::progress::Progress>,
+        done: Receiver<(Session, tanit_engine::Result<Value>)>,
+        progress: std::sync::Arc<tanit_engine::doc::progress::Progress>,
     ) -> Self {
         Self { command, done: SaveDone::Single(done), progress, request: None }
     }
@@ -86,7 +86,7 @@ pub(crate) struct HostSaving {
     original_revision: u64,
     value: Value,
     reply: Option<Sender<Value>>,
-    check: Option<solidcraft_engine::schema::ParamCheck>,
+    check: Option<tanit_engine::schema::ParamCheck>,
 }
 
 pub(crate) fn host_pending(app: &SolveApp, uid: u64) -> bool {
@@ -164,7 +164,7 @@ pub fn start(app: &mut SolveApp, command: &'static str, mut params: Value) -> bo
     // says, or as the organization's policy set that preference (#19988). An explicit
     // `cache_level` wins. Nothing is shown.
     let level =
-        solidcraft_engine::io::saved_model_level(None, app.session.doc.metadata.cache_level(), Some(app.preferences.saved_model_compression.level()));
+        tanit_engine::io::saved_model_level(None, app.session.doc.metadata.cache_level(), Some(app.preferences.saved_model_compression.level()));
     if let Some(given) = params.as_object_mut() {
         given.entry("preview").or_insert(Value::Bool(true));
         given.entry("cache_level").or_insert(Value::from(level));
@@ -189,13 +189,13 @@ pub fn start(app: &mut SolveApp, command: &'static str, mut params: Value) -> bo
         copy.signing_allowed = true;
         let (tx, rx) = std::sync::mpsc::channel();
         let given = params.clone();
-        let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
         let watching = progress.clone();
         // The save's notices are in the window's language, as an open's are.
         let language = app.preferences.language.clone();
         let job = std::thread::Builder::new().name("save".into()).spawn(move || {
-            let _language = solidcraft_ui_text::scope(&language);
-            let result = solidcraft_engine::doc::progress::watch(watching, || copy.execute(command, &given));
+            let _language = tanit_ui_text::scope(&language);
+            let result = tanit_engine::doc::progress::watch(watching, || copy.execute(command, &given));
             let _ = tx.send((copy, result));
         });
         if job.is_ok() {
@@ -209,7 +209,7 @@ pub fn start(app: &mut SolveApp, command: &'static str, mut params: Value) -> bo
         }
     }
     let r = {
-        let _language = solidcraft_ui_text::scope(&app.preferences.language);
+        let _language = tanit_ui_text::scope(&app.preferences.language);
         app.run(command, params)
     };
     offer_container(app, &r);
@@ -236,7 +236,7 @@ pub(crate) fn start_control(app: &mut SolveApp, command: &'static str, req: &cra
     }
     let Ok(execute) = crate::control_params::parse::<crate::control_params::Execute>(&given) else { return false };
     let params = execute.params();
-    solidcraft_engine::io::vfs::scoped(scope.clone(), || {
+    tanit_engine::io::vfs::scoped(scope.clone(), || {
         // What `control::dispatch` and `SolveApp::run` do before a save runs.
         crate::render_workspace::sync_backend(app);
         if crate::sketch_view::sync(app).is_err() {
@@ -258,15 +258,15 @@ pub(crate) fn start_control(app: &mut SolveApp, command: &'static str, req: &cra
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let run = params.clone();
-        let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
         let watching = progress.clone();
-        let language = solidcraft_ui_text::language();
-        let files = solidcraft_engine::io::vfs::ThreadContext::current();
+        let language = tanit_ui_text::language();
+        let files = tanit_engine::io::vfs::ThreadContext::current();
         let job = std::thread::Builder::new().name("save".into()).spawn(move || {
             #[cfg(feature = "usage-stats")]
-            let _source = solidcraft_engine::usage::from(solidcraft_engine::usage::Source::Agent);
-            let _language = solidcraft_ui_text::scope(language);
-            let result = files.run(|| solidcraft_engine::doc::progress::watch(watching, || copy.execute(command, &run)));
+            let _source = tanit_engine::usage::from(tanit_engine::usage::Source::Agent);
+            let _language = tanit_ui_text::scope(language);
+            let result = files.run(|| tanit_engine::doc::progress::watch(watching, || copy.execute(command, &run)));
             let _ = tx.send((copy, result));
         });
         if job.is_err() {
@@ -282,10 +282,10 @@ pub(crate) fn start_control(app: &mut SolveApp, command: &'static str, req: &cra
 /// as `SolveApp::run` takes up a save it ran: the same `design.saved`, echo, status line, recent
 /// file and reply. A tab left or closed meanwhile takes it up as it takes up the window's own
 /// Save, and so does a save stopped from its row in the operations panel.
-fn finish_control(app: &mut SolveApp, command: &'static str, outcome: Option<(Session, solidcraft_engine::Result<Value>)>, request: ControlSave) {
+fn finish_control(app: &mut SolveApp, command: &'static str, outcome: Option<(Session, tanit_engine::Result<Value>)>, request: ControlSave) {
     let ControlSave { reply, params, check, scope, chat_turn } = request;
-    let cancelled = matches!(&outcome, Some((_, Err(solidcraft_engine::EngineError::Cancelled(_)))));
-    let r = solidcraft_engine::io::vfs::scoped(scope, || {
+    let cancelled = matches!(&outcome, Some((_, Err(tanit_engine::EngineError::Cancelled(_)))));
+    let r = tanit_engine::io::vfs::scoped(scope, || {
         crate::agent_chat::with_tool_request(app, chat_turn.as_ref(), |app| take_up_control(app, command, &params, outcome, cancelled))
     });
     let ended = match &r {
@@ -301,7 +301,7 @@ fn take_up_control(
     app: &mut SolveApp,
     command: &'static str,
     params: &Value,
-    outcome: Option<(Session, solidcraft_engine::Result<Value>)>,
+    outcome: Option<(Session, tanit_engine::Result<Value>)>,
     cancelled: bool,
 ) -> Result<Value, String> {
     let (revision, selected) = (app.session.revision, app.session.selection.clone());
@@ -310,7 +310,7 @@ fn take_up_control(
     };
     if cancelled {
         // Not an error: the file is as it was, and the design still has its changes to save.
-        let name = solidcraft_ui_text::tr_command(command, crate::command_label(command)).to_string();
+        let name = tanit_ui_text::tr_command(command, crate::command_label(command)).to_string();
         app.set_status(tr!("operations.cancelled", name = &name), false);
         return result.map_err(|e| e.to_string());
     }
@@ -376,7 +376,7 @@ fn report_off_screen(app: &mut SolveApp, command: &str, r: &Result<Value, String
 /// Run the same host save as [`start`], applying window preview and compression defaults.
 pub(crate) fn start_host_default(app: &mut SolveApp, command: &'static str, mut params: Value) -> Result<(), String> {
     let level =
-        solidcraft_engine::io::saved_model_level(None, app.session.doc.metadata.cache_level(), Some(app.preferences.saved_model_compression.level()));
+        tanit_engine::io::saved_model_level(None, app.session.doc.metadata.cache_level(), Some(app.preferences.saved_model_compression.level()));
     if let Some(given) = params.as_object_mut() {
         given.entry("preview").or_insert(Value::Bool(true));
         given.entry("cache_level").or_insert(Value::from(level));
@@ -390,7 +390,7 @@ pub(crate) fn start_host(
     command: &'static str,
     params: Value,
     reply: Option<Sender<Value>>,
-    check: Option<solidcraft_engine::schema::ParamCheck>,
+    check: Option<tanit_engine::schema::ParamCheck>,
 ) -> Result<(), String> {
     if app.file_picker_busy() || app.file_load_holds() || host_pending(app, app.session.uid) {
         return Err("a file operation is in progress".into());
@@ -490,7 +490,7 @@ fn finish_host(app: &mut SolveApp, save: HostSaving, result: Result<(), String>)
 /// A JSON save refused because the design holds binary data (images, plugin files): its toast
 /// offers Save as .sc, so that data is saved rather than left out.
 fn offer_container<T>(app: &mut SolveApp, r: &Result<T, String>) {
-    if r.as_ref().err().is_some_and(|e| e.contains(solidcraft_engine::io::JSON_CANT_CARRY)) && app.status.as_ref().is_some_and(|s| s.2) {
+    if r.as_ref().err().is_some_and(|e| e.contains(tanit_engine::io::JSON_CANT_CARRY)) && app.status.as_ref().is_some_and(|s| s.2) {
         app.status_save_sc = true;
     }
 }
@@ -526,7 +526,7 @@ pub fn tick(app: &mut SolveApp, wait: bool) {
                 }
                 // Checking the bytes can take time on a synced drive. The worker asks here only for
                 // the interactive Save of the design still on screen. A close waits for the answer.
-                Some((copy, Err(solidcraft_engine::EngineError::FileChangedOnDisk(path))))
+                Some((copy, Err(tanit_engine::EngineError::FileChangedOnDisk(path))))
                     if command == "file.save"
                         && app.session.uid == copy.uid
                         && app.session.document_id == copy.document_id
@@ -537,7 +537,7 @@ pub fn tick(app: &mut SolveApp, wait: bool) {
                 }
                 Some((copy, Err(e))) => {
                     active_outcome = app.session.uid == copy.uid && app.session.document_id == copy.document_id;
-                    (Err(e.to_string()), matches!(e, solidcraft_engine::EngineError::Cancelled(_)))
+                    (Err(e.to_string()), matches!(e, tanit_engine::EngineError::Cancelled(_)))
                 }
                 None => (Err(format!("{command}: the save stopped")), false),
             };
@@ -549,7 +549,7 @@ pub fn tick(app: &mut SolveApp, wait: bool) {
             crate::operations::ended(app, &format!("save:{command}"), outcome);
             if cancelled {
                 // Not an error: the file is as it was, and the design still has its changes to save.
-                let name = solidcraft_ui_text::tr_command(command, crate::command_label(command)).to_string();
+                let name = tanit_ui_text::tr_command(command, crate::command_label(command)).to_string();
                 app.set_status(tr!("operations.cancelled", name = &name), false);
             } else if active_outcome {
                 finish_result(app, command, &r);
@@ -577,7 +577,7 @@ fn classify_save_all_tab(session: &Session, refreshing: bool, host_busy: bool, s
     if !session.is_dirty() || session.unchanged_import() {
         return None;
     }
-    if let Some(reason) = solidcraft_engine::save_all_skip_reason(session) {
+    if let Some(reason) = tanit_engine::save_all_skip_reason(session) {
         return Some(Err(reason));
     }
     if refreshing {
@@ -627,7 +627,7 @@ fn report_save_all_status(
         return;
     }
     if cancelled_count > 0 && saved_paths.is_empty() {
-        let name = solidcraft_ui_text::tr_command("file.save_all", crate::command_label("file.save_all")).to_string();
+        let name = tanit_ui_text::tr_command("file.save_all", crate::command_label("file.save_all")).to_string();
         app.set_status(tr!("operations.cancelled", name = &name), false);
         return;
     }
@@ -694,7 +694,7 @@ fn collect_save_all_targets(app: &mut SolveApp) -> (Vec<SaveAllTarget>, Vec<Save
 }
 
 fn adopt_saved_metadata(app: &mut SolveApp, uid: u64, document_id: &str, previous_path: Option<String>) -> Option<String> {
-    let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let language = tanit_ui_text::Locale::for_language(&app.preferences.language);
     let label = crate::agent_label::name_in(language, "file.save");
     let echo = tr!(language, "ui.command_done", command = &label);
     let (is_active, path, disk) = {
@@ -815,7 +815,7 @@ pub fn start_all(app: &mut SolveApp) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let (tx, rx) = std::sync::mpsc::channel();
-        let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
         let watching = progress.clone();
         let given = params.clone();
         let job = std::thread::Builder::new().name("save".into()).spawn(move || {
@@ -833,8 +833,8 @@ pub fn start_all(app: &mut SolveApp) -> bool {
                     });
                     continue;
                 }
-                let r = solidcraft_engine::doc::progress::watch(watching.clone(), || target.copy.execute("file.save", &given));
-                let cancelled = matches!(&r, Err(solidcraft_engine::EngineError::Cancelled(_)));
+                let r = tanit_engine::doc::progress::watch(watching.clone(), || target.copy.execute("file.save", &given));
+                let cancelled = matches!(&r, Err(tanit_engine::EngineError::Cancelled(_)));
                 outcomes.push(SaveAllOutcome {
                     uid: target.uid,
                     document_id: target.document_id,
@@ -877,7 +877,7 @@ pub fn start_all(app: &mut SolveApp) -> bool {
 
 /// Synchronous `file.save_all` for programmatic `SolveApp::run` / control API / MCP.
 pub(crate) fn run_save_all(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
-    use solidcraft_engine::schema::save::{SaveAllParams, SaveAllResult, SaveAllSkipped, SaveResult};
+    use tanit_engine::schema::save::{SaveAllParams, SaveAllResult, SaveAllSkipped, SaveResult};
     let p_obj = if p.is_null() { serde_json::json!({}) } else { p.clone() };
     if !p_obj.is_object() {
         return Err("invalid parameters for `file.save_all`: parameters must be a JSON object".into());
@@ -898,7 +898,7 @@ pub(crate) fn run_save_all(app: &mut SolveApp, p: &Value) -> Result<Value, Strin
         app.host_saves.iter().flat_map(|s| [s.copy.path.clone(), s.original_path.clone()].into_iter().flatten()).collect();
     let keep_print_faces = app.preferences.keep_print_faces;
     let params = crate::toolbar::provenance_params(app);
-    let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+    let language = tanit_ui_text::Locale::for_language(&app.preferences.language);
     let label = crate::agent_label::name_in(language, "file.save");
     let echo = tr!(language, "ui.command_done", command = &label);
 
@@ -906,7 +906,7 @@ pub(crate) fn run_save_all(app: &mut SolveApp, p: &Value) -> Result<Value, Strin
     let mut saved: Vec<SaveResult> = Vec::new();
     let mut skipped: Vec<SaveAllSkipped> = Vec::new();
     let mut skipped_entries: Vec<SaveAllSkippedEntry> = Vec::new();
-    let mut saved_events: Vec<(String, Option<String>, Option<solidcraft_engine::io::design_lock::FileStamp>, Option<String>)> = Vec::new();
+    let mut saved_events: Vec<(String, Option<String>, Option<tanit_engine::io::design_lock::FileStamp>, Option<String>)> = Vec::new();
     let mut recent_paths: Vec<String> = Vec::new();
     let mut active_saved = false;
     let mut errors: Vec<(String, String)> = Vec::new();
@@ -921,7 +921,7 @@ pub(crate) fn run_save_all(app: &mut SolveApp, p: &Value) -> Result<Value, Strin
         };
         match eligibility {
             Err(reason) => {
-                let path = session.path.clone().filter(|p| solidcraft_engine::io::vfs::check(p).is_ok());
+                let path = session.path.clone().filter(|p| tanit_engine::io::vfs::check(p).is_ok());
                 skipped_entries.push(SaveAllSkippedEntry { reason });
                 skipped.push(SaveAllSkipped {
                     document_id: session.document_id.clone(),
@@ -954,7 +954,7 @@ pub(crate) fn run_save_all(app: &mut SolveApp, p: &Value) -> Result<Value, Strin
                     Err(e) => {
                         let err_str = e.to_string();
                         errors.push((session.doc.name.clone(), err_str.clone()));
-                        let path = session.path.clone().filter(|p| solidcraft_engine::io::vfs::check(p).is_ok());
+                        let path = session.path.clone().filter(|p| tanit_engine::io::vfs::check(p).is_ok());
                         skipped.push(SaveAllSkipped {
                             document_id: session.document_id.clone(),
                             name: session.doc.name.clone(),
@@ -1078,7 +1078,7 @@ mod tests {
         assert_ne!(h.app.session.uid, uid, "the browser can switch designs while the host writes");
         let (sent_path, bytes, done) = writes.borrow_mut().pop().unwrap();
         assert_eq!(Some(sent_path.as_str()), path.to_str());
-        assert_eq!(solidcraft_engine::io::read_design(&bytes).unwrap().features.len(), 1);
+        assert_eq!(tanit_engine::io::read_design(&bytes).unwrap().features.len(), 1);
         done.send(Err("quota exceeded".into())).unwrap();
         super::tick(&mut h.app, false);
         let owner = crate::documents::open_sessions(&h.app).into_iter().find(|s| s.uid == uid).unwrap();
@@ -1103,7 +1103,7 @@ mod tests {
     #[test]
     fn rt_german_template_saved_as_scdwgt_keeps_a_stitch_diagnostic_file_name() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let sentence = "Stitch result `A` remains open (boundary edges: 2).";
         let stitch = crate::i18n::tr_diagnostic(sentence);
         assert_ne!(stitch, sentence);
@@ -1113,7 +1113,7 @@ mod tests {
         let path = h.dir.join(&file).to_string_lossy().into_owned();
         h.app.finish_command("drawing.template.save", &Ok(json!({"path": path, "renamed_from": "t.json"})));
         let status = said(&h.app);
-        let language = solidcraft_ui_text::Locale::for_language("de");
+        let language = tanit_ui_text::Locale::for_language("de");
         assert_eq!(status, tr!(language, "drawing.template_saved_as_scdwgt", name = &file));
         assert!(!status.contains(&stitch), "{status}");
     }
@@ -1122,7 +1122,7 @@ mod tests {
     #[test]
     fn rt_german_save_wait_keeps_a_stitch_diagnostic_design_name() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let sentence = "Stitch result `A` remains open (boundary edges: 2).";
         let stitch = crate::i18n::tr_diagnostic(sentence);
         assert_ne!(stitch, sentence);
@@ -1134,7 +1134,7 @@ mod tests {
         crate::edit_in_place::fake_refresh(&mut h.app, &path);
         assert!(!super::start(&mut h.app, "file.save", json!({})));
         let status = said(&h.app);
-        let language = solidcraft_ui_text::Locale::for_language("de");
+        let language = tanit_ui_text::Locale::for_language("de");
         assert_eq!(status, tr!(language, "ui.edit_in_place_save_waits", name = sentence));
         assert!(!status.contains(&stitch), "{status}");
     }
@@ -1146,7 +1146,7 @@ mod tests {
     #[test]
     fn german_save_statuses_keep_a_stitch_diagnostic_file_name() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let stitch = crate::i18n::tr_diagnostic("Stitch result `A` remains open (boundary edges: 2).");
         assert_ne!(stitch, "Stitch result `A` remains open (boundary edges: 2).", "the sample is a known engine sentence");
         // The shown tab, saved on this thread.
@@ -1200,7 +1200,7 @@ mod tests {
         assert!(h.app.status.as_ref().is_some_and(|(message, _, error)| *error && message.contains("already in progress")));
         crate::documents::new_tab(&mut h.app);
         let (_, bytes, done) = writes.borrow_mut().pop().unwrap();
-        assert_eq!(solidcraft_engine::io::read_design(&bytes).unwrap().features.len(), 1);
+        assert_eq!(tanit_engine::io::read_design(&bytes).unwrap().features.len(), 1);
         done.send(Ok(())).unwrap();
         super::tick(&mut h.app, false);
         let owner = crate::documents::open_sessions(&h.app).into_iter().find(|s| s.uid == uid).unwrap();
@@ -1461,7 +1461,7 @@ mod tests {
         super::tick(&mut h.app, true);
         assert!(h.app.session.path.is_none(), "the saved tab has closed");
         let saved = std::fs::read(path).unwrap();
-        assert_eq!(solidcraft_engine::io::read_design(&saved).unwrap().features.len(), 1);
+        assert_eq!(tanit_engine::io::read_design(&saved).unwrap().features.len(), 1);
     }
 
     /// #3044: Save writes on a worker while the window keeps drawing; the design waits (commands
@@ -1516,7 +1516,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.session.path = Some("/work/Signed.sc".into());
-        h.app.session.provenance_chain = Some(solidcraft_engine::io::ProvenanceChain { records: vec![vec![1, 2, 3]], truncated: false });
+        h.app.session.provenance_chain = Some(tanit_engine::io::ProvenanceChain { records: vec![vec![1, 2, 3]], truncated: false });
         h.app.finish_command("file.save", &Ok(json!({"path": "/work/Signed.sc"})));
         let (text, _, error) = h.app.status.as_ref().expect("the save says where it went");
         assert!(text.contains("earlier signature") && text.contains("does not cover"), "{text}");
@@ -1532,14 +1532,14 @@ mod tests {
         h.app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
         let path = h.dir.join("Cancelled.solidcraft");
         // The engine: a watched save asked to stop writes nothing.
-        let stop = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let stop = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
         stop.cancel();
-        let r = solidcraft_engine::doc::progress::watch(stop, || h.app.session.execute("file.save_as", &json!({"path": path.to_string_lossy()})));
-        assert!(matches!(r, Err(solidcraft_engine::EngineError::Cancelled(_))), "{r:?}");
+        let r = tanit_engine::doc::progress::watch(stop, || h.app.session.execute("file.save_as", &json!({"path": path.to_string_lossy()})));
+        assert!(matches!(r, Err(tanit_engine::EngineError::Cancelled(_))), "{r:?}");
         assert!(!path.exists() && h.app.session.is_dirty() && h.app.session.path.is_none());
         // The window: a save under way is a row with a working X.
         let (finish, done) = std::sync::mpsc::channel();
-        let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+        let progress = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
         h.app.saving = Some(super::Saving::single("file.save_as", done, progress.clone()));
         let listed = crate::operations::control(&mut h.app, &json!({})).unwrap();
         assert_eq!(listed["operations"][0]["key"], "save:file.save_as", "{listed}");
@@ -1552,9 +1552,9 @@ mod tests {
         let shown = |h: &crate::scenario::Harness| {
             h.app.operations.rows(crate::operations::frame_ms(&h.ctx)).find(|(r, _)| r.key == "save:file.save_as").and_then(|(r, _)| r.status())
         };
-        assert_eq!(shown(&h), Some(solidcraft_ui_text::tr_by_id("operations.cancelling").to_string()), "drawn while it stops");
+        assert_eq!(shown(&h), Some(tanit_ui_text::tr_by_id("operations.cancelling").to_string()), "drawn while it stops");
         // The worker stops before replacing the file: cancelled, not an error, still unsaved.
-        finish.send((h.app.session.scratch(), Err(solidcraft_engine::EngineError::Cancelled("file.save_as".into())))).unwrap();
+        finish.send((h.app.session.scratch(), Err(tanit_engine::EngineError::Cancelled("file.save_as".into())))).unwrap();
         super::tick(&mut h.app, false);
         assert!(h.app.saving.is_none() && h.app.session.is_dirty() && !path.exists());
         assert!(h.app.status.as_ref().is_some_and(|(_, _, error)| !error), "{:?}", h.app.status);
@@ -1562,7 +1562,7 @@ mod tests {
         assert_eq!(listed["finished"][0]["outcome"], "cancelled", "{listed}");
         // Its row fades out saying it was cancelled, not still cancelling.
         h.frame();
-        assert_eq!(shown(&h), Some(solidcraft_ui_text::tr_by_id("operations.stopped").to_string()));
+        assert_eq!(shown(&h), Some(tanit_ui_text::tr_by_id("operations.stopped").to_string()));
     }
 
     /// A design holding binary data (here a plugin's file) can't be a plain JSON design: Save As
@@ -1719,7 +1719,7 @@ mod tests {
         assert_eq!(sessions.len(), 3);
         for (idx, path) in [(0, &path_a), (1, &path_b), (2, &path_c)] {
             assert!(!sessions[idx].is_dirty(), "tab {idx} should be clean after save_all");
-            assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(path).unwrap()).unwrap().features.len(), 2);
+            assert_eq!(tanit_engine::io::read_design(&std::fs::read(path).unwrap()).unwrap().features.len(), 2);
         }
         let (status, _, is_error) = h.app.status.as_ref().expect("status set");
         assert!(!is_error);
@@ -1764,7 +1764,7 @@ mod tests {
         let path_conflict = h.dir.join("conflict.sc");
         h.app.run("solid.box", json!({"length": 15, "width": 15, "height": 15})).unwrap();
         h.app.run("file.save_as", json!({"path": path_conflict.to_string_lossy()})).unwrap();
-        let mut external = solidcraft_engine::Session::default();
+        let mut external = tanit_engine::Session::default();
         external.execute("doc.open", &json!({"path": path_conflict.to_string_lossy()})).unwrap();
         external.execute("solid.box", &json!({"length": 1, "width": 1, "height": 1, "operation": "new"})).unwrap();
         external.execute("file.save_as", &json!({"path": path_conflict.to_string_lossy()})).unwrap();
@@ -1785,7 +1785,7 @@ mod tests {
 
         let sessions = crate::documents::open_sessions(&h.app);
         assert!(!sessions[0].is_dirty(), "writable dirty tab was saved");
-        assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(&path_ok).unwrap()).unwrap().features.len(), 2);
+        assert_eq!(tanit_engine::io::read_design(&std::fs::read(&path_ok).unwrap()).unwrap().features.len(), 2);
         assert!(!sessions[1].is_dirty(), "clean tab stays clean");
         assert_eq!(std::fs::read(&path_clean).unwrap(), clean_bytes_before);
         assert!(sessions[2].is_dirty() && sessions[2].path.is_none(), "untitled tab skipped and remains dirty");
@@ -1851,10 +1851,10 @@ mod tests {
     /// An assembly whose links are one past the link graph limit, opened in the window.
     fn open_over_limit_assembly(h: &mut crate::scenario::Harness) {
         let source = h.dir.join("assembly.sc");
-        let mut assembly = solidcraft_engine::doc::Document::new("Assembly");
-        let missing = solidcraft_engine::doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() };
+        let mut assembly = tanit_engine::doc::Document::new("Assembly");
+        let missing = tanit_engine::doc::DesignLink { path: "Missing.sc".into(), feature: 1, ..Default::default() };
         assembly.links = (1..=65_537).map(|id| (id, missing.clone())).collect();
-        std::fs::write(&source, solidcraft_engine::io::write_design(&assembly).unwrap()).unwrap();
+        std::fs::write(&source, tanit_engine::io::write_design(&assembly).unwrap()).unwrap();
         h.app.run("doc.open", json!({"path": source.to_string_lossy()})).unwrap();
     }
 
@@ -2088,7 +2088,7 @@ mod tests {
         assert!(b_reply.try_recv().is_err(), "taken up in its turn, not before");
         assert_eq!(h.app.session.path.as_deref(), first.to_str());
         assert!(h.app.session.is_dirty(), "the sphere is not in the file");
-        let read = |path: &std::path::Path| solidcraft_engine::io::read_design(&std::fs::read(path).unwrap()).unwrap().features.len();
+        let read = |path: &std::path::Path| tanit_engine::io::read_design(&std::fs::read(path).unwrap()).unwrap().features.len();
         assert_eq!(read(&first), 1);
         h.app.drain_control(&h.ctx);
         assert_eq!(h.app.saving.as_ref().map(super::Saving::command), Some("file.save_as"));
@@ -2109,7 +2109,7 @@ mod tests {
     #[test]
     #[ignore = "a measurement, in the profiling profile"]
     fn agent_save_holds_the_window() {
-        let scale = solidcraft_engine::geom::env::var("PERF_BIG_SCALE").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.2);
+        let scale = tanit_engine::geom::env::var("PERF_BIG_SCALE").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.2);
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         for (id, params) in crate::perf_big_tests::robot(scale) {

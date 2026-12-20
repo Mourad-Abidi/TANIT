@@ -9,9 +9,9 @@
 use cad_values::Vec3;
 use serde::Serialize;
 use serde_json::{Value, json};
-use solidcraft_geom::MeshGeom;
-use solidcraft_kernel::fuzz::Rng;
-pub use solidcraft_kernel::fuzz::{BoolCase, boolean_case, boolean_shapes};
+use tanit_geom::MeshGeom;
+use tanit_kernel::fuzz::Rng;
+pub use tanit_kernel::fuzz::{BoolCase, boolean_case, boolean_shapes};
 
 use crate::{EngineError, Session};
 
@@ -75,7 +75,7 @@ impl Run {
 }
 
 fn total_volume(s: &Session) -> f64 {
-    s.model.state().bodies.iter().filter_map(|b| solidcraft_kernel::measure(&b.body).ok()).map(|m| m.volume).sum()
+    s.model.state().bodies.iter().filter_map(|b| tanit_kernel::measure(&b.body).ok()).map(|m| m.volume).sum()
 }
 
 fn classify(e: &EngineError) -> Outcome {
@@ -392,11 +392,11 @@ mod tests {
     use super::*;
 
     #[allow(clippy::expect_used)]
-    fn body_measures(s: &Session) -> Vec<solidcraft_kernel::BodyMeasure> {
-        s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).expect("measure a valid body")).collect()
+    fn body_measures(s: &Session) -> Vec<tanit_kernel::BodyMeasure> {
+        s.model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).expect("measure a valid body")).collect()
     }
 
-    fn seed_measures(seed: u64) -> Vec<solidcraft_kernel::BodyMeasure> {
+    fn seed_measures(seed: u64) -> Vec<tanit_kernel::BodyMeasure> {
         let (run, s) = run_session(seed, 8, &mut |_| {});
         assert_eq!(run.outcome.kind, "ok", "seed {seed}: {:?}", run.outcome);
         body_measures(&s)

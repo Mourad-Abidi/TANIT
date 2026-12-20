@@ -43,7 +43,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::decompose::{Budget, Decomposition, enqueue};
 use crate::group::GroupScale;

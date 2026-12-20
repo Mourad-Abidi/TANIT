@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use cad_values::{Region2, Seg2, Vec2, Vec3};
 
-pub use solidcraft_math::{Rigid2, Rigid3};
+pub use tanit_math::{Rigid2, Rigid3};
 
 /// A sheet metal part's surfaces: the panels and the joints between them. The material lies on
 /// the side of the sheet that a chart's `u × v` points to, `thickness` deep.

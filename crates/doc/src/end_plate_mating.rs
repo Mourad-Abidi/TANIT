@@ -11,10 +11,10 @@ use crate::expr::{Kind, Value};
 use crate::lineage::{Traced, numbered_tool};
 use crate::{DocError, Document, Feature, FeatureKind, ModelBody, ModelState, frame};
 use cad_geom::plate_samples::{PlateHole, plate_samples};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::{Loop2, Plane, Region2, Vec2, Vec3, WallQuery, WallRun, WallScan, WallVerdict};
-use solidcraft_kernel::{self as kernel, BoolOp};
 use std::collections::BTreeMap;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::{Loop2, Plane, Region2, Vec2, Vec3, WallQuery, WallRun, WallScan, WallVerdict};
+use tanit_kernel::{self as kernel, BoolOp};
 
 /// The farthest a plate stands off its mating face and still finds it, mm.
 pub const MAX_GAP: f64 = 10.0;
@@ -330,14 +330,14 @@ fn tolerance(b: &ModelBody) -> f64 {
 }
 
 /// The kernel's zone tolerance for a body with box `bounds` (1000 mm when none).
-fn tolerance_for(bounds: Option<&solidcraft_geom::Aabb3>) -> f64 {
+fn tolerance_for(bounds: Option<&tanit_geom::Aabb3>) -> f64 {
     let size = bounds.map_or(1000.0, |bb| (bb.max - bb.min).len());
     kernel::affine::zone_tolerance_for_size(if size.is_finite() { size } else { 1000.0 })
 }
 
 /// Whether box `bb` lies wholly outside `from..=to` along `d` from `origin`: its corners all
 /// before `from` or all past `to`. Never for a box with a non-finite corner.
-fn misses(bb: &solidcraft_geom::Aabb3, origin: Vec3, d: Vec3, from: f64, to: f64) -> bool {
+fn misses(bb: &tanit_geom::Aabb3, origin: Vec3, d: Vec3, from: f64, to: f64) -> bool {
     let (mut a, mut z) = (f64::INFINITY, f64::NEG_INFINITY);
     for k in 0..8 {
         let pick = |bit: usize, lo: f64, hi: f64| if k & bit == 0 { lo } else { hi };

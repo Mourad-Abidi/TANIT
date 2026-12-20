@@ -22,7 +22,7 @@ fn details_descriptions_are_pure_and_live_edits_preserve_custom_companions() {
     let original = h.app.session.analysis.unwrap();
     h.app.run(&effect.command, params).unwrap();
     match (original, h.app.session.analysis.unwrap()) {
-        (solidcraft_engine::SurfaceAnalysis::Draft { pull: a, .. }, solidcraft_engine::SurfaceAnalysis::Draft { pull: b, angle }) => {
+        (tanit_engine::SurfaceAnalysis::Draft { pull: a, .. }, tanit_engine::SurfaceAnalysis::Draft { pull: b, angle }) => {
             assert_eq!(a, b);
             assert_eq!(angle, 8.25);
         }
@@ -65,7 +65,7 @@ fn thickness_details_edit_each_limit_in_mm() {
     let params = crate::viewport_details::edit_params(&h.app, &effect, "max", &inch).unwrap();
     assert_eq!(params, json!({"min": "2 mm", "max": "25.4 mm"}));
     h.app.run(&effect.command, params).unwrap();
-    assert_eq!(h.app.session.analysis, Some(solidcraft_engine::SurfaceAnalysis::Thickness { min: 2.0, max: Some(25.4) }));
+    assert_eq!(h.app.session.analysis, Some(tanit_engine::SurfaceAnalysis::Thickness { min: 2.0, max: Some(25.4) }));
     let effect = h.app.session.status_items().remove(0);
     let params = crate::viewport_details::edit_params(&h.app, &effect, "min", &V::Length { value: 1.5, units: "mm".into(), decimals: 2 }).unwrap();
     assert_eq!(params, json!({"min": "1.5 mm", "max": "25.4 mm"}));
@@ -74,13 +74,13 @@ fn thickness_details_edit_each_limit_in_mm() {
     let params = crate::viewport_details::edit_params(&h.app, &effect, "limit", &V::Check(false)).unwrap();
     assert_eq!(params, json!({"min": "2 mm"}));
     h.app.run(&effect.command, params).unwrap();
-    assert_eq!(h.app.session.analysis, Some(solidcraft_engine::SurfaceAnalysis::Thickness { min: 2.0, max: None }));
+    assert_eq!(h.app.session.analysis, Some(tanit_engine::SurfaceAnalysis::Thickness { min: 2.0, max: None }));
 }
 
 #[test]
 fn overhang_details_keep_an_arbitrary_direction_when_the_angle_is_edited() {
     use crate::ui_kit::DetailValue as V;
-    use solidcraft_engine::SurfaceAnalysis;
+    use tanit_engine::SurfaceAnalysis;
 
     let mut h = Harness::new();
     h.app.run("inspect.overhang", json!({"direction":[1,-2,3],"angle_tolerance_deg":0.05})).unwrap();
@@ -274,16 +274,16 @@ fn details_native_value_edits_run_real_commands_without_design_history() {
         h.step(&json!({"click":{"handle":format!("viewport_status:{owner}:setting")}})).unwrap();
         h.frames(3);
         let rect = crate::scenario::rect_of(&format!("details:field:{field}")).unwrap();
-        let at = if field == "stripes" { rect.right_center() - vec2(solidcraft_theme::Tokens::get().space_24, 0.0) } else { rect.center() };
+        let at = if field == "stripes" { rect.right_center() - vec2(tanit_theme::Tokens::get().space_24, 0.0) } else { rect.center() };
         h.call("ui.click", json!({"x":at.x,"y":at.y,"double":true}));
         h.step(&json!({"key":"A","ctrl":true})).unwrap();
         h.step(&json!({"text":text})).unwrap();
         h.step(&json!({"key":"Enter"})).unwrap();
         h.frames(3);
         let value = match h.app.session.status_items()[0].setting {
-            solidcraft_engine::status_items::StatusSetting::Draft { angle_deg, .. } => angle_deg,
-            solidcraft_engine::status_items::StatusSetting::Zebra { stripes } => stripes,
-            solidcraft_engine::status_items::StatusSetting::Section { origin_mm, .. } => origin_mm[2],
+            tanit_engine::status_items::StatusSetting::Draft { angle_deg, .. } => angle_deg,
+            tanit_engine::status_items::StatusSetting::Zebra { stripes } => stripes,
+            tanit_engine::status_items::StatusSetting::Section { origin_mm, .. } => origin_mm[2],
             _ => panic!("real edited setting expected"),
         };
         assert!((value - expected).abs() < 1e-9, "native {field}: {value} instead of {expected}");
@@ -300,7 +300,7 @@ fn details_native_value_edits_run_real_commands_without_design_history() {
 #[test]
 fn section_details_offset_steps_with_the_wheel_when_value_stepping_is_on() {
     let offset = |h: &Harness| match h.app.session.status_items()[0].setting {
-        solidcraft_engine::status_items::StatusSetting::Section { origin_mm, .. } => origin_mm[2],
+        tanit_engine::status_items::StatusSetting::Section { origin_mm, .. } => origin_mm[2],
         _ => panic!("a section setting"),
     };
     for on in [true, false] {
@@ -447,7 +447,7 @@ fn details_outside_close_returns_live_owner_focus_and_replacement_reconciles() {
     h.app.run("inspect.zebra", json!({"stripes":14.5})).unwrap();
     h.frames(3);
     assert!(h.app.viewport_status.open_key.is_none());
-    assert!(matches!(h.app.session.analysis,Some(solidcraft_engine::SurfaceAnalysis::Zebra{stripes}) if stripes==14.5));
+    assert!(matches!(h.app.session.analysis,Some(tanit_engine::SurfaceAnalysis::Zebra{stripes}) if stripes==14.5));
     assert!(crate::scenario::rect_of("viewport_status:card").is_none());
 }
 
@@ -482,7 +482,7 @@ fn details_document_identity_releases_equal_slot_owners_and_native_buffers() {
     assert_eq!(h.app.session.uid, uid);
     assert!(h.app.viewport_status.open_key.is_none());
     assert!(!any_popup_open(&h.ctx));
-    assert!(matches!(h.app.session.analysis,Some(solidcraft_engine::SurfaceAnalysis::Draft{angle,..}) if angle==3.0));
+    assert!(matches!(h.app.session.analysis,Some(tanit_engine::SurfaceAnalysis::Draft{angle,..}) if angle==3.0));
 }
 
 #[test]
@@ -497,12 +497,12 @@ fn details_grouped_continuity_key_contains_the_actual_sharp_and_gap_tokens() {
             let effect = h.app.session.status_items().remove(0);
             let details = crate::viewport_details::description(&h.app, &effect);
             let key = &details.key[2];
-            let tokens = solidcraft_theme::Tokens::get();
+            let tokens = tanit_theme::Tokens::get();
             assert_eq!(key.value, "12");
             assert_eq!(key.colour, tokens.continuity[2], "actual cube creases use the Sharp scene token");
             assert_eq!(key.pattern_colour, Some(tokens.continuity[3]), "the grouped key also carries the actual Gap scene token");
             assert!(key.pattern);
-            assert!(h.app.session.continuity_details().iter().all(|row| row.verdict == solidcraft_engine::status_details::ContinuityVerdict::Sharp));
+            assert!(h.app.session.continuity_details().iter().all(|row| row.verdict == tanit_engine::status_details::ContinuityVerdict::Sharp));
         }
     }
 }
@@ -591,13 +591,13 @@ fn viewport_status_specimens_clear_and_open_keys_without_engine_changes() {
 #[test]
 fn viewport_status_kinds_keep_shape_outline_and_typography_across_themes() {
     use crate::ui_kit::{StatusItem, StatusKind, StatusPresentation, viewport_status_item};
-    let previous = (solidcraft_theme::is_dark(), solidcraft_theme::vision());
+    let previous = (tanit_theme::is_dark(), tanit_theme::vision());
     assert_ne!(StatusKind::Mode.icon(), StatusKind::Result.icon());
     assert_ne!(StatusKind::Result.icon(), StatusKind::Attention.icon());
     for dark in [false, true] {
-        for vision in solidcraft_theme::ColorVision::ALL {
-            solidcraft_theme::set_dark(dark);
-            solidcraft_theme::set_vision(vision);
+        for vision in tanit_theme::ColorVision::ALL {
+            tanit_theme::set_dark(dark);
+            tanit_theme::set_vision(vision);
             let t = Tokens::get();
             for (kind, outline) in [(StatusKind::Mode, t.accent), (StatusKind::Result, t.border), (StatusKind::Attention, t.warning)] {
                 let ctx = crate::fonts::test_context();
@@ -635,18 +635,18 @@ fn viewport_status_kinds_keep_shape_outline_and_typography_across_themes() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous.0);
-    solidcraft_theme::set_vision(previous.1);
+    tanit_theme::set_dark(previous.0);
+    tanit_theme::set_vision(previous.1);
 }
 
 #[test]
 fn viewport_status_every_part_is_centred_within_its_pill_in_every_theme() {
     use crate::ui_kit::{StatusItem, StatusKind, StatusPresentation, viewport_status_item};
-    let previous = (solidcraft_theme::is_dark(), solidcraft_theme::vision());
+    let previous = (tanit_theme::is_dark(), tanit_theme::vision());
     for dark in [false, true] {
-        for vision in solidcraft_theme::ColorVision::ALL {
-            solidcraft_theme::set_dark(dark);
-            solidcraft_theme::set_vision(vision);
+        for vision in tanit_theme::ColorVision::ALL {
+            tanit_theme::set_dark(dark);
+            tanit_theme::set_vision(vision);
             for kind in [StatusKind::Mode, StatusKind::Result, StatusKind::Attention] {
                 for (name, setting, has_key, editable) in [
                     ("Zebra", "12 stripes", false, false),
@@ -693,8 +693,8 @@ fn viewport_status_every_part_is_centred_within_its_pill_in_every_theme() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous.0);
-    solidcraft_theme::set_vision(previous.1);
+    tanit_theme::set_dark(previous.0);
+    tanit_theme::set_vision(previous.1);
 }
 
 // These tests inspect shapes without submitting their texture uploads to a renderer.
@@ -729,11 +729,11 @@ fn viewport_status_close_hover_has_a_theme_fill_and_native_space_action_in_every
         found
     }
 
-    let previous = (solidcraft_theme::is_dark(), solidcraft_theme::vision());
+    let previous = (tanit_theme::is_dark(), tanit_theme::vision());
     for dark in [false, true] {
-        for vision in solidcraft_theme::ColorVision::ALL {
-            solidcraft_theme::set_dark(dark);
-            solidcraft_theme::set_vision(vision);
+        for vision in tanit_theme::ColorVision::ALL {
+            tanit_theme::set_dark(dark);
+            tanit_theme::set_vision(vision);
             let t = Tokens::get();
             let ctx = crate::fonts::test_context();
             let item = StatusItem {
@@ -761,8 +761,8 @@ fn viewport_status_close_hover_has_a_theme_fill_and_native_space_action_in_every
             assert_eq!(keyboard, Some(StatusAction::Clear(item.id.clone())), "hover decoration must preserve native Space activation");
         }
     }
-    solidcraft_theme::set_dark(previous.0);
-    solidcraft_theme::set_vision(previous.1);
+    tanit_theme::set_dark(previous.0);
+    tanit_theme::set_vision(previous.1);
 }
 
 fn draw(ctx: &egui::Context, paint: impl FnMut(&mut egui::Ui)) -> egui::FullOutput {
@@ -823,14 +823,14 @@ fn compass_keeps_signed_targets_hover_and_clicks_at_both_scales() {
 #[test]
 fn compass_negative_ends_are_hollow_and_positive_ends_are_chunkier() {
     for dark in [false, true] {
-        let t = Tokens::themed(dark, solidcraft_theme::ColorVision::Off);
+        let t = Tokens::themed(dark, tanit_theme::ColorVision::Off);
         for (name, direction, positive) in [("x", Vec3::X, true), ("-x", -Vec3::X, false)] {
             let ctx = crate::fonts::test_context();
             let c = pos2(100.0, 100.0);
             let original = c + vec2(38.0, 0.0);
             let painted = c + (original - c) * 0.84;
             let output = draw(&ctx, |ui| {
-                solidcraft_look::compass::axis_tip_scaled(ui.painter(), c, name, direction.into(), painted, 0.5, false, t, 1.0);
+                tanit_look::compass::axis_tip_scaled(ui.painter(), c, name, direction.into(), painted, 0.5, false, t, 1.0);
             });
             let circles: Vec<_> = output.shapes.iter().filter_map(|s| if let Shape::Circle(c) = &s.shape { Some(c) } else { None }).collect();
             let end = circles.iter().find(|circle| circle.center == painted).unwrap();
@@ -958,7 +958,7 @@ fn toast_stays_in_free_content_above_history_and_navigation() {
                     if h.app.preferences.navigation_bar.edge == crate::ui_kit::NavigationEdge::Bottom {
                         let clearance = crate::ui_kit::NavigationMetrics::for_size(h.app.preferences.navigation_bar.size).height()
                             + crate::ui_kit::NAV_BOTTOM
-                            + solidcraft_theme::Tokens::get().space_8;
+                            + tanit_theme::Tokens::get().space_8;
                         view.max.y = (view.bottom() - clearance).max(view.top());
                     }
                     let free = corner_free(view, &obstacles);
@@ -1080,7 +1080,7 @@ fn sketch_previews_selection_band_and_number_focus_follow_sketch_accent() {
             let output = draw(&h.ctx, |ui| {
                 let r = ui.add(egui::TextEdit::singleline(&mut String::from("20")));
                 r.request_focus();
-                solidcraft_theme::TabAccent::number_focus(ui, &r);
+                tanit_theme::TabAccent::number_focus(ui, &r);
             });
             assert!(output.shapes.iter().any(|s| matches!(&s.shape, Shape::Rect(r) if r.stroke.color == t.sketch_accent)));
         }
@@ -1110,14 +1110,14 @@ fn three_dimensional_sketch_rubber_band_uses_sketch_accent() {
 #[test]
 fn a_hovered_compass_end_turns_white_and_its_letter_takes_the_axis_colour() {
     for dark in [false, true] {
-        let t = Tokens::themed(dark, solidcraft_theme::ColorVision::Off);
+        let t = Tokens::themed(dark, tanit_theme::ColorVision::Off);
         for (name, direction, positive) in [("x", Vec3::X, true), ("-x", -Vec3::X, false)] {
             let ctx = crate::fonts::test_context();
             let c = pos2(100.0, 100.0);
             let original = c + vec2(38.0, 0.0);
             let painted = c + (original - c) * 0.84;
             let output = draw(&ctx, |ui| {
-                solidcraft_look::compass::axis_tip_scaled(ui.painter(), c, name, direction.into(), painted, 0.5, true, t, 1.0);
+                tanit_look::compass::axis_tip_scaled(ui.painter(), c, name, direction.into(), painted, 0.5, true, t, 1.0);
             });
             let circles: Vec<_> = output.shapes.iter().filter_map(|s| if let Shape::Circle(c) = &s.shape { Some(c) } else { None }).collect();
             assert!(circles.iter().any(|circle| circle.center == painted && circle.fill == t.on_accent), "{name}: the hovered end is filled white");
@@ -1329,7 +1329,7 @@ fn bottom_readouts_clear_floating_history_on_the_first_frame() {
     for name in ["analysis:legend", "viewport:frame_rate"] {
         let readout = crate::scenario::rect_of(name).unwrap();
         assert!(!readout.intersects(history));
-        assert!((readout.bottom() - (history.top() - solidcraft_theme::Tokens::get().space_8 - 12.0)).abs() < 0.01);
+        assert!((readout.bottom() - (history.top() - tanit_theme::Tokens::get().space_8 - 12.0)).abs() < 0.01);
     }
 }
 
@@ -1355,7 +1355,7 @@ fn bottom_readouts_clear_the_status_bar() {
         assert!(viewport.contains_rect(readout), "{name}: {readout:?} outside {viewport:?}");
         assert!(!readout.intersects(bar), "{name}: {readout:?} under the bar {bar:?}");
         assert!(
-            (readout.bottom() - (bar.top() - solidcraft_theme::Tokens::get().space_8 - 12.0)).abs() < 0.01,
+            (readout.bottom() - (bar.top() - tanit_theme::Tokens::get().space_8 - 12.0)).abs() < 0.01,
             "{name}: {readout:?} just above the bar {bar:?}"
         );
     }
@@ -1596,7 +1596,7 @@ fn view_analysis_buttons_are_one_toggle_group() {
 /// through `view.apply`, without touching the design or its history.
 #[test]
 fn view_angles_readout_shows_only_when_on_and_applies_typed_angles() {
-    use solidcraft_viewport::ViewAngles;
+    use tanit_viewport::ViewAngles;
     for style in ["axes", "custom"] {
         let mut h = Harness::new();
         h.call("ui.prefs", json!({"navigator_style": style}));
@@ -1663,7 +1663,7 @@ fn view_angles_readout_shows_only_when_on_and_applies_typed_angles() {
 /// while only the pitch is adjusted.
 #[test]
 fn view_angles_card_zero_buttons_and_axis_locks() {
-    use solidcraft_viewport::ViewAngles;
+    use tanit_viewport::ViewAngles;
     let mut h = Harness::new();
     h.app.preferences.look_at_anim = false;
     h.call("engine.execute", json!({"command": "view.angle_readout", "params": {"enabled": true}}));
@@ -2009,7 +2009,7 @@ fn live_analysis_status_uses_session_settings_and_declared_clear_without_history
         let item = crate::viewport_status::presentation(&h.app, &effect).unwrap();
         assert_eq!(item.setting, expected);
         assert_eq!(item.has_key, key);
-        assert_eq!(item.name, crate::toolbar::persistent_button_name(&h.app, solidcraft_engine::find_command(command).unwrap()));
+        assert_eq!(item.name, crate::toolbar::persistent_button_name(&h.app, tanit_engine::find_command(command).unwrap()));
         h.frames(4);
         assert!(crate::scenario::rect_of(&format!("viewport_status:{}:item", item.id)).is_some());
         if key {
@@ -2172,7 +2172,7 @@ fn section_status_formats_actual_geometry_in_design_units_without_flip_sign_chan
             let item = crate::viewport_status::presentation(&h.app, &effect).unwrap();
             assert_eq!(item.setting, expected);
             assert!(item.editable && !item.has_key);
-            assert_eq!(item.name, crate::toolbar::persistent_button_name(&h.app, solidcraft_engine::find_command("inspect.section").unwrap()));
+            assert_eq!(item.name, crate::toolbar::persistent_button_name(&h.app, tanit_engine::find_command("inspect.section").unwrap()));
         }
     }
 }
@@ -2248,7 +2248,7 @@ fn idle_escape_after_section_ok_keeps_the_section_unless_the_preference_is_on() 
         h.app.preferences.escape_closes_analyses = escape_closes;
         h.app.home.open = false;
         h.app.run("solid.box", json!({"length":10,"width":10,"height":10})).unwrap();
-        h.app.session.selection = vec![solidcraft_engine::Sel::Plane { name: "XY".into(), feature: None }];
+        h.app.session.selection = vec![tanit_engine::Sel::Plane { name: "XY".into(), feature: None }];
         h.app.start("inspect.section");
         h.frames(3);
         assert!(h.app.dialog.is_some(), "Section Analysis opens its dialog");
@@ -3002,7 +3002,7 @@ fn summary_native_menu_escape_is_close_only_then_newest_replacement_clears_and_u
     h.app.run("inspect.draft", json!({})).unwrap();
     h.frames(3);
     assert_eq!(h.app.session.status_items().first().unwrap().id, oldest);
-    let latest = h.app.session.newest_status_item(&[solidcraft_engine::status_items::StatusId::SurfaceAnalysis]).unwrap();
+    let latest = h.app.session.newest_status_item(&[tanit_engine::status_items::StatusId::SurfaceAnalysis]).unwrap();
     let item = crate::viewport_status::presentation(&h.app, &latest).unwrap();
     assert!(crate::scenario::rect_of(&format!("viewport_status:{}:summary", item.id)).is_some());
     h.step(&json!({"click":{"handle":"viewport_status:summary"}})).unwrap();
@@ -3030,7 +3030,7 @@ fn summary_native_menu_escape_is_close_only_then_newest_replacement_clears_and_u
 
 #[test]
 fn summary_menu_yields_to_preferences_and_command_dialog_without_resuming_or_stealing_focus() {
-    use solidcraft_engine::status_items::StatusId;
+    use tanit_engine::status_items::StatusId;
     fn contains_text(shape: &Shape, text: &str) -> bool {
         match shape {
             Shape::Text(shape) => shape.galley.text() == text,
@@ -3059,7 +3059,7 @@ fn summary_menu_yields_to_preferences_and_command_dialog_without_resuming_or_ste
         h.frames(frames);
         assert!(!any_popup_open(&h.ctx), "{owner} dismisses the lower Summary popup");
         assert!(crate::scenario::rect_of("menu:viewport_status_clear_all").is_none());
-        let heading = solidcraft_ui_text::tr_by_id("ui.viewport_status_summary_heading").to_uppercase();
+        let heading = tanit_ui_text::tr_by_id("ui.viewport_status_summary_heading").to_uppercase();
         assert!(!h.shapes.iter().any(|shape| contains_text(&shape.shape, &heading)), "no Summary list paints over {owner}");
         if owner != "command" {
             h.step(&json!({"click":{"handle":"prefs:search"}})).unwrap();
@@ -3144,7 +3144,7 @@ fn summary_menu_keeps_tool_owned_row_clear_available() {
     h.step(&json!({"click":{"handle":"viewport_status:summary"}})).unwrap();
     h.frames(frames);
     assert!(any_popup_open(&h.ctx), "a Tool is not a higher modal owner");
-    let section = h.app.session.status_items().into_iter().find(|item| item.id == solidcraft_engine::status_items::StatusId::Section).unwrap();
+    let section = h.app.session.status_items().into_iter().find(|item| item.id == tanit_engine::status_items::StatusId::Section).unwrap();
     let section = crate::viewport_status::presentation(&h.app, &section).unwrap();
     assert!(crate::scenario::rect_of(&format!("viewport_status:{}:close", section.id)).is_some(), "Summary exposes per-status Clear directly");
     h.step(&json!({"click":{"handle":format!("viewport_status:{}:close", section.id)}})).unwrap();
@@ -3292,9 +3292,9 @@ fn a_section_card_shows_every_row_and_reads_like_its_pill() {
 #[test]
 fn status_item_actions_are_round_and_their_card_is_opaque() {
     use crate::ui_kit::{StatusItem, StatusKind, StatusPresentation, viewport_status_item};
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         let t = Tokens::get();
         let ctx = crate::fonts::test_context();
         let item = StatusItem {
@@ -3334,7 +3334,7 @@ fn status_item_actions_are_round_and_their_card_is_opaque() {
         assert!(card.stroke.width > 0.0 && card.shadow.blur > 0, "dark {dark}: the card has a border and a shadow");
         assert_eq!(card.corner_radius, egui::CornerRadius::same(t.radius_lg));
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }
 
 /// Notes (#1631): the callout is laid out in screen space at the projected anchor, so it
@@ -3561,13 +3561,13 @@ fn the_isolation_pill_shows_off_the_bar_and_its_close_exits_isolation() {
     let kept = h.app.session.model.state().bodies[0].name.clone();
     h.app.run("browser.visibility", json!({"items": [kept], "visible": true, "isolate": true})).unwrap();
     h.settle();
-    let isolate = |h: &Harness| h.app.session.status_items().into_iter().find(|e| e.id == solidcraft_engine::status_items::StatusId::Isolate);
+    let isolate = |h: &Harness| h.app.session.status_items().into_iter().find(|e| e.id == tanit_engine::status_items::StatusId::Isolate);
     let effect = isolate(&h).expect("an Isolate status");
     let item = crate::viewport_status::presentation(&h.app, &effect).expect("a pill, the bar having no Isolate slot");
     assert_eq!((item.name.as_str(), item.setting.as_str()), ("Isolation", "1 hidden"));
     assert_eq!(item.clear_key.as_deref(), Some(crate::ui_kit::chord_label("Ctrl+Shift+I").as_str()), "its close names its own key, not Escape");
     let close = format!("viewport_status:{}:close", item.id);
-    assert!(solidcraft_ui_registry::handle_at(&close).is_some(), "drawn with its close");
+    assert!(tanit_ui_registry::handle_at(&close).is_some(), "drawn with its close");
     h.app.preferences.escape_closes_analyses = true;
     h.step(&json!({"key": "Escape"})).unwrap();
     assert!(h.app.session.visibility.before_isolate.is_some(), "Escape never exits isolation");
@@ -3588,7 +3588,7 @@ fn the_isolation_pill_shows_off_the_bar_and_its_close_exits_isolation() {
 /// pill's details choose how.
 #[test]
 fn what_an_isolate_hid_shows_see_through_or_as_edges_and_can_be_picked() {
-    use solidcraft_engine::schema::view_navigation::IsolateShow;
+    use tanit_engine::schema::view_navigation::IsolateShow;
     let mut h = Harness::new();
     for (corner, name) in [([0, 0, 0], "A"), ([20, 0, 0], "B"), ([40, 0, 0], "C")] {
         h.app.run("solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": corner, "body_name": name})).unwrap();
@@ -3599,7 +3599,7 @@ fn what_an_isolate_hid_shows_see_through_or_as_edges_and_can_be_picked() {
     assert_eq!(h.app.preferences.isolate_others, IsolateShow::Hidden, "hidden by default");
     assert!(crate::viewport::isolate_ghost(&h.app, "B").is_none());
     // The pill's details offer the choice, at Hidden.
-    let effect = h.app.session.status_items().into_iter().find(|e| e.id == solidcraft_engine::status_items::StatusId::Isolate).unwrap();
+    let effect = h.app.session.status_items().into_iter().find(|e| e.id == tanit_engine::status_items::StatusId::Isolate).unwrap();
     let details = crate::viewport_details::description(&h.app, &effect);
     let choice = details.settings.iter().find(|s| s.id == "show").expect("a choice of how the rest shows");
     assert!(!details.settings.iter().any(|s| s.id == "pick"), "no click choice while the parts are hidden");
@@ -3648,7 +3648,7 @@ fn a_status_on_a_swapped_app_before_its_first_frame_ages_on_the_harness_clock_sl
     h.app.home.open = false;
     h.settle();
     crate::test_support::skip_wall_clock(20_000.0);
-    *h.app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    *h.app = crate::SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     h.app.home.open = false;
     h.app.set_status("Posted on a fresh app", false);
     h.frames(400);
@@ -3662,7 +3662,7 @@ fn a_status_on_a_swapped_app_before_its_first_frame_ages_on_the_harness_clock_fa
     let mut h = Harness::new();
     h.app.home.open = false;
     h.frames(1200);
-    *h.app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+    *h.app = crate::SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
     h.app.home.open = false;
     h.app.set_status("Posted on a fresh app", false);
     h.frame();

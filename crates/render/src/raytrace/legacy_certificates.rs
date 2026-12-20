@@ -10,8 +10,8 @@ use crate::{
     job::{self, CancelToken, DielectricBoundary, DielectricOptions, ErrorCode, ImageRequest, JobError, RaytraceOptions},
 };
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
 use std::mem::size_of;
+use tanit_geom::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stage {

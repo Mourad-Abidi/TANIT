@@ -1,4 +1,4 @@
-//! SMLib B-reps out to SolidCraft's schema 4 B-rep (`solidcraft_geom::brep`, docs/native-brep.md),
+//! SMLib B-reps out to SolidCraft's schema 4 B-rep (`tanit_geom::brep`, docs/native-brep.md),
 //! and the primitive solids beyond the box.
 //!
 //! The C API hands out SMLib's B-rep as flat arrays (`smlib_brep_export`, laid out like USD's
@@ -36,8 +36,8 @@
 //!   which is the body's; from a library without them, SMLib's intersection tolerance (or the
 //!   floor where larger) for the body, every edge and every vertex.
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::TAU;
+use tanit_geom::prelude::*;
 
 use std::collections::{HashMap, HashSet};
 

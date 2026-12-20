@@ -6,10 +6,10 @@
 use crate::Session;
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::FaceAttachmentStatus;
-use solidcraft_doc::config::FaceCertificate;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_doc::FaceAttachmentStatus;
+use tanit_doc::config::FaceCertificate;
+use tanit_geom::prelude::*;
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|e| panic!("{command} {params}: {e}"))
@@ -25,7 +25,7 @@ fn status(s: &Session, sketch: &str) -> FaceAttachmentStatus {
     s.placed_document().sketch_face_attachment(id, &s.model)
 }
 
-fn healthy(s: &Session, sketch: &str) -> (solidcraft_kernel::api::record::Plane, Option<FaceCertificate>) {
+fn healthy(s: &Session, sketch: &str) -> (tanit_kernel::api::record::Plane, Option<FaceCertificate>) {
     match status(s, sketch) {
         FaceAttachmentStatus::Healthy { plane, target, .. } => (plane, target.certificate),
         other => panic!("{sketch}: {other:?}"),
@@ -37,7 +37,7 @@ fn no_errors(s: &Session) {
 }
 
 fn reopened(s: &Session) -> Session {
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     t.refresh();
     no_errors(&t);
     t
@@ -127,10 +127,10 @@ fn near(a: [f64; 3], b: [f64; 3]) -> bool {
 /// `s` saved as a build of design format `format` saved it, opened again.
 fn saved_as_format(s: &Session, format: u32, edit: impl FnOnce(&mut Value)) -> Session {
     let mut file: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
-    file["format"] = json!(solidcraft_doc::format::format_string(format));
+    file["format"] = json!(tanit_doc::format::format_string(format));
     file.as_object_mut().unwrap().remove("format_pending");
     edit(&mut file);
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&file.to_string()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&file.to_string()).unwrap());
     t.refresh();
     no_errors(&t);
     t
@@ -158,9 +158,9 @@ fn a_sketch_on_a_moved_body_saved_before_0_52_opens_where_it_was_drawn() {
 }
 
 /// The floor sketch's saved attachment.
-fn floor_anchor(s: &Session) -> &solidcraft_doc::FaceAnchor {
+fn floor_anchor(s: &Session) -> &tanit_doc::FaceAnchor {
     let floor = s.doc.find_feature("Floor").unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &floor.kind else {
+    let tanit_doc::FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &floor.kind else {
         panic!("the floor sketch lost its attachment")
     };
     anchor
@@ -232,7 +232,7 @@ fn a_chamfer_face_takes_a_sketch_that_follows_the_chamfer() {
     let n = std::f64::consts::FRAC_1_SQRT_2;
     assert!((plane.normal().x - n).abs() < 1e-9 && (plane.normal().z - n).abs() < 1e-9, "{plane:?}");
     // A bigger chamfer moves the face inward: the sketch goes with it.
-    let height = |p: &solidcraft_kernel::api::record::Plane| (p.origin - solidcraft_kernel::api::record::Vec3::new(40., 0., 10.)).dot(p.normal());
+    let height = |p: &tanit_kernel::api::record::Plane| (p.origin - tanit_kernel::api::record::Vec3::new(40., 0., 10.)).dot(p.normal());
     assert!((height(&plane) + 3. * n).abs() < 1e-9, "{plane:?}");
     run(&mut s, "parameters.change", json!({"name": "bevel", "expression": "5 mm"}));
     no_errors(&s);
@@ -255,7 +255,7 @@ fn a_sketch_on_a_chamfer_face_saved_in_the_older_name_form_opens() {
     let older = format!("{head}:blend:{}", edge.strip_suffix(')').unwrap());
     sketch["plane"]["anchor"]["target"]["name"] = json!(older);
 
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&doc.to_string()).unwrap());
     t.refresh();
     no_errors(&t);
     let (plane, certificate) = healthy(&t, "OnBevel");
@@ -283,10 +283,10 @@ fn a_sphere_intersection_keeps_its_curved_face_after_an_edit_and_reopen() {
     assert_eq!(table["style_status"][0]["dormant"], false);
     let world = s.world_state().unwrap();
     let screen = s.doc.plugin_screen(&world, "arcade").unwrap().unwrap();
-    assert_eq!(solidcraft_doc::naming::face_names(screen.body)[screen.face], side);
+    assert_eq!(tanit_doc::naming::face_names(screen.body)[screen.face], side);
     assert!(matches!(
-        solidcraft_kernel::face_surface(&screen.body.body, screen.face),
-        Some(solidcraft_kernel::FaceSurface::Sphere { radius, .. }) if (radius - 1427.0).abs() < 1e-6
+        tanit_kernel::face_surface(&screen.body.body, screen.face),
+        Some(tanit_kernel::FaceSurface::Sphere { radius, .. }) if (radius - 1427.0).abs() < 1e-6
     ));
 }
 
@@ -294,7 +294,7 @@ fn a_sphere_intersection_keeps_its_curved_face_after_an_edit_and_reopen() {
 /// do, on the origin and placed along a slanted axis. The sketch on the top follows the height.
 #[test]
 fn the_flat_faces_of_a_cone_take_a_sketch_that_follows_the_cone() {
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_kernel::api::record::Vec3;
     let slant = Vec3::new(1., 1., 0.).normalized().unwrap();
     for (base, axis, along) in [(Vec3::ZERO, json!("Z"), Vec3::Z), (Vec3::new(5., -3., 2.), json!([1, 1, 0]), slant)] {
         let mut s = crate::session();
@@ -307,7 +307,7 @@ fn the_flat_faces_of_a_cone_take_a_sketch_that_follows_the_cone() {
         sketch_on(&mut s, [top(20.).x, top(20.).y, top(20.).z], "OnTop");
         sketch_on(&mut s, at, "OnBase");
         sketch_on(&mut s, [40., 0., 0.], "OnFullBase");
-        let height = |p: &solidcraft_kernel::api::record::Plane| (p.origin - base).dot(along);
+        let height = |p: &tanit_kernel::api::record::Plane| (p.origin - base).dot(along);
         for (name, role) in [("OnTop", ":top"), ("OnBase", ":bottom"), ("OnFullBase", ":bottom")] {
             let FaceAttachmentStatus::Healthy { plane, target, .. } = status(&s, name) else { panic!("{name}: {:?}", status(&s, name)) };
             assert_eq!(target.certificate, Some(FaceCertificate::Lineage), "{name}");
@@ -331,7 +331,7 @@ fn the_flat_faces_of_a_cone_take_a_sketch_that_follows_the_cone() {
 /// gets longer and keep their faces after a save.
 #[test]
 fn the_end_faces_of_a_pipe_take_a_sketch_that_follows_the_pipe() {
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_kernel::api::record::Vec3;
     let mut s = crate::session();
     run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Path"}));
     run(&mut s, "sketch.line", json!({"points": [[0, 0], [25, 25]]}));
@@ -381,13 +381,13 @@ fn a_pipe_round_saved_under_numbered_names(operation: &str) {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.pipe", json!({"path_sketch": "Path", "path": ["l1"], "diameter": 10, "operation": operation, "name": "Tube"}));
     // Each face's name now, and the name the earlier builds gave it: its number in the pipe's body.
-    let names = solidcraft_doc::naming::face_names(&s.model.state().bodies[0]).to_vec();
+    let names = tanit_doc::naming::face_names(&s.model.state().bodies[0]).to_vec();
     let pipe = names[0].split_once(':').unwrap().0.to_string();
     let mut renames: Vec<(String, String)> = names.iter().enumerate().map(|(k, name)| (name.clone(), format!("{pipe}:face:{k}"))).collect();
     renames.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
     run(&mut s, "solid.fillet", json!({"edges": [[40, 0, 5]], "radius": 1, "name": "Round"}));
     no_errors(&s);
-    let measure = |s: &Session| solidcraft_kernel::measure(&s.model.state().bodies[0].body).unwrap();
+    let measure = |s: &Session| tanit_kernel::measure(&s.model.state().bodies[0].body).unwrap();
     let made = measure(&s);
 
     let mut doc: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
@@ -397,7 +397,7 @@ fn a_pipe_round_saved_under_numbered_names(operation: &str) {
     assert!(old != edge && !old.contains(":end") && !old.contains(":side"), "{edge} -> {old}");
     round["edge_names"][0] = json!(old);
 
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&doc.to_string()).unwrap());
     t.refresh();
     no_errors(&t);
     let opened = measure(&t);
@@ -435,7 +435,7 @@ fn a_copied_pipe_round_saved_under_numbered_names(copy: (&str, Value), y: f64) {
     no_errors(&s);
     let bodies = &s.model.state().bodies;
     assert_eq!(bodies.len(), 2);
-    let names = solidcraft_doc::naming::face_names(&bodies[1]).to_vec();
+    let names = tanit_doc::naming::face_names(&bodies[1]).to_vec();
     // `F2:<role>@F3.1`: the copy's faces now, and the names the earlier builds gave them.
     let mut renames: Vec<(String, String)> = names
         .iter()
@@ -448,7 +448,7 @@ fn a_copied_pipe_round_saved_under_numbered_names(copy: (&str, Value), y: f64) {
     renames.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
     run(&mut s, "solid.fillet", json!({"edges": [[40, y, 5]], "radius": 1, "name": "Round"}));
     no_errors(&s);
-    let measure = |s: &Session| solidcraft_kernel::measure(&s.model.state().bodies[1].body).unwrap();
+    let measure = |s: &Session| tanit_kernel::measure(&s.model.state().bodies[1].body).unwrap();
     let made = measure(&s);
 
     let mut doc: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
@@ -458,7 +458,7 @@ fn a_copied_pipe_round_saved_under_numbered_names(copy: (&str, Value), y: f64) {
     assert!(old != edge && old.contains("@F") && !old.contains(":end") && !old.contains(":side"), "{edge} -> {old}");
     round["edge_names"][0] = json!(old);
 
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&doc.to_string()).unwrap());
     t.refresh();
     no_errors(&t);
     let opened = measure(&t);
@@ -506,7 +506,7 @@ fn rounds_where_a_pipe_wall_crosses_a_face_twice_saved_under_numbered_names_open
     let state = s.model.state();
     let tube = state.bodies.iter().find(|b| b.name != "Block").unwrap();
     let tube_name = tube.name.clone();
-    let names = solidcraft_doc::naming::face_names(tube).to_vec();
+    let names = tanit_doc::naming::face_names(tube).to_vec();
     let pipe = names[0].split_once(':').unwrap().0.to_string();
     let mut renames: Vec<(String, String)> = names.iter().enumerate().map(|(k, name)| (name.clone(), format!("{pipe}:face:{k}"))).collect();
     renames.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
@@ -515,7 +515,7 @@ fn rounds_where_a_pipe_wall_crosses_a_face_twice_saved_under_numbered_names_open
     let x = 375f64.sqrt();
     run(&mut s, "solid.fillet", json!({"edges": [[-x, 10, 2.5], [x, 10, 2.5]], "radius": 0.5, "name": "Round"}));
     no_errors(&s);
-    let measure = |s: &Session| solidcraft_kernel::measure(&s.model.state().bodies[0].body).unwrap();
+    let measure = |s: &Session| tanit_kernel::measure(&s.model.state().bodies[0].body).unwrap();
     let made = measure(&s);
 
     let mut doc: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
@@ -528,7 +528,7 @@ fn rounds_where_a_pipe_wall_crosses_a_face_twice_saved_under_numbered_names_open
         round["edge_names"][k] = json!(old);
     }
 
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&doc.to_string()).unwrap());
     t.refresh();
     no_errors(&t);
     assert!((measure(&t).volume - made.volume).abs() < 1e-6, "both edges are rounded");
@@ -602,7 +602,7 @@ fn a_fillet_and_a_sketch_on_rib_walls_saved_under_numbered_names_open() {
     assert!(edge.contains(plus.as_str()), "the fillet's edge is on the +x wall: {edge}");
     round["edge_names"][0] = json!(edge.replace(plus.as_str(), &old_plus));
 
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&doc.to_string()).unwrap());
     t.refresh();
     no_errors(&t);
     let round = t.doc.find_feature("Round").map(|f| f.id).unwrap();
@@ -610,10 +610,10 @@ fn a_fillet_and_a_sketch_on_rib_walls_saved_under_numbered_names_open() {
     assert!(result.warning.is_none(), "{:?}", result.warning);
     assert!((t.model.state().bodies[0].volume().unwrap() - volume).abs() < 1e-6, "the same edge is rounded");
     let state = t.model.state();
-    let hit = solidcraft_doc::naming::locate_face(&state, &old_minus, solidcraft_kernel::api::record::Vec3::new(29., 20., 5.)).expect("the -x wall");
-    assert_eq!(solidcraft_doc::naming::face_names(&state.bodies[hit.body])[hit.face], minus);
+    let hit = tanit_doc::naming::locate_face(&state, &old_minus, tanit_kernel::api::record::Vec3::new(29., 20., 5.)).expect("the -x wall");
+    assert_eq!(tanit_doc::naming::face_names(&state.bodies[hit.body])[hit.face], minus);
     assert!(
-        solidcraft_doc::naming::locate_face(&state, &old_minus, solidcraft_kernel::api::record::Vec3::new(10., 20., 1.)).is_none(),
+        tanit_doc::naming::locate_face(&state, &old_minus, tanit_kernel::api::record::Vec3::new(10., 20., 1.)).is_none(),
         "the floor is no face of the rib"
     );
 }
@@ -764,7 +764,7 @@ fn transform_face_edits_each_rebuilt_body_not_the_source_or_a_coincident_neighbo
 
 #[test]
 fn transform_face_on_a_placed_move_copy_is_not_applied_twice_by_a_mirror() {
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_kernel::api::record::Vec3;
 
     let mut s = crate::session();
     run(&mut s, "component.create", json!({"name":"Part","grounded":false}));
@@ -849,10 +849,10 @@ fn counterbore_floors_and_their_pattern_copies_take_a_sketch() {
 }
 
 /// The middle of the largest triangle of each flat face of the first body.
-fn flat_faces(s: &Session) -> Vec<(usize, solidcraft_kernel::api::record::Vec3)> {
+fn flat_faces(s: &Session) -> Vec<(usize, tanit_kernel::api::record::Vec3)> {
     let state = s.model.state();
     let body = &state.bodies[0].body;
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let mesh = body.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
     (0..body.face_count())
         .filter(|index| body.planar_face(*index).is_some())
         .filter_map(|index| {
@@ -984,7 +984,7 @@ fn the_face_a_split_cuts_takes_a_sketch_and_an_offset_plane_that_follow_the_plan
             let feature = s.doc.find_feature(name).map(|f| f.id).unwrap();
             let state = s.model.state();
             match state.construct.iter().find(|c| c.feature == feature).map(|c| &c.geom) {
-                Some(solidcraft_doc::construct::ConstructGeom::Plane(p)) => *p,
+                Some(tanit_doc::construct::ConstructGeom::Plane(p)) => *p,
                 other => panic!("{tool} {name}: {other:?}"),
             }
         };
@@ -1050,7 +1050,7 @@ fn the_split_underside_of_an_extrude_from_an_offset_start_takes_a_sketch() {
     let cover = s.doc.find_feature("Cover").map(|f| f.id).unwrap();
     let state = s.model.state();
     let body = state.bodies.iter().find(|b| b.name == "Body2").unwrap();
-    let names = solidcraft_doc::naming::face_names(body);
+    let names = tanit_doc::naming::face_names(body);
     assert!(names.iter().any(|n| n == &format!("F{cover}:top#2")), "{names:?}");
     let under: Vec<&String> = names.iter().filter(|n| n.starts_with(&format!("F{cover}:top#[")) && n.ends_with("]#1")).collect();
     assert_eq!(under.len(), 2, "the groove splits the underside in two: {names:?}");
@@ -1119,7 +1119,7 @@ fn a_sketch_on_a_pocket_floor_stays_there_when_the_pocket_reaches_under_a_boss()
     run(&mut s, "parameters.change", json!({"name": "r", "expression": "5.5 mm"}));
     no_errors(&s);
     let state = s.model.state();
-    let names = solidcraft_doc::naming::face_names(state.bodies.iter().find(|b| b.name == "Block").unwrap());
+    let names = tanit_doc::naming::face_names(state.bodies.iter().find(|b| b.name == "Block").unwrap());
     // The floor cut took the floor's name with it; the ceiling under the boss keeps the shared one.
     assert!(names.iter().any(|n| n.starts_with(&format!("F{pocket}:top#["))), "the ceiling under the boss: {names:?}");
     let sketch = s.doc.find_feature("OnFloor").map(|f| f.id).unwrap();

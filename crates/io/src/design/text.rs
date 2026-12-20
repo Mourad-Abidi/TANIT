@@ -27,8 +27,8 @@ use std::io::{Cursor, Read};
 
 use serde::de::IgnoredAny;
 use sha2::{Digest, Sha256};
-use solidcraft_doc::json_layout::{compact, depth, pretty_within};
-use solidcraft_format::container::digest;
+use tanit_doc::json_layout::{compact, depth, pretty_within};
+use tanit_format::container::digest;
 
 use super::{PackageReader, is_design_container, part_limit};
 

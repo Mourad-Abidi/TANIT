@@ -1,7 +1,7 @@
 //! Analytic regressions for lofted passages (#2435).
 
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
 

@@ -1,4 +1,4 @@
-//! The router's line solves ([`solidcraft_kernel_api::Lines`]), as `solidcraft_kernel::lines`:
+//! The router's line solves ([`tanit_kernel_api::Lines`]), as `tanit_kernel::lines`:
 //! where two lines come closest and where a line crosses a plane, each the kernel's own solve.
 //! They are routed with the points and picks ([`OpKind::Points`]). The stub build (no kernel)
 //! answers none.
@@ -6,12 +6,12 @@
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::Lines;
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::Lines;
+use tanit_kernel_api::OpKind;
 
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The parameters `(t, s)` of the closest points of the lines `p + t·u` and `q + s·v`. `None` for
 /// a direction of no length, or lines that run parallel, each within the kernel's tolerance.

@@ -3,14 +3,14 @@
 //! file's feature history is rebuilt as features in that component unless `history: solids`.
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::run;
 use crate::*;
 
 const BLOCK_FCSTD: &[u8] = include_bytes!("../../../io/src/native_cad/fixtures/block.FCStd");
 const BLOCK_3DM: &[u8] = include_bytes!("../../../io/src/native_cad/fixtures/block.3dm");
-const BRACKET_FCSTD: &[u8] = solidcraft_io::BRACKET_FCSTD;
+const BRACKET_FCSTD: &[u8] = tanit_io::BRACKET_FCSTD;
 const SHELLED_FCSTD: &[u8] = include_bytes!("../../../io/src/native_cad/fixtures/shelled.FCStd");
 const SKETCH_ONLY_FCSTD: &[u8] = include_bytes!("../../../io/src/native_cad/fixtures/sketch_only.FCStd");
 const EMPTY_BODY_FCSTD: &[u8] = include_bytes!("../../../io/src/native_cad/fixtures/empty_body.FCStd");
@@ -30,7 +30,7 @@ fn a_freecad_box_on_far_held_lines_survives_a_linked_design_round_trip() {
     assert!((volume(&mut part) - 6000.0).abs() < 1e-6);
     run(&mut part, "file.save_as", json!({"path": source, "cache": false}));
     drop(part);
-    solidcraft_kernel::forget_recent_step_imports();
+    tanit_kernel::forget_recent_step_imports();
     let mut assembly = Session::default();
     run(&mut assembly, "component.insert_design", json!({"path": source, "structure": true}));
     let names = body_names(&assembly);
@@ -39,16 +39,17 @@ fn a_freecad_box_on_far_held_lines_survives_a_linked_design_round_trip() {
     // that Insert Design made from the placed body, rather than reuse its live geometry.
     run(&mut assembly, "file.save_as", json!({"path": host, "linked_bodies": true, "cache": false}));
     drop(assembly);
-    solidcraft_kernel::forget_recent_step_imports();
+    tanit_kernel::forget_recent_step_imports();
     let mut reopened = Session::default();
     let reply = run(&mut reopened, "doc.open", json!({"path": host}));
     assert_eq!(body_names(&reopened), names, "the placed box must not disappear: {reply}");
     assert!((volume(&mut reopened) - 6000.0).abs() < 1e-6);
     assert!(
-        reopened.model.results.iter().all(|r| r
-            .import_report
-            .as_ref()
-            .is_none_or(|report| { report.issues.iter().all(|i| !solidcraft_doc::import_defects::lost_kind(i.kind)) })),
+        reopened
+            .model
+            .results
+            .iter()
+            .all(|r| r.import_report.as_ref().is_none_or(|report| { report.issues.iter().all(|i| !tanit_doc::import_defects::lost_kind(i.kind)) })),
         "{reply}"
     );
     let _ = std::fs::remove_dir_all(dir);
@@ -176,7 +177,7 @@ fn a_freecad_history_comes_in_as_editable_features() {
         .features
         .iter()
         .find_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { sketch, .. } if f.name == "Profile" => {
+            tanit_doc::FeatureKind::Sketch { sketch, .. } if f.name == "Profile" => {
                 sketch.constraints.iter().find(|c| c.kind.value().is_some_and(|v| (v - 40.0).abs() < 1e-9)).and_then(|c| c.param.clone())
             }
             _ => None,
@@ -193,7 +194,7 @@ fn a_freecad_history_comes_in_as_editable_features() {
     assert_eq!(body_names(&d), ["Bracket", "Bracket (2)"]);
     // Both files have sketches called Profile and HoleSketch: the second file's are numbered, not refused.
     let sketches: Vec<&str> =
-        d.doc.features.iter().filter(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })).map(|f| f.name.as_str()).collect();
+        d.doc.features.iter().filter(|f| matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })).map(|f| f.name.as_str()).collect();
     assert_eq!(sketches, ["Profile", "HoleSketch", "Profile (2)", "HoleSketch (2)"]);
     assert!((volume(&mut d) - 2.0 * expected).abs() < 0.1, "each copy's pocket and fillet act on its own body");
 
@@ -213,7 +214,7 @@ fn a_freecad_history_comes_in_as_editable_features() {
 /// with its dimensions as parameters. `history: solids` still brings the solids alone.
 #[test]
 fn an_unrebuilt_freecad_history_brings_its_sketches_beside_the_solids() {
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
     let (dir, path) = file("shelled", "shelled.FCStd", SHELLED_FCSTD);
     // The file's shelled body, as FreeCAD measures it.
     let expected = 2306.8722474294136;
@@ -231,13 +232,13 @@ fn an_unrebuilt_freecad_history_brings_its_sketches_beside_the_solids() {
     let mut d = Session::default();
     let inserted = run(&mut d, "file.insert_step", json!({"path": path}));
     assert_eq!((inserted["history"].as_str(), inserted["features_added"].as_array().map(Vec::len)), (Some("sketches"), Some(3)), "{inserted}");
-    let sketches: Vec<(&str, &solidcraft_doc::PlaneRef, &solidcraft_doc::sketch::Sketch)> = s
+    let sketches: Vec<(&str, &tanit_doc::PlaneRef, &tanit_doc::sketch::Sketch)> = s
         .doc
         .features
         .iter()
         .skip(1)
         .map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Sketch { plane, sketch } if f.component == component => (f.name.as_str(), plane, sketch),
+            tanit_doc::FeatureKind::Sketch { plane, sketch } if f.component == component => (f.name.as_str(), plane, sketch),
             other => panic!("{} is a {} outside the import's component", f.name, other.type_name()),
         })
         .collect();
@@ -245,10 +246,10 @@ fn an_unrebuilt_freecad_history_brings_its_sketches_beside_the_solids() {
 
     // The hole's sketch sits on the datum plane, 10 mm up, its circle centred at (20, 10).
     let (_, plane, hole) = sketches[1];
-    let solidcraft_doc::PlaneRef::Custom { plane } = plane else { panic!("{plane:?}") };
+    let tanit_doc::PlaneRef::Custom { plane } = plane else { panic!("{plane:?}") };
     assert!((plane.origin.z - 10.0).abs() < 1e-9 && plane.normal().z > 1.0 - 1e-9, "{plane:?}");
     let circle = hole.curves.iter().find_map(|c| match c.kind {
-        solidcraft_doc::sketch::CurveKind::Circle { c, .. } => Some(hole.points[c].pos),
+        tanit_doc::sketch::CurveKind::Circle { c, .. } => Some(hole.points[c].pos),
         _ => None,
     });
     let centre = plane.to_world(circle.expect("a circle"));
@@ -285,9 +286,9 @@ fn a_freecad_file_with_only_a_sketch_brings_the_sketch_alone() {
             assert!(r["warnings"][0].as_str().is_some_and(|w| w.contains("no solids")), "{at}");
             let component = r["component"].as_u64().unwrap();
             let [f] = s.doc.features.as_slice() else { panic!("one feature, no Import feature: {at}") };
-            let solidcraft_doc::FeatureKind::Sketch { sketch, .. } = &f.kind else { panic!("{}: {at}", f.kind.type_name()) };
+            let tanit_doc::FeatureKind::Sketch { sketch, .. } = &f.kind else { panic!("{}: {at}", f.kind.type_name()) };
             assert_eq!((f.name.as_str(), f.component), ("Outline", component), "{at}");
-            let circles = sketch.curves.iter().filter(|c| matches!(c.kind, solidcraft_doc::sketch::CurveKind::Circle { .. })).count();
+            let circles = sketch.curves.iter().filter(|c| matches!(c.kind, tanit_doc::sketch::CurveKind::Circle { .. })).count();
             assert_eq!((sketch.curves.len(), circles), (5, 1), "{at}");
             assert!(sketch.constraints.iter().any(|c| c.kind.value().is_some_and(|v| (v - 30.0).abs() < 1e-9)), "{at}");
             assert!(s.model.state().bodies.is_empty(), "{at}");
@@ -317,7 +318,7 @@ fn a_freecad_file_with_only_a_sketch_brings_the_sketch_alone() {
 fn a_rebuilt_history_that_cannot_be_inserted_falls_back_to_solids() {
     let (dir, path) = file("fallback", "bracket.FCStd", BRACKET_FCSTD);
     let mut s = Session::default();
-    let dummy = |id: u64| solidcraft_doc::Feature {
+    let dummy = |id: u64| tanit_doc::Feature {
         id,
         name: format!("Dummy{id}"),
         suppressed: true,
@@ -341,20 +342,17 @@ fn a_rebuilt_history_that_cannot_be_inserted_falls_back_to_solids() {
         made_component: None,
         link_faces: Vec::new(),
         link_threads: Vec::new(),
-        touching: solidcraft_doc::Touching::Separate,
+        touching: tanit_doc::Touching::Separate,
         keep_removed: false,
         kept_names: Vec::new(),
         requested_kept_names: Vec::new(),
         split_names: Vec::new(),
         profile_frame: None,
-        kind: solidcraft_doc::FeatureKind::Sketch {
-            plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
-            sketch: solidcraft_doc::sketch::Sketch::new(),
-        },
+        kind: tanit_doc::FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Origin { name: "XY".into() }, sketch: tanit_doc::sketch::Sketch::new() },
     };
     // Room for the file's one Import feature, but not for the five features of its history, nor
     // for its two sketches, which come in beside the solids when there is room.
-    let made = solidcraft_doc::MAX_FEATURES - 1;
+    let made = tanit_doc::MAX_FEATURES - 1;
     {
         let doc = s.doc_mut();
         doc.features.extend((1..=made).map(|i| dummy(i as u64)));
@@ -510,7 +508,7 @@ fn shown_boxes(s: &Session) -> Vec<[i64; 6]> {
         .bodies
         .iter()
         .map(|b| {
-            let bb = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+            let bb = tanit_kernel::measure(&b.body).unwrap().bbox;
             [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(|v| (v * 1e3).round() as i64)
         })
         .collect();
@@ -622,7 +620,7 @@ fn rhino_and_freecad_export_check_their_format() {
 }
 
 /// A body's colour: its own, else the one colour every face of it has.
-fn colour_of(b: &solidcraft_kernel::Body) -> Option<[f32; 3]> {
+fn colour_of(b: &tanit_kernel::Body) -> Option<[f32; 3]> {
     b.color().or_else(|| {
         let faces = &b.paint()?.faces;
         let first = faces.first()?.color;
@@ -675,7 +673,7 @@ fn file_export_writes_step_and_iges_with_either_writer() {
                     .bodies
                     .iter()
                     .find(|b| {
-                        let bb = solidcraft_kernel::measure(&b.body).unwrap().bbox;
+                        let bb = tanit_kernel::measure(&b.body).unwrap().bbox;
                         [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(|v| (v * 1e3).round() as i64)
                             == um([74.0, -6.0, 0.0, 86.0, 6.0, 15.0])
                     })

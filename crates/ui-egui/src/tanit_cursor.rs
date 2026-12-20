@@ -7,18 +7,15 @@
 //! Automatically inverts colors on light themes / white viewports (White fill with Green outline)
 //! and maintains a compact, 25% scaled down cursor size for precision editing.
 
+use crate::SolveApp;
 use egui::{CustomCursorImage, Vec2, vec2};
 use std::sync::Arc;
 use std::sync::OnceLock;
-use crate::SolveApp;
 
 /// Evaluate a cubic Bézier curve at parameter `t` in [0, 1].
 fn cubic_bezier(p0: Vec2, c1: Vec2, c2: Vec2, p1: Vec2, t: f32) -> Vec2 {
     let mt = 1.0 - t;
-    p0 * (mt * mt * mt)
-        + c1 * (3.0 * mt * mt * t)
-        + c2 * (3.0 * mt * t * t)
-        + p1 * (t * t * t)
+    p0 * (mt * mt * mt) + c1 * (3.0 * mt * mt * t) + c2 * (3.0 * mt * t * t) + p1 * (t * t * t)
 }
 
 /// Push `steps` points along a cubic Bézier curve into `out`.
@@ -87,9 +84,7 @@ fn point_in_polygon(pt: Vec2, poly: &[Vec2]) -> bool {
     let mut inside = false;
     let mut j = poly.len() - 1;
     for i in 0..poly.len() {
-        if ((poly[i].y > pt.y) != (poly[j].y > pt.y))
-            && (pt.x < (poly[j].x - poly[i].x) * (pt.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
-        {
+        if ((poly[i].y > pt.y) != (poly[j].y > pt.y)) && (pt.x < (poly[j].x - poly[i].x) * (pt.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x) {
             inside = !inside;
         }
         j = i;
@@ -186,11 +181,7 @@ fn generate_cursor_bitmap(is_dark: bool) -> CustomCursorImage {
         }
     }
 
-    CustomCursorImage {
-        rgba: Arc::from(rgba),
-        size: [width, height],
-        hotspot,
-    }
+    CustomCursorImage { rgba: Arc::from(rgba), size: [width, height], hotspot }
 }
 
 /// Fetch cached hardware cursor image for dark theme.
@@ -207,7 +198,7 @@ fn tanit_hardware_cursor_light() -> &'static CustomCursorImage {
 
 /// Check if the viewport or UI theme has a white or light background.
 fn is_white_background(app: &SolveApp) -> bool {
-    if !app.viewport_dark() || !solidcraft_theme::is_dark() {
+    if !app.viewport_dark() || !tanit_theme::is_dark() {
         return true;
     }
     let fill = app.preferences.grid_fill.trim().to_ascii_lowercase();
@@ -238,11 +229,7 @@ pub fn paint(app: &SolveApp, ctx: &egui::Context) {
 
     // Determine if viewport or theme is dark vs white/light
     let is_dark = !is_white_background(app);
-    let cursor_img = if is_dark {
-        tanit_hardware_cursor_dark()
-    } else {
-        tanit_hardware_cursor_light()
-    };
+    let cursor_img = if is_dark { tanit_hardware_cursor_dark() } else { tanit_hardware_cursor_light() };
 
     // Set OS-level hardware custom cursor!
     ctx.set_cursor_image(Some(cursor_img.clone()));

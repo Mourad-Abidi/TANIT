@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use solidcraft_doc::drawing::{self, Drawing, MAX_DRAWING_BYTES};
-use solidcraft_doc::format::DRAWING;
-use solidcraft_doc::{Document, ids};
+use tanit_doc::drawing::{self, Drawing, MAX_DRAWING_BYTES};
+use tanit_doc::format::DRAWING;
+use tanit_doc::{Document, ids};
 
 use super::{PackageReader, PackageWriter, VERSION, invalid, is_design_container};
 use crate::{IoError, MAX_DESIGN_BYTES, Result};
@@ -122,7 +122,7 @@ fn read_container<R: Read + Seek>(source: R) -> Result<Drawing> {
 /// A drawing's record for a container, its image files written as the container's parts it names:
 /// never as text.
 fn record(writer: &mut PackageWriter, d: &Drawing) -> Result<String> {
-    let (text, parts) = solidcraft_doc::blob::collecting_parts(|| d.to_json());
+    let (text, parts) = tanit_doc::blob::collecting_parts(|| d.to_json());
     let text = text.map_err(|e| invalid(format!("{} not saved: {e}", d.label())))?;
     for (name, bytes) in parts {
         let extension = name.rsplit_once('.').map_or("", |(_, extension)| extension);
@@ -157,7 +157,7 @@ fn open_record<R: Read + Seek>(reader: &mut PackageReader<R>, bytes: &[u8]) -> R
         let room = drawing::image::MAX_IMAGES_BYTES.saturating_sub(total).min(drawing::image::MAX_IMAGE_BYTES);
         let blob = reader.limited_blob_named(name, format, room)?;
         total += blob.len();
-        parts.insert(name.to_string(), solidcraft_doc::blob::Blob::from(blob));
+        parts.insert(name.to_string(), tanit_doc::blob::Blob::from(blob));
     }
     // A newer record can name other blob types, even in a drawing this build can open.
     // Resolve only parts present in this container and use its usual size and digest checks.
@@ -168,12 +168,12 @@ fn open_record<R: Read + Seek>(reader: &mut PackageReader<R>, bytes: &[u8]) -> R
                 && let Some((_, extension)) = name.rsplit_once('.')
             {
                 let blob = reader.limited_blob_named(&name, extension, super::part_limit(&name))?;
-                parts.insert(name, solidcraft_doc::blob::Blob::from(blob));
+                parts.insert(name, tanit_doc::blob::Blob::from(blob));
             }
         }
     }
     let text = std::str::from_utf8(bytes).map_err(invalid)?;
-    Ok(solidcraft_doc::blob::with_parts(parts, || Drawing::from_json(text))?)
+    Ok(tanit_doc::blob::with_parts(parts, || Drawing::from_json(text))?)
 }
 
 /// Write each of the design's drawings to its entry.

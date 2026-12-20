@@ -1,14 +1,14 @@
 //! A theme's accent option: curated swatches, an optional Custom hue and vividness, and the rules
 //! that keep every choice legible. Every theme has it by default; a theme opts out with
 //! `{"id": "accent", "type": "none"}` or overrides any part with `{"id": "accent", "type": "accent", ...}`.
-//! The solver and the derivation of the accent family live in `solidcraft_theme`.
+//! The solver and the derivation of the accent family live in `tanit_theme`.
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use egui::Color32;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use solidcraft_theme::{AccentRecipe, Reach, Tokens};
+use tanit_theme::{AccentRecipe, Reach, Tokens};
 
 use crate::theme_files::{OptionDef, OptionKind, OptionValue, keys, parse_color, slot};
 
@@ -403,7 +403,7 @@ pub fn colour_of(spec: &AccentSpec, value: &OptionValue, base: &Tokens, dark: bo
         OptionValue::Num(n) => match spec.swatch_list().get(n as usize)? {
             AccentSwatch::Plain(c) if c == "own" => None,
             AccentSwatch::Plain(c) => parse_color(c).map(Color32::to_opaque),
-            AccentSwatch::Hue { hue, vividness } => Some(solidcraft_theme::solve_accent(
+            AccentSwatch::Hue { hue, vividness } => Some(tanit_theme::solve_accent(
                 *hue,
                 *vividness,
                 spec.custom_limits(dark).map_or(if dark { (0.66, 0.84) } else { (0.42, 0.60) }, |l| l.lightness),
@@ -414,7 +414,7 @@ pub fn colour_of(spec: &AccentSpec, value: &OptionValue, base: &Tokens, dark: bo
         },
         OptionValue::Accent { hue, vividness } => {
             let limits = spec.custom_limits(dark)?;
-            Some(solidcraft_theme::solve_accent(hue, vividness, limits.lightness, base.panel, floor_mark))
+            Some(tanit_theme::solve_accent(hue, vividness, limits.lightness, base.panel, floor_mark))
         }
         _ => None,
     }

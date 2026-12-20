@@ -1,8 +1,8 @@
 //! Bounded quad topology tools independent of document and viewport state.
 use super::{Cage, Result, bad, key, symmetry::Symmetry};
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_geom::prelude::*;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FillMode {

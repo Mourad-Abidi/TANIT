@@ -28,9 +28,9 @@ const SIZE: (u32, u32) = (200, 140);
 /// test that needs one skips without an adapter (`SOLIDCRAFT_REQUIRE_GPU=1` makes that a
 /// failure).
 fn gpu() -> bool {
-    match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match tanit_viewport_gpu::capture::shared(tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(_) => true,
-        Err(e @ solidcraft_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ tanit_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
             eprintln!("skipping: {e}");
             false
         }

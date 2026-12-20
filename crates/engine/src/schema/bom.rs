@@ -14,9 +14,9 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
-use solidcraft_doc::bom::View;
-use solidcraft_doc::metadata::MAX_KEYS;
-use solidcraft_doc::{BomType, ComponentNameSplit};
+use tanit_doc::bom::View;
+use tanit_doc::metadata::MAX_KEYS;
+use tanit_doc::{BomType, ComponentNameSplit};
 
 use super::check::whole;
 use super::motion::require;
@@ -60,7 +60,7 @@ impl JsonSchema for OccurrencePath {
             "type": "array",
             "items": {"type": "integer", "minimum": 0},
             "minItems": 1,
-            "maxItems": solidcraft_doc::MAX_PLACEMENT_DEPTH
+            "maxItems": tanit_doc::MAX_PLACEMENT_DEPTH
         })
     }
 }

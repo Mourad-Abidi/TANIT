@@ -8,8 +8,8 @@
 //! only, never a mesh.
 
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{self as kernel, BoolOp, PointClass};
+use tanit_geom::prelude::*;
+use tanit_kernel::{self as kernel, BoolOp, PointClass};
 
 use crate::frame_corners::Cut;
 use crate::lineage::{Lineage, Traced, numbered_tool};
@@ -55,7 +55,7 @@ fn cornered(outline: &Loop2, which: impl Fn(bool, f64) -> bool) -> Loop2 {
         Some(Seg2::Line { a, b }) => Some((*a, *b)),
         _ => None,
     };
-    let inside = solidcraft_kernel::planar::inside_corner_arcs(outline);
+    let inside = tanit_kernel::planar::inside_corner_arcs(outline);
     // The corner replacing segment k, when it is a picked arc between two lines that meet near it.
     let corner = |k: usize| {
         let at = k.checked_rem(n)?;
@@ -93,7 +93,7 @@ fn meet((a, b): (Vec2, Vec2), (c, d): (Vec2, Vec2)) -> Option<Vec2> {
 /// Whether the section is open, like an angle, a channel or a beam: some corner of an outer outline turns inward
 /// (a line meeting the next at an inside corner, or an inside corner's fillet). A tube's or a bar's never does.
 pub fn is_open(regions: &[Region2]) -> bool {
-    regions.iter().any(|r| solidcraft_kernel::planar::is_open(&r.outer))
+    regions.iter().any(|r| tanit_kernel::planar::is_open(&r.outer))
 }
 
 /// The corners of the rectangle round each of the section's outer outlines (an arc's whole circle's box, a curve's
@@ -185,7 +185,7 @@ fn tool(plane: &Plane, outline: &[Region2], start: f64, end: f64, cuts: &[Cut], 
         return Err(DocError::Invalid("a tube's fitting tool is not one solid".into()));
     };
     for cut in cuts {
-        let _span = solidcraft_profile::span("doc", "fit_tool_cut");
+        let _span = tanit_profile::span("doc", "fit_tool_cut");
         let plane = Plane::from_normal(cut.origin, cut.normal).ok_or_else(|| DocError::Invalid("a tube's corner cut has no plane".into()))?;
         body = kernel::half_space(&body, &plane, true)?.0.ok_or_else(|| DocError::Invalid("a tube's fitting tool was cut away completely".into()))?;
     }
@@ -252,7 +252,7 @@ fn fitted(
         }
         let size = b.max - b.min;
         let depth = w + size.x.min(size.y).min(size.z);
-        let _span = solidcraft_profile::span("doc", "fit_gate");
+        let _span = tanit_profile::span("doc", "fit_gate");
         let gate = zone(end_point, toward, (w, out), depth.min(half / 2.0))?;
         if kernel::boolean(&tool.body, &gate, BoolOp::Intersect)?.is_none() {
             continue;
@@ -279,11 +279,11 @@ fn fitted(
     // Each tool's part in the zone, all at once: they don't depend on each other.
     // ponytail: every tool is clipped, even one wholly inside the zone; skip those if the boolean shows.
     let parts = kernel::map_on_threads(&reach, PART_THREADS, |&(tool, _)| {
-        let _span = solidcraft_profile::span("doc", "fit_part");
+        let _span = tanit_profile::span("doc", "fit_part");
         kernel::boolean(&tool.body, &clip.body, BoolOp::Intersect)
     });
     for (&(tool, _), part) in reach.iter().zip(parts) {
-        let _span = solidcraft_profile::span("doc", "fit_cut");
+        let _span = tanit_profile::span("doc", "fit_cut");
         let Some(part) = part.ok_or_else(|| DocError::Invalid(format!("fitting the member on line `{id}` failed")))?? else { continue };
         let traced = Traced::step(part.clone(), &[tool, &clip]);
         let from = fitted.as_ref().unwrap_or(member);
@@ -333,7 +333,7 @@ fn fitted(
     let Some(mut kept) = chosen(fitted, (end_point, toward, middle), far, &reach)? else { return Ok(None) };
     let mut split = false;
     {
-        let _span = solidcraft_profile::span("doc", "far_side_cut");
+        let _span = tanit_profile::span("doc", "far_side_cut");
         // One boolean for all the sides, none where its box lies behind them: what reaches past is cut off. A cut the
         // kernel can't make is tried a hair further out, then passed over.
         // ponytail: sides passed over leave what reaches past them; report it if one shows.
@@ -460,7 +460,7 @@ fn far_faces(tool: &kernel::Body, part: &kernel::Body, others: &[&kernel::Body],
 /// without `middle`, reaches back from the end towards it, past where the tool meets the member. A piece within that
 /// span (in a channel's open side or a closed tube's bore, the end on the tool's far face) is no crossing.
 fn crosses_short(member: &kernel::Body, tool: &kernel::Body, end: &Plane, middle: Vec3) -> Result<bool> {
-    let _span = solidcraft_profile::span("doc", "crosses_short");
+    let _span = tanit_profile::span("doc", "crosses_short");
     let Some(cut) = kernel::boolean(member, tool, BoolOp::Cut)? else { return Ok(false) };
     // The span along the member of where the tool meets it, worked out once a piece needs it. A piece before the end
     // that lies within that span lies inside the tool's outline: in an open section's open side (a channel whose web

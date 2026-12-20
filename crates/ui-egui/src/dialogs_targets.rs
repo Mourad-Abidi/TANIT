@@ -10,9 +10,9 @@
 //!   was stored with.
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::{Feature, FeatureKind};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{Sel, Session};
+use tanit_engine::doc::{Feature, FeatureKind};
+use tanit_engine::geom::prelude::*;
+use tanit_engine::{Sel, Session};
 
 use super::{Dialog, Kind, TO_OBJECT, TO_OBJECT2, feature_frame};
 use crate::dialogs_surface::Surf;
@@ -114,20 +114,20 @@ fn join_to_picks(d: &Dialog) -> [Option<Sel>; 2] {
 }
 
 /// The body a To Object pick lies on (the second side's pick when `second`), when a Join may take
-/// it by default ([`solidcraft_engine::joinable_body`]). An edited extrude's own To place carries
+/// it by default ([`tanit_engine::joinable_body`]). An edited extrude's own To place carries
 /// no body: the engine finds it as the extrude does.
 fn to_pick_body(s: &Session, d: &Dialog, pick: &Sel, second: bool) -> Option<String> {
     match pick {
         Sel::Face { body, .. } | Sel::Vertex { body, .. } | Sel::Edge { body, .. } if !body.is_empty() => {
-            solidcraft_engine::joinable_body(s, body).then(|| body.clone())
+            tanit_engine::joinable_body(s, body).then(|| body.clone())
         }
         Sel::Vertex { point, .. } => {
             let (id, _) = d.editing?;
             let f = s.doc.feature(id)?;
             let FeatureKind::Extrude { extent, .. } = &f.kind else { return None };
             let stored = if second { extent.to2 } else { extent.to }?;
-            let stored = solidcraft_engine::doc::apply_point(&feature_frame(s, f.component), stored.0);
-            (stored.dist(*point) < 1e-9).then(|| solidcraft_engine::feature_to_object_target(s, id, second)).flatten()
+            let stored = tanit_engine::doc::apply_point(&feature_frame(s, f.component), stored.0);
+            (stored.dist(*point) < 1e-9).then(|| tanit_engine::feature_to_object_target(s, id, second)).flatten()
         }
         _ => None,
     }
@@ -145,10 +145,10 @@ fn profile_body(s: &Session, d: &Dialog) -> Option<String> {
     let picks = if matches!(d.kind, Kind::Loft { .. }) { items.as_slice() } else { items.get(..1)? };
     let body = picks.iter().find_map(|pick| match pick {
         Sel::Face { body, .. } => Some(body.clone()),
-        Sel::Profile { sketch, .. } | Sel::SketchCurve { sketch: Some(sketch), .. } => solidcraft_engine::sketch_join_target(s, *sketch),
+        Sel::Profile { sketch, .. } | Sel::SketchCurve { sketch: Some(sketch), .. } => tanit_engine::sketch_join_target(s, *sketch),
         _ => None,
     })?;
-    solidcraft_engine::joinable_body(s, &body).then_some(body)
+    tanit_engine::joinable_body(s, &body).then_some(body)
 }
 
 /// The bodies Target Bodies fill in with ([`sync`]), and among them each side's To body
@@ -228,7 +228,7 @@ pub(crate) fn sync(s: &Session, d: &mut Dialog) {
             operation,
             profiles: d.inputs.first().map(|i| i.items.clone()).unwrap_or_default(),
             to: join_to_picks(d),
-            shown: solidcraft_engine::shown_scope(s),
+            shown: tanit_engine::shown_scope(s),
             revision: s.revision,
         };
         if d.auto_targets.key.as_ref() == Some(&key) && items == d.auto_targets.added {
@@ -425,7 +425,7 @@ pub(crate) fn seed_edit(d: &mut Dialog, f: &Feature) {
 /// A feature's stored `targets`, and whether an Extrude's To bodies are among them already
 /// (`to_body_apart`). A primitive stores none of its own: the bodies it names are its
 /// participants.
-fn stored_targets(kind: &FeatureKind) -> (&[solidcraft_engine::doc::BodyName], bool) {
+fn stored_targets(kind: &FeatureKind) -> (&[tanit_engine::doc::BodyName], bool) {
     match kind {
         FeatureKind::Extrude { targets, extent, .. } => (targets, extent.to_body_apart),
         FeatureKind::Revolve { targets, .. }

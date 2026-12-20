@@ -43,15 +43,15 @@
 //! several pieces says nothing of it: every piece is as much the sheet as any other.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::topology::TopoLoop;
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::topology::TopoLoop;
 
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_feature_sheet_metal::{Cut, Development, EdgeFrom, Fold, Joint, JointKind, Query, Rigid2, Rigid3, Surface, curve_through};
-use solidcraft_kernel::api::record::brep::Loop as Bounds;
-use solidcraft_kernel::{Body, BoolOp, FaceSurface, face_surface, planar_regions_boolean};
+use tanit_feature_sheet_metal::{Cut, Development, EdgeFrom, Fold, Joint, JointKind, Query, Rigid2, Rigid3, Surface, curve_through};
+use tanit_kernel::api::record::brep::Loop as Bounds;
+use tanit_kernel::{Body, BoolOp, FaceSurface, face_surface, planar_regions_boolean};
 
 use crate::sheet::FlatWork;
 use crate::sheet_surface::{Piece, holds_clear};
@@ -564,11 +564,10 @@ fn coplanar_flat_panel_wall(
         }
         let slab = Slab::new(&panel.surface, *frame, t);
         let on_region = |r: &Region2, p: Vec2| {
-            let near_outline =
-                r.loops().flat_map(|l| &l.segs).any(|s| solidcraft_kernel::affine::segment_distance(s, p).is_some_and(|dist| dist <= near));
+            let near_outline = r.loops().flat_map(|l| &l.segs).any(|s| tanit_kernel::affine::segment_distance(s, p).is_some_and(|dist| dist <= near));
             near_outline
-                || (solidcraft_kernel::affine::loop_holds(&r.outer, p) != Some(false)
-                    && !r.holes.iter().any(|h| solidcraft_kernel::affine::loop_holds(h, p) == Some(true)))
+                || (tanit_kernel::affine::loop_holds(&r.outer, p) != Some(false)
+                    && !r.holes.iter().any(|h| tanit_kernel::affine::loop_holds(h, p) == Some(true)))
         };
         let in_panel = |pt: Vec3| slab.depth(pt).is_some_and(|d| d.w >= -near && d.w <= t + near && flat_regions.iter().any(|r| on_region(r, d.at)));
         let (mut any_coplanar, mut has_new_panel_part) = (false, false);
@@ -741,12 +740,10 @@ fn union(regions: Vec<Region2>, tol: f64) -> Result<Vec<Region2>> {
 fn apart(regions: &[Region2], tol: f64) -> bool {
     let bounds = |l: &Loop2| loop_box(l).inflated(tol);
     let hole = |l: &Loop2| l.segs.iter().all(|s| matches!(s, Seg2::Line { .. } | Seg2::Arc { .. })).then(|| loop_box(l));
-    let boxes: Vec<(solidcraft_geom::Aabb2, Vec<solidcraft_geom::Aabb2>)> =
+    let boxes: Vec<(tanit_geom::Aabb2, Vec<tanit_geom::Aabb2>)> =
         regions.iter().map(|r| (bounds(&r.outer), r.holes.iter().filter_map(hole).collect())).collect();
-    let clear =
-        |a: &solidcraft_geom::Aabb2, b: &solidcraft_geom::Aabb2| a.max.x < b.min.x || b.max.x < a.min.x || a.max.y < b.min.y || b.max.y < a.min.y;
-    let within =
-        |a: &solidcraft_geom::Aabb2, b: &solidcraft_geom::Aabb2| b.min.x < a.min.x && a.max.x < b.max.x && b.min.y < a.min.y && a.max.y < b.max.y;
+    let clear = |a: &tanit_geom::Aabb2, b: &tanit_geom::Aabb2| a.max.x < b.min.x || b.max.x < a.min.x || a.max.y < b.min.y || b.max.y < a.min.y;
+    let within = |a: &tanit_geom::Aabb2, b: &tanit_geom::Aabb2| b.min.x < a.min.x && a.max.x < b.max.x && b.min.y < a.min.y && a.max.y < b.max.y;
     boxes
         .iter()
         .enumerate()
@@ -1369,8 +1366,8 @@ pub(crate) fn seg_box(s: &Seg2) -> (Vec2, Vec2) {
 /// The box of loop `l`, its segments' boxes joined (see [`seg_box`]): the loop's own where it is
 /// made of lines and arcs, and a sure box that holds it where it has any other curve. Empty for a
 /// loop of no segments.
-pub(crate) fn loop_box(l: &Loop2) -> solidcraft_geom::Aabb2 {
-    l.segs.iter().map(seg_box).fold(solidcraft_geom::Aabb2::EMPTY, |b, (min, max)| b.union(&solidcraft_geom::Aabb2 { min, max }))
+pub(crate) fn loop_box(l: &Loop2) -> tanit_geom::Aabb2 {
+    l.segs.iter().map(seg_box).fold(tanit_geom::Aabb2::EMPTY, |b, (min, max)| b.union(&tanit_geom::Aabb2 { min, max }))
 }
 
 /// The box of loop `l` carried into space by `to`, an affine map of its plane (a plane's or a
@@ -1378,13 +1375,13 @@ pub(crate) fn loop_box(l: &Loop2) -> solidcraft_geom::Aabb2 {
 /// (see [`extremes`]), carried. The carried loop's own box where it is made of lines and arcs; a
 /// sure box where it has any other curve, whose control points an affine map carries onto the
 /// carried curve's.
-pub(crate) fn loop_box_in(l: &Loop2, to: impl Fn(Vec2) -> Vec3) -> solidcraft_geom::Aabb3 {
+pub(crate) fn loop_box_in(l: &Loop2, to: impl Fn(Vec2) -> Vec3) -> tanit_geom::Aabb3 {
     let o = to(Vec2::ZERO);
     let (x, y) = (to(Vec2::X) - o, to(Vec2::Y) - o);
     // Along each axis of space a carried point moves its x times that axis's share of `x`, and
     // its y times its share of `y`.
     let ways = [Vec2::new(x.x, y.x), Vec2::new(x.y, y.y), Vec2::new(x.z, y.z)];
-    let mut b = solidcraft_geom::Aabb3::EMPTY;
+    let mut b = tanit_geom::Aabb3::EMPTY;
     for p in l.segs.iter().flat_map(|s| extremes(s, &ways)) {
         b.add(to(p));
     }
@@ -1925,7 +1922,7 @@ pub(crate) fn cut(
 /// Whether `built`, the sheet `out` that the cut of `sk` to `now` was read into, weighs what `now`
 /// does. A shadow takes more than the cut did, and all the cut made lies in panels read.
 fn weighed(sk: &SurfaceSheet, out: &SurfaceSheet, built: &Body, now: &Body, shadowed: bool) -> std::result::Result<(), String> {
-    let weigh = |b: &Body| solidcraft_kernel::measure_mass(b).map(|m| m.volume).map_err(|e| e.to_string());
+    let weigh = |b: &Body| tanit_kernel::measure_mass(b).map(|m| m.volume).map_err(|e| e.to_string());
     let (v, w) = (weigh(built)?, weigh(now)?);
     // What the cut's new tabs weigh more flat than they did bent. Unfolded, a tab lay flat
     // before the cut as it does after it.
@@ -2109,7 +2106,7 @@ fn left(
         return Ok(Left::Kept(out, origins, parted));
     }
     let result = crate::sheet_surface::compose_regions(
-        solidcraft_kernel::planar_regions_boolean_with_history(std::slice::from_ref(region), through, BoolOp::Cut, tol).map_err(|e| e.to_string())?,
+        tanit_kernel::planar_regions_boolean_with_history(std::slice::from_ref(region), through, BoolOp::Cut, tol).map_err(|e| e.to_string())?,
         &[origins],
         &[],
         &mut crate::sheet::FlatWork::new(),
@@ -2585,7 +2582,7 @@ fn onto_panels(
             // thickness, at the region's inner point (its centroid, or the middle of a span across
             // it), so no face of the body lies at it.
             let middle = bent.point(region.interior_point(), t / 2.0);
-            if now.classify_point(middle).map_err(|e| e.to_string())? != solidcraft_kernel::PointClass::Outside {
+            if now.classify_point(middle).map_err(|e| e.to_string())? != tanit_kernel::PointClass::Outside {
                 continue;
             }
             let anchor = holder(pieces, region).ok_or("leaves no panel of the sheet any material: not supported yet")?;
@@ -2638,7 +2635,7 @@ fn given_back(
     }
     // Not [`union`]: what was given back lies in a hole's box, which that reads as apart.
     let grown = crate::sheet_surface::compose_regions(
-        solidcraft_kernel::planar_regions_boolean_with_history(std::slice::from_ref(&panel.region), &o.near, BoolOp::Union, tol)
+        tanit_kernel::planar_regions_boolean_with_history(std::slice::from_ref(&panel.region), &o.near, BoolOp::Union, tol)
             .map_err(|e| e.to_string())?,
         &[sk.panel_origins(p)],
         &[],
@@ -2660,7 +2657,7 @@ fn given_back(
 #[allow(clippy::too_many_arguments)]
 fn held(
     dev: &Development,
-    zone: &solidcraft_feature_sheet_metal::Zone,
+    zone: &tanit_feature_sheet_metal::Zone,
     zr: &Region2,
     pieces: &[(Piece, Region2)],
     gone: &[(usize, Vec<Region2>)],
@@ -2839,7 +2836,7 @@ mod tests {
     use std::f64::consts::{FRAC_PI_2, PI, SQRT_2, TAU};
 
     use cad_values::{Loop2, Region2, Seg2, Vec2, Vec3};
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     use super::{Left, holds, left, loop_box_in, pick_largest, ray_crossings, reaches, seg_box};
 

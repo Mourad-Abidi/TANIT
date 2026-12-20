@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, mpsc};
 
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -25,7 +25,7 @@ fn combined_row(n: usize) -> Session {
 
 /// A window showing `s`'s design and model, its rebuild beside it ended and not taken yet.
 fn rebuilt_beside(s: &Session) -> Session {
-    let mut shown = Session::with_model(s.doc.clone(), solidcraft_doc::Visibility::default(), s.model.clone());
+    let mut shown = Session::with_model(s.doc.clone(), tanit_doc::Visibility::default(), s.model.clone());
     shown.set_background_checks(true);
     shown.mark_saved();
     shown.recheck = super::open_saved_model::Recheck::start(shown.doc.clone(), None, shown.model.state(), shown.validation());
@@ -40,7 +40,7 @@ fn rebuilt_beside(s: &Session) -> Session {
 
 /// Every body's name and volume.
 fn bodies(s: &Session) -> Vec<(String, f64)> {
-    s.model.state().bodies.iter().map(|b| (b.name.clone(), solidcraft_kernel::measure(&b.body).unwrap().volume)).collect()
+    s.model.state().bodies.iter().map(|b| (b.name.clone(), tanit_kernel::measure(&b.body).unwrap().volume)).collect()
 }
 
 /// Taking the rebuild of a design with a construction axis gives the design's model as it showed, nothing
@@ -73,13 +73,13 @@ fn settle_recheck_passes() {
     for n in sizes {
         let s = combined_row(n);
         let mut shown = rebuilt_beside(&s);
-        solidcraft_profile::set_enabled(true);
-        solidcraft_profile::reset();
+        tanit_profile::set_enabled(true);
+        tanit_profile::reset();
         let t = std::time::Instant::now();
         let said = shown.settle_recheck(true);
         let ms = t.elapsed().as_secs_f64() * 1000.0;
-        let report = solidcraft_profile::report();
-        solidcraft_profile::set_enabled(false);
+        let report = tanit_profile::report();
+        tanit_profile::set_enabled(false);
         let passes = report.rows.iter().find(|r| r.category == "doc" && r.name == "evaluate").map_or(0, |r| r.count);
         let volume: f64 = bodies(&shown).iter().map(|(_, v)| v).sum();
         assert!(said.is_empty() && !shown.is_dirty());

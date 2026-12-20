@@ -43,7 +43,7 @@ pub(crate) fn show(
     let anchor = crate::frame::offset_anchor(docked, moved, drag_bounds, side);
     let frame = ui_kit::Panel::feature_frame(ctx, app.ui.layout, side);
     let panel = ui_kit::Panel::new(card.title, egui::Id::unique(card.key), anchor, drag_bounds, side, frame);
-    let spec = solidcraft_engine::find_command(card.command);
+    let spec = tanit_engine::find_command(card.command);
     let header = ToolHeader { icon: spec.as_ref().map_or("", |s| s.icon), title: card.title };
     let host = ToolHost::new(panel, header, card.actions, card.key, moved, docked);
     let mut answer = None;

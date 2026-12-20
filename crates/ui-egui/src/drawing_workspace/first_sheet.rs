@@ -2,8 +2,8 @@
 
 use egui::{Rect, RichText, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::geom::drawing_sheet::{DrawingBorderProfile, Orientation, PaperSize, Sheet, SheetSize};
-use solidcraft_theme::Tokens;
+use tanit_engine::geom::drawing_sheet::{DrawingBorderProfile, Orientation, PaperSize, Sheet, SheetSize};
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::ui_kit::{self, BackingTooltipExt as _, Container, Surface, type_face::RichTextExt as _};
@@ -18,7 +18,7 @@ pub(super) struct BlankSheet {
 
 impl BlankSheet {
     fn new(app: &SolveApp) -> Self {
-        let size = if solidcraft_engine::doc::drawing::template::is_assembly(&app.session.doc) { PaperSize::A2 } else { PaperSize::A3 };
+        let size = if tanit_engine::doc::drawing::template::is_assembly(&app.session.doc) { PaperSize::A2 } else { PaperSize::A3 };
         Self {
             paper: PaperChoice::new(Sheet { size: SheetSize::Standard(size), orientation: Orientation::Landscape }),
             name: String::new(),
@@ -34,7 +34,7 @@ enum Choice {
 }
 
 fn tr(key: &str) -> &str {
-    solidcraft_ui_text::tr_by_id(key)
+    tanit_ui_text::tr_by_id(key)
 }
 
 fn can_create(app: &SolveApp) -> bool {
@@ -163,7 +163,7 @@ fn thumbnail(ui: &mut egui::Ui, choice: &Choice) {
 
 fn choose_template(app: &mut SolveApp) {
     let uid = app.session.uid;
-    app.pick_open_for(&[solidcraft_engine::io::TEMPLATE_EXT, solidcraft_engine::io::DRAWING_EXT, "json"], move |app, path| {
+    app.pick_open_for(&[tanit_engine::io::TEMPLATE_EXT, tanit_engine::io::DRAWING_EXT, "json"], move |app, path| {
         if super::active(app)
             && app.session.uid == uid
             && app.session.open_drawing.is_none()

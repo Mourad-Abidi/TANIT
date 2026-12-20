@@ -3,7 +3,7 @@
 //! commands, print the table to stderr when the command ends (stdout stays the command's JSON)
 //! and write the spans as a Chrome trace for chrome://tracing or Perfetto.
 
-use solidcraft_engine::profile;
+use tanit_engine::profile;
 
 /// Rows the table prints.
 const TOP: usize = 30;
@@ -49,7 +49,7 @@ pub fn start(args: &[String]) -> Result<Option<Profiling>, String> {
         None => None,
     };
     let asked = trace.is_some() || args.iter().any(|a| a == "--profile");
-    if !asked && !solidcraft_engine::timing::profile_from_env() {
+    if !asked && !tanit_engine::timing::profile_from_env() {
         return Ok(None);
     }
     if !profile::COMPILED {
@@ -67,12 +67,12 @@ impl Profiling {
         profile::set_enabled(false);
         ASKED.store(false, std::sync::atomic::Ordering::Relaxed);
         // Every line of the table ends in a line break, and `note!` adds the last one back.
-        solidcraft_engine::note!("{}", profile::report().table(TOP).trim_end_matches('\n'));
+        tanit_engine::note!("{}", profile::report().table(TOP).trim_end_matches('\n'));
         if let Some(path) = self.trace {
             let mut bytes = Vec::new();
             profile::write_chrome_trace(&mut bytes).map_err(|e| format!("{path}: {e}"))?;
             std::fs::write(&path, bytes).map_err(|e| format!("{path}: {e}"))?;
-            solidcraft_engine::note!("profile: trace written to {path} (open it in chrome://tracing or ui.perfetto.dev)");
+            tanit_engine::note!("profile: trace written to {path} (open it in chrome://tracing or ui.perfetto.dev)");
         }
         Ok(())
     }

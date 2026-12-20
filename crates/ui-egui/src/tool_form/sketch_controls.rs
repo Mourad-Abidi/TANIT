@@ -3,7 +3,7 @@
 
 /// The symbol of a horizontal alignment (0 left, 1 centre, 2 right): three lines of a paragraph set that way.
 fn paragraph_glyph(p: &egui::Painter, r: egui::Rect, align: usize, ink: egui::Color32) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let width = r.width().min(t.space_16 + t.space_2);
     let stroke = egui::Stroke::new(1.5, ink);
     for (row, share) in [1.0_f32, 0.6, 0.8].into_iter().enumerate() {
@@ -20,7 +20,7 @@ fn paragraph_glyph(p: &egui::Painter, r: egui::Rect, align: usize, ink: egui::Co
 /// The symbol of a vertical alignment: "Ag" with an accent line where the text's anchor is, at the
 /// capitals' tops, halfway down them, on the baseline or under the g's tail.
 fn vertical_glyph(p: &egui::Painter, r: egui::Rect, align: usize, ink: egui::Color32) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let size = t.font_label;
     let galley = p.layout_no_wrap("Ag".to_owned(), crate::ui_kit::type_face::semibold(size), ink);
     let at = r.center() - galley.size() / 2.0;
@@ -53,7 +53,7 @@ pub(super) fn show(ui: &mut egui::Ui, control: Control<'_>, scoped: Option<&str>
             });
         }
         Control::Playback { playing, action } => {
-            use solidcraft_ui_intent::form::Transport::*;
+            use tanit_ui_intent::form::Transport::*;
             let toggle = if playing { (Stop, "Stop") } else { (Play, "Play") };
             ui.horizontal_wrapped(|ui| {
                 for (what, label) in [(Start, "To the start"), (Back, "Step back"), toggle, (Forward, "Step on"), (End, "To the end")] {
@@ -71,13 +71,13 @@ pub(super) fn show(ui: &mut egui::Ui, control: Control<'_>, scoped: Option<&str>
             *dragged = r.dragged();
         }
         Control::Keyframes { label, keys, last, now } => {
-            ui_kit::row(ui, label, |ui| super::motion_controls::key_strip(ui, &keys, last, now, &solidcraft_theme::Tokens::get()));
+            ui_kit::row(ui, label, |ui| super::motion_controls::key_strip(ui, &keys, last, now, &tanit_theme::Tokens::get()));
         }
         Control::Plot { xs, ys, unit, last, now, bands, seek } => {
-            *seek = super::motion_controls::chart(ui, xs, ys, unit, last, now, bands, &solidcraft_theme::Tokens::get());
+            *seek = super::motion_controls::chart(ui, xs, ys, unit, last, now, bands, &tanit_theme::Tokens::get());
         }
         Control::SymbolChoices { label, choices, selected } => {
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(t.space_4, t.space_4);
                 for (i, option) in choices.into_iter().enumerate() {
@@ -105,8 +105,8 @@ pub(super) fn show(ui: &mut egui::Ui, control: Control<'_>, scoped: Option<&str>
             });
         }
         Control::Results { id, columns: [first, second], groups } => {
-            use solidcraft_ui_intent::form::ResultSeverity;
-            let t = solidcraft_theme::Tokens::get();
+            use tanit_ui_intent::form::ResultSeverity;
+            let t = tanit_theme::Tokens::get();
             let columns = [ui_kit::Column::new(first, 1.5).flex(), ui_kit::Column::new(second, 1.0).flex()];
             ui_kit::report_list(ui, id, ui_kit::table_row_height() * 10.0, &columns, "", |ui, table| {
                 for group in groups {
@@ -222,7 +222,7 @@ pub(super) fn show(ui: &mut egui::Ui, control: Control<'_>, scoped: Option<&str>
                 crate::scenario::publish_handle(handles[0], chip.rect.center());
                 *pick = chip.clicked();
                 if filled && !handles[1].is_empty() {
-                    let size = solidcraft_theme::Tokens::get().space_24;
+                    let size = tanit_theme::Tokens::get().space_24;
                     let rect = egui::Rect::from_center_size(egui::pos2(chip.rect.right() - size / 2.0, chip.rect.center().y), egui::vec2(size, size));
                     let button = ui_kit::icon_button_at(ui, rect, "close", clear_tip);
                     crate::scenario::publish_handle(handles[1], button.rect.center());
@@ -240,12 +240,12 @@ pub(super) fn show(ui: &mut egui::Ui, control: Control<'_>, scoped: Option<&str>
                 .iter()
                 .zip(icons)
                 .map(|(&key, &icon)| {
-                    let name = solidcraft_ui_text::tr_label(key);
+                    let name = tanit_ui_text::tr_label(key);
                     ui_kit::IconSegment { key: name, icon, tip: name.to_owned() }
                 })
                 .collect::<Vec<_>>();
             ui_kit::row(ui, label, |ui| {
-                let rtl = solidcraft_ui_text::bidi::has_rtl(solidcraft_ui_text::tr_label(label));
+                let rtl = tanit_ui_text::bidi::has_rtl(tanit_ui_text::tr_label(label));
                 let layout = if rtl { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
                 ui.with_layout(layout, |ui| {
                     if let Some(action) = leading {
@@ -254,7 +254,7 @@ pub(super) fn show(ui: &mut egui::Ui, control: Control<'_>, scoped: Option<&str>
                         let width = height.min(ui.available_width().max(0.0) / slots);
                         let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
                         if action.visible {
-                            let response = ui_kit::bare_icon_button_at(ui, rect, action.icon, solidcraft_ui_text::tr_label(action.label));
+                            let response = ui_kit::bare_icon_button_at(ui, rect, action.icon, tanit_ui_text::tr_label(action.label));
                             super::visible_target(ui, action.target, response.rect);
                             if let Some(scoped) = scoped {
                                 super::visible_target(ui, &format!("{scoped}/leading"), response.rect);
@@ -265,7 +265,7 @@ pub(super) fn show(ui: &mut egui::Ui, control: Control<'_>, scoped: Option<&str>
                     ui_kit::segmented_icons(ui, selected, &segments, &[]);
                     if let Some(scoped) = scoped {
                         for (key, segment) in labels.iter().zip(&segments) {
-                            if let Some(rect) = solidcraft_ui_registry::rect_of(segment.key) {
+                            if let Some(rect) = tanit_ui_registry::rect_of(segment.key) {
                                 super::visible_target(ui, &format!("{scoped}/{key}"), rect);
                             }
                         }

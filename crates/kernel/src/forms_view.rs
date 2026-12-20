@@ -1,5 +1,5 @@
 //! The Forms editor's exact region queries on native faces and projected curves, as
-//! `solidcraft_kernel::forms_view`: a screen region ([`RegionBoundary`]) the caller describes, the
+//! `tanit_kernel::forms_view`: a screen region ([`RegionBoundary`]) the caller describes, the
 //! native faces of a body prepared for it ([`PreparedFaces`], [`Face`]), the projected hull of an
 //! exact curve restriction ([`project_hull`]) and the screen predicates the curve queries share
 //! ([`contains`], [`segment_touches_box`], [`visibility_outside`]), and the bounded ray proofs of
@@ -15,8 +15,8 @@
 
 use std::fmt;
 
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::record::Vec3;
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::record::Vec3;
 
 use crate::form_maths::Projection;
 #[cfg(not(feature = "solidcore"))]
@@ -24,11 +24,11 @@ use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Body, Which, which};
 use std::sync::Arc;
 
-use solidcraft_kernel_api::record::brep::Brep;
+use tanit_kernel_api::record::brep::Brep;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::services::forms_view_queries::native_face as native;
+use tanit_kernel_solidcore::services::forms_view_queries::native_face as native;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::services::ray;
+use tanit_kernel_solidcore::services::ray;
 
 /// The error text a caller's cancelled region query carries, compared by the caller that cancels.
 #[cfg(feature = "solidcore")]
@@ -528,8 +528,8 @@ mod tests {
 
     #[cfg(feature = "solidcore")]
     mod pcurves {
-        use solidcraft_kernel_api::record::brep::Curve2;
-        use solidcraft_kernel_solidcore::services::forms_view_queries::{TrimPiece, pcurve_pieces};
+        use tanit_kernel_api::record::brep::Curve2;
+        use tanit_kernel_solidcore::services::forms_view_queries::{TrimPiece, pcurve_pieces};
 
         fn uv_endpoint(pieces: &[TrimPiece], first: bool) -> Option<[f64; 2]> {
             let [x, y, _, w] = if first { pieces.first()?.nominal_controls().first()? } else { pieces.last()?.nominal_controls().last()? };

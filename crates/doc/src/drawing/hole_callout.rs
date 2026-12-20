@@ -74,10 +74,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cad_values::Vec3;
 use serde::{Deserialize, Serialize};
-use solidcraft_feature_holes::ops::bore_copies;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::PointClass;
-use solidcraft_kernel::affine;
+use tanit_feature_holes::ops::bore_copies;
+use tanit_geom::prelude::*;
+use tanit_kernel::PointClass;
+use tanit_kernel::affine;
 
 use super::dimension::DIAMETER_SIGN;
 use crate::display_units::NumberFormat;
@@ -339,7 +339,7 @@ pub fn resolve(doc: &Document, model: &Model, hole: &HoleRef) -> Result<Resoluti
 /// Whether the line through `at` along `dir` passes within `reach` of the box `b`: through the
 /// box grown by `reach` each way, which holds every point that near it. Anything it cannot
 /// decide (a value out of range) passes.
-fn line_meets_box(at: Vec3, dir: Vec3, reach: f64, b: &solidcraft_geom::Aabb3) -> bool {
+fn line_meets_box(at: Vec3, dir: Vec3, reach: f64, b: &tanit_geom::Aabb3) -> bool {
     let (p, d) = ([at.x, at.y, at.z], [dir.x, dir.y, dir.z]);
     let (lo, hi) = ([b.min.x - reach, b.min.y - reach, b.min.z - reach], [b.max.x + reach, b.max.y + reach, b.max.z + reach]);
     if !p.iter().chain(&d).chain(&lo).chain(&hi).all(|v| v.is_finite()) {
@@ -911,12 +911,12 @@ fn reach_from(bodies: &[&crate::ModelBody], at: Vec3) -> Option<f64> {
 
 /// The material of `bodies` inside `tools`: each piece of it, and its volume (a failed piece
 /// counts as none).
-fn common(bodies: &[&crate::ModelBody], tools: &[solidcraft_kernel::Body]) -> (f64, Vec<solidcraft_kernel::Body>) {
-    use solidcraft_kernel::BoolOp;
+fn common(bodies: &[&crate::ModelBody], tools: &[tanit_kernel::Body]) -> (f64, Vec<tanit_kernel::Body>) {
+    use tanit_kernel::BoolOp;
     let (mut total, mut pieces) = (0.0, Vec::new());
     for b in bodies {
         for tool in tools {
-            if let Ok(Some(piece)) = solidcraft_kernel::boolean(tool, &b.body, BoolOp::Intersect) {
+            if let Ok(Some(piece)) = tanit_kernel::boolean(tool, &b.body, BoolOp::Intersect) {
                 total += piece.volume_at(0.0).unwrap_or(0.0).max(0.0);
                 pieces.push(piece);
             }
@@ -929,7 +929,7 @@ fn common(bodies: &[&crate::ModelBody], tools: &[solidcraft_kernel::Body]) -> (f
 /// the bore of radius `r`, the counterbore or countersink of `form`, and a thin slice above the
 /// start across the mouth, drawn a hair (`e`) inside the hole's faces so that its own walls and
 /// floor are not in it. Empty when the hole is too small to draw one.
-fn hole_space(at: Vec3, dir: Vec3, r: f64, form: &Form, run: f64) -> (Vec<solidcraft_kernel::Body>, f64) {
+fn hole_space(at: Vec3, dir: Vec3, r: f64, form: &Form, run: f64) -> (Vec<tanit_kernel::Body>, f64) {
     let wide = match form {
         Form::Counterbore { diameter, .. } | Form::Countersink { diameter, .. } => diameter / 2.0,
         Form::Simple | Form::Drilled { .. } => 0.0,
@@ -959,7 +959,7 @@ fn hole_space(at: Vec3, dir: Vec3, r: f64, form: &Form, run: f64) -> (Vec<solidc
         }
     }
     pts.extend([[r - e, e - run], [0.0, e - run]]);
-    (solidcraft_kernel::revolve_about_axis(at, dir, &pts), e)
+    (tanit_kernel::revolve_about_axis(at, dir, &pts), e)
 }
 
 /// How deep below its start `at` (drilling along `dir`) a through hole of radius `r` exits the
@@ -970,11 +970,11 @@ fn exit_depth(own: &[&crate::ModelBody], at: Vec3, dir: Vec3, r: f64, w: f64, re
     if !(reach.is_finite() && reach > 0.0 && w > 0.0) {
         return None;
     }
-    let tools = solidcraft_kernel::revolve_about_axis(at, dir, &[[0.0, w], [r + w, w], [r + w, -reach - w], [0.0, -reach - w]]);
+    let tools = tanit_kernel::revolve_about_axis(at, dir, &[[0.0, w], [r + w, w], [r + w, -reach - w], [0.0, -reach - w]]);
     let (_, pieces) = common(own, &tools);
     pieces
         .iter()
-        .filter_map(|p| solidcraft_kernel::levels_along_direction(p, at, dir).ok())
+        .filter_map(|p| tanit_kernel::levels_along_direction(p, at, dir).ok())
         .map(|[_, high]| high)
         .filter(|h| h.is_finite())
         .reduce(f64::max)
@@ -1022,7 +1022,7 @@ fn filled_since(
         return Some(Filled::Unread);
     }
     // Where the new material lies along the hole, from its start, exactly.
-    let levels: Vec<[f64; 2]> = pieces.iter().filter_map(|p| solidcraft_kernel::levels_along_direction(p, to.0, to.1).ok()).collect();
+    let levels: Vec<[f64; 2]> = pieces.iter().filter_map(|p| tanit_kernel::levels_along_direction(p, to.0, to.1).ok()).collect();
     let (Some(low), Some(high)) = (levels.iter().map(|l| l[0]).reduce(f64::min), levels.iter().map(|l| l[1]).reduce(f64::max)) else {
         return Some(Filled::Unread);
     };
@@ -1167,7 +1167,7 @@ fn cosine(a: Vec3, b: Vec3) -> f64 {
 /// or at `sized`, the radius a modelled tapped hole's thread set it to. `None` when no face of that
 /// bore is there at all.
 fn bore_floor(st: &ModelState, prefix: &str, at: Vec3, dir: Vec3, (r, sized): (f64, Option<f64>), depth: Option<f64>) -> Option<Bore> {
-    use solidcraft_kernel::FaceSurface;
+    use tanit_kernel::FaceSurface;
     // The widest and the narrowest radius the wall may be at.
     let (widest, narrowest) = sized.map_or((r, r), |s| (s.max(r), s.min(r)));
     let (mut wall, mut floor, mut changed) = (false, false, false);
@@ -1507,8 +1507,8 @@ fn split_point(role: &str) -> (&str, &str) {
 /// The surface of a hole's face in the hole's frame ([`Shape`]): the axis through `on` along `dir`,
 /// the level `start` on it where the hole starts (none: not read) and `up`, `1.0` where the start
 /// is towards `dir` from the hole and `-1.0` where it is against it.
-fn shape_of(surface: &solidcraft_kernel::FaceSurface, on: Vec3, dir: Vec3, start: Option<(f64, f64)>) -> Option<Shape> {
-    use solidcraft_kernel::FaceSurface;
+fn shape_of(surface: &tanit_kernel::FaceSurface, on: Vec3, dir: Vec3, start: Option<(f64, f64)>) -> Option<Shape> {
+    use tanit_kernel::FaceSurface;
     let depth = |p: Vec3| start.map(|(t, up)| (t - level(on, dir, p)) * up);
     match *surface {
         FaceSurface::Cylinder { origin, axis, radius } => coaxial(on, dir, origin, Vec3::from(axis), radius).then_some(Shape::Cylinder { radius }),
@@ -1536,7 +1536,7 @@ fn shape_of(surface: &solidcraft_kernel::FaceSurface, on: Vec3, dir: Vec3, start
 /// drilled at and the copy they belong to. Each is read from its own faces and the faces beside
 /// them, never from the whole body. Fails with what could not be read.
 fn seen_holes(st: &ModelState, id: u64) -> std::result::Result<Vec<Seen>, String> {
-    use solidcraft_kernel::FaceSurface;
+    use tanit_kernel::FaceSurface;
     let feature = format!("F{id}:");
     let mut out = Vec::new();
     for b in st.bodies.iter().filter(|b| !b.body.is_mesh()) {
@@ -1558,7 +1558,7 @@ fn seen_holes(st: &ModelState, id: u64) -> std::result::Result<Vec<Seen>, String
             } else {
                 continue;
             };
-            let surface = solidcraft_kernel::face_surface(&b.body, i).ok_or("a face of a bore lies on no plane, cylinder or cone")?;
+            let surface = tanit_kernel::face_surface(&b.body, i).ok_or("a face of a bore lies on no plane, cylinder or cone")?;
             holes.entry((point.to_string(), copy.to_string())).or_default().push((i, surface, part));
         }
         let bores: BTreeSet<usize> = holes.values().flatten().map(|(i, _, _)| *i).collect();
@@ -1689,10 +1689,9 @@ fn start_level(
 ) -> std::result::Result<f64, String> {
     let mut start_t: Option<f64> = None;
     for g in group {
-        for n in solidcraft_kernel::face_neighbours(&b.body, *g).into_iter().filter(|n| !bores.contains(n)) {
-            let surface =
-                solidcraft_kernel::face_surface(&b.body, n).ok_or("the face a hole starts on lies on no plane, cylinder, sphere or cone")?;
-            let levels = solidcraft_kernel::meeting_levels_on_axis(&surface, on, dir).ok_or("a bore's direction is degenerate")?;
+        for n in tanit_kernel::face_neighbours(&b.body, *g).into_iter().filter(|n| !bores.contains(n)) {
+            let surface = tanit_kernel::face_surface(&b.body, n).ok_or("the face a hole starts on lies on no plane, cylinder, sphere or cone")?;
+            let levels = tanit_kernel::meeting_levels_on_axis(&surface, on, dir).ok_or("a bore's direction is degenerate")?;
             let hit = levels
                 .into_iter()
                 .filter(|t| (t - deepest) * up > 1e-6 * (1.0 + radius))
@@ -1718,9 +1717,9 @@ fn blind_depth(
     on: Vec3,
     dir: Vec3,
     radius: f64,
-    floor: &solidcraft_kernel::FaceSurface,
+    floor: &tanit_kernel::FaceSurface,
 ) -> std::result::Result<Blind, String> {
-    use solidcraft_kernel::FaceSurface;
+    use tanit_kernel::FaceSurface;
     // The floor on the axis, and which way from it is up the bore (air): a face's normal points
     // out of the material, a cone's axis into the cone, which widens up the bore.
     let (at, up) = match *floor {

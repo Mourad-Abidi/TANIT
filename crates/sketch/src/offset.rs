@@ -2,7 +2,7 @@
 use crate::{ConstraintKind, CurveKind, Shape, Sketch, SketchError, intersections};
 use cad_values::Vec2;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OffsetChain {

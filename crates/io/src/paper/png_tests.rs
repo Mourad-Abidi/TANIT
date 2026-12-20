@@ -2,10 +2,10 @@ use std::cell::RefCell;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use cad_values::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
-use solidcraft_geom::paper::{Dashes, Group, Item, NoPictures, ObjectKind, Scene};
-use solidcraft_geom::prelude::*;
+use tanit_geom::Aabb2;
+use tanit_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
+use tanit_geom::paper::{Dashes, Group, Item, NoPictures, ObjectKind, Scene};
+use tanit_geom::prelude::*;
 
 use super::*;
 
@@ -275,7 +275,7 @@ fn a_watched_sheet_png_reports_its_rows_and_stops_when_cancelled() {
         reports: std::sync::Mutex<Vec<(&'static str, usize, usize)>>,
         after: usize,
     }
-    impl solidcraft_kernel::watch::Watch for Stop {
+    impl tanit_kernel::watch::Watch for Stop {
         fn cancelled(&self) -> bool {
             self.reports.lock().unwrap().len() >= self.after
         }
@@ -292,7 +292,7 @@ fn a_watched_sheet_png_reports_its_rows_and_stops_when_cancelled() {
         let watch = std::sync::Arc::new(Stop { reports: Default::default(), after });
         let mut out = Vec::new();
         let written =
-            solidcraft_kernel::watch::watching(watch.clone(), || write(&prepared, options, Lines::default(), &NoPictures, &mut out, 3 * 200 * 4));
+            tanit_kernel::watch::watching(watch.clone(), || write(&prepared, options, Lines::default(), &NoPictures, &mut out, 3 * 200 * 4));
         let reports = watch.reports.lock().unwrap().clone();
         (written.map(|_| out), reports)
     };
@@ -612,7 +612,7 @@ fn a_closed_strokes_dashes_run_round_its_corners() {
 
 #[test]
 fn weld_identification_renders_end_dashes_and_a_real_gap_in_png() {
-    use solidcraft_feature_weld::symbol_drawing::{Convention, IdentificationLine, Kind, Style, Weld, WeldSide};
+    use tanit_feature_weld::symbol_drawing::{Convention, IdentificationLine, Kind, Style, Weld, WeldSide};
     let weld = Weld {
         arrow_side: Some(WeldSide { kind: Kind::Fillet, size: None, length_mm: None, intermittent: None, contour: None }),
         other_side: None,
@@ -746,10 +746,10 @@ fn a_glyph_is_filled_nonzero_where_the_scene_puts_it() {
 /// differently (16 grey levels), and never more, nor more than a few pixels a sheet.
 #[test]
 fn real_text_lands_inside_its_outlines_whatever_the_band() {
-    let style = solidcraft_sketch::TextStyle::default();
+    let style = tanit_sketch::TextStyle::default();
     for line in ["\u{d8}12 \u{b1}0.1 30\u{b0}", "\u{5e7}\u{5d5} 12"] {
         // 2 mm high, so the line fits the 20 mm sheet and a run moved along it shows.
-        let (runs, fonts) = solidcraft_sketch::paper_text(line, None, "", p(2.0, 3.0), 2.0, 0.0, &style).unwrap().unwrap();
+        let (runs, fonts) = tanit_sketch::paper_text(line, None, "", p(2.0, 3.0), 2.0, 0.0, &style).unwrap().unwrap();
         let font = |run: &TextRun| fonts.iter().find(|f| f.id == run.font).unwrap();
         // The outlines' extent, each piece sampled 16 times along its length.
         let points: Vec<Vec2> = runs

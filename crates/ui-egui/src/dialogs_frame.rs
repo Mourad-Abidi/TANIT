@@ -10,14 +10,14 @@ use crate::dialogs::tool_body::{PickLayout, ToolBody, picks_range, render};
 use crate::tool_form::Field;
 use cad_values::Vec2;
 use serde_json::{Map, Value, json};
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::frame::{self, Anchor, CornerType, MemberProfile, SectionView, TrimEnd, TrimMemberRef, TrimTarget};
-use solidcraft_engine::doc::frame_corners::CORNER_TOL;
-use solidcraft_engine::doc::{FeatureKind, PlaneRef, ProfileSel};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::CurveKind;
-use solidcraft_engine::{Sel, Session};
 use std::collections::BTreeMap;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::doc::frame::{self, Anchor, CornerType, MemberProfile, SectionView, TrimEnd, TrimMemberRef, TrimTarget};
+use tanit_engine::doc::frame_corners::CORNER_TOL;
+use tanit_engine::doc::{FeatureKind, PlaneRef, ProfileSel};
+use tanit_engine::geom::prelude::*;
+use tanit_engine::sketch::CurveKind;
+use tanit_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind, curves_sketch, profile_indices, put, shown_expr};
@@ -253,13 +253,13 @@ const TUBE_PX: f32 = 8.0;
 
 /// The centrelines of the Frame Members a preview's commands made or changed (the features its
 /// replies name).
-pub(crate) fn centrelines(p: &solidcraft_engine::Preview) -> Vec<Centreline> {
+pub(crate) fn centrelines(p: &tanit_engine::Preview) -> Vec<Centreline> {
     p.replies.iter().filter_map(|r| r.get("feature").and_then(Value::as_u64)).flat_map(|id| feature_centrelines(p, id)).collect()
 }
 
 /// The centrelines of Frame Member feature `id` among a preview's features, in member order:
 /// its lines', then its pairs', as the document's own segments place them.
-fn feature_centrelines(p: &solidcraft_engine::Preview, id: u64) -> Vec<Centreline> {
+fn feature_centrelines(p: &tanit_engine::Preview, id: u64) -> Vec<Centreline> {
     let Some(f) = p.doc.feature(id) else { return Vec::new() };
     let FeatureKind::FrameMember { path_sketch, pairs, .. } = &f.kind else { return Vec::new() };
     let Ok(segments) = frame::member_segments(&p.doc, &p.model.state_before(id), f) else { return Vec::new() };
@@ -358,7 +358,7 @@ pub(crate) fn menu_items(app: &SolveApp) -> Vec<crate::ui_kit::Item> {
 /// "Remove Tube", or "Remove N Tubes" for `n` of them.
 pub(crate) fn remove_tubes_label(n: usize) -> String {
     let key = if n == 1 { "frame.remove_tubes_one" } else { "frame.remove_tubes_other" };
-    solidcraft_ui_text::format(key, &[("count", &n.to_string())])
+    tanit_ui_text::format(key, &[("count", &n.to_string())])
 }
 
 /// Remove Tube on the picked tubes (the menu's item, the Delete key). False with none picked.
@@ -453,7 +453,7 @@ fn drop_at<T>(v: &mut Vec<T>, gone: &std::collections::BTreeSet<usize>) {
 
 /// The previewed members' centrelines, lit when hovered and when picked for Remove Tube.
 pub(crate) fn draw_tubes(app: &SolveApp, painter: &egui::Painter, proj: &crate::viewport::Proj) {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let picked = match app.dialog.as_ref().map(|d| &d.kind) {
         Some(Kind::Frame(m)) => &m.picked_tubes[..],
         _ => &[],
@@ -1010,7 +1010,7 @@ fn refusal(app: &SolveApp, d: &Dialog, before: &[Sel]) -> Result<Option<Vec<(Str
 }
 
 fn tr(text: &str) -> &str {
-    solidcraft_ui_text::tr_label(text)
+    tanit_ui_text::tr_label(text)
 }
 
 /// The dialog's own rows (after the Lines and Section inputs), then under a separator the corner
@@ -1033,7 +1033,7 @@ pub fn rows(app: &SolveApp, host: &mut impl ToolBody, d: &mut Dialog) -> bool {
     if !none {
         items.push(("", &mut m.fit_ends));
     }
-    items.push((solidcraft_ui_text::tr_label("Coped"), &mut coped));
+    items.push((tanit_ui_text::tr_label("Coped"), &mut coped));
     render(
         host,
         [Field::accessory("fit_ends", crate::tool_form::Accessory::CheckRow { label: if none { "" } else { "Fit Ends to Earlier Frames" }, items })
@@ -1171,11 +1171,11 @@ fn corner_rows(host: &mut impl ToolBody, d: &mut Dialog, lit: Option<usize>, cro
         let enabled = crossed || override_flips(override_type(*corner, frame));
         let mut shown_flip = *flip && enabled;
         let mut remove = false;
-        let remove_tip = solidcraft_ui_text::tr_label("Remove this corner");
+        let remove_tip = tanit_ui_text::tr_label("Remove this corner");
         let remove_target = format!("dialog:button:{label}:×");
         let fields = vec![
             if crossed {
-                Field::value("type", "Corner Type", solidcraft_ui_text::tr_label("Crossing"))
+                Field::value("type", "Corner Type", tanit_ui_text::tr_label("Crossing"))
             } else {
                 Field::choice("type", "Corner Type", &mut shown, &labels)
             },
@@ -1185,7 +1185,7 @@ fn corner_rows(host: &mut impl ToolBody, d: &mut Dialog, lit: Option<usize>, cro
         enter |= host.highlighted(
             &label,
             lit == Some(n),
-            [Field::reference_card(&card, &label, "frame_member", true, fields).with_card_delete(solidcraft_ui_intent::form::CardDelete {
+            [Field::reference_card(&card, &label, "frame_member", true, fields).with_card_delete(tanit_ui_intent::form::CardDelete {
                 tooltip: remove_tip,
                 target: &remove_target,
                 clicked: &mut remove,
@@ -1218,7 +1218,7 @@ fn corner_rows(host: &mut impl ToolBody, d: &mut Dialog, lit: Option<usize>, cro
                 crate::tool_form::Accessory::Removable {
                     label: &label,
                     summary: text,
-                    tip: solidcraft_ui_text::tr_label("Remove this corner"),
+                    tip: tanit_ui_text::tr_label("Remove this corner"),
                     remove: &mut remove,
                 },
             )],
@@ -1350,7 +1350,7 @@ fn member_rows(app: &SolveApp, host: &mut impl ToolBody, m: &mut Member, inputs:
         if let (Some(k), Some(values)) = (kinds.get(m.kind), m.dims.get_mut(m.kind)) {
             for (i, (name, v)) in k.required.iter().chain(k.optional).zip(values.iter_mut()).enumerate() {
                 let id = format!("profile:{}:{name}", k.kind);
-                let hint = if i < k.required.len() { "" } else { solidcraft_ui_text::tr_label("default") };
+                let hint = if i < k.required.len() { "" } else { tanit_ui_text::tr_label("default") };
                 enter |= render(host, [Field::expr(&id, frame::dimension_label(name), v, hint)]);
             }
         }
@@ -1373,7 +1373,7 @@ fn member_rows(app: &SolveApp, host: &mut impl ToolBody, m: &mut Member, inputs:
                     Field::expr("offset_b", "ui.frame_offset_b", b, "0 mm"),
                     Field::expr("angle", "Angle", &mut m.angle, "0 deg"),
                     Field::toggle("mirror", "Mirror", &mut m.mirror),
-                    Field::text("name", "Name", &mut m.name, solidcraft_ui_text::tr_label("from the profile")),
+                    Field::text("name", "Name", &mut m.name, tanit_ui_text::tr_label("from the profile")),
                 ],
             )],
         );
@@ -1836,7 +1836,7 @@ fn flat_commands(app: &SolveApp, m: &Member, inputs: &[SelInput], extra: &Map<St
 
 /// Whether a weld gap typed as `g` is none: empty, or a plain 0 (`0`, `0 mm`; a parameter that is 0 now is kept).
 fn no_gap(s: &Session, g: &str) -> bool {
-    g.trim().is_empty() || (solidcraft_engine::doc::expr::is_literal(g) && s.doc.eval(g, ValueKind::Length).is_ok_and(|v| v == 0.0))
+    g.trim().is_empty() || (tanit_engine::doc::expr::is_literal(g) && s.doc.eval(g, ValueKind::Length).is_ok_and(|v| v == 0.0))
 }
 
 /// Where a point picked into the path is in the world, as the view shows it: a sketch point picked across sketches
@@ -1851,7 +1851,7 @@ fn path_point(s: &Session, sel: &Sel) -> Option<cad_values::Vec3> {
         // The point picked, by its feature id when the pick carries one (#28984).
         Sel::ConstructionPoint { name, feature } => {
             match s.world_state().ok()?.construct.iter().find(|c| feature.map_or(c.name == *name, |id| c.feature == id))?.geom {
-                solidcraft_engine::doc::construct::ConstructGeom::Point(p) => Some(p),
+                tanit_engine::doc::construct::ConstructGeom::Point(p) => Some(p),
                 _ => None,
             }
         }
@@ -1873,7 +1873,7 @@ fn point_ref(app: &SolveApp, sel: &Sel) -> Result<Value, String> {
 
 /// The dialog editing a frame member feature, filled from it: the path holds its lines, then each
 /// pair's two points, each point keeping the reference it was saved as.
-pub fn for_feature(app: &SolveApp, feature: &solidcraft_engine::doc::Feature) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
+pub fn for_feature(app: &SolveApp, feature: &tanit_engine::doc::Feature) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
     let kind = &feature.kind;
     let FeatureKind::FrameMember {
         path_sketch,

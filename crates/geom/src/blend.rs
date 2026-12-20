@@ -4,7 +4,7 @@
 
 use crate::MAX_DERIVATIVE_ORDER;
 use cad_values::Vec2;
-use solidcraft_math::binom;
+use tanit_math::binom;
 
 /// Control points of the Bézier of degree `2k + 1`, `k = d0.len()`, that starts at `p0` with
 /// derivatives `d0` and ends at `p1` with derivatives `d1`, all with respect to its own parameter

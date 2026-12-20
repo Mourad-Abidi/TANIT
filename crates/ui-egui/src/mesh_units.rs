@@ -11,7 +11,7 @@
 //! calls the commands with their own `units`, or none for millimetres, and never meets a dialog.
 
 use serde_json::json;
-use solidcraft_engine::doc::point_cloud::UNITS;
+use tanit_engine::doc::point_cloud::UNITS;
 
 use crate::import_options::{Prompt, enqueue};
 use crate::ui_kit::BackingTooltipExt as _;
@@ -56,7 +56,7 @@ pub fn ask(app: &mut SolveApp, path: &str, insert: bool) -> bool {
 /// and not as the point cloud every other way of inserting a PLY makes. Returns whether it was
 /// held for the answer; another file goes on as the extension says.
 pub fn ask_ply_as_mesh(app: &mut SolveApp, path: &str) -> bool {
-    if !solidcraft_engine::io::is_ply_path(path) {
+    if !tanit_engine::io::is_ply_path(path) {
         return false;
     }
     let tab = Some(app.docs.active_tab());
@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn a_ply_asks_only_when_it_is_inserted_as_a_mesh() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         // Open and Insert keep sending a PLY to the point cloud: no dialog.
         assert!(!ask(&mut app, "scan.ply", true) && !ask(&mut app, "scan.PLY", false));
         assert!(app.mesh_units.is_none());
@@ -157,12 +157,12 @@ mod tests {
 
     #[test]
     fn an_stl_waits_for_its_unit_and_the_control_channel_does_not() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         file_load::begin(&mut app, "part.stl", true);
         let ask = app.mesh_units.clone().expect("asked");
         assert_eq!((ask.path.as_str(), ask.insert, unit_at(ask.choice)), ("part.stl", true, "mm"));
         let tab = app.docs.current_tab();
-        crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine::Session::default()).unwrap();
         assert_ne!(app.docs.current_tab(), tab);
         assert_eq!(request(&ask).tab, Some(tab), "the destination was chosen before the question");
         assert!(app.file_load.idle(), "nothing is imported until OK");
@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn move_to_origin_is_off_until_ticked_and_then_sent() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         assert!(ask(&mut app, "part.stl", true));
         let mut held = app.mesh_units.clone().expect("asked");
         assert!(!held.origin, "off by default");

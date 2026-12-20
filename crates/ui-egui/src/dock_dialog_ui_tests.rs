@@ -35,7 +35,7 @@ fn feature_forms_use_available_height_and_keep_actions_visible() {
             let short_content = crate::scenario::count_of("dialog:body:content_height").unwrap();
             assert!(short_content < dialog_content, "short forms have less content even when both need scrolling: {short_content}, {dialog_content}");
             assert!(short.height() <= dialog.height(), "short forms cannot grow taller: {short:?}, {dialog:?}");
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             let chrome = f64::from(t.form_header_height + t.form_footer_height + t.form_gap_y * 2.0 + t.space_2);
             if short_content + chrome < f64::from(dialog.height()) {
                 assert!(short.height() < dialog.height(), "unconstrained short forms must shrink: {short:?}, {dialog:?}");
@@ -72,7 +72,7 @@ fn dragging_a_docked_dialog_blocks_viewport_hover() {
         h.call("ui.resize", json!({"width": 2400, "height": 900}));
         h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).unwrap();
         h.call("ui.view", json!({"view": "fit"}));
-        h.app.ui.pick_mode = solidcraft_engine::PickMode::Bodies;
+        h.app.ui.pick_mode = tanit_engine::PickMode::Bodies;
         let viewport = h.app.viewport.rect.unwrap();
         let p = crate::viewport::projection(&h.app, viewport).to_screen(cad_values::Vec3::new(20.0, 15.0, 10.0)).unwrap();
         h.call("ui.move", json!({"x": p.x, "y": p.y}));

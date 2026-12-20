@@ -5,9 +5,9 @@ use cad_geom::det::DetMath;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_doc::SpurGear;
-use solidcraft_kernel::api::Vec2;
-use solidcraft_sketch::CurveKind;
+use tanit_doc::SpurGear;
+use tanit_kernel::api::Vec2;
+use tanit_sketch::CurveKind;
 
 use super::CommandSpec;
 use super::gear_profile::{GearSpec, outline};

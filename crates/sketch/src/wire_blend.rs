@@ -14,9 +14,9 @@
 //! record curve of an edge included from the model. Only a curve that is known as nothing but
 //! its points (one projected onto a face, say) gives the direction of its last segment.
 
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::Vec3;
-use solidcraft_kernel::curves::{self, CurveAt, CurveOrder};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::Vec3;
+use tanit_kernel::curves::{self, CurveAt, CurveOrder};
 
 use crate::model::{Result, Sketch, SketchError};
 use crate::wire::{Wire, WireCurve, WireSpace};
@@ -77,7 +77,7 @@ impl Wire {
             // A clamped B-spline leaves its first control point towards the second.
             segment(&self.fit)
         } else if self.link.is_none() && self.fit.len() >= 3 {
-            let pieces = solidcraft_geom::catmull_rom::beziers(&self.fit)?;
+            let pieces = tanit_geom::catmull_rom::beziers(&self.fit)?;
             let piece = if start { pieces.first() } else { pieces.last() }?;
             let outwards: Vec<Vec3> = if start { piece.to_vec() } else { piece.iter().rev().copied().collect() };
             // A Bézier leaves its end along its first leg, or the next where that has no length.

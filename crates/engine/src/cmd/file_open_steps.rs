@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::{Document, FeatureKind, Model, Visibility};
+use tanit_doc::{Document, FeatureKind, Model, Visibility};
 
 use super::{OpenChecks, OpenedEvaluation, opened_design, read_design};
 use crate::params::bool_;
@@ -18,7 +18,7 @@ use crate::{Result, Session};
 pub struct OpenSteps {
     path: String,
     read_only: bool,
-    disk: Option<solidcraft_io::design_lock::FileStamp>,
+    disk: Option<tanit_io::design_lock::FileStamp>,
     /// The design as the session will hold it, its history marker moved to `next` meanwhile.
     doc: Arc<Document>,
     /// The history marker the design was saved with.
@@ -41,13 +41,13 @@ pub struct OpenSteps {
     provisional: Option<Session>,
     /// That cache, which the design keeps where its rebuild here differs from it
     /// (`open_saved_model`).
-    stale: Option<solidcraft_doc::SavedModel>,
+    stale: Option<tanit_doc::SavedModel>,
     /// The model this build kept when it last rebuilt the design, or where it keeps the one this
     /// open evaluates ([`OpenedEvaluation`]).
     kept: Option<OpenedEvaluation>,
     /// The model another build saved, taken as the design's: rebuilt beside the window once the
     /// design is open ([`Session::settle_recheck`]).
-    taken: Option<solidcraft_doc::SavedModel>,
+    taken: Option<tanit_doc::SavedModel>,
     /// The model is one an earlier build kept here: rebuilt beside the window too.
     kept_stale: bool,
 }
@@ -56,11 +56,11 @@ impl OpenSteps {
     /// Read the design file `doc.open` would open with parameters `p`, without evaluating it.
     /// `None` when `p` names a file `doc.open` reads in another way (a CAD, mesh or drawing file,
     /// or a point cloud), or asks for something only those take: run `doc.open` for it.
-    pub fn start(p: &Value, validation: solidcraft_kernel::Validation) -> Result<Option<OpenSteps>> {
+    pub fn start(p: &Value, validation: tanit_kernel::Validation) -> Result<Option<OpenSteps>> {
         let Some(path) = p.get("path").and_then(Value::as_str) else { return Ok(None) };
-        let other = solidcraft_io::is_step_path(path)
-            || solidcraft_io::is_mesh_path(path)
-            || solidcraft_io::is_point_cloud_path(path)
+        let other = tanit_io::is_step_path(path)
+            || tanit_io::is_mesh_path(path)
+            || tanit_io::is_point_cloud_path(path)
             || super::super::drawing_import_command(path).is_some()
             || ["body_index", "names", "up"].iter().any(|k| p.get(k).is_some_and(|v| !v.is_null()));
         if other || path.trim().is_empty() || path.len() >= 4096 {
@@ -111,11 +111,11 @@ impl OpenSteps {
             provisional
         });
         // A kept model was kept only where the rebuild matched the stale model: nothing to compare.
-        // Nor with a model saved while its checks ran ([`solidcraft_doc::SavedModel::is_unchecked`]).
+        // Nor with a model saved while its checks ran ([`tanit_doc::SavedModel::is_unchecked`]).
         let stale = file_stale.filter(|m| !file.signed && !reused && !m.is_unchecked());
         let linked_bodies = !std::mem::take(&mut doc.linked_bodies_left_out);
         // What `Session::opened` does before it evaluates.
-        solidcraft_io::vfs::install_checks();
+        tanit_io::vfs::install_checks();
         let visibility = std::mem::take(&mut doc.visibility);
         let doc = Arc::new(doc);
         let marker = doc.marker;
@@ -128,9 +128,9 @@ impl OpenSteps {
             saved
                 .as_ref()
                 .or(taken.as_ref())
-                .filter(|_| solidcraft_geom::env::var_os("NO_MODEL_CACHE").is_none())
+                .filter(|_| tanit_geom::env::var_os("NO_MODEL_CACHE").is_none())
                 .and_then(|model| Model::adopt_from_another_build(&doc, model).ok())
-                .filter(|model| model.validation() == validation && model.heals() == solidcraft_kernel::heals_tolerance_defects())
+                .filter(|model| model.validation() == validation && model.heals() == tanit_kernel::heals_tolerance_defects())
         } else {
             Session::saved_model(&doc, saved.as_ref()).filter(|model| model.validation() == validation)
         };
@@ -229,7 +229,7 @@ impl OpenSteps {
         let rebuild = (self.taken.is_some() || self.kept_stale) && !evaluated;
         // Another build's model that could not be taken after all (another check mode): the
         // design was evaluated here, and is compared with it as an open that rebuilt first is.
-        // Never one saved while its checks ran ([`solidcraft_doc::SavedModel::is_unchecked`]).
+        // Never one saved while its checks ran ([`tanit_doc::SavedModel::is_unchecked`]).
         let compare = self.stale.as_ref().or(self.taken.as_ref().filter(|m| evaluated && !m.is_unchecked()));
         let reply = opened_design(s, opened, &self.path, self.read_only, self.disk, self.checked, self.linked, compare)?;
         if let Some(keep) = keep {
@@ -244,7 +244,7 @@ impl OpenSteps {
 }
 
 /// A model with no results yet, checking its features under `validation`.
-fn under(validation: solidcraft_kernel::Validation) -> Model {
+fn under(validation: tanit_kernel::Validation) -> Model {
     let mut model = Model::default();
     model.set_validation(validation);
     model

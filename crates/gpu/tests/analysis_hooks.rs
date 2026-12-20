@@ -10,16 +10,16 @@
 // `allow-print-in-tests` covers only #[test] functions and #[cfg(test)] code.
 #![allow(clippy::print_stderr)]
 
-use solidcraft_color::AnalysisColors;
-use solidcraft_engine::geom::Mesh;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_viewport::{AnalysisMode, Camera, Rgb, Scene, SceneAnalysis, SceneMesh, StandardView};
-use solidcraft_viewport_gpu::GpuError;
-use solidcraft_viewport_gpu::capture::{self, Capturer};
 use std::sync::Arc;
+use tanit_color::AnalysisColors;
+use tanit_engine::geom::Mesh;
+use tanit_kernel_api::Vec3;
+use tanit_viewport::{AnalysisMode, Camera, Rgb, Scene, SceneAnalysis, SceneMesh, StandardView};
+use tanit_viewport_gpu::GpuError;
+use tanit_viewport_gpu::capture::{self, Capturer};
 
 fn capturer() -> Option<&'static Capturer> {
-    match capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match capture::shared(tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(c) => Some(c),
         Err(e @ GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
             eprintln!("skipping: {e}");

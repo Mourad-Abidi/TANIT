@@ -21,11 +21,11 @@ fn cube_written(codec: cadmpeg_registry::Format, target: &str) -> Vec<u8> {
 /// A 10 × 20 × 30 mm box called "Block" as SolidCraft's own IGES export writes it: its global
 /// section names the file `box.igs` (field 4) and the program `SolidCraft` (field 5).
 fn box_iges() -> Vec<u8> {
-    use solidcraft_kernel::api::Vec3;
-    let block = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
-    let body = solidcraft_kernel::ExportBody { name: "Block".into(), body: &block, color: None };
-    let header = solidcraft_kernel::StepHeader { file_name: "box.igs".into(), ..Default::default() };
-    solidcraft_kernel::iges_export_bodies(&[body], &header).unwrap().into_bytes()
+    use tanit_kernel::api::Vec3;
+    let block = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
+    let body = tanit_kernel::ExportBody { name: "Block".into(), body: &block, color: None };
+    let header = tanit_kernel::StepHeader { file_name: "box.igs".into(), ..Default::default() };
+    tanit_kernel::iges_export_bodies(&[body], &header).unwrap().into_bytes()
 }
 
 fn cube_usda() -> Vec<u8> {
@@ -34,11 +34,11 @@ fn cube_usda() -> Vec<u8> {
 
 /// The bodies `imported`'s records build, each with its volume and its faces, edges and vertices.
 fn imported_bodies(imported: &Imported) -> Vec<(f64, [usize; 3])> {
-    let imp = solidcraft_kernel::records_import(&imported.records).unwrap();
+    let imp = tanit_kernel::records_import(&imported.records).unwrap();
     imp.bodies
         .iter()
         .map(|b| {
-            let volume = solidcraft_kernel::measure(&b.body).unwrap().volume;
+            let volume = tanit_kernel::measure(&b.body).unwrap().volume;
             (volume, [b.body.face_count(), b.body.edge_count(), b.body.vertex_count()])
         })
         .collect()
@@ -84,9 +84,9 @@ fn the_api_names_no_cadmpeg_type_outside_staged() {
 #[test]
 fn the_staged_writer_is_solidcore_cadirs() {
     use cadmpeg_ir::document::Topology as Model;
-    use solidcraft_kernel::api::Vec3;
-    let block = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
-    let record = solidcraft_kernel::brep_record(&block).unwrap();
+    use tanit_kernel::api::Vec3;
+    let block = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
+    let record = tanit_kernel::brep_record(&block).unwrap();
     let (mut staged_model, mut direct) = (Model::default(), Model::default());
     let w = export_build::write_body(&mut staged_model, &record, "solidcraft:part-1", Some("box")).unwrap();
     let d = solidcore_cadir::write_body(&mut direct, &record, "solidcraft:part-1", Some("box")).unwrap();
@@ -260,7 +260,7 @@ const PLATE_FCSTD: &[u8] = include_bytes!("../../io/src/native_cad/fixtures/plat
 /// The route a FreeCAD or Rhino file takes by default (the STEP route), on the neutral model, to
 /// compare with the records: cadmpeg's STEP writer (AP214), then SolidCraft's STEP reader. Returns the
 /// import, or why there is none, and the writer's losses.
-fn by_step_text(ir: &cadmpeg_ir::document::CadIr) -> (Result<solidcraft_kernel::StepImport, String>, Vec<String>) {
+fn by_step_text(ir: &cadmpeg_ir::document::CadIr) -> (Result<tanit_kernel::StepImport, String>, Vec<String>) {
     use cadmpeg_ir::codec::write::{EncodeInput, target::TargetRequest};
     let plan = match cadmpeg_registry::build_encoder(cadmpeg_registry::Format::Step)
         .plan(EncodeInput::new(ir, None).with_target(TargetRequest::Explicit("ap214")))
@@ -273,14 +273,14 @@ fn by_step_text(ir: &cadmpeg_ir::document::CadIr) -> (Result<solidcraft_kernel::
     if let Err(e) = plan.write_to(&mut out) {
         return (Err(e.to_string()), losses);
     }
-    (solidcraft_kernel::step_import(&String::from_utf8_lossy(&out)).map_err(|e| e.to_string()), losses)
+    (tanit_kernel::step_import(&String::from_utf8_lossy(&out)).map_err(|e| e.to_string()), losses)
 }
 
 /// The route they take with the cadmpeg reader: the neutral model read into records, the records made into bodies.
-fn by_records(ir: &cadmpeg_ir::document::CadIr) -> (Result<solidcraft_kernel::StepImport, String>, Vec<String>) {
+fn by_records(ir: &cadmpeg_ir::document::CadIr) -> (Result<tanit_kernel::StepImport, String>, Vec<String>) {
     let records = records::traced_records(ir, "compared", "test", true, false).0;
     let warnings = records.warnings.clone();
-    (solidcraft_kernel::records_import(&records).map_err(|e| e.to_string()), warnings)
+    (tanit_kernel::records_import(&records).map_err(|e| e.to_string()), warnings)
 }
 
 /// A file decoded by cadmpeg into its neutral model: FreeCAD, Rhino or (for comparison) STEP.
@@ -292,12 +292,12 @@ fn neutral(bytes: &[u8], name: &str) -> cadmpeg_ir::document::CadIr {
 
 /// What an import built, body by body, ordered by volume: whether it is whole (not a surface body
 /// of the faces that read), its faces, volume and bounding box.
-fn built(imp: &solidcraft_kernel::StepImport) -> Vec<(bool, usize, f64, [f64; 6])> {
+fn built(imp: &tanit_kernel::StepImport) -> Vec<(bool, usize, f64, [f64; 6])> {
     let mut out: Vec<_> = imp
         .bodies
         .iter()
         .map(|b| {
-            let m = solidcraft_kernel::measure(&b.body).unwrap();
+            let m = tanit_kernel::measure(&b.body).unwrap();
             (b.refused.is_none(), m.faces, m.volume, [m.bbox.min.x, m.bbox.min.y, m.bbox.min.z, m.bbox.max.x, m.bbox.max.y, m.bbox.max.z])
         })
         .collect();
@@ -386,22 +386,22 @@ fn an_assembly_read_into_records_has_the_tree_our_step_reader_gives_it() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/step-conformance");
     for (name, bodies) in [("cylinder_placed.step", 1), ("cylinder_twice.step", 2)] {
         let bytes = std::fs::read(dir.join(name)).unwrap();
-        let ours = solidcraft_kernel::step_import(&String::from_utf8_lossy(&bytes)).unwrap();
+        let ours = tanit_kernel::step_import(&String::from_utf8_lossy(&bytes)).unwrap();
         let (theirs, warnings) = by_records(&neutral(&bytes, name));
         let theirs = theirs.unwrap_or_else(|e| panic!("{name}: {e} {warnings:?}"));
         assert_eq!(theirs.bodies.len(), bodies, "{name}");
         assert_eq!(tree_of(&theirs), tree_of(&ours), "{name}");
         assert!(same_bodies(&built(&theirs), &built(&ours)), "{name}: the bodies differ from our reader's");
         // The same part placed twice is one part to the design, as with our reader.
-        let parts = |imp: &solidcraft_kernel::StepImport| imp.bodies.iter().map(|b| b.source_item).collect::<std::collections::BTreeSet<_>>().len();
+        let parts = |imp: &tanit_kernel::StepImport| imp.bodies.iter().map(|b| b.source_item).collect::<std::collections::BTreeSet<_>>().len();
         assert_eq!(parts(&theirs), parts(&ours), "{name}: parts");
     }
 }
 
 /// An import's product tree, one line a node: its depth and name, its placement in its parent
 /// (rounded to a micrometre), and each of its bodies' product path and occurrence.
-fn tree_of(imp: &solidcraft_kernel::StepImport) -> Vec<String> {
-    fn walk(nodes: &[solidcraft_kernel::StepNode], imp: &solidcraft_kernel::StepImport, depth: usize, out: &mut Vec<String>) {
+fn tree_of(imp: &tanit_kernel::StepImport) -> Vec<String> {
+    fn walk(nodes: &[tanit_kernel::StepNode], imp: &tanit_kernel::StepImport, depth: usize, out: &mut Vec<String>) {
         for n in nodes {
             let m: Vec<String> = n.transform.iter().flatten().map(|v| format!("{:.3}", v + 0.0)).collect();
             let bodies: Vec<String> = n
@@ -555,12 +555,12 @@ fn occurrences_in_a_cycle_end_with_a_warning() {
         }
     }
     let records = records::traced_records(&ir, "cycle", "test", true, false).0;
-    assert!(solidcraft_kernel::records_import(&records).is_ok());
+    assert!(tanit_kernel::records_import(&records).is_ok());
     if let Some(root) = ir.model.product_definitions.iter_mut().find(|d| d.is_root()) {
         root.occurrences.push(placed[0].0.clone());
     }
     let records = records::traced_records(&ir, "cycle", "test", true, false).0;
-    assert!(solidcraft_kernel::records_import(&records).is_ok(), "{:?}", records.warnings);
+    assert!(tanit_kernel::records_import(&records).is_ok(), "{:?}", records.warnings);
 }
 
 /// The washer with a named colour on the solid, a see-through named colour on one face, and a
@@ -605,12 +605,12 @@ fn coloured_washer() -> String {
 #[test]
 fn colours_read_into_records_are_the_ones_our_step_reader_reads() {
     let text = coloured_washer();
-    let ours = solidcraft_kernel::step_import(&text).unwrap();
+    let ours = tanit_kernel::step_import(&text).unwrap();
     let (theirs, warnings) = by_records(&neutral(text.as_bytes(), "washer.step"));
     let theirs = theirs.unwrap_or_else(|e| panic!("{e} {warnings:?}"));
-    let look = |imp: &solidcraft_kernel::StepImport| {
+    let look = |imp: &tanit_kernel::StepImport| {
         let b = &imp.bodies[0].body;
-        let p = b.paint().cloned().unwrap_or(solidcraft_kernel::Paint { opacity: 1.0, faces: Vec::new(), name: None, layer: None });
+        let p = b.paint().cloned().unwrap_or(tanit_kernel::Paint { opacity: 1.0, faces: Vec::new(), name: None, layer: None });
         let mut faces: Vec<String> = p.faces.iter().map(|f| format!("{:?} {:.3} {:?}", f.color, f.opacity, f.name)).collect();
         faces.sort();
         (b.color(), p.name, format!("{:.3}", p.opacity), faces)
@@ -626,8 +626,8 @@ fn colours_read_into_records_are_the_ones_our_step_reader_reads() {
 #[test]
 fn a_part_whose_body_was_not_imported_is_said_not_checked() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/step-conformance");
-    let ours = solidcraft_kernel::step_import(&std::fs::read_to_string(dir.join("washer.step")).unwrap()).unwrap();
-    let m = solidcraft_kernel::measure(&ours.bodies[0].body).unwrap();
+    let ours = tanit_kernel::step_import(&std::fs::read_to_string(dir.join("washer.step")).unwrap()).unwrap();
+    let m = tanit_kernel::measure(&ours.bodies[0].body).unwrap();
     let text = washer_stating(m.volume, [m.centroid.x, m.centroid.y, m.centroid.z]);
     let mut ir = neutral(text.as_bytes(), "washer.step");
     assert!(!ir.model.declared_measures.is_empty());
@@ -635,7 +635,7 @@ fn a_part_whose_body_was_not_imported_is_said_not_checked() {
     ir.geometry.coedges.clear();
     let (records, origins, _) = records::traced_records(&ir, "washer", "", true, false);
     assert!(records.bodies.is_empty(), "{:?}", records.warnings);
-    let imp = solidcraft_kernel::records_import(&records).unwrap();
+    let imp = tanit_kernel::records_import(&records).unwrap();
     let notes = validation::check(&ir, &records, &origins, &imp);
     assert!(!notes.is_empty() && notes.iter().all(|n| n.contains("was not checked")), "{notes:?}");
 }
@@ -647,8 +647,8 @@ fn a_part_whose_body_was_not_imported_is_said_not_checked() {
 fn a_part_with_one_body_imported_and_one_not_is_said_not_checked() {
     use cadmpeg_ir::declared_measures::DeclaredTarget;
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/step-conformance");
-    let ours = solidcraft_kernel::step_import(&std::fs::read_to_string(dir.join("washer.step")).unwrap()).unwrap();
-    let m = solidcraft_kernel::measure(&ours.bodies[0].body).unwrap();
+    let ours = tanit_kernel::step_import(&std::fs::read_to_string(dir.join("washer.step")).unwrap()).unwrap();
+    let m = tanit_kernel::measure(&ours.bodies[0].body).unwrap();
     let text = washer_stating(m.volume, [m.centroid.x, m.centroid.y, m.centroid.z]);
     let mut ir = neutral(text.as_bytes(), "washer.step");
     assert!(!ir.model.declared_measures.is_empty());
@@ -675,7 +675,7 @@ fn a_part_with_one_body_imported_and_one_not_is_said_not_checked() {
     ir.geometry.bodies.push(refused);
     let (records, origins, _) = records::traced_records(&ir, "washer", "", true, false);
     assert!(!records.bodies.is_empty(), "the washer itself comes in: {:?}", records.warnings);
-    let imp = solidcraft_kernel::records_import(&records).unwrap();
+    let imp = tanit_kernel::records_import(&records).unwrap();
     let notes = validation::check(&ir, &records, &origins, &imp);
     assert!(!notes.is_empty() && notes.iter().all(|n| n.contains("was not checked")), "{notes:?}");
 }
@@ -685,8 +685,8 @@ fn a_part_with_one_body_imported_and_one_not_is_said_not_checked() {
 #[test]
 fn a_part_whose_solid_came_in_open_is_said_not_checked() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/step-conformance");
-    let ours = solidcraft_kernel::step_import(&std::fs::read_to_string(dir.join("washer.step")).unwrap()).unwrap();
-    let m = solidcraft_kernel::measure(&ours.bodies[0].body).unwrap();
+    let ours = tanit_kernel::step_import(&std::fs::read_to_string(dir.join("washer.step")).unwrap()).unwrap();
+    let m = tanit_kernel::measure(&ours.bodies[0].body).unwrap();
     // One face's plane moved 5 mm off its edges: the reader names that face, and the solid comes
     // in open.
     let text = washer_stating(m.volume, [m.centroid.x, m.centroid.y, m.centroid.z])
@@ -694,7 +694,7 @@ fn a_part_whose_solid_came_in_open_is_said_not_checked() {
     let ir = neutral(text.as_bytes(), "washer.step");
     let (records, origins, _) = records::traced_records(&ir, "washer", "", true, false);
     assert!(records.bodies.iter().any(|b| b.sheet), "{:?}", records.warnings);
-    let imp = solidcraft_kernel::records_import(&records).unwrap();
+    let imp = tanit_kernel::records_import(&records).unwrap();
     let notes = validation::check(&ir, &records, &origins, &imp);
     assert!(!notes.is_empty() && notes.iter().all(|n| n.contains("came in as open surfaces")), "{notes:?}");
 }
@@ -752,7 +752,7 @@ fn a_mesh_part_placed_twice_keeps_its_triangles_once() {
     let (records, _, _) = records::traced_records(&mesh_placed_twice(), "twice", "", true, false);
     let shape: Vec<(bool, Option<usize>)> = records.bodies.iter().map(|b| (b.mesh.is_some(), b.copy_of)).collect();
     assert_eq!(shape, [(true, None), (false, Some(0))], "{:?}", records.warnings);
-    let imp = solidcraft_kernel::records_import(&records).unwrap();
+    let imp = tanit_kernel::records_import(&records).unwrap();
     assert_eq!(imp.bodies.len(), 2, "{:?}", imp.warnings);
     assert!(imp.bodies.iter().all(|b| b.body.is_mesh()));
 }
@@ -783,7 +783,7 @@ fn product_names_come_in_trimmed() {
     let text = std::fs::read_to_string(dir.join("cylinder_placed.step"))
         .unwrap()
         .replace("PRODUCT('cylinder_placed','cylinder_placed'", "PRODUCT(' cylinder_placed  ',' cylinder_placed  '");
-    let ours = solidcraft_kernel::step_import(&text).unwrap();
+    let ours = tanit_kernel::step_import(&text).unwrap();
     let (theirs, warnings) = by_records(&neutral(text.as_bytes(), "cylinder_placed.step"));
     let theirs = theirs.unwrap_or_else(|e| panic!("{e} {warnings:?}"));
     assert_eq!(tree_of(&theirs), tree_of(&ours));

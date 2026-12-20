@@ -13,23 +13,22 @@ mod pages;
 mod theme_panel;
 
 use egui::{Rect, Ui, UiBuilder, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit as ui_kit;
+use tanit_theme::Tokens;
+use tanit_ui_kit as ui_kit;
 
 pub use pages::{Group, PAGES, Page};
 pub use theme_panel::ThemeEditor;
 
 /// The kit's English messages, for the components that read their text through
-/// `solidcraft_ui_text` (button names, empty states, tooltips).
-static ENGLISH: solidcraft_ui_text::Catalog =
-    solidcraft_ui_text::Catalog::new("en", "English", include_str!(concat!(env!("OUT_DIR"), "/gallery-en.json")));
+/// `tanit_ui_text` (button names, empty states, tooltips).
+static ENGLISH: tanit_ui_text::Catalog = tanit_ui_text::Catalog::new("en", "English", include_str!(concat!(env!("OUT_DIR"), "/gallery-en.json")));
 
 /// Install what the kit draws with, once per process before the first frame: TANIT's look
 /// (icon set, glyphs, built-in themes) and the English messages.
 pub fn install_tables() {
-    static LOCALES: [&solidcraft_ui_text::Catalog; 1] = [&ENGLISH];
-    solidcraft_ui_text::install(&LOCALES);
-    solidcraft_look::install_tables();
+    static LOCALES: [&tanit_ui_text::Catalog; 1] = [&ENGLISH];
+    tanit_ui_text::install(&LOCALES);
+    tanit_look::install_tables();
 }
 
 /// The editable values the examples draw, kept between frames so every example is live.
@@ -124,7 +123,7 @@ const THEME_WIDTH: f32 = 320.0;
 impl Gallery {
     /// The gallery on `ctx`, with TANIT's interface faces installed into it.
     pub fn new(ctx: &egui::Context) -> Self {
-        solidcraft_look::fonts::install(ctx);
+        tanit_look::fonts::install(ctx);
         let page = page_from_location().unwrap_or(0);
         Self { page, filter: String::new(), demo: Demo::default(), theme: ThemeEditor::new(), theme_open: false }
     }
@@ -133,8 +132,8 @@ impl Gallery {
     pub fn show(&mut self, ui: &mut Ui) {
         // Every example draws with the edited tokens: the theme's base, then the edited palette
         // for that base (restored when the frame ends).
-        solidcraft_theme::set_dark(self.theme.dark);
-        let _tokens = solidcraft_theme::scoped_tokens(self.theme.tokens);
+        tanit_theme::set_dark(self.theme.dark);
+        let _tokens = tanit_theme::scoped_tokens(self.theme.tokens);
         self.theme.apply(ui.ctx());
         let t = Tokens::get();
         let whole = ui.max_rect();
@@ -164,7 +163,7 @@ impl Gallery {
         let t = Tokens::get();
         ui.horizontal_centered(|ui| {
             let mark = ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover()).0;
-            solidcraft_look::glyphs::brand_mark(ui.painter(), mark.center());
+            tanit_look::glyphs::brand_mark(ui.painter(), mark.center());
             ui.label(egui::RichText::new("TANIT UI kit").size(t.font_heading).strong().color(t.app_bar_text));
             ui.label(egui::RichText::new(format!("{} components", PAGES.len())).size(t.font_small).color(t.text_dim));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -199,12 +198,8 @@ impl Gallery {
                 ui.add_space(t.space_6);
                 ui_kit::section_heading(ui, group.title());
                 for i in shown {
-                    let row = ui_kit::Row {
-                        compact: true,
-                        label: solidcraft_ui_text::tr_by_id(PAGES[i].title),
-                        selected: self.page == i,
-                        ..Default::default()
-                    };
+                    let row =
+                        ui_kit::Row { compact: true, label: tanit_ui_text::tr_by_id(PAGES[i].title), selected: self.page == i, ..Default::default() };
                     if ui_kit::tree_row(ui, egui::Id::unique(("gallery_page", PAGES[i].id)), &row).clicked {
                         self.page = i;
                         self.demo.last.clear();
@@ -226,7 +221,7 @@ pub fn show_page(ui: &mut Ui, page: &Page, demo: &mut Demo) {
     let t = Tokens::get();
     ui.set_max_width(ui.available_width().min(860.0));
     ui.label(egui::RichText::new(page.group.title()).size(t.font_small).color(t.text_dim));
-    ui.label(egui::RichText::new(solidcraft_ui_text::tr_by_id(page.title)).size(t.font_page_heading).strong().color(t.text));
+    ui.label(egui::RichText::new(tanit_ui_text::tr_by_id(page.title)).size(t.font_page_heading).strong().color(t.text));
     ui.add_space(t.space_4);
     ui.label(egui::RichText::new(prose(page.what)).size(t.font_body).color(t.text));
     ui.add_space(t.space_12);
@@ -281,7 +276,7 @@ fn rules(ui: &mut Ui, title: &str, items: &[&str], mark: egui::Color32) {
 
 /// Page prose as shown: code names lose their Markdown backticks.
 fn prose(text: &str) -> String {
-    solidcraft_ui_text::tr_by_id(text).replace('`', "")
+    tanit_ui_text::tr_by_id(text).replace('`', "")
 }
 
 /// A labelled state of an example: "Default", "Disabled", "Error", "Empty".

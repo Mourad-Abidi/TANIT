@@ -1,5 +1,5 @@
 //! The window's pointer events from winit, source and all, for the app's raw input stream
-//! (`solidcraft_ui_egui::input_sources`, docs/input-sources.md). egui-winit still makes egui's own
+//! (`tanit_ui_egui::input_sources`, docs/input-sources.md). egui-winit still makes egui's own
 //! events from the same window events; this keeps what they drop: which device it was, each
 //! touch's force and the pen's angle where the platform gives one.
 //!
@@ -12,7 +12,7 @@
 use std::time::Instant;
 
 use egui::Pos2;
-use solidcraft_ui_egui::input_sources::{MAX_CONTACTS, Phase, PointerEvent, PointerFrame, Source, Tilt};
+use tanit_ui_egui::input_sources::{MAX_CONTACTS, Phase, PointerEvent, PointerFrame, Source, Tilt};
 use winit::event::{ElementState, Force, MouseButton, TouchPhase, WindowEvent};
 
 /// The mouse's id in the stream; touches use winit's own ids.

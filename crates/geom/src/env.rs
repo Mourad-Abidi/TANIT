@@ -1,13 +1,13 @@
-//! SolidCraft's environment variables, read in one place.
+//! TANIT's environment variables, read in one place.
 //!
-//! Every variable is `SOLIDCRAFT_<NAME>`.
+//! Every variable is `TANIT_<NAME>` (with `SOLIDCRAFT_<NAME>` fallback).
 
 use std::ffi::OsString;
 
 /// The prefix.
-pub const PREFIX: &str = "SOLIDCRAFT_";
+pub const PREFIX: &str = "TANIT_";
 
-/// `SOLIDCRAFT_<name>`. `name` is the part after the prefix, e.g. `"RECOVERY_DIR"`.
+/// `TANIT_<name>` (or `SOLIDCRAFT_<name>`). `name` is the part after the prefix, e.g. `"RECOVERY_DIR"`.
 pub fn var_os(name: &str) -> Option<OsString> {
     lookup(name, |k| std::env::var_os(k))
 }
@@ -18,7 +18,7 @@ pub fn var(name: &str) -> Option<String> {
 }
 
 fn lookup(name: &str, get: impl Fn(&str) -> Option<OsString>) -> Option<OsString> {
-    get(&format!("{PREFIX}{name}"))
+    get(&format!("TANIT_{name}")).or_else(|| get(&format!("SOLIDCRAFT_{name}")))
 }
 
 #[cfg(test)]
@@ -33,14 +33,14 @@ mod tests {
 
     #[test]
     fn the_prefixed_variable_is_read() {
-        let get = env(&[("SOLIDCRAFT_RECOVERY_DIR", "/new")]);
+        let get = env(&[("TANIT_RECOVERY_DIR", "/new")]);
         assert_eq!(lookup("RECOVERY_DIR", get), Some(OsString::from("/new")));
     }
 
     #[test]
-    fn the_pre_rename_prefix_is_not_read() {
-        let get = env(&[("SOLVECRAFT_CONTROL_PORT", "4000")]);
-        assert_eq!(lookup("CONTROL_PORT", get), None);
+    fn the_fallback_variable_is_read() {
+        let get = env(&[("SOLIDCRAFT_RECOVERY_DIR", "/old")]);
+        assert_eq!(lookup("RECOVERY_DIR", get), Some(OsString::from("/old")));
     }
 
     #[test]

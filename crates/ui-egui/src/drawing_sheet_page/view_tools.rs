@@ -4,13 +4,13 @@
 use cad_values::Vec2;
 use egui::{Align2, PointerButton, Rect, Stroke, pos2};
 use serde_json::json;
-use solidcraft_engine::{
+use tanit_engine::{
     Sel,
     doc::{drawing::Drawing, ids::encode},
     drawing_scene::{self, SheetObject},
     geom::{Aabb2, paper::ObjectKind},
 };
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 use super::{HOVER_BAND, OnScreen};
 use crate::{SolveApp, drawing_workspace};

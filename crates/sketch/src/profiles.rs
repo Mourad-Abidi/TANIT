@@ -8,14 +8,14 @@
 //! rectangle with a hole, and the disc.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::HashSet;
 use std::f64::consts::TAU;
 use std::sync::{Arc, OnceLock};
+use tanit_geom::prelude::*;
 
 use cad_values::{Loop2, MAX_BEZIER_DEGREE, Region2, Seg2, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::{Aabb2, Aabb3, Bvh, Ring};
+use tanit_geom::{Aabb2, Aabb3, Bvh, Ring};
 
 use crate::model::{CurveKind, Sketch};
 use crate::shape::{Shape, intersections, intersections_within};
@@ -1018,8 +1018,8 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(boxes: &[solidcraft_geom::Aabb2]) -> Grid {
-        let all = boxes.iter().fold(solidcraft_geom::Aabb2::EMPTY, |a, b| a.union(b));
+    fn new(boxes: &[tanit_geom::Aabb2]) -> Grid {
+        let all = boxes.iter().fold(tanit_geom::Aabb2::EMPTY, |a, b| a.union(b));
         let (lo, hi) = (all.min, all.max);
         if !(lo.is_finite() && hi.is_finite()) {
             return Grid { lo: Vec2::ZERO, size: 1.0 };
@@ -1033,7 +1033,7 @@ impl Grid {
     }
     /// Cells a box covers; None for boxes spanning too many (they are checked against all),
     /// including infinite or huge boxes whose cell span does not fit in an `i64`.
-    fn cells(&self, b: &solidcraft_geom::Aabb2) -> Option<Vec<(i64, i64)>> {
+    fn cells(&self, b: &tanit_geom::Aabb2) -> Option<Vec<(i64, i64)>> {
         if !(b.min.is_finite() && b.max.is_finite()) {
             return None;
         }
@@ -1142,7 +1142,7 @@ const MAX_CROSSING_LOOP_CURVES: usize = 1000;
 /// touches itself is not one: a corner on another of its curves, two corners at one point (that
 /// end then meets more than one other end), or a curve tangent to another. Construction,
 /// centerline, infinite and linked curves, circles and free-form curves are left out. Computes no
-/// geometry of its own: two curves whose boxes ([`solidcraft_geom::Seg2Geom::bounds`], widened by
+/// geometry of its own: two curves whose boxes ([`tanit_geom::Seg2Geom::bounds`], widened by
 /// [`ENDPOINT_JOIN_TOL`]) are apart can't cross, the crossings are [`intersections`] inside both
 /// curves ([`Shape::param_on`]), and tangent curves are told by [`crate::curves_tangent_within`].
 pub fn crossing_loops(sk: &Sketch) -> Vec<CrossingLoop> {
@@ -1255,7 +1255,7 @@ pub fn text_counters(sk: &Sketch, profiles: &[Profile]) -> Vec<bool> {
     }
     // Outer polylines, boxes, areas, and probes for text-only profiles, once.
     let polys: Vec<Ring<Vec2>> = text_indices.iter().filter_map(|&i| profiles.get(i).map(|p| p.region.outer.polyline(1e-3))).collect();
-    let boxes: Vec<solidcraft_geom::Aabb2> = polys.iter().map(|pl| pl.bounds()).collect();
+    let boxes: Vec<tanit_geom::Aabb2> = polys.iter().map(|pl| pl.bounds()).collect();
     let areas: Vec<f64> = text_indices.iter().filter_map(|&i| profiles.get(i).map(|p| p.region.outer.signed_area().abs())).collect();
     let probes: Vec<Option<Vec2>> = text_indices.iter().map(|&i| profiles.get(i).and_then(|p| p.region.outer.segs.first()).map(Seg2::mid)).collect();
     if areas.iter().any(|a| !a.is_finite()) {
@@ -1641,7 +1641,7 @@ struct IslandLoop {
     /// Place in the order a search over the whole sketch finds loops: (0, circle curve, 0) for a
     /// whole circle, (1, curve of the first edge, first half-edge) for a traced face.
     key: (u8, usize, usize),
-    bounds: solidcraft_geom::Aabb2,
+    bounds: tanit_geom::Aabb2,
     area: f64,
 }
 
@@ -1738,8 +1738,8 @@ fn islands(sk: &Sketch, curves: &[usize]) -> Vec<Vec<usize>> {
     // pieces that do not touch. That extent is the union of one box per piece, and a piece no
     // longer than a 64th of it keeps that box: the curves whose pieces need cutting are the few
     // long ones, so no piece is sampled twice for nothing.
-    let mut extent = solidcraft_geom::Aabb2::EMPTY;
-    let mut one: Vec<Vec<solidcraft_geom::Aabb2>> = Vec::with_capacity(curves.len());
+    let mut extent = tanit_geom::Aabb2::EMPTY;
+    let mut one: Vec<Vec<tanit_geom::Aabb2>> = Vec::with_capacity(curves.len());
     for &ci in curves {
         let boxes = piece_boxes(sk, ci, f64::INFINITY);
         for b in &boxes {
@@ -1751,7 +1751,7 @@ fn islands(sk: &Sketch, curves: &[usize]) -> Vec<Vec<usize>> {
         one.push(boxes);
     }
     let cell = (extent.max.x - extent.min.x).max(extent.max.y - extent.min.y).max(1e-9) / 64.0;
-    let mut boxes: Vec<(usize, solidcraft_geom::Aabb2)> = Vec::new();
+    let mut boxes: Vec<(usize, tanit_geom::Aabb2)> = Vec::new();
     for (k, &ci) in curves.iter().enumerate() {
         let short = one.get(k).is_some_and(|box_list| box_list.iter().all(|b| (b.max.x - b.min.x).max(b.max.y - b.min.y) <= cell));
         let pieces = match one.get_mut(k) {
@@ -1802,10 +1802,10 @@ fn islands(sk: &Sketch, curves: &[usize]) -> Vec<Vec<usize>> {
 
 /// Boxes covering a profile curve: its end points, and each of its pieces (lines and arcs in a
 /// few parts, so a long diagonal line or a large circle around other curves does not cover them).
-fn piece_boxes(sk: &Sketch, ci: usize, cell: f64) -> Vec<solidcraft_geom::Aabb2> {
+fn piece_boxes(sk: &Sketch, ci: usize, cell: f64) -> Vec<tanit_geom::Aabb2> {
     let Some(c) = sk.curves.get(ci) else { return Vec::new() };
     let mut out = Vec::new();
-    let point_box = |p: Vec2| solidcraft_geom::Aabb2 { min: p, max: p };
+    let point_box = |p: Vec2| tanit_geom::Aabb2 { min: p, max: p };
     if let Some((a, b)) = c.kind.ends() {
         out.extend([a, b].into_iter().filter_map(|i| sk.point(i)).map(point_box));
     }
@@ -1846,9 +1846,9 @@ fn parts_for(len: f64, cell: f64) -> usize {
 const MAX_PARTS: usize = 16;
 
 /// Boxes covering a segment and everything the search samples from it.
-fn seg_boxes(s: &Seg2, cell: f64, out: &mut Vec<solidcraft_geom::Aabb2>) {
+fn seg_boxes(s: &Seg2, cell: f64, out: &mut Vec<tanit_geom::Aabb2>) {
     let hull = |pts: &[Vec2]| {
-        pts.iter().fold(solidcraft_geom::Aabb2::EMPTY, |mut b, p| {
+        pts.iter().fold(tanit_geom::Aabb2::EMPTY, |mut b, p| {
             b.add(*p);
             b
         })
@@ -2304,14 +2304,14 @@ fn island_loops(sk: &Sketch, curves: &[usize], max_edges: usize) -> Island {
         }
     }
     // Bounding boxes, and a uniform grid over them: only shapes sharing a cell can meet.
-    let boxes: Vec<solidcraft_geom::Aabb2> = shapes
+    let boxes: Vec<tanit_geom::Aabb2> = shapes
         .iter()
         .map(|(_, sh)| match *sh {
             Shape::Line { a, b } => {
-                solidcraft_geom::Aabb2 { min: Vec2::new(a.x.min(b.x), a.y.min(b.y)), max: Vec2::new(a.x.max(b.x), a.y.max(b.y)) }.inflated(tol)
+                tanit_geom::Aabb2 { min: Vec2::new(a.x.min(b.x), a.y.min(b.y)), max: Vec2::new(a.x.max(b.x), a.y.max(b.y)) }.inflated(tol)
             }
             Shape::Round { c, r, .. } => {
-                solidcraft_geom::Aabb2 { min: Vec2::new(c.x - r - tol, c.y - r - tol), max: Vec2::new(c.x + r + tol, c.y + r + tol) }
+                tanit_geom::Aabb2 { min: Vec2::new(c.x - r - tol, c.y - r - tol), max: Vec2::new(c.x + r + tol, c.y + r + tol) }
             }
         })
         .collect();
@@ -2486,7 +2486,7 @@ fn island_loops(sk: &Sketch, curves: &[usize], max_edges: usize) -> Island {
                     // Every end within reach, whatever the grid's cell size (so an island's
                     // smaller grid finds the same ends as the whole sketch's).
                     let near_ends = || {
-                        let reach = solidcraft_geom::Aabb2 { min: p, max: p }.inflated(tol * 100.0);
+                        let reach = tanit_geom::Aabb2 { min: p, max: p }.inflated(tol * 100.0);
                         let cand: Vec<usize> = match grid.cells(&reach) {
                             Some(cs) => cs.iter().flat_map(|c| end_cells.get(c).map(Vec::as_slice).unwrap_or(&[])).copied().collect(),
                             None => all_ends.clone(),
@@ -3227,7 +3227,7 @@ fn assemble(sk: &Sketch, islands: &[Arc<Island>]) -> Vec<Profile> {
     // is the exact innermost parent (ties broken by smallest index). Cached loop polylines avoid
     // re-tessellating during containment tests.
     let areas: Vec<f64> = all.iter().map(|(_, l)| l.area).collect();
-    let boxes: Vec<solidcraft_geom::Aabb2> = all.iter().map(|(_, l)| l.bounds).collect();
+    let boxes: Vec<tanit_geom::Aabb2> = all.iter().map(|(_, l)| l.bounds).collect();
     let probes: Vec<Vec2> = loops.iter().map(|(li, ..)| li.segs.first().map(Seg2::mid).unwrap_or_default()).collect();
     let mut parent_of: Vec<Option<usize>> = vec![None; loops.len()];
     if areas.iter().any(|a| !a.is_finite()) {
@@ -4401,7 +4401,7 @@ mod whole_boundary_tests {
 mod tests {
     use super::*;
     use cad_geom::det::DetMath;
-    use solidcraft_geom::Aabb2;
+    use tanit_geom::Aabb2;
 
     /// The end joins' hasher is fixed (the same key hashes the same in every process), keys
     /// differing in order differ, and neighbouring cells and indices spread over the low bits a
@@ -5085,7 +5085,7 @@ mod tests {
         let loops: Vec<(&Loop2, &Vec<String>, (usize, usize), &Option<Vec<String>>)> =
             all.iter().map(|(c, l)| (&l.lp, &l.ids, *c, &l.complete)).collect();
         let areas: Vec<f64> = all.iter().map(|(_, l)| l.area).collect();
-        let boxes: Vec<solidcraft_geom::Aabb2> = all.iter().map(|(_, l)| l.bounds).collect();
+        let boxes: Vec<tanit_geom::Aabb2> = all.iter().map(|(_, l)| l.bounds).collect();
         let inside_box = |j: usize, p: Vec2| boxes.get(j).is_some_and(|b| b.contains(p));
         let mut parent_of: Vec<Option<usize>> = vec![None; loops.len()];
         for (i, (li, _, ci, _)) in loops.iter().enumerate() {
@@ -5602,7 +5602,7 @@ mod tests {
             }
             pts.push(Vec2::new(100.0 * (i as f64 / 8.0), y));
         }
-        let wavy = solidcraft_geom::bezier(&pts).unwrap();
+        let wavy = tanit_geom::bezier(&pts).unwrap();
         assert!(wavy.point_at(0.125).y.abs() > 5.0 * MERGE_TOL, "bulge at 0.125: {:?}", wavy.point_at(0.125));
         assert!(partial_overlap(straight, wavy.reversed(), ENDPOINT_JOIN_TOL, MERGE_TOL).is_none());
     }
@@ -5643,7 +5643,7 @@ mod tests {
             return vec![false; profiles.len()];
         }
         let polys: Vec<Ring<Vec2>> = profiles.iter().map(|p| p.region.outer.polyline(1e-3)).collect();
-        let boxes: Vec<solidcraft_geom::Aabb2> = polys.iter().map(|pl| pl.bounds()).collect();
+        let boxes: Vec<tanit_geom::Aabb2> = polys.iter().map(|pl| pl.bounds()).collect();
         let areas: Vec<f64> = profiles.iter().map(|p| p.region.outer.signed_area().abs()).collect();
         (0..profiles.len())
             .map(|i| {

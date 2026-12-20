@@ -44,7 +44,7 @@ pub(crate) fn tolerance(step: i8) -> f64 {
 /// The pixels per millimetre a body in `bounds` can come to at most while the view orbits its
 /// target: at the least depth it can reach, the camera's distance less the body's farthest reach
 /// from the target. Orthographic views have one scale. `None` where the body can come to the eye.
-pub(crate) fn orbit_px_per_mm(cam: &solidcraft_viewport::Camera, bounds_min: Vec3, bounds_max: Vec3, scale: f64) -> Option<f64> {
+pub(crate) fn orbit_px_per_mm(cam: &tanit_viewport::Camera, bounds_min: Vec3, bounds_max: Vec3, scale: f64) -> Option<f64> {
     if cam.fov <= 0.0 {
         return Some(scale);
     }
@@ -65,7 +65,7 @@ fn length(a: Vec3) -> f64 {
 
 /// A reduced polyline within `tol` millimetres of the display edge.
 pub(crate) fn simplify(points: &[Vec3], tol: f64) -> Vec<Vec3> {
-    solidcraft_kernel::points::simplify_polyline(points, tol, 0.0)
+    tanit_kernel::points::simplify_polyline(points, tol, 0.0)
 }
 
 #[cfg(test)]
@@ -90,12 +90,12 @@ mod tests {
 
     #[test]
     fn the_orbit_scale_uses_the_nearest_depth_the_body_can_reach() {
-        let cam = solidcraft_viewport::Camera { target: v(0.0, 0.0, 0.0), distance: 100.0, fov: 0.6, ..Default::default() };
+        let cam = tanit_viewport::Camera { target: v(0.0, 0.0, 0.0), distance: 100.0, fov: 0.6, ..Default::default() };
         // A unit box 30 mm from the target: it can come to 100 − 30 − √3/2 from the eye.
         let ppm = orbit_px_per_mm(&cam, v(29.5, -0.5, -0.5), v(30.5, 0.5, 0.5), 1000.0).expect("in front");
         assert!((ppm - 1000.0 / (70.0 - 3f64.sqrt() / 2.0)).abs() < 1e-9, "{ppm}");
         assert_eq!(orbit_px_per_mm(&cam, v(-200.0, -1.0, -1.0), v(200.0, 1.0, 1.0), 1000.0), None, "a body around the eye stays whole");
-        let ortho = solidcraft_viewport::Camera { fov: 0.0, ..cam };
+        let ortho = tanit_viewport::Camera { fov: 0.0, ..cam };
         assert_eq!(orbit_px_per_mm(&ortho, v(29.5, -0.5, -0.5), v(30.5, 0.5, 0.5), 7.0), Some(7.0));
     }
 }

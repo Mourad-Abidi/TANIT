@@ -1,5 +1,5 @@
 //! What the browser says about each `wheel` event, for the one-time question to make a
-//! smooth-scrolling mouse wheel zoom (`solidcraft_ui_egui::wheel_hint`). eframe turns a wheel event
+//! smooth-scrolling mouse wheel zoom (`tanit_ui_egui::wheel_hint`). eframe turns a wheel event
 //! into points and drops `deltaMode`'s legacy sibling `wheelDeltaY`, the modifiers' exact state
 //! and the event's own time, which the question's detection reads.
 
@@ -9,7 +9,7 @@ mod web {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use solidcraft_ui_egui::wheel_hint::WheelSample;
+    use tanit_ui_egui::wheel_hint::WheelSample;
     use wasm_bindgen::JsCast;
     use wasm_bindgen::closure::Closure;
 

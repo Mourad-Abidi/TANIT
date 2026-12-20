@@ -54,9 +54,9 @@
 use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
-use solidcraft_kernel::curves as curve;
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, BoolOp, KernelError, affine};
+use tanit_kernel::curves as curve;
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, BoolOp, KernelError, affine};
 
 use crate::weld::WeldSettings;
 use crate::weld_joints::{FoundJoint, JointKind};
@@ -364,7 +364,7 @@ pub fn edge_weld_cornered(weld: &EdgeWeld, ends: [EdgeEnd; 2], corner: EdgeCorne
         for (k, way) in [(joint - 1, middle), (joint, scale(middle, -1.0))] {
             if let Some(body) = pieces[k].take() {
                 let cut = past(b, way, affine::apply_point(&quarter, middle), n, r)?;
-                pieces[k] = solidcraft_kernel::boolean(&body, &cut, BoolOp::Cut)?;
+                pieces[k] = tanit_kernel::boolean(&body, &cut, BoolOp::Cut)?;
             }
         }
         if corner == EdgeCorner::Material {
@@ -382,7 +382,7 @@ pub fn edge_weld_cornered(weld: &EdgeWeld, ends: [EdgeEnd; 2], corner: EdgeCorne
     let body = match bodies.len() {
         0 => return bad("an edge weld cut away whole by its ends"),
         1 => bodies.remove(0),
-        _ => solidcraft_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?,
+        _ => tanit_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?,
     };
     Ok(Edge { body, notices: turns.into_iter().map(EdgeNotice::Path).collect() })
 }
@@ -450,7 +450,7 @@ pub fn edge_weld_folded(legs: &[EdgeWeld], ends: [EdgeEnd; 2], corner: EdgeCorne
             // in a fold each leg's cap stops at the mitre
             for (k, way) in [(i - 1, middle), (i, scale(middle, -1.0))] {
                 if let Some(body) = pieces[k].take() {
-                    pieces[k] = solidcraft_kernel::boolean(&body, &past(at, way, left_a, up, r)?, BoolOp::Cut)?;
+                    pieces[k] = tanit_kernel::boolean(&body, &past(at, way, left_a, up, r)?, BoolOp::Cut)?;
                 }
             }
         } else if let Some(profile) = (Section { n: na, lo, hi, height, shape, tol }).part_at(at, left_a, Part::Whole)? {
@@ -463,7 +463,7 @@ pub fn edge_weld_folded(legs: &[EdgeWeld], ends: [EdgeEnd; 2], corner: EdgeCorne
     let body = match bodies.len() {
         0 => return bad("an edge weld cut away whole by its ends"),
         1 => bodies.remove(0),
-        _ => solidcraft_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?,
+        _ => tanit_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?,
     };
     Ok(Edge { body, notices })
 }
@@ -682,7 +682,7 @@ impl EndSite {
         let profile: Vec<Curve> = fall.into_iter().chain(back.windows(2).map(|w| line(w[0], w[1]))).collect();
         let tool = profiles::extrude_curves(&profile, s, wide, true)?;
         Ok(match body {
-            Some(b) => solidcraft_kernel::boolean(&b, &tool, BoolOp::Cut)?,
+            Some(b) => tanit_kernel::boolean(&b, &tool, BoolOp::Cut)?,
             None => None,
         })
     }
@@ -715,7 +715,7 @@ fn mitre(secs: [Section; 2], b: [f64; 3], ways: [[f64; 3]; 2], angle: f64, quart
         }
         let (way, beyond) = if k == 0 { (ways[0], middle) } else { (scale(ways[1], -1.0), scale(middle, -1.0)) };
         let run_on = profiles::extrude_curves(&profile, way, run, true)?;
-        bodies.extend(solidcraft_kernel::boolean(&run_on, &past(b, beyond, across, n, r)?, BoolOp::Cut)?);
+        bodies.extend(tanit_kernel::boolean(&run_on, &past(b, beyond, across, n, r)?, BoolOp::Cut)?);
     }
     Ok(bodies)
 }
@@ -1004,7 +1004,7 @@ pub fn edge_weld_on_as(
     // the cap stands on the lowest end: cut away where it runs into a plate's end above it
     if top - base > tol {
         for p in plates {
-            edge.body = solidcraft_kernel::boolean(&edge.body, p.body, BoolOp::Cut)?.ok_or(EdgeRefusal::Invalid("an edge weld cut away whole"))?;
+            edge.body = tanit_kernel::boolean(&edge.body, p.body, BoolOp::Cut)?.ok_or(EdgeRefusal::Invalid("an edge weld cut away whole"))?;
         }
     }
     edge.notices.extend(notices);

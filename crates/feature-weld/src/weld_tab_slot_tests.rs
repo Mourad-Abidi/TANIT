@@ -1,7 +1,7 @@
 //! A 20 × 6 tab through a slot in a 6 mm plate, its top flush with the plate's, the slot `c` wider
 //! all round (T264).
 
-use solidcraft_kernel::{BoolOp, boolean, box_solid};
+use tanit_kernel::{BoolOp, boolean, box_solid};
 
 use super::*;
 

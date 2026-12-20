@@ -1,4 +1,4 @@
-//! Reports an agent asks for (`diagnostics.report_issue`, `solidcraft_engine::report_issue`): the
+//! Reports an agent asks for (`diagnostics.report_issue`, `tanit_engine::report_issue`): the
 //! app gathers what the report dialog would and sends it as a draft that opens in the person's
 //! browser. An agent cannot agree to send the person's design or crash dump. The design goes with
 //! an agent's report when the person left the report dialog's model box ticked on their last report
@@ -7,7 +7,7 @@
 //! themselves.
 
 use serde_json::{Value, json};
-use solidcraft_engine::report_issue::{self as mailbox, Request};
+use tanit_engine::report_issue::{self as mailbox, Request};
 
 use super::{Outcome, api, payload};
 use crate::SolveApp;

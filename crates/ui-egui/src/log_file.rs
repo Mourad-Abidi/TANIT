@@ -56,7 +56,7 @@ impl Log for FileLog {
             return;
         }
         let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-        let mut line = format!("{} [{} {}] {}", solidcraft_engine::crash::utc(secs), r.level().as_str().to_ascii_lowercase(), r.target(), r.args());
+        let mut line = format!("{} [{} {}] {}", tanit_engine::crash::utc(secs), r.level().as_str().to_ascii_lowercase(), r.target(), r.args());
         if line.len() > MAX_LINE {
             let mut end = MAX_LINE;
             while !line.is_char_boundary(end) {
@@ -147,7 +147,7 @@ pub fn install(dir: &Path) -> Option<PathBuf> {
     let mut file = OpenOptions::new().create(true).append(true).open(&path).ok()?;
     // The crash journal's start, to the second (`crash::install` runs just after this).
     let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let _ = writeln!(file, "{}", run_header(std::process::id(), &solidcraft_engine::crash::utc(secs)));
+    let _ = writeln!(file, "{}", run_header(std::process::id(), &tanit_engine::crash::utc(secs)));
     let written = file.metadata().map_or(0, |m| m.len());
     let logger = FileLog { file: Mutex::new(Some(file)), written: AtomicU64::new(written) };
     log::set_boxed_logger(Box::new(logger)).ok()?;

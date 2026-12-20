@@ -1,6 +1,6 @@
 //! Shared numerical editors for bounded camera sampling and GPU transport extensions.
 use crate::{SolveApp, ui_kit};
-use solidcraft_engine::render::job::adaptive::MAX_PILOT_SAMPLES;
+use tanit_engine::render::job::adaptive::MAX_PILOT_SAMPLES;
 
 /// Pilot allocation and conditional transmission sampling share portable intent.
 #[cfg(test)]
@@ -25,7 +25,7 @@ pub(super) fn adaptive_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
     crate::scenario::publish_target("render:adaptive-enable", response.rect);
     if response.changed() {
         app.render_workspace.view.studio.adaptive = enabled.then(|| {
-            let mut options = solidcraft_engine::render::job::adaptive::AdaptiveSampling::default();
+            let mut options = tanit_engine::render::job::adaptive::AdaptiveSampling::default();
             if app.render_workspace.view.method == super::ImageMethod::CpuRaytrace {
                 // Explicitly enabling the option does not silently raise the saved
                 // production cap, change the image size or choose a larger profile.
@@ -105,7 +105,7 @@ fn caustics_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
     let response = ui.add_enabled_ui(enabled || can_enable, |ui| ui_kit::checkbox(ui, tr!(app, "render.caustics_enable"), &mut enabled));
     crate::scenario::publish_target("render:caustics:enable", response.inner.rect);
     if response.inner.changed() {
-        app.render_workspace.view.studio.caustics = enabled.then(solidcraft_engine::render::job::CausticOptions::default);
+        app.render_workspace.view.studio.caustics = enabled.then(tanit_engine::render::job::CausticOptions::default);
     }
     if let Some(options) = &mut app.render_workspace.view.studio.caustics {
         let area_lights = tr!("render.caustics_area_lights");
@@ -116,7 +116,7 @@ fn caustics_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
         crate::scenario::publish_target("render:caustics:environment", response.rect);
         let photons = tr!("render.caustics_photons");
         ui_kit::row(ui, photons, |ui| {
-            let field = ui_kit::number_field_preserving(ui, &mut options.photons, 1..=solidcraft_engine::render::job::MAX_CAUSTIC_PHOTONS, 64.0, "");
+            let field = ui_kit::number_field_preserving(ui, &mut options.photons, 1..=tanit_engine::render::job::MAX_CAUSTIC_PHOTONS, 64.0, "");
             crate::scenario::publish_target("render:caustics:photons", field.rect);
             field
         });
@@ -134,7 +134,7 @@ fn caustics_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
         });
         let depth = tr!("render.caustics_depth");
         ui_kit::row(ui, depth, |ui| {
-            let field = ui_kit::number_field_preserving(ui, &mut options.max_depth, 1..=solidcraft_engine::render::job::MAX_PATH_DEPTH, 1.0, "");
+            let field = ui_kit::number_field_preserving(ui, &mut options.max_depth, 1..=tanit_engine::render::job::MAX_PATH_DEPTH, 1.0, "");
             crate::scenario::publish_target("render:caustics:depth", field.rect);
             field
         });

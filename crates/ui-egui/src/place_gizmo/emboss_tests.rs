@@ -5,9 +5,9 @@
 
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::FeatureKind;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::doc::FeatureKind;
+use tanit_engine::geom::prelude::*;
 
 use super::{angle_of, nearer};
 use crate::dialogs::Kind;

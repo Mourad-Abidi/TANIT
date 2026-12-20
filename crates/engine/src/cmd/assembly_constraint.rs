@@ -6,7 +6,7 @@
 //! others: several constraints between one pair add up, and b keeps every motion they leave free.
 
 use serde_json::{Map, Value, json};
-use solidcraft_doc::joints::{Constraint, Fit, Joint, JointKind, JointOrigin, RefShape, Snap};
+use tanit_doc::joints::{Constraint, Fit, Joint, JointKind, JointOrigin, RefShape, Snap};
 
 use super::{CommandSpec, add_joint, constraint_origin_param, joint_id, new_joint, value};
 use crate::params::{bad, bool_, str_};
@@ -45,7 +45,7 @@ pub static COMMANDS: &[CommandSpec] = &[
 ];
 
 /// How rule `c` is kept between these references, or why it is refused.
-fn kept(st: &solidcraft_doc::ModelState, c: Constraint, a: &JointOrigin, b: &JointOrigin, cmd: &str) -> Result<Fit> {
+fn kept(st: &tanit_doc::ModelState, c: Constraint, a: &JointOrigin, b: &JointOrigin, cmd: &str) -> Result<Fit> {
     if c == Constraint::Center && !matches!((&a.snap, &b.snap), (Snap::BetweenFaces { .. }, _) | (_, Snap::BetweenFaces { .. })) {
         return Err(bad(cmd, "center takes a between-faces reference: two faces of one part, as `faces`"));
     }
@@ -181,7 +181,7 @@ pub(crate) const MAX_COMBINE_PLACEMENT: usize = 32;
 /// checked and faced as `create` checks and faces a constraint. Each joint's facing is kept as
 /// `create` keeps it: the rule's (a mate against, a flush along) or the way the references face now,
 /// turned over by `flip`. `None` when no placement is given.
-pub(crate) fn combine_placement(s: &Session, p: &Value, target: &str, tools: &[String], cmd: &str) -> Result<Vec<solidcraft_doc::CombineConstraint>> {
+pub(crate) fn combine_placement(s: &Session, p: &Value, target: &str, tools: &[String], cmd: &str) -> Result<Vec<tanit_doc::CombineConstraint>> {
     let Some(v) = p.get("placement").filter(|v| !v.is_null()) else { return Ok(Vec::new()) };
     let items = v
         .as_array()
@@ -226,7 +226,7 @@ pub(crate) fn combine_placement(s: &Session, p: &Value, target: &str, tools: &[S
         }
         // An expression is kept as it was typed; a number as its text, which the feature reads as
         // its other lengths are (in the design's unit), and an angle in degrees.
-        let typed = |key: &str, angle: bool| -> Result<Option<solidcraft_doc::Expr>> {
+        let typed = |key: &str, angle: bool| -> Result<Option<tanit_doc::Expr>> {
             match item.get(key).filter(|v| !v.is_null()) {
                 None => Ok(None),
                 Some(v) => {
@@ -249,7 +249,7 @@ pub(crate) fn combine_placement(s: &Session, p: &Value, target: &str, tools: &[S
         check_round(s, c, b, cmd).map_err(|e| at(e.to_string()))?;
         // A saved rule keeps the facing it was saved with.
         let flip = if saved { flip } else { facing(s, &rule, a, b, flip, cmd).map_err(|e| at(e.to_string()))? };
-        out.push(solidcraft_doc::CombineConstraint { rule: c, target: Box::new(target), tool: Box::new(tool), offset, angle, flip });
+        out.push(tanit_doc::CombineConstraint { rule: c, target: Box::new(target), tool: Box::new(tool), offset, angle, flip });
     }
     Ok(out)
 }

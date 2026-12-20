@@ -5,7 +5,7 @@
 use std::io::{Read as _, Write as _};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -17,11 +17,11 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 }
 
 fn volumes(s: &Session) -> Vec<f64> {
-    s.model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).collect()
+    s.model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).collect()
 }
 
 /// The container bytes of `doc` with `saved` as its model cache, stamped as another build's.
-fn with_another_builds_model(doc: &solidcraft_doc::Document, saved: &solidcraft_doc::SavedModel) -> Vec<u8> {
+fn with_another_builds_model(doc: &tanit_doc::Document, saved: &tanit_doc::SavedModel) -> Vec<u8> {
     let bytes = crate::io::write_design_container_with_cache(doc, crate::io::DesignCompression::Fast, None, Some(saved)).unwrap();
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     let mut out = std::io::Cursor::new(Vec::new());

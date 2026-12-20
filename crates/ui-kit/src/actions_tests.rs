@@ -2,7 +2,7 @@ use crate::test_support::*;
 use crate::*;
 
 use egui::Ui;
-use solidcraft_ui_registry as registry;
+use tanit_ui_registry as registry;
 
 #[test]
 fn footer_left_icon_label_truncates_without_overlapping_the_normal_pair() {
@@ -31,7 +31,7 @@ fn footer_left_icon_label_truncates_without_overlapping_the_normal_pair() {
         let cancel = registry::rect_of("dialog:cancel").unwrap();
         let ok = registry::rect_of("dialog:ok").unwrap();
         assert!(band.contains_rect(left) && band.contains_rect(cancel) && band.contains_rect(ok), "width {width}");
-        assert_eq!(left.left(), band.left() + solidcraft_theme::Tokens::get().space_12);
+        assert_eq!(left.left(), band.left() + tanit_theme::Tokens::get().space_12);
         assert!(left.right() <= cancel.left() && cancel.right() <= ok.left(), "width {width}: {left:?}, {cancel:?}, {ok:?}");
         assert!(output.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Rect(rect) if rect.rect == left && rect.stroke.width > 0.0)));
         let update = output.platform_output.accesskit_update.as_ref().unwrap();
@@ -128,7 +128,7 @@ fn enabled_buttons_show_the_pointing_hand_and_disabled_ones_do_not() {
 /// Cancel are not affected. The same holds for a confirmation's third action on the left.
 #[test]
 fn apply_with_nothing_to_apply_is_disabled_for_pointer_keyboard_and_accessibility() {
-    use solidcraft_theme::Tokens;
+    use tanit_theme::Tokens;
     for confirm in [false, true] {
         for nothing_to_apply in [true, false] {
             let live = !nothing_to_apply;
@@ -205,13 +205,13 @@ fn apply_with_nothing_to_apply_is_disabled_for_pointer_keyboard_and_accessibilit
 #[test]
 fn positioned_shared_buttons_center_text_and_respect_disabled_clicks_in_both_themes() {
     use egui::{Pos2, RawInput, Rect, RichText, Shape, vec2};
-    use solidcraft_theme::Tokens;
-    let previous = solidcraft_theme::is_dark();
+    use tanit_theme::Tokens;
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         for enabled in [false, true] {
             let ctx = crate::test_support::context();
-            solidcraft_theme::apply(&ctx);
+            tanit_theme::apply(&ctx);
             let rects =
                 [Rect::from_min_size(egui::pos2(20.0, 30.0), vec2(108.0, 32.0)), Rect::from_min_size(egui::pos2(140.0, 30.0), vec2(108.0, 32.0))];
             let mut clicks = [0_usize; 2];
@@ -252,7 +252,7 @@ fn positioned_shared_buttons_center_text_and_respect_disabled_clicks_in_both_the
                     .expect("native button label is painted");
                 if enabled && index == 0 {
                     let ink = text.galley.job.sections.first().expect("primary text format").format.color;
-                    assert!(solidcraft_theme::contrast_ratio(ink, Tokens::get().form_primary) >= 4.5, "primary label remains legible in both themes");
+                    assert!(tanit_theme::contrast_ratio(ink, Tokens::get().form_primary) >= 4.5, "primary label remains legible in both themes");
                 }
                 let center = text.pos + text.galley.size() / 2.0;
                 assert!((center.x - rects[index].center().x).abs() <= 1.0, "{label} horizontal center: {center:?}");
@@ -265,5 +265,5 @@ fn positioned_shared_buttons_center_text_and_respect_disabled_clicks_in_both_the
             assert_eq!(clicks, if enabled { [1, 1] } else { [0, 0] });
         }
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }

@@ -164,7 +164,7 @@ fn a_small_round_on_a_large_thin_ring_is_not_refused_as_crossed() {
 /// after, the mean of its edges' ends.
 #[test]
 fn a_face_too_large_to_check_counts_as_crossed() {
-    use solidcraft_geom::Vec3Geom;
+    use tanit_geom::Vec3Geom;
     let b = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)).unwrap();
     let pick = [Vec3::new(10.0, 5.0, 10.0)];
     let rounded = crate::fillet(&b, &pick, 1.0).unwrap();

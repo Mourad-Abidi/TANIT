@@ -1,8 +1,8 @@
 //! Classic status line. Children are ordered from the trailing edge inwards.
 use crate::{BackingTooltipExt as _, Container, Edge, Surface};
 use egui::{Color32, FontId, Rect, Sense, pos2, vec2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_intent::{Act, Action, Availability, Described, Intent, IntentSink, Node, NodeKind, Phase};
+use tanit_theme::Tokens;
+use tanit_ui_intent::{Act, Action, Availability, Described, Intent, IntentSink, Node, NodeKind, Phase};
 
 use super::super::text::resolve;
 
@@ -58,7 +58,7 @@ pub fn show(ui: &mut egui::Ui, described: &Described, sink: &IntentSink, spoken:
             }
         })
         .response;
-    solidcraft_ui_registry::publish_target("status:bar", response.rect);
+    tanit_ui_registry::publish_target("status:bar", response.rect);
     response.rect
 }
 
@@ -66,7 +66,7 @@ fn item(ui: &mut egui::Ui, right: f32, node: &Node, text: String) -> Option<Rect
     let t = Tokens::get();
     let r = ui.max_rect();
     let painter = ui.painter();
-    let dot = node.hints.tint.as_ref().map(|solidcraft_ui_intent::Tint(ramp)| colour(&t, &ramp.0));
+    let dot = node.hints.tint.as_ref().map(|tanit_ui_intent::Tint(ramp)| colour(&t, &ramp.0));
     let colour = dot.unwrap_or(t.text_dim);
     let galley = painter.layout_no_wrap(text.clone(), FontId::proportional(t.font_body), colour);
     let dot_width = if dot.is_some() { t.space_8 + t.space_6 } else { 0.0 };
@@ -88,7 +88,7 @@ fn item(ui: &mut egui::Ui, right: f32, node: &Node, text: String) -> Option<Rect
         id => id,
     };
     ui.interact(item, egui::Id::unique(handle), Sense::hover()).widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &text));
-    solidcraft_ui_registry::publish_target(handle, item);
+    tanit_ui_registry::publish_target(handle, item);
     Some(item)
 }
 
@@ -120,7 +120,7 @@ fn menu_button(ui: &mut egui::Ui, right: f32, node: &Node, action: &Action, spok
     let chevron_rect = Rect::from_center_size(pos2(button.right() - t.space_6 - chevron / 2.0, button.center().y), vec2(chevron, chevron));
     crate::dropdown_indicator(painter, chevron_rect, t.text_dim);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &label));
-    solidcraft_ui_registry::publish_target(handle, button);
+    tanit_ui_registry::publish_target(handle, button);
     let response = if let Some(help) = &action.help { response.backing_on_hover_text(resolve(help)) } else { response };
     (button, enabled && response.clicked())
 }

@@ -23,7 +23,7 @@
 use super::Anchor;
 use cad_geom::det::DetMath;
 use cad_values::{Loop2, Vec2, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// How far out along a flange its bend's anchor lies from the bend's outer virtual sharp: none
 /// where the bend turns toward the material (the sheet's surface is its outside), else the

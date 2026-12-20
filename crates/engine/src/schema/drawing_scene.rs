@@ -6,8 +6,8 @@ use cad_values::{MAX_BEZIER_CTRL, MAX_BEZIER_DEGREE, Seg2};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use solidcraft_doc::ids;
-use solidcraft_geom::paper::ObjectKind;
+use tanit_doc::ids;
+use tanit_geom::paper::ObjectKind;
 
 use super::Point2;
 use super::drawing_sheet::sheet_ref;
@@ -32,7 +32,7 @@ pub struct SheetSceneParams {
 /// placement), and the title block.
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
-pub struct SheetPaperScene(pub solidcraft_geom::paper::Scene);
+pub struct SheetPaperScene(pub tanit_geom::paper::Scene);
 
 impl JsonSchema for SheetPaperScene {
     fn schema_name() -> Cow<'static, str> {
@@ -246,7 +246,7 @@ pub struct SheetObjectResult {
 
 impl From<SheetObject> for SheetObjectResult {
     fn from(o: SheetObject) -> Self {
-        let on_paper = |b: solidcraft_geom::Aabb2| BoxResult { min: b.min.into(), max: b.max.into() };
+        let on_paper = |b: tanit_geom::Aabb2| BoxResult { min: b.min.into(), max: b.max.into() };
         SheetObjectResult { object: ids::encode(o.object), kind: o.kind, bounds_mm: on_paper(o.bounds_mm), boundary_mm: o.boundary_mm.map(on_paper) }
     }
 }

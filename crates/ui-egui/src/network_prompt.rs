@@ -9,7 +9,7 @@
 //! get the engine's error, and `component.links` reports such a link's `found` as unknown.
 
 use serde_json::Value;
-use solidcraft_engine::io::vfs::{Remote, design_path_refusal};
+use tanit_engine::io::vfs::{Remote, design_path_refusal};
 
 use crate::SolveApp;
 use crate::ui_kit;
@@ -22,7 +22,7 @@ pub enum Then {
     /// Open Linked Design: open this file.
     OpenLinked(String),
     /// Change Configuration: read the current source of this placement.
-    ChangeConfiguration { path: String, component: u64, occurrence: u64, tab: u64, document: std::sync::Arc<solidcraft_engine::doc::Document> },
+    ChangeConfiguration { path: String, component: u64, occurrence: u64, tab: u64, document: std::sync::Arc<tanit_engine::doc::Document> },
     /// Reload from file: read this point cloud's file again (`pointcloud.reload`, off the window
     /// thread).
     ReloadCloud(u64),
@@ -179,7 +179,7 @@ pub fn answer(app: &mut SolveApp, answer: Answer) {
 /// The question, when one is waiting.
 pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(prompt) = app.network_prompt.as_ref() else { return };
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let hosts = prompt.hosts.iter().map(|h| format!("\\\\{h}")).collect::<Vec<_>>().join(", ");
     let detail = tr!("network.prompt_detail", host = &hosts);
     let (closed, action) = ui_kit::Confirm::new(egui::Id::unique("sc_network_prompt"), "status_warning", tr!("network.prompt_title"))
@@ -210,9 +210,9 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
 mod tests {
     use super::*;
     use serde_json::json;
-    use solidcraft_engine::Session;
-    use solidcraft_engine::doc::DesignLink;
-    use solidcraft_engine::io::vfs::{allowing_hosts, file_calls};
+    use tanit_engine::Session;
+    use tanit_engine::doc::DesignLink;
+    use tanit_engine::io::vfs::{allowing_hosts, file_calls};
 
     #[test]
     fn blocked_hosts_matches_component_links_without_disk_io() {
@@ -220,7 +220,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join("part.sc");
-        let mut src = solidcraft_engine_app::session();
+        let mut src = tanit_engine_app::session();
         src.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         src.execute("file.save", &json!({"path": &part})).unwrap();
 

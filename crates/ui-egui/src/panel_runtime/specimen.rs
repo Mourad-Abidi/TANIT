@@ -6,8 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::panels::*;
+use tanit_engine::Session;
+use tanit_engine::panels::*;
 
 use super::*;
 
@@ -351,7 +351,7 @@ impl PanelController for VisibleSpecimen {
     fn presentation(&self) -> PanelPresentation {
         let snapshot = self.probe.state(&self.key).ok();
         PanelPresentation {
-            title: tr!("ui.panel_fixture.title", title = solidcraft_ui_text::tr_by_id(self.title_key), id = &self.key.instance.0),
+            title: tr!("ui.panel_fixture.title", title = tanit_ui_text::tr_by_id(self.title_key), id = &self.key.instance.0),
             icon: "list".into(),
             status: snapshot.map(|state| tr!("ui.panel_fixture.updates", count = &state.updates.to_string())),
             attention: self.editor,
@@ -361,7 +361,7 @@ impl PanelController for VisibleSpecimen {
                     .map(|(id, key)| RuntimeAction {
                         pressed: None,
                         id: ControlId(id.into()),
-                        label: solidcraft_ui_text::tr_by_id(key).into(),
+                        label: tanit_ui_text::tr_by_id(key).into(),
                         enabled: true,
                         disabled_reason: None,
                     })
@@ -373,7 +373,7 @@ impl PanelController for VisibleSpecimen {
         }
     }
     fn measure(&self, _owner: &ContentOwner, _models: &dyn PanelModels, spec: &PanelSpec) -> PanelResult<Arc<dyn HostContentMetrics>> {
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let rows = if self.editor { 7.0 } else { 5.0 };
         Ok(Arc::new(SpecimenMetrics {
             // The actual body below uses fixed-height truncated labels and a
@@ -400,7 +400,7 @@ impl PanelController for VisibleSpecimen {
                 let mut focus_result = Ok(());
                 egui::ScrollArea::vertical().id_salt(("specimen-body", &self.key.instance.0)).show(ui, |ui| {
                     result = self.probe.edit(&self.key, |state| {
-                        let t = solidcraft_theme::Tokens::get();
+                        let t = tanit_theme::Tokens::get();
                         ui.spacing_mut().item_spacing.y = t.space_4;
                         ui.spacing_mut().interact_size.y = t.control_height;
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
@@ -434,7 +434,7 @@ impl PanelController for VisibleSpecimen {
                             }
                             ui.add_sized(
                                 [ui.available_width(), t.control_height],
-                                egui::Label::new(solidcraft_ui_text::tr_by_id(if state.transaction_live {
+                                egui::Label::new(tanit_ui_text::tr_by_id(if state.transaction_live {
                                     "ui.panel_fixture.live"
                                 } else {
                                     "ui.panel_fixture.finished"

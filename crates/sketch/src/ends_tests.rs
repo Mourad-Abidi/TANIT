@@ -2,7 +2,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::{ConstraintKind, CurveKind, EndTouch, Sketch, find_profiles, loose_ends};
 
@@ -231,7 +231,7 @@ fn time_loose_ends(n: usize) -> std::time::Duration {
     }
     (0..3)
         .map(|_| {
-            let t = solidcraft_testkit::CpuClock::start();
+            let t = tanit_testkit::CpuClock::start();
             let report = loose_ends(&sk);
             let took = t.elapsed();
             assert!(report.is_empty(), "{report:?}");
@@ -280,7 +280,7 @@ fn time_shared_point(n: usize) -> std::time::Duration {
     }
     (0..3)
         .map(|_| {
-            let t = solidcraft_testkit::CpuClock::start();
+            let t = tanit_testkit::CpuClock::start();
             let report = loose_ends(&sk);
             let took = t.elapsed();
             assert!(report.is_empty(), "{report:?}");
@@ -326,7 +326,7 @@ fn time_repeated_ends(n: usize) -> std::time::Duration {
     }
     (0..3)
         .map(|_| {
-            let t = solidcraft_testkit::CpuClock::start();
+            let t = tanit_testkit::CpuClock::start();
             let report = loose_ends(&sk);
             let took = t.elapsed();
             // With this many ends this close, profile finding runs out of its budget for end joins

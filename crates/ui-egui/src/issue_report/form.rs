@@ -4,7 +4,7 @@ use egui::{Id, Ui, vec2};
 
 use super::{Draft, MAX_ANSWER, MAX_BODY, draft_url};
 use crate::{SolveApp, ui_kit};
-use solidcraft_ui_text::tr_label;
+use tanit_ui_text::tr_label;
 
 fn copy_screenshot(draft: &mut Draft, ctx: &egui::Context) {
     if let Some(image) = &draft.image {
@@ -39,7 +39,7 @@ fn screenshot_path(token: u64) -> String {
 pub(super) fn open_github(draft: &mut Draft, ctx: &egui::Context, path: &str) {
     let mut body = draft.report_body();
     let title = draft.report_title();
-    let english = solidcraft_ui_text::Locale::for_language("en");
+    let english = tanit_ui_text::Locale::for_language("en");
     if draft.image.is_some() {
         let key = paste_instruction(ctx.os());
         let paste_body = with_visual_context(&body, english.text(key));
@@ -62,7 +62,7 @@ pub(super) fn open_github(draft: &mut Draft, ctx: &egui::Context, path: &str) {
                     // user name). The window's note keeps the whole path so the reporter can find it.
                     let file = std::path::Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or(path);
                     body = with_visual_context(&body, &english.format(key, &[("file", file)]));
-                    draft.note = solidcraft_ui_text::format(key, &[("file", path)]);
+                    draft.note = tanit_ui_text::format(key, &[("file", path)]);
                 }
                 Err(error) => {
                     draft.note = tr!("ui.report_screenshot_save_failed", error = &super::limited(&error, 1000));
@@ -103,7 +103,7 @@ fn answer(ui: &mut Ui, label: &str, hint: &str, text: &mut String, id: &str, row
     let left = MAX_ANSWER.saturating_sub(text.chars().count());
     if left < super::ANSWER_ROOM {
         let key = if left == 1 { "ui.report_characters_left_one" } else { "ui.report_characters_left_other" };
-        ui_kit::text(ui, &solidcraft_ui_text::format(key, &[("count", &left.to_string())]), ui_kit::Text::Note(id));
+        ui_kit::text(ui, &tanit_ui_text::format(key, &[("count", &left.to_string())]), ui_kit::Text::Note(id));
     }
     response
 }
@@ -228,7 +228,7 @@ pub(super) fn design_file_stem(name: &str) -> String {
 /// Returns whether to retake the screenshot and whether the user closed the form.
 pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -> (bool, bool) {
     let mut retake = false;
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let screen = ctx.content_rect();
     let cards = ((screen.width() - 2.0 * t.space_16) / t.form_card_width).clamp(0.5, 2.6);
     // Ctrl+Enter (⌘Enter on a Mac) in any field continues on GitHub. Read before the fields see
@@ -284,7 +284,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
                         restore_answers(app, draft, ui);
                         let mut body = draft.report_body();
                         if draft.image.is_some() {
-                            body = with_visual_context(&body, solidcraft_ui_text::Locale::for_language("en").text(paste_instruction(ctx.os())));
+                            body = with_visual_context(&body, tanit_ui_text::Locale::for_language("en").text(paste_instruction(ctx.os())));
                         }
                         let (_, copy_needed) = draft_url(&draft.report_title(), &body);
                         let guidance = if draft.opened_github {

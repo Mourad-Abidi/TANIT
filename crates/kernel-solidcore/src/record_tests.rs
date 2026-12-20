@@ -2,8 +2,8 @@
 //! builder made it from.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use tanit_geom::prelude::*;
 
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 

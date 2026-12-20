@@ -1,4 +1,4 @@
-//! The midsurface feature's geometry the router answers, as `solidcraft_kernel::midsurface`: pairs
+//! The midsurface feature's geometry the router answers, as `tanit_kernel::midsurface`: pairs
 //! of facing faces ([`facing_planes`], [`drafted_planes`], [`drafted_thickness`],
 //! [`drafted_thickness_gradient`], [`drafted_contact_offset`], [`inset`], [`facing_cylinders`],
 //! [`material_toward_axis`], [`round_directions`], [`wall_steps`], [`axial_range_in`]), the joints
@@ -17,14 +17,14 @@
 
 use std::fmt;
 
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::record::{Region2, Vec2};
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::record::{Region2, Vec2};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::NO_KERNEL;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::services::{self, face_pair as fp, mid_joint as mj, mid_sheet as msh};
+use tanit_kernel_solidcore::services::{self, face_pair as fp, mid_joint as mj, mid_sheet as msh};
 
 /// A midsurface call refused, in the kernel's words.
 #[derive(Clone, Debug, PartialEq, Eq)]

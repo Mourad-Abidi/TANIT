@@ -147,8 +147,8 @@ fn title(app: &SolveApp, selection: &RenderSelection) -> (String, &'static str) 
             let name = items
                 .last()
                 .and_then(|item| match item {
-                    solidcraft_engine::Sel::Body { name } | solidcraft_engine::Sel::Face { body: name, .. } => Some(name.clone()),
-                    solidcraft_engine::Sel::Occurrence { path } => app.session.occurrence_placement(path).ok().map(|p| p.name),
+                    tanit_engine::Sel::Body { name } | tanit_engine::Sel::Face { body: name, .. } => Some(name.clone()),
+                    tanit_engine::Sel::Occurrence { path } => app.session.occurrence_placement(path).ok().map(|p| p.name),
                     _ => None,
                 })
                 .unwrap_or_else(|| tr!(app, "render.page_appearance").to_owned());

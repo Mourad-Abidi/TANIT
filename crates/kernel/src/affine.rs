@@ -1,4 +1,4 @@
-//! The router's placement maths ([`solidcraft_kernel_api::Affine`]), as `solidcraft_kernel::affine`:
+//! The router's placement maths ([`tanit_kernel_api::Affine`]), as `tanit_kernel::affine`:
 //! affine maps as row-vector matrices, points, axes and lines through them, reaches along a
 //! direction, parallelograms on a plane, and the planar angle and curve helpers placement reads.
 //!
@@ -8,18 +8,18 @@
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::record::{Loop2, Region2, Seg2, Vec2};
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::record::{Loop2, Region2, Seg2, Vec2};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::{Affine, Probes};
+use tanit_kernel_api::{Affine, Probes};
 
-pub use solidcraft_kernel_api::affine::{AffineRefused, AxisRefusal, LoopPlacement, Matrix, OffsetQuad, SignedArea};
+pub use tanit_kernel_api::affine::{AffineRefused, AxisRefusal, LoopPlacement, Matrix, OffsetQuad, SignedArea};
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// Signed volume scale of the linear part.
 pub fn linear_determinant(matrix: &Matrix) -> f64 {

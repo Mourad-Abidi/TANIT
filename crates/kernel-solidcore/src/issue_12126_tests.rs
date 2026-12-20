@@ -9,7 +9,7 @@
 use std::f64::consts::FRAC_PI_2;
 
 use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::{PathSeg, sweep};
 

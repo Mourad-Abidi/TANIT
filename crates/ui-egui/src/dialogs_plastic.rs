@@ -6,11 +6,11 @@ use crate::dialogs::tool_body::{ToolBody, render};
 use crate::tool_form::Field;
 use cad_values::Vec3;
 use serde_json::{Map, Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::FeatureKind;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::doc::plastic::PlasticRule;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::doc::FeatureKind;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::doc::plastic::PlasticRule;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Kind, face_sel, shown_expr};
@@ -160,7 +160,7 @@ fn face_normal(app: &SolveApp, inputs: &[SelInput]) -> Option<Vec3> {
 pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, k: &mut Pl, inputs: &[SelInput]) -> bool {
     let mut enter = false;
     let unit = crate::length_input::unit(&app.session.doc);
-    let inherited = |unit: &str, fallback: &str| format!("{unit}, {}", solidcraft_ui_text::tr_label(fallback));
+    let inherited = |unit: &str, fallback: &str| format!("{unit}, {}", tanit_ui_text::tr_label(fallback));
     match k {
         Pl::Boss { diameter, height, hole_diameter, hole_depth, draft, fillet, ribs, rib_thickness, rib_length, rib_offset } => {
             let hole_hint = inherited(unit, "no hole");
@@ -303,8 +303,8 @@ pub fn rows(app: &mut SolveApp, host: &mut impl ToolBody, k: &mut Pl, inputs: &[
 }
 
 /// A rule's literal length is in model units even if its authored text names another unit.
-fn rule_length_display(doc: &solidcraft_engine::doc::Document, expr: &str) -> String {
-    if solidcraft_engine::doc::expr::is_literal(expr)
+fn rule_length_display(doc: &tanit_engine::doc::Document, expr: &str) -> String {
+    if tanit_engine::doc::expr::is_literal(expr)
         && let Ok(mm) = doc.eval(expr, ValueKind::Length)
         && mm.is_finite()
     {
@@ -316,7 +316,7 @@ fn rule_length_display(doc: &solidcraft_engine::doc::Document, expr: &str) -> St
         // Prefer full precision, and retain the authored value if the conversion
         // cannot represent the original model-space length exactly.
         let unit = crate::length_input::unit(doc);
-        let scale = solidcraft_engine::doc::expr::unit_info(unit).map(|(_, scale)| scale).unwrap_or(1.0);
+        let scale = tanit_engine::doc::expr::unit_info(unit).map(|(_, scale)| scale).unwrap_or(1.0);
         let exact = format!("{} {unit}", mm / scale);
         if doc.eval(&exact, ValueKind::Length).is_ok_and(|value| value == mm) {
             return exact;
@@ -433,7 +433,7 @@ pub fn commands(app: &SolveApp, k: &Pl, inputs: &[SelInput], extra: &Map<String,
     Ok(vec![(cmd.to_string(), p)])
 }
 
-fn s(o: &Option<solidcraft_engine::doc::Expr>) -> String {
+fn s(o: &Option<tanit_engine::doc::Expr>) -> String {
     o.as_deref().map(str::to_string).unwrap_or_default()
 }
 

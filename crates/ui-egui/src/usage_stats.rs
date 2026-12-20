@@ -5,7 +5,7 @@
 //! installation id, the version, operating system, architecture and platform, the minutes with
 //! input in the window, and per source (`ui`, `agent`, `script`) how often each command changed the
 //! design (`operations`) and each tool or dialog was started (`tools`), by registered command id
-//! (`solidcraft_engine::usage` says what counts), how often each failed by kind of error, how long
+//! (`tanit_engine::usage` says what counts), how often each failed by kind of error, how long
 //! each took and how long each tool or dialog stayed open, all in a few fixed buckets. Never
 //! parameters, error messages, design names, file paths, geometry or plugin data.
 //!
@@ -109,7 +109,7 @@ pub struct Report {
     pub tools: Counts,
     /// Commands that failed, by source, id and kind of error.
     pub failed: Failures,
-    /// How long operations and failures took (`solidcraft_engine::usage::compute_bucket`).
+    /// How long operations and failures took (`tanit_engine::usage::compute_bucket`).
     pub compute_ms: Buckets,
     /// How long tools and dialogs stayed open, until applied or cancelled ([`dialog_bucket`]).
     pub dialog_s: Dialogs,
@@ -124,7 +124,7 @@ pub struct Day {
     pub tools: Counts,
     /// Commands that failed, by source, id and kind of error.
     pub failed: Failures,
-    /// How long operations and failures took (`solidcraft_engine::usage::compute_bucket`).
+    /// How long operations and failures took (`tanit_engine::usage::compute_bucket`).
     pub compute_ms: Buckets,
     /// How long tools and dialogs stayed open, until applied or cancelled ([`dialog_bucket`]).
     pub dialog_s: Dialogs,
@@ -438,7 +438,7 @@ pub fn tick_at(app: &mut SolveApp, unix: i64, now: f64, input: bool) {
         return;
     }
     forget(app, now);
-    let counted = solidcraft_engine::usage::take();
+    let counted = tanit_engine::usage::take();
     if !on {
         // Off, or no OK yet: nothing is kept to send later.
         app.usage.store.days.clear();
@@ -453,7 +453,7 @@ pub fn tick_at(app: &mut SolveApp, unix: i64, now: f64, input: bool) {
     let today = date(today_number);
     // A dialog applying off the window thread is still open until its result is in.
     let tool_open = app.tool.is_some() || app.dialog.is_some() || app.applying.is_some();
-    let operations = counted.counts.keys().any(|(bucket, ..)| *bucket == solidcraft_engine::usage::Bucket::Operations);
+    let operations = counted.counts.keys().any(|(bucket, ..)| *bucket == tanit_engine::usage::Bucket::Operations);
     let timed = time_tools(&mut app.usage, now, tool_open, operations);
     let day = app.usage.store.days.entry(today.clone()).or_default();
     for (tool, outcome, bucket) in timed {
@@ -478,8 +478,8 @@ pub fn tick_at(app: &mut SolveApp, unix: i64, now: f64, input: bool) {
     }
     for ((bucket, source, id), n) in counted.counts {
         let counts = match bucket {
-            solidcraft_engine::usage::Bucket::Operations => &mut day.operations,
-            solidcraft_engine::usage::Bucket::Tools => &mut day.tools,
+            tanit_engine::usage::Bucket::Operations => &mut day.operations,
+            tanit_engine::usage::Bucket::Tools => &mut day.tools,
         };
         let ids = counts.entry(source.name().to_string()).or_default();
         if ids.len() < MAX_COMMANDS || ids.contains_key(id) {
@@ -562,10 +562,7 @@ fn forget(app: &mut SolveApp, now: f64) {
     let request = HttpRequest {
         method: "DELETE",
         url: format!("{INSTALL_ENDPOINT}{id}"),
-        headers: vec![
-            ("apikey".into(), key.clone()),
-            ("Authorization".into(), format!("Bearer {key}")),
-        ],
+        headers: vec![("apikey".into(), key.clone()), ("Authorization".into(), format!("Bearer {key}"))],
         body: None,
         timeout_s: 30,
     };

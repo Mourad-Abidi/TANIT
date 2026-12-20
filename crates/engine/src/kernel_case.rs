@@ -1,5 +1,5 @@
 //! A failed operation's kernel case: the failing command run again on a scratch copy of the
-//! session, traced by the kernel that runs it ([`solidcraft_kernel::kernel_case`]), as one entry
+//! session, traced by the kernel that runs it ([`tanit_kernel::kernel_case`]), as one entry
 //! of the kernel's rig with its operand records beside it. It replays on the kernel alone and is
 //! checked against the failing call's stable code.
 //!
@@ -10,7 +10,7 @@ use serde_json::Value;
 
 /// A kernel case: its name, entry and operand records, and the failing call's code (the kernel
 /// interface's).
-pub use solidcraft_kernel::api::KernelCase;
+pub use tanit_kernel::api::KernelCase;
 
 use crate::Session;
 
@@ -25,8 +25,8 @@ pub fn rebuild(session: &Session, command: &str, params: &Value, commit: &str) -
     // records); only the operation is built again, with a cache of its own, so the failure the
     // session's cache keeps is computed anew.
     let mut scratch = session.scratch();
-    scratch.model.cache = std::sync::Arc::new(std::sync::Mutex::new(solidcraft_doc::EvalCache::default()));
-    solidcraft_kernel::kernel_case(command, commit, || scratch.execute(command, params))
+    scratch.model.cache = std::sync::Arc::new(std::sync::Mutex::new(tanit_doc::EvalCache::default()));
+    tanit_kernel::kernel_case(command, commit, || scratch.execute(command, params))
 }
 
 #[cfg(test)]

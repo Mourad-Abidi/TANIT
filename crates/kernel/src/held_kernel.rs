@@ -1,5 +1,5 @@
 //! A kernel the composition root hands the router ([`register`], [`install`]): its bodies are held
-//! in its own form ([`solidcraft_kernel_api::HeldBody`]) and read through the kernel interface
+//! in its own form ([`tanit_kernel_api::HeldBody`]) and read through the kernel interface
 //! alone, so a kernel built outside this tree makes bodies with no type the router names
 //! (`docs/design/kernel-layer.md` §12, "Decoupling stages").
 //!
@@ -8,18 +8,18 @@
 //! kernel registered, and is counted ([`fallbacks`]). Builds we ship register none.
 //!
 //! The choice itself and the counts are kept in the kernel interface
-//! ([`solidcraft_kernel_api::asked`]): solidcore's adapter asks the kernel from inside its own
+//! ([`tanit_kernel_api::asked`]): solidcore's adapter asks the kernel from inside its own
 //! operations, and it cannot depend on this crate.
 
 use std::sync::Arc;
 
-use solidcraft_kernel_api::HeldKernel;
-pub use solidcraft_kernel_api::asked::{
+use tanit_kernel_api::HeldKernel;
+pub use tanit_kernel_api::asked::{
     Counts, Fallback, bypassed, counts, fallback, fallbacks, first, offered, register, route, switch, switch_to_start, with, with_fallback,
 };
 /// What a composition root hears of each operation asked of a registered kernel, by feature.
-pub use solidcraft_kernel_api::asked::{FeatureScope, OpEvent, OpSink, Outcome, feature_scope, set_op_sink};
-use solidcraft_kernel_api::route::Route;
+pub use tanit_kernel_api::asked::{FeatureScope, OpEvent, OpSink, Outcome, feature_scope, set_op_sink};
+use tanit_kernel_api::route::Route;
 
 /// The environment variable that names the kernel a run asks first, as for the loopback and
 /// Open CASCADE builds (`SOLIDCRAFT_KERNEL=probe`, say).
@@ -56,7 +56,7 @@ pub fn choose(name: Option<&str>, compiled: &[Arc<dyn HeldKernel>]) -> Option<Ar
 
 /// The environment variable that routes single operations to a kernel, winning over
 /// [`KERNEL_ENV`]: `SOLIDCRAFT_KERNEL_ROUTE=fillet=probe,boolean=solidcore` (`*` for every other
-/// operation; see [`solidcraft_kernel_api::route::Route`]).
+/// operation; see [`tanit_kernel_api::route::Route`]).
 pub const ROUTE_ENV: &str = "SOLIDCRAFT_KERNEL_ROUTE";
 
 /// The environment variable that says what happens to an operation the route sends to a kernel
@@ -121,8 +121,8 @@ pub fn install_with(compiled: Vec<Arc<dyn HeldKernel>>, kernel: Option<&str>, ro
     #[cfg_attr(not(feature = "backend-loopback"), expect(unused_mut))]
     let mut offered = compiled.clone();
     #[cfg(feature = "backend-loopback")]
-    offered.push(Arc::new(solidcraft_kernel_solidcore::loopback::LoopbackKernel));
-    solidcraft_kernel_api::asked::offer(offered);
+    offered.push(Arc::new(tanit_kernel_solidcore::loopback::LoopbackKernel));
+    tanit_kernel_api::asked::offer(offered);
     if let Some(text) = fallback.map(str::to_owned).or_else(|| std::env::var(FALLBACK_ENV).ok()) {
         match fallback_of(&text) {
             Ok(f) => {
@@ -131,7 +131,7 @@ pub fn install_with(compiled: Vec<Arc<dyn HeldKernel>>, kernel: Option<&str>, ro
                         "{FALLBACK_ENV}=refuse: an operation the route sends to a kernel that does not make it is refused, never answered by solidcore"
                     );
                 }
-                solidcraft_kernel_api::asked::set_fallback(f);
+                tanit_kernel_api::asked::set_fallback(f);
             }
             Err(note) => log::warn!("{note}"),
         }
@@ -139,8 +139,8 @@ pub fn install_with(compiled: Vec<Arc<dyn HeldKernel>>, kernel: Option<&str>, ro
     // The loopback's operations, asked first as a registered kernel's are, when a measurement
     // asks for them (`loopback::operations_on`).
     #[cfg(feature = "backend-loopback")]
-    if solidcraft_kernel_solidcore::loopback::operations_on() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME};
+    if tanit_kernel_solidcore::loopback::operations_on() {
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME};
         log::info!("{KERNEL_ENV}={NAME} with its operations: the {NAME} kernel makes the bodies it takes; solidcore the rest");
         register(Arc::new(LoopbackKernel));
         return Some(NAME);
@@ -158,8 +158,8 @@ pub fn install_with(compiled: Vec<Arc<dyn HeldKernel>>, kernel: Option<&str>, ro
     // solidcore makes the bodies and the loopback imports each one a routed operation takes,
     // from its record, as another kernel would.
     #[cfg(feature = "backend-loopback")]
-    if route.kernels().contains(&solidcraft_kernel_solidcore::loopback::NAME) {
-        kernels.push(Arc::new(solidcraft_kernel_solidcore::loopback::LoopbackKernel));
+    if route.kernels().contains(&tanit_kernel_solidcore::loopback::NAME) {
+        kernels.push(Arc::new(tanit_kernel_solidcore::loopback::LoopbackKernel));
     }
     for note in &notes {
         log::warn!("{note}");
@@ -170,24 +170,21 @@ pub fn install_with(compiled: Vec<Arc<dyn HeldKernel>>, kernel: Option<&str>, ro
     let first = route.first.as_deref().and_then(|f| kernels.iter().find(|k| k.backend().0 == f)).or(kernels.first()).map(|k| k.backend().0);
     log::info!("kernel route: {}", route.words());
     // A kernel that cannot read or write the record itself takes and gives bodies as STEP,
-    // through the shipped kernel's writer and reader (`solidcraft_kernel_api::step_crossing`).
+    // through the shipped kernel's writer and reader (`tanit_kernel_api::step_crossing`).
     #[cfg(feature = "solidcore")]
-    solidcraft_kernel_api::set_step_crossing(Arc::new(solidcraft_kernel_solidcore::SolidcoreStepCrossing));
-    solidcraft_kernel_api::asked::install(kernels, route);
+    tanit_kernel_api::set_step_crossing(Arc::new(tanit_kernel_solidcore::SolidcoreStepCrossing));
+    tanit_kernel_api::asked::install(kernels, route);
     first
 }
 
 /// The answer to `ask` of the kernel the route asks first for the modelling operation `what`
 /// (its name). `None` when no kernel is asked, or when it does not take the operation, or fails or
 /// panics (logged): solidcore runs it then, the fallback counted
-/// ([`solidcraft_kernel_api::asked::fell_back`]). `Some(Err(..))` when the kernel did not make it
+/// ([`tanit_kernel_api::asked::fell_back`]). `Some(Err(..))` when the kernel did not make it
 /// and the run refuses solidcore's answer instead ([`Fallback::Refuse`],
 /// [`crate::KernelError::Refused`]).
 #[cfg(feature = "solidcore")]
-pub(crate) fn ask<T>(
-    what: &str,
-    ask: impl FnOnce(&dyn HeldKernel) -> Option<Result<T, solidcraft_kernel_api::BackendError>>,
-) -> Option<crate::Result<T>> {
+pub(crate) fn ask<T>(what: &str, ask: impl FnOnce(&dyn HeldKernel) -> Option<Result<T, tanit_kernel_api::BackendError>>) -> Option<crate::Result<T>> {
     asked(what, ask, true)
 }
 
@@ -198,7 +195,7 @@ pub(crate) fn ask<T>(
 #[cfg(feature = "solidcore")]
 pub(crate) fn offer<T>(
     what: &str,
-    ask: impl FnOnce(&dyn HeldKernel) -> Option<Result<T, solidcraft_kernel_api::BackendError>>,
+    ask: impl FnOnce(&dyn HeldKernel) -> Option<Result<T, tanit_kernel_api::BackendError>>,
 ) -> Option<crate::Result<T>> {
     asked(what, ask, false)
 }
@@ -207,7 +204,7 @@ pub(crate) fn offer<T>(
 /// no such kernel is asked, or it refuses the bytes or fails (logged, counted). Never refused for
 /// the run's fallback policy: a miss is a cache miss, and the design replays.
 #[cfg(feature = "solidcore")]
-pub(crate) fn restore(kernel: &str, stored: &solidcraft_kernel_api::StoredBody) -> Option<Arc<dyn solidcraft_kernel_api::HeldBody>> {
+pub(crate) fn restore(kernel: &str, stored: &tanit_kernel_api::StoredBody) -> Option<Arc<dyn tanit_kernel_api::HeldBody>> {
     let ask = |k: &dyn HeldKernel| if k.backend().0 == kernel { k.restore(stored) } else { None };
     asked("restore a stored body", ask, false).and_then(crate::Result::ok)
 }
@@ -216,11 +213,11 @@ pub(crate) fn restore(kernel: &str, stored: &solidcraft_kernel_api::StoredBody) 
 #[cfg(feature = "solidcore")]
 fn asked<T>(
     what: &str,
-    ask: impl FnOnce(&dyn HeldKernel) -> Option<Result<T, solidcraft_kernel_api::BackendError>>,
+    ask: impl FnOnce(&dyn HeldKernel) -> Option<Result<T, tanit_kernel_api::BackendError>>,
     may_refuse: bool,
 ) -> Option<crate::Result<T>> {
-    use solidcraft_kernel_api::asked::{Outcome, counted, counted_with};
-    let kernel = solidcraft_kernel_api::asked::active_for(what)?;
+    use tanit_kernel_api::asked::{Outcome, counted, counted_with};
+    let kernel = tanit_kernel_api::asked::active_for(what)?;
     FAILED.with(|f| f.borrow_mut().take());
     let name = kernel.backend().0;
     // The kernel's own work is not routed again: a kernel built on solidcore's operations (the
@@ -255,14 +252,14 @@ fn asked<T>(
 /// body, or a body it imported for the operation, solidcore's or another kernel's ([`operand`]).
 #[cfg(feature = "solidcore")]
 pub(crate) enum Operand<'a> {
-    Own(&'a dyn solidcraft_kernel_api::HeldBody),
-    Imported(solidcraft_kernel_solidcore::adopt::Import),
+    Own(&'a dyn tanit_kernel_api::HeldBody),
+    Imported(tanit_kernel_solidcore::adopt::Import),
 }
 
 #[cfg(feature = "solidcore")]
 impl Operand<'_> {
     /// The body as the kernel holds it, to ask it for the operation.
-    pub(crate) fn held(&self) -> &dyn solidcraft_kernel_api::HeldBody {
+    pub(crate) fn held(&self) -> &dyn tanit_kernel_api::HeldBody {
         match self {
             Operand::Own(held) => *held,
             Operand::Imported(imported) => imported.held(),
@@ -275,12 +272,12 @@ impl Operand<'_> {
 /// when no kernel is asked for it (solidcore runs it, nothing to count); `Some(Ok(operands))`
 /// with each body as the kernel holds it; and when one is not its body and it does not import it
 /// (a kernel that imports nothing, or failed to), solidcore runs the operation counted as a
-/// fallback ([`solidcraft_kernel_api::asked::Outcome::NotHeld`]): `Some(Err(..))` if the run
+/// fallback ([`tanit_kernel_api::asked::Outcome::NotHeld`]): `Some(Err(..))` if the run
 /// refuses solidcore's answer ([`Fallback::Refuse`], [`crate::KernelError::Refused`]), else `None`.
 #[cfg(feature = "solidcore")]
 pub(crate) fn holds_all<'a>(bodies: &[&'a crate::Body], what: &str) -> Option<crate::Result<Vec<Operand<'a>>>> {
-    use solidcraft_kernel_api::asked::{Outcome, counted_with};
-    let kernel = solidcraft_kernel_api::asked::active_for(what)?;
+    use tanit_kernel_api::asked::{Outcome, counted_with};
+    let kernel = tanit_kernel_api::asked::active_for(what)?;
     let name = kernel.backend();
     let mut operands = Vec::with_capacity(bodies.len());
     for body in bodies {
@@ -316,17 +313,17 @@ pub(crate) fn holds<'a>(body: &'a crate::Body, what: &str) -> Option<crate::Resu
 
 /// `body` as `kernel` holds it for operation `what`: its own body, or imported from its record
 /// (`adopt::import`) the first time an operation sends it there, counted
-/// ([`solidcraft_kernel_api::asked::Outcome::Imported`]) and timed. `Ok(None)` when it is not its
+/// ([`tanit_kernel_api::asked::Outcome::Imported`]) and timed. `Ok(None)` when it is not its
 /// own and the kernel imports nothing; an error (logged) when the import failed.
 #[cfg(feature = "solidcore")]
 pub(crate) fn operand<'a>(body: &'a crate::Body, kernel: &dyn HeldKernel, what: &str) -> Result<Option<Operand<'a>>, String> {
-    use solidcraft_kernel_api::asked::{Outcome, counted, import_took};
+    use tanit_kernel_api::asked::{Outcome, counted, import_took};
     if let Some(held) = body.held_body().filter(|h| h.backend() == kernel.backend()) {
         return Ok(Some(Operand::Own(held)));
     }
     let name = kernel.backend().0;
     let started = std::time::Instant::now();
-    let (made, fresh) = solidcraft_kernel_solidcore::adopt::import(body, kernel);
+    let (made, fresh) = tanit_kernel_solidcore::adopt::import(body, kernel);
     match &made {
         Ok(Some(_)) if fresh => {
             counted(what, name, Outcome::Imported);
@@ -353,14 +350,14 @@ thread_local! {
 
 /// Solidcore's run of operation `what` (`run`). When the kernel the route asked failed it just
 /// before ([`ask`]) and solidcore refuses it too, both refuse it: counted as that
-/// ([`solidcraft_kernel_api::asked::refused_too`]), not as a fallback. When solidcore makes it,
+/// ([`tanit_kernel_api::asked::refused_too`]), not as a fallback. When solidcore makes it,
 /// the fallback stands; so does one whose rerun never comes here.
 #[cfg(feature = "solidcore")]
 pub(crate) fn reran<T>(what: &str, run: impl FnOnce() -> crate::Result<T>) -> crate::Result<T> {
     let failed = FAILED.with(|f| f.borrow_mut().take_if(|(op, ..)| op == what));
     let made = run();
     if let (Some((op, kernel, fallback)), Err(_)) = (failed, &made) {
-        solidcraft_kernel_api::asked::refused_too(&op, kernel, &fallback);
+        tanit_kernel_api::asked::refused_too(&op, kernel, &fallback);
     }
     made
 }
@@ -368,7 +365,7 @@ pub(crate) fn reran<T>(what: &str, run: impl FnOnce() -> crate::Result<T>) -> cr
 /// Counts one fallback to solidcore; the first of each kind is logged.
 #[cfg(feature = "solidcore")]
 fn fell_back(what: &str) {
-    if solidcraft_kernel_api::asked::fell_back(what) {
+    if tanit_kernel_api::asked::fell_back(what) {
         log::info!("fell back to solidcore: {what}");
     }
 }
@@ -376,7 +373,7 @@ fn fell_back(what: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_kernel_api::BackendId;
+    use tanit_kernel_api::BackendId;
 
     #[derive(Debug)]
     struct Named(&'static str);

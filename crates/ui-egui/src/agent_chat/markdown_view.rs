@@ -15,7 +15,7 @@ use super::markdown::{self, Block, Span};
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, Margin, RichText, Stroke, vec2};
 
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// Hover and click outcome from rendering an assistant Markdown message with entity links.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -483,7 +483,7 @@ mod tests {
         let mut linked_job_text = String::new();
         let mut match_ranges = Vec::new();
         let mut out = ctx.run_ui(input, |ui| {
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             plain_job_text = super::job(ui, spans, t.font_button, t.text, None, None).0.text;
             let (linked_job, matches) = super::job(ui, spans, t.font_button, t.text, Some(&index), None);
             linked_job_text = linked_job.text;

@@ -1,9 +1,9 @@
-use solidcraft_derive::json;
-use solidcraft_doc::drawing::view::{View, ViewKind, ViewPlace};
-use solidcraft_doc::drawing_view::{ViewDirection, ViewOverrides};
-use solidcraft_geom::drawing_view::NamedView;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::Vec2;
+use tanit_derive::json;
+use tanit_doc::drawing::view::{View, ViewKind, ViewPlace};
+use tanit_doc::drawing_view::{ViewDirection, ViewOverrides};
+use tanit_geom::drawing_view::NamedView;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::Vec2;
 
 use super::*;
 use crate::drawing_scene::tests::in_the_model;
@@ -273,7 +273,7 @@ fn an_edit_is_one_step_and_a_view_takes_its_notes_along() {
         "drawing.view.copy_to_sheet",
         json!({"view": ids::encode(view), "sheet": "Sheet 1", "position_mm": [100, 100], "with_linked": false}),
     );
-    let copied = solidcraft_doc::ids::decode(copy["view"].as_str().unwrap()).unwrap();
+    let copied = tanit_doc::ids::decode(copy["view"].as_str().unwrap()).unwrap();
     let d = s.drawing("test").unwrap().clone();
     assert_eq!(d.notes.len(), 3, "the view's note is copied, the sheet's isn't");
     assert_eq!(d.notes.iter().filter(|n| n.anchor.view() == Some(copied)).count(), 1);
@@ -521,7 +521,7 @@ fn a_field_its_source_lacks_is_refused_and_one_saved_reads_unknown() {
     // As a file saved with one opens.
     let mut v: Value = serde_json::from_str(&before).unwrap();
     v["notes"][0]["content"] = weight.clone();
-    let opened = solidcraft_doc::drawing::Drawing::from_json(&v.to_string()).unwrap();
+    let opened = tanit_doc::drawing::Drawing::from_json(&v.to_string()).unwrap();
     s.doc_mut().put_drawing(Arc::new(opened));
     let reply = run(&mut s, INSPECT, json!({"note": note}));
     assert_eq!(reply["text"], json!("Mass: "));
@@ -687,14 +687,14 @@ fn drawn_parts(sheet: &crate::drawing_scene::SheetScene, added: &Value) -> (Vec<
 }
 
 /// The group `sheet` draws for the note `added` answered for.
-fn drawn_group<'a>(sheet: &'a crate::drawing_scene::SheetScene, added: &Value) -> &'a solidcraft_geom::paper::Group {
+fn drawn_group<'a>(sheet: &'a crate::drawing_scene::SheetScene, added: &Value) -> &'a tanit_geom::paper::Group {
     let id = ids::decode(added["note"].as_str().unwrap()).unwrap();
     sheet.scene.groups.iter().find(|g| g.object == id).unwrap_or_else(|| panic!("{} isn't drawn", added["note"]))
 }
 
 /// What `group` draws: its strokes point by point, its arrowheads' tips and its text runs' origins.
-fn group_parts(group: &solidcraft_geom::paper::Group) -> (Vec<Vec<Vec2>>, Vec<Vec2>, Vec<Vec2>) {
-    use solidcraft_geom::paper::Item;
+fn group_parts(group: &tanit_geom::paper::Group) -> (Vec<Vec<Vec2>>, Vec<Vec2>, Vec<Vec2>) {
+    use tanit_geom::paper::Item;
     let (mut strokes, mut tips, mut origins) = (Vec::new(), Vec::new(), Vec::new());
     for item in &group.items {
         match item {
@@ -902,8 +902,8 @@ fn a_notes_layout_reads_the_model_now_in_a_deferred_drawing() {
 #[test]
 fn a_note_past_the_papers_coordinates_has_no_layout_and_says_why() {
     let (mut s, ..) = placed();
-    let style = solidcraft_sketch::TextStyle::default();
-    let w = solidcraft_sketch::TextMetrics::new(&solidcraft_sketch::font_data(None).unwrap(), &style).unwrap().line_width("W", 100.0).unwrap();
+    let style = tanit_sketch::TextStyle::default();
+    let w = tanit_sketch::TextMetrics::new(&tanit_sketch::font_data(None).unwrap(), &style).unwrap().line_width("W", 100.0).unwrap();
     let count = (1.25e5 / w).ceil() as usize;
     assert!(count <= 1000, "a note's text is at most 1000 characters: {count}");
     let content = "W".repeat(count);
@@ -918,7 +918,7 @@ fn a_note_past_the_papers_coordinates_has_no_layout_and_says_why() {
 /// it once placed (#19543): its text box's first corner is the preview's text run's origin, exactly.
 #[test]
 fn a_sheet_notes_layout_is_where_its_preview_draws_it() {
-    use solidcraft_geom::paper::Item;
+    use tanit_geom::paper::Item;
     let (mut s, ..) = placed();
     let params = json!({"anchor": {"sheet": "Sheet 1"}, "at": [20, 20], "content": "General note"});
     let preview = crate::drawing_scene::note_preview_scene(&s, &params).unwrap();
@@ -931,7 +931,7 @@ fn a_sheet_notes_layout_is_where_its_preview_draws_it() {
 
 /// The note `params` would add, as the Note tool previews it, then added: the preview's one group, and
 /// what the add answered.
-fn previewed_then_added(s: &mut Session, params: Value) -> (solidcraft_geom::paper::Group, Value) {
+fn previewed_then_added(s: &mut Session, params: Value) -> (tanit_geom::paper::Group, Value) {
     let preview = crate::drawing_scene::note_preview_scene(s, &params).unwrap_or_else(|e| panic!("{params}: {e}"));
     let [group] = <[_; 1]>::try_from(preview.groups).unwrap_or_else(|groups| panic!("one group: {}", groups.len()));
     (group, run(s, ADD, params))
@@ -939,7 +939,7 @@ fn previewed_then_added(s: &mut Session, params: Value) -> (solidcraft_geom::pap
 
 /// That `preview` draws what the note `added` answered for: its leaders, arrowheads and text where its
 /// layout says they sit, exactly, and item for item the group `sheet` draws for it once placed.
-fn previews_as_placed(preview: &solidcraft_geom::paper::Group, added: &Value, sheet: &crate::drawing_scene::SheetScene) {
+fn previews_as_placed(preview: &tanit_geom::paper::Group, added: &Value, sheet: &crate::drawing_scene::SheetScene) {
     let (leaders, arrows, text_box) = laid_out(added);
     let (strokes, tips, origins) = group_parts(preview);
     assert_eq!(tips, arrows.iter().map(|(tip, _)| *tip).collect::<Vec<_>>(), "{added}");

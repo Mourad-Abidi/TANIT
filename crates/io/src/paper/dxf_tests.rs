@@ -1,7 +1,7 @@
 use cad_geom::det::DetMath;
 use cad_values::{Loop2, Region2, Seg2, Vec2};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
+use tanit_geom::Aabb2;
+use tanit_geom::paper::{Dashes, Group, Item, ObjectKind, Picture, Scene};
 
 use super::*;
 
@@ -161,8 +161,8 @@ fn a_piece_shorter_than_the_dxf_grid_is_not_written_and_does_not_refuse_the_shee
 
 #[test]
 fn text_glyph_outline_with_zero_length_and_sliver_exports_on_text_layer() {
-    use solidcraft_geom::Vec2Geom;
-    use solidcraft_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
+    use tanit_geom::Vec2Geom;
+    use tanit_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
 
     // Font coordinates are distinct (`g0 != g1`), so `Scene::prepare` admits the glyph, while
     // placing it at `origin = (100, 100)` collapses `g0 -> g1` to a stored zero-length line
@@ -287,7 +287,7 @@ fn a_sheet_of_dense_ellipses_within_the_scene_budget_is_written() {
 /// piece, as its PDF would be.
 #[test]
 fn a_sheet_of_dense_text_within_the_scene_budget_is_written() {
-    use solidcraft_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
+    use tanit_geom::paper::text::{Cluster, Embed, Font, FontFlags, FontGlyph, FontMetrics, PlacedGlyph, TextRun};
 
     // A ring: two circles of four cubic quarters each, the inner one reversed.
     let circle = |r: f64, turn: f64| {

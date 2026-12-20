@@ -7,8 +7,8 @@
 //! the bend and joined into one run (T347).
 
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{BoolOp, affine, boolean, box_solid, transform_matrix};
+use tanit_geom::prelude::*;
+use tanit_kernel::{BoolOp, affine, boolean, box_solid, transform_matrix};
 
 use super::*;
 
@@ -330,7 +330,7 @@ fn a_weld_on_a_run_another_part_cuts_keeps_its_stretch_and_builds_only_there() {
         for (got, want) in joint.path.iter().zip(joints[*i].joint.path) {
             assert!(Vec3::from(*got).dist(Vec3::from(want)) < 1e-6, "{got:?} against {want:?}");
         }
-        let options = solidcraft_kernel::FillOptions { face: solidcraft_kernel::Contour::Flat, second_face: None, depth: None };
+        let options = tanit_kernel::FillOptions { face: tanit_kernel::Contour::Flat, second_face: None, depth: None };
         let bead =
             crate::weld_fillet_apart::fillet_weld_between([&base, &wall], &joint, 6.0, &options, &saved, crate::weld_tolerance::Level::C).unwrap();
         let volume = bead.body.volume_at(1e-9).unwrap();
@@ -349,9 +349,9 @@ fn a_weld_on_one_of_two_contacts_of_the_same_faces_finds_its_own_again() {
     // their welds apart. Each weld saves which run it is on, and finds it again, also with both
     // parts moved and turned (T216; CodeRabbit on #26930); a weld naming no run there, or saved
     // where the faces met in another number of runs, is refused.
-    let hole = solidcraft_kernel::cylinder(Vec3::new(20.0, 10.0, -15.0), Vec3::new(0.0, 0.0, 1.0), 4.0, 20.0).unwrap();
+    let hole = tanit_kernel::cylinder(Vec3::new(20.0, 10.0, -15.0), Vec3::new(0.0, 0.0, 1.0), 4.0, 20.0).unwrap();
     let block = cuboid([-60.0, -60.0, -10.0], [60.0, 60.0, 0.0]);
-    let base = solidcraft_kernel::boolean(&block, &hole, solidcraft_kernel::BoolOp::Cut).unwrap().unwrap();
+    let base = tanit_kernel::boolean(&block, &hole, tanit_kernel::BoolOp::Cut).unwrap().unwrap();
     let wall = cuboid([-60.0, 0.0, 0.0], [60.0, 10.0, 80.0]);
     let parts = [&base, &wall];
     let joints = find_joints_among(&parts, DEFAULT_REACH_MM).unwrap();
@@ -400,7 +400,7 @@ fn a_weld_on_one_of_two_contacts_of_the_same_faces_finds_its_own_again() {
 /// A 20 mm high flange from `inner` to `outer` round the z axis, bent a quarter turn: a straight
 /// arm 40 mm down -y at x inner..outer, the bend round the corner, and an arm 40 mm along -x.
 fn flanged(inner: f64, outer: f64) -> Body {
-    use solidcraft_kernel::cylinder;
+    use tanit_kernel::cylinder;
     let z = Vec3::new(0.0, 0.0, 1.0);
     let ring = boolean(
         &cylinder(Vec3::new(0.0, 0.0, 0.0), z, outer, 20.0).unwrap(),

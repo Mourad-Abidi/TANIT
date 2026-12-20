@@ -7,20 +7,20 @@
 //! one of its corner overrides (#17854).
 //! `frame.trim` trims or extends members to other members, planes and planar faces.
 
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeMap;
+use tanit_geom::prelude::*;
 
 use cad_values::{Loop2, Seg2, Vec2};
 use serde_json::{Value, json};
-use solidcraft_doc::construct::{DatumItem, GeoRef};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::frame::sizes::{self, Family};
-use solidcraft_doc::frame::{
+use tanit_doc::construct::{DatumItem, GeoRef};
+use tanit_doc::expr::Kind;
+use tanit_doc::frame::sizes::{self, Family};
+use tanit_doc::frame::{
     self, Anchor, CornerOverride, CornerType, MemberGroup, MemberPair, MemberProfile, MemberRef, Profile, ProfileSpec, Side, TrimEnd, TrimMemberRef,
     TrimTarget, UpAxis,
 };
-use solidcraft_doc::{Feature, FeatureKind, ModelState, SketchId};
-use solidcraft_sketch::Sketch;
+use tanit_doc::{Feature, FeatureKind, ModelState, SketchId};
+use tanit_sketch::Sketch;
 
 use super::features::{add_feature, built_length, check_expr, sketch_id};
 use super::sketch::edit;
@@ -149,7 +149,7 @@ pub static COMMANDS: &[CommandSpec] = &[
 
 /// `frame.plate`: a separate plate body on a planar face, attached to the member that made the face.
 fn plate(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::frame::{PlateHoles, PlateShape};
+    use tanit_doc::frame::{PlateHoles, PlateShape};
     let cmd = "frame.plate";
     let args: PlateParams = serde_json::from_value(p.clone()).map_err(|e| bad(cmd, e.to_string()))?;
     let required = |value: Option<crate::schema::LengthExpr>, name: &str| {
@@ -242,7 +242,7 @@ fn profile_spec(cmd: &str, p: &Value) -> Result<ProfileSpec> {
 fn resolve(s: &Session, cmd: &str, spec: &ProfileSpec) -> Result<Profile> {
     let doc = &s.doc;
     spec.resolve(|name, e, kind| {
-        doc.eval(&doc.with_design_unit(e, kind), kind).map_err(|err| solidcraft_doc::DocError::Invalid(format!("profile `{name}`: {err}")))
+        doc.eval(&doc.with_design_unit(e, kind), kind).map_err(|err| tanit_doc::DocError::Invalid(format!("profile `{name}`: {err}")))
     })
     .map_err(|e| bad(cmd, e.to_string()))
 }
@@ -549,7 +549,7 @@ fn member_group(s: &Session, cmd: &str, p: &Value, at: &str, several: bool) -> R
         None | Some(Value::Null) => None,
         Some(_) => {
             let e = expr(p, "angle").ok_or_else(|| bad(cmd, format!("{at}`angle` must be an angle expression")))?;
-            check_expr(s, &e, solidcraft_doc::expr::Kind::Angle, cmd, "angle")?;
+            check_expr(s, &e, tanit_doc::expr::Kind::Angle, cmd, "angle")?;
             Some(e)
         }
     };
@@ -742,7 +742,7 @@ fn parse_member(s: &Session, p: &Value) -> Result<Parsed> {
         None | Some(Value::Null) => None,
         Some(_) => {
             let e = expr(p, "angle").ok_or_else(|| bad(cmd, "`angle` must be an angle expression"))?;
-            check_expr(s, &e, solidcraft_doc::expr::Kind::Angle, cmd, "angle")?;
+            check_expr(s, &e, tanit_doc::expr::Kind::Angle, cmd, "angle")?;
             Some(e)
         }
     };
@@ -944,7 +944,7 @@ fn no_piece(lines: &[String], ids: &[String], later: &frame::LaterPieces) -> std
 /// A weld gap typed as `e`, as it is saved: a bare length means the design's unit (`0.1` is `0.1 in` in an inch
 /// design, as a new feature's input is), then checked within 0…[`frame::MAX_GAP`] mm, `what` naming it.
 fn design_gap(s: &Session, e: &str, cmd: &str, what: &str) -> Result<String> {
-    let e = s.doc.with_design_unit(e, solidcraft_doc::expr::Kind::Length);
+    let e = s.doc.with_design_unit(e, tanit_doc::expr::Kind::Length);
     let g = built_length(s, &e).map_err(|err| bad(cmd, format!("{what}: {err}")))?;
     frame::checked_gap(g, what).map_err(|e| bad(cmd, e.to_string()))?;
     Ok(e)
@@ -953,7 +953,7 @@ fn design_gap(s: &Session, e: &str, cmd: &str, what: &str) -> Result<String> {
 /// Each corner of the Frame Member `f` whose entry gives a Flip (`flips`, by entry) saved as an order: the order
 /// today's rules give its members ([`frame::default_orders`], the frame laid out once in `st`, the model before it),
 /// the first two swapped when set. One that names no corner keeps its order: the checks after, or the build, say so.
-pub(super) fn flips_as_order(doc: &solidcraft_doc::Document, st: &ModelState, f: &mut Feature, flips: &[Option<bool>]) {
+pub(super) fn flips_as_order(doc: &tanit_doc::Document, st: &ModelState, f: &mut Feature, flips: &[Option<bool>]) {
     let FeatureKind::FrameMember { corners, .. } = &f.kind else { return };
     let flipped: Vec<(usize, bool)> = flips.iter().enumerate().filter_map(|(k, flip)| Some((k, (*flip)?))).collect();
     let sets: Vec<Vec<String>> =
@@ -1195,7 +1195,7 @@ fn member_ref(s: &Session, v: &Value, cmd: &str) -> Result<TrimMemberRef> {
             Ok(TrimMemberRef { feature: feature.id.into(), line })
         }
         Value::Object(o) => {
-            let member = |f: &solidcraft_doc::Feature| matches!(f.kind, FeatureKind::FrameMember { .. });
+            let member = |f: &tanit_doc::Feature| matches!(f.kind, FeatureKind::FrameMember { .. });
             let f = match o.get("feature") {
                 // A name that several Frame Member features share is refused with their ids (#28953).
                 Some(Value::String(n)) => match s.doc.find_one_feature_in(n.trim(), Some(s.active_component), member) {
@@ -1227,7 +1227,7 @@ fn member_ref(s: &Session, v: &Value, cmd: &str) -> Result<TrimMemberRef> {
 /// A trim target from a parameter: a member (body name, `{member, side?}` or `{feature, line}`)
 /// or `{plane}`, in the active component's frame. A body face is attached, as a sketch on it is,
 /// and kept in `faces` too.
-fn trim_target(s: &Session, v: &Value, cmd: &str, faces: &mut Vec<solidcraft_doc::PlaneRef>) -> Result<TrimTarget> {
+fn trim_target(s: &Session, v: &Value, cmd: &str, faces: &mut Vec<tanit_doc::PlaneRef>) -> Result<TrimTarget> {
     match v {
         // A plane as the design saves it, as Edit Feature passes a trim's planes back.
         Value::Object(o) if o.contains_key("plane_ref") => {
@@ -1258,14 +1258,14 @@ fn trim_target(s: &Session, v: &Value, cmd: &str, faces: &mut Vec<solidcraft_doc
             if !is_point(&g) {
                 return Err(bad(cmd, "`to.point` must be a point: a vertex, a sketch point, a construction point, a snap point or the origin"));
             }
-            Ok(TrimTarget::Point { point: solidcraft_doc::ObjectRef(g) })
+            Ok(TrimTarget::Point { point: tanit_doc::ObjectRef(g) })
         }
         Value::Object(o) if o.contains_key("line") => {
             let g = super::construct::geo(s, o.get("line"), cmd, "to.line")?;
             if !is_line(&g) {
                 return Err(bad(cmd, "`to.line` must be a straight line: a model edge, a sketch line or an axis"));
             }
-            Ok(TrimTarget::Line { line: solidcraft_doc::ObjectRef(g) })
+            Ok(TrimTarget::Line { line: tanit_doc::ObjectRef(g) })
         }
         // A face, flat or curved, the end is coped to (cut by its surface, extended).
         Value::Object(o) if o.contains_key("surface") => {
@@ -1273,7 +1273,7 @@ fn trim_target(s: &Session, v: &Value, cmd: &str, faces: &mut Vec<solidcraft_doc
             if !matches!(g, GeoRef::Face { .. }) {
                 return Err(bad(cmd, "`to.surface` must be a face: {face: [x,y,z]} on it, or a face as the design saves it"));
             }
-            Ok(TrimTarget::Surface { surface: solidcraft_doc::ObjectRef(g) })
+            Ok(TrimTarget::Surface { surface: tanit_doc::ObjectRef(g) })
         }
         // A body the end is coped to: a member's too, cut to its real shape rather than butted
         // against its side (give the member itself for that).
@@ -1282,7 +1282,7 @@ fn trim_target(s: &Session, v: &Value, cmd: &str, faces: &mut Vec<solidcraft_doc
             if s.model.state().body(name).is_none() {
                 return Err(bad(cmd, format!("no body `{name}`")));
             }
-            Ok(TrimTarget::Body { body: solidcraft_doc::BodyName(name.to_string()) })
+            Ok(TrimTarget::Body { body: tanit_doc::BodyName(name.to_string()) })
         }
         Value::Object(o) if o.contains_key("member") => {
             let member = member_ref(s, o.get("member").unwrap_or(&Value::Null), cmd)?;

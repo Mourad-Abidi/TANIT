@@ -1,11 +1,11 @@
 //! Candidate and saved-card review through the shared physical-material validator.
 use serde_json::{Value, json};
-use solidcraft_engine::doc::physical_material::{Family, MaterialCard, PropertyData, admit_card};
+use tanit_engine::doc::physical_material::{Family, MaterialCard, PropertyData, admit_card};
 
 use crate::dialogs::tool_body::{ToolBody, desktop_fields};
 use crate::tool_form::{Content, Field, Report, render};
 use crate::{SolveApp, ui_kit};
-use solidcraft_ui_text::tr_by_id;
+use tanit_ui_text::tr_by_id;
 
 const MAX_BYTES: usize = 256 * 1024;
 const KINDS: &[&str] = &[
@@ -104,9 +104,9 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         side,
         ui_kit::Panel::feature_frame(ctx, app.ui.layout, side),
     )
-    .width((solidcraft_theme::Tokens::get().form_card_width * 3.0).min((docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W)));
+    .width((tanit_theme::Tokens::get().form_card_width * 3.0).min((docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W)));
     use crate::tool_form::host::{ToolActions, ToolHeader, ToolHost};
-    let header = ToolHeader { icon: solidcraft_engine::find_command("material.properties.validate").map_or("", |c| c.icon), title };
+    let header = ToolHeader { icon: tanit_engine::find_command("material.properties.validate").map_or("", |c| c.icon), title };
     let host = ToolHost::new(panel, header, ToolActions::confirm(true), "material_card_review", moved, docked);
     let mut close = false;
     host.panel.window(ctx).show(ctx, |ui| {
@@ -132,7 +132,7 @@ fn numbers(rows: &mut Vec<Report>, field: &str, values: &[f64], unit: &str) {
 
 /// Review a saved card inside the existing physical-material assignment panel.
 /// Reading properties never changes the assigned density or the candidate reviewer.
-pub(crate) fn show_saved_material(ui: &mut egui::Ui, doc: &solidcraft_engine::doc::Document, name: &str) {
+pub(crate) fn show_saved_material(ui: &mut egui::Ui, doc: &tanit_engine::doc::Document, name: &str) {
     let mut rows = Vec::new();
     value(&mut rows, tr!("Density"), doc.material_density(name).map(|density| density.to_string()), "g/cm³");
     let Some(record) = doc.user_material(name).and_then(|material| material.physical_card.as_ref()) else {
@@ -145,12 +145,12 @@ pub(crate) fn show_saved_material(ui: &mut egui::Ui, doc: &solidcraft_engine::do
 }
 
 /// Read-only card preview shared by the saved-material panel and library picker.
-pub(crate) fn show_record(ui: &mut egui::Ui, record: &solidcraft_engine::doc::physical_material::ValidatedCard) {
+pub(crate) fn show_record(ui: &mut egui::Ui, record: &tanit_engine::doc::physical_material::ValidatedCard) {
     let make_rows = || record_rows(record);
     render(ui, [Field::content("saved_physical_card", Content::ReportSection { label: tr!("ui.material_review.properties"), rows: &make_rows })]);
 }
 
-pub(crate) fn record_rows(record: &solidcraft_engine::doc::physical_material::ValidatedCard) -> Vec<Report> {
+pub(crate) fn record_rows(record: &tanit_engine::doc::physical_material::ValidatedCard) -> Vec<Report> {
     let card = record.card();
     match card.validate() {
         Ok(report) => card_report(card, &json!({"validation":report})),
@@ -221,11 +221,11 @@ fn data_rows(rows: &mut Vec<Report>, data: &PropertyData) {
     match data {
         PropertyData::Density { kg_m3 } => numbers(rows, "density", &[*kg_m3], "kg/m³"),
         PropertyData::Elasticity { model } => match model {
-            solidcraft_engine::doc::physical_material::Elasticity::Isotropic { young_modulus_pa, poisson_ratio } => {
+            tanit_engine::doc::physical_material::Elasticity::Isotropic { young_modulus_pa, poisson_ratio } => {
                 numbers(rows, "E", &[*young_modulus_pa], "Pa");
                 numbers(rows, "ν", &[*poisson_ratio], "");
             }
-            solidcraft_engine::doc::physical_material::Elasticity::Orthotropic { young_moduli_pa, shear_moduli_pa, poisson_ratios, .. } => {
+            tanit_engine::doc::physical_material::Elasticity::Orthotropic { young_moduli_pa, shear_moduli_pa, poisson_ratios, .. } => {
                 numbers(rows, "E1, E2, E3", young_moduli_pa, "Pa");
                 numbers(rows, "G12, G23, G31", shear_moduli_pa, "Pa");
                 numbers(rows, "ν12, ν23, ν31", poisson_ratios, "");
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn invalid_and_oversized_candidates_never_keep_a_previous_review() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         let doc = app.session.doc.clone();
         let mut window = ReviewWindow { input: candidate().to_string(), ..Default::default() };
         window.review(&mut app);
@@ -360,7 +360,7 @@ mod tests {
 
     #[test]
     fn executing_json_validation_does_not_open_the_inspector() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.run("material.properties.validate", json!({"card":candidate()})).unwrap();
         assert!(app.material_card_review.is_none());
     }

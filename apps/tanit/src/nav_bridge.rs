@@ -23,8 +23,8 @@ use std::time::{Duration, Instant};
 
 use egui::Context;
 use serde_json::{Value, json};
-use solidcraft_ui_egui::SolveApp;
-use solidcraft_ui_egui::space_mouse::{
+use tanit_ui_egui::SolveApp;
+use tanit_ui_egui::space_mouse::{
     BRIDGE_VIEWS, ButtonSet, Buttons, CapTravel, bridge_device, bridge_step, cap_shares_frame, device_app_views, drag_travel,
 };
 
@@ -409,7 +409,7 @@ impl NavBridge {
             _ => {
                 // The app went (or stopped being read): a 3D mouse reader names its own device each
                 // frame, and without one there is none.
-                if app.space_mouse.device.as_deref().is_some_and(|device| device.starts_with(solidcraft_ui_egui::space_mouse::BRIDGE_DEVICE_PREFIX)) {
+                if app.space_mouse.device.as_deref().is_some_and(|device| device.starts_with(tanit_ui_egui::space_mouse::BRIDGE_DEVICE_PREFIX)) {
                     app.space_mouse.device = None;
                 }
             }
@@ -492,7 +492,7 @@ mod tests {
 
     /// A focused app with a document open, the bridge on and a device app connected that reads `device`.
     fn connected_app(bridge: &NavBridge) -> (SolveApp, Context) {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         app.preferences.nav_bridge_enabled = true;
         let ctx = Context::default();
@@ -508,8 +508,8 @@ mod tests {
     /// every 3D mouse preference applied, and the app's device is the 3D mouse read.
     #[test]
     fn a_device_apps_motion_reaches_the_view_as_a_3d_mouses_would() {
-        use solidcraft_ui_egui::prefs::SpaceMouseMotion;
-        use solidcraft_ui_egui::space_mouse::{Axes, DriverMapping, navigate_frame};
+        use tanit_ui_egui::prefs::SpaceMouseMotion;
+        use tanit_ui_egui::space_mouse::{Axes, DriverMapping, navigate_frame};
         let line = "{\"t\":\"motion\",\"tx\":0.5,\"ty\":-0.25,\"tz\":0.1,\"rx\":0.4,\"ry\":-0.3,\"rz\":0.2}\n";
         let cap = Axes { translation: [185, -103, 53], rotation: [152, -119, 86] };
         for model in [SpaceMouseMotion::Object, SpaceMouseMotion::TargetCamera] {
@@ -602,7 +602,7 @@ mod tests {
                 consume(l, &mut mode, &mut shared);
             });
         }
-        let limit = solidcraft_ui_egui::space_mouse::MAX_CAP_TRAVEL;
+        let limit = tanit_ui_egui::space_mouse::MAX_CAP_TRAVEL;
         for value in shared.travel.left() {
             assert!(value.is_finite() && value.abs() <= limit, "{value}");
         }
@@ -701,7 +701,7 @@ mod tests {
 
     #[test]
     fn each_frame_hands_the_view_the_motion_and_passes_the_preferences_on() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         let ctx = Context::default();
         ctx.run_ui(egui::RawInput { focused: true, ..Default::default() }, |_| {}).textures_delta.clear();
@@ -811,8 +811,8 @@ mod tests {
         app.preferences.look_at_anim = false;
         feed(&mut bridge.shared.lock().unwrap(), &mut Mode::default(), "{\"t\":\"view\",\"name\":\"top\"}\n");
         bridge.tick_at(&mut app, &ctx, Instant::now());
-        let mut top = solidcraft_viewport::Camera::default();
-        top.set_view(solidcraft_viewport::StandardView::Top);
+        let mut top = tanit_viewport::Camera::default();
+        top.set_view(tanit_viewport::StandardView::Top);
         let target = app.cam_anim.map_or(app.cam, |a| a.to);
         assert_eq!((target.yaw, target.pitch), (top.yaw, top.pitch));
         let (mut off, ctx) = connected_app(&bridge);

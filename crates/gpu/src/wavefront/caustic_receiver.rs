@@ -4,7 +4,7 @@
 use super::{ImageRequest, JobOptions, ProductScene, Result, bounded, core, invalid, scene_error};
 use cad_geom::mesh_qualification::{Axis3, BoxCertificateError, certify_box_front};
 use sha2::{Digest, Sha256};
-use solidcraft_render::ProductMesh;
+use tanit_render::ProductMesh;
 
 pub(super) const CENTRE_X: f64 = 14.34129;
 pub(super) const SIDE: f64 = 0.42;
@@ -30,21 +30,21 @@ pub(super) struct Fixture {
 
 /// The held-out budget certifies this exact pinhole camera, not just its
 /// scalar orbit settings: pixel indices also depend on roll and view frame.
-fn adaptive_pilot_camera(step: u32) -> Option<solidcraft_viewport::Camera> {
+fn adaptive_pilot_camera(step: u32) -> Option<tanit_viewport::Camera> {
     let pose = match step {
         0 => 0.0,
         6 => 1.0,
         18 => -1.0,
         _ => return None,
     };
-    Some(solidcraft_viewport::Camera {
+    Some(tanit_viewport::Camera {
         target: super::Vec3::new(58.0, -35.0, 104.0),
         yaw: 0.30 + pose * 0.10,
         pitch: 0.15 - pose * 0.045,
         roll: 0.0,
         distance: 230.0,
         fov: 0.65,
-        up: solidcraft_viewport::UpAxis::Z,
+        up: tanit_viewport::UpAxis::Z,
         frame: None,
     })
 }
@@ -341,9 +341,9 @@ impl Fixture {
         }
         let body = match (self.screen, scene.meshes.as_slice()) {
             (Screen::OpusPairedY { geometry }, [receiver, rotor]) => {
-                let t = solidcraft_render::transmission::Transmission::new(super::Vec3::new(0.0008, 0.0008, 0.0008), None)
+                let t = tanit_render::transmission::Transmission::new(super::Vec3::new(0.0008, 0.0008, 0.0008), None)
                     .map_err(|e| scene_error(format!("invalid calibrated rotor transmission: {e}")))?;
-                let surface = solidcraft_viewport::surface::OpaqueSurface::new(super::Vec3::new(0., 0., 0.), 0., 0.5, 1.52)
+                let surface = tanit_viewport::surface::OpaqueSurface::new(super::Vec3::new(0., 0., 0.), 0., 0.5, 1.52)
                     .map_err(|e| scene_error(format!("invalid calibrated rotor surface: {e}")))?;
                 if rotor.name != "Rotor - twelve facet convex glass"
                     || rotor.opacity != 1.0
@@ -458,7 +458,7 @@ impl Fixture {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_viewport::{UpAxis, ViewFrame};
+    use tanit_viewport::{UpAxis, ViewFrame};
 
     #[test]
     fn adaptive_budget_is_bound_to_the_complete_camera() {
@@ -472,9 +472,9 @@ mod tests {
             .unwrap();
             assert_eq!(adaptive_pilot_camera(step), Some(expected));
 
-            let rolled = solidcraft_viewport::Camera { roll: std::f64::consts::PI, ..expected };
-            let y_up = solidcraft_viewport::Camera { up: UpAxis::Y, ..expected };
-            let framed = solidcraft_viewport::Camera { frame: ViewFrame::new(crate::wavefront::Vec3::X, crate::wavefront::Vec3::Z), ..expected };
+            let rolled = tanit_viewport::Camera { roll: std::f64::consts::PI, ..expected };
+            let y_up = tanit_viewport::Camera { up: UpAxis::Y, ..expected };
+            let framed = tanit_viewport::Camera { frame: ViewFrame::new(crate::wavefront::Vec3::X, crate::wavefront::Vec3::Z), ..expected };
             for moved in [rolled, y_up, framed] {
                 assert_ne!(moved.basis(), expected.basis());
                 assert_ne!(adaptive_pilot_camera(step), Some(moved));

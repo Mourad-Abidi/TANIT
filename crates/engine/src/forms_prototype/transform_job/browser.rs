@@ -4,9 +4,9 @@ use super::*;
 use crate::geom::{Mesh, MeshBufferLimits, MeshIndex, MeshIndexWire};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use solidcraft_feature_forms::{Cage, SurfacePreview, hierarchy::MAX_DEPTH};
-use solidcraft_kernel::api::Vec3;
 use std::io::Write;
+use tanit_feature_forms::{Cage, SurfacePreview, hierarchy::MAX_DEPTH};
+use tanit_kernel::api::Vec3;
 
 const VERSION: u32 = 1;
 const MAX_POINTS: usize = 65_536;
@@ -134,7 +134,7 @@ fn bounded_cage(cage: &Cage) -> bool {
         && cage.vertex_creases.iter().all(|point| point.vertex < cage.points.len() && point.sharpness.is_finite())
 }
 fn bounded_definition(definition: &doc::forms::Definition, levels: usize) -> bool {
-    levels <= solidcraft_feature_forms::MAX_LEVELS
+    levels <= tanit_feature_forms::MAX_LEVELS
         && bounded_cage(&definition.cage)
         && definition.parameters.path.len() <= MAX_POINTS
         && definition.hierarchy.as_ref().is_none_or(|h| {
@@ -407,7 +407,7 @@ mod tests {
         let positions: Vec<_> = ids
             .iter()
             .map(|&id| {
-                let p = solidcraft_kernel::form_maths::numeric(points[id], center, form.placement.axes, move_by, turn, scale, 1.0).unwrap();
+                let p = tanit_kernel::form_maths::numeric(points[id], center, form.placement.axes, move_by, turn, scale, 1.0).unwrap();
                 [p.x, p.y, p.z]
             })
             .collect();

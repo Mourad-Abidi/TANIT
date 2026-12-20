@@ -74,7 +74,7 @@ impl Test {
 
 #[test]
 fn action_set_row_rects_follow_button_order_and_spacing() {
-    let gap = solidcraft_theme::Tokens::get().space_4;
+    let gap = tanit_theme::Tokens::get().space_4;
     for purpose in ["plain", "exit"] {
         for overflow in [false, true] {
             let mut children = vec![json!({"id":"test/cancel","kind":action()}), json!({"id":"test/apply","kind":action()})];
@@ -84,7 +84,7 @@ fn action_set_row_rects_follow_button_order_and_spacing() {
             let mut test = Test::new(json!({"action_set":{"purpose":purpose,"children":children}}));
             for width in [720.0, 320.0, 144.0] {
                 test.frame_at_width(width, vec![]);
-                let rect = |handle| solidcraft_ui_registry::rect_of(handle).unwrap();
+                let rect = |handle| tanit_ui_registry::rect_of(handle).unwrap();
                 let mut buttons = vec![rect("intent:test/cancel"), rect("intent:test/apply")];
                 if overflow {
                     buttons.push(rect("intent:test"));
@@ -118,16 +118,16 @@ fn sections_keep_their_left_edge_after_exit_actions_and_modal_contents_are_inset
         section("test/first", "Actions", vec![exit]), {"id":"test/divider","kind":"separator"},
         section("test/second", "Fields", vec![modal])]}}));
     test.frame(vec![]);
-    let heading = |name| solidcraft_ui_registry::rect_of(&format!("dialog:heading:{name}")).unwrap();
+    let heading = |name| tanit_ui_registry::rect_of(&format!("dialog:heading:{name}")).unwrap();
     assert_eq!(heading("Actions").left(), heading("Fields").left());
     let measured = &test.state.modules[&test.d.module].measured;
     let frame = measured[&NodeId::new("test/modal").unwrap()];
     let body = measured[&NodeId::new("test/body").unwrap()];
     let title = heading("Preview");
-    let content = frame.shrink(solidcraft_theme::Tokens::get().space_12);
+    let content = frame.shrink(tanit_theme::Tokens::get().space_12);
     assert!(content.contains_rect(title) && content.contains_rect(body), "{frame:?}, {title:?}, {body:?}");
     test.frame(vec![]);
-    let behind = solidcraft_ui_registry::rect_of("intent:test/a").unwrap().center();
+    let behind = tanit_ui_registry::rect_of("intent:test/a").unwrap().center();
     test.frame(pointer(behind, true));
     test.frame(pointer(behind, false));
     assert!(!test.intents().iter().any(|i| i.act == Act::Activate));
@@ -149,7 +149,7 @@ fn status_line_only_activates_enabled_actions() {
     };
     frame(vec![]);
     for id in ["test/disabled", "test/enabled"] {
-        let center = solidcraft_ui_registry::rect_of(id).unwrap().center();
+        let center = tanit_ui_registry::rect_of(id).unwrap().center();
         frame(pointer(center, true));
         frame(pointer(center, false));
     }
@@ -166,7 +166,7 @@ fn action_click_and_accessible_name() {
     let output = test.frame(vec![]);
     let tree = output.platform_output.accesskit_update.unwrap();
     assert!(tree.nodes.iter().any(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label() == Some("Apply this change")));
-    let center = solidcraft_ui_registry::rect_of("intent:test").unwrap().center();
+    let center = tanit_ui_registry::rect_of("intent:test").unwrap().center();
     test.frame(pointer(center, true));
     test.frame(pointer(center, false));
     let activated: Vec<_> = test.intents().into_iter().filter(|i| i.act == Act::Activate).collect();
@@ -192,7 +192,7 @@ fn translated_and_user_labels_share_one_stable_action_identity() {
             .0
     };
     let english = name(&test.frame(vec![]), "Cancel");
-    let _locale = solidcraft_ui_text::scope("de");
+    let _locale = tanit_ui_text::scope("de");
     assert_eq!(name(&test.frame(vec![]), "Abbrechen"), english);
     if let NodeKind::Action(a) = &mut test.d.root.kind {
         a.label = Text::User("Cancel".into());
@@ -202,7 +202,7 @@ fn translated_and_user_labels_share_one_stable_action_identity() {
 
 fn open_menu(test: &mut Test, trigger: &str) {
     test.frame(vec![]);
-    let pos = solidcraft_ui_registry::rect_of(trigger).unwrap().center();
+    let pos = tanit_ui_registry::rect_of(trigger).unwrap().center();
     test.frame(pointer(pos, true));
     test.frame(pointer(pos, false));
     for _ in 0..3 {
@@ -285,7 +285,7 @@ fn disabled_slider_release_cancels_only_a_live_preview() {
         let mut test = Test::new(number(policy));
         test.d.root.hints.continuous = Some(Continuous(true));
         test.frame(vec![]);
-        let rect = solidcraft_ui_registry::rect_of("intent:test").unwrap();
+        let rect = tanit_ui_registry::rect_of("intent:test").unwrap();
         let to = egui::pos2(rect.right() - 10.0, rect.center().y);
         test.frame(pointer(rect.center(), true));
         test.frame(vec![egui::Event::PointerMoved(to)]);
@@ -330,7 +330,7 @@ fn menu_rows_route_to_the_action_and_the_embedded_editor() {
         {"id":"test/apply","kind":action()},{"id":"test/depth","kind":number("on_change")}
     ]}}));
     test.frame(vec![]);
-    let trigger = solidcraft_ui_registry::rect_of("intent:test").unwrap().center();
+    let trigger = tanit_ui_registry::rect_of("intent:test").unwrap().center();
     test.frame(pointer(trigger, true));
     test.frame(pointer(trigger, false));
     for _ in 0..3 {
@@ -341,7 +341,7 @@ fn menu_rows_route_to_the_action_and_the_embedded_editor() {
     test.frame(vec![]);
     test.text("3");
     assert!(test.intents().iter().any(|i| i.node == field && i.phase == Phase::Live));
-    let button = solidcraft_ui_registry::rect_of("intent:test/apply").unwrap().center();
+    let button = tanit_ui_registry::rect_of("intent:test/apply").unwrap().center();
     test.frame(pointer(button, true));
     test.frame(pointer(button, false));
     assert!(test.intents().iter().any(|i| i.node.as_str() == "test/apply" && i.act == Act::Activate));
@@ -457,7 +457,7 @@ fn idle_angle_matches_the_kit_angle_field_and_keeps_exact_radians_on_blur() {
     assert!(!expected.contains("28.64788975654116"));
     let output = test.frame(vec![]);
     assert!(text_shapes(&output).any(|s| s.galley.text() == expected));
-    let pos = solidcraft_ui_registry::rect_of("intent:test").unwrap().center();
+    let pos = tanit_ui_registry::rect_of("intent:test").unwrap().center();
     test.frame(pointer(pos, true));
     test.frame(pointer(pos, false));
     test.frame(vec![]);
@@ -498,8 +498,8 @@ fn reference_picks_precede_clear_and_fit_in_the_control_row() {
     kind["value"]["value"] = json!({"reference":["Face:2"]});
     let mut test = Test::new(kind);
     test.frame(vec![]);
-    let pick = solidcraft_ui_registry::rect_of("intent:test").unwrap();
-    let clear = solidcraft_ui_registry::rect_of("intent:test:clear").unwrap();
+    let pick = tanit_ui_registry::rect_of("intent:test").unwrap();
+    let clear = tanit_ui_registry::rect_of("intent:test:clear").unwrap();
     assert!(pick.is_positive() && clear.is_positive() && pick.right() <= clear.left() && clear.right() <= 720.0);
     test.frame(pointer(clear.center(), true));
     test.frame(pointer(clear.center(), false));
@@ -511,7 +511,7 @@ fn slider_releases_the_last_live_value_even_without_a_snapshot_update() {
     let mut test = Test::new(number("on_release"));
     test.d.root.hints.continuous = Some(Continuous(true));
     test.frame(vec![]);
-    let rect = solidcraft_ui_registry::rect_of("intent:test").unwrap();
+    let rect = tanit_ui_registry::rect_of("intent:test").unwrap();
     let from = egui::pos2(rect.left() + rect.width() * 0.3, rect.center().y);
     let to = egui::pos2(rect.left() + rect.width() * 0.7, rect.center().y);
     test.frame(pointer(from, true));
@@ -528,7 +528,7 @@ fn a_slider_hidden_mid_drag_commits_its_last_live_value() {
     let mut test = Test::new(number("on_release"));
     test.d.root.hints.continuous = Some(Continuous(true));
     test.frame(vec![]);
-    let rect = solidcraft_ui_registry::rect_of("intent:test").unwrap();
+    let rect = tanit_ui_registry::rect_of("intent:test").unwrap();
     let from = egui::pos2(rect.left() + rect.width() * 0.3, rect.center().y);
     let to = egui::pos2(rect.left() + rect.width() * 0.7, rect.center().y);
     test.frame(pointer(from, true));
@@ -581,7 +581,7 @@ fn blur_submits_the_focused_field() {
     test.state.apply_effects(&test.ctx, &[(test.d.instance.clone(), Effect::FocusRequest { node: depth.clone(), reason: FocusReason::User })]);
     test.frame(vec![]);
     test.text("5");
-    let control = solidcraft_ui_registry::rect_of("intent:test/apply").unwrap().center();
+    let control = tanit_ui_registry::rect_of("intent:test/apply").unwrap().center();
     test.frame(pointer(control, true));
     test.frame(pointer(control, false));
     test.frame(vec![]);
@@ -688,7 +688,7 @@ fn on_submit_slider_only_sends_the_released_value() {
     let mut test = Test::new(number("on_submit"));
     test.d.root.hints.continuous = Some(Continuous(true));
     test.frame(vec![]);
-    let rect = solidcraft_ui_registry::rect_of("intent:test").unwrap();
+    let rect = tanit_ui_registry::rect_of("intent:test").unwrap();
     let from = rect.center();
     let to = egui::pos2(rect.right() - 10.0, from.y);
     test.frame(pointer(from, true));
@@ -740,7 +740,7 @@ fn gallery_choice_popup_accepts_an_option_outside_the_parent_menu() {
     choice["value"]["value"] = json!({"choice":["0"]});
     let mut test = Test::new(json!({"action_set":{"purpose":"gallery","children":[{"id":"test/choice","kind":choice}]}}));
     test.frame(vec![]);
-    let trigger = solidcraft_ui_registry::rect_of("intent:test").unwrap().center();
+    let trigger = tanit_ui_registry::rect_of("intent:test").unwrap().center();
     test.frame(pointer(trigger, true));
     test.frame(pointer(trigger, false));
     for _ in 0..3 {
@@ -754,7 +754,7 @@ fn gallery_choice_popup_accepts_an_option_outside_the_parent_menu() {
     for _ in 0..3 {
         test.frame(vec![]);
     }
-    let option = solidcraft_ui_registry::rect_of("dialog:list:5").unwrap().center();
+    let option = tanit_ui_registry::rect_of("dialog:list:5").unwrap().center();
     test.frame(pointer(option, true));
     assert!(test.state.modules[&test.d.module].open_menus.contains(&test.d.root.id));
     test.frame(pointer(option, false));
@@ -770,7 +770,7 @@ fn arrow_navigation_reaches_the_menu_numeric_editor() {
         {"id":"test/action","kind":action()},{"id":"test/depth","kind":number("on_submit")}
     ]}}));
     test.frame(vec![]);
-    let trigger = solidcraft_ui_registry::rect_of("intent:test").unwrap().center();
+    let trigger = tanit_ui_registry::rect_of("intent:test").unwrap().center();
     test.frame(pointer(trigger, true));
     test.frame(pointer(trigger, false));
     for _ in 0..3 {

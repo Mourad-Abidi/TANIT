@@ -1,6 +1,6 @@
 use super::*;
-use solidcraft_derive::json;
-use solidcraft_doc::weld::{WeldNdt, WeldSettings};
+use tanit_derive::json;
+use tanit_doc::weld::{WeldNdt, WeldSettings};
 
 fn run(s: &mut Session, p: Value) -> Value {
     s.execute(CMD, &p).unwrap_or_else(|e| panic!("{CMD}: {e}"))
@@ -301,10 +301,10 @@ fn a_weld_on_the_other_side_alone_is_one_other_row() {
 /// the header test above keeps the columns of version 1 where they are.
 #[test]
 fn every_size_key_and_ndt_method_has_a_column_and_the_first_columns_stay() {
-    for key in solidcraft_doc::weld::SIZE_KEYS {
+    for key in tanit_doc::weld::SIZE_KEYS {
         assert!(SIZE_COLUMNS.contains(key) || LATER_SIZE_COLUMNS.contains(key), "size key `{key}` has no CSV column: add it after the last column");
     }
-    for method in solidcraft_doc::weld::NDT_METHODS {
+    for method in tanit_doc::weld::NDT_METHODS {
         assert!(NDT_COLUMNS.contains(method), "NDT method `{method}` has no CSV column: add it after the last column");
     }
     assert_eq!(NDT_COLUMNS[..5], ["VT", "PT", "MT", "UT", "RT"]);

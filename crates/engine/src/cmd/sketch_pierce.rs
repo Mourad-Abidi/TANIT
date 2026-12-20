@@ -1,11 +1,11 @@
 //! Pierce (#3599), `sketch.constraint.pierce`. A point of the sketch being edited is held where a curve of an earlier sketch crosses this sketch's
 //! plane. The constraint keeps the curve in world coordinates; the sketch's links refresh it
-//! (`solidcraft_doc::project::pierced_curve`), so the point follows the other sketch, and the
+//! (`tanit_doc::project::pierced_curve`), so the point follows the other sketch, and the
 //! solve puts it on the crossing.
 
 use serde_json::Value;
-use solidcraft_doc::FeatureKind;
-use solidcraft_sketch::ConstraintKind;
+use tanit_doc::FeatureKind;
+use tanit_sketch::ConstraintKind;
 
 use super::sketch::{constrain_reply, point_ref};
 use super::sketch_store;
@@ -61,7 +61,7 @@ fn c_pierce(s: &mut Session, p: &Value) -> Result<Value> {
     // The other sketch is placed into this sketch's frame.
     let component = s.doc.feature(id).map_or(0, |f| f.component);
     let frame = s.doc.component_transform(component);
-    let world = solidcraft_doc::project::pierced_curve(&s.doc, &state, (component, &frame), other_id, curve_id, &plane)
+    let world = tanit_doc::project::pierced_curve(&s.doc, &state, (component, &frame), other_id, curve_id, &plane)
         .map_err(|e| bad(cmd, format!("the pierced curve: {e}")))?;
     let curve_id = curve_id.to_string();
     constrain_reply(s, p, cmd, |sk| {

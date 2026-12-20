@@ -2,16 +2,16 @@
 //! picks the shortest standard length that reaches the thread, and `inspect.fastener_rationalize`
 //! checks that a longer screw still fits where one is already seated.
 //!
-//! The stack is the kernel's: [`solidcraft_feature_holes::hole_stacks_route::hole_stacks`] finds the bores that line up
+//! The stack is the kernel's: [`tanit_feature_holes::hole_stacks_route::hole_stacks`] finds the bores that line up
 //! through touching bodies (and the holes in no stack, as a stack of one layer) from the exact
 //! faces; this module reads its layers (a seat along the axis, the layers beyond it, the
 //! narrowest bore of each) and does bookkeeping on lengths. What is computed here, and how:
 //! along-axis distances and the offset of a seat from an axis by
-//! [`solidcraft_kernel::affine::distance_along`] (the dot product, from the kernel) and the unit
-//! axes square to a hole's axis by [`solidcraft_kernel::affine::frame_axes`]; the offset is
+//! [`tanit_kernel::affine::distance_along`] (the dot product, from the kernel) and the unit
+//! axes square to a hole's axis by [`tanit_kernel::affine::frame_axes`]; the offset is
 //! then the square root of the sum of the squares of two such distances. The rest is Vec3
 //! addition and scaling for sample points, and point classification
-//! ([`solidcraft_kernel::Body::classify_points`]) against the exact bodies. No vector method
+//! ([`tanit_kernel::Body::classify_points`]) against the exact bodies. No vector method
 //! (dot, cross, normalize, distance, angle) is called here.
 //!
 //! A blind tapped hole is given a bottoming clearance of two thread pitches: the longest screw
@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_kernel::affine::distance_along;
+use tanit_kernel::affine::distance_along;
 
 use super::{Head, HoleWall, Shape, shape, unified};
 use crate::params::{bad, bool_, num};
@@ -49,7 +49,7 @@ fn mm(x: f64) -> String {
 /// The unit axes square to a hole's axis.
 fn square_axes(axis: Vec3) -> Option<[Vec3; 2]> {
     let reference = if axis.x.abs() < 0.9 { Vec3::X } else { Vec3::Y };
-    let [x, y] = solidcraft_kernel::affine::frame_axes(axis.into(), reference.into()).ok()?;
+    let [x, y] = tanit_kernel::affine::frame_axes(axis.into(), reference.into()).ok()?;
     Some([Vec3::from(x), Vec3::from(y)])
 }
 
@@ -112,7 +112,7 @@ struct Run {
 
 /// The assembly's runs of holes, with the bodies to look through.
 pub(crate) struct Scene {
-    st: Arc<solidcraft_doc::ModelState>,
+    st: Arc<tanit_doc::ModelState>,
     /// The bodies that are not standard parts.
     solids: Vec<usize>,
     runs: Vec<Run>,
@@ -170,13 +170,9 @@ impl Scene {
                 bodies.push(&b.body);
             }
         }
-        let o = solidcraft_feature_holes::hole_stacks_data::Options {
-            touching: TOUCHING,
-            axis_tolerance: AXIS_TOLERANCE,
-            slots: true,
-            diameters: Vec::new(),
-        };
-        let out = solidcraft_feature_holes::hole_stacks_route::hole_stacks(&bodies, &o).map_err(|e| bad(cmd, e.to_string()))?;
+        let o =
+            tanit_feature_holes::hole_stacks_data::Options { touching: TOUCHING, axis_tolerance: AXIS_TOLERANCE, slots: true, diameters: Vec::new() };
+        let out = tanit_feature_holes::hole_stacks_route::hole_stacks(&bodies, &o).map_err(|e| bad(cmd, e.to_string()))?;
         let mut runs = Vec::new();
         for stack in &out.stacks {
             let mut layers: Vec<Layer> =
@@ -274,7 +270,7 @@ impl Scene {
             self.st
                 .bodies
                 .get(*i)
-                .is_some_and(|b| b.body.classify_points(points).is_ok_and(|c| c.iter().all(|c| matches!(c, solidcraft_kernel::PointClass::Outside))))
+                .is_some_and(|b| b.body.classify_points(points).is_ok_and(|c| c.iter().all(|c| matches!(c, tanit_kernel::PointClass::Outside))))
         })
     }
 
@@ -302,7 +298,7 @@ impl Scene {
 /// shank runs in the world: −z of its frame.
 pub(crate) fn seat_of(s: &Session, occurrence: u64) -> (Vec3, Vec3) {
     let m = super::world_of(s, occurrence);
-    (solidcraft_doc::apply_point(&m, Vec3::ZERO), solidcraft_doc::apply_vector(&m, Vec3::Z) * -1.0)
+    (tanit_doc::apply_point(&m, Vec3::ZERO), tanit_doc::apply_vector(&m, Vec3::Z) * -1.0)
 }
 
 /// A screw's nominal diameter, for the thread test, and its thread pitch.

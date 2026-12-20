@@ -1,6 +1,6 @@
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 use super::*;
 use crate::Services;
@@ -10,7 +10,7 @@ use crate::dialogs::{Kind, apply_commands, preview_commands};
 /// through the origin, a tappet on a slider along +X, its end on the cam, and a spare part on a
 /// revolute joint of its own.
 fn valve() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let mut run = |id: &str, p: Value| s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
     run("component.create", json!({"name": "Base"}));
     run("solid.box", json!({"length": 4, "width": 4, "height": 4, "corner": [-80, -80, -20]}));
@@ -97,7 +97,7 @@ fn a_picked_cam_edge_makes_the_cam() {
     assert_eq!(l.lift.len(), 360);
     // A quarter turn lowers the knife tappet from 40 to √(30² − 10²).
     app.run("joint.drive", json!({"joint": "Cam", "value": 90})).unwrap();
-    let v = solidcraft_engine::doc::joints::joint_values(&app.session.doc.assembly).get(&joint(&app, "Tappet")).cloned().unwrap_or_default();
+    let v = tanit_engine::doc::joints::joint_values(&app.session.doc.assembly).get(&joint(&app, "Tappet")).cloned().unwrap_or_default();
     assert!((v.first().copied().unwrap_or(f64::NAN) - (800f64.sqrt() - 40.0)).abs() < 1e-3, "{v:?}");
 }
 
@@ -149,9 +149,9 @@ fn a_snapped_face_centre_tip_is_kept_by_its_face() {
 #[test]
 fn the_cam_dialog_labels_translate() {
     crate::i18n::install();
-    let de = solidcraft_ui_text::Locale::for_language("de");
+    let de = tanit_ui_text::Locale::for_language("de");
     for (english, german) in [("Cam", "Nocken"), ("Follower", "Stößel"), ("Roller", "Rolle"), ("Tip (optional)", "Spitze (optional)")] {
         assert_eq!(de.label(english), german);
     }
-    assert_eq!(solidcraft_ui_text::Locale::for_language("zh").label("Knife edge"), "尖顶");
+    assert_eq!(tanit_ui_text::Locale::for_language("zh").label("Knife edge"), "尖顶");
 }

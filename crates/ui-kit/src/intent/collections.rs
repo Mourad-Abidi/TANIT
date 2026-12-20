@@ -177,7 +177,7 @@ impl Presenter<'_> {
         if labels.is_empty() {
             labels.push(String::new());
         }
-        let columns: Vec<_> = labels.iter().map(|label| crate::Column::new(label, solidcraft_theme::Tokens::get().form_label_width).flex()).collect();
+        let columns: Vec<_> = labels.iter().map(|label| crate::Column::new(label, tanit_theme::Tokens::get().form_label_width).flex()).collect();
         crate::table_fitted(ui, node.id.as_str(), &columns, "", |ui, table| {
             table.headers(ui, |_ui, _| false);
             let top = ui.next_widget_position().y;

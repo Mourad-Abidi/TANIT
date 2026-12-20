@@ -22,12 +22,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::Value;
-use solidcraft_doc::joints::{self, JointKind, JointOrigin, Snap};
-use solidcraft_doc::{Document, Mat, ModelState, apply_point, mat_inverse, mat_mul};
-use solidcraft_dynamics as dyn_;
-use solidcraft_dynamics::{Force, Mat3, Model, STANDARD_GRAVITY, Settings};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::Vec3;
+use tanit_doc::joints::{self, JointKind, JointOrigin, Snap};
+use tanit_doc::{Document, Mat, ModelState, apply_point, mat_inverse, mat_mul};
+use tanit_dynamics as dyn_;
+use tanit_dynamics::{Force, Mat3, Model, STANDARD_GRAVITY, Settings};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::Vec3;
 
 use super::{MAX_DURATION, Placed, arr, frame_parts, inputs, model_of};
 use crate::cmd::CommandSpec;
@@ -52,7 +52,7 @@ mod math;
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests;
 
-use solidcraft_dynamics::loads::{self, Body, Motion, Wrench};
+use tanit_dynamics::loads::{self, Body, Motion, Wrench};
 
 const CMD: &str = "motion.load_case";
 const CONTRACT: TypedContract<LoadCaseParams> = TypedContract::new();
@@ -597,7 +597,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         None => None,
         Some(path) if path.trim().is_empty() || path.len() >= 4096 => return Err(bad(CMD, "`output_path` must be a file path")),
         Some(path) => {
-            solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
+            tanit_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
             let format = params.format.unwrap_or(if path.to_lowercase().ends_with(".csv") { ExportFormat::Csv } else { ExportFormat::Json });
             Some((path.to_string(), format))
         }
@@ -834,7 +834,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             ExportFormat::Json => serde_json::to_string_pretty(&result).map_err(|e| EngineError::Other(e.to_string()))?,
             ExportFormat::Csv => export::csv(&result),
         };
-        solidcraft_io::write_atomic(Path::new(&path), text.as_bytes(), false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        tanit_io::write_atomic(Path::new(&path), text.as_bytes(), false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         result.output_path = Some(path);
     }
     if params.include_samples != Some(true) {

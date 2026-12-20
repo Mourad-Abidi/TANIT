@@ -1,7 +1,7 @@
 //! Quantise a gesture's exact translation delta in its frozen constraint frame.
 use super::*;
-use solidcraft_kernel::services::form_transform::SnapFrame;
-use solidcraft_ui_kit::BackingTooltipExt as _;
+use tanit_kernel::services::form_transform::SnapFrame;
+use tanit_ui_kit::BackingTooltipExt as _;
 
 pub(super) struct State {
     pub enabled: bool,
@@ -24,8 +24,7 @@ fn step(app: &SolveApp) -> Result<Option<f64>, String> {
     if !app.forms_prototype.translation_snap.enabled {
         return Ok(None);
     }
-    let value =
-        controls::number(app, &app.forms_prototype.translation_snap.increment, solidcraft_engine::doc::expr::Kind::Length).ok_or_else(invalid)?;
+    let value = controls::number(app, &app.forms_prototype.translation_snap.increment, tanit_engine::doc::expr::Kind::Length).ok_or_else(invalid)?;
     if !(0.000001..=100_000.0).contains(&value) {
         return Err(invalid());
     }

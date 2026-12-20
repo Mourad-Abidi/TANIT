@@ -94,11 +94,11 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use solidcraft_kernel::api::FaceHit;
-use solidcraft_kernel::api::record::brep::Curve as RecordCurve;
-use solidcraft_kernel::curves as curve;
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{
+use tanit_kernel::api::FaceHit;
+use tanit_kernel::api::record::brep::Curve as RecordCurve;
+use tanit_kernel::curves as curve;
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{
     Body, BoolOp, KernelError, Members, PointClass, affine, boolean, cylinder, offset_surface, point_closest, segment_closest,
     split_body_by_sheet_where_it_cuts, thicken,
 };
@@ -1425,7 +1425,7 @@ fn flat_normal(b: &Body, sheet: usize, face: usize) -> Result<[f64; 3]> {
     }
 }
 
-fn v3(p: [f64; 3]) -> solidcraft_kernel::api::record::Vec3 {
+fn v3(p: [f64; 3]) -> tanit_kernel::api::record::Vec3 {
     p.into()
 }
 

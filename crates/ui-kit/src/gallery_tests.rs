@@ -5,7 +5,7 @@
 use super::preferences_figures::{ThemeSample, paint_theme_thumbnail};
 use super::*;
 use egui::{Ui, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// The editable state a specimen draws: two values, a selection and a check.
 pub struct Sample {
@@ -596,7 +596,7 @@ pub const ELEMENTS: &[Element] = &[
     element!("catalog_footer_height", |ui, _| {
         let expected = catalog_footer_height(ui);
         catalog_footer(ui, "Click to apply to the selection.");
-        assert_eq!(solidcraft_ui_registry::rect_of("catalog:footer").unwrap().height(), expected);
+        assert_eq!(tanit_ui_registry::rect_of("catalog:footer").unwrap().height(), expected);
     }),
     element!("catalog_footer_with_tip", |ui, _| {
         catalog_footer_with_tip(ui, "Click to apply to the selection.", "Paint and drag assignment are not supported yet.");
@@ -1126,7 +1126,7 @@ pub const ELEMENTS: &[Element] = &[
     }),
     element!("history_marker", |ui, _| {
         let t = Tokens::get();
-        let accent = solidcraft_theme::TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Surface);
+        let accent = tanit_theme::TabAccent::for_ramp(&t, tanit_theme::AccentRamp::Surface);
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(t.space_24 * 7.0, t.space_12), egui::Sense::hover());
             ui.painter().rect_filled(rect, 0.0, t.panel);
@@ -1532,7 +1532,7 @@ pub const ELEMENTS: &[Element] = &[
     element!("table_groups", |ui, s| {
         table_custom(ui, "groups", &[Column::new("Name", 1.0).flex(), Column::new("Value", 1.0).flex()], "Empty", |ui, table| {
             table.headers(ui, |_, _| false);
-            if table.group(ui, "parameters", solidcraft_ui_text::tr_by_id("ui.table.gallery.parameters"), 2, &mut s.checked).clicked() {
+            if table.group(ui, "parameters", tanit_ui_text::tr_by_id("ui.table.gallery.parameters"), 2, &mut s.checked).clicked() {
                 ui.ctx().request_repaint();
             }
             if s.checked {
@@ -1545,7 +1545,7 @@ pub const ELEMENTS: &[Element] = &[
             }
             let key = ui.scope_id().with("gallery_collapsed_group");
             let mut open = ui.data_mut(|data| *data.get_temp_mut_or(key, false));
-            table.group(ui, "configurations", solidcraft_ui_text::tr_by_id("ui.table.gallery.configurations"), 1, &mut open);
+            table.group(ui, "configurations", tanit_ui_text::tr_by_id("ui.table.gallery.configurations"), 1, &mut open);
             ui.data_mut(|data| data.insert_temp(key, open));
             if open {
                 table.row(ui, "Default", false, |row| {
@@ -1821,14 +1821,14 @@ pub const ELEMENTS: &[Element] = &[
         let t = Tokens::get();
         for open in [true, false] {
             let (rect, _) = ui.allocate_exact_size(vec2(t.form_close_size, t.form_close_size), egui::Sense::hover());
-            ui.push_id(open, |ui| disclosure_button_at(ui, rect, open, solidcraft_ui_text::tr_label(if open { "Collapse" } else { "Expand" })));
+            ui.push_id(open, |ui| disclosure_button_at(ui, rect, open, tanit_ui_text::tr_label(if open { "Collapse" } else { "Expand" })));
         }
     }),
     element!("panel_disclosure_button_at", |ui, _| {
         let t = Tokens::get();
         for open in [true, false] {
             let (rect, _) = ui.allocate_exact_size(vec2(t.form_close_size, t.form_close_size), egui::Sense::hover());
-            ui.push_id(open, |ui| panel_disclosure_button_at(ui, rect, open, solidcraft_ui_text::tr_label(if open { "Collapse" } else { "Expand" })));
+            ui.push_id(open, |ui| panel_disclosure_button_at(ui, rect, open, tanit_ui_text::tr_label(if open { "Collapse" } else { "Expand" })));
         }
     }),
     element!("dropdown_indicator", |ui, _| {
@@ -2120,7 +2120,7 @@ pub const ELEMENTS: &[Element] = &[
         let (rect, response) = ui.allocate_exact_size(vec2(t.form_button_height * 3.0, t.form_button_height * 2.0), egui::Sense::click());
         ui.painter().add(persistent_button_shape(ui, &response, rect));
         ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Selected", crate::type_face::semibold(t.font_label), t.selected_ink);
-        solidcraft_ui_registry::publish_target("gallery:persistent_button", rect);
+        tanit_ui_registry::publish_target("gallery:persistent_button", rect);
     }),
     element!("native_button_focus", "gallery:native_button_focus", Some("gallery:native_button_focus"), |ui, _| {
         let t = Tokens::get();
@@ -2128,7 +2128,7 @@ pub const ELEMENTS: &[Element] = &[
         response.request_focus();
         ui.painter().rect_filled(rect, t.radius_sm, t.control_fill);
         ui.painter().add(native_button_focus(ui, &response, rect));
-        solidcraft_ui_registry::publish_target("gallery:native_button_focus", rect);
+        tanit_ui_registry::publish_target("gallery:native_button_focus", rect);
     }),
     element!("button", "dialog:row:Gallery", Some("dialog:button:Gallery:Add"), |ui, _| {
         row(ui, "Gallery", |ui| {
@@ -2189,7 +2189,7 @@ pub const ELEMENTS: &[Element] = &[
     }),
     element!("icon_button_colored", |ui, _| {
         let (rect, _) = ui.allocate_exact_size(vec2(row_height(), row_height()), egui::Sense::hover());
-        icon_button_colored(ui, rect, "refresh", "Refresh", Some(solidcraft_theme::Tokens::get().text));
+        icon_button_colored(ui, rect, "refresh", "Refresh", Some(tanit_theme::Tokens::get().text));
     }),
     element!("icon_button_at", |ui, _| {
         let (rect, _) = ui.allocate_exact_size(vec2(row_height(), row_height()), egui::Sense::hover());
@@ -2333,7 +2333,7 @@ pub fn example(ui: &mut Ui, element: &Element) -> (&'static str, Option<&'static
         // actual shadow bounds as part of the gallery sample, keeping the paint guard strict.
         ui.expand_to_include_rect(rect + Menu::frame().shadow.margin());
     }
-    solidcraft_ui_registry::publish_rect("gallery:allocation", rect);
+    tanit_ui_registry::publish_rect("gallery:allocation", rect);
     (element.rect, element.handle)
 }
 
@@ -2347,22 +2347,22 @@ fn every_element_has_geometry_and_stays_in_its_allocation_in_both_themes() {
 /// `context()`.
 #[cfg(any(test, feature = "test-support"))]
 pub fn check_elements(elements: &[Element], context: fn() -> egui::Context) {
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         for element in elements {
             let name = element.name;
             let ctx = context();
             ctx.set_visuals(if dark { egui::Visuals::dark() } else { egui::Visuals::light() });
             for pass in 0..3 {
                 let events = if element.name.starts_with("checkbox_hovered") && pass > 0 {
-                    vec![egui::Event::PointerMoved(solidcraft_ui_registry::rect_of("gallery:allocation").expect("hover allocation").center())]
+                    vec![egui::Event::PointerMoved(tanit_ui_registry::rect_of("gallery:allocation").expect("hover allocation").center())]
                 } else if element.name == "table_selection" && pass > 0 {
-                    vec![egui::Event::PointerMoved(solidcraft_ui_registry::rect_of("dialog:table:selection:Depth").expect("hover row").center())]
+                    vec![egui::Event::PointerMoved(tanit_ui_registry::rect_of("dialog:table:selection:Depth").expect("hover row").center())]
                 } else {
                     vec![]
                 };
-                solidcraft_ui_registry::clear_handles();
+                tanit_ui_registry::clear_handles();
                 let mut allocation = egui::Rect::NOTHING;
                 let mut published = ("", None);
                 let mut output = ctx.run_ui(
@@ -2384,12 +2384,12 @@ pub fn check_elements(elements: &[Element], context: fn() -> egui::Context) {
                     },
                 );
                 output.textures_delta.clear();
-                let rect = solidcraft_ui_registry::rect_of(published.0).unwrap_or_else(|| panic!("{name}: missing {}", published.0));
+                let rect = tanit_ui_registry::rect_of(published.0).unwrap_or_else(|| panic!("{name}: missing {}", published.0));
                 assert!(rect.is_finite() && rect.is_positive(), "{name}: {rect:?}");
                 assert!(allocation.expand(1.0).contains_rect(rect), "{name}: {rect:?} outside {allocation:?}");
                 if let Some(handle) = published.1 {
                     assert!(
-                        rect.contains(solidcraft_ui_registry::handle_at(handle).unwrap_or_else(|| panic!("{name}: missing {handle}"))),
+                        rect.contains(tanit_ui_registry::handle_at(handle).unwrap_or_else(|| panic!("{name}: missing {handle}"))),
                         "{name}: handle outside {rect:?}"
                     );
                 }
@@ -2411,7 +2411,7 @@ pub fn check_elements(elements: &[Element], context: fn() -> egui::Context) {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }
 
 #[test]
@@ -2423,7 +2423,7 @@ fn apply_does_not_submit_and_obeys_validation() {
             action = footer(ui, "OK", "Cancel", enabled, Footer { apply: Some("Apply"), ..Default::default() });
         };
         super::test_support::frame(&ctx, vec![], &mut draw);
-        let at = solidcraft_ui_registry::handle_at("dialog:apply").unwrap();
+        let at = tanit_ui_registry::handle_at("dialog:apply").unwrap();
         super::test_support::frame(&ctx, super::test_support::pointer(at, true), &mut draw);
         super::test_support::frame(&ctx, super::test_support::pointer(at, false), &mut draw);
         assert_eq!(action, if enabled { Action::Apply } else { Action::None });
@@ -2438,7 +2438,7 @@ fn picked_item_remove_and_paired_values_have_independent_targets() {
         removed = list_row(ui, "point-1", "Point 1").clicked();
     };
     super::test_support::frame(&ctx, vec![], &mut draw);
-    let at = solidcraft_ui_registry::handle_at("dialog:list:point-1:remove").unwrap();
+    let at = tanit_ui_registry::handle_at("dialog:list:point-1:remove").unwrap();
     super::test_support::frame(&ctx, super::test_support::pointer(at, true), &mut draw);
     super::test_support::frame(&ctx, super::test_support::pointer(at, false), &mut draw);
     assert!(removed);
@@ -2449,9 +2449,9 @@ fn picked_item_remove_and_paired_values_have_independent_targets() {
         value_pair(ui, "Position", [&mut x, &mut y], ["X", "Y"], None);
     };
     super::test_support::frame(&ctx, vec![], &mut draw);
-    let row = solidcraft_ui_registry::rect_of("dialog:row:Position").unwrap();
-    let first = solidcraft_ui_registry::handle_at("dialog:X").unwrap();
-    let second = solidcraft_ui_registry::handle_at("dialog:Y").unwrap();
+    let row = tanit_ui_registry::rect_of("dialog:row:Position").unwrap();
+    let first = tanit_ui_registry::handle_at("dialog:X").unwrap();
+    let second = tanit_ui_registry::handle_at("dialog:Y").unwrap();
     assert_eq!(row.height(), Tokens::get().control_height);
     assert!(row.contains(first) && row.contains(second) && first.x < second.x);
     super::test_support::frame(&ctx, super::test_support::pointer(second, true), &mut draw);
@@ -2463,9 +2463,9 @@ fn picked_item_remove_and_paired_values_have_independent_targets() {
 
 #[test]
 fn gallery_rows_share_a_label_column_after_measurement_in_both_themes() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         let ctx = super::test_support::context();
         let mut value = "3".to_owned();
         for _ in 0..3 {
@@ -2478,15 +2478,15 @@ fn gallery_rows_share_a_label_column_after_measurement_in_both_themes() {
                 });
             });
         }
-        let first = solidcraft_ui_registry::rect_of("dialog:control:Edges").unwrap();
-        let second = solidcraft_ui_registry::rect_of("dialog:control:Counterbore depth").unwrap();
+        let first = tanit_ui_registry::rect_of("dialog:control:Edges").unwrap();
+        let second = tanit_ui_registry::rect_of("dialog:control:Counterbore depth").unwrap();
         assert_eq!(first.left(), second.left());
         assert_eq!(first.height(), Tokens::get().control_height);
         assert_eq!(second.height(), Tokens::get().control_height);
-        let width = solidcraft_ui_registry::rect_of("dialog:label:Edges").unwrap().width();
+        let width = tanit_ui_registry::rect_of("dialog:label:Edges").unwrap().width();
         assert!(width >= Tokens::get().form_label_width && width <= Tokens::get().form_label_width * 1.6);
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }
 
 #[test]
@@ -2504,14 +2504,14 @@ fn compound_row_actions_preserve_the_original_field_handle() {
                         field(ui, &mut value);
                     },
                 );
-                expected = solidcraft_ui_registry::handle_at("dialog:Mid Radius");
+                expected = tanit_ui_registry::handle_at("dialog:Mid Radius");
                 button(ui, "×", Button::Small);
             });
         });
     });
-    assert_eq!(solidcraft_ui_registry::handle_at("dialog:Mid Radius"), expected);
+    assert_eq!(tanit_ui_registry::handle_at("dialog:Mid Radius"), expected);
     assert!(expected.is_some());
-    assert_ne!(solidcraft_ui_registry::handle_at("dialog:button:Mid Radius:×"), expected);
+    assert_ne!(tanit_ui_registry::handle_at("dialog:button:Mid Radius:×"), expected);
 }
 
 #[test]
@@ -2535,7 +2535,7 @@ fn emphasis_and_compact_modes_keep_independent_actions_in_both_themes() {
         };
         super::test_support::frame(&ctx, vec![], &mut draw);
         for handle in ["dialog:Bold", "dialog:Italic", "dialog:Alignment:Long translated centre"] {
-            let at = solidcraft_ui_registry::handle_at(handle).unwrap();
+            let at = tanit_ui_registry::handle_at(handle).unwrap();
             super::test_support::frame(&ctx, super::test_support::pointer(at, true), &mut draw);
             super::test_support::frame(&ctx, super::test_support::pointer(at, false), &mut draw);
         }
@@ -2568,8 +2568,8 @@ fn table_cells_keep_alignment_fixed_rows_editing_and_action_targets() {
                                 });
                                 row.cell(|ui| {
                                     let response = cell_editor(ui, ui.scope_id().with("expression"), value, "Expression", false);
-                                    solidcraft_ui_registry::publish_handle(&format!("gallery:cell:{name}"), response.rect.center());
-                                    solidcraft_ui_registry::publish_rect(&format!("gallery:cell:{name}"), response.rect);
+                                    tanit_ui_registry::publish_handle(&format!("gallery:cell:{name}"), response.rect.center());
+                                    tanit_ui_registry::publish_rect(&format!("gallery:cell:{name}"), response.rect);
                                 });
                                 row.cell(|ui| {
                                     if button(ui, "Delete", Button::Small).clicked() {
@@ -2585,18 +2585,18 @@ fn table_cells_keep_alignment_fixed_rows_editing_and_action_targets() {
         for _ in 0..3 {
             super::test_support::frame(&ctx, vec![], &mut draw);
         }
-        let first_rect = solidcraft_ui_registry::rect_of("gallery:cell:Width").unwrap();
-        let second_rect = solidcraft_ui_registry::rect_of("gallery:cell:Height").unwrap();
-        let header = solidcraft_ui_registry::rect_of("dialog:column:cells:Expression").unwrap();
+        let first_rect = tanit_ui_registry::rect_of("gallery:cell:Width").unwrap();
+        let second_rect = tanit_ui_registry::rect_of("gallery:cell:Height").unwrap();
+        let header = tanit_ui_registry::rect_of("dialog:column:cells:Expression").unwrap();
         assert_eq!(first_rect.left(), header.left());
         assert_eq!(second_rect.left(), header.left());
         assert_eq!(first_rect.height(), Tokens::get().control_height);
         assert_eq!(second_rect.height(), Tokens::get().control_height);
-        let at = solidcraft_ui_registry::handle_at("gallery:cell:Height").unwrap();
+        let at = tanit_ui_registry::handle_at("gallery:cell:Height").unwrap();
         super::test_support::frame(&ctx, super::test_support::pointer(at, true), &mut draw);
         super::test_support::frame(&ctx, super::test_support::pointer(at, false), &mut draw);
         super::test_support::frame(&ctx, vec![egui::Event::Text("x".into())], &mut draw);
-        let delete = solidcraft_ui_registry::handle_at("dialog:button:Actions:Delete").unwrap();
+        let delete = tanit_ui_registry::handle_at("dialog:button:Actions:Delete").unwrap();
         super::test_support::frame(&ctx, super::test_support::pointer(delete, true), &mut draw);
         super::test_support::frame(&ctx, super::test_support::pointer(delete, false), &mut draw);
         assert_eq!(first, "10 mm");
@@ -2627,7 +2627,7 @@ fn popup_suggestions_and_selectable_lists_keep_click_selection() {
         for _ in 0..3 {
             super::test_support::frame(&ctx, vec![], &mut draw);
         }
-        let at = solidcraft_ui_registry::handle_at("dialog:suggestion:1").unwrap();
+        let at = tanit_ui_registry::handle_at("dialog:suggestion:1").unwrap();
         super::test_support::frame(&ctx, super::test_support::pointer(at, true), &mut draw);
         super::test_support::frame(&ctx, super::test_support::pointer(at, false), &mut draw);
         assert_eq!(selected, Some(1));
@@ -2640,7 +2640,7 @@ fn popup_suggestions_and_selectable_lists_keep_click_selection() {
             });
         };
         super::test_support::frame(&ctx, vec![], &mut draw);
-        let at = solidcraft_ui_registry::handle_at("dialog:list:preset").unwrap();
+        let at = tanit_ui_registry::handle_at("dialog:list:preset").unwrap();
         super::test_support::frame(&ctx, super::test_support::pointer(at, true), &mut draw);
         super::test_support::frame(&ctx, super::test_support::pointer(at, false), &mut draw);
         assert!(picked);
@@ -2727,7 +2727,7 @@ fn gallery_covers_every_inline_element() {
 
 #[test]
 fn compact_star_toggle_uses_ink_hover_and_focus_without_a_selected_square() {
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     for enabled in [false, true] {
         let ctx = crate::test_support::context();
         let id = std::cell::Cell::new(egui::Id::NULL);
@@ -2807,9 +2807,9 @@ fn compact_buttons_centre_glyph_ink_not_the_metrics_box() {
 fn material_widgets_board_in_both_themes() {
     use super::test_support::{raster, textures_update};
     use std::collections::HashMap;
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         let ctx = super::test_support::context();
         let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(360.0, 240.0));
         let mut textures = HashMap::new();
@@ -2836,7 +2836,7 @@ fn material_widgets_board_in_both_themes() {
             image.save(std::path::Path::new(&dir).join(if dark { "material-widgets-dark.png" } else { "material-widgets-light.png" })).unwrap();
         }
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }
 
 #[test]
@@ -2986,9 +2986,9 @@ fn help_icon_opens_its_text_on_a_click_or_a_key() {
             response.request_focus();
         }
     };
-    let popover = || solidcraft_ui_registry::rect_of("prefs:help_icon:popover");
+    let popover = || tanit_ui_registry::rect_of("prefs:help_icon:popover");
     frame(&ctx, vec![], &mut draw);
-    let at = solidcraft_ui_registry::handle_at("prefs:help_icon").expect("the icon publishes its handle");
+    let at = tanit_ui_registry::handle_at("prefs:help_icon").expect("the icon publishes its handle");
     assert_eq!(frame_cursor(&ctx, at, &mut draw), egui::CursorIcon::PointingHand);
     for pressed in [true, false] {
         frame(&ctx, pointer(at, pressed), &mut draw);
@@ -3025,9 +3025,9 @@ fn help_icon_opens_its_text_on_a_click_or_a_key() {
 fn preference_widgets_and_figures_board_in_both_themes() {
     use super::test_support::{raster, textures_update};
     use std::collections::HashMap;
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         for (board, names) in [
             ("widgets", &["picture_card", "toggle_tile", "preset_card", "help_icon", "theme_browser", "preference_theme_thumbnails"][..]),
             ("figures", &["preference_figures"][..]),
@@ -3069,7 +3069,7 @@ fn preference_widgets_and_figures_board_in_both_themes() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }
 
 #[test]
@@ -3121,14 +3121,14 @@ fn page_switch_honours_the_hosts_zero_animation_duration() {
         selected.set(value);
     };
     super::test_support::raw_frame(&ctx, egui::RawInput { time: Some(1.0), ..Default::default() }, &mut draw);
-    let original = solidcraft_ui_registry::rect_of("page_switch:highlight").unwrap();
+    let original = tanit_ui_registry::rect_of("page_switch:highlight").unwrap();
     selected.set(1);
     super::test_support::raw_frame(&ctx, egui::RawInput { time: Some(1.01), ..Default::default() }, &mut draw);
-    assert_eq!(solidcraft_ui_registry::rect_of("page_switch:highlight"), Some(original));
+    assert_eq!(tanit_ui_registry::rect_of("page_switch:highlight"), Some(original));
     ctx.global_style_mut(|style| style.animation_time = 0.0);
     super::test_support::raw_frame(&ctx, egui::RawInput { time: Some(1.02), ..Default::default() }, &mut draw);
-    let pill = solidcraft_ui_registry::rect_of("page_switch:highlight").unwrap();
-    let target = solidcraft_ui_registry::rect_of("test:page:second").unwrap();
+    let pill = tanit_ui_registry::rect_of("page_switch:highlight").unwrap();
+    let target = tanit_ui_registry::rect_of("test:page:second").unwrap();
     assert_eq!(pill.x_range(), target.x_range());
     assert!(pill.left() > original.left());
 }
@@ -3235,9 +3235,9 @@ fn compact_table_comparison_board_in_both_themes() {
             Some(std::borrow::Cow::Borrowed("Add pin"))
         }
     }
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
-        solidcraft_theme::set_dark(dark);
+        tanit_theme::set_dark(dark);
         for scale in [1.0_f32, 2.0_f32] {
             let ctx = super::test_support::context();
             ctx.set_pixels_per_point(scale);
@@ -3280,5 +3280,5 @@ fn compact_table_comparison_board_in_both_themes() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }

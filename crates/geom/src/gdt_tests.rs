@@ -3,7 +3,7 @@ use crate::{
     Seg2Geom, Vec2Geom,
     paper::{Group, Item, ObjectKind, Scene},
 };
-use solidcraft_math::{Seg2, Vec2};
+use tanit_math::{Seg2, Vec2};
 
 fn position() -> Frame {
     Frame {

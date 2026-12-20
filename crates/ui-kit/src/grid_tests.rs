@@ -1,7 +1,7 @@
 use super::*;
 use crate::table_row_height;
 use egui::{Event, Key, Modifiers};
-use solidcraft_ui_registry as registry;
+use tanit_ui_registry as registry;
 
 /// A small in-memory table: rows of three cells (Name and Value editable, Note read-only).
 struct Sheet {
@@ -404,7 +404,7 @@ fn editing_grid_cell_has_one_inside_focus_or_error_ring_without_corner_fragments
     sheet.value_required = true;
     press(&ctx, &mut sheet, Key::ArrowRight, Modifiers::NONE);
     press(&ctx, &mut sheet, Key::F2, Modifiers::NONE);
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     for error in [false, true] {
         if error {
             frame(&ctx, &mut sheet, key_with(Key::Delete, Modifiers::NONE));
@@ -578,8 +578,8 @@ impl GridSource for PinSheet {
 #[test]
 fn compact_grid_shows_more_rows_and_keeps_editors_and_choices_unclipped() {
     for dark in [false, true] {
-        let t = solidcraft_theme::Tokens::themed(dark, solidcraft_theme::ColorVision::default());
-        let _tokens = solidcraft_theme::scoped_tokens(t);
+        let t = tanit_theme::Tokens::themed(dark, tanit_theme::ColorVision::default());
+        let _tokens = tanit_theme::scoped_tokens(t);
         for ppp in [1.0, 2.0] {
             let ctx = crate::test_support::context();
             ctx.set_pixels_per_point(ppp);

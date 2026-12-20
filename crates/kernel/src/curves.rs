@@ -1,19 +1,19 @@
-//! The router's curves and fitting ([`solidcraft_kernel_api::Curves`]), as
-//! `solidcraft_kernel::curves`: free curves queried, fit and control splines checked and fitted,
+//! The router's curves and fitting ([`tanit_kernel_api::Curves`]), as
+//! `tanit_kernel::curves`: free curves queried, fit and control splines checked and fitted,
 //! pcurves evaluated, point lists matched.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::Curves;
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::curves::{RationalCurveRef, RimPiece};
-use solidcraft_kernel_api::record::brep::{Curve, Curve2};
-use solidcraft_kernel_api::record::projection::PlanarSpline;
-use solidcraft_kernel_api::record::{Plane, Seg2, Vec2};
+use tanit_kernel_api::Curves;
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::curves::{RationalCurveRef, RimPiece};
+use tanit_kernel_api::record::brep::{Curve, Curve2};
+use tanit_kernel_api::record::projection::PlanarSpline;
+use tanit_kernel_api::record::{Plane, Seg2, Vec2};
 
-pub use solidcraft_kernel_api::curves::{BezierChain, CurveAt, CurveOrder, CurveRefused, CurveSample, EllipseArc, RimError};
-pub use solidcraft_kernel_api::record::curve_query::{
+pub use tanit_kernel_api::curves::{BezierChain, CurveAt, CurveOrder, CurveRefused, CurveSample, EllipseArc, RimError};
+pub use tanit_kernel_api::record::curve_query::{
     Crossing, CubicPiece, CubicStanding, CurvePoint, CurveRayPoint, EllipseClosest, EllipseTarget, FitSplineBounds, PlanarBsplineClosest, PlanePart,
     PlaneSection,
 };
@@ -22,7 +22,7 @@ pub use solidcraft_kernel_api::record::curve_query::{
 use crate::stub::NO_KERNEL;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// A certified upper bound on the gap between two complete fitted rims, each its pieces in order:
 /// a rational restriction and the interval of the rim it covers. Each flag reverses the
@@ -221,16 +221,16 @@ pub fn curve_interval(curve: &Curve, nurbs: Option<&Curve>, interval: [f64; 2]) 
 
 /// The interval of `edge` on its own curve ([`curve_interval`] of its curve, NURBS form and
 /// interval).
-pub fn edge_curve_interval(edge: &solidcraft_kernel_api::record::brep::Edge) -> Option<[f64; 2]> {
+pub fn edge_curve_interval(edge: &tanit_kernel_api::record::brep::Edge) -> Option<[f64; 2]> {
     curve_interval(&edge.curve, edge.nurbs.as_ref(), edge.interval)
 }
 
 /// The point of `curve` at parameter `t` in its own parameter, for every kind of curve (a traced
 /// intersection curve too). `None` where `t` is not finite or the curve does not evaluate there.
-pub fn curve_point(curve: &Curve, t: f64) -> Option<solidcraft_kernel_api::record::Vec3> {
+pub fn curve_point(curve: &Curve, t: f64) -> Option<tanit_kernel_api::record::Vec3> {
     match which(OpKind::Curves) {
         #[cfg(feature = "solidcore")]
-        Which::Solidcore => Solidcore.curve_points(curve, &[t])?.pop()?.map(solidcraft_kernel_api::record::Vec3::from),
+        Which::Solidcore => Solidcore.curve_points(curve, &[t])?.pop()?.map(tanit_kernel_api::record::Vec3::from),
         #[cfg(not(feature = "solidcore"))]
         Which::Stub => None,
     }
@@ -282,7 +282,7 @@ pub fn length_and_midpoint(curve: &Curve, interval: Option<[f64; 2]>) -> Option<
 }
 
 /// `curve` at the parameter `t`, differentiated as far as `order` asks; `None` where it has no
-/// such value there (see [`solidcraft_kernel_api::Curves::curve_at`]).
+/// such value there (see [`tanit_kernel_api::Curves::curve_at`]).
 pub fn curve_at(curve: &Curve, t: f64, order: CurveOrder) -> Result<Option<CurveAt>, CurveRefused> {
     match which(OpKind::Curves) {
         #[cfg(feature = "solidcore")]
@@ -644,7 +644,7 @@ mod tests {
 
     #[test]
     fn an_ellipse_length_is_its_routed_arc_length() {
-        use solidcraft_kernel_api::record::brep::Frame;
+        use tanit_kernel_api::record::brep::Frame;
         let (center, normal) = ([1.0, 2.0, 3.0], [0.0, 0.0, 1.0]);
         // major axis along +Y, so the frame's y axis is the normal × it: -X
         let ellipse = Curve::Ellipse { frame: Frame { origin: center, x_axis: [0.0, 1.0, 0.0], y_axis: [-1.0, 0.0, 0.0] }, radii: [7.0, 3.0] };

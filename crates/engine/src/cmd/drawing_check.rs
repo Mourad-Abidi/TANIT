@@ -13,15 +13,15 @@ use std::sync::Arc;
 
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_doc::bom::Tree;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::coverage;
-use solidcraft_doc::drawing::dimension::Status;
-use solidcraft_doc::drawing::fields::Values;
-use solidcraft_doc::{ModelState, ids};
-use solidcraft_geom::paper::text::Font;
-use solidcraft_geom::paper::{Group, Item, MAX_RECORDS, ObjectKind, Scene};
-use solidcraft_geom::{Aabb2, EPS};
+use tanit_doc::bom::Tree;
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::coverage;
+use tanit_doc::drawing::dimension::Status;
+use tanit_doc::drawing::fields::Values;
+use tanit_doc::{ModelState, ids};
+use tanit_geom::paper::text::Font;
+use tanit_geom::paper::{Group, Item, MAX_RECORDS, ObjectKind, Scene};
+use tanit_geom::{Aabb2, EPS};
 
 use super::CommandSpec;
 use crate::drawing_dimension_paper::{path_over, shares_area};
@@ -131,7 +131,7 @@ fn on_sheet(d: &Drawing, sheet: u64, shown: SheetScene) -> Result<Vec<Finding>> 
         .gdt_findings()
         .into_iter()
         .filter_map(|found| match found {
-            solidcraft_doc::drawing::gdt::Attention::InvalidFrame { frame, .. } => Some(frame),
+            tanit_doc::drawing::gdt::Attention::InvalidFrame { frame, .. } => Some(frame),
             _ => None,
         })
         .collect();
@@ -350,9 +350,9 @@ fn references(s: &Session, d: &Drawing, sheets: &[u64], held: &HashSet<(u64, Obj
     let wanted = |records: &[(u64, u64, u64)]| records.iter().map(|(id, view, _)| (*id, *view)).collect::<Vec<_>>();
     // Each on the session its view draws from (#13048), as the sheet reads its dimensions.
     let mut sessions = crate::drawing_view::ViewSessions::new(s);
-    let read_balloons = sessions.read_on(d, &wanted(&balloons), solidcraft_doc::Document::resolve_balloons).map_err(|e| bad(CHECK, e.to_string()))?;
-    let read_notes = sessions.read_on(d, &wanted(&notes), solidcraft_doc::Document::resolve_notes).map_err(|e| bad(CHECK, e.to_string()))?;
-    let read_placed = sessions.read_on(d, &wanted(&placed), solidcraft_doc::Document::resolve_placements).map_err(|e| bad(CHECK, e.to_string()))?;
+    let read_balloons = sessions.read_on(d, &wanted(&balloons), tanit_doc::Document::resolve_balloons).map_err(|e| bad(CHECK, e.to_string()))?;
+    let read_notes = sessions.read_on(d, &wanted(&notes), tanit_doc::Document::resolve_notes).map_err(|e| bad(CHECK, e.to_string()))?;
+    let read_placed = sessions.read_on(d, &wanted(&placed), tanit_doc::Document::resolve_placements).map_err(|e| bad(CHECK, e.to_string()))?;
     let balloons = balloons.iter().zip(read_balloons).map(|((id, _, sheet), r)| (*sheet, object(CheckedKind::Balloon, *id), r.status));
     let mut out: Vec<Finding> = balloons.filter_map(|(sheet, object, status)| status_finding(sheet, object, status)).collect();
     // A note's anchor stands as a reference does; each branch that doesn't is a finding of its own, by
@@ -373,7 +373,7 @@ fn references(s: &Session, d: &Drawing, sheets: &[u64], held: &HashSet<(u64, Obj
 /// reference, a datum letter no datum feature has, a grammar the standard or pick refuses, a repeated
 /// datum letter ([`super::drawing_gdt::attention`]'s reasons, kinds from [`Drawing::gdt_findings`]).
 fn gdt(s: &Session, d: &Drawing, sheets: &[u64]) -> Vec<Finding> {
-    use solidcraft_doc::drawing::gdt::Attention;
+    use tanit_doc::drawing::gdt::Attention;
     let on = |view: u64| d.view(view).map(|v| v.sheet).filter(|sheet| sheets.contains(sheet));
     let mut out = Vec::new();
     let frames = d.feature_frames.iter().map(|f| (CheckedKind::FeatureFrame, f.id, f.view, &f.controls));

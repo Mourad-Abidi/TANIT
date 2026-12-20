@@ -26,12 +26,12 @@
 use cad_values::{Plane, Vec2, Vec3};
 use egui::Pos2;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::annotations::AnnotationPlane;
-use solidcraft_engine::drawing_scene;
-use solidcraft_engine::geom::gdt::{self as rules, Standard, Style};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_theme::Tokens;
+use tanit_engine::Sel;
+use tanit_engine::doc::annotations::AnnotationPlane;
+use tanit_engine::drawing_scene;
+use tanit_engine::geom::gdt::{self as rules, Standard, Style};
+use tanit_engine::geom::prelude::*;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind as DialogKind, tool_body::ToolBody};
@@ -395,10 +395,10 @@ fn planes(app: &SolveApp, component: u64) -> Vec<(On, String, Plane)> {
         .filter_map(|p| Some((On::Plane(p.id), p.name.clone(), model_annotations::plane_of(app, p.id)?)))
         .collect();
     for (view, name) in VIEWS {
-        let Some(plane) = solidcraft_engine::annotation_view_plane(view) else { continue };
+        let Some(plane) = tanit_engine::annotation_view_plane(view) else { continue };
         let same = |o: &Plane| o.origin.dist(plane.origin) < 1e-9 && o.x.dist(plane.x) < 1e-9 && o.y.dist(plane.y) < 1e-9;
         if !out.iter().any(|(_, _, o)| same(o)) {
-            let label = solidcraft_ui_text::format("ui.model_gdt.new_plane", &[("name", solidcraft_ui_text::tr_label(name))]);
+            let label = tanit_ui_text::format("ui.model_gdt.new_plane", &[("name", tanit_ui_text::tr_label(name))]);
             out.push((On::View(view), label, plane));
         }
     }
@@ -408,7 +408,7 @@ fn planes(app: &SolveApp, component: u64) -> Vec<(On, String, Plane)> {
 /// The plane the view looks at most squarely: a plane the design has, before a new one as square.
 fn facing(app: &SolveApp, offered: &[(On, String, Plane)]) -> Option<On> {
     let back = app.cam.back();
-    let square = |p: &Plane| solidcraft_kernel::direction_cosine(back.into(), p.normal().into()).map_or(0.0, f64::abs);
+    let square = |p: &Plane| tanit_kernel::direction_cosine(back.into(), p.normal().into()).map_or(0.0, f64::abs);
     let mut best: Option<(On, f64)> = None;
     for (on, _, plane) in offered {
         let s = square(plane);
@@ -431,7 +431,7 @@ fn on(app: &SolveApp, k: &Tool, inputs: &[SelInput]) -> Option<(On, Plane)> {
     });
     match chosen {
         Some(On::Plane(id)) => Some((On::Plane(id), model_annotations::plane_of(app, id)?)),
-        Some(On::View(view)) => Some((On::View(view), solidcraft_engine::annotation_view_plane(view)?)),
+        Some(On::View(view)) => Some((On::View(view), tanit_engine::annotation_view_plane(view)?)),
         None => {
             let offered = planes(app, component);
             let on = facing(app, &offered)?;
@@ -974,7 +974,7 @@ mod tests {
     fn in_annotate_mode_dimension_dimensions_on_a_plane_in_one_step() {
         let mut h = Harness::new();
         h.app.run("solid.box", json!({"length": 80, "width": 40, "height": 30, "body_name": "Box"})).unwrap();
-        let spec = solidcraft_engine::find_command(DIMENSION).unwrap();
+        let spec = tanit_engine::find_command(DIMENSION).unwrap();
         h.app.ui.tab = "MODEL".into();
         assert!(!crate::render_workspace::interactive_command_info(&h.app, spec).enabled, "outside Annotate, the sketch's Dimension");
         h.app.ui.tab = "ANNOTATE".into();
@@ -1163,7 +1163,7 @@ mod tests {
         assert_eq!(commands(&h.app, &k, &inputs).unwrap()[0].1["on"], json!({"face": [40.0, 0.0, 15.0]}));
         run(&mut h.app, &k, &inputs).unwrap();
         let made = h.app.session.doc.annotations.planes.last().unwrap();
-        assert!(matches!(made.on, solidcraft_engine::doc::annotations::PlaneSource::Face { .. }), "it follows the face");
+        assert!(matches!(made.on, tanit_engine::doc::annotations::PlaneSource::Face { .. }), "it follows the face");
         assert_eq!(h.app.session.annotation_plane_active(), Some(made.id));
     }
 }

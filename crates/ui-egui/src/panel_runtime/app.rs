@@ -1,5 +1,5 @@
-use solidcraft_engine::Session;
-use solidcraft_engine::panels::*;
+use tanit_engine::Session;
+use tanit_engine::panels::*;
 
 use super::*;
 
@@ -645,7 +645,7 @@ impl AppPanelRuntime {
                     Ok(false) => return Ok(()),
                     Err(reason) => {
                         self.recover_unopened_window(&app.session, host, &section)?;
-                        app.set_status(solidcraft_ui_text::tr_by_id(super::rule_key(reason.rule)).to_owned(), true);
+                        app.set_status(tanit_ui_text::tr_by_id(super::rule_key(reason.rule)).to_owned(), true);
                         return Err(reason);
                     }
                     Ok(true) => {
@@ -659,7 +659,7 @@ impl AppPanelRuntime {
                             desktop.observe(ui.ctx(), &host, active);
                             let _blur = content.app.blur.begin(ui.ctx());
                             let before = crate::semantic_content::presented_owners(content.app);
-                            let painted = solidcraft_ui_registry::isolated(|| {
+                            let painted = tanit_ui_registry::isolated(|| {
                                 let action =
                                     super::paint_native_window(&mut self.runtime, &mut services, &mut content, &host, &section, ui, enabled)?;
                                 if enabled
@@ -1302,9 +1302,7 @@ impl crate::SolveApp {
             .as_ref()
             .ok_or_else(|| error(Rule::Availability, "shared panel host unavailable"))
             .and_then(|integration| integration.contextual_availability(&self.session, action));
-        eligibility
-            .err()
-            .map(|reason| solidcraft_ui_text::Locale::for_language(&self.preferences.language).text(super::rule_key(reason.rule)).to_owned())
+        eligibility.err().map(|reason| tanit_ui_text::Locale::for_language(&self.preferences.language).text(super::rule_key(reason.rule)).to_owned())
     }
 
     pub fn run_panel_command(&mut self, id: &str, params: &serde_json::Value) -> PanelResult<serde_json::Value> {
@@ -1462,7 +1460,7 @@ fn window_size(size: Size, (min, max): (Size, Size)) -> Size {
 
 pub(crate) fn tick_app(app: &mut crate::SolveApp, ctx: &egui::Context) {
     if let Err(reason) = ensure_production(app) {
-        app.set_status(solidcraft_ui_text::tr_by_id(super::rule_key(reason.rule)).to_owned(), true);
+        app.set_status(tanit_ui_text::tr_by_id(super::rule_key(reason.rule)).to_owned(), true);
         if let Some(integration) = &mut app.panel_runtime {
             integration.last_error = Some(reason);
         }
@@ -1547,7 +1545,7 @@ pub(crate) fn show_desktop_windows(app: &mut crate::SolveApp, ctx: &egui::Contex
     let shown = integration.show_desktop_windows(app, ctx, enabled, &mut drawn);
     crate::context_menu::close_unshown_window(app, &drawn);
     if let Err(reason) = shown {
-        app.set_status(solidcraft_ui_text::tr_by_id(super::rule_key(reason.rule)).to_owned(), true);
+        app.set_status(tanit_ui_text::tr_by_id(super::rule_key(reason.rule)).to_owned(), true);
         integration.last_error = Some(reason);
     }
     app.panel_runtime = Some(integration);
@@ -1635,7 +1633,7 @@ impl PopOutPanels {
             return;
         }
         if let Ok(record) = integration.preference_record()
-            && let Some(record) = solidcraft_views::ViewSet::read_panel_layout(&record.value())
+            && let Some(record) = tanit_views::ViewSet::read_panel_layout(&record.value())
         {
             *remembered = Some(record.clone());
             self.record = Some(record);
@@ -1832,11 +1830,7 @@ impl crate::SolveApp {
         // not panel paint/input regions. Cover the native GPU clear through the
         // shared viewport surface without changing any declared panel geometry.
         let backdrop = crate::ui_kit::Container::new(ui.ctx(), crate::ui_kit::Surface::Viewport);
-        crate::ui_kit::Container::paint_frame(
-            ui.painter(),
-            backdrop.edge_frame(solidcraft_theme::Tokens::get().panel),
-            ui.available_rect_before_wrap(),
-        );
+        crate::ui_kit::Container::paint_frame(ui.painter(), backdrop.edge_frame(tanit_theme::Tokens::get().panel), ui.available_rect_before_wrap());
         crate::timeline::follow_view_pick(self);
         crate::dialogs::sync_feature_edit(self);
         if cfg!(not(target_arch = "wasm32")) && self.preferences.agent_chat_popped {
@@ -1861,7 +1855,7 @@ impl crate::SolveApp {
         crate::review_pins::register(self);
         self.publish_tab_accent(ui.ctx());
         crate::browser::publish_row_prefs(self, ui.ctx());
-        let is_data = self.docs.views.active().kind == solidcraft_views::ViewKind::Data;
+        let is_data = self.docs.views.active().kind == tanit_views::ViewKind::Data;
         let prepared = if is_data { false } else { self.prepare_workspace_panels(ui, render_domain, true) };
         self.shell.content = Some(render_domain);
         if render_domain.is_positive() && render_domain.is_finite() {

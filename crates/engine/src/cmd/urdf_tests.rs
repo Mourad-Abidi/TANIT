@@ -2,20 +2,20 @@
 //! the joint solver.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::path::PathBuf;
+use tanit_geom::prelude::*;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{Mat, joints, mat_mul};
-use solidcraft_io::urdf::{CollisionGeom, Step, UrdfModel, UrdfOptions, UrdfPackage};
+use tanit_derive::json;
+use tanit_doc::{Mat, joints, mat_mul};
+use tanit_io::urdf::{CollisionGeom, Step, UrdfModel, UrdfOptions, UrdfPackage};
 
 use crate::Session;
 
 include!("urdf_test_helpers.rs");
 
 pub(super) fn temp(tag: &str) -> PathBuf {
-    let d = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-urdf-{tag}-{}", std::process::id()));
+    let d = tanit_io::vfs::temp_dir().join(format!("solidcraft-urdf-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     let _ = std::fs::create_dir_all(&d);
     d
@@ -24,8 +24,8 @@ pub(super) fn temp(tag: &str) -> PathBuf {
 /// Volume (m³) of an STL whose triangles share their corners (`None`: not closed).
 fn stl_volume(bytes: &[u8]) -> Option<f64> {
     let mut index: std::collections::HashMap<[u32; 3], u32> = std::collections::HashMap::new();
-    let mut mesh = solidcraft_geom::Mesh::default();
-    for t in solidcraft_io::read_stl(bytes).ok()? {
+    let mut mesh = tanit_geom::Mesh::default();
+    for t in tanit_io::read_stl(bytes).ok()? {
         let mut tri = [0u32; 3];
         for (k, p) in t.iter().enumerate() {
             let n = mesh.positions.len() as u32;
@@ -291,7 +291,7 @@ fn urdf_limits_convert_units() {
     // Older documents can contain reversed limits even though joint commands now reject them.
     let mut doc = (*s.doc).clone();
     doc.assembly.joints[0].limits = vec![Some((10.0, 0.0))];
-    let p = solidcraft_io::urdf(&doc, &s.doc.painted(&s.model.state()), "t", &UrdfOptions::default()).unwrap();
+    let p = tanit_io::urdf(&doc, &s.doc.painted(&s.model.state()), "t", &UrdfOptions::default()).unwrap();
     assert!(p.xml.contains(r#"<limit lower="0" upper="0.01" effort="1000" velocity="10"/>"#), "{}", p.xml);
 
     let mut s = two_cubes();
@@ -320,7 +320,7 @@ fn urdf_treats_infinite_limits_as_none() {
     for j in &mut doc.assembly.joints {
         j.limits = vec![Some((f64::NEG_INFINITY, f64::INFINITY))];
     }
-    let p = solidcraft_io::urdf(&doc, &s.doc.painted(&s.model.state()), "t", &UrdfOptions::default()).unwrap();
+    let p = tanit_io::urdf(&doc, &s.doc.painted(&s.model.state()), "t", &UrdfOptions::default()).unwrap();
     assert!(p.xml.contains(r#"<joint name="Turn" type="continuous">"#), "{}", p.xml);
 }
 
@@ -380,9 +380,7 @@ fn urdf_ignores_uncaptured_moves_of_jointed_occurrences() {
 fn urdf_keeps_uncaptured_moves_when_the_joint_is_broken() {
     let mut s = two_cubes();
     joint(&mut s, "revolute", "Turn", Value::Null);
-    let Some(f) = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).map(|f| f.id) else {
-        panic!("box")
-    };
+    let Some(f) = s.doc.features.iter().rev().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).map(|f| f.id) else { panic!("box") };
     run(&mut s, "timeline.suppress", json!({"feature": f, "suppressed": true}));
     let d = temp("pending-broken");
     let path = d.join("k.urdf");
@@ -472,7 +470,7 @@ fn urdf_inertial_is_mass_weighted() {
     }
     assert!(i.inertia[0][1].abs() < 1e-15);
     // The centre of mass is the cube's centre, in the link frame.
-    assert!(i.com.dist(solidcraft_doc::apply_point(&l.mesh_origin, cad_values::Vec3::new(105.0, 5.0, 5.0))) < 1e-9, "{:?}", i.com);
+    assert!(i.com.dist(tanit_doc::apply_point(&l.mesh_origin, cad_values::Vec3::new(105.0, 5.0, 5.0))) < 1e-9, "{:?}", i.com);
 }
 
 #[test]
@@ -563,7 +561,7 @@ fn urdf_walks_grounded_occurrences_in_id_order() {
     run(&mut s, "joint.create", json!({"type": "rigid", "a": {"face": [5, 5, 10]}, "b": {"occurrence": "C", "face": [25, 5, 20]}, "name": "FromA"}));
     let mut doc = (*s.doc).clone();
     doc.occurrences.reverse();
-    let p = solidcraft_io::urdf(&doc, &s.doc.painted(&s.model.state()), "t", &UrdfOptions::default()).unwrap();
+    let p = tanit_io::urdf(&doc, &s.doc.painted(&s.model.state()), "t", &UrdfOptions::default()).unwrap();
     assert!(p.model.joints.iter().any(|j| j.name == "FromA"), "{:?}", names(&p.model));
     assert!(has_warning(&p, "joint `FromB` closes a loop"), "{:?}", p.warnings);
 }
@@ -604,9 +602,7 @@ fn urdf_skips_a_joint_with_an_error() {
     let mut s = two_cubes();
     joint(&mut s, "revolute", "Turn", Value::Null);
     // Snap the joint to a face that then goes away.
-    let Some(f) = s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Box { .. })).map(|f| f.id) else {
-        panic!("box")
-    };
+    let Some(f) = s.doc.features.iter().rev().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Box { .. })).map(|f| f.id) else { panic!("box") };
     run(&mut s, "timeline.suppress", json!({"feature": f, "suppressed": true}));
     let p = package(&s);
     assert!(has_warning(&p, "joint `Turn` is skipped"), "{:?}", p.warnings);
@@ -654,18 +650,18 @@ fn urdf_warns_when_placements_are_cut_off() {
     let s = Session::default();
     let mut doc = (*s.doc).clone();
     for k in 1..=66u64 {
-        doc.components.push(solidcraft_doc::Component {
+        doc.components.push(tanit_doc::Component {
             id: 1000 + k,
             name: format!("C{k}"),
             parent: if k == 1 { 0 } else { 999 + k },
             ..Default::default()
         });
-        doc.occurrences.push(solidcraft_doc::Occurrence {
+        doc.occurrences.push(tanit_doc::Occurrence {
             id: 2000 + k,
             component: 1000 + k,
             parent: if k == 1 { 0 } else { 999 + k },
             name: format!("C{k}:1"),
-            transform: solidcraft_doc::IDENTITY,
+            transform: tanit_doc::IDENTITY,
             base_transform: None,
             grounded: false,
             bom_type: None,
@@ -674,16 +670,16 @@ fn urdf_warns_when_placements_are_cut_off() {
     }
     // A component placed twice with a part nested in it, next to the deep chain: its copy is
     // still there, since only the branch past the limit stops.
-    doc.components.push(solidcraft_doc::Component { id: 3001, name: "Leg".into(), parent: 0, ..Default::default() });
-    doc.components.push(solidcraft_doc::Component { id: 3002, name: "Foot".into(), parent: 3001, ..Default::default() });
+    doc.components.push(tanit_doc::Component { id: 3001, name: "Leg".into(), parent: 0, ..Default::default() });
+    doc.components.push(tanit_doc::Component { id: 3002, name: "Foot".into(), parent: 3001, ..Default::default() });
     // Listed first, so the walk (a stack) goes down the chain before reaching them.
     for (id, component, parent, name) in [(4003, 3002, 3001, "Foot:1"), (4002, 3001, 0, "Leg:2"), (4001, 3001, 0, "Leg:1")] {
-        let o = solidcraft_doc::Occurrence {
+        let o = tanit_doc::Occurrence {
             id,
             component,
             parent,
             name: name.into(),
-            transform: solidcraft_doc::IDENTITY,
+            transform: tanit_doc::IDENTITY,
             base_transform: None,
             grounded: false,
             bom_type: None,
@@ -691,7 +687,7 @@ fn urdf_warns_when_placements_are_cut_off() {
         };
         doc.occurrences.insert(0, o);
     }
-    let p = solidcraft_io::urdf(&doc, &s.model.state(), "t", &UrdfOptions::default()).unwrap();
+    let p = tanit_io::urdf(&doc, &s.model.state(), "t", &UrdfOptions::default()).unwrap();
     assert!(has_warning(&p, "left out"), "{:?}", p.warnings);
     assert!(p.model.links.iter().any(|l| l.path == [4002, 4003]), "the copy of Foot under Leg:2");
     assert_tree(&p.model);
@@ -701,7 +697,7 @@ fn urdf_warns_when_placements_are_cut_off() {
 fn urdf_robot_name_is_xml_safe() {
     let s = hinge();
     for stem in ["a--b", "x\u{1}y", "<&>"] {
-        let p = match solidcraft_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), stem, &UrdfOptions::default()) {
+        let p = match tanit_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), stem, &UrdfOptions::default()) {
             Ok(p) => p,
             Err(e) => panic!("{e}"),
         };
@@ -748,12 +744,12 @@ fn urdf_files_stay_inside_allow_paths() {
     let mut s = hinge();
     let inside = temp("scope-in");
     let outside = temp("scope-out");
-    let refused = solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([inside.clone()])), || {
+    let refused = tanit_io::vfs::scoped(Some(tanit_io::vfs::PathScope::new([inside.clone()])), || {
         s.execute("file.export", &json!({"path": outside.join("r.urdf").to_string_lossy()}))
     });
     assert!(refused.is_err());
     assert_eq!(std::fs::read_dir(&outside).map(|r| r.count()).unwrap_or(0), 0, "nothing written");
-    let ok = solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([inside.clone()])), || {
+    let ok = tanit_io::vfs::scoped(Some(tanit_io::vfs::PathScope::new([inside.clone()])), || {
         s.execute("file.export", &json!({"path": inside.join("r.urdf").to_string_lossy()}))
     });
     assert!(ok.is_ok(), "{ok:?}");
@@ -765,8 +761,8 @@ fn urdf_files_stay_inside_allow_paths() {
 fn joint_dynamics_are_written_per_joint_and_the_export_value_is_only_a_fallback() {
     let mut s = hinge();
     run(&mut s, "joint.dynamics", json!({"joint": "Hinge", "effort": 12.5, "velocity": 2.0, "damping": 0.1}));
-    let options = solidcraft_io::UrdfOptions { effort: Some(77.0), velocity: Some(7.0), ..Default::default() };
-    let xml = solidcraft_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "robot", &options).map(|p| p.xml).unwrap_or_else(|e| panic!("{e}"));
+    let options = tanit_io::UrdfOptions { effort: Some(77.0), velocity: Some(7.0), ..Default::default() };
+    let xml = tanit_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "robot", &options).map(|p| p.xml).unwrap_or_else(|e| panic!("{e}"));
     assert!(xml.contains(r#"effort="12.5" velocity="2""#), "{xml}");
     assert!(xml.contains(r#"<dynamics damping="0.1"/>"#), "{xml}");
     assert!(!xml.contains(r#"effort="77""#), "{xml}");
@@ -815,8 +811,7 @@ fn a_chain_reached_from_its_b_side_keeps_each_values_dynamics() {
 #[test]
 fn hand_edited_dynamics_are_ignored_with_a_warning() {
     let mut s = hinge();
-    let bad =
-        solidcraft_doc::joints::JointDynamics { effort: Some(f64::NAN), velocity: Some(-1.0), damping: Some(f64::INFINITY), friction: Some(-2.0) };
+    let bad = tanit_doc::joints::JointDynamics { effort: Some(f64::NAN), velocity: Some(-1.0), damping: Some(f64::INFINITY), friction: Some(-2.0) };
     if let Some(j) = s.doc_mut().assembly.joints.first_mut() {
         j.dynamics = vec![Some(bad); 5];
     }
@@ -851,7 +846,7 @@ pub(super) fn link(s: &mut Session, a: &str, b: &str, ratio: f64, offset: f64) {
 
 fn mimic_package(s: &Session) -> UrdfPackage {
     let options = UrdfOptions { mimic: true, ..Default::default() };
-    match solidcraft_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "t", &options) {
+    match tanit_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "t", &options) {
         Ok(p) => p,
         Err(e) => panic!("urdf: {e}"),
     }
@@ -983,7 +978,7 @@ fn a_driver_that_closes_a_loop_leaves_the_follower_free_and_warns() {
 }
 
 #[test]
-fn mimic_values_match_solidcraft_when_the_chain_runs_reversed() {
+fn mimic_values_match_tanit_when_the_chain_runs_reversed() {
     // The Hub is on B's side of the follower: its chain runs backwards.
     let mut s = Session::default();
     for (name, x) in [("Hub", 0), ("Driver", 20), ("Follower", 40)] {
@@ -1150,7 +1145,7 @@ fn a_frame_on_a_component_placed_twice_appears_once() {
 }
 
 /// A link's mass, centre of mass (mm) and inertia.
-fn inertial_of(p: &UrdfPackage, link: &str) -> solidcraft_io::urdf::Inertial {
+fn inertial_of(p: &UrdfPackage, link: &str) -> tanit_io::urdf::Inertial {
     let l = p.model.links.iter().find(|l| l.name == link).unwrap_or_else(|| panic!("{}", p.xml));
     l.inertial.unwrap_or_else(|| panic!("{} has no inertial", l.name))
 }
@@ -1162,13 +1157,13 @@ fn curved_body_mass_is_independent_of_export_quality() {
     let state = s.doc.painted(&s.model.state());
     let want = std::f64::consts::PI * 16.0 * 90.0 * s.doc.density("Shaft") * 1e-6;
     let mut first = None;
-    for quality in [solidcraft_io::MeshQuality::Chord(1.0), solidcraft_io::MeshQuality::Fine] {
-        let p = solidcraft_io::urdf(&s.doc, &state, "shaft", &UrdfOptions { quality, ..Default::default() }).unwrap();
+    for quality in [tanit_io::MeshQuality::Chord(1.0), tanit_io::MeshQuality::Fine] {
+        let p = tanit_io::urdf(&s.doc, &state, "shaft", &UrdfOptions { quality, ..Default::default() }).unwrap();
         let actual = inertial_of(&p, "base_link");
         assert!((actual.mass - want).abs() < want * 1e-6, "{actual:?}, {want}");
         assert!((actual.com.z - 45.0).abs() < 1e-6, "{actual:?}");
         if let Some(previous) = first {
-            let previous: solidcraft_io::urdf::Inertial = previous;
+            let previous: tanit_io::urdf::Inertial = previous;
             assert_eq!(actual.mass, previous.mass);
             assert_eq!(actual.com, previous.com);
             assert_eq!(actual.inertia, previous.inertia);
@@ -1227,7 +1222,7 @@ fn a_full_override_replaces_all_three() {
 fn world_inertial(p: &UrdfPackage, s: &Session, link: &str) -> (cad_values::Vec3, [[f64; 3]; 3]) {
     let i = inertial_of(p, link);
     let f = frame_of(p, s, link);
-    let com = solidcraft_doc::apply_point(&f, i.com);
+    let com = tanit_doc::apply_point(&f, i.com);
     let r = |a: usize, b: usize| f[b][a];
     let mut out = [[0.0; 3]; 3];
     for (x, row) in out.iter_mut().enumerate() {
@@ -1312,7 +1307,7 @@ fn mass_alone_on_open_surfaces_is_refused_and_works_with_inertia() {
 fn hand_edited_overrides_are_ignored_with_a_warning() {
     let mut s = two_cubes();
     let before = inertial_of(&package(&s), "B").mass;
-    let bad = solidcraft_doc::PhysicalOverride { mass: f64::NAN, com: None, inertia: None };
+    let bad = tanit_doc::PhysicalOverride { mass: f64::NAN, com: None, inertia: None };
     let id = s.doc.find_component("B").unwrap_or(0);
     if let Some(c) = s.doc_mut().components.iter_mut().find(|c| c.id == id) {
         c.physical_override = Some(bad);
@@ -1363,10 +1358,10 @@ fn a_body_keeps_its_collision_shape_when_renamed() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Block"}));
     run(&mut s, "body.collision", json!({"body": "Block", "shape": "box"}));
-    assert_eq!(s.doc.collision_shape("Block"), solidcraft_doc::CollisionShape::Box);
+    assert_eq!(s.doc.collision_shape("Block"), tanit_doc::CollisionShape::Box);
     run(&mut s, "body.rename", json!({"body": "Block", "name": "Brick"}));
-    assert_eq!(s.doc.collision_shape("Brick"), solidcraft_doc::CollisionShape::Box);
-    assert_eq!(s.doc.collision_shape("Block"), solidcraft_doc::CollisionShape::Auto);
+    assert_eq!(s.doc.collision_shape("Brick"), tanit_doc::CollisionShape::Box);
+    assert_eq!(s.doc.collision_shape("Block"), tanit_doc::CollisionShape::Auto);
 }
 
 #[test]
@@ -1377,7 +1372,7 @@ fn setting_a_component_sets_all_its_bodies() {
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [20, 0, 0], "body_name": "Two", "operation": "new"}));
     run(&mut s, "body.collision", json!({"component": "C", "shape": "none"}));
     for b in ["One", "Two"] {
-        assert_eq!(s.doc.collision_shape(b), solidcraft_doc::CollisionShape::None, "{b}");
+        assert_eq!(s.doc.collision_shape(b), tanit_doc::CollisionShape::None, "{b}");
     }
 }
 
@@ -1417,7 +1412,7 @@ fn a_pasted_component_gets_its_bodies_shapes() {
     run(&mut s, "component.activate", json!({"component": "root"}));
     run(&mut s, "component.paste_new", json!({"component": "C"}));
     assert_eq!(s.doc.collision_shapes.len(), 2, "{:?}", s.doc.collision_shapes);
-    assert!(s.doc.collision_shapes.values().all(|x| *x == solidcraft_doc::CollisionShape::Sphere));
+    assert!(s.doc.collision_shapes.values().all(|x| *x == tanit_doc::CollisionShape::Sphere));
 }
 
 fn collisions_of<'a>(p: &'a UrdfPackage, link: &str) -> &'a [CollisionGeom] {
@@ -1497,8 +1492,8 @@ fn sheet() -> Session {
 
 #[test]
 fn convex_hull_from_a_development_build_reads_as_a_mesh_and_is_refused_now() {
-    let read: solidcraft_doc::CollisionShape = serde_json::from_value(json!("convex_hull")).unwrap_or_default();
-    assert_eq!(read, solidcraft_doc::CollisionShape::Mesh);
+    let read: tanit_doc::CollisionShape = serde_json::from_value(json!("convex_hull")).unwrap_or_default();
+    assert_eq!(read, tanit_doc::CollisionShape::Mesh);
     let mut s = two_cubes();
     assert!(s.execute("body.collision", &json!({"component": "B", "shape": "convex_hull"})).is_err());
 }
@@ -1559,7 +1554,7 @@ fn body_collision_refuses_a_component_with_no_bodies_of_its_own() {
 fn a_mass_only_override_with_nothing_to_scale_warns() {
     let mut s = sheet();
     let id = s.doc.find_component("Sheet").unwrap_or(0);
-    let o = solidcraft_doc::PhysicalOverride { mass: 2.0, com: None, inertia: None };
+    let o = tanit_doc::PhysicalOverride { mass: 2.0, com: None, inertia: None };
     if let Some(c) = s.doc_mut().components.iter_mut().find(|c| c.id == id) {
         c.physical_override = Some(o);
     }
@@ -1598,7 +1593,7 @@ fn urdf_export_refuses_a_file_only_grant_before_writing_any_files() {
     let path = grant.join("robot.urdf");
     let mut session = two_cubes();
 
-    let result = solidcraft_io::safe_write::with_test_document_portal_runtime_dir(runtime.path(), || {
+    let result = tanit_io::safe_write::with_test_document_portal_runtime_dir(runtime.path(), || {
         session.execute("file.export", &json!({"path": path.to_string_lossy()}))
     });
     let files: Vec<_> = std::fs::read_dir(&grant).unwrap().map(|entry| entry.unwrap().file_name()).collect();
@@ -2379,7 +2374,7 @@ fn drop_height(robot: &XRobot, dir: &std::path::Path, xy: [f64; 2], r: f64) -> O
                 }
                 Some(XGeom::Mesh { file, scale }) => {
                     let bytes = std::fs::read(dir.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
-                    for t in solidcraft_io::read_stl(&bytes).unwrap_or_else(|e| panic!("{file}: {e}")) {
+                    for t in tanit_io::read_stl(&bytes).unwrap_or_else(|e| panic!("{file}: {e}")) {
                         tris.push(t.map(|p| m4_apply(&frame, std::array::from_fn(|k| p[k] as f64 * scale[k]))));
                     }
                 }

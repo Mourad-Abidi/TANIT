@@ -1,16 +1,16 @@
 //! A lost graphics device on our own window runner (`own_runner`): instead of closing and
 //! starting again (`device_lost`, what eframe's runner still does), the app asks the runner for a
-//! new device for the same windows (`solidcraft_window_gpu::recovery`) and builds the 3D view's
+//! new device for the same windows (`tanit_window_gpu::recovery`) and builds the 3D view's
 //! pipelines, the blur and the pictures on it again, the same way it did at the start. The
 //! designs, their undo history, the selection and every open dialog stay as they were: nothing of
 //! the app is made again, only what lived on the device.
 //!
-//! After `SOFTWARE_AFTER` (`solidcraft_window_gpu::recovery`) losses in one session the new
+//! After `SOFTWARE_AFTER` (`tanit_window_gpu::recovery`) losses in one session the new
 //! device is the software renderer's, which doesn't depend on the graphics driver. When no device
 //! can be made at all, or the device is lost before the app is up, it closes and starts again as
 //! before.
 
-use solidcraft_window_gpu::recovery::{AfterLoss, DeviceReset, after_loss};
+use tanit_window_gpu::recovery::{AfterLoss, DeviceReset, after_loss};
 
 /// What a new device's setup needs, as the start had it (`gpu_setup`).
 #[derive(Clone, Copy, Debug, Default)]
@@ -68,10 +68,10 @@ impl Recovery {
 
     /// What the user is told once a new device draws.
     pub fn message(&self, software: bool) -> String {
-        let mut text = solidcraft_ui_egui::tr!("graphics.device_replaced").to_string();
+        let mut text = tanit_ui_egui::tr!("graphics.device_replaced").to_string();
         if software {
             text.push(' ');
-            text.push_str(solidcraft_ui_egui::tr!("graphics.device_replaced_software"));
+            text.push_str(tanit_ui_egui::tr!("graphics.device_replaced_software"));
         }
         text
     }
@@ -80,7 +80,7 @@ impl Recovery {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_window_gpu::recovery::SOFTWARE_AFTER;
+    use tanit_window_gpu::recovery::SOFTWARE_AFTER;
 
     /// Each loss asks the runner for a new device; the third asks for the software renderer, and a
     /// session already on it is made again on it.

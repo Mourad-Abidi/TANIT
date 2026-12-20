@@ -1,7 +1,7 @@
 //! Feature-specific field declarations. Draft bindings are disjoint, including across mode changes.
 use super::{Dialog, Kind, offset_through_point};
 use crate::tool_form::Field;
-use solidcraft_ui_intent::form::Quantity;
+use tanit_ui_intent::form::Quantity;
 
 pub(super) fn fields(d: &mut Dialog) -> Option<Vec<Field<'_>>> {
     let through_point = offset_through_point(d).is_some();
@@ -47,16 +47,16 @@ pub(super) fn fields(d: &mut Dialog) -> Option<Vec<Field<'_>>> {
             vec![
                 Field::binary("direction", "Direction", normal, ["In plane", "Normal"]),
                 Field::positive("thickness", "Thickness", thickness, ""),
-                Field::positive("depth", "Depth", depth, solidcraft_ui_text::tr_label("to the next face")),
+                Field::positive("depth", "Depth", depth, tanit_ui_text::tr_label("to the next face")),
                 Field::section("feature_options", "Options", true, options),
             ]
         }
         Kind::Emboss { depth, deboss, offset_x, offset_y, angle } => vec![
             Field::expr("depth", "Depth", depth, ""),
             Field::binary("type", "Type", deboss, ["Emboss", "Deboss"]),
-            Field::expr("offset_x", "Offset X", offset_x, solidcraft_ui_text::tr_label("none")),
-            Field::expr("offset_y", "Offset Y", offset_y, solidcraft_ui_text::tr_label("none")),
-            Field::expr("angle", "Angle", angle, solidcraft_ui_text::tr_label("none")),
+            Field::expr("offset_x", "Offset X", offset_x, tanit_ui_text::tr_label("none")),
+            Field::expr("offset_y", "Offset Y", offset_y, tanit_ui_text::tr_label("none")),
+            Field::expr("angle", "Angle", angle, tanit_ui_text::tr_label("none")),
             Field::hint("wrap_note", tr!("ui.emboss_wrap_note")),
         ],
         Kind::Draft { angle } => vec![Field::expr("angle", "Angle", angle, "")],

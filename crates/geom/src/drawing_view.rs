@@ -50,7 +50,7 @@ pub(crate) fn require(condition: bool, message: &'static str) -> Result<()> {
 }
 
 /// Two directions closer to parallel than this (the sine of their angle) give no view. Drawing
-/// measurement (`solidcraft_doc::drawing::measure`) tests a line against the view's plane by it too.
+/// measurement (`tanit_doc::drawing::measure`) tests a line against the view's plane by it too.
 pub const PARALLEL: f64 = 1e-9;
 
 /// A view with a name: the six principal views and the isometric views from the four upper

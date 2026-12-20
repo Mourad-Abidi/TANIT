@@ -4,8 +4,8 @@ use crate::{
     dialogs_frame::{PathRow, path_entries},
     selection,
 };
-use solidcraft_engine::{doc::ModelState, pick_pieces::grouped_selection_in};
 use std::sync::{Arc, Weak};
+use tanit_engine::{doc::ModelState, pick_pieces::grouped_selection_in};
 
 #[derive(Debug)]
 enum Rows {

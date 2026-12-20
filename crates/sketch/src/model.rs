@@ -4,9 +4,9 @@ use cad_geom::det::DetMath;
 pub(crate) use cad_values::Vec2;
 use cad_values::{Plane, Seg2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use tanit_geom::Aabb2;
+use tanit_geom::prelude::*;
 
 use crate::link::{LinkGeom, LinkKind, LinkSource, sketch_axis_geom};
 use crate::union_find::{find, union};
@@ -2683,7 +2683,7 @@ impl Sketch {
             CurveKind::Spline { pts, control: true, degree, periodic: true, .. } => {
                 let p: Vec<Vec2> = pts.iter().map(pt).collect::<Option<_>>()?;
                 let pieces = crate::nurbs::closed_control_beziers(&p, *degree)?;
-                pieces.iter().map(|piece| solidcraft_geom::bezier(piece)).collect()
+                pieces.iter().map(|piece| tanit_geom::bezier(piece)).collect()
             }
             CurveKind::Spline { pts, control: true, degree, nurbs: Some(nurbs), .. } => {
                 let p: Vec<Vec2> = pts.iter().map(pt).collect::<Option<_>>()?;
@@ -2692,7 +2692,7 @@ impl Sketch {
             CurveKind::Spline { pts, control: true, degree, nurbs: None, .. } if (*degree as usize) <= cad_values::MAX_BEZIER_DEGREE => {
                 let p: Vec<Vec2> = pts.iter().map(pt).collect::<Option<_>>()?;
                 let k = (*degree as usize).min(p.len().saturating_sub(1)).max(1);
-                Some(crate::curves::bspline_beziers(&p, k).iter().filter_map(|c| solidcraft_geom::bezier(c)).collect())
+                Some(crate::curves::bspline_beziers(&p, k).iter().filter_map(|c| tanit_geom::bezier(c)).collect())
             }
             _ => None,
         }

@@ -25,7 +25,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 pub use crate::tube_cope_api::{CopeRefusal as Refusal, TemplateRefusal};
 pub use crate::tube_cope_data::{Box3, Cope, Fit, Mate, Template, Terminal};

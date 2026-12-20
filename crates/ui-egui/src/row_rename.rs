@@ -8,7 +8,7 @@ use egui::{Rect, pos2};
 
 use crate::SolveApp;
 use crate::context_menu::RenameWhat;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// A second click on the same name later than this is a new gesture, not a rename.
 const SLOW_RENAME_WINDOW: f64 = 3.0;

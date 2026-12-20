@@ -68,7 +68,7 @@ pub(super) struct LogicalSelection {
     valid_faces: BTreeSet<Element>,
 }
 impl LogicalSelection {
-    fn build(definition: &solidcraft_engine::doc::forms::Definition, owners: &[ExactFaceOwner]) -> Result<Self, String> {
+    fn build(definition: &tanit_engine::doc::forms::Definition, owners: &[ExactFaceOwner]) -> Result<Self, String> {
         if owners.len() > MAX_SELECTION_ELEMENTS {
             return Err("Form selection exceeds its native face budget".into());
         }
@@ -111,7 +111,7 @@ impl LogicalSelection {
                 }
             }
         }
-        let form = solidcraft_engine::forms_prototype::Form::from_definition(definition.clone(), 0, None).map_err(|error| error.to_string())?;
+        let form = tanit_engine::forms_prototype::Form::from_definition(definition.clone(), 0, None).map_err(|error| error.to_string())?;
         bounded_faces(&form.logical.faces, MAX_SELECTION_ELEMENTS)?;
         let whole = owners.contains(&ExactFaceOwner::Surface);
         if whole && owners.iter().any(|owner| matches!(owner, ExactFaceOwner::Face(_))) {
@@ -213,9 +213,9 @@ fn display_path_count(mut lengths: impl Iterator<Item = usize>) -> Result<usize,
         total.checked_add(n).filter(|sum| *sum <= MAX_DISPLAY_POINTS).ok_or_else(|| "Form display path budget exceeded".to_owned())
     })
 }
-fn indexed_mesh(mesh: Mesh) -> Result<(Arc<Mesh>, Arc<solidcraft_engine::geom::MeshIndex>), String> {
+fn indexed_mesh(mesh: Mesh) -> Result<(Arc<Mesh>, Arc<tanit_engine::geom::MeshIndex>), String> {
     validate_display_mesh(&mesh)?;
-    let index = Arc::new(solidcraft_engine::geom::MeshIndex::new(&mesh));
+    let index = Arc::new(tanit_engine::geom::MeshIndex::new(&mesh));
     Ok((Arc::new(mesh), index))
 }
 /// Native face ownership is independent of tessellation and of native order.
@@ -231,16 +231,16 @@ pub(super) enum ExactFaceOwner {
 /// and triangle IDs cannot fill a missing exact route.
 #[derive(Clone)]
 pub(super) struct ExactSelection {
-    pub(super) body: solidcraft_engine::doc::kernel::Body,
+    pub(super) body: tanit_engine::doc::kernel::Body,
     pub(super) faces: Vec<ExactFaceOwner>,
-    pub(super) definition: Arc<solidcraft_engine::doc::forms::Definition>,
+    pub(super) definition: Arc<tanit_engine::doc::forms::Definition>,
     pub(super) logical: Result<Arc<LogicalSelection>, String>,
-    pub(super) guides: solidcraft_engine::doc::forms::SelectionGuides,
+    pub(super) guides: tanit_engine::doc::forms::SelectionGuides,
     pub(super) points: Result<std::collections::BTreeMap<usize, Vec3>, String>,
-    frames: Arc<solidcraft_engine::doc::forms::SelectionFrames>,
+    frames: Arc<tanit_engine::doc::forms::SelectionFrames>,
 }
 impl ExactSelection {
-    fn new(body: solidcraft_engine::doc::kernel::Body, definition: solidcraft_engine::doc::forms::Definition, owners: Option<&[usize]>) -> Self {
+    fn new(body: tanit_engine::doc::kernel::Body, definition: tanit_engine::doc::forms::Definition, owners: Option<&[usize]>) -> Self {
         let valid_owner = |id: usize| {
             definition.hierarchy.as_ref().map_or_else(
                 || definition.cage.faces.get(id).is_some_and(|face| !face.is_empty()),
@@ -268,12 +268,12 @@ impl ExactSelection {
             faces,
             logical,
             definition: Arc::new(definition),
-            guides: solidcraft_engine::doc::forms::SelectionGuides::Unmapped("exact logical guide routing was not requested".into()),
+            guides: tanit_engine::doc::forms::SelectionGuides::Unmapped("exact logical guide routing was not requested".into()),
             points: Err("exact logical point routing was not requested".into()),
             frames: Arc::new(Default::default()),
         }
     }
-    fn with_guides(mut self, guides: solidcraft_engine::doc::forms::SelectionGuides) -> Self {
+    fn with_guides(mut self, guides: tanit_engine::doc::forms::SelectionGuides) -> Self {
         self.points = guides.points().map_err(|error| error.to_string());
         self.guides = guides;
         self
@@ -291,19 +291,18 @@ impl ExactSelection {
         }?;
         Some(frame.map(|axis| self.definition.placement.vector(axis)))
     }
-    fn relocated(&self, placement: &solidcraft_engine::doc::forms::Placement) -> Result<Self, String> {
+    fn relocated(&self, placement: &tanit_engine::doc::forms::Placement) -> Result<Self, String> {
         placement.validate().map_err(|error| error.to_string())?;
         let mut relocated = self.clone();
         if self.definition.placement != *placement {
-            let inverse =
-                solidcraft_engine::doc::mat_inverse(&self.definition.placement.matrix()).ok_or("the CAD source placement is not invertible")?;
-            let matrix = solidcraft_engine::doc::mat_mul(&placement.matrix(), &inverse);
-            if solidcraft_kernel::services::Rigid::of_matrix(&matrix).is_none() {
+            let inverse = tanit_engine::doc::mat_inverse(&self.definition.placement.matrix()).ok_or("the CAD source placement is not invertible")?;
+            let matrix = tanit_engine::doc::mat_mul(&placement.matrix(), &inverse);
+            if tanit_kernel::services::Rigid::of_matrix(&matrix).is_none() {
                 return Err("exact CAD placement requires the topology-preserving rigid path".into());
             }
             // The rigid-record path preserves native parameter and topology
             // indices; this moves exact geometry without fitting.
-            relocated.body = solidcraft_engine::doc::kernel::transform_matrix(&self.body, matrix).map_err(|error| error.to_string())?;
+            relocated.body = tanit_engine::doc::kernel::transform_matrix(&self.body, matrix).map_err(|error| error.to_string())?;
             if relocated.body.face_count() != self.faces.len() {
                 return Err("the rigid CAD placement lost native face provenance".into());
             }
@@ -316,19 +315,19 @@ impl ExactSelection {
 }
 struct Computed {
     mesh: Arc<Mesh>,
-    index: Arc<solidcraft_engine::geom::MeshIndex>,
+    index: Arc<tanit_engine::geom::MeshIndex>,
     exact: ExactSelection,
-    report: solidcraft_engine::doc::forms::ConversionReport,
-    matched: Option<(solidcraft_engine::doc::forms::Definition, solidcraft_feature_forms::matching::Report)>,
-    profiled: Option<solidcraft_engine::doc::forms::Definition>,
+    report: tanit_engine::doc::forms::ConversionReport,
+    matched: Option<(tanit_engine::doc::forms::Definition, tanit_feature_forms::matching::Report)>,
+    profiled: Option<tanit_engine::doc::forms::Definition>,
 }
 struct Source {
-    document: Arc<solidcraft_engine::doc::Document>,
-    before: Arc<solidcraft_engine::doc::ModelState>,
-    moves: std::collections::BTreeMap<u64, solidcraft_engine::doc::Mat>,
+    document: Arc<tanit_engine::doc::Document>,
+    before: Arc<tanit_engine::doc::ModelState>,
+    moves: std::collections::BTreeMap<u64, tanit_engine::doc::Mat>,
 }
 impl Source {
-    fn world(&self) -> Result<solidcraft_engine::doc::ModelState, String> {
+    fn world(&self) -> Result<tanit_engine::doc::ModelState, String> {
         let mut document = std::borrow::Cow::Borrowed(self.document.as_ref());
         if !self.moves.is_empty() {
             for occurrence in &mut document.to_mut().occurrences {
@@ -337,10 +336,10 @@ impl Source {
                 }
             }
         }
-        solidcraft_engine::doc::world_state(&document, &self.before).map_err(|e| e.to_string())
+        tanit_engine::doc::world_state(&document, &self.before).map_err(|e| e.to_string())
     }
 }
-fn compute_context(mut definition: solidcraft_engine::doc::forms::Definition, tolerance: f64, source: Option<Source>) -> WorkerOutcome {
+fn compute_context(mut definition: tanit_engine::doc::forms::Definition, tolerance: f64, source: Option<Source>) -> WorkerOutcome {
     if let Some(profile) = &definition.profile {
         let state = source.ok_or("Form Surface preview requires its source document")?.world()?;
         let (profile, cage) = profile.recompute(&definition, &state).map_err(|e| e.to_string())?;
@@ -348,12 +347,8 @@ fn compute_context(mut definition: solidcraft_engine::doc::forms::Definition, to
         definition.profile = Some(Box::new(profile));
         let profile = definition.profile.as_ref().ok_or("Form Surface preview lost its source")?;
         let display = profile.display_with_body(&state, &definition.cage, &definition.placement, tolerance).map_err(|e| e.to_string())?;
-        let frames = solidcraft_engine::doc::forms::SelectionFrames::from_profile(
-            &definition,
-            &display.patch,
-            display.patch_roots.as_deref(),
-            &display.guides,
-        );
+        let frames =
+            tanit_engine::doc::forms::SelectionFrames::from_profile(&definition, &display.patch, display.patch_roots.as_deref(), &display.guides);
         let mut exact = ExactSelection::new(display.patch, definition.clone(), display.patch_roots.as_deref()).with_guides(display.guides);
         exact.frames = Arc::new(frames);
         let (mesh, index) = indexed_mesh(display.mesh)?;
@@ -377,7 +372,7 @@ fn key(app: &SolveApp, revision: u64, tolerance: f64) -> (u64, u64) {
 }
 struct Pending {
     key: (u64, u64),
-    source: solidcraft_engine::doc::forms::Definition,
+    source: tanit_engine::doc::forms::Definition,
     identity: SelectionIdentity,
     done: std::sync::mpsc::Receiver<WorkerOutcome>,
 }
@@ -390,27 +385,27 @@ pub(super) struct State {
     profile_context: Option<u64>,
     fixed_vertices: Vec<Vec3>,
     fixed_perimeter: Vec<Option<Vec<Vec3>>>,
-    source: Option<Arc<solidcraft_engine::doc::forms::Definition>>,
+    source: Option<Arc<tanit_engine::doc::forms::Definition>>,
     accepted_identity: Option<SelectionIdentity>,
     placement_reuses: u64,
     pending: Option<Pending>,
     requested: Option<(u64, u64)>,
-    ready: Option<((u64, u64), Arc<Mesh>, solidcraft_engine::doc::forms::ConversionReport)>,
-    index: Option<Arc<solidcraft_engine::geom::MeshIndex>>,
+    ready: Option<((u64, u64), Arc<Mesh>, tanit_engine::doc::forms::ConversionReport)>,
+    index: Option<Arc<tanit_engine::geom::MeshIndex>>,
     exact: Option<((u64, u64), Arc<ExactSelection>)>,
     pub(super) error: Option<String>,
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn compute_context_body(
-    definition: solidcraft_engine::doc::forms::Definition,
+    definition: tanit_engine::doc::forms::Definition,
     tolerance: f64,
-) -> Result<(Arc<Mesh>, solidcraft_engine::doc::kernel::Body), String> {
+) -> Result<(Arc<Mesh>, tanit_engine::doc::kernel::Body), String> {
     let computed = compute_with_body(definition, tolerance)?;
     Ok((computed.mesh, computed.exact.body))
 }
-fn compute_with_body(definition: solidcraft_engine::doc::forms::Definition, tolerance: f64) -> WorkerOutcome {
-    let (body, report, guides, frames) = solidcraft_engine::doc::forms::convert_with_selection(&definition, tolerance).map_err(|e| e.to_string())?;
-    let mut mesh = body.mesh(&solidcraft_engine::doc::kernel::MeshTolerance::chord(tolerance.min(0.05))).map_err(|e| e.to_string())?;
+fn compute_with_body(definition: tanit_engine::doc::forms::Definition, tolerance: f64) -> WorkerOutcome {
+    let (body, report, guides, frames) = tanit_engine::doc::forms::convert_with_selection(&definition, tolerance).map_err(|e| e.to_string())?;
+    let mut mesh = body.mesh(&tanit_engine::doc::kernel::MeshTolerance::chord(tolerance.min(0.05))).map_err(|e| e.to_string())?;
     if mesh.triangle_count() == 0 || mesh.tri_face.len() != mesh.triangle_count() {
         return Err("the CAD preview has no usable face tessellation".into());
     }
@@ -466,7 +461,7 @@ pub(super) fn mesh(app: &SolveApp) -> Option<&Mesh> {
     let tolerance = controls::tolerance(app)?;
     app.forms_prototype.live.ready.as_ref().filter(|(given, _, _)| *given == key(app, form.revision, tolerance)).map(|(_, m, _)| m.as_ref())
 }
-pub(super) fn report(app: &SolveApp) -> Option<&solidcraft_engine::doc::forms::ConversionReport> {
+pub(super) fn report(app: &SolveApp) -> Option<&tanit_engine::doc::forms::ConversionReport> {
     mesh(app)?;
     app.forms_prototype.live.ready.as_ref().map(|(_, _, report)| report)
 }
@@ -479,18 +474,18 @@ pub(super) fn inspect(app: &SolveApp) -> serde_json::Value {
             "logical_faces":exact.faces.iter().filter(|owner| matches!(owner, ExactFaceOwner::Face(_))).count(),
             "whole_surface_faces":exact.faces.iter().filter(|owner| matches!(owner, ExactFaceOwner::Surface)).count(),
             "unmapped_faces":exact.faces.iter().filter(|owner| matches!(owner, ExactFaceOwner::Unmapped)).count(),
-            "logical_guides_available":!matches!(exact.guides, solidcraft_engine::doc::forms::SelectionGuides::Unmapped(_)),
+            "logical_guides_available":!matches!(exact.guides, tanit_engine::doc::forms::SelectionGuides::Unmapped(_)),
             "logical_points_available":exact.points.is_ok(),
-            "guide_coverage_error":match &exact.guides { solidcraft_engine::doc::forms::SelectionGuides::Unmapped(reason) => Some(reason), _ => None },
+            "guide_coverage_error":match &exact.guides { tanit_engine::doc::forms::SelectionGuides::Unmapped(reason) => Some(reason), _ => None },
             "point_coverage_error":exact.points.as_ref().err()
         })
     });
     json!({"kind":if ready{"cad"}else{"subdivision"},"busy":busy(app),"queued":queued(live),"error":live.error,"placement_reuses":live.placement_reuses,"fit":if ready{live.ready.as_ref().map(|(_,_,r)|r)}else{None},"exact_selection":exact})
 }
-fn same_shape(form: &solidcraft_engine::forms_prototype::Form, source: &solidcraft_engine::doc::forms::Definition) -> bool {
+fn same_shape(form: &tanit_engine::forms_prototype::Form, source: &tanit_engine::doc::forms::Definition) -> bool {
     form.profile.is_none() && form.matching.is_none() && source.matching.is_none() && form.cage == source.cage && form.hierarchy == source.hierarchy
 }
-fn place_mesh(mesh: &mut Mesh, old: &solidcraft_engine::doc::forms::Placement, new: &solidcraft_engine::doc::forms::Placement) {
+fn place_mesh(mesh: &mut Mesh, old: &tanit_engine::doc::forms::Placement, new: &tanit_engine::doc::forms::Placement) {
     for p in &mut mesh.positions {
         *p = new.point(old.local_point(*p));
     }
@@ -599,23 +594,23 @@ pub(super) fn restore_fixed_profile_handles(app: &mut SolveApp) {
         // Profile.preview has one mesh vertex per logical control. Restore the
         // same derived geometry for rendering and ray tests, not just markers.
         let mesh = &mut surface.mesh;
-        if let Ok(normals) = solidcraft_kernel::services::form_subdivision::vertex_normals(&mesh.positions, mesh.triangle_indices()) {
+        if let Ok(normals) = tanit_kernel::services::form_subdivision::vertex_normals(&mesh.positions, mesh.triangle_indices()) {
             mesh.normals = normals;
         }
-        surface.index = solidcraft_engine::geom::MeshIndex::new(mesh);
+        surface.index = tanit_engine::geom::MeshIndex::new(mesh);
         app.forms_prototype.uploaded = 0;
     }
 }
-pub(super) fn occlusion(app: &SolveApp) -> Option<(&Mesh, &solidcraft_engine::geom::MeshIndex)> {
+pub(super) fn occlusion(app: &SolveApp) -> Option<(&Mesh, &tanit_engine::geom::MeshIndex)> {
     Some((mesh(app)?, app.forms_prototype.live.index.as_deref()?))
 }
 #[cfg(any(test, not(target_arch = "wasm32")))]
-pub(super) fn occlusion_snapshot(app: &SolveApp) -> Option<(Arc<Mesh>, Arc<solidcraft_engine::geom::MeshIndex>)> {
+pub(super) fn occlusion_snapshot(app: &SolveApp) -> Option<(Arc<Mesh>, Arc<tanit_engine::geom::MeshIndex>)> {
     mesh(app)?;
     let live = &app.forms_prototype.live;
     Some((live.ready.as_ref()?.1.clone(), live.index.as_ref()?.clone()))
 }
-fn accept(app: &mut SolveApp, tolerance: f64, mut source: solidcraft_engine::doc::forms::Definition, result: WorkerOutcome) {
+fn accept(app: &mut SolveApp, tolerance: f64, mut source: tanit_engine::doc::forms::Definition, result: WorkerOutcome) {
     let profile_context = context::key(app);
     let Some(form) = app.session.forms_prototype.as_mut() else { return };
     let mut placed = false;
@@ -630,7 +625,7 @@ fn accept(app: &mut SolveApp, tolerance: f64, mut source: solidcraft_engine::doc
         } else if source.placement != form.placement {
             computed.exact = computed.exact.relocated(&form.placement)?;
             place_mesh(Arc::make_mut(&mut computed.mesh), &source.placement, &form.placement);
-            computed.index = Arc::new(solidcraft_engine::geom::MeshIndex::new(&computed.mesh));
+            computed.index = Arc::new(tanit_engine::geom::MeshIndex::new(&computed.mesh));
             source.placement = form.placement.clone();
             placed = true;
         }
@@ -763,7 +758,7 @@ pub(super) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
             Arc::make_mut(source).placement = form.placement.clone();
         }
         *previous = requested;
-        live.index = Some(Arc::new(solidcraft_engine::geom::MeshIndex::new(mesh)));
+        live.index = Some(Arc::new(tanit_engine::geom::MeshIndex::new(mesh)));
         live.accepted_identity = identity.clone();
         live.requested = Some(requested);
         live.placement_reuses = live.placement_reuses.saturating_add(1);
@@ -875,7 +870,7 @@ pub(super) fn try_install_for_test(app: &mut SolveApp) -> Result<(), String> {
         moves: app.session.pending_moves.clone(),
     });
     let computed = compute_context(definition.clone(), tolerance, context)?;
-    let diagnostic_source = solidcraft_engine::forms_prototype::validation::Input::capture(&app.session).map_err(|error| error.to_string())?;
+    let diagnostic_source = tanit_engine::forms_prototype::validation::Input::capture(&app.session).map_err(|error| error.to_string())?;
     app.forms_prototype.live = State::default();
     accept(app, tolerance, definition, Ok(computed));
     if let Some(error) = &app.forms_prototype.live.error {
@@ -888,13 +883,13 @@ pub(super) fn try_install_for_test(app: &mut SolveApp) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_engine::geom::tess::from_kernel;
+    use tanit_engine::geom::tess::from_kernel;
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn native_face_cache_reuses_the_accepted_scene_and_isolates_late_preparation() {
         use super::super::face_pick::Answer;
-        use solidcraft_engine::doc::kernel;
+        use tanit_engine::doc::kernel;
 
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.session.execute("form.prototype.create", &json!({"primitive":"face","dimensions":[8,8,1],"segments":[1,1,1],"levels":0})).unwrap();
@@ -915,7 +910,7 @@ mod tests {
         let mesh = Arc::new(body.mesh(&kernel::MeshTolerance::chord(0.05)).unwrap());
         app.forms_prototype.context.entries.push(context::Entry {
             name: Some("opaque fixture".into()),
-            index: Some(Arc::new(solidcraft_engine::geom::MeshIndex::new(&mesh))),
+            index: Some(Arc::new(tanit_engine::geom::MeshIndex::new(&mesh))),
             mesh,
             color: None,
             exact: Some(body),
@@ -941,9 +936,9 @@ mod tests {
     #[test]
     fn accepted_native_face_query_qualifies_all_eight_primitive_families() {
         use super::super::face_pick::{Answer, CaptureError, Owner, Query};
-        use solidcraft_engine::doc::forms::Definition;
-        use solidcraft_feature_forms::primitives::Parameters;
-        use solidcraft_kernel::api::eval::SurfaceEval as _;
+        use tanit_engine::doc::forms::Definition;
+        use tanit_feature_forms::primitives::Parameters;
+        use tanit_kernel::api::eval::SurfaceEval as _;
 
         for kind in ["box", "plane", "quadball", "sphere", "cylinder", "torus", "tube", "pipe"] {
             let parameters = Parameters { kind: kind.into(), dimensions: [10.0; 3], segments: [4, 4, 2], radii: [5.0, 2.0], ..Default::default() };
@@ -959,7 +954,7 @@ mod tests {
                 hierarchy: None,
             };
             let mut app = SolveApp::new(Default::default(), Default::default());
-            app.session.forms_prototype = Some(Box::new(solidcraft_engine::forms_prototype::Form::from_definition(definition, 1, None).unwrap()));
+            app.session.forms_prototype = Some(Box::new(tanit_engine::forms_prototype::Form::from_definition(definition, 1, None).unwrap()));
             super::super::opened(&mut app);
             assert_eq!(controls::tolerance(&app), Some(app.preferences.forms_cad_tolerance));
             assert!(matches!(Query::capture(&app), Err(CaptureError::FormNotReady)));
@@ -975,7 +970,7 @@ mod tests {
             let mut found = 0;
             for (native, face) in faces.iter().enumerate().step_by(faces.len().div_ceil(16).max(1)) {
                 let [[u0, u1], [v0, v1]] = face.domain;
-                let chart = solidcraft_kernel::record_surface(face.parameters()).unwrap();
+                let chart = tanit_kernel::record_surface(face.parameters()).unwrap();
                 let Some(p) = chart.partials(u0 + 0.37 * (u1 - u0), v0 + 0.63 * (v1 - v0)) else { continue };
                 let Some(normal) = p[1][0].cross(p[0][1]).normalized() else { continue };
                 // A local ray checks native chart ownership independently of
@@ -1227,8 +1222,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn check_cad_button_honours_the_live_scoped_host_check_once_for_refusal_panic_and_allow() {
-        use solidcraft_engine::schema::ParamCheck;
         use std::sync::atomic::{AtomicUsize, Ordering};
+        use tanit_engine::schema::ParamCheck;
         for outcome in 0..3 {
             let mut app = SolveApp::new(Default::default(), Default::default());
             app.session.execute("form.prototype.create", &json!({"primitive":"face","segments":[1,1,1],"levels":0})).unwrap();
@@ -1236,7 +1231,7 @@ mod tests {
             app.session.param_check = ParamCheck::Strict;
             let source = app.session.forms_prototype.as_ref().unwrap().source_revision();
             let uid = app.session.uid;
-            let scope = solidcraft_engine::io::vfs::PathScope::new([std::env::temp_dir()]);
+            let scope = tanit_engine::io::vfs::PathScope::new([std::env::temp_dir()]);
             let expected_scope = scope.clone();
             let calls = Arc::new(AtomicUsize::new(0));
             let called = calls.clone();
@@ -1247,15 +1242,15 @@ mod tests {
                 assert_eq!(session.uid, uid);
                 assert_eq!(session.forms_prototype.as_ref().unwrap().source_revision(), source);
                 assert_eq!(session.param_check, ParamCheck::Strict);
-                assert_eq!(solidcraft_engine::io::vfs::current_scope(), Some(expected_scope.clone()));
+                assert_eq!(tanit_engine::io::vfs::current_scope(), Some(expected_scope.clone()));
                 if outcome == 1 {
                     panic!("deliberate Check CAD button host panic");
                 }
                 if outcome == 0 { Err("host refused the Check CAD button".into()) } else { Ok(()) }
             })));
-            let before = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
-            solidcraft_engine::io::vfs::scoped(Some(scope), || diagnostics::start_for_test(&mut app, &egui::Context::default()));
-            assert!(solidcraft_engine::io::vfs::current_scope().is_none());
+            let before = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
+            tanit_engine::io::vfs::scoped(Some(scope), || diagnostics::start_for_test(&mut app, &egui::Context::default()));
+            assert!(tanit_engine::io::vfs::current_scope().is_none());
             assert_eq!(calls.load(Ordering::Relaxed), 1);
             if outcome < 2 {
                 assert_eq!(diagnostics::inspect(&app)["pending"], false);
@@ -1267,16 +1262,16 @@ mod tests {
                 assert_eq!(calls.load(Ordering::Relaxed), 1, "the worker must not ask the live host check again");
             }
             assert_eq!(app.session.param_check, ParamCheck::Strict);
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), before);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), before);
         }
     }
     #[test]
     fn check_cad_worker_preserves_command_schema_levels_and_paired_audit_signatures() {
-        use solidcraft_engine::schema::ParamCheck;
+        use tanit_engine::schema::ParamCheck;
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.session.execute("form.prototype.create", &json!({"primitive":"face","segments":[1,1,1],"levels":0})).unwrap();
-        let input = Arc::new(solidcraft_engine::forms_prototype::validation::Input::capture(&app.session).unwrap());
-        let before = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let input = Arc::new(tanit_engine::forms_prototype::validation::Input::capture(&app.session).unwrap());
+        let before = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         for level in ParamCheck::ALL {
             app.session.param_check = level;
             for params in [
@@ -1288,7 +1283,7 @@ mod tests {
                 let command = app.session.execute("form.prototype.validate", &params).map_err(|error| error.to_string());
                 let worker = diagnostics::compute_value_for_test(input.clone(), &params, level).map_err(|error| error.to_string());
                 assert_eq!(worker, command, "UI query must keep command checking semantics at {level:?}: {params}");
-                assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), before);
+                assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), before);
             }
         }
         // When the existing external param-audit recorder is enabled, paired
@@ -1354,8 +1349,8 @@ mod tests {
         diagnostics::flush_source_for_test(&mut app, &ctx).unwrap();
         let first = diagnostics::source_for_test(&app).unwrap();
         assert!(selection_geometry(&app).is_none(), "query preparation must not require a fitted display");
-        let report = first.check(&solidcraft_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap();
-        assert_eq!(report.stage, solidcraft_engine::schema::forms_prototype::CheckStage::Complete);
+        let report = first.check(&tanit_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap();
+        assert_eq!(report.stage, tanit_engine::schema::forms_prototype::CheckStage::Complete);
         app.forms_prototype.controls.tolerance = "0.1 mm".into();
         assert!(Arc::ptr_eq(&first, &diagnostics::source_for_test(&app).unwrap()));
 
@@ -1370,20 +1365,14 @@ mod tests {
         diagnostics::prepare(&mut app, &ctx);
         diagnostics::flush_source_for_test(&mut app, &ctx).unwrap();
         assert!(
-            diagnostics::source_for_test(&app)
-                .unwrap()
-                .check(&solidcraft_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) })
-                .is_err()
+            diagnostics::source_for_test(&app).unwrap().check(&tanit_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).is_err()
         );
         app.session.execute("form.prototype.tool.apply", &json!({})).unwrap();
         assert!(diagnostics::source_for_test(&app).is_none(), "Apply changes eligibility even without a source revision increment");
         diagnostics::prepare(&mut app, &ctx);
         diagnostics::flush_source_for_test(&mut app, &ctx).unwrap();
         assert!(
-            diagnostics::source_for_test(&app)
-                .unwrap()
-                .check(&solidcraft_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) })
-                .is_ok()
+            diagnostics::source_for_test(&app).unwrap().check(&tanit_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).is_ok()
         );
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -1420,8 +1409,8 @@ mod tests {
         let before = app.session.forms_prototype.as_ref().unwrap().inspect();
         let again = diagnostics::source_for_test(&app).unwrap();
         assert!(Arc::ptr_eq(&input, &again));
-        let report = input.check(&solidcraft_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap();
-        assert_eq!(report.stage, solidcraft_engine::schema::forms_prototype::CheckStage::Complete);
+        let report = input.check(&tanit_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap();
+        assert_eq!(report.stage, tanit_engine::schema::forms_prototype::CheckStage::Complete);
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect(), before);
         app.session.execute("form.prototype.undo", &json!({})).unwrap();
         assert!(diagnostics::source_for_test(&app).is_none());
@@ -1433,7 +1422,7 @@ mod tests {
         let form = app.session.forms_prototype.as_ref().unwrap();
         let requested = key(&app, form.revision, 0.01);
         let source = form.definition();
-        let input = Arc::new(solidcraft_engine::forms_prototype::validation::Input::capture(&app.session).unwrap());
+        let input = Arc::new(tanit_engine::forms_prototype::validation::Input::capture(&app.session).unwrap());
         diagnostics::install_source(&mut app, input.clone());
         let (sender, done) = std::sync::mpsc::channel();
         sender.send(Err("conversion refused for this preview".to_owned())).unwrap();
@@ -1534,8 +1523,8 @@ mod tests {
     }
     #[test]
     fn all_primitive_routes_have_world_rational_controls_and_exact_logical_endpoints() {
-        use solidcraft_engine::doc::forms::{Definition, SelectionGuides};
-        use solidcraft_feature_forms::primitives::Parameters;
+        use tanit_engine::doc::forms::{Definition, SelectionGuides};
+        use tanit_feature_forms::primitives::Parameters;
         for kind in ["box", "plane", "quadball", "sphere", "cylinder", "torus", "tube", "pipe"] {
             let parameters = Parameters { kind: kind.into(), dimensions: [10.0; 3], segments: [4, 4, 2], radii: [5.0, 2.0], ..Default::default() };
             let cage = parameters.build().unwrap();
@@ -1573,7 +1562,7 @@ mod tests {
     }
     #[test]
     fn retained_exact_payload_preserves_base_and_deleted_leaf_provenance() {
-        use solidcraft_feature_forms::{hierarchy::Hierarchy, primitives::Parameters};
+        use tanit_feature_forms::{hierarchy::Hierarchy, primitives::Parameters};
         let parameters = Parameters { dimensions: [10.0; 3], segments: [1; 3], ..Default::default() };
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.session.execute("form.prototype.create", &json!({"segments":[1,1,1],"levels":1})).unwrap();
@@ -1603,7 +1592,7 @@ mod tests {
     }
     #[test]
     fn retained_exact_payload_includes_derived_trim_wall_owner_without_virtual_cage_guessing() {
-        use solidcraft_feature_forms::{hierarchy::Hierarchy, primitives::Parameters};
+        use tanit_feature_forms::{hierarchy::Hierarchy, primitives::Parameters};
         let parameters = Parameters { kind: "face".into(), dimensions: [20.0, 20.0, 1.0], segments: [4, 4, 1], ..Default::default() };
         let base = parameters.build().unwrap();
         let deleted = base.faces.len();
@@ -1621,7 +1610,7 @@ mod tests {
             .unwrap();
         let hierarchy = trimmed.extend_edges(&[edge], Vec3::Z * 2.0).unwrap().0;
         let wall_owner = hierarchy.leaves.len();
-        let definition = solidcraft_engine::doc::forms::Definition {
+        let definition = tanit_engine::doc::forms::Definition {
             cage: hierarchy.evaluate().unwrap(),
             parameters,
             hierarchy: Some(hierarchy),
@@ -1636,9 +1625,7 @@ mod tests {
         assert_eq!(*computed.exact.definition, definition);
         assert!(computed.exact.body.is_surface());
         assert!(computed.exact.faces.contains(&ExactFaceOwner::Face(wall_owner)));
-        let solidcraft_engine::doc::forms::SelectionGuides::Subdivision(curves) = &computed.exact.guides else {
-            panic!("{:?}", computed.exact.guides)
-        };
+        let tanit_engine::doc::forms::SelectionGuides::Subdivision(curves) = &computed.exact.guides else { panic!("{:?}", computed.exact.guides) };
         let first = definition.cage.points.len();
         assert!(curves.iter().any(|curve| curve.edge == [first, first + 1]));
         let points = computed.exact.points.as_ref().unwrap();
@@ -1664,9 +1651,7 @@ mod tests {
             let computed = compute_context(definition.clone(), 0.01, Some(context)).unwrap();
             assert!(computed.exact.body.is_surface(), "the support solid and its unrelated faces must not leak into edited-skin selection");
             assert_eq!(computed.exact.body.face_count(), computed.report.patches);
-            let solidcraft_engine::doc::forms::SelectionGuides::Native(routes) = &computed.exact.guides else {
-                panic!("{:?}", computed.exact.guides)
-            };
+            let tanit_engine::doc::forms::SelectionGuides::Native(routes) = &computed.exact.guides else { panic!("{:?}", computed.exact.guides) };
             assert_eq!(routes.edges.len(), definition.cage.edges().unwrap().len());
             assert_eq!(computed.exact.points.as_ref().unwrap().len(), definition.cage.points.len());
             assert_eq!(computed.exact.faces.len(), computed.exact.body.face_count());
@@ -1942,7 +1927,7 @@ mod tests {
         app.session.execute("form.prototype.match", &json!({"body":"Support","face":top,"edge":edge,"order":1})).unwrap();
         let before = app.session.forms_prototype.as_ref().unwrap().definition();
         let undo = app.session.forms_prototype.as_ref().unwrap().inspect()["undo"].clone();
-        if let solidcraft_engine::doc::FeatureKind::Box { height, .. } =
+        if let tanit_engine::doc::FeatureKind::Box { height, .. } =
             &mut app.session.doc_mut().features.iter_mut().find(|f| f.id == support).unwrap().kind
         {
             *height = "2 mm".into();
@@ -2054,7 +2039,7 @@ mod tests {
             .features
             .iter()
             .find_map(|feature| match &feature.kind {
-                solidcraft_engine::doc::FeatureKind::Form { definition, .. } => Some(definition.as_ref()),
+                tanit_engine::doc::FeatureKind::Form { definition, .. } => Some(definition.as_ref()),
                 _ => None,
             })
             .unwrap();
@@ -2105,7 +2090,7 @@ mod tests {
         assert!(mesh.edges.iter().any(|e| e[e.len() / 2].dist_to_segment(e[0], *e.last().unwrap()) > 1e-3));
         let tolerance = controls::tolerance(&app).unwrap();
         let current = key(&app, form.revision, tolerance);
-        app.forms_prototype.live.index = Some(Arc::new(solidcraft_engine::geom::MeshIndex::new(&mesh)));
+        app.forms_prototype.live.index = Some(Arc::new(tanit_engine::geom::MeshIndex::new(&mesh)));
         app.forms_prototype.live.ready = Some((current, mesh, report));
         fit(&mut app);
         let proj = crate::viewport::projection(&app, egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 700.0)));
@@ -2154,11 +2139,11 @@ mod tests {
         let original = mesh(&app).unwrap().positions.clone();
         let exact = selection_geometry(&app).unwrap();
         let owners = exact.faces.clone();
-        let native_point = from_kernel(solidcraft_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
+        let native_point = from_kernel(tanit_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
         let source = exact.definition.as_ref().clone();
         let logical_points = exact.points.as_ref().unwrap().clone();
         let document = app.session.doc.clone();
-        let matrix = solidcraft_engine::doc::rigid(Vec3::new(30.0, 20.0, 10.0), Vec3::ZERO, Vec3::X, 0.4);
+        let matrix = tanit_engine::doc::rigid(Vec3::new(30.0, 20.0, 10.0), Vec3::ZERO, Vec3::X, 0.4);
         app.session.execute("form.prototype.transform", &json!({"matrix":matrix})).unwrap();
         let ctx = egui::Context::default();
         tick(&mut app, &ctx);
@@ -2166,17 +2151,17 @@ mod tests {
         assert_eq!(app.forms_prototype.live.placement_reuses, 1);
         let exact = selection_geometry(&app).unwrap();
         assert_eq!(exact.faces, owners);
-        let placed = from_kernel(solidcraft_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
-        assert!(placed.dist(solidcraft_engine::doc::apply_point(&matrix, native_point)) < 1e-9);
+        let placed = from_kernel(tanit_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
+        assert!(placed.dist(tanit_engine::doc::apply_point(&matrix, native_point)) < 1e-9);
         assert_eq!(*exact.definition, app.session.forms_prototype.as_ref().unwrap().definition());
         assert_eq!(exact.definition.cage, source.cage);
         for (&id, &point) in &logical_points {
-            assert!(exact.points.as_ref().unwrap()[&id].dist(solidcraft_engine::doc::apply_point(&matrix, point)) < 1e-7);
+            assert!(exact.points.as_ref().unwrap()[&id].dist(tanit_engine::doc::apply_point(&matrix, point)) < 1e-7);
         }
         assert!(Arc::ptr_eq(&app.session.doc, &document));
         let displayed = mesh(&app).unwrap();
         for (p, q) in original.iter().zip(&displayed.positions) {
-            assert!(solidcraft_engine::doc::apply_point(&matrix, *p).dist(*q) < 1e-9);
+            assert!(tanit_engine::doc::apply_point(&matrix, *p).dist(*q) < 1e-9);
         }
         app.session.execute("form.prototype.undo", &json!({})).unwrap();
         tick(&mut app, &ctx);
@@ -2186,7 +2171,7 @@ mod tests {
             assert!(p.dist(*q) < 1e-9);
         }
         let exact = selection_geometry(&app).unwrap();
-        let restored = from_kernel(solidcraft_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
+        let restored = from_kernel(tanit_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
         assert!(restored.dist(native_point) < 1e-9);
         assert_eq!(exact.faces, owners);
         assert_eq!(*exact.definition, source);
@@ -2196,8 +2181,8 @@ mod tests {
         app.session.execute("form.prototype.transform", &json!({"matrix":matrix})).unwrap();
         accept(&mut app, 0.01, source, computed);
         let exact = selection_geometry(&app).unwrap();
-        let arrived = from_kernel(solidcraft_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
-        assert!(arrived.dist(solidcraft_engine::doc::apply_point(&matrix, native_point)) < 1e-9);
+        let arrived = from_kernel(tanit_engine::doc::kernel::face_geometry(&exact.body, 0).unwrap().surface.eval(0.37, 0.43).0);
+        assert!(arrived.dist(tanit_engine::doc::apply_point(&matrix, native_point)) < 1e-9);
         assert_eq!(exact.faces, owners);
         assert!(Arc::ptr_eq(&app.session.doc, &document));
     }
@@ -2212,7 +2197,7 @@ mod tests {
         let key = (f.revision, 0.01_f64.to_bits());
         app.forms_prototype.live.index = Some(index);
         app.forms_prototype.live.ready = Some((key, mesh, report));
-        let descriptors = solidcraft_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
+        let descriptors = tanit_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
         curves::install_for_test(&mut app, Ok(descriptors.clone()));
         let proj = crate::viewport::projection(&app, egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 700.0)));
         let f = app.session.forms_prototype.as_ref().unwrap();
@@ -2237,8 +2222,8 @@ mod tests {
     }
     #[test]
     fn release_preview_has_a_cad_face_id_for_every_triangle() {
-        let parameters = solidcraft_feature_forms::primitives::Parameters { segments: [1; 3], dimensions: [10.; 3], ..Default::default() };
-        let definition = solidcraft_engine::doc::forms::Definition {
+        let parameters = tanit_feature_forms::primitives::Parameters { segments: [1; 3], dimensions: [10.; 3], ..Default::default() };
+        let definition = tanit_engine::doc::forms::Definition {
             imported: None,
             pipe: None,
             profile: None,

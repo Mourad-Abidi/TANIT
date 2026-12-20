@@ -7,8 +7,8 @@
 //! The helpers here read a body's schema 4 record: planar faces' outward normals, the direction
 //! into a face across an edge, an edge's tangent at its ends.
 
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeSet;
+use tanit_geom::prelude::*;
 
 use solidcore_ops::attempts;
 use solidcore_ops::eval_curve::ExactCurve;
@@ -19,8 +19,8 @@ use solidcore_record::brep::{Brep, Curve, Loop, OrientedEdge, Shell, Surface};
 use crate::body::Body;
 use crate::{KernelError, Result};
 
-pub(crate) use solidcraft_kernel_api::fit::trimmed_mm;
-pub use solidcraft_kernel_api::fit::{
+pub(crate) use tanit_kernel_api::fit::trimmed_mm;
+pub use tanit_kernel_api::fit::{
     BlendFit, built_fit_note, largest_fit_note, named_blend_fit, named_fit, names_largest_fit, scale_fit_note, with_fit_note, without_fit_note,
 };
 
@@ -176,7 +176,7 @@ pub(crate) fn curve_tangent(c: &Curve, t: f64) -> Option<Vec3> {
 /// built by carrying that face on ([`or_carried_on`]); a boolean of that build fails on the G2
 /// face at some radii, and the refusal stays there.
 pub fn fillet_g2(body: &Body, edges: &[Vec3], radius: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_g2");
+    let _span = tanit_profile::span("kernel", "fillet_g2");
     let checked = || crate::checks::fillet_g2(edges, radius);
     body.require_brep("G2 fillet")?;
     checked()?;
@@ -224,16 +224,16 @@ fn closed(input: &Body, b: Body) -> Result<Body> {
     }
 }
 
-pub use solidcraft_kernel_api::FilletOverflow;
-pub use solidcraft_kernel_api::FilletTurn;
+pub use tanit_kernel_api::FilletOverflow;
+pub use tanit_kernel_api::FilletTurn;
 
 /// Every fillet this thread makes takes `overflow` until the returned scope is dropped (with
 /// none held, [`FilletOverflow::RollPast`], as fillets were built before the choice, #30466):
 /// what a lone round bigger than a face beside its edge does at that face's far edge.
-pub fn fillet_overflow_scope(overflow: FilletOverflow) -> solidcraft_smlib::OverflowScope {
-    solidcraft_smlib::overflow_scope(match overflow {
-        FilletOverflow::KeepEdges => solidcraft_smlib::Overflow::KeepEdges,
-        FilletOverflow::RollPast => solidcraft_smlib::Overflow::RollPast,
+pub fn fillet_overflow_scope(overflow: FilletOverflow) -> tanit_smlib::OverflowScope {
+    tanit_smlib::overflow_scope(match overflow {
+        FilletOverflow::KeepEdges => tanit_smlib::Overflow::KeepEdges,
+        FilletOverflow::RollPast => tanit_smlib::Overflow::RollPast,
     })
 }
 
@@ -254,7 +254,7 @@ pub fn fillet(body: &Body, edges: &[Vec3], radius: f64) -> Result<Body> {
 
 /// [`fillet`], its rounds turning at side edges as `turn` says.
 pub(crate) fn fillet_turning(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet");
+    let _span = tanit_profile::span("kernel", "fillet");
     body.require_brep("fillet")?;
     crate::blend_smlib::fillet(body, edges, radius, turn).and_then(|b| closed(body, b))
 }
@@ -269,14 +269,14 @@ pub(crate) fn fillet_turning(body: &Body, edges: &[Vec3], radius: f64, turn: Fil
 /// edges together, the picks whose round carries a face on are rounded one at a time, after the
 /// others ([`lone_rounds_in_turn`]). Where none of that applies, SMLib's error.
 pub fn fillet_removing(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) -> Result<(Body, Vec<Vec3>)> {
-    let _span = solidcraft_profile::span("kernel", "fillet");
+    let _span = tanit_profile::span("kernel", "fillet");
     body.require_brep("fillet")?;
     let mut op = attempts::begin("app.fillet");
     op.note("picks", &edges.len());
     op.note("radius", &radius);
     op.note("turn", &format_args!("{turn:?}"));
     let out = match fillet_carrying(body, edges, radius, turn) {
-        Err(e) if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Err(e),
+        Err(e) if tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Err(e),
         Err(e @ (KernelError::TooLarge(_) | KernelError::Failed(_) | KernelError::Wrapper { .. })) if edges.len() > 1 => {
             if crate::watch::cancelled() {
                 return Err(crate::watch::cancelled_error("fillet"));
@@ -295,7 +295,7 @@ fn fillet_carrying(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) -
     let first = attempts::run("app.fillet.smlib", || crate::blend_smlib::fillet_removing(body, edges, radius, turn));
     match first {
         Ok((b, gone)) => Ok((attempts::run("app.fillet.closed_check", || closed(body, b))?, gone)),
-        Err(e) if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Err(e),
+        Err(e) if tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) => Err(e),
         // Just past the largest round that fits, SMLib fails it as an operation (its status 1001)
         // rather than sizing it as too large, as it does the chamfer ([`chamfer_carrying_face`]).
         Err(e @ (KernelError::TooLarge(_) | KernelError::Failed(_) | KernelError::Wrapper { .. })) => match edges {
@@ -329,7 +329,7 @@ fn fillet_carrying(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) -
 
 /// Whether the caller's watch or stop token asked this thread's work to stop.
 fn cancelled() -> bool {
-    crate::watch::cancelled() || solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped())
+    crate::watch::cancelled() || tanit_smlib::stop::current().is_some_and(|s| s.is_stopped())
 }
 
 /// Several picks SMLib refuses to round together, where some of them round a straight concave
@@ -351,7 +351,7 @@ fn lone_rounds_in_turn(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTur
     }
     let (picked, middles) = match crate::blend_smlib::picked_middles(body, edges) {
         Ok(picked) => picked,
-        Err(e) if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) => return Err(e),
+        Err(e) if tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) => return Err(e),
         Err(_) if crate::watch::cancelled() => return Err(crate::watch::cancelled_error("fillet")),
         Err(_) => return Ok(None),
     };
@@ -404,7 +404,7 @@ fn lone_rounds_in_turn(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTur
         }
         let (next, step_gone) = match attempts::run("app.fillet.lone_rounds_step", || fillet_carrying(&out, at, radius, turn)) {
             Ok(step) => step,
-            Err(e) if solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) => {
+            Err(e) if tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) => {
                 return Err(if e.to_string().contains("cancelled") { e } else { crate::watch::cancelled_error("fillet") });
             }
             Err(_) if crate::watch::cancelled() => return Err(crate::watch::cancelled_error("fillet")),
@@ -684,7 +684,7 @@ impl solidcore_ops::CarryOnOps for CarryOn<'_> {
         crate::thicken(sheet, thickness, true)
     }
 
-    fn exact_bounds(&self, b: &Body) -> Result<solidcraft_geom::Aabb3> {
+    fn exact_bounds(&self, b: &Body) -> Result<tanit_geom::Aabb3> {
         b.exact_bounds()
     }
 
@@ -779,7 +779,7 @@ fn filled_past_rim_steps(body: &Body, picks: &[Vec3], reach: f64, blend: impl Fn
 
 /// What a refusal of a setback too short for its corner says before the least that builds (in
 /// mm): SMLib certifies the corner's fill convex only from that setback on ([`fillet_setback`]).
-pub use solidcraft_kernel_api::op_values::SETBACK_AT_LEAST;
+pub use tanit_kernel_api::op_values::SETBACK_AT_LEAST;
 
 /// [`fillet`] with corner setbacks: each `(at, distance)` sets back the corner at the vertex
 /// nearest `at`, a vertex where every edge is rounded, so its patch starts `distance` along
@@ -790,7 +790,7 @@ pub use solidcraft_kernel_api::op_values::SETBACK_AT_LEAST;
 /// where some edge is not rounded is refused as not supported, a setback as long as an edge at
 /// its corner as too large.
 pub fn fillet_setback(body: &Body, edges: &[Vec3], radius: f64, setbacks: &[(Vec3, f64)]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_setback");
+    let _span = tanit_profile::span("kernel", "fillet_setback");
     body.require_brep("fillet")?;
     crate::blend_smlib::fillet_setback(body, edges, radius, setbacks).and_then(|b| closed(body, b))
 }
@@ -910,7 +910,7 @@ pub fn fillet_g2_with_g2_corners(body: &Body, edges: &[Vec3], radius: f64, setba
 
 /// [`fillet_g2_corners`] (circular sections) or [`fillet_g2_with_g2_corners`] (`curvature`).
 fn g2_corners(body: &Body, edges: &[Vec3], radius: f64, setbacks: &[(Vec3, f64)], curvature: bool) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_g2_corners");
+    let _span = tanit_profile::span("kernel", "fillet_g2_corners");
     let checked = || crate::checks::fillet_g2_corners(radius);
     body.require_brep("fillet")?;
     checked()?;
@@ -1041,7 +1041,7 @@ pub fn fillet_max(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn) ->
 /// [`fillet_max`], with what the search found when nothing builds ([`FitSearch`]). `hint`: the
 /// largest radius the refusal of `radius` named ([`named_fit`]), tried first.
 pub fn fillet_max_why(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn, hint: Option<f64>) -> Result<FitSearch> {
-    let _span = solidcraft_profile::span("kernel", "fillet_max");
+    let _span = tanit_profile::span("kernel", "fillet_max");
     attempts::run("app.fit.fillet_max", || largest_that_fits(radius, hint, |r| fillet_turning(body, edges, r, turn)))
 }
 
@@ -1054,7 +1054,7 @@ pub fn chamfer_max(body: &Body, edges: &[Vec3], distance: f64) -> Result<Option<
 /// [`chamfer_max`], with what the search found when nothing builds ([`FitSearch`]). `hint` as
 /// for [`fillet_max_why`].
 pub fn chamfer_max_why(body: &Body, edges: &[Vec3], distance: f64, hint: Option<f64>) -> Result<FitSearch> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_max");
+    let _span = tanit_profile::span("kernel", "chamfer_max");
     attempts::run("app.fit.chamfer_max", || largest_that_fits(distance, hint, |d| chamfer(body, edges, d)))
 }
 
@@ -1065,7 +1065,7 @@ pub fn chamfer_max_why(body: &Body, edges: &[Vec3], distance: f64, hint: Option<
 /// the faces beside its edges inside the blend (status 1001) instead of refusing it as too large,
 /// a candidate that builds says it was its size (#18545).
 pub fn chamfer_sides_max_why(body: &Body, edges: &[Vec3], d1: f64, side: ChamferSide, flip: bool) -> Result<FitSearch> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_sides_max");
+    let _span = tanit_profile::span("kernel", "chamfer_sides_max");
     let a = attempts::begin("app.fit.chamfer_sides_max");
     let out = largest_that_fits(1.0, None, |scale| {
         let side = match side {
@@ -1081,7 +1081,7 @@ pub fn chamfer_sides_max_why(body: &Body, edges: &[Vec3], d1: f64, side: Chamfer
 /// What [`largest_that_fits`] found (kernel-api's copy of [`solidcore_ops::FitSearch`]): the
 /// largest size it built, with its result, or (none built) the smallest size it tried and that
 /// candidate's own refusal.
-pub type FitSearch = solidcraft_kernel_api::op_values::FitSearch<Body, KernelError>;
+pub type FitSearch = tanit_kernel_api::op_values::FitSearch<Body, KernelError>;
 
 /// The largest size below `size` (to three significant digits) at which `blend` works, over at
 /// most [`FIT_CANDIDATES`] blends: the kernel's search ([`solidcore_ops::largest_that_fits`]).
@@ -1147,7 +1147,7 @@ fn largest_that_fits_within(size: f64, hint: Option<f64>, blend: impl Fn(f64) ->
 /// (T-5606: without it the search bisects from half the radius, each size refused above the
 /// largest that fits costing a whole blend).
 pub fn fillet_max_each(body: &Body, edges: &[Vec3], radius: f64, turn: FilletTurn, hint: Option<f64>) -> Result<Option<(Vec<f64>, Body)>> {
-    let _span = solidcraft_profile::span("kernel", "fillet_max_each");
+    let _span = tanit_profile::span("kernel", "fillet_max_each");
     // A search of sizes: its refusals name solidcore's estimates ([`largest_that_fits`]).
     attempts::run("app.fit.fillet_max_each", || solidcore_ops::with_estimated_sizes(|| fillet_max_each_estimated(body, edges, radius, turn, hint)))
 }
@@ -1191,7 +1191,7 @@ fn fillet_max_each_estimated(body: &Body, edges: &[Vec3], radius: f64, turn: Fil
 /// The fillet of each edge at its own radius (`radii` in `edges`' order), all in one SMLib
 /// blend.
 pub fn fillet_each(body: &Body, edges: &[Vec3], radii: &[f64], turn: FilletTurn) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "fillet_each");
+    let _span = tanit_profile::span("kernel", "fillet_each");
     if radii.len() != edges.len() {
         return Err(KernelError::Invalid("one radius per edge".into()));
     }
@@ -1249,7 +1249,7 @@ fn interacting_groups(body: &Body, pts: &[Vec3]) -> Option<Vec<Vec<usize>>> {
 /// Equal-distance chamfer of the edges nearest to the given points, `distance` back along each
 /// face, neighbouring chamfers meeting in a mitre.
 pub fn chamfer(body: &Body, edges: &[Vec3], distance: f64) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "chamfer");
+    let _span = tanit_profile::span("kernel", "chamfer");
     body.require_brep("chamfer")?;
     if !(distance.is_finite() && distance > 1e-6 && distance < 1e6) {
         return Err(KernelError::Invalid("chamfer size must be positive".into()));
@@ -1268,7 +1268,7 @@ pub fn fillet_two_distances(body: &Body, edges: &[Vec3], distances: [f64; 2], fl
     crate::blend_smlib::fillet_two_distances(body, edges, distances, flip)
 }
 
-pub use solidcraft_kernel_api::ChamferSide;
+pub use tanit_kernel_api::ChamferSide;
 
 /// A chamfer with different setbacks on the two faces of each edge: `d1` along the first face
 /// (the one facing up most, the other with `flip`), the second side by distance or angle.
@@ -1278,7 +1278,7 @@ pub use solidcraft_kernel_api::ChamferSide;
 /// every turn the edges are built in, each turn on the body the one before it made, whose faces
 /// may be listed in another order ([`first_directions`]).
 pub fn chamfer_sides(body: &Body, edges: &[Vec3], d1: f64, side: ChamferSide, flip: bool) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_sides");
+    let _span = tanit_profile::span("kernel", "chamfer_sides");
     body.require_brep("chamfer")?;
     // Each refusal names the size that is wrong: a second distance of 0 is not an angle.
     let ok = |x: f64| x.is_finite() && x > 1e-6 && x < 1e6;
@@ -1326,7 +1326,7 @@ fn first_directions(body: &Body, edges: &[Vec3], flip: bool, normals: bool) -> O
         return None;
     }
     // Two picks of one edge are one edge: each repeat takes its first pick's direction, as SMLib
-    // takes it (`solidcraft_smlib::Brep::chamfer_sides_firsts`).
+    // takes it (`tanit_smlib::Brep::chamfer_sides_firsts`).
     let mut once: Vec<usize> = Vec::with_capacity(picked.len());
     for &e in &picked {
         if !once.contains(&e) {
@@ -1453,10 +1453,10 @@ pub fn sewn_seam_changing_chamfer_side(sewn: &Body, seams: &[Vec<Vec3>], flip: b
     Ok(None)
 }
 
-/// A thread's end chamfered ([`solidcraft_kernel_api::EndChamfer`]): the cut by its cone, the
+/// A thread's end chamfered ([`tanit_kernel_api::EndChamfer`]): the cut by its cone, the
 /// construction of an equal chamfer of a rim a modelled thread's groove crosses.
-pub fn chamfer_end(body: &Body, end: &solidcraft_kernel_api::EndChamfer) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "chamfer_end");
+pub fn chamfer_end(body: &Body, end: &tanit_kernel_api::EndChamfer) -> Result<Body> {
+    let _span = tanit_profile::span("kernel", "chamfer_end");
     body.require_brep("chamfer")?;
     let ok = |x: f64| x.is_finite() && x > 1e-6 && x < 1e6;
     if !(ok(end.radius) && ok(end.distance) && ok(end.depth)) || !(end.centre.is_finite() && end.axis.is_finite()) || end.wall.is_nan() {
@@ -1569,7 +1569,7 @@ const LEANS_APART: f64 = 1e-9;
 
 /// Whether the second of an edge's two faces takes a two-sided chamfer's first distance, from
 /// how far each leans along the chooser's direction, as SMLib decides it
-/// (`solidcraft_smlib::Brep::chamfer_sides`): the second only where it leans more, so the first
+/// (`tanit_smlib::Brep::chamfer_sides`): the second only where it leans more, so the first
 /// where they lean alike. `None` where the leans differ by less than [`LEANS_APART`]: rounding
 /// decides there, and SMLib's own copy of the body need not round as the copy asked here.
 fn second_face_first(l0: f64, l1: f64) -> Option<bool> {
@@ -1655,7 +1655,7 @@ fn blend_finds_smooth(body: &Body, e: usize) -> Result<bool> {
 
 /// The picked edges' tangent chains, for a blend that is to run along them: `picks` (each the
 /// nearest edge of `body` to it), then a point on every other edge that continues one of them
-/// tangentially (within 2°, [`solidcraft_geom::TANGENT_CHAIN`], at a shared vertex), until no more do. Each pick takes its edge as a
+/// tangentially (within 2°, [`tanit_geom::TANGENT_CHAIN`], at a shared vertex), until no more do. Each pick takes its edge as a
 /// blend does (a pick at a vertex where a seam meets a rim takes the rim). An edge only one face
 /// uses ends a chain, and so do a seam and a smooth edge (its two faces meet tangentially, within
 /// 0.5°, all along it): they have no corner to round. A chain does not run on into an edge of the
@@ -1794,7 +1794,7 @@ fn picked_chain(body: &Body, picks: &[Vec3]) -> Result<(Vec<usize>, usize)> {
 /// Faces meeting at an angle (radians) below this meet tangentially, a smooth edge with nothing
 /// to round: the shaded view's ([`crate::smooth_edges::ANGLE`], half a degree), so an edge the
 /// view draws can be rounded and one it hides is smooth. Which edges a chain continues through
-/// is wider ([`solidcraft_geom::TANGENT_CHAIN`], 2°).
+/// is wider ([`tanit_geom::TANGENT_CHAIN`], 2°).
 const TANGENT: f64 = crate::smooth_edges::ANGLE;
 
 /// The point halfway along edge `e`.
@@ -1885,12 +1885,12 @@ fn smooth_join(rec: &Faces, e: usize) -> Result<bool> {
 /// `seeds` (edges in the record's order, each once), then every other edge that continues one
 /// of them tangentially, as [`tangent_chain`] follows them; `hidden` marks the edges a pick
 /// passes over. The walk is solidcore's ([`solidcore_ops::tangent_chain_with`]): edges continue
-/// within [`solidcraft_geom::TANGENT_CHAIN`], an edge is smooth within [`TANGENT`], and a chain
+/// within [`tanit_geom::TANGENT_CHAIN`], an edge is smooth within [`TANGENT`], and a chain
 /// stops where the crease of two curved faces closes.
 fn chain_of(body: &Body, seeds: &[usize], hidden: &[bool]) -> Result<Vec<usize>> {
     let passed_over: Vec<usize> = hidden.iter().enumerate().filter(|(_, h)| **h).map(|(i, _)| i).collect();
     // A body another kernel holds: its kernel's walk, when it gives one, so no record of it is made.
-    let asked = solidcraft_kernel_api::ChainAngles { join: solidcraft_geom::TANGENT_CHAIN, smooth: TANGENT, stop_where_creases_close: true };
+    let asked = tanit_kernel_api::ChainAngles { join: tanit_geom::TANGENT_CHAIN, smooth: TANGENT, stop_where_creases_close: true };
     if let Some(given) = body.held_tangent_chain(seeds, &passed_over, asked) {
         return Ok(given);
     }
@@ -1899,7 +1899,7 @@ fn chain_of(body: &Body, seeds: &[usize], hidden: &[bool]) -> Result<Vec<usize>>
 
 /// solidcore's walk of the tangent chain of `seeds` on `body` ([`chain_of`]), `passed_over` the
 /// edges a pick passed over: what the loopback kernel answers for a body it holds.
-pub(crate) fn chain_walk(body: &Body, seeds: &[usize], passed_over: &[usize], asked: solidcraft_kernel_api::ChainAngles) -> Result<Vec<usize>> {
+pub(crate) fn chain_walk(body: &Body, seeds: &[usize], passed_over: &[usize], asked: tanit_kernel_api::ChainAngles) -> Result<Vec<usize>> {
     let angles = solidcore_ops::ChainAngles { join: asked.join, smooth: asked.smooth, stop_where_creases_close: asked.stop_where_creases_close };
     let form = body.ops_body_result("tangent chain", || KernelError::Invalid("a mesh body has no tangent chain".into()))?;
     let (ops, order) = &*form;
@@ -3545,18 +3545,18 @@ mod tests {
         assert_eq!(std::mem::discriminant(&kept), std::mem::discriminant(&plain));
     }
 
-    /// One error of each kind the solidcore wrapper gives ([`solidcraft_smlib::Error`]), the
+    /// One error of each kind the solidcore wrapper gives ([`tanit_smlib::Error`]), the
     /// statuses its words name among them, and the blend failure SMLib gives the two-sided chamfer
     /// of [`a_two_sided_chamfer_that_is_not_carried_on_keeps_smlibs_error`] (its status 1001).
     #[allow(deprecated)] // solidcore-ops' bare status is one of the wrapper errors
-    fn wrapper_errors() -> Vec<solidcraft_smlib::Error> {
+    fn wrapper_errors() -> Vec<tanit_smlib::Error> {
         use solidcore_ops::Error as Ops;
-        use solidcraft_smlib::Error as E;
+        use tanit_smlib::Error as E;
         let body = boss_on_rounded_plate();
         let (sb, _) = crate::native::smlib_body_ordered(&body).unwrap();
         let tol = body.size() * 0.05 + 1e-3;
         let pick = [BOSS_EDGE.x, BOSS_EDGE.y, BOSS_EDGE.z];
-        let blend_failed = sb.chamfer_sides(&[pick], tol, 5.0, solidcraft_smlib::ChamferSecond::Distance(16.0), [0.0, 0.0, 1.0]).unwrap_err();
+        let blend_failed = sb.chamfer_sides(&[pick], tol, 5.0, tanit_smlib::ChamferSecond::Distance(16.0), [0.0, 0.0, 1.0]).unwrap_err();
         let E::Refused(refusal) = &blend_failed else { panic!("{blend_failed:?}") };
         let at = [1.0, 2.0, 3.0];
         vec![
@@ -3574,7 +3574,7 @@ mod tests {
             E::WallLeavesNoRoom { wall: 2.0, needs: 2.00005, deepest: Some(1.5), unproved: false },
             E::WallsTouch,
             E::OutlineTouches { at, detail: "the kernel's failure".into() },
-            E::TooLarge { size: 0.5, kind: solidcraft_smlib::FitKind::Scale, at: Some(at), face: Some(at), why: None, builds: false, below: None },
+            E::TooLarge { size: 0.5, kind: tanit_smlib::FitKind::Scale, at: Some(at), face: Some(at), why: None, builds: false, below: None },
             E::SetbackTooShort { least: 1.5, at: Some(at), builds: true, rails_cross: None },
             E::WallFolds { largest: Some(0.25), at: None },
             E::Unsupported,
@@ -3587,9 +3587,9 @@ mod tests {
             E::NoEffect,
             E::ToolStopsShort,
             E::NotExact,
-            E::Corner { why: solidcraft_smlib::sweeps::CornerRefusal::Apart, at },
+            E::Corner { why: tanit_smlib::sweeps::CornerRefusal::Apart, at },
             E::Exception,
-            E::Record(solidcraft_smlib::import::Unsupported::NotYet("a part")),
+            E::Record(tanit_smlib::import::Unsupported::NotYet("a part")),
             E::Solidcore("smlib_chamfer_sides: the kernel's failure".into()),
             E::Refused(Ops::Status(1001)),
             E::Refused(Ops::NoRoom),
@@ -3617,7 +3617,7 @@ mod tests {
         for e in errors {
             let made = crate::smlib_error(CALL, e.clone());
             let text = match &e {
-                solidcraft_smlib::Error::Internal(m) => KernelError::Internal(format!("{CALL}: {m}")),
+                tanit_smlib::Error::Internal(m) => KernelError::Internal(format!("{CALL}: {m}")),
                 e => KernelError::Failed(format!("{CALL}: {e}")),
             };
             assert_eq!(made.to_string(), text.to_string(), "{e:?}");
@@ -3634,16 +3634,16 @@ mod tests {
     #[test]
     fn a_failed_wrapper_call_keeps_its_error_and_its_status_by_type() {
         const CALL: &str = "SMLib chamfer: operation";
-        let text = crate::smlib_error(CALL, solidcraft_smlib::Error::Solidcore("smlib_copy: solidcore failed (status 1001)".into()));
+        let text = crate::smlib_error(CALL, tanit_smlib::Error::Solidcore("smlib_copy: solidcore failed (status 1001)".into()));
         assert_eq!(text.wrapper_status(), None);
         for e in wrapper_errors() {
             let made = crate::smlib_error(CALL, e.clone());
-            if let solidcraft_smlib::Error::Internal(_) = e {
+            if let tanit_smlib::Error::Internal(_) = e {
                 assert!(matches!(made, KernelError::Internal(_)), "{made:?}");
                 continue;
             }
             // stopped work is passed on as a stop, in the same words
-            if let solidcraft_smlib::Error::Cancelled(_) = e {
+            if let tanit_smlib::Error::Cancelled(_) = e {
                 assert_eq!(made, KernelError::Stopped(format!("{CALL}: {e}")));
                 continue;
             }
@@ -3678,16 +3678,16 @@ mod tests {
                 "the operation failed: the blend runs off the flat face beside its edge, and building it with that face carried on failed {WHAT}: {why}"
             )
         };
-        let step = crate::smlib_error("SMLib boolean: union", solidcraft_smlib::Error::Status(1001));
+        let step = crate::smlib_error("SMLib boolean: union", tanit_smlib::Error::Status(1001));
         let why = step.failed_words().unwrap();
         let failed = carried_on_failure((WHAT, why.clone(), Some(step)));
         assert_eq!(failed.to_string(), said(&why));
         assert_eq!(failed.wrapper_status(), Some(1001));
-        let noted = with_continuation(crate::smlib_error("SMLib boolean: union", solidcraft_smlib::Error::Status(1001)), Some(Vec3::ZERO));
+        let noted = with_continuation(crate::smlib_error("SMLib boolean: union", tanit_smlib::Error::Status(1001)), Some(Vec3::ZERO));
         let why = noted.failed_words().unwrap();
         let failed = carried_on_failure((WHAT, why.clone(), Some(noted)));
         assert_eq!((failed.to_string(), failed.wrapper_status()), (said(&why), Some(1001)));
-        let fit = solidcraft_smlib::Error::Solidcore("blend: the round is too large; the largest radius that fits is 2 mm".into());
+        let fit = tanit_smlib::Error::Solidcore("blend: the round is too large; the largest radius that fits is 2 mm".into());
         let step = crate::smlib_error("SMLib fillet: operation", fit);
         let why = without_fit_note(&step.failed_words().unwrap());
         assert!(!why.contains("2 mm"), "{why}");
@@ -4204,7 +4204,7 @@ mod tests {
     }
 
     /// A tangent chain continues through an outline turning 2° or less at a vertex (the one angle
-    /// for a chain, [`solidcraft_geom::TANGENT_CHAIN`]): a 240-gon, 1.5° at every vertex, chains
+    /// for a chain, [`tanit_geom::TANGENT_CHAIN`]): a 240-gon, 1.5° at every vertex, chains
     /// whole from one pick, and so does one that blends; a 120-gon, 3° at every vertex, stops at
     /// the pick's own edge.
     #[test]
@@ -4221,7 +4221,7 @@ mod tests {
     /// keep.
     fn chain_by_scan(rec: &Faces, seeds: &[usize], hidden: &[bool]) -> Vec<usize> {
         let mut chain = seeds.to_vec();
-        let cos = solidcraft_geom::TANGENT_CHAIN.det_cos();
+        let cos = tanit_geom::TANGENT_CHAIN.det_cos();
         let mut k = 0;
         while k < chain.len() {
             let e = chain[k];
@@ -4269,7 +4269,7 @@ mod tests {
         assert!(chain.len() >= 2, "the side edge runs on into the round's end curve: {chain:?}");
         let form = rounded.ops_body().unwrap();
         let (ops, order) = &*form;
-        let angles = solidcore_ops::ChainAngles { join: solidcraft_geom::TANGENT_CHAIN, smooth: TANGENT, stop_where_creases_close: true };
+        let angles = solidcore_ops::ChainAngles { join: tanit_geom::TANGENT_CHAIN, smooth: TANGENT, stop_where_creases_close: true };
         let walked = solidcore_ops::tangent_chain_with(ops, Some(order), &chain[..1], &[], angles).unwrap();
         assert!(walked.undecided.is_empty(), "undecided: {:?}", walked.undecided);
     }

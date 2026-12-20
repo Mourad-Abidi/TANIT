@@ -1,7 +1,7 @@
 //! solidcore's foot blend as a body ([`FootBlends`]): [`crate::foot_blend_body`].
 
 use solidcore_record::Vec3;
-use solidcraft_kernel_api::FootBlends;
+use tanit_kernel_api::FootBlends;
 
 use super::Solidcore;
 use crate::Result;

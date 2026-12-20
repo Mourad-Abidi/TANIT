@@ -6,8 +6,8 @@ use crate::dialogs::tool_body::ToolBody;
 use crate::dialogs::{Dialog, Kind, pick_depth};
 use crate::selection::{BODIES, OCCURRENCES};
 use crate::tool_form::Field;
-use solidcraft_engine::{Sel, Session};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use tanit_engine::{Sel, Session};
 
 /// What [`whole_placements`] said for one selection of one design.
 /// Keyed on the session revision (which activating a component also moves: a pick's depth
@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 #[derive(Clone, Debug)]
 pub(crate) struct WholeCache {
     objects: Vec<Sel>,
-    doc: std::sync::Arc<solidcraft_engine::doc::Document>,
+    doc: std::sync::Arc<tanit_engine::doc::Document>,
     pub(crate) revision: u64,
     pub(crate) placements: Vec<Vec<u64>>,
 }

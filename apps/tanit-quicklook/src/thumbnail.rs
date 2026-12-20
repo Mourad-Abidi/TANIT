@@ -32,7 +32,7 @@ mod provider {
     use objc2_core_graphics::{CGColorRenderingIntent, CGContext, CGDataProvider, CGImage, CGInterpolationQuality};
     use objc2_foundation::NSError;
     use objc2_quick_look_thumbnailing::{QLFileThumbnailRequest, QLThumbnailProvider, QLThumbnailReply};
-    use solidcraft_design_preview::Picture;
+    use tanit_design_preview::Picture;
 
     use crate::macos;
 
@@ -62,7 +62,7 @@ mod provider {
     fn reply(request: &QLFileThumbnailRequest) -> Option<Retained<QLThumbnailReply>> {
         // SAFETY: plain property reads on the request the host handed us.
         let (url, largest, scale) = unsafe { (request.fileURL(), request.maximumSize(), request.scale()) };
-        let picture = solidcraft_design_preview::picture(&macos::file(&url)?)?;
+        let picture = tanit_design_preview::picture(&macos::file(&url)?)?;
         let (width, height) = picture.fit(largest.width, largest.height)?;
         // The context is in pixels: the reply's size times the request's scale.
         let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };

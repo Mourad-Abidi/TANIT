@@ -4,8 +4,8 @@
 
 use std::path::PathBuf;
 
-use solidcraft_derive::json;
-use solidcraft_doc::BrowserEntry;
+use tanit_derive::json;
+use tanit_doc::BrowserEntry;
 
 use crate::Session;
 
@@ -41,7 +41,7 @@ fn a_save_that_pins_names_leaves_the_design_clean_and_closable() {
     s.execute("file.save", &json!({})).unwrap();
     assert!(!s.doc.features[0].body_names.is_empty(), "the save pins the names");
     assert!(!s.is_dirty(), "nothing changes the design after the save writes it");
-    let disk = solidcraft_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
+    let disk = tanit_io::read_design(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(disk.features[0].body_names, s.doc.features[0].body_names);
     s.execute("document.close", &json!({})).unwrap();
     let _ = std::fs::remove_dir_all(&dir);

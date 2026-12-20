@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-dynamics"
+name = "tanit-dynamics"
 description = "SolidCraft multibody dynamics: rigid bodies, joint constraints, gravity and springs, integrated in time"
 version.workspace = true
 edition.workspace = true
@@ -11,8 +11,8 @@ workspace = true
 [dependencies]
 # det: the transcendental functions, the same bits on every platform (#13866).
 cad-geom = { workspace = true }
-solidcraft-geom = { workspace = true }
-solidcraft-kernel-api = { workspace = true }
+tanit-geom = { workspace = true }
+tanit-kernel-api = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 

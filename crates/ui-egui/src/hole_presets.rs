@@ -2,12 +2,12 @@
 //! library; recalling a preset only edits the open dialog, never the document.
 
 use serde::{Deserialize, Serialize, de};
-use solidcraft_engine::doc::{DocError, Document, expr};
 use std::collections::BTreeMap;
+use tanit_engine::doc::{DocError, Document, expr};
 
 use crate::dialogs::{Dialog, Kind};
 use crate::ui_kit::{self, Text};
-use solidcraft_ui_text::tr_by_id;
+use tanit_ui_text::tr_by_id;
 
 const MAX_PRESETS: usize = 64;
 const MAX_NAME: usize = 96;
@@ -125,7 +125,7 @@ impl Preset {
         if let Some(clearance) = &self.clearance
             && (self.tapped
                 || !crate::dialogs_hole::CLEARANCE_FITS.iter().any(|f| f.1 == clearance.fit)
-                || solidcraft_engine::cmd::clearance_diameter(&clearance.size, &clearance.fit).is_none()
+                || tanit_engine::cmd::clearance_diameter(&clearance.size, &clearance.fit).is_none()
                 || clearance.diameter.as_ref().is_some_and(|text| text.trim().is_empty() || !valid_text(text, MAX_EXPRESSION))
                 || clearance.head.as_deref().is_some_and(|head| !crate::dialogs_hole::SCREW_HEADS.iter().any(|h| h.1 == Some(head))))
         {
@@ -235,7 +235,7 @@ impl Preset {
             thread: opts.thread.clone(),
             thread_options: if opts.tapped {
                 ThreadOptions {
-                    handedness: if opts.hand == solidcraft_engine::doc::thread_forms::ThreadHand::Left { "left".into() } else { "right".into() },
+                    handedness: if opts.hand == tanit_engine::doc::thread_forms::ThreadHand::Left { "left".into() } else { "right".into() },
                     full_length: opts.thread_full_depth,
                     depth: if opts.thread_full_depth { None } else { Some(portable_length(&opts.thread_depth, true)?) },
                     modeled: opts.modeled,
@@ -363,9 +363,9 @@ impl Preset {
         }
         opts.thread_full_depth = self.thread_options.full_length;
         opts.hand = if self.thread_options.handedness == "left" {
-            solidcraft_engine::doc::thread_forms::ThreadHand::Left
+            tanit_engine::doc::thread_forms::ThreadHand::Left
         } else {
-            solidcraft_engine::doc::thread_forms::ThreadHand::Right
+            tanit_engine::doc::thread_forms::ThreadHand::Right
         };
         opts.thread_depth = self.thread_options.depth.clone().unwrap_or_else(|| crate::dialogs::HoleOpts::default().thread_depth);
         opts.modeled = self.thread_options.modeled;
@@ -613,7 +613,7 @@ pub(crate) fn name_prompt(ctx: &egui::Context, d: &mut Dialog, library: &mut Lib
     let mut state = d.personal_presets.take().unwrap_or_default();
     let title = tr_by_id(if prompt.renaming { "hole_presets.rename" } else { "hole_presets.save" });
     let (closed, action) = ui_kit::Confirm::new(egui::Id::unique("personal_hole_preset_name"), "save", title)
-        .actions(if prompt.renaming { tr!("hole_presets.rename") } else { solidcraft_ui_text::tr_label("Save") }, "Cancel", None)
+        .actions(if prompt.renaming { tr!("hole_presets.rename") } else { tanit_ui_text::tr_label("Save") }, "Cancel", None)
         .show(ctx, true, |ui| {
             ui_kit::row(ui, "hole_presets.name", |ui| ui_kit::focused_text_field(ui, &mut prompt.name, tr!("hole_presets.name_hint")));
             // Retain over-limit names for a clear validation error, but bound UI storage too.
@@ -759,7 +759,7 @@ mod tests {
     #[test]
     fn hole_presets_round_trip_modelled_taper_threads_and_their_ends() {
         use crate::dialogs_thread::Ease;
-        use solidcraft_engine::doc::thread_forms::ThreadHand;
+        use tanit_engine::doc::thread_forms::ThreadHand;
         let harness = crate::scenario::Harness::new();
         let doc = Document::default();
         for (thread, modeled, ease, saved) in [

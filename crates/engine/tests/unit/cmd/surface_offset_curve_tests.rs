@@ -4,8 +4,8 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::Session;
 
@@ -18,7 +18,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 
 /// The exact pieces of the wire the reply names: their points, `n` steps each.
 fn wire_points(s: &Session, reply: &Value, n: usize) -> Vec<Vec<Vec3>> {
-    use solidcraft_kernel::api::eval::CurveEval as _;
+    use tanit_kernel::api::eval::CurveEval as _;
     let st = s.model.state();
     let sk = &st.sketch(s.active_sketch.unwrap()).unwrap().sketch;
     let wires = reply["wires"].as_array().unwrap();
@@ -28,7 +28,7 @@ fn wire_points(s: &Session, reply: &Value, n: usize) -> Vec<Vec<Vec3>> {
         let w = &sk.wires[sk.wire_index(id.as_str().unwrap()).unwrap()];
         assert!(!w.exact.is_empty(), "the wire keeps its exact curve");
         for piece in &w.exact {
-            let e = solidcraft_kernel::record_curve(&piece.curve).unwrap();
+            let e = tanit_kernel::record_curve(&piece.curve).unwrap();
             let [a, b] = piece.interval;
             out.push((0..=n).map(|k| e.point(a + (b - a) * k as f64 / n as f64).unwrap()).collect());
         }
@@ -157,7 +157,7 @@ fn plate_with_a_mark(s: &mut Session) -> String {
 }
 
 /// The offset-curve link of the sketch being edited.
-fn the_link(s: &Session, link: &str) -> solidcraft_sketch::LinkSource {
+fn the_link(s: &Session, link: &str) -> tanit_sketch::LinkSource {
     let st = s.model.state();
     st.sketch(s.active_sketch.unwrap()).unwrap().sketch.link(link).unwrap().source.clone()
 }
@@ -172,7 +172,7 @@ fn offset_curve_flip_goes_to_the_other_side_of_the_face_point() {
     let p = &wire_points(&s, &r, 4)[0];
     assert!(p.iter().all(|q| (q.x - 15.0).abs() < 1e-9 && q.z.abs() < 1e-9), "{p:?}");
     assert!((length(p) - 30.0).abs() < 1e-9);
-    assert!(matches!(the_link(&s, r["link"].as_str().unwrap()), solidcraft_sketch::LinkSource::FaceOffset { flip: true, .. }));
+    assert!(matches!(the_link(&s, r["link"].as_str().unwrap()), tanit_sketch::LinkSource::FaceOffset { flip: true, .. }));
     // Not flipped (false is the default): x = 25, and the saved link has no `flip` key.
     let r =
         run(&mut s, "surface.offset_curve", json!({"face": [30, 15, 0], "from": {"sketch": "Mark", "curve": line}, "distance": 5, "flip": false}));
@@ -216,7 +216,7 @@ fn offset_curve_link_changes_an_offset_curve_in_place() {
     );
     assert!(wire_points(&s, &r, 4)[0].iter().all(|q| (q.x - 25.0).abs() < 1e-9));
     let stored = |s: &Session| match the_link(s, &link) {
-        solidcraft_sketch::LinkSource::FaceOffset { flip, distance, tolerance, .. } => (flip, distance, tolerance),
+        tanit_sketch::LinkSource::FaceOffset { flip, distance, tolerance, .. } => (flip, distance, tolerance),
         other => panic!("{other:?}"),
     };
     assert_eq!(stored(&s), (true, 5.0, Some(0.001)));

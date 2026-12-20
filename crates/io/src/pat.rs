@@ -6,9 +6,9 @@
 //! names. This reader neither installs a pattern library nor generates hatch geometry.
 
 use cad_values::Vec2;
-use solidcraft_doc::drawing::hatch::{Invalid, Pattern};
-use solidcraft_kernel::api::record::profile::line_family::{LineFamily, MAX_DASHES};
-use solidcraft_kernel::hatch::max_families;
+use tanit_doc::drawing::hatch::{Invalid, Pattern};
+use tanit_kernel::api::record::profile::line_family::{LineFamily, MAX_DASHES};
+use tanit_kernel::hatch::max_families;
 
 use crate::{IoError, Result};
 

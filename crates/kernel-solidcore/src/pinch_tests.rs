@@ -5,7 +5,7 @@
 
 use cad_geom::det::DetMath;
 use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::MeshGeom;
+use tanit_geom::MeshGeom;
 
 use crate::*;
 

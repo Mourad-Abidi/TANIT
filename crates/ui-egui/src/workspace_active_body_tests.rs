@@ -5,8 +5,8 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{Document, Feature, ModelBody, ModelState};
+use tanit_engine::Sel;
+use tanit_engine::doc::{Document, Feature, ModelBody, ModelState};
 
 thread_local! {
     /// Bodies whose owner [`super::active_body`] worked out, and timeline features it indexed.

@@ -6,7 +6,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
-use solidcraft_doc::ids::ObjectId;
+use tanit_doc::ids::ObjectId;
 
 use super::check::{located, whole};
 use super::types::{not_blank_pattern, present};

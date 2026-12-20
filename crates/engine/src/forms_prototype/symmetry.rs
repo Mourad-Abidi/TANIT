@@ -1,9 +1,9 @@
 //! Mirror selection is resolved through stable controls and logical face identities.
 use super::*;
 use cad_geom::symmetry::MirrorPlane;
-use solidcraft_feature_forms::make_symmetric::{self, MirrorKeep, Report};
-use solidcraft_feature_forms::{hierarchy::Hierarchy, symmetry::Symmetry};
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_feature_forms::make_symmetric::{self, MirrorKeep, Report};
+use tanit_feature_forms::{hierarchy::Hierarchy, symmetry::Symmetry};
 
 impl Form {
     pub(super) fn validate_logical_symmetry(&self, symmetry: &Symmetry) -> Result<()> {

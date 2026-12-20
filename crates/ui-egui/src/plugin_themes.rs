@@ -76,8 +76,8 @@ fn read(folder: &str, source: &str) -> Result<String, String> {
     if !meta.is_file() {
         return Err(format!("{source}: not a file"));
     }
-    if meta.len() > solidcraft_engine::plugin::theme::MAX_THEME_BYTES as u64 {
-        return Err(format!("{source}: larger than {} KiB", solidcraft_engine::plugin::theme::MAX_THEME_BYTES / 1024));
+    if meta.len() > tanit_engine::plugin::theme::MAX_THEME_BYTES as u64 {
+        return Err(format!("{source}: larger than {} KiB", tanit_engine::plugin::theme::MAX_THEME_BYTES / 1024));
     }
     std::fs::read_to_string(&path).map_err(|e| format!("{source}: {e}"))
 }

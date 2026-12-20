@@ -5,17 +5,17 @@
 mod render_plan;
 use render_plan::*;
 use serde_json::{Value, json};
-use solidcraft_engine::{
-    Session,
-    render_preparation::{Kind, finish_retained, prepare},
-};
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CancelToken, CpuHost, JobId, Phase};
 use std::{
     error::Error,
     fs,
     time::{Duration, Instant},
 };
+use tanit_engine::{
+    Session,
+    render_preparation::{Kind, finish_retained, prepare},
+};
+use tanit_gpu::wavefront;
+use tanit_render::job::{CancelToken, CpuHost, JobId, Phase};
 
 fn request(plan: Plan, settings: &Value) -> Result<Value, &'static str> {
     // This first adapter consumes qualified opaque one-shot settings only;
@@ -34,7 +34,7 @@ fn request(plan: Plan, settings: &Value) -> Result<Value, &'static str> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let output = std::env::args_os().nth(1).ok_or("usage: penumbra_workspace_probe NEW_OUTPUT_DIR")?;
     fs::create_dir(&output)?;
     let out = fs::canonicalize(output)?;

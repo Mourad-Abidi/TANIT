@@ -13,7 +13,7 @@ use std::sync::Arc;
 use egui::epaint::{ColorMode, PathShape, PathStroke};
 use egui::{Color32, ColorImage, Context, Id, Mesh, Pos2, Rect, Shape, TextureHandle, TextureId, TextureOptions, Ui, Vec2, pos2, vec2};
 
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// A picture to preview: the model cut out over transparent pixels, premultiplied, 4:3.
 #[derive(Clone, Debug, PartialEq)]

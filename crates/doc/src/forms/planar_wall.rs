@@ -1,10 +1,10 @@
 //! Planar Form walls assembled from the exact native sheet and its boundary curves.
 use crate::kernel::history::{BodyHistory, Change, EdgeOrigin, EdgeProv, FaceOrigin, FaceProv, History};
 use crate::{DocError, Result, kernel};
-use solidcraft_kernel::api::Vec3;
-use solidcraft_kernel::api::record::brep::Curve;
-use solidcraft_kernel::api::topology::TopoShell;
 use std::collections::BTreeSet;
+use tanit_kernel::api::Vec3;
+use tanit_kernel::api::record::brep::Curve;
+use tanit_kernel::api::topology::TopoShell;
 
 const MAX_EDGES: usize = 4096;
 const MAX_CONTROLS: usize = 262_144;

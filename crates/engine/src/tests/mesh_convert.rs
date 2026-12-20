@@ -1,7 +1,7 @@
 use super::*;
 use cad_values::Vec3;
-use solidcraft_derive::json;
-use solidcraft_doc::{Document, FeatureKind, MeshData};
+use tanit_derive::json;
+use tanit_doc::{Document, FeatureKind, MeshData};
 
 // In src/test_helpers.rs, shared with tests/unit/; other modules' tests name them here.
 pub(crate) use super::{imported_box, subdivided_box};
@@ -149,7 +149,7 @@ fn reduction_uses_source_component_and_its_placements() {
     let owner = inserted["component"].as_u64().unwrap();
     run(&mut s, "occurrence.copy", json!({"component": "Scan", "translate": [0, 40, 0]}));
     let definition = s.model.state().bodies[0].name.clone();
-    s.doc_mut().body_offsets.insert(definition.clone(), solidcraft_doc::rigid(Vec3::new(7.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert(definition.clone(), tanit_doc::rigid(Vec3::new(7.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     let second = s.world_state().unwrap().bodies.iter().find(|b| b.name != definition).unwrap().name.clone();
     let context = (s.active_component, s.active_occurrence_path.clone());
@@ -181,11 +181,11 @@ fn reduction_uses_source_component_and_its_placements() {
     let cold = Session::new(Document::from_json(&s.doc.to_json()).unwrap());
     check(&cold, 7.0, 7.0);
     // A warm evaluation must follow subsequent changes to the source offset.
-    s.doc_mut().body_offsets.insert(definition.clone(), solidcraft_doc::rigid(Vec3::new(9.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert(definition.clone(), tanit_doc::rigid(Vec3::new(9.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     check(&s, 9.0, 9.0);
     // A separately stored derived-body placement wins, rather than being composed twice.
-    s.doc_mut().body_offsets.insert(name.to_string(), solidcraft_doc::rigid(Vec3::new(20.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert(name.to_string(), tanit_doc::rigid(Vec3::new(20.0, 3.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     check(&s, 9.0, 20.0);
     let cold = Session::new(Document::from_json(&s.doc.to_json()).unwrap());
@@ -396,7 +396,7 @@ fn a_closed_nonprismatic_mesh_converts_to_a_faceted_solid() {
         let solid = &state.body("Mesh").unwrap().body;
         assert!(!solid.is_mesh());
         assert!(solid.validity().is_empty());
-        let measurement = solidcraft_kernel::measure(solid).unwrap();
+        let measurement = tanit_kernel::measure(solid).unwrap();
         assert_eq!(measurement.merged.face_types.get("plane"), Some(&4));
         assert!((measurement.volume - 512. / 6.).abs() < 1e-6);
     }
@@ -494,7 +494,7 @@ fn repair_mesh_first_then_reconstruct_rebuilds_a_damaged_box_on_planes() {
         let solid = &state.body("Mesh").unwrap().body;
         assert!(!solid.is_mesh());
         assert!(solid.validity().is_empty());
-        let measurement = solidcraft_kernel::measure(solid).unwrap();
+        let measurement = tanit_kernel::measure(solid).unwrap();
         assert_eq!(measurement.merged.face_types.get("plane"), Some(&6), "{:?}", measurement.merged.face_types);
         // The hole is filled in the plane of the top, so the box keeps its 10 x 20 x 30 mm.
         assert!((measurement.volume - 6000.).abs() < 1e-6, "{}", measurement.volume);
@@ -638,7 +638,7 @@ fn exported_binary_stl_with_a_bore_reconstructs_analytic_faces() {
     let body = &state.bodies[0].body;
     assert!(!body.is_mesh());
     assert!(body.validity().is_empty());
-    assert_eq!(solidcraft_kernel::measure(body).unwrap().merged.face_types.get("cylinder"), Some(&1));
+    assert_eq!(tanit_kernel::measure(body).unwrap().merged.face_types.get("cylinder"), Some(&1));
     // The L's six sides, the two caps and the bore, one full-turn wall.
     assert_eq!(body.faces(0.01).unwrap().len(), 9);
     std::fs::remove_file(path).unwrap();
@@ -673,7 +673,7 @@ fn reconstruct_rebuilds_a_meshed_cone_on_a_cone() {
         let solid = &state.bodies[0].body;
         assert!(!solid.is_mesh());
         assert!(solid.validity().is_empty());
-        let measurement = solidcraft_kernel::measure(solid).unwrap();
+        let measurement = tanit_kernel::measure(solid).unwrap();
         assert_eq!(measurement.merged.face_types.get("cone"), Some(&1), "{:?}", measurement.merged.face_types);
         assert_eq!(measurement.merged.face_types.get("plane"), Some(&2), "{:?}", measurement.merged.face_types);
         assert!((measurement.volume - exact).abs() < 2e-3 * exact, "volume {}, the cone's {exact}", measurement.volume);
@@ -694,10 +694,10 @@ fn stl_export_is_closed_where_faces_meet() {
     let state = s.model.state();
     for name in ["BoxFillet", "CylHole"] {
         let body = &state.bodies.iter().find(|b| b.name == name).unwrap().body;
-        let expected = solidcraft_kernel::measure(body).unwrap().volume;
-        for format in [solidcraft_io::Format::StlBinary, solidcraft_io::Format::StlAscii] {
-            let bytes = solidcraft_io::export(&state, &[name.to_string()], format, name).unwrap();
-            let tris = solidcraft_io::read_stl(&bytes).unwrap();
+        let expected = tanit_kernel::measure(body).unwrap().volume;
+        for format in [tanit_io::Format::StlBinary, tanit_io::Format::StlAscii] {
+            let bytes = tanit_io::export(&state, &[name.to_string()], format, name).unwrap();
+            let tris = tanit_io::read_stl(&bytes).unwrap();
             let key = |p: [f32; 3]| p.map(f32::to_bits);
             let mut edges = std::collections::HashMap::new();
             for t in &tris {
@@ -711,8 +711,8 @@ fn stl_export_is_closed_where_faces_meet() {
             let p = |v: [f32; 3]| Vec3::new(v[0] as f64, v[1] as f64, v[2] as f64);
             let v: f64 = tris.iter().map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2]))) / 6.0).sum();
             assert!((v - expected).abs() <= expected * 1e-3, "{name} {format:?}: STL volume {v}, body {expected}");
-            let mf = solidcraft_io::export(&state, &[name.to_string()], solidcraft_io::Format::ThreeMf, name).unwrap();
-            let (objs, _) = solidcraft_io::read_3mf(&mf).unwrap();
+            let mf = tanit_io::export(&state, &[name.to_string()], tanit_io::Format::ThreeMf, name).unwrap();
+            let (objs, _) = tanit_io::read_3mf(&mf).unwrap();
             assert_eq!(tris.len(), objs.iter().map(|o| o.triangles.len()).sum::<usize>(), "{name} {format:?}: STL and 3MF triangles");
         }
     }
@@ -1249,7 +1249,7 @@ fn open_in_easyprint_hands_the_host_a_3mf_or_an_stl_that_reads_back() {
         FeatureKind::MeshImport { meshes, .. } => meshes[0].triangles.len() / 3,
         other => panic!("{other:?}"),
     };
-    let tris = solidcraft_io::read_stl(&seen[1].1).unwrap();
+    let tris = tanit_io::read_stl(&seen[1].1).unwrap();
     assert_eq!(tris.len(), imported);
     let key = |p: [f32; 3]| p.map(f32::to_bits);
     let mut sides = std::collections::HashMap::<_, i32>::new();
@@ -1414,7 +1414,7 @@ fn a_second_placements_mesh_body_converts_by_the_name_the_world_shows() {
 #[test]
 fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
     use cad_values::{Loop2, Plane, Region2, Vec2};
-    use solidcraft_kernel::{BoolOp, boolean, box_solid, extrude_planar_regions};
+    use tanit_kernel::{BoolOp, boolean, box_solid, extrude_planar_regions};
     let base = box_solid(Vec3::ZERO, Vec3::new(20., 16., 2.)).unwrap();
     let wall = box_solid(Vec3::new(4., 0., 2.), Vec3::new(8., 16., 12.)).unwrap();
     let mut source = boolean(&base, &wall, BoolOp::Union).unwrap().unwrap();
@@ -1423,7 +1423,7 @@ fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
         let tool = extrude_planar_regions(&plane, &[circle(center)], start, end).unwrap();
         source = boolean(&source, &tool, BoolOp::Cut).unwrap().unwrap();
     }
-    let mesh = source.mesh(&solidcraft_kernel::MeshTolerance::chord(0.005)).unwrap();
+    let mesh = source.mesh(&tanit_kernel::MeshTolerance::chord(0.005)).unwrap();
     let mut doc = Document::default();
     doc.add_feature(
         FeatureKind::MeshImport {
@@ -1450,19 +1450,19 @@ fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
         let body = &state.body("Bracket").unwrap().body;
         assert!(!body.is_mesh());
         assert!(body.validity().is_empty());
-        let volume = solidcraft_kernel::measure(body).unwrap().volume;
+        let volume = tanit_kernel::measure(body).unwrap().volume;
         assert!((volume - (1280. - 24. * std::f64::consts::PI)).abs() < 0.02, "{volume}");
-        assert!(solidcraft_kernel::measure(body).unwrap().merged.face_types.get("cylinder").copied().unwrap_or(0) >= 2);
+        assert!(tanit_kernel::measure(body).unwrap().merged.face_types.get("cylinder").copied().unwrap_or(0) >= 2);
         assert!(s.model.results.iter().all(|r| r.error.is_none()));
     };
     check(&s);
     {
         let state = s.model.state();
         let body = &state.body("Bracket").unwrap().body;
-        let step = solidcraft_kernel::step_export(&[body], "Analytic bracket").unwrap();
-        let imported = solidcraft_kernel::step_import(&step).unwrap();
+        let step = tanit_kernel::step_export(&[body], "Analytic bracket").unwrap();
+        let imported = tanit_kernel::step_import(&step).unwrap();
         assert_eq!(imported.bodies.len(), 1);
-        let measure = solidcraft_kernel::measure(&imported.bodies[0].body).unwrap();
+        let measure = tanit_kernel::measure(&imported.bodies[0].body).unwrap();
         assert!((measure.volume - (1280. - 24. * std::f64::consts::PI)).abs() < 0.02);
         assert_eq!(measure.merged.face_types.get("cylinder"), Some(&2));
     }
@@ -1480,14 +1480,14 @@ fn perpendicular_bores_survive_conversion_undo_and_cold_reopen() {
             let body = state.body("Bracket").unwrap();
             let index =
                 body.body.faces(0.01).unwrap().into_iter().find(|face| face.plane_normal.is_some_and(|n| n.dot(normal) > 0.99)).unwrap().index;
-            (index, solidcraft_doc::naming::face_spot(body, index).unwrap().point)
+            (index, tanit_doc::naming::face_spot(body, index).unwrap().point)
         };
         points.push(point);
         let name = format!("Attached{i}");
         run(&mut s, "sketch.create", json!({"plane":{"body":"Bracket","face":point,"index":index},"project_edges":true,"name":name}));
         let id = s.doc.find_feature(&name).unwrap().id;
         let FeatureKind::Sketch { plane, .. } = &s.doc.feature(id).unwrap().kind else { panic!("expected sketch") };
-        assert!(matches!(plane, solidcraft_doc::PlaneRef::Face { anchor: Some(_), .. }));
+        assert!(matches!(plane, tanit_doc::PlaneRef::Face { anchor: Some(_), .. }));
         run(&mut s, "sketch.finish", json!({}));
     }
     let check_sketches = |s: &Session, shift: f64| {
@@ -1557,14 +1557,14 @@ fn reconstructed_face_identity_tracks_vertices_omitted_from_the_display_mesh() {
     *std::sync::Arc::make_mut(&mut meshes[0].positions).last_mut().unwrap() = 2.;
     let display = |doc: &Document| {
         let s = Session::new(doc.clone());
-        serde_json::to_value(s.model.state().body("Mesh").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap()).unwrap()
+        serde_json::to_value(s.model.state().body("Mesh").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap()).unwrap()
     };
     assert_eq!(display(&first), display(&second), "the changed vertex is not used for display");
     let names = |doc: Document| {
         let mut s = Session::new(doc);
         run(&mut s, "mesh.convert", json!({"body":"Mesh","tolerance":"0.01 mm"}));
         assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
-        solidcraft_doc::naming::face_names(s.model.state().body("Mesh").unwrap()).as_ref().clone()
+        tanit_doc::naming::face_names(s.model.state().body("Mesh").unwrap()).as_ref().clone()
     };
     assert_ne!(names(first), names(second), "source changes must not reuse recovered face identities");
 }
@@ -1582,7 +1582,7 @@ fn converted_face_extrusion_keeps_its_source_bound_profile_across_reopen_and_und
         assert!(
             matches!(
                 &s.doc.feature(profile).unwrap().kind,
-                FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { name: Some(_), anchor: Some(_), .. }, .. }
+                FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Face { name: Some(_), anchor: Some(_), .. }, .. }
             ),
             "face Extrude must keep its source-bound linked profile"
         );
@@ -1595,7 +1595,7 @@ fn converted_face_extrusion_keeps_its_source_bound_profile_across_reopen_and_und
         } else {
             assert!(s.model.results.iter().all(|result| result.error.is_none()), "{:?}", s.model.results);
             let state = s.model.state();
-            let volume = solidcraft_kernel::measure(&state.body("Mesh").unwrap().body).unwrap().volume;
+            let volume = tanit_kernel::measure(&state.body("Mesh").unwrap().body).unwrap().volume;
             assert!((volume - 7000.).abs() < 1e-6, "{volume}");
         }
     };
@@ -1613,7 +1613,7 @@ fn converted_face_extrusion_keeps_its_source_bound_profile_across_reopen_and_und
 /// which design to open, not that an importer could read it.
 #[test]
 fn open_names_the_design_a_lock_file_belongs_to() {
-    use solidcraft_io::design_lock;
+    use tanit_io::design_lock;
     let dir = std::env::temp_dir().join(format!("solidcraft-open-lock-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let design = dir.join("hemisphere.sc");
@@ -1631,7 +1631,7 @@ fn open_names_the_design_a_lock_file_belongs_to() {
     let error = open();
     assert!(error.contains("open in SolidCraft on workshop-pc"), "{error}");
     // Outside the folders the caller may use, the lock is not read to say who holds it.
-    let refused = solidcraft_io::vfs::scoped(Some(Default::default()), open_any);
+    let refused = tanit_io::vfs::scoped(Some(Default::default()), open_any);
     assert!(!refused.contains("workshop-pc"), "{refused}");
     // A lock left by a crash says nothing about who has the design open now.
     held.refreshed = 0;
@@ -1705,16 +1705,15 @@ fn open_names_an_unsupported_file_instead_of_the_design_readers_complaint() {
     }
     // Outside the folders the caller may use, nothing is said of whether the file is there.
     let outside = dir.join("gone-too").to_string_lossy().into_owned();
-    let refused = solidcraft_io::vfs::scoped(Some(Default::default()), || {
+    let refused = tanit_io::vfs::scoped(Some(Default::default()), || {
         Session::default().execute("doc.open", &json!({"path": outside})).unwrap_err().to_string()
     });
     assert!(!refused.contains("file not found"), "{refused}");
     // Inside them, a folder that is not there is named, with or without a design's extension.
     for name in ["gone.sc", "gone.f3d"] {
         let deep = dir.join("no-folder").join(name).to_string_lossy().into_owned();
-        let scope = solidcraft_io::vfs::PathScope::new([dir.clone()]);
-        let error =
-            solidcraft_io::vfs::scoped(Some(scope), || Session::default().execute("doc.open", &json!({"path": deep})).unwrap_err().to_string());
+        let scope = tanit_io::vfs::PathScope::new([dir.clone()]);
+        let error = tanit_io::vfs::scoped(Some(scope), || Session::default().execute("doc.open", &json!({"path": deep})).unwrap_err().to_string());
         assert!(error.contains("its folder does not exist") && !error.contains("export STEP"), "{error}");
     }
     std::fs::remove_dir_all(dir).unwrap();

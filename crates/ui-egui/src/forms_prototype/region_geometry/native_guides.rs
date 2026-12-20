@@ -3,17 +3,17 @@
 //! the public exact form adapter, never used as rational spline parameters.
 use super::curve_pieces;
 use cad_values::Vec3;
-use solidcraft_engine::{
+use std::collections::{BTreeMap, btree_map::Entry};
+use tanit_engine::{
     doc::{
         forms::{NativeGuide, NativeGuides},
         kernel::{Body, DisplayGuidePoint},
     },
     geom::bspline::{CurveN, HPoint, NurbsSurface},
 };
-use solidcraft_kernel::api::eval::{RecordEval as _, SurfaceEval as _, SurfaceForm};
-use solidcraft_kernel::api::record::brep::{Curve, Curve2, Loop, Surface};
-use solidcraft_kernel::curves::pcurve_eval;
-use std::collections::{BTreeMap, btree_map::Entry};
+use tanit_kernel::api::eval::{RecordEval as _, SurfaceEval as _, SurfaceForm};
+use tanit_kernel::api::record::brep::{Curve, Curve2, Loop, Surface};
+use tanit_kernel::curves::pcurve_eval;
 
 type Result<T> = std::result::Result<T, String>;
 const MAX_CONTROLS: usize = 16_384;
@@ -157,7 +157,7 @@ fn guide_surface(surface: &Surface, remaining: &mut usize) -> Result<GuideSurfac
             );
         }
     }
-    let evaluated = solidcraft_kernel::record_eval().surface(surface).map_err(|error| error.to_string())?;
+    let evaluated = tanit_kernel::record_eval().surface(surface).map_err(|error| error.to_string())?;
     match evaluated.form() {
         SurfaceForm::Plane { origin, du, dv } => Ok(GuideSurface::Plane { origin, du, dv }),
         SurfaceForm::Nurbs { degree, knots, ctrl, .. } => {
@@ -276,20 +276,20 @@ fn intrinsic_edge_pieces(body: &Body, edge: usize, range: [f64; 2], remaining: &
     Ok(pieces)
 }
 fn source_curve(source: &Curve, range: [f64; 2], remaining: &mut usize) -> Result<Vec<Vec<HPoint>>> {
-    solidcraft_kernel::services::form_guide_curves::source_curve(source, range, remaining)
+    tanit_kernel::services::form_guide_curves::source_curve(source, range, remaining)
         .map(|pieces| pieces.into_iter().map(|piece| piece.into_iter().map(|[x, y, z, w]| HPoint { x, y, z, w }).collect()).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_engine::doc::{
+    use tanit_engine::doc::{
         forms::NativeGuide,
         kernel::{self, DisplayGuide},
     };
-    use solidcraft_engine::geom::Vec3Geom as _;
-    use solidcraft_kernel::api::eval::CurveEval as _;
-    use solidcraft_kernel::api::record::brep::Frame;
+    use tanit_engine::geom::Vec3Geom as _;
+    use tanit_kernel::api::eval::CurveEval as _;
+    use tanit_kernel::api::record::brep::Frame;
 
     fn frame() -> Frame {
         Frame { origin: [3.0, -2.0, 1.0], x_axis: [1.0, 0.0, 0.0], y_axis: [0.0, 1.0, 0.0] }
@@ -309,7 +309,7 @@ mod tests {
         for source in [Curve::Circle { frame: frame(), radius: 4.0 }, Curve::Ellipse { frame: frame(), radii: [4.0, 2.0] }] {
             for range in [[0.17, 1.2], [5.8, 6.5], [-0.3, 0.7]] {
                 let pieces = source_curve(&source, range, &mut 1_000_000).unwrap();
-                let expected = solidcraft_kernel::record_curve(&source).unwrap();
+                let expected = tanit_kernel::record_curve(&source).unwrap();
                 let [a, b] = ends(&pieces);
                 assert!(a.dist(expected.point(range[0]).unwrap()) < 1e-12);
                 assert!(b.dist(expected.point(range[1]).unwrap()) < 1e-12);
@@ -328,7 +328,7 @@ mod tests {
         let (id, edge) = body.record().edges.iter().enumerate().find(|(_, edge)| matches!(edge.curve, Curve::Circle { .. })).unwrap();
         let [a, b] = edge.interval;
         let range = [a * 0.83 + b * 0.17, a * 0.23 + b * 0.77];
-        let expected = solidcraft_kernel::record_curve(edge.parameters()).unwrap();
+        let expected = tanit_kernel::record_curve(edge.parameters()).unwrap();
         let face = edge.uses.first().unwrap().face;
         for reversed in [false, true] {
             let range = if reversed { [range[1], range[0]] } else { range };

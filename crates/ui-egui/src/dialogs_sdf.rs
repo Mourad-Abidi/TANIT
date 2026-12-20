@@ -33,8 +33,8 @@ pub fn open(app: &mut SolveApp) {
 
 pub fn rows(host: &mut impl ToolBody, f: &mut SdfExport) {
     host.show([
-        Field::toggle("gravity", solidcraft_ui_text::tr_label("sdf_export.gravity"), &mut f.gravity).target("dialog:sdf:gravity"),
-        Field::content("sdf_gravity", Content::Note(solidcraft_ui_text::tr_label("sdf_export.gravity_help"))),
+        Field::toggle("gravity", tanit_ui_text::tr_label("sdf_export.gravity"), &mut f.gravity).target("dialog:sdf:gravity"),
+        Field::content("sdf_gravity", Content::Note(tanit_ui_text::tr_label("sdf_export.gravity_help"))),
     ]);
 }
 

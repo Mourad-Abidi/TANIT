@@ -29,11 +29,11 @@ use occt_capi::{Boolean, Shape};
 use solidcore_ops::sweep::Curve;
 use solidcore_record::brep::Brep;
 use solidcore_record::{Loop2, Plane, Region2, Vec3};
-use solidcraft_kernel_api::{
+use tanit_kernel_api::{
     Axis2, Backend, BackendError, BackendId, BoolOp, ChamferSide, Exported, ExtrudeSides, FilletTurn, Modelling, OpKind, Primitive, RevolveSides,
     SplitTool, Support, Taper, TrimKeep,
 };
-use solidcraft_kernel_api::{Helix, PathSpan, PointPath, RailFit, SweepOptions};
+use tanit_kernel_api::{Helix, PathSpan, PointPath, RailFit, SweepOptions};
 
 use crate::body::Body;
 
@@ -344,7 +344,7 @@ impl Modelling for Occt {
         unsupported("a chamfer")
     }
 
-    fn chamfer_end(&self, _body: &Shape, _end: &solidcraft_kernel_api::EndChamfer) -> Result<Shape, BackendError> {
+    fn chamfer_end(&self, _body: &Shape, _end: &tanit_kernel_api::EndChamfer) -> Result<Shape, BackendError> {
         unsupported("a chamfer")
     }
 
@@ -400,7 +400,7 @@ impl Modelling for Occt {
     fn split_body(&self, body: &Shape, tool: &SplitTool<'_, Shape>) -> Result<Vec<Shape>, BackendError> {
         // A plane only: a face's surface extended, and sketch curves swept, are solidcore's.
         let SplitTool::Plane(plane) = tool else { return unsupported("a split by a face or by sketch curves") };
-        let n = solidcraft_geom::PlaneGeom::normal(plane);
+        let n = tanit_geom::PlaneGeom::normal(plane);
         if !finite(&xyz(plane.origin)) || !finite(&xyz(n)) || n == Vec3::ZERO {
             return unsupported("a split plane solidcore refuses");
         }
@@ -420,8 +420,8 @@ impl Modelling for Occt {
         let (SplitTool::Plane(plane), TrimKeep::Side(at)) = (tool, keep) else {
             return unsupported("a trim by a face or by sketch curves, or keeping picked regions");
         };
-        let n = solidcraft_geom::PlaneGeom::normal(plane);
-        let side = solidcraft_geom::PlaneGeom::height(plane, at);
+        let n = tanit_geom::PlaneGeom::normal(plane);
+        let side = tanit_geom::PlaneGeom::height(plane, at);
         if !finite(&xyz(plane.origin)) || !finite(&xyz(n)) || n == Vec3::ZERO || !side.is_finite() || side == 0.0 {
             return unsupported("a trim plane solidcore refuses, or a point on it");
         }
@@ -434,7 +434,7 @@ impl Modelling for Occt {
         _region: &Region2,
         _path: &[PathSpan],
         _options: &SweepOptions,
-        _sides: solidcraft_kernel_api::ExtrudeSides<'_>,
+        _sides: tanit_kernel_api::ExtrudeSides<'_>,
     ) -> Result<Shape, BackendError> {
         unsupported("a sweep")
     }
@@ -447,7 +447,7 @@ impl Modelling for Occt {
         unsupported("a helical sweep")
     }
 
-    fn swept_volume(&self, _body: &Shape, _motion: &solidcraft_kernel_api::sweep::SolidMotion) -> Result<Shape, BackendError> {
+    fn swept_volume(&self, _body: &Shape, _motion: &tanit_kernel_api::sweep::SolidMotion) -> Result<Shape, BackendError> {
         unsupported("a swept volume")
     }
 
@@ -503,7 +503,7 @@ impl Modelling for Occt {
 
     fn assemble(
         &self,
-        _assembly: &solidcraft_kernel_api::assembly::Assembly,
+        _assembly: &tanit_kernel_api::assembly::Assembly,
         _from: Option<(&Shape, Vec<solidcore_record::brep::history::FaceProv>)>,
     ) -> Result<Shape, BackendError> {
         unsupported("a body built face by face")
@@ -720,7 +720,7 @@ mod tests {
         whole: bool,
         sides: RevolveSides<'_>,
     ) -> crate::Result<Vec<Body>> {
-        let axis = solidcraft_kernel_api::Axis2 { origin, dir };
+        let axis = tanit_kernel_api::Axis2 { origin, dir };
         (if chosen() { crate::occt_exchange::revolve(pl, regions, axis, angle, whole, sides) } else { None })
             .unwrap_or_else(|| crate::backend::Solidcore.revolve(pl, regions, axis, angle, whole, sides))
     }
@@ -939,7 +939,7 @@ mod tests {
     #[test]
     fn splits_by_a_plane_match_solidcore_piece_by_piece() {
         use crate::occt_exchange::fell_back;
-        use solidcraft_geom::PlaneGeom as _;
+        use tanit_geom::PlaneGeom as _;
         let cube = || crate::box_solid(v(0.0, 0.0, 0.0), v(10.0, 10.0, 10.0));
         let at = |o: Vec3, n: Vec3| Plane::from_normal(o, n).unwrap();
         let split = |plane: Plane| move || routed!(split_body, &cube()?, &crate::SplitTool::Plane(plane));
@@ -971,7 +971,7 @@ mod tests {
 
     #[test]
     fn the_split_feature_s_halves_match_solidcore() {
-        use solidcraft_geom::PlaneGeom as _;
+        use tanit_geom::PlaneGeom as _;
         let cube = || crate::box_solid(v(0.0, 0.0, 0.0), v(10.0, 10.0, 10.0));
         let plane = Plane::from_normal(v(0.0, 0.0, 3.0), v(0.0, 0.0, 1.0)).unwrap();
         let half =
@@ -983,7 +983,7 @@ mod tests {
     #[test]
     fn sheets_trimmed_by_a_plane_match_solidcore() {
         use crate::occt_exchange::fell_back;
-        use solidcraft_geom::PlaneGeom as _;
+        use tanit_geom::PlaneGeom as _;
         let square = Region2 { outer: poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]), holes: vec![] };
         let holed = Region2 { outer: square.outer.clone(), holes: vec![solidcore_record::Loop2::circle(solidcore_record::Vec2::new(5.0, 5.0), 2.0)] };
         let grade = |b: &Body| {

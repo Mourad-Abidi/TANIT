@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -326,8 +326,7 @@ fn thinned_sc_bytes(source: &Session) -> Vec<u8> {
     let pieces: Vec<Vec<(usize, usize)>> = (0..saved.bodies.len()).map(|i| vec![(i, 1 << 20)]).collect();
     let (thinned, _, _) = saved.thinned_without(&pieces, 0, &[]).expect("thin intermediate states");
     assert_eq!(thinned.records["states"].as_array().unwrap().len(), 1, "only the final state is kept");
-    solidcraft_io::write_design_container_with_cache(&source.doc, solidcraft_io::DesignCompression::Fast, None, Some(&thinned))
-        .expect("write thinned .sc")
+    tanit_io::write_design_container_with_cache(&source.doc, tanit_io::DesignCompression::Fast, None, Some(&thinned)).expect("write thinned .sc")
 }
 
 #[test]
@@ -338,7 +337,7 @@ fn thinned_cache_linked_design_load_matches_full_and_skips_reevaluation() {
 
     let source = build_synthetic_multi_feature_assembly(1);
     let thinned_bytes = thinned_sc_bytes(&source);
-    let uncached_bytes = solidcraft_io::write_design_container(&source.doc).expect("write uncached .sc");
+    let uncached_bytes = tanit_io::write_design_container(&source.doc).expect("write uncached .sc");
 
     let thinned_path = dir.join("thinned_part.sc");
     let uncached_path = dir.join("uncached_part.sc");
@@ -346,8 +345,8 @@ fn thinned_cache_linked_design_load_matches_full_and_skips_reevaluation() {
     std::fs::write(&uncached_path, &uncached_bytes).unwrap();
 
     let shown = thinned_path.display().to_string();
-    let validation = solidcraft_kernel::Validation::default();
-    let (parsed_doc, parsed_saved) = solidcraft_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
+    let validation = tanit_kernel::Validation::default();
+    let (parsed_doc, parsed_saved) = tanit_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
     let parsed_saved = parsed_saved.expect("thinned cache must be Current");
 
     let (full_part, full_repairs) = Session::opened_at_validating_with_repairs(parsed_doc.clone(), Some(&parsed_saved), Some(&shown), validation);
@@ -404,7 +403,7 @@ fn thinned_cache_linked_design_load_matches_full_and_skips_reevaluation() {
     assert_eq!(updated["updated"].as_array().map(Vec::len), Some(1), "{updated}");
     let mut top_ref_v2 = Session::default();
     let uncached_v2_path = dir.join("uncached_part_v2.sc");
-    std::fs::write(&uncached_v2_path, solidcraft_io::write_design_container(&source_v2.doc).unwrap()).unwrap();
+    std::fs::write(&uncached_v2_path, tanit_io::write_design_container(&source_v2.doc).unwrap()).unwrap();
     run(&mut top_ref_v2, "component.insert_design", json!({"path": &uncached_v2_path, "name": "AssemblyPart", "structure": true}));
     let (vol_fast_v2, area_fast_v2) = measure(&mut top_fast);
     let (vol_ref_v2, area_ref_v2) = measure(&mut top_ref_v2);
@@ -416,7 +415,7 @@ fn thinned_cache_linked_design_load_matches_full_and_skips_reevaluation() {
 
 #[test]
 fn thinned_cache_final_only_restores_configuration_body_names() {
-    use solidcraft_doc::config::{Column, ConfigRow};
+    use tanit_doc::config::{Column, ConfigRow};
 
     let mut source = build_synthetic_multi_feature_assembly(1);
     run(&mut source, "solid.box", json!({"corner": [100, 0, 0], "length": 10, "width": 10, "height": 10, "body_name": "Nut"}));
@@ -443,12 +442,12 @@ fn thinned_cache_final_only_restores_configuration_body_names() {
     source.refresh();
 
     let thinned_bytes = thinned_sc_bytes(&source);
-    let (parsed_doc, parsed_saved) = solidcraft_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
+    let (parsed_doc, parsed_saved) = tanit_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
     let parsed_saved = parsed_saved.expect("thinned cache must be Current");
     assert!(Session::doc_needs_configuration_body_name_restoration(&parsed_doc));
 
     let shown = "config_restore_thinned.sc";
-    let validation = solidcraft_kernel::Validation::default();
+    let validation = tanit_kernel::Validation::default();
     let (full_part, full_repairs) = Session::opened_at_validating_with_repairs(parsed_doc.clone(), Some(&parsed_saved), Some(shown), validation);
     let (fast_part, fast_repairs) = Session::opened_at_validating_with_repairs_final_only(parsed_doc, Some(&parsed_saved), Some(shown), validation);
 
@@ -486,12 +485,12 @@ fn thinned_cache_final_only_pins_dropped_link_names_like_full_path() {
     source.refresh();
 
     let thinned_bytes = thinned_sc_bytes(&source);
-    let (parsed_doc, parsed_saved) = solidcraft_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
+    let (parsed_doc, parsed_saved) = tanit_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
     let parsed_saved = parsed_saved.expect("thinned cache must be Current");
     assert!(Session::doc_has_dropped_link_names(&parsed_doc));
 
     let shown = "dropped_link_thinned.sc";
-    let validation = solidcraft_kernel::Validation::default();
+    let validation = tanit_kernel::Validation::default();
     let (full_part, full_repairs) = Session::opened_at_validating_with_repairs(parsed_doc.clone(), Some(&parsed_saved), Some(shown), validation);
     let (fast_part, fast_repairs) = Session::opened_at_validating_with_repairs_final_only(parsed_doc, Some(&parsed_saved), Some(shown), validation);
 
@@ -519,12 +518,12 @@ fn thinned_cache_final_only_pins_legacy_unpinned_body_names_like_full_path() {
     source.refresh();
 
     let thinned_bytes = thinned_sc_bytes(&source);
-    let (parsed_doc, parsed_saved) = solidcraft_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
+    let (parsed_doc, parsed_saved) = tanit_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
     let parsed_saved = parsed_saved.expect("thinned cache must be Current");
     assert!(Session::doc_needs_body_name_pinning(&parsed_doc));
 
     let shown = "legacy_unpinned_thinned.sc";
-    let validation = solidcraft_kernel::Validation::default();
+    let validation = tanit_kernel::Validation::default();
     let (full_part, full_repairs) = Session::opened_at_validating_with_repairs(parsed_doc.clone(), Some(&parsed_saved), Some(shown), validation);
     let (fast_part, fast_repairs) = Session::opened_at_validating_with_repairs_final_only(parsed_doc, Some(&parsed_saved), Some(shown), validation);
 
@@ -542,9 +541,9 @@ fn thinned_cache_final_only_pins_legacy_unpinned_body_names_like_full_path() {
 fn bench_thinned_cache_linked_load_ab() {
     let source = build_synthetic_multi_feature_assembly(4);
     let thinned_bytes = thinned_sc_bytes(&source);
-    let (doc, saved) = solidcraft_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
+    let (doc, saved) = tanit_io::read_design_with_model(&thinned_bytes).expect("read thinned .sc");
     let saved = saved.expect("thinned cache must be Current");
-    let validation = solidcraft_kernel::Validation::default();
+    let validation = tanit_kernel::Validation::default();
     let shown = "synthetic_thinned_part.sc";
 
     // Warmup + correctness check
@@ -623,7 +622,7 @@ mod digests_keep {
     use std::time::{Duration, UNIX_EPOCH};
 
     use serde_json::Value;
-    use solidcraft_derive::json;
+    use tanit_derive::json;
 
     use super::super::{
         DIGESTS_SIZE, DigestCache, DigestEntry, FILE_DIGEST_TEST_LOCK, FILE_HASH_COMPUTED, FileDigests, LruCache, absolute, clear_file_digests,
@@ -961,7 +960,7 @@ mod digests_keep {
         std::fs::write(&other, b"another length").unwrap();
         std::fs::write(&same, b"8 bytes!").unwrap();
         let all = [&x, &link, &other, &same];
-        let stamp_of = |path: &Path| solidcraft_io::vfs::stamp(&path.to_string_lossy()).unwrap();
+        let stamp_of = |path: &Path| tanit_io::vfs::stamp(&path.to_string_lossy()).unwrap();
 
         let _digest_guard = FILE_DIGEST_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         clear_file_digests();
@@ -1409,9 +1408,9 @@ fn a_circle_origin_named_after_the_face_round_its_hole_still_takes_the_hole() {
     let comp = *s.doc.links.keys().next().unwrap();
     let top = {
         let st = s.model.state();
-        solidcraft_doc::joints::face_name_at(&s.doc, &st, comp, cad_values::Vec3::new(-20.0, 10.0, 5.0), false).unwrap()
+        tanit_doc::joints::face_name_at(&s.doc, &st, comp, cad_values::Vec3::new(-20.0, 10.0, 5.0), false).unwrap()
     };
-    let solidcraft_doc::joints::Snap::CircleCenter { face, .. } = &mut s.doc_mut().assembly.joints[0].a.snap else {
+    let tanit_doc::joints::Snap::CircleCenter { face, .. } = &mut s.doc_mut().assembly.joints[0].a.snap else {
         panic!("the pin's joint is on a circle of the plate")
     };
     *face = Some(top);

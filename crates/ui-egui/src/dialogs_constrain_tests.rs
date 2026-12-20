@@ -24,7 +24,7 @@ const COLORS: crate::preview::Colors = crate::preview::Colors {
 
 /// A grounded plate (100 x 100 x 10, top at z 10) and a 20 mm block above it at (30, 40, 50).
 fn plate_and_block() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let mut run = |id: &str, p: Value| s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
     for (name, size, corner) in [("Plate", [100, 100, 10], [0, 0, 0]), ("Block", [20, 20, 20], [30, 40, 50])] {
         run("component.activate", json!({"component": "root"}));
@@ -196,7 +196,7 @@ fn a_listed_constraint_loads_for_editing() {
     let (text, out) = shown(&mut app);
     assert!(text.iter().any(|t| t.starts_with("A constraint with a long name")), "{text:?}");
     let dialog = app.viewport.dialog_rect.expect("dialog bounds");
-    let delete = crate::test_support::text_shapes(&out).find(|t| t.galley.text() == solidcraft_ui_text::tr_label("Delete")).unwrap();
+    let delete = crate::test_support::text_shapes(&out).find(|t| t.galley.text() == tanit_ui_text::tr_label("Delete")).unwrap();
     assert!(!delete.galley.elided, "Delete is cut off");
     assert!(dialog.contains_rect(delete.galley.rect.translate(delete.pos.to_vec2())), "Delete is outside the dialog");
     // Edit loads it: its references are the picks, and OK changes it.

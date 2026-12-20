@@ -8,13 +8,13 @@
 //! readers skip the chunk, and a picture without one simply casts no shadow.
 use crate::Session;
 use cad_values::Vec3;
-use solidcraft_geom::{Mesh, Vec3Geom};
-use solidcraft_viewport::{Camera, Footprint, Rgb, Scene, SceneLine, SceneMesh, StandardView};
 use std::sync::Arc;
+use tanit_geom::{Mesh, Vec3Geom};
+use tanit_viewport::{Camera, Footprint, Rgb, Scene, SceneLine, SceneMesh, StandardView};
 use web_time::{Duration, Instant};
 
 /// The picture's width and height: what a save keeps.
-pub const SIZE: [usize; 2] = solidcraft_io::THUMBNAIL_SIZE;
+pub const SIZE: [usize; 2] = tanit_io::THUMBNAIL_SIZE;
 
 /// The side of a mesh export's square thumbnail, as slicers write theirs.
 const EXPORT_SIZE: usize = 512;
@@ -56,7 +56,7 @@ pub struct Picture {
 /// `None` for a design with neither, or one too large to draw.
 pub fn render(s: &Session) -> Option<Picture> {
     let (scene, camera) = scene(s, SIZE, None)?;
-    let shadow = solidcraft_viewport::footprint(&scene, &camera, FOOTPRINT);
+    let shadow = tanit_viewport::footprint(&scene, &camera, FOOTPRINT);
     Some(Picture { rgba: draw(scene, &camera, SIZE)?, shadow })
 }
 
@@ -70,7 +70,7 @@ pub fn render_meshes(meshes: Vec<SceneMesh>, fits: impl FnOnce(&Scene, &Camera) 
     if !fits(&scene, &camera) {
         return None;
     }
-    let shadow = solidcraft_viewport::footprint(&scene, &camera, FOOTPRINT);
+    let shadow = tanit_viewport::footprint(&scene, &camera, FOOTPRINT);
     Some(Picture { rgba: draw(scene, &camera, SIZE)?, shadow })
 }
 
@@ -81,7 +81,7 @@ pub fn png(s: &Session) -> Option<Vec<u8>> {
 
 /// `picture` as PNG, with its footprint in the private chunk.
 pub fn encode(picture: &Picture) -> Option<Vec<u8>> {
-    let png = solidcraft_viewport::png(SIZE[0], SIZE[1], picture.rgba.clone())?;
+    let png = tanit_viewport::png(SIZE[0], SIZE[1], picture.rgba.clone())?;
     match picture.shadow.as_deref().and_then(grey_png) {
         Some(mask) if mask.len() <= MAX_SHADOW_BYTES => with_chunk(png, SHADOW_CHUNK, &mask),
         _ => Some(png),
@@ -141,7 +141,7 @@ fn read_grey(bytes: &[u8]) -> Option<Vec<u8>> {
 pub(crate) fn exported(s: &Session, bodies: &[String]) -> Option<Vec<u8>> {
     let size = [EXPORT_SIZE; 2];
     let (scene, camera) = scene(s, size, Some(bodies))?;
-    solidcraft_viewport::png(EXPORT_SIZE, EXPORT_SIZE, draw(scene, &camera, size)?)
+    tanit_viewport::png(EXPORT_SIZE, EXPORT_SIZE, draw(scene, &camera, size)?)
 }
 
 /// `scene` over transparent pixels, by the renderer the host installed (the GPU), or by the CPU
@@ -158,7 +158,7 @@ fn draw(mut scene: Scene, camera: &Camera, [width, height]: [usize; 2]) -> Optio
             let picture = || crate::capture::rgba_transparent_with(Some(&*renderer), &mut scene, camera, w, h);
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(picture)).ok()?.ok()?.rgba
         }
-        None => solidcraft_viewport::render_transparent(&scene, camera, width, height).rgba,
+        None => tanit_viewport::render_transparent(&scene, camera, width, height).rgba,
     };
     rgba.iter().skip(3).step_by(4).any(|alpha| *alpha != 0).then_some(rgba)
 }
@@ -252,7 +252,7 @@ fn scene(s: &Session, size: [usize; 2], exported: Option<&[String]>) -> Option<(
 /// body's mesh is the one [`scene`] would make, kept as it keeps it, so the picture is the same.
 /// No body is started once meshing has run past [`MESHING`] or the meshes made hold more than
 /// [`MAX_TRIANGLES`]: [`scene`] gives the picture up then anyway.
-fn warm_meshes(bodies: &[(&solidcraft_doc::ModelBody, f32)], began: Instant) {
+fn warm_meshes(bodies: &[(&tanit_doc::ModelBody, f32)], began: Instant) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let cold: Vec<_> = bodies.iter().filter(|(body, shown)| *shown > 0.0 && !body.mesh_in_place_made()).map(|(body, _)| *body).collect();
     // One body is meshed as soon here as on a thread started for it.
@@ -260,7 +260,7 @@ fn warm_meshes(bodies: &[(&solidcraft_doc::ModelBody, f32)], began: Instant) {
         return;
     }
     let triangles = AtomicUsize::new(0);
-    solidcraft_kernel::for_each_on_threads(&cold, 16, |body| {
+    tanit_kernel::for_each_on_threads(&cold, 16, |body| {
         if began.elapsed() <= MESHING && triangles.load(Ordering::Relaxed) <= MAX_TRIANGLES {
             triangles.fetch_add(body.mesh_in_place().0.triangle_count(), Ordering::Relaxed);
         }
@@ -354,18 +354,18 @@ mod tests {
     /// The CPU picture whatever renderer another test has installed.
     fn draw_cpu(s: &Session) -> Vec<u8> {
         let (scene, camera) = scene(s, SIZE, None).unwrap();
-        solidcraft_viewport::render_transparent(&scene, &camera, SIZE[0], SIZE[1]).rgba
+        tanit_viewport::render_transparent(&scene, &camera, SIZE[0], SIZE[1]).rgba
     }
 
     #[test]
     fn a_save_keeps_the_picture_without_a_viewport_having_meshed_the_bodies() {
         let session = boxed(10, 20, 30);
         assert!(session.world_state().unwrap().bodies.iter().all(|b| b.cached_mesh().is_none()));
-        let bytes = session.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
-        let png = solidcraft_io::read_design_thumbnail(&bytes).expect("a headless save has a picture");
+        let bytes = session.design_container(tanit_io::DesignCompression::Fast, false, true).unwrap();
+        let png = tanit_io::read_design_thumbnail(&bytes).expect("a headless save has a picture");
         assert_eq!(png.get(16..24).unwrap(), [(SIZE[0] as u32).to_be_bytes(), (SIZE[1] as u32).to_be_bytes()].concat());
-        let disabled = session.design_container(solidcraft_io::DesignCompression::Fast, false, false).unwrap();
-        assert!(solidcraft_io::read_design_thumbnail(&disabled).is_none());
+        let disabled = session.design_container(tanit_io::DesignCompression::Fast, false, false).unwrap();
+        assert!(tanit_io::read_design_thumbnail(&disabled).is_none());
     }
 
     #[test]
@@ -375,11 +375,11 @@ mod tests {
         session.execute("solid.box", &json!({"length":100,"width":100,"height":100,"body_name":"Hidden"})).unwrap();
         session.execute("browser.visibility", &json!({"items":["Hidden"],"visible":false})).unwrap();
         assert_eq!(scene(&session, SIZE, None).unwrap().0.meshes.len(), 1, "the hidden body is not in the picture");
-        let bytes = session.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap();
-        let doc = solidcraft_io::read_design(&bytes).unwrap();
+        let bytes = session.design_container(tanit_io::DesignCompression::Fast, false, true).unwrap();
+        let doc = tanit_io::read_design(&bytes).unwrap();
         assert_eq!(doc.visibility.hidden_bodies, vec!["Hidden"]);
         assert_eq!(doc, *session.design());
-        assert!(solidcraft_io::read_design_thumbnail(&bytes).is_some());
+        assert!(tanit_io::read_design_thumbnail(&bytes).is_some());
     }
 
     #[test]
@@ -411,7 +411,7 @@ mod tests {
             let _ = shadow(&png[..end]);
         }
         assert!(shadow(b"not a picture").is_none());
-        let plain = solidcraft_viewport::png(2, 2, vec![255; 16]).unwrap();
+        let plain = tanit_viewport::png(2, 2, vec![255; 16]).unwrap();
         assert!(shadow(&plain).is_none());
         let lying = with_chunk(plain.clone(), SHADOW_CHUNK, b"not a mask").unwrap();
         assert!(shadow(&lying).is_none());

@@ -1,6 +1,6 @@
 //! Shared nested card painting; the owning section supplies layout and input targets.
 use egui::{CornerRadius, Frame, Rect, Shape, Stroke, StrokeKind};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub struct CardSurface(pub Tokens);
 

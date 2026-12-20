@@ -1,9 +1,9 @@
-//! Bodies another kernel holds in its own form ([`solidcraft_kernel_api::HeldBody`]), and the
+//! Bodies another kernel holds in its own form ([`tanit_kernel_api::HeldBody`]), and the
 //! count of every read of their record.
 //!
 //! A held body has no record until something reads it ([`crate::Body::record`], or the kernel's
 //! own code reading the body's faces and edges): the first read exports the body
-//! ([`solidcraft_kernel_api::HeldBody::export`]) and the record is kept. Every read is counted
+//! ([`tanit_kernel_api::HeldBody::export`]) and the record is kept. Every read is counted
 //! by the line that asked ([`record_reads`]), the first one of each body as a conversion, so a
 //! measurement shows which callers still need the record of a body another kernel holds. A
 //! solidcore body is never held: it is its record, and reading it counts nothing.
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use solidcore_record::brep::Brep;
-use solidcraft_kernel_api::HeldBody;
+use tanit_kernel_api::HeldBody;
 
 /// A held body and its record once made ([`crate::body::RecordCell::Held`]).
 pub(crate) struct HeldCell {
@@ -111,7 +111,7 @@ impl HeldCell {
 }
 
 /// A body brought into a kernel the route asks for an operation on it, a kernel that did not make
-/// it ([`solidcraft_kernel_api::HeldKernel::import`]): the body as that kernel holds it, and the
+/// it ([`tanit_kernel_api::HeldKernel::import`]): the body as that kernel holds it, and the
 /// operand's own index (its record's, as the router numbers it) of each of that kernel's face and
 /// edge ids, so an operation's history renumbers over the operand exactly.
 #[derive(Debug)]
@@ -124,7 +124,7 @@ impl Exchanged {
     /// `imported` (what the kernel gave for `record`), checked: one id per face and edge of the
     /// record, none twice, each one the imported body's topology has. An error says what does
     /// not hold; a face is never matched by guessing.
-    pub(crate) fn of(imported: solidcraft_kernel_api::Imported, record: &Brep) -> crate::Result<Exchanged> {
+    pub(crate) fn of(imported: tanit_kernel_api::Imported, record: &Brep) -> crate::Result<Exchanged> {
         let bad = |why: String| crate::KernelError::Invalid(format!("the kernel {} imported a body {why}", imported.body.backend()));
         let cell = HeldCell::new(imported.body.clone());
         let Some(own) = cell.numbering() else { return Err(bad("whose topology it does not give".into())) };
@@ -266,13 +266,13 @@ pub(crate) mod imports {
 /// the kernel gives its face count, and every id one its topology has, each edge given once;
 /// an error naming what does not hold.
 pub(crate) fn mesh_of(
-    m: solidcraft_kernel_api::HeldMesh,
+    m: tanit_kernel_api::HeldMesh,
     faces: Option<usize>,
     numbering: Option<&crate::topology::Numbering>,
-) -> crate::Result<solidcraft_geom::Mesh> {
+) -> crate::Result<tanit_geom::Mesh> {
     let bad = |what: &str| Err(crate::KernelError::Invalid(format!("a held body's mesh: {what}")));
     // Checked and copied as the kernel gave it: no geometry is worked out here.
-    let solidcraft_kernel_api::HeldMesh { positions, normals, triangles: corners, tri_face, edges, edge_faces, edge_ids, seams, smooth, sharp } = m;
+    let tanit_kernel_api::HeldMesh { positions, normals, triangles: corners, tri_face, edges, edge_faces, edge_ids, seams, smooth, sharp } = m;
     let n = positions.len();
     if normals.len() != n {
         return bad("not one normal per position");
@@ -339,7 +339,7 @@ pub(crate) fn mesh_of(
         Some(_) => return bad("not one edge id per edge"),
         None => (edges, edge_faces, seams, smooth, sharp),
     };
-    Ok(solidcraft_geom::Mesh {
+    Ok(tanit_geom::Mesh {
         positions: positions.into_iter().map(point).collect(),
         normals: normals.into_iter().map(point).collect(),
         triangles: corners,
@@ -355,7 +355,7 @@ pub(crate) fn mesh_of(
 
 /// Where the record of held bodies was read, and how often ([`record_reads`]): kernel-api's values,
 /// so a build with no kernel names them too.
-pub use solidcraft_kernel_api::held::{RecordReadSite, RecordReads};
+pub use tanit_kernel_api::held::{RecordReadSite, RecordReads};
 
 static SITES: Mutex<BTreeMap<(&'static str, u32), (u64, u64)>> = Mutex::new(BTreeMap::new());
 
@@ -385,8 +385,8 @@ mod tests {
     use super::*;
     use crate::Body;
     use solidcore_record::Vec3;
-    use solidcraft_geom::prelude::*;
-    use solidcraft_kernel_api::{BackendError, BackendId, Exported};
+    use tanit_geom::prelude::*;
+    use tanit_kernel_api::{BackendError, BackendId, Exported};
 
     /// A kernel that holds a solidcore record as its own form and gives it back when asked: the
     /// least a held body can be, so every read of its record is one the router counted.
@@ -453,11 +453,11 @@ mod tests {
     }
 
     impl HeldBody for StubBox {
-        fn backend(&self) -> solidcraft_kernel_api::BackendId {
-            solidcraft_kernel_api::BackendId("stub")
+        fn backend(&self) -> tanit_kernel_api::BackendId {
+            tanit_kernel_api::BackendId("stub")
         }
-        fn export(&self) -> Result<solidcraft_kernel_api::Exported, solidcraft_kernel_api::BackendError> {
-            Ok(solidcraft_kernel_api::Exported { record: self.record.clone(), history: None })
+        fn export(&self) -> Result<tanit_kernel_api::Exported, tanit_kernel_api::BackendError> {
+            Ok(tanit_kernel_api::Exported { record: self.record.clone(), history: None })
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
@@ -471,12 +471,8 @@ mod tests {
         fn counts(&self) -> Option<(usize, usize)> {
             Some((self.faces.len(), self.edges.len()))
         }
-        fn tessellate(
-            &self,
-            _chord: f64,
-            _angle: Option<f64>,
-        ) -> Option<Result<solidcraft_kernel_api::HeldMesh, solidcraft_kernel_api::BackendError>> {
-            let mut m = solidcraft_kernel_api::HeldMesh::default();
+        fn tessellate(&self, _chord: f64, _angle: Option<f64>) -> Option<Result<tanit_kernel_api::HeldMesh, tanit_kernel_api::BackendError>> {
+            let mut m = tanit_kernel_api::HeldMesh::default();
             for f in 0..self.faces.len() {
                 let Some((axis, at, n)) = self.plane(f) else { continue };
                 let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
@@ -511,11 +507,7 @@ mod tests {
             }
             Some(Ok(m))
         }
-        fn ray(
-            &self,
-            origin: [f64; 3],
-            direction: [f64; 3],
-        ) -> Option<Result<Vec<solidcraft_kernel_api::FaceHit>, solidcraft_kernel_api::BackendError>> {
+        fn ray(&self, origin: [f64; 3], direction: [f64; 3]) -> Option<Result<Vec<tanit_kernel_api::FaceHit>, tanit_kernel_api::BackendError>> {
             let len = direction.iter().map(|d| d * d).sum::<f64>().sqrt();
             let mut hits = Vec::new();
             for f in 0..self.faces.len() {
@@ -527,27 +519,27 @@ mod tests {
                 let p: [f64; 3] = std::array::from_fn(|i| origin[i] + t * direction[i]);
                 let inside = (0..3).filter(|&i| i != axis).all(|i| p[i] >= self.lo[i] - 1e-9 && p[i] <= self.hi[i] + 1e-9);
                 if t >= 0.0 && inside {
-                    hits.push(solidcraft_kernel_api::FaceHit { face: f, point: p, distance: t * len });
+                    hits.push(tanit_kernel_api::FaceHit { face: f, point: p, distance: t * len });
                 }
             }
             hits.sort_by(|a, b| a.distance.total_cmp(&b.distance));
             Some(Ok(hits))
         }
-        fn classify(&self, point: [f64; 3]) -> Option<Result<solidcraft_kernel_api::ClassifiedPoint, solidcraft_kernel_api::BackendError>> {
+        fn classify(&self, point: [f64; 3]) -> Option<Result<tanit_kernel_api::ClassifiedPoint, tanit_kernel_api::BackendError>> {
             const TOL: f64 = 1e-6;
             let within = (0..3).all(|i| point[i] >= self.lo[i] - TOL && point[i] <= self.hi[i] + TOL);
             if !within {
-                return Some(Ok(solidcraft_kernel_api::ClassifiedPoint::Outside));
+                return Some(Ok(tanit_kernel_api::ClassifiedPoint::Outside));
             }
             for f in 0..self.faces.len() {
                 if let Some((axis, at, n)) = self.plane(f)
                     && (point[axis] - at).abs() <= TOL
                 {
-                    let normal = solidcraft_kernel_api::UnitNormal { value: n, bound: 0.0 };
-                    return Some(Ok(solidcraft_kernel_api::ClassifiedPoint::On { face: f, normal }));
+                    let normal = tanit_kernel_api::UnitNormal { value: n, bound: 0.0 };
+                    return Some(Ok(tanit_kernel_api::ClassifiedPoint::On { face: f, normal }));
                 }
             }
-            Some(Ok(solidcraft_kernel_api::ClassifiedPoint::Inside))
+            Some(Ok(tanit_kernel_api::ClassifiedPoint::Inside))
         }
     }
 
@@ -650,11 +642,11 @@ mod tests {
     /// measure.
     #[test]
     fn a_held_bodys_open_shells_and_volume_read_its_kernel_with_no_record() {
-        use solidcraft_kernel_api::{HeldLoop, HeldShell};
+        use tanit_kernel_api::{HeldLoop, HeldShell};
         #[derive(Debug)]
         struct Shaped {
             record: Brep,
-            mass: solidcraft_kernel_api::HeldMass,
+            mass: tanit_kernel_api::HeldMass,
             bounds: [[f64; 3]; 2],
             /// Added to every face, edge and vertex id the topology gives.
             shift: u64,
@@ -672,8 +664,8 @@ mod tests {
             fn bounds(&self) -> Option<[[f64; 3]; 2]> {
                 Some(self.bounds)
             }
-            fn topology(&self) -> Option<Result<solidcraft_kernel_api::HeldTopology, BackendError>> {
-                let mut t = solidcraft_kernel_api::topology::of_record(&self.record);
+            fn topology(&self) -> Option<Result<tanit_kernel_api::HeldTopology, BackendError>> {
+                let mut t = tanit_kernel_api::topology::of_record(&self.record);
                 let up = |i: &mut u64| *i += self.shift;
                 for shell in t.regions.iter_mut().flat_map(|r| &mut r.shells) {
                     match shell {
@@ -700,14 +692,14 @@ mod tests {
                 }
                 Some(Ok(t))
             }
-            fn mass(&self) -> Option<Result<solidcraft_kernel_api::HeldMass, BackendError>> {
+            fn mass(&self) -> Option<Result<tanit_kernel_api::HeldMass, BackendError>> {
                 Some(Ok(self.mass))
             }
         }
         let shaped = |solid: &Body, shift: u64| {
             let m = crate::measure_mass(solid).unwrap();
             let b = solid.exact_bounds().unwrap();
-            let mass = solidcraft_kernel_api::HeldMass { volume: m.volume, area: m.area, centroid: [m.centroid.x, m.centroid.y, m.centroid.z] };
+            let mass = tanit_kernel_api::HeldMass { volume: m.volume, area: m.area, centroid: [m.centroid.x, m.centroid.y, m.centroid.z] };
             Body::held(Arc::new(Shaped {
                 record: solid.record().clone(),
                 mass,
@@ -737,7 +729,7 @@ mod tests {
     /// shape, with no record made; an id the router leaves unmapped reaches no curve.
     #[test]
     fn a_held_bodys_blend_edge_groups_read_its_kernel_with_no_record() {
-        use solidcraft_kernel_api::{HeldLoop, HeldShell};
+        use tanit_kernel_api::{HeldLoop, HeldShell};
         /// The kernel's ids: the record's indices moved up by this much.
         const K: u64 = 1000;
         #[derive(Debug)]
@@ -759,8 +751,8 @@ mod tests {
             fn counts(&self) -> Option<(usize, usize)> {
                 Some((self.0.face_count(), self.0.edge_count()))
             }
-            fn topology(&self) -> Option<Result<solidcraft_kernel_api::HeldTopology, BackendError>> {
-                let mut t = solidcraft_kernel_api::topology::of_record(self.0.record());
+            fn topology(&self) -> Option<Result<tanit_kernel_api::HeldTopology, BackendError>> {
+                let mut t = tanit_kernel_api::topology::of_record(self.0.record());
                 let up = |i: &mut u64| *i += K;
                 for shell in t.regions.iter_mut().flat_map(|r| &mut r.shells) {
                     match shell {
@@ -787,14 +779,14 @@ mod tests {
                 }
                 Some(Ok(t))
             }
-            fn tessellate(&self, chord: f64, angle: Option<f64>) -> Option<Result<solidcraft_kernel_api::HeldMesh, BackendError>> {
+            fn tessellate(&self, chord: f64, angle: Option<f64>) -> Option<Result<tanit_kernel_api::HeldMesh, BackendError>> {
                 // Solidcore's triangles of the same shape, in the kernel's ids.
                 let m = match self.0.mesh(&crate::MeshTolerance { chord, angle }) {
                     Ok(m) => m,
                     Err(e) => return Some(Err(BackendError::from(e))),
                 };
                 let p = |v: Vec3| [v.x, v.y, v.z];
-                Some(Ok(solidcraft_kernel_api::HeldMesh {
+                Some(Ok(tanit_kernel_api::HeldMesh {
                     positions: m.positions.iter().copied().map(p).collect(),
                     normals: m.normals.iter().copied().map(p).collect(),
                     triangles: m.triangles.clone(),
@@ -807,13 +799,13 @@ mod tests {
                     sharp: m.sharp_edges.clone(),
                 }))
             }
-            fn edge_curve(&self, edge: u64) -> Option<Result<Box<dyn solidcraft_kernel_api::HeldCurve>, BackendError>> {
+            fn edge_curve(&self, edge: u64) -> Option<Result<Box<dyn tanit_kernel_api::HeldCurve>, BackendError>> {
                 // An id below K is a record index the router did not map: refused, so the test
                 // fails rather than falling back to the mesh's polyline.
                 let curve = edge.checked_sub(K).and_then(|e| usize::try_from(e).ok()).and_then(|e| self.0.edge_curve(e));
                 Some(
                     curve
-                        .map(|c| Box::new(Curve(c)) as Box<dyn solidcraft_kernel_api::HeldCurve>)
+                        .map(|c| Box::new(Curve(c)) as Box<dyn tanit_kernel_api::HeldCurve>)
                         .ok_or_else(|| BackendError::Invalid(format!("no edge {edge}"))),
                 )
             }
@@ -821,7 +813,7 @@ mod tests {
         /// Solidcore's curve of the same edge, in its own parameter.
         #[derive(Debug)]
         struct Curve(crate::EdgeCurve);
-        impl solidcraft_kernel_api::HeldCurve for Curve {
+        impl tanit_kernel_api::HeldCurve for Curve {
             fn interval(&self) -> [f64; 2] {
                 self.0.interval()
             }
@@ -831,10 +823,10 @@ mod tests {
             fn tangent(&self, t: f64) -> Option<[f64; 3]> {
                 self.0.tangent(t).map(|p| [p.x, p.y, p.z])
             }
-            fn kind(&self) -> solidcraft_kernel_api::HeldCurveKind {
+            fn kind(&self) -> tanit_kernel_api::HeldCurveKind {
                 self.0.kind().to_held()
             }
-            fn exact(&self) -> Option<solidcraft_kernel_api::EdgeExact> {
+            fn exact(&self) -> Option<tanit_kernel_api::EdgeExact> {
                 self.0.exact()
             }
         }
@@ -870,8 +862,8 @@ mod tests {
             fn as_any(&self) -> &dyn std::any::Any {
                 self
             }
-            fn topology(&self) -> Option<Result<solidcraft_kernel_api::HeldTopology, BackendError>> {
-                Some(Ok(solidcraft_kernel_api::topology::of_record(&self.record)))
+            fn topology(&self) -> Option<Result<tanit_kernel_api::HeldTopology, BackendError>> {
+                Some(Ok(tanit_kernel_api::topology::of_record(&self.record)))
             }
             fn region_contacts(&self) -> Option<Result<Vec<RegionContact>, BackendError>> {
                 Some(Ok(self.contacts.clone()))
@@ -912,10 +904,10 @@ mod tests {
             fn as_any(&self) -> &dyn std::any::Any {
                 self
             }
-            fn topology(&self) -> Option<Result<solidcraft_kernel_api::HeldTopology, BackendError>> {
+            fn topology(&self) -> Option<Result<tanit_kernel_api::HeldTopology, BackendError>> {
                 // Its ids are not the record's indices: every face, edge and vertex moved up by K.
-                use solidcraft_kernel_api::{HeldLoop, HeldShell};
-                let mut t = solidcraft_kernel_api::topology::of_record(self.0.record());
+                use tanit_kernel_api::{HeldLoop, HeldShell};
+                let mut t = tanit_kernel_api::topology::of_record(self.0.record());
                 let up = |i: &mut u64| *i += K;
                 for region in &mut t.regions {
                     for shell in &mut region.shells {
@@ -1029,8 +1021,8 @@ mod tests {
             fn as_any(&self) -> &dyn std::any::Any {
                 self
             }
-            fn topology(&self) -> Option<Result<solidcraft_kernel_api::HeldTopology, BackendError>> {
-                Some(Ok(solidcraft_kernel_api::topology::of_record(self.solid.record())))
+            fn topology(&self) -> Option<Result<tanit_kernel_api::HeldTopology, BackendError>> {
+                Some(Ok(tanit_kernel_api::topology::of_record(self.solid.record())))
             }
             fn face_distances(&self, point: [f64; 3], reach: f64) -> Option<Result<Vec<(u64, f64)>, BackendError>> {
                 if self.refuses {
@@ -1039,7 +1031,7 @@ mod tests {
                 let near = self.solid.face_distances_near(Vec3::from(point), reach);
                 Some(near.map(|all| all.into_iter().map(|(f, d)| (f as u64, d)).collect()).map_err(BackendError::from))
             }
-            fn fire_rays(&self, rays: &[([f64; 3], [f64; 3])]) -> Option<Vec<Result<Option<solidcraft_kernel_api::HeldRayPick>, BackendError>>> {
+            fn fire_rays(&self, rays: &[([f64; 3], [f64; 3])]) -> Option<Vec<Result<Option<tanit_kernel_api::HeldRayPick>, BackendError>>> {
                 let rays: Vec<(Vec3, Vec3)> = rays.iter().map(|&(o, d)| (Vec3::from(o), Vec3::from(d))).collect();
                 let id = |i: usize| i as u64;
                 Some(
@@ -1048,7 +1040,7 @@ mod tests {
                         .into_iter()
                         .map(|hit| {
                             hit.map(|hit| {
-                                hit.map(|h| solidcraft_kernel_api::HeldRayPick {
+                                hit.map(|h| tanit_kernel_api::HeldRayPick {
                                     face: id(h.face),
                                     edge: h.edge.map(id),
                                     vertex: h.vertex.map(id),
@@ -1142,7 +1134,7 @@ mod tests {
     /// A held body's mesh that does not hold together is refused with why, never drawn.
     #[test]
     fn a_held_mesh_that_does_not_hold_together_is_refused() {
-        let tri = solidcraft_kernel_api::HeldMesh {
+        let tri = tanit_kernel_api::HeldMesh {
             positions: vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
             normals: vec![[0.0, 0.0, 1.0]; 3],
             triangles: vec![[0, 1, 2]],
@@ -1150,14 +1142,14 @@ mod tests {
             ..Default::default()
         };
         assert!(mesh_of(tri.clone(), Some(1), None).is_ok());
-        let past = solidcraft_kernel_api::HeldMesh { triangles: vec![[0, 1, 3]], ..tri.clone() };
+        let past = tanit_kernel_api::HeldMesh { triangles: vec![[0, 1, 3]], ..tri.clone() };
         assert!(mesh_of(past, None, None).is_err_and(|e| e.to_string().contains("past its positions")));
-        let faces = solidcraft_kernel_api::HeldMesh { tri_face: vec![], ..tri.clone() };
+        let faces = tanit_kernel_api::HeldMesh { tri_face: vec![], ..tri.clone() };
         assert!(mesh_of(faces, None, None).is_err());
-        let edge = solidcraft_kernel_api::HeldMesh { edges: vec![vec![[0.0; 3], [1.0, 0.0, 0.0]]], edge_faces: vec![vec![0, 4]], ..tri.clone() };
+        let edge = tanit_kernel_api::HeldMesh { edges: vec![vec![[0.0; 3], [1.0, 0.0, 0.0]]], edge_faces: vec![vec![0, 4]], ..tri.clone() };
         assert!(mesh_of(edge.clone(), None, None).is_ok());
         assert!(mesh_of(edge, Some(1), None).is_err_and(|e| e.to_string().contains("past its faces")));
-        let nan = solidcraft_kernel_api::HeldMesh { positions: vec![[f64::NAN; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], ..tri };
+        let nan = tanit_kernel_api::HeldMesh { positions: vec![[f64::NAN; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], ..tri };
         assert!(mesh_of(nan, None, None).is_err());
     }
 
@@ -1167,7 +1159,7 @@ mod tests {
     /// one and counts the ask. Its answers match solidcore's box of the same corners.
     #[test]
     fn a_body_an_outside_kernel_holds_is_read_with_no_record() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let (lo, hi) = ([1.0, 2.0, 3.0], [11.0, 22.0, 33.0]);
         let body = Body::held(std::sync::Arc::new(ProbeBox::new(lo, hi).unwrap()));
         let probe = || body.held_body().and_then(|b| b.as_any().downcast_ref::<ProbeBox>()).unwrap();
@@ -1175,7 +1167,7 @@ mod tests {
         assert_eq!((body.face_count(), body.edge_count(), body.vertex_count()), (6, 12, 8));
         assert_eq!(body.outline_bounds(), solid.exact_bounds().unwrap());
         assert_eq!(crate::merged_topology(&body).unwrap(), crate::merged_topology(&solid).unwrap());
-        assert!(crate::seam_flags(&body, &solidcraft_geom::Mesh::default()).iter().all(|s| !s), "a box has no seams");
+        assert!(crate::seam_flags(&body, &tanit_geom::Mesh::default()).iter().all(|s| !s), "a box has no seams");
         for e in 0..12 {
             assert_eq!(crate::whole_edge(&body, e), vec![e], "edge {e} is a whole edge");
         }
@@ -1203,9 +1195,9 @@ mod tests {
     /// A box the probe kernel makes, adopted as the router adopts a registered kernel's
     /// primitive ([`crate::adopt::primitive`]).
     fn probe_box(a: Vec3, b: Vec3) -> crate::Result<Body> {
-        use solidcraft_kernel_api::HeldKernel;
-        let p = solidcraft_kernel_api::Primitive::Box { a, b };
-        let made = solidcraft_kernel_probe::ProbeKernel.primitive(&p).expect("the probe takes boxes").map_err(crate::KernelError::from)?;
+        use tanit_kernel_api::HeldKernel;
+        let p = tanit_kernel_api::Primitive::Box { a, b };
+        let made = tanit_kernel_probe::ProbeKernel.primitive(&p).expect("the probe takes boxes").map_err(crate::KernelError::from)?;
         crate::adopt::primitive(&p, made)
     }
 
@@ -1213,7 +1205,7 @@ mod tests {
     /// on the same plane, found by the planes the probe gives, and no record is asked for.
     #[test]
     fn an_adopted_probe_box_carries_solidcores_construction_sources() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let boxed = probe_box(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
         let probe = boxed.held_body().and_then(|b| b.as_any().downcast_ref::<ProbeBox>()).expect("the probe kernel holds the box");
         assert_eq!((boxed.face_count(), boxed.edge_count()), (6, 12));
@@ -1228,7 +1220,7 @@ mod tests {
     /// numbers them, so a pick names the face that lies there, and asks no record.
     #[test]
     fn a_ray_at_a_probe_box_names_the_face_it_meets() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let body = Body::held(std::sync::Arc::new(ProbeBox::new([0.0, 0.0, 0.0], [10.0, 20.0, 30.0]).unwrap()));
         let (distance, face) = body.raycast_face(Vec3::new(5.0, 5.0, 50.0), Vec3::new(0.0, 0.0, -1.0)).unwrap();
         assert!((distance - 20.0).abs() < 1e-9, "{distance}");
@@ -1249,7 +1241,7 @@ mod tests {
     /// record lists it, so the drawn edge at an index is the body's edge of that index.
     #[test]
     fn a_probe_box_is_drawn_with_its_faces_and_edges_numbered() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let body = Body::held(std::sync::Arc::new(ProbeBox::new([0.0, 0.0, 0.0], [10.0, 20.0, 30.0]).unwrap()));
         let mesh = body.mesh(&crate::MeshTolerance::chord(0.1)).unwrap();
         assert_eq!((mesh.triangles.len(), mesh.edges.len()), (12, 12));
@@ -1274,7 +1266,7 @@ mod tests {
     /// centre, with no record asked for and no fallback.
     #[test]
     fn a_probe_box_is_measured_by_its_kernel() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let body = Body::held(std::sync::Arc::new(ProbeBox::new([0.0, 0.0, 0.0], [10.0, 20.0, 30.0]).unwrap()));
         let m = crate::measure_mass(&body).unwrap();
         assert_eq!((m.volume, m.area, m.measured_by), (6000.0, 2200.0, "probe"));
@@ -1288,7 +1280,7 @@ mod tests {
     /// is never asked for a record.
     #[test]
     fn a_probe_box_gives_its_edge_lines_with_no_record() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let (lo, hi) = ([1.0, 2.0, 3.0], [11.0, 22.0, 33.0]);
         let body = Body::held(std::sync::Arc::new(ProbeBox::new(lo, hi).unwrap()));
         let solid = crate::box_solid(Vec3::from(lo), Vec3::from(hi)).unwrap();
@@ -1320,7 +1312,7 @@ mod tests {
     #[test]
     fn a_held_bodys_parts_are_its_kernels_in_ids_of_its_own() {
         use solidcore_record::brep::history::{EdgeOrigin, FaceOrigin};
-        use solidcraft_kernel_api::{HeldHistory, HeldLoop, HeldShell, HeldTopology};
+        use tanit_kernel_api::{HeldHistory, HeldLoop, HeldShell, HeldTopology};
         /// The kernel's ids: the record's indices moved up by this much.
         const K: u64 = 1000;
         #[derive(Debug)]
@@ -1336,7 +1328,7 @@ mod tests {
                 self
             }
             fn topology(&self) -> Option<Result<HeldTopology, BackendError>> {
-                let mut t = solidcraft_kernel_api::topology::of_record(self.0.record());
+                let mut t = tanit_kernel_api::topology::of_record(self.0.record());
                 let up = |i: &mut u64| *i += K;
                 for region in &mut t.regions {
                     for shell in &mut region.shells {
@@ -1469,9 +1461,9 @@ mod tests {
         fn counts(&self) -> Option<(usize, usize)> {
             self.0.counts()
         }
-        fn topology(&self) -> Option<Result<solidcraft_kernel_api::HeldTopology, BackendError>> {
-            use solidcraft_kernel_api::{HeldLoop, HeldShell};
-            let mut t = solidcraft_kernel_api::topology::of_record(&self.0.record);
+        fn topology(&self) -> Option<Result<tanit_kernel_api::HeldTopology, BackendError>> {
+            use tanit_kernel_api::{HeldLoop, HeldShell};
+            let mut t = tanit_kernel_api::topology::of_record(&self.0.record);
             for r in &mut t.regions {
                 for s in &mut r.shells {
                     match s {

@@ -2,12 +2,12 @@
 use super::PaletteItem;
 use crate::ui_kit::{self as kit, BackingTooltipExt as _, Button, Container, Surface};
 use egui::{Align, FontId, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 fn choice(ui: &mut Ui, t: &Tokens, rect: Rect, info: &PaletteItem, on: bool) -> egui::Response {
     let mut cell = ui.new_child(UiBuilder::new().id_salt(info.key).max_rect(rect));
     let response = kit::button_at(&mut cell, info.key, rect, "", if on { Button::SmallSelected } else { Button::Normal });
-    solidcraft_ui_registry::publish_target(info.key, rect);
+    tanit_ui_registry::publish_target(info.key, rect);
     let icon = Rect::from_center_size(pos2(rect.center().x, rect.top() + t.space_8 + t.space_24 / 2.0), vec2(t.space_24, t.space_24));
     kit::icons::paint_icon(ui.painter(), icon, info.icon, 1.0);
     // The icon and the two text lines have separate slots: wrapping never raises text over the icon.
@@ -25,9 +25,9 @@ fn choice(ui: &mut Ui, t: &Tokens, rect: Rect, info: &PaletteItem, on: bool) -> 
     let at = pos2(slot.center().x, slot.top());
     #[cfg(test)]
     {
-        solidcraft_ui_registry::publish_rect(&format!("{}:icon", info.key), icon);
-        solidcraft_ui_registry::publish_rect(&format!("{}:label", info.key), galley.rect.translate(at.to_vec2()));
-        solidcraft_ui_registry::publish_count(&format!("{}:lines", info.key), galley.rows.len() as f64);
+        tanit_ui_registry::publish_rect(&format!("{}:icon", info.key), icon);
+        tanit_ui_registry::publish_rect(&format!("{}:label", info.key), galley.rect.translate(at.to_vec2()));
+        tanit_ui_registry::publish_count(&format!("{}:lines", info.key), galley.rows.len() as f64);
     }
     ui.painter().with_clip_rect(slot.intersect(ui.clip_rect())).galley(at, galley, t.form_ink);
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), on, info.label));
@@ -95,7 +95,7 @@ pub(super) fn show(
     let indicator = Rect::from_center_size(pos2(start + galley.size().x + t.space_6 + arrow / 2.0, rect.center().y), vec2(arrow, arrow));
     ui.painter().galley(pos2(start, rect.center().y - galley.size().y / 2.0), galley, t.form_ink);
     kit::dropdown_indicator(ui.painter(), indicator, t.form_dim);
-    solidcraft_ui_registry::publish_target(&format!("{id}:more"), rect);
+    tanit_ui_registry::publish_target(&format!("{id}:more"), rect);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), more));
     if response.clicked() {
         *open = !*open;

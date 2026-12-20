@@ -177,7 +177,7 @@ mod tests {
     use crate::SolveApp;
 
     fn new_app() -> SolveApp {
-        SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default())
+        SolveApp::new(tanit_engine::Session::default(), crate::Services::default())
     }
 
     /// An empty folder of its own for one test's designs.

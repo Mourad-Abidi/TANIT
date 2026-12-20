@@ -8,7 +8,7 @@ use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_ops::eval_surface::ExactSurface;
 use solidcore_record::brep::{self as b};
 use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::{PATCH_ANGLE_TOL_DEG, PatchReport, PatchSpec, face_tolerance, patch_edges_report};
 use crate::body::Body;
@@ -379,10 +379,10 @@ fn per_edge_continuity_and_hostile_specs() {
 
 /// The seams between `fill` and the faces of `open` beside its edges, in the middle of each
 /// edge (30 % to 70 %): per seam, the largest normal angle (degrees) and jumps of `H₂`, `H₃` and
-/// `H₄` along the direction across the seam (`solidcraft_geom::linkage`), read off the two
+/// `H₄` along the direction across the seam (`tanit_geom::linkage`), read off the two
 /// faces' own surfaces: the normal curvature, its rate of change and that rate's.
 fn seam_jumps(open: &Body, fill: &Body) -> Vec<[f64; 4]> {
-    use solidcraft_geom::linkage::surface_jet;
+    use tanit_geom::linkage::surface_jet;
     let (ro, rf) = (open.record(), fill.record());
     let normal = |s: &ExactSurface, uv: [f64; 2]| {
         let (_, su, sv) = s.derivs(uv[0], uv[1]).unwrap();
@@ -505,16 +505,16 @@ fn a_corner_of_three_rounds_patched_g3_holds_the_curvature_change_a_g2_patch_doe
     assert!(patch_edges_report(&b, &top, &spec(Continuity::G3)).is_err());
 }
 
-/// The height jets the fill's linkage reads ([`solidcraft_geom::linkage::surface_jet`]), on the
+/// The height jets the fill's linkage reads ([`tanit_geom::linkage::surface_jet`]), on the
 /// kernel's surface evaluator.
 mod linkage {
     use cad_geom::det::DetMath;
     use solidcore_ops::eval_surface::ExactSurface;
     use solidcore_record::Vec3;
     use solidcore_record::brep::{Frame, Surface};
-    use solidcraft_geom::linkage::surface_jet;
-    use solidcraft_geom::prelude::*;
-    use solidcraft_kernel_services::brep::form;
+    use tanit_geom::linkage::surface_jet;
+    use tanit_geom::prelude::*;
+    use tanit_kernel_services::brep::form;
 
     fn frame() -> Frame {
         Frame { origin: [1.0, -2.0, 0.5], x_axis: [1.0, 0.0, 0.0], y_axis: [0.0, 1.0, 0.0] }

@@ -54,7 +54,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, host_id: egui::Id, control: Cont
             ui_kit::read_only_text(ui, text);
         }
         Content::Link { label, url } => {
-            let size = solidcraft_theme::Tokens::get().font_small;
+            let size = tanit_theme::Tokens::get().font_small;
             *control_rect = Some(ui_kit::row(ui, "", |ui| ui.hyperlink_to(egui::RichText::new(label).size(size), url)).rect);
         }
         Content::Report(rows) => {
@@ -90,8 +90,7 @@ pub(super) fn show(ui: &mut egui::Ui, id: &str, host_id: egui::Id, control: Cont
                     ui.ctx().data_mut(|data| data.insert_temp(key, frame));
                 }
             }
-            *control_rect =
-                Some(ui_kit::row(ui, label, |ui| ui_kit::search_field(ui, editor_id, query, solidcraft_ui_text::tr_label(placeholder))).rect);
+            *control_rect = Some(ui_kit::row(ui, label, |ui| ui_kit::search_field(ui, editor_id, query, tanit_ui_text::tr_label(placeholder))).rect);
         }
     }
     false

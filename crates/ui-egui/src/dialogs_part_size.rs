@@ -5,7 +5,7 @@ use crate::tool_form::Field;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_engine::{Sel, doc::Document};
+use tanit_engine::{Sel, doc::Document};
 
 use crate::SolveApp;
 use crate::dialogs::Kind;
@@ -25,7 +25,7 @@ pub(crate) fn configuration(app: &SolveApp, component: u64) -> Option<String> {
 /// An inch family's length is in fractional inches (`1/2-13 UNC×2 in`), a metric one's in mm.
 fn configuration_name(family: &str, size: &str, length: Option<f64>) -> String {
     match length.filter(|length| length.is_finite() && *length > 0.0) {
-        Some(length) => match solidcraft_engine::cmd::part_length_label(family, length) {
+        Some(length) => match tanit_engine::cmd::part_length_label(family, length) {
             Some(label) => format!("{size}×{label}"),
             None => format!("{size}×{length}"),
         },
@@ -263,12 +263,12 @@ mod tests {
     use super::*;
     use crate::context_menu::{self, Target};
     use cad_values::Vec3;
-    use solidcraft_engine::Session;
-    use solidcraft_engine::geom::MeshGeom;
+    use tanit_engine::Session;
+    use tanit_engine::geom::MeshGeom;
 
     /// The placements as they are after a resize (#24143): the ones named `{from}:{n}` follow the part's
     /// default name to `{to}:{n}`; everything else about them is as it was.
-    fn renamed(occurrences: &[solidcraft_engine::doc::Occurrence], from: &str, to: &str) -> Vec<solidcraft_engine::doc::Occurrence> {
+    fn renamed(occurrences: &[tanit_engine::doc::Occurrence], from: &str, to: &str) -> Vec<tanit_engine::doc::Occurrence> {
         let mut out = occurrences.to_vec();
         for o in &mut out {
             let n = o.name.strip_prefix(from).and_then(|r| r.strip_prefix(':')).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));

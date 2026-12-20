@@ -1,12 +1,12 @@
 use crate::drawing::measure::{LinearDirection, Reading};
 use serde_json::json;
-use solidcraft_geom::drawing_sheet::{Margins, Orientation, PaperSize, SheetSize};
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide};
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::title_block::{Cell, CellKind, TextCell};
-use solidcraft_geom::{Region2Geom, Vec2Geom};
+use tanit_geom::drawing_sheet::{Margins, Orientation, PaperSize, SheetSize};
+use tanit_geom::drawing_view::{NamedView, ProjectedSide};
+use tanit_geom::paper::line::LineGroup;
+use tanit_geom::title_block::{Cell, CellKind, TextCell};
+use tanit_geom::{Region2Geom, Vec2Geom};
 
-use solidcraft_render::VisualStyle;
+use tanit_render::VisualStyle;
 
 use crate::drawing_view::{TangentEdges, ViewDirection, ViewOverrides};
 use balloon::Balloon;
@@ -461,7 +461,7 @@ fn a_sheets_drawing_space_is_inside_its_border_or_the_whole_paper() {
 
 /// The most cells a block may have: 8 by 8 unlabelled cells of 20 x 6.75 mm, 160 x 54 mm in all.
 fn full_block() -> TitleBlock {
-    use solidcraft_geom::cell::{Content, Fit, HAlign, Part};
+    use tanit_geom::cell::{Content, Fit, HAlign, Part};
     let cell = |i: usize| {
         let (x, y) = ((i % 8) as f64 * 20.0 - 160.0, (i / 8) as f64 * 6.75);
         let value = TextCell {
@@ -515,7 +515,7 @@ fn a_sheets_title_block_outline() {
     )
     .unwrap();
     assert_eq!(d.sheets[0].title_block_outline().unwrap(), None);
-    Arc::make_mut(&mut d.sheets[0]).title_block = Some(solidcraft_geom::title_block::default_block());
+    Arc::make_mut(&mut d.sheets[0]).title_block = Some(tanit_geom::title_block::default_block());
     let outline = d.sheets[0].title_block_outline().unwrap().unwrap();
     assert_eq!((outline.min, outline.max), (Vec2::new(230.0, 10.0), Vec2::new(410.0, 71.0)));
 }
@@ -1104,7 +1104,7 @@ fn a_custom_drafting_profile_keeps_trailing_zeros_outside_mm() {
     assert!(!read(&saved).unwrap().dimension_number_format("in").trailing_zeros);
 
     let mut built_in = bare();
-    built_in.gdt_standard = Some(solidcraft_geom::gdt::Standard::AsmeY14_5_2018);
+    built_in.gdt_standard = Some(tanit_geom::gdt::Standard::AsmeY14_5_2018);
     assert!(!built_in.dimension_number_format("mm").trailing_zeros);
     assert!(built_in.dimension_number_format("in").trailing_zeros);
 }
@@ -1180,7 +1180,7 @@ fn a_newer_drawing_counts_retained_sources_towards_the_edit_limit() {
 
 #[test]
 fn a_newer_drawing_refuses_a_sketch_edit_over_the_combined_entity_budget() {
-    use solidcraft_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
+    use tanit_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
 
     let mut d = bare();
     d.sketches.push(Arc::new(SheetSketch {
@@ -1356,7 +1356,7 @@ fn a_newer_drawing_keeps_unknown_references_valid_when_edited() {
 // W38a: original paper-mm payload, independent of any Drawing UI or model solver.
 fn paper_sketch_file() -> Value {
     let mut d = file(&plate());
-    let mut sketch = solidcraft_sketch::Sketch::new();
+    let mut sketch = tanit_sketch::Sketch::new();
     let pts = [(15.0, 10.0), (55.0, 10.0), (55.0, 30.0), (15.0, 30.0)];
     for (i, (x, y)) in pts.into_iter().enumerate() {
         sketch.add_point(cad_values::Vec2::new(x, y), Some(&format!("p{i}"))).unwrap();
@@ -1364,8 +1364,8 @@ fn paper_sketch_file() -> Value {
     for i in 0..4 {
         sketch.add_line_pts(i + 1, (i + 1) % 4 + 1, Some(&format!("l{i}"))).unwrap();
     }
-    sketch.add_constraint(solidcraft_sketch::ConstraintKind::Length { l: 0, value: 40.0 }, Some("Width".into())).unwrap();
-    sketch.points[1].exprs = Some(Box::new(solidcraft_sketch::PointExprs { x: Some("Inset + 5 mm".into()), y: None }));
+    sketch.add_constraint(tanit_sketch::ConstraintKind::Length { l: 0, value: 40.0 }, Some("Width".into())).unwrap();
+    sketch.points[1].exprs = Some(Box::new(tanit_sketch::PointExprs { x: Some("Inset + 5 mm".into()), y: None }));
     d["sketches"] = json!([{"id": ids::encode(41), "owner": {"sheet": d["sheets"][0]["id"]}, "name":"Detail outline", "sketch": sketch}]);
     d
 }
@@ -1385,7 +1385,7 @@ fn sheet_sketch_records_round_trip_in_paper_millimetres() {
 
 #[test]
 fn sheet_sketch_load_restores_a_missing_spline_tangent_line() {
-    use solidcraft_sketch::{CurveKind, Sketch};
+    use tanit_sketch::{CurveKind, Sketch};
     let mut sketch = Sketch::new();
     for (x, y) in [(10.0, 10.0), (30.0, 20.0), (15.0, 15.0), (25.0, 20.0)] {
         sketch.add_point(cad_values::Vec2::new(x, y), None).unwrap();
@@ -1634,9 +1634,7 @@ fn drawings_without_sketches_keep_their_old_shape_and_gain_only_the_pending_form
 #[test]
 fn sheet_sketch_record_caps_run_before_typed_payload_decoding() {
     let base = paper_sketch_file();
-    for (field, cap) in
-        [("points", solidcraft_sketch::MAX_POINTS), ("curves", solidcraft_sketch::MAX_CURVES), ("constraints", solidcraft_sketch::MAX_CONSTRAINTS)]
-    {
+    for (field, cap) in [("points", tanit_sketch::MAX_POINTS), ("curves", tanit_sketch::MAX_CURVES), ("constraints", tanit_sketch::MAX_CONSTRAINTS)] {
         let mut v = base.clone();
         // Null would fail typed SPoint/Curve/Constraint decoding; the size guard must run first.
         v["sketches"][0]["sketch"][field] = Value::Array(vec![Value::Null; cap + 1]);
@@ -1652,7 +1650,7 @@ fn sheet_sketch_record_caps_run_before_typed_payload_decoding() {
         assert!(read(&v).is_err());
     }
     let mut spline = base;
-    spline["sketches"][0]["sketch"]["curves"][0] = json!({"type":"spline", "id":"s1", "pts":vec![0; solidcraft_sketch::MAX_SPLINE_POINTS + 1]});
+    spline["sketches"][0]["sketch"]["curves"][0] = json!({"type":"spline", "id":"s1", "pts":vec![0; tanit_sketch::MAX_SPLINE_POINTS + 1]});
     assert!(refusal(&spline).contains("spline point limit exceeded"));
 }
 
@@ -1664,14 +1662,14 @@ fn sheet_sketch_count_limit_is_inclusive_and_entity_budget_is_shared() {
         .map(|i| {
             let mut record = template.clone();
             record["id"] = json!(ids::encode(100 + i as u64));
-            record["sketch"] = serde_json::to_value(solidcraft_sketch::Sketch::new()).unwrap();
+            record["sketch"] = serde_json::to_value(tanit_sketch::Sketch::new()).unwrap();
             record
         })
         .collect();
     v["sketches"] = json!(records);
     assert_eq!(read(&v).unwrap().sketches.len(), MAX_SHEET_SKETCHES);
     // Individually allowed arrays must not multiply the drawing-wide budget.
-    let payload = json!({"points":vec![Value::Null; solidcraft_sketch::MAX_POINTS]});
+    let payload = json!({"points":vec![Value::Null; tanit_sketch::MAX_POINTS]});
     let many: Vec<_> = (0..5).map(|i| json!({"id":ids::encode(100+i),"sketch":payload})).collect();
     v["sketches"] = json!(many);
     assert!(refusal(&v).contains("drawing sketch entity limit exceeded"));
@@ -1755,7 +1753,7 @@ fn sheet_sketch_json_mutations_are_errors_or_complete_reopenable_records() {
 
 // W38a R2: the edit boundary uses the existing evaluator/solver, not a second sketcher.
 fn sheet_edit_design() -> (crate::Document, u64) {
-    use solidcraft_sketch::ConstraintKind;
+    use tanit_sketch::ConstraintKind;
     let mut drawing = read(&paper_sketch_file()).unwrap();
     let sketch = &mut Arc::make_mut(&mut drawing.sketches[0]).sketch;
     for l in [0, 2] {
@@ -1780,7 +1778,7 @@ fn edit_sheet_fixture<T>(
     doc: &mut crate::Document,
     drawing: u64,
     sketch: u64,
-    change: impl FnOnce(&mut solidcraft_sketch::Sketch) -> Result<T>,
+    change: impl FnOnce(&mut tanit_sketch::Sketch) -> Result<T>,
 ) -> Result<(T, SolvedSheetSketch)> {
     let mut owners = doc.drawings.iter().filter(|owner| owner.id == drawing);
     let owner = owners.next().ok_or_else(|| DocError::Invalid("missing drawing".into()))?;
@@ -1796,7 +1794,7 @@ fn edit_sheet_fixture<T>(
     Ok(out)
 }
 
-fn sheet_rectangle_size(sketch: &solidcraft_sketch::Sketch) -> (f64, f64) {
+fn sheet_rectangle_size(sketch: &tanit_sketch::Sketch) -> (f64, f64) {
     (sketch.points[2].pos.dist(sketch.points[1].pos), sketch.points[3].pos.dist(sketch.points[2].pos))
 }
 
@@ -1881,10 +1879,10 @@ fn sheet_sketch_edit_refuses_bad_inputs_and_conflicts_atomically() {
                     return Err(DocError::Invalid("deliberately refused edit".into()));
                 }
                 1 => sketch.points[2].pos.x = f64::NAN,
-                2 => sketch.curves[0].kind = solidcraft_sketch::CurveKind::Line { a: 99_999, b: 1 },
+                2 => sketch.curves[0].kind = tanit_sketch::CurveKind::Line { a: 99_999, b: 1 },
                 3 => sketch.constraints[0].param = Some("Absent".into()),
                 _ => {
-                    sketch.add_constraint(solidcraft_sketch::ConstraintKind::Length { l: 0, value: 99.0 }, None)?;
+                    sketch.add_constraint(tanit_sketch::ConstraintKind::Length { l: 0, value: 99.0 }, None)?;
                 }
             }
             Ok(())
@@ -1903,7 +1901,7 @@ fn sheet_sketch_edit_does_not_publish_partial_expression_evaluation() {
     for expression in ["Absent + 1 mm", "90 deg", "1 / 0", "100000000000 mm", "("] {
         let result = edit_sheet_fixture(&mut doc, id, 41, |sketch| {
             sketch.points[1].exprs.as_mut().unwrap().x = Some("Inset + 15 mm".into());
-            sketch.points[2].exprs = Some(Box::new(solidcraft_sketch::PointExprs { x: Some(expression.into()), y: None }));
+            sketch.points[2].exprs = Some(Box::new(tanit_sketch::PointExprs { x: Some(expression.into()), y: None }));
             Ok(())
         });
         assert!(result.is_err(), "accepted {expression}");
@@ -2047,7 +2045,7 @@ fn staged_sheet_sketch_edit_changes_only_the_given_drawing_not_the_source_design
 
 #[test]
 fn staged_sheet_sketch_edit_checks_the_cumulative_entity_cap_before_solving() {
-    use solidcraft_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
+    use tanit_sketch::{MAX_CONSTRAINTS, MAX_CURVES, MAX_POINTS, Sketch};
     let mut d = bare();
     let mut payload = Sketch::new();
     for i in 1..80 {
@@ -2082,7 +2080,7 @@ fn staged_sheet_sketch_edit_checks_the_cumulative_entity_cap_before_solving() {
 #[test]
 fn sheet_sketch_validation_preserves_the_slot_work_allowance() {
     use cad_values::Vec2;
-    use solidcraft_sketch::{Constraint, ConstraintKind as K, Sketch};
+    use tanit_sketch::{Constraint, ConstraintKind as K, Sketch};
     let mut sk = Sketch::new();
     let line = sk.add_line(Vec2::new(20.0, 15.0), Vec2::new(60.0, 15.0), None, None, None).unwrap();
     let a = sk.add_arc(Vec2::new(20.0, 20.0), Vec2::new(20.0, 25.0), Vec2::new(20.0, 15.0), [None; 3], None).unwrap();
@@ -2141,7 +2139,7 @@ fn sheet_sketch_validation_preserves_the_slot_work_allowance() {
 fn staged_sheet_sketch_edit_refuses_an_invalid_original_before_running_the_callback() {
     let (doc, id) = sheet_edit_design();
     let mut d = (**doc.drawing(id).unwrap()).clone();
-    Arc::make_mut(&mut d.sketches[0]).sketch.curves[0].kind = solidcraft_sketch::CurveKind::Line { a: 99_999, b: 1 };
+    Arc::make_mut(&mut d.sketches[0]).sketch.curves[0].kind = tanit_sketch::CurveKind::Line { a: 99_999, b: 1 };
     let before = d.clone();
     let mut called = false;
     assert!(
@@ -2445,7 +2443,7 @@ fn sheet_fill_typed_caps_cover_zero_piece_holes_and_cumulative_identity_storage(
 
 #[test]
 fn sheet_fill_profile_search_refuses_shared_conic_clamping_and_tiny_arc_widening() {
-    use solidcraft_sketch::{CurveKind, Sketch};
+    use tanit_sketch::{CurveKind, Sketch};
     let (doc, id, _) = w38d_record_fixture(false);
     let original = doc.drawing(id).unwrap();
     for conic in [false, true] {
@@ -2503,7 +2501,7 @@ fn sheet_sketch_equations_and_construction_centerlines_are_refused_before_solvin
             record.sketch.curves[0].construction = true;
             "centerline"
         } else {
-            record.sketch.equations.push(solidcraft_sketch::EquationCurve {
+            record.sketch.equations.push(tanit_sketch::EquationCurve {
                 curve: record.sketch.curves[0].id.clone(),
                 x: None,
                 y: "x".into(),
@@ -2511,7 +2509,7 @@ fn sheet_sketch_equations_and_construction_centerlines_are_refused_before_solvin
                 start: "0".into(),
                 end: "1".into(),
                 tolerance: 0.01,
-                variable_unit: solidcraft_sketch::VariableUnit::Number,
+                variable_unit: tanit_sketch::VariableUnit::Number,
                 radians_trig: false,
             });
             "equations"
@@ -2538,10 +2536,10 @@ fn a_drawing_saved_with_the_old_smallest_symbol_cell_opens() {
         &mut IdSource::seeded(SEED),
     )
     .unwrap();
-    let mut block = solidcraft_geom::title_block::default_block();
+    let mut block = tanit_geom::title_block::default_block();
     let cell = &mut block.cells[11];
     assert_eq!(cell.name, "projection");
-    cell.label = Some(solidcraft_geom::title_block::Label { text: "Projection".into(), cap_mm: 4.125 });
+    cell.label = Some(tanit_geom::title_block::Label { text: "Projection".into(), cap_mm: 4.125 });
     cell.rect_mm[0] = -17.925;
     Arc::make_mut(&mut d.sheets[0]).title_block = Some(block);
     let read = Drawing::from_json(&d.to_json().unwrap()).unwrap();

@@ -1,7 +1,7 @@
 use super::*;
 use cad_values::Vec2;
-use solidcraft_derive::json;
-use solidcraft_sketch::{CurveKind, LinkGeom, LinkKind, LinkSource};
+use tanit_derive::json;
+use tanit_sketch::{CurveKind, LinkGeom, LinkKind, LinkSource};
 
 fn line(sk: &mut Sketch, y: f64) -> usize {
     sk.add_line(Vec2::new(0., y), Vec2::new(2., y), None, None, None).unwrap()
@@ -157,7 +157,7 @@ fn spline_tangent_guides_are_hidden_from_normal_sketch_drawing_and_extend_both_s
     sk.add_spline_handles(spline).unwrap();
 
     let CurveKind::Spline { pts, handles, .. } = &sk.curves[spline].kind else { panic!("expected a fit spline") };
-    let natural = solidcraft_sketch::fit_beziers(&positions);
+    let natural = tanit_sketch::fit_beziers(&positions);
     for (index, handle) in handles.iter().enumerate() {
         let position = sk.point(*handle).unwrap();
         let fit_point = sk.point(pts[index]).unwrap();
@@ -196,7 +196,7 @@ fn an_arcs_virtual_corner_extension_is_one_dashed_polyline() {
     let arc = sk.add_arc(Vec2::ZERO, Vec2::new(6., 0.), Vec2::new(0., 6.), [None; 3], None).unwrap();
     let line = sk.add_line(Vec2::new(-3., 10.), Vec2::new(-3., 8.), None, None, None).unwrap();
     for c in [arc, line] {
-        sk.add_constraint(solidcraft_sketch::ConstraintKind::PointOnCurve { p, c }, None).unwrap();
+        sk.add_constraint(tanit_sketch::ConstraintKind::PointOnCurve { p, c }, None).unwrap();
     }
     let lines = sketch_lines_with_sampler(&sk, &Plane::XY, true, &[], |_, _, _| Vec::new());
     let ext: Vec<&Vec<Vec3>> =
@@ -381,7 +381,7 @@ fn cycling_component_color_is_saved_undoable_and_shared_by_instances() {
     assert_ne!(custom, automatic);
     assert_eq!(result["color"], json!(custom));
     assert_eq!(s.doc.appearances, appearances);
-    let loaded = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let loaded = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(loaded.doc.component_identification_color(component), custom);
     let copies: Vec<_> = s.world_state().unwrap().bodies.iter().map(|b| b.component).collect();
     assert_eq!(copies, [component, component]);
@@ -410,7 +410,7 @@ fn a_components_own_color_is_set_and_cleared_and_leaves_the_colored_components_s
     assert_eq!(component_color(&s, component), None, "so the view tints nothing");
     // The colour is the component's, so every instance shares it and the design keeps it.
     s.execute("occurrence.copy", &json!({"component":component,"translate":[20,0,0]})).unwrap();
-    let loaded = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let loaded = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(loaded.doc.component_identification_color(component), [12, 34, 56]);
     // "#rrggbb" says the same as [r, g, b].
     s.execute("component.set_color", &json!({"component":component,"color":"#0c2238"})).unwrap();

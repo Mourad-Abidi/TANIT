@@ -4,10 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde_json::{Value, json};
-use solidcraft_geom::PlaneGeom;
-use solidcraft_kernel::affine::{self, Matrix};
-use solidcraft_kernel::api::{Plane, Vec3, curves::Curve};
-use solidcraft_sketch::{CurveKind, Sketch, Wire, WireCurve, WireSpace};
+use tanit_geom::PlaneGeom;
+use tanit_kernel::affine::{self, Matrix};
+use tanit_kernel::api::{Plane, Vec3, curves::Curve};
+use tanit_sketch::{CurveKind, Sketch, Wire, WireCurve, WireSpace};
 
 use super::{TOL, edit, move_copy_in_plane, reply, sketch_store};
 use crate::cmd::sketch_3d::{inverse_owner_frame, join_in, move_drawn_points_checked, off_traces, trace_wires};
@@ -42,14 +42,14 @@ fn carried(matrix: &Matrix, p: Vec3) -> Vec3 {
 /// A half turn about a line in the plane reverses the normal. It is not an
 /// in-plane turn, even if the moved points happen to stay in the plane.
 fn in_plane(plane: Plane, local: &Matrix) -> Option<([f64; 2], f64)> {
-    if solidcraft_doc::is_identity(local) {
+    if tanit_doc::is_identity(local) {
         return Some(([0.0; 2], 0.0));
     }
     if plane.height(carried(local, plane.origin)).abs() >= TOL {
         return None;
     }
-    let (_, offset) = affine::projection_motion(&solidcraft_doc::IDENTITY, local, plane.origin.into(), plane.x.into(), plane.y.into())?;
-    let turned_x = solidcraft_doc::apply_vector(local, plane.x);
+    let (_, offset) = affine::projection_motion(&tanit_doc::IDENTITY, local, plane.origin.into(), plane.x.into(), plane.y.into())?;
+    let turned_x = tanit_doc::apply_vector(local, plane.x);
     let turn = affine::signed_unit_angle(plane.normal().into(), plane.x.into(), turned_x.into()).ok()?;
     Some((offset, turn.to_degrees()))
 }
@@ -209,7 +209,7 @@ impl Picks {
     fn apply(
         self,
         sk: &mut Sketch,
-        doc: &solidcraft_doc::Document,
+        doc: &tanit_doc::Document,
         target: u64,
         world: &Matrix,
         local: &Matrix,
@@ -281,7 +281,7 @@ impl Picks {
             let shared = protected
                 .iter()
                 .filter(|w| w.space == wire.space)
-                .find(|w| w.fit.iter().any(|&at| solidcraft_kernel::points::point_distance(at.into(), from.into()).is_ok_and(|d| d.value < 1e-9)));
+                .find(|w| w.fit.iter().any(|&at| tanit_kernel::points::point_distance(at.into(), from.into()).is_ok_and(|d| d.value < 1e-9)));
             if let Some(w) = shared {
                 if traces.contains(w.id.as_str()) {
                     return Err(bad(CMD, "a selected point meets a generated motion trace that cannot be moved"));
@@ -337,9 +337,7 @@ fn promote_curve(sk: &Sketch, ci: usize, id: &str, plane: Plane, copy: bool) -> 
     let segments = sk.exact_segs(ci).or_else(|| (!c.kind.is_freeform()).then(|| sk.segs(ci))).ok_or_else(no_exact)?;
     let exact = segments
         .iter()
-        .map(|segment| {
-            solidcraft_kernel::sketch_record_curve(&plane, segment).map(|(curve, interval)| WireCurve { curve, interval }).ok_or_else(no_exact)
-        })
+        .map(|segment| tanit_kernel::sketch_record_curve(&plane, segment).map(|(curve, interval)| WireCurve { curve, interval }).ok_or_else(no_exact))
         .collect::<Result<Vec<_>>>()?;
     if exact.is_empty() {
         return Err(no_exact());
@@ -361,5 +359,5 @@ fn promoted_wire(id: String, pts: Vec<Vec3>, fit: Vec<Vec3>, exact: Vec<WireCurv
 }
 
 fn carry_wire(wire: &mut Wire, matrix: &Matrix) {
-    wire.map(|p| carried(matrix, p), |v| solidcraft_doc::apply_vector(matrix, v));
+    wire.map(|p| carried(matrix, p), |v| tanit_doc::apply_vector(matrix, v));
 }

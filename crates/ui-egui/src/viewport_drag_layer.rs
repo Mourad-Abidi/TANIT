@@ -10,8 +10,8 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use solidcraft_engine::doc::{Document, Mat, ModelState};
-use solidcraft_engine::geom::Aabb3;
+use tanit_engine::doc::{Document, Mat, ModelState};
+use tanit_engine::geom::Aabb3;
 
 use super::{GpuScene, SolveApp};
 use crate::gpu::MovingLayer;
@@ -171,7 +171,7 @@ fn moved_bodies(from: &ModelState, now: &ModelState) -> Option<Moved> {
             return None;
         }
         let d = body.display_moved_from(from.bodies.get(i)?)?;
-        if d == solidcraft_engine::doc::IDENTITY {
+        if d == tanit_engine::doc::IDENTITY {
             continue;
         }
         match &delta {
@@ -181,7 +181,7 @@ fn moved_bodies(from: &ModelState, now: &ModelState) -> Option<Moved> {
         }
         *moving.get_mut(i)? = true;
     }
-    Some(Moved { moving, from: order, delta: delta.unwrap_or(solidcraft_engine::doc::IDENTITY) })
+    Some(Moved { moving, from: order, delta: delta.unwrap_or(tanit_engine::doc::IDENTITY) })
 }
 
 /// `moved`, with a layer's `dragged` bodies when none is moved: back where the layer's world has
@@ -200,7 +200,7 @@ fn still_dragged(moved: Moved, dragged: &[bool]) -> Moved {
 fn moved_boxes(boxes: &[(String, Aabb3)], moved: &Moved) -> Option<Vec<(String, Aabb3)>> {
     let shifted = |bb: &Aabb3| {
         let mut b = Aabb3::EMPTY;
-        super::box_corners(bb).into_iter().for_each(|p| b.add(solidcraft_engine::doc::apply_point(&moved.delta, p)));
+        super::box_corners(bb).into_iter().for_each(|p| b.add(tanit_engine::doc::apply_point(&moved.delta, p)));
         b
     };
     moved
@@ -253,7 +253,7 @@ pub(super) fn scenes(app: &mut SolveApp) -> Option<MovingLayer> {
                 .filter(|(_, (b, (_, bb)))| !bb.is_empty() && app.body_drawn(&b.name))
                 .flat_map(|(i, (_, (_, bb)))| {
                     let moved = layer.moving.get(i).copied().unwrap_or(false);
-                    super::box_corners(bb).map(|p| if moved { solidcraft_engine::doc::apply_point(&layer.delta, p) } else { p })
+                    super::box_corners(bb).map(|p| if moved { tanit_engine::doc::apply_point(&layer.delta, p) } else { p })
                 })
                 .collect::<Vec<_>>();
             sc.ground_ao = super::ground_ao(app, super::frame_bounds(app, corners.into_iter()));
@@ -306,8 +306,8 @@ mod tests {
     use serde_json::json;
 
     /// A session with a body that stays and a placed copy of a part, moved off the part.
-    fn two_parts() -> (solidcraft_engine::Session, u64) {
-        let mut s = solidcraft_engine_app::session();
+    fn two_parts() -> (tanit_engine::Session, u64) {
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5, "body_name": "Stays"})).unwrap();
         let first = s.execute("component.create", &json!({"name": "Part"})).unwrap()["occurrence"].as_u64().unwrap();
         s.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4, "body_name": "Block", "operation": "new"})).unwrap();
@@ -348,7 +348,7 @@ mod tests {
         let moving = world.bodies.iter().find(|b| before.body(&b.name).is_some_and(|w| w.mesh_bounds().min.x != b.mesh_bounds().min.x)).unwrap();
         let moving = moving.name.clone();
         let select = |app: &mut SolveApp, names: &[&str]| {
-            app.session.selection = names.iter().map(|n| solidcraft_engine::Sel::Body { name: (*n).to_string() }).collect();
+            app.session.selection = names.iter().map(|n| tanit_engine::Sel::Body { name: (*n).to_string() }).collect();
             super::super::build_highlight(app)
         };
         let stays = select(&mut app, &["Stays"]);
@@ -395,7 +395,7 @@ mod tests {
     /// rebuilds the highlight scene.
     #[test]
     fn a_move_dialog_preview_layer_drag_holds_pointer_unless_preference_is_on() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         with_gpu(&mut app);
         app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
         app.start("solid.move");
@@ -424,7 +424,7 @@ mod tests {
         app.run("occurrence.move", json!({"occurrence": dragged, "base_transform": base, "translate": [4, 0, 0], "capture": false})).unwrap();
         assert!(drawable(&app), "a plain drag is drawn as a layer");
         let at = cad_values::Vec3::new(2.5, 2.5, 5.0);
-        app.session.isocurves.push(solidcraft_engine::IsoPick { body: "Stays".into(), at, count: 3 });
+        app.session.isocurves.push(tanit_engine::IsoPick { body: "Stays".into(), at, count: 3 });
         assert!(!drawable(&app), "with isocurves shown the model is drawn whole");
     }
 

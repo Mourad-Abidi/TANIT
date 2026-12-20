@@ -1,7 +1,7 @@
 //! The reference geometry of an exact assembly placement, without timeline features.
 
 use cad_values::{Plane, Vec3};
-use solidcraft_doc::construct::{ConstructGeom, DatumItem, DatumRef};
+use tanit_doc::construct::{ConstructGeom, DatumItem, DatumRef};
 
 use crate::Session;
 

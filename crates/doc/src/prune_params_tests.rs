@@ -174,12 +174,12 @@ fn every_source() -> Document {
         turn: None,
     };
     doc.add_feature(kind, None).unwrap();
-    let mut sketch = solidcraft_sketch::Sketch::new();
+    let mut sketch = tanit_sketch::Sketch::new();
     let a = sketch.add_point(cad_values::Vec2::ZERO, None).unwrap();
     let b = sketch.add_point(cad_values::Vec2::new(30.0, 0.0), None).unwrap();
     let line = sketch.add_line_pts(a, b, None).unwrap();
-    sketch.add_constraint(solidcraft_sketch::ConstraintKind::Length { l: line, value: 30.0 }, Some("sketch_dim".into())).unwrap();
-    sketch.points[b].exprs = Some(Box::new(solidcraft_sketch::PointExprs { x: Some("sketch_x + 1".into()), y: None }));
+    sketch.add_constraint(tanit_sketch::ConstraintKind::Length { l: line, value: 30.0 }, Some("sketch_dim".into())).unwrap();
+    sketch.points[b].exprs = Some(Box::new(tanit_sketch::PointExprs { x: Some("sketch_x + 1".into()), y: None }));
     doc.add_feature(crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch }, None).unwrap();
     let joints = vec![crate::CapturedJoint { joint: 77, values: vec![0.0], exprs: vec![Some("capture_joint".into())] }];
     doc.add_feature(crate::FeatureKind::CapturePosition { moves: Vec::new(), joints }, None).unwrap();

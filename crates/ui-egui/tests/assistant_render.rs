@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use egui::{ColorImage, TextureId};
 use serde_json::json;
-use solidcraft_ui_egui::{
+use tanit_ui_egui::{
     agent_chat::{
         Item,
         backend::{PermissionOption, ToolStatus},
@@ -15,7 +15,7 @@ use solidcraft_ui_egui::{
 
 #[test]
 fn assistant_transcript_tools_and_approvals_fit_in_both_themes() {
-    let previous = solidcraft_theme::is_dark();
+    let previous = tanit_theme::is_dark();
     for dark in [false, true] {
         for width in [280.0, 440.0, 760.0] {
             let mut h = Harness::new();
@@ -67,8 +67,8 @@ fn assistant_transcript_tools_and_approvals_fit_in_both_themes() {
             ];
             h.ctx = egui::Context::default();
             h.ctx.enable_accesskit();
-            solidcraft_ui_egui::fonts::setup_fonts(&h.ctx);
-            solidcraft_theme::apply(&h.ctx);
+            tanit_ui_egui::fonts::setup_fonts(&h.ctx);
+            tanit_theme::apply(&h.ctx);
             let mut textures: HashMap<TextureId, ColorImage> = HashMap::new();
             for _ in 0..8 {
                 raster::paint(&mut h, &mut textures, vec![]);
@@ -109,5 +109,5 @@ fn assistant_transcript_tools_and_approvals_fit_in_both_themes() {
             }
         }
     }
-    solidcraft_theme::set_dark(previous);
+    tanit_theme::set_dark(previous);
 }

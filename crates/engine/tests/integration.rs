@@ -33,7 +33,7 @@ include!("support/session.rs");
 // these modules are in scope at the root, so `crate::Session` and `crate::cmd::...` still resolve.
 mod unit;
 #[allow(unused_imports)]
-use solidcraft_engine::*;
+use tanit_engine::*;
 
 /// The helpers the engine's tests share (src/test_helpers.rs), at the paths the tests in src/ use
 /// them by (`crate::tests::...`).

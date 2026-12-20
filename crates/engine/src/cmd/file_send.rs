@@ -8,7 +8,7 @@
 //! which is sent a mesh, STEP or a copy of the design file and started with its argument template.
 
 use serde_json::{Value, json};
-use solidcraft_io::Format;
+use tanit_io::Format;
 
 use super::easyprint::{Exported, export_bodies};
 use super::export_laid_to;
@@ -67,7 +67,7 @@ pub(super) struct Send<'a> {
     pub parts: Vec<(String, Vec<String>)>,
     pub format: Format,
     /// Only for [`Dest::Path`]; the slicer folder's file is always standard.
-    pub quality: solidcraft_io::MeshOptions,
+    pub quality: tanit_io::MeshOptions,
     pub dest: Dest<'a>,
     /// Only for [`Dest::Folder`]: the file's name without extension, already checked with
     /// `slicer_files::check_name`. `None` keeps the name made from the design and the bodies.
@@ -121,7 +121,7 @@ fn write_in_folder(s: &mut Session, r: &Send<'_>) -> Result<Value> {
         let stem = slicer_files::copy_stem(&s.doc.name, &bodies);
         // The file replaced in place has the name alone, and Windows can't make `Aux.stl`: `_`
         // first, as Insert STEP's split files get. A numbered one (`Aux-v1.stl`) is a plain file.
-        let bare = if solidcraft_io::vfs::is_windows_device_name(&stem) { format!("_{stem}") } else { stem.clone() };
+        let bare = if tanit_io::vfs::is_windows_device_name(&stem) { format!("_{stem}") } else { stem.clone() };
         // Replacing is for the user's own kept copy: never for the file that is open in SolidCraft.
         let overwrite = copy.overwrite && !is_open_file(s, &copy.dir, &bare, ext);
         let (file, numbered, version) = if overwrite {
@@ -189,16 +189,8 @@ fn export_for(s: &Session, r: &Send<'_>) -> Result<Exported> {
             return Err(bad(r.cmd, "select the bodies to send, or give `bodies`"));
         }
         let doc = s.doc.painted(&*s.world_state()?);
-        let (bytes, _) = solidcraft_io::export_with_parts_noted(
-            &doc,
-            &bodies,
-            &[],
-            Format::Step,
-            &s.doc.name,
-            &s.doc.metadata,
-            solidcraft_io::MeshQuality::Standard,
-            None,
-        )?;
+        let (bytes, _) =
+            tanit_io::export_with_parts_noted(&doc, &bodies, &[], Format::Step, &s.doc.name, &s.doc.metadata, tanit_io::MeshQuality::Standard, None)?;
         return Ok(Exported { bytes, ext: "step", fell_back: false, bodies, laid: Default::default() });
     }
     export_bodies(s, r.cmd, &r.bodies, r.format)

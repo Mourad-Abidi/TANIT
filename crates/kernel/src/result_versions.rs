@@ -11,7 +11,7 @@
 
 use std::cell::Cell;
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 
 /// A family of modelling operations whose results are numbered together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -302,7 +302,7 @@ mod tests {
     #[cfg(feature = "solidcore")]
     #[test]
     fn a_surface_extension_marks_the_offset_family() {
-        use solidcraft_kernel_api::record::Vec3;
+        use tanit_kernel_api::record::Vec3;
         let sheet = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)).unwrap();
         let _ = take_used();
         let opts = crate::ExtendOptions { mode: crate::ExtendMode::Natural, limit: crate::ExtendLimit::Distance(1.0), neighbours: false, angle: 0.0 };
@@ -331,8 +331,8 @@ mod tests {
     #[cfg(feature = "solidcore")]
     #[test]
     fn a_mutual_trim_is_marked_a_split() {
-        use solidcraft_kernel_api::TrimKeep;
-        use solidcraft_kernel_api::record::{Loop2, Plane, Region2, Vec2, Vec3};
+        use tanit_kernel_api::TrimKeep;
+        use tanit_kernel_api::record::{Loop2, Plane, Region2, Vec2, Vec3};
         let rect = |plane: &Plane, u0: f64, v0: f64, u1: f64, v1: f64| {
             let outer = Loop2::polygon(&[Vec2::new(u0, v0), Vec2::new(u1, v0), Vec2::new(u1, v1), Vec2::new(u0, v1)]);
             crate::patch_region(plane, &Region2 { outer, holes: vec![] }).unwrap()

@@ -29,11 +29,11 @@
 use cad_values::{Vec2, Vec3};
 use egui::Pos2;
 use serde_json::{Map, Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::{PatternAlignment, PatternDistance, VariableUnit};
+use tanit_engine::Sel;
+use tanit_engine::doc::Document;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::sketch::{PatternAlignment, PatternDistance, VariableUnit};
 
 use crate::SolveApp;
 use crate::dialogs::tool_body::{ToolBody, render};
@@ -461,7 +461,7 @@ pub(crate) fn selected_equation(app: &SolveApp) -> Option<String> {
 
 /// What a click on `hit` picks in a sketch modify window: what the active input takes
 /// ([`candidate`]), else what the Entities list takes ([`entities_candidate`]).
-pub(crate) fn pick_candidate(d: &Dialog, session: &solidcraft_engine::Session, hit: &Hit) -> Option<Sel> {
+pub(crate) fn pick_candidate(d: &Dialog, session: &tanit_engine::Session, hit: &Hit) -> Option<Sel> {
     candidate(d, session, hit).or_else(|| entities_candidate(d, session, hit))
 }
 
@@ -471,7 +471,7 @@ pub(crate) fn pick_candidate(d: &Dialog, session: &solidcraft_engine::Session, h
 /// automatically moved on to the mirror line, centre or direction joins the others instead of
 /// being dropped without a word (#11700). Once the user explicitly activates that input
 /// (`d.awaiting_pick`), clicks stay with it instead of adding to Entities (#25647).
-pub(crate) fn entities_candidate(d: &Dialog, session: &solidcraft_engine::Session, hit: &Hit) -> Option<Sel> {
+pub(crate) fn entities_candidate(d: &Dialog, session: &tanit_engine::Session, hit: &Hit) -> Option<Sel> {
     let active = session.active_sketch?;
     let shared = matches!(
         &d.kind,
@@ -492,14 +492,14 @@ pub(crate) fn entities_candidate(d: &Dialog, session: &solidcraft_engine::Sessio
 
 /// Whether a click on `hit` goes to the Entities list rather than the active input (see
 /// [`entities_candidate`]).
-pub(crate) fn picks_entity(d: &Dialog, session: &solidcraft_engine::Session, hit: &Hit) -> bool {
+pub(crate) fn picks_entity(d: &Dialog, session: &tanit_engine::Session, hit: &Hit) -> bool {
     candidate(d, session, hit).is_none() && entities_candidate(d, session, hit).is_some()
 }
 
 /// What the active input of a sketch modify window takes. Sketch modify inputs accept only the
 /// sketch being edited. Origin axes remain valid rectangular-pattern directions, while Hole
 /// continues using its separate POINTS mask.
-pub fn candidate(d: &Dialog, session: &solidcraft_engine::Session, hit: &Hit) -> Option<Sel> {
+pub fn candidate(d: &Dialog, session: &tanit_engine::Session, hit: &Hit) -> Option<Sel> {
     let active = session.active_sketch?;
     match hit {
         Hit::SketchCurve { sketch, .. } | Hit::SketchPoint { sketch, .. } | Hit::Profile { sketch, .. } if *sketch != active => None,
@@ -523,7 +523,7 @@ pub fn candidate(d: &Dialog, session: &solidcraft_engine::Session, hit: &Hit) ->
         Hit::SketchCurve { id, .. } if matches!(d.kind, Kind::SketchModify(Mod::Offset { .. })) => {
             let follow = matches!(d.kind, Kind::SketchModify(Mod::Offset { chain: true, .. }));
             let state = crate::open_meshing::session_world(session);
-            if solidcraft_engine::cmd::offset_leaves_out(&state.sketch(active)?.sketch, &curve_ids(&d.inputs, 0), id, follow) {
+            if tanit_engine::cmd::offset_leaves_out(&state.sketch(active)?.sketch, &curve_ids(&d.inputs, 0), id, follow) {
                 return None;
             }
             d.active_input()?.accepts(hit, Some(active), |_, _| false)
@@ -535,7 +535,7 @@ pub fn candidate(d: &Dialog, session: &solidcraft_engine::Session, hit: &Hit) ->
 /// Reopen the same pattern window with its stored parameters. OK reaches the same engine
 /// command with the pattern id, so previews and programmatic edits share the implementation.
 pub fn edit_pattern(app: &mut SolveApp, id: &str) -> bool {
-    use solidcraft_engine::sketch::SketchPatternKind;
+    use tanit_engine::sketch::SketchPatternKind;
     let Some(sid) = app.session.active_sketch else { return false };
     let state = crate::open_meshing::session_world(&app.session);
     let Some(sk) = state.sketch(sid).map(|s| &s.sketch) else { return false };
@@ -545,7 +545,7 @@ pub fn edit_pattern(app: &mut SolveApp, id: &str) -> bool {
         sk.constraints
             .iter()
             .find_map(|c| match &c.kind {
-                solidcraft_engine::sketch::ConstraintKind::PatternSpacing { pattern: p, second: s, .. } if *p == pattern.id && *s == second => Some(
+                tanit_engine::sketch::ConstraintKind::PatternSpacing { pattern: p, second: s, .. } if *p == pattern.id && *s == second => Some(
                     c.param
                         .as_deref()
                         .and_then(|p| app.session.doc.param(p))
@@ -638,7 +638,7 @@ pub fn edit_group(app: &mut SolveApp, id: &str) -> bool {
     }
     let kind = Mod::Group {
         name: group.name.clone().unwrap_or_default(),
-        free: group.scale == solidcraft_engine::sketch::GroupScale::Free,
+        free: group.scale == tanit_engine::sketch::GroupScale::Free,
         show: group.show_held,
         editing: true,
     };
@@ -764,7 +764,7 @@ pub fn double_click_entities(app: &mut SolveApp) -> bool {
 }
 
 /// Place a circular pattern centre in empty sketch space without creating a document point.
-pub fn pick_position(d: &mut Dialog, session: &solidcraft_engine::Session, point: Vec3) -> bool {
+pub fn pick_position(d: &mut Dialog, session: &tanit_engine::Session, point: Vec3) -> bool {
     if !matches!(d.kind, Kind::SketchModify(Mod::PatternCirc { .. })) || d.active != 1 {
         return false;
     }
@@ -897,7 +897,7 @@ pub(crate) fn picks_two_parallel_lines(app: &SolveApp, inputs: &[SelInput]) -> b
     let state = crate::open_meshing::session_world(&app.session);
     let Some(sk) = state.sketch(sid).map(|s| &s.sketch) else { return false };
     let dir = |id: &str| match sk.curve_index(id).and_then(|i| sk.shape(i)) {
-        Some(solidcraft_engine::sketch::Shape::Line { a, b }) => Some(b - a),
+        Some(tanit_engine::sketch::Shape::Line { a, b }) => Some(b - a),
         _ => None,
     };
     let (Some(u), Some(v)) = (dir(a), dir(b)) else { return false };
@@ -1097,7 +1097,7 @@ pub fn rows(host: &mut impl ToolBody, k: &mut Mod, doc: &Document, two_parallel_
             };
             let uses_range_unit = *range_unit;
             let mut fields =
-                vec![Field::hint("angle_units", solidcraft_ui_text::tr_by_id(note)), Field::choice("equation_form", "Form", form, &EQUATION_FORMS)];
+                vec![Field::hint("angle_units", tanit_ui_text::tr_by_id(note)), Field::choice("equation_form", "Form", form, &EQUATION_FORMS)];
             if parametric {
                 fields.push(Field::text("parametric_x", "x(t)", x, ""));
                 fields.push(Field::text("parametric_y", "y(t)", y, ""));
@@ -1256,7 +1256,7 @@ fn items(inputs: &[SelInput], i: usize) -> &[Sel] {
 
 /// A local point id. Qualified ids supplied by scripts or older selections are also accepted;
 /// commands check that their sketch prefix identifies the sketch being edited.
-pub(crate) fn point_id<'a>(session: &solidcraft_engine::Session, sel: &'a Sel) -> Option<&'a str> {
+pub(crate) fn point_id<'a>(session: &tanit_engine::Session, sel: &'a Sel) -> Option<&'a str> {
     let Sel::SketchPoint { id } = sel else { return None };
     let Some((owner, point)) = id.split_once(':') else { return Some(id) };
     let active = session.active_sketch?;
@@ -1491,7 +1491,7 @@ fn total_angle(app: &SolveApp, label: &str, text: &str) -> Result<f64, String> {
 
 /// The bare sketch point id of a single point pick, as a command's `center` or `base` reads it.
 /// `point_id` above takes one `Sel`; this one takes the first pick of an input.
-fn picked_point(session: &solidcraft_engine::Session, inputs: &[SelInput], i: usize) -> Option<String> {
+fn picked_point(session: &tanit_engine::Session, inputs: &[SelInput], i: usize) -> Option<String> {
     items(inputs, i).first().and_then(|sel| point_id(session, sel)).map(str::to_string)
 }
 
@@ -1594,7 +1594,7 @@ pub fn commands(app: &SolveApp, k: &Mod, inputs: &[SelInput], extra: &Map<String
                 if *mode == TWO_SIDES {
                     let d2 = signed_length(app, "Distance 2", distance2, false)?;
                     // The other way is the value negated; a definition keeps its name (#4071).
-                    let negated = match solidcraft_engine::doc::expr::definition(distance2) {
+                    let negated = match tanit_engine::doc::expr::definition(distance2) {
                         Some((name, rhs)) => format!("{name} = -({rhs})"),
                         None => format!("-({})", distance2.trim()),
                     };

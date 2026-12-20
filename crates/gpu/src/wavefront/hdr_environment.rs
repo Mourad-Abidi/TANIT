@@ -1,5 +1,5 @@
 use super::{Device, device_error, invalid};
-use solidcraft_render::{
+use tanit_render::{
     job::{CancelToken, ErrorCode, JobError, Result},
     lighting::environment::EnvironmentSource,
 };

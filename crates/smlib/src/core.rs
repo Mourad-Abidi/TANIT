@@ -248,7 +248,7 @@ fn call_on<T: dump::Answer>(
     // "Certify geometry" as this thread's work names it (`crate::certifying`)
     k.certify_geometry = solidcore_ops::session::certifies();
     // A profiler span per call: where the kernel's time goes.
-    let _span = solidcraft_profile::span("solidcore", call);
+    let _span = tanit_profile::span("solidcore", call);
     let in_flight = dump::in_flight(call);
     struct Depth;
     impl Drop for Depth {

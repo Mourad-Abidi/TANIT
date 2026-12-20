@@ -7,7 +7,7 @@ use super::{
 };
 use crate::job::{self, CancelToken, DielectricBoundary, DielectricOptions};
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 fn invalid(message: &str) -> job::JobError {
     job::JobError::new(job::ErrorCode::InvalidScene, message)
 }

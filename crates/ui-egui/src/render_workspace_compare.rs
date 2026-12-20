@@ -1,7 +1,7 @@
 //! Result comparison composition. The kit owns controls, chips and the divider.
 use super::*;
 use crate::ui_kit;
-use solidcraft_engine::render::job::JobId;
+use tanit_engine::render::job::JobId;
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub(super) struct View {
@@ -155,7 +155,7 @@ fn texture(app: &mut SolveApp, ctx: &egui::Context, job: JobId) -> Result<egui::
         let frame = handle.frame().map_err(|error| error.to_string())?.ok_or("comparison image is not completed")?;
         let captured = handle.status().map_err(|error| error.to_string())?;
         let limits = if frame.info.executor.as_str() == "gpu-path" {
-            solidcraft_engine::render::job::GPU_PATH_LIMITS
+            tanit_engine::render::job::GPU_PATH_LIMITS
         } else {
             captured_image_limits(&captured.request)
         };

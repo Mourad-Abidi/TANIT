@@ -5,8 +5,8 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use solidcraft_kernel::api::record::brep::Brep;
-use solidcraft_kernel::{SmlibCheck, box_solid, validity};
+use tanit_kernel::api::record::brep::Brep;
+use tanit_kernel::{SmlibCheck, box_solid, validity};
 
 use super::*;
 
@@ -26,7 +26,7 @@ fn cuboid(a: [f64; 3], b: [f64; 3]) -> Body {
 
 /// `a` with `b` cut out of it.
 fn cut(a: Body, b: Body) -> Body {
-    solidcraft_kernel::boolean(&a, &b, BoolOp::Cut).unwrap().unwrap()
+    tanit_kernel::boolean(&a, &b, BoolOp::Cut).unwrap().unwrap()
 }
 
 /// The part below: 60 x 60 x 5 under z = 0, `w` wide in x from -30.

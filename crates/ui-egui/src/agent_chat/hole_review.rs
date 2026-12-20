@@ -5,9 +5,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::ui_kit;
-use solidcraft_control::DesignGuard;
-use solidcraft_engine::Session;
-use solidcraft_ui_text::tr;
+use tanit_control::DesignGuard;
+use tanit_engine::Session;
+use tanit_ui_text::tr;
 
 pub(super) const COMMAND: &str = "assistant.review_hole";
 
@@ -80,7 +80,7 @@ impl Review {
             ui.push_id(key, |ui| {
                 ui_kit::row(ui, label, |ui| {
                     let (_, response) = ui_kit::text_field_reserving(ui, value, hint, 0.0);
-                    solidcraft_ui_registry::publish_handle(&format!("agent_chat:hole_review:{key}"), response.rect.center());
+                    tanit_ui_registry::publish_handle(&format!("agent_chat:hole_review:{key}"), response.rect.center());
                 });
             });
             if value.len() > 64 {

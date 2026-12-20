@@ -36,14 +36,14 @@ pub use solidcore_ops::ray_tensor;
 /// Bounded ray proofs against a record's faces (forms picking).
 pub use solidcore_tess::ray;
 /// The record's geometry evaluated: curve and surface evaluation, exact NURBS forms, normal sections.
-pub use solidcraft_kernel_services::brep;
-pub use solidcraft_kernel_services::form_cage;
-pub use solidcraft_kernel_services::form_curves;
-pub use solidcraft_kernel_services::form_fill;
-pub use solidcraft_kernel_services::form_match;
-pub use solidcraft_kernel_services::form_subdivision;
-pub use solidcraft_kernel_services::forms_view_queries;
-pub use solidcraft_kernel_services::ordered_solve;
+pub use tanit_kernel_services::brep;
+pub use tanit_kernel_services::form_cage;
+pub use tanit_kernel_services::form_curves;
+pub use tanit_kernel_services::form_fill;
+pub use tanit_kernel_services::form_match;
+pub use tanit_kernel_services::form_subdivision;
+pub use tanit_kernel_services::forms_view_queries;
+pub use tanit_kernel_services::ordered_solve;
 
 pub use crate::placement::Rigid;
 
@@ -61,5 +61,5 @@ pub mod tess {
     pub use solidcore_tess::simplify;
     /// The plan evaluator's glue: a plan's mesh ([`EvaluateMesh`]) and the evaluator's partials
     /// (the kernel services' `plan_glue`).
-    pub use solidcraft_kernel_services::plan_glue::{EvaluateMesh, partials};
+    pub use tanit_kernel_services::plan_glue::{EvaluateMesh, partials};
 }

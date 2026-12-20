@@ -3,7 +3,7 @@
 //! name, so a test's `use super::*` and `crate::` paths read as they did in src/.
 
 #[allow(unused_imports)]
-pub use solidcraft_engine::*;
+pub use tanit_engine::*;
 
 pub(crate) mod boolean_regression_tests;
 pub(crate) mod cmd;
@@ -16,7 +16,7 @@ pub(crate) mod exact_tool_tests;
 pub(crate) mod face_name_tests;
 pub(crate) mod generator {
     #[allow(unused_imports)]
-    pub use solidcraft_engine::generator::*;
+    pub use tanit_engine::generator::*;
     mod code_template_tests;
     mod script_tests;
     pub(crate) mod tests;
@@ -31,7 +31,7 @@ pub(crate) mod midsurface_samples_tests;
 pub(crate) mod naming_history_tests;
 pub(crate) mod panels {
     #[allow(unused_imports)]
-    pub use solidcraft_engine::panels::*;
+    pub use tanit_engine::panels::*;
     mod tests;
 }
 pub(crate) mod pattern_suppress_tests;
@@ -46,7 +46,7 @@ pub(crate) mod view_bounds_tests;
 /// A new session with `doc` open (a struct literal needs the session's private fields, which
 /// these tests cannot name).
 #[allow(clippy::field_reassign_with_default)]
-pub(crate) fn session_with_doc(doc: std::sync::Arc<solidcraft_doc::Document>) -> Session {
+pub(crate) fn session_with_doc(doc: std::sync::Arc<tanit_doc::Document>) -> Session {
     let mut s = crate::session();
     s.doc = doc;
     s

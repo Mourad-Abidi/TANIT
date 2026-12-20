@@ -2,12 +2,12 @@
 //! into the face it was placed on, and keeps doing so after the design is saved and reopened.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -23,7 +23,7 @@ fn volume(s: &mut Session) -> f64 {
 }
 
 fn solid_at(s: &Session, p: Vec3) -> bool {
-    s.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == solidcraft_kernel::PointClass::Inside)
+    s.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == tanit_kernel::PointClass::Inside)
 }
 
 /// The circle `c1`'s centre: its point id and where it is in the world.
@@ -34,7 +34,7 @@ fn centre(s: &Session) -> (String, Vec3) {
         .curves
         .iter()
         .find_map(|c| match c.kind {
-            solidcraft_sketch::CurveKind::Circle { c, .. } => Some((ss.sketch.points[c].id.clone(), ss.plane.to_world(ss.sketch.points[c].pos))),
+            tanit_sketch::CurveKind::Circle { c, .. } => Some((ss.sketch.points[c].id.clone(), ss.plane.to_world(ss.sketch.points[c].pos))),
             _ => None,
         })
         .unwrap()
@@ -76,11 +76,11 @@ fn a_single_hole_follows_its_sketch_point() {
     assert!(solid_at(&s, before - Vec3::new(0.0, 0.0, 5.0)), "the old spot is filled again");
 
     // Saved and reopened, the hole is still a Single one at the point.
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     t.refresh();
     bore_at(&t, after);
     let f = t.doc.find_feature("H").unwrap();
-    assert!(matches!(&f.kind, solidcraft_doc::FeatureKind::Hole { points: Some(sp), .. } if sp.single && sp.ids == [id.clone()]), "{:?}", f.kind);
+    assert!(matches!(&f.kind, tanit_doc::FeatureKind::Hole { points: Some(sp), .. } if sp.single && sp.ids == [id.clone()]), "{:?}", f.kind);
     assert!((block - volume(&mut t) - bore).abs() < 1e-3 * bore);
 }
 
@@ -223,7 +223,7 @@ fn a_hole_at_a_point_on_a_round_face_of_a_body_it_does_not_cut_starts_on_that_fa
         let hole = json!({"position": [p.x, p.y, p.z], "direction": [0, 0, -1], "diameter": 1, "depth": 1.5, "participants": ["Block"], "name": "H"});
         run(&mut s, "solid.hole", hole);
         let f = s.doc.find_feature("H").unwrap().clone();
-        let start = solidcraft_doc::hole_start(&s.model.state(), &f, p, Vec3::new(0.0, 0.0, -1.0));
+        let start = tanit_doc::hole_start(&s.model.state(), &f, p, Vec3::new(0.0, 0.0, -1.0));
         assert!(start.dist(p) < 0.05, "{deg}°: starts on the Rod at {p:?}, not at {start:?}");
         assert!((body_volume(&mut s, "Block") - 16_000.0).abs() < 1e-6, "{deg}°: the Block is not drilled");
     }

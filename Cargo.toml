@@ -80,89 +80,89 @@ craft-plugin = { path = "crates/craft-plugin" }
 craft-plugin-wasm = { path = "crates/craft-plugin-wasm" }
 # the one embedded script runtime: Rhai in a sandbox (docs/design/scripting.md)
 craft-script = { path = "crates/script" }
-solidcraft-geom = { path = "crates/geom" }
-solidcraft-math = { path = "crates/math" }
-solidcraft-smlib = { path = "crates/smlib" }
-solidcraft-profile = { path = "crates/profile" }
-solidcraft-feature-sheet-metal = { path = "crates/feature-sheet-metal", default-features = false }
-solidcraft-feature-drawing = { path = "crates/feature-drawing" }
-solidcraft-feature-holes = { path = "crates/feature-holes", default-features = false }
-solidcraft-feature-frames = { path = "crates/feature-frames", default-features = false }
-solidcraft-feature-route = { path = "crates/feature-route" }
-solidcraft-feature-cell-grid = { path = "crates/feature-cell-grid", default-features = false }
+tanit-geom = { path = "crates/geom" }
+tanit-math = { path = "crates/math" }
+tanit-smlib = { path = "crates/smlib" }
+tanit-profile = { path = "crates/profile" }
+tanit-feature-sheet-metal = { path = "crates/feature-sheet-metal", default-features = false }
+tanit-feature-drawing = { path = "crates/feature-drawing" }
+tanit-feature-holes = { path = "crates/feature-holes", default-features = false }
+tanit-feature-frames = { path = "crates/feature-frames", default-features = false }
+tanit-feature-route = { path = "crates/feature-route" }
+tanit-feature-cell-grid = { path = "crates/feature-cell-grid", default-features = false }
 # Without its default `mesh-convert` (Convert Mesh's Standard method, which still needs
-# solidcore): solidcraft-doc's `mesh-convert` turns it on, and the app roots turn that on.
-solidcraft-feature-mesh-fit = { path = "crates/feature-mesh-fit", default-features = false, features = ["parallel"] }
-solidcraft-feature-fabrication = { path = "crates/feature-fabrication", default-features = false }
-solidcraft-feature-shaft-spline = { path = "crates/feature-shaft-spline", default-features = false }
-solidcraft-feature-weld = { path = "crates/feature-weld", default-features = false }
-solidcraft-feature-plastic = { path = "crates/feature-plastic", default-features = false }
-solidcraft-feature-cam = { path = "crates/feature-cam" }
-solidcraft-feature-forms = { path = "crates/feature-forms" }
-solidcraft-feature-contact = { path = "crates/feature-contact", default-features = false }
-solidcraft-sketch = { path = "crates/sketch", default-features = false }
+# solidcore): tanit-doc's `mesh-convert` turns it on, and the app roots turn that on.
+tanit-feature-mesh-fit = { path = "crates/feature-mesh-fit", default-features = false, features = ["parallel"] }
+tanit-feature-fabrication = { path = "crates/feature-fabrication", default-features = false }
+tanit-feature-shaft-spline = { path = "crates/feature-shaft-spline", default-features = false }
+tanit-feature-weld = { path = "crates/feature-weld", default-features = false }
+tanit-feature-plastic = { path = "crates/feature-plastic", default-features = false }
+tanit-feature-cam = { path = "crates/feature-cam" }
+tanit-feature-forms = { path = "crates/feature-forms" }
+tanit-feature-contact = { path = "crates/feature-contact", default-features = false }
+tanit-sketch = { path = "crates/sketch", default-features = false }
 # The kernel router, and each crate that calls the kernel (the feature-*, sketch, io, exchange,
 # cadmpeg, doc, engine and mcp lines here), without their default `solidcore` feature: each app root
 # turns solidcore on in its own defaults, so the roots' `--no-default-features --features
 # kernel-stub` build has no solidcore crate in it (`cargo xtask kernel-stub`, docs/design/
 # kernel-layer.md §3). A crate's own build and tests take its defaults, solidcore included.
-solidcraft-kernel = { path = "crates/kernel", default-features = false }
+tanit-kernel = { path = "crates/kernel", default-features = false }
 # solidcore's adapter behind the router (docs/design/kernel-layer.md §1, §12 step 10): only crates/kernel names it
-solidcraft-kernel-solidcore = { path = "crates/kernel-solidcore" }
-solidcraft-kernel-services = { path = "crates/kernel/services" }
+tanit-kernel-solidcore = { path = "crates/kernel-solidcore" }
+tanit-kernel-services = { path = "crates/kernel/services" }
 # The kernel interface: the trait a kernel's adapter implements (docs/design/kernel-layer.md)
-solidcraft-kernel-api = { path = "crates/kernel-api" }
+tanit-kernel-api = { path = "crates/kernel-api" }
 # A kernel of its own built against the kernel interface alone (tests of the seam)
-solidcraft-kernel-probe = { path = "crates/kernel-probe" }
-solidcraft-render = { path = "crates/render" }
-solidcraft-dynamics = { path = "crates/dynamics" }
-solidcraft-gpu = { path = "crates/gpu" }
+tanit-kernel-probe = { path = "crates/kernel-probe" }
+tanit-render = { path = "crates/render" }
+tanit-dynamics = { path = "crates/dynamics" }
+tanit-gpu = { path = "crates/gpu" }
 # Without its default `mesh-convert`: only the app roots (and tests) turn it on, so the kernel stub
 # build (`cargo xtask kernel-stub`) can leave it out.
-solidcraft-doc = { path = "crates/doc", default-features = false }
+tanit-doc = { path = "crates/doc", default-features = false }
 # Versioned file formats: the format tag, the version registry and its upgrade, a newer file told
-solidcraft-format = { path = "crates/format" }
-solidcraft-io = { path = "crates/io", default-features = false }
+tanit-format = { path = "crates/format" }
+tanit-io = { path = "crates/io", default-features = false }
 # FreeCAD, Rhino, OpenUSD and IGES read through cadmpeg (RFC 0021)
-# Without its default `cadir` (exact shapes through solidcore-cadir): solidcraft-io's `cadir` turns
+# Without its default `cadir` (exact shapes through solidcore-cadir): tanit-io's `cadir` turns
 # it on, and the app roots turn that on, so the kernel stub build can leave it out.
-solidcraft-cadmpeg = { path = "crates/cadmpeg", default-features = false }
-solidcraft-exchange = { path = "crates/exchange", default-features = false }
-# A saved design's picture and summary for file browsers, without the kernel (apps/solidcraft-quicklook)
-solidcraft-design-preview = { path = "crates/design-preview" }
+tanit-cadmpeg = { path = "crates/cadmpeg", default-features = false }
+tanit-exchange = { path = "crates/exchange", default-features = false }
+# A saved design's picture and summary for file browsers, without the kernel (apps/tanit-quicklook)
+tanit-design-preview = { path = "crates/design-preview" }
 # A PNG or JPEG file's header and EXIF orientation, read the same way by doc and render (#19106)
-solidcraft-image-orientation = { path = "crates/image-orientation" }
-solidcraft-icon-svg = { path = "crates/icon-svg" }
-solidcraft-engine = { path = "crates/engine", default-features = false, features = ["plugins"] }
-solidcraft-engine-app = { path = "crates/engine-app", default-features = false }
-solidcraft-engine-cam = { path = "crates/engine-cam", default-features = false }
+tanit-image-orientation = { path = "crates/image-orientation" }
+tanit-icon-svg = { path = "crates/icon-svg" }
+tanit-engine = { path = "crates/engine", default-features = false, features = ["plugins"] }
+tanit-engine-app = { path = "crates/engine-app", default-features = false }
+tanit-engine-cam = { path = "crates/engine-cam", default-features = false }
 # Without its default features, so an app built with `--no-default-features` leaves out what
 # they bring (usage statistics); each app turns them on in its own defaults.
-solidcraft-ui-egui = { path = "crates/ui-egui", default-features = false }
-solidcraft-ui-intent = { path = "crates/ui-intent" }
-solidcraft-ui-kit = { path = "crates/ui-kit" }
+tanit-ui-egui = { path = "crates/ui-egui", default-features = false }
+tanit-ui-intent = { path = "crates/ui-intent" }
+tanit-ui-kit = { path = "crates/ui-kit" }
 # The app-neutral panel placement core: panels by id, dock, floating and window placement, saved layout values
-solidcraft-panel-layout = { path = "crates/panel-layout" }
-solidcraft-look = { path = "crates/look" }
-solidcraft-ui-registry = { path = "crates/ui-registry" }
-solidcraft-color = { path = "crates/color" }
-solidcraft-display-units = { path = "crates/display-units" }
-solidcraft-ui-text = { path = "crates/ui-text" }
-solidcraft-ui-text-macros = { path = "crates/ui-text-macros" }
-solidcraft-theme = { path = "crates/theme" }
-solidcraft-viewport = { path = "crates/viewport" }
-solidcraft-views = { path = "crates/views" }
-solidcraft-viewport-egui = { path = "crates/viewport-egui" }
-solidcraft-viewport-gpu = { path = "crates/viewport-gpu" }
-solidcraft-window-gpu = { path = "crates/window-gpu" }
-solidcraft-space-mouse = { path = "crates/space-mouse" }
-solidcraft-mcp = { path = "crates/mcp", default-features = false }
-solidcraft-mcp-server = { path = "crates/mcp-server" }
-solidcraft-control = { path = "crates/control" }
-solidcraft-control-egui = { path = "crates/control-egui" }
-solidcraft-derive = { path = "crates/derive" }
-solidcraft-3dx-client = { path = "crates/threedx-client" }
-solidcraft-bookmarks = { path = "crates/bookmarks" }
+tanit-panel-layout = { path = "crates/panel-layout" }
+tanit-look = { path = "crates/look" }
+tanit-ui-registry = { path = "crates/ui-registry" }
+tanit-color = { path = "crates/color" }
+tanit-display-units = { path = "crates/display-units" }
+tanit-ui-text = { path = "crates/ui-text" }
+tanit-ui-text-macros = { path = "crates/ui-text-macros" }
+tanit-theme = { path = "crates/theme" }
+tanit-viewport = { path = "crates/viewport" }
+tanit-views = { path = "crates/views" }
+tanit-viewport-egui = { path = "crates/viewport-egui" }
+tanit-viewport-gpu = { path = "crates/viewport-gpu" }
+tanit-window-gpu = { path = "crates/window-gpu" }
+tanit-space-mouse = { path = "crates/space-mouse" }
+tanit-mcp = { path = "crates/mcp", default-features = false }
+tanit-mcp-server = { path = "crates/mcp-server" }
+tanit-control = { path = "crates/control" }
+tanit-control-egui = { path = "crates/control-egui" }
+tanit-derive = { path = "crates/derive" }
+tanit-3dx-client = { path = "crates/threedx-client" }
+tanit-bookmarks = { path = "crates/bookmarks" }
 # The Rust port of NVIDIA's SMLib (Apache-2.0), the B-rep kernel behind crates/smlib. Vendored with
 # `git subtree` at solidcore: that tree is the source of truth, and
 # .github/workflows/solidcore-mirror.yml pushes changes in it back to its own repository (#13153).
@@ -200,7 +200,7 @@ solidcore-tess = { path = "solidcore/crates/solidcore-tess" }
 # Threads that a call waits for, shared out the one way (std threads, the browser's worker pool, or none).
 solidcore-par = { path = "solidcore/crates/solidcore-par" }
 # test tooling: a dev-dependency only (xtask/src/layers.rs)
-solidcraft-testkit = { path = "crates/testkit" }
+tanit-testkit = { path = "crates/testkit" }
 
 # foundation
 thiserror = "2"
@@ -324,7 +324,7 @@ type_complexity = "allow"
 neg_cmp_op_on_partial_ord = "allow"
 # `eprintln!` and `eprint!` panic when stderr is a pipe whose reader has closed, which an agent
 # running `solidcraft mcp` (and the app that one starts) can leave behind (#10111). Write through
-# `solidcraft_geom::note!` (`solidcraft_engine::note!`), which ignores a failed write. Tests are
+# `tanit_geom::note!` (`tanit_engine::note!`), which ignores a failed write. Tests are
 # exempt (clippy.toml `allow-print-in-tests`); examples and build scripts allow it at the top.
 print_stderr = "deny"
 
@@ -469,46 +469,46 @@ opt-level = 3
 opt-level = 3
 [profile.web-release.package.solidcore-tess]
 opt-level = 3
-[profile.web-release.package.solidcraft-kernel]
+[profile.web-release.package.tanit-kernel]
 opt-level = 3
-[profile.web-release.package.solidcraft-kernel-solidcore]
+[profile.web-release.package.tanit-kernel-solidcore]
 opt-level = 3
 # The feature crates that hold geometry maths.
-[profile.web-release.package.solidcraft-feature-sheet-metal]
+[profile.web-release.package.tanit-feature-sheet-metal]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-cam]
+[profile.web-release.package.tanit-feature-cam]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-forms]
+[profile.web-release.package.tanit-feature-forms]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-cell-grid]
+[profile.web-release.package.tanit-feature-cell-grid]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-contact]
+[profile.web-release.package.tanit-feature-contact]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-drawing]
+[profile.web-release.package.tanit-feature-drawing]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-fabrication]
+[profile.web-release.package.tanit-feature-fabrication]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-frames]
+[profile.web-release.package.tanit-feature-frames]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-holes]
+[profile.web-release.package.tanit-feature-holes]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-plastic]
+[profile.web-release.package.tanit-feature-plastic]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-shaft-spline]
+[profile.web-release.package.tanit-feature-shaft-spline]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-weld]
+[profile.web-release.package.tanit-feature-weld]
 opt-level = 3
-[profile.web-release.package.solidcraft-feature-mesh-fit]
+[profile.web-release.package.tanit-feature-mesh-fit]
 opt-level = 3
-[profile.web-release.package.solidcraft-geom]
+[profile.web-release.package.tanit-geom]
 opt-level = 3
-[profile.web-release.package.solidcraft-math]
+[profile.web-release.package.tanit-math]
 opt-level = 3
-[profile.web-release.package.solidcraft-smlib]
+[profile.web-release.package.tanit-smlib]
 opt-level = 3
-[profile.web-release.package.solidcraft-render]
+[profile.web-release.package.tanit-render]
 opt-level = 3
-[profile.web-release.package.solidcraft-sketch]
+[profile.web-release.package.tanit-sketch]
 opt-level = 3
 [profile.web-release.package.egui]
 opt-level = 3

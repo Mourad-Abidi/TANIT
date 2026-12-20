@@ -8,8 +8,8 @@
 //! own: the first reading, then the portal's `SettingChanged` signal; where the signal can't be
 //! had, a reading every few seconds. Without a portal it asks `gsettings` instead, on the same
 //! thread. The window reads the last answer with an atomic load
-//! (`solidcraft_ui_egui::Services::desktop_dark`), and the decision from the raw values is
-//! `solidcraft_ui_egui::prefs::desktop_prefers_dark`.
+//! (`tanit_ui_egui::Services::desktop_dark`), and the decision from the raw values is
+//! `tanit_ui_egui::prefs::desktop_prefers_dark`.
 
 use std::io::Read;
 use std::sync::Arc;
@@ -107,11 +107,11 @@ fn read_portal(portal: &zbus::blocking::Proxy<'static>) -> Option<bool> {
     let appearance = read_setting(portal, APPEARANCE, "color-scheme").and_then(|v| as_u32(&v));
     // The GNOME settings only matter when the freedesktop one has no preference.
     if matches!(appearance, Some(1 | 2)) {
-        return solidcraft_ui_egui::prefs::desktop_prefers_dark(appearance, None, None);
+        return tanit_ui_egui::prefs::desktop_prefers_dark(appearance, None, None);
     }
     let gnome = read_setting(portal, GNOME, "color-scheme").and_then(|v| as_string(&v));
     let gtk_theme = read_setting(portal, GNOME, "gtk-theme").and_then(|v| as_string(&v));
-    solidcraft_ui_egui::prefs::desktop_prefers_dark(appearance, gnome.as_deref(), gtk_theme.as_deref())
+    tanit_ui_egui::prefs::desktop_prefers_dark(appearance, gnome.as_deref(), gtk_theme.as_deref())
 }
 
 /// A setting through `ReadOne` (portal version 2), else the older `Read`.
@@ -159,7 +159,7 @@ fn as_string(value: &Value<'_>) -> Option<String> {
 fn read_gsettings() -> Option<bool> {
     let gnome = gsettings("color-scheme");
     let gtk_theme = gsettings("gtk-theme");
-    solidcraft_ui_egui::prefs::desktop_prefers_dark(None, gnome.as_deref(), gtk_theme.as_deref())
+    tanit_ui_egui::prefs::desktop_prefers_dark(None, gnome.as_deref(), gtk_theme.as_deref())
 }
 
 fn gsettings_available() -> bool {

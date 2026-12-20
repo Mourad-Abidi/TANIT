@@ -2,9 +2,9 @@
 //!
 //! Geometry lives in solidcore. This module only forwards [`solidcore_ops::revolve_plane`],
 //! because the document may call the kernel and not solidcore-ops. Its answer is kernel-api's
-//! value ([`solidcraft_kernel_api::op_values::SweepToPlane`]), so the stub build names it too.
+//! value ([`tanit_kernel_api::op_values::SweepToPlane`]), so the stub build names it too.
 
-pub use solidcraft_kernel_api::op_values::{Extremum, Fallback, SweepToPlane};
+pub use tanit_kernel_api::op_values::{Extremum, Fallback, SweepToPlane};
 
 use solidcore_ops::revolve_plane as ops;
 

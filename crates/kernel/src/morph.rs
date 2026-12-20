@@ -1,4 +1,4 @@
-//! A morph's checks the router answers before a morph is built, as `solidcraft_kernel::morph`:
+//! A morph's checks the router answers before a morph is built, as `tanit_kernel::morph`:
 //! whether a direction is one a morph projects along ([`direction_valid`]), in every build.
 //!
 //! The router asks the kernel that runs the call ([`crate::which`]). solidcore's check is the one
@@ -8,7 +8,7 @@
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 
 #[cfg(not(feature = "solidcore"))]
 use crate::KernelError;
@@ -24,7 +24,7 @@ use crate::{Result, Which, which};
 pub fn direction_valid(dir: [f64; 3]) -> Result<bool> {
     match which(OpKind::Query) {
         #[cfg(feature = "solidcore")]
-        Which::Solidcore => Ok(solidcraft_kernel_solidcore::services::morph::is_valid_direction(dir)),
+        Which::Solidcore => Ok(tanit_kernel_solidcore::services::morph::is_valid_direction(dir)),
         #[cfg(not(feature = "solidcore"))]
         Which::Stub => Err(KernelError::Failed(format!("checking a morph direction: {NO_KERNEL}"))),
     }

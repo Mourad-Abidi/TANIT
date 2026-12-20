@@ -6,7 +6,7 @@ use egui::RichText;
 use serde_json::{Value, json};
 
 use crate::SolveApp;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 #[derive(Default)]
 pub struct LogWindow {
@@ -16,11 +16,7 @@ pub struct LogWindow {
 impl LogWindow {
     pub fn lines(&self, app: &SolveApp) -> Vec<String> {
         let lines = crate::log_file::tail(200, 100_000);
-        if lines.is_empty() {
-            app.messages.iter().map(|m| format!("{}{}", if m.error { "error: " } else { "" }, m.text)).collect()
-        } else {
-            lines
-        }
+        if lines.is_empty() { app.messages.iter().map(|m| format!("{}{}", if m.error { "error: " } else { "" }, m.text)).collect() } else { lines }
     }
 }
 
@@ -38,10 +34,8 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     }
     let t = Tokens::get();
     let lines = app.log_window.lines(app);
-    let (closed, _) = crate::ui_kit::Window::new(egui::Id::unique("sc_log"), "log", tr!("log.title")).fields().actions("", "", None).show(
-        ctx,
-        true,
-        |ui| {
+    let (closed, _) =
+        crate::ui_kit::Window::new(egui::Id::unique("sc_log"), "log", tr!("log.title")).fields().actions("", "", None).show(ctx, true, |ui| {
             ui.horizontal(|ui| {
                 let copy = crate::ui_kit::button(ui, tr!("log.copy_all"), crate::ui_kit::Button::Enabled(!lines.is_empty()));
                 crate::scenario::publish_handle("log:copy", copy.rect.center());
@@ -54,7 +48,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 ui.label(RichText::new(tr!("log.none")).color(t.text_dim));
                 return;
             }
-            egui::ScrollArea::vertical().max_height(solidcraft_theme::Tokens::get().form_card_width).auto_shrink([false, true]).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(tanit_theme::Tokens::get().form_card_width).auto_shrink([false, true]).show(ui, |ui| {
                 for line in lines.iter().rev() {
                     ui.horizontal_top(|ui| {
                         let text = RichText::new(line).color(t.text);
@@ -62,8 +56,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                     });
                 }
             });
-        },
-    );
+        });
     if closed {
         app.log_window.open = false;
     }

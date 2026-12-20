@@ -1,23 +1,23 @@
 //! Native progressive product rendering. Software BVH traversal needs no ray-query
 //! features. Small measured quanta adapt to the device, then check cancellation.
-use solidcraft_geom::Vec3Geom;
-use solidcraft_kernel_api::Vec3;
-#[cfg(test)]
-use solidcraft_render::job::ToneMap;
-use solidcraft_render::{
-    Availability, ExecutorDescriptor, ExecutorId, ProductScene, RenderFeature, RenderFormat, RenderMode, RenderOperation, RenderProfile,
-    ScratchLayout,
-    job::{
-        Admission, CancelToken, ErrorCode, GPU_PATH_LIMITS, ImageExecutor, ImageHost, ImageRequest, ImageWork, JobError, JobOptions,
-        MAX_GPU_PATH_BODIES, MAX_GPU_PATH_TRIANGLES, Phase, PngTask, Progress, Result, TaskPoll, admit_geometry_with_limits,
-    },
-};
 use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
+};
+use tanit_geom::Vec3Geom;
+use tanit_kernel_api::Vec3;
+#[cfg(test)]
+use tanit_render::job::ToneMap;
+use tanit_render::{
+    Availability, ExecutorDescriptor, ExecutorId, ProductScene, RenderFeature, RenderFormat, RenderMode, RenderOperation, RenderProfile,
+    ScratchLayout,
+    job::{
+        Admission, CancelToken, ErrorCode, GPU_PATH_LIMITS, ImageExecutor, ImageHost, ImageRequest, ImageWork, JobError, JobOptions,
+        MAX_GPU_PATH_BODIES, MAX_GPU_PATH_TRIANGLES, Phase, PngTask, Progress, Result, TaskPoll, admit_geometry_with_limits,
+    },
 };
 
 mod adaptive;
@@ -103,7 +103,7 @@ fn scopes(device: &wgpu::Device) -> [wgpu::ErrorScopeGuard; 3] {
 }
 fn checked(scopes: [wgpu::ErrorScopeGuard; 3]) -> Result<()> {
     let errors: Vec<_> = scopes.into_iter().rev().filter_map(|scope| pollster::block_on(scope.pop())).collect();
-    solidcraft_viewport_gpu::preferred_error(errors).map_or(Ok(()), |e| Err(gpu(solidcraft_viewport_gpu::describe_error(&e))))
+    tanit_viewport_gpu::preferred_error(errors).map_or(Ok(()), |e| Err(gpu(tanit_viewport_gpu::describe_error(&e))))
 }
 
 /// Drain every scope, in reverse order, even when resource creation returns an error.
@@ -134,7 +134,7 @@ pub fn host() -> Result<ImageHost> {
 pub fn host_on_adapter(adapter: &wgpu::Adapter) -> Result<ImageHost> {
     let policy = crate::env::policy().map_err(gpu)?;
     let info = adapter.get_info();
-    if !viewport_path_backends(info.backend, cfg!(target_os = "windows")).intersects(solidcraft_viewport_gpu::select::path_backends()) {
+    if !viewport_path_backends(info.backend, cfg!(target_os = "windows")).intersects(tanit_viewport_gpu::select::path_backends()) {
         if cfg!(target_os = "windows") {
             return Err(gpu(format!(
                 "GPU path tracing needs a Vulkan session on Windows; the window uses {:?}. Select Vulkan in Preferences > Graphics > Graphics API and restart SolidCraft, or select a CPU image method",
@@ -143,11 +143,11 @@ pub fn host_on_adapter(adapter: &wgpu::Adapter) -> Result<ImageHost> {
         }
         return Err(gpu(format!("{VULKAN_ONLY}; the viewport uses {:?}", info.backend)));
     }
-    if !policy.admits(solidcraft_viewport_gpu::select::tier_of(info.device_type)) {
+    if !policy.admits(tanit_viewport_gpu::select::tier_of(info.device_type)) {
         return Err(gpu(format!("viewport adapter does not satisfy SOLIDCRAFT_GPU={}", policy.name())));
     }
     if !matches!(info.backend, wgpu::Backend::Vulkan | wgpu::Backend::Metal) {
-        let (picked, _) = solidcraft_viewport_gpu::select::pick_path(policy, |i| i.vendor == info.vendor && i.device == info.device)
+        let (picked, _) = tanit_viewport_gpu::select::pick_path(policy, |i| i.vendor == info.vendor && i.device == info.device)
             .ok_or_else(|| gpu(format!("{VULKAN_ONLY}; the viewport uses {:?}", info.backend)))?;
         let (device, queue) = open_device(&picked)?;
         log::info!("gpu-path viewport GPU: {} through Vulkan or Metal", info.name);
@@ -163,7 +163,7 @@ const VULKAN_ONLY: &str = "the GPU path tracer requires a Vulkan driver (Metal o
 
 /// Backends a viewport's path device may open, before any driver is loaded.
 fn viewport_path_backends(backend: wgpu::Backend, windows: bool) -> wgpu::Backends {
-    if windows { wgpu::Backends::from(backend) } else { solidcraft_viewport_gpu::select::path_backends() }
+    if windows { wgpu::Backends::from(backend) } else { tanit_viewport_gpu::select::path_backends() }
 }
 
 // Path resources need six storage buffers (geometry, BVH, accumulation, HDRI,
@@ -190,7 +190,7 @@ fn open_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
     let required_limits = device_limits(adapter.limits())?;
     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("solidcraft progressive path"),
-        required_features: solidcraft_viewport_gpu::depth_features(adapter),
+        required_features: tanit_viewport_gpu::depth_features(adapter),
         required_limits,
         ..Default::default()
     }))
@@ -198,7 +198,7 @@ fn open_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
 }
 fn open_headless() -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
     let policy = crate::env::policy().map_err(gpu)?;
-    let (adapter, _) = solidcraft_viewport_gpu::select::pick_path(policy, |_| true)
+    let (adapter, _) = tanit_viewport_gpu::select::pick_path(policy, |_| true)
         .ok_or_else(|| gpu(format!("{VULKAN_ONLY}; no Vulkan or Metal adapter satisfies SOLIDCRAFT_GPU={}", policy.name())))?;
     let (device, queue) = open_device(&adapter)?;
     Ok((adapter, device, queue))
@@ -342,7 +342,7 @@ struct EnvironmentKey {
     height: u32,
 }
 impl EnvironmentKey {
-    fn of(source: &solidcraft_render::lighting::environment::EnvironmentSource) -> Self {
+    fn of(source: &tanit_render::lighting::environment::EnvironmentSource) -> Self {
         let info = source.info();
         Self { source_sha256: info.source_sha256.clone(), kind: info.kind, width: info.width, height: info.height }
     }
@@ -532,7 +532,7 @@ impl Context {
         let uploading = Instant::now();
         let device = &self.device;
         let created = checked_creation(device, || {
-            let make = |label, bytes: &[u8]| solidcraft_viewport_gpu::buffer_init(device, label, bytes, wgpu::BufferUsages::STORAGE).map_err(gpu);
+            let make = |label, bytes: &[u8]| tanit_viewport_gpu::buffer_init(device, label, bytes, wgpu::BufferUsages::STORAGE).map_err(gpu);
             let environment = match &cached_environment {
                 Some((buffer, _)) => buffer.clone(),
                 None => make("path environment", &environment_bytes)?,
@@ -823,7 +823,7 @@ impl Executor {
 const CLAMP_INDIRECT: &[(&str, f64)] = &[("clamp_indirect", 1.0)];
 
 fn needs_glass_lighting(scene: &ProductScene) -> bool {
-    let active = |transmission: Option<solidcraft_render::transmission::Transmission>| {
+    let active = |transmission: Option<tanit_render::transmission::Transmission>| {
         transmission.is_some_and(|material| {
             material.model().is_some_and(|model| model.roughness > 0.0) || material.subsurface().is_some_and(|medium| medium.active())
         })
@@ -1000,7 +1000,7 @@ fn use_opaque_pipeline(scene: &ProductScene, options: JobOptions) -> bool {
 /// World size (mm) of one traced pixel at the camera target, `NAN` for an image that cannot be traced:
 /// what decides whether the rebase origin must follow the camera (see `scene::rebase_origins`).
 fn traced_pixel_mm(request: &ImageRequest, options: JobOptions) -> f64 {
-    match solidcraft_render::job::supersampled_dimensions(request.width, request.height, options.supersampling) {
+    match tanit_render::job::supersampled_dimensions(request.width, request.height, options.supersampling) {
         Ok((_, height)) if height > 0 => 2.0 * request.camera.half_height() / f64::from(height),
         _ => f64::NAN,
     }
@@ -1008,7 +1008,7 @@ fn traced_pixel_mm(request: &ImageRequest, options: JobOptions) -> f64 {
 
 fn trace_request(request: &ImageRequest, options: JobOptions) -> Result<ImageRequest> {
     let mut trace = request.clone();
-    (trace.width, trace.height) = solidcraft_render::job::supersampled_dimensions(request.width, request.height, options.supersampling)?;
+    (trace.width, trace.height) = tanit_render::job::supersampled_dimensions(request.width, request.height, options.supersampling)?;
     Ok(trace)
 }
 
@@ -1047,7 +1047,7 @@ fn admission_with_device_limits(
     limits: &wgpu::Limits,
     origins: &[Vec3],
 ) -> Result<Admission> {
-    if request.integrator != solidcraft_render::job::Integrator::Raster || request.raytrace.is_some() {
+    if request.integrator != tanit_render::job::Integrator::Raster || request.raytrace.is_some() {
         return Err(JobError::new(ErrorCode::InvalidRequest, "GPU path rendering does not accept CPU raytrace options"));
     }
     options.validate()?;
@@ -1095,7 +1095,7 @@ fn admission_with_device_limits(
     if let Some(environment) = &request.environment {
         environment.validate()?;
     }
-    let scattering = |t: Option<solidcraft_render::transmission::Transmission>| t.and_then(|v| v.subsurface()).is_some_and(|s| s.active());
+    let scattering = |t: Option<tanit_render::transmission::Transmission>| t.and_then(|v| v.subsurface()).is_some_and(|s| s.active());
     if scene.meshes.iter().any(|b| scattering(b.transmission) || b.faces.iter().any(|f| scattering(f.transmission)))
         && (options.denoise || options.transmission_samples != 1 || options.volume.is_some_and(|v| v.active()))
     {
@@ -1123,9 +1123,9 @@ fn admission_with_device_limits(
     }
     // Public output admission remains 8K. Only the bounded internal trace grid
     // may double both dimensions; device and complete job byte caps still apply.
-    let trace_limits = solidcraft_render::RenderLimits {
-        max_dimension: u64::from(solidcraft_render::job::MAX_TRACE_DIMENSION),
-        max_pixels: solidcraft_render::job::MAX_TRACE_PIXELS,
+    let trace_limits = tanit_render::RenderLimits {
+        max_dimension: u64::from(tanit_render::job::MAX_TRACE_DIMENSION),
+        max_pixels: tanit_render::job::MAX_TRACE_PIXELS,
         ..GPU_PATH_LIMITS
     };
     let mut admission = admit_geometry_with_limits(scene, request, MAX_TRIANGLES, MAX_GPU_PATH_BODIES, 2 * 1024 * 1024 * 1024, trace_limits)?;
@@ -1160,7 +1160,7 @@ fn admission_with_device_limits(
         .try_fold(0_usize, |n, body| {
             n.checked_add(body.mesh.triangles.len()).ok_or_else(|| JobError::new(ErrorCode::LimitExceeded, "optical triangle count overflow"))
         })?;
-    let optical_contact_bytes = solidcraft_render::optical_boundary::ContactIndex::required_bytes(optical_triangles)?
+    let optical_contact_bytes = tanit_render::optical_boundary::ContactIndex::required_bytes(optical_triangles)?
         .checked_add(optical_triangles as u64 * std::mem::size_of::<usize>() as u64)
         .ok_or_else(|| JobError::new(ErrorCode::LimitExceeded, "optical contact byte overflow"))?;
     admission.preparation_bytes = (triangle_preparation + vertex_bytes * 2 + admission.face_appearances * 8 + optical_contact_bytes)
@@ -1185,7 +1185,7 @@ fn admission_with_device_limits(
     if options.linear_exr {
         admission.preparation_bytes = admission
             .preparation_bytes
-            .checked_add(solidcraft_render::job::linear_exr::encoded_limit(output.width, output.height)?)
+            .checked_add(tanit_render::job::linear_exr::encoded_limit(output.width, output.height)?)
             .ok_or_else(|| JobError::new(ErrorCode::LimitExceeded, "linear master admission overflow"))?;
     }
     let bloom_bytes = options.finishing.bloom.map_or(Ok(0), |b| b.scratch_bytes(output.width, output.height))?;
@@ -1438,7 +1438,7 @@ fn environment_power(request: &ImageRequest, integral: f64) -> f64 {
     request.environment.as_ref().map_or(0.0, |source| integral * source.info().intensity)
 }
 
-fn punctual_parameters(light: &solidcraft_render::job::PunctualLightOptions, origin: Vec3) -> [[f32; 4]; 5] {
+fn punctual_parameters(light: &tanit_render::job::PunctualLightOptions, origin: Vec3) -> [[f32; 4]; 5] {
     let p = Vec3::new(light.position_mm[0], light.position_mm[1], light.position_mm[2]) - origin;
     let hi = [p.x as f32, p.y as f32, p.z as f32];
     let lo = [(p.x - f64::from(hi[0])) as f32, (p.y - f64::from(hi[1])) as f32, (p.z - f64::from(hi[2])) as f32];
@@ -1506,7 +1506,7 @@ struct Task {
     optical_resolve: Option<wgpu::ComputePipeline>,
     photons: Option<photons::Resources>,
     denoiser: Option<denoise::Resources>,
-    denoise_diagnostics: Option<solidcraft_render::job::DenoiseDiagnostics>,
+    denoise_diagnostics: Option<tanit_render::job::DenoiseDiagnostics>,
     denoise_mask_png: Option<PngTask>,
     denoise_mask: Option<Vec<u8>>,
     sample: u32,
@@ -1517,23 +1517,23 @@ struct Task {
     last_batch: u32,
     /// `MAX_BATCH_SAMPLES` parameter images, copied one by one into `uniform` inside a batch.
     batch_parameters: Option<wgpu::Buffer>,
-    sampling_report: Option<solidcraft_render::job::adaptive::SamplingReport>,
-    punctual_diagnostics: std::cell::Cell<solidcraft_render::job::PunctualDiagnostics>,
+    sampling_report: Option<tanit_render::job::adaptive::SamplingReport>,
+    punctual_diagnostics: std::cell::Cell<tanit_render::job::PunctualDiagnostics>,
     volume: [[f32; 4]; 3],
     aging: [[f32; 20]; 8],
     /// The shader's paint flake table, `scene::FLAKE_PARAMETER_BYTES` long.
     flakes: Vec<u8>,
-    photographic: Option<solidcraft_render::job::photographic::PhotographicTask>,
+    photographic: Option<tanit_render::job::photographic::PhotographicTask>,
     offset: u32,
     epsilon: f32,
     png: Option<PngTask>,
     encoding_preview: bool,
     preview_enabled: bool,
-    preview: Option<solidcraft_render::job::ImageWorkPreview>,
+    preview: Option<tanit_render::job::ImageWorkPreview>,
     /// Interactive-viewport preview state (`JobOptions::live_preview`).
     live: display_resolve::Live,
-    exr_work: Option<solidcraft_render::job::linear_exr::ExrTask>,
-    bloom_work: Option<solidcraft_render::job::bloom::BloomTask>,
+    exr_work: Option<tanit_render::job::linear_exr::ExrTask>,
+    bloom_work: Option<tanit_render::job::bloom::BloomTask>,
     exr: Option<Vec<u8>>,
     started: Instant,
     // Uniform environment is used only by the numerical furnace test, never advertised as HDRI.
@@ -1654,7 +1654,7 @@ impl Task {
         let (triangles, nodes) = (resident.scene.triangles.clone(), resident.scene.nodes.clone());
         let (environment, texture_buffer) = (resident.environment.clone(), resident.textures.clone());
         let created = checked_creation(device, || {
-            let make = |label, bytes: &[u8], usage| solidcraft_viewport_gpu::buffer_init(device, label, bytes, usage).map_err(gpu);
+            let make = |label, bytes: &[u8], usage| tanit_viewport_gpu::buffer_init(device, label, bytes, usage).map_err(gpu);
             let uniform = make("path parameters", &[0; PARAMETER_BYTES], wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST)?;
             // Inconsistent-medium path count and the first such path's location (see read_linear).
             let failures = make(
@@ -2391,7 +2391,7 @@ impl Task {
                 if word(7) != 0 {
                     return Err(JobError::new(ErrorCode::Internal, "nonfinite or negative pilot/production path radiance"));
                 }
-                self.punctual_diagnostics.set(solidcraft_render::job::PunctualDiagnostics {
+                self.punctual_diagnostics.set(tanit_render::job::PunctualDiagnostics {
                     near_source: u64::from(word(8)) | (u64::from(word(9)) << 32),
                     radiance_limit: u64::from(word(10)) | (u64::from(word(11)) << 32),
                     shadow_offset_crossed: u64::from(word(12)) | (u64::from(word(13)) << 32),
@@ -2425,26 +2425,26 @@ impl Task {
         )
     }
 }
-use solidcraft_render::job::presentation::Display;
+use tanit_render::job::presentation::Display;
 
 impl ImageWork for Task {
-    fn denoise_diagnostics(&self) -> Option<solidcraft_render::job::DenoiseDiagnostics> {
+    fn denoise_diagnostics(&self) -> Option<tanit_render::job::DenoiseDiagnostics> {
         self.denoise_diagnostics
     }
     fn take_denoise_mask(&mut self) -> Option<Vec<u8>> {
         self.denoise_mask.take()
     }
-    fn punctual_diagnostics(&self) -> Option<solidcraft_render::job::PunctualDiagnostics> {
+    fn punctual_diagnostics(&self) -> Option<tanit_render::job::PunctualDiagnostics> {
         self.options.lighting.filter(|l| !l.punctual_lights.is_empty()).map(|_| self.punctual_diagnostics.get())
     }
 
-    fn take_preview(&mut self) -> Option<solidcraft_render::job::ImageWorkPreview> {
+    fn take_preview(&mut self) -> Option<tanit_render::job::ImageWorkPreview> {
         self.preview.take()
     }
-    fn take_raw_preview(&mut self) -> Option<solidcraft_render::job::ImageWorkRawPreview> {
+    fn take_raw_preview(&mut self) -> Option<tanit_render::job::ImageWorkRawPreview> {
         self.live.raw.take()
     }
-    fn sampling_report(&self) -> Option<solidcraft_render::job::adaptive::SamplingReport> {
+    fn sampling_report(&self) -> Option<tanit_render::job::adaptive::SamplingReport> {
         self.sampling_report.clone()
     }
     fn take_linear_exr(&mut self) -> Option<Vec<u8>> {
@@ -2472,7 +2472,7 @@ impl ImageWork for Task {
             {
                 self.png = None;
                 self.encoding_preview = false;
-                self.preview = Some(solidcraft_render::job::ImageWorkPreview { png, samples_per_pixel: self.sample });
+                self.preview = Some(tanit_render::job::ImageWorkPreview { png, samples_per_pixel: self.sample });
                 return Ok(TaskPoll::Pending(Progress {
                     phase: Phase::Running,
                     done: u64::from(self.sample),
@@ -2585,7 +2585,7 @@ impl ImageWork for Task {
                 self.resolve_output(self.read_linear()?)?
             };
             if self.options.linear_exr {
-                self.exr_work = Some(solidcraft_render::job::linear_exr::ExrTask::new(
+                self.exr_work = Some(tanit_render::job::linear_exr::ExrTask::new(
                     self.output_request.width,
                     self.output_request.height,
                     pixels,
@@ -2610,7 +2610,7 @@ impl Task {
         if self.options.supersampling == 1 {
             return Ok(linear);
         }
-        solidcraft_render::job::resolve_supersampling(
+        tanit_render::job::resolve_supersampling(
             self.output_request.width,
             self.output_request.height,
             self.options.supersampling,
@@ -2629,7 +2629,7 @@ impl Task {
             linear = self.resolve_output(denoiser.read_filtered(self, self.encoding_preview && self.options.adaptive.is_some())?)?;
         }
         if let Some(options) = self.options.finishing.bloom.filter(|options| options.active()) {
-            self.bloom_work = Some(solidcraft_render::job::bloom::BloomTask::new(
+            self.bloom_work = Some(tanit_render::job::bloom::BloomTask::new(
                 self.output_request.width,
                 self.output_request.height,
                 linear,
@@ -2653,7 +2653,7 @@ impl Task {
             height: self.output_request.height,
             exposure: 2.0f64.powf(self.options.exposure_ev),
             tone_map: self.options.tone_map,
-            background: self.request.background.map(solidcraft_viewport::surface::srgb8_to_linear),
+            background: self.request.background.map(tanit_viewport::surface::srgb8_to_linear),
             transparent: self.request.transparent_background,
         }
     }
@@ -2688,7 +2688,7 @@ impl Task {
                 .try_for_each(|job| job.join().unwrap_or_else(|_| Err(JobError::new(ErrorCode::Internal, "display encoding worker failed"))))
         })?;
         if self.options.finishing.photographic.active() {
-            self.photographic = Some(solidcraft_render::job::photographic::PhotographicTask::new(
+            self.photographic = Some(tanit_render::job::photographic::PhotographicTask::new(
                 self.output_request.width,
                 self.output_request.height,
                 rgba,

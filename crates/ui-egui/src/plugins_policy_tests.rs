@@ -4,11 +4,11 @@
 
 use super::{apply_policy, host_limits};
 use crate::prefs::Prefs;
-use solidcraft_engine::Session;
-use solidcraft_engine::plugin::{FileGrant, Grants, HostLimits};
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use tanit_engine::Session;
+use tanit_engine::plugin::{FileGrant, Grants, HostLimits};
 
 thread_local! {
     /// Entries (plugin ids turned off, approvals) `apply_policy` copied into the session, on this

@@ -8,11 +8,11 @@
 //! ```
 
 use egui::{Color32, Pos2, Shape, pos2, vec2};
-use solidcraft_engine::doc::joints::JointKind;
+use tanit_engine::doc::joints::JointKind;
 
 use crate::dialogs_assembly::{JointGlyph, TYPES, kind_label, lit_strokes, ring_shapes};
 use crate::joint_symbols::{Family, Mood, RING_AND_AXIS, STYLES, badge, badge_shapes, family};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 const LABEL: f32 = 190.0;
 const COLUMN: f32 = 92.0;

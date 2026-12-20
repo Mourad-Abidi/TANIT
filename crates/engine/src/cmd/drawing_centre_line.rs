@@ -8,10 +8,10 @@ use crate::schema::drawing_centre_line::{AddParams, ChangeResult, EditParams, Li
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, Result, Session};
 use serde_json::Value;
-use solidcraft_doc::drawing::centre_line::CentreLine;
-use solidcraft_doc::drawing::dimension::Status;
-use solidcraft_doc::ids;
 use std::sync::Arc;
+use tanit_doc::drawing::centre_line::CentreLine;
+use tanit_doc::drawing::dimension::Status;
+use tanit_doc::ids;
 
 const ADD: &str = "drawing.center_line.add";
 const EDIT: &str = "drawing.center_line.edit";

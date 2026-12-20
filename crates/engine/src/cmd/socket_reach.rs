@@ -6,8 +6,8 @@
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::affine;
+use tanit_geom::prelude::*;
+use tanit_kernel::affine;
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, num, string_list};
@@ -43,7 +43,7 @@ pub static COMMANDS: &[CommandSpec] = &[CommandSpec::new("inspect.socket_reach",
 pub(crate) struct Space {
     pub origin: Vec3,
     pub direction: Vec3,
-    pub body: solidcraft_kernel::Body,
+    pub body: tanit_kernel::Body,
 }
 
 /// The socket's space about the circular edge through `pick`: `diameter` wide and `length` long,
@@ -52,7 +52,7 @@ pub(crate) fn space(s: &Session, pick: Vec3, diameter: f64, length: f64, flip: b
     let Some((_, origin, axis)) = super::construct::model_axis_param(s, Some(&json!({ "edge": [pick.x, pick.y, pick.z] })), cmd)? else {
         return Err(bad(cmd, "`edge` must be a point on a circular edge"));
     };
-    let axis = solidcraft_doc::unit_direction(axis).ok_or_else(|| bad(cmd, "the edge gives no axis"))?;
+    let axis = tanit_doc::unit_direction(axis).ok_or_else(|| bad(cmd, "the edge gives no axis"))?;
     let st = s.world_state()?;
     // A straight edge has an axis too, along itself, but no centre for a socket to turn about.
     let radial = (pick - origin) - axis * affine::distance_along(origin.into(), axis.into(), pick.into());
@@ -63,17 +63,14 @@ pub(crate) fn space(s: &Session, pick: Vec3, diameter: f64, length: f64, flip: b
     // circle (a hole's rim has it outside, a bolt head's top edge inside), a little along each
     // way. The socket comes from the other side.
     let step = (0.05 * radial.len()).clamp(0.01, 0.5);
-    let outward = solidcraft_doc::unit_direction(radial).unwrap_or(Vec3::ZERO);
+    let outward = tanit_doc::unit_direction(radial).unwrap_or(Vec3::ZERO);
     let inside = |q: Vec3| {
-        st.bodies
-            .iter()
-            .filter(|b| !b.body.is_mesh())
-            .any(|b| b.body.classify_point(q).is_ok_and(|c| matches!(c, solidcraft_kernel::PointClass::Inside)))
+        st.bodies.iter().filter(|b| !b.body.is_mesh()).any(|b| b.body.classify_point(q).is_ok_and(|c| matches!(c, tanit_kernel::PointClass::Inside)))
     };
     let material = |side: f64| [1.0, -1.0].iter().any(|across| inside(pick + outward * (across * step) + axis * (side * step)));
     let along = if material(1.0) && !material(-1.0) { -axis } else { axis };
     let direction = if flip { -along } else { along };
-    let body = solidcraft_kernel::cylinder(origin, direction, diameter / 2.0, length).map_err(|e| bad(cmd, format!("the socket's space: {e}")))?;
+    let body = tanit_kernel::cylinder(origin, direction, diameter / 2.0, length).map_err(|e| bad(cmd, format!("the socket's space: {e}")))?;
     Ok(Space { origin, direction, body })
 }
 
@@ -99,7 +96,7 @@ fn socket_reach(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, format!("no body `{n}`")));
     }
     let Space { origin, direction, body: space } = space(s, pick, diameter, length, flip, cmd)?;
-    let space_box = solidcraft_kernel::measure(&space).map_err(|e| bad(cmd, e.to_string()))?.bbox;
+    let space_box = tanit_kernel::measure(&space).map_err(|e| bad(cmd, e.to_string()))?.bbox;
     let mut blocked = Vec::new();
     let mut unchecked = Vec::new();
     for b in &st.bodies {
@@ -109,14 +106,14 @@ fn socket_reach(s: &mut Session, p: &Value) -> Result<Value> {
         // A body whose exact box stays clear of the space's cannot reach into it (a mesh body's
         // box is its own outline's). A box the kernel cannot give rules nothing out: the body is
         // intersected.
-        if b.body.exact_bounds().is_ok_and(|bounds| solidcraft_geom::mesh_distance::box_gap(&bounds, &space_box) > 0.0) {
+        if b.body.exact_bounds().is_ok_and(|bounds| tanit_geom::mesh_distance::box_gap(&bounds, &space_box) > 0.0) {
             continue;
         }
         if b.body.is_mesh() {
             unchecked.push(Unchecked { body: b.name.clone(), reason: "mesh body: not checked".into() });
             continue;
         }
-        let shared = match solidcraft_kernel::boolean(&b.body, &space, solidcraft_kernel::BoolOp::Intersect) {
+        let shared = match tanit_kernel::boolean(&b.body, &space, tanit_kernel::BoolOp::Intersect) {
             Ok(Some(shared)) => shared,
             Ok(None) => continue,
             Err(e) => {
@@ -124,7 +121,7 @@ fn socket_reach(s: &mut Session, p: &Value) -> Result<Value> {
                 continue;
             }
         };
-        let m = match solidcraft_kernel::measure(&shared) {
+        let m = match tanit_kernel::measure(&shared) {
             Ok(m) => m,
             Err(e) => {
                 unchecked.push(Unchecked { body: b.name.clone(), reason: format!("the overlap could not be measured: {e}") });

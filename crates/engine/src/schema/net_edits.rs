@@ -12,7 +12,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_kernel::api::record::Vec3;
 
 use super::check::whole;
 use super::control_net::Uv;

@@ -2,9 +2,9 @@
 //! sides an intersection curve is taken on (bodies, faces and other sketches' curves), and spun profiles.
 
 use cad_values::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{LinkSource, WireCurve};
+use tanit_geom::Mesh;
+use tanit_geom::prelude::*;
+use tanit_sketch::{LinkSource, WireCurve};
 
 use crate::eval::ModelState;
 
@@ -168,10 +168,7 @@ pub(crate) fn meeting(st: &ModelState, a: &LinkSource, b: &LinkSource) -> crate:
 /// `curve` without the joints it runs through smoothly (within `tolerance`), or `curve` itself
 /// where the kernel refuses it (an unclamped spline, a line): the piece is kept as it is, so an
 /// intersection or projection that was made is never refused for it.
-pub(crate) fn without_smooth_joints(
-    curve: &solidcraft_kernel::api::record::brep::Curve,
-    tolerance: f64,
-) -> solidcraft_kernel::api::record::brep::Curve {
+pub(crate) fn without_smooth_joints(curve: &tanit_kernel::api::record::brep::Curve, tolerance: f64) -> tanit_kernel::api::record::brep::Curve {
     crate::kernel::curves::without_smooth_joints(curve, tolerance).unwrap_or_else(|_| curve.clone())
 }
 
@@ -228,7 +225,7 @@ fn join_meeting(edges: Vec<crate::kernel::MeetingEdge>, tol: f64) -> Vec<(Vec<Ve
 /// `w` run the other way: the same points, its parameter reversed (record curves have no
 /// direction flag, so the curve itself is rewritten).
 fn reversed(w: &WireCurve) -> WireCurve {
-    use solidcraft_kernel::api::record::brep::Curve;
+    use tanit_kernel::api::record::brep::Curve;
     let [t0, t1] = w.interval;
     let mirror = |knots: &[f64]| {
         let (a, b) = (knots.first().copied().unwrap_or(0.0), knots.last().copied().unwrap_or(0.0));
@@ -259,9 +256,9 @@ fn reversed(w: &WireCurve) -> WireCurve {
 }
 
 /// `f` with its y axis turned over, so a circle or ellipse on it runs the other way.
-fn flipped(f: &solidcraft_kernel::api::record::brep::Frame) -> solidcraft_kernel::api::record::brep::Frame {
+fn flipped(f: &tanit_kernel::api::record::brep::Frame) -> tanit_kernel::api::record::brep::Frame {
     let [x, y, z] = f.y_axis;
-    solidcraft_kernel::api::record::brep::Frame { origin: f.origin, x_axis: f.x_axis, y_axis: [-x, -y, -z] }
+    tanit_kernel::api::record::brep::Frame { origin: f.origin, x_axis: f.x_axis, y_axis: [-x, -y, -z] }
 }
 
 fn dist_to(m: &Mesh, p: Vec3) -> f64 {
@@ -611,8 +608,8 @@ fn tri_dist(p: Vec3, t: &[Vec3; 3]) -> f64 {
 }
 
 /// Sample a fitted planar curve.
-fn link_polyline(g: &solidcraft_sketch::LinkGeom) -> Vec<Vec2> {
-    use solidcraft_sketch::LinkGeom;
+fn link_polyline(g: &tanit_sketch::LinkGeom) -> Vec<Vec2> {
+    use tanit_sketch::LinkGeom;
     match *g {
         LinkGeom::Line(a, b) => vec![a, b],
         LinkGeom::Circle(c, r) => (0..=96).map(|i| c + Vec2::from_angle(i as f64 / 96.0 * std::f64::consts::TAU) * r).collect(),
@@ -624,12 +621,12 @@ fn link_polyline(g: &solidcraft_sketch::LinkGeom) -> Vec<Vec2> {
             let r = c.dist(a);
             (0..=48).map(|i| c + Vec2::from_angle(s0 + sw * i as f64 / 48.0) * r).collect()
         }
-        LinkGeom::Conic { a, apex, b, rho } => (0..=32).map(|i| solidcraft_sketch::conic_point(a, apex, b, rho, i as f64 / 32.0)).collect(),
+        LinkGeom::Conic { a, apex, b, rho } => (0..=32).map(|i| tanit_sketch::conic_point(a, apex, b, rho, i as f64 / 32.0)).collect(),
         LinkGeom::Ellipse { c, major, minor } => {
-            (0..=96).map(|i| solidcraft_sketch::ellipse_point(c, major, minor, i as f64 / 96.0 * std::f64::consts::TAU)).collect()
+            (0..=96).map(|i| tanit_sketch::ellipse_point(c, major, minor, i as f64 / 96.0 * std::f64::consts::TAU)).collect()
         }
         LinkGeom::Spline { ref pts, control, degree, periodic, ref nurbs } => {
-            solidcraft_sketch::spline_polyline_mode(pts, control, degree, periodic, nurbs.as_ref())
+            tanit_sketch::spline_polyline_mode(pts, control, degree, periodic, nurbs.as_ref())
         }
         LinkGeom::Point(_) => Vec::new(),
     }
@@ -638,7 +635,7 @@ fn link_polyline(g: &solidcraft_sketch::LinkGeom) -> Vec<Vec2> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
-    use solidcraft_kernel::api::record::brep::Curve;
+    use tanit_kernel::api::record::brep::Curve;
 
     /// A piece the kernel refuses to take joints out of comes back as it was, not as an error:
     /// an unclamped spline and a line. A clamped spline of two spans of one polynomial loses the

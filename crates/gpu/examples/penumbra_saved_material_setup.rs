@@ -1,12 +1,12 @@
 //! End-to-end saved-job selection with actual CAD texture and coat resources.
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_engine::{
     Session,
     render_preparation::{Kind, finish_retained, prepare},
 };
-use solidcraft_gpu::{path, wavefront};
-use solidcraft_render::job::{CancelToken, CpuHost, JobId, Phase};
-use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_gpu::{path, wavefront};
+use tanit_render::job::{CancelToken, CpuHost, JobId, Phase};
 type R<T> = Result<T, Box<dyn Error>>;
 const SHOT: &str = "Penumbra Material Library";
 fn refuse(s: &mut Session, p: &Value, part: &str) -> R<()> {
@@ -26,8 +26,8 @@ fn select(s: &mut Session, p: &Value, id: &str) -> R<Value> {
     Ok(v)
 }
 fn load(bytes: &[u8]) -> R<Session> {
-    let mut s = Session::new(solidcraft_io::read_design(bytes)?);
-    s.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    let mut s = Session::new(tanit_io::read_design(bytes)?);
+    s.param_check = tanit_engine::schema::ParamCheck::Strict;
     s.set_render_job_host(Some(CpuHost::cooperative()))?;
     Ok(s)
 }
@@ -86,7 +86,7 @@ fn wood(input: &Path, out: &Path) -> R<()> {
     Ok(())
 }
 fn main() -> R<()> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let a = std::env::args_os().collect::<Vec<_>>();
     if a.len() == 4 && a[1] == "--wood" {
         return wood(Path::new(&a[2]), Path::new(&a[3]));
@@ -107,7 +107,7 @@ fn main() -> R<()> {
    "job":{"method":"gpu_path","options":{"samples":24,"max_depth":3,"seed":121,"linear_exr":true,
      "lighting":{"environment":[0,0,0],"directional_lights":[{"direction":[0.58,0.58,0.57],"color":[1.,1.,1.],"intensity":3.0}]}}}}}),
     )?;
-    let bytes = solidcraft_io::write_design_container(&saved.doc)?;
+    let bytes = tanit_io::write_design_container(&saved.doc)?;
     fs::write(out.join("saved-material-shot.sc"), &bytes)?;
     let mut s = load(&bytes)?;
     let p = json!({"setup":SHOT,"experimental_executor":"wavefront_v2"});

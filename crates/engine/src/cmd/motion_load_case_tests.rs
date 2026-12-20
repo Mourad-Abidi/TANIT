@@ -1,15 +1,15 @@
 //! `motion.load_case` against hand-worked numbers: peaks and envelopes, the rigid groups, poses and
 //! frames, the files, and inputs it must refuse. The first part is the summaries on plain numbers;
 //! the second runs the command on small assemblies. The mechanics (cuts, wrenches, bolt groups)
-//! are tested with them in `solidcraft_dynamics::loads`.
+//! are tested with them in `tanit_dynamics::loads`.
 
 use std::f64::consts::TAU;
 
 use serde_json::{Value, json};
-use solidcraft_doc::IDENTITY;
-use solidcraft_doc::joints::{JointOrigin, Snap};
-use solidcraft_dynamics::Mat3;
-use solidcraft_kernel::api::Vec3;
+use tanit_doc::IDENTITY;
+use tanit_doc::joints::{JointOrigin, Snap};
+use tanit_dynamics::Mat3;
+use tanit_kernel::api::Vec3;
 
 use super::math;
 use super::{Edge, PartFrame, Pose, axis_of, body_now, faces_of, reach, settings_of};
@@ -140,7 +140,7 @@ fn a_body_of_the_group_moves_and_turns_with_it() {
 
 #[test]
 fn joint_values_are_acted_on_along_the_axes_the_solver_uses() {
-    use solidcraft_dynamics::JointKind as K;
+    use tanit_dynamics::JointKind as K;
     assert!(matches!(axis_of(K::Revolute, 0), Some(super::Axis::Angle)));
     assert!(matches!(axis_of(K::Cylindrical, 0), Some(super::Axis::Angle)));
     assert!(matches!(axis_of(K::Cylindrical, 1), Some(super::Axis::Along(2))));
@@ -455,7 +455,7 @@ fn a_bolt_group_at_the_weld_shares_the_weight() {
 fn a_load_case_is_written_as_json_and_as_csv() {
     let mut s = Session::default();
     hanging(&mut s);
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-load-case-{}", std::process::id()));
+    let dir = tanit_io::vfs::temp_dir().join(format!("solidcraft-load-case-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ring = json!([{"interface": "Weld", "positions": [[30, 30, -100], [-30, -30, -100]]}]);
     // JSON: the result with every instant, though the reply has none.
@@ -500,7 +500,7 @@ fn a_load_case_is_written_as_json_and_as_csv() {
     // For an agent the file lands only inside its folders.
     let root = dir.join("root");
     std::fs::create_dir_all(&root).unwrap();
-    solidcraft_io::vfs::scoped(Some(solidcraft_io::vfs::PathScope::new([root.clone()])), || {
+    tanit_io::vfs::scoped(Some(tanit_io::vfs::PathScope::new([root.clone()])), || {
         let outside = dir.join("outside.json");
         let p = json!({"occurrence": "Weight", "simulation": {"duration": 0.01}, "output_path": outside.to_string_lossy()});
         let e = s.execute("motion.load_case", &p).unwrap_err();

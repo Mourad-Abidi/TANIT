@@ -4,7 +4,7 @@ use crate::ui_kit;
 use crate::ui_kit::BackingTooltipExt as _;
 use egui::Ui;
 use serde_json::{Value, json};
-use solidcraft_engine::doc::config::{Column, ConfigRule, RuleCondition, RuleEffect, RuleOperator};
+use tanit_engine::doc::config::{Column, ConfigRule, RuleCondition, RuleEffect, RuleOperator};
 
 #[derive(Clone, Debug)]
 pub struct Editor {
@@ -60,7 +60,7 @@ impl Default for Editor {
     }
 }
 fn choose(ui: &mut Ui, id: &str, value: &mut String, options: &[String]) {
-    let mut labels = vec![solidcraft_ui_text::tr_label("Choose…")];
+    let mut labels = vec![tanit_ui_text::tr_label("Choose…")];
     labels.extend(options.iter().map(String::as_str));
     let mut selected = options.iter().position(|o| o == value).map_or(0, |i| i + 1);
     let before = selected;
@@ -103,14 +103,14 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
     let unlisted_features = suppression_features.len() < features.len();
     let unlisted_parameters = all_parameters.iter().any(|p| !parameters.contains(p));
     ui_kit::divider(ui, "configuration_rules");
-    ui_kit::text(ui, solidcraft_ui_text::tr_label("Configuration rules"), ui_kit::Text::Heading("rules_heading"));
+    ui_kit::text(ui, tanit_ui_text::tr_label("Configuration rules"), ui_kit::Text::Heading("rules_heading"));
     ui_kit::text(
         ui,
-        solidcraft_ui_text::tr_label("Rules run from top to bottom. Matched drives change effective values."),
+        tanit_ui_text::tr_label("Rules run from top to bottom. Matched drives change effective values."),
         ui_kit::Text::Note("rules_drives"),
     );
-    ui_kit::text(ui, solidcraft_ui_text::tr_label("Matched restrictions check the final values."), ui_kit::Text::Note("rules_restrictions"));
-    let t = solidcraft_theme::Tokens::get();
+    ui_kit::text(ui, tanit_ui_text::tr_label("Matched restrictions check the final values."), ui_kit::Text::Note("rules_restrictions"));
+    let t = tanit_theme::Tokens::get();
     let columns = [
         ui_kit::Column::new("Enabled", 0.0).min_content_width(t.form_close_size),
         ui_kit::Column::new("Rule name", 0.8).flex().min_content_width(t.form_label_width),
@@ -125,13 +125,13 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
             let mut enabled = rule.enabled;
             table.row(ui, &rule.id, false, |row| {
                 row.cell(|ui| {
-                    let response = ui_kit::checkbox(ui, "", &mut enabled).backing_on_hover_text(solidcraft_ui_text::tr_label("Enable rule"));
+                    let response = ui_kit::checkbox(ui, "", &mut enabled).backing_on_hover_text(tanit_ui_text::tr_label("Enable rule"));
                     crate::scenario::publish_handle(&format!("config:rule:{}:enabled", rule.id), response.rect.center());
                 });
                 row.cell(|ui| ui_kit::text(ui, &rule.name, ui_kit::Text::NameCell(true)));
                 row.cell(|ui| ui_kit::text(ui, &effect_summary(&rule.effect, &features), ui_kit::Text::Cell));
                 row.cell(|ui| {
-                    if ui_kit::button(ui, solidcraft_ui_text::tr_label("Edit"), ui_kit::Button::Normal).clicked() {
+                    if ui_kit::button(ui, tanit_ui_text::tr_label("Edit"), ui_kit::Button::Normal).clicked() {
                         editor.rule = rule.clone();
                     }
                     for (glyph, tip, side, target) in [
@@ -161,8 +161,8 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
     ui_kit::section(ui, "rule_editor", "Add or edit rule", false, |ui| {
         ui.vertical(|ui| {
             expression(ui, "Rule name", &mut editor.rule.name);
-            ui_kit::checkbox(ui, solidcraft_ui_text::tr_label("Enabled"), &mut editor.rule.enabled);
-            if ui_kit::button(ui, solidcraft_ui_text::tr_label("New"), ui_kit::Button::Small).clicked() {
+            ui_kit::checkbox(ui, tanit_ui_text::tr_label("Enabled"), &mut editor.rule.enabled);
+            if ui_kit::button(ui, tanit_ui_text::tr_label("New"), ui_kit::Button::Small).clicked() {
                 editor.rule = Editor::default().rule;
             }
         });
@@ -212,7 +212,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
                 ui.vertical(|ui| {
                     feature_choice(ui, "effect_feature", feature, &suppression_features);
                     columns_note(ui, unlisted_features, "config.rule_suppression_columns");
-                    ui_kit::checkbox(ui, solidcraft_ui_text::tr_label("Suppressed"), value);
+                    ui_kit::checkbox(ui, tanit_ui_text::tr_label("Suppressed"), value);
                 });
             }
             RuleEffect::ParameterRange { parameter, minimum, maximum } => {
@@ -279,7 +279,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
         if let Some(preview) = &editor.preview {
             let title = tr!("config.rules.preview", row = preview["active"].as_str().unwrap_or_default());
             ui_kit::section(ui, "rule_preview", &title, false, |ui| {
-                ui_kit::text(ui, solidcraft_ui_text::tr_label("Preview leaves the current design unchanged."), ui_kit::Text::Note("rule_report"));
+                ui_kit::text(ui, tanit_ui_text::tr_label("Preview leaves the current design unchanged."), ui_kit::Text::Note("rule_report"));
                 let columns = [
                     ui_kit::Column::new("Name", 1.0).flex().min_content_width(t.form_label_width),
                     ui_kit::Column::new("Status", 0.6).flex().min_content_width(t.form_close_size * 3.0),
@@ -287,13 +287,10 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
                 ];
                 ui_kit::table_custom(ui, "configuration_preview", &columns, tr!("manage.empty"), |ui, table| {
                     table.headers(ui, |_, _| false);
-                    for ((key, label), open) in [
-                        ("styles", tr!("render.appearances")),
-                        ("trace", solidcraft_ui_text::tr_label("Rules")),
-                        ("parameters", tr!("ui.parameters")),
-                    ]
-                    .into_iter()
-                    .zip(&mut editor.preview_bands)
+                    for ((key, label), open) in
+                        [("styles", tr!("render.appearances")), ("trace", tanit_ui_text::tr_label("Rules")), ("parameters", tr!("ui.parameters"))]
+                            .into_iter()
+                            .zip(&mut editor.preview_bands)
                     {
                         let entries: Vec<_> = preview[key]
                             .as_array()
@@ -313,8 +310,8 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
                         for (index, entry) in entries.into_iter().enumerate() {
                             let (name, status, result) = match key {
                                 "styles" => (
-                                    entry["target"].as_str().unwrap_or_else(|| solidcraft_ui_text::tr_label("Appearance")),
-                                    solidcraft_ui_text::tr(if entry["dormant"].as_bool() == Some(true) {
+                                    entry["target"].as_str().unwrap_or_else(|| tanit_ui_text::tr_label("Appearance")),
+                                    tanit_ui_text::tr(if entry["dormant"].as_bool() == Some(true) {
                                         msg!("config.rules.dormant")
                                     } else {
                                         msg!("config.rules.resolved")
@@ -332,7 +329,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
                                         String::new()
                                     };
                                     (
-                                        entry["name"].as_str().unwrap_or_else(|| solidcraft_ui_text::tr_label("Rule")),
+                                        entry["name"].as_str().unwrap_or_else(|| tanit_ui_text::tr_label("Rule")),
                                         (if matched { tr!("config.rules.matched") } else { tr!("config.rules.skipped") }),
                                         result,
                                     )
@@ -361,7 +358,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut SolveApp, error: &mut Option<String>, 
 /// how to add one.
 fn columns_note(ui: &mut Ui, unlisted: bool, message: &'static str) {
     if unlisted {
-        ui_kit::text(ui, solidcraft_ui_text::tr_by_id(message), ui_kit::Text::Note(message));
+        ui_kit::text(ui, tanit_ui_text::tr_by_id(message), ui_kit::Text::Note(message));
     }
 }
 fn effect_summary(effect: &RuleEffect, features: &[(u64, String)]) -> String {
@@ -370,7 +367,7 @@ fn effect_summary(effect: &RuleEffect, features: &[(u64, String)]) -> String {
         RuleEffect::DriveSuppression { feature, value } => {
             tr!(
                 "config.rules.suppression",
-                feature = features.iter().find(|f| f.0 == *feature).map(|f| f.1.as_str()).unwrap_or_else(|| solidcraft_ui_text::tr_label("Feature")),
+                feature = features.iter().find(|f| f.0 == *feature).map(|f| f.1.as_str()).unwrap_or_else(|| tanit_ui_text::tr_label("Feature")),
                 value = &value.to_string()
             )
         }
@@ -448,7 +445,7 @@ fn condition_editor(ui: &mut Ui, condition: &mut RuleCondition, parameters: &[St
         RuleCondition::Suppression { feature, value } => {
             ui.vertical(|ui| {
                 feature_choice(ui, "condition_feature", feature, features);
-                ui_kit::checkbox(ui, solidcraft_ui_text::tr_label("Suppressed"), value);
+                ui_kit::checkbox(ui, tanit_ui_text::tr_label("Suppressed"), value);
             });
         }
         RuleCondition::All { conditions } | RuleCondition::Any { conditions } => {
@@ -457,7 +454,7 @@ fn condition_editor(ui: &mut Ui, condition: &mut RuleCondition, parameters: &[St
                 ui.push_id(index, |ui| {
                     ui.indent("condition_group", |ui| {
                         condition_editor(ui, child, parameters, features, depth + 1);
-                        if ui_kit::button(ui, solidcraft_ui_text::tr_label("Remove condition"), ui_kit::Button::Small).clicked() {
+                        if ui_kit::button(ui, tanit_ui_text::tr_label("Remove condition"), ui_kit::Button::Small).clicked() {
                             remove = Some(index);
                         }
                     });

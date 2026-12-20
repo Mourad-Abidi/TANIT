@@ -20,10 +20,8 @@
 //! the slot is welded round with a fillet ([`crate::weld_fillet_apart::fillet_weld_between_joints`]);
 //! the slot is not filled round it (Q224).
 
-use solidcraft_kernel::api::{Plane, Region2, Seg2, Vec2};
-use solidcraft_kernel::{
-    Body, BoolOp, KernelError, affine, extrude_planar_regions, planar_faces_on, planar_regions_boolean, profiles, regions_overlap,
-};
+use tanit_kernel::api::{Plane, Region2, Seg2, Vec2};
+use tanit_kernel::{Body, BoolOp, KernelError, affine, extrude_planar_regions, planar_faces_on, planar_regions_boolean, profiles, regions_overlap};
 
 use crate::weld_edge::{EdgeCorner, EdgeEnd, EdgeFace, EdgeRefusal, EdgeWeld, edge_weld_cornered, proposed_height};
 use crate::weld_seam::SeamPiece;

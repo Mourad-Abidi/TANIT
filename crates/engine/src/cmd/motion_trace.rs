@@ -1,15 +1,15 @@
 //! Associative trace definitions and dependency checks. Sampling uses the existing motion
 //! driver on a scratch session; only a changed generated wire is handed to the evaluator.
 
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+use tanit_geom::prelude::*;
 
 use serde_json::{Value, json};
-use solidcraft_doc::joints::{self, JointOrigin, Snap};
-use solidcraft_doc::motion::{MotionTrace, TraceMotion};
-use solidcraft_doc::{IDENTITY, apply_point};
-use solidcraft_kernel::api::record::Vec3;
+use tanit_doc::joints::{self, JointOrigin, Snap};
+use tanit_doc::motion::{MotionTrace, TraceMotion};
+use tanit_doc::{IDENTITY, apply_point};
+use tanit_kernel::api::record::Vec3;
 
 use crate::params::{bad, bool_};
 use crate::{Result, Session};
@@ -115,7 +115,7 @@ fn local(s: &Session, t: &MotionTrace) -> Result<Vec3> {
     Ok(p)
 }
 
-fn placed_world(s: &Session, path: &[u64]) -> Result<solidcraft_doc::Mat> {
+fn placed_world(s: &Session, path: &[u64]) -> Result<tanit_doc::Mat> {
     s.doc.path_placement(path).map(|(_, world)| world).ok_or_else(|| bad(CMD, "the trace occurrence path is missing"))
 }
 
@@ -216,11 +216,7 @@ fn inputs(s: &Session, t: &MotionTrace) -> Result<Value> {
                     .configs
                     .iter()
                     .map(|c| {
-                        s.doc
-                            .configs
-                            .row(solidcraft_doc::config::RowKey::Name(&c.config))
-                            .map(|row| json!([row.name, row.cells]))
-                            .unwrap_or(Value::Null)
+                        s.doc.configs.row(tanit_doc::config::RowKey::Name(&c.config)).map(|row| json!([row.name, row.cells])).unwrap_or(Value::Null)
                     })
                     .collect();
                 let config_table =
@@ -381,7 +377,7 @@ pub(crate) fn refresh(s: &mut Session) {
                     if let Ok(sk) = s.doc_mut().sketch_mut(t.sketch)
                         && let Some(wire) = sk.wires.iter_mut().find(|w| w.id == t.wire)
                     {
-                        wire.pts = solidcraft_sketch::fit_polyline(&points);
+                        wire.pts = tanit_sketch::fit_polyline(&points);
                         wire.fit = points;
                         // Its points are new: 3D constraints on the old ones go (#10608).
                         sk.drop_wire_constraints_on(&t.wire);

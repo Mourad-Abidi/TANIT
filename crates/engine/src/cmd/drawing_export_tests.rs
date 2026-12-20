@@ -1,9 +1,9 @@
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::MAX_PLACEMENT_DEPTH;
-use solidcraft_geom::Vec2Geom;
-use solidcraft_geom::paper::NoPictures;
-use solidcraft_io::paper::{PngColour, paper_png};
+use tanit_derive::json;
+use tanit_doc::MAX_PLACEMENT_DEPTH;
+use tanit_geom::Vec2Geom;
+use tanit_geom::paper::NoPictures;
+use tanit_io::paper::{PngColour, paper_png};
 
 use super::*;
 use crate::drawing_scene::tests::{front_and_top, in_the_model, milestone_plate_script, nest, reopened};
@@ -36,14 +36,14 @@ fn refused(s: &mut Session, p: Value) -> String {
 }
 
 /// The scene of sheet `sheet` of the drawing open, built at once.
-fn sheet_scene(s: &Session, sheet: u64) -> solidcraft_geom::paper::Scene {
+fn sheet_scene(s: &Session, sheet: u64) -> tanit_geom::paper::Scene {
     let d = s.drawing("test").unwrap().clone();
     crate::drawing_scene::build(s, &d, sheet).unwrap().scene
 }
 
 /// The SVG of sheet `sheet` of the drawing open, written straight from its built scene.
 fn scene_svg(s: &Session, sheet: u64) -> Vec<u8> {
-    solidcraft_io::paper::paper_svg(&sheet_scene(s, sheet).prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap().0
+    tanit_io::paper::paper_svg(&sheet_scene(s, sheet).prepare().unwrap(), &NoPictures, DEFAULT_DPI).unwrap().0
 }
 
 /// The PNG of sheet `sheet` of the drawing open, written straight from its built scene.
@@ -93,7 +93,7 @@ fn a_sheet_exports_as_its_scenes_svg() {
 
 #[test]
 fn iso_projection_symbol_centre_lines_use_the_sheets_narrow_width() {
-    use solidcraft_geom::paper::{Item, ObjectKind, Scene};
+    use tanit_geom::paper::{Item, ObjectKind, Scene};
 
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 20, "width": 10, "height": 5}));
@@ -139,10 +139,10 @@ fn iso_projection_symbol_centre_lines_use_the_sheets_narrow_width() {
 #[test]
 fn a_title_blocks_text_is_written_as_filled_outlines() {
     let (mut s, sheet, _) = front_and_top();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     let scene = sheet_scene(&s, sheet);
-    let runs = scene.groups.iter().flat_map(|g| &g.items).filter(|item| matches!(item, solidcraft_geom::paper::Item::Text(_))).count();
+    let runs = scene.groups.iter().flat_map(|g| &g.items).filter(|item| matches!(item, tanit_geom::paper::Item::Text(_))).count();
     let svg = run(&mut s, CMD, json!({"sheet": ids::encode(sheet)}))["svg"].as_str().unwrap().to_string();
     assert!(runs > 12, "each label and value: {runs}");
     assert_eq!(svg.matches("<path fill=\"#000\" stroke=\"none\" d=\"M").count(), runs);
@@ -192,7 +192,7 @@ fn a_cancelled_png_export_writes_no_file() {
     /// Cancels as soon as the sheet PNG has reported a band, so nothing before it is stopped.
     #[derive(Default)]
     struct AfterABand(std::sync::atomic::AtomicBool);
-    impl solidcraft_kernel::watch::Watch for AfterABand {
+    impl tanit_kernel::watch::Watch for AfterABand {
         fn cancelled(&self) -> bool {
             self.0.load(std::sync::atomic::Ordering::Relaxed)
         }
@@ -208,7 +208,7 @@ fn a_cancelled_png_export_writes_no_file() {
     // A3 at 300 dpi draws in 5 bands.
     let p = json!({"sheet": ids::encode(sheet), "format": "png", "path": path});
     let watch = std::sync::Arc::new(AfterABand::default());
-    let why = solidcraft_kernel::watch::watching(watch.clone(), || s.execute(CMD, &p)).unwrap_err().to_string();
+    let why = tanit_kernel::watch::watching(watch.clone(), || s.execute(CMD, &p)).unwrap_err().to_string();
     assert!(why.contains("the sheet PNG: cancelled") && watch.0.load(std::sync::atomic::Ordering::Relaxed), "{why}");
     assert!(!std::path::Path::new(&path).exists());
     run(&mut s, CMD, p);
@@ -237,7 +237,7 @@ fn a_view_with_hidden_lines_exports_dashed() {
     assert_eq!(svg.as_bytes(), scene_svg(&s, sheet).as_slice());
     // A file's lines are black unless asked for by kind (#18991): `lines: kinds` draws each hidden
     // line in the hidden lines' colour (#18989), with the same dashes. A print is black too.
-    let [r, g, b] = solidcraft_io::paper::SheetLines::LIGHT.hidden;
+    let [r, g, b] = tanit_io::paper::SheetLines::LIGHT.hidden;
     let hidden = format!("stroke=\"#{r:02X}{g:02X}{b:02X}\" stroke-width");
     assert_eq!(svg.matches(&hidden).count(), 0, "black when not asked: {svg}");
     let kinds = run(&mut s, CMD, json!({"sheet": ids::encode(sheet), "lines": "kinds"}))["svg"].as_str().unwrap().to_string();
@@ -486,9 +486,9 @@ fn a_lost_edge_is_excused_by_its_length_against_the_tolerance() {
 /// tolerance ([`unexcused_losses`]), and every section must draw some outline edge.
 #[test]
 fn an_offset_section_is_cut_closed_or_refused_at_every_part_size_and_jog() {
-    use solidcraft_doc::drawing::cutting_line::MIN_LENGTH;
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::Seg2;
+    use tanit_doc::drawing::cutting_line::MIN_LENGTH;
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::Seg2;
 
     /// The section view's outline edges, in the model: level or upright on paper (the hatch
     /// lines run at 45 degrees), their midpoints from the outline's lower left corner. `ratio`
@@ -636,8 +636,8 @@ fn an_offset_section_is_cut_closed_or_refused_at_every_part_size_and_jog() {
 /// hatches on both sides and omits the shoulder line (Suh, *Engineering Graphics & CADD*, §9.4.3).
 #[test]
 fn a_sheet_with_an_offset_section_omits_the_jogs_shoulder() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::Seg2;
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::Seg2;
 
     let (mut s, sheet, [front, _]) = front_and_top();
     let section = run(
@@ -681,8 +681,8 @@ fn a_sheet_with_an_offset_section_omits_the_jogs_shoulder() {
 /// and the visible wall of the hole. Exercise both a planar wall and a cylindrical one.
 #[test]
 fn a_sheet_with_an_offset_section_keeps_the_jog_at_a_hole_wall() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::Seg2;
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::Seg2;
 
     let upright_edges = |pocket: bool| {
         let mut s = Session::default();
@@ -750,8 +750,8 @@ fn a_sheet_with_an_offset_section_keeps_the_jog_at_a_hole_wall() {
 /// The vertical strokes at the jog in the exported section scene, as sorted pairs of
 /// paper Y coordinates in micrometres.
 fn offset_jog_spans(s: &mut Session, length: i32, jog: i32, far_y: i32) -> Vec<(i64, i64)> {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::Seg2;
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::Seg2;
 
     run(s, "drawing.create", json!({}));
     let sheet = s.drawing("test").unwrap().sheets[0].id;
@@ -859,9 +859,9 @@ fn a_sheet_with_an_offset_section_exports_when_the_jog_crosses_a_shallow_blind_b
 
 #[test]
 fn a_sheet_with_an_offset_section_omits_jogs_tangent_to_a_bore() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_io::{DxfShape, read_dxf_file};
-    use solidcraft_kernel::api::{Seg2, Vec2};
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_io::{DxfShape, read_dxf_file};
+    use tanit_kernel::api::{Seg2, Vec2};
 
     // The Ø6 hole touches the jog at X = 37 or 43 and stays between Y = 7 and 13.
     // Either leg (Y = 2 or 38) cuts the full plate thickness at the jog.
@@ -941,8 +941,8 @@ fn a_sheet_with_an_offset_section_draws_only_the_jog_beside_a_blind_pocket() {
 /// The cubic side of a 100 × 40 × 1 mm plate's round lies a little off its circular rims.
 #[test]
 fn a_thin_section_across_a_spline_round_fills_and_exports() {
-    use solidcraft_geom::Region2Geom;
-    use solidcraft_geom::paper::{Item, ObjectKind};
+    use tanit_geom::Region2Geom;
+    use tanit_geom::paper::{Item, ObjectKind};
 
     let folder = Folder::new("drawing-thin-section-spline-round");
     let step = folder.path("plate.step");
@@ -983,13 +983,13 @@ fn a_thin_section_across_a_spline_round_fills_and_exports() {
     let pdf = exported(&mut s, json!({"sheet": "Sheet 1", "format": "pdf"}));
     assert!(pdf.starts_with(b"%PDF-"));
     let dxf = exported(&mut s, json!({"sheet": "Sheet 1", "format": "dxf"}));
-    solidcraft_io::read_dxf_file(std::str::from_utf8(&dxf).unwrap()).unwrap();
+    tanit_io::read_dxf_file(std::str::from_utf8(&dxf).unwrap()).unwrap();
 }
 
 /// Intersect the rendered hatch strokes with two horizontal lines through a blind pocket.
 fn check_section_on_pocket_wall(kind: &str, points: Value, reference_hides_model: Option<bool>) {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::Seg2;
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::Seg2;
 
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 100, "width": 50, "height": 20, "body_name": "Block"}));
@@ -1123,8 +1123,8 @@ fn a_full_section_on_a_pocket_wall_honours_reference_occlusion() {
 /// in depth. For the narrower block the second leg removes the entire right half.
 #[test]
 fn a_sheet_with_an_offset_section_keeps_a_jog_beside_an_uncut_front_wall() {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::Seg2;
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::Seg2;
 
     for (width, expected_x, hatched) in [(12, &[145.0, 150.0, 155.0][..], true), (5, &[147.5, 152.5][..], false)] {
         let mut s = Session::default();
@@ -1185,9 +1185,9 @@ struct ShallowBlindSectionCase<'a> {
 }
 
 fn check_shallow_blind_section(case: &ShallowBlindSectionCase<'_>) -> std::result::Result<(), String> {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_io::{DxfShape, read_dxf_file};
-    use solidcraft_kernel::api::{Seg2, Vec2};
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_io::{DxfShape, read_dxf_file};
+    use tanit_kernel::api::{Seg2, Vec2};
 
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 80, "width": 40, "height": 20, "body_name": "Plate"}));
@@ -1739,7 +1739,7 @@ fn unlit_views_export_assigned_colours_with_visible_edges() {
         let group = svg.split_once(&marker).unwrap().1.split_once("</g>").unwrap().0;
         let (image, edges) = group.split_once("data:image/png;base64,").unwrap().1.split_once('"').unwrap();
         assert!(edges.contains("<path "), "view {view} has visible edges over the image");
-        let bytes = solidcraft_doc::canvas::base64_decode(image).unwrap();
+        let bytes = tanit_doc::canvas::base64_decode(image).unwrap();
         let picture = image::load_from_memory(&bytes).unwrap().into_rgba8();
         assert_eq!(picture.get_pixel(picture.width() / 2, picture.height() / 2).0, assigned, "view {view}");
     }
@@ -2179,7 +2179,7 @@ fn pdf_pages(bytes: &[u8]) -> Vec<([f64; 4], String)> {
 #[test]
 fn a_sheet_exports_as_a_vector_pdf_at_its_paper_size() {
     let (mut s, sheet, _) = front_and_top();
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     assert!(refused(&mut s, json!({"sheet": ids::encode(sheet), "format": "pdf"})).contains("a PDF is written to a file: give `path`"));
     let (reply, bytes) = export_file(&mut s, json!({"sheet": ids::encode(sheet), "format": "pdf"}));
@@ -2322,7 +2322,7 @@ fn a_sheet_exports_as_dxf_with_a_layer_for_each_kind_of_line() {
     run(&mut s, "solid.box", json!({"length": 40, "width": 10, "height": 10, "corner": [30, 40, 5], "operation": "cut", "targets": ["Block"]}));
     run(&mut s, "drawing.open", json!({"drawing": drawing}));
     run(&mut s, "drawing.view.edit", json!({"view": ids::encode(front), "set": {"visual_style": "visible_hidden"}}));
-    let block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     run(&mut s, "drawing.sheet.set", json!({"sheet": ids::encode(sheet), "title_block": block}));
     let reply = run(&mut s, CMD, json!({"sheet": ids::encode(sheet), "format": "dxf"}));
     let schema = output_schema_for::<ExportResult>();
@@ -2503,22 +2503,22 @@ fn a_plate_with_a_grid_of_holes_exports_as_dxf() {
         let reply = s.execute(CMD, &json!({"sheet": ids::encode(sheet), "format": "dxf"}));
         let reply = reply.unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
         let text = reply["dxf"].as_str().unwrap();
-        let file = solidcraft_io::read_dxf_file(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
+        let file = tanit_io::read_dxf_file(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
         // Every arc as written: an ARC's ends apart, a bulge at most a half turn (|bulge| <= 1); each
         // hole, a whole turn, a CIRCLE.
         let (mut round, mut circles) = (0, 0);
         for e in file.entities() {
             match e.geometry() {
-                solidcraft_io::DxfShape::Circle { r, .. } => {
+                tanit_io::DxfShape::Circle { r, .. } => {
                     assert!((r - 2.0).abs() < 1e-9, "{nx} x {nz} holes: circle of {r}");
                     circles += 1;
                 }
-                solidcraft_io::DxfShape::Arc { a0, a1, .. } => {
+                tanit_io::DxfShape::Arc { a0, a1, .. } => {
                     let sweep = (a1 - a0).rem_euclid(360.0);
                     assert!(sweep.is_finite() && sweep > 0.0 && sweep < 360.0, "{nx} x {nz} holes: arc {a0}..{a1}");
                     round += 1;
                 }
-                solidcraft_io::DxfShape::BulgedPolyline { vertices, .. } => {
+                tanit_io::DxfShape::BulgedPolyline { vertices, .. } => {
                     for v in vertices {
                         assert!(v.bulge.is_finite() && v.bulge.abs() <= 1.0, "{nx} x {nz} holes: bulge {}", v.bulge);
                         round += usize::from(v.bulge != 0.0);
@@ -2529,12 +2529,12 @@ fn a_plate_with_a_grid_of_holes_exports_as_dxf() {
         }
         assert_eq!((circles, round), (nx * nz, 0), "{nx} x {nz} holes: circles and other round pieces");
         // The sketch reader's view of the same file: every arc's ends on its circle and apart.
-        let read = solidcraft_io::read_dxf(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
+        let read = tanit_io::read_dxf(text).unwrap_or_else(|e| panic!("{nx} x {nz} holes: {e}"));
         let mut holes = 0;
         for g in &read {
             match g {
-                solidcraft_io::Geom2::Circle(_, r) => holes += usize::from((r - 2.0).abs() < 1e-6),
-                solidcraft_io::Geom2::Arc { c, a, b } => {
+                tanit_io::Geom2::Circle(_, r) => holes += usize::from((r - 2.0).abs() < 1e-6),
+                tanit_io::Geom2::Arc { c, a, b } => {
                     assert!(a.dist(*b) > 1e-9 && (a.dist(*c) - b.dist(*c)).abs() < 1e-6, "{nx} x {nz} holes: {g:?}");
                 }
                 _ => {}
@@ -2558,7 +2558,7 @@ fn verify_export(s: &mut Session, path: &str) -> Value {
 /// more than 100,000 records.
 #[test]
 fn a_pdf_of_a_sheet_drawn_to_the_record_limit_is_written_unstamped_not_refused() {
-    use solidcraft_geom::paper::{Group, MAX_RECORDS, Scene};
+    use tanit_geom::paper::{Group, MAX_RECORDS, Scene};
     let (mut s, sheet, [front, _]) = front_and_top();
     let folder = Folder::new("drawing-export-full-sheet");
     run(&mut s, "file.save_as", json!({"path": folder.path("Plate.sc")}));
@@ -2604,7 +2604,7 @@ fn a_stamped_export_verifies_against_its_design_until_the_design_changes() {
     let folder = Folder::new("drawing-export-stamp");
     let design = folder.path("Plate.sc");
     run(&mut s, "file.save_as", json!({"path": design}));
-    let saved = solidcraft_io::design_content_sha256(&std::fs::read(&design).unwrap()).unwrap();
+    let saved = tanit_io::design_content_sha256(&std::fs::read(&design).unwrap()).unwrap();
 
     let pdf = folder.path("Plate.pdf");
     let reply = run(&mut s, CMD, json!({"sheet": id, "format": "pdf", "path": pdf}));
@@ -2674,10 +2674,10 @@ fn a_signed_designs_export_names_the_signed_save_it_came_from() {
     let folder = Folder::new("drawing-export-signed");
     let design = folder.path("Signed.sc");
     run(&mut s, "file.save_as", json!({"path": design}));
-    let signed = solidcraft_io::export_stamp::signed_container_for_tests(&s.design_saved(Some(design.as_str())), 9, &Default::default()).unwrap();
+    let signed = tanit_io::export_stamp::signed_container_for_tests(&s.design_saved(Some(design.as_str())), 9, &Default::default()).unwrap();
     std::fs::write(&design, &signed).unwrap();
-    s.disk = solidcraft_io::design_lock::stamp(&design);
-    s.provenance_chain = solidcraft_io::read_design_provenance_chain(&signed);
+    s.disk = tanit_io::design_lock::stamp(&design);
+    s.provenance_chain = tanit_io::read_design_provenance_chain(&signed);
     assert!(!s.is_dirty());
 
     let pdf = folder.path("Signed.pdf");

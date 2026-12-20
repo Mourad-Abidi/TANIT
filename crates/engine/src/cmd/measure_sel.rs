@@ -7,9 +7,9 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_geom::mesh_distance::TriangleSet;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Mesh, UnitVec3};
+use tanit_geom::mesh_distance::TriangleSet;
+use tanit_geom::prelude::*;
+use tanit_geom::{Mesh, UnitVec3};
 
 use super::measure_shape::{Shape, Slot, add_round, centre};
 use crate::params::bad;
@@ -17,8 +17,8 @@ use crate::schema::inspect::{
     MEASURE_ITEM_COUNT, MEASURE_MAX_ITEMS, MEASURE_TOO_MANY, MeasureKind, MeasureResult, Measured, MeasuredItems, Spacing, SpacingPattern,
 };
 use crate::{Result, Sel, Session};
-use solidcraft_kernel::api::record::brep::{Curve, Frame};
-use solidcraft_kernel::curves::{EllipseClosest, EllipseTarget};
+use tanit_kernel::api::record::brep::{Curve, Frame};
+use tanit_kernel::curves::{EllipseClosest, EllipseTarget};
 
 /// Geometry of a picked item, as points or triangles.
 enum Geo {
@@ -108,7 +108,7 @@ fn fit_circle(pts: &[Vec3], tol: f64) -> Option<(Vec3, UnitVec3, f64)> {
 /// The round shape of mesh edge `index` of body `b`: from the kernel's exact curve when it
 /// is the same edge (its ends on the polyline), else fitted to the polyline's points; and
 /// whether it is the exact one.
-fn edge_round(b: &solidcraft_doc::ModelBody, m: &Mesh, index: usize, whole: bool) -> Option<(Shape, bool)> {
+fn edge_round(b: &tanit_doc::ModelBody, m: &Mesh, index: usize, whole: bool) -> Option<(Shape, bool)> {
     edge_round_within(b, m, index, whole, edge_tolerance(m))
 }
 
@@ -119,9 +119,9 @@ fn edge_tolerance(m: &Mesh) -> f64 {
 
 /// [`edge_round`] with the mesh's tolerance already worked out: finding it reads every vertex of
 /// the mesh, which a caller going through many edges should do once.
-fn edge_round_within(b: &solidcraft_doc::ModelBody, m: &Mesh, index: usize, whole: bool, tol: f64) -> Option<(Shape, bool)> {
+fn edge_round_within(b: &tanit_doc::ModelBody, m: &Mesh, index: usize, whole: bool, tol: f64) -> Option<(Shape, bool)> {
     let pts = m.edges.get(index)?;
-    let exact = solidcraft_kernel::edge_circle(&b.body, index).filter(|c| {
+    let exact = tanit_kernel::edge_circle(&b.body, index).filter(|c| {
         let ends = [pts.first(), pts.last()].into_iter().flatten().all(|p| p.dist(c.start).min(p.dist(c.end)) <= tol * 10.0);
         let on = pts.iter().all(|p| (p.dist(c.center) - c.radius).abs() <= tol * 10.0);
         ends && on
@@ -154,7 +154,7 @@ fn curve_len(shape: &Shape, exact: bool, polyline: f64) -> f64 {
 /// ([`curve_len`]), else its exact curve's, as `model.edges` lists it (#25739), when the kernel
 /// has the curve and it is the same edge (its ends on the polyline's); else the polyline's, which
 /// runs inside a curve.
-fn body_edge_len(b: &solidcraft_doc::ModelBody, index: usize, pts: &[Vec3], round: Option<(Shape, bool)>, tol: f64) -> f64 {
+fn body_edge_len(b: &tanit_doc::ModelBody, index: usize, pts: &[Vec3], round: Option<(Shape, bool)>, tol: f64) -> f64 {
     let polyline = polyline_len(pts);
     if let Some((shape @ Shape::Round { .. }, true)) = round {
         return curve_len(&shape, true, polyline);
@@ -163,8 +163,8 @@ fn body_edge_len(b: &solidcraft_doc::ModelBody, index: usize, pts: &[Vec3], roun
         let edge = b.body.edge_exact(index)?;
         let interval = Some(edge.interval);
         let curve = edge.form.unwrap_or(edge.curve);
-        let length = solidcraft_kernel::curves::arc_length(&curve, interval).ok()?;
-        let end = |from_end: bool| solidcraft_kernel::curves::point_at_arc_length(&curve, interval, from_end, 0.0).ok().map(|p| Vec3::from(p.point));
+        let length = tanit_kernel::curves::arc_length(&curve, interval).ok()?;
+        let end = |from_end: bool| tanit_kernel::curves::point_at_arc_length(&curve, interval, from_end, 0.0).ok().map(|p| Vec3::from(p.point));
         let (start, end) = (end(false)?, end(true)?);
         let ends = [pts.first(), pts.last()].into_iter().flatten().all(|p| p.dist(start).min(p.dist(end)) <= tol * 10.0);
         // A polyline through points of a curve is never longer than the curve.
@@ -190,10 +190,10 @@ fn arc_points(center: Vec3, axis: UnitVec3, start: Vec3, angle: f64) -> Vec<Vec3
 /// sketch, else the last sketch with that id.
 pub(super) fn sketch_of<'a>(
     s: &Session,
-    st: &'a solidcraft_doc::ModelState,
+    st: &'a tanit_doc::ModelState,
     sketch: Option<u64>,
-    has: impl Fn(&solidcraft_sketch::Sketch) -> bool,
-) -> Option<&'a solidcraft_doc::SolvedSketch> {
+    has: impl Fn(&tanit_sketch::Sketch) -> bool,
+) -> Option<&'a tanit_doc::SolvedSketch> {
     if let Some(id) = sketch {
         return st.sketch(id);
     }
@@ -205,8 +205,8 @@ pub(super) fn sketch_of<'a>(
 
 /// The kind of a picked sketch curve that Measure doesn't read (the picks it does read are line,
 /// circle and arc), so the refusal can name it.
-fn unmeasured_curve(s: &Session, st: &solidcraft_doc::ModelState, sel: &Sel) -> Option<&'static str> {
-    use solidcraft_sketch::CurveKind;
+fn unmeasured_curve(s: &Session, st: &tanit_doc::ModelState, sel: &Sel) -> Option<&'static str> {
+    use tanit_sketch::CurveKind;
     let (ss, id) = match sel {
         Sel::SketchCurve { id, sketch } => (sketch_of(s, st, *sketch, |sk| sk.curve_index(id).is_some())?, id),
         Sel::ExternalSketchCurve { sketch, id } => (sketch_of(s, st, Some(*sketch), |_| true)?, id),
@@ -220,8 +220,8 @@ fn unmeasured_curve(s: &Session, st: &solidcraft_doc::ModelState, sel: &Sel) -> 
     }
 }
 
-fn sketch_curve(ss: &solidcraft_doc::SolvedSketch, id: &str) -> Option<Item> {
-    use solidcraft_sketch::CurveKind;
+fn sketch_curve(ss: &tanit_doc::SolvedSketch, id: &str) -> Option<Item> {
+    use tanit_sketch::CurveKind;
     let sk = &ss.sketch;
     let Some(index) = sk.curve_index(id) else { return sketch_wire(sk, id) };
     let c = sk.curves.get(index)?;
@@ -253,7 +253,7 @@ fn sketch_curve(ss: &solidcraft_doc::SolvedSketch, id: &str) -> Option<Item> {
         // An ellipse measures its exact length, not its drawn polyline's (#21129).
         CurveKind::Ellipse { c, m, r } => {
             let (center, major) = (at(c)?, at(m)?);
-            let length = solidcraft_kernel::curves::ellipse_length_in_plane(center.into(), major.into(), (*normal).into(), r).ok()?;
+            let length = tanit_kernel::curves::ellipse_length_in_plane(center.into(), major.into(), (*normal).into(), r).ok()?;
             let pts: Vec<Vec3> = sk.polyline(index).into_iter().map(|p| ss.plane.to_world(p)).collect();
             let json = json!({"type": "sketch_curve", "id": id, "length_mm": length});
             // Its distance to other items is found on the ellipse itself, not on the polyline
@@ -284,7 +284,7 @@ fn sketch_curve(ss: &solidcraft_doc::SolvedSketch, id: &str) -> Option<Item> {
 /// A curve drawn in a 3D sketch, or a linked 3D curve (a wire, #14051), whose points are in world
 /// coordinates: a line measures as a line, an exact arc as its circle, and any other curve along
 /// its points. A single point is not a curve.
-fn sketch_wire(sk: &solidcraft_sketch::Sketch, id: &str) -> Option<Item> {
+fn sketch_wire(sk: &tanit_sketch::Sketch, id: &str) -> Option<Item> {
     let w = sk.wires.get(sk.wire_index(id)?)?;
     let mut json = json!({"type": "sketch_curve", "id": id});
     if let Some(arc) = w.arc {
@@ -329,7 +329,7 @@ fn sketch_wire(sk: &solidcraft_sketch::Sketch, id: &str) -> Option<Item> {
 
 /// A profile (closed region of a sketch): its area, and when it is a circle or a slot, its
 /// sizes.
-fn profile(ss: &solidcraft_doc::SolvedSketch, index: usize) -> Option<Item> {
+fn profile(ss: &tanit_doc::SolvedSketch, index: usize) -> Option<Item> {
     use cad_values::{Seg2, Vec2};
     let pr = ss.profiles.get(index)?;
     let outline: Vec<Vec3> = pr.region.outer.polyline(1e-3).iter().map(|p| ss.plane.to_world(*p)).collect();
@@ -380,7 +380,7 @@ fn profile(ss: &solidcraft_doc::SolvedSketch, index: usize) -> Option<Item> {
 }
 
 /// A slot this cylindrical face is one end of, from the body's other faces.
-fn face_slot(b: &solidcraft_doc::ModelBody, m: &Mesh, shape: &Shape, pts: &[Vec3]) -> Option<Slot> {
+fn face_slot(b: &tanit_doc::ModelBody, m: &Mesh, shape: &Shape, pts: &[Vec3]) -> Option<Slot> {
     let faces = m.tri_face.iter().map(|f| *f as usize + 1).max().unwrap_or(0);
     if faces > 4000 {
         return None;
@@ -391,16 +391,16 @@ fn face_slot(b: &solidcraft_doc::ModelBody, m: &Mesh, shape: &Shape, pts: &[Vec3
             v.extend(tri);
         }
     }
-    let surfaces: Vec<(solidcraft_kernel::FaceSurface, Vec<Vec3>)> =
+    let surfaces: Vec<(tanit_kernel::FaceSurface, Vec<Vec3>)> =
         verts.into_iter().enumerate().filter_map(|(i, v)| Some((face_surface_of(b, i)?, v))).collect();
     super::measure_shape::slot_from_faces(shape, pts, &surfaces)
 }
 
 /// The surface face `index` of `b` lies on.
-pub(crate) fn face_surface_of(b: &solidcraft_doc::ModelBody, index: usize) -> Option<solidcraft_kernel::FaceSurface> {
+pub(crate) fn face_surface_of(b: &tanit_doc::ModelBody, index: usize) -> Option<tanit_kernel::FaceSurface> {
     #[cfg(test)]
     SURFACES_READ.with(|n| n.set(n.get() + 1));
-    solidcraft_kernel::face_surface(&b.body, index)
+    tanit_kernel::face_surface(&b.body, index)
 }
 
 #[cfg(test)]
@@ -410,13 +410,13 @@ thread_local! {
 }
 
 /// `sel` in the placed model `st`.
-fn describe(s: &Session, st: &solidcraft_doc::ModelState, sel: &Sel) -> Option<Item> {
+fn describe(s: &Session, st: &tanit_doc::ModelState, sel: &Sel) -> Option<Item> {
     describe_as(s, st, sel, true)
 }
 
 /// [`describe`], with an edge's length, a face's area, perimeter and the slot it ends only when
 /// `measure`: finding the slot reads the surface of every face of the body.
-fn describe_as(s: &Session, st: &solidcraft_doc::ModelState, sel: &Sel, measure: bool) -> Option<Item> {
+fn describe_as(s: &Session, st: &tanit_doc::ModelState, sel: &Sel, measure: bool) -> Option<Item> {
     match sel {
         Sel::Plane { name, feature } => {
             let (point, normal) = plane_named(s, name, *feature)?;
@@ -529,10 +529,10 @@ fn describe_as(s: &Session, st: &solidcraft_doc::ModelState, sel: &Sel, measure:
             let verts: Vec<Vec3> = tris.iter().flat_map(|t| t.iter().copied()).collect();
             let surface = face_surface_of(b, *index);
             let shape = match surface {
-                Some(solidcraft_kernel::FaceSurface::Cylinder { origin, axis, radius }) => {
+                Some(tanit_kernel::FaceSurface::Cylinder { origin, axis, radius }) => {
                     super::measure_shape::cylinder(origin, axis, radius, &verts).unwrap_or(Shape::Other)
                 }
-                Some(solidcraft_kernel::FaceSurface::Plane { normal, point }) if planar.is_some() => Shape::Plane { point, normal },
+                Some(tanit_kernel::FaceSurface::Plane { normal, point }) if planar.is_some() => Shape::Plane { point, normal },
                 None => match (planar, verts.first()) {
                     (Some(normal), Some(point)) => Shape::Plane { point: *point, normal },
                     _ => Shape::Other,
@@ -638,7 +638,7 @@ pub(crate) fn measured_shape(s: &Session, sel: &Sel) -> Option<(Shape, Vec<Vec3>
 /// `inspect.measure` gives it (length, area, volume, radius…), its direction where it has one
 /// (a planar face's normal, a straight edge's direction) and, for an edge, whether it is a line,
 /// a circle, an arc or another curve.
-pub(super) fn resolve(s: &Session, st: &solidcraft_doc::ModelState, sel: &Sel) -> Option<(Value, Option<Vec3>)> {
+pub(super) fn resolve(s: &Session, st: &tanit_doc::ModelState, sel: &Sel) -> Option<(Value, Option<Vec3>)> {
     let item = describe(s, st, sel)?;
     let mut json = item.json;
     if matches!(sel, Sel::Edge { .. }) {
@@ -734,7 +734,7 @@ fn exact_min(a: &Shape, b: &Shape, anchor: Option<Vec3>, unbounded: (bool, bool)
 /// the point on the item, and whether the answer is exact. A body is measured on its exact
 /// surfaces, and a mesh body's triangles are its geometry; anything else is read off the display
 /// mesh.
-fn gap_to_datum_plane(st: &solidcraft_doc::ModelState, plane: &Item, other: &Item) -> Option<(f64, Vec3, Vec3, bool)> {
+fn gap_to_datum_plane(st: &tanit_doc::ModelState, plane: &Item, other: &Item) -> Option<(f64, Vec3, Vec3, bool)> {
     let Shape::Plane { point, normal } = plane.shape else { return None };
     let normal = normal.vec();
     let body = match &other.exact {
@@ -760,10 +760,10 @@ fn gap_to_datum_plane(st: &solidcraft_doc::ModelState, plane: &Item, other: &Ite
 /// [`gap_to_datum_plane`] of a B-rep body, on its exact surfaces: each of its separate pieces
 /// reaches from one level above the plane to another, and the nearest piece gives the gap.
 /// `None` where the kernel can't say, or finds no point of the body that far from the plane.
-fn body_gap_to_plane(body: &solidcraft_kernel::Body, point: Vec3, normal: Vec3) -> Option<(f64, Vec3, Vec3)> {
-    let mut nearest: Option<(f64, f64, solidcraft_kernel::Body)> = None;
+fn body_gap_to_plane(body: &tanit_kernel::Body, point: Vec3, normal: Vec3) -> Option<(f64, Vec3, Vec3)> {
+    let mut nearest: Option<(f64, f64, tanit_kernel::Body)> = None;
     for lump in body.lumps().ok()? {
-        let [low, high] = solidcraft_kernel::levels_along_direction(&lump, point, normal).ok()?;
+        let [low, high] = tanit_kernel::levels_along_direction(&lump, point, normal).ok()?;
         let (d, side) = cad_geom::plane_geom::gap_of_levels(low, high);
         if nearest.as_ref().is_none_or(|(best, ..)| d < *best) {
             nearest = Some((d, side, lump));
@@ -772,7 +772,7 @@ fn body_gap_to_plane(body: &solidcraft_kernel::Body, point: Vec3, normal: Vec3) 
     let (d, side, lump) = nearest?;
     let faces: Vec<usize> = (0..lump.face_count()).collect();
     let closest = |p: Vec3| {
-        let found = solidcraft_kernel::point_closest(p, &lump, solidcraft_kernel::Members::Faces(&faces));
+        let found = tanit_kernel::point_closest(p, &lump, tanit_kernel::Members::Faces(&faces));
         found.ok().flatten().map(|c| c.to)
     };
     let bounds = lump.exact_bounds().ok()?;
@@ -791,7 +791,7 @@ fn body_gap_to_plane(body: &solidcraft_kernel::Body, point: Vec3, normal: Vec3) 
 /// How far another item reaches from a datum plane, which runs on for ever: the height of its
 /// farthest point on either side. Returns the distance, the point on the plane and the point on
 /// the item. A body is searched on its exact surfaces; anything else is read off the display mesh.
-fn farthest_from_datum_plane(st: &solidcraft_doc::ModelState, plane: &Item, other: &Item) -> Option<(f64, Vec3, Vec3)> {
+fn farthest_from_datum_plane(st: &tanit_doc::ModelState, plane: &Item, other: &Item) -> Option<(f64, Vec3, Vec3)> {
     let Shape::Plane { point, normal } = plane.shape else { return None };
     let normal = normal.vec();
     if let Some(Exact::Body { body }) = &other.exact
@@ -808,10 +808,10 @@ fn farthest_from_datum_plane(st: &solidcraft_doc::ModelState, plane: &Item, othe
 
 /// [`farthest_from_datum_plane`] of a B-rep body, on its exact surfaces: the farthest of its
 /// separate pieces. `None` where the kernel can't say, or finds no point of a piece that far off.
-fn body_farthest_from_plane(body: &solidcraft_kernel::Body, point: Vec3, normal: Vec3) -> Option<(f64, Vec3, Vec3)> {
-    let mut farthest: Option<(f64, [f64; 2], solidcraft_kernel::Body)> = None;
+fn body_farthest_from_plane(body: &tanit_kernel::Body, point: Vec3, normal: Vec3) -> Option<(f64, Vec3, Vec3)> {
+    let mut farthest: Option<(f64, [f64; 2], tanit_kernel::Body)> = None;
     for lump in body.lumps().ok()? {
-        let [low, high] = solidcraft_kernel::levels_along_direction(&lump, point, normal).ok()?;
+        let [low, high] = tanit_kernel::levels_along_direction(&lump, point, normal).ok()?;
         let d = low.abs().max(high.abs());
         if farthest.as_ref().is_none_or(|(best, ..)| d > *best) {
             farthest = Some((d, [low, high], lump));
@@ -820,7 +820,7 @@ fn body_farthest_from_plane(body: &solidcraft_kernel::Body, point: Vec3, normal:
     let (d, [low, high], lump) = farthest?;
     let faces: Vec<usize> = (0..lump.face_count()).collect();
     let closest = |p: Vec3| {
-        let found = solidcraft_kernel::point_closest(p, &lump, solidcraft_kernel::Members::Faces(&faces));
+        let found = tanit_kernel::point_closest(p, &lump, tanit_kernel::Members::Faces(&faces));
         found.ok().flatten().map(|c| c.to)
     };
     let bounds = lump.exact_bounds().ok()?;
@@ -891,8 +891,8 @@ fn closest(a: &Item, b: &Item) -> Option<(Vec3, Vec3)> {
 /// vertices against one another, bounded sketch lines against trimmed body faces, and two whole
 /// bodies against each other. Returns `None` for unsupported pairs and mesh bodies, whose
 /// triangles are their geometry.
-fn exact_closest(st: &solidcraft_doc::ModelState, a: &Item, b: &Item) -> std::result::Result<Option<solidcraft_kernel::BodyDistance>, String> {
-    use solidcraft_kernel::{BodyDistance, Members, edges_closest, faces_closest, point_closest, segment_closest};
+fn exact_closest(st: &tanit_doc::ModelState, a: &Item, b: &Item) -> std::result::Result<Option<tanit_kernel::BodyDistance>, String> {
+    use tanit_kernel::{BodyDistance, Members, edges_closest, faces_closest, point_closest, segment_closest};
     let body = |name: &str| st.body(name).map(|b| &b.body).ok_or_else(|| format!("no body named '{name}'"));
     let swap = |d: Option<BodyDistance>| d.map(|d| BodyDistance { from: d.to, to: d.from, ..d });
     #[cfg(test)]
@@ -993,7 +993,7 @@ struct Pick {
 
 /// Resolves a face or edge pick to the [`Sel`] it means, merging the two kernel halves of one
 /// visible item (a split cylinder's patches, a circle's two arcs) into one measurement target.
-fn resolve_pick(st: &solidcraft_doc::ModelState, face: bool, value: &Value) -> std::result::Result<Sel, String> {
+fn resolve_pick(st: &tanit_doc::ModelState, face: bool, value: &Value) -> std::result::Result<Sel, String> {
     let Pick { body, point, index } = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
     let b = st.body(&body).ok_or_else(|| format!("no body named '{body}'"))?;
     let m = b.mesh();
@@ -1006,13 +1006,13 @@ fn resolve_pick(st: &solidcraft_doc::ModelState, face: bool, value: &Value) -> s
     if face {
         let index = match index {
             Some(i) => i,
-            None => solidcraft_doc::appearance::face_index_at(b, point).ok_or_else(|| format!("no face of '{body}' at the picked point"))?,
+            None => tanit_doc::appearance::face_index_at(b, point).ok_or_else(|| format!("no face of '{body}' at the picked point"))?,
         };
         let index = m.surface_patch(index).first().copied().unwrap_or(index);
         return Ok(Sel::Face { body, index, point });
     }
     let resolved = edge_index(&m, index, point)
-        .filter(|&i| index.is_some() || m.edges.get(i).is_some_and(|e| polyline_dist(e, point) <= solidcraft_doc::appearance::pick_tolerance(b)))
+        .filter(|&i| index.is_some() || m.edges.get(i).is_some_and(|e| polyline_dist(e, point) <= tanit_doc::appearance::pick_tolerance(b)))
         .or(index)
         .ok_or_else(|| format!("no edge of '{body}' at the picked point"))?;
     let index = m.circular_rim(resolved).first().copied().unwrap_or(resolved);
@@ -1028,15 +1028,15 @@ fn spacing(cmd: &str, items: &[Item]) -> Result<Spacing> {
         let Shape::Round { center, axis, .. } = item.shape else { return Err(bad(cmd, MEASURE_ITEM_COUNT)) };
         rounds.push((center.into(), Vec3::from(axis).into()));
     }
-    let k = solidcraft_feature_holes::ops::hole_spacing::spacing(&rounds).map_err(|e| {
+    let k = tanit_feature_holes::ops::hole_spacing::spacing(&rounds).map_err(|e| {
         // The kernel's words, without the name of its routine.
         let words = e.to_string();
         bad(cmd, words.split_once(": ").map_or(words.as_str(), |(_, reason)| reason).to_owned())
     })?;
     let pattern = match k.pattern {
-        solidcraft_feature_holes::ops::hole_spacing::Pattern::Line => SpacingPattern::Line,
-        solidcraft_feature_holes::ops::hole_spacing::Pattern::Circle => SpacingPattern::Circle,
-        solidcraft_feature_holes::ops::hole_spacing::Pattern::None => SpacingPattern::None,
+        tanit_feature_holes::ops::hole_spacing::Pattern::Line => SpacingPattern::Line,
+        tanit_feature_holes::ops::hole_spacing::Pattern::Circle => SpacingPattern::Circle,
+        tanit_feature_holes::ops::hole_spacing::Pattern::None => SpacingPattern::None,
     };
     Ok(Spacing {
         pattern,
@@ -1181,13 +1181,9 @@ pub(crate) fn measure_items(s: &Session, items: &Value) -> Result<Value> {
         let ellipse = |x: &Item| if let Some(Exact::Ellipse(e)) = &x.exact { Some(e.clone()) } else { None };
         let whole = [0.0, std::f64::consts::TAU];
         let found = match (ellipse(a), ellipse(b)) {
-            (Some(e), _) => ellipse_target(b, unbounded(1)).map(|t| solidcraft_kernel::curves::ellipse_closest(&e, whole, &t)),
+            (Some(e), _) => ellipse_target(b, unbounded(1)).map(|t| tanit_kernel::curves::ellipse_closest(&e, whole, &t)),
             (None, Some(e)) => ellipse_target(a, unbounded(0)).map(|t| {
-                solidcraft_kernel::curves::ellipse_closest(&e, whole, &t).map(|c| EllipseClosest {
-                    on_ellipse: c.on_target,
-                    on_target: c.on_ellipse,
-                    ..c
-                })
+                tanit_kernel::curves::ellipse_closest(&e, whole, &t).map(|c| EllipseClosest { on_ellipse: c.on_target, on_target: c.on_ellipse, ..c })
             }),
             (None, None) => None,
         };
@@ -1206,7 +1202,7 @@ pub(crate) fn measure_items(s: &Session, items: &Value) -> Result<Value> {
                     ));
                 }
             }
-            Some(Err(e)) if solidcraft_kernel::watch::cancelled() || e.0.to_lowercase().contains("cancel") => {
+            Some(Err(e)) if tanit_kernel::watch::cancelled() || e.0.to_lowercase().contains("cancel") => {
                 return Err(crate::EngineError::Cancelled("measure".into()));
             }
             _ if has_ellipse && out.distance_mm.is_some() => {

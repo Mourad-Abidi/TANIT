@@ -10,12 +10,12 @@ use crate::{
 };
 use cad_values::Vec3;
 use serde_json::{Map, Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     Sel,
     doc::{CellGridMode, Direction, FeatureKind, ProfileSel, expr::Kind as ValueKind},
     geom::Vec3Geom as _,
 };
-use solidcraft_feature_cell_grid::data::{CellShape, Clip, DotGrid};
+use tanit_feature_cell_grid::data::{CellShape, Clip, DotGrid};
 
 /// The command's keywords, in the order of the choice rows.
 const SHAPES: [&str; 7] = ["hexagon", "square", "triangle", "circle", "polygon", "sketch", "voronoi"];
@@ -471,7 +471,7 @@ pub fn for_feature(app: &SolveApp, kind: &FeatureKind) -> Option<(Kind, Vec<SelI
     else {
         return None;
     };
-    let length = |e: &solidcraft_engine::doc::Expr| shown_expr(e, ValueKind::Length);
+    let length = |e: &tanit_engine::doc::Expr| shown_expr(e, ValueKind::Length);
     let defaults = CellGrid::default();
     let c = CellGrid {
         mode: match mode {
@@ -563,7 +563,7 @@ fn anchor_point(app: &SolveApp, pick: &Sel) -> Option<Vec3> {
         Sel::ConstructionPoint { name, feature } => {
             // The session's world already has a component's construction where it is placed. The
             // picked point by its id when the pick carries one: another can share its name (#28984).
-            let solidcraft_engine::doc::construct::ConstructGeom::Point(p) =
+            let tanit_engine::doc::construct::ConstructGeom::Point(p) =
                 world.construct.iter().find(|c| feature.map_or(c.name == *name, |id| c.feature == id))?.geom
             else {
                 return None;

@@ -17,11 +17,11 @@ fn refused(s: &mut Session, p: Value) -> String {
 }
 
 fn volume(s: &Session, name: &str) -> f64 {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume
+    tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().volume
 }
 
 fn area(s: &Session, name: &str) -> f64 {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().area
+    tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().area
 }
 
 fn face_count(s: &Session, name: &str) -> usize {
@@ -369,9 +369,9 @@ fn a_rebuild_s_report_is_kept_with_the_saved_model() {
     let id = r["feature"].as_u64().unwrap();
     let made = s.model.result(id).and_then(|res| res.state.net_edit_report(id)).cloned().expect("the rebuild's report");
     let saved = s.model.saved(&s.doc).unwrap();
-    let bytes = solidcraft_io::write_design_container_with_cache(&s.doc, solidcraft_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
-    let (doc, cache) = solidcraft_io::read_design_with_model(&bytes).unwrap();
-    let reopened = solidcraft_doc::Model::adopt(&doc, &cache.expect("the saved model")).unwrap();
+    let bytes = tanit_io::write_design_container_with_cache(&s.doc, tanit_io::DesignCompression::Fast, None, Some(&saved)).unwrap();
+    let (doc, cache) = tanit_io::read_design_with_model(&bytes).unwrap();
+    let reopened = tanit_doc::Model::adopt(&doc, &cache.expect("the saved model")).unwrap();
     assert_eq!(reopened.last_recomputed, 0, "nothing evaluated on open");
     let kept = reopened.result(id).and_then(|res| res.state.net_edit_report(id)).cloned();
     assert_eq!(kept, Some(made));
@@ -402,7 +402,7 @@ fn a_rebuild_replays_with_its_face_names() {
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(count(&mut s, "Lens", LENS_WALL), (11, 2));
     assert_eq!(names(&mut s, "Lens"), named);
-    let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(count(&mut cold, "Lens", LENS_WALL), (11, 2));
     assert!((volume(&cold, "Lens") - 4880.0).abs() <= 1e-6);
     assert_eq!(names(&mut cold, "Lens"), named);
@@ -427,7 +427,7 @@ fn a_face_of_a_moved_component_is_rebuilt_where_it_is_shown() {
         if root {
             run(&mut s, "component.activate", json!({"component": "root"}));
         }
-        let at = solidcraft_doc::apply_point(&frame, Vec3::new(LENS_WALL[0], LENS_WALL[1], LENS_WALL[2]));
+        let at = tanit_doc::apply_point(&frame, Vec3::new(LENS_WALL[0], LENS_WALL[1], LENS_WALL[2]));
         let shown = [at.x, at.y, at.z];
         let r = run(&mut s, "surface.rebuild", json!({"faces": [shown], "degree": {"u": 3, "v": 1}, "spans": {"u": 8, "v": 1}, "tolerance": 1e-6}));
         assert_eq!(r["body"], json!("Lens"), "root active {root}: {r}");
@@ -437,7 +437,7 @@ fn a_face_of_a_moved_component_is_rebuilt_where_it_is_shown() {
         assert_eq!(count(&mut s, "Lens", shown), (13, 2), "root active {root}");
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(count(&mut s, "Lens", shown), (11, 2), "root active {root}");
-        let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(count(&mut cold, "Lens", shown), (11, 2), "root active {root}");
         assert!((volume(&cold, "Lens") - 4880.0).abs() <= 1e-6);
     }
@@ -468,13 +468,13 @@ fn a_point_on_a_curved_face_picks_its_body_not_a_nearer_mesh() {
     let (on, out, sag) = {
         let world = s.world_state().unwrap();
         let b = world.body("Lens").unwrap();
-        let wall = solidcraft_doc::appearance::one_face_at(b, Vec3::new(LENS_WALL[0], LENS_WALL[1], LENS_WALL[2])).unwrap();
+        let wall = tanit_doc::appearance::one_face_at(b, Vec3::new(LENS_WALL[0], LENS_WALL[1], LENS_WALL[2])).unwrap();
         let q = [63.0, 6.0, 10.0];
         let c = b.body.closest_to_point(&[wall], &[], q).unwrap().unwrap();
         let on = Vec3::new(c.to[0], c.to[1], c.to[2]);
         let n = [q[0] - c.to[0], q[1] - c.to[1], q[2] - c.to[2]];
         let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-        let (sag, _) = solidcraft_doc::appearance::nearest_face(b, on).unwrap();
+        let (sag, _) = tanit_doc::appearance::nearest_face(b, on).unwrap();
         (on, [n[0] / len, n[1] / len, n[2] / len], sag)
     };
     assert!(sag > 1e-5, "the point lies off the wall's display triangles: {sag}");
@@ -483,7 +483,7 @@ fn a_point_on_a_curved_face_picks_its_body_not_a_nearer_mesh() {
     run(&mut s, "solid.move", json!({"bodies": ["Shadow"], "translate": [out[0] * shift, out[1] * shift, out[2] * shift]}));
     {
         let world = s.world_state().unwrap();
-        let mesh = |name: &str| solidcraft_doc::appearance::nearest_face(world.body(name).unwrap(), on).unwrap().0;
+        let mesh = |name: &str| tanit_doc::appearance::nearest_face(world.body(name).unwrap(), on).unwrap().0;
         assert!(mesh("Shadow") < mesh("Lens"), "the copy's mesh is the nearer: {} against {}", mesh("Shadow"), mesh("Lens"));
     }
     let r = run(

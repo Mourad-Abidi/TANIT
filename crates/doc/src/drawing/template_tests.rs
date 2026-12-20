@@ -1,6 +1,6 @@
-use solidcraft_geom::cell::{Content, Projection};
-use solidcraft_geom::drawing_sheet::SheetSize;
-use solidcraft_geom::title_block;
+use tanit_geom::cell::{Content, Projection};
+use tanit_geom::drawing_sheet::SheetSize;
+use tanit_geom::title_block;
 
 use super::*;
 use crate::drawing::Sheet;
@@ -139,7 +139,7 @@ fn a_template_applied_gives_each_sheet_its_format() {
 #[test]
 fn a_template_applied_replaces_only_its_sheets_format() {
     let sketch = |id, sheet, name: &str, format| {
-        Arc::new(SheetSketch { id, owner: Owner::Sheet(sheet), name: name.into(), sketch: solidcraft_sketch::Sketch::new(), format })
+        Arc::new(SheetSketch { id, owner: Owner::Sheet(sheet), name: name.into(), sketch: tanit_sketch::Sketch::new(), format })
     };
     let mut template = made("iso-a3-part");
     template.sketches.push(sketch(77, template.sheets[0].id, "New frame", true));
@@ -366,8 +366,8 @@ fn a_template_drops_gdt_and_symbols_with_their_views() {
     use crate::drawing::gdt::{Controls, DatumFeature, FeatureFrame};
     use crate::drawing::symbol::{Piece, PlacedSymbol, Symbol};
     use cad_values::{Seg2, Vec2};
-    use solidcraft_geom::gdt::{Characteristic, DatumReference, Zone, ZoneShape};
-    use solidcraft_geom::paper::line::LineKind;
+    use tanit_geom::gdt::{Characteristic, DatumReference, Zone, ZoneShape};
+    use tanit_geom::paper::line::LineKind;
 
     let mut d = plate();
     let (view, sheet) = (d.views[0].id, d.sheets[0].id);

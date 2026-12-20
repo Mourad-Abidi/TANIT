@@ -2,9 +2,9 @@
 //! on `file.insert_step` and `doc.open`.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_bodies, step_export_products};
+use tanit_derive::json;
+use tanit_kernel::api::record::Vec3;
+use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_bodies, step_export_products};
 
 use super::run;
 use crate::*;
@@ -522,7 +522,7 @@ fn check_linked_step_reread(tag: &str, options: Value) {
     params["path"] = json!(path);
     run(&mut s, "file.insert_step", params);
     let kept = |s: &Session| {
-        let records = matches!(&s.doc.features[0].kind, solidcraft_doc::FeatureKind::Import { records: Some(_), .. });
+        let records = matches!(&s.doc.features[0].kind, tanit_doc::FeatureKind::Import { records: Some(_), .. });
         (body_names(s), extent(s), s.doc.features[0].body_names.clone(), records)
     };
     let before = kept(&s);
@@ -569,7 +569,7 @@ fn an_indexed_step_body_keeps_its_named_root_component() {
         ExportProduct {
             name: "Container".into(),
             bodies: Vec::new(),
-            children: vec![(1, solidcraft_doc::IDENTITY, "Left occurrence".into()), (2, solidcraft_doc::IDENTITY, "Right occurrence".into())],
+            children: vec![(1, tanit_doc::IDENTITY, "Left occurrence".into()), (2, tanit_doc::IDENTITY, "Right occurrence".into())],
         },
         product("Left product", "Left block", &left),
         product("Right product", "Right block", &right),
@@ -668,7 +668,7 @@ fn step_box_with_zero_support_control_row_is_closed() {
     let dir = std::env::temp_dir().join(format!("solidcraft-zero-support-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("box.step");
-    let imported = solidcraft_kernel::step_import(&text).unwrap();
+    let imported = tanit_kernel::step_import(&text).unwrap();
     assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
     assert_eq!(imported.bodies.len(), 1);
     assert!(imported.bodies[0].closed);

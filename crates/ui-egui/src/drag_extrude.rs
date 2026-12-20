@@ -9,8 +9,8 @@
 
 use cad_values::Vec3;
 use egui::Pos2;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::dialogs::{Kind, planar_face};
@@ -29,9 +29,9 @@ const STEPS: [f64; 25] =
 
 /// One ladder unit expressed in model millimetres. Camera zoom changes travel per pixel,
 /// not the increments written to the model (#9035).
-fn step_scale(doc: &solidcraft_engine::doc::Document) -> f64 {
+fn step_scale(doc: &tanit_engine::doc::Document) -> f64 {
     let unit = crate::length_input::unit(doc);
-    let mm_per_unit = solidcraft_engine::doc::expr::unit_info(unit).map_or(1.0, |(_, scale)| scale);
+    let mm_per_unit = tanit_engine::doc::expr::unit_info(unit).map_or(1.0, |(_, scale)| scale);
     if matches!(unit, "in" | "inch") { mm_per_unit / 10.0 } else { mm_per_unit }
 }
 
@@ -238,7 +238,7 @@ pub fn step_note(app: &SolveApp) -> Option<String> {
 /// It sits below the pointer, clear of the distance box at the arrow tip.
 pub fn show(app: &SolveApp, painter: &egui::Painter) {
     let Some(g) = app.viewport.drag_extrude.gesture.as_ref().filter(|g| g.started) else { return };
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let scale = step_scale(&app.session.doc);
     let now = nearest_step(g.step / scale);
     let galley = |i: usize, current: bool| {
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn drag_steps_follow_design_units() {
-        let mut session = solidcraft_engine::Session::default();
+        let mut session = tanit_engine::Session::default();
         assert_eq!(crate::length_input::unit(&session.doc), "mm");
         assert!((STEPS[0] * step_scale(&session.doc) - 0.01).abs() < 1e-12);
         // The first rung still follows the viewport's zoom-dependent snap step.

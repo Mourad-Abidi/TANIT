@@ -2,7 +2,7 @@
 //! `services::step` gave the application before the interface existed.
 
 use solidcore_record::brep::{Brep, Surface};
-use solidcraft_kernel_api::{Exchange, StepRefused};
+use tanit_kernel_api::{Exchange, StepRefused};
 
 use super::Solidcore;
 

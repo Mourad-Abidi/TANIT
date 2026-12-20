@@ -1,7 +1,7 @@
 //! The confirmation and notice prompts share the kit's card: header (icon, title, close), body
 //! and pinned footer. Each keeps its answers (buttons, close, Esc, Enter).
 use serde_json::json;
-use solidcraft_engine::Sel;
+use tanit_engine::Sel;
 
 use crate::scenario::{self, Harness};
 
@@ -321,7 +321,7 @@ fn save_prompt_frames_dont_save_and_clicking_it_discards_for_close_and_quit() {
                 .any(|(_, node)| { node.label() == Some("Don't Save") && node.role() == egui::accesskit::Role::Button }),
             "discard remains an accessible button"
         );
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let mut framed = false;
         for shape in &output.shapes {
             crate::test_support::each_shape(&shape.shape, &mut |s| {

@@ -4,7 +4,7 @@
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
-use solidcraft_engine::crash;
+use tanit_engine::crash;
 
 /// The command's usage, from the same lines the top-level usage lists.
 fn usage() -> String {
@@ -61,7 +61,7 @@ fn replay(report: &Value) -> Result<(), String> {
     let commands = script["commands"].as_array().cloned().unwrap_or_default();
     let mut s = match report["design_path"].as_str() {
         Some(d) => super::load(d)?,
-        None => solidcraft_engine::Session::default(),
+        None => tanit_engine::Session::default(),
     };
     // The ids the session drew from there, so the commands give the same objects the same ids.
     if let Some(seed) = script["ids"].as_u64() {

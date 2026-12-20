@@ -5,8 +5,8 @@ use crate::{
     render_surface::{RenderBodyTarget, bounded_sequence},
 };
 use serde::{Deserialize, Serialize};
-use solidcraft_viewport::{clear_coat::ClearCoat, flakes::FlakeLayer, surface::srgb8_to_linear};
 use std::collections::BTreeSet;
+use tanit_viewport::{clear_coat::ClearCoat, flakes::FlakeLayer, surface::srgb8_to_linear};
 
 /// Matches the existing runtime clear-coat override bound for either executor.
 pub const MAX_COAT_BINDINGS: usize = 64;

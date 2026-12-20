@@ -5,12 +5,12 @@
 //! (`Continuity::built_by`) are kernel-api's; what a construction builds is a kernel's capability
 //! ([`HeldKernel::continuity_levels`]). This table is solidcore's, here in its adapter
 //! (`docs/design/kernel-layer.md` §3, step 6): the router asks the active kernel and falls back to
-//! it (`solidcraft_kernel::continuity`), and so does [`built_by`]. Never a silent downgrade.
+//! it (`tanit_kernel::continuity`), and so does [`built_by`]. Never a silent downgrade.
 //!
-//! [`HeldKernel::continuity_levels`]: solidcraft_kernel_api::HeldKernel::continuity_levels
+//! [`HeldKernel::continuity_levels`]: tanit_kernel_api::HeldKernel::continuity_levels
 
-use solidcraft_kernel_api::Shipped;
-pub use solidcraft_kernel_api::{Construction, Continuity, ContinuityLevels};
+use tanit_kernel_api::Shipped;
+pub use tanit_kernel_api::{Construction, Continuity, ContinuityLevels};
 
 /// The orders solidcore builds for each construction.
 ///

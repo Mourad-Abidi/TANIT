@@ -1,5 +1,5 @@
-use solidcraft_doc::{Document, FeatureKind, MeshData};
-use solidcraft_format::container::digest;
+use tanit_doc::{Document, FeatureKind, MeshData};
+use tanit_format::container::digest;
 
 use super::super::{PackageReader, PackageWriter};
 use super::*;

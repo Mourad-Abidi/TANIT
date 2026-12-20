@@ -8,9 +8,9 @@ use serde_json::json;
 fn old_placed_geometry_pick(s: &Session, o: &JointOrigin, pick: Vec3, face: Option<&str>, edge: Option<&str>) -> Option<Sel> {
     let path = origin_placement(s, o)?;
     let (_, at) = s.doc.path_placement(&path)?;
-    let p = solidcraft_engine::doc::apply_point(&at, pick);
+    let p = tanit_engine::doc::apply_point(&at, pick);
     let st = crate::open_meshing::session_world(s);
-    let own: Vec<&solidcraft_engine::doc::ModelBody> = st.bodies.iter().filter(|b| placement_of_body(s, &b.name).as_ref() == Some(&path)).collect();
+    let own: Vec<&tanit_engine::doc::ModelBody> = st.bodies.iter().filter(|b| placement_of_body(s, &b.name).as_ref() == Some(&path)).collect();
     let named = match (face, edge) {
         (Some(name), _) => own.iter().filter_map(|b| named_face(b, name, p)).min_by(|a, b| a.0.total_cmp(&b.0)),
         (None, Some(name)) => own.iter().filter_map(|b| named_edge(b, name, p)).min_by(|a, b| a.0.total_cmp(&b.0)),
@@ -25,7 +25,7 @@ fn walks() -> usize {
 
 /// A root box, then `n` grounded-free components `C0..` of one 20 mm box each, 30 mm apart.
 fn many_boxes(n: usize) -> Session {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length":20,"width":20,"height":10,"corner":[-60,0,0]})).unwrap();
     for i in 0..n {
         s.execute("component.activate", &json!({"component":"root"})).unwrap();
@@ -53,8 +53,8 @@ fn edge_snap(pick: Vec3) -> Snap {
 fn placed_geometry_pick_matches_the_per_body_reference() {
     let s = many_boxes(12);
     let st = crate::open_meshing::session_world(&s);
-    let face_name = solidcraft_engine::doc::naming::face_names(&st.bodies[1]).first().cloned().unwrap_or_default();
-    let edge_name = solidcraft_engine::doc::naming::edge_names(&st.bodies[1]).first().cloned().unwrap_or_default();
+    let face_name = tanit_engine::doc::naming::face_names(&st.bodies[1]).first().cloned().unwrap_or_default();
+    let edge_name = tanit_engine::doc::naming::edge_names(&st.bodies[1]).first().cloned().unwrap_or_default();
     let mut compared = 0;
     // The root design (occurrence 0), then every component.
     for who in std::iter::once(None).chain((0..12).map(Some)) {
@@ -102,7 +102,7 @@ fn bodies_placed_at_matches_placement_of_body_for_every_path() {
 /// copied inside `Asm`, then `Asm` copied on top of itself and 60 mm along Y. The copies share
 /// the part's own occurrence, so the world names tell the instances apart.
 fn copied_assembly() -> Session {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length":20,"width":20,"height":10,"corner":[-60,0,0]})).unwrap();
     let asm = s.execute("component.create", &json!({"name":"Asm","activate":true})).unwrap()["occurrence"].as_u64().unwrap();
     s.execute("solid.box", &json!({"length":10,"width":10,"height":10,"corner":[0,30,0]})).unwrap();
@@ -157,7 +157,7 @@ fn copies_of_a_sub_assembly_pick_as_before() {
 
 /// [`placement_of_body`] asked of the world `st` rather than the session's: the same code, so
 /// a world with bodies that share a name, or a name no placement has, can be tried.
-fn old_placement(s: &Session, st: &solidcraft_engine::doc::ModelState, body: &str) -> Option<Vec<u64>> {
+fn old_placement(s: &Session, st: &tanit_engine::doc::ModelState, body: &str) -> Option<Vec<u64>> {
     let b = st.body(body)?;
     if s.doc.model_body_component(b) == 0 {
         return Some(Vec::new());

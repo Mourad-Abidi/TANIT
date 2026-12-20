@@ -12,7 +12,7 @@
 //! `sat` codec (a ShapeManager stream decoder that reads ACIS as one dialect), are not built.
 //!
 //! Every file is decoded, and every model read into records, by `crates/cadmpeg`
-//! ([`solidcraft_cadmpeg::import`], and `solidcraft_cadmpeg::staged` for the routes that have not
+//! ([`tanit_cadmpeg::import`], and `tanit_cadmpeg::staged` for the routes that have not
 //! moved behind its API yet); this module chooses the format and keeps what the Import feature
 //! needs. An export writes the design into cadmpeg's model directly (`cadir_out`) and cadmpeg's
 //! writer writes the file (`export`). A cadmpeg-based STEP reader could be added here later and chosen by a setting, to
@@ -35,7 +35,7 @@ pub fn is_freecad_path(path: &str) -> bool {
 /// (a Rhino file can be called `.FCStd`, and a FreeCAD file `.3dm`). Panics inside cadmpeg
 /// become `false`.
 pub fn detects_freecad(bytes: &[u8]) -> bool {
-    solidcraft_cadmpeg::detect(bytes) == Some(solidcraft_cadmpeg::Format::FreeCad)
+    tanit_cadmpeg::detect(bytes) == Some(tanit_cadmpeg::Format::FreeCad)
 }
 
 /// A file read by cadmpeg into an import kept as B-rep records.
@@ -43,7 +43,7 @@ pub fn detects_freecad(bytes: &[u8]) -> bool {
 pub struct RecordsRead {
     /// The records; their `system` is the program that wrote the file, named as SolidCraft's own
     /// reader names it: a STEP header's originating system, an IGES file's native system ID.
-    pub records: solidcraft_kernel::ImportRecords,
+    pub records: tanit_kernel::ImportRecords,
     /// What cadmpeg could not bring over.
     pub warnings: Vec<String>,
     /// Whether the contents are a FreeCAD design.
@@ -89,7 +89,7 @@ fn step_producer(bytes: &[u8]) -> Producer {
     for _ in 0..STEP_HEADER_ENDS {
         let Some(end) = next_end_section(&text, from) else { break };
         let header = format!("{};\nEND-ISO-10303-21;\n", text.get(..end).unwrap_or_default());
-        if let Ok(ex) = solidcraft_kernel::api::record::step::p21::parse(&header) {
+        if let Ok(ex) = tanit_kernel::api::record::step::p21::parse(&header) {
             return Producer { system: ex.originating_system, preprocessor: ex.preprocessor, description: ex.description };
         }
         from = end;
@@ -438,11 +438,11 @@ fn cadmpeg_limit() -> u64 {
 /// How SolidCraft reads a file with `crates/cadmpeg`: the import size limit ([`cadmpeg_limit`]),
 /// and an IGES file's program named as SolidCraft's own IGES reader names it, its text encoding
 /// detected ([`crate::iges_decoder`]).
-fn cadmpeg_options(name: &str) -> solidcraft_cadmpeg::ImportOptions {
-    solidcraft_cadmpeg::ImportOptions {
+fn cadmpeg_options(name: &str) -> tanit_cadmpeg::ImportOptions {
+    tanit_cadmpeg::ImportOptions {
         max_bytes: cadmpeg_limit(),
-        iges_system: |global| solidcraft_kernel::iges_native_system_bytes(global, &crate::iges_decoder(global)),
-        ..solidcraft_cadmpeg::ImportOptions::new(name)
+        iges_system: |global| tanit_kernel::iges_native_system_bytes(global, &crate::iges_decoder(global)),
+        ..tanit_cadmpeg::ImportOptions::new(name)
     }
 }
 
@@ -457,9 +457,9 @@ fn extension(name: &str) -> String {
 }
 
 /// `imported` as an import kept as B-rep records, with what cadmpeg could not bring over.
-fn records_read(imported: solidcraft_cadmpeg::Imported) -> RecordsRead {
+fn records_read(imported: tanit_cadmpeg::Imported) -> RecordsRead {
     RecordsRead {
-        freecad: imported.format == solidcraft_cadmpeg::Format::FreeCad,
+        freecad: imported.format == tanit_cadmpeg::Format::FreeCad,
         records: imported.records,
         warnings: imported.warnings,
         preprocessor: String::new(),
@@ -472,18 +472,18 @@ fn records_read(imported: solidcraft_cadmpeg::Imported) -> RecordsRead {
 /// contents say which of the two it is (a Rhino file can be called `.FCStd`), the name only where
 /// they do not. Panics inside cadmpeg or the reader become errors.
 pub fn native_cad_records(bytes: &[u8], file: &str) -> Result<RecordsRead, String> {
-    use solidcraft_cadmpeg::Format;
+    use tanit_cadmpeg::Format;
     let name = file_name(file);
     let ext = extension(&name);
     if !NATIVE_CAD_EXTS.contains(&ext.as_str()) {
         return Err(format!("{name}: not supported (FreeCAD .FCStd and Rhino .3dm only)"));
     }
-    let format = match solidcraft_cadmpeg::detect(bytes) {
+    let format = match tanit_cadmpeg::detect(bytes) {
         Some(f @ (Format::FreeCad | Format::Rhino)) => f,
         _ if ext == "fcstd" => Format::FreeCad,
         _ => Format::Rhino,
     };
-    solidcraft_cadmpeg::import(bytes, format, &cadmpeg_options(&name)).map(records_read).map_err(|e| e.to_string())
+    tanit_cadmpeg::import(bytes, format, &cadmpeg_options(&name)).map(records_read).map_err(|e| e.to_string())
 }
 
 /// Read a STEP file (`file` is its name) with cadmpeg's STEP decoder into an import kept as
@@ -493,11 +493,9 @@ pub fn native_cad_records(bytes: &[u8], file: &str) -> Result<RecordsRead, Strin
 /// reader become errors.
 pub fn cadmpeg_step_records(bytes: &[u8], file: &str) -> Result<RecordsRead, String> {
     let name = file_name(file);
-    solidcraft_kernel::guard("cadmpeg STEP import", || step_records(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(|e| {
-        match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
-            e => e.to_string(),
-        }
+    tanit_kernel::guard("cadmpeg STEP import", || step_records(&name, bytes).map_err(tanit_kernel::KernelError::Invalid)).map_err(|e| match e {
+        tanit_kernel::KernelError::Invalid(m) => m,
+        e => e.to_string(),
     })
 }
 
@@ -510,7 +508,7 @@ fn step_records(name: &str, bytes: &[u8]) -> Result<RecordsRead, String> {
     crate::limits::check(crate::limits::Kind::Step, bytes.len() as u64).map_err(|e| format!("{name}: {e}"))?;
     let prepared = normalize_step_file_schema(bytes);
     let producer = step_producer(&prepared);
-    let (records, warnings) = solidcraft_cadmpeg::staged::step_records(name, &prepared, &producer.system, limit)?;
+    let (records, warnings) = tanit_cadmpeg::staged::step_records(name, &prepared, &producer.system, limit)?;
     Ok(RecordsRead { records, warnings, freecad: false, preprocessor: producer.preprocessor, description: producer.description })
 }
 
@@ -523,7 +521,7 @@ pub fn cadmpeg_iges_records(bytes: &[u8], file: &str) -> Result<RecordsRead, Str
     if !matches!(extension(&name).as_str(), "igs" | "iges") {
         return Err(format!("{name}: not an IGES file (.igs or .iges)"));
     }
-    solidcraft_cadmpeg::import(bytes, solidcraft_cadmpeg::Format::Iges, &cadmpeg_options(&name)).map(records_read).map_err(|e| e.to_string())
+    tanit_cadmpeg::import(bytes, tanit_cadmpeg::Format::Iges, &cadmpeg_options(&name)).map(records_read).map_err(|e| e.to_string())
 }
 
 /// A FreeCAD file's design history rebuilt as features (sketches, Pad and Pocket, Revolution and
@@ -533,15 +531,15 @@ pub fn cadmpeg_iges_records(bytes: &[u8], file: &str) -> Result<RecordsRead, Str
 /// cadmpeg reader). Rhino files carry no such history.
 pub fn native_cad_design(bytes: &[u8], file: &str) -> Result<NativeDesign, String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    let design = solidcraft_kernel::guard("cadmpeg design", || convert::design(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid))
-        .map_err(|e| match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
+    let design =
+        tanit_kernel::guard("cadmpeg design", || convert::design(&name, bytes).map_err(tanit_kernel::KernelError::Invalid)).map_err(|e| match e {
+            tanit_kernel::KernelError::Invalid(m) => m,
             e => e.to_string(),
         })?;
     let rebuilt = design::evaluate(&design.doc)?;
     let file_solids = crate::step_import_feature(bytes, file).map_err(|e| e.to_string())?;
     let skip = match &file_solids.kind {
-        solidcraft_doc::FeatureKind::Import { skip, .. } => skip.clone(),
+        tanit_doc::FeatureKind::Import { skip, .. } => skip.clone(),
         _ => Vec::new(),
     };
     let theirs: Vec<_> = file_solids.import.bodies.iter().zip(0u64..).filter(|(_, i)| !skip.contains(i)).map(|(b, _)| b.body.clone()).collect();
@@ -554,11 +552,9 @@ pub fn native_cad_design(bytes: &[u8], file: &str) -> Result<NativeDesign, Strin
 /// sketch that cannot be read is left out with a warning; an error when none can be.
 pub fn native_cad_sketches(bytes: &[u8], file: &str) -> Result<NativeDesign, String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg sketches", || convert::sketches(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(|e| {
-        match e {
-            solidcraft_kernel::KernelError::Invalid(m) => m,
-            e => e.to_string(),
-        }
+    tanit_kernel::guard("cadmpeg sketches", || convert::sketches(&name, bytes).map_err(tanit_kernel::KernelError::Invalid)).map_err(|e| match e {
+        tanit_kernel::KernelError::Invalid(m) => m,
+        e => e.to_string(),
     })
 }
 
@@ -568,7 +564,7 @@ pub fn native_cad_sketches(bytes: &[u8], file: &str) -> Result<NativeDesign, Str
 /// own error then stands); else the sketches, or why none can be read.
 pub fn native_cad_shapeless_sketches(bytes: &[u8], file: &str) -> Option<Result<NativeDesign, String>> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg sketches", || Ok(convert::shapeless_sketches(&name, bytes))).ok().flatten()
+    tanit_kernel::guard("cadmpeg sketches", || Ok(convert::shapeless_sketches(&name, bytes))).ok().flatten()
 }
 
 mod design;
@@ -611,14 +607,14 @@ pub struct CadmpegOptions {
     pub omit_instance_suffix: bool,
 }
 
-pub use solidcraft_cadmpeg::{DecalPlan, OpticsPlan, SurfaceMap, SurfacePlan};
+pub use tanit_cadmpeg::{DecalPlan, OpticsPlan, SurfaceMap, SurfacePlan};
 
 impl CadmpegOptions {
     /// Whether an export of `bodies` (all when empty) of `doc` writes the physics
     /// [`Self::physics`] asks for: only the whole design, with its components, each placed
     /// rigidly. Otherwise each body is written where the world shows it, without physics.
-    pub fn physics_fits(doc: &solidcraft_doc::Document, bodies: &[String]) -> bool {
-        bodies.is_empty() && !doc.occurrences.is_empty() && doc.occurrences.iter().all(|o| solidcraft_doc::is_placement(&o.transform))
+    pub fn physics_fits(doc: &tanit_doc::Document, bodies: &[String]) -> bool {
+        bodies.is_empty() && !doc.occurrences.is_empty() && doc.occurrences.iter().all(|o| tanit_doc::is_placement(&o.transform))
     }
 }
 pub(crate) use export::FREECAD_REFUSED;
@@ -635,29 +631,29 @@ pub(crate) use export::FREECAD_REFUSED;
 /// Panics inside cadmpeg become errors.
 #[allow(clippy::too_many_arguments)]
 pub fn cadmpeg_export(
-    doc: &solidcraft_doc::Document,
-    model: &solidcraft_doc::ModelState,
-    world: &solidcraft_doc::ModelState,
+    doc: &tanit_doc::Document,
+    model: &tanit_doc::ModelState,
+    world: &tanit_doc::ModelState,
     bodies: &[String],
     options: &CadmpegOptions,
     file: &str,
     quality: crate::MeshQuality,
     format: crate::Format,
 ) -> Result<(Vec<u8>, Vec<String>), String> {
-    solidcraft_kernel::guard("cadmpeg export", || {
-        export::from_design(doc, model, world, bodies, options, file, quality, format).map_err(solidcraft_kernel::KernelError::Invalid)
+    tanit_kernel::guard("cadmpeg export", || {
+        export::from_design(doc, model, world, bodies, options, file, quality, format).map_err(tanit_kernel::KernelError::Invalid)
     })
     .map_err(|e| match e {
-        solidcraft_kernel::KernelError::Invalid(m) => m,
+        tanit_kernel::KernelError::Invalid(m) => m,
         e => e.to_string(),
     })
 }
 
 /// [`cadmpeg_export`] as OpenUSD: `.usda` text, `.usdc` or `.usd` binary, or a `.usdz` package.
 pub fn usd_from_design(
-    doc: &solidcraft_doc::Document,
-    model: &solidcraft_doc::ModelState,
-    world: &solidcraft_doc::ModelState,
+    doc: &tanit_doc::Document,
+    model: &tanit_doc::ModelState,
+    world: &tanit_doc::ModelState,
     bodies: &[String],
     options: &CadmpegOptions,
     file: &str,
@@ -673,10 +669,10 @@ pub fn usd_from_design(
 /// that only shows a B-rep (its fallback) is read only in place of a B-rep that cannot be. Also returns what cadmpeg
 /// could not bring over, and whether the file says Y is up (OpenUSD's default when it says
 /// nothing). Panics inside cadmpeg or the reader become errors.
-pub fn usd_records(bytes: &[u8], file: &str) -> Result<(solidcraft_kernel::ImportRecords, Vec<String>, bool), String> {
+pub fn usd_records(bytes: &[u8], file: &str) -> Result<(tanit_kernel::ImportRecords, Vec<String>, bool), String> {
     let name = file_name(file);
     crate::limits::check(crate::limits::Kind::Step, bytes.len() as u64).map_err(|e| format!("{name}: {e}"))?;
-    let imported = solidcraft_cadmpeg::import(bytes, solidcraft_cadmpeg::Format::Usd, &cadmpeg_options(&name)).map_err(|e| e.to_string())?;
+    let imported = tanit_cadmpeg::import(bytes, tanit_cadmpeg::Format::Usd, &cadmpeg_options(&name)).map_err(|e| e.to_string())?;
     Ok((imported.records, imported.warnings, imported.y_up))
 }
 
@@ -684,8 +680,8 @@ pub fn usd_records(bytes: &[u8], file: &str) -> Result<(solidcraft_kernel::Impor
 /// tree a component plan and the materials the bodies' looks, as a glTF file is read
 /// ([`crate::read_gltf`]); and whether the file says Y is up. Panics inside cadmpeg become errors.
 pub fn read_usd(bytes: &[u8], file: &str) -> crate::Result<(crate::GltfImport, bool)> {
-    solidcraft_kernel::guard("cadmpeg USD import", || usd::read(bytes, file).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(|e| match e {
-        solidcraft_kernel::KernelError::Invalid(m) => crate::IoError::Invalid(m),
+    tanit_kernel::guard("cadmpeg USD import", || usd::read(bytes, file).map_err(tanit_kernel::KernelError::Invalid)).map_err(|e| match e {
+        tanit_kernel::KernelError::Invalid(m) => crate::IoError::Invalid(m),
         e => crate::IoError::Invalid(e.to_string()),
     })
 }
@@ -698,10 +694,10 @@ mod convert {
 
     /// The design history of a FreeCAD file (`name`), as `crates/cadmpeg` reads it, whether or not
     /// the file's bodies read.
-    pub(super) fn history(name: &str, bytes: &[u8]) -> Result<solidcraft_cadmpeg::DesignHistory, String> {
-        let format = solidcraft_cadmpeg::detect(bytes).unwrap_or(solidcraft_cadmpeg::Format::FreeCad);
-        let options = solidcraft_cadmpeg::ImportOptions { bodies: false, history: true, ..super::cadmpeg_options(name) };
-        let imported = solidcraft_cadmpeg::import(bytes, format, &options).map_err(|e| e.to_string())?;
+    pub(super) fn history(name: &str, bytes: &[u8]) -> Result<tanit_cadmpeg::DesignHistory, String> {
+        let format = tanit_cadmpeg::detect(bytes).unwrap_or(tanit_cadmpeg::Format::FreeCad);
+        let options = tanit_cadmpeg::ImportOptions { bodies: false, history: true, ..super::cadmpeg_options(name) };
+        let imported = tanit_cadmpeg::import(bytes, format, &options).map_err(|e| e.to_string())?;
         imported.history.unwrap_or_else(|| Err(format!("{} files carry no feature history to rebuild", imported.format.info().name.to_lowercase())))
     }
 

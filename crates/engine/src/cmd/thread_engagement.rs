@@ -3,12 +3,12 @@
 //! hole's wall by design, so the two checks tell such a pair apart from a real collision.
 //!
 //! A pair is a thread engagement when one body carries an external thread and the other an
-//! internal one ([`solidcraft_doc::ThreadInfo`], in the world state, placed with their bodies:
+//! internal one ([`tanit_doc::ThreadInfo`], in the world state, placed with their bodies:
 //! `ModelState::threads` for a cosmetic thread, recorded by `parts.insert` for a screw, by
 //! `solid.hole` with `thread` for a tapped hole and by `solid.thread`, and
 //! `ModelState::modelled_threads` for a thread cut into the body, `modeled: true`), the two are
 //! the same thread (series, hand, starts, nominal diameter and pitch: so `M6` and `M6x1` are one)
-//! and lie on one axis (`solidcraft_kernel::coaxial_overlap`). The engagement length is how far
+//! and lie on one axis (`tanit_kernel::coaxial_overlap`). The engagement length is how far
 //! the two threaded stretches overlap along that axis. A modelled thread counts as a cosmetic one
 //! does, on either side of the pair (#27481): its groove and the other thread's ridge share the
 //! thread's volume by design too.
@@ -22,8 +22,8 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
-use solidcraft_doc::thread_forms::ThreadHand;
-use solidcraft_doc::{ModelState, ThreadInfo};
+use tanit_doc::thread_forms::ThreadHand;
+use tanit_doc::{ModelState, ThreadInfo};
 
 use crate::Result;
 use crate::params::bad;
@@ -173,7 +173,7 @@ fn same_size(screw: &ThreadInfo, hole: &ThreadInfo) -> bool {
 /// axis.
 fn axial_overlap(screw: &ThreadInfo, hole: &ThreadInfo) -> f64 {
     let axis = |t: &ThreadInfo| -> ([f64; 3], [f64; 3], (f64, f64)) { (t.axis_point.into(), t.axis.vec().into(), (t.start, t.end)) };
-    solidcraft_kernel::coaxial_overlap(axis(screw), axis(hole), AXIS_DISTANCE_TOL, AXIS_ANGLE_TOL)
+    tanit_kernel::coaxial_overlap(axis(screw), axis(hole), AXIS_DISTANCE_TOL, AXIS_ANGLE_TOL)
 }
 
 /// A thread's hand as the replies write it.

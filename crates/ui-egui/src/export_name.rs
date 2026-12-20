@@ -7,8 +7,8 @@
 
 use std::collections::BTreeSet;
 
-use solidcraft_engine::doc::metadata::{Owner, keys};
-use solidcraft_engine::doc::{BrowserGroup, FeatureKind, MAX_GROUP_NESTING, Metadata};
+use tanit_engine::doc::metadata::{Owner, keys};
+use tanit_engine::doc::{BrowserGroup, FeatureKind, MAX_GROUP_NESTING, Metadata};
 
 /// Placeholder name for the design's name.
 const DESIGN: &str = "design";
@@ -171,7 +171,7 @@ pub(crate) fn offered_for_component(app: &crate::SolveApp, body: Option<&str>, c
 /// The name, without extension, of the file `body` was imported from: the file of the import that
 /// built it, else of the design's first import (a body made by a later feature, or none named).
 /// `None` when the design imports nothing.
-pub(crate) fn imported_file(session: &solidcraft_engine::Session, body: Option<&str>) -> Option<String> {
+pub(crate) fn imported_file(session: &tanit_engine::Session, body: Option<&str>) -> Option<String> {
     let doc = &session.doc;
     let file = |id: u64| match doc.feature(id).map(|f| &f.kind) {
         Some(FeatureKind::Import { file, .. } | FeatureKind::MeshImport { file, .. }) => Some(file.as_str()),
@@ -244,7 +244,7 @@ pub(crate) fn placeholder_list() -> String {
     ];
     own.into_iter()
         .chain(keys(Owner::Design).map(|k| (k.name, k.label)))
-        .map(|(name, label)| format!("{{{name}}}  {}", solidcraft_ui_text::tr_by_id(label)))
+        .map(|(name, label)| format!("{{{name}}}  {}", tanit_ui_text::tr_by_id(label)))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -430,7 +430,7 @@ mod tests {
     #[test]
     fn the_help_lists_every_placeholder_once() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("en");
+        let _language = tanit_ui_text::scope("en");
         let list = placeholder_list();
         let names: Vec<&str> = list.lines().filter_map(|l| l.split_once("  ").map(|(n, _)| n)).collect();
         assert_eq!(

@@ -6,10 +6,10 @@ use crate::SolveApp;
 use crate::dialogs::Dialog;
 use egui::{Align2, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::Value;
-use solidcraft_engine::doc::Document;
-use solidcraft_engine::doc::joints::JointKind;
-use solidcraft_theme::Tokens;
 use std::collections::{BTreeMap, HashSet};
+use tanit_engine::doc::Document;
+use tanit_engine::doc::joints::JointKind;
+use tanit_theme::Tokens;
 
 pub const SPLITTER_WIDTH: f32 = 18.0;
 pub const DOCK_STRIP_WIDTH: f32 = 34.0;
@@ -519,7 +519,7 @@ pub fn paint_assembly_section(
     p.text(
         pos2(banner_rect.left() + 24.0, banner_rect.center().y),
         Align2::LEFT_CENTER,
-        solidcraft_ui_text::tr_label("ASSEMBLY & JOINTS"),
+        tanit_ui_text::tr_label("ASSEMBLY & JOINTS"),
         FontId::proportional(t.font_small),
         t.text,
     );
@@ -940,7 +940,7 @@ pub fn paint_splitter(
 /// The titles are in the reader's language, so the fit is measured on the text that is drawn.
 pub(crate) fn collapsed_strip_title(is_modeling: bool, room: f32, width: impl Fn(&str) -> f32) -> Option<&'static str> {
     let titles: [&'static str; 2] = if is_modeling { ["Modeling Features", "Modeling"] } else { ["Assembly & Joints", "Assembly"] };
-    titles.into_iter().map(solidcraft_ui_text::tr_label).find(|title| width(title) <= room)
+    titles.into_iter().map(tanit_ui_text::tr_label).find(|title| width(title) <= room)
 }
 
 /// Paints the collapsed dock strip for contracted Modeling or Assembly tracks.
@@ -1004,7 +1004,7 @@ pub fn paint_collapsed_strip(
         state.modeling_split_ratio = if is_modeling { 0.65 } else { 0.5 };
         ui.ctx().request_repaint();
     }
-    resp.on_hover_text(solidcraft_ui_text::tr_label(if is_modeling {
+    resp.on_hover_text(tanit_ui_text::tr_label(if is_modeling {
         "Modeling Track contracted. Click to restore split view."
     } else {
         "Assembly Track contracted. Click to restore split view."

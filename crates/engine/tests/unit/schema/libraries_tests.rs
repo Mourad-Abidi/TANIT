@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{
     LibraryApplied, LibraryApplyParams, LibraryCreateParams, LibraryEntriesListed, LibraryEntryAddParams, LibraryEntryCopyParams,
@@ -17,7 +17,7 @@ struct File(String);
 impl File {
     fn new(name: &str) -> Self {
         let name = format!("solidcraft-library-schema-{}-{name}.json", std::process::id());
-        File(solidcraft_io::vfs::temp_dir().join(name).to_string_lossy().into_owned())
+        File(tanit_io::vfs::temp_dir().join(name).to_string_lossy().into_owned())
     }
 }
 
@@ -126,7 +126,7 @@ fn library_place_commands_reply_with_their_schemas() {
     // Set field by field: a struct literal can't fill the session's private fields from this test crate.
     let mut s = Session::default();
     s.param_check = ParamCheck::Warn;
-    let path = solidcraft_io::vfs::temp_dir().join("sc-places-schema").to_string_lossy().into_owned();
+    let path = tanit_io::vfs::temp_dir().join("sc-places-schema").to_string_lossy().into_owned();
     for (id, p, schema) in [
         ("library.places.list", json!({}), &listed),
         ("library.places.add", json!({"path": path, "kind": "folder"}), &change),
@@ -144,9 +144,9 @@ fn library_place_commands_reply_with_their_schemas() {
 /// an entry added, listed, changed, copied and removed.
 #[test]
 fn library_write_commands_reply_with_their_schemas() {
-    use solidcraft_io::library::{Libraries, Place, PlaceRow, scan};
+    use tanit_io::library::{Libraries, Place, PlaceRow, scan};
     let (written, listed) = (output_schema_for::<LibraryWritten>(), output_schema_for::<LibraryEntriesListed>());
-    let folder = solidcraft_io::vfs::temp_dir().join(format!("sc-library-write-schema-{}", std::process::id())).to_string_lossy().into_owned();
+    let folder = tanit_io::vfs::temp_dir().join(format!("sc-library-write-schema-{}", std::process::id())).to_string_lossy().into_owned();
     let _ = std::fs::remove_dir_all(&folder);
     let row = PlaceRow { place: Place::Library(folder.clone()), read_only: false };
     let scans = [std::sync::Arc::new(scan(&row.place))];

@@ -71,7 +71,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
             ctx.request_repaint_after(REFRESH - since);
         }
     }
-    let title = solidcraft_ui_text::tr_label("Inspect Design");
+    let title = tanit_ui_text::tr_label("Inspect Design");
     let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_design_report"), "inspect", title)
         .fields()
         .actions("", tr!("ui.close"), None)
@@ -81,13 +81,13 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
             }
             Ok(v) => {
                 let cell = |ui: &mut egui::Ui, label: &str, value: &str| {
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label(label), |ui| ui_kit::text(ui, value, ui_kit::Text::Cell));
+                    ui_kit::row(ui, tanit_ui_text::tr_label(label), |ui| ui_kit::text(ui, value, ui_kit::Text::Cell));
                 };
                 cell(ui, "Name", v["name"].as_str().unwrap_or_default());
                 cell(ui, "Units", v["units"].as_str().unwrap_or_default());
-                let file = v["path"].as_str().map_or_else(|| solidcraft_ui_text::tr_label("Not saved yet").to_string(), str::to_string);
+                let file = v["path"].as_str().map_or_else(|| tanit_ui_text::tr_label("Not saved yet").to_string(), str::to_string);
                 cell(ui, "File", &file);
-                let dirty = solidcraft_ui_text::tr_label(if v["dirty"].as_bool() == Some(true) { "Yes" } else { "No" });
+                let dirty = tanit_ui_text::tr_label(if v["dirty"].as_bool() == Some(true) { "Yes" } else { "No" });
                 cell(ui, "Unsaved changes", dirty);
                 let names = bodies(v);
                 cell(ui, "Features", &features(v).to_string());
@@ -95,7 +95,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 cell(ui, "Sketches", &count(v, "sketches").to_string());
                 cell(ui, "Parameters", &count(v, "params").to_string());
                 if !names.is_empty() {
-                    ui_kit::section(ui, "sc_design_report_bodies", solidcraft_ui_text::tr_label("Bodies"), true, |ui| {
+                    ui_kit::section(ui, "sc_design_report_bodies", tanit_ui_text::tr_label("Bodies"), true, |ui| {
                         egui::ScrollArea::vertical().max_height(ui_kit::row_height() * LIST_ROWS).show(ui, |ui| {
                             for name in &names {
                                 ui_kit::text(ui, name, ui_kit::Text::Cell);
@@ -103,7 +103,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                         });
                     });
                 }
-                if ui_kit::icon_label_button(ui, solidcraft_ui_text::tr_label("Copy JSON"), "copy", true, false).clicked() {
+                if ui_kit::icon_label_button(ui, tanit_ui_text::tr_label("Copy JSON"), "copy", true, false).clicked() {
                     ctx.copy_text(serde_json::to_string_pretty(v).unwrap_or_default());
                 }
             }

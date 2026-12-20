@@ -12,14 +12,14 @@ fn old_construction_axis_segments(app: &SolveApp) -> Vec<(String, Vec3, Vec3)> {
         .shown_component_origins()
         .into_iter()
         .filter_map(|(name, g)| match g {
-            solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } => {
+            tanit_engine::doc::construct::ConstructGeom::Axis { origin, dir } => {
                 Some(component_axis_segment(name, origin, dir, origin_axis_size_at(app, origin)))
             }
             _ => None,
         })
         .collect();
     let scratch = interaction_session(app);
-    let axes: Vec<_> = solidcraft_engine::view::construction_axes(scratch.as_ref().unwrap_or(&app.session))
+    let axes: Vec<_> = tanit_engine::view::construction_axes(scratch.as_ref().unwrap_or(&app.session))
         .into_iter()
         .filter(|(_, n, _, _)| app.session.construction_visible(n))
         .collect();
@@ -36,12 +36,12 @@ fn old_construction_axis_segments(app: &SolveApp) -> Vec<(String, Vec3, Vec3)> {
 
 fn old_construction_points(app: &SolveApp) -> Vec<(String, Vec3)> {
     let scratch = interaction_session(app);
-    solidcraft_engine::view::construction_points(scratch.as_ref().unwrap_or(&app.session))
+    tanit_engine::view::construction_points(scratch.as_ref().unwrap_or(&app.session))
         .into_iter()
         .filter(|(_, n, _)| app.session.construction_visible(n))
         .map(|(_, n, p)| (n, p))
         .chain(app.session.shown_component_origins().into_iter().filter_map(|(name, g)| match g {
-            solidcraft_engine::doc::construct::ConstructGeom::Point(p) => Some((name, p)),
+            tanit_engine::doc::construct::ConstructGeom::Point(p) => Some((name, p)),
             _ => None,
         }))
         .collect()
@@ -54,7 +54,7 @@ fn old_construction_quads(app: &SolveApp) -> Vec<(String, Vec3, [Vec3; 4])> {
     let bodies = body_bounds(app, &st);
     let faces = plane_face_covers(app, &st);
     let scratch = interaction_session(app);
-    solidcraft_engine::view::construction_planes(scratch.as_ref().unwrap_or(&app.session))
+    tanit_engine::view::construction_planes(scratch.as_ref().unwrap_or(&app.session))
         .into_iter()
         .filter(|(_, n, _)| app.session.construction_visible(n))
         .map(|(id, name, pl)| {
@@ -64,7 +64,7 @@ fn old_construction_quads(app: &SolveApp) -> Vec<(String, Vec3, [Vec3; 4])> {
             (name, pl.normal(), q.map(|p| pl.to_world(p)))
         })
         .chain(app.session.shown_component_origins().into_iter().filter_map(|(name, g)| match g {
-            solidcraft_engine::doc::construct::ConstructGeom::Plane(p) => {
+            tanit_engine::doc::construct::ConstructGeom::Plane(p) => {
                 let (n, q) = component_origin_quad(&name, &p, origin_plane_size_at(app, p.origin));
                 Some((name, n, q))
             }
@@ -139,7 +139,7 @@ fn settle(app: &mut SolveApp) {
 /// a plane and a point, the root a point of its own. A joint preview between A's top and B's
 /// bottom moves B, and its construction with it.
 fn joint_preview() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     crate::test_support::grounded_boxes(&[("A", 0), ("B", 30)], |id, p| s.execute(id, &p).unwrap());
     let mut app = SolveApp::new(s, crate::Services::default());
     app.run("component.activate", json!({"component":"B"})).unwrap();

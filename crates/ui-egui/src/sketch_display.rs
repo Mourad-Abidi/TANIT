@@ -1,13 +1,13 @@
 //! Display-only sampling. CAD curves, profiles and constraints are never changed here.
-use solidcraft_engine::geom::prelude::*;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_engine::doc::ModelState;
-use solidcraft_engine::render::{PixelCurveView, SampledPath, SamplingBudget, SamplingQuality, sample_segment, sample_segment_unclipped};
-use solidcraft_engine::sketch::Sketch;
+use tanit_engine::doc::ModelState;
+use tanit_engine::render::{PixelCurveView, SampledPath, SamplingBudget, SamplingQuality, sample_segment, sample_segment_unclipped};
+use tanit_engine::sketch::Sketch;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
@@ -71,7 +71,7 @@ pub fn stroke_pattern(sketch: &Sketch, index: usize, plane: &Plane, piece: &[Vec
 }
 
 /// Where the dash pattern stands at the first point of `piece`, a drawn piece of curve `index`
-/// ([`solidcraft_engine::render::dash_phase`]): a straight curve cut to the view keeps its dashes
+/// ([`tanit_engine::render::dash_phase`]): a straight curve cut to the view keeps its dashes
 /// in place on the line while the view pans.
 pub fn dash_phase(sketch: &Sketch, index: usize, plane: &Plane, piece: &[Vec3]) -> f64 {
     dash_phase_of(&pieces(sketch, index), plane, piece)
@@ -80,7 +80,7 @@ pub fn dash_phase(sketch: &Sketch, index: usize, plane: &Plane, piece: &[Vec3]) 
 /// [`dash_phase`] from the curve's exact pieces ([`pieces`]).
 fn dash_phase_of(segs: &[cad_values::Seg2], plane: &Plane, piece: &[Vec3]) -> f64 {
     match segs {
-        [segment] => solidcraft_engine::render::dash_phase(segment, plane, piece),
+        [segment] => tanit_engine::render::dash_phase(segment, plane, piece),
         _ => 0.0,
     }
 }

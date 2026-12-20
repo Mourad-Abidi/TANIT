@@ -1,6 +1,6 @@
 //! The summaries of `motion.load_case` on plain numbers: the worst instants and the envelope of a
 //! series. The mechanics (the cut by Newton-Euler equilibrium, wrenches, the split over a bolt
-//! group) are `solidcraft_dynamics::loads`.
+//! group) are `tanit_dynamics::loads`.
 
 use crate::schema::motion_load_case::{ComponentRange, Envelope, InterfacePeaks, Peak, WrenchSample};
 

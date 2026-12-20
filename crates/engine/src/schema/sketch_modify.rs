@@ -35,10 +35,10 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcraft_doc::Expr;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_sketch::PatternAlignment;
+use tanit_doc::Expr;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec3;
+use tanit_sketch::PatternAlignment;
 
 use super::check::whole;
 use super::motion::require;

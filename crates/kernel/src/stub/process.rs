@@ -50,12 +50,12 @@ pub fn within_polls<R>(polls: u64, f: impl FnOnce() -> R) -> (R, bool) {
 pub fn start() {}
 
 /// Where the record of held bodies was read, and one line that read it: kernel-api's values.
-pub use solidcraft_kernel_api::held::{RecordReadSite, RecordReads};
+pub use tanit_kernel_api::held::{RecordReadSite, RecordReads};
 
 /// Where the record of held bodies was read: the stub makes no body's record, so none.
 #[must_use]
-pub fn record_reads() -> solidcraft_kernel_api::held::RecordReads {
-    solidcraft_kernel_api::held::RecordReads::default()
+pub fn record_reads() -> tanit_kernel_api::held::RecordReads {
+    tanit_kernel_api::held::RecordReads::default()
 }
 
 /// The crash-report check of a panic inside a native call: refused, as the stub makes none.
@@ -93,9 +93,9 @@ pub fn is_result_only_check_refusal(err: &KernelError) -> bool {
     false
 }
 
-/// The kernel's time in a command, as `solidcraft_kernel::profile`: the stub spends none.
+/// The kernel's time in a command, as `tanit_kernel::profile`: the stub spends none.
 pub mod profile {
-    pub use solidcraft_kernel_api::profile::KernelTimes;
+    pub use tanit_kernel_api::profile::KernelTimes;
 
     /// Run `f`, and the kernel time it spent: none in the stub build.
     pub fn capture<T>(f: impl FnOnce() -> T) -> (T, KernelTimes) {
@@ -108,10 +108,10 @@ pub mod profile {
     }
 }
 
-/// Robustness checks on random inputs, as `solidcraft_kernel::fuzz`: the generator and the
+/// Robustness checks on random inputs, as `tanit_kernel::fuzz`: the generator and the
 /// primitives are kernel-api's; the stub builds no primitive, so every boolean check is an error.
 pub mod fuzz {
-    pub use solidcraft_kernel_api::fuzz::{BoolCase, Rng, Shape, boolean_shapes};
+    pub use tanit_kernel_api::fuzz::{BoolCase, Rng, Shape, boolean_shapes};
 
     use super::NO_KERNEL;
 

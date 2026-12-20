@@ -1,9 +1,9 @@
 //! Analytical shaft and hub section from the command preview, including its millimetre scale.
 use egui::{Color32, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
-use solidcraft_engine::cmd::{SplineCircle, SplinePart, SplinePreview};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::tr_by_id;
 use std::f64::consts::FRAC_PI_2;
+use tanit_engine::cmd::{SplineCircle, SplinePart, SplinePreview};
+use tanit_theme::Tokens;
+use tanit_ui_text::tr_by_id;
 
 /// The host owns the diagram aspect ratio, clipping and position.
 pub(crate) fn show(ui: &mut egui::Ui, target: &str, preview: Option<&SplinePreview>, view: View, look: &Look<'_>) {

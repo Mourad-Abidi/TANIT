@@ -1,13 +1,13 @@
 //! Product extraction shares evaluated placement and appearance resolution, not viewport policy.
 
-use solidcraft_doc::ModelBody;
+use tanit_doc::ModelBody;
 
 use crate::geom::Aabb3;
 use crate::render::{FaceAppearance, ProductMesh, ProductScene};
 use crate::{EngineError, Result, Session};
-use solidcraft_geom::MeshGeom;
+use tanit_geom::MeshGeom;
 
-pub const MAX_PRODUCT_BODIES: usize = solidcraft_render::job::MAX_CPU_BODIES;
+pub const MAX_PRODUCT_BODIES: usize = tanit_render::job::MAX_CPU_BODIES;
 
 /// Extract authoritative, visible geometry. Does not settle a live gesture implicitly.
 /// `render.scene` is the explicit model-reading command for that boundary.
@@ -93,10 +93,10 @@ mod tests {
     use crate::Sel;
     use crate::render::*;
     use serde_json::json;
-    use solidcraft_geom::Vec3Geom;
-    use solidcraft_kernel::api::record::Vec3;
-    use solidcraft_viewport::{Camera, UpAxis};
     use std::sync::Arc;
+    use tanit_geom::Vec3Geom;
+    use tanit_kernel::api::record::Vec3;
+    use tanit_viewport::{Camera, UpAxis};
 
     /// A part placed twice is two product meshes moved from one shared mesh; a body of the root
     /// is its own mesh, unmoved, and a mesh from another state names nothing.

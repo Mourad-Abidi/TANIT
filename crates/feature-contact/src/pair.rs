@@ -1,8 +1,8 @@
 //! Two flat parts where they stand: whether they share volume, and how far apart they are.
 use cad_values::{Loop2, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::{BoolOp, planar_regions_boolean};
-use solidcraft_math::prelude::*;
-use solidcraft_math::{ArcMap, Rigid3};
+use tanit_kernel::{BoolOp, planar_regions_boolean};
+use tanit_math::prelude::*;
+use tanit_math::{ArcMap, Rigid3};
 
 use crate::segments::{Boxed, MEET, area, box_gap, clearance, distance, inside, meetings};
 use crate::{Layer, Outline, PARALLEL, READ, parallel};

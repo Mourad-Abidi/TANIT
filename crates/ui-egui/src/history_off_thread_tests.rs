@@ -404,16 +404,16 @@ fn switching_from_a_sketch_to_a_feature_restores_partial_markers_and_sketch_chan
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(h.app.dialog.is_some());
-        h.app.session.selection = vec![solidcraft_engine::Sel::Axis { name: "X".into(), feature: None }];
+        h.app.session.selection = vec![tanit_engine::Sel::Axis { name: "X".into(), feature: None }];
         *h.app.session.model.cache.lock().unwrap() = Default::default();
-        let window = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
-        solidcraft_engine::doc::progress::watch(window.clone(), || crate::dialogs::cancel(&mut h.app));
+        let window = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
+        tanit_engine::doc::progress::watch(window.clone(), || crate::dialogs::cancel(&mut h.app));
         assert_eq!(window.features(), (0, 0), "Cancel uses the pinned matching model");
         assert_eq!(marker(&h), original_marker);
         assert_eq!(h.app.session.model.state().bodies.len(), bodies);
         assert_eq!(h.app.session.doc.sketch(sketches[0]).unwrap(), &changed);
         assert_eq!((h.app.session.undo.len(), h.app.session.redo.len()), history);
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Axis { name: "X".into(), feature: None }]);
+        assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Axis { name: "X".into(), feature: None }]);
     }
 }
 
@@ -524,7 +524,7 @@ fn switching_from_a_sketch_to_a_feature_preserves_the_marker_through_cancel_and_
                 crate::dialogs::cancel(&mut h.app);
             }
             _ => {
-                let other = solidcraft_engine_app::session_new(Default::default());
+                let other = tanit_engine_app::session_new(Default::default());
                 crate::documents::open_tab(&mut h.app, other).unwrap();
                 if next == "tab" {
                     h.frames(10);
@@ -1192,7 +1192,7 @@ fn a_reading_on_a_copy_keeps_the_requests_param_check() {
         (&json!("warn"), &json!(["unknown key `operaton`; did you mean `operation`?"])),
         "{r}"
     );
-    assert_eq!(h.app.session.param_check, solidcraft_engine::schema::ParamCheck::Off, "the app's own level again");
+    assert_eq!(h.app.session.param_check, tanit_engine::schema::ParamCheck::Off, "the app's own level again");
 }
 
 /// A clearance or interference check of every pair of bodies reads a copy off the window thread
@@ -1352,7 +1352,7 @@ fn the_timelines_delete_checks_off_the_window_thread() {
 fn delete_on_the_selection_checks_off_the_window_thread() {
     let mut h = block_boss_hole();
     let boss = feature_ids(&h)[1];
-    h.app.session.selection = vec![solidcraft_engine::Sel::Feature { id: boss }];
+    h.app.session.selection = vec![tanit_engine::Sel::Feature { id: boss }];
     let params = crate::delete::selection_params(&h.app);
     crate::delete::request(&mut h.app, params);
     assert!(h.app.computing_since().is_some(), "checking");
@@ -1572,7 +1572,7 @@ fn plugin_package_for_worker_test(tag: &str) -> std::path::PathBuf {
     let root = std::env::temp_dir().join(format!("solidcraft-plugin-worker-{}-{tag}", std::process::id()));
     let dir = root.join("sample");
     std::fs::create_dir_all(&dir).unwrap();
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("plugin_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version);
     std::fs::write(dir.join("plugin.wasm"), wat::parse_str(&wat).unwrap()).unwrap();
     std::fs::write(
@@ -1587,7 +1587,7 @@ fn plugin_package_for_worker_test(tag: &str) -> std::path::PathBuf {
 
 #[test]
 fn design_notifications_coalesce_a_burst_and_preserve_the_latest_token() {
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     let mut events = crate::plugin_events::State::default();
     let initial = session.design_token();
     events.observe(Some(initial), 0.0);
@@ -1607,7 +1607,7 @@ fn linked_file_notifications_retry_and_deliver_without_a_design_edit() {
     let mut h = Harness::new();
     let root = plugin_package_for_worker_test("link-events");
     let dir = root.join("sample");
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("plugin_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version).replace(
         "i32.const 0\n    )\n    (data",
         "i32.const 4 local.get 2 i32.store i32.const 8 local.get 3 i32.store i32.const 0\n    )\n    (data",
@@ -1627,14 +1627,14 @@ fn linked_file_notifications_retry_and_deliver_without_a_design_edit() {
     let inspected = h.app.session.execute("plugin.inspect", &json!({"path":dir})).unwrap();
     h.app.preferences.plugin_grants.insert(
         "sample".into(),
-        solidcraft_engine::plugin::Grants {
+        tanit_engine::plugin::Grants {
             package_hash: Some(inspected["approval"].as_str().unwrap().into()),
-            folders: vec![solidcraft_engine::plugin::FileGrant { name: "work".into(), folder: root.clone(), read: true, write: false }],
+            folders: vec![tanit_engine::plugin::FileGrant { name: "work".into(), folder: root.clone(), read: true, write: false }],
             ..Default::default()
         },
     );
     let source = root.join("part.sc");
-    let mut part = solidcraft_engine_app::session();
+    let mut part = tanit_engine_app::session();
     part.execute("solid.box", &json!({"length":2,"width":3,"height":4})).unwrap();
     part.execute("file.save", &json!({"path":source})).unwrap();
     let inserted = h.app.session.execute("component.insert_design", &json!({"path":source,"name":"Bracket"})).unwrap();
@@ -1705,7 +1705,7 @@ fn linked_file_notifications_retry_and_deliver_without_a_design_edit() {
 
 #[test]
 fn design_notifications_retry_a_failed_worker_spawn_after_the_interval() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     crate::plugin_events::observe(&mut app);
     let token = app.session.design_token();
@@ -1721,7 +1721,7 @@ fn design_notifications_retry_a_failed_worker_spawn_after_the_interval() {
 
 #[test]
 fn design_notifications_retry_a_disconnected_worker_after_the_interval() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     crate::plugin_events::observe(&mut app);
     let token = app.session.design_token();
@@ -1744,7 +1744,7 @@ fn design_notifications_retry_a_disconnected_worker_after_the_interval() {
 
 #[test]
 fn design_notifications_preserve_a_newer_pending_token_when_a_worker_disconnects() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     crate::plugin_events::observe(&mut app);
     let initial = app.session.design_token();
@@ -1771,7 +1771,7 @@ fn design_notifications_preserve_a_newer_pending_token_when_a_worker_disconnects
 
 #[test]
 fn design_notifications_fire_after_visibility_undo_redo_but_not_failed_history_actions() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     crate::plugin_events::observe(&mut app);
     app.plugins.events.take_due(0.11);
     let token = app.session.design_token();
@@ -1802,7 +1802,7 @@ fn design_notifications_fire_after_visibility_undo_redo_but_not_failed_history_a
 
 #[test]
 fn design_notifications_observe_undo_redo_document_switch_and_close() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let mut events = crate::plugin_events::State::default();
     events.observe(Some(app.session.design_token()), 0.0);
     events.take_due(0.1);
@@ -1814,7 +1814,7 @@ fn design_notifications_observe_undo_redo_document_switch_and_close() {
         events.observe(Some(app.session.design_token()), time);
         assert_eq!(events.take_due(time + 0.11), Some(Some(app.session.design_token())), "{command}");
     }
-    crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+    crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
     events.observe(Some(app.session.design_token()), 4.0);
     assert_eq!(events.take_due(4.11), Some(Some(app.session.design_token())));
     let active = app.docs.active;
@@ -1826,13 +1826,13 @@ fn design_notifications_observe_undo_redo_document_switch_and_close() {
 #[test]
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 fn design_notifications_fire_when_an_unchanged_design_is_reopened_or_switched() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     app.now = 0.0;
     crate::plugin_events::observe(&mut app);
     let token = app.session.design_token();
     assert_eq!(app.plugins.events.take_due(0.11), Some(Some(token.clone())));
     let authored = app.session.doc.to_json();
-    let reopened = solidcraft_engine::Session::opened((*app.session.doc).clone(), None);
+    let reopened = tanit_engine::Session::opened((*app.session.doc).clone(), None);
     assert_eq!(reopened.doc.to_json(), authored, "opening preserves the complete authored design");
     let reopened_token = reopened.design_token();
     assert_ne!(reopened_token, token);
@@ -1863,7 +1863,7 @@ fn design_notifications_run_on_the_command_worker_and_return_panel_data() {
     let mut h = Harness::new();
     let root = plugin_package_for_worker_test("design-events");
     let dir = root.join("sample");
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("plugin_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version).replace(
         "i32.const 0\n    )\n    (data",
         "i32.const 4 local.get 2 i32.store i32.const 8 local.get 3 i32.store i32.const 0\n    )\n    (data",
@@ -1882,7 +1882,7 @@ fn design_notifications_run_on_the_command_worker_and_return_panel_data() {
     let inspected = h.app.session.execute("plugin.inspect", &json!({"path":dir})).unwrap();
     h.app.session.plugin_state.grants.insert(
         "sample".into(),
-        solidcraft_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
+        tanit_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
     );
     h.app.preferences.plugin_grants.clone_from(&h.app.session.plugin_state.grants);
     h.app.now = 1.0;
@@ -1918,7 +1918,7 @@ fn design_notifications_run_on_the_command_worker_and_return_panel_data() {
     let inspected = h.app.session.execute("plugin.inspect", &json!({"path":dir})).unwrap();
     h.app.preferences.plugin_grants.insert(
         "sample".into(),
-        solidcraft_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
+        tanit_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
     );
     h.app.session.execute("document.metadata.set", &json!({"key":"description","value":"Failure"})).unwrap();
     h.app.now = 4.0;
@@ -1941,7 +1941,7 @@ fn a_busy_machine_cannot_stop_a_test_listener_on_the_command_worker() {
     let mut h = Harness::new();
     let root = plugin_package_for_worker_test("busy-machine");
     let dir = root.join("sample");
-    let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+    let (package, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
     let wat = include_str!("plugin_fixture.wat").replace("PLUGIN_PACKAGE", package).replace("PLUGIN_VERSION", version).replace(
         "i32.const 0\n    )\n    (data",
         "i32.const 4 local.get 2 i32.store i32.const 8 local.get 3 i32.store i32.const 0\n    )\n    (data",
@@ -1960,7 +1960,7 @@ fn a_busy_machine_cannot_stop_a_test_listener_on_the_command_worker() {
     let inspected = h.app.session.execute("plugin.inspect", &json!({"path":dir})).unwrap();
     h.app.session.plugin_state.grants.insert(
         "sample".into(),
-        solidcraft_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
+        tanit_engine::plugin::Grants { package_hash: Some(inspected["approval"].as_str().unwrap().into()), ..Default::default() },
     );
     h.app.preferences.plugin_grants.clone_from(&h.app.session.plugin_state.grants);
     h.app.now = 1.0;
@@ -2066,7 +2066,7 @@ fn a_plugin_result_is_discarded_after_design_or_selection_changes() {
             crate::prefs::set(&mut h.app, &json!({"plugin_grants":{}})).unwrap();
             assert!(!h.app.session.plugin_state.grants.contains_key("sample"));
         } else {
-            let selection = vec![solidcraft_engine::Sel::Feature { id: feature_ids(&h)[0] }];
+            let selection = vec![tanit_engine::Sel::Feature { id: feature_ids(&h)[0] }];
             if h.app.session.selection == selection {
                 h.app.session.selection.clear();
             } else {
@@ -2078,7 +2078,7 @@ fn a_plugin_result_is_discarded_after_design_or_selection_changes() {
         release.send(()).unwrap();
         let reply = reply_to(&mut h, &request);
         assert_eq!(reply["ok"], false, "{context}: {reply}");
-        let language = solidcraft_ui_text::Locale::for_language(&h.app.preferences.language);
+        let language = tanit_ui_text::Locale::for_language(&h.app.preferences.language);
         if context == "expected_design" {
             let error = reply["error"].as_str().unwrap();
             assert!(error.contains(&expected.to_string()), "{reply}");
@@ -2133,7 +2133,7 @@ fn plugin_commands_in_batches_and_scripts_are_refused_before_an_earlier_edit() {
     std::fs::write(package.join("plugin.json"), "invalid manifest: review must never read this").unwrap();
     std::fs::write(package.join("keep.txt"), "removal must never reach this folder").unwrap();
     h.app.session.plugin_state.plugins_dir = Some(root);
-    h.app.preferences.plugin_grants.insert("sample".into(), solidcraft_engine::plugin::Grants::default());
+    h.app.preferences.plugin_grants.insert("sample".into(), tanit_engine::plugin::Grants::default());
     let grants = h.app.preferences.plugin_grants.clone();
     let before = h.app.session.doc.to_json();
     for command in ["plugin.run", "PLUGIN.RUN", "plugin.install", "PLUGIN.INSTALL", "plugin.remove", "PLUGIN.REMOVE"] {
@@ -2195,7 +2195,7 @@ fn plugin_inspections_reject_another_session_and_older_results() {
         assert_eq!(h.app.control_answering.len(), 1);
         h.app.apply_gate = None;
         let newer_root = if context == "tab" {
-            crate::documents::open_tab(&mut h.app, solidcraft_engine_app::session()).unwrap();
+            crate::documents::open_tab(&mut h.app, tanit_engine_app::session()).unwrap();
             None
         } else {
             let newer_root = plugin_package_for_worker_test(&format!("inspect-new-{context}"));
@@ -2283,18 +2283,17 @@ fn stopping_a_plugin_at_the_window_warns_about_possible_file_writes() {
 
 #[test]
 fn cancelled_plugin_display_warmup_leaves_parallel_body_meshes_cold() {
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     for i in 0..17 {
         session.execute("solid.box", &json!({"length":1,"width":1,"height":1,"corner":[i*3,0,0]})).unwrap();
     }
     let prepared = session.scratch().compute_commands(&[], None).unwrap();
-    let progress = std::sync::Arc::new(solidcraft_engine::doc::progress::Progress::default());
+    let progress = std::sync::Arc::new(tanit_engine::doc::progress::Progress::default());
     let worker_progress = progress.clone();
     let (release, gate) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
         gate.recv().unwrap();
-        crate::control_job::warm_plugin_display(&prepared, solidcraft_engine::doc::display_quality::DisplayQuality::Normal, &worker_progress)
-            .unwrap();
+        crate::control_job::warm_plugin_display(&prepared, tanit_engine::doc::display_quality::DisplayQuality::Normal, &worker_progress).unwrap();
         prepared
     });
     progress.cancel();
@@ -2314,7 +2313,7 @@ fn accepted_plugin_sketch_exits_clear_the_window_tool() {
         assert!(h.app.tool.is_some());
         let root = plugin_package_for_worker_test(command);
         let path = root.join("sample");
-        let (package, version) = solidcraft_engine::plugin::API.rsplit_once('@').unwrap();
+        let (package, version) = tanit_engine::plugin::API.rsplit_once('@').unwrap();
         let open_args = json!({"sketch":sketch,"restore_marker":false}).to_string();
         let open = format!(
             "(func $open i32.const 2048 i32.const 11 i32.const 3072 i32.const {} i32.const 0 call $run)\n    (func $execute",
@@ -2407,7 +2406,7 @@ fn waiting_agent_rows_and_echoes_name_commands_not_ids() {
     assert_eq!(held.len(), 1, "{rows:?}");
     assert!(held[0].ends_with("Batch: Box, Cylinder, Box") && !held[0].contains("solid."), "{held:?}");
     until_settled(&mut h);
-    h.app.finish_command("mcp.solidcraft_solid_box", &Ok(json!({})));
+    h.app.finish_command("mcp.tanit_solid_box", &Ok(json!({})));
     let echo = h.app.session.log.last().cloned().unwrap_or_default();
     assert!(echo.contains("Box") && !echo.contains("mcp"), "{echo}");
 }
@@ -2471,13 +2470,13 @@ fn the_summary_row_stays_above_the_waiting_rows_when_one_unfolds() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn form_validation_harness(prepared: bool) -> (Harness, std::sync::Arc<solidcraft_engine::forms_prototype::validation::Input>) {
+fn form_validation_harness(prepared: bool) -> (Harness, std::sync::Arc<tanit_engine::forms_prototype::validation::Input>) {
     let mut h = Harness::new();
     h.app.home.open = false;
     h.app.session.execute("form.prototype.create", &json!({"primitive":"face","dimensions":[8,8,1],"segments":[1,1,1],"levels":0})).unwrap();
     h.app.apply_off_thread = Some(Duration::ZERO);
     h.app.preferences.agent_off_thread = false;
-    let input = std::sync::Arc::new(solidcraft_engine::forms_prototype::validation::Input::capture(&h.app.session).unwrap());
+    let input = std::sync::Arc::new(tanit_engine::forms_prototype::validation::Input::capture(&h.app.session).unwrap());
     if prepared {
         crate::forms_prototype::install_validation_input_for_test(&mut h.app, input.clone());
     }
@@ -2495,8 +2494,7 @@ fn request_form_validation(h: &mut Harness, method: &str, params: serde_json::Va
 #[test]
 fn form_cad_control_reads_pin_the_prepared_input_without_waiting_or_mutating_later_edits() {
     let (mut h, input) = form_validation_harness(true);
-    let expected =
-        serde_json::to_value(input.check(&solidcraft_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap()).unwrap();
+    let expected = serde_json::to_value(input.check(&tanit_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap()).unwrap();
     h.app.apply_off_thread = Some(Duration::from_secs(10));
     let reply = request_form_validation(
         &mut h,
@@ -2507,14 +2505,14 @@ fn form_cad_control_reads_pin_the_prepared_input_without_waiting_or_mutating_lat
     assert!(h.app.control_form_validation.is_empty());
     let p = h.app.session.forms_prototype.as_ref().unwrap().control_positions()[0];
     h.app.session.execute("form.prototype.set_vertices", &json!({"vertices":[0],"positions":[[p.x,p.y,p.z+1.0]]})).unwrap();
-    let edited = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+    let edited = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
     h.app.finish_control_answers_for_test().unwrap();
     let answer = reply.recv().unwrap();
     assert_eq!(answer["ok"], true, "{answer}");
     assert_eq!(answer["param_check"], "strict");
     assert_eq!(answer["result"], expected, "an immutable old read is allowed to finish after a later edit");
-    assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), edited);
-    assert_eq!(h.app.session.param_check, solidcraft_engine::schema::ParamCheck::Off);
+    assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), edited);
+    assert_eq!(h.app.session.param_check, tanit_engine::schema::ParamCheck::Off);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2532,7 +2530,7 @@ fn form_cad_control_waiting_preparation_refuses_changed_sources_documents_and_pr
                 h.app.session.execute("form.prototype.set_vertices", &json!({"vertices":[0],"positions":[[p.x,p.y,p.z+1.0]]})).unwrap();
             }
             1 => {
-                h.app.session = solidcraft_engine_app::session();
+                h.app.session = tanit_engine_app::session();
                 h.app
                     .session
                     .execute("form.prototype.create", &json!({"primitive":"face","dimensions":[8,8,1],"segments":[1,1,1],"levels":0}))
@@ -2540,8 +2538,8 @@ fn form_cad_control_waiting_preparation_refuses_changed_sources_documents_and_pr
             }
             _ => {}
         }
-        let stamp = solidcraft_engine::forms_prototype::validation::Stamp::current(&h.app.session).unwrap();
-        let before = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+        let stamp = tanit_engine::forms_prototype::validation::Stamp::current(&h.app.session).unwrap();
+        let before = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
         h.app.advance_form_validation_for_test(Some(&stamp), Some(&input), (case == 2).then_some("producer stopped"));
         let answer = reply.recv().unwrap();
         assert_eq!(answer["ok"], false, "case {case}: {answer}");
@@ -2549,7 +2547,7 @@ fn form_cad_control_waiting_preparation_refuses_changed_sources_documents_and_pr
         assert!(answer["error"].as_str().unwrap().contains(if case == 2 { "producer stopped" } else { "source changed" }));
         assert!(h.app.control_form_validation.is_empty());
         assert!(h.app.control_answering.is_empty());
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
     }
 }
 
@@ -2557,8 +2555,7 @@ fn form_cad_control_waiting_preparation_refuses_changed_sources_documents_and_pr
 #[test]
 fn form_cad_control_waiting_for_slots_keeps_the_original_ready_arc_and_ui_requests_answer() {
     let (mut h, input) = form_validation_harness(true);
-    let expected =
-        serde_json::to_value(input.check(&solidcraft_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap()).unwrap();
+    let expected = serde_json::to_value(input.check(&tanit_engine::schema::forms_prototype::Validate { tolerance: Some(0.01) }).unwrap()).unwrap();
     let held: Vec<_> = (0..4).map(|_| h.app.hold_form_answer_for_test(None)).collect();
     let count = std::sync::Arc::strong_count(&input);
     let reply = request_form_validation(&mut h, "engine.execute", json!({"command":"form.prototype.validate","params":{"tolerance":0.01}}));
@@ -2572,7 +2569,7 @@ fn form_cad_control_waiting_for_slots_keeps_the_original_ready_arc_and_ui_reques
     assert_eq!(inspect.try_recv().unwrap()["ok"], true, "inspection answers while all answer slots are held");
     assert_eq!(h.app.control_form_validation.len(), 1);
     h.app.session.execute("form.prototype.close", &json!({})).unwrap();
-    let after = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+    let after = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
     for (done, _) in held {
         done.send(Some(json!({"ok":true}))).unwrap();
     }
@@ -2583,7 +2580,7 @@ fn form_cad_control_waiting_for_slots_keeps_the_original_ready_arc_and_ui_reques
     let answer = reply.recv().unwrap();
     assert_eq!(answer["result"], expected);
     assert!(answer.get("param_check").is_none());
-    assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), after);
+    assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), after);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2611,7 +2608,7 @@ fn form_cad_control_awaiting_queue_is_bounded_and_cancelled_chats_never_launch()
     assert_eq!(h.app.control_form_validation.len(), 256);
     assert_eq!(h.app.control_answering.len(), 4);
     turn.store(false, Ordering::Relaxed);
-    let stamp = solidcraft_engine::forms_prototype::validation::Stamp::current(&h.app.session).unwrap();
+    let stamp = tanit_engine::forms_prototype::validation::Stamp::current(&h.app.session).unwrap();
     h.app.advance_form_validation_for_test(Some(&stamp), Some(&input), None);
     assert!(h.app.control_form_validation.is_empty());
     for reply in replies {
@@ -2635,7 +2632,7 @@ fn form_cad_control_ticket_cancellation_drops_a_waiting_read() {
     assert_eq!(h.app.control_form_validation.len(), 1);
 
     assert_eq!(ticket.cancel(), crate::control_job::Cancel::Stopped { writes_file: false });
-    let stamp = solidcraft_engine::forms_prototype::validation::Stamp::current(&h.app.session).unwrap();
+    let stamp = tanit_engine::forms_prototype::validation::Stamp::current(&h.app.session).unwrap();
     h.app.advance_form_validation_for_test(Some(&stamp), Some(&input), None);
     assert!(h.app.control_form_validation.is_empty());
     assert_eq!(h.app.control_answering.len(), 4);
@@ -2687,7 +2684,7 @@ fn cancelled_form_cad_control_workers_drain_before_releasing_their_answer_slots(
 fn form_cad_control_spawn_failure_and_scope_metadata_errors_never_run_synchronously() {
     let (mut h, _) = form_validation_harness(true);
     let held: Vec<_> = (0..4).map(|_| h.app.hold_form_answer_for_test(None)).collect();
-    let before = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+    let before = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
     let root = h.dir.to_string_lossy().into_owned();
     let reply = request_form_validation(
         &mut h,
@@ -2715,13 +2712,13 @@ fn form_cad_control_spawn_failure_and_scope_metadata_errors_never_run_synchronou
         assert!(reply["error"].as_str().unwrap().contains(text));
         assert!(reply.get("param_check").is_none(), "metadata errors match control::handle before dispatch_checked");
     }
-    assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
+    assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn form_cad_control_checks_keep_canonical_schema_levels_and_headless_compatibility() {
-    use solidcraft_engine::schema::ParamCheck;
+    use tanit_engine::schema::ParamCheck;
     for (level, params) in [
         (ParamCheck::Strict, json!({"tolerance":0.01})),
         (ParamCheck::Strict, json!({"tolerence":0.01})),
@@ -2731,7 +2728,7 @@ fn form_cad_control_checks_keep_canonical_schema_levels_and_headless_compatibili
         let (mut h, _) = form_validation_harness(true);
         h.app.session.param_check = level;
         let canonical = h.app.session.execute("form.prototype.validate", &params);
-        let before = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+        let before = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
         let reply = request_form_validation(
             &mut h,
             "engine.execute",
@@ -2751,7 +2748,7 @@ fn form_cad_control_checks_keep_canonical_schema_levels_and_headless_compatibili
             }
         }
         assert_eq!(h.app.session.param_check, level);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
     }
     let (mut h, _) = form_validation_harness(false);
     h.app.apply_off_thread = None;
@@ -2766,11 +2763,11 @@ fn form_cad_control_checks_keep_canonical_schema_levels_and_headless_compatibili
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn form_cad_control_honours_the_scoped_host_check_once_and_restores_effective_parameters() {
-    use solidcraft_engine::schema::ParamCheck;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
+    use tanit_engine::schema::ParamCheck;
     for panic in [false, true] {
         let (mut h, _) = form_validation_harness(true);
         let root = h.dir.to_string_lossy().into_owned();
@@ -2786,13 +2783,13 @@ fn form_cad_control_honours_the_scoped_host_check_once_and_restores_effective_pa
             assert_eq!(session.uid, uid);
             assert_eq!(session.forms_prototype.as_ref().unwrap().source_revision(), source);
             assert_eq!(session.param_check, ParamCheck::Strict);
-            assert!(solidcraft_engine::io::vfs::current_scope().unwrap().check(&folder).is_ok());
+            assert!(tanit_engine::io::vfs::current_scope().unwrap().check(&folder).is_ok());
             if panic {
                 panic!("deliberate host query check panic");
             }
             Err("host policy refused this CAD check".into())
         })));
-        let before = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+        let before = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
         let answer = request_form_validation(
             &mut h,
             "engine.execute",
@@ -2807,8 +2804,8 @@ fn form_cad_control_honours_the_scoped_host_check_once_and_restores_effective_pa
         assert_eq!(h.app.session.param_check, ParamCheck::Off);
         assert!(h.app.control_answering.is_empty());
         assert!(h.app.control_form_validation.is_empty());
-        assert!(solidcraft_engine::io::vfs::current_scope().is_none());
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
+        assert!(tanit_engine::io::vfs::current_scope().is_none());
+        assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), before);
     }
 }
 
@@ -3055,7 +3052,7 @@ fn drawing_snapshot_scene_and_export_answer_on_a_copy_without_blocking_control()
 
 #[test]
 fn design_notifications_coalesce_changes_during_a_running_listener() {
-    let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+    let mut app = crate::SolveApp::new(tanit_engine::Session::default(), Default::default());
     let ctx = egui::Context::default();
     crate::plugin_events::observe(&mut app);
     app.now = 0.11;
@@ -3091,7 +3088,7 @@ fn design_notifications_coalesce_changes_during_a_running_listener() {
 
 #[test]
 fn listener_panel_adoption_budgets_the_panels_still_open_at_completion() {
-    use solidcraft_engine::plugin::{PanelPackage, ui};
+    use tanit_engine::plugin::{PanelPackage, ui};
     fn package(panels: usize) -> PanelPackage {
         let mut data = std::collections::BTreeMap::new();
         for index in 0..panels {
@@ -3115,7 +3112,7 @@ fn listener_panel_adoption_budgets_the_panels_still_open_at_completion() {
         h.app
             .preferences
             .plugin_grants
-            .insert(id.into(), solidcraft_engine::plugin::Grants { package_hash: Some("approved".into()), ..Default::default() });
+            .insert(id.into(), tanit_engine::plugin::Grants { package_hash: Some("approved".into()), ..Default::default() });
     }
     let mut result = h.app.session.plugin_state.clone();
     result.grants = h.app.preferences.plugin_grants.clone();

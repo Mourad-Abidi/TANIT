@@ -16,16 +16,16 @@
 //! through the workspace's own Esc.
 use cad_values::{Seg2, Vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::cmd::DrawingOutline;
-use solidcraft_engine::sketch::{LinearAxis, in_sector, linear_axis};
-use solidcraft_engine::{
+use tanit_engine::cmd::DrawingOutline;
+use tanit_engine::sketch::{LinearAxis, in_sector, linear_axis};
+use tanit_engine::{
     doc::{drawing::dimension::EdgePick, ids},
     drawing_dimension_paper::Turn,
     drawing_scene,
     geom::{Seg2Geom, Vec2Geom},
 };
-use solidcraft_kernel::hlr::Source;
-use solidcraft_theme::Tokens;
+use tanit_kernel::hlr::Source;
+use tanit_theme::Tokens;
 
 use super::close_panel;
 use crate::{
@@ -201,7 +201,7 @@ pub(crate) fn shape_of(path: &[Seg2]) -> Shape {
     let straight = (last - first).normalized().filter(|dir| ends.iter().all(|p| (*p - first).cross(*dir).abs() <= 1e-6 * len.max(1.0)));
     let Some(dir) = straight else {
         let lines: Vec<[[f64; 2]; 2]> = ends.as_chunks::<2>().0.iter().map(|[a, b]| [(*a).into(), (*b).into()]).collect();
-        return solidcraft_kernel::planar::lines_on_circle(&lines, 1e-6).map_or(Shape::Other, |(centre, _)| Shape::Round(centre.into()));
+        return tanit_kernel::planar::lines_on_circle(&lines, 1e-6).map_or(Shape::Other, |(centre, _)| Shape::Round(centre.into()));
     };
     let along = |p: &Vec2| (*p - first).dot(dir);
     let lo = ends.iter().copied().min_by(|p, q| along(p).total_cmp(&along(q))).unwrap_or(first);
@@ -232,7 +232,7 @@ fn stroke_centre(stroke: &[Seg2]) -> Option<Vec2> {
         [only] => only.point_at(0.5),
         _ => stroke.get(stroke.len() / 2)?.point_at(0.0),
     };
-    solidcraft_kernel::planar::circumcentre(first.into(), middle.into(), last.into()).map(Into::into)
+    tanit_kernel::planar::circumcentre(first.into(), middle.into(), last.into()).map(Into::into)
 }
 
 /// A linear dimension's direction as `drawing.dimension.add` takes it, square to a line running
@@ -425,8 +425,8 @@ pub(super) fn panel(app: &mut SolveApp, ui: &mut egui::Ui) {
         (false, _) => "ui.drawing_dimension_tool.pick",
     };
     let text = match &refused {
-        Some(reason) => solidcraft_ui_text::format(key, &[("reason", reason)]),
-        None => solidcraft_ui_text::tr_by_id(key).to_owned(),
+        Some(reason) => tanit_ui_text::format(key, &[("reason", reason)]),
+        None => tanit_ui_text::tr_by_id(key).to_owned(),
     };
     // The option is for a lone straight edge: what it picks stays the edge's own length without it.
     let straight = app.drawing_workspace.dimension.as_ref().is_some_and(Draft::offers_overall);
@@ -450,7 +450,7 @@ pub(crate) fn refusal(app: &SolveApp) -> Option<&str> {
 }
 
 /// The engine's reason without the command's name in front, in the user's language where known.
-fn reason(error: &solidcraft_engine::EngineError) -> String {
+fn reason(error: &tanit_engine::EngineError) -> String {
     let text = error.to_string();
     let prefix = format!("invalid parameters for `{COMMAND}`: ");
     crate::i18n::tr_diagnostic(text.strip_prefix(&prefix).unwrap_or(&text))
@@ -490,7 +490,7 @@ fn with_outline(app: &SolveApp, view: u64, picked: Picked) -> Picked {
     let Of::Outline(face) = picked.of else { return picked };
     let at = picked.stroke.first().map(|seg| seg.point_at(0.5));
     let outline = at
-        .and_then(|at| solidcraft_engine::cmd::drawing_dimension::picked_outline(&app.session, view, &picked.body, face, &picked.path, at))
+        .and_then(|at| tanit_engine::cmd::drawing_dimension::picked_outline(&app.session, view, &picked.body, face, &picked.path, at))
         .and_then(|p| p.outline);
     Picked { outline, ..picked }
 }
@@ -538,7 +538,7 @@ fn params_for(app: &SolveApp, draft: &Draft, at: Vec2) -> Option<Value> {
 /// group from the same layout, at its paper size, so the preview is what the click places.
 fn preview(app: &mut SolveApp, draft: &Draft, at: Vec2) -> Option<Preview> {
     let params = params_for(app, draft, at)?;
-    Some(match solidcraft_engine::cmd::drawing_dimension_preview(&app.session, &params) {
+    Some(match tanit_engine::cmd::drawing_dimension_preview(&app.session, &params) {
         Ok(scene) => Preview { at, marks: Some(crate::drawing_sheet_page::Marks::of(&scene, 0, PREVIEW_TOLERANCE_MM)), refused: None },
         Err(error) => Preview { at, marks: None, refused: Some(reason(&error)) },
     })
@@ -727,7 +727,7 @@ mod tests {
 
     /// A box with a 6 mm hole through it inside component Block, and a front view of it.
     fn block_in_a_component() -> (SolveApp, Value, u64) {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let block = s.execute("component.create", &json!({"name": "Block"})).unwrap()["occurrence"].as_u64().unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 30, "height": 10, "body_name": "Block", "operation": "new"})).unwrap();
         s.execute("solid.hole", &json!({"position": [10, 15, 10], "direction": [0, 0, -1], "diameter": 6})).unwrap();
@@ -793,7 +793,7 @@ mod tests {
     /// edges instead of a bare point, avoiding "is a corner of more than one body" (#25108).
     #[test]
     fn touching_bodies_at_a_shared_corner_can_be_dimensioned() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 20, "width": 30, "height": 10, "corner": [0, 0, 0], "body_name": "Lower", "operation": "new"}))
             .unwrap();
         s.execute("solid.hole", &json!({"position": [10, 0, 5], "direction": [0, 1, 0], "diameter": 4, "targets": ["Lower"]})).unwrap();
@@ -846,7 +846,7 @@ mod tests {
     /// Touching component occurrences sharing a world corner can also be dimensioned across (#25108).
     #[test]
     fn touching_component_occurrences_at_a_shared_corner_can_be_dimensioned() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let occ1 = s.execute("component.create", &json!({"name": "Board"})).unwrap()["occurrence"].as_u64().unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 30, "height": 10, "corner": [0, 0, 0], "body_name": "Board", "operation": "new"}))
             .unwrap();
@@ -895,7 +895,7 @@ mod tests {
     /// perpendicular edge (90° angle), and a face-on hole's centre (15 mm) (#25581).
     #[test]
     fn round_edge_seen_edge_on_can_be_dimensioned_against_another_edge() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 80, "width": 50, "height": 6, "body_name": "Plate"})).unwrap();
         s.execute("solid.cylinder", &json!({"radius": 12, "height": 12, "base": [40, 25, 6], "operation": "join", "targets": ["Plate"]})).unwrap();
         s.execute(
@@ -965,7 +965,7 @@ mod tests {
     /// with two holes, at (20, 10) and (50, 30).
     #[test]
     fn a_turned_views_picks_make_the_dimension_they_make_unturned() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 80, "width": 10, "height": 40, "body_name": "Plate"})).unwrap();
         for (x, z) in [(20, 10), (50, 30)] {
             let hole = json!({"radius": 3, "height": 12, "base": [x, -1, z], "axis": "Y", "operation": "cut", "targets": ["Plate"]});
@@ -1006,8 +1006,8 @@ mod tests {
                 // Where the view draws the part's point (x, z) of its front face on the sheet.
                 let d = &app.session.doc.drawings[0];
                 let (id, centre) = (d.views[0].id, d.view_centre(d.views[0].id).unwrap());
-                let on = solidcraft_engine::drawing_view::on_sheet(&app.session, d, id, "test").unwrap();
-                let frame = solidcraft_engine::drawing_view::view_frame(&d.resolve_view(id).unwrap(), &on.extents.model, centre, "test").unwrap();
+                let on = tanit_engine::drawing_view::on_sheet(&app.session, d, id, "test").unwrap();
+                let frame = tanit_engine::drawing_view::view_frame(&d.resolve_view(id).unwrap(), &on.extents.model, centre, "test").unwrap();
                 let paper = |(x, z): (f64, f64)| frame.to_paper(Vec3::new(x, 0.0, z));
                 let what = format!("turned {turn}: {over:?}, the pointer at {pointer:?}");
                 let picks: Vec<Picked> = over
@@ -1035,8 +1035,8 @@ mod tests {
     /// a whole cylinder, gives the distance to the boss's near side; the boss's outline alone, its Ø.
     #[test]
     fn outlines_of_rounded_corners_are_dimensioned_between() {
-        let mut s = solidcraft_engine_app::session();
-        s.run_script(&solidcraft_engine::sample::script()).unwrap();
+        let mut s = tanit_engine_app::session();
+        s.run_script(&tanit_engine::sample::script()).unwrap();
         s.execute("drawing.create", &json!({})).unwrap();
         let view = s.execute("drawing.view.base", &json!({"sheet": "Sheet 1", "view": "front", "scale": "1:1", "position_mm": [200, 150]})).unwrap()
             ["view"]
@@ -1074,8 +1074,8 @@ mod tests {
     /// shows the lines turned, while the engine measures on the view as it is before its turn.
     #[test]
     fn outlines_in_a_turned_view_read_the_same_distance() {
-        let mut s = solidcraft_engine_app::session();
-        s.run_script(&solidcraft_engine::sample::script()).unwrap();
+        let mut s = tanit_engine_app::session();
+        s.run_script(&tanit_engine::sample::script()).unwrap();
         s.execute("drawing.create", &json!({})).unwrap();
         let view = s.execute("drawing.view.base", &json!({"sheet": "Sheet 1", "view": "front", "scale": "1:1", "position_mm": [200, 150]})).unwrap()
             ["view"]
@@ -1087,8 +1087,8 @@ mod tests {
             // Where the turned view draws the part's point (x, z) on the sheet.
             let d = &app.session.doc.drawings[0];
             let (id, centre) = (d.views[0].id, d.view_centre(d.views[0].id).unwrap());
-            let on = solidcraft_engine::drawing_view::on_sheet(&app.session, d, id, "test").unwrap();
-            let frame = solidcraft_engine::drawing_view::view_frame(&d.resolve_view(id).unwrap(), &on.extents.model, centre, "test").unwrap();
+            let on = tanit_engine::drawing_view::on_sheet(&app.session, d, id, "test").unwrap();
+            let frame = tanit_engine::drawing_view::view_frame(&d.resolve_view(id).unwrap(), &on.extents.model, centre, "test").unwrap();
             let mut picked = |x: f64, z: f64| {
                 let at = frame.to_paper(Vec3::new(x, 25.0, z));
                 let (picked_view, picked) = pick(&mut app, sheet, at, 1.0, true).unwrap().unwrap_or_else(|| panic!("{turn}: nothing at {at:?}"));

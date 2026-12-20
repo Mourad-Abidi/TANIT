@@ -3,8 +3,8 @@
 //! exact camera-relative f32 coordinates that the GPU will traverse.
 use super::optical_components::{MembershipBudget, Triangle, component_membership};
 use super::{OpticalVolume, Triangle as PackedTriangle, scene_error};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     job::{CancelToken, ErrorCode, JobError, Result},
     optical_boundary::{ContactIndex, forbidden_contact},
 };

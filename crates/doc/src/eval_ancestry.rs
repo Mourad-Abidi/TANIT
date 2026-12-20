@@ -121,7 +121,7 @@ impl Reached {
 /// The solids each state and copied body reaches, worked out once (see the module comment).
 #[derive(Default)]
 pub(super) struct Ancestry {
-    /// Each solid's number, by [`kernel::Body::solid_id`](solidcraft_kernel::Body::solid_id).
+    /// Each solid's number, by [`kernel::Body::solid_id`](tanit_kernel::Body::solid_id).
     numbers: HashMap<usize, usize>,
     /// Each numbered solid's bytes.
     weights: Vec<usize>,

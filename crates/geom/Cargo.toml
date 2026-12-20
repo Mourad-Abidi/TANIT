@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-geom"
+name = "tanit-geom"
 description = "SolidCraft geometry foundation: vectors, planes, frames, meshes and their measures"
 version.workspace = true
 edition.workspace = true
@@ -9,8 +9,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-solidcraft-math = { workspace = true }
-solidcraft-kernel-api = { workspace = true }
+tanit-math = { workspace = true }
+tanit-kernel-api = { workspace = true }
 cad-values = { workspace = true }
 cad-mesh = { workspace = true }
 cad-geom = { workspace = true }
@@ -23,4 +23,4 @@ unicode-general-category = { workspace = true }
 serde_json = { workspace = true }
 # fill_iso_tests: solidcore's exact surface evaluator behind kernel-api's trait, as the fills'
 # reference. Tests only: geom itself names no kernel services.
-solidcraft-kernel-services = { workspace = true }
+tanit-kernel-services = { workspace = true }

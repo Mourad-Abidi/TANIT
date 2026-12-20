@@ -1104,7 +1104,7 @@ fn base_tree(perf_base: &Path, rev: &str) -> Result<PathBuf, String> {
 fn fresh_exe(release: &Path) -> String {
     let suffix = std::env::consts::EXE_SUFFIX;
     let linked = release.join(format!("solidcraft-cli{suffix}"));
-    let built = release.join("deps").join(format!("solidcraft_cli{suffix}"));
+    let built = release.join("deps").join(format!("tanit_cli{suffix}"));
     let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     let pick = match (modified(&linked), modified(&built)) {
         (Some(l), Some(b)) if b > l => {
@@ -1676,7 +1676,7 @@ echo 'RESULT'
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("deps")).unwrap();
         let suffix = std::env::consts::EXE_SUFFIX;
-        let (linked, built) = (dir.join(format!("solidcraft-cli{suffix}")), dir.join("deps").join(format!("solidcraft_cli{suffix}")));
+        let (linked, built) = (dir.join(format!("solidcraft-cli{suffix}")), dir.join("deps").join(format!("tanit_cli{suffix}")));
         let at = |p: &Path, secs: u64| {
             std::fs::write(p, b"x").unwrap();
             let t = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs);

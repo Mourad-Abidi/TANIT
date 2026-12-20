@@ -3,7 +3,7 @@
 //! `select.mode`; the selection filter narrows it.
 
 use serde_json::json;
-use solidcraft_engine::{PickMode, Sel};
+use tanit_engine::{PickMode, Sel};
 
 use crate::SolveApp;
 use crate::viewport::Hit;

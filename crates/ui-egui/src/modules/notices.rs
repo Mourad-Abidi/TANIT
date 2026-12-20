@@ -308,7 +308,7 @@ fn respond(app: &mut SolveApp, id: &NodeId, button: &str) -> Outcome {
             app.status = None;
             app.status_save_sc = false;
             let name = app.session.save_as_name();
-            crate::toolbar::save_as_named(app, &name, solidcraft_engine::io::DESIGN_EXT);
+            crate::toolbar::save_as_named(app, &name, tanit_engine::io::DESIGN_EXT);
         }
         ("status", "report") => {
             crate::notice_host::report_status(app);

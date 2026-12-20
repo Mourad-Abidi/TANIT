@@ -9,7 +9,7 @@
 //! lines, the way the planar Fillet keeps a virtual corner.
 
 use cad_geom::constraint::values as constraint;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::model::{Result, Sketch, SketchError};
 use crate::wire::{arc_from_3_points, drawn_polyline};

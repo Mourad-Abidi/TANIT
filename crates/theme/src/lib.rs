@@ -15,7 +15,7 @@ pub use palettes::icon_strokes;
 
 use egui::{Color32, Stroke};
 use serde::{Deserialize, Serialize};
-use solidcraft_color::AnalysisColors;
+use tanit_color::AnalysisColors;
 
 /// Expanded Wide hosts compose controls and content in one total row below
 /// this logical height. Independent of pixel density and user UI scaling.
@@ -139,7 +139,7 @@ impl Surfaces {
 fn oklab_blend(from: Color32, to: Color32, fraction: f32) -> Color32 {
     let lab = |color: Color32| {
         let [r, g, b, a] = color.to_srgba_unmultiplied();
-        let decode = solidcraft_color::srgb::decode8;
+        let decode = tanit_color::srgb::decode8;
         let (r, g, b) = (decode(r), decode(g), decode(b));
         let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
         let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
@@ -404,7 +404,7 @@ pub fn set_logo_accent(on: bool) -> bool {
 /// `#rrggbb` as an opaque accent; anything else (an empty preference: the theme's) is `None`.
 pub fn parse_accent(s: &str) -> Option<Color32> {
     let hex = s.trim().strip_prefix('#').filter(|h| h.len() == 6)?;
-    let ([r, g, b], _) = solidcraft_color::hex::parse_digits(hex)?;
+    let ([r, g, b], _) = tanit_color::hex::parse_digits(hex)?;
     Some(Color32::from_rgb(r, g, b))
 }
 
@@ -624,7 +624,7 @@ pub fn installed_tabs() -> TabTable {
 /// WCAG contrast of two opaque sRGB colours.
 pub fn contrast_ratio(a: Color32, b: Color32) -> f64 {
     let luminance = |c: Color32| {
-        let linear = solidcraft_color::srgb::decode8;
+        let linear = tanit_color::srgb::decode8;
         0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
     };
     let (a, b) = (luminance(a), luminance(b));
@@ -712,7 +712,7 @@ pub fn panel_surface_fill(fill: Color32, tokens: &Tokens, requested: f32) -> Opt
 }
 
 fn panel_luminance(color: Color32) -> f64 {
-    let decode = solidcraft_color::srgb::decode8;
+    let decode = tanit_color::srgb::decode8;
     0.2126 * decode(color.r()) + 0.7152 * decode(color.g()) + 0.0722 * decode(color.b())
 }
 
@@ -742,7 +742,7 @@ pub fn panel_surface_readable(fill: Color32, tokens: &Tokens) -> bool {
 /// then round outward to cover framebuffer quantization. This intentionally
 /// overestimates uncertainty instead of promising threshold contrast falsely.
 pub fn panel_composite_bounds(source: Color32, background: Color32) -> (Color32, Color32) {
-    use solidcraft_color::srgb::{decode, encode};
+    use tanit_color::srgb::{decode, encode};
     if source.a() == 255 {
         // Flat opaque integer colours survive the shader's <0.5-byte dither and
         // final nearest-byte conversion unchanged on either framebuffer format.

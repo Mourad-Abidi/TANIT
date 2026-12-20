@@ -1,13 +1,13 @@
 //! Drawing objects presented through the shared Browser.
 use egui::Id;
-use solidcraft_engine::doc::drawing::{
+use std::collections::HashMap;
+use tanit_engine::doc::drawing::{
     Drawing, Sheet, table,
     view::{View, ViewKind},
 };
-use solidcraft_engine::doc::ids::encode;
-use solidcraft_engine::geom::{PlaneGeom, drawing_view::NamedView};
-use solidcraft_theme::Tokens;
-use std::collections::HashMap;
+use tanit_engine::doc::ids::encode;
+use tanit_engine::geom::{PlaneGeom, drawing_view::NamedView};
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::ui_kit::{
@@ -100,7 +100,7 @@ fn picker(app: &mut SolveApp, ui: &mut egui::Ui) {
 /// Whether `object` of `drawing` is part of the selection: its row is drawn selected, as a
 /// selected body's is in the design's browser.
 fn picked(app: &SolveApp, drawing: &Drawing, object: u64) -> bool {
-    app.session.selection.iter().any(|s| matches!(s, solidcraft_engine::Sel::Drawing { drawing: d, object: o } if *d == drawing.id && *o == object))
+    app.session.selection.iter().any(|s| matches!(s, tanit_engine::Sel::Drawing { drawing: d, object: o } if *d == drawing.id && *o == object))
 }
 
 /// The row of something on a sheet takes the clicks its place on the sheet takes: a click
@@ -110,7 +110,7 @@ fn object_clicks(app: &mut SolveApp, rows: &mut Rows<'_>, drawing: &Drawing, she
     if !drawing.has_object(object) {
         return;
     }
-    let sel = solidcraft_engine::Sel::Drawing { drawing: drawing.id, object };
+    let sel = tanit_engine::Sel::Drawing { drawing: drawing.id, object };
     let held = crate::tool_modifiers::Held::from_modifiers(rows.ui().input(|input| input.modifiers));
     if let Some(at) = hit.secondary {
         select_sheet(app, sheet);
@@ -227,7 +227,7 @@ fn show_objects(app: &mut SolveApp, rows: &mut Rows<'_>, drawing: &Drawing, shee
                 Some(table::Kind::Revision) => (tr!(app, "ui.drawing_browser_revision_table").to_string(), None),
                 None => {
                     let msg = format!("ui.drawing_browser_{kind}");
-                    let label = solidcraft_ui_text::format(&msg, &[("number", &(index + 1).to_string())]);
+                    let label = tanit_ui_text::format(&msg, &[("number", &(index + 1).to_string())]);
                     (label, matches!(kind, "dimension" | "note").then_some(kind))
                 }
             };

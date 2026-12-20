@@ -7,11 +7,11 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use egui::{FontId, Pos2, Rect, Stroke, Vec2};
 use serde_json::Value;
-use solidcraft_engine::doc::{
+use tanit_engine::doc::{
     PatternAddress, PatternGroupChoice, PatternMarker, PatternMarkerInfo, PatternMember, PatternMemberIdentity, PatternMemberKey,
 };
-use solidcraft_kernel::affine::distance_along;
-use solidcraft_theme::Tokens;
+use tanit_kernel::affine::distance_along;
+use tanit_theme::Tokens;
 
 use crate::{SolveApp, dialogs::Dialog, viewport::Proj};
 
@@ -82,7 +82,7 @@ fn cache_for_dialog<'a>(app: &'a SolveApp, dialog: &Dialog) -> Option<&'a Cache>
     app.viewport.pattern_skip_cache.as_ref().filter(|cache| cache.key == key)
 }
 
-fn compute(key: Key, session: solidcraft_engine::Session) -> Cache {
+fn compute(key: Key, session: tanit_engine::Session) -> Cache {
     match session.pattern_marker_info_for_edit(key.command, &key.params, key.editing) {
         Ok(PatternMarkerInfo { groups, markers, unavailable_members }) => {
             let labels = marker_labels(&session.doc, &key.params, &markers);
@@ -137,7 +137,7 @@ impl Jobs {
         }
     }
 
-    fn start(&mut self, key: Key, session: solidcraft_engine::Session, ctx: &egui::Context) -> Option<Cache> {
+    fn start(&mut self, key: Key, session: tanit_engine::Session, ctx: &egui::Context) -> Option<Cache> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let (send, result) = std::sync::mpsc::channel();
@@ -200,7 +200,7 @@ pub(crate) fn show_status(app: &SolveApp, dialog: &Dialog, host: &mut impl crate
     use crate::tool_form::{Content, Field};
     if let Some(cache) = cache_for_dialog(app, dialog) {
         if let Some(error) = &cache.error {
-            let message = solidcraft_ui_text::format("ui.pattern_skip_failed", &[("error", error)]);
+            let message = tanit_ui_text::format("ui.pattern_skip_failed", &[("error", error)]);
             host.show([Field::content("pattern_markers", Content::Error(&message))]);
         } else if cache.unavailable_members > 0 {
             host.show([Field::hint("pattern_markers", tr!(app, "ui.pattern_skip_unavailable"))]);
@@ -271,7 +271,7 @@ pub(crate) fn marker_label(app: &SolveApp, dialog: &Dialog, handle: usize) -> St
     cache_for_dialog(app, dialog).and_then(|cache| handle.checked_sub(2).and_then(|index| cache.labels.get(index))).cloned().unwrap_or_default()
 }
 
-fn marker_labels(doc: &solidcraft_engine::doc::Document, params: &Value, markers: &[PatternMarker]) -> Vec<String> {
+fn marker_labels(doc: &tanit_engine::doc::Document, params: &Value, markers: &[PatternMarker]) -> Vec<String> {
     let mut counts = std::collections::BTreeMap::<_, usize>::new();
     for marker in markers {
         *counts.entry(marker.slot).or_default() += 1;
@@ -281,12 +281,12 @@ fn marker_labels(doc: &solidcraft_engine::doc::Document, params: &Value, markers
         .iter()
         .map(|marker| {
             let mut number = marker.slot.to_string();
-            if let solidcraft_engine::doc::PatternAddress::Steps(steps) = &marker.member.0 {
+            if let tanit_engine::doc::PatternAddress::Steps(steps) = &marker.member.0 {
                 for step in steps.iter().skip(1) {
                     let columns = doc
                         .feature(step.0.0)
                         .and_then(|feature| match &feature.kind {
-                            solidcraft_engine::doc::FeatureKind::Pattern { pattern, .. } => pattern.rectangular_columns(&values).ok(),
+                            tanit_engine::doc::FeatureKind::Pattern { pattern, .. } => pattern.rectangular_columns(&values).ok(),
                             _ => None,
                         })
                         .unwrap_or(1);
@@ -441,19 +441,19 @@ fn apply_selection(cache: &Cache, dialog: &mut Dialog, numbers: impl Iterator<It
 mod tests {
     use super::*;
     use serde_json::json;
-    use solidcraft_engine::geom::prelude::*;
-    use solidcraft_kernel::api::Vec3;
+    use tanit_engine::geom::prelude::*;
+    use tanit_kernel::api::Vec3;
 
     fn pattern_dialog() -> Result<crate::scenario::Harness, Box<dyn std::error::Error>> {
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("solid.box", json!({"length":10,"width":10,"height":10,"body_name":"Seed"}))?;
-        h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: "Seed".into() }];
+        h.app.session.selection = vec![tanit_engine::Sel::Body { name: "Seed".into() }];
         h.app.start("solid.pattern.rectangular");
         let dialog = h.app.dialog.as_mut().ok_or("rectangular pattern dialog did not open")?;
-        dialog.inputs[1].items = vec![solidcraft_engine::Sel::Axis { name: "X".into(), feature: None }];
+        dialog.inputs[1].items = vec![tanit_engine::Sel::Axis { name: "X".into(), feature: None }];
         dialog.set_pattern_skipped(
-            vec![PatternAddress::Steps(vec![solidcraft_engine::doc::PatternStep(solidcraft_engine::doc::FeatureId::DANGLING, 2, 0)])],
+            vec![PatternAddress::Steps(vec![tanit_engine::doc::PatternStep(tanit_engine::doc::FeatureId::DANGLING, 2, 0)])],
             Vec::new(),
         );
         Ok(h)
@@ -534,7 +534,7 @@ mod tests {
             assert!(h.app.viewport.pattern_skip_cache.is_none());
             assert_eq!(
                 h.app.dialog.as_ref().unwrap().pattern_skipped().0,
-                [PatternAddress::Steps(vec![solidcraft_engine::doc::PatternStep(solidcraft_engine::doc::FeatureId::DANGLING, 2, 0)])]
+                [PatternAddress::Steps(vec![tanit_engine::doc::PatternStep(tanit_engine::doc::FeatureId::DANGLING, 2, 0)])]
             );
         }
         let latest = key_for_dialog(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
@@ -550,7 +550,7 @@ mod tests {
         assert_eq!(cache.markers.len(), 4);
         assert_eq!(
             h.app.dialog.as_ref().unwrap().pattern_skipped().0,
-            [PatternAddress::Steps(vec![solidcraft_engine::doc::PatternStep(solidcraft_engine::doc::FeatureId::DANGLING, 2, 0)])]
+            [PatternAddress::Steps(vec![tanit_engine::doc::PatternStep(tanit_engine::doc::FeatureId::DANGLING, 2, 0)])]
         );
     }
 
@@ -599,14 +599,14 @@ mod tests {
         restore(&h.app, &mut dialog, 3);
         assert_eq!(
             dialog.pattern_skipped().0,
-            [PatternAddress::Steps(vec![solidcraft_engine::doc::PatternStep(solidcraft_engine::doc::FeatureId::DANGLING, 2, 0)])]
+            [PatternAddress::Steps(vec![tanit_engine::doc::PatternStep(tanit_engine::doc::FeatureId::DANGLING, 2, 0)])]
         );
         h.app.viewport.pattern_skip_cache = Some(Cache::failed(key, "marker geometry failed".into()));
         assert!(cache_for_dialog(&h.app, &dialog).is_none(), "an error also belongs to its original inputs");
     }
 
     fn instance(number: usize) -> PatternAddress {
-        PatternAddress::Steps(vec![solidcraft_engine::doc::PatternStep(solidcraft_engine::doc::FeatureId::DANGLING, number - 1, 0)])
+        PatternAddress::Steps(vec![tanit_engine::doc::PatternStep(tanit_engine::doc::FeatureId::DANGLING, number - 1, 0)])
     }
 
     #[test]
@@ -636,7 +636,7 @@ mod tests {
             dialog.pattern_skipped().1,
             [PatternMember(
                 instance(3),
-                solidcraft_engine::doc::FeatureId::DANGLING,
+                tanit_engine::doc::FeatureId::DANGLING,
                 PatternMemberKey::Stable(PatternMemberIdentity::Body { body: "Seed".into(), path: Vec::new() }),
             )]
         );
@@ -662,7 +662,7 @@ mod tests {
 
     #[test]
     fn unavailable_members_require_whole_restore_and_keep_inactive_exclusions() {
-        use solidcraft_engine::doc::{FeatureId, PatternStep};
+        use tanit_engine::doc::{FeatureId, PatternStep};
 
         let mut h = pattern_dialog().unwrap();
         let key = key_for_dialog(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();

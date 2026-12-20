@@ -1,15 +1,15 @@
-use solidcraft_doc::IDENTITY;
-use solidcraft_doc::point_cloud::{ColorBy, Colors, PointCloud, Points, Up};
+use tanit_doc::IDENTITY;
+use tanit_doc::point_cloud::{ColorBy, Colors, PointCloud, Points, Up};
 
 use super::*;
 
 const EPS: f64 = 1e-9;
 
 /// A cloud with the given points (mm, from `origin`), placed by `transform`.
-fn cloud(points: &[[f32; 3]], origin: Vec3, transform: solidcraft_doc::Mat) -> PointCloud {
+fn cloud(points: &[[f32; 3]], origin: Vec3, transform: tanit_doc::Mat) -> PointCloud {
     let flat: Vec<f32> = points.iter().flatten().copied().collect();
     PointCloud {
-        id: solidcraft_doc::ids::ObjectId::numbered(1),
+        id: tanit_doc::ids::ObjectId::numbered(1),
         name: "Scan".into(),
         file: "scan.ply".into(),
         origin,

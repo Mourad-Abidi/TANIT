@@ -3,8 +3,8 @@ use cad_geom::det::DetMath;
 use std::f64::consts::TAU;
 
 use cad_values::{Loop2, Seg2, Vec2};
-use solidcraft_math::prelude::*;
-use solidcraft_math::{Aabb2, ArcMap};
+use tanit_math::prelude::*;
+use tanit_math::{Aabb2, ArcMap};
 
 /// How near a point is to count as on a segment, where two meet (mm).
 pub(crate) const MEET: f64 = 1e-9;

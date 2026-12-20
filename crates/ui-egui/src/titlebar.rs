@@ -32,8 +32,8 @@ mod tests {
     use super::*;
     use crate::window_chrome::{BUTTON_WIDTH, CAPTIONS, caption, caption_id};
     use egui::{Event, PointerButton, Pos2, RawInput, Rect, ResizeDirection, ViewportCommand, ViewportId, pos2, vec2};
-    use solidcraft_engine::Session;
-    use solidcraft_theme::Tokens;
+    use tanit_engine::Session;
+    use tanit_theme::Tokens;
 
     /// A headless window `width` pt wide showing the application bar (as the title bar) and the
     /// resize zones.
@@ -163,7 +163,7 @@ mod tests {
         let name = texts(&out).into_iter().find(|(text, _)| text == "TANIT").map(|(_, rect)| rect).expect("the name is drawn");
         let home = crate::scenario::rect_of("titlebar:home").expect("Home is drawn");
         let previous = crate::scenario::rect_of("library:toggle").unwrap_or(name);
-        assert!((home.left() - previous.right() - solidcraft_ui_kit::app_bar_layout::application::GAP).abs() <= 0.5);
+        assert!((home.left() - previous.right() - tanit_ui_kit::app_bar_layout::application::GAP).abs() <= 0.5);
         assert!(name.right() < home.left());
     }
 
@@ -171,9 +171,9 @@ mod tests {
     /// whose hover is a slightly lighter fill of their own colour, not the bar's translucent chrome.
     #[test]
     fn every_bar_control_uses_translucent_hover_chrome() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             let mut w = Win::new(1600.0);
             w.app.home.open = false;
             w.frame(vec![]);
@@ -211,7 +211,7 @@ mod tests {
                 );
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     #[test]
@@ -243,7 +243,7 @@ mod tests {
             let [min, ..] = CAPTIONS.map(|c| w.caption(c));
             let rect = |name: &str| crate::scenario::rect_of(name).unwrap_or_else(|| panic!("{name} at {width}"));
             let (donate, discord) = (rect("titlebar:kofi"), rect("titlebar:discord"));
-            assert_eq!(donate.height().max(discord.height()), solidcraft_ui_kit::app_bar::PILL_HEIGHT, "{width}");
+            assert_eq!(donate.height().max(discord.height()), tanit_ui_kit::app_bar::PILL_HEIGHT, "{width}");
             assert!(donate.right() < discord.left() && discord.right() <= min.left(), "{width}: {donate:?} {discord:?} {min:?}");
             for hide in ["titlebar:kofi:hide", "titlebar:discord:hide"] {
                 let x = rect(hide);
@@ -259,7 +259,7 @@ mod tests {
             // Donate's label follows the width allocated by the uniform layout, not a
             // window-width breakpoint: the same item can be placed in either stack.
             let named = texts(&out).iter().any(|(t, r)| t == "Donate" && donate.contains_rect(*r));
-            assert_eq!(named, donate.width() > solidcraft_ui_kit::app_bar_layout::application::PILL_MIN, "{width}");
+            assert_eq!(named, donate.width() > tanit_ui_kit::app_bar_layout::application::PILL_MIN, "{width}");
         }
     }
 

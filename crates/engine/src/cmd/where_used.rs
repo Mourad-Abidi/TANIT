@@ -3,9 +3,9 @@
 //!
 //! A design stores the file of each linked component in its `document.json`
 //! (`DesignLink::path`, relative to its own folder once saved). The scan reads only that part of
-//! every `.sc` design under the folder it is given (`solidcraft_io::read_design_link_paths`): no
+//! every `.sc` design under the folder it is given (`tanit_io::read_design_link_paths`): no
 //! geometry, cache or blob is read, and nothing is evaluated. Every folder and file goes through
-//! the caller's folder scope (`solidcraft_io::vfs`), as the files a link names do; a link that
+//! the caller's folder scope (`tanit_io::vfs`), as the files a link names do; a link that
 //! the scope or the network rules refuse is not followed.
 //!
 //! Propagating opens each parent in a session of its own, never the caller's: it runs
@@ -142,7 +142,7 @@ fn scan(root: &Path, cmd: &str, known: &mut HashMap<PathBuf, PathBuf>, link_budg
         }
         folders += 1;
         let shown = show(&dir);
-        let files = match solidcraft_io::vfs::files_in(&shown, FILES_PER_FOLDER) {
+        let files = match tanit_io::vfs::files_in(&shown, FILES_PER_FOLDER) {
             Ok(files) => files,
             Err(e) if level == 0 => return Err(bad(cmd, format!("`root` {shown}: {e}"))),
             Err(e) => {
@@ -153,7 +153,7 @@ fn scan(root: &Path, cmd: &str, known: &mut HashMap<PathBuf, PathBuf>, link_budg
         };
         for file in files {
             let file = PathBuf::from(file);
-            if !solidcraft_io::is_design_container_path(&file) {
+            if !tanit_io::is_design_container_path(&file) {
                 continue;
             }
             // Every design looked at counts, one that does not read too.
@@ -162,13 +162,13 @@ fn scan(root: &Path, cmd: &str, known: &mut HashMap<PathBuf, PathBuf>, link_budg
                 out.warnings.push(format!("more than {MAX_DESIGNS} designs under the root: the scan stopped, so some were not read"));
                 break 'walk;
             }
-            if solidcraft_doc::progress::cancelled() {
+            if tanit_doc::progress::cancelled() {
                 out.truncated = true;
                 out.warnings.push("the scan was cancelled: some designs were not read".into());
                 break 'walk;
             }
             let text = show(&file);
-            let mut names = match solidcraft_io::read_design_link_paths(&text) {
+            let mut names = match tanit_io::read_design_link_paths(&text) {
                 Ok(names) => names,
                 Err(e) => {
                     out.unreadable(&file, e.to_string());
@@ -191,7 +191,7 @@ fn scan(root: &Path, cmd: &str, known: &mut HashMap<PathBuf, PathBuf>, link_budg
                 .iter()
                 .map(|name| absolute(&resolve(Some(text.as_str()), name)))
                 // A link the caller may not reach is not followed, and nothing asks the disk about it.
-                .filter(|link| solidcraft_io::vfs::check_design_path(&show(link), Some(text.as_str())).is_ok())
+                .filter(|link| tanit_io::vfs::check_design_path(&show(link), Some(text.as_str())).is_ok())
                 .map(|link| key_of(&link, known))
                 .collect();
             let key = key_of(&file, known);
@@ -204,7 +204,7 @@ fn scan(root: &Path, cmd: &str, known: &mut HashMap<PathBuf, PathBuf>, link_budg
                 break 'walk;
             }
         }
-        match solidcraft_io::vfs::dirs_in(&shown, MAX_FOLDERS) {
+        match tanit_io::vfs::dirs_in(&shown, MAX_FOLDERS) {
             Ok(dirs) if level >= MAX_FOLDER_DEPTH => {
                 if !dirs.is_empty() {
                     out.truncated = true;
@@ -333,7 +333,7 @@ fn find(s: &Session, path: &str, root: &str, max_depth: u32, cmd: &str) -> Resul
     let target = absolute(Path::new(path));
     let root = absolute(Path::new(root));
     for place in [&target, &root] {
-        solidcraft_io::vfs::check_design_path(&show(place), own_file(s)).map_err(|e| bad(cmd, e.to_string()))?;
+        tanit_io::vfs::check_design_path(&show(place), own_file(s)).map_err(|e| bad(cmd, e.to_string()))?;
     }
     let mut known = HashMap::new();
     let scan = scan(&root, cmd, &mut known, MAX_TOTAL_LINKS)?;
@@ -408,8 +408,8 @@ fn refusal(session: &Session, file: &str) -> Option<&'static str> {
     if own_file(session).is_some_and(|own| same_file(Path::new(own), Path::new(file))) {
         return Some("this is the design open in the session: update its links there (component.update_links)");
     }
-    let now = solidcraft_io::design_lock::now_secs();
-    if solidcraft_io::design_lock::read(Path::new(file)).is_some_and(|lock| !lock.is_stale(now) && !lock.owner_is_gone()) {
+    let now = tanit_io::design_lock::now_secs();
+    if tanit_io::design_lock::read(Path::new(file)).is_some_and(|lock| !lock.is_stale(now) && !lock.owner_is_gone()) {
         return Some("another tab or app has this design open");
     }
     None
@@ -587,7 +587,7 @@ fn propagate_command(s: &mut Session, p: &Value) -> Result<Value> {
     let mut held_back: Vec<String> = Vec::new();
     let mut stopped = false;
     for step in &mut steps {
-        if stopped || solidcraft_doc::progress::cancelled() {
+        if stopped || tanit_doc::progress::cancelled() {
             stopped = true;
             skipped(step, "cancelled before it was reached");
             continue;

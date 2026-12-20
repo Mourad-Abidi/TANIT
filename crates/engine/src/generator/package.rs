@@ -354,7 +354,7 @@ impl Package {
             return pkg("`name` is 1 to 128 characters");
         }
         let model = inside(dir, &m.model)?;
-        if !solidcraft_io::is_design_path(&m.model) {
+        if !tanit_io::is_design_path(&m.model) {
             return pkg("`model` must be a design file (.sc or .json)");
         }
         let mut declared = Declared::new();

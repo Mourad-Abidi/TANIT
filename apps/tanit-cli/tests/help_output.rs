@@ -152,7 +152,7 @@ fn skill_prints_the_built_in_guides_and_the_usage_names_it_first() {
 
     let (ok, list, stderr) = run(&["skill"]);
     assert!(ok, "{stderr}");
-    for (name, files) in solidcraft_mcp::skills() {
+    for (name, files) in tanit_mcp::skills() {
         assert!(list.contains(&format!("\n{name}\n")), "{name}: {list}");
         assert!(list.contains(&format!("  files: {}\n", files.join(", "))), "{name}: {list}");
     }
@@ -160,10 +160,10 @@ fn skill_prints_the_built_in_guides_and_the_usage_names_it_first() {
 
     let (ok, guide, stderr) = run(&["skill", "solidcraft-modeling"]);
     assert!(ok, "{stderr}");
-    assert_eq!(guide, solidcraft_mcp::skill_file("solidcraft-modeling", "SKILL.md").unwrap());
+    assert_eq!(guide, tanit_mcp::skill_file("solidcraft-modeling", "SKILL.md").unwrap());
     let (ok, reference, stderr) = run(&["skill", "solidcraft-modeling", "reference.md"]);
     assert!(ok, "{stderr}");
-    assert_eq!(reference, solidcraft_mcp::skill_file("solidcraft-modeling", "reference.md").unwrap());
+    assert_eq!(reference, tanit_mcp::skill_file("solidcraft-modeling", "reference.md").unwrap());
 
     for (args, said) in [
         (vec!["skill", "no-such-guide"], "Available skills: solidcraft-checking"),

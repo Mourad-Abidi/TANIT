@@ -29,7 +29,7 @@ pub(crate) fn insert_design_options(keep: bool, flexible: bool) -> Vec<(&'static
 /// design has components (an assembly of one part has one body, and a part can have several),
 /// and a menu reads no file to find out. The command does, and says when the design has none
 /// ([`change_mode`]).
-pub(crate) fn link_mode_item(doc: &solidcraft_engine::doc::Document, component: u64, occurrence: u64) -> Option<(&'static str, serde_json::Value)> {
+pub(crate) fn link_mode_item(doc: &tanit_engine::doc::Document, component: u64, occurrence: u64) -> Option<(&'static str, serde_json::Value)> {
     let link = doc.links.get(&component)?;
     Some(match link.tree.as_ref() {
         None => ("Keep Its Components", json!({"component": component, "structure": true})),
@@ -59,7 +59,7 @@ pub(crate) fn change_mode(app: &mut SolveApp, params: Value) {
 pub(crate) fn start_selected(app: &mut SolveApp) {
     let mut components = app.tree.picked_components.clone();
     for selection in &app.session.selection {
-        if let solidcraft_engine::Sel::Occurrence { path } = selection
+        if let tanit_engine::Sel::Occurrence { path } = selection
             && let Ok(placement) = app.session.occurrence_placement(path)
         {
             components.push(placement.component);
@@ -91,7 +91,7 @@ pub(crate) fn start_configuration(app: &mut SolveApp, component: u64, occurrence
     if !app.session.doc.occurrences.iter().any(|placement| placement.id == occurrence && placement.component == component) {
         return;
     }
-    let path = solidcraft_engine::cmd::resolve_design_link_path(app.session.path.as_deref(), &link.path).to_string_lossy().into_owned();
+    let path = tanit_engine::cmd::resolve_design_link_path(app.session.path.as_deref(), &link.path).to_string_lossy().into_owned();
     crate::network_prompt::change_configuration(app, path, component, occurrence);
 }
 
@@ -110,7 +110,7 @@ pub(crate) fn start_with(app: &mut SolveApp, component: u64, occurrence: Option<
     }
     let document = app.session.doc.clone();
     // A design of any release, or a plain JSON design: what Insert Design takes.
-    let mut extensions = solidcraft_engine::io::DESIGN_EXTS.to_vec();
+    let mut extensions = tanit_engine::io::DESIGN_EXTS.to_vec();
     extensions.push("json");
     app.pick_open_for(&extensions, move |app, path| {
         let Some(path) = path else { return };
@@ -121,7 +121,7 @@ pub(crate) fn start_with(app: &mut SolveApp, component: u64, occurrence: Option<
             return;
         }
         // Picked in the file dialog: its server is the user's choice.
-        let hosts: Vec<String> = solidcraft_engine::io::vfs::network_host(&path).into_iter().collect();
+        let hosts: Vec<String> = tanit_engine::io::vfs::network_host(&path).into_iter().collect();
         let mut params = json!({"component": component, "path": path});
         if let Some(occurrence) = occurrence {
             params["occurrence"] = json!(occurrence);
@@ -129,7 +129,7 @@ pub(crate) fn start_with(app: &mut SolveApp, component: u64, occurrence: Option<
         if sync {
             params["names"] = json!("sync");
         }
-        let relinked = solidcraft_engine::io::vfs::allowing_hosts(&hosts, || app.run("component.relink", params));
+        let relinked = tanit_engine::io::vfs::allowing_hosts(&hosts, || app.run("component.relink", params));
         if let Ok(result) = relinked {
             let done = if occurrence.is_some() { app.tr_label("ui.relink_one_done") } else { app.tr_label("ui.relink_done") }.to_string();
             let warnings: Vec<&str> = result["warnings"].as_array().into_iter().flatten().filter_map(|w| w.as_str()).collect();
@@ -151,7 +151,7 @@ pub(crate) fn extract(app: &mut SolveApp, component: u64) {
     }
     let Some(name) = app.session.doc.components.iter().find(|c| c.id == component).map(|c| c.name.clone()) else { return };
     let document = app.session.doc.clone();
-    let ext = solidcraft_engine::io::DESIGN_EXT;
+    let ext = tanit_engine::io::DESIGN_EXT;
     app.pick_save(&format!("{name}.{ext}"), &[ext], move |app, path| {
         let Some(mut path) = path else { return };
         if !Arc::ptr_eq(&document, &app.session.doc) {
@@ -184,7 +184,7 @@ pub(crate) fn save_part(app: &mut SolveApp, component: u64) {
     }
     let Some(name) = app.session.doc.components.iter().find(|c| c.id == component).map(|c| c.name.clone()) else { return };
     let document = app.session.doc.clone();
-    let ext = solidcraft_engine::io::PART_EXT;
+    let ext = tanit_engine::io::PART_EXT;
     app.pick_save(&format!("{name}.{ext}"), &[ext], move |app, path| {
         let Some(mut path) = path else { return };
         if !Arc::ptr_eq(&document, &app.session.doc) {
@@ -211,7 +211,7 @@ pub(crate) fn split_all(app: &mut SolveApp) {
     report(app, &result, "ui.split_part_files_done");
     let Some(assembly) = result["assembly"].as_str().map(str::to_string) else { return };
     let name = std::path::Path::new(&assembly).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(assembly);
-    let ext = solidcraft_engine::io::ASSEMBLY_EXT;
+    let ext = tanit_engine::io::ASSEMBLY_EXT;
     app.pick_save(&name, &[ext], move |app, path| {
         let Some(mut path) = path else { return };
         if std::path::Path::new(&path).extension().is_none() {
@@ -251,7 +251,7 @@ pub(crate) type Stamp = Option<(std::time::SystemTime, u64)>;
 
 /// Run `component.links` once when disk link tracking is active (`on`, non-wasm, and the design
 /// has links).
-fn query_links(session: &mut solidcraft_engine::Session, on: bool) -> Option<Value> {
+fn query_links(session: &mut tanit_engine::Session, on: bool) -> Option<Value> {
     if cfg!(target_arch = "wasm32") || !on || session.doc.links.is_empty() {
         return None;
     }
@@ -260,7 +260,7 @@ fn query_links(session: &mut solidcraft_engine::Session, on: bool) -> Option<Val
 
 /// Extract `(component, Stamp)` entries from a `component.links` reply using the exact file
 /// stamps captured by the engine in the same pass that decided `changed`.
-fn stamps_from(session: &solidcraft_engine::Session, links: &Value) -> Vec<(u64, Stamp)> {
+fn stamps_from(session: &tanit_engine::Session, links: &Value) -> Vec<(u64, Stamp)> {
     links["links"]
         .as_array()
         .into_iter()
@@ -294,7 +294,7 @@ fn disk_stamps(app: &mut SolveApp) -> Vec<(u64, Stamp)> {
 }
 
 /// [`disk_stamps`] for any open design (`on`: the preference `update_changed_links`).
-pub(crate) fn stamps_of(session: &mut solidcraft_engine::Session, on: bool) -> Vec<(u64, Stamp)> {
+pub(crate) fn stamps_of(session: &mut tanit_engine::Session, on: bool) -> Vec<(u64, Stamp)> {
     query_links(session, on).as_ref().map(|links| stamps_from(session, links)).unwrap_or_default()
 }
 
@@ -410,15 +410,15 @@ pub(crate) fn update_changed(app: &mut SolveApp) {
 /// Remember the links in `after` that `before` did not have, or that name another file now, as
 /// brought in within `scope`: a model that reaches files only through the app inserted or relinked
 /// them, so they are read again later within its folders, as links a plugin brings in are
-/// (`solidcraft_engine::plugin::link_read_scope`).
+/// (`tanit_engine::plugin::link_read_scope`).
 pub(crate) fn remember_links_brought_in(
-    before: &std::collections::BTreeMap<u64, solidcraft_engine::doc::DesignLink>,
-    after: &std::collections::BTreeMap<u64, solidcraft_engine::doc::DesignLink>,
-    scope: &solidcraft_engine::io::vfs::PathScope,
+    before: &std::collections::BTreeMap<u64, tanit_engine::doc::DesignLink>,
+    after: &std::collections::BTreeMap<u64, tanit_engine::doc::DesignLink>,
+    scope: &tanit_engine::io::vfs::PathScope,
 ) {
     for (c, link) in after {
         if before.get(c).is_none_or(|was| was.path != link.path) {
-            solidcraft_engine::plugin::remember_link_scope(&link.path, scope.clone());
+            tanit_engine::plugin::remember_link_scope(&link.path, scope.clone());
         }
     }
 }
@@ -439,7 +439,7 @@ fn read_unasked(app: &mut SolveApp, components: Vec<u64>) {
             .docs
             .link_scope
             .is_none()
-            .then(|| app.session.doc.links.get(&c).and_then(|l| solidcraft_engine::plugin::link_read_scope(&l.path)))
+            .then(|| app.session.doc.links.get(&c).and_then(|l| tanit_engine::plugin::link_read_scope(&l.path)))
             .flatten();
         match plugin {
             Some(scope) => scoped.push((vec![c], scope)),
@@ -456,7 +456,7 @@ fn read_unasked(app: &mut SolveApp, components: Vec<u64>) {
 }
 
 /// One Update Links run for `components`, within `scope` when given (otherwise the caller's own).
-fn begin_read(app: &mut SolveApp, components: Vec<u64>, scope: Option<solidcraft_engine::io::vfs::PathScope>) {
+fn begin_read(app: &mut SolveApp, components: Vec<u64>, scope: Option<tanit_engine::io::vfs::PathScope>) {
     let mut request = crate::file_load::Request::new("", crate::file_load::Kind::UpdateLinks);
     if scope.is_some() {
         request.scope = scope;
@@ -570,7 +570,7 @@ pub(crate) fn read_again(app: &mut SolveApp, options: &serde_json::Map<String, V
 #[derive(Clone, Debug)]
 pub struct Copies {
     linked: u64,
-    document: Arc<solidcraft_engine::doc::Document>,
+    document: Arc<tanit_engine::doc::Document>,
     copies: Vec<(u64, String)>,
 }
 
@@ -591,16 +591,15 @@ pub fn link_copies(app: &mut SolveApp, accept: bool) -> bool {
 pub fn show_copies(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(c) = app.menu.link_copies.clone() else { return };
     let name = app.session.doc.components.iter().find(|x| x.id == c.linked).map(|x| x.name.clone()).unwrap_or_default();
-    let (closed, action) =
-        crate::ui_kit::Confirm::new(egui::Id::unique("sc_link_copies"), "help", solidcraft_ui_text::tr_label("Link Identical Copies"))
-            .actions("Link", "Keep", None)
-            .show(ctx, true, |ui| {
-                let text = tr!("ui.link_copies_text", name = &name);
-                crate::ui_kit::text(ui, &text, crate::ui_kit::Text::Report("copies", false));
-                for (id, copy) in &c.copies {
-                    crate::ui_kit::text(ui, &format!("  • {copy}"), crate::ui_kit::Text::Report(&format!("copy:{id}"), false));
-                }
-            });
+    let (closed, action) = crate::ui_kit::Confirm::new(egui::Id::unique("sc_link_copies"), "help", tanit_ui_text::tr_label("Link Identical Copies"))
+        .actions("Link", "Keep", None)
+        .show(ctx, true, |ui| {
+            let text = tr!("ui.link_copies_text", name = &name);
+            crate::ui_kit::text(ui, &text, crate::ui_kit::Text::Report("copies", false));
+            for (id, copy) in &c.copies {
+                crate::ui_kit::text(ui, &format!("  • {copy}"), crate::ui_kit::Text::Report(&format!("copy:{id}"), false));
+            }
+        });
     match action {
         crate::ui_kit::Action::Ok => drop(link_copies(app, true)),
         crate::ui_kit::Action::Cancel => drop(link_copies(app, false)),
@@ -614,15 +613,15 @@ pub fn show_copies(app: &mut SolveApp, ctx: &egui::Context) {
 mod tests {
     use super::*;
     use crate::context_menu::{self, Target};
-    use solidcraft_engine::Session;
     use std::path::PathBuf;
+    use tanit_engine::Session;
 
     fn fixture(name: &str) -> (SolveApp, u64, u64, PathBuf, PathBuf) {
         let folder = std::env::temp_dir().join(format!("solidcraft-relink-ui-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let source = folder.join("source.solidcraft");
         let moved = folder.join("moved.solidcraft");
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         part.execute("file.save", &json!({"path": source})).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
@@ -666,11 +665,11 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         let dir = h.dir.clone();
         let plate = dir.join("plate.solidcraft");
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         part.execute("file.save", &json!({"path": plate})).unwrap();
         // The unit: the plate twice, the second on a slider from the first.
-        let mut design = solidcraft_engine_app::session();
+        let mut design = tanit_engine_app::session();
         design.execute("component.insert_design", &json!({"path": plate})).unwrap();
         design.execute("component.insert_design", &json!({"path": plate, "reuse": true, "translate": [40, 0, 0]})).unwrap();
         let origin = |occurrence: &str| json!({"occurrence": occurrence, "point": [0, 0, 0], "z": [0, 0, 1]});
@@ -731,12 +730,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let (plate, unit) = (folder.join("plate.sc"), folder.join("unit.sc"));
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         part.execute("file.save", &json!({"path": plate})).unwrap();
         // The unit: the plate twice, the second on a slider from the first. An occurrence is
         // flexible by the joints it has from its linked design, so the unit needs one.
-        let mut design = solidcraft_engine_app::session();
+        let mut design = tanit_engine_app::session();
         design.execute("component.insert_design", &json!({"path": plate})).unwrap();
         design.execute("component.insert_design", &json!({"path": plate, "reuse": true, "translate": [40, 0, 0]})).unwrap();
         let origin = |occurrence: &str| json!({"occurrence": occurrence, "point": [0, 0, 0], "z": [0, 0, 1]});
@@ -805,11 +804,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let (plate, unit) = (folder.join("plate.sc"), folder.join("unit.sc"));
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         part.execute("file.save", &json!({"path": plate})).unwrap();
         // The unit: an assembly of the one plate.
-        let mut design = solidcraft_engine_app::session();
+        let mut design = tanit_engine_app::session();
         design.execute("component.insert_design", &json!({"path": plate})).unwrap();
         design.execute("file.save", &json!({"path": unit})).unwrap();
 
@@ -930,7 +929,7 @@ mod tests {
         assert!(Arc::ptr_eq(&h.app.session.doc, &before));
         assert_eq!(h.app.session.undo.len(), undo);
 
-        h.app.run("select.set", json!({"items": [solidcraft_engine::Sel::Occurrence { path: vec![first] }]})).unwrap();
+        h.app.run("select.set", json!({"items": [tanit_engine::Sel::Occurrence { path: vec![first] }]})).unwrap();
         let selection = h.app.session.selection.clone();
         context_menu::run_item(&mut h.app, &item, egui::Pos2::ZERO);
         h.settle();
@@ -992,7 +991,7 @@ mod tests {
         app.start("component.relink");
         assert!(!app.file_picker_busy());
         assert!(app.status.as_ref().is_some_and(|(s, _, error)| s.contains("Select one linked") && *error));
-        app.session.selection = vec![solidcraft_engine::Sel::Occurrence { path: vec![occurrence] }];
+        app.session.selection = vec![tanit_engine::Sel::Occurrence { path: vec![occurrence] }];
         app.start("component.relink");
         assert!(app.file_picker_busy());
         crate::file_picker::tick(&mut app, &egui::Context::default());
@@ -1004,7 +1003,7 @@ mod tests {
     fn relink_picks_a_plain_json_design_as_insert_design_does() {
         let (mut app, component, _, folder, _) = fixture("json");
         let plain = folder.join("plain.json");
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 45})).unwrap();
         part.execute("file.save", &json!({"path": plain})).unwrap();
         answer(&mut app, Some(plain.to_string_lossy().into_owned()));
@@ -1094,7 +1093,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("solidcraft-changed-link-ui-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let file = folder.join("plate.solidcraft");
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         part.execute("file.save", &json!({"path": file})).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
@@ -1103,7 +1102,7 @@ mod tests {
             crate::open_meshing::session_world(&app.session)
                 .bodies
                 .iter()
-                .map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume)
+                .map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume)
                 .sum::<f64>()
         };
         let ctx = egui::Context::default();
@@ -1122,7 +1121,7 @@ mod tests {
             crate::documents::switch(app, 0);
         };
         assert!((volume(&app) - 6000.0).abs() < 1e-6);
-        let mut opened = solidcraft_engine_app::session();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": file})).unwrap();
         crate::documents::open_tab(&mut app, opened).unwrap();
         assert_eq!(app.docs.active, 1);
@@ -1140,7 +1139,7 @@ mod tests {
         // The part's own tab now refuses to save over that change, so it stays out of the rest
         let saved_elsewhere = |app: &mut SolveApp| {
             crate::documents::switch(app, 1);
-            let mut elsewhere = solidcraft_engine_app::session();
+            let mut elsewhere = tanit_engine_app::session();
             elsewhere.execute("doc.open", &json!({"path": file})).unwrap();
             elsewhere.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "operation": "new"})).unwrap();
             elsewhere.execute("file.save", &json!({})).unwrap();
@@ -1171,14 +1170,14 @@ mod tests {
         app.run("component.insert_design", json!({"path": plate})).unwrap();
         app.run("component.insert_design", json!({"path": cube, "translate": [100, 0, 0]})).unwrap();
         app.run("file.save", json!({"path": folder.join("case.solidcraft")})).unwrap();
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         crate::documents::switch(&mut app, 0);
         (app, folder, plate, cube)
     }
 
     /// A box design at `path`; `extra` adds a 5x5x10 box on top (250 mm³).
     fn save_part(path: &std::path::Path, size: [f64; 3], extra: bool) {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": size[0], "width": size[1], "height": size[2]})).unwrap();
         if extra {
             s.execute("solid.box", &json!({"length": 5, "width": 5, "height": 10, "corner": [0, 0, size[2]], "operation": "join"})).unwrap();
@@ -1197,7 +1196,7 @@ mod tests {
     }
 
     fn volume(app: &SolveApp) -> f64 {
-        crate::open_meshing::session_world(&app.session).bodies.iter().map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).sum()
+        crate::open_meshing::session_world(&app.session).bodies.iter().map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume).sum()
     }
 
     /// Away to the blank tab and back to the assembly.
@@ -1289,12 +1288,12 @@ mod tests {
         let (app, folder, plate, _) = two_links("adopted");
         drop(app);
         let mut app = SolveApp::new(Session::default(), Default::default());
-        let mut opened = solidcraft_engine_app::session();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": folder.join("case.solidcraft")})).unwrap();
         crate::documents::adopt(&mut app, opened);
         assert_eq!(app.docs.count(), 1);
         save_part(&plate, [10.0, 20.0, 30.0], true);
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         crate::documents::switch(&mut app, 0);
         settle(&mut app);
         assert!((volume(&app) - 7250.0).abs() < 1e-6, "{}", volume(&app));
@@ -1313,7 +1312,7 @@ mod tests {
             if in_tab {
                 app.run("solid.box", json!({"length": 1, "width": 1, "height": 1})).unwrap();
             }
-            let mut opened = solidcraft_engine_app::session();
+            let mut opened = tanit_engine_app::session();
             opened.execute("doc.open", &json!({"path": case})).unwrap();
             crate::documents::adopt(&mut app, opened);
             assert_eq!(app.docs.count(), if in_tab { 2 } else { 1 });
@@ -1348,7 +1347,7 @@ mod tests {
         drop(app);
         save_part(&outside, [10.0, 20.0, 30.0], true);
         let mut app = SolveApp::new(Session::default(), Default::default());
-        let mut opened = solidcraft_engine_app::session();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": case})).unwrap();
         crate::documents::adopt(&mut app, opened);
         assert!(app.file_load.idle(), "a link out of the design's folder is not read unasked");
@@ -1394,7 +1393,7 @@ mod tests {
         app.run("file.save", json!({"path": case})).unwrap();
         drop(app);
         // How the design keeps the links.
-        let (saved, _) = solidcraft_engine::io::read_design_file(&case.to_string_lossy(), None::<fn(solidcraft_engine::io::DesignPreview)>).unwrap();
+        let (saved, _) = tanit_engine::io::read_design_file(&case.to_string_lossy(), None::<fn(tanit_engine::io::DesignPreview)>).unwrap();
         let mut kept: Vec<&str> = saved.links.values().map(|l| l.path.as_str()).collect();
         kept.sort_unstable();
         assert_eq!(kept, ["../../x.solidcraft", "../view/x.solidcraft"], "how the design keeps the links");
@@ -1403,7 +1402,7 @@ mod tests {
         let view = real.join("sub").join("view");
         std::os::unix::fs::symlink(&real, &view).unwrap();
         let through = view.join("case.solidcraft");
-        let mut opened = solidcraft_engine_app::session();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": through})).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
         crate::documents::adopt(&mut app, opened);
@@ -1442,7 +1441,7 @@ mod tests {
     /// `dir` as the engine names it in a question: symlinks in it resolved, without the `\\?\`
     /// that `canonicalize` adds on Windows.
     fn engine_folder(dir: &std::path::Path) -> String {
-        solidcraft_engine::agent_setup::plain_path(&dir.canonicalize().unwrap())
+        tanit_engine::agent_setup::plain_path(&dir.canonicalize().unwrap())
     }
 
     /// Open `case` as File › Open does, or (`program`) as a control-channel caller does.
@@ -1528,18 +1527,18 @@ mod tests {
         let housing = root.join("parts").join("housing.solidcraft");
         save_part(&housing, [10.0, 20.0, 30.0], false);
         let case = root.join("received").join("case.solidcraft");
-        let mut saved = solidcraft_engine_app::session();
+        let mut saved = tanit_engine_app::session();
         saved.execute("component.insert_design", &json!({"path": housing})).unwrap();
         saved.execute("file.save", &json!({"path": case, "linked_bodies": false})).unwrap();
         // The design as the app had it when it stopped: the link not read yet, and a change.
-        let mut stopped = solidcraft_engine_app::session();
+        let mut stopped = tanit_engine_app::session();
         stopped.execute("doc.open", &json!({"path": case, "linked_bodies": "folder"})).unwrap();
         stopped.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5, "corner": [100, 0, 0]})).unwrap();
         let recovery = root.join("recovery");
-        let mut autosaver = solidcraft_engine::recovery::Autosaver::new(&recovery, std::time::Duration::ZERO).unwrap();
+        let mut autosaver = tanit_engine::recovery::Autosaver::new(&recovery, std::time::Duration::ZERO).unwrap();
         assert!(autosaver.save(&stopped).unwrap());
         drop(autosaver);
-        let entry = solidcraft_engine::recovery::orphans(&recovery).pop().unwrap();
+        let entry = tanit_engine::recovery::orphans(&recovery).pop().unwrap();
         let folder = engine_folder(&root.join("parts"));
 
         let mut app = SolveApp::new(Session::default(), Default::default());
@@ -1634,7 +1633,7 @@ mod tests {
     fn a_design_cannot_allow_a_folder_itself() {
         let (root, case, folder) = outside_link("design");
         // The same design as plain JSON beside it, with the folder named in it.
-        let mut read = solidcraft_engine_app::session();
+        let mut read = tanit_engine_app::session();
         read.execute("doc.open", &json!({"path": case})).unwrap();
         let mut text = serde_json::to_value(&*read.doc).unwrap();
         text["linked_file_folders"] = json!([folder]);
@@ -1720,7 +1719,7 @@ mod tests {
     /// The folders the opener was limited to, then a link folder of the saved design `a/case`
     /// made a link to a folder outside them, where its part changed (`a/b` → `elsewhere`).
     #[cfg(unix)]
-    fn design_whose_link_moved_outside(name: &str) -> (std::path::PathBuf, std::path::PathBuf, solidcraft_engine::io::vfs::PathScope) {
+    fn design_whose_link_moved_outside(name: &str) -> (std::path::PathBuf, std::path::PathBuf, tanit_engine::io::vfs::PathScope) {
         let root = std::env::temp_dir().join(format!("solidcraft-links-scope-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("a").join("b")).unwrap();
@@ -1734,7 +1733,7 @@ mod tests {
         std::fs::rename(root.join("a").join("b"), root.join("elsewhere")).unwrap();
         std::os::unix::fs::symlink(root.join("elsewhere"), root.join("a").join("b")).unwrap();
         save_part(&part, [10.0, 20.0, 30.0], true);
-        let scope = solidcraft_engine::io::vfs::PathScope::new([root.join("a").canonicalize().unwrap()]);
+        let scope = tanit_engine::io::vfs::PathScope::new([root.join("a").canonicalize().unwrap()]);
         (root, case, scope)
     }
 
@@ -1755,7 +1754,7 @@ mod tests {
         assert!((volume(&app) - 6250.0).abs() < 1e-6, "the changed link is read: {}", volume(&app));
         assert!(!app.status.as_ref().is_some_and(|(_, _, error)| *error), "{:?}", app.status);
         // So does a design an MCP client puts in the tab with a command of its own.
-        let _ = solidcraft_engine::io::vfs::scoped(Some(solidcraft_engine::io::vfs::PathScope::new([root.join("a")])), || {
+        let _ = tanit_engine::io::vfs::scoped(Some(tanit_engine::io::vfs::PathScope::new([root.join("a")])), || {
             app.run("doc.open", json!({"path": case}))
         });
         assert!(app.docs.link_scope.is_none(), "an MCP client's command leaves no folders behind");
@@ -1780,7 +1779,7 @@ mod tests {
         assert!((volume(&app) - 6000.0).abs() < 1e-6, "the file outside the folders is not read: {}", volume(&app));
         // The same model putting a design in the tab with a command of its own keeps them too.
         app.docs.app_only_caller = true;
-        let _ = solidcraft_engine::io::vfs::scoped(Some(scope), || app.run("doc.open", json!({"path": case})));
+        let _ = tanit_engine::io::vfs::scoped(Some(scope), || app.run("doc.open", json!({"path": case})));
         app.docs.app_only_caller = false;
         assert!(app.docs.link_scope.is_some(), "the model's own command keeps its folders");
         // A design the user opens in that tab (the Browser runs `doc.open` in it) reads its links
@@ -1811,14 +1810,11 @@ mod tests {
         app.run("component.insert_design", json!({"path": part})).unwrap();
         app.run("file.save", json!({"path": case})).unwrap();
         drop(app);
-        let mut opened = solidcraft_engine_app::session();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": case})).unwrap();
         let link = opened.doc.links.values().next().unwrap().path.clone();
         // As the plugin host records it when a plugin inserts the link, reading only `a/b`.
-        solidcraft_engine::plugin::remember_link_scope(
-            &link,
-            solidcraft_engine::io::vfs::PathScope::new([root.join("a").join("b").canonicalize().unwrap()]),
-        );
+        tanit_engine::plugin::remember_link_scope(&link, tanit_engine::io::vfs::PathScope::new([root.join("a").join("b").canonicalize().unwrap()]));
         std::fs::rename(root.join("a").join("b"), root.join("elsewhere")).unwrap();
         std::os::unix::fs::symlink(root.join("elsewhere"), root.join("a").join("b")).unwrap();
         save_part(&part, [10.0, 20.0, 30.0], true);
@@ -1835,11 +1831,11 @@ mod tests {
         let (assembly, folder, plate, _) = two_links("cancelled");
         drop(assembly);
         // An unsaved design, a blank tab (shown) and the assembly after it
-        let mut unsaved = solidcraft_engine_app::session();
+        let mut unsaved = tanit_engine_app::session();
         unsaved.execute("solid.box", &json!({"length": 1, "width": 1, "height": 1})).unwrap();
         let mut app = SolveApp::new(unsaved, Default::default());
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
-        let mut opened = solidcraft_engine_app::session();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": folder.join("case.solidcraft")})).unwrap();
         crate::documents::open_tab(&mut app, opened).unwrap();
         settle(&mut app);
@@ -1862,10 +1858,10 @@ mod tests {
         drop(app);
         std::fs::remove_file(&plate).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
-        let mut opened = solidcraft_engine_app::session();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": folder.join("case.solidcraft")})).unwrap();
         crate::documents::adopt(&mut app, opened);
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         crate::documents::switch(&mut app, 0);
         assert!(app.file_load.idle(), "a missing file is not read");
         save_part(&plate, [10.0, 20.0, 30.0], true);
@@ -1901,7 +1897,7 @@ mod tests {
             json!({"name": "Seat", "type": "rigid", "a": {"occurrence": 0, "point": [0,0,0]}, "b": {"occurrence": occurrence, "point": [0,0,0]}}),
         )
         .unwrap();
-        let mut changed = solidcraft_engine_app::session();
+        let mut changed = tanit_engine_app::session();
         changed.execute("solid.box", &json!({"length": 10, "width": 20, "height": 45})).unwrap();
         changed.execute("file.save", &json!({"path": moved})).unwrap();
         answer(&mut app, Some(moved.to_string_lossy().into_owned()));
@@ -1917,7 +1913,7 @@ mod tests {
     fn relink_source_and_use_its_names_takes_the_new_sources_body_names() {
         let (mut app, component, _, folder, _) = fixture("names");
         let named = folder.join("named.solidcraft");
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30, "body_name": "Plate"})).unwrap();
         part.execute("file.save", &json!({"path": named})).unwrap();
         let names = |app: &SolveApp| -> Vec<String> {
@@ -1949,9 +1945,9 @@ mod tests {
     #[test]
     fn the_two_relink_rows_differ_at_the_start_in_german() {
         crate::i18n::install();
-        let _de = solidcraft_ui_text::scope("de");
-        let all = solidcraft_ui_text::tr_command("ui.relinkSource", "Relink Source (All Instances)…");
-        let names = solidcraft_ui_text::tr_command("ui.relinkSourceNames", "Relink Source and Use Its Names…");
+        let _de = tanit_ui_text::scope("de");
+        let all = tanit_ui_text::tr_command("ui.relinkSource", "Relink Source (All Instances)…");
+        let names = tanit_ui_text::tr_command("ui.relinkSourceNames", "Relink Source and Use Its Names…");
         assert_eq!(names, "Mit Quellnamen neu verknüpfen…");
         let start = |s: &str| s.chars().take(8).collect::<String>();
         assert_ne!(start(all), start(names), "{all:?} and {names:?} read alike when cut");
@@ -1969,7 +1965,7 @@ mod tests {
         std::fs::create_dir_all(root.join("parts")).unwrap();
         let source = root.join("parts").join("bracket.step");
         let export = |length: u32| {
-            let mut part = solidcraft_engine_app::session();
+            let mut part = tanit_engine_app::session();
             part.execute("solid.box", &json!({"length": length, "width": 10, "height": 10})).unwrap();
             part.execute("file.export", &json!({"path": source})).unwrap();
         };
@@ -1982,7 +1978,7 @@ mod tests {
         assert!((volume(&app) - 1000.0).abs() < 1e-6, "{}", volume(&app));
         let folder = engine_folder(&root.join("parts"));
         // Away to another tab; the source is replaced there by a longer part.
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         export(30);
         crate::documents::switch(&mut app, 0);
         let prompt = app.link_folders_prompt.first().cloned().expect("asked about the folder on tab return");
@@ -2002,18 +1998,18 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let source = folder.join("bracket.step");
         let export = |length| {
-            let mut part = solidcraft_engine_app::session();
+            let mut part = tanit_engine_app::session();
             part.execute("solid.box", &json!({"length": length, "width": 10, "height": 10})).unwrap();
             part.execute("file.export", &json!({"path": source})).unwrap();
         };
         export(10);
         let mut app = SolveApp::new(Session::default(), Default::default());
         let linked = app.run("file.insert_step", json!({"path": source})).unwrap()["component"].as_u64().unwrap();
-        let named = solidcraft_engine::doc::LinkImporter { format: "smp.convert".into(), ..Default::default() };
+        let named = tanit_engine::doc::LinkImporter { format: "smp.convert".into(), ..Default::default() };
         app.session.doc_mut().links.get_mut(&linked).unwrap().importer = Some(named);
         // Its folder is allowed, so that only the plugin's turn is left to wait for.
         app.session.plugin_state.link_folders.push(folder.clone());
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         export(20);
         crate::documents::switch(&mut app, 0);
         assert!(app.file_load.idle(), "no plugin runs on its own when the tab comes back");
@@ -2024,12 +2020,12 @@ mod tests {
     #[test]
     fn step_links_refresh_on_tab_return_obey_preferences_and_offer_link_actions() {
         let shot = |app: &mut SolveApp, name: &str| {
-            if let Some(folder) = solidcraft_engine::geom::env::var("SCENARIO_SHOTS") {
+            if let Some(folder) = tanit_engine::geom::env::var("SCENARIO_SHOTS") {
                 #[cfg(not(target_arch = "wasm32"))]
-                if solidcraft_engine::capture::installed().is_none() {
-                    solidcraft_engine::capture::install(Arc::new(|scene, cam, width, height| {
-                        let (rgba, renderer) = solidcraft_gpu::env::headless_rgba(scene, cam, width, height)?;
-                        Ok(solidcraft_engine::capture::Picture { rgba, renderer })
+                if tanit_engine::capture::installed().is_none() {
+                    tanit_engine::capture::install(Arc::new(|scene, cam, width, height| {
+                        let (rgba, renderer) = tanit_gpu::env::headless_rgba(scene, cam, width, height)?;
+                        Ok(tanit_engine::capture::Picture { rgba, renderer })
                     }));
                 }
                 std::fs::create_dir_all(&folder).unwrap();
@@ -2049,7 +2045,7 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let source = folder.join("bracket.step");
         let export = |length| {
-            let mut part = solidcraft_engine_app::session();
+            let mut part = tanit_engine_app::session();
             part.execute("solid.box", &json!({"length": length, "width": 10, "height": 10})).unwrap();
             part.execute("file.export", &json!({"path": source})).unwrap();
         };
@@ -2074,14 +2070,14 @@ mod tests {
         crate::file_load::begin_request(&mut app, request).unwrap();
         settle(&mut app);
         assert_eq!(app.session.doc.links.len(), 1);
-        crate::documents::open_tab(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab(&mut app, tanit_engine_app::session()).unwrap();
         export(20);
         app.preferences.update_changed_links = false;
         crate::documents::switch(&mut app, 0);
         assert!(app.file_load.idle());
         let feature = app.session.doc.links[&linked].feature;
         let volume = |app: &SolveApp| {
-            solidcraft_engine::kernel::measure(&app.session.model.state().bodies.iter().find(|b| b.feature == feature).unwrap().body).unwrap().volume
+            tanit_engine::kernel::measure(&app.session.model.state().bodies.iter().find(|b| b.feature == feature).unwrap().body).unwrap().volume
         };
         assert!((volume(&app) - 1000.0).abs() < 1e-6);
         app.preferences.update_changed_links = true;
@@ -2114,7 +2110,7 @@ mod tests {
     fn note_unread_and_update_changed_query_component_links_once() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         let (root, case, folder) = outside_link("single-query");
-        let mut opened = solidcraft_engine_app::session();
+        let mut opened = tanit_engine_app::session();
         opened.execute("doc.open", &json!({"path": &case})).unwrap();
         let mut app = SolveApp::new(opened, Default::default());
         let link_queries = Arc::new(AtomicUsize::new(0));

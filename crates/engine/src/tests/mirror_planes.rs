@@ -2,14 +2,14 @@
 //! (user report: `solid.mirror` refused a construction plane although its docs list plane
 //! names).
 
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::run;
 use crate::*;
 
 fn min_x(s: &Session, body: &str) -> f64 {
     let b = s.model.state().body(body).map(|b| b.body.clone()).unwrap();
-    solidcraft_kernel::measure(&b).unwrap().bbox.min.x
+    tanit_kernel::measure(&b).unwrap().bbox.min.x
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn mirror_plane_origin_follows_its_parameters() {
     run(&mut s, "parameters.change", json!({"name": "mid", "expression": "25 mm"}));
     assert!((at(&s) - 30.0).abs() < 1e-6, "{}", at(&s));
     // Saved and opened again, the plane still names the parameter.
-    let mut s2 = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut s2 = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!(s2.doc.to_json().contains("\"mid\""));
     run(&mut s2, "parameters.change", json!({"name": "mid", "expression": "60 mm"}));
     assert!((at(&s2) - 100.0).abs() < 1e-6, "{}", at(&s2));
@@ -66,7 +66,7 @@ fn mirror_plane_origin_follows_its_parameters() {
     let r = run(&mut s2, "solid.mirror", json!({"features": ["Box1"], "plane": {"origin": [-10, 0, 0], "normal": [1, 0, 0]}}));
     let id = r["feature"].as_u64().unwrap();
     let f = s2.doc.feature(id).unwrap();
-    assert!(matches!(f.kind, solidcraft_doc::FeatureKind::Mirror { plane: solidcraft_doc::PlaneRef::Custom { .. }, .. }), "{:?}", f.kind);
+    assert!(matches!(f.kind, tanit_doc::FeatureKind::Mirror { plane: tanit_doc::PlaneRef::Custom { .. }, .. }), "{:?}", f.kind);
     assert!((at(&s2) + 40.0).abs() < 1e-6, "{}", at(&s2));
 }
 
@@ -457,18 +457,18 @@ fn only_a_copier_after_a_move_needs_the_moves_records_in_the_saved_model() {
     run(&mut s, "solid.move", json!({"bodies": ["Body1"], "translate": [-50, 0, 0]}));
     let saved = s.model.saved(&s.doc).expect("a checked model keeps its cache");
     assert!(saved.records.get("move_records").is_none(), "no copier: no mark");
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &saved).is_ok(), "a Move alone is adopted as before");
+    assert!(tanit_doc::Model::adopt(&s.doc, &saved).is_ok(), "a Move alone is adopted as before");
     run(&mut s, "solid.mirror", json!({"features": ["Hole1"], "plane": "YZ"}));
     let mut old_cache = s.model.saved(&s.doc).expect("a checked model keeps its cache");
     assert!(old_cache.records.get("move_records").is_some(), "a copier after the Move: marked");
     assert!(saved_moves(&old_cache) > 0, "a copier after the Move: its record is kept");
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &old_cache).is_ok());
+    assert!(tanit_doc::Model::adopt(&s.doc, &old_cache).is_ok());
     old_cache.records.as_object_mut().unwrap().remove("move_records");
-    assert!(solidcraft_doc::Model::adopt(&s.doc, &old_cache).is_err(), "saved without the records: evaluated again");
+    assert!(tanit_doc::Model::adopt(&s.doc, &old_cache).is_err(), "saved without the records: evaluated again");
 }
 
 /// How many saved states hold Move records.
-fn saved_moves(saved: &solidcraft_doc::SavedModel) -> usize {
+fn saved_moves(saved: &tanit_doc::SavedModel) -> usize {
     saved.records["states"].as_array().expect("saved states").iter().filter(|st| st.get("moved").is_some()).count()
 }
 
@@ -484,7 +484,7 @@ fn a_mirror_added_to_a_model_saved_without_move_records_rebuilds_from_the_move()
     run(&mut s, "solid.move", json!({"bodies": ["Body1"], "translate": [-50, 0, 0]}));
     let saved = s.model.saved(&s.doc).expect("a checked model keeps its cache");
     assert_eq!(saved_moves(&saved), 0, "no copier: the states keep no Move record");
-    s.model = solidcraft_doc::Model::adopt(&s.doc, &saved).expect("no copier: adopted without the records");
+    s.model = tanit_doc::Model::adopt(&s.doc, &saved).expect("no copier: adopted without the records");
     run(&mut s, "solid.mirror", json!({"features": ["Hole1"], "plane": "YZ"}));
     assert_eq!(hole_centres(&mut s), vec![[-30.0, 20.0], [30.0, 20.0]]);
 }
@@ -574,10 +574,10 @@ fn a_patterns_markers_after_a_move_are_where_the_copies_are() {
     run(&mut s, "solid.hole", json!({"position": [20, 20, 10], "direction": [0, 0, -1], "diameter": 6.6, "depth": 10}));
     run(&mut s, "solid.move", json!({"bodies": ["Body1"], "translate": [-50, 0, 0]}));
     let hole = s.doc.features.iter().find(|f| f.name == "Hole1").map(|f| f.id).unwrap();
-    let pattern: solidcraft_doc::PatternKind =
+    let pattern: tanit_doc::PatternKind =
         serde_json::from_value(serde_json::json!({"type": "rectangular", "dir1": [1, 0, 0], "count1": "2", "spacing1": "30"})).unwrap();
     let st = s.model.state();
-    let info = solidcraft_doc::pattern_marker_info(&s.doc, &st, 0, &pattern, &[solidcraft_doc::FeatureId(hole)], &[], &[]).unwrap();
+    let info = tanit_doc::pattern_marker_info(&s.doc, &st, 0, &pattern, &[tanit_doc::FeatureId(hole)], &[], &[]).unwrap();
     let mut xs: Vec<f64> = info.markers.iter().map(|m| (m.positions[0].x * 1e6).round() / 1e6).collect();
     xs.sort_by(f64::total_cmp);
     xs.dedup();
@@ -840,7 +840,7 @@ fn a_fillet_naming_its_body_is_mirrored_where_that_body_is_now() {
     run(&mut s, "solid.move", json!({"bodies": ["Plate"], "translate": [20, 0, 0]}));
     run(&mut s, "solid.mirror", json!({"features": [fillet], "plane": {"origin": [70, 0, 0], "normal": [1, 0, 0]}}));
     let b = s.model.state().body("Plate").map(|b| b.body.clone()).unwrap();
-    let m = solidcraft_kernel::measure(&b).unwrap();
+    let m = tanit_kernel::measure(&b).unwrap();
     let expected = 40_000.0 - 2.0 * (4.0 - std::f64::consts::PI) * 40.0;
     assert!((m.volume - expected).abs() < 1e-3, "{} vs {expected}", m.volume);
     assert!((m.bbox.min.x - 20.0).abs() < 1e-6 && (m.bbox.max.x - 120.0).abs() < 1e-6, "{:?}", m.bbox);
@@ -862,7 +862,7 @@ fn an_offset_face_naming_its_body_is_mirrored_where_that_body_is_now() {
     run(&mut s, "solid.move", json!({"bodies": ["Plate"], "translate": [20, 0, 0]}));
     run(&mut s, "solid.mirror", json!({"features": [offset], "plane": {"origin": [70, 0, 0], "normal": [1, 0, 0]}}));
     let b = s.model.state().body("Plate").map(|b| b.body.clone()).unwrap();
-    let m = solidcraft_kernel::measure(&b).unwrap();
+    let m = tanit_kernel::measure(&b).unwrap();
     assert!((m.volume - 41_600.0).abs() < 1e-3, "{}", m.volume);
     assert!((m.bbox.min.x - 18.0).abs() < 1e-6 && (m.bbox.max.x - 122.0).abs() < 1e-6, "{:?}", m.bbox);
 }

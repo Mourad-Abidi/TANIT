@@ -3,8 +3,8 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_derive::json;
+use tanit_kernel::api::record::Vec3;
 
 use super::{four_bar, occ, part, pin, rocker_pin, run, slider_crank};
 use crate::Session;

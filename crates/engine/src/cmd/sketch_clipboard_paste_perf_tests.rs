@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use cad_values::Vec2;
-use solidcraft_doc::Document;
-use solidcraft_sketch::{ConstraintKind, CurveKind, GroupScale, LinkKind, LinkSource, Sketch};
+use tanit_doc::Document;
+use tanit_sketch::{ConstraintKind, CurveKind, GroupScale, LinkKind, LinkSource, Sketch};
 
 use super::{ClipCurve, ORIGIN, PastedIds, SketchClip, clip_of, paste_clip};
 use crate::{Result, Session};
@@ -38,8 +38,8 @@ fn take() -> (usize, usize) {
 /// `paste_clip` before #28130 (without its capacity hints): each point and curve went in with
 /// `Sketch::add_point` or `Sketch::add_curve`, each a search of every id the sketch holds.
 fn paste_clip_before(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: Vec2, same_sketch: bool, keep_ids: bool) -> Result<PastedIds> {
-    if sk.curves.len().saturating_add(clip.curves.len()) > solidcraft_sketch::limits::max_curves() {
-        return Err(solidcraft_sketch::SketchError::TooLarge.into());
+    if sk.curves.len().saturating_add(clip.curves.len()) > tanit_sketch::limits::max_curves() {
+        return Err(tanit_sketch::SketchError::TooLarge.into());
     }
     let mut pts = Vec::new();
     let origin = sk.points.iter().position(|q| q.id == ORIGIN);
@@ -50,7 +50,7 @@ fn paste_clip_before(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: 
                 let wanted = clip.point_ids.get(i).filter(|_| keep_ids).map(String::as_str).filter(|x| !x.is_empty());
                 count_id_search(sk);
                 let n = match sk.add_point(*q + t, wanted) {
-                    Err(solidcraft_sketch::SketchError::Duplicate(_)) => {
+                    Err(tanit_sketch::SketchError::Duplicate(_)) => {
                         count_id_search(sk);
                         sk.add_point(*q + t, None)?
                     }
@@ -67,7 +67,7 @@ fn paste_clip_before(sk: &mut Sketch, doc: &mut Document, clip: &SketchClip, t: 
         let wanted = Some(c.id.as_str()).filter(|x| keep_ids && !x.is_empty());
         count_id_search(sk);
         let i = match sk.add_curve(kind.clone(), wanted) {
-            Err(solidcraft_sketch::SketchError::Duplicate(_)) => {
+            Err(tanit_sketch::SketchError::Duplicate(_)) => {
                 count_id_search(sk);
                 sk.add_curve(kind, None)?
             }
@@ -473,7 +473,7 @@ fn too_many_curves_are_refused_before_any_insert() {
     let clip = SketchClip {
         points: vec![Vec2::ZERO, Vec2::new(1.0, 0.0)],
         point_ids: vec![String::new(); 2],
-        curves: vec![line(0, 1, ""); solidcraft_sketch::limits::CEILING_POINTS + 1],
+        curves: vec![line(0, 1, ""); tanit_sketch::limits::CEILING_POINTS + 1],
         ..Default::default()
     };
     let run = both(&Sketch::new(), &design(), &clip, Vec2::ZERO, false, false);

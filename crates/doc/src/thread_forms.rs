@@ -1,4 +1,4 @@
-//! A design's threads, as ONE model on the kernel's thread service (`solidcraft_kernel::threads`):
+//! A design's threads, as ONE model on the kernel's thread service (`tanit_kernel::threads`):
 //! a thread is its series, an item of the service's catalogue ([`ThreadItem`]: ISO metric coarse,
 //! UNC, Trapezoidal (Tr), BSPP (G), ...), and its designation as the service reads it. Every size,
 //! drill, tolerance class, limit of size and groove is the service's, worked out from the rules of
@@ -21,12 +21,12 @@
 //! middle of its class's tolerances, with the diameter its face is set to first
 //! ([`ScrewThread::modelled_groove`], [`ScrewThread::modelled_crest_diameter`]). Its width and
 //! extents at a radius, its section for the sweep and its place along a taper are the service's
-//! (`solidcraft_kernel::threads::groove_width`, `groove_section`, `groove_at_major`, ...).
+//! (`tanit_kernel::threads::groove_width`, `groove_section`, `groove_at_major`, ...).
 
 use serde::{Deserialize, Serialize};
-use solidcraft_kernel::threads as kernel_threads;
-use solidcraft_kernel::threads::{CatalogueThread, TapDrillFrom, ThreadClass, ThreadDimensions, ThreadRefusal};
-pub use solidcraft_kernel::threads::{CustomProfile, FitRule, ThreadFamily, ThreadGroove, ThreadGroup, ThreadItem, ThreadSide};
+use tanit_kernel::threads as kernel_threads;
+use tanit_kernel::threads::{CatalogueThread, TapDrillFrom, ThreadClass, ThreadDimensions, ThreadRefusal};
+pub use tanit_kernel::threads::{CustomProfile, FitRule, ThreadFamily, ThreadGroove, ThreadGroup, ThreadItem, ThreadSide};
 
 /// Which way a thread turns.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -106,7 +106,7 @@ pub const CUSTOM_NEEDS_DESIGNATION: &str =
     "a custom thread needs its profile, diameter and pitch: give its designation (`Custom 10x1.5x60` for a 60° V, `Custom Tr20x2.5`)";
 
 /// A custom thread's designation as the thread service writes it
-/// (`solidcraft_kernel::threads::custom_designation`): a V's `Custom <d>x<P>x<angle>`, another
+/// (`tanit_kernel::threads::custom_designation`): a V's `Custom <d>x<P>x<angle>`, another
 /// profile's `Custom <symbol><d>x<P>`, the numbers in millimetres and degrees without trailing
 /// zeros, such as `Custom 10x1.5x60`, `Custom Tr20x2.5` or `Custom Acme25.4x5.08`. Its hand and
 /// starts are the Thread's options, not the designation's.
@@ -722,7 +722,7 @@ impl ScrewThread {
 
     /// [`takes_side`](Self::takes_side), with the refusal: `R 1/2` is an external thread, not a
     /// hole's; a hole takes `Rc 1/2`, the thread of the same size and form among the series' sizes
-    /// on that side as the service lists them (`solidcraft_kernel::threads::designations_on`). An
+    /// on that side as the service lists them (`tanit_kernel::threads::designations_on`). An
     /// ISO 7-1 thread's also says how the standard names its sides: an internal taper thread is Rc,
     /// an external one R, and Rp is an internal thread.
     pub fn check_side(&self, internal: bool) -> Result<(), String> {
@@ -832,7 +832,7 @@ impl ScrewThread {
     }
 
     /// The groove a modelled thread is cut with on one side, the thread service's
-    /// (`solidcraft_kernel::threads::modelled_groove`): at the middle of the tolerances of `class`,
+    /// (`tanit_kernel::threads::modelled_groove`): at the middle of the tolerances of `class`,
     /// one the thread takes on that side ([`classes_on`](Self::classes_on)), or with no class its
     /// basic groove ([`groove`](Self::groove)). Refused for a class the thread doesn't take there
     /// or one on a taper thread, and for a form that is no polygon (the knuckle thread's): it can
@@ -844,7 +844,7 @@ impl ScrewThread {
     }
 
     /// The diameter a modelled thread sets the face it is cut on to before its groove is cut (mm),
-    /// the thread service's (`solidcraft_kernel::threads::modelled_crest_diameter`): a shaft's
+    /// the thread service's (`tanit_kernel::threads::modelled_crest_diameter`): a shaft's
     /// major diameter, a hole's minor, at the middle of the limits of `class` or with no class the
     /// basic size; a taper thread's basic crest diameter at its gauge plane. Refused as
     /// [`modelled_groove`](Self::modelled_groove) is.
@@ -897,7 +897,7 @@ impl ScrewThread {
     }
 
     /// The radii the thread spans on one side, (inner, outer), from its basic dimensions, the
-    /// thread service's (`solidcraft_kernel::threads::span`): an external thread from its root to
+    /// thread service's (`tanit_kernel::threads::span`): an external thread from its root to
     /// its major radius, an internal one from its minor radius to its root, each series' from its
     /// own standard's data (the knuckle thread's from DIN 405's). For a cosmetic thread whose groove
     /// the service doesn't give (a knuckle thread's). The refusal is the service's, worded.
@@ -915,7 +915,7 @@ impl ScrewThread {
     }
 
     /// Whether a face of `diameter` mm on one side takes the thread, by the thread service's rule
-    /// (`solidcraft_kernel::threads::fits`): the size of its series that fits the face ([`fit`]),
+    /// (`tanit_kernel::threads::fits`): the size of its series that fits the face ([`fit`]),
     /// with the thread itself among the sizes, is one of the thread's major diameter. A face nearer
     /// another size is that size's. The refusal is the service's, worded.
     pub fn fits(&self, internal: bool, diameter: f64) -> Result<bool, String> {
@@ -923,7 +923,7 @@ impl ScrewThread {
     }
 
     /// The thread's designation in full as the thread service spells it
-    /// (`solidcraft_kernel::threads::spell`): its size, then the class its designation writes and
+    /// (`tanit_kernel::threads::spell`): its size, then the class its designation writes and
     /// `-LH` for a left-hand thread (`M8x1-6g-LH`, `1/4-20 UNC-2A`).
     pub fn spelled(&self) -> Result<String, String> {
         kernel_threads::spell(&self.designation, self.class.as_deref(), self.left_hand).map_err(|why| refusal(&self.designation, &why))
@@ -964,7 +964,7 @@ impl ScrewThread {
     }
 
     /// The drills a tapped hole of the thread accepts (mm), (smallest, largest), the thread
-    /// service's (`solidcraft_kernel::threads::tap_drill_range`): the drilled hole is the internal
+    /// service's (`tanit_kernel::threads::tap_drill_range`): the drilled hole is the internal
     /// thread's minor diameter, so in the hole's `class` the class's minor diameter limits (M8 6H:
     /// 6.647 to 6.912 mm, ISO 965-1), with no class from the basic minor diameter to the standard
     /// drill (M8: 6.647 to 6.8 mm), a taper thread from its drill, its minor at its small end, to its
@@ -1028,9 +1028,9 @@ impl ScrewThread {
 }
 
 /// The groove of the thread a designation names, on a hole (`internal`) or a shaft, as the thread
-/// service gives it (`solidcraft_kernel::threads::groove`): the standard's basic groove in an axial
+/// service gives it (`tanit_kernel::threads::groove`): the standard's basic groove in an axial
 /// half-plane, lengths in mm, angles in radians, a taper thread's radii at its gauge plane (ISO
-/// 7-1's, the American threads' hand-tight plane; `solidcraft_kernel::threads::groove_at_major`
+/// 7-1's, the American threads' hand-tight plane; `tanit_kernel::threads::groove_at_major`
 /// moves them along its cone). The refusal is the service's, worded.
 pub fn groove(designation: &str, internal: bool) -> Result<ThreadGroove, String> {
     let text = designation.trim();
@@ -1041,7 +1041,7 @@ pub fn groove(designation: &str, internal: bool) -> Result<ThreadGroove, String>
 }
 
 /// The size of `series` a cylinder of `diameter` mm takes on its side, the thread service's
-/// (`solidcraft_kernel::threads::fit`), by the standards' formulas: among the series' sizes made on
+/// (`tanit_kernel::threads::fit`), by the standards' formulas: among the series' sizes made on
 /// that side (past its largest, its family's listed sizes beyond it at their coarsest pitch), a
 /// shaft the size whose basic major diameter is nearest; a hole (`FitRule::Nominal`) the size of
 /// its nominal diameter (a 12 mm hole is M12), else the size whose standard drill is nearest; with
@@ -1216,7 +1216,7 @@ fn show(v: f64) -> String {
 mod tests {
     use super::*;
     use cad_geom::det::DetMath;
-    use solidcraft_kernel::threads::ThreadProfile;
+    use tanit_kernel::threads::ThreadProfile;
 
     const INCH: f64 = 25.4;
 

@@ -6,8 +6,8 @@
 
 use egui::{Pos2, Rect, Stroke, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_theme::Tokens;
+use tanit_engine::Sel;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::dialogs::{Kind, tool_body::ToolBody};
@@ -87,12 +87,12 @@ fn point_of(app: &SolveApp, sel: &Sel) -> Option<[f64; 3]> {
     let p = match sel {
         Sel::Face { point, .. } | Sel::Edge { point, .. } | Sel::Vertex { point, .. } => *point,
         Sel::ConstructionPoint { feature: Some(id), .. } => {
-            solidcraft_engine::view::construction_points(&app.session).into_iter().find(|(f, ..)| f == id).map(|(_, _, p)| p)?
+            tanit_engine::view::construction_points(&app.session).into_iter().find(|(f, ..)| f == id).map(|(_, _, p)| p)?
         }
         Sel::ConstructionPoint { name, .. } => app
             .session
             .origin_point(name)
-            .or_else(|| solidcraft_engine::view::construction_points(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, p)| p))?,
+            .or_else(|| tanit_engine::view::construction_points(&app.session).into_iter().find(|(_, n, _)| n == name).map(|(_, _, p)| p))?,
         _ => return None,
     };
     finite([p.x, p.y, p.z])

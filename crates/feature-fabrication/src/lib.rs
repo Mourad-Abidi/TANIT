@@ -15,7 +15,7 @@ pub mod plate_contact;
 pub mod tab_slot;
 pub mod tab_slot_body;
 
-use solidcraft_kernel::KernelError;
+use tanit_kernel::KernelError;
 
 /// What kind of refusal a [`Refused`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

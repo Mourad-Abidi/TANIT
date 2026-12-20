@@ -5,10 +5,10 @@
 //! imports sit loose in a component open and rebuild as they did.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::Aabb3;
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+use tanit_derive::json;
+use tanit_geom::Aabb3;
+use tanit_kernel::api::record::Vec3;
+use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
 
 use super::run;
 use crate::*;
@@ -69,20 +69,20 @@ fn rig_file(dir: &std::path::Path) -> String {
 
 /// Where the file itself puts its bodies: their bounding boxes, sorted.
 fn file_boxes(path: &str) -> Vec<[i64; 6]> {
-    let imp = solidcraft_kernel::step_import(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let mut out: Vec<[i64; 6]> = imp.bodies.iter().map(|b| key(solidcraft_kernel::measure(&b.body).unwrap().bbox)).collect();
+    let imp = tanit_kernel::step_import(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut out: Vec<[i64; 6]> = imp.bodies.iter().map(|b| key(tanit_kernel::measure(&b.body).unwrap().bbox)).collect();
     out.sort();
     out
 }
 
-fn key(b: solidcraft_geom::Aabb3) -> [i64; 6] {
+fn key(b: tanit_geom::Aabb3) -> [i64; 6] {
     let r = |v: f64| (v * 1000.0).round() as i64;
     [r(b.min.x), r(b.min.y), r(b.min.z), r(b.max.x), r(b.max.y), r(b.max.z)]
 }
 
 /// Where the design shows its bodies, sorted.
 fn shown_boxes(s: &Session) -> Vec<[i64; 6]> {
-    let mut out: Vec<[i64; 6]> = s.world_state().unwrap().bodies.iter().map(|b| key(solidcraft_kernel::measure(&b.body).unwrap().bbox)).collect();
+    let mut out: Vec<[i64; 6]> = s.world_state().unwrap().bodies.iter().map(|b| key(tanit_kernel::measure(&b.body).unwrap().bbox)).collect();
     out.sort();
     out
 }
@@ -115,7 +115,7 @@ fn corner_of(s: &Session, occurrence: &str) -> Vec3 {
     let names = s.occurrence_bodies(&path, true).unwrap();
     assert!(!names.is_empty());
     let world = s.world_state().unwrap();
-    world.bodies.iter().filter(|b| names.contains(&b.name)).fold(Aabb3::EMPTY, |a, b| a.union(&solidcraft_kernel::measure(&b.body).unwrap().bbox)).min
+    world.bodies.iter().filter(|b| names.contains(&b.name)).fold(Aabb3::EMPTY, |a, b| a.union(&tanit_kernel::measure(&b.body).unwrap().bbox)).min
 }
 
 fn close(a: Vec3, b: Vec3) -> bool {
@@ -191,10 +191,10 @@ fn body_folders_go_out_as_step_layers_and_come_back_as_folders() {
     // Imported bodies are named after the file: each group holds the body at the place of the one
     // that was in its folder.
     let state = n.model.state();
-    let left_x = |g: &solidcraft_doc::BrowserGroup| -> Vec<i64> {
+    let left_x = |g: &tanit_doc::BrowserGroup| -> Vec<i64> {
         g.item_keys()
             .map(|k| state.bodies.iter().find(|b| b.name == k).unwrap())
-            .map(|b| solidcraft_kernel::measure(&b.body).unwrap().bbox.min.x.round() as i64)
+            .map(|b| tanit_kernel::measure(&b.body).unwrap().bbox.min.x.round() as i64)
             .collect()
     };
     assert_eq!((left_x(top), left_x(rails)), (vec![0], vec![20]), "{groups:?}");
@@ -264,7 +264,7 @@ fn a_material_assigned_after_import_shows_over_the_files_colour() {
     let [body] = <[String; 1]>::try_from(names(&n)).unwrap();
     assert_eq!(n.doc.body_material(&body), "Steel");
     assert_eq!(shown(&n, &body), red, "the file's red, not Steel's look");
-    let back = solidcraft_doc::Document::from_json(&n.doc.to_json()).unwrap();
+    let back = tanit_doc::Document::from_json(&n.doc.to_json()).unwrap();
     assert_eq!(back.body_color(n.model.state().body(&body).unwrap()), red);
     // A Paste New copy of the component.
     run(&mut n, "component.paste_new", json!({"component": component, "translate": [0, 50, 0]}));
@@ -283,7 +283,7 @@ fn a_material_assigned_after_import_shows_over_the_files_colour() {
     assert_eq!(shown(&n, &body), red);
     // The user's Brass, after the import, shows its look.
     run(&mut n, "material.assign", json!({"bodies": [body.clone()], "material": "Brass"}));
-    let brass = solidcraft_doc::appearance::material_look("Brass").unwrap().rgb();
+    let brass = tanit_doc::appearance::material_look("Brass").unwrap().rgb();
     assert_eq!(shown(&n, &body), Some(brass), "the Brass the user picked");
     assert_eq!(shown(&n, &copies[0]), red, "the copy keeps the file's");
     let _ = std::fs::remove_dir_all(&dir);
@@ -347,7 +347,7 @@ fn physical_materials_go_out_in_step_and_come_back() {
         let mut found: Vec<String> = state
             .bodies
             .iter()
-            .filter(|b| solidcraft_kernel::measure(&b.body).unwrap().bbox.min.x.round() as i64 == x)
+            .filter(|b| tanit_kernel::measure(&b.body).unwrap().bbox.min.x.round() as i64 == x)
             .map(|b| n.doc.body_material(&b.name))
             .collect();
         found.dedup();
@@ -355,10 +355,10 @@ fn physical_materials_go_out_in_step_and_come_back() {
     };
     assert_eq!(material_at(0), vec!["Steel".to_string()]);
     assert_eq!(material_at(300), vec!["Tool steel".to_string()]);
-    assert_eq!(material_at(400), vec![solidcraft_doc::DEFAULT_MATERIAL.to_string()]);
+    assert_eq!(material_at(400), vec![tanit_doc::DEFAULT_MATERIAL.to_string()]);
     let made: Vec<(&str, f64)> = n.doc.user_materials.iter().map(|m| (m.name.as_str(), m.density)).collect();
     assert_eq!(made, vec![("Tool steel", 7.8)]);
-    let plate = state.bodies.iter().find(|b| solidcraft_kernel::measure(&b.body).unwrap().bbox.min.x.round() as i64 == 0).unwrap();
+    let plate = state.bodies.iter().find(|b| tanit_kernel::measure(&b.body).unwrap().bbox.min.x.round() as i64 == 0).unwrap();
     assert_eq!(n.doc.density(&plate.name), 7.85);
 
     let other = dir.join("other.step").to_string_lossy().to_string();
@@ -545,7 +545,7 @@ fn body_names(s: &Session) -> Vec<String> {
 /// `resistor:1 (2)`: the name the import gave it first is its own, not another placement's. A name
 /// a placement gave up for the file's is free for a later placement.
 #[test]
-fn placements_named_as_solidcraft_names_them_keep_those_names() {
+fn placements_named_as_tanit_names_them_keep_those_names() {
     let dir = temp_dir("usual-names");
     let text = std::fs::read_to_string(board_file(&dir)).unwrap();
     let named = |names: [&str; 3]| {
@@ -643,21 +643,21 @@ fn a_flattened_step_assembly_is_one_component_of_bodies_where_the_file_places_th
         let mut n = Session::default();
         run(&mut n, "file.insert_step", json!({"path": path}));
         match &n.doc.features[0].kind {
-            solidcraft_doc::FeatureKind::Import { skip, .. } => skip.clone(),
+            tanit_doc::FeatureKind::Import { skip, .. } => skip.clone(),
             _ => panic!("no Import"),
         }
     };
     let gone = *nested.last().expect("the rig's later placements are skipped nested") as usize;
     let mut older = (*s.doc).clone();
-    let f = older.features.iter_mut().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Import { .. })).unwrap();
+    let f = older.features.iter_mut().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Import { .. })).unwrap();
     f.body_names.remove(gone);
-    fn renumber(nodes: &mut [solidcraft_doc::kernel::StepNode], gone: usize) {
+    fn renumber(nodes: &mut [tanit_doc::kernel::StepNode], gone: usize) {
         for n in nodes {
             n.bodies = n.bodies.iter().filter(|b| **b != gone).map(|b| if *b > gone { b - 1 } else { *b }).collect();
             renumber(&mut n.children, gone);
         }
     }
-    if let solidcraft_doc::FeatureKind::Import { components, skip, .. } = &mut f.kind {
+    if let tanit_doc::FeatureKind::Import { components, skip, .. } = &mut f.kind {
         renumber(components, gone);
         assert!(skip.is_empty(), "a flat import skips nothing: {skip:?}");
     }
@@ -706,7 +706,7 @@ fn a_flattened_import_keeps_its_bodies_when_an_earlier_part_had_their_names() {
     // `body_offsets`: envelopes of the `Base` and `Pin` subcomponents.
     let base_env_feat = run(&mut s, "solid.bounding_solid", json!({"component": "Base", "body_name": "BaseEnvelope"}))["feature"].as_u64().unwrap();
     let pin_env_feat = run(&mut s, "solid.bounding_solid", json!({"component": "Pin", "body_name": "PinEnvelope"}))["feature"].as_u64().unwrap();
-    let body_box = |s: &Session, name: &str| key(solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().bbox);
+    let body_box = |s: &Session, name: &str| key(tanit_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().bbox);
     let base_env_before = body_box(&s, "BaseEnvelope");
     let pin_env_before = body_box(&s, "PinEnvelope");
     let old_components = s.doc.body_components.clone();
@@ -720,7 +720,7 @@ fn a_flattened_import_keeps_its_bodies_when_an_earlier_part_had_their_names() {
     let r = run(&mut s, "file.insert_step", json!({"path": path, "flatten": true}));
     let (top, feature) = (r["component"].as_u64().unwrap(), r["feature"].as_u64().unwrap());
     let state = s.model.state();
-    let built: Vec<&solidcraft_doc::ModelBody> = state.bodies.iter().filter(|b| b.feature == feature).collect();
+    let built: Vec<&tanit_doc::ModelBody> = state.bodies.iter().filter(|b| b.feature == feature).collect();
     assert_eq!(built.len(), 6, "{r}");
     for b in &built {
         assert!(!old_components.contains_key(&b.name) && !old_offsets.contains_key(&b.name), "{} must not reuse a stale entry", b.name);
@@ -737,14 +737,8 @@ fn a_flattened_import_keeps_its_bodies_when_an_earlier_part_had_their_names() {
     let own = list.iter().find(|c| c["id"] == top).unwrap()["bodies"].as_array().unwrap().len();
     assert_eq!(own, 6, "{list:?}");
     // Each body of the new import once, where the file puts it.
-    let mut import_boxes: Vec<[i64; 6]> = s
-        .world_state()
-        .unwrap()
-        .bodies
-        .iter()
-        .filter(|b| b.feature == feature)
-        .map(|b| key(solidcraft_kernel::measure(&b.body).unwrap().bbox))
-        .collect();
+    let mut import_boxes: Vec<[i64; 6]> =
+        s.world_state().unwrap().bodies.iter().filter(|b| b.feature == feature).map(|b| key(tanit_kernel::measure(&b.body).unwrap().bbox)).collect();
     import_boxes.sort();
     assert_eq!(import_boxes, file_boxes(&path));
 
@@ -769,7 +763,7 @@ fn a_nested_reimport_keeps_earlier_component_envelopes_unchanged() {
     let earlier = body_names(&s);
     let base_env_feat = run(&mut s, "solid.bounding_solid", json!({"component": "Base", "body_name": "BaseEnvelope"}))["feature"].as_u64().unwrap();
     let pin_env_feat = run(&mut s, "solid.bounding_solid", json!({"component": "Pin", "body_name": "PinEnvelope"}))["feature"].as_u64().unwrap();
-    let body_box = |s: &Session, name: &str| key(solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().bbox);
+    let body_box = |s: &Session, name: &str| key(tanit_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().bbox);
     let base_env_before = body_box(&s, "BaseEnvelope");
     let pin_env_before = body_box(&s, "PinEnvelope");
     let old_components = s.doc.body_components.clone();
@@ -788,14 +782,8 @@ fn a_nested_reimport_keeps_earlier_component_envelopes_unchanged() {
     for (name, mat) in &old_offsets {
         assert_eq!(s.doc.body_offsets.get(name), Some(mat), "{name}");
     }
-    let mut import_boxes: Vec<[i64; 6]> = s
-        .world_state()
-        .unwrap()
-        .bodies
-        .iter()
-        .filter(|b| b.feature == feature)
-        .map(|b| key(solidcraft_kernel::measure(&b.body).unwrap().bbox))
-        .collect();
+    let mut import_boxes: Vec<[i64; 6]> =
+        s.world_state().unwrap().bodies.iter().filter(|b| b.feature == feature).map(|b| key(tanit_kernel::measure(&b.body).unwrap().bbox)).collect();
     import_boxes.sort();
     assert_eq!(import_boxes, file_boxes(&path));
 
@@ -821,7 +809,7 @@ fn a_flattened_step_assembly_read_by_cadmpeg_is_the_same_bodies() {
     assert!(r.get("subcomponents").is_none() && r.get("rigid_joints").is_none(), "{r}");
     assert_eq!((s.doc.components.len(), s.doc.occurrences.len()), (1, 1), "only the import's own component");
     assert!(s.doc.assembly.joints.is_empty());
-    assert!(matches!(&s.doc.features[0].kind, solidcraft_doc::FeatureKind::Import { skip, .. } if skip.is_empty()), "a flat import skips nothing");
+    assert!(matches!(&s.doc.features[0].kind, tanit_doc::FeatureKind::Import { skip, .. } if skip.is_empty()), "a flat import skips nothing");
     assert_eq!(shown_boxes(&s), file_boxes(&path));
     assert_eq!(body_names(&s), body_names(&ours));
     let before = (body_names(&s), shown_boxes(&s));
@@ -935,7 +923,7 @@ fn union(boxes: &[[i64; 6]]) -> [i64; 6] {
 /// The world box of the body `name`, and that of every other body.
 fn envelope_and_parts(s: &Session, name: &str) -> ([i64; 6], [i64; 6]) {
     let world = s.world_state().unwrap();
-    let boxed = |b: &solidcraft_doc::ModelBody| key(solidcraft_kernel::measure(&b.body).unwrap().bbox);
+    let boxed = |b: &tanit_doc::ModelBody| key(tanit_kernel::measure(&b.body).unwrap().bbox);
     let parts: Vec<[i64; 6]> = world.bodies.iter().filter(|b| b.name != name).map(boxed).collect();
     (boxed(world.body(name).unwrap()), union(&parts))
 }
@@ -1011,7 +999,7 @@ fn an_imports_rigid_group_holds_the_parts_it_placed() {
     assert!(s.doc.assembly.joints.is_empty(), "the group is the only assembly record");
 
     // Saved and opened again, the group is there.
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.assembly.rigid_groups, s.doc.assembly.rigid_groups);
 
     // A part placed inside the import afterwards is not held.
@@ -1195,8 +1183,8 @@ fn undo_takes_the_whole_import_away() {
 fn a_design_with_a_loose_import_rebuilds_unchanged() {
     let dir = temp_dir("loose");
     let path = rig_file(&dir);
-    let sf = solidcraft_io::step_import_feature(&std::fs::read(&path).unwrap(), &path).unwrap();
-    let mut doc = solidcraft_doc::Document::new("Old");
+    let sf = tanit_io::step_import_feature(&std::fs::read(&path).unwrap(), &path).unwrap();
+    let mut doc = tanit_doc::Document::new("Old");
     let id = doc.add_feature(sf.kind, Some(&sf.name)).unwrap();
     doc.feature_mut(id).unwrap().body_names = sf.body_names;
     // As a format 21 file (0.12.0) has it.
@@ -1288,8 +1276,7 @@ fn a_multi_object_step_insert_is_one_history_folder() {
     let path = rig_file(&dir);
     run(&mut s, "solid.box", json!({"length": 5, "width": 5, "height": 5, "corner": [200, 0, 0], "operation": "new_body", "name": "Later"}));
     let all: Vec<u64> = s.doc.features.iter().map(|f| f.id).collect();
-    let outer =
-        solidcraft_doc::ids::ObjectId::from_json(&run(&mut s, "timeline.group", json!({"name": "Everything", "features": all}))["group"]).unwrap();
+    let outer = tanit_doc::ids::ObjectId::from_json(&run(&mut s, "timeline.group", json!({"name": "Everything", "features": all}))["group"]).unwrap();
     run(&mut s, "timeline.roll_to", json!({"feature": "Mine"}));
     let r = run(&mut s, "file.insert_step", json!({"path": path, "folder": true}));
     let folder = s.doc.timeline_groups.iter().find(|f| json!(f.id) == r["group"]).unwrap();
@@ -1299,7 +1286,7 @@ fn a_multi_object_step_insert_is_one_history_folder() {
     let r = run(&mut s, "file.insert_step", json!({"path": path, "folder": true}));
     let folder = s.doc.timeline_groups.iter().find(|f| json!(f.id) == r["group"]).unwrap();
     assert_eq!(folder.name, "Group #2", "{r}");
-    assert!(solidcraft_doc::non_contiguous_timeline_group(&s.doc.features, &s.doc.timeline_groups).is_none());
+    assert!(tanit_doc::non_contiguous_timeline_group(&s.doc.features, &s.doc.timeline_groups).is_none());
     // Opening a file as a design folds it the same way.
     let r = run(&mut s, "doc.open", json!({"path": corpus("cylinder_twice"), "folder": true}));
     assert_eq!(s.doc.timeline_groups.len(), 1, "{r}");
@@ -1397,15 +1384,15 @@ fn a_joint_on_an_imported_part_takes_its_own_hole() {
     let o = s.doc.assembly.joints.iter().find(|j| j.name == "Into B").unwrap().b.clone();
     let st = s.model.state();
     // A's hole has the very name B's has (the case this is about).
-    let solidcraft_doc::joints::Snap::CircleCenter { face: Some(name), .. } = &o.snap else { panic!("{:?}", o.snap) };
+    let tanit_doc::joints::Snap::CircleCenter { face: Some(name), .. } = &o.snap else { panic!("{:?}", o.snap) };
     let a_comp = s.doc.occurrences.iter().find(|x| x.id == occurrence_named(&s, "A-1")).unwrap().component;
     let a_body = st.bodies.iter().find(|x| s.doc.model_body_component(x) == a_comp).unwrap();
-    assert!(solidcraft_doc::naming::face_names(a_body).iter().any(|n| n == name), "{name}");
-    let f = solidcraft_doc::joints::resolve_origin(&s.doc, &st, &o).unwrap();
-    let at = solidcraft_doc::apply_point(&solidcraft_doc::joints::occurrence_world(&s.doc, on_b), Vec3::new(f[3][0], f[3][1], f[3][2]));
+    assert!(tanit_doc::naming::face_names(a_body).iter().any(|n| n == name), "{name}");
+    let f = tanit_doc::joints::resolve_origin(&s.doc, &st, &o).unwrap();
+    let at = tanit_doc::apply_point(&tanit_doc::joints::occurrence_world(&s.doc, on_b), Vec3::new(f[3][0], f[3][1], f[3][2]));
     assert!(Vec3::new(at.x, at.y, 0.0).dist(Vec3::new(70.0, 10.0, 0.0)) < 1e-6, "B's hole is at (70, 10), the joint at {at:?}");
     // And the pin stands in it.
-    let pin_at = solidcraft_doc::apply_point(&solidcraft_doc::joints::occurrence_world(&s.doc, pin), Vec3::new(0.0, -40.0, 0.0));
+    let pin_at = tanit_doc::apply_point(&tanit_doc::joints::occurrence_world(&s.doc, pin), Vec3::new(0.0, -40.0, 0.0));
     assert!(Vec3::new(pin_at.x, pin_at.y, 0.0).dist(Vec3::new(70.0, 10.0, 0.0)) < 1e-6, "the pin's base is at {pin_at:?}");
 }
 
@@ -1447,7 +1434,7 @@ fn renaming_an_imported_body_after_a_repeated_part_keeps_every_body_in_its_compo
     let mut s = Session::default();
     run(&mut s, "file.insert_step", json!({"path": path}));
     let f = &s.doc.features[0];
-    assert!(matches!(&f.kind, solidcraft_doc::FeatureKind::Import { skip, .. } if *skip == [2, 3]), "{:?}", f.body_names);
+    assert!(matches!(&f.kind, tanit_doc::FeatureKind::Import { skip, .. } if *skip == [2, 3]), "{:?}", f.body_names);
     let names = |s: &Session| s.model.state().bodies.iter().map(|b| b.name.clone()).collect::<Vec<_>>();
     assert_eq!(names(&s), ["Bracket", "Pin", "Plate", "Knob"]);
     let mut expected = bodies_by_component(&mut s);
@@ -1488,7 +1475,7 @@ fn step_source_link_is_recorded_saved_relative_updated_and_broken() {
     assert_eq!(run(&mut s, "component.links", json!({}))["links"][0]["importer"], json!({"format": "step"}));
     let saved = dir.join("assembly.sc");
     run(&mut s, "file.save", json!({"path": saved}));
-    let (doc, _) = solidcraft_io::read_design_file(&saved.to_string_lossy(), None::<fn(solidcraft_io::DesignPreview)>).unwrap();
+    let (doc, _) = tanit_io::read_design_file(&saved.to_string_lossy(), None::<fn(tanit_io::DesignPreview)>).unwrap();
     assert_eq!(doc.links[&comp].path, "bracket.step");
     let mut opened = Session::default();
     run(&mut opened, "doc.open", json!({"path": saved}));
@@ -1504,7 +1491,7 @@ fn step_source_link_is_recorded_saved_relative_updated_and_broken() {
     assert_eq!(s.undo.len(), undo + 1);
     assert_eq!(s.doc.links[&comp].feature, feature);
     assert_eq!(s.doc.occurrences.iter().find(|o| o.id == occurrence).unwrap().transform, placement);
-    let volume: f64 = s.world_state().unwrap().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+    let volume: f64 = s.world_state().unwrap().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum();
     assert!((volume - 8000.0).abs() < 1e-6, "{volume}");
     assert_eq!(run(&mut s, "component.links", json!({}))["links"][0]["changed"], false);
     run(&mut s, "edit.undo", json!({}));
@@ -1542,7 +1529,7 @@ fn step_source_link_failures_keep_bodies_and_do_not_hold_up_other_links() {
     assert_eq!(s.doc.links[&a], original[&a]);
     assert_eq!(s.doc.links[&b], original[&b]);
     assert_eq!(s.undo.len(), before + 1);
-    let volume: f64 = s.world_state().unwrap().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+    let volume: f64 = s.world_state().unwrap().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum();
     assert!((volume - 13000.0).abs() < 1e-6, "{volume}");
     assert_eq!(run(&mut s, "component.links", json!({}))["links"][1]["changed"], true);
     // A repaired source is retried, even after the other source already updated.
@@ -1561,7 +1548,7 @@ fn step_source_link_opt_out_and_old_designs_stay_independent() {
     assert!(s.doc.links.is_empty());
     let mut old: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     old.as_object_mut().unwrap().remove("links");
-    let doc = solidcraft_doc::Document::from_json(&old.to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&old.to_string()).unwrap();
     let mut opened = Session::opened(doc, None);
     assert!(opened.doc.links.is_empty());
     let before = shown_boxes(&opened);
@@ -1599,7 +1586,7 @@ fn step_source_link_update_rebuilds_downstream_features() {
     run(&mut s, "sketch.rectangle.two_point", json!({"p0": [3, 3], "p1": [7, 7]}));
     run(&mut s, "sketch.finish", json!({}));
     let cut = run(&mut s, "solid.extrude", json!({"sketch": sketch, "distance": -20, "operation": "cut"}))["feature"].as_u64().unwrap();
-    let volume = |s: &Session| s.world_state().unwrap().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum::<f64>();
+    let volume = |s: &Session| s.world_state().unwrap().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum::<f64>();
     assert!((volume(&s) - (6000.0 - 160.0)).abs() < 1e-5);
     let mut source = Session::default();
     run(&mut source, "solid.box", json!({"length": 40, "width": 20, "height": 10}));
@@ -1880,15 +1867,15 @@ fn document_inspection_lists_every_nested_step_placement_after_reopening() {
 
 #[test]
 fn a_link_names_its_importer_and_older_designs_load_without_one() {
-    use solidcraft_doc::{DesignLink, LinkImporter};
+    use tanit_doc::{DesignLink, LinkImporter};
     let importer =
         LinkImporter { format: "kic.convert".into(), plugin: Some("kic".into()), version: Some("1.2".into()), options: json!({"layers": ["top"]}) };
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10}));
     s.doc_mut().links.insert(1, DesignLink { path: "board.kic".into(), feature: 1, importer: Some(importer.clone()), ..Default::default() });
     s.doc_mut().links.insert(2, DesignLink { path: "part.sc".into(), feature: 2, ..Default::default() });
-    let text = solidcraft_io::write_design(&s.doc).unwrap();
-    let read = solidcraft_io::read_design(&text).unwrap();
+    let text = tanit_io::write_design(&s.doc).unwrap();
+    let read = tanit_io::read_design(&text).unwrap();
     assert_eq!(read.links[&1].importer, Some(importer));
     assert!(read.links[&1].path == "board.kic" && !read.links[&1].is_design());
     assert!(read.links[&2].importer.is_none() && read.links[&2].is_design());
@@ -1901,7 +1888,7 @@ fn a_link_names_its_importer_and_older_designs_load_without_one() {
     for link in written["links"].as_object_mut().unwrap().values_mut() {
         link.as_object_mut().unwrap().remove("importer");
     }
-    let unaware = solidcraft_io::read_design(written.to_string().as_bytes()).unwrap();
+    let unaware = tanit_io::read_design(written.to_string().as_bytes()).unwrap();
     assert!(unaware.links.values().all(|l| l.importer.is_none()) && unaware.links.len() == 2);
     assert_eq!(unaware.features.len(), s.doc.features.len(), "the bodies' features are kept");
 }
@@ -2192,7 +2179,7 @@ fn split_to_files_keeps_a_multi_body_part_as_one_file() {
     assert_eq!(part.model.state().bodies.len(), 2, "both solids in one part file");
     let roots: Vec<_> = part.doc.components.iter().filter(|c| c.parent == 0).map(|c| c.name.as_str()).collect();
     assert_eq!(roots.len(), 1, "a leaf keeps one Import component: {roots:?}");
-    assert!(part.doc.features.iter().any(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Import { .. })), "the leaf's bodies sit in an Import");
+    assert!(part.doc.features.iter().any(|f| matches!(f.kind, tanit_doc::FeatureKind::Import { .. })), "the leaf's bodies sit in an Import");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -2401,10 +2388,10 @@ fn split_to_files_keeps_names_that_differ_by_accent_case_or_form_distinct() {
         .iter()
         .filter_map(|f| f.as_str())
         .map(std::path::PathBuf::from)
-        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| solidcraft_io::vfs::name_key(n).starts_with("\u{e9}tag\u{e8}re")))
+        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| tanit_io::vfs::name_key(n).starts_with("\u{e9}tag\u{e8}re")))
         .collect();
     assert_eq!(parts.len(), 3, "{parts:?}; {r}");
-    let keys: std::collections::HashSet<_> = parts.iter().map(|p| solidcraft_io::vfs::name_key(&p.file_name().unwrap().to_string_lossy())).collect();
+    let keys: std::collections::HashSet<_> = parts.iter().map(|p| tanit_io::vfs::name_key(&p.file_name().unwrap().to_string_lossy())).collect();
     assert_eq!(keys.len(), 3, "names a case-insensitive disk takes for one file: {parts:?}");
     let mut found = Vec::new();
     for p in &parts {
@@ -2537,8 +2524,8 @@ fn split_to_files_hostile_names_stay_in_the_folder() {
     }
     let text = step_export_products(&products, 0, &StepHeader::default()).unwrap();
     // Names must survive STEP round-trip or the splitter never sees them.
-    let imported = solidcraft_kernel::step_import(&text).unwrap();
-    fn collect_names(nodes: &[solidcraft_kernel::StepNode], out: &mut std::collections::HashSet<String>) {
+    let imported = tanit_kernel::step_import(&text).unwrap();
+    fn collect_names(nodes: &[tanit_kernel::StepNode], out: &mut std::collections::HashSet<String>) {
         for n in nodes {
             out.insert(n.name.clone());
             collect_names(&n.children, out);
@@ -2568,7 +2555,7 @@ fn split_to_files_hostile_names_stay_in_the_folder() {
         assert!(!name.chars().any(|c| matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control()), "{name}");
         let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
         assert!(!stem.ends_with(['.', ' ']), "trailing junk: {stem}");
-        assert!(!solidcraft_io::vfs::is_windows_device_name(stem), "device stem: {stem}");
+        assert!(!tanit_io::vfs::is_windows_device_name(stem), "device stem: {stem}");
         names.push(name.to_string());
     }
     // Loose: a device-like product left a clue in some stem (not collapsed to a bare `Part`).
@@ -2689,7 +2676,7 @@ fn deleting_an_import_moved_into_another_component_keeps_that_component() {
             run(&mut s, "occurrence.copy", json!({"component": a, "translate": [30, 0, 0]}));
         }
         assert_eq!(s.model.state().bodies.len(), 1, "{placements}: the Import builds its body in A");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         for (mut s, when) in [(s, "as made"), (reopened, "reopened")] {
             let placed = s.doc.occurrences.iter().filter(|o| o.component == a).cloned().collect::<Vec<_>>();
             assert_eq!(placed.len(), placements, "{placements} {when}");
@@ -2723,7 +2710,7 @@ fn an_older_insert_mark_records_the_component_it_is_in_and_still_deletes_it() {
     assert_eq!(feature.remove("made_component"), Some(json!(made)));
     feature.insert("inserted".into(), json!(true));
 
-    let mut old = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut old = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
     assert_eq!(old.doc.feature(import).unwrap().made_component, Some(made));
     assert_eq!(old.model.state().bodies.len(), 1);
     run(&mut old, "timeline.delete", json!({"feature": import}));
@@ -2754,7 +2741,7 @@ fn step_export_says_a_move_not_captured_yet() {
 /// and re-save saying the import was cut at insert and to insert it again to bring the rest.
 #[test]
 fn old_design_cut_at_ten_thousand_step_bodies_keeps_cut_warning_on_open_and_resave() {
-    use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+    use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
 
     let dir = tempfile::tempdir().unwrap();
     let cube = box_solid(Vec3::ZERO, Vec3::new(5.0, 5.0, 5.0)).unwrap();
@@ -2785,7 +2772,7 @@ fn old_design_cut_at_ten_thousand_step_bodies_keeps_cut_warning_on_open_and_resa
     old_doc.occurrences.truncate(10_001);
     let f = old_doc.feature_mut(feat_id).unwrap();
     f.body_names.truncate(10_000);
-    if let solidcraft_doc::FeatureKind::Import { components, skip, .. } = &mut f.kind {
+    if let tanit_doc::FeatureKind::Import { components, skip, .. } = &mut f.kind {
         if let Some(root) = components.first_mut() {
             for child in root.children.iter_mut().skip(10_000) {
                 child.bodies.clear();
@@ -2795,7 +2782,7 @@ fn old_design_cut_at_ten_thousand_step_bodies_keeps_cut_warning_on_open_and_resa
         skip.retain(|&idx| idx < 10_000);
     }
     let old_path = dir.path().join("cut-at-10000.sc");
-    std::fs::write(&old_path, solidcraft_io::write_design(&old_doc).unwrap()).unwrap();
+    std::fs::write(&old_path, tanit_io::write_design(&old_doc).unwrap()).unwrap();
 
     // Opening the 0.64.0 design re-reads the STEP text (12,000 bodies) while placements stay at
     // 10,000; the feature must carry an explicit warning instead of looking silently complete.

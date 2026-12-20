@@ -7,14 +7,14 @@
 //! only join two pieces of one edge are counted once.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use tanit_geom::prelude::*;
 
 use solidcore_record::Vec3;
 use solidcore_record::brep::{Brep, Loop};
-use solidcraft_geom::{Mesh, UnitVec3};
-use solidcraft_kernel_api::{EdgeExact, FaceExact, Queries};
+use tanit_geom::{Mesh, UnitVec3};
+use tanit_kernel_api::{EdgeExact, FaceExact, Queries};
 
 use crate::Result;
 use crate::body::Body;
@@ -23,7 +23,7 @@ use crate::history::faces_of;
 use crate::offset::{Surf, surf_from, surf_of};
 use crate::topology::{BodyTopology, TopoLoop, Topology};
 
-pub use solidcraft_kernel_api::measure::TopoCounts;
+pub use tanit_kernel_api::measure::TopoCounts;
 
 /// The kind of a face's surface, as counted.
 fn name(s: Option<&Surf>) -> &'static str {
@@ -872,7 +872,7 @@ pub fn merged_topology(b: &Body) -> Result<TopoCounts> {
     })
 }
 
-pub use solidcraft_kernel_api::picks::{CylinderFace, CylinderStart};
+pub use tanit_kernel_api::picks::{CylinderFace, CylinderStart};
 
 /// A face's cylinder and whether its canonical axis reverses the surface frame's axis.
 fn cylinder_of(faces: &Faces, face: usize) -> Option<(UnitVec3, Vec3, f64, bool, bool)> {
@@ -915,7 +915,7 @@ pub fn cylinder_face_at(b: &Body, p: Vec3) -> Option<CylinderFace> {
     let mut near: HashMap<u32, f64> = HashMap::new();
     for (t, f) in mesh.triangles.iter().zip(&mesh.tri_face) {
         let Some([a, bb, c]) = mesh.tri(t) else { continue };
-        let d = solidcraft_geom::compare::closest_on_triangle(p, a, bb, c).dist(p);
+        let d = tanit_geom::compare::closest_on_triangle(p, a, bb, c).dist(p);
         near.entry(*f).and_modify(|x| *x = x.min(d)).or_insert(d);
     }
     let nearest = near.values().copied().fold(f64::INFINITY, f64::min);

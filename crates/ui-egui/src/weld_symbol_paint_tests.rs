@@ -19,7 +19,7 @@ fn frame(map: impl Fn([f64; 2]) -> Pos2) -> (Rect, Vec<Shape>) {
     let ctx = egui::Context::default();
     let mut bounds = Rect::NOTHING;
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        bounds = paint(&drawing(), &map, 2.0, solidcraft_theme::Tokens::get().form_ink, 0.5, ui.painter());
+        bounds = paint(&drawing(), &map, 2.0, tanit_theme::Tokens::get().form_ink, 0.5, ui.painter());
     });
     output.textures_delta.clear();
     (bounds, output.shapes.into_iter().map(|s| s.shape).collect())
@@ -64,7 +64,7 @@ fn weld_symbol_paint_rotates_text_baseline_and_flattens_arcs_for_display() {
             &drawing,
             |[x, y]| pos2(100.0 + 2.0 * y as f32, 200.0 + 2.0 * x as f32),
             2.0,
-            solidcraft_theme::Tokens::get().form_ink,
+            tanit_theme::Tokens::get().form_ink,
             1.0,
             ui.painter(),
         );
@@ -89,20 +89,20 @@ fn weld_symbol_paint_fit_centres_ink_and_rejects_empty_or_invalid_rects() {
         let specimen = drawing();
         let rect = Rect::from_min_size(pos2(30.0, 40.0), egui::vec2(120.0, 80.0));
         let fit = fit_into_rect(&specimen, rect, ui.painter()).expect("finite drawing");
-        let bounds = paint(&specimen, |point| fit.map(point), fit.pixels_per_mm, solidcraft_theme::Tokens::get().form_ink, 1.0, ui.painter());
+        let bounds = paint(&specimen, |point| fit.map(point), fit.pixels_per_mm, tanit_theme::Tokens::get().form_ink, 1.0, ui.painter());
         assert!(rect.expand(0.001).contains_rect(bounds));
         assert!(bounds.center().distance(rect.center()) < 0.001);
         assert!((bounds.width() - rect.width()).abs() < 0.001 || (bounds.height() - rect.height()).abs() < 0.001);
         assert!(fit_into_rect(&specimen, Rect::NOTHING, ui.painter()).is_none());
         let empty = weld::Drawing { items: Vec::new(), ..specimen };
         assert!(fit_into_rect(&empty, rect, ui.painter()).is_none());
-        assert_eq!(paint(&empty, |_| Pos2::ZERO, f32::NAN, solidcraft_theme::Tokens::get().form_ink, 1.0, ui.painter()), Rect::NOTHING);
+        assert_eq!(paint(&empty, |_| Pos2::ZERO, f32::NAN, tanit_theme::Tokens::get().form_ink, 1.0, ui.painter()), Rect::NOTHING);
         assert_eq!(
             paint(
                 &drawing(),
                 |[x, y]| pos2(if x > 0.0 { f32::NAN } else { x as f32 }, y as f32),
                 1.0,
-                solidcraft_theme::Tokens::get().form_ink,
+                tanit_theme::Tokens::get().form_ink,
                 1.0,
                 ui.painter(),
             ),

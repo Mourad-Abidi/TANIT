@@ -6,8 +6,8 @@ use std::f64::consts::PI;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::Session;
 
@@ -57,7 +57,7 @@ fn model_faces_gives_a_point_on_each_face_and_the_hole_axis_and_radius() {
     let body = st.body("Plate").unwrap();
     for f in &all {
         let (at, index) = (vec(&f["point"]), f["index"].as_u64().unwrap() as usize);
-        let (distance, nearest) = solidcraft_doc::appearance::nearest_face(body, at).unwrap();
+        let (distance, nearest) = tanit_doc::appearance::nearest_face(body, at).unwrap();
         assert_eq!(nearest, index, "a pick at the point finds the face: {f}");
         match f.get("cylinder") {
             // On the cylinder itself, not only on its facets (which lie inside it).
@@ -296,7 +296,7 @@ fn a_join_that_makes_the_body_bigger_leaves_round_walls_it_never_touched_alone()
     let mut s = crate::session();
     let (plate, tab) = plate_and_notched_tab(&mut s);
     let tab_name = format!("F{}", tab.unwrap_or_default());
-    let made_by = |face: &Value| face["name"].as_str().and_then(solidcraft_doc::persistent_name::made_by);
+    let made_by = |face: &Value| face["name"].as_str().and_then(tanit_doc::persistent_name::made_by);
     let all = faces(&mut s, "Body1");
     let round: Vec<&Value> = all.iter().filter(|f| f.get("plane_normal").is_none_or(Value::is_null)).collect();
     let walls: Vec<&&Value> = round.iter().filter(|f| vec(&f["point"]).x < 15.0).collect();
@@ -344,7 +344,7 @@ fn a_join_that_makes_the_body_bigger_leaves_round_walls_it_never_touched_alone()
     ] {
         let mut off = saved.clone();
         off.features[round_id].edge_names = vec![name.clone()];
-        if let solidcraft_doc::FeatureKind::Fillet { edges, .. } = &mut off.features[round_id].kind {
+        if let tanit_doc::FeatureKind::Fillet { edges, .. } = &mut off.features[round_id].kind {
             edges[0].0 = at;
         }
         let reopened = crate::session_opened_at(off, None, None);
@@ -403,7 +403,7 @@ fn a_chamfer_saved_under_a_top_faces_old_neighbours_is_found_at_its_pick() {
     // edge between the two, is no candidate's: the point lies on exactly one there, or none.
     for (at, finds) in [(Vec3::new(35.0, 0.0, 10.0), true), (Vec3::new(5.0, 0.0, 5.0), false), (Vec3::new(20.0, 0.0, 10.0), false)] {
         let mut off = saved.clone();
-        if let solidcraft_doc::FeatureKind::Chamfer { edges, .. } = &mut off.features[bevel].kind {
+        if let tanit_doc::FeatureKind::Chamfer { edges, .. } = &mut off.features[bevel].kind {
             edges[0].0 = at;
         }
         let reopened = crate::session_opened_at(off, None, None);
@@ -424,7 +424,7 @@ fn a_chamfer_whose_old_name_and_pick_fit_two_edges_asks_again() {
     let bevel = plate_split_by_a_bar(&mut s, 20.0, 20.1);
     let mut saved = (*s.doc).clone();
     saved.features[bevel].edge_names = vec!["F2:side:l1|F2:top#[F2:side:l4,F4:side:l1]".to_string()];
-    if let solidcraft_doc::FeatureKind::Chamfer { edges, .. } = &mut saved.features[bevel].kind {
+    if let tanit_doc::FeatureKind::Chamfer { edges, .. } = &mut saved.features[bevel].kind {
         edges[0].0 = Vec3::new(20.05, 0.0, 10.0);
     }
     let reopened = crate::session_opened_at(saved, None, None);
@@ -454,7 +454,7 @@ fn a_thread_saved_under_a_numbered_side_piece_of_a_cylinder_is_found_at_its_pick
 
     let mut off = (*s.doc).clone();
     off.features[thread].face_names = vec!["F1:side#2".to_string()];
-    if let solidcraft_doc::FeatureKind::Thread { face, .. } = &mut off.features[thread].kind {
+    if let tanit_doc::FeatureKind::Thread { face, .. } = &mut off.features[thread].kind {
         face.0 = Vec3::new(0.0, 5.0, 45.0);
     }
     let reopened = crate::session_opened_at(off, None, None);
@@ -487,7 +487,7 @@ fn a_modelled_thread_saved_under_a_numbered_bore_wall_is_found_at_its_pick() {
 
     let mut off = (*s.doc).clone();
     off.features[thread].face_names = vec![format!("{}#1", whole[0])];
-    if let solidcraft_doc::FeatureKind::Thread { face, .. } = &mut off.features[thread].kind {
+    if let tanit_doc::FeatureKind::Thread { face, .. } = &mut off.features[thread].kind {
         face.0 = Vec3::new(50.0, 0.0, 20.0);
     }
     let reopened = crate::session_opened_at(off, None, None);
@@ -564,7 +564,7 @@ fn a_different_line_in_its_place_asks_to_reselect_and_a_point_pick_repairs_it() 
     run(&mut s, "timeline.edit", json!({"feature": shell, "set": {"faces": [[20, 3, 5]]}}));
     assert_eq!(shell_error(&s, shell), None);
     // ... and the stored name is the new face's, so a reopened design finds it too.
-    let reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     assert_eq!(shell_error(&reopened, shell), None);
 }
 
@@ -637,7 +637,7 @@ fn fillet_and_chamfer_reselect_broken_edges_when_timeline_edit_sends_edges() {
         assert_eq!(s.doc.feature(id).map(|f| f.edge_refs.clone()), Some(real_refs));
         assert_eq!(shell_error(&s, id), None);
 
-        let reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+        let reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
         assert_eq!(shell_error(&reopened, id), None);
     }
 }
@@ -675,7 +675,7 @@ fn a_chamfer_saved_under_numbered_side_pieces_of_a_peg_is_found_at_its_pick() {
 
     // The first name with its pick on the other peg's top edge is not that peg's edge: it asks again.
     let mut off = saved;
-    if let solidcraft_doc::FeatureKind::Chamfer { edges, .. } = &mut off.features[lead_in].kind {
+    if let tanit_doc::FeatureKind::Chamfer { edges, .. } = &mut off.features[lead_in].kind {
         edges[0].0 = Vec3::new(32.0, 10.0, 16.0);
     }
     let reopened = crate::session_opened_at(off, None, None);
@@ -726,7 +726,7 @@ fn a_chamfer_saved_on_a_rounds_edge_with_its_number_at_the_end_is_found_at_its_p
     let asked = format!("`{}` no longer exists", saved.features[bevel].edge_names[1]);
     for at in [Vec3::new(6.0, -3.0, 10.0), Vec3::new(5.0, -14.142135623730951, 10.0)] {
         let mut off = saved.clone();
-        if let solidcraft_doc::FeatureKind::Chamfer { edges, .. } = &mut off.features[bevel].kind {
+        if let tanit_doc::FeatureKind::Chamfer { edges, .. } = &mut off.features[bevel].kind {
             edges[1].0 = at;
         }
         let reopened = crate::session_opened_at(off, None, None);
@@ -766,19 +766,19 @@ fn a_sketch_saved_on_a_chamfer_in_either_name_form_reopens_on_its_face() {
 
     for name in [&current, &old] {
         let mut saved = (*s.doc).clone();
-        let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { name: stored, anchor, .. }, .. } =
+        let tanit_doc::FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Face { name: stored, anchor, .. }, .. } =
             &mut saved.feature_mut(sketch).unwrap().kind
         else {
             panic!("a sketch attached to the chamfer face")
         };
         let anchor = anchor.as_mut().unwrap();
         assert_eq!(anchor.target.name, current);
-        assert!(matches!(anchor.target.certificate, Some(solidcraft_doc::config::FaceCertificate::Lineage)));
+        assert!(matches!(anchor.target.certificate, Some(tanit_doc::config::FaceCertificate::Lineage)));
         *stored = Some(name.clone());
         anchor.target.name = name.clone();
 
         // No saved model cache: reading the document must rebuild the chamfer and its sketch.
-        let mut reopened = crate::session_opened_at(solidcraft_doc::format::read(&saved.to_json()).unwrap(), None, None);
+        let mut reopened = crate::session_opened_at(tanit_doc::format::read(&saved.to_json()).unwrap(), None, None);
         for feature in [chamfer, sketch, boss] {
             let result = reopened.model.result(feature).unwrap();
             assert!(!result.skipped && result.error.is_none(), "{name}: {result:?}");
@@ -800,13 +800,12 @@ fn a_sketch_saved_on_a_chamfer_in_either_name_form_reopens_on_its_face() {
 
     // The same saved point cannot rescue the name of an edge the chamfer never replaced.
     let mut missing = (*s.doc).clone();
-    let solidcraft_doc::FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor, .. }, .. } =
-        &mut missing.feature_mut(sketch).unwrap().kind
+    let tanit_doc::FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Face { anchor, .. }, .. } = &mut missing.feature_mut(sketch).unwrap().kind
     else {
         panic!("a sketch attached to the chamfer face")
     };
     anchor.as_mut().unwrap().target.name = format!("F{chamfer}:blend:F2:side:l2|F2:top");
-    let reopened = crate::session_opened_at(solidcraft_doc::format::read(&missing.to_json()).unwrap(), None, None);
+    let reopened = crate::session_opened_at(tanit_doc::format::read(&missing.to_json()).unwrap(), None, None);
     assert!(reopened.model.result(sketch).unwrap().error.as_deref().is_some_and(|error| error.contains("no longer exists")));
 }
 
@@ -848,12 +847,12 @@ fn renaming_a_body_opened_from_its_saved_model_keeps_its_face_names() {
     let before: Vec<String> = faces(&mut s, "Block").iter().map(name).collect();
     assert!(before.iter().all(|n| !n.contains(":face:")), "{before:?}");
     let saved = s.model.saved(&s.doc).unwrap();
-    s.model = solidcraft_doc::Model::adopt(&s.doc, &saved).unwrap();
+    s.model = tanit_doc::Model::adopt(&s.doc, &saved).unwrap();
     run(&mut s, "body.rename", json!({"body": "Block", "name": "Renamed"}));
     let after: Vec<String> = faces(&mut s, "Renamed").iter().map(name).collect();
     assert_eq!(after, before);
     run(&mut s, "solid.hole", json!({"position": [25, 25, 20], "direction": [0, 0, -1], "diameter": 5, "depth": 10, "name": "Hole1"}));
-    s.model = solidcraft_doc::Model::new();
+    s.model = tanit_doc::Model::new();
     s.model.evaluate(&s.doc);
     let hole = s.model.state().bodies.iter().find(|b| b.name == "Renamed").map(|b| b.feature);
     let errors: Vec<String> = s.model.results.iter().filter_map(|r| r.error.clone()).collect();
@@ -910,7 +909,7 @@ fn a_fillet_survives_deleting_an_unrelated_cut_listed_only_in_its_edge_qualifier
     assert!((volume(&mut s, "Body1") - expected_volume).abs() < 1e-3, "{} vs {expected_volume}", volume(&mut s, "Body1"));
 
     // Cold reopen of the saved document must also rebuild cleanly.
-    let mut reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     let reopened_res = reopened.model.result(rounds_id).unwrap();
     assert_eq!(reopened_res.error, None);
     assert_eq!(reopened_res.warning, None);
@@ -986,7 +985,7 @@ fn a_fillet_on_a_pocket_corner_survives_upstream_edit_changing_its_face_qualifie
     assert!((volume(&mut s, "Body1") - expected_moved).abs() < 0.05, "{} vs {expected_moved}", volume(&mut s, "Body1"));
 
     // Cold reopen must preserve the moved corner fillet too.
-    let mut reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     assert_eq!(shell_error(&reopened, fillet_id), None);
     assert!((volume(&mut reopened, "Body1") - expected_moved).abs() < 0.05);
 }
@@ -1058,7 +1057,7 @@ fn an_extrude_from_where_a_kept_tool_cut_left_two_faces_of_one_name_names_a_face
         .and_then(|f| f["name"].as_str().map(str::to_string));
     let stored = s.doc.find_feature("Cut").map(|f| f.face_names.clone()).unwrap_or_default();
     assert_eq!(Some(stored), block_face.map(|n| vec![n]), "the From is named after the block's face");
-    let mut reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     for s in [&mut s, &mut reopened] {
         let id = s.doc.find_feature("Cut").unwrap().id;
         assert_eq!(s.model.result(id).unwrap().error, None, "the cut finds its From face");
@@ -1086,14 +1085,14 @@ fn a_hole_on_the_face_a_kept_tool_cut_leaves_finds_the_face_it_enters() {
     run(&mut s, "solid.hole", json!({"position": [30, 6, 6], "diameter": 4, "depth": 10, "direction": [-1, 0, 0], "name": "IntoBar"}));
     run(&mut s, "solid.hole", json!({"position": [30, 2, 2], "diameter": 2, "depth": 3, "name": "Default"}));
     let default_x = match &s.doc.find_feature("Default").unwrap().kind {
-        solidcraft_doc::FeatureKind::Hole { direction, .. } => solidcraft_doc::literal_dir(direction).unwrap().x,
+        tanit_doc::FeatureKind::Hole { direction, .. } => tanit_doc::literal_dir(direction).unwrap().x,
         _ => f64::NAN,
     };
     assert!((default_x.abs() - 1.0).abs() < 1e-9, "the default hole goes square into one of the faces: {default_x}");
     let (into_bar, small) = (PI * 4.0 * 10.0, PI * 3.0);
     // The default hole drills the bar when its direction enters the bar's face (-x), else the clip.
     let (bar_want, clip_want) = if default_x < 0.0 { (3000.0 - into_bar - small, 8000.0) } else { (3000.0 - into_bar, 8000.0 - small) };
-    let mut reopened = crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap());
     for s in [&mut s, &mut reopened] {
         for name in ["IntoBar", "Default"] {
             let id = s.doc.find_feature(name).unwrap().id;
@@ -1159,7 +1158,7 @@ fn picks_saved_on_the_spans_of_a_railed_loft_wall_build_on_the_one_wall() {
     for c in &script {
         run(&mut s, c["command"].as_str().unwrap(), c["params"].clone());
     }
-    let loft = s.doc.features.iter().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Loft { .. })).unwrap().id;
+    let loft = s.doc.features.iter().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Loft { .. })).unwrap().id;
     let wall = format!("F{loft}:side:s1");
     // Where main's build had the wall's piece `#8`, and the edge between pieces `#1` and `#2`: the
     // points a design it saved keeps with those names.
@@ -1189,7 +1188,7 @@ fn picks_saved_on_the_spans_of_a_railed_loft_wall_build_on_the_one_wall() {
     saved.features[split].face_names = vec![format!("{wall}#8")];
     let link = &mut saved.sketch_mut(trace).unwrap().links[0];
     link.edge_name = Some(format!("{wall}#1|{wall}#2"));
-    link.source = solidcraft_sketch::LinkSource::Edge { body: "Fuselage".into(), at: between };
+    link.source = tanit_sketch::LinkSource::Edge { body: "Fuselage".into(), at: between };
     let mut reopened = Session::opened_at(saved.clone(), None, None);
     let result = reopened.model.result(saved.features[split].id).unwrap();
     assert!(result.error.is_none(), "{:?}", result.error);
@@ -1239,8 +1238,8 @@ const SPLINE_FUSELAGE: &str = r#"[
 
 /// A design whose only feature imports one triangle as the one mesh body `Mesh`.
 fn mesh_session() -> Session {
-    let mut doc = solidcraft_doc::Document::default();
-    let mesh = solidcraft_doc::MeshData {
+    let mut doc = tanit_doc::Document::default();
+    let mesh = tanit_doc::MeshData {
         name: "Mesh".into(),
         positions: vec![0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0].into(),
         triangles: vec![0, 1, 2].into(),
@@ -1248,7 +1247,7 @@ fn mesh_session() -> Session {
         corner_normals: Default::default(),
         fan_diagonals: Default::default(),
     };
-    doc.add_feature(solidcraft_doc::FeatureKind::MeshImport { file: "triangle.stl".into(), meshes: vec![mesh] }, Some("Imported mesh")).unwrap();
+    doc.add_feature(tanit_doc::FeatureKind::MeshImport { file: "triangle.stl".into(), meshes: vec![mesh] }, Some("Imported mesh")).unwrap();
     crate::session_new(doc)
 }
 

@@ -6,16 +6,16 @@
 // `allow-print-in-tests` covers only #[test] functions and #[cfg(test)] code.
 #![allow(clippy::print_stderr)]
 
-use solidcraft_kernel_api::Vec3;
-use solidcraft_viewport::{Camera, Rgb, Scene, SceneLine, StandardView};
-use solidcraft_viewport_gpu::GpuError;
-use solidcraft_viewport_gpu::capture::Capturer;
+use tanit_kernel_api::Vec3;
+use tanit_viewport::{Camera, Rgb, Scene, SceneLine, StandardView};
+use tanit_viewport_gpu::GpuError;
+use tanit_viewport_gpu::capture::Capturer;
 
 /// Pictures drawn with one sample per pixel: with 4× multisampling a thin line covers some
 /// samples wherever it falls, which hides the fault.
 fn capturer() -> Option<&'static Capturer> {
-    static SINGLE: std::sync::OnceLock<solidcraft_viewport_gpu::Result<Capturer>> = std::sync::OnceLock::new();
-    match SINGLE.get_or_init(|| Capturer::headless_single_sample(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}")))).as_ref() {
+    static SINGLE: std::sync::OnceLock<tanit_viewport_gpu::Result<Capturer>> = std::sync::OnceLock::new();
+    match SINGLE.get_or_init(|| Capturer::headless_single_sample(tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}")))).as_ref() {
         Ok(c) => {
             assert_eq!(c.samples(), 1);
             Some(c)

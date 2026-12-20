@@ -2,7 +2,7 @@
 //! position, and tying them so the profile stays closed when the sketch changes.
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 

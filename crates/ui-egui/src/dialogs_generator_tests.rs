@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::json;
-use solidcraft_engine::Session;
-use solidcraft_engine::generator::Package;
-use solidcraft_engine::generator::installed::Installed;
+use tanit_engine::Session;
+use tanit_engine::generator::Package;
+use tanit_engine::generator::installed::Installed;
 
 use super::*;
 use crate::Services;
@@ -15,7 +15,7 @@ use crate::test_support::run_all;
 fn example() -> (PathBuf, Installed) {
     let dir = std::env::temp_dir().join(format!("solidcraft-generator-dialog-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut part = solidcraft_engine_app::session();
+    let mut part = tanit_engine_app::session();
     part.execute("parameters.add", &json!({"name": "length", "expression": "40 mm"})).unwrap();
     part.execute("solid.box", &json!({"length": "length", "width": 7, "height": 3, "body_name": "Nut"})).unwrap();
     part.execute("file.save", &json!({"path": dir.join("tnut.sc")})).unwrap();
@@ -100,7 +100,7 @@ fn with_no_package_installed_there_is_nothing_to_insert() {
 
 #[test]
 fn changing_package_refreshes_the_resolution_in_the_selection_frame() {
-    solidcraft_ui_registry::isolated(|| {
+    tanit_ui_registry::isolated(|| {
         let (_dir, app, mut d) = opened();
         let Kind::Generator(g) = &mut d.kind else { panic!("wrong dialog") };
         let first = g.packages.as_ref().unwrap()[0].clone();
@@ -108,7 +108,7 @@ fn changing_package_refreshes_the_resolution_in_the_selection_frame() {
         second.name = "Second generator".into();
         second.description = "Distinct package".into();
         // A different literal makes a stale successful reading observable.
-        second.templates[0].template = solidcraft_engine::generator::code_template::Template::parse("OTHER-{length}", &second.declared).unwrap();
+        second.templates[0].template = tanit_engine::generator::code_template::Template::parse("OTHER-{length}", &second.declared).unwrap();
         g.packages.as_mut().unwrap().push(Installed { path: first.path, package: Arc::new(second) });
         g.code = "TN-40".into();
         let ctx = egui::Context::default();
@@ -122,7 +122,7 @@ fn changing_package_refreshes_the_resolution_in_the_selection_frame() {
         frame(Vec::new());
         frame(Vec::new());
         let label = tr!(app, "ui.generator.generator");
-        let trigger = solidcraft_ui_registry::handle_at(&format!("dialog:{label}")).unwrap();
+        let trigger = tanit_ui_registry::handle_at(&format!("dialog:{label}")).unwrap();
         let click = |pos| {
             vec![
                 egui::Event::PointerMoved(pos),
@@ -132,7 +132,7 @@ fn changing_package_refreshes_the_resolution_in_the_selection_frame() {
         };
         frame(click(trigger));
         frame(Vec::new());
-        let option = solidcraft_ui_registry::handle_at(&format!("dialog:{label}:Second generator")).unwrap();
+        let option = tanit_ui_registry::handle_at(&format!("dialog:{label}:Second generator")).unwrap();
         frame(click(option));
         assert_eq!(g.package, 1);
         assert!(g.reading.as_ref().unwrap().2.is_err());

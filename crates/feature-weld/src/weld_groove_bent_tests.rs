@@ -13,7 +13,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::FRAC_PI_2;
 
 use cad_values::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_kernel::{Body, Contour, FaceSurface, FillOptions, PathSeg, face_surface, sweep};
+use tanit_kernel::{Body, Contour, FaceSurface, FillOptions, PathSeg, face_surface, sweep};
 
 use super::{BentPick, BentRefusal, bent_groove_weld};
 use crate::weld_groove::{GrooveRefusal, JointPart};
@@ -258,7 +258,7 @@ fn the_weld_between_bent_sheets_follows_them_turned_and_read_back() {
     let (left, right) = v_sheets(-1.0, L2);
     let (lf, lo, rf, ro) = (groove(&left), outer(&left), groove(&right), outer(&right));
     let move_it = |b: &Body| {
-        let m = solidcraft_kernel::transform(b, Vec3::new(10.0, -20.0, 5.0), Vec3::ZERO, Vec3::new(1.0, 2.0, 3.0), 37f64.to_radians()).unwrap();
+        let m = tanit_kernel::transform(b, Vec3::new(10.0, -20.0, 5.0), Vec3::ZERO, Vec3::new(1.0, 2.0, 3.0), 37f64.to_radians()).unwrap();
         Body::from_record(m.try_record().unwrap().clone()).unwrap()
     };
     let build = |left: &Body, right: &Body| {

@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_doc::{Document, Mat};
+use tanit_doc::{Document, Mat};
 
 use super::motion::{keyed, resolve_study, study_index, values_at};
 use crate::Session;

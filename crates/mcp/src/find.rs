@@ -5,7 +5,7 @@
 //! then runs the command as `execute` does.
 
 use serde_json::{Map, Value, json};
-use solidcraft_engine::CommandSpec;
+use tanit_engine::CommandSpec;
 
 /// Matches `find_commands` gives when the call names no `limit`.
 pub(crate) const DEFAULT_LIMIT: usize = 5;
@@ -238,7 +238,7 @@ impl<'a> Signature<'a> {
 /// parameter check refuses them); `None` when they fit, the command has no schema yet, or the
 /// registry lacks the id (the command itself then answers).
 pub(crate) fn refusal(id: &str, params: &Value) -> Option<String> {
-    let issues = solidcraft_engine::schema::issues(id, params);
+    let issues = tanit_engine::schema::issues(id, params);
     let first = issues.first()?;
     let mut text = format!("invalid parameters for `{id}`: {}", first.message);
     let more: Vec<&str> = issues.iter().skip(1).take(MAX_ISSUES - 1).map(|i| i.message.as_str()).collect();
@@ -254,7 +254,7 @@ mod tests {
     use super::*;
 
     fn specs() -> Vec<&'static CommandSpec> {
-        solidcraft_engine_app::command_specs()
+        tanit_engine_app::command_specs()
     }
 
     fn find(a: Value) -> Value {
@@ -308,11 +308,10 @@ mod tests {
         assert_eq!(m["types"]["LengthExpr"], "num | str", "{m}");
         assert!(m["types"]["Operation"].as_str().unwrap().starts_with("new|join|cut|intersect"), "{m}");
         // Far smaller than the full description.
-        let full =
-            serde_json::to_string(&solidcraft_engine_app::find_command("solid.box").unwrap().contract.unwrap().input_schema().to_value()).unwrap();
+        let full = serde_json::to_string(&tanit_engine_app::find_command("solid.box").unwrap().contract.unwrap().input_schema().to_value()).unwrap();
         assert!(m.to_string().len() * 3 < full.len(), "{} vs {}", m.to_string().len(), full.len());
         // The notes are cut unless asked for in full.
-        let fillet = solidcraft_engine_app::find_command("solid.fillet").unwrap();
+        let fillet = tanit_engine_app::find_command("solid.fillet").unwrap();
         assert!(fillet.params.chars().count() > DOC_CHARS);
         let short = find(json!({"query": "solid.fillet", "limit": 1}));
         assert_eq!(short["matches"][0]["doc"].as_str().unwrap().chars().count(), DOC_CHARS);
@@ -352,7 +351,7 @@ mod tests {
 
     #[test]
     fn refusal_names_the_field() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let why = refusal("solid.box", &json!({"lenght": 10, "width": 20, "height": 30})).unwrap();
         assert!(why.starts_with("invalid parameters for `solid.box`:") && why.contains("lenght"), "{why}");
         assert!(refusal("solid.box", &json!({"length": 10, "width": 20, "height": 30})).is_none());

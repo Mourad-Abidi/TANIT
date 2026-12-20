@@ -1,5 +1,5 @@
 // Live-preview display resolve: the same arithmetic as
-// `solidcraft_render::job::presentation::Display::encode_bloom_at` (exposure, tone map,
+// `tanit_render::job::presentation::Display::encode_bloom_at` (exposure, tone map,
 // RGB gain, contrast, saturation, vignette, background or backdrop composite, sRGB8), run on
 // the accumulated film so only four bytes per pixel cross the bus. Looks, bloom and the
 // photographic stack stay on the CPU producer; the host code never selects this entry

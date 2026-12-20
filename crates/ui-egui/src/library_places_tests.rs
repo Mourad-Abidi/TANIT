@@ -99,11 +99,11 @@ fn a_scan_reads_only_what_its_scope_allows() {
     let (shop, other) = (Shop::new("scoped"), Shop::new("scope-root"));
     let mut h = Harness::new();
     // Set directly, so no frame outside the scope starts the scan first.
-    let place = solidcraft_engine::io::library::Place::Library(shop.path());
-    h.app.preferences.library_places = vec![solidcraft_engine::io::library::PlaceRow { place, read_only: false }];
-    let narrow = solidcraft_engine::io::vfs::PathScope::new([other.0.clone()]);
+    let place = tanit_engine::io::library::Place::Library(shop.path());
+    h.app.preferences.library_places = vec![tanit_engine::io::library::PlaceRow { place, read_only: false }];
+    let narrow = tanit_engine::io::vfs::PathScope::new([other.0.clone()]);
     let ctx = h.ctx.clone();
-    solidcraft_engine::io::vfs::scoped(Some(narrow), || crate::library_places::sync(&mut h.app, &ctx));
+    tanit_engine::io::vfs::scoped(Some(narrow), || crate::library_places::sync(&mut h.app, &ctx));
     finish(&mut h);
     let listed = places(&mut h);
     assert_eq!(listed[0]["scan"], json!("scanned"), "{listed:?}");
@@ -118,8 +118,8 @@ fn places_set_as_preferences_stay_inside_the_callers_scope() {
     let (allowed, elsewhere) = (Shop::new("prefs-allowed"), Shop::new("prefs-elsewhere"));
     let mut h = Harness::new();
     let row = |shop: &Shop| json!({"place": {"kind": "library", "path": shop.path()}, "read_only": false});
-    let scope = solidcraft_engine::io::vfs::PathScope::new([allowed.0.clone()]);
-    solidcraft_engine::io::vfs::scoped(Some(scope), || {
+    let scope = tanit_engine::io::vfs::PathScope::new([allowed.0.clone()]);
+    tanit_engine::io::vfs::scoped(Some(scope), || {
         assert!(crate::prefs::set(&mut h.app, &json!({"library_places": [row(&allowed)]})).is_ok());
         let refused = crate::prefs::set(&mut h.app, &json!({"library_places": [row(&allowed), row(&elsewhere)]}));
         assert!(refused.is_err(), "{refused:?}");

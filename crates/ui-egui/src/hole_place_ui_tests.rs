@@ -8,9 +8,9 @@
 
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::FeatureKind;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::doc::FeatureKind;
+use tanit_engine::geom::prelude::*;
 
 use crate::dialogs::Kind;
 use crate::scenario::{Harness, handle_at, rect_of};
@@ -69,7 +69,7 @@ fn last_hole(h: &Harness) -> (u64, Vec3) {
 }
 
 fn solid_at(h: &Harness, p: Vec3) -> bool {
-    h.app.session.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == solidcraft_engine::kernel::PointClass::Inside)
+    h.app.session.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == tanit_engine::kernel::PointClass::Inside)
 }
 
 const MIDDLE: Vec3 = Vec3::new(20.0, 15.0, 20.0);
@@ -183,7 +183,7 @@ struct Painted {
 
 fn painted(h: &Harness, c: egui::Pos2) -> Painted {
     use egui::epaint::{ColorMode, Shape};
-    let core = solidcraft_theme::Tokens::get().icons.highlight;
+    let core = tanit_theme::Tokens::get().icons.highlight;
     let mut p = Painted { dots: Vec::new(), lines: Vec::new(), tips: Vec::new(), circles: 0 };
     for clipped in &h.shapes {
         crate::test_support::each_shape(&clipped.shape, &mut |s| match s {
@@ -705,7 +705,7 @@ fn edit_holes_on_a_folder_changes_what_was_edited_in_every_hole_and_keeps_the_re
 /// record.
 #[test]
 fn edit_holes_on_a_folder_of_clearance_holes_sizes_each_for_a_new_bolt() {
-    use solidcraft_engine::doc::HoleKind;
+    use tanit_engine::doc::HoleKind;
     let mut h = block_as_installed();
     for (name, x, y) in [("C1", 25, 8), ("C2", 25, 22), ("C3", 35, 15)] {
         h.app.run("solid.hole", json!({"position": [x, y, 20], "clearance": "M3", "head": "ISO 4762", "name": name})).unwrap();
@@ -737,7 +737,7 @@ fn edit_holes_on_a_folder_of_clearance_holes_sizes_each_for_a_new_bolt() {
     let doc = &h.app.session.doc;
     let sizes = |name: &str| {
         let f = doc.features.iter().find(|f| f.name == name).unwrap();
-        let mm = |e: &solidcraft_engine::doc::Expr| doc.eval(e, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+        let mm = |e: &tanit_engine::doc::Expr| doc.eval(e, tanit_engine::doc::expr::Kind::Length).unwrap();
         match &f.kind {
             FeatureKind::Hole { diameter, hole: HoleKind::Counterbore { cb_diameter, cb_depth, .. }, clearance, .. } => {
                 (clearance.as_ref().map(|c| c.size.clone()), [mm(diameter), mm(cb_diameter), mm(cb_depth)])
@@ -758,7 +758,7 @@ fn edit_holes_on_a_folder_of_clearance_holes_sizes_each_for_a_new_bolt() {
 /// a counterbore. Each keeps its bolt size and its own clearance diameter.
 #[test]
 fn a_mixed_folder_changes_the_hole_type_of_a_clearance_hole_sized_for_a_head() {
-    use solidcraft_engine::doc::HoleKind;
+    use tanit_engine::doc::HoleKind;
     let mut h = block_as_installed();
     h.app.run("solid.hole", json!({"position": [25, 8, 20], "clearance": "M3", "head": "ISO 4762", "name": "Cap"})).unwrap();
     h.app
@@ -792,7 +792,7 @@ fn a_mixed_folder_changes_the_hole_type_of_a_clearance_hole_sized_for_a_head() {
     edit(&mut h, "To countersink", 2, ["10", "90"]);
     edit(&mut h, "To counterbore", 1, ["11", "4"]);
     let doc = &h.app.session.doc;
-    let mm = |e: &solidcraft_engine::doc::Expr| doc.eval(e, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+    let mm = |e: &tanit_engine::doc::Expr| doc.eval(e, tanit_engine::doc::expr::Kind::Length).unwrap();
     let hole = |name: &str| {
         let f = doc.features.iter().find(|f| f.name == name).unwrap();
         match &f.kind {

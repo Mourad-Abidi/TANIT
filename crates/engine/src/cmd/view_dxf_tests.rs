@@ -1,9 +1,9 @@
 use super::*;
 use cad_geom::det::DetMath;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::{Vec2, Vec3};
-use solidcraft_viewport::StandardView;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::{Vec2, Vec3};
+use tanit_viewport::StandardView;
 
 fn run(s: &mut Session, id: &str, p: Value) -> Value {
     s.execute(id, &p).unwrap()
@@ -25,10 +25,10 @@ fn export(s: &mut Session, c: Camera, hidden: &str) -> Value {
 }
 /// The LINE entities of an export's DXF.
 fn lines(v: &Value) -> Vec<(Vec2, Vec2)> {
-    solidcraft_io::read_dxf(v["dxf"].as_str().unwrap())
+    tanit_io::read_dxf(v["dxf"].as_str().unwrap())
         .unwrap()
         .into_iter()
-        .filter_map(|g| if let solidcraft_io::Geom2::Line(a, b) = g { Some((a, b)) } else { None })
+        .filter_map(|g| if let tanit_io::Geom2::Line(a, b) = g { Some((a, b)) } else { None })
         .collect()
 }
 
@@ -43,7 +43,7 @@ fn view_dxf_cancellation_at_each_stage_preserves_the_destination_and_document() 
         cancelled: AtomicBool,
         reached: AtomicBool,
     }
-    impl solidcraft_kernel::watch::Watch for CancelAt {
+    impl tanit_kernel::watch::Watch for CancelAt {
         fn cancelled(&self) -> bool {
             self.cancelled.load(Ordering::Relaxed)
         }
@@ -63,7 +63,7 @@ fn view_dxf_cancellation_at_each_stage_preserves_the_destination_and_document() 
     for stage in ["dxf_meshes", "dxf_index", "dxf_projection", "dxf_occlusion", "dxf_write"] {
         std::fs::write(&path, b"previous drawing").unwrap();
         let watch = Arc::new(CancelAt { stage, cancelled: AtomicBool::new(false), reached: AtomicBool::new(false) });
-        let result = solidcraft_kernel::watch::watching(watch.clone(), || {
+        let result = tanit_kernel::watch::watching(watch.clone(), || {
             s.execute(CMD, &json!({"camera":camera(StandardView::Top),"path":path.to_string_lossy()}))
         });
         assert!(result.unwrap_err().to_string().contains("cancelled"), "{stage}");
@@ -86,13 +86,13 @@ fn view_dxf_blind_back_hole_is_omitted_or_dashed_and_front_hole_is_visible() {
     assert_eq!(top["hidden"], 0);
     assert!(dashed["hidden"].as_u64().unwrap() > 12, "{dashed}");
     assert_eq!(top["visible"], dashed["visible"]);
-    let top_file = solidcraft_io::read_dxf_file(top["dxf"].as_str().unwrap()).unwrap();
-    let dashed_file = solidcraft_io::read_dxf_file(dashed["dxf"].as_str().unwrap()).unwrap();
+    let top_file = tanit_io::read_dxf_file(top["dxf"].as_str().unwrap()).unwrap();
+    let dashed_file = tanit_io::read_dxf_file(dashed["dxf"].as_str().unwrap()).unwrap();
     assert!(!top_file.layers().iter().any(|layer| layer.name() == "HIDDEN"));
     let hidden = dashed_file.entities().iter().filter(|entity| dashed_file.layer(entity.layer()).unwrap().name() == "HIDDEN").collect::<Vec<_>>();
     assert!(!hidden.is_empty());
-    assert!(hidden.iter().all(|entity| matches!(entity.geometry(), solidcraft_io::DxfShape::Polyline { points } if points.len() >= 2)));
-    assert!(hidden.iter().all(|entity| dashed_file.layer(entity.layer()).unwrap().linetype() == solidcraft_io::DxfLinetype::Hidden));
+    assert!(hidden.iter().all(|entity| matches!(entity.geometry(), tanit_io::DxfShape::Polyline { points } if points.len() >= 2)));
+    assert!(hidden.iter().all(|entity| dashed_file.layer(entity.layer()).unwrap().linetype() == tanit_io::DxfLinetype::Hidden));
     let bottom = export(&mut s, camera(StandardView::Bottom), "omit");
     assert!(bottom["visible"].as_u64().unwrap() > top["visible"].as_u64().unwrap());
     assert_eq!(s.undo.len(), undo);
@@ -109,8 +109,8 @@ fn view_dxf_respects_hidden_bodies_mm_and_camera_roll() {
     let drawing = export(&mut s, c, "omit");
     let size = |v: &Value| {
         let mut points = Vec::new();
-        for g in solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
-            if let solidcraft_io::Geom2::Line(a, b) = g {
+        for g in tanit_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
+            if let tanit_io::Geom2::Line(a, b) = g {
                 points.extend([a, b]);
             }
         }
@@ -134,8 +134,8 @@ fn view_dxf_cylinders_have_side_silhouettes_and_perspective_is_supported() {
     let mut c = camera(StandardView::Front);
     c.target = Vec3::new(0., 0., 10.);
     let v = export(&mut s, c, "omit");
-    let lines = solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
-    assert!(lines.iter().filter(|g| matches!(g,solidcraft_io::Geom2::Line(a,b) if (a.y-b.y).abs()>19.9)).count() >= 2);
+    let lines = tanit_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+    assert!(lines.iter().filter(|g| matches!(g,tanit_io::Geom2::Line(a,b) if (a.y-b.y).abs()>19.9)).count() >= 2);
     c.fov = 0.6;
     let v = export(&mut s, c, "dashed");
     assert_eq!(v["projection"], "perspective");
@@ -191,10 +191,10 @@ fn view_dxf_keeps_every_occurrence_while_sharing_geometry() {
     assert_eq!(result["stats"]["shared_meshes"], 1);
     assert_eq!(result["stats"]["worker_limit"], mesh_lines::every_core());
     assert!(result["hidden"].as_u64().unwrap() > 0);
-    let lines = solidcraft_io::read_dxf(result["dxf"].as_str().unwrap()).unwrap();
+    let lines = tanit_io::read_dxf(result["dxf"].as_str().unwrap()).unwrap();
     let mut centers = std::collections::BTreeSet::new();
     for line in lines {
-        if let solidcraft_io::Geom2::Line(a, b) = line {
+        if let tanit_io::Geom2::Line(a, b) = line {
             // Each translated copy has a visible top perimeter, including the offscreen one.
             if (a.y - b.y).abs() > 5.9 {
                 centers.insert(((a.x + 20.) / 15.).floor() as i64);
@@ -297,10 +297,10 @@ fn view_dxf_exports_a_sketch_only_design_on_the_sketch_layer() {
         let v = export(&mut s, camera(StandardView::Top), "omit");
         // Four rectangle sides and one circle, each its own entity.
         assert_eq!(v["sketch"], 5, "{v}");
-        let geometry = solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+        let geometry = tanit_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
         let (mut sides, mut circle) = (Vec::new(), 0);
         for g in geometry {
-            let solidcraft_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
+            let tanit_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
             // The drawing is centred on the camera target (20, 15).
             let on_circle = |p: Vec2| ((p - Vec2::new(10., 5.)).len() - 8.).abs() < 0.02;
             if on_circle(a) && on_circle(b) {
@@ -335,13 +335,13 @@ fn view_dxf_curves_arcs_preserve_visible_sketch_circles_and_arcs() {
         let default = export(&mut s, top, "omit");
         let as_lines = run(&mut s, CMD, json!({"camera":top,"curves":"lines"}));
         assert_eq!(default["dxf"], as_lines["dxf"], "the default remains lines; finish={finish}");
-        let line_file = solidcraft_io::read_dxf_file(as_lines["dxf"].as_str().unwrap()).unwrap();
+        let line_file = tanit_io::read_dxf_file(as_lines["dxf"].as_str().unwrap()).unwrap();
         assert_eq!(line_file.entities().len(), 6, "finish={finish}");
         assert!(line_file.entities().iter().all(|e| !matches!(e.geometry(), DxfShape::Circle { .. } | DxfShape::Arc { .. })));
 
         let as_arcs = run(&mut s, CMD, json!({"camera":top,"curves":"arcs"}));
         assert_eq!(as_arcs["sketch"], 6, "finish={finish}");
-        let file = solidcraft_io::read_dxf_file(as_arcs["dxf"].as_str().unwrap()).unwrap();
+        let file = tanit_io::read_dxf_file(as_arcs["dxf"].as_str().unwrap()).unwrap();
         assert_eq!(file.entities().len(), 6, "finish={finish}");
         assert!(file.entities().iter().all(|e| file.layer(e.layer()).unwrap().name() == "SKETCH"));
         let kinds = [
@@ -364,17 +364,17 @@ fn view_dxf_hides_finished_sketches_behind_bodies_but_draws_the_active_sketch_on
     // The box's edges run along y = 0 and y = 30; only the sketch line lies on y = 15 (0 in the
     // drawing, which is centred on the camera target; the top view is tilted a hair).
     let length = |v: &Value| {
-        let lines = solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+        let lines = tanit_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
         lines
             .iter()
-            .filter_map(|g| if let solidcraft_io::Geom2::Line(a, b) = g { Some((*a, *b)) } else { None })
+            .filter_map(|g| if let tanit_io::Geom2::Line(a, b) = g { Some((*a, *b)) } else { None })
             .filter(|(a, b)| a.y.abs() < 1e-3 && b.y.abs() < 1e-3)
             .map(|(a, b)| a.dist(b))
             .sum::<f64>()
     };
     let active = export(&mut s, camera(StandardView::Top), "omit");
     assert_eq!(active["sketch"], 1, "{active}");
-    let active_file = solidcraft_io::read_dxf_file(active["dxf"].as_str().unwrap()).unwrap();
+    let active_file = tanit_io::read_dxf_file(active["dxf"].as_str().unwrap()).unwrap();
     assert!(
         (length(&active) - 80.).abs() < 1e-3
             && active_file.entities().iter().any(|entity| active_file.layer(entity.layer()).unwrap().name() == "SKETCH")
@@ -416,7 +416,7 @@ fn view_dxf_draws_a_shown_sketch_under_a_bodys_outline_once() {
         assert!(crate::view::sketch_shown(&s, sketch));
         let v = export(&mut s, camera(StandardView::Top), hidden);
         assert_eq!(v["sketch"], 0, "hidden={hidden}: {v}");
-        let file = solidcraft_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
+        let file = tanit_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
         assert!(file.entities().iter().all(|e| file.layer(e.layer()).unwrap().name() != "SKETCH"), "hidden={hidden}");
         // Showing the sketch adds no line: the drawing is the body's lines alone.
         assert_eq!(sides(&v), body, "hidden={hidden}");
@@ -434,8 +434,8 @@ fn view_dxf_zero_origin_puts_the_model_origin_at_the_drawing_zero() {
     let mut s = sample();
     let bounds = |v: &Value| {
         let (mut lo, mut hi) = (Vec2::new(f64::MAX, f64::MAX), Vec2::new(f64::MIN, f64::MIN));
-        for g in solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
-            let solidcraft_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
+        for g in tanit_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
+            let tanit_io::Geom2::Line(a, b) = g else { panic!("{g:?}") };
             for p in [a, b] {
                 (lo, hi) = (Vec2::new(lo.x.min(p.x), lo.y.min(p.y)), Vec2::new(hi.x.max(p.x), hi.y.max(p.y)));
             }
@@ -496,7 +496,7 @@ fn view_dxf_sketch_arcs_keep_projected_centers_radii_angles_and_rectangle_corner
             run(&mut s, "sketch.finish", json!({}));
         }
         let v = run(&mut s, CMD, json!({"camera":top,"curves":"arcs"}));
-        let file = solidcraft_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
+        let file = tanit_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
         let (mut found_sides, mut circles, mut arcs) = (Vec::new(), 0, 0);
         for entity in file.entities() {
             match entity.geometry() {
@@ -560,7 +560,7 @@ fn view_dxf_sketch_arc_planning_keeps_original_fallback_points_and_hidden_policy
             };
             assert_eq!(bits(&retained), bits(original), "fallback does not snap, deduplicate or reorder source points");
         }
-        solidcraft_io::write_dxf_file(&file).unwrap();
+        tanit_io::write_dxf_file(&file).unwrap();
     }
 }
 
@@ -580,7 +580,7 @@ fn view_dxf_sketch_arc_planning_does_not_join_separate_curves_into_one_circle() 
     let mut file = DxfFile::for_current_view_arc_export_with_sketch_arcs(0, 2, 82, &plan.arc_source_points).unwrap();
     let layer = file.declare_layer("SKETCH", 5, DxfLinetype::Continuous, None).unwrap();
     assert_eq!(sketch_entities(paths, plan.sketch_shapes, false, &mut file, None, Some(layer)).unwrap(), 2);
-    solidcraft_io::write_dxf_file(&file).unwrap();
+    tanit_io::write_dxf_file(&file).unwrap();
 }
 
 #[test]
@@ -589,12 +589,12 @@ fn view_dxf_open_sketch_arc_far_from_origin_does_not_close_its_gap() {
     run(&mut s, "sketch.create", json!({"plane":"XY"}));
     run(&mut s, "sketch.arc.center_point", json!({"center":[1_000_000,1_000_000],"start":[1_000_008,1_000_000],"sweep":359.995}));
     let segments = s.doc.sketch(s.active_sketch.unwrap()).unwrap().segs(0);
-    let [solidcraft_kernel::api::record::Seg2::Arc { sweep, .. }] = segments.as_slice() else { panic!("{segments:?}") };
+    let [tanit_kernel::api::record::Seg2::Arc { sweep, .. }] = segments.as_slice() else { panic!("{segments:?}") };
     assert!((sweep.to_degrees() - 359.995).abs() < 1e-6, "the actual command must retain the open arc: {segments:?}");
     let mut top = camera(StandardView::Top);
     top.target = Vec3::ZERO;
     let result = run(&mut s, CMD, json!({"camera":top,"curves":"arcs","tolerance":0.0001}));
-    let file = solidcraft_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
+    let file = tanit_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
     assert_eq!(file.entities().len(), 1);
     let entity = &file.entities()[0];
     assert_eq!(file.layer(entity.layer()).unwrap().name(), "SKETCH");
@@ -613,7 +613,7 @@ fn view_dxf_true_sketch_circle_at_origin_stays_closed_with_zero_camera_target() 
     let mut top = camera(StandardView::Top);
     top.target = Vec3::ZERO;
     let result = run(&mut s, CMD, json!({"camera":top,"curves":"arcs","tolerance":0.0001}));
-    let file = solidcraft_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
+    let file = tanit_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
     assert_eq!(file.entities().len(), 1);
     let entity = &file.entities()[0];
     assert_eq!(file.layer(entity.layer()).unwrap().name(), "SKETCH");
@@ -631,7 +631,7 @@ fn view_dxf_clockwise_open_arc_preserves_sweep_when_camera_target_changes() {
         let mut top = camera(StandardView::Top);
         top.target = target;
         let result = run(&mut s, CMD, json!({"camera":top,"curves":"arcs","tolerance":0.0001}));
-        let file = solidcraft_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
+        let file = tanit_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
         assert_eq!(file.entities().len(), 1, "target={target:?}");
         let entity = &file.entities()[0];
         assert_eq!(file.layer(entity.layer()).unwrap().name(), "SKETCH");
@@ -656,7 +656,7 @@ fn view_dxf_tilted_sketch_circle_keeps_original_polyline_within_requested_tolera
     // 0.000609 mm circle-fit error exceeds this 0.0001 mm export tolerance.
     let as_lines = run(&mut s, CMD, json!({"camera":cam,"curves":"lines","tolerance":0.0001}));
     let as_arcs = run(&mut s, CMD, json!({"camera":cam,"curves":"arcs","tolerance":0.0001}));
-    let file = solidcraft_io::read_dxf_file(as_arcs["dxf"].as_str().unwrap()).unwrap();
+    let file = tanit_io::read_dxf_file(as_arcs["dxf"].as_str().unwrap()).unwrap();
     assert_eq!(file.entities().len(), 1);
     let entity = &file.entities()[0];
     assert_eq!(file.layer(entity.layer()).unwrap().name(), "SKETCH");
@@ -718,7 +718,7 @@ fn view_dxf_arcs_keep_an_almost_straight_edge_as_lines() {
     let mut top = camera(StandardView::Top);
     top.target = Vec3::new(40., 5., 2.5);
     let exported = s.execute(CMD, &json!({"camera": top, "curves": "arcs"})).unwrap_or_else(|e| panic!("{e}"));
-    let file = solidcraft_io::read_dxf_file(exported["dxf"].as_str().unwrap()).unwrap();
+    let file = tanit_io::read_dxf_file(exported["dxf"].as_str().unwrap()).unwrap();
     assert!(!file.entities().is_empty());
     assert!(file.entities().iter().all(|entity| matches!(entity.geometry(), DxfShape::Line(..))), "{:?}", file.entities());
 }
@@ -753,7 +753,7 @@ fn view_dxf_arcs_keep_a_gentle_curve_too_big_for_the_file_as_lines() {
         let mut top = camera(StandardView::Top);
         top.target = Vec3::new(1000., 50., 2.5);
         let exported = s.execute(CMD, &json!({"camera": top, "curves": "arcs", "tolerance": 0.01})).unwrap_or_else(|e| panic!("R{radius}: {e}"));
-        let file = solidcraft_io::read_dxf_file(exported["dxf"].as_str().unwrap()).unwrap();
+        let file = tanit_io::read_dxf_file(exported["dxf"].as_str().unwrap()).unwrap();
         file.entities().iter().map(|entity| entity.geometry().clone()).collect()
     };
     // The bowed side's eight chords and the three straight sides are all in the file, as lines.
@@ -838,16 +838,16 @@ fn view_dxf_curves_arcs_write_a_round_hole_as_one_circle_and_the_default_still_w
     // The sample's blind hole is hidden from above; this one goes right through.
     run(&mut s, "solid.cylinder", json!({"radius":5,"height":10,"base":[20,15,0],"operation":"cut","targets":["Plate"]}));
     let top = camera(StandardView::Top);
-    let geometry = |v: &Value| solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
+    let geometry = |v: &Value| tanit_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap();
     let as_lines = geometry(&run(&mut s, CMD, json!({"camera": top})));
-    assert!(as_lines.iter().all(|g| matches!(g, solidcraft_io::Geom2::Line(..))), "the default is unchanged");
+    assert!(as_lines.iter().all(|g| matches!(g, tanit_io::Geom2::Line(..))), "the default is unchanged");
     let as_arcs = geometry(&run(&mut s, CMD, json!({"camera": top, "curves": "arcs"})));
-    let circles: Vec<_> = as_arcs.iter().filter_map(|g| if let solidcraft_io::Geom2::Circle(c, r) = g { Some((*c, *r)) } else { None }).collect();
+    let circles: Vec<_> = as_arcs.iter().filter_map(|g| if let tanit_io::Geom2::Circle(c, r) = g { Some((*c, *r)) } else { None }).collect();
     // The hole is centred on the camera target (20, 15), so it is the circle at 0,0.
     assert_eq!(circles.len(), 1, "{as_arcs:?}");
     assert!(circles[0].0.len() < 1e-3 && (circles[0].1 - 5.).abs() < 1e-4, "{circles:?}");
     // The plate's four sides stay four lines, and the hole's ring no longer adds dozens of lines.
-    let lines = as_arcs.iter().filter(|g| matches!(g, solidcraft_io::Geom2::Line(..))).count();
+    let lines = as_arcs.iter().filter(|g| matches!(g, tanit_io::Geom2::Line(..))).count();
     assert_eq!(lines, 4, "{as_arcs:?}");
     assert!(as_lines.len() > 40);
     let err = s.execute(CMD, &json!({"camera": top, "curves": "splines"})).unwrap_err().to_string();
@@ -864,13 +864,12 @@ fn view_dxf_curves_arcs_write_a_plates_rounded_corners_as_arcs() {
     let top = camera(StandardView::Top);
     for tolerance in [0.01, 0.1] {
         let shapes =
-            solidcraft_io::read_dxf(run(&mut s, CMD, json!({"camera": top, "curves": "arcs", "tolerance": tolerance}))["dxf"].as_str().unwrap())
-                .unwrap();
-        let count = |kind: fn(&solidcraft_io::Geom2) -> bool| shapes.iter().filter(|g| kind(g)).count();
+            tanit_io::read_dxf(run(&mut s, CMD, json!({"camera": top, "curves": "arcs", "tolerance": tolerance}))["dxf"].as_str().unwrap()).unwrap();
+        let count = |kind: fn(&tanit_io::Geom2) -> bool| shapes.iter().filter(|g| kind(g)).count();
         let (lines, arcs, circles) = (
-            count(|g| matches!(g, solidcraft_io::Geom2::Line(..))),
-            count(|g| matches!(g, solidcraft_io::Geom2::Arc { .. })),
-            count(|g| matches!(g, solidcraft_io::Geom2::Circle(..))),
+            count(|g| matches!(g, tanit_io::Geom2::Line(..))),
+            count(|g| matches!(g, tanit_io::Geom2::Arc { .. })),
+            count(|g| matches!(g, tanit_io::Geom2::Circle(..))),
         );
         assert_eq!((lines, arcs, circles, shapes.len()), (4, 4, 1, 9), "tolerance {tolerance}: {shapes:?}");
     }
@@ -884,8 +883,8 @@ fn view_dxf_curves_arcs_with_dashed_hidden_lines_keep_their_layers_and_order() {
     let mut s = sample();
     run(&mut s, "solid.cylinder", json!({"radius":5,"height":10,"base":[20,15,0],"operation":"cut","targets":["Plate"]}));
     let v = run(&mut s, CMD, json!({"camera": camera(StandardView::Top), "curves": "arcs", "hidden": "dashed"}));
-    let file = solidcraft_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
-    let on = |entity: &solidcraft_io::DxfFileEntity<DxfShape>| file.layer(entity.layer()).unwrap().name().to_string();
+    let file = tanit_io::read_dxf_file(v["dxf"].as_str().unwrap()).unwrap();
+    let on = |entity: &tanit_io::DxfFileEntity<DxfShape>| file.layer(entity.layer()).unwrap().name().to_string();
     let layers: Vec<String> = file.entities().iter().map(on).collect();
     let first_visible = layers.iter().position(|name| name == "VISIBLE").unwrap();
     assert!(first_visible > 0 && layers[..first_visible].iter().all(|name| name == "HIDDEN"), "{layers:?}");
@@ -899,7 +898,7 @@ fn view_dxf_curves_arcs_with_dashed_hidden_lines_keep_their_layers_and_order() {
 // Frozen pre-X2 assembly recipe, with its real shared projection and legacy
 // byte-baseline seam. This is not another production writer or parser.
 fn legacy_view_projection_bytes(s: &Session, cam: &Camera, dashed: bool) -> String {
-    use solidcraft_io::test_support::{DxfEntity, DxfLayer, legacy_dxf_baseline};
+    use tanit_io::test_support::{DxfEntity, DxfLayer, legacy_dxf_baseline};
     let meshes =
         mesh_lines::prepare(s, &s.world_state().unwrap(), CMD, 0.01, mesh_lines::Ask::default(), |b| s.body_visible(&b.name), refused).unwrap();
     let parts = sketch::parts(s, 0.01).unwrap();
@@ -1010,8 +1009,8 @@ fn view_dxf_front_view_of_a_tray_with_round_corner_reliefs_is_exported_not_refus
     let v = run(&mut s, CMD, json!({"hidden":"dashed","camera":{"target":[0,0,0],"yaw":0,"pitch":0,"distance":2000,"fov":0.0}}));
     // The tray's outline: the 200 mm base, the 70 mm walls (from z = 0 to 70).
     let mut points = Vec::new();
-    for g in solidcraft_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
-        if let solidcraft_io::Geom2::Line(a, b) = g {
+    for g in tanit_io::read_dxf(v["dxf"].as_str().unwrap()).unwrap() {
+        if let tanit_io::Geom2::Line(a, b) = g {
             points.extend([a, b]);
         }
     }
@@ -1082,7 +1081,7 @@ mod sectioned_side_by_side {
         world: Arc<ModelState>,
         planes: &[Plane],
         shown: impl Fn(&ModelBody) -> bool,
-        cut: impl Fn(&ModelBody, &Plane) -> solidcraft_doc::Result<Option<ModelBody>>,
+        cut: impl Fn(&ModelBody, &Plane) -> tanit_doc::Result<Option<ModelBody>>,
     ) -> Result<(Arc<ModelState>, usize)> {
         if planes.is_empty() {
             return Ok((world, 0));
@@ -1174,7 +1173,7 @@ mod sectioned_side_by_side {
     }
 
     impl Counted {
-        fn cut(&self, body: &ModelBody, plane: &Plane) -> solidcraft_doc::Result<Option<ModelBody>> {
+        fn cut(&self, body: &ModelBody, plane: &Plane) -> tanit_doc::Result<Option<ModelBody>> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             body.section(plane)
         }
@@ -1236,9 +1235,9 @@ mod sectioned_side_by_side {
     #[test]
     fn the_first_failing_body_in_order_is_the_error() {
         let through = json!([{"origin":[0,15,0],"normal":[0,-1,0]}]);
-        fn fails(b: &ModelBody, p: &Plane) -> solidcraft_doc::Result<Option<ModelBody>> {
+        fn fails(b: &ModelBody, p: &Plane) -> tanit_doc::Result<Option<ModelBody>> {
             if b.name == "Block 4" || b.name == "Block 6" {
-                return Err(solidcraft_doc::DocError::Invalid(format!("no cut for {}", b.name)));
+                return Err(tanit_doc::DocError::Invalid(format!("no cut for {}", b.name)));
             }
             b.section(p)
         }
@@ -1249,7 +1248,7 @@ mod sectioned_side_by_side {
         assert!(new.contains("the section can't cut Block 4: ") && new.contains("no cut for Block 4"), "{new}");
         // Cancelled: every cut stops, on the workers too, and the first body's error is the one given.
         struct Cancelled;
-        impl solidcraft_kernel::watch::Watch for Cancelled {
+        impl tanit_kernel::watch::Watch for Cancelled {
             fn cancelled(&self) -> bool {
                 true
             }
@@ -1259,10 +1258,10 @@ mod sectioned_side_by_side {
         let through = json!([{"origin":[0,15,0],"normal":[0,-1,0]}]);
         let (old_world, new_world) = (a.world_state().unwrap(), b.world_state().unwrap());
         let (old_planes, new_planes) = (planes(&a, through.clone()), planes(&b, through));
-        let old = solidcraft_kernel::watch::watching(Arc::new(Cancelled), || {
+        let old = tanit_kernel::watch::watching(Arc::new(Cancelled), || {
             one_at_a_time(old_world, &old_planes, |body| visible(&a, body), ModelBody::section).map(|_| ())
         });
-        let new = solidcraft_kernel::watch::watching(Arc::new(Cancelled), || {
+        let new = tanit_kernel::watch::watching(Arc::new(Cancelled), || {
             sectioned(new_world, &new_planes, |body| visible(&b, body), ModelBody::section).map(|_| ())
         });
         let (old, new) = (old.unwrap_err().to_string(), new.unwrap_err().to_string());

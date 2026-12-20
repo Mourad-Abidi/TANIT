@@ -3,10 +3,10 @@
 //! is taken for it when it is split or gone: the sketch fails, naming the projection it lost.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::{Vec2, Vec3};
-use solidcraft_sketch::{CurveKind, Link, LinkSource, Shape};
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::{Vec2, Vec3};
+use tanit_sketch::{CurveKind, Link, LinkSource, Shape};
 
 use crate::Session;
 
@@ -103,7 +103,7 @@ fn a_projected_edge_stays_that_edge_when_the_body_changes_size() {
         assert!(!link(&s).lost, "width {width}");
     }
     // Saved and opened again.
-    let opened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let opened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(stored(&opened).edge_name.as_deref(), Some(name.as_str()));
     assert_line(&opened, 400.0, (0.0, 50.0), "opened");
     // Undo and redo of the change.
@@ -124,7 +124,7 @@ fn a_projected_edge_stays_that_edge_when_the_body_changes_size() {
 /// The projections sketch `Top` says are lost, when it fails for them.
 fn lost(s: &Session) -> Option<String> {
     let r = s.model.result(s.doc.find_feature("Top").unwrap().id).unwrap();
-    r.error.as_deref().and_then(solidcraft_doc::lost_projection_parts).filter(|t| t.feature == "Top").map(|t| t.listed.to_string())
+    r.error.as_deref().and_then(tanit_doc::lost_projection_parts).filter(|t| t.feature == "Top").map(|t| t.listed.to_string())
 }
 
 /// How sketch `Top` names its projected edge: by its body, its curve and the feature that made
@@ -272,8 +272,8 @@ fn an_edge_link_saved_without_a_name_is_found_as_before_and_named_by_the_next_ed
     let removed = links.flatten().filter_map(|l| l.as_object_mut()?.remove("edge_name")).count();
     assert_eq!(removed, 1, "the one projected edge");
     saved["format"] = json!("solidcraft/16");
-    let mut s = crate::session_new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
-    assert_eq!(s.doc.format, solidcraft_doc::format::format_string(solidcraft_doc::format::FORMAT), "upgraded on opening");
+    let mut s = crate::session_new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
+    assert_eq!(s.doc.format, tanit_doc::format::format_string(tanit_doc::format::FORMAT), "upgraded on opening");
     assert_eq!(stored(&s).edge_name, None);
     assert_eq!(trouble(&s), "");
     assert_line(&s, 100.0, (0.0, 50.0), "opened");
@@ -342,7 +342,7 @@ fn a_line_is_constrained_collinear_with_an_edge_of_a_mirrored_body() {
         assert!(!link(&s).lost, "width {width}");
         on_edge(&s, -width, &format!("width {width}"));
     }
-    let opened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let opened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(link(&opened).edge_name.as_deref(), Some(name.as_str()));
     on_edge(&opened, -60.0, "opened");
     // A vertex of the copy: the line's end goes onto its corner (-60, 50, 20) and keeps its vertex name.
@@ -383,7 +383,7 @@ fn a_projected_vertex_stays_that_vertex_when_the_body_changes_size() {
         assert!(!link(&s).lost, "width {width}");
         assert!(pt(&s).dist(Vec2::new(width, 50.0)) < 1e-6, "width {width}: {:?}", pt(&s));
     }
-    let opened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let opened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(stored(&opened).vertex_name.as_deref(), Some(name.as_str()));
     assert!(pt(&opened).dist(Vec2::new(10.0, 50.0)) < 1e-6);
     run(&mut s, "edit.undo", json!({}));
@@ -404,7 +404,7 @@ fn a_vertex_link_saved_without_a_name_is_found_as_before_and_named_by_the_next_e
     let links = saved["features"].as_array_mut().unwrap().iter_mut().filter_map(|f| f.pointer_mut("/sketch/links")?.as_array_mut());
     let removed = links.flatten().filter_map(|l| l.as_object_mut()?.remove("vertex_name")).count();
     assert_eq!(removed, 1, "the one projected vertex");
-    let mut s = crate::session_new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+    let mut s = crate::session_new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
     assert_eq!(stored(&s).vertex_name, None);
     assert_eq!(trouble(&s), "");
     set_width(&mut s, 100.2);
@@ -548,7 +548,7 @@ fn a_dropped_vertex_name_of_a_design_opened_rolled_back_is_stored_as_it_opens() 
     let want = stored(&s).vertex_name.clone().expect("stored name");
     let mut doc = (*s.doc).clone();
     let top = doc.find_feature("Top").unwrap().id;
-    let sweep = doc.features.iter().position(|f| f.name != "Top" && matches!(f.kind, solidcraft_doc::FeatureKind::Sweep { .. })).unwrap();
+    let sweep = doc.features.iter().position(|f| f.name != "Top" && matches!(f.kind, tanit_doc::FeatureKind::Sweep { .. })).unwrap();
     if let Ok(sk) = doc.sketch_mut(top) {
         for l in &mut sk.links {
             l.vertex_name = None;
@@ -556,7 +556,7 @@ fn a_dropped_vertex_name_of_a_design_opened_rolled_back_is_stored_as_it_opens() 
         }
     }
     doc.marker = Some(sweep);
-    let mut s = crate::session_opened_at(solidcraft_doc::Document::from_json(&doc.to_json()).unwrap(), None, None);
+    let mut s = crate::session_opened_at(tanit_doc::Document::from_json(&doc.to_json()).unwrap(), None, None);
     let l = s.doc.sketch(top).unwrap().links[0].clone();
     assert!(!l.name_dropped && l.vertex_name.as_deref() == Some(want.as_str()), "stored at open: {l:?}");
     run(&mut s, "timeline.roll_to", json!({"position": "end"}));

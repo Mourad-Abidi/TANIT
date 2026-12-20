@@ -9,11 +9,11 @@ use solidcore_ops::surface_cvs::{
     KnotCheck as OpsKnots, KnotSkip as OpsSkip, NetCheck as OpsCheck, NetRefusal, NetShape as OpsShape, RemovedKnot as OpsRemoved, edit_faces,
     face_net_check, face_surface_net,
 };
-use solidcraft_kernel_api::nets::{
+use tanit_kernel_api::nets::{
     Continuity, CreaseRun, EdgeEdit, EdgeEdited, EditLimits, FaceEdit, FaceEdited, GapLaw, GapOutlier, GapTrend, KnotCheck, KnotSkip, NearPair,
     NetCheck, NetDirection, NetEdit, NetEditRefused, NetEdited, NetShape, RemovedKnot, RunGap,
 };
-use solidcraft_kernel_api::{ControlNets, FaceNet, NetRefused};
+use tanit_kernel_api::{ControlNets, FaceNet, NetRefused};
 
 use super::Solidcore;
 use crate::body::Body;
@@ -222,7 +222,7 @@ fn edit_body(body: &Body, edits: &[FaceEdit], l: &EditLimits) -> Result<(Body, N
         crate::KernelError::Stopped(words) => NetEditRefused::Stopped(words),
         e => NetEditRefused::Failed(e.to_string()),
     };
-    let smlib = solidcraft_smlib::Brep::from_record(&record, true).map_err(|e| failed(crate::smlib_error("net edit: SMLib", e)))?;
+    let smlib = tanit_smlib::Brep::from_record(&record, true).map_err(|e| failed(crate::smlib_error("net edit: SMLib", e)))?;
     let (result, order) = crate::native::body_from_smlib_ordered(&smlib).map_err(failed)?;
     // The topology is the body's own, so the order is the body's: anything else is a failure,
     // not a result with no history.
@@ -278,8 +278,8 @@ impl ControlNets for Solidcore {
 #[cfg(test)]
 mod tests {
     use solidcore_record::Vec3;
-    use solidcraft_kernel_api::nets::MAX_NET_POINTS;
-    use solidcraft_kernel_api::{ControlNets, NetRefused};
+    use tanit_kernel_api::nets::MAX_NET_POINTS;
+    use tanit_kernel_api::{ControlNets, NetRefused};
 
     use crate::backend::Solidcore;
 
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn a_continuity_lost_past_g0_is_not_read_as_g0() {
         use solidcore_ops::surface_cvs::EditRefusal;
-        use solidcraft_kernel_api::nets::NetEditRefused;
+        use tanit_kernel_api::nets::NetEditRefused;
         let lost = |after| EditRefusal::ContinuityLost { edge: 3, before: 1, after, angle_before_deg: 0.0, angle_after_deg: 2.0 };
         let after = |r: NetEditRefused| match r {
             NetEditRefused::ContinuityLost { after, .. } => after,
@@ -319,7 +319,7 @@ mod tests {
     #[test]
     fn a_stopped_edit_is_passed_on_as_stopped() {
         use solidcore_ops::surface_cvs::EditRefusal;
-        use solidcraft_kernel_api::nets::NetEditRefused;
+        use tanit_kernel_api::nets::NetEditRefused;
         for e in [solidcore_ops::Error::Cancelled, solidcore_ops::Error::OutOfFuel { op: "edit_faces", spent: 10, limit: 5 }] {
             let words = e.to_string();
             let r = super::edit_refused(EditRefusal::Failed(e));

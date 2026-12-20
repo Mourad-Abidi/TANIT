@@ -3,8 +3,8 @@
 
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 use crate::scenario::Harness;
 
@@ -163,12 +163,12 @@ fn a_circle_and_a_line_show_the_distance_from_the_line_to_the_centre() {
     h.app.session.selection = ["c1", "l1"].into_iter().map(|id| Sel::SketchCurve { id: id.into(), sketch: None }).collect();
     let rows = readout(&mut h);
     assert!(rows.contains(&row("Line to center", crate::prefs::show_mm(&h.app, 20.0, 1))), "{rows:?}");
-    assert!(!rows.iter().any(|(l, _)| l == solidcraft_ui_text::tr_by_id("Centre to centre")), "{rows:?}");
+    assert!(!rows.iter().any(|(l, _)| l == tanit_ui_text::tr_by_id("Centre to centre")), "{rows:?}");
 
     h.app.run("sketch.circle.center", json!({"center": [50, 0], "radius": 5})).unwrap();
     h.app.session.selection = ["c1", "c2"].into_iter().map(|id| Sel::SketchCurve { id: id.into(), sketch: None }).collect();
     let rows = readout(&mut h);
-    assert!(rows.iter().any(|(l, _)| l == solidcraft_ui_text::tr_by_id("Centre to centre")), "two circles still measure centre to centre: {rows:?}");
+    assert!(rows.iter().any(|(l, _)| l == tanit_ui_text::tr_by_id("Centre to centre")), "two circles still measure centre to centre: {rows:?}");
 }
 
 #[test]

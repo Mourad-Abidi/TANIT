@@ -55,9 +55,9 @@
 //! down well and a branch the reference does not decide is unknown, so neither is merged
 //! (the solver starts those points where they are).
 
-use solidcraft_geom::prelude::*;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec2;
 

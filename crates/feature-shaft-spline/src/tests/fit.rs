@@ -1834,7 +1834,7 @@ fn pieces_off_spline(degree: usize, knots: &[f64], control: &[Point], pieces: &[
     let along: Vec<Point> = (0..=3_000)
         .map(|i| {
             let t = f64::from(i) / 3_000.0;
-            let d = solidcraft_kernel::curves::spline_derivatives(&curve, t, 0, true).unwrap();
+            let d = tanit_kernel::curves::spline_derivatives(&curve, t, 0, true).unwrap();
             d[0]
         })
         .collect();
@@ -1862,7 +1862,7 @@ fn profile_pieces_lower_a_high_degree_within_the_tolerance() -> crate::Result<()
         let (knots, control) = wave(degree, degree + 4);
         assert_eq!(profile_pieces(degree, &knots, &control, 1e-3)?, bezier_pieces(degree, &knots, &control)?);
     }
-    for degree in [most + 1, most + 3, solidcraft_kernel::curves::spline_max_degree()] {
+    for degree in [most + 1, most + 3, tanit_kernel::curves::spline_max_degree()] {
         for tolerance in [1e-2, 1e-4, 1e-6] {
             let (knots, control) = wave(degree, degree + 3);
             let pieces = profile_pieces(degree, &knots, &control, tolerance)?;
@@ -1893,7 +1893,7 @@ fn profile_pieces_refuse_what_they_cannot_hold_in_typed_words() {
     for tolerance in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e9] {
         assert!(matches!(profile_pieces_typed(degree, &knots, &control, tolerance), Err(TeethFailure::OutOfRange { .. })), "{tolerance}");
     }
-    let too_high = solidcraft_kernel::curves::spline_max_degree() + 1;
+    let too_high = tanit_kernel::curves::spline_max_degree() + 1;
     let (high_knots, high_control) = wave(too_high, too_high + 2);
     assert_eq!(profile_pieces_typed(too_high, &high_knots, &high_control, 1e-3), Err(TeethFailure::Invalid(Why::NotASpline)));
     assert_eq!(profile_pieces_typed(degree, &knots, &control, 1e-300), Err(TeethFailure::Invalid(Why::ToleranceTooFineForSize)));

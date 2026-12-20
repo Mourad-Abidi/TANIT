@@ -1,8 +1,8 @@
 //! Stateless camera commands shared by the view navigators and programmatic callers.
 use cad_geom::det::DetMath;
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
-use solidcraft_viewport::{Camera, StandardView};
+use tanit_geom::prelude::*;
+use tanit_viewport::{Camera, StandardView};
 
 use super::CommandSpec;
 use crate::params::{bad, direction3, num, req_vec2, req_vec3};
@@ -845,7 +845,7 @@ mod tests {
     use super::*;
     use cad_geom::det::DetMath;
     use cad_values::Vec3;
-    use solidcraft_viewport::UpAxis;
+    use tanit_viewport::UpAxis;
 
     #[test]
     fn view_bar_commands_validate_json_without_editing_design_or_history() {

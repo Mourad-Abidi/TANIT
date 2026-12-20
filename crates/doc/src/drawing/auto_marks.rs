@@ -5,7 +5,7 @@ use std::f64::consts::TAU;
 
 use crate::kernel::PlanarPiece;
 use cad_values::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::dimension::{Lookup, ModelEdge, Status, check_edge, edge_candidates};
 use super::view::MAX_MARK_EXCLUSIONS;
@@ -126,7 +126,7 @@ pub fn circular_edges(body: &ModelBody, path: &[u64], basis: &Plane) -> Result<V
     // The record's edge indices are the mesh's: a rim edge a bore names is one of `named`'s.
     // A body the kernel cannot read the bores of is marked by its complete rims alone.
     let mut bore_of = std::collections::BTreeMap::new();
-    for (bore, found) in solidcraft_feature_holes::hole_stacks_route::hole_bores(&body.body).unwrap_or_default().into_iter().enumerate() {
+    for (bore, found) in tanit_feature_holes::hole_stacks_route::hole_bores(&body.body).unwrap_or_default().into_iter().enumerate() {
         if found.slot.is_none() {
             for rim in found.rims {
                 bore_of.insert(rim, bore);
@@ -194,7 +194,7 @@ fn check_scan(body: &ModelBody, path: &[u64], basis: &Plane) -> Result<()> {
         || !basis.y.is_finite()
         || (basis.x.len2() - 1.0).abs() > 1e-9
         || (basis.y.len2() - 1.0).abs() > 1e-9
-        || solidcraft_kernel::affine::distance_along([0.0; 3], basis.y.into(), basis.x.into()).abs() > 1e-9
+        || tanit_kernel::affine::distance_along([0.0; 3], basis.y.into(), basis.x.into()).abs() > 1e-9
     {
         return Err(DocError::Invalid("the view basis is not finite and orthonormal".into()));
     }
@@ -214,12 +214,12 @@ pub struct LineCandidate {
 
 /// The centre lines of one placed body's round features (its cylinder and cone faces on one axis,
 /// more than half a turn round it) that the view through `basis` sees from the side, read from the
-/// body's record ([`solidcraft_feature_drawing::round_axes`]); arguments as [`circular_edges`]'s.
+/// body's record ([`tanit_feature_drawing::round_axes`]); arguments as [`circular_edges`]'s.
 /// A line whose rims have no name is still drawn and cannot be excluded.
 pub fn axis_lines(body: &ModelBody, path: &[u64], basis: &Plane) -> Result<Vec<LineCandidate>> {
     check_scan(body, path, basis)?;
-    let axes = solidcraft_feature_drawing::round_axes::side_on_axes(body.body.try_record()?, basis.normal())
-        .map_err(|e| DocError::Invalid(e.to_string()))?;
+    let axes =
+        tanit_feature_drawing::round_axes::side_on_axes(body.body.try_record()?, basis.normal()).map_err(|e| DocError::Invalid(e.to_string()))?;
     if axes.is_empty() {
         return Ok(Vec::new());
     }
@@ -869,7 +869,7 @@ struct Centre {
 /// # Errors
 /// The spacing's refusal of input this function has already checked.
 pub fn bolt_circles(marks: &[MarkCandidate], basis: &Plane) -> Result<BoltCircles> {
-    use solidcraft_feature_holes::ops::hole_spacing::{MAX_ITEMS, Pattern, spacing, tolerance};
+    use tanit_feature_holes::ops::hole_spacing::{MAX_ITEMS, Pattern, spacing, tolerance};
     type Owner = Option<(String, u64, Vec<u64>)>;
     let axis: [f64; 3] = basis.normal().into();
     let mut owners = std::collections::BTreeMap::<Owner, Vec<(usize, [f64; 3])>>::new();

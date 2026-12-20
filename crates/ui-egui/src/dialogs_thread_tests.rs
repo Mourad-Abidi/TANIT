@@ -1,12 +1,12 @@
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::geom::MeshGeom as _;
+use tanit_engine::geom::MeshGeom as _;
 
 use super::*;
 use crate::dialogs::{Kind, apply_commands, edge_sel};
 use crate::preselect_tests::thread_face;
 use crate::scenario::{self, Harness};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// A thread dialog on an 8 mm shaft 10 mm long, the face picked, in a window tall enough for
 /// every row without scrolling the fields.
@@ -356,14 +356,14 @@ fn the_command_error_is_what_the_dialog_shows() {
 #[test]
 fn the_series_lists_are_the_catalogues_under_its_groups() {
     crate::i18n::install();
-    let catalogue = solidcraft_kernel::threads::items();
+    let catalogue = tanit_kernel::threads::items();
     assert_eq!(catalogue.len(), 30);
     assert_eq!(catalogue.last().map(|c| (c.item, c.group)), Some((ThreadItem::Custom, ThreadGroup::Custom)));
     for c in &catalogue {
         let label = series_label(c.item);
         assert_eq!(label, format!("thread.series.{}", threads::series_key(c.item)));
-        assert_ne!(solidcraft_ui_text::tr_by_id(label), label, "{label}: a message of its own");
-        assert_ne!(solidcraft_ui_text::tr_by_id(group_label(c.group)), group_label(c.group), "{}", c.group_name);
+        assert_ne!(tanit_ui_text::tr_by_id(label), label, "{label}: a message of its own");
+        assert_ne!(tanit_ui_text::tr_by_id(group_label(c.group)), group_label(c.group), "{}", c.group_name);
         assert_eq!(group_of(c.item), Some(c.group));
     }
     let mut h = shaft();
@@ -570,7 +570,7 @@ fn an_older_designs_tapped_hole_keeps_its_drill_through_ok() {
         // Measured: the bore's wall is the cylinder 5.45 mm across.
         let state = crate::open_meshing::session_world(&h.app.session);
         let drilled = &state.bodies.iter().find(|b| b.name == body).unwrap().body;
-        let wall = solidcraft_engine::kernel::cylinder_face_at(drilled, Vec3::new(x + 5.45 / 2.0, 10.0, 5.0)).unwrap();
+        let wall = tanit_engine::kernel::cylinder_face_at(drilled, Vec3::new(x + 5.45 / 2.0, 10.0, 5.0)).unwrap();
         assert!(wall.internal && (2.0 * wall.radius - 5.45).abs() < 1e-8, "{body}: {} mm across", 2.0 * wall.radius);
     }
 }
@@ -1356,7 +1356,7 @@ fn the_hole_dialog_offers_a_pg_size() {
     assert_eq!(world.threads.len(), 1);
     assert_eq!(world.threads[0].designation, "Pg 9");
     let body = &world.bodies[0].body;
-    let face = solidcraft_engine::kernel::cylinder_face_at(body, Vec3::new(10.0 + drill / 2.0, 10.0, 5.0)).expect("the drilled wall");
+    let face = tanit_engine::kernel::cylinder_face_at(body, Vec3::new(10.0 + drill / 2.0, 10.0, 5.0)).expect("the drilled wall");
     assert!(face.internal && (2.0 * face.radius - drill).abs() < 1e-8, "{face:?}");
 }
 
@@ -1446,7 +1446,7 @@ fn tapped_hole() -> Harness {
 /// external threads alone.
 #[test]
 fn the_hole_dialog_offers_exactly_the_series_with_internal_threads() {
-    let catalogue = solidcraft_kernel::threads::items();
+    let catalogue = tanit_kernel::threads::items();
     let internal: Vec<ThreadItem> = catalogue.iter().filter(|c| c.sides.internal).map(|c| c.item).collect();
     assert_eq!(hole_series().to_vec(), internal);
     assert!(internal.contains(&ThreadItem::Custom), "a custom thread has an internal side too");
@@ -1488,7 +1488,7 @@ fn a_custom_tapped_hole_is_made_from_its_rows_and_drilled_to_its_minor_diameter(
     let world = crate::open_meshing::session_world(&h.app.session);
     assert_eq!(world.threads.len(), 1);
     assert_eq!(world.threads[0].designation, "Custom Tr12x3");
-    let face = solidcraft_engine::kernel::cylinder_face_at(&world.bodies[0].body, Vec3::new(14.5, 10.0, 5.0)).expect("the drilled wall");
+    let face = tanit_engine::kernel::cylinder_face_at(&world.bodies[0].body, Vec3::new(14.5, 10.0, 5.0)).expect("the drilled wall");
     assert!(face.internal && (2.0 * face.radius - 9.0).abs() < 1e-8, "{face:?}");
 
     // Edited, the hole is a Custom series' again, with its rows.

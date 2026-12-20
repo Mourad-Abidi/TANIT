@@ -7,7 +7,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::construct::{Placement, seed};
 use crate::decompose::Budget;

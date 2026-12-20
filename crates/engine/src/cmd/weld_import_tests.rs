@@ -48,7 +48,7 @@ fn a_file_becomes_one_built_spot_weld_a_row_in_one_undo_step() {
     }
     // the ids are saved with their points, per system
     assert_eq!(sources(&s), ["`SP001` of `BIW`", "`SP002` of `BIW`", "`SP003` of `BIW`"]);
-    let back = solidcraft_doc::format::read(&serde_json::to_string(&s.doc).unwrap()).unwrap();
+    let back = tanit_doc::format::read(&serde_json::to_string(&s.doc).unwrap()).unwrap();
     assert_eq!(back.welds, s.doc.welds);
     let status = s.execute("weld.status", &json!({})).unwrap();
     assert!(status["welds"].as_array().unwrap().iter().all(|w| w["status"] == "built"), "{status}");

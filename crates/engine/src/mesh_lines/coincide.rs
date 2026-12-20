@@ -4,7 +4,7 @@
 //! another kind of line (#19507), so the body's line draws that stretch and the sketch's is
 //! left out.
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::projection::{Line, Path};
 

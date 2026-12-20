@@ -6,7 +6,7 @@
 //! on (`docs/kernel-support.md`).
 //!
 //! Each call here runs its operation on Open CASCADE when that kernel takes it
-//! ([`solidcraft_kernel_api::Backend::supports`]), and gives `None` when it stays on solidcore:
+//! ([`tanit_kernel_api::Backend::supports`]), and gives `None` when it stays on solidcore:
 //! an operation it doesn't take, or one it answers with [`BackendError::Unsupported`], with
 //! [`BackendError::Exchange`] (a body it can't take, or a result it can't give back as a
 //! record), or with any other failure but a stop. Each is logged with its reason and counted
@@ -14,7 +14,7 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use solidcraft_kernel_api::{Backend, BackendError, OpKind, Support};
+use tanit_kernel_api::{Backend, BackendError, OpKind, Support};
 
 use crate::body::Body;
 use crate::{KernelError, Result};
@@ -44,8 +44,8 @@ pub(crate) fn choosing() -> std::sync::MutexGuard<'static, ()> {
 /// Primitive `p` made by Open CASCADE and named as solidcore names its own
 /// ([`crate::adopt::named_primitive`]): `None` when it stays on solidcore (Open CASCADE's
 /// faces don't name as solidcore's do, logged).
-pub fn primitive(p: &solidcraft_kernel_api::Primitive) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+pub fn primitive(p: &tanit_kernel_api::Primitive) -> Option<Result<Body>> {
+    use tanit_kernel_api::Modelling;
     let op = OpKind::of_primitive(p);
     let made = run(&crate::backend::Occt, op, &[], |k, _| k.primitive(p).map(Some))?;
     let named =
@@ -79,8 +79,8 @@ fn on_one(
 
 /// A fillet of `body`'s `edges` made by Open CASCADE ([`on_one`]).
 pub fn fillet(body: &Body, edges: &[solidcore_record::Vec3], radius: f64) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
-    on_one(OpKind::Fillet, body, |k, f| k.fillet(f, edges, radius, solidcraft_kernel_api::FilletTurn::Mitre))
+    use tanit_kernel_api::Modelling;
+    on_one(OpKind::Fillet, body, |k, f| k.fillet(f, edges, radius, tanit_kernel_api::FilletTurn::Mitre))
 }
 
 /// A fillet of `body`'s `edges` made by Open CASCADE, with the picks whose edges are gone
@@ -89,9 +89,9 @@ pub fn fillet_removing(
     body: &Body,
     edges: &[solidcore_record::Vec3],
     radius: f64,
-    turn: solidcraft_kernel_api::FilletTurn,
+    turn: tanit_kernel_api::FilletTurn,
 ) -> Option<Result<(Body, Vec<solidcore_record::Vec3>)>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     let mut gone = Vec::new();
     let made = on_one(OpKind::Fillet, body, |k, f| {
         k.fillet_removing(f, edges, radius, turn).map(|(s, g)| {
@@ -103,38 +103,38 @@ pub fn fillet_removing(
 }
 
 /// A fillet of each of `body`'s `edges` at its own radius made by Open CASCADE ([`on_one`]).
-pub fn fillet_each(body: &Body, edges: &[solidcore_record::Vec3], radii: &[f64], turn: solidcraft_kernel_api::FilletTurn) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+pub fn fillet_each(body: &Body, edges: &[solidcore_record::Vec3], radii: &[f64], turn: tanit_kernel_api::FilletTurn) -> Option<Result<Body>> {
+    use tanit_kernel_api::Modelling;
     on_one(OpKind::Fillet, body, |k, f| k.fillet_each(f, edges, radii, turn))
 }
 
 /// A chamfer of `body`'s `edges` carrying a flat face on, made by Open CASCADE ([`on_one`]).
 pub fn chamfer_carrying_face(body: &Body, edges: &[solidcore_record::Vec3], distance: f64) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     on_one(OpKind::Chamfer, body, |k, f| k.chamfer_carrying_face(f, edges, distance))
 }
 
 /// An equal chamfer of `body`'s `edges` made by Open CASCADE ([`on_one`]).
 pub fn chamfer(body: &Body, edges: &[solidcore_record::Vec3], distance: f64) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     on_one(OpKind::Chamfer, body, |k, f| k.chamfer(f, edges, distance))
 }
 
 /// `body` hollowed to `thickness`, open at the faces nearest `open`, by Open CASCADE ([`on_one`]).
 pub fn shell(body: &Body, open: &[solidcore_record::Vec3], thickness: f64) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     on_one(OpKind::Shell, body, |k, f| k.shell(f, open, thickness))
 }
 
 /// A sheet thickened by Open CASCADE ([`on_one`]).
 pub fn thicken(body: &Body, thickness: f64, symmetric: bool) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     on_one(OpKind::Thicken, body, |k, f| k.thicken(f, thickness, symmetric))
 }
 
 /// The faces nearest `at` moved `distance` along their normals by Open CASCADE ([`on_one`]).
 pub fn offset_faces(body: &Body, at: &[solidcore_record::Vec3], distance: f64) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     on_one(OpKind::OffsetFaces, body, |k, f| k.offset_faces(f, at, distance))
 }
 
@@ -146,7 +146,7 @@ pub fn draft(
     pull: solidcore_record::Vec3,
     angle: f64,
 ) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     on_one(OpKind::Draft, body, |k, f| k.draft(f, faces, neutral, pull, angle))
 }
 
@@ -154,14 +154,14 @@ pub fn draft(
 /// `None` when it stays on solidcore (a tool that is not a plane, or pieces
 /// Open CASCADE cannot give in that order, logged).
 pub fn split_body(body: &Body, tool: &crate::SplitTool) -> Option<Result<Vec<Body>>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     let crate::SplitTool::Plane(plane) = tool else { return None };
     run_parts(
         &crate::backend::Occt,
         OpKind::Split,
         &[body],
         |k, f| match f {
-            [fb] => k.split_body(fb, &solidcraft_kernel_api::SplitTool::Plane(*plane)),
+            [fb] => k.split_body(fb, &tanit_kernel_api::SplitTool::Plane(*plane)),
             _ => Err(BackendError::Invalid("a split takes one body".into())),
         },
         |parts| back_then_front(plane, parts),
@@ -172,7 +172,7 @@ pub fn split_body(body: &Body, tool: &crate::SplitTool) -> Option<Result<Vec<Bod
 /// plane's back first: refused unless there is one piece on each side (solidcore's whole body
 /// where the plane misses or nicks it, and its order of several pieces a side, are its own).
 fn back_then_front(plane: &solidcore_record::Plane, parts: Vec<Body>) -> std::result::Result<Vec<Body>, BackendError> {
-    use solidcraft_geom::PlaneGeom as _;
+    use tanit_geom::PlaneGeom as _;
     let mut sided = Vec::with_capacity(parts.len());
     for part in parts {
         let at = crate::measure(&part).map_err(|e| BackendError::Exchange(format!("a piece can't be measured ({e})")))?.centroid;
@@ -188,13 +188,13 @@ fn back_then_front(plane: &solidcore_record::Plane, parts: Vec<Body>) -> std::re
 
 /// A surface body trimmed by a plane by Open CASCADE ([`on_one`]); `None` for another tool or a
 /// solid.
-pub fn trim_keep(body: &Body, tool: &crate::SplitTool, keep: solidcraft_kernel_api::TrimKeep) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+pub fn trim_keep(body: &Body, tool: &crate::SplitTool, keep: tanit_kernel_api::TrimKeep) -> Option<Result<Body>> {
+    use tanit_kernel_api::Modelling;
     let crate::SplitTool::Plane(plane) = tool else { return None };
     if !body.is_surface() {
         return None;
     }
-    on_one(OpKind::Split, body, |k, f| k.trim_keep(f, &solidcraft_kernel_api::SplitTool::Plane(*plane), keep))
+    on_one(OpKind::Split, body, |k, f| k.trim_keep(f, &tanit_kernel_api::SplitTool::Plane(*plane), keep))
 }
 
 /// A loft through `sections` made by Open CASCADE and named as solidcore names its own: `None`
@@ -204,7 +204,7 @@ pub fn loft_with_rails(
     rails: &[Vec<solidcore_record::Vec3>],
     fit: crate::RailFit,
 ) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     let made = run_each(
         &crate::backend::Occt,
         OpKind::Loft,
@@ -227,7 +227,7 @@ pub fn loft_to_point_with_rails(
     rails: &[Vec<solidcore_record::Vec3>],
     fit: crate::RailFit,
 ) -> Option<Result<Body>> {
-    use solidcraft_kernel_api::Modelling;
+    use tanit_kernel_api::Modelling;
     if !rails.is_empty() {
         return None;
     }
@@ -246,8 +246,8 @@ pub fn loft_to_point_with_rails(
 /// The boolean of `a` and `b` made by Open CASCADE, the operands taken there as their records
 /// and the result brought back: `None` when it stays on solidcore (an
 /// operand Open CASCADE doesn't take, logged).
-pub fn boolean(a: &Body, b: &Body, op: solidcraft_kernel_api::BoolOp) -> Option<Result<Option<Body>>> {
-    use solidcraft_kernel_api::Modelling;
+pub fn boolean(a: &Body, b: &Body, op: tanit_kernel_api::BoolOp) -> Option<Result<Option<Body>>> {
+    use tanit_kernel_api::Modelling;
     run(&crate::backend::Occt, OpKind::Boolean, &[a, b], |k, f| match f {
         [fa, fb] => k.boolean(fa, fb, op),
         _ => Err(BackendError::Invalid("a boolean takes two bodies".into())),
@@ -262,9 +262,9 @@ pub fn extrude(
     regions: &[solidcore_record::Region2],
     start: f64,
     end: f64,
-    sides: solidcraft_kernel_api::ExtrudeSides<'_>,
+    sides: tanit_kernel_api::ExtrudeSides<'_>,
 ) -> Option<Result<Vec<Body>>> {
-    use solidcraft_kernel_api::{ExtrudeSides, Modelling};
+    use tanit_kernel_api::{ExtrudeSides, Modelling};
     run_each(
         &crate::backend::Occt,
         OpKind::Extrude,
@@ -290,12 +290,12 @@ pub fn extrude(
 pub fn revolve(
     plane: &solidcore_record::Plane,
     regions: &[solidcore_record::Region2],
-    axis: solidcraft_kernel_api::Axis2,
+    axis: tanit_kernel_api::Axis2,
     angle: f64,
     whole: bool,
-    sides: solidcraft_kernel_api::RevolveSides<'_>,
+    sides: tanit_kernel_api::RevolveSides<'_>,
 ) -> Option<Result<Vec<Body>>> {
-    use solidcraft_kernel_api::{Modelling, RevolveSides};
+    use tanit_kernel_api::{Modelling, RevolveSides};
     run_each(
         &crate::backend::Occt,
         OpKind::Revolve,

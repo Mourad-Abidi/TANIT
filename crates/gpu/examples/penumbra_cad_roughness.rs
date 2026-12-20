@@ -1,32 +1,32 @@
 //! Native CAD control trial: change only the optical finish of a cylinder.
 use serde_json::json;
-use solidcraft_engine::Session;
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CpuHost, JobId};
 use std::{error::Error, fs, time::Duration};
+use tanit_engine::Session;
+use tanit_gpu::wavefront;
+use tanit_render::job::{CpuHost, JobId};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let output = std::env::args_os().nth(1).ok_or("Usage: penumbra_cad_roughness NEW_OUTPUT_DIR")?;
     fs::create_dir(&output)?;
     let output = fs::canonicalize(output)?;
     let mut cad = Session::default();
     cad.execute("solid.cylinder", &json!({"radius":5.0,"height":14.0,"base":[0.,0.,0.],"axis":"Z","body_name":"Reflectance coupon"}))?;
-    let geometry = solidcraft_io::write_design_container(&cad.doc)?;
+    let geometry = tanit_io::write_design_container(&cad.doc)?;
     let host = wavefront::host()?;
     for (finish, roughness) in [("polished", 0.15), ("satin", 0.48)] {
-        let mut cad = Session::new(solidcraft_io::read_design(&geometry)?);
+        let mut cad = Session::new(tanit_io::read_design(&geometry)?);
         cad.execute(
             "appearance.assign",
             &json!({"bodies":["Reflectance coupon"],"color":"#d6d6d6","pbr":{"metallic":1.0,"roughness":roughness,"dielectric_ior":1.5}}),
         )?;
-        let saved = solidcraft_io::write_design_container(&cad.doc)?;
+        let saved = tanit_io::write_design_container(&cad.doc)?;
         fs::write(output.join(format!("{finish}.solidcraft")), &saved)?;
         for (illumination, lights) in
             [("light", json!([{"center":[-19.,0.,7.],"u":[0.,1.3,0.],"v":[0.,0.,5.],"radiance":[24.,24.,24.]}])), ("dark", json!([]))]
         {
             let key = format!("{finish}-{illumination}");
-            let mut session = Session::new(solidcraft_io::read_design(&saved)?);
+            let mut session = Session::new(tanit_io::read_design(&saved)?);
             session.set_render_job_host(Some(CpuHost::cooperative()))?;
             session.register_render_job_host(host.clone())?;
             let document = session.doc.clone();

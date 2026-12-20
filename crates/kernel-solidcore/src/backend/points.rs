@@ -4,7 +4,7 @@
 use solidcore_ops::{measure, pick};
 use solidcore_record::brep::Brep;
 use solidcore_record::{Plane, Vec3};
-use solidcraft_kernel_api::points::{Distance, EdgeEnd, PointSetSummary, Points, PointsRefused};
+use tanit_kernel_api::points::{Distance, EdgeEnd, PointSetSummary, Points, PointsRefused};
 
 use super::Solidcore;
 

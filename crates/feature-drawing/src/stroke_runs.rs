@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 
 use cad_values::Vec2;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// One run of a polyline: the points from one sharp turn or line end to the next, or a whole
 /// loop that has no sharp turn.

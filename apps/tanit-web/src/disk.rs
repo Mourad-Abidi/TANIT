@@ -159,7 +159,7 @@ pub fn save_target(api: bool, design: bool) -> SaveTarget {
 /// Does a picker for `extensions` (what the command reads; `&[]`: anything) belong to a design?
 /// Only those go through the disk dialog; inserting a STEP or mesh keeps using the file window.
 pub fn opens_design(extensions: &[&str]) -> bool {
-    extensions.is_empty() || extensions.iter().any(|e| solidcraft_engine::io::DESIGN_EXTS.contains(e))
+    extensions.is_empty() || extensions.iter().any(|e| tanit_engine::io::DESIGN_EXTS.contains(e))
 }
 
 /// Where an Open for `extensions` (what the command reads; `&[]`: anything) is answered.
@@ -211,7 +211,7 @@ pub fn input_accept(extensions: &[&str], apple_touch: bool) -> String {
 pub fn picker_extensions() -> Vec<String> {
     let suffix_ok =
         |s: &str| s.starts_with('.') && !s.ends_with('.') && s.len() <= 16 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'.');
-    solidcraft_engine::io::formats::open_extensions(true).into_iter().map(|e| format!(".{e}")).filter(|e| suffix_ok(e)).collect()
+    tanit_engine::io::formats::open_extensions(true).into_iter().map(|e| format!(".{e}")).filter(|e| suffix_ok(e)).collect()
 }
 
 /// The browser runs on an iPhone or iPad (every browser there is WebKit), from its
@@ -225,7 +225,7 @@ pub fn apple_touch(user_agent: &str, touch_points: i32) -> bool {
 /// limit, so a bigger one is refused before it is read. `None`: the importer checks the file.
 pub fn upload_limit(extensions: &[&str]) -> Option<usize> {
     let image = |e: &&str| ["png", "jpg", "jpeg"].contains(&e.trim_start_matches('.').to_ascii_lowercase().as_str());
-    (!extensions.is_empty() && extensions.iter().all(image)).then_some(solidcraft_engine::doc::canvas::MAX_CANVAS_BYTES)
+    (!extensions.is_empty() && extensions.iter().all(image)).then_some(tanit_engine::doc::canvas::MAX_CANVAS_BYTES)
 }
 
 /// The file type a Save As dialog offers for `name`: (description, MIME type, extension). A
@@ -239,8 +239,8 @@ pub fn save_type(name: &str) -> (&'static str, &'static str, String) {
         Some("scprt") => ("TANIT Part", "application/octet-stream", ".scprt".into()),
         Some("scasm") => ("TANIT Assembly", "application/octet-stream", ".scasm".into()),
         Some("scdwg") => ("TANIT Drawing", "application/octet-stream", ".scdwg".into()),
-        Some(e) if solidcraft_engine::io::is_design_ext(e) => ("TANIT design", "application/octet-stream", format!(".{e}")),
-        _ => ("TANIT design", "application/octet-stream", format!(".{}", solidcraft_engine::io::DESIGN_EXT)),
+        Some(e) if tanit_engine::io::is_design_ext(e) => ("TANIT design", "application/octet-stream", format!(".{e}")),
+        _ => ("TANIT design", "application/octet-stream", format!(".{}", tanit_engine::io::DESIGN_EXT)),
     }
 }
 
@@ -297,7 +297,7 @@ mod web {
     use std::rc::Rc;
 
     use js_sys::{Array, Function, Object, Promise, Reflect};
-    use solidcraft_engine::io::vfs;
+    use tanit_engine::io::vfs;
     use wasm_bindgen::{JsCast as _, JsValue, closure::Closure};
     use wasm_bindgen_futures::{JsFuture, spawn_local};
     use web_sys::{FileSystemFileHandle, FileSystemHandle, IdbDatabase, IdbObjectStore, IdbOpenDbRequest, IdbRequest, IdbTransactionMode};
@@ -469,7 +469,7 @@ mod web {
     /// keeps the handle); anything else is an upload to open or insert.
     pub fn arrive(handle: &FileSystemFileHandle, bytes: Vec<u8>) -> String {
         let name = handle.name();
-        let p = if solidcraft_engine::io::is_design_path(&name) { register(handle) } else { format!("{}{name}", crate::files::UPLOAD) };
+        let p = if tanit_engine::io::is_design_path(&name) { register(handle) } else { format!("{}{name}", crate::files::UPLOAD) };
         vfs::insert(&p, bytes);
         p
     }
@@ -782,7 +782,7 @@ mod tests {
         assert_eq!(route("/downloads/part.step"), WriteTo::Download);
         assert_eq!(route("/upload/part.step"), WriteTo::Memory);
         // The temporary folder (a screenshot without a path, #7192) stays in memory.
-        assert_eq!(route(&format!("{}/solidcraft-shot.png", solidcraft_engine::io::vfs::BROWSER_TEMP)), WriteTo::Memory);
+        assert_eq!(route(&format!("{}/solidcraft-shot.png", tanit_engine::io::vfs::BROWSER_TEMP)), WriteTo::Memory);
     }
 
     #[test]
@@ -862,7 +862,7 @@ mod tests {
     #[test]
     fn the_disk_picker_offers_what_the_browser_build_opens() {
         let offered = picker_extensions();
-        let designs: Vec<String> = solidcraft_engine::io::DESIGN_EXTS.iter().map(|e| format!(".{e}")).collect();
+        let designs: Vec<String> = tanit_engine::io::DESIGN_EXTS.iter().map(|e| format!(".{e}")).collect();
         assert_eq!(offered.get(..designs.len()), Some(designs.as_slice()), "designs first: {offered:?}");
         for e in [".json", ".step", ".igs", ".iges", ".fcstd", ".3dm", ".ply", ".e57", ".usdz", ".dxf", ".svg"] {
             assert!(offered.iter().any(|x| x == e), "{e} missing from {offered:?}");

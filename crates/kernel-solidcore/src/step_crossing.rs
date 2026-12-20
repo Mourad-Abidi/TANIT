@@ -1,10 +1,10 @@
-//! solidcore's STEP crossing ([`solidcraft_kernel_api::StepCrossing`]): what a kernel built
+//! solidcore's STEP crossing ([`tanit_kernel_api::StepCrossing`]): what a kernel built
 //! outside this tree uses to take a record as STEP and give its bodies back as STEP, when it
 //! cannot read or write the record itself. solidcore's own STEP writer and reader do the work,
 //! as for the Open CASCADE experiment (`backend::occt`); the router installs this at start.
 
 use solidcore_record::brep::Brep;
-use solidcraft_kernel_api::{BackendError, RecordMarks, StepCrossing};
+use tanit_kernel_api::{BackendError, RecordMarks, StepCrossing};
 
 use crate::body::Body;
 
@@ -88,7 +88,7 @@ mod tests {
         // edges each mark lies on.
         let back = Body::from_record(back).unwrap();
         let at = |p: [f64; 3]| solidcore_record::Vec3::new(p[0], p[1], p[2]);
-        let (faces, edges) = solidcraft_kernel_api::ids_from_marks(
+        let (faces, edges) = tanit_kernel_api::ids_from_marks(
             &ours,
             |p| back.face_at(at(p), 1e-6).map(|f| f as u64),
             |p| back.nearest_edge(at(p), 1e-6).ok().flatten().map(|(e, _)| e as u64),

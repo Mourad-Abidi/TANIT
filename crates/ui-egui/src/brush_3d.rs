@@ -7,14 +7,14 @@ use std::{
 use cad_values::{Plane, Vec3};
 use egui::{Color32, Event, PointerButton, Pos2, Response, Shape, Stroke, Ui};
 use serde_json::{Value, json};
-use solidcraft_engine::schema::sketch_3d::CopiedInk;
-use solidcraft_engine::sketch::MAX_FIT_POINTS;
-use solidcraft_engine::{
+use tanit_engine::schema::sketch_3d::CopiedInk;
+use tanit_engine::sketch::MAX_FIT_POINTS;
+use tanit_engine::{
     Sel,
     doc::{IDENTITY, Mat, ModelState},
     sketch::Wire,
 };
-use solidcraft_kernel::{affine, points};
+use tanit_kernel::{affine, points};
 
 use crate::ui_kit::BackingTooltipExt;
 
@@ -125,7 +125,7 @@ struct Freehand {
 }
 
 pub(crate) fn ink_color(rgb: Option<[u8; 3]>) -> Color32 {
-    rgb.map_or_else(|| solidcraft_theme::Tokens::view().sketch, crate::theme::model_color)
+    rgb.map_or_else(|| tanit_theme::Tokens::view().sketch, crate::theme::model_color)
 }
 
 /// Positive widths are screen points. A negative value is projected at unit eye depth.
@@ -193,8 +193,8 @@ const INK_SWATCHES: [(&str, [u8; 3]); 6] = [
 
 fn color_picker(ui: &mut Ui, shown: Option<[u8; 3]>, mode: Mode, show_eraser: bool) -> Option<PaletteChoice> {
     let mut choice = None;
-    ui.label(solidcraft_ui_text::tr_by_id("Colour"));
-    let t = solidcraft_theme::Tokens::get();
+    ui.label(tanit_ui_text::tr_by_id("Colour"));
+    let t = tanit_theme::Tokens::get();
     let spacing = t.space_3;
     let columns = if show_eraser { 9.0 } else { 8.0 };
     let side = ((ui.available_width() - spacing * (columns - 1.0)) / columns).clamp(16.0, t.control_height);
@@ -204,7 +204,7 @@ fn color_picker(ui: &mut Ui, shown: Option<[u8; 3]>, mode: Mode, show_eraser: bo
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = spacing;
         for (id, swatch) in INK_SWATCHES {
-            let name = solidcraft_ui_text::tr_by_id(id);
+            let name = tanit_ui_text::tr_by_id(id);
             let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
             let selected = mode == Mode::Draw && rgb == swatch;
             response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, name));
@@ -292,7 +292,7 @@ fn sample_style(app: &SolveApp, ui: &Ui, proj: &Proj, inside: bool) -> Option<([
         }
         Hit::Face { body, index, .. } => {
             let body = world.body(body)?;
-            let color = solidcraft_theme::Tokens::get().body;
+            let color = tanit_theme::Tokens::get().body;
             let rgb = app.session.doc.model_face_look(body, *index).map_or([color.r(), color.g(), color.b()], |look| look.color);
             Some((rgb, None))
         }
@@ -360,7 +360,7 @@ pub(crate) fn input(app: &mut SolveApp, ui: &egui::Ui, proj: &Proj, inside: bool
         ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         if let Some(pos) = ui.input(|i| i.pointer.hover_pos()) {
             let width = ink_width_at(proj, render_width(proj, diameter, 0.0), depth).min(1024.0);
-            let t = solidcraft_theme::Tokens::view();
+            let t = tanit_theme::Tokens::view();
             ui.painter().circle_stroke(pos, width * 0.5, Stroke::new(2.0, t.sketch_halo));
             ui.painter().circle_stroke(pos, width * 0.5, Stroke::new(1.0, ink_color(color)));
         }
@@ -637,7 +637,7 @@ impl ScreenStroke {
 
 fn screen_segment_parameter(point: Pos2, a: Pos2, b: Pos2) -> f32 {
     let xy = |p: Pos2| (f64::from(p.x), f64::from(p.y));
-    solidcraft_viewport::nearest_on_screen_segment(xy(point), xy(a), xy(b)) as f32
+    tanit_viewport::nearest_on_screen_segment(xy(point), xy(a), xy(b)) as f32
 }
 
 /// A point of the pointer path whose pick band intersects the projected ink segment.
@@ -906,7 +906,7 @@ fn copy_frame(app: &SolveApp, world: &ModelState, sketch: u64, id: &str) -> Mat 
             return copy.delta;
         }
     }
-    viewport::sketch_frames(app, world, sketch, solidcraft_engine::view::sketch_shown(&app.session, sketch)).first().copied().unwrap_or(IDENTITY)
+    viewport::sketch_frames(app, world, sketch, tanit_engine::view::sketch_shown(&app.session, sketch)).first().copied().unwrap_or(IDENTITY)
 }
 
 pub(crate) fn copy_strokes(app: &SolveApp) -> Option<Vec<CopiedInk>> {
@@ -1026,14 +1026,14 @@ impl EditStroke {
             .map(|(key, [r, g, b])| Swatch {
                 key: (*key).into(),
                 rgba: [*r, *g, *b, 255],
-                tip: solidcraft_ui_text::tr_by_id(key).into(),
+                tip: tanit_ui_text::tr_by_id(key).into(),
                 enabled: true,
                 selected: !picking && [*r, *g, *b] == before,
                 target: None,
             })
             .collect();
         host.show([
-            Field::content("ink_colour", Content::Caption(solidcraft_ui_text::tr_by_id("Colour"))),
+            Field::content("ink_colour", Content::Caption(tanit_ui_text::tr_by_id("Colour"))),
             Field::accessory("ink_swatches", Accessory::Swatches { items, chosen: &mut chosen, dragged: &mut dragged }),
             Field::toggle("ink_eyedropper", "sketch.brush_3d.eyedropper", &mut picking),
             Field::accessory(

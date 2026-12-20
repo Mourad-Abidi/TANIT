@@ -6,10 +6,10 @@ use crate::schema::{drawing_sketch as contract, output_schema_for};
 use crate::{Result, Session, SheetSketchEdit};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use solidcraft_doc::drawing::{Owner, SheetSketch};
-use solidcraft_doc::ids;
-use solidcraft_sketch::Sketch;
 use std::sync::Arc;
+use tanit_doc::drawing::{Owner, SheetSketch};
+use tanit_doc::ids;
+use tanit_sketch::Sketch;
 
 pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("drawing.sketch.create", "Create Sheet Sketch", crate::checked!("drawing.sketch.create", create)).begins_edit()

@@ -6,9 +6,9 @@
 //! A recipe of kernel calls (`crate::round_face`): the kernel gives the map into the
 //! seat's frame and the size of every probe, and reads the answers; this module converts the seat
 //! ([`crate::convert::round_face`]), makes each probe (a ring or a disc extruded over its
-//! stretch, [`solidcraft_kernel::extrude_planar_regions`]), intersects it with the body
-//! ([`solidcraft_kernel::boolean`]), moves the piece into the seat's frame
-//! ([`solidcraft_kernel::transform_matrix`]) and hands its exact box ([`Body::exact_bounds`]) back. It computes
+//! stretch, [`tanit_kernel::extrude_planar_regions`]), intersects it with the body
+//! ([`tanit_kernel::boolean`]), moves the piece into the seat's frame
+//! ([`tanit_kernel::transform_matrix`]) and hands its exact box ([`Body::exact_bounds`]) back. It computes
 //! no geometric quantity. The body is only read: every probe meets a copy.
 //!
 //! A seat is the record's [`SeatFrame`] with the round face's radius beside it.
@@ -19,7 +19,7 @@ use crate::round_face_data::{End, Extent, GrowBlock, RoundFaceRefusal};
 use crate::shaft_spline_data::SeatFrame;
 use cad_values::{Loop2, Region2, Vec2, Vec3};
 
-use solidcraft_kernel::{Body, BoolOp, Result, boolean, extrude_planar_regions, transform_matrix};
+use tanit_kernel::{Body, BoolOp, Result, boolean, extrude_planar_regions, transform_matrix};
 
 /// How many points along an edge held as a curve other than a circle or a line the band reading
 /// takes.
@@ -224,11 +224,11 @@ pub fn end_carried(end: &End, from: f64, to: f64) -> f64 {
 mod tests {
     use super::*;
     use cad_values::Plane;
-    use solidcraft_kernel::revolve;
+    use tanit_kernel::revolve;
 
     /// A cylinder of radius `radius` standing on the axis from `z` up `height`.
     fn make_cylinder(z: f64, radius: f64, height: f64) -> Body {
-        solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, z), Vec3::Z, radius, height).unwrap()
+        tanit_kernel::cylinder(Vec3::new(0.0, 0.0, z), Vec3::Z, radius, height).unwrap()
     }
 
     /// A cone on the axis from radius `base` at `z` to radius `top` at `z + height`.

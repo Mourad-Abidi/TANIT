@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 //! #2424: curves start at the ends of an associated offset spline, and follow them.
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::Document;
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{ConstraintKind, CurveKind, Sketch};
+use tanit_derive::json;
+use tanit_doc::Document;
+use tanit_geom::prelude::*;
+use tanit_sketch::{ConstraintKind, CurveKind, Sketch};
 
 use crate::Session;
 

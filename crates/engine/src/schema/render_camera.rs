@@ -12,7 +12,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use solidcraft_doc::render_settings::{RenderSettings, RenderSetup};
+use tanit_doc::render_settings::{RenderSettings, RenderSetup};
 
 use super::check::whole;
 use super::types::not_blank_pattern;
@@ -34,13 +34,13 @@ const MAX_ASPECT: f64 = 1e6;
 /// It is not the view commands' `types::CameraParam`: those read a camera more loosely and
 /// refuse an explicit `up`, while a render camera keeps both `roll` and `up`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct RenderCamera(pub solidcraft_viewport::Camera);
+pub struct RenderCamera(pub tanit_viewport::Camera);
 
 /// Given back with `frame` always there, `null` when it has none, as every view camera is
-/// (`solidcraft_viewport::stated_frame`).
+/// (`tanit_viewport::stated_frame`).
 impl Serialize for RenderCamera {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        solidcraft_viewport::serialize_captured(&self.0, s)
+        tanit_viewport::serialize_captured(&self.0, s)
     }
 }
 
@@ -145,7 +145,7 @@ pub struct SetParams {
 fn render_camera<'de, D: Deserializer<'de>>(d: D) -> Result<Option<RenderCamera>, D::Error> {
     let camera = Value::deserialize(d)?;
     // A saved setup reads a bad frame as none; a camera given now is refused for one.
-    solidcraft_viewport::stated_frame(&camera).map_err(|e| D::Error::custom(whole(e)))?;
+    tanit_viewport::stated_frame(&camera).map_err(|e| D::Error::custom(whole(e)))?;
     let setup: RenderSetup = serde_json::from_value(json!({"camera": camera})).map_err(|e| D::Error::custom(whole(e)))?;
     setup.validate().map_err(|e| D::Error::custom(whole(e)))?;
     Ok(Some(RenderCamera(setup.camera)))

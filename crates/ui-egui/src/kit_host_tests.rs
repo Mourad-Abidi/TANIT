@@ -4,13 +4,13 @@
 /// Primary and selected actions in TANIT's shipped themes.
 mod actions {
     use crate::ui_kit::*;
-    use solidcraft_ui_registry as registry;
+    use tanit_ui_registry as registry;
 
     #[test]
     fn one_bit_primary_actions_keep_inverted_labels_and_legacy_fills() {
         crate::test_support::host_data();
         use egui::{Color32, Shape};
-        use solidcraft_theme::{Tokens, scoped_tokens};
+        use tanit_theme::{Tokens, scoped_tokens};
 
         for base in [crate::theme_files::Base::Dark, crate::theme_files::Base::Light] {
             let old = crate::theme_files::parse(&format!(
@@ -70,12 +70,12 @@ mod actions {
         }
         let mut themes: Vec<_> = [false, true]
             .into_iter()
-            .flat_map(|dark| solidcraft_theme::ColorVision::ALL.into_iter().map(move |vision| solidcraft_theme::Tokens::themed(dark, vision)))
+            .flat_map(|dark| tanit_theme::ColorVision::ALL.into_iter().map(move |vision| tanit_theme::Tokens::themed(dark, vision)))
             .collect();
         themes.extend(crate::theme_files::builtin().iter().map(crate::theme_files::resolve).filter(|t| t.borders.bevel.is_some()));
         assert!(themes.iter().any(|t| t.borders.bevel.is_some()), "include a real bevel theme");
         for t in themes {
-            let _theme = solidcraft_theme::scoped_tokens(t);
+            let _theme = tanit_theme::scoped_tokens(t);
             let ctx = crate::ui_kit::test_support::context();
             let mut selected = egui::Shape::Noop;
             let mut native = egui::Rect::NOTHING;
@@ -116,14 +116,14 @@ mod checks {
     use crate::ui_kit::test_support::*;
     use crate::ui_kit::*;
     use egui::{Rect, Shape, vec2};
-    use solidcraft_theme::Tokens;
+    use tanit_theme::Tokens;
 
     /// Customize Toolbar's rows (#11471): the command's icon sits between the box and the label,
     /// is drawn from its artwork, and a click on it toggles the row like a click on the label.
     #[test]
     fn checkbox_icon_draws_the_icon_between_box_and_label_and_toggles_on_it() {
         let t = Tokens::get();
-        let icon = solidcraft_engine_app::find_command("solid.extrude").map(|c| c.icon).unwrap_or_default();
+        let icon = tanit_engine_app::find_command("solid.extrude").map(|c| c.icon).unwrap_or_default();
         assert!(!icon.is_empty());
         let ctx = crate::fonts::test_context();
         let viewport = Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 120.0));
@@ -173,14 +173,14 @@ mod fields {
     use crate::ui_kit::test_support::*;
     use crate::ui_kit::*;
     use egui::Ui;
-    use solidcraft_ui_registry as registry;
+    use tanit_ui_registry as registry;
 
     #[test]
     fn dropdown_popups_own_escape_and_return_focus_without_canceling_the_window() {
         use std::cell::Cell;
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for kind in ["plain", "icons", "compact", "editable"] {
                 let ctx = crate::ui_kit::test_support::context();
                 let action = Cell::new(Action::None);
@@ -262,7 +262,7 @@ mod fields {
                 assert_eq!(selected.get(), 0, "dismissal does not select an option");
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     #[test]
@@ -308,11 +308,11 @@ mod fields {
                 dark,
             ));
         }
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for (name, custom, dark) in palettes {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             crate::theme::set_file_palette(custom);
-            let t = solidcraft_theme::Tokens::get();
+            let t = tanit_theme::Tokens::get();
             let [active_filled, active_empty, filled, empty] = [(true, true), (true, false), (false, true), (false, false)].map(|(a, f)| look(a, f));
             let accented = |l: &Look| l.0.iter().any(|&(fill, stroke)| stroke == t.form_primary || fill == t.selected_bg);
             assert!(accented(&active_filled) && accented(&active_empty), "{name}: the active input is accented");
@@ -348,15 +348,15 @@ mod fields {
             assert_eq!(empty.1, Some(t.form_dim), "{name}: an empty input's prompt is dim");
         }
         crate::theme::set_file_palette(None);
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     #[test]
     fn navigation_dropdown_popups_own_escape_and_return_focus_without_canceling_the_window() {
         use std::cell::Cell;
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for kind in ["plain", "compact", "bounded", "editable"] {
                 let ctx = crate::ui_kit::test_support::context();
                 let action = Cell::new(Action::None);
@@ -433,7 +433,7 @@ mod fields {
                 assert_eq!(selected.get(), 0, "dismissal does not select an option");
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     #[test]
@@ -607,15 +607,15 @@ mod layout {
     use crate::ui_kit::test_support::*;
     use crate::ui_kit::*;
     use egui::Ui;
-    use solidcraft_theme::Tokens;
-    use solidcraft_theme::contrast_ratio;
-    use solidcraft_ui_registry as registry;
+    use tanit_theme::Tokens;
+    use tanit_theme::contrast_ratio;
+    use tanit_ui_registry as registry;
 
     #[test]
     fn navigation_cards_keep_their_proportions_and_native_targets_at_narrow_widths() {
-        let previous = solidcraft_theme::is_dark();
+        let previous = tanit_theme::is_dark();
         for dark in [false, true] {
-            solidcraft_theme::set_dark(dark);
+            tanit_theme::set_dark(dark);
             for available in [140.0, 280.0, 646.0] {
                 for (label, width, aspect, options) in [
                     (
@@ -637,7 +637,7 @@ mod layout {
                                 key: "axes",
                                 label: "Axes (signed)",
                                 figure: |p, rect| {
-                                    paint_navigation_axes(p, rect, &crate::viewport::navigator_axes(&solidcraft_viewport::Camera::default()))
+                                    paint_navigation_axes(p, rect, &crate::viewport::navigator_axes(&tanit_viewport::Camera::default()))
                                 },
                             },
                             PictureChoice { key: "custom", label: "Custom", figure: paint_navigation_custom },
@@ -681,7 +681,7 @@ mod layout {
                 }
             }
         }
-        solidcraft_theme::set_dark(previous);
+        tanit_theme::set_dark(previous);
     }
 
     /// Selected text in a form field stands out from the selection in every built-in theme
@@ -736,7 +736,7 @@ mod navigation {
     #[test]
     fn active_navigation_slots_stay_readable_in_every_built_in_theme() {
         crate::test_support::host_data();
-        let mut themes = vec![("Dark", solidcraft_theme::Tokens::dark()), ("Light", solidcraft_theme::Tokens::light())];
+        let mut themes = vec![("Dark", tanit_theme::Tokens::dark()), ("Light", tanit_theme::Tokens::light())];
         themes.extend(crate::theme_files::builtin().iter().map(|theme| (theme.name.as_str(), crate::theme_files::resolve(theme))));
         let mut failures = Vec::new();
         for (name, tokens) in themes {
@@ -744,7 +744,7 @@ mod navigation {
             for state in [NavigationFill::Active, NavigationFill::Strong] {
                 let Some(fill) = navigation_fill(&tokens, state) else { continue };
                 let ink = navigation_ink(&tokens, state);
-                let ratio = solidcraft_theme::contrast_ratio(ink, fill);
+                let ratio = tanit_theme::contrast_ratio(ink, fill);
                 if ratio < 3.0 {
                     failures.push(format!("{name} {state:?}: {ratio:.2}:1 ({ink:?} on {fill:?})"));
                 }
@@ -758,12 +758,12 @@ mod navigation {
 mod panel {
     use crate::ui_kit::test_support::*;
     use crate::ui_kit::*;
-    use solidcraft_theme::Tokens;
+    use tanit_theme::Tokens;
 
     #[test]
     fn closed_backing_window_noop_does_not_block_real_host_menu_but_visible_returning_window_does() {
         use crate::panel_runtime::{ContentServices, HostControlTarget, HostOptions, HostPointerTarget, PanelMountHarness, WorkspacePanelHost};
-        use solidcraft_engine::panels::{
+        use tanit_engine::panels::{
             ActionSink as _, Destination, InstanceId, LogicalRect, Mutation, PanelKind, Point, SectionId, SectionLocation, Size, Zone,
         };
         fn frame(
@@ -957,9 +957,9 @@ mod panel {
         let mut results = Vec::new();
         for name in ["solidcraft-95", "blueprint", "cupertino"] {
             let t = crate::theme_files::resolve(crate::theme_files::find(name, &[]).unwrap());
-            let _theme = solidcraft_theme::scoped_tokens(t);
+            let _theme = tanit_theme::scoped_tokens(t);
             for surface in [Surface::Panel, Surface::Feature, Surface::Window, Surface::Popup, Surface::Navigation, Surface::Toast] {
-                solidcraft_theme::apply(&ctx);
+                tanit_theme::apply(&ctx);
                 let floating = Container::for_layout(LayoutMode::Floating, surface).frame(&ctx, t.panel, Side::Left);
                 let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 180.0));
                 results.push((name, surface, floating.corner_radius, floating.outer_rect(bounds), t));
@@ -982,7 +982,7 @@ mod panel {
 
     #[test]
     fn host_surface_fallback_paints_readable_plain_labels_without_changing_body_layout() {
-        use solidcraft_engine::panels::{ContrastOutcome, PanelSurface};
+        use tanit_engine::panels::{ContrastOutcome, PanelSurface};
         let bounds = egui::Rect::from_min_size(egui::pos2(40.0, 40.0), egui::vec2(320.0, 180.0));
         for floating in [false, true] {
             for fallback in [false, true] {
@@ -999,7 +999,7 @@ mod panel {
                     // A transparent ink cannot be lifted, so only the fallback reads.
                     authored.text = egui::Color32::TRANSPARENT;
                 }
-                let _authored = solidcraft_theme::scoped_panel_tokens(authored);
+                let _authored = tanit_theme::scoped_panel_tokens(authored);
                 let style = crate::panel_runtime::HostSurfaceStyle::capture(&ctx, false, Some(0.0), None);
                 let appearance = style.appearance(PanelSurface::Translucent, floating);
                 let failed = matches!(appearance.contrast, Some(ContrastOutcome::RetainReadableFallback { .. }));
@@ -1121,9 +1121,9 @@ mod view_compass {
     #[test]
     fn a_tips_hover_text_is_translated() {
         crate::test_support::host_data();
-        let _japanese = solidcraft_ui_text::scope("ja");
+        let _japanese = tanit_ui_text::scope("ja");
         for (snap_hint, id) in [(false, "ui.view_compass_tip"), (true, "ui.view_compass_tip_snap")] {
-            let expected = solidcraft_ui_text::format(id, &[("axis", "X")]);
+            let expected = tanit_ui_text::format(id, &[("axis", "X")]);
             assert!(expected.starts_with('X') && !expected.contains("View from"), "{id} is in the Japanese catalog: {expected}");
             let texts = hover_text(snap_hint);
             assert!(texts.contains(&expected), "{id}: the tip shows {expected:?}; drawn: {texts:?}");

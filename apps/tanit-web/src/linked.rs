@@ -2,8 +2,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use js_sys::{Reflect, Uint8Array};
-use solidcraft_engine::io::vfs;
-use solidcraft_ui_egui::{SolveApp, ui_kit};
+use tanit_engine::io::vfs;
+use tanit_ui_egui::{SolveApp, ui_kit};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
@@ -46,17 +46,17 @@ impl Download {
         if self.pending.is_none() || self.opening.is_some() || app.file_picker_busy() {
             return;
         }
-        if solidcraft_ui_egui::documents::any_dirty(app) {
+        if tanit_ui_egui::documents::any_dirty(app) {
             let mut answer = None;
-            let closed = ui_kit::Window::new(egui::Id::unique("open_link"), "status_warning", solidcraft_ui_egui::tr!("web.open_link"))
+            let closed = ui_kit::Window::new(egui::Id::unique("open_link"), "status_warning", tanit_ui_egui::tr!("web.open_link"))
                 .required()
                 .show_body(ctx, |ui| {
-                    ui.label(solidcraft_ui_egui::tr!("web.open_link_confirm"));
+                    ui.label(tanit_ui_egui::tr!("web.open_link_confirm"));
                     ui.horizontal(|ui| {
-                        if ui_kit::button(ui, solidcraft_ui_egui::tr!("ui.open"), ui_kit::Button::Normal).clicked() {
+                        if ui_kit::button(ui, tanit_ui_egui::tr!("ui.open"), ui_kit::Button::Normal).clicked() {
                             answer = Some(true);
                         }
-                        if ui_kit::button(ui, solidcraft_ui_egui::tr!("ui.cancel"), ui_kit::Button::Normal).clicked() {
+                        if ui_kit::button(ui, tanit_ui_egui::tr!("ui.cancel"), ui_kit::Button::Normal).clicked() {
                             answer = Some(false);
                         }
                     });
@@ -78,7 +78,7 @@ impl Download {
         // The extension selects the design loader even when the URL has no extension. Named
         // after the link, as the progress card shows the file's name.
         let file: String = name.chars().map(|c| if matches!(c, '/' | '\\') { '_' } else { c }).collect();
-        let path = format!("/linked/{}.{}", if file.is_empty() { "design" } else { &file }, solidcraft_engine::io::DESIGN_EXT);
+        let path = format!("/linked/{}.{}", if file.is_empty() { "design" } else { &file }, tanit_engine::io::DESIGN_EXT);
         vfs::insert(&path, bytes);
         // Opened as any design is, with its progress and Cancel; finished in `opened`.
         self.opening = Some((app.open_path_answered(&path), name, path));
@@ -111,7 +111,7 @@ async fn fetch(value: &str) -> Reply {
     let decoded = js_sys::decode_uri_component(name).ok().and_then(|name| name.as_string()).unwrap_or_else(|| name.to_owned());
     // `arm.sc` (or a legacy `arm.solidcraft`) is named `arm`.
     let stem = match decoded.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() && solidcraft_engine::io::is_design_ext(ext) => stem,
+        Some((stem, ext)) if !stem.is_empty() && tanit_engine::io::is_design_ext(ext) => stem,
         _ => decoded.as_str(),
     };
     let name: String = stem.chars().take(255).collect();

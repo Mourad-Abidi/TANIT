@@ -1,6 +1,6 @@
 //! RFC 0025 S4: a STEP file's AP242 semantic PMI as model annotations, on the bodies its import
 //! made (`file.insert_step` with `pmi: true`). The kernel reads the records
-//! ([`solidcraft_kernel::step_read_pmi`]); this decides what each becomes:
+//! ([`tanit_kernel::step_read_pmi`]); this decides what each becomes:
 //!
 //! - a datum feature on faces or edges: a datum with its letters, on its first face or edge (the
 //!   others are listed);
@@ -12,12 +12,12 @@
 //! leader ends at. Not brought in yet, each listed with why: dimensions (they are plane dimensions
 //! on projected model edges), spherical zones, and frames on a datum that did not come in.
 
-use solidcraft_doc::annotations::{ModelControls, ModelDatum, ModelFrame};
-use solidcraft_doc::model_ref::{ModelEdge, ModelFace};
-use solidcraft_doc::naming::{edge_names, face_names, face_spot};
-use solidcraft_geom::PlaneGeom;
-use solidcraft_geom::gdt::{Characteristic, DatumReference, MaterialModifier, Zone, ZoneShape};
-use solidcraft_kernel::{PmiItem, PmiMaterial, PmiMeasured, PmiToleranceKind, PmiZone, StepImport};
+use tanit_doc::annotations::{ModelControls, ModelDatum, ModelFrame};
+use tanit_doc::model_ref::{ModelEdge, ModelFace};
+use tanit_doc::naming::{edge_names, face_names, face_spot};
+use tanit_geom::PlaneGeom;
+use tanit_geom::gdt::{Characteristic, DatumReference, MaterialModifier, Zone, ZoneShape};
+use tanit_kernel::{PmiItem, PmiMaterial, PmiMeasured, PmiToleranceKind, PmiZone, StepImport};
 
 use super::standard_of;
 use crate::schema::insert_step::PmiRead;
@@ -57,7 +57,7 @@ fn material(m: Option<PmiMaterial>) -> Option<MaterialModifier> {
 /// refused: what cannot come in is listed in the reply.
 pub(in crate::cmd) fn add_step_pmi(s: &mut Session, text: &str, import: &StepImport, feature: u64, bodies: &[String]) -> PmiRead {
     let mut out = PmiRead::default();
-    let read = match solidcraft_kernel::step_read_pmi(text, &import.bodies) {
+    let read = match tanit_kernel::step_read_pmi(text, &import.bodies) {
         Ok(read) => read,
         Err(e) => {
             out.not_read.push(e.to_string());
@@ -95,12 +95,12 @@ pub(in crate::cmd) fn add_step_pmi(s: &mut Session, text: &str, import: &StepImp
             return out;
         }
     };
-    let plane = solidcraft_doc::annotations::AnnotationPlane {
+    let plane = tanit_doc::annotations::AnnotationPlane {
         id: plane_id,
         component: 0,
         name: "STEP PMI".into(),
-        on: solidcraft_doc::annotations::PlaneSource::Plane { plane: solidcraft_doc::PlaneRef::Custom { plane: on } },
-        sketch: solidcraft_sketch::Sketch::new(),
+        on: tanit_doc::annotations::PlaneSource::Plane { plane: tanit_doc::PlaneRef::Custom { plane: on } },
+        sketch: tanit_sketch::Sketch::new(),
         frames: Vec::new(),
         datums: Vec::new(),
         hidden: false,
@@ -231,7 +231,7 @@ type FrameParts = (ModelControls, [f64; 2], Characteristic, Zone, Vec<DatumRefer
 fn add_frame(
     s: &mut Session,
     plane: u64,
-    standard: solidcraft_geom::gdt::Standard,
+    standard: tanit_geom::gdt::Standard,
     (controls, at, characteristic, zone, datums): FrameParts,
 ) -> Result<()> {
     let id = s.doc.next_item_id()?;

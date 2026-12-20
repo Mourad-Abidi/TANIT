@@ -95,7 +95,7 @@ fn configured_wedges(app: &SolveApp, list: &[Item], more: &str) -> Vec<Item> {
 
 /// Fixed commands use the same registry availability and labels as toolbar buttons.
 fn fixed_wedge(app: &SolveApp, id: &str) -> Item {
-    let Some(command) = solidcraft_engine::find_command(id) else {
+    let Some(command) = tanit_engine::find_command(id) else {
         return crate::context_menu::act(id, id, "").on(false);
     };
     crate::context_menu::cmd(app, id, command.label)
@@ -116,7 +116,7 @@ fn slot(offset: Vec2) -> Option<usize> {
 /// A flick must move from the press, even when the displayed wheel was moved away from an edge.
 fn flick_offset(pointer: Option<Pos2>, press: Pos2, center: Pos2) -> Option<Vec2> {
     let from = |p: Pos2| (f64::from(p.x), f64::from(p.y));
-    pointer.filter(|&p| solidcraft_viewport::moved_past(from(p), from(press), f64::from(DEAD_ZONE))).map(|p| p - center)
+    pointer.filter(|&p| tanit_viewport::moved_past(from(p), from(press), f64::from(DEAD_ZONE))).map(|p| p - center)
 }
 
 /// What this frame's input does. `offset`: the pointer from the centre. `released`: the opening
@@ -158,7 +158,7 @@ pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context, at: Pos2, list: &[It
     let mut wheel = app.menu.wheel.unwrap_or_default();
     let choice_offset = if wheel.flick { flick_offset(pointer, at, center) } else { offset.filter(|o| o.length() <= crate::ui_kit::RADIAL_RADIUS) };
     let hot = choice_offset.and_then(slot).filter(|k| *k < wedges.len());
-    let radius = crate::ui_kit::RADIAL_RADIUS + solidcraft_theme::Tokens::get().space_4;
+    let radius = crate::ui_kit::RADIAL_RADIUS + tanit_theme::Tokens::get().space_4;
     let ring = Rect::from_center_size(center, vec2(radius * 2.0, radius * 2.0));
     let area =
         Container::new(ctx, Surface::Popup).area(id).kind(egui::UiKind::Menu).fixed_pos(ring.min).order(egui::Order::Foreground).show(ctx, |ui| {

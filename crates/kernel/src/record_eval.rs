@@ -1,15 +1,15 @@
-//! The record's read-only evaluation (kernel-api's [`eval`](solidcraft_kernel_api::eval)
+//! The record's read-only evaluation (kernel-api's [`eval`](tanit_kernel_api::eval)
 //! traits): the compiled-in kernel's, or in the stub build
-//! [`Unavailable`](solidcraft_kernel_api::eval::Unavailable), which refuses every request as
+//! [`Unavailable`](tanit_kernel_api::eval::Unavailable), which refuses every request as
 //! `EvalRefused::Unavailable`.
-use solidcraft_kernel_api::eval::RecordEval;
+use tanit_kernel_api::eval::RecordEval;
 
 /// What evaluates record curves and surfaces in this build.
 #[cfg(feature = "solidcore")]
-pub type RecordEvaluator = solidcraft_kernel_solidcore::record_geometry::RecordGeometry;
+pub type RecordEvaluator = tanit_kernel_solidcore::record_geometry::RecordGeometry;
 /// What evaluates record curves and surfaces in this build: nothing, in the stub build.
 #[cfg(not(feature = "solidcore"))]
-pub type RecordEvaluator = solidcraft_kernel_api::eval::Unavailable;
+pub type RecordEvaluator = tanit_kernel_api::eval::Unavailable;
 
 /// A record curve ready to evaluate, for callers that keep one.
 pub type RecordCurve = <RecordEvaluator as RecordEval>::Curve;
@@ -17,12 +17,12 @@ pub type RecordCurve = <RecordEvaluator as RecordEval>::Curve;
 pub type RecordSurface = <RecordEvaluator as RecordEval>::Surface;
 
 /// `curve` ready to evaluate, kept as this build's [`RecordCurve`].
-pub fn record_curve(curve: &solidcraft_kernel_api::record::brep::Curve) -> Result<RecordCurve, solidcraft_kernel_api::eval::EvalRefused> {
+pub fn record_curve(curve: &tanit_kernel_api::record::brep::Curve) -> Result<RecordCurve, tanit_kernel_api::eval::EvalRefused> {
     RecordEvaluator::default().curve(curve)
 }
 
 /// `surface` ready to evaluate, kept as this build's [`RecordSurface`].
-pub fn record_surface(surface: &solidcraft_kernel_api::record::brep::Surface) -> Result<RecordSurface, solidcraft_kernel_api::eval::EvalRefused> {
+pub fn record_surface(surface: &tanit_kernel_api::record::brep::Surface) -> Result<RecordSurface, tanit_kernel_api::eval::EvalRefused> {
     RecordEvaluator::default().surface(surface)
 }
 

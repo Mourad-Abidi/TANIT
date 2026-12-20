@@ -14,9 +14,9 @@
 //! stays a spline.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::borrow::Cow;
 use std::f64::consts::{FRAC_PI_2, TAU};
+use tanit_geom::prelude::*;
 
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_ops::eval_surface::ExactSurface;
@@ -204,7 +204,7 @@ fn extruded_circle(u_knots: &[f64], v_knots: &[f64], net: &[Vec<[f64; 4]>], trim
 /// circular arc turning as little has 1 − 1.7e-9, yet lies within 4.2e-6 mm of the circle of
 /// radius 41 m through three of its points (an allowance of 10⁻⁹ of that radius is 4.1e-5 mm).
 fn circular_spans(knots: &[f64], row: &[[f64; 4]], tol: f64) -> bool {
-    use solidcraft_geom::bspline::{HPoint, segment};
+    use tanit_geom::bspline::{HPoint, segment};
     let ctrl: Vec<HPoint> = row.iter().map(|h| HPoint { x: h[0], y: h[1], z: h[2], w: h[3] }).collect();
     let (Some(&lo), Some(&hi)) = (knots.get(2), knots.get(row.len())) else { return false };
     let mut ends: Vec<f64> = vec![lo];
@@ -259,7 +259,7 @@ fn trimmed(brep: &b::Brep, f: &b::Face) -> R<Option<[[f64; 2]; 2]>> {
 /// greatest from below, and its control points' (weights positive) from above; halves whose
 /// control points can't beat the best found are dropped, the others halved, until the two meet.
 fn pcurve_box(c: &b::Curve2, interval: [f64; 2]) -> Option<[[f64; 2]; 2]> {
-    use solidcraft_geom::bspline::{HPoint, bezier_segment, segment};
+    use tanit_geom::bspline::{HPoint, bezier_segment, segment};
     let (knots, ctrl): (&[f64], Vec<HPoint>) = match c {
         b::Curve2::Spline { knots, points } => (knots, points.iter().map(|p| HPoint { x: p[0], y: p[1], z: 0.0, w: 1.0 }).collect()),
         b::Curve2::RationalSpline { knots, homogeneous } => {

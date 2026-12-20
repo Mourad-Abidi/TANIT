@@ -8,10 +8,10 @@
 use cad_geom::det::DetMath;
 use std::collections::{BTreeMap, HashMap};
 
-use solidcraft_geom::prelude::*;
-use solidcraft_io::DxfShape;
-use solidcraft_kernel::affine::segment_distance;
-use solidcraft_kernel::api::record::{Seg2, Vec2};
+use tanit_geom::prelude::*;
+use tanit_io::DxfShape;
+use tanit_kernel::affine::segment_distance;
+use tanit_kernel::api::record::{Seg2, Vec2};
 
 /// A closed ring needs this many segments to count as a circle, an open run this many to count as
 /// an arc. A hexagon or an octagon has every corner on a circle too; the chord check below turns
@@ -208,7 +208,7 @@ pub(super) fn fit(points: &[Vec2], closed: bool, tolerance: f64) -> Option<DxfSh
     circle(points, closed, tolerance).filter(|shape| fits_the_file(shape) && (closed || !straight(points, shape, tolerance)))
 }
 
-/// The largest length a DXF file holds: `solidcraft_io`'s writer refuses any coordinate, radius or
+/// The largest length a DXF file holds: `tanit_io`'s writer refuses any coordinate, radius or
 /// extent past it, and with it the whole file.
 const MAX_DXF_LENGTH: f64 = 9_000_000.0;
 

@@ -60,7 +60,7 @@ use crate::backend::Backend;
 
 /// The relative tolerance of every comparison and its absolute floor (mm³, g, mm² or mm), the
 /// same as a step's `delta` uses (see the module docs).
-pub(crate) use solidcraft_engine::step_delta::{ABS_TOL, REL_TOL};
+pub(crate) use tanit_engine::step_delta::{ABS_TOL, REL_TOL};
 
 /// Relative tolerance on the inertia invariants and on the tensor's own entries (a mesh body's
 /// tensor comes from its triangles; a B-rep body's is integrated on its exact surfaces).

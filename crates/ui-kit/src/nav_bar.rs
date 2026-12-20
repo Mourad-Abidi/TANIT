@@ -4,7 +4,7 @@
 //! and context item publishes its rect to the widget registry while it is drawn.
 use crate::{NavigationEdge, NavigationIdle, NavigationKind, NavigationSize};
 use egui::{Rect, pos2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// One slot as the bar draws it.
 #[derive(Clone, Debug)]
@@ -192,7 +192,7 @@ pub fn show(ui: &mut egui::Ui, bar: &Bar<'_>, mut menu: impl FnMut(&str) -> Menu
     if !bar.rect.is_positive() {
         return None;
     }
-    solidcraft_ui_registry::publish_rect("nav:outer", bar.rect);
+    tanit_ui_registry::publish_rect("nav:outer", bar.rect);
     let previous_open = open.clone();
     let mut action = None;
     let dragging = ui.ctx().dragged_id().is_some() || ui.ctx().drag_stopped_id().is_some();
@@ -209,9 +209,9 @@ pub fn show(ui: &mut egui::Ui, bar: &Bar<'_>, mut menu: impl FnMut(&str) -> Menu
         ui.set_opacity(opacity);
         let shown: Vec<_> = bar.slots.iter().map(|s| SlotView { selected: s.selected || open == s.id, ..s.clone() }).collect();
         for (slot, response) in shown.iter().zip(paint_slots(ui, bar.rect, bar.size, bar.edge, &shown, None)) {
-            solidcraft_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), response.rect);
+            tanit_ui_registry::publish_target(&format!("nav:slot:{}", slot.id), response.rect);
             if let Some(alias) = slot.alias {
-                solidcraft_ui_registry::publish_handle(alias, response.rect.center());
+                tanit_ui_registry::publish_handle(alias, response.rect.center());
             }
             context_menu(&response, (slot.index != usize::MAX).then_some(slot.index), Some((slot.id, &slot.context)), &bar.labels, &mut action);
             if response.clicked() && slot.kind != NavigationKind::Separator {
@@ -240,7 +240,7 @@ pub fn show(ui: &mut egui::Ui, bar: &Bar<'_>, mut menu: impl FnMut(&str) -> Menu
                 },
             );
             crate::navigation_tooltip(&response, bar.rect, bar.edge, &bar.labels.more, None);
-            solidcraft_ui_registry::publish_target("nav:more", response.rect);
+            tanit_ui_registry::publish_target("nav:more", response.rect);
             context_menu(&response, None, None, &bar.labels, &mut action);
             if response.clicked() {
                 open = if open == "more" { String::new() } else { "more".to_owned() };

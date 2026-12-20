@@ -36,9 +36,9 @@ const SIDE_VOTES: usize = 32;
 /// Bisection steps that find where the offset crosses the face's boundary.
 const EDGE_STEPS: usize = 48;
 
-pub use solidcraft_kernel_api::op_values::OffsetFrom;
+pub use tanit_kernel_api::op_values::OffsetFrom;
 
-pub use solidcraft_kernel_api::op_values::FaceOffset;
+pub use tanit_kernel_api::op_values::FaceOffset;
 
 /// One source curve on its range, and the side to offset to.
 struct Source {

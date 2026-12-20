@@ -1,7 +1,7 @@
 //! Opt-in WebHID discovery and bounded tap correlation. Never writes device reports.
 use serde::Deserialize;
-use solidcraft_ui_egui::pen_detection::Capabilities;
 use std::collections::BTreeMap;
+use tanit_ui_egui::pen_detection::Capabilities;
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -327,8 +327,8 @@ fn remembered_index(saved: &str, descriptors: &[String]) -> Option<usize> {
     matches.next().is_none().then_some(index)
 }
 
-fn tap_result(caps: Vec<Capabilities>, winner: Option<usize>, refused: bool) -> solidcraft_ui_egui::pen_detection::Reply {
-    use solidcraft_ui_egui::pen_detection::Reply;
+fn tap_result(caps: Vec<Capabilities>, winner: Option<usize>, refused: bool) -> tanit_ui_egui::pen_detection::Reply {
+    use tanit_ui_egui::pen_detection::Reply;
     match winner.and_then(|index| caps.get(index)).copied() {
         Some(caps) => Reply::Matched(caps),
         None => Reply::Choices { candidates: caps, refused },
@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn selected_interfaces_keep_their_own_capabilities() {
-        use solidcraft_ui_egui::pen_detection::Reply;
+        use tanit_ui_egui::pen_detection::Reply;
         let touch = r#"[{"usagePage":13,"usage":4,"inputReports":[{"items":[{"usages":[852016]}]}]}]"#;
         let barrel = r#"[{"usagePage":13,"usage":2,"inputReports":[{"items":[{"usages":[852036]}]}]}]"#;
         let secondary = r#"[{"usagePage":13,"usage":2,"inputReports":[{"items":[{"usages":[852058,852037]}]}]}]"#;
@@ -423,7 +423,7 @@ mod tests {
 
     #[test]
     fn open_refusal_returns_separate_descriptor_choices_without_guessing() {
-        use solidcraft_ui_egui::pen_detection::{Reply, label_key};
+        use tanit_ui_egui::pen_detection::{Reply, label_key};
         let caps = vec![Capabilities { barrel: true, secondary_barrel: true, eraser: true, ..Default::default() }, Capabilities::default()];
         assert_eq!(tap_result(caps.clone(), None, true), Reply::Choices { candidates: caps.clone(), refused: true });
         assert_eq!(label_key(caps[0]), "ui.pen_tap_label_2_eraser");

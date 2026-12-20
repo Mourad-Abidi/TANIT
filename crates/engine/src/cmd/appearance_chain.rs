@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
-use solidcraft_doc::appearance::{AppearanceScope, AppearanceTarget, Look};
+use tanit_doc::appearance::{AppearanceScope, AppearanceTarget, Look};
 
 use crate::params::bad;
 use crate::schema::appearance::{AppearanceChainResult, AppearanceReplaceResult, ChainStep, LookReply};
@@ -31,7 +31,7 @@ pub(super) fn face_index(s: &Session, cmd: &str, body: &str, face: &Value) -> Re
     if face.is_string() {
         crate::cmd::face_ref_form(face).map_err(|why| bad(cmd, why))?;
         let name = face.as_str().unwrap_or_default();
-        return solidcraft_doc::naming::locate_one(&s.model.state(), Some(body), name).map(|hit| hit.face).map_err(|why| bad(cmd, why));
+        return tanit_doc::naming::locate_one(&s.model.state(), Some(body), name).map(|hit| hit.face).map_err(|why| bad(cmd, why));
     }
     face.as_u64().and_then(|f| usize::try_from(f).ok()).ok_or_else(|| bad(cmd, "face must be a zero-based unsigned index or a face name"))
 }

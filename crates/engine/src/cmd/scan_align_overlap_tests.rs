@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use solidcraft_doc::{Document, IDENTITY, Occurrence};
+use tanit_doc::{Document, IDENTITY, Occurrence};
 
 use super::{OVERLAP_VISITS, reject_shared_definition_overlap};
 use crate::{Result, params::bad};

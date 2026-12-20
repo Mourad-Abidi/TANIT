@@ -2,7 +2,7 @@
 //! and the Sketch Palette's Infinite mode draws one.
 
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 use crate::scenario::Harness;
 use crate::viewport::{Hit, pick, projection};
@@ -74,7 +74,7 @@ fn dash_starts(h: &Harness) -> (Vec<f64>, f64) {
     let st = h.app.session.world_state().unwrap();
     let ss = st.sketch(h.app.session.active_sketch.unwrap()).unwrap();
     let i = ss.sketch.curve_index("inf").unwrap();
-    let unit = solidcraft_engine::view::grid_step(h.app.cam.half_height()).0;
+    let unit = tanit_engine::view::grid_step(h.app.cam.half_height()).0;
     let dash = 0.3 * unit;
     let mut starts = Vec::new();
     for part in super::curve_parts(&ss.sketch, i, &ss.plane, &proj, 1.0) {

@@ -4,15 +4,15 @@
 //! Open a design, take a snapshot of it, and get plain, typed data:
 //!
 //! ```no_run
-//! # fn main() -> Result<(), solidcraft_exchange::Error> {
-//! use solidcraft_exchange::{Edit, FeatureId, Mm, Options, Quantity};
+//! # fn main() -> Result<(), tanit_exchange::Error> {
+//! use tanit_exchange::{Edit, FeatureId, Mm, Options, Quantity};
 //! let bytes = std::fs::read("part.sc").unwrap_or_default();
-//! let design = solidcraft_exchange::open(&bytes)?;
+//! let design = tanit_exchange::open(&bytes)?;
 //! let options = Options::default()
 //!     .with_override("width", Quantity::Length(Mm(30.0)))
 //!     .with_edits(vec![Edit::Suppress(FeatureId(4))]);
 //! let snapshot = design.snapshot(&options)?;
-//! let json = solidcraft_exchange::to_json(&snapshot)?;
+//! let json = tanit_exchange::to_json(&snapshot)?;
 //! # let _ = json;
 //! # Ok(())
 //! # }
@@ -38,7 +38,7 @@ pub mod schema;
 
 use std::sync::Mutex;
 
-use solidcraft_doc::Model;
+use tanit_doc::Model;
 
 pub use design::Design;
 pub use error::{Error, FeatureFailure, Result};
@@ -46,10 +46,10 @@ pub use options::{Options, Override, Tolerance};
 pub use schema::*;
 
 /// Largest design file [`open`] reads by default (the design reader's own limit); a raised
-/// limit (`solidcraft_io::limits`, the CLI's `--max-file-size`) replaces it.
-pub const MAX_DESIGN_BYTES: usize = solidcraft_io::MAX_DESIGN_BYTES;
+/// limit (`tanit_io::limits`, the CLI's `--max-file-size`) replaces it.
+pub const MAX_DESIGN_BYTES: usize = tanit_io::MAX_DESIGN_BYTES;
 /// The newest design format [`open`] reads (`"format": "solidcraft/N"`), the one SolidCraft writes.
-pub const DESIGN_FORMAT: u32 = solidcraft_doc::format::FORMAT;
+pub const DESIGN_FORMAT: u32 = tanit_doc::format::FORMAT;
 /// Most parameter overrides one snapshot takes.
 pub const MAX_OVERRIDES: usize = 1024;
 /// Longest override expression (bytes).
@@ -80,11 +80,11 @@ pub const DEFAULT_RELATIVE_TOLERANCE: f64 = 2e-4;
 /// Open a design file's bytes (`.sc`, a legacy `.solidcraft`/`.solvecraft` container, or the
 /// plain JSON design).
 pub fn open(bytes: &[u8]) -> Result<Design> {
-    let limit = solidcraft_io::limits::max_design_bytes();
+    let limit = tanit_io::limits::max_design_bytes();
     if bytes.len() > limit {
         return Err(Error::Limit(format!("the design is {} MB, over the {} MB a design file may hold", bytes.len() >> 20, limit >> 20)));
     }
-    let doc = solidcraft_io::read_design(bytes).map_err(|e| Error::Read(e.to_string()))?;
+    let doc = tanit_io::read_design(bytes).map_err(|e| Error::Read(e.to_string()))?;
     Ok(Design { doc, model: Mutex::new(Model::new()) })
 }
 

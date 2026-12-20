@@ -11,8 +11,8 @@ pub use crate::ops::dogbone::{BodyOptions, Cylinder, Options, Plan, Side, Skip, 
 
 use cad_values::Vec3;
 
-use solidcraft_kernel::Body;
-use solidcraft_kernel::{KernelError, Result, guard};
+use tanit_kernel::Body;
+use tanit_kernel::{KernelError, Result, guard};
 
 /// The reliefs of `body` at its edges `edges` and at the corners of the faces under the
 /// points `faces` (see `crate::ops::dogbone::plan`). Each point picks the face nearest it on

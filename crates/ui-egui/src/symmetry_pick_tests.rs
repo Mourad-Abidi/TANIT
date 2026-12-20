@@ -8,7 +8,7 @@
 
 use cad_values::Vec2;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 use crate::scenario::Harness;
 
@@ -101,7 +101,7 @@ fn the_construction_line_is_the_symmetry_line_whatever_the_pick_order() {
 
 #[test]
 fn three_selected_lines_take_the_construction_line_as_the_symmetry_line() {
-    use solidcraft_engine::Sel::SketchCurve;
+    use tanit_engine::Sel::SketchCurve;
     let h = between_two_lines();
     let state = crate::open_meshing::session_world(&h.app.session);
     let sk = &state.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
@@ -130,7 +130,7 @@ fn pick_in_order(h: &mut Harness, points: &[[f64; 2]]) {
 fn circle_radius(h: &Harness, id: &str) -> f64 {
     let sk = h.app.session.doc.sketch(h.app.session.active_sketch.unwrap()).unwrap();
     match sk.curves.iter().find(|c| c.id == id).map(|c| &c.kind) {
-        Some(solidcraft_engine::sketch::CurveKind::Circle { r, .. }) => *r,
+        Some(tanit_engine::sketch::CurveKind::Circle { r, .. }) => *r,
         other => panic!("{id} is not a circle: {other:?}"),
     }
 }
@@ -178,8 +178,8 @@ fn a_construction_line_a_line_and_a_point_take_the_point_as_the_centre() {
     let ids = ["left", "right", "c"];
     for order in ORDERS {
         let sel = order.map(|i| match ids[i] {
-            "c" => solidcraft_engine::Sel::SketchPoint { id: "c".into() },
-            id => solidcraft_engine::Sel::SketchCurve { id: id.into(), sketch: None },
+            "c" => tanit_engine::Sel::SketchPoint { id: "c".into() },
+            id => tanit_engine::Sel::SketchCurve { id: id.into(), sketch: None },
         });
         let params = crate::tools::constraint_preselection("sketch.constraint.symmetry", &sel, Some(sk)).unwrap();
         assert_eq!(params["line"], "c", "{order:?}");
@@ -250,7 +250,7 @@ fn an_origin_axis_picked_first_is_the_symmetry_line() {
 /// three points take the last as the centre.
 #[test]
 fn three_points_keep_the_last_pick_as_the_centre() {
-    use solidcraft_engine::Sel::SketchPoint;
+    use tanit_engine::Sel::SketchPoint;
     let mut h = Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     for (id, xy) in [("p", [10, 5]), ("q", [-12, -3]), ("m", [0, 1])] {
@@ -359,7 +359,7 @@ fn coincident_onto_a_model_edge_projects_the_edge_first() {
     let sk = h.app.session.doc.sketch(h.app.session.active_sketch.unwrap()).unwrap();
     assert_eq!(sk.links.len(), 1, "the edge was projected: {:?}", h.app.status);
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::PointOnCurve { .. })),
+        sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::PointOnCurve { .. })),
         "the end is on the projected edge: {:?}",
         h.app.status
     );
@@ -401,7 +401,7 @@ fn another_sketchs_curve_is_projected_even_when_ids_collide() {
     // circle — never the active sketch's own same-id circle.
     assert!(
         sk.constraints.iter().any(|c| match c.kind {
-            solidcraft_engine::sketch::ConstraintKind::Tangent { a, b } => (a == receiver && b == projected) || (a == projected && b == receiver),
+            tanit_engine::sketch::ConstraintKind::Tangent { a, b } => (a == receiver && b == projected) || (a == projected && b == receiver),
             _ => false,
         }),
         "tangent to the projection: {:?}",
@@ -447,7 +447,7 @@ fn the_axis_wins_a_click_it_shares_with_a_foreign_curve() {
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.doc.sketch(sid).unwrap();
     assert!(
-        sk.links.iter().all(|l| matches!(l.source, solidcraft_engine::sketch::LinkSource::SketchAxis { .. })),
+        sk.links.iter().all(|l| matches!(l.source, tanit_engine::sketch::LinkSource::SketchAxis { .. })),
         "the foreign line on the axis is not projected: {:?}",
         sk.links.iter().map(|l| &l.source).collect::<Vec<_>>()
     );
@@ -527,7 +527,7 @@ fn a_model_edge_wins_a_click_it_shares_with_a_foreign_curve() {
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.doc.sketch(sid).unwrap();
     assert!(
-        sk.links.iter().all(|l| matches!(l.source, solidcraft_engine::sketch::LinkSource::Edge { .. })),
+        sk.links.iter().all(|l| matches!(l.source, tanit_engine::sketch::LinkSource::Edge { .. })),
         "the body's edge is the reference, not the foreign curve: {:?}",
         sk.links.iter().map(|l| &l.source).collect::<Vec<_>>()
     );
@@ -557,9 +557,9 @@ fn a_foreign_curve_on_a_parallel_plane_projects_through_the_click() {
     let sid = h.app.session.active_sketch.unwrap();
     let sk = h.app.session.doc.sketch(sid).unwrap();
     assert_eq!(sk.links.len(), 1, "the offset-plane curve is projected: {:?}", h.app.status);
-    assert!(matches!(sk.links[0].source, solidcraft_engine::sketch::LinkSource::SketchCurve { .. }));
+    assert!(matches!(sk.links[0].source, tanit_engine::sketch::LinkSource::SketchCurve { .. }));
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Collinear { .. })),
+        sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Collinear { .. })),
         "collinear with the projection: {:?}",
         h.app.status
     );
@@ -586,7 +586,7 @@ fn two_points_and_a_selected_origin_axis_apply_symmetry_at_once() {
             h.step(&json!({ "click": spot, "shift": n > 0 })).unwrap();
         }
         assert!(
-            h.app.session.selection.contains(&solidcraft_engine::Sel::Axis { name: "Y".into(), feature: None }),
+            h.app.session.selection.contains(&tanit_engine::Sel::Axis { name: "Y".into(), feature: None }),
             "{order:?}: {:?}",
             h.app.session.selection
         );

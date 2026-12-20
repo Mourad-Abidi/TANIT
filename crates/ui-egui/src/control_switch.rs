@@ -8,8 +8,8 @@
 
 use std::sync::mpsc::Receiver;
 
-use solidcraft_control::ControlRequest;
-use solidcraft_control::auth::Listen;
+use tanit_control::ControlRequest;
+use tanit_control::auth::Listen;
 
 use crate::SolveApp;
 
@@ -93,7 +93,7 @@ pub fn wanted(app: &SolveApp) -> Option<u16> {
 /// The app's default port takes the next free one when it is taken, as it always has; any other
 /// port is exactly that port, so the panel can say it is taken.
 fn listen_on(port: u16) -> Listen {
-    if port == solidcraft_engine::control_auth::APP.default_port { Listen::Default } else { Listen::Exact(port) }
+    if port == tanit_engine::control_auth::APP.default_port { Listen::Default } else { Listen::Exact(port) }
 }
 
 /// At launch: install `starter` and open the channel the launch or the settings ask for.
@@ -191,7 +191,7 @@ mod tests {
         Box::new(move |listen| {
             let port = match listen {
                 Listen::Exact(p) => p,
-                Listen::Default => solidcraft_engine::control_auth::APP.default_port,
+                Listen::Default => tanit_engine::control_auth::APP.default_port,
             };
             log.lock().unwrap().push(format!("start {listen:?}"));
             if taken.contains(&port) {
@@ -215,7 +215,7 @@ mod tests {
         let mut app = SolveApp::new(Default::default(), Default::default());
         assert!(!app.preferences.agent_control, "off until the user turns it on");
         app.preferences.agent_control = true;
-        assert_eq!(app.preferences.agent_control_port, solidcraft_engine::control_auth::APP.default_port);
+        assert_eq!(app.preferences.agent_control_port, tanit_engine::control_auth::APP.default_port);
         let log = Log::default();
         launch(&mut app, starter(&log, &[]), None);
         assert_eq!(take(&log), ["start Default"]);

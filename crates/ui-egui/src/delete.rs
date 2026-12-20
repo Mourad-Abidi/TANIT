@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::KeptResults;
+use tanit_engine::doc::KeptResults;
 
 use crate::SolveApp;
 use crate::ui_kit;
@@ -25,7 +25,7 @@ pub struct Pending {
 /// What Delete acts on now: the selection (bodies not locked), plus the components picked in
 /// the browser (their occurrences).
 pub fn selection_params(app: &SolveApp) -> Value {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let mut items: Vec<Sel> = Vec::new();
     for s in app.session.selection.iter().filter(|s| !matches!(s, Sel::Body { name } if app.session.visibility.locked_bodies.contains(name))) {
         // A MidPoint glyph shared by lines whose midpoints meet removes every constraint it
@@ -209,7 +209,7 @@ fn run(app: &mut SolveApp, params: &Value, kept: Option<Arc<KeptResults>>) {
 /// its pick, for the status line.
 pub(crate) fn grown_note(app: &SolveApp, reply: &Value) -> Option<String> {
     let id = reply.get("feature").and_then(Value::as_u64)?;
-    app.session.model.result(id)?.state.grown_faces(id).map(solidcraft_engine::doc::GrownFaces::notice)
+    app.session.model.result(id)?.state.grown_faces(id).map(tanit_engine::doc::GrownFaces::notice)
 }
 
 /// Answer the confirmation (also `ui.confirm`): delete, or keep everything.
@@ -241,7 +241,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         let names: Vec<String> = list("views")
             .iter()
             .filter(|view| !asked.contains(&view.as_str()))
-            .filter_map(|view| solidcraft_engine::doc::ids::decode(view))
+            .filter_map(|view| tanit_engine::doc::ids::decode(view))
             .filter_map(|view| crate::drawing_workspace::browser::name_of(app, view))
             .collect();
         if names.len() == deleted.len() {
@@ -251,20 +251,20 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let shared = shared_occurrences(app, &p.params);
     // A drawing's delete takes views with it, not features: the list is headed so.
     let of_drawing = p.params["items"].as_array().is_some_and(|items| items.iter().any(|item| item["type"] == "drawing"));
-    let also = if of_drawing { tr!("delete.views_too") } else { solidcraft_ui_text::tr_label("These features will be deleted:") };
-    let (closed, action) = ui_kit::Confirm::new(egui::Id::unique("sc_delete_confirm"), "delete", solidcraft_ui_text::tr_label("Delete"))
+    let also = if of_drawing { tr!("delete.views_too") } else { tanit_ui_text::tr_label("These features will be deleted:") };
+    let (closed, action) = ui_kit::Confirm::new(egui::Id::unique("sc_delete_confirm"), "delete", tanit_ui_text::tr_label("Delete"))
         .tone(ui_kit::Tone::Danger)
         .actions("Delete", "Cancel", None)
         .show(ctx, true, |ui| {
             if shared {
                 ui_kit::text(
                     ui,
-                    solidcraft_ui_text::tr_label("This child is shared. Deleting it removes it from every copy of its parent."),
+                    tanit_ui_text::tr_label("This child is shared. Deleting it removes it from every copy of its parent."),
                     ui_kit::Text::Report("shared", false),
                 );
             }
             for (key, heading, names, error) in
-                [("deleted", also, &deleted, false), ("fails", solidcraft_ui_text::tr_label("These features will fail:"), &fails, true)]
+                [("deleted", also, &deleted, false), ("fails", tanit_ui_text::tr_label("These features will fail:"), &fails, true)]
             {
                 if names.is_empty() {
                     continue;

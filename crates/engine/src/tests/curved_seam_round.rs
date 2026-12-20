@@ -7,8 +7,8 @@
 //! seam itself.
 
 use cad_geom::det::DetMath;
-use solidcraft_derive::json;
 use std::f64::consts::PI;
+use tanit_derive::json;
 
 use cad_values::Vec3;
 
@@ -55,7 +55,7 @@ fn core(p: Vec3) -> f64 {
 /// vertices were looked at and the worst error of that distance.
 fn off_the_ball(s: &Session, round: f64) -> (usize, f64) {
     let body = &s.model.state().bodies[0].body;
-    let mesh = body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+    let mesh = body.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
     let centres: Vec<Vec3> = (0..720)
         .map(|i| {
             let a = 2.0 * PI * i as f64 / 720.0;

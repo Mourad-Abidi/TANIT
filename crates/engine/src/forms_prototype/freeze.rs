@@ -7,9 +7,9 @@
 //! support, so it does not add up either.
 use super::*;
 use crate::doc::forms::{editable_control, frozen_closure};
-use solidcraft_feature_forms::{hierarchy::Hierarchy, symmetry::Symmetry};
-use solidcraft_kernel::form_maths::stations_agree;
 use std::borrow::Cow;
+use tanit_feature_forms::{hierarchy::Hierarchy, symmetry::Symmetry};
+use tanit_kernel::form_maths::stations_agree;
 
 /// How far, in mm, an edit may move a frozen control.
 const MOVED: f64 = 1e-6;
@@ -153,7 +153,7 @@ impl Form {
             }
             let basis = h.basis(vertex).map_err(error)?;
             let evaluated =
-                order.map(|order| solidcraft_feature_forms::matching::evaluated_vertices(&basis, order, self.levels)).transpose().map_err(error)?;
+                order.map(|order| tanit_feature_forms::matching::evaluated_vertices(&basis, order, self.levels)).transpose().map_err(error)?;
             let at = evaluated.as_ref().unwrap_or(&basis.points);
             let rows = requested
                 .iter()

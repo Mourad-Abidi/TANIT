@@ -32,14 +32,8 @@ pub enum EnvironmentKind {
 
 impl EnvironmentKind {
     /// All known environments in canonical display order.
-    pub const ALL: [EnvironmentKind; 6] = [
-        EnvironmentKind::Cad,
-        EnvironmentKind::Data,
-        EnvironmentKind::Pcb,
-        EnvironmentKind::Sim,
-        EnvironmentKind::Cam,
-        EnvironmentKind::Fieldcraft,
-    ];
+    pub const ALL: [EnvironmentKind; 6] =
+        [EnvironmentKind::Cad, EnvironmentKind::Data, EnvironmentKind::Pcb, EnvironmentKind::Sim, EnvironmentKind::Cam, EnvironmentKind::Fieldcraft];
 
     /// Stable machine key for keys, serialization, and commands.
     pub fn key(self) -> &'static str {
@@ -121,13 +115,7 @@ pub struct PcbSchematic {
 
 impl Default for PcbSchematic {
     fn default() -> Self {
-        Self {
-            sheets: vec![PcbSchematicSheet {
-                name: "Main".into(),
-                symbols: Vec::new(),
-                nets: Vec::new(),
-            }],
-        }
+        Self { sheets: vec![PcbSchematicSheet { name: "Main".into(), symbols: Vec::new(), nets: Vec::new() }] }
     }
 }
 
@@ -215,9 +203,7 @@ pub enum EnvironmentDocumentData {
         document: Option<Box<Document>>,
     },
     /// DATA spreadsheet document backed by an independent GridCraft [`Workbook`].
-    Data {
-        workbook: Arc<Workbook>,
-    },
+    Data { workbook: Arc<Workbook> },
     /// PCB document with native Schematic and Board hierarchy.
     Pcb(PcbDocument),
     /// SIM document with native Simulation hierarchy.
@@ -303,10 +289,7 @@ pub enum TreePresentationMode {
     /// No documents exist in the project yet.
     Empty,
     /// Exactly one document in one environment: display the document directly as root.
-    SingleDocument {
-        environment: EnvironmentKind,
-        document_id: String,
-    },
+    SingleDocument { environment: EnvironmentKind, document_id: String },
     /// Two or more documents in one environment, or two or more populated environments:
     /// display `Project -> Environment -> Documents`.
     ProjectHierarchy,
@@ -315,36 +298,12 @@ pub enum TreePresentationMode {
 /// Typed node in the derived project tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectNodeKind {
-    ProjectRoot {
-        project_id: String,
-    },
-    Environment {
-        env_id: String,
-        kind: EnvironmentKind,
-        document_count: usize,
-    },
-    Document {
-        doc_id: String,
-        environment: EnvironmentKind,
-        active: bool,
-        modified: bool,
-    },
-    Category {
-        doc_id: String,
-        environment: EnvironmentKind,
-        category_key: String,
-    },
-    Sheet {
-        doc_id: String,
-        sheet_index: usize,
-        active: bool,
-    },
-    Item {
-        doc_id: String,
-        environment: EnvironmentKind,
-        category_key: String,
-        item_name: String,
-    },
+    ProjectRoot { project_id: String },
+    Environment { env_id: String, kind: EnvironmentKind, document_count: usize },
+    Document { doc_id: String, environment: EnvironmentKind, active: bool, modified: bool },
+    Category { doc_id: String, environment: EnvironmentKind, category_key: String },
+    Sheet { doc_id: String, sheet_index: usize, active: bool },
+    Item { doc_id: String, environment: EnvironmentKind, category_key: String, item_name: String },
 }
 
 /// A rendered tree node derived from [`Project`].
@@ -404,10 +363,7 @@ impl Project {
             return TreePresentationMode::Empty;
         };
         if populated.next().is_none() && first.documents.len() == 1 {
-            TreePresentationMode::SingleDocument {
-                environment: first.kind,
-                document_id: first.documents[0].id.clone(),
-            }
+            TreePresentationMode::SingleDocument { environment: first.kind, document_id: first.documents[0].id.clone() }
         } else {
             TreePresentationMode::ProjectHierarchy
         }
@@ -457,9 +413,7 @@ impl Project {
         loop {
             seq = seq.saturating_add(1);
             let candidate = format!("{prefix}{seq}");
-            let exists = self
-                .environment(env)
-                .is_some_and(|e| e.documents.iter().any(|d| d.name == candidate));
+            let exists = self.environment(env).is_some_and(|e| e.documents.iter().any(|d| d.name == candidate));
             if !exists {
                 self.next_doc_seq.insert(env, seq);
                 return candidate;
@@ -471,11 +425,7 @@ impl Project {
         if let Some(idx) = self.environments.iter().position(|e| e.kind == kind) {
             return &mut self.environments[idx];
         }
-        let env = ProjectEnvironment {
-            id: ids::new_document_id(),
-            kind,
-            documents: Vec::new(),
-        };
+        let env = ProjectEnvironment { id: ids::new_document_id(), kind, documents: Vec::new() };
         self.environments.push(env);
         let idx = self.environments.len().saturating_sub(1);
         &mut self.environments[idx]
@@ -483,12 +433,7 @@ impl Project {
 
     /// Create a new document in `env`, automatically creating the environment container if needed,
     /// and activate it.
-    pub fn create_document(
-        &mut self,
-        env: EnvironmentKind,
-        name: Option<String>,
-        id: Option<String>,
-    ) -> &mut ProjectDocument {
+    pub fn create_document(&mut self, env: EnvironmentKind, name: Option<String>, id: Option<String>) -> &mut ProjectDocument {
         let doc_name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| self.next_document_name(env));
         let doc_id = id.filter(|s| !s.is_empty()).unwrap_or_else(ids::new_document_id);
         let doc = ProjectDocument {
@@ -508,15 +453,9 @@ impl Project {
     /// Register an existing CAD document (from a `Session`) into the `CAD` environment if not
     /// already present, or return the existing entry.
     pub fn register_cad_document(&mut self, id: String, name: String) -> &mut ProjectDocument {
-        let exists = self
-            .environment(EnvironmentKind::Cad)
-            .is_some_and(|env| env.documents.iter().any(|d| d.id == id));
+        let exists = self.environment(EnvironmentKind::Cad).is_some_and(|env| env.documents.iter().any(|d| d.id == id));
         if !exists {
-            let resolved_name = if name.trim().is_empty() {
-                self.next_document_name(EnvironmentKind::Cad)
-            } else {
-                name
-            };
+            let resolved_name = if name.trim().is_empty() { self.next_document_name(EnvironmentKind::Cad) } else { name };
             let doc = ProjectDocument {
                 id: id.clone(),
                 name: resolved_name,
@@ -531,11 +470,7 @@ impl Project {
             self.active_document_id = Some(id.clone());
         }
         let env_ref = self.ensure_environment_mut(EnvironmentKind::Cad);
-        let idx = env_ref
-            .documents
-            .iter()
-            .position(|d| d.id == id)
-            .unwrap_or(0);
+        let idx = env_ref.documents.iter().position(|d| d.id == id).unwrap_or(0);
         &mut env_ref.documents[idx]
     }
 
@@ -576,12 +511,7 @@ impl Project {
         }
         self.environments.retain(|env| !env.documents.is_empty());
         if self.active_document_id.as_deref() == Some(doc_id) {
-            self.active_document_id = self
-                .environments
-                .iter()
-                .flat_map(|e| e.documents.iter())
-                .next()
-                .map(|d| d.id.clone());
+            self.active_document_id = self.environments.iter().flat_map(|e| e.documents.iter()).next().map(|d| d.id.clone());
         }
         removed
     }
@@ -592,13 +522,7 @@ impl Project {
         let source = self.document(doc_id)?.clone();
         let new_id = ids::new_document_id();
         let new_name = format!("{} Copy", source.name);
-        let copy = ProjectDocument {
-            id: new_id.clone(),
-            name: new_name,
-            environment: source.environment,
-            modified: true,
-            data: source.data,
-        };
+        let copy = ProjectDocument { id: new_id.clone(), name: new_name, environment: source.environment, modified: true, data: source.data };
         let env_ref = self.ensure_environment_mut(source.environment);
         env_ref.documents.push(copy);
         self.active_document_id = Some(new_id.clone());
@@ -625,11 +549,7 @@ impl Project {
                         icon: env.kind.icon(),
                         depth: 1,
                         count: Some(env.documents.len()),
-                        kind: ProjectNodeKind::Environment {
-                            env_id: env.id.clone(),
-                            kind: env.kind,
-                            document_count: env.documents.len(),
-                        },
+                        kind: ProjectNodeKind::Environment { env_id: env.id.clone(), kind: env.kind, document_count: env.documents.len() },
                         children: doc_nodes,
                     });
                 }
@@ -639,9 +559,7 @@ impl Project {
                     icon: "folder",
                     depth: 0,
                     count: None,
-                    kind: ProjectNodeKind::ProjectRoot {
-                        project_id: self.id.clone(),
-                    },
+                    kind: ProjectNodeKind::ProjectRoot { project_id: self.id.clone() },
                     children: env_nodes,
                 }]
             }
@@ -664,11 +582,7 @@ impl Project {
                         icon: "data",
                         depth: depth + 1,
                         count: None,
-                        kind: ProjectNodeKind::Sheet {
-                            doc_id: doc.id.clone(),
-                            sheet_index: idx,
-                            active: is_active_sheet,
-                        },
+                        kind: ProjectNodeKind::Sheet { doc_id: doc.id.clone(), sheet_index: idx, active: is_active_sheet },
                         children: Vec::new(),
                     }
                 })
@@ -684,12 +598,7 @@ impl Project {
             icon: doc.environment.icon(),
             depth,
             count: None,
-            kind: ProjectNodeKind::Document {
-                doc_id: doc.id.clone(),
-                environment: doc.environment,
-                active,
-                modified: doc.modified,
-            },
+            kind: ProjectNodeKind::Document { doc_id: doc.id.clone(), environment: doc.environment, active, modified: doc.modified },
             children,
         }
     }
@@ -701,8 +610,7 @@ impl Project {
 
     /// Deserialize a project from JSON bytes, applying any needed version migrations.
     pub fn from_json_bytes(bytes: &[u8]) -> Result<Self> {
-        let mut value: serde_json::Value =
-            serde_json::from_slice(bytes).map_err(|e| DocError::Invalid(format!("project parse error: {e}")))?;
+        let mut value: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| DocError::Invalid(format!("project parse error: {e}")))?;
         migrate_project_json(&mut value)?;
         serde_json::from_value(value).map_err(|e| DocError::Invalid(format!("project decode error: {e}")))
     }
@@ -713,11 +621,7 @@ impl Project {
     pub fn from_legacy_document(doc: &Document) -> Self {
         let mut project = Self::new("Project");
         let doc_id = ids::new_document_id();
-        let cad_name = if doc.name.trim().is_empty() {
-            project.next_document_name(EnvironmentKind::Cad)
-        } else {
-            doc.name.clone()
-        };
+        let cad_name = if doc.name.trim().is_empty() { project.next_document_name(EnvironmentKind::Cad) } else { doc.name.clone() };
         project.register_cad_document(doc_id.clone(), cad_name);
         if let Some(wb) = &doc.spreadsheet {
             let data_doc = project.create_document(EnvironmentKind::Data, None, None);
@@ -734,9 +638,7 @@ fn migrate_project_json(value: &mut serde_json::Value) -> Result<()> {
     };
     let version = obj.get("format_version").and_then(serde_json::Value::as_u64).unwrap_or(0);
     if version > u64::from(PROJECT_FORMAT_VERSION) {
-        return Err(DocError::Invalid(format!(
-            "unsupported project format version {version} (this build supports up to {PROJECT_FORMAT_VERSION})"
-        )));
+        return Err(DocError::Invalid(format!("unsupported project format version {version} (this build supports up to {PROJECT_FORMAT_VERSION})")));
     }
     if version == 0 {
         obj.insert("format_version".into(), serde_json::json!(PROJECT_FORMAT_VERSION));
@@ -750,15 +652,7 @@ fn migrate_project_json(value: &mut serde_json::Value) -> Result<()> {
     Ok(())
 }
 
-fn category_node(
-    doc_id: &str,
-    env: EnvironmentKind,
-    key: &str,
-    label: &str,
-    icon: &'static str,
-    depth: usize,
-    items: &[String],
-) -> ProjectTreeNode {
+fn category_node(doc_id: &str, env: EnvironmentKind, key: &str, label: &str, icon: &'static str, depth: usize, items: &[String]) -> ProjectTreeNode {
     let children = items
         .iter()
         .enumerate()
@@ -768,12 +662,7 @@ fn category_node(
             icon,
             depth: depth + 1,
             count: None,
-            kind: ProjectNodeKind::Item {
-                doc_id: doc_id.to_string(),
-                environment: env,
-                category_key: key.to_string(),
-                item_name: item.clone(),
-            },
+            kind: ProjectNodeKind::Item { doc_id: doc_id.to_string(), environment: env, category_key: key.to_string(), item_name: item.clone() },
             children: Vec::new(),
         })
         .collect::<Vec<_>>();
@@ -783,11 +672,7 @@ fn category_node(
         icon,
         depth,
         count: (!items.is_empty()).then_some(items.len()),
-        kind: ProjectNodeKind::Category {
-            doc_id: doc_id.to_string(),
-            environment: env,
-            category_key: key.to_string(),
-        },
+        kind: ProjectNodeKind::Category { doc_id: doc_id.to_string(), environment: env, category_key: key.to_string() },
         children,
     }
 }
@@ -799,7 +684,8 @@ fn build_pcb_children(doc_id: &str, pcb: &PcbDocument, depth: usize) -> Vec<Proj
         .iter()
         .enumerate()
         .map(|(i, sheet)| {
-            let symbols = category_node(doc_id, EnvironmentKind::Pcb, &format!("schematic.sheet.{i}.symbols"), "Symbols", "folder", depth + 3, &sheet.symbols);
+            let symbols =
+                category_node(doc_id, EnvironmentKind::Pcb, &format!("schematic.sheet.{i}.symbols"), "Symbols", "folder", depth + 3, &sheet.symbols);
             let nets = category_node(doc_id, EnvironmentKind::Pcb, &format!("schematic.sheet.{i}.nets"), "Nets", "folder", depth + 3, &sheet.nets);
             ProjectTreeNode {
                 key: format!("proj:doc:{doc_id}:pcb:schematic:sheet:{i}"),
@@ -822,11 +708,7 @@ fn build_pcb_children(doc_id: &str, pcb: &PcbDocument, depth: usize) -> Vec<Proj
         icon: "folder",
         depth: depth + 1,
         count: (!pcb.schematic.sheets.is_empty()).then_some(pcb.schematic.sheets.len()),
-        kind: ProjectNodeKind::Category {
-            doc_id: doc_id.to_string(),
-            environment: EnvironmentKind::Pcb,
-            category_key: "schematic.sheets".into(),
-        },
+        kind: ProjectNodeKind::Category { doc_id: doc_id.to_string(), environment: EnvironmentKind::Pcb, category_key: "schematic.sheets".into() },
         children: sheet_nodes,
     };
     let schematic = ProjectTreeNode {
@@ -835,11 +717,7 @@ fn build_pcb_children(doc_id: &str, pcb: &PcbDocument, depth: usize) -> Vec<Proj
         icon: "folder",
         depth,
         count: None,
-        kind: ProjectNodeKind::Category {
-            doc_id: doc_id.to_string(),
-            environment: EnvironmentKind::Pcb,
-            category_key: "schematic".into(),
-        },
+        kind: ProjectNodeKind::Category { doc_id: doc_id.to_string(), environment: EnvironmentKind::Pcb, category_key: "schematic".into() },
         children: vec![sheets_folder],
     };
     let board = ProjectTreeNode {
@@ -848,11 +726,7 @@ fn build_pcb_children(doc_id: &str, pcb: &PcbDocument, depth: usize) -> Vec<Proj
         icon: "pcb",
         depth,
         count: None,
-        kind: ProjectNodeKind::Category {
-            doc_id: doc_id.to_string(),
-            environment: EnvironmentKind::Pcb,
-            category_key: "board".into(),
-        },
+        kind: ProjectNodeKind::Category { doc_id: doc_id.to_string(), environment: EnvironmentKind::Pcb, category_key: "board".into() },
         children: vec![
             category_node(doc_id, EnvironmentKind::Pcb, "board.nets", "Nets", "folder", depth + 1, &pcb.board.nets),
             category_node(doc_id, EnvironmentKind::Pcb, "board.layers", "Board Layers", "folder", depth + 1, &pcb.board.board_layers),
@@ -904,13 +778,7 @@ mod tests {
         let doc = proj.create_document(EnvironmentKind::Cad, Some("Model1".into()), None);
         let id = doc.id.clone();
 
-        assert_eq!(
-            proj.presentation_mode(),
-            TreePresentationMode::SingleDocument {
-                environment: EnvironmentKind::Cad,
-                document_id: id.clone(),
-            }
-        );
+        assert_eq!(proj.presentation_mode(), TreePresentationMode::SingleDocument { environment: EnvironmentKind::Cad, document_id: id.clone() });
         let nodes = proj.build_tree_nodes();
         assert_eq!(nodes.len(), 1);
         assert_eq!(nodes[0].label, "Model1");
@@ -959,13 +827,7 @@ mod tests {
 
         proj.remove_document(&id2);
         assert!(proj.environment(EnvironmentKind::Data).is_none());
-        assert_eq!(
-            proj.presentation_mode(),
-            TreePresentationMode::SingleDocument {
-                environment: EnvironmentKind::Cad,
-                document_id: id1,
-            }
-        );
+        assert_eq!(proj.presentation_mode(), TreePresentationMode::SingleDocument { environment: EnvironmentKind::Cad, document_id: id1 });
     }
 
     #[test]
@@ -1040,15 +902,10 @@ mod tests {
             kept_names: Vec::new(),
             requested_kept_names: Vec::new(),
             profile_frame: None,
-            kind: crate::FeatureKind::Sketch {
-                plane: crate::PlaneRef::Origin { name: "XY".into() },
-                sketch: Default::default(),
-            },
+            kind: crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: Default::default() },
         });
         let cad_doc = proj.create_document(EnvironmentKind::Cad, Some("Model1".into()), None);
-        cad_doc.data = EnvironmentDocumentData::Cad {
-            document: Some(Box::new(inner_cad)),
-        };
+        cad_doc.data = EnvironmentDocumentData::Cad { document: Some(Box::new(inner_cad)) };
         proj.create_document(EnvironmentKind::Data, Some("Spreadsheet1".into()), None);
         proj.create_document(EnvironmentKind::Pcb, Some("PCB1".into()), None);
         proj.create_document(EnvironmentKind::Sim, Some("SIM1".into()), None);

@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-use solidcraft_doc::SolvedSketch;
+use tanit_doc::SolvedSketch;
 
 use crate::Sel;
 use crate::Session;

@@ -121,7 +121,7 @@ fn save_locked(settings: &Path, id: &str, data: &Data) -> Result<()> {
     let folder = path.parent().ok_or_else(|| invalid("missing user data folder"))?;
     std::fs::create_dir_all(folder).map_err(invalid)?;
     let bytes = serde_json::to_vec(data).map_err(invalid)?;
-    solidcraft_io::safe_write::write_atomic_no_follow(&path, &bytes).map_err(invalid)
+    tanit_io::safe_write::write_atomic_no_follow(&path, &bytes).map_err(invalid)
 }
 
 /// Explicit uninstall choice. An absent record is already removed; other failures are reported.
@@ -229,7 +229,7 @@ pub(crate) fn publish_all(pending: &BTreeMap<String, (PathBuf, Pending)>) -> Res
             for (id, settings, old) in previous.iter().take(position + 1).rev() {
                 let _ = match old {
                     // The original bytes, not a re-serialised map, so the record hashes as before.
-                    Some(old) => path(settings, id).and_then(|p| solidcraft_io::safe_write::write_atomic_no_follow(&p, old).map_err(invalid)),
+                    Some(old) => path(settings, id).and_then(|p| tanit_io::safe_write::write_atomic_no_follow(&p, old).map_err(invalid)),
                     None => path(settings, id).and_then(|p| match std::fs::remove_file(p) {
                         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(invalid(e)),
                         _ => Ok(()),

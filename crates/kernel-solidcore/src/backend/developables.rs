@@ -5,7 +5,7 @@ use solidcore_ops::develop as ops;
 use solidcore_ops::develop::DevelopFailure;
 use solidcore_record::brep::{Curve, Curve2, Surface};
 use solidcore_record::{Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::{DevelopRefused, Developables, FlatEdge};
+use tanit_kernel_api::{DevelopRefused, Developables, FlatEdge};
 
 use super::Solidcore;
 

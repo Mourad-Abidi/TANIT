@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -9,7 +9,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 
 fn volume(s: &Session, name: &str) -> f64 {
     let st = s.model.state();
-    solidcraft_kernel::measure(&st.body(name).unwrap().body).unwrap().volume
+    tanit_kernel::measure(&st.body(name).unwrap().body).unwrap().volume
 }
 
 /// Fixture F (design 16): Bottom 160 x 100 x 6, Wall 120 x 6 x 60 standing on it.
@@ -43,7 +43,7 @@ fn a_tab_slot_cuts_fixture_f() {
     assert_eq!(reply["tool_faces"].as_array().map(Vec::len), Some(2), "{reply}");
     // The feature stores the clearance written out and keys its picks.
     let f = s.doc.features.last().unwrap();
-    let solidcraft_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, clearance, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    let tanit_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, clearance, .. } = &f.kind else { panic!("{:?}", f.kind) };
     assert_eq!((tab_plates[0].key, slot_plates[0].key, *next_plate_key), (Some(1), Some(2), 3));
     assert_eq!(clearance.to_string(), "0.1 mm");
 }
@@ -189,7 +189,7 @@ fn a_tab_slot_edit_is_checked_against_the_model_before_it() {
         let e = s.execute("timeline.edit", &json!({"feature": "Joints", "set": set.clone()})).expect_err(&set.to_string()).to_string();
         assert!(e.contains(words), "{set}: {e}");
         let f = s.doc.features.last().unwrap();
-        let solidcraft_doc::FeatureKind::TabSlot { count, .. } = &f.kind else { panic!("{:?}", f.kind) };
+        let tanit_doc::FeatureKind::TabSlot { count, .. } = &f.kind else { panic!("{:?}", f.kind) };
         assert_eq!(count.as_ref().map(ToString::to_string).as_deref(), Some("3"), "{set}: a refused edit changed the feature");
     }
     // A good edit recomputes: two tabs of 20 x 6 x 6 on the 120 x 6 x 60 wall.
@@ -221,7 +221,7 @@ fn a_plate_added_by_timeline_edit_gets_a_fresh_key() {
     tab_slot(&mut s, json!({})).unwrap();
     let keys = |s: &Session| {
         let f = s.doc.features.last().unwrap();
-        let solidcraft_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, .. } = &f.kind else { panic!("{:?}", f.kind) };
+        let tanit_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, .. } = &f.kind else { panic!("{:?}", f.kind) };
         (tab_plates.iter().chain(slot_plates).map(|p| p.key).collect::<Vec<_>>(), *next_plate_key)
     };
     assert_eq!(keys(&s), (vec![Some(1), Some(2)], 3));
@@ -256,7 +256,7 @@ fn a_tab_slot_redefined_with_its_keys_keeps_them() {
     tab_slot(&mut s, json!({})).unwrap();
     let keys = |s: &Session| {
         let f = s.doc.features.last().unwrap();
-        let solidcraft_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, .. } = &f.kind else { panic!("{:?}", f.kind) };
+        let tanit_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, .. } = &f.kind else { panic!("{:?}", f.kind) };
         (tab_plates.iter().chain(slot_plates).map(|p| p.key).collect::<Vec<_>>(), *next_plate_key)
     };
     let id = s.doc.features.last().unwrap().id;
@@ -276,7 +276,7 @@ fn a_tab_slot_redefined_without_its_floor_keeps_it() {
     tab_slot(&mut s, json!({"tab_plates": ["Wall", "Wall2"]})).unwrap();
     let keys = |s: &Session| {
         let f = s.doc.features.last().unwrap();
-        let solidcraft_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, .. } = &f.kind else { panic!("{:?}", f.kind) };
+        let tanit_doc::FeatureKind::TabSlot { tab_plates, slot_plates, next_plate_key, .. } = &f.kind else { panic!("{:?}", f.kind) };
         (tab_plates.iter().chain(slot_plates).map(|p| p.key).collect::<Vec<_>>(), *next_plate_key)
     };
     assert_eq!(keys(&s), (vec![Some(1), Some(2), Some(3)], 4));
@@ -312,7 +312,7 @@ fn a_tab_slot_names_plates_that_do_not_meet_in_its_skipped_list() {
 /// shown: by the command, and by the evaluation when the offset comes after the feature.
 #[test]
 fn a_tab_slot_refuses_a_plate_with_a_body_offset() {
-    let mut shift = solidcraft_doc::IDENTITY;
+    let mut shift = tanit_doc::IDENTITY;
     shift[3][2] = 5.0;
     let mut s = fixture_f();
     s.doc_mut().body_offsets.insert("Wall".into(), shift);
@@ -339,8 +339,8 @@ fn a_dogbone_relief_cuts_the_slot_corners_and_the_tab_roots() {
     assert!((volume(&s, "Bottom") - (93_745.68 - 12.0 * corner)).abs() < 1e-3, "{}", volume(&s, "Bottom"));
     assert!((volume(&s, "Wall") - (45_360.0 - 6.0 * corner)).abs() < 1e-3, "{}", volume(&s, "Wall"));
     let f = s.doc.features.last().unwrap();
-    let solidcraft_doc::FeatureKind::TabSlot { relief, bit_diameter, relief_side, relief_tab_roots, .. } = &f.kind else { panic!("{:?}", f.kind) };
-    assert_eq!(*relief, Some(solidcraft_doc::TabSlotRelief::Dogbone));
+    let tanit_doc::FeatureKind::TabSlot { relief, bit_diameter, relief_side, relief_tab_roots, .. } = &f.kind else { panic!("{:?}", f.kind) };
+    assert_eq!(*relief, Some(tanit_doc::TabSlotRelief::Dogbone));
     assert_eq!(bit_diameter.as_ref().map(ToString::to_string).as_deref(), Some("3"));
     assert_eq!((*relief_side, *relief_tab_roots), (None, None));
     // Without the roots only Bottom changes; `none` is the plain joint.

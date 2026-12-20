@@ -12,7 +12,7 @@ use crate::round_face::{
 };
 use crate::seat::SeatFrame;
 use cad_values::{Plane, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// Numbers no reading may panic on.
 const HOSTILE: [f64; 10] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, f64::MAX, f64::MIN, f64::MIN_POSITIVE, -1.0, 0.0, 1e-300, 1e300];

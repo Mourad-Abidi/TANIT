@@ -5,7 +5,7 @@
 //! The part: a 20 mm cube with r 2 rounds on two top edges meeting at a corner, and a chamfer on
 //! the upright edge below that corner, ending in the rounds' corner patch.
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 fn run(s: &mut Session, id: &str, p: Value) {
     if let Err(e) = s.execute(id, &p) {

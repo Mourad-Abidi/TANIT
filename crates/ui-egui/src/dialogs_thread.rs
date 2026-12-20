@@ -7,7 +7,7 @@
 //! One thread model, the document's ([`threads`]): a thread is its series, an item of the thread
 //! service's catalogue ([`ThreadItem`]), and its designation as the service reads it. Both dialogs
 //! list the catalogue's series under its groups; every size, class, limit of size and drill they
-//! show is the service's (`solidcraft_kernel::threads`), and a face's size comes from automatic
+//! show is the service's (`tanit_kernel::threads`), and a face's size comes from automatic
 //! sizing in the series chosen. The last series, Custom, lists no sizes: in either dialog its
 //! Profile, Diameter, Pitch and Angle rows make the designation the service writes
 //! ([`CustomRows`]).
@@ -19,16 +19,16 @@ use std::rc::Rc;
 use std::thread::LocalKey;
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::thread_forms::{self as threads, ClassLimitsMm, ScrewThread, SteepFlank, ThreadHand, ThreadTip};
-use solidcraft_engine::doc::{Document, Expr, Feature, FeatureKind, ThreadLimit, ThreadRunout};
-use solidcraft_engine::{Sel, Session};
-use solidcraft_kernel::threads as kernel_threads;
-use solidcraft_kernel::threads::{CatalogueItem, CustomProfile, ThreadGroup, ThreadItem, ThreadProfile, ThreadSide, ThreadUnit, TipStandard};
+use tanit_engine::doc::thread_forms::{self as threads, ClassLimitsMm, ScrewThread, SteepFlank, ThreadHand, ThreadTip};
+use tanit_engine::doc::{Document, Expr, Feature, FeatureKind, ThreadLimit, ThreadRunout};
+use tanit_engine::{Sel, Session};
+use tanit_kernel::threads as kernel_threads;
+use tanit_kernel::threads::{CatalogueItem, CustomProfile, ThreadGroup, ThreadItem, ThreadProfile, ThreadSide, ThreadUnit, TipStandard};
 
 use crate::dialogs::{Dialog, HoleOpts, Kind, edge_sel, face_sel, object_point, plane_sel, put};
 use crate::selection::{Accept, EDGES, FACES, PLANES, SelInput};
 use crate::tool_form::{Content, Field};
-use solidcraft_ui_text::tr_by_id;
+use tanit_ui_text::tr_by_id;
 
 // ---------------------------------------------------------------------------------------------
 // The thread service, as the dialogs read it
@@ -397,8 +397,8 @@ impl HoleThreadDraft {
     /// Authored designation text is never rewritten just by displaying a dialog.
     fn update(&mut self, doc: &Document, authored: &mut String) {
         let candidate = || -> Result<String, String> {
-            let d = doc.eval(&self.diameter, solidcraft_engine::doc::expr::Kind::Length).map_err(|e| format!("nominal diameter: {e}"))?;
-            let p = doc.eval(&self.pitch, solidcraft_engine::doc::expr::Kind::Length).map_err(|e| format!("pitch: {e}"))?;
+            let d = doc.eval(&self.diameter, tanit_engine::doc::expr::Kind::Length).map_err(|e| format!("nominal diameter: {e}"))?;
+            let p = doc.eval(&self.pitch, tanit_engine::doc::expr::Kind::Length).map_err(|e| format!("pitch: {e}"))?;
             let refused = "use a positive nominal diameter and a pitch smaller than it";
             let text = kernel_threads::write_size(self.series, d, p).map_err(|_| refused)?;
             thread(&text).ok_or(refused)?;
@@ -658,14 +658,14 @@ fn class_band(t: &ScrewThread, class: &str) -> Option<String> {
     let mm = |v: f64| format!("{v:.3}");
     let (low_mm, high_mm) = (mm(low), mm(high));
     if !inch(t.series) {
-        return Some(solidcraft_ui_text::format("hole.class_band", &[("class", class), ("low", &low_mm), ("high", &high_mm)]));
+        return Some(tanit_ui_text::format("hole.class_band", &[("class", class), ("low", &low_mm), ("high", &high_mm)]));
     }
     // Three places of an inch, as the standard gives a hole's minor diameter, and the fourth only
     // where it is not a nought (the drill field's own rule).
     let inches = |v: f64| crate::prefs::length_number(v, "in", 3);
     let (low_in, high_in) = (inches(low), inches(high));
     let args = [("class", class), ("low", low_mm.as_str()), ("high", high_mm.as_str()), ("low_in", low_in.as_str()), ("high_in", high_in.as_str())];
-    Some(solidcraft_ui_text::format("hole.class_band_inch", &args))
+    Some(tanit_ui_text::format("hole.class_band_inch", &args))
 }
 
 /// A tapped hole's drill as the Tap drill field shows it: in inches for a thread drilled with inch
@@ -706,7 +706,7 @@ fn drill_tip(d: &Drill) -> String {
     let mm = |v: f64| format!("{v:.3}");
     let args = [("drill", mm(d.mm)), ("minor", mm(d.minor)), ("low", mm(d.low)), ("high", mm(d.high))];
     let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    solidcraft_ui_text::format(if d.tabulated { "thread.drill_range" } else { "hole.drill_range_minor" }, &args)
+    tanit_ui_text::format(if d.tabulated { "thread.drill_range" } else { "hole.drill_range_minor" }, &args)
 }
 
 /// A Class row over the classes `offered`, or none. A class chosen or saved that is not among
@@ -855,7 +855,7 @@ impl Options {
     /// negative) counts as given, so the command says what is wrong with it.
     pub fn has_offset(&self, doc: &Document) -> bool {
         let typed = self.offset.trim();
-        !typed.is_empty() && !doc.eval(typed, solidcraft_engine::doc::expr::Kind::Length).is_ok_and(|v| v == 0.0)
+        !typed.is_empty() && !doc.eval(typed, tanit_engine::doc::expr::Kind::Length).is_ok_and(|v| v == 0.0)
     }
 
     /// Whether the thread's teeth have a steep flank: a buttress series' (its catalogue entry's
@@ -996,10 +996,10 @@ impl CustomRows {
     /// The designation of the rows' numbers, as the thread service writes it, or why a row is no
     /// length or angle, or why the service writes none of them.
     fn made(&self, doc: &Document) -> Result<String, String> {
-        use solidcraft_engine::doc::expr::Kind as Quantity;
+        use tanit_engine::doc::expr::Kind as Quantity;
         let value = |row: &str, text: &str, kind: Quantity| {
             doc.eval(&doc.with_design_unit(text.trim(), kind), kind)
-                .map_err(|e| solidcraft_ui_text::format("thread.custom_row_error", &[("row", tr_by_id(row)), ("why", &e.to_string())]))
+                .map_err(|e| tanit_ui_text::format("thread.custom_row_error", &[("row", tr_by_id(row)), ("why", &e.to_string())]))
         };
         let chosen = CUSTOM_PROFILES.get(self.profile).map_or(CustomProfile::V(60.0), |(_, profile)| *profile);
         let profile =
@@ -1443,9 +1443,9 @@ fn class_rows(host: &mut impl ToolBody, designation: &str, class: &mut Option<St
 fn limit_row(host: &mut impl ToolBody, label: &str, min: Option<f64>, max: Option<f64>) {
     let (low, high) = (min.map(|v| format!("{v:.3}")), max.map(|v| format!("{v:.3}")));
     let text = match (low.as_deref(), high.as_deref()) {
-        (Some(low), Some(high)) => solidcraft_ui_text::format("thread.limits_range", &[("low", low), ("high", high)]),
-        (Some(low), None) => solidcraft_ui_text::format("thread.limits_at_least", &[("low", low)]),
-        (None, Some(high)) => solidcraft_ui_text::format("thread.limits_at_most", &[("high", high)]),
+        (Some(low), Some(high)) => tanit_ui_text::format("thread.limits_range", &[("low", low), ("high", high)]),
+        (Some(low), None) => tanit_ui_text::format("thread.limits_at_least", &[("low", low)]),
+        (None, Some(high)) => tanit_ui_text::format("thread.limits_at_most", &[("high", high)]),
         (None, None) => return,
     };
     render(host, [Field::value(label, label, &text)]);
@@ -1481,7 +1481,7 @@ impl Side {
 fn picked_face(s: &Session, picks: &[Sel]) -> Option<(bool, f64)> {
     let Some(Sel::Face { body, point, .. }) = picks.first() else { return None };
     let world = crate::open_meshing::session_world(s);
-    solidcraft_engine::kernel::cylinder_face_at(&world.body(body)?.body, *point).map(|c| (c.internal, 2.0 * c.radius))
+    tanit_engine::kernel::cylinder_face_at(&world.body(body)?.body, *point).map(|c| (c.internal, 2.0 * c.radius))
 }
 
 /// Add the picks the options use, and take away the others: the end to start from (optional,
@@ -1565,9 +1565,9 @@ pub(crate) fn suggested(s: &Session, picks: &[Sel], o: &Options) -> Option<Strin
     picks.first().and_then(|sel| match sel {
         Sel::Face { body, point, .. } => {
             let world = crate::open_meshing::session_world(s);
-            let mut state = solidcraft_engine::doc::ModelState::default();
+            let mut state = tanit_engine::doc::ModelState::default();
             state.bodies = world.bodies.iter().filter(|candidate| candidate.name == *body).cloned().collect();
-            solidcraft_engine::doc::suggested_thread_in(&state, *point, o.series).ok()
+            tanit_engine::doc::suggested_thread_in(&state, *point, o.series).ok()
         }
         _ => None,
     })
@@ -1663,7 +1663,7 @@ pub(crate) fn reopen(d: &mut Dialog, s: &Session, feature: &Feature) {
                 .or_else(|| face_sel(s, saved))
         };
         if let Some(Sel::Face { point, .. }) = &mut pick {
-            *point = solidcraft_engine::doc::restored_thread_pick(saved, *point);
+            *point = tanit_engine::doc::restored_thread_pick(saved, *point);
         }
         pick
     };
@@ -1721,8 +1721,8 @@ mod contribution_tests {
     };
     use cad_values::Vec3;
     use serde_json::json;
-    use solidcraft_engine::geom::MeshGeom;
-    use solidcraft_engine::{Sel, Session};
+    use tanit_engine::geom::MeshGeom;
+    use tanit_engine::{Sel, Session};
     fn hole() -> (SolveApp, Dialog) {
         let mut app = SolveApp::new(Session::default(), Services::default());
         app.run("solid.box", json!({"length":20,"width":20,"height":10,"body_name":"Plate"})).unwrap();
@@ -1783,7 +1783,7 @@ mod contribution_tests {
         for label in ["thread.series", "Size", "Nominal diameter", "Pitch", "Designation", "Tap drill diameter"] {
             let row = crate::scenario::rect_of(&format!("dialog:row:{label}")).unwrap();
             let control = crate::scenario::rect_of(&format!("dialog:control:{label}")).unwrap();
-            assert_eq!(row.height(), solidcraft_theme::Tokens::get().control_height, "{label}");
+            assert_eq!(row.height(), tanit_theme::Tokens::get().control_height, "{label}");
             assert!(card.contains_rect(row) && row.contains_rect(control), "{label}: {row:?} {control:?} outside {card:?}");
         }
     }
@@ -1897,7 +1897,7 @@ mod contribution_tests {
         assert!(params(&h).get("diameter").is_none(), "a new size takes its own drill");
 
         // An older design's M8 hole, drilled 6.75 mm (d - P), keeps that drill when edited.
-        let solidcraft_engine::doc::FeatureKind::Hole { diameter, .. } = &mut h.app.session.doc_mut().feature_mut(id).unwrap().kind else {
+        let tanit_engine::doc::FeatureKind::Hole { diameter, .. } = &mut h.app.session.doc_mut().feature_mut(id).unwrap().kind else {
             panic!("not Hole")
         };
         *diameter = "6.75 mm".into();
@@ -1971,8 +1971,8 @@ mod contribution_tests {
             assert_eq!(p["thread"], designation);
             let out = app.run(id, p.clone()).unwrap();
             let f = app.session.doc.feature(out["feature"].as_u64().unwrap()).unwrap();
-            let solidcraft_engine::doc::FeatureKind::Hole { diameter, .. } = &f.kind else { panic!("not a Hole") };
-            let drill = app.session.doc.eval(diameter, solidcraft_engine::doc::expr::Kind::Length).unwrap();
+            let tanit_engine::doc::FeatureKind::Hole { diameter, .. } = &f.kind else { panic!("not a Hole") };
+            let drill = app.session.doc.eval(diameter, tanit_engine::doc::expr::Kind::Length).unwrap();
             assert!((drill - expected).abs() < 1e-9, "{designation}: {drill}");
         }
     }
@@ -2075,18 +2075,18 @@ mod contribution_tests {
             assert!((t.major_diameter - major).abs() < 1e-9 && (t.pitch - pitch).abs() < 1e-9);
             let body = &world.bodies[0].body;
             assert!(body.validity().is_empty());
-            let face = solidcraft_engine::kernel::cylinder_face_at(body, Vec3::new(10.0 + drill / 2.0, 10.0, 5.0)).unwrap();
+            let face = tanit_engine::kernel::cylinder_face_at(body, Vec3::new(10.0 + drill / 2.0, 10.0, 5.0)).unwrap();
             assert!(face.internal && (2.0 * face.radius - drill).abs() < 1e-8);
-            let actual = body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
+            let actual = body.mesh(&tanit_engine::kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
             let expected = 4000.0 - std::f64::consts::PI * (drill / 2.0).powi(2) * 10.0;
             assert!((actual - expected).abs() < 0.5, "{name}: {actual} versus {expected}");
             // A saved explicit drill remains authoritative, including a legacy metric bore.
             let mut doc = Document::from_json(&saved).unwrap();
-            let solidcraft_engine::doc::FeatureKind::Hole { diameter, .. } = &mut doc.feature_mut(id).unwrap().kind else { panic!("not Hole") };
+            let tanit_engine::doc::FeatureKind::Hole { diameter, .. } = &mut doc.feature_mut(id).unwrap().kind else { panic!("not Hole") };
             *diameter = format!("{} mm", drill + 0.05).as_str().into();
             let reopened = Session::new(Document::from_json(&doc.to_json()).unwrap());
             let world = crate::open_meshing::session_world(&reopened);
-            let face = solidcraft_engine::kernel::cylinder_face_at(&world.bodies[0].body, Vec3::new(10.0 + (drill + 0.05) / 2.0, 10.0, 5.0)).unwrap();
+            let face = tanit_engine::kernel::cylinder_face_at(&world.bodies[0].body, Vec3::new(10.0 + (drill + 0.05) / 2.0, 10.0, 5.0)).unwrap();
             assert!((2.0 * face.radius - drill - 0.05).abs() < 1e-8);
         }
     }
@@ -2109,7 +2109,7 @@ mod contribution_tests {
         }
         assert_eq!(app.session.doc.to_json(), before);
         let out = app.run("solid.thread", json!({"face":[13.4,10,5],"designation":"M8"})).unwrap();
-        let solidcraft_engine::doc::FeatureKind::Thread { designation, modeled, .. } =
+        let tanit_engine::doc::FeatureKind::Thread { designation, modeled, .. } =
             &mut app.session.doc_mut().feature_mut(out["feature"].as_u64().unwrap()).unwrap().kind
         else {
             panic!("not Thread")
@@ -2183,10 +2183,10 @@ mod contribution_tests {
             let commands = apply_commands(&app, &dialog).unwrap();
             let result = app.run(&commands[0].0, commands[0].1.clone()).unwrap();
             let feature = app.session.doc.feature(result["feature"].as_u64().unwrap()).unwrap();
-            let solidcraft_engine::doc::FeatureKind::Hole { diameter, .. } = &feature.kind else { panic!("not a hole") };
-            assert!((app.session.doc.eval(diameter, solidcraft_engine::doc::expr::Kind::Length).unwrap() - drill).abs() < 1e-9);
+            let tanit_engine::doc::FeatureKind::Hole { diameter, .. } = &feature.kind else { panic!("not a hole") };
+            assert!((app.session.doc.eval(diameter, tanit_engine::doc::expr::Kind::Length).unwrap() - drill).abs() < 1e-9);
             let saved = app.session.doc.to_json();
-            let reopened = Session::new(solidcraft_engine::doc::Document::from_json(&saved).unwrap());
+            let reopened = Session::new(tanit_engine::doc::Document::from_json(&saved).unwrap());
             let state = crate::open_meshing::session_world(&reopened);
             assert_eq!(state.threads.len(), 1);
             assert!((state.threads[0].pitch - pitch).abs() < 1e-9);
@@ -2244,25 +2244,23 @@ mod contribution_tests {
             let body = &state.bodies[0].body;
             assert!(body.validity().is_empty());
             for z in [6.0, 10.0, 14.0] {
-                let c = solidcraft_engine::kernel::cylinder_face_at(body, Vec3::new(40.0 + drill / 2.0, 40.0, z)).unwrap();
+                let c = tanit_engine::kernel::cylinder_face_at(body, Vec3::new(40.0 + drill / 2.0, 40.0, z)).unwrap();
                 assert!(c.internal && (2.0 * c.radius - drill).abs() < 1e-8);
             }
-            let actual = body.mesh(&solidcraft_engine::kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
+            let actual = body.mesh(&tanit_engine::kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume;
             let removed = std::f64::consts::PI * (drill / 2.0).powi(2) * 10.0;
             assert!((actual - (96000.0 - removed)).abs() / removed < 0.002, "{designation}: {actual}");
             assert_eq!(reopened.doc.to_json(), saved);
             if designation.ends_with(" 1/4") {
                 let mut doc = Document::from_json(&saved).unwrap();
-                let solidcraft_engine::doc::FeatureKind::Hole { diameter, .. } =
-                    &mut doc.feature_mut(result["feature"].as_u64().unwrap()).unwrap().kind
+                let tanit_engine::doc::FeatureKind::Hole { diameter, .. } = &mut doc.feature_mut(result["feature"].as_u64().unwrap()).unwrap().kind
                 else {
                     panic!("not Hole")
                 };
                 *diameter = format!("{} mm", drill + 0.03).as_str().into();
                 let reopened = Session::new(Document::from_json(&doc.to_json()).unwrap());
                 let state = crate::open_meshing::session_world(&reopened);
-                let c =
-                    solidcraft_engine::kernel::cylinder_face_at(&state.bodies[0].body, Vec3::new(40.0 + (drill + 0.03) / 2.0, 40.0, 10.0)).unwrap();
+                let c = tanit_engine::kernel::cylinder_face_at(&state.bodies[0].body, Vec3::new(40.0 + (drill + 0.03) / 2.0, 40.0, 10.0)).unwrap();
                 assert!((2.0 * c.radius - drill - 0.03).abs() < 1e-8);
             }
         }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::PlacedSource;
 use crate::Session;
@@ -19,7 +19,7 @@ thread_local! {
 }
 
 /// The meshes `clearance` measures, with the faces [`LEFT_OUT`] names taken out.
-pub(super) fn leave_out(meshes: Vec<Option<PlacedSource>>, solid: &[&solidcraft_doc::ModelBody]) -> Vec<Option<PlacedSource>> {
+pub(super) fn leave_out(meshes: Vec<Option<PlacedSource>>, solid: &[&tanit_doc::ModelBody]) -> Vec<Option<PlacedSource>> {
     LEFT_OUT.with_borrow(|left| {
         meshes
             .into_iter()

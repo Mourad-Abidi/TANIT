@@ -1,6 +1,6 @@
 use cad_values::Vec2;
-use solidcraft_derive::json;
-use solidcraft_geom::Seg2Geom;
+use tanit_derive::json;
+use tanit_geom::Seg2Geom;
 
 #[test]
 fn a_saved_break_can_be_inspected_cleared_and_undone() {
@@ -164,10 +164,10 @@ fn overlays_and_breaks_are_refused_atomically_in_both_editing_orders() {
     assert_eq!((s.undo.len(), s.revision), (undo, revision));
     s.execute("drawing.view.edit", &json!({"view":view,"set":{"overlays":[]}})).unwrap();
     s.execute("drawing.view.break", &bands).unwrap();
-    let id = solidcraft_doc::ids::decode(view.as_str().unwrap()).unwrap();
+    let id = tanit_doc::ids::decode(view.as_str().unwrap()).unwrap();
     let mut candidate = (**s.drawing("test").unwrap()).clone();
     std::sync::Arc::make_mut(candidate.views.iter_mut().find(|v| v.id == id).unwrap()).settings.overlays =
-        Some(std::sync::Arc::from([solidcraft_doc::drawing_view::Pose::Designed]));
+        Some(std::sync::Arc::from([tanit_doc::drawing_view::Pose::Designed]));
     let why = crate::drawing_scene::validate_broken_view(&s, &candidate, id).unwrap_err().to_string();
     assert!(why.contains("overlays on a broken view"), "{why}");
 }
@@ -241,13 +241,13 @@ fn dimensions_added_or_edited_on_broken_views_keep_their_anchors() {
 fn editing_a_legacy_hidden_dimension_refuses_atomically() {
     let (mut s, view) = stepped_break_rail();
     let dimension = s.execute("drawing.dimension.add", &ledge_dimension(&view)).unwrap()["dimension"].clone();
-    let view = solidcraft_doc::ids::decode(view.as_str().unwrap()).unwrap();
+    let view = tanit_doc::ids::decode(view.as_str().unwrap()).unwrap();
     s.edit_drawing("test", |drawing| {
         let record = drawing.views.iter_mut().find(|record| record.id == view).unwrap();
-        std::sync::Arc::make_mut(record).breaks = Some(solidcraft_doc::drawing::view::ViewBreaks {
+        std::sync::Arc::make_mut(record).breaks = Some(tanit_doc::drawing::view::ViewBreaks {
             line_angle: -std::f64::consts::FRAC_PI_2,
             shortening_axis: [1.0, 0.0],
-            bands: vec![solidcraft_geom::drawing_break::Band { start: 40.0, end: 80.0, gap_mm: 5.0 }],
+            bands: vec![tanit_geom::drawing_break::Band { start: 40.0, end: 80.0, gap_mm: 5.0 }],
         });
         Ok(())
     })
@@ -288,8 +288,8 @@ struct Drawn {
 }
 
 fn drawn(s: &crate::Session, view: &serde_json::Value) -> Drawn {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    let id = solidcraft_doc::ids::decode(view.as_str().unwrap()).unwrap();
+    use tanit_geom::paper::{Item, ObjectKind};
+    let id = tanit_doc::ids::decode(view.as_str().unwrap()).unwrap();
     let d = s.drawing("test").unwrap().clone();
     let sheet = d.view(id).unwrap().sheet;
     let built = crate::drawing_scene::build(s, &d, sheet).unwrap();

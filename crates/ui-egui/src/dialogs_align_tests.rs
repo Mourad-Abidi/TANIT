@@ -1,7 +1,7 @@
 use cad_geom::det::DetMath;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 use crate::dialogs::{Kind, Vec3, apply_commands, edge_sel};
 use crate::scenario::Harness;
@@ -202,7 +202,7 @@ fn flip_is_disabled_with_the_reason_only_where_neither_side_faces_a_way() {
     d.inputs[1].items = vec![peg_rim.clone()];
     d.inputs[2].items = vec![plate_corner.clone()];
     let why = flip_why(&h);
-    assert!(why.is_some_and(|id| solidcraft_ui_text::tr_by_id(id).contains("two points")), "two vertices face no way: {why:?}");
+    assert!(why.is_some_and(|id| tanit_ui_text::tr_by_id(id).contains("two points")), "two vertices face no way: {why:?}");
     h.frames(2);
     assert!(flip_disabled(&h), "drawn disabled");
     pick_edge(&mut h, 2, Vec3::new(30.0, 0.0, 10.0));
@@ -279,10 +279,10 @@ fn components_mode_says_component_and_auto_takes_a_flat_face_as_picked() {
     h.app.run("component.activate", json!({"component": "root"})).unwrap();
     let second = h.app.run("occurrence.copy", json!({"component": comp, "translate": [40, 0, 0]})).unwrap()["occurrence"].as_u64().unwrap();
     let bodies = crate::dialogs::Dialog::for_command(&h.app, "solid.align").unwrap();
-    assert!(solidcraft_ui_text::tr_by_id(bodies.inputs[0].tip.unwrap()).contains("the body"));
+    assert!(tanit_ui_text::tr_by_id(bodies.inputs[0].tip.unwrap()).contains("the body"));
     h.app.session.selection = vec![Sel::Occurrence { path: vec![second] }];
     let mut d = crate::dialogs::Dialog::for_command(&h.app, "solid.align").unwrap();
-    let tip = solidcraft_ui_text::tr_by_id(d.inputs[0].tip.unwrap());
+    let tip = tanit_ui_text::tr_by_id(d.inputs[0].tip.unwrap());
     assert!(tip.contains("the component") && !tip.contains("body"), "{tip}");
     d.inputs[1].items = vec![crate::dialogs::face_sel(&h.app.session, Vec3::new(45.0, 5.0, 0.0)).unwrap()];
     d.inputs[2].items = vec![crate::dialogs::face_sel(&h.app.session, Vec3::new(10.0, 5.0, 30.0)).unwrap()];
@@ -331,7 +331,7 @@ fn circles(h: &Harness, body: &str, r: f64) -> Vec<(Vec3, Vec3)> {
     let st = crate::open_meshing::session_world(&h.app.session);
     let b = st.body(body).unwrap();
     (0..b.body.edge_count())
-        .filter_map(|i| solidcraft_engine::kernel::edge_circle(&b.body, i))
+        .filter_map(|i| tanit_engine::kernel::edge_circle(&b.body, i))
         .filter(|c| (c.radius - r).abs() < 1e-6)
         .map(|c| (c.center, c.axis.vec()))
         .collect()
@@ -390,7 +390,7 @@ fn preselected_geometry_is_from_then_to_in_their_colours() {
     assert!(d.inputs[0].items.is_empty(), "no body to move: {:?}", d.inputs[0].items);
     assert_eq!((d.inputs[1].items.clone(), d.active), (vec![from.clone()], 2), "From taken, To next");
     click_edge(&mut h, Vec3::new(49.0, 20.0, 10.0));
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let picks = crate::dialogs_align::coloured_picks(&h.app);
     assert_eq!(picks.len(), 2);
     assert_eq!((&picks[0].0, picks[0].1), (&from, t.bend_down));
@@ -527,7 +527,7 @@ fn a_vertex_onto_a_flat_face_moves_along_its_normal() {
 /// computed placement (no layer left moving it), the shown move equal to it bit for bit.
 #[test]
 fn the_eased_move_ends_exactly_at_the_computed_placement() {
-    use solidcraft_engine::doc::{IDENTITY, rigid};
+    use tanit_engine::doc::{IDENTITY, rigid};
     let to = rigid(Vec3::new(30.0, -5.0, 12.0), Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, 0.6, 0.8), 1.3);
     let centre = Vec3::new(5.0, 5.0, 5.0);
     assert_eq!(crate::dialogs_align::eased_pose(&IDENTITY, &to, centre, 1.0), to);
@@ -554,7 +554,7 @@ fn the_eased_move_ends_exactly_at_the_computed_placement() {
     assert!(eased && !easing, "the move eased, then ended");
     assert_eq!(pose, Some(want), "shown exactly at the computed placement");
     assert!(h.app.preview.layer_shown().is_none() && h.app.preview.replaced == vec!["Peg".to_string()]);
-    let moved = solidcraft_engine::doc::apply_point(&want, Vec3::new(100.0, 20.0, 0.0));
+    let moved = tanit_engine::doc::apply_point(&want, Vec3::new(100.0, 20.0, 0.0));
     assert!(moved.dist(Vec3::new(45.0, 20.0, 10.0)) < 1e-9, "the peg's base onto the hole's rim: {moved:?}");
 }
 
@@ -571,7 +571,7 @@ fn a_face_clicked_at_its_snapped_centre_is_the_face() {
         h.frames(2);
         h.step(&json!({ "move": { "world": [at.x, at.y, at.z] } })).unwrap();
         h.frames(2);
-        let woken = h.app.viewport.woken.points.iter().any(|p| p.kind == solidcraft_engine::snap::SnapKind::FaceCentre && p.at.dist(at) < 1e-6);
+        let woken = h.app.viewport.woken.points.iter().any(|p| p.kind == tanit_engine::snap::SnapKind::FaceCentre && p.at.dist(at) < 1e-6);
         assert!(woken, "the face's centre is awake: {:?}", h.app.viewport.woken);
         h.step(&json!({ "click": { "world": [at.x, at.y, at.z] } })).unwrap();
         h.frames(2);
@@ -601,7 +601,7 @@ fn an_edge_middle_over_its_face_is_the_face_and_a_hole_centre_stays_a_point() {
     look(&mut h, Vec3::new(80.0, 0.0, 10.0), 0.0, 0.1);
     h.step(&json!({ "move": { "world": [80, 0, 10] } })).unwrap();
     h.frames(2);
-    assert!(woken(&h, solidcraft_engine::snap::SnapKind::Middle, Vec3::new(80.0, 0.0, 10.0)), "{:?}", h.app.viewport.woken);
+    assert!(woken(&h, tanit_engine::snap::SnapKind::Middle, Vec3::new(80.0, 0.0, 10.0)), "{:?}", h.app.viewport.woken);
     h.step(&json!({ "click": { "world": [80, 0, 9.8] } })).unwrap();
     h.frames(2);
     let d = h.app.dialog.as_ref().unwrap();
@@ -615,7 +615,7 @@ fn an_edge_middle_over_its_face_is_the_face_and_a_hole_centre_stays_a_point() {
     h.step(&json!({ "move": { "world": [88, 50, 10] } })).unwrap();
     h.step(&json!({ "move": { "world": [80, 59.9, 10] } })).unwrap();
     h.frames(2);
-    assert!(woken(&h, solidcraft_engine::snap::SnapKind::Centre, Vec3::new(80.0, 50.0, 10.0)), "{:?}", h.app.viewport.woken);
+    assert!(woken(&h, tanit_engine::snap::SnapKind::Centre, Vec3::new(80.0, 50.0, 10.0)), "{:?}", h.app.viewport.woken);
     h.step(&json!({ "click": { "world": [80, 50, 10] } })).unwrap();
     h.frames(2);
     let d = h.app.dialog.as_ref().unwrap();

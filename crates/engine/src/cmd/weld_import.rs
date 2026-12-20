@@ -1,7 +1,7 @@
 //! `weld.import_points` (#24180): resistance spot-weld points from a CSV file, one weld a row.
 //!
-//! The file is read and checked by `solidcraft_doc::weld_import`, each row is placed and built
-//! once by `solidcraft_doc::weld_import_place` with the Weld command's own builder, and only then
+//! The file is read and checked by `tanit_doc::weld_import`, each row is placed and built
+//! once by `tanit_doc::weld_import_place` with the Weld command's own builder, and only then
 //! is anything saved: every row, or with `partial` the rows that fit, in one undo step. A row is
 //! never moved, merged or skipped without being reported, and no diameter is assumed.
 use super::CommandSpec;
@@ -10,9 +10,9 @@ use crate::schema::weld_import::{WeldImportCoordinates, WeldImportFailedRow, Wel
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, Result, Session};
 use serde_json::Value;
-use solidcraft_doc::weld::{WeldRecord, next_number};
-use solidcraft_doc::weld_import::{RowError, read_points};
-use solidcraft_doc::weld_import_place::{DUPLICATE_DISTANCE, Options, place};
+use tanit_doc::weld::{WeldRecord, next_number};
+use tanit_doc::weld_import::{RowError, read_points};
+use tanit_doc::weld_import_place::{DUPLICATE_DISTANCE, Options, place};
 
 const CMD: &str = "weld.import_points";
 const CONTRACT: TypedContract<WeldImportPointsParams> = TypedContract::new();
@@ -48,14 +48,14 @@ fn import_points(s: &mut Session, p: &Value) -> Result<Value> {
     let WeldImportCoordinates::TopFace = params.coordinates;
     let bytes = match (params.text, params.path) {
         (Some(text), None) => text.into_bytes(),
-        (None, Some(path)) => solidcraft_io::vfs::read(&path, MAX_FILE_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
+        (None, Some(path)) => tanit_io::vfs::read(&path, MAX_FILE_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
         _ => return Err(bad(CMD, "give `text` or `path`, one of them")),
     };
     let rows = read_points(&bytes).map_err(|errors| refused(&errors))?;
     let options = Options { duplicate_distance: params.duplicate_distance.unwrap_or(DUPLICATE_DISTANCE), system: params.system };
     let state = s.world_state().map_err(|e| bad(CMD, e.to_string()))?;
     // The parts are the design's bodies; weld beads are display only and not among them (#24180 W77).
-    let parts: Vec<&solidcraft_doc::ModelBody> = state.bodies.iter().collect();
+    let parts: Vec<&tanit_doc::ModelBody> = state.bodies.iter().collect();
     let placement = place(&rows, &parts, &s.doc.welds, &options).map_err(|e| refused(&[e]))?;
     if placement.placed.is_empty() || (!placement.failed.is_empty() && !params.partial.unwrap_or(false)) {
         return Err(refused(&placement.failed));
@@ -64,7 +64,7 @@ fn import_points(s: &mut Session, p: &Value) -> Result<Value> {
     let mut welds = s.doc.welds.clone();
     let first = s.doc.next_item_id()?;
     let count = u64::try_from(placement.placed.len()).map_err(|e| bad(CMD, e.to_string()))?;
-    if first.saturating_add(count).saturating_sub(1) > solidcraft_doc::MAX_FEATURE_ID {
+    if first.saturating_add(count).saturating_sub(1) > tanit_doc::MAX_FEATURE_ID {
         return Err(bad(CMD, "too many document identities"));
     }
     let mut numbers = Vec::with_capacity(placement.placed.len());

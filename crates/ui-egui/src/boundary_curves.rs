@@ -23,11 +23,11 @@ use crate::dialogs::{Dialog, Kind};
 use crate::dialogs_surface::{Chain, Surf, Vec3};
 use crate::selection::{SelInput, items};
 use crate::tool_form::{Accessory, Field};
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::kernel::Continuity;
-use solidcraft_engine::{Sel, Session};
-use solidcraft_theme::Tokens;
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::kernel::Continuity;
+use tanit_engine::{Sel, Session};
+use tanit_theme::Tokens;
 
 /// What a curve's row set, kept on one pick of a curve on a body's edges: `input` (0 Curves, 1
 /// Cross curves), and the pick's `body` and `point` find the pick.
@@ -233,7 +233,7 @@ fn rows(app: &SolveApp, d: &mut Dialog, host: &mut impl ToolBody, i: usize) -> b
     // The shared continuity picker's labels and hover text, as the Continuity row shows them.
     let levels = crate::dialogs_surface::levels(&orders);
     let (labels, tip) = (levels.labels(), crate::dialogs_surface::continuity_help(levels, None));
-    let (min, max) = (solidcraft_engine::kernel::MIN_TANGENT_STRENGTH, solidcraft_engine::kernel::MAX_TANGENT_STRENGTH);
+    let (min, max) = (tanit_engine::kernel::MIN_TANGENT_STRENGTH, tanit_engine::kernel::MAX_TANGENT_STRENGTH);
     let strength_tip = tr!("ui.boundary_strength_tip", min = &min.to_string(), max = &max.to_string());
     let mut drafts: Vec<_> = listed
         .iter()
@@ -286,8 +286,8 @@ fn rows(app: &SolveApp, d: &mut Dialog, host: &mut impl ToolBody, i: usize) -> b
             fields.push(
                 Field::reference_card(&draft.key, &draft.summary, "surface_boundary", true, children)
                     .with_card_hover(&mut draft.hovered)
-                    .with_card_delete(solidcraft_ui_intent::form::CardDelete {
-                        tooltip: solidcraft_ui_text::tr_label("Remove"),
+                    .with_card_delete(tanit_ui_intent::form::CardDelete {
+                        tooltip: tanit_ui_text::tr_label("Remove"),
                         target: &draft.delete_target,
                         clicked: &mut draft.removed,
                     }),
@@ -304,7 +304,7 @@ fn rows(app: &SolveApp, d: &mut Dialog, host: &mut impl ToolBody, i: usize) -> b
     let mut remove = None;
     for (draft, curve) in drafts.into_iter().zip(&listed) {
         let sels: Vec<_> = curve.picks.iter().filter_map(|k| picks.get(*k)).collect();
-        if draft.hovered || solidcraft_ui_registry::count_of(&format!("dialog:list:{}:hovered", draft.id)) == Some(1.0) {
+        if draft.hovered || tanit_ui_registry::count_of(&format!("dialog:list:{}:hovered", draft.id)) == Some(1.0) {
             hovered = sels.first().map(|x| (*x).clone());
         }
         if draft.removed {

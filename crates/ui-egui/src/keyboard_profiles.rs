@@ -92,7 +92,7 @@ pub(crate) fn parse(id: &'static str, v: &Value) -> Result<Profile, String> {
     let mut mapped: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
     let mut reserved = Vec::new();
     for (command, value) in keys {
-        let Some(spec) = solidcraft_engine::find_command(command) else {
+        let Some(spec) = tanit_engine::find_command(command) else {
             log::warn!("keyboard profile `{id}`: no command `{command}`");
             continue;
         };
@@ -119,7 +119,7 @@ pub(crate) fn parse(id: &'static str, v: &Value) -> Result<Profile, String> {
     // and another command's only where the two can share a key (a sketch tool and a model command).
     let takes = |id: &str, key: &str| mapped.iter().any(|(other, keys)| *other != id && keymap::clash(other, id) && keys.iter().any(|k| k == key));
     let mut base = BTreeMap::new();
-    for spec in solidcraft_engine::command_specs() {
+    for spec in tanit_engine::command_specs() {
         let registered = keymap::default_keys(spec.id, spec.shortcut);
         let own = mapped.get(spec.id);
         if own.is_none_or(Vec::is_empty) && !registered.iter().any(|k| takes(spec.id, k)) {

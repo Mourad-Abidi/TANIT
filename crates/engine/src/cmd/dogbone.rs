@@ -1,9 +1,9 @@
 //! Dogbone reliefs: round bites a router's bit cuts into inside corners so that square parts
 //! seat in them (`solid.dogbone`).
 use serde_json::Value;
-use solidcraft_doc::dogbone::{DogboneSide, DogboneStyle, MAX_LENGTH};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::{BodyName, Dir, FacePick, FeatureKind, Position};
+use tanit_doc::dogbone::{DogboneSide, DogboneStyle, MAX_LENGTH};
+use tanit_doc::expr::Kind;
+use tanit_doc::{BodyName, Dir, FacePick, FeatureKind, Position};
 
 use super::CommandSpec;
 use super::features::built_length;

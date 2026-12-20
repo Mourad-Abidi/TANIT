@@ -15,8 +15,8 @@
 use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_kernel::{SmlibCheck, validity};
+use tanit_kernel::api::record::Vec3;
+use tanit_kernel::{SmlibCheck, validity};
 
 use super::*;
 
@@ -246,7 +246,7 @@ fn a_short_direction_in_the_face_is_kept() {
 
 /// A 40 × 40 sheet from `z` up `t`, centred on the z axis.
 fn sheet(z: f64, t: f64) -> Body {
-    solidcraft_kernel::box_solid(Vec3::new(-20.0, -20.0, z), Vec3::new(20.0, 20.0, z + t)).unwrap()
+    tanit_kernel::box_solid(Vec3::new(-20.0, -20.0, z), Vec3::new(20.0, 20.0, z + t)).unwrap()
 }
 
 /// The record face of a box whose plane holds `p`.
@@ -313,14 +313,14 @@ fn a_site_refuses_the_sizes_the_weld_refuses() {
 /// A cylinder-shell sector about Z between radii `ri` and `ro`, `z` from -15 to 15, from angle 0
 /// to 1 (radians).
 fn shell(ri: f64, ro: f64) -> Body {
-    let l = |a: [f64; 3], b: [f64; 3]| solidcraft_kernel::profiles::ProfileCurve::Line { start: a, end: b };
+    let l = |a: [f64; 3], b: [f64; 3]| tanit_kernel::profiles::ProfileCurve::Line { start: a, end: b };
     let p = [
         l([ri, 0.0, -15.0], [ro, 0.0, -15.0]),
         l([ro, 0.0, -15.0], [ro, 0.0, 15.0]),
         l([ro, 0.0, 15.0], [ri, 0.0, 15.0]),
         l([ri, 0.0, 15.0], [ri, 0.0, -15.0]),
     ];
-    solidcraft_kernel::profiles::revolve_curves(&p, [0.0; 3], [0.0, 0.0, 1.0], 1.0, true, None).unwrap()
+    tanit_kernel::profiles::revolve_curves(&p, [0.0; 3], [0.0, 0.0, 1.0], 1.0, true, None).unwrap()
 }
 
 /// cos 0.5 and sin 0.5: the direction at angle 0.5 (radians), the middle of the shells.
@@ -370,8 +370,8 @@ fn on_flat_sheets_the_weld_from_the_picks_is_the_site_s_weld() {
 /// clear of the sheet, and into it once moved 0.01 against `n` (a mark on another face of the
 /// sheet moves away from it, or was in it already).
 fn on_face_outside(mark: &Body, sheet: &Body, n: [f64; 3]) -> bool {
-    let into = |b: &Body| solidcraft_kernel::boolean(b, sheet, solidcraft_kernel::BoolOp::Intersect).unwrap().is_some();
-    let moved = solidcraft_kernel::transform_matrix(mark, solidcraft_kernel::affine::translation(n.map(|v| -0.01 * v)).unwrap()).unwrap();
+    let into = |b: &Body| tanit_kernel::boolean(b, sheet, tanit_kernel::BoolOp::Intersect).unwrap().is_some();
+    let moved = tanit_kernel::transform_matrix(mark, tanit_kernel::affine::translation(n.map(|v| -0.01 * v)).unwrap()).unwrap();
     !into(mark) && into(&moved)
 }
 
@@ -412,7 +412,7 @@ fn a_round_projection_on_sheets_apart_builds_as_found_with_the_gap_named() {
         }
     }
     let upper = sheet(1.5, 1.0);
-    let strip = solidcraft_kernel::box_solid(Vec3::new(-20.0, -3.0, 0.0), Vec3::new(20.0, 3.0, 1.5)).unwrap();
+    let strip = tanit_kernel::box_solid(Vec3::new(-20.0, -3.0, 0.0), Vec3::new(20.0, 3.0, 1.5)).unwrap();
     let oval = |at| Projection { at, shape: ProjectionShape::Elongated { b1: 3.2, l1: 8.0, along: [1.0, 0.0, 0.0] } };
     let mixed = [round[0], oval([-10.0, 0.0, 0.0]), Projection { at: [0.0, 10.0, 0.0], shape: ProjectionShape::Ring { d1: 4.5, di: 2.0 } }];
     for (below, picked) in [(&lower, &round[..]), (&lower, &mixed[..]), (&strip, &[oval([0.0; 3])][..])] {
@@ -466,9 +466,9 @@ fn a_ring_and_an_oval_on_sheets_far_apart_reach_the_far_sheet() {
 #[test]
 fn a_ring_and_an_oval_on_a_tilted_sheet_build_as_found_on_its_face() {
     let lower = sheet(0.0, 1.5);
-    let tilted = solidcraft_kernel::box_solid(Vec3::new(-20.0, -20.0, 1.5), Vec3::new(20.0, 20.0, 2.5)).unwrap();
-    let turn = solidcraft_kernel::affine::rotation([0.0, 0.0, 1.5], [0.0, 1.0, 0.0], 5f64.to_radians()).unwrap();
-    let tilted = solidcraft_kernel::transform_matrix(&tilted, turn).unwrap();
+    let tilted = tanit_kernel::box_solid(Vec3::new(-20.0, -20.0, 1.5), Vec3::new(20.0, 20.0, 2.5)).unwrap();
+    let turn = tanit_kernel::affine::rotation([0.0, 0.0, 1.5], [0.0, 1.0, 0.0], 5f64.to_radians()).unwrap();
+    let tilted = tanit_kernel::transform_matrix(&tilted, turn).unwrap();
     let face = face_at(&lower, [0.0; 3]);
     let ring = Projection { at: [5.0, 0.0, 0.0], shape: ProjectionShape::Ring { d1: 4.5, di: 2.0 } };
     let oval = Projection { at: [-5.0, 5.0, 0.0], shape: ProjectionShape::Elongated { b1: 3.2, l1: 8.0, along: [1.0, 0.0, 0.0] } };
@@ -526,7 +526,7 @@ fn round_projections_on_curved_sheets_are_spots_at_their_own_sites() {
             close(volume(&a.body), volume(&b.body), "a curved projection's mark");
             check(&a.body, "a curved projection's mark");
             for sheet in both {
-                assert!(solidcraft_kernel::boolean(&a.body, sheet, solidcraft_kernel::BoolOp::Intersect).unwrap().is_none(), "a mark inside a sheet");
+                assert!(tanit_kernel::boolean(&a.body, sheet, tanit_kernel::BoolOp::Intersect).unwrap().is_none(), "a mark inside a sheet");
             }
         }
     }
@@ -575,7 +575,7 @@ fn rings_and_ovals_on_curved_sheets_follow_the_faces() {
             assert!((va - vb).abs() <= 1e-2 * vb, "a curved mark against the flat one: {va} != {vb}");
             check(&a.body, "a curved ring's or oval's mark");
             for sheet in both {
-                assert!(solidcraft_kernel::boolean(&a.body, sheet, solidcraft_kernel::BoolOp::Intersect).unwrap().is_none(), "a mark inside a sheet");
+                assert!(tanit_kernel::boolean(&a.body, sheet, tanit_kernel::BoolOp::Intersect).unwrap().is_none(), "a mark inside a sheet");
             }
         }
     }
@@ -619,7 +619,7 @@ fn an_edge_zone_held_to_within_the_zone_tolerance_is_left_out_and_one_past_it_is
     let ring = Projection { at: on_shell(52.5, 13.0 - 1e-10), shape: ProjectionShape::Ring { d1: 4.0, di: 2.0 } };
     let got = projection_weld_on(both, 1, face, &[ring], None).unwrap().remove(0);
     assert_eq!((got.len(), zones(&got, "a ring's mark beside the shells' edge")), (4, 0), "a ring's core and band on both faces");
-    let tol = solidcraft_kernel::profiles::zone_tolerance().unwrap();
+    let tol = tanit_kernel::profiles::zone_tolerance().unwrap();
     // the oval's end, 5 past its centre, lies `room` inside the edge, its edge zone `room` wide
     let oval =
         |room: f64| Projection { at: on_shell(52.5, 10.0 - room), shape: ProjectionShape::Elongated { b1: 4.0, l1: 10.0, along: [0.0, 0.0, 1.0] } };
@@ -634,10 +634,10 @@ fn an_edge_zone_held_to_within_the_zone_tolerance_is_left_out_and_one_past_it_is
 #[test]
 fn rings_and_ovals_on_curved_sheets_follow_them_turned_and_read_back() {
     let (inner, outer) = (shell(50.0, 51.5), shell(51.5, 52.5));
-    let m = solidcraft_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
+    let m = tanit_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
     let m = [m[0], m[1], m[2], [m[3][0] + 10.0, m[3][1] - 20.0, m[3][2] + 5.0, 1.0]];
-    let moved = |b: &Body| Body::from_record(solidcraft_kernel::transform_matrix(b, m).unwrap().record().clone()).unwrap();
-    let at = |p: [f64; 3]| solidcraft_kernel::affine::apply_point(&m, p);
+    let moved = |b: &Body| Body::from_record(tanit_kernel::transform_matrix(b, m).unwrap().record().clone()).unwrap();
+    let at = |p: [f64; 3]| tanit_kernel::affine::apply_point(&m, p);
     let turn = |v: [f64; 3]| {
         let (o, a) = (at([0.0; 3]), at(v));
         [a[0] - o[0], a[1] - o[1], a[2] - o[2]]
@@ -669,10 +669,10 @@ fn rings_and_ovals_on_curved_sheets_follow_them_turned_and_read_back() {
 #[test]
 fn round_projections_on_curved_sheets_follow_them_turned_and_read_back() {
     let (inner, outer) = (shell(50.0, 51.5), shell(51.5, 52.5));
-    let m = solidcraft_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
+    let m = tanit_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
     let m = [m[0], m[1], m[2], [m[3][0] + 10.0, m[3][1] - 20.0, m[3][2] + 5.0, 1.0]];
-    let moved = |b: &Body| Body::from_record(solidcraft_kernel::transform_matrix(b, m).unwrap().record().clone()).unwrap();
-    let at = |p: [f64; 3]| solidcraft_kernel::affine::apply_point(&m, p);
+    let moved = |b: &Body| Body::from_record(tanit_kernel::transform_matrix(b, m).unwrap().record().clone()).unwrap();
+    let at = |p: [f64; 3]| tanit_kernel::affine::apply_point(&m, p);
     let build = |inner: &Body, outer: &Body, at: &dyn Fn([f64; 3]) -> [f64; 3]| {
         let (o, a) = (at([0.0; 3]), at([-HALF[0], -HALF[1], 0.0]));
         let face = outer.face_hits_by_ray(at(on_shell(60.0, 0.0)), [a[0] - o[0], a[1] - o[1], a[2] - o[2]]).unwrap()[0].face;

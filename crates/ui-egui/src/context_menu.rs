@@ -19,8 +19,8 @@ use egui::{Pos2, Rect};
 use egui::{Vec2, pos2, vec2};
 use serde::Serialize;
 use serde_json::{Value, json};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{
+use tanit_engine::geom::prelude::*;
+use tanit_engine::{
     Sel,
     doc::{FeatureKind, ModelBody},
 };
@@ -242,7 +242,7 @@ fn collision_menu(app: &SolveApp, target: serde_json::Value) -> Item {
 }
 
 pub(crate) fn cmd(app: &SolveApp, id: &str, label: &str) -> Item {
-    let info = solidcraft_engine::find_command(id).map(|c| c.info(&app.session));
+    let info = tanit_engine::find_command(id).map(|c| c.info(&app.session));
     let shortcut = match id {
         "edit.undo" | "edit.redo" => crate::keymap::keys(app, id).iter().map(|key| crate::ui_kit::chord_label(key)).collect::<Vec<_>>().join(", "),
         _ => crate::keymap::display_for(app, id).unwrap_or_default(),
@@ -250,9 +250,9 @@ pub(crate) fn cmd(app: &SolveApp, id: &str, label: &str) -> Item {
     Item {
         id: id.into(),
         label: if info.as_ref().is_some_and(|info| info.label == label) {
-            solidcraft_ui_text::tr_command(id, label)
+            tanit_ui_text::tr_command(id, label)
         } else {
-            solidcraft_ui_text::tr_label(label)
+            tanit_ui_text::tr_label(label)
         }
         .into(),
         shortcut,
@@ -268,8 +268,7 @@ pub(crate) fn cmd(app: &SolveApp, id: &str, label: &str) -> Item {
 
 /// Apply the engine's check for the argument represented by this row.
 pub(crate) fn checked_choice(app: &SolveApp, mut item: Item, current: &Value) -> Item {
-    item.checked =
-        item.params.as_ref().and_then(|params| solidcraft_engine::cmd::state::command_choice_checked(&app.session, &item.id, params, current));
+    item.checked = item.params.as_ref().and_then(|params| tanit_engine::cmd::state::command_choice_checked(&app.session, &item.id, params, current));
     item
 }
 
@@ -326,7 +325,7 @@ pub struct MenuState {
     /// Its measurement while it runs beside the window (#5203).
     pub props_measuring: Option<crate::design_properties::Measuring>,
     /// The selection the Properties window last looked at: it follows a new one.
-    pub props_follows: Option<Vec<solidcraft_engine::Sel>>,
+    pub props_follows: Option<Vec<tanit_engine::Sel>>,
     /// The viewport menu opened over something: it offers Select Other.
     pub over_geometry: bool,
     /// The plane under the cursor when the viewport menu opened: it offers a sketch on it.
@@ -344,7 +343,7 @@ pub struct MenuState {
     pub axis: Option<String>,
     /// The model line under the cursor when the sheet's menu opened: its view and the body that
     /// drew it, which Hide in This View leaves out of that view (#22107).
-    pub drawing_line: Option<(u64, solidcraft_engine::drawing_view::Shown)>,
+    pub drawing_line: Option<(u64, tanit_engine::drawing_view::Shown)>,
     /// The sketch of the 3D Brush stroke under the right-click.
     ink_sketch: Option<u64>,
     /// The exact point of the model under the right-click: Add Note Here anchors a note there.
@@ -399,7 +398,7 @@ pub struct Rename {
     /// Edited in the browser row itself, not in the floating box.
     pub(crate) inline: bool,
     pub(crate) inline_id: Option<egui::Id>,
-    /// The design it was begun in ([`solidcraft_engine::Session::uid`]): once another design is
+    /// The design it was begun in ([`tanit_engine::Session::uid`]): once another design is
     /// shown the rename is given up, as the same id there names something else.
     pub(crate) session: u64,
 }
@@ -593,7 +592,7 @@ pub(crate) fn body_feature(app: &SolveApp, body: &str) -> Option<u64> {
 /// Remove Tube ("Remove N Tubes") when every one of `bodies` is a member of one Frame Member; off
 /// while any of them is locked (`frame.remove_member` doesn't look at locks).
 fn remove_tube_item(app: &SolveApp, bodies: &[String]) -> Option<Item> {
-    if bodies.len() > solidcraft_engine::doc::frame::MAX_MEMBERS {
+    if bodies.len() > tanit_engine::doc::frame::MAX_MEMBERS {
         return None;
     }
     let id = body_feature(app, bodies.first()?)?;
@@ -604,7 +603,7 @@ fn remove_tube_item(app: &SolveApp, bodies: &[String]) -> Option<Item> {
     let members = bodies
         .iter()
         .map(|b| {
-            let line = solidcraft_engine::doc::frame::member_of_body(&app.session.doc, &st, f, b).ok()??;
+            let line = tanit_engine::doc::frame::member_of_body(&app.session.doc, &st, f, b).ok()??;
             (body_feature(app, b)? == id).then(|| json!({ "feature": id, "line": line }))
         })
         .collect::<Option<Vec<_>>>()?;
@@ -830,7 +829,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             act("proj.new_fieldcraft", "New Fieldcraft", "environment_map"),
         ],
         Target::ProjectEnvironment { kind } => {
-            let env = solidcraft_engine::doc::project_model::EnvironmentKind::from_key(kind);
+            let env = tanit_engine::doc::project_model::EnvironmentKind::from_key(kind);
             let label = env.map_or_else(|| "New Document".to_string(), |e| format!("New {} Document", e.label()));
             let icon = env.map_or("folder", |e| e.icon());
             vec![act("proj.env.new_doc", &label, icon).with(json!({"env": kind}))]
@@ -1008,7 +1007,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
     // Anything of the model selected: it can be kept as a named selection (#18716).
     if crate::browser::selection_savable(app, target) {
         v.push(Item::sep());
-        v.push(cmd(app, "named_selection.save", solidcraft_ui_text::tr("cmd.named_selection_save")).with(json!({})));
+        v.push(cmd(app, "named_selection.save", tanit_ui_text::tr("cmd.named_selection_save")).with(json!({})));
     }
     each_item(&mut v, &mut |item: &mut Item| {
         if item.id != "ui.appearance" {
@@ -1080,13 +1079,11 @@ fn picked_face_feature(app: &SolveApp) -> Option<u64> {
 
 /// The feature that made face `index` of this placed body.
 pub(crate) fn face_feature(app: &SolveApp, body: &ModelBody, index: usize) -> Option<u64> {
-    let names = solidcraft_engine::doc::naming::face_names(body);
+    let names = tanit_engine::doc::naming::face_names(body);
     let name = names.get(index)?;
-    let id = solidcraft_engine::doc::persistent_name::made_by(name)?;
+    let id = tanit_engine::doc::persistent_name::made_by(name)?;
     let owner = app.session.doc.feature(body.feature)?;
-    if matches!(owner.kind, solidcraft_engine::doc::FeatureKind::Import { .. } | solidcraft_engine::doc::FeatureKind::MeshImport { .. })
-        && id != owner.id
-    {
+    if matches!(owner.kind, tanit_engine::doc::FeatureKind::Import { .. } | tanit_engine::doc::FeatureKind::MeshImport { .. }) && id != owner.id {
         return None;
     }
     let doc = &app.session.doc;
@@ -1096,7 +1093,7 @@ pub(crate) fn face_feature(app: &SolveApp, body: &ModelBody, index: usize) -> Op
 /// Whether a transfer moves `body` out of `component`: its faces keep the names the features
 /// there gave them (Create Components from Bodies moves a body, not its features). A transfer
 /// that did not run leaves the body in `component`, which the caller accepts anyway.
-fn moved_from(doc: &solidcraft_engine::doc::Document, body: &str, component: u64) -> bool {
+fn moved_from(doc: &tanit_engine::doc::Document, body: &str, component: u64) -> bool {
     doc.features
         .iter()
         .any(|f| matches!(&f.kind, FeatureKind::BodyTransfer { bodies, from, .. } if *from == component && bodies.iter().any(|b| b == body)))
@@ -1201,7 +1198,7 @@ fn tool(app: &SolveApp, id: &str, label: &str, enabled: bool) -> Item {
 /// The sheet's menu in the Drawing workspace, laid out as a sketch's: what the selection takes
 /// (Edit, Delete), the tools, then Undo and Redo.
 fn drawing_items(app: &SolveApp) -> Vec<Item> {
-    use solidcraft_engine::doc::ids::encode;
+    use tanit_engine::doc::ids::encode;
     let mut v = Vec::new();
     let drawing = app.session.drawing("drawing.inspect").ok();
     let chosen: Vec<u64> = app
@@ -1553,9 +1550,9 @@ fn construction_feature(app: &SolveApp, name: &str) -> Option<u64> {
             f.name == name
                 && matches!(
                     f.kind,
-                    solidcraft_engine::doc::FeatureKind::ConstructionPlane { .. }
-                        | solidcraft_engine::doc::FeatureKind::ConstructionAxis { .. }
-                        | solidcraft_engine::doc::FeatureKind::ConstructionPoint { .. }
+                    tanit_engine::doc::FeatureKind::ConstructionPlane { .. }
+                        | tanit_engine::doc::FeatureKind::ConstructionAxis { .. }
+                        | tanit_engine::doc::FeatureKind::ConstructionPoint { .. }
                 )
         })
         .map(|f| f.id)
@@ -1685,8 +1682,8 @@ fn sketch_items(app: &SolveApp, id: u64, in_viewport: bool) -> Vec<Item> {
         .selection
         .iter()
         .filter_map(|sel| match sel {
-            solidcraft_engine::Sel::Feature { id }
-                if app.session.doc.feature(*id).is_some_and(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. })) =>
+            tanit_engine::Sel::Feature { id }
+                if app.session.doc.feature(*id).is_some_and(|f| matches!(f.kind, tanit_engine::doc::FeatureKind::Sketch { .. })) =>
             {
                 Some(id.to_string())
             }
@@ -1771,7 +1768,7 @@ fn used_by_item(app: &SolveApp, sketch: u64) -> Item {
 fn sketch_color_item(app: &SolveApp, id: u64, one: impl Fn(Item) -> Item) -> Item {
     let own = app.session.doc.sketch_color(id);
     let mut menu = one(cmd(app, "sketch.set_color", "Sketch Color"));
-    menu.children = solidcraft_engine::doc::component_color::PALETTE
+    menu.children = tanit_engine::doc::component_color::PALETTE
         .iter()
         .map(|&color| {
             let [r, g, b] = color;
@@ -1810,7 +1807,7 @@ fn plane_items(app: &SolveApp, id: u64) -> Vec<Item> {
     let Some(f) = app.session.doc.feature(id) else { return Vec::new() };
     let visible = !app.session.visibility.hidden_origin.contains(&f.name);
     let mut items = Vec::new();
-    if matches!(f.kind, solidcraft_engine::doc::FeatureKind::ConstructionPlane { .. }) {
+    if matches!(f.kind, tanit_engine::doc::FeatureKind::ConstructionPlane { .. }) {
         items.push(cmd(app, "sketch.create", "Create Sketch").with(json!({ "plane": f.name })));
         items.push(section_view_item(&f.name));
         items.push(Item::sep());
@@ -1867,7 +1864,7 @@ fn origin_point_items(app: &SolveApp, name: &str) -> Vec<Item> {
 /// An assembly joint: edit, drive, suppress, delete.
 fn joint_items(app: &SolveApp, id: u64) -> Vec<Item> {
     let Some(j) = app.session.doc.assembly.joints.iter().find(|j| j.id == id) else { return Vec::new() };
-    let rigid = j.kind == solidcraft_engine::doc::joints::JointKind::Rigid;
+    let rigid = j.kind == tanit_engine::doc::joints::JointKind::Rigid;
     // Show/Hide acts on every joint picked in the browser (this one among them).
     let mut joints = app.tree.picked_joints.clone();
     if !joints.contains(&id) {
@@ -2041,8 +2038,8 @@ fn occurrence_items(app: &SolveApp, path: &[u64]) -> Vec<Item> {
 fn view_gizmo_items(app: &SolveApp) -> Vec<Item> {
     // Midway between two faces, a Set as is refused, so its item is off too.
     let set = |face: &str, label: &str| {
-        let which = if face == "front" { solidcraft_viewport::FrameFace::Front } else { solidcraft_viewport::FrameFace::Top };
-        let ok = solidcraft_viewport::ViewFrame::set_from_view(&app.cam, which).is_some();
+        let which = if face == "front" { tanit_viewport::FrameFace::Front } else { tanit_viewport::FrameFace::Top };
+        let ok = tanit_viewport::ViewFrame::set_from_view(&app.cam, which).is_some();
         act("view.frame", label, "camera").with(json!({"set": face, "camera": app.cam})).on(ok)
     };
     let mut set_as = act("ui.setAs", tr!(app, "ui.set_as"), "camera");
@@ -2142,10 +2139,10 @@ fn component_items(app: &SolveApp, id: u64, occurrence: Option<u64>) -> Vec<Item
             turn_up_axis(oid, movable),
             // Capture Position also saves the joints' values, and Revert Position puts them back.
             cmd(app, "component.capture_position", "Capture Position")
-                .on(moved || joints.iter().any(|j| j.kind != solidcraft_engine::doc::joints::JointKind::Rigid)),
+                .on(moved || joints.iter().any(|j| j.kind != tanit_engine::doc::joints::JointKind::Rigid)),
             cmd(app, "component.revert_position", "Revert Position").on(moved
                 || app.session.uncaptured_joint_count() > 0
-                || joints.iter().any(|j| j.captured.is_some() && j.kind != solidcraft_engine::doc::joints::JointKind::Rigid)),
+                || joints.iter().any(|j| j.captured.is_some() && j.kind != tanit_engine::doc::joints::JointKind::Rigid)),
         ];
         // An imported assembly moves as one until its rigid group is released.
         if app.session.contents_held(id) {
@@ -2375,7 +2372,7 @@ fn group_items(app: &SolveApp, sketch: u64, group: &str, editing: bool) -> Vec<I
 }
 
 /// The links (projections, not text) owning the selected sketch entities.
-fn selected_links(sk: &solidcraft_engine::sketch::Sketch, ents: &[String]) -> Vec<String> {
+fn selected_links(sk: &tanit_engine::sketch::Sketch, ents: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for e in ents {
         let link = sk
@@ -2384,7 +2381,7 @@ fn selected_links(sk: &solidcraft_engine::sketch::Sketch, ents: &[String]) -> Ve
             .find(|c| c.id == *e)
             .and_then(|c| c.link.clone())
             .or_else(|| sk.points.iter().find(|p| p.id == *e).and_then(|p| p.link.clone()));
-        if let Some(link) = link.filter(|l| sk.link(l).is_some_and(|l| l.kind != solidcraft_engine::sketch::LinkKind::Text))
+        if let Some(link) = link.filter(|l| sk.link(l).is_some_and(|l| l.kind != tanit_engine::sketch::LinkKind::Text))
             && !out.contains(&link)
         {
             out.push(link);
@@ -2403,10 +2400,9 @@ fn explode_text(app: &SolveApp) -> Option<Item> {
 /// Break Link (#10417): projected geometry among the selection (a model edge or vertex, another
 /// sketch's curve) becomes normal sketch geometry, which Trim, drags and dimensions change like
 /// any other. Messages already send people here ("use Break Link on it"); text has Explode Text.
-fn break_link(app: &SolveApp, sk: &solidcraft_engine::sketch::Sketch, ents: &[String]) -> Option<Item> {
-    let projected = |link: Option<&String>| {
-        link.and_then(|l| sk.link(l)).is_some_and(|l| !matches!(l.source, solidcraft_engine::sketch::LinkSource::Text { .. }))
-    };
+fn break_link(app: &SolveApp, sk: &tanit_engine::sketch::Sketch, ents: &[String]) -> Option<Item> {
+    let projected =
+        |link: Option<&String>| link.and_then(|l| sk.link(l)).is_some_and(|l| !matches!(l.source, tanit_engine::sketch::LinkSource::Text { .. }));
     let linked: Vec<&str> = ents
         .iter()
         .filter_map(|id| match sk.curves.iter().find(|c| &c.id == id) {
@@ -2429,7 +2425,7 @@ fn alignment_items(selection: &[Sel]) -> Vec<Item> {
 /// Sketch entity items: construction, fix, delete, dimension and the constraints the selection
 /// can take.
 fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
-    use solidcraft_engine::sketch::{ConstraintKind, CurveKind};
+    use tanit_engine::sketch::{ConstraintKind, CurveKind};
     let Some(sid) = app.session.active_sketch else { return Vec::new() };
     let st = crate::open_meshing::session_world(&app.session);
     let Some(ss) = st.sketch(sid) else { return Vec::new() };
@@ -2497,7 +2493,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
                             || c.link.as_deref().and_then(|k| ss.sketch.link(k)).is_some_and(|k| {
                                 matches!(
                                     k.source,
-                                    solidcraft_engine::sketch::LinkSource::Axis { .. } | solidcraft_engine::sketch::LinkSource::SketchAxis { .. }
+                                    tanit_engine::sketch::LinkSource::Axis { .. } | tanit_engine::sketch::LinkSource::SketchAxis { .. }
                                 )
                             }))
                 })
@@ -2584,7 +2580,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
             ss.sketch
                 .curve_index(id)
                 .and_then(|i| ss.sketch.curves.get(i))
-                .is_some_and(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { .. }))
+                .is_some_and(|c| matches!(c.kind, tanit_engine::sketch::CurveKind::Line { .. }))
         })
         .cloned()
         .collect();
@@ -2761,7 +2757,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
             act("ui.verticalConstraint", "Vertical Constraint", "c_hv").with(json!({"points": points, "mode": "vertical", "if_redundant": "refuse"})),
         );
     }
-    let mut c: Vec<Item> = solidcraft_engine::command_specs()
+    let mut c: Vec<Item> = tanit_engine::command_specs()
         .into_iter()
         .filter(|spec| spec.tab == "SKETCH" && spec.panel == "CONSTRAINTS" && spec.id != "sketch.constraint.fix")
         // Two points, or a point and a line, have their own Horizontal and Vertical rows (`align`).
@@ -2771,7 +2767,7 @@ fn sketch_entity_items(app: &SolveApp) -> Vec<Item> {
         })
         .filter(|spec| spec.selection.is_some() && spec.disabled_refusal(&app.session).is_none())
         .filter_map(|spec| {
-            solidcraft_engine::sketch_selection::params_for(spec.id, &app.session, &geometry).map(|params| cmd(app, spec.id, spec.label).with(params))
+            tanit_engine::sketch_selection::params_for(spec.id, &app.session, &geometry).map(|params| cmd(app, spec.id, spec.label).with(params))
         })
         .collect();
     c.extend(align);
@@ -2992,21 +2988,20 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
             }
         }
         "ui.drawingEdit" => {
-            if let Some(object) = p.get("object").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode) {
+            if let Some(object) = p.get("object").and_then(Value::as_str).and_then(tanit_engine::doc::ids::decode) {
                 crate::drawing_workspace::edit(app, object, at);
             }
         }
         "ui.drawingHideBody" => {
-            if let Some(view) = p.get("view").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode)
-                && let Ok(body) =
-                    serde_json::from_value::<solidcraft_engine::doc::drawing_view::HiddenBody>(json!({"path": p["path"], "body": p["body"]}))
+            if let Some(view) = p.get("view").and_then(Value::as_str).and_then(tanit_engine::doc::ids::decode)
+                && let Ok(body) = serde_json::from_value::<tanit_engine::doc::drawing_view::HiddenBody>(json!({"path": p["path"], "body": p["body"]}))
                 && let Err(error) = crate::drawing_workspace::hide_body_in_view(app, view, body)
             {
                 app.set_status(error, true);
             }
         }
         "drawing.view.projected.planned" if item.params.is_some() => {
-            if let Some(parent) = p.get("parent").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode) {
+            if let Some(parent) = p.get("parent").and_then(Value::as_str).and_then(tanit_engine::doc::ids::decode) {
                 crate::drawing_workspace::start_projected(app, parent);
             }
         }
@@ -3179,7 +3174,7 @@ pub(crate) fn show_current_keys(app: &SolveApp, list: &mut [Item]) {
 /// axes, components' bodies, canvases, joints' glyphs). When some are shown and some hidden, all are hidden.
 /// A clicked folder takes precedence, and toggles its own visibility without changing its items.
 pub fn toggle_visibility(app: &mut SolveApp) {
-    use solidcraft_engine::doc::FeatureKind;
+    use tanit_engine::doc::FeatureKind;
     if crate::browser::toggle_picked_folder(app) {
         return;
     }
@@ -3307,7 +3302,7 @@ fn tangent_chain(app: &mut SolveApp) {
         let Sel::Edge { body, index, .. } = s else { continue };
         let Some(b) = st.body(body) else { continue };
         let m = b.mesh();
-        for i in m.tangent_chain(*index, solidcraft_engine::geom::TANGENT_CHAIN) {
+        for i in m.tangent_chain(*index, tanit_engine::geom::TANGENT_CHAIN) {
             let Some(e) = m.edges.get(i) else { continue };
             let Some(mid) = e.get(e.len() / 2).copied() else { continue };
             let x = Sel::Edge { body: body.clone(), index: i, point: mid };
@@ -3367,7 +3362,7 @@ pub(crate) fn commit_rename(app: &mut SolveApp, r: &Rename) -> Result<(), String
             let c = *c;
             let doc = &app.session.doc;
             let taken = |n: &str| doc.components.iter().any(|k| k.id != c && k.name == n);
-            let name = if taken(&name) { solidcraft_engine::doc::copy_name(&name, taken) } else { name };
+            let name = if taken(&name) { tanit_engine::doc::copy_name(&name, taken) } else { name };
             app.run("component.rename", json!({ "component": c, "name": name })).map(|_| ())
         }
         RenameWhat::Group(g) => app.run("browser.rename_group", json!({ "group": g, "name": name })).map(|_| ()),
@@ -3757,7 +3752,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::Timeline { feature: id } => feature(*id),
         Target::OriginPlane { name } => crate::prefs::OriginPlaneNames::PLANES.contains(&name.as_str()),
         Target::OriginAxis { name } => ["X", "Y", "Z"].contains(&name.as_str()),
-        Target::OriginPoint { name } => name == "O" || solidcraft_engine::origins::item(name).is_some_and(|(_, item)| item == "O"),
+        Target::OriginPoint { name } => name == "O" || tanit_engine::origins::item(name).is_some_and(|(_, item)| item == "O"),
         Target::Component { id } => component(*id),
         Target::Occurrence { path } => app.session.occurrence_placement(path).is_ok(),
         // The scope is the row it is under: the component's own, or one of its placements.
@@ -3773,7 +3768,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         }
         Target::Joint { id } => doc.assembly.joints.iter().any(|j| j.id == *id),
         Target::Link { index } => *index < doc.assembly.links.len(),
-        Target::ToolbarCommand { id } => solidcraft_engine::find_command(id).is_some(),
+        Target::ToolbarCommand { id } => tanit_engine::find_command(id).is_some(),
         Target::NamedView { name } => {
             doc.named_views.iter().any(|v| v.name == *name) || crate::browser::STANDARD_VIEWS.iter().any(|(label, _)| label == name)
         }
@@ -3787,7 +3782,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::FrameTubes => matches!(app.dialog.as_ref().map(|d| &d.kind), Some(crate::dialogs::Kind::Frame(m)) if !m.picked_tubes.is_empty()),
         Target::LoftOutline => crate::loft_handles::menu_valid(app),
         Target::ProjectRoot => true,
-        Target::ProjectEnvironment { kind } => solidcraft_engine::doc::project_model::EnvironmentKind::from_key(kind).is_some(),
+        Target::ProjectEnvironment { kind } => tanit_engine::doc::project_model::EnvironmentKind::from_key(kind).is_some(),
         Target::ProjectDocument { doc_id, .. } => app.project.document(doc_id).is_some(),
     };
     if found {
@@ -4049,7 +4044,7 @@ struct WorkspaceStyle {
     slug: &'static str,
     description: &'static str,
     tabs: &'static str,
-    ramp: Option<solidcraft_theme::AccentRamp>,
+    ramp: Option<tanit_theme::AccentRamp>,
 }
 
 fn workspace_style(item: &Item) -> Option<WorkspaceStyle> {
@@ -4063,7 +4058,7 @@ fn workspace_style(item: &Item) -> Option<WorkspaceStyle> {
     }
     let (slug, description, tabs, ramp) = match item.label.as_str() {
         "Design" => ("design", "ui.workspace_design_description", "ui.workspace_design_tabs", None),
-        "Render" => ("render", "ui.workspace_render_description", "ui.workspace_render_tabs", Some(solidcraft_theme::AccentRamp::Render)),
+        "Render" => ("render", "ui.workspace_render_description", "ui.workspace_render_tabs", Some(tanit_theme::AccentRamp::Render)),
         "Drawing" => ("drawing", "ui.workspace_drawing_description", "ui.workspace_drawing_tabs", None),
         _ => return None,
     };
@@ -4078,17 +4073,9 @@ fn workspace_rows(list: Vec<Item>) -> Vec<Item> {
         let Some(style) = workspace_style(&item) else { return item };
         item.aliases.push(format!("workspace:menu:{}", style.slug));
         // Translate each tab even when this composed message falls back to English.
-        let tabs = solidcraft_ui_text::tr_by_id(style.tabs)
-            .split('·')
-            .map(|label| solidcraft_ui_text::tr_label(label.trim()))
-            .collect::<Vec<_>>()
-            .join(" · ");
+        let tabs = tanit_ui_text::tr_by_id(style.tabs).split('·').map(|label| tanit_ui_text::tr_label(label.trim())).collect::<Vec<_>>().join(" · ");
         let badge = (item.shortcut == "current").then(|| tr!("ui.workspace_current").to_string());
-        item.detail(crate::ui_kit::ItemDetail {
-            lines: vec![solidcraft_ui_text::tr_by_id(style.description).to_string(), tabs],
-            badge,
-            ramp: style.ramp,
-        })
+        item.detail(crate::ui_kit::ItemDetail { lines: vec![tanit_ui_text::tr_by_id(style.description).to_string(), tabs], badge, ramp: style.ramp })
     }));
     rows
 }
@@ -4242,7 +4229,7 @@ mod tests {
     /// dimension, as the menu item does.
     #[test]
     fn toggle_diameter_from_a_shortcut_acts_on_the_selected_dimension() {
-        use solidcraft_engine::sketch::ConstraintKind;
+        use tanit_engine::sketch::ConstraintKind;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -4273,7 +4260,7 @@ mod tests {
     /// both ways; a line's length does not.
     #[test]
     fn a_circle_dimension_menu_toggles_radius_and_diameter() {
-        use solidcraft_engine::sketch::ConstraintKind;
+        use tanit_engine::sketch::ConstraintKind;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -4338,7 +4325,7 @@ mod tests {
     /// distance between two ordinary lines does not.
     #[test]
     fn a_distance_from_a_construction_line_offers_the_diameter_toggle() {
-        use solidcraft_engine::sketch::ConstraintKind;
+        use tanit_engine::sketch::ConstraintKind;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -4603,7 +4590,7 @@ mod tests {
     #[test]
     fn selection_filter_from_command_search_offers_its_modes_not_a_missing_mode_error() {
         // #11505: command search started select.filter with no parameters, which could only fail.
-        use solidcraft_engine::PickMode;
+        use tanit_engine::PickMode;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.status = None;
@@ -4655,7 +4642,7 @@ mod tests {
         };
         assert_eq!(current(&h), ["Faces & edges"]);
         h.call("ui.menuPick", json!({"item":"Parts"}));
-        assert_eq!(h.app.ui.pick_mode, solidcraft_engine::PickMode::Parts);
+        assert_eq!(h.app.ui.pick_mode, tanit_engine::PickMode::Parts);
         assert!(h.app.viewport.context_menu.is_none());
         h.call("ui.start", json!({"command":"select.mode"}));
         assert_eq!(current(&h), ["Parts"]);
@@ -4666,7 +4653,7 @@ mod tests {
     #[test]
     fn line_offset_context_menu_breaks_association_and_allows_trim() {
         use cad_values::Vec2;
-        use solidcraft_engine::sketch::Shape;
+        use tanit_engine::sketch::Shape;
 
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
@@ -4799,7 +4786,7 @@ mod tests {
             let sk = &state.sketch(sid).unwrap().sketch;
             // Its fit points, not their tangent handles (#6502).
             match &sk.curves[sk.curve_index(id).unwrap()].kind {
-                solidcraft_engine::sketch::CurveKind::Spline { pts, .. } => pts.len(),
+                tanit_engine::sketch::CurveKind::Spline { pts, .. } => pts.len(),
                 kind => kind.point_ids().len(),
             }
         };
@@ -4862,7 +4849,7 @@ mod tests {
             let state = h.app.session.world_state().unwrap();
             let sk = &state.sketch(sid).unwrap().sketch;
             // Its fit points, not their tangent handles (#6502), which go with a removed point.
-            let solidcraft_engine::sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index(&fit).unwrap()].kind else { panic!("a spline") };
+            let tanit_engine::sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index(&fit).unwrap()].kind else { panic!("a spline") };
             pts.iter().map(|i| sk.point(*i).unwrap()).collect::<Vec<_>>()
         };
         h.call("ui.view", json!({"view":"top"}));
@@ -5009,7 +4996,7 @@ mod tests {
         assert!(h.app.cam.back().dist(flat.plane_normal.unwrap()) < 2e-6);
         assert_eq!((h.app.cam.distance, h.app.cam.fov), (before.distance, before.fov));
         assert!(h.app.viewport.context_menu.is_none());
-        assert_eq!(solidcraft_ui_text::Locale::for_language("ja").label("Normal to Selection"), "選択アイテムに垂直");
+        assert_eq!(tanit_ui_text::Locale::for_language("ja").label("Normal to Selection"), "選択アイテムに垂直");
         // Ctrl+8 and the context menu share Look At, including its repeat-to-flip behavior.
         h.step(&json!({"key":"8","cmd":true})).unwrap();
         h.frames(90);
@@ -5283,7 +5270,7 @@ mod tests {
 
     #[test]
     fn disabled_radial_menu_does_not_capture_right_button_hold() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), Default::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
         let ctx = crate::fonts::test_context();
         let point = pos2(600.0, 400.0);
         app.viewport.mouse = Some(point);
@@ -5967,7 +5954,7 @@ mod workspace_menu_tests {
             })
             .collect();
         assert_eq!(titles.len(), 1, "workspace titles must never be drawn twice");
-        assert_eq!(titles[0].galley.job.sections[0].format.font_id, egui::FontId::proportional(solidcraft_theme::Tokens::get().font_label));
+        assert_eq!(titles[0].galley.job.sections[0].format.font_id, egui::FontId::proportional(tanit_theme::Tokens::get().font_label));
     }
 
     #[test]
@@ -6113,12 +6100,12 @@ mod workspace_menu_tests {
         assert_eq!(faces, ["Front", "Top"]);
         // Looking straight at a face Set as is on; midway between two faces (Home is one) it is off.
         let mut face = h.app.cam;
-        face.set_view(solidcraft_viewport::StandardView::Front);
+        face.set_view(tanit_viewport::StandardView::Front);
         h.app.cam = face;
         let rows = items(&h.app, &Target::ViewGizmo);
         let set_as = rows.iter().find(|i| i.label == "Set as").expect("a Set as row");
         assert!(set_as.children.iter().all(|c| c.enabled), "on at a face");
-        h.app.cam = solidcraft_viewport::Camera::default();
+        h.app.cam = tanit_viewport::Camera::default();
         let rows = items(&h.app, &Target::ViewGizmo);
         let set_as = rows.iter().find(|i| i.label == "Set as").expect("a Set as row");
         assert!(set_as.children.iter().all(|c| !c.enabled), "off midway between faces");
@@ -6149,7 +6136,7 @@ mod workspace_menu_tests {
         assert_eq!(crate::refused_part::needs_repair_among(&h.app.session.model, &st, ["Clean"]), None);
         // When placement fails (`session_world` returns an empty state), root bodies still fall back to `model.state()`.
         assert_eq!(
-            crate::refused_part::needs_repair_among(&h.app.session.model, &solidcraft_engine::doc::ModelState::default(), ["Bloco"]),
+            crate::refused_part::needs_repair_among(&h.app.session.model, &tanit_engine::doc::ModelState::default(), ["Bloco"]),
             Some("Bloco".to_string())
         );
 
@@ -6183,7 +6170,7 @@ mod workspace_menu_tests {
     /// never guess.
     #[test]
     fn selected_circle_or_arc_toggles_unique_radial_dimension() {
-        use solidcraft_engine::sketch::ConstraintKind;
+        use tanit_engine::sketch::ConstraintKind;
         let mut h = crate::scenario::Harness::new();
         h.app.home.open = false;
         h.app.run("sketch.create", json!({"plane": "XY"})).unwrap();

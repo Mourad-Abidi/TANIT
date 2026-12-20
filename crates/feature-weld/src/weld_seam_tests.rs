@@ -12,8 +12,8 @@
 use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_kernel::{BoolOp, SmlibCheck, affine, box_solid, validity};
+use tanit_kernel::api::record::Vec3;
+use tanit_kernel::{BoolOp, SmlibCheck, affine, box_solid, validity};
 
 use super::*;
 use crate::weld_spot::{SpotNotice, SpotRefusal};
@@ -337,7 +337,7 @@ fn a_path_passing_a_face_edge_is_refused_with_the_width_that_fits() {
     let lower = sheet(0.0, 1.5);
     let plate = sheet(1.5, 1.0);
     let notch = block([-2.0, 1.5, 1.0], [4.0, 30.0, 2.0]);
-    let upper = solidcraft_kernel::boolean(&plate, &notch, BoolOp::Cut).unwrap().unwrap();
+    let upper = tanit_kernel::boolean(&plate, &notch, BoolOp::Cut).unwrap().unwrap();
     let got = site(&[&lower, &upper], 0, [-15.0, 0.0, 0.0], &[SeamPiece::Line { to: [15.0, 0.0, 0.0] }]);
     let Err(SeamRefusal::PastFaceEdge { piece: 0, sheet: 1, width, fits, .. }) = got else {
         panic!("{got:?}");
@@ -354,7 +354,7 @@ fn an_edge_zone_near_a_face_edge_is_drawn_only_as_far_as_the_room() {
     let lower = sheet(0.0, 1.5);
     let plate = sheet(1.5, 1.0);
     let notch = block([-2.0, 1.5, 1.0], [4.0, 30.0, 2.0]);
-    let upper = solidcraft_kernel::boolean(&plate, &notch, BoolOp::Cut).unwrap().unwrap();
+    let upper = tanit_kernel::boolean(&plate, &notch, BoolOp::Cut).unwrap().unwrap();
     let start = [-15.0, 0.0, 0.0];
     let s = seam_site(&[&lower, &upper], 0, face_at(&lower, start), start, &[SeamPiece::Line { to: [15.0, 0.0, 0.0] }], 2.9).unwrap();
     assert!((s.room - 1.5).abs() < 1e-6, "room {}", s.room);
@@ -404,15 +404,15 @@ fn a_joint_off_the_face_is_refused_at_that_joint() {
 /// The sheet from `z = 1.5` up 1, tilted `deg` about `axis` through `(0, 0, 1.5)`.
 fn tilted(axis: [f64; 3], deg: f64) -> Body {
     let b = block([-20.0, -20.0, 1.5], [40.0, 40.0, 1.0]);
-    solidcraft_kernel::transform_matrix(&b, affine::rotation([0.0, 0.0, 1.5], axis, deg.to_radians()).unwrap()).unwrap()
+    tanit_kernel::transform_matrix(&b, affine::rotation([0.0, 0.0, 1.5], axis, deg.to_radians()).unwrap()).unwrap()
 }
 
 /// Whether `mark` lies on the outside of `sheet` against its face with unit outward normal `n`:
 /// clear of the sheet, and into it once moved 0.01 against `n` (a mark on another face of the
 /// sheet moves away from it, or was in it already).
 fn on_face_outside(mark: &Body, sheet: &Body, n: [f64; 3]) -> bool {
-    let into = |b: &Body| solidcraft_kernel::boolean(b, sheet, solidcraft_kernel::BoolOp::Intersect).unwrap().is_some();
-    let moved = solidcraft_kernel::transform_matrix(mark, solidcraft_kernel::affine::translation(n.map(|v| -0.01 * v)).unwrap()).unwrap();
+    let into = |b: &Body| tanit_kernel::boolean(b, sheet, tanit_kernel::BoolOp::Intersect).unwrap().is_some();
+    let moved = tanit_kernel::transform_matrix(mark, tanit_kernel::affine::translation(n.map(|v| -0.01 * v)).unwrap()).unwrap();
     !into(mark) && into(&moved)
 }
 

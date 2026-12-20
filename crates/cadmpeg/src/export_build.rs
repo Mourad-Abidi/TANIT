@@ -61,8 +61,8 @@ use cadmpeg_ir::scalar::{FiniteReal, PositiveLength};
 use cadmpeg_ir::tessellation::{Meshed, Tessellation, TessellationMesh, TessellationTriangleGroup};
 use cadmpeg_ir::topology::{Body, BodyKind, Color};
 use cadmpeg_ir::transform::Transform;
-use solidcraft_doc::Mat;
-use solidcraft_doc::appearance::Look;
+use tanit_doc::Mat;
+use tanit_doc::appearance::Look;
 
 use crate::{BodyMass, ExportBody, ExportModel, ExportOptions};
 
@@ -143,7 +143,7 @@ pub(crate) fn design_for(
     name: &str,
     writes: Writes,
 ) -> Result<Built, BuildError> {
-    let _span = solidcraft_profile::span("cadmpeg", "export_build.design");
+    let _span = tanit_profile::span("cadmpeg", "export_build.design");
     let root = clean(&model.name).or_else(|| clean(name)).unwrap_or_else(|| "Design".into());
     let mut b = Builder::new(model, options, writes);
     let structure = model.structure.as_ref();
@@ -417,7 +417,7 @@ impl<'a> Builder<'a> {
             return None;
         }
         let to_mesh = match &b.offset {
-            Some(offset) => solidcraft_doc::mat_mul(offset, &b.source_transform),
+            Some(offset) => tanit_doc::mat_mul(offset, &b.source_transform),
             None => b.source_transform,
         };
         Some((first, to_mesh))
@@ -767,7 +767,7 @@ impl<'a> Builder<'a> {
         let has_bodies = |b: &Self, d: &ProductDefinitionId| {
             b.owners.get(d).and_then(|&i| b.ir.model.product_definitions.get(i)).is_some_and(|d| !d.bodies.is_empty())
         };
-        let mut stack = vec![(0u64, Vec::new(), design.clone(), solidcraft_doc::IDENTITY)];
+        let mut stack = vec![(0u64, Vec::new(), design.clone(), tanit_doc::IDENTITY)];
         let mut placed_ids: HashMap<Vec<u64>, (Vec<cadmpeg_ir::ids::OccurrenceId>, Mat)> = HashMap::new();
         let mut made = 0usize;
         let mut wrappers = 0usize;
@@ -805,7 +805,7 @@ impl<'a> Builder<'a> {
                 // The occurrences along the path, outermost first, and where the path puts its part.
                 let mut ids = placed_ids.get(&path).map(|(ids, _)| ids.clone()).unwrap_or_default();
                 ids.push(id);
-                let at = solidcraft_doc::mat_mul(&world, &o.transform);
+                let at = tanit_doc::mat_mul(&world, &o.transform);
                 placed_ids.insert(placed.clone(), (ids, at));
                 stack.push((o.component, placed, target, at));
             }
@@ -814,8 +814,8 @@ impl<'a> Builder<'a> {
         if cut {
             self.warnings.push(format!(
                 "the assembly is too large or too deep: placements past {} levels or {} in all were left out",
-                solidcraft_doc::MAX_PLACEMENT_DEPTH,
-                solidcraft_doc::MAX_PLACEMENTS
+                tanit_doc::MAX_PLACEMENT_DEPTH,
+                tanit_doc::MAX_PLACEMENTS
             ));
         }
         if self.physics
@@ -1116,7 +1116,7 @@ impl<'a> Builder<'a> {
         let written = self.tessellation(&prefix, id.as_ref(), &mesh, &face_looks, coordinates);
         if written.is_err() {
             // Not written, so its size is not the file's.
-            let solidcraft_geom::Mesh { triangles, .. } = mesh;
+            let tanit_geom::Mesh { triangles, .. } = mesh;
             self.refund(mesh.positions.len(), triangles.len());
         }
         match written {
@@ -1181,7 +1181,7 @@ impl<'a> Builder<'a> {
     }
 
     /// `b`'s mesh at the export's quality, within the file's size cap.
-    fn mesh(&mut self, b: &ExportBody, shown: &str) -> Result<solidcraft_geom::Mesh, Unmeshed> {
+    fn mesh(&mut self, b: &ExportBody, shown: &str) -> Result<tanit_geom::Mesh, Unmeshed> {
         let Some(given) = b.mesh.as_ref() else {
             if !self.wanted.contains(&self.index) {
                 self.wanted.push(self.index);
@@ -1189,7 +1189,7 @@ impl<'a> Builder<'a> {
             return Err(Unmeshed::Wanted);
         };
         let mesh = given.clone().map_err(|e| Unmeshed::Failed(format!("could not be meshed: {e}")))?;
-        let solidcraft_geom::Mesh { triangles, .. } = &mesh;
+        let tanit_geom::Mesh { triangles, .. } = &mesh;
         if triangles.is_empty() {
             return Err(Unmeshed::Failed("could not be meshed: no face gave triangles".into()));
         }
@@ -1228,11 +1228,11 @@ impl<'a> Builder<'a> {
         &mut self,
         prefix: &str,
         body: Option<&BodyId>,
-        mesh: &solidcraft_geom::Mesh,
+        mesh: &tanit_geom::Mesh,
         face_looks: &BTreeMap<u32, AppearanceId>,
         coordinates: Option<cadmpeg_ir::tessellation::TextureCoordinates>,
     ) -> Result<(), String> {
-        let solidcraft_geom::Mesh { triangles, tri_face, .. } = mesh;
+        let tanit_geom::Mesh { triangles, tri_face, .. } = mesh;
         if triangles.is_empty() {
             return Err("its mesh has no triangles".into());
         }
@@ -1313,7 +1313,7 @@ pub(crate) enum Unmeshed {
 /// Whether a body of a meshes-only export (`meshes_only`) whose mesh failed (`made`) is written
 /// as its exact shape: only when it has one (it is not a mesh body, `is_mesh`), and only when the
 /// mesh failed, not when it passed the size cap.
-pub(crate) fn shape_instead(made: &Result<solidcraft_geom::Mesh, Unmeshed>, meshes_only: bool, is_mesh: bool) -> bool {
+pub(crate) fn shape_instead(made: &Result<tanit_geom::Mesh, Unmeshed>, meshes_only: bool, is_mesh: bool) -> bool {
     meshes_only && !is_mesh && matches!(made, Err(Unmeshed::Failed(_)))
 }
 
@@ -1322,11 +1322,11 @@ pub(crate) fn shape_instead(made: &Result<solidcraft_geom::Mesh, Unmeshed>, mesh
 /// take is (the file's writer meshes it). The size cap stays fatal, and so does a failed mesh of a
 /// body with no exact shape, which has nothing else to be written as.
 pub(crate) fn kept_without_mesh(
-    made: Result<solidcraft_geom::Mesh, Unmeshed>,
+    made: Result<tanit_geom::Mesh, Unmeshed>,
     has_brep: bool,
     shown: &str,
     warnings: &mut Vec<String>,
-) -> Result<Option<solidcraft_geom::Mesh>, String> {
+) -> Result<Option<tanit_geom::Mesh>, String> {
     match made {
         Ok(mesh) => Ok(Some(mesh)),
         Err(Unmeshed::Failed(e)) if has_brep => {
@@ -1400,7 +1400,7 @@ mod tests {
     fn a_mesh_not_written_is_not_charged() {
         let model = flat("Unwritten", Vec::new());
         let mut b = Builder::new(&model, &ExportOptions::default(), Writes::USD);
-        let mesh = solidcraft_geom::Mesh { positions: vec![cad_values::Vec3::new(0.0, 0.0, 0.0); 3], ..Default::default() };
+        let mesh = tanit_geom::Mesh { positions: vec![cad_values::Vec3::new(0.0, 0.0, 0.0); 3], ..Default::default() };
         assert!(b.charge(mesh.positions.len(), mesh.triangles.len()).is_some());
         assert_eq!(b.bytes, 3 * BYTES_PER_POINT);
         assert!(b.tessellation("solidcraft:body-000000000", None, &mesh, &BTreeMap::new(), None).is_err());

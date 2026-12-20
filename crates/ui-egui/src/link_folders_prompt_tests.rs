@@ -69,9 +69,9 @@ fn many_folders_scroll_and_keep_the_buttons_on_screen() {
 #[test]
 fn no_language_shows_a_placeholder_in_the_question() {
     let _h = Harness::new();
-    assert!(!solidcraft_ui_text::locales().is_empty(), "the catalogs are installed");
-    for catalog in solidcraft_ui_text::locales() {
-        let text = solidcraft_ui_text::Locale::for_language(catalog.id).text("linked_files.other_folders_detail");
+    assert!(!tanit_ui_text::locales().is_empty(), "the catalogs are installed");
+    for catalog in tanit_ui_text::locales() {
+        let text = tanit_ui_text::Locale::for_language(catalog.id).text("linked_files.other_folders_detail");
         assert!(!text.contains('{'), "{}: {text}", catalog.id);
     }
 }

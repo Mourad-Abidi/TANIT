@@ -7,10 +7,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{Painter, Shape};
-use solidcraft_engine::doc::point_cloud::Keep;
-use solidcraft_engine::doc::point_cloud::{ColorBy, On, PLAIN, PointCloud, Source, byte};
-use solidcraft_engine::doc::point_cloud_distribution::color_range_by;
-use solidcraft_viewport_gpu::view::{Cell, CloudFilter, CloudStyle, ColorMode, FILTERS, GpuCloud, cloud_cell};
+use tanit_engine::doc::point_cloud::Keep;
+use tanit_engine::doc::point_cloud::{ColorBy, On, PLAIN, PointCloud, Source, byte};
+use tanit_engine::doc::point_cloud_distribution::color_range_by;
+use tanit_viewport_gpu::view::{Cell, CloudFilter, CloudStyle, ColorMode, FILTERS, GpuCloud, cloud_cell};
 
 use crate::SolveApp;
 use crate::browser::point_cloud_tracks::{Ask, Paint, Tracks};
@@ -239,7 +239,7 @@ pub fn gpu_clouds(app: &SolveApp, ctx: &egui::Context) -> Vec<GpuCloud> {
     RECORDS.with(|m| {
         let mut m = m.borrow_mut();
         m.retain(|id, _| doc.point_clouds.iter().any(|c| u64::from(c.id) == *id));
-        solidcraft_engine::view::shown_point_clouds(&app.session)
+        tanit_engine::view::shown_point_clouds(&app.session)
             .map(|raw_c| {
                 let previewed = crate::dialogs_scan_align::preview_cloud_transform(app, raw_c.id.into()).map(|next| {
                     let mut c = raw_c.clone();
@@ -272,7 +272,7 @@ pub fn show(app: &SolveApp, painter: &Painter, proj: &Proj) {
     if app.viewport.gpu.is_some() {
         return;
     }
-    let clouds: Vec<&PointCloud> = solidcraft_engine::view::shown_point_clouds(&app.session).collect();
+    let clouds: Vec<&PointCloud> = tanit_engine::view::shown_point_clouds(&app.session).collect();
     let total: usize = clouds.iter().map(|c| c.len()).sum();
     if total == 0 {
         return;
@@ -316,7 +316,7 @@ mod tests {
         assert!(crate::browser::is_open(&h.app, "point_clouds", true));
         let first = gpu_clouds(&h.app, &h.ctx);
         assert_eq!(first.len(), 1);
-        let size = solidcraft_viewport_gpu::view::CELL_SIZE;
+        let size = tanit_viewport_gpu::view::CELL_SIZE;
         assert_eq!((first[0].dots.len(), first[0].segments.len()), (2 * size, 0));
         // The second point: at x = 10, green.
         assert_eq!(&first[0].dots[size..size + 4], &10f32.to_le_bytes());
@@ -335,13 +335,13 @@ mod tests {
         let wider = gpu_clouds(&h.app, &h.ctx);
         assert_eq!((wider[0].version, wider[0].style.range), (ramp[0].version, [0.0, 2.0]), "a new range uploads nothing");
         // Hidden, alone or with its folder: nothing drawn; the view frames it while shown.
-        assert!(!solidcraft_engine::view::bounds(&h.app.session).unwrap().is_empty());
+        assert!(!tanit_engine::view::bounds(&h.app.session).unwrap().is_empty());
         let first_bounds = crate::viewport::model_bounds(&h.app);
         assert!(!first_bounds.is_empty());
         assert_eq!(crate::viewport::model_bounds(&h.app), first_bounds, "cached sketch bounds keep the point cloud extent");
         h.app.run("pointcloud.edit", serde_json::json!({"cloud": id, "visible": false})).unwrap();
         assert!(gpu_clouds(&h.app, &h.ctx).is_empty());
-        assert!(solidcraft_engine::view::bounds(&h.app.session).unwrap().is_empty());
+        assert!(tanit_engine::view::bounds(&h.app.session).unwrap().is_empty());
         assert!(crate::viewport::model_bounds(&h.app).is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }

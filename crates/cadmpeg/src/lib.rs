@@ -70,11 +70,11 @@ pub struct DesignHistory {
     /// `Axis` names, by pattern object name: cadmpeg (0.6.6 and still 0.6.7) takes such an axis's
     /// direction from the third column of its placement, where a FreeCAD origin axis runs along
     /// the first.
-    pub pattern_axes: std::collections::HashMap<String, (solidcraft_kernel::api::record::Vec3, solidcraft_kernel::api::record::Vec3)>,
+    pub pattern_axes: std::collections::HashMap<String, (tanit_kernel::api::record::Vec3, tanit_kernel::api::record::Vec3)>,
     /// A point on each model edge a feature's pick resolves to (cadmpeg states the edges a pick
     /// names in the current model, where it resolves them), in model coordinates: its carrier at
     /// the middle of its range. An edge whose point cannot be computed is absent.
-    pub edge_points: std::collections::HashMap<String, solidcraft_kernel::api::record::Vec3>,
+    pub edge_points: std::collections::HashMap<String, tanit_kernel::api::record::Vec3>,
     /// How many B-rep faces the file's model holds. None: the file has no solid or surface to
     /// import, only sketches or other edges.
     pub faces: usize,
@@ -91,9 +91,9 @@ pub struct MeshPlace {
 /// An OpenUSD file read as mesh bodies and a component plan.
 #[derive(Clone, Debug)]
 pub struct MeshScene {
-    pub meshes: Vec<solidcraft_doc::MeshData>,
+    pub meshes: Vec<tanit_doc::MeshData>,
     /// Each mesh body's look from its material or display colour (`None`: neither).
-    pub looks: Vec<Option<solidcraft_doc::appearance::Look>>,
+    pub looks: Vec<Option<tanit_doc::appearance::Look>>,
     /// The components, by name.
     pub slots: Vec<String>,
     pub places: Vec<MeshPlace>,
@@ -170,7 +170,7 @@ pub fn formats() -> &'static [FormatInfo] {
 /// The format `bytes` are, from their contents alone (no file name is consulted): `None` when
 /// they are none of [`Format`]'s, a STEP file included.
 pub fn detect(bytes: &[u8]) -> Option<Format> {
-    solidcraft_kernel::guard("cadmpeg detect", || Ok(decode::contents_format(bytes))).ok().flatten()
+    tanit_kernel::guard("cadmpeg detect", || Ok(decode::contents_format(bytes))).ok().flatten()
 }
 
 /// How [`import`] reads a file.
@@ -205,7 +205,7 @@ impl ImportOptions {
 /// The native system ID of an IGES global section, each field read as UTF-8 only after the
 /// byte-counted fields are split: decoding the lines first would change their lengths.
 fn utf8_iges_system(global: &[u8]) -> String {
-    solidcraft_kernel::iges_native_system_bytes(global, &|field| String::from_utf8_lossy(field).into_owned())
+    tanit_kernel::iges_native_system_bytes(global, &|field| String::from_utf8_lossy(field).into_owned())
 }
 
 /// A file read by [`import`].
@@ -217,7 +217,7 @@ pub struct Imported {
     /// on a hidden layer is hidden), the parts given as triangles alone as mesh records, the
     /// product tree with its placements, and per-body warnings. `system` is the program that
     /// wrote the file.
-    pub records: solidcraft_kernel::ImportRecords,
+    pub records: tanit_kernel::ImportRecords,
     /// What cadmpeg could not bring over from the file, and what its check of the model found.
     pub warnings: Vec<String>,
     /// The bodies whose B-rep could not be read from the file, each with the reason, and the
@@ -277,7 +277,7 @@ pub enum ExchangeError {
 /// where they say which format they are, and they must be `format`: a caller that has only a file
 /// name asks [`detect`] first. The file name's extension decides only when the contents do not say.
 pub fn import(bytes: &[u8], format: Format, options: &ImportOptions) -> Result<Imported, ExchangeError> {
-    solidcraft_kernel::guard("cadmpeg import", || Ok(read(bytes, format, options))).unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
+    tanit_kernel::guard("cadmpeg import", || Ok(read(bytes, format, options))).unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
 }
 
 fn read(bytes: &[u8], format: Format, options: &ImportOptions) -> Result<Imported, ExchangeError> {
@@ -293,7 +293,7 @@ fn read(bytes: &[u8], format: Format, options: &ImportOptions) -> Result<Importe
     let (records, warnings, refused, y_up) = if options.bodies {
         read_bodies(bytes, format, options, &name)?
     } else {
-        (solidcraft_kernel::ImportRecords::new(Vec::new(), Vec::new(), Vec::new(), String::new()), Vec::new(), Vec::new(), false)
+        (tanit_kernel::ImportRecords::new(Vec::new(), Vec::new(), Vec::new(), String::new()), Vec::new(), Vec::new(), false)
     };
     // The history and the meshes come from decodes of their own, so each reads whether or not
     // the bodies do.
@@ -302,7 +302,7 @@ fn read(bytes: &[u8], format: Format, options: &ImportOptions) -> Result<Importe
     Ok(Imported { format, records, warnings, refused, y_up, history, meshes })
 }
 
-type Bodies = (solidcraft_kernel::ImportRecords, Vec<String>, Vec<Refused>, bool);
+type Bodies = (tanit_kernel::ImportRecords, Vec<String>, Vec<Refused>, bool);
 
 /// The bodies of `bytes`, a file called `name` of `format`: its records, warnings, refused bodies
 /// and whether it says Y is up.
@@ -476,19 +476,19 @@ pub struct ExportBody {
     pub is_mesh: bool,
     /// Its B-rep record (the error says why it has none): in the world for
     /// [`ExportModel::shown`], in its component's frame for [`Structure::parts`].
-    pub record: Result<std::sync::Arc<solidcraft_kernel::api::record::brep::Brep>, String>,
+    pub record: Result<std::sync::Arc<tanit_kernel::api::record::brep::Brep>, String>,
     /// The mesh the design is drawn with at the export's quality, for the same geometry (the
     /// error says why it was not made): `None` when io was not asked to make it ([`needs`]).
-    pub mesh: Option<Result<solidcraft_geom::Mesh, String>>,
+    pub mesh: Option<Result<tanit_geom::Mesh, String>>,
     /// The matrix that takes the body into its component's frame, when it is not already there.
-    pub offset: Option<solidcraft_doc::Mat>,
+    pub offset: Option<tanit_doc::Mat>,
     /// The matrix that takes the body's definition frame to its mesh's.
-    pub source_transform: solidcraft_doc::Mat,
+    pub source_transform: tanit_doc::Mat,
     /// Its look, its colour (sRGB, 0 to 1) and opacity, and the look of each face of its own.
-    pub look: Option<solidcraft_doc::appearance::Look>,
+    pub look: Option<tanit_doc::appearance::Look>,
     pub colour: Option<[f32; 3]>,
     pub opacity: f64,
-    pub face_looks: Vec<(usize, solidcraft_doc::appearance::Look)>,
+    pub face_looks: Vec<(usize, tanit_doc::appearance::Look)>,
 }
 
 /// A body as the design shows it, for a format that holds no components.
@@ -521,7 +521,7 @@ pub struct ExportPlacement {
     pub parent: u64,
     pub name: String,
     /// Column-major, mm.
-    pub transform: solidcraft_doc::Mat,
+    pub transform: tanit_doc::Mat,
     pub grounded: bool,
 }
 
@@ -563,10 +563,10 @@ pub struct Side {
 /// A joint of the design, with what resolving it needs.
 #[derive(Clone, Debug)]
 pub struct ExportJoint {
-    pub joint: solidcraft_doc::joints::Joint,
+    pub joint: tanit_doc::joints::Joint,
     /// The two connector frames in their placements' components' frames (column-major, mm), when
     /// both origins resolve.
-    pub frames: Option<[solidcraft_doc::Mat; 2]>,
+    pub frames: Option<[tanit_doc::Mat; 2]>,
     pub a: Side,
     pub b: Side,
     /// The side the joint's motion moves.
@@ -577,7 +577,7 @@ pub struct ExportJoint {
 #[derive(Clone, Debug)]
 pub struct ExportPhysics {
     pub joints: Vec<ExportJoint>,
-    pub links: Vec<solidcraft_doc::joints::MotionLink>,
+    pub links: Vec<tanit_doc::joints::MotionLink>,
 }
 
 /// A design as [`export`] takes it.
@@ -609,6 +609,6 @@ pub struct Exported {
 /// `model` as a file of `format`, called `options.name`. OpenUSD, Rhino and IGES are written;
 /// FreeCAD is refused ([`FREECAD_REFUSED`]).
 pub fn export(model: &ExportModel, format: Format, options: &ExportOptions) -> Result<Exported, ExchangeError> {
-    solidcraft_kernel::guard("cadmpeg export", || Ok(export_write::write(model, export_write::Target::of(format), options)))
+    tanit_kernel::guard("cadmpeg export", || Ok(export_write::write(model, export_write::Target::of(format), options)))
         .unwrap_or_else(|e| Err(ExchangeError::Internal(e.to_string())))
 }

@@ -1,12 +1,12 @@
 //! Snap points (#5881): the centres, middles and ends edges and faces offer. Every expected
 //! point is worked out by hand from the part's dimensions.
 
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
+use tanit_geom::prelude::*;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_derive::json;
+use tanit_kernel::api::record::Vec3;
 
 use crate::snap::{SnapKind, SnapPoint, SnapSource, snap_points, snap_points_from};
 use crate::{Sel, Session};

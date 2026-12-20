@@ -1,6 +1,6 @@
 use crate::test_support::run_all;
 use serde_json::json;
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 use super::*;
 use crate::Services;
@@ -8,7 +8,7 @@ use crate::dialogs::{apply_commands, for_feature as edit_dialog};
 
 /// A 100 x 60 base flange on XY (2.5 mm steel).
 fn plate(mode: crate::ui_kit::LayoutMode) -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("sketch.create", &json!({"plane": "XY", "name": "Base"})).unwrap();
     s.execute("sketch.rectangle.two_point", &json!({"p0": [0, 0], "p1": [100, 60]})).unwrap();
     s.execute("sketch.finish", &json!({})).unwrap();
@@ -107,8 +107,8 @@ fn flange_window_says_where_the_rule_values_are_changed() {
     let note = crate::scenario::rect_of("dialog:note:sheet_flange_rule_values");
     assert!(note.is_some_and(|r| r.width() > 0.0), "the note under the Rule box is shown");
     // The whole sentence is shown: it wraps over lines rather than being cut to one.
-    let line = solidcraft_theme::Tokens::get().font_small * 1.5;
-    assert!(note.is_some_and(|r| r.height() > line + solidcraft_theme::Tokens::get().space_4 * 2.0), "{note:?}");
+    let line = tanit_theme::Tokens::get().font_small * 1.5;
+    assert!(note.is_some_and(|r| r.height() > line + tanit_theme::Tokens::get().space_4 * 2.0), "{note:?}");
     let text = tr!("ui.sheet_flange_rule_values");
     assert!(text.contains(tr!("cmd.sheet_manage_rules")), "{text}");
 }
@@ -129,7 +129,7 @@ fn flange_rule_note_in_arabic_and_hebrew_keeps_its_lines_unwrapped() {
         h.app.start("sheet.flange");
         h.frames(4);
         let lines = {
-            let _language = solidcraft_ui_text::scope(language);
+            let _language = tanit_ui_text::scope(language);
             tr!("ui.sheet_flange_rule_values").lines().count()
         };
         assert!(lines > 1, "{language}: the note is split at a clause");
@@ -137,7 +137,7 @@ fn flange_rule_note_in_arabic_and_hebrew_keeps_its_lines_unwrapped() {
             .shapes
             .iter()
             .find_map(|shape| match &shape.shape {
-                egui::Shape::Text(text) if solidcraft_ui_text::bidi::has_rtl(&text.galley.job.text) && text.galley.job.text.contains('K') => {
+                egui::Shape::Text(text) if tanit_ui_text::bidi::has_rtl(&text.galley.job.text) && text.galley.job.text.contains('K') => {
                     Some(text.galley.rows.len())
                 }
                 _ => None,
@@ -191,10 +191,10 @@ fn an_older_other_side_contour_flange_stays_put_through_editing() {
     app.run("sketch.finish", json!({})).unwrap();
     app.run("sheet.flange", json!({"type": "contour", "sketch": "Contour", "curves": ["l1", "l2"], "distance": "20 mm", "reverse": true})).unwrap();
     let feature = app.session.doc.features.last().unwrap().clone();
-    assert!(matches!(&feature.kind, solidcraft_engine::doc::FeatureKind::SheetContour { orientation: None, reverse: true, flip: false, .. }));
+    assert!(matches!(&feature.kind, tanit_engine::doc::FeatureKind::SheetContour { orientation: None, reverse: true, flip: false, .. }));
     let bounds = |app: &SolveApp| {
         let body = app.session.model.state().bodies.last().map(|b| b.body.clone()).unwrap();
-        solidcraft_engine::kernel::measure(&body).unwrap().bbox
+        tanit_engine::kernel::measure(&body).unwrap().bbox
     };
     let before = bounds(&app);
 
@@ -279,7 +279,7 @@ fn german_flat_export_status_keeps_a_stitch_diagnostic_file_name() {
     crate::i18n::install();
     let mut app = plate(crate::ui_kit::LayoutMode::Floating);
     app.preferences.language = "de".into();
-    let _language = solidcraft_ui_text::scope("de");
+    let _language = tanit_ui_text::scope("de");
     app.run("sheet.flange", json!({"sketch": "Base"})).unwrap();
     let dir = std::env::temp_dir().join(format!("solidcraft-flat-status-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -499,7 +499,7 @@ fn flat_pattern_refuses_to_export_with_a_dxf_profile_it_cannot_use() {
     let choice = DxfProfileChoice::open(h.dir.join("example-laser.json").to_string_lossy().into_owned());
     assert!(choice.read.is_err());
     // A profile that changes nothing lists no role.
-    assert!(dxf_profile_changes(&solidcraft_engine::io::DxfExportProfile::neutral()).is_empty());
+    assert!(dxf_profile_changes(&tanit_engine::io::DxfExportProfile::neutral()).is_empty());
 }
 
 #[test]
@@ -675,7 +675,7 @@ fn bend_table_picker_writes_the_current_body() {
 /// made with it, and the dialog shows it the next time.
 #[test]
 fn rules_dialog_picks_the_corner_relief_shape() {
-    use solidcraft_engine::doc::develop::{CornerRelief, JointKind, Relief};
+    use tanit_engine::doc::develop::{CornerRelief, JointKind, Relief};
     for mode in [crate::ui_kit::LayoutMode::Floating, crate::ui_kit::LayoutMode::Docked] {
         let mut h = crate::scenario::Harness::new();
         h.call("ui.set", json!({"layout":mode}));
@@ -875,7 +875,7 @@ fn rules_dialog_saves_an_unedited_prefilled_90_degree_value_in_full() {
 #[test]
 fn switching_the_unfold_choice_keeps_the_part_whichever_way_it_goes() {
     use std::f64::consts::{FRAC_PI_2, PI};
-    let doc = solidcraft_engine::doc::Document::default();
+    let doc = tanit_engine::doc::Document::default();
     let (k_factor, deduction, allowance) = (unfold_index("k_factor"), unfold_index("deduction"), unfold_index("allowance"));
     let mm = |text: &str| crate::length_input::eval(&doc, text, ValueKind::Length).unwrap_or(f64::NAN);
     let rule = |k: &str, radius: &str| vec!["2 mm".to_string(), k.to_string(), radius.to_string()];
@@ -961,7 +961,7 @@ fn the_rule_managers_card_fits_its_90_degree_labels() {
 /// the size the dialog shows reach the part, the bends and the flat pattern.
 #[test]
 fn the_rule_manager_relieves_a_corner_that_is_not_square() {
-    use solidcraft_engine::doc::develop::CornerRelief;
+    use tanit_engine::doc::develop::CornerRelief;
     let mut h = crate::scenario::Harness::new();
     h.app
         .run(
@@ -1098,7 +1098,7 @@ fn flange_dialog_picks_a_corner_relief_of_its_own() {
                 .state()
                 .surface_sheets
                 .last()
-                .map(|s| s.sheet.corners.iter().filter(|c| c.relief == solidcraft_engine::doc::develop::CornerRelief::Round).count())
+                .map(|s| s.sheet.corners.iter().filter(|c| c.relief == tanit_engine::doc::develop::CornerRelief::Round).count())
         };
         assert_eq!(arcs(&h.app), Some(1), "the round is cut at the one corner the two flanges make");
         // Edit Feature shows both again; Rule and an empty size take the feature back to the rule's relief.
@@ -1375,7 +1375,7 @@ fn edge_reference_cards_keep_overrides_with_their_rims_and_corner_actions_in_one
 #[test]
 fn flange_body_exposes_reference_edits_to_a_headless_host() {
     use crate::dialogs::tool_body::{Picks, ToolBody, describe};
-    use solidcraft_ui_intent::form::{Control, Element, Field};
+    use tanit_ui_intent::form::{Control, Element, Field};
 
     #[derive(Default)]
     struct Host {
@@ -1448,7 +1448,7 @@ fn flange_body_exposes_reference_edits_to_a_headless_host() {
         }
 
         fn fields(&mut self, fields: Vec<Field<'_>>) {
-            solidcraft_ui_intent::form::validate(&fields).unwrap();
+            tanit_ui_intent::form::validate(&fields).unwrap();
             self.walk("", fields);
         }
     }
@@ -1789,7 +1789,7 @@ fn flange_dialog_offers_material_outside_and_tangent_bend_positions() {
 /// brings the body, the faces and the edges back.
 #[test]
 fn convert_takes_the_faces_picked_and_the_bend_edges() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 100, "width": 60, "height": 30, "body_name": "Tray"})).unwrap();
     s.execute("solid.shell", &json!({"faces": [[50, 30, 30]], "thickness": 2})).unwrap();
     let mut app = SolveApp::new(s, Services::default());
@@ -1838,7 +1838,7 @@ fn convert_takes_the_faces_picked_and_the_bend_edges() {
 /// beside the block it was made from. Edit Feature brings all of it back.
 #[test]
 fn convert_takes_the_body_its_bends_and_the_faces_it_skips() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 100, "width": 60, "height": 30, "body_name": "Block"})).unwrap();
     let mut app = SolveApp::new(s, Services::default());
     app.start("sheet.convert");
@@ -1894,7 +1894,7 @@ fn convert_takes_the_body_its_bends_and_the_faces_it_skips() {
 /// body.
 #[test]
 fn recognize_makes_the_bodys_rule_and_convert_points_to_it() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 100, "width": 60, "height": 30, "body_name": "Tray"})).unwrap();
     s.execute("solid.shell", &json!({"faces": [[50, 30, 30]], "thickness": 2})).unwrap();
     s.execute("sketch.create", &json!({"plane": "XY", "name": "Open"})).unwrap();
@@ -1931,7 +1931,7 @@ fn recognize_makes_the_bodys_rule_and_convert_points_to_it() {
 /// than a sixth of the rim's 116.6 across (√(100² + 60²) = 116.62; 6 · 30 = 180).
 #[test]
 fn recognize_reads_the_body_from_its_surface_face_pick() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 100, "width": 60, "height": 30, "body_name": "Tray"})).unwrap();
     s.execute("solid.shell", &json!({"faces": [[50, 30, 30]], "thickness": 2, "direction": "inside"})).unwrap();
     let app = SolveApp::new(s, Services::default());
@@ -2000,7 +2000,7 @@ fn tab_dialog_joins_the_profile_to_the_sheet() {
         app.run("sheet.flange", json!({"sketch": "Base"})).unwrap();
         app.run("sketch.create", json!({"plane": {"face": [50, 30, 2.5]}, "name": "Ear"})).unwrap();
         // From (30, 50) to (70, 90) on the top face: over its y = 60 edge by 30 mm.
-        use solidcraft_engine::geom::prelude::*;
+        use tanit_engine::geom::prelude::*;
         let plane = app.session.model.state().sketches.last().map(|ss| ss.plane).unwrap();
         let (p0, p1) = (plane.to_local(cad_values::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(cad_values::Vec3::new(70.0, 90.0, 2.5)));
         app.run("sketch.rectangle.two_point", json!({"p0": [p0.x, p0.y], "p1": [p1.x, p1.y]})).unwrap();
@@ -2037,7 +2037,7 @@ fn an_unchanged_tab_edit_keeps_every_profile() {
     let mut app = plate(crate::ui_kit::LayoutMode::Floating);
     app.run("sheet.flange", json!({"sketch": "Base"})).unwrap();
     app.run("sketch.create", json!({"plane": {"face": [50, 30, 2.5]}, "name": "Ear"})).unwrap();
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::geom::prelude::*;
     let plane = app.session.model.state().sketches.last().map(|ss| ss.plane).unwrap();
     let (p0, p1) = (plane.to_local(cad_values::Vec3::new(30.0, 50.0, 2.5)), plane.to_local(cad_values::Vec3::new(70.0, 90.0, 2.5)));
     app.run("sketch.rectangle.two_point", json!({"p0": [p0.x, p0.y], "p1": [p1.x, p1.y]})).unwrap();
@@ -2069,7 +2069,7 @@ fn flat_app(preset: &str, mode: crate::ui_kit::LayoutMode) -> SolveApp {
 
 /// Same view in the flat plane: the Design viewport may anchor a zoom on the model's surface
 /// (a little out of the plane), the flat view anchors on its plane.
-fn same_view(a: &solidcraft_viewport::Camera, b: &solidcraft_viewport::Camera) -> bool {
+fn same_view(a: &tanit_viewport::Camera, b: &tanit_viewport::Camera) -> bool {
     (a.target.x - b.target.x).abs() < 1e-3
         && (a.target.y - b.target.y).abs() < 1e-3
         && (a.distance - b.distance).abs() < 1e-9
@@ -3042,8 +3042,7 @@ fn then_with_segments_is_refused_with_a_message() {
     );
     // The guide says the same, so an agent meets the words here and there.
     assert!(
-        solidcraft_engine::doc::develop::SHEETMETAL_REFERENCE
-            .contains("a split edge takes no `then`; bend each segment's far edge in its own feature"),
+        tanit_engine::doc::develop::SHEETMETAL_REFERENCE.contains("a split edge takes no `then`; bend each segment's far edge in its own feature"),
         "the guide carries the refusal"
     );
     // Without segments the chain still goes.
@@ -3336,8 +3335,7 @@ fn a_flange_from_a_profile_sketch_offers_edit_profile_sketch_in_its_menus() {
     assert!(item.is_none_or(|i| !i.enabled), "a plain flange has no profile sketch");
     // The viewport's menu on a face the flange made.
     let body = app.session.model.state().bodies[0].name.clone();
-    let faces =
-        crate::open_meshing::session_world(&app.session).body(&body).map(|b| solidcraft_engine::doc::naming::face_names(b).len()).unwrap_or(0);
+    let faces = crate::open_meshing::session_world(&app.session).body(&body).map(|b| tanit_engine::doc::naming::face_names(b).len()).unwrap_or(0);
     let state = app.session.model.state();
     let model_body = state.body(&body).expect("the sheet body");
     let face = (0..faces).find(|&i| crate::context_menu::face_feature(&app, model_body, i) == Some(lip)).expect("a face of the flange");
@@ -3558,7 +3556,7 @@ fn hardware_dialog_on(place: Option<[f64; 3]>) -> (SolveApp, Dialog) {
     (app, dialog)
 }
 
-fn the_hardware_of(app: &SolveApp, id: u64) -> solidcraft_engine::doc::Hardware {
+fn the_hardware_of(app: &SolveApp, id: u64) -> tanit_engine::doc::Hardware {
     match app.session.doc.feature(id).map(|f| f.kind.clone()) {
         Some(FeatureKind::Hole { hardware: Some(h), .. }) => h,
         other => panic!("not a hardware hole: {other:?}"),

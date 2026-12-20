@@ -4,9 +4,9 @@ use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI, TAU};
 
 use cad_values::{Loop2, MAX_BEZIER_CTRL, Seg2, Vec2};
-use solidcraft_geom::bezier;
-use solidcraft_geom::prelude::*;
-use solidcraft_io::{DxfFile, DxfPath, DxfPathStyle, DxfShape, DxfVertex, Geom2, IoError, path_shapes, read_dxf, write_dxf_file};
+use tanit_geom::bezier;
+use tanit_geom::prelude::*;
+use tanit_io::{DxfFile, DxfPath, DxfPathStyle, DxfShape, DxfVertex, Geom2, IoError, path_shapes, read_dxf, write_dxf_file};
 
 // Accepted fixtures span at most 40 mm. Lengths are written on a 1e-9 grid and other values
 // with twelve decimals. These bounds allow that and roundoff in the independent inverse-bulge
@@ -1144,8 +1144,8 @@ fn nonzero_edge_or_arc_and_disjoint_or_conic_sliver_edge_cases_in_dxf_export() {
 
 #[test]
 fn long_path_with_zero_length_lines_and_slivers_exports_in_linear_time() {
-    use solidcraft_testkit::CpuClock;
     use std::time::Duration;
+    use tanit_testkit::CpuClock;
 
     let n = 99_999usize;
     let cell_pt = |i: usize| Vec2::new(1.0 + (i as f64) * 1e-15, 1.0);

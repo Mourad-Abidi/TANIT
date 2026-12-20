@@ -4,14 +4,14 @@
 //!
 //! The holes are read from the exact faces of the bodies as they are now, after mirrors,
 //! patterns and moves, whatever made them (a hole feature, a cut, a combine). Each body's round
-//! bores come from the kernel through [`solidcraft_feature_holes::hole_stacks_route::hole_stacks`] (the same reading that
+//! bores come from the kernel through [`tanit_feature_holes::hole_stacks_route::hole_stacks`] (the same reading that
 //! finds the holes lining up through touching parts), one body at a time; here the bores that
 //! share an axis and meet end to end (a counterbore and the hole under it) are one hole, an end
 //! is open or closed by classifying points along the axis just past it (material within a
 //! radius or so means a floor, flat, rounded or pointed; a drill point's cone closes it too), a
 //! countersink is a coaxial cone found on the body's faces, and the host face's normal is the
 //! plane face the hole starts on. Dot products, offsets from a line, cone radii and the angle
-//! between directions come from the kernel ([`solidcraft_kernel::affine`] and the measure
+//! between directions come from the kernel ([`tanit_kernel::affine`] and the measure
 //! helpers `angle_between_deg`, `distance_to_line`, `cone_radius`); what stays here is
 //! choosing which faces and bores to compare, and bucketing. Nothing here meshes a body.
 //! A modeled thread can split a wall into strips. Its surviving flanks identify those strips,
@@ -23,13 +23,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::persistent_name::FaceName;
-use solidcraft_doc::{Document, FeatureKind, ModelBody, ThreadInfo};
-use solidcraft_feature_holes::hole_stacks_data::Options;
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_kernel::{Body, FaceSurface, Members, PointClass, affine};
+use tanit_doc::persistent_name::FaceName;
+use tanit_doc::{Document, FeatureKind, ModelBody, ThreadInfo};
+use tanit_feature_holes::hole_stacks_data::Options;
+use tanit_geom::Aabb3;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec3;
+use tanit_kernel::{Body, FaceSurface, Members, PointClass, affine};
 
 use super::CommandSpec;
 use crate::params::{bad, num, str_};
@@ -112,7 +112,7 @@ impl BodyFaces {
     fn of(body: &Body) -> Self {
         let mut out = BodyFaces { cones: Vec::new(), planes: Vec::new(), boxes: OnceCell::new() };
         for face in 0..body.face_count() {
-            match solidcraft_kernel::face_surface(body, face) {
+            match tanit_kernel::face_surface(body, face) {
                 Some(FaceSurface::Cone { apex, axis, half_angle }) => out.cones.push(ConeFace { face, apex, axis: axis.vec(), half: half_angle }),
                 Some(FaceSurface::Plane { normal, point }) => out.planes.push(PlaneFace { face, normal: normal.vec(), point }),
                 _ => {}
@@ -144,7 +144,7 @@ fn cosine(a: Vec3, b: Vec3) -> f64 {
 
 /// How far `p` lies from the line through `origin` along the unit `dir`.
 fn off_line(origin: Vec3, dir: Vec3, p: Vec3) -> f64 {
-    solidcraft_kernel::distance_to_line(arr(origin), arr(dir), arr(p))
+    tanit_kernel::distance_to_line(arr(origin), arr(dir), arr(p))
 }
 
 /// Millimetres to a nanometre, with no negative zero: readable output, far finer than any fit.
@@ -246,7 +246,7 @@ fn holes(s: &mut Session, p: &Value) -> Result<Value> {
 /// The holes of one body, in coordinate order; the reason when the kernel can't read it.
 fn body_holes(doc: &Document, b: &ModelBody, threads: &[(&ThreadInfo, bool)], tolerance: f64) -> std::result::Result<Vec<Found>, String> {
     let options = Options { touching: 0.05, axis_tolerance: 0.1, slots: false, diameters: Vec::new() };
-    let read = solidcraft_feature_holes::hole_stacks_route::hole_stacks(&[&b.body], &options).map_err(|e| e.to_string())?;
+    let read = tanit_feature_holes::hole_stacks_route::hole_stacks(&[&b.body], &options).map_err(|e| e.to_string())?;
     // One body makes no stack: every bore is a lone one.
     let mut sources = Sources::default();
     let mut bores = threaded_bores(doc, b, threads, &mut sources);
@@ -281,7 +281,7 @@ fn threaded_bores(doc: &Document, b: &ModelBody, threads: &[(&ThreadInfo, bool)]
     if by_feature.is_empty() {
         return Vec::new();
     }
-    let names = sources.names.get_or_insert_with(|| solidcraft_doc::naming::face_names(b));
+    let names = sources.names.get_or_insert_with(|| tanit_doc::naming::face_names(b));
     // A flank can be one face or a chain of half-turn faces. Walk each connected flank
     // separately so two holes cut by the same feature never share their rims.
     let mut flanks = BTreeMap::new();
@@ -295,7 +295,7 @@ fn threaded_bores(doc: &Document, b: &ModelBody, threads: &[(&ThreadInfo, bool)]
                 || name.made_by().and_then(|f| doc.feature(f.0)).is_some_and(|f| {
                     matches!(f.kind, FeatureKind::Thread { modeled: true, .. } | FeatureKind::Hole { modeled: true, thread: Some(_), .. })
                 }))
-            && solidcraft_kernel::face_surface(&b.body, face).is_none()
+            && tanit_kernel::face_surface(&b.body, face).is_none()
         {
             flanks.insert(face, id);
         }
@@ -305,7 +305,7 @@ fn threaded_bores(doc: &Document, b: &ModelBody, threads: &[(&ThreadInfo, bool)]
         let mut pending = vec![first];
         let mut neighbours = BTreeSet::new();
         while let Some(face) = pending.pop() {
-            for next in solidcraft_kernel::face_neighbours(&b.body, face) {
+            for next in tanit_kernel::face_neighbours(&b.body, face) {
                 if flanks.get(&next) == Some(&id) {
                     flanks.remove(&next);
                     pending.push(next);
@@ -317,7 +317,7 @@ fn threaded_bores(doc: &Document, b: &ModelBody, threads: &[(&ThreadInfo, bool)]
         let cylinders: Vec<_> = neighbours
             .into_iter()
             .filter_map(|face| {
-                let FaceSurface::Cylinder { origin, axis, radius } = solidcraft_kernel::face_surface(&b.body, face)? else { return None };
+                let FaceSurface::Cylinder { origin, axis, radius } = tanit_kernel::face_surface(&b.body, face)? else { return None };
                 Some((face, origin, axis.vec(), radius))
             })
             .collect();
@@ -346,8 +346,8 @@ fn threaded_bore(body: &Body, neighbours: &[(usize, Vec3, Vec3, f64)], t: &Threa
     let mut rims = cylinders
         .iter()
         .filter(|(_, r)| (*r - radius).abs() <= body.tolerance())
-        .flat_map(|(face, _)| solidcraft_kernel::face_edge_indices(body, *face))
-        .filter_map(|edge| solidcraft_kernel::edge_circle(body, edge))
+        .flat_map(|(face, _)| tanit_kernel::face_edge_indices(body, *face))
+        .filter_map(|edge| tanit_kernel::edge_circle(body, edge))
         .filter(|rim| cosine(axis, rim.axis.vec()).abs() >= PARALLEL && off_line(t.axis_point, axis, rim.center) <= COAXIAL_MM)
         .map(|rim| (along(t.axis_point, axis, rim.center), rim.center));
     let first = rims.next()?;
@@ -548,7 +548,7 @@ fn one_hole(
         // feature, but its thread turns the other way: the hand is the evaluated thread's, the
         // one of the feature's own size on the hole's axis (not a thread on a wider step of it).
         Some((f, Some(mut t))) => {
-            let size = solidcraft_doc::read_thread(&t.designation).ok().map(|s| (s.major_diameter, s.pitch));
+            let size = tanit_doc::read_thread(&t.designation).ok().map(|s| (s.major_diameter, s.pitch));
             if let Some(r) = size.and_then(|size| thread_from_state(threads, entry, into, hi - lo, dmin, Some(size))) {
                 t.hand = r.hand;
             }
@@ -601,7 +601,7 @@ fn end_probes(faces: &BodyFaces, end: Vec3, out: Vec3, radius: f64) -> Option<[V
         cosine(c.axis, out).abs() >= PARALLEL
             && off_line(end, out, c.apex) <= COAXIAL_MM
             && apex_out > 0.0
-            && (solidcraft_kernel::cone_radius(apex_out, c.half) - radius).abs() <= 0.02 * radius + 1e-6
+            && (tanit_kernel::cone_radius(apex_out, c.half) - radius).abs() <= 0.02 * radius + 1e-6
     });
     if drill_point {
         return None;
@@ -676,7 +676,7 @@ fn countersink_at(b: &ModelBody, faces: &BodyFaces, entry: Vec3, into: Vec3, rad
         if apex_in <= 0.0 || !(slope > 1e-6) {
             continue;
         }
-        let wide = solidcraft_kernel::cone_radius(apex_in, c.half);
+        let wide = tanit_kernel::cone_radius(apex_in, c.half);
         if wide <= radius * (1.0 + WIDER) {
             continue;
         }
@@ -700,7 +700,7 @@ fn host_deviation(b: &ModelBody, faces: &BodyFaces, entry: Vec3, into: Vec3, rad
     let exact = |p: &PlaneFace| {
         #[cfg(test)]
         EXACT_CALLS.with(|n| n.set(n.get() + 1));
-        solidcraft_kernel::point_closest(entry, &b.body, Members::Faces(&[p.face])).ok().flatten().map_or(f64::INFINITY, |d| d.distance)
+        tanit_kernel::point_closest(entry, &b.body, Members::Faces(&[p.face])).ok().flatten().map_or(f64::INFINITY, |d| d.distance)
     };
     // A face whose box lies further than `reach * 2` from the entry is further than that itself,
     // so the filter after the exact distance would drop it: it is not measured (#28826).
@@ -719,7 +719,7 @@ fn host_deviation(b: &ModelBody, faces: &BodyFaces, entry: Vec3, into: Vec3, rad
         .filter(|(_, d)| *d <= reach * 2.0)
         .min_by(|(_, a), (_, c)| a.total_cmp(c))?;
     let inward = -face.normal;
-    Some(solidcraft_kernel::angle_between_deg(arr(into), arr(inward)))
+    Some(tanit_kernel::angle_between_deg(arr(into), arr(inward)))
 }
 
 // The exact distances `host_deviation` asks the kernel for, to prove its cost in tests.
@@ -737,7 +737,7 @@ fn beyond(x: &Aabb3, p: Vec3, r: f64) -> bool {
 #[derive(Default)]
 struct Sources {
     names: Option<Arc<Vec<String>>>,
-    values: Option<BTreeMap<String, solidcraft_doc::expr::Value>>,
+    values: Option<BTreeMap<String, tanit_doc::expr::Value>>,
 }
 
 /// The feature the narrowest bore's wall traces to by its face name, and its thread when that is
@@ -749,7 +749,7 @@ fn source_of(doc: &Document, b: &ModelBody, bore: &Bore, crest: Option<usize>, s
         let probe = bore.at + bore.axis * (bore.depth * 0.5) + bore.axis.any_perp() * (bore.d * 0.5);
         b.body.face_and_dist_at(probe, ON_FACE_MM)?.1
     };
-    let names = sources.names.get_or_insert_with(|| solidcraft_doc::naming::face_names(b));
+    let names = sources.names.get_or_insert_with(|| tanit_doc::naming::face_names(b));
     let name = FaceName::parse(names.get(face)?).ok()?;
     let id = name.made_by().or_else(|| name.feature())?.0;
     let feature = doc.feature(id)?;
@@ -759,12 +759,12 @@ fn source_of(doc: &Document, b: &ModelBody, bore: &Bore, crest: Option<usize>, s
             // to now, and left-hand where its designation ends in `LH`, whatever hand is saved.
             let values = sources.values.get_or_insert_with(|| doc.param_values().0);
             let designation = doc.eval_thread_designation(source, values);
-            let left = solidcraft_doc::read_thread(&designation).is_ok_and(|t| t.left_hand);
+            let left = tanit_doc::read_thread(&designation).is_ok_and(|t| t.left_hand);
             let hand = match hand {
                 _ if left => "left",
-                solidcraft_doc::thread_forms::ThreadHand::Right => "right",
-                solidcraft_doc::thread_forms::ThreadHand::Left => "left",
-                solidcraft_doc::thread_forms::ThreadHand::Both => "both",
+                tanit_doc::thread_forms::ThreadHand::Right => "right",
+                tanit_doc::thread_forms::ThreadHand::Left => "left",
+                tanit_doc::thread_forms::ThreadHand::Both => "both",
             };
             Some(HoleThread { designation, hand: hand.into(), class: thread_class.clone(), modeled: *modeled })
         }
@@ -793,15 +793,15 @@ fn thread_from_state(
         .filter(|(t, _)| size.is_none_or(|(major, pitch)| (t.major_diameter - major).abs() < 1e-6 && (t.pitch - pitch).abs() < 1e-6))
         .filter_map(|&(t, modeled)| {
             let thread_axis = (t.axis_point.into(), t.axis.vec().into(), (t.start, t.end));
-            let overlap = solidcraft_kernel::coaxial_overlap(hole_axis, thread_axis, COAXIAL_MM, 1e-3);
+            let overlap = tanit_kernel::coaxial_overlap(hole_axis, thread_axis, COAXIAL_MM, 1e-3);
             (overlap > 1e-6).then_some((overlap, t, modeled))
         })
         .max_by(|(a, _, _), (b, _, _)| a.total_cmp(b))
         .map(|(_, t, modeled)| (t, modeled))?;
     let hand = match best.hand {
-        solidcraft_doc::thread_forms::ThreadHand::Right => "right",
-        solidcraft_doc::thread_forms::ThreadHand::Left => "left",
-        solidcraft_doc::thread_forms::ThreadHand::Both => "both",
+        tanit_doc::thread_forms::ThreadHand::Right => "right",
+        tanit_doc::thread_forms::ThreadHand::Left => "left",
+        tanit_doc::thread_forms::ThreadHand::Both => "both",
     };
     Some(HoleThread { designation: best.designation.clone(), hand: hand.into(), class: best.class.clone(), modeled })
 }
@@ -929,7 +929,7 @@ mod backing_face_tests {
         let reach = radius * 1.001 + 1e-6;
         let exact = |p: &PlaneFace| {
             EXACT_CALLS.with(|n| n.set(n.get() + 1));
-            solidcraft_kernel::point_closest(entry, &b.body, Members::Faces(&[p.face])).ok().flatten().map_or(f64::INFINITY, |d| d.distance)
+            tanit_kernel::point_closest(entry, &b.body, Members::Faces(&[p.face])).ok().flatten().map_or(f64::INFINITY, |d| d.distance)
         };
         let (face, _) = faces
             .planes
@@ -938,7 +938,7 @@ mod backing_face_tests {
             .map(|p| (p, exact(p)))
             .filter(|(_, d)| *d <= reach * 2.0)
             .min_by(|(_, a), (_, c)| a.total_cmp(c))?;
-        Some(solidcraft_kernel::angle_between_deg(arr(into), arr(-face.normal)))
+        Some(tanit_kernel::angle_between_deg(arr(into), arr(-face.normal)))
     }
 
     /// The exact distances asked for since the last call.

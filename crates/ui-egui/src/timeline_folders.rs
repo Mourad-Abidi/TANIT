@@ -14,7 +14,7 @@ use crate::ui_kit::BackingTooltipExt as _;
 use std::collections::{HashMap, HashSet};
 
 use serde_json::json;
-use solidcraft_engine::doc::{Document, TimelineGroup};
+use tanit_engine::doc::{Document, TimelineGroup};
 
 use crate::SolveApp;
 use crate::timeline_fold::{Folder, History, Strip};
@@ -121,7 +121,8 @@ fn count_items(span: &Span, joints: &HashMap<u64, Vec<u64>>, count: &mut HashMap
 /// makes a folder outermost). A loop of parents (a damaged design) or a folder nested
 /// `DEPTH_MAX` deep leaves the folder out (`None`): its features show one by one.
 fn levels(folders: &[TimelineGroup]) -> HashMap<u64, Option<(Option<u64>, usize)>> {
-    let parent: HashMap<u64, Option<u64>> = folders.iter().map(|g| (g.id.into(), g.parent.map(Into::into).filter(|p: &u64| *p != u64::from(g.id)))).collect();
+    let parent: HashMap<u64, Option<u64>> =
+        folders.iter().map(|g| (g.id.into(), g.parent.map(Into::into).filter(|p: &u64| *p != u64::from(g.id)))).collect();
     let up = |id: u64| parent.get(&id).copied().flatten().filter(|p| parent.contains_key(p));
     folders
         .iter()
@@ -416,7 +417,7 @@ pub(crate) fn drop_feature(
 mod tests {
     use std::collections::HashMap;
 
-    use solidcraft_engine::doc::TimelineGroup;
+    use tanit_engine::doc::TimelineGroup;
 
     use super::{Span, group_parent, spans};
 
@@ -464,10 +465,10 @@ mod tests {
     #[test]
     fn an_import_holds_its_sub_assemblies_with_one_rigid_group() {
         use serde_json::json;
-        use solidcraft_engine::Session;
+        use tanit_engine::Session;
         let run = |s: &mut Session, command: &str, params: serde_json::Value| s.execute(command, &params).unwrap();
         // Outer holds a plate and Inner, placed twice: the file nests Inner in Outer.
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         run(&mut s, "component.create", json!({"name": "Outer"}));
         run(&mut s, "solid.box", json!({"length": 30, "width": 30, "height": 5, "body_name": "Plate"}));
         run(&mut s, "component.create", json!({"name": "Inner"}));
@@ -479,7 +480,7 @@ mod tests {
         let path = dir.join("nested.step").to_string_lossy().to_string();
         run(&mut s, "file.export", json!({"path": path}));
 
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let folder = run(&mut s, "file.insert_step", json!({"path": path, "folder": true}))["group"].as_u64().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         // One rigid group holds the plate and both Inner placements; the folder holds the feature.

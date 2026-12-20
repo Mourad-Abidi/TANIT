@@ -297,7 +297,7 @@ fn absolute_path(path: std::path::PathBuf) -> Option<std::path::PathBuf> {
 
 impl McpBridge {
     pub fn to_json(&self) -> Value {
-        let control_dir = solidcraft_engine::control_auth::APP
+        let control_dir = tanit_engine::control_auth::APP
             .token_path(self.port)
             .and_then(|path| path.parent().map(std::path::Path::to_path_buf))
             .and_then(absolute_path);
@@ -1086,7 +1086,7 @@ mod tests {
             "solidcraft-cli --version",
             "Edit ~/.local/share/solidcraft/agent-chat/work/notes.txt",
             // A user's own MCP server (docs/mcp.md), which TANIT's gate doesn't see.
-            "mcp__solidcraft__batch",
+            "mcp__tanit__batch",
             "mcp__solidcraft-live__batch",
             "mcp__other__solidcraft-app",
             "mcp__solidcraft-app__",

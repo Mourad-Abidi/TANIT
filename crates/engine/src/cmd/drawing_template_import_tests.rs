@@ -1,5 +1,5 @@
 use serde_json::json;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::*;
 use crate::schema::tests::conforms;
@@ -79,16 +79,16 @@ fn an_svg_sheet_format_becomes_a_template() {
     assert!((name.at[0] - 190.0).abs() < 1e-9 && (name.at[1] - 32.0 - half).abs() < 1e-9, "{name:?}");
     // A drawing property fills in where the text stands, and follows a change.
     let reads = |key: &str| d.notes.iter().find(|n| matches!(&n.content.0[..], [Part::Field { key: k, .. }] if k == key)).unwrap().id;
-    let job = solidcraft_doc::ids::encode(reads("properties.project"));
+    let job = tanit_doc::ids::encode(reads("properties.project"));
     assert_eq!(run(&mut s, "drawing.note.inspect", json!({"note": job}))["text"], "J-17");
     run(&mut s, "drawing.properties.set", json!({"key": "project", "value": "J-18"}));
     assert_eq!(run(&mut s, "drawing.note.inspect", json!({"note": job}))["text"], "J-18");
     run(&mut s, "drawing.properties.set", json!({"key": "part_number", "value": "D-2"}));
-    let number = solidcraft_doc::ids::encode(reads("number"));
+    let number = tanit_doc::ids::encode(reads("number"));
     assert_eq!(run(&mut s, "drawing.note.inspect", json!({"note": number}))["text"], "D-2");
     // The format is read-only.
     for (id, p) in [
-        ("drawing.sketch.edit", json!({"sketch": solidcraft_doc::ids::encode(sketch.id)})),
+        ("drawing.sketch.edit", json!({"sketch": tanit_doc::ids::encode(sketch.id)})),
         ("drawing.note.edit", json!({"note": job, "set": {"at": [1, 1]}})),
         ("drawing.note.delete", json!({"note": job})),
     ] {

@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{FeatureKind, ProfileSel};
-use solidcraft_geom::MeshGeom;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_derive::json;
+use tanit_doc::{FeatureKind, ProfileSel};
+use tanit_geom::MeshGeom;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec3;
 
 use crate::Session;
 
@@ -40,7 +40,7 @@ fn breaking_offset_preserves_downstream_material_history_and_source_independence
         run(&mut session, "parameters.change", json!({"name":radius,"expression":"2 mm"}));
         assert!(session.model.results.iter().all(|result| result.error.is_none()));
         assert!((session.world_state().unwrap().bodies.last().unwrap().mesh().measure().volume.abs() - before_volume).abs() < 1e-6);
-        let reopened = crate::session_new(solidcraft_doc::Document::from_json(&session.doc.to_json()).unwrap());
+        let reopened = crate::session_new(tanit_doc::Document::from_json(&session.doc.to_json()).unwrap());
         assert!(reopened.model.results.iter().all(|result| result.error.is_none()));
         assert!((reopened.world_state().unwrap().bodies.last().unwrap().mesh().measure().volume.abs() - before_volume).abs() < 1e-6);
     }
@@ -90,7 +90,7 @@ fn inset_past_corner_radius_creates_a_real_boundary_and_saved_profile_identity()
     };
     check(&session);
     let saved = session.doc.to_json();
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     check(&reopened);
     assert_eq!(reopened.doc.to_json(), saved);
     let undo = session.undo.len();
@@ -135,7 +135,7 @@ fn an_outline_outside_a_dog_bone_meets_outside_both_notches() {
     for id in &record.outputs {
         let curve = &sk.curves[sk.curve_index(id).unwrap()];
         let (a, b) = match curve.kind {
-            solidcraft_sketch::CurveKind::Line { a, b } | solidcraft_sketch::CurveKind::Arc { a, b, .. } => (a, b),
+            tanit_sketch::CurveKind::Line { a, b } | tanit_sketch::CurveKind::Arc { a, b, .. } => (a, b),
             _ => panic!("{id} is no line or arc"),
         };
         for p in [sk.points[a].pos, sk.points[b].pos] {
@@ -157,7 +157,7 @@ fn an_outline_outside_a_dog_bone_meets_outside_both_notches() {
 /// distance about the point where the ends touch, inside the bone.
 #[test]
 fn an_outline_inside_a_dog_bone_rounds_each_notch() {
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
     let mut session = crate::session();
     run(&mut session, "sketch.create", json!({"plane":"XY","name":"Bone"}));
     let sketch = session.active_sketch.unwrap();
@@ -173,18 +173,18 @@ fn an_outline_inside_a_dog_bone_rounds_each_notch() {
         let sk = &state.sketch(sketch).unwrap().sketch;
         let record = sk.offsets.last().unwrap();
         assert_eq!(record.outputs.len(), 8, "six copies and a round at each notch");
-        let mut ends: Vec<solidcraft_kernel::api::record::Vec2> = Vec::new();
+        let mut ends: Vec<tanit_kernel::api::record::Vec2> = Vec::new();
         let mut rounds = Vec::new();
         for id in &record.outputs {
             match sk.curves[sk.curve_index(id).unwrap()].kind {
-                solidcraft_sketch::CurveKind::Line { a, b } => ends.extend([sk.points[a].pos, sk.points[b].pos]),
-                solidcraft_sketch::CurveKind::Arc { c, a, b } => {
+                tanit_sketch::CurveKind::Line { a, b } => ends.extend([sk.points[a].pos, sk.points[b].pos]),
+                tanit_sketch::CurveKind::Arc { c, a, b } => {
                     let (c, a, b) = (sk.points[c].pos, sk.points[a].pos, sk.points[b].pos);
                     ends.extend([a, b]);
                     if c.y.abs() < 1e-9 {
                         let start = (a - c).angle();
                         let sweep = ((b - c).angle() - start).rem_euclid(std::f64::consts::TAU);
-                        let middle = c + solidcraft_kernel::api::record::Vec2::from_angle(start + sweep * 0.5) * c.dist(a);
+                        let middle = c + tanit_kernel::api::record::Vec2::from_angle(start + sweep * 0.5) * c.dist(a);
                         rounds.push((c.x, c.dist(a), c.dist(b), middle));
                     }
                 }
@@ -198,11 +198,11 @@ fn an_outline_inside_a_dog_bone_rounds_each_notch() {
         for ((x, ra, rb, middle), notch) in rounds.into_iter().zip([-20.0, 20.0]) {
             assert!((x - notch).abs() < 1e-9 && (ra - 2.0).abs() < 1e-9 && (rb - 2.0).abs() < 1e-9, "{x} {ra} {rb}");
             // Half a circle into the bone, not out into the notch.
-            assert!(middle.dist(solidcraft_kernel::api::record::Vec2::new(notch - 2.0f64.copysign(notch), 0.0)) < 1e-9, "{middle:?}");
+            assert!(middle.dist(tanit_kernel::api::record::Vec2::new(notch - 2.0f64.copysign(notch), 0.0)) < 1e-9, "{middle:?}");
         }
     };
     check(&session);
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&session.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&session.doc.to_json()).unwrap());
     check(&reopened);
 }
 
@@ -217,8 +217,7 @@ fn drawing_from_an_offset_corner_keeps_the_offset_and_follows_it() {
     let corner = |session: &Session| {
         let state = session.model.state();
         let sk = &state.sketch(sketch).unwrap().sketch;
-        let (solidcraft_sketch::CurveKind::Line { b, .. } | solidcraft_sketch::CurveKind::Arc { b, .. }) =
-            sk.curves[sk.curve_index(&first).unwrap()].kind
+        let (tanit_sketch::CurveKind::Line { b, .. } | tanit_sketch::CurveKind::Arc { b, .. }) = sk.curves[sk.curve_index(&first).unwrap()].kind
         else {
             panic!("a line or an arc")
         };
@@ -255,8 +254,8 @@ fn drawing_from_an_offset_corner_keeps_the_offset_and_follows_it() {
             .constraints
             .iter()
             .filter_map(|c| match c.kind {
-                solidcraft_sketch::ConstraintKind::Coincident { p, q } if p == n => Some(q),
-                solidcraft_sketch::ConstraintKind::Coincident { p, q } if q == n => Some(p),
+                tanit_sketch::ConstraintKind::Coincident { p, q } if p == n => Some(q),
+                tanit_sketch::ConstraintKind::Coincident { p, q } if q == n => Some(p),
                 _ => None,
             })
             .collect();

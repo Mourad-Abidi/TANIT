@@ -14,12 +14,12 @@
 //! `HOLE_MATRIX_BLESS=1 cargo test -p solidcraft-engine hole_matrix` rewrites the list.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -37,7 +37,7 @@ fn measure(s: &mut Session) -> Result<(f64, i64), String> {
 }
 
 fn solid_at(s: &Session, p: Vec3) -> bool {
-    s.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == solidcraft_kernel::PointClass::Inside)
+    s.model.state().bodies.iter().any(|b| b.body.classify_point(p).unwrap() == tanit_kernel::PointClass::Inside)
 }
 
 fn v3(a: [f64; 3]) -> Vec3 {
@@ -741,7 +741,7 @@ fn check(case: &Case) -> Result<(), String> {
     let (mut s, start, faces0) = match case.open {
         Some(file) => {
             let text = old_design(file).ok_or("no such design")?;
-            let doc = solidcraft_doc::Document::from_json(text).map_err(|e| format!("open: {e}"))?;
+            let doc = tanit_doc::Document::from_json(text).map_err(|e| format!("open: {e}"))?;
             let s = crate::session_new(doc);
             (s, case.start.unwrap_or_default(), None)
         }
@@ -776,7 +776,7 @@ fn check(case: &Case) -> Result<(), String> {
         .doc
         .find_feature("H")
         .map(|f| f.id)
-        .or_else(|| s.doc.features.iter().rev().find(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Hole { .. })).map(|f| f.id))
+        .or_else(|| s.doc.features.iter().rev().find(|f| matches!(f.kind, tanit_doc::FeatureKind::Hole { .. })).map(|f| f.id))
         && let Some(r) = s.model.result(id)
         && let Some(e) = &r.error
     {
@@ -824,7 +824,7 @@ fn check(case: &Case) -> Result<(), String> {
             return Err(format!("after {:?}: removed {:.2} mm³, expected {after:.2}", case.after.iter().map(|x| x.0).collect::<Vec<_>>(), start - v));
         }
         // Saved and opened again, it rebuilds the same.
-        let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).map_err(|e| format!("reopen: {e}"))?;
+        let doc = tanit_doc::Document::from_json(&s.doc.to_json()).map_err(|e| format!("reopen: {e}"))?;
         let mut again = crate::session_new(doc);
         let (v2, _) = measure(&mut again)?;
         if !close(start - v2, after, start) {
@@ -903,19 +903,19 @@ fn recessed_drill_point_geometry_roundtrip_preview_and_undo() {
         let mut legacy: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
         legacy["format"] = json!("solidcraft/30");
         legacy.as_object_mut().unwrap().remove("format_pending");
-        let old = crate::session_new(solidcraft_doc::Document::from_json(&legacy.to_string()).unwrap());
+        let old = crate::session_new(tanit_doc::Document::from_json(&legacy.to_string()).unwrap());
         assert!(solid_at(&old, probe), "format-30 recessed holes keep their flat bottom");
         p["tip_angle"] = json!("118 deg");
         run(&mut s, "timeline.redefine", json!({"feature":hole,"command":"solid.hole","params":p})).unwrap();
         assert!(!solid_at(&s, probe), "{kind}: drill point must remove the axis below the shoulder");
         assert!(solid_at(&s, Vec3::new(23.1, 15.0, 11.5)), "point must not widen the cylindrical bore");
         let saved = s.doc.to_json();
-        let loaded = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let loaded = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!(!solid_at(&loaded, probe), "chosen bottom must survive reopen");
         p.as_object_mut().unwrap().remove("tip_angle");
         let redefine = json!({"feature":hole,"command":"solid.hole","params":p});
         let preview = s.preview(&[("timeline.redefine".into(), redefine.clone())]).unwrap();
-        assert!(preview.after.bodies.iter().any(|b| b.body.classify_point(probe).unwrap() == solidcraft_kernel::PointClass::Inside));
+        assert!(preview.after.bodies.iter().any(|b| b.body.classify_point(probe).unwrap() == tanit_kernel::PointClass::Inside));
         assert_eq!(s.doc.to_json(), saved, "preview cannot accept the bottom change");
         run(&mut s, "timeline.redefine", redefine).unwrap();
         assert!(solid_at(&s, probe));
@@ -955,8 +955,8 @@ fn a_hole_on_a_cones_side_drills_along_its_normal() {
     // The side is r = 15 (1 - z / 20): at (7.5, 0, 10) the outward normal is (0.8, 0, 0.6).
     run(&mut s, "solid.hole", json!({"position": [7.5, 0, 10], "diameter": 4, "depth": 4, "name": "H"})).unwrap();
     let f = s.doc.find_feature("H").unwrap();
-    let solidcraft_doc::FeatureKind::Hole { direction, .. } = &f.kind else { panic!("not a hole") };
-    let d = solidcraft_doc::literal_dir(direction).unwrap();
+    let tanit_doc::FeatureKind::Hole { direction, .. } = &f.kind else { panic!("not a hole") };
+    let d = tanit_doc::literal_dir(direction).unwrap();
     assert!((d.x + 0.8).abs() < 1e-6 && d.y.abs() < 1e-6 && (d.z + 0.6).abs() < 1e-6, "{d:?}");
 }
 
@@ -980,7 +980,7 @@ fn bridged_counterbore_layers_along_x_save_and_refuse_bad_values() {
     assert!(solid_at(&s, Vec3::new(22.9, 17.9, 16.5)), "the bore is round below the layers");
     let saved = s.doc.to_json();
     assert!(saved.contains("\"bridge\""), "the design saves the layer");
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     assert!(!solid_at(&reopened, Vec3::new(22.9, 17.9, 16.7)), "the layers survive reopening");
     // A thicker layer moves the square down with it.
     let mut thick = block();
@@ -1271,7 +1271,7 @@ fn a_through_hole_takes_a_countersink_on_the_far_side() {
     assert!(solid_at(&s, Vec3::new(20.0 + 3.5, 20.0, 5.0)), "the plate beside the bore");
     // It is saved: the hole keeps its far seat.
     let f = s.doc.features.last().unwrap();
-    assert!(matches!(&f.kind, solidcraft_doc::FeatureKind::Hole { far: Some(solidcraft_doc::HoleSeat::Countersink { .. }), .. }), "{:?}", f.kind);
+    assert!(matches!(&f.kind, tanit_doc::FeatureKind::Hole { far: Some(tanit_doc::HoleSeat::Countersink { .. }), .. }), "{:?}", f.kind);
 }
 
 /// #17908: a plain hole drilled To Object on the face it comes out of takes a far counterbore
@@ -1456,7 +1456,7 @@ fn countersink_head_clearance_geometry_validation_edit_undo_and_roundtrip() {
     // Round-trip serialization preserves head_clearance and rebuilt geometry.
     let saved = s.doc.to_json();
     assert!(saved.contains("\"head_clearance\""), "design saves head_clearance");
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     let (v_reopened, _) = measure(&mut reopened).unwrap();
     assert!(close(v0 - v_reopened, blind_want(2.0), v0), "reopened volume mismatch");
     assert!(!solid_at(&reopened, Vec3::new(25.5, 15.0, 19.0)), "reopened keeps head clearance pocket");

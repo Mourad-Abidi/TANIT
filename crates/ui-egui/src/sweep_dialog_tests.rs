@@ -6,8 +6,8 @@ use crate::scenario::Harness;
 use crate::viewport::Hit;
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{FeatureKind, PathEntry, SweepOrientation};
+use tanit_engine::Sel;
+use tanit_engine::doc::{FeatureKind, PathEntry, SweepOrientation};
 
 /// A square `Q` on XY and a path `P` 40 up the Z axis; the square's sketch id.
 fn setup(h: &mut Harness) -> u64 {
@@ -41,7 +41,7 @@ fn a_new_sweep_takes_its_options_from_the_dialog() {
     assert!(h.app.dialog.is_none(), "{:?}", h.app.session.log);
     let f = h.app.session.doc.features.last().unwrap();
     let FeatureKind::Sweep { orientation, twist, scale, .. } = &f.kind else { panic!("{:?}", f.kind) };
-    assert_eq!(*orientation, SweepOrientation::Direction(solidcraft_engine::doc::Dir(Vec3::X)));
+    assert_eq!(*orientation, SweepOrientation::Direction(tanit_engine::doc::Dir(Vec3::X)));
     assert_eq!(twist.as_ref().map(|t| t.as_str()), Some("90 deg"));
     assert_eq!(scale.as_ref().map(|k| k.as_str()), Some("0.5"));
 }
@@ -166,8 +166,8 @@ fn a_rail_picked_in_the_dialog_is_kept_through_an_edit() {
         k => panic!("{k:?}"),
     };
     let (stored, fit) = rails(&h);
-    assert_eq!(stored, vec![solidcraft_engine::doc::SweepRail { sketch: solidcraft_engine::doc::SketchId(rail_sketch), curves: vec!["out".into()] }]);
-    assert_eq!(fit, solidcraft_engine::doc::RailFit::Stretch);
+    assert_eq!(stored, vec![tanit_engine::doc::SweepRail { sketch: tanit_engine::doc::SketchId(rail_sketch), curves: vec!["out".into()] }]);
+    assert_eq!(fit, tanit_engine::doc::RailFit::Stretch);
     h.step(&json!({"call":"ui.editFeature","params":{"feature":name}})).unwrap();
     h.frames(8);
     let d = h.app.dialog.as_ref().unwrap();
@@ -438,7 +438,7 @@ fn pipe_and_path_pattern_take_a_tangent_chain_of_body_edges() {
             .unwrap_or_else(|| panic!("{command}: {:?} {:?}", doc.features.iter().map(|f| &f.name).collect::<Vec<_>>(), h.app.session.log));
         let (body, edges, curves) = match &f.kind {
             FeatureKind::Pipe { path_body, path_edges, path, .. } => (path_body.clone(), path_edges.len(), path.len()),
-            FeatureKind::Pattern { pattern: solidcraft_engine::doc::PatternKind::Path { path_body, path_edges, path, .. }, .. } => {
+            FeatureKind::Pattern { pattern: tanit_engine::doc::PatternKind::Path { path_body, path_edges, path, .. }, .. } => {
                 (path_body.clone(), path_edges.len(), path.len())
             }
             other => panic!("{command}: {other:?}"),

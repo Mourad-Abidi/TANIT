@@ -4,11 +4,11 @@
 //! `crates/doc/src/eval_living_hinge.rs`.
 
 use serde_json::Value;
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::{BodyName, Expr, FeatureKind, MAX_CUT_SLOTS, ProfileSel, SketchId};
-use solidcraft_feature_cell_grid::living_hinge::data::HingeClip;
-use solidcraft_feature_cell_grid::route;
-use solidcraft_geom::Seg2Geom;
+use tanit_doc::expr::Kind;
+use tanit_doc::{BodyName, Expr, FeatureKind, MAX_CUT_SLOTS, ProfileSel, SketchId};
+use tanit_feature_cell_grid::living_hinge::data::HingeClip;
+use tanit_feature_cell_grid::route;
+use tanit_geom::Seg2Geom;
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr, default_extrude_profiles, feature_sketch, point_param, sketch_profiles};
@@ -138,14 +138,14 @@ fn living_hinge(s: &mut Session, p: &Value) -> Result<Value> {
 fn resolve_plate(s: &Session, p: &Value, sketch: u64, profiles: &ProfileSel, cmd: &str) -> Result<Vec<String>> {
     let st = s.model.state();
     let Some(ss) = st.sketch(sketch) else { return Ok(Vec::new()) };
-    let regions = solidcraft_sketch::merge_regions(&solidcraft_doc::select_profiles(ss, profiles).map_err(|e| bad(cmd, e.to_string()))?);
+    let regions = tanit_sketch::merge_regions(&tanit_doc::select_profiles(ss, profiles).map_err(|e| bad(cmd, e.to_string()))?);
     let field: Vec<_> = regions.iter().flat_map(|r| r.loops().cloned()).collect();
     let mut participants = string_list(cmd, p, "participants")?;
     // "*" is every body: no body's name.
     if participants == ["*"] {
         participants.clear();
     }
-    let own = |b: &solidcraft_doc::ModelBody| !b.envelope && s.doc.model_body_component(b) == s.active_component;
+    let own = |b: &tanit_doc::ModelBody| !b.envelope && s.doc.model_body_component(b) == s.active_component;
     let any_own = st.bodies.iter().any(own);
     let mut found = Vec::new();
     for b in &st.bodies {
@@ -183,7 +183,7 @@ fn resolve_plate(s: &Session, p: &Value, sketch: u64, profiles: &ProfileSel, cmd
 fn longer_side_angle(s: &Session, sketch: u64, profiles: &ProfileSel, cmd: &str) -> Result<Option<Expr>> {
     let st = s.model.state();
     let Some(ss) = st.sketch(sketch) else { return Ok(None) };
-    let regions = solidcraft_sketch::merge_regions(&solidcraft_doc::select_profiles(ss, profiles).map_err(|e| bad(cmd, e.to_string()))?);
+    let regions = tanit_sketch::merge_regions(&tanit_doc::select_profiles(ss, profiles).map_err(|e| bad(cmd, e.to_string()))?);
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
     // Each piece's own box (exact for a line and an arc), not a sampled outline.
     for b in regions.iter().flat_map(|r| r.outer.segs.iter().map(|seg| seg.bounds())) {

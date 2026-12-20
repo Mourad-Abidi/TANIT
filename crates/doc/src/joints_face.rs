@@ -5,13 +5,13 @@
 //! same end after the design changes; an x reference keeps the origin's turn about its axis.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::eval::{CurveEval as _, RecordEval as _};
 use std::collections::BTreeMap;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::eval::{CurveEval as _, RecordEval as _};
 
 use cad_values::{Loop2, Plane, Vec2, Vec3};
-use solidcraft_geom::Ring;
-use solidcraft_kernel::CylinderFace;
+use tanit_geom::Ring;
+use tanit_kernel::CylinderFace;
 
 use super::{FacePick, Snap, XRef, component_bodies};
 use crate::history_names::Match;
@@ -113,7 +113,7 @@ pub(super) fn between_face<'a>(doc: &Document, st: &'a ModelState, component: u6
 impl NamedFace<'_> {
     /// The exact plane of a between-faces wall in component coordinates.
     pub(super) fn wall_plane(&self, name: &str) -> Result<(Vec3, Vec3)> {
-        let Some(solidcraft_kernel::FaceSurface::Plane { point, normal }) = solidcraft_kernel::face_surface(&self.body.body, self.face) else {
+        let Some(tanit_kernel::FaceSurface::Plane { point, normal }) = tanit_kernel::face_surface(&self.body.body, self.face) else {
             return Err(DocError::Invalid(format!("joint origin: face `{name}` is not planar; center takes two planar faces")));
         };
         Ok((apply_point(&self.offset, point), apply_vector(&self.offset, *normal)))
@@ -129,7 +129,7 @@ impl NamedFace<'_> {
 
     /// The face as a cylinder, in the body's own coordinates (`None`: not a cylinder).
     fn own_cylinder(&self) -> Option<CylinderFace> {
-        solidcraft_kernel::cylinder_face(&self.body.body, &self.body.mesh(), self.face)
+        tanit_kernel::cylinder_face(&self.body.body, &self.body.mesh(), self.face)
     }
 
     /// The face as a cylindrical or conical round face, in the body's own coordinates.
@@ -169,7 +169,7 @@ impl NamedFace<'_> {
 /// face, moved or suppressed changes the face's centroid but not its outline, so a joint at the
 /// face's centre stays where it is. `None` for a face without holes (its centroid is that middle
 /// already) and for one whose boundary gives no clean outline (the caller keeps the centroid).
-pub(super) fn outline_centre(body: &solidcraft_kernel::Body, face: usize, centroid: Vec3, n: Vec3) -> Option<Vec3> {
+pub(super) fn outline_centre(body: &tanit_kernel::Body, face: usize, centroid: Vec3, n: Vec3) -> Option<Vec3> {
     if body.is_mesh() {
         return None;
     }
@@ -184,9 +184,9 @@ pub(super) fn outline_centre(body: &solidcraft_kernel::Body, face: usize, centro
         let mut ring = Vec::new();
         for &(e, forward) in edges {
             let edge = body.edge_exact(e as usize)?;
-            let eval = solidcraft_kernel::record_eval().curve(edge.parameters()).ok()?;
+            let eval = tanit_kernel::record_eval().curve(edge.parameters()).ok()?;
             let [t0, t1] = edge.interval;
-            let n_samples = if matches!(edge.parameters(), solidcraft_kernel::api::record::brep::Curve::Line { .. }) { 1 } else { 16 };
+            let n_samples = if matches!(edge.parameters(), tanit_kernel::api::record::brep::Curve::Line { .. }) { 1 } else { 16 };
             for k in 0..n_samples {
                 let frac = k as f64 / n_samples as f64;
                 let t = if forward { t0 + (t1 - t0) * frac } else { t1 - (t1 - t0) * frac };
@@ -260,8 +260,8 @@ impl RoundFace {
 }
 
 /// Face `face` of `body` as a conical round face (exact B-rep, no display mesh).
-fn cone_round_in(body: &solidcraft_kernel::Body, face: usize) -> Option<RoundFace> {
-    let (cyl, half_angle) = solidcraft_kernel::cone_face(body, face)?;
+fn cone_round_in(body: &tanit_kernel::Body, face: usize) -> Option<RoundFace> {
+    let (cyl, half_angle) = tanit_kernel::cone_face(body, face)?;
     let rf = RoundFace { cyl, cone_half_angle: Some(half_angle) };
     (!rf.valid_ends(body.size()).is_empty()).then_some(rf)
 }
@@ -341,7 +341,7 @@ fn end_by_pick(nf: &NamedFace, own: &RoundFace, raw_pick: Vec3) -> (f64, f64) {
     let own = &own.cyl;
     let pick = nf.local(nf.point);
     let [start, end] = ends(own);
-    match solidcraft_kernel::cylinder_face_at(&nf.body.body, pick).filter(|k| k.axis.dot(own.axis).abs() > 0.5) {
+    match tanit_kernel::cylinder_face_at(&nf.body.body, pick).filter(|k| k.axis.dot(own.axis).abs() > 0.5) {
         Some(k) => {
             let s = (pick - k.axis_point).dot(k.axis);
             let out = if (s - k.start).abs() <= (k.end - s).abs() { -k.axis } else { k.axis };
@@ -380,7 +380,7 @@ fn face_name_match(b: &ModelBody, names: &crate::history_names::Names, f: usize,
 fn adjacent_faces(b: &ModelBody, face: usize) -> Vec<(usize, usize)> {
     let topology = b.body.topology();
     let mut out = Vec::new();
-    for edge in solidcraft_kernel::face_edge_indices(&b.body, face) {
+    for edge in tanit_kernel::face_edge_indices(&b.body, face) {
         let Some(uses) = topology.edge_uses(edge) else { continue };
         for u in uses {
             let other = u.face as usize;
@@ -395,9 +395,9 @@ fn adjacent_faces(b: &ModelBody, face: usize) -> Vec<(usize, usize)> {
 /// Whether `face` on `b` is a coaxial cone (chamfer/countersink) or torus (fillet) on `own`'s axis.
 fn is_coaxial_bevel(b: &ModelBody, face: usize, own: &CylinderFace) -> bool {
     let tol = (b.body.size() * 1e-5).max(1e-3);
-    let (pt, axis) = match solidcraft_kernel::face_surface(&b.body, face) {
-        Some(solidcraft_kernel::FaceSurface::Cone { apex, axis, .. }) => (apex, axis),
-        Some(solidcraft_kernel::FaceSurface::Torus { center, axis, .. }) => (center, axis),
+    let (pt, axis) = match tanit_kernel::face_surface(&b.body, face) {
+        Some(tanit_kernel::FaceSurface::Cone { apex, axis, .. }) => (apex, axis),
+        Some(tanit_kernel::FaceSurface::Torus { center, axis, .. }) => (center, axis),
         _ => return false,
     };
     if (*axis - *own.axis).len() > 1e-3 && (*axis + *own.axis).len() > 1e-3 {
@@ -415,7 +415,7 @@ fn rim_bevels(b: &ModelBody, face: usize, own: &CylinderFace, at: f64) -> Vec<us
         if !is_coaxial_bevel(b, other, own) {
             continue;
         }
-        if let Some(ec) = solidcraft_kernel::edge_circle(&b.body, edge)
+        if let Some(ec) = tanit_kernel::edge_circle(&b.body, edge)
             && ec.center.dist(at_point) <= tol
             && !out.contains(&other)
         {
@@ -441,7 +441,7 @@ fn axial_at_end_face(b: &ModelBody, own: &CylinderFace, (at, dir): (f64, f64), b
         if other != adj {
             continue;
         }
-        if let Some(ec) = solidcraft_kernel::edge_circle(&b.body, edge)
+        if let Some(ec) = tanit_kernel::edge_circle(&b.body, edge)
             && ((*ec.axis - *own.axis).len() <= 1e-3 || (*ec.axis + *own.axis).len() <= 1e-3)
         {
             let shift = ec.center.dist(at_point);
@@ -450,7 +450,7 @@ fn axial_at_end_face(b: &ModelBody, own: &CylinderFace, (at, dir): (f64, f64), b
             }
         }
     }
-    let plane @ solidcraft_kernel::FaceSurface::Plane { .. } = solidcraft_kernel::face_surface(&b.body, adj)? else {
+    let plane @ tanit_kernel::FaceSurface::Plane { .. } = tanit_kernel::face_surface(&b.body, adj)? else {
         return None;
     };
     let q0 = plane.nearest(at_point)?;
@@ -584,10 +584,10 @@ pub(super) fn cone_round_at(doc: &Document, st: &ModelState, component: u64, pic
         let size = b.body.size();
         let tol = (size * 1e-3).max(1e-3);
         for f in 0..b.body.face_count() {
-            let Some(surf @ solidcraft_kernel::FaceSurface::Cone { .. }) = solidcraft_kernel::face_surface(&b.body, f) else {
+            let Some(surf @ tanit_kernel::FaceSurface::Cone { .. }) = tanit_kernel::face_surface(&b.body, f) else {
                 continue;
             };
-            let Some((cyl, half_angle)) = solidcraft_kernel::cone_face(&b.body, f) else { continue };
+            let Some((cyl, half_angle)) = tanit_kernel::cone_face(&b.body, f) else { continue };
             let rf = RoundFace { cyl, cone_half_angle: Some(half_angle) };
             let candidates = rf.valid_ends(size);
             if candidates.is_empty() {
@@ -698,29 +698,28 @@ pub(super) fn alignment_direction(doc: &Document, st: &ModelState, reference: &s
             let (body, face) = alignment_face(doc, st, component, &rim.name)?;
             let (end_body, end) = alignment_face(doc, st, component, &rim.end)?;
             if !std::ptr::eq(body, end_body)
-                || !matches!(solidcraft_kernel::face_surface(&body.body, face), Some(solidcraft_kernel::FaceSurface::Cylinder { .. }))
+                || !matches!(tanit_kernel::face_surface(&body.body, face), Some(tanit_kernel::FaceSurface::Cylinder { .. }))
             {
                 return Err(bad("alignment center must remain a cylindrical rim"));
             }
-            let ends = solidcraft_kernel::face_edge_indices(&body.body, end);
-            let mut shared = solidcraft_kernel::face_edge_indices(&body.body, face).into_iter().filter(|e| {
-                ends.contains(e)
-                    && body.body.edge_exact(*e).is_some_and(|e| matches!(e.curve, solidcraft_kernel::api::record::brep::Curve::Circle { .. }))
+            let ends = tanit_kernel::face_edge_indices(&body.body, end);
+            let mut shared = tanit_kernel::face_edge_indices(&body.body, face).into_iter().filter(|e| {
+                ends.contains(e) && body.body.edge_exact(*e).is_some_and(|e| matches!(e.curve, tanit_kernel::api::record::brep::Curve::Circle { .. }))
             });
             let edge = shared.next().ok_or_else(|| bad("alignment circle rim no longer exists"))?;
             if shared.next().is_some() {
                 return Err(bad("alignment circle rim is ambiguous"));
             }
-            let circle = solidcraft_kernel::edge_circle(&body.body, edge).ok_or_else(|| bad("alignment circle is unavailable"))?;
+            let circle = tanit_kernel::edge_circle(&body.body, edge).ok_or_else(|| bad("alignment circle is unavailable"))?;
             let center = doc.model_body_offset(body).map_or(circle.center, |m| apply_point(m, circle.center));
             Ok(center - origin)
         }
         AlignmentRef::Edge { name } => {
             let (body, edge) = alignment_edge(doc, st, component, name)?;
             let direction = match body.body.edge_exact(edge).map(|e| e.curve) {
-                Some(solidcraft_kernel::api::record::brep::Curve::Line { start, end }) => Vec3::from(end) - Vec3::from(start),
-                Some(solidcraft_kernel::api::record::brep::Curve::Circle { .. }) => {
-                    let c = solidcraft_kernel::edge_circle(&body.body, edge).ok_or_else(|| bad("alignment circle is unavailable"))?;
+                Some(tanit_kernel::api::record::brep::Curve::Line { start, end }) => Vec3::from(end) - Vec3::from(start),
+                Some(tanit_kernel::api::record::brep::Curve::Circle { .. }) => {
+                    let c = tanit_kernel::edge_circle(&body.body, edge).ok_or_else(|| bad("alignment circle is unavailable"))?;
                     *c.axis
                 }
                 _ => return Err(bad("alignment edge must remain an exact line or circle")),
@@ -729,8 +728,8 @@ pub(super) fn alignment_direction(doc: &Document, st: &ModelState, reference: &s
         }
         AlignmentRef::Cylinder { name } => {
             let (body, face) = alignment_face(doc, st, component, name)?;
-            match solidcraft_kernel::face_surface(&body.body, face) {
-                Some(solidcraft_kernel::FaceSurface::Cylinder { axis, .. }) => {
+            match tanit_kernel::face_surface(&body.body, face) {
+                Some(tanit_kernel::FaceSurface::Cylinder { axis, .. }) => {
                     let direction = *axis;
                     Ok(doc.model_body_offset(body).map_or(direction, |m| apply_vector(m, direction)))
                 }
@@ -763,10 +762,10 @@ pub(super) fn alignment_direction(doc: &Document, st: &ModelState, reference: &s
             owns(*sketch)?;
             let ss = st.sketch(*sketch).ok_or_else(|| bad("alignment sketch no longer exists"))?;
             let index = ss.sketch.curve_index(curve).ok_or_else(|| bad("alignment line no longer exists"))?;
-            if !matches!(ss.sketch.curves[index].kind, solidcraft_sketch::CurveKind::Line { .. }) {
+            if !matches!(ss.sketch.curves[index].kind, tanit_sketch::CurveKind::Line { .. }) {
                 return Err(bad("alignment sketch curve must remain a line"));
             }
-            let solidcraft_sketch::CurveKind::Line { a, b } = ss.sketch.curves[index].kind else {
+            let tanit_sketch::CurveKind::Line { a, b } = ss.sketch.curves[index].kind else {
                 return Err(bad("alignment sketch curve must remain a line"));
             };
             let (a, b) = (
@@ -802,7 +801,7 @@ pub(super) fn x_axis(doc: &Document, st: &ModelState, component: u64, x: Option<
         }
         Some(XRef::Planar { planar_face, reverse }) => {
             let (body, face) = alignment_face(doc, st, component, planar_face)?;
-            let Some(solidcraft_kernel::FaceSurface::Plane { normal, .. }) = solidcraft_kernel::face_surface(&body.body, face) else {
+            let Some(tanit_kernel::FaceSurface::Plane { normal, .. }) = tanit_kernel::face_surface(&body.body, face) else {
                 return Err(DocError::Invalid("alignment reference must remain planar".into()));
             };
             let n = doc.model_body_offset(body).map_or(*normal, |m| apply_vector(m, *normal));
@@ -848,13 +847,13 @@ pub fn face_name_at(doc: &Document, st: &ModelState, component: u64, pick: Vec3,
             continue;
         }
         for (f, d) in near.into_iter().filter(|(_, d)| *d <= nearest + tol) {
-            let (off, round_bonus) = match solidcraft_kernel::face_surface(&b.body, f) {
-                Some(solidcraft_kernel::FaceSurface::Plane { normal, point }) => (d.min((p - point).dot(normal).abs()), 0.0),
-                Some(solidcraft_kernel::FaceSurface::Cylinder { .. }) => {
-                    let off = solidcraft_kernel::cylinder_face(&b.body, &mesh, f).map_or(d, |c| d.min(c.off(p)));
+            let (off, round_bonus) = match tanit_kernel::face_surface(&b.body, f) {
+                Some(tanit_kernel::FaceSurface::Plane { normal, point }) => (d.min((p - point).dot(normal).abs()), 0.0),
+                Some(tanit_kernel::FaceSurface::Cylinder { .. }) => {
+                    let off = tanit_kernel::cylinder_face(&b.body, &mesh, f).map_or(d, |c| d.min(c.off(p)));
                     (off, if round { tol + 1e-6 * tol } else { 0.0 })
                 }
-                Some(surf @ solidcraft_kernel::FaceSurface::Cone { .. }) => match solidcraft_kernel::cone_face(&b.body, f) {
+                Some(surf @ tanit_kernel::FaceSurface::Cone { .. }) => match tanit_kernel::cone_face(&b.body, f) {
                     Some((c, half_angle)) => {
                         let v = p - c.axis_point;
                         let along = v.dot(c.axis);
@@ -895,8 +894,8 @@ pub fn face_name_at(doc: &Document, st: &ModelState, component: u64, pick: Vec3,
 pub fn face_is_round(doc: &Document, st: &ModelState, component: u64, pick: Vec3, name: &str) -> bool {
     named_face(doc, st, component, pick, name).is_ok_and(|f| {
         matches!(
-            solidcraft_kernel::face_surface(&f.body.body, f.face),
-            Some(solidcraft_kernel::FaceSurface::Cylinder { .. } | solidcraft_kernel::FaceSurface::Cone { .. })
+            tanit_kernel::face_surface(&f.body.body, f.face),
+            Some(tanit_kernel::FaceSurface::Cylinder { .. } | tanit_kernel::FaceSurface::Cone { .. })
         )
     })
 }
@@ -906,7 +905,7 @@ pub fn face_is_round(doc: &Document, st: &ModelState, component: u64, pick: Vec3
 /// frame is built from, so either pick order saves the same snap) of the widest round face it
 /// borders, so the origin between them sits on the part's axis wherever the walls were picked.
 /// `None` (the picks' midpoint stays) when the walls are on different bodies, or the walls and
-/// the faces they border are not all about one axis ([`solidcraft_kernel::common_axis`]: round
+/// the faces they border are not all about one axis ([`tanit_kernel::common_axis`]: round
 /// faces on it, planes square to it): a slot's walls, a plate's faces around a hole.
 pub fn between_round_axis(doc: &Document, st: &ModelState, component: u64, a: &FacePick, b: &FacePick) -> Option<Snap> {
     let (a, b) = super::walls_in_order(a, b);
@@ -922,9 +921,9 @@ pub fn between_round_axis(doc: &Document, st: &ModelState, component: u64, a: &F
     let mut widest: Option<(f64, usize)> = None;
     for wall in [fa.face, fb.face] {
         for (f, _) in adjacent_faces(body, wall) {
-            let radius = match solidcraft_kernel::face_surface(&body.body, f)? {
-                solidcraft_kernel::FaceSurface::Cylinder { radius, .. } => radius,
-                solidcraft_kernel::FaceSurface::Cone { .. } => 0.0,
+            let radius = match tanit_kernel::face_surface(&body.body, f)? {
+                tanit_kernel::FaceSurface::Cylinder { radius, .. } => radius,
+                tanit_kernel::FaceSurface::Cone { .. } => 0.0,
                 _ => return None,
             };
             if wall == fa.face && widest.is_none_or(|(w, _)| radius > w) {
@@ -934,7 +933,7 @@ pub fn between_round_axis(doc: &Document, st: &ModelState, component: u64, a: &F
         }
     }
     let (_, f) = widest?;
-    let solidcraft_kernel::CommonAxis::About { .. } = solidcraft_kernel::common_axis(&faces).ok()? else {
+    let tanit_kernel::CommonAxis::About { .. } = tanit_kernel::common_axis(&faces).ok()? else {
         return None;
     };
     let face = crate::naming::face_names(body).get(f).filter(|n| !n.is_empty()).cloned()?;
@@ -945,7 +944,7 @@ pub fn between_round_axis(doc: &Document, st: &ModelState, component: u64, a: &F
 /// `a` and `b` of `component` are the two flat ends of one prism, an extruded profile of lines
 /// and arcs (#32214): a face-centre snap there, so the origin between them sits at the ends'
 /// centre, halfway along, wherever the walls were picked. The ends are told by their faces alone:
-/// on one body, facing each other across material ([`solidcraft_kernel::midsurface::facing_planes`],
+/// on one body, facing each other across material ([`tanit_kernel::midsurface::facing_planes`],
 /// as the record has their sides), each with no hole in it, and bordered by the same faces, every
 /// one of them running from one end to the other. `None` (the picks' midpoint stays) otherwise: a
 /// slot's walls face each other across no material, a plate's faces around a hole have a hole in
@@ -967,23 +966,22 @@ pub fn between_prism_ends(doc: &Document, st: &ModelState, component: u64, a: &F
     if sa.is_empty() || sa != sb || sa.contains(&fa.face) || sa.contains(&fb.face) {
         return None;
     }
-    let outward = |f: &NamedFace| -> Option<solidcraft_kernel::midsurface::OutwardPlane> {
+    let outward = |f: &NamedFace| -> Option<tanit_kernel::midsurface::OutwardPlane> {
         let at = body.body.closest_to_point(&[f.face], &[], f.local(f.point).into()).ok()??.to;
         let out = body.body.face_normal_at(f.face, at.into()).ok()??;
-        Some(solidcraft_kernel::midsurface::OutwardPlane { point: at, outward: [out.x, out.y, out.z] })
+        Some(tanit_kernel::midsurface::OutwardPlane { point: at, outward: [out.x, out.y, out.z] })
     };
-    solidcraft_kernel::midsurface::facing_planes(&outward(&fa)?, &outward(&fb)?).ok()??;
+    tanit_kernel::midsurface::facing_planes(&outward(&fa)?, &outward(&fb)?).ok()??;
     Some(Snap::FaceCenter { pick: a.pick, face: Some(a.face.clone()), x: None })
 }
 
 /// The valid round end `(centre, outward_axis)` of cylindrical or conical face `face` of `body`
 /// nearest `pick` (body coordinates): a pointed cone uses its base rim (never its zero-radius
 /// apex), while a cylinder or frustum uses whichever valid rim is nearer `pick`.
-pub fn round_face_end_near(body: &solidcraft_kernel::Body, face: usize, pick: Vec3) -> Option<(Vec3, Vec3)> {
-    let rf = solidcraft_kernel::cylinder_between_rims(body, face)
-        .map(|cyl| RoundFace { cyl, cone_half_angle: None })
-        .or_else(|| cone_round_in(body, face))?;
-    let along = solidcraft_kernel::affine::distance_along(rf.cyl.axis_point.into(), rf.cyl.axis.vec().into(), pick.into());
+pub fn round_face_end_near(body: &tanit_kernel::Body, face: usize, pick: Vec3) -> Option<(Vec3, Vec3)> {
+    let rf =
+        tanit_kernel::cylinder_between_rims(body, face).map(|cyl| RoundFace { cyl, cone_half_angle: None }).or_else(|| cone_round_in(body, face))?;
+    let along = tanit_kernel::affine::distance_along(rf.cyl.axis_point.into(), rf.cyl.axis.vec().into(), pick.into());
     let (at, dir) = rf.valid_ends(body.size()).into_iter().min_by(|(a, _), (b, _)| (along - *a).abs().total_cmp(&(along - *b).abs()))?;
     Some((rf.cyl.axis_point + rf.cyl.axis * at, rf.cyl.axis * dir))
 }
@@ -1013,7 +1011,7 @@ pub fn round_ends_at(doc: &Document, st: &ModelState, component: u64, centre: Ve
         let axis_tier = |end_dir: Vec3| -> u8 {
             match local_axis {
                 None => 0,
-                Some(want) => match solidcraft_kernel::direction_cosine(end_dir.into(), want.into()) {
+                Some(want) => match tanit_kernel::direction_cosine(end_dir.into(), want.into()) {
                     Some(cos) if cos > 1.0 - 1e-9 => 0,
                     Some(cos) if cos < -(1.0 - 1e-9) => 1,
                     _ => 2,
@@ -1025,14 +1023,14 @@ pub fn round_ends_at(doc: &Document, st: &ModelState, component: u64, centre: Ve
         let tol = (size * 1e-3).max(1e-3);
         for f in 0..b.body.face_count() {
             let Some(face) = names.get(f).filter(|n| !n.is_empty()) else { continue };
-            let Some(rf) = solidcraft_kernel::cylinder_between_rims(&b.body, f)
+            let Some(rf) = tanit_kernel::cylinder_between_rims(&b.body, f)
                 .map(|cyl| RoundFace { cyl, cone_half_angle: None })
                 .or_else(|| cone_round_in(&b.body, f))
             else {
                 continue;
             };
             let c = rf.cyl;
-            let along = solidcraft_kernel::affine::distance_along(c.axis_point.into(), c.axis.vec().into(), p.into());
+            let along = tanit_kernel::affine::distance_along(c.axis_point.into(), c.axis.vec().into(), p.into());
             let radial = (p - (c.axis_point + c.axis * along)).len();
             if !radial.is_finite() || radial > tol {
                 continue;
@@ -1099,21 +1097,21 @@ pub fn round_edge_axis_at(doc: &Document, st: &ModelState, component: u64, centr
         let tol = (size * 1e-3).max(1e-3);
         let edge_names = crate::naming::edge_name_index(b);
         for e in 0..b.body.edge_count() {
-            let Ok((ec_center, ec_axis, _)) = solidcraft_kernel::datum::edge_circle(&b.body, e) else { continue };
+            let Ok((ec_center, ec_axis, _)) = tanit_kernel::datum::edge_circle(&b.body, e) else { continue };
             let off = ec_center.dist(p);
             if !off.is_finite() || off > tol {
                 continue;
             }
             let tier = match local_axis {
                 None => 0u8,
-                Some(want) => match solidcraft_kernel::direction_cosine(ec_axis.into(), want.into()) {
+                Some(want) => match tanit_kernel::direction_cosine(ec_axis.into(), want.into()) {
                     Some(cos) if cos > 1.0 - 1e-9 => 0,
                     Some(cos) if cos < -(1.0 - 1e-9) => 1,
                     _ => continue,
                 },
             };
             let Some(name) = edge_names.names.get(e).filter(|n| !n.is_empty()).cloned() else { continue };
-            let Ok(Some(mid)) = solidcraft_kernel::edge_middle(&b.body, e) else { continue };
+            let Ok(Some(mid)) = tanit_kernel::edge_middle(&b.body, e) else { continue };
             let better = best.as_ref().is_none_or(|&(bt, bo, _)| tier < bt || (tier == bt && off < bo));
             if better {
                 let snap = Snap::Axis {

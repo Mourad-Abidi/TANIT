@@ -431,8 +431,8 @@ fn test_ribbon_button_index_dispatching() {
         drag_remove: "toolbar_drag:remove",
     };
 
-    let t = solidcraft_theme::Tokens::get();
-    let accent = solidcraft_theme::TabAccent::for_ramp(&t, solidcraft_theme::AccentRamp::Main);
+    let t = tanit_theme::Tokens::get();
+    let accent = tanit_theme::TabAccent::for_ramp(&t, tanit_theme::AccentRamp::Main);
 
     let row = Row { groups: vec![group], labels: true, small_icons: false, accent, exit: false, reveal: None, more_tip: "More", handles };
 

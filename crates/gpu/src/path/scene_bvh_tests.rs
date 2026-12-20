@@ -2,19 +2,19 @@ use super::{
     MAX_BVH_DEPTH, Node, PARALLEL_BIN_THRESHOLD, PARALLEL_BVH_THRESHOLD, PreparedKey, PreparedSceneCache, Triangle, build, build_bvh,
     origin_from_extent,
 };
-use solidcraft_geom::{Mesh, MeshGeom};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+use tanit_geom::{Mesh, MeshGeom};
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     FaceAppearance, ProductMesh, ProductScene,
     glass_model::{Dispersion, GlassModel, ThinFilm},
     job::CancelToken,
     transmission::{Transmission, subsurface::Subsurface},
 };
-use solidcraft_viewport::{clear_coat::ClearCoat, surface::OpaqueSurface};
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+use tanit_viewport::{clear_coat::ClearCoat, surface::OpaqueSurface};
 
 // Triangle centres spread over 60 decades: a sixteen-bin SAH split on the
 // centre range peels only the few largest triangles off at each level, so an

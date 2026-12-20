@@ -3,10 +3,10 @@
 //! curves, text outlines and drawn 3D-sketch curves. Construction geometry, centerlines,
 //! projected references, points, dimensions and constraints are viewport overlays and are left
 //! out. The active sketch is drawn on top, as the viewport draws it.
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::{Plane, Vec3};
-use solidcraft_sketch::{CurveKind, Sketch};
 use std::collections::BTreeSet;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::{Plane, Vec3};
+use tanit_sketch::{CurveKind, Sketch};
 
 use crate::Session;
 use crate::mesh_lines::{Part, Refused, Stage};

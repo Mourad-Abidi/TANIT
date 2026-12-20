@@ -5,8 +5,8 @@
 //! `engine.execute` of `drawing.set` never does.
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::drawing::{Drawing, Updates};
-use solidcraft_engine::geom::{cell::Projection, paper::line::LineGroup};
+use tanit_engine::doc::drawing::{Drawing, Updates};
+use tanit_engine::geom::{cell::Projection, paper::line::LineGroup};
 
 use crate::SolveApp;
 use crate::ui_kit;
@@ -40,7 +40,7 @@ impl Note {
     /// Start the lookup for `font`; made at once where no thread can run it (and on the web, which
     /// has no threads or font folders).
     fn look_up(ctx: &egui::Context, font: &str) -> Self {
-        let make = |font: &str| solidcraft_engine::sketch::paper_font_note(&solidcraft_engine::sketch::font_dirs(), font);
+        let make = |font: &str| tanit_engine::sketch::paper_font_note(&tanit_engine::sketch::font_dirs(), font);
         #[cfg(not(target_arch = "wasm32"))]
         {
             let owned = font.to_owned();
@@ -196,7 +196,7 @@ fn rows(ui: &mut egui::Ui, drawing: &Drawing, font_filter: &mut String, note: Op
 /// isn't the drawing's already. Each segment's handle is `drawing:drawing_settings:{key}:{suffix}`.
 fn segments<T: Copy + PartialEq>(ui: &mut egui::Ui, label: &str, key: &str, current: T, choices: &[(T, &str, &str)]) -> Option<T> {
     let mut selected = choices.iter().position(|(value, _, _)| *value == current).unwrap_or(choices.len());
-    let labels: Vec<&str> = choices.iter().map(|(_, id, _)| solidcraft_ui_text::tr_by_id(id)).collect();
+    let labels: Vec<&str> = choices.iter().map(|(_, id, _)| tanit_ui_text::tr_by_id(id)).collect();
     let targets: Vec<String> = choices.iter().map(|(_, _, suffix)| format!("drawing:drawing_settings:{key}:{suffix}")).collect();
     let targets: Vec<&str> = targets.iter().map(String::as_str).collect();
     let clicked = ui_kit::row(ui, label, |ui| {
@@ -236,7 +236,7 @@ fn pick(
 /// isn't the drawing's already.
 fn font_row(ui: &mut egui::Ui, drawing: &Drawing, filter: &mut String, note: Option<&str>) -> Option<String> {
     let label = tr!("ui.drawing_settings.font");
-    let builtin = tr!("sketch_text.builtin_font", family = solidcraft_engine::sketch::DEFAULT_FONT_FAMILY);
+    let builtin = tr!("sketch_text.builtin_font", family = tanit_engine::sketch::DEFAULT_FONT_FAMILY);
     let current = if drawing.font.trim().is_empty() { builtin.clone() } else { drawing.font.clone() };
     let families = crate::sketch_text::families(ui.ctx());
     let mut options = vec![ui_kit::SearchOption { value: "", label: &builtin, handle: Some(FONT_BUILT_IN) }];
@@ -259,6 +259,6 @@ fn font_row(ui: &mut egui::Ui, drawing: &Drawing, filter: &mut String, note: Opt
 /// A dim help line under the row labelled `label`.
 fn help(ui: &mut egui::Ui, label: &str, id: &'static str) {
     ui_kit::below_row_control(ui, label, ui.available_width(), |ui| {
-        ui_kit::text(ui, solidcraft_ui_text::tr_by_id(id), ui_kit::Text::Note(id));
+        ui_kit::text(ui, tanit_ui_text::tr_by_id(id), ui_kit::Text::Note(id));
     });
 }

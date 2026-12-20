@@ -60,7 +60,7 @@ impl Presenter<'_> {
         icon: Option<&IconRef>,
         grid: bool,
     ) {
-        let title = if title.is_empty() { solidcraft_ui_text::tr_by_id("ui.app_bar_more") } else { title };
+        let title = if title.is_empty() { tanit_ui_text::tr_by_id("ui.app_bar_more") } else { title };
         let trigger = crate::icon_label_button(ui, title, icon.map_or("chevron", |i| &i.0), ui.is_enabled(), false);
         self.control(&owner.id, &trigger);
         if !trigger.enabled() {
@@ -100,7 +100,7 @@ impl Presenter<'_> {
                 if *availability(node) == Availability::Enabled {
                     self.control(&node.id, r);
                 } else {
-                    solidcraft_ui_registry::publish_rect(&format!("intent:{}", node.id), r.rect);
+                    tanit_ui_registry::publish_rect(&format!("intent:{}", node.id), r.rect);
                 }
             }
         }

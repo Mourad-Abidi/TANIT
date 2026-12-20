@@ -9,7 +9,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_PI_2, PI};
 
 use cad_values::Vec3;
-use solidcraft_kernel::{Body, SmlibCheck, box_solid, validity};
+use tanit_kernel::{Body, SmlibCheck, box_solid, validity};
 
 use super::*;
 use crate::weld_seam::Turn;

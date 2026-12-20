@@ -17,16 +17,16 @@
 //! sRGB here), alpha (blended materials only) and metallic/roughness factors give the body's
 //! look. Textures are not read.
 
-use solidcraft_geom::prelude::*;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use gltf::accessor::{DataType, Dimensions};
 use gltf::mesh::Mode;
 use serde::de;
-use solidcraft_doc::appearance::Look;
-use solidcraft_doc::{Mat, MeshData, mat_mul};
+use tanit_doc::appearance::Look;
+use tanit_doc::{Mat, MeshData, mat_mul};
 
 use crate::{IoError, MeshFeature, Result};
 
@@ -102,14 +102,14 @@ impl GltfImport {
         let mut world: Vec<Option<Mat>> = vec![None; self.plan.slots.len()];
         for p in &self.plan.places {
             let parent = match p.parent {
-                None => Some(solidcraft_doc::IDENTITY),
+                None => Some(tanit_doc::IDENTITY),
                 Some(q) => world.get(q).copied().flatten(),
             };
             if let (Some(parent), Some(slot @ None)) = (parent, world.get_mut(p.slot)) {
                 *slot = Some(mat_mul(&parent, &p.transform));
             }
         }
-        if let solidcraft_doc::FeatureKind::MeshImport { meshes, .. } = &mut self.feature.kind {
+        if let tanit_doc::FeatureKind::MeshImport { meshes, .. } = &mut self.feature.kind {
             for (m, slot) in meshes.iter_mut().zip(&self.plan.bodies) {
                 let Some(frame) = slot.and_then(|s| world.get(s).copied().flatten()) else { continue };
                 // Placements are rigid, so shading normals turn with the rotation alone.
@@ -120,7 +120,7 @@ impl GltfImport {
                         .0
                         .iter()
                         .flat_map(|n| {
-                            let v = solidcraft_doc::apply_vector(&frame, Vec3::new(n[0], n[1], n[2]));
+                            let v = tanit_doc::apply_vector(&frame, Vec3::new(n[0], n[1], n[2]));
                             [v.x, v.y, v.z]
                         })
                         .collect();
@@ -131,7 +131,7 @@ impl GltfImport {
                     .0
                     .iter()
                     .flat_map(|p| {
-                        let q = solidcraft_doc::apply_point(&frame, Vec3::new(p[0], p[1], p[2]));
+                        let q = tanit_doc::apply_point(&frame, Vec3::new(p[0], p[1], p[2]));
                         [q.x, q.y, q.z]
                     })
                     .collect();
@@ -216,7 +216,7 @@ pub fn read_gltf(bytes: &[u8], file: &str, load: Loader<'_>) -> Result<GltfImpor
     let file_name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
     let body_names = reader.meshes.iter().map(|m| m.name.clone()).collect();
     Ok(GltfImport {
-        feature: MeshFeature { name, body_names, kind: solidcraft_doc::FeatureKind::MeshImport { file: file_name, meshes: reader.meshes }, warnings },
+        feature: MeshFeature { name, body_names, kind: tanit_doc::FeatureKind::MeshImport { file: file_name, meshes: reader.meshes }, warnings },
         plan: reader.plan,
         looks: reader.looks,
     })
@@ -314,7 +314,7 @@ fn check_json_budget(json: &[u8], max_items: usize, mut max_values: usize) -> st
 /// The checked glTF document.
 fn parse_document(json: &[u8]) -> Result<gltf::Document> {
     check_json_budget(json, MAX_JSON_ITEMS, MAX_JSON_VALUES).map_err(|e| IoError::Invalid(format!("not a glTF file: {e}")))?;
-    let parsed = solidcraft_kernel::guard("glTF", || {
+    let parsed = tanit_kernel::guard("glTF", || {
         let mut root: gltf::json::Root = match gltf::json::deserialize::from_slice(json) {
             Ok(r) => r,
             Err(e) => return Ok(Err(format!("not a glTF file: {e}"))),
@@ -764,7 +764,7 @@ impl<'d> Reader<'d, '_, '_> {
             };
             let Some(group) = groups.get_mut(at) else { continue };
             let offset = u32::try_from(group.1.len()).map_err(|_| IoError::Invalid("glTF mesh too large".into()))?;
-            group.1.extend(tris.0.iter().map(|p| solidcraft_doc::apply_point(bake, *p)));
+            group.1.extend(tris.0.iter().map(|p| tanit_doc::apply_point(bake, *p)));
             group.2.extend(tris.1.iter().map(|t| {
                 let t = t.map(|i| i + offset);
                 if flip { [t[0], t[2], t[1]] } else { t }
@@ -782,7 +782,7 @@ impl<'d> Reader<'d, '_, '_> {
             } else {
                 base.clone()
             };
-            if let Err(e) = solidcraft_kernel::mesh_body(&positions, &triangles) {
+            if let Err(e) = tanit_kernel::mesh_body(&positions, &triangles) {
                 self.skipped.push(format!("mesh `{name}`: {e}"));
                 continue;
             }
@@ -931,7 +931,7 @@ impl<'d> Reader<'d, '_, '_> {
 
 /// A linear base colour channel as an 8-bit sRGB code; one that isn't a number reads as 0.8.
 fn srgb(c: f32) -> u8 {
-    solidcraft_color::srgb::encode8(if c.is_finite() { f64::from(c) } else { 0.8 })
+    tanit_color::srgb::encode8(if c.is_finite() { f64::from(c) } else { 0.8 })
 }
 
 /// A material's look: base colour, alpha when blended, metallic/roughness when opaque.
@@ -946,9 +946,7 @@ fn look_of(m: &gltf::Material<'_>) -> Look {
     let name = m.name().map(clean_name).filter(|n| !n.is_empty()).unwrap_or_else(|| "glTF material".into());
     let finite = |v: f32, d: f64| if v.is_finite() { f64::from(v).clamp(0.0, 1.0) } else { d };
     let pbr = (opacity >= 1.0)
-        .then(|| {
-            solidcraft_doc::pbr_appearance::PbrParameters::new(finite(pbr.metallic_factor(), 1.0), finite(pbr.roughness_factor(), 1.0), 1.5).ok()
-        })
+        .then(|| tanit_doc::pbr_appearance::PbrParameters::new(finite(pbr.metallic_factor(), 1.0), finite(pbr.roughness_factor(), 1.0), 1.5).ok())
         .flatten();
     Look { name, color, opacity, pbr }
 }

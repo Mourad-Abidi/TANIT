@@ -2,14 +2,14 @@
 //! solids), and the planned surface toolset (`planned!`: registered, not built yet).
 
 use serde_json::Value;
-use solidcraft_doc::{
+use tanit_doc::{
     BlendSide, EdgeContinuity, Expr, ExtendMode, ExtendTo, FaceAt, FeatureKind, FilletTrim, PatchContinuity, PlaneRef, ProfileSel, RuledCorners,
     RuledMode, TrimCurves, expr::Kind,
 };
-use solidcraft_doc::{BodyName, SketchId};
-use solidcraft_doc::{Dir, FacePick, Position};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::{Construction, Continuity};
+use tanit_doc::{BodyName, SketchId};
+use tanit_doc::{Dir, FacePick, Position};
+use tanit_geom::prelude::*;
+use tanit_kernel::{Construction, Continuity};
 
 use super::CommandSpec;
 use super::features::{add_feature, axis_param, built_length, check_expr, extent_param, feature_sketch, operation, plane_param, sketch_id};
@@ -284,7 +284,7 @@ fn patch_continuity(p: &Value, cmd: &str) -> Result<PatchContinuity> {
             Ok(PatchContinuity { all, edges })
         }
         Some(_) => {
-            let levels = solidcraft_kernel::continuity_levels(Construction::Patch);
+            let levels = tanit_kernel::continuity_levels(Construction::Patch);
             Err(bad(cmd, format!("`continuity` must be {}, or a list of {{edge, g}}", Continuity::words(levels.lowest, levels.highest))))
         }
     }
@@ -295,7 +295,7 @@ fn patch_points(p: &Value, cmd: &str) -> Result<Vec<cad_values::Vec3>> {
     let Some(v) = p.get("points") else { return Ok(Vec::new()) };
     let list = v
         .as_array()
-        .filter(|a| a.len() <= solidcraft_geom::fill_general::MAX_FILL_POINTS)
+        .filter(|a| a.len() <= tanit_geom::fill_general::MAX_FILL_POINTS)
         .ok_or_else(|| bad(cmd, "`points` must list at most 64 points [x,y,z]"))?;
     list.iter().map(|q| vec3(q).filter(|q| q.is_finite()).ok_or_else(|| bad(cmd, "a patch point must be a finite [x,y,z]"))).collect()
 }
@@ -305,7 +305,7 @@ fn patch_points(p: &Value, cmd: &str) -> Result<Vec<cad_values::Vec3>> {
 fn crown_param(p: &Value, cmd: &str) -> Result<f64> {
     match p.get("crown") {
         None => Ok(0.0),
-        Some(v) => match v.as_f64().filter(|x| (solidcraft_geom::fill::MIN_CROWN..=solidcraft_geom::fill::MAX_CROWN).contains(x)) {
+        Some(v) => match v.as_f64().filter(|x| (tanit_geom::fill::MIN_CROWN..=tanit_geom::fill::MAX_CROWN).contains(x)) {
             Some(x) => Ok(x),
             None => Err(bad(cmd, "`crown` must be a number between -0.9 and 3")),
         },
@@ -389,7 +389,7 @@ fn surface_extrude(s: &mut Session, p: &Value) -> Result<Value> {
     if extent.to_ref.is_some() {
         return Err(bad(cmd, "not supported yet: `to` as a plane or a construction point; give a point [x, y, z]"));
     }
-    if to_next && extent.direction == solidcraft_doc::Direction::Symmetric {
+    if to_next && extent.direction == tanit_doc::Direction::Symmetric {
         return Err(bad(cmd, "not supported yet: `to_next` to both sides (`direction: symmetric`)"));
     }
     let whole_curves = whole_curves(p, cmd)?;
@@ -420,20 +420,20 @@ fn picked_body_faces(s: &Session, p: &Value, cmd: &str) -> Result<(String, Vec<c
     // A caller that has mapped its picks has them in the body's frame already, and `add_feature`
     // leaves them there. Else it takes them from the world into the active component's frame.
     let (to_body, after) = if crate::frames::mapped() {
-        (solidcraft_doc::IDENTITY, solidcraft_doc::IDENTITY)
+        (tanit_doc::IDENTITY, tanit_doc::IDENTITY)
     } else {
-        let shown = s.body_frames().iter().find(|(name, ..)| *name == body).map_or(solidcraft_doc::IDENTITY, |f| f.2);
-        let to_body = solidcraft_doc::mat_inverse(&shown).ok_or_else(|| bad(cmd, format!("`{body}`'s placement cannot be undone")))?;
-        let active = if s.active_component == 0 { solidcraft_doc::IDENTITY } else { s.active_component_frame() };
+        let shown = s.body_frames().iter().find(|(name, ..)| *name == body).map_or(tanit_doc::IDENTITY, |f| f.2);
+        let to_body = tanit_doc::mat_inverse(&shown).ok_or_else(|| bad(cmd, format!("`{body}`'s placement cannot be undone")))?;
+        let active = if s.active_component == 0 { tanit_doc::IDENTITY } else { s.active_component_frame() };
         (to_body, active)
     };
-    let reach = solidcraft_doc::appearance::pick_tolerance(mb);
+    let reach = tanit_doc::appearance::pick_tolerance(mb);
     for at in &mut faces {
-        let on_body = solidcraft_doc::apply_point(&to_body, *at);
+        let on_body = tanit_doc::apply_point(&to_body, *at);
         if mb.body.face_at(on_body, reach).is_none() {
             return Err(bad(cmd, format!("no face of `{body}` at {at}")));
         }
-        *at = solidcraft_doc::apply_point(&after, on_body);
+        *at = tanit_doc::apply_point(&after, on_body);
     }
     Ok((body, faces))
 }
@@ -479,9 +479,9 @@ fn untrim(s: &mut Session, p: &Value) -> Result<Value> {
         && s.model.state().body(&body).is_some_and(|b| b.body.is_surface())
         && let Some(m) = pick_on_body(s, &body, cmd)?
     {
-        point = solidcraft_doc::apply_point(&m, point);
+        point = tanit_doc::apply_point(&m, point);
         for h in holes.iter_mut().flatten() {
-            *h = solidcraft_doc::apply_point(&m, *h);
+            *h = tanit_doc::apply_point(&m, *h);
         }
     }
     let kind = FeatureKind::SurfaceUntrim {
@@ -496,7 +496,7 @@ fn untrim(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The profiles and curves a surface builder takes: `curves`, and `profiles` (all of them when
 /// neither is given).
-fn sheet_inputs(s: &Session, p: &Value, sketch: u64, cmd: &str) -> Result<(Option<solidcraft_doc::ProfileSel>, Vec<String>)> {
+fn sheet_inputs(s: &Session, p: &Value, sketch: u64, cmd: &str) -> Result<(Option<tanit_doc::ProfileSel>, Vec<String>)> {
     let curves = string_list(cmd, p, "curves")?;
     if curves.len() > 1000 {
         return Err(bad(cmd, "at most 1000 curves"));
@@ -569,8 +569,8 @@ fn surface_sweep(s: &mut Session, p: &Value) -> Result<Value> {
     let path = path
         .into_iter()
         .map(|e| match e {
-            solidcraft_doc::PathEntry::OfPathSketch(id) => Ok(id),
-            solidcraft_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
+            tanit_doc::PathEntry::OfPathSketch(id) => Ok(id),
+            tanit_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
             _ => Err(bad(cmd, "the surface sweep's path curves must be in one sketch")),
         })
         .collect::<Result<Vec<_>>>()?;
@@ -627,7 +627,7 @@ pub(super) fn surface_loft_kind(s: &mut Session, p: &Value) -> Result<FeatureKin
             if sec.get("sketch").is_some() {
                 return Err(bad(cmd, "a section is either a sketch chain or a body edge chain"));
             }
-            sections.push(solidcraft_doc::SheetSection {
+            sections.push(tanit_doc::SheetSection {
                 sketch: SketchId(0),
                 profiles: None,
                 curves: Vec::new(),
@@ -642,7 +642,7 @@ pub(super) fn surface_loft_kind(s: &mut Session, p: &Value) -> Result<FeatureKin
             return Err(bad(cmd, "at most 1000 curves a section"));
         }
         let profiles = if sec.get("profiles").is_some() { Some(super::feature_sketch_profiles(s, sec, sketch, cmd)?) } else { None };
-        sections.push(solidcraft_doc::SheetSection { sketch: SketchId(sketch), profiles, curves, body: None, edges: Vec::new() });
+        sections.push(tanit_doc::SheetSection { sketch: SketchId(sketch), profiles, curves, body: None, edges: Vec::new() });
     }
     let continuity = super::features::loft_continuity_param(p, cmd)?;
     let crown = match p.get("crown") {
@@ -711,11 +711,11 @@ fn pick_frame(s: &Session, mut kind: FeatureKind) -> FeatureKind {
             SurfaceUntrim { face, .. } => Some(&face.body),
             _ => None,
         };
-        let Some(inverse) = solidcraft_doc::mat_inverse(&s.placed_document().component_transform(s.active_component)) else {
+        let Some(inverse) = tanit_doc::mat_inverse(&s.placed_document().component_transform(s.active_component)) else {
             return false;
         };
         let frames = s.body_frames();
-        let apart = |m: &solidcraft_doc::Mat| !solidcraft_doc::is_identity(&solidcraft_doc::mat_mul(&inverse, m));
+        let apart = |m: &tanit_doc::Mat| !tanit_doc::is_identity(&tanit_doc::mat_mul(&inverse, m));
         match body {
             Some(body) => frames.iter().find(|(_, own, _)| own == body).is_some_and(|(_, _, m)| apart(m)),
             None => frames.iter().any(|(_, _, m)| apart(m)),
@@ -784,7 +784,7 @@ fn optional_flag(p: &Value, key: &str, default: bool, cmd: &str) -> Result<bool>
 /// Midsurface's body and limits, read and checked: the body, its name, the thickness range (the
 /// given limit or the analysis's suggestion) and the aspect limit.
 struct MidsurfaceInput {
-    body: solidcraft_kernel::Body,
+    body: tanit_kernel::Body,
     name: String,
     max: f64,
     max_expr: Option<Expr>,
@@ -797,7 +797,7 @@ struct MidsurfaceInput {
 }
 
 fn midsurface_input(s: &Session, p: &Value, cmd: &str) -> Result<MidsurfaceInput> {
-    use solidcraft_doc::midsurface as mid;
+    use tanit_doc::midsurface as mid;
     let name = str_(p, "body").ok_or_else(|| bad(cmd, "`body` is required"))?.to_string();
     let body = s.model.state().body(&name).map(|b| b.body.clone()).ok_or_else(|| bad(cmd, format!("no body `{name}`")))?;
     if body.is_mesh() || body.is_surface() {
@@ -855,15 +855,15 @@ fn midsurface_input(s: &Session, p: &Value, cmd: &str) -> Result<MidsurfaceInput
 /// body reads it, on the body as modelled; `add_feature` turns a point into the active
 /// component's frame, so it ends in that one. `None` where nothing is to be done: the body is
 /// shown as the active component is, or the picks are mapped already.
-pub(super) fn pick_on_body(s: &Session, body: &str, cmd: &str) -> Result<Option<solidcraft_doc::Mat>> {
+pub(super) fn pick_on_body(s: &Session, body: &str, cmd: &str) -> Result<Option<tanit_doc::Mat>> {
     if crate::frames::mapped() || !crate::frames::placed(s) {
         return Ok(None);
     }
     let Some(shown) = s.body_frames().iter().find(|(name, ..)| name == body).map(|f| f.2) else { return Ok(None) };
-    let active = if s.active_component == 0 { solidcraft_doc::IDENTITY } else { s.active_component_frame() };
-    let to_body = solidcraft_doc::mat_inverse(&shown).ok_or_else(|| bad(cmd, format!("`{body}`'s placement cannot be undone")))?;
-    let m = solidcraft_doc::mat_mul(&active, &to_body);
-    Ok((!solidcraft_doc::is_identity(&m)).then_some(m))
+    let active = if s.active_component == 0 { tanit_doc::IDENTITY } else { s.active_component_frame() };
+    let to_body = tanit_doc::mat_inverse(&shown).ok_or_else(|| bad(cmd, format!("`{body}`'s placement cannot be undone")))?;
+    let m = tanit_doc::mat_mul(&active, &to_body);
+    Ok((!tanit_doc::is_identity(&m)).then_some(m))
 }
 
 /// A list of points under `key`, or an error naming the form.
@@ -882,7 +882,7 @@ fn point_list(p: &Value, key: &str, cmd: &str) -> Result<Vec<cad_values::Vec3>> 
 fn on_a_face(s: &Session, body: &str, at: cad_values::Vec3, cmd: &str) -> Result<bool> {
     let state = s.model.state();
     let Some(mb) = state.body(body).filter(|b| !b.body.is_mesh()) else { return Ok(true) };
-    let reach = solidcraft_doc::appearance::pick_tolerance(mb);
+    let reach = tanit_doc::appearance::pick_tolerance(mb);
     if mb.body.face_at(at, reach).is_some() {
         return Ok(true);
     }
@@ -890,13 +890,13 @@ fn on_a_face(s: &Session, body: &str, at: cad_values::Vec3, cmd: &str) -> Result
         return Ok(false);
     }
     // In the active component's frame, as the feature is given it, and from there on the body.
-    let in_active = pick_on_body(s, body, cmd)?.map_or(at, |m| solidcraft_doc::apply_point(&m, at));
-    let active = if s.active_component == 0 { solidcraft_doc::IDENTITY } else { s.active_component_frame() };
-    Ok(solidcraft_doc::mat_inverse(&active).is_some_and(|back| mb.body.face_at(solidcraft_doc::apply_point(&back, in_active), reach).is_some()))
+    let in_active = pick_on_body(s, body, cmd)?.map_or(at, |m| tanit_doc::apply_point(&m, at));
+    let active = if s.active_component == 0 { tanit_doc::IDENTITY } else { s.active_component_frame() };
+    Ok(tanit_doc::mat_inverse(&active).is_some_and(|back| mb.body.face_at(tanit_doc::apply_point(&back, in_active), reach).is_some()))
 }
 
 fn midsurface(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::midsurface as mid;
+    use tanit_doc::midsurface as mid;
     let cmd = "surface.midsurface";
     // The options are read before the body is scanned: a malformed one is refused at once.
     // `None` when no pairs were named: build the confident ones. An empty list chooses nothing.
@@ -984,7 +984,7 @@ fn midsurface(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn midsurface_analyze(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::midsurface as mid;
+    use tanit_doc::midsurface as mid;
     let cmd = "surface.midsurface_analyze";
     let input = midsurface_input(s, p, cmd)?;
     let opts = mid::Options {
@@ -1347,7 +1347,7 @@ fn thicken_body(s: &mut Session, p: &Value) -> Result<Value> {
     let mut targets = string_list(cmd, p, "targets")?;
     // Sheets and targets are renamed together or not at all: all are of one placement. A cut, join
     // or intersect names its targets, or it would find them from the part's first placement.
-    if operation == solidcraft_doc::Operation::NewBody || !targets.is_empty() {
+    if operation == tanit_doc::Operation::NewBody || !targets.is_empty() {
         let sheets = bodies.len();
         bodies.append(&mut targets);
         bodies = own_names(s, bodies);
@@ -1375,7 +1375,7 @@ fn thicken_body(s: &mut Session, p: &Value) -> Result<Value> {
             Some((&body.body, definition.hierarchy.is_some()))
         })
         .collect();
-    let planar: Vec<_> = forms.iter().map(|form| form.is_some_and(|(body, _)| solidcraft_doc::forms::can_build_planar_wall(body))).collect();
+    let planar: Vec<_> = forms.iter().map(|form| form.is_some_and(|(body, _)| tanit_doc::forms::can_build_planar_wall(body))).collect();
     let form_half_walls = if symmetric {
         let refined: Vec<_> =
             forms.iter().zip(&planar).map(|(form, planar)| form.and_then(|(body, refined)| (refined && !planar).then_some(body))).collect();
@@ -1384,8 +1384,8 @@ fn thicken_body(s: &mut Session, p: &Value) -> Result<Value> {
             Some(
                 refined
                     .into_iter()
-                    .map(|body| body.map_or(Ok(false), |body| solidcraft_doc::refined_symmetric_uses_half_walls(body, length)))
-                    .collect::<solidcraft_doc::Result<Vec<_>>>()?,
+                    .map(|body| body.map_or(Ok(false), |body| tanit_doc::refined_symmetric_uses_half_walls(body, length)))
+                    .collect::<tanit_doc::Result<Vec<_>>>()?,
             )
         } else {
             None
@@ -1486,7 +1486,7 @@ fn extend(s: &mut Session, p: &Value) -> Result<Value> {
         && let Some(m) = pick_on_body(s, &body, cmd)?
     {
         for e in &mut edges {
-            *e = solidcraft_doc::apply_point(&m, *e);
+            *e = tanit_doc::apply_point(&m, *e);
         }
     }
     add_feature(
@@ -1634,7 +1634,7 @@ fn fair(s: &mut Session, p: &Value) -> Result<Value> {
     let (body, mut faces) = body_faces(s, p, cmd)?;
     if let Some(m) = pick_on_body(s, &body, cmd)? {
         for f in &mut faces {
-            *f = solidcraft_doc::apply_point(&m, *f);
+            *f = tanit_doc::apply_point(&m, *f);
         }
     }
     let size = {
@@ -1676,11 +1676,11 @@ mod tests {
     }
     fn volume(s: &Session, name: &str) -> f64 {
         let st = s.world_state().unwrap();
-        solidcraft_kernel::measure(&st.body(name).unwrap().body).unwrap().volume
+        tanit_kernel::measure(&st.body(name).unwrap().body).unwrap().volume
     }
 
     fn area(s: &Session, name: &str) -> f64 {
-        solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().area
+        tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().area
     }
 
     /// Surface Fillet (#769): two crossing sheets are cut at their seam, sewn into the first
@@ -1711,7 +1711,7 @@ mod tests {
         assert!(s.world_state().unwrap().body("B").is_some());
         run(&mut s, "edit.redo", json!({}));
         assert!((area(&s, "A") - got).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "A") - got).abs() < 1e-6);
     }
 
@@ -1821,7 +1821,7 @@ mod tests {
         // Undo brings both back whole; a cold reopen rebuilds the round.
         let mut s = l_on_a_floor();
         run(&mut s, "surface.fillet", json!({"a": {"body": "L", "point": [10, 0, 5]}, "b": {"body": "Floor", "point": [10, 10, 0]}, "radius": 2}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         one_surface(&cold, "L", 5, 644.0 + inside, "reopened");
         run(&mut s, "edit.undo", json!({}));
         one_surface(&s, "L", 2, 400.0, "undone");
@@ -2168,7 +2168,7 @@ mod tests {
         assert!(s.world_state().unwrap().body("B").is_some());
         run(&mut s, "edit.redo", json!({}));
         assert!((area(&s, "A") - got).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "A") - got).abs() < 1e-6);
 
         let s = fillet("first");
@@ -2347,7 +2347,7 @@ mod tests {
             assert!(sb.is_surface() && sb.face_count() == 2, "{case}");
             let got = area(&s, "S");
             assert!((got - (80.0 + round)).abs() < 1e-3, "{case}: {got} vs {}", 80.0 + round);
-            let bb = solidcraft_kernel::measure(sb).unwrap().bbox;
+            let bb = tanit_kernel::measure(sb).unwrap().bbox;
             assert!(
                 bb.min.x.abs() < 1e-6 && (bb.max.x - 2.0).abs() < 1e-6 && bb.min.z.abs() < 1e-6 && (bb.max.z - 10.0).abs() < 1e-6,
                 "{case}: {bb:?}"
@@ -2376,7 +2376,7 @@ mod tests {
         assert!((area(&s, "S") - 150.0).abs() < 1e-9);
         run(&mut s, "edit.redo", json!({}));
         assert!((area(&s, "S") - got).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "S") - got).abs() < 1e-6);
         box_unchanged(&cold);
     }
@@ -2418,7 +2418,7 @@ mod tests {
                 );
             };
             check(&s);
-            check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+            check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
             // Moving B's part 1 mm further afterwards moves the seam: A's flat is 1 mm shorter.
             run(&mut s, "occurrence.move", json!({"occurrence": "BPart:1", "space": "world", "translate": [1, 0, 0]}));
             let (got, moved) = (area(&s, "A"), want - 20.0);
@@ -2610,13 +2610,13 @@ mod tests {
         assert!((area(&s, "Wall") - want).abs() < want * 1e-3, "{} vs {want}", area(&s, "Wall"));
         // Symmetric: the distance is the total, split evenly around the sketch plane.
         run(&mut s, "surface.extrude", json!({"sketch": "S", "curves": ["l1"], "distance": 4, "direction": "symmetric", "body_name": "Both"}));
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
         assert!((bb.min.z + 2.0).abs() < 1e-9 && (bb.max.z - 2.0).abs() < 1e-9, "{bb:?}");
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Both").is_none());
         run(&mut s, "edit.redo", json!({}));
         assert!(s.world_state().unwrap().body("Both").is_some());
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Wall") - area(&s, "Wall")).abs() < 1e-9);
         // Refused: no such curve, a zero distance, and an extent a sheet does not take yet.
         assert!(s.execute("surface.extrude", &json!({"sketch": "S", "curves": ["nope"], "distance": 4})).is_err());
@@ -2655,7 +2655,7 @@ mod tests {
                 feature.as_object_mut().unwrap().remove("whole_curves");
             }
         }
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
         assert_eq!(faces(&reopened, "Whole"), 4, "a design saved before keeps its walls");
         // Edit Feature (the dialog's parameters, which name no `whole_curves`) keeps the walls it has.
         run(
@@ -2665,7 +2665,7 @@ mod tests {
         );
         assert_eq!(faces(&reopened, "Whole"), 4, "an edit keeps the walls the feature has");
         // A new design saves the field, and reopens with one wall.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(faces(&cold, "Whole"), 1);
         assert_eq!(faces(&cold, "Spans"), 4);
     }
@@ -2716,7 +2716,7 @@ mod tests {
                 feature.as_object_mut().unwrap().remove("whole_curves");
             }
         }
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
         assert_eq!(faces(&reopened, "Turned"), 4, "a revolve saved before keeps its walls");
         assert_eq!(faces(&reopened, "Swept"), 4, "a sweep saved before keeps its walls");
         // Edit Feature (the dialog's parameters, which name no `whole_curves`) keeps the walls it has.
@@ -2733,7 +2733,7 @@ mod tests {
         assert_eq!(faces(&reopened, "Turned"), 4, "an edit keeps the walls the revolve has");
         assert_eq!(faces(&reopened, "Swept"), 4, "an edit keeps the walls the sweep has");
         // A new design saves the field, and reopens with one wall.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(faces(&cold, "Turned"), 1);
         assert_eq!(faces(&cold, "Swept"), 1);
     }
@@ -2880,7 +2880,7 @@ mod tests {
         // Move the middle fit point: the spline changes shape, its spans with it.
         let sketch = s.doc.find_feature("S").unwrap().id;
         let sk = s.model.state().sketch(sketch).unwrap().sketch.clone();
-        let solidcraft_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index("s1").unwrap()].kind else { panic!("a spline") };
+        let tanit_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index("s1").unwrap()].kind else { panic!("a spline") };
         let middle = sk.points[pts[2]].id.clone();
         run(&mut s, "sketch.edit", json!({"sketch": sketch}));
         run(&mut s, "sketch.move_point", json!({"point": middle, "to": [20, -8]}));
@@ -2910,7 +2910,7 @@ mod tests {
         // Move the middle fit point: the spline changes shape, its spans with it.
         let sketch = s.doc.find_feature("S").unwrap().id;
         let sk = s.model.state().sketch(sketch).unwrap().sketch.clone();
-        let solidcraft_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index("s1").unwrap()].kind else { panic!("a spline") };
+        let tanit_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index("s1").unwrap()].kind else { panic!("a spline") };
         let middle = sk.points[pts[2]].id.clone();
         run(&mut s, "sketch.edit", json!({"sketch": sketch}));
         run(&mut s, "sketch.move_point", json!({"point": middle, "to": [20, -8]}));
@@ -2938,7 +2938,7 @@ mod tests {
         run(&mut s, "sketch.line", json!({"points": [[0, -3], [0, 3]], "ids": ["across"]}));
         run(&mut s, "sketch.line", json!({"points": [[0, 20], [0, 26]], "ids": ["aside"]}));
         run(&mut s, "sketch.finish", json!({}));
-        let bounds = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bounds = |s: &Session, name: &str| tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
 
         // To the box's bottom face: a 6 wide wall 10 high.
         run(&mut s, "surface.extrude", json!({"sketch": "S", "curves": ["along"], "to": [0, 0, 10], "body_name": "ToLid"}));
@@ -2994,7 +2994,7 @@ mod tests {
         assert!((area(&s, "ToSlantFar") - want).abs() < want * 1e-6, "{} vs {want}", area(&s, "ToSlantFar"));
 
         // The design keeps it: a cold rebuild gives the same walls.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "ToRod") - area(&s, "ToRod")).abs() < 1e-9);
         assert!((area(&cold, "PastLid") - area(&s, "PastLid")).abs() < 1e-9);
 
@@ -3036,7 +3036,7 @@ mod tests {
         run(&mut s, "sketch.line", json!({"points": [[100, 0], [106, 0]], "ids": ["aside"]}));
         run(&mut s, "sketch.line", json!({"points": [[3, 3], [9, 3]], "ids": ["half_under"]}));
         run(&mut s, "sketch.finish", json!({}));
-        let bounds = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bounds = |s: &Session, name: &str| tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
 
         // Up to the lid's underside: a 6 wide wall 10 high, saved as To Next.
         run(&mut s, "surface.extrude", json!({"sketch": "S", "curves": ["along"], "to_next": true, "name": "UpToLid", "body_name": "ToLid"}));
@@ -3078,7 +3078,7 @@ mod tests {
         assert!(bb.min.z.abs() < 1e-6 && (bb.max.z - 16.0).abs() < 1e-4, "{bb:?}");
 
         // The design keeps it: a cold rebuild gives the same walls.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "ToLid") - area(&s, "ToLid")).abs() < 1e-9);
         assert!((area(&cold, "ToRod") - area(&s, "ToRod")).abs() < 1e-9);
 
@@ -3155,7 +3155,7 @@ mod tests {
         run(&mut s, "sketch.create", json!({"plane": "XY", "name": "R"}));
         run(&mut s, "sketch.rectangle.two_point", json!({"p0": [0, 0], "p1": [20, 20]}));
         run(&mut s, "sketch.finish", json!({}));
-        let bounds = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bounds = |s: &Session, name: &str| tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
         let (h, alpha) = (10.0, 10f64.to_radians());
         let grow = h * alpha.det_tan();
         let reply = run(&mut s, "surface.extrude", json!({"sketch": "R", "distance": 10, "taper": "10 deg", "body_name": "Walls"}));
@@ -3187,7 +3187,7 @@ mod tests {
         run(&mut s, "surface.extrude", json!({"sketch": "R", "distance": 10, "taper": "0 deg", "body_name": "Straight"}));
         assert!((area(&s, "Straight") - 800.0).abs() < 1e-9);
         // It is saved with the feature: a reopened design builds the same walls.
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Walls") - want).abs() < want * 1e-9);
 
         // A closed loop picked as curves leans the same way: a circle of radius 5 grows into a
@@ -3260,7 +3260,7 @@ mod tests {
         };
         check(&s);
 
-        let mut cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         check(&cold);
         run(&mut cold, "timeline.redefine", json!({"feature":"Join", "command":"surface.stitch", "params":{"bodies":["A","B"]}}));
         check(&cold);
@@ -3292,10 +3292,10 @@ mod tests {
             assert_eq!(s.world_state().unwrap().bodies.len(), 2);
             run(&mut s, "edit.redo", json!({}));
             check(&s);
-            let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
             check(&cold);
             let saved = s.model.saved(&s.doc).unwrap();
-            let adopted = solidcraft_doc::Model::adopt(&s.doc, &saved).unwrap();
+            let adopted = tanit_doc::Model::adopt(&s.doc, &saved).unwrap();
             assert_eq!(adopted.result(id).unwrap().warning.as_deref(), Some(expected.as_str()));
         }
     }
@@ -3326,16 +3326,16 @@ mod tests {
                 assert!(bb.min.x.abs() < 1e-9 && (bb.max.x - 20.0).abs() < 1e-9, "{bodies:?}: {bb:?}");
             };
             check(&s);
-            check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+            check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
             // Moving B's part 5 mm up afterwards parts the sheets: the stitch is made again (they
             // no longer meet), as a fresh evaluation with no cache makes it.
             run(&mut s, "occurrence.move", json!({"occurrence": "SidePart:1", "space": "world", "translate": [0, 0, 5]}));
-            let mut fresh = solidcraft_doc::Model::new();
+            let mut fresh = tanit_doc::Model::new();
             fresh.no_cache = true;
             fresh.evaluate(&s.doc);
-            let made = |st: &solidcraft_doc::ModelState| {
+            let made = |st: &tanit_doc::ModelState| {
                 let b = &st.body(kept).unwrap().body;
-                let bb = solidcraft_kernel::measure(b).unwrap().bbox;
+                let bb = tanit_kernel::measure(b).unwrap().bbox;
                 (b.face_count(), b.edge_count(), [bb.min.x, bb.min.z, bb.max.x, bb.max.z].map(|v| (v * 1e6).round()))
             };
             let kept_now = made(&s.model.state());
@@ -3407,7 +3407,7 @@ mod tests {
         let block = s.doc.world_body_name(&s.model.state(), "Block", part, &[copy]);
         run(&mut s, "surface.thicken", json!({"bodies": [c], "thickness": 2, "operation": "cut", "targets": [block]}));
         assert!((volume(&s, "Block") - 450.0).abs() < 1e-6, "{}", volume(&s, "Block"));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         for s in [&s, &cold] {
             // The stitched sheet, C, the block and the new slab, each in both placements.
             assert_eq!(s.world_state().unwrap().bodies.len(), 10);
@@ -3423,7 +3423,7 @@ mod tests {
     /// and B in a part moved 7 mm, shown at x 10…20: sewn at x 0…20 whichever is picked first.
     #[test]
     fn stitch_sews_sheets_placed_by_a_body_offset_where_they_are_shown() {
-        let offset = solidcraft_doc::rigid(cad_values::Vec3::new(-5.0, 0.0, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0);
+        let offset = tanit_doc::rigid(cad_values::Vec3::new(-5.0, 0.0, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0);
         let sewn = |s: &Session, kept: &str, x: [f64; 2], what: &str| {
             let st = s.world_state().unwrap();
             assert_eq!(st.bodies.len(), 1, "{what}");
@@ -3592,7 +3592,7 @@ mod tests {
     fn unstitch_a_box_and_stitch_it_back() {
         let mut s = Session::default();
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Box"}));
-        let names_before: Vec<String> = solidcraft_doc::naming::face_names(s.model.state().body("Box").unwrap()).to_vec();
+        let names_before: Vec<String> = tanit_doc::naming::face_names(s.model.state().body("Box").unwrap()).to_vec();
         run(&mut s, "surface.unstitch", json!({"body": "Box"}));
         let st = s.world_state().unwrap();
         assert!(st.body("Box").is_none());
@@ -3602,7 +3602,7 @@ mod tests {
         for n in &pieces {
             let b = st.body(n).unwrap();
             assert!(b.body.is_surface() && b.body.face_count() == 1);
-            names_after.extend(solidcraft_doc::naming::face_names(s.model.state().body(n).unwrap()).iter().cloned());
+            names_after.extend(tanit_doc::naming::face_names(s.model.state().body(n).unwrap()).iter().cloned());
         }
         let (mut a, mut b) = (names_before.clone(), names_after);
         a.sort();
@@ -3612,7 +3612,7 @@ mod tests {
         let st = s.world_state().unwrap();
         let back = st.bodies.first().unwrap();
         assert!(!back.body.is_surface());
-        assert!((solidcraft_kernel::measure(&back.body).unwrap().volume - 1000.0).abs() < 1e-9);
+        assert!((tanit_kernel::measure(&back.body).unwrap().volume - 1000.0).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Box").is_some());
@@ -3620,7 +3620,7 @@ mod tests {
         let st = s.world_state().unwrap();
         assert_eq!(st.bodies.len(), 3);
         assert_eq!(st.body("Box").unwrap().body.face_count(), 4);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(cold.world_state().unwrap().bodies.len(), 3);
         assert!(s.execute("surface.unstitch", &json!({"body": "Nope"})).is_err());
         assert!(s.execute("surface.unstitch", &json!({})).is_err());
@@ -3629,9 +3629,9 @@ mod tests {
     #[cfg(feature = "solidcore")]
     #[test]
     fn thicken_a_saved_sculpted_refined_form_keeps_source_and_requires_a_valid_solid() {
-        use solidcraft_kernel::api::Vec3;
-        use solidcraft_kernel::history::{BodyHistory, FaceOrigin};
         use std::collections::BTreeSet;
+        use tanit_kernel::api::Vec3;
+        use tanit_kernel::history::{BodyHistory, FaceOrigin};
 
         let mut s = Session::default();
         run(
@@ -3689,14 +3689,14 @@ mod tests {
             assert_eq!(state.body(&source.name).unwrap().body.record(), source.body.record());
             assert_eq!(s.doc.feature(feature), original.feature(feature));
             let solid = &state.body(name).unwrap().body;
-            assert!(!solid.is_surface() && solidcraft_kernel::validity(solid).ok());
+            assert!(!solid.is_surface() && tanit_kernel::validity(solid).ok());
             let bounds = solid.exact_bounds().unwrap();
             if distance > 0.0 {
                 assert!(bounds.max.z > initial_bounds.max.z + 0.09 && (bounds.min.z - initial_bounds.min.z).abs() < 1e-7);
             } else {
                 assert!(bounds.min.z < initial_bounds.min.z - 0.09 && (bounds.max.z - initial_bounds.max.z).abs() < 1e-7);
             }
-            assert!((solidcraft_kernel::measure(solid).unwrap().volume - 1.25).abs() < 0.01);
+            assert!((tanit_kernel::measure(solid).unwrap().volume - 1.25).abs() < 0.01);
             let history = solid.history().unwrap();
             history.check(solid, &[&source.body]).unwrap();
             let origins = || history.faces.iter().flat_map(|face| face.origins.iter().copied());
@@ -3732,20 +3732,20 @@ mod tests {
         let named_wall = state.body("BothSides").unwrap();
         let saved = &s.doc.feature(named_wall.feature).unwrap().kind;
         assert!(matches!(saved, FeatureKind::Thicken { form_half_walls: Some(walls), .. } if walls.as_slice() == [true]));
-        let exact_names = |body: &solidcraft_doc::ModelBody| {
-            solidcraft_doc::naming::face_names(body)
+        let exact_names = |body: &tanit_doc::ModelBody| {
+            tanit_doc::naming::face_names(body)
                 .iter()
                 .enumerate()
-                .filter(|(index, _)| solidcraft_doc::naming::face_name_exact(body, *index))
+                .filter(|(index, _)| tanit_doc::naming::face_name_exact(body, *index))
                 .map(|(_, name)| name.clone())
                 .collect::<BTreeSet<_>>()
         };
         let names = exact_names(named_wall);
-        use solidcraft_doc::persistent_name::{Base, FaceName};
+        use tanit_doc::persistent_name::{Base, FaceName};
         assert!(names.iter().filter(|name| FaceName::parse(name).is_ok_and(|face| matches!(face.base, Base::Inner { .. }))).count() >= 4);
         let symmetric = &named_wall.body;
         assert_eq!(symmetric.shell_count(), 1);
-        assert!(!symmetric.is_surface() && solidcraft_kernel::validity(symmetric).ok());
+        assert!(!symmetric.is_surface() && tanit_kernel::validity(symmetric).ok());
         assert_eq!(state.body(&source.name).unwrap().body.record(), source.body.record());
         let bounds = symmetric.exact_bounds().unwrap();
         assert!((bounds.min.z - initial_bounds.min.z + 0.05).abs() < 0.001);
@@ -3756,7 +3756,7 @@ mod tests {
             assert_eq!(history.faces.iter().filter(|f| f.origins.contains(&FaceOrigin::Offset { operand: 0, face: source_face })).count(), 2);
         }
         assert!(!history.faces.iter().flat_map(|f| &f.origins).any(|origin| matches!(origin, FaceOrigin::Face { .. })));
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         run(&mut reopened, "form.edit", json!({"feature":feature}));
         assert_eq!(reopened.forms_prototype.as_ref().unwrap().definition(), definition);
 
@@ -3771,11 +3771,11 @@ mod tests {
         assert_eq!(updated_solid.face_count(), symmetric.face_count());
         assert!(names.is_subset(&exact_names(updated_wall)), "existing exact wall names survive source editing");
         assert_ne!(updated_source.record(), source.body.record());
-        assert!(!updated_solid.is_surface() && solidcraft_kernel::validity(updated_solid).ok());
+        assert!(!updated_solid.is_surface() && tanit_kernel::validity(updated_solid).ok());
         assert!(updated_solid.exact_bounds().unwrap().max.z > bounds.max.z + 0.015);
         updated_solid.history().unwrap().check(updated_solid, &[updated_source]).unwrap();
 
-        let saved_again = Session::new(solidcraft_doc::Document::from_json(&reopened.doc.to_json()).unwrap());
+        let saved_again = Session::new(tanit_doc::Document::from_json(&reopened.doc.to_json()).unwrap());
         let saved_state = saved_again.model.state();
         assert_eq!(saved_state.body("BothSides").unwrap().body.record(), updated_solid.record());
     }
@@ -3783,9 +3783,9 @@ mod tests {
     #[cfg(feature = "solidcore")]
     #[test]
     fn thicken_a_saved_sculpted_planar_form_keeps_the_wall_and_exact_names() {
-        use solidcraft_doc::naming::{edge_names, face_name_exact, face_names};
-        use solidcraft_kernel::api::Vec3;
         use std::collections::BTreeSet;
+        use tanit_doc::naming::{edge_names, face_name_exact, face_names};
+        use tanit_kernel::api::Vec3;
 
         for shape in ["base", "refined", "collapsed"] {
             let mut s = Session::default();
@@ -3805,8 +3805,8 @@ mod tests {
             let state = s.model.state();
             let source = state.bodies.iter().find(|body| body.feature == feature).unwrap();
             let source_body = &source.body;
-            let expected_volume = solidcraft_kernel::measure(source_body).unwrap().area * 0.25;
-            let exact_names = |body: &solidcraft_doc::ModelBody| {
+            let expected_volume = tanit_kernel::measure(source_body).unwrap().area * 0.25;
+            let exact_names = |body: &tanit_doc::ModelBody| {
                 let faces: BTreeSet<_> = face_names(body).iter().cloned().collect();
                 assert_eq!(faces.len(), body.body.face_count());
                 assert!((0..faces.len()).all(|i| face_name_exact(body, i)), "wall face history for {shape}: {faces:?}");
@@ -3821,11 +3821,11 @@ mod tests {
                     FeatureKind::Thicken { form_planar_walls: Some(walls), form_half_walls: None, .. } if walls.as_slice() == [true]
                 ));
                 assert_eq!(model.body(&source.name).unwrap().body.record(), source_body.record());
-                assert!(!wall.body.is_surface() && solidcraft_kernel::validity(&wall.body).ok());
-                assert!((solidcraft_kernel::measure(&wall.body).unwrap().volume - expected_volume).abs() < 1e-7);
+                assert!(!wall.body.is_surface() && tanit_kernel::validity(&wall.body).ok());
+                assert!((tanit_kernel::measure(&wall.body).unwrap().volume - expected_volume).abs() < 1e-7);
                 exact_names(wall);
             }
-            let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
             let old_state = reopened.model.state();
             let centered = old_state.body("Centered").unwrap();
             let names = exact_names(centered);
@@ -3847,9 +3847,9 @@ mod tests {
             let new_source = &new_state.body(&source.name).unwrap().body;
             assert_ne!(source_body.record(), new_source.record());
             assert_eq!(exact_names(wall), names);
-            let new_volume = solidcraft_kernel::measure(new_source).unwrap().area * 0.5;
-            assert!((solidcraft_kernel::measure(&wall.body).unwrap().volume - new_volume).abs() < 1e-7);
-            let cold = Session::new(solidcraft_doc::Document::from_json(&reopened.doc.to_json()).unwrap());
+            let new_volume = tanit_kernel::measure(new_source).unwrap().area * 0.5;
+            assert!((tanit_kernel::measure(&wall.body).unwrap().volume - new_volume).abs() < 1e-7);
+            let cold = Session::new(tanit_doc::Document::from_json(&reopened.doc.to_json()).unwrap());
             let cold_state = cold.model.state();
             let cold_wall = cold_state.body("Centered").unwrap();
             assert_eq!(cold_wall.body.record(), wall.body.record());
@@ -3866,11 +3866,11 @@ mod tests {
         run(&mut s, "sketch.finish", json!({}));
         run(&mut s, "surface.patch", json!({"sketch": "S", "body_name": "Sheet"}));
         run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": 2, "body_name": "Up"}));
-        let up = solidcraft_kernel::measure(&s.world_state().unwrap().body("Up").unwrap().body).unwrap().bbox;
+        let up = tanit_kernel::measure(&s.world_state().unwrap().body("Up").unwrap().body).unwrap().bbox;
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.reverse_normal", json!({"body": "Sheet"}));
         run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": 2, "body_name": "Down"}));
-        let down = solidcraft_kernel::measure(&s.world_state().unwrap().body("Down").unwrap().body).unwrap().bbox;
+        let down = tanit_kernel::measure(&s.world_state().unwrap().body("Down").unwrap().body).unwrap().bbox;
         assert!((up.max.z - down.max.z - 2.0).abs() < 1e-9 && (up.min.z - down.min.z - 2.0).abs() < 1e-9, "{up:?} vs {down:?}");
         run(&mut s, "solid.box", json!({"length": 1, "width": 1, "height": 1, "corner": [20, 0, 0], "body_name": "Cube"}));
         assert!(s.execute("surface.reverse_normal", &json!({"body": "Cube"})).is_err());
@@ -3892,7 +3892,7 @@ mod tests {
         run(&mut s, "surface.stitch", json!({"bodies": ["Box", "Lid"]}));
         assert!(!s.world_state().unwrap().body("Box").unwrap().body.is_surface());
         assert!((volume(&s, "Box") - 1000.0).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&cold, "Box") - 1000.0).abs() < 1e-9);
         // By default the gap heals, and a box's sides can't close its top: refused, the box kept.
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [20, 0, 0], "body_name": "Healed"}));
@@ -3923,7 +3923,7 @@ mod tests {
             "surface.revolve",
             json!({"sketch": "S", "curves": ["side"], "axis": "y", "angle": "90 deg", "symmetric": true, "body_name": "Both"}),
         );
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&s.world_state().unwrap().body("Both").unwrap().body).unwrap().bbox;
         let z = 3.0 * (PI / 4.0).det_sin();
         assert!((bb.min.z + z).abs() < 1e-3 && (bb.max.z - z).abs() < 1e-3, "{bb:?}");
         run(&mut s, "surface.revolve", json!({"sketch": "S", "curves": ["slant"], "axis": "y", "body_name": "Cone"}));
@@ -3932,7 +3932,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Cone").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Cone") - area(&s, "Cone")).abs() < 1e-9);
         // A rectangle off the axis turned all the way round closes on the ring solid.revolve makes
         // (its shells close; the body stays a surface, #21969).
@@ -3975,7 +3975,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("faced");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
         assert!(!faced(&s, "Turn"));
         assert_eq!(ends(&s, "Ring"), (-1.0, -1.0));
         run(&mut s, "timeline.edit", json!({"feature": "Turn", "set": {"angle": "90 deg"}}));
@@ -3985,7 +3985,7 @@ mod tests {
         run(&mut s, "timeline.redefine", json!({"feature": "Turn", "command": "surface.revolve", "params": params}));
         assert!(!faced(&s, "Turn"));
         assert_eq!(ends(&s, "Ring"), (-1.0, -1.0));
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(ends(&s, "Ring"), (-1.0, -1.0));
         run(&mut s, "surface.revolve", turn("NewTurn", "NewRing"));
         assert!(faced(&s, "NewTurn"));
@@ -4019,7 +4019,7 @@ mod tests {
         let r = &measured["bodies"][0];
         assert_eq!((r["faces"].as_u64(), r["closed"].as_bool(), r["volume_mm3"].is_null()), (Some(4), Some(false), true), "{r}");
         // Reopened, it is still a surface.
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(kind(&s), (true, false));
         // A boolean refuses it, as target or tool, and names the way to a solid.
         run(&mut s, "solid.box", json!({"length": 3, "width": 4, "height": 4, "corner": [6, -2, 2], "body_name": "Block"}));
@@ -4044,7 +4044,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("stays_surface");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
         assert_eq!(kind(&s), (false, true), "an older design keeps its solid");
         close(volume(&s, "R"), 750.0 * PI);
         let mut params = turn.clone();
@@ -4075,7 +4075,7 @@ mod tests {
         run(&mut s, "surface.revolve", json!({"sketch": "S", "axis": {"origin": [0, 0, 0], "dir": [0, 0, 1]}, "name": "Turn", "body_name": "R"}));
         run(&mut s, "solid.box", json!({"length": 3, "width": 4, "height": 4, "corner": [6, -2, 2], "body_name": "Block"}));
         let path = std::env::temp_dir().join(format!("solidcraft-closed-surface-{}.solidcraft", std::process::id()));
-        std::fs::write(&path, s.design_container(solidcraft_io::DesignCompression::Fast, false, true).unwrap()).unwrap();
+        std::fs::write(&path, s.design_container(tanit_io::DesignCompression::Fast, false, true).unwrap()).unwrap();
         let mut t = Session::default();
         let opened = t.execute("doc.open", &json!({"path": path}));
         std::fs::remove_file(&path).unwrap();
@@ -4139,7 +4139,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("stays_surface");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
         assert_eq!(kind(&s, "T"), (false, true), "an older design keeps its solid");
         close(volume(&s, "T"), 80.0 * PI * PI);
         let mut params = sweep;
@@ -4179,7 +4179,7 @@ mod tests {
         assert_eq!(solid.body.shell_count(), 2);
         assert_eq!(solid.body.face_count(), 12);
         assert!(solid.body.validity().is_empty());
-        let got_pos = solidcraft_kernel::measure(&solid.body).unwrap().volume;
+        let got_pos = tanit_kernel::measure(&solid.body).unwrap().volume;
         let outward = (got_pos - v_out).abs() < (got_pos - v_in).abs();
         let want_pos = if outward { v_out } else { v_in };
         assert!((got_pos - want_pos).abs() < want_pos * 1e-7, "{got_pos} vs {want_pos}");
@@ -4191,7 +4191,7 @@ mod tests {
         let st_sym = s_sym.world_state().unwrap();
         let solid_sym = st_sym.body("Body2").unwrap();
         assert!(solid_sym.is_closed() && solid_sym.body.shell_count() == 2 && solid_sym.body.face_count() == 12);
-        let got_sym = solidcraft_kernel::measure(&solid_sym.body).unwrap().volume;
+        let got_sym = tanit_kernel::measure(&solid_sym.body).unwrap().volume;
         assert!((got_sym - v_sym).abs() < v_sym * 1e-7, "{got_sym} vs {v_sym}");
 
         // Too thick inward (> r0 ≈ 8.660 mm) is refused clearly.
@@ -4259,7 +4259,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Walls").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Bend") - area(&s, "Bend")).abs() < 1e-9);
         // Refused: no path, and a path curve that is not there.
         assert!(s.execute("surface.sweep", &json!({"sketch": "S", "curves": ["l"], "path_sketch": "P"})).is_err());
@@ -4293,7 +4293,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Walls").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Walls") - area(&s, "Walls")).abs() < 1e-9);
         assert!(s.execute("surface.loft", &json!({"sections": [{"sketch": "A", "curves": ["a"]}, {"sketch": "B", "profiles": [0]}]})).is_err());
         assert!(s.execute("surface.loft", &json!({"sections": [{"sketch": "A", "curves": ["a"]}]})).is_err());
@@ -4602,7 +4602,7 @@ mod tests {
         let old = wall_and_neck(3.0, json!({"continuity": ["g2", "g0"], "sampled_ends": true}), false);
         let area_old = area(&old, "Neck");
         assert!((area_old - area(&square, "Neck")).abs() > 1e-3, "the two ends are different surfaces: {area_old}");
-        let mut old = Session::new(solidcraft_doc::Document::from_json(&old.doc.to_json()).unwrap());
+        let mut old = Session::new(tanit_doc::Document::from_json(&old.doc.to_json()).unwrap());
         assert!(sampled(&old));
         assert_eq!(area(&old, "Neck").to_bits(), area_old.to_bits());
         let params = json!({"sections": [{"sketch": "Top", "profiles": [0]}, {"sketch": "Small", "profiles": [0]}], "body_name": "Neck"});
@@ -4651,7 +4651,7 @@ mod tests {
         for f in saved["features"].as_array_mut().unwrap() {
             f.as_object_mut().unwrap().remove("faced");
         }
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
         assert!(!faced(&s, "Skin"));
         let legacy = out(&s, "Walls");
         assert!(legacy < 4, "the legacy build faces some walls in");
@@ -4660,7 +4660,7 @@ mod tests {
         run(&mut s, "timeline.redefine", json!({"feature": "Skin", "command": "surface.loft", "params": params}));
         assert!(!faced(&s, "Skin"));
         assert_eq!(out(&s, "Walls"), legacy);
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(out(&s, "Walls"), legacy);
         run(&mut s, "surface.loft", loft("NewSkin", "NewWalls"));
         assert!(faced(&s, "NewSkin"));
@@ -4756,7 +4756,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Loft").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Loft") - area(&s, "Loft")).abs() < 1e-9);
         assert!((area(&cold, "Strip") - area(&s, "Strip")).abs() < 1e-9);
 
@@ -4907,7 +4907,7 @@ mod tests {
         assert!(s.world_state().unwrap().body("Zigzag").is_none());
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(area(&s, "Zigzag").to_bits(), zigzag.to_bits());
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         for name in ["Issue", "Half", "LineArc", "Mixed", "Turned", "Stepped", "Zigzag"] {
             assert_eq!(area(&cold, name).to_bits(), area(&s, name).to_bits(), "{name}");
         }
@@ -4983,7 +4983,7 @@ mod tests {
             }
         }
         crate::format_test_util::saved_without(&mut file, "surface-loft-sampled-sections");
-        let mut old = Session::new(solidcraft_doc::Document::from_json(&file.to_string()).unwrap());
+        let mut old = Session::new(tanit_doc::Document::from_json(&file.to_string()).unwrap());
         assert!(sampled(&old), "the format step marks it");
         assert!(errors(&old).is_empty(), "{:?}", errors(&old));
         assert_eq!(built(&old), before);
@@ -5129,7 +5129,7 @@ mod tests {
         // bottom ring's four and the top ring's four, its two boundary loops.
         let quad = &st.body("Quad").unwrap().body;
         assert_eq!(quad.shell_count(), 1, "one sheet");
-        let q = solidcraft_kernel::query::Query::new(quad.record());
+        let q = tanit_kernel::query::Query::new(quad.record());
         let (mut low, mut high) = (0, 0);
         for e in 0..quad.record().edges.len() {
             if q.edge_faces(e).len() != 1 {
@@ -5267,7 +5267,7 @@ mod tests {
         assert!(s.world_state().unwrap().body("Mixed").is_some());
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(area(&s, "Reversed").to_bits(), reversed.to_bits());
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         for name in ["Quad", "Wound", "Seamed", "Square", "Cylinder", "Dee", "Mixed", "Split", "Aligned", "Shifted", "Reversed"] {
             assert_eq!(area(&cold, name).to_bits(), area(&s, name).to_bits(), "{name}");
         }
@@ -5346,8 +5346,8 @@ mod tests {
     /// cleanly refused.
     #[test]
     fn surface_loft_through_3d_sketch_curves_with_guide_rails() {
-        use solidcraft_geom::prelude::*;
-        use solidcraft_kernel::api::eval::SurfaceEval as _;
+        use tanit_geom::prelude::*;
+        use tanit_kernel::api::eval::SurfaceEval as _;
 
         let mut s = Session::default();
         run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Space"}));
@@ -5393,7 +5393,7 @@ mod tests {
                 .faces
                 .iter()
                 .filter_map(|f| {
-                    let ev = solidcraft_kernel::record_surface(&f.surface).ok()?;
+                    let ev = tanit_kernel::record_surface(&f.surface).ok()?;
                     let uv = ev.project(p, None, f64::INFINITY)?;
                     Some(ev.point(uv)?.dist(p))
                 })
@@ -5613,7 +5613,7 @@ mod tests {
             assert!(bb.min.x.abs() < 1e-6 && (bb.max.x - 10.0).abs() < 1e-6, "{bb:?}");
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         // Moving the part 3 mm further along x after both are built moves the edges they follow
         // (the picks still lie on them): the strip now runs from the edge at x 3…13 to the line at
         // x 0…10, a flat parallelogram of the same 300. The tube's circle stays where it is drawn
@@ -5624,11 +5624,11 @@ mod tests {
         assert!(bb.min.x.abs() < 1e-6 && (bb.max.x - 13.0).abs() < 1e-6, "the strip follows the moved edge: {bb:?}");
         assert!((area(&s, "Tube") - tube).abs() < tube * 1e-3, "{} vs {tube}", area(&s, "Tube"));
         // The kept model is the one a fresh evaluation makes, with no cache.
-        let mut fresh = solidcraft_doc::Model::new();
+        let mut fresh = tanit_doc::Model::new();
         fresh.no_cache = true;
         fresh.evaluate(&s.doc);
         for name in ["Strip", "Tube"] {
-            let bb = |st: &solidcraft_doc::ModelState| solidcraft_kernel::measure(&st.body(name).unwrap().body).unwrap().bbox;
+            let bb = |st: &tanit_doc::ModelState| tanit_kernel::measure(&st.body(name).unwrap().body).unwrap().bbox;
             let (kept, made) = (bb(&s.model.state()), bb(&fresh.state()));
             let near = |a: cad_values::Vec3, b: cad_values::Vec3| (a.x - b.x).abs().max((a.y - b.y).abs()).max((a.z - b.z).abs()) < 1e-9;
             assert!(near(kept.min, made.min) && near(kept.max, made.max), "{name}: kept {kept:?}, fresh {made:?}");
@@ -5725,11 +5725,11 @@ mod tests {
             let fid = s.doc.features.last().unwrap().id;
             let st = s.model.state();
             let b = st.body(&body).unwrap();
-            let names = solidcraft_doc::naming::face_names(b);
+            let names = tanit_doc::naming::face_names(b);
             for curve in ["l1", "l2"] {
                 let want = format!("F{fid}:side:{curve}");
                 let i = names.iter().position(|n| n.starts_with(&want)).unwrap_or_else(|| panic!("{cmd}: no face named {want}: {names:?}"));
-                assert!(solidcraft_doc::naming::face_name_exact(b, i), "{cmd}: {want} is named from geometry");
+                assert!(tanit_doc::naming::face_name_exact(b, i), "{cmd}: {want} is named from geometry");
             }
         }
     }
@@ -5750,7 +5750,7 @@ mod tests {
         assert!(st.body("Can").is_some(), "the source body stays");
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [30, 0, 0], "body_name": "Box"}));
         run(&mut s, "surface.offset", json!({"faces": [[35, 5, 10]], "distance": "5 mm", "body_name": "Lid"}));
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Lid").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&s.world_state().unwrap().body("Lid").unwrap().body).unwrap().bbox;
         assert!((bb.min.z - 15.0).abs() < 1e-9 && (area(&s, "Lid") - 100.0).abs() < 1e-9);
         run(&mut s, "surface.offset", json!({"faces": [[35, 5, 10]], "distance": 0, "body_name": "Copy"}));
         assert!((area(&s, "Copy") - 100.0).abs() < 1e-9);
@@ -5760,7 +5760,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Copy").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Sleeve") - area(&s, "Sleeve")).abs() < 1e-9);
         assert!(s.execute("surface.offset", &json!({"distance": 1})).is_err());
     }
@@ -5777,7 +5777,7 @@ mod tests {
         run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "corner": [5, 0, 0], "body_name": "A"}));
         let copy = run(&mut s, "solid.mirror", json!({"bodies": ["A"], "plane": "YZ"}))["created_bodies"][0].as_str().unwrap().to_string();
         assert!((volume(&s, &copy) - 1000.0).abs() < 1e-6, "the copy is a solid: {}", volume(&s, &copy));
-        let bbox = |s: &Session, name: &str| solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+        let bbox = |s: &Session, name: &str| tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
         let at_x = |s: &Session, name: &str, x: f64| {
             let b = bbox(s, name);
             assert!((b.min.x - x).abs() < 1e-9 && (b.max.x - x).abs() < 1e-9, "{name}: x {}..{}, expected {x}", b.min.x, b.max.x);
@@ -5822,10 +5822,10 @@ mod tests {
             "surface.ruled",
             json!({"body": "Box", "edges": [[5, 0, 10]], "distance": 2, "mode": "direction", "direction": [0, -1, 0], "body_name": "Lip"}),
         );
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Lip").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&s.world_state().unwrap().body("Lip").unwrap().body).unwrap().bbox;
         assert!((area(&s, "Lip") - 20.0).abs() < 1e-9 && (bb.min.y + 2.0).abs() < 1e-9);
         let st = s.world_state().unwrap();
-        let names = solidcraft_doc::naming::face_names(st.body("Flange").unwrap());
+        let names = tanit_doc::naming::face_names(st.body("Flange").unwrap());
         assert!(names.len() == 4 && names.iter().all(|n| !n.is_empty()), "{names:?}");
         let before = s.doc.features.len();
         for bad in [
@@ -5843,7 +5843,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Lip").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Draft") - area(&s, "Draft")).abs() < 1e-9);
     }
 
@@ -5923,7 +5923,7 @@ mod tests {
                 e.uses.len() == 2 && ((is(p, a) && is(q, z)) || (is(p, z) && is(q, a)))
             });
             assert!(sewn, "{mode}: the wall's bottom is sewn to the floor from x = 0 to 15");
-            let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
             assert!((area(&cold, "Sheet") - 550.0).abs() < 1e-6, "{mode}");
             run(&mut s, "edit.undo", json!({}));
         }
@@ -5962,7 +5962,7 @@ mod tests {
         assert_eq!(s.doc.features.len(), before);
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [edge], "up_to": {"body": "Step"}}));
         assert!((area(&s, "Sheet") - 165.0).abs() < 1e-6, "{}", area(&s, "Sheet"));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Sheet") - 165.0).abs() < 1e-6);
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [edge], "up_to": {"body": "Step", "point": [15, 0, 0]}}));
@@ -5991,7 +5991,7 @@ mod tests {
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [edge], "up_to": {"body": "Stop"}}));
         assert!((area(&s, "Sheet") - 600.0).abs() < 1e-6, "{}", area(&s, "Sheet"));
         assert!((bbox(&s, "Sheet").max.x - 30.0).abs() < 1e-9, "{:?}", bbox(&s, "Sheet"));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Sheet") - 600.0).abs() < 1e-6);
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [edge], "up_to": {"body": "Stop", "point": [30, 8, 0]}}));
@@ -6029,7 +6029,7 @@ mod tests {
         assert!((area(&s, "Wall") - 80.0).abs() < 1e-6, "an edit keeps growing the target: {}", area(&s, "Wall"));
         let wall = bbox(&s, "Wall");
         assert!(wall.min.y.abs() < 1e-9 && (wall.max.y - 20.0).abs() < 1e-9, "{wall:?}");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Wall") - 80.0).abs() < 1e-6 && (area(&cold, "Sheet") - 600.0).abs() < 1e-6);
         // Without it the wall stays as it was: undo the edit, then Grow.
         run(&mut s, "edit.undo", json!({}));
@@ -6059,19 +6059,19 @@ mod tests {
         let mut s = Session::default();
         plate_with_three_holes(&mut s);
         let top = [5.0, 5.0, 2.0];
-        let name = solidcraft_doc::naming::face_name_at_body(s.model.state().body("Plate").unwrap(), cad_values::Vec3::new(5.0, 5.0, 2.0)).unwrap();
+        let name = tanit_doc::naming::face_name_at_body(s.model.state().body("Plate").unwrap(), cad_values::Vec3::new(5.0, 5.0, 2.0)).unwrap();
         run(&mut s, "surface.untrim", json!({"face": {"body": "Plate", "point": top}, "body_name": "Top"}));
         let st = s.world_state().unwrap();
         let made = &st.body("Top").unwrap().body;
         assert!(made.is_surface() && made.face_count() == 1);
         assert_eq!(edge_count(&s, "Top"), 4, "the rectangle alone");
         assert!((area(&s, "Top") - 800.0).abs() < 1e-9, "{}", area(&s, "Top"));
-        assert_eq!(solidcraft_doc::naming::face_names(s.model.state().body("Top").unwrap()).first(), Some(&name), "the face keeps its name");
+        assert_eq!(tanit_doc::naming::face_names(s.model.state().body("Top").unwrap()).first(), Some(&name), "the face keeps its name");
         assert!(st.body("Plate").is_some(), "the solid stays");
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Top").is_none());
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Top") - 800.0).abs() < 1e-9);
         // One hole, by a point on its rim.
         run(&mut s, "surface.untrim", json!({"face": {"body": "Plate", "point": top}, "holes": [[22, 10, 2]], "body_name": "Two"}));
@@ -6112,16 +6112,16 @@ mod tests {
         run(&mut s, "surface.trim", json!({"body": "Half", "plane": {"origin": [0, 0, 15], "normal": [0, 0.5, 1]}, "keep": [0, 10, 1]}));
         let pi = std::f64::consts::PI;
         assert!((area(&s, "Half") - (150.0 * pi - 100.0)).abs() < 150.0 * pi * 1e-3, "{}", area(&s, "Half"));
-        let name = solidcraft_doc::naming::face_names(s.model.state().body("Half").unwrap()).first().cloned().unwrap();
+        let name = tanit_doc::naming::face_names(s.model.state().body("Half").unwrap()).first().cloned().unwrap();
         let on = [10.0 * 2.5f64.det_cos(), 10.0 * 2.5f64.det_sin(), 5.0];
         assert!(s.execute("surface.untrim", &json!({"face": {"body": "Half", "point": on}})).is_err(), "no holes, outer kept");
         run(&mut s, "surface.untrim", json!({"face": {"body": "Half", "point": on}, "outer": true, "in_place": true}));
         let st = s.world_state().unwrap();
         assert_eq!(st.bodies.len(), 1, "untrimmed where it is");
         assert!((area(&s, "Half") - 150.0 * pi).abs() < 150.0 * pi * 1e-3, "{}", area(&s, "Half")); // (measured on meshes)
-        let bb = solidcraft_kernel::measure(&st.body("Half").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&st.body("Half").unwrap().body).unwrap().bbox;
         assert!(bb.min.z.abs() < 1e-9 && (bb.max.z - 15.0).abs() < 1e-6, "{bb:?}");
-        assert_eq!(solidcraft_doc::naming::face_names(s.model.state().body("Half").unwrap()).first(), Some(&name), "the face keeps its name");
+        assert_eq!(tanit_doc::naming::face_names(s.model.state().body("Half").unwrap()).first(), Some(&name), "the face keeps its name");
     }
 
     #[cfg(feature = "solidcore")]
@@ -6131,7 +6131,7 @@ mod tests {
     fn untrim_an_imported_step_face() {
         let mut s = Session::default();
         plate_with_three_holes(&mut s);
-        let step = solidcraft_kernel::step_export(&[&s.world_state().unwrap().body("Plate").unwrap().body], "untrim test").unwrap();
+        let step = tanit_kernel::step_export(&[&s.world_state().unwrap().body("Plate").unwrap().body], "untrim test").unwrap();
         let path = std::env::temp_dir().join(format!("solidcraft-untrim-{}.step", std::process::id()));
         std::fs::write(&path, step).unwrap();
         let mut s = Session::default();
@@ -6200,7 +6200,7 @@ mod tests {
             let got = areas(&s);
             assert!(has(&got, 100.0 + 20.0 * rise), "{mode}: no face of {} in {got:?}", 100.0 + 20.0 * rise);
             assert!(has(&got, 400.0 - 100.0 / 3.0), "{mode}: the floor changed: {got:?}");
-            let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
             let again = areas(&cold);
             assert_eq!(again.len(), got.len(), "{mode}: the reopened sheet's faces");
             assert!(got.iter().zip(&again).all(|(a, b)| (a - b).abs() < 1e-9), "{mode}: {got:?} vs {again:?}");
@@ -6354,10 +6354,10 @@ mod tests {
         let a0 = area(&base, "Sheet");
         let st0 = base.world_state().unwrap();
         let old = &st0.body("Sheet").unwrap().body;
-        let q0 = solidcraft_kernel::query::Query::of(old);
+        let q0 = tanit_kernel::query::Query::of(old);
         let sag = 1e-6;
         let to = |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| (a[i] - b[i]) * (a[i] - b[i])).sum::<f64>().sqrt();
-        let points = |q: &solidcraft_kernel::query::Query<'_>, e: usize| -> Vec<[f64; 3]> {
+        let points = |q: &tanit_kernel::query::Query<'_>, e: usize| -> Vec<[f64; 3]> {
             q.edge_points(e, 1e-4).unwrap_or_default().into_iter().map(|(_, p)| [p.x, p.y, p.z]).collect()
         };
         let length = |ps: &[[f64; 3]]| ps.windows(2).map(|w| to(w[0], w[1])).sum::<f64>();
@@ -6372,7 +6372,7 @@ mod tests {
             assert!(said.is_none(), "{t} mm: {said:?}");
             let st = s.world_state().unwrap();
             let body = &st.body("Sheet").unwrap().body;
-            let q = solidcraft_kernel::query::Query::of(body);
+            let q = tanit_kernel::query::Query::of(body);
             let edges: Vec<Vec<[f64; 3]>> = (0..body.try_record().unwrap().edges.len())
                 .map(|e| points(&q, e))
                 .filter(|ps| !ps.is_empty() && ps.iter().all(|p| p[1] > 120.0 + t / 2.0))
@@ -6481,7 +6481,7 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!((area(&s, "Strip") - 200.0 * pi / 4.0 * 2.0).abs() < 1.0);
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Strip") - area(&s, "Strip")).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
 
@@ -6496,7 +6496,7 @@ mod tests {
             let want = 10.0 * pi / 2.0 * 20.0 + 5.0 * 20.0;
             // SMLib's area, integrated on the exact surface to 1e-8: the run-off is exactly 5 long.
             assert!((area(&s, "Strip") - want).abs() < want * 1e-6, "{mode}: {} vs {want}", area(&s, "Strip"));
-            let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
             assert!((area(&cold, "Strip") - area(&s, "Strip")).abs() < 1e-9, "{mode}");
             run(&mut s, "edit.undo", json!({}));
         }
@@ -6549,7 +6549,7 @@ mod tests {
                 let a = area(&s, "Half");
                 assert!((a - want).abs() < want * 1e-6, "{normal:?} {mode}: {a} vs {want}");
                 assert_eq!(s.world_state().unwrap().body("Half").unwrap().body.face_count(), 1, "{normal:?} {mode}");
-                let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+                let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
                 assert!((area(&cold, "Half") - a).abs() < 1e-9, "{normal:?} {mode}");
             }
         }
@@ -6588,7 +6588,7 @@ mod tests {
         assert!((area(&s, "Half") - want).abs() < want * 1e-6, "{}", area(&s, "Half"));
         let saved = s.model.saved(&s.doc).expect("this build's model is saved");
         let kept = saved.up_to_first_changed(&s.doc).expect("kept");
-        let reopened = solidcraft_doc::Model::adopt(&s.doc, &kept).expect("adopted");
+        let reopened = tanit_doc::Model::adopt(&s.doc, &kept).expect("adopted");
         assert_eq!(reopened.last_recomputed, 0, "the saved extension is taken, not made again");
     }
 
@@ -6832,8 +6832,8 @@ mod tests {
         assert_eq!(s.doc.features.len(), before);
     }
 
-    fn bbox(s: &Session, name: &str) -> solidcraft_geom::Aabb3 {
-        solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox
+    fn bbox(s: &Session, name: &str) -> tanit_geom::Aabb3 {
+        tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox
     }
 
     /// The square sheet 0…10 × 0…10 patched on XY (its normal +z).
@@ -6867,7 +6867,7 @@ mod tests {
         );
         let saved = s.doc.to_json();
         assert!(saved.contains("\"law\"") && saved.contains("30 deg"), "the mode and angle are saved");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "Sheet") - 150.0).abs() < 1e-9);
         let kinds = |s: &Session| {
             s.doc
@@ -6913,7 +6913,7 @@ mod tests {
         assert!((area(&s, "S") - want).abs() < 1e-6, "{} vs {want}", area(&s, "S"));
         // The mode and target are saved and read back.
         let saved = s.doc.to_json();
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "S") - want).abs() < 1e-6);
     }
 
@@ -7034,7 +7034,7 @@ mod tests {
         assert!((bbox(&s, "Sheet").max.y - (20.0 + 2.5 / b.det_tan())).abs() < 1e-9, "{:?}", bbox(&s, "Sheet"));
         let saved = s.doc.to_json();
         assert!(saved.contains("\"each_other\""), "the limit is saved");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "Sheet") - want).abs() < 1e-9);
     }
 
@@ -7106,7 +7106,7 @@ mod tests {
             run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "matrix": [[0, -1, 0, 100], [1, 0, 0, 0], [0, 0, 1, 0]]}));
             s
         };
-        let reopened = |s: &Session| Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let reopened = |s: &Session| Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         // The edge at x = 20 is shown at y = 20: 5 more makes 25 x 10.
         let mut s = part(false);
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [[95, 20, 0]], "distance": 5}));
@@ -7208,11 +7208,11 @@ mod tests {
     }
 
     fn names(s: &Session, body: &str) -> Vec<String> {
-        solidcraft_doc::naming::face_names(s.model.state().body(body).unwrap()).to_vec()
+        tanit_doc::naming::face_names(s.model.state().body(body).unwrap()).to_vec()
     }
 
     fn exact(s: &Session, body: &str, i: usize) -> bool {
-        solidcraft_doc::naming::face_name_exact(s.model.state().body(body).unwrap(), i)
+        tanit_doc::naming::face_name_exact(s.model.state().body(body).unwrap(), i)
     }
 
     /// Offset, Ruled, Untrim (a copy) and Patch by edges of a sheet in another, moved part: picked
@@ -7249,7 +7249,7 @@ mod tests {
                 assert_eq!([bb.max.x, bb.max.y, bb.max.z].map(f64::round), high, "{cmd} {what}");
             };
             check(&s, "made");
-            check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()), "reopened");
+            check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()), "reopened");
             run(&mut s, "timeline.redefine", json!({"feature": reply["feature"], "command": cmd, "params": params}));
             check(&s, "edited");
         }
@@ -7274,7 +7274,7 @@ mod tests {
             assert!(bb.min.x.abs() < 1e-9 && (bb.max.x - 10.0).abs() < 1e-9, "{bb:?}");
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         run(&mut s, "timeline.redefine", json!({"feature": feature, "command": "surface.offset", "params": params}));
         check(&s);
         assert!(!s.doc.to_json().contains("\"shown_pick\""));
@@ -7292,7 +7292,7 @@ mod tests {
         let face = json!({"face": {"body": "Block", "point": [105, 5, 5]}, "outer": true, "in_place": true});
         let made = run(&mut s, "surface.untrim", face)["created_bodies"][0].as_str().unwrap().to_string();
         run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "space": "world", "translate": [3, 0, 0]}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         for (s, how) in [(&s, "cached"), (&cold, "fresh")] {
             let bb = bbox(s, &made);
             assert!((bb.min.x - 103.0).abs() < 1e-6 && (bb.max.x - 113.0).abs() < 1e-6, "{how}: {bb:?}");
@@ -7318,7 +7318,7 @@ mod tests {
         assert!(l.is_surface());
         assert_eq!((l.face_count(), l.edge_count()), (2, 7), "one connected sheet");
         assert!((area(&s, "Floor") - 200.0).abs() < 1e-9, "{}", area(&s, "Floor"));
-        let bb = solidcraft_kernel::measure(l).unwrap().bbox;
+        let bb = tanit_kernel::measure(l).unwrap().bbox;
         assert!(bb.min.x.abs() < 1e-9 && bb.min.z.abs() < 1e-9 && (bb.max.x - 10.0).abs() < 1e-9 && (bb.max.z - 10.0).abs() < 1e-9, "{bb:?}");
         let mut got = names(&s, "Floor");
         got.sort();
@@ -7330,13 +7330,13 @@ mod tests {
         run(&mut s, "edit.undo", json!({}));
         assert!(s.world_state().unwrap().body("Wall").is_some() && (area(&s, "Floor") - 200.0).abs() < 1e-9);
         run(&mut s, "edit.redo", json!({}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "Floor") - 200.0).abs() < 1e-9 && cold.world_state().unwrap().body("Wall").is_none());
         // Without stitching, each keeps its half under its own name.
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.trim", json!({"body": "Floor", "keep": [-5, 5, 0], "with": "Wall", "keep_with": [0, 5, -5]}));
         assert!((area(&s, "Floor") - 100.0).abs() < 1e-9 && (area(&s, "Wall") - 100.0).abs() < 1e-9);
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Wall").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&s.world_state().unwrap().body("Wall").unwrap().body).unwrap().bbox;
         assert!((bb.max.z).abs() < 1e-9, "the wall's lower half: {bb:?}");
     }
 
@@ -7359,7 +7359,7 @@ mod tests {
             let l = &st.body("Floor").unwrap().body;
             assert_eq!((l.face_count(), l.edge_count()), (2, 9), "{wall:?}: one sheet, the longer cut edge in three");
             assert!((area(&s, "Floor") - 100.0 - wall_area).abs() < 1e-9, "{wall:?}: {}", area(&s, "Floor"));
-            let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+            let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
             assert!((area(&cold, "Floor") - 100.0 - wall_area).abs() < 1e-9 && cold.world_state().unwrap().body("Wall").is_none());
         }
         let mut s = Session::default();
@@ -7414,7 +7414,7 @@ mod tests {
             assert!(bb.min.x.abs() < 1e-9 && bb.min.z.abs() < 1e-9 && (bb.max.x - 10.0).abs() < 1e-9 && (bb.max.z - 10.0).abs() < 1e-9, "{bb:?}");
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         // Moving the wall's part 2 mm further afterwards cuts the floor there.
         run(&mut s, "occurrence.move", json!({"occurrence": "WallPart:1", "space": "world", "translate": [2, 0, 0]}));
         assert!((area(&s, "Floor") - 180.0).abs() < 1e-9, "after moving the part: {}", area(&s, "Floor"));
@@ -7428,7 +7428,7 @@ mod tests {
             assert!(wall.min.x.abs() < 1e-9 && wall.max.x.abs() < 1e-9 && (wall.min.z + 10.0).abs() < 1e-9 && wall.max.z.abs() < 1e-9, "{wall:?}");
         };
         check(&s);
-        check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+        check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
     }
 
     /// Sheets placed by a body offset, as an older design has bodies moved into a component.
@@ -7437,7 +7437,7 @@ mod tests {
     /// and placed at -10…10, with the wall in the moved part.
     #[test]
     fn mutual_trim_cuts_sheets_placed_by_a_body_offset_where_they_are_shown() {
-        let offset = |x: f64, y: f64| solidcraft_doc::rigid(cad_values::Vec3::new(x, y, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0);
+        let offset = |x: f64, y: f64| tanit_doc::rigid(cad_values::Vec3::new(x, y, 0.0), cad_values::Vec3::ZERO, cad_values::Vec3::Z, 0.0);
         let l = |s: &Session, x: [f64; 2], y: [f64; 2], what: &str| {
             let st = s.world_state().unwrap();
             let body = &st.body("Floor").unwrap().body;
@@ -7507,7 +7507,7 @@ mod tests {
             bodies
                 .iter()
                 .filter_map(|b| st.body(b))
-                .find_map(|b| solidcraft_doc::naming::face_name_at_body(b, cad_values::Vec3::new(p[0], p[1], p[2])))
+                .find_map(|b| tanit_doc::naming::face_name_at_body(b, cad_values::Vec3::new(p[0], p[1], p[2])))
                 .unwrap_or_else(|| panic!("no face at {p:?}"))
         };
         // `at`: a point on each face kept, which carries the name of the face it lay on before.
@@ -7541,7 +7541,7 @@ mod tests {
         trimmed(&mut s, 200.0, &[[2.5, 5.0, 0.0], [7.5, 5.0, 0.0], [0.0, 5.0, 5.0]]);
         // The floor's x > 0 side kept: its corner farthest from the wall at x = 10, the wall's
         // top at z = 10.
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Floor").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&s.world_state().unwrap().body("Floor").unwrap().body).unwrap().bbox;
         assert!(bb.min.x.abs() < 1e-9 && (bb.max.x - 10.0).abs() < 1e-9 && bb.min.z.abs() < 1e-9 && (bb.max.z - 10.0).abs() < 1e-9, "{bb:?}");
         // Undo, redo and reopening rebuild it.
         let saved = s.doc.to_json();
@@ -7549,7 +7549,7 @@ mod tests {
         assert!(s.world_state().unwrap().body("Wall").is_some() && faces(&s, "Floor") == 2 && (area(&s, "Floor") - 200.0).abs() < 1e-9);
         run(&mut s, "edit.redo", json!({}));
         assert!(s.world_state().unwrap().body("Wall").is_none() && (area(&s, "Floor") - 200.0).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!(cold.world_state().unwrap().body("Wall").is_none() && (area(&cold, "Floor") - 200.0).abs() < 1e-9);
         // Points as lists, not stitched: each keeps its picked pieces under its own name, the
         // floor's x > 0 side in two faces (100) and the wall's lower half (100, z = -10…0).
@@ -7558,8 +7558,8 @@ mod tests {
         assert!(faces(&s, "Floor") == 2 && faces(&s, "Wall") == 1);
         assert!((area(&s, "Floor") - 100.0).abs() < 1e-9 && (area(&s, "Wall") - 100.0).abs() < 1e-9, "{} {}", area(&s, "Floor"), area(&s, "Wall"));
         let (bf, bw) = (
-            solidcraft_kernel::measure(&s.world_state().unwrap().body("Floor").unwrap().body).unwrap().bbox,
-            solidcraft_kernel::measure(&s.world_state().unwrap().body("Wall").unwrap().body).unwrap().bbox,
+            tanit_kernel::measure(&s.world_state().unwrap().body("Floor").unwrap().body).unwrap().bbox,
+            tanit_kernel::measure(&s.world_state().unwrap().body("Wall").unwrap().body).unwrap().bbox,
         );
         assert!(bf.min.x.abs() < 1e-9 && bw.max.z.abs() < 1e-9 && (bw.min.z + 10.0).abs() < 1e-9, "{bf:?} {bw:?}");
         // A stitched floor 3 short of the wall (x = 3…10, parted at x = 5): refused until
@@ -7685,7 +7685,7 @@ mod tests {
             saved.contains("\"face_normal\":true") || saved.contains("\"face_normal\": true"),
             "the saved trim says how its curves are projected"
         );
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!((exact_area(&cold) - inside).abs() < bound, "{}", exact_area(&cold));
         run(&mut s, "edit.undo", json!({}));
         assert!((exact_area(&s) - all).abs() < all * 1e-9, "{}", exact_area(&s));
@@ -7739,7 +7739,7 @@ mod tests {
         run(&mut s, "surface.trim", json!({"body": "Floor", "tool": {"body": "Cutter"}, "keep": [2, 1, 0]}));
         assert!((area(&s, "Floor") - 35.0).abs() < 1e-9);
         let saved = s.doc.to_json();
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "Floor") - 35.0).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
         assert!((area(&s, "Floor") - 100.0).abs() < 1e-9);
@@ -7815,7 +7815,7 @@ mod tests {
                 assert!(bb.min.x > -1e-6 && bb.max.x <= 10.0 + 1e-6, "{form}: the piece is where the floor is shown: {bb:?}");
             };
             check(&s);
-            check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+            check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
         }
     }
 
@@ -7870,7 +7870,7 @@ mod tests {
             };
             run(&mut s, "occurrence.move", mv);
             let got = area(&s, "Floor");
-            let fresh = area(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()), "Floor");
+            let fresh = area(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()), "Floor");
             assert!((got - fresh).abs() < 1e-6, "{form}, {moved} moved: {got}, rebuilt afresh {fresh}");
             let min_x = bbox(&s, "Floor").min.x;
             assert!((got - before.0).abs() > 1.0 || (min_x - before.1).abs() > 1.0, "{form}, {moved} moved: still {got} from x = {min_x}");
@@ -7909,7 +7909,7 @@ mod tests {
             run(&mut s, "surface.extrude", json!({"sketch": "Wall sketch", "curves": ids, "start_offset": -5, "distance": 15, "body_name": "Wall"}));
             let keep = json!([keep[0] + moved, keep[1], keep[2]]);
             run(&mut s, "surface.trim", json!({"body": "L", "tool": {"body": "Wall"}, "keep": keep}));
-            solidcraft_doc::naming::face_names(s.model.state().body("L").unwrap()).to_vec()
+            tanit_doc::naming::face_names(s.model.state().body("L").unwrap()).to_vec()
         };
         for (cut, keep) in [([[-5.0, 5.0], [15.0, 5.0]], [10.0, 8.0, 2.0]), ([[5.0, -5.0], [5.0, 5.0]], [2.0, 0.0, 2.0])] {
             let want = names(0.0, cut, keep);
@@ -7951,7 +7951,7 @@ mod tests {
         run(&mut s, "occurrence.move", json!({"occurrence": "StopPart:1", "space": "world", "translate": [5, 0, 0]}));
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [[10, 5, 0]], "up_to": {"body": "Stop"}}));
         assert!((area(&s, "Sheet") - 200.0).abs() < 1e-6, "{}", area(&s, "Sheet"));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Sheet") - 200.0).abs() < 1e-6, "{}", area(&cold, "Sheet"));
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.extend", json!({"body": "Sheet", "edges": [[10, 5, 0]], "up_to": {"body": "Stop", "point": [20, 5, 0]}}));
@@ -7984,7 +7984,7 @@ mod tests {
         assert!((area(&s, "Sheet") - 200.0).abs() < 1e-6, "{}", area(&s, "Sheet"));
         let b = s.model.state().body("Sheet").unwrap().body.outline_bounds();
         assert!((b.min.x - 0.0).abs() < 1e-6 && (b.max.x - 20.0).abs() < 1e-6, "kept in the part's frame: {b:?}");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Sheet") - 200.0).abs() < 1e-6, "{}", area(&cold, "Sheet"));
     }
 
@@ -8016,7 +8016,7 @@ mod tests {
             assert!(own.min.y.abs() < 1e-6 && (own.max.y - 10.0).abs() < 1e-6, "{own:?}");
         };
         check(&s);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         check(&cold);
     }
 
@@ -8054,7 +8054,7 @@ mod tests {
         assert!((area(&s, "U") - 50.0).abs() < 1e-9, "{}", area(&s, "U"));
         let saved = s.doc.to_json();
         assert!(saved.contains("\"keep_more\""), "the other points are saved");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
         assert!((area(&cold, "U") - 50.0).abs() < 1e-9);
         run(&mut s, "edit.undo", json!({}));
         run(&mut s, "surface.trim", json!({"body": "U", "plane": cut, "keep": [[5, 0, 5], [10, 1, 5]]}));
@@ -8210,7 +8210,7 @@ mod tests {
         assert!(cover.is_surface() && cover.face_count() == 1);
         // The cover is a smooth surface on the rim, close to the cylinder that cut it (its area
         // within 1% of the cylinder's inside the rim).
-        let area = solidcraft_kernel::measure(cover).unwrap().area;
+        let area = tanit_kernel::measure(cover).unwrap().area;
         let want = 28.0 * 40.0 * 2.0 * (14.0f64 / 40.0).det_asin();
         assert!((area - want).abs() < want * 1e-2, "{area} vs {want}");
         assert!(s.execute("surface.thicken", &json!({"bodies": ["Nope"], "thickness": 1})).is_err());
@@ -8297,7 +8297,7 @@ mod tests {
                 let state = s.world_state().unwrap();
                 assert_eq!(state.bodies.len(), 2);
                 assert_eq!(state.body("Sheet").unwrap().body.record(), surface.record());
-                let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+                let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
                 assert!((volume(&cold, "Block") - (1000.0 - 40.0 * std::f64::consts::PI)).abs() < 1e-6);
                 assert_eq!(cold.world_state().unwrap().body("Sheet").unwrap().body.record(), surface.record());
             }
@@ -8524,7 +8524,7 @@ mod tests {
         let mut s = placed();
         run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": -2, "operation": "cut", "targets": ["Block"]}));
         assert!((volume(&s, "Block") - 300.0).abs() < 1e-6, "{}", volume(&s, "Block"));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&cold, "Block") - 300.0).abs() < 1e-6, "{}", volume(&cold, "Block"));
         let mut s = placed();
         run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": 2, "operation": "join", "targets": ["Block"]}));
@@ -8546,7 +8546,7 @@ mod tests {
         run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "space": "world", "translate": [7, 0, 0]}));
         run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": -2, "operation": "cut", "targets": ["Block"]}));
         assert!((volume(&s, "Block") - 300.0).abs() < 1e-6, "{}", volume(&s, "Block"));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&cold, "Block") - 300.0).abs() < 1e-6, "{}", volume(&cold, "Block"));
     }
 
@@ -8569,7 +8569,7 @@ mod tests {
         let made = run(&mut s, "surface.thicken", json!({"bodies": ["Sheet"], "thickness": 2, "operation": "new_body"}));
         let slab = made["created_bodies"][0].as_str().unwrap().to_string();
         assert_eq!(low(&s, &slab), [7.0, 0.0, 0.0]);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(low(&cold, &slab), [7.0, 0.0, 0.0]);
         run(&mut s, "occurrence.move", json!({"occurrence": "Part:1", "space": "world", "translate": [0, 5, 0]}));
         assert_eq!(low(&s, &slab), [7.0, 5.0, 0.0]);
@@ -8671,7 +8671,7 @@ mod tests {
         assert_eq!(state.body("Sheet").unwrap().body.record(), surface.record());
         let solids: Vec<_> = state.bodies.iter().filter(|b| b.is_closed()).collect();
         assert_eq!((state.bodies.len(), solids.len()), (2, 1));
-        let made = solidcraft_kernel::measure(&solids[0].body).unwrap().volume;
+        let made = tanit_kernel::measure(&solids[0].body).unwrap().volume;
         assert!((made - 192.0).abs() < 1e-6, "{made}");
     }
 
@@ -8777,7 +8777,7 @@ mod tests {
     /// always was. Hostile crowns are refused.
     #[test]
     fn patch_crown_fills_a_fitted_patch_and_ignores_a_planar_one() {
-        let top = |s: &Session| solidcraft_kernel::measure(&s.world_state().unwrap().body("Cover").unwrap().body).unwrap().bbox.max.z;
+        let top = |s: &Session| tanit_kernel::measure(&s.world_state().unwrap().body("Cover").unwrap().body).unwrap().bbox.max.z;
         let (plain, reply) = saddle_cover(None);
         assert_eq!(reply["crown"], json!(0.0), "the crown is reported, 0 by default: {reply}");
         let plain_cover = plain.world_state().unwrap().body("Cover").unwrap().body.clone();
@@ -8791,8 +8791,8 @@ mod tests {
         // Crown 0 is the body the default makes, and stitching still closes on the rim (the
         // crowned patch adds material, so the sealed cup holds more).
         let (zero, _) = saddle_cover(Some(0.0));
-        let zero_area = solidcraft_kernel::measure(&zero.world_state().unwrap().body("Cover").unwrap().body).unwrap().area;
-        assert_eq!(zero_area, solidcraft_kernel::measure(&plain_cover).unwrap().area, "crown 0 is the plain patch");
+        let zero_area = tanit_kernel::measure(&zero.world_state().unwrap().body("Cover").unwrap().body).unwrap().area;
+        assert_eq!(zero_area, tanit_kernel::measure(&plain_cover).unwrap().area, "crown 0 is the plain patch");
         let sealed = |mut s: Session| {
             run(&mut s, "surface.stitch", json!({"bodies": ["Saddle", "Cover"], "body_name": "Sealed"}));
             s
@@ -8820,7 +8820,7 @@ mod tests {
             json!({"edges": [[25, 0, 10], [30, 5, 10], [25, 10, 10], [20, 5, 10]], "body": "Cup", "body_name": "Lid", "crown": 1.0}),
         );
         let lid = s.world_state().unwrap().body("Lid").unwrap().body.clone();
-        let bb = solidcraft_kernel::measure(&lid).unwrap().bbox;
+        let bb = tanit_kernel::measure(&lid).unwrap().bbox;
         assert!((bb.max.z - 10.0).abs() < 1e-9, "a planar rim stays the plane: {bb:?}");
         // Hostile crowns.
         for crown in [json!(3.01), json!(-0.91), json!(1e300), json!(f64::NAN), json!("full")] {
@@ -8876,7 +8876,7 @@ mod tests {
         // measurable effect in this fixture (the volumes agree to 2e-5 mm³) — the blend's crown
         // wiring is item 2/4's to check; this item only owns the patch's crown.
         for (bulge, s, name) in [(0.0, &plain, &plain_name), (0.6, &full, &full_name)] {
-            let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
+            let bb = tanit_kernel::measure(&s.world_state().unwrap().body(name).unwrap().body).unwrap().bbox;
             assert!(bb.min.z.abs() < 1e-9 && (bb.max.z - 15.0).abs() < 1e-9, "the rims stay the boxes' tops at bulge {bulge}: {bb:?}");
         }
     }
@@ -8901,7 +8901,7 @@ mod tests {
         assert_eq!(r["warning"], json!(null), "{r}");
         // The flat sheet between the two top faces: 40 x 10, at z = 10.
         assert!((area(&s, "Bridge") - 400.0).abs() < 1e-6, "{}", area(&s, "Bridge"));
-        let bb = solidcraft_kernel::measure(&s.world_state().unwrap().body("Bridge").unwrap().body).unwrap().bbox;
+        let bb = tanit_kernel::measure(&s.world_state().unwrap().body("Bridge").unwrap().body).unwrap().bbox;
         assert!((bb.min.z - 10.0).abs() < 1e-9 && (bb.max.z - 10.0).abs() < 1e-9, "{bb:?}");
         assert!(s.world_state().unwrap().body("Bridge").unwrap().body.is_surface());
         // Undo, redo and a cold reopen keep it and its bodies.
@@ -8909,7 +8909,7 @@ mod tests {
         assert!(s.world_state().unwrap().body("Bridge").is_none());
         run(&mut s, "edit.redo", json!({}));
         assert!((area(&s, "Bridge") - 400.0).abs() < 1e-6);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Bridge") - 400.0).abs() < 1e-6);
         // Stitched: the blend and both boxes become one body, named after the feature.
         let mut sewn = blend.clone();
@@ -8949,12 +8949,12 @@ mod tests {
         assert!((area(&s, "Bridge") - 100.0).abs() < 1e-6, "{}", area(&s, "Bridge"));
         let bb = bbox(&s, "Bridge");
         assert!(bb.min.x.abs() < 1e-9 && (bb.max.x - 10.0).abs() < 1e-9 && (bb.min.z - 10.0).abs() < 1e-9, "{bb:?}");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Bridge") - 100.0).abs() < 1e-6, "{}", area(&cold, "Bridge"));
         // Moving the far part 2 mm along x afterwards (the pick stays on its rim) takes the
         // bridge's far end with it: x 0…12, as a fresh evaluation makes it.
         run(&mut s, "occurrence.move", json!({"occurrence": "FarPart:1", "space": "world", "translate": [2, 0, 0]}));
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         for (s, how) in [(&s, "cached"), (&cold, "fresh")] {
             let bb = bbox(s, "Bridge");
             assert!(bb.min.x.abs() < 1e-9 && (bb.max.x - 12.0).abs() < 1e-9, "{how}: {bb:?}");
@@ -9001,7 +9001,7 @@ mod tests {
         let want = 2.0 * std::f64::consts::PI * 100.0;
         assert!((area(&s, "Neck") - want).abs() < want * 1e-3, "{} vs {want}", area(&s, "Neck"));
         let turn = |s: &Session, name: &str| {
-            let grid = solidcraft_kernel::sample_grid(&s.world_state().unwrap().body(name).unwrap().body, 17, 5).unwrap();
+            let grid = tanit_kernel::sample_grid(&s.world_state().unwrap().body(name).unwrap().body, 17, 5).unwrap();
             grid.iter()
                 .map(|row| {
                     let (a, b) = (row[0], row[row.len() - 1]);
@@ -9018,7 +9018,7 @@ mod tests {
         run(&mut s, "surface.blend", turned);
         assert!((turn(&s, "Twist") - 90.0).abs() < 0.1, "{}°", turn(&s, "Twist"));
         assert!(s.doc.to_json().contains("\"seam\""), "the seam is saved");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((turn(&cold, "Twist") - 90.0).abs() < 0.1, "read back: {}°", turn(&cold, "Twist"));
         // A closed rim does not blend to an open edge; a seam that is not two points is refused.
         run(&mut s, "solid.box", json!({"length": 40, "width": 10, "height": 10, "corner": [-20, 30, 30], "body_name": "Block"}));
@@ -9048,7 +9048,7 @@ mod tests {
         // A coarse mesh is enough to tell the patches apart (measuring a fitted face's area
         // exactly tessellates it finely).
         let mesh =
-            |s: &Session, name: &str| s.world_state().unwrap().body(name).unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.05)).unwrap();
+            |s: &Session, name: &str| s.world_state().unwrap().body(name).unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(0.05)).unwrap();
         let (mut s, rim) = open_tube();
         let reply = run(&mut s, "surface.patch", json!({"edges": rim, "body": "Tube", "continuity": "g1", "body_name": "Cap"}));
         assert_eq!(reply["continuity"], json!({"all": "g1"}), "{reply}");
@@ -9066,7 +9066,7 @@ mod tests {
             run(&mut s, "surface.patch", json!({"edges": rim, "body": "Tube", "continuity": [{"edge": first, "g": "g2"}], "body_name": "Mixed"}));
         assert_eq!(reply["continuity"]["edges"][0]["g"], json!("g2"), "{reply}");
         // Saved and read back: the same patches.
-        let back = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let back = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
         let reopened = Session::new(back);
         for name in ["Cap", "Tall", "Mixed"] {
             let (a, b) = (mesh(&s, name).positions, mesh(&reopened, name).positions);
@@ -9148,7 +9148,7 @@ mod tests {
         assert!((area(&s, "Shell") - area_before).abs() < 1e-9, "undo did not take the fairing back");
         run(&mut s, "edit.redo", json!({}));
         assert!((area(&s, "Shell") - area_after).abs() < 1e-9, "redo did not put the fairing back");
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((area(&cold, "Shell") - area_after).abs() < 1e-9, "a cold reopen did not rebuild the same sheet");
         // Refusals: an unknown body, a body whose faces are all planes, an out-of-range strength
         // or step count, and a missing tolerance expression.
@@ -9190,7 +9190,7 @@ mod tests {
         let body = s.world_state().unwrap().body("Blend").unwrap().body.clone();
         // A fine grid in the run direction: the seams sit at u = 0, 1/2 and 1, and the first step
         // off each one is the tangent there (a thousandth of the run, so it is the tangent).
-        let grid = solidcraft_kernel::sample_grid(&body, 1001, 9).unwrap();
+        let grid = tanit_kernel::sample_grid(&body, 1001, 9).unwrap();
         // The ends lie on the two boxes' top faces, and the sketch is met exactly between them.
         for p in &grid[0] {
             assert!((p.z - 10.0).abs() < 1e-9 && (p.x - 20.0).abs() < 1e-9, "the first seam is the box edge: {p:?}");
@@ -9291,7 +9291,7 @@ mod tests {
         assert_eq!(s.world_state().unwrap().bodies.len(), 6);
         run(&mut s, "edit.redo", json!({}));
         assert_eq!(s.world_state().unwrap().bodies.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Sealed"]);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert_eq!(cold.world_state().unwrap().bodies.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Sealed"]);
         assert!((volume(&cold, "Sealed") - 1000.0).abs() < 1e-9);
         run(&mut s, "body.rename", json!({"body": "Sealed", "name": "Renamed"}));
@@ -9361,7 +9361,7 @@ mod tests {
         run(&mut flat, "surface.stitch", json!({"bodies": pieces, "body_name": "Sealed"}));
         assert_eq!(body_names(&flat), ["BoxA", "Sealed", "BoxC", "BoxD"]);
         assert!((volume(&flat, "Sealed") - 1000.0).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&flat.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&flat.doc.to_json()).unwrap());
         assert_eq!(body_names(&cold), ["BoxA", "Sealed", "BoxC", "BoxD"]);
 
         // Multi-component assembly: three sibling components, unstitch + stitch the middle one
@@ -9385,7 +9385,7 @@ mod tests {
         assert_eq!(body_names(&asm), ["BoxA", "Sealed", "BoxC"]);
         assert_eq!(asm.doc.model_body_component(asm.model.state().body("Sealed").unwrap()), comp_b);
         assert!((volume(&asm, "Sealed") - 1000.0).abs() < 1e-9);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&asm.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&asm.doc.to_json()).unwrap());
         assert_eq!(body_names(&cold), ["BoxA", "Sealed", "BoxC"]);
         assert_eq!(cold.doc.model_body_component(cold.model.state().body("Sealed").unwrap()), comp_b);
     }

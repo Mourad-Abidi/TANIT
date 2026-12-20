@@ -74,7 +74,7 @@ pub(crate) fn start(app: &mut SolveApp) {
         return;
     }
     // In a browser: made at once, its bytes as they are, then shown in a new tab.
-    let printed = solidcraft_engine::print_pdf(&mut app.session).map_err(|e| format!("{}: {e}", tr!("ui.drawing_print.failed")));
+    let printed = tanit_engine::print_pdf(&mut app.session).map_err(|e| format!("{}: {e}", tr!("ui.drawing_print.failed")));
     match (printed, &app.services.open_bytes) {
         (Ok(printed), Some(open)) => match open(&name, "application/pdf", &printed.bytes) {
             Ok(()) => {
@@ -202,7 +202,7 @@ mod tests {
             assert_eq!(paths.len(), 1, "desktop {desktop}: the PDF still opens: {paths:?}");
             let key = if count == 1 { "ui.drawing_print.opened_outside_one" } else { "ui.drawing_print.opened_outside_other" };
             let said = h.app.status.as_ref().map(|s| s.0.clone()).unwrap_or_default();
-            assert_eq!(said, solidcraft_ui_text::format(key, &[("count", &count.to_string())]), "desktop {desktop}");
+            assert_eq!(said, tanit_ui_text::format(key, &[("count", &count.to_string())]), "desktop {desktop}");
             assert!(said.starts_with(tr!("ui.drawing_print.opened")) && said.contains(&count.to_string()), "desktop {desktop}: {said}");
             if desktop {
                 let _ = std::fs::remove_file(&paths[0]);
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn german_print_status_keeps_a_stitch_diagnostic_file_name() {
         crate::i18n::install();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let sentence = "Stitch result `A` remains open (boundary edges: 2).";
         let stitch = crate::i18n::tr_diagnostic(sentence);
         assert_ne!(stitch, sentence, "the sample is a known engine sentence");
@@ -240,7 +240,7 @@ mod tests {
         let path = format!("/out/{sentence}pdf");
         written(&mut h.app, &path, &json!({}));
         let said = h.app.status.as_ref().map(|s| s.0.clone()).unwrap_or_default();
-        let language = solidcraft_ui_text::Locale::for_language("de");
+        let language = tanit_ui_text::Locale::for_language("de");
         let reason = crate::i18n::tr_diagnostic("no application is set to open PDF files");
         assert_eq!(said, tr!(language, "ui.drawing_print.not_opened", path = &path, reason = &reason));
         assert!(!said.contains(&stitch), "{said}");

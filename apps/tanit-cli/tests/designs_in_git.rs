@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use solidcraft_engine::doc::Document;
+use tanit_engine::doc::Document;
 
 /// A folder of its own for one test, removed afterwards.
 struct Scratch(PathBuf);
@@ -45,12 +45,12 @@ fn says(output: &Output) -> String {
 fn textconv_prints_a_json_design_as_saved_and_a_container_as_text() {
     let dir = Scratch::new("text");
     let doc = Document::new("Plate");
-    let saved = solidcraft_engine::io::write_design(&doc).unwrap();
+    let saved = tanit_engine::io::write_design(&doc).unwrap();
     let output = textconv(&[&dir.file("plate.json", &saved)]);
     assert!(output.status.success() && output.stderr.is_empty(), "{}", says(&output));
     assert_eq!(output.stdout, [saved, b"\n".to_vec()].concat());
 
-    let container = solidcraft_engine::io::write_design_container(&doc).unwrap();
+    let container = tanit_engine::io::write_design_container(&doc).unwrap();
     let output = textconv(&[&dir.file("plate.sc", &container)]);
     assert!(output.status.success() && output.stderr.is_empty(), "{}", says(&output));
     let text = String::from_utf8(output.stdout).unwrap();
@@ -107,7 +107,7 @@ fn textconv_takes_one_file_whatever_its_name() {
         assert!(String::from_utf8_lossy(&output.stderr).starts_with("error: "), "{args:?}: {}", says(&output));
     }
     let dir = Scratch::new("dashes");
-    let saved = solidcraft_engine::io::write_design(&Document::new("Draft")).unwrap();
+    let saved = tanit_engine::io::write_design(&Document::new("Draft")).unwrap();
     dir.file("--draft.json", &saved);
     let output = Command::new(env!("CARGO_BIN_EXE_solidcraft-cli")).arg("textconv").arg("--draft.json").current_dir(&dir.0).output().unwrap();
     assert!(output.status.success() && output.stderr.is_empty(), "{}", says(&output));

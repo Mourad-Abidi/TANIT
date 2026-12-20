@@ -275,8 +275,7 @@ fn buttons(app: &mut SolveApp, ui: &mut egui::Ui) {
     if shown.is_empty() {
         return;
     }
-    let columns =
-        [ui_kit::Column::new(tr!("ui.3d_mouse_buttons"), 1.0).flex(), ui_kit::Column::new(solidcraft_ui_text::tr_label("Actions"), 2.0).flex()];
+    let columns = [ui_kit::Column::new(tr!("ui.3d_mouse_buttons"), 1.0).flex(), ui_kit::Column::new(tanit_ui_text::tr_label("Actions"), 2.0).flex()];
     let mut picked = Vec::new();
     let mut rows = Vec::new();
     ui_kit::table_fitted(ui, "pen_buttons", &columns, tr!(app, "ui.pen_buttons_hint"), |ui, table| {
@@ -324,7 +323,7 @@ fn pen_jobs() -> Vec<Option<crate::pen_buttons::PenJob>> {
     use crate::space_mouse::{ButtonJob, ButtonKey};
     let views = ["home", "fit", "top", "front", "right", "left", "back", "bottom", "iso"].map(|view| ButtonJob::View(view.into()));
     let keys = [ButtonKey::Esc, ButtonKey::Enter, ButtonKey::Delete, ButtonKey::Tab, ButtonKey::Space].map(ButtonJob::Key);
-    let commands = solidcraft_engine::command_specs().into_iter().map(|spec| ButtonJob::Command(spec.id.into()));
+    let commands = tanit_engine::command_specs().into_iter().map(|spec| ButtonJob::Command(spec.id.into()));
     [None, Some(PenJob::RightClick), Some(PenJob::Orbit), Some(PenJob::Nothing)]
         .into_iter()
         .chain(views.into_iter().chain(keys).chain(commands).map(|job| Some(PenJob::Run(job))))
@@ -381,7 +380,7 @@ fn pen_job_picker(
 fn reports(app: &mut SolveApp, ui: &mut egui::Ui) {
     use crate::input_sources::{Phase, Source};
     let reading = app.pointers.pen_reading();
-    let none = solidcraft_ui_text::tr_label("None").to_string();
+    let none = tanit_ui_text::tr_label("None").to_string();
     let source = |s: Source| match s {
         Source::Pen => tr!(app, "ui.pen").to_string(),
         Source::Eraser => tr!(app, "ui.pen_eraser").to_string(),

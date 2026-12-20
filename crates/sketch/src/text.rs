@@ -18,8 +18,8 @@ use std::path::PathBuf;
 
 use cad_values::{Seg2, Vec2};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::Ring;
-use solidcraft_geom::prelude::*;
+use tanit_geom::Ring;
+use tanit_geom::prelude::*;
 
 use crate::fonts::fallback::{self, Han, Query};
 use crate::fonts::{DEFAULT_FONT_FAMILY, FontData, SavedFontNote, face_at, face_family, font_data_saved, font_data_styled, font_dirs, variable_bold};
@@ -111,7 +111,7 @@ impl Outline {
         }
         for &(loop_index, index, points) in &self.replacements {
             let others: Vec<_> = original.iter().enumerate().filter(|(i, _)| *i != loop_index).map(|(_, l)| l.clone()).collect();
-            if !solidcraft_geom::cubic_cleanup_chord(points, self.noise, &others)
+            if !tanit_geom::cubic_cleanup_chord(points, self.noise, &others)
                 && let Some(seg) = self.loops.get_mut(loop_index).and_then(|l| l.get_mut(index))
             {
                 let [p0, p1, p2, p3] = points;
@@ -125,7 +125,7 @@ impl Outline {
         let chord = b - a;
         let l = chord.len().max(1e-12);
         let off = (chord.cross(c1 - a).abs() / l).max(chord.cross(c2 - a).abs() / l);
-        if solidcraft_geom::cubic_cleanup_chord([a, c1, c2, b], self.noise, &[]) {
+        if tanit_geom::cubic_cleanup_chord([a, c1, c2, b], self.noise, &[]) {
             let loop_index = self.loops.len().saturating_sub(1);
             let index = self.loops.last().map_or(0, Vec::len);
             self.line(to);
@@ -1609,10 +1609,9 @@ mod tests {
         ob.line(v(12.0, 30.0));
         ob.line(v(0.0, 30.0));
         ob.line(Vec2::ZERO);
-        let region =
-            solidcraft_kernel::api::record::Region2 { outer: solidcraft_kernel::api::record::Loop2 { segs: ob.loops.remove(0) }, holes: vec![] };
-        let body = solidcraft_kernel::extrude_planar_regions(&solidcraft_kernel::api::record::Plane::XY, &[region], 0.0, 3.0).unwrap();
-        assert!(solidcraft_kernel::failing_check(&body).unwrap().passed());
+        let region = tanit_kernel::api::record::Region2 { outer: tanit_kernel::api::record::Loop2 { segs: ob.loops.remove(0) }, holes: vec![] };
+        let body = tanit_kernel::extrude_planar_regions(&tanit_kernel::api::record::Plane::XY, &[region], 0.0, 3.0).unwrap();
+        assert!(tanit_kernel::failing_check(&body).unwrap().passed());
         // A larger excursion must remain a cubic, even with a reversed handle.
         ob.cur = Vec2::ZERO;
         ob.cubic(v(-4.0, -1.0), v(12.0, 0.0), v(12.0, 0.0));
@@ -1624,8 +1623,8 @@ mod tests {
         // Original millimeter stem: the lower edge initially turns left before
         // returning right, with the far handle collapsed.
         let v = |x, y| Vec2::new(x, y);
-        let region = solidcraft_kernel::api::record::Region2 {
-            outer: solidcraft_kernel::api::record::Loop2 {
+        let region = tanit_kernel::api::record::Region2 {
+            outer: tanit_kernel::api::record::Loop2 {
                 segs: vec![
                     Seg2::Cubic { p0: v(0.0, 0.0), p1: v(-0.4, -0.001), p2: v(12.0, 0.0), p3: v(12.0, 0.0) },
                     Seg2::Line { a: v(12.0, 0.0), b: v(12.0, 30.0) },
@@ -1650,10 +1649,9 @@ mod tests {
                 other => panic!("the test outline has only lines and cubics, not {other:?}"),
             }
         }
-        let region =
-            solidcraft_kernel::api::record::Region2 { outer: solidcraft_kernel::api::record::Loop2 { segs: ob.loops.remove(0) }, holes: vec![] };
-        let body = solidcraft_kernel::extrude_planar_regions(&solidcraft_kernel::api::record::Plane::XY, &[region], 0.0, 3.0).unwrap();
-        let check = solidcraft_kernel::failing_check(&body).unwrap();
+        let region = tanit_kernel::api::record::Region2 { outer: tanit_kernel::api::record::Loop2 { segs: ob.loops.remove(0) }, holes: vec![] };
+        let body = tanit_kernel::extrude_planar_regions(&tanit_kernel::api::record::Plane::XY, &[region], 0.0, 3.0).unwrap();
+        let check = tanit_kernel::failing_check(&body).unwrap();
         assert!(check.passed(), "{check:?}");
     }
     /// #26442: a cubic whose handle on an end lies on that end (as some fonts draw the point

@@ -6,8 +6,8 @@ const MAX_BYTES: usize = 512 << 10;
 const FORMAT: &str = "solidcraft-thumbnail/2";
 
 /// The design's picture, as the shared container keeps it.
-const PICTURE: solidcraft_format::container::Thumbnail =
-    solidcraft_format::container::Thumbnail { format: FORMAT, app: env!("CARGO_PKG_VERSION"), size: THUMBNAIL_SIZE, max_bytes: MAX_BYTES };
+const PICTURE: tanit_format::container::Thumbnail =
+    tanit_format::container::Thumbnail { format: FORMAT, app: env!("CARGO_PKG_VERSION"), size: THUMBNAIL_SIZE, max_bytes: MAX_BYTES };
 
 pub(super) fn write(writer: &mut PackageWriter, png: &[u8], document: &[u8]) -> Result<()> {
     Ok(PICTURE.write(writer, png, document, max_design())?)

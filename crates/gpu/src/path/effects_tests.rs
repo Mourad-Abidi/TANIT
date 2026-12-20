@@ -1,8 +1,8 @@
 //! Device execution for layered weathering and nondestructive presentation.
 use super::*;
 use serde_json::json;
-use solidcraft_geom::MeshGeom;
-use solidcraft_render::job::{
+use tanit_geom::MeshGeom;
+use tanit_render::job::{
     JobId, Phase,
     aging::{AgingKind, AgingLayer, AgingStack, BodyName, BodyTarget},
     finishing::Finishing,
@@ -45,7 +45,7 @@ fn preflight_without_memory_observations(mut reply: serde_json::Value) -> serde_
 fn saved_targeted_aging_reaches_preflight_and_start_after_cold_reopen() {
     let Some(executor) = executor() else { return };
     assert!(executor.supports_aging());
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.execute("solid.box", &json!({"body_name":"Decoy","length":1,"width":1,"height":1})).unwrap();
     session.execute("solid.box", &json!({"body_name":"Target panel","length":20,"width":15,"height":6})).unwrap();
     let state = session.model.state();
@@ -63,8 +63,8 @@ fn saved_targeted_aging_reaches_preflight_and_start_after_cold_reopen() {
             }}),
         )
         .unwrap();
-    let native = solidcraft_io::write_design_container(&session.doc).unwrap();
-    session = solidcraft_engine_app::session_new(solidcraft_io::read_design(&native).unwrap());
+    let native = tanit_io::write_design_container(&session.doc).unwrap();
+    session = tanit_engine_app::session_new(tanit_io::read_design(&native).unwrap());
     let host = ImageHost::with_executor(Arc::new(executor)).unwrap();
     session.register_render_job_host(host.clone()).unwrap();
     let document = session.doc.clone();
@@ -205,7 +205,7 @@ fn weathering_reference(@builtin(global_invocation_id) gid:vec3<u32>){
         seen.push(pixels);
         stack.move_layer(0, 1).unwrap();
     }
-    let expected = dust.color_srgb.map(solidcraft_viewport::surface::srgb8_to_linear);
+    let expected = dust.color_srgb.map(tanit_viewport::surface::srgb8_to_linear);
     for (actual, expected) in seen[0][0][..3].iter().zip(expected) {
         assert!((f64::from(*actual) - expected).abs() < 1e-6);
     }
@@ -260,7 +260,7 @@ fn photographic_and_ordered_colour_effects_change_png_not_raw_master_and_regrade
     assert_ne!(base.0, photo.0);
     assert_eq!(base.1, photo.1);
     let host = ImageHost::with_executor(Arc::new(executor)).unwrap();
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.register_render_job_host(host).unwrap();
     session.execute("solid.box", &json!({"length":20,"width":15,"height":6})).unwrap();
     let request =
@@ -288,11 +288,11 @@ fn photographic_and_ordered_colour_effects_change_png_not_raw_master_and_regrade
 /// not by a raster-backed test double claiming an unsupported capability.
 #[test]
 fn saved_aging_identity_reaches_real_gpu_after_cold_reopen() {
-    use solidcraft_engine::{doc, io};
+    use tanit_engine::{doc, io};
     let Some(executor) = executor() else { return };
     assert!(executor.supports_aging());
     let host = ImageHost::with_executor(Arc::new(executor)).unwrap();
-    let mut source = solidcraft_engine_app::session();
+    let mut source = tanit_engine_app::session();
     source.execute("solid.box", &json!({"body_name":"Before","length":1,"width":1,"height":1})).unwrap();
     let created = source.execute("solid.box", &json!({"body_name":"Target panel","length":2,"width":2,"height":1})).unwrap();
     let target = doc::render_surface::RenderBodyTarget {
@@ -319,7 +319,7 @@ fn saved_aging_identity_reaches_real_gpu_after_cold_reopen() {
     let bytes = io::write_design_container(&source.doc).unwrap();
     let reopened = io::read_design(&bytes).unwrap();
     assert_eq!(reopened.render, source.doc.render);
-    let mut session = solidcraft_engine_app::session_new(reopened);
+    let mut session = tanit_engine_app::session_new(reopened);
     session.set_render_job_host(Some(ImageHost::cooperative())).unwrap();
     session.register_render_job_host(host).unwrap();
     let first = session.execute("render.preflight", &json!({"setup":"Aging"})).unwrap();
@@ -402,7 +402,7 @@ fn scratch_world_reference(@builtin(global_invocation_id) gid:vec3<u32>){{
             cache: None,
         });
         let mut req = request(4);
-        req.camera.target = solidcraft_kernel_api::Vec3::new(0.0, target_y, 0.0);
+        req.camera.target = tanit_kernel_api::Vec3::new(0.0, target_y, 0.0);
         let mut task =
             Task::new(context.clone(), sphere(white()), req, JobOptions { aging: stack, ..Default::default() }, CancelToken::default()).unwrap();
         context.queue.write_buffer(&task.uniform, 0, &task.parameters(16).unwrap());
@@ -520,8 +520,8 @@ fn scratch_band_reference(@builtin(global_invocation_id) gid:vec3<u32>){
 
 #[test]
 fn scratch_analytic_triangle_hits_keep_world_phase_for_signed_camera_and_world_origins() {
-    use solidcraft_geom::Mesh;
-    use solidcraft_render::ProductMesh;
+    use tanit_geom::Mesh;
+    use tanit_render::ProductMesh;
     let Some(executor) = camera_origin_executor() else { return };
     let context = executor.context;
     let source = format!(
@@ -707,9 +707,9 @@ fn inactive_scratch_layers_preserve_exact_default_pixels_raw_master_stream_and_a
 
 #[test]
 fn scratch_keeps_visible_analytic_emission_and_its_raw_master_exact() {
-    use solidcraft_render::job::{AreaLight, AreaLights, StudioLighting};
+    use tanit_render::job::{AreaLight, AreaLights, StudioLighting};
     let Some(executor) = executor() else { return };
-    let source = ProductScene { meshes: Vec::new(), bounds: solidcraft_geom::Aabb3::EMPTY };
+    let source = ProductScene { meshes: Vec::new(), bounds: tanit_geom::Aabb3::EMPTY };
     let light = AreaLight { center: [0.0; 3], u: [10.0, 0.0, 0.0], v: [0.0, 10.0, 0.0], radiance: [1.5, 0.5, 0.25] };
     let complete = |aging| {
         let options = JobOptions {
@@ -803,7 +803,7 @@ fn saved_coat_gpu_capture_reopen_and_actual_render_match_independent_normal_inci
     }
     use std::f64::consts::{FRAC_PI_2, PI, SQRT_2};
     let Some(executor) = executor() else { return };
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.execute("solid.box", &json!({"body_name":"Panel","corner":[-10,-10,-2],"length":20,"width":20,"height":2})).unwrap();
     session
         .execute(
@@ -822,8 +822,8 @@ fn saved_coat_gpu_capture_reopen_and_actual_render_match_independent_normal_inci
                 "directional_lights":[{"direction":[0,0,1],"color":[1,1,1],"intensity":PI}]}}}}}),
         )
         .unwrap();
-    let container = solidcraft_io::write_design_container(&session.doc).unwrap();
-    session = solidcraft_engine_app::session_new(solidcraft_io::read_design(&container).unwrap());
+    let container = tanit_io::write_design_container(&session.doc).unwrap();
+    session = tanit_engine_app::session_new(tanit_io::read_design(&container).unwrap());
     session.execute("render.scene", &json!({})).unwrap();
     let host = ImageHost::with_executor(Arc::new(executor)).unwrap();
     session.register_render_job_host(host.clone()).unwrap();
@@ -837,7 +837,7 @@ fn saved_coat_gpu_capture_reopen_and_actual_render_match_independent_normal_inci
     assert_eq!(checked["coats"], json!(session.doc.render.setups["Coat"].coats));
     assert_eq!(checked["resolved"]["executor"], "gpu-path");
     assert_eq!(host.admitted_bytes(), 0);
-    let complete = |session: &mut solidcraft_engine::Session, settings: serde_json::Value| {
+    let complete = |session: &mut tanit_engine::Session, settings: serde_json::Value| {
         let start = session.execute("render.start", &json!({"settings":settings})).unwrap();
         let id: JobId = serde_json::from_value(start["job"].clone()).unwrap();
         let handle = session.render_job_handle(id).unwrap();
@@ -875,10 +875,7 @@ fn saved_coat_gpu_capture_reopen_and_actual_render_match_independent_normal_inci
     let row = zero.coats.iter().next().unwrap().clone();
     zero.coats
         .set(
-            solidcraft_engine::doc::render_coat::SavedCoat {
-                coat: solidcraft_engine::doc::render_coat::CoatMaterial { weight: 0.0, ..row.coat },
-                ..row
-            },
+            tanit_engine::doc::render_coat::SavedCoat { coat: tanit_engine::doc::render_coat::CoatMaterial { weight: 0.0, ..row.coat }, ..row },
             true,
         )
         .unwrap();
@@ -898,7 +895,7 @@ fn saved_coat_gpu_capture_reopen_and_actual_render_match_independent_normal_inci
 #[test]
 fn saved_gpu_coat_survives_builtin_maps_aging_and_guided_filter_without_changing_the_raw_master() {
     let Some(executor) = executor() else { return };
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.execute("solid.box", &json!({"body_name":"Panel","corner":[-10,-10,-2],"length":20,"width":20,"height":2})).unwrap();
     session
         .execute("appearance.assign", &json!({"bodies":["Panel"],"color":[128,64,32],"pbr":{"metallic":0,"roughness":0.5,"dielectric_ior":1}}))
@@ -911,8 +908,8 @@ fn saved_gpu_coat_survives_builtin_maps_aging_and_guided_filter_without_changing
     session
         .execute("render.library.surface.bind", &json!({"name":"Coat","surface":{"id":"SURF-001","body_index":0,"body_name":"Panel","scale":10}}))
         .unwrap();
-    let bytes = solidcraft_io::write_design_container(&session.doc).unwrap();
-    session = solidcraft_engine_app::session_new(solidcraft_io::read_design(&bytes).unwrap());
+    let bytes = tanit_io::write_design_container(&session.doc).unwrap();
+    session = tanit_engine_app::session_new(tanit_io::read_design(&bytes).unwrap());
     session.execute("render.scene", &json!({})).unwrap();
     let host = ImageHost::with_executor(Arc::new(executor)).unwrap();
     session.register_render_job_host(host).unwrap();
@@ -922,7 +919,7 @@ fn saved_gpu_coat_survives_builtin_maps_aging_and_guided_filter_without_changing
     let world = session.world_state().unwrap();
     let session_camera = session.camera;
     let history = (session.revision, session.model.recomputed, session.undo.len(), session.redo.len());
-    let complete = |variant: &str, session: &mut solidcraft_engine::Session, setup: solidcraft_engine::doc::render_settings::RenderSetup| {
+    let complete = |variant: &str, session: &mut tanit_engine::Session, setup: tanit_engine::doc::render_settings::RenderSetup| {
         let submitted = std::time::Instant::now();
         let reply = session.execute("render.start", &json!({"settings":setup})).unwrap();
         let id: JobId = serde_json::from_value(reply["job"].clone()).unwrap();
@@ -961,12 +958,12 @@ fn saved_gpu_coat_survives_builtin_maps_aging_and_guided_filter_without_changing
     let no_map = complete("no_map", &mut session, unmapped);
     assert_ne!(actual.linear_exr().unwrap(), no_map.linear_exr().unwrap(), "maps still modify the coated substrate");
     let mut unaged = saved.clone();
-    let Some(solidcraft_engine::doc::render_settings::RenderJob::GpuPath { options, .. }) = &mut unaged.job else { panic!("GPU") };
+    let Some(tanit_engine::doc::render_settings::RenderJob::GpuPath { options, .. }) = &mut unaged.job else { panic!("GPU") };
     options.aging = Default::default();
     let no_age = complete("no_age", &mut session, unaged);
     assert_ne!(actual.linear_exr().unwrap(), no_age.linear_exr().unwrap(), "aging still modifies the mapped coat/substrate");
     let mut unfiltered = saved.clone();
-    let Some(solidcraft_engine::doc::render_settings::RenderJob::GpuPath { options, .. }) = &mut unfiltered.job else { panic!("GPU") };
+    let Some(tanit_engine::doc::render_settings::RenderJob::GpuPath { options, .. }) = &mut unfiltered.job else { panic!("GPU") };
     options.denoise = false;
     let raw = complete("raw", &mut session, unfiltered);
     assert_eq!(actual.linear_exr().unwrap(), raw.linear_exr().unwrap(), "denoising cannot enter coated raw transport");
@@ -1022,7 +1019,7 @@ fn synthetic_film(pixels: usize, samples: u32) -> Vec<u8> {
 
 #[test]
 fn live_display_resolve_matches_cpu_presentation_within_one_code() {
-    use solidcraft_render::job::finishing::{Backdrop, BackdropMode};
+    use tanit_render::job::finishing::{Backdrop, BackdropMode};
     let Some(executor) = executor() else { return };
     let backdrop = |mode| Backdrop { mode, first_srgb: [250, 240, 30], second_srgb: [10, 60, 200], center: [0.3, 0.6], radius: 0.8 };
     let graded = Finishing { rgb_gain: [1.2, 0.9, 1.1], contrast: 1.3, saturation: 0.6, vignette: 0.4, ..Default::default() };
@@ -1073,10 +1070,7 @@ fn live_display_resolve_leaves_cpu_only_presentation_and_nonfinite_film_to_the_c
     let Some(executor) = executor() else { return };
     let cpu_only = [
         JobOptions {
-            finishing: Finishing {
-                bloom: Some(solidcraft_render::job::bloom::Bloom { strength: 0.25, threshold: 0.1, radius: 1 }),
-                ..Default::default()
-            },
+            finishing: Finishing { bloom: Some(tanit_render::job::bloom::Bloom { strength: 0.25, threshold: 0.1, radius: 1 }), ..Default::default() },
             ..Default::default()
         },
         JobOptions {
@@ -1269,10 +1263,7 @@ fn live_viewport_falls_back_to_png_previews_for_bloom_and_keeps_every_final_bit(
         samples: 4,
         max_depth: 3,
         seed: 5,
-        finishing: Finishing {
-            bloom: Some(solidcraft_render::job::bloom::Bloom { strength: 0.25, threshold: 0.1, radius: 1 }),
-            ..Default::default()
-        },
+        finishing: Finishing { bloom: Some(tanit_render::job::bloom::Bloom { strength: 0.25, threshold: 0.1, radius: 1 }), ..Default::default() },
         ..Default::default()
     };
     let mut live = Task::new(executor.context.clone(), scene.clone(), request(16), live_options(base), CancelToken::default()).unwrap();
@@ -1308,7 +1299,7 @@ fn live_preview_publication_cost_cpu_chain_versus_gpu_resolve() {
             })
             .collect();
         let start = Instant::now();
-        let mut png_task = solidcraft_render::job::PngTask::new(&request, rgba, CancelToken::default()).unwrap();
+        let mut png_task = tanit_render::job::PngTask::new(&request, rgba, CancelToken::default()).unwrap();
         let png = loop {
             if let TaskPoll::Complete(png) = png_task.step(4096).unwrap() {
                 break png;

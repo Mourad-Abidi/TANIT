@@ -44,11 +44,11 @@ impl Mode {
 struct Pending {
     revision: u64,
     params: serde_json::Value,
-    done: std::sync::mpsc::Receiver<Result<solidcraft_engine::ComputedCommands, String>>,
+    done: std::sync::mpsc::Receiver<Result<tanit_engine::ComputedCommands, String>>,
 }
 struct OtherForm {
     label: String,
-    target: solidcraft_engine::schema::forms_prototype::FormObject,
+    target: tanit_engine::schema::forms_prototype::FormObject,
     openings: Vec<Vec<usize>>,
 }
 #[derive(Clone, Copy)]
@@ -137,7 +137,7 @@ pub(super) fn topology_mode(tool: &str) -> Option<Mode> {
         _ => None,
     }
 }
-fn form_state_unavailable(form: &solidcraft_engine::forms_prototype::Form, mode: Option<Mode>) -> Option<&'static str> {
+fn form_state_unavailable(form: &tanit_engine::forms_prototype::Form, mode: Option<Mode>) -> Option<&'static str> {
     let reattachment = (form.profile.is_some() && mode == Some(Mode::Surface)) || (form.matching.is_some() && mode == Some(Mode::Match));
     if form.repair.is_some() && !reattachment {
         return Some("forms.prototype.reattach_before_tool");
@@ -311,7 +311,7 @@ pub(super) fn start(app: &mut SolveApp, mode: Mode) {
         return;
     }
     let Some(form) = &app.session.forms_prototype else { return };
-    let bounds: solidcraft_engine::geom::Aabb3 = form.cage.points.iter().copied().collect();
+    let bounds: tanit_engine::geom::Aabb3 = form.cage.points.iter().copied().collect();
     let size = bounds.size();
     let distance = (size.x.max(size.y).max(size.z) * 0.1).max(0.1).to_string();
     let local_bridge = mode == Mode::Bridge && form.hierarchy.is_some();
@@ -323,7 +323,7 @@ pub(super) fn start(app: &mut SolveApp, mode: Mode) {
     let (direction, controls) = controls::projection_settings(app);
     let (edges, faces) = tool_selection(app, mode);
     let first_openings = if mode == Mode::Match {
-        solidcraft_engine::doc::forms::match_openings(&form.cage, form.hierarchy.as_ref()).unwrap_or_default()
+        tanit_engine::doc::forms::match_openings(&form.cage, form.hierarchy.as_ref()).unwrap_or_default()
     } else {
         form.cage.boundary_loops().unwrap_or_default()
     };
@@ -333,7 +333,7 @@ pub(super) fn start(app: &mut SolveApp, mode: Mode) {
     let mut support_world = None;
     if matches!(mode, Mode::Match | Mode::Surface | Mode::Pipe) {
         let before = form.editing_feature.map_or_else(|| app.session.model.state(), |id| app.session.model.state_before(id));
-        let world = match solidcraft_engine::doc::world_state(&app.session.doc, &before) {
+        let world = match tanit_engine::doc::world_state(&app.session.doc, &before) {
             Ok(world) => world,
             Err(error) => {
                 app.set_status(error.to_string(), true);
@@ -391,7 +391,7 @@ pub(super) fn start(app: &mut SolveApp, mode: Mode) {
             {
                 other_forms.push(OtherForm {
                     label: part.name.clone(),
-                    target: solidcraft_engine::schema::forms_prototype::FormObject::Draft { part: id },
+                    target: tanit_engine::schema::forms_prototype::FormObject::Draft { part: id },
                     openings,
                 });
             }
@@ -400,14 +400,14 @@ pub(super) fn start(app: &mut SolveApp, mode: Mode) {
             if Some(feature.id) == form.editing_feature || form.consumes(feature.id) {
                 continue;
             }
-            if let solidcraft_engine::doc::FeatureKind::Form { definition, operation: solidcraft_engine::doc::Operation::NewBody, .. } = &feature.kind
+            if let tanit_engine::doc::FeatureKind::Form { definition, operation: tanit_engine::doc::Operation::NewBody, .. } = &feature.kind
                 && definition.hierarchy.is_none()
                 && let Ok(openings) = definition.cage.boundary_loops()
                 && !openings.is_empty()
             {
                 other_forms.push(OtherForm {
                     label: feature.name.clone(),
-                    target: solidcraft_engine::schema::forms_prototype::FormObject::Feature { feature: feature.id },
+                    target: tanit_engine::schema::forms_prototype::FormObject::Feature { feature: feature.id },
                     openings,
                 });
             }
@@ -492,7 +492,7 @@ fn params(app: &SolveApp, state: &State) -> Result<serde_json::Value, String> {
         let (body, _) = state.supports.get(state.support).ok_or_else(|| tr!(app, "forms.prototype.surface_required").to_owned())?;
         let mut segments = [2usize; 2];
         for (i, text) in state.surface_segments.iter().enumerate() {
-            let n = controls::number(app, text, solidcraft_engine::doc::expr::Kind::Unitless)
+            let n = controls::number(app, text, tanit_engine::doc::expr::Kind::Unitless)
                 .filter(|n| (1.0..=16.0).contains(n) && n.fract() == 0.0)
                 .ok_or_else(|| tr!(app, "forms.prototype.invalid_number").to_owned())?;
             segments[i] = n as usize;
@@ -517,9 +517,9 @@ fn params(app: &SolveApp, state: &State) -> Result<serde_json::Value, String> {
                 app,
                 text,
                 match i {
-                    0 => solidcraft_engine::doc::expr::Kind::Length,
-                    1 => solidcraft_engine::doc::expr::Kind::Angle,
-                    _ => solidcraft_engine::doc::expr::Kind::Unitless,
+                    0 => tanit_engine::doc::expr::Kind::Length,
+                    1 => tanit_engine::doc::expr::Kind::Angle,
+                    _ => tanit_engine::doc::expr::Kind::Unitless,
                 },
             )
             .ok_or_else(|| tr!(app, "forms.prototype.invalid_number").to_owned())?;
@@ -551,8 +551,8 @@ fn params(app: &SolveApp, state: &State) -> Result<serde_json::Value, String> {
             .filter(|l| l.len() > 1)
             .ok_or_else(|| tr!(app, "forms.prototype.weld_openings_required").to_owned())?;
         let target = match other.target {
-            solidcraft_engine::schema::forms_prototype::FormObject::Draft { part } => json!({"kind":"draft","part":part}),
-            solidcraft_engine::schema::forms_prototype::FormObject::Feature { feature } => json!({"kind":"feature","feature":feature}),
+            tanit_engine::schema::forms_prototype::FormObject::Draft { part } => json!({"kind":"draft","part":part}),
+            tanit_engine::schema::forms_prototype::FormObject::Feature { feature } => json!({"kind":"feature","feature":feature}),
         };
         return Ok(json!({"weld":{"other":target,"first_edge":[a[0],a[1]],"second_edge":[b[0],b[1]]}}));
     }
@@ -583,7 +583,7 @@ fn params(app: &SolveApp, state: &State) -> Result<serde_json::Value, String> {
         _ => return Err(tr!(app, "forms.prototype.invalid_number").to_owned()),
     };
     let distance = if state.mode == Mode::Thicken {
-        let v = controls::number(app, &state.distance, solidcraft_engine::doc::expr::Kind::Length)
+        let v = controls::number(app, &state.distance, tanit_engine::doc::expr::Kind::Length)
             .ok_or_else(|| tr!(app, "forms.prototype.invalid_number").to_owned())?;
         if !v.is_finite() || v.abs() < 1e-6 || v.abs() > 10_000.0 {
             return Err(tr!(app, "forms.prototype.invalid_number").to_owned());
@@ -708,7 +708,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                 && let Some(report) = app.session.forms_prototype.as_ref().and_then(|f| f.match_report.as_ref())
             {
                 ui.add(
-                    egui::Label::new(solidcraft_ui_text::format(
+                    egui::Label::new(tanit_ui_text::format(
                         match state.match_order {
                             0 => "forms.prototype.match_report_g0",
                             1 => "forms.prototype.match_report_g1",
@@ -804,7 +804,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             crate::scenario::publish_handle(id, r.rect.center());
         }
         app.forms_prototype.other_preview = state.other_forms.get(state.other).and_then(|f| match f.target {
-            solidcraft_engine::schema::forms_prototype::FormObject::Feature { feature } => Some(feature),
+            tanit_engine::schema::forms_prototype::FormObject::Feature { feature } => Some(feature),
             _ => None,
         });
         ui.add(egui::Label::new(tr!(app, "forms.prototype.weld_help")).wrap());
@@ -820,7 +820,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         let r = crate::ui_kit::button(ui, tr!(app, "forms.prototype.reverse"), crate::ui_kit::Button::Normal);
         crate::scenario::publish_handle("forms_tool_reverse", r.rect.center());
         if r.clicked()
-            && let Some(value) = controls::number(app, &state.distance, solidcraft_engine::doc::expr::Kind::Length)
+            && let Some(value) = controls::number(app, &state.distance, tanit_engine::doc::expr::Kind::Length)
         {
             state.distance = (-value).to_string();
         }
@@ -963,7 +963,7 @@ pub(super) fn pointer(app: &mut SolveApp, ui: &egui::Ui, proj: &Proj, input: &cr
                                     .filter_map(|p| {
                                         let a = proj.to_screen(p[0])?;
                                         let b = proj.to_screen(p[1])?;
-                                        Some(solidcraft_kernel::services::forms_view_queries::pixel_segment_distance(pos.into(), a.into(), b.into()))
+                                        Some(tanit_kernel::services::forms_view_queries::pixel_segment_distance(pos.into(), a.into(), b.into()))
                                     })
                                     .min_by(f32::total_cmp)?;
                                 (distance < 10.0).then_some((distance, index))
@@ -1239,7 +1239,7 @@ mod tests {
         assert_eq!(state.error.as_deref(), Some(failure.as_str()));
         assert!(!can_apply(state));
     }
-    use solidcraft_engine::geom::tess::from_kernel;
+    use tanit_engine::geom::tess::from_kernel;
     #[test]
     fn tool_entry_rechecks_refinement_and_undo_without_mutating_a_refused_edit() {
         let mut app = SolveApp::new(Default::default(), Default::default());
@@ -1296,7 +1296,7 @@ mod tests {
         let f = app.session.forms_prototype.as_ref().unwrap();
         let hole = f.definition();
         let undo = f.inspect()["undo"].clone();
-        let rims = solidcraft_engine::doc::forms::match_openings(&hole.cage, hole.hierarchy.as_ref()).unwrap();
+        let rims = tanit_engine::doc::forms::match_openings(&hole.cage, hole.hierarchy.as_ref()).unwrap();
         let rim = rims.iter().find(|rim| rim.len() == 4).unwrap();
         let edge = [rim[0].min(rim[1]), rim[0].max(rim[1])];
         let picked = BTreeSet::from([Element::Edge(edge)]);
@@ -1447,7 +1447,7 @@ mod tests {
         let exact = live_cad::selection_geometry(&accepted).unwrap();
         let native_face = exact.faces.iter().position(|owner| *owner == live_cad::ExactFaceOwner::Face(cap_face)).unwrap();
         assert!(exact.logical.as_ref().unwrap().accepts(&BTreeSet::from([Element::Face(cap_face)]), Pick::Face));
-        let geometry = solidcraft_engine::doc::kernel::face_geometry(&exact.body, native_face).unwrap();
+        let geometry = tanit_engine::doc::kernel::face_geometry(&exact.body, native_face).unwrap();
         let [[u0, u1], [v0, v1]] = exact.body.record().faces[native_face].domain;
         let (center, _, _) = geometry.surface.derivs((u0 + u1) / 2.0, (v0 + v1) / 2.0).unwrap();
         let pixel = proj.to_screen(from_kernel(center)).unwrap();
@@ -1523,10 +1523,10 @@ mod tests {
             .execute("form.prototype.match", &json!({"body":"Support","face":top,"edge":[ring[0],ring[1]],"order":0,"tolerance":0.01}))
             .unwrap();
         let feature = app.session.execute("form.prototype.commit", &json!({"tolerance":0.01})).unwrap()["feature"].as_u64().unwrap();
-        let solidcraft_engine::doc::FeatureKind::Form { definition, .. } = &mut app.session.doc_mut().feature_mut(feature).unwrap().kind else {
+        let tanit_engine::doc::FeatureKind::Form { definition, .. } = &mut app.session.doc_mut().feature_mut(feature).unwrap().kind else {
             panic!("Form")
         };
-        let solidcraft_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.matching.as_mut().unwrap().source else { panic!("face") };
+        let tanit_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.matching.as_mut().unwrap().source else { panic!("face") };
         *body = "Missing support".into();
         app.session.refresh();
         app.session.execute("form.repair", &json!({"feature":feature})).unwrap();
@@ -1557,10 +1557,10 @@ mod tests {
         assert_eq!(unavailable(&app, Mode::Match), Some("forms.prototype.surface_fixed_grid"));
         assert_eq!(topology_unavailable(&app, "extrude_faces"), Some("forms.prototype.surface_fixed_grid"));
         let feature = app.session.execute("form.prototype.commit", &json!({"tolerance":0.01})).unwrap()["feature"].as_u64().unwrap();
-        let solidcraft_engine::doc::FeatureKind::Form { definition, .. } = &mut app.session.doc_mut().feature_mut(feature).unwrap().kind else {
+        let tanit_engine::doc::FeatureKind::Form { definition, .. } = &mut app.session.doc_mut().feature_mut(feature).unwrap().kind else {
             panic!("Form")
         };
-        let solidcraft_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.profile.as_mut().unwrap().source else { panic!("face") };
+        let tanit_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.profile.as_mut().unwrap().source else { panic!("face") };
         *body = "Missing support".into();
         app.session.refresh();
         app.session.execute("form.repair", &json!({"feature":feature})).unwrap();
@@ -1644,8 +1644,8 @@ mod tests {
     }
     #[test]
     fn pipe_panel_requires_reselection_for_missing_saved_sketches_and_edges() {
-        use solidcraft_engine::doc::forms::{NamedEdge, Pipe, PipeSource};
-        use solidcraft_feature_forms::pipe_network::PipeSettings;
+        use tanit_engine::doc::forms::{NamedEdge, Pipe, PipeSource};
+        use tanit_feature_forms::pipe_network::PipeSettings;
 
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.run("solid.box", json!({"length":20,"width":20,"height":20,"body_name":"Support"})).unwrap();
@@ -1719,7 +1719,7 @@ mod tests {
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().definition(), original);
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().inspect()["undo"], 0);
     }
-    fn inject(app: &mut SolveApp, revision: u64, given: serde_json::Value, result: solidcraft_engine::ComputedCommands) {
+    fn inject(app: &mut SolveApp, revision: u64, given: serde_json::Value, result: tanit_engine::ComputedCommands) {
         let (tx, rx) = std::sync::mpsc::channel();
         tx.send(Ok(result)).unwrap();
         let state = app.forms_prototype.tool_panel.as_mut().unwrap();

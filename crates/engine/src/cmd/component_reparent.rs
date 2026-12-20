@@ -10,8 +10,8 @@
 use super::placing::{parent_path, placement_of};
 use super::*;
 use crate::Sel;
-use solidcraft_doc::PlaneRef;
-use solidcraft_doc::construct::GeoRef;
+use tanit_doc::PlaneRef;
+use tanit_doc::construct::GeoRef;
 
 /// `path` with its leading `from` replaced by `to`, when it starts with `from`.
 fn rebased(path: &[u64], from: &[u64], to: &[u64]) -> Option<Vec<u64>> {
@@ -96,14 +96,14 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
     let (from_path, from_frame) = placement_of(s, &doc, o.parent, moved.split_last().map(|(_, up)| up), "path", cmd)?;
     let (to_path, to_frame) = placement_of(s, &doc, to, to_given.as_deref(), "parent_path", cmd)?;
     let local = doc.occurrences.iter().find(|x| x.id == id).map(|x| x.transform).unwrap_or(o.transform);
-    let world = solidcraft_doc::mat_mul(&from_frame, &local);
-    let inverse = solidcraft_doc::mat_inverse(&to_frame).ok_or_else(|| bad(cmd, "the new parent's frame is not invertible"))?;
-    let transform = solidcraft_doc::mat_mul(&inverse, &world);
+    let world = tanit_doc::mat_mul(&from_frame, &local);
+    let inverse = tanit_doc::mat_inverse(&to_frame).ok_or_else(|| bad(cmd, "the new parent's frame is not invertible"))?;
+    let transform = tanit_doc::mat_mul(&inverse, &world);
     // The product of the placements down both paths carries the rounding of each; it is stored
     // as the exact placement nearest it.
     let placements = from_path.len() + to_path.len() + 1;
-    let transform = solidcraft_doc::exact_placement(&transform)
-        .filter(|_| solidcraft_doc::is_composed_placement(&transform, placements))
+    let transform = tanit_doc::exact_placement(&transform)
+        .filter(|_| tanit_doc::is_composed_placement(&transform, placements))
         .ok_or_else(|| bad(cmd, "the move exceeds the supported rigid coordinate range"))?;
     drop(doc);
     let old_path: Vec<u64> = from_path.iter().copied().chain([id]).collect();
@@ -130,8 +130,8 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
             x.adjust_base_for_direct_move(&prev, pending);
         }
         if let Some(base) = x.base_transform {
-            let reframed = solidcraft_doc::mat_mul(&inverse, &solidcraft_doc::mat_mul(&from_frame, &base));
-            x.base_transform = solidcraft_doc::exact_placement(&reframed).filter(|_| solidcraft_doc::is_composed_placement(&reframed, placements));
+            let reframed = tanit_doc::mat_mul(&inverse, &tanit_doc::mat_mul(&from_frame, &base));
+            x.base_transform = tanit_doc::exact_placement(&reframed).filter(|_| tanit_doc::is_composed_placement(&reframed, placements));
         }
         x.parent = to;
         x.transform = transform;
@@ -155,7 +155,7 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
     // Reparenting can change the common ancestor of a feature and its cross-component profile
     // sketch; rebase stored `profile_frame` matrices so bodies keep their world position.
     let new_placed = scratch.placed_document();
-    let rebased_frames: Vec<(u64, solidcraft_doc::Mat)> = scratch
+    let rebased_frames: Vec<(u64, tanit_doc::Mat)> = scratch
         .doc
         .features
         .iter()
@@ -170,9 +170,9 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let old_owner_in_lca = old_placed.component_transform_in(owner, old_lca);
             let new_owner_in_lca = new_placed.component_transform_in(owner, new_lca);
-            let inv_old_o = solidcraft_doc::mat_inverse(&old_owner_in_lca)?;
-            let updated = solidcraft_doc::mat_mul(&new_owner_in_lca, &solidcraft_doc::mat_mul(&inv_old_o, &m));
-            solidcraft_doc::is_placement(&updated).then_some((f.id, updated))
+            let inv_old_o = tanit_doc::mat_inverse(&old_owner_in_lca)?;
+            let updated = tanit_doc::mat_mul(&new_owner_in_lca, &tanit_doc::mat_mul(&inv_old_o, &m));
+            tanit_doc::is_placement(&updated).then_some((f.id, updated))
         })
         .collect();
     for (fid, frame) in rebased_frames {
@@ -221,22 +221,22 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
                     rebase(path);
                 }
                 let skip_members = match pattern {
-                    solidcraft_doc::PatternKind::Rectangular { reference1, reference2, skip_members, .. } => {
+                    tanit_doc::PatternKind::Rectangular { reference1, reference2, skip_members, .. } => {
                         for end in [reference1, reference2].into_iter().flatten() {
                             nested_too_deep |= !geo_paths(&mut end.target, &mut rebase, 0);
                         }
                         skip_members
                     }
-                    solidcraft_doc::PatternKind::Circular { axis_ref, skip_members, .. } => {
+                    tanit_doc::PatternKind::Circular { axis_ref, skip_members, .. } => {
                         if let Some(geo) = axis_ref {
                             nested_too_deep |= !geo_paths(geo, &mut rebase, 0);
                         }
                         skip_members
                     }
-                    solidcraft_doc::PatternKind::Path { skip_members, .. } => skip_members,
+                    tanit_doc::PatternKind::Path { skip_members, .. } => skip_members,
                 };
                 for member in skip_members {
-                    if let solidcraft_doc::PatternMemberKey::Stable(solidcraft_doc::PatternMemberIdentity::Body { path, .. }) = &mut member.2 {
+                    if let tanit_doc::PatternMemberKey::Stable(tanit_doc::PatternMemberIdentity::Body { path, .. }) = &mut member.2 {
                         rebase(path);
                     }
                 }
@@ -257,8 +257,8 @@ pub(super) fn reparent(s: &mut Session, p: &Value) -> Result<Value> {
     // built on it (an offset of it, a plane through one of its points).
     for joint in &mut scratch.doc_mut().assembly.joints {
         for side in [&mut joint.a, &mut joint.b] {
-            fn rebase_snap(snap: &mut solidcraft_doc::joints::Snap, rebase: &mut impl FnMut(&mut Vec<u64>)) -> bool {
-                use solidcraft_doc::joints::{AxisRef, AxisTarget, Snap};
+            fn rebase_snap(snap: &mut tanit_doc::joints::Snap, rebase: &mut impl FnMut(&mut Vec<u64>)) -> bool {
+                use tanit_doc::joints::{AxisRef, AxisTarget, Snap};
                 match snap {
                     Snap::Plane { plane, .. } => !plane_paths(plane, rebase, 0),
                     Snap::Axis { axis, .. } => match axis.as_mut() {

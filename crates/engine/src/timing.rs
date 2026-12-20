@@ -48,10 +48,10 @@ pub fn profile_env_on(value: Option<&str>) -> bool {
 /// Start the profiler when `SOLIDCRAFT_PROFILE` asks for it (the apps call this at start-up);
 /// true when it is recording.
 pub fn profile_from_env() -> bool {
-    if profile_env_on(solidcraft_geom::env::var("PROFILE").as_deref()) {
-        solidcraft_profile::set_enabled(true);
+    if profile_env_on(tanit_geom::env::var("PROFILE").as_deref()) {
+        tanit_profile::set_enabled(true);
     }
-    solidcraft_profile::enabled()
+    tanit_profile::enabled()
 }
 
 /// Milliseconds to the microsecond, so the JSON stays readable.

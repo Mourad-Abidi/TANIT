@@ -1,29 +1,29 @@
 //! Filling a closed loop of a body's edges with one face, bounded by the body's own edges,
 //! whole: the loop's plane when its edges certainly lie in one, otherwise a B-spline height field
-//! over the loop's best-fit plane (`solidcraft_geom::fill::fill_loop`). The face is assembled on
+//! over the loop's best-fit plane (`tanit_geom::fill::fill_loop`). The face is assembled on
 //! the body's own edge records (`sew::assemble`) and built by SMLib. The height field's
 //! parameters are plane coordinates, so each edge's pcurve is its exact projection onto the
 //! plane.
 //!
 //! The general fill, which also meets the faces beside the loop with G1 … G4, passes through
 //! given points, and fills loops that bound no height field, is a patch whose boundary rows are
-//! the loop's own edges (`solidcraft_geom::fill_iso`): each edge's pcurve is a straight line in
+//! the loop's own edges (`tanit_geom::fill_iso`): each edge's pcurve is a straight line in
 //! (u, v), affine in the edge's own parameter. It takes loops of three to sixteen line, spline or
 //! rational edges (a circle's arc on the NURBS form SMLib holds it as); the frames across each
 //! edge are read off the neighbouring face's record surface, with its exact derivatives to the
 //! order asked: the neighbour as a height over its tangent plane to that order
-//! (`solidcraft_geom::linkage`).
+//! (`tanit_geom::linkage`).
 
 use cad_geom::det::DetMath;
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_ops::eval_surface::{ExactSurface, Starts};
 use solidcore_record::Vec3;
 use solidcore_record::brep::{self as b, Curve2};
-use solidcraft_geom::bspline::{HPoint, SplineError};
-use solidcraft_geom::fill_general::{Across, MAX_FILL_POINTS, Station};
-use solidcraft_geom::fill_iso::{IsoEdge, IsoFill, IsoSpec};
-use solidcraft_geom::fill_matched::{MatchedFill, MatchedSpec};
-use solidcraft_geom::prelude::*;
+use tanit_geom::bspline::{HPoint, SplineError};
+use tanit_geom::fill_general::{Across, MAX_FILL_POINTS, Station};
+use tanit_geom::fill_iso::{IsoEdge, IsoFill, IsoSpec};
+use tanit_geom::fill_matched::{MatchedFill, MatchedSpec};
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 
@@ -31,7 +31,7 @@ use crate::bridge::Continuity;
 use crate::history::{Change, EdgeOrigin, EdgeProv, FaceProv, History};
 use crate::sew::{PartEdge, PartFace, PartUse, Parts, assemble};
 use crate::{KernelError, Result};
-pub use solidcraft_kernel_api::op_values::{PatchReport, PatchSpec};
+pub use tanit_kernel_api::op_values::{PatchReport, PatchSpec};
 
 mod rechart;
 
@@ -39,7 +39,7 @@ mod rechart;
 /// deliberately separate from exact generic NURBS sheet construction.
 pub(crate) fn rechart_tensor(
     body: &Body,
-    source: &solidcraft_geom::bspline::NurbsSurface,
+    source: &tanit_geom::bspline::NurbsSurface,
     wires: &[Vec<[f64; 2]>],
     tolerance: f64,
 ) -> Result<(Body, f64)> {
@@ -48,7 +48,7 @@ pub(crate) fn rechart_tensor(
 
 fn rechart_tensor_at_depth(
     body: &Body,
-    source: &solidcraft_geom::bspline::NurbsSurface,
+    source: &tanit_geom::bspline::NurbsSurface,
     wires: &[Vec<[f64; 2]>],
     tolerance: f64,
     depth: usize,
@@ -98,7 +98,7 @@ fn rechart_tensor_at_depth(
     partition_tensor(source, tolerance, depth, domain)
 }
 
-fn partition_tensor(source: &solidcraft_geom::bspline::NurbsSurface, tolerance: f64, depth: usize, domain: [[f64; 2]; 2]) -> Result<(Body, f64)> {
+fn partition_tensor(source: &tanit_geom::bspline::NurbsSurface, tolerance: f64, depth: usize, domain: [[f64; 2]; 2]) -> Result<(Body, f64)> {
     let domains = solidcore_ops::form_fill::rechart::quarters(domain).map_err(|error| KernelError::Invalid(error.to_string()))?;
     let mut sheets = Vec::with_capacity(4);
     let mut deviation = 0.0_f64;
@@ -120,8 +120,8 @@ fn partition_tensor(source: &solidcraft_geom::bspline::NurbsSurface, tolerance: 
 }
 
 fn checked_rechart(sheet: &Body) -> Result<()> {
-    let native = solidcraft_smlib::Brep::from_record(sheet.record(), true).map_err(|e| crate::smlib_error("recharted subdivision sheet", e))?;
-    let checked = native.check(solidcraft_smlib::CheckLevel::All).map_err(|e| crate::smlib_error("recharted subdivision sheet", e))?;
+    let native = tanit_smlib::Brep::from_record(sheet.record(), true).map_err(|e| crate::smlib_error("recharted subdivision sheet", e))?;
+    let checked = native.check(tanit_smlib::CheckLevel::All).map_err(|e| crate::smlib_error("recharted subdivision sheet", e))?;
     if !checked.is_valid() {
         return Err(KernelError::Invalid(format!("recharted subdivision sheet failed native validation: {checked}")));
     }
@@ -205,7 +205,7 @@ pub fn patch_edges_report(body: &Body, at: &[Vec3], spec: &PatchSpec) -> Result<
         return Err(KernelError::Invalid("pick the edges of a closed loop".into()));
     }
     // A range test also throws out NaN.
-    if !(solidcraft_geom::fill::MIN_CROWN..=solidcraft_geom::fill::MAX_CROWN).contains(&spec.crown) {
+    if !(tanit_geom::fill::MIN_CROWN..=tanit_geom::fill::MAX_CROWN).contains(&spec.crown) {
         return Err(KernelError::Invalid("a patch's crown must be between -0.9 and 3".into()));
     }
     if spec.edges.len() > 10_000 || spec.edges.iter().any(|(p, _)| !p.is_finite()) {
@@ -244,16 +244,16 @@ fn general_fill(
     points: &[Vec3],
     crown: f64,
 ) -> Result<(Body, PatchReport)> {
-    if !(1..=solidcraft_geom::fill_iso::MAX_ISO_EDGES).contains(&chain.len()) {
+    if !(1..=tanit_geom::fill_iso::MAX_ISO_EDGES).contains(&chain.len()) {
         return Err(KernelError::Invalid(format!(
             "not supported yet: a general patch on a loop of {} edges (one to {})",
             chain.len(),
-            solidcraft_geom::fill_iso::MAX_ISO_EDGES
+            tanit_geom::fill_iso::MAX_ISO_EDGES
         )));
     }
     let pieces = loop_pieces(record, chain)?;
     let edges: Vec<IsoEdge> = pieces.iter().map(|p| iso_edge(record, p)).collect::<Result<_>>()?;
-    let size = body.size().max(solidcraft_geom::LINEAR_TOL);
+    let size = body.size().max(tanit_geom::LINEAR_TOL);
     let mut beside: Vec<Option<Beside>> = Vec::with_capacity(pieces.len());
     for p in &pieces {
         let order = chain.iter().position(|&(e, _)| e == p.edge).and_then(|k| orders.get(k)).copied().unwrap_or(Continuity::G0);
@@ -268,7 +268,7 @@ fn general_fill(
     };
     let spec =
         IsoSpec { tol: face_tolerance(body), angle_tol: PATCH_ANGLE_TOL_DEG.to_radians(), crown, corner_turn: CORNER_TURN_DEG.to_radians(), points };
-    let fill = solidcraft_geom::fill_iso::iso_fill(&edges, &mut across, &spec).map_err(spline_error)?;
+    let fill = tanit_geom::fill_iso::iso_fill(&edges, &mut across, &spec).map_err(spline_error)?;
     let made = quilt_body(body, record, &pieces, &fill, face_tolerance(body))?;
     refuse_flat_corners(&made)?;
     let a = fill.achieved;
@@ -293,7 +293,7 @@ fn general_fill(
 /// centre of a loop of five or more, the ring of a loop with fewer than three corners) are asked
 /// too, so the message gives the cusp as the usual cause, not the only one. Whether a corner is
 /// flat is the kernel's own test of the built faces
-/// ([`solidcraft_smlib::Brep::face_flat_corners`], as Surface Boundary asks it); the refusal names
+/// ([`tanit_smlib::Brep::face_flat_corners`], as Surface Boundary asks it); the refusal names
 /// the first such corner. (A planar loop is its plane, and a height field's u and v directions
 /// project onto its plane's two axes, so neither path has a flat corner and neither is asked.)
 fn refuse_flat_corners(made: &Body) -> Result<()> {
@@ -319,7 +319,7 @@ const CORNER_TURN_DEG: f64 = 1.0;
 
 /// The one-face sheet on the loop `chain` of `body`'s own edges (each a free edge of the face
 /// beside it), a height field over the loop's plane that meets every face beside the loop with
-/// G2 (`solidcraft_geom::fill_matched`), within [`face_tolerance`] of the loop, its normal within
+/// G2 (`tanit_geom::fill_matched`), within [`face_tolerance`] of the loop, its normal within
 /// [`PATCH_ANGLE_TOL_DEG`] and its normal curvature across the loop within `curvature_tol` of
 /// each face's, clear of the loop's corners (a vertex where the loop turns, where two faces
 /// meet). Each edge's pcurve is its exact projection onto the plane. Its history is over
@@ -330,7 +330,7 @@ pub(crate) fn matched_patch(body: &Body, chain: &[(usize, bool)], curvature_tol:
         return Err(KernelError::Invalid("a patch needs a loop of two or more edges".into()));
     }
     let record = crate::native::brep_record(body)?;
-    let size = body.size().max(solidcraft_geom::LINEAR_TOL);
+    let size = body.size().max(tanit_geom::LINEAR_TOL);
     let mut sides = Vec::with_capacity(chain.len());
     let mut beside = Vec::with_capacity(chain.len());
     for &(e, forward) in chain {
@@ -361,7 +361,7 @@ pub(crate) fn matched_patch(body: &Body, chain: &[(usize, bool)], curvature_tol:
             .collect()
     };
     let spec = MatchedSpec { tol: face_tolerance(body), angle_tol: PATCH_ANGLE_TOL_DEG.to_radians(), curvature_tol };
-    let fill = solidcraft_geom::fill_matched::fill_matched(n, &mut stations, &spec).map_err(spline_error)?;
+    let fill = tanit_geom::fill_matched::fill_matched(n, &mut stations, &spec).map_err(spline_error)?;
     let projection = Projection { origin: fill.fill.origin, axes: fill.fill.axes };
     let surface = crate::surfaces::spline_surface(&fill.fill.surface);
     let made = patch_body(body, &record, chain, surface, fill.fill.counter_clockwise, &Pcurves::Projected(&projection), face_tolerance(body))?;
@@ -472,7 +472,7 @@ fn iso_edge(record: &b::Brep, piece: &Piece) -> Result<IsoEdge> {
     };
     // The piece of the edge, then run the loop's way (the edge's parameter reflected about its
     // interval's middle).
-    let (mut knots, mut h) = solidcraft_geom::bspline::segment(degree, &knots, &h, lo, hi).map_err(spline_error)?;
+    let (mut knots, mut h) = tanit_geom::bspline::segment(degree, &knots, &h, lo, hi).map_err(spline_error)?;
     if !forward {
         knots = knots.iter().rev().map(|k| a + z - k).collect();
         h.reverse();
@@ -567,7 +567,7 @@ impl Beside {
     /// loop's way, whose parameter is the edge's reversed where the loop runs against it):
     /// its normal, the direction it leaves the edge in, away from it, and for G2 and up its
     /// curvature vector along that direction and its jet to the order asked
-    /// (`solidcraft_geom::linkage::surface_jet`, on the frame of the boundary and the leave
+    /// (`tanit_geom::linkage::surface_jet`, on the frame of the boundary and the leave
     /// direction). `None` where the edge has no tangent there.
     fn across(&self, record: &b::Brep, t: f64) -> Result<Option<Across>> {
         let edge = record.edges.get(self.edge).ok_or_else(|| KernelError::Failed("patch: edge reference".into()))?;
@@ -593,7 +593,7 @@ impl Beside {
         }
         let bend = Some(normal * normal_curvature(&self.surface, uv, normal, leave)?);
         let jet =
-            solidcraft_geom::linkage::surface_jet(&crate::record_geometry::SurfaceRef(&self.surface), uv, normal, leave, order).ok_or_else(|| {
+            tanit_geom::linkage::surface_jet(&crate::record_geometry::SurfaceRef(&self.surface), uv, normal, leave, order).ok_or_else(|| {
                 KernelError::Invalid(format!("not supported yet: g{order} to a face whose surface has no derivatives of order {order} there"))
             })?;
         Ok(Some(Across { leave, normal, bend, jet: Some(jet) }))
@@ -635,7 +635,7 @@ pub fn patch_edges_crowned(body: &Body, at: &[Vec3], crown: f64) -> Result<Body>
         return Err(KernelError::Invalid("pick the edges of a closed loop".into()));
     }
     // A range test also throws out NaN.
-    if !(solidcraft_geom::fill::MIN_CROWN..=solidcraft_geom::fill::MAX_CROWN).contains(&crown) {
+    if !(tanit_geom::fill::MIN_CROWN..=tanit_geom::fill::MAX_CROWN).contains(&crown) {
         return Err(KernelError::Invalid("a patch's crown must be between -0.9 and 3".into()));
     }
     patch_loop(body, at, crown)
@@ -656,7 +656,7 @@ pub(crate) fn patch_loop(body: &Body, at: &[Vec3], crown: f64) -> Result<Body> {
         None => {
             let tol = face_tolerance(body);
             let mut point = |k: usize, t: f64| sides.get_mut(k).and_then(|s| s.point(t));
-            let fill = match solidcraft_geom::fill::fill_loop(chain.len(), &mut point, tol, crown) {
+            let fill = match tanit_geom::fill::fill_loop(chain.len(), &mut point, tol, crown) {
                 Ok(fill) => fill,
                 // Not a height field over its plane: the general fill, when no crown asks for the
                 // height field's bump.
@@ -884,7 +884,7 @@ impl Projection {
         };
         // The piece on the edge's own interval (the same points at the same parameters).
         let domain = [*knots.get(degree)?, *knots.get(knots.len() - degree - 1)?];
-        let (knots, ctrl) = if domain == [a, z] { (knots, ctrl) } else { solidcraft_geom::bspline::segment(degree, &knots, &ctrl, a, z).ok()? };
+        let (knots, ctrl) = if domain == [a, z] { (knots, ctrl) } else { tanit_geom::bspline::segment(degree, &knots, &ctrl, a, z).ok()? };
         let homogeneous = ctrl
             .iter()
             .map(|h| {
@@ -932,7 +932,7 @@ fn patch_body(body: &Body, record: &b::Brep, chain: &[(usize, bool)], surface: b
     }
     let mut made = assemble(Parts { vertices, edges, faces: vec![PartFace { surface, forward: true, loops: vec![uses] }], tolerance: tol }, false)?;
     hold_gap(&mut made.brep, tol);
-    let smlib = solidcraft_smlib::Brep::from_record(&made.brep, true).map_err(|e| crate::smlib_error("patch: SMLib", e))?;
+    let smlib = tanit_smlib::Brep::from_record(&made.brep, true).map_err(|e| crate::smlib_error("patch: SMLib", e))?;
     let (patch, order) = crate::native::body_from_smlib_ordered(&smlib)?;
     // The patch's edges in its own order, each from the loop edge it is.
     let Some(order) = order else { return Ok(patch) };
@@ -957,7 +957,7 @@ fn patch_body(body: &Body, record: &b::Brep, chain: &[(usize, bool)], surface: b
 /// straight line in (u, v) the patch gives its side. Its history is over `[body]`: every face is
 /// new, each loop edge (or half) a piece of the body's own, each spoke new.
 fn quilt_body(body: &Body, record: &b::Brep, chain: &[Piece], fill: &IsoFill, tol: f64) -> Result<Body> {
-    use solidcraft_geom::fill_iso::{IsoSide, SpokeEnd};
+    use tanit_geom::fill_iso::{IsoSide, SpokeEnd};
     let fail = |m: &str| KernelError::Failed(format!("patch: {m}"));
     let index = |n: usize| u32::try_from(n).map_err(|_| fail("budget"));
     let mut vertices: Vec<[f64; 3]> = Vec::new();
@@ -1057,7 +1057,7 @@ fn quilt_body(body: &Body, record: &b::Brep, chain: &[Piece], fill: &IsoFill, to
     }
     let mut made = assemble(Parts { vertices, edges, faces, tolerance: tol }, false)?;
     hold_gap(&mut made.brep, tol);
-    let smlib = solidcraft_smlib::Brep::from_record(&made.brep, true).map_err(|e| crate::smlib_error("patch: SMLib", e))?;
+    let smlib = tanit_smlib::Brep::from_record(&made.brep, true).map_err(|e| crate::smlib_error("patch: SMLib", e))?;
     let (sheet, order) = crate::native::body_from_smlib_ordered(&smlib)?;
     let Some(order) = order else { return Ok(sheet) };
     let place = |list: &[usize], c: usize| if list.is_empty() { Some(c) } else { list.get(c).copied() };
@@ -1140,7 +1140,7 @@ fn middle(vertices: &mut Vec<[f64; 3]>, made: &mut std::collections::HashMap<(us
 /// tolerance, since a planar face is exact and other operations treat it as containing its
 /// edges to that tolerance. A fitted face gets [`face_tolerance`], ten times looser.
 pub(crate) fn planarity_tolerance(body: &Body) -> f64 {
-    (placed_size(body) * 1e-7).max(solidcraft_geom::LINEAR_TOL)
+    (placed_size(body) * 1e-7).max(tanit_geom::LINEAR_TOL)
 }
 
 /// The body's size as the fill tolerances take it, the same wherever the body is and however it
@@ -1152,7 +1152,7 @@ pub(crate) fn planarity_tolerance(body: &Body) -> f64 {
 /// vertices takes its box's diagonal.
 fn placed_size(body: &Body) -> f64 {
     let vertices: Vec<Vec3> = body.record().vertices.iter().map(|v| Vec3::new(v.point[0], v.point[1], v.point[2])).collect();
-    solidcraft_geom::Ball::enclosing(&vertices).map_or_else(|| body.size(), |ball| ball.diameter())
+    tanit_geom::Ball::enclosing(&vertices).map_or_else(|| body.size(), |ball| ball.diameter())
 }
 
 /// How far the fill's surface may be from the loop's edges: `10⁻⁶` of the body's size
@@ -1174,7 +1174,7 @@ mod tests {
     use solidcore_ops::eval_surface::ExactSurface;
     use solidcore_record::brep::{self as b};
     use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-    use solidcraft_geom::prelude::*;
+    use tanit_geom::prelude::*;
 
     use crate::body::Body;
     use crate::boolean_record::tests::{Reach, checked};
@@ -1342,8 +1342,8 @@ mod tests {
     /// cylinder integrated over the polygon (midpoint rule on a 300 × 300 grid; the integrand
     /// vanishes on the rim, so cells across it add little error).
     fn gained(fill: &Body, corners: &[Vec2]) -> f64 {
-        let polygon = solidcraft_geom::Ring::from(corners.to_vec());
-        let solidcraft_geom::Aabb2 { min: lo, max: hi } = polygon.bounds();
+        let polygon = tanit_geom::Ring::from(corners.to_vec());
+        let tanit_geom::Aabb2 { min: lo, max: hi } = polygon.bounds();
         let n = 300;
         let (dx, dy) = ((hi.x - lo.x) / n as f64, (hi.y - lo.y) / n as f64);
         let inside = |x: f64, y: f64| polygon.contains(Vec2::new(x, y));
@@ -1445,7 +1445,7 @@ mod tests {
             faces.push(PartFace { surface, forward: true, loops: vec![uses] });
         }
         let made = assemble(Parts { vertices, edges, faces, tolerance: 1e-6 }, false).unwrap();
-        crate::native::body_from_smlib(&solidcraft_smlib::Brep::from_record(&made.brep, true).unwrap()).unwrap()
+        crate::native::body_from_smlib(&tanit_smlib::Brep::from_record(&made.brep, true).unwrap()).unwrap()
     }
 
     #[test]
@@ -1574,7 +1574,7 @@ mod tests {
             v.point[0] += 2e-5;
             v.tolerance = v.tolerance.max(1e-4);
         }
-        let imported = crate::native::body_from_smlib(&solidcraft_smlib::Brep::from_record(&moved, true).unwrap()).unwrap();
+        let imported = crate::native::body_from_smlib(&tanit_smlib::Brep::from_record(&moved, true).unwrap()).unwrap();
         let (fill, got) = fill_rim(&imported, &rim);
         check_volume("imported", &solid, &fill, &corners, got);
     }
@@ -1735,7 +1735,7 @@ mod tests {
     /// grid shared between faces would project one lid's stations from the other's.
     #[test]
     fn stations_read_from_a_kept_grid_are_those_of_a_fresh_one() {
-        let size_of = |b: &Body| b.size().max(solidcraft_geom::LINEAR_TOL);
+        let size_of = |b: &Body| b.size().max(tanit_geom::LINEAR_TOL);
         let mut lids = Vec::new();
         for (corners, inside) in [(regular(5, 0.3), Vec2::ZERO), (regular(7, 1.1), Vec2::new(1.0, -2.0))] {
             let (_, open, rim) = cup(&corners, inside);

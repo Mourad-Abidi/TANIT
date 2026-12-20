@@ -19,8 +19,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use solidcraft_engine::kernel::api::record::brep::Brep;
-use solidcraft_engine::kernel::smlib_trace::Event;
+use tanit_engine::kernel::api::record::brep::Brep;
+use tanit_engine::kernel::smlib_trace::Event;
 
 use crate::read_json;
 
@@ -61,7 +61,7 @@ fn known_failing(dir: &str, id: &str) -> Option<String> {
 /// The trace read as operations and the records that went in and came out.
 struct Trace<'a> {
     /// Each operation: its name, operands, parameters and outputs or error.
-    calls: Vec<(&'static str, &'a [u64], &'a Value, &'a Result<Vec<u64>, String>, Option<solidcraft_engine::kernel::ErrorCode>)>,
+    calls: Vec<(&'static str, &'a [u64], &'a Value, &'a Result<Vec<u64>, String>, Option<tanit_engine::kernel::ErrorCode>)>,
     /// The record each body made from a record was made from.
     imports: HashMap<u64, (&'a Brep, bool, bool)>,
     /// The records bodies were written as, in order.
@@ -85,7 +85,7 @@ impl<'a> Trace<'a> {
                             t.producer.insert(*id, t.calls.len());
                         }
                     }
-                    t.calls.push((*op, inputs, params, outputs, code.map(solidcraft_engine::kernel::failure::error_code)));
+                    t.calls.push((*op, inputs, params, outputs, code.map(tanit_engine::kernel::failure::error_code)));
                 }
             }
         }

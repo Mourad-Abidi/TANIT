@@ -8,7 +8,7 @@
 //! a format it cannot read: it warns about the newer format number, opens what it can read and
 //! keeps unknown fields untouched when saving (`crates/doc/src/newer_file.rs`).
 use serde_json::Value;
-use solidcraft_sketch::{CurveKind, LinkKind, LinkSource, Sketch};
+use tanit_sketch::{CurveKind, LinkKind, LinkSource, Sketch};
 
 pub fn step(v: &mut Value) -> crate::Result<()> {
     let Some(features) = v.get_mut("features").and_then(Value::as_array_mut) else { return Ok(()) };
@@ -21,7 +21,7 @@ pub fn step(v: &mut Value) -> crate::Result<()> {
             .get("sketch")
             .and_then(|raw| raw.get("curves"))
             .and_then(Value::as_array)
-            .is_none_or(|curves| curves.len() > solidcraft_sketch::MAX_LINK_ENTITIES)
+            .is_none_or(|curves| curves.len() > tanit_sketch::MAX_LINK_ENTITIES)
         {
             continue;
         }
@@ -51,7 +51,7 @@ pub fn step(v: &mut Value) -> crate::Result<()> {
         }) {
             continue;
         }
-        let search = solidcraft_sketch::find_profiles_checked(&sketch);
+        let search = tanit_sketch::find_profiles_checked(&sketch);
         if search.incomplete {
             continue;
         }

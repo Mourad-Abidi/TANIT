@@ -4,12 +4,12 @@
 
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::paper::text::TextRun;
-use solidcraft_geom::paper::{Item, ObjectKind};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::title_block::CellLayout;
-use solidcraft_sketch::paper_lines;
+use tanit_derive::json;
+use tanit_geom::paper::text::TextRun;
+use tanit_geom::paper::{Item, ObjectKind};
+use tanit_geom::prelude::*;
+use tanit_geom::title_block::CellLayout;
+use tanit_sketch::paper_lines;
 
 use super::*;
 use crate::Session;
@@ -108,7 +108,7 @@ fn labels_and_values_sit_by_the_cell_text_rule() {
     let scene = build(&s, &d, sheet).unwrap().scene;
     let group = scene.groups.last().unwrap();
     let record = &d.sheets[0];
-    let lines = solidcraft_doc::drawing::projection_symbol::title_block_paper_in_line_group(
+    let lines = tanit_doc::drawing::projection_symbol::title_block_paper_in_line_group(
         &record.title_block_layout().unwrap().unwrap(),
         sheet,
         d.projection,
@@ -145,7 +145,7 @@ fn text_typed_over_a_cell_replaces_its_value_and_a_field_with_none_shows_nothing
 fn the_material_and_finish_cells_read_the_part_and_a_single_part_designs_own() {
     let text = |s: &mut Session, name: &str| cells(s).into_iter().find(|c| c["name"] == name).unwrap()["text"].clone();
     let document = |s: &mut Session, component: u64| {
-        let source = solidcraft_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
+        let source = tanit_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
         run(s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "documents": {"source": source, "component": component}}));
     };
     // A single-part design.
@@ -267,7 +267,7 @@ fn a_value_the_font_cant_set_is_left_off_and_noted() {
 #[test]
 fn the_sheet_page_follows_the_documented_designs_name() {
     let (mut s, sheet) = drawing();
-    let source = solidcraft_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
+    let source = tanit_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
     run(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "documents": {"source": source, "component": 0}}));
     extract(&mut s, sheet).unwrap();
     while step(&mut s) {}
@@ -316,7 +316,7 @@ fn a_value_in_another_script_ends_as_an_export_draws_it() {
         run(&mut s, "drawing.set", json!({"language": language}));
         settled(&mut s);
         let plain = TextStyle::default();
-        if let Ok(Some((own, _))) = solidcraft_sketch::paper_text("\u{9f8d}", None, language, Vec2::ZERO, 3.5, 0.0, &plain) {
+        if let Ok(Some((own, _))) = tanit_sketch::paper_text("\u{9f8d}", None, language, Vec2::ZERO, 3.5, 0.0, &plain) {
             assert_eq!(find(&runs(&s, sheet), "\u{9f8d}").font, own[0].font, "{language}");
         }
     }
@@ -346,7 +346,7 @@ fn mass_drawing(length: f64, width: f64, height: f64, material: Option<&str>) ->
         run(&mut s, "material.assign", json!({"bodies": ["Part"], "material": material}));
     }
     run(&mut s, "drawing.create", json!({}));
-    let source = solidcraft_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
+    let source = tanit_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
     run(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "documents": {"source": source, "component": 0}}));
     let sheet = s.drawing("test").unwrap().sheets[0].id;
     (s, sheet)
@@ -354,7 +354,7 @@ fn mass_drawing(length: f64, width: f64, height: f64, material: Option<&str>) ->
 
 /// Built-in title block JSON with an optional `mass_unit` option on its `mass` text cell.
 fn block_with_mass_unit(mass_unit: Option<&str>) -> Value {
-    let mut block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let mut block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     if let Some(unit) = mass_unit {
         let cells = block["cells"].as_array_mut().unwrap();
         let mass = cells.iter_mut().find(|c| c["name"] == "mass").unwrap();
@@ -375,7 +375,7 @@ fn paper_cell_runs_on(s: &Session, sheet_idx: usize, name: &str) -> String {
     let layout = sheet.title_block_layout().unwrap().unwrap();
     let (cell, cell_layout) = sheet.title_block.as_ref().unwrap().cells.iter().zip(layout.cells).find(|(c, _)| c.name == name).unwrap();
     let value_box = cell_layout.value_box;
-    let solidcraft_geom::title_block::CellKind::Text(text) = &cell.kind else {
+    let tanit_geom::title_block::CellKind::Text(text) = &cell.kind else {
         panic!("{name} is not a text cell");
     };
     let anchor = Vec2::new(value_box.center().x, value_box.center().y - text.cap_mm / 2.0);
@@ -383,7 +383,7 @@ fn paper_cell_runs_on(s: &Session, sheet_idx: usize, name: &str) -> String {
         .into_iter()
         .filter(|r| match text.align {
             // The run's own width: a value too wide for its box is set smaller, so its width isn't the cell's cap's.
-            solidcraft_geom::cell::HAlign::Centre => {
+            tanit_geom::cell::HAlign::Centre => {
                 let own = r.glyphs.last().map_or(0.0, |g| g.x + g.advance);
                 (r.origin + Vec2::new(own / 2.0, 0.0)).dist(anchor) < 1e-9
             }
@@ -459,7 +459,7 @@ fn mass_cell_preserves_default_density_marker_until_material_assigned() {
     assert!(unassigned_paper.starts_with("12.4 g"), "{unassigned_paper}");
     assert_eq!(inspect_cell_on(&mut s, 0, "material"), "Default");
 
-    let drawing_id = solidcraft_doc::ids::encode(s.drawing("test").unwrap().id);
+    let drawing_id = tanit_doc::ids::encode(s.drawing("test").unwrap().id);
     run(&mut s, "drawing.close", json!({}));
     run(&mut s, "material.assign", json!({"bodies": ["Part"], "material": "Steel"}));
     run(&mut s, "drawing.open", json!({"drawing": drawing_id}));
@@ -477,8 +477,8 @@ fn mass_cell_preserves_default_density_marker_until_material_assigned() {
 fn mass_cell_unit_choice_survives_save_and_reopen() {
     let folder = crate::tests::Folder::new("title-block-mass-unit");
     let (mut s, _sheet) = mass_drawing(100.0, 10.0, 10.0, Some("PLA"));
-    let drawing_id = solidcraft_doc::ids::encode(s.drawing("test").unwrap().id);
-    let source = solidcraft_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
+    let drawing_id = tanit_doc::ids::encode(s.drawing("test").unwrap().id);
+    let source = tanit_doc::ids::encode(s.drawing("test").unwrap().sources[0].id);
     run(&mut s, "drawing.sheet.set", json!({"sheet": "Sheet 1", "title_block": block_with_mass_unit(Some("g"))}));
     run(
         &mut s,
@@ -526,9 +526,9 @@ fn a_128_character_material_designation_stays_inside_its_cell() {
 fn a_box_narrower_than_the_ellipsis_draws_nothing_and_notes_it() {
     let (s, _) = mass_drawing(100.0, 10.0, 10.0, None);
     let d = s.drawing("test").unwrap();
-    let fonts = solidcraft_sketch::PaperFonts::new("", "en", true);
+    let fonts = tanit_sketch::PaperFonts::new("", "en", true);
     let block = d.sheets[0].title_block.as_ref().unwrap();
-    let solidcraft_geom::title_block::CellKind::Text(text) = &block.cells.iter().find(|c| c.name == "material").unwrap().kind else {
+    let tanit_geom::title_block::CellKind::Text(text) = &block.cells.iter().find(|c| c.name == "material").unwrap().kind else {
         panic!("material is a text cell");
     };
     let value_box = Aabb2 { min: Vec2::new(10.0, 10.0), max: Vec2::new(10.2, 14.0) };
@@ -663,7 +663,7 @@ fn every_built_in_word_fits_its_cell() {
     let mut s = Session::default();
     run(&mut s, "solid.box", json!({"length": 100, "width": 50, "height": 20, "body_name": "Block"}));
     let mut over = Vec::new();
-    for template in solidcraft_doc::drawing::template::BUILT_INS {
+    for template in tanit_doc::drawing::template::BUILT_INS {
         run(&mut s, "drawing.create", json!({"template": template}));
         for cell in cells(&mut s) {
             let fit: Vec<&Value> = cell["notes"].as_array().into_iter().flatten().filter(|note| note.get("fit").is_some()).collect();
@@ -682,7 +682,7 @@ fn every_built_in_word_fits_its_cell() {
 #[test]
 fn a_label_too_wide_for_its_cell_stays_inside_it() {
     let (mut s, sheet) = drawing();
-    let mut block = serde_json::to_value(solidcraft_geom::title_block::default_block()).unwrap();
+    let mut block = serde_json::to_value(tanit_geom::title_block::default_block()).unwrap();
     let block_cells = block["cells"].as_array_mut().unwrap();
     let mut relabel = |name: &str, text: &str, cap_mm: f64| {
         let cell = block_cells.iter_mut().find(|c| c["name"] == name).unwrap();

@@ -61,10 +61,10 @@ mod textconv;
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use solidcraft_viewport::app_icon;
+use tanit_viewport::app_icon;
 
-use solidcraft_engine::Session;
-use solidcraft_engine::view::Guides;
+use tanit_engine::Session;
+use tanit_engine::view::Guides;
 
 /// One command the CLI takes: the name to type, the usage it prints for `--help`,
 /// and whether the top-level usage lists it (an alias answers to another command's name).
@@ -232,7 +232,7 @@ fn is_cli_name(program: &std::ffi::OsStr) -> bool {
 }
 
 /// A kernel handed to the router: [`compiled_kernels`]'s element type.
-pub type Kernel = std::sync::Arc<dyn solidcraft_engine::kernel::api::HeldKernel>;
+pub type Kernel = std::sync::Arc<dyn tanit_engine::kernel::api::HeldKernel>;
 
 /// The kernels a binary wrapping this crate added before it started ([`register_kernel`]).
 static REGISTERED: std::sync::Mutex<Vec<Kernel>> = std::sync::Mutex::new(Vec::new());
@@ -248,11 +248,11 @@ static INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 ///
 /// ```ignore
 /// fn main() -> std::process::ExitCode {
-///     if let Err(e) = solidcraft_cli::register_kernel(std::sync::Arc::new(my_adapter::Kernel::new())) {
+///     if let Err(e) = tanit_cli::register_kernel(std::sync::Arc::new(my_adapter::Kernel::new())) {
 ///         eprintln!("{e}");
 ///         return std::process::ExitCode::FAILURE;
 ///     }
-///     solidcraft_cli::run()
+///     tanit_cli::run()
 /// }
 /// ```
 ///
@@ -268,7 +268,7 @@ pub fn register_kernel(kernel: Kernel) -> Result<(), String> {
     if name.trim().is_empty() || name.trim() != name {
         return Err(format!("kernel name `{name}` is empty or has spaces around it"));
     }
-    if solidcraft_engine::kernel::held_kernel::reserved(name) {
+    if tanit_engine::kernel::held_kernel::reserved(name) {
         return Err(format!("kernel name {name} is one the router handles itself; give the kernel a name of its own"));
     }
     if compiled_kernels().iter().any(|k| k.backend().0 == name) {
@@ -285,7 +285,7 @@ pub fn register_kernel(kernel: Kernel) -> Result<(), String> {
 /// this crate registered ([`register_kernel`]).
 pub fn compiled_kernels() -> Vec<Kernel> {
     #[cfg(feature = "kernel-probe")]
-    let probe: Option<Kernel> = Some(std::sync::Arc::new(solidcraft_kernel_probe::ProbeKernel));
+    let probe: Option<Kernel> = Some(std::sync::Arc::new(tanit_kernel_probe::ProbeKernel));
     #[cfg(not(feature = "kernel-probe"))]
     let probe: Option<Kernel> = None;
     let registered = REGISTERED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
@@ -301,7 +301,7 @@ fn kernels_to_install() -> Vec<Kernel> {
 /// Registers the kernel `SOLIDCRAFT_KERNEL` names, of [`compiled_kernels`]: the one place a
 /// binary picks its kernel. Called once at start by the window and the CLI.
 pub fn install_kernel() -> Option<&'static str> {
-    solidcraft_engine::kernel::held_kernel::install(kernels_to_install())
+    tanit_engine::kernel::held_kernel::install(kernels_to_install())
 }
 
 /// The CLI's leading `--kernel NAME`, `--kernel-route SPEC` and `--kernel-fallback
@@ -319,7 +319,7 @@ fn kernel_flags(args: &mut Vec<String>) -> Result<KernelFlags, String> {
             "--kernel" => flags.kernel = Some(value),
             "--kernel-route" => flags.route = Some(value),
             _ => {
-                solidcraft_engine::kernel::held_kernel::fallback_of(&value).map_err(|e| format!("--kernel-fallback: {e}"))?;
+                tanit_engine::kernel::held_kernel::fallback_of(&value).map_err(|e| format!("--kernel-fallback: {e}"))?;
                 flags.fallback = Some(value);
             }
         }
@@ -338,14 +338,14 @@ struct KernelFlags {
 /// After a run with another kernel registered: every fallback to solidcore it made, and the
 /// records of held bodies read, so no operation ran on solidcore unseen.
 fn report_kernel(kernel: &str) {
-    let fallbacks = solidcraft_engine::kernel::held_kernel::fallbacks();
+    let fallbacks = tanit_engine::kernel::held_kernel::fallbacks();
     let total: u64 = fallbacks.iter().map(|(_, n)| n).sum();
-    solidcraft_engine::note!("kernel {kernel}: {total} fallback(s) to solidcore");
+    tanit_engine::note!("kernel {kernel}: {total} fallback(s) to solidcore");
     for (what, n) in &fallbacks {
-        solidcraft_engine::note!("  {n:>6}  {what}");
+        tanit_engine::note!("  {n:>6}  {what}");
     }
-    for ((op, by), c) in solidcraft_engine::kernel::held_kernel::counts() {
-        solidcraft_engine::note!(
+    for ((op, by), c) in tanit_engine::kernel::held_kernel::counts() {
+        tanit_engine::note!(
             "  {op} on {by}: {} made, {} declined, {} failed ({} refused by solidcore too), {} on operands not its own, {} operand(s) imported in {:.3} s",
             c.made,
             c.declined,
@@ -356,8 +356,8 @@ fn report_kernel(kernel: &str) {
             std::time::Duration::from_nanos(c.import_nanos).as_secs_f64()
         );
     }
-    let reads = solidcraft_engine::kernel::record_reads();
-    solidcraft_engine::note!("kernel {kernel}: records of held bodies: {} made, {} reads", reads.conversions, reads.reads);
+    let reads = tanit_engine::kernel::record_reads();
+    tanit_engine::note!("kernel {kernel}: records of held bodies: {} made, {} reads", reads.conversions, reads.reads);
 }
 
 /// The commit this program was built from, `"unknown"` without Git (build_stamp.rs).
@@ -384,12 +384,12 @@ pub fn text_arguments(args: impl IntoIterator<Item = std::ffi::OsString>) -> Res
 /// Runs the command this process's arguments name, as `solidcraft-cli` does.
 pub fn run() -> ExitCode {
     // The command families that live in crates of their own, before the first command lookup.
-    solidcraft_engine_app::install();
-    solidcraft_engine::io::set_source_commit(COMMIT);
+    tanit_engine_app::install();
+    tanit_engine::io::set_source_commit(COMMIT);
     let mut args: Vec<String> = match text_arguments(std::env::args_os().skip(1)) {
         Ok(args) => args,
         Err(e) => {
-            solidcraft_engine::note!("error: {e}");
+            tanit_engine::note!("error: {e}");
             return ExitCode::FAILURE;
         }
     };
@@ -402,18 +402,18 @@ pub fn run() -> ExitCode {
     let kernel_flags = match kernel_flags(&mut args) {
         Ok(flags) => flags,
         Err(e) => {
-            solidcraft_engine::note!("error: {e}");
+            tanit_engine::note!("error: {e}");
             return ExitCode::FAILURE;
         }
     };
     // The kernel's fix set, named to solidcore-ops before any call runs on it.
-    solidcraft_engine::kernel::start();
+    tanit_engine::kernel::start();
     // Each design's work runs with its own "Certify geometry", as in the app; the kernel rig's
     // cases always certify unless `--certify=off` asks (`kernel_cases::run`).
     if args.first().map(String::as_str) != Some("kernel-cases") {
-        solidcraft_engine::kernel::rigor::follow_designs();
+        tanit_engine::kernel::rigor::follow_designs();
     }
-    let kernel = solidcraft_engine::kernel::held_kernel::install_with(
+    let kernel = tanit_engine::kernel::held_kernel::install_with(
         kernels_to_install(),
         kernel_flags.kernel.as_deref(),
         kernel_flags.route.as_deref(),
@@ -422,7 +422,7 @@ pub fn run() -> ExitCode {
     // Designs that hold STEP files open from the converted imports this build kept (the rig's
     // cases read every file themselves).
     if args.first().map(String::as_str) != Some("kernel-cases") {
-        solidcraft_engine::use_step_import_store();
+        tanit_engine::use_step_import_store();
     }
     // `--profile` / `--profile-out` (run, eval, bench-open) or SOLIDCRAFT_PROFILE (any command):
     // record from here, and print the table when the command ends.
@@ -433,29 +433,29 @@ pub fn run() -> ExitCode {
     let profiling = match profiling {
         Ok(p) => p,
         Err(e) => {
-            solidcraft_engine::note!("error: {e}");
+            tanit_engine::note!("error: {e}");
             return ExitCode::FAILURE;
         }
     };
     if let Err(e) = max_file_size(&mut args) {
-        solidcraft_engine::note!("error: {e}");
+        tanit_engine::note!("error: {e}");
         return ExitCode::FAILURE;
     }
     if let Err(e) = plugin_limits(&mut args) {
-        solidcraft_engine::note!("error: {e}");
+        tanit_engine::note!("error: {e}");
         return ExitCode::FAILURE;
     }
     if let Err(e) = plugins_dir(&mut args) {
-        solidcraft_engine::note!("error: {e}");
+        tanit_engine::note!("error: {e}");
         return ExitCode::FAILURE;
     }
     // Compiled plugins are kept in the per-user cache folder, as the desktop app keeps them.
-    solidcraft_engine::plugin::configure_compile_cache();
+    tanit_engine::plugin::configure_compile_cache();
     // The command, wrapped in solidcore-ops' per-call kernel profiler when a kernel profile
     // file is named (feature `solidcore-profile`).
     #[cfg(feature = "solidcore-profile")]
     let (r, ops_call_profiles) = if std::env::var_os("SOLIDCRAFT_KERNEL_PROFILE").is_some() {
-        let (r, profiles) = solidcraft_engine::kernel::profiled(|| run_command(&args));
+        let (r, profiles) = tanit_engine::kernel::profiled(|| run_command(&args));
         (r, Some(profiles))
     } else {
         (run_command(&args), None)
@@ -465,8 +465,8 @@ pub fn run() -> ExitCode {
     // The STEP imports this run converted are written before it ends: the next run of a design that
     // holds one reads the kept import instead of the file. The models kept for the designs it
     // opened likewise: the next run opens them without rebuilding.
-    solidcraft_engine::kernel::finish_kept_imports();
-    solidcraft_engine::wait_for_kept_designs();
+    tanit_engine::kernel::finish_kept_imports();
+    tanit_engine::wait_for_kept_designs();
     // The table also when the command failed: where it spent its time before failing.
     let r = match (r, profiling.map(profiling::Profiling::finish)) {
         (Ok(()), Some(Err(e))) => Err(e),
@@ -479,7 +479,7 @@ pub fn run() -> ExitCode {
         match std::fs::File::create(&path) {
             Ok(mut file) => {
                 use std::io::Write as _;
-                let _ = solidcraft_engine::kernel::write_kernel_profiles(&mut file);
+                let _ = tanit_engine::kernel::write_kernel_profiles(&mut file);
                 if let Some(calls) = ops_call_profiles {
                     for call in calls {
                         let marker = serde_json::json!({"type": "ops_call", "name": call.call});
@@ -489,7 +489,7 @@ pub fn run() -> ExitCode {
                 }
             }
             Err(e) => {
-                solidcraft_engine::note!("warning: SOLIDCRAFT_KERNEL_PROFILE {path}: not written: {e}");
+                tanit_engine::note!("warning: SOLIDCRAFT_KERNEL_PROFILE {path}: not written: {e}");
             }
         }
     }
@@ -498,11 +498,11 @@ pub fn run() -> ExitCode {
     }
     // The device that drew this run's pictures closes before the process exits: with it open, a
     // driver's exit handler can crash after the work is done (#19431).
-    solidcraft_viewport_gpu::capture::close_shared_before_exit();
+    tanit_viewport_gpu::capture::close_shared_before_exit();
     match r {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            solidcraft_engine::note!("error: {e}");
+            tanit_engine::note!("error: {e}");
             ExitCode::FAILURE
         }
     }
@@ -540,7 +540,7 @@ fn run_command(args: &[String]) -> Result<(), String> {
         Some("fuzz-one") => fuzz::one(&args[1..]),
         Some("mcp") => {
             let result = cmd_mcp(&args[1..]);
-            solidcraft_mcp::cleanup_scratch_dir();
+            tanit_mcp::cleanup_scratch_dir();
             result
         }
         Some("plugin") => plugin::run(&args[1..]),
@@ -549,7 +549,7 @@ fn run_command(args: &[String]) -> Result<(), String> {
         Some("licences" | "licenses") => {
             // Written, not print!ed: a closed pipe (`| head`) is not a crash.
             use std::io::Write as _;
-            let _ = std::io::stdout().lock().write_all(solidcraft_engine::licences::all().as_bytes());
+            let _ = std::io::stdout().lock().write_all(tanit_engine::licences::all().as_bytes());
             Ok(())
         }
         // Hidden, for the kill-mid-save test: save a large design over and over.
@@ -593,8 +593,8 @@ fn max_file_size(args: &mut Vec<String>) -> Result<(), String> {
         }
     }
     let Some(size) = size else { return Ok(()) };
-    let bytes = solidcraft_engine::io::limits::parse_flag(&size).map_err(|e| format!("--max-file-size: {e}"))?;
-    solidcraft_engine::io::limits::set_override(Some(bytes))
+    let bytes = tanit_engine::io::limits::parse_flag(&size).map_err(|e| format!("--max-file-size: {e}"))?;
+    tanit_engine::io::limits::set_override(Some(bytes))
 }
 
 /// Explicit host policy for local sessions only. A script or package cannot change this.
@@ -626,12 +626,11 @@ fn plugin_limits(args: &mut Vec<String>) -> Result<(), String> {
     {
         return Err("--plugin-limits controls local sessions; use mcp --headless or change the connected desktop's Preferences > Plugins".into());
     }
-    let bytes =
-        solidcraft_engine::io::vfs::read(&path, solidcraft_engine::plugin::MAX_MANIFEST_BYTES).map_err(|e| format!("--plugin-limits: {e}"))?;
+    let bytes = tanit_engine::io::vfs::read(&path, tanit_engine::plugin::MAX_MANIFEST_BYTES).map_err(|e| format!("--plugin-limits: {e}"))?;
     // Windows editors and PowerShell 5.1 may write a UTF-8 BOM in this user settings file.
     let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes);
-    let limits: solidcraft_engine::plugin::HostLimits = serde_json::from_slice(bytes).map_err(|e| format!("--plugin-limits: {e}"))?;
-    solidcraft_engine::plugin::configure_process_host_limits(limits).map_err(|e| e.to_string())
+    let limits: tanit_engine::plugin::HostLimits = serde_json::from_slice(bytes).map_err(|e| format!("--plugin-limits: {e}"))?;
+    tanit_engine::plugin::configure_process_host_limits(limits).map_err(|e| e.to_string())
 }
 
 /// `--plugins-dir DIR` (or `--plugins-dir=DIR`): the local sessions' plugins folder.
@@ -686,7 +685,7 @@ fn plugins_dir(args: &mut Vec<String>) -> Result<(), String> {
     if dir.is_none() && !keep {
         return Ok(());
     }
-    solidcraft_engine::plugin::configure_process_plugins(dir, keep).map_err(|e| e.to_string())
+    tanit_engine::plugin::configure_process_plugins(dir, keep).map_err(|e| e.to_string())
 }
 
 fn pretty(v: &Value) -> String {
@@ -743,8 +742,8 @@ fn wants_help(args: &[String]) -> bool {
 pub fn read_json(path: &str) -> Result<Value, String> {
     // Through the engine's file access, which refuses anything that is not a regular file and
     // reads no more than the cap: a character device or a FIFO would otherwise never end.
-    let s = solidcraft_engine::io::vfs::read_to_string(path, solidcraft_engine::io::limits::max_design_bytes())
-        .map_err(|e| format!("{path}: {}", solidcraft_engine::io::limits::explain(solidcraft_engine::io::limits::Kind::Design, e)))?;
+    let s = tanit_engine::io::vfs::read_to_string(path, tanit_engine::io::limits::max_design_bytes())
+        .map_err(|e| format!("{path}: {}", tanit_engine::io::limits::explain(tanit_engine::io::limits::Kind::Design, e)))?;
     serde_json::from_str(&s).map_err(|e| format!("{path}: {e}"))
 }
 
@@ -776,7 +775,7 @@ fn script_path(path: &str) -> Result<(), String> {
 /// Read a JSON document from stdin, capped at the design size limit (`--max-file-size` raises it).
 fn read_stdin_json() -> Result<Value, String> {
     use std::io::Read as _;
-    let limit = solidcraft_engine::io::limits::max_design_bytes();
+    let limit = tanit_engine::io::limits::max_design_bytes();
     let take_cap = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
     let mut bytes = Vec::new();
     std::io::stdin().lock().take(take_cap).read_to_end(&mut bytes).map_err(|e| format!("stdin: {e}"))?;
@@ -789,13 +788,13 @@ fn read_stdin_json() -> Result<Value, String> {
 
 /// A session from a design file, a STEP/3MF/STL file, a point cloud, a command script, or an oracle recipe.
 pub fn load(path: &str) -> Result<Session, String> {
-    load_checked(path, solidcraft_engine::schema::ParamCheck::Off)
+    load_checked(path, tanit_engine::schema::ParamCheck::Off)
 }
 
 /// `load`, with scripts and recipes run at the parameter-check level `check`, which the
 /// session keeps.
-fn load_checked(path: &str, check: solidcraft_engine::schema::ParamCheck) -> Result<Session, String> {
-    load_with(path, check, solidcraft_engine::kernel::Validation::default(), Next::Other)
+fn load_checked(path: &str, check: tanit_engine::schema::ParamCheck) -> Result<Session, String> {
+    load_with(path, check, tanit_engine::kernel::Validation::default(), Next::Other)
 }
 
 /// What a command does first with the design it loads: what it can start on while the imports'
@@ -812,8 +811,8 @@ enum Next {
 /// the session keeps; `next` is what the caller does with the design first.
 fn load_with(
     path: &str,
-    check: solidcraft_engine::schema::ParamCheck,
-    validation: solidcraft_engine::kernel::Validation,
+    check: tanit_engine::schema::ParamCheck,
+    validation: tanit_engine::kernel::Validation,
     next: Next,
 ) -> Result<Session, String> {
     let mut s = read_session(path, check, validation)?;
@@ -843,7 +842,7 @@ fn settle_import_checks_before(s: &mut Session, next: Next) {
     {
         let bodies: Vec<_> = state.bodies.iter().collect();
         // Errors are left to the measure that reports them; the checks run on their own threads.
-        let _ = solidcraft_engine::kernel::map_on_threads(&bodies, 16, |b| b.measure());
+        let _ = tanit_engine::kernel::map_on_threads(&bodies, 16, |b| b.measure());
     }
     for (_, checks) in s.model.running_import_checks() {
         checks.wait();
@@ -851,22 +850,18 @@ fn settle_import_checks_before(s: &mut Session, next: Next) {
     s.settle_import_checks();
 }
 
-fn read_session(
-    path: &str,
-    check: solidcraft_engine::schema::ParamCheck,
-    validation: solidcraft_engine::kernel::Validation,
-) -> Result<Session, String> {
+fn read_session(path: &str, check: tanit_engine::schema::ParamCheck, validation: tanit_engine::kernel::Validation) -> Result<Session, String> {
     // Designs with a newer format or cyclic links still open. Keep stdout for the caller.
-    let warn = |warning: &str| solidcraft_engine::note!("{path}: warning: {warning}");
+    let warn = |warning: &str| tanit_engine::note!("{path}: warning: {warning}");
     let mut s = Session::default();
     s.param_check = check;
     s.set_validation(validation);
-    if solidcraft_engine::io::is_step_path(path) || solidcraft_engine::io::is_mesh_path(path) || solidcraft_engine::io::is_point_cloud_path(path) {
+    if tanit_engine::io::is_step_path(path) || tanit_engine::io::is_mesh_path(path) || tanit_engine::io::is_point_cloud_path(path) {
         s.execute("doc.open", &json!({"path": path})).map_err(|e| e.to_string())?;
         return Ok(s);
     }
-    let bytes = solidcraft_engine::io::limits::read(path, solidcraft_engine::io::limits::Kind::Design).map_err(|e| format!("{path}: {e}"))?;
-    if solidcraft_engine::io::is_design_container(&bytes) {
+    let bytes = tanit_engine::io::limits::read(path, tanit_engine::io::limits::Kind::Design).map_err(|e| format!("{path}: {e}"))?;
+    if tanit_engine::io::is_design_container(&bytes) {
         // As Open (and `bench-open`) reads it: with the model the file keeps, so a design saved
         // with its model is not evaluated again (a 226-feature design took two minutes to open
         // for a one-line export). The model is taken only when every feature's fingerprint
@@ -874,25 +869,25 @@ fn read_session(
         // A file with provenance gives no model: it is evaluated from its timeline, never from a
         // cache the signature does not cover (as `doc.open`). Read from the bytes already read, so
         // the model and that decision come from one file.
-        let (doc, saved) = solidcraft_engine::io::read_design_with_model(&bytes).map_err(|e| format!("{path}: {e}"))?;
+        let (doc, saved) = tanit_engine::io::read_design_with_model(&bytes).map_err(|e| format!("{path}: {e}"))?;
         // `--profile` (or SOLIDCRAFT_PROFILE) records the evaluation, as before the model was taken.
         // Asked of this command, not read off the process-wide profiler, which a kernel case
         // running beside it switches on too.
         let saved = if profiling::asked() { None } else { saved };
         for warning in
-            solidcraft_engine::cmd::component_link_open_warning(&doc, path).into_iter().chain(doc.newer_file.iter().flat_map(|file| file.warnings()))
+            tanit_engine::cmd::component_link_open_warning(&doc, path).into_iter().chain(doc.newer_file.iter().flat_map(|file| file.warnings()))
         {
             warn(&warning);
         }
         let mut session = Session::opened_at_validating(doc, saved.as_ref(), Some(path), validation);
         // As a window's `doc.open` sets it: the file's stamp, so `doc.info`'s `disk` says what
         // was read from the file, on the command line as in the window (#30605).
-        session.disk = solidcraft_engine::io::design_lock::stamp(path);
+        session.disk = tanit_engine::io::design_lock::stamp(path);
         session.param_check = check;
         return Ok(session);
     }
     let v: Value = serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?;
-    if v.get("format").and_then(Value::as_str).is_some_and(|f| solidcraft_engine::doc::format::version_of(f).is_some()) {
+    if v.get("format").and_then(Value::as_str).is_some_and(|f| tanit_engine::doc::format::version_of(f).is_some()) {
         let opened = s.execute("doc.open", &json!({"path": path})).map_err(|e| e.to_string())?;
         for warning in opened["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str) {
             warn(warning);
@@ -915,9 +910,9 @@ fn script_of(v: Value) -> Result<Value, String> {
 /// the save goes ahead as before, and stderr says who has it open, since that app goes on
 /// showing the design it opened and its next `file.save` is refused.
 fn warn_if_open_elsewhere(path: &str) {
-    use solidcraft_engine::io::design_lock;
+    use tanit_engine::io::design_lock;
     if let Some(lock) = design_lock::held_elsewhere(std::path::Path::new(path), design_lock::now_secs()) {
-        solidcraft_engine::note!(
+        tanit_engine::note!(
             "{path}: warning: open in TANIT {} by {} on {}; saved all the same, and that window still shows the design it opened",
             lock.app,
             lock.user,
@@ -928,7 +923,7 @@ fn warn_if_open_elsewhere(path: &str) {
 
 fn print_file_warnings(path: &str, reply: &Value) {
     for warning in reply.get("warnings").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
-        solidcraft_engine::note!("{path}: warning: {warning}");
+        tanit_engine::note!("{path}: warning: {warning}");
     }
 }
 
@@ -984,27 +979,25 @@ fn note_lost_references(r: &Value, lost: &mut Vec<String>) {
 /// Step `step`'s `param_warnings` and plugin warnings on stderr, one per line, named after the script at `path`.
 fn print_param_warnings(path: &str, step: usize, r: &Value) {
     for w in r.get("param_warnings").and_then(Value::as_array).into_iter().flatten() {
-        solidcraft_engine::note!("{path}: step {}: {}", step + 1, w.as_str().unwrap_or_default());
+        tanit_engine::note!("{path}: step {}: {}", step + 1, w.as_str().unwrap_or_default());
     }
     for m in r.get("messages").and_then(Value::as_array).into_iter().flatten() {
         let level = m.get("level").and_then(Value::as_str).unwrap_or("info");
         let msg = m.get("message").and_then(Value::as_str).unwrap_or_default();
         if level == "warn" || level == "error" {
             let step_num = step + 1;
-            solidcraft_engine::note!("{path}: step {step_num}: {level}: {msg}");
+            tanit_engine::note!("{path}: step {step_num}: {level}: {msg}");
         }
     }
 }
 
 /// `--param-check off|warn|strict`: how calls that break a command's parameter contract are
 /// treated (docs/mcp.md); off when the option isn't given.
-fn parse_param_check(cmd: &str, args: &[String]) -> Result<solidcraft_engine::schema::ParamCheck, String> {
+fn parse_param_check(cmd: &str, args: &[String]) -> Result<tanit_engine::schema::ParamCheck, String> {
     match flag(args, "--param-check") {
         None if args.iter().any(|a| a == "--param-check") => Err(format!("{cmd}: --param-check wants off, warn or strict")),
-        None => Ok(solidcraft_engine::schema::ParamCheck::Off),
-        Some(v) => {
-            solidcraft_engine::schema::ParamCheck::parse(v).ok_or_else(|| format!("{cmd}: --param-check wants off, warn or strict, not `{v}`"))
-        }
+        None => Ok(tanit_engine::schema::ParamCheck::Off),
+        Some(v) => tanit_engine::schema::ParamCheck::parse(v).ok_or_else(|| format!("{cmd}: --param-check wants off, warn or strict, not `{v}`")),
     }
 }
 
@@ -1077,12 +1070,12 @@ fn is_script(path: &str) -> bool {
     if script_path(path).is_err() {
         return false;
     }
-    let Ok(bytes) = solidcraft_engine::io::vfs::read(path, solidcraft_engine::io::limits::max_design_bytes()) else { return false };
-    if solidcraft_engine::io::is_design_container(&bytes) {
+    let Ok(bytes) = tanit_engine::io::vfs::read(path, tanit_engine::io::limits::max_design_bytes()) else { return false };
+    if tanit_engine::io::is_design_container(&bytes) {
         return false;
     }
     serde_json::from_slice::<Value>(&bytes)
-        .is_ok_and(|v| !v.get("format").and_then(Value::as_str).is_some_and(|f| solidcraft_engine::doc::format::version_of(f).is_some()))
+        .is_ok_and(|v| !v.get("format").and_then(Value::as_str).is_some_and(|f| tanit_engine::doc::format::version_of(f).is_some()))
 }
 
 /// `--json-out FILE`: where the JSON a command prints goes instead of stdout.
@@ -1249,12 +1242,12 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
         let quiet = args.iter().any(|a| a == "--quiet");
         // A body left out of the file is said whatever --quiet says: a part is missing from it.
         for line in skipped_body_lines(out, &reply) {
-            solidcraft_engine::note!("{line}");
+            tanit_engine::note!("{line}");
         }
         if !quiet {
             for w in reply.get("warnings").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
                 if !w.contains(SKIPPED_NOTE) {
-                    solidcraft_engine::note!("{out}: warning: {w}");
+                    tanit_engine::note!("{out}: warning: {w}");
                 }
             }
         }
@@ -1268,7 +1261,7 @@ fn cmd_run(args: &[String]) -> Result<(), String> {
     if saves_only && !args.iter().any(|a| a == "--quiet") && !allow_errors {
         for r in &s.model.results {
             if let Some(e) = r.error.as_ref().filter(|e| lost.contains(&lost_text(&r.name, e))) {
-                solidcraft_engine::note!("warning: {}", lost_text(&r.name, e));
+                tanit_engine::note!("warning: {}", lost_text(&r.name, e));
             }
         }
     }
@@ -1366,8 +1359,8 @@ fn run_from_script_directory(args: &[String]) -> Result<(), String> {
 fn open_overriding(
     base: Option<&str>,
     path: Option<&String>,
-    check: solidcraft_engine::schema::ParamCheck,
-    validation: solidcraft_engine::kernel::Validation,
+    check: tanit_engine::schema::ParamCheck,
+    validation: tanit_engine::kernel::Validation,
     cmd: &str,
     overrides: &[(String, String)],
     lost: &mut Vec<String>,
@@ -1532,7 +1525,7 @@ fn export_quality<'a>(cmd: &str, args: &'a [String]) -> Result<Option<&'a str>, 
         return Err(format!("{cmd}: --quality is given more than once"));
     }
     match flag(args, "--quality") {
-        Some(q) if solidcraft_engine::io::MeshQuality::from_name(q).is_some() => Ok(Some(q)),
+        Some(q) if tanit_engine::io::MeshQuality::from_name(q).is_some() => Ok(Some(q)),
         Some(q) => Err(format!("{cmd}: --quality must be standard, fine or finest, not `{q}`")),
         None => Ok(None),
     }
@@ -1545,23 +1538,20 @@ fn export_chord(cmd: &str, args: &[String]) -> Result<Option<f64>, String> {
         return Err(format!("{cmd}: --chord is given more than once"));
     }
     match flag(args, "--chord") {
-        Some(raw) => raw.parse::<f64>().ok().filter(|&mm| solidcraft_engine::io::MeshQuality::from_chord(mm).is_some()).map(Some).ok_or_else(|| {
-            format!(
-                "{cmd}: --chord must be a number of mm from {} to {}, not `{raw}`",
-                solidcraft_engine::io::MIN_CHORD,
-                solidcraft_engine::io::MAX_CHORD
-            )
+        Some(raw) => raw.parse::<f64>().ok().filter(|&mm| tanit_engine::io::MeshQuality::from_chord(mm).is_some()).map(Some).ok_or_else(|| {
+            format!("{cmd}: --chord must be a number of mm from {} to {}, not `{raw}`", tanit_engine::io::MIN_CHORD, tanit_engine::io::MAX_CHORD)
         }),
         None => Ok(None),
     }
 }
 
 /// `--validation MODE` (`diagnostics.validation`): the default, each_feature, when not given.
-fn validation_flag(cmd: &str, args: &[String]) -> Result<solidcraft_engine::kernel::Validation, String> {
+fn validation_flag(cmd: &str, args: &[String]) -> Result<tanit_engine::kernel::Validation, String> {
     match flag(args, "--validation") {
-        Some(m) => solidcraft_engine::kernel::Validation::parse(m)
-            .ok_or_else(|| format!("{cmd}: --validation must be each_step, each_feature or off, not `{m}`")),
-        None => Ok(solidcraft_engine::kernel::Validation::default()),
+        Some(m) => {
+            tanit_engine::kernel::Validation::parse(m).ok_or_else(|| format!("{cmd}: --validation must be each_step, each_feature or off, not `{m}`"))
+        }
+        None => Ok(tanit_engine::kernel::Validation::default()),
     }
 }
 
@@ -1597,12 +1587,11 @@ fn lost_text(name: &str, error: &str) -> String {
 /// With `skip_newer_features`, a feature from a newer TANIT that this build can't rebuild
 /// doesn't count.
 fn timeline_ok(s: &Session, skip_newer_features: bool, lost: &[String], what_now: &str) -> Result<(), String> {
-    let newer = |id: u64| {
-        skip_newer_features && s.doc.feature(id).is_some_and(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::NewerFileFeature { .. }))
-    };
+    let newer =
+        |id: u64| skip_newer_features && s.doc.feature(id).is_some_and(|f| matches!(f.kind, tanit_engine::doc::FeatureKind::NewerFileFeature { .. }));
     // A feature `component.update_links` left failing, with the very error it warned about, is not
     // skipped when the error has changed since: that failure is a different one.
-    let skipped = |r: &solidcraft_engine::doc::FeatureResult| newer(r.id) || r.error.as_ref().is_some_and(|e| lost.contains(&lost_text(&r.name, e)));
+    let skipped = |r: &tanit_engine::doc::FeatureResult| newer(r.id) || r.error.as_ref().is_some_and(|e| lost.contains(&lost_text(&r.name, e)));
     let failed: Vec<String> =
         s.model.results.iter().filter(|r| !skipped(r)).filter_map(|r| r.error.as_ref().map(|e| format!("  {}: {e}", r.name))).collect();
     if failed.is_empty() {
@@ -1644,8 +1633,8 @@ fn cmd_skill(args: &[String]) -> Result<(), String> {
     }
     let text = match args {
         [] => skill_list(),
-        [name] => solidcraft_mcp::skill_file(name, "SKILL.md").map_err(|e| format!("skill: {e}"))?.to_owned(),
-        [name, file] => solidcraft_mcp::skill_file(name, file).map_err(|e| format!("skill: {e}"))?.to_owned(),
+        [name] => tanit_mcp::skill_file(name, "SKILL.md").map_err(|e| format!("skill: {e}"))?.to_owned(),
+        [name, file] => tanit_mcp::skill_file(name, file).map_err(|e| format!("skill: {e}"))?.to_owned(),
         _ => return Err("skill takes a guide's name and one of its files, at most".into()),
     };
     // Written, not print!ed: a closed pipe (`| head`) is not a crash, but any other failed write is
@@ -1660,9 +1649,9 @@ fn cmd_skill(args: &[String]) -> Result<(), String> {
 /// What `skill` prints alone: each guide, the `description` its `SKILL.md` opens with, and its files.
 fn skill_list() -> String {
     let mut s = String::from("Guides for AI agents, built into this program. Print one with `solidcraft-cli skill NAME [FILE]`.\n");
-    for (name, files) in solidcraft_mcp::skills() {
+    for (name, files) in tanit_mcp::skills() {
         s.push_str(&format!("\n{name}\n"));
-        if let Some(d) = solidcraft_mcp::skill_file(name, "SKILL.md").ok().and_then(skill_description) {
+        if let Some(d) = tanit_mcp::skill_file(name, "SKILL.md").ok().and_then(skill_description) {
             s.push_str(&format!("  {d}\n"));
         }
         s.push_str(&format!("  files: {}\n", files.join(", ")));
@@ -1764,7 +1753,7 @@ fn cmd_eval(args: &[String]) -> Result<(), String> {
     let mut s = open_overriding(
         flag(args, "--in"),
         path,
-        solidcraft_engine::schema::ParamCheck::Off,
+        tanit_engine::schema::ParamCheck::Off,
         validation,
         "eval",
         &overrides,
@@ -1827,10 +1816,10 @@ fn cmd_script(args: &[String]) -> Result<(), String> {
     let out = flag(args, "--out");
     let r = s.execute("timeline.export_script", &json!({"path": out})).map_err(|e| e.to_string())?;
     for what in r["omitted"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        solidcraft_engine::note!("note: the script leaves out {what}");
+        tanit_engine::note!("note: the script leaves out {what}");
     }
     match out {
-        Some(out) => solidcraft_engine::note!("{out}: {} steps", r["steps"]),
+        Some(out) => tanit_engine::note!("{out}: {} steps", r["steps"]),
         None => println!("{}", pretty(&r["script"])),
     }
     Ok(())
@@ -1839,7 +1828,7 @@ fn cmd_script(args: &[String]) -> Result<(), String> {
 /// `export-snapshot`: a design file evaluated at the given parameter values and written as the
 /// exchange snapshot's JSON (solidcraft-exchange).
 fn cmd_export_snapshot(args: &[String]) -> Result<(), String> {
-    use solidcraft_exchange::{BodyName, Edit, FeatureId, Options, Override, Tolerance};
+    use tanit_exchange::{BodyName, Edit, FeatureId, Options, Override, Tolerance};
     known_args(
         "export-snapshot",
         args,
@@ -1849,9 +1838,9 @@ fn cmd_export_snapshot(args: &[String]) -> Result<(), String> {
     )?;
     let path = one_positional("export-snapshot", "one design", "", args)?.ok_or_else(|| command_usage("export-snapshot", &[]))?;
     let out = flag(args, "--out").ok_or("export-snapshot: --out FILE is required")?;
-    let bytes = solidcraft_engine::io::vfs::read(path, solidcraft_engine::io::limits::max_design_bytes())
-        .map_err(|e| format!("{path}: {}", solidcraft_engine::io::limits::explain(solidcraft_engine::io::limits::Kind::Design, e)))?;
-    let design = solidcraft_exchange::open(&bytes).map_err(|e| format!("{path}: {e}"))?;
+    let bytes = tanit_engine::io::vfs::read(path, tanit_engine::io::limits::max_design_bytes())
+        .map_err(|e| format!("{path}: {}", tanit_engine::io::limits::explain(tanit_engine::io::limits::Kind::Design, e)))?;
+    let design = tanit_exchange::open(&bytes).map_err(|e| format!("{path}: {e}"))?;
     let mut options = Options::default();
     let params = design.parameters();
     for p in flags(args, "--param") {
@@ -1881,7 +1870,7 @@ fn cmd_export_snapshot(args: &[String]) -> Result<(), String> {
         edits.push(Edit::Suppress(FeatureId(n)));
     }
     if let Some(file) = flag(args, "--edits") {
-        let text = solidcraft_engine::io::vfs::read(file, 16 << 20).map_err(|e| format!("{file}: {e}"))?;
+        let text = tanit_engine::io::vfs::read(file, 16 << 20).map_err(|e| format!("{file}: {e}"))?;
         edits.extend(serde_json::from_slice::<Vec<Edit>>(&text).map_err(|e| format!("{file}: edits: {e}"))?);
     }
     if !edits.is_empty() {
@@ -1891,20 +1880,20 @@ fn cmd_export_snapshot(args: &[String]) -> Result<(), String> {
         options = options.with_record(true);
     }
     let snapshot = design.snapshot(&options).map_err(|e| format!("{path}: {e}"))?;
-    let mut text = solidcraft_exchange::to_json(&snapshot).map_err(|e| e.to_string())?;
+    let mut text = tanit_exchange::to_json(&snapshot).map_err(|e| e.to_string())?;
     text.push('\n');
-    solidcraft_engine::io::write_atomic(std::path::Path::new(out), text.as_bytes(), false).map_err(|e| format!("{out}: {e}"))?;
+    tanit_engine::io::write_atomic(std::path::Path::new(out), text.as_bytes(), false).map_err(|e| format!("{out}: {e}"))?;
     let faces: usize = snapshot.bodies.iter().map(|b| b.faces.len()).sum();
     let triangles: usize = snapshot.bodies.iter().flat_map(|b| &b.faces).map(|f| f.triangles.len()).sum();
-    solidcraft_engine::note!("{out}: {} bodies, {faces} faces, {triangles} triangles", snapshot.bodies.len());
+    tanit_engine::note!("{out}: {} bodies, {faces} faces, {triangles} triangles", snapshot.bodies.len());
     Ok(())
 }
 
 /// `gpu`: the headless adapter survey and the policy's pick.
 fn cmd_gpu(args: &[String]) -> Result<(), String> {
-    use solidcraft_viewport_gpu::select::{Policy, survey};
+    use tanit_viewport_gpu::select::{Policy, survey};
     let policy = match args {
-        [] => solidcraft_gpu::env::policy()?,
+        [] => tanit_gpu::env::policy()?,
         [flag, v] if flag == "--policy" => Policy::parse(v).ok_or_else(|| format!("--policy must be auto, hardware, software or cpu, not `{v}`"))?,
         _ => return Err("usage: solidcraft-cli gpu [--policy auto|hardware|software|cpu]".into()),
     };
@@ -1924,8 +1913,8 @@ fn cmd_gpu(args: &[String]) -> Result<(), String> {
         }))
     );
     match s.lands_on {
-        Some(solidcraft_viewport_gpu::select::Landing::Cpu) => {
-            solidcraft_engine::note!("warning: {}", solidcraft_engine::capture::CPU_WARNING);
+        Some(tanit_viewport_gpu::select::Landing::Cpu) => {
+            tanit_engine::note!("warning: {}", tanit_engine::capture::CPU_WARNING);
             Ok(())
         }
         Some(_) => Ok(()),
@@ -1938,36 +1927,35 @@ fn cmd_gpu(args: &[String]) -> Result<(), String> {
 /// picture; under `auto` with no qualifying adapter (or `cpu`), the CPU rasterizer, and the
 /// picture says so. Under `hardware` or `software` with no such adapter a picture fails with an
 /// error that names the policy.
-struct CliSequence(solidcraft_viewport_gpu::capture::CaptureSequence);
+struct CliSequence(tanit_viewport_gpu::capture::CaptureSequence);
 
-impl solidcraft_engine::capture::Sequence for CliSequence {
+impl tanit_engine::capture::Sequence for CliSequence {
     fn render(
         &mut self,
-        cam: &solidcraft_viewport::Camera,
-        motions: &[solidcraft_engine::capture::SlotMotion],
-    ) -> Result<solidcraft_engine::capture::Picture, String> {
+        cam: &tanit_viewport::Camera,
+        motions: &[tanit_engine::capture::SlotMotion],
+    ) -> Result<tanit_engine::capture::Picture, String> {
         let renderer = self.0.renderer();
         let rgba = self.0.render(cam, motions).map_err(|e| e.to_string())?;
         if !self.0.is_transparent() && !rgba.is_empty() && rgba.len().is_multiple_of(4) && rgba.iter().skip(3).step_by(4).all(|&alpha| alpha == 0) {
             return Err("GPU picture was fully transparent".into());
         }
-        Ok(solidcraft_engine::capture::Picture { rgba, renderer })
+        Ok(tanit_engine::capture::Picture { rgba, renderer })
     }
 }
 
 fn install_renderer() {
-    solidcraft_engine::capture::install(std::sync::Arc::new(|scene, cam, w, h| {
-        let (rgba, renderer) = solidcraft_gpu::env::headless_rgba(scene, cam, w, h)?;
-        Ok(solidcraft_engine::capture::Picture { rgba, renderer })
+    tanit_engine::capture::install(std::sync::Arc::new(|scene, cam, w, h| {
+        let (rgba, renderer) = tanit_gpu::env::headless_rgba(scene, cam, w, h)?;
+        Ok(tanit_engine::capture::Picture { rgba, renderer })
     }));
-    solidcraft_engine::capture::install_sequence(std::sync::Arc::new(|scene, w, h| {
-        Ok(solidcraft_gpu::env::headless_sequence(scene, w, h)?
-            .map(|seq| Box::new(CliSequence(seq)) as Box<dyn solidcraft_engine::capture::Sequence>))
+    tanit_engine::capture::install_sequence(std::sync::Arc::new(|scene, w, h| {
+        Ok(tanit_gpu::env::headless_sequence(scene, w, h)?.map(|seq| Box::new(CliSequence(seq)) as Box<dyn tanit_engine::capture::Sequence>))
     }));
 }
 
 fn cmd_snapshot(args: &[String]) -> Result<(), String> {
-    use solidcraft_engine::capture;
+    use tanit_engine::capture;
 
     install_renderer();
     known_args(
@@ -2016,7 +2004,7 @@ fn cmd_snapshot(args: &[String]) -> Result<(), String> {
     // The display quality the bodies are meshed at, as the app's Display Quality setting: set
     // before the design opens, so every display plan is made at it.
     if let Some(q) = flag(args, "--quality") {
-        use solidcraft_engine::doc::display_quality::{DisplayQuality, set_current};
+        use tanit_engine::doc::display_quality::{DisplayQuality, set_current};
         let level = DisplayQuality::parse(q).ok_or_else(|| {
             let ids: Vec<&str> = DisplayQuality::ALL.iter().map(|q| q.id()).collect();
             format!("--quality must be one of {}, not `{q}`", ids.join(", "))
@@ -2026,8 +2014,8 @@ fn cmd_snapshot(args: &[String]) -> Result<(), String> {
     let mut s = open_overriding(
         flag(args, "--in"),
         path,
-        solidcraft_engine::schema::ParamCheck::Off,
-        solidcraft_engine::kernel::Validation::default(),
+        tanit_engine::schema::ParamCheck::Off,
+        tanit_engine::kernel::Validation::default(),
         "snapshot",
         &overrides,
         &mut Vec::new(),
@@ -2053,10 +2041,10 @@ fn cmd_snapshot(args: &[String]) -> Result<(), String> {
     }
     let cam = match s.camera {
         Some(cam) => cam,
-        None => solidcraft_engine::view::home_camera(&s).map_err(|e| e.to_string())?,
+        None => tanit_engine::view::home_camera(&s).map_err(|e| e.to_string())?,
     };
     let guides = Guides { grid: !args.iter().any(|a| a == "--no-grid"), axes: !args.iter().any(|a| a == "--no-axes") };
-    let mut scene = solidcraft_engine::view::scene_with_guides(&s, &cam, &s.section, guides).map_err(|e| e.to_string())?;
+    let mut scene = tanit_engine::view::scene_with_guides(&s, &cam, &s.section, guides).map_err(|e| e.to_string())?;
     let transparent = args.iter().any(|a| a == "--transparent");
     let (png, labels) = if label_bodies {
         let (png, labels) = capture::png_with_body_labels(&s, &mut scene, &cam, w, h, transparent)?;
@@ -2072,7 +2060,7 @@ fn cmd_snapshot(args: &[String]) -> Result<(), String> {
         labels.write_to(&mut reply);
     }
     if let Some(w) = capture::warning(png.renderer) {
-        solidcraft_engine::note!("warning: {w}");
+        tanit_engine::note!("warning: {w}");
         reply["warning"] = json!(w);
     }
     println!("{}", pretty(&reply));
@@ -2097,7 +2085,7 @@ fn cmd_icon(args: &[String]) -> Result<(), String> {
 }
 
 fn icon_png(size: usize) -> Result<Vec<u8>, String> {
-    solidcraft_viewport::png(size, size, app_icon::rgba(size)?).ok_or_else(|| "icon: PNG encoding failed".to_string())
+    tanit_viewport::png(size, size, app_icon::rgba(size)?).ok_or_else(|| "icon: PNG encoding failed".to_string())
 }
 
 /// A Windows icon file holding PNG images (Vista and later read these).
@@ -2186,7 +2174,7 @@ fn cmd_exec(args: &[String]) -> Result<(), String> {
 /// again ([`program`]): under a package's launcher (`solidcraft --cli`) that is the launcher, not
 /// the app's executable, which would open the window (#29089).
 fn cmd_mcp_setup(args: &[String]) -> Result<(), String> {
-    use solidcraft_engine::agent_setup as setup;
+    use tanit_engine::agent_setup as setup;
     let program = program()?;
     let cli = setup::plain_path(&program.canonicalize().unwrap_or(program));
     let exe = setup::lasting_cli(&cli).ok_or(setup::NO_LASTING_CLI)?;
@@ -2198,32 +2186,23 @@ fn cmd_mcp_setup(args: &[String]) -> Result<(), String> {
 }
 
 const MCP_HTTP_VALUED_FLAGS: &[&str] = &["--http", "--http-token-file", "--http-info-file"];
-const MCP_VALUED_FLAGS: &[&str] = &[
-    "--in",
-    "--connect",
-    "--token",
-    "--allow-path",
-    "--param-check",
-    "--http",
-    "--http-token-file",
-    "--http-info-file",
-    solidcraft_mcp::STEP_LOG_FLAG,
-];
+const MCP_VALUED_FLAGS: &[&str] =
+    &["--in", "--connect", "--token", "--allow-path", "--param-check", "--http", "--http-token-file", "--http-info-file", tanit_mcp::STEP_LOG_FLAG];
 const MCP_SWITCH_FLAGS: &[&str] = &[
     "--headless",
     "--allow-any-path",
     "--require-allow-path",
     "--render-gpu",
-    solidcraft_mcp::COMPACT_FLAG,
-    solidcraft_mcp::STRUCTURED_FLAG,
-    solidcraft_mcp::ALL_TOOLS_FLAG,
-    solidcraft_mcp::STEP_MODE_FLAG,
+    tanit_mcp::COMPACT_FLAG,
+    tanit_mcp::STRUCTURED_FLAG,
+    tanit_mcp::ALL_TOOLS_FLAG,
+    tanit_mcp::STEP_MODE_FLAG,
 ];
 
 struct McpHttpArgs {
     addr: std::net::SocketAddr,
     token: String,
-    token_source: solidcraft_mcp::http::TokenSource,
+    token_source: tanit_mcp::http::TokenSource,
     info_file: Option<std::path::PathBuf>,
 }
 
@@ -2265,12 +2244,12 @@ fn parse_mcp_http_args(args: &[String]) -> Result<Option<McpHttpArgs>, String> {
         }
         return Ok(None);
     };
-    let addr = solidcraft_mcp::http::parse_loopback_addr(raw_addr).map_err(|e| format!("mcp: {e}"))?;
-    let (token, token_source) = solidcraft_mcp::http::resolve_token_from_env(token_file.as_deref()).map_err(|e| format!("mcp: {e}"))?;
-    if token_source == solidcraft_mcp::http::TokenSource::Generated && info_file.is_none() {
+    let addr = tanit_mcp::http::parse_loopback_addr(raw_addr).map_err(|e| format!("mcp: {e}"))?;
+    let (token, token_source) = tanit_mcp::http::resolve_token_from_env(token_file.as_deref()).map_err(|e| format!("mcp: {e}"))?;
+    if token_source == tanit_mcp::http::TokenSource::Generated && info_file.is_none() {
         return Err(format!(
             "mcp: --http requires --http-info-file FILE when no bearer token is supplied (or pass --http-token-file FILE or {}); generated tokens are not printed to stderr",
-            solidcraft_mcp::http::TOKEN_ENV
+            tanit_mcp::http::TOKEN_ENV
         ));
     }
     Ok(Some(McpHttpArgs { addr, token, token_source, info_file }))
@@ -2279,7 +2258,7 @@ fn parse_mcp_http_args(args: &[String]) -> Result<Option<McpHttpArgs>, String> {
 /// MCP server on stdio or local loopback Streamable HTTP (`--http`): headless (optionally starting
 /// from a design or script) or bridged to a running app's control port. On stdio, stdout carries
 /// only protocol messages. Files the agent's tool calls reach are confined to
-/// `solidcraft_mcp::agent_scope` unless `--allow-any-path` is given.
+/// `tanit_mcp::agent_scope` unless `--allow-any-path` is given.
 fn cmd_mcp(args: &[String]) -> Result<(), String> {
     if matches!(args.first().map(String::as_str), Some("setup" | "install")) {
         return cmd_mcp_setup(&args[1..]);
@@ -2300,18 +2279,18 @@ fn cmd_mcp(args: &[String]) -> Result<(), String> {
         return Err("mcp: --render-gpu installs a headless image host; a connected application owns its own device".into());
     }
     install_renderer();
-    let options = solidcraft_mcp::Options::from_args_and_env(args).map_err(|e| format!("mcp: {e}"))?;
+    let options = tanit_mcp::Options::from_args_and_env(args).map_err(|e| format!("mcp: {e}"))?;
     if options.compact {
-        solidcraft_engine::note!("solidcraft mcp: compact output (inspect_design summarises sketches; tool JSON is not pretty-printed)");
+        tanit_engine::note!("solidcraft mcp: compact output (inspect_design summarises sketches; tool JSON is not pretty-printed)");
     }
     let allowed: Vec<std::path::PathBuf> = flags(args, "--allow-path").into_iter().map(std::path::PathBuf::from).collect();
-    let scope = (!args.iter().any(|a| a == "--allow-any-path")).then(|| solidcraft_mcp::agent_scope(allowed.iter().cloned()));
+    let scope = (!args.iter().any(|a| a == "--allow-any-path")).then(|| tanit_mcp::agent_scope(allowed.iter().cloned()));
     if let Some(s) = &scope {
         // A folder that was given but can't be used is said so (#16662); with --require-allow-path, one that leaves the
         // agent with nothing it asked for stops the start rather than serving a scope it didn't mean.
-        let ignored: Vec<&solidcraft_engine::io::vfs::RejectedRoot> = s.rejected().iter().filter(|r| allowed.contains(&r.path)).collect();
+        let ignored: Vec<&tanit_engine::io::vfs::RejectedRoot> = s.rejected().iter().filter(|r| allowed.contains(&r.path)).collect();
         for r in &ignored {
-            solidcraft_engine::note!("solidcraft mcp: allow-path {} ignored: {}", r.path.display(), r.reason);
+            tanit_engine::note!("solidcraft mcp: allow-path {} ignored: {}", r.path.display(), r.reason);
         }
         if !allowed.is_empty()
             && args.iter().any(|a| a == "--require-allow-path")
@@ -2325,27 +2304,27 @@ fn cmd_mcp(args: &[String]) -> Result<(), String> {
     }
     if let Some(s) = &scope {
         let roots: Vec<String> = s.roots().iter().map(|r| r.display().to_string()).collect();
-        solidcraft_engine::note!(
+        tanit_engine::note!(
             "solidcraft mcp: files limited to {} and the folders of designs opened or saved here (--allow-path DIR adds one, --allow-any-path lifts the limit)",
             roots.join(", ")
         );
         let design_dir = flag(args, "--in")
             .and_then(|p| std::path::Path::new(p).parent())
             .map(|d| if d.as_os_str().is_empty() { std::path::Path::new(".") } else { d });
-        if let Some(why) = design_dir.and_then(solidcraft_engine::io::vfs::design_folder_refusal) {
-            solidcraft_engine::note!("solidcraft mcp: the design's folder is left out because {why}; add it with --allow-path if you mean it");
+        if let Some(why) = design_dir.and_then(tanit_engine::io::vfs::design_folder_refusal) {
+            tanit_engine::note!("solidcraft mcp: the design's folder is left out because {why}; add it with --allow-path if you mean it");
         }
     }
-    let backend: Box<dyn solidcraft_mcp::Backend> = match (flag(args, "--connect"), flag(args, "--in")) {
+    let backend: Box<dyn tanit_mcp::Backend> = match (flag(args, "--connect"), flag(args, "--in")) {
         (Some(_), Some(_)) => return Err("mcp: use either --connect or --in, not both".into()),
         (Some(addr), None) => {
             let Some(port) = addr.rsplit_once(':').and_then(|(_, p)| p.parse::<u16>().ok()).filter(|p| *p != 0) else {
                 return Err(format!("mcp: --connect wants HOST:PORT, such as 127.0.0.1:7878, not `{addr}`"));
             };
             // Serve without the app too: the tools connect once it runs, and say it isn't until then.
-            let mut remote = solidcraft_mcp::Remote::new(addr, flag(args, "--token")).with_param_check(param_check);
+            let mut remote = tanit_mcp::Remote::new(addr, flag(args, "--token")).with_param_check(param_check);
             if let Err(e) = remote.try_connect() {
-                solidcraft_engine::note!(
+                tanit_engine::note!(
                     "solidcraft mcp: no TANIT app at {addr} yet ({e}); start it with `solidcraft --control {port}` \
                      (or SOLIDCRAFT_CONTROL_PORT={port}), tool calls connect once it runs"
                 );
@@ -2353,36 +2332,36 @@ fn cmd_mcp(args: &[String]) -> Result<(), String> {
             Box::new(remote)
         }
         (None, Some(path)) => {
-            let mut headless = solidcraft_mcp::Headless::new(load_checked(path, param_check)?);
+            let mut headless = tanit_mcp::Headless::new(load_checked(path, param_check)?);
             if render_gpu {
-                headless.session.register_render_job_host(solidcraft_gpu::path::host().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                headless.session.register_render_job_host(tanit_gpu::path::host().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
             }
             Box::new(headless)
         }
         (None, None) => {
             let auto = !args.iter().any(|a| a == "--headless");
             if auto && let Some(port) = discover_app() {
-                solidcraft_engine::note!("solidcraft mcp: bridged to the running app at 127.0.0.1:{port} (--headless starts a session of its own)");
+                tanit_engine::note!("solidcraft mcp: bridged to the running app at 127.0.0.1:{port} (--headless starts a session of its own)");
                 if render_gpu {
-                    solidcraft_engine::note!("solidcraft mcp: --render-gpu is ignored while bridged to the running app");
+                    tanit_engine::note!("solidcraft mcp: --render-gpu is ignored while bridged to the running app");
                 }
-                Box::new(solidcraft_mcp::Remote::new(&format!("127.0.0.1:{port}"), flag(args, "--token")).with_param_check(param_check))
+                Box::new(tanit_mcp::Remote::new(&format!("127.0.0.1:{port}"), flag(args, "--token")).with_param_check(param_check))
             } else {
-                let mut headless = solidcraft_mcp::Headless::default();
+                let mut headless = tanit_mcp::Headless::default();
                 headless.session.param_check = param_check;
                 if render_gpu {
-                    headless.session.register_render_job_host(solidcraft_gpu::path::host().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                    headless.session.register_render_job_host(tanit_gpu::path::host().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
                 }
                 if auto {
                     // The app may start after the agent: look for it again until there is work here.
-                    Box::new(solidcraft_mcp::Auto::new(headless, Box::new(discover_app), flag(args, "--token")).with_render_gpu(render_gpu))
+                    Box::new(tanit_mcp::Auto::new(headless, Box::new(discover_app), flag(args, "--token")).with_render_gpu(render_gpu))
                 } else {
                     Box::new(headless)
                 }
             }
         }
     };
-    let step_log = solidcraft_mcp::StepLog::named(flag(args, solidcraft_mcp::STEP_LOG_FLAG)).map_err(|e| format!("mcp: {e}"))?;
+    let step_log = tanit_mcp::StepLog::named(flag(args, tanit_mcp::STEP_LOG_FLAG)).map_err(|e| format!("mcp: {e}"))?;
     match http {
         Some(http) => serve_mcp_http(backend, scope, options, step_log, http),
         None => serve_mcp(backend, scope, options, step_log),
@@ -2390,15 +2369,15 @@ fn cmd_mcp(args: &[String]) -> Result<(), String> {
 }
 
 fn serve_mcp(
-    backend: Box<dyn solidcraft_mcp::Backend>,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
-    options: solidcraft_mcp::Options,
-    step_log: Option<solidcraft_mcp::StepLog>,
+    backend: Box<dyn tanit_mcp::Backend>,
+    scope: Option<tanit_engine::io::vfs::PathScope>,
+    options: tanit_mcp::Options,
+    step_log: Option<tanit_mcp::StepLog>,
 ) -> Result<(), String> {
     // Not the locked handles: the server reads stdin on a thread of its own (#14007).
     let stdin = std::io::BufReader::new(std::io::stdin());
     let stdout = std::io::stdout();
-    solidcraft_mcp::Server::new(backend)
+    tanit_mcp::Server::new(backend)
         .with_path_scope(scope)
         .with_options(options)
         .with_step_log(step_log)
@@ -2407,37 +2386,36 @@ fn serve_mcp(
 }
 
 fn serve_mcp_http(
-    backend: Box<dyn solidcraft_mcp::Backend>,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
-    options: solidcraft_mcp::Options,
-    step_log: Option<solidcraft_mcp::StepLog>,
+    backend: Box<dyn tanit_mcp::Backend>,
+    scope: Option<tanit_engine::io::vfs::PathScope>,
+    options: tanit_mcp::Options,
+    step_log: Option<tanit_mcp::StepLog>,
     http: McpHttpArgs,
 ) -> Result<(), String> {
-    let listener = solidcraft_mcp::http::bind_loopback(http.addr).map_err(|e| format!("mcp: {e}"))?;
+    let listener = tanit_mcp::http::bind_loopback(http.addr).map_err(|e| format!("mcp: {e}"))?;
     let local_addr = listener.local_addr().map_err(|e| format!("mcp: {e}"))?;
-    let url = solidcraft_mcp::http::endpoint_url(local_addr);
+    let url = tanit_mcp::http::endpoint_url(local_addr);
     let _info_guard = match &http.info_file {
-        Some(path) => Some(
-            solidcraft_mcp::http::write_info_file(path, &url, &http.token, std::process::id())
-                .map_err(|e| format!("mcp: {}: {e}", path.display()))?,
-        ),
+        Some(path) => {
+            Some(tanit_mcp::http::write_info_file(path, &url, &http.token, std::process::id()).map_err(|e| format!("mcp: {}: {e}", path.display()))?)
+        }
         None => None,
     };
-    solidcraft_engine::note!("solidcraft mcp: listening on {url} (loopback only, Bearer auth required)");
+    tanit_engine::note!("solidcraft mcp: listening on {url} (loopback only, Bearer auth required)");
     match &http.token_source {
-        solidcraft_mcp::http::TokenSource::File(path) => {
-            solidcraft_engine::note!("solidcraft mcp: bearer token loaded from {}", path.display());
+        tanit_mcp::http::TokenSource::File(path) => {
+            tanit_engine::note!("solidcraft mcp: bearer token loaded from {}", path.display());
         }
-        solidcraft_mcp::http::TokenSource::Env => {
-            solidcraft_engine::note!("solidcraft mcp: bearer token loaded from {}", solidcraft_mcp::http::TOKEN_ENV);
+        tanit_mcp::http::TokenSource::Env => {
+            tanit_engine::note!("solidcraft mcp: bearer token loaded from {}", tanit_mcp::http::TOKEN_ENV);
         }
-        solidcraft_mcp::http::TokenSource::Generated => {}
+        tanit_mcp::http::TokenSource::Generated => {}
     }
     if let Some(path) = &http.info_file {
-        solidcraft_engine::note!("solidcraft mcp: connection info written to {}", path.display());
+        tanit_engine::note!("solidcraft mcp: connection info written to {}", path.display());
     }
-    let config = solidcraft_mcp::http::HttpConfig::new(http.token);
-    solidcraft_mcp::Server::new(backend)
+    let config = tanit_mcp::http::HttpConfig::new(http.token);
+    tanit_mcp::Server::new(backend)
         .with_path_scope(scope)
         .with_options(options)
         .with_step_log(step_log)
@@ -2448,7 +2426,7 @@ fn serve_mcp_http(
 /// The port of the running desktop app: the one its discovery file names, if something listens
 /// there (a file left by an app that crashed names a closed port).
 fn discover_app() -> Option<u16> {
-    let port = solidcraft_engine::control_auth::APP.read_current_port()?;
+    let port = tanit_engine::control_auth::APP.read_current_port()?;
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(500)).ok().map(|_| port)
 }
@@ -2460,7 +2438,7 @@ fn cmd_save_stress(args: &[String]) -> Result<(), String> {
         return Err("usage: solidcraft-cli save-stress <path> <rounds>".into());
     };
     let mut s = Session::default();
-    let filler = (0..3000).map(|i| solidcraft_engine::doc::Param {
+    let filler = (0..3000).map(|i| tanit_engine::doc::Param {
         name: format!("p{i}"),
         expr: format!("{i} mm + 0.5 mm"),
         unit: "mm".into(),
@@ -2540,29 +2518,29 @@ fn bench_ops(mut s: Session, script: &str) -> Result<Session, String> {
 pub(crate) fn cmd_bench_open(args: &[String]) -> Result<(), String> {
     let path = args.first().ok_or("usage: solidcraft-cli bench-open <design.sc | part.step> [--parse-only]")?;
     let t = std::time::Instant::now();
-    let step = solidcraft_engine::io::is_step_path(path);
-    let kind = if step { solidcraft_engine::io::limits::Kind::Step } else { solidcraft_engine::io::limits::Kind::Design };
+    let step = tanit_engine::io::is_step_path(path);
+    let kind = if step { tanit_engine::io::limits::Kind::Step } else { tanit_engine::io::limits::Kind::Design };
     // As `doc.open` does: warned about, and read all the same, when it may need more memory than there is.
     if let Ok(size) = std::fs::metadata(path).map(|m| m.len())
-        && let Some(warning) = solidcraft_engine::io::limits::memory_warning(path, size)
+        && let Some(warning) = tanit_engine::io::limits::memory_warning(path, size)
     {
-        solidcraft_engine::note!("warning: {path}: {warning}");
+        tanit_engine::note!("warning: {path}: {warning}");
     }
-    let bytes = solidcraft_engine::io::limits::read(path, kind).map_err(|e| format!("{path}: {e}"))?;
+    let bytes = tanit_engine::io::limits::read(path, kind).map_err(|e| format!("{path}: {e}"))?;
     let read_ms = t.elapsed().as_secs_f64() * 1000.0;
     println!("{}", json!({"step": "read", "ms": read_ms, "bytes": bytes.len()}));
     let t = std::time::Instant::now();
     // The file as read, held until the timeline has evaluated it (as the import command does).
     let mut read = None;
     let (doc, saved) = if step {
-        let imported = solidcraft_engine::io::step_import_feature(&bytes, path).map_err(|e| e.to_string())?;
-        let mut doc = solidcraft_engine::doc::Document::new(&imported.name);
+        let imported = tanit_engine::io::step_import_feature(&bytes, path).map_err(|e| e.to_string())?;
+        let mut doc = tanit_engine::doc::Document::new(&imported.name);
         doc.add_feature(imported.kind, Some(&imported.name)).map_err(|e| e.to_string())?;
         read = Some(imported.import);
         (doc, None)
     } else {
         // As Open reads it: with the model the file keeps.
-        solidcraft_engine::io::read_design_file(path, None::<fn(solidcraft_engine::io::DesignPreview)>).map_err(|e| e.to_string())?
+        tanit_engine::io::read_design_file(path, None::<fn(tanit_engine::io::DesignPreview)>).map_err(|e| e.to_string())?
     };
     let parse_ms = t.elapsed().as_secs_f64() * 1000.0;
     println!("{}", json!({"step": "parse", "ms": parse_ms, "features": doc.features.len(), "saved_model": saved.is_some()}));
@@ -2599,7 +2577,7 @@ pub(crate) fn cmd_bench_open(args: &[String]) -> Result<(), String> {
     }
     let mut s = s;
     let healed = s.settle_import_checks();
-    solidcraft_engine::kernel::wait_for_kept_imports();
+    tanit_engine::kernel::wait_for_kept_imports();
     println!("{}", json!({"step": "import_checks", "ms": t.elapsed().as_secs_f64() * 1000.0, "healed": healed}));
     let flag = |name: &str| args.iter().position(|a| a == name);
     // `--save PATH`: save the opened design without its model cache (to PATH.plain.sc) and
@@ -2608,7 +2586,7 @@ pub(crate) fn cmd_bench_open(args: &[String]) -> Result<(), String> {
         Some(out) => {
             let mut s = s;
             // Without the cache first, for comparison.
-            let plain = format!("{out}.plain.{}", solidcraft_engine::io::DESIGN_EXT);
+            let plain = format!("{out}.plain.{}", tanit_engine::io::DESIGN_EXT);
             let t = std::time::Instant::now();
             s.execute("file.save_as", &json!({"path": plain, "cache": false})).map_err(|e| e.to_string())?;
             let plain_ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -2618,13 +2596,13 @@ pub(crate) fn cmd_bench_open(args: &[String]) -> Result<(), String> {
             let save_ms = t.elapsed().as_secs_f64() * 1000.0;
             let bytes = std::fs::read(out).map_err(|e| format!("{out}: {e}"))?;
             let t = std::time::Instant::now();
-            let cached = solidcraft_engine::io::read_design_geometry(&bytes).map(|m| m.bodies.len());
+            let cached = tanit_engine::io::read_design_geometry(&bytes).map(|m| m.bodies.len());
             let read_ms = t.elapsed().as_secs_f64() * 1000.0;
             // Why bodies could not be kept exactly, when the cache was left out.
             let mut refused = std::collections::BTreeMap::<String, usize>::new();
             if cached.is_none() {
                 for b in &s.model.state().bodies {
-                    if let Err(e) = solidcraft_engine::kernel::encode_native_body(&b.body) {
+                    if let Err(e) = tanit_engine::kernel::encode_native_body(&b.body) {
                         *refused.entry(e.to_string()).or_default() += 1;
                     }
                 }
@@ -2645,10 +2623,10 @@ pub(crate) fn cmd_bench_open(args: &[String]) -> Result<(), String> {
         None => s,
     };
     let Some(level) = flag("--display").and_then(|i| args.get(i + 1)) else { return Ok(()) };
-    let q = solidcraft_engine::doc::display_quality::DisplayQuality::parse(level).ok_or("--display: coarse, normal, fine or ultra")?;
-    let plans = |st: &solidcraft_engine::doc::ModelState| {
+    let q = tanit_engine::doc::display_quality::DisplayQuality::parse(level).ok_or("--display: coarse, normal, fine or ultra")?;
+    let plans = |st: &tanit_engine::doc::ModelState| {
         let t = std::time::Instant::now();
-        solidcraft_engine::kernel::for_each_on_threads(&st.bodies, 16, |b| {
+        tanit_engine::kernel::for_each_on_threads(&st.bodies, 16, |b| {
             let _ = b.plan_mesh_at(q);
         });
         let triangles: usize = st.bodies.iter().filter_map(|b| b.plan_mesh_at(q)).map(|m| m.triangles.len()).sum();
@@ -2681,7 +2659,7 @@ pub(crate) fn cmd_bench_open(args: &[String]) -> Result<(), String> {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use serde_json::json;
-    use solidcraft_engine::Session;
+    use tanit_engine::Session;
 
     use super::{
         MCP_SWITCH_FLAGS, MCP_VALUED_FLAGS, SCRIPT_ON_A_DESIGN, eval_problems, export_chord, known_args, measure_ok, one_positional, parse_exec_args,
@@ -2746,17 +2724,16 @@ mod tests {
         // The profiler is process-wide and kernel-case tests switch it on: hold it for this test.
         let _profiler = super::kernel_cases::profiler_lock();
         let path = Temp(std::env::temp_dir().join(format!("solidcraft-read-session-{}.solidcraft", std::process::id())));
-        let mut built = solidcraft_engine_app::session();
+        let mut built = tanit_engine_app::session();
         built.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         built.execute("solid.fillet", &json!({"edges": [[10, 20, 15]], "radius": 2})).unwrap();
         built.execute("file.save_as", &json!({"path": path.0.to_string_lossy()})).unwrap();
         let bytes = std::fs::read(&path.0).unwrap();
-        assert!(solidcraft_engine::io::read_design_geometry(&bytes).is_some(), "the save keeps the model");
-        let s = read_session(&path.0.to_string_lossy(), solidcraft_engine::schema::ParamCheck::Off, solidcraft_engine::kernel::Validation::default())
-            .unwrap();
+        assert!(tanit_engine::io::read_design_geometry(&bytes).is_some(), "the save keeps the model");
+        let s = read_session(&path.0.to_string_lossy(), tanit_engine::schema::ParamCheck::Off, tanit_engine::kernel::Validation::default()).unwrap();
         assert_eq!(s.model.last_recomputed, 0, "opened from the model the file keeps");
         let volume =
-            |s: &Session| s.world_state().unwrap().bodies.iter().map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).sum::<f64>();
+            |s: &Session| s.world_state().unwrap().bodies.iter().map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume).sum::<f64>();
         assert_eq!(volume(&s).to_bits(), volume(&built).to_bits());
         assert!(s.model.results.iter().all(|r| r.error.is_none()));
         // `doc.info`'s `disk` says what was read from the file on the command line too (#30605).
@@ -2768,8 +2745,7 @@ mod tests {
         // beside switch it on to count their own work, and a design opened meanwhile was
         // evaluated (this test failed only with the whole library running).
         let _asked = super::profiling::asked_for_test();
-        let s = read_session(&path.0.to_string_lossy(), solidcraft_engine::schema::ParamCheck::Off, solidcraft_engine::kernel::Validation::default())
-            .unwrap();
+        let s = read_session(&path.0.to_string_lossy(), tanit_engine::schema::ParamCheck::Off, tanit_engine::kernel::Validation::default()).unwrap();
         assert!(s.model.last_recomputed > 0, "evaluated while profiling");
         assert_eq!(volume(&s).to_bits(), volume(&built).to_bits());
     }
@@ -2780,12 +2756,12 @@ mod tests {
     fn a_step_file_loads_with_its_import_check_ended() {
         let path = Temp(std::env::temp_dir().join(format!("solidcraft-load-step-{}.step", std::process::id())));
         // A cached import would come back checked: this read must make its own check.
-        solidcraft_engine::use_import_cache_dir(std::env::temp_dir().join(format!("solidcraft-cli-test-imports-{}", std::process::id())));
-        let mut built = solidcraft_engine_app::session();
+        tanit_engine::use_import_cache_dir(std::env::temp_dir().join(format!("solidcraft-cli-test-imports-{}", std::process::id())));
+        let mut built = tanit_engine_app::session();
         built.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         built.execute("file.export", &json!({"path": path.0.to_string_lossy()})).unwrap();
         // The check is held open while the load runs on another thread.
-        let open = solidcraft_engine::kernel::ImportChecks::hold_open_for_tests();
+        let open = tanit_engine::kernel::ImportChecks::hold_open_for_tests();
         let (tx, rx) = std::sync::mpsc::channel();
         let file = path.0.to_string_lossy().into_owned();
         let loading = std::thread::spawn(move || {
@@ -2806,14 +2782,14 @@ mod tests {
         use std::time::{Duration, Instant};
         let path = Temp(std::env::temp_dir().join(format!("solidcraft-measure-step-{}.step", std::process::id())));
         // A cached import would come back checked: this read must make its own check.
-        solidcraft_engine::use_import_cache_dir(std::env::temp_dir().join(format!("solidcraft-cli-test-imports-{}", std::process::id())));
-        let mut built = solidcraft_engine_app::session();
+        tanit_engine::use_import_cache_dir(std::env::temp_dir().join(format!("solidcraft-cli-test-imports-{}", std::process::id())));
+        let mut built = tanit_engine_app::session();
         built.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30})).unwrap();
         built.execute("file.export", &json!({"path": path.0.to_string_lossy()})).unwrap();
         let file = path.0.to_string_lossy().into_owned();
         // The check is held open while the read and the settle run.
-        let open = solidcraft_engine::kernel::ImportChecks::hold_open_for_tests();
-        let mut s = super::read_session(&file, solidcraft_engine::schema::ParamCheck::Off, solidcraft_engine::kernel::Validation::default()).unwrap();
+        let open = tanit_engine::kernel::ImportChecks::hold_open_for_tests();
+        let mut s = super::read_session(&file, tanit_engine::schema::ParamCheck::Off, tanit_engine::kernel::Validation::default()).unwrap();
         assert!(s.model.checking_imports(), "the check runs on after the read");
         let body = s.world_state().unwrap().bodies.first().expect("the box").body.clone();
         assert_eq!(body.cached_measure_bits().0, None, "not measured by the read");
@@ -2844,18 +2820,18 @@ mod tests {
     #[test]
     fn a_design_saved_after_a_step_insert_waits_for_its_check_and_keeps_its_model() {
         let step = Temp(std::env::temp_dir().join(format!("solidcraft-save-checked-{}.step", std::process::id())));
-        let design = Temp(std::env::temp_dir().join(format!("solidcraft-save-checked-{}.{}", std::process::id(), solidcraft_engine::io::DESIGN_EXT)));
+        let design = Temp(std::env::temp_dir().join(format!("solidcraft-save-checked-{}.{}", std::process::id(), tanit_engine::io::DESIGN_EXT)));
         // A cached import would come back checked: this insert must make its own check.
-        solidcraft_engine::use_import_cache_dir(std::env::temp_dir().join(format!("solidcraft-cli-test-imports-{}", std::process::id())));
-        let mut built = solidcraft_engine_app::session();
+        tanit_engine::use_import_cache_dir(std::env::temp_dir().join(format!("solidcraft-cli-test-imports-{}", std::process::id())));
+        let mut built = tanit_engine_app::session();
         built.execute("solid.box", &json!({"length": 11, "width": 21, "height": 31})).unwrap();
         built.execute("file.export", &json!({"path": step.0.to_string_lossy()})).unwrap();
         // The check is held open while the insert and the save run on another thread.
-        let open = solidcraft_engine::kernel::ImportChecks::hold_open_for_tests();
+        let open = tanit_engine::kernel::ImportChecks::hold_open_for_tests();
         let (tx, rx) = std::sync::mpsc::channel();
         let (file, out) = (step.0.to_string_lossy().into_owned(), design.0.to_string_lossy().into_owned());
         let saving = std::thread::spawn(move || {
-            let mut s = solidcraft_engine_app::session();
+            let mut s = tanit_engine_app::session();
             s.execute("file.insert_step", &json!({"path": file})).unwrap();
             super::settle_import_checks(&mut s);
             tx.send(s.execute("file.save_as", &json!({"path": out})).unwrap()).unwrap();
@@ -2866,7 +2842,7 @@ mod tests {
         saving.join().unwrap();
         assert!(!reply.to_string().contains("Model cache not saved"), "{reply}");
         let bytes = std::fs::read(&design.0).unwrap();
-        assert!(solidcraft_engine::io::read_design_geometry(&bytes).is_some(), "saved with its model cache");
+        assert!(tanit_engine::io::read_design_geometry(&bytes).is_some(), "saved with its model cache");
     }
 
     /// A body left out of an export is named on its own line, with why, and the line is the same
@@ -2911,7 +2887,7 @@ mod tests {
     fn a_failing_feature_and_an_unmeasurable_body_are_both_named() {
         // The box is made while its length is a real size and broken by the parameter after it: a
         // failed feature is a rebuild result, not a rejected command.
-        let mut broken = solidcraft_engine_app::session();
+        let mut broken = tanit_engine_app::session();
         broken.execute("parameters.add", &json!({"name": "Size", "expression": "10 mm"})).unwrap();
         broken.execute("solid.box", &json!({"length": "Size", "width": 10, "height": 10, "body_name": "Block"})).unwrap();
         broken.execute("parameters.change", &json!({"name": "Size", "expression": "0 mm"})).unwrap();
@@ -2924,7 +2900,7 @@ mod tests {
         assert!(both[0].starts_with("1 timeline feature(s) failed") && both[0].contains("Box1"), "{both:?}");
         assert!(both[1].starts_with("1 body(s) could not be measured") && both[1].contains("BrokenSliver"), "{both:?}");
         assert_eq!(eval_problems(&broken, &json!({"body_count": 2})), both[..1].to_vec());
-        let mut whole = solidcraft_engine_app::session();
+        let mut whole = tanit_engine_app::session();
         whole.execute("solid.box", &json!({"length": 10, "width": 20, "height": 30, "body_name": "Block"})).unwrap();
         assert!(eval_problems(&whole, &json!({"body_count": 1, "total": {"volume_mm3": 6000.0}})).is_empty());
     }
@@ -3089,9 +3065,9 @@ mod dispatch_tests {
     #[derive(Debug)]
     struct Named(&'static str);
 
-    impl solidcraft_engine::kernel::api::HeldKernel for Named {
-        fn backend(&self) -> solidcraft_engine::kernel::api::BackendId {
-            solidcraft_engine::kernel::api::BackendId(self.0)
+    impl tanit_engine::kernel::api::HeldKernel for Named {
+        fn backend(&self) -> tanit_engine::kernel::api::BackendId {
+            tanit_engine::kernel::api::BackendId(self.0)
         }
     }
 

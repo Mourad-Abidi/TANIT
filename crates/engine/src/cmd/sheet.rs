@@ -4,15 +4,15 @@
 use cad_geom::det::DetMath;
 use cad_values::{Vec2, Vec3};
 use serde_json::{Value, json};
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::hardware_catalog::{HOLE_TOLERANCE, HardwareKind, hardware_size, hardware_sizes_of};
-use solidcraft_doc::sheet::{self, SheetRule, compact_number as compact};
-use solidcraft_doc::sheet_library as library;
-use solidcraft_doc::{BodyName, CornerJoinKind, SheetEdgeName, SketchId};
-use solidcraft_doc::{FacePick, Position};
-use solidcraft_doc::{FeatureKind, FlangeEdge, FlangeSegment};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Aabb2, Ring};
+use tanit_doc::expr::Kind;
+use tanit_doc::hardware_catalog::{HOLE_TOLERANCE, HardwareKind, hardware_size, hardware_sizes_of};
+use tanit_doc::sheet::{self, SheetRule, compact_number as compact};
+use tanit_doc::sheet_library as library;
+use tanit_doc::{BodyName, CornerJoinKind, SheetEdgeName, SketchId};
+use tanit_doc::{FacePick, Position};
+use tanit_doc::{FeatureKind, FlangeEdge, FlangeSegment};
+use tanit_geom::prelude::*;
+use tanit_geom::{Aabb2, Ring};
 
 use super::CommandSpec;
 use super::features::{add_feature, built_length, check_expr, default_extrude_profiles, feature_sketch, sketch_id};
@@ -324,7 +324,7 @@ const MAX_THEN: usize = 16;
 
 /// One further bend of an edge flange: its angle, its height and, if it has its own, which way
 /// it turns (`flip`; the flange's own otherwise).
-pub(crate) type ThenStep = (solidcraft_doc::Expr, solidcraft_doc::Expr, Option<bool>);
+pub(crate) type ThenStep = (tanit_doc::Expr, tanit_doc::Expr, Option<bool>);
 
 /// The further bends of an edge flange (`then`): each an angle and a height, made one after
 /// the other, every one on the far edge of the flange before it.
@@ -488,7 +488,7 @@ pub(crate) fn flange_edge(i: usize, v: &Value) -> std::result::Result<FlangeEdge
         return Err(format!("edges[{i}]: unknown key `{k}` (an edge takes point, angle, height and segments)"));
     }
     let point = o.get("point").and_then(vec3).ok_or_else(|| format!("edges[{i}]: `point` must be [x, y, z]"))?;
-    let own = |k: &str| -> std::result::Result<Option<solidcraft_doc::Expr>, String> {
+    let own = |k: &str| -> std::result::Result<Option<tanit_doc::Expr>, String> {
         if o.get(k).is_none_or(Value::is_null) {
             return Ok(None);
         }
@@ -540,7 +540,7 @@ pub(crate) fn flange_segments(i: usize, v: &Value) -> std::result::Result<Vec<Fl
             Some(v) => Some(v.as_bool().ok_or_else(|| format!("edges[{i}].segments[{j}].flip must be true or false"))?),
             None => None,
         };
-        let own = |k: &str| -> std::result::Result<Option<solidcraft_doc::Expr>, String> {
+        let own = |k: &str| -> std::result::Result<Option<tanit_doc::Expr>, String> {
             if o.get(k).is_none_or(Value::is_null) {
                 return Ok(None);
             }
@@ -610,7 +610,7 @@ fn sheet_body_in_active_component(s: &Session, p: &Value, cmd: &str) -> Result<O
 /// dialog sends an empty field). A value given that is no number or expression (a number past
 /// 1e9, `true`, a list) is refused naming it, never read as left out, which would build the rule's
 /// value or the default angle instead.
-fn optional_expr(p: &Value, key: &str, cmd: &str) -> Result<Option<solidcraft_doc::Expr>> {
+fn optional_expr(p: &Value, key: &str, cmd: &str) -> Result<Option<tanit_doc::Expr>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(t)) if t.trim().is_empty() => Ok(None),
@@ -759,7 +759,7 @@ fn flange(s: &mut Session, p: &Value) -> Result<Value> {
             let corner_relief_shape = match p.get("corner_relief_shape").filter(|v| !v.is_null()) {
                 Some(v) => Some(
                     v.as_str()
-                        .and_then(solidcraft_doc::sheet::ReliefShape::parse)
+                        .and_then(tanit_doc::sheet::ReliefShape::parse)
                         .map(|shape| shape.name().to_string())
                         .ok_or_else(|| bad(cmd, "`corner_relief_shape` must be notch, round, rectangular or tear"))?,
                 ),
@@ -769,7 +769,7 @@ fn flange(s: &mut Session, p: &Value) -> Result<Value> {
             let bend_relief_shape = match p.get("bend_relief_shape").filter(|v| !v.is_null()) {
                 Some(v) => Some(
                     v.as_str()
-                        .and_then(solidcraft_doc::sheet::BendReliefShape::parse)
+                        .and_then(tanit_doc::sheet::BendReliefShape::parse)
                         .map(|shape| shape.name().to_string())
                         .ok_or_else(|| bad(cmd, "`bend_relief_shape` must be rectangular, obround or tear"))?,
                 ),
@@ -930,7 +930,7 @@ fn flange(s: &mut Session, p: &Value) -> Result<Value> {
     }
 }
 
-pub(super) fn flange_corners(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_doc::CornerJoinParams>> {
+pub(super) fn flange_corners(s: &Session, p: &Value, cmd: &str) -> Result<Vec<tanit_doc::CornerJoinParams>> {
     let Some(value) = p.get("corners").filter(|value| !value.is_null()) else {
         return Ok(Vec::new());
     };
@@ -953,7 +953,7 @@ fn corner_join(s: &mut Session, p: &Value) -> Result<Value> {
     add_feature(s, p, FeatureKind::SheetCornerJoin { body: str_(p, "body").map(|name| BodyName(name.to_string())), corner })
 }
 
-fn read_corner_join(s: &Session, p: &Value, cmd: &str) -> Result<solidcraft_doc::CornerJoinParams> {
+fn read_corner_join(s: &Session, p: &Value, cmd: &str) -> Result<tanit_doc::CornerJoinParams> {
     let source = |key| {
         let text = str_(p, key).ok_or_else(|| bad(cmd, format!("{key}: a central sheet edge name is required")))?;
         SheetEdgeName::parse(text).map_err(|error| bad(cmd, format!("{key}: {error}")))
@@ -978,7 +978,7 @@ fn read_corner_join(s: &Session, p: &Value, cmd: &str) -> Result<solidcraft_doc:
     } else {
         None
     };
-    Ok(solidcraft_doc::CornerJoinParams { covering, covered, kind, overlap, gap })
+    Ok(tanit_doc::CornerJoinParams { covering, covered, kind, overlap, gap })
 }
 
 /// The three kinds of flange.
@@ -1130,7 +1130,7 @@ fn hardware(s: &mut Session, p: &Value) -> Result<Value> {
         (false, None) => None,
         (true, Some(e)) => {
             // A bare number is in the design's unit, as `add_feature` will write it: check what it stores.
-            let e: solidcraft_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
+            let e: tanit_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
             check_expr(s, &e, Kind::Length, cmd, "length")?;
             let mm = built_length(s, &e).map_err(|err| bad(cmd, format!("length: {err}")))?;
             if !(mm.is_finite() && mm > 0.0 && mm <= LONGEST_HARDWARE) {
@@ -1143,7 +1143,7 @@ fn hardware(s: &mut Session, p: &Value) -> Result<Value> {
     let diameter = match optional_expr(p, "diameter", cmd)? {
         None => format!("{} mm", size.hole),
         Some(e) => {
-            let e: solidcraft_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
+            let e: tanit_doc::Expr = s.doc.with_design_unit(e.as_str(), Kind::Length).into();
             check_expr(s, &e, Kind::Length, cmd, "diameter")?;
             let mm = built_length(s, &e).map_err(|err| bad(cmd, format!("diameter: {err}")))?;
             let (low, high) = (size.hole, size.hole + HOLE_TOLERANCE);
@@ -1162,7 +1162,7 @@ fn hardware(s: &mut Session, p: &Value) -> Result<Value> {
         q.remove(key);
     }
     q.insert("diameter".into(), json!(diameter));
-    let hardware = solidcraft_doc::Hardware { kind, thread: size.thread.to_string(), length: length.clone(), part: size.part() };
+    let hardware = tanit_doc::Hardware { kind, thread: size.thread.to_string(), length: length.clone(), part: size.part() };
     let mut reply = super::features::hole_with(s, &Value::Object(q), cmd, Some(hardware))?;
     // The hole must lie in a sheet metal part, in a sheet thick enough for the hardware. A
     // refusal here undoes the feature; a design that is rebuilt thinner later only warns.
@@ -1300,11 +1300,11 @@ fn fold(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A fold's or a jog's `stays`: left or right of its line as drawn.
-fn stays_param(p: &Value, cmd: &str) -> Result<Option<solidcraft_doc::FoldSide>> {
+fn stays_param(p: &Value, cmd: &str) -> Result<Option<tanit_doc::FoldSide>> {
     Ok(match str_(p, "stays") {
         Some(t) => match fold_stays(t).as_deref() {
-            Some("left") => Some(solidcraft_doc::FoldSide::Left),
-            Some(_) => Some(solidcraft_doc::FoldSide::Right),
+            Some("left") => Some(tanit_doc::FoldSide::Left),
+            Some(_) => Some(tanit_doc::FoldSide::Right),
             None => return Err(bad(cmd, "`stays` must be left or right")),
         },
         None => None,
@@ -1357,8 +1357,8 @@ fn bead(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "sheet.bead";
     let sketch = feature_sketch(s, p, cmd)?;
     let curves = string_list(cmd, p, "curves")?;
-    if curves.is_empty() || curves.len() > solidcraft_doc::MAX_BEADS {
-        return Err(bad(cmd, format!("`curves` must list the beads' centrelines (1…{})", solidcraft_doc::MAX_BEADS)));
+    if curves.is_empty() || curves.len() > tanit_doc::MAX_BEADS {
+        return Err(bad(cmd, format!("`curves` must list the beads' centrelines (1…{})", tanit_doc::MAX_BEADS)));
     }
     let shape = str_(p, "shape").map(str::to_string);
     if !matches!(shape.as_deref(), None | Some("trapezoid")) {
@@ -1626,10 +1626,10 @@ fn recognize(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Body `body` measured as sheet metal, as Recognize reads it (see `measure_sheet_body`): the
 /// side of the face at `face`, or its larger side, less the faces at `skip`.
-fn measure(s: &Session, cmd: &str, body: &str, face: Option<Vec3>, skip: &[Vec3]) -> Result<solidcraft_doc::SheetMeasure> {
+fn measure(s: &Session, cmd: &str, body: &str, face: Option<Vec3>, skip: &[Vec3]) -> Result<tanit_doc::SheetMeasure> {
     let state = s.model.state();
     let mb = state.body(body).ok_or_else(|| bad(cmd, format!("no body `{body}`")))?;
-    solidcraft_doc::measure_sheet_body(mb, face, skip, &solidcraft_doc::IDENTITY).map_err(|e| bad(cmd, e.to_string()))
+    tanit_doc::measure_sheet_body(mb, face, skip, &tanit_doc::IDENTITY).map_err(|e| bad(cmd, e.to_string()))
 }
 
 /// The rule `name` made from body `body` for Recognize (#6748), added to the design's rules: the
@@ -1684,7 +1684,7 @@ fn measure_body(s: &mut Session, p: &Value) -> Result<Value> {
     // the same side again.
     let world = s.world_state()?;
     let mb = world.body(&body).ok_or_else(|| bad(cmd, format!("no body `{body}`")))?;
-    let m = solidcraft_doc::measure_sheet_body(mb, face, &[], &solidcraft_doc::IDENTITY).map_err(|e| bad(cmd, e.to_string()))?;
+    let m = tanit_doc::measure_sheet_body(mb, face, &[], &tanit_doc::IDENTITY).map_err(|e| bad(cmd, e.to_string()))?;
     let reply = SheetBodyMeasure {
         thickness_mm: m.thickness,
         bend_radii_mm: m.radii,
@@ -1709,11 +1709,11 @@ pub(crate) fn sheet_rule_name(v: &Value) -> std::result::Result<&str, &'static s
 pub(super) fn typed_rule_units<'a>(
     s: &Session,
     p: &Value,
-    fields: impl IntoIterator<Item = (&'static str, &'a String, solidcraft_doc::expr::Kind)>,
+    fields: impl IntoIterator<Item = (&'static str, &'a String, tanit_doc::expr::Kind)>,
     before: &[(&'static str, String)],
     now: &str,
 ) -> std::result::Result<(String, Vec<(&'static str, String)>), String> {
-    use solidcraft_doc::expr::{self, Kind, Value as Quantity};
+    use tanit_doc::expr::{self, Kind, Value as Quantity};
     let design = s.doc.rule_units();
     if now == design {
         return Ok((design, Vec::new()));
@@ -1723,7 +1723,7 @@ pub(super) fn typed_rule_units<'a>(
         if n == "Thickness" {
             Ok(Quantity::length(1.0))
         } else {
-            vals.get(n).copied().ok_or_else(|| solidcraft_doc::DocError::Expr(format!("unknown parameter `{n}`")))
+            vals.get(n).copied().ok_or_else(|| tanit_doc::DocError::Expr(format!("unknown parameter `{n}`")))
         }
     };
     let typed = |k: &str| {
@@ -1822,7 +1822,7 @@ fn rules(s: &mut Session, p: &Value) -> Result<Value> {
         rule.unfold_value.clear();
     }
     if let Some(shape) = p.get("corner_relief_shape").filter(|v| !v.is_null()) {
-        let shape = shape.as_str().and_then(solidcraft_doc::sheet::ReliefShape::parse);
+        let shape = shape.as_str().and_then(tanit_doc::sheet::ReliefShape::parse);
         rule.corner_relief_shape = shape.ok_or_else(|| bad(cmd, "`corner_relief_shape` must be notch, round, rectangular or tear"))?.name().into();
     }
     if let Some(shape) = p.get("bend_relief_shape").filter(|v| !v.is_null()) {
@@ -1877,7 +1877,7 @@ fn library_k_and_radius(
     cmd: &str,
     p: &Value,
     entry: &library::PackRule,
-    vals: &std::collections::BTreeMap<String, solidcraft_doc::expr::Value>,
+    vals: &std::collections::BTreeMap<String, tanit_doc::expr::Value>,
     rule: &mut SheetRule,
     notes: &mut Vec<String>,
 ) -> Result<()> {
@@ -2014,25 +2014,25 @@ fn no_sheet_body(cmd: &str) -> EngineError {
 
 /// The sheet (#6748) whose flat a command reads: the named body's, or with none named, the last
 /// sheet metal body. A named body that is no sheet is refused, and so is a design with none.
-fn surfaces_of(s: &Session, p: &Value, cmd: &str) -> Result<solidcraft_doc::SurfaceSheet> {
+fn surfaces_of(s: &Session, p: &Value, cmd: &str) -> Result<tanit_doc::SurfaceSheet> {
     surfaces_named(s, str_(p, "body"), cmd)
 }
 
 /// The sheet metal body `body`, else the last one.
-fn surfaces_named(s: &Session, body: Option<&str>, cmd: &str) -> Result<solidcraft_doc::SurfaceSheet> {
+fn surfaces_named(s: &Session, body: Option<&str>, cmd: &str) -> Result<tanit_doc::SurfaceSheet> {
     sheet_named(&s.model.state(), body, cmd).cloned()
 }
 
 /// [`surfaces_named`]'s sheet in `st`, read where it is.
-fn sheet_named<'a>(st: &'a solidcraft_doc::ModelState, body: Option<&str>, cmd: &str) -> Result<&'a solidcraft_doc::SurfaceSheet> {
+fn sheet_named<'a>(st: &'a tanit_doc::ModelState, body: Option<&str>, cmd: &str) -> Result<&'a tanit_doc::SurfaceSheet> {
     match body {
-        Some(b) => st.surface_sheets.iter().find(|x| x.body == b).ok_or_else(|| bad(cmd, solidcraft_doc::sheet::not_sheet_metal(b))),
+        Some(b) => st.surface_sheets.iter().find(|x| x.body == b).ok_or_else(|| bad(cmd, tanit_doc::sheet::not_sheet_metal(b))),
         None => st.surface_sheets.last().ok_or_else(|| no_sheet_body(cmd)),
     }
 }
 
 /// A pocket of a flat as `sheet.flat_pattern` reports it, on a sheet `t` thick.
-fn pocket_json(p: &solidcraft_doc::sheet::SheetPocket, t: f64, summary: bool) -> Result<Value> {
+fn pocket_json(p: &tanit_doc::sheet::SheetPocket, t: f64, summary: bool) -> Result<Value> {
     let pt = |v: &Vec2| json!([v.x, v.y]);
     let side = if p.z0 == 0.0 {
         "bottom"
@@ -2056,7 +2056,7 @@ fn pocket_json(p: &solidcraft_doc::sheet::SheetPocket, t: f64, summary: bool) ->
 
 /// A converted body's flat as `sheet.flat_pattern` reports a sheet's, with how many of its panels are rolls
 /// and the largest stretch any panel's flat leaves.
-fn surface_flat_json(sk: &solidcraft_doc::SurfaceSheet) -> Result<Value> {
+fn surface_flat_json(sk: &tanit_doc::SurfaceSheet) -> Result<Value> {
     surface_flat_json_with_summary(&sk.shown(), false)
 }
 
@@ -2074,7 +2074,7 @@ pub(crate) fn flats_worked_out() -> u64 {
 
 /// The flat reply from a validated sheet already mirrored by `SurfaceSheet::shown`. A drawing
 /// creation shares that exact surface between its alignment and reply, transforming it only once.
-pub(crate) fn surface_flat_json_with_summary(sk: &solidcraft_doc::SurfaceSheet, summary: bool) -> Result<Value> {
+pub(crate) fn surface_flat_json_with_summary(sk: &tanit_doc::SurfaceSheet, summary: bool) -> Result<Value> {
     #[cfg(test)]
     FLATS_WORKED_OUT.with(|n| n.set(n.get() + 1));
     let loops: Vec<Ring<Vec2>> = sk.regions.iter().map(|r| r.outer.polyline(1e-3)).collect();
@@ -2083,13 +2083,13 @@ pub(crate) fn surface_flat_json_with_summary(sk: &solidcraft_doc::SurfaceSheet, 
     let hole_shapes: Vec<FlatShape> = sk.regions.iter().flat_map(|r| &r.holes).map(loop_shape).collect();
     let bend_infos = sk.bend_infos();
     let bend_lines: Vec<[Vec2; 2]> = bend_infos.iter().map(|b| [b.start, b.end]).collect();
-    let (blank_size_mm, blank_angle_deg, blank_axes) = match solidcraft_doc::develop::blank_bounds(&sk.regions, &bend_lines) {
+    let (blank_size_mm, blank_angle_deg, blank_axes) = match tanit_doc::develop::blank_bounds(&sk.regions, &bend_lines) {
         Some(b) => (
             [b.length, b.width],
             b.angle_deg,
             match b.axes {
-                solidcraft_doc::develop::BlankAxes::Bends => "bends",
-                solidcraft_doc::develop::BlankAxes::MinArea => "min_area",
+                tanit_doc::develop::BlankAxes::Bends => "bends",
+                tanit_doc::develop::BlankAxes::MinArea => "min_area",
             },
         ),
         None => ([size.x.max(size.y), size.x.min(size.y)], 0.0, "min_area"),
@@ -2209,8 +2209,8 @@ fn loop_circle(lp: &cad_values::Loop2) -> Option<(Vec2, f64)> {
 
 /// Admit every original piece, style and input budget before this caller's legacy merge.
 /// The selected CIRCLE still passes the shared converter's final representation checks.
-fn flat_loop_shapes(lp: &cad_values::Loop2, style: solidcraft_io::DxfPathStyle) -> solidcraft_io::Result<Vec<solidcraft_io::DxfShape>> {
-    use solidcraft_io::{DxfPath, IoError, admit_path, path_shapes};
+fn flat_loop_shapes(lp: &cad_values::Loop2, style: tanit_io::DxfPathStyle) -> tanit_io::Result<Vec<tanit_io::DxfShape>> {
+    use tanit_io::{DxfPath, IoError, admit_path, path_shapes};
     admit_path(DxfPath::Closed(lp), style)?;
     if let Some((c, r)) = loop_circle(lp) {
         let circle = cad_values::Loop2::circle(c, r);
@@ -2251,9 +2251,9 @@ fn summary_outline_shape(lp: &cad_values::Loop2) -> Result<FlatShape> {
         return Ok(loop_shape(lp));
     }
     // proved when the work runs certified (Certify Geometry), sampled when it runs fast
-    let certify = solidcraft_kernel::rigor::rigor() == solidcraft_kernel::rigor::Rigor::Certified;
+    let certify = tanit_kernel::rigor::rigor() == tanit_kernel::rigor::Rigor::Certified;
     let fitted = lp
-        .fit_arcs_within(solidcraft_kernel::PLANAR_FIT_TOL, certify)
+        .fit_arcs_within(tanit_kernel::PLANAR_FIT_TOL, certify)
         .filter(|p| !p.segs.is_empty() && p.is_line_arc())
         .ok_or_else(|| bad("sheet.flat_pattern", "outline could not be fitted to lines and arcs within tolerance"))?;
     Ok(loop_shape(&fitted))
@@ -2280,7 +2280,7 @@ pub(crate) fn flat_reply(s: &Session, body: Option<&str>, cmd: &str) -> Result<V
 }
 
 /// The validated, shown exact sheet behind the flat reply, before display-only outline sampling.
-pub(crate) fn flat_sheet(s: &Session, body: Option<&str>, cmd: &str) -> Result<solidcraft_doc::SurfaceSheet> {
+pub(crate) fn flat_sheet(s: &Session, body: Option<&str>, cmd: &str) -> Result<tanit_doc::SurfaceSheet> {
     let sk = surfaces_named(s, body, cmd)?;
     sk.flat_matches_body()?;
     Ok(at_design_rigor(s, || sk.shown()))
@@ -2294,7 +2294,7 @@ pub(crate) fn flat_sheet(s: &Session, body: Option<&str>, cmd: &str) -> Result<s
 /// written with its feature and copy as integers, which read back as they were; with none, it has no
 /// `hardware`, which reads as none.
 ///
-/// [`hardware_copies`]: solidcraft_doc::SurfaceSheet::hardware_copies
+/// [`hardware_copies`]: tanit_doc::SurfaceSheet::hardware_copies
 pub(crate) fn flat_hardware(s: &Session, body: Option<&str>, cmd: &str) -> Result<Vec<(u64, u32)>> {
     let st = s.model.state();
     let sk = sheet_named(&st, body, cmd)?;
@@ -2305,7 +2305,7 @@ pub(crate) fn flat_hardware(s: &Session, body: Option<&str>, cmd: &str) -> Resul
 /// Runs `f` at the rigor of `s`'s design ("Certify geometry", as the application follows it): the
 /// flat outline's and the DXF's arc fits are proved when it is on and sampled when it is off.
 pub(crate) fn at_design_rigor<R>(s: &Session, f: impl FnOnce() -> R) -> R {
-    solidcraft_kernel::with_rigor(solidcraft_kernel::rigor::for_design(s.doc.certify_geometry), f)
+    tanit_kernel::with_rigor(tanit_kernel::rigor::for_design(s.doc.certify_geometry), f)
 }
 
 /// How the flat DXF writes the curves that are neither lines nor circular arcs.
@@ -2380,12 +2380,8 @@ pub struct DxfOptions {
 /// The layer of a role: its AutoCAD colour index (1 red, 2 yellow, 3 green, 4 cyan, 5 blue,
 /// 6 magenta, 7 white or black, 8 grey) and, for the bend lines, a dashed line. The pocket layers
 /// and PERFORATION are green.
-fn dxf_layer(
-    file: &mut solidcraft_io::DxfFile<solidcraft_io::DxfShape>,
-    name: &str,
-    one_layer: bool,
-) -> solidcraft_io::Result<solidcraft_io::DxfLayerId> {
-    use solidcraft_io::DxfLinetype;
+fn dxf_layer(file: &mut tanit_io::DxfFile<tanit_io::DxfShape>, name: &str, one_layer: bool) -> tanit_io::Result<tanit_io::DxfLayerId> {
+    use tanit_io::DxfLinetype;
     if one_layer {
         return Ok(file.default_layer());
     }
@@ -2407,7 +2403,7 @@ fn dxf_layer(
 /// The note beside a bend line, `B1 UP 90° R2.5` (number, direction, angle as `display` reads
 /// it, inner radius): as high as `height`, centred half a height beside the middle of the line,
 /// parallel to it and readable from below or from the right. The radius is in the drawing's units.
-fn bend_note(b: &solidcraft_doc::sheet::BendInfo, height: f64, display: sheet::AngleDisplay, units: DxfUnits) -> solidcraft_io::DxfShape {
+fn bend_note(b: &tanit_doc::sheet::BendInfo, height: f64, display: sheet::AngleDisplay, units: DxfUnits) -> tanit_io::DxfShape {
     let along = (b.end - b.start).normalized().unwrap_or(Vec2::X);
     let mut angle = along.angle().to_degrees();
     if angle > 90.0 + 1e-9 {
@@ -2420,7 +2416,7 @@ fn bend_note(b: &solidcraft_doc::sheet::BendInfo, height: f64, display: sheet::A
         DxfUnits::Millimetres => 3,
         DxfUnits::Inches => 4,
     };
-    solidcraft_io::DxfShape::Text {
+    tanit_io::DxfShape::Text {
         at: (b.start + b.end) * 0.5 + beside * (height * 0.5),
         height,
         angle_deg: angle,
@@ -2429,7 +2425,7 @@ fn bend_note(b: &solidcraft_doc::sheet::BendInfo, height: f64, display: sheet::A
 }
 
 /// The note beside a hardware hole: its thread, kind and a stud's or standoff's length, `M4 stud 10 mm`.
-fn hardware_note(h: &solidcraft_doc::sheet::SheetHardware) -> String {
+fn hardware_note(h: &tanit_doc::sheet::SheetHardware) -> String {
     let kind = h.kind.name().replace('_', " ");
     match h.length {
         Some(length) => format!("{} {kind} {} mm", h.thread, compact(length, 3)),
@@ -2445,17 +2441,12 @@ fn hardware_note(h: &solidcraft_doc::sheet::SheetHardware) -> String {
 /// outline, so a program that follows the file's order cuts inside-out. Free-form curves as
 /// `o.curves` says. A DXF profile writes it its own way: its layer, colour and linetype for each
 /// role, and the roles it turns off left out.
-fn surface_dxf(s: &Session, sk: &solidcraft_doc::SurfaceSheet, o: &DxfOptions, profile: Option<&solidcraft_io::DxfExportProfile>) -> Result<String> {
+fn surface_dxf(s: &Session, sk: &tanit_doc::SurfaceSheet, o: &DxfOptions, profile: Option<&tanit_io::DxfExportProfile>) -> Result<String> {
     at_design_rigor(s, || surface_dxf_at(s, sk, o, profile))
 }
 
 /// [`surface_dxf`] at the thread's rigor.
-fn surface_dxf_at(
-    s: &Session,
-    sk: &solidcraft_doc::SurfaceSheet,
-    o: &DxfOptions,
-    profile: Option<&solidcraft_io::DxfExportProfile>,
-) -> Result<String> {
+fn surface_dxf_at(s: &Session, sk: &tanit_doc::SurfaceSheet, o: &DxfOptions, profile: Option<&tanit_io::DxfExportProfile>) -> Result<String> {
     let sk = &sk.shown();
     let rule = s.doc.sheet_rule(Some(&sk.rule));
     let display = sheet::AngleDisplay::parse(&rule.angle_display).unwrap_or_default();
@@ -2491,10 +2482,10 @@ fn surface_dxf_at(
 struct FlatDrawing {
     body: String,
     regions: Vec<cad_values::Region2>,
-    pockets: Vec<solidcraft_doc::sheet::SheetPocket>,
+    pockets: Vec<tanit_doc::sheet::SheetPocket>,
     letters: sheet::Letters,
     perforation: Vec<(Vec2, f64)>,
-    bends: Vec<solidcraft_doc::sheet::BendInfo>,
+    bends: Vec<tanit_doc::sheet::BendInfo>,
     rolls: Vec<(Vec2, Vec2)>,
     slits: Vec<(Vec2, Vec2)>,
     /// Each press-in hardware hole: its centre, radius and the note that names it (#17752).
@@ -2518,10 +2509,10 @@ struct FlatBead {
 }
 
 impl FlatDrawing {
-    fn dxf(&self, o: &DxfOptions, profile: Option<&solidcraft_io::DxfExportProfile>) -> Result<String> {
-        use solidcraft_io::{DxfFile, DxfPathStyle, DxfShape};
+    fn dxf(&self, o: &DxfOptions, profile: Option<&tanit_io::DxfExportProfile>) -> Result<String> {
+        use tanit_io::{DxfFile, DxfPathStyle, DxfShape};
         let (regions, pockets, letters) = (&self.regions, &self.pockets, &self.letters);
-        let pocket_layer = |p: &solidcraft_doc::sheet::SheetPocket| {
+        let pocket_layer = |p: &tanit_doc::sheet::SheetPocket| {
             let side = if p.z0 == 0.0 {
                 "BOTTOM"
             } else if p.z1 == self.thickness {
@@ -2610,14 +2601,14 @@ impl FlatDrawing {
         // In the file's units: every length scaled before it is written; the notes' text and the
         // layers' names read in those units.
         let k = o.units.scale();
-        let push = |file: &mut DxfFile<DxfShape>, layer: solidcraft_io::DxfLayerId, shape: DxfShape| -> Result<()> {
+        let push = |file: &mut DxfFile<DxfShape>, layer: tanit_io::DxfLayerId, shape: DxfShape| -> Result<()> {
             file.push(layer, shape.scaled(k), None)?;
             Ok(())
         };
         for (i, (_, h, layer)) in loops.into_iter().enumerate() {
             let style = match o.curves {
                 DxfCurves::Exact => DxfPathStyle::Exact,
-                DxfCurves::Arcs => DxfPathStyle::Arcs { tolerance_mm: solidcraft_kernel::PLANAR_FIT_TOL },
+                DxfCurves::Arcs => DxfPathStyle::Arcs { tolerance_mm: tanit_kernel::PLANAR_FIT_TOL },
             };
             let shapes = flat_loop_shapes(h, style)
                 .map_err(|e| EngineError::Other(format!("flat-pattern body {:?}, layer {layer:?}, contour {}: {e}", self.body, i + 1)))?;
@@ -2657,7 +2648,7 @@ impl FlatDrawing {
         if let Some(height) = o.hardware_notes {
             for (c, r, text) in &self.hardware {
                 let layer = dxf_layer(&mut file, "HARDWARE", o.one_layer)?;
-                let at = solidcraft_kernel::affine::note_beside((*c, *r), height);
+                let at = tanit_kernel::affine::note_beside((*c, *r), height);
                 push(&mut file, layer, DxfShape::Text { at, height, angle_deg: 0.0, text: text.clone() })?;
             }
         }
@@ -2696,8 +2687,8 @@ impl FlatDrawing {
         // The drawing is made on the standard layers either way; a profile restyles it as it is
         // written.
         Ok(match profile {
-            None => solidcraft_io::write_dxf_file(&file)?,
-            Some(profile) => solidcraft_io::write_dxf_file_as(&file, profile)?,
+            None => tanit_io::write_dxf_file(&file)?,
+            Some(profile) => tanit_io::write_dxf_file_as(&file, profile)?,
         })
     }
 }
@@ -2795,13 +2786,12 @@ fn dxf_options(p: &Value, cmd: &str) -> Result<DxfOptions> {
 /// A `sheet.export_dxf` call's `profile`: a profile file's path, or the profile itself as an
 /// object (`docs/formats/dxf-profiles.md`). A profile that cannot be read or used as it stands is
 /// refused, and so is one together with `layers: single`, which has no layers to style.
-fn dxf_profile(p: &Value, cmd: &str, options: &DxfOptions) -> Result<Option<solidcraft_io::DxfExportProfile>> {
-    use solidcraft_io::DxfExportProfile;
+fn dxf_profile(p: &Value, cmd: &str, options: &DxfOptions) -> Result<Option<tanit_io::DxfExportProfile>> {
+    use tanit_io::DxfExportProfile;
     let profile = match p.get("profile").filter(|v| !v.is_null()) {
         None => return Ok(None),
         Some(Value::String(path)) if !path.trim().is_empty() => {
-            let bytes =
-                solidcraft_io::vfs::read(path, solidcraft_io::MAX_DXF_PROFILE_BYTES).map_err(|e| bad(cmd, format!("`profile` {path}: {e}")))?;
+            let bytes = tanit_io::vfs::read(path, tanit_io::MAX_DXF_PROFILE_BYTES).map_err(|e| bad(cmd, format!("`profile` {path}: {e}")))?;
             DxfExportProfile::read(&bytes).map_err(|e| bad(cmd, format!("`profile` {path}: {e}")))?
         }
         Some(given @ Value::Object(_)) => DxfExportProfile::from_json(given).map_err(|e| bad(cmd, format!("`profile`: {e}")))?,
@@ -2850,7 +2840,7 @@ fn body_paths(path: &str, bodies: &[String]) -> Option<Vec<String>> {
                     return None;
                 }
                 let name = format!("{kept}{number}");
-                let key = solidcraft_io::vfs::name_key(&name);
+                let key = tanit_io::vfs::name_key(&name);
                 if !taken.contains(&key) {
                     taken.push(key);
                     return Some(p.with_file_name(format!("{stem}-{name}.{ext}")).to_string_lossy().to_string());
@@ -2895,7 +2885,7 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
         let mut files = Vec::new();
         for (i, (body, text, bends)) in made.iter().enumerate() {
             if let Some(file) = paths.as_ref().and_then(|paths| paths.get(i)) {
-                solidcraft_io::vfs::write(file, text.as_bytes()).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
+                tanit_io::vfs::write(file, text.as_bytes()).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
                 files.push(DxfFile { body: body.clone(), path: Some(file.clone()), dxf: None, bends: *bends });
             } else {
                 files.push(DxfFile { body: body.clone(), path: None, dxf: Some(text.clone()), bends: *bends });
@@ -2908,7 +2898,7 @@ fn export_dxf(s: &mut Session, p: &Value) -> Result<Value> {
     let text = surface_dxf(s, &sk, &options, profile.as_ref())?;
     let bends = sk.bends.len();
     let reply = if let Some(path) = path {
-        solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        tanit_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         ExportDxfResult::Written { path: path.to_string(), bends, param_warnings: Vec::new() }
     } else {
         ExportDxfResult::Text { dxf: text, bends, param_warnings: Vec::new() }
@@ -2936,7 +2926,7 @@ fn export_bend_table(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         // Always quote text fields: body/rule names may include commas, quotes or newlines, or start
         // as a spreadsheet formula does.
-        let quote = solidcraft_doc::csv::quoted;
+        let quote = tanit_doc::csv::quoted;
         let mut csv =
             "body,rule,thickness_mm,k_factor,bend,angle_deg,direction,radius_mm,allowance_mm,length_mm,start_x_mm,start_y_mm,end_x_mm,end_y_mm,included_angle_deg\r\n"
                 .to_string();
@@ -2963,7 +2953,7 @@ fn export_bend_table(s: &mut Session, p: &Value) -> Result<Value> {
         csv
     };
     let reply = if let Some(path) = str_(p, "path").filter(|x| !x.trim().is_empty()) {
-        solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        tanit_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         BendTableResult::Written { path: path.to_string(), format, bends: bends.len(), param_warnings: Vec::new() }
     } else {
         BendTableResult::Text { format, text, bends: bends.len(), param_warnings: Vec::new() }

@@ -73,7 +73,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         r.revision = app.session.revision;
         r.result = read(app, r.sketch);
     }
-    let title = solidcraft_ui_text::tr_label("Sketch Report");
+    let title = tanit_ui_text::tr_label("Sketch Report");
     let (closed, action) = ui_kit::Window::new(egui::Id::unique("sc_sketch_report"), "inspect", title)
         .fields()
         .actions("", tr!("ui.close"), None)
@@ -83,32 +83,30 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
             }
             Ok(v) => {
                 let name = v["name"].as_str().unwrap_or_default();
-                ui_kit::row(ui, solidcraft_ui_text::tr_label("Sketch"), |ui| ui_kit::text(ui, name, ui_kit::Text::Cell));
-                ui_kit::row(ui, solidcraft_ui_text::tr_label("Status"), |ui| ui_kit::text(ui, &status(v), ui_kit::Text::Cell));
+                ui_kit::row(ui, tanit_ui_text::tr_label("Sketch"), |ui| ui_kit::text(ui, name, ui_kit::Text::Cell));
+                ui_kit::row(ui, tanit_ui_text::tr_label("Status"), |ui| ui_kit::text(ui, &status(v), ui_kit::Text::Cell));
                 let dof = v["dof"].as_u64().map(|d| d.to_string()).unwrap_or_else(|| v["dof"].to_string());
-                ui_kit::row(ui, solidcraft_ui_text::tr_label("Degrees of freedom"), |ui| ui_kit::text(ui, &dof, ui_kit::Text::Cell));
+                ui_kit::row(ui, tanit_ui_text::tr_label("Degrees of freedom"), |ui| ui_kit::text(ui, &dof, ui_kit::Text::Cell));
                 let construction = v["curves"].as_array().map_or(0, |a| a.iter().filter(|c| c["construction"].as_bool() == Some(true)).count());
                 let curves =
                     if construction > 0 { format!("{} ({construction} construction)", count(v, "curves")) } else { count(v, "curves").to_string() };
-                ui_kit::row(ui, solidcraft_ui_text::tr_label("Curves"), |ui| ui_kit::text(ui, &curves, ui_kit::Text::Cell));
+                ui_kit::row(ui, tanit_ui_text::tr_label("Curves"), |ui| ui_kit::text(ui, &curves, ui_kit::Text::Cell));
                 for (label, list) in [("Points", "points"), ("Constraints", "constraints"), ("Profiles", "profiles")] {
-                    ui_kit::row(ui, solidcraft_ui_text::tr_label(label), |ui| ui_kit::text(ui, &count(v, list).to_string(), ui_kit::Text::Cell));
+                    ui_kit::row(ui, tanit_ui_text::tr_label(label), |ui| ui_kit::text(ui, &count(v, list).to_string(), ui_kit::Text::Cell));
                 }
                 let (curves, points) = (loose(v, "curves"), loose(v, "points"));
                 if curves.is_empty() && points.is_empty() {
-                    ui_kit::text(ui, solidcraft_ui_text::tr_label("Everything is fully constrained."), ui_kit::Text::Note("all_constrained"));
+                    ui_kit::text(ui, tanit_ui_text::tr_label("Everything is fully constrained."), ui_kit::Text::Note("all_constrained"));
                 } else {
-                    let heading = format!("{} ({})", solidcraft_ui_text::tr_label("Not fully constrained"), curves.len() + points.len());
+                    let heading = format!("{} ({})", tanit_ui_text::tr_label("Not fully constrained"), curves.len() + points.len());
                     ui_kit::section(ui, "sc_sketch_report_loose", &heading, true, |ui| {
-                        let columns = [
-                            ui_kit::Column::new(tr!("report.type"), 1.0).flex(),
-                            ui_kit::Column::new(solidcraft_ui_text::tr_label("Name"), 2.0).flex(),
-                        ];
+                        let columns =
+                            [ui_kit::Column::new(tr!("report.type"), 1.0).flex(), ui_kit::Column::new(tanit_ui_text::tr_label("Name"), 2.0).flex()];
                         ui_kit::report_list(ui, "sketch_loose", ui_kit::table_row_height() * LIST_ROWS, &columns, "", |ui, table| {
                             for (label, ids) in [("Curve", &curves), ("Point", &points)] {
                                 for id in ids {
                                     table.row(ui, &format!("{label}:{id}"), false, |row| {
-                                        row.cell(|ui| ui_kit::text(ui, solidcraft_ui_text::tr_label(label), ui_kit::Text::Cell));
+                                        row.cell(|ui| ui_kit::text(ui, tanit_ui_text::tr_label(label), ui_kit::Text::Cell));
                                         row.cell(|ui| ui_kit::text(ui, id, ui_kit::Text::Cell));
                                     });
                                 }
@@ -116,7 +114,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                         });
                     });
                 }
-                if ui_kit::icon_label_button(ui, solidcraft_ui_text::tr_label("Copy JSON"), "copy", true, false).clicked() {
+                if ui_kit::icon_label_button(ui, tanit_ui_text::tr_label("Copy JSON"), "copy", true, false).clicked() {
                     ctx.copy_text(serde_json::to_string_pretty(v).unwrap_or_default());
                 }
             }
@@ -165,7 +163,7 @@ mod tests {
 
     #[test]
     fn the_command_is_on_the_sketch_tab() {
-        let spec = solidcraft_engine_app::find_command("sketch.inspect").unwrap();
+        let spec = tanit_engine_app::find_command("sketch.inspect").unwrap();
         assert_eq!((spec.tab, spec.panel), ("SKETCH", "INSPECT"));
         // While a sketch is open the Sketch tab shows it, not the Inspect tab's drop-down.
         let mut h = Harness::new();

@@ -3,11 +3,11 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::MeshGeom;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_sketch::{CurveKind, Sketch};
+use tanit_derive::json;
+use tanit_geom::MeshGeom;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec2;
+use tanit_sketch::{CurveKind, Sketch};
 
 use crate::{EngineError, Session};
 
@@ -115,7 +115,7 @@ fn bodies(s: &Session) -> Vec<(String, f64)> {
         .state()
         .bodies
         .iter()
-        .map(|b| (b.name.clone(), b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume))
+        .map(|b| (b.name.clone(), b.body.mesh(&tanit_kernel::MeshTolerance::chord(1e-3)).unwrap().measure().volume))
         .collect()
 }
 
@@ -163,7 +163,7 @@ fn a_quarter_circle_as_a_rational_quadratic_is_the_analytic_circle() {
     }
     assert!(poly[0].dist(Vec2::new(2.0, 0.0)) < 1e-12 && poly[poly.len() - 1].dist(Vec2::new(0.0, 2.0)) < 1e-12);
     let pieces = sk.exact_pieces(ci);
-    assert!(matches!(pieces[..], [solidcraft_kernel::api::record::Seg2::Conic { .. }]), "{pieces:?}");
+    assert!(matches!(pieces[..], [tanit_kernel::api::record::Seg2::Conic { .. }]), "{pieces:?}");
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn a_spline_with_knots_is_saved_and_read_back_bit_identically() {
     let knots = issue_knots();
     let s = closed_profile(&points, 3, &knots);
     let json = s.doc.to_json();
-    let back = crate::session_new(solidcraft_doc::Document::from_json(&json).unwrap());
+    let back = crate::session_new(tanit_doc::Document::from_json(&json).unwrap());
     let sk = sketch(&back);
     let ci = spline_index(&sk);
     let CurveKind::Spline { nurbs: Some(nurbs), .. } = &sk.curves[ci].kind else { panic!("{:?}", sk.curves[ci].kind) };

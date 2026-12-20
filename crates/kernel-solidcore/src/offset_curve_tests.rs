@@ -6,8 +6,8 @@ use cad_geom::det::DetMath;
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_ops::eval_surface::ExactSurface;
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3, brep};
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{PI, TAU};
+use tanit_geom::prelude::*;
 
 use crate::*;
 

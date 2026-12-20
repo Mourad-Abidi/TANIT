@@ -1,8 +1,8 @@
 //! Exact inter-body contact triage. Classification is a diagnostic,
 //! not permission to render an overlapping pair or infer material priority.
 use robust::{Coord, Coord3D, orient2d, orient3d};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::optical_boundary::forbidden_contact;
+use tanit_kernel_api::Vec3;
+use tanit_render::optical_boundary::forbidden_contact;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Contact {

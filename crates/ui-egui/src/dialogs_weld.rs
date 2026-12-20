@@ -15,7 +15,7 @@ pub fn start(app: &SolveApp, id: &str) -> Option<(Kind, Vec<crate::selection::Se
     (id == "weld.create").then(|| {
         let mut state = WeldDialog::default();
         state.panel.number = next_number(app);
-        state.panel.symbol_standard = if solidcraft_engine::doc::weld::SYMBOL_STANDARDS.contains(&app.preferences.weld_symbol_standard.as_str()) {
+        state.panel.symbol_standard = if tanit_engine::doc::weld::SYMBOL_STANDARDS.contains(&app.preferences.weld_symbol_standard.as_str()) {
             app.preferences.weld_symbol_standard.clone()
         } else {
             "iso2553_2019_a".into()
@@ -56,7 +56,7 @@ pub fn params(state: &WeldDialog) -> Result<Value, String> {
             WeldType::Tack => key == "l" || (key == "e" && p.tack_mode == 0) || (key == "n" && p.tack_mode == 1),
             WeldType::Seam | WeldType::Surfacing | WeldType::Plug | WeldType::Stud | WeldType::Spot | WeldType::Edge => true,
         };
-        if visible && solidcraft_engine::doc::weld::size_keys(weld_type).contains(&key) && !value.trim().is_empty() {
+        if visible && tanit_engine::doc::weld::size_keys(weld_type).contains(&key) && !value.trim().is_empty() {
             size.insert(key.into(), json!(value));
         }
     }
@@ -67,7 +67,7 @@ pub fn params(state: &WeldDialog) -> Result<Value, String> {
     let mut result = json!({
         "weld_type":weld_type, "picks":{}, "size":size,
         "symbol_standard":p.symbol_standard,
-        "groove":solidcraft_engine::doc::weld::GROOVES.get(p.groove).copied().unwrap_or("v"),
+        "groove":tanit_engine::doc::weld::GROOVES.get(p.groove).copied().unwrap_or("v"),
         "penetration":if p.partial_penetration {"partial"} else {"full"},
         "root":root,
         "tack_mode":tack_mode,

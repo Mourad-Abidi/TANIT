@@ -118,7 +118,8 @@ if ($Phase -eq 'stage') {
   exit 0
 }
 
-$Icon = if ($env:SOLIDCRAFT_ICONS) { Join-Path $env:SOLIDCRAFT_ICONS 'tanit.ico' } else { Join-Path $Root 'assets/icons/app/windows/exports/tanit.ico' }
+$IconsEnv = if ($env:TANIT_ICONS) { $env:TANIT_ICONS } else { $env:SOLIDCRAFT_ICONS }
+$Icon = if ($IconsEnv) { Join-Path $IconsEnv 'tanit.ico' } else { Join-Path $Root 'assets/icons/app/windows/exports/tanit.ico' }
 if (-not (Test-Path $Icon)) { throw "Missing package icon: $Icon" }
 
 $Outputs = @()

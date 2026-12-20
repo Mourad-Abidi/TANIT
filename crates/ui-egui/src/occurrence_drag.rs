@@ -13,13 +13,13 @@
 //! fixed go to `joint_drag`. Both drags grab the part [`grabbed_face`] finds: a selected part
 //! under the pointer comes first, even behind another part (#15648).
 
-use solidcraft_engine::geom::prelude::*;
 use std::sync::Arc;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use egui::Pos2;
 use serde_json::json;
-use solidcraft_engine::doc::{Document, apply_point, mat_inverse};
+use tanit_engine::doc::{Document, apply_point, mat_inverse};
 
 use crate::SolveApp;
 use crate::viewport::{Hit, Proj};

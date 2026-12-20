@@ -6,7 +6,7 @@
 //! untrusted: counts are capped and bad lines become warnings.
 
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 #[derive(Clone, Copy)]
 struct Corner {
@@ -188,7 +188,7 @@ pub fn read_obj(bytes: &[u8], default_name: &str) -> Result<(Vec<MeshObject>, Ve
         // Every face corner is a triangle corner, so the diagonals' vertices are all in
         // `map`; give them the object's own indices like the triangles.
         let fan_diagonals: Vec<[u32; 2]> = diags.iter().filter_map(|&[a, b]| Some([*map.get(&a)?, *map.get(&b)?])).collect();
-        let mesh = solidcraft_geom::Mesh { positions, triangles, ..Default::default() };
+        let mesh = tanit_geom::Mesh { positions, triangles, ..Default::default() };
         let annotated = tris.iter().any(|f| f.smoothing != 0 || f.corners.iter().any(|c| c.normal.is_some()));
         let mut corner_normals = Vec::new();
         if annotated {
@@ -250,7 +250,7 @@ mod tests {
         assert!((object.corner_normals[0][0] - shared).len() < 1e-12);
         assert_eq!(object.corner_normals[0][0], object.corner_normals[2][1]);
         assert!(object.corner_normals[1].iter().all(|n| n.is_finite() && (n.len() - 1.).abs() < 1e-12));
-        let body = solidcraft_kernel::mesh_body_with_normals(&object.positions, &object.triangles, &object.corner_normals).unwrap();
+        let body = tanit_kernel::mesh_body_with_normals(&object.positions, &object.triangles, &object.corner_normals).unwrap();
         assert_eq!(body.triangle_mesh().unwrap().1, &[[0, 1, 2], [1, 0, 3]]);
         assert_eq!(body.triangle_corner_normals().unwrap(), &[object.corner_normals[0], object.corner_normals[2]]);
     }
@@ -274,7 +274,7 @@ mod tests {
     /// each body keeps its name and its own triangles: a `#` in a name line is not a comment.
     #[test]
     fn a_name_with_a_hash_in_it_reads_back_as_written() {
-        let tetrahedron = solidcraft_geom::Mesh {
+        let tetrahedron = tanit_geom::Mesh {
             positions: vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)],
             triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
             ..Default::default()
@@ -299,7 +299,7 @@ mod tests {
     /// written. Spacing round the name is not part of it.
     #[test]
     fn a_name_keeps_the_spacing_inside_it() {
-        let tetrahedron = solidcraft_geom::Mesh {
+        let tetrahedron = tanit_geom::Mesh {
             positions: vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)],
             triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
             ..Default::default()

@@ -3,8 +3,8 @@
 //! font. A host keeps them with its preferences; the page in [`crate::prefs_appearance_page`] draws
 //! them, and [`apply_ui_scale`] and [`zoom_shortcuts`] put the scale into effect.
 use serde::{Deserialize, Serialize};
-use solidcraft_theme::ColorVision;
 use std::ops::RangeInclusive;
+use tanit_theme::ColorVision;
 
 /// The theme id that follows the operating system: the day theme while it is light, the night
 /// theme while it is dark.

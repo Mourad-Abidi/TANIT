@@ -6,7 +6,7 @@
 //! deleted view's letter is given again. The last release warns about the newer format number,
 //! opens what it can read and keeps the rest.
 use serde_json::Value;
-use solidcraft_geom::drawing_sheet::view_letter;
+use tanit_geom::drawing_sheet::view_letter;
 
 use crate::DocError;
 use crate::drawing::view::{MAX_LETTERS, MAX_VIEWS, ViewLabel, ViewLetters};
@@ -93,7 +93,7 @@ mod tests {
         let mut v = json!({"views": views});
         super::step(&mut v).unwrap();
         assert_eq!(v["views"][0]["label"]["letter"], json!("A"));
-        assert_eq!(v["views"][count - 1]["label"]["letter"], json!(solidcraft_geom::drawing_sheet::view_letter(count - 1).unwrap()));
+        assert_eq!(v["views"][count - 1]["label"]["letter"], json!(tanit_geom::drawing_sheet::view_letter(count - 1).unwrap()));
         assert_eq!(v["view_letters"], json!({"reuse": true, "given": count}));
 
         let mut too_many = json!({"views": vec![json!({"id": "0000000000001"}); count + 1]});

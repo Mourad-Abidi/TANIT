@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 
 use cadmpeg_ir::declared_measures::{DeclaredQuantity, DeclaredTarget, MeasureBasis};
 use cadmpeg_ir::document::CadIr;
-use solidcraft_kernel::{ImportRecords, StepImport};
+use tanit_kernel::{ImportRecords, StepImport};
 
 /// How far a volume or an area may be from the file's figure, as a fraction of it, beyond the
 /// file's own stated error: validation properties are written to a few significant figures, and
@@ -53,7 +53,7 @@ pub(crate) fn check(ir: &CadIr, records: &ImportRecords, origins: &[Origin], imp
         }
     }
     // The body each original record became (bodies a record made carry its index).
-    let mut built: HashMap<usize, &solidcraft_kernel::ImportedBody> = HashMap::new();
+    let mut built: HashMap<usize, &tanit_kernel::ImportedBody> = HashMap::new();
     for b in &imp.bodies {
         built.entry(b.source_item as usize).or_insert(b);
     }
@@ -185,11 +185,11 @@ fn quantity_name(q: &DeclaredQuantity) -> &'static str {
 
 /// Record body `k` as built, measured, its centre taken back into its part's coordinates by its
 /// occurrence's world placement; `None` when it was not imported or cannot be measured.
-fn measure(records: &ImportRecords, origins: &[Origin], built: &HashMap<usize, &solidcraft_kernel::ImportedBody>, k: usize) -> Option<Measured> {
+fn measure(records: &ImportRecords, origins: &[Origin], built: &HashMap<usize, &tanit_kernel::ImportedBody>, k: usize) -> Option<Measured> {
     let b = built.get(&k)?;
-    let m = solidcraft_kernel::measure(&b.body).ok()?;
-    let back = solidcraft_doc::mat_inverse(&origins.get(k)?.world)?;
-    let c = solidcraft_doc::apply_point(&back, m.centroid);
+    let m = tanit_kernel::measure(&b.body).ok()?;
+    let back = tanit_doc::mat_inverse(&origins.get(k)?.world)?;
+    let c = tanit_doc::apply_point(&back, m.centroid);
     let centroid = [c.x, c.y, c.z];
     Some(Measured { volume: m.volume, area: m.area, shells: m.shells, centroid, sheet: records.bodies.get(k).is_some_and(|r| r.sheet) || !b.closed })
 }

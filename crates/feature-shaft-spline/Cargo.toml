@@ -1,7 +1,7 @@
 [package]
 # Include the ignored inputs staged by scripts/package-inputs.py before cargo package/publish.
 include = ["**"]
-name = "solidcraft-feature-shaft-spline"
+name = "tanit-feature-shaft-spline"
 description = "SolidCraft shaft splines: teeth, hubs and the round-face seat"
 version.workspace = true
 edition.workspace = true
@@ -12,9 +12,9 @@ workspace = true
 
 [dependencies]
 thiserror = { workspace = true }
-solidcraft-kernel = { workspace = true }
-solidcraft-kernel-api = { workspace = true }
-solidcraft-math = { workspace = true }
+tanit-kernel = { workspace = true }
+tanit-kernel-api = { workspace = true }
+tanit-math = { workspace = true }
 cad-geom = { workspace = true }
 cad-values = { workspace = true }
 serde = { workspace = true }
@@ -26,4 +26,4 @@ serde_json = { workspace = true }
 default = ["solidcore"]
 # solidcore, the kernel we ship (crates/kernel's `solidcore`); off in the kernel stub build
 # (`cargo xtask kernel-stub`, docs/design/kernel-layer.md §3).
-solidcore = ["solidcraft-kernel/solidcore"]
+solidcore = ["tanit-kernel/solidcore"]

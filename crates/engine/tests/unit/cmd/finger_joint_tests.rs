@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -19,8 +19,8 @@ fn crossing_blocks() -> Session {
 #[test]
 fn finger_joint_cuts_complementary_teeth_and_keeps_both_bodies() {
     let mut s = crossing_blocks();
-    let before_a = solidcraft_kernel::measure(&s.model.state().body("A").unwrap().body).unwrap().volume;
-    let before_b = solidcraft_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
+    let before_a = tanit_kernel::measure(&s.model.state().body("A").unwrap().body).unwrap().volume;
+    let before_b = tanit_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
 
     run(&mut s, "solid.finger_joint", &json!({"bodies":["A","B"],"count":3,"clearance":0.1,"name":"Joint"}));
 
@@ -28,22 +28,22 @@ fn finger_joint_cuts_complementary_teeth_and_keeps_both_bodies() {
     let a = &state.body("A").unwrap().body;
     let b = &state.body("B").unwrap().body;
     assert_eq!(state.bodies.len(), 2);
-    assert!(solidcraft_kernel::measure(a).unwrap().volume < before_a);
-    assert!(solidcraft_kernel::measure(b).unwrap().volume < before_b);
-    assert!(solidcraft_kernel::boolean(a, b, solidcraft_kernel::BoolOp::Intersect).unwrap().is_none());
+    assert!(tanit_kernel::measure(a).unwrap().volume < before_a);
+    assert!(tanit_kernel::measure(b).unwrap().volume < before_b);
+    assert!(tanit_kernel::boolean(a, b, tanit_kernel::BoolOp::Intersect).unwrap().is_none());
 }
 
 #[test]
 fn finger_joint_patterns_have_matching_ends_and_one_extra_segment() {
     let mut s = crossing_blocks();
-    let before_a = solidcraft_kernel::measure(&s.model.state().body("A").unwrap().body).unwrap().volume;
-    let before_b = solidcraft_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
+    let before_a = tanit_kernel::measure(&s.model.state().body("A").unwrap().body).unwrap().volume;
+    let before_b = tanit_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
 
     run(&mut s, "solid.finger_joint", &json!({"bodies":["A","B"],"count":3}));
 
     let state = s.model.state();
-    let after_a = solidcraft_kernel::measure(&state.body("A").unwrap().body).unwrap().volume;
-    let after_b = solidcraft_kernel::measure(&state.body("B").unwrap().body).unwrap().volume;
+    let after_a = tanit_kernel::measure(&state.body("A").unwrap().body).unwrap().volume;
+    let after_b = tanit_kernel::measure(&state.body("B").unwrap().body).unwrap().volume;
     let removed_a = before_a - after_a;
     let removed_b = before_b - after_b;
     let segment_volume = 3.0 * 3.0 * 50.0 / 7.0;
@@ -52,16 +52,14 @@ fn finger_joint_patterns_have_matching_ends_and_one_extra_segment() {
     assert!((removed_a - expected_a).abs() < expected_a * 1e-5, "{removed_a} vs {expected_a}");
     assert!((removed_b - expected_b).abs() < expected_b * 1e-5, "{removed_b} vs {expected_b}");
     assert!(
-        solidcraft_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, solidcraft_kernel::BoolOp::Intersect)
-            .unwrap()
-            .is_none()
+        tanit_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, tanit_kernel::BoolOp::Intersect).unwrap().is_none()
     );
 }
 
 #[test]
 fn finger_joint_cuts_long_overlap_without_removing_surrounding_material() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
     for clearance in [0.0, 0.2] {
         let mut s = crate::session();
@@ -94,14 +92,14 @@ fn finger_joint_cuts_long_overlap_without_removing_surrounding_material() {
 #[test]
 fn finger_joint_inversion_and_edge_offset_keep_three_pairs_and_exact_geometry() {
     let mut s = crossing_blocks();
-    let before_a = solidcraft_kernel::measure(&s.model.state().body("A").unwrap().body).unwrap().volume;
-    let before_b = solidcraft_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
+    let before_a = tanit_kernel::measure(&s.model.state().body("A").unwrap().body).unwrap().volume;
+    let before_b = tanit_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
 
     run(&mut s, "solid.finger_joint", &json!({"bodies":["A","B"],"count":3,"inverted":true,"edge_offset":"1 mm"}));
 
     let state = s.model.state();
-    let after_a = solidcraft_kernel::measure(&state.body("A").unwrap().body).unwrap().volume;
-    let after_b = solidcraft_kernel::measure(&state.body("B").unwrap().body).unwrap().volume;
+    let after_a = tanit_kernel::measure(&state.body("A").unwrap().body).unwrap().volume;
+    let after_b = tanit_kernel::measure(&state.body("B").unwrap().body).unwrap().volume;
     let segment_width = 48.0 / 7.0;
     let removed_a = before_a - after_a;
     let removed_b = before_b - after_b;
@@ -110,9 +108,7 @@ fn finger_joint_inversion_and_edge_offset_keep_three_pairs_and_exact_geometry() 
     assert!((removed_a - expected_a).abs() < expected_a * 1e-5, "{removed_a} vs {expected_a}");
     assert!((removed_b - expected_b).abs() < expected_b * 1e-5, "{removed_b} vs {expected_b}");
     assert!(
-        solidcraft_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, solidcraft_kernel::BoolOp::Intersect)
-            .unwrap()
-            .is_none()
+        tanit_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, tanit_kernel::BoolOp::Intersect).unwrap().is_none()
     );
 }
 
@@ -126,9 +122,7 @@ fn finger_joint_accepts_crossing_blocks_with_a_small_extra_overhang() {
 
     let state = s.model.state();
     assert!(
-        solidcraft_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, solidcraft_kernel::BoolOp::Intersect)
-            .unwrap()
-            .is_none()
+        tanit_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, tanit_kernel::BoolOp::Intersect).unwrap().is_none()
     );
 }
 
@@ -138,16 +132,14 @@ fn finger_joint_defaults_to_zero_clearance() {
     run(&mut s, "solid.finger_joint", &json!({"bodies":["A","B"],"count":2,"name":"Joint"}));
     let state = s.model.state();
     assert!(
-        solidcraft_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, solidcraft_kernel::BoolOp::Intersect)
-            .unwrap()
-            .is_none()
+        tanit_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, tanit_kernel::BoolOp::Intersect).unwrap().is_none()
     );
 }
 
 #[test]
 fn finger_joint_clearance_is_half_on_each_side_of_each_plate() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
     let mut s = crossing_blocks();
     let (before_a, before_b) = (volume(&s, "A"), volume(&s, "B"));
@@ -223,9 +215,7 @@ fn finger_joint_null_options_keep_their_defaults() {
     let mut s = crossing_blocks();
     run(&mut s, "solid.finger_joint", &json!({"bodies":["A","B"],"clearance":null,"edge_offset":null,"inverted":null}));
     let kind = &s.doc.features.last().unwrap().kind;
-    assert!(
-        matches!(kind, solidcraft_doc::FeatureKind::FingerJoint { clearance, edge_offset: None, inverted: false, .. } if clearance.as_str() == "0")
-    );
+    assert!(matches!(kind, tanit_doc::FeatureKind::FingerJoint { clearance, edge_offset: None, inverted: false, .. } if clearance.as_str() == "0"));
     no_overlap_after(&s);
 }
 
@@ -292,9 +282,9 @@ fn finger_joint_rejects_bad_counts_and_ambiguous_intersections() {
     let mut ambiguous = crate::session();
     run(&mut ambiguous, "solid.box", &json!({"length":10,"width":3,"height":3,"body_name":"A","operation":"new"}));
     run(&mut ambiguous, "solid.box", &json!({"corner":[4,-3,0],"length":3,"width":10,"height":3,"body_name":"B","operation":"new"}));
-    let before = solidcraft_kernel::measure(&ambiguous.model.state().body("A").unwrap().body).unwrap().volume;
+    let before = tanit_kernel::measure(&ambiguous.model.state().body("A").unwrap().body).unwrap().volume;
     assert!(ambiguous.execute("solid.finger_joint", &json!({"bodies":["A","B"],"count":2})).is_err());
-    let after = solidcraft_kernel::measure(&ambiguous.model.state().body("A").unwrap().body).unwrap().volume;
+    let after = tanit_kernel::measure(&ambiguous.model.state().body("A").unwrap().body).unwrap().volume;
     assert_eq!(before, after);
     assert_eq!(ambiguous.doc.features.len(), 2, "an ambiguous plate pair must not add a failed feature");
 
@@ -310,9 +300,7 @@ fn finger_joint_rejects_bad_counts_and_ambiguous_intersections() {
 fn no_overlap_after(s: &Session) {
     let state = s.model.state();
     assert!(
-        solidcraft_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, solidcraft_kernel::BoolOp::Intersect)
-            .unwrap()
-            .is_none()
+        tanit_kernel::boolean(&state.body("A").unwrap().body, &state.body("B").unwrap().body, tanit_kernel::BoolOp::Intersect).unwrap().is_none()
     );
 }
 
@@ -404,14 +392,11 @@ fn finger_joint_angled_cuts_go_through_the_plate() {
     run(&mut s, "solid.move", &json!({"bodies":["B"],"axis":[0,0,1],"angle":"60 deg"}));
     run(&mut s, "solid.move", &json!({"bodies":["B"],"translate":[50,1.5,-25]}));
 
-    let overlap = solidcraft_kernel::boolean(
-        &s.model.state().body("A").unwrap().body,
-        &s.model.state().body("B").unwrap().body,
-        solidcraft_kernel::BoolOp::Intersect,
-    )
-    .unwrap()
-    .unwrap();
-    let overlap_volume = solidcraft_kernel::measure(&overlap).unwrap().volume;
+    let overlap =
+        tanit_kernel::boolean(&s.model.state().body("A").unwrap().body, &s.model.state().body("B").unwrap().body, tanit_kernel::BoolOp::Intersect)
+            .unwrap()
+            .unwrap();
+    let overlap_volume = tanit_kernel::measure(&overlap).unwrap().volume;
     let (before_a, before_b) = (volume(&s, "A"), volume(&s, "B"));
 
     run(&mut s, "solid.finger_joint", &json!({"bodies":["A","B"],"count":3}));
@@ -430,7 +415,7 @@ fn finger_joint_angled_cuts_go_through_the_plate() {
 #[test]
 fn finger_joint_patterns_separate_overlap_regions_independently() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
     for (clearance, expected_a, expected_b) in [(0.0, 126.0, 189.0), (0.2, 142.08, 209.28)] {
         let mut s = crossing_blocks();
@@ -457,7 +442,7 @@ fn finger_joint_patterns_separate_overlap_regions_independently() {
 #[test]
 fn finger_joint_handles_stepped_overlap_without_cutting_the_gap() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
     for (bodies, inverted, a_retains_ends) in
         [(["A", "B"], false, true), (["A", "B"], true, false), (["B", "A"], false, false), (["B", "A"], true, true)]
@@ -491,7 +476,7 @@ fn finger_joint_handles_stepped_overlap_without_cutting_the_gap() {
 #[test]
 fn finger_joint_zero_clearance_does_not_cut_outside_a_stepped_overlap_footprint() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
     let mut s = crossing_blocks();
     run(&mut s, "solid.box", &json!({"corner":[48,-2,10],"length":4,"width":3.5,"height":10,"operation":"cut","targets":["B"]}));
@@ -527,16 +512,16 @@ fn finger_joint_accepts_sloped_overlap_with_rectangular_cuts() {
 #[test]
 fn finger_joint_sloped_footprint_can_be_cut_without_its_bounding_box() {
     use cad_values::{Loop2, Plane, Region2, Vec2, Vec3};
-    use solidcraft_kernel::PointClass::{Inside, Outside};
+    use tanit_kernel::PointClass::{Inside, Outside};
 
-    let plate = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(100.0, 3.0, 50.0)).unwrap();
+    let plate = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(100.0, 3.0, 50.0)).unwrap();
     let plane = Plane { origin: Vec3::ZERO, x: Vec3::X, y: Vec3::Z };
     let outline = Loop2::polygon(&[Vec2::new(45.0, 10.0), Vec2::new(55.0, 10.0), Vec2::new(55.0, 30.0), Vec2::new(50.0, 30.0)]);
     let footprint = Region2 { outer: outline, holes: vec![] };
-    let tool = solidcraft_kernel::extrude_planar_regions(&plane, &[footprint], -4.0, 1.0).unwrap();
-    let cut = solidcraft_kernel::boolean(&plate, &tool, solidcraft_kernel::BoolOp::Cut).unwrap().unwrap();
+    let tool = tanit_kernel::extrude_planar_regions(&plane, &[footprint], -4.0, 1.0).unwrap();
+    let cut = tanit_kernel::boolean(&plate, &tool, tanit_kernel::BoolOp::Cut).unwrap().unwrap();
 
-    let removed = solidcraft_kernel::measure(&plate).unwrap().volume - solidcraft_kernel::measure(&cut).unwrap().volume;
+    let removed = tanit_kernel::measure(&plate).unwrap().volume - tanit_kernel::measure(&cut).unwrap().volume;
     assert!((removed - 450.0).abs() < 0.005, "{removed}");
     assert_eq!(cut.classify_point(Vec3::new(46.0, 1.5, 29.0)).unwrap(), Inside);
     assert_eq!(cut.classify_point(Vec3::new(53.0, 1.5, 29.0)).unwrap(), Outside);
@@ -573,12 +558,12 @@ fn finger_joint_redefine_keeps_identity_and_undo_restores_the_original() {
     );
     let edited = s.doc.feature(feature).unwrap();
     assert_eq!(edited.name, "Joint");
-    assert!(matches!(&edited.kind, solidcraft_doc::FeatureKind::FingerJoint { count: 2, inverted: true, edge_offset: Some(_), .. }));
+    assert!(matches!(&edited.kind, tanit_doc::FeatureKind::FingerJoint { count: 2, inverted: true, edge_offset: Some(_), .. }));
     no_overlap_after(&s);
     run(&mut s, "edit.undo", &json!({}));
     assert!(matches!(
         &s.doc.feature(feature).unwrap().kind,
-        solidcraft_doc::FeatureKind::FingerJoint { count: 3, inverted: false, edge_offset: None, .. }
+        tanit_doc::FeatureKind::FingerJoint { count: 3, inverted: false, edge_offset: None, .. }
     ));
 }
 
@@ -622,9 +607,7 @@ fn finger_joint_multiple_bodies_only_joins_each_later_body_to_the_anchor() {
     let mut sequential = three_axis_joint();
     let state = combined.model.state();
     assert!(
-        solidcraft_kernel::boolean(&state.body("B").unwrap().body, &state.body("C").unwrap().body, solidcraft_kernel::BoolOp::Intersect)
-            .unwrap()
-            .is_some()
+        tanit_kernel::boolean(&state.body("B").unwrap().body, &state.body("C").unwrap().body, tanit_kernel::BoolOp::Intersect).unwrap().is_some()
     );
 
     run(&mut combined, "solid.finger_joint", &json!({"bodies":["A","B","C"],"count":2}));
@@ -655,10 +638,10 @@ fn finger_joint_multiple_bodies_restore_failed_pairs_and_continue() {
         assert!(volume(&s, long) < before_long);
         assert!(volume(&s, "A") < before_a);
         assert!(
-            solidcraft_kernel::boolean(
+            tanit_kernel::boolean(
                 &s.model.state().body("A").unwrap().body,
                 &s.model.state().body(long).unwrap().body,
-                solidcraft_kernel::BoolOp::Intersect,
+                tanit_kernel::BoolOp::Intersect,
             )
             .unwrap()
             .is_none()
@@ -682,7 +665,7 @@ fn finger_joint_multiple_bodies_restore_failed_pairs_and_continue() {
 fn finger_joint_multiple_bodies_reject_duplicates_and_excessive_selection() {
     let mut s = crossing_blocks();
     assert!(s.execute("solid.finger_joint", &json!({"bodies":["A","B","A"]})).is_err());
-    let too_many = (0..=solidcraft_doc::MAX_FINGER_JOINT_BODIES).map(|i| format!("Body{i}")).collect::<Vec<_>>();
+    let too_many = (0..=tanit_doc::MAX_FINGER_JOINT_BODIES).map(|i| format!("Body{i}")).collect::<Vec<_>>();
     assert!(s.execute("solid.finger_joint", &json!({"bodies":too_many})).is_err());
     assert_eq!(s.doc.features.len(), 2);
 }
@@ -699,7 +682,7 @@ fn finger_joint_accepts_a_plate_that_already_has_a_joint() {
 #[test]
 fn finger_joint_after_angled_joint_uses_exact_plate_normals() {
     use cad_values::Vec3;
-    use solidcraft_kernel::PointClass::Inside;
+    use tanit_kernel::PointClass::Inside;
 
     let mut s = crate::session();
     run(&mut s, "solid.box", &json!({"corner":[-250,0,0],"length":500,"width":9.5,"height":254,"body_name":"A","operation":"new"}));
@@ -722,14 +705,14 @@ fn finger_joint_after_angled_joint_uses_exact_plate_normals() {
     let a = &state.body("A").unwrap().body;
     let b = &state.body("B").unwrap().body;
     let c = &state.body("C").unwrap().body;
-    assert!(solidcraft_kernel::boolean(a, b, solidcraft_kernel::BoolOp::Intersect).unwrap().is_none());
-    assert!(solidcraft_kernel::boolean(a, c, solidcraft_kernel::BoolOp::Intersect).unwrap().is_none());
+    assert!(tanit_kernel::boolean(a, b, tanit_kernel::BoolOp::Intersect).unwrap().is_none());
+    assert!(tanit_kernel::boolean(a, c, tanit_kernel::BoolOp::Intersect).unwrap().is_none());
     assert_eq!(a.classify_point(Vec3::new(-53.0, 4.75, 1.5 * width)).unwrap(), Inside);
     assert_eq!(c.classify_point(Vec3::new(-45.0, 10.5, 0.5 * width)).unwrap(), Inside);
 }
 
 fn volume(s: &Session, name: &str) -> f64 {
-    solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume
+    tanit_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume
 }
 
 #[test]

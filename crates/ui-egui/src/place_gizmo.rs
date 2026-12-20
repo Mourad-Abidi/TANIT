@@ -42,9 +42,9 @@ use look::{
     CARDINALS, CrossStyle, DIM, DIM_S, MARKER_ACTIVE, MARKER_HOT, RING_ACTIVE, RING_OPEN, RING_PX, RingStyle, angle_label, compass, crosshair,
     footprint, ring,
 };
-use solidcraft_engine::doc::expr::Kind as ValueKind;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::{Sel, Session};
+use tanit_engine::doc::expr::Kind as ValueKind;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::dialogs::Dialog;
@@ -52,7 +52,7 @@ pub(crate) use crate::dialogs::vec3_of;
 use crate::motion;
 pub(crate) use crate::selection::point_value as pt;
 use crate::viewport::{Hit, Proj};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// One tool's use of the handles.
 ///
@@ -519,7 +519,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painte
             && !dragging
             && let Some(r) = r
         {
-            r.clone().backing_on_hover_text(solidcraft_ui_text::tr_label(sp.move_tip));
+            r.clone().backing_on_hover_text(tanit_ui_text::tr_label(sp.move_tip));
         }
         // A held place steps back as a handle not in use does: there, but offering no move.
         let style = CrossStyle {
@@ -618,7 +618,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painte
         compass(painter, &on, &dirs, style.active);
     }
     if hovered && !dragging {
-        r.clone().backing_on_hover_text(solidcraft_ui_text::tr_label(turn.tip));
+        r.clone().backing_on_hover_text(tanit_ui_text::tr_label(turn.tip));
     }
     if hovered || dragging {
         ui.ctx().set_cursor_icon(if dragging { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });

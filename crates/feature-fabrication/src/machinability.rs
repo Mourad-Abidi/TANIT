@@ -1,5 +1,5 @@
 //! What a milling cutter can and cannot do to a body, read from the record's exact faces and
-//! edges (the router's [`solidcraft_kernel::query::Query`]): the inside corners a round cutter leaves, the faces no setup
+//! edges (the router's [`tanit_kernel::query::Query`]): the inside corners a round cutter leaves, the faces no setup
 //! reaches, and the walls too thin to hold.
 //!
 //! A *setup* is a direction the cutter comes from, along its axis. A face is *reached* from a
@@ -41,10 +41,10 @@
 
 use crate::{Refused, Result};
 use cad_values::Vec3;
-use solidcraft_feature_holes::hole_stacks::{edge_points, frame_axis};
-use solidcraft_kernel::api::record::brep::{Brep, Curve, Face, Loop, Shell, Surface};
-use solidcraft_kernel::query::{Query, face_form_turns};
-use solidcraft_math::prelude::*;
+use tanit_feature_holes::hole_stacks::{edge_points, frame_axis};
+use tanit_kernel::api::record::brep::{Brep, Curve, Face, Loop, Shell, Surface};
+use tanit_kernel::query::{Query, face_form_turns};
+use tanit_math::prelude::*;
 
 /// What [`analyse`] names in its refusals.
 const OP: &str = "machinability";

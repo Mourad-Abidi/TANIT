@@ -1,11 +1,11 @@
 //! Bounded optical data and original f64 dielectric transport oracles. Units are mm.
 use cad_values::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 #[path = "subsurface.rs"]
 pub mod subsurface;
 use subsurface::Subsurface;
 
-use solidcraft_viewport::surface::{SurfaceError, unit_direction};
+use tanit_viewport::surface::{SurfaceError, unit_direction};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transmission {

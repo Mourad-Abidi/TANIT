@@ -1,7 +1,7 @@
 //! Prepared transactions preserve live state until accepted and reject stale sources.
 use crate::Session;
-use solidcraft_derive::json;
 use std::sync::Arc;
+use tanit_derive::json;
 
 fn commands() -> Vec<(String, serde_json::Value)> {
     vec![("solid.box".into(), json!({"length":2,"width":3,"height":4}))]
@@ -101,9 +101,9 @@ fn prepared_model_commands_preserve_live_sheet_focus_and_selection() {
     session.execute("solid.box", &json!({"length":1,"width":1,"height":1})).unwrap();
     session.execute("drawing.create", &json!({})).unwrap();
     let drawing = session.open_drawing.unwrap();
-    let sheet = solidcraft_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
+    let sheet = tanit_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
     let note = session.execute("drawing.note.add", &json!({"anchor":{"sheet":sheet},"at":[20,20],"content":"Selected note"})).unwrap();
-    let note = solidcraft_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
+    let note = tanit_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
     session.model_focus = true;
     let prepared = session.scratch().compute_commands(&commands(), None).unwrap();
     session.model_focus = false;
@@ -124,10 +124,10 @@ fn prepared_model_commands_keep_authoring_and_selection_stale_guards_after_sheet
         session.execute("solid.box", &json!({"length":1,"width":1,"height":1})).unwrap();
         session.execute("drawing.create", &json!({})).unwrap();
         let drawing = session.open_drawing.unwrap();
-        let sheet = solidcraft_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
+        let sheet = tanit_doc::ids::encode(session.doc.drawing(drawing).unwrap().sheets[0].id);
         let note_params = json!({"anchor":{"sheet":sheet},"at":[20,20],"content":"Selected note"});
         let note = session.execute("drawing.note.add", &note_params).unwrap();
-        let note = solidcraft_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
+        let note = tanit_doc::ids::decode(note["note"].as_str().unwrap()).unwrap();
         let other = if change == 5 {
             let made = session.execute("drawing.create", &json!({"name":"Other drawing"})).unwrap();
             let other_drawing = session.open_drawing.unwrap();
@@ -135,7 +135,7 @@ fn prepared_model_commands_keep_authoring_and_selection_stale_guards_after_sheet
                 .execute("drawing.note.add", &json!({"anchor":{"sheet":made["sheets"][0]["id"]},"at":[20,20],"content":"Other selection"}))
                 .unwrap();
             session.open_drawing = Some(drawing);
-            Some((other_drawing, solidcraft_doc::ids::decode(other_note["note"].as_str().unwrap()).unwrap()))
+            Some((other_drawing, tanit_doc::ids::decode(other_note["note"].as_str().unwrap()).unwrap()))
         } else {
             None
         };
@@ -221,7 +221,7 @@ fn view_invalidation_keeps_prepared_form_edits_current_across_tab_revision_jumps
         session.accept_commands(prepared).unwrap();
         assert_eq!(session.authoring_revision(), authoring, "adopting a transient Form edit must not invent a document/model change");
         assert_eq!(session.execute("form.prototype.inspect", &json!({})).unwrap()["undo"], 1);
-        assert_eq!(session.forms_prototype.as_ref().unwrap().cage.points[0], solidcraft_kernel::api::record::Vec3::new(-6., -5., 5.));
+        assert_eq!(session.forms_prototype.as_ref().unwrap().cage.points[0], tanit_kernel::api::record::Vec3::new(-6., -5., 5.));
     }
 }
 
@@ -275,9 +275,9 @@ fn view_invalidation_does_not_hide_authored_source_context_or_support_changes() 
                 session.pending_moves.insert(
                     41,
                     crate::doc::rigid(
-                        solidcraft_kernel::api::record::Vec3::X,
-                        solidcraft_kernel::api::record::Vec3::ZERO,
-                        solidcraft_kernel::api::record::Vec3::Z,
+                        tanit_kernel::api::record::Vec3::X,
+                        tanit_kernel::api::record::Vec3::ZERO,
+                        tanit_kernel::api::record::Vec3::Z,
                         0.0,
                     ),
                 );
@@ -454,7 +454,7 @@ fn a_parameter_added_while_the_editor_is_open_keeps_the_edit() {
     session.accept_commands(prepared).unwrap();
     assert!(session.doc.params.iter().any(|param| param.name == "len"), "the design keeps the parameter");
     let feature = session.doc.features.last().unwrap();
-    let solidcraft_doc::FeatureKind::Extrude { extent, .. } = &feature.kind else {
+    let tanit_doc::FeatureKind::Extrude { extent, .. } = &feature.kind else {
         panic!("the edited feature is the extrude");
     };
     assert_eq!(extent.distance.as_str(), "len", "the feature's distance is the parameter");
@@ -691,7 +691,7 @@ fn visibility_does_not_make_a_stale_editor_current() {
                 session.execute("solid.box", &json!({"length":1,"width":1,"height":1})).unwrap();
             }
             5 => {
-                session.pending_moves.insert(1, solidcraft_doc::IDENTITY);
+                session.pending_moves.insert(1, tanit_doc::IDENTITY);
             }
             _ => session = Session::default(),
         }
@@ -816,8 +816,8 @@ fn an_editor_accepts_the_joint_values_rolling_the_marker_solves() {
 /// computes the cut anew, and finishes.
 #[test]
 fn a_cancelled_computation_stops_promptly_and_is_never_cached() {
-    use solidcraft_doc::progress::{Progress, watch};
     use std::time::{Duration, Instant};
+    use tanit_doc::progress::{Progress, watch};
     let mut session = Session::default();
     session.execute("solid.cylinder", &json!({"radius": 20, "height": 120, "body_name": "Stock"})).unwrap();
     let coil = json!({"diameter": 51, "pitch": 15.24, "turns": 6, "section": "square", "section_size": 13, "body_name": "Tool", "operation": "new", "base": [0, 0, 12]});
@@ -845,7 +845,7 @@ fn a_cancelled_computation_stops_promptly_and_is_never_cached() {
 #[test]
 fn computed_sketch_ownership_rejects_closed_targets_and_keeps_live_view_metadata() {
     use crate::{ViewContext, ViewDescriptor};
-    use solidcraft_views::ViewKind;
+    use tanit_views::ViewKind;
     let context = |window| {
         ViewContext::new(
             vec![
@@ -916,7 +916,7 @@ fn edit_start_transactions_are_atomic_and_adoption_never_replays_consumed_events
 
 #[test]
 fn edit_start_cache_catchup_is_receiver_explicit_and_never_adopts_authoring_state() {
-    use solidcraft_doc::display_quality::DisplayQuality;
+    use tanit_doc::display_quality::DisplayQuality;
     let mut s = Session::default();
     let id = s.execute("sketch.create", &json!({"name":"Catch up"})).unwrap()["sketch"].as_u64().unwrap();
     s.execute("sketch.line", &json!({"points":[[0,0],[10,0]]})).unwrap();
@@ -951,7 +951,7 @@ fn edit_start_cache_catchup_is_receiver_explicit_and_never_adopts_authoring_stat
 
 #[test]
 fn edit_start_cache_catchup_rejects_changed_editor_or_document_source() {
-    use solidcraft_doc::display_quality::DisplayQuality;
+    use tanit_doc::display_quality::DisplayQuality;
     for changed in 0..3 {
         let mut s = Session::default();
         let id = s.execute("sketch.create", &json!({})).unwrap()["sketch"].as_u64().unwrap();
@@ -982,7 +982,7 @@ fn edit_start_cache_catchup_rejects_changed_editor_or_document_source() {
 
 #[test]
 fn edit_start_cache_catchup_keeps_worker_prepared_occurrences() {
-    use solidcraft_doc::display_quality::DisplayQuality;
+    use tanit_doc::display_quality::DisplayQuality;
     let mut s = Session::default();
     s.execute("component.create", &json!({"name":"Part"})).unwrap();
     s.execute("solid.box", &json!({"length":2,"width":3,"height":4})).unwrap();

@@ -1,10 +1,10 @@
 //! What one command did to the design, worked out where the design is: the MCP server's `delta`
-//! (`execute`, `call_command` and every step of `batch`, see `solidcraft_mcp`'s `step_delta`).
+//! (`execute`, `call_command` and every step of `batch`, see `tanit_mcp`'s `step_delta`).
 //!
 //! A [`StepState`] is the design as a step left it: each body's figures as `inspect.measure`
 //! gives them and each failing feature's error, as `document.inspect` lists the timeline. Taken
 //! after a step with the state before it at hand, it measures only the bodies the step made or
-//! changed: a body whose geometry is the very same as before ([`solidcraft_kernel::Body::same`])
+//! changed: a body whose geometry is the very same as before ([`tanit_kernel::Body::same`])
 //! keeps the figures it had, so a step costs what it touched and no read of the whole design.
 //! The failing features come from the evaluation's own per-feature results, nothing is checked
 //! again.
@@ -66,9 +66,9 @@ pub struct StepState {
     /// The features that fail, by id; `None` when the timeline could not be read.
     pub failing: Option<BTreeMap<u64, Failing>>,
     /// The geometry each body's figures were measured on, to know an untouched body next time.
-    kept: BTreeMap<String, solidcraft_kernel::Body>,
+    kept: BTreeMap<String, tanit_kernel::Body>,
     /// The world state the bodies were read from: the same one next time means nothing moved.
-    world: Option<Arc<solidcraft_doc::ModelState>>,
+    world: Option<Arc<tanit_doc::ModelState>>,
 }
 
 fn finite(x: f64) -> Option<f64> {
@@ -106,7 +106,7 @@ impl StepState {
     /// The design in `s` as it is now. Bodies whose geometry is the very same as in `last` keep
     /// the figures they had there; only the others are measured, on all cores.
     pub fn take(s: &Session, last: Option<&StepState>) -> StepState {
-        let _span = solidcraft_profile::span("engine", "step_state");
+        let _span = tanit_profile::span("engine", "step_state");
         let failing = s
             .doc
             .features
@@ -129,7 +129,7 @@ impl StepState {
         let definitions = s.model.state();
         // A sheet's perforation fields come off what it measures but are not in its B-rep, so a
         // perforated sheet is measured again even when its geometry is the same.
-        let perforated = |b: &solidcraft_doc::ModelBody| {
+        let perforated = |b: &tanit_doc::ModelBody| {
             definitions.surface_sheets.iter().any(|sheet| sheet.body == b.definition_name() && !sheet.perforations.is_empty())
         };
         let mut bodies = BTreeMap::new();
@@ -146,7 +146,7 @@ impl StepState {
             }
         }
         if !todo.is_empty() {
-            let measured = solidcraft_kernel::map_on_threads(&todo, 16, |b| crate::cmd::inspect::measure_sheet(b, Some(&definitions)));
+            let measured = tanit_kernel::map_on_threads(&todo, 16, |b| crate::cmd::inspect::measure_sheet(b, Some(&definitions)));
             for (m, b) in measured.into_iter().zip(&todo) {
                 let f = match m {
                     Some(m) => figures_of(m.outcome),

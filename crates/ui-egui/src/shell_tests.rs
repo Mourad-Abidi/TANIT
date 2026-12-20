@@ -3,7 +3,7 @@ use crate::scenario::{Harness, rect_of};
 use crate::toolbar;
 use crate::ui_kit::{LayoutMode, SHELL_GAP};
 use serde_json::json;
-use solidcraft_engine::panels::ActionSink as _;
+use tanit_engine::panels::ActionSink as _;
 
 /// Inspect existing caches; never warm/evaluate geometry as part of an assertion.
 fn assert_panel_host_preserves_design(h: &mut Harness, exercise: impl FnOnce(&mut Harness)) {
@@ -80,7 +80,7 @@ fn each_specimen_preserves_design_and_preferences_and_restores_production() {
 #[test]
 fn surface_fixture_routes_real_input_through_short_panel_gaps_at_both_scales_and_directions() {
     use crate::panel_runtime::egui_rect;
-    use solidcraft_engine::panels::{PanelSurface, Point, Zone};
+    use tanit_engine::panels::{PanelSurface, Point, Zone};
     for scale in [1.0, 2.0] {
         for language in ["en", "ar"] {
             let mut h = Harness::new();
@@ -371,11 +371,7 @@ fn panel_host_point(h: &Harness, target: crate::panel_runtime::HostPointerTarget
     egui::pos2(bounds.origin.x + bounds.size.width * 0.5, bounds.origin.y + bounds.size.height * 0.5)
 }
 
-fn panel_host_drop_point(
-    h: &Harness,
-    instance: &solidcraft_engine::panels::InstanceId,
-    target: &crate::panel_runtime::HostDropTargetId,
-) -> egui::Pos2 {
+fn panel_host_drop_point(h: &Harness, instance: &tanit_engine::panels::InstanceId, target: &crate::panel_runtime::HostDropTargetId) -> egui::Pos2 {
     let frame = h.app.universal_panel_frame().unwrap();
     let targets = crate::panel_runtime::host_drop_targets(h.app.panel_runtime().unwrap().layout(), &frame.layout, instance).unwrap();
     let bounds =
@@ -425,7 +421,7 @@ fn assert_panel_host_landing(h: &Harness, shown: &crate::panel_runtime::HostLayo
 }
 
 fn warm_empty_universal_canvas_before_cold_cards(h: &mut Harness) {
-    use solidcraft_engine::panels::{Layout, LayoutAction};
+    use tanit_engine::panels::{Layout, LayoutAction};
     if h.app.universal_panel_frame().is_none() {
         let capacity = crate::panel_runtime::logical_rect(h.ctx.content_rect());
         let app = &mut h.app;
@@ -446,7 +442,7 @@ fn warm_empty_universal_canvas_before_cold_cards(h: &mut Harness) {
 #[test]
 fn actual_tabs_preset_raw_widget_drag_retains_the_inactive_editor_identity_and_draft() {
     use crate::panel_runtime::{HostControlTarget, HostEvent, HostPointerTarget, enable_host_specimen, inspect_host_specimen};
-    use solidcraft_engine::panels::{Destination, InstanceId, Point, SectionId};
+    use tanit_engine::panels::{Destination, InstanceId, Point, SectionId};
     fn editor_probe(observation: &serde_json::Value) -> &serde_json::Value {
         observation["runtime"]["probe"]["controllers"].as_array().unwrap().iter().find(|controller| controller["instance"] == "specimen-0").unwrap()
     }
@@ -614,7 +610,7 @@ fn actual_tabs_preset_raw_widget_drag_retains_the_inactive_editor_identity_and_d
 #[test]
 fn actual_clamped_floating_resize_preserves_session_provider_controller_and_camera_invariants() {
     use crate::panel_runtime::{HostEvent, HostPointerTarget, HostResizeEdge, enable_host_specimen, inspect_host_specimen};
-    use solidcraft_engine::panels::{LayoutAction, Mutation, Point, SectionId, Size};
+    use tanit_engine::panels::{LayoutAction, Mutation, Point, SectionId, Size};
     for scale in [1.0, 2.0] {
         let mut h = Harness::new();
         h.app.home.open = false;
@@ -645,7 +641,7 @@ fn actual_clamped_floating_resize_preserves_session_provider_controller_and_came
             let outer = layout.sections.iter().find(|section| section.section == section_id).unwrap().outer;
             assert_eq!(outer.origin.x, layout.capacity.origin.x + layout.capacity.size.width - 280.0 - layout.allocation_environment.scroll.x);
             assert_eq!(outer.size, Size { width: 280.0, height: 240.0 });
-            let expected = solidcraft_engine::panels::LogicalRect { origin: outer.origin, size: Size { width: 250.0, height: 240.0 } };
+            let expected = tanit_engine::panels::LogicalRect { origin: outer.origin, size: Size { width: 250.0, height: 240.0 } };
             let start = panel_host_point(h, HostPointerTarget::Resize { section: section_id.clone(), edge: HostResizeEdge::BottomRight });
             h.frame_with(vec![egui::Event::PointerMoved(start)]);
             panel_host_pointer(h, start, true);
@@ -693,7 +689,7 @@ fn actual_clamped_floating_resize_preserves_session_provider_controller_and_came
 #[test]
 fn actual_host_raw_pointer_threshold_preview_escape_and_drop_preserve_the_design_at_both_scales() {
     use crate::panel_runtime::HostPointerTarget;
-    use solidcraft_engine::panels::{InstanceId, Zone};
+    use tanit_engine::panels::{InstanceId, Zone};
     for scale in [1.0, 2.0] {
         for zone in [Zone::Left, Zone::Right, Zone::Bottom] {
             let mut h = Harness::new();
@@ -753,7 +749,7 @@ fn actual_host_raw_pointer_threshold_preview_escape_and_drop_preserve_the_design
 #[test]
 fn host_full_canvas_and_same_pass_controls_follow_actual_sizing_footprints_without_moving_the_model() {
     use crate::panel_runtime::{enable_host_specimen, logical_rect};
-    use solidcraft_engine::panels::{LayoutAction, Mutation, Point, Size};
+    use tanit_engine::panels::{LayoutAction, Mutation, Point, Size};
     for scale in [1.0, 2.0] {
         for mode in [LayoutMode::Docked, LayoutMode::Floating] {
             for preset in ["docks", "floating", "collapsed"] {
@@ -813,10 +809,7 @@ fn host_full_canvas_and_same_pass_controls_follow_actual_sizing_footprints_witho
                             assert_eq!(rect_of(name), Some(bounds), "the published control and final same-pass metadata agree");
                             assert!(frame.layout.usable.contains_rect(logical_rect(bounds)));
                             assert!(frame.layout.usable.obstacles.iter().all(|obstacle| {
-                                !bounds
-                                    .expand(solidcraft_theme::Tokens::get().space_4)
-                                    .intersect(crate::panel_runtime::egui_rect(*obstacle))
-                                    .is_positive()
+                                !bounds.expand(tanit_theme::Tokens::get().space_4).intersect(crate::panel_runtime::egui_rect(*obstacle)).is_positive()
                             }));
                         } else {
                             assert!(rect_of(name).is_none());
@@ -841,7 +834,7 @@ fn host_full_canvas_and_same_pass_controls_follow_actual_sizing_footprints_witho
 
 #[test]
 fn first_invisible_host_sizing_pass_allows_real_wheel_navigation_and_the_visible_card_blocks_it() {
-    use solidcraft_engine::panels::{LayoutAction, Mutation, Point, Size};
+    use tanit_engine::panels::{LayoutAction, Mutation, Point, Size};
     for scale in [1.0, 2.0] {
         for mode in [LayoutMode::Docked, LayoutMode::Floating] {
             let mut h = Harness::new();
@@ -939,7 +932,7 @@ fn actual_host_fit_and_centring_respect_the_shared_sketch_options_at_both_scales
 #[test]
 fn actual_host_full_header_restore_preserves_weights_and_leaves_gaps_for_navigation() {
     use crate::panel_runtime::HostPointerTarget;
-    use solidcraft_engine::panels::{InstanceId, Point};
+    use tanit_engine::panels::{InstanceId, Point};
     for scale in [1.0, 2.0] {
         let mut h = Harness::new();
         h.app.home.open = false;
@@ -976,7 +969,7 @@ fn actual_host_full_header_restore_preserves_weights_and_leaves_gaps_for_navigat
 #[test]
 fn actual_host_document_switch_and_lost_pointer_cancel_pending_drag() {
     use crate::panel_runtime::HostPointerTarget;
-    use solidcraft_engine::panels::InstanceId;
+    use tanit_engine::panels::InstanceId;
     for switch_document in [false, true] {
         let mut h = Harness::new();
         h.app.home.open = false;
@@ -989,7 +982,7 @@ fn actual_host_document_switch_and_lost_pointer_cancel_pending_drag() {
         h.frame_with(vec![egui::Event::PointerMoved(drop)]);
         assert!(h.app.universal_panel_frame().unwrap().preview.is_some());
         if switch_document {
-            crate::documents::open_tab(&mut h.app, solidcraft_engine::Session::default()).unwrap();
+            crate::documents::open_tab(&mut h.app, tanit_engine::Session::default()).unwrap();
             h.app.home.open = false;
             h.frames(2);
         } else {
@@ -1010,7 +1003,7 @@ struct ShellPanelServices {
     models: crate::panel_runtime::FakeModels,
 }
 impl crate::panel_runtime::AppPanelServices for ShellPanelServices {
-    fn refresh_read_only(&mut self, _: &solidcraft_engine::Session) -> solidcraft_engine::panels::PanelResult<()> {
+    fn refresh_read_only(&mut self, _: &tanit_engine::Session) -> tanit_engine::panels::PanelResult<()> {
         Ok(())
     }
     fn services(&mut self) -> crate::panel_runtime::ContentServices<'_> {
@@ -1021,7 +1014,7 @@ impl crate::panel_runtime::AppPanelServices for ShellPanelServices {
 #[test]
 fn generic_runtime_attaches_only_after_host_enablement() {
     use crate::panel_runtime::*;
-    use solidcraft_engine::panels::*;
+    use tanit_engine::panels::*;
     let mut h = Harness::new();
     h.app.home.open = false;
     h.frames(3);
@@ -1072,7 +1065,7 @@ fn universal_host_scenarios_drive_real_shared_actions_and_leave_the_fixture_disa
             // action labels are shared by other panels: select the actual fixture controls
             // by instance rather than the first accessible widget with the same label.
             use crate::panel_runtime::{HostControlTarget, HostPointerTarget, HostSharedAction};
-            use solidcraft_engine::panels::{InstanceId, Zone};
+            use tanit_engine::panels::{InstanceId, Zone};
             let instance = InstanceId::new("specimen-0").unwrap();
             let widget = step["widget"].as_str();
             let zone = match widget {
@@ -1123,7 +1116,7 @@ fn universal_host_scenarios_drive_real_shared_actions_and_leave_the_fixture_disa
 #[test]
 fn actual_host_resize_reset_header_collapse_restore_and_tab_join_preserve_document_cache_and_camera() {
     use crate::panel_runtime::{HostControlTarget, HostPointerTarget, HostSharedAction};
-    use solidcraft_engine::panels::InstanceId;
+    use tanit_engine::panels::InstanceId;
     let mut h = Harness::new();
     h.app.home.open = false;
     h.app.run("solid.box", json!({"length":40,"width":30,"height":20})).unwrap();
@@ -1166,17 +1159,17 @@ fn actual_host_resize_reset_header_collapse_restore_and_tab_join_preserve_docume
         h.frame_with(vec![egui::Event::PointerMoved(end)]);
         let shown = h.app.universal_panel_frame().unwrap().preview.as_ref().unwrap();
         assert!(shown.rejection.is_none());
-        let Some(solidcraft_engine::panels::LayoutAction::Apply { mutations, .. }) = shown.action.as_ref() else {
+        let Some(tanit_engine::panels::LayoutAction::Apply { mutations, .. }) = shown.action.as_ref() else {
             panic!("the actual tab append must show a prepared atomic landing");
         };
         assert_eq!(
             mutations,
             &vec![
-                solidcraft_engine::panels::Mutation::Move {
+                tanit_engine::panels::Mutation::Move {
                     instance: editor.clone(),
-                    destination: solidcraft_engine::panels::Destination::JoinTab { section: destination_id.clone(), index: insertion },
+                    destination: tanit_engine::panels::Destination::JoinTab { section: destination_id.clone(), index: insertion },
                 },
-                solidcraft_engine::panels::Mutation::Activate { instance: editor.clone() },
+                tanit_engine::panels::Mutation::Activate { instance: editor.clone() },
             ]
         );
         let projected = shown.projected.clone().unwrap();
@@ -1869,7 +1862,7 @@ fn a_single_view_shows_no_tile_or_sketch_mode_chrome() {
         assert!(!crate::ui_kit::disambiguates(1) && crate::ui_kit::disambiguates(2));
         let texts = painted_texts(&h);
         assert!(!texts.iter().any(|t| t == "Editing" || t.contains(" · Sketch1")), "{mode:?}: no sketch label or pill: {texts:?}");
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let mut shapes = Vec::new();
         h.shapes.iter().for_each(|s| walk(&s.shape, &mut shapes));
         let frame = shapes.iter().find(|shape| {
@@ -1922,7 +1915,7 @@ fn status_bar_names_what_is_edited_and_the_sketch_state() {
     assert!(h.app.dialog.as_ref().is_some_and(|d| d.editing.is_some()));
     assert_eq!(crate::status_bar::contents(&h.app).editing.as_deref(), Some("Editing Extrude1"));
     // In another language the text is translated, and so is a default feature name.
-    let _ja = solidcraft_ui_text::scope("ja");
+    let _ja = tanit_ui_text::scope("ja");
     assert_eq!(crate::status_bar::contents(&h.app).editing, Some(format!("編集中: {}", crate::i18n::tr_name("Extrude1"))));
     assert_eq!(crate::i18n::tr_name("Sketch1"), "スケッチ1");
 }
@@ -2022,7 +2015,7 @@ fn title_bar_pills_open_their_pages_and_the_x_turns_off_only_that_pill() {
 /// a computer without one shows none of it.
 #[test]
 fn an_organizations_policy_says_managed_by_in_the_bar_preferences_and_about() {
-    let _language = solidcraft_ui_text::scope("en");
+    let _language = tanit_ui_text::scope("en");
     let mut h = Harness::new();
     h.app.preferences.language = "en".into();
     h.call("ui.resize", json!({"width":1280,"height":720}));

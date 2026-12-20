@@ -4,9 +4,9 @@
 
 use cad_values::{Plane, Vec3};
 use serde_json::Value;
-use solidcraft_geom::prelude::*;
-use solidcraft_io::{DxfEntity, DxfLayer, DxfPathStyle};
-use solidcraft_sketch::{LinkKind, Sketch};
+use tanit_geom::prelude::*;
+use tanit_io::{DxfEntity, DxfLayer, DxfPathStyle};
+use tanit_sketch::{LinkKind, Sketch};
 
 use super::CommandSpec;
 use crate::params::{bad, str_, vec3};
@@ -45,7 +45,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let face = body.body.planar_face(index).ok_or_else(|| bad(CMD, "only a flat face can be exported as a DXF"))?;
     let plane = drawing_plane(&face).ok_or_else(|| bad(CMD, "the face has no usable plane"))?;
 
-    let outline = solidcraft_doc::project::resolve_face_indices(&world, &plane, LinkKind::Project, name, &[index], &Default::default(), None, false)?;
+    let outline = tanit_doc::project::resolve_face_indices(&world, &plane, LinkKind::Project, name, &[index], &Default::default(), None, false)?;
     // A sketch of its own, never added to the design: the sketch export turns its curves into entities.
     let mut sketch = Sketch::default();
     sketch.add_link(LinkKind::Project, outline.source, &outline.geom)?;
@@ -58,11 +58,11 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     if entities.is_empty() {
         return Err(bad(CMD, "the face has no edges to export, so no file was written"));
     }
-    let text = solidcraft_io::write_dxf_drawing_units(&[DxfLayer::new("0", 7)], &entities, MILLIMETRES)?;
+    let text = tanit_io::write_dxf_drawing_units(&[DxfLayer::new("0", 7)], &entities, MILLIMETRES)?;
 
     let exported = match str_(p, "path").filter(|x| !x.trim().is_empty()) {
         Some(path) => {
-            solidcraft_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+            tanit_io::vfs::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
             DxfExported::Written { path: path.to_string(), entities: entities.len() }
         }
         None => DxfExported::Text { dxf: text, entities: entities.len() },
@@ -73,9 +73,9 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
 /// The one face of `body` that holds `point`, decided on the exact faces. The second reach takes a
 /// point given in rounded numbers. A point on an edge or a corner lies on several faces, and which
 /// of them is meant is not guessed.
-fn face_at(body: &solidcraft_doc::ModelBody, point: Vec3) -> Result<usize> {
+fn face_at(body: &tanit_doc::ModelBody, point: Vec3) -> Result<usize> {
     let size = body.body.size();
-    let faces = [1e-6, 1e-4].iter().map(|k| solidcraft_doc::appearance::faces_within(body, point, size * k + 1e-9)).find(|f| !f.is_empty());
+    let faces = [1e-6, 1e-4].iter().map(|k| tanit_doc::appearance::faces_within(body, point, size * k + 1e-9)).find(|f| !f.is_empty());
     match faces.as_deref() {
         Some([face]) => Ok(*face),
         Some(_) => Err(bad(CMD, "`point` is on an edge shared by several faces: give a point inside the face")),

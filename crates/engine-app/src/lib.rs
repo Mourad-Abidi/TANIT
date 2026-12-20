@@ -5,14 +5,14 @@
 //! commands. Test binaries get the call for free: a crate that lists this one under
 //! `[dev-dependencies]` with the `test-support` feature has [`install`] run when the binary loads.
 
-use solidcraft_engine::doc::{Document, SavedModel};
-use solidcraft_engine::{CommandSpec, Session};
+use tanit_engine::doc::{Document, SavedModel};
+use tanit_engine::{CommandSpec, Session};
 
 /// Hands the engine the command families that live in crates of their own. Call it first thing
 /// in `main`; tests needn't (the `test-support` feature calls it at load). Calling it again does
 /// nothing.
 pub fn install() {
-    solidcraft_engine::cmd::install(&[("cam", solidcraft_engine_cam::COMMANDS)]);
+    tanit_engine::cmd::install(&[("cam", tanit_engine_cam::COMMANDS)]);
 }
 
 /// Test binaries: [`install`] runs when the binary loads, before the test harness starts, so no
@@ -63,16 +63,16 @@ pub fn session_new(doc: Document) -> Session {
     Session::new(doc)
 }
 
-/// [`solidcraft_engine::command_specs`], with every command family installed first.
+/// [`tanit_engine::command_specs`], with every command family installed first.
 pub fn command_specs() -> Vec<&'static CommandSpec> {
     install();
-    solidcraft_engine::command_specs()
+    tanit_engine::command_specs()
 }
 
-/// [`solidcraft_engine::find_command`], with every command family installed first.
+/// [`tanit_engine::find_command`], with every command family installed first.
 pub fn find_command(id: &str) -> Option<&'static CommandSpec> {
     install();
-    solidcraft_engine::find_command(id)
+    tanit_engine::find_command(id)
 }
 
 /// [`Session::opened_at`], with every command family installed first.
@@ -87,9 +87,9 @@ mod tests {
     fn every_family_is_found_after_install() {
         super::install();
         super::install();
-        let cam = solidcraft_engine::cmd::find_command("solid.cam").expect("solid.cam is installed");
+        let cam = tanit_engine::cmd::find_command("solid.cam").expect("solid.cam is installed");
         assert_eq!(cam.label, "Lift Cam");
-        let ids: Vec<&str> = solidcraft_engine::cmd::command_specs().iter().map(|c| c.id).collect();
+        let ids: Vec<&str> = tanit_engine::cmd::command_specs().iter().map(|c| c.id).collect();
         let at = ids.iter().position(|id| *id == "solid.cam").expect("solid.cam is listed");
         // Toolbar order is unchanged: Lift Cam still sits between the features and the cell grid.
         assert!(at > 0 && at + 1 < ids.len());

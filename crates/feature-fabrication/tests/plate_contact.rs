@@ -3,12 +3,12 @@
 #![allow(clippy::unwrap_used)]
 
 use cad_values::Vec3;
-use solidcraft_feature_fabrication::ops::plate_contact::{Contact, PairSkip, Plane, PlateBody as _};
-use solidcraft_kernel::{Body, KernelError};
+use tanit_feature_fabrication::ops::plate_contact::{Contact, PairSkip, Plane, PlateBody as _};
+use tanit_kernel::{Body, KernelError};
 
 /// The box of side lengths `size` from `origin`.
 fn make_box(origin: [f64; 3], size: [f64; 3]) -> Result<Body, KernelError> {
-    solidcraft_kernel::box_solid(Vec3::from(origin), Vec3::new(origin[0] + size[0], origin[1] + size[1], origin[2] + size[2]))
+    tanit_kernel::box_solid(Vec3::from(origin), Vec3::new(origin[0] + size[0], origin[1] + size[1], origin[2] + size[2]))
 }
 
 /// A body's face, edge and vertex counts.

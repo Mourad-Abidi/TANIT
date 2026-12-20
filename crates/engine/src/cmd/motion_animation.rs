@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use cad_values::Vec3;
 use serde_json::{Map, Value};
-use solidcraft_doc::Mat;
+use tanit_doc::Mat;
 
 use super::{Plan, drive_with_contact, explode_moves, exploded_at, motion_plan, sample_count, view_index};
 use crate::capture::{self, Renderer, Sequence, SequenceRenderer, SlotMotion};
@@ -19,7 +19,7 @@ use crate::schema::motion_animation::{
 };
 use crate::view::TrackedOccurrence;
 use crate::{Result, Session};
-use solidcraft_viewport::Camera;
+use tanit_viewport::Camera;
 
 /// What the frames show.
 enum Motion {
@@ -196,7 +196,7 @@ pub(super) fn export_with_budget(
             let assembled = crate::view::bounds(&t)?;
             t.pending_moves = exploded_at(moves, 1.0);
             let mut c = crate::view::home_camera(&t)?;
-            c.fit(&solidcraft_render::view_bounds(&assembled.union(&crate::view::bounds(&t)?)));
+            c.fit(&tanit_render::view_bounds(&assembled.union(&crate::view::bounds(&t)?)));
             Ok(c)
         }
         Motion::None | Motion::Drive(..) => crate::view::home_camera(s),
@@ -236,7 +236,7 @@ pub(super) fn export_with_budget(
     }
     // A destination outside an agent's folders is refused before anything is drawn.
     let io = |e: std::io::Error| bad(cmd, format!("{path}: {e}"));
-    solidcraft_io::vfs::check(path).map_err(io)?;
+    tanit_io::vfs::check(path).map_err(io)?;
     let frame_path = |k: usize| std::path::Path::new(path).join(format!("frame-{k:04}.png")).to_string_lossy().to_string();
     let cuts = s.section_cuts();
     let mut ctx = RenderCtx {
@@ -306,7 +306,7 @@ pub(super) fn export_with_budget(
                 }
                 crate::render::gif(width as usize, height as usize, &frames, &delays).ok_or_else(|| bad(cmd, "GIF encoding failed"))?
             };
-            solidcraft_io::write_atomic(std::path::Path::new(path), &gif_bytes, false).map_err(io)?;
+            tanit_io::write_atomic(std::path::Path::new(path), &gif_bytes, false).map_err(io)?;
             bytes = gif_bytes.len();
             // The rate it plays at: its frames over the time they last.
             let total: u32 = delays.iter().map(|&d| u32::from(d)).sum();
@@ -326,7 +326,7 @@ pub(super) fn export_with_budget(
                 encoder.push_frame(&pic.rgba, delay, 100).ok_or_else(|| bad(cmd, "APNG encoding failed"))?;
             }
             let apng_bytes = encoder.finish().ok_or_else(|| bad(cmd, "APNG encoding failed"))?;
-            solidcraft_io::write_atomic(std::path::Path::new(path), &apng_bytes, false).map_err(io)?;
+            tanit_io::write_atomic(std::path::Path::new(path), &apng_bytes, false).map_err(io)?;
             bytes = apng_bytes.len();
             let total: u32 = delays.iter().map(|&d| u32::from(d)).sum();
             Some(if total == 0 { fps } else { n as f64 * 100.0 / f64::from(total) })
@@ -340,15 +340,15 @@ pub(super) fn export_with_budget(
                 let pic = ctx.render_frame(&t, &frame_cam)?;
                 drawn_by = pic.renderer;
                 if k == 0 {
-                    solidcraft_io::vfs::create_dir_all(path).map_err(io)?;
+                    tanit_io::vfs::create_dir_all(path).map_err(io)?;
                     // Remove prior frames only once frame 0 renders so a failed start leaves existing PNGs intact.
-                    for stale in (1..=MAX_FRAMES).map(frame_path).filter(|f| solidcraft_io::vfs::exists(f)) {
-                        solidcraft_io::vfs::remove(&stale).map_err(|e| bad(cmd, format!("{stale}: {e}")))?;
+                    for stale in (1..=MAX_FRAMES).map(frame_path).filter(|f| tanit_io::vfs::exists(f)) {
+                        tanit_io::vfs::remove(&stale).map_err(|e| bad(cmd, format!("{stale}: {e}")))?;
                     }
                 }
-                let png = solidcraft_viewport::png(width as usize, height as usize, pic.rgba).ok_or_else(|| bad(cmd, "PNG encoding failed"))?;
+                let png = tanit_viewport::png(width as usize, height as usize, pic.rgba).ok_or_else(|| bad(cmd, "PNG encoding failed"))?;
                 let file = frame_path(k + 1);
-                solidcraft_io::vfs::write(&file, &png).map_err(|e| bad(cmd, format!("{file}: {e}")))?;
+                tanit_io::vfs::write(&file, &png).map_err(|e| bad(cmd, format!("{file}: {e}")))?;
                 bytes += png.len();
             }
             None
@@ -462,20 +462,20 @@ fn compute_slot_motions(s: &Session, tracked: &[TrackedOccurrence]) -> Vec<SlotM
         s.doc.occurrences.iter().map(|o| (o.id, s.pending_moves.get(&o.id).copied().unwrap_or(o.transform))).collect();
     let mut out = Vec::new();
     for tr in tracked {
-        let mut world_now = solidcraft_doc::IDENTITY;
+        let mut world_now = tanit_doc::IDENTITY;
         let mut valid = true;
         for id in &tr.path {
             let Some(m) = transforms.get(id) else {
                 valid = false;
                 break;
             };
-            world_now = solidcraft_doc::mat_mul(&world_now, m);
+            world_now = tanit_doc::mat_mul(&world_now, m);
         }
         if !valid {
             continue;
         }
-        let delta = solidcraft_doc::mat_mul(&world_now, &tr.inv_base);
-        if !solidcraft_doc::is_identity(&delta) {
+        let delta = tanit_doc::mat_mul(&world_now, &tr.inv_base);
+        if !tanit_doc::is_identity(&delta) {
             let rows: [[f32; 4]; 3] = std::array::from_fn(|r| std::array::from_fn(|c| delta[c][r] as f32));
             out.push((tr.slot, rows));
         }
@@ -512,7 +512,7 @@ struct RenderCtx<'a> {
 }
 
 impl RenderCtx<'_> {
-    fn capture_scene(&self, scene: &mut solidcraft_viewport::Scene, cam: &Camera) -> Result<capture::Picture> {
+    fn capture_scene(&self, scene: &mut tanit_viewport::Scene, cam: &Camera) -> Result<capture::Picture> {
         // Frames of a video are not supersampled, as capture sequences are not: hundreds of them.
         scene.supersample = Some(1);
         if self.transparent {
@@ -591,7 +591,7 @@ fn is_dark_rgb(rgb: [u8; 3]) -> bool {
 
 fn animation_palette(bg: Option<&AnimationBackground>) -> (crate::view::Palette, bool) {
     use crate::view::Palette;
-    use solidcraft_viewport::Rgb;
+    use tanit_viewport::Rgb;
     let to_rgb = |[r, g, b]: [u8; 3]| Rgb(r, g, b);
     match bg {
         None | Some(AnimationBackground::Light) => (Palette::DEFAULT, false),

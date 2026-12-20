@@ -1,6 +1,6 @@
 //! Surface/surface intersection (`capi/include/smlib.h`, "Surface/surface intersection"): two
 //! surfaces described in plain numbers, intersected by one of SMLib's SSI entry points, each
-//! intersection curve exactly as SMLib holds it: schema 4 B-splines (`solidcraft_geom::brep`).
+//! intersection curve exactly as SMLib holds it: schema 4 B-splines (`tanit_geom::brep`).
 //!
 //! The constructors take exactly the fields of an SSI corpus case (`tests/ssi-corpus`), angles in
 //! degrees. Each surface's UV domain is SMLib's natural one ([`Surface::domain`]): (u, v) itself

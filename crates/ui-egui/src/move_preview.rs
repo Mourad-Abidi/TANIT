@@ -9,13 +9,13 @@
 //! ([`Layer`]), so a step of the triad's drag builds and uploads nothing. Building every moved
 //! triangle again at each step, with the ghost of where the bodies were, took a large assembly
 //! to ten frames a second.
-use solidcraft_engine::geom::prelude::*;
 use std::sync::Arc;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_engine::doc::{Document, IDENTITY, Mat, apply_point, apply_vector, expr::Kind, mat_inverse, mat_mul, rigid};
-use solidcraft_engine::geom::{Aabb3, Mesh};
+use tanit_engine::doc::{Document, IDENTITY, Mat, apply_point, apply_vector, expr::Kind, mat_inverse, mat_mul, rigid};
+use tanit_engine::geom::{Aabb3, Mesh};
 
 use crate::{
     SolveApp,
@@ -215,8 +215,7 @@ impl MovePreview {
                 let key = params.get("feature").and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|id| id.to_string())))?;
                 // Copies can use a captured placement or legacy local geometry, neither
                 // necessarily where today's source mesh is shown. Evaluate the saved move.
-                if app.session.doc.find_feature(&key).is_some_and(|f| matches!(&f.kind, solidcraft_engine::doc::FeatureKind::Move { copy: true, .. }))
-                {
+                if app.session.doc.find_feature(&key).is_some_and(|f| matches!(&f.kind, tanit_engine::doc::FeatureKind::Move { copy: true, .. })) {
                     return None;
                 }
                 params.get("params")?
@@ -286,7 +285,7 @@ impl MovePreview {
             c.revision != app.session.revision || !Arc::ptr_eq(&c.document, &app.session.doc) || c.names != names || c.hidden_edges != hidden_edges
         }) {
             let state = crate::open_meshing::session_world(&app.session);
-            let drawn: Vec<&solidcraft_engine::doc::ModelBody> = names.iter().map(|n| state.body(n)).collect::<Option<_>>()?;
+            let drawn: Vec<&tanit_engine::doc::ModelBody> = names.iter().map(|n| state.body(n)).collect::<Option<_>>()?;
             let meshes: Vec<Arc<Mesh>> = drawn.iter().map(|b| b.mesh()).collect();
             let looks: Vec<Look> = drawn.iter().map(|b| crate::viewport::body_face_rgba(app, b)).collect();
             let triangles = meshes.iter().map(|m| m.triangles.len()).sum();
@@ -422,7 +421,7 @@ fn draw(scene: &mut GpuScene, mesh: &Mesh, look: &Look, m: &Mat, colors: Colors,
     }
     // In wireframe, the view's own wireframe line colour. The outline below covers a B-rep edge;
     // a mesh's outline, which is not picked, shows in it.
-    let edge = scene.color(if wireframe { crate::viewport::c4(solidcraft_theme::Tokens::get().text) } else { colors.edge });
+    let edge = scene.color(if wireframe { crate::viewport::c4(tanit_theme::Tokens::get().text) } else { colors.edge });
     for (ei, e) in mesh.edges.iter().enumerate() {
         // Wireframe shows the smooth edges too, as it does where the body stands.
         if !(if wireframe { mesh.edge_visible(ei) } else { mesh.shaded_edge_visible(ei) }) {
@@ -442,14 +441,14 @@ mod tests {
     use serde_json::json;
 
     fn app() -> SolveApp {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 5, "body_name": "Plate"})).unwrap();
         SolveApp::new(s, Services::default())
     }
 
     fn colors(app: &SolveApp) -> Colors {
         let _ = app;
-        Colors::from_tokens(&solidcraft_theme::Tokens::get())
+        Colors::from_tokens(&tanit_theme::Tokens::get())
     }
 
     fn near(a: Vec3, b: Vec3) -> bool {
@@ -477,7 +476,7 @@ mod tests {
 
     /// A plate and a pin beside it, both at the root.
     fn plate_and_pin() -> SolveApp {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 30, "width": 20, "height": 10, "body_name": "Plate"})).unwrap();
         s.execute("solid.cylinder", &json!({"radius": 6, "height": 25, "base": [45, 10, 0], "operation": "new", "body_name": "Pin"})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
@@ -627,12 +626,12 @@ mod tests {
         assert!(built(&plate_and_pin(), &cmds).layer.is_none(), "no GPU");
         let mut curves = on_gpu(plate_and_pin());
         assert!(layered(&curves) && built(&curves, &cmds).layer.is_some());
-        curves.session.isocurves.push(solidcraft_engine::IsoPick { body: "Plate".into(), at: Vec3::new(15.0, 10.0, 10.0), count: 3 });
+        curves.session.isocurves.push(tanit_engine::IsoPick { body: "Plate".into(), at: Vec3::new(15.0, 10.0, 10.0), count: 3 });
         assert!(!layered(&curves));
         let whole = built(&curves, &cmds);
         assert!(whole.layer.is_none() && !whole.scene.tris.is_empty() && !whole.scene.ghost.is_empty(), "isocurves shown");
         // Two placements of a part, one turned: a turn about each body's own origin differs.
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let part = s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap()["occurrence"].as_u64().unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 15, "body_name": "Peg"})).unwrap();
         s.execute("component.activate", &json!({"component": "root"})).unwrap();
@@ -661,7 +660,7 @@ mod tests {
     #[test]
     fn bodies_far_from_the_origin_are_built_where_they_land() {
         let pin_at = |base: [f64; 3]| {
-            let mut s = solidcraft_engine_app::session();
+            let mut s = tanit_engine_app::session();
             s.execute("solid.cylinder", &json!({"radius": 6, "height": 25, "base": base, "operation": "new", "body_name": "Pin"})).unwrap();
             on_gpu(SolveApp::new(s, Services::default()))
         };
@@ -789,7 +788,7 @@ mod tests {
         let mut app = plate_and_pin();
         app.run("appearance.assign", json!({"bodies": ["Plate"], "color": "#3fa66a"})).unwrap();
         app.run("appearance.assign", json!({"faces": [[45.0, 10.0, 25.0]], "body": "Pin", "color": "#d9483b"})).unwrap();
-        let t = solidcraft_theme::Tokens::get();
+        let t = tanit_theme::Tokens::get();
         let cmds = [("solid.move".to_string(), json!({"bodies": ["Plate", "Pin"], "translate": ["30 mm", "0 mm", "0 mm"]}))];
         let check = |palette: &[[u8; 4]], how: &str| {
             for (rgba, what) in [
@@ -832,7 +831,7 @@ mod tests {
     /// vanishes, built where it lands and as a layer alike.
     #[test]
     fn a_moved_sphere_shows_in_wireframe() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.sphere", &json!({"radius": 8, "body_name": "Ball"})).unwrap();
         let mut app = SolveApp::new(s, Services::default());
         app.ui.visual_style = 2;
@@ -865,7 +864,7 @@ mod tests {
     /// where a given origin is in the world too.
     #[test]
     fn a_turn_about_a_given_origin_is_previewed_where_the_move_puts_it() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20, "corner": [100, 0, 0], "body_name": "Plate"})).unwrap();
         let made = s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 15, "body_name": "Peg"})).unwrap();
@@ -890,7 +889,7 @@ mod tests {
     /// previewed about the world's, it was drawn far from where the feature puts it.
     #[test]
     fn a_placed_body_is_previewed_where_the_feature_puts_it() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 20})).unwrap();
         s.execute("occurrence.move", &json!({"occurrence": "Part:1", "axis": [0, 0, 1], "angle": "30 deg", "translate": [130, 20, 20]})).unwrap();
@@ -930,7 +929,7 @@ mod tests {
     /// component itself left where it was, so the preview is not the scratch design's.
     #[test]
     fn a_component_copy_is_previewed_where_the_copy_lands() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 5, "body_name": "Plate"})).unwrap();
         let made = s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 15, "body_name": "Peg"})).unwrap();
@@ -957,7 +956,7 @@ mod tests {
     /// turns it, not about the origin of the component's frame as a body of it would.
     #[test]
     fn a_turned_component_copy_is_previewed_where_the_copy_lands() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let made = s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 15, "body_name": "Peg"})).unwrap();
         s.execute("component.activate", &json!({"component": "root"})).unwrap();
@@ -979,7 +978,7 @@ mod tests {
     /// the world vector: drawn with the first body's frame, the other moved along its own axes.
     #[test]
     fn bodies_in_differently_turned_frames_are_previewed_where_the_move_puts_them() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 5, "body_name": "Plate"})).unwrap();
         let made = s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap();
         s.execute("solid.box", &json!({"length": 20, "width": 10, "height": 15, "body_name": "Peg"})).unwrap();

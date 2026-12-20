@@ -114,17 +114,13 @@ mod tests {
     use super::*;
     #[test]
     fn automatic_final_resolver_keeps_the_tiled_output_envelope() {
-        use solidcraft_render::{BackendDescriptor, BackendId, RenderRequest, resolve_request};
+        use tanit_render::{BackendDescriptor, BackendId, RenderRequest, resolve_request};
         let profile = |mode| RenderProfile { mode, operation: RenderOperation::Image, formats: vec![RenderFormat::Png], features: vec![] };
         let tiled = ExecutorDescriptor {
             id: ExecutorId::new(EXECUTOR_ID).unwrap(),
             availability: Availability::Available,
             profiles: vec![profile(RenderMode::Final)],
-            limits: RenderLimits {
-                max_dimension: 8192,
-                max_pixels: solidcraft_render::job::MAX_OUTPUT_PIXELS,
-                max_scratch_bytes: film::TILED_WORK_LIMIT,
-            },
+            limits: RenderLimits { max_dimension: 8192, max_pixels: tanit_render::job::MAX_OUTPUT_PIXELS, max_scratch_bytes: film::TILED_WORK_LIMIT },
             scratch: ScratchLayout { sample_scale: 1, sample_bytes_per_pixel: 0, output_bytes_per_pixel: 4, encoding_bytes_per_pixel: 8 },
         };
         let mut whole = tiled.clone();

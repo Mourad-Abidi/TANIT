@@ -1,7 +1,7 @@
 //! Tessellation of trimmed loft faces after a boolean: no triangle may leave the face.
 
-use solidcraft_geom::prelude::*;
 use std::f64::consts::FRAC_PI_2;
+use tanit_geom::prelude::*;
 
 use solidcore_ops::eval_surface::ExactSurface;
 use solidcore_record::{Loop2, Plane, Seg2, Vec2, Vec3};
@@ -43,7 +43,7 @@ fn tube() -> Body {
 }
 
 /// Each face's mesh area, and how far its triangles' centroids lie off its surface at most.
-fn per_face(body: &Body, mesh: &solidcraft_geom::Mesh) -> Vec<(f64, f64)> {
+fn per_face(body: &Body, mesh: &tanit_geom::Mesh) -> Vec<(f64, f64)> {
     let faces: Vec<ExactSurface> = body.record().faces.iter().map(|f| ExactSurface::new(&f.surface).unwrap()).collect();
     let mut out = vec![(0.0, 0.0f64); faces.len()];
     for (t, &f) in mesh.triangles.iter().zip(&mesh.tri_face) {

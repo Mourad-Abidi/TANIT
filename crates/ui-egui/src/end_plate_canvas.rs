@@ -20,9 +20,9 @@ use crate::{
 };
 use egui::{Color32, CursorIcon, FontId, Key, PointerButton, Pos2, Rect, Sense, Shape, Stroke, Vec2, pos2, vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::expr;
-use solidcraft_theme::Tokens;
-use solidcraft_viewport::Camera;
+use tanit_engine::doc::expr;
+use tanit_theme::Tokens;
+use tanit_viewport::Camera;
 
 pub(crate) use crate::end_plate_geom::vertical;
 pub use crate::end_plate_geom::{Dim, Vals, apply_dim, dims};
@@ -163,9 +163,9 @@ fn label_rect(d: &Dim, view: &View) -> Rect {
 }
 
 /// How far `p` is from the segment `a`–`b` on screen (the kernel's
-/// [`pixel_segment_distance`](solidcraft_kernel::services::forms_view_queries::pixel_segment_distance)).
+/// [`pixel_segment_distance`](tanit_kernel::services::forms_view_queries::pixel_segment_distance)).
 fn seg_dist(p: Pos2, a: Pos2, b: Pos2) -> f32 {
-    solidcraft_kernel::services::forms_view_queries::pixel_segment_distance(p.into(), a.into(), b.into())
+    tanit_kernel::services::forms_view_queries::pixel_segment_distance(p.into(), a.into(), b.into())
 }
 
 /// What `at` (screen) is on: a dimension's value, then a hole (the last drawn first), then a
@@ -396,9 +396,9 @@ pub(crate) fn window_rect(app: &SolveApp) -> Option<Rect> {
 /// The camera that fits both plates and the section into `rect`, with room for dimensions.
 fn fitted(rect: Rect, params: &Value, section: &[Vec<[f64; 2]>], vals: &Vals) -> Camera {
     let mut cam = Camera::default();
-    cam.set_view(solidcraft_viewport::StandardView::Top);
+    cam.set_view(tanit_viewport::StandardView::Top);
     cam.fov = 0.0;
-    cam.up = solidcraft_viewport::UpAxis::Z;
+    cam.up = tanit_viewport::UpAxis::Z;
     let plates = [plate(params, false, vals), plate(params, true, vals)].into_iter().flatten().flat_map(|p| [[p.x0, p.y0], [p.x1, p.y1]]);
     let (lo, hi) = crate::end_plate_geom::bounds(section.iter().flatten().copied().chain(plates)).unwrap_or(([-100.0; 2], [100.0; 2]));
     let room = |side: f32| f64::from((side - 5.0 * OFF).max(20.0));
@@ -463,10 +463,10 @@ fn paint_dim(painter: &egui::Painter, view: &View, d: &Dim, ink: Color32, t: &To
         // The unit way from `p` to `q` on screen, once they are `min` points apart.
         let way = |p: Pos2, q: Pos2, min: f32| {
             let (p, q) = ([f64::from(p.x), f64::from(p.y)], [f64::from(q.x), f64::from(q.y)]);
-            if solidcraft_kernel::planar::distance(p, q) <= f64::from(min) {
+            if tanit_kernel::planar::distance(p, q) <= f64::from(min) {
                 return None;
             }
-            let [x, y] = solidcraft_kernel::planar::unit_between(p, q)?;
+            let [x, y] = tanit_kernel::planar::unit_between(p, q)?;
             Some(vec2(x as f32, y as f32))
         };
         for (foot, end) in [(from, a), (to, b)] {

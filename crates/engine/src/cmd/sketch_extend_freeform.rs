@@ -10,10 +10,10 @@
 //! A conic grows the same way along the conic itself ([`extend_conic`]): its rational quadratic
 //! carried on past the end, exactly.
 
-use solidcraft_geom::bspline::{self, HPoint};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::{Seg2, Vec2, Vec3};
-use solidcraft_sketch::{CurveKind, Nurbs, Sketch};
+use tanit_geom::bspline::{self, HPoint};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::{Seg2, Vec2, Vec3};
+use tanit_sketch::{CurveKind, Nurbs, Sketch};
 
 use crate::Result;
 use crate::params::bad;
@@ -170,8 +170,8 @@ fn piece(b: &[Vec2], t: f64) -> Option<Seg2> {
     let n = whole.len().checked_sub(1)?;
     let seg = match whole[..] {
         [p0, p1, p2, p3] => Seg2::Cubic { p0, p1, p2, p3 },
-        _ if (1..=solidcraft_kernel::api::record::MAX_BEZIER_DEGREE).contains(&n) => {
-            let mut p = [Vec2::ZERO; solidcraft_kernel::api::record::MAX_BEZIER_DEGREE + 1];
+        _ if (1..=tanit_kernel::api::record::MAX_BEZIER_DEGREE).contains(&n) => {
+            let mut p = [Vec2::ZERO; tanit_kernel::api::record::MAX_BEZIER_DEGREE + 1];
             p[..=n].copy_from_slice(&whole);
             Seg2::Bezier { n: n as u8, p }
         }
@@ -316,7 +316,7 @@ pub(super) fn extend_spline(sk: &mut Sketch, ci: usize, at: Vec2, cmd: &str) -> 
     let stop_id = sk.points.get(stop).map(|x| x.id.clone()).unwrap_or_default();
     match ends_at {
         Some(other) if other != stop => {
-            super::sketch::add_c(sk, solidcraft_sketch::ConstraintKind::Coincident { p: stop, q: other })?;
+            super::sketch::add_c(sk, tanit_sketch::ConstraintKind::Coincident { p: stop, q: other })?;
         }
         Some(_) => {}
         None => super::sketch_modify::pin(sk, stop, cutter)?,
@@ -470,7 +470,7 @@ pub(super) fn extend_conic(sk: &mut Sketch, ci: usize, at: Vec2, cmd: &str) -> R
     let stop_id = sk.points.get(stop).map(|x| x.id.clone()).unwrap_or_default();
     match ends_at {
         Some(other) if other != stop => {
-            super::sketch::add_c(sk, solidcraft_sketch::ConstraintKind::Coincident { p: stop, q: other })?;
+            super::sketch::add_c(sk, tanit_sketch::ConstraintKind::Coincident { p: stop, q: other })?;
         }
         Some(_) => {}
         None => super::sketch_modify::pin(sk, stop, cutter)?,

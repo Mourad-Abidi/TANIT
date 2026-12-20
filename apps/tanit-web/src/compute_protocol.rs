@@ -1,10 +1,10 @@
 //! Private wire for the browser Form CAD worker.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-use solidcraft_engine::forms_prototype::BrowserTransform;
-use solidcraft_engine::forms_prototype::validation::BrowserCheck;
+use tanit_engine::forms_prototype::BrowserTransform;
+use tanit_engine::forms_prototype::validation::BrowserCheck;
 #[cfg(target_arch = "wasm32")]
-use solidcraft_ui_egui::forms_prototype::BrowserPreview;
+use tanit_ui_egui::forms_prototype::BrowserPreview;
 
 const MAGIC: &[u8; 4] = b"SCF1";
 const HEADER: usize = 13;

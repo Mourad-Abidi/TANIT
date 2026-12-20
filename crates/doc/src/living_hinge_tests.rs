@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::FeatureKind;
-use solidcraft_feature_cell_grid::living_hinge::data::HingeClip;
+use tanit_feature_cell_grid::living_hinge::data::HingeClip;
 
 fn kind(v: Value) -> FeatureKind {
     serde_json::from_value(v).unwrap()
@@ -93,7 +93,7 @@ fn plate() -> crate::Document {
 /// added to `doc`: the hinge's id.
 fn hinge_over(doc: &mut crate::Document, a: cad_values::Vec2, c: cad_values::Vec2, extra: Value) -> u64 {
     use cad_values::Vec2;
-    let mut sk = solidcraft_sketch::Sketch::new();
+    let mut sk = tanit_sketch::Sketch::new();
     let p = [a, Vec2::new(c.x, a.y), c, Vec2::new(a.x, c.y)].map(|q| sk.add_point(q, None).unwrap());
     for k in 0..4 {
         sk.add_line_pts(p[k], p[(k + 1) % 4], None).unwrap();
@@ -112,7 +112,7 @@ fn evaluate(doc: &crate::Document, id: u64) -> (crate::FeatureResult, f64) {
     let mut model = crate::Model::default();
     model.evaluate(doc);
     let r = model.results.iter().find(|r| r.id == id).unwrap().clone();
-    let volume = model.state().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum();
+    let volume = model.state().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum();
     (r, volume)
 }
 
@@ -164,7 +164,7 @@ fn a_living_hinge_reports_what_it_cut() {
 fn a_living_hinge_on_sheet_metal_is_refused() {
     use cad_values::Vec2;
     let mut doc = crate::Document::new("hinge");
-    let mut sk = solidcraft_sketch::Sketch::new();
+    let mut sk = tanit_sketch::Sketch::new();
     let p = [Vec2::new(0.0, 0.0), Vec2::new(100.0, 0.0), Vec2::new(100.0, 60.0), Vec2::new(0.0, 60.0)].map(|q| sk.add_point(q, None).unwrap());
     for k in 0..4 {
         sk.add_line_pts(p[k], p[(k + 1) % 4], None).unwrap();

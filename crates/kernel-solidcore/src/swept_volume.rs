@@ -3,7 +3,7 @@
 //! it, its refusals made the kernel's own error.
 
 use solidcore_ops::swept_volume::Motion;
-use solidcraft_kernel_api::sweep::SolidMotion;
+use tanit_kernel_api::sweep::SolidMotion;
 
 use crate::body::Body;
 use crate::{KernelError, Result};

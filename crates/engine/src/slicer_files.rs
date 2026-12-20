@@ -20,7 +20,7 @@ const MAX_VERSION_TRIES: u32 = 64;
 pub fn dir() -> Option<PathBuf> {
     // Tests never touch the user's real folder.
     if cfg!(test) {
-        return Some(solidcraft_io::vfs::temp_dir().join(format!("solidcraft-test-slicer-{}", std::process::id())));
+        return Some(tanit_io::vfs::temp_dir().join(format!("solidcraft-test-slicer-{}", std::process::id())));
     }
     Some(crate::recovery::cache_dir()?.join("slicer"))
 }

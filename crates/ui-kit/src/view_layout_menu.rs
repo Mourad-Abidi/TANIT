@@ -2,8 +2,8 @@
 
 use crate::app_bar::{TabStrip, paint_layout_glyph, paint_view_glyph};
 use egui::Color32;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_text::tr_label;
+use tanit_theme::Tokens;
+use tanit_ui_text::tr_label;
 
 /// The menu's words, read by the host from its message catalog. The two templates hold `{layout}` and
 /// `{count}`, and `{design}`, for the kit to fill in.

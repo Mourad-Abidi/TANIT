@@ -14,9 +14,9 @@ use crate::schema::libraries::{
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{Result, Session, params::bad};
 use serde_json::{Value, json};
-use solidcraft_io::catalog::{Catalog, Definition};
-use solidcraft_io::library::{self, Libraries, Library, Place, PlaceEdit, PlaceRow, RowState, Scanned, Status};
-use solidcraft_io::vfs::{self, Remote};
+use tanit_io::catalog::{Catalog, Definition};
+use tanit_io::library::{self, Libraries, Library, Place, PlaceEdit, PlaceRow, RowState, Scanned, Status};
+use tanit_io::vfs::{self, Remote};
 
 const INSPECT_CONTRACT: TypedContract<LibraryInspectParams> = TypedContract::new();
 const EXPORT_CONTRACT: TypedContract<LibraryExportParams> = TypedContract::new();
@@ -116,7 +116,7 @@ fn path(cmd: &str, value: &str) -> Result<()> {
     if value.is_empty() || value.len() > 4096 || value.chars().any(char::is_control) {
         return Err(bad(cmd, "invalid library path"));
     }
-    solidcraft_io::vfs::check(value).map_err(|e| bad(cmd, e.to_string()))
+    tanit_io::vfs::check(value).map_err(|e| bad(cmd, e.to_string()))
 }
 fn reply(cmd: &str, reply: impl serde::Serialize) -> Result<Value> {
     serde_json::to_value(reply).map_err(|e| bad(cmd, e.to_string()))
@@ -144,15 +144,15 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let bytes = catalog.encode().map_err(|e| bad(cmd, e.to_string()))?;
     #[cfg(not(target_arch = "wasm32"))]
     let result = if request.overwrite {
-        solidcraft_io::write_atomic(std::path::Path::new(&request.path), &bytes, false)
+        tanit_io::write_atomic(std::path::Path::new(&request.path), &bytes, false)
     } else {
-        solidcraft_io::safe_write::create_atomic(std::path::Path::new(&request.path), &bytes)
+        tanit_io::safe_write::create_atomic(std::path::Path::new(&request.path), &bytes)
     };
     #[cfg(target_arch = "wasm32")]
-    let result = if !request.overwrite && solidcraft_io::vfs::exists(&request.path) {
+    let result = if !request.overwrite && tanit_io::vfs::exists(&request.path) {
         Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "library file already exists"))
     } else {
-        solidcraft_io::vfs::write(&request.path, &bytes)
+        tanit_io::vfs::write(&request.path, &bytes)
     };
     result.map_err(|e| bad(cmd, format!("could not export library: {e}")))?;
     let entries = catalog.entries.len();

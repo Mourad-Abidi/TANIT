@@ -1,5 +1,5 @@
 use cad_geom::det::DetMath;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{AnalysisParams, OverhangParams, OverhangReportParams};
 use crate::Session;
@@ -42,7 +42,7 @@ fn overhang_is_a_view_analysis_with_editable_settings() {
     let items = s.status_items();
     let [item] = items.as_slice() else { panic!("expected one analysis status item, got {items:?}") };
     assert_eq!(item.setting, StatusSetting::Overhang { direction: [0.0, -1.0, 0.0], angle_deg: 45.0, angle_tolerance_deg: 0.05 });
-    let Some(solidcraft_viewport::AnalysisMode::Overhang { angle, .. }) = s.analysis_mode() else { panic!("expected shading") };
+    let Some(tanit_viewport::AnalysisMode::Overhang { angle, .. }) = s.analysis_mode() else { panic!("expected shading") };
     assert!((angle - 45.05).abs() < 1e-12);
     assert!(item.has_key);
     assert_eq!(item.clear.command, "inspect.overhang");
@@ -181,8 +181,8 @@ fn overhang_report_refuses_invalid_inputs() {
 
 #[test]
 fn overhang_report_marks_a_mesh_as_unchecked() {
-    let mut doc = solidcraft_doc::Document::default();
-    let mesh = solidcraft_doc::MeshData {
+    let mut doc = tanit_doc::Document::default();
+    let mesh = tanit_doc::MeshData {
         name: "Mesh".into(),
         positions: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0].into(),
         triangles: vec![0, 1, 2].into(),
@@ -190,7 +190,7 @@ fn overhang_report_marks_a_mesh_as_unchecked() {
         corner_normals: Default::default(),
         fan_diagonals: Default::default(),
     };
-    doc.add_feature(solidcraft_doc::FeatureKind::MeshImport { file: "triangle.stl".into(), meshes: vec![mesh] }, Some("Imported mesh")).unwrap();
+    doc.add_feature(tanit_doc::FeatureKind::MeshImport { file: "triangle.stl".into(), meshes: vec![mesh] }, Some("Imported mesh")).unwrap();
     let mut s = crate::session_new(doc);
     let report = s.execute("inspect.overhang.report", &json!({})).unwrap();
     assert_eq!(report["complete"], false, "{report}");

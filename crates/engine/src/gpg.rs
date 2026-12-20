@@ -199,12 +199,12 @@ impl<'a> Signer<'a> {
     }
 }
 
-impl solidcraft_io::OpenPgpSigner for Signer<'_> {
-    fn sign(&self, manifest: &[u8]) -> solidcraft_io::Result<solidcraft_io::OpenPgpSignature> {
-        let done = self.gpg.sign_manifest(self.key, manifest).map_err(solidcraft_io::IoError::Invalid)?;
+impl tanit_io::OpenPgpSigner for Signer<'_> {
+    fn sign(&self, manifest: &[u8]) -> tanit_io::Result<tanit_io::OpenPgpSignature> {
+        let done = self.gpg.sign_manifest(self.key, manifest).map_err(tanit_io::IoError::Invalid)?;
         let info = SigningInfo { fingerprint: done.signing_fingerprint, user_id: done.user_id.clone() };
         *self.done.borrow_mut() = Some(info);
-        Ok(solidcraft_io::OpenPgpSignature { signature: done.signature, key: done.key })
+        Ok(tanit_io::OpenPgpSignature { signature: done.signature, key: done.key })
     }
 }
 

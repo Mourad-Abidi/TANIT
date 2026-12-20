@@ -6,11 +6,11 @@ use crate::Session;
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_doc::appearance::{nearest_face, pick_tolerance};
-use solidcraft_doc::{ModelBody, ModelState};
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::prelude::*;
 use std::cell::Cell;
+use tanit_doc::appearance::{nearest_face, pick_tolerance};
+use tanit_doc::{ModelBody, ModelState};
+use tanit_geom::Aabb3;
+use tanit_geom::prelude::*;
 
 thread_local! {
     /// The bodies `body_with_face_at` read the triangles of on this thread, and those triangles.

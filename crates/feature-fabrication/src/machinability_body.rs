@@ -8,8 +8,8 @@
 
 pub use crate::ops::machinability::{Corner, Gap, MAX_SETUPS, Report, Round, ThinWall, Undercut};
 
-use solidcraft_kernel::Body;
-use solidcraft_kernel::{KernelError, Result, guard};
+use tanit_kernel::Body;
+use tanit_kernel::{KernelError, Result, guard};
 
 /// The rounds, sharp corners, undercuts, thin walls and gaps of `body` against `setups` (directions
 /// the cutter comes from, each made a unit vector), with walls thinner than `min_wall` mm and air

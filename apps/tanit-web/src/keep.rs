@@ -57,7 +57,7 @@ pub fn entry_id(page: &str, uid: u64) -> String {
 
 /// The stored file names of copy `id`: its design and its metadata.
 pub fn design_file(id: &str) -> String {
-    format!("{PREFIX}{id}.{}", solidcraft_engine::io::DESIGN_EXT)
+    format!("{PREFIX}{id}.{}", tanit_engine::io::DESIGN_EXT)
 }
 pub fn meta_file(id: &str) -> String {
     format!("{PREFIX}{id}.json")
@@ -76,7 +76,7 @@ pub fn parse_name(name: &str) -> Option<(&str, Part)> {
     let (id, part) = if let Some(id) = rest.strip_suffix(".json") {
         (id, Part::Meta)
     } else {
-        (rest.strip_suffix(solidcraft_engine::io::DESIGN_EXT)?.strip_suffix('.')?, Part::Design)
+        (rest.strip_suffix(tanit_engine::io::DESIGN_EXT)?.strip_suffix('.')?, Part::Design)
     };
     valid_id(id).then_some((id, part))
 }

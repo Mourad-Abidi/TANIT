@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-sketch"
+name = "tanit-sketch"
 description = "SolidCraft sketches: points, curves, geometric constraints and dimensions, the constraint solver, and profile detection"
 version.workspace = true
 edition.workspace = true
@@ -12,7 +12,7 @@ workspace = true
 default = ["solidcore"]
 # solidcore, the kernel we ship (crates/kernel's `solidcore`); off in the kernel stub build
 # (`cargo xtask kernel-stub`, docs/design/kernel-layer.md §3).
-solidcore = ["solidcraft-kernel/solidcore"]
+solidcore = ["tanit-kernel/solidcore"]
 # Opt-in developer instrumentation; normal builds contain no collection or clocks.
 solver-profiling = []
 # Test hook: holds the font search's answer for chosen characters until released, so a test can watch text wait.
@@ -27,9 +27,9 @@ cad-values = { workspace = true }
 # The sketch solver's dual numbers and constraint residuals, the same code solidcore runs, in
 # every build (docs/design/kernel-layer.md §3): neutral, no kernel.
 cad-geom = { workspace = true }
-solidcraft-kernel = { workspace = true }
+tanit-kernel = { workspace = true }
 harfrust = "0.12"
-solidcraft-geom = { workspace = true }
+tanit-geom = { workspace = true }
 serde = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
@@ -42,4 +42,4 @@ winreg = "0.56"
 
 [dev-dependencies]
 serde_json = { workspace = true }
-solidcraft-testkit = { workspace = true }
+tanit-testkit = { workspace = true }

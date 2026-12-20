@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -9,7 +9,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 
 fn volume(s: &Session) -> f64 {
     let st = s.model.state();
-    st.bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum()
+    st.bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum()
 }
 
 /// A 120 x 80 x 3 plate, `Wall`, with a sketch on its top face of the band x 40 to 80.
@@ -121,7 +121,7 @@ fn a_living_hinge_finds_its_plate_and_stores_it() {
     assert_eq!(reply["changed_bodies"], json!(["Wall"]), "{reply}");
     let id = reply["feature"].as_u64().unwrap();
     let f = s.doc.features.iter().find(|f| f.id == id).unwrap();
-    let solidcraft_doc::FeatureKind::LivingHinge { targets, .. } = &f.kind else { panic!("{f:?}") };
+    let tanit_doc::FeatureKind::LivingHinge { targets, .. } = &f.kind else { panic!("{f:?}") };
     assert_eq!(targets.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["Wall"]);
 }
 
@@ -175,12 +175,12 @@ fn the_agent_example_cuts_what_the_design_says() {
 fn with_no_angle_the_slots_run_along_the_areas_longer_side() {
     let angle_of = |s: &Session, id: u64| {
         let f = s.doc.features.iter().find(|f| f.id == id).unwrap();
-        let solidcraft_doc::FeatureKind::LivingHinge { angle, .. } = &f.kind else { panic!("{f:?}") };
+        let tanit_doc::FeatureKind::LivingHinge { angle, .. } = &f.kind else { panic!("{f:?}") };
         angle.clone()
     };
     let mut s = wall();
     let reply = hinge(&mut s, json!({"angle": null})).unwrap();
-    assert_eq!(angle_of(&s, reply["feature"].as_u64().unwrap()), Some(solidcraft_doc::Expr::new("90 deg")));
+    assert_eq!(angle_of(&s, reply["feature"].as_u64().unwrap()), Some(tanit_doc::Expr::new("90 deg")));
     assert_eq!(reply["slots"].as_u64(), Some(95), "{reply}");
     assert!((reply["band_width_mm"].as_f64().unwrap() - 40.0).abs() < 1e-9, "{reply}");
     assert!((volume(&s) - 27737.685930).abs() < 1e-5, "{}", volume(&s));
@@ -253,7 +253,7 @@ fn living_hinge_speed() {
 }
 
 /// Cuts the dialog's default hinge (slot 20, bridge 3, row spacing 1.5, across a 100 mm tall band)
-/// over 3 mm plates of growing width, up to the cap of [`solidcraft_doc::MAX_CUT_SLOTS`] slots, and
+/// over 3 mm plates of growing width, up to the cap of [`tanit_doc::MAX_CUT_SLOTS`] slots, and
 /// then cuts four such hinges side by side into one plate, so the body ends with about four times
 /// the cap: each line prints the slots and the command's time. One hinge over the cap is refused
 /// before it cuts, so the stacked run shows what more slots in one body cost.
@@ -326,6 +326,6 @@ fn the_default_plate_is_found_among_the_participants() {
     assert_eq!(reply["changed_bodies"], json!(["Other"]), "{reply}");
     let id = reply["feature"].as_u64().unwrap();
     let f = s.doc.features.iter().find(|f| f.id == id).unwrap();
-    let solidcraft_doc::FeatureKind::LivingHinge { targets, .. } = &f.kind else { panic!("{f:?}") };
+    let tanit_doc::FeatureKind::LivingHinge { targets, .. } = &f.kind else { panic!("{f:?}") };
     assert_eq!(targets.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["Other"]);
 }

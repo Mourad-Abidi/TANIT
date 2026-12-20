@@ -12,7 +12,7 @@
 #![allow(clippy::print_stderr)]
 
 // The adapter's own tests and examples, written against the router's name for it.
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
 fn main() {
     if let Err(e) = run::main() {
@@ -23,11 +23,11 @@ fn main() {
 
 mod run {
     use solidcore_record::Vec3;
-    use solidcraft_kernel::{Body, ExportBody, ExportProduct, StepHeader, box_solid, cylinder, fillet, step_export_products};
+    use tanit_kernel::{Body, ExportBody, ExportProduct, StepHeader, box_solid, cylinder, fillet, step_export_products};
 
     /// A count from `SOLIDCRAFT_<name>`, or `default` when it is unset.
     fn count(name: &str, default: usize) -> Result<usize, String> {
-        solidcraft_geom::env::var(name).map_or(Ok(default), |s| s.parse().map_err(|e| format!("SOLIDCRAFT_{name}: {e}")))
+        tanit_geom::env::var(name).map_or(Ok(default), |s| s.parse().map_err(|e| format!("SOLIDCRAFT_{name}: {e}")))
     }
 
     /// A package: a box with its vertical edges and then its top edges rounded (left sharp where

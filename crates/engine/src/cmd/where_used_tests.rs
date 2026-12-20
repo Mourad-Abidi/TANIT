@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{Design, analyse};
 use crate::Session;
@@ -14,7 +14,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 }
 
 fn folder(case: &str) -> PathBuf {
-    let dir = solidcraft_io::vfs::temp_dir().join(format!("solidcraft-where-used-{case}-{}", std::process::id()));
+    let dir = tanit_io::vfs::temp_dir().join(format!("solidcraft-where-used-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("parts")).unwrap();
     std::fs::create_dir_all(dir.join("asm")).unwrap();
@@ -187,15 +187,15 @@ fn a_root_that_is_not_a_folder_is_refused() {
 fn the_folder_scope_decides_what_is_read() {
     let t = tree("scope");
     let mut s = Session::default();
-    let scope = || solidcraft_io::vfs::PathScope::new([t.root.join("parts")]);
+    let scope = || tanit_io::vfs::PathScope::new([t.root.join("parts")]);
     // The scan stays inside the folders the caller may use: the whole tree is not one of them.
-    let outside = solidcraft_io::vfs::scoped(Some(scope()), || s.execute("inspect.where_used", &json!({"path": t.child, "root": t.root})));
+    let outside = tanit_io::vfs::scoped(Some(scope()), || s.execute("inspect.where_used", &json!({"path": t.child, "root": t.root})));
     assert!(outside.is_err(), "{outside:?}");
     let outside =
-        solidcraft_io::vfs::scoped(Some(scope()), || s.execute("assembly.propagate", &json!({"path": t.child, "root": t.root, "dry_run": false})));
+        tanit_io::vfs::scoped(Some(scope()), || s.execute("assembly.propagate", &json!({"path": t.child, "root": t.root, "dry_run": false})));
     assert!(outside.is_err(), "{outside:?}");
     // Inside it, the designs there are found; the master, outside, is not looked at.
-    let r = solidcraft_io::vfs::scoped(Some(scope()), || s.execute("inspect.where_used", &json!({"path": t.child, "root": t.root.join("parts")})))
+    let r = tanit_io::vfs::scoped(Some(scope()), || s.execute("inspect.where_used", &json!({"path": t.child, "root": t.root.join("parts")})))
         .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(leaves(&r["order"]), ["sub.sc"], "{r}");
 }

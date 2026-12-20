@@ -4,14 +4,14 @@
 //! chosen target frame.
 //!
 //! All fitting, residual, projection, orthonormal frame, and rigid matrix math lives in
-//! `solidcraft_feature_mesh_fit::scan_frame` and is invoked through `solidcraft_feature_mesh_fit::ops::scan_align`.
+//! `tanit_feature_mesh_fit::scan_frame` and is invoked through `tanit_feature_mesh_fit::ops::scan_align`.
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_doc::joints::AxisRef;
-use solidcraft_doc::{IDENTITY, Mat, mat_inverse, mat_mul};
-use solidcraft_feature_mesh_fit::ops::scan_align::{DEFAULT_TOL, DirectionInput, Frame3D, PlaneInput, compose_column_major, solve_alignment};
-use solidcraft_geom::PlaneGeom;
+use tanit_doc::joints::AxisRef;
+use tanit_doc::{IDENTITY, Mat, mat_inverse, mat_mul};
+use tanit_feature_mesh_fit::ops::scan_align::{DEFAULT_TOL, DirectionInput, Frame3D, PlaneInput, compose_column_major, solve_alignment};
+use tanit_geom::PlaneGeom;
 
 use super::CommandSpec;
 use crate::params::{bad, direction3, vec3};
@@ -82,7 +82,7 @@ fn parse_origin(v: &Value, cmd: &str) -> Result<[f64; 3]> {
     if let [one] = pts.as_slice() {
         return Ok(to_arr(*one));
     }
-    solidcraft_doc::kernel::datum::centroid(&pts).map(to_arr).map_err(|e| bad(cmd, format!("`origin.points`: {e}")))
+    tanit_doc::kernel::datum::centroid(&pts).map(to_arr).map_err(|e| bad(cmd, format!("`origin.points`: {e}")))
 }
 
 enum ResolvedPlane {
@@ -114,8 +114,8 @@ fn resolve_plane(s: &Session, v: &Value, cmd: &str) -> Result<ResolvedPlane> {
                 .filter(|q| q.x.is_finite() && q.y.is_finite() && q.z.is_finite())
                 .ok_or_else(|| bad(cmd, "`plane.face` must be [x, y, z]"))?;
             let world = s.world_state()?;
-            let pl = solidcraft_doc::construct::planar_face_plane(&world, fp)
-                .map_err(|e| bad(cmd, format!("`plane.face` must lie on a planar face: {e}")))?;
+            let pl =
+                tanit_doc::construct::planar_face_plane(&world, fp).map_err(|e| bad(cmd, format!("`plane.face` must lie on a planar face: {e}")))?;
             return Ok(ResolvedPlane::Explicit { origin: to_arr(pl.origin), normal: to_arr(pl.normal()) });
         }
         if obj.contains_key("origin") || obj.contains_key("normal") {
@@ -159,14 +159,14 @@ fn resolve_direction(s: &Session, v: &Value, cmd: &str) -> Result<DirectionInput
         // #28984), read by its id (#28953). A name several axes hold is refused.
         let feature = s
             .doc
-            .find_one_feature_in(trimmed, Some(s.active_component), |f| matches!(f.kind, solidcraft_doc::FeatureKind::ConstructionAxis { .. }))
+            .find_one_feature_in(trimmed, Some(s.active_component), |f| matches!(f.kind, tanit_doc::FeatureKind::ConstructionAxis { .. }))
             .map_err(|ids| {
                 let ids = ids.iter().map(u64::to_string).collect::<Vec<_>>().join(", ");
                 bad(cmd, format!("several construction axes are called `{trimmed}` (ids {ids}): give its id"))
             })?
             .map_or(0, |f| f.id);
         let world = s.world_state()?;
-        let (_, dir) = solidcraft_doc::joints::resolve_axis_ref(&s.placed_document(), &world, 0, &AxisRef::construction(feature))
+        let (_, dir) = tanit_doc::joints::resolve_axis_ref(&s.placed_document(), &world, 0, &AxisRef::construction(feature))
             .map_err(|e| bad(cmd, format!("unknown direction axis `{trimmed}`: {e}")))?;
         return Ok(DirectionInput::Vector(to_arr(dir)));
     }
@@ -188,11 +188,11 @@ fn resolve_direction(s: &Session, v: &Value, cmd: &str) -> Result<DirectionInput
                 .ok_or_else(|| bad(cmd, "`direction.edge` must be finite [x, y, z]"))?;
             let vals = s.doc.evaluation_values();
             let world = s.world_state()?;
-            let d = solidcraft_doc::construct::straight_direction(
+            let d = tanit_doc::construct::straight_direction(
                 &s.placed_document(),
                 &vals,
                 &world,
-                &solidcraft_doc::construct::GeoRef::Edge { at: ep, name: None },
+                &tanit_doc::construct::GeoRef::Edge { at: ep, name: None },
             )
             .map_err(|e| bad(cmd, format!("`direction.edge` must lie on a straight edge: {e}")))?;
             return Ok(DirectionInput::Vector(to_arr(d)));
@@ -214,7 +214,7 @@ fn resolve_target_frame(s: &Session, v: Option<&Value>, tol: f64, cmd: &str) -> 
         let (vals, _) = s.doc.param_values();
         let world = s.world_state()?;
         let pl = s.placed_document().resolve_plane_in(&vals, &pl_ref, 0, 0, Some(&*world)).map_err(|e| bad(cmd, e.to_string()))?;
-        let (frame, _) = solidcraft_feature_mesh_fit::ops::scan_align::build_frame(
+        let (frame, _) = tanit_feature_mesh_fit::ops::scan_align::build_frame(
             to_arr(pl.origin),
             to_arr(pl.normal()),
             to_arr(pl.x),
@@ -238,7 +238,7 @@ fn resolve_target_frame(s: &Session, v: Option<&Value>, tol: f64, cmd: &str) -> 
             .and_then(direction3)
             .filter(|q| q.x.is_finite() && q.y.is_finite() && q.z.is_finite())
             .ok_or_else(|| bad(cmd, "`target.z_axis` must be finite [x, y, z]"))?;
-        let (frame, _) = solidcraft_feature_mesh_fit::ops::scan_align::build_frame(origin, to_arr(z_axis), to_arr(x_axis), origin, false, false, tol)
+        let (frame, _) = tanit_feature_mesh_fit::ops::scan_align::build_frame(origin, to_arr(z_axis), to_arr(x_axis), origin, false, false, tol)
             .map_err(|e| bad(cmd, format!("invalid target frame: {e}")))?;
         return Ok(frame);
     }
@@ -266,7 +266,7 @@ fn matrix_rows_4x4(m: &Mat) -> Vec<f64> {
 /// Reject selections where one target occurrence owns a component subtree containing the terminal
 /// occurrence id of another target path (for example `[A]` and `[B, c]` where `A` and `B` share a
 /// component defining child `c`). Updating both `A` and `c` would double-transform `A`'s copy of `c`.
-fn reject_shared_definition_overlap(doc: &solidcraft_doc::Document, paths: &[Vec<u64>], cmd: &str) -> Result<()> {
+fn reject_shared_definition_overlap(doc: &tanit_doc::Document, paths: &[Vec<u64>], cmd: &str) -> Result<()> {
     use std::collections::{HashMap, HashSet};
     let terminals: Vec<u64> = paths.iter().filter_map(|p| p.last().copied()).collect();
     // An overlap needs two terminals; skip the index for a single target.
@@ -536,8 +536,8 @@ mod tests {
     use cad_geom::det::DetMath;
     use cad_values::Vec3;
     use serde_json::{Value, json};
-    use solidcraft_doc::point_cloud::{ColorBy, Colors, Complex, PointCloud, Points};
-    use solidcraft_geom::prelude::*;
+    use tanit_doc::point_cloud::{ColorBy, Colors, Complex, PointCloud, Points};
+    use tanit_geom::prelude::*;
 
     use crate::Session;
 
@@ -557,7 +557,7 @@ mod tests {
         Vec3::new(x2 + 80.0, y1 - 40.0, z2 + 25.0)
     }
 
-    fn add_synthetic_cloud(s: &mut Session, pts: &[Vec3]) -> solidcraft_doc::ids::ObjectId {
+    fn add_synthetic_cloud(s: &mut Session, pts: &[Vec3]) -> tanit_doc::ids::ObjectId {
         let mut flat = Vec::with_capacity(pts.len() * 3);
         for p in pts {
             flat.push(p.x as f32);
@@ -575,7 +575,7 @@ mod tests {
             source_points: pts.len() as u64,
             units: "mm".into(),
             up: Default::default(),
-            transform: solidcraft_doc::IDENTITY,
+            transform: tanit_doc::IDENTITY,
             point_size: 2.0,
             color_by: ColorBy::File,
             color: None,
@@ -841,13 +841,13 @@ mod tests {
 
         // Check world placement applied cleanly: (20,30,15) moved to (0,0,0).
         let world_t = s.occurrence_placement(&[occ]).unwrap().world;
-        let corner = solidcraft_doc::apply_point(&world_t, Vec3::new(0.0, 0.0, 10.0));
+        let corner = tanit_doc::apply_point(&world_t, Vec3::new(0.0, 0.0, 10.0));
         assert!(corner.dist(Vec3::ZERO) < 1e-6, "aligned corner landed at {corner:?}");
 
         // Undo returns to translated position in one step.
         run(&mut s, "edit.undo", json!({}));
         let back_t = s.occurrence_placement(&[occ]).unwrap().world;
-        let back_corner = solidcraft_doc::apply_point(&back_t, Vec3::new(0.0, 0.0, 10.0));
+        let back_corner = tanit_doc::apply_point(&back_t, Vec3::new(0.0, 0.0, 10.0));
         assert!(back_corner.dist(Vec3::new(20.0, 30.0, 15.0)) < 1e-6, "got {back_corner:?}");
 
         // Nested occurrence under a rotated+translated parent subassembly respects parent_world.
@@ -862,10 +862,10 @@ mod tests {
         run(&mut s, "occurrence.move", json!({"occurrence": sub_occ, "translate": [100, -40, 25], "axis": [0, 0, 1], "angle": "90 deg"}));
         let child_before = s.occurrence_placement(&[sub_occ, child_occ]).unwrap().world;
         // Verify the parent subassembly was actually rotated 90 deg about Z (local +X maps to world +Y).
-        let x_dir_world = solidcraft_doc::apply_vector(&child_before, Vec3::X);
+        let x_dir_world = tanit_doc::apply_vector(&child_before, Vec3::X);
         assert!(x_dir_world.dist(Vec3::Y) < 1e-6, "parent should be rotated 90 deg about Z, got {x_dir_world:?}");
         let wp = |v: Vec3| {
-            let q = solidcraft_doc::apply_point(&child_before, v);
+            let q = tanit_doc::apply_point(&child_before, v);
             json!([q.x, q.y, q.z])
         };
         run(
@@ -879,8 +879,8 @@ mod tests {
             }),
         );
         let child_after = s.occurrence_placement(&[sub_occ, child_occ]).unwrap().world;
-        let c0 = solidcraft_doc::apply_point(&child_after, Vec3::new(0.0, 0.0, 10.0));
-        let cx = solidcraft_doc::apply_point(&child_after, Vec3::new(10.0, 0.0, 10.0));
+        let c0 = tanit_doc::apply_point(&child_after, Vec3::new(0.0, 0.0, 10.0));
+        let cx = tanit_doc::apply_point(&child_after, Vec3::new(10.0, 0.0, 10.0));
         assert!(c0.dist(Vec3::ZERO) < 1e-5, "nested origin landed at {c0:?}");
         assert!(cx.dist(Vec3::new(10.0, 0.0, 0.0)) < 1e-5, "nested +X landed at {cx:?}");
 
@@ -990,8 +990,8 @@ mod tests {
         assert!(expected_p1.y.abs() < 1e-4 && expected_p1.z.abs() < 1e-4 && expected_p1.x > 30.0);
 
         // Save and reopen container design: aligned placement is preserved verbatim.
-        let container = solidcraft_io::write_design_container(&s.doc).unwrap();
-        let reopened = solidcraft_io::read_design(&container).unwrap();
+        let container = tanit_io::write_design_container(&s.doc).unwrap();
+        let reopened = tanit_io::read_design(&container).unwrap();
         assert_eq!(reopened.point_clouds[0].transform, expected_transform);
         assert!(reopened.point_clouds[0].world_point(0).unwrap().dist(expected_p0) < 1e-6);
 

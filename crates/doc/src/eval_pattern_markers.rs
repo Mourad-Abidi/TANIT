@@ -1,7 +1,7 @@
 //! Anchor pattern selection markers on the geometry of each tool.
 
-use solidcraft_geom::{Aabb3, PlaneGeom as _};
-use solidcraft_kernel::{affine::distance_along, api::Vec3, points};
+use tanit_geom::{Aabb3, PlaneGeom as _};
+use tanit_kernel::{affine::distance_along, api::Vec3, points};
 
 use super::{
     Body, Document, Feature, FeatureKind, ModelState, Operation, Result, constructor_profile_in_frame, hole_drill_scope, hole_on_surface, kernel,
@@ -58,7 +58,7 @@ pub(super) fn clip_cut_positions(st: &ModelState, src: &Feature, positions: [Vec
     let [first, second] = positions;
     let Ok(span) = points::point_distance(first.into(), second.into()) else { return positions };
     let span = span.value;
-    if span <= solidcraft_geom::EPS {
+    if span <= tanit_geom::EPS {
         return positions;
     }
     let Some(dir) = crate::unit_direction(second - first) else { return positions };

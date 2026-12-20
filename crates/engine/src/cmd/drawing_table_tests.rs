@@ -1,6 +1,6 @@
 use crate::tests::{id_of, sheet_of, w23_add_parts_list, w23_assert_table_on_paper};
 use cad_values::Vec2;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::*;
 use crate::schema::tests::conforms;
@@ -109,7 +109,7 @@ fn a_new_table_has_its_defaults_and_saves() {
 /// in the scene, and the scene and an export both say each one is drawn.
 #[test]
 fn a_table_draws_where_its_record_says() {
-    use solidcraft_geom::paper::ObjectKind;
+    use tanit_geom::paper::ObjectKind;
 
     let mut s = assembly();
     let sheet = sheet_of(&s);
@@ -283,7 +283,7 @@ fn a_list_of_a_linked_design_is_never_filled_from_this_one() {
     let table = id_of(&run(&mut s, ADD, json!({"sheet": sheet, "kind": "parts_list"})));
     let mut d = (**s.drawing("test").unwrap()).clone();
     let linked = d.sources.iter().map(|source| source.id).max().unwrap() + 1;
-    d.sources.push(solidcraft_doc::drawing::Source { id: linked, path: Some("plate.solidcraft".into()) });
+    d.sources.push(tanit_doc::drawing::Source { id: linked, path: Some("plate.solidcraft".into()) });
     s.doc_mut().put_drawing(Arc::new(d));
     put_table(&mut s, table, |table| {
         if let Kind::PartsList(list) = &mut table.kind {
@@ -382,8 +382,8 @@ fn the_window_keeps_a_table_until_what_it_reads_changes() {
 /// each one, and a redraw gives the same scene.
 #[test]
 fn a_tables_words_stand_where_their_cells_say() {
-    use solidcraft_geom::cell::HAlign;
-    use solidcraft_geom::paper::Item;
+    use tanit_geom::cell::HAlign;
+    use tanit_geom::paper::Item;
 
     let mut s = assembly();
     let sheet = s.drawing("test").unwrap().sheets[0].id;
@@ -422,7 +422,7 @@ fn a_tables_words_stand_where_their_cells_say() {
 /// still draw. Here an override puts an unassigned code point in one cell.
 #[test]
 fn a_word_no_font_can_set_is_left_off_and_says_why() {
-    use solidcraft_geom::paper::Item;
+    use tanit_geom::paper::Item;
 
     let mut s = assembly();
     let sheet = s.drawing("test").unwrap().sheets[0].id;
@@ -663,8 +663,7 @@ fn a_view_that_cant_be_numbered_still_places_its_list() {
     let sheet = sheet_of(&s);
     let mut doc = (*s.doc).clone();
     let Some(first) = doc.occurrences.first().cloned() else { panic!("an occurrence") };
-    doc.occurrences =
-        (0..=solidcraft_doc::MAX_PLACEMENTS as u64).map(|i| solidcraft_doc::Occurrence { id: 1_000_000 + i, ..first.clone() }).collect();
+    doc.occurrences = (0..=tanit_doc::MAX_PLACEMENTS as u64).map(|i| tanit_doc::Occurrence { id: 1_000_000 + i, ..first.clone() }).collect();
     s.doc = Arc::new(doc);
     let reply = run(&mut s, ADD, json!({"sheet": sheet, "kind": "parts_list"}));
     assert!(reply["warnings"][0].as_str().is_some_and(|w| w.contains("can still move")), "{reply}");
@@ -699,10 +698,10 @@ fn listed_rows(s: &Session, hardware: bool) -> Vec<(String, String, String, Stri
         hardware,
     };
     let state = s.model.state();
-    let mut tree = solidcraft_doc::bom::Tree::new(&s.doc, &state);
-    let bom = solidcraft_doc::bom::list_with(&mut tree, &list.request(), true).unwrap();
+    let mut tree = tanit_doc::bom::Tree::new(&s.doc, &state);
+    let bom = tanit_doc::bom::list_with(&mut tree, &list.request(), true).unwrap();
     let counted = if hardware { tree.press_in_hardware(&bom) } else { Vec::new() };
-    let field = |row: &solidcraft_geom::table::Row, key: &str| row.fields.get(key).cloned().unwrap_or_default();
+    let field = |row: &tanit_geom::table::Row, key: &str| row.fields.get(key).cloned().unwrap_or_default();
     list.rows_with(&bom, "mm", &counted)
         .iter()
         .map(|row| (row.key.clone(), field(row, "name"), field(row, "description"), field(row, "part_number"), field(row, "count")))
@@ -791,8 +790,8 @@ fn a_new_parts_list_shows_hardware_and_an_old_one_does_not() {
 
 /// The two balloons and revision tag are on the very sheet being exported.
 fn w23_assert_assembly_annotations(s: &Session, balloons: &[u64; 2], tag: u64) {
-    use solidcraft_geom::paper::{Item, ObjectKind};
-    use solidcraft_kernel::api::Seg2;
+    use tanit_geom::paper::{Item, ObjectKind};
+    use tanit_kernel::api::Seg2;
 
     let d = s.drawing("test").unwrap().clone();
     let built = crate::drawing_scene::build(s, &d, d.sheets[0].id).unwrap();
@@ -970,7 +969,7 @@ fn the_assembly_sheet_keeps_its_parts_list_revisions_and_tag_through_the_model()
     // The lists' and the tag's words stay in the ink, as the title block's do; a balloon's number takes the
     // words' colour, as a note's does (#18989).
     let ink = "<path fill=\"#000\" stroke=\"none\" d=\"";
-    let [r, g, b] = solidcraft_io::paper::SheetLines::LIGHT.text;
+    let [r, g, b] = tanit_io::paper::SheetLines::LIGHT.text;
     let words = format!("<path fill=\"#{r:02X}{g:02X}{b:02X}\" stroke=\"none\" d=\"");
     for (object, outlines) in [(list_id, ink), (revision_table, ink), (balloons[0], words.as_str()), (balloons[1], words.as_str()), (tag_id, ink)] {
         let marker = format!("data-object=\"{object}\"");

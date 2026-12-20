@@ -2,15 +2,15 @@
 //! design's own `also_export` property): once the window's Save, Save As or Save All, or an
 //! agent's save, has written a design to its file, the design is exported beside it with the
 //! same base name, one file per format the design has ticked
-//! (`solidcraft_engine::cmd::also_export`). The exports run on a worker after the design file is
+//! (`tanit_engine::cmd::also_export`). The exports run on a worker after the design file is
 //! safely written, so the save itself is never held up; a failed export is said on the status
 //! line and in Messages, and the save stays done. Autosave writes only the recovery copy, never
 //! the design's file, so it writes no exports either; an untitled design has no file to put
 //! them beside.
 
 use serde_json::Value;
-use solidcraft_engine::Session;
-use solidcraft_engine::schema::save::AlsoExported;
+use tanit_engine::Session;
+use tanit_engine::schema::save::AlsoExported;
 
 use crate::SolveApp;
 
@@ -71,8 +71,8 @@ fn start(path: String, job: Job) -> Running {
         let design = path.clone();
         let Job { mut copy, formats, writer, language } = job;
         let spawned = std::thread::Builder::new().name("also-export".into()).spawn(move || {
-            let _language = solidcraft_ui_text::scope(&language);
-            let _ = tx.send(solidcraft_engine::cmd::also_export::export_beside(&mut copy, &design, &formats, writer));
+            let _language = tanit_ui_text::scope(&language);
+            let _ = tx.send(tanit_engine::cmd::also_export::export_beside(&mut copy, &design, &formats, writer));
         });
         Running { path, done: spawned.ok().map(|_| rx), waiting: None }
     }

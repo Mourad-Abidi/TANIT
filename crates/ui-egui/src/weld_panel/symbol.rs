@@ -1,10 +1,10 @@
 //! Live symbol shared by the panel and saved graphic, using its chosen convention (default ISO A).
 use super::*;
 use egui::{FontId, vec2};
-use solidcraft_feature_weld::symbol_drawing as weld;
+use tanit_feature_weld::symbol_drawing as weld;
 
 pub(crate) fn record(state: &WeldPanelState) -> weld::Result<weld::Weld> {
-    use solidcraft_engine::doc::weld::{GROOVES, WeldSettings, WeldSpans};
+    use tanit_engine::doc::weld::{GROOVES, WeldSettings, WeldSpans};
     let typ = state.weld_type.info().label.strip_prefix("ui.weld.type.").ok_or(weld::Invalid("unknown panel type"))?;
     let mut size = std::collections::BTreeMap::new();
     if state.weld_type == WeldType::Fillet {
@@ -78,7 +78,7 @@ fn basic(state: &WeldPanelState) -> Option<weld::Weld> {
 }
 
 fn format_number(value: f64) -> weld::Result<(String, f64)> {
-    use solidcraft_engine::doc::display_units::{NumberFormat, format_number};
+    use tanit_engine::doc::display_units::{NumberFormat, format_number};
     let shown = format_number(value, 6, &NumberFormat { trailing_zeros: false, ..Default::default() })
         .map_err(|_| weld::Invalid("invalid preview dimension"))?;
     Ok((shown.text, shown.value))
@@ -107,7 +107,7 @@ pub(super) fn drawing(ui: &Ui, record: &weld::Weld, state: &WeldPanelState, t: &
 /// The arrow leader at the left end of the reference line, pointing down-left at the joint.
 fn add_arrow(drawing: &mut weld::Drawing, h: f64, width: f64) {
     use cad_values::{Loop2, Region2, Seg2, Vec2};
-    use solidcraft_engine::geom::paper::Item;
+    use tanit_engine::geom::paper::Item;
     let tip = Vec2::new(-1.4 * h, -2.0 * h);
     let along = Vec2::new(-0.57, -0.82);
     let side = Vec2::new(0.82, -0.57);

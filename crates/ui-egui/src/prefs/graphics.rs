@@ -42,7 +42,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             });
         });
         ui_kit::settings_section(ui, "quality", tr!(app, "prefs.curved_surfaces"), |ui| {
-            use solidcraft_engine::doc::display_quality::DisplayQuality;
+            use tanit_engine::doc::display_quality::DisplayQuality;
             let current = DisplayQuality::parse(&app.preferences.display_quality).unwrap_or_default();
             let figures: [fn(&egui::Painter, egui::Rect); 4] = [
                 |p, r| paint_graphics_figure(p, r, PreferenceFigure::Quality(8)),
@@ -55,7 +55,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui.spacing_mut().item_spacing = egui::vec2(t.space_10, t.space_10);
                 for ((q, figure), note) in DisplayQuality::ALL.into_iter().zip(figures).zip(notes) {
                     let label_id = format!("ui.display_quality_{}", q.id());
-                    let label = solidcraft_ui_text::tr_by_id(&label_id);
+                    let label = tanit_ui_text::tr_by_id(&label_id);
                     let width = (t.space_24 * 5.0 + t.space_10).max(ui_kit::ContentWidth::name(ui, label) + t.space_12).min(ui.max_rect().width());
                     let response = ui_kit::picture_card(
                         ui,
@@ -212,7 +212,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             let label_width = (t.form_label_width + t.space_24).max(ui_kit::ContentWidth::label(ui, shadow_style) + t.space_4);
             ui_kit::settings_form(ui, label_width, |ui| {
                 ui_kit::row(ui, app.tr_label("Visual style"), |ui| {
-                    let options = crate::navigation_slots::VISUAL_STYLES.map(|(_, label)| solidcraft_ui_text::tr_label(label));
+                    let options = crate::navigation_slots::VISUAL_STYLES.map(|(_, label)| tanit_ui_text::tr_label(label));
                     let choices: Vec<_> =
                         options.into_iter().zip(["style_shaded_edges", "style_shaded", "style_wireframe", "style_hidden_edges"]).collect();
                     let mut selected = usize::from(app.ui.visual_style.min(3));
@@ -321,10 +321,10 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                     let response = ui_kit::choice_chip(
                         ui,
                         id,
-                        if id == "viewport_section_status" { solidcraft_ui_text::tr_label(label) } else { solidcraft_ui_text::tr_by_id(label) },
+                        if id == "viewport_section_status" { tanit_ui_text::tr_label(label) } else { tanit_ui_text::tr_by_id(label) },
                         *value,
                     )
-                    .backing_on_hover_text(solidcraft_ui_text::tr_by_id(help));
+                    .backing_on_hover_text(tanit_ui_text::tr_by_id(help));
                     crate::scenario::publish_target(&format!("prefs:{id}"), response.rect);
                     if response.clicked() {
                         *value = !*value;

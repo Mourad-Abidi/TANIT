@@ -149,7 +149,7 @@ fn one(
         if other.top != spot.top || other.below != spot.below {
             return Ok(false);
         }
-        let apart = solidcraft_kernel::points::point_distance(spot.at, other.at).map_err(|e| row_error(row.row, None, e.to_string()))?;
+        let apart = tanit_kernel::points::point_distance(spot.at, other.at).map_err(|e| row_error(row.row, None, e.to_string()))?;
         Ok(apart.value <= options.duplicate_distance)
     };
     for (number, other) in existing {

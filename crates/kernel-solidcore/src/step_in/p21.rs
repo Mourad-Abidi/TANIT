@@ -15,7 +15,7 @@ impl solidcore_step::p21::Progress for Watched {
     }
 }
 
-/// The largest STEP text [`parse`] reads, in bytes; `solidcraft_io::limits` keeps it at the
+/// The largest STEP text [`parse`] reads, in bytes; `tanit_io::limits` keeps it at the
 /// STEP limit in force (Preferences › General › Largest file to open, or `--max-file-size`), so
 /// the parser reads every file the size check let through (#13329).
 static MAX_BYTES: AtomicUsize = AtomicUsize::new(solidcore_step::p21::MAX_BYTES);

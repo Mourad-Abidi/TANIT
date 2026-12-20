@@ -2,7 +2,7 @@
 use super::super::text::resolve;
 use crate::MenuItem;
 use egui::{Response, Ui};
-use solidcraft_ui_intent::{Action, ActionRef, Availability, Node, NodeKind, Row};
+use tanit_ui_intent::{Action, ActionRef, Availability, Node, NodeKind, Row};
 
 pub struct CommandRow<'a> {
     pub node: &'a Node,
@@ -46,7 +46,7 @@ impl<'a> CommandRow<'a> {
                 item.search_row(ui, query, path.as_deref().unwrap_or(self.command), None)
             })
             .inner;
-        solidcraft_ui_registry::publish_target(&format!("search:command:{}", self.command), response.rect);
+        tanit_ui_registry::publish_target(&format!("search:command:{}", self.command), response.rect);
         response
     }
 }

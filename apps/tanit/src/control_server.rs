@@ -1,5 +1,5 @@
 //! TANIT's control channel: the loopback listeners (the app's port and the agent chat's own
-//! endpoint) with their token files, served by the shared control server (`solidcraft_control`)
+//! endpoint) with their token files, served by the shared control server (`tanit_control`)
 //! with what TANIT's requests mean ([`TANIT`]).
 
 use std::net::TcpListener;
@@ -7,12 +7,12 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, OnceLock};
 
 use serde_json::{Value, json};
-use solidcraft_control::server::{self, Hub, Protocol, Summary};
-use solidcraft_control::{ControlRequest, auth};
-use solidcraft_engine::MAX_LINE;
-use solidcraft_engine::control_auth::APP;
-use solidcraft_engine::control_pending;
-use solidcraft_ui_egui::control_switch;
+use tanit_control::server::{self, Hub, Protocol, Summary};
+use tanit_control::{ControlRequest, auth};
+use tanit_engine::MAX_LINE;
+use tanit_engine::control_auth::APP;
+use tanit_engine::control_pending;
+use tanit_ui_egui::control_switch;
 
 /// Wakes the app's event loop for a control request: the window runner runs the app's logic pass
 /// for it at once, without waiting for the compositor's next frame (#743). The waker arrives when
@@ -51,7 +51,7 @@ struct TANIT;
 impl Protocol for TANIT {
     fn summary(&self, method: &str, p: &Value) -> Summary {
         let command = match method {
-            "engine.execute" | "command" => p.get("command").and_then(Value::as_str).and_then(solidcraft_engine::find_command).map(|c| c.id),
+            "engine.execute" | "command" => p.get("command").and_then(Value::as_str).and_then(tanit_engine::find_command).map(|c| c.id),
             _ => None,
         };
         let steps = match method {
@@ -103,8 +103,8 @@ impl Protocol for TANIT {
     /// Plugin package jobs and active/waiting/queued file-load operations (`file_load`) that may
     /// affect callers waiting on the desktop app.
     fn background(&self) -> Vec<Value> {
-        let mut jobs = solidcraft_ui_egui::plugin_install::running_jobs();
-        jobs.extend(solidcraft_ui_egui::file_load_running_summary());
+        let mut jobs = tanit_ui_egui::plugin_install::running_jobs();
+        jobs.extend(tanit_ui_egui::file_load_running_summary());
         jobs
     }
 
@@ -112,7 +112,7 @@ impl Protocol for TANIT {
     fn capabilities(&self) -> Value {
         json!({
             "version": env!("CARGO_PKG_VERSION"),
-            "param_check": solidcraft_engine::schema::ParamCheck::ALL.map(|l| l.name()),
+            "param_check": tanit_engine::schema::ParamCheck::ALL.map(|l| l.name()),
             "plugin_tools": true,
             "screenshot_labels": ["bodies"],
             "joint_drive": true,
@@ -160,7 +160,7 @@ pub fn start(listen_on: auth::Listen, ctx: egui::Context, wake: Wake) -> Result<
     let (tx, rx) = channel::<ControlRequest>();
     // Every connection must show the token before anything runs (docs/control-protocol.md).
     let Some(token) = APP.env_token().or_else(server::new_token) else {
-        solidcraft_engine::note!("solidcraft: control server not started: no random token available");
+        tanit_engine::note!("solidcraft: control server not started: no random token available");
         return Err(StartError::Failed("no random token available".into()));
     };
     let listener = match listen_on {
@@ -168,7 +168,7 @@ pub fn start(listen_on: auth::Listen, ctx: egui::Context, wake: Wake) -> Result<
         auth::Listen::Default => auth::bind_with_fallback(APP.default_port, auth::PORT_TRIES),
     };
     let listener = listener.map_err(|e| {
-        solidcraft_engine::note!("solidcraft: control server failed to bind 127.0.0.1: {e}");
+        tanit_engine::note!("solidcraft: control server failed to bind 127.0.0.1: {e}");
         match (listen_on, e.kind()) {
             // In use; Windows reports a port another program holds exclusively as denied.
             (auth::Listen::Exact(port), std::io::ErrorKind::AddrInUse | std::io::ErrorKind::PermissionDenied) => StartError::PortTaken(port),
@@ -179,7 +179,7 @@ pub fn start(listen_on: auth::Listen, ctx: egui::Context, wake: Wake) -> Result<
     let (port, stop) =
         listen_on_listener(listener, token.clone(), tx, ctx, false, wake).ok_or_else(|| StartError::Failed("the listener did not start".into()))?;
     if matches!(listen_on, auth::Listen::Default) {
-        solidcraft_engine::note!("solidcraft: control channel on the default port 127.0.0.1:{port} (Preferences > Assistant turns it off)");
+        tanit_engine::note!("solidcraft: control channel on the default port 127.0.0.1:{port} (Preferences > Assistant turns it off)");
     }
     // The discovery file: where `solidcraft-cli mcp` finds this app with no arguments.
     match APP.write_current_port(port) {
@@ -188,7 +188,7 @@ pub fn start(listen_on: auth::Listen, ctx: egui::Context, wake: Wake) -> Result<
                 *p = Some((port, token.clone()));
             }
         }
-        Err(e) => solidcraft_engine::note!("solidcraft: could not write the control discovery file ({e})"),
+        Err(e) => tanit_engine::note!("solidcraft: could not write the control discovery file ({e})"),
     }
     let stop = Box::new(move || {
         stop.stop();
@@ -204,7 +204,7 @@ pub fn start(listen_on: auth::Listen, ctx: egui::Context, wake: Wake) -> Result<
                 files.retain(|(p, _)| *p != path);
             }
         }
-        solidcraft_engine::note!("solidcraft: control channel on 127.0.0.1:{port} closed");
+        tanit_engine::note!("solidcraft: control channel on 127.0.0.1:{port} closed");
     });
     Ok(control_switch::Started { port, requests: rx, stop })
 }
@@ -215,13 +215,13 @@ pub fn start(listen_on: auth::Listen, ctx: egui::Context, wake: Wake) -> Result<
 /// requests go to `tx`, where the chat's gate reads them; one may wait long for the user's Allow.
 pub fn listen_agent(tx: Sender<ControlRequest>, ctx: egui::Context, wake: &Wake) -> Option<u16> {
     let Some(token) = server::new_token() else {
-        solidcraft_engine::note!("solidcraft: agent chat endpoint not started: no random token available");
+        tanit_engine::note!("solidcraft: agent chat endpoint not started: no random token available");
         return None;
     };
     let listener = match TcpListener::bind(("127.0.0.1", 0)) {
         Ok(l) => l,
         Err(e) => {
-            solidcraft_engine::note!("solidcraft: control server failed to bind 127.0.0.1: {e}");
+            tanit_engine::note!("solidcraft: control server failed to bind 127.0.0.1: {e}");
             return None;
         }
     };
@@ -243,19 +243,19 @@ fn listen_on_listener(
     match APP.token_path(port) {
         Some(path) => match APP.write_token_file(&path, &token) {
             Ok(()) => {
-                solidcraft_engine::note!("solidcraft: control server listening on 127.0.0.1:{port} (token in {})", path.display());
+                tanit_engine::note!("solidcraft: control server listening on 127.0.0.1:{port} (token in {})", path.display());
                 if let Ok(mut files) = TOKEN_FILES.lock() {
                     files.push((path, token.clone()));
                 }
             }
-            Err(e) => solidcraft_engine::note!(
+            Err(e) => tanit_engine::note!(
                 "solidcraft: control server listening on 127.0.0.1:{port}, but its token file {} could not be written ({e}); \
                  clients need SOLIDCRAFT_CONTROL_TOKEN",
                 path.display()
             ),
         },
         None => {
-            solidcraft_engine::note!(
+            tanit_engine::note!(
                 "solidcraft: control server listening on 127.0.0.1:{port}; no data folder for its token, clients need SOLIDCRAFT_CONTROL_TOKEN"
             )
         }
@@ -263,7 +263,7 @@ fn listen_on_listener(
     match hub(ctx, wake).listen_stoppable(listener, token, tx, patient) {
         Ok(stop) => Some((port, stop)),
         Err(e) => {
-            solidcraft_engine::note!("solidcraft: control server not started: {e}");
+            tanit_engine::note!("solidcraft: control server not started: {e}");
             None
         }
     }
@@ -290,18 +290,18 @@ mod tests {
         assert_eq!(woken.load(std::sync::atomic::Ordering::Relaxed), 1, "the clone's waker wakes the original");
     }
 
-    use solidcraft_control::server::Waits;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpStream;
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
+    use tanit_control::server::Waits;
 
     /// #3654: `control.running` answers on every connection, at once, with what any connection
     /// has the app running or queued (command ids, never parameters); a timed-out request stays
     /// listed until the app answers it, and an idle app lists nothing.
     #[test]
     fn every_connection_sees_what_the_app_is_running() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let token = "0123456789abcdef0123456789abcdef";
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -408,7 +408,7 @@ mod tests {
     /// writes a file (an export, #1989); a change is, by name.
     #[test]
     fn timeout_text_tells_reads_from_changes() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let says =
             |method: &str, p: Value| server::timeout_message(&control_pending::describe(method, &p), control_pending::effect(method, &p), "design");
         let read = says("ui.inspect", json!({}));
@@ -426,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn solidcraft_protocol_marks_read_only_inspection_queries() {
+    fn tanit_protocol_marks_read_only_inspection_queries() {
         assert!(TANIT.is_read_only("engine.execute", &json!({"command": "document.list"})));
         assert!(TANIT.is_read_only("engine.execute", &json!({"command": "document.revision"})));
         assert!(TANIT.is_read_only("document.selection", &json!({})));

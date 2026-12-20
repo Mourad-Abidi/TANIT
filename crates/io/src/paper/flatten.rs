@@ -10,8 +10,8 @@
 
 use cad_geom::det::DetMath;
 use cad_values::{Seg2, Vec2};
-use solidcraft_geom::paper::{GridPath, GridPoint, Invalid, Piece};
-use solidcraft_geom::prelude::*;
+use tanit_geom::paper::{GridPath, GridPoint, Invalid, Piece};
+use tanit_geom::prelude::*;
 
 type Result<T> = std::result::Result<T, Invalid>;
 
@@ -78,7 +78,7 @@ mod tests {
     use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
     use super::*;
-    use solidcraft_geom::paper::{Grid, GridItem, Group, Item, ObjectKind, Scene};
+    use tanit_geom::paper::{Grid, GridItem, Group, Item, ObjectKind, Scene};
 
     /// The scene's one stroke along `seg` on the nanometre grid.
     fn on_grid(seg: Seg2) -> GridPath {

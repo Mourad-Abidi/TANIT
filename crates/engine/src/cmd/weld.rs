@@ -1,5 +1,5 @@
 //! Welds: saved and undoable, with no timeline feature. Each weld that builds has its beads built
-//! after every feature, display only (`solidcraft_doc::weld_beads`): they are not bodies.
+//! after every feature, display only (`tanit_doc::weld_beads`): they are not bodies.
 use super::CommandSpec;
 use crate::params::{bad, req_expr};
 use crate::schema::weld::{
@@ -10,9 +10,9 @@ use crate::schema::weld::{
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{Result, Session};
 use serde_json::Value;
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::weld::{MAX_WELDS, WeldPick, WeldRecord, WeldSettings};
-use solidcraft_doc::weld_symbol_place::Placement;
+use tanit_doc::expr::Kind;
+use tanit_doc::weld::{MAX_WELDS, WeldPick, WeldRecord, WeldSettings};
+use tanit_doc::weld_symbol_place::Placement;
 const CREATE: TypedContract<WeldCreateParams> = TypedContract::new();
 const DELETE: TypedContract<WeldDeleteParams> = TypedContract::new();
 const EDIT: TypedContract<WeldEditParams> = TypedContract::new();
@@ -71,11 +71,11 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, "too many weld graphics"));
     }
     // A source id names one spot in the design: existing welds stay as they are.
-    if let Some((weld, source)) = solidcraft_doc::weld::source_taken(&s.doc.welds, &settings) {
+    if let Some((weld, source)) = tanit_doc::weld::source_taken(&s.doc.welds, &settings) {
         return Err(bad(CMD, format!("the source id {source} is already on a point of weld {}", weld.name())));
     }
-    let number = solidcraft_doc::weld::next_number(&s.doc.welds).ok_or_else(|| bad(CMD, "too many weld numbers"))?;
-    if s.doc.next_item_id()? > solidcraft_doc::MAX_FEATURE_ID {
+    let number = tanit_doc::weld::next_number(&s.doc.welds).ok_or_else(|| bad(CMD, "too many weld numbers"))?;
+    if s.doc.next_item_id()? > tanit_doc::MAX_FEATURE_ID {
         return Err(bad(CMD, "too many document identities"));
     }
     let id = s.doc_mut().allocate_id()?;
@@ -106,11 +106,11 @@ fn size_up_to(s: &mut Session, p: &Value) -> Result<Value> {
         let body = state.body(name).ok_or_else(|| bad(CMD, "picked body does not exist"))?;
         parts.push((name, &body.body));
     }
-    let value_mm = solidcraft_doc::weld_build::size_up_to(&settings, &parts, key, &target).map_err(|e| bad(CMD, e.to_string()))?;
+    let value_mm = tanit_doc::weld_build::size_up_to(&settings, &parts, key, &target).map_err(|e| bad(CMD, e.to_string()))?;
     serde_json::to_value(WeldSizeMeasured { value_mm, param_warnings: Vec::new() }).map_err(|e| bad(CMD, e.to_string()))
 }
 /// Where the design's welds stand with their parts as they are now (T80): each found again by its
-/// picks' names on the final model and built there ([`solidcraft_doc::weld_follow::follow_document`]),
+/// picks' names on the final model and built there ([`tanit_doc::weld_follow::follow_document`]),
 /// on a copy of the design: nothing is saved, the bodies built are dropped.
 fn status(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "weld.status";
@@ -127,8 +127,8 @@ fn status(s: &mut Session, p: &Value) -> Result<Value> {
 /// Where each weld of `doc` (the session's design, or a copy holding some of its welds) stands
 /// with its parts as they are now, in `doc`'s order: weld.status's entries, read by `weld.export`
 /// too. Built on `doc`, which is dropped.
-pub(crate) fn statuses_of(s: &Session, mut doc: solidcraft_doc::Document, cmd: &str) -> Result<Vec<WeldStatusEntry>> {
-    use solidcraft_doc::weld_follow::{WeldStatus, follow_document};
+pub(crate) fn statuses_of(s: &Session, mut doc: tanit_doc::Document, cmd: &str) -> Result<Vec<WeldStatusEntry>> {
+    use tanit_doc::weld_follow::{WeldStatus, follow_document};
     let state = s.world_state().map_err(|e| bad(cmd, e.to_string()))?;
     let numbers: Vec<u32> = doc.welds.iter().map(|w| w.number).collect();
     let welds = follow_document(&mut doc, &state)
@@ -151,7 +151,7 @@ pub(crate) fn statuses_of(s: &Session, mut doc: solidcraft_doc::Document, cmd: &
                     let notices = w.built.map(|b| b.notices).unwrap_or_default();
                     entry.notes = notices
                         .iter()
-                        .filter_map(solidcraft_doc::weld_build::WeldNotice::told)
+                        .filter_map(tanit_doc::weld_build::WeldNotice::told)
                         .map(|t| WeldStatusNote {
                             code: t.code.to_owned(),
                             values: t.values.into_iter().map(|(k, v)| (k.to_owned(), v)).collect(),
@@ -187,12 +187,12 @@ fn exact_coordinates(cmd: &str, item: &mut Value) -> Result<()> {
 }
 /// The weld settings `p` describes (weld.create's parameters), its expressions evaluated and
 /// validated, and the symbol it gives or its settings build.
-fn settings_from(s: &Session, cmd: &str, p: &Value) -> Result<(WeldSettings, Option<solidcraft_feature_weld::symbol_drawing::Weld>)> {
+fn settings_from(s: &Session, cmd: &str, p: &Value) -> Result<(WeldSettings, Option<tanit_feature_weld::symbol_drawing::Weld>)> {
     let mut raw = p.as_object().cloned().ok_or_else(|| bad(cmd, "parameters must be an object"))?;
     let symbol = raw
         .remove("symbol")
         .filter(|v| !v.is_null())
-        .map(serde_json::from_value::<solidcraft_feature_weld::symbol_drawing::Weld>)
+        .map(serde_json::from_value::<tanit_feature_weld::symbol_drawing::Weld>)
         .transpose()
         .map_err(|e| bad(cmd, e.to_string()))?;
     if let Some(symbol) = &symbol {
@@ -206,7 +206,7 @@ fn settings_from(s: &Session, cmd: &str, p: &Value) -> Result<(WeldSettings, Opt
         for group in groups.values_mut() {
             let items = group.as_array_mut().ok_or_else(|| bad(cmd, "a pick group must be a list"))?;
             total = total.saturating_add(items.len());
-            if total > solidcraft_doc::weld::MAX_PICKS {
+            if total > tanit_doc::weld::MAX_PICKS {
                 return Err(bad(cmd, "too many weld picks"));
             }
             for item in items {
@@ -238,7 +238,7 @@ fn settings_from(s: &Session, cmd: &str, p: &Value) -> Result<(WeldSettings, Opt
     }
     if let Some(size) = raw.get("size") {
         let values = size.as_object().ok_or_else(|| bad(cmd, "size must be an object"))?;
-        if values.len() > solidcraft_doc::weld::SIZE_KEYS.len() {
+        if values.len() > tanit_doc::weld::SIZE_KEYS.len() {
             return Err(bad(cmd, "too many size fields"));
         }
         let mut evaluated = serde_json::Map::new();
@@ -307,7 +307,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
     if set.is_empty() && params.clear.is_empty() {
         return Err(bad(CMD, "give set or clear"));
     }
-    let mut edited: Vec<(usize, WeldSettings, Option<solidcraft_feature_weld::symbol_drawing::Weld>)> = Vec::new();
+    let mut edited: Vec<(usize, WeldSettings, Option<tanit_feature_weld::symbol_drawing::Weld>)> = Vec::new();
     for (n, id) in params.ids.iter().enumerate() {
         if params.ids[..n].contains(id) {
             return Err(bad(CMD, format!("weld {id} is given twice")));
@@ -346,7 +346,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
 /// The design's execution class to EN 1090-2 (#24180 W43): set, cleared or read. Setting the class
 /// it already has changes nothing (no undo step).
 fn execution_class(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::weld::ExecutionClass;
+    use tanit_doc::weld::ExecutionClass;
     const CMD: &str = "weld.execution_class";
     let params: WeldExecutionClassParams = serde_json::from_value(p.clone()).map_err(|e| bad(CMD, e.to_string()))?;
     let class = match (params.class.as_deref(), params.clear.unwrap_or(false)) {

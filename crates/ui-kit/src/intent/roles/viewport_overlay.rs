@@ -1,8 +1,8 @@
 use super::super::text::resolve;
 use crate::{StatusAction, StatusItem, StatusKind, StatusPresentation};
 use egui::{Align2, Context, FontId, Painter, Rect, Ui, pos2};
-use solidcraft_theme::Tokens;
-use solidcraft_ui_intent::{Node, NodeKind};
+use tanit_theme::Tokens;
+use tanit_ui_intent::{Node, NodeKind};
 
 pub fn note(painter: &Painter, rect: Rect, node: &Node) {
     let NodeKind::Text { text, .. } = &node.kind else { return };

@@ -1,23 +1,23 @@
-//! The router's points and picks ([`solidcraft_kernel_api::Points`]), as
-//! `solidcraft_kernel::points`: distances and centroids of points, a polyline's closest point,
+//! The router's points and picks ([`tanit_kernel_api::Points`]), as
+//! `tanit_kernel::points`: distances and centroids of points, a polyline's closest point,
 //! stored picks checked against their face or edge, and flush contacts between bodies.
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::Points;
-use solidcraft_kernel_api::record::brep::Brep;
-use solidcraft_kernel_api::record::{Plane, Vec3};
+use tanit_kernel_api::Points;
+use tanit_kernel_api::record::brep::Brep;
+use tanit_kernel_api::record::{Plane, Vec3};
 
-pub use solidcraft_kernel_api::points::{ClassifiedPoint, Distance, EdgeEnd, PointNormalFace, PointSetSummary, PointsRefused, UnitNormal};
+pub use tanit_kernel_api::points::{ClassifiedPoint, Distance, EdgeEnd, PointNormalFace, PointSetSummary, PointsRefused, UnitNormal};
 
 use crate::Body;
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The distance from `a` to `b`, with its proved rounding bound.
 pub fn point_distance(a: [f64; 3], b: [f64; 3]) -> Result<Distance, PointsRefused> {
@@ -239,7 +239,7 @@ mod tests {
     /// pick as on solidcore's box of the same corners, and the probe is never asked for a record.
     #[test]
     fn a_stored_pick_on_a_probe_box_is_checked_by_its_kernel() {
-        use solidcraft_kernel_probe::ProbeBox;
+        use tanit_kernel_probe::ProbeBox;
         let (lo, hi) = ([0.0, 0.0, 0.0], [10.0, 20.0, 30.0]);
         let held = Body::held(std::sync::Arc::new(ProbeBox::new(lo, hi).unwrap()));
         let solid = crate::box_solid(Vec3::from(lo), Vec3::from(hi)).unwrap();

@@ -371,9 +371,9 @@ fn chamfers_cut_on_the_entry_face_and_the_far_side() {
     // a millimetre from the chamfer's wide end, 13 - s (top) or 12 - s (bottom), less the Ø22:
     // ∫ π((w − s)² − 121) ds.
     let slab_lost = |x0: f64| {
-        let slab = solidcraft_kernel::box_solid(Vec3::new(x0, -200.0, -150.0), Vec3::new(x0 + 1.0, 200.0, 150.0)).unwrap();
+        let slab = tanit_kernel::box_solid(Vec3::new(x0, -200.0, -150.0), Vec3::new(x0 + 1.0, 200.0, 150.0)).unwrap();
         let cut = |st: &ModelState| {
-            let b = solidcraft_kernel::boolean(&st.body("C").unwrap().body, &slab, BoolOp::Intersect).unwrap().unwrap();
+            let b = tanit_kernel::boolean(&st.body("C").unwrap().body, &slab, BoolOp::Intersect).unwrap().unwrap();
             crate::end_plate::tests::volume(&b)
         };
         cut(&st) - cut(&after)

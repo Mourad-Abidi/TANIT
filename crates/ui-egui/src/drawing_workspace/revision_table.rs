@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 
 use serde_json::{Map, Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     doc::{drawing::table::Kind, ids},
     geom::revision::{Field, RevisionRecord, RevisionRow},
 };
@@ -40,7 +40,7 @@ fn field(col: usize) -> Option<Field> {
 }
 
 fn tr(key: &'static str) -> &'static str {
-    solidcraft_ui_text::tr(key)
+    tanit_ui_text::tr(key)
 }
 
 /// The rows a revision table lists, for the grid: hidden ones too, since Shown is how a row is
@@ -164,7 +164,7 @@ pub(super) fn editor(app: &mut SolveApp, ui: &mut egui::Ui, table: u64) -> f32 {
     let rows: Vec<&RevisionRow> = record.rows().iter().filter(|r| r.sheet == scope).collect();
     // Each text column shows its heading and its longest text in full, so nothing is cut off; one
     // very long text stops at its widest and elides, so it can't push the other columns away.
-    let card = solidcraft_theme::Tokens::get().form_card_width;
+    let card = tanit_theme::Tokens::get().form_card_width;
     let floors: [f32; Field::ALL.len()] = std::array::from_fn(|i| {
         let heading = headings.get(i).map_or(0.0, |heading| ui_kit::ContentWidth::label(ui, heading));
         let field = Field::ALL.get(i).copied();

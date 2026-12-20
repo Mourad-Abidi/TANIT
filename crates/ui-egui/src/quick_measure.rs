@@ -11,8 +11,8 @@
 
 use crate::ui_kit::BackingTooltipExt as _;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_ui_text::tr_by_id;
+use tanit_engine::Sel;
+use tanit_ui_text::tr_by_id;
 
 use crate::SolveApp;
 
@@ -63,7 +63,7 @@ impl QuickMeasure {
 
 /// The two ends of a measured pair's distance, as the Measure tool shows it first; none for one
 /// item or a total.
-fn ends(r: &Value) -> Option<(solidcraft_kernel::api::Vec3, solidcraft_kernel::api::Vec3)> {
+fn ends(r: &Value) -> Option<(tanit_kernel::api::Vec3, tanit_kernel::api::Vec3)> {
     if r["items"].as_array().is_none_or(|items| items.len() != 2) {
         return None;
     }
@@ -145,7 +145,7 @@ fn start(app: &SolveApp, selection: &[Sel]) -> Option<std::sync::mpsc::Receiver<
 
 /// One or two items as the Measure tool measures them; more, their count and total length (edges
 /// and sketch curves) or area (faces and sketch regions). `None`: nothing to show.
-fn measure(session: &solidcraft_engine::Session, selection: &[Sel]) -> Option<Value> {
+fn measure(session: &tanit_engine::Session, selection: &[Sel]) -> Option<Value> {
     if selection.len() <= 2 {
         let r = session.measure_items(selection);
         return r.get("error").is_none().then_some(r);
@@ -187,7 +187,7 @@ pub(crate) fn item_lines_with_units(app: &SolveApp, it: &Value, dual: bool) -> V
             lines.push(format!("{}  {}", tr!("Circumference"), mm(&it["circumference"])));
         } else if let Some(a) = it["angle_deg"].as_f64() {
             lines.push(format!("{}  {}", tr!("Arc length"), mm(&it["arc_length"])));
-            lines.push(format!("{}  {a:.2}°", solidcraft_ui_text::tr_label("Angle")));
+            lines.push(format!("{}  {a:.2}°", tanit_ui_text::tr_label("Angle")));
         }
     }
     if let Some(sl) = it.get("slot") {
@@ -265,10 +265,10 @@ fn lines(app: &SolveApp, r: &Value) -> Vec<(String, String)> {
         rows.push((centre_distance_label(r).to_string(), crate::prefs::show_mm(app, d, 1)));
     }
     if let Some(d) = r["distance_mm"].as_f64() {
-        rows.push((solidcraft_ui_text::tr_label("Distance").to_string(), crate::prefs::show_mm(app, d, 1)));
+        rows.push((tanit_ui_text::tr_label("Distance").to_string(), crate::prefs::show_mm(app, d, 1)));
     }
     if let Some(a) = r["angle_deg"].as_f64() {
-        rows.push((solidcraft_ui_text::tr_label("Angle").to_string(), format!("{a:.2}°")));
+        rows.push((tanit_ui_text::tr_label("Angle").to_string(), format!("{a:.2}°")));
     }
     rows
 }
@@ -281,7 +281,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &egui::Ui, view: egui::Rect, taken: &
     if rows.is_empty() || !view.is_finite() || !view.is_positive() {
         return None;
     }
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let painter = ui.painter().clone();
     let font = egui::FontId::proportional(t.font_label);
     let pad = egui::vec2(t.space_8, t.space_4);

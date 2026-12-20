@@ -1,4 +1,4 @@
-//! The canvas's PointerEvents as they are, source and all (`solidcraft_ui_egui::input_sources`,
+//! The canvas's PointerEvents as they are, source and all (`tanit_ui_egui::input_sources`,
 //! docs/input-sources.md).
 //!
 //! eframe merges a mouse and a pen into egui's one pointer and turns touches into egui touches
@@ -9,7 +9,7 @@
 //! as they are.
 
 use egui::{Pos2, Vec2};
-use solidcraft_ui_egui::input_sources::{Phase, PointerEvent, PointerFrame, Sample, Source, Tilt};
+use tanit_ui_egui::input_sources::{Phase, PointerEvent, PointerFrame, Sample, Source, Tilt};
 
 /// One browser `PointerEvent`'s fields, as plain data (so the conversion is testable off the web).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -132,8 +132,8 @@ pub fn convert(p: &WebPointer, coalesced: &[WebPointer], predicted: &[WebPointer
         button,
         on_canvas,
         sample: own_sample,
-        coalesced: coalesced.iter().take(solidcraft_ui_egui::input_sources::MAX_SAMPLES).map(|c| sample(c, canvas)).collect(),
-        predicted: predicted.iter().take(solidcraft_ui_egui::input_sources::MAX_PREDICTED).map(|c| sample(c, canvas)).collect(),
+        coalesced: coalesced.iter().take(tanit_ui_egui::input_sources::MAX_SAMPLES).map(|c| sample(c, canvas)).collect(),
+        predicted: predicted.iter().take(tanit_ui_egui::input_sources::MAX_PREDICTED).map(|c| sample(c, canvas)).collect(),
     }
     .sanitized()
 }
@@ -168,7 +168,7 @@ mod web {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use solidcraft_ui_egui::input_sources::{MAX_PREDICTED, MAX_SAMPLES, PointerFrame};
+    use tanit_ui_egui::input_sources::{MAX_PREDICTED, MAX_SAMPLES, PointerFrame};
     use wasm_bindgen::JsCast;
     use wasm_bindgen::closure::Closure;
 
@@ -330,7 +330,7 @@ mod tests {
                 p.pressure = 0.0;
                 let mut frame = PointerFrame::default();
                 assert!(note(&mut frame, convert(&p, &[], &[], CANVAS, true).unwrap()));
-                let mut pointers = solidcraft_ui_egui::input_sources::Pointers::default();
+                let mut pointers = tanit_ui_egui::input_sources::Pointers::default();
                 pointers.begin_frame(frame, &[]);
                 let caps = pointers.pen_caps();
                 assert!(caps.pen && caps.hover);
@@ -428,7 +428,7 @@ mod tests {
 
     #[test]
     fn an_end_with_no_position_cancels_the_contact() {
-        use solidcraft_ui_egui::input_sources::Pointers;
+        use tanit_ui_egui::input_sources::Pointers;
         for kind in ["pointerup", "pointercancel"] {
             for client in [(f64::NAN, 0.0), (0.0, f64::INFINITY), (1.0e300, 0.0)] {
                 let mut pointers = Pointers::default();
@@ -473,8 +473,8 @@ mod tests {
         assert_eq!(e.button, None);
         let many = vec![pointer("pointermove", "pen"); 1000];
         let e = convert(&pointer("pointermove", "pen"), &many, &many, CANVAS, true).unwrap();
-        assert_eq!(e.coalesced.len(), solidcraft_ui_egui::input_sources::MAX_SAMPLES);
-        assert_eq!(e.predicted.len(), solidcraft_ui_egui::input_sources::MAX_PREDICTED);
+        assert_eq!(e.coalesced.len(), tanit_ui_egui::input_sources::MAX_SAMPLES);
+        assert_eq!(e.predicted.len(), tanit_ui_egui::input_sources::MAX_PREDICTED);
 
         let mut frame = PointerFrame::default();
         note(&mut frame, convert(&pointer("pointermove", "mouse"), &[], &[], CANVAS, false).unwrap());

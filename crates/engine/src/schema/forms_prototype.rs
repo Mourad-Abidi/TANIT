@@ -14,7 +14,7 @@ impl<'de> Deserialize<'de> for Level {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let level = match Value::deserialize(d)? {
             Value::Number(n) => n.as_u64().and_then(|n| usize::try_from(n).ok()),
-            Value::String(word) => solidcraft_kernel::Continuity::parse(&word).map(|g| g.order()),
+            Value::String(word) => tanit_kernel::Continuity::parse(&word).map(|g| g.order()),
             _ => None,
         };
         level.map(Level).ok_or_else(|| D::Error::custom("must be a continuity: g0, g1 or g2 (or its number, 0, 1 or 2)"))

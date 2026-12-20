@@ -21,7 +21,7 @@
 //!   first other pick's, leader from above.
 
 use serde::{Deserialize, Serialize};
-use solidcraft_kernel::{Body, Result};
+use tanit_kernel::{Body, Result};
 
 use crate::symbol_place as place;
 use crate::weld::{WeldPick, WeldSettings};

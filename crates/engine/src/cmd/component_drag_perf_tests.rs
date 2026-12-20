@@ -4,8 +4,8 @@
 use std::cell::Cell;
 
 use cad_values::Vec3;
-use solidcraft_doc::joints::{Joint, JointKind, JointOrigin, Snap};
-use solidcraft_doc::{Component, Document, IDENTITY, Occurrence};
+use tanit_doc::joints::{Joint, JointKind, JointOrigin, Snap};
+use tanit_doc::{Component, Document, IDENTITY, Occurrence};
 
 use super::{MAX_MOVED, PROBES, refused};
 use crate::{Result, Session};

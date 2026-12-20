@@ -74,7 +74,7 @@ mod tests;
 
 use cad_values::Vec2;
 use cad_values::{Loop2, MAX_BEZIER_DEGREE, Region2, Seg2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use free::Cell as FreeCell;
 use lattice::Lattice;
@@ -191,8 +191,7 @@ impl GridCell {
         let mut regions: Vec<Region2> = Vec::new();
         let mut holes: Vec<&Loop2> = Vec::new();
         for lp in &self.loops {
-            let area =
-                solidcraft_kernel::affine::loop_signed_area(lp).map_err(|e| CellGridError::Field(format!("a cell's loop has no area: {e}")))?;
+            let area = tanit_kernel::affine::loop_signed_area(lp).map_err(|e| CellGridError::Field(format!("a cell's loop has no area: {e}")))?;
             match area.sign() {
                 Some(true) => regions.push(Region2 { outer: lp.clone(), holes: Vec::new() }),
                 Some(false) => holes.push(lp),
@@ -203,16 +202,16 @@ impl GridCell {
             let probe = hole
                 .segs
                 .first()
-                .map(|s| solidcraft_kernel::affine::segment_point(s, 0.5))
+                .map(|s| tanit_kernel::affine::segment_point(s, 0.5))
                 .ok_or_else(|| CellGridError::Field("a cell's hole is empty".into()))?;
             // The innermost outer loop that holds it: an island inside a hole has holes of its
             // own, and they lie inside the outer loops around it as well.
             let mut owner: Option<(f64, &mut Region2)> = None;
             for r in &mut regions {
-                if solidcraft_kernel::affine::loop_holds(&r.outer, probe) != Some(true) {
+                if tanit_kernel::affine::loop_holds(&r.outer, probe) != Some(true) {
                     continue;
                 }
-                let area = solidcraft_kernel::affine::loop_signed_area(&r.outer)
+                let area = tanit_kernel::affine::loop_signed_area(&r.outer)
                     .map_err(|e| CellGridError::Field(format!("a cell's loop has no area: {e}")))?
                     .value;
                 if owner.as_ref().is_none_or(|(best, _)| area < *best) {
@@ -529,7 +528,7 @@ fn flatten(seg: &Seg2, tol: f64) -> Option<Vec<Vec2>> {
         Seg2::Line { a, b } => return Some(vec![a, b]),
         Seg2::Arc { .. } => 8,
     };
-    Some((0..=n).map(|i| solidcraft_kernel::affine::segment_point(seg, i as f64 / n as f64)).collect())
+    Some((0..=n).map(|i| tanit_kernel::affine::segment_point(seg, i as f64 / n as f64)).collect())
 }
 
 /// A conic (the rational quadratic Bézier from `a` to `b` with control `apex`, end weights 1 and

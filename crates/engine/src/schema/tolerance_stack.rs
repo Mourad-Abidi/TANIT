@@ -36,11 +36,11 @@ pub enum CoatingEffect {
 #[serde(deny_unknown_fields)]
 pub struct DrawingDimensionReference {
     /// The drawing's stable ID, as `drawing.create` or `drawing.inspect` reports it.
-    #[serde(with = "solidcraft_doc::ids")]
+    #[serde(with = "tanit_doc::ids")]
     #[schemars(with = "super::drawing_dimension::DimensionIdParam")]
     pub drawing: u64,
     /// The dimension's stable ID, as `drawing.dimension.add` reports it.
-    #[serde(with = "solidcraft_doc::ids")]
+    #[serde(with = "tanit_doc::ids")]
     #[schemars(with = "super::drawing_dimension::DimensionIdParam")]
     pub dimension: u64,
     /// Zero-based member of a chain, baseline or ordinate dimension; required for those kinds.

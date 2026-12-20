@@ -1,6 +1,6 @@
 //! Exact topological removal of construction-induced planar subdivisions.
 //! Shared edge identity and complete construction lineage select the edges; SMLib joins the
-//! faces either side of them where they are topological (`solidcraft_smlib::Brep::merge_faces`,
+//! faces either side of them where they are topological (`tanit_smlib::Brep::merge_faces`,
 //! every other edge kept by a point at its middle).
 use super::Body;
 use crate::{KernelError, Result, guard};
@@ -65,7 +65,7 @@ impl Body {
             let topology = self.topology();
             let mut shell_of = vec![usize::MAX; topology.face_count()];
             for (k, shell) in topology.shells().into_iter().enumerate() {
-                if let solidcraft_kernel_api::topology::TopoShell::Faces { faces, .. } = shell {
+                if let tanit_kernel_api::topology::TopoShell::Faces { faces, .. } = shell {
                     for (face, _) in faces {
                         if let Some(slot) = shell_of.get_mut(face as usize) {
                             *slot = k;
@@ -162,7 +162,7 @@ pub(crate) fn merge_edges(body: &Body, eligible: &[usize]) -> Result<Option<(Bod
         .map(|(_, e)| edge_middle(e).map(|p| [p.x, p.y, p.z]))
         .collect::<Option<_>>()
         .ok_or_else(|| failed("an edge of the body has no middle point"))?;
-    if keep.len() > solidcraft_smlib::MAX_POINTS {
+    if keep.len() > tanit_smlib::MAX_POINTS {
         return Ok(None);
     }
     let (sb, ob) = crate::native::smlib_operand_ordered(body)?;
@@ -172,13 +172,13 @@ pub(crate) fn merge_edges(body: &Body, eligible: &[usize]) -> Result<Option<(Bod
         // meets or lies on it there, such as a surface's edge on the split where it
         // crosses a face of the solid it was joined to (#15570). The points cannot name
         // the kept edges, so nothing is merged and the body stays as the operation made it.
-        Err(solidcraft_smlib::Error::Ambiguous { .. }) => return Ok(None),
+        Err(tanit_smlib::Error::Ambiguous { .. }) => return Ok(None),
         r => r.map_err(failed)?,
     };
     if r.counts().map_err(failed)?.first() == Some(&body.face_count()) {
         return Ok(None);
     }
-    let check = r.check(solidcraft_smlib::CheckLevel::All).map_err(failed)?;
+    let check = r.check(tanit_smlib::CheckLevel::All).map_err(failed)?;
     if !check.is_valid() {
         return Err(failed(format!("SMLib's check refuses the result: {check}")));
     }
@@ -189,7 +189,7 @@ pub(crate) fn merge_edges(body: &Body, eligible: &[usize]) -> Result<Option<(Bod
 }
 
 impl Body {
-    /// [`merge_edges`] asked of the kernel holding the body ([`solidcraft_kernel_api::HeldBody::merge_faces`]),
+    /// [`merge_edges`] asked of the kernel holding the body ([`tanit_kernel_api::HeldBody::merge_faces`]),
     /// when another kernel holds it (not solidcore's own form behind the loopback): the result
     /// held by that kernel, with its history renumbered and checked over `[self]`, and that
     /// history. `None` when no other kernel holds it, or it gives no topology to name the edges

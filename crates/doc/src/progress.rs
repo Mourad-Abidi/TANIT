@@ -35,7 +35,7 @@ pub struct Progress {
     /// The latest such model and when it was offered.
     partial: std::sync::Mutex<(Option<Partial>, Option<web_time::Instant>)>,
     /// Over the kernel work of the watched evaluation ([`watch`]): stopped on Cancel.
-    stop: solidcraft_kernel::Stop,
+    stop: tanit_kernel::Stop,
 }
 
 /// The model as far as an evaluation has built it, placed in the world as the design places it.
@@ -64,7 +64,7 @@ impl Default for Progress {
             importer_since: std::sync::Mutex::new(None),
             partial_wanted: AtomicBool::new(false),
             partial: std::sync::Mutex::new((None, None)),
-            stop: solidcraft_kernel::Stop::new(),
+            stop: tanit_kernel::Stop::new(),
         }
     }
 }
@@ -150,7 +150,7 @@ pub fn importer_stage(stage: Option<(&str, bool)>) {
 /// The kernel's long work (STEP import) reports to the same progress and stops on Cancel.
 struct KernelWatch(Arc<Progress>);
 
-impl solidcraft_kernel::watch::Watch for KernelWatch {
+impl tanit_kernel::watch::Watch for KernelWatch {
     fn cancelled(&self) -> bool {
         self.0.is_cancelled()
     }
@@ -203,9 +203,9 @@ fn watch_at<R>(progress: Arc<Progress>, depth: usize, f: impl FnOnce() -> R) -> 
     let _restore = Restore(Some(previous));
     // The sketch solves of the watched work stop on Cancel too, those a command runs itself as
     // well as an evaluation's.
-    stop.within(|| match solidcraft_kernel::stop_token() {
-        Some(token) => solidcraft_sketch::cancel::within(&token, || solidcraft_kernel::watch::watching(kernel, f)),
-        None => solidcraft_kernel::watch::watching(kernel, f),
+    stop.within(|| match tanit_kernel::stop_token() {
+        Some(token) => tanit_sketch::cancel::within(&token, || tanit_kernel::watch::watching(kernel, f)),
+        None => tanit_kernel::watch::watching(kernel, f),
     })
 }
 
@@ -370,7 +370,7 @@ mod tests {
         watch(p.clone(), || {
             let e = begin(3);
             let _ = e.step(0);
-            solidcraft_kernel::watch::Watch::progress(&KernelWatch(p.clone()), "reading", 40, 300);
+            tanit_kernel::watch::Watch::progress(&KernelWatch(p.clone()), "reading", 40, 300);
             p.cancel();
             assert!(e.step(1), "cancelled: skip it");
             assert_eq!(p.work(), Some(("reading", 40, 300)));
@@ -385,7 +385,7 @@ mod tests {
         watch(p.clone(), || {
             let e = begin(3);
             let _ = e.step(0);
-            solidcraft_kernel::watch::Watch::progress(&KernelWatch(p.clone()), "converting", 0, 1);
+            tanit_kernel::watch::Watch::progress(&KernelWatch(p.clone()), "converting", 0, 1);
             assert_eq!(p.work(), Some(("converting", 0, 1)));
             let _ = e.step(1);
             assert_eq!(p.work(), None, "the conversion was the last feature's");
@@ -400,10 +400,10 @@ mod tests {
     fn cancel_stops_the_kernel_work_under_the_watch() {
         use cad_values::Vec3;
         // Two cylinders crossing at right angles: a boolean only the kernel answers.
-        let a = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, -10.0), Vec3::Z, 3.0, 20.0).unwrap();
-        let b = solidcraft_kernel::cylinder(Vec3::new(-10.0, 0.0, 0.0), Vec3::X, 2.0, 20.0).unwrap();
-        let design = solidcraft_kernel::Stop::new();
-        let union = || design.within(|| solidcraft_kernel::boolean(&a, &b, solidcraft_kernel::BoolOp::Union));
+        let a = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, -10.0), Vec3::Z, 3.0, 20.0).unwrap();
+        let b = tanit_kernel::cylinder(Vec3::new(-10.0, 0.0, 0.0), Vec3::X, 2.0, 20.0).unwrap();
+        let design = tanit_kernel::Stop::new();
+        let union = || design.within(|| tanit_kernel::boolean(&a, &b, tanit_kernel::BoolOp::Union));
         let p = Arc::new(Progress::default());
         assert!(watch(p.clone(), union).is_ok_and(|u| u.is_some()), "a watch alone stops nothing");
         p.cancel();
@@ -417,7 +417,7 @@ mod tests {
     /// no iteration and fails, the sketch as it was; outside the watch it iterates.
     #[test]
     fn cancel_stops_a_sketch_solve_under_the_watch() {
-        use solidcraft_sketch::{ConstraintKind, Sketch, SolveStatus};
+        use tanit_sketch::{ConstraintKind, Sketch, SolveStatus};
         let mut sk = Sketch::new();
         let l = sk.add_line(cad_values::Vec2::new(0.0, 0.0), cad_values::Vec2::new(10.0, 1.0), None, None, None).unwrap();
         sk.add_constraint(ConstraintKind::Horizontal { l }, None).unwrap();
@@ -442,7 +442,7 @@ mod tests {
         let p = Arc::new(Progress::default());
         p.cancel();
         let mut direct = sk.clone();
-        let report = watch(p, || solidcraft_sketch::solve(&mut direct));
+        let report = watch(p, || tanit_sketch::solve(&mut direct));
         assert_eq!((report.status, report.iterations), (SolveStatus::Failed, 0), "{report:?}");
         assert_eq!(direct.points, sk.points);
     }

@@ -14,7 +14,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use cad_values::Vec3;
-use solidcraft_kernel::{box_solid, cylinder};
+use tanit_kernel::{box_solid, cylinder};
 
 use super::*;
 use crate::weld::WeldSettings;
@@ -258,10 +258,10 @@ fn tacks_on_a_joint_found_between_two_parts_are_those_on_its_drawn_path() {
 #[test]
 fn tacks_on_a_found_joint_follow_the_parts_turned_and_read_back() {
     let (plate, stem, _) = tee(8.0);
-    let m = solidcraft_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
+    let m = tanit_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
     let m = [m[0], m[1], m[2], [m[3][0] + 10.0, m[3][1] - 20.0, m[3][2] + 5.0, 1.0]];
-    let moved = |b: &Body| Body::from_record(solidcraft_kernel::transform_matrix(b, m).unwrap().try_record().unwrap().clone()).unwrap();
-    let at = |p: [f64; 3]| solidcraft_kernel::affine::apply_point(&m, p);
+    let moved = |b: &Body| Body::from_record(tanit_kernel::transform_matrix(b, m).unwrap().try_record().unwrap().clone()).unwrap();
+    let at = |p: [f64; 3]| tanit_kernel::affine::apply_point(&m, p);
     let placement = TackPlacement::Pitch { length: L, pitch: 50.0 };
     let here = tack_weld(&TackJoint::found([&plate, &stem], &found_at([&plate, &stem], [0.0, -4.0, 0.0])).unwrap(), &placement).unwrap();
     let (p2, s2) = (moved(&plate), moved(&stem));
@@ -309,7 +309,7 @@ fn tacks_bridge_a_gap_with_a_notice_whether_the_joint_is_found_or_drawn() {
         assert_eq!(b.lumps().unwrap().len(), 1);
     }
     let mouth = found.bodies[1].classify_point(Vec3::new(0.0, -4.5, 0.5)).unwrap();
-    assert_eq!(mouth, solidcraft_kernel::PointClass::Inside, "the gap's mouth");
+    assert_eq!(mouth, tanit_kernel::PointClass::Inside, "the gap's mouth");
     // the same tacks on a path drawn along the stem's edge or along the plate
     for z in [1.0, 0.0] {
         let drawn = TackJoint { path: vec![line([-100.0, -4.0, z], [100.0, -4.0, z])], faces };
@@ -353,14 +353,14 @@ fn a_gap_wider_than_the_tack_or_a_part_reaching_into_the_other_is_refused() {
 #[test]
 fn tacks_across_a_gap_follow_the_parts_turned_and_read_back() {
     let (plate, stem) = lifted(1.0);
-    let m = solidcraft_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
+    let m = tanit_kernel::affine::rotation([0.0; 3], [1.0, 2.0, 3.0], 37f64.to_radians()).unwrap();
     let m = [m[0], m[1], m[2], [m[3][0] + 10.0, m[3][1] - 20.0, m[3][2] + 5.0, 1.0]];
-    let moved = |b: &Body| Body::from_record(solidcraft_kernel::transform_matrix(b, m).unwrap().try_record().unwrap().clone()).unwrap();
+    let moved = |b: &Body| Body::from_record(tanit_kernel::transform_matrix(b, m).unwrap().try_record().unwrap().clone()).unwrap();
     let placement = TackPlacement::Count { count: 2, length: L };
     let tacks = |p: &Body, s: &Body, mid: [f64; 3]| tack_weld(&TackJoint::found([p, s], &found_at([p, s], mid)).unwrap(), &placement).unwrap();
     let here = tacks(&plate, &stem, [0.0, -4.0, 1.0]);
     let (p2, s2) = (moved(&plate), moved(&stem));
-    let there = tacks(&p2, &s2, solidcraft_kernel::affine::apply_point(&m, [0.0, -4.0, 1.0]));
+    let there = tacks(&p2, &s2, tanit_kernel::affine::apply_point(&m, [0.0, -4.0, 1.0]));
     assert_eq!(there.notices.len(), 2, "{:?}", there.notices);
     for (h, t) in here.notices.iter().zip(&there.notices) {
         let (TackNotice::Gap { tack: i, gap: g }, TackNotice::Gap { tack: j, gap: k }) = (*h, *t) else { panic!("{h:?} {t:?}") };
@@ -400,7 +400,7 @@ fn a_tack_stays_at_its_place_where_the_gap_widens_along_the_joint() {
     // free to move along the joint would draw the tack 13 down the slope, off its place.
     let [c, s] = SLOPE;
     let turned = [[c, 0.0, s, 0.0], [0.0, 1.0, 0.0, 0.0], [-s, 0.0, c, 0.0], [0.0, 0.0, 8.0, 1.0]];
-    let stem = solidcraft_kernel::transform_matrix(&bx([-24.0, -4.0, 0.0], [24.0, 4.0, 40.0]), turned).unwrap();
+    let stem = tanit_kernel::transform_matrix(&bx([-24.0, -4.0, 0.0], [24.0, 4.0, 40.0]), turned).unwrap();
     let plate = bx([-100.0, -30.0, -8.0], [100.0, 30.0, 0.0]);
     let joint = TackJoint {
         path: vec![line([-20.0, -4.0, 3.0], [20.0, -4.0, 13.0])],
@@ -411,7 +411,7 @@ fn a_tack_stays_at_its_place_where_the_gap_widens_along_the_joint() {
     assert_eq!(tacks.bodies[0].lumps().unwrap().len(), 1);
     // under the tack's middle, between the plate and the stem's side
     let under = tacks.bodies[0].classify_point(Vec3::new(1.0, -4.5, 0.5)).unwrap();
-    assert_eq!(under, solidcraft_kernel::PointClass::Inside, "the tack's place");
+    assert_eq!(under, tanit_kernel::PointClass::Inside, "the tack's place");
 }
 
 #[test]

@@ -183,8 +183,8 @@ pub fn set_override(bytes: Option<u64>) -> Result<(), String> {
 /// Tell the STEP and IGES parsers the limit now in force: the size check here lets a file through, and
 /// the parsers have their own caps, which must not refuse it again (#13329, #20304).
 fn sync_parser() {
-    solidcraft_kernel::set_step_max_bytes(max_step_bytes());
-    solidcraft_kernel::set_iges_max_bytes(max_step_bytes());
+    tanit_kernel::set_step_max_bytes(max_step_bytes());
+    tanit_kernel::set_iges_max_bytes(max_step_bytes());
 }
 
 /// The `--max-file-size` this run started with, in bytes.
@@ -276,8 +276,8 @@ pub fn memory_short(path: &str, size: u64) -> Option<(u64, u64)> {
     if !step {
         return None;
     }
-    match solidcraft_kernel::step_check_memory(usize::try_from(size).unwrap_or(usize::MAX)) {
-        Err(solidcraft_kernel::api::record::step::p21::Error::NeedsMemory { needed, available }) => Some((needed as u64, available as u64)),
+    match tanit_kernel::step_check_memory(usize::try_from(size).unwrap_or(usize::MAX)) {
+        Err(tanit_kernel::api::record::step::p21::Error::NeedsMemory { needed, available }) => Some((needed as u64, available as u64)),
         _ => None,
     }
 }
@@ -289,7 +289,7 @@ pub fn memory_warning(path: &str, size: u64) -> Option<String> {
     let (needed, available) = memory_short(path, size)?;
     let message = format!(
         "{}; opening it anyway, but SolidCraft may slow down or run out of memory",
-        solidcraft_kernel::api::record::step::p21::Error::NeedsMemory { needed: needed as usize, available: available as usize }
+        tanit_kernel::api::record::step::p21::Error::NeedsMemory { needed: needed as usize, available: available as usize }
     );
     log::warn!("{path}: {message}");
     Some(message)
@@ -502,9 +502,9 @@ mod tests {
     /// measured this way.
     #[test]
     fn a_step_file_that_may_need_more_memory_than_there_is_is_warned_about() {
-        let peak = solidcraft_kernel::api::record::step::p21::PEAK_PER_BYTE as u64;
+        let peak = tanit_kernel::api::record::step::p21::PEAK_PER_BYTE as u64;
         // As if the machine could spare 64 MB: a 2 MB file is over it.
-        solidcraft_kernel::step_with_memory_to_spare(64 << 20, || {
+        tanit_kernel::step_with_memory_to_spare(64 << 20, || {
             assert_eq!(memory_short("small.step", MB), None);
             let size = 2 * MB + 1;
             assert_eq!(memory_short("big.step", size), Some((size * peak, 64 << 20)));

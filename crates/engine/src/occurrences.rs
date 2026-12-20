@@ -1,6 +1,6 @@
 //! Exact placement identity and session view/authoring state.
 use crate::{EngineError, Result, Sel, Session, Visibility};
-use solidcraft_doc::{FeatureKind, IDENTITY, Mat, PlaneRef, mat_mul};
+use tanit_doc::{FeatureKind, IDENTITY, Mat, PlaneRef, mat_mul};
 
 #[derive(Clone, Debug)]
 pub struct OccurrenceBody {
@@ -40,8 +40,8 @@ pub(crate) struct VisibilityCache {
     /// addresses are not used again while the answer is kept, and an edit of either moves it to
     /// another address. A change of the view alone (a selection, a body's own eye, a section)
     /// keeps both, and so the answer (#28630).
-    doc: std::sync::Weak<solidcraft_doc::Document>,
-    model: std::sync::Weak<solidcraft_doc::ModelState>,
+    doc: std::sync::Weak<tanit_doc::Document>,
+    model: std::sync::Weak<tanit_doc::ModelState>,
     paths: Vec<Vec<u64>>,
     folders: Vec<String>,
     bodies: HiddenByParents,
@@ -161,10 +161,10 @@ pub(crate) struct OpacityCache {
     /// The design the bodies were placed by and the model they are of. Weak: their addresses are
     /// not used again while the answers are kept, and neither is kept alive or copied on an edit
     /// for them.
-    doc: std::sync::Weak<solidcraft_doc::Document>,
-    model: std::sync::Weak<solidcraft_doc::ModelState>,
+    doc: std::sync::Weak<tanit_doc::Document>,
+    model: std::sync::Weak<tanit_doc::ModelState>,
     /// The percentages set, kept so that a change of them is another allocation.
-    set: std::sync::Arc<solidcraft_doc::display_opacity::DisplayOpacity>,
+    set: std::sync::Arc<tanit_doc::display_opacity::DisplayOpacity>,
     factors: std::collections::HashMap<String, f64>,
 }
 
@@ -218,8 +218,8 @@ pub(crate) mod visibility_work {
 /// moves. The document and model are kept alive with the answers, so neither a new document nor
 /// a later allocation at the same address can reuse them.
 pub(crate) struct OccurrenceBodiesCache {
-    doc: std::sync::Arc<solidcraft_doc::Document>,
-    model: std::sync::Arc<solidcraft_doc::ModelState>,
+    doc: std::sync::Arc<tanit_doc::Document>,
+    model: std::sync::Arc<tanit_doc::ModelState>,
     pending_moves: std::collections::BTreeMap<u64, Mat>,
     pub(crate) bodies: std::collections::HashMap<(Vec<u64>, bool), std::sync::Arc<[String]>>,
 }
@@ -228,12 +228,12 @@ pub(crate) struct OccurrenceBodiesCache {
 /// new one.
 const OCCURRENCE_BODIES_CACHED: usize = 256;
 
-/// The design's name index ([`solidcraft_doc::WorldNames`]) for `doc` and `state`. Made once and
+/// The design's name index ([`tanit_doc::WorldNames`]) for `doc` and `state`. Made once and
 /// handed on: making it at every path named every body of the design again at each placement.
-fn name_index<'a>(doc: &'a solidcraft_doc::Document, state: &'a solidcraft_doc::ModelState) -> solidcraft_doc::WorldNames<'a> {
+fn name_index<'a>(doc: &'a tanit_doc::Document, state: &'a tanit_doc::ModelState) -> tanit_doc::WorldNames<'a> {
     #[cfg(test)]
     NAME_INDEXES.with(|n| n.set(n.get() + 1));
-    solidcraft_doc::WorldNames::new(doc, state)
+    tanit_doc::WorldNames::new(doc, state)
 }
 
 /// Placement identity for one document and evaluated model, worked out once per design:
@@ -242,8 +242,8 @@ fn name_index<'a>(doc: &'a solidcraft_doc::Document, state: &'a solidcraft_doc::
 /// design (#7502). Pending moves change a placement's matrices but never its component or its
 /// bodies' names, so the index is keyed on the document and model alone.
 pub(crate) struct PlacementIndex {
-    doc: std::sync::Arc<solidcraft_doc::Document>,
-    state: std::sync::Arc<solidcraft_doc::ModelState>,
+    doc: std::sync::Arc<tanit_doc::Document>,
+    state: std::sync::Arc<tanit_doc::ModelState>,
     /// The index into `doc.occurrences` of each (parent component, occurrence id).
     by_parent_id: std::collections::HashMap<(u64, u64), usize>,
     /// The occurrence ids of each parent component's children, in document order.
@@ -256,7 +256,7 @@ pub(crate) struct PlacementIndex {
     placed: std::collections::HashMap<Vec<u64>, std::sync::Arc<[OccurrenceBody]>>,
     /// The design's name index, made when a placement asked for on its own is first named
     /// ([`PlacementIndex::bodies_alone`]).
-    names: Option<solidcraft_doc::WorldNameIndex>,
+    names: Option<tanit_doc::WorldNameIndex>,
 }
 
 #[cfg(test)]
@@ -305,10 +305,10 @@ pub(crate) struct DesignHiddenCache {
 }
 
 /// How many placement paths [`PlacementIndex`] names before it stops remembering more.
-const PLACEMENT_PATHS_CACHED: usize = solidcraft_doc::MAX_PLACEMENTS;
+const PLACEMENT_PATHS_CACHED: usize = tanit_doc::MAX_PLACEMENTS;
 
 impl PlacementIndex {
-    fn new(doc: &std::sync::Arc<solidcraft_doc::Document>, state: &std::sync::Arc<solidcraft_doc::ModelState>) -> PlacementIndex {
+    fn new(doc: &std::sync::Arc<tanit_doc::Document>, state: &std::sync::Arc<tanit_doc::ModelState>) -> PlacementIndex {
         let mut by_parent_id = std::collections::HashMap::with_capacity(doc.occurrences.len());
         let mut children: std::collections::HashMap<u64, Vec<u64>> = std::collections::HashMap::new();
         let inactive = doc.inactive_pattern_occurrences();
@@ -335,12 +335,12 @@ impl PlacementIndex {
         }
     }
 
-    fn matches(&self, session: &Session, model: &std::sync::Arc<solidcraft_doc::ModelState>) -> bool {
+    fn matches(&self, session: &Session, model: &std::sync::Arc<tanit_doc::ModelState>) -> bool {
         std::sync::Arc::ptr_eq(&self.doc, &session.doc) && std::sync::Arc::ptr_eq(&self.state, model)
     }
 
     /// The component's bodies named at `path`, remembered until the index is replaced.
-    /// `names` is the design's name index ([`solidcraft_doc::WorldNames`] of `doc` and `state`,
+    /// `names` is the design's name index ([`tanit_doc::WorldNames`] of `doc` and `state`,
     /// the index's own), made at the first path not named yet and kept by the caller for the
     /// others: making it for every path made listing a subtree cost the subtree times the design
     /// (a 561-body assembly's active placement took about 70 ms at each model scene build).
@@ -348,9 +348,9 @@ impl PlacementIndex {
         &mut self,
         path: &[u64],
         component: u64,
-        names: &mut Option<solidcraft_doc::WorldNames<'n>>,
-        doc: &'n solidcraft_doc::Document,
-        state: &'n solidcraft_doc::ModelState,
+        names: &mut Option<tanit_doc::WorldNames<'n>>,
+        doc: &'n tanit_doc::Document,
+        state: &'n tanit_doc::ModelState,
     ) -> std::sync::Arc<[OccurrenceBody]> {
         if let Some(bodies) = self.placed.get(path) {
             return bodies.clone();
@@ -381,7 +381,7 @@ impl PlacementIndex {
         let names = self.names.get_or_insert_with(|| {
             #[cfg(test)]
             NAME_INDEXES.with(|n| n.set(n.get() + 1));
-            solidcraft_doc::WorldNameIndex::new(&self.doc, &self.state)
+            tanit_doc::WorldNameIndex::new(&self.doc, &self.state)
         });
         let empty = Vec::new();
         let bodies: std::sync::Arc<[OccurrenceBody]> = self
@@ -429,8 +429,8 @@ const MAX_BODY_PATHS_WALKED: usize = 100_000;
 /// 14 s of one frame on the window thread. A caller may run it beside the window
 /// (`crates/ui-egui/src/browser_model.rs`).
 pub fn body_paths(
-    doc: &std::sync::Arc<solidcraft_doc::Document>,
-    state: &std::sync::Arc<solidcraft_doc::ModelState>,
+    doc: &std::sync::Arc<tanit_doc::Document>,
+    state: &std::sync::Arc<tanit_doc::ModelState>,
 ) -> std::collections::HashMap<String, Vec<u64>> {
     let mut index = PlacementIndex::new(doc, state);
     let mut names = Some(name_index(doc, state));
@@ -458,7 +458,7 @@ pub fn body_paths(
 }
 
 impl OccurrenceBodiesCache {
-    fn matches(&self, session: &Session, model: &std::sync::Arc<solidcraft_doc::ModelState>) -> bool {
+    fn matches(&self, session: &Session, model: &std::sync::Arc<tanit_doc::ModelState>) -> bool {
         std::sync::Arc::ptr_eq(&self.doc, &session.doc) && std::sync::Arc::ptr_eq(&self.model, model) && self.pending_moves == session.pending_moves
     }
 }
@@ -515,12 +515,7 @@ impl Session {
     /// name, so Delete hits the body the user actually selected, never one that later takes
     /// the old name). Undo history restores visibility separately. Never parse display labels:
     /// ambiguous labels and names containing slashes use the document's canonical naming.
-    pub(crate) fn remap_hidden_bodies(
-        &mut self,
-        previous: &solidcraft_doc::Document,
-        state: &solidcraft_doc::ModelState,
-        rename: Option<(&str, &str)>,
-    ) {
+    pub(crate) fn remap_hidden_bodies(&mut self, previous: &tanit_doc::Document, state: &tanit_doc::ModelState, rename: Option<(&str, &str)>) {
         let selected: std::collections::BTreeSet<&str> = self.selection.iter().filter_map(|s| s.body_name()).collect();
         // The bodies Unisolate will hide again follow renames too (#8120).
         let before_isolate = self.visibility.before_isolate.as_ref().map_or(&[][..], |before| before.hidden_bodies.as_slice());
@@ -553,9 +548,9 @@ impl Session {
             self.visibility.hidden_bodies.iter().chain(before_isolate).chain(shown_before.into_iter().flatten()).map(String::as_str).collect();
         let mut names = std::collections::BTreeMap::new();
         let mut destinations = std::collections::BTreeSet::new();
-        let (before, after) = (solidcraft_doc::WorldNames::new(previous, state), solidcraft_doc::WorldNames::new(&self.doc, &renamed));
+        let (before, after) = (tanit_doc::WorldNames::new(previous, state), tanit_doc::WorldNames::new(&self.doc, &renamed));
         let owners = previous.model_body_components(state);
-        let mut by_component: std::collections::HashMap<u64, Vec<&solidcraft_doc::ModelBody>> = std::collections::HashMap::new();
+        let mut by_component: std::collections::HashMap<u64, Vec<&tanit_doc::ModelBody>> = std::collections::HashMap::new();
         for (body, owner) in state.bodies.iter().zip(owners) {
             by_component.entry(owner).or_default().push(body);
         }
@@ -616,7 +611,7 @@ impl Session {
     pub(crate) fn placed_body_names(&self) -> PlacedNames {
         let st = self.model.state();
         let components = self.doc.model_body_components(&st);
-        let names = solidcraft_doc::WorldNames::new(&self.doc, &st);
+        let names = tanit_doc::WorldNames::new(&self.doc, &st);
         // The bodies each placement shows, in the model's order: naming every placement reads
         // its own bodies once, not every body of the design for each placement (#1147).
         let mut by_component: std::collections::HashMap<u64, Vec<&str>> = std::collections::HashMap::new();
@@ -698,7 +693,7 @@ impl Session {
     }
 
     /// Where component `component`'s first placement is shown: the design's own
-    /// ([`solidcraft_doc::Document::component_transform`]) with a joint drag's shown frame over it
+    /// ([`tanit_doc::Document::component_transform`]) with a joint drag's shown frame over it
     /// ([`Session::drag_moves`]), so what is drawn in the component's frame (its construction
     /// geometry) follows the part while it is dragged.
     pub fn shown_component_transform(&self, component: u64) -> Mat {
@@ -730,7 +725,7 @@ impl Session {
     /// The document as it is shown, without changing the design: with the occurrence positions
     /// not captured yet, and with the poses a previewed motion shows in place of the design's
     /// own ([`Session::pending_poses`]).
-    pub fn placed_document(&self) -> std::borrow::Cow<'_, solidcraft_doc::Document> {
+    pub fn placed_document(&self) -> std::borrow::Cow<'_, tanit_doc::Document> {
         if self.pending_moves.is_empty() && self.pending_poses.is_none() {
             return std::borrow::Cow::Borrowed(&self.doc);
         }
@@ -756,9 +751,9 @@ impl Session {
     /// subassemblies have of their parts: a previewed motion's ([`Session::pending_poses`]) in
     /// place of the design's own, in the order lookups search them, whoever listed them. What
     /// [`Self::placed_document`] has, for a lookup that needs no copy of the design.
-    fn shown_poses(&self) -> std::borrow::Cow<'_, [solidcraft_doc::joints::PlacedPose]> {
+    fn shown_poses(&self) -> std::borrow::Cow<'_, [tanit_doc::joints::PlacedPose]> {
         match &self.pending_poses {
-            Some(poses) => solidcraft_doc::joints::Assembly::poses_in_order(poses),
+            Some(poses) => tanit_doc::joints::Assembly::poses_in_order(poses),
             None => std::borrow::Cow::Borrowed(self.doc.assembly.poses.as_slice()),
         }
     }
@@ -777,7 +772,7 @@ impl Session {
     /// The document with the design's own uncaptured moves applied ([`Session::uncaptured_moves`]):
     /// [`Session::placed_document`] without the exploded view, for what reports the design's
     /// placements or works a new placement out from them.
-    pub fn design_document(&self) -> std::borrow::Cow<'_, solidcraft_doc::Document> {
+    pub fn design_document(&self) -> std::borrow::Cow<'_, tanit_doc::Document> {
         let moves = self.uncaptured_moves();
         if moves.is_empty() {
             return std::borrow::Cow::Borrowed(&self.doc);
@@ -825,7 +820,7 @@ impl Session {
             }
             parent_world = world;
             // Inside a flexible occurrence of a linked subassembly: where that occurrence has it.
-            let own = solidcraft_doc::Document::posed_local_among(&poses, path.get(..=k).unwrap_or_default(), o);
+            let own = tanit_doc::Document::posed_local_among(&poses, path.get(..=k).unwrap_or_default(), o);
             world = mat_mul(&world, self.pending_moves.get(id).unwrap_or(&own));
             if world.iter().flatten().any(|x| !x.is_finite()) {
                 return None;
@@ -842,7 +837,7 @@ impl Session {
             path: path.to_vec(),
             name: leaf.name.clone(),
             world,
-            local: self.pending_moves.get(&leaf.id).copied().unwrap_or_else(|| solidcraft_doc::Document::posed_local_among(&poses, path, leaf)),
+            local: self.pending_moves.get(&leaf.id).copied().unwrap_or_else(|| tanit_doc::Document::posed_local_among(&poses, path, leaf)),
             parent_world,
             grounded: leaf.grounded,
             bodies,
@@ -881,7 +876,7 @@ impl Session {
         &self,
         path: &[u64],
         moves: &std::collections::BTreeMap<u64, Mat>,
-        poses: &[solidcraft_doc::joints::PlacedPose],
+        poses: &[tanit_doc::joints::PlacedPose],
     ) -> Result<OccurrencePlacement> {
         if path.is_empty() || path.len() > 64 {
             return Err(invalid("occurrence path must contain 1..64 ids"));
@@ -906,7 +901,7 @@ impl Session {
             }
             parent_world = world;
             // Inside a flexible occurrence of a linked subassembly: where that occurrence has it.
-            let own = solidcraft_doc::Document::posed_local_among(poses, path.get(..=k).unwrap_or_default(), o);
+            let own = tanit_doc::Document::posed_local_among(poses, path.get(..=k).unwrap_or_default(), o);
             world = mat_mul(&world, moves.get(id).unwrap_or(&own));
             if world.iter().flatten().any(|x| !x.is_finite()) {
                 return Err(invalid("occurrence path has a non-finite transform"));
@@ -915,7 +910,7 @@ impl Session {
         }
         let leaf = self.doc.occurrences.iter().find(|o| Some(&o.id) == path.last()).ok_or_else(|| invalid("occurrence path has no leaf"))?;
         let state = self.model.state();
-        let names = solidcraft_doc::WorldNames::new(&self.doc, &state);
+        let names = tanit_doc::WorldNames::new(&self.doc, &state);
         let bodies = state
             .bodies
             .iter()
@@ -928,7 +923,7 @@ impl Session {
             path: path.to_vec(),
             name: leaf.name.clone(),
             world,
-            local: moves.get(&leaf.id).copied().unwrap_or_else(|| solidcraft_doc::Document::posed_local_among(poses, path, leaf)),
+            local: moves.get(&leaf.id).copied().unwrap_or_else(|| tanit_doc::Document::posed_local_among(poses, path, leaf)),
             parent_world,
             grounded: leaf.grounded,
             bodies,
@@ -1294,7 +1289,7 @@ impl Session {
             self.doc.browser_groups.iter().filter(|g| g.component == component && g.folder == folder && g.has_item(item)).find_map(|g| {
                 // A hidden group hides the groups inside it.
                 std::iter::successors(Some(g.id), |id| self.doc.browser_group(*id).and_then(|g| g.parent))
-                    .take(solidcraft_doc::MAX_GROUP_NESTING + 1)
+                    .take(tanit_doc::MAX_GROUP_NESTING + 1)
                     .find_map(|id| hidden(format!("{scope}/g{id}")))
             })
         })
@@ -1457,14 +1452,14 @@ impl Session {
 
     /// [`Session::display_opacity`] of every body below 1. The bodies are grouped by component
     /// once, as for [`Session::bodies_hidden_by_parents`].
-    fn display_opacities(&self, st: &solidcraft_doc::ModelState) -> std::collections::HashMap<String, f64> {
+    fn display_opacities(&self, st: &tanit_doc::ModelState) -> std::collections::HashMap<String, f64> {
         let set = &self.visibility.opacity;
         let mut out = std::collections::HashMap::new();
         let mut by_component: std::collections::HashMap<u64, Vec<&str>> = std::collections::HashMap::new();
         for (b, component) in st.bodies.iter().zip(self.doc.model_body_components(st)) {
             by_component.entry(component).or_default().push(&b.name);
         }
-        let names = solidcraft_doc::WorldNames::new(&self.doc, st);
+        let names = tanit_doc::WorldNames::new(&self.doc, st);
         for (component, path, _) in self.doc.placements() {
             let Some(bodies) = by_component.get(&component) else { continue };
             let placed = set.placement_factor(&path);
@@ -1556,7 +1551,7 @@ impl Session {
     /// The bodies are grouped by component once: asking every body's component at every
     /// placement cost the placements times the bodies, each time a design change or a joint
     /// drag frame found something hidden.
-    fn bodies_hidden_by_parents(&self, st: &solidcraft_doc::ModelState) -> HiddenByParents {
+    fn bodies_hidden_by_parents(&self, st: &tanit_doc::ModelState) -> HiddenByParents {
         let mut out = HiddenByParents::new();
         let mut by_component: std::collections::HashMap<u64, Vec<&str>> = std::collections::HashMap::new();
         for (b, component) in st.bodies.iter().zip(self.doc.model_body_components(st)) {
@@ -1572,7 +1567,7 @@ impl Session {
             for &body in bodies {
                 let folder = self.item_hiding_folder(&scope, component, "bodies", body);
                 if placement_hidden || folder.is_some() {
-                    let names = names.get_or_insert_with(|| solidcraft_doc::WorldNames::new(&self.doc, st));
+                    let names = names.get_or_insert_with(|| tanit_doc::WorldNames::new(&self.doc, st));
                     out.insert(names.name(body, component, &path), folder);
                 }
             }
@@ -1668,7 +1663,7 @@ impl Session {
         prior_uncaptured: Option<Mat>,
         base_transform: Option<Mat>,
         next: Mat,
-        step: solidcraft_doc::CapturedOccurrenceMove,
+        step: tanit_doc::CapturedOccurrenceMove,
     ) {
         let close = |a: &Mat, b: &Mat| a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() < 1e-9);
         if let Some(base) = base_transform {
@@ -1751,7 +1746,7 @@ impl Session {
         let inactive = self.doc.inactive_pattern_occurrences();
         let kept = |path: &Vec<u64>| {
             if path.iter().any(|id| inactive.contains(id)) {
-                path.len() <= solidcraft_doc::MAX_PLACEMENT_DEPTH && self.doc.stored_path_placement(path).is_some()
+                path.len() <= tanit_doc::MAX_PLACEMENT_DEPTH && self.doc.stored_path_placement(path).is_some()
             } else {
                 self.occurrence_placement(path).is_ok()
             }
@@ -1770,29 +1765,29 @@ impl Session {
     }
 }
 
-pub(crate) fn format_mm_expr(v: f64) -> solidcraft_doc::Expr {
-    if v == 0.0 { solidcraft_doc::Expr::new("0") } else { solidcraft_doc::Expr::new(format!("{v} mm")) }
+pub(crate) fn format_mm_expr(v: f64) -> tanit_doc::Expr {
+    if v == 0.0 { tanit_doc::Expr::new("0") } else { tanit_doc::Expr::new(format!("{v} mm")) }
 }
 
-pub(crate) fn captured_delta_move(occurrence: u64, from: &Mat, to: &Mat) -> Option<solidcraft_doc::CapturedOccurrenceMove> {
-    let inv = solidcraft_doc::mat_inverse(from)?;
+pub(crate) fn captured_delta_move(occurrence: u64, from: &Mat, to: &Mat) -> Option<tanit_doc::CapturedOccurrenceMove> {
+    let inv = tanit_doc::mat_inverse(from)?;
     let delta = mat_mul(to, &inv);
-    if !solidcraft_doc::is_placement(&delta) {
+    if !tanit_doc::is_placement(&delta) {
         return None;
     }
-    Some(captured_move_from_delta(occurrence, solidcraft_doc::MoveSpace::Local, &delta, None))
+    Some(captured_move_from_delta(occurrence, tanit_doc::MoveSpace::Local, &delta, None))
 }
 
 pub(crate) fn captured_move_from_delta(
     occurrence: u64,
-    space: solidcraft_doc::MoveSpace,
+    space: tanit_doc::MoveSpace,
     delta: &Mat,
     path: Option<Vec<u64>>,
-) -> solidcraft_doc::CapturedOccurrenceMove {
+) -> tanit_doc::CapturedOccurrenceMove {
     let mut rot = *delta;
     rot[3] = [0.0, 0.0, 0.0, 1.0];
-    let rotation = (!solidcraft_doc::is_identity(&rot)).then_some(rot);
-    solidcraft_doc::CapturedOccurrenceMove {
+    let rotation = (!tanit_doc::is_identity(&rot)).then_some(rot);
+    tanit_doc::CapturedOccurrenceMove {
         occurrence,
         space,
         translate: [format_mm_expr(delta[3][0]), format_mm_expr(delta[3][1]), format_mm_expr(delta[3][2])],

@@ -2,12 +2,12 @@
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_doc::BodyName;
-use solidcraft_doc::FeatureKind;
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::plastic::PlasticRule;
-use solidcraft_doc::{Dir, FacePick};
-use solidcraft_geom::prelude::*;
+use tanit_doc::BodyName;
+use tanit_doc::FeatureKind;
+use tanit_doc::expr::Kind;
+use tanit_doc::plastic::PlasticRule;
+use tanit_doc::{Dir, FacePick};
+use tanit_geom::prelude::*;
 
 use super::CommandSpec;
 use super::features::{add_feature, check_expr};
@@ -249,7 +249,7 @@ fn rest(s: &mut Session, p: &Value) -> Result<Value> {
     add_feature(s, p, kind)
 }
 
-fn checked(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<Option<solidcraft_doc::Expr>> {
+fn checked(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<Option<tanit_doc::Expr>> {
     match expr(p, k) {
         Some(e) => {
             check_expr(s, &e, kind, cmd, k)?;
@@ -259,7 +259,7 @@ fn checked(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<Opt
     }
 }
 
-fn required(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<solidcraft_doc::Expr> {
+fn required(s: &Session, p: &Value, k: &str, kind: Kind, cmd: &str) -> Result<tanit_doc::Expr> {
     let e = req_expr(cmd, p, k)?;
     check_expr(s, &e, kind, cmd, k)?;
     Ok(e)
@@ -349,8 +349,8 @@ fn snap_fit(s: &mut Session, p: &Value) -> Result<Value> {
 mod tests {
     use cad_geom::det::DetMath;
     use cad_values::Vec3;
-    use solidcraft_geom::prelude::*;
     use std::f64::consts::PI;
+    use tanit_geom::prelude::*;
 
     use serde_json::{Value, json};
 
@@ -460,7 +460,7 @@ mod tests {
     fn a_boss_with_ribs_rounds_its_root_between_them() {
         let faces = |s: &Session| {
             let st = s.model.state();
-            let m = solidcraft_kernel::measure(&st.bodies[0].body).unwrap();
+            let m = tanit_kernel::measure(&st.bodies[0].body).unwrap();
             (m.merged.face_types.get("cylinder").copied().unwrap_or(0), m.faces)
         };
         // The fillet of radius ρ round a post of radius R: section ρ²(1 − π/4), its centre
@@ -557,8 +557,8 @@ mod tests {
         let state = s.model.state();
         let shell = &state.body("Body1").unwrap().body;
         assert!(shell.validity().is_empty(), "shell: {:?}", shell.validity());
-        let (plane, band) = solidcraft_feature_plastic::lip::rim_band(shell, Vec3::new(0.0, -27.541660374585607, 0.0), 1.5, 0.0, false).unwrap();
-        let cutter = solidcraft_kernel::extrude(&plane, &[band], -2.0, 0.0).unwrap();
+        let (plane, band) = tanit_feature_plastic::lip::rim_band(shell, Vec3::new(0.0, -27.541660374585607, 0.0), 1.5, 0.0, false).unwrap();
+        let cutter = tanit_kernel::extrude(&plane, &[band], -2.0, 0.0).unwrap();
         for body in &cutter {
             assert!(body.validity().is_empty(), "cutter: {:?}", body.validity());
         }
@@ -630,7 +630,7 @@ mod tests {
                     let check = |s: &Session| {
                         let st = s.model.state();
                         let body = &st.body("Case").unwrap().body;
-                        let m = solidcraft_kernel::measure(body).unwrap();
+                        let m = tanit_kernel::measure(body).unwrap();
                         assert!(
                             (m.volume - want).abs() < 0.1,
                             "obround={obround} tilted={tilted} outside={outside} groove={groove}: {} vs {want}",
@@ -641,7 +641,7 @@ mod tests {
                         assert!(body.validity().is_empty());
                     };
                     check(&s);
-                    check(&Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap()));
+                    check(&Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap()));
                 }
             }
         }
@@ -795,8 +795,8 @@ mod tests {
         run(&mut s, "parameters.change", json!({"name":"board_d","expression":"50 mm"}));
         let before = s.model.state_before(feature.id);
         let name = feature.face_names.first().unwrap();
-        let point = solidcraft_doc::naming::point_on_face(&before, name, Vec3::new(0., -28., 20.))
-            .expect("the original wall identity survives merged pieces");
+        let point =
+            tanit_doc::naming::point_on_face(&before, name, Vec3::new(0., -28., 20.)).expect("the original wall identity survives merged pieces");
         assert!((point - Vec3::new(0., -33., 20.)).len() < 1e-8, "{point:?}");
         assert!(s.model.results.iter().all(|result| result.error.is_none()));
         let check = |session: &Session| {
@@ -804,7 +804,7 @@ mod tests {
             let after = &session.model.result(feature.id).unwrap().state;
             let old = before.body("Case").unwrap();
             let body = after.body("Case").unwrap();
-            let added = solidcraft_kernel::measure(&body.body).unwrap().volume - solidcraft_kernel::measure(&old.body).unwrap().volume;
+            let added = tanit_kernel::measure(&body.body).unwrap().volume - tanit_kernel::measure(&old.body).unwrap().volume;
             // Rectangular arm + triangular catch; the small attachment overlap lies inside the wall.
             assert!((added - (8. * 1.2 + 0.8 * 1.5 / 2.) * 6.).abs() < 0.05, "{added}");
             let mesh = body.mesh();
@@ -814,7 +814,7 @@ mod tests {
             assert!(!mesh.contains(Vec3::new(0., -24., 19.4)), "the arm ends at its specified length");
         };
         check(&s);
-        let cold = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let cold = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(cold.model.results.iter().all(|result| result.error.is_none()));
         check(&cold);
     }
@@ -950,7 +950,7 @@ mod tests {
         for rule in saved["plastic"]["rules"].as_array_mut().unwrap() {
             rule.as_object_mut().unwrap().remove("units");
         }
-        let mut old = Session::new(solidcraft_doc::Document::from_json(&saved.to_string()).unwrap());
+        let mut old = Session::new(tanit_doc::Document::from_json(&saved.to_string()).unwrap());
         let mut p = serde_json::Map::new();
         p.insert("name".into(), json!("P"));
         for (k, text, _) in old.doc.plastic_rule("P").unwrap().fields() {
@@ -1006,13 +1006,13 @@ mod tests {
         let reply = run(&mut s, "plastic.boss", json!({"position": [10, 10, 10], "body": "Top", "diameter": 6, "height": 5}));
         let fid = reply["feature"].as_u64().unwrap();
         match &s.doc.feature(fid).unwrap().kind {
-            solidcraft_doc::FeatureKind::Boss { direction, .. } => {
+            tanit_doc::FeatureKind::Boss { direction, .. } => {
                 assert!(direction.0.z < -0.99, "boss direction should point along Top's -Z normal, got {:?}", direction.0);
             }
             other => panic!("expected Boss, got {other:?}"),
         }
         assert!(s.model.state().body("Bottom").unwrap().body.same(&before_bottom), "Bottom must stay untouched");
-        let top_vol = solidcraft_kernel::measure(&s.model.state().body("Top").unwrap().body).unwrap().volume;
+        let top_vol = tanit_kernel::measure(&s.model.state().body("Top").unwrap().body).unwrap().volume;
         let expected_top = 4000.0 + PI * 9.0 * 5.0;
         assert!(rel(top_vol, expected_top) < 1e-3, "Top volume {top_vol} != {expected_top}");
 
@@ -1025,7 +1025,7 @@ mod tests {
         );
         let fid = reply["feature"].as_u64().unwrap();
         match &s.doc.feature(fid).unwrap().kind {
-            solidcraft_doc::FeatureKind::SnapFit { direction, .. } => {
+            tanit_doc::FeatureKind::SnapFit { direction, .. } => {
                 assert!(direction.0.z < -0.99, "snap_fit direction should point along Top's -Z normal, got {:?}", direction.0);
             }
             other => panic!("expected SnapFit, got {other:?}"),
@@ -1036,7 +1036,7 @@ mod tests {
         let reply = run(&mut s, "plastic.rest", json!({"position": [10, 10, 10], "body": "Top", "width": 8, "height": 4}));
         let fid = reply["feature"].as_u64().unwrap();
         match &s.doc.feature(fid).unwrap().kind {
-            solidcraft_doc::FeatureKind::Rest { direction, .. } => {
+            tanit_doc::FeatureKind::Rest { direction, .. } => {
                 assert!(direction.0.z < -0.99, "rest direction should point along Top's -Z normal, got {:?}", direction.0);
             }
             other => panic!("expected Rest, got {other:?}"),

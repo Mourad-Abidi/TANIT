@@ -5,7 +5,7 @@ mod common;
 use std::f64::consts::PI;
 
 use common::*;
-use solidcraft_exchange::{
+use tanit_exchange::{
     AppliedEdit, BodyName, Curve, Direction, Edit, Error, FeatureId, FeatureKind, Mm, Operation, Options, Plane, Point, Surface, open, to_json,
 };
 
@@ -64,8 +64,8 @@ fn an_extrude_lists_the_profile_its_rebuild_finds() {
 #[test]
 fn a_cylinder_axis_is_its_expressions_evaluated() {
     let mut doc = holed_doc();
-    let Some(solidcraft_doc::FeatureKind::Cylinder { base, axis, .. }) = doc.features.get_mut(1).map(|f| &mut f.kind) else { panic!("the cylinder") };
-    *base = solidcraft_doc::point_expr(cad_values::Vec3::new(10.0, 10.0, 11.0));
+    let Some(tanit_doc::FeatureKind::Cylinder { base, axis, .. }) = doc.features.get_mut(1).map(|f| &mut f.kind) else { panic!("the cylinder") };
+    *base = tanit_doc::point_expr(cad_values::Vec3::new(10.0, 10.0, 11.0));
     *axis = ["0".into(), "1 - 1".into(), "-2 * 3".into()];
     let s = snap_with(&doc, Vec::new()).unwrap();
     let FeatureKind::Cylinder { axis, .. } = &s.features[1].kind else { panic!("{:?}", s.features[1].kind) };
@@ -79,10 +79,10 @@ fn a_mirror_through_the_origin_writes_no_negative_zero() {
     let mut doc = box_doc("20 mm");
     let bottom = cad_values::Plane { origin: cad_values::Vec3::new(5.0, 5.0, 0.0), x: cad_values::Vec3::X, y: cad_values::Vec3::new(0.0, -1.0, 0.0) };
     doc.add_feature(
-        solidcraft_doc::FeatureKind::Mirror {
+        tanit_doc::FeatureKind::Mirror {
             features: Vec::new(),
-            plane: solidcraft_doc::PlaneRef::Custom { plane: bottom },
-            bodies: vec![solidcraft_doc::BodyName("Body1".into())],
+            plane: tanit_doc::PlaneRef::Custom { plane: bottom },
+            bodies: vec![tanit_doc::BodyName("Body1".into())],
             combine: false,
             placements: Vec::new(),
         },
@@ -175,7 +175,7 @@ fn hostile_edits_are_refused_without_panicking() {
             assert!(matches!(r, Err(Error::NoBody(_) | Error::NoFace { .. } | Error::NoFeature(_))), "{e:?}: {r:?}");
         }
     }
-    assert!(matches!(snap_with(&doc, vec![Edit::Suppress(FeatureId(1)); solidcraft_exchange::MAX_EDITS + 1]), Err(Error::Limit(_))));
+    assert!(matches!(snap_with(&doc, vec![Edit::Suppress(FeatureId(1)); tanit_exchange::MAX_EDITS + 1]), Err(Error::Limit(_))));
     // A plane that misses every body cuts nothing.
     let miss = Edit::Partition { name: "Far".into(), plane: plane([500.0, 0.0, 0.0], [1.0, 0.0, 0.0]), bodies: Vec::new() };
     let s = snap_with(&doc, vec![miss]).unwrap();
@@ -197,6 +197,6 @@ fn hostile_edits_are_refused_without_panicking() {
     // Edits give the same bytes every time.
     let cut = Edit::Partition { name: "Mid".into(), plane: x, bodies: Vec::new() };
     let design = open(&bytes(&doc)).unwrap();
-    let options = solidcraft_exchange::Options::default().with_edits(vec![cut]);
+    let options = tanit_exchange::Options::default().with_edits(vec![cut]);
     assert_eq!(to_json(&design.snapshot(&options).unwrap()).unwrap(), to_json(&design.snapshot(&options).unwrap()).unwrap());
 }

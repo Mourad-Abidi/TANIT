@@ -14,7 +14,7 @@ use egui::{Event, Key, Modifiers, Pos2, Rect, vec2};
 use crate::SolveApp;
 use crate::input_sources::Source;
 use crate::ui_kit::{Container, PadKey, Surface};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// How wide the pad is: four keys a fingertip can hit.
 const PAD_WIDTH: f32 = 220.0;
@@ -146,7 +146,7 @@ mod tests {
 
     fn pad_key(label: &str) -> Option<[f32; 2]> {
         let suffix = format!(":{label}");
-        solidcraft_ui_registry::handles("dialog:button:").into_iter().find(|(k, _)| k.ends_with(&suffix)).map(|(_, at)| [at.x, at.y])
+        tanit_ui_registry::handles("dialog:button:").into_iter().find(|(k, _)| k.ends_with(&suffix)).map(|(_, at)| [at.x, at.y])
     }
 
     fn distance(h: &Harness) -> Option<String> {

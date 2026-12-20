@@ -1,5 +1,5 @@
 use super::*;
-use solidcraft_viewport::clear_coat::ClearCoat;
+use tanit_viewport::clear_coat::ClearCoat;
 
 fn white() -> OpaqueSurface {
     OpaqueSurface::new(Vec3::new(1.0, 1.0, 1.0), 0.0, 1.0, 1.0).unwrap()
@@ -230,7 +230,7 @@ fn opaque_path_oblique_and_grazing_coated_response_and_null_mass_match_independe
 
 #[test]
 fn opaque_path_on_a_tilted_flake_samples_its_base_lobes_about_the_flake_and_matches_hemisphere_quadrature() {
-    use solidcraft_viewport::flakes::{Flake, FlakeLayer};
+    use tanit_viewport::flakes::{Flake, FlakeLayer};
     let side = 512;
     let cells = f64::from(side * side);
     let flakes = FlakeLayer::new(1.0, 0.05, 1.0, 1.0, Vec3::new(0.9, 0.8, 0.6), 1.0, 0.3).unwrap();
@@ -242,7 +242,7 @@ fn opaque_path_on_a_tilted_flake_samples_its_base_lobes_about_the_flake_and_matc
     for depth in [0.0, 0.4] {
         let surface = paint.on_flake(Flake { normal: tilted, depth }).unwrap();
         for view in [unit_direction(Vec3::new(0.6, 0.0, 0.8)).unwrap(), unit_direction(Vec3::new(-0.7, 0.4, 0.3)).unwrap()] {
-            let [diffuse, specular, coat] = solidcraft_viewport::clear_coat::lobe_probabilities(surface);
+            let [diffuse, specular, coat] = tanit_viewport::clear_coat::lobe_probabilities(surface);
             let components = [(0.5 * coat, coat), (coat + 0.5 * diffuse, diffuse), (coat + diffuse + 0.5 * specular, specular)];
             let (mut quadrature, mut density, mut sampled, mut mass) = (Vec3::ZERO, 0.0, Vec3::ZERO, 0.0);
             let mut drew_from_the_base = false;
@@ -275,7 +275,7 @@ fn opaque_path_on_a_tilted_flake_samples_its_base_lobes_about_the_flake_and_matc
     let behind = paint.on_flake(Flake { normal: tilted, depth: 0.0 }).unwrap();
     let view = unit_direction(Vec3::new(-0.95, -0.1, 0.25)).unwrap();
     assert!(view.dot(tilted) <= 0.0);
-    let [_, _, coat] = solidcraft_viewport::clear_coat::lobe_probabilities(behind);
+    let [_, _, coat] = tanit_viewport::clear_coat::lobe_probabilities(behind);
     for component in [coat + 0.01, 0.99] {
         assert!(sample(behind, Vec3::Z, Vec3::Z, view, [component, 0.3, 0.6]).unwrap().is_none());
     }
@@ -340,7 +340,7 @@ fn authored_point_zero_two_base_and_coated_path_pdf_use_the_exact_unclamped_fini
     let original = white();
     let finish = original.with_authored_finish(Vec3::new(1.0, 1.0, 1.0), 1.0, 0.02).unwrap();
     for coat_weight in [0.0, 0.6] {
-        let coat = solidcraft_viewport::clear_coat::ClearCoat::new(coat_weight, 0.2, 1.5).unwrap();
+        let coat = tanit_viewport::clear_coat::ClearCoat::new(coat_weight, 0.2, 1.5).unwrap();
         let surface = finish.with_clear_coat(coat);
         let a2 = 0.02_f64.powi(4);
         let ca2 = 0.2_f64.powi(4);

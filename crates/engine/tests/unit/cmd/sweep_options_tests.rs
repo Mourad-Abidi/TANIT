@@ -7,7 +7,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -32,8 +32,8 @@ fn setup() -> Session {
     s
 }
 
-fn measure(s: &Session, body: &str) -> solidcraft_kernel::BodyMeasure {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
+fn measure(s: &Session, body: &str) -> tanit_kernel::BodyMeasure {
+    tanit_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap()
 }
 
 fn sweep(s: &mut Session, sketch: &str, body: &str, extra: Value) -> Result<Value, String> {
@@ -72,7 +72,7 @@ fn scaled_sweep_is_a_frustum() {
     let a = measure(&s, "Cone").area;
     assert!((a - lateral).abs() < 2e-3 * lateral, "sheet {a} vs {lateral}");
     // The options are saved with the feature and evaluate the same when reopened.
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let reopened = crate::session_new(doc);
     let again = measure(&reopened, "Frustum");
     assert!((again.volume - m.volume).abs() < 1e-9 * volume);
@@ -93,7 +93,7 @@ fn sweep_path_across_sketches() {
     sweep(&mut s, "C", "Across", json!({"path": [{"sketch": "S2", "curve": "seg2"}, "up"]})).unwrap();
     let m = measure(&s, "Across");
     assert!((m.volume - volume).abs() < 2e-3 * volume, "volume {} vs {volume}", m.volume);
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     let reopened = crate::session_new(doc);
     let again = measure(&reopened, "Across");
     assert!((again.volume - volume).abs() < 2e-3 * volume, "volume {} vs {volume}", again.volume);
@@ -115,7 +115,7 @@ fn twisted_sweep_faces_follow_the_profile_curves() {
     // The end cap turns with the twist: at 90 deg a square's corners are back where they were,
     // at 45 deg its top reaches out to the corner radius along the axes.
     let reach = |s: &Session| {
-        let mesh = s.world_state().unwrap().body("Twisted").unwrap().body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.01)).unwrap();
+        let mesh = s.world_state().unwrap().body("Twisted").unwrap().body.mesh(&tanit_kernel::MeshTolerance::chord(0.01)).unwrap();
         mesh.positions.iter().filter(|p| (p.z - 40.0).abs() < 1e-6).map(|p| p.x).fold(f64::MIN, f64::max)
     };
     assert!((reach(&s) - 5.0).abs() < 1e-3, "{}", reach(&s));
@@ -209,11 +209,8 @@ fn a_sweep_from_a_body_face_sweeps_the_face() {
     assert!((m.bbox.min.x + 5.0).abs() < 1e-6 && (m.bbox.max.x - 5.0).abs() < 1e-6, "{:?}", m.bbox);
     // The face's sketch is in the timeline, and the sweep names it as its profile.
     let kind = s.doc.features.last().unwrap().kind.clone();
-    let solidcraft_doc::FeatureKind::Sweep { sketch, .. } = kind else { panic!("the last feature is not a sweep") };
-    assert!(
-        s.doc.feature(sketch.0).is_some_and(|f| matches!(f.kind, solidcraft_doc::FeatureKind::Sketch { .. })),
-        "the face's sketch is in the timeline"
-    );
+    let tanit_doc::FeatureKind::Sweep { sketch, .. } = kind else { panic!("the last feature is not a sweep") };
+    assert!(s.doc.feature(sketch.0).is_some_and(|f| matches!(f.kind, tanit_doc::FeatureKind::Sketch { .. })), "the face's sketch is in the timeline");
 }
 
 /// A face that is not a body's, a curved one, or a face given with a sketch is refused, and the
@@ -360,7 +357,7 @@ fn a_sweep_round_a_closed_body_edge_path_starts_where_the_profile_is() {
 /// crossing's error (about 2e-6 mm) is past the 1e-6 mm the edge's ends were tested at. Before,
 /// the split left a piece of 2e-7 mm at the joint and SMLib's check refused the ring (9 failed
 /// tests). Pappus: the rectangle's area 288 s² times the path of its centre, r 54 s,
-/// V = 2π·54·288·s³, integrated on the exact faces to `solidcraft_smlib::MEASURE_ACCURACY` (1e-8);
+/// V = 2π·54·288·s³, integrated on the exact faces to `tanit_smlib::MEASURE_ACCURACY` (1e-8);
 /// the ring is two cylinders and two flat rings. Its corners are where the profile stands (the
 /// path begun there, not at the rim's own start at 0°), within the joint test's distance.
 #[test]
@@ -503,8 +500,8 @@ fn a_circle_wider_than_a_rims_tightest_bend_cuts_round_it() {
         assert!((measure(&s, "Block").volume - whole).abs() < 1e-6 * whole);
         rim_sweep(&mut s, "cut").unwrap_or_else(|e| panic!("radius {radius}: {e}"));
         assert_eq!(
-            solidcraft_kernel::failing_check(&s.world_state().unwrap().body("Block").unwrap().body).unwrap(),
-            solidcraft_kernel::Checked::Passed,
+            tanit_kernel::failing_check(&s.world_state().unwrap().body("Block").unwrap().body).unwrap(),
+            tanit_kernel::Checked::Passed,
             "radius {radius}"
         );
         whole - measure(&s, "Block").volume
@@ -559,7 +556,7 @@ fn an_older_sweep_along_a_3d_spline_keeps_its_faces_for_what_refers_to_them() {
                 "faces": [[-9.29397203630335, -26.191947234484033, 8.372395833333334]], "param_names": ["d2"]}
         ]
     });
-    let mut s = crate::session_new(solidcraft_doc::format::read(&saved.to_string()).unwrap());
+    let mut s = crate::session_new(tanit_doc::format::read(&saved.to_string()).unwrap());
     let check = |s: &Session| {
         let errors: Vec<(&str, &str)> = s.model.results.iter().filter_map(|r| Some((r.name.as_str(), r.error.as_deref()?))).collect();
         assert!(errors.is_empty(), "{errors:?}");
@@ -570,7 +567,7 @@ fn an_older_sweep_along_a_3d_spline_keeps_its_faces_for_what_refers_to_them() {
         assert!(strip < measure(s, "Body1").area / 100.0, "offset {strip}");
     };
     check(&s);
-    check(&crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap()));
+    check(&crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap()));
     // A new sweep along the spline follows it: one face.
     run(&mut s, "surface.sweep", json!({"sketch": "Sketch2", "curves": ["l1"], "path_sketch": "Sketch1", "path": ["w1"], "body_name": "New"}));
     assert_eq!(s.model.state().body("New").unwrap().body.face_count(), 1);
@@ -663,7 +660,7 @@ fn sweep_along(s: &mut Session, path: &[&str], name: &str) -> Result<Value, Stri
 fn only_volume(s: &Session) -> f64 {
     let w = s.world_state().unwrap();
     assert_eq!(w.bodies.len(), 1, "one body");
-    solidcraft_kernel::measure(&w.bodies[0].body).unwrap().volume
+    tanit_kernel::measure(&w.bodies[0].body).unwrap().volume
 }
 
 /// The 4 x 1 profile swept round the closed rounded rectangle with
@@ -759,7 +756,7 @@ fn an_open_sweep_whose_inner_edge_lies_on_the_corner_centres_builds() {
 /// K = b/8 - sin(4b)/32 - sin³(2b)/24. It was subtracted with both solids, so it is added back:
 /// V = 32000 - π R² L - (2/3) π R³ - π r² (H - L) + (32/3) R³ K = 31236.592990994.
 ///
-/// `measure` integrates at `solidcraft_smlib::MEASURE_ACCURACY` (1e-8 relative), about 3e-4 mm³
+/// `measure` integrates at `tanit_smlib::MEASURE_ACCURACY` (1e-8 relative), about 3e-4 mm³
 /// on this volume, which is coarser than 1e-6 absolute, so the bound is 1e-3.
 #[test]
 fn hole_touches_the_floor_of_a_swept_groove() {
@@ -814,7 +811,7 @@ fn hole_touches_the_floor_of_a_swept_groove() {
     assert!((m.volume - want).abs() < 1e-3, "volume {} vs {want}", m.volume);
     assert_eq!(m.shells, 1, "shells {}", m.shells);
     assert!(m.area.is_finite(), "area {}", m.area);
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let again = measure(&reopened, "B");
     assert!((again.volume - m.volume).abs() < 1e-9 * m.volume, "reopened volume {} vs {}", again.volume, m.volume);
     assert!(again.area.is_finite(), "reopened area {}", again.area);
@@ -868,7 +865,7 @@ fn swept_lip_with_arc_keeps_exact_edges_and_fast_pocket_fillet() {
         .features
         .iter()
         .find_map(|feat| match &feat.kind {
-            solidcraft_doc::FeatureKind::Sketch { sketch, .. } if feat.name == "Sketch1" => Some(sketch),
+            tanit_doc::FeatureKind::Sketch { sketch, .. } if feat.name == "Sketch1" => Some(sketch),
             _ => None,
         })
         .expect("Pocket's projected sketch");
@@ -878,9 +875,9 @@ fn swept_lip_with_arc_keeps_exact_edges_and_fast_pocket_fillet() {
     let mut max_spline_pts = 0usize;
     for curve in &pocket_sketch.curves {
         match &curve.kind {
-            solidcraft_sketch::CurveKind::Arc { .. } => arcs += 1,
-            solidcraft_sketch::CurveKind::Line { .. } => lines += 1,
-            solidcraft_sketch::CurveKind::Spline { pts, .. } => {
+            tanit_sketch::CurveKind::Arc { .. } => arcs += 1,
+            tanit_sketch::CurveKind::Line { .. } => lines += 1,
+            tanit_sketch::CurveKind::Spline { pts, .. } => {
                 splines += 1;
                 max_spline_pts = max_spline_pts.max(pts.len());
             }
@@ -930,7 +927,7 @@ fn a_sweep_makes_one_wall_over_a_spline_in_its_profile() {
             feature.as_object_mut().unwrap().remove("whole_curves");
         }
     }
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
     assert_eq!(faces(&reopened, "Whole"), 4 + 3 + 2, "a sweep saved before keeps its walls");
     run(
         &mut reopened,
@@ -938,7 +935,7 @@ fn a_sweep_makes_one_wall_over_a_spline_in_its_profile() {
         json!({"feature": "WholeSweep", "command": "solid.sweep", "params": {"sketch": "SP", "path_sketch": "P", "path": ["up"], "operation": "new", "body_name": "Whole"}}),
     );
     assert_eq!(faces(&reopened, "Whole"), 4 + 3 + 2, "Edit Feature keeps the walls the sweep has");
-    let cold = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let cold = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(faces(&cold, "Whole"), 1 + 3 + 2);
 }
 
@@ -961,7 +958,7 @@ fn an_edge_picked_on_a_swept_spline_wall_survives_a_change_of_the_spline() {
     // Move the middle fit point: the spline changes shape, its spans with it.
     let sketch = s.doc.find_feature("SP").unwrap().id;
     let sk = s.model.state().sketch(sketch).unwrap().sketch.clone();
-    let solidcraft_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index("s1").unwrap()].kind else { panic!("a spline") };
+    let tanit_sketch::CurveKind::Spline { pts, .. } = &sk.curves[sk.curve_index("s1").unwrap()].kind else { panic!("a spline") };
     let middle = sk.points[pts[2]].id.clone();
     run(&mut s, "sketch.edit", json!({"sketch": sketch}));
     run(&mut s, "sketch.move_point", json!({"point": middle, "to": [0, -5]}));

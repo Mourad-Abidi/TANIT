@@ -21,8 +21,8 @@ use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_ops::eval_surface::ExactSurface;
 use solidcore_record::Vec3;
 use solidcore_record::brep::Brep;
-use solidcraft_geom::bspline::{CurveN, HPoint, NurbsSurface};
-use solidcraft_geom::prelude::*;
+use tanit_geom::bspline::{CurveN, HPoint, NurbsSurface};
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::continuity_order::Construction;
@@ -30,7 +30,7 @@ pub use crate::continuity_order::Continuity;
 use crate::surfaces::Chain;
 use crate::{KernelError, Result};
 
-pub use solidcraft_kernel_api::op_values::Frame;
+pub use tanit_kernel_api::op_values::Frame;
 
 /// The edges of `body` picked by points on them, chained: each runs on from the last, and the
 /// chain may close. Each is an edge of the body's record (its index) with whether the chain runs
@@ -729,7 +729,7 @@ fn bridge_round(a: &[Frame], b: &[Frame], orders: [Continuity; 2], crown: [f64; 
     }
     let stations = a.len();
     let n = orders[0].conditions() + orders[1].conditions() - 1;
-    if n == 0 || n > solidcraft_geom::bspline::MAX_SPLINE_DEGREE {
+    if n == 0 || n > tanit_geom::bspline::MAX_SPLINE_DEGREE {
         return Err(KernelError::Failed("bridge: degree".into()));
     }
     let mut layers: Vec<Vec<Vec3>> = vec![Vec::with_capacity(stations); n + 1];

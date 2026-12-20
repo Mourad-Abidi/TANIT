@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support as harness;
-use solidcraft_ui_registry as registry;
+use tanit_ui_registry as registry;
 
 #[test]
 fn fitting_report_rows_stay_inside_list_and_enclosing_horizontal_viewport() {
@@ -141,7 +141,7 @@ fn crash_cards_are_separate_bounded_and_keep_actions_independent() {
             }
             for index in 0..3 {
                 let card = registry::rect_of(&format!("dialog:card:{index}")).unwrap();
-                let t = solidcraft_theme::Tokens::get();
+                let t = tanit_theme::Tokens::get();
                 let expected_height = t.control_height + t.space_4 + 2.0 * (t.space_4 + t.container_border(t.border).width);
                 assert!((card.height() - expected_height).abs() <= 3.0);
                 for part in ["title", "subtitle", "toggle", "tile", "report", "delete"] {

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 /// that is the format development builds write; after a release folds it, it is the folded number.
 /// An older format would run the earlier formats' steps over this build's output too.
 pub(crate) fn saved_without(file: &mut Value, change: &str) {
-    let formats = &solidcraft_doc::format::DESIGN.formats;
+    let formats = &tanit_doc::format::DESIGN.formats;
     let (version, parts) = formats
         .folded
         .iter()
@@ -15,6 +15,6 @@ pub(crate) fn saved_without(file: &mut Value, change: &str) {
         .find(|(_, parts)| parts.iter().any(|part| part.name == change))
         .unwrap_or((formats.current(), formats.pending));
     let others: Vec<&str> = parts.iter().map(|part| part.name).filter(|name| *name != change).collect();
-    file["format"] = json!(solidcraft_doc::format::format_string(version));
+    file["format"] = json!(tanit_doc::format::format_string(version));
     file["format_pending"] = json!(others);
 }

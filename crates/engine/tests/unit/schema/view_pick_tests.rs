@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{ViewPickParams, ViewPickResult};
 use crate::schema::tests::{assert_keys, assert_strict_keeps_todays_errors, conforms};

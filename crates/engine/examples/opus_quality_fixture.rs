@@ -2,13 +2,13 @@
 //! No render is started. Geometry and the original OPUS Master setup are retained.
 use cad_geom::det::DetMath;
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use std::{error::Error, fs, path::PathBuf, sync::Arc};
+use tanit_engine::{
     Session,
     doc::{Document, FeatureKind, MeshData, render_settings::RenderSetup},
 };
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec3;
-use std::{error::Error, fs, path::PathBuf, sync::Arc};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec3;
 
 fn require(condition: bool, message: &str) -> Result<(), Box<dyn Error>> {
     if condition { Ok(()) } else { Err(message.into()) }
@@ -156,14 +156,14 @@ fn crease_audit(mesh: &MeshData) -> Result<Value, Box<dyn Error>> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let mut args = std::env::args_os().skip(1);
     let baseline = PathBuf::from(args.next().ok_or("usage: opus_quality_fixture BASELINE.sc NEW_OUTPUT_DIRECTORY")?);
     let output = PathBuf::from(args.next().ok_or("missing new output directory")?);
     require(args.next().is_none(), "unexpected argument")?;
     fs::create_dir(&output)?;
     let original = fs::read(&baseline)?;
-    let mut doc: Document = solidcraft_io::read_design(&original)?;
+    let mut doc: Document = tanit_io::read_design(&original)?;
     let master = doc.render.setups.get("OPUS Master").cloned().ok_or("missing OPUS Master")?;
     require(master.surfaces.len() == 104 && master.optics.len() == 30 && master.coats.len() == 6, "fixture bindings differ from OPUS baseline")?;
     require(doc.components.len() == 82 && doc.assembly.joints.len() == 81 && doc.assembly.links.len() == 15, "fixture assembly counts differ")?;
@@ -211,9 +211,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         "assembly, pose or occurrence metadata changed",
     )?;
     let copy_path = output.join("OPUS-04-physical-reference.sc");
-    let copy = solidcraft_io::write_design_container(&session.doc)?;
+    let copy = tanit_io::write_design_container(&session.doc)?;
     fs::write(&copy_path, &copy)?;
-    let reopened = solidcraft_io::read_design(&copy)?;
+    let reopened = tanit_io::read_design(&copy)?;
     require(reopened == *session.doc, "copy changed on cold reopen")?;
     fs::write(output.join("baseline-scene.json"), serde_json::to_vec_pretty(&baseline_scene)?)?;
     fs::write(output.join("reference-setups.json"), serde_json::to_vec_pretty(&setup_receipts)?)?;

@@ -1,10 +1,10 @@
 //! A cut whose walls lie on the target's, in a target that is a prism along the cut only round
 //! it (a chamfer or a round elsewhere): the 2D route in a column cut round the tool
-//! (`solidcraft_kernel`'s `prism_local`). The B-rep boolean finds no result on these.
+//! (`tanit_kernel`'s `prism_local`). The B-rep boolean finds no result on these.
 
 use serde_json::Value;
-use solidcraft_derive::json;
 use std::f64::consts::PI;
+use tanit_derive::json;
 
 use crate::Session;
 

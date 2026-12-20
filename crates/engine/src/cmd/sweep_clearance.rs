@@ -12,9 +12,9 @@ use cad_geom::det::DetMath;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
-use solidcraft_geom::Aabb3;
-use solidcraft_geom::mesh_distance::box_gap;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_geom::Aabb3;
+use tanit_geom::mesh_distance::box_gap;
+use tanit_kernel::api::record::Vec3;
 
 use super::CommandSpec;
 use super::clearance::PairCache;
@@ -255,7 +255,7 @@ fn shifted(b: &Aabb3, d: Vec3) -> Aabb3 {
 }
 
 /// The exact box of a body of the world state, which is placed in the world.
-fn world_box(b: &solidcraft_doc::ModelBody) -> Aabb3 {
+fn world_box(b: &tanit_doc::ModelBody) -> Aabb3 {
     b.body.exact_bounds().unwrap_or_else(|_| b.outline_bounds())
 }
 
@@ -277,7 +277,7 @@ fn box_prunes(row: &[Aabb3], (a, b): (usize, usize), min: Option<(f64, f64)>, th
     diag.is_finite() && diag < MAX_CLEARANCE - 1.0
 }
 
-fn state_row(at: &solidcraft_doc::ModelState, relevant: &HashSet<&str>, body_index: &HashMap<String, usize>, body_count: usize) -> Vec<Aabb3> {
+fn state_row(at: &tanit_doc::ModelState, relevant: &HashSet<&str>, body_index: &HashMap<String, usize>, body_count: usize) -> Vec<Aabb3> {
     let mut row = vec![Aabb3::EMPTY; body_count];
     for b in at.bodies.iter().filter(|b| !b.body.is_mesh() && relevant.contains(b.name.as_str())) {
         if let (Some(&id), Ok(eb)) = (body_index.get(&b.name), b.body.exact_bounds()) {
@@ -290,7 +290,7 @@ fn state_row(at: &solidcraft_doc::ModelState, relevant: &HashSet<&str>, body_ind
 /// The design's solid bodies in world placement, and the occurrences each sits in: what a sweep
 /// moves and what it checks against.
 struct Scene {
-    world: Arc<solidcraft_doc::ModelState>,
+    world: Arc<tanit_doc::ModelState>,
     paths: HashMap<String, Vec<u64>>,
 }
 
@@ -305,7 +305,7 @@ impl Scene {
         Ok(scene)
     }
 
-    fn solid(&self) -> impl Iterator<Item = &solidcraft_doc::ModelBody> {
+    fn solid(&self) -> impl Iterator<Item = &tanit_doc::ModelBody> {
         self.world.bodies.iter().filter(|b| !b.body.is_mesh())
     }
 
@@ -386,7 +386,7 @@ fn sweep_clearance(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, format!("at most {MAX_STEPS} positions: raise `step` or bring `from` and `to` closer")));
     }
     let cache: Arc<Mutex<PairCache>> = Arc::default();
-    let cancelled = || solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled());
+    let cancelled = || tanit_kernel::watch::current().is_some_and(|w| w.cancelled());
 
     let occurrence = super::joints::occurrence_id(s, p.get("occurrence"), CMD)?;
     if occurrence == 0 {
@@ -396,7 +396,7 @@ fn sweep_clearance(s: &mut Session, p: &Value) -> Result<Value> {
     let motion = match (given("direction"), given("joint")) {
         (true, false) => {
             let direction = p.get("direction").and_then(direction3).ok_or_else(|| bad(CMD, "`direction` must be a direction [x, y, z]"))?;
-            let direction = solidcraft_doc::unit_direction(direction).ok_or_else(|| bad(CMD, "`direction` must not be zero"))?;
+            let direction = tanit_doc::unit_direction(direction).ok_or_else(|| bad(CMD, "`direction` must not be zero"))?;
             Motion::Slide { occurrence, direction }
         }
         (false, true) => Motion::Joint { id: super::joints::joint_id(s, p.get("joint"), CMD)? },
@@ -757,18 +757,18 @@ struct Followed {
 
 /// The least volume (mm³) that counts as two bodies sharing volume, for bodies of the sizes of
 /// `a` and `b`: below it a face the slide runs along is contact, not overlap.
-fn shared_volume_floor(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> f64 {
+fn shared_volume_floor(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> f64 {
     1e-9 * a.size().max(b.size()).max(1.0).det_powi(3)
 }
 
 /// Whether `a` and `b` share volume, as `inspect.interference` measures it. `Err`: it could not
 /// be told, with why.
-fn shares_volume(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> std::result::Result<bool, String> {
+fn shares_volume(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> std::result::Result<bool, String> {
     let floor = shared_volume_floor(a, b);
     match super::interference::measure_overlap(
         a,
         b,
-        solidcraft_kernel::measure_mass,
+        tanit_kernel::measure_mass,
         |m| super::interference::impossible_overlap(m, a, b),
         |v| v > floor,
         true,
@@ -784,9 +784,9 @@ fn shares_volume(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> st
 /// exact minimum, as Measure takes it between two whole bodies. It is the distance between the
 /// bodies unless one holds the other, which [`shares_volume`] tells. `Err`: it could not be
 /// measured, with why.
-fn gap(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> std::result::Result<f64, String> {
+fn gap(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> std::result::Result<f64, String> {
     let (faces, to): (Vec<usize>, Vec<usize>) = ((0..a.face_count()).collect(), (0..b.face_count()).collect());
-    match solidcraft_kernel::faces_closest(a, &faces, b, &to) {
+    match tanit_kernel::faces_closest(a, &faces, b, &to) {
         Ok(Some(d)) => Ok(d.distance),
         Ok(None) => Err("a mesh body has no exact faces to measure".into()),
         Err(e) => Err(e.to_string()),
@@ -798,7 +798,7 @@ fn gap(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> std::result:
 /// occurrences; default every other solid body). Nothing is moved: the design is not changed.
 ///
 /// The test is exact and continuous. Over the first `t` mm of the slide a moving body passes
-/// through its swept volume ([`solidcraft_kernel::swept_volume`]); the slide meets another body
+/// through its swept volume ([`tanit_kernel::swept_volume`]); the slide meets another body
 /// within those `t` mm exactly when that volume shares volume with it, or comes closer than the
 /// clearance. That grows with `t`, so the first contact is found by halving `t` until the last
 /// clear length and the first one in contact are `tolerance` apart; the stop is the clear one.
@@ -821,16 +821,16 @@ pub(super) fn seat(
 ) -> Result<Seat> {
     let scene = Scene::of(s, cmd)?;
     let at_path = |name: &str| scene.paths.get(name).is_some_and(|p| p.starts_with(path));
-    let moving: Vec<&solidcraft_doc::ModelBody> = scene.solid().filter(|b| at_path(&b.name)).collect();
+    let moving: Vec<&tanit_doc::ModelBody> = scene.solid().filter(|b| at_path(&b.name)).collect();
     if moving.is_empty() {
         return Err(bad(cmd, "the occurrence holds no solid body to stop at contact"));
     }
     let moving_set: HashSet<&str> = moving.iter().map(|b| b.name.as_str()).collect();
     let listed = against.clone();
     let candidates = scene.against(s, against, &moving_set, cmd)?;
-    let others: Vec<&solidcraft_doc::ModelBody> = candidates.iter().filter_map(|n| scene.world.body(n)).collect();
+    let others: Vec<&tanit_doc::ModelBody> = candidates.iter().filter_map(|n| scene.world.body(n)).collect();
     // What the moving bodies' boxes reach over the whole slide: only bodies that box meets can be met.
-    let reach = |b: &solidcraft_doc::ModelBody| {
+    let reach = |b: &tanit_doc::ModelBody| {
         let bx = world_box(b);
         bx.union(&shifted(&bx, direction * travel)).inflated(clearance + BOX_SLACK)
     };
@@ -838,7 +838,7 @@ pub(super) fn seat(
     let meets_box = |bx: &Aabb3| reaches.iter().any(|r| box_gap(r, bx) <= 0.0);
     let mut seat = Seat { travel, stopped_by: None, touching_at_start: Vec::new(), overlapping_at_start: Vec::new(), unchecked: Vec::new() };
     // Meshes have no exact faces to sweep or measure: each one in the way is listed, never a stop.
-    let mesh_listed = |b: &solidcraft_doc::ModelBody| match &listed {
+    let mesh_listed = |b: &tanit_doc::ModelBody| match &listed {
         None => true,
         Some(tokens) => tokens.iter().any(|t| {
             *t == b.name
@@ -876,7 +876,7 @@ pub(super) fn seat(
     let name = |f: &Followed| {
         (moving.get(f.moving).map(|b| b.name.clone()).unwrap_or_default(), others.get(f.other).map(|b| b.name.clone()).unwrap_or_default())
     };
-    let cancelled = || solidcraft_kernel::watch::current().is_some_and(|w| w.cancelled());
+    let cancelled = || tanit_kernel::watch::current().is_some_and(|w| w.cancelled());
     // Where it starts: every pair is sorted before anything returns.
     let mut kept: Vec<Followed> = Vec::new();
     for mut f in followed {
@@ -921,13 +921,13 @@ pub(super) fn seat(
         if sweeps > MAX_REFINEMENTS + 1 {
             return Err(bad(cmd, "the stop was not found within the halvings allowed: raise `until_contact.tolerance`"));
         }
-        let motion = solidcraft_kernel::api::sweep::SolidMotion::Slide { by: direction * t };
-        let mut swept: Vec<Option<solidcraft_kernel::Body>> = vec![None; moving.len()];
+        let motion = tanit_kernel::api::sweep::SolidMotion::Slide { by: direction * t };
+        let mut swept: Vec<Option<tanit_kernel::Body>> = vec![None; moving.len()];
         for (k, f) in kept.iter().enumerate() {
             let (Some(a), Some(b)) = (moving.get(f.moving), others.get(f.other)) else { continue };
             let Some(slot) = swept.get_mut(f.moving) else { continue };
             if slot.is_none() {
-                let volume = solidcraft_kernel::swept_volume(&a.body, &motion)
+                let volume = tanit_kernel::swept_volume(&a.body, &motion)
                     .map_err(|e| bad(cmd, format!("{} could not be swept along the move to find where it stops: {e}", a.name)))?;
                 *slot = Some(volume);
             }

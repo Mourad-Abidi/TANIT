@@ -1,7 +1,7 @@
 //! The kernel router: SolidCraft's one door to a B-rep kernel (docs/design/kernel-layer.md §1).
 //!
-//! Every app crate calls the kernel through this crate's paths (`solidcraft_kernel::fillet`,
-//! `solidcraft_kernel::Body`, ...). It names no kernel itself: solidcore's adapter, the kernel we
+//! Every app crate calls the kernel through this crate's paths (`tanit_kernel::fillet`,
+//! `tanit_kernel::Body`, ...). It names no kernel itself: solidcore's adapter, the kernel we
 //! ship, is `crates/kernel-solidcore`, and the other kernels compiled in reach the app through the
 //! kernel interface (`crates/kernel-api`) and the router's registration (`held_kernel`).
 //!
@@ -40,22 +40,22 @@ pub use runtime::{set_thread_limit_override, thread_limit_override};
 /// The application's error, kernel-api's, in every build: the stub build's refusals and caught
 /// panics are it too (solidcore's adapter, re-exported below, names the same type).
 #[cfg(not(feature = "solidcore"))]
-pub use solidcraft_kernel_api::error::{KernelError, Result};
+pub use tanit_kernel_api::error::{KernelError, Result};
 /// Where converted imports are kept: kernel-api's trait, as the solidcore build names it.
 #[cfg(not(feature = "solidcore"))]
-pub use solidcraft_kernel_api::import::ImportStore;
+pub use tanit_kernel_api::import::ImportStore;
 /// The stub build's direction and frame measures and their refusal, under the solidcore build's names.
 #[cfg(not(feature = "solidcore"))]
-pub use solidcraft_kernel_api::measure::ParallelTurnError;
+pub use tanit_kernel_api::measure::ParallelTurnError;
 /// The stub build's STEP and IGES export, under the solidcore build's names: kernel-api's values,
 /// every write refused.
 #[cfg(not(feature = "solidcore"))]
-pub use solidcraft_kernel_api::step_export::{
+pub use tanit_kernel_api::step_export::{
     PmiDatum, PmiDatumRef, PmiDimension, PmiEdge, PmiFace, PmiFit, PmiItem, PmiMaterial, PmiMeasured, PmiQualifier, PmiSize, PmiTolerance,
     PmiToleranceKind, PmiVertex, PmiZone, RoundFeature, StepExport, StepHeader, StepPmi,
 };
 #[cfg(feature = "solidcore")]
-pub use solidcraft_kernel_solidcore::*;
+pub use tanit_kernel_solidcore::*;
 // The geometry-making operations the line above would re-export unmarked: each marks its family.
 #[cfg(feature = "solidcore")]
 mod unrouted;
@@ -73,10 +73,10 @@ pub const STEP_PLATE_100_HOLES_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), 
 #[cfg(not(feature = "solidcore"))]
 #[doc = "As [`STEP_BLOCK_EDGE_OFF_ITS_FACE_PATH`]: `tests/step-conformance/washer.step`."]
 pub const STEP_WASHER_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-conformance/washer.step");
-/// The stub build's bodies built face by face, as `solidcraft_kernel::assemble`.
+/// The stub build's bodies built face by face, as `tanit_kernel::assemble`.
 #[cfg(not(feature = "solidcore"))]
 pub use stub::assemble;
-/// The stub build's weld beads, as `solidcraft_kernel::bead` as in the solidcore build.
+/// The stub build's weld beads, as `tanit_kernel::bead` as in the solidcore build.
 #[cfg(not(feature = "solidcore"))]
 pub use stub::bead;
 /// The stub build's bodies and the operations on them, under the names the solidcore build
@@ -94,7 +94,7 @@ pub use stub::export::{
     ExportBody, ExportProduct, iges_export_bodies, iges_to_step_bytes, like_features, step_export, step_export_bodies, step_export_bodies_with_pmi,
     step_export_products, step_export_with_face_ids,
 };
-/// The stub build's hidden lines, as `solidcraft_kernel::hlr` as in the solidcore build.
+/// The stub build's hidden lines, as `tanit_kernel::hlr` as in the solidcore build.
 #[cfg(not(feature = "solidcore"))]
 pub use stub::hlr;
 /// The stub build's check of an import's parts and its heals, under the solidcore build's names.
@@ -106,7 +106,7 @@ pub use stub::import::{
     step_import, step_import_selection_shared, step_import_shared, step_import_shared_with_workers, step_import_unchecked, step_read_pmi,
     step_with_memory_to_spare, wait_for_kept_imports, with_import_store,
 };
-/// The stub build's analytic surfaces of a record's faces, as `solidcraft_kernel::offset`.
+/// The stub build's analytic surfaces of a record's faces, as `tanit_kernel::offset`.
 #[cfg(not(feature = "solidcore"))]
 pub use stub::offset;
 /// The stub build's modelling operations and reads the solidcore build names at the root, each
@@ -123,7 +123,7 @@ pub use stub::process::{
     RecordReadSite, RecordReads, available_memory_bytes, crash_test, crash_test_worker_panic, crash_test_worker_panic_raw, fuzz, guarded,
     is_result_only_check_refusal, map_with_local_pools, native_call_in_flight, on_pool_thread, profile, record_reads, start, within_polls,
 };
-/// The stub build's exact record queries, as `solidcraft_kernel::query` as in the solidcore build.
+/// The stub build's exact record queries, as `tanit_kernel::query` as in the solidcore build.
 #[cfg(not(feature = "solidcore"))]
 pub use stub::query;
 /// The stub build's checks of a feature's results, under the solidcore build's names.
@@ -165,7 +165,7 @@ pub use exchange::decode_native_body;
 pub use exchange::{step_brep_with_forms, step_string};
 /// An import's limits, which every reader of an assembly applies alike, in every build: the
 /// deepest nesting followed, the most bodies, and the most occurrences visited.
-pub use solidcraft_kernel_api::import_records::{
+pub use tanit_kernel_api::import_records::{
     MAX_ASSEMBLY_DEPTH as IMPORT_MAX_DEPTH, MAX_BODIES as IMPORT_MAX_BODIES, MAX_VISITS as IMPORT_MAX_VISITS,
 };
 pub mod dxf;
@@ -199,34 +199,34 @@ pub use cad_geom::affine::direction_cosine;
 pub use cad_geom::vector::directions_aligned;
 /// SolidCraft's kernel interface: the trait each kernel's adapter implements, its operations,
 /// inputs and errors. The router's own, so the stub build has it too.
-pub use solidcraft_kernel_api as api;
+pub use tanit_kernel_api as api;
 /// The display mesh's facet angle (`cad-mesh`'s), in every build.
-pub use solidcraft_kernel_api::DISPLAY_ANGLE;
+pub use tanit_kernel_api::DISPLAY_ANGLE;
 /// A sweep path's segment, kernel-api's `PathSpan` under the name the applications use, in every
 /// build: the type the solidcore adapter re-exports as `PathSeg` too.
-pub use solidcraft_kernel_api::PathSpan as PathSeg;
+pub use tanit_kernel_api::PathSpan as PathSeg;
 /// A sweep's options (orientation, twist, end scale, guide rails), kernel-api's, in every build.
-pub use solidcraft_kernel_api::SweepOptions;
+pub use tanit_kernel_api::SweepOptions;
 /// A body's seam extremes and edge polylines, as values, in every build.
-pub use solidcraft_kernel_api::body_values::{EdgeLines, SeamExtreme, SeamExtremes};
-pub use solidcraft_kernel_api::brep_values::{record_curve_heap_bytes, sketch_record_curve};
+pub use tanit_kernel_api::body_values::{EdgeLines, SeamExtreme, SeamExtremes};
+pub use tanit_kernel_api::brep_values::{record_curve_heap_bytes, sketch_record_curve};
 /// What a measurement of a body's seams is asked and answers, as values, in every build.
-pub use solidcraft_kernel_api::continuity::{
+pub use tanit_kernel_api::continuity::{
     ContinuityReport, ContinuityTolerances, DEFAULT_SAMPLES, EdgePick, MAX_SAMPLES, MIN_SAMPLES, SeamReport, SeamStation, SeamVerdict, SeamWorst,
 };
-pub use solidcraft_kernel_api::face_sources::{CapSignature, FaceSource};
+pub use tanit_kernel_api::face_sources::{CapSignature, FaceSource};
 /// The largest-size-that-fits words a refusal carries, read and written the same in every build.
-pub use solidcraft_kernel_api::fit::{
+pub use tanit_kernel_api::fit::{
     BlendFit, built_fit_note, largest_fit_note, named_blend_fit, named_fit, names_largest_fit, scale_fit_note, with_fit_note, without_fit_note,
 };
 /// Whether imports and Repair heal a part's tolerance-scale defects: the app's preference, kept the
 /// same in every build.
-pub use solidcraft_kernel_api::heal_preference::{
+pub use tanit_kernel_api::heal_preference::{
     HealPreferenceForTests, heal_preference_for_tests, heals_tolerance_defects, set_heals_tolerance_defects,
 };
-pub use solidcraft_kernel_api::hlr::OUTLINE_TRIM_SAMPLES;
+pub use tanit_kernel_api::hlr::OUTLINE_TRIM_SAMPLES;
 /// The values of operations kernel-api's families do not hold yet, in every build.
-pub use solidcraft_kernel_api::op_values::{
+pub use tanit_kernel_api::op_values::{
     Boundary, BridgedWalls, ChannelFill, Contact, ContactKind, Contour, CornerFill, CornerOption, CornerRefusal, CornerReport, CurveCuspHeal,
     EdgeSpec, ExtendMode, ExtendNote, FaceOffset, FaceSpec, FairOptions, FairReport, FillFailure, FillNote, FillOptions, FillRefusal, FillSide,
     Frame, GapRepair, Growth, Hole, IsoLine, LoftArrowsGiven, LoftEndFrame, LoftLeave, LoftPoint, LoftShape, LoftShown, MAX_CHAIN_DEGREE,
@@ -236,34 +236,34 @@ pub use solidcraft_kernel_api::op_values::{
     SurfSpec, SurfaceKind, Taper, ToleranceHeal, UntrimHoles,
 };
 /// The record's planar region boundaries and their history, as solidcore's adapter names them.
-pub use solidcraft_kernel_api::record::{BoundaryLoop, InputBoundary, RegionWithHistory};
-pub use solidcraft_kernel_api::validation::{Recorded, Validation};
-pub use solidcraft_kernel_api::watch;
+pub use tanit_kernel_api::record::{BoundaryLoop, InputBoundary, RegionWithHistory};
+pub use tanit_kernel_api::validation::{Recorded, Validation};
+pub use tanit_kernel_api::watch;
 /// kernel-api's value types the application names at the root, in every build: the same items the
 /// solidcore adapter re-exports, so the stub build has them too.
-pub use solidcraft_kernel_api::{
+pub use tanit_kernel_api::{
     ChamferSide, Construction, Continuity, DraftCorner, EndChamfer, ErrorCode, FilletOverflow, FilletTurn, OffsetCause, RailFit, SweepOrientation,
     TrimKeep,
 };
 /// What a body's check found, kernel-api's, in every build.
-pub use solidcraft_kernel_api::{Checked, NotChecked};
-pub use solidcraft_kernel_api::{DomeRefusal, DomeShape};
+pub use tanit_kernel_api::{Checked, NotChecked};
+pub use tanit_kernel_api::{DomeRefusal, DomeShape};
 /// What a file import brought in and its warnings, as values (kernel-api's), in every build.
-pub use solidcraft_kernel_api::{
+pub use tanit_kernel_api::{
     FileMaterial, ImportCheckProgress, ImportCheckStage, ImportCheckWait, ImportIssue, IssueKind, LeftOut, StepMetadata, StepNode,
 };
 /// An import kept as records, its bodies and the cache of its digest, as values, in every build.
-pub use solidcraft_kernel_api::{ImportRecords, RecordBody, RecordMesh, RecordsDigest, SharedRecords};
+pub use tanit_kernel_api::{ImportRecords, RecordBody, RecordMesh, RecordsDigest, SharedRecords};
 /// A sweep path through 3D sketch curves and its pieces, kernel-api's, in every build.
-pub use solidcraft_kernel_api::{PointPath, PointPiece};
+pub use tanit_kernel_api::{PointPath, PointPiece};
 /// What an import made of the file's parts, over this build's check of them.
-pub type ImportReport = solidcraft_kernel_api::import::ImportReport<ImportChecks>;
+pub type ImportReport = tanit_kernel_api::import::ImportReport<ImportChecks>;
 /// What a STEP import read, over this build's body and check of the parts.
-pub type StepImport = solidcraft_kernel_api::import::StepImport<Body, ImportChecks>;
+pub type StepImport = tanit_kernel_api::import::StepImport<Body, ImportChecks>;
 /// A body read from a STEP file, over this build's body.
-pub type ImportedBody = solidcraft_kernel_api::import::ImportedBody<Body>;
+pub type ImportedBody = tanit_kernel_api::import::ImportedBody<Body>;
 
-/// The kernel case of the failure `run` gives ([`solidcraft_kernel_api::KernelCase`]): the
+/// The kernel case of the failure `run` gives ([`tanit_kernel_api::KernelCase`]): the
 /// operation (the command `command`, run again with nothing taken from a cache) traced by the
 /// kernel that runs it, its failing call and the calls that made its operands written as one
 /// entry of that kernel's rig. `commit` names the build.
@@ -275,10 +275,10 @@ pub fn kernel_case<T, E: std::fmt::Display>(
     command: &str,
     commit: &str,
     run: impl FnOnce() -> std::result::Result<T, E>,
-) -> std::result::Result<solidcraft_kernel_api::KernelCase, String> {
+) -> std::result::Result<tanit_kernel_api::KernelCase, String> {
     #[cfg(feature = "solidcore")]
     {
-        solidcraft_kernel_solidcore::traced_case(command, commit, run)
+        tanit_kernel_solidcore::traced_case(command, commit, run)
     }
     #[cfg(not(feature = "solidcore"))]
     {
@@ -290,7 +290,7 @@ pub fn kernel_case<T, E: std::fmt::Display>(
 /// What [`chamfers_as_before_scope`] holds: this thread's chamfers are made as before until it
 /// is dropped.
 #[cfg(feature = "solidcore")]
-pub type ChamfersAsBeforeScope = solidcraft_kernel_solidcore::ChamfersAsBeforeScope;
+pub type ChamfersAsBeforeScope = tanit_kernel_solidcore::ChamfersAsBeforeScope;
 /// What [`chamfers_as_before_scope`] holds (the stub build makes no chamfer).
 #[cfg(not(feature = "solidcore"))]
 #[derive(Debug)]
@@ -305,7 +305,7 @@ pub struct ChamfersAsBeforeScope;
 pub fn chamfers_as_before_scope(as_before: bool) -> ChamfersAsBeforeScope {
     #[cfg(feature = "solidcore")]
     {
-        solidcraft_kernel_solidcore::chamfers_as_before_scope(as_before)
+        tanit_kernel_solidcore::chamfers_as_before_scope(as_before)
     }
     #[cfg(not(feature = "solidcore"))]
     {
@@ -317,7 +317,7 @@ pub fn chamfers_as_before_scope(as_before: bool) -> ChamfersAsBeforeScope {
 /// What [`fillet_overflow_scope`] holds: this thread's fillets take its overflow until it is
 /// dropped.
 #[cfg(feature = "solidcore")]
-pub type FilletOverflowScope = solidcraft_kernel_solidcore::OverflowScopeHandle;
+pub type FilletOverflowScope = tanit_kernel_solidcore::OverflowScopeHandle;
 /// What [`fillet_overflow_scope`] holds (the stub build makes no fillet).
 #[cfg(not(feature = "solidcore"))]
 #[derive(Debug)]
@@ -339,7 +339,7 @@ impl FilletOverflowScope {
 pub fn fillet_overflow_scope(overflow: FilletOverflow) -> FilletOverflowScope {
     #[cfg(feature = "solidcore")]
     {
-        solidcraft_kernel_solidcore::fillet_overflow_scope(overflow)
+        tanit_kernel_solidcore::fillet_overflow_scope(overflow)
     }
     #[cfg(not(feature = "solidcore"))]
     {
@@ -347,9 +347,9 @@ pub fn fillet_overflow_scope(overflow: FilletOverflow) -> FilletOverflowScope {
         FilletOverflowScope
     }
 }
-pub use solidcraft_kernel_api::{EdgeExact, FaceExact};
+pub use tanit_kernel_api::{EdgeExact, FaceExact};
 /// What splits faces or bodies (a plane, a face, a body, curves swept), over this build's body.
-pub type SplitTool<'a> = solidcraft_kernel_api::SplitTool<'a, Body>;
+pub type SplitTool<'a> = tanit_kernel_api::SplitTool<'a, Body>;
 /// Where lines meet: two lines' closest points, a line's plane crossing, by the kernel that runs
 /// the call.
 pub mod lines;
@@ -428,15 +428,15 @@ pub use projection::{PlanarPiece, PlanarSpline};
 pub use rigor::with_rigor;
 pub use runtime::{Stop, for_each_on_threads, kernel_thread, map_on_threads, stop_token};
 /// The facts about a body's faces against a pull ([`pull_side_facts`]): kernel-api's types.
-pub use solidcraft_kernel_api::pull_side;
+pub use tanit_kernel_api::pull_side;
 pub use validity::{SmlibCheck, Validity, largest_gap, validity};
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 
 /// A kernel compiled into this build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Which {
-    /// solidcore, through its adapter (`solidcraft_kernel_solidcore::backend::Solidcore`): the
+    /// solidcore, through its adapter (`tanit_kernel_solidcore::backend::Solidcore`): the
     /// kernel SolidCraft maintains, and the default.
     #[cfg(feature = "solidcore")]
     Solidcore,
@@ -447,10 +447,10 @@ pub enum Which {
 }
 
 /// The kernel providing the sampled-path and cage queries for a pipe sweep.
-pub fn pipe_geometry() -> Result<&'static dyn solidcraft_kernel_api::pipe::PipeGeometry> {
-    match which(solidcraft_kernel_api::OpKind::Sweep) {
+pub fn pipe_geometry() -> Result<&'static dyn tanit_kernel_api::pipe::PipeGeometry> {
+    match which(tanit_kernel_api::OpKind::Sweep) {
         #[cfg(feature = "solidcore")]
-        Which::Solidcore => Ok(&solidcraft_kernel_solidcore::backend::Solidcore),
+        Which::Solidcore => Ok(&tanit_kernel_solidcore::backend::Solidcore),
         #[cfg(not(feature = "solidcore"))]
         Which::Stub => Err(KernelError::Failed(stub::NO_KERNEL.into())),
     }

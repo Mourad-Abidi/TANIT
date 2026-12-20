@@ -1,8 +1,8 @@
 //! Optional output filtering; never writes the Monte Carlo accumulation buffer.
 use super::dispatch::Kind;
 use super::{Context, Result, SHADER, TIMEOUT, Task, checked, gpu, one_compile_at_a_time, placeholder_bind, scopes, warm_up};
-use solidcraft_render::job::{CancelToken, DenoiseDiagnostics, DenoiseGuideClass, resolve_denoise_class};
 use std::sync::atomic::{AtomicBool, Ordering};
+use tanit_render::job::{CancelToken, DenoiseDiagnostics, DenoiseGuideClass, resolve_denoise_class};
 
 /// Every filter kernel (normalize, a-trous, classes) and the guide kernel.
 pub(super) const WORKGROUP_SIZE: u32 = 64;
@@ -236,12 +236,8 @@ impl Resources {
             device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("denoise guides"), layout: &context.layout, entries: &entries });
         let mut filter_uniforms = Vec::with_capacity(3);
         for _ in 0..3 {
-            match solidcraft_viewport_gpu::buffer_init(
-                device,
-                "denoise parameters",
-                &[0; 48],
-                wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            ) {
+            match tanit_viewport_gpu::buffer_init(device, "denoise parameters", &[0; 48], wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST)
+            {
                 Ok(buffer) => filter_uniforms.push(buffer),
                 Err(e) => {
                     // Drain the scopes in order before returning.
@@ -600,7 +596,7 @@ impl AdaptiveInput {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
-        let uniform = solidcraft_viewport_gpu::buffer_init(
+        let uniform = tanit_viewport_gpu::buffer_init(
             device,
             "adaptive preview parameters",
             &[0; 32],

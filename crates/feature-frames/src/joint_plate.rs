@@ -39,7 +39,7 @@ use cad_geom::plate_layout::{
     lines_pass_near, meets_mean, member_frame, plane_is_orthonormal, plane_point, seg_distance, seg_length, strip_point,
 };
 use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 use crate::{Refused, Result};
 
@@ -256,7 +256,7 @@ pub fn outline(members: &[Member], spec: &OutlineSpec) -> Result<Outline> {
     })?;
     // Corners shifted far sideways can leave the ray-angle order: refuse rather than cross.
     // `None` only where no kernel can decide (the kernel stub build): refuse then too.
-    if solidcraft_kernel::affine::loop_crosses_itself(&o.boundary, SIMPLE) != Some(false) {
+    if tanit_kernel::affine::loop_crosses_itself(&o.boundary, SIMPLE) != Some(false) {
         return Err(invalid("members offset so far from J that the plate crosses itself"));
     }
     let notes =
@@ -857,7 +857,7 @@ pub fn trim_packer(piece: &Loop2, laid: &Laid) -> Result<Option<Loop2>> {
     if piece.segs.is_empty() {
         return Ok(None);
     }
-    if solidcraft_kernel::affine::loop_crosses_itself(&piece, SIMPLE) != Some(false) {
+    if tanit_kernel::affine::loop_crosses_itself(&piece, SIMPLE) != Some(false) {
         return Err(invalid("not supported yet: a packer in two parts"));
     }
     Ok(Some(piece))

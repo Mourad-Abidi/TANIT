@@ -16,7 +16,7 @@ use crate::eval::{Model, ModelBody};
 /// route, so every design built there keeps its bytes.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DesignKernel {
-    /// The route ([`solidcraft_kernel::route_spelling`]): each operation not on solidcore by
+    /// The route ([`tanit_kernel::route_spelling`]): each operation not on solidcore by
     /// name, `*` for the kernel asked first for the rest.
     #[serde(default)]
     pub route: BTreeMap<String, String>,
@@ -32,11 +32,11 @@ pub struct DesignKernel {
 /// What a design built in `model` records of this process's route: `None` on the all-solidcore
 /// route (nothing computed then).
 pub fn stamp(model: &Model) -> Option<DesignKernel> {
-    let route = solidcraft_kernel::route_spelling();
+    let route = tanit_kernel::route_spelling();
     if route.is_empty() {
         return None;
     }
-    Some(DesignKernel { route, versions: solidcraft_kernel::kernel_route().versions, names: name_digests(model) })
+    Some(DesignKernel { route, versions: tanit_kernel::kernel_route().versions, names: name_digests(model) })
 }
 
 /// Per feature that built (`F<id>`), a digest of the face and edge names of the bodies it made
@@ -87,13 +87,13 @@ pub fn name_digests(model: &Model) -> BTreeMap<String, String> {
 /// names differ here and those that failed here but built on the recorded route. Nothing when
 /// the routes are the same.
 pub fn differences(recorded: Option<&DesignKernel>, model: &Model) -> Vec<String> {
-    let running = solidcraft_kernel::route_spelling();
+    let running = tanit_kernel::route_spelling();
     let empty = BTreeMap::new();
     let was = recorded.map_or(&empty, |k| &k.route);
     if *was == running {
         return Vec::new();
     }
-    let words = solidcraft_kernel::route_spelling_words;
+    let words = tanit_kernel::route_spelling_words;
     let mut out = vec![format!(
         "This design was built on the kernel route \"{}\"; this run uses \"{}\", so it was rebuilt on this route",
         words(was),

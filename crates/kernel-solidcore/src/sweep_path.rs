@@ -6,7 +6,7 @@
 
 use cad_geom::det::DetMath;
 use solidcore_record::{Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::numbered::NumberedLoop;
@@ -19,10 +19,10 @@ const CORNER: f64 = 0.35;
 /// Samples per profile segment where a closed sweep checks that its last section lands on its first.
 const SEG_SAMPLES: usize = 12;
 
-pub use solidcraft_kernel_api::{RailFit, SweepOrientation};
+pub use tanit_kernel_api::{RailFit, SweepOrientation};
 
 /// The sweep options (orientation, twist, end scale, guide rails): kernel-api's
-/// [`solidcraft_kernel_api::SweepOptions`], with its limits and [`SweepOptions::check`], under the
+/// [`tanit_kernel_api::SweepOptions`], with its limits and [`SweepOptions::check`], under the
 /// name the adapter's sweeps have always taken.
 ///
 /// `rails` are guide rails, as polylines from the end nearest the profile. Each station of the
@@ -33,7 +33,7 @@ pub use solidcraft_kernel_api::{RailFit, SweepOrientation};
 /// with the first rail, turns with the line between them and scales (stretches) with their
 /// distance apart. Rails decide the profile's turn and size, so they take the default
 /// orientation, no twist and scale 1, and a path without sharp corners.
-pub use solidcraft_kernel_api::SweepOptions;
+pub use tanit_kernel_api::SweepOptions;
 
 /// A linear map of world vectors (columns) plus the station it is centred at.
 #[derive(Clone, Copy)]
@@ -346,13 +346,13 @@ pub(crate) fn rail_frame(along: Vec3, across: Vec3, along_to: Vec3, across_to: V
 /// Sweep a planar region along a 3D polyline path. The profile keeps its relation to the path
 /// (it need not touch it); the path should start near the profile.
 pub fn sweep_path(plane: &Plane, region: &Region2, path: &[Vec3]) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sweep_path");
+    let _span = tanit_profile::span("kernel", "sweep_path");
     sweep_path_with(plane, region, path, &SweepOptions::default())
 }
 
 /// [`sweep_path`] with sweep options: orientation, twist and end scale.
 pub fn sweep_path_with(plane: &Plane, region: &Region2, path: &[Vec3], ctl: &SweepOptions) -> Result<Body> {
-    let _span = solidcraft_profile::span("kernel", "sweep_path_with");
+    let _span = tanit_profile::span("kernel", "sweep_path_with");
     ctl.check()?;
     smlib_sweep_points(plane, region, &crate::PointPath::polyline(path.to_vec()), ctl)
 }
@@ -373,8 +373,8 @@ pub(crate) fn smlib_sweep_points(plane: &Plane, region: &Region2, path: &crate::
 #[cfg(test)]
 mod tests {
     use cad_geom::det::DetMath;
-    use solidcraft_geom::prelude::*;
     use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+    use tanit_geom::prelude::*;
 
     use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
 

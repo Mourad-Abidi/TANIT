@@ -3,7 +3,7 @@
 use super::{DirectionalLightOptions, ErrorCode, JobError, Result};
 use cad_values::Vec3;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 pub const MAX_AREA_LIGHTS: usize = 4;
 

@@ -18,8 +18,8 @@
 //! `sketch.spline.control_point`.
 //! The Older sketch move handles preference gives a clicked drawn point arrows of its own instead.
 
-use solidcraft_engine::geom::prelude::*;
 use std::cell::RefCell;
+use tanit_engine::geom::prelude::*;
 
 use cad_values::{Vec2, Vec3};
 use egui::{Pos2, Rect, Shape, Stroke, vec2};
@@ -28,8 +28,8 @@ use serde_json::{Value, json};
 use crate::SolveApp;
 use crate::tools::Tool;
 use crate::viewport::{Hit, Proj, pick_3d};
-use solidcraft_engine::sketch::WireEnd;
-use solidcraft_theme::Tokens;
+use tanit_engine::sketch::WireEnd;
+use tanit_theme::Tokens;
 
 thread_local! {
     /// Points of the curve being drawn in 3D (with the tool they belong to).
@@ -277,7 +277,7 @@ fn blend_polyline(app: &SolveApp, a: &CurveEnd, b: &CurveEnd) -> Vec<Vec3> {
     let st = crate::open_meshing::session_world(&app.session);
     let Some(ss) = app.session.active_sketch.and_then(|s| st.sketch(s)) else { return Vec::new() };
     match ss.sketch.blend_control_points((a.curve.as_str(), a.end), (b.curve.as_str(), b.end)) {
-        Ok((control, _)) => solidcraft_engine::sketch::control_polyline(&control, CONTROL_DEGREE),
+        Ok((control, _)) => tanit_engine::sketch::control_polyline(&control, CONTROL_DEGREE),
         Err(_) => Vec::new(),
     }
 }
@@ -518,7 +518,7 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) -
                 s + vec2(10.0, -14.0),
                 egui::Align2::LEFT_BOTTOM,
                 label,
-                egui::FontId::proportional(solidcraft_theme::Tokens::get().font_micro),
+                egui::FontId::proportional(tanit_theme::Tokens::get().font_micro),
                 tk.text,
             );
         }
@@ -526,15 +526,15 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) -
             crate::tool_cursor::readout_at(painter, proj.rect, s),
             egui::Align2::LEFT_TOP,
             format!("{}, {}, {}", crate::prefs::show_mm(app, h.x, 1), crate::prefs::show_mm(app, h.y, 1), crate::prefs::show_mm(app, h.z, 1)),
-            egui::FontId::proportional(solidcraft_theme::Tokens::get().font_small),
+            egui::FontId::proportional(tanit_theme::Tokens::get().font_small),
             tk.text_dim,
         );
     }
     if matches!(t.cmd, "sketch.arc.three_point" | "sketch.arc3d") && pts.len() == 2 {
         // The arc the third click would finish: from the first point to the second, through the cursor.
         let poly = match hover.map(|(h, _)| h) {
-            Some(h) => match solidcraft_engine::sketch::arc_from_3_points(pts[0], h, pts[1]) {
-                Some(a) => solidcraft_engine::sketch::arc_polyline(&a, 0.2),
+            Some(h) => match tanit_engine::sketch::arc_from_3_points(pts[0], h, pts[1]) {
+                Some(a) => tanit_engine::sketch::arc_polyline(&a, 0.2),
                 None => vec![pts[0], h, pts[1]],
             },
             None => vec![pts[0], pts[1]],
@@ -548,7 +548,7 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) -
         if let Some((h, _)) = hover {
             w.push(h);
         }
-        let poly: Vec<Pos2> = solidcraft_engine::sketch::control_polyline(&w, CONTROL_DEGREE).into_iter().filter_map(|p| proj.to_screen(p)).collect();
+        let poly: Vec<Pos2> = tanit_engine::sketch::control_polyline(&w, CONTROL_DEGREE).into_iter().filter_map(|p| proj.to_screen(p)).collect();
         if poly.len() >= 2 && w.len() >= 3 {
             painter.extend(crate::ui_kit::dashed_line(&all, painter.clip_rect(), Stroke::new(1.0, tk.rubber_band), 4.0, 3.0));
             painter.add(Shape::line(poly, stroke));
@@ -560,7 +560,7 @@ pub fn preview(app: &SolveApp, t: &Tool, painter: &egui::Painter, proj: &Proj) -
         if let Some((h, _)) = hover {
             w.push(h);
         }
-        let poly: Vec<Pos2> = solidcraft_engine::sketch::fit_polyline(&w).into_iter().filter_map(|p| proj.to_screen(p)).collect();
+        let poly: Vec<Pos2> = tanit_engine::sketch::fit_polyline(&w).into_iter().filter_map(|p| proj.to_screen(p)).collect();
         painter.add(Shape::line(poly, stroke));
     } else {
         painter.add(Shape::line(all, stroke));

@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use cad_values::Vec2;
 use serde_json::json;
-use solidcraft_doc::{Document, FeatureKind, Model, ModelState, PlaneRef, SavedModel};
-use solidcraft_sketch::Sketch;
+use tanit_doc::{Document, FeatureKind, Model, ModelState, PlaneRef, SavedModel};
+use tanit_sketch::Sketch;
 
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;

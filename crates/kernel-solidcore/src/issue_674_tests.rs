@@ -2,8 +2,8 @@
 use crate::*;
 use cad_geom::det::DetMath;
 use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 #[test]
 fn split_contact_arc_crossing_one_edge_twice_preserves_the_body() {

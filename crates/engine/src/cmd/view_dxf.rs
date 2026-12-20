@@ -11,11 +11,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::{ModelBody, ModelState};
-use solidcraft_geom::PlaneGeom;
-use solidcraft_io::{DxfFile, DxfLayerId, DxfLinetype, DxfShape};
-use solidcraft_kernel::api::record::{Plane, Vec2, Vec3};
-use solidcraft_viewport::Camera;
+use tanit_doc::{ModelBody, ModelState};
+use tanit_geom::PlaneGeom;
+use tanit_io::{DxfFile, DxfLayerId, DxfLinetype, DxfShape};
+use tanit_kernel::api::record::{Plane, Vec2, Vec3};
+use tanit_viewport::Camera;
 
 use super::CommandSpec;
 use crate::mesh_lines::{self, Refused, Stage, View};
@@ -74,7 +74,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => Some(str_(p, "path").filter(|v| !v.trim().is_empty() && v.len() < 4096).ok_or_else(|| bad(CMD, "invalid path"))?),
     };
     if let Some(path) = path {
-        solidcraft_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        tanit_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
     }
     let planes = section_planes(s, p)?;
     let started = web_time::Instant::now();
@@ -157,7 +157,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         push_all(&mut file, hidden_layer, hidden_paths)?;
     }
     let sketch = sketch_entities(drawing.sketch, planned.sketch_shapes, dashed, &mut file, hidden_layer, sketch_layer)?;
-    let text = solidcraft_io::write_dxf_file(&file)?;
+    let text = tanit_io::write_dxf_file(&file)?;
     writing.check().map_err(|e| bad(CMD, refused(e)))?;
     let stats = ViewDxfStats {
         bodies: meshes.placements.len(),
@@ -172,8 +172,8 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         occlusion_ms: drawing.occlusion_ms,
     };
     let output = if let Some(path) = path {
-        solidcraft_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(std::path::Path::new(path), text.as_bytes(), false).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        tanit_io::vfs::check(path).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        tanit_io::write_atomic(std::path::Path::new(path), text.as_bytes(), false).map_err(|e| crate::EngineError::Other(e.to_string()))?;
         DxfOutput::File { path: path.to_string() }
     } else {
         DxfOutput::Text { dxf: text }
@@ -205,8 +205,8 @@ fn section_planes(s: &Session, p: &Value) -> Result<Vec<Plane>> {
         Some(v) => {
             let planes: Vec<DxfSectionPlane> =
                 serde_json::from_value(v.clone()).map_err(|_| bad(CMD, "section must be a list of planes, each with an origin and a normal"))?;
-            if planes.len() > solidcraft_viewport::MAX_SECTION_PLANES {
-                return Err(bad(CMD, format!("a section cuts with at most {} planes", solidcraft_viewport::MAX_SECTION_PLANES)));
+            if planes.len() > tanit_viewport::MAX_SECTION_PLANES {
+                return Err(bad(CMD, format!("a section cuts with at most {} planes", tanit_viewport::MAX_SECTION_PLANES)));
             }
             planes.into_iter().map(|plane| (Vec3::from(plane.origin), Vec3::from(plane.normal))).collect()
         }
@@ -232,7 +232,7 @@ fn sectioned(
     world: Arc<ModelState>,
     planes: &[Plane],
     shown: impl Fn(&ModelBody) -> bool,
-    cut: impl Fn(&ModelBody, &Plane) -> solidcraft_doc::Result<Option<ModelBody>> + Sync,
+    cut: impl Fn(&ModelBody, &Plane) -> tanit_doc::Result<Option<ModelBody>> + Sync,
 ) -> Result<(Arc<ModelState>, usize)> {
     let Some((first, rest)) = planes.split_first() else { return Ok((world, 0)) };
     let mut meshes = 0;
@@ -249,7 +249,7 @@ fn sectioned(
     }
     // A body is cut where it lies, not cloned first: each cut makes a new body.
     let cut_one = |body: &ModelBody| -> std::result::Result<Option<ModelBody>, String> {
-        let says = |e: solidcraft_doc::DocError| format!("the section can't cut {}: {e}", body.name);
+        let says = |e: tanit_doc::DocError| format!("the section can't cut {}: {e}", body.name);
         let mut kept = cut(body, first).map_err(says)?;
         for plane in rest {
             let Some(whole) = &kept else { break };
@@ -258,7 +258,7 @@ fn sectioned(
         Ok(kept)
     };
     let outcomes: Vec<Result<Option<ModelBody>>> = if to_cut.len() > 1 {
-        solidcraft_kernel::map_with_local_pools(&to_cut, mesh_lines::WORKERS, |&(_, body)| Ok(cut_one(body)))
+        tanit_kernel::map_with_local_pools(&to_cut, mesh_lines::WORKERS, |&(_, body)| Ok(cut_one(body)))
             .into_iter()
             .map(|outcome| outcome.map_err(crate::EngineError::from).and_then(|kept| kept.map_err(|e| bad(CMD, e))))
             .collect()

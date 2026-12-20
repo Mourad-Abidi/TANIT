@@ -2,8 +2,8 @@
 
 use cad_geom::det::DetMath;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::Vec3;
+use tanit_geom::prelude::*;
+use tanit_kernel_api::Vec3;
 
 /// A 3×3 matrix, row-major (`m[row][col]`); acts on column vectors.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

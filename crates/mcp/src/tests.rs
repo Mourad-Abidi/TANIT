@@ -8,11 +8,11 @@ use serde_json::{Value, json};
 use crate::{Headless, PROTOCOL_VERSION, Server, tool_definitions};
 
 fn server() -> Server {
-    Server::new(Box::new(Headless::new(solidcraft_engine_app::session())))
+    Server::new(Box::new(Headless::new(tanit_engine_app::session())))
 }
 
 fn panel_headless() -> Headless {
-    Headless::new(solidcraft_engine_app::session()).with_panels(solidcraft_engine::panels::fixture_command_backend().unwrap())
+    Headless::new(tanit_engine_app::session()).with_panels(tanit_engine::panels::fixture_command_backend().unwrap())
 }
 fn panel_mcp_steps() -> Vec<Value> {
     vec![
@@ -76,7 +76,7 @@ fn mcp_panel_tools_publish_structured_errors_and_committed_state_through_shared_
 #[test]
 fn headless_catalogue_atomic_batch_failure_keeps_presets_and_layout_and_session_only_is_truthful() {
     use crate::Backend;
-    use solidcraft_engine::panels::{ActionSink, commands::LayoutCatalogue};
+    use tanit_engine::panels::{ActionSink, commands::LayoutCatalogue};
     let mut h = panel_headless();
     let state = h.panels.as_ref().unwrap().service.inspect();
     let catalogue = h.panels.as_ref().unwrap().catalogue.state().clone();
@@ -88,15 +88,15 @@ fn headless_catalogue_atomic_batch_failure_keeps_presets_and_layout_and_session_
         {"command":"layout.workspace.select","params":{"workspace":"not-registered"}}]}),
         )
         .unwrap_err();
-    assert_eq!(solidcraft_engine::panels::commands::structured_error(&error).unwrap()["rule"], "missing_target");
+    assert_eq!(tanit_engine::panels::commands::structured_error(&error).unwrap()["rule"], "missing_target");
     assert_eq!(h.panels.as_ref().unwrap().service.inspect(), state);
     assert_eq!(h.panels.as_ref().unwrap().catalogue.state(), &catalogue);
-    let mut plain = Headless::new(solidcraft_engine_app::session());
+    let mut plain = Headless::new(tanit_engine_app::session());
     let got = plain.call("engine.execute", json!({"command":"panel.list"})).unwrap();
     assert!(got["kinds"].as_array().unwrap().is_empty());
     assert_eq!(got["state"]["capabilities"]["native_windows"], false);
     assert!(plain.call("engine.execute", json!({"command":"layout.reset"})).is_err());
-    assert!(solidcraft_engine_app::session().run_script(&json!({"commands":[{"command":"layout.get"}]})).is_err());
+    assert!(tanit_engine_app::session().run_script(&json!({"commands":[{"command":"layout.get"}]})).is_err());
 }
 
 /// A headless server's own design, named in `document` by its file's path, is found whichever way
@@ -108,7 +108,7 @@ fn headless_document_by_path_matches_any_spelling_of_its_own_file() {
     let dir = std::env::temp_dir().join(format!("solidcraft-mcp-own-path-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("Plate.sc");
-    let mut h = Headless::new(solidcraft_engine_app::session());
+    let mut h = Headless::new(tanit_engine_app::session());
     h.call("engine.execute", json!({"command": "file.save", "params": {"path": path}})).unwrap();
     let text = path.to_string_lossy().into_owned();
     let mut spellings = vec![text.clone(), dir.join(".").join("Plate.sc").to_string_lossy().into_owned()];
@@ -147,9 +147,9 @@ fn auto_backend_keeps_headless_layout_work_even_without_document_features() {
 
 #[test]
 fn remote_panel_single_batch_and_script_forward_to_one_authoritative_backend() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use crate::Backend;
-    let authoritative = std::sync::Arc::new(std::sync::Mutex::new(solidcraft_engine::panels::fixture_command_backend().unwrap()));
+    let authoritative = std::sync::Arc::new(std::sync::Mutex::new(tanit_engine::panels::fixture_command_backend().unwrap()));
     let state = authoritative.clone();
     // This is an authored local transport fixture, never run during implementation.
     let (addr, seen) = scripted_app(move |request| {
@@ -169,7 +169,7 @@ fn remote_panel_single_batch_and_script_forward_to_one_authoritative_backend() {
         };
         match result {
             Ok(result) => json!({"ok":true,"result":result}),
-            Err(reason) => json!({"ok":false,"error":solidcraft_engine::panels::commands::error_text(reason)}),
+            Err(reason) => json!({"ok":false,"error":tanit_engine::panels::commands::error_text(reason)}),
         }
     });
     let mut remote = crate::Remote::connect_with_token(&addr, Some("0123456789abcdef0123456789abcdef")).unwrap();
@@ -263,7 +263,7 @@ fn fallback_tool_reply(backend: &mut LayoutFallbackBackend, args: Value) -> (Val
 
 #[test]
 fn atomic_tool_layout_batches_never_emulate_an_unavailable_backend_with_document_undo() {
-    use solidcraft_engine::panels::{ActionSink, commands::LayoutCatalogue};
+    use tanit_engine::panels::{ActionSink, commands::LayoutCatalogue};
     let open = panel_mcp_steps()[0].clone();
     for steps in [
         json!([open.clone()]),
@@ -294,14 +294,14 @@ fn atomic_tool_layout_batches_never_emulate_an_unavailable_backend_with_document
 
 #[test]
 fn oversized_atomic_tool_layout_batch_refuses_before_any_backend_or_checkpoint_call() {
-    use solidcraft_engine::panels::{ActionSink, commands::LayoutCatalogue};
+    use tanit_engine::panels::{ActionSink, commands::LayoutCatalogue};
     let mut backend = LayoutFallbackBackend::new();
     let before = backend.headless.panels.as_ref().unwrap().service.inspect();
     let catalogue = backend.headless.panels.as_ref().unwrap().catalogue.state().clone();
     let document = backend.headless.session.doc.clone();
     let model = backend.headless.session.model.state();
-    let args = json!({"commands":[panel_mcp_steps()[0],{"command":"parameters.change","params":{"name":"broken","expression":"x".repeat(solidcraft_engine::MAX_LINE-32768)}}]});
-    assert!(args.to_string().len() < solidcraft_engine::MAX_LINE, "fixture fits the incoming line but exceeds the outgoing margin");
+    let args = json!({"commands":[panel_mcp_steps()[0],{"command":"parameters.change","params":{"name":"broken","expression":"x".repeat(tanit_engine::MAX_LINE-32768)}}]});
+    assert!(args.to_string().len() < tanit_engine::MAX_LINE, "fixture fits the incoming line but exceeds the outgoing margin");
     let (tool, body) = fallback_tool_reply(&mut backend, args);
     assert_eq!(tool["isError"], true);
     assert_eq!(tool["structuredContent"]["panel_error"]["rule"], "collection_limit");
@@ -316,7 +316,7 @@ fn oversized_atomic_tool_layout_batch_refuses_before_any_backend_or_checkpoint_c
 
 #[test]
 fn sequential_tool_layout_fallback_truthfully_retains_completed_changes_without_checkpointing() {
-    use solidcraft_engine::panels::{ActionSink, InstanceId, commands::LayoutCatalogue};
+    use tanit_engine::panels::{ActionSink, InstanceId, commands::LayoutCatalogue};
     let mut backend = LayoutFallbackBackend::new();
     let (_, body) = fallback_tool_reply(
         &mut backend,
@@ -358,14 +358,14 @@ fn document_only_atomic_tool_fallback_keeps_existing_checkpoint_rollback_behavio
 /// tests install the same one. `false`, with the reason printed, on a machine without a GPU
 /// adapter: the screenshots are then left out of the test.
 fn renders() -> bool {
-    match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+    match tanit_viewport_gpu::capture::shared(tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
         Ok(c) => {
-            solidcraft_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
-                c.rgba(scene, cam, w, h).map(|rgba| solidcraft_engine::capture::Picture { rgba, renderer: c.renderer() }).map_err(|e| e.to_string())
+            tanit_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
+                c.rgba(scene, cam, w, h).map(|rgba| tanit_engine::capture::Picture { rgba, renderer: c.renderer() }).map_err(|e| e.to_string())
             }));
             true
         }
-        Err(e @ solidcraft_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+        Err(e @ tanit_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
             eprintln!("screenshots left out: {e}");
             false
         }
@@ -396,7 +396,7 @@ fn tool(s: &mut Server, name: &str, args: Value) -> Value {
 #[test]
 fn whitespace_does_not_bypass_mcp_request_limit() {
     let mut s = server();
-    let request = format!("{}{}", " ".repeat(solidcraft_engine::MAX_LINE), r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#);
+    let request = format!("{}{}", " ".repeat(tanit_engine::MAX_LINE), r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#);
     let reply: Value = serde_json::from_str(&s.handle_line(&request).expect("size error")).unwrap();
     assert_eq!(reply["error"]["code"], -32600, "{reply}");
     assert!(reply["result"].is_null(), "oversized request must not execute: {reply}");
@@ -405,7 +405,7 @@ fn whitespace_does_not_bypass_mcp_request_limit() {
 /// The transport must discard an oversized line in bounded space and resume on the next one.
 #[test]
 fn oversized_mcp_stdio_line_does_not_poison_the_next_request() {
-    let mut bytes = vec![b'X'; solidcraft_engine::MAX_LINE + 1];
+    let mut bytes = vec![b'X'; tanit_engine::MAX_LINE + 1];
     bytes.extend_from_slice(b"\n{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\n");
     let input = std::io::BufReader::with_capacity(64, std::io::Cursor::new(bytes));
     let mut output = Vec::new();
@@ -470,16 +470,16 @@ fn version_reply(backend: &mut dyn crate::Backend, args: Value) -> Value {
 #[test]
 fn version_identifies_the_headless_build_without_changing_the_design() {
     use crate::Backend;
-    let mut backend = Headless::new(solidcraft_engine_app::session());
+    let mut backend = Headless::new(tanit_engine_app::session());
     let before = (backend.session.revision, backend.session.undo.len(), backend.session.is_dirty());
     assert_eq!(
         version_reply(&mut backend, json!({})),
-        json!({"version": env!("CARGO_PKG_VERSION"), "commit": solidcraft_engine::io::source_commit(), "mode": "headless"})
+        json!({"version": env!("CARGO_PKG_VERSION"), "commit": tanit_engine::io::source_commit(), "mode": "headless"})
     );
     assert_eq!((backend.session.revision, backend.session.undo.len(), backend.session.is_dirty()), before);
     assert!(backend.call("ui.help", json!({"item": "about"})).is_err());
-    assert!(solidcraft_engine::control_pending::reads_only("ui.help", &json!({})));
-    assert!(!solidcraft_engine::control_pending::reads_only("ui.help", &json!({"item": "about"})));
+    assert!(tanit_engine::control_pending::reads_only("ui.help", &json!({})));
+    assert!(!tanit_engine::control_pending::reads_only("ui.help", &json!({"item": "about"})));
 }
 
 #[test]
@@ -523,14 +523,14 @@ fn version_uses_the_backend_found_during_automatic_discovery() {
     let port = Rc::new(Cell::new(None));
     let discover = port.clone();
     let mut auto =
-        crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || discover.get()), Some("0123456789abcdef0123456789abcdef"));
+        crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || discover.get()), Some("0123456789abcdef0123456789abcdef"));
     assert_eq!(version_reply(&mut auto, json!({}))["mode"], "headless");
     port.set(Some(addr.parse::<std::net::SocketAddr>().unwrap().port()));
     assert!(!auto.has_ui());
     assert_eq!(version_reply(&mut auto, json!({})), json!({"version": "0.12.3", "commit": "abc1234", "mode": "app"}));
     assert!(auto.has_ui());
 
-    let mut headless = Headless::new(solidcraft_engine_app::session());
+    let mut headless = Headless::new(tanit_engine_app::session());
     headless.session.execute("solid.box", &json!({"length": 2, "width": 3, "height": 4})).unwrap();
     let mut kept = crate::Auto::new(headless, Box::new(move || port.get()), None);
     assert_eq!(version_reply(&mut kept, json!({}))["mode"], "headless");
@@ -555,7 +555,7 @@ fn an_auto_bridge_follows_the_app_to_its_new_port() {
     let port = Rc::new(Cell::new(Some(gone)));
     let discover = port.clone();
     let token = Some("0123456789abcdef0123456789abcdef");
-    let mut auto = crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || discover.get()), token);
+    let mut auto = crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || discover.get()), token);
     let error = auto.call("ui.help", json!({})).unwrap_err();
     assert!(error.starts_with(crate::backend::NOT_RUNNING) && error.contains(&gone.to_string()), "{error}");
     assert!(auto.has_ui(), "bridged to the app's first port");
@@ -580,7 +580,7 @@ fn an_auto_screenshot_follows_a_moved_app_before_checking_body_labels() {
     let port = Rc::new(Cell::new(Some(gone)));
     let discover = port.clone();
     let token = Some("0123456789abcdef0123456789abcdef");
-    let mut auto = crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || discover.get()), token);
+    let mut auto = crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || discover.get()), token);
     assert!(auto.supports_body_labels().unwrap_err().starts_with(crate::backend::NOT_RUNNING));
     port.set(Some(moved));
     assert!(auto.supports_body_labels().unwrap());
@@ -589,7 +589,7 @@ fn an_auto_screenshot_follows_a_moved_app_before_checking_body_labels() {
 
 #[test]
 fn version_is_refused_in_batches_including_execute_wrappers() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     for step in [json!({"command": "version"}), json!({"command": "execute", "params": {"command": "version"}})] {
         let (backend, reply, error) = recorded_batch(Ok(json!({})), json!({"commands": [{"command": "solid.box"}, step]}));
         assert!(error && backend.calls.is_empty(), "{reply}");
@@ -721,7 +721,7 @@ fn skill_reference_returns_bundled_text_without_backend_calls() {
             include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-reporting/reference/report-template.md")),
         ),
         ("solidcraft-sheetmetal", "SKILL.md", include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-sheetmetal/SKILL.md"))),
-        ("solidcraft-sheetmetal", "reference.md", solidcraft_engine::doc::develop::SHEETMETAL_REFERENCE),
+        ("solidcraft-sheetmetal", "reference.md", tanit_engine::doc::develop::SHEETMETAL_REFERENCE),
     ];
     for (skill, file, expected) in docs {
         let args = json!({"skill": skill, "file": file});
@@ -1255,7 +1255,7 @@ fn inspect_design_lists_joint_definitions() {
     // A sub-assembly held together as an import holds it: with `joints: "summary"` its rigid
     // joints are counted, not listed.
     for opts in [crate::Options::default(), crate::Options { compact: true, ..Default::default() }] {
-        let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_options(opts);
+        let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_options(opts);
         let mut exec = |command: &str, params: Value| tool(&mut s, "execute", json!({"command": command, "params": params}));
         for (name, corner) in [("A", [0, 0, 0]), ("B", [20, 0, 0])] {
             exec("component.activate", json!({"component": "root"}));
@@ -1305,7 +1305,7 @@ impl crate::Backend for NoJointList {
 /// `joints: "summary"` when the summary can't be had still says what the filter left out.
 #[test]
 fn inspect_design_keeps_the_omitted_count_without_a_summary() {
-    let mut s = Server::new(Box::new(NoJointList(Headless::new(solidcraft_engine_app::session()))));
+    let mut s = Server::new(Box::new(NoJointList(Headless::new(tanit_engine_app::session()))));
     let mut exec = |command: &str, params: Value| tool(&mut s, "execute", json!({"command": command, "params": params}));
     exec("component.create", json!({"name": "Kit", "grounded": false}));
     for name in ["P1", "P2"] {
@@ -1480,7 +1480,7 @@ fn check_parameters_reports_only_the_bodies_asked_for_in_summary() {
 #[test]
 fn inspect_design_gives_a_timeline_summary_and_body_names_when_asked() {
     for opts in [crate::Options::default(), crate::Options { compact: true, ..Default::default() }] {
-        let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_options(opts);
+        let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_options(opts);
         parametric_box_with_cylinder(&mut s);
         tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10, "corner": [100, 0, 0]}}));
         let base = json!({"measure": true, "sketches": false, "joints": false});
@@ -1623,7 +1623,7 @@ impl crate::backend::Backend for Answers {
 /// restore the checkpoint makes the call an error that says the values are still in.
 #[test]
 fn check_parameters_falls_back_per_name_and_says_when_the_restore_failed() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let app = |restore_ok: bool| Answers {
         calls: Vec::new(),
         answer: Box::new(move |method, p| {
@@ -1824,10 +1824,10 @@ fn a_batch_that_leaves_a_feature_failing_is_an_error_that_names_it() {
 /// shell already fails, and the feature ids of the design the batch started on say nothing about it.
 #[test]
 fn a_batch_that_opens_a_design_with_a_failing_feature_names_nothing() {
-    let folder = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-batch-opened-{}", std::process::id()));
+    let folder = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-batch-opened-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("thick-wall.sc");
-    let mut saved = solidcraft_engine_app::session();
+    let mut saved = tanit_engine_app::session();
     for (command, params) in [
         ("parameters.add", json!({"name": "wall", "expression": "1 mm"})),
         ("solid.box", json!({"length": 20, "width": 10, "height": 6, "corner": [0, 0, 0]})),
@@ -1852,7 +1852,7 @@ fn a_batch_that_opens_a_design_with_a_failing_feature_names_nothing() {
 /// other. Feature 1 of the design it switches to fails; the batch names nothing.
 #[test]
 fn a_batch_with_a_command_this_server_does_not_know_names_nothing_failing() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     struct OtherDesign {
         switched: bool,
     }
@@ -2092,10 +2092,10 @@ fn a_failed_batch_with_file_new_restores_the_original_design() {
 
 #[test]
 fn a_failed_headless_batch_can_restore_its_design_after_opening_another() {
-    let folder = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-batch-open-{}", std::process::id()));
+    let folder = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-batch-open-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("replacement.sc");
-    solidcraft_engine_app::session().execute("file.save_as", &json!({"path": path, "overwrite": true})).unwrap();
+    tanit_engine_app::session().execute("file.save_as", &json!({"path": path, "overwrite": true})).unwrap();
 
     let mut s = server();
     tool(&mut s, "set_parameter", json!({"name": "width", "value": 5}));
@@ -2844,7 +2844,7 @@ fn list_commands_narrows_by_prefix_panel_fields_and_page() {
 #[test]
 fn legacy_design_files_open_by_contents() {
     let mut s = server();
-    let saved = String::from_utf8(solidcraft_engine::io::write_design(&solidcraft_engine::doc::Document::default()).unwrap()).unwrap();
+    let saved = String::from_utf8(tanit_engine::io::write_design(&tanit_engine::doc::Document::default()).unwrap()).unwrap();
     assert!(saved.contains("\"solidcraft/"), "{saved}");
     let legacy = saved.replace("\"solidcraft/", "\"solvecraft/");
     let path = std::env::temp_dir().join(format!("solidcraft-mcp-legacy-{}.solvecraft", std::process::id()));
@@ -2869,7 +2869,7 @@ fn legacy_design_files_open_by_contents() {
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5}}));
     tool(&mut s, "save", json!({}));
     assert!(old.is_file() && !new.exists(), "save keeps the opened file's name");
-    assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(&old).unwrap()).unwrap().features.len(), 2);
+    assert_eq!(tanit_engine::io::read_design(&std::fs::read(&old).unwrap()).unwrap().features.len(), 2);
     tool(&mut s, "open", json!({"path": old.to_string_lossy()}));
     tool(&mut s, "save", json!({"path": new.to_string_lossy()}));
     tool(&mut s, "open", json!({"path": new.to_string_lossy()}));
@@ -2895,7 +2895,7 @@ fn save_overwrite_replaces_a_design_file_changed_on_disk() {
     let refused = raw_tool(&mut s, "save", json!({}));
     assert_eq!(refused["result"]["isError"], json!(true), "{refused}");
     tool(&mut s, "save", json!({"overwrite": true}));
-    assert_eq!(solidcraft_engine::io::read_design(&std::fs::read(&path).unwrap()).unwrap().features.len(), 1);
+    assert_eq!(tanit_engine::io::read_design(&std::fs::read(&path).unwrap()).unwrap().features.len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -2905,11 +2905,11 @@ fn compare_picture_returns_the_overlay_as_an_image() {
     use image::ImageEncoder as _;
     use std::io::Cursor;
     // A scoped server, like `solidcraft-cli mcp`: the reference must be inside the folders.
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-compare-{}", std::process::id()));
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-compare-{}", std::process::id()));
     let recovery = base.join("recovery");
     std::fs::create_dir_all(&recovery).unwrap();
     let scope = crate::agent_scope_with(Some(recovery.clone()), []);
-    let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_path_scope(Some(scope));
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_path_scope(Some(scope));
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 20, "width": 10, "height": 30}}));
     // A white rectangle on grey with the box's front-view proportions (20 x 30 mm).
     let (w, h) = (200u32, 300u32);
@@ -2941,7 +2941,7 @@ fn compare_picture_returns_the_overlay_as_an_image() {
 
 #[test]
 fn compare_picture_part_fills_crop_is_accepted_and_forwarded() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use image::ImageEncoder as _;
     use std::io::Cursor;
 
@@ -2968,12 +2968,12 @@ fn compare_picture_part_fills_crop_is_accepted_and_forwarded() {
     // End-to-end through the MCP server schema check and headless engine: a uniform crop that
     // fills the frame fails background detection without `part_fills_crop: true`, and succeeds
     // with it both directly and as a `batch` step.
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-compare-fills-crop-{}", std::process::id()));
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-compare-fills-crop-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let recovery = base.join("recovery");
     std::fs::create_dir_all(&recovery).unwrap();
     let scope = crate::agent_scope_with(Some(recovery.clone()), []);
-    let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_path_scope(Some(scope));
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_path_scope(Some(scope));
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 20, "width": 10, "height": 30}}));
 
     let (w, h) = (100u32, 150u32);
@@ -3021,7 +3021,7 @@ fn compare_picture_part_fills_crop_is_accepted_and_forwarded() {
 /// design is open there, without its hidden files. The working folder doesn't count at all.
 #[test]
 fn the_default_folders_are_the_designs_the_recovery_folder_and_the_scratch_folder() {
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-defaults-{}", std::process::id()));
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-defaults-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (proj, other, recovery) = (base.join("proj"), base.join("other"), base.join("recovery"));
     std::fs::create_dir_all(&proj).unwrap();
@@ -3034,7 +3034,7 @@ fn the_default_folders_are_the_designs_the_recovery_folder_and_the_scratch_folde
     assert!(scope.roots().contains(&std::fs::canonicalize(&recovery).unwrap()), "{scope:?}");
     assert!(scope.roots().contains(&std::fs::canonicalize(crate::scratch_dir().unwrap()).unwrap()), "{scope:?}");
 
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
     session.execute("file.save_as", &json!({"path": at(&proj, "part.solidcraft")})).unwrap();
     let mut s = Server::new(Box::new(Headless::new(session))).with_path_scope(Some(scope));
@@ -3069,14 +3069,14 @@ fn the_default_folders_are_the_designs_the_recovery_folder_and_the_scratch_folde
 /// and a refused call adds nothing.
 #[test]
 fn a_folder_the_agent_saved_a_design_in_stays_its_folder() {
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-remembered-{}", std::process::id()));
+    use tanit_engine::io::vfs::PathScope;
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-remembered-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (proj, other) = (base.join("proj"), base.join("other"));
     std::fs::create_dir_all(proj.join("sub")).unwrap();
     std::fs::create_dir_all(&other).unwrap();
     let at = |d: &std::path::Path, f: &str| d.join(f).to_string_lossy().to_string();
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
     session.execute("file.save_as", &json!({"path": at(&proj, "part.solidcraft")})).unwrap();
     let mut s = Server::new(Box::new(Headless::new(session))).with_path_scope(Some(PathScope::new([])));
@@ -3121,8 +3121,8 @@ fn a_folder_the_agent_saved_a_design_in_stays_its_folder() {
 /// symlink that leads out, is refused with a clear error and nothing is written.
 #[test]
 fn tool_calls_stay_inside_the_agents_folders() {
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-scope-{}", std::process::id()));
+    use tanit_engine::io::vfs::PathScope;
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-scope-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (root, out) = (base.join("root"), base.join("out"));
     std::fs::create_dir_all(&root).unwrap();
@@ -3132,7 +3132,7 @@ fn tool_calls_stay_inside_the_agents_folders() {
     assert!(defaults.roots().contains(&std::fs::canonicalize(&root).unwrap()), "{defaults:?}");
     assert!(!defaults.roots().contains(&std::fs::canonicalize(std::env::temp_dir()).unwrap()), "{defaults:?}");
     // Only `root` here, to tell inside from outside within the temporary folder.
-    let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_path_scope(Some(PathScope::new([root.clone()])));
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_path_scope(Some(PathScope::new([root.clone()])));
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
     tool(&mut s, "save", json!({"path": at(&root, "part.solidcraft")}));
     tool(&mut s, "export", json!({"path": at(&root, "part.step")}));
@@ -3173,7 +3173,7 @@ fn short_spelling(path: &std::path::Path) -> Option<std::path::PathBuf> {
     use std::os::windows::process::CommandExt;
     let out = std::process::Command::new("cmd").raw_arg(format!("/d /c for %I in (\"{}\") do @echo %~sI", path.display())).output().ok()?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
-        .filter(|s| solidcraft_engine::io::vfs::windows_refusal(s).is_some_and(|why| why.contains("8.3")))
+        .filter(|s| tanit_engine::io::vfs::windows_refusal(s).is_some_and(|why| why.contains("8.3")))
         .map(Into::into)
 }
 
@@ -3185,7 +3185,7 @@ fn short_spelling(path: &std::path::Path) -> Option<std::path::PathBuf> {
 #[cfg(windows)]
 #[test]
 fn the_servers_own_folders_work_when_the_temporary_folder_has_a_short_name() {
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-short-names-{}", std::process::id()));
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-short-names-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (temp, recovery) = (base.join("temporary"), base.join("recovery folder"));
     std::fs::create_dir_all(&temp).unwrap();
@@ -3215,10 +3215,10 @@ fn short_names_child() {
     if std::env::var_os("SOLIDCRAFT_MCP_SHORT_NAMES_CHILD").is_none() {
         return;
     }
-    use solidcraft_engine::io::vfs::windows_refusal;
+    use tanit_engine::io::vfs::windows_refusal;
     let temp = std::env::temp_dir();
     assert!(windows_refusal(&temp.to_string_lossy()).is_some_and(|why| why.contains("8.3")), "{}", temp.display());
-    let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_path_scope(Some(crate::agent_scope([])));
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_path_scope(Some(crate::agent_scope([])));
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
     if renders() {
         tool(&mut s, "screenshot", json!({"width": 32, "height": 32}));
@@ -3236,10 +3236,10 @@ fn short_names_child() {
 /// request's files the same way (`allow_paths`, crates/ui-egui/src/control.rs).
 #[test]
 fn a_bridged_request_carries_the_agents_folders() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, BufReader, Write};
 
-    use solidcraft_engine::io::vfs::{PathScope, scoped};
+    use tanit_engine::io::vfs::{PathScope, scoped};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap().to_string();
     let echo = std::thread::spawn(move || {
@@ -3267,10 +3267,10 @@ fn a_bridged_request_carries_the_agents_folders() {
 /// session confined to its own folders on the app side.
 #[test]
 fn bridged_open_design_flag_follows_explicit_allow_paths() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, BufReader, Write};
 
-    use solidcraft_engine::io::vfs::scoped;
+    use tanit_engine::io::vfs::scoped;
     let base = std::env::temp_dir().join(format!("solidcraft-mcp-open-flag-{}", std::process::id()));
     let existing = base.join("allowed");
     std::fs::create_dir_all(&existing).unwrap();
@@ -3348,9 +3348,9 @@ fn a_bridge_holds_no_idle_connection_and_survives_one_closed_before_its_first_ca
 /// resolves those against its own working folder).
 #[test]
 fn a_bridged_server_sends_the_folders_the_agent_saved_designs_in() {
-    solidcraft_engine_app::install();
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-bridged-folders-{}", std::process::id()));
+    tanit_engine_app::install();
+    use tanit_engine::io::vfs::PathScope;
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-bridged-folders-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (proj, other) = (base.join("proj"), base.join("other"));
     std::fs::create_dir_all(&proj).unwrap();
@@ -3865,7 +3865,7 @@ fn compact_reply_counts_repeated_mesh_warnings() {
 fn compact_batch_reply_of_parameters_export_and_script() {
     // A new folder for this test alone, removed however the test ends; each run writes its own
     // files, so the compact run's checks read what the compact run wrote (#19249).
-    let dir = tempfile::Builder::new().prefix("solidcraft-mcp-quiet-").tempdir_in(solidcraft_engine::io::vfs::temp_dir()).unwrap();
+    let dir = tempfile::Builder::new().prefix("solidcraft-mcp-quiet-").tempdir_in(tanit_engine::io::vfs::temp_dir()).unwrap();
     let (stl, script) = (dir.path().join("disc.stl"), dir.path().join("disc.json"));
     let steps = json!([
         {"command": "parameters.add", "params": {"name": "R", "expression": "20 mm"}},
@@ -4148,7 +4148,7 @@ fn instructions_recipe_builds_a_parametric_shelled_box() {
 /// request in words, one flange feature with segments, and the numbers the file states.
 #[test]
 fn sheetmetal_skill_example_builds_as_documented() {
-    let doc = solidcraft_engine::doc::develop::SHEETMETAL_REFERENCE;
+    let doc = tanit_engine::doc::develop::SHEETMETAL_REFERENCE;
     let start = doc.find("{\"commands\":[").expect("the reference has a worked example");
     let end = start + doc[start..].find("```").expect("the example's code block ends");
     let example: Value = serde_json::from_str(&doc[start..end]).expect("the example is JSON");
@@ -4297,7 +4297,7 @@ fn mechanisms_skill_linked_subassembly_example_moves_as_documented() {
     let section = doc.find("## Worked example: a hinge as a linked subassembly").expect("the reference has the linked subassembly example");
     let start = section + doc[section..].find("{\"commands\":[").expect("the example's commands");
     let end = start + doc[start..].find("```").expect("the example's code block ends");
-    let dir = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-linked-example-{}", std::process::id()));
+    let dir = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-linked-example-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let folder = dir.to_string_lossy().replace('\\', "/");
@@ -4360,10 +4360,10 @@ fn mechanisms_skill_linked_subassembly_example_moves_as_documented() {
 /// that name, never the tool's id).
 #[test]
 fn every_tool_has_a_name_for_the_person_watching() {
-    use solidcraft_engine::agent_tools::{MESSAGE_TOOLS, tool_command};
+    use tanit_engine::agent_tools::{MESSAGE_TOOLS, tool_command};
     for tool in tool_definitions() {
         let name = tool["name"].as_str().unwrap();
-        assert!(tool_command(name).is_some() || MESSAGE_TOOLS.contains(&name), "tool `{name}` needs a name in solidcraft_engine::agent_tools");
+        assert!(tool_command(name).is_some() || MESSAGE_TOOLS.contains(&name), "tool `{name}` needs a name in tanit_engine::agent_tools");
     }
 }
 
@@ -4383,7 +4383,7 @@ fn skills_name_only_real_tools_and_commands() {
         include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-reporting/SKILL.md")),
         include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-reporting/reference/report-template.md")),
         include_str!(concat!(env!("OUT_DIR"), "/package-inputs/skills/tanit-sheetmetal/SKILL.md")),
-        solidcraft_engine::doc::develop::SHEETMETAL_REFERENCE,
+        tanit_engine::doc::develop::SHEETMETAL_REFERENCE,
     ];
     let mut s = server();
     let tools: Vec<String> = tool_definitions().iter().filter_map(|t| t["name"].as_str()).map(str::to_owned).collect();
@@ -4493,7 +4493,7 @@ fn running_asks_the_app() {
 /// #743: bridged to an app that has `engine.batch`, a batch is one control request.
 #[test]
 fn batch_is_one_engine_batch_call() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let reply = json!({"completed": 2, "results": [{"feature": 1, "bodies": ["B"], "created_bodies": ["B"]}, {"x": 2}], "undone": 0});
     let steps = json!([{"command": "a.one", "params": {"v": 1}}, {"command": "a.two"}]);
     let (b, body, is_error) = recorded_batch(Ok(reply.clone()), json!({"commands": steps}));
@@ -4508,7 +4508,7 @@ fn batch_is_one_engine_batch_call() {
 
 #[test]
 fn batch_reports_a_failed_engine_batch_like_before() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let reply = json!({"completed": 1, "results": [{"x": 1}], "failed": {"index": 1, "command": "a.two", "error": "boom"}, "undone": 1});
     let (b, body, is_error) = recorded_batch(Ok(reply), json!({"commands": [{"command": "a.one"}, {"command": "a.two"}]}));
     assert_eq!(methods(&b), ["engine.batch"]);
@@ -4523,7 +4523,7 @@ fn batch_reports_a_failed_engine_batch_like_before() {
 /// `engine.batch` request, and a batch that failed is not measured.
 #[test]
 fn a_bridged_batch_measures_its_expect_after_the_one_batch_call() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let steps = json!([{"command": "a.one"}]);
     let reply = json!({"completed": 1, "results": [{"x": 1}], "undone": 0});
     let mut b = Recorder { calls: Vec::new(), batch: Ok(reply.clone()) };
@@ -4547,7 +4547,7 @@ fn a_bridged_batch_measures_its_expect_after_the_one_batch_call() {
 /// completed steps undone means the design did not go back.
 #[test]
 fn a_batch_the_app_could_not_roll_back_reports_it() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let failed = |reply: Value| {
         let (_, body, is_error) = recorded_batch(Ok(reply), json!({"commands": [{"command": "a.one"}, {"command": "a.two"}]}));
         assert!(is_error);
@@ -4566,7 +4566,7 @@ fn a_batch_the_app_could_not_roll_back_reports_it() {
 
 #[test]
 fn batch_falls_back_when_the_app_lacks_engine_batch() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (b, body, is_error) = recorded_batch(
         Err("unknown method `engine.batch`".into()),
         json!({"commands": [{"command": "parameters.add"}, {"command": "parameters.list"}]}),
@@ -4579,7 +4579,7 @@ fn batch_falls_back_when_the_app_lacks_engine_batch() {
 
 #[test]
 fn bridged_rollback_batch_refuses_commands_that_can_switch_design_tabs() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     for (step, command) in [
         (json!({"command": "view.next_tab"}), "view.next_tab"),
         (json!({"command": "execute", "params": {"command": " View.Previous_Tab "}}), "view.previous_tab"),
@@ -4612,7 +4612,7 @@ fn bridged_rollback_batch_refuses_commands_that_can_switch_design_tabs() {
 
 #[test]
 fn rollback_batch_does_not_retry_a_tab_switch_refused_by_a_newer_app() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let e = "engine.batch unavailable: step 1 (view.future_tab) switches to another design";
     let (b, body, is_error) = recorded_batch(Err(e.into()), json!({"commands": [{"command": "solid.box"}, {"command": "view.future_tab"}]}));
     assert!(is_error, "{body}");
@@ -4622,8 +4622,8 @@ fn rollback_batch_does_not_retry_a_tab_switch_refused_by_a_newer_app() {
 
 #[test]
 fn bridged_rollback_batch_checks_command_ids_before_sequential_execution() {
-    solidcraft_engine_app::install();
-    let large_text = "x".repeat(solidcraft_engine::MAX_LINE / 2);
+    tanit_engine_app::install();
+    let large_text = "x".repeat(tanit_engine::MAX_LINE / 2);
     let mut oversized = json!([
         {"command": "parameters.import", "params": {"text": large_text}},
         {"command": "parameters.import", "params": {"text": large_text}},
@@ -4654,7 +4654,7 @@ fn bridged_rollback_batch_checks_command_ids_before_sequential_execution() {
 
 #[test]
 fn rollback_batch_can_still_fall_back_for_a_loader_in_the_same_design() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let e = "engine.batch unavailable: step 0 (file.insert_step) loads a file";
     let (b, body, is_error) = recorded_batch(Err(e.into()), json!({"commands": [{"command": "file.insert_step", "params": {"path": "part.step"}}]}));
     assert!(!is_error, "{body}");
@@ -4664,7 +4664,7 @@ fn rollback_batch_can_still_fall_back_for_a_loader_in_the_same_design() {
 
 #[test]
 fn batch_falls_back_while_the_agent_cursor_is_shown() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (b, body, is_error) =
         recorded_batch(Err("engine.batch unavailable: the agent cursor is shown".into()), json!({"commands": [{"command": "parameters.list"}]}));
     assert!(!is_error, "{body}");
@@ -4674,7 +4674,7 @@ fn batch_falls_back_while_the_agent_cursor_is_shown() {
 /// The app may have run the batch: sending the steps again would apply them twice.
 #[test]
 fn batch_does_not_resend_after_a_transport_error() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (b, body, is_error) =
         recorded_batch(Err("SolidCraft at 127.0.0.1:1: timed out".into()), json!({"commands": [{"command": "a.one"}, {"command": "a.two"}]}));
     assert_eq!(methods(&b), ["engine.batch"]);
@@ -4685,7 +4685,7 @@ fn batch_does_not_resend_after_a_transport_error() {
 /// A batch the user declined ran nothing: it is not reported as one that may have run.
 #[test]
 fn batch_declined_by_the_user_says_it_did_not_run() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (b, body, is_error) =
         recorded_batch(Err("not run: the user declined this call".into()), json!({"commands": [{"command": "a.one"}, {"command": "a.two"}]}));
     assert_eq!(methods(&b), ["engine.batch"]);
@@ -4696,8 +4696,8 @@ fn batch_declined_by_the_user_says_it_did_not_run() {
 /// A batch longer than one control line goes step by step instead of being refused unrun.
 #[test]
 fn batch_too_large_for_one_control_line_goes_per_step() {
-    solidcraft_engine_app::install();
-    let big = "x".repeat(solidcraft_engine::MAX_LINE);
+    tanit_engine_app::install();
+    let big = "x".repeat(tanit_engine::MAX_LINE);
     let (b, body, is_error) = recorded_batch(Ok(json!({})), json!({"commands": [{"command": "parameters.import", "params": {"text": big}}]}));
     assert!(!is_error, "{body}");
     assert!(!methods(&b).contains(&"engine.batch"), "{:?}", methods(&b));
@@ -4764,7 +4764,7 @@ fn remote_engine_batch_is_not_resent_after_a_lost_reply() {
 /// listens.
 #[test]
 fn a_bridge_made_before_the_app_runs_connects_once_it_does() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, BufReader, Write};
 
     use crate::backend::Backend;
@@ -4851,7 +4851,7 @@ fn cancel_forwards_to_the_app_and_reports() {
 /// listening, and the error says the call may have run, not just that the app is not running.
 #[test]
 fn an_app_that_quits_during_a_call_may_have_run_it() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, BufReader};
 
     use crate::backend::Backend;
@@ -4876,7 +4876,7 @@ fn an_app_that_quits_during_a_call_may_have_run_it() {
 /// again.
 #[test]
 fn an_app_with_every_connection_taken_refuses_the_call_unrun() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, BufReader, Write};
 
     use crate::backend::Backend;
@@ -4910,7 +4910,7 @@ fn an_app_with_every_connection_taken_refuses_the_call_unrun() {
 
 #[test]
 fn batch_refuses_missing_command_and_reports_app_refusal_without_did_not_answer() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, BufReader, Write};
 
     // 1. A step using `cmd` instead of `command` fails preflight cleanly before any backend call.
@@ -5102,7 +5102,7 @@ fn running() -> Value {
 /// connection (asking `control.pending`), and the call returns its real result.
 #[test]
 fn a_timed_out_request_is_waited_for_and_returns_its_result() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use crate::backend::Backend;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let polls = AtomicUsize::new(0);
@@ -5131,7 +5131,7 @@ fn a_timed_out_request_is_waited_for_and_returns_its_result() {
 /// back behind it as other calls are, and asking it leaves that request outstanding.
 #[test]
 fn running_is_asked_at_once_behind_a_request_still_running() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use crate::backend::{Backend, STILL_RUNNING};
     let (addr, seen) = scripted_app(|req| match req["method"].as_str() {
         Some("engine.execute") => running(),
@@ -5220,7 +5220,7 @@ fn running_during_a_held_batch(back_to_back: bool) -> (Vec<Value>, bool) {
 /// connection of its own, not after the batch.
 #[test]
 fn running_answers_at_once_while_a_long_batch_runs() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (order, held) = running_during_a_held_batch(false);
     assert_eq!(order, [json!(2), json!(1)], "`running` first");
     assert!(held, "the app was asked `control.running` while it held the batch");
@@ -5230,7 +5230,7 @@ fn running_answers_at_once_while_a_long_batch_runs() {
 /// the batch off its queue.
 #[test]
 fn running_sent_right_behind_a_batch_is_not_queued_behind_it() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (order, held) = running_during_a_held_batch(true);
     assert_eq!(order, [json!(2), json!(1)], "`running` first");
     assert!(held, "the app was asked `control.running` while it held the batch");
@@ -5241,7 +5241,7 @@ fn running_sent_right_behind_a_batch_is_not_queued_behind_it() {
 /// and `pending` has nothing. One that can't be cancelled is still waited for.
 #[test]
 fn cancel_frees_the_bridge_from_a_request_still_running() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use crate::backend::{Backend, STILL_RUNNING};
     use std::sync::atomic::{AtomicBool, Ordering};
     let stuck = std::sync::Arc::new(AtomicBool::new(false));
@@ -5284,7 +5284,7 @@ fn cancel_frees_the_bridge_from_a_request_still_running() {
 /// its result once it lands, on the same connection.
 #[test]
 fn a_request_still_running_is_left_to_the_pending_tool() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use crate::backend::{Backend, STILL_RUNNING};
     use std::sync::atomic::{AtomicBool, Ordering};
     let done = std::sync::Arc::new(AtomicBool::new(false));
@@ -5393,7 +5393,7 @@ fn stub_batch(fail: Vec<(&'static str, String)>, restore_ok: bool, rollback: boo
 /// step still running in the app counts as applied unless the rollback took it back.
 #[test]
 fn a_failed_batch_reports_what_really_happened() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let still = format!("{} `engine.execute` (parameters.change) is still running in the app", crate::backend::STILL_RUNNING);
     // Still running, and the rollback could not restore the checkpoint.
     let (b, body) = stub_batch(vec![("parameters.change", still.clone())], false, true);
@@ -5434,8 +5434,8 @@ fn a_failed_batch_reports_what_really_happened() {
 /// fails before anything runs.
 #[test]
 fn batch_runs_a_script_file() {
-    use solidcraft_engine::io::vfs::PathScope;
-    let base = solidcraft_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-script-{}", std::process::id()));
+    use tanit_engine::io::vfs::PathScope;
+    let base = tanit_engine::io::vfs::temp_dir().join(format!("solidcraft-mcp-script-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let (root, out) = (base.join("root"), base.join("out"));
     std::fs::create_dir_all(&root).unwrap();
@@ -5449,7 +5449,7 @@ fn batch_runs_a_script_file() {
         {"command": "set_parameter", "params": {"name": "w", "value": 20}},
         {"command": "solid.box", "params": {"length": "w", "width": 10, "height": 10}},
     ]);
-    let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_path_scope(Some(PathScope::new([root.clone()])));
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_path_scope(Some(PathScope::new([root.clone()])));
     let array = file(&root, "steps.json", &steps.to_string());
     let r = tool(&mut s, "batch", json!({"path": array}));
     assert_eq!((&r["completed"], &r["results"][0]["value"]), (&json!(2), &json!(20.0)), "{r}");
@@ -5489,7 +5489,7 @@ fn batch_runs_a_script_file() {
 /// steps fail the batch before anything is sent.
 #[test]
 fn batch_steps_may_name_tools() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let catalog = json!([{"id": "solid.box", "label": "Box", "tab": "SOLID", "panel": "CREATE"}, {"id": "sketch.line", "label": "Line", "tab": "SKETCH", "panel": "CREATE"}]);
     let reply = json!({"completed": 3, "results": [catalog, {"value": 40}, {"value": 20}], "undone": 0});
     let steps = json!([
@@ -5557,7 +5557,7 @@ fn open_takes_the_kicad_board_options_of_doc_open() {
     let listed = call(&mut s, 1, "tools/list", json!({}));
     let open = listed["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "open").unwrap().clone();
     let properties = &open["inputSchema"]["properties"];
-    let published = solidcraft_engine::schema::file::kicad_open_properties();
+    let published = tanit_engine::schema::file::kicad_open_properties();
     assert!(!published.is_empty());
     for (name, schema) in &published {
         assert_eq!(&properties[name.as_str()], schema, "`{name}` is doc.open's own");
@@ -5621,8 +5621,8 @@ fn describe_command_and_strict_parameter_checking() {
     assert!(d["input"]["properties"].get("operation").is_some(), "{d}");
     assert!(d["output"]["properties"].get("created_bodies").is_some(), "{d}");
 
-    let mut headless = Headless::new(solidcraft_engine_app::session());
-    headless.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    let mut headless = Headless::new(tanit_engine_app::session());
+    headless.session.param_check = tanit_engine::schema::ParamCheck::Strict;
     let mut s = Server::new(Box::new(headless));
     call(&mut s, 1, "initialize", json!({"protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}));
     let r = raw_tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 5, "width": 5, "height": 5, "operaton": "cut"}}));
@@ -5640,8 +5640,8 @@ fn describe_command_and_strict_parameter_checking() {
 /// unchecked.
 #[test]
 fn a_bridged_server_checks_calls_at_its_param_check_level() {
-    solidcraft_engine_app::install();
-    use solidcraft_engine::schema::ParamCheck;
+    tanit_engine_app::install();
+    use tanit_engine::schema::ParamCheck;
     let (addr, seen) = scripted_app(|req| match req["method"].as_str() {
         Some("engine.batch") => {
             let n = req["params"]["commands"].as_array().map_or(0, Vec::len);
@@ -5666,7 +5666,7 @@ fn a_bridged_server_checks_calls_at_its_param_check_level() {
     assert_eq!(sent("engine.execute solid.box"), 0, "refused unsent");
     // A body command with no contract yet: the first stands for them all, so converting a command
     // doesn't break this.
-    let unchecked = solidcraft_engine_app::command_specs().into_iter().find(|c| c.contract.is_none() && c.id.starts_with("solid."));
+    let unchecked = tanit_engine_app::command_specs().into_iter().find(|c| c.contract.is_none() && c.id.starts_with("solid."));
     if let Some(id) = unchecked.map(|c| c.id) {
         let r = raw_tool(&mut s, "execute", json!({"command": id, "params": {"nonsense": 1}}));
         assert_ne!(r["result"]["isError"], json!(true), "{id}: {r}");
@@ -5708,8 +5708,8 @@ fn a_bridged_server_checks_calls_at_its_param_check_level() {
 /// refused, and its answer is the one the agent sees.
 #[test]
 fn a_bridged_server_leaves_the_check_to_an_app_that_makes_it() {
-    solidcraft_engine_app::install();
-    use solidcraft_engine::schema::ParamCheck;
+    tanit_engine_app::install();
+    use tanit_engine::schema::ParamCheck;
     let levels = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
     let log = levels.clone();
     let (addr, seen) = scripted_app(move |req| {
@@ -5753,8 +5753,8 @@ fn a_bridged_server_leaves_the_check_to_an_app_that_makes_it() {
 /// call may have run unchecked, and from then on the server checks the calls itself.
 #[test]
 fn a_bridged_server_at_strict_refuses_an_unconfirmed_reply() {
-    solidcraft_engine_app::install();
-    use solidcraft_engine::schema::ParamCheck;
+    tanit_engine_app::install();
+    use tanit_engine::schema::ParamCheck;
     for echo in [Value::Null, json!("off")] {
         let (addr, seen) = scripted_app(move |req| match req["method"].as_str() {
             Some("control.capabilities") => json!({"ok": true, "result": {"param_check": ["off", "warn", "strict"]}}),
@@ -5781,7 +5781,7 @@ fn auto_session_bridges_to_a_late_app_only_while_empty() {
     // A port nothing listens on: the bridge exists, its calls say the app is not running.
     let port = Rc::new(Cell::new(None::<u16>));
     let seen = port.clone();
-    let mut s = Server::new(Box::new(crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || seen.get()), None)));
+    let mut s = Server::new(Box::new(crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || seen.get()), None)));
     let text = |r: &Value| r["result"]["content"].as_array().unwrap().iter().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n");
 
     let r = raw_tool(&mut s, "list_commands", json!({}));
@@ -5796,17 +5796,17 @@ fn auto_session_bridges_to_a_late_app_only_while_empty() {
     assert!(s.backend().has_ui());
     assert!(s.backend().describe().contains("connected to the SolidCraft app"));
     // The headless session's `--param-check` level goes on checking the bridged calls.
-    let mut headless = Headless::new(solidcraft_engine_app::session());
-    headless.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    let mut headless = Headless::new(tanit_engine_app::session());
+    headless.session.param_check = tanit_engine::schema::ParamCheck::Strict;
     let mut strict = Server::new(Box::new(crate::Auto::new(headless, Box::new(|| Some(1)), None)));
     raw_tool(&mut strict, "inspect_design", json!({}));
     assert!(strict.backend().has_ui());
-    assert_eq!(strict.backend().param_check(), solidcraft_engine::schema::ParamCheck::Strict);
+    assert_eq!(strict.backend().param_check(), tanit_engine::schema::ParamCheck::Strict);
 
     // With work in the headless session, the app showing up changes nothing.
     port.set(None);
     let mut s = Server::new(Box::new(crate::Auto::new(
-        Headless::new(solidcraft_engine_app::session()),
+        Headless::new(tanit_engine_app::session()),
         Box::new({
             let p = port.clone();
             move || p.get()
@@ -5835,7 +5835,7 @@ fn auto_session_stays_headless_after_new_design() {
     // 1) Headless work followed by `new_design` stays headless even after an app starts.
     let port = Rc::new(Cell::new(None::<u16>));
     let seen = port.clone();
-    let mut s = Server::new(Box::new(crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || seen.get()), None)));
+    let mut s = Server::new(Box::new(crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || seen.get()), None)));
     let r = raw_tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
     assert_ne!(r["result"]["isError"], json!(true), "{r}");
     let r = raw_tool(&mut s, "new_design", json!({"name": "PartB"}));
@@ -5848,7 +5848,7 @@ fn auto_session_stays_headless_after_new_design() {
     // 2) Calling `new_design` directly from a fresh headless session also commits the session to headless.
     let port = Rc::new(Cell::new(None::<u16>));
     let seen = port.clone();
-    let mut s = Server::new(Box::new(crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || seen.get()), None)));
+    let mut s = Server::new(Box::new(crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || seen.get()), None)));
     let r = raw_tool(&mut s, "new_design", json!({}));
     assert_ne!(r["result"]["isError"], json!(true), "{r}");
     port.set(Some(1));
@@ -5860,7 +5860,7 @@ fn auto_session_stays_headless_after_new_design() {
     // still commits the session to headless (its `file.new` effect was kept on the session).
     let port = Rc::new(Cell::new(None::<u16>));
     let seen = port.clone();
-    let mut auto = crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || seen.get()), None);
+    let mut auto = crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || seen.get()), None);
     let err = auto.call("engine.script", json!({"commands": [{"command": "file.new", "params": {}}, {"command": "no.such.command", "params": {}}]}));
     assert!(err.is_err(), "expected failing script step: {err:?}");
     port.set(Some(1));
@@ -5871,7 +5871,7 @@ fn auto_session_stays_headless_after_new_design() {
     // so a desktop app appearing afterward can still take over.
     let port = Rc::new(Cell::new(None::<u16>));
     let seen = port.clone();
-    let mut auto = crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || seen.get()), None);
+    let mut auto = crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || seen.get()), None);
     let err = auto.call("engine.script", json!({"commands": [{"command": "no.such.command", "params": {}}, {"command": "file.new", "params": {}}]}));
     assert!(err.is_err(), "expected failing script step: {err:?}");
     port.set(Some(1));
@@ -5884,7 +5884,7 @@ fn batch_keeps_the_auto_session_it_was_checked_in() {
     use crate::Backend;
     let mut ready = false;
     let mut backend =
-        crate::Auto::new(Headless::new(solidcraft_engine_app::session()), Box::new(move || std::mem::replace(&mut ready, true).then_some(1)), None);
+        crate::Auto::new(Headless::new(tanit_engine_app::session()), Box::new(move || std::mem::replace(&mut ready, true).then_some(1)), None);
     let r = crate::tools::call_tool(
         &mut backend,
         "batch",
@@ -5907,7 +5907,7 @@ fn plain_headless_adds_no_notice() {
 
 /// A design with one 720-point sketch extruded into Body1, on a server with these options.
 fn server_with_big_sketch(options: crate::Options) -> Server {
-    let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_options(options);
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_options(options);
     let points: Vec<[f64; 2]> = (0..720)
         .map(|i| {
             let t = f64::from(i) / 720.0 * std::f64::consts::TAU;
@@ -6011,7 +6011,7 @@ fn compact_inspect_design_summarises_sketches_unless_asked() {
     );
     // Arguments are checked against the tools as listed: `bodies` only with compact output.
     let bodies = json!({"bodies": ["Body1"]});
-    let check = |options| solidcraft_mcp_server::check_arguments(&crate::tool_definitions_with(options), "inspect_design", &bodies);
+    let check = |options| tanit_mcp_server::check_arguments(&crate::tool_definitions_with(options), "inspect_design", &bodies);
     assert!(check(crate::Options { compact: true, ..Default::default() }).is_ok());
     assert!(check(crate::Options::default()).is_err_and(|e| e.contains("bodies")));
 
@@ -6084,7 +6084,7 @@ fn inspect_design_is_compact(s: &mut Server) -> bool {
 fn compact_output_follows_the_apps_preference() {
     let asked = std::rc::Rc::new(std::cell::Cell::new(0));
     let app = |replies: Vec<Result<Option<Value>, String>>| {
-        Box::new(AppWithPrefs { inner: Headless::new(solidcraft_engine_app::session()), replies, asked: asked.clone() }) as Box<dyn crate::Backend>
+        Box::new(AppWithPrefs { inner: Headless::new(tanit_engine_app::session()), replies, asked: asked.clone() }) as Box<dyn crate::Backend>
     };
     let not_running = Err(format!("{} 127.0.0.1:7878 (refused)", crate::backend::NOT_RUNNING));
 
@@ -6571,7 +6571,7 @@ fn app_management_is_not_resent_after_a_lost_reply() {
 
 #[test]
 fn ordinary_tool_calls_do_not_look_up_plugin_tools() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (addr, seen) = scripted_app(|req| {
         assert_ne!(req["params"]["command"], "plugin.tools", "an ordinary call must not query plugins");
         json!({"ok": true, "result": {"plugin_tools": true}})
@@ -6590,7 +6590,7 @@ fn ordinary_tool_calls_do_not_look_up_plugin_tools() {
 
 #[test]
 fn plugin_listing_without_an_advertised_capability_keeps_the_session_working() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     for capabilities in [
         json!({"ok": true, "result": {}}),
         json!({"ok": true, "result": {"plugin_tools": false}}),
@@ -6619,7 +6619,7 @@ fn plugin_listing_without_an_advertised_capability_keeps_the_session_working() {
 
 #[test]
 fn advertised_remote_plugin_tools_are_read_afresh_for_listings_and_calls() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let enabled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
     let installed = enabled.clone();
     let (addr, seen) = scripted_app(move |req| {
@@ -6731,7 +6731,7 @@ fn plugin_panel_row_action_runs_the_same_entry_over_mcp() {
             "bind":"/jobs","row_id":"id","columns":[{"key":"state","label":"state","unit":null}],"select":"single","on_select":"make","on_edit":"make"
         }}}]}}],"workspaces":[]}
     }});
-    let (package, version) = solidcraft_engine::plugin::API.split_once('@').unwrap();
+    let (package, version) = tanit_engine::plugin::API.split_once('@').unwrap();
     let source = include_str!("../../craft-plugin-wasm/src/ui_fixture.wat")
         .replace("__PACKAGE__", package)
         .replace("__VERSION__", version)
@@ -6741,23 +6741,23 @@ fn plugin_panel_row_action_runs_the_same_entry_over_mcp() {
         .replace("__ARGS_LEN__", "2");
     std::fs::write(folder.join("plugin.json"), manifest.to_string()).unwrap();
     std::fs::write(folder.join("plugin.wasm"), wat::parse_str(source).unwrap()).unwrap();
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.plugin_state.plugins_dir = Some(root.clone());
     let mut backend = Headless::new(session);
     let initial = crate::call_tool(&mut backend, "sample.make", &json!({"panel":"jobs","event":"refresh"}));
     assert_ne!(initial["isError"], true, "{initial}");
     backend.session.merge_plugin_panel_data();
-    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&solidcraft_engine::plugin::ui::UiValue::Text("ready".into())));
-    let described = solidcraft_engine::plugin::describe_entry(&backend.session, "sample.make").unwrap().unwrap();
+    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&tanit_engine::plugin::ui::UiValue::Text("ready".into())));
+    let described = tanit_engine::plugin::describe_entry(&backend.session, "sample.make").unwrap().unwrap();
     assert!(described.pointer("/input/properties/ui_event").is_some(), "the explicit event envelope is discoverable");
-    backend.session.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    backend.session.param_check = tanit_engine::schema::ParamCheck::Strict;
     let event = json!({"panel":"jobs","event":"edit","path":"/jobs","row":"op1","value":null});
-    let approval = solidcraft_engine::plugin::read_package(&folder.to_string_lossy()).unwrap().approval;
+    let approval = tanit_engine::plugin::read_package(&folder.to_string_lossy()).unwrap().approval;
     let posted =
         crate::call_tool(&mut backend, "execute", &json!({"command":"sample.make","params":{"approval":approval,"params":event,"ui_event":event}}));
     assert_ne!(posted["isError"], true, "{posted}");
     backend.session.merge_plugin_panel_data();
-    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&solidcraft_engine::plugin::ui::UiValue::Text("posted".into())));
+    assert_eq!(backend.session.plugin_panels()[0].data.get("/jobs/0/state"), Some(&tanit_engine::plugin::ui::UiValue::Text("posted".into())));
     assert!(backend.session.doc.features.is_empty(), "read entry updates panels without editing the design");
     std::fs::remove_dir_all(root).unwrap();
 }
@@ -6791,13 +6791,10 @@ fn installed_plugins_are_listed_and_called_as_tools_until_removed() {
         "runtime":{"module":"plugin.wasm","commands":[],"entries":[{"name":"save","kind":"exporter","extensions":["out"],
         "input_schema":{"type":"object","properties":{"precision":{"type":"integer","minimum":1}}}}]}}),
     );
-    let mut session = solidcraft_engine_app::session();
+    let mut session = tanit_engine_app::session();
     session.plugin_state.plugins_dir = Some(plugins.clone());
     // Grants approved for an older package: this one needs approving again.
-    session
-        .plugin_state
-        .grants
-        .insert("gears".into(), solidcraft_engine::plugin::Grants { package_hash: Some("older".into()), ..Default::default() });
+    session.plugin_state.grants.insert("gears".into(), tanit_engine::plugin::Grants { package_hash: Some("older".into()), ..Default::default() });
     let mut s = Server::new(Box::new(Headless::new(session)));
     let listed = call(&mut s, 1, "tools/list", json!({}));
     let tools = listed["result"]["tools"].as_array().unwrap();
@@ -6958,7 +6955,7 @@ fn the_instructions_tell_the_agent_to_use_the_selection() {
 #[test]
 fn inspect_design_lists_repeated_body_placements_and_filters_their_world_names() {
     for opts in [crate::Options::default(), crate::Options { compact: true, ..Default::default() }] {
-        let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_options(opts);
+        let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_options(opts);
         let exec = |s: &mut Server, command: &str, params: Value| tool(s, "execute", json!({"command":command, "params":params}));
         let part = exec(&mut s, "component.create", json!({"name":"Part", "grounded":false}));
         exec(&mut s, "solid.box", json!({"corner":[0,0,0], "length":10, "width":20, "height":30, "body_name":"Box", "name":"MadeBox"}));
@@ -7353,7 +7350,7 @@ fn batch_dry_run_refuses_disk_writing_and_external_steps_without_touching_disk_o
     let mut s = server();
     tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 10, "height": 10}}));
     let before = tool(&mut s, "inspect_design", json!({"measure": false, "sketches": false}));
-    let dir = tempfile::tempdir_in(solidcraft_engine::io::vfs::temp_dir()).unwrap();
+    let dir = tempfile::tempdir_in(tanit_engine::io::vfs::temp_dir()).unwrap();
     let sc_path = dir.path().join("dry.sc");
     let step_path = dir.path().join("dry.step");
     let stl_path = dir.path().join("dry.stl");
@@ -7435,7 +7432,7 @@ fn batch_dry_run_default_and_false_preserve_normal_behavior() {
     assert_eq!(tool(&mut s, "inspect_design", json!({"measure": false}))["undo"], 1);
 
     // Explicit `dry_run: false` keeps edits and allows `save`.
-    let dir = tempfile::tempdir_in(solidcraft_engine::io::vfs::temp_dir()).unwrap();
+    let dir = tempfile::tempdir_in(tanit_engine::io::vfs::temp_dir()).unwrap();
     let saved = dir.path().join("kept.sc");
     let r2 = tool(
         &mut s,
@@ -7581,7 +7578,7 @@ fn batch_report_gives_the_volume_a_parameter_moved_and_the_feature_it_broke() {
 
 #[test]
 fn batch_report_on_a_bridged_app_reads_the_design_around_the_one_engine_batch_call() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let reply = json!({"completed": 2, "results": [{"feature": 1}, {"body_count": 1}], "undone": 0});
     let steps = json!([{"command": "solid.box"}, {"command": "inspect.measure"}]);
     let reads = ["document.inspect", "engine.execute", "engine.execute", "engine.execute"];
@@ -7629,7 +7626,7 @@ fn batch_report_on_a_bridged_app_reads_the_design_around_the_one_engine_batch_ca
 
 #[test]
 fn batch_dry_run_works_on_bridged_app_with_and_without_engine_batch_and_reports_restore_failure() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     // Bridged app WITH `engine.batch`: takes checkpoint, runs one `engine.batch`, then restores checkpoint.
     let reply = json!({"completed": 2, "results": [{"feature": 1}, {"body_count": 1}], "undone": 0});
     let steps = json!([{"command": "solid.box"}, {"command": "inspect.measure"}]);
@@ -7747,7 +7744,7 @@ fn batch_emits_progress_notifications_for_string_and_integer_tokens_and_none_wit
 /// `_meta.progressToken` is supplied, and emit none when `_meta.progressToken` is omitted.
 #[test]
 fn bridged_pending_wait_emits_progress_notifications_when_progress_token_supplied() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
@@ -7804,7 +7801,7 @@ fn bridged_pending_wait_emits_progress_notifications_when_progress_token_supplie
 /// `Remote::side_channel()` → `control.cancel` and ignores mismatched `requestId`s.
 #[test]
 fn notifications_cancelled_out_of_band_cancels_matching_bridged_call_and_ignores_mismatch() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, Write};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -7911,7 +7908,7 @@ fn notifications_cancelled_aborts_local_headless_batch_and_rolls_back() {
     }
 
     let step0_done = Arc::new(AtomicBool::new(false));
-    let backend = GatedBatchBackend { headless: Headless::new(solidcraft_engine_app::session()), step0_done: step0_done.clone(), cancel_flag: None };
+    let backend = GatedBatchBackend { headless: Headless::new(tanit_engine_app::session()), step0_done: step0_done.clone(), cancel_flag: None };
     let (stdin, mut to_server) = std::io::pipe().unwrap();
     let (from_server, stdout) = std::io::pipe().unwrap();
     let server_thread = std::thread::spawn(move || {
@@ -7974,7 +7971,7 @@ fn notifications_cancelled_aborts_local_headless_batch_and_rolls_back() {
 #[test]
 fn structured_results_carry_the_reply_as_data() {
     let structured = crate::Options { structured: true, ..Default::default() };
-    let mut s = Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_options(structured);
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_options(structured);
     let made = raw_tool(&mut s, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 20, "height": 30}}));
     let r = &made["result"];
     assert_ne!(r["isError"], json!(true), "{r}");
@@ -7991,7 +7988,7 @@ fn structured_results_carry_the_reply_as_data() {
     assert!(refused["result"]["structuredContent"]["result"].as_str().is_some_and(|m| m.contains("no_such_command")), "{refused}");
 
     // Off: no structured copy on a success, as before.
-    let mut plain = Server::new(Box::new(Headless::new(solidcraft_engine_app::session())));
+    let mut plain = Server::new(Box::new(Headless::new(tanit_engine_app::session())));
     let made = raw_tool(&mut plain, "execute", json!({"command": "solid.box", "params": {"length": 10, "width": 20, "height": 30}}));
     assert!(made["result"].get("structuredContent").is_none(), "{made}");
 }
@@ -8009,7 +8006,7 @@ fn structured_results_keep_notes_and_existing_keys() {
 }
 
 fn core_server() -> Server {
-    Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_options(crate::Options { core_tools: true, ..Default::default() })
+    Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_options(crate::Options { core_tools: true, ..Default::default() })
 }
 
 /// The core listing has the command search and call pair and the session tools, nothing else;
@@ -8095,7 +8092,7 @@ fn core_listing_exposes_assistant_tools_for_external_desktop_clients_only() {
     };
 
     let mut external = Server::new(Box::new(DesktopCoreBackend {
-        headless: Headless::new(solidcraft_engine_app::session()),
+        headless: Headless::new(tanit_engine_app::session()),
         in_app_assistant: false,
         fail_app_options: false,
     }))
@@ -8110,7 +8107,7 @@ fn core_listing_exposes_assistant_tools_for_external_desktop_clients_only() {
     assert_eq!(external_names.len(), crate::CORE_TOOLS.len() + crate::ASSISTANT_TOOLS.len());
 
     let mut in_app = Server::new(Box::new(DesktopCoreBackend {
-        headless: Headless::new(solidcraft_engine_app::session()),
+        headless: Headless::new(tanit_engine_app::session()),
         in_app_assistant: true,
         fail_app_options: false,
     }))
@@ -8119,7 +8116,7 @@ fn core_listing_exposes_assistant_tools_for_external_desktop_clients_only() {
     assert_eq!(in_app_names, crate::CORE_TOOLS);
 
     let mut unavailable = Server::new(Box::new(DesktopCoreBackend {
-        headless: Headless::new(solidcraft_engine_app::session()),
+        headless: Headless::new(tanit_engine_app::session()),
         in_app_assistant: false,
         fail_app_options: true,
     }))
@@ -8143,7 +8140,7 @@ fn core_instructions_name_only_listed_tools() {
     // `save` and `set_parameter` are named as batch steps, which they can be.
     for name in named {
         let known = if name.contains('.') {
-            solidcraft_engine_app::find_command(name).is_some()
+            tanit_engine_app::find_command(name).is_some()
         } else {
             crate::CORE_TOOLS.contains(&name) || ["save", "set_parameter"].contains(&name)
         };
@@ -8285,7 +8282,7 @@ fn resource_subscribe_and_unsubscribe_validate_uris_and_enforce_limit() {
     assert!(bounded.subscribe("solidcraft://item/0").is_ok());
     // A 257th distinct URI is refused with InvalidParams.
     let err = bounded.subscribe("solidcraft://item/256").unwrap_err();
-    assert!(matches!(err, solidcraft_mcp_server::ResourceError::InvalidParams(_)), "{err:?}");
+    assert!(matches!(err, tanit_mcp_server::ResourceError::InvalidParams(_)), "{err:?}");
     assert!(bounded.unsubscribe("solidcraft://item/0"));
     assert!(bounded.subscribe("solidcraft://item/256").is_ok());
 
@@ -8332,8 +8329,7 @@ fn mutating_tools_emit_resource_list_changed_and_updated_notifications() {
 
     let seen: Rc<RefCell<Vec<Value>>> = Rc::new(RefCell::new(Vec::new()));
     let sink = seen.clone();
-    let mut s =
-        Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_notification_sink(move |note| sink.borrow_mut().push(note));
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_notification_sink(move |note| sink.borrow_mut().push(note));
     let take = |seen: &Rc<RefCell<Vec<Value>>>| std::mem::take(&mut *seen.borrow_mut());
 
     // Subscribe to both design and static command catalog.
@@ -8432,8 +8428,7 @@ fn read_only_and_rolled_back_calls_emit_zero_spurious_notifications() {
 
     let seen: Rc<RefCell<Vec<Value>>> = Rc::new(RefCell::new(Vec::new()));
     let sink = seen.clone();
-    let mut s =
-        Server::new(Box::new(Headless::new(solidcraft_engine_app::session()))).with_notification_sink(move |note| sink.borrow_mut().push(note));
+    let mut s = Server::new(Box::new(Headless::new(tanit_engine_app::session()))).with_notification_sink(move |note| sink.borrow_mut().push(note));
 
     assert!(s.handle_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
     assert_eq!(call(&mut s, 1, "resources/subscribe", json!({"uri": "solidcraft://design"}))["result"], json!({}));
@@ -8555,7 +8550,7 @@ fn remote_external_changes_emit_resource_notifications_via_poll_and_serve() {
 /// MCP loop, instead of stalling behind it until deadline exceeded.
 #[test]
 fn side_call_serves_document_list_concurrently_while_slow_open_is_in_flight() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, Write};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -8638,7 +8633,7 @@ fn side_call_serves_document_list_concurrently_while_slow_open_is_in_flight() {
 /// session with no thread to read on is an error, not a panic (#26214).
 #[test]
 fn a_side_call_the_system_gives_no_thread_takes_its_turn() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, Write};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -8787,7 +8782,7 @@ fn a_side_call_with_arguments_its_tool_refuses_is_refused_not_run_without_them()
 /// `component.link_mode` call is blocked in flight on `scripted_app`, never stalling behind it.
 #[test]
 fn side_call_serves_measure_joint_list_and_component_links_concurrently_while_link_mode_is_in_flight() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::collections::HashMap;
     use std::io::{BufRead, Write};
     use std::sync::Arc;
@@ -8888,7 +8883,7 @@ fn side_call_serves_measure_joint_list_and_component_links_concurrently_while_li
 
 #[test]
 fn side_call_and_remote_read_only_classification_stay_aligned() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let read_only_commands = [
         "document.list",
         "document.revision",
@@ -8977,7 +8972,7 @@ fn side_call_and_remote_read_only_classification_stay_aligned() {
 
 #[test]
 fn document_argument_targets_remote_calls_and_guards_headless() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     for compact in [false, true] {
         let defs = crate::tool_definitions_with(crate::Options { compact, ..Default::default() });
         for name in ["execute", "batch", "inspect_design", "measure", "screenshot"] {
@@ -9004,7 +8999,7 @@ fn document_argument_targets_remote_calls_and_guards_headless() {
     assert_ne!(r["isError"], true, "{r}");
     let _log = seen.lock().unwrap();
 
-    let mut headless = Server::new(Box::new(crate::Headless::new(solidcraft_engine_app::session())));
+    let mut headless = Server::new(Box::new(crate::Headless::new(tanit_engine_app::session())));
     let bad = raw_tool(&mut headless, "inspect_design", json!({"document": "other-tab", "measure": false}));
     assert_eq!(bad["result"]["isError"], true, "{bad}");
     let matching_id = {
@@ -9021,7 +9016,7 @@ fn document_argument_targets_remote_calls_and_guards_headless() {
 /// that tab is closed the call is refused instead of acting on another design.
 #[test]
 fn bridged_calls_without_document_act_on_the_tab_this_client_turned_to() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::sync::{Arc, Mutex};
     // The window: its open tabs, the tab it shows, and how many designs it made.
     let window = Arc::new(Mutex::new((vec!["first".to_string()], "first".to_string(), 0usize)));
@@ -9250,7 +9245,7 @@ fn remote_control_subscribe_pushes_changes_without_idle_revision_polling() {
 
 #[test]
 fn local_and_read_only_tools_skip_document_revision_polling() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
 
@@ -9339,7 +9334,7 @@ fn local_and_read_only_tools_skip_document_revision_polling() {
 
 #[test]
 fn custom_backend_subscribe_changes_and_closed_fallback_work_in_serve() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     use std::io::{BufRead, Write};
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
     use std::sync::{Arc, mpsc};
@@ -9470,7 +9465,7 @@ fn custom_backend_subscribe_changes_and_closed_fallback_work_in_serve() {
 
 #[test]
 fn document_scoped_batch_preserves_explicit_app_refusal() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (addr, seen) = scripted_app(|req| match req["method"].as_str() {
         Some("engine.batch") => {
             assert_eq!(req["params"]["document"], json!("bg-1"), "{req:?}");

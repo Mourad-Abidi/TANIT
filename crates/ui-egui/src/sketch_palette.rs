@@ -21,10 +21,10 @@ use std::cell::Cell;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
+use tanit_engine::Sel;
 
 use crate::SolveApp;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub(crate) const INSTANCE_ID: &str = "sketch-options";
 
@@ -77,13 +77,13 @@ pub const TOGGLES: &[(&str, &str)] = &[
 
 /// Does the sketch hold any geometry of its own: a drawn curve or a 3D curve? Projected curves
 /// and the origin are held in place and do not count.
-pub fn has_geometry(sketch: &solidcraft_engine::sketch::Sketch) -> bool {
+pub fn has_geometry(sketch: &tanit_engine::sketch::Sketch) -> bool {
     sketch.curves.iter().any(|c| c.link.is_none()) || sketch.wires.iter().any(|w| w.link.is_none())
 }
 
 /// Nothing the user added: no curve, 3D curve, constraint or dimension, pattern, projection,
 /// text or offset, and no point but the fixed origin.
-pub fn is_blank(sketch: &solidcraft_engine::sketch::Sketch) -> bool {
+pub fn is_blank(sketch: &tanit_engine::sketch::Sketch) -> bool {
     !has_geometry(sketch)
         && sketch.constraints.is_empty()
         && sketch.patterns.is_empty()
@@ -165,7 +165,7 @@ pub fn toggle_construction(app: &mut SolveApp) {
 
 /// Commands that create sketch curves and inherit the drawing line type.
 fn takes_drawing_line_type(id: &str) -> bool {
-    solidcraft_engine::find_command(id).is_some_and(|c| c.tab == "SKETCH" && c.panel == "CREATE")
+    tanit_engine::find_command(id).is_some_and(|c| c.tab == "SKETCH" && c.panel == "CREATE")
         || matches!(
             id,
             "sketch.project"
@@ -194,7 +194,7 @@ pub fn construction_policy(app: &SolveApp, id: &str, params: &mut Value) {
 
 /// Curves a drawing command just made take the drawing line type.
 pub fn apply_mode(app: &mut SolveApp, id: &str, result: &Value) {
-    if solidcraft_engine::cmd::construction_line_mode(id).is_some() {
+    if tanit_engine::cmd::construction_line_mode(id).is_some() {
         return;
     }
     let m = mode(app);
@@ -222,7 +222,7 @@ pub fn apply_mode(app: &mut SolveApp, id: &str, result: &Value) {
                 ss.sketch
                     .curve_index(c)
                     .and_then(|i| ss.sketch.curves.get(i))
-                    .is_some_and(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { .. }))
+                    .is_some_and(|c| matches!(c.kind, tanit_engine::sketch::CurveKind::Line { .. }))
             })
             .cloned()
             .collect()
@@ -292,7 +292,7 @@ pub fn set_linetype(app: &mut SolveApp, kind: u8) {
                 ss.sketch
                     .curve_index(id)
                     .and_then(|i| ss.sketch.curves.get(i))
-                    .is_some_and(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { .. }))
+                    .is_some_and(|c| matches!(c.kind, tanit_engine::sketch::CurveKind::Line { .. }))
             })
             .cloned()
             .collect()
@@ -343,7 +343,7 @@ pub fn image_tool(app: &SolveApp) -> bool {
 
 /// The panel while Canvas or Decal runs with no sketch open: the tool's name, and its frame mode.
 fn image_tool_presentation(app: &SolveApp) -> Option<crate::panel_runtime::PanelPresentation> {
-    let spec = solidcraft_engine::find_command(app.tool.as_ref()?.cmd)?;
+    let spec = tanit_engine::find_command(app.tool.as_ref()?.cmd)?;
     Some(crate::panel_runtime::PanelPresentation {
         title: app.tr_command(spec.id, spec.label).to_owned(),
         icon: spec.icon.into(),
@@ -400,7 +400,7 @@ const BLEND_CURVE: &str = "sketch.blend_curve";
 /// The levels a sketch blend curve offers: what the active kernel builds for one
 /// (`Construction::BlendCurve`), Tangent (G1) to Smooth curvature change (G4) in solidcore.
 pub(crate) fn blend_curve_levels() -> crate::ui_kit::continuity::Levels {
-    use solidcraft_engine::kernel::{Builds as _, Construction};
+    use tanit_engine::kernel::{Builds as _, Construction};
     crate::dialogs_surface::levels(&Construction::BlendCurve.offered())
 }
 
@@ -461,7 +461,7 @@ fn section_alias(name: &str, title: &str) {
 /// Count the sketch's independent input coordinates and radii before constraints. The solver
 /// stores remaining DOF but no total: fixed/projected inputs are constants, not free variables.
 /// Arc endpoints already supply their radii through coordinates, as in the solver's layout.
-fn unconstrained_total(sketch: &solidcraft_engine::sketch::Sketch) -> usize {
+fn unconstrained_total(sketch: &tanit_engine::sketch::Sketch) -> usize {
     let coordinates = sketch.points.iter().filter(|p| !p.fixed && p.link.is_none()).count().saturating_mul(2);
     let radii = sketch
         .curves
@@ -469,7 +469,7 @@ fn unconstrained_total(sketch: &solidcraft_engine::sketch::Sketch) -> usize {
         .filter(|c| {
             !c.fixed
                 && c.link.is_none()
-                && matches!(c.kind, solidcraft_engine::sketch::CurveKind::Circle { .. } | solidcraft_engine::sketch::CurveKind::Ellipse { .. })
+                && matches!(c.kind, tanit_engine::sketch::CurveKind::Circle { .. } | tanit_engine::sketch::CurveKind::Ellipse { .. })
         })
         .count();
     coordinates.saturating_add(radii)
@@ -489,13 +489,13 @@ fn constraint_status(remaining: usize, solved: bool, geometry: bool) -> String {
     if !solved || !geometry || remaining == 0 {
         crate::i18n::tr_dyn(&dof_text(remaining, solved, geometry))
     } else {
-        solidcraft_ui_text::format(if remaining == 1 { "sketch.dof_left_one" } else { "sketch.dof_left" }, &[("count", &remaining.to_string())])
+        tanit_ui_text::format(if remaining == 1 { "sketch.dof_left_one" } else { "sketch.dof_left" }, &[("count", &remaining.to_string())])
     }
 }
 
 /// The active sketch supplies presentation while the host retains placement.
 pub(crate) fn shared_presentation(app: &SolveApp) -> Option<crate::panel_runtime::PanelPresentation> {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     if !editing(app) {
         return if image_tool(app) { image_tool_presentation(app) } else { crate::assemble_snap::presentation(app) };
     }
@@ -518,7 +518,7 @@ pub(crate) fn shared_presentation(app: &SolveApp) -> Option<crate::panel_runtime
     let title = if sketch.name.trim().is_empty() || sketch.name.len() > 256 {
         tr!(app, "ui.palette_sketch_options").to_owned()
     } else {
-        solidcraft_ui_text::Locale::for_language(&app.preferences.language).given_name(&sketch.name)
+        tanit_ui_text::Locale::for_language(&app.preferences.language).given_name(&sketch.name)
     };
     Some(crate::panel_runtime::PanelPresentation {
         title,
@@ -532,7 +532,7 @@ pub(crate) fn shared_presentation(app: &SolveApp) -> Option<crate::panel_runtime
 
 pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     if !editing(app) {
         if image_tool(app) {
             image_tool_body(app, ui);
@@ -576,7 +576,7 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     let fraction = constrained_fraction(remaining, total, solved && geometry);
     let option_label = |label: &'static str| {
         if matches!(label, "ui.profile" | "ui.points" | "sketch.show_control_polygons") {
-            solidcraft_ui_text::tr_by_id(label)
+            tanit_ui_text::tr_by_id(label)
         } else {
             app.tr_label(label)
         }
@@ -657,7 +657,7 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     // (#15066).
     // With the Construction/Normal switch (`construction_line_classic`) they leave the tool alone.
     let tool_line_type = app.tool.as_ref().filter(|t| !has_curves && !t.classic).and_then(|t| {
-        let mode = solidcraft_engine::cmd::construction_line_mode(t.cmd)?;
+        let mode = tanit_engine::cmd::construction_line_mode(t.cmd)?;
         crate::sketch_construction::takes_length(mode).then(|| crate::sketch_construction::shown_line_type(t))
     });
     let row_types: [bool; 4] = match tool_line_type {
@@ -667,7 +667,7 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
     let draw_body = |ui: &mut egui::Ui| {
         let t = Tokens::get();
         if let Some((name, _)) = &open_group {
-            let text = solidcraft_ui_text::format("ui.group_open_banner", &[("name", name)]);
+            let text = tanit_ui_text::format("ui.group_open_banner", &[("name", name)]);
             let banner = ui.label(egui::RichText::new(text).strong().color(t.sketch_group)).backing_on_hover_text(app.tr("ui.group_open_tip"));
             crate::scenario::publish_rect("sketch_palette:open_group", banner.rect);
             let button = crate::ui_kit::button(ui, app.tr_command("sketch.group.close", "Close Group"), crate::ui_kit::Button::Primary);
@@ -707,7 +707,7 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
                 let choices: Vec<_> = family
                     .commands
                     .iter()
-                    .filter_map(|id| solidcraft_engine::find_command(id))
+                    .filter_map(|id| tanit_engine::find_command(id))
                     .map(|spec| crate::ui_kit::ToolChoice {
                         key: spec.id,
                         icon: spec.icon,
@@ -806,12 +806,8 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
                 cloud_snap_clicked = crate::ui_kit::checkbox_row(ui, "snap_to_point_clouds", tr!("ui.palette_snap_to_point_clouds"), cloud_snap);
             }
             if key == "show_dimensions" {
-                toggle_hide_design_unit = crate::ui_kit::checkbox_row(
-                    ui,
-                    "dimension_hide_design_unit",
-                    solidcraft_ui_text::tr("ui.palette_hide_design_unit"),
-                    hide_design_unit,
-                );
+                toggle_hide_design_unit =
+                    crate::ui_kit::checkbox_row(ui, "dimension_hide_design_unit", tanit_ui_text::tr("ui.palette_hide_design_unit"), hide_design_unit);
             }
         }
         // The Dimension tool's orientation (#26398), after the Line Type and display rows rather
@@ -841,7 +837,7 @@ pub(crate) fn shared_body(app: &mut SolveApp, ui: &mut egui::Ui) {
             crate::ui_kit::scope(ui, |ui| {
                 crate::ui_kit::row(ui, tr!("ui.palette_sketch_open_view"), |ui| {
                     let mut selected = SketchOpenView::ALL.iter().position(|choice| *choice == open_view).unwrap_or(0);
-                    let choices = SketchOpenView::ALL.map(|choice| solidcraft_ui_text::tr_by_id(choice.label_id()));
+                    let choices = SketchOpenView::ALL.map(|choice| tanit_ui_text::tr_by_id(choice.label_id()));
                     let response = crate::ui_kit::dropdown(ui, "sketch_open_view", &mut selected, &choices)
                         .backing_on_hover_text(tr!("ui.palette_sketch_open_view_note"));
                     crate::scenario::publish_target("sketch_palette:open_view", response.rect);
@@ -1310,7 +1306,7 @@ mod tests {
 
     #[test]
     fn reference_curve_commands_keep_the_drawing_line_type_policy() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         for id in [
             "sketch.project",
             "sketch.intersect",
@@ -1332,7 +1328,7 @@ mod tests {
     /// construction; normal leaves both as they are. One undo takes the projection away whole.
     #[test]
     fn project_gives_its_curves_the_drawing_line_type() {
-        let flags = |c: &solidcraft_engine::sketch::Curve| (c.construction, c.centerline, c.infinite);
+        let flags = |c: &tanit_engine::sketch::Curve| (c.construction, c.centerline, c.infinite);
         for (m, line, circle) in [
             (0, (false, false, false), (false, false, false)),
             (1, (true, false, false), (true, false, false)),
@@ -1356,7 +1352,7 @@ mod tests {
                 sketch
                     .curves
                     .iter()
-                    .find(|c| matches!(c.kind, solidcraft_engine::sketch::CurveKind::Line { .. }) == line)
+                    .find(|c| matches!(c.kind, tanit_engine::sketch::CurveKind::Line { .. }) == line)
                     .map(flags)
                     .unwrap_or_else(|| panic!("mode {m}: a projected {}", if line { "line" } else { "circle" }))
             };
@@ -1526,7 +1522,7 @@ mod tests {
         let at = h.call("ui.at", json!({"sketch":[left, 0.0]}));
         let xy = |i: usize| at["result"][i].as_f64().unwrap_or_else(|| panic!("ui.at: {at}")) as f32;
         let gap = egui::pos2(xy(0), xy(1));
-        let warning = solidcraft_theme::Tokens::view().warning;
+        let warning = tanit_theme::Tokens::view().warning;
         let mut shapes: Vec<Shape> = Vec::new();
         for clipped in &h.shapes {
             crate::test_support::each_shape(&clipped.shape, &mut |s| shapes.push(s.clone()));
@@ -1602,7 +1598,7 @@ mod tests {
             .iter()
             .copied()
             .filter(|id| {
-                let label = solidcraft_engine_app::find_command(id).unwrap().label;
+                let label = tanit_engine_app::find_command(id).unwrap().label;
                 tree.nodes.iter().any(|(_, n)| n.label() == Some(label) && n.toggled() == Some(egui::accesskit::Toggled::True))
             })
             .collect()
@@ -1645,7 +1641,7 @@ mod tests {
             .curves
             .iter()
             .filter_map(|c| match &c.kind {
-                solidcraft_engine::sketch::CurveKind::Spline { pts, control: true, degree, periodic, .. } => Some((pts.len(), *degree, *periodic)),
+                tanit_engine::sketch::CurveKind::Spline { pts, control: true, degree, periodic, .. } => Some((pts.len(), *degree, *periodic)),
                 _ => None,
             })
             .collect()
@@ -1686,7 +1682,7 @@ mod tests {
         assert_eq!(curves.len(), before + 1, "{:?}", h.app.status);
         // A G3 blend is the degree 7 Bezier (G1 the cubic).
         let degree = curves.iter().find_map(|c| match &c.kind {
-            solidcraft_engine::sketch::CurveKind::Spline { degree, .. } => Some(*degree),
+            tanit_engine::sketch::CurveKind::Spline { degree, .. } => Some(*degree),
             _ => None,
         });
         assert_eq!(degree, Some(7), "{curves:?}");

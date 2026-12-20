@@ -1,6 +1,6 @@
 //! Contracts and result types for the commands in `cmd/drawing_view.rs`.
 //!
-//! The view's own settings are `solidcraft_doc::drawing_view::ViewSettings`, which a saved view
+//! The view's own settings are `tanit_doc::drawing_view::ViewSettings`, which a saved view
 //! (W12) keeps too. The contract lists the same fields, each read by that type's own reader, and
 //! `the_contract_lists_the_view_settings` keeps the two lists the same. A saved view's own
 //! settings (`ViewOverrides`) are read and changed through `drawing.view.inspect` and
@@ -12,17 +12,17 @@ use cad_values::Seg2;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use solidcraft_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
-use solidcraft_doc::drawing::fold::Axonometry;
-use solidcraft_doc::drawing::view::{Beside, DetailBoundary, Diagonal, QuarterTurn, ViewPlace};
-use solidcraft_doc::drawing_view::{HiddenBody, MAX_JOINT_VALUES, MAX_POSE_JOINTS, Shows, TangentEdges, ViewDirection, ViewSettings};
-use solidcraft_geom::drawing_sheet::{Orientation, PaperSize, SheetSize};
-use solidcraft_geom::drawing_view::{NamedView, ProjectedSide, Scale};
-use solidcraft_geom::paper::annotate::EndStyle;
-use solidcraft_geom::paper::line::LineGroup;
-use solidcraft_geom::paper::{MAX_DASH_MM, ObjectKind};
-use solidcraft_geom::section::CurveAccuracy;
-use solidcraft_render::VisualStyle;
+use tanit_doc::drawing::cutting_line::{ArrowSide, CuttingLine, SectionKind};
+use tanit_doc::drawing::fold::Axonometry;
+use tanit_doc::drawing::view::{Beside, DetailBoundary, Diagonal, QuarterTurn, ViewPlace};
+use tanit_doc::drawing_view::{HiddenBody, MAX_JOINT_VALUES, MAX_POSE_JOINTS, Shows, TangentEdges, ViewDirection, ViewSettings};
+use tanit_geom::drawing_sheet::{Orientation, PaperSize, SheetSize};
+use tanit_geom::drawing_view::{NamedView, ProjectedSide, Scale};
+use tanit_geom::paper::annotate::EndStyle;
+use tanit_geom::paper::line::LineGroup;
+use tanit_geom::paper::{MAX_DASH_MM, ObjectKind};
+use tanit_geom::section::CurveAccuracy;
+use tanit_render::VisualStyle;
 
 use crate::drawing_view::{CHORD_MM, CHORD_RANGE, Stats};
 
@@ -563,7 +563,7 @@ pub struct ViewIdParam(pub u64);
 impl<'de> Deserialize<'de> for ViewIdParam {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(ViewIdParam).ok_or_else(|| serde::de::Error::custom("must be a view's id")),
+            Value::String(s) => tanit_doc::ids::decode(&s).map(ViewIdParam).ok_or_else(|| serde::de::Error::custom("must be a view's id")),
             _ => Err(serde::de::Error::custom("must be a view's id")),
         }
     }
@@ -1739,11 +1739,11 @@ pub enum LineSourceResult {
     Silhouette { face: usize },
 }
 
-impl From<solidcraft_kernel::hlr::Source> for LineSourceResult {
-    fn from(source: solidcraft_kernel::hlr::Source) -> Self {
+impl From<tanit_kernel::hlr::Source> for LineSourceResult {
+    fn from(source: tanit_kernel::hlr::Source) -> Self {
         match source {
-            solidcraft_kernel::hlr::Source::Edge { edge, tangent } => LineSourceResult::Edge { edge, tangent },
-            solidcraft_kernel::hlr::Source::Silhouette { face } => LineSourceResult::Silhouette { face },
+            tanit_kernel::hlr::Source::Edge { edge, tangent } => LineSourceResult::Edge { edge, tangent },
+            tanit_kernel::hlr::Source::Silhouette { face } => LineSourceResult::Silhouette { face },
         }
     }
 }
@@ -1847,7 +1847,7 @@ impl From<Stats> for LinesStatsResult {
 /// `view`, object 0), in paint order, in paper millimetres from the sheet's lower-left corner.
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
-pub struct SceneResult(pub solidcraft_geom::paper::Scene);
+pub struct SceneResult(pub tanit_geom::paper::Scene);
 
 impl JsonSchema for SceneResult {
     fn schema_name() -> Cow<'static, str> {
@@ -1858,12 +1858,12 @@ impl JsonSchema for SceneResult {
     }
 }
 
-/// A paper scene's schema ([`solidcraft_geom::paper::Scene`]): its groups of `kinds`, each holding
+/// A paper scene's schema ([`tanit_geom::paper::Scene`]): its groups of `kinds`, each holding
 /// strokes, and fills, pictures, text and its fonts too when it is a `whole_sheet`'s.
 pub(super) fn paper_scene_schema<S: JsonSchema>(generator: &mut SchemaGenerator, kinds: &[ObjectKind], whole_sheet: bool) -> Schema {
     let point = json!({"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2});
     let segment = generator.subschema_for::<S>();
-    // A dashed stroke's pattern, as `solidcraft_geom::paper::Dashes` checks it; a solid one has none.
+    // A dashed stroke's pattern, as `tanit_geom::paper::Dashes` checks it; a solid one has none.
     let dashes = json!({
         "type": "object",
         "properties": {
@@ -1909,7 +1909,7 @@ pub(super) fn paper_scene_schema<S: JsonSchema>(generator: &mut SchemaGenerator,
         "required": ["min", "max"],
         "additionalProperties": false
     });
-    // A picture's own clip, as `solidcraft_geom::paper::Clip` is written: a rectangle or a circle.
+    // A picture's own clip, as `tanit_geom::paper::Clip` is written: a rectangle or a circle.
     let circle = json!({
         "type": "object",
         "properties": {"center": point, "radius": {"type": "number", "exclusiveMinimum": 0}},

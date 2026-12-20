@@ -282,7 +282,7 @@ enum Verdict {
 /// SolidCraft app's own executable. Older `mcp setup` runs under a package's launcher wrote the
 /// app's executable (`solidcraft.exe`), which opens the window instead of serving MCP (#29089):
 /// such an entry is ours and stale, so a later setup corrects it.
-fn is_solidcraft_cli(command: &str) -> bool {
+fn is_tanit_cli(command: &str) -> bool {
     let name = command.rsplit(['/', '\\']).next().unwrap_or(command).to_ascii_lowercase();
     let stem = name.strip_suffix(".exe").unwrap_or(&name);
     stem == "solidcraft-cli" || stem == "solidcraft"
@@ -310,7 +310,7 @@ fn judge(existing: Option<&Value>, exe: &str, args: &[&str]) -> Verdict {
     }
     if cmd == exe {
         Verdict::Same
-    } else if is_solidcraft_cli(&cmd) {
+    } else if is_tanit_cli(&cmd) {
         Verdict::Stale
     } else {
         Verdict::Custom
@@ -700,7 +700,7 @@ fn write_config(path: &Path, expected: Option<&str>, text: &str) -> std::io::Res
     if read_config(path)?.as_deref() != expected {
         return Err(std::io::Error::other("configuration changed during setup; left unchanged, try again"));
     }
-    solidcraft_io::safe_write::write_atomic(path, text.as_bytes(), true)
+    tanit_io::safe_write::write_atomic(path, text.as_bytes(), true)
 }
 
 /// Set up every detected client (or `--client NAME`; flags `--dry-run`, `--live`) for the

@@ -3,7 +3,7 @@
 //!
 //! #20255 made `tr!` the way to read a message and took the string-key `tr("ui.x")` and
 //! `app.tr("ui.x")` away. Branches written before it still use them, and the key form still
-//! compiles (`solidcraft_ui_text::Key`) so that those branches build once they take in `main`.
+//! compiles (`tanit_ui_text::Key`) so that those branches build once they take in `main`.
 //! This check keeps the old form out of new code. It counts the string-key calls in each Rust
 //! file (`tr("…")`, `tr(&…)`, `.tr("…")`, a path's `::tr("…")`) and fails when a file has more than
 //! it had at the base, so it judges only what a change adds and never the calls already there.
@@ -11,7 +11,7 @@
 //! `git merge-base HEAD origin/main`, else `HEAD~1` (a pull request's or merge group's merge).
 //!
 //! `--add-imports` helps such a branch build after it takes in `main`: #20255 also removed the
-//! `use solidcraft_ui_text::tr;` (and `format as trf`) lines of the files it rewrote, so a file the
+//! `use tanit_ui_text::tr;` (and `format as trf`) lines of the files it rewrote, so a file the
 //! branch changed can call `tr("…")` with no `tr` in scope. It adds those `use` lines to each Rust
 //! file the branch changed since the base that calls the function without one; `cargo fmt`
 //! merges them. It changes no call.
@@ -182,7 +182,7 @@ fn add_missing_imports(root: &Path, base: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `source` with `use solidcraft_ui_text::tr;` and `use solidcraft_ui_text::format as trf;` added
+/// `source` with `use tanit_ui_text::tr;` and `use tanit_ui_text::format as trf;` added
 /// after its last top-level `use` (or its inner attributes and docs) where it calls that name
 /// as a free function and neither imports nor defines it; `None` when it needs neither.
 fn with_imports(source: &str) -> Option<String> {
@@ -196,7 +196,7 @@ fn with_imports(source: &str) -> Option<String> {
                 || l.contains(&format!("fn {name}<"))
         })
     };
-    let wanted: Vec<&str> = [("tr", "use solidcraft_ui_text::tr;"), ("trf", "use solidcraft_ui_text::format as trf;")]
+    let wanted: Vec<&str> = [("tr", "use tanit_ui_text::tr;"), ("trf", "use tanit_ui_text::format as trf;")]
         .into_iter()
         .filter(|(name, _)| !in_scope(name) && code.iter().any(|l| free_calls(l, name)))
         .map(|(_, line)| line)
@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn string_key_calls_are_counted_and_checked_ones_are_not() {
         assert_eq!(key_calls(r#"ui.label(app.tr("ui.file"));"#), 1);
-        assert_eq!(key_calls(r#"let a = tr("ui.a"); let b = solidcraft_ui_text::tr("ui.b");"#), 2);
+        assert_eq!(key_calls(r#"let a = tr("ui.a"); let b = tanit_ui_text::tr("ui.b");"#), 2);
         assert_eq!(key_calls(r#"h.app.tr(&format!("cmd.{id}"))"#), 1);
         assert_eq!(key_calls(r#"tr( "ui.spaced" )"#), 1);
         assert_eq!(key_calls(r#"tr!("ui.file"); tr!(app, "ui.file"); app.tr(msg!("ui.file"))"#), 0);
@@ -311,13 +311,13 @@ mod tests {
         let fixed = with_imports(source).unwrap();
         assert_eq!(
             fixed,
-            "//! Docs.\n\nuse egui::Ui;\nuse crate::{\n    a,\n    b,\n};\nuse solidcraft_ui_text::tr;\nuse solidcraft_ui_text::format as trf;\n\nfn f(ui: &mut Ui) {\n    ui.label(tr(\"ui.a\"));\n    ui.label(trf(\"ui.b\", &[]));\n}\n"
+            "//! Docs.\n\nuse egui::Ui;\nuse crate::{\n    a,\n    b,\n};\nuse tanit_ui_text::tr;\nuse tanit_ui_text::format as trf;\n\nfn f(ui: &mut Ui) {\n    ui.label(tr(\"ui.a\"));\n    ui.label(trf(\"ui.b\", &[]));\n}\n"
         );
         assert_eq!(with_imports(&fixed), None, "already imported");
-        assert_eq!(with_imports("use solidcraft_ui_text::{format as trf, tr};\nfn f() { tr(\"ui.a\"); trf(\"ui.b\", &[]); }\n"), None);
+        assert_eq!(with_imports("use tanit_ui_text::{format as trf, tr};\nfn f() { tr(\"ui.a\"); trf(\"ui.b\", &[]); }\n"), None);
         assert_eq!(with_imports("fn tr(id: &str) -> &str { id }\nfn f() { tr(\"ui.a\"); }\n"), None, "a local helper");
-        assert_eq!(with_imports("fn f(app: &App) { app.tr(\"ui.a\"); solidcraft_ui_text::tr(\"ui.b\"); tr!(\"ui.c\"); }\n"), None);
-        assert_eq!(with_imports("fn f() {\n    tr(\"ui.a\");\n}\n").unwrap(), "use solidcraft_ui_text::tr;\nfn f() {\n    tr(\"ui.a\");\n}\n");
+        assert_eq!(with_imports("fn f(app: &App) { app.tr(\"ui.a\"); tanit_ui_text::tr(\"ui.b\"); tr!(\"ui.c\"); }\n"), None);
+        assert_eq!(with_imports("fn f() {\n    tr(\"ui.a\");\n}\n").unwrap(), "use tanit_ui_text::tr;\nfn f() {\n    tr(\"ui.a\");\n}\n");
     }
 
     #[test]

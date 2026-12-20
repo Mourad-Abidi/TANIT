@@ -1,14 +1,14 @@
 //! Convert Mesh's Reconstruct method: the mesh fitted by `solidcraft-feature-mesh-fit`'s
-//! [`untessellator`](solidcraft_feature_mesh_fit::untessellator) (painted into faces on planes,
+//! [`untessellator`](tanit_feature_mesh_fit::untessellator) (painted into faces on planes,
 //! cylinders, cones, spheres and tori, with the edges and vertices where they meet), and the solid
 //! built from those faces by the kernel. Watched work (OK computing beside the window) sees its
 //! progress as one bar through the fitter's stages and stops on Cancel at the fitter's next check.
 
-use solidcraft_feature_mesh_fit::untessellator::brep::{Brep, EdgeCurve, FaceSurface, Frame};
-use solidcraft_feature_mesh_fit::untessellator::watch::{Error, Stage, Watch};
-use solidcraft_kernel::api::Vec3;
-use solidcraft_kernel::api::faces;
-use solidcraft_kernel::{Body, KernelError, MAX_TRIANGLES};
+use tanit_feature_mesh_fit::untessellator::brep::{Brep, EdgeCurve, FaceSurface, Frame};
+use tanit_feature_mesh_fit::untessellator::watch::{Error, Stage, Watch};
+use tanit_kernel::api::Vec3;
+use tanit_kernel::api::faces;
+use tanit_kernel::{Body, KernelError, MAX_TRIANGLES};
 
 /// What Reconstruct made of a mesh.
 pub(crate) struct Reconstructed {
@@ -33,7 +33,7 @@ pub(crate) fn reconstruct(positions: &[Vec3], triangles: &[[u32; 3]], tolerance:
     }
     let points: Vec<[f64; 3]> = positions.iter().map(|p| [p.x, p.y, p.z]).collect();
     // The kernel's watch is this thread's; the fitter asks it from the pool's threads too.
-    let watching = solidcraft_kernel::watch::current();
+    let watching = tanit_kernel::watch::current();
     let cancelled = || watching.as_ref().is_some_and(|w| w.cancelled());
     let progress = |stage: Stage, done: usize, total: usize| {
         if let Some(w) = &watching {
@@ -41,13 +41,13 @@ pub(crate) fn reconstruct(positions: &[Vec3], triangles: &[[u32; 3]], tolerance:
         }
     };
     let watch = Watch::new(&cancelled, &progress);
-    let fitted = solidcraft_kernel::guard("mesh fitting", || {
-        solidcraft_feature_mesh_fit::untessellator::reconstruct_watched(&points, triangles, tolerance, &watch).map_err(|e| match e {
+    let fitted = tanit_kernel::guard("mesh fitting", || {
+        tanit_feature_mesh_fit::untessellator::reconstruct_watched(&points, triangles, tolerance, &watch).map_err(|e| match e {
             Error::Cancelled => KernelError::Failed("mesh fitting cancelled".into()),
             Error::Refused(why) => KernelError::Invalid(why),
         })
     })?;
-    let body = solidcraft_kernel::solid_from_faces(&solid(&fitted.brep))?;
+    let body = tanit_kernel::solid_from_faces(&solid(&fitted.brep))?;
     Ok(Reconstructed { body, surface_faces: fitted.brep.surface_faces(), facet_faces: fitted.brep.facet_faces(), tolerance: fitted.tolerance })
 }
 

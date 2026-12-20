@@ -1,8 +1,8 @@
 //! Joints whose offset, angle or values are typed as expressions follow the parameters they name.
 
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec3;
 
 use super::tests::{occ, place, run};
 use crate::Session;

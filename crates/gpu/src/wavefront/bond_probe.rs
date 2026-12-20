@@ -1,8 +1,8 @@
 //! Native Wavefront retained-hit witness, not optical material admission.
 use super::bonded_support::{BondHit, certify_bonded_support};
 use super::{Device, ImageRequest, JobOptions, OpticalVolume, Studio, Triangle, V3, camera, device_error, scene_error};
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     job::{CancelToken, Result},
     optical_boundary::origin_crossing,
 };
@@ -171,7 +171,7 @@ pub fn probe_bonded_native_hits(glass: &[[V3; 3]], carrier: &[[V3; 3]], cancel: 
         extended_placement: true,
         tiled_placement: false,
     };
-    let c = solidcraft_viewport::Camera { fov: 0.6, ..Default::default() };
+    let c = tanit_viewport::Camera { fov: 0.6, ..Default::default() };
     let request = ImageRequest {
         studio_weights: None,
         environment: None,

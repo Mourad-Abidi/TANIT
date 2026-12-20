@@ -1,4 +1,4 @@
-//! The router's planar helpers ([`solidcraft_kernel_api::Planar`]), as `solidcraft_kernel::planar`:
+//! The router's planar helpers ([`tanit_kernel_api::Planar`]), as `tanit_kernel::planar`:
 //! the arcs a sketch tool draws from its picks, the circle a curve drawn as short lines lies on, the side of a sketch curve a region lies on, the turn
 //! between two path directions, a frame section's corners, paper strokes and the runs a round-joined
 //! line is stroked in, where a board's drilled hole reaches, whether a path runs through a
@@ -7,18 +7,18 @@
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_api::Planar;
-use solidcraft_kernel_api::record::{Loop2, Plane, Vec2, Vec3};
+use tanit_kernel_api::Planar;
+use tanit_kernel_api::record::{Loop2, Plane, Vec2, Vec3};
 
-pub use solidcraft_kernel_api::planar::PlanarRefused;
+pub use tanit_kernel_api::planar::PlanarRefused;
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::{NO_KERNEL, unanswered};
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The unit direction from `from` to `to`; `None` where they coincide or are not finite.
 #[must_use]

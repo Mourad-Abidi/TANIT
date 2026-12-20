@@ -5,8 +5,8 @@
 // The refused checks answer without reading their arguments.
 #![allow(unused_variables)]
 
-use solidcraft_kernel_api::Checked;
-use solidcraft_kernel_api::validation::{Recorded, Validation};
+use tanit_kernel_api::Checked;
+use tanit_kernel_api::validation::{Recorded, Validation};
 
 use super::NO_KERNEL;
 use crate::{Body, KernelError, Result};

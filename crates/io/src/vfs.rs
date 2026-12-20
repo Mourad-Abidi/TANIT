@@ -1173,15 +1173,15 @@ fn check_font_path(path: &str, dirs: Vec<std::path::PathBuf>) -> Result<()> {
 /// The folders installed fonts are looked up in (#29975): the system's, the user's and the
 /// ones `SOLIDCRAFT_FONT_DIRS` names. Single files in that list are not granted.
 fn installed_font_dirs() -> Vec<std::path::PathBuf> {
-    solidcraft_doc::sketch::font_folders().into_iter().filter(|d| d.is_dir()).collect()
+    tanit_doc::sketch::font_folders().into_iter().filter(|d| d.is_dir()).collect()
 }
 
 /// The checks the layers below ask before reading a file a design names (sketch text's font
 /// files), and how the worker threads an evaluation starts keep this thread's scope and the
 /// servers allowed for its action. Done once; every session and agent scope does it.
 pub fn install_checks() {
-    solidcraft_doc::sketch::set_font_file_check(|p| check_font_path(&p.to_string_lossy(), installed_font_dirs()).map_err(|e| e.to_string()));
-    solidcraft_doc::worker_scope::set_carrier(|| {
+    tanit_doc::sketch::set_font_file_check(|p| check_font_path(&p.to_string_lossy(), installed_font_dirs()).map_err(|e| e.to_string()));
+    tanit_doc::worker_scope::set_carrier(|| {
         let scope = current_scope();
         let hosts = current_allowed_hosts();
         std::sync::Arc::new(move |f: &mut dyn FnMut()| scoped(scope.clone(), || allowing_hosts(&hosts, &mut *f)))
@@ -2324,11 +2324,11 @@ mod tests {
             let font = std::path::Path::new(&folder).join("Copy.ttf");
             super::install_checks();
             super::scoped(Some(super::PathScope::new([])), || {
-                let read = solidcraft_doc::sketch::font_data(Some(&font.to_string_lossy()));
+                let read = tanit_doc::sketch::font_data(Some(&font.to_string_lossy()));
                 assert!(read.is_ok(), "{font:?}: {:?}", read.err());
                 assert!(super::check(&font.to_string_lossy()).is_err());
                 // By family name, as a sketch text asks for it: a family only that folder has.
-                let named = solidcraft_doc::sketch::font_data(Some("SolidCraft Drawing Symbols"));
+                let named = tanit_doc::sketch::font_data(Some("SolidCraft Drawing Symbols"));
                 let symbols = std::path::Path::new(&folder).join("Symbols.ttf");
                 assert_eq!(named.ok().and_then(|data| data.path().map(std::path::Path::to_path_buf)), Some(symbols));
             });
@@ -2354,7 +2354,7 @@ mod tests {
     fn a_design_font_file_on_a_network_location_is_refused() {
         super::install_checks();
         let calls = super::file_calls();
-        let e = solidcraft_doc::sketch::font_data(Some(r"\\evil.example\fonts\x.ttf")).err().map(|e| e.to_string()).unwrap_or_default();
+        let e = tanit_doc::sketch::font_data(Some(r"\\evil.example\fonts\x.ttf")).err().map(|e| e.to_string()).unwrap_or_default();
         assert!(e.contains(r"network location \\evil.example"), "{e}");
         assert_eq!(super::file_calls(), calls);
     }
@@ -2365,7 +2365,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn worker_threads_keep_the_callers_file_scope() {
-        use solidcraft_doc::{Document, FeatureKind, Model, PlaneRef};
+        use tanit_doc::{Document, FeatureKind, Model, PlaneRef};
         let dir = std::env::temp_dir().join(format!("solidcraft-vfs-worker-scope-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let font = dir.join("Outside.ttf");

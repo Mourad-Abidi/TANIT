@@ -832,7 +832,7 @@ impl Libraries {
 /// made once from their names (the starter presets keep their own ids). A test pins every id.
 /// Each entry's provenance names the table it comes from, as ATTRIBUTION.md lists it.
 fn built_in() -> Library {
-    use solidcraft_doc::{MATERIALS, appearance, appearance_pack::STARTER_PACK};
+    use tanit_doc::{MATERIALS, appearance, appearance_pack::STARTER_PACK};
     const LICENSE: &str = "MIT OR Apache-2.0";
     const AUTHOR: &str = "SolidCraft contributors";
     // A path in SolidCraft's source, as the starter pack's own provenance gives it.

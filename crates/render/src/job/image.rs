@@ -5,18 +5,18 @@
 //! pixel windows, each handed back as straight-alpha sRGB rows). It prepares once (appearances,
 //! projected triangles, glass sorted back to front) and then draws each tile.
 
-use solidcraft_geom::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
+use tanit_geom::prelude::*;
 
 use cad_values::{Plane, Vec2, Vec3};
 use serde::Serialize;
-use solidcraft_color::srgb;
-use solidcraft_geom::pixel_grid::{MAX_SIDE_PX, PixelGrid};
+use tanit_color::srgb;
+use tanit_geom::pixel_grid::{MAX_SIDE_PX, PixelGrid};
 
 use super::{CancelToken, ErrorCode, ImageRequest, JobError, Phase, Progress, Result};
 use crate::{FaceAppearance, ProductScene, RenderFormat, RenderMode, RenderOperation, RenderRequest};
-use solidcraft_viewport::{Camera, Mat4};
+use tanit_viewport::{Camera, Mat4};
 
 #[cfg(test)]
 #[path = "image_tests.rs"]
@@ -600,7 +600,7 @@ impl Projection {
             }
             Self::Ortho { frame, grid } => {
                 let request = |message: &str| JobError::new(ErrorCode::InvalidRequest, message);
-                solidcraft_geom::section::validate_plane(&frame.basis).map_err(|_| request("an orthographic frame needs an orthonormal basis"))?;
+                tanit_geom::section::validate_plane(&frame.basis).map_err(|_| request("an orthographic frame needs an orthonormal basis"))?;
                 if !frame.scale.is_finite() || frame.scale <= 0.0 || !frame.shift.is_finite() {
                     return Err(request("an orthographic frame needs a finite scale above 0 and a finite shift"));
                 }
@@ -760,12 +760,8 @@ fn look(body: &crate::ProductMesh, look: Option<&FaceAppearance>, role: BodyRole
     }
     let surface = surface.filter(|_| role == BodyRole::Painted);
     let normals = if surface.is_some() {
-        [
-            solidcraft_viewport::surface::unit_direction(na),
-            solidcraft_viewport::surface::unit_direction(nb),
-            solidcraft_viewport::surface::unit_direction(nc),
-        ]
-        .map(|n| n.map_err(|e| invalid(&e.to_string())))
+        [tanit_viewport::surface::unit_direction(na), tanit_viewport::surface::unit_direction(nb), tanit_viewport::surface::unit_direction(nc)]
+            .map(|n| n.map_err(|e| invalid(&e.to_string())))
     } else {
         [Ok(na), Ok(nb), Ok(nc)]
     };
@@ -833,7 +829,7 @@ struct Triangle {
     inv_w: [f64; 3],
     colour: [f64; 3],
     opacity: f64,
-    surface: Option<solidcraft_viewport::surface::OpaqueSurface>,
+    surface: Option<tanit_viewport::surface::OpaqueSurface>,
     role: BodyRole,
     area: f64,
     /// Whole-canvas sample bounds `[x0, x1, y0, y1]` (inclusive), narrowed to the tile drawn.
@@ -866,7 +862,7 @@ impl Triangle {
 struct Look {
     colour: [u8; 3],
     opacity: f64,
-    surface: Option<solidcraft_viewport::surface::OpaqueSurface>,
+    surface: Option<tanit_viewport::surface::OpaqueSurface>,
     role: BodyRole,
     normals: [Vec3; 3],
 }
@@ -1446,13 +1442,12 @@ fn raster_pixel(
                 [mapped.x, mapped.y, mapped.z]
             } else if let Some(weights) = studio_weights {
                 let [r, g, b] = t.colour;
-                let surface =
-                    solidcraft_viewport::surface::OpaqueSurface::new(Vec3::new(r, g, b), 0.0, 1.0, 1.5).map_err(|e| invalid(&e.to_string()))?;
+                let surface = tanit_viewport::surface::OpaqueSurface::new(Vec3::new(r, g, b), 0.0, 1.0, 1.5).map_err(|e| invalid(&e.to_string()))?;
                 let radiance = crate::studio::shade_weighted(surface, n, view.back, weights).map_err(|e| invalid(&e.to_string()))?;
                 let mapped = crate::studio::tone_map(radiance).map_err(|e| invalid(&e.to_string()))?;
                 [mapped.x, mapped.y, mapped.z]
             } else {
-                solidcraft_viewport::shade(n, view.back, t.colour)
+                tanit_viewport::shade(n, view.back, t.colour)
             }
         }
     };

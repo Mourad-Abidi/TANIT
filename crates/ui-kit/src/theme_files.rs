@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::icons::Palette;
-use solidcraft_theme::{IconColors, Tokens};
+use tanit_theme::{IconColors, Tokens};
 
 /// The `format` tag of a theme file.
 pub const FORMAT: &str = "solidcraft-theme/1";
@@ -326,8 +326,8 @@ impl ThemeFile {
 }
 
 /// Strictly bounded strokes shared by file imports and direct preference updates.
-pub fn parse_borders(values: &BTreeMap<String, Value>) -> Result<solidcraft_theme::Borders, String> {
-    use solidcraft_theme::{Bevel, Borders, InsetBorder};
+pub fn parse_borders(values: &BTreeMap<String, Value>) -> Result<tanit_theme::Borders, String> {
+    use tanit_theme::{Bevel, Borders, InsetBorder};
     if values.len() > 7 {
         return Err("`borders` has more than seven roles".into());
     }
@@ -436,12 +436,12 @@ pub fn export_icon_palette(palette: Option<Palette>) -> BTreeMap<String, Value> 
     let data = crate::icons::installed().data();
     for (name, color) in data.role_names.iter().zip(palette.roles) {
         if let Some(rgb) = color {
-            out.insert((*name).into(), json!(solidcraft_color::hex::format(rgb)));
+            out.insert((*name).into(), json!(tanit_color::hex::format(rgb)));
         }
     }
     for (name, ramp) in std::iter::once("solid").chain(data.accent_names.iter().copied()).zip(palette.accents) {
         if let Some(colors) = ramp {
-            out.insert(name.into(), json!(colors.map(solidcraft_color::hex::format)));
+            out.insert(name.into(), json!(colors.map(tanit_color::hex::format)));
         }
     }
     out
@@ -544,13 +544,13 @@ const RENAMED_COLORS: [(&str, &str); 4] =
 
 /// `#rrggbb` or `#rrggbbaa` (alpha not premultiplied).
 pub fn parse_color(s: &str) -> Option<Color32> {
-    let ([r, g, b], a) = solidcraft_color::hex::parse(s.trim())?;
+    let ([r, g, b], a) = tanit_color::hex::parse(s.trim())?;
     Some(Color32::from_rgba_unmultiplied(r, g, b, a.unwrap_or(255)))
 }
 
 fn format_color(c: Color32) -> String {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
-    if a == 255 { solidcraft_color::hex::format([r, g, b]) } else { solidcraft_color::hex::format_alpha([r, g, b], a) }
+    if a == 255 { tanit_color::hex::format([r, g, b]) } else { tanit_color::hex::format_alpha([r, g, b], a) }
 }
 
 /// The colours a value gives for a slot of `len` colours, or why not.
@@ -655,7 +655,7 @@ fn read_value(v: &Value, unknown: UnknownTabs) -> Result<ThemeFile, String> {
 fn parse_tabs(v: Option<&Value>, unknown: UnknownTabs) -> Result<BTreeMap<String, BTreeMap<String, Value>>, String> {
     let Some(v) = v else { return Ok(BTreeMap::new()) };
     let tabs = v.as_object().ok_or("`tabs` must be an object")?;
-    let known = solidcraft_theme::installed_tabs();
+    let known = tanit_theme::installed_tabs();
     if unknown == UnknownTabs::Refuse && tabs.len() > known.names().len() {
         return Err("`tabs` has too many entries".into());
     }
@@ -1331,7 +1331,7 @@ pub fn resolve_icon_palette(theme: &ThemeFile, saved: &BTreeMap<String, OptionVa
     {
         let chosen = crate::theme_accent::choose(&spec, &value, &resolve_for_tab_plain(theme, saved, None), theme.base.is_dark());
         table.extend(chosen.icon_palette.clone());
-        accent = chosen.color.filter(|_| chosen.reach.has(solidcraft_theme::Reach::ICONS));
+        accent = chosen.color.filter(|_| chosen.reach.has(tanit_theme::Reach::ICONS));
         swatch_icons = !chosen.icon_palette.is_empty();
     }
     let palette = parse_icon_palette(&table).unwrap_or_default();
@@ -1388,7 +1388,7 @@ pub fn resolve_base(theme: &ThemeFile) -> Tokens {
         if !theme.colors.contains_key("card_fill") {
             t.card_fill = t.derived_card_fill();
         }
-        solidcraft_theme::file_view_from_theme(&mut t, theme.base.is_dark(), |k| theme.colors.contains_key(k));
+        tanit_theme::file_view_from_theme(&mut t, theme.base.is_dark(), |k| theme.colors.contains_key(k));
     }
     t
 }
@@ -2057,7 +2057,7 @@ mod tests {
 
     #[test]
     fn theme_options_opacity_contrast_protects_text_at_40_over_viewport_extremes() {
-        use solidcraft_theme::{composite, contrast_ratio};
+        use tanit_theme::{composite, contrast_ratio};
         for base in ["light", "dark"] {
             let file = from_value(&json!({"format":FORMAT,"name":"Contrast","base":base,
                 "options":[{"id":"opacity","type":"range","default":40}]}))
@@ -2169,7 +2169,7 @@ mod tests {
 
     #[test]
     fn border_roles_roundtrip_on_either_base_and_preserve_legacy_defaults() {
-        use solidcraft_theme::{BorderRole, Borders};
+        use tanit_theme::{BorderRole, Borders};
         let settings = json!({
             "primary":{"width":4,"color":"#ffffff"}, "secondary":{"width":1.5,"color":"#aabbcc","pattern":"dotted"},
             "container":{"width":1,"color":"#a8c8ed"},

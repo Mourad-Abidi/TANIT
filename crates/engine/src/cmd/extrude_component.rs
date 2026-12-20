@@ -6,7 +6,7 @@
 //! follow the feature when parameters change how many there are or the feature is suppressed.
 
 use serde_json::{Value, json};
-use solidcraft_doc::{Document, FeatureKind, Operation};
+use tanit_doc::{Document, FeatureKind, Operation};
 
 use crate::params::{bad, bool_, str_};
 use crate::{EngineError, Result, Session};
@@ -113,7 +113,7 @@ pub(super) fn plan(doc: &Document, id: u64, params: &mut Value, cmd: &str) -> Re
 ///
 /// A change that keeps New Body (New Component to or from New Body) only moves ownership, so it
 /// is refused when it would give any body another shape or place, or break a later feature.
-pub(super) fn apply(trial: &mut Session, id: u64, change: &Change, left_frame: Option<solidcraft_doc::Mat>, cmd: &str) -> Result<()> {
+pub(super) fn apply(trial: &mut Session, id: u64, change: &Change, left_frame: Option<tanit_doc::Mat>, cmd: &str) -> Result<()> {
     let new_body = trial.doc.feature(id).is_some_and(|f| f.kind.can_start_component());
     match change {
         Change::Stay(None) => Ok(()),
@@ -171,7 +171,7 @@ pub(super) fn apply(trial: &mut Session, id: u64, change: &Change, left_frame: O
 fn displaced(trial: &Session, component: u64) -> bool {
     let doc = &trial.doc;
     doc.occurrences.iter().filter(|o| o.component == component).any(|o| {
-        let moved = o.transform.iter().flatten().zip(solidcraft_doc::IDENTITY.iter().flatten()).any(|(x, y)| (x - y).abs() > 1e-9);
+        let moved = o.transform.iter().flatten().zip(tanit_doc::IDENTITY.iter().flatten()).any(|(x, y)| (x - y).abs() > 1e-9);
         let jointed = doc.assembly.joints.iter().any(|j| [&j.a, &j.b].iter().any(|end| end.occurrence == o.id || end.inside.contains(&o.id)));
         let captured = doc.features.iter().any(|f| match &f.kind {
             FeatureKind::CapturePosition { moves, .. } => moves.iter().any(|m| m.occurrence == o.id),
@@ -230,11 +230,10 @@ fn same_bodies(a: &Session, b: &Session) -> Result<bool> {
     let close = |x: f64, y: f64| (x - y).abs() <= 1e-6 * x.abs().max(y.abs()).max(1.0);
     for body in &a.bodies {
         let Some(other) = b.body(&body.name) else { return Ok(false) };
-        match (solidcraft_kernel::measure(&body.body), solidcraft_kernel::measure(&other.body)) {
+        match (tanit_kernel::measure(&body.body), tanit_kernel::measure(&other.body)) {
             (Ok(x), Ok(y)) => {
-                let corners =
-                    |m: &solidcraft_kernel::BodyMeasure| [m.bbox.min.x, m.bbox.min.y, m.bbox.min.z, m.bbox.max.x, m.bbox.max.y, m.bbox.max.z];
-                let centre = |m: &solidcraft_kernel::BodyMeasure| [m.centroid.x, m.centroid.y, m.centroid.z];
+                let corners = |m: &tanit_kernel::BodyMeasure| [m.bbox.min.x, m.bbox.min.y, m.bbox.min.z, m.bbox.max.x, m.bbox.max.y, m.bbox.max.z];
+                let centre = |m: &tanit_kernel::BodyMeasure| [m.centroid.x, m.centroid.y, m.centroid.z];
                 if !close(x.volume, y.volume)
                     || !close(x.area, y.area)
                     || !corners(&x).iter().zip(corners(&y)).all(|(x, y)| close(*x, y))

@@ -3,7 +3,7 @@
 
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
-use solidcraft_kernel::api::record::brep::{Brep, Curve, Curve2, Edge, Face, Frame, Loop, OrientedEdge, OrientedFace, Shell, Surface};
+use tanit_kernel::api::record::brep::{Brep, Curve, Curve2, Edge, Face, Frame, Loop, OrientedEdge, OrientedFace, Shell, Surface};
 
 use super::{Bore, Options, Slot, bores, stacks};
 
@@ -878,7 +878,7 @@ fn too_many_nearly_coaxial_holes_refuse() {
 mod parity {
     use cad_geom::det::DetMath;
     use cad_values::Vec3;
-    use solidcraft_math::prelude::*;
+    use tanit_math::prelude::*;
 
     use super::super::{
         COAXIAL, MAX_CROSSES, NEAR, Wall, join_reached_slots, pair_walls, probe,

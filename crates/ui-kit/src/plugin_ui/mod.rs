@@ -417,7 +417,7 @@ impl Out<'_> {
 
     /// Publish the node's plugin-scoped handle.
     pub fn publish(&self, node: &Node<'_>, response: &egui::Response) {
-        solidcraft_ui_registry::publish_rect(&self.handle(node), response.rect);
+        tanit_ui_registry::publish_rect(&self.handle(node), response.rect);
     }
 
     fn fire(&mut self, node: &Node<'_>, kind: EventKind, value: Option<Value>) {

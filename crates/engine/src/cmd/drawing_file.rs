@@ -1,7 +1,7 @@
 //! Drawing files (`.scdwg`): a drawing kept in a file of its own beside the design it draws, the
 //! Linked design way of working, where a Unified design keeps its drawings in its own `.sc`.
 //!
-//! A drawing file is a drawing container ([`solidcraft_io::write_drawing_container`]): its
+//! A drawing file is a drawing container ([`tanit_io::write_drawing_container`]): its
 //! `drawing.json` names the design it draws as a source with a path, relative to the drawing
 //! file's folder. Opening one (`doc.open`, or `drawing.open_file` on that design) opens the design
 //! it draws with the drawing in it, the source rebound to the design itself, so its views draw as
@@ -14,8 +14,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::ids;
+use tanit_doc::drawing::Drawing;
+use tanit_doc::ids;
 
 use super::CommandSpec;
 use super::design_link::{absolute, resolve, same_file, stored};
@@ -58,8 +58,8 @@ fn to_reply<T: serde::Serialize>(cmd: &str, reply: T) -> Result<Value> {
 
 /// A drawing file's path as given: a `.scdwg` name, at most [`MAX_PATH_BYTES`] long.
 fn drawing_path<'a>(cmd: &str, given: &'a str) -> Result<&'a str> {
-    if given.trim().is_empty() || given.len() > MAX_PATH_BYTES || !solidcraft_io::is_drawing_path(given) {
-        return Err(bad(cmd, format!("`path` must be a .{} file of at most {MAX_PATH_BYTES} bytes", solidcraft_io::DRAWING_EXT)));
+    if given.trim().is_empty() || given.len() > MAX_PATH_BYTES || !tanit_io::is_drawing_path(given) {
+        return Err(bad(cmd, format!("`path` must be a .{} file of at most {MAX_PATH_BYTES} bytes", tanit_io::DRAWING_EXT)));
     }
     Ok(given)
 }
@@ -74,13 +74,13 @@ pub(crate) fn drawn_design(drawing: &Drawing, file: &str) -> Option<String> {
 /// looks for a tab that has it open before opening it again.
 pub fn design_of(file: &str) -> Option<String> {
     let drawing = read("doc.open", file).ok()?;
-    drawn_design(&drawing, file).filter(|design| solidcraft_io::is_design_path(design))
+    drawn_design(&drawing, file).filter(|design| tanit_io::is_design_path(design))
 }
 
 /// Read the drawing file at `file`.
 pub(crate) fn read(cmd: &str, file: &str) -> Result<Drawing> {
-    solidcraft_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
-    solidcraft_io::read_drawing_file(file).map_err(|e| bad(cmd, format!("{file}: {e}")))
+    tanit_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
+    tanit_io::read_drawing_file(file).map_err(|e| bad(cmd, format!("{file}: {e}")))
 }
 
 fn open_file(s: &mut Session, p: &Value) -> Result<Value> {
@@ -122,7 +122,7 @@ pub(crate) fn attach(cmd: &str, s: &mut Session, file: &str, mut drawing: Drawin
         s.open_drawing = Some(id);
         return Ok(opened(&whole_file, id, s, &design));
     }
-    solidcraft_doc::drawing::check_count(s.doc.drawings.len() + 1).map_err(|e| bad(cmd, e.to_string()))?;
+    tanit_doc::drawing::check_count(s.doc.drawings.len() + 1).map_err(|e| bad(cmd, e.to_string()))?;
     // A drawing of this design with its id already (one saved to a file and still in the design's
     // own file) keeps its place: the file's gets an id of its own.
     if s.doc.drawing(drawing.id).is_some() {
@@ -152,7 +152,7 @@ fn save_file(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "drawing.save_file";
     let request: SaveFileParams = crate::schema::read(cmd, p)?;
     let file = drawing_path(cmd, &request.path)?;
-    solidcraft_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
+    tanit_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
     let id = match request.drawing.as_deref() {
         Some(given) => super::drawing::named(cmd, s, &serde_json::json!({ "drawing": given }))?,
         None => s.open_drawing.ok_or_else(|| bad(cmd, "open a drawing first (drawing.open), or name one with `drawing`"))?,
@@ -168,8 +168,8 @@ fn save_file(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, format!("{file} is the file of another drawing of this design ({})", ids::encode(*other))));
     }
     let bytes = file_bytes(s, id, &design, &whole_file).map_err(|e| bad(cmd, e))?;
-    solidcraft_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
-    solidcraft_io::write_atomic(Path::new(&whole_file), &bytes, false).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
+    tanit_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
+    tanit_io::write_atomic(Path::new(&whole_file), &bytes, false).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
     let was_kept = s.drawing_files.insert(id, whole_file.clone()).is_some();
     let in_design_file = s.drawing_kept_in_its_file(id);
     let moved_out = !was_kept && in_design_file;
@@ -187,9 +187,9 @@ pub(crate) fn file_bytes(s: &Session, id: u64, design: &str, file: &str) -> std:
         let whole = source.path.as_deref().map_or_else(|| absolute(Path::new(design)), |path| absolute(Path::new(path)));
         source.path = Some(stored(Some(file), &whole));
     }
-    let bytes = solidcraft_io::write_drawing_container(&drawing).map_err(|e| format!("{}: {e}", drawing.name))?;
-    if bytes.len() > solidcraft_io::MAX_DESIGN_BYTES {
-        return Err(format!("{} is over {} MiB, more than a drawing file may be", drawing.name, solidcraft_io::MAX_DESIGN_BYTES >> 20));
+    let bytes = tanit_io::write_drawing_container(&drawing).map_err(|e| format!("{}: {e}", drawing.name))?;
+    if bytes.len() > tanit_io::MAX_DESIGN_BYTES {
+        return Err(format!("{} is over {} MiB, more than a drawing file may be", drawing.name, tanit_io::MAX_DESIGN_BYTES >> 20));
     }
     Ok(bytes)
 }
@@ -202,9 +202,9 @@ pub(crate) fn write_all(s: &Session, design: &str) -> Result<()> {
         if s.doc.drawing(id).is_none() {
             continue;
         }
-        solidcraft_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
+        tanit_io::vfs::check(file).map_err(|e| EngineError::Other(e.to_string()))?;
         let bytes = file_bytes(s, id, design, file).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
-        solidcraft_io::write_atomic(Path::new(file), &bytes, false).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
+        tanit_io::write_atomic(Path::new(file), &bytes, false).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
     }
     Ok(())
 }

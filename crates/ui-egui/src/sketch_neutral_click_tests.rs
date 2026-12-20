@@ -1,6 +1,6 @@
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::geom::prelude::*;
 
 /// #16994: the point a click places lands where the pointer is. The horizontal or vertical
 /// inference turns the line to the axis, and the end of the line moves with it: on a long line
@@ -61,7 +61,7 @@ fn a_line_end_within_the_pointer_reach_still_turns_to_the_axis() {
     let placed = sk.points.iter().map(|p| p.pos).find(|p| p.dist(Vec2::ZERO) > 1.0).expect("the line's end is in the sketch");
     assert!(placed.y.abs() < 1e-9, "the line is horizontal: {placed:?}");
     assert!(
-        sk.constraints.iter().any(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::Horizontal { .. })),
+        sk.constraints.iter().any(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::Horizontal { .. })),
         "the line is constrained: {:?}",
         sk.constraints
     );

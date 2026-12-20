@@ -8,10 +8,10 @@ use crate::schema::drawing_centre_mark::{AddParams, ChangeResult, EditParams, Ma
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, Result, Session};
 use serde_json::Value;
-use solidcraft_doc::drawing::centre_mark::CentreMark;
-use solidcraft_doc::drawing::dimension::{Reference, Status};
-use solidcraft_doc::ids;
 use std::sync::Arc;
+use tanit_doc::drawing::centre_mark::CentreMark;
+use tanit_doc::drawing::dimension::{Reference, Status};
+use tanit_doc::ids;
 
 const ADD: &str = "drawing.center_mark.add";
 const EDIT: &str = "drawing.center_mark.edit";

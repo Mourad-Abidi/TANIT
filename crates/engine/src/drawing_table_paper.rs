@@ -21,16 +21,16 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use cad_values::Vec2;
-use solidcraft_doc::bom::{self, Tree};
-use solidcraft_doc::drawing::balloon::balloons_by_row;
-use solidcraft_doc::drawing::table::{Corner, Kind, Place, SheetTable};
-use solidcraft_doc::drawing::{Drawing, Sheet};
-use solidcraft_geom::Aabb2;
-use solidcraft_geom::cell::{HAlign, Part};
-use solidcraft_geom::paper::text::Font;
-use solidcraft_geom::paper::{Group, Item, ObjectKind};
-use solidcraft_geom::table::{BALLOONED, Heading, Row, Table, TableLayout};
-use solidcraft_sketch::{Outcome, PaperFonts, PaperLines, TextStyle};
+use tanit_doc::bom::{self, Tree};
+use tanit_doc::drawing::balloon::balloons_by_row;
+use tanit_doc::drawing::table::{Corner, Kind, Place, SheetTable};
+use tanit_doc::drawing::{Drawing, Sheet};
+use tanit_geom::Aabb2;
+use tanit_geom::cell::{HAlign, Part};
+use tanit_geom::paper::text::Font;
+use tanit_geom::paper::{Group, Item, ObjectKind};
+use tanit_geom::table::{BALLOONED, Heading, Row, Table, TableLayout};
+use tanit_sketch::{Outcome, PaperFonts, PaperLines, TextStyle};
 
 use crate::Session;
 

@@ -9,14 +9,14 @@
 //! Deviations: no upstream counterpart. Extent recursion is bounded to 24 halvings.
 
 use cad_values::{Loop2, MAX_BEZIER_DEGREE, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// Exact material in the source face frame, and its placement in the author frame: the record's
 /// support ([`crate::frame_data::SupportData`]).
 pub use crate::frame_data::SupportData as Face;
 pub use crate::frame_data::{Dimensions, Placement};
 use crate::frames_api::GussetFailure;
-use solidcraft_kernel::KernelError;
+use tanit_kernel::KernelError;
 
 /// A gusset's refusal in its own words, or the kernel's error.
 pub type Error = GussetFailure<KernelError>;
@@ -85,7 +85,7 @@ pub fn support_pick(plane: &Plane, at: Vec3) -> Vec3 {
 
 /// Signed area from the kernel's existing certified Green integral.
 pub fn loop_signed_area(lp: &Loop2) -> Result<f64> {
-    solidcraft_kernel::affine::loop_signed_area(lp).map(|area| area.value).map_err(|e| GussetFailure::Refused(e.0))
+    tanit_kernel::affine::loop_signed_area(lp).map(|area| area.value).map_err(|e| GussetFailure::Refused(e.0))
 }
 
 /// Orient exact segments without replacing any curved boundary.

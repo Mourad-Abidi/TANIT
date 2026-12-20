@@ -37,10 +37,10 @@
 //!   ([`plate`]).
 
 use cad_geom::det::DetMath;
-use solidcraft_kernel::api::Vec3;
-pub use solidcraft_kernel::bead::End;
-use solidcraft_kernel::bead::{self, BeadFace, BeadStop, JointRead, Meet, Placed, Run, Size, StopCause};
-use solidcraft_kernel::{Body, KernelError, affine, profiles};
+use tanit_kernel::api::Vec3;
+pub use tanit_kernel::bead::End;
+use tanit_kernel::bead::{self, BeadFace, BeadStop, JointRead, Meet, Placed, Run, Size, StopCause};
+use tanit_kernel::{Body, KernelError, affine, profiles};
 
 use crate::weld_tolerance::{FILLET_CORNER_DEGREES, FILLET_T_DEGREES, Family, Level};
 
@@ -696,7 +696,7 @@ fn row_spans(row: Row, length: f64, joint: usize, notices: &mut Vec<FilletNotice
 /// The exact length of record edge `edge` of `part`, along its own curve.
 fn edge_length(part: &Body, edge: usize) -> Result<f64> {
     let e = part.edge_exact(edge).ok_or(FilletRefusal::Invalid("the joint's edge is not in the part"))?;
-    solidcraft_kernel::curves::arc_length(e.parameters(), Some(e.interval))
+    tanit_kernel::curves::arc_length(e.parameters(), Some(e.interval))
         .ok()
         .filter(|l| positive(*l))
         .ok_or(FilletRefusal::Invalid("the joint's edge has no length to lay intermittent lengths along"))
@@ -888,9 +888,9 @@ fn run_range(part: &Body, run: &Run, angle: f64) -> [f64; 2] {
 /// Where faces `f` of `a` and `g` of `b` are two round tubes whose axes cross or skew (a branch
 /// on a main tube), the ratio of the smaller diameter to the larger: `β = d/D`.
 fn tube_beta(a: &Body, f: usize, b: &Body, g: usize) -> Option<f64> {
-    use solidcraft_kernel::FaceSurface::Cylinder;
+    use tanit_kernel::FaceSurface::Cylinder;
     let (Some(Cylinder { axis: u, radius: r1, .. }), Some(Cylinder { axis: v, radius: r2, .. })) =
-        (solidcraft_kernel::face_surface(a, f), solidcraft_kernel::face_surface(b, g))
+        (tanit_kernel::face_surface(a, f), tanit_kernel::face_surface(b, g))
     else {
         return None;
     };
@@ -973,10 +973,10 @@ fn angle_notices(weld: &FilletWeld, size: Size, face: BeadFace, angles: &[JointA
 }
 
 /// Whether the bead `run` of `part` lies in a T joint ([`is_tee`]), read at the middle of its edge
-/// on its exact curve ([`solidcraft_kernel::edge_middle`]).
+/// on its exact curve ([`tanit_kernel::edge_middle`]).
 fn run_is_tee(part: &Body, run: &Run) -> bool {
     let Some(faces) = run.faces else { return false };
-    let Ok(Some(p)) = solidcraft_kernel::edge_middle(part, run.edge) else { return false };
+    let Ok(Some(p)) = tanit_kernel::edge_middle(part, run.edge) else { return false };
     is_tee(&[part], [0, 0], faces, p)
 }
 
@@ -995,7 +995,7 @@ struct JointSides<'a> {
 /// exact curve and its corner's faces. `None` where a read fails.
 fn run_sides<'a>(part: &'a Body, run: &Run) -> Option<(Vec3, [(&'a Body, usize); 2])> {
     let [f, g] = run.faces?;
-    let at = solidcraft_kernel::edge_middle(part, run.edge).ok().flatten()?;
+    let at = tanit_kernel::edge_middle(part, run.edge).ok().flatten()?;
     Some((at, [(part, f), (part, g)]))
 }
 
@@ -1417,15 +1417,15 @@ fn convexity_limit(family: Family, level: Level, width: f64) -> (f64, &'static s
 mod tests {
     use super::*;
     use cad_geom::det::DetMath;
-    use solidcraft_kernel::api::Vec3;
-    use solidcraft_kernel::{BoolOp, box_solid};
+    use tanit_kernel::api::Vec3;
+    use tanit_kernel::{BoolOp, box_solid};
 
     /// A web 10 thick and 50 high standing on a base plate 100 wide and 10 thick, 100 long along
     /// y: inside corners along y at x = 45 and x = 55, z = 10.
     fn tee() -> Body {
         let base = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
         let web = box_solid(Vec3::new(45.0, 0.0, 10.0), Vec3::new(55.0, 100.0, 60.0)).unwrap();
-        solidcraft_kernel::boolean(&base, &web, BoolOp::Union).unwrap().unwrap()
+        tanit_kernel::boolean(&base, &web, BoolOp::Union).unwrap().unwrap()
     }
 
     fn weld<'a>(part: &'a Body, picks: Vec<FilletPick>, size: FilletSize, face: FilletFace) -> FilletWeld<'a> {
@@ -1722,7 +1722,7 @@ mod tests {
     fn a_fillet_weld_over_a_gap_in_the_joint_says_it_stops_there() {
         let cut = |a: Body, lo: [f64; 3], hi: [f64; 3]| {
             let tool = box_solid(Vec3::from(lo), Vec3::from(hi)).unwrap();
-            solidcraft_kernel::boolean(&a, &tool, BoolOp::Cut).unwrap().unwrap()
+            tanit_kernel::boolean(&a, &tool, BoolOp::Cut).unwrap().unwrap()
         };
         let web = || box_solid(Vec3::new(45.0, 0.0, 10.0), Vec3::new(55.0, 100.0, 60.0)).unwrap();
         let base = || box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
@@ -1745,7 +1745,7 @@ mod tests {
             let mut two = weld(web, picks.clone(), legs, FilletFace::Flat);
             two.others = vec![base];
             told(name, &fillet_weld(&two).unwrap());
-            let one = solidcraft_kernel::boolean(web, base, BoolOp::Union).unwrap().unwrap();
+            let one = tanit_kernel::boolean(web, base, BoolOp::Union).unwrap().unwrap();
             told(&format!("{name}, one body"), &fillet_weld(&weld(&one, picks.clone(), legs, FilletFace::Flat)).unwrap());
             // spans that cover the whole joint are the whole weld
             for spans in [vec![[0.0, 1.0]], vec![[0.0, 0.5], [0.5, 1.0]]] {
@@ -1768,7 +1768,7 @@ mod tests {
         let web = box_solid(Vec3::new(45.0, 0.0, 10.0), Vec3::new(55.0, 100.0, 60.0)).unwrap();
         let base = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
         let hole = box_solid(Vec3::new(40.0, 41.0, -1.0), Vec3::new(44.0, 49.0, 11.0)).unwrap();
-        let base = solidcraft_kernel::boolean(&base, &hole, BoolOp::Cut).unwrap().unwrap();
+        let base = tanit_kernel::boolean(&base, &hole, BoolOp::Cut).unwrap().unwrap();
         let picks = vec![FilletPick::Faces([[45.0, 10.0, 30.0], [30.0, 10.0, 10.0]])];
         let legs = FilletSize::Legs([6.0, 6.0]);
         let mut two = weld(&web, picks.clone(), legs, FilletFace::Flat);
@@ -1777,7 +1777,7 @@ mod tests {
         let v = got.body.volume_at(1e-9).unwrap();
         assert!((v - 1800.0).abs() <= 1e-2, "{v}");
         assert_eq!(got.notices, [FilletNotice::HoleUnderToe { joint: 1, part: 1 }]);
-        let one = solidcraft_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
         let got = fillet_weld(&weld(&one, picks, legs, FilletFace::Flat)).unwrap();
         assert_eq!(got.notices, [FilletNotice::HoleUnderToe { joint: 1, part: 0 }]);
     }
@@ -1791,9 +1791,9 @@ mod tests {
     fn a_fillet_weld_on_one_body_runs_on_past_a_notch() {
         let web = box_solid(Vec3::new(45.0, 0.0, 10.0), Vec3::new(55.0, 100.0, 60.0)).unwrap();
         let base = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
-        let one = solidcraft_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
         let notch = box_solid(Vec3::new(-1.0, 45.0, -1.0), Vec3::new(47.0, 55.0, 11.0)).unwrap();
-        let one = solidcraft_kernel::boolean(&one, &notch, BoolOp::Cut).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&one, &notch, BoolOp::Cut).unwrap().unwrap();
         // Either face picked first: the web's side, or the base's top beside it.
         for faces in [[[45.0, 20.0, 30.0], [30.0, 20.0, 10.0]], [[30.0, 20.0, 10.0], [45.0, 20.0, 30.0]]] {
             let got = fillet_weld(&weld(&one, vec![FilletPick::Faces(faces)], FilletSize::Legs([6.0, 6.0]), FilletFace::Flat)).unwrap();
@@ -1816,9 +1816,9 @@ mod tests {
     fn a_notch_picked_by_both_stretches_is_welded_once() {
         let web = box_solid(Vec3::new(45.0, 0.0, 10.0), Vec3::new(55.0, 100.0, 60.0)).unwrap();
         let base = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
-        let one = solidcraft_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
         let notch = box_solid(Vec3::new(-1.0, 45.0, -1.0), Vec3::new(47.0, 55.0, 11.0)).unwrap();
-        let one = solidcraft_kernel::boolean(&one, &notch, BoolOp::Cut).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&one, &notch, BoolOp::Cut).unwrap().unwrap();
         let away = box_solid(Vec3::new(300.0, 0.0, 0.0), Vec3::new(310.0, 10.0, 10.0)).unwrap();
         let picks = vec![FilletPick::Faces([[45.0, 20.0, 30.0], [30.0, 20.0, 10.0]]), FilletPick::Faces([[45.0, 80.0, 30.0], [30.0, 80.0, 10.0]])];
         for among in [false, true] {
@@ -1856,9 +1856,9 @@ mod tests {
     fn notched_tee() -> Body {
         let web = box_solid(Vec3::new(45.0, 0.0, 10.0), Vec3::new(55.0, 100.0, 60.0)).unwrap();
         let base = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
-        let one = solidcraft_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&web, &base, BoolOp::Union).unwrap().unwrap();
         let notch = box_solid(Vec3::new(-1.0, 45.0, -1.0), Vec3::new(47.0, 55.0, 11.0)).unwrap();
-        solidcraft_kernel::boolean(&one, &notch, BoolOp::Cut).unwrap().unwrap()
+        tanit_kernel::boolean(&one, &notch, BoolOp::Cut).unwrap().unwrap()
     }
 
     /// Intermittent lengths or spans on the notched tee keep to the stretch picked (#28970 review):
@@ -1926,8 +1926,8 @@ mod tests {
         let base = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
         let first = box_solid(Vec3::new(45.0, 10.0, 10.0), Vec3::new(55.0, 40.0, 60.0)).unwrap();
         let second = box_solid(Vec3::new(45.0, 60.0, 10.0), Vec3::new(55.0, 90.0, 60.0)).unwrap();
-        let one = solidcraft_kernel::boolean(&base, &first, BoolOp::Union).unwrap().unwrap();
-        let one = solidcraft_kernel::boolean(&one, &second, BoolOp::Union).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&base, &first, BoolOp::Union).unwrap().unwrap();
+        let one = tanit_kernel::boolean(&one, &second, BoolOp::Union).unwrap().unwrap();
         for faces in [[[45.0, 25.0, 30.0], [30.0, 25.0, 10.0]], [[30.0, 25.0, 10.0], [45.0, 25.0, 30.0]]] {
             let got = fillet_weld(&weld(&one, vec![FilletPick::Faces(faces)], FilletSize::Legs([6.0, 6.0]), FilletFace::Flat)).unwrap();
             close(got.body.volume_at(1e-9).unwrap(), 18.0 * 30.0, &format!("{faces:?}"));
@@ -1938,8 +1938,8 @@ mod tests {
         let base = box_solid(Vec3::new(44.0, 0.0, 0.0), Vec3::new(48.0, 100.0, 10.0)).unwrap();
         let first = box_solid(Vec3::new(45.0, 10.0, 10.0), Vec3::new(47.0, 40.0, 60.0)).unwrap();
         let second = box_solid(Vec3::new(45.0, 60.0, 10.0), Vec3::new(47.0, 90.0, 60.0)).unwrap();
-        let narrow = solidcraft_kernel::boolean(&base, &first, BoolOp::Union).unwrap().unwrap();
-        let narrow = solidcraft_kernel::boolean(&narrow, &second, BoolOp::Union).unwrap().unwrap();
+        let narrow = tanit_kernel::boolean(&base, &first, BoolOp::Union).unwrap().unwrap();
+        let narrow = tanit_kernel::boolean(&narrow, &second, BoolOp::Union).unwrap().unwrap();
         for faces in [[[45.0, 25.0, 30.0], [44.5, 25.0, 10.0]], [[44.5, 25.0, 10.0], [45.0, 25.0, 30.0]]] {
             let got = fillet_weld(&weld(&narrow, vec![FilletPick::Faces(faces)], FilletSize::Legs([0.5, 0.5]), FilletFace::Flat)).unwrap();
             close(got.body.volume_at(1e-9).unwrap(), 0.125 * 30.0, &format!("narrow {faces:?}"));
@@ -1949,8 +1949,8 @@ mod tests {
         let plate = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 400.0, 10.0)).unwrap();
         let first = box_solid(Vec3::new(45.0, 10.0, 10.0), Vec3::new(55.0, 40.0, 60.0)).unwrap();
         let second = box_solid(Vec3::new(45.0, 300.0, 10.0), Vec3::new(55.0, 330.0, 60.0)).unwrap();
-        let apart = solidcraft_kernel::boolean(&plate, &first, BoolOp::Union).unwrap().unwrap();
-        let apart = solidcraft_kernel::boolean(&apart, &second, BoolOp::Union).unwrap().unwrap();
+        let apart = tanit_kernel::boolean(&plate, &first, BoolOp::Union).unwrap().unwrap();
+        let apart = tanit_kernel::boolean(&apart, &second, BoolOp::Union).unwrap().unwrap();
         for faces in [[[45.0, 25.0, 30.0], [30.0, 25.0, 10.0]], [[30.0, 25.0, 10.0], [45.0, 25.0, 30.0]]] {
             let got = fillet_weld(&weld(&apart, vec![FilletPick::Faces(faces)], FilletSize::Legs([6.0, 6.0]), FilletFace::Flat)).unwrap();
             close(got.body.volume_at(1e-9).unwrap(), 18.0 * 30.0, &format!("apart {faces:?}"));
@@ -1982,7 +1982,7 @@ mod tests {
     /// (area 18) round its centroid's circle at radius 17, to the fitted face's deviation.
     #[test]
     fn a_fillet_weld_round_a_rod_on_a_plate_follows_its_foot() {
-        let rod = solidcraft_kernel::cylinder(Vec3::new(50.0, 50.0, 10.0), Vec3::new(0.0, 0.0, 1.0), 15.0, 50.0).unwrap();
+        let rod = tanit_kernel::cylinder(Vec3::new(50.0, 50.0, 10.0), Vec3::new(0.0, 0.0, 1.0), 15.0, 50.0).unwrap();
         let plate = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, 10.0)).unwrap();
         let before = (rod.try_record().unwrap().clone(), plate.try_record().unwrap().clone());
         let mut w = weld(&rod, vec![FilletPick::Faces([[65.0, 50.0, 35.0], [30.0, 50.0, 10.0]])], FilletSize::Legs([6.0, 6.0]), FilletFace::Flat);
@@ -2004,9 +2004,9 @@ mod tests {
     /// [`branch_on_main`] with the branch `length` long from the main's axis, its side picked
     /// halfway between the main's surface and its end.
     fn branch_of_length(r: f64, d: Vec3, length: f64) -> (Body, [[f64; 3]; 2]) {
-        let main = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, -60.0), Vec3::new(0.0, 0.0, 1.0), 20.0, 120.0).unwrap();
-        let branch = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, 0.0), d, r, length).unwrap();
-        let part = solidcraft_kernel::boolean(&main, &branch, BoolOp::Union).unwrap().unwrap();
+        let main = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, -60.0), Vec3::new(0.0, 0.0, 1.0), 20.0, 120.0).unwrap();
+        let branch = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, 0.0), d, r, length).unwrap();
+        let part = tanit_kernel::boolean(&main, &branch, BoolOp::Union).unwrap().unwrap();
         let on_branch = d * (0.5 * (20.0 + length)) + Vec3::new(0.0, r, 0.0);
         (part, [[on_branch.x, on_branch.y, on_branch.z], [-20.0, 0.0, -30.0]])
     }
@@ -2120,7 +2120,7 @@ mod tests {
         let reach = profiles::zone_tolerance().unwrap();
         let (f, g) = (part.face_within(p.into(), reach).unwrap().unwrap(), part.face_within(q.into(), reach).unwrap().unwrap());
         let lines = part.edge_polylines(1e-3).unwrap();
-        let far = solidcraft_kernel::cylinder(Vec3::new(200.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0), 5.0, 10.0).unwrap();
+        let far = tanit_kernel::cylinder(Vec3::new(200.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0), 5.0, 10.0).unwrap();
         let mut refused = 0;
         for edge in shared_edges(&part, f, g) {
             let run = Run { edge, faces: Some([f, g]), size: Size::Throat(1.5) };
@@ -2255,9 +2255,9 @@ mod tests {
     /// parts: the main, and the branch cut back by it, so its end is the saddle. The points pick
     /// the branch's side and the main's far side (#24180 W20).
     fn branch_apart(r: f64, length: f64) -> (Body, Body, [[f64; 3]; 2]) {
-        let main = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, -60.0), Vec3::new(0.0, 0.0, 1.0), 20.0, 120.0).unwrap();
-        let rod = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), r, length).unwrap();
-        let branch = solidcraft_kernel::boolean(&rod, &main, BoolOp::Cut).unwrap().unwrap();
+        let main = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, -60.0), Vec3::new(0.0, 0.0, 1.0), 20.0, 120.0).unwrap();
+        let rod = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), r, length).unwrap();
+        let branch = tanit_kernel::boolean(&rod, &main, BoolOp::Cut).unwrap().unwrap();
         (main, branch, [[0.5 * (20.0 + length), r, 0.0], [-20.0, 0.0, -30.0]])
     }
 
@@ -2449,15 +2449,15 @@ mod tests {
     fn leaning_at(lean: f64, base: [f64; 2]) -> (Body, Body) {
         let slab = box_solid(Vec3::new(-4.0, -20.0, -30.0), Vec3::new(4.0, 20.0, 150.0)).unwrap();
         // turned about y until its axis, straight up, leans to the left (-x), `lean` above the base
-        let about_y = |a: f64| solidcraft_kernel::affine::rotation([0.0; 3], [0.0, 1.0, 0.0], a).unwrap();
+        let about_y = |a: f64| tanit_kernel::affine::rotation([0.0; 3], [0.0, 1.0, 0.0], a).unwrap();
         let mut turn = (90.0 - lean).to_radians();
-        if solidcraft_kernel::affine::apply_point(&about_y(turn), [0.0, 0.0, 1.0])[0] > 0.0 {
+        if tanit_kernel::affine::apply_point(&about_y(turn), [0.0, 0.0, 1.0])[0] > 0.0 {
             turn = -turn;
         }
         let zero = Vec3::new(0.0, 0.0, 0.0);
-        let leant = solidcraft_kernel::transform(&slab, zero, zero, Vec3::new(0.0, 1.0, 0.0), turn).unwrap();
+        let leant = tanit_kernel::transform(&slab, zero, zero, Vec3::new(0.0, 1.0, 0.0), turn).unwrap();
         let keep = box_solid(Vec3::new(-150.0, -30.0, 0.0), Vec3::new(150.0, 30.0, 40.0)).unwrap();
-        let plate = solidcraft_kernel::boolean(&leant, &keep, BoolOp::Intersect).unwrap().unwrap();
+        let plate = tanit_kernel::boolean(&leant, &keep, BoolOp::Intersect).unwrap().unwrap();
         let base = box_solid(Vec3::new(base[0], -20.0, -8.0), Vec3::new(base[1], 20.0, 0.0)).unwrap();
         (plate, base)
     }
@@ -2518,7 +2518,7 @@ mod tests {
     #[test]
     fn fillet_welds_at_20_and_160_degrees_on_one_part_build_with_the_angle_notice() {
         let (plate, base) = leaning();
-        let part = solidcraft_kernel::boolean(&plate, &base, BoolOp::Union).unwrap().unwrap();
+        let part = tanit_kernel::boolean(&plate, &base, BoolOp::Union).unwrap().unwrap();
         for (degrees, foot, _, _) in leaning_joints() {
             let got = fillet_weld(&weld(&part, vec![FilletPick::Edge(foot)], FilletSize::Legs([6.0, 6.0]), FilletFace::Flat))
                 .unwrap_or_else(|e| panic!("{degrees}°: {e}"));
@@ -2716,7 +2716,7 @@ mod tests {
     fn tee_of(web: f64, base: f64) -> (Body, FilletPick) {
         let b = box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(100.0, 100.0, base)).unwrap();
         let w = box_solid(Vec3::new(50.0 - web / 2.0, 0.0, base), Vec3::new(50.0 + web / 2.0, 100.0, base + 40.0)).unwrap();
-        let part = solidcraft_kernel::boolean(&b, &w, BoolOp::Union).unwrap().unwrap();
+        let part = tanit_kernel::boolean(&b, &w, BoolOp::Union).unwrap().unwrap();
         (part, FilletPick::Edge([50.0 - web / 2.0, 50.0, base]))
     }
 
@@ -2861,10 +2861,10 @@ mod tests {
     /// points picking the branch's side and the main's far side.
     fn tube_branch(turn: f64) -> (Body, [[f64; 3]; 2]) {
         let (o, x) = (Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0));
-        let main = solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, -60.0), Vec3::new(0.0, 0.0, 1.0), 20.0, 120.0).unwrap();
-        let branch = solidcraft_kernel::cylinder(o, x, 10.0, 60.0).unwrap();
-        let branch = solidcraft_kernel::transform(&branch, o, o, x, turn.to_radians()).unwrap();
-        let part = solidcraft_kernel::boolean(&main, &branch, BoolOp::Union).unwrap().unwrap();
+        let main = tanit_kernel::cylinder(Vec3::new(0.0, 0.0, -60.0), Vec3::new(0.0, 0.0, 1.0), 20.0, 120.0).unwrap();
+        let branch = tanit_kernel::cylinder(o, x, 10.0, 60.0).unwrap();
+        let branch = tanit_kernel::transform(&branch, o, o, x, turn.to_radians()).unwrap();
+        let part = tanit_kernel::boolean(&main, &branch, BoolOp::Union).unwrap().unwrap();
         (part, [[40.0, 10.0, 0.0], [-20.0, 0.0, -30.0]])
     }
 

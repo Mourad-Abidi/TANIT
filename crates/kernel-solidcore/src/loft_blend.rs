@@ -47,7 +47,7 @@
 
 use solidcore_ops::sweep::railed;
 use solidcore_record::Vec3;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::body::Body;
 use crate::bridge::{Continuity, Frame};

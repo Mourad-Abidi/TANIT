@@ -34,11 +34,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::{Plane, Vec3};
-use solidcraft_kernel::history::{FaceOrigin, History};
-use solidcraft_kernel::pull_side::{Catch, FaceFacts, Lie, Pull, Shape};
-use solidcraft_kernel::{self as kernel};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::{Plane, Vec3};
+use tanit_kernel::history::{FaceOrigin, History};
+use tanit_kernel::pull_side::{Catch, FaceFacts, Lie, Pull, Shape};
+use tanit_kernel::{self as kernel};
 
 use crate::expr::{Kind, Value};
 use crate::lineage::Traced;
@@ -1063,7 +1063,7 @@ pub(crate) fn evaluate(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_kernel::pull_side::Tangent;
+    use tanit_kernel::pull_side::Tangent;
 
     fn facts(lie: Lie, shape: Shape, normals: [f64; 2], tangent: Vec<Tangent>, plane: Option<usize>) -> FaceFacts {
         FaceFacts { lie, shape, normals: Some(normals), catch: Catch::Free, tangent, plane, full_round: false }

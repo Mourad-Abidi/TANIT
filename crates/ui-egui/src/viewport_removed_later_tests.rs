@@ -7,7 +7,7 @@ use serde_json::json;
 
 /// `Kept` and `Gone` blocks, a sketch `Edited` made after both, and `Gone` deleted after it.
 fn app() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (name, x) in [("Kept", 0.0), ("Gone", 20.0)] {
         s.execute("sketch.create", &json!({"plane": "XY", "name": format!("{name}Sketch")})).unwrap();
         s.execute("sketch.rectangle.two_point", &json!({"p0": [x, 0], "p1": [x + 10.0, 10]})).unwrap();

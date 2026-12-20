@@ -1,8 +1,8 @@
 //! Frozen Form points (#32506): edits leave them where they are.
 use crate::Session;
 use serde_json::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::Vec3;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::Vec3;
 
 fn form(s: &Session) -> &crate::forms_prototype::Form {
     s.forms_prototype.as_ref().unwrap()
@@ -144,8 +144,8 @@ fn freeze_is_one_undo_step_and_survives_commit_and_edit() {
     assert_eq!(serde_json::to_value(&source).unwrap()["frozen"], json!([left.min(middle), left.max(middle)]));
     let finish = s.execute("form.prototype.commit", &json!({"tolerance":0.05})).unwrap();
     let id = finish["feature"].as_u64().unwrap();
-    let saved = solidcraft_io::write_design(s.doc.as_ref()).unwrap();
-    let mut s = Session::new(solidcraft_io::read_design(&saved).unwrap());
+    let saved = tanit_io::write_design(s.doc.as_ref()).unwrap();
+    let mut s = Session::new(tanit_io::read_design(&saved).unwrap());
     s.execute("form.edit", &json!({"feature":id})).unwrap();
     assert_eq!(form(&s).definition(), source);
     s.execute("form.prototype.freeze", &json!({"all":true,"freeze":false})).unwrap();
@@ -351,7 +351,7 @@ fn edits_that_renumber_points_carry_the_frozen_ones_along() {
 
 #[test]
 fn bridge_on_a_refined_form_carries_a_far_frozen_point_through_materializing() {
-    use solidcraft_feature_forms::{hierarchy::Hierarchy, primitives::Parameters};
+    use tanit_feature_forms::{hierarchy::Hierarchy, primitives::Parameters};
     // One refined face with a corner cell deleted, and a separate face 4 mm above it.
     let parameters = Parameters { kind: "face".into(), segments: [1; 3], dimensions: [10.0; 3], ..Default::default() };
     let mut cage = parameters.build().unwrap();
@@ -620,7 +620,7 @@ fn unweld_keeps_frozen_points_in_the_part_they_land_in() {
     assert_eq!(frozen(&s).iter().max(), Some(&(on.max(off) - 1)), "the rest lost one point");
     // Welding a part with frozen points back is refused until they are unfrozen there.
     let id = *form(&s).parts.keys().next().unwrap();
-    let ring = |cage: &solidcraft_feature_forms::Cage| {
+    let ring = |cage: &tanit_feature_forms::Cage| {
         let ring = cage.boundary_loops().unwrap().remove(0);
         [ring[0], ring[1]]
     };

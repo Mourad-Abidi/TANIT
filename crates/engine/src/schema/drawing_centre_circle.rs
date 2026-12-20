@@ -14,7 +14,7 @@ pub struct CircleId(pub u64);
 impl<'de> Deserialize<'de> for CircleId {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(CircleId).ok_or_else(|| D::Error::custom("must be a centre circle id")),
+            Value::String(s) => tanit_doc::ids::decode(&s).map(CircleId).ok_or_else(|| D::Error::custom("must be a centre circle id")),
             _ => Err(D::Error::custom("must be a centre circle id")),
         }
     }

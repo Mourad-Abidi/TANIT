@@ -4,7 +4,7 @@
 //! an id the catalogs do not have compiles: the window then shows the id itself. [`msg!`] moves
 //! that discovery to the compiler. It takes the id as a string literal, looks it up in the English
 //! catalog and expands to the message's place among that catalog's sorted ids
-//! (`solidcraft_ui_text::Msg`), so the id itself is not in the program:
+//! (`tanit_ui_text::Msg`), so the id itself is not in the program:
 //!
 //! ```ignore
 //! msg!("ui.file").tr()                                  // "File", in the current language
@@ -28,7 +28,7 @@
 //! again when a message is added.
 //!
 //! With the place goes the fingerprint of the ids it was counted in
-//! (`solidcraft_ui_text::numbered::fingerprint`, computed here by a copy of it: this crate
+//! (`tanit_ui_text::numbered::fingerprint`, computed here by a copy of it: this crate
 //! depends on no other of the workspace), so a table made for another list of ids refuses it.
 
 use std::collections::BTreeMap;
@@ -76,7 +76,7 @@ impl Parse for Input {
 fn message(input: &Input, unfilled: bool) -> syn::Result<proc_macro2::TokenStream> {
     let ((place, ids), values) = check(input, unfilled)?;
     let id = &input.id;
-    let msg = quote!(::solidcraft_ui_text::Msg::checked(#place, #ids, #id));
+    let msg = quote!(::tanit_ui_text::Msg::checked(#place, #ids, #id));
     Ok(match values {
         None => msg,
         Some(values) => {
@@ -84,7 +84,7 @@ fn message(input: &Input, unfilled: bool) -> syn::Result<proc_macro2::TokenStrea
                 let name = name.to_string();
                 quote!((#name, #value))
             });
-            quote!(::solidcraft_ui_text::Filled::checked(#msg, [#(#pairs),*]))
+            quote!(::tanit_ui_text::Filled::checked(#msg, [#(#pairs),*]))
         }
     })
 }
@@ -159,7 +159,7 @@ pub fn template(input: TokenStream) -> TokenStream {
     .into()
 }
 
-/// `solidcraft_ui_text::numbered::fingerprint`: FNV-1a over the ids, each followed by a newline,
+/// `tanit_ui_text::numbered::fingerprint`: FNV-1a over the ids, each followed by a newline,
 /// folded to 32 bits.
 fn fingerprint<'a>(ids: impl IntoIterator<Item = &'a str>) -> u32 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
@@ -339,7 +339,7 @@ mod tests {
         assert_eq!((edits("", "abc"), edits("abc", "abc"), edits("kitten", "sitting")), (3, 0, 3));
     }
 
-    /// The same fingerprint as `solidcraft_ui_text::numbered::fingerprint` gives (its own test
+    /// The same fingerprint as `tanit_ui_text::numbered::fingerprint` gives (its own test
     /// has this value).
     #[test]
     fn a_fingerprint_is_the_text_crates() {

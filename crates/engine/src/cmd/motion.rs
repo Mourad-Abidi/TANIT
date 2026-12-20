@@ -1,16 +1,16 @@
 //! Contact Sets, Motion Study and Exploded views.
 
-use solidcraft_geom::prelude::*;
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_doc::Mat;
-use solidcraft_doc::joints::{self, JointKind};
-use solidcraft_doc::motion::{ContactSet, ExplodedView, MotionStudy, StudyKey};
-use solidcraft_geom::{Aabb3, Bvh};
-use solidcraft_kernel::Body;
+use tanit_doc::Mat;
+use tanit_doc::joints::{self, JointKind};
+use tanit_doc::motion::{ContactSet, ExplodedView, MotionStudy, StudyKey};
+use tanit_geom::{Aabb3, Bvh};
+use tanit_kernel::Body;
 
 use super::CommandSpec;
 use super::joints::{apply_solution, cannot_move, drive_solution, effective_values, joint_id, link_sets, occurrence_id, value};
@@ -369,8 +369,8 @@ fn placed_named(s: &Session) -> Vec<(Vec<u64>, String, std::result::Result<Body,
             // Moving a body into another component preserves its world placement using an
             // offset from its authoring frame. Contact and explode centres must use that
             // same offset as display and physical properties.
-            let frame = s.doc.model_body_offset(b).map(|offset| solidcraft_doc::mat_mul(&m, offset)).unwrap_or(m);
-            let placed = solidcraft_kernel::transform_matrix(&b.body, frame).map_err(|_| NotChecked::Placement);
+            let frame = s.doc.model_body_offset(b).map(|offset| tanit_doc::mat_mul(&m, offset)).unwrap_or(m);
+            let placed = tanit_kernel::transform_matrix(&b.body, frame).map_err(|_| NotChecked::Placement);
             out.push((path.clone(), b.name.clone(), placed));
         }
     }
@@ -502,7 +502,7 @@ fn collide_set(tagged: &[(u64, &Body)]) -> (Vec<(u64, u64, f64)>, Vec<(usize, No
             .get_or_init(|| {
                 #[cfg(test)]
                 MESHED.with(|c| c.set(c.get() + 1));
-                tagged[i].1.mesh(&solidcraft_kernel::MeshTolerance::chord((tagged[i].1.size() * 1e-3).max(1e-3))).ok()
+                tagged[i].1.mesh(&tanit_kernel::MeshTolerance::chord((tagged[i].1.size() * 1e-3).max(1e-3))).ok()
             })
             .as_ref()
     };
@@ -579,13 +579,13 @@ fn boxes_apart(ba: &Aabb3, bb: &Aabb3, tol: f64) -> bool {
 /// tested against the other closed mesh: inside by ray parity, and deeper than the tolerance.
 /// Edges are tested for crossing the other's surface too: plates crossing face to face have
 /// no sample point inside (#3323).
-fn mesh_overlap(ma: &solidcraft_geom::Mesh, mb: &solidcraft_geom::Mesh, tol: f64) -> Option<f64> {
+fn mesh_overlap(ma: &tanit_geom::Mesh, mb: &tanit_geom::Mesh, tol: f64) -> Option<f64> {
     mesh_overlap_sampled(ma, mb, tol).0
 }
 
 /// [`mesh_overlap`], and for each mesh whether its sample points or edges ran past
 /// [`SAMPLE_CAP`], so that only the first of them were tested against the other.
-fn mesh_overlap_sampled(ma: &solidcraft_geom::Mesh, mb: &solidcraft_geom::Mesh, tol: f64) -> (Option<f64>, [bool; 2]) {
+fn mesh_overlap_sampled(ma: &tanit_geom::Mesh, mb: &tanit_geom::Mesh, tol: f64) -> (Option<f64>, [bool; 2]) {
     if boxes_apart(&ma.bounds(), &mb.bounds(), tol) {
         return (None, [false; 2]);
     }
@@ -606,7 +606,7 @@ fn sample_cap() -> usize {
     SAMPLE_CAP
 }
 
-fn tris(m: &solidcraft_geom::Mesh) -> Vec<[Vec3; 3]> {
+fn tris(m: &tanit_geom::Mesh) -> Vec<[Vec3; 3]> {
     m.triangles.iter().filter_map(|t| m.tri(t)).collect()
 }
 
@@ -614,7 +614,7 @@ fn tris(m: &solidcraft_geom::Mesh) -> Vec<[Vec3; 3]> {
 /// sample points or edges than [`SAMPLE_CAP`], so that only the first of them were tested. `b`'s
 /// triangles are indexed once ([`Surface`]), so each point and edge looks only at the triangles
 /// near it.
-fn deepest(a: &solidcraft_geom::Mesh, b: &solidcraft_geom::Mesh, tol: f64) -> (f64, bool) {
+fn deepest(a: &tanit_geom::Mesh, b: &tanit_geom::Mesh, tol: f64) -> (f64, bool) {
     let sb = Surface::new(tris(b));
     let bx = b.bounds();
     let mut pts: Vec<Vec3> = a.positions.clone();
@@ -899,7 +899,7 @@ fn closest(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Vec3 {
 /// Whether joint `id` keeps its value when a study or a drive asks for another: it is suppressed,
 /// so it places nothing, and a value stored now would turn its part when it is unsuppressed
 /// (#9742). A suppressed joint in a motion link still carries its value to the joints it drives.
-fn keeps_value(doc: &solidcraft_doc::Document, id: u64) -> bool {
+fn keeps_value(doc: &tanit_doc::Document, id: u64) -> bool {
     doc.assembly.joints.iter().any(|j| j.id == id && j.suppressed) && !doc.assembly.links.iter().any(|l| l.a == id || l.b == id)
 }
 
@@ -1366,7 +1366,7 @@ fn study(s: &mut Session, p: &Value) -> Result<Value> {
             if c.step > total_steps {
                 return Err(bad(cmd, format!("configuration key step {} exceeds study steps ({total_steps})", c.step)));
             }
-            if s.doc.configs.row(solidcraft_doc::config::RowKey::Name(&c.config)).is_none() {
+            if s.doc.configs.row(tanit_doc::config::RowKey::Name(&c.config)).is_none() {
                 return Err(bad(cmd, format!("no configuration `{}`", c.config)));
             }
         }
@@ -1395,7 +1395,7 @@ fn study(s: &mut Session, p: &Value) -> Result<Value> {
         for st in check_steps {
             let mut trial = s.doc.as_ref().clone();
             if let Some(cfg) = preview_study.active_config_at(f64::from(st)) {
-                trial.apply_configuration(solidcraft_doc::config::RowKey::Name(cfg)).map_err(|e| bad(cmd, e.to_string()))?;
+                trial.apply_configuration(tanit_doc::config::RowKey::Name(cfg)).map_err(|e| bad(cmd, e.to_string()))?;
             }
             let active = preview_study.active_params_at(f64::from(st));
             if !active.is_empty() {
@@ -1403,7 +1403,7 @@ fn study(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
-    if let Some(err) = solidcraft_doc::motion::study_curve_errors_keyed(&s.doc, &preview_study).into_iter().next() {
+    if let Some(err) = tanit_doc::motion::study_curve_errors_keyed(&s.doc, &preview_study).into_iter().next() {
         return Err(bad(cmd, err));
     }
     let doc = s.doc_mut();
@@ -1490,11 +1490,10 @@ pub(crate) fn resolve_study(s: &Session, m: &MotionStudy, cmd: &str) -> Result<M
         return Ok(m.clone());
     }
     let params = joints::Params::new(&s.doc);
-    let resolved =
-        if has_exprs { solidcraft_doc::motion::expressed_study(&params, &s.doc, m).map_err(|e| bad(cmd, e.to_string()))? } else { m.clone() };
+    let resolved = if has_exprs { tanit_doc::motion::expressed_study(&params, &s.doc, m).map_err(|e| bad(cmd, e.to_string()))? } else { m.clone() };
     if has_curves
         && !m.has_model_keys()
-        && let Some(err) = solidcraft_doc::motion::study_curve_errors(&params, &s.doc, &resolved).into_iter().next()
+        && let Some(err) = tanit_doc::motion::study_curve_errors(&params, &s.doc, &resolved).into_iter().next()
     {
         return Err(bad(cmd, err));
     }
@@ -1509,11 +1508,7 @@ pub(crate) fn values_at(s: &Session, m: &MotionStudy, step: f64, cmd: &str) -> R
         let v = match params.as_ref() {
             Some(params) if k.has_curves() => {
                 let joint = s.doc.assembly.joints.iter().find(|j| j.id == k.joint);
-                let kind = if joint.is_some_and(|j| j.kind.is_angle(k.index)) {
-                    solidcraft_doc::expr::Kind::Angle
-                } else {
-                    solidcraft_doc::expr::Kind::Length
-                };
+                let kind = if joint.is_some_and(|j| j.kind.is_angle(k.index)) { tanit_doc::expr::Kind::Angle } else { tanit_doc::expr::Kind::Length };
                 let jname = joint.map_or("?", |j| j.name.as_str());
                 k.value_at_with(step, params, kind, &m.name, jname).map_err(|e| bad(cmd, e.to_string()))?.or_else(|| k.value_at(step))
             }
@@ -1607,7 +1602,7 @@ fn drive_report(cmd: &str, out: Value) -> Result<DriveReport> {
 pub(crate) fn apply_study_model_step(t: &mut Session, study: &MotionStudy, step: f64, cmd: &str) -> Result<()> {
     let failing_before: BTreeMap<u64, String> = t.model.results.iter().filter_map(|r| Some((r.id, r.error.clone()?))).collect();
     if let Some(cfg) = study.active_config_at(step) {
-        crate::cmd::config::put_row(t, solidcraft_doc::config::RowKey::Name(cfg), cmd, crate::cmd::config::Failures::Refuse)?;
+        crate::cmd::config::put_row(t, tanit_doc::config::RowKey::Name(cfg), cmd, crate::cmd::config::Failures::Refuse)?;
     }
     let active_params = study.active_params_at(step);
     if !active_params.is_empty() {
@@ -1630,8 +1625,8 @@ pub(crate) fn apply_study_model_step(t: &mut Session, study: &MotionStudy, step:
 /// Applies step-keyed configuration switches and parameter overrides incrementally on a scratch session,
 /// avoiding unnecessary model rebuilds between keyframes.
 pub(crate) struct StudyModelApplier {
-    base_doc: std::sync::Arc<solidcraft_doc::Document>,
-    base_model: solidcraft_doc::Model,
+    base_doc: std::sync::Arc<tanit_doc::Document>,
+    base_model: tanit_doc::Model,
     last: (Option<String>, Vec<(String, String)>),
     sample_seen: bool,
 }
@@ -1729,12 +1724,12 @@ fn play(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                 }
                 for feature in &mut base.features {
-                    let solidcraft_doc::FeatureKind::Pattern { occurrences, .. } = &mut feature.kind else { continue };
+                    let tanit_doc::FeatureKind::Pattern { occurrences, .. } = &mut feature.kind else { continue };
                     let extra: Vec<u64> = s
                         .doc
                         .feature(feature.id)
                         .and_then(|current| match &current.kind {
-                            solidcraft_doc::FeatureKind::Pattern { occurrences, .. } => Some(occurrences.clone()),
+                            tanit_doc::FeatureKind::Pattern { occurrences, .. } => Some(occurrences.clone()),
                             _ => None,
                         })
                         .map(|ids| ids.iter().copied().filter(|id| !occurrences.contains(id)).collect())
@@ -1850,7 +1845,7 @@ fn play_preview(s: &mut Session, raw: &MotionStudy, step: f64, cmd: &str) -> Res
     // Where each occurrence is shown: its move not captured, else the design's placement. A part an
     // exploded view shows apart keeps the view's shift when the joints move it (the solve carries
     // it in the copy's moves), so the frame shows it where an applied step would.
-    let shown_at = |pending: &BTreeMap<u64, Mat>, o: &solidcraft_doc::Occurrence| pending.get(&o.id).copied().unwrap_or(o.transform);
+    let shown_at = |pending: &BTreeMap<u64, Mat>, o: &tanit_doc::Occurrence| pending.get(&o.id).copied().unwrap_or(o.transform);
     let design: std::collections::HashMap<u64, Mat> = s.doc.occurrences.iter().map(|o| (o.id, shown_at(&s.pending_moves, o))).collect();
     let moves: BTreeMap<u64, Mat> = sc
         .doc
@@ -1994,7 +1989,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
                     c += &format!(
                         "{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
                         Value::from(r.step),
-                        solidcraft_doc::csv::field(&at.occurrence),
+                        tanit_doc::csv::field(&at.occurrence),
                         o[0],
                         o[1],
                         o[2],
@@ -2016,8 +2011,8 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
             let samples = StudyExport::Samples { study: m.name, steps: m.steps, samples: rows };
             serde_json::to_value(&samples).and_then(|v| serde_json::to_string_pretty(&v)).unwrap_or_default()
         };
-        solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(std::path::Path::new(path), text.as_bytes(), false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        tanit_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
+        tanit_io::write_atomic(std::path::Path::new(path), text.as_bytes(), false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         return typed_reply(
             cmd,
             StudyExported { export: StudyExport::Written { path: path.to_string(), samples: count }, unmoved, warnings, param_warnings: Vec::new() },
@@ -2075,7 +2070,7 @@ fn export_positions(s: &Session, samples: usize) -> (Vec<(String, Mat)>, bool) {
 
 /// Most samples of a motion trace: each is a solve, and a kept trace keeps every one as a fit
 /// point of its spline.
-const MAX_TRACE: usize = solidcraft_sketch::MAX_FIT_POINTS;
+const MAX_TRACE: usize = tanit_sketch::MAX_FIT_POINTS;
 
 /// The joint values a trace drives to at sample `k` of `n`, applying any study config or
 /// parameter keyframes along the scratch session.
@@ -2102,15 +2097,15 @@ fn traced_point(s: &Session, p: &Value, cmd: &str) -> Result<(Vec<u64>, Vec3)> {
     let at = p.get("point").and_then(vec3).filter(|v| v.len() < 1e7).ok_or_else(|| bad(cmd, "`point` must be [x, y, z], a world point"))?;
     let mut t = s.scratch();
     t.clear_pending_moves();
-    let local = solidcraft_doc::mat_inverse(&path_world(&t, &path, cmd)?)
-        .map(|m| solidcraft_doc::apply_point(&m, at))
+    let local = tanit_doc::mat_inverse(&path_world(&t, &path, cmd)?)
+        .map(|m| tanit_doc::apply_point(&m, at))
         .ok_or_else(|| bad(cmd, "the occurrence's placement is not invertible"))?;
     Ok((path, local))
 }
 
 /// The world placement of an occurrence path (empty: the root).
 fn path_world(t: &Session, path: &[u64], cmd: &str) -> Result<Mat> {
-    if path.is_empty() { Ok(solidcraft_doc::IDENTITY) } else { t.occurrence_placement(path).map(|o| o.world).map_err(|e| bad(cmd, e.to_string())) }
+    if path.is_empty() { Ok(tanit_doc::IDENTITY) } else { t.occurrence_placement(path).map(|o| o.world).map_err(|e| bad(cmd, e.to_string())) }
 }
 
 /// Where a point of an occurrence goes as a study plays or a joint is driven: its world
@@ -2140,7 +2135,7 @@ fn sample_trace(s: &Session, p: &Value, cmd: &str) -> Result<(Vec<Vec3>, TraceRu
         if k == 0 {
             unmoved = unmoved_joints(&t, &sol, &given);
         }
-        points.push(solidcraft_doc::apply_point(&world(&t)?, local));
+        points.push(tanit_doc::apply_point(&world(&t)?, local));
         if r["stopped_by_loop"].is_object() || r["stopped_by_contact"].is_object() {
             stop = (Some(k), r["stopped_by_loop"].clone(), r["stopped_by_contact"].clone());
             break;
@@ -2276,7 +2271,7 @@ fn keep_sampled_trace(
     cmd: &str,
     points: Vec<Vec3>,
     run: TraceRun,
-    source: Option<solidcraft_doc::motion::MotionTrace>,
+    source: Option<tanit_doc::motion::MotionTrace>,
 ) -> Result<Value> {
     let name = match str_(p, "name").map(str::trim).filter(|n| !n.is_empty()) {
         Some(n) => n.to_string(),
@@ -2320,14 +2315,14 @@ fn list_studies(s: &mut Session, _p: &Value) -> Result<Value> {
 /// so a listed study can be fed back to `motion.study` unchanged.
 fn study_info(s: &Session, m: &MotionStudy) -> MotionStudyInfo {
     let params = joints::Params::new(&s.doc);
-    let mut errors = solidcraft_doc::motion::study_curve_errors_keyed(&s.doc, m);
+    let mut errors = tanit_doc::motion::study_curve_errors_keyed(&s.doc, m);
     let keys = m
         .keys
         .iter()
         .map(|k| {
             let joint = s.doc.assembly.joints.iter().find(|j| j.id == k.joint);
             let angle = joint.is_some_and(|j| j.kind.is_angle(k.index));
-            let (pts, key_errors) = solidcraft_doc::motion::expressed_key_points_lenient(&params, &m.name, k, joint);
+            let (pts, key_errors) = tanit_doc::motion::expressed_key_points_lenient(&params, &m.name, k, joint);
             errors.extend(key_errors);
             let expressions = if k.has_exprs() { (0..pts.len()).map(|i| k.expr(i).map(str::to_string)).collect() } else { Vec::new() };
             let segs = pts.len().saturating_sub(1);
@@ -2346,7 +2341,7 @@ fn study_info(s: &Session, m: &MotionStudy) -> MotionStudyInfo {
         })
         .collect();
     for c in &m.configs {
-        if s.doc.configs.row(solidcraft_doc::config::RowKey::Name(&c.config)).is_none() {
+        if s.doc.configs.row(tanit_doc::config::RowKey::Name(&c.config)).is_none() {
             errors.push(format!("motion study {}: missing configuration `{}`", m.name, c.config));
         }
     }
@@ -2354,8 +2349,8 @@ fn study_info(s: &Session, m: &MotionStudy) -> MotionStudyInfo {
     for st in check_steps {
         let mut trial = s.doc.as_ref().clone();
         if let Some(cfg) = m.active_config_at(f64::from(st))
-            && trial.configs.row(solidcraft_doc::config::RowKey::Name(cfg)).is_some()
-            && let Err(err) = trial.apply_configuration(solidcraft_doc::config::RowKey::Name(cfg))
+            && trial.configs.row(tanit_doc::config::RowKey::Name(cfg)).is_some()
+            && let Err(err) = trial.apply_configuration(tanit_doc::config::RowKey::Name(cfg))
         {
             errors.push(format!("motion study {}: step {st}: {err}", m.name));
             continue;
@@ -2456,7 +2451,7 @@ impl AutomaticExplode {
         let scale = explode_scale(Some(scale))?;
         let scaled = self.moves.iter().map(|(o, m, t)| (*o, *m, *t * scale)).filter(|(_, _, t)| t.len() < MAX_EXPLODE_TRANSLATION);
         let moves = placements_at(scaled, 1.0);
-        if !moves.values().all(solidcraft_doc::is_placement) {
+        if !moves.values().all(tanit_doc::is_placement) {
             return Err(bad("explode.show", "exploded view moves an occurrence out of range"));
         }
         Ok(moves)
@@ -2525,7 +2520,7 @@ fn explode_show(s: &mut Session, p: &Value) -> Result<Value> {
     let i = view_index(s, p, cmd)?;
     let v = s.doc.assembly.exploded.get(i).cloned().ok_or_else(|| bad(cmd, "view"))?;
     let moves = exploded_at(&explode_moves(s, &v), 1.0);
-    if !moves.values().all(solidcraft_doc::is_placement) {
+    if !moves.values().all(tanit_doc::is_placement) {
         return Err(bad(cmd, format!("exploded view `{}` moves an occurrence out of range", v.name)));
     }
     // A move not captured yet stays beside the view. The view can't be shown over one: its
@@ -2566,7 +2561,7 @@ pub(crate) fn shows_exploded_view(s: &Session) -> bool {
 /// component, so each translation is turned into the parent's frame: a part inside a turned
 /// component moves the way the view gives, not along the component's axes (#13939). A component
 /// placed more than once shares its parts' placements, so there a part moves the way given in
-/// the component's first placement ([`solidcraft_doc::joints::occurrence_world`]).
+/// the component's first placement ([`tanit_doc::joints::occurrence_world`]).
 pub(crate) fn explode_moves(s: &Session, v: &ExplodedView) -> Vec<(u64, Mat, Vec3)> {
     explode_moves_with_limit(s, v, MAX_EXPLODE_TRANSLATION)
 }
@@ -2587,8 +2582,8 @@ fn explode_moves_with_limit(s: &Session, v: &ExplodedView, limit: f64) -> Vec<(u
             let Some(frame) = (parent != 0).then(|| s.doc.occurrence_of(parent)).flatten() else {
                 return Some((*o, transform, *t));
             };
-            let to_parent = solidcraft_doc::mat_inverse(&solidcraft_doc::joints::occurrence_world(&s.doc, frame.id))?;
-            Some((*o, transform, solidcraft_doc::apply_vector(&to_parent, *t)))
+            let to_parent = tanit_doc::mat_inverse(&tanit_doc::joints::occurrence_world(&s.doc, frame.id))?;
+            Some((*o, transform, tanit_doc::apply_vector(&to_parent, *t)))
         })
         .collect()
 }
@@ -2642,7 +2637,7 @@ fn explode_delete(s: &mut Session, p: &Value) -> Result<Value> {
 /// World position of a point of an occurrence (tests).
 #[cfg(test)]
 pub fn world_point(s: &Session, occurrence: u64, p: Vec3) -> Vec3 {
-    solidcraft_doc::apply_point(&joints::occurrence_world(&s.doc, occurrence), p)
+    tanit_doc::apply_point(&joints::occurrence_world(&s.doc, occurrence), p)
 }
 
 #[cfg(test)]

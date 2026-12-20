@@ -7,7 +7,7 @@ use crate::ui_kit::{NavigationEdge, NavigationIdle, NavigationKind, NavigationSi
 use crate::{SolveApp, scenario, ui_kit};
 use egui::{Rect, Sense, vec2};
 use serde_json::json;
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 #[derive(Default)]
 pub(super) struct State {
@@ -97,18 +97,18 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
 
 fn segments(ui: &mut egui::Ui, key: &str, selected: &mut usize, options: &[&str], change: impl FnMut(usize)) {
     let label_key = format!("navbar.custom.{key}");
-    let label = solidcraft_ui_text::tr_by_id(&label_key);
+    let label = tanit_ui_text::tr_by_id(&label_key);
     ui_kit::row(ui, label, |ui| segment_control(ui, key, selected, options, change));
 }
 
 fn segment_control(ui: &mut egui::Ui, key: &str, selected: &mut usize, options: &[&str], mut change: impl FnMut(usize)) {
     ui.spacing_mut().item_spacing.x = Tokens::get().space_6;
     let label_key = format!("navbar.custom.{key}");
-    let label = solidcraft_ui_text::tr_by_id(&label_key);
+    let label = tanit_ui_text::tr_by_id(&label_key);
     let labels: Vec<_> = options
         .iter()
         .map(|key| {
-            solidcraft_ui_text::tr_by_id(match *key {
+            tanit_ui_text::tr_by_id(match *key {
                 "navbar.custom.labels" => "prefs.layout_page.icons_labels",
                 _ => key,
             })
@@ -129,7 +129,7 @@ fn segment_control(ui: &mut egui::Ui, key: &str, selected: &mut usize, options: 
         if let Some(rect) = scenario::rect_of(&format!("dialog:{label}:{option}")) {
             scenario::publish_target(&format!("prefs:navbar:{key}:{index}"), rect);
             if let Some(legacy) = options.get(index) {
-                scenario::publish_target(&format!("dialog:{label}:{}", solidcraft_ui_text::tr_by_id(legacy)), rect);
+                scenario::publish_target(&format!("dialog:{label}:{}", tanit_ui_text::tr_by_id(legacy)), rect);
             }
         }
     }
@@ -137,7 +137,7 @@ fn segment_control(ui: &mut egui::Ui, key: &str, selected: &mut usize, options: 
 
 fn option(ui: &mut egui::Ui, key: &str, selected: &mut usize, options: &[&str], change: impl FnMut(usize)) {
     let label_key = format!("navbar.custom.{key}");
-    let label = solidcraft_ui_text::tr_by_id(&label_key);
+    let label = tanit_ui_text::tr_by_id(&label_key);
     ui_kit::settings_compound_field(ui, label, label, |ui| segment_control(ui, key, selected, options, change));
 }
 
@@ -546,7 +546,7 @@ fn anchor_option(bar: &mut NavigationBar, ui: &mut egui::Ui) {
         "navbar.custom.anchor.bottom_centre",
         "navbar.custom.anchor.bottom_right",
     ]
-    .map(solidcraft_ui_text::tr_by_id);
+    .map(tanit_ui_text::tr_by_id);
     if let Some(index) = ui_kit::settings_anchor_field(ui, tr!("navbar.custom.position"), selected, &names) {
         bar.edge = if index >= 3 { NavigationEdge::Bottom } else { NavigationEdge::Top };
         bar.position = match index % 3 {

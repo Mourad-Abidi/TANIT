@@ -9,7 +9,7 @@
 //!
 //! This is what persistent names and face attachments stand on. The document composes each
 //! feature's histories into face names (`F5:side:l1`, `F7:blend:…`, `F4:top@F6.2`, see
-//! `solidcraft_doc::history_names`); a name is exact only when every operation on the way
+//! `tanit_doc::history_names`); a name is exact only when every operation on the way
 //! reported its history. A flat face with an exact name takes a durable sketch attachment by that
 //! name (`FaceCertificate::Lineage`, docs/face-attachments.md), so an operation that records its
 //! history here gives its faces attachments with no attachment code of its own. An operation
@@ -46,7 +46,7 @@ impl BodyHistory for History {
     /// (a rigid move, a rebuild that keeps the topology's order).
     fn identity(body: &Body) -> History {
         let topology = body.topology();
-        solidcraft_kernel_api::history::identity(body.face_count(), (0..topology.edge_count()).map(|edge| topology.edge_faces(edge)))
+        tanit_kernel_api::history::identity(body.face_count(), (0..topology.edge_count()).map(|edge| topology.edge_faces(edge)))
     }
 
     /// Check that this history describes `result` made from `operands`: one entry per face and
@@ -60,14 +60,14 @@ impl BodyHistory for History {
     /// kept, modified or split from one face keeps that face's source; a merged face keeps the
     /// source its origins share, if they share one; a generated face has none.
     fn face_sources(&self, operands: &[&Body]) -> Vec<Option<FaceSource>> {
-        solidcraft_kernel_api::history::carried_sources(self, |operand, face| {
+        tanit_kernel_api::history::carried_sources(self, |operand, face| {
             operands.get(operand).and_then(|b| b.face_sources()).and_then(|s| s.get(face)).cloned().flatten()
         })
     }
 }
 
-pub use solidcraft_kernel_api::history::edge_faces;
-pub(crate) use solidcraft_kernel_api::history::faces_of;
+pub use tanit_kernel_api::history::edge_faces;
+pub(crate) use tanit_kernel_api::history::faces_of;
 
 /// The history of a part cut from, or a compound joined of, records numbered one after another
 /// (`counts`: each operand's faces and edges, in order): every face and edge of the part is its

@@ -2,7 +2,7 @@
 use super::CatalogItem;
 use crate::ui_kit::{self as kit, BackingTooltipExt as _};
 use egui::{Color32, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 pub(crate) fn register_image(ctx: &egui::Context, key: &str, texture: egui::TextureId) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique(("tool_form_asset", key)), texture));
@@ -29,7 +29,7 @@ fn paint_icon(ui: &egui::Ui, rect: egui::Rect, tex: Option<egui::TextureId>, nam
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
                 letter,
-                egui::FontId::proportional(solidcraft_theme::Tokens::get().font_small),
+                egui::FontId::proportional(tanit_theme::Tokens::get().font_small),
                 t.text,
             );
         }

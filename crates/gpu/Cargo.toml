@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-gpu"
+name = "tanit-gpu"
 description = "SolidCraft GPU rendering: the viewport's render pipelines, offscreen captures, and display tessellation plans evaluated in a compute shader"
 version.workspace = true
 edition.workspace = true
@@ -9,13 +9,13 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-solidcraft-viewport-gpu = { workspace = true }
-solidcraft-viewport = { workspace = true }
+tanit-viewport-gpu = { workspace = true }
+tanit-viewport = { workspace = true }
 robust = "1.2"
-solidcraft-color = { workspace = true }
-solidcraft-geom = { workspace = true }
-solidcraft-kernel-api = { workspace = true }
-solidcraft-render = { workspace = true }
+tanit-color = { workspace = true }
+tanit-geom = { workspace = true }
+tanit-kernel-api = { workspace = true }
+tanit-render = { workspace = true }
 wgpu = { workspace = true }
 log = { workspace = true }
 thiserror = { workspace = true }
@@ -38,13 +38,13 @@ wgpu = { workspace = true, features = ["gles"] }
 [dev-dependencies]
 image = { workspace = true }
 # Tests join the render worker before they exit (`ImageHost::join_worker_for_test`).
-solidcraft-render = { workspace = true, features = ["test-support"] }
-solidcraft-kernel = { workspace = true, features = ["solidcore"] }
+tanit-render = { workspace = true, features = ["test-support"] }
+tanit-kernel = { workspace = true, features = ["solidcore"] }
 # Headless pictures of real designs (capture tests), built by the real kernel, solidcore, as in the
 # apps.
-solidcraft-engine = { workspace = true, features = ["bundled-render-library"] }
-solidcraft-engine-app = { workspace = true, features = ["test-support"] }
-solidcraft-io = { workspace = true }
+tanit-engine = { workspace = true, features = ["bundled-render-library"] }
+tanit-engine-app = { workspace = true, features = ["test-support"] }
+tanit-io = { workspace = true }
 serde_json = { workspace = true }
 # The HLSL the D3D12 backend compiles (tests check it suits FXC).
 naga = { workspace = true, features = ["wgsl-in", "hlsl-out"] }

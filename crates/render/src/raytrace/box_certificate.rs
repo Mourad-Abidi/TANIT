@@ -3,9 +3,9 @@
 use super::{Bounds, Result, TraceError, Triangle, WorkBudget};
 use crate::job::CancelToken;
 use cad_values::Vec3;
-use solidcraft_geom::Mesh;
-use solidcraft_geom::prelude::*;
 use std::{cmp::Ordering, mem::size_of};
+use tanit_geom::Mesh;
+use tanit_geom::prelude::*;
 
 type Edge = ([u64; 3], [u64; 3]);
 

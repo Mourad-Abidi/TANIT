@@ -5,12 +5,12 @@ use super::state::Timeline2DState;
 use crate::SolveApp;
 use crate::ui_kit::Menu;
 use egui::{FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::{Document, Feature, FeatureKind, Model, ModelBody, ModelState};
-use solidcraft_engine::geom::Vec3Geom;
-use solidcraft_theme::Tokens;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
+use tanit_engine::Session;
+use tanit_engine::doc::{Document, Feature, FeatureKind, Model, ModelBody, ModelState};
+use tanit_engine::geom::Vec3Geom;
+use tanit_theme::Tokens;
 
 pub const HEADER_BANNER_HEIGHT: f32 = 26.0;
 pub const HEADER_T1_HEIGHT: f32 = 22.0;
@@ -170,7 +170,7 @@ impl VisualColumn {
 /// Renders the 2D Timeline dock contents.
 pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
     let t = Tokens::get();
-    let accent = solidcraft_theme::TabAccent::current(ui.ctx());
+    let accent = tanit_theme::TabAccent::current(ui.ctx());
     let total_rect = ui.max_rect();
     let painter = ui.painter().clone();
 
@@ -1231,7 +1231,7 @@ pub fn paint_timeline_2d(app: &mut SolveApp, ui: &mut Ui, floating: bool) {
 /// 3D view and agents see it. `keep_other` keeps selected faces, edges and the like, as a Ctrl
 /// click in the 1D timeline does; otherwise the features replace the whole selection.
 fn push_feature_selection(app: &mut SolveApp, features: &BTreeSet<u64>, keep_other: bool) {
-    use solidcraft_engine::Sel;
+    use tanit_engine::Sel;
     let mut items: Vec<Sel> =
         if keep_other { app.session.selection.iter().filter(|s| !matches!(s, Sel::Feature { .. })).cloned().collect() } else { Vec::new() };
     items.extend(features.iter().map(|&id| Sel::Feature { id }));
@@ -1285,7 +1285,7 @@ fn paint_two_tier_header(
     marker_visual_col: usize,
     marker_slot: usize,
     total_features: usize,
-    accent: solidcraft_theme::TabAccent,
+    accent: tanit_theme::TabAccent,
     t: &Tokens,
     state: &mut Timeline2DState,
 ) {
@@ -1311,7 +1311,7 @@ fn paint_two_tier_header(
         p,
         pos2(banner_rect.left() + 24.0, banner_rect.center().y),
         egui::Align2::LEFT_CENTER,
-        solidcraft_ui_text::tr_label("MODELING FEATURES"),
+        tanit_ui_text::tr_label("MODELING FEATURES"),
         FontId::proportional(t.font_small),
         t.text,
     );
@@ -1576,7 +1576,7 @@ fn paint_pinned_left(
         p,
         pos2(banner_rect.left() + 28.0, banner_rect.center().y),
         egui::Align2::LEFT_CENTER,
-        solidcraft_ui_text::tr_label("COMPONENTS"),
+        tanit_ui_text::tr_label("COMPONENTS"),
         FontId::proportional(t.font_small),
         t.text,
     );
@@ -1666,8 +1666,8 @@ fn paint_pinned_left(
         let menu_pos = resp.interact_pointer_pos().unwrap_or(row_rect.left_bottom());
         let can_toggle_vis = (cid != 0 && !first_path.is_empty()) || !bodies.is_empty();
         let items = [
-            crate::ui_kit::Item::action("rename", solidcraft_ui_text::tr_label("Rename Component"), "rename"),
-            crate::ui_kit::Item::action("visibility", solidcraft_ui_text::tr_label("Show/Hide"), if is_visible { "eye" } else { "suppress" })
+            crate::ui_kit::Item::action("rename", tanit_ui_text::tr_label("Rename Component"), "rename"),
+            crate::ui_kit::Item::action("visibility", tanit_ui_text::tr_label("Show/Hide"), if is_visible { "eye" } else { "suppress" })
                 .on_if(can_toggle_vis),
         ];
         if let Some(picked) = Menu::context_items(&resp, &items) {
@@ -1750,7 +1750,7 @@ fn paint_action_chip(
     is_suppressed: bool,
     prereq_color: egui::Color32,
     dependent_color: egui::Color32,
-    accent: solidcraft_theme::TabAccent,
+    accent: tanit_theme::TabAccent,
     t: &Tokens,
 ) {
     // A feature in error is marked as in the Browser and the history bar (#23390): the error
@@ -2131,24 +2131,24 @@ fn paint_dotted_vertical_line(p: &egui::Painter, x: f32, y_start: f32, y_end: f3
 /// Find in Browser is the History menu's `ui.findBrowser`, so both find the same rows.
 fn chip_menu_items(is_suppressed: bool, is_adjacent: bool, sel_count: usize, targets: &[u64]) -> Vec<crate::ui_kit::Item> {
     use crate::ui_kit::Item;
-    let mut items = vec![Item::action("edit", solidcraft_ui_text::tr_label("Edit Feature"), "edit")];
+    let mut items = vec![Item::action("edit", tanit_ui_text::tr_label("Edit Feature"), "edit")];
     if is_adjacent && sel_count >= 2 {
         let label = tr!("ui.timeline_2d_group_selection", count = &sel_count.to_string());
         items.push(Item::action("group", &label, "folder"));
     }
     if sel_count <= 1 {
-        items.push(Item::action("rename", solidcraft_ui_text::tr_label("Rename"), "rename"));
+        items.push(Item::action("rename", tanit_ui_text::tr_label("Rename"), "rename"));
     }
     let suppress_key = if is_suppressed { "timeline.unsuppress_features" } else { "timeline.suppress_features" };
     let suppress_icon = if is_suppressed { "eye" } else { "suppress" };
     let delete_label = match targets.len() {
-        1 => solidcraft_ui_text::tr_label("Delete").to_string(),
+        1 => tanit_ui_text::tr_label("Delete").to_string(),
         n => tr!("timeline.delete_many", count = &n.to_string()),
     };
     items.extend([
-        Item::action("suppress", solidcraft_ui_text::tr_by_id(suppress_key), suppress_icon),
-        Item::action("rollback", solidcraft_ui_text::tr_label("Roll History Marker Here"), "rollback"),
-        Item::action("ui.findBrowser", solidcraft_ui_text::tr_label("Find in Browser"), "list").with(serde_json::json!({ "features": targets })),
+        Item::action("suppress", tanit_ui_text::tr_by_id(suppress_key), suppress_icon),
+        Item::action("rollback", tanit_ui_text::tr_label("Roll History Marker Here"), "rollback"),
+        Item::action("ui.findBrowser", tanit_ui_text::tr_label("Find in Browser"), "list").with(serde_json::json!({ "features": targets })),
         Item::sep(),
         Item::action("delete", &delete_label, "delete"),
     ]);
@@ -2382,7 +2382,7 @@ mod tests {
         let find = items.iter().find(|item| item.id == "ui.findBrowser").unwrap();
         crate::context_menu::run_item(&mut h.app, find, pos2(0.0, 0.0));
         h.frames(2);
-        assert_eq!(h.app.session.selection, vec![solidcraft_engine::Sel::Body { name: "Block".into() }]);
+        assert_eq!(h.app.session.selection, vec![tanit_engine::Sel::Body { name: "Block".into() }]);
     }
 
     #[test]

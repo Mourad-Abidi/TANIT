@@ -1,4 +1,4 @@
-//! Project tree orchestration: synchronizes [`solidcraft_engine::doc::project_model::Project`]
+//! Project tree orchestration: synchronizes [`tanit_engine::doc::project_model::Project`]
 //! with the active tab's CAD session, DATA workbooks, and engineering environments (`PCB`, `SIM`,
 //! `CAM`, `Fieldcraft`).
 //!
@@ -8,11 +8,9 @@
 
 use std::sync::Arc;
 
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::project_model::{
-    EnvironmentDocumentData, EnvironmentKind, Project, TreePresentationMode,
-};
-use solidcraft_views::ViewKind;
+use tanit_engine::Session;
+use tanit_engine::doc::project_model::{EnvironmentDocumentData, EnvironmentKind, Project, TreePresentationMode};
+use tanit_views::ViewKind;
 
 use crate::SolveApp;
 use crate::documents;
@@ -22,11 +20,7 @@ pub(crate) fn project_for_session(session: &Session) -> Project {
     if let Some(proj) = session.doc.project.as_ref() {
         let mut restored = (**proj).clone();
         if let Some(cad_env) = restored.environments.iter_mut().find(|e| e.kind == EnvironmentKind::Cad) {
-            let idx = cad_env
-                .documents
-                .iter()
-                .position(|d| d.id == session.document_id)
-                .unwrap_or(0);
+            let idx = cad_env.documents.iter().position(|d| d.id == session.document_id).unwrap_or(0);
             if let Some(active_doc) = cad_env.documents.get_mut(idx) {
                 active_doc.data = EnvironmentDocumentData::Cad { document: None };
             }
@@ -83,11 +77,7 @@ pub(crate) fn sync_from_sessions(app: &mut SolveApp) {
     }
     doc.modified = dirty;
 
-    let active_valid = app
-        .project
-        .active_document_id
-        .as_deref()
-        .is_some_and(|aid| app.project.document(aid).is_some());
+    let active_valid = app.project.active_document_id.as_deref().is_some_and(|aid| app.project.document(aid).is_some());
     if !active_valid {
         app.project.active_document_id = Some(id);
     }
@@ -105,9 +95,7 @@ fn park_active_cad_document(app: &mut SolveApp) {
     {
         proj_doc.name = snapshot.name.clone();
         proj_doc.modified = dirty;
-        proj_doc.data = EnvironmentDocumentData::Cad {
-            document: Some(Box::new(snapshot)),
-        };
+        proj_doc.data = EnvironmentDocumentData::Cad { document: Some(Box::new(snapshot)) };
     }
 }
 
@@ -116,9 +104,7 @@ pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Op
     sync_from_sessions(app);
     match env {
         EnvironmentKind::Cad => {
-            let doc_name = name
-                .filter(|n| !n.trim().is_empty())
-                .unwrap_or_else(|| app.project.next_document_name(EnvironmentKind::Cad));
+            let doc_name = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| app.project.next_document_name(EnvironmentKind::Cad));
             if app.project.total_documents() == 0 && documents::active_is_blank(app) {
                 app.home.open = false;
                 crate::prefs::apply_new_design(app);
@@ -177,13 +163,10 @@ pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
     match env {
         EnvironmentKind::Cad => {
             if app.session.document_id != doc_id {
-                let target_doc = app
-                    .project
-                    .document_mut(doc_id)
-                    .and_then(|d| match &mut d.data {
-                        EnvironmentDocumentData::Cad { document } => document.take().map(|b| *b),
-                        _ => None,
-                    });
+                let target_doc = app.project.document_mut(doc_id).and_then(|d| match &mut d.data {
+                    EnvironmentDocumentData::Cad { document } => document.take().map(|b| *b),
+                    _ => None,
+                });
                 let Some(mut target_doc) = target_doc else {
                     return false;
                 };
@@ -259,11 +242,7 @@ pub(crate) fn delete_document(app: &mut SolveApp, doc_id: &str) -> bool {
         let was_live = app.session.document_id == doc_id;
         app.project.remove_document(doc_id);
         if was_live {
-            let next_cad_id = app
-                .project
-                .environment(EnvironmentKind::Cad)
-                .and_then(|e| e.documents.first())
-                .map(|d| d.id.clone());
+            let next_cad_id = app.project.environment(EnvironmentKind::Cad).and_then(|e| e.documents.first()).map(|d| d.id.clone());
             if let Some(next_id) = next_cad_id
                 && let Some(target_doc) = app.project.document_mut(&next_id).and_then(|d| match &mut d.data {
                     EnvironmentDocumentData::Cad { document } => document.take().map(|b| *b),
@@ -280,10 +259,7 @@ pub(crate) fn delete_document(app: &mut SolveApp, doc_id: &str) -> bool {
     }
     let removed = app.project.remove_document(doc_id).is_some();
     if removed && env == EnvironmentKind::Data {
-        let has_more_data = app
-            .project
-            .environment(EnvironmentKind::Data)
-            .is_some_and(|e| !e.documents.is_empty());
+        let has_more_data = app.project.environment(EnvironmentKind::Data).is_some_and(|e| !e.documents.is_empty());
         if !has_more_data && app.docs.views.active().kind == ViewKind::Data {
             documents::view_open(app, ViewKind::Model, None, true);
         }
@@ -338,9 +314,7 @@ pub(crate) fn prepare_project_for_save(app: &mut SolveApp) {
     if let Some(proj_doc) = snapshot.document_mut(&live_id) {
         let mut inner = (*app.session.doc).clone();
         inner.project = None;
-        proj_doc.data = EnvironmentDocumentData::Cad {
-            document: Some(Box::new(inner)),
-        };
+        proj_doc.data = EnvironmentDocumentData::Cad { document: Some(Box::new(inner)) };
     }
     Arc::make_mut(&mut app.session.doc).project = Some(Box::new(snapshot));
 }
@@ -351,11 +325,7 @@ pub(crate) fn restore_project_after_load(app: &mut SolveApp) {
     app.project = project_for_session(&app.session);
     app.data_workspace_state = None;
     sync_from_sessions(app);
-    if app
-        .project
-        .active_document()
-        .is_some_and(|d| d.environment == EnvironmentKind::Data)
-    {
+    if app.project.active_document().is_some_and(|d| d.environment == EnvironmentKind::Data) {
         documents::view_open(app, ViewKind::Data, None, true);
     }
 }
@@ -487,10 +457,7 @@ mod tests {
         assert!(!h.app.home.open);
         assert_eq!(
             h.app.project.presentation_mode(),
-            TreePresentationMode::SingleDocument {
-                environment: EnvironmentKind::Cad,
-                document_id: h.app.session.document_id.clone(),
-            }
+            TreePresentationMode::SingleDocument { environment: EnvironmentKind::Cad, document_id: h.app.session.document_id.clone() }
         );
         let nodes = h.app.project.build_tree_nodes();
         assert_eq!(nodes.len(), 1);
@@ -564,10 +531,7 @@ mod tests {
         assert!(delete_document(&mut h.app, &data1_id));
         assert_eq!(
             h.app.project.presentation_mode(),
-            TreePresentationMode::SingleDocument {
-                environment: EnvironmentKind::Cad,
-                document_id: cad_id,
-            }
+            TreePresentationMode::SingleDocument { environment: EnvironmentKind::Cad, document_id: cad_id }
         );
     }
 
@@ -583,8 +547,8 @@ mod tests {
 
         // Test G: Save as .tn and reopen
         prepare_project_for_save(&mut h.app);
-        let bytes = solidcraft_engine::io::write_design_container(&h.app.session.doc).unwrap();
-        let loaded_doc = solidcraft_engine::io::read_design(&bytes).unwrap();
+        let bytes = tanit_engine::io::write_design_container(&h.app.session.doc).unwrap();
+        let loaded_doc = tanit_engine::io::read_design(&bytes).unwrap();
 
         let mut h2 = crate::scenario::Harness::new();
         assert!(crate::documents::adopt(&mut h2.app, Session::new(loaded_doc)));
@@ -595,10 +559,10 @@ mod tests {
         assert_eq!(data_env.documents[0].workbook().unwrap().sheets.len(), 2);
 
         // Test H: Legacy .sc project without `project` field
-        let mut legacy = solidcraft_engine::doc::Document::new("LegacyPart");
+        let mut legacy = tanit_engine::doc::Document::new("LegacyPart");
         legacy.ensure_spreadsheet();
-        let legacy_bytes = solidcraft_engine::io::write_design_container(&legacy).unwrap();
-        let legacy_loaded = solidcraft_engine::io::read_design(&legacy_bytes).unwrap();
+        let legacy_bytes = tanit_engine::io::write_design_container(&legacy).unwrap();
+        let legacy_loaded = tanit_engine::io::read_design(&legacy_bytes).unwrap();
         let mut h3 = crate::scenario::Harness::new();
         assert!(crate::documents::adopt(&mut h3.app, Session::new(legacy_loaded)));
         assert_eq!(h3.app.project.total_documents(), 2);
@@ -617,13 +581,8 @@ mod tests {
         assert_eq!(h.app.docs.views.active().kind, ViewKind::Data);
 
         // Context menu on DATA document has DATA actions, never CAD actions
-        let data_items = crate::context_menu::items(
-            &h.app,
-            &crate::context_menu::Target::ProjectDocument {
-                doc_id: data_id.clone(),
-                env: "data".into(),
-            },
-        );
+        let data_items =
+            crate::context_menu::items(&h.app, &crate::context_menu::Target::ProjectDocument { doc_id: data_id.clone(), env: "data".into() });
         assert!(data_items.iter().any(|i| i.id == "proj.data.add_sheet"));
         assert!(!data_items.iter().any(|i| i.id == "solid.extrude"));
 

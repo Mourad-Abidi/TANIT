@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use cad_values::{Loop2, Region2, Seg2, Vec2};
 
-use solidcraft_geom::paper::{Dashes, Item};
+use tanit_geom::paper::{Dashes, Item};
 
 /// Engineering dimensions accepted by this record, in mm (not drawing scale).
 pub const MIN_DIMENSION_MM: f64 = 1e-6;
@@ -180,7 +180,7 @@ impl Weld {
         }
         if let Some(tail) = &self.tail {
             require(tail.len() <= MAX_TAIL_BYTES && !tail.trim().is_empty(), "tail must contain text and be at most 512 bytes")?;
-            require(solidcraft_geom::plain_text::is_plain_line(tail), "tail must be a plain single line without controls or invisible formatting")?;
+            require(tanit_geom::plain_text::is_plain_line(tail), "tail must be a plain single line without controls or invisible formatting")?;
         }
         if let (Some(a), Some(b)) = (&self.arrow_side, &self.other_side)
             && (a.intermittent.is_some() || b.intermittent.is_some())

@@ -2,8 +2,8 @@
 //! construction sources the builders' vocabulary gives each face.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use tanit_geom::prelude::*;
 
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 
@@ -293,7 +293,7 @@ fn a_sweep_round_a_closed_path_has_no_caps() {
 /// L = 6 (12 (2π - 2α) + 2 (d - 12) β) = 277.22588372877. The issue measured the closed path
 /// 3e-5 too small (main at 32efab6cf), wherever it started, while the same arcs left open swept
 /// exactly; both starts are held here. The measurement is within 2e-7 on these faces
-/// (`solidcraft_smlib::MEASURE_ACCURACY`), hence 1e-6.
+/// (`tanit_smlib::MEASURE_ACCURACY`), hence 1e-6.
 #[test]
 fn a_sweep_round_a_closed_path_of_arcs_that_turn_both_ways_keeps_its_volume() {
     let centre = Vec3::new(60.0, 60.0, 0.0);

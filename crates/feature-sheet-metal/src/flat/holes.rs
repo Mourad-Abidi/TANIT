@@ -9,7 +9,7 @@
 
 use cad_values::Vec2;
 
-pub use solidcraft_kernel::affine::{note_beside, same_circle};
+pub use tanit_kernel::affine::{note_beside, same_circle};
 
 /// A circle in the flat: its centre and its radius.
 pub type Circle = (Vec2, f64);

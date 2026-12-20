@@ -1,13 +1,13 @@
 //! Native material qualification from a portable SolidCraft saved surface frame.
 use serde_json::json;
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{Session, product_scene};
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
 };
-use std::{error::Error, fs, path::Path, time::Duration};
 type R<T> = Result<T, Box<dyn Error>>;
 fn render(h: &ImageHost, out: &Path, key: &str, i: u64, s: ProductScene, r: &ImageRequest, p: JobOptions) -> R<()> {
     let prepared = h.prepare_submission(s, r.clone(), p, None, CancelToken::default())?;
@@ -21,7 +21,7 @@ fn render(h: &ImageHost, out: &Path, key: &str, i: u64, s: ProductScene, r: &Ima
     fs::write(out.join(format!("{key}.exr")), frame.linear_exr().ok_or("no master")?)?;
     Ok(())
 }
-use solidcraft_engine::doc::{apply_point, apply_vector};
+use tanit_engine::doc::{apply_point, apply_vector};
 const NAME: &str = "Turned aluminium";
 const SETUP: &str = "Lathe tool direction";
 const ALONG: f64 = 0.26;
@@ -89,7 +89,7 @@ fn look(dx: f64, dy: f64, quick: bool) -> R<(ImageRequest, JobOptions)> {
     Ok((camera, opts))
 }
 fn main() -> R<()> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let args: Vec<_> = std::env::args_os().collect();
     if args.len() != 3 {
         return Err("usage: turned NEW_OUT all|quick".into());
@@ -107,9 +107,9 @@ fn main() -> R<()> {
     let (r, p) = look(0., 0., quick)?;
     let h = turned(&info)?;
     render(&h, out, "turned", 1, scene.clone(), &r, p)?;
-    let sc = solidcraft_io::write_design_container(&s.doc)?;
+    let sc = tanit_io::write_design_container(&s.doc)?;
     fs::write(out.join("turned-disc.sc"), &sc)?;
-    let mut reload = Session::new(solidcraft_io::read_design(&sc)?);
+    let mut reload = Session::new(tanit_io::read_design(&sc)?);
     let (new, bc) = resolve(&mut reload)?;
     assert_eq!(info.center, bc.center);
     assert_eq!(saved, reload.execute("render.settings.get", &json!({"name":SETUP}))?["setup"]["surfaces"]);
@@ -138,7 +138,7 @@ fn main() -> R<()> {
     assert_eq!(mc.center, [x, y, 2.]);
     assert_eq!(mc.normal, info.normal);
     render(&turned(&mc)?, out, "translated-with-rig", 5, moved, &r2, p2)?;
-    fs::write(out.join("turned-disc-translated.sc"), solidcraft_io::write_design_container(&s.doc)?)?;
+    fs::write(out.join("turned-disc-translated.sc"), tanit_io::write_design_container(&s.doc)?)?;
     fs::write(
         out.join("proof.json"),
         serde_json::to_vec_pretty(&json!({"axis_normals":[info.normal,mc.normal],

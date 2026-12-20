@@ -4,14 +4,14 @@
 
 use cad_values::{Plane, Vec3};
 use serde_json::{Value, json};
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{bad, bool_, expr, str_};
 use crate::schema::{TypedContract, output_schema_for, section as contract};
 use crate::view::MAX_SECTION_PLANES;
 use crate::{Result, SectionPlane, Session};
-use solidcraft_doc::saved_sections::{MAX_SAVED_SECTIONS, SavedSection, SavedSectionPlane};
+use tanit_doc::saved_sections::{MAX_SAVED_SECTIONS, SavedSection, SavedSectionPlane};
 const SECTION: TypedContract<contract::SectionParams> = TypedContract::new();
 const SAVE: TypedContract<contract::SectionSaveParams> = TypedContract::new();
 const SHOW: TypedContract<contract::SectionShowParams> = TypedContract::new();
@@ -208,8 +208,8 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
     // A bare number is in the design's length unit, as the Section Analysis dialog shows it.
     let length = |key: &str| -> Result<Option<f64>> {
         let Some(e) = expr(p, key) else { return Ok(None) };
-        let kind = solidcraft_doc::expr::Kind::Length;
-        let typed: solidcraft_doc::Expr = s.doc.with_design_unit(&e, kind).into();
+        let kind = tanit_doc::expr::Kind::Length;
+        let typed: tanit_doc::Expr = s.doc.with_design_unit(&e, kind).into();
         s.doc.eval(&typed, kind).map(Some).map_err(|e| bad(cmd, format!("{key}: {e}")))
     };
     let (offset, at) = (length("offset")?, length("at")?);
@@ -327,7 +327,7 @@ fn prune_slices(s: &mut Session) {
 
 /// The lowest id no plane of the section has (a section with room for one more always has one):
 /// ids stay within 1 to [`MAX_SECTION_PLANES`], so no two planes share a hatch angle
-/// (`solidcraft_viewport::section_hatch_of`).
+/// (`tanit_viewport::section_hatch_of`).
 fn free_id(s: &Session) -> u64 {
     (1..=MAX_SECTION_PLANES as u64).find(|id| !s.section.iter().chain(&s.section_hidden).any(|c| c.id == *id)).unwrap_or(1)
 }
@@ -380,14 +380,14 @@ fn plane(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<usize>
         // as the viewport draws it. The cut and the reply are in the world.
         Some(v @ (Value::String(_) | Value::Number(_))) => {
             let r = super::features::plane_param(s, Some(v), cmd)?;
-            let solidcraft_doc::PlaneRef::Construction { feature, .. } = &r else { return Err(bad(cmd, "`plane` must be a plane")) };
+            let tanit_doc::PlaneRef::Construction { feature, .. } = &r else { return Err(bad(cmd, "`plane` must be a plane")) };
             let st = s.world_state()?;
             let c = st
                 .construct
                 .iter()
                 .find(|c| c.feature == feature.0)
                 .ok_or_else(|| bad(cmd, format!("construction plane `{feature}` is not built (rolled back, suppressed or failed)")))?;
-            let solidcraft_doc::construct::ConstructGeom::Plane(pl) = &c.geom else {
+            let tanit_doc::construct::ConstructGeom::Plane(pl) = &c.geom else {
                 return Err(bad(cmd, format!("construction plane `{}` is not built (rolled back, suppressed or failed)", c.name)));
             };
             (pl.origin, pl.normal(), None)

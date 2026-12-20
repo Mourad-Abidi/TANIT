@@ -29,8 +29,8 @@ export XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME=
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 unset WGPU_BACKEND WGPU_BACKENDS
 # The control channel's token (docs/control-protocol.md), set here so this client knows it.
-SOLIDCRAFT_CONTROL_TOKEN=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
-export SOLIDCRAFT_CONTROL_TOKEN
+TANIT_CONTROL_TOKEN="${TANIT_CONTROL_TOKEN:-${SOLIDCRAFT_CONTROL_TOKEN:-$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')}}"
+export TANIT_CONTROL_TOKEN
 tanit --control 18837 >"$work/app.log" 2>&1 &
 app=$!
 cleanup() {
@@ -48,7 +48,7 @@ for ((attempt=0; attempt<300; attempt++)); do
 done
 test "$ready" = 1
 # The control port opens before the first frame, so ui.inspect has no viewport yet; poll until it does.
-inspect="{\"id\":1,\"method\":\"ui.inspect\",\"params\":{},\"token\":\"$SOLIDCRAFT_CONTROL_TOKEN\"}"
+inspect="{\"id\":1,\"method\":\"ui.inspect\",\"params\":{},\"token\":\"$TANIT_CONTROL_TOKEN\"}"
 deadline=$((SECONDS + 60))
 until printf '%s\n' "$inspect" >&3 && IFS= read -r -t 30 reply <&3 && [[ "$reply" =~ \"viewport\":\ *\[ ]]; do
   if ! kill -0 "$app" 2>/dev/null || ((SECONDS >= deadline)); then
@@ -215,6 +215,7 @@ def run_backend(backend):
         env.pop("WAYLAND_DISPLAY", None)
         env.pop("WAYLAND_SOCKET", None)
         env.pop("DISPLAY", None)
+        env.pop("TANIT_WAYLAND", None)
         env.pop("SOLIDCRAFT_WAYLAND", None)
         command = ["dbus-run-session", "--"]
         compositor = None

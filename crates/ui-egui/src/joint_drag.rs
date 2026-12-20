@@ -28,11 +28,11 @@ use std::sync::Arc;
 use cad_values::Vec3;
 use egui::Pos2;
 use serde_json::{Value, json};
-use solidcraft_engine::DragPreview;
-use solidcraft_engine::doc::joints::JointKind;
-use solidcraft_engine::doc::{Document, Mat, ModelState, apply_point, apply_vector, joints, mat_inverse, mat_mul};
-use solidcraft_engine::geom::Aabb3;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::DragPreview;
+use tanit_engine::doc::joints::JointKind;
+use tanit_engine::doc::{Document, Mat, ModelState, apply_point, apply_vector, joints, mat_inverse, mat_mul};
+use tanit_engine::geom::Aabb3;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::viewport::Proj;
@@ -160,7 +160,7 @@ fn on_the_design(app: &SolveApp) -> bool {
     let s = &app.session;
     s.doc.assembly.contact_enabled
         || !s.pending_moves.is_empty()
-        || s.doc.assembly.joints.iter().filter(|j| !j.kind.dofs().is_empty()).count() > solidcraft_engine::cmd::MAX_REACH_JOINTS
+        || s.doc.assembly.joints.iter().filter(|j| !j.kind.dofs().is_empty()).count() > tanit_engine::cmd::MAX_REACH_JOINTS
         || app.viewport.joint_handles.is_some()
         || (s.active_component != 0 && s.active_occurrence_path.is_some())
 }
@@ -423,9 +423,17 @@ pub fn to(app: &mut SolveApp, proj: &Proj, p: Pos2) {
 /// Solve one frame on the drag's copy of the design and show it.
 fn show(app: &mut SolveApp, occurrence: u64, path: &[u64], local: Vec3, sh: &mut Shown, aim: Aim) {
     let start = values(&sh.pose);
-    let reach = joints::Reach { occurrence, path: path.to_vec(), point: local, to: aim.to, axis: aim.z.map(|z| (Vec3::Z, z)), joints: None, scope: joints::ReachScope::Chain };
+    let reach = joints::Reach {
+        occurrence,
+        path: path.to_vec(),
+        point: local,
+        to: aim.to,
+        axis: aim.z.map(|z| (Vec3::Z, z)),
+        joints: None,
+        scope: joints::ReachScope::Chain,
+    };
     // A reach that can't move (a limit, a loop) leaves the pose where it was.
-    let reached = solidcraft_engine::cmd::reach_preview(&mut sh.pose, &app.session.model.state(), &reach, &mut sh.carry);
+    let reached = tanit_engine::cmd::reach_preview(&mut sh.pose, &app.session.model.state(), &reach, &mut sh.carry);
     sh.last = Some((start, aim));
     app.session.drag_preview = Some(DragPreview { design: sh.design.clone(), moves: moves(&sh.design, &sh.pose) });
     sh.observed = None;
@@ -438,7 +446,7 @@ fn show(app: &mut SolveApp, occurrence: u64, path: &[u64], local: Vec3, sh: &mut
     match reached {
         Ok(reached) => {
             sh.reported.extend(reached.values.keys().copied());
-            let joints = solidcraft_engine::cmd::posed_joints(&sh.design, &sh.pose, sh.reported.iter().copied());
+            let joints = tanit_engine::cmd::posed_joints(&sh.design, &sh.pose, sh.reported.iter().copied());
             sh.reported.extend(joints.iter().map(|joint| joint.joint));
             sh.observed = app.preview.completed_joint_pose(Some("joint.reach"), joints);
         }
@@ -488,7 +496,7 @@ pub fn end(app: &mut SolveApp) {
     let shown = world_of(&sh.pose, d.occurrence, &d.path);
     let there = Aim { to: apply_point(&shown, d.local), z: aim.z.and_then(|_| apply_vector(&shown, Vec3::Z).normalized()) };
     let mut params = reach_params(d.occurrence, &d.path, at, there);
-    let from = solidcraft_engine::cmd::reach_from(&sh.design, &values(&sh.pose));
+    let from = tanit_engine::cmd::reach_from(&sh.design, &values(&sh.pose));
     if from.as_array().is_some_and(|f| !f.is_empty()) {
         params["from"] = from;
     }
@@ -527,9 +535,9 @@ pub(crate) fn leave(app: &mut SolveApp) {
 mod tests {
     use cad_values::Vec3;
     use serde_json::{Value, json};
-    use solidcraft_engine::Sel;
-    use solidcraft_engine::doc::{apply_point, joints};
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::Sel;
+    use tanit_engine::doc::{apply_point, joints};
+    use tanit_engine::geom::prelude::*;
 
     use crate::scenario::Harness;
     use crate::test_support::play;
@@ -755,7 +763,7 @@ mod tests {
         let doc = shown(h).map_or(&*h.app.session.doc, |sh| &sh.pose);
         let o = doc.find_component("Ball").and_then(|c| doc.occurrence_of(c)).map(|o| o.id).unwrap_or(0);
         let m = joints::occurrence_world(doc, o);
-        [Vec3::X, Vec3::Y, Vec3::Z].map(|v| solidcraft_engine::doc::apply_vector(&m, v))
+        [Vec3::X, Vec3::Y, Vec3::Z].map(|v| tanit_engine::doc::apply_vector(&m, v))
     }
 
     /// The largest turn of the ball in one frame (degrees), and its whole turn, dragged from the
@@ -1253,7 +1261,7 @@ mod tests {
         // drawn again, it is still moved on the GPU.
         let doc = h.app.session.doc.clone();
         let part = doc.find_component("Arm").and_then(|c| doc.occurrence_of(c)).map(|o| o.id).expect("the arm placed");
-        for selected in [solidcraft_engine::Sel::Body { name: arm.clone() }, solidcraft_engine::Sel::Occurrence { path: vec![part] }] {
+        for selected in [tanit_engine::Sel::Body { name: arm.clone() }, tanit_engine::Sel::Occurrence { path: vec![part] }] {
             h.app.session.selection = vec![selected.clone()];
             h.frames(1);
             assert!(moved_to(&h).is_some(), "{selected:?} selected: the arm is still moved on the GPU");
@@ -1263,13 +1271,13 @@ mod tests {
         // arm is still moved on the GPU, and the pick places nothing (the timeline asks at every
         // frame which feature made a picked face).
         let base = before.bodies.iter().find(|b| b.name != arm).map(|b| b.name.clone()).expect("the base's body");
-        h.app.session.selection = vec![solidcraft_engine::Sel::Face { body: base, index: 0, point: end }];
+        h.app.session.selection = vec![tanit_engine::Sel::Face { body: base, index: 0, point: end }];
         h.frames(2);
         assert!(moved_to(&h).is_some(), "a face lit on a body that stays leaves the arm moved on the GPU");
         assert!(h.app.session.cached_world_state().is_none(), "and places nothing");
         // A face lit on the moving arm is geometry of its own, built where the world has it: the
         // frame is drawn from the world.
-        h.app.session.selection = vec![solidcraft_engine::Sel::Face { body: arm.clone(), index: 0, point: end }];
+        h.app.session.selection = vec![tanit_engine::Sel::Face { body: arm.clone(), index: 0, point: end }];
         h.frames(1);
         assert!(crate::viewport::joint_motions::motions(&h.app).is_empty(), "a face lit on the moving part draws the frame from the world");
         assert!(!std::sync::Arc::ptr_eq(&before, &crate::open_meshing::shown_world(&h.app)));
@@ -1439,7 +1447,7 @@ mod tests {
         let hinge = h.app.session.doc.assembly.joints[0].clone();
         let hinge = &hinge;
         let copies = |kind: joints::JointKind, from: u64| {
-            (0..=solidcraft_engine::cmd::MAX_REACH_JOINTS as u64).map(move |i| joints::Joint {
+            (0..=tanit_engine::cmd::MAX_REACH_JOINTS as u64).map(move |i| joints::Joint {
                 id: from + i,
                 name: format!("Copy {i}"),
                 kind,
@@ -1450,7 +1458,7 @@ mod tests {
         let first = h.app.session.doc.assembly.joints.iter().map(|j| j.id).max().unwrap_or(0) + 1;
         h.app.session.doc_mut().assembly.joints.extend(copies(joints::JointKind::Rigid, first));
         assert!(!super::on_the_design(&h.app), "rigid joints past the limit leave the frames shown");
-        let next = first + solidcraft_engine::cmd::MAX_REACH_JOINTS as u64 + 1;
+        let next = first + tanit_engine::cmd::MAX_REACH_JOINTS as u64 + 1;
         h.app.session.doc_mut().assembly.joints.extend(copies(joints::JointKind::Revolute, next));
         assert!(super::on_the_design(&h.app), "joints that can move past the limit run the frames on the design");
     }
@@ -1610,7 +1618,7 @@ mod tests {
         run(&mut h, "component.activate", json!({"component": "root"}));
         let (rail, carriage, block, cap) = (occurrence(&h, "Rail"), occurrence(&h, "Carriage"), occurrence(&h, "Block"), occurrence(&h, "Cap"));
         let carriage_comp = h.app.session.doc.find_component("Carriage").expect("Carriage component");
-        h.app.session.doc_mut().assembly.rigid_groups.push(solidcraft_engine::doc::joints::RigidGroup {
+        h.app.session.doc_mut().assembly.rigid_groups.push(tanit_engine::doc::joints::RigidGroup {
             id: 1,
             name: "Carriage".into(),
             component: carriage_comp,
@@ -1752,7 +1760,7 @@ mod tests {
         run(&mut h, "component.activate", json!({"component": "root"}));
         let (hub, arm, tip) = (occurrence(&h, "Hub"), occurrence(&h, "Arm"), occurrence(&h, "Tip"));
         let arm_comp = h.app.session.doc.find_component("Arm").expect("Arm component");
-        h.app.session.doc_mut().assembly.rigid_groups.push(solidcraft_engine::doc::joints::RigidGroup {
+        h.app.session.doc_mut().assembly.rigid_groups.push(tanit_engine::doc::joints::RigidGroup {
             id: 1,
             name: "Arm".into(),
             component: arm_comp,

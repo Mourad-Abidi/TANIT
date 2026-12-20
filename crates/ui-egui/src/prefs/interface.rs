@@ -118,11 +118,11 @@ impl AppearanceHost for SolveApp {
     fn font_file_row(&mut self, ui: &mut egui::Ui) {
         font_file_buttons(self, ui);
     }
-    fn colour_vision_samples(&mut self, ui: &mut egui::Ui, mode: solidcraft_theme::ColorVision) {
+    fn colour_vision_samples(&mut self, ui: &mut egui::Ui, mode: tanit_theme::ColorVision) {
         super::figures::status_palette_sample(ui, mode);
         // What the modes recolour, in the mode being chosen (#7152): the status chips above keep
         // their colours in every mode.
-        super::figures::colour_vision_sample(ui, &solidcraft_theme::Tokens::get_in(mode));
+        super::figures::colour_vision_sample(ui, &tanit_theme::Tokens::get_in(mode));
     }
 }
 
@@ -471,7 +471,7 @@ pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
                 "pop_out_other_panels",
             );
             ui_kit::settings_form(ui, t.form_label_width + t.space_24 * 3.0, |ui| {
-                use solidcraft_views::{CardHeaders, TopBar};
+                use tanit_views::{CardHeaders, TopBar};
                 let labels = [tr!(app, "window_options.always"), tr!(app, "window_topbar.edge")];
                 ui_kit::settings_row_help(ui, tr!(app, "window_topbar.top_bar"), tr!(app, "window_topbar.preference_help"), |ui| {
                     let options = &mut app.preferences.pop_out_window_defaults;
@@ -495,7 +495,7 @@ pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
             });
             ui_kit::settings_form(ui, t.form_label_width + t.space_24 * 3.0, |ui| {
                 ui_kit::settings_row_help(ui, tr!(app, "window_size.interface_size"), tr!(app, "window_size.default_help"), |ui| {
-                    use solidcraft_views::InterfaceSize;
+                    use tanit_views::InterfaceSize;
                     let options = &mut app.preferences.pop_out_window_defaults;
                     let labels = InterfaceSize::ALL.map(|size| format!("{}%", u16::from(size)));
                     let labels = labels.each_ref().map(String::as_str);
@@ -836,8 +836,8 @@ pub(super) fn layout(app: &mut SolveApp, ui: &mut egui::Ui) {
 /// One box of a [`check_columns`] group: its label and hover help as messages, its handle
 /// (`prefs:<key>`), and the preference it turns on and off.
 struct Check {
-    label: solidcraft_ui_text::Msg,
-    help: solidcraft_ui_text::Msg,
+    label: tanit_ui_text::Msg,
+    help: tanit_ui_text::Msg,
     key: &'static str,
     value: fn(&mut Prefs) -> &mut bool,
 }
@@ -845,7 +845,7 @@ struct Check {
 /// Checkboxes in even columns, so they line up instead of wrapping like words (#16542): two
 /// columns when the widest label fits twice, one in a narrow window, every cell as wide as its
 /// column. A dim caption names the group.
-fn check_columns(ui: &mut egui::Ui, app: &mut SolveApp, caption: Option<solidcraft_ui_text::Msg>, checks: &[Check]) {
+fn check_columns(ui: &mut egui::Ui, app: &mut SolveApp, caption: Option<tanit_ui_text::Msg>, checks: &[Check]) {
     use ui_kit::settings_search;
 
     if settings_search::suppress_chrome(ui) {

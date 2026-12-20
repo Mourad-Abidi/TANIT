@@ -12,7 +12,7 @@
 //! point re-spreads every span and the whole curve moves, wherever the point goes.
 
 use cad_values::Vec2;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use crate::model::{ConstraintKind, CurveKind, Result, Sketch, SketchError};
 

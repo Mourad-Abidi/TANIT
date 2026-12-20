@@ -2,10 +2,10 @@
 //! or given as `point`. Each pair is joined by a construction line the point is the midpoint of.
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::Vec2;
-use solidcraft_sketch::{ConstraintKind, Sketch};
+use tanit_derive::json;
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::Vec2;
+use tanit_sketch::{ConstraintKind, Sketch};
 
 use crate::Session;
 

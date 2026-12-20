@@ -1,7 +1,7 @@
 //! A dimension's lines stop short of the open sketch's curves (#25124): where an extension line,
 //! dimension line or leader crosses or runs along a curve it leaves a gap a few points wide, so the
 //! curve is never drawn over (nor cut by the dimension's rim) and an edge never looks broken. The
-//! maths is `solidcraft_geom::dimension_gap`; this converts to and from screen points.
+//! maths is `tanit_geom::dimension_gap`; this converts to and from screen points.
 
 use egui::Pos2;
 
@@ -21,7 +21,7 @@ impl Curves {
     /// `line` split into the runs that keep clear of every curve.
     pub(crate) fn clear_runs(&self, line: &[Pos2]) -> Vec<Vec<Pos2>> {
         let line: Vec<[f64; 2]> = line.iter().copied().map(to_point).collect();
-        solidcraft_engine::geom::dimension_gap::clear_runs(&self.0, &line, GAP)
+        tanit_engine::geom::dimension_gap::clear_runs(&self.0, &line, GAP)
             .into_iter()
             .map(|run| run.into_iter().map(|p| Pos2::new(p[0] as f32, p[1] as f32)).collect())
             .collect()

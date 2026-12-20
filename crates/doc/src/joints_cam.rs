@@ -13,12 +13,12 @@
 //! touches the profile: the follower stays in contact, as a spring would hold it.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::TAU;
+use tanit_geom::prelude::*;
 
 use cad_values::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::{Aabb2, Aabb3, Ring};
+use tanit_geom::{Aabb2, Aabb3, Ring};
 
 use super::{JointKind, JointOrigin, MotionLink, Size, component_bodies, component_of, flip_of, occurrence_world, size_of};
 use crate::{DocError, Document, IDENTITY, Mat, ModelState, Result, apply_point, apply_vector, mat_inverse, mat_mul};
@@ -456,7 +456,7 @@ pub(crate) fn profile_points(
             let size = bodies
                 .iter()
                 .map(|b| b.body.exact_bounds().map(|bb| bb.diagonal()))
-                .collect::<solidcraft_kernel::Result<Vec<_>>>()?
+                .collect::<tanit_kernel::Result<Vec<_>>>()?
                 .into_iter()
                 .fold(0.0, f64::max);
             if bodies.is_empty() || !size.is_finite() || size <= 0.0 {
@@ -620,13 +620,13 @@ fn chain(lines: &[&Vec<Vec3>], pool: &[&Vec<Vec3>], tol: f64) -> Option<Vec<Vec3
 /// on a tie), or with none named the one with the largest outer loop. `None` when no profile
 /// shares at least half of them (most of the cam's outline gone: a neighbouring region sharing a
 /// curve with it is not the cam).
-pub fn sketch_profile<'a>(sk: &'a crate::SolvedSketch, curves: &[String]) -> Option<&'a solidcraft_sketch::Profile> {
+pub fn sketch_profile<'a>(sk: &'a crate::SolvedSketch, curves: &[String]) -> Option<&'a tanit_sketch::Profile> {
     if curves.len() > MAX_PROFILE_POINTS {
         return None;
     }
     let named: std::collections::BTreeSet<&String> = curves.iter().collect();
-    let shared = |p: &solidcraft_sketch::Profile| p.outer_curves.iter().filter(|c| named.contains(c)).count();
-    let area = |p: &solidcraft_sketch::Profile| p.region.outer.signed_area().abs();
+    let shared = |p: &tanit_sketch::Profile| p.outer_curves.iter().filter(|c| named.contains(c)).count();
+    let area = |p: &tanit_sketch::Profile| p.region.outer.signed_area().abs();
     sk.profiles
         .iter()
         .filter(|p| curves.is_empty() || 2 * shared(p) >= curves.len())
@@ -922,9 +922,8 @@ pub fn default_reverse(doc: &Document, st: &ModelState, l: &MotionLink, c: &Cam)
         return Ok(off < 0.0);
     }
     let comp = component_of(doc, s.moving)?;
-    let bb = component_bodies(doc, st, comp)
-        .iter()
-        .try_fold(solidcraft_geom::Aabb3::EMPTY, |bb, b| b.body.exact_bounds().map(|bounds| bb.union(&bounds)))?;
+    let bb =
+        component_bodies(doc, st, comp).iter().try_fold(tanit_geom::Aabb3::EMPTY, |bb, b| b.body.exact_bounds().map(|bounds| bb.union(&bounds)))?;
     if bb.min.x > bb.max.x {
         return Ok(false);
     }

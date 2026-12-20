@@ -962,7 +962,7 @@ fn a_tangent_at_the_arc_s_start_from_the_line_s_end_runs_back_before_it() {
 }
 
 /// A 3D curve included from the model (a link's wire), with its exact curve.
-fn included(sk: &mut Sketch, pts: &[Vec3], curve: Option<solidcraft_kernel::api::record::brep::Curve>) -> String {
+fn included(sk: &mut Sketch, pts: &[Vec3], curve: Option<tanit_kernel::api::record::brep::Curve>) -> String {
     let source = crate::LinkSource::Edge { body: "Body1".into(), at: pts[0] };
     let link = sk.add_link_with_wires(crate::LinkKind::Include, source, &[], &[pts.to_vec()]).unwrap();
     if let Some(curve) = curve {
@@ -973,7 +973,7 @@ fn included(sk: &mut Sketch, pts: &[Vec3], curve: Option<solidcraft_kernel::api:
 
 #[test]
 fn a_drawn_point_is_held_to_an_included_model_edge_its_end_line_and_circle() {
-    use solidcraft_kernel::api::record::brep::{Curve, Frame};
+    use tanit_kernel::api::record::brep::{Curve, Frame};
     let mut sk = Sketch::new();
     // A straight model edge from (0,0,10) to (50,0,10), and a circular one of radius 20 about
     // (0,0,30) in a plane parallel to XY.

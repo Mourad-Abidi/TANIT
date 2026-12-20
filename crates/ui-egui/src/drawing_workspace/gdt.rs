@@ -18,15 +18,15 @@
 
 use cad_values::{Seg2, Vec2};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::drawing::gdt::{Controls, choices};
-use solidcraft_engine::doc::ids;
-use solidcraft_engine::drawing_scene::{self, SheetObject};
-use solidcraft_engine::geom::gdt::{self, Characteristic, DatumReference, Feature, MaterialModifier, Standard, Style, Zone, ZoneShape};
-use solidcraft_engine::geom::paper::annotate::{ArrowShape, Leader, Terminator};
-use solidcraft_engine::geom::paper::{Group, Item, ObjectKind, Scene};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_kernel::hlr::Source;
-use solidcraft_theme::Tokens;
+use tanit_engine::doc::drawing::gdt::{Controls, choices};
+use tanit_engine::doc::ids;
+use tanit_engine::drawing_scene::{self, SheetObject};
+use tanit_engine::geom::gdt::{self, Characteristic, DatumReference, Feature, MaterialModifier, Standard, Style, Zone, ZoneShape};
+use tanit_engine::geom::paper::annotate::{ArrowShape, Leader, Terminator};
+use tanit_engine::geom::paper::{Group, Item, ObjectKind, Scene};
+use tanit_engine::geom::prelude::*;
+use tanit_kernel::hlr::Source;
+use tanit_theme::Tokens;
 
 use super::close_panel;
 use crate::{
@@ -143,9 +143,7 @@ impl Draft {
     pub(crate) fn problem(&self, standard: Standard) -> Option<String> {
         match self.kind {
             Kind::Frame => self.frame(standard).err(),
-            Kind::Datum => {
-                solidcraft_engine::doc::drawing::gdt::check_letters(&self.letters).err().map(|e| crate::i18n::tr_diagnostic(&e.to_string()))
-            }
+            Kind::Datum => tanit_engine::doc::drawing::gdt::check_letters(&self.letters).err().map(|e| crate::i18n::tr_diagnostic(&e.to_string())),
         }
         .or_else(|| self.refused.clone())
     }
@@ -192,7 +190,7 @@ fn reason(why: &str) -> String {
         _ if why.starts_with("a material modifier is supported only") => "ui.drawing_gdt.why_material",
         _ => return crate::i18n::tr_diagnostic(why),
     };
-    solidcraft_ui_text::tr_by_id(key).to_owned()
+    tanit_ui_text::tr_by_id(key).to_owned()
 }
 
 fn word(c: Characteristic) -> &'static str {
@@ -216,7 +214,7 @@ fn word(c: Characteristic) -> &'static str {
 
 /// A characteristic's name in the user's language.
 pub(crate) fn name(c: Characteristic) -> &'static str {
-    solidcraft_ui_text::tr_by_id(match c {
+    tanit_ui_text::tr_by_id(match c {
         Characteristic::Straightness => "ui.drawing_gdt.type.straightness",
         Characteristic::Flatness => "ui.drawing_gdt.type.flatness",
         Characteristic::Roundness => "ui.drawing_gdt.type.roundness",
@@ -359,7 +357,7 @@ fn pick(app: &mut SolveApp, sheet: u64, point: Vec2, band: f64, objects: &[Sheet
     if let Some(hit) = drawing_scene::hit(objects, point, band).filter(|h| h.kind == ObjectKind::Dimension) {
         let d = app.session.drawing("drawing.inspect").map_err(|e| e.to_string())?;
         let Some(dimension) = d.dimension(hit.object) else { return Ok(None) };
-        if !solidcraft_engine::doc::drawing::gdt::is_size(&dimension.kind) {
+        if !tanit_engine::doc::drawing::gdt::is_size(&dimension.kind) {
             return Err(tr!("ui.drawing_gdt.not_size").to_owned());
         }
         return Ok(Some(Picked { view: dimension.view, controls: json!({"dimension": ids::encode(hit.object)}), size: true, end: None }));
@@ -783,7 +781,7 @@ fn frame_fields(ui: &mut egui::Ui, draft: &mut Draft, given: &Given<'_>) {
         }));
         let current = if draft.datums[i].is_empty() { tr!("ui.drawing_gdt.datum_none") } else { draft.datums[i].as_str() };
         let enabled = datums_why.is_none() && (i == 0 || !draft.datums[i - 1].is_empty());
-        let picked = ui_kit::row(ui, solidcraft_ui_text::tr_by_id(slot), |ui| {
+        let picked = ui_kit::row(ui, tanit_ui_text::tr_by_id(slot), |ui| {
             let id = format!("drawing_gdt_datum_{i}");
             let handles = format!("drawing:gdt:datum:{i}");
             ui_kit::search_picker(
@@ -823,7 +821,7 @@ fn datum_fields(ui: &mut egui::Ui, draft: &mut Draft, given: &Given<'_>) {
         let mut taken: Vec<&str> = Vec::new();
         let mut out = Vec::new();
         while out.len() < 26 {
-            let Some(next) = solidcraft_engine::doc::drawing::gdt::next_letter(taken.iter().copied()) else { break };
+            let Some(next) = tanit_engine::doc::drawing::gdt::next_letter(taken.iter().copied()) else { break };
             out.push(next);
             taken = out.iter().map(String::as_str).collect();
         }
@@ -864,7 +862,7 @@ fn datum_fields(ui: &mut egui::Ui, draft: &mut Draft, given: &Given<'_>) {
     if let Some(old) = own.as_ref().filter(|old| **old != draft.letters)
         && given.naming > 0
     {
-        let text = solidcraft_ui_text::format("ui.drawing_gdt.letter_change_warning", &[("count", &given.naming.to_string()), ("letter", old)]);
+        let text = tanit_ui_text::format("ui.drawing_gdt.letter_change_warning", &[("count", &given.naming.to_string()), ("letter", old)]);
         ui_kit::text(ui, &text, ui_kit::Text::Note("drawing_gdt_letter_change"));
     }
 }

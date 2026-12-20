@@ -1,5 +1,5 @@
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{InsertedPart, PartsHoleSize, PartsHoleSizeParams, PartsInsertParams, PartsLibrary, PartsLibraryParams, PartsResizeParams, ResizedPart};
 use crate::Session;
@@ -64,8 +64,7 @@ fn a_hole_size_answers_with_its_schema() {
     // The bore wall, picked by its face.
     let st = s.model.state();
     let b = &st.body("Plate").expect("the plate").body;
-    let face =
-        (0..b.face_count()).find(|&face| matches!(solidcraft_kernel::cylinder_between_rims(b, face), Some(c) if c.internal)).expect("the bore");
+    let face = (0..b.face_count()).find(|&face| matches!(tanit_kernel::cylinder_between_rims(b, face), Some(c) if c.internal)).expect("the bore");
     let pick = json!({"type": "face", "body": "Plate", "index": face, "point": [20.0 + 2.5, 15.0, 5.0]});
     let r = run(&mut s, "parts.hole_size", json!({"family": "socket_head_cap_screw", "picks": [pick]}));
     matches(&r);
@@ -213,7 +212,7 @@ fn hole_picks_schema_requires_a_first_point() {
 /// on the outermost points of its mouth; a through hole seats it at the end nearer the pick.
 #[test]
 fn a_fastener_goes_into_a_hole_drilled_into_a_curved_surface() {
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::geom::prelude::*;
     for (depth, pick_z, head_up) in [(Some(20.0), 6.0, true), (None, 20.0, true), (None, -20.0, false)] {
         let mut s = crate::session();
         run(&mut s, "solid.cylinder", json!({"radius": 25, "height": 60, "axis": "Y"}));
@@ -225,7 +224,7 @@ fn a_fastener_goes_into_a_hole_drilled_into_a_curved_surface() {
         let world = s.world_state().unwrap();
         let body = &world.bodies[0];
         let face = (0..64)
-            .find(|f| matches!(solidcraft_kernel::face_surface(&body.body, *f), Some(solidcraft_kernel::FaceSurface::Cylinder { radius, .. }) if radius < 4.0))
+            .find(|f| matches!(tanit_kernel::face_surface(&body.body, *f), Some(tanit_kernel::FaceSurface::Cylinder { radius, .. }) if radius < 4.0))
             .unwrap();
         let pick = json!({"body": body.name, "type": "face", "index": face, "point": [3, 30, pick_z]});
         run(&mut s, "parts.fastener", json!({"family": "socket_head_cap_screw", "size": "M5", "length": 16, "picks": [pick]}));
@@ -251,7 +250,7 @@ fn a_fastener_keeps_out_of_a_drill_point_and_an_opened_wall() {
         let world = s.world_state().unwrap();
         let body = &world.bodies[0];
         let face = (0..64)
-            .find(|f| matches!(solidcraft_kernel::face_surface(&body.body, *f), Some(solidcraft_kernel::FaceSurface::Cylinder { radius, .. }) if radius > 2.0 && radius < 4.0))
+            .find(|f| matches!(tanit_kernel::face_surface(&body.body, *f), Some(tanit_kernel::FaceSurface::Cylinder { radius, .. }) if radius > 2.0 && radius < 4.0))
             .unwrap();
         (body.name.clone(), face)
     };
@@ -264,7 +263,7 @@ fn a_fastener_keeps_out_of_a_drill_point_and_an_opened_wall() {
     run(&mut s, "parts.fastener", p);
     let world = s.world_state().unwrap();
     let placed = world.bodies.iter().find(|b| b.name != body).unwrap();
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::geom::prelude::*;
     let bounds = placed.mesh().bounds();
     assert!((bounds.max.z - 30.0).abs() < 0.05, "the head is at the mouth: {bounds:?}");
 
@@ -282,7 +281,7 @@ fn a_fastener_keeps_out_of_a_drill_point_and_an_opened_wall() {
 /// seat the head at the mouth as the wall does.
 #[test]
 fn every_pick_of_a_curved_mouth_seats_the_head_at_the_mouth() {
-    use solidcraft_engine::geom::prelude::*;
+    use tanit_engine::geom::prelude::*;
     let screw = json!({"family": "socket_head_cap_screw", "size": "M5", "length": 16});
     {
         let mut s = crate::session();
@@ -291,7 +290,7 @@ fn every_pick_of_a_curved_mouth_seats_the_head_at_the_mouth() {
         let world = s.world_state().unwrap();
         let body = world.bodies[0].name.clone();
         let face = (0..64)
-            .find(|f| matches!(solidcraft_kernel::face_surface(&world.bodies[0].body, *f), Some(solidcraft_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 3.0).abs() < 1e-6))
+            .find(|f| matches!(tanit_kernel::face_surface(&world.bodies[0].body, *f), Some(tanit_kernel::FaceSurface::Cylinder { radius, .. }) if (radius - 3.0).abs() < 1e-6))
             .unwrap();
         let mut picked = screw.clone();
         picked["picks"] = json!([{"body": body, "type": "face", "index": face, "point": [3, 30, 7]}]);
@@ -307,7 +306,7 @@ fn every_pick_of_a_curved_mouth_seats_the_head_at_the_mouth() {
         run(&mut s, "solid.hole", json!({"position": [0, 30, 25], "diameter": 6, "depth": 20}));
         let world = s.world_state().unwrap();
         let body = world.bodies[0].name.clone();
-        let query = solidcraft_kernel::query::Query::of(&world.bodies[0].body);
+        let query = tanit_kernel::query::Query::of(&world.bodies[0].body);
         let (edge, at) = (0..64)
             .find_map(|e| {
                 let points = query.edge_points(e, 1e-3)?;

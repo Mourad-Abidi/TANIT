@@ -5,8 +5,8 @@
 
 use cad_values::Vec2;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::Session;
 
@@ -23,11 +23,11 @@ fn new_sketch() -> Session {
     s
 }
 
-fn sketch(s: &Session) -> solidcraft_sketch::Sketch {
+fn sketch(s: &Session) -> tanit_sketch::Sketch {
     s.model.state().sketch(s.active_sketch.unwrap()).unwrap().sketch.clone()
 }
 
-fn report(s: &Session) -> solidcraft_sketch::SolveReport {
+fn report(s: &Session) -> tanit_sketch::SolveReport {
     s.model.state().sketch(s.active_sketch.unwrap()).unwrap().report.clone()
 }
 
@@ -42,10 +42,10 @@ fn quadrants(c: [f64; 2], w: f64) -> [([f64; 2], [f64; 2]); 4] {
     [([x - w, y - w], [x, y]), ([x, y - w], [x + w, y]), ([x, y], [x + w, y + w]), ([x - w, y], [x, y + w])]
 }
 
-fn horizontal_vertical(sk: &solidcraft_sketch::Sketch) -> usize {
+fn horizontal_vertical(sk: &tanit_sketch::Sketch) -> usize {
     sk.constraints
         .iter()
-        .filter(|c| matches!(c.kind, solidcraft_sketch::ConstraintKind::Horizontal { .. } | solidcraft_sketch::ConstraintKind::Vertical { .. }))
+        .filter(|c| matches!(c.kind, tanit_sketch::ConstraintKind::Horizontal { .. } | tanit_sketch::ConstraintKind::Vertical { .. }))
         .count()
 }
 
@@ -180,7 +180,7 @@ fn redundant_equal_dimensions() {
     assert!(report(&s).ok());
     let len = |id: &str| {
         let c = sk.curve_index(id).unwrap();
-        let solidcraft_sketch::CurveKind::Line { a, b } = sk.curves[c].kind else { panic!() };
+        let tanit_sketch::CurveKind::Line { a, b } = sk.curves[c].kind else { panic!() };
         sk.points[a].pos.dist(sk.points[b].pos)
     };
     assert!((len("l6") - 14.0).abs() < 1e-7 && (len("l4") - 14.0).abs() < 1e-7);
@@ -234,13 +234,13 @@ fn dragging_the_shared_corner_moves_every_rectangle() {
         .curves
         .iter()
         .filter_map(|c| match c.kind {
-            solidcraft_sketch::CurveKind::Line { a, b } => Some(usize::from(a == shared_idx) + usize::from(b == shared_idx)),
+            tanit_sketch::CurveKind::Line { a, b } => Some(usize::from(a == shared_idx) + usize::from(b == shared_idx)),
             _ => None,
         })
         .sum();
     assert_eq!(near_ends, 8, "{near_ends} rectangle side ends at the dragged spot");
     for l in &sk.curves {
-        let solidcraft_sketch::CurveKind::Line { a, b } = l.kind else { continue };
+        let tanit_sketch::CurveKind::Line { a, b } = l.kind else { continue };
         let d = sk.points[b].pos - sk.points[a].pos;
         assert!(d.x.abs() < 1e-7 || d.y.abs() < 1e-7, "{} is no longer axis-aligned: {d:?}", l.id);
     }
@@ -264,17 +264,17 @@ fn an_explicit_redundant_constraint_keeps_the_dof_and_full_constraint() {
 }
 
 /// The centre and the radius of the arc `id` in `sk`.
-fn arc_centre_radius(sk: &solidcraft_sketch::Sketch, id: &str) -> (Vec2, f64) {
+fn arc_centre_radius(sk: &tanit_sketch::Sketch, id: &str) -> (Vec2, f64) {
     let c = sk.curve_index(id).unwrap();
-    let solidcraft_sketch::CurveKind::Arc { c, a, .. } = sk.curves[c].kind else { panic!("{id} is an arc") };
+    let tanit_sketch::CurveKind::Arc { c, a, .. } = sk.curves[c].kind else { panic!("{id} is an arc") };
     let centre = sk.points[c].pos;
     (centre, centre.dist(sk.points[a].pos))
 }
 
 /// The ends of the arc `id` in `sk`.
-fn arc_ends(sk: &solidcraft_sketch::Sketch, id: &str) -> (Vec2, Vec2) {
+fn arc_ends(sk: &tanit_sketch::Sketch, id: &str) -> (Vec2, Vec2) {
     let c = sk.curve_index(id).unwrap();
-    let solidcraft_sketch::CurveKind::Arc { a, b, .. } = sk.curves[c].kind else { panic!("{id} is an arc") };
+    let tanit_sketch::CurveKind::Arc { a, b, .. } = sk.curves[c].kind else { panic!("{id} is an arc") };
     (sk.points[a].pos, sk.points[b].pos)
 }
 
@@ -459,7 +459,7 @@ fn an_arc_slot_is_drawn_without_a_redundant_constraint() {
         assert_ne!(r["redundant"], true, "{cmd}: {r}");
         let sk = sketch(&s);
         let radius = |c: &str| match sk.curves[sk.curve_index(c).unwrap()].kind {
-            solidcraft_sketch::CurveKind::Arc { c, a, .. } => sk.points[c].pos.dist(sk.points[a].pos),
+            tanit_sketch::CurveKind::Arc { c, a, .. } => sk.points[c].pos.dist(sk.points[a].pos),
             _ => panic!("{c} is a cap arc"),
         };
         assert!(

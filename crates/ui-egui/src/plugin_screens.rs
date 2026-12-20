@@ -11,9 +11,9 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::plugin::screen::{Input, ScreenSpec};
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::plugin::screen::{Input, ScreenSpec};
 
 use crate::SolveApp;
 use crate::gpu::GpuImage;
@@ -141,7 +141,7 @@ fn clock_ms() -> u64 {
 }
 
 fn say(id: &str, title: &str) -> String {
-    solidcraft_ui_text::format(id, &[("title", title)])
+    tanit_ui_text::format(id, &[("title", title)])
 }
 
 /// The menu rows of a screen plugin: `{title} on Face`, with a file when it takes one, and Stop
@@ -150,7 +150,7 @@ pub(crate) fn menu_rows(app: &SolveApp, p: usize, spec: &ScreenSpec, id: &str) -
     use crate::ui_kit::Item;
     let mut rows = vec![Item::action(&format!("screen:{p}:play"), &say("ui.screen_on_face", &spec.title), "")];
     if let Some(file) = &spec.file {
-        let label = solidcraft_ui_text::format("ui.screen_with_file", &[("title", &spec.title), ("file", &file.label)]);
+        let label = tanit_ui_text::format("ui.screen_with_file", &[("title", &spec.title), ("file", &file.label)]);
         rows.push(Item::action(&format!("screen:{p}:file"), &label, ""));
     }
     if app.plugin_screens.runs.iter().any(|run| run.plugin == id) {
@@ -241,7 +241,7 @@ fn play(app: &mut SolveApp, ctx: &egui::Context, plugin: &crate::plugins::Plugin
     }
     if resume(app, &plugin.id) {
     } else if let Err(error) = start(app, ctx, plugin, spec, file) {
-        app.set_status(solidcraft_ui_text::format("ui.screen_failed", &[("title", &spec.title), ("error", &error)]), true);
+        app.set_status(tanit_ui_text::format("ui.screen_failed", &[("title", &spec.title), ("error", &error)]), true);
         return;
     }
     // A screen its shader draws alone takes no keys.
@@ -268,13 +268,13 @@ fn start(
             let effect = crate::plugin_screen_shader::load(ctx, rs, plugin.path.clone(), &plugin.id, shader);
             Some((format!("{}/{shader}", plugin.id), effect))
         }
-        (Some(_), None) if !plugin.screen_frames => return Err(solidcraft_ui_text::format("ui.screen_shader_no_gpu", &[])),
+        (Some(_), None) if !plugin.screen_frames => return Err(tanit_ui_text::format("ui.screen_shader_no_gpu", &[])),
         _ => None,
     };
     if plugin.screen_frames {
-        let package = solidcraft_engine::plugin::open_screen(&app.session, &plugin.path, &plugin.approval).map_err(|e| e.to_string())?;
-        let options = solidcraft_engine::plugin::RuntimeOptions::default();
-        let stack = solidcraft_engine::plugin::screen_thread_stack_bytes(&package.manifest, options).map_err(|e| e.to_string())?;
+        let package = tanit_engine::plugin::open_screen(&app.session, &plugin.path, &plugin.approval).map_err(|e| e.to_string())?;
+        let options = tanit_engine::plugin::RuntimeOptions::default();
+        let stack = tanit_engine::plugin::screen_thread_stack_bytes(&package.manifest, options).map_err(|e| e.to_string())?;
         let worker = Arc::clone(&shared);
         let repaint = ctx.clone();
         std::thread::Builder::new()
@@ -314,14 +314,14 @@ fn start(
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 fn start(_: &mut SolveApp, _: &egui::Context, _: &crate::plugins::Plugin, _: &ScreenSpec, _: Option<std::path::PathBuf>) -> Result<(), String> {
-    Err(solidcraft_ui_text::format("ui.screen_desktop_only", &[]))
+    Err(tanit_ui_text::format("ui.screen_desktop_only", &[]))
 }
 
 /// The worker: start the plugin, then tick it at `rate` while it is shown and not paused. Time it
 /// spends paused or hidden doesn't count. It ends when the window drops its [`Run`].
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 fn run_worker(
-    package: solidcraft_engine::plugin::Package,
+    package: tanit_engine::plugin::Package,
     file: Option<std::path::PathBuf>,
     rate: u32,
     shared: &Shared,
@@ -335,11 +335,10 @@ fn run_worker(
         }
         repaint.request_repaint();
     };
-    let mut session =
-        match solidcraft_engine::plugin::ScreenSession::start(&package.manifest, &package.component, file.as_deref(), Default::default()) {
-            Ok(session) => session,
-            Err(error) => return fail(error.to_string()),
-        };
+    let mut session = match tanit_engine::plugin::ScreenSession::start(&package.manifest, &package.component, file.as_deref(), Default::default()) {
+        Ok(session) => session,
+        Err(error) => return fail(error.to_string()),
+    };
     drop(package);
     let period = Duration::from_secs_f64(1.0 / f64::from(rate));
     let mut next = Instant::now();
@@ -476,7 +475,7 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context, fresh_input: bool) {
     let mut failed = Vec::new();
     for run in &app.plugin_screens.runs {
         if let Some(error) = run.shared.error.lock().ok().and_then(|mut e| e.take()) {
-            failed.push((run.plugin.clone(), solidcraft_ui_text::format("ui.screen_failed", &[("title", &run.title), ("error", &error)])));
+            failed.push((run.plugin.clone(), tanit_ui_text::format("ui.screen_failed", &[("title", &run.title), ("error", &error)])));
         }
     }
     for (plugin, message) in failed {
@@ -670,7 +669,7 @@ pub(crate) fn gpu_images(app: &mut SolveApp) -> Vec<GpuImage> {
             Ok(placement) => {
                 run.shared.shown_at.store(clock_ms(), Ordering::Relaxed);
                 let Some(frame) = shown_frame(run, rs.as_ref(), ctx.as_ref(), &settings, &mut failed) else { continue };
-                pictures.push(solidcraft_engine::render_screens::ScreenPicture {
+                pictures.push(tanit_engine::render_screens::ScreenPicture {
                     plugin: plugin.clone(),
                     size: frame.size,
                     rgba: frame.rgba.clone(),
@@ -703,7 +702,7 @@ pub(crate) fn gpu_images(app: &mut SolveApp) -> Vec<GpuImage> {
             }
             Err(problem) if !run.said_lost => {
                 run.said_lost = true;
-                lost.push(solidcraft_ui_text::format("ui.screen_lost", &[("title", &run.title), ("problem", &problem)]));
+                lost.push(tanit_ui_text::format("ui.screen_lost", &[("title", &run.title), ("problem", &problem)]));
             }
             Err(_) => {}
         }
@@ -766,9 +765,9 @@ fn shaded(
     };
     if let Err(error) = effect.poll(rs, key, run.picture_size) {
         let message = if run.shader_only {
-            solidcraft_ui_text::format("ui.screen_failed", &[("title", &run.title), ("error", &error)])
+            tanit_ui_text::format("ui.screen_failed", &[("title", &run.title), ("error", &error)])
         } else {
-            solidcraft_ui_text::format("ui.screen_shader_failed", &[("title", &run.title), ("error", &error)])
+            tanit_ui_text::format("ui.screen_shader_failed", &[("title", &run.title), ("error", &error)])
         };
         log::warn!("{message}");
         failed.push((run.plugin.clone(), message, run.shader_only));
@@ -831,7 +830,7 @@ fn cut_tile(frame: &Frame, [x0, y0, x1, y1]: [f64; 4]) -> ([u32; 2], Arc<Vec<u8>
 /// corner is carried onto the face along that normal, so the picture follows the face. Frames,
 /// reaches, normals and the points on the face are the kernel's; this only picks the box.
 fn corners(app: &SolveApp, plugin: &str, aspect: f32) -> Result<Placement, String> {
-    use solidcraft_kernel::affine;
+    use tanit_kernel::affine;
     let world = crate::open_meshing::session_world(&app.session);
     let screen = match app.session.doc.plugin_screen(&world, plugin) {
         Some(Ok(screen)) => screen,
@@ -849,7 +848,7 @@ fn corners(app: &SolveApp, plugin: &str, aspect: f32) -> Result<Placement, Strin
             ([plane.origin.x, plane.origin.y, plane.origin.z], [n.x, n.y, n.z])
         }
         None => {
-            let spot = solidcraft_engine::doc::naming::face_spot(screen.body, face).ok_or_else(unplaced)?.point;
+            let spot = tanit_engine::doc::naming::face_spot(screen.body, face).ok_or_else(unplaced)?.point;
             let n = body.face_normal_at(face, spot).ok().flatten().ok_or_else(unplaced)?;
             ([spot.x, spot.y, spot.z], [n.x, n.y, n.z])
         }
@@ -910,7 +909,7 @@ mod tests {
     use serde_json::json;
 
     fn app() -> crate::SolveApp {
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.run("solid.box", json!({"length": 40, "width": 20, "height": 15, "corner": [0, 0, 0], "body_name": "Cabinet"})).unwrap();
         app
     }
@@ -935,7 +934,7 @@ mod tests {
     /// in front of it), so it follows the curve.
     #[test]
     fn a_screen_on_a_curved_face_follows_it() {
-        let mut app = crate::SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = crate::SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.run("solid.cylinder", json!({"radius": 50, "height": 100, "base": [0, 0, 0], "body_name": "Drum"})).unwrap();
         app.run("plugin.screen", json!({"plugin": "arcade", "body": "Drum", "point": [50, 0, 50]})).unwrap();
         let placement = super::corners(&app, "arcade", 4.0 / 3.0).unwrap();
@@ -971,7 +970,7 @@ mod tests {
         assert!(manifest.runtime.is_none());
         assert_eq!((spec.shader.as_deref(), spec.picture_size()), (Some("plasma"), [320, 240]));
         let loaded = crate::plugin_shaders::load(folder, "plasma/plasma".into(), Default::default(), 8192).unwrap();
-        assert_eq!(loaded.kind, solidcraft_engine::plugin::shader::ShaderKind::Screen);
+        assert_eq!(loaded.kind, tanit_engine::plugin::shader::ShaderKind::Screen);
         assert!(loaded.wgsl.contains("sc_frame_texture"));
     }
 
@@ -1044,7 +1043,7 @@ mod tests {
     fn play_on_its_own_face_makes_no_edit() {
         let mut app = app();
         app.run("plugin.screen", json!({"plugin": "arcade", "body": "Cabinet", "point": [20, 0, 7]})).unwrap();
-        let index = solidcraft_engine::doc::appearance::face_index_at(
+        let index = tanit_engine::doc::appearance::face_index_at(
             crate::open_meshing::session_world(&app.session).body("Cabinet").unwrap(),
             [20.0, 0.0, 7.0].into(),
         )

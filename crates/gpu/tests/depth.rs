@@ -13,19 +13,19 @@
 #![allow(clippy::print_stderr)]
 
 use serde_json::json;
-use solidcraft_engine::Session;
-use solidcraft_engine::geom::Mesh;
-use solidcraft_engine::view::{self, Guides};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_viewport::{Camera, Rgb, Scene, SceneLine, SceneMesh, StandardView};
-use solidcraft_viewport_gpu::GpuError;
-use solidcraft_viewport_gpu::capture::{self, Capturer};
 use std::sync::{Arc, OnceLock};
+use tanit_engine::Session;
+use tanit_engine::geom::Mesh;
+use tanit_engine::view::{self, Guides};
+use tanit_geom::prelude::*;
+use tanit_kernel_api::Vec3;
+use tanit_viewport::{Camera, Rgb, Scene, SceneLine, SceneMesh, StandardView};
+use tanit_viewport_gpu::GpuError;
+use tanit_viewport_gpu::capture::{self, Capturer};
 
 /// The adapter policy the app's environment names (`SOLIDCRAFT_GPU`).
-fn policy() -> solidcraft_viewport_gpu::select::Policy {
-    solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))
+fn policy() -> tanit_viewport_gpu::select::Policy {
+    tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn or_skip(c: Result<&'static Capturer, &'static GpuError>) -> Option<&'static Capturer> {
@@ -41,7 +41,7 @@ fn or_skip(c: Result<&'static Capturer, &'static GpuError>) -> Option<&'static C
 
 /// The device's own depth, then the 24-bit fallback (the same device kind, its own instance).
 fn capturers() -> Vec<(&'static str, &'static Capturer)> {
-    static FALLBACK: OnceLock<solidcraft_viewport_gpu::Result<Capturer>> = OnceLock::new();
+    static FALLBACK: OnceLock<tanit_viewport_gpu::Result<Capturer>> = OnceLock::new();
     let Some(own) = or_skip(capture::shared(policy())) else { return Vec::new() };
     let Some(fallback) = or_skip(FALLBACK.get_or_init(|| Capturer::headless_with_depth(policy(), wgpu::TextureFormat::Depth24PlusStencil8)).as_ref())
     else {
@@ -52,7 +52,7 @@ fn capturers() -> Vec<(&'static str, &'static Capturer)> {
 }
 
 fn reversed(c: &Capturer) -> bool {
-    solidcraft_viewport_gpu::view::reversed_depth(Some(c.depth_format()))
+    tanit_viewport_gpu::view::reversed_depth(Some(c.depth_format()))
 }
 
 /// RGBA pixels as `[r, g, b, a]`.
@@ -65,7 +65,7 @@ fn red(p: [u8; 4]) -> bool {
 }
 
 fn session(script: &[(&str, serde_json::Value)]) -> Session {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (c, p) in script {
         s.execute(c, p).unwrap();
     }
@@ -205,8 +205,8 @@ fn an_edge_on_a_face_draws_whole_at_any_angle() {
 
 /// A selected edge's highlight from `a` to `b` on a face of normal `n`, in a highlight scene of
 /// its own: a 3 px core in a 6 px halo (`GpuScene::lifted_line`).
-fn highlight(a: Vec3, b: Vec3, n: Vec3) -> solidcraft_viewport_gpu::view::GpuScene {
-    let mut sc = solidcraft_viewport_gpu::view::GpuScene::default();
+fn highlight(a: Vec3, b: Vec3, n: Vec3) -> tanit_viewport_gpu::view::GpuScene {
+    let mut sc = tanit_viewport_gpu::view::GpuScene::default();
     let red = sc.color([255, 0, 0, 255]);
     sc.lifted_line(a.to_f32(), b.to_f32(), red, 6.0, [n.to_f32(), n.to_f32()]);
     sc
@@ -605,7 +605,7 @@ fn touching_caps_are_hatched_apart_and_keep_their_hatch() {
         let by_part = c.rgba(&Scene { grid: Vec::new(), ..view::scene(&s, &cam).unwrap() }, &cam, w, h).unwrap();
         let (la, lb) = (hatch_seen(&by_part, w, &a), hatch_seen(&by_part, w, &b));
         assert_ne!(la, lb, "{mode} depth: the touching caps look alike");
-        let expect = |hatch: solidcraft_viewport::hatch::Hatch| hatch.turned();
+        let expect = |hatch: tanit_viewport::hatch::Hatch| hatch.turned();
         assert_eq!((la.1, lb.1), (expect(first[0]), expect(first[1])), "{mode} depth: the caps' angles");
         let one = c.rgba(&Scene { grid: Vec::new(), part_hatch: None, ..view::scene(&s, &cam).unwrap() }, &cam, w, h).unwrap();
         let (oa, ob) = (hatch_seen(&one, w, &a), hatch_seen(&one, w, &b));
@@ -683,7 +683,7 @@ fn a_visible_edge_beside_a_face_seen_edge_on_has_no_hidden_copy() {
                 let scene =
                     Scene { meshes: vec![SceneMesh::solid(Arc::new(mesh.clone()), Rgb(160, 165, 175))], lines, radius: 40.0, ..Default::default() };
                 let hidden = |keep: &dyn Fn(&(Vec3, Vec3, [Vec3; 2])) -> bool| {
-                    let mut sc = solidcraft_viewport_gpu::view::GpuScene::default();
+                    let mut sc = tanit_viewport_gpu::view::GpuScene::default();
                     let col = sc.color([0, 255, 0, 255]);
                     for e in edges.iter().filter(|e| keep(e)) {
                         sc.hidden_line(e.0.to_f32(), e.1.to_f32(), col, 1.0);

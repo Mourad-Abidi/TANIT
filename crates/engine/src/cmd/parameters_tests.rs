@@ -1,7 +1,7 @@
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_geom::prelude::*;
 
 use crate::{EngineError, Session};
 
@@ -194,7 +194,7 @@ fn mass_volume_and_area_parameters() {
     assert_eq!((bare["value"].as_f64(), typed["value"].as_f64()), (Some(3000.0), Some(3000.0)));
     assert_eq!(shown("oil"), (Some("cm³".into()), Some(500.0)), "{l}");
     let r = run(&mut s, "expr.evaluate", json!({"expression": "kit / 2", "unit": "lb"}));
-    assert_eq!(r["display_value"].as_f64(), Some(solidcraft_doc::expr::round_reported(1000.0 / 453.592_37)), "reported to 12 digits: {r}");
+    assert_eq!(r["display_value"].as_f64(), Some(tanit_doc::expr::round_reported(1000.0 / 453.592_37)), "reported to 12 digits: {r}");
     let r = run(&mut s, "expr.evaluate", json!({"expression": "kit"}));
     assert_eq!((r["kind"].as_str(), r["display_value"].as_f64()), (Some("mass"), Some(2.0)), "shown in kg: {r}");
     // A mass is not a length, either way round.
@@ -230,7 +230,7 @@ fn the_guide_lists_every_unit() {
     let guide = include_str!("../../../../docs/book/src/guide/parameters.md");
     let change = super::COMMANDS.iter().find(|c| c.id == "parameters.change").map_or("", |c| c.params);
     assert!(change.contains("docs/book/src/guide/parameters.md"), "{change}");
-    for (unit, _, _) in solidcraft_doc::expr::UNITS {
+    for (unit, _, _) in tanit_doc::expr::UNITS {
         assert!(guide.contains(&format!("`{unit}`")), "{unit} is missing from the guide");
     }
 }
@@ -250,7 +250,7 @@ fn rename_updates_every_reference() {
     assert!(rel(volume(&mut s), 40.0 * 40.0 * 10.0) < 1e-9);
     // Model and feature parameters can be renamed too: dimensions and features follow.
     let dim = s.doc.features.first().and_then(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::Sketch { sketch, .. } => sketch.constraints.iter().filter_map(|c| c.param.clone()).next(),
+        tanit_doc::FeatureKind::Sketch { sketch, .. } => sketch.constraints.iter().filter_map(|c| c.param.clone()).next(),
         _ => None,
     });
     let dim = dim.unwrap_or_default();
@@ -387,7 +387,7 @@ fn rules_and_canvases_follow_a_renamed_parameter() {
     assert_eq!((housing.draft.as_str(), housing.clearance.as_str()), ("draft_angle", "sheet_t / 10"));
     assert!(run(&mut s, "plastic.rules", json!({}))["rules"].as_array().unwrap().iter().any(|r| r["name"] == "Housing" && !r["values"].is_null()));
     match &s.doc.canvases[0].plane {
-        solidcraft_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "raise"),
+        tanit_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "raise"),
         other => panic!("{other:?}"),
     }
     assert_eq!(users(&mut s, "raise"), ["canvas"]);
@@ -1054,12 +1054,12 @@ fn a_text_parameter_built_from_a_count_follows_it() {
     // Text that is not such an expression stays as typed, as before.
     for (name, typed) in [("t1", "STRIP-4"), ("t2", "n"), ("t3", "concat(\"STRIP-\", n)"), ("t4", "'n + 1'")] {
         let r = run(&mut s, "parameters.add", json!({"name": name, "expression": typed, "unit": "text"}));
-        assert_eq!(r["text"], solidcraft_doc::text_params::unquote(typed), "{typed}: {r}");
+        assert_eq!(r["text"], tanit_doc::text_params::unquote(typed), "{typed}: {r}");
         assert!(!s.doc.text_param(name).unwrap().built, "{typed}");
     }
 
     // Saved and reopened, or exported and imported, it is still built from the count.
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let r = row(&run(&mut reopened, "parameters.list", json!({})), "code").clone();
     assert_eq!(r["text"], "STRIP-10", "{r}");
     let csv = run(&mut s, "parameters.export", json!({"format": "csv"}))["text"].as_str().unwrap_or_default().to_string();
@@ -1130,7 +1130,7 @@ fn dimension_edits_of_a_triconnected_linkage_continue_and_store_the_solved_sketc
     let solved = s.model.state().sketch(feature).unwrap().report.clone();
     assert!(solved.ok(), "{solved:?}");
     assert_eq!(linkage_turns(&s, feature), before);
-    let mut fresh = solidcraft_doc::Model::default();
+    let mut fresh = tanit_doc::Model::default();
     fresh.evaluate(&s.doc);
     let again = fresh.state().sketch(feature).unwrap().report.clone();
     assert!(again.ok() && again.continuations == 0, "{again:?}");
@@ -1171,7 +1171,7 @@ fn a_failed_edit_keeps_the_stored_sketch_solved_for_its_values() {
     run(&mut s, "sketch.point", json!({"point": [200, 200]}));
     let stored = s.doc.sketch(feature).unwrap();
     for c in stored.constraints.iter().filter(|c| c.param.is_some()) {
-        let measured = solidcraft_sketch::measure_dimension(stored, &c.kind).unwrap();
+        let measured = tanit_sketch::measure_dimension(stored, &c.kind).unwrap();
         assert!((measured - c.kind.value().unwrap()).abs() < 1e-6, "{}: {measured} vs {:?}", c.id, c.kind.value());
     }
 }
@@ -1219,7 +1219,7 @@ fn a_design_stored_with_other_values_still_rebuilds() {
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch": "Linkage", "distance": 5}));
     set_params(&mut s, &params, &FLIPPING);
-    let s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let s = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let state = s.model.state();
     let solved = state.sketch(feature).unwrap();
     assert!(solved.report.ok() && !solved.report.folded.is_empty(), "{:?}", solved.report);
@@ -1273,7 +1273,7 @@ fn a_failed_auto_constrain_keeps_the_stored_sketch_consistent() {
     let consistent = |s: &Session, feature: u64| {
         let stored = s.doc.sketch(feature).unwrap();
         stored.constraints.iter().filter(|c| c.param.is_some()).all(|c| {
-            let measured = solidcraft_sketch::measure_dimension(stored, &c.kind).unwrap();
+            let measured = tanit_sketch::measure_dimension(stored, &c.kind).unwrap();
             (measured - c.kind.value().unwrap()).abs() < 1e-6
         })
     };
@@ -1303,8 +1303,8 @@ fn stored_points(s: &Session, feature: u64) -> Vec<cad_values::Vec2> {
 /// Where the circle's centre is in the stored sketch `feature`.
 fn circle_centre(s: &Session, feature: u64) -> cad_values::Vec2 {
     let sk = s.doc.sketch(feature).unwrap();
-    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, solidcraft_sketch::CurveKind::Circle { .. })) {
-        Some(solidcraft_sketch::CurveKind::Circle { c, .. }) => sk.points[*c].pos,
+    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, tanit_sketch::CurveKind::Circle { .. })) {
+        Some(tanit_sketch::CurveKind::Circle { c, .. }) => sk.points[*c].pos,
         _ => cad_values::Vec2::new(f64::NAN, f64::NAN),
     }
 }
@@ -1341,8 +1341,8 @@ fn a_dimension_driven_to_zero_and_back_keeps_its_side() {
 /// Where the line's two ends are in the stored sketch `feature`: `(start, end)`.
 fn line_ends(s: &Session, feature: u64) -> (cad_values::Vec2, cad_values::Vec2) {
     let sk = s.doc.sketch(feature).unwrap();
-    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, solidcraft_sketch::CurveKind::Line { .. })) {
-        Some(solidcraft_sketch::CurveKind::Line { a, b }) => (sk.points[*a].pos, sk.points[*b].pos),
+    match sk.curves.iter().map(|c| &c.kind).find(|k| matches!(k, tanit_sketch::CurveKind::Line { .. })) {
+        Some(tanit_sketch::CurveKind::Line { a, b }) => (sk.points[*a].pos, sk.points[*b].pos),
         _ => (cad_values::Vec2::new(f64::NAN, f64::NAN), cad_values::Vec2::new(f64::NAN, f64::NAN)),
     }
 }
@@ -1409,7 +1409,7 @@ fn value_edits_continue_from_the_last_solved_state() {
     let stored = from_b.driving_values();
     let (vals, _) = s.doc.param_values();
     s.doc.apply_dimension_values(&vals, &mut from_b).unwrap();
-    assert!(solidcraft_sketch::solve_after_value_edit(&mut from_b, &stored).ok());
+    assert!(tanit_sketch::solve_after_value_edit(&mut from_b, &stored).ok());
     assert!(close(&c, &from_b.points.iter().map(|p| p.pos).collect::<Vec<_>>(), 1e-6) && !close(&c, &b, 1e-3));
     run(&mut s, "parameters.change", json!({"name": params[7], "expression": p7}));
     run(&mut s, "parameters.change", json!({"name": params[8], "expression": p8}));
@@ -1458,7 +1458,7 @@ fn user_parameters_reorder_with_undo() {
     let c = list["parameters"].as_array().unwrap().iter().find(|r| r["name"] == "c").unwrap().clone();
     assert_eq!(c["expression"], "a + b");
     assert!((c["value"].as_f64().unwrap() - 3.0).abs() < 1e-9, "{c}");
-    let back = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let back = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let names: Vec<&str> = back.doc.params.iter().filter(|p| !p.model).map(|p| p.name.as_str()).collect();
     assert_eq!(names, ["a", "c", "b"]);
     run(&mut s, "edit.undo", json!({}));
@@ -1502,23 +1502,15 @@ fn a_large_import_is_checked_once_and_keeps_each_rows_unit() {
     let unit = |n: &str| s.doc.param(n).map(|p| p.unit.clone()).unwrap_or_default();
     assert_eq!((unit("p2999"), unit("turn"), unit("ratio"), unit("later")), ("mm".into(), "deg".into(), String::new(), "mm".into()));
     assert!(
-        vals.get("p2999").is_some_and(|v| (v.to_kind(solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3000.0).abs() < 1e-9),
+        vals.get("p2999").is_some_and(|v| (v.to_kind(tanit_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3000.0).abs() < 1e-9),
         "{:?}",
         vals.get("p2999")
     );
-    assert!(
-        vals.get("a").is_some_and(|v| (v.to_kind(solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 10.0).abs() < 1e-9),
-        "{:?}",
-        vals.get("a")
-    );
+    assert!(vals.get("a").is_some_and(|v| (v.to_kind(tanit_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 10.0).abs() < 1e-9), "{:?}", vals.get("a"));
     // Changing the first moves the whole chain; a row that breaks changes nothing.
     run(&mut s, "parameters.import", json!({"text": "name,expression\np0,101 mm\n"}));
     assert!(
-        s.doc
-            .param_values()
-            .0
-            .get("p2999")
-            .is_some_and(|v| (v.to_kind(solidcraft_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3100.0).abs() < 1e-9)
+        s.doc.param_values().0.get("p2999").is_some_and(|v| (v.to_kind(tanit_doc::expr::Kind::Length).unwrap_or(f64::NAN) - 3100.0).abs() < 1e-9)
     );
     assert!(s.execute("parameters.import", &json!({"text": "name,expression\np0,2 mm\np5,p0 + 1 deg\n"})).is_err());
     assert_eq!(s.doc.param("p0").map(|p| p.expr.as_str()), Some("101 mm"));
@@ -1600,7 +1592,7 @@ fn any_value_input_can_define_a_parameter() {
     png.extend([0, 0, 0, 4, 0, 0, 0, 2, 8, 6, 0, 0, 0, 0, 0, 0, 0]);
     run(&mut s, "canvas.insert", json!({"path": crate::tests::image_file(&png), "plane": "XY", "offset": "lift = 15"}));
     match &s.doc.canvases[0].plane {
-        solidcraft_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "lift"),
+        tanit_doc::PlaneRef::Offset { distance, .. } => assert_eq!(distance.as_ref(), "lift"),
         other => panic!("{other:?}"),
     }
     assert_eq!(s.doc.param("lift").map(|p| (p.expr.as_str(), p.unit.as_str())), Some(("15", "mm")));
@@ -1775,7 +1767,7 @@ fn the_same_definition_typed_again_uses_the_parameter() {
         .features
         .iter()
         .filter_map(|f| match &f.kind {
-            solidcraft_doc::FeatureKind::Hole { depth, .. } => depth.as_ref().map(|d| d.as_str()),
+            tanit_doc::FeatureKind::Hole { depth, .. } => depth.as_ref().map(|d| d.as_str()),
             _ => None,
         })
         .collect();
@@ -1954,11 +1946,11 @@ fn a_value_that_over_constrains_a_sketch_names_what_it_conflicts_with() {
     run(&mut s, "sketch.dimension", json!({"entities": ["c", "b"], "type": "angle", "value": "B = 30 deg"}));
     run(&mut s, "sketch.constraint.parallel", json!({"a": "a", "b": "b"}));
     let sk = s.model.state().sketch(s.active_sketch.unwrap()).unwrap().sketch.clone();
-    let ids = |f: &dyn Fn(&solidcraft_sketch::ConstraintKind) -> bool| -> Vec<String> {
+    let ids = |f: &dyn Fn(&tanit_sketch::ConstraintKind) -> bool| -> Vec<String> {
         sk.constraints.iter().filter(|c| f(&c.kind)).map(|c| c.id.clone()).collect()
     };
-    let origin_join = ids(&|k| matches!(k, solidcraft_sketch::ConstraintKind::Coincident { .. }));
-    let mut want = ids(&|k| matches!(k, solidcraft_sketch::ConstraintKind::Angle { .. } | solidcraft_sketch::ConstraintKind::Parallel { .. }));
+    let origin_join = ids(&|k| matches!(k, tanit_sketch::ConstraintKind::Coincident { .. }));
+    let mut want = ids(&|k| matches!(k, tanit_sketch::ConstraintKind::Angle { .. } | tanit_sketch::ConstraintKind::Parallel { .. }));
     assert_eq!((origin_join.len(), want.len()), (1, 3));
     run(&mut s, "sketch.finish", json!({}));
     let e = err(&mut s, "parameters.change", json!({"name": "A", "expression": "40 deg"}));
@@ -2111,7 +2103,7 @@ fn rebuild_diagnostics_include_failed_sketch_solves() {
     assert!(FailedFeature::message(r).is_none(), "a warning alone is not a failed rebuild");
     let state = Arc::make_mut(&mut r.state);
     let sketch = state.sketches.iter_mut().find(|sk| sk.feature == r.id).unwrap();
-    Arc::make_mut(sketch).report.status = solidcraft_sketch::SolveStatus::Failed;
+    Arc::make_mut(sketch).report.status = tanit_sketch::SolveStatus::Failed;
     assert_eq!(FailedFeature::message(r).as_deref(), Some("sketch solve failed"));
     let name = r.name.clone();
     assert!(FailedFeature::of(&results).iter().any(|f| f.feature == name && f.error == "sketch solve failed"));
@@ -2243,7 +2235,7 @@ fn a_new_features_inputs_do_not_take_a_driven_dimensions_name() {
     run(&mut s, "parameters.change", json!({"name": names[0], "expression": "4 mm"}));
     assert!(rel(volume(&mut s), 16.0) < 1e-9, "the box's length changes by its name");
     let saved = s.doc.to_json();
-    let reopened = solidcraft_doc::Document::from_json(&saved).map(|d| d.to_json()).unwrap_or_default();
+    let reopened = tanit_doc::Document::from_json(&saved).map(|d| d.to_json()).unwrap_or_default();
     assert_eq!(reopened, saved, "the design opens as it was saved");
 }
 
@@ -2329,8 +2321,8 @@ pub(super) fn count_param_row() {
 mod param_lookup {
     use super::super::{construction_offset_hold, dimension_held_points, held_for_parameter, param_exprs};
     use super::*;
-    use solidcraft_doc::{Document, FeatureKind, expr};
-    use solidcraft_sketch::Sketch;
+    use tanit_doc::{Document, FeatureKind, expr};
+    use tanit_sketch::Sketch;
 
     /// The lookup before #28857, a `Document::param` scan per dimension, and the rows it read.
     fn held_before(sketch: &Sketch, doc: &Document, name: &str) -> (Option<Vec<usize>>, usize) {
@@ -2462,7 +2454,7 @@ fn a_length_that_adds_a_bare_number_keeps_its_size_through_a_unit_change() {
     for unit in ["in", "cm", "mm"] {
         run(&mut s, "document.units", json!({"units": unit}));
         assert!(rel(volume(&mut s), before) < 1e-9, "{unit}: {}", volume(&mut s));
-        let reopened = &mut Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let reopened = &mut Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!(rel(volume(reopened), before) < 1e-9, "{unit} reopened");
     }
     // A number that scales is not given a unit: it would make an area.
@@ -2476,10 +2468,10 @@ fn a_length_that_adds_a_bare_number_keeps_its_size_through_a_unit_change() {
 #[test]
 fn a_unit_change_writes_a_length_only_when_it_reads_the_same_in_every_unit() {
     let w = |name: &str| match name {
-        "w" => Ok(solidcraft_doc::expr::Value::length(8.0)),
-        _ => Err(solidcraft_doc::DocError::Expr(format!("unknown parameter `{name}`"))),
+        "w" => Ok(tanit_doc::expr::Value::length(8.0)),
+        _ => Err(tanit_doc::DocError::Expr(format!("unknown parameter `{name}`"))),
     };
-    let rewritten = |e: &str| solidcraft_doc::expr::with_unit_on_added_numbers(e, "mm", 1.0, &w);
+    let rewritten = |e: &str| tanit_doc::expr::with_unit_on_added_numbers(e, "mm", 1.0, &w);
     assert_eq!(rewritten("w + 1 + max(30 mm, 1)"), None);
     assert_eq!(rewritten("max(w, 1) + 2"), None);
     assert_eq!(rewritten("w + 2*3"), None);
@@ -2563,8 +2555,8 @@ fn parameter_group_paths_drive_geometry_and_survive_history() {
     run(&mut s, "edit.undo", json!({}));
     assert!(s.doc.param("servo.width").is_some());
     run(&mut s, "edit.redo", json!({}));
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-    let mut s = Session::new(solidcraft_io::read_design(&bytes).unwrap());
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
+    let mut s = Session::new(tanit_io::read_design(&bytes).unwrap());
     assert!((span(&mut s) - 32.).abs() < 1e-6);
     run(&mut s, "config.activate", json!({"row":"small"}));
     assert!((span(&mut s) - 27.).abs() < 1e-6);
@@ -2644,12 +2636,12 @@ fn parameter_groups_survive_reopening_and_follow_parameter_lifecycle() {
     for name in ["width", "tag"] {
         run(&mut s, "parameters.group.assign", json!({"name": name, "group": group}));
     }
-    let bytes = solidcraft_io::write_design_container(&s.doc).unwrap();
-    let reopened = solidcraft_io::read_design(&bytes).unwrap();
+    let bytes = tanit_io::write_design_container(&s.doc).unwrap();
+    let reopened = tanit_io::read_design(&bytes).unwrap();
     assert_eq!(reopened.user_parameter_groups, s.doc.user_parameter_groups);
     assert_eq!(reopened.user_parameter_groups.groups()[1].name, "Empty");
     let json = s.doc.to_json_checked().unwrap();
-    assert_eq!(solidcraft_doc::Document::from_json(&json).unwrap().user_parameter_groups, s.doc.user_parameter_groups);
+    assert_eq!(tanit_doc::Document::from_json(&json).unwrap().user_parameter_groups, s.doc.user_parameter_groups);
 
     run(&mut s, "parameters.change", json!({"name": "width", "new_name": "span"}));
     run(&mut s, "parameters.rename", json!({"name": "tag", "new_name": "label"}));
@@ -2674,6 +2666,6 @@ fn namespace_dimensions_define_qualified_users_and_reserve_roots_for_driven_name
     assert!(error.contains("namespace"), "{error}");
     run(&mut s, "sketch.dimension", json!({"entities":["l1"],"value":"servo.width = 40 mm"}));
     assert_eq!(s.doc.user_parameter_groups.membership("servo.width"), Some(group));
-    let opened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let opened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(opened.user_parameter_groups.membership("servo.width"), Some(group));
 }

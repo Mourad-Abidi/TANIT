@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::DesignLink;
+use tanit_derive::json;
+use tanit_doc::DesignLink;
 
 use super::{
     BreakLinkParams, BreakLinkResult, CopiesParams, CopiesResult, ExtractParams, ExtractResult, InsertDesignParams, InsertDesignResult,

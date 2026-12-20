@@ -1,9 +1,9 @@
-//! The export mesh's values between kernel-api ([`solidcraft_kernel_api::mesh_export`]) and
+//! The export mesh's values between kernel-api ([`tanit_kernel_api::mesh_export`]) and
 //! solidcore-tess: the spec asked converted in, the mesher's report converted out, field for
 //! field. Every struct is taken apart whole and every enum matched in full, so a field or case
 //! solidcore-tess adds fails to build here instead of being dropped.
 
-use solidcraft_kernel_api::mesh_export as api;
+use tanit_kernel_api::mesh_export as api;
 
 /// kernel-api's spec as solidcore-tess takes it.
 pub(crate) fn tess_spec(spec: &api::MeshSpec) -> solidcore_tess::MeshSpec {

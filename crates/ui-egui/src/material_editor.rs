@@ -1,15 +1,13 @@
 //! Design-owned physical materials, edited inside the existing assignment panel.
 //! Drafts never mutate the document; Save is one ordinary material command.
 use serde_json::{Value, json};
-use solidcraft_engine::doc::physical_material::{
-    Conditions, Elasticity, Family, MaterialAxes, MaterialCard, Property, PropertyData, Source, SourceKind,
-};
-use solidcraft_engine::doc::{Document, UserMaterial, appearance::Look};
+use tanit_engine::doc::physical_material::{Conditions, Elasticity, Family, MaterialAxes, MaterialCard, Property, PropertyData, Source, SourceKind};
+use tanit_engine::doc::{Document, UserMaterial, appearance::Look};
 
 use crate::SolveApp;
 use crate::tool_form::{Accessory, CatalogItem, Content, Field, Report, render};
-use solidcraft_ui_intent::form::CardDelete;
-use solidcraft_ui_text::tr_by_id;
+use tanit_ui_intent::form::CardDelete;
+use tanit_ui_text::tr_by_id;
 
 const KINDS: [&str; 9] = [
     "density",
@@ -53,7 +51,7 @@ impl Editor {
         let materials: Vec<_> = bodies
             .iter()
             .map(|body| {
-                let assigned = doc.resolved_body_material(body).unwrap_or(solidcraft_engine::doc::DEFAULT_MATERIAL);
+                let assigned = doc.resolved_body_material(body).unwrap_or(tanit_engine::doc::DEFAULT_MATERIAL);
                 doc.material_name(assigned).filter(|name| doc.material_density(name).is_some())
             })
             .collect();
@@ -141,7 +139,7 @@ impl Draft {
             return Err(tr!("material.editor.name_required").to_string());
         }
         let density = number(&self.density, "density_g_cm3")?;
-        if !solidcraft_engine::doc::valid_density(density) {
+        if !tanit_engine::doc::valid_density(density) {
             return Err(tr!("material.editor.density_range").to_string());
         }
         let card = if self.card_enabled { Some(self.card.build()?) } else { None };
@@ -223,7 +221,7 @@ impl CardDraft {
         let mut property = PropertyDraft::empty(kind, self.sources.first().map(|s| s.id.clone()).unwrap_or_default());
         if kind == "density"
             && let Ok(g_cm3) = number(density_g_cm3, "density_g_cm3")
-            && solidcraft_engine::doc::valid_density(g_cm3)
+            && tanit_engine::doc::valid_density(g_cm3)
             && let Some(value) = property.values.first_mut()
         {
             // 7.85 g/cm³ is 7850 kg/m³, not 7849.999999999999; a density too small for six

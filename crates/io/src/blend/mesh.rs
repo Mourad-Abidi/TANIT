@@ -1,9 +1,9 @@
 use super::dna::{File, View, text};
 use super::{Import, Object, Result, bad};
 use cad_geom::det::DetMath;
-use solidcraft_feature_forms::{Cage, EdgeCrease, MAX_FACES, MAX_POINTS, VertexCrease};
-use solidcraft_kernel::api::Vec3;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_feature_forms::{Cage, EdgeCrease, MAX_FACES, MAX_POINTS, VertexCrease};
+use tanit_kernel::api::Vec3;
 mod mirror;
 mod shapes;
 
@@ -217,7 +217,7 @@ fn to_affine(matrix: Matrix) -> Matrix {
 }
 
 fn mul(a: Matrix, b: Matrix) -> Result<Matrix> {
-    solidcraft_kernel::affine::then(&to_affine(b), &to_affine(a)).map(to_affine).map_err(|_| bad("invalid object transform composition"))
+    tanit_kernel::affine::then(&to_affine(b), &to_affine(a)).map(to_affine).map_err(|_| bad("invalid object transform composition"))
 }
 fn rotation(axis: usize, angle: f64) -> Matrix {
     let mut m = identity();
@@ -259,7 +259,7 @@ fn axis_angle(axis: &[f64], angle: f64) -> Result<Matrix> {
     if !axis.is_finite() {
         return Err(bad("non-finite rotation axis"));
     }
-    let Some(axis) = solidcraft_kernel::form_maths::segment_direction(axis) else { return Ok(identity()) };
+    let Some(axis) = tanit_kernel::form_maths::segment_direction(axis) else { return Ok(identity()) };
     let (sin, cos) = (angle * 0.5).det_sin_cos();
     quaternion(&[cos, axis.x * sin, axis.y * sin, axis.z * sin])
 }
@@ -414,9 +414,9 @@ pub(super) fn read(f: &File<'_>) -> Result<Import> {
             let source_cage = cage(object, f.view(f.block(object.ptr("data")?)?, "Mesh")?, &mut shape_budget)?;
             let (mut cage, levels) = modifiers(object, source_cage)?;
             let matrix = to_affine(m);
-            let reverse = solidcraft_kernel::mesh_edit::reverses_winding(&matrix, 1e-18).ok_or_else(|| bad("singular object transform"))?;
+            let reverse = tanit_kernel::mesh_edit::reverses_winding(&matrix, 1e-18).ok_or_else(|| bad("singular object transform"))?;
             for point in &mut cage.points {
-                *point = solidcraft_kernel::mesh_edit::placed_point(&matrix, *point, unit).ok_or_else(|| bad("non-finite object transform"))?;
+                *point = tanit_kernel::mesh_edit::placed_point(&matrix, *point, unit).ok_or_else(|| bad("non-finite object transform"))?;
             }
             if reverse {
                 for face in &mut cage.faces {

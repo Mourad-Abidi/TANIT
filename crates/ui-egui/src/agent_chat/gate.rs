@@ -65,14 +65,14 @@ const METHODS: &[&str] = &[
 /// Commands the window answers itself, with no engine entry (`control.rs`, `execute`).
 const WINDOW_COMMANDS: &[&str] = &["view.pick"];
 
-/// The registered id `id` names, as the engine resolves it ([`solidcraft_engine::find_command`]:
+/// The registered id `id` names, as the engine resolves it ([`tanit_engine::find_command`]:
 /// surrounding whitespace ignored, any case, ASCII only), or a command the window answers itself.
 /// The gate decides on this id and never on the id as sent, so a request cannot reach a command
 /// the gate took for another (`FILE.SAVE` is `file.save`); `None` names nothing that runs.
 pub fn resolve(id: &str) -> Option<&'static str> {
-    solidcraft_engine::find_command(id)
+    tanit_engine::find_command(id)
         .map(|spec| spec.id)
-        .or_else(|| solidcraft_engine::normalize_command_id(id).and_then(|id| WINDOW_COMMANDS.iter().find(|w| **w == id).copied()))
+        .or_else(|| tanit_engine::normalize_command_id(id).and_then(|id| WINDOW_COMMANDS.iter().find(|w| **w == id).copied()))
 }
 
 /// A request's command id, as the control channel reads it: `command`, else `id`.
@@ -119,7 +119,7 @@ pub fn runs_plugin(method: &str, params: &Value) -> bool {
 /// The error for an id that names no command, as the engine words it.
 fn unknown(id: &str) -> Verdict {
     let shown: String = id.chars().filter(|c| !c.is_control()).take(120).collect();
-    Verdict::Unknown(solidcraft_engine::EngineError::UnknownCommand(shown).to_string())
+    Verdict::Unknown(tanit_engine::EngineError::UnknownCommand(shown).to_string())
 }
 
 /// Parameter names that hold a file or folder and nothing else.
@@ -601,7 +601,7 @@ mod tests {
     use serde_json::json;
 
     fn exec(id: &str, params: Value) -> Verdict {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         request("engine.execute", &json!({"command": id, "params": params}), 5)
     }
 
@@ -772,7 +772,7 @@ mod tests {
     /// reads from its fields in order), still asks.
     #[test]
     fn files_under_other_keys_and_in_lists_ask() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let exec_as = |id: &str, p: &Value, reach| request_as("engine.execute", &json!({"command": id, "params": p}), 5, reach);
         // File parameters and the commands that are about files ask an endpoint's model; an agent
         // program has the files already.
@@ -840,7 +840,7 @@ mod tests {
     /// the turn asks both, and malformed requests are refused for both.
     #[test]
     fn an_agent_program_is_asked_nothing_about_files_an_endpoint_is() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let exec_as = |id: &str, p: Value, undo_left, reach| request_as("engine.execute", &json!({"command": id, "params": p}), undo_left, reach);
         let cases = [
             ("file.save", json!({})),
@@ -881,7 +881,7 @@ mod tests {
     /// Reading the design, the selection and the view never asks or is refused, whatever the agent.
     #[test]
     fn reading_never_asks_any_agent() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         for reach in [Reach::AppOnly, Reach::OwnFiles] {
             for (method, p) in [
                 ("engine.commands", json!({})),
@@ -948,7 +948,7 @@ mod tests {
     #[test]
     fn every_registered_file_and_doc_command_asks() {
         let mut n = 0;
-        for spec in solidcraft_engine_app::command_specs() {
+        for spec in tanit_engine_app::command_specs() {
             if (spec.id.starts_with("file.") || spec.id.starts_with("doc.")) && !reads_only(spec.id) {
                 n += 1;
                 assert!(matches!(exec(spec.id, json!({})), Verdict::Ask(_)), "{}", spec.id);
@@ -1114,7 +1114,7 @@ mod tests {
             ["file.open_in_easyprint", "diagnostics.crash_reports", "file.new", "file.save", "file.save_as", "doc.open", "solid.box", "edit.undo"]
         {
             for alike in look_alikes(id) {
-                assert!(solidcraft_engine_app::find_command(&alike).is_none(), "{alike:?} resolves");
+                assert!(tanit_engine_app::find_command(&alike).is_none(), "{alike:?} resolves");
                 let v = exec(&alike, json!({"path": "part.sc"}));
                 assert!(matches!(v, Verdict::Unknown(_)), "{alike:?}: {v:?}");
                 let batch = json!({"commands": [{"command": "solid.box"}, {"command": alike}]});
@@ -1130,7 +1130,7 @@ mod tests {
     /// command a request runs to its registered id (and the keys "Always allow" remembers match).
     #[test]
     fn requests_run_the_id_the_gate_decided_on() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let mut one = json!({"id": " FILE.Open_In_EasyPrint\u{a0}", "params": {"consent": true}});
         canonicalize("engine.execute", &mut one);
         assert_eq!(one, json!({"command": "file.open_in_easyprint", "params": {"consent": true}}));
@@ -1149,7 +1149,7 @@ mod tests {
     /// "Always allow" for a batch that asks must cover each command that asked, by its own id.
     #[test]
     fn a_batch_that_asks_is_keyed_by_the_commands_that_ask() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let batch = json!({"commands": [
             {"command": "solid.box"},
             {"command": "FILE.SAVE", "params": {"path": "a.sc"}},
@@ -1182,7 +1182,7 @@ mod tests {
     /// `plugin.inspect` would register first) never runs.
     #[test]
     fn plugin_code_never_runs_unasked_from_a_batch() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         crate::i18n::install();
         let run = json!({"path": "sample", "approval": "from-inspect", "entry": "make"});
         for spelled in std::iter::once("plugin.run".to_string()).chain(spellings("plugin.run")) {
@@ -1206,7 +1206,7 @@ mod tests {
 
     #[test]
     fn undo_asks_only_past_the_turns_own_changes() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         assert_eq!(request("engine.execute", &json!({"command": "edit.undo"}), 1), Verdict::Run { change: true });
         assert!(matches!(request("engine.execute", &json!({"command": "edit.undo"}), 0), Verdict::Ask(_)));
         let batch = json!({"commands": [{"command": "solid.box"}, {"command": "edit.undo"}, {"command": "edit.undo"}]});
@@ -1299,7 +1299,7 @@ mod tests {
     /// alone and in a batch, and the real run keeps asking.
     #[test]
     fn always_allow_for_a_dry_run_does_not_cover_a_real_run() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let dry = json!({"command": "assembly.propagate", "params": {"path": "part.sc", "root": "designs", "dry_run": true}});
         let default = json!({"command": "assembly.propagate", "params": {"path": "part.sc", "root": "designs"}});
         let real = json!({"command": "assembly.propagate", "params": {"path": "part.sc", "root": "designs", "dry_run": false}});

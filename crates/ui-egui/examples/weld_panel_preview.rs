@@ -1,7 +1,7 @@
 //! Run with `cargo run -p solidcraft-ui-egui --example weld_panel_preview`.
 //! A UI-only specimen: actions are shown locally and never sent to an engine.
-use solidcraft_theme::Tokens;
-use solidcraft_ui_egui::{
+use tanit_theme::Tokens;
+use tanit_ui_egui::{
     ui_kit,
     weld_panel::{self, WeldNotice, WeldPanelEvent, WeldPanelState, WeldType},
 };
@@ -14,7 +14,7 @@ struct Preview {
 
 impl Preview {
     fn new(ctx: &egui::Context) -> Self {
-        solidcraft_look::install(ctx);
+        tanit_look::install(ctx);
         let mut advanced = WeldPanelState::specimen(WeldType::Fillet, true);
         advanced.notices = WeldNotice::all_samples();
         Self {
@@ -32,14 +32,14 @@ impl Preview {
 
 impl eframe::App for Preview {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        solidcraft_theme::set_dark(self.dark);
-        solidcraft_theme::apply(ui.ctx());
+        tanit_theme::set_dark(self.dark);
+        tanit_theme::apply(ui.ctx());
         let t = Tokens::get();
         ui.painter().rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
         ui.add_space(t.space_12);
         ui.horizontal(|ui| {
-            ui_kit::checkbox(ui, solidcraft_ui_egui::tr!("ui.weld.preview.dark"), &mut self.dark);
-            ui_kit::text(ui, &solidcraft_ui_text::format("ui.weld.preview.event", &[("event", &format!("{:?}", self.last))]), ui_kit::Text::Inline);
+            ui_kit::checkbox(ui, tanit_ui_egui::tr!("ui.weld.preview.dark"), &mut self.dark);
+            ui_kit::text(ui, &tanit_ui_text::format("ui.weld.preview.event", &[("event", &format!("{:?}", self.last))]), ui_kit::Text::Inline);
         });
         let card_height = (ui.available_height() - t.space_12).max(0.0);
         let area = egui::ScrollArea::horizontal().auto_shrink([false, false]);
@@ -61,8 +61,8 @@ impl eframe::App for Preview {
 }
 
 fn main() -> eframe::Result {
-    solidcraft_ui_egui::i18n::install();
-    let title = solidcraft_ui_egui::tr!("ui.weld.preview.title");
+    tanit_ui_egui::i18n::install();
+    let title = tanit_ui_egui::tr!("ui.weld.preview.title");
     eframe::run_native(
         title,
         eframe::NativeOptions {

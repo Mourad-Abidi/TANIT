@@ -15,15 +15,15 @@ use std::sync::Arc;
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_doc::drawing::note::{Anchor, CAP_MM, MAX_NOTES, Note};
-use solidcraft_doc::drawing::{self, Owner, SheetSketch, template};
-use solidcraft_doc::metadata;
-use solidcraft_geom::cell::{Content, Format, HAlign, MAX_TEXT_BYTES, Part, Source};
-use solidcraft_geom::drawing_sheet::{Orientation, PaperSize, Sheet, SheetSize};
-use solidcraft_geom::title_block::{self, CellKind};
-use solidcraft_io::Geom2;
-use solidcraft_kernel::api::Vec2;
-use solidcraft_sketch::Sketch;
+use tanit_doc::drawing::note::{Anchor, CAP_MM, MAX_NOTES, Note};
+use tanit_doc::drawing::{self, Owner, SheetSketch, template};
+use tanit_doc::metadata;
+use tanit_geom::cell::{Content, Format, HAlign, MAX_TEXT_BYTES, Part, Source};
+use tanit_geom::drawing_sheet::{Orientation, PaperSize, Sheet, SheetSize};
+use tanit_geom::title_block::{self, CellKind};
+use tanit_io::Geom2;
+use tanit_kernel::api::Vec2;
+use tanit_sketch::Sketch;
 
 use super::CommandSpec;
 use crate::params::bad;
@@ -60,7 +60,7 @@ fn import(_s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(IMPORT, "`file` is an .svg file: save the other program's sheet format as SVG (a DXF can be turned into one)"));
     }
     let json = |path: &str| Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
-    let template_path = |path: &str| path.len() <= MAX_PATH_BYTES && (json(path) || solidcraft_io::is_drawing_path(path));
+    let template_path = |path: &str| path.len() <= MAX_PATH_BYTES && (json(path) || tanit_io::is_drawing_path(path));
     let asked = match (&request.path, request.dry_run) {
         (Some(path), _) if !template_path(path) => return Err(bad(IMPORT, "`path` must be a .scdwg file")),
         (None, false) => return Err(bad(IMPORT, "`path` names the .scdwg template to write (or give dry_run)")),
@@ -69,16 +69,15 @@ fn import(_s: &mut Session, p: &Value) -> Result<Value> {
     // A template is one container file (#19918): a .json name, as templates had, gets the container
     // beside it with the same stem, as drawing.template.save does; the reply names both.
     let path = asked.as_deref().map(|asked| {
-        if json(asked) { Path::new(asked).with_extension(solidcraft_io::DRAWING_EXT).to_string_lossy().into_owned() } else { asked.to_string() }
+        if json(asked) { Path::new(asked).with_extension(tanit_io::DRAWING_EXT).to_string_lossy().into_owned() } else { asked.to_string() }
     });
-    let bytes =
-        solidcraft_io::vfs::read(&request.file, solidcraft_io::MAX_DRAWING_BYTES).map_err(|e| bad(IMPORT, format!("{}: {e}", request.file)))?;
-    let text = solidcraft_io::decode_svg(&bytes).map_err(|e| bad(IMPORT, format!("{}: {e}", request.file)))?;
-    let (low, high) = solidcraft_io::svg_sheet(&text).ok_or_else(|| {
+    let bytes = tanit_io::vfs::read(&request.file, tanit_io::MAX_DRAWING_BYTES).map_err(|e| bad(IMPORT, format!("{}: {e}", request.file)))?;
+    let text = tanit_io::decode_svg(&bytes).map_err(|e| bad(IMPORT, format!("{}: {e}", request.file)))?;
+    let (low, high) = tanit_io::svg_sheet(&text).ok_or_else(|| {
         bad(IMPORT, format!("{}: the SVG gives its page no width and height or viewBox, so there is no sheet size to take", request.file))
     })?;
     let page = high - low;
-    let (geometry, fields, unread) = solidcraft_io::read_svg_with_fields(&text).map_err(|e| bad(IMPORT, format!("{}: {e}", request.file)))?;
+    let (geometry, fields, unread) = tanit_io::read_svg_with_fields(&text).map_err(|e| bad(IMPORT, format!("{}: {e}", request.file)))?;
     let mut imported = convert(&geometry, &fields, low)?;
     // The reader keeps a text's first run only: the characters after it are listed, not lost unsaid.
     imported.skipped.extend(std::iter::repeat_n("text after its first run", unread));
@@ -87,12 +86,12 @@ fn import(_s: &mut Session, p: &Value) -> Result<Value> {
     let (curves, texts) = (imported.sketch.curves.len(), imported.notes.len());
     let (made, fields) = made(&request.file, paper, imported.sketch, imported.notes)?;
     if let (Some(path), false) = (&path, request.dry_run) {
-        let written = solidcraft_io::write_drawing_container(&made).map_err(|e| bad(IMPORT, e.to_string()))?;
-        if written.len() > solidcraft_io::MAX_DESIGN_BYTES {
-            return Err(bad(IMPORT, format!("the template is over {} MiB, more than a template file may be", solidcraft_io::MAX_DESIGN_BYTES >> 20)));
+        let written = tanit_io::write_drawing_container(&made).map_err(|e| bad(IMPORT, e.to_string()))?;
+        if written.len() > tanit_io::MAX_DESIGN_BYTES {
+            return Err(bad(IMPORT, format!("the template is over {} MiB, more than a template file may be", tanit_io::MAX_DESIGN_BYTES >> 20)));
         }
-        solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(Path::new(path), &written, false).map_err(|e| EngineError::Other(e.to_string()))?;
+        tanit_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
+        tanit_io::write_atomic(Path::new(path), &written, false).map_err(|e| EngineError::Other(e.to_string()))?;
     }
     let reply = ImportResult {
         renamed_from: asked.filter(|asked| !request.dry_run && path.as_deref() != Some(asked.as_str())),
@@ -123,7 +122,7 @@ struct Words {
 /// The template: the built-in part template's settings, its one sheet `paper` with no border or
 /// title block of its own, `sketch` and `texts` its format, named after `file`; and its fields.
 fn made(file: &str, paper: Sheet, sketch: Sketch, texts: Vec<Words>) -> Result<(drawing::Drawing, Vec<ImportedField>)> {
-    let fail = |e: solidcraft_doc::DocError| bad(IMPORT, format!("{file}: {e}"));
+    let fail = |e: tanit_doc::DocError| bad(IMPORT, format!("{file}: {e}"));
     let mut made = template::built_in("iso-a3-part")
         .ok_or_else(|| bad(IMPORT, "no built-in template to start from"))?
         .map_err(|e| bad(IMPORT, e.to_string()))?;
@@ -136,7 +135,7 @@ fn made(file: &str, paper: Sheet, sketch: Sketch, texts: Vec<Words>) -> Result<(
         first.id
     };
     // A template's ids are its own: every drawing made from it gets new ones.
-    let mut id_source = solidcraft_doc::ids::IdSource::seeded(TEMPLATE_SEED);
+    let mut id_source = tanit_doc::ids::IdSource::seeded(TEMPLATE_SEED);
     let mut taken: BTreeSet<u64> = made.object_ids().collect();
     let mut fresh = || -> Result<u64> {
         let id = id_source.next(&taken).map_err(fail)?;

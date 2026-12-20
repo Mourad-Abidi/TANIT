@@ -31,11 +31,11 @@ use std::io::Write;
 use std::ops::RangeInclusive;
 
 use cad_values::Vec2;
-use solidcraft_geom::paper::{Clip, Dashes, GridDashes, GridItem, GridPath, GridReport, Picture, Pictures, Prepared};
-use solidcraft_geom::pixel_grid::{GridWindow, MAX_SIDE_PX, PixelGrid, PixelGridError};
+use tanit_geom::paper::{Clip, Dashes, GridDashes, GridItem, GridPath, GridReport, Picture, Pictures, Prepared};
+use tanit_geom::pixel_grid::{GridWindow, MAX_SIDE_PX, PixelGrid, PixelGridError};
 use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, PremultipliedColorU8, Stroke, StrokeDash, Transform};
 
-use solidcraft_doc::drawing::{DEFAULT_DPI, MAX_DPI, MIN_DPI};
+use tanit_doc::drawing::{DEFAULT_DPI, MAX_DPI, MIN_DPI};
 
 use super::flatten::flatten;
 use super::{Lines, NANOMETRES, PaperColour, line_role};
@@ -184,7 +184,7 @@ fn write(scene: &Prepared, options: PngOptions, lines: Lines, pictures: &dyn Pic
     let mut top = 0;
     // A watched export (the window writing a sheet in the background) says how far it is and stops
     // between bands once cancelled; nothing has been written to the caller's file by then.
-    let watch = solidcraft_kernel::watch::current();
+    let watch = tanit_kernel::watch::current();
     while top < pixels[1] {
         if let Some(watch) = &watch {
             if watch.cancelled() {

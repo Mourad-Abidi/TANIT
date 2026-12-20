@@ -8,8 +8,8 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use egui::{Pos2, Stroke};
-use solidcraft_engine::doc::SolvedSketch;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::doc::SolvedSketch;
+use tanit_engine::geom::prelude::*;
 
 use crate::SolveApp;
 use crate::selection::nearest_glyph;
@@ -24,12 +24,12 @@ thread_local! {
 }
 
 /// The ids of the constraints the sketch's groups hold, looked up once a frame.
-pub(crate) fn held_set(sk: &solidcraft_engine::sketch::Sketch) -> HashSet<&str> {
+pub(crate) fn held_set(sk: &tanit_engine::sketch::Sketch) -> HashSet<&str> {
     sk.groups.iter().flat_map(|b| b.held.iter().map(String::as_str)).collect()
 }
 
 /// The ids of the constraints held by groups that hide them: not drawn, hovered or picked.
-pub(crate) fn hidden_set(sk: &solidcraft_engine::sketch::Sketch) -> HashSet<&str> {
+pub(crate) fn hidden_set(sk: &tanit_engine::sketch::Sketch) -> HashSet<&str> {
     sk.groups.iter().filter(|b| !b.show_held).flat_map(|b| b.held.iter().map(String::as_str)).collect()
 }
 
@@ -62,7 +62,7 @@ pub(crate) fn paint(
         DRAWN.with(|d| d.borrow_mut().clear());
         return None;
     }
-    let tk = solidcraft_theme::Tokens::get();
+    let tk = tanit_theme::Tokens::get();
     let index: HashMap<&str, usize> = sk.curves.iter().enumerate().map(|(i, c)| (c.id.as_str(), i)).collect();
     let mut drawn: Vec<(String, Pos2)> = Vec::new();
     for group in &sk.groups {
@@ -90,7 +90,7 @@ pub(crate) fn paint(
     let tip = on_glyph.and_then(|(id, at)| sk.groups.iter().find(|b| b.id == id).map(|b| (label(b), at)));
     let lit = on_glyph.map(|(id, _)| id.to_string()).or_else(|| hovered_curve_group(app, ss));
     if let Some(group) = lit.as_deref().and_then(|id| sk.groups.iter().find(|b| b.id == id)) {
-        let mut budget = solidcraft_engine::render::SamplingBudget::new(32_768, 65_536);
+        let mut budget = tanit_engine::render::SamplingBudget::new(32_768, 65_536);
         let outline = Stroke::new(6.0, tk.sketch_group.gamma_multiply(0.3));
         for curve in group.curves.iter().chain(std::iter::once(&group.axis)).filter_map(|id| index.get(id.as_str())) {
             crate::tools::paint_curve(sk, *curve, &ss.plane, painter, proj, outline, &mut budget);
@@ -115,13 +115,13 @@ pub(crate) fn paint(
 
 /// A group glyph's label: the group's name, its scale and how many curves it holds, and that a
 /// double-click edits it.
-pub(crate) fn label(group: &solidcraft_engine::sketch::SketchGroup) -> String {
-    let scale = solidcraft_ui_text::tr(match group.scale {
-        solidcraft_engine::sketch::GroupScale::Fixed => "ui.group_glyph_scale_fixed",
-        solidcraft_engine::sketch::GroupScale::Free => "ui.group_glyph_scale_free",
+pub(crate) fn label(group: &tanit_engine::sketch::SketchGroup) -> String {
+    let scale = tanit_ui_text::tr(match group.scale {
+        tanit_engine::sketch::GroupScale::Fixed => "ui.group_glyph_scale_fixed",
+        tanit_engine::sketch::GroupScale::Free => "ui.group_glyph_scale_free",
     });
     let count = group.curves.len();
-    solidcraft_ui_text::format(
+    tanit_ui_text::format(
         if count == 1 { "ui.group_glyph_tip_one" } else { "ui.group_glyph_tip_other" },
         &[("name", &crate::sketch_group_tree::label(group)), ("scale", scale), ("count", &count.to_string())],
     )

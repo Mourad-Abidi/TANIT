@@ -5,7 +5,7 @@ use solidcore_ops::{conic_projection as conic, outline, spline_projection as spl
 use solidcore_record::brep::{Brep, Curve};
 use solidcore_record::projection::{OutlinePiece, PlanarPiece, PlanarSpline, PlaneRelation, Projection};
 use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_kernel_api::{ProjectionRefused, Projections};
+use tanit_kernel_api::{ProjectionRefused, Projections};
 
 use super::Solidcore;
 

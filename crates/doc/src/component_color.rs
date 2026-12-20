@@ -4,7 +4,7 @@ use crate::Document;
 
 /// Automatic colours select this palette in creation order; cycling uses the same order. It lives
 /// in `solidcraft-color` so the view's other identification colours (Surface Types) share it.
-pub use solidcraft_color::IDENTIFICATION_PALETTE as PALETTE;
+pub use tanit_color::IDENTIFICATION_PALETTE as PALETTE;
 
 /// Select a colour in creation order, wrapping at the end of the palette.
 pub fn automatic_color(index: u64) -> [u8; 3] {

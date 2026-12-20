@@ -34,13 +34,13 @@ pub fn rows(host: &mut impl ToolBody, f: &mut UrdfExport) -> bool {
         Field::text("mesh_prefix", "Mesh file prefix", &mut f.mesh_prefix, "package://robot/meshes/"),
         Field::text("effort", "Joint effort", &mut f.effort, "1000"),
         Field::text("velocity", "Joint velocity", &mut f.velocity, "10"),
-        Field::content("urdf_fallback", Content::Note(solidcraft_ui_text::tr_label("urdf.fallback_help"))),
+        Field::content("urdf_fallback", Content::Note(tanit_ui_text::tr_label("urdf.fallback_help"))),
         Field::accessory(
             "mimic",
-            Accessory::LabeledToggle { label: solidcraft_ui_text::tr_label("Couple motion links"), caption: "", value: &mut f.mimic },
+            Accessory::LabeledToggle { label: tanit_ui_text::tr_label("Couple motion links"), caption: "", value: &mut f.mimic },
         )
         .target("dialog:urdf:mimic"),
-        Field::toggle("place_meshes", solidcraft_ui_text::tr_label("urdf.place_meshes"), &mut f.place_meshes),
+        Field::toggle("place_meshes", tanit_ui_text::tr_label("urdf.place_meshes"), &mut f.place_meshes),
     ])
 }
 
@@ -54,7 +54,7 @@ pub fn params(f: &UrdfExport, path: &str) -> Result<Value, String> {
         let text = text.trim();
         if !text.is_empty() {
             let x = text.parse::<f64>().ok().filter(|x| x.is_finite() && *x > 0.0);
-            let x = x.ok_or_else(|| format!("{}: {}", solidcraft_ui_text::tr_label(label), solidcraft_ui_text::tr_label("urdf.positive_number")))?;
+            let x = x.ok_or_else(|| format!("{}: {}", tanit_ui_text::tr_label(label), tanit_ui_text::tr_label("urdf.positive_number")))?;
             p[key] = json!(x);
         }
     }
@@ -80,7 +80,7 @@ pub fn run(app: &mut SolveApp, f: &UrdfExport) -> Result<(), String> {
 /// The export's status. What the URDF leaves out (a free coupled joint, a body without
 /// collision) is said, each warning in the output.
 fn report(app: &mut SolveApp, path: &str, r: &Value) {
-    let _language = solidcraft_ui_text::scope(&app.preferences.language);
+    let _language = tanit_ui_text::scope(&app.preferences.language);
     let shown = crate::display_user_path(path);
     let warnings: Vec<&str> = r["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     match warnings.first() {
@@ -90,7 +90,7 @@ fn report(app: &mut SolveApp, path: &str, r: &Value) {
                 app.session.echo(format!("URDF: {w}"));
             }
             let status = tr!(
-                solidcraft_ui_text::Locale::for_language(&app.preferences.language),
+                tanit_ui_text::Locale::for_language(&app.preferences.language),
                 "ui.exported_with_warnings",
                 path = &shown,
                 count = &warnings.len().to_string(),
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn export_warnings_are_shown_not_just_success() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         report(&mut app, "r.urdf", &json!({"warnings": ["`J1` is left free", "body `B` has no collision"]}));
         assert!(app.messages.iter().any(|m| m.text.contains("2 warning") && m.text.contains("J1")));
         assert!(app.session.log.iter().any(|l| l.contains("body `B` has no collision")));
@@ -141,9 +141,9 @@ mod tests {
     #[test]
     fn german_urdf_export_status_keeps_a_stitch_diagnostic_file_name() {
         crate::i18n::install();
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         app.preferences.language = "de".into();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let sentence = "Stitch result `A` remains open (boundary edges: 2).";
         let path = format!("/work/{sentence}urdf");
         report(&mut app, &path, &json!({"warnings": []}));
@@ -154,7 +154,7 @@ mod tests {
         assert_eq!(
             line,
             tr!(
-                solidcraft_ui_text::Locale::for_language(&app.preferences.language),
+                tanit_ui_text::Locale::for_language(&app.preferences.language),
                 "ui.exported_with_warnings",
                 path = &path,
                 count = "1",

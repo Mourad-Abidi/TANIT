@@ -1,21 +1,21 @@
 //! Which continuity orders each construction builds: what a dialog offers and what a command
 //! checks before it builds to an order.
 //!
-//! The router asks the active kernel ([`solidcraft_kernel_api::asked::active`],
+//! The router asks the active kernel ([`tanit_kernel_api::asked::active`],
 //! [`HeldKernel::continuity_levels`]) and falls back to the kernel we ship, whose table its adapter
-//! holds (`solidcraft_kernel_solidcore::solidcore_levels`; `docs/design/kernel-layer.md` §3, step
+//! holds (`tanit_kernel_solidcore::solidcore_levels`; `docs/design/kernel-layer.md` §3, step
 //! 6). A build without solidcore (the stub build) has no kernel to fall back to: it offers what a
 //! kernel that says nothing builds and refuses every order no active kernel builds. Never a silent
 //! downgrade.
 //!
-//! [`HeldKernel::continuity_levels`]: solidcraft_kernel_api::HeldKernel::continuity_levels
+//! [`HeldKernel::continuity_levels`]: tanit_kernel_api::HeldKernel::continuity_levels
 
-use solidcraft_kernel_api::{Construction, Continuity, ContinuityLevels, NotBuilt, Shipped};
+use tanit_kernel_api::{Construction, Continuity, ContinuityLevels, NotBuilt, Shipped};
 
 /// The kernel we ship as the fallback for `by`: solidcore, through its adapter.
 #[cfg(feature = "solidcore")]
 fn shipped(by: Construction) -> Option<Shipped> {
-    Some(solidcraft_kernel_solidcore::solidcore_shipped(by))
+    Some(tanit_kernel_solidcore::solidcore_shipped(by))
 }
 
 /// No kernel is shipped in the stub build.
@@ -65,7 +65,7 @@ impl Builds for Construction {
 mod tests {
     use std::sync::Arc;
 
-    use solidcraft_kernel_api::{BackendId, HeldKernel};
+    use tanit_kernel_api::{BackendId, HeldKernel};
 
     use super::*;
     use crate::held_kernel::{fallbacks, with};

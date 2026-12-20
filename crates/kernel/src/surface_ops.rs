@@ -1,6 +1,6 @@
 //! The router's surface operations on bodies (docs/design/kernel-layer.md §1): for each, the
 //! router asks a registered kernel that holds every operand first, after solidcore's checks of
-//! the inputs (`solidcraft_kernel_solidcore::checks`), and has the adapter adopt what it made;
+//! the inputs (`tanit_kernel_solidcore::checks`), and has the adapter adopt what it made;
 //! else solidcore runs it.
 //!
 //! Faces taken out or away: [`copy_faces`], [`unstitch`], [`remove_faces`], [`reverse_faces`].
@@ -10,13 +10,13 @@
 
 use std::sync::Arc;
 
-use solidcraft_kernel_api::record::Vec3;
-use solidcraft_kernel_api::{BackendError, HeldBody, HeldKernel};
+use tanit_kernel_api::record::Vec3;
+use tanit_kernel_api::{BackendError, HeldBody, HeldKernel};
 
 use crate::{Body, Continuity, Result};
-use solidcraft_kernel_api::op_values::MorphOptions;
-use solidcraft_kernel_solidcore as adapter;
-use solidcraft_kernel_solidcore::{adopt, checks};
+use tanit_kernel_api::op_values::MorphOptions;
+use tanit_kernel_solidcore as adapter;
+use tanit_kernel_solidcore::{adopt, checks};
 
 /// What the kernel interface gives back for one body made.
 type Made = Option<std::result::Result<Arc<dyn HeldBody>, BackendError>>;
@@ -59,7 +59,7 @@ fn held_one(
 /// # Errors
 /// The run was cancelled, or the kernel's refusal (a face out of range, a map it cannot make).
 pub fn morph_surface(target: &Body, base: &Body, base_face: usize, control: &Body, control_face: usize, options: &MorphOptions) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::OffsetFaces);
+    let _ = crate::which(tanit_kernel_api::OpKind::OffsetFaces);
     if adapter::watch::cancelled() {
         return Err(adapter::watch::cancelled_error("morph"));
     }
@@ -87,7 +87,7 @@ pub fn morph_surface(target: &Body, base: &Body, base_face: usize, control: &Bod
 /// # Errors
 /// The kernel's refusal (no loop picked, one it cannot fill).
 pub fn patch_edges(body: &Body, at: &[Vec3]) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Loft);
+    let _ = crate::which(tanit_kernel_api::OpKind::Loft);
     if let Some(made) = held_one(body, "patch", || checks::patch_edges(at), |k, h| k.patch_edges(h, at)) {
         return made;
     }
@@ -100,7 +100,7 @@ pub fn patch_edges(body: &Body, at: &[Vec3]) -> Result<Body> {
 /// # Errors
 /// The kernel's refusal (picks or a tolerance out of range, a rim not on the face).
 pub fn patch_edges_on_face(body: &Body, at: &[Vec3], support: &Body, face: usize, tolerance: f64) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Loft);
+    let _ = crate::which(tanit_kernel_api::OpKind::Loft);
     let bodies = [body, support];
     let ask = |k: &dyn HeldKernel, held: &[&dyn HeldBody]| {
         let ids = adopt::face_ids(support, k.backend().0, &[face])?;
@@ -119,7 +119,7 @@ pub fn patch_edges_on_face(body: &Body, at: &[Vec3], support: &Body, face: usize
 /// # Errors
 /// The kernel's refusal (no faces picked).
 pub fn copy_faces(body: &Body, at: &[Vec3]) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Loft);
+    let _ = crate::which(tanit_kernel_api::OpKind::Loft);
     if let Some(made) = held_one(body, "copy faces", || checks::copy_faces(at), |k, h| k.copy_faces(h, at)) {
         return made;
     }
@@ -132,7 +132,7 @@ pub fn copy_faces(body: &Body, at: &[Vec3]) -> Result<Body> {
 /// # Errors
 /// The kernel's refusal (a body of one face).
 pub fn unstitch(body: &Body, at: &[Vec3]) -> Result<(Vec<Body>, Option<Body>)> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Split);
+    let _ = crate::which(tanit_kernel_api::OpKind::Split);
     let ask = |k: &dyn HeldKernel, held: &[&dyn HeldBody]| k.unstitch(*held.first()?, at);
     let adopt = |(pieces, rest): (Vec<Arc<dyn HeldBody>>, Option<Arc<dyn HeldBody>>)| {
         Ok((adopt::pieces(pieces, body)?, rest.map(|m| adopt::made_from(m, body)).transpose()?))
@@ -148,7 +148,7 @@ pub fn unstitch(body: &Body, at: &[Vec3]) -> Result<(Vec<Body>, Option<Body>)> {
 /// # Errors
 /// The kernel's refusal (a solid, whose faces face out).
 pub fn reverse_faces(body: &Body, at: &[Vec3]) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Loft);
+    let _ = crate::which(tanit_kernel_api::OpKind::Loft);
     let check = || checks::reverse_faces(body.is_surface());
     if let Some(made) = held_one(body, "reverse normal", check, |k, h| k.reverse_faces(h, at)) {
         return made;
@@ -162,7 +162,7 @@ pub fn reverse_faces(body: &Body, at: &[Vec3]) -> Result<Body> {
 /// # Errors
 /// The kernel's refusal (no faces given, or every face).
 pub fn remove_faces(body: &Body, faces: &[usize]) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::OffsetFaces);
+    let _ = crate::which(tanit_kernel_api::OpKind::OffsetFaces);
     let ask = |k: &dyn HeldKernel, h: &dyn HeldBody| k.remove_faces(h, &adopt::face_ids(body, k.backend().0, faces)?);
     if let Some(made) = held_one(body, "delete face", || checks::remove_faces(faces), ask) {
         return made;
@@ -175,7 +175,7 @@ pub fn remove_faces(body: &Body, faces: &[usize]) -> Result<Body> {
 /// # Errors
 /// The kernel's refusal (no bodies, or ones it cannot sew).
 pub fn stitch(bodies: &[&Body], tol: f64) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Loft);
+    let _ = crate::which(tanit_kernel_api::OpKind::Loft);
     checks::stitch(bodies.len())?;
     if let Some(made) = held_as(bodies, "stitch", || Ok(()), |k, held| k.stitch(held, tol), |made| adopt::made_of(made, bodies)) {
         return made;
@@ -188,7 +188,7 @@ pub fn stitch(bodies: &[&Body], tol: f64) -> Result<Body> {
 /// # Errors
 /// The kernel's refusal (a distance not positive, a surface it cannot extend).
 pub fn extend(body: &Body, at: &[Vec3], distance: f64) -> Result<Body> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Extrude);
+    let _ = crate::which(tanit_kernel_api::OpKind::Extrude);
     if let Some(made) = held_one(body, "extend", || checks::extend(distance), |k, h| k.extend_edges(h, at, distance)) {
         return made;
     }
@@ -237,7 +237,7 @@ pub fn blend_between(
     samples: usize,
     stitch: bool,
 ) -> Result<(Body, f64)> {
-    let _ = crate::which(solidcraft_kernel_api::OpKind::Loft);
+    let _ = crate::which(tanit_kernel_api::OpKind::Loft);
     let bodies = [a, b];
     let orders_held = orders.map(|o| u8::try_from(o.order()).unwrap_or(u8::MAX));
     let ask = |k: &dyn HeldKernel, held: &[&dyn HeldBody]| {
@@ -267,8 +267,8 @@ mod tests {
     #[cfg(feature = "backend-loopback")]
     #[test]
     fn a_surface_operation_solidcore_refuses_too_is_a_refusal_not_a_fallback() {
-        use solidcraft_kernel_api::asked::{counts, fallbacks};
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_api::asked::{counts, fallbacks};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let refused = || counts().into_iter().find(|((op, by), _)| op == "extend" && by == NAME).map_or(0, |(_, c)| c.refused_too);
         let fell = || fallbacks().into_iter().find(|(what, _)| what == "extend: loopback failed").map_or(0, |(_, n)| n);
         let solid = hold(crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap());
@@ -286,7 +286,7 @@ mod tests {
     /// history solidcore gives the same operation, renumbered through its topology.
     #[test]
     fn a_registered_kernel_works_the_surfaces_it_holds() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let solid = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
         let held = hold(solid.clone());
         let top = [Vec3::new(5.0, 10.0, 30.0)];
@@ -329,7 +329,7 @@ mod tests {
     /// another are made by it, held by it, with solidcore's faces, history and boundary gap.
     #[test]
     fn a_registered_kernel_blends_caps_on_a_face_and_morphs() {
-        use solidcraft_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
+        use tanit_kernel_solidcore::loopback::{LoopbackKernel, NAME, hold};
         let solid = crate::box_solid(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 20.0, 30.0)).unwrap();
         let held = hold(solid.clone());
         // Two 40-long boxes 10 apart in y, the second 5 higher: the blend from the first's top
@@ -360,7 +360,7 @@ mod tests {
         let opened = remove_faces(&solid, &[top]).unwrap();
         // A 10 x 10 x 2 block morphed from a square sheet on z = 0 onto the same square at z = 5.
         let sheet_at = |z: f64| {
-            use solidcraft_kernel_api::record::{Loop2, Plane, Region2, Vec2};
+            use tanit_kernel_api::record::{Loop2, Plane, Region2, Vec2};
             let square = Loop2::polygon(&[Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0), Vec2::new(0.0, 10.0)]);
             crate::patch_region(&Plane { origin: Vec3::new(0.0, 0.0, z), ..Plane::XY }, &Region2 { outer: square, holes: vec![] }).unwrap()
         };

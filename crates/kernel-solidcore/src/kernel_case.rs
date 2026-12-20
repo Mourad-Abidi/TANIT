@@ -1,4 +1,4 @@
-//! A failed operation's kernel case ([`solidcraft_kernel_api::KernelCase`]): the operation run
+//! A failed operation's kernel case ([`tanit_kernel_api::KernelCase`]): the operation run
 //! again with SMLib's operations traced ([`crate::smlib_trace`]), and the failing call with the
 //! calls that made its operands written as one entry of solidcore's kernel rig (its corpus
 //! README's format, as `solidcraft-cli kernel-cases --export` writes it, the operand records in a
@@ -12,7 +12,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use solidcraft_kernel_api::KernelCase;
+use tanit_kernel_api::KernelCase;
 
 use crate::smlib_trace::{Event, Run};
 
@@ -33,7 +33,7 @@ pub fn traced_case<T, E: std::fmt::Display>(command: &str, commit: &str, run: im
 }
 
 /// A call's JSON as an entry writes it.
-fn call_json(op: &str, inputs: &[u64], params: &Value, outputs: &Result<Vec<u64>, String>, code: Option<&solidcraft_kernel_api::ErrorCode>) -> Value {
+fn call_json(op: &str, inputs: &[u64], params: &Value, outputs: &Result<Vec<u64>, String>, code: Option<&tanit_kernel_api::ErrorCode>) -> Value {
     let mut c = json!({"op": op, "inputs": inputs.iter().map(|i| format!("b{i}")).collect::<Vec<_>>(), "params": params});
     match outputs {
         Ok(made) => c["outputs"] = json!(made.iter().map(|i| format!("b{i}")).collect::<Vec<_>>()),
@@ -110,7 +110,7 @@ pub(crate) fn of_failure(events: &[Event], command: &str, error: &str, commit: &
     let mut code = None;
     for &i in &keep {
         if let Event::Call { op, inputs, params, outputs, code: c } = &events[i] {
-            let c = c.map(solidcraft_kernel_api::ErrorCode::from);
+            let c = c.map(tanit_kernel_api::ErrorCode::from);
             if i == at {
                 code = c.clone();
             }

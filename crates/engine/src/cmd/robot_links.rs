@@ -12,8 +12,8 @@
 use std::path::Path;
 
 use serde_json::json;
-use solidcraft_doc::DesignLink;
-use solidcraft_io::urdf::{LinkedDesign, LinkedDesigns};
+use tanit_doc::DesignLink;
+use tanit_io::urdf::{LinkedDesign, LinkedDesigns};
 
 use super::{Source, absolute, parse_design_bytes, read_link, resolve, same_file, selected_configuration};
 use crate::Session;
@@ -21,7 +21,7 @@ use crate::Session;
 /// Reads the linked designs of a robot export.
 pub(crate) struct RobotDesigns {
     /// How the designs are checked as they are evaluated, as the session that exports has it.
-    pub validation: solidcraft_kernel::Validation,
+    pub validation: tanit_kernel::Validation,
 }
 
 impl LinkedDesigns for RobotDesigns {
@@ -35,7 +35,7 @@ impl LinkedDesigns for RobotDesigns {
         // under another spelling (an alias, another case) only where the folders allow looking.
         // A network location or a device is never opened to compare: not even to see it is a file
         // of the chain.
-        let may_look = solidcraft_io::vfs::design_path_refusal(&shown, from).is_none() && solidcraft_io::vfs::check(&shown).is_ok();
+        let may_look = tanit_io::vfs::design_path_refusal(&shown, from).is_none() && tanit_io::vfs::check(&shown).is_ok();
         let looped = chain.iter().any(|c| absolute(Path::new(c)) == absolute(&file) || (may_look && same_file(Path::new(c), &file)));
         if looped {
             return Err(format!("{shown}: it links back to a design being expanded, which would never end"));

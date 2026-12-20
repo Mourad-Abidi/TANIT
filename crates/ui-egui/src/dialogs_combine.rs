@@ -7,8 +7,8 @@
 use crate::dialogs::tool_body::{ToolBody, render};
 use crate::tool_form::{Accessory, Content, Field};
 use serde_json::{Value, json};
-use solidcraft_engine::doc::CombineConstraint;
-use solidcraft_engine::doc::joints::Constraint;
+use tanit_engine::doc::CombineConstraint;
+use tanit_engine::doc::joints::Constraint;
 
 use crate::SolveApp;
 use crate::dialogs_assembly::{SNAPS, SnapPt, picked_snap};
@@ -212,7 +212,7 @@ fn freedom(app: &SolveApp, inputs: &[SelInput]) -> Option<(String, bool)> {
     }
     let dof = placed["dof"].as_u64()?;
     let tool = match inputs.get(1).and_then(|i| i.items.first()) {
-        Some(solidcraft_engine::Sel::Body { name }) => name.clone(),
+        Some(tanit_engine::Sel::Body { name }) => name.clone(),
         _ => String::new(),
     };
     let text = match dof {

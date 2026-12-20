@@ -1,12 +1,12 @@
 //! Exact original OPUS IV coated brass and ABS occurrences in the experimental Wavefront host.
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{
     Session,
     render_preparation::{Kind, finish_retained, prepare},
 };
-use solidcraft_gpu::wavefront;
-use solidcraft_render::job::{CancelToken, CpuHost, JobId, Phase};
-use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_gpu::wavefront;
+use tanit_render::job::{CancelToken, CpuHost, JobId, Phase};
 
 fn capture(s: &mut Session, p: &Value, o: &Path, k: &str) -> Result<(Vec<u8>, Vec<u8>), Box<dyn Error>> {
     let checked = s.execute("render.preflight", p)?;
@@ -29,8 +29,8 @@ fn capture(s: &mut Session, p: &Value, o: &Path, k: &str) -> Result<(Vec<u8>, Ve
     Ok((png, exr))
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
-    use solidcraft_engine::doc::render_resources::HdrId;
+    tanit_engine_app::install();
+    use tanit_engine::doc::render_resources::HdrId;
     let a: Vec<_> = std::env::args_os().collect();
     if a.len() != 4 {
         return Err("usage: penumbra_opus_coated_pair SUBSET.sc PROVENANCE.json NEW_OUT".into());
@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let bytes = fs::read(&a[1])?;
     let info: Value = serde_json::from_slice(&fs::read(&a[2])?)?;
     assert_eq!(HdrId::of(&bytes).to_string(), info["subset_sha256"].as_str().ok_or("subset sha")?);
-    let mut scene = Session::new(solidcraft_io::read_design(&bytes)?);
+    let mut scene = Session::new(tanit_io::read_design(&bytes)?);
     let original_doc = scene.doc.to_json();
     scene.set_render_job_host(Some(CpuHost::cooperative()))?;
     scene.register_render_job_host(wavefront::host()?)?;
@@ -46,7 +46,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::create_dir(out)?;
     let inv = scene.execute("render.scene", &json!({}))?;
     assert_eq!(inv["bodies"].as_array().ok_or("native bodies")?.len(), 2);
-    let meshes = solidcraft_engine::product_scene::extract(&scene)?;
+    let meshes = tanit_engine::product_scene::extract(&scene)?;
     let mut brass_n = None;
     let coats = info["coats"].as_array().ok_or("coats")?;
     let cases = info["native_scene"].as_array().ok_or("native intent")?;

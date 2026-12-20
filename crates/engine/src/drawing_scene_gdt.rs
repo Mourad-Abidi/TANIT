@@ -1,6 +1,6 @@
 //! GD&T on a sheet (#26059): each feature control frame and datum feature of the views drawn, in
 //! view-local paper millimetres as the centre marks are ([`super::marks`]), so the sheet moves them
-//! with their view. The frame's and the datum box's strokes are #7362's ([`solidcraft_geom::gdt`]); the
+//! with their view. The frame's and the datum box's strokes are #7362's ([`tanit_geom::gdt`]); the
 //! leader and its arrowhead are the paper leader's ([`Leader`]).
 //!
 //! - A frame on an edge or a face has a leader from the nearer end of its box to what it controls,
@@ -14,15 +14,15 @@
 
 use std::collections::BTreeMap;
 
-use solidcraft_doc::display_units::unit_scale;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::gdt::Controls;
-use solidcraft_feature_drawing::gdt_leader::{datum_box_point, datum_triangle, foot_on_dimension, foot_on_line};
-use solidcraft_geom::drawing_view::ViewFrame;
-use solidcraft_geom::gdt::{self, DatumIdentifier, Style};
-use solidcraft_geom::paper::annotate::{ArrowShape, Leader, Terminator};
-use solidcraft_geom::paper::{Group, Item, ObjectKind};
-use solidcraft_kernel::api::record::Vec2;
+use tanit_doc::display_units::unit_scale;
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::gdt::Controls;
+use tanit_feature_drawing::gdt_leader::{datum_box_point, datum_triangle, foot_on_dimension, foot_on_line};
+use tanit_geom::drawing_view::ViewFrame;
+use tanit_geom::gdt::{self, DatumIdentifier, Style};
+use tanit_geom::paper::annotate::{ArrowShape, Leader, Terminator};
+use tanit_geom::paper::{Group, Item, ObjectKind};
+use tanit_kernel::api::record::Vec2;
 
 use super::marks::Mark;
 use crate::Session;

@@ -2,12 +2,12 @@
 //! stays closed, and the cost stays bounded.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::collections::HashMap;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use tanit_geom::prelude::*;
 
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_geom::{Mesh, UnitVec3};
+use tanit_geom::{Mesh, UnitVec3};
 
 use super::{Body, DISPLAY_ANGLE};
 use crate::{FaceSurface, extrude, face_surface};
@@ -417,11 +417,11 @@ fn outline_bounds_hold_the_display_mesh() {
 fn an_edge_hull_is_the_piece_of_curve_it_spans() {
     use solidcore_record::brep::Curve;
     let hull = |c: &Curve, interval: [f64; 2]| {
-        let mut b = solidcraft_geom::Aabb3::EMPTY;
+        let mut b = tanit_geom::Aabb3::EMPTY;
         super::curve_hull(c, interval, &mut b);
         b
     };
-    let holds = |c: &Curve, interval: [f64; 2], b: &solidcraft_geom::Aabb3| {
+    let holds = |c: &Curve, interval: [f64; 2], b: &tanit_geom::Aabb3| {
         let e = solidcore_ops::eval_curve::ExactCurve::read(c).unwrap();
         (0..=64).all(|i| b.inflated(1e-9).contains(e.point(interval[0] + (interval[1] - interval[0]) * f64::from(i) / 64.0).unwrap()))
     };

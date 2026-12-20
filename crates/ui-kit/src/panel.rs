@@ -2,7 +2,7 @@
 use super::{actions::icon_button_at, metrics::*, text::paint_text};
 use crate::BackingTooltipExt as _;
 use egui::{Ui, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 const WINDOW_PAGES_NARROW_WIDTH: f32 = 150.0;
 const WINDOW_PAGES_NARROW_AT: f32 = 700.0;
@@ -16,7 +16,7 @@ pub fn within(v: f32, lo: f32, hi: f32) -> f32 {
 /// Shared active-tab hover tint for the browser and collapsible panel chrome.
 pub fn panel_header_hover(painter: &egui::Painter, rect: egui::Rect) {
     let t = Tokens::get();
-    painter.rect_filled(rect, t.radius_lg.saturating_sub(t.space_4 as u8), solidcraft_theme::TabAccent::current(painter.ctx()).soft);
+    painter.rect_filled(rect, t.radius_lg.saturating_sub(t.space_4 as u8), tanit_theme::TabAccent::current(painter.ctx()).soft);
 }
 
 /// Feature title/icon/close band. Tokens: `form_header_height, form_icon_size, form_close_size, form_inset, font_label, text, dialog_rule, space_8/10; icon_button_at tokens`.
@@ -68,7 +68,7 @@ fn header_actions(
     );
     if closeable {
         let close = icon_button_at(ui, close_rect, "close", "ui.close");
-        solidcraft_ui_registry::publish_handle("dialog:close", close.rect.center());
+        tanit_ui_registry::publish_handle("dialog:close", close.rect.center());
         if close.clicked() {
             on_close();
         }
@@ -78,9 +78,8 @@ fn header_actions(
     let mut right = if closeable { close_rect.left() } else { rect.right() - t.space_8 };
     if let Some(collapsed) = collapsed {
         let fold = egui::Rect::from_min_size(egui::pos2(right - t.form_close_size - t.space_4, close_rect.top()), close_rect.size());
-        let response =
-            super::disclosure_button_at(ui, fold, !*collapsed, solidcraft_ui_text::tr_label(if *collapsed { "Expand" } else { "Collapse" }));
-        solidcraft_ui_registry::publish_handle("dialog:collapse", response.rect.center());
+        let response = super::disclosure_button_at(ui, fold, !*collapsed, tanit_ui_text::tr_label(if *collapsed { "Expand" } else { "Collapse" }));
+        tanit_ui_registry::publish_handle("dialog:collapse", response.rect.center());
         if response.clicked() {
             *collapsed = !*collapsed;
         }
@@ -100,7 +99,7 @@ fn header_actions(
             action_ui.set_clip_rect(ui.clip_rect().intersect(action_rect));
         }
         actions(&mut action_ui);
-        solidcraft_ui_registry::publish_rect("dialog:header:accessory", action_rect);
+        tanit_ui_registry::publish_rect("dialog:header:accessory", action_rect);
         action_rect.left() - t.space_8
     } else {
         right
@@ -110,7 +109,7 @@ fn header_actions(
     paint_text(ui, title_rect, title, crate::type_face::semibold(t.font_subtitle), t.text, false);
     let title_response = ui.interact(title_rect, ui.make_persistent_id("title_text"), egui::Sense::hover());
     title_response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), title));
-    solidcraft_ui_registry::publish_rect("dialog:header", rect);
+    tanit_ui_registry::publish_rect("dialog:header", rect);
     // The rule separates the band from what follows it. The folded window's bar has nothing
     // under it — the bar is the whole card — and a straight rule spanning the band would poke
     // past the card's rounded corners at both ends.
@@ -178,11 +177,11 @@ impl<'a> TopHeader<'a> {
         // left out: one control for one action, and its width goes to the title. Its handle
         // moves to Cancel, so automation that closes a panel keeps working.
         if let Some(cancel_rect) = actions.rect(super::Action::Cancel) {
-            solidcraft_ui_registry::publish_handle("dialog:close", cancel_rect.center());
+            tanit_ui_registry::publish_handle("dialog:close", cancel_rect.center());
         } else {
             let close_rect = target(right);
             let response = icon_button_at(ui, close_rect, "close", "ui.close");
-            solidcraft_ui_registry::publish_handle("dialog:close", response.rect.center());
+            tanit_ui_registry::publish_handle("dialog:close", response.rect.center());
             if response.clicked() {
                 *close = true;
             }
@@ -191,8 +190,8 @@ impl<'a> TopHeader<'a> {
         if let Some(collapsed) = collapsed {
             let fold = target(right);
             let response =
-                super::disclosure_button_at(ui, fold, !*collapsed, solidcraft_ui_text::tr_label(if *collapsed { "Expand" } else { "Collapse" }));
-            solidcraft_ui_registry::publish_handle("dialog:collapse", response.rect.center());
+                super::disclosure_button_at(ui, fold, !*collapsed, tanit_ui_text::tr_label(if *collapsed { "Expand" } else { "Collapse" }));
+            tanit_ui_registry::publish_handle("dialog:collapse", response.rect.center());
             if response.clicked() {
                 *collapsed = !*collapsed;
             }
@@ -205,8 +204,8 @@ impl<'a> TopHeader<'a> {
         let left = (icon.right() + t.space_8).min(right);
         let title = egui::Rect::from_min_max(egui::pos2(left, band.top()), egui::pos2(right.max(left), band.bottom()));
         // Dragging the panel by its title must not start on a button.
-        solidcraft_ui_registry::publish_handle("dialog:title", title.center());
-        solidcraft_ui_registry::publish_rect("dialog:header", band);
+        tanit_ui_registry::publish_handle("dialog:title", title.center());
+        tanit_ui_registry::publish_rect("dialog:header", band);
         t.secondary_hline(ui.painter(), band.x_range(), band.bottom(), t.dialog_rule);
         Self { icon, title, actions }
     }
@@ -217,7 +216,7 @@ impl<'a> TopHeader<'a> {
         let t = Tokens::get();
         if state.busy {
             egui::Spinner::new().size(t.space_14).paint_at(ui, self.icon);
-            let status = state.text.as_deref().unwrap_or_else(|| solidcraft_ui_text::tr_label("Updating the preview"));
+            let status = state.text.as_deref().unwrap_or_else(|| tanit_ui_text::tr_label("Updating the preview"));
             ui.interact(self.icon, ui.scope_id().with("compute_status"), egui::Sense::hover()).backing_on_hover_text(status);
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
         } else {
@@ -259,13 +258,13 @@ pub fn inspector_header(ui: &mut Ui, icon: &str, title: &str, kind: &str, names:
     let mut action = None;
     let (rect, _) = ui.allocate_exact_size(vec2(dimension(ui.available_width()), header_height()), egui::Sense::hover());
     let icon_rect = egui::Rect::from_center_size(egui::pos2(rect.left() + (t.space_16 + t.space_4), rect.center().y), vec2(t.space_14, t.space_14));
-    crate::icons::paint_ink(ui.painter(), icon_rect, icon, solidcraft_theme::TabAccent::current(ui.ctx()).ink);
+    crate::icons::paint_ink(ui.painter(), icon_rect, icon, tanit_theme::TabAccent::current(ui.ctx()).ink);
     let close_rect = egui::Rect::from_center_size(
         egui::pos2(rect.right() - (t.space_16 + t.space_4), rect.center().y),
         vec2(t.form_close_size, t.form_close_size),
     );
-    let close = super::icon_button_at(ui, close_rect, "close", solidcraft_ui_text::tr_label("ui.close"));
-    solidcraft_ui_registry::publish_target(names.close, close.rect);
+    let close = super::icon_button_at(ui, close_rect, "close", tanit_ui_text::tr_label("ui.close"));
+    tanit_ui_registry::publish_target(names.close, close.rect);
     if close.clicked() {
         action = Some(InspectorAction::Close);
     }
@@ -293,7 +292,7 @@ pub fn inspector_header(ui: &mut Ui, icon: &str, title: &str, kind: &str, names:
     ui.interact(name, ui.make_persistent_id("inspector_title"), egui::Sense::hover())
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), title));
     t.secondary_hline(ui.painter(), rect.x_range(), rect.bottom(), t.dialog_rule);
-    solidcraft_ui_registry::publish_rect("dialog:header", rect);
+    tanit_ui_registry::publish_rect("dialog:header", rect);
     action
 }
 
@@ -508,7 +507,7 @@ impl<'a> Panel<'a> {
                 let band = ui.max_rect().expand2(vec2(t.space_12, t.space_8));
                 ui.painter().rect_filled(band, egui::CornerRadius { nw: 0, ne: 0, sw: t.radius_xl, se: t.radius_xl }, t.dialog_footer);
                 t.secondary_hline(ui.painter(), band.x_range(), band.top(), t.dialog_rule);
-                solidcraft_ui_registry::publish_rect("dialog:editor_footer", band);
+                tanit_ui_registry::publish_rect("dialog:editor_footer", band);
                 add(ui)
             })
     }
@@ -656,7 +655,7 @@ impl<'a> Panel<'a> {
                 let grip = ui
                     .interact(grip_rect, ui.scope_id().with("workspace_grip"), egui::Sense::click_and_drag())
                     .on_hover_cursor(egui::CursorIcon::Grab);
-                solidcraft_ui_registry::publish_target(&format!("{}:grip", options.id), grip.rect);
+                tanit_ui_registry::publish_target(&format!("{}:grip", options.id), grip.rect);
                 let (target, label) = if left { ("right", "Move to right side") } else { ("left", "Move to left side") };
                 let mut item = super::Item::action(options.move_command, label, "");
                 item.aliases.push(format!("{}:move_side", options.id));
@@ -664,7 +663,7 @@ impl<'a> Panel<'a> {
                     move_side = Some(target);
                 }
                 header(ui, &options);
-                solidcraft_ui_registry::publish_rect(&format!("{}:header", options.id), band);
+                tanit_ui_registry::publish_rect(&format!("{}:header", options.id), band);
                 if grip.dragged() {
                     let frame_nr = ui.ctx().cumulative_frame_nr();
                     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("sc_dock_drag_frame"), frame_nr));
@@ -705,7 +704,7 @@ impl<'a> Panel<'a> {
             );
             let resize =
                 ui.interact(rail, ui.scope_id().with("workspace_resize"), egui::Sense::DRAG).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-            solidcraft_ui_registry::publish_target(&format!("{}:resize", options.id), rail);
+            tanit_ui_registry::publish_target(&format!("{}:resize", options.id), rail);
             if resize.dragged() && !options.compact {
                 let delta = ui.input(|i| i.pointer.delta().x) * if left { 1.0 } else { -1.0 };
                 if delta.is_finite() {
@@ -985,7 +984,7 @@ impl<'a> Panel<'a> {
             let min = ui.cursor().min;
             let band = egui::Rect::from_min_size(min, vec2(ui.available_width(), super::header_height()));
             if heading.drag_key.is_empty() {
-                solidcraft_ui_registry::publish_handle("dialog:title", band.center());
+                tanit_ui_registry::publish_handle("dialog:title", band.center());
             } else {
                 crate::frame::drag_dock(ui, band, heading.drag_key, heading.moved, self.bounded_anchor(ui.ctx()) - heading.docked);
             }
@@ -1014,7 +1013,7 @@ impl<'a> Panel<'a> {
             };
             let fields_rect = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), fields_height));
             let state = if collapsed.as_deref().copied().unwrap_or(false) {
-                solidcraft_ui_registry::publish_count("dialog:body:content_height", 0.0);
+                tanit_ui_registry::publish_count("dialog:body:content_height", 0.0);
                 ComputeStatus { text: None, busy: disabled, applying: disabled }
             } else {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(fields_rect), |ui| {
@@ -1077,9 +1076,9 @@ impl<'a> Panel<'a> {
                             ui.painter().add(mesh);
                         }
                     }
-                    solidcraft_ui_registry::publish_count("dialog:body:content_height", f64::from(scroll.content_size.y));
-                    solidcraft_ui_registry::publish_count("dialog:body:scroll_y", f64::from(scroll.state.clamped_offset().y));
-                    solidcraft_ui_registry::publish_rect("dialog:body:viewport", scroll.inner_rect);
+                    tanit_ui_registry::publish_count("dialog:body:content_height", f64::from(scroll.content_size.y));
+                    tanit_ui_registry::publish_count("dialog:body:scroll_y", f64::from(scroll.state.clamped_offset().y));
+                    tanit_ui_registry::publish_rect("dialog:body:viewport", scroll.inner_rect);
                     scroll.inner
                 })
                 .inner
@@ -1115,8 +1114,8 @@ impl<'a> Panel<'a> {
                     if state.busy {
                         let (rect, _) = ui.allocate_exact_size(vec2(t.space_16, ui.available_height()), egui::Sense::hover());
                         egui::Spinner::new().size(t.space_14).paint_at(ui, rect);
-                        solidcraft_ui_registry::publish_rect("dialog:footer:spinner", rect);
-                        let status = state.text.as_deref().unwrap_or_else(|| solidcraft_ui_text::tr_label("Updating the preview"));
+                        tanit_ui_registry::publish_rect("dialog:footer:spinner", rect);
+                        let status = state.text.as_deref().unwrap_or_else(|| tanit_ui_text::tr_label("Updating the preview"));
                         ui.interact(rect, ui.scope_id().with("compute_status"), egui::Sense::hover()).backing_on_hover_text(status);
                         ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
                     }
@@ -1166,7 +1165,7 @@ impl<'a> Panel<'a> {
                                 .show(ui, body)
                         })
                         .inner;
-                    solidcraft_ui_registry::publish_rect("sketch_palette:options", scroll.inner_rect);
+                    tanit_ui_registry::publish_rect("sketch_palette:options", scroll.inner_rect);
                 }
                 if !at_top {
                     add(ui, Part::Footer);
@@ -1179,7 +1178,7 @@ impl<'a> Panel<'a> {
                     .min_scrolled_height(0.0)
                     .auto_shrink([false, true])
                     .show(ui, contents);
-                solidcraft_ui_registry::publish_rect("sketch_palette:options", scroll.inner_rect);
+                tanit_ui_registry::publish_rect("sketch_palette:options", scroll.inner_rect);
             } else {
                 contents(ui);
             }
@@ -1537,7 +1536,7 @@ impl<'a> Window<'a> {
                     super::Container::finish_content(ui, frame);
                     result
                 });
-            solidcraft_ui_registry::publish_rect("dialog:window", shown.response.rect);
+            tanit_ui_registry::publish_rect("dialog:window", shown.response.rect);
             return shown.inner;
         }
         let window = super::Container::new(ctx, super::Surface::Window)
@@ -1570,7 +1569,7 @@ impl<'a> Window<'a> {
             result
         });
         if let Some(shown) = &shown {
-            solidcraft_ui_registry::publish_rect("dialog:window", shown.response.rect);
+            tanit_ui_registry::publish_rect("dialog:window", shown.response.rect);
             if let Some(before) = before.filter(|state| state.pivot_pos.is_some() && state.size.is_some()) {
                 // `Area::end` re-derived the response around the old centre with the new size;
                 // the card itself drew from the top-left it had, and that is the corner to keep.
@@ -1650,7 +1649,7 @@ fn page_list_sized<S>(
     let nav = egui::Rect::from_min_size(body.min, vec2(width, body.height()));
     ui.painter().rect_filled(nav, 0.0, t.dialog_footer);
     t.secondary_vline(ui.painter(), nav.right(), nav.y_range(), t.dialog_rule);
-    solidcraft_ui_registry::publish_rect("dialog:pages", nav);
+    tanit_ui_registry::publish_rect("dialog:pages", nav);
     *selected = (*selected).min(pages.len().saturating_sub(1));
     let nav_inner = if sidebar_footer.is_some() {
         egui::Rect::from_min_max(nav.min + vec2(t.space_8, t.space_6), nav.max - vec2(t.space_8, t.space_10))
@@ -1674,16 +1673,9 @@ fn page_list_sized<S>(
                     ui.add_space(t.space_8);
                     let (rect, _) = ui.allocate_exact_size(vec2(dimension(ui.available_width()), t.space_24), egui::Sense::hover());
                     let rect = rect.shrink2(vec2(t.space_10, 0.0));
-                    paint_text(
-                        ui,
-                        rect,
-                        &solidcraft_ui_text::tr_by_id(group).to_uppercase(),
-                        crate::type_face::semibold(t.font_small),
-                        t.form_dim,
-                        true,
-                    );
+                    paint_text(ui, rect, &tanit_ui_text::tr_by_id(group).to_uppercase(), crate::type_face::semibold(t.font_small), t.form_dim, true);
                 }
-                let label = solidcraft_ui_text::tr_by_id(page.label);
+                let label = tanit_ui_text::tr_by_id(page.label);
                 let (rect, response) =
                     ui.allocate_exact_size(vec2(dimension(ui.available_width()), t.control_height + t.space_4), egui::Sense::click());
                 if response.clicked() {
@@ -1720,7 +1712,7 @@ fn page_list_sized<S>(
                 if response.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
-                solidcraft_ui_registry::publish_target(page.handle, rect);
+                tanit_ui_registry::publish_target(page.handle, rect);
                 response.backing_on_hover_text(label);
             }
         });
@@ -1731,7 +1723,7 @@ fn page_list_sized<S>(
             ui.set_clip_rect(ui.clip_rect().intersect(rect));
             footer(ui, state);
         });
-        solidcraft_ui_registry::publish_rect("dialog:pages_footer", rect);
+        tanit_ui_registry::publish_rect("dialog:pages_footer", rect);
     }
     let content = egui::Rect::from_min_max(egui::pos2(nav.right(), body.top()), body.max);
     let padding = egui::epaint::MarginF32 {
@@ -1756,10 +1748,10 @@ fn page_list_sized<S>(
             if let Some(page) = pages.get(*selected) {
                 if page.scroll || force_scroll {
                     let scroll = super::settings_scroll(ui, ("sc_prefs_page", *selected), |ui| (page.draw)(ui, state));
-                    solidcraft_ui_registry::publish_rect("dialog:page_body", scroll.inner_rect);
+                    tanit_ui_registry::publish_rect("dialog:page_body", scroll.inner_rect);
                 } else {
                     (page.draw)(ui, state);
-                    solidcraft_ui_registry::publish_rect("dialog:page_body", content);
+                    tanit_ui_registry::publish_rect("dialog:page_body", content);
                 }
             }
         },

@@ -8,7 +8,7 @@
 use crate::body::{Body, MeshTolerance};
 use crate::{KernelError, Result};
 
-pub use solidcraft_kernel_api::op_values::MeetingEdge;
+pub use tanit_kernel_api::op_values::MeetingEdge;
 
 fn failed(what: &str, e: impl crate::Cause) -> KernelError {
     crate::smlib_error(format!("SMLib intersection curve: {what}"), e)
@@ -32,14 +32,14 @@ fn part(body: &Body, faces: Option<&[usize]>) -> Result<Body> {
 /// `b` stops inside a face of `a` (a wall swept from a spline meeting a face wider than it), the
 /// curve where they meet cuts no face, and the imprint's face-cut flag alone said they met
 /// nowhere (solidcore#3563).
-fn imprint(a: &Body, a_face: Option<&[usize]>, b: &Body, b_face: Option<&[usize]>) -> Result<Option<solidcraft_smlib::Brep>> {
+fn imprint(a: &Body, a_face: Option<&[usize]>, b: &Body, b_face: Option<&[usize]>) -> Result<Option<tanit_smlib::Brep>> {
     let (a, b) = (part(a, a_face)?, part(b, b_face)?);
     let ta = a.smlib()?.tagged(0).map_err(|e| failed("tag", e))?;
     let tb = b.smlib()?.tagged(1).map_err(|e| failed("tag", e))?;
     ta.imprint_edges(&tb).map_err(|e| failed("imprint", e))
 }
 
-fn new_edges(cut: &solidcraft_smlib::Brep) -> Result<impl Iterator<Item = usize>> {
+fn new_edges(cut: &tanit_smlib::Brep) -> Result<impl Iterator<Item = usize>> {
     let history = cut.history().map_err(|e| failed("history", e))?;
     Ok(history.edges.into_iter().enumerate().filter_map(|(i, e)| e.origins.is_empty().then_some(i)))
 }

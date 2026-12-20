@@ -1,6 +1,6 @@
 use super::*;
 use crate::Session;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 fn fresh_dir(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("solidcraft-crash-test-{name}-{}", std::process::id()));
@@ -16,7 +16,7 @@ fn build() -> Build {
 /// hook and crashes the way `SOLIDCRAFT_CRASH_CHILD` says.
 #[test]
 fn child() {
-    let (Some(dir), Some(mode)) = (solidcraft_geom::env::var_os("CRASH_CHILD_DIR"), solidcraft_geom::env::var("CRASH_CHILD")) else {
+    let (Some(dir), Some(mode)) = (tanit_geom::env::var_os("CRASH_CHILD_DIR"), tanit_geom::env::var("CRASH_CHILD")) else {
         return;
     };
     let dir = PathBuf::from(dir);
@@ -268,8 +268,8 @@ fn child() {
         }
         // Between commands: a worker panic is reported at once, as a panic on any other thread is.
         "worker_idle" => {
-            let r = solidcraft_kernel::crash_test_worker_panic("rayon worker outside a command");
-            assert!(matches!(&r, Err(solidcraft_kernel::KernelError::Internal(_))), "{r:?}");
+            let r = tanit_kernel::crash_test_worker_panic("rayon worker outside a command");
+            assert!(matches!(&r, Err(tanit_kernel::KernelError::Internal(_))), "{r:?}");
         }
         // The kernel's own parallel path: an item panics inside `guard` on a pool worker while a
         // command is open (`map_with_local_pools` runs it on its one-thread pool). Nothing is
@@ -279,11 +279,11 @@ fn child() {
             let params = json!({"case": "guarded_worker"});
             command_begin(&s, "test.guarded_worker", &params);
             let scope = Scope::enter();
-            let r = solidcraft_kernel::map_with_local_pools(&[0], 1, |_| -> solidcraft_kernel::Result<()> {
+            let r = tanit_kernel::map_with_local_pools(&[0], 1, |_| -> tanit_kernel::Result<()> {
                 std::panic::panic_any(String::from("a guarded panic on a pool worker"))
             });
             drop(scope);
-            assert!(matches!(r.as_slice(), [Err(solidcraft_kernel::KernelError::Internal(_))]), "{r:?}");
+            assert!(matches!(r.as_slice(), [Err(tanit_kernel::KernelError::Internal(_))]), "{r:?}");
             assert!(list(&STATE.get().unwrap().dir).is_empty(), "the worker's panic waits for the command to end");
             command_done(true, false, &before, &s.doc, ("test.guarded_worker", &params, s.ids.seed()), Err("the item failed".into()));
         }
@@ -437,7 +437,7 @@ fn a_command_panic_is_reported_once_with_the_design_and_the_command() {
     assert_eq!(v["app"]["version"], "9.9.9");
     assert_eq!(v["app"]["commit"], "abc1234");
     assert_eq!(v["system"]["environment"], "Renderer: test");
-    assert_eq!(v["kernel"], serde_json::to_value(solidcraft_kernel::kernel_route()).unwrap(), "the kernel that made the bodies: {v}");
+    assert_eq!(v["kernel"], serde_json::to_value(tanit_kernel::kernel_route()).unwrap(), "the kernel that made the bodies: {v}");
     assert!(v["run"]["pid"].as_u64().is_some() && v["run"]["start"].as_str().is_some(), "the run, for its log: {v}");
     assert!(v["message"].as_str().unwrap().contains("an internal error in a command"), "{v}");
     assert!(v["location"].as_str().unwrap().contains("diagnostics.rs"), "{v}");
@@ -447,7 +447,7 @@ fn a_command_panic_is_reported_once_with_the_design_and_the_command() {
     assert_eq!(v["recent_commands"][0]["command"], "solid.box");
     // The design from before the command, and the command: together they reproduce the crash.
     assert!(v["design_path"].as_str().unwrap().ends_with("design.sc"), "{v}");
-    let design = solidcraft_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
+    let design = tanit_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(design.features.len(), 1);
     let replay: Value = serde_json::from_slice(&fs::read(v["replay_path"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(replay["commands"], json!([{"command": "diagnostics.crash_test", "params": {"mode": "panic"}}]));
@@ -464,7 +464,7 @@ fn a_crash_reports_design_leaves_out_a_drawing_that_breaks_a_rule() {
     let (_, ok) = run_child(&d, "drawing");
     assert!(ok, "the panic was caught");
     let (_, v) = only_report(&d);
-    let design = solidcraft_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
+    let design = tanit_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(design.features.len(), 1);
     assert!(design.drawings.is_empty());
     let notes = v["notes"].to_string();
@@ -498,7 +498,7 @@ fn a_worker_panic_during_a_command_is_recovered_with_the_command() {
     assert_eq!(v["thread"], "solidcraft-kernel-0");
     assert!(v["message"].as_str().unwrap().contains("on a worker"), "{v}");
     assert_eq!(v["base"], "the design as it was when the command started");
-    let design = solidcraft_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
+    let design = tanit_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(design.features.len(), 1);
     let replay: Value = serde_json::from_slice(&fs::read(v["replay_path"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(replay["commands"], json!([{"command": "diagnostics.crash_test", "params": {"mode": "worker"}}]));
@@ -553,7 +553,7 @@ fn a_guarded_panic_on_a_pool_worker_is_reported_when_the_command_ends() {
     assert_ne!(v["thread"], "crash::tests::child", "it ran on the pool's worker");
     assert_eq!(v["message"], "a guarded panic on a pool worker");
     assert_eq!(v["base"], "the design as it was when the command started");
-    let design = solidcraft_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
+    let design = tanit_io::read_design(&fs::read(v["design_path"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(design.features.len(), 1);
     let replay: Value = serde_json::from_slice(&fs::read(v["replay_path"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(replay["commands"], json!([{"command": "test.guarded_worker", "params": {"case": "guarded_worker"}}]));
@@ -744,7 +744,7 @@ fn an_abort_is_reported_at_the_next_start_with_a_replay() {
     assert!(s.message.contains("while running `diagnostics.crash_test`"), "{}", s.message);
     assert_eq!(v["app"]["version"], "9.9.9");
     // The kernel of the run that aborted, from its journal.
-    assert_eq!(v["kernel"], serde_json::to_value(solidcraft_kernel::kernel_route()).unwrap(), "{v}");
+    assert_eq!(v["kernel"], serde_json::to_value(tanit_kernel::kernel_route()).unwrap(), "{v}");
     // From a new design: the box, then the command in flight.
     let replay: Value = serde_json::from_slice(&fs::read(v["replay_path"].as_str().unwrap()).unwrap()).unwrap();
     let ids: Vec<&str> = replay["commands"].as_array().unwrap().iter().map(|c| c["command"].as_str().unwrap()).collect();
@@ -1109,7 +1109,7 @@ fn fake_report(dir: &Path, secs: u64, sig: u64, kind: &str) -> String {
 fn a_report_from_an_earlier_release_still_finds_its_design() {
     let d = fresh_dir("legacy-design");
     let id = fake_report(&d, 1_700_000_000, 7, "command_panic");
-    fs::write(d.join(&id).join("design.solidcraft"), solidcraft_io::write_design(&solidcraft_doc::Document::default()).unwrap()).unwrap();
+    fs::write(d.join(&id).join("design.solidcraft"), tanit_io::write_design(&tanit_doc::Document::default()).unwrap()).unwrap();
     let v = read(&d, &id).unwrap();
     assert!(v["design_path"].as_str().unwrap().ends_with("design.solidcraft"), "{v}");
     let _ = fs::remove_dir_all(&d);
@@ -1228,9 +1228,9 @@ fn dates_are_formatted_in_utc() {
 fn backtraces_lose_the_panic_machinery_and_the_home_folder() {
     let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| "/home/u".into());
     let bt = format!(
-        "   0: std::backtrace::Backtrace::force_capture\n             at /rustc/abc123/library/std/src/backtrace.rs:312:13\n   1: hook\n   1: {{closure#3}}\n   1: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call\n   2: std::panicking::rust_panic_with_hook\n   3: core::panicking::panic_fmt\n   4: solidcraft_kernel::fillet::blend\n             at {home}/src/kernel/fillet.rs:10:5\n   5: do_call<F>\n             at /rustc/abc/library/std/src/panicking.rs:1:1\n   5: std::sys::backtrace::__rust_begin_short_backtrace\n   6: main"
+        "   0: std::backtrace::Backtrace::force_capture\n             at /rustc/abc123/library/std/src/backtrace.rs:312:13\n   1: hook\n   1: {{closure#3}}\n   1: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call\n   2: std::panicking::rust_panic_with_hook\n   3: core::panicking::panic_fmt\n   4: tanit_kernel::fillet::blend\n             at {home}/src/kernel/fillet.rs:10:5\n   5: do_call<F>\n             at /rustc/abc/library/std/src/panicking.rs:1:1\n   5: std::sys::backtrace::__rust_begin_short_backtrace\n   6: main"
     );
-    assert_eq!(frames(&bt), ["solidcraft_kernel::fillet::blend (~/src/kernel/fillet.rs:10:5)"]);
+    assert_eq!(frames(&bt), ["tanit_kernel::fillet::blend (~/src/kernel/fillet.rs:10:5)"]);
 }
 
 #[test]

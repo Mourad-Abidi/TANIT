@@ -2,7 +2,7 @@
 //! switches come from the file's self-described record, not evaluated triangles.
 use super::*;
 
-use solidcraft_kernel::{affine, mesh_edit};
+use tanit_kernel::{affine, mesh_edit};
 
 fn point(matrix: &Matrix, point: Vec3) -> Result<Vec3> {
     let point: Vec3 = affine::apply_point(matrix, point.into()).into();

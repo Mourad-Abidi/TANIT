@@ -3,8 +3,8 @@
 use super::{Cage, EdgeCrease, Result, SurfacePreview, VertexCrease, bad, key};
 use cad_values::Vec3;
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_geom::prelude::*;
 
 mod extrusion;
 mod fill;
@@ -780,7 +780,7 @@ impl Hierarchy {
         if let Some(wall) = self.validated_trim_wall()? {
             wall.append_preview(&mut surface, &mut logical)?;
         }
-        surface.index = solidcraft_geom::MeshIndex::new(&surface.mesh);
+        surface.index = tanit_geom::MeshIndex::new(&surface.mesh);
         Ok((surface, logical))
     }
 }

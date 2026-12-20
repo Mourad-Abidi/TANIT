@@ -1,23 +1,23 @@
 //! `drawing.note.add`, `.edit`, `.delete` and `.inspect` (W19e, #4896): a note on a sheet, a view, or an edge or
 //! corner of a view's model, and where it stands with the model now. What it points at is picked as
-//! a dimension's is and saved by name ([`solidcraft_doc::Document::edge_reference`]). Adding and
+//! a dimension's is and saved by name ([`tanit_doc::Document::edge_reference`]). Adding and
 //! editing are one undo step of the drawing each, and none of the commands evaluates the model. A
 //! note is deleted by `drawing.note.delete`, or as a drawing's other objects are (`selection.delete`).
 
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::bom::Tree;
-use solidcraft_doc::drawing::dimension::{ModelPoint, Reference, Status};
-use solidcraft_doc::drawing::fields::{FieldState, Values, no_field};
-use solidcraft_doc::drawing::note::{Anchor, Branch, End, Note, Resolved, leaders_refused};
-use solidcraft_doc::drawing::{ByNumber, Drawing, OnSheet, kept_by_number};
-use solidcraft_doc::{DocError, ids};
-use solidcraft_geom::cell::{Content, HAlign, Part};
-use solidcraft_geom::paper::Scene;
-use solidcraft_geom::paper::line::LineKind;
-use solidcraft_kernel::api::Vec2;
-use solidcraft_sketch::PaperFonts;
+use tanit_doc::bom::Tree;
+use tanit_doc::drawing::dimension::{ModelPoint, Reference, Status};
+use tanit_doc::drawing::fields::{FieldState, Values, no_field};
+use tanit_doc::drawing::note::{Anchor, Branch, End, Note, Resolved, leaders_refused};
+use tanit_doc::drawing::{ByNumber, Drawing, OnSheet, kept_by_number};
+use tanit_doc::{DocError, ids};
+use tanit_geom::cell::{Content, HAlign, Part};
+use tanit_geom::paper::Scene;
+use tanit_geom::paper::line::LineKind;
+use tanit_kernel::api::Vec2;
+use tanit_sketch::PaperFonts;
 
 use super::CommandSpec;
 use super::drawing_dimension::{alone_scene, status_words};
@@ -170,7 +170,7 @@ fn check_intersection_leaders(s: &Session, record: &Drawing, note: &Note, cmd: &
     let mut probe = record.clone();
     probe.notes.add([Arc::new(note.clone())]);
     let resolved = crate::drawing_view::ViewSessions::new(s)
-        .read_on(&probe, &[(note.id, view)], solidcraft_doc::Document::resolve_notes)
+        .read_on(&probe, &[(note.id, view)], tanit_doc::Document::resolve_notes)
         .map_err(|e| bad(cmd, e.to_string()))?;
     if let Some(read) = resolved.into_iter().next() {
         for end in std::iter::once(&read.anchor).chain(&read.branches) {
@@ -304,7 +304,7 @@ pub(super) fn answer(s: &Session, cmd: &str, id: u64) -> Result<Value> {
     let d = s.drawing(cmd)?;
     let note = d.notes.by_id(id).ok_or_else(|| bad(cmd, format!("the drawing has no note {}", ids::encode(id))))?;
     let resolved = crate::drawing_view::ViewSessions::new(s)
-        .read_on(d, &[(id, note.anchor.view().unwrap_or_default())], solidcraft_doc::Document::resolve_notes)
+        .read_on(d, &[(id, note.anchor.view().unwrap_or_default())], tanit_doc::Document::resolve_notes)
         .map_err(|e| bad(cmd, e.to_string()))?;
     let r = resolved.into_iter().next().ok_or_else(|| bad(cmd, format!("note {} wasn't read", ids::encode(id))))?;
     let state = s.model.state();
@@ -341,14 +341,14 @@ pub(super) fn answer(s: &Session, cmd: &str, id: u64) -> Result<Value> {
 /// A warning when `note`'s text, reading `text`, runs off the paper of sheet `at` of `d`: its text
 /// starts at, is centred on or ends at its place, so a note placed near the paper's edge can run past it. None while its
 /// text isn't set, as while a font to fall back to is still being found.
-fn off_paper(d: &solidcraft_doc::drawing::Drawing, note: &Note, text: &str, at: usize) -> Option<String> {
+fn off_paper(d: &tanit_doc::drawing::Drawing, note: &Note, text: &str, at: usize) -> Option<String> {
     const EPS: f64 = 1e-6;
     let size = d.sheets.get(at)?.sheet.size_mm().ok()?;
     let offset = match note.anchor.view() {
         Some(view) => d.view_centre(view).ok()?,
         None => Vec2::ZERO,
     };
-    let fonts = solidcraft_sketch::PaperFonts::new(&d.font, &d.language, false);
+    let fonts = tanit_sketch::PaperFonts::new(&d.font, &d.language, false);
     let text_box = crate::drawing_note_paper::text_box(note, text, &fonts)?;
     let (min, max) = (text_box.min + offset, text_box.max + offset);
     let on = min.x >= -EPS && min.y >= -EPS && max.x <= size.x + EPS && max.y <= size.y + EPS;

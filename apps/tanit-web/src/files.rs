@@ -1,5 +1,5 @@
 //! Files in the browser. Designs are kept in the origin private file system (OPFS): read into
-//! the engine's in-memory files (`solidcraft_engine::io::vfs`) at start, written back whenever a
+//! the engine's in-memory files (`tanit_engine::io::vfs`) at start, written back whenever a
 //! command writes one. Files come in from the computer through a file picker (the File System
 //! Access API where the browser has it, an `<input type=file>` otherwise) or a drop on the page,
 //! and go out as downloads (exports, and "Download design"). Where the File System Access API
@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender};
 
 use js_sys::{Array, Function, Object, Reflect, Uint8Array};
-use solidcraft_engine::io::vfs;
+use tanit_engine::io::vfs;
 
 use crate::{disk, keep};
 use wasm_bindgen::{JsCast as _, JsValue, closure::Closure};
@@ -30,16 +30,16 @@ pub const DOWNLOADS: &str = disk::DOWNLOADS_PREFIX;
 /// Files brought in from the computer.
 pub const UPLOAD: &str = "/upload/";
 /// The autosave of unsaved work (in OPFS: `recovery.sc` and `recovery.json`), named with
-/// `solidcraft_engine::io::DESIGN_EXT`.
+/// `tanit_engine::io::DESIGN_EXT`.
 const RECOVERY: &str = "recovery.sc";
 /// The autosaves earlier releases kept, newest first, one per entry of
-/// `solidcraft_engine::io::LEGACY_DESIGN_EXTS` (compatibility shim, docs/compatibility.md): the
+/// `tanit_engine::io::LEGACY_DESIGN_EXTS` (compatibility shim, docs/compatibility.md): the
 /// newest is recovered when there is no current one.
 const LEGACY_RECOVERY: [&str; 1] = ["recovery.solidcraft"];
 const RECOVERY_META: &str = "recovery.json";
 
 /// A kept copy includes both the document and its unfinished Form revision.
-pub type KeptRevision = (u64, Option<solidcraft_engine::recovery::FormRevision>);
+pub type KeptRevision = (u64, Option<tanit_engine::recovery::FormRevision>);
 
 /// What to do with a file brought in from the computer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -442,7 +442,7 @@ pub fn flush(files: &Rc<Files>) {
 pub fn persist_design(files: &Rc<Files>, path: String, bytes: Vec<u8>) -> Receiver<SaveOutcome> {
     let (done, reply) = std::sync::mpsc::channel();
     if let Err(error) = disk::design_save_route(&path) {
-        let shown = solidcraft_ui_egui::display_user_path(&path);
+        let shown = tanit_ui_egui::display_user_path(&path);
         let _ = done.send(Err(format_write_error(shown, error)));
         return reply;
     }
@@ -493,13 +493,13 @@ fn enqueue(files: &Rc<Files>, write: Write) {
                     // queue asked the shell to mark unsaved.
                     files.unsaved.borrow_mut().retain(|failed| failed != &path);
                 }
-                let shown = solidcraft_ui_egui::display_user_path(&path);
+                let shown = tanit_ui_egui::display_user_path(&path);
                 let _ = done.send(result.map_err(|e| format_write_error(shown, &e)));
             } else if let Err(e) = result {
                 if disk::route(&path) == disk::WriteTo::Disk {
                     files.failed_disk(&path, &e);
                 } else {
-                    let shown = solidcraft_ui_egui::display_user_path(&path);
+                    let shown = tanit_ui_egui::display_user_path(&path);
                     files.say(format_write_error(shown, &e), true);
                 }
             }
@@ -597,7 +597,7 @@ pub fn rename(files: &Rc<Files>, from: &str, to: &str) -> Result<Receiver<SaveOu
     if vfs::exists(&format!("{OPFS}{to}")) || files.entries.borrow().iter().any(|e| e.name == to) {
         return Err(format!("there is already a file named {to}"));
     }
-    let bytes = vfs::read(&format!("{OPFS}{from}"), solidcraft_engine::io::MAX_DESIGN_BYTES).map_err(|e| e.to_string())?;
+    let bytes = vfs::read(&format!("{OPFS}{from}"), tanit_engine::io::MAX_DESIGN_BYTES).map_err(|e| e.to_string())?;
     let (done, reply) = std::sync::mpsc::channel();
     // What commands wrote before the rename is stored first.
     flush(files);
@@ -617,11 +617,11 @@ pub fn rename_settled(files: &Files, from: &str) {
 
 /// Keep (or drop) the autosave of the open design. A previous asynchronous
 /// replacement must finish before the shell requests a later write or deletion.
-pub fn autosave(files: &Rc<Files>, session: Option<&solidcraft_engine::Session>, finished: std::sync::mpsc::Sender<bool>) {
+pub fn autosave(files: &Rc<Files>, session: Option<&tanit_engine::Session>, finished: std::sync::mpsc::Sender<bool>) {
     let files = files.clone();
     match session {
         Some(session) => {
-            let bytes = match solidcraft_engine::recovery::capture_bytes(session) {
+            let bytes = match tanit_engine::recovery::capture_bytes(session) {
                 Ok(bytes) => bytes,
                 Err(e) => {
                     files.say(format!("autosave: {e}"), true);
@@ -757,20 +757,20 @@ pub enum RecoveredCopy {
 
 /// A draft and its base stay isolated until the timeline and editor both restore.
 pub struct FormOpening {
-    opening: Option<solidcraft_engine::OpenSteps>,
-    session: Option<solidcraft_engine::Session>,
-    document: solidcraft_engine::doc::Document,
+    opening: Option<tanit_engine::OpenSteps>,
+    session: Option<tanit_engine::Session>,
+    document: tanit_engine::doc::Document,
     draft: Vec<u8>,
     original_path: Option<String>,
     staged_path: String,
 }
 impl FormOpening {
     pub fn progress(&self) -> (usize, usize) {
-        self.opening.as_ref().map_or((0, 0), solidcraft_engine::OpenSteps::progress)
+        self.opening.as_ref().map_or((0, 0), tanit_engine::OpenSteps::progress)
     }
 
     /// Evaluate at most one base feature per page frame, then attach the draft.
-    pub fn step(&mut self) -> Result<Option<Box<solidcraft_engine::Session>>, String> {
+    pub fn step(&mut self) -> Result<Option<Box<tanit_engine::Session>>, String> {
         let opening = self.opening.as_mut().ok_or("Form recovery opening is missing")?;
         if !opening.done() {
             opening.step();
@@ -779,7 +779,7 @@ impl FormOpening {
         let opening = self.opening.take().ok_or("Form recovery opening is missing")?;
         let mut session = self.session.take().ok_or("Form recovery session is missing")?;
         opening.finish(&mut session).map_err(|error| error.to_string())?;
-        solidcraft_engine::recovery::attach_draft(&mut session, &self.document, &self.draft).map_err(|error| error.to_string())?;
+        tanit_engine::recovery::attach_draft(&mut session, &self.document, &self.draft).map_err(|error| error.to_string())?;
         session.path.clone_from(&self.original_path);
         Ok(Some(Box::new(session)))
     }
@@ -799,19 +799,19 @@ pub fn recovered_session(original_path: Option<&str>) -> Result<RecoveredCopy, S
 }
 
 fn recovered_copy(path: String, original_path: Option<&str>) -> Result<RecoveredCopy, String> {
-    use solidcraft_engine::io;
+    use tanit_engine::io;
     let bytes = vfs::read(&path, io::MAX_DESIGN_BYTES).map_err(|e| e.to_string())?;
     if io::has_form_recovery_draft(&bytes).map_err(|e| e.to_string())? {
         let (mut document, draft) = io::read_recovery_container(&bytes).map_err(|error| error.to_string())?;
-        solidcraft_engine::resolve_design_links(&mut document, original_path);
+        tanit_engine::resolve_design_links(&mut document, original_path);
         let draft = draft.ok_or("Form recovery draft is missing")?;
         let staged_path = format!("{path}.base.sc");
         vfs::insert(&staged_path, io::write_design_container(&document).map_err(|error| error.to_string())?);
         // Recovery restores the base exactly; ordinary Open may omit legacy
         // print-face metadata according to a preference after opening.
-        let mut session = solidcraft_engine::Session::default();
+        let mut session = tanit_engine::Session::default();
         session.keep_print_faces = true;
-        let opening = match solidcraft_engine::OpenSteps::start(&serde_json::json!({"path":staged_path}), session.validation()) {
+        let opening = match tanit_engine::OpenSteps::start(&serde_json::json!({"path":staged_path}), session.validation()) {
             Ok(Some(opening)) => opening,
             result => {
                 let _ = vfs::remove(&staged_path);
@@ -833,7 +833,7 @@ fn recovered_copy(path: String, original_path: Option<&str>) -> Result<Recovered
 
     // Relative links belong to the original design's folder, including remembered disk designs.
     let mut doc = io::read_design(&bytes).map_err(|e| e.to_string())?;
-    solidcraft_engine::resolve_design_links(&mut doc, original_path);
+    tanit_engine::resolve_design_links(&mut doc, original_path);
     let bytes = io::write_design_container(&doc).map_err(|e| e.to_string())?;
     vfs::insert(&path, bytes);
     Ok(RecoveredCopy::Design(path))
@@ -864,7 +864,7 @@ pub fn pick_from_disk(files: &Rc<Files>, intent: Intent) {
                     for h in handles.iter() {
                         let h: FileSystemFileHandle = h.dyn_into().map_err(|_| "not a file".to_string())?;
                         let bytes = read_handle(&h).await?;
-                        if on_disk && solidcraft_engine::io::is_design_path(&h.name()) {
+                        if on_disk && tanit_engine::io::is_design_path(&h.name()) {
                             let path = disk::arrive(&h, bytes);
                             files.opened.borrow_mut().push(path);
                             files.wake();
@@ -892,7 +892,7 @@ fn input_picker(files: &Rc<Files>, intent: Intent) {
     input.set_type("file");
     // Everything the browser build opens, from the format registry: cadmpeg is pure Rust, so
     // FreeCAD and Rhino files are part of it, and so are the DXF and SVG drawings Open and Insert take.
-    let extensions = solidcraft_engine::io::formats::open_extensions(true);
+    let extensions = tanit_engine::io::formats::open_extensions(true);
     input.set_accept(&disk::input_accept(&extensions, apple_touch()));
     // Attached (hidden) while it is open: some browsers ignore a click on a detached input.
     let _ = input.set_attribute("style", "display:none");

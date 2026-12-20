@@ -17,8 +17,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use cad_values::Vec3;
-use solidcraft_doc::joints::JointKind;
-use solidcraft_doc::{Document, IDENTITY, Mat, ModelState, apply_point, mat_inverse, mat_mul};
+use tanit_doc::joints::JointKind;
+use tanit_doc::{Document, IDENTITY, Mat, ModelState, apply_point, mat_inverse, mat_mul};
 
 use crate::Result;
 use crate::urdf::{

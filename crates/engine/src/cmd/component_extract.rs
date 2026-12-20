@@ -16,14 +16,14 @@
 //! sketches, one of its sketches on a body outside it, bodies moved out, a joint to one of its
 //! subcomponents) is refused.
 
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use tanit_geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_doc::metadata::{DESCRIPTION, FINISH, MATERIAL, PART_NUMBER, PART_NUMBER_EXPRESSION, REVISION};
-use solidcraft_doc::{DesignLink, Document, FeatureKind, Metadata, ModelBody, ModelState, PlaneRef};
+use tanit_doc::metadata::{DESCRIPTION, FINISH, MATERIAL, PART_NUMBER, PART_NUMBER_EXPRESSION, REVISION};
+use tanit_doc::{DesignLink, Document, FeatureKind, Metadata, ModelBody, ModelState, PlaneRef};
 
 use super::{
     absolute, component_key, file_sha256, inherit_properties, link_mesh_feature, link_refused, link_target, reply, resolve, same_file,
@@ -47,16 +47,16 @@ fn local_path(path: &mut Vec<u64>, own: &BTreeSet<u64>) {
 /// kernel cannot measure (such as a piece of a body whose region integrates to no volume) is
 /// compared by its exact box and its face and edge counts instead.
 enum Shape {
-    Measured(solidcraft_kernel::MassMeasure),
-    Unmeasured { bbox: solidcraft_geom::Aabb3, faces: usize, edges: usize },
+    Measured(tanit_kernel::MassMeasure),
+    Unmeasured { bbox: tanit_geom::Aabb3, faces: usize, edges: usize },
 }
 
 impl Shape {
-    fn of(b: &solidcraft_kernel::Body) -> Result<Shape> {
-        Shape::from_measure(b, solidcraft_kernel::measure_mass(b))
+    fn of(b: &tanit_kernel::Body) -> Result<Shape> {
+        Shape::from_measure(b, tanit_kernel::measure_mass(b))
     }
 
-    fn from_measure(b: &solidcraft_kernel::Body, measured: solidcraft_kernel::Result<solidcraft_kernel::MassMeasure>) -> Result<Shape> {
+    fn from_measure(b: &tanit_kernel::Body, measured: tanit_kernel::Result<tanit_kernel::MassMeasure>) -> Result<Shape> {
         Ok(match measured {
             Ok(m) => Shape::Measured(m),
             Err(_) => Shape::Unmeasured { bbox: b.exact_bounds()?, faces: b.face_count(), edges: b.edge_count() },
@@ -66,7 +66,7 @@ impl Shape {
     /// Whether two solids are the same, within what a STEP round trip changes in the measure
     /// of a curved face (a cylinder's volume by about 1e-5).
     fn matches(&self, other: &Shape) -> bool {
-        let same_box = |a: &solidcraft_geom::Aabb3, b: &solidcraft_geom::Aabb3| {
+        let same_box = |a: &tanit_geom::Aabb3, b: &tanit_geom::Aabb3| {
             let tolerance = 1e-4 * (1.0 + (a.max - a.min).len());
             (a.min.dist(b.min) <= tolerance && a.max.dist(b.max) <= tolerance).then_some(tolerance)
         };
@@ -85,30 +85,30 @@ impl Shape {
 }
 
 /// Whether two solids measure the same (see [`Shape::matches`]).
-fn same_solid(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> Result<bool> {
+fn same_solid(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> Result<bool> {
     Ok(Shape::of(a)?.matches(&Shape::of(b)?))
 }
 
-/// Whether two B-rep bodies have the same content ([`solidcraft_kernel::Body::same_content`]): a
+/// Whether two B-rep bodies have the same content ([`tanit_kernel::Body::same_content`]): a
 /// body built again from the same inputs, which costs a comparison rather than two integrations
 /// of its faces.
-fn same_record(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> bool {
+fn same_record(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> bool {
     !a.is_mesh() && !b.is_mesh() && a.same_content(b)
 }
 
 /// Whether two bodies are the same solid, each moved by its offset.
-fn same_shape(a: &ModelBody, a_offset: &solidcraft_doc::Mat, b: &ModelBody, b_offset: &solidcraft_doc::Mat) -> Result<bool> {
+fn same_shape(a: &ModelBody, a_offset: &tanit_doc::Mat, b: &ModelBody, b_offset: &tanit_doc::Mat) -> Result<bool> {
     if a_offset == b_offset && (a.body.same(&b.body) || same_record(&a.body, &b.body)) {
         return Ok(true);
     }
-    same_solid(&solidcraft_kernel::transform_matrix(&a.body, *a_offset)?, &solidcraft_kernel::transform_matrix(&b.body, *b_offset)?)
+    same_solid(&tanit_kernel::transform_matrix(&a.body, *a_offset)?, &tanit_kernel::transform_matrix(&b.body, *b_offset)?)
 }
 
 /// `f` of each of `items` on all cores, results in item order: the comparisons below measure
 /// each body, an integration over its faces, and a large assembly has thousands of them to
 /// compare. A failure is the item's error, as text.
 fn on_all_cores<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> std::result::Result<R, String> + Sync) -> Vec<Result<R>> {
-    solidcraft_kernel::map_on_threads(items, 16, f)
+    tanit_kernel::map_on_threads(items, 16, f)
         .into_iter()
         .map(|r| match r {
             Some(r) => r.map_err(EngineError::Other),
@@ -212,7 +212,7 @@ fn take_part_properties(source: &Document, comp: u64, metadata: &mut Metadata) {
 
 /// Remove the parameters nothing in `doc` uses any more, directly or through other parameters.
 fn prune_params(doc: &mut Document) {
-    use solidcraft_doc::expr::references;
+    use tanit_doc::expr::references;
     while !doc.params.is_empty() {
         let mut used: BTreeSet<String> = BTreeSet::new();
         for f in &doc.features {
@@ -226,7 +226,7 @@ fn prune_params(doc: &mut Document) {
         used.extend(doc.assembly.exprs().into_iter().flat_map(|(_, _, e)| references(e)));
         used.extend(doc.occurrences.iter().flat_map(|o| &o.expressed_moves).flat_map(|m| m.exprs()).flat_map(|(_, e)| references(e)));
         used.extend(doc.params.iter().flat_map(|p| references(&p.expr)));
-        used.extend(doc.text_params.iter().filter(|p| p.built).flat_map(|p| solidcraft_doc::text_params::references(&p.text)));
+        used.extend(doc.text_params.iter().filter(|p| p.built).flat_map(|p| tanit_doc::text_params::references(&p.text)));
         let before = doc.params.len();
         doc.params.retain(|p| used.contains(&p.name));
         if doc.params.len() == before {
@@ -260,20 +260,17 @@ fn keep_component_looks(doc: &mut Document, owners: &BTreeMap<String, u64>, comp
 /// Whether [`surface_agreement`] can tell how closely other faces lie like this one: a plane, a
 /// cylinder or a cone.
 fn has_a_lie(body: &ModelBody, face: usize) -> bool {
-    use solidcraft_kernel::FaceSurface;
-    matches!(
-        solidcraft_kernel::face_surface(&body.body, face),
-        Some(FaceSurface::Plane { .. } | FaceSurface::Cylinder { .. } | FaceSurface::Cone { .. })
-    )
+    use tanit_kernel::FaceSurface;
+    matches!(tanit_kernel::face_surface(&body.body, face), Some(FaceSurface::Plane { .. } | FaceSurface::Cylinder { .. } | FaceSurface::Cone { .. }))
 }
 
 /// How closely face `new_face` of `new` lies the way face `old_face` of `old` did: the kernel's
 /// cosine between two planes' outward normals, or between two axes whichever way they point (1
 /// when they are alike); 0 for other surfaces. A cylinder and a cone on one axis agree fully.
 fn surface_agreement(old: &ModelBody, old_face: usize, new: &ModelBody, new_face: usize) -> f64 {
-    use solidcraft_kernel::FaceSurface;
-    let cosine = |a: [f64; 3], b: [f64; 3]| solidcraft_kernel::direction_cosine(a, b).unwrap_or(0.0);
-    match (solidcraft_kernel::face_surface(&old.body, old_face), solidcraft_kernel::face_surface(&new.body, new_face)) {
+    use tanit_kernel::FaceSurface;
+    let cosine = |a: [f64; 3], b: [f64; 3]| tanit_kernel::direction_cosine(a, b).unwrap_or(0.0);
+    match (tanit_kernel::face_surface(&old.body, old_face), tanit_kernel::face_surface(&new.body, new_face)) {
         (Some(FaceSurface::Plane { normal: a, .. }), Some(FaceSurface::Plane { normal: b, .. })) => {
             let (a, b) = (a.vec(), b.vec());
             cosine([a.x, a.y, a.z], [b.x, b.y, b.z])
@@ -293,19 +290,19 @@ fn surface_agreement(old: &ModelBody, old_face: usize, new: &ModelBody, new_face
 /// planar normals must agree within 60° (rejecting perpendicular/opposite faces), cylindrical or
 /// conical axes must align within 60°, and planar vs. round classes must not swap.
 fn compatible_face_surface(old: &ModelBody, old_face: usize, new: &ModelBody, new_face: usize) -> bool {
-    use solidcraft_kernel::FaceSurface;
+    use tanit_kernel::FaceSurface;
     const MIN_COS: f64 = 0.5;
-    match (solidcraft_kernel::face_surface(&old.body, old_face), solidcraft_kernel::face_surface(&new.body, new_face)) {
+    match (tanit_kernel::face_surface(&old.body, old_face), tanit_kernel::face_surface(&new.body, new_face)) {
         (Some(FaceSurface::Plane { normal: a, .. }), Some(FaceSurface::Plane { normal: b, .. })) => {
             let (a, b) = (a.vec(), b.vec());
-            solidcraft_kernel::directions_aligned([a.x, a.y, a.z], [b.x, b.y, b.z], MIN_COS, false)
+            tanit_kernel::directions_aligned([a.x, a.y, a.z], [b.x, b.y, b.z], MIN_COS, false)
         }
         (
             Some(FaceSurface::Cylinder { axis: a, .. } | FaceSurface::Cone { axis: a, .. }),
             Some(FaceSurface::Cylinder { axis: b, .. } | FaceSurface::Cone { axis: b, .. }),
         ) => {
             let (a, b) = (a.vec(), b.vec());
-            solidcraft_kernel::directions_aligned([a.x, a.y, a.z], [b.x, b.y, b.z], MIN_COS, true)
+            tanit_kernel::directions_aligned([a.x, a.y, a.z], [b.x, b.y, b.z], MIN_COS, true)
         }
         (Some(FaceSurface::Plane { .. }), Some(FaceSurface::Cylinder { .. } | FaceSurface::Cone { .. }))
         | (Some(FaceSurface::Cylinder { .. } | FaceSurface::Cone { .. }), Some(FaceSurface::Plane { .. })) => false,
@@ -333,7 +330,7 @@ fn at_point_tolerance(b: &ModelBody) -> f64 {
 /// [`at_point_tolerance`]), and an edge only when it runs as near that point as the edge named
 /// did. A face that moved (a block made 1 mm taller) is not the face, however near it is.
 fn renamed_with(old: &ModelState, new: &[&ModelBody], name: &str, near: Vec3, in_place: bool) -> Option<String> {
-    use solidcraft_doc::{
+    use tanit_doc::{
         appearance::{face_index_at, faces_within, pick_tolerance},
         naming,
     };
@@ -382,7 +379,7 @@ fn renamed_with(old: &ModelState, new: &[&ModelBody], name: &str, near: Vec3, in
     let (from, p) = old.bodies.iter().find_map(|b| naming::find_edge(b, name, near).ok().map(|p| (b, p)))?;
     // In place, the edge must run as near the point as the edge named did (`p` can be a point of
     // its display line, off a curved edge by the line's sag).
-    let reach = |b: &ModelBody| solidcraft_kernel::comb_edge_near(&b.body, p).ok().flatten().map(|(d, _)| d);
+    let reach = |b: &ModelBody| tanit_kernel::comb_edge_near(&b.body, p).ok().flatten().map(|(d, _)| d);
     let was = if in_place { reach(from) } else { None };
     let runs_there = |b: &ModelBody| !in_place || was.zip(reach(b)).is_some_and(|(was, now)| now <= was + at_point_tolerance(b));
     same_first(&from.name).into_iter().find(|b| face_index_at(b, p).is_some() && runs_there(b)).and_then(|b| naming::edge_names_at(b, &[p]).pop())
@@ -392,7 +389,7 @@ fn renamed_with(old: &ModelState, new: &[&ModelBody], name: &str, near: Vec3, in
 /// An edge a feature picked may be gone from the bodies now (a fillet's), so it is named by the
 /// faces it separated, each found where it is.
 fn linked_rename(old: &ModelState, old_bodies: &[&ModelBody], new: &[&ModelBody], name: &str, near: Vec3) -> Option<String> {
-    use solidcraft_doc::{naming, persistent_name::EdgeName};
+    use tanit_doc::{naming, persistent_name::EdgeName};
     let own = |body: &str| old_bodies.iter().any(|b| b.name == body);
     if let Some(hit) = naming::locate_face(old, name, near) {
         return old.bodies.get(hit.body).is_some_and(|b| own(&b.name)).then(|| renamed(old, new, name, near)).flatten();
@@ -512,7 +509,7 @@ pub(super) fn recover_lost_joint_faces(s: &mut Session, old: &ModelState, import
 /// [`rename_joint_faces`] onto the bodies `new` picks; with `lost_only`, only for the origins that
 /// no longer resolve. Returns the joints, joint origins and motion links whose names changed.
 fn rename_joint_faces_on(s: &mut Session, old: &ModelState, new: &dyn Fn(&ModelBody) -> bool, own: &BTreeSet<u64>, lost_only: bool) -> Vec<String> {
-    use solidcraft_doc::joints::{Coupling, JointOrigin, Size, Snap, cam::CamProfile};
+    use tanit_doc::joints::{Coupling, JointOrigin, Size, Snap, cam::CamProfile};
     let state = s.model.state();
     let linked: Vec<&ModelBody> = state.bodies.iter().filter(|b| new(b)).collect();
     // Recovering a lost origin takes only a face or edge where the old one was: one that moved
@@ -523,7 +520,7 @@ fn rename_joint_faces_on(s: &mut Session, old: &ModelState, new: &dyn Fn(&ModelB
         }
     };
     let doc = s.doc.clone();
-    let resolves = |o: &JointOrigin| solidcraft_doc::joints::resolve_origin(&doc, &state, o).is_ok();
+    let resolves = |o: &JointOrigin| tanit_doc::joints::resolve_origin(&doc, &state, o).is_ok();
     let fix = |o: &mut JointOrigin| {
         if own.contains(&o.part()) && !(lost_only && resolves(o)) {
             let near = match &o.snap {
@@ -557,7 +554,7 @@ fn rename_joint_faces_on(s: &mut Session, old: &ModelState, new: &dyn Fn(&ModelB
                 && own.contains(occurrence)
             {
                 for name in names.iter_mut() {
-                    if !(lost_only && linked.iter().any(|b| solidcraft_doc::naming::find_edge(b, name, Vec3::ZERO).is_ok())) {
+                    if !(lost_only && linked.iter().any(|b| tanit_doc::naming::find_edge(b, name, Vec3::ZERO).is_ok())) {
                         rename(name, Vec3::ZERO);
                     }
                 }
@@ -671,7 +668,7 @@ fn history_from_outside(
     cmd: &str,
 ) -> Result<BTreeSet<u64>> {
     let empty = ModelState::default();
-    let mut steps: Vec<(&solidcraft_doc::Feature, BTreeSet<String>)> = Vec::new();
+    let mut steps: Vec<(&tanit_doc::Feature, BTreeSet<String>)> = Vec::new();
     let mut before: &ModelState = &empty;
     for f in &s.doc.features {
         let Some(r) = s.model.result(f.id) else { continue };
@@ -715,7 +712,7 @@ fn mover(s: &Session, body: &str) -> Option<String> {
 }
 
 /// The faces a feature attaches to: the plane it is built on, and the planes of its frame parts.
-fn face_anchors(f: &solidcraft_doc::Feature) -> Vec<&solidcraft_doc::FaceAnchor> {
+fn face_anchors(f: &tanit_doc::Feature) -> Vec<&tanit_doc::FaceAnchor> {
     use crate::cmd::sketch::face::anchor;
     let mut out = Vec::new();
     match &f.kind {
@@ -725,7 +722,7 @@ fn face_anchors(f: &solidcraft_doc::Feature) -> Vec<&solidcraft_doc::FaceAnchor>
         FeatureKind::FrameEndCap { ends, .. } => out.extend(ends.iter().filter_map(|end| anchor(&end.plane))),
         FeatureKind::FrameGusset { supports, .. } => out.extend(supports.iter().filter_map(|support| anchor(&support.plane))),
         FeatureKind::FrameTrim { to, .. } => out.extend(to.iter().filter_map(|target| match target {
-            solidcraft_doc::frame::TrimTarget::Plane { plane } => anchor(plane),
+            tanit_doc::frame::TrimTarget::Plane { plane } => anchor(plane),
             _ => None,
         })),
         _ => {}
@@ -794,8 +791,8 @@ fn scope(s: &Session, comp: u64, cmd: &str) -> Result<Scope> {
     let part_name = |c: u64, or: &str| source.components.iter().find(|x| x.id == c).map_or(or.to_string(), |x| x.name.clone());
     // A linked part placed inside and outside goes along as a link of its own and stays here: one
     // file, placed in both designs. Anything else would have to be in two places at once.
-    let placed_out = |o: &&solidcraft_doc::Occurrence| o.component != comp && subtree.contains(&o.component) && !subtree.contains(&o.parent);
-    let placed_in = |o: &&solidcraft_doc::Occurrence| subtree.contains(&o.parent) && !subtree.contains(&o.component);
+    let placed_out = |o: &&tanit_doc::Occurrence| o.component != comp && subtree.contains(&o.component) && !subtree.contains(&o.parent);
+    let placed_in = |o: &&tanit_doc::Occurrence| subtree.contains(&o.parent) && !subtree.contains(&o.component);
     if let Some(o) = source.occurrences.iter().filter(placed_out).find(|o| !shareable(s, o.component)) {
         return Err(bad(
             cmd,
@@ -1011,14 +1008,14 @@ fn part_design(s: &Session, sc: &Scope, stem: &str, cmd: &str) -> Result<(Sessio
                     local_path(path, &sc.own);
                 }
                 let members = match pattern {
-                    solidcraft_doc::PatternKind::Rectangular { skip_members, .. }
-                    | solidcraft_doc::PatternKind::Circular { skip_members, .. }
-                    | solidcraft_doc::PatternKind::Path { skip_members, .. } => skip_members,
+                    tanit_doc::PatternKind::Rectangular { skip_members, .. }
+                    | tanit_doc::PatternKind::Circular { skip_members, .. }
+                    | tanit_doc::PatternKind::Path { skip_members, .. } => skip_members,
                 };
                 // A saved body identity uses the same occurrence path as its source pick.
                 // Rebase dormant identities too, so they can match when the copy returns.
                 for member in members {
-                    if let solidcraft_doc::PatternMemberKey::Stable(solidcraft_doc::PatternMemberIdentity::Body { path, .. }) = &mut member.2 {
+                    if let tanit_doc::PatternMemberKey::Stable(tanit_doc::PatternMemberIdentity::Body { path, .. }) = &mut member.2 {
                         local_path(path, &sc.own);
                     }
                 }
@@ -1105,7 +1102,7 @@ fn part_design(s: &Session, sc: &Scope, stem: &str, cmd: &str) -> Result<(Sessio
     for group in &mut part.timeline_groups {
         group.joints = group.joints.iter().filter_map(|id| joints.get(id).copied()).collect();
     }
-    let parents: BTreeSet<solidcraft_doc::ids::ObjectId> = part.timeline_groups.iter().filter_map(|g| g.parent).collect();
+    let parents: BTreeSet<tanit_doc::ids::ObjectId> = part.timeline_groups.iter().filter_map(|g| g.parent).collect();
     part.timeline_groups.retain(|g| !g.features.is_empty() || !g.joints.is_empty() || parents.contains(&g.id));
     prune_params(&mut part);
     if !source.configs.is_empty() {
@@ -1157,7 +1154,7 @@ fn part_design(s: &Session, sc: &Scope, stem: &str, cmd: &str) -> Result<(Sessio
     if built.bodies.len() != bodies.len() + used_up {
         return Err(bad(cmd, format!("{name} builds {} bodies on its own instead of {}", built.bodies.len(), bodies.len() + used_up)));
     }
-    let identity = solidcraft_doc::IDENTITY;
+    let identity = tanit_doc::IDENTITY;
     let mut compared = Vec::new();
     for b in bodies {
         let (Some(was), Some(now)) = (state.body(b), built.body(b)) else {
@@ -1283,14 +1280,14 @@ enum HistoryChange {
 /// The design as it was before a swap, to check the swap against.
 struct Before {
     world: std::sync::Arc<ModelState>,
-    placements: BTreeMap<u64, solidcraft_doc::Mat>,
+    placements: BTreeMap<u64, tanit_doc::Mat>,
     errors: BTreeMap<u64, bool>,
     joint_errors: BTreeSet<String>,
 }
 
 impl Before {
     fn take(s: &Session) -> Result<Before> {
-        let sol = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let sol = tanit_doc::joints::solve(&s.doc, &s.model.state());
         Ok(Before {
             world: s.world_state()?,
             placements: s.doc.occurrences.iter().map(|o| (o.id, o.transform)).collect(),
@@ -1329,7 +1326,7 @@ impl Before {
                 o.transform = *t;
             }
         }
-        let world = if moved.is_empty() { s.world_state()? } else { std::sync::Arc::new(solidcraft_doc::world_state(&placed, &s.model.state())?) };
+        let world = if moved.is_empty() { s.world_state()? } else { std::sync::Arc::new(tanit_doc::world_state(&placed, &s.model.state())?) };
         let (was, now): (Vec<&ModelBody>, Vec<&ModelBody>) = (self.world.bodies.iter().collect(), world.bodies.iter().collect());
         if let Some(what) = unmatched(&was, &now)? {
             return Err(bad(cmd, format!("{what} would look different without the history of {name}")));
@@ -1338,7 +1335,7 @@ impl Before {
         if !moved.is_empty() {
             warnings.push(format!("the joints now place {}: nothing in their chain is grounded", moved.join(", ")));
         }
-        let sol = solidcraft_doc::joints::solve(&s.doc, &s.model.state());
+        let sol = tanit_doc::joints::solve(&s.doc, &s.model.state());
         warnings.extend(
             sol.errors
                 .iter()
@@ -1381,7 +1378,7 @@ fn copies_of(s: &Session, linked: u64) -> Result<Vec<u64>> {
     let Some(link) = s.doc.links.get(&linked) else { return Ok(Vec::new()) };
     let state = s.model.state();
     let reference = linked_bodies(s, &state, linked, link);
-    let volume = |bodies: &[&ModelBody]| bodies.iter().filter_map(|b| solidcraft_kernel::measure(&b.body).ok()).map(|m| m.volume).sum::<f64>();
+    let volume = |bodies: &[&ModelBody]| bodies.iter().filter_map(|b| tanit_kernel::measure(&b.body).ok()).map(|m| m.volume).sum::<f64>();
     let expected = volume(&reference);
     let mut out = Vec::new();
     for c in &s.doc.components {
@@ -1465,7 +1462,7 @@ fn extract_finding_copies(s: &mut Session, p: &Value, find_copies: bool) -> Resu
     let sc = scope(s, comp, CMD)?;
     let given = str_(p, "path").filter(|x| !x.trim().is_empty() && x.len() < 4096).ok_or_else(|| bad(CMD, "`path` is required"))?;
     let file = absolute(Path::new(given));
-    if !solidcraft_io::is_design_container_path(&file) {
+    if !tanit_io::is_design_container_path(&file) {
         return Err(bad(CMD, "the new design must be a design file: .sc, .scprt or .scasm"));
     }
     if let Some(why) = file_in_use(s, &file) {
@@ -1474,13 +1471,13 @@ fn extract_finding_copies(s: &mut Session, p: &Value, find_copies: bool) -> Resu
     let stem = crate::cmd::file::import::file_stem_name(&file).unwrap_or_else(|| sc.name.clone());
     let (mut part, notices, last) = part_design(s, &sc, &stem, CMD)?;
     // The display opacity of the placements inside it goes along, from where the component was.
-    let mut opacity = solidcraft_doc::display_opacity::DisplayOpacity::default();
+    let mut opacity = tanit_doc::display_opacity::DisplayOpacity::default();
     for entry in s.visibility.opacity.placements() {
         let mut path = entry.path;
         if path.iter().any(|o| sc.own.contains(o)) {
             local_path(&mut path, &sc.own);
             // Of several placements of the component, the first one's.
-            if !path.is_empty() && opacity.placement(&path) == solidcraft_doc::display_opacity::OPAQUE {
+            if !path.is_empty() && opacity.placement(&path) == tanit_doc::display_opacity::OPAQUE {
                 opacity.set_placement(&path, entry.percent);
             }
         }
@@ -1522,7 +1519,7 @@ fn extract_finding_copies(s: &mut Session, p: &Value, find_copies: bool) -> Resu
         taken.extend(solids.iter().zip(&shared).filter(|(_, copy)| !**copy).map(|(n, _)| n.clone()));
         for (name, _) in solids.iter_mut().zip(shared).filter(|(_, copy)| *copy) {
             if !taken.insert(name.clone()) {
-                let base = solidcraft_doc::disambiguated_body_name_base(name).unwrap_or(name);
+                let base = tanit_doc::disambiguated_body_name_base(name).unwrap_or(name);
                 *name = (2usize..)
                     .map(|i| format!("{base} ({i})"))
                     .find(|n| !preferred.contains(n) && taken.insert(n.clone()))
@@ -1969,10 +1966,10 @@ fn bring_history(
     let mut renames = Vec::new();
     let mut free: Vec<&ModelBody> = built.iter().copied().filter(|b| !old_bodies.iter().any(|o| o.name == b.name)).collect();
     for old in old_bodies.iter().filter(|o| !built.iter().any(|b| b.name == o.name)) {
-        let offset = s.doc.model_body_offset(old).copied().unwrap_or(solidcraft_doc::IDENTITY);
+        let offset = s.doc.model_body_offset(old).copied().unwrap_or(tanit_doc::IDENTITY);
         let mut found = None;
         for (i, b) in free.iter().enumerate() {
-            let theirs = next.doc.model_body_offset(b).copied().unwrap_or(solidcraft_doc::IDENTITY);
+            let theirs = next.doc.model_body_offset(b).copied().unwrap_or(tanit_doc::IDENTITY);
             if same_shape(old, &offset, b, &theirs).map_err(text)? {
                 found = Some(i);
                 break;
@@ -2055,7 +2052,7 @@ fn number_the_only_part(next: &mut Session, s: &Session, comp: u64, new_features
     drop(state);
     let Some(ours) = s.doc.components.iter().find(|c| c.id == comp).map(|c| c.metadata.clone()) else { return };
     if let Some(part) = next.doc_mut().components.iter_mut().find(|c| c.id == only) {
-        for key in solidcraft_doc::metadata::BOM_KEYS {
+        for key in tanit_doc::metadata::BOM_KEYS {
             if let Some(value) = ours.0.get(*key) {
                 part.metadata.0.entry(key.to_string()).or_insert_with(|| value.clone());
             }
@@ -2088,7 +2085,7 @@ mod tests {
             .unwrap()
             .bodies
             .iter()
-            .map(|b| (b.name.clone(), (solidcraft_kernel::measure(&b.body).unwrap().volume * 1000.0).round() as i64))
+            .map(|b| (b.name.clone(), (tanit_kernel::measure(&b.body).unwrap().volume * 1000.0).round() as i64))
             .collect()
     }
 
@@ -2098,7 +2095,7 @@ mod tests {
             .bodies
             .iter()
             .map(|b| {
-                let c = solidcraft_kernel::measure(&b.body).unwrap().centroid;
+                let c = tanit_kernel::measure(&b.body).unwrap().centroid;
                 (b.name.clone(), [c.x, c.y, c.z].map(|v| (v * 1000.0).round() as i64))
             })
             .collect()
@@ -2113,7 +2110,7 @@ mod tests {
             .bodies
             .iter()
             .map(|b| {
-                let m = solidcraft_kernel::measure(&b.body).unwrap();
+                let m = tanit_kernel::measure(&b.body).unwrap();
                 let c = [m.centroid.x, m.centroid.y, m.centroid.z].map(|v| (v * 100.0).round() as i64);
                 [m.volume.round() as i64, c[0], c[1], c[2]]
             })
@@ -2184,7 +2181,7 @@ mod tests {
 
     #[test]
     fn extract_keeps_inserted_step_placements_and_joint() {
-        use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+        use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
 
         let dir = folder("inserted-step");
         let at = |x, y, z| [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [x, y, z, 1.0]];
@@ -2275,13 +2272,13 @@ mod tests {
 
     #[test]
     fn extract_refuses_a_joint_to_an_inner_part_of_a_repeated_step_assembly() {
-        use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+        use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
 
         let dir = tempfile::tempdir().unwrap();
         let step = dir.path().join("rig.step");
         let beam = box_solid(Vec3::ZERO, Vec3::new(20.0, 4.0, 4.0)).unwrap();
         let products = [
-            ExportProduct { name: "Rig".into(), bodies: Vec::new(), children: vec![(1, solidcraft_doc::IDENTITY, "Beam-1".into())] },
+            ExportProduct { name: "Rig".into(), bodies: Vec::new(), children: vec![(1, tanit_doc::IDENTITY, "Beam-1".into())] },
             ExportProduct { name: "Beam".into(), bodies: vec![ExportBody { name: "Beam".into(), body: &beam, color: None }], children: Vec::new() },
         ];
         std::fs::write(&step, step_export_products(&products, 0, &StepHeader::default()).unwrap()).unwrap();
@@ -2317,7 +2314,7 @@ mod tests {
 
     #[test]
     fn extract_step_subassembly_keeps_its_imported_parent() {
-        use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+        use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
 
         let dir = folder("inserted-step-subassembly");
         let at = |x| [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [x, 0.0, 0.0, 1.0]];
@@ -2488,7 +2485,7 @@ mod tests {
         assert_eq!(out["copies"], json!([]), "{out}");
 
         // This design: Plate holds one linked Import feature, its subcomponent and joint are gone
-        let plate_features: Vec<&solidcraft_doc::Feature> = s.doc.features.iter().filter(|f| f.component == plate).collect();
+        let plate_features: Vec<&tanit_doc::Feature> = s.doc.features.iter().filter(|f| f.component == plate).collect();
         assert_eq!(plate_features.len(), 1);
         assert!(matches!(plate_features[0].kind, FeatureKind::Import { .. }));
         assert_eq!(s.doc.links.get(&plate).map(|l| l.feature), Some(plate_features[0].id));
@@ -2628,15 +2625,15 @@ mod tests {
         assert_eq!(out["warnings"], json!([]), "{out}");
         let st = s.model.state();
         let rail = st.bodies.iter().find(|b| b.name == "Rail").expect("the linked rail");
-        let names = solidcraft_doc::naming::face_names(rail);
+        let names = tanit_doc::naming::face_names(rail);
         let name_at = |p: [f64; 3]| {
-            let i = solidcraft_doc::appearance::face_index_at(rail, Vec3::new(p[0], p[1], p[2])).expect("a face of the rail there");
+            let i = tanit_doc::appearance::face_index_at(rail, Vec3::new(p[0], p[1], p[2])).expect("a face of the rail there");
             names[i].clone()
         };
         for (j, (joint, on)) in [("On top", top_at), ("On cut", cut_at)].into_iter().enumerate() {
             let inspected = run(&mut s, "joint.inspect", json!({"joint": joint}));
             assert_eq!(inspected["joints"][0]["errors"], json!([]), "{inspected}");
-            let solidcraft_doc::joints::Snap::Edge { face: Some(face), .. } = &s.doc.assembly.joints[j].a.snap else {
+            let tanit_doc::joints::Snap::Edge { face: Some(face), .. } = &s.doc.assembly.joints[j].a.snap else {
                 panic!("not an edge snap with its face: {:?}", s.doc.assembly.joints[j].a.snap);
             };
             assert_eq!(*face, name_at(on), "joint {joint} keeps the face it was picked on");
@@ -2656,12 +2653,12 @@ mod tests {
         let other_occ = s.doc.occurrence_of(other).map(|o| o.id).unwrap();
         let top = {
             let w = s.world_state().unwrap();
-            let m = solidcraft_kernel::measure(&w.body("PlateBody").unwrap().body).unwrap();
+            let m = tanit_kernel::measure(&w.body("PlateBody").unwrap().body).unwrap();
             [(m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.max.z]
         };
         let bottom = {
             let w = s.world_state().unwrap();
-            let m = solidcraft_kernel::measure(&w.body("OtherBody").unwrap().body).unwrap();
+            let m = tanit_kernel::measure(&w.body("OtherBody").unwrap().body).unwrap();
             [(m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.min.z]
         };
         run(
@@ -2709,13 +2706,13 @@ mod tests {
         assert_eq!(out["warnings"], json!([]), "{out}");
         let joint = run(&mut s, "joint.inspect", json!({"joint": "On post"}));
         assert_eq!(joint["joints"][0]["errors"], json!([]), "{joint}");
-        let solidcraft_doc::joints::Snap::Edge { edge: Some(edge), face: Some(face), .. } = &s.doc.assembly.joints[0].a.snap else {
+        let tanit_doc::joints::Snap::Edge { edge: Some(edge), face: Some(face), .. } = &s.doc.assembly.joints[0].a.snap else {
             panic!("not an edge snap with its edge and face: {:?}", s.doc.assembly.joints[0].a.snap);
         };
         let st = s.model.state();
         let post = st.bodies.iter().find(|b| b.name == "Post").expect("the linked post");
-        assert!(solidcraft_doc::naming::face_on_body(post, face, at).is_some(), "the face `{face}` is the post's");
-        assert!(solidcraft_doc::naming::find_edge(post, edge, at).is_ok(), "the edge `{edge}` is the post's");
+        assert!(tanit_doc::naming::face_on_body(post, face, at).is_some(), "the face `{face}` is the post's");
+        assert!(tanit_doc::naming::find_edge(post, edge, at).is_ok(), "the edge `{edge}` is the post's");
         assert!(s.model.results.iter().all(|r| r.error.is_none()));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2729,7 +2726,7 @@ mod tests {
     }
 
     fn total_volume(s: &Session) -> f64 {
-        s.world_state().unwrap().bodies.iter().map(|b| solidcraft_kernel::measure(&b.body).unwrap().volume).sum()
+        s.world_state().unwrap().bodies.iter().map(|b| tanit_kernel::measure(&b.body).unwrap().volume).sum()
     }
 
     #[test]
@@ -2844,7 +2841,7 @@ mod tests {
         let other_occ = s.doc.occurrence_of(other).map(|o| o.id).unwrap();
         let face = |s: &Session, body: &str, top: bool| {
             let w = s.world_state().unwrap();
-            let m = solidcraft_kernel::measure(&w.body(body).unwrap().body).unwrap();
+            let m = tanit_kernel::measure(&w.body(body).unwrap().body).unwrap();
             [(m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, if top { m.bbox.max.z } else { m.bbox.min.z }]
         };
         let (top, bottom) = (face(&s, "PlateBody", true), face(&s, "OtherBody", false));
@@ -2949,7 +2946,7 @@ mod tests {
         let after = row(&mut s);
         assert_eq!((&after["part_number"], &after["quantity"]), (&before["part_number"], &before["quantity"]), "{after}");
         let own = &s.doc.components.iter().find(|c| c.id == comp).unwrap().metadata;
-        assert_eq!(own.text(solidcraft_doc::metadata::PART_NUMBER_EXPRESSION), Some("'W-' + number(diameter, 0)"));
+        assert_eq!(own.text(tanit_doc::metadata::PART_NUMBER_EXPRESSION), Some("'W-' + number(diameter, 0)"));
         assert_eq!(own.bom_quantity(), Some("diameter * 2"));
         // Nothing comes along for the linked design's root, whose expressions are not copied.
         assert!(s.doc.params.iter().all(|p| p.name != "code"), "{:?}", s.doc.params);
@@ -3035,7 +3032,7 @@ mod tests {
     /// Whether the design file at `path` holds a rebuild cache.
     fn has_cache(path: &Path) -> bool {
         let bytes = std::fs::read(path).unwrap();
-        solidcraft_io::DesignContainerReader::from_written_bytes(&bytes).unwrap().has_model_cache()
+        tanit_io::DesignContainerReader::from_written_bytes(&bytes).unwrap().has_model_cache()
     }
 
     /// `assembly.sc`, saved in `dir`: a 2 x 3 x 4 Base of its own, a linked plate (10 x 20 x 5,
@@ -3155,10 +3152,10 @@ mod tests {
         let (block, import) = (out["component"].as_u64().unwrap(), out["feature"].as_u64().unwrap());
         assert_eq!(volumes(&s).into_values().collect::<Vec<_>>(), [1_000_000], "the part as read");
         // The import's check ends healing the part: here into a smaller block, to tell them apart
-        let healed = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(3.0, 3.0, 3.0)).unwrap();
+        let healed = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(3.0, 3.0, 3.0)).unwrap();
         let faces = healed.face_count();
-        let issue = solidcraft_kernel::ImportIssue {
-            kind: solidcraft_kernel::IssueKind::Repaired,
+        let issue = tanit_kernel::ImportIssue {
+            kind: tanit_kernel::IssueKind::Repaired,
             item: Some(1),
             part: String::new(),
             paths: Vec::new(),
@@ -3166,12 +3163,12 @@ mod tests {
             times: 1,
             detail: "healed SMLib's check failures".into(),
         };
-        let checks = solidcraft_kernel::ImportChecks::ended_for_tests(
+        let checks = tanit_kernel::ImportChecks::ended_for_tests(
             vec![issue],
-            vec![solidcraft_kernel::HealedBody { index: 0, body: healed, face_origin: vec![0; faces], face_source: (0..faces).collect() }],
+            vec![tanit_kernel::HealedBody { index: 0, body: healed, face_origin: vec![0; faces], face_source: (0..faces).collect() }],
         );
         let r = s.model.results.iter_mut().find(|r| r.id == import).unwrap();
-        r.import_report = Some(std::sync::Arc::new(solidcraft_kernel::ImportReport {
+        r.import_report = Some(std::sync::Arc::new(tanit_kernel::ImportReport {
             parts: 1,
             solids: 1,
             issues: Vec::new(),
@@ -3348,7 +3345,7 @@ mod tests {
         let mut part = Session::default();
         run(&mut part, "doc.open", json!({"path":file}));
         assert_eq!(volumes(&part).get("Spare"), Some(&125_000));
-        assert_eq!(part.doc.body_material("Spare"), solidcraft_doc::DEFAULT_MATERIAL);
+        assert_eq!(part.doc.body_material("Spare"), tanit_doc::DEFAULT_MATERIAL);
         assert_eq!(part.doc.appearances.bodies["Spare"].color, [18, 52, 86]);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -3554,9 +3551,9 @@ mod tests {
         let top = {
             let st = s.model.state();
             let body = st.bodies.iter().find(|b| s.doc.model_body_component(b) == copy && b.name.starts_with("PlateBody")).unwrap();
-            let m = solidcraft_kernel::measure(&body.body).unwrap();
-            let w = solidcraft_doc::joints::occurrence_world(&s.doc, copy_occ);
-            solidcraft_doc::apply_point(&w, Vec3::new((m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.max.z))
+            let m = tanit_kernel::measure(&body.body).unwrap();
+            let w = tanit_doc::joints::occurrence_world(&s.doc, copy_occ);
+            tanit_doc::apply_point(&w, Vec3::new((m.bbox.min.x + m.bbox.max.x) / 2.0, (m.bbox.min.y + m.bbox.max.y) / 2.0, m.bbox.max.z))
         };
         run(
             &mut s,
@@ -3933,13 +3930,13 @@ mod tests {
     #[test]
     fn a_solid_the_kernel_cannot_measure_is_compared_by_its_box_and_counts() {
         // As a body read from STEP whose pieces integrate to no volume ("no mass")
-        let refused = || Err(solidcraft_kernel::KernelError::Invalid("no mass".into()));
+        let refused = || Err(tanit_kernel::KernelError::Invalid("no mass".into()));
         let bodies = boxes(&["A", "B"]).model.state().bodies.clone();
         let again = boxes(&["A", "B"]).model.state().bodies.clone();
-        let mut moved = solidcraft_doc::IDENTITY;
+        let mut moved = tanit_doc::IDENTITY;
         moved[3][1] = 5.0;
-        let moved = solidcraft_kernel::transform_matrix(&bodies[0].body, moved).unwrap();
-        let unmeasured = |b: &solidcraft_kernel::Body| Shape::from_measure(b, refused()).unwrap();
+        let moved = tanit_kernel::transform_matrix(&bodies[0].body, moved).unwrap();
+        let unmeasured = |b: &tanit_kernel::Body| Shape::from_measure(b, refused()).unwrap();
         assert!(unmeasured(&bodies[0].body).matches(&unmeasured(&again[0].body)));
         assert!(!unmeasured(&bodies[0].body).matches(&unmeasured(&moved)));
         assert!(!unmeasured(&bodies[0].body).matches(&unmeasured(&bodies[1].body)));
@@ -3966,7 +3963,7 @@ mod tests {
     fn mass(s: &Session) -> [i64; 5] {
         let (mut volume, mut area, mut moment) = (0.0, 0.0, [0.0; 3]);
         for b in s.world_state().unwrap().bodies.iter() {
-            let m = solidcraft_kernel::measure(&b.body).unwrap();
+            let m = tanit_kernel::measure(&b.body).unwrap();
             volume += m.volume;
             area += m.area;
             for (sum, c) in moment.iter_mut().zip([m.centroid.x, m.centroid.y, m.centroid.z]) {
@@ -4061,7 +4058,7 @@ mod tests {
             .collect();
         assert_eq!(names.len(), 3, "{out}");
         for name in &names {
-            assert!(!solidcraft_io::vfs::is_windows_device_name(name), "{name} is a Windows device");
+            assert!(!tanit_io::vfs::is_windows_device_name(name), "{name} is a Windows device");
             assert!(name.len() <= 255, "{} bytes", name.len());
             assert!(dir.join(name).is_file(), "{name}");
         }
@@ -4084,7 +4081,7 @@ mod tests {
         run(&mut s, "file.save", json!({"path": dir.join("rig.sc")}));
         let out = s.execute("component.split_all", &json!({})).unwrap_or_else(|e| panic!("{e}"));
         let files: Vec<PathBuf> = out["parts"].as_array().unwrap().iter().map(|p| PathBuf::from(p["path"].as_str().unwrap())).collect();
-        let keys: std::collections::BTreeSet<String> = files.iter().map(|f| solidcraft_io::vfs::name_key(&f.to_string_lossy())).collect();
+        let keys: std::collections::BTreeSet<String> = files.iter().map(|f| tanit_io::vfs::name_key(&f.to_string_lossy())).collect();
         assert_eq!(keys.len(), 2, "{files:?}");
         // Each part file holds its own component's box.
         for (file, (body, volume)) in files.iter().zip([("H10", 1_000_000), ("H20", 2_000_000)]) {
@@ -4297,7 +4294,7 @@ mod tests {
             // Each part file's document.json and other authored parts, as a link fingerprints
             // them: each save writes its caches anew, so the bytes of two saves can differ.
             let read = |s: &Session| {
-                s.doc.links.values().map(|l| solidcraft_io::design_content_sha256(&std::fs::read(&l.path).unwrap()).unwrap()).collect::<Vec<_>>()
+                s.doc.links.values().map(|l| tanit_io::design_content_sha256(&std::fs::read(&l.path).unwrap()).unwrap()).collect::<Vec<_>>()
             };
             let files = read(&s);
 
@@ -4423,7 +4420,7 @@ mod tests {
             let face = {
                 let st = s.world_state().unwrap();
                 let b = &st.bodies[0];
-                let i = solidcraft_doc::appearance::face_index_at(b, Vec3::new(105.0, 5.0, 0.0)).unwrap();
+                let i = tanit_doc::appearance::face_index_at(b, Vec3::new(105.0, 5.0, 0.0)).unwrap();
                 json!({"type": "face", "body": b.name, "index": i, "point": [105, 5, 0]})
             };
             run(&mut s, "named_selection.save", json!({"name": "Top", "items": [face]}));

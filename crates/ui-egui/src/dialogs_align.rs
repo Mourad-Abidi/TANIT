@@ -1,7 +1,7 @@
 //! The Align dialog's command: what each From and To pick stands for, and the bodies it moves.
 use serde_json::{Value, json};
-use solidcraft_engine::doc::Mat;
-use solidcraft_engine::{Sel, Session};
+use tanit_engine::doc::Mat;
+use tanit_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::dialogs::{Dialog, Kind, Vec3, construct_ref, plane_value, sels};
@@ -211,8 +211,8 @@ enum Round {
 /// `sel` as a round pick: what it is, and the rim that stands for it (the circular edge itself;
 /// an end face's rim; the rim of a side face nearest the pick). `None` for anything not round.
 fn round_pick(s: &Session, sel: &Sel) -> Option<(Round, Sel)> {
-    use solidcraft_engine::geom::prelude::*;
-    use solidcraft_engine::kernel::{self, FaceSurface};
+    use tanit_engine::geom::prelude::*;
+    use tanit_engine::kernel::{self, FaceSurface};
     let (body, index, point) = match sel {
         Sel::Edge { .. } if is_round(s, sel) => return Some((Round::Rim, sel.clone())),
         Sel::Face { body, index, point } => (body, *index, *point),
@@ -254,13 +254,13 @@ fn is_round(s: &Session, sel: &Sel) -> bool {
 
 /// Whether edge `index` of `body` is a circle by its exact curve, whatever the display mesh draws.
 fn is_circle(s: &Session, body: &str, index: usize) -> bool {
-    use solidcraft_engine::kernel;
+    use tanit_engine::kernel;
     let st = crate::open_meshing::session_world(s);
     st.body(body).is_some_and(|b| matches!(kernel::guard("align edge circle", || Ok(kernel::edge_circle(&b.body, index))), Ok(Some(_))))
 }
 
 fn is_cylinder(s: &Session, body: &str, index: usize) -> bool {
-    use solidcraft_engine::kernel::{self, FaceSurface};
+    use tanit_engine::kernel::{self, FaceSurface};
     let st = crate::open_meshing::session_world(s);
     st.body(body).is_some_and(|b| {
         matches!(kernel::guard("align face surface", || Ok(kernel::face_surface(&b.body, index))), Ok(Some(FaceSurface::Cylinder { .. })))
@@ -288,7 +288,7 @@ fn frame_on(s: &Session, body: &str, moved: &[String], mut param: Value) -> Opti
 /// The open Align dialog's From and To faces and edges, each with the colour the view draws it in.
 pub(crate) fn coloured_picks(app: &SolveApp) -> Vec<(Sel, egui::Color32)> {
     let Some(d) = app.dialog.as_ref().filter(|d| matches!(d.kind, Kind::Align { .. })) else { return Vec::new() };
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let geometry = |sel: &&Sel| matches!(sel, Sel::Face { .. } | Sel::Edge { .. });
     [(1, t.bend_down), (2, t.bend_up)]
         .into_iter()
@@ -311,8 +311,8 @@ pub(crate) fn faces_over_snaps(app: &SolveApp) -> bool {
 /// the same body that bounds that face. A point there would only slide the part, never turn it to
 /// the face. A vertex, a hole's centre, an edge's end and a sketch curve's points
 /// stay points, as does a centre or middle that another face or body woke.
-pub(crate) fn snap_as_face(app: &SolveApp, at: Vec3, kind: solidcraft_engine::snap::SnapKind, face: &crate::viewport::Hit) -> bool {
-    use solidcraft_engine::snap::SnapKind;
+pub(crate) fn snap_as_face(app: &SolveApp, at: Vec3, kind: tanit_engine::snap::SnapKind, face: &crate::viewport::Hit) -> bool {
+    use tanit_engine::snap::SnapKind;
     let crate::viewport::Hit::Face { body, index, .. } = face else { return false };
     if !matches!(kind, SnapKind::FaceCentre | SnapKind::Middle) || !faces_over_snaps(app) {
         return false;
@@ -336,10 +336,10 @@ pub(crate) fn picked_both(app: &SolveApp) -> bool {
 }
 
 /// The move a previewed `solid.align` (`cmds`, run on `s` into `p`) makes of its bodies in the
-/// world: the feature's own ([`solidcraft_engine::doc::align_motion`]) taken out of the bodies'
+/// world: the feature's own ([`tanit_engine::doc::align_motion`]) taken out of the bodies'
 /// frame. `None` for other commands.
-pub(crate) fn world_motion(s: &Session, p: &solidcraft_engine::Preview, cmds: &[(String, Value)]) -> Option<Mat> {
-    use solidcraft_engine::doc::{align_motion, mat_inverse, mat_mul};
+pub(crate) fn world_motion(s: &Session, p: &tanit_engine::Preview, cmds: &[(String, Value)]) -> Option<Mat> {
+    use tanit_engine::doc::{align_motion, mat_inverse, mat_mul};
     let [(command, params)] = cmds else { return None };
     if command != "solid.align" {
         return None;
@@ -351,7 +351,7 @@ pub(crate) fn world_motion(s: &Session, p: &solidcraft_engine::Preview, cmds: &[
     let bodies: Vec<&str> = params.get("bodies")?.as_array()?.iter().filter_map(Value::as_str).collect();
     let frames = s.placed_document().body_frames_with_source(&s.model.state());
     let frame_of =
-        |body: &str| frames.iter().find(|(world, own, ..)| world == body || own == body).map_or(solidcraft_engine::doc::IDENTITY, |(.., m)| *m);
+        |body: &str| frames.iter().find(|(world, own, ..)| world == body || own == body).map_or(tanit_engine::doc::IDENTITY, |(.., m)| *m);
     // Bodies in differently placed frames each move otherwise in the world: no one move to ease.
     let frame = frame_of(bodies.first()?);
     if bodies.iter().any(|b| frame_of(b) != frame) || p.replies.first()?.get("changed_bodies")?.as_array()?.len() != bodies.len() {
@@ -364,7 +364,7 @@ pub(crate) fn world_motion(s: &Session, p: &solidcraft_engine::Preview, cmds: &[
 /// shows at `t` (0 to 1 of its time), eased out: the turn by the shortest arc, `centre` (the moved
 /// bodies' middle) along a straight line. At 1, `to` itself.
 pub(crate) fn eased_pose(from: &Mat, to: &Mat, centre: Vec3, t: f64) -> Mat {
-    solidcraft_kernel::affine::eased_pose(from, to, centre.into(), t)
+    tanit_kernel::affine::eased_pose(from, to, centre.into(), t)
 }
 
 /// Whether moves `a` and `b` differ too little to be seen moving between (0.01 mm, 1e-4 per

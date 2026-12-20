@@ -10,7 +10,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use solidcraft_doc::drawing::symbol::Piece;
+use tanit_doc::drawing::symbol::Piece;
 
 use super::drawing_dimension::CandidateResult;
 use super::drawing_note::{AnchorParam, FieldResult};
@@ -22,7 +22,7 @@ pub struct SymbolIdParam(pub u64);
 impl<'de> Deserialize<'de> for SymbolIdParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(SymbolIdParam).ok_or_else(|| D::Error::custom("must be a symbol's id")),
+            Value::String(s) => tanit_doc::ids::decode(&s).map(SymbolIdParam).ok_or_else(|| D::Error::custom("must be a symbol's id")),
             _ => Err(D::Error::custom("must be a symbol's id")),
         }
     }
@@ -44,7 +44,7 @@ pub struct PlacementIdParam(pub u64);
 impl<'de> Deserialize<'de> for PlacementIdParam {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         match Value::deserialize(d)? {
-            Value::String(s) => solidcraft_doc::ids::decode(&s).map(PlacementIdParam).ok_or_else(|| D::Error::custom("must be a placed symbol's id")),
+            Value::String(s) => tanit_doc::ids::decode(&s).map(PlacementIdParam).ok_or_else(|| D::Error::custom("must be a placed symbol's id")),
             _ => Err(D::Error::custom("must be a placed symbol's id")),
         }
     }

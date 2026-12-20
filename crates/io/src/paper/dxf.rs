@@ -23,7 +23,7 @@
 //!   input. The 64 MiB output and 1,000,000-entity limits stay.
 
 use cad_values::Seg2;
-use solidcraft_geom::paper::{Item, ObjectKind, Prepared};
+use tanit_geom::paper::{Item, ObjectKind, Prepared};
 
 use super::{LineRole, dashed_role};
 use crate::dxf_out::{

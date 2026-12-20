@@ -2,7 +2,7 @@
 
 use cad_geom::det::DetMath;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -78,7 +78,7 @@ fn split_a_face_by_a_spline_along_its_exact_shape() {
     let mut doc: serde_json::Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     let split = doc["features"].as_array_mut().unwrap().iter_mut().rev().find(|f| f["type"] == "split_face").unwrap();
     split["drawn_polylines"] = Value::Bool(true);
-    let mut old = crate::session_new(solidcraft_doc::Document::from_json(&doc.to_string()).unwrap());
+    let mut old = crate::session_new(tanit_doc::Document::from_json(&doc.to_string()).unwrap());
     assert!(edges(&mut old) > 40, "{}", edges(&mut old));
     assert_eq!(faces_volume(&mut old, "B").0, 7);
 }
@@ -177,8 +177,8 @@ fn split_pieces_count_and_move_apart() {
 fn face_at(s: &Session, b: &str, p: [f64; 3]) -> (usize, String) {
     let st = s.model.state();
     let body = st.body(b).unwrap();
-    let i = solidcraft_doc::appearance::face_index_at(body, solidcraft_kernel::api::record::Vec3::new(p[0], p[1], p[2])).unwrap();
-    (i, solidcraft_doc::naming::face_names(body)[i].clone())
+    let i = tanit_doc::appearance::face_index_at(body, tanit_kernel::api::record::Vec3::new(p[0], p[1], p[2])).unwrap();
+    (i, tanit_doc::naming::face_names(body)[i].clone())
 }
 
 /// The faces of body `b` with a look of their own, and the colour.
@@ -208,7 +208,7 @@ fn disc_in_top() -> Session {
 fn split_face_names_its_pieces_by_their_side_of_the_tool() {
     let s = disc_in_top();
     let split = s.doc.find_feature("Cut").unwrap().id;
-    let top = solidcraft_doc::naming::strip_piece(&face_at(&s, "B", [20., 15., 20.]).1).to_string();
+    let top = tanit_doc::naming::strip_piece(&face_at(&s, "B", [20., 15., 20.]).1).to_string();
     assert_eq!(face_at(&s, "B", [20., 15., 20.]).1, format!("{top}#[F{split}:split:in]"));
     assert_eq!(face_at(&s, "B", [5., 5., 20.]).1, format!("{top}#[F{split}:split:out]"));
 
@@ -275,12 +275,12 @@ fn a_design_saved_before_finds_split_pieces_by_their_former_names() {
     let raised = faces_volume(&mut s, "B").1;
     assert!((raised - (24000.0 + std::f64::consts::PI * 25.0 * 2.0)).abs() < 1e-6 * raised, "{raised}");
     let (disc, name) = face_at(&s, "B", [20., 15., 22.]);
-    let top = solidcraft_doc::naming::strip_piece(&name).to_string();
+    let top = tanit_doc::naming::strip_piece(&name).to_string();
     let k = s.doc.features.iter().position(|f| f.name == "Raise").unwrap();
     // As an older build saved the Offset Face's pick: the disc by the top's bare name.
-    let mut old: solidcraft_doc::Document = (*s.doc).clone();
+    let mut old: tanit_doc::Document = (*s.doc).clone();
     old.features[k].face_names = vec![top.clone()];
-    let mut t = crate::session_new(solidcraft_doc::Document::from_json(&old.to_json()).unwrap());
+    let mut t = crate::session_new(tanit_doc::Document::from_json(&old.to_json()).unwrap());
     t.refresh();
     assert!(t.model.results.iter().all(|r| r.error.is_none()), "{:?}", t.model.results);
     assert!((faces_volume(&mut t, "B").1 - raised).abs() < 1e-9 * raised);
@@ -290,9 +290,7 @@ fn a_design_saved_before_finds_split_pieces_by_their_former_names() {
     let mut sides: Vec<String> = [[0., 15., 10.], [40., 15., 10.], [20., 0., 10.], [20., 30., 10.]].iter().map(|p| face_at(&s, "B", *p).1).collect();
     sides.sort();
     let ring_old = format!("{top}#[{}]", sides.join(","));
-    let at = |n: &str, p: [f64; 3]| {
-        solidcraft_doc::naming::locate_face(&st, n, solidcraft_kernel::api::record::Vec3::new(p[0], p[1], p[2])).map(|h| h.face)
-    };
+    let at = |n: &str, p: [f64; 3]| tanit_doc::naming::locate_face(&st, n, tanit_kernel::api::record::Vec3::new(p[0], p[1], p[2])).map(|h| h.face);
     assert_eq!(at(&ring_old, [2., 2., 20.]), Some(ring));
     assert_eq!(at(&top, [20., 15., 22.]), Some(disc));
 }
@@ -311,7 +309,7 @@ const SPLIT_TWICE_049: &str = r#"{"features":[{"axis":[0.0,0.0,1.0],"base":[0.0,
 /// be picked again.
 #[test]
 fn a_design_saved_before_finds_pieces_of_split_pieces_by_their_former_names() {
-    let old = solidcraft_doc::Document::from_json(SPLIT_TWICE_049).unwrap();
+    let old = tanit_doc::Document::from_json(SPLIT_TWICE_049).unwrap();
     let mut t = crate::session_new(old.clone());
     t.refresh();
     let errors: Vec<_> = t.model.results.iter().filter_map(|r| r.error.as_ref()).collect();
@@ -422,8 +420,8 @@ fn split_face_by_a_3d_spline_across_a_curved_sheet() {
     let near_enough = |a: f64, b: f64| (a - b).abs() <= 2e-3 * b;
     assert!(near_enough(a[0], near) && near_enough(a[1], sheet_area() - near), "{a:?} against {near} and {}", sheet_area() - near);
     assert!(close(a[0] + a[1], sheet_area()));
-    let solidcraft_doc::FeatureKind::SplitFace { wires, direction, .. } = &s.doc.features.last().unwrap().kind else { panic!("a Split Face") };
-    assert_eq!((wires.clone(), direction.map(|d| d.0)), (vec![w], Some(solidcraft_kernel::api::record::Vec3::Y)));
+    let tanit_doc::FeatureKind::SplitFace { wires, direction, .. } = &s.doc.features.last().unwrap().kind else { panic!("a Split Face") };
+    assert_eq!((wires.clone(), direction.map(|d| d.0)), (vec![w], Some(tanit_kernel::api::record::Vec3::Y)));
 }
 
 /// A direction's length does not matter: the spline above swept along [0, 1e-13, 0] makes the
@@ -441,8 +439,8 @@ fn a_tiny_split_direction_splits_as_its_unit_direction() {
     let near = R * (10.0 * half() + (R * R * half() - 20.0 * 21.0) / 80.0);
     assert_eq!(a.len(), 2, "{a:?}");
     assert!((a[0] - near).abs() <= 2e-3 * near, "{a:?} against {near}");
-    let solidcraft_doc::FeatureKind::SplitFace { direction, .. } = &s.doc.features.last().unwrap().kind else { panic!("a Split Face") };
-    assert_eq!(direction.map(|d| d.0), Some(solidcraft_kernel::api::record::Vec3::new(0.0, 1e-13, 0.0)));
+    let tanit_doc::FeatureKind::SplitFace { direction, .. } = &s.doc.features.last().unwrap().kind else { panic!("a Split Face") };
+    assert_eq!(direction.map(|d| d.0), Some(tanit_kernel::api::record::Vec3::new(0.0, 1e-13, 0.0)));
 }
 
 /// A flat sketch's lines are swept along their direction's unit vector too: [0, 0, 1e-13] cuts the
@@ -458,8 +456,8 @@ fn a_tiny_split_direction_on_a_flat_sketch_splits_as_its_unit_direction() {
     let (f, v) = faces_volume(&mut s, "B");
     assert_eq!(f, 8, "two lines make three pieces of the top");
     assert!((v - 24000.0).abs() < 1e-6 * 24000.0, "{v}");
-    let solidcraft_doc::FeatureKind::SplitFace { direction, .. } = &s.doc.features.last().unwrap().kind else { panic!("a Split Face") };
-    assert_eq!(direction.map(|d| d.0), Some(solidcraft_kernel::api::record::Vec3::new(0.0, 0.0, 1e-13)));
+    let tanit_doc::FeatureKind::SplitFace { direction, .. } = &s.doc.features.last().unwrap().kind else { panic!("a Split Face") };
+    assert_eq!(direction.map(|d| d.0), Some(tanit_kernel::api::record::Vec3::new(0.0, 0.0, 1e-13)));
 }
 
 /// A design that holds a zero direction (the command never saves one) is refused when it is
@@ -467,11 +465,9 @@ fn a_tiny_split_direction_on_a_flat_sketch_splits_as_its_unit_direction() {
 #[test]
 fn a_saved_zero_split_direction_is_refused_not_replaced_by_the_normal() {
     let zeroed = |s: &Session| {
-        let mut doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-        let Some(solidcraft_doc::FeatureKind::SplitFace { direction, .. }) = doc.features.last_mut().map(|f| &mut f.kind) else {
-            panic!("a Split Face")
-        };
-        *direction = Some(solidcraft_doc::Dir(solidcraft_kernel::api::record::Vec3::new(0.0, 0.0, 0.0)));
+        let mut doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let Some(tanit_doc::FeatureKind::SplitFace { direction, .. }) = doc.features.last_mut().map(|f| &mut f.kind) else { panic!("a Split Face") };
+        *direction = Some(tanit_doc::Dir(tanit_kernel::api::record::Vec3::new(0.0, 0.0, 0.0)));
         let reopened = crate::session_new(doc);
         let id = reopened.doc.features.last().unwrap().id;
         reopened.model.result(id).and_then(|r| r.error.clone())
@@ -549,9 +545,9 @@ fn split_face_by_3d_curves_refuses_a_tangent_sweep_and_a_miss() {
 /// and the top is picked where it is shown, at world x = 120, as every face pick is (#30845).
 #[test]
 fn split_face_by_a_3d_line_on_a_placed_body() {
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_kernel::api::record::Vec3;
     let mut s = boxed();
-    s.doc_mut().body_offsets.insert("B".into(), solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert("B".into(), tanit_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Marks"}));
     run(&mut s, "sketch.options", json!({"sketch_3d": true}));
@@ -607,7 +603,7 @@ fn a_flat_sketch_in_a_turned_component_splits_along_a_world_direction() {
 /// fell elsewhere (1258 and 2342 mm²).
 #[test]
 fn split_face_by_a_top_level_sketch_on_a_moved_and_turned_part() {
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_kernel::api::record::Vec3;
     let mut s = crate::session();
     let part = run(&mut s, "component.create", json!({"name": "Part", "grounded": false}));
     run(&mut s, "solid.box", json!({"length": 60, "width": 60, "height": 20, "body_name": "Plate"}));
@@ -615,8 +611,8 @@ fn split_face_by_a_top_level_sketch_on_a_moved_and_turned_part() {
     run(&mut s, "occurrence.move", json!({"occurrence": part["occurrence"], "translate": [30, 5, 2], "axis": [1, 2, 0], "angle": "35 deg"}));
     run(&mut s, "component.capture_position", json!({}));
     let placed = s.doc.component_transform(part["component"].as_u64().unwrap());
-    let at = |x: f64, y: f64, z: f64| solidcraft_doc::apply_point(&placed, Vec3::new(x, y, z));
-    let (o, x, y) = (at(20.0, 20.0, 20.0), solidcraft_doc::apply_vector(&placed, Vec3::X), solidcraft_doc::apply_vector(&placed, Vec3::Y));
+    let at = |x: f64, y: f64, z: f64| tanit_doc::apply_point(&placed, Vec3::new(x, y, z));
+    let (o, x, y) = (at(20.0, 20.0, 20.0), tanit_doc::apply_vector(&placed, Vec3::X), tanit_doc::apply_vector(&placed, Vec3::Y));
     run(&mut s, "sketch.create", json!({"plane": {"origin": [o.x, o.y, o.z], "x_dir": [x.x, x.y, x.z], "y_dir": [y.x, y.y, y.z]}, "name": "Cuts"}));
     run(&mut s, "sketch.line", json!({"points": [[-30, 0], [50, 0]]}));
     run(&mut s, "sketch.finish", json!({}));
@@ -671,7 +667,7 @@ fn body_faces(s: &mut Session, b: &str) -> Vec<f64> {
 /// Moving another body, or setting the same offset again, leaves the split as it was.
 #[test]
 fn split_face_by_a_3d_line_follows_its_body_offset() {
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_kernel::api::record::Vec3;
     let mut s = boxed();
     run(&mut s, "solid.box", json!({"corner": [100, 0, 0], "length": 10, "width": 10, "height": 10, "body_name": "Other"}));
     run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Marks"}));
@@ -682,7 +678,7 @@ fn split_face_by_a_3d_line_follows_its_body_offset() {
     let a = body_faces(&mut s, "B");
     assert!(close(a[0], 300.0) && close(a[5], 900.0), "{a:?}");
 
-    let offset = solidcraft_doc::rigid(Vec3::new(2.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
+    let offset = tanit_doc::rigid(Vec3::new(2.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
     s.doc_mut().body_offsets.insert("B".into(), offset);
     s.refresh();
     assert!(s.model.last_recomputed >= 1, "the split is built again");
@@ -693,7 +689,7 @@ fn split_face_by_a_3d_line_follows_its_body_offset() {
 
     // The same placement: nothing is built again.
     s.doc_mut().body_offsets.insert("B".into(), offset);
-    s.doc_mut().body_offsets.insert("Other".into(), solidcraft_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert("Other".into(), tanit_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     assert_eq!(s.model.last_recomputed, 0, "an unchanged placement of B reuses the split");
     let a = body_faces(&mut s, "B");
@@ -706,7 +702,7 @@ fn split_face_by_a_3d_line_follows_its_body_offset() {
 /// the split as it was.
 #[test]
 fn split_face_by_a_flat_sketch_line_follows_its_body_offset() {
-    use solidcraft_kernel::api::record::Vec3;
+    use tanit_kernel::api::record::Vec3;
     let mut s = boxed();
     run(&mut s, "solid.box", json!({"corner": [100, 0, 0], "length": 10, "width": 10, "height": 10, "body_name": "Other"}));
     run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Cuts"}));
@@ -716,7 +712,7 @@ fn split_face_by_a_flat_sketch_line_follows_its_body_offset() {
     let a = body_faces(&mut s, "B");
     assert!(close(a[0], 300.0) && close(a[5], 900.0), "{a:?}");
 
-    let offset = solidcraft_doc::rigid(Vec3::new(2.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
+    let offset = tanit_doc::rigid(Vec3::new(2.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0);
     s.doc_mut().body_offsets.insert("B".into(), offset);
     s.refresh();
     assert!(s.model.last_recomputed >= 1, "the split is built again");
@@ -724,12 +720,12 @@ fn split_face_by_a_flat_sketch_line_follows_its_body_offset() {
     let incremental = body_faces(&mut s, "B");
     assert_eq!(incremental.len(), 7, "{incremental:?}");
     assert!(close(incremental[0], 240.0) && close(incremental[5], 960.0), "{incremental:?}");
-    let mut fresh = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let mut fresh = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let fresh = body_faces(&mut fresh, "B");
     assert_eq!(fresh.len(), incremental.len(), "{fresh:?} against {incremental:?}");
     assert!(fresh.iter().zip(&incremental).all(|(a, b)| close(*a, *b)), "{fresh:?} against {incremental:?}");
 
-    s.doc_mut().body_offsets.insert("Other".into(), solidcraft_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert("Other".into(), tanit_doc::rigid(Vec3::new(0.0, 50.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     assert_eq!(s.model.last_recomputed, 0, "an unchanged placement of B reuses the split");
     let a = body_faces(&mut s, "B");
@@ -775,13 +771,13 @@ fn a_canopy_split_by_a_closed_3d_spline_computes_each_polar_box_once() {
     pts.push(pts[0]);
     run(&mut s, "sketch.spline3d", json!({"points": pts}));
     run(&mut s, "sketch.finish", json!({}));
-    let built = solidcraft_kernel::polar_boxes_built();
+    let built = tanit_kernel::polar_boxes_built();
     run(
         &mut s,
         "solid.split_face",
         json!({"faces": [[0.0, 890.0, 1200.0 - 10.0 - 390.0 / 32.0]], "body": "Canopy", "sketch": "Window", "loops": true, "direction": [0, 1, 0]}),
     );
-    let boxes = solidcraft_kernel::polar_boxes_built() - built;
+    let boxes = tanit_kernel::polar_boxes_built() - built;
     let f = run(&mut s, "model.faces", json!({"body": "Canopy"}));
     let mut a: Vec<f64> = f["faces"].as_array().cloned().unwrap_or_default().iter().map(|x| x["area"].as_f64().unwrap_or(f64::NAN)).collect();
     a.sort_by(f64::total_cmp);

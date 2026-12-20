@@ -4,14 +4,14 @@
 use cad_geom::det;
 use cad_geom::det::DetMath;
 
-extern crate solidcraft_kernel_solidcore as solidcraft_kernel;
+extern crate tanit_kernel_solidcore as tanit_kernel;
 
-use solidcraft_geom::prelude::*;
 use std::f64::consts::PI;
+use tanit_geom::prelude::*;
 
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
-use solidcraft_kernel::history::FaceOrigin;
-use solidcraft_kernel::*;
+use tanit_kernel::history::FaceOrigin;
+use tanit_kernel::*;
 
 const RADIUS: f64 = 24.0;
 const CENTRE: f64 = -10.0;
@@ -62,8 +62,8 @@ fn shell_of_a_revolved_barrel() {
     for turn in [0.0, 1.0, 2.5, 4.0] {
         let (c, s) = (det::cos(turn), det::sin(turn));
         assert!(
-            barrel.classify_point(Vec3::new(13.8 * c, 13.8 * s, HALF_HEIGHT)).unwrap() == solidcraft_kernel::PointClass::Inside
-                && barrel.classify_point(Vec3::new(14.2 * c, 14.2 * s, HALF_HEIGHT)).unwrap() == solidcraft_kernel::PointClass::Outside
+            barrel.classify_point(Vec3::new(13.8 * c, 13.8 * s, HALF_HEIGHT)).unwrap() == tanit_kernel::PointClass::Inside
+                && barrel.classify_point(Vec3::new(14.2 * c, 14.2 * s, HALF_HEIGHT)).unwrap() == tanit_kernel::PointClass::Outside
         );
     }
     let result = shell(&barrel, &[Vec3::new(0.0, 0.0, 2.0 * HALF_HEIGHT)], 2.0).unwrap();
@@ -140,7 +140,7 @@ fn issue_32126_shell_open_narrow_cavity_on_large_block() {
             }
         };
         let sb = smlib_body(&shelled).unwrap();
-        let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+        let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
         if !report.is_valid() {
             failures.push(format!("{label}: check failed: {}", report.text));
             continue;
@@ -221,7 +221,7 @@ fn issue_32354_shell_large_round_far_from_origin() {
             match shell(&rounded, &[base], t) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if !report.is_valid() {
                         failures.push(format!("cone_cap {pose_name}: invalid: {}", report.text));
                     } else {
@@ -248,7 +248,7 @@ fn issue_32354_shell_large_round_far_from_origin() {
             match shell(&rounded, &[top], tc) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if !report.is_valid() {
                         failures.push(format!("{tag} {pose_name}: invalid: {}", report.text));
                     } else {
@@ -292,7 +292,7 @@ fn issue_32354_shell_large_round_far_from_origin() {
             match shell(&rounded, &[bottom], tc) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if !report.is_valid() {
                         failures.push(format!("{tag} {pose_name}: invalid: {}", report.text));
                     } else {
@@ -374,7 +374,7 @@ fn issue_32441_shell_after_step_rounded_hole_and_boss() {
             match shell(&part, &[], wall) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if report.is_valid() {
                         let got = sb.volume(1e-7).unwrap();
                         if !got.is_finite() || (got - want).abs() > 1e-5 * want {
@@ -399,7 +399,7 @@ fn issue_32441_shell_after_step_rounded_hole_and_boss() {
             match shell(&part, &[], wall) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if report.is_valid() {
                         let got = sb.volume(1e-7).unwrap();
                         if !got.is_finite() || (got - want).abs() > 1e-5 * want {
@@ -424,7 +424,7 @@ fn issue_32441_shell_after_step_rounded_hole_and_boss() {
             match shell(&part, &[open_pt], 0.8) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if report.is_valid() {
                         let got = sb.volume(1e-7).unwrap();
                         if !got.is_finite() || (got - want).abs() > 1e-5 * want {
@@ -456,7 +456,7 @@ fn issue_32441_shell_after_step_rounded_hole_and_boss() {
         match shell(&part, &[], t) {
             Ok(shelled) => {
                 let sb = smlib_body(&shelled).unwrap();
-                let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                 if report.is_valid() {
                     let got = sb.volume(1e-7).unwrap();
                     if !got.is_finite() || (got - want).abs() > 1e-5 * want {
@@ -484,7 +484,7 @@ fn issue_32441_shell_after_step_rounded_hole_and_boss() {
         match shell(&part, &[], t) {
             Ok(shelled) => {
                 let sb = smlib_body(&shelled).unwrap();
-                let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                 if report.is_valid() {
                     let got = sb.volume(1e-7).unwrap();
                     if !got.is_finite() || (got - want).abs() > 1e-5 * want {
@@ -578,7 +578,7 @@ fn issue_32555_shell_open_plate_slot_through_rounded_bottom_edge() {
             match shell(&slotted, &[Vec3::new(20.0, 10.0, 12.0)], wall) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if !report.is_valid() {
                         failures.push(format!("r={r} h={h} t={wall}: invalid: {}", report.text));
                     } else {
@@ -666,7 +666,7 @@ fn issue_32553_shell_slot_floor_just_past_round_inset() {
             match shell(&slotted, &[Vec3::new(20.0, 10.0, 12.0)], wall) {
                 Ok(shelled) => {
                     let sb = smlib_body(&shelled).unwrap();
-                    let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+                    let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
                     if !report.is_valid() {
                         failures.push(format!("r={r} h={h} t={wall}: invalid: {}", report.text));
                     } else {
@@ -700,7 +700,7 @@ fn shell_30027<E: std::fmt::Display>(tag: &str, rounded: std::result::Result<Bod
     match shell(&body, &[open], wall) {
         Ok(shelled) => {
             let sb = smlib_body(&shelled).unwrap();
-            let report = sb.check(solidcraft_smlib::CheckLevel::All).unwrap();
+            let report = sb.check(tanit_smlib::CheckLevel::All).unwrap();
             if !shelled.validity().is_empty() || !report.is_valid() {
                 failures.push(format!("{tag}: invalid: {:?} {}", shelled.validity(), report.text.lines().next().unwrap_or("")));
             } else {

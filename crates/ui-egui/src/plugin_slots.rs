@@ -16,7 +16,7 @@ use crate::{SolveApp, plugins, ui_kit};
 #[cfg(not(target_arch = "wasm32"))]
 const WATCH_MS: u64 = 2000;
 #[cfg(not(target_arch = "wasm32"))]
-use solidcraft_engine::plugin::UiSlot;
+use tanit_engine::plugin::UiSlot;
 
 #[derive(Clone)]
 pub(crate) struct Item {
@@ -134,7 +134,7 @@ fn declared(plugin: &plugins::Plugin) -> Vec<Item> {
                 }
             };
             let command = format!("{}.{}", plugin.id, entry.name);
-            if solidcraft_engine::find_command(&command).is_some() {
+            if tanit_engine::find_command(&command).is_some() {
                 continue;
             }
             if items.iter().any(|item: &Item| item.command == command && item.slot == slot) {
@@ -152,7 +152,7 @@ fn declared(plugin: &plugins::Plugin) -> Vec<Item> {
                 button_label: button_label.clone(),
                 label: format!("{} · {}", plugin.name, button_label),
                 slot,
-                importer: entry.kind == solidcraft_engine::plugin::EntryKind::Importer,
+                importer: entry.kind == tanit_engine::plugin::EntryKind::Importer,
                 icon: crate::plugin_menu::command_icon(plugin, entry).to_owned(),
             });
         }
@@ -366,10 +366,10 @@ pub(crate) fn export_slots(app: &SolveApp) -> Vec<(String, String)> {
     let Some(inventory) = app.plugin_slots.inventory.as_ref() else { return Vec::new() };
     let mut rows = Vec::new();
     for plugin in inventory.plugins.iter().filter(|p| plugins::enabled(app, &p.id)) {
-        for entry in plugin.entries.iter().filter(|e| e.kind == solidcraft_engine::plugin::EntryKind::Exporter) {
+        for entry in plugin.entries.iter().filter(|e| e.kind == tanit_engine::plugin::EntryKind::Exporter) {
             let label = if entry.label.is_empty() { plugin.name.as_str() } else { entry.label.as_str() };
             let extensions = entry.extensions.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(", ");
-            let label = if entry.output == solidcraft_engine::plugin::ExportOutput::Files {
+            let label = if entry.output == tanit_engine::plugin::ExportOutput::Files {
                 tr!("plugin_export.files_menu", format = label)
             } else {
                 tr!("plugin_export.menu", format = label, extensions = &extensions)
@@ -382,7 +382,7 @@ pub(crate) fn export_slots(app: &SolveApp) -> Vec<(String, String)> {
 
 /// Open the same input-schema dialog as the Plugins menu, resolving the namespaced entry id.
 pub(crate) fn begin(app: &mut SolveApp, command: &str) {
-    if solidcraft_engine::find_command(command).is_some() {
+    if tanit_engine::find_command(command).is_some() {
         return;
     }
     app.plugin_menu.listed = crate::plugin_menu::list(app, app.session.plugin_state.plugins_dir().as_deref());
@@ -574,7 +574,7 @@ mod tests {
 
     #[test]
     fn plugin_unknown_menus_and_ribbons_have_no_second_placement_beside_the_model_plugins_group() {
-        solidcraft_engine_app::install();
+        tanit_engine_app::install();
         let plugin = plugins::Plugin {
             id: "helper".into(),
             name: "Helper".into(),

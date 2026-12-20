@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
+use tanit_derive::json;
+use tanit_kernel::{ExportBody, ExportProduct, StepHeader, box_solid, step_export_products};
 
 use super::{InsertStepParams, StepInserted};
 use crate::Session;
@@ -102,10 +102,10 @@ fn the_types_read_each_key_as_the_handler_does() {
     assert_eq!(k.path.as_deref(), Some("a.step"));
     assert_eq!(k.name.as_deref(), Some("Mine"));
     assert_eq!(k.up, Some(super::UpParam(true)));
-    assert_eq!(k.names.map(|names| names.0), Some(solidcraft_io::StepNames::Solid));
+    assert_eq!(k.names.map(|names| names.0), Some(tanit_io::StepNames::Solid));
     assert_eq!(k.folder, Some(true));
     assert_eq!(keys(json!({"path": "a.iges", "up": "Z"})).up, Some(super::UpParam(false)));
-    assert_eq!(keys(json!({"path": "a.3dm", "names": " Instance "})).names.map(|names| names.0), Some(solidcraft_io::StepNames::Instance));
+    assert_eq!(keys(json!({"path": "a.3dm", "names": " Instance "})).names.map(|names| names.0), Some(tanit_io::StepNames::Instance));
     assert!(keys(json!({"path": "a.step"})).folder.is_none());
     assert_eq!(keys(json!({"path": "a.step", "flatten": true})).flatten, Some(true));
     assert!(keys(json!({"path": "a.step", "flatten": null})).flatten.is_none());

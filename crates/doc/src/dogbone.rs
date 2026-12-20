@@ -3,15 +3,15 @@
 //! it. The corners are picked edges, or the inside corners at picked planar faces (a pocket's
 //! floor, a plate's face a slot runs through). The kernel says which face each face pick means
 //! (on the exact faces), which edges are inside corners and where each relief cylinder goes
-//! (`solidcraft_feature_fabrication::dogbone_body`); this module picks the body and the edges, cuts the cylinders
+//! (`tanit_feature_fabrication::dogbone_body`); this module picks the body and the edges, cuts the cylinders
 //! and keeps what was relieved and skipped.
 
 use std::collections::BTreeMap;
 
 use cad_values::Vec3;
 use serde::{Deserialize, Serialize};
-use solidcraft_feature_fabrication::dogbone_body as db;
-use solidcraft_kernel as kernel;
+use tanit_feature_fabrication::dogbone_body as db;
+use tanit_kernel as kernel;
 
 use crate::expr::{Kind, Value};
 use crate::{DocError, Document, Feature, FeatureKind, ModelState, Operation, Result};

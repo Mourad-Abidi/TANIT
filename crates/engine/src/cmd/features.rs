@@ -2,14 +2,14 @@
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_doc::construct::{DatumItem, GeoRef, ObjectAt};
-use solidcraft_doc::{
+use tanit_doc::construct::{DatumItem, GeoRef, ObjectAt};
+use tanit_doc::{
     AxisRef, Direction, Expr, Extent, FeatureKind, LoftConnector, LoftConnectorPoint, LoftEndLeave, LoftTip, OffsetEdges, Operation, PlaneRef,
     PointExpr, ProfileSel, RailFit, SweepOrientation, SweepRail, ThinSide, ThinWall, Touching, expr::Kind, point_expr,
 };
-use solidcraft_doc::{BodyName, ObjectRef, SketchId, SplitSheet};
-use solidcraft_doc::{Dir, FacePick, Position};
-use solidcraft_geom::prelude::*;
+use tanit_doc::{BodyName, ObjectRef, SketchId, SplitSheet};
+use tanit_doc::{Dir, FacePick, Position};
+use tanit_geom::prelude::*;
 
 use super::CommandSpec;
 use crate::params::{
@@ -597,12 +597,12 @@ fn extrude_base(s: &Session, p: &Value) -> Option<(Vec3, Vec3)> {
         | ProfileSel::TextRegions { .. }
         | ProfileSel::LinkedFaces { .. }
         | ProfileSel::DrawnMaterial) => {
-            let indices = solidcraft_doc::profile_selection_indices(ss, &selection).ok()?;
+            let indices = tanit_doc::profile_selection_indices(ss, &selection).ok()?;
             ps.get(*indices.first()?)?.region.interior_point()
         }
         // Where the feature builds, also after a change of the regions (#22548).
         selection @ (ProfileSel::SidedCurves { .. } | ProfileSel::Mixed { .. }) => {
-            let (indices, _) = solidcraft_doc::profile_selection_indices_lenient(ss, &selection).ok()?;
+            let (indices, _) = tanit_doc::profile_selection_indices_lenient(ss, &selection).ok()?;
             ps.get(*indices.first()?)?.region.interior_point()
         }
     };
@@ -650,7 +650,7 @@ impl Session {
     /// active component has no body of its own while the model has some (a sketch in the
     /// assembly's root cutting through its parts, #1234). The command and its preview both ask
     /// this, so the preview never refuses a cut the command makes (#3085).
-    pub fn cut_takes_every_body(&self, st: &solidcraft_doc::ModelState) -> bool {
+    pub fn cut_takes_every_body(&self, st: &tanit_doc::ModelState) -> bool {
         !st.bodies.is_empty() && !st.bodies.iter().any(|b| !b.envelope && self.doc.model_body_component(b) == self.active_component)
     }
 }
@@ -662,7 +662,7 @@ fn grouped_face(p: &Value) -> Option<Vec3> {
 
 /// [`auto_operation`] probing the model `st`, which is in the frame of the component `frame`
 /// (the root's for the placed model): a construction plane To / From Object is read there.
-fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState, frame: u64) -> Option<&'static str> {
+fn auto_operation_in(s: &Session, p: &Value, st: &tanit_doc::ModelState, frame: u64) -> Option<&'static str> {
     let symmetric = p.get("to").is_none() && str_(p, "direction").is_some_and(|d| d.eq_ignore_ascii_case("symmetric"));
     // Imported face groups can belong to a child of an empty active component.
     // Probe in the same coordinate frame as the face picks.
@@ -727,7 +727,7 @@ fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState, fr
     // A part scope (`*component:<id>`, T-6296), which an edited cut gives back, is every body of
     // that part, as the evaluator reads it.
     let part_scope = match parts.as_slice() {
-        [one] => one.strip_prefix(solidcraft_doc::PART_SCOPE).and_then(|c| c.parse::<u64>().ok()),
+        [one] => one.strip_prefix(tanit_doc::PART_SCOPE).and_then(|c| c.parse::<u64>().ok()),
         _ => None,
     };
     let mut bodies: Vec<_> = if let Some(component) = part_scope {
@@ -758,20 +758,20 @@ fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState, fr
     }
     // A profile's points are in the active component's frame; a body placed differently (in a
     // moved or turned component) is probed where it is shown. Face picks are in `st`'s frame.
-    let frames: Vec<Option<solidcraft_doc::Mat>> = bodies.iter().map(|b| if grouped.is_some() { None } else { into_body_frame(s, b) }).collect();
+    let frames: Vec<Option<tanit_doc::Mat>> = bodies.iter().map(|b| if grouped.is_some() { None } else { into_body_frame(s, b) }).collect();
     // A point is inside a body only within its exact box: the others are not asked. On a design
     // of thousands of bodies every update of an extrude's distance classified the probes against
     // each of them, about a second an update.
-    let boxes: Vec<Option<solidcraft_geom::Aabb3>> = bodies.iter().map(|b| inside_box(&b.body)).collect();
+    let boxes: Vec<Option<tanit_geom::Aabb3>> = bodies.iter().map(|b| inside_box(&b.body)).collect();
     let inside = |q: Vec3| {
         bodies.iter().zip(&frames).zip(&boxes).any(|((b, m), bx)| {
-            let pt = m.as_ref().map_or(q, |m| solidcraft_doc::apply_point(m, q));
+            let pt = m.as_ref().map_or(q, |m| tanit_doc::apply_point(m, q));
             if bx.as_ref().is_some_and(|bx| !bx.contains(pt)) {
                 return false;
             }
             #[cfg(test)]
             AUTO_OPERATION_POINT_TESTS.with(|n| n.set(n.get() + 1));
-            matches!(b.body.classify_point(pt), Ok(solidcraft_kernel::PointClass::Inside))
+            matches!(b.body.classify_point(pt), Ok(tanit_kernel::PointClass::Inside))
         })
     };
     // A step into whatever is right in front of the profile, short of the far end.
@@ -780,7 +780,7 @@ fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState, fr
     if symmetric {
         let symmetric_offset = bool_(p, "symmetric_offset").unwrap_or(false) && start.abs() > 1e-9;
         if symmetric_offset {
-            let pts = solidcraft_kernel::symmetric_offset_probe_points(base, n, start, d, START_PROBE_MM);
+            let pts = tanit_kernel::symmetric_offset_probe_points(base, n, start, d, START_PROBE_MM);
             return Some(if pts.into_iter().any(inside) { "cut" } else { "join" });
         }
         return Some(if into(d.abs()) || into(-d.abs()) { "cut" } else { "join" });
@@ -800,12 +800,12 @@ fn auto_operation_in(s: &Session, p: &Value, st: &solidcraft_doc::ModelState, fr
     }
 }
 
-/// The box outside which [`solidcraft_kernel::Body::classify_point`] never finds `body`'s
-/// material: its exact box grown by twice its record's tolerance, as [`solidcraft_kernel::apart`]
+/// The box outside which [`tanit_kernel::Body::classify_point`] never finds `body`'s
+/// material: its exact box grown by twice its record's tolerance, as [`tanit_kernel::apart`]
 /// takes it. `None` (classify every point) for a mesh body, whose box is its triangles' and
 /// whose parity test can count a point outside an open mesh as inside, for a body another
 /// kernel holds, and when the box cannot be measured.
-fn inside_box(body: &solidcraft_kernel::Body) -> Option<solidcraft_geom::Aabb3> {
+fn inside_box(body: &tanit_kernel::Body) -> Option<tanit_geom::Aabb3> {
     if body.is_mesh() || body.held_body().is_some() {
         return None;
     }
@@ -828,7 +828,7 @@ pub(crate) fn auto_operation_point_tests() -> usize {
 /// How far a Through All extrude with no distance reaches from `base`, signed by its
 /// direction: past every body of the model. Without it `auto` could not tell a cut through
 /// a part from an addition and made a separate body.
-fn through_all_reach(st: &solidcraft_doc::ModelState, p: &Value, base: Vec3) -> Option<f64> {
+fn through_all_reach(st: &tanit_doc::ModelState, p: &Value, base: Vec3) -> Option<f64> {
     let through_all = bool_(p, "through_all").unwrap_or(false) || str_(p, "extent").is_some_and(|e| e.eq_ignore_ascii_case("through_all"));
     if !through_all && !to_next_given(p) {
         return None;
@@ -850,7 +850,7 @@ fn to_next_given(p: &Value) -> bool {
     bool_(p, "to_next").unwrap_or(false) || str_(p, "extent").is_some_and(|e| e.eq_ignore_ascii_case("to_next"))
 }
 
-/// A solid extrude's To Next ([`solidcraft_doc::Extent::to_next`]), refused with an extent
+/// A solid extrude's To Next ([`tanit_doc::Extent::to_next`]), refused with an extent
 /// choice it does not go with.
 fn to_next_param(p: &Value, cmd: &str) -> Result<bool> {
     if p.get("to_next").is_some_and(|v| !v.is_boolean()) {
@@ -935,12 +935,12 @@ pub(super) fn stable_profiles(s: &Session, kind: &mut FeatureKind, exact: bool) 
 /// [`stable_profiles`] for one selection of one sketch. A mixed list keeps each entry as that
 /// entry's own form is kept when it is alone in a list: an index by the curves around its region,
 /// a point by the point, a curve pick by its curves.
-fn stable_one(s: &Session, sketch: u64, ss: &solidcraft_doc::SolvedSketch, sel: &mut ProfileSel, exact: bool) -> Result<()> {
-    use solidcraft_doc::sketch::profile_at_point;
+fn stable_one(s: &Session, sketch: u64, ss: &tanit_doc::SolvedSketch, sel: &mut ProfileSel, exact: bool) -> Result<()> {
+    use tanit_doc::sketch::profile_at_point;
     if matches!(sel, ProfileSel::Mixed { .. }) {
         // Checked by the resolver evaluation uses before any pick is captured: a bounded,
         // non-empty list, no list inside another, each pick naming its region.
-        solidcraft_doc::profile_selection_indices(ss, sel)?;
+        tanit_doc::profile_selection_indices(ss, sel)?;
     }
     if let ProfileSel::Mixed { picks } = sel {
         for pick in picks.iter_mut() {
@@ -966,7 +966,7 @@ fn stable_one(s: &Session, sketch: u64, ss: &solidcraft_doc::SolvedSketch, sel: 
             if let Some(i) = indices.iter().find(|i| **i >= have) {
                 return Err(EngineError::Other(format!("there is no profile {i} in {} (it has {have})", ss.name)));
             }
-            solidcraft_doc::profile_selection_indices(ss, sel)?
+            tanit_doc::profile_selection_indices(ss, sel)?
         }
         ProfileSel::Points { points } => {
             if points.len() > ss.profiles.len() {
@@ -1008,14 +1008,14 @@ fn stable_one(s: &Session, sketch: u64, ss: &solidcraft_doc::SolvedSketch, sel: 
             }
             let count = normalized.len();
             let mut selection = ProfileSel::Curves { loops: normalized, sides: Vec::new() };
-            let found = solidcraft_doc::profile_selection_indices(ss, &selection)?;
+            let found = tanit_doc::profile_selection_indices(ss, &selection)?;
             // The side of each curve the named profiles lie on, so the pick still names them
             // when a change makes a twin bounded by the same curves (#23291). Offset roles are
             // renamed by their offset, so loops with them keep their curves alone.
             if found.len() == count
                 && let ProfileSel::Curves { loops, sides } = &mut selection
             {
-                *sides = solidcraft_doc::picked_sides(ss, &found, loops, &dynamic_loops);
+                *sides = tanit_doc::picked_sides(ss, &found, loops, &dynamic_loops);
             }
             *sel = selection;
             return Ok(());
@@ -1028,13 +1028,13 @@ fn stable_one(s: &Session, sketch: u64, ss: &solidcraft_doc::SolvedSketch, sel: 
         | ProfileSel::DrawnMaterial => {
             // Explicit identities retain the caller's semantics. Validate through the
             // same resolver as recomputation, including reserved-role precedence.
-            solidcraft_doc::profile_selection_indices(ss, sel)?;
+            tanit_doc::profile_selection_indices(ss, sel)?;
             return Ok(());
         }
         ProfileSel::All | ProfileSel::Mixed { .. } => return Ok(()),
     };
     let picked = if exact { indices.clone() } else { drawn_profile_regions(ss, &indices) };
-    let captured = solidcraft_doc::capture_profile_selection(ss, &picked)?;
+    let captured = tanit_doc::capture_profile_selection(ss, &picked)?;
     // Twins (regions the curves around them can't tell apart, such as the halves of a lens a
     // line cuts) are captured by the sides of those curves they lie on (#22548), or else by
     // their numbers, which name other regions or none once a parameter changes the sketch's
@@ -1083,12 +1083,12 @@ fn stable_one(s: &Session, sketch: u64, ss: &solidcraft_doc::SolvedSketch, sel: 
 /// of it, a real boundary of the material, so the pick keeps its own region. The drawn profiles
 /// are the disjoint faces of the drawn graph, so a drawn hole keeps filling only itself
 /// (#5176).
-fn drawn_profile_regions(ss: &solidcraft_doc::SolvedSketch, indices: &[usize]) -> Vec<usize> {
+fn drawn_profile_regions(ss: &tanit_doc::SolvedSketch, indices: &[usize]) -> Vec<usize> {
     const MAX_PROFILES: usize = 10_000;
     if indices.is_empty() || indices.len() > MAX_PROFILES || ss.profiles.len() > MAX_PROFILES {
         return indices.to_vec();
     }
-    let drawn = solidcraft_sketch::find_drawn_profiles(&ss.sketch);
+    let drawn = tanit_sketch::find_drawn_profiles(&ss.sketch);
     if drawn.is_empty() || drawn.len() >= ss.profiles.len() {
         return indices.to_vec();
     }
@@ -1219,16 +1219,16 @@ pub(crate) fn profiles(p: &Value, cmd: &str) -> Result<ProfileSel> {
     match v {
         Value::Object(fields) => {
             if fields.get("type").and_then(Value::as_str) == Some("whole_boundaries") {
-                return solidcraft_doc::whole_profile_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
+                return tanit_doc::whole_profile_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
             }
             if fields.get("type").and_then(Value::as_str) == Some("text_regions") {
-                return solidcraft_doc::text_regions_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
+                return tanit_doc::text_regions_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
             }
             if fields.get("type").and_then(Value::as_str) == Some("linked_faces") {
-                return solidcraft_doc::linked_faces_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
+                return tanit_doc::linked_faces_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
             }
             if fields.get("type").and_then(Value::as_str) == Some("sided_curves") {
-                return solidcraft_doc::sided_curves_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
+                return tanit_doc::sided_curves_selection_from_value(v).map_err(|error| bad(cmd, error.to_string()));
             }
             // The saved form of "what an extrude takes when `profiles` is left out" (#33362), as
             // Timeline Edit sends a stored selection back.
@@ -1303,14 +1303,14 @@ pub(crate) fn profiles(p: &Value, cmd: &str) -> Result<ProfileSel> {
 
 /// The length `e` comes to as the feature reads it when it is rebuilt: a bare number beside a
 /// parameter is in the design's units (`1 - w` in an inch design is 1 in less `w`, #9015), where
-/// [`solidcraft_doc::Document::eval`] reads it as mm. So does a bare number in a formula naming
+/// [`tanit_doc::Document::eval`] reads it as mm. So does a bare number in a formula naming
 /// none (`1 + 0` is 1 in and 0 in).
-pub(super) fn built_length(s: &Session, e: &str) -> solidcraft_doc::Result<f64> {
+pub(super) fn built_length(s: &Session, e: &str) -> tanit_doc::Result<f64> {
     // Only a formula reads differently; a plain number needs no parameter values.
-    if solidcraft_doc::expr::is_literal(e) {
+    if tanit_doc::expr::is_literal(e) {
         s.doc.eval(e, Kind::Length)
     } else {
-        solidcraft_doc::Document::eval_as_features(&s.doc.evaluation_values(), e, Kind::Length)
+        tanit_doc::Document::eval_as_features(&s.doc.evaluation_values(), e, Kind::Length)
     }
 }
 
@@ -1334,7 +1334,7 @@ fn optional_expr(p: &Value, key: &str, cmd: &str) -> Result<Option<Expr>> {
 /// A pattern count: a whole, unit-less number (see `expr::eval_count`).
 pub(super) fn check_count(s: &Session, e: &str, cmd: &str, what: &str) -> Result<()> {
     let (vals, _) = s.doc.param_values();
-    solidcraft_doc::expr::eval_count(e, &vals).map(|_| ()).map_err(|err| bad(cmd, format!("{what}: {err}")))
+    tanit_doc::expr::eval_count(e, &vals).map(|_| ()).map_err(|err| bad(cmd, format!("{what}: {err}")))
 }
 
 /// Transform of `consumer` relative to the lowest common ancestor of `consumer` and the profile
@@ -1342,7 +1342,7 @@ pub(super) fn check_count(s: &Session, e: &str, cmd: &str, what: &str) -> Result
 /// ancestor of the sketch's component. Stored on `Feature::profile_frame` so later moves or joints
 /// on `consumer` carry the built body rigidly with it while moves of the sketch's own component
 /// still propagate.
-pub(super) fn cross_component_profile_frame_for(s: &Session, consumer: u64, kind: &FeatureKind) -> Option<solidcraft_doc::Mat> {
+pub(super) fn cross_component_profile_frame_for(s: &Session, consumer: u64, kind: &FeatureKind) -> Option<tanit_doc::Mat> {
     let sketch = kind.constructor_profile_sketch()?;
     let owner = s.doc.feature(sketch)?.component;
     if owner == consumer {
@@ -1358,16 +1358,16 @@ pub(super) fn cross_component_profile_frame_for(s: &Session, consumer: u64, kind
     } else {
         (placed.component_transform(consumer), placed.component_transform(lca))
     };
-    let lca_inv = solidcraft_doc::mat_inverse(&lca_world)?;
-    let consumer_in_lca = solidcraft_doc::mat_mul(&lca_inv, &consumer_world);
-    solidcraft_doc::is_placement(&consumer_in_lca).then_some(consumer_in_lca)
+    let lca_inv = tanit_doc::mat_inverse(&lca_world)?;
+    let consumer_in_lca = tanit_doc::mat_mul(&lca_inv, &consumer_world);
+    tanit_doc::is_placement(&consumer_in_lca).then_some(consumer_in_lca)
 }
 
 /// Where the component `ancestor`, the active component's or above it, is shown: along the
 /// occurrence path the active component was activated at, else at its first placement.
-pub(crate) fn active_ancestor_frame(s: &Session, placed: &solidcraft_doc::Document, ancestor: u64) -> solidcraft_doc::Mat {
+pub(crate) fn active_ancestor_frame(s: &Session, placed: &tanit_doc::Document, ancestor: u64) -> tanit_doc::Mat {
     if ancestor == 0 {
-        solidcraft_doc::IDENTITY
+        tanit_doc::IDENTITY
     } else if let Some(path) = &s.active_occurrence_path
         && let Some(pos) = path.iter().position(|occ_id| s.doc.occurrences.iter().any(|o| o.id == *occ_id && o.component == ancestor))
         && let Ok(p) = s.occurrence_placement(&path[..=pos])
@@ -1379,7 +1379,7 @@ pub(crate) fn active_ancestor_frame(s: &Session, placed: &solidcraft_doc::Docume
     }
 }
 
-fn cross_component_profile_frame(s: &Session, kind: &FeatureKind) -> Option<solidcraft_doc::Mat> {
+fn cross_component_profile_frame(s: &Session, kind: &FeatureKind) -> Option<tanit_doc::Mat> {
     cross_component_profile_frame_for(s, s.active_component, kind)
 }
 
@@ -1466,7 +1466,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         Some(Value::Bool(keep)) => *keep,
         Some(_) => return Err(EngineError::Other("`keep_removed` must be true or false".into())),
     };
-    if keep_removed && !solidcraft_doc::keeps_removed_material(&kind) {
+    if keep_removed && !tanit_doc::keeps_removed_material(&kind) {
         return Err(EngineError::Other("`keep_removed` needs a cut: a feature with operation cut that makes its own tool".into()));
     }
     let mut kind = kind;
@@ -1489,31 +1489,24 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
             if !edges.is_empty() =>
         {
             let st = s.model.state();
-            (
-                solidcraft_doc::edge_refs(&st, body, &solidcraft_doc::plain(edges)),
-                solidcraft_doc::edge_names_for(&st, body, &solidcraft_doc::plain(edges)),
-            )
+            (tanit_doc::edge_refs(&st, body, &tanit_doc::plain(edges)), tanit_doc::edge_names_for(&st, body, &tanit_doc::plain(edges)))
         }
         // Sheet metal edges are named by the sheet model.
         FeatureKind::SheetFlange { edges, body, .. } => {
             let points: Vec<_> = edges.iter().map(|e| e.point).collect();
-            (
-                Vec::new(),
-                solidcraft_doc::sheet::sheet_edge_names_for(&s.doc, &s.model.state(), body, s.active_component, &solidcraft_doc::plain(&points)),
-            )
+            (Vec::new(), tanit_doc::sheet::sheet_edge_names_for(&s.doc, &s.model.state(), body, s.active_component, &tanit_doc::plain(&points)))
         }
-        FeatureKind::SheetHem { edges, body, .. } => (
-            Vec::new(),
-            solidcraft_doc::sheet::sheet_edge_names_for(&s.doc, &s.model.state(), body, s.active_component, &solidcraft_doc::plain(edges)),
-        ),
+        FeatureKind::SheetHem { edges, body, .. } => {
+            (Vec::new(), tanit_doc::sheet::sheet_edge_names_for(&s.doc, &s.model.state(), body, s.active_component, &tanit_doc::plain(edges)))
+        }
         // A hole's reference edges (#37) are edges of the body it is drilled into.
         FeatureKind::Hole { position, references, .. } if !references.is_empty() => {
             let edges: Vec<Vec3> = references.iter().map(|r| r.edge.0).collect();
-            (Vec::new(), solidcraft_doc::hole_reference::reference_edge_names(&s.model.state(), position.0, &edges))
+            (Vec::new(), tanit_doc::hole_reference::reference_edge_names(&s.model.state(), position.0, &edges))
         }
         // A cylinder's (#6380) or a cone's (#24230) reference edges are edges of the body it stands on.
         FeatureKind::Cylinder { base, references, .. } | FeatureKind::Cone { base, references, .. } if !references.is_empty() => {
-            (Vec::new(), solidcraft_doc::hole_reference::cylinder_edge_names(&s.model.state(), base, references))
+            (Vec::new(), tanit_doc::hole_reference::cylinder_edge_names(&s.model.state(), base, references))
         }
         // A conversion's bend edges are edges of the body it converts.
         FeatureKind::SheetConvert { body, bends, .. }
@@ -1521,7 +1514,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         | FeatureKind::SheetRecognize { body, bends, .. }
             if !bends.is_empty() =>
         {
-            (Vec::new(), solidcraft_doc::sheet::bend_edge_names(&s.model.state(), body, &solidcraft_doc::plain(bends)))
+            (Vec::new(), tanit_doc::sheet::bend_edge_names(&s.model.state(), body, &tanit_doc::plain(bends)))
         }
         _ => (Vec::new(), Vec::new()),
     };
@@ -1531,11 +1524,11 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
             let state = s.model.state();
             let body = state.body(&face.body).ok_or_else(|| EngineError::Other("selected cylinder body no longer exists".into()))?;
             let frame = face.body_frame(&s.doc, body).map_err(|e| EngineError::Other(e.to_string()))?;
-            let inverse = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| EngineError::Other("invalid cylinder placement".into()))?;
-            let at = solidcraft_doc::apply_point(&solidcraft_doc::mat_mul(&inverse, &s.active_component_frame()), face.at.0);
-            let mut scoped = solidcraft_doc::ModelState::default();
+            let inverse = tanit_doc::mat_inverse(&frame).ok_or_else(|| EngineError::Other("invalid cylinder placement".into()))?;
+            let at = tanit_doc::apply_point(&tanit_doc::mat_mul(&inverse, &s.active_component_frame()), face.at.0);
+            let mut scoped = tanit_doc::ModelState::default();
             scoped.bodies.push(body.clone());
-            let names = solidcraft_doc::naming::face_names_at(&scoped, &[at]);
+            let names = tanit_doc::naming::face_names_at(&scoped, &[at]);
             if names.len() != 1 || names.first().is_none_or(|name| name.is_empty()) {
                 return Err(EngineError::Other("selected cylinder face has no persistent identity".into()));
             }
@@ -1546,7 +1539,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
             let name = str_(p, "face").map(str::to_owned).or_else(|| {
                 let owner = before.body(body)?;
                 let index = owner.body.face_at_point(face.0).ok().flatten()?;
-                solidcraft_doc::naming::face_names(owner).get(index).filter(|name| !name.is_empty()).cloned()
+                tanit_doc::naming::face_names(owner).get(index).filter(|name| !name.is_empty()).cloned()
             });
             vec![name.ok_or_else(|| bad("solid.transform_face", "the picked face has no persistent name"))?]
         } else if pts.is_empty() {
@@ -1554,7 +1547,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         } else if matches!(kind, FeatureKind::Hole { .. }) {
             hole_face_names(s, p, &kind)?
         } else {
-            solidcraft_doc::face_point_names(&s.doc, &s.model.state(), &kind, s.active_component)?
+            tanit_doc::face_point_names(&s.doc, &s.model.state(), &kind, s.active_component)?
         }
     };
     // Primitives have no `targets` of their own: their `targets` are the bodies taking part (#259).
@@ -1571,7 +1564,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         v if v.is_empty() && primitive => (string_list(UNKNOWN_COMMAND, p, "targets")?, "targets"),
         v => (v, "participants"),
     };
-    let part_scope = matches!(participants.as_slice(), [one] if one.starts_with(solidcraft_doc::PART_SCOPE));
+    let part_scope = matches!(participants.as_slice(), [one] if one.starts_with(tanit_doc::PART_SCOPE));
     if participants.len() > 10_000 || (!part_scope && participants.iter().any(|b| b != "*" && s.model.state().body(b).is_none())) {
         return Err(EngineError::Other(format!("`{key}` must list existing bodies")));
     }
@@ -1626,7 +1619,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         f.section_face_order = section_face_order;
         f.plate_face_history = plate_face_history;
         // A cut made now gives a body's name to its largest piece (#29302).
-        f.name_kept_by = solidcraft_doc::names_pieces_by_size(f).then(Vec::new);
+        f.name_kept_by = tanit_doc::names_pieces_by_size(f).then(Vec::new);
         f.participants = participants;
         f.touching = touching;
         f.keep_removed = keep_removed;
@@ -1651,7 +1644,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
         let state = s.model.state();
         let mut taken: Vec<String> = names.iter().filter(|n| n.is_empty() || !later.contains(*n)).cloned().collect();
         for n in names.iter_mut().filter(|n| !n.is_empty() && later.contains(*n)) {
-            *n = solidcraft_doc::copy_name(n, |c| later.contains(c) || state.body(c).is_some() || taken.iter().any(|t| t == c));
+            *n = tanit_doc::copy_name(n, |c| later.contains(c) || state.body(c).is_some() || taken.iter().any(|t| t == c));
             taken.push(n.clone());
         }
     }
@@ -1662,7 +1655,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
             // A cut that keeps what it removes names the bodies of that material (#29393), in a
             // list of their own: the pieces it splits a body into keep theirs.
             f.kept_names = names.clone();
-            f.requested_kept_names = solidcraft_doc::Feature::requests(&names);
+            f.requested_kept_names = tanit_doc::Feature::requests(&names);
         } else {
             f.body_names = names.clone();
             f.requested_body_names = names.clone();
@@ -1675,7 +1668,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
     // (#8527). Where it can't be found the revolve's own build says why.
     let to_plane = s.doc.feature(id).filter(|f| matches!(f.kind, FeatureKind::Revolve { to_ref: Some(_), .. })).and_then(|f| {
         let (vals, _) = s.doc.param_values();
-        solidcraft_doc::revolve_to_plane_point(&s.doc, &vals, &before, f).ok().flatten()
+        tanit_doc::revolve_to_plane_point(&s.doc, &vals, &before, f).ok().flatten()
     });
     if let Some(point) = to_plane
         && let Some(FeatureKind::Revolve { to, .. }) = s.doc_mut().feature_mut(id).map(|f| &mut f.kind)
@@ -1715,7 +1708,7 @@ pub(super) fn add_feature_in(s: &mut Session, p: &Value, kind: FeatureKind, worl
 /// The reply of a command that made or changed (`existing`) the feature `id`, evaluated now: the feature's
 /// error if it fails, else the bodies it made and the ones it changed or removed since `before`. An existing
 /// feature's bodies count as made only when they are new, and as changed when their geometry is.
-pub(super) fn feature_reply(s: &mut Session, id: u64, before: &solidcraft_doc::ModelState, existing: bool) -> Result<Value> {
+pub(super) fn feature_reply(s: &mut Session, id: u64, before: &tanit_doc::ModelState, existing: bool) -> Result<Value> {
     let r = s.model.result(id).cloned();
     if let Some(r) = &r
         && let Some(e) = r.error.clone()
@@ -1739,16 +1732,15 @@ pub(super) fn feature_reply(s: &mut Session, id: u64, before: &solidcraft_doc::M
     let st = s.model.state();
     let bodies: Vec<&str> = st.bodies.iter().map(|b| b.name.as_str()).collect();
     // Bodies that were there before and now have other geometry, and bodies that are gone.
-    let old: std::collections::HashMap<&str, &solidcraft_doc::kernel::Body> = before.bodies.iter().map(|b| (b.name.as_str(), &b.body)).collect();
+    let old: std::collections::HashMap<&str, &tanit_doc::kernel::Body> = before.bodies.iter().map(|b| (b.name.as_str(), &b.body)).collect();
     // The bodies this feature made, apart from the ones it changed or that were there (#374),
     // and the pieces a cut left of a body made earlier, which keep that body's feature.
     let created: Vec<&str> =
         st.bodies.iter().filter(|b| (b.feature == id && !existing) || !old.contains_key(b.name.as_str())).map(|b| b.name.as_str()).collect();
     let now: std::collections::HashSet<&str> = st.bodies.iter().map(|b| b.name.as_str()).collect();
     // An existing feature builds its bodies again: one whose B-rep is as it was has not changed.
-    let differs = |o: &solidcraft_doc::kernel::Body, b: &solidcraft_doc::kernel::Body| {
-        !o.same(b) && !(existing && !o.is_mesh() && !b.is_mesh() && o.same_content(b))
-    };
+    let differs =
+        |o: &tanit_doc::kernel::Body, b: &tanit_doc::kernel::Body| !o.same(b) && !(existing && !o.is_mesh() && !b.is_mesh() && o.same_content(b));
     let changed: Vec<&str> = st
         .bodies
         .iter()
@@ -1769,7 +1761,7 @@ pub(super) fn feature_reply(s: &mut Session, id: u64, before: &solidcraft_doc::M
     // the reply: a script or an agent sees it without asking the timeline (#616).
     // A large Cell Grid says here, once, that it takes a while to cut: not on its timeline row
     // (#32143).
-    let warning = [r.as_ref().and_then(|r| r.warning.clone()), r.as_ref().and_then(solidcraft_doc::FeatureResult::slow_cut_note)]
+    let warning = [r.as_ref().and_then(|r| r.warning.clone()), r.as_ref().and_then(tanit_doc::FeatureResult::slow_cut_note)]
         .into_iter()
         .flatten()
         .reduce(|a, b| format!("{a}; {b}"));
@@ -1810,7 +1802,7 @@ pub(super) fn feature_reply(s: &mut Session, id: u64, before: &solidcraft_doc::M
         warning,
         component: None,
         notice,
-        note: [r.as_ref().and_then(solidcraft_doc::FeatureResult::hole_start_note), split].into_iter().flatten().reduce(|a, b| format!("{a} {b}")),
+        note: [r.as_ref().and_then(tanit_doc::FeatureResult::hole_start_note), split].into_iter().flatten().reduce(|a, b| format!("{a} {b}")),
         ms: r.map(|r| r.ms),
         param_warnings: Vec::new(),
         picks,
@@ -1820,7 +1812,7 @@ pub(super) fn feature_reply(s: &mut Session, id: u64, before: &solidcraft_doc::M
 
 /// The edge each edge pick of fillet or chamfer `id` took in the model before it, with the
 /// pick's distance from it. Empty for any other feature.
-fn edge_picks(s: &Session, id: u64) -> Vec<solidcraft_doc::BlendPick> {
+fn edge_picks(s: &Session, id: u64) -> Vec<tanit_doc::BlendPick> {
     let Some(feature) = s.doc.feature(id) else { return Vec::new() };
     let (FeatureKind::Fillet { edges, body, .. } | FeatureKind::Chamfer { edges, body, .. }) = &feature.kind else {
         return Vec::new();
@@ -1828,15 +1820,15 @@ fn edge_picks(s: &Session, id: u64) -> Vec<solidcraft_doc::BlendPick> {
     if edges.is_empty() {
         return Vec::new();
     }
-    let mut picks = solidcraft_doc::blend_picks(&s.model.state_before(id), body, &solidcraft_doc::plain(edges));
+    let mut picks = tanit_doc::blend_picks(&s.model.state_before(id), body, &tanit_doc::plain(edges));
     // The feature keeps its picks in its component's frame (`to_active_frame`); the call gave
     // them in the world, and that is the point it is told of: in a component moved 100 mm, a
     // pick at x 100 would else read x 0, a point the caller never wrote.
     let frame =
         if feature.component == s.active_component { s.active_component_frame() } else { s.placed_document().component_transform(feature.component) };
-    if !solidcraft_doc::is_identity(&frame) {
+    if !tanit_doc::is_identity(&frame) {
         for pick in &mut picks {
-            pick.pick = solidcraft_doc::apply_point(&frame, pick.pick);
+            pick.pick = tanit_doc::apply_point(&frame, pick.pick);
         }
     }
     picks
@@ -1844,7 +1836,7 @@ fn edge_picks(s: &Session, id: u64) -> Vec<solidcraft_doc::BlendPick> {
 
 /// What to say of the picks that are off the edge they took: farther than a five-hundredth of
 /// the body's size (the reach that tells two placements of an edge apart), at least 0.001 mm.
-fn off_edge_warning(picks: &[solidcraft_doc::BlendPick]) -> Option<String> {
+fn off_edge_warning(picks: &[tanit_doc::BlendPick]) -> Option<String> {
     let off: Vec<String> = picks
         .iter()
         .filter_map(|p| {
@@ -1874,7 +1866,7 @@ fn coord(v: f64) -> String {
 /// feature) tells the user (#29302): each body's pieces with their volumes, the one that keeps the
 /// body's name first, so a person or a script notices that later features naming the body reach
 /// only that piece. None when nothing was split.
-fn split_note(st: &solidcraft_doc::ModelState, pieces: &[(String, String)]) -> Option<String> {
+fn split_note(st: &tanit_doc::ModelState, pieces: &[(String, String)]) -> Option<String> {
     let mut split: Vec<&str> = pieces.iter().map(|(_, from)| from.as_str()).collect();
     split.dedup();
     split.sort_unstable();
@@ -1933,9 +1925,8 @@ type FaceProfile = (u64, Option<ProfileSel>, Option<String>);
 /// physical material and appearance, so it is still made of what the body was. A piece that
 /// already has its own (kept under its name from before) keeps it.
 fn carry_looks(s: &mut Session, pieces: &[(String, String)]) {
-    let inherited_material = |doc: &solidcraft_doc::Document, from: &str| {
-        doc.resolved_body_material(from).filter(|m| *m != solidcraft_doc::DEFAULT_MATERIAL).map(str::to_string)
-    };
+    let inherited_material =
+        |doc: &tanit_doc::Document, from: &str| doc.resolved_body_material(from).filter(|m| *m != tanit_doc::DEFAULT_MATERIAL).map(str::to_string);
     let needs = |piece: &str, from: &str| {
         (!s.doc.materials.contains_key(piece) && inherited_material(&s.doc, from).is_some())
             || (!s.doc.appearances.bodies.contains_key(piece) && s.doc.appearances.bodies.contains_key(from))
@@ -2146,7 +2137,7 @@ pub(super) fn append_extrude_advice(s: &Session, params: &Value, reply: &mut Val
 /// A projected outline and its inward offset (#32645). The solved profiles must show just the
 /// rim and its centre. A separate projection, an outward offset or a pad drawn on a face does
 /// not imply a rim.
-fn has_projected_rim(ss: &solidcraft_doc::SolvedSketch) -> bool {
+fn has_projected_rim(ss: &tanit_doc::SolvedSketch) -> bool {
     let sk = &ss.sketch;
     if sk.offsets.is_empty() || sk.links.is_empty() || ss.profiles.len() != 2 {
         return false;
@@ -2155,7 +2146,7 @@ fn has_projected_rim(ss: &solidcraft_doc::SolvedSketch) -> bool {
     let Some((outer, holes)) = rim.whole_curve_boundaries() else { return false };
     let [inner] = holes.as_slice() else { return false };
     // Whole boundaries list each curve once, sorted by id.
-    let links: std::collections::HashSet<_> = sk.links.iter().filter(|l| l.kind == solidcraft_sketch::LinkKind::Project).map(|l| &l.id).collect();
+    let links: std::collections::HashSet<_> = sk.links.iter().filter(|l| l.kind == tanit_sketch::LinkKind::Project).map(|l| &l.id).collect();
     let projected = sk.curves.iter().filter(|c| c.link.as_ref().is_some_and(|id| links.contains(id)));
     projected.filter(|c| outer.binary_search(&c.id).is_ok()).count() == outer.len()
         && sk.offsets.iter().any(|offset| {
@@ -2167,7 +2158,7 @@ fn has_projected_rim(ss: &solidcraft_doc::SolvedSketch) -> bool {
         })
 }
 
-/// The bodies an extrude To Object from `sketch` runs to ([`solidcraft_doc::to_object_body`]),
+/// The bodies an extrude To Object from `sketch` runs to ([`tanit_doc::to_object_body`]),
 /// as a Join's default targets: the first side's, then the second side's (Two Sides), each when
 /// it is one of the active component's shown solid bodies, once. `extent` is in world
 /// coordinates, as the command took it.
@@ -2190,7 +2181,7 @@ pub(crate) fn to_object_targets(s: &Session, sketch: u64, extent: &Extent) -> Ve
     let st = s.model.state();
     let mut out: Vec<String> = Vec::new();
     for second in [false, true] {
-        if let Some(name) = solidcraft_doc::to_object_body(&s.doc, &st, s.active_component, sketch, extent, &[], second)
+        if let Some(name) = tanit_doc::to_object_body(&s.doc, &st, s.active_component, sketch, extent, &[], second)
             && joinable_in(s, &st, &name)
             && !out.contains(&name)
         {
@@ -2207,12 +2198,12 @@ pub fn joinable_body(s: &Session, name: &str) -> bool {
 }
 
 /// [`joinable_body`] among the bodies of `st`.
-fn joinable_in(s: &Session, st: &solidcraft_doc::ModelState, name: &str) -> bool {
+fn joinable_in(s: &Session, st: &tanit_doc::ModelState, name: &str) -> bool {
     solid_in(s, st, name) && s.body_visible(name)
 }
 
 /// Whether `name` is one of the active component's solid bodies in `st`, shown or not.
-fn solid_in(s: &Session, st: &solidcraft_doc::ModelState, name: &str) -> bool {
+fn solid_in(s: &Session, st: &tanit_doc::ModelState, name: &str) -> bool {
     active_scope(s, st).into_iter().any(|b| b.name == name && !b.is_surface())
 }
 
@@ -2225,7 +2216,7 @@ pub fn feature_to_object_target(s: &Session, feature: u64, second: bool) -> Opti
     let f = s.doc.feature(feature)?;
     let FeatureKind::Extrude { sketch, extent, .. } = &f.kind else { return None };
     let st = s.model.state_before(feature);
-    let name = solidcraft_doc::to_object_body(&s.doc, &st, f.component, sketch.0, extent, &f.face_names, second)?;
+    let name = tanit_doc::to_object_body(&s.doc, &st, f.component, sketch.0, extent, &f.face_names, second)?;
     let joined = if extent.to_body_apart { joinable_in(s, &st, &name) } else { solid_in(s, &st, &name) };
     joined.then_some(name)
 }
@@ -2238,7 +2229,7 @@ pub fn sketch_join_target(s: &Session, sketch: u64) -> Option<String> {
 
 /// What a cut or intersect from a profile on a body's face takes part in when it names no
 /// bodies and that body is in a component inside the active one (#5679): every body of that
-/// body's part, as a part scope ([`solidcraft_doc::PART_SCOPE`]) the evaluator reads as the
+/// body's part, as a part scope ([`tanit_doc::PART_SCOPE`]) the evaluator reads as the
 /// part's bodies at each rebuild. All stays inside the part the sketch is on: the active
 /// component's own bodies and the other parts are left alone, and a body added to the part
 /// later is cut too (T-6296). `None` when the body is one of the active component's own, whose
@@ -2257,7 +2248,7 @@ fn cut_scope(s: &Session, p: &Value, operation: Operation, sketch: u64, face_bod
     if component == s.active_component || !s.doc.component_within(component, s.active_component) {
         return Ok(None);
     }
-    Ok(Some(solidcraft_doc::part_scope_participants(component)))
+    Ok(Some(tanit_doc::part_scope_participants(component)))
 }
 
 /// The curve ids of one `profiles` entry: `[ids]`, `{curves: [...]}` or the outer loop of
@@ -2289,7 +2280,7 @@ fn curve_entry_ids(cmd: &str, x: &Value) -> Result<Vec<String>> {
 /// One entry of a `profiles` list that mixes forms.
 pub(crate) enum MixedPick {
     Index(usize),
-    Point(solidcraft_kernel::api::record::Vec2),
+    Point(tanit_kernel::api::record::Vec2),
     Curves(Vec<String>),
 }
 
@@ -2328,7 +2319,7 @@ pub(crate) fn mixed_picks(v: &Value, cmd: &str) -> Result<Option<Vec<MixedPick>>
 /// list of indices or of points refuses it). Each entry stays a selection of its own form
 /// ([`ProfileSel::Mixed`]), which [`stable_profiles`] keeps as that form is kept alone in a list.
 fn resolve_mixed_picks(s: &Session, sketch: u64, picks: Vec<MixedPick>, cmd: &str) -> Result<ProfileSel> {
-    use solidcraft_doc::sketch::profile_at_point;
+    use tanit_doc::sketch::profile_at_point;
     let st = s.model.state();
     let ss = st.sketch(sketch).ok_or_else(|| bad(cmd, "the sketch's profiles are not known yet (is it past the history marker?)"))?;
     // Offset roles are named by their offset and keep their repeats, as `stable_profiles` reads them.
@@ -2359,7 +2350,7 @@ fn resolve_mixed_picks(s: &Session, sketch: u64, picks: Vec<MixedPick>, cmd: &st
                     let mut once = std::collections::BTreeSet::new();
                     ids.retain(|id| once.insert(id.clone()));
                 }
-                let found = solidcraft_doc::profile_selection_indices(ss, &ProfileSel::Curves { loops: vec![ids.clone()], sides: Vec::new() })
+                let found = tanit_doc::profile_selection_indices(ss, &ProfileSel::Curves { loops: vec![ids.clone()], sides: Vec::new() })
                     .map_err(|e| bad(cmd, e.to_string()))?;
                 match found.as_slice() {
                     [one] => (*one, ProfileSel::Curves { loops: vec![ids], sides: Vec::new() }),
@@ -2391,13 +2382,13 @@ fn profiles_or_default(s: &Session, p: &Value, sketch: u64, cmd: &str) -> Result
 }
 
 /// The profiles an extrude takes when `profiles` is omitted
-/// ([`solidcraft_doc::default_profile_selection`]): `All` where that is every drawn profile,
+/// ([`tanit_doc::default_profile_selection`]): `All` where that is every drawn profile,
 /// otherwise [`ProfileSel::DrawnMaterial`], which the feature works out again from the sketch on
 /// every evaluation, so it follows an outline drawn again with new curves (#33362).
 pub(super) fn default_extrude_profiles(s: &Session, sketch: u64) -> ProfileSel {
     let st = s.model.state();
     let Some(ss) = st.sketch(sketch) else { return ProfileSel::All };
-    let mut saved = solidcraft_doc::default_profile_selection(ss);
+    let mut saved = tanit_doc::default_profile_selection(ss);
     if matches!(saved, ProfileSel::All) {
         return ProfileSel::All;
     }
@@ -2416,14 +2407,14 @@ pub(super) fn default_extrude_profiles(s: &Session, sketch: u64) -> ProfileSel {
 
 /// The matrix taking a point of the active component's frame into the frame `b`'s geometry is
 /// kept in, as the evaluator moves a tool into it; `None` when the two are the same.
-fn into_body_frame(s: &Session, b: &solidcraft_doc::ModelBody) -> Option<solidcraft_doc::Mat> {
+fn into_body_frame(s: &Session, b: &tanit_doc::ModelBody) -> Option<tanit_doc::Mat> {
     let frame = s.doc.component_transform(s.doc.model_body_component(b));
-    let world = s.doc.model_body_offset(b).map_or(frame, |offset| solidcraft_doc::mat_mul(&frame, offset));
+    let world = s.doc.model_body_offset(b).map_or(frame, |offset| tanit_doc::mat_mul(&frame, offset));
     let active = s.doc.component_transform(s.active_component);
     if world == active {
         return None;
     }
-    solidcraft_doc::mat_inverse(&world).map(|into| solidcraft_doc::mat_mul(&into, &active))
+    tanit_doc::mat_inverse(&world).map(|into| tanit_doc::mat_mul(&into, &active))
 }
 
 /// The body whose face `sketch` is attached to, when a join or cut made in the active component
@@ -2434,7 +2425,7 @@ fn into_body_frame(s: &Session, b: &solidcraft_doc::ModelBody) -> Option<solidcr
 /// its bodies come from a linked design file, or the face was picked on a further placement of a
 /// component placed more than once (the change is drawn at the first).
 fn face_body_reached(s: &Session, sketch: u64) -> Result<Option<String>> {
-    let Some(FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. }) = s.doc.feature(sketch).map(|f| &f.kind)
+    let Some(FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. }) = s.doc.feature(sketch).map(|f| &f.kind)
     else {
         return Ok(None);
     };
@@ -2497,21 +2488,21 @@ fn hole_face_names(s: &Session, p: &Value, kind: &FeatureKind) -> Result<Vec<Str
         return Ok(Vec::new());
     }
     let st = s.model.state();
-    let all = solidcraft_doc::face_point_names(&s.doc, &st, kind, s.active_component)?;
+    let all = tanit_doc::face_point_names(&s.doc, &st, kind, s.active_component)?;
     let drilled = string_list_or_default(p, "participants");
     if drilled.is_empty() || drilled.iter().any(|b| b == "*") {
         return Ok(all);
     }
-    let mut scoped = solidcraft_doc::ModelState::default();
+    let mut scoped = tanit_doc::ModelState::default();
     scoped.bodies = st.bodies.iter().filter(|b| drilled.contains(&b.name)).cloned().collect();
-    let own = solidcraft_doc::face_point_names(&s.doc, &scoped, kind, s.active_component)?;
+    let own = tanit_doc::face_point_names(&s.doc, &scoped, kind, s.active_component)?;
     Ok(own.into_iter().zip(all).map(|(own, any)| if own.is_empty() { any } else { own }).collect())
 }
 
 /// The body whose face `sketch` is attached to (on the face itself, not offset from it), when
 /// it is one the active component works on ([`active_scope`]).
 fn sketch_face_body(s: &Session, sketch: u64) -> Option<String> {
-    let FeatureKind::Sketch { plane: solidcraft_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &s.doc.feature(sketch)?.kind else {
+    let FeatureKind::Sketch { plane: tanit_doc::PlaneRef::Face { anchor: Some(anchor), .. }, .. } = &s.doc.feature(sketch)?.kind else {
         return None;
     };
     let st = s.model.state();
@@ -2588,7 +2579,7 @@ pub fn shown_scope_for(s: &Session, operation: Operation) -> Option<Vec<String>>
     Some(shown_targets(s, scope, operation))
 }
 
-fn shown_targets(s: &Session, mut bodies: Vec<&solidcraft_doc::ModelBody>, operation: Operation) -> Vec<String> {
+fn shown_targets(s: &Session, mut bodies: Vec<&tanit_doc::ModelBody>, operation: Operation) -> Vec<String> {
     bodies.retain(|b| shown_solid(s, b));
     // An automatic cut skips meshes when it has a solid to cut. With only meshes, keep the
     // target so the evaluator can name it and suggest Convert Mesh, as when all bodies are shown.
@@ -2598,7 +2589,7 @@ fn shown_targets(s: &Session, mut bodies: Vec<&solidcraft_doc::ModelBody>, opera
     bodies.into_iter().map(|b| b.name.clone()).collect()
 }
 
-fn shown_solid(s: &Session, b: &solidcraft_doc::ModelBody) -> bool {
+fn shown_solid(s: &Session, b: &tanit_doc::ModelBody) -> bool {
     s.body_visible(&b.name) && !b.is_surface()
 }
 
@@ -2607,14 +2598,14 @@ fn shown_solid(s: &Session, b: &solidcraft_doc::ModelBody) -> bool {
 /// are components inside it) works on the bodies of the components inside it whose geometry is
 /// in its own frame, as an import places it: a profile sketched on such a part's face meets the
 /// part where it is shown (#3223).
-fn active_scope<'a>(s: &Session, st: &'a solidcraft_doc::ModelState) -> Vec<&'a solidcraft_doc::ModelBody> {
+fn active_scope<'a>(s: &Session, st: &'a tanit_doc::ModelState) -> Vec<&'a tanit_doc::ModelBody> {
     let active = s.active_component;
     // A component's envelope stands in for its parts in checks only: it is never worked on.
     let own: Vec<_> = st.bodies.iter().filter(|b| !b.envelope && s.doc.model_body_component(b) == active).collect();
     if !own.is_empty() {
         return own;
     }
-    let Some(into_active) = solidcraft_doc::mat_inverse(&s.doc.component_transform(active)) else { return own };
+    let Some(into_active) = tanit_doc::mat_inverse(&s.doc.component_transform(active)) else { return own };
     st.bodies
         .iter()
         .filter(|b| {
@@ -2623,9 +2614,9 @@ fn active_scope<'a>(s: &Session, st: &'a solidcraft_doc::ModelState) -> Vec<&'a 
                 return false;
             }
             let frame = s.doc.component_transform(comp);
-            let world = s.doc.model_body_offset(b).map_or(frame, |offset| solidcraft_doc::mat_mul(&frame, offset));
-            let rel = solidcraft_doc::mat_mul(&into_active, &world);
-            rel.iter().flatten().zip(solidcraft_doc::IDENTITY.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-9)
+            let world = s.doc.model_body_offset(b).map_or(frame, |offset| tanit_doc::mat_mul(&frame, offset));
+            let rel = tanit_doc::mat_mul(&into_active, &world);
+            rel.iter().flatten().zip(tanit_doc::IDENTITY.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-9)
         })
         .collect()
 }
@@ -2651,7 +2642,7 @@ fn thin_param(s: &Session, p: &Value, sketch: u64, cmd: &str, outline: Option<&P
     let ss = st.sketch(sketch).ok_or_else(|| bad(cmd, "the sketch is not evaluated"))?;
     let mut curves = string_list(cmd, p, "curves")?;
     if let Some(selection) = outline {
-        let indices = solidcraft_doc::profile_selection_indices(ss, selection).map_err(|e| bad(cmd, e.to_string()))?;
+        let indices = tanit_doc::profile_selection_indices(ss, selection).map_err(|e| bad(cmd, e.to_string()))?;
         let mut seen = std::collections::BTreeSet::new();
         curves = indices.iter().filter_map(|i| ss.profiles.get(*i)).flat_map(|p| p.curve_ids()).filter(|c| seen.insert(c.clone())).collect();
     } else if curves.is_empty() {
@@ -2691,7 +2682,7 @@ fn thin_param(s: &Session, p: &Value, sketch: u64, cmd: &str, outline: Option<&P
 /// [`ThinWall::outline`], along the outline of `profiles`.
 fn thin_regions(
     s: &Session,
-    ss: &solidcraft_doc::SolvedSketch,
+    ss: &tanit_doc::SolvedSketch,
     thin: &ThinWall,
     profiles: &ProfileSel,
 ) -> std::result::Result<Vec<cad_values::Region2>, String> {
@@ -2703,8 +2694,8 @@ fn thin_regions(
         ThinSide::Outside => (0.0, t),
         ThinSide::TwoSides => (t, length(thin.thickness2.as_deref().unwrap_or("0"))?),
     };
-    let curves = solidcraft_doc::thin_wall_paths(ss, thin, profiles).map_err(|e| e.to_string())?;
-    solidcraft_sketch::thin_wall_regions(&curves, inside, outside).map_err(|e| format!("thin wall: {e}"))
+    let curves = tanit_doc::thin_wall_paths(ss, thin, profiles).map_err(|e| e.to_string())?;
+    tanit_sketch::thin_wall_regions(&curves, inside, outside).map_err(|e| format!("thin wall: {e}"))
 }
 
 /// An extrude's extent from its parameters: distance (or through all, or to an object), the
@@ -2783,7 +2774,7 @@ pub(super) fn extent_param(s: &Session, p: &Value, cmd: &str) -> Result<Extent> 
     // A symmetric distance the call doesn't qualify is the total, split evenly around the start
     // plane, for solid and surface extrudes alike.
     let convention = match p.get("convention") {
-        None => solidcraft_doc::ExtrudeConvention::TotalDistance,
+        None => tanit_doc::ExtrudeConvention::TotalDistance,
         Some(value) => serde_json::from_value(value.clone()).map_err(|_| bad(cmd, "`convention` must be total_distance or legacy_per_side"))?,
     };
     let extend = match p.get("extend_to_face") {
@@ -2846,11 +2837,11 @@ fn object_target(s: &Session, v: &Value, base: Vec3, n: Vec3, component: u64) ->
     }
     let r = ObjectRef(super::construct::geo(s, Some(v), "solid.extrude", "to").ok()?);
     let (vals, _) = s.doc.param_values();
-    match solidcraft_doc::construct::object_at_in(&s.doc, &vals, &s.model.state(), component, &r).ok()? {
+    match tanit_doc::construct::object_at_in(&s.doc, &vals, &s.model.state(), component, &r).ok()? {
         ObjectAt::Point(q) => Some(ObjectTarget::Point(q)),
         ObjectAt::Plane(pl) => {
             let sketch = cad_values::Plane::from_normal(base, n)?;
-            solidcraft_kernel::level_on_plane(&sketch, base, &pl).ok().map(ObjectTarget::Level)
+            tanit_kernel::level_on_plane(&sketch, base, &pl).ok().map(ObjectTarget::Level)
         }
     }
 }
@@ -2880,7 +2871,7 @@ fn object_param(s: &Session, v: Option<&Value>, cmd: &str, key: &str, what: &str
         return Err(wrong());
     }
     let (vals, _) = s.doc.param_values();
-    let at = match solidcraft_doc::construct::object_at_in(&s.doc, &vals, &s.model.state(), s.active_component, &r) {
+    let at = match tanit_doc::construct::object_at_in(&s.doc, &vals, &s.model.state(), s.active_component, &r) {
         Ok(ObjectAt::Point(q)) => q,
         Ok(ObjectAt::Plane(pl)) => pl.origin,
         Err(e) => return Err(bad(cmd, format!("`{key}`: {e}"))),
@@ -2958,7 +2949,7 @@ fn revolve_body(s: &mut Session, p: &Value) -> Result<Value> {
     let symmetric =
         matches!(str_(p, "direction").map(str::to_ascii_lowercase).as_deref(), Some("symmetric")) || bool_(p, "symmetric").unwrap_or(false);
     let convention = match p.get("convention") {
-        None => solidcraft_doc::RevolveConvention::SketchNormal,
+        None => tanit_doc::RevolveConvention::SketchNormal,
         Some(value) => serde_json::from_value(value.clone()).map_err(|_| bad(cmd, "`convention` must be sketch_normal or legacy_axis_start"))?,
     };
     let join_profile_arcs = match p.get("join_profile_arcs") {
@@ -3051,7 +3042,7 @@ pub(crate) fn axis_param(s: &Session, sketch: u64, p: &Value, cmd: &str) -> Resu
             let owner = o.get("sketch").map(|v| sketch_id(s, Some(v), cmd, "axis.sketch")).transpose()?;
             return Ok(AxisRef::SketchLine { curve: curve.into(), sketch: owner });
         }
-        let origin = point_param(s, o, "origin", cmd)?.unwrap_or_else(|| solidcraft_doc::point_expr(Vec3::ZERO));
+        let origin = point_param(s, o, "origin", cmd)?.unwrap_or_else(|| tanit_doc::point_expr(Vec3::ZERO));
         let dir = match o.get("dir") {
             None => return Err(bad(cmd, "axis needs `dir`")),
             Some(v) => direction3(v).ok_or_else(|| bad(cmd, "axis `dir` must be a direction [x, y, z] of numbers"))?,
@@ -3073,7 +3064,7 @@ pub(crate) fn axis_param(s: &Session, sketch: u64, p: &Value, cmd: &str) -> Resu
         // A component origin axis: saved as its datum, so the revolve follows the placement.
         Some(name) if !is_sketch_line(s, sketch, name) => {
             match crate::origins::datum(name).filter(|d| matches!(d.item, DatumItem::X | DatumItem::Y | DatumItem::Z)) {
-                Some(datum) => Ok(AxisRef::Model { geo: solidcraft_doc::construct::GeoRef::Datum { datum } }),
+                Some(datum) => Ok(AxisRef::Model { geo: tanit_doc::construct::GeoRef::Datum { datum } }),
                 None => Ok(AxisRef::SketchLine { curve: name.into(), sketch: None }),
             }
         }
@@ -3091,7 +3082,7 @@ fn is_sketch_line(s: &Session, sketch: u64, curve: &str) -> bool {
 
 /// The construction axis `key` finds: its id, or its name in any letter case. A name that several
 /// construction features share is refused with their ids (#28953).
-fn construction_axis<'a>(s: &'a Session, key: &str, cmd: &str) -> Result<Option<&'a solidcraft_doc::Feature>> {
+fn construction_axis<'a>(s: &'a Session, key: &str, cmd: &str) -> Result<Option<&'a tanit_doc::Feature>> {
     Ok(super::construct::construction_feature(s, key, "construction axis", cmd)?.filter(|f| matches!(f.kind, FeatureKind::ConstructionAxis { .. })))
 }
 
@@ -3109,7 +3100,7 @@ fn radius_expr(s: &Session, p: &Value, cmd: &str) -> Result<Expr> {
 /// The unit a bare length typed into a command means: the design's units. (A point's bare
 /// coordinates, and a bare number already stored in a feature, are millimetres.)
 pub(super) fn typed_length_unit(s: &Session) -> String {
-    solidcraft_doc::expr::length_unit_or_mm(&s.doc.units).to_string()
+    tanit_doc::expr::length_unit_or_mm(&s.doc.units).to_string()
 }
 
 /// The lengths a command works one expression out from (a radius from a diameter, a pitch from
@@ -3120,7 +3111,7 @@ pub(super) fn typed_length_unit(s: &Session) -> String {
 /// parameter), which is read in the design's units itself, they stay bare and are read with it,
 /// as before. A formula's `=` (`=w`) is left out, as the expression goes inside a larger one.
 pub(super) fn length_operands<const N: usize>(s: &Session, operands: [(&str, &str); N]) -> [String; N] {
-    use solidcraft_doc::expr::{is_bare_number, without_formula_marker};
+    use tanit_doc::expr::{is_bare_number, without_formula_marker};
     let follows = operands.iter().any(|(e, _)| !is_bare_number(e) && s.doc.eval(e, Kind::Unitless).is_ok());
     operands.map(|(e, unit)| {
         let operand = without_formula_marker(e).trim();
@@ -3168,9 +3159,9 @@ pub(crate) fn axis_dir_form(v: &Value) -> std::result::Result<Vec3, &'static str
 /// `[x, y, z]` of numbers as [`axis_dir_form`] reads them (normalized, saved as numbers), else
 /// `[x, y, z]` (or `{x, y, z}`) whose components are numbers or unitless expressions, kept as
 /// given. Whether those evaluate, and to a direction that isn't zero, needs the design.
-pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<solidcraft_doc::DirExpr, &'static str> {
+pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<tanit_doc::DirExpr, &'static str> {
     if let Ok(d) = axis_dir_form(v) {
-        return Ok(solidcraft_doc::dir_expr(d));
+        return Ok(tanit_doc::dir_expr(d));
     }
     let coords: Vec<&Value> = match v {
         Value::Array(a) if a.len() == 3 => a.iter().collect(),
@@ -3182,12 +3173,12 @@ pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<solidcraft_doc::D
         let n: Option<Vec<f64>> = coords.iter().map(|c| c.as_f64().filter(|x| x.is_finite())).collect();
         return n
             .and_then(|n| <[f64; 3]>::try_from(n).ok())
-            .and_then(|[x, y, z]| solidcraft_doc::unit_direction(Vec3::new(x, y, z)))
-            .map(solidcraft_doc::dir_expr)
+            .and_then(|[x, y, z]| tanit_doc::unit_direction(Vec3::new(x, y, z)))
+            .map(tanit_doc::dir_expr)
             .ok_or("`axis` must be X, Y, Z or a non-zero [x, y, z]");
     }
     if coords.len() != 3 {
-        return axis_dir_form(v).map(solidcraft_doc::dir_expr);
+        return axis_dir_form(v).map(tanit_doc::dir_expr);
     }
     let parts: Option<Vec<Expr>> = coords.into_iter().map(|c| expr(&json!({ "v": c }), "v")).collect();
     parts
@@ -3198,15 +3189,15 @@ pub(crate) fn axis_expr_form(v: &Value) -> std::result::Result<solidcraft_doc::D
 /// A primitive's `axis`, as the cylinder, the cone and the coil read it (#18822, #21932): what
 /// [`axis_expr_form`] reads, each component evaluated now as a number without a unit. Returns
 /// the expressions to keep and the direction they give now.
-pub(super) fn axis_expr_param(s: &Session, p: &Value, cmd: &str) -> Result<(solidcraft_doc::DirExpr, Vec3)> {
-    let Some(v) = p.get("axis") else { return Ok((solidcraft_doc::dir_expr(Vec3::Z), Vec3::Z)) };
+pub(super) fn axis_expr_param(s: &Session, p: &Value, cmd: &str) -> Result<(tanit_doc::DirExpr, Vec3)> {
+    let Some(v) = p.get("axis") else { return Ok((tanit_doc::dir_expr(Vec3::Z), Vec3::Z)) };
     let d = axis_expr_form(v).map_err(|why| bad(cmd, why))?;
     dir_expr_now(s, d, "axis", cmd)
 }
 
 /// A hole's `direction` (#21932): `[x, y, z]` (or `{x, y, z}`) of numbers or unitless
 /// expressions, read as an axis is but without X, Y or Z by name, evaluated now.
-fn hole_direction_param(s: &Session, v: &Value, cmd: &str) -> Result<(solidcraft_doc::DirExpr, Vec3)> {
+fn hole_direction_param(s: &Session, v: &Value, cmd: &str) -> Result<(tanit_doc::DirExpr, Vec3)> {
     let d = if v.is_string() { None } else { axis_expr_form(v).ok() };
     let d = d.ok_or_else(|| bad(cmd, "`direction` must be a non-zero [x, y, z] of numbers or unitless expressions such as \"-sin(t)\""))?;
     dir_expr_now(s, d, "direction", cmd)
@@ -3218,19 +3209,19 @@ fn hole_direction_param(s: &Session, v: &Value, cmd: &str) -> Result<(solidcraft
 /// back as stored is the same, one the user typed differently is not. No direction, or one that
 /// cannot be read (the command refuses it itself), is not a change. A stored direction that no
 /// longer evaluates is no direction to compare with, so a direction given now is a change.
-pub(super) fn hole_direction_changed(s: &Session, stored: &solidcraft_doc::DirExpr, given: Option<&Value>) -> bool {
+pub(super) fn hole_direction_changed(s: &Session, stored: &tanit_doc::DirExpr, given: Option<&Value>) -> bool {
     let Some(given) = given.filter(|v| !v.is_null()) else { return false };
     let Ok((_, new)) = hole_direction_param(s, given, "solid.hole") else { return false };
     // A stored direction that can no longer be evaluated (a parameter the design no longer has, a
     // component expression with a length unit) is not a direction to compare with: the one given
     // now is a change, so the hole takes it and drops `mirror_outward`.
     let Ok((_, old)) = dir_expr_now(s, stored.clone(), "direction", "solid.hole") else { return true };
-    !solidcraft_kernel::points::same_direction([new.x, new.y, new.z], [old.x, old.y, old.z])
+    !tanit_kernel::points::same_direction([new.x, new.y, new.z], [old.x, old.y, old.z])
 }
 
 /// The direction `d` gives with the parameters now, each component a number without a unit;
 /// `key` names it in a refusal. One that uses no parameter is kept as numbers, normalized.
-pub(super) fn dir_expr_now(s: &Session, d: solidcraft_doc::DirExpr, key: &str, cmd: &str) -> Result<(solidcraft_doc::DirExpr, Vec3)> {
+pub(super) fn dir_expr_now(s: &Session, d: tanit_doc::DirExpr, key: &str, cmd: &str) -> Result<(tanit_doc::DirExpr, Vec3)> {
     let mut now = [0.0; 3];
     for ((slot, e), axis) in now.iter_mut().zip(&d).zip(["x", "y", "z"]) {
         // A parameter added as a plain number is a length, which a direction can't take as it is.
@@ -3249,12 +3240,12 @@ pub(super) fn dir_expr_now(s: &Session, d: solidcraft_doc::DirExpr, key: &str, c
         *slot = x;
     }
     let [x, y, z] = now;
-    let dir = solidcraft_doc::unit_direction(Vec3::new(x, y, z))
+    let dir = tanit_doc::unit_direction(Vec3::new(x, y, z))
         .ok_or_else(|| bad(cmd, format!("`{key}` is [0, 0, 0] with these parameter values: give a direction that isn't zero")))?;
     // An axis that uses no parameter is a fixed direction: saved normalized, as numbers, the
     // way an axis given as numbers is.
-    if d.iter().all(|e| solidcraft_doc::expr::references(e).is_empty()) {
-        return Ok((solidcraft_doc::dir_expr(dir), dir));
+    if d.iter().all(|e| tanit_doc::expr::references(e).is_empty()) {
+        return Ok((tanit_doc::dir_expr(dir), dir));
     }
     Ok((d, dir))
 }
@@ -3334,7 +3325,7 @@ fn prim_wedge(s: &mut Session, p: &Value) -> Result<Value> {
 fn prim_wedge_body(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "solid.wedge";
     let corner = point_param(s, p, "corner", cmd)?.unwrap_or_else(|| point_expr(Vec3::ZERO));
-    let size = |key: &str| -> Result<solidcraft_doc::Expr> {
+    let size = |key: &str| -> Result<tanit_doc::Expr> {
         let e = req_expr(cmd, p, key)?;
         check_expr(s, &e, Kind::Length, cmd, key)?;
         Ok(e)
@@ -3393,9 +3384,9 @@ fn standing_references(
     s: &Session,
     p: &Value,
     cmd: &str,
-    base: solidcraft_doc::PointExpr,
+    base: tanit_doc::PointExpr,
     axis: Vec3,
-) -> Result<(solidcraft_doc::PointExpr, Vec<solidcraft_doc::HoleReference>)> {
+) -> Result<(tanit_doc::PointExpr, Vec<tanit_doc::HoleReference>)> {
     let references = hole_reference_params(s, p, cmd)?;
     if references.is_empty() {
         return Ok((base, references));
@@ -3420,8 +3411,8 @@ pub(super) struct EdgePicks {
 struct PickRow {
     body: usize,
     name: String,
-    frame: solidcraft_doc::Mat,
-    inverse: solidcraft_doc::Mat,
+    frame: tanit_doc::Mat,
+    inverse: tanit_doc::Mat,
 }
 
 /// What one body's edges near a pick are: the point in its frame, its distance from the pick on
@@ -3442,7 +3433,7 @@ struct RowHit {
 pub(crate) const NAMED_BODIES: usize = 8;
 
 /// A body's size, its edges' polylines and which of them are seams.
-type EdgeShape = (f64, Vec<Vec<Vec3>>, Vec<bool>, Option<std::sync::Arc<solidcraft_geom::Mesh>>);
+type EdgeShape = (f64, Vec<Vec<Vec3>>, Vec<bool>, Option<std::sync::Arc<tanit_geom::Mesh>>);
 
 /// How far a polyline is from `q`.
 fn polyline_dist(points: &[Vec3], q: Vec3) -> f64 {
@@ -3493,12 +3484,8 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
             _ => Ok(i),
         }
     };
-    let identity = |i: usize, b: &solidcraft_doc::ModelBody| PickRow {
-        body: i,
-        name: b.name.clone(),
-        frame: solidcraft_doc::IDENTITY,
-        inverse: solidcraft_doc::IDENTITY,
-    };
+    let identity =
+        |i: usize, b: &tanit_doc::ModelBody| PickRow { body: i, name: b.name.clone(), frame: tanit_doc::IDENTITY, inverse: tanit_doc::IDENTITY };
     // Mesh bodies have no edges to pick: rounding one is refused later, saying why.
     let local: Vec<PickRow> = st.bodies.iter().enumerate().filter(|(_, b)| !b.body.is_mesh()).map(|(i, b)| identity(i, b)).collect();
     let placed = crate::frames::placed(s);
@@ -3511,7 +3498,7 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
                 .iter()
                 .filter_map(|(name, own, frame)| {
                     let body = *index.get(own.as_str())?;
-                    let inverse = solidcraft_doc::mat_inverse(frame)?;
+                    let inverse = tanit_doc::mat_inverse(frame)?;
                     (!st.bodies.get(body)?.body.is_mesh()).then(|| PickRow { body, name: name.clone(), frame: *frame, inverse })
                 })
                 .collect()
@@ -3554,7 +3541,7 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
     // (where a failure to list them is still met) and kept for the rest.
     let mut mids: std::collections::BTreeMap<&str, Vec<Vec3>> = std::collections::BTreeMap::new();
     // Each body's whole-edge table, read once for this command: a table a held body could not
-    // finish is not kept on the body ([`solidcraft_doc::ModelBody::running_on`]), and up to 1000
+    // finish is not kept on the body ([`tanit_doc::ModelBody::running_on`]), and up to 1000
     // picks would each work it out again (#30729 review). Not kept past the command, so a later
     // one still reads the missing answers again.
     let mut running_on = std::collections::BTreeMap::new();
@@ -3599,7 +3586,7 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
             _ => (pt, local.iter().collect()),
         };
         let q_of = |r: &PickRow| {
-            let q = solidcraft_doc::apply_point(&r.inverse, w);
+            let q = tanit_doc::apply_point(&r.inverse, w);
             (q.x.is_finite() && q.y.is_finite() && q.z.is_finite()).then_some(q)
         };
         // Only bodies whose box (grown by the reach) holds the pick: an edge lies in its body's box.
@@ -3632,8 +3619,7 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
                     // Where two faces meet tangentially (a flat wall running into a round one)
                     // there is nothing to blend, so nobody means the edge by the pick (#12215).
                     // Decided only for the edges near the pick: it reads the faces' normals.
-                    let seam =
-                        seams.get(i).copied().unwrap_or(false) || mesh.as_ref().is_some_and(|m| m.tangent_join(i, solidcraft_geom::TANGENT_CHAIN));
+                    let seam = seams.get(i).copied().unwrap_or(false) || mesh.as_ref().is_some_and(|m| m.tangent_join(i, tanit_geom::TANGENT_CHAIN));
                     near.push((i, d, seam, leaving(points, q)));
                     candidates.push((i, d, seam));
                 }
@@ -3661,7 +3647,7 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
             let (d, edge) = candidates
                 .iter()
                 .filter(|(_, d)| *d <= polyline + 2.0 * chord)
-                .map(|(i, d)| (foots.get(i).map_or(*d, |(_, foot)| solidcraft_doc::apply_point(&r.frame, *foot).dist(w)), *i))
+                .map(|(i, d)| (foots.get(i).map_or(*d, |(_, foot)| tanit_doc::apply_point(&r.frame, *foot).dist(w)), *i))
                 .fold((f64::INFINITY, None), |best, (d, i)| if d < best.0 { (d, Some(i)) } else { best });
             hits.push(RowHit { row: k, q, d, edge, edge_like, near });
         }
@@ -3726,7 +3712,7 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
         // count. Directions come from the polylines' end chords, which lean off a curve's
         // tangent: within about 45° of opposite counts as carrying on (edges at a real corner are
         // far from opposite). The pieces a seam splits one edge into are one edge, decided from
-        // the exact record ([`solidcraft_doc::ModelBody::whole_edge`]): on a large body a short
+        // the exact record ([`tanit_doc::ModelBody::whole_edge`]): on a large body a short
         // piece is a single chord, which can lean far from the curve's tangent (#24659).
         let nearest = hit.near.iter().map(|(d, ..)| *d).fold(f64::INFINITY, f64::min);
         let mut meeting: Vec<Option<Vec3>> = Vec::new();
@@ -3770,9 +3756,9 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
                 }
                 let edge = hit.edge.filter(|_| chains == 1)?;
                 let (_, foot) = edge_foot(&b.body, edge, hit.q)?;
-                let names = solidcraft_doc::naming::edge_names(b);
+                let names = tanit_doc::naming::edge_names(b);
                 let name = names.get(edge)?;
-                let resolved = solidcraft_doc::naming::locate_edge(b, name, foot).ok()?;
+                let resolved = tanit_doc::naming::locate_edge(b, name, foot).ok()?;
                 (resolved.edge == edge && resolved.verified && resolved.on_point).then_some(foot)
             })
             .unwrap_or(hit.q);
@@ -3838,9 +3824,9 @@ pub(super) fn edge_points(s: &Session, p: &Value, cmd: &str) -> Result<EdgePicks
 
 /// Whether edges `meeting` of `b`, which meet at `at`, all lie on one tangent chain, the one a
 /// fillet or chamfer with tangent propagation blends whole
-/// ([`solidcraft_doc::ModelBody::blend_chain`]). The chain is walked from the exact middle of the
+/// ([`tanit_doc::ModelBody::blend_chain`]). The chain is walked from the exact middle of the
 /// edge whose middle lies farthest from `at`: inside that edge, clear of the vertex they share.
-fn one_tangent_chain(b: &solidcraft_doc::ModelBody, at: Vec3, meeting: &[usize]) -> bool {
+fn one_tangent_chain(b: &tanit_doc::ModelBody, at: Vec3, meeting: &[usize]) -> bool {
     if meeting.len() < 2 {
         return false;
     }
@@ -3871,7 +3857,7 @@ pub(crate) fn and_list(names: &[String], most: usize) -> String {
 
 /// The distance from `q` to edge `index` of `body` on its exact curve, and the point there:
 /// samples, then a golden-section search between the best one's neighbours.
-pub(crate) fn edge_foot(body: &solidcraft_kernel::Body, index: usize, q: Vec3) -> Option<(f64, Vec3)> {
+pub(crate) fn edge_foot(body: &tanit_kernel::Body, index: usize, q: Vec3) -> Option<(f64, Vec3)> {
     const SAMPLES: usize = 32;
     const STEPS: usize = 40;
     let c = body.edge_curve(index)?;
@@ -3954,8 +3940,8 @@ fn press_pull(s: &mut Session, p: &Value) -> Result<Value> {
     let face = p.get("face").ok_or_else(|| bad(cmd, "needs `face` or `edges`"))?;
     // Read as the extrude below reads it: a unit-less number in a formula is in the design's
     // units, so `=1-w` pulls out in an inch design with `w` = 10 mm.
-    let d = solidcraft_doc::Document::eval_as_features(&s.doc.evaluation_values(), &distance, Kind::Length)
-        .map_err(|e| bad(cmd, format!("distance: {e}")))?;
+    let d =
+        tanit_doc::Document::eval_as_features(&s.doc.evaluation_values(), &distance, Kind::Length).map_err(|e| bad(cmd, format!("distance: {e}")))?;
     if d.abs() < 1e-9 {
         return Err(bad(cmd, "the distance must not be zero"));
     }
@@ -3968,12 +3954,12 @@ fn press_pull(s: &mut Session, p: &Value) -> Result<Value> {
         let name = {
             let st = s.model.state();
             match target_body {
-                Some(body) => st.body(body).and_then(|b| solidcraft_doc::naming::face_name_at_body(b, fp)).unwrap_or_default(),
-                None => solidcraft_doc::naming::face_names_at(&st, &[fp]).into_iter().next().unwrap_or_default(),
+                Some(body) => st.body(body).and_then(|b| tanit_doc::naming::face_name_at_body(b, fp)).unwrap_or_default(),
+                None => tanit_doc::naming::face_names_at(&st, &[fp]).into_iter().next().unwrap_or_default(),
             }
         };
-        let fid = solidcraft_doc::persistent_name::made_by(&name);
-        if solidcraft_doc::persistent_name::is_blend(&name) {
+        let fid = tanit_doc::persistent_name::made_by(&name);
+        if tanit_doc::persistent_name::is_blend(&name) {
             let f = fid.and_then(|id| s.doc.feature(id)).cloned().ok_or_else(|| bad(cmd, "the blend's feature is gone"))?;
             let (key, old) = match &f.kind {
                 FeatureKind::Fillet { radius, .. } => ("radius", radius.clone()),
@@ -3984,8 +3970,8 @@ fn press_pull(s: &mut Session, p: &Value) -> Result<Value> {
             // The stored one says so here: beside a unit-less formula `length_operands` writes no
             // unit, and an inch design would read a stored 4 as 4 in.
             let grown = |s: &Session, old: &Expr| {
-                let old = if solidcraft_doc::expr::is_bare_number(old) && typed_length_unit(s) != "mm" {
-                    Expr::new(format!("{} mm", solidcraft_doc::expr::without_formula_marker(old).trim()))
+                let old = if tanit_doc::expr::is_bare_number(old) && typed_length_unit(s) != "mm" {
+                    Expr::new(format!("{} mm", tanit_doc::expr::without_formula_marker(old).trim()))
                 } else {
                     old.clone()
                 };
@@ -4003,8 +3989,8 @@ fn press_pull(s: &mut Session, p: &Value) -> Result<Value> {
                         st.bodies
                             .iter()
                             .filter(|b| target_body.is_none_or(|t| b.name == t))
-                            .filter(|b| solidcraft_doc::naming::face_name_at_body(b, fp).as_deref() == Some(name.as_str()))
-                            .find_map(|b| solidcraft_doc::naming::blend_face_pick(b, fp, &f.edge_names))
+                            .filter(|b| tanit_doc::naming::face_name_at_body(b, fp).as_deref() == Some(name.as_str()))
+                            .find_map(|b| tanit_doc::naming::blend_face_pick(b, fp, &f.edge_names))
                     };
                     let Some((i, radius)) = pressed.and_then(|i| Some((i, radii.get_mut(i)?))) else {
                         return Err(bad(cmd, "which edge's round this is cannot be told: change the fillet's radii in the fillet itself"));
@@ -4051,9 +4037,9 @@ fn press_pull(s: &mut Session, p: &Value) -> Result<Value> {
     // being read as a bare number typed into the extrude). The number is read as an expression
     // reads it: `-2,5`, `-2 1/2` and `=-2.5` are bare numbers too, which Rust's parser refuses.
     // A formula's `=` (`=-w`, #4681) is read only at the start, so it stays out of `-(…)`.
-    let read = solidcraft_doc::expr::eval_with(&distance, &|name| Err(solidcraft_doc::DocError::Expr(format!("unknown parameter `{name}`"))));
+    let read = tanit_doc::expr::eval_with(&distance, &|name| Err(tanit_doc::DocError::Expr(format!("unknown parameter `{name}`"))));
     let flipped = match read {
-        Ok(v) if solidcraft_doc::expr::is_bare_number(&distance) => Expr::new(format!("{}", -v.v)),
+        Ok(v) if tanit_doc::expr::is_bare_number(&distance) => Expr::new(format!("{}", -v.v)),
         _ => Expr::new(format!("-({})", distance.trim_start().strip_prefix('=').unwrap_or(distance.as_str()))),
     };
     let (dist, dir, op) = if d > 0.0 { (distance, "positive", "join") } else { (flipped, "negative", "cut") };
@@ -4103,14 +4089,14 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
     let radius = req_expr(cmd, p, size_key)?;
     check_expr(s, &radius, Kind::Length, cmd, size_key)?;
     let style = match kind.as_deref() {
-        None | Some("constant") | Some("rolling_ball") => solidcraft_doc::FilletStyle::Constant,
-        Some("chord") | Some("chord_length") => solidcraft_doc::FilletStyle::Chord,
+        None | Some("constant") | Some("rolling_ball") => tanit_doc::FilletStyle::Constant,
+        Some("chord") | Some("chord_length") => tanit_doc::FilletStyle::Chord,
         Some("two_distance") => {
             let distance2 = req_expr(cmd, p, "distance2")?;
             check_expr(s, &distance2, Kind::Length, cmd, "distance2")?;
-            solidcraft_doc::FilletStyle::TwoDistance { distance2, flip: bool_(p, "flip").unwrap_or(false) }
+            tanit_doc::FilletStyle::TwoDistance { distance2, flip: bool_(p, "flip").unwrap_or(false) }
         }
-        Some("curvature") | Some("g2") => solidcraft_doc::FilletStyle::Curvature,
+        Some("curvature") | Some("g2") => tanit_doc::FilletStyle::Curvature,
         Some("variable") => {
             let radius2 = req_expr(cmd, p, "radius2")?;
             check_expr(s, &radius2, Kind::Length, cmd, "radius2")?;
@@ -4133,7 +4119,7 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
                 mid.push((t, r.into()));
             }
             let smooth = p.get("smooth").and_then(Value::as_bool).unwrap_or(false);
-            solidcraft_doc::FilletStyle::Variable { radius2, start: Position(start), mid, smooth }
+            tanit_doc::FilletStyle::Variable { radius2, start: Position(start), mid, smooth }
         }
         Some("spline") => {
             let start = p
@@ -4158,15 +4144,15 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
                     "a spline fillet needs `radii` (the control radii after `radius`) and `knots` (as many as all control radii, the degree 1…3 and one more)",
                 ));
             }
-            solidcraft_doc::FilletStyle::Spline { start: Position(start), knots, radii }
+            tanit_doc::FilletStyle::Spline { start: Position(start), knots, radii }
         }
         Some(o) => return Err(bad(cmd, format!("unknown fillet type `{o}` (constant, chord, two_distance, variable, spline or curvature)"))),
     };
     let fit = match str_(p, "fit").map(str::to_ascii_lowercase).as_deref() {
         // `keep_edge`, from older scripts, is the default fit now: it builds that round.
-        None | Some("exact" | "keep_edge") => solidcraft_doc::FilletFit::Exact,
-        Some("reduce") => solidcraft_doc::FilletFit::Reduce,
-        Some("taper") => solidcraft_doc::FilletFit::Taper,
+        None | Some("exact" | "keep_edge") => tanit_doc::FilletFit::Exact,
+        Some("reduce") => tanit_doc::FilletFit::Reduce,
+        Some("taper") => tanit_doc::FilletFit::Taper,
         Some(o) => return Err(bad(cmd, format!("unknown fit `{o}` (exact, reduce or taper)"))),
     };
     if !fit.is_exact() && !style.is_constant() {
@@ -4174,8 +4160,8 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // What fills the corners where three blended edges meet.
     let corner = match str_(p, "corner").map(str::to_ascii_lowercase).as_deref() {
-        None | Some("rolling") => solidcraft_doc::FilletCorner::Rolling,
-        Some("g2") => solidcraft_doc::FilletCorner::G2,
+        None | Some("rolling") => tanit_doc::FilletCorner::Rolling,
+        Some("g2") => tanit_doc::FilletCorner::G2,
         Some(o) => return Err(bad(cmd, format!("unknown corner `{o}` (rolling or g2)"))),
     };
     if !corner.is_rolling() && (!style.is_constant() || !fit.is_exact()) {
@@ -4189,7 +4175,7 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
             let vertex = item.get("vertex").and_then(vec3).ok_or_else(|| bad(cmd, "each setback needs `vertex`: [x,y,z] at the corner"))?;
             let distance = expr(item, "distance").ok_or_else(|| bad(cmd, "each setback needs `distance`: a length"))?;
             check_expr(s, &distance, Kind::Length, cmd, "setback distance")?;
-            setbacks.push(solidcraft_doc::CornerSetback { vertex: Position(vertex), distance });
+            setbacks.push(tanit_doc::CornerSetback { vertex: Position(vertex), distance });
         }
         if !setbacks.is_empty() && (!style.is_constant() || !fit.is_exact()) {
             return Err(bad(cmd, "`setbacks` are built for a constant-radius fillet (`type: constant`, `fit: exact`) only"));
@@ -4199,25 +4185,25 @@ fn fillet(s: &mut Session, p: &Value) -> Result<Value> {
     // where the mitre does not build (`auto`), except one at per-edge radii, which is mitred;
     // `swept` sweeps each turn where the swept turn builds and mitres the rest.
     let turn = match str_(p, "turn").map(str::to_ascii_lowercase).as_deref() {
-        None if edge_radii.is_empty() => solidcraft_doc::FilletTurn::Auto,
-        Some("auto") => solidcraft_doc::FilletTurn::Auto,
-        None | Some("mitre") => solidcraft_doc::FilletTurn::Mitre,
-        Some("swept") => solidcraft_doc::FilletTurn::Swept,
+        None if edge_radii.is_empty() => tanit_doc::FilletTurn::Auto,
+        Some("auto") => tanit_doc::FilletTurn::Auto,
+        None | Some("mitre") => tanit_doc::FilletTurn::Mitre,
+        Some("swept") => tanit_doc::FilletTurn::Swept,
         Some(o) => return Err(bad(cmd, format!("unknown turn `{o}` (auto, mitre or swept)"))),
     };
     // What a round bigger than a face beside its edge does at that face's far edge: a new
     // fillet keeps it (#30466); `roll_past` rolls past it and swallows it, as before.
     let overflow = match str_(p, "overflow").map(str::to_ascii_lowercase).as_deref() {
-        None => solidcraft_doc::FilletOverflow::NEW,
-        Some("keep_edges") => solidcraft_doc::FilletOverflow::KeepEdges,
-        Some("roll_past") => solidcraft_doc::FilletOverflow::RollPast,
+        None => tanit_doc::FilletOverflow::NEW,
+        Some("keep_edges") => tanit_doc::FilletOverflow::KeepEdges,
+        Some("roll_past") => tanit_doc::FilletOverflow::RollPast,
         Some(o) => return Err(bad(cmd, format!("unknown overflow `{o}` (keep_edges or roll_past)"))),
     };
     let tangent_chain = bool_(p, "tangent_chain").unwrap_or(true);
     if !edge_radii.is_empty()
         && (!style.is_constant() || !fit.is_exact() || !corner.is_rolling() || !setbacks.is_empty() || !turn.takes_edge_radii() || tangent_chain)
     {
-        return Err(bad(cmd, solidcraft_doc::EDGE_RADII_TAKE));
+        return Err(bad(cmd, tanit_doc::EDGE_RADII_TAKE));
     }
     let kind = FeatureKind::Fillet {
         faces: faces.into_iter().map(FacePick).collect(),
@@ -4277,14 +4263,14 @@ fn chamfer(s: &mut Session, p: &Value) -> Result<Value> {
             flip,
             body: picks.body.map(BodyName::from),
             tangent_chain: bool_(p, "tangent_chain").unwrap_or(true),
-            measure: solidcraft_doc::ChamferMeasure::NEW,
+            measure: tanit_doc::ChamferMeasure::NEW,
         },
     )
 }
 
 /// Parse upstream feature references (`body_features`, `tool_features`, `target_features`) by id
 /// or name into deduplicated `FeatureId`s. Absent or `null` returns an empty list.
-pub(crate) fn feature_body_refs(s: &Session, p: &Value, key: &str, cmd: &str) -> Result<Vec<solidcraft_doc::FeatureId>> {
+pub(crate) fn feature_body_refs(s: &Session, p: &Value, key: &str, cmd: &str) -> Result<Vec<tanit_doc::FeatureId>> {
     let items: Vec<&Value> = match p.get(key) {
         None | Some(Value::Null) => return Ok(Vec::new()),
         Some(Value::Array(a)) if a.len() <= 10_000 => a.iter().collect(),
@@ -4300,11 +4286,11 @@ pub(crate) fn feature_body_refs(s: &Session, p: &Value, key: &str, cmd: &str) ->
                 if s.doc.feature(id).is_none() {
                     return Err(bad(cmd, format!("no feature {id}")));
                 }
-                solidcraft_doc::FeatureId(id)
+                tanit_doc::FeatureId(id)
             }
             Value::String(name) => {
                 let f = s.doc.find_feature(name).ok_or_else(|| bad(cmd, format!("no feature `{name}`")))?;
-                solidcraft_doc::FeatureId(f.id)
+                tanit_doc::FeatureId(f.id)
             }
             _ => return Err(bad(cmd, format!("`{key}` entries must be feature ids or names"))),
         };
@@ -4317,7 +4303,7 @@ pub(crate) fn feature_body_refs(s: &Session, p: &Value, key: &str, cmd: &str) ->
 
 /// Resolve current live (non-envelope) body names for explicit `bodies` plus dynamic `features`,
 /// deduplicating while preserving order.
-pub(crate) fn resolved_body_names(s: &Session, explicit: &[String], features: &[solidcraft_doc::FeatureId]) -> Vec<String> {
+pub(crate) fn resolved_body_names(s: &Session, explicit: &[String], features: &[tanit_doc::FeatureId]) -> Vec<String> {
     let st = s.model.state();
     let placed_names: Option<Vec<String>> = (!features.is_empty() && !s.doc.occurrences.is_empty() && explicit.iter().any(|n| st.body(n).is_none()))
         .then(|| s.doc.body_frames_with_source(&st).into_iter().map(|(w, ..)| w).collect());
@@ -4348,13 +4334,7 @@ pub(crate) fn resolved_body_names(s: &Session, explicit: &[String], features: &[
 
 /// Refuse when explicit + feature-resolved bodies span differently placed component frames so a
 /// single local Move, Scale, or Align motion never silently misplaces bodies across frames.
-pub(crate) fn check_feature_body_frames(
-    s: &Session,
-    cmd: &str,
-    bodies: &[String],
-    body_features: &[solidcraft_doc::FeatureId],
-    verb: &str,
-) -> Result<()> {
+pub(crate) fn check_feature_body_frames(s: &Session, cmd: &str, bodies: &[String], body_features: &[tanit_doc::FeatureId], verb: &str) -> Result<()> {
     if s.doc.occurrences.is_empty() && s.doc.body_offsets.is_empty() {
         return Ok(());
     }
@@ -4362,8 +4342,7 @@ pub(crate) fn check_feature_body_frames(
     let resolved = resolved_body_names(s, bodies, body_features);
     let body_frames = s.placed_document().body_frames_with_source(&st);
     let find_frame = |name: &str| body_frames.iter().find(|(world, own, ..)| world == name || own == name).map(|(.., m)| *m);
-    let same_frame =
-        |a: &solidcraft_doc::Mat, b: &solidcraft_doc::Mat| a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() <= 1e-9);
+    let same_frame = |a: &tanit_doc::Mat, b: &tanit_doc::Mat| a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() <= 1e-9);
     let Some(f0) = resolved.first().and_then(|first| find_frame(first)) else {
         return Ok(());
     };
@@ -4396,14 +4375,14 @@ thread_local! {
 }
 
 /// Every body's world name, source name, part, placement and frame, as a combine reads them.
-fn combine_frames(s: &Session) -> Vec<(String, String, u64, Vec<u64>, solidcraft_doc::Mat)> {
+fn combine_frames(s: &Session) -> Vec<(String, String, u64, Vec<u64>, tanit_doc::Mat)> {
     #[cfg(test)]
     COMBINE_DESIGN_READS.with(|c| c.set(c.get() + 1));
     s.doc.body_frames_with_source(&s.model.state())
 }
 
 /// Every placement of every part, as a combine reads them.
-fn combine_placements(s: &Session) -> Vec<(u64, Vec<u64>, solidcraft_doc::Mat)> {
+fn combine_placements(s: &Session) -> Vec<(u64, Vec<u64>, tanit_doc::Mat)> {
     #[cfg(test)]
     COMBINE_DESIGN_READS.with(|c| c.set(c.get() + 1));
     s.doc.placements()
@@ -4427,7 +4406,7 @@ fn separate_placements(
     // The design changes only when a body is separated: its frames and placements are read once,
     // and again after each separation, not for every body (#28849).
     let mut frames = combine_frames(s);
-    let mut placements: Option<Vec<(u64, Vec<u64>, solidcraft_doc::Mat)>> = None;
+    let mut placements: Option<Vec<(u64, Vec<u64>, tanit_doc::Mat)>> = None;
     // Each body by its part, placement and source name, which stay as the others are separated.
     let mut keys = Vec::new();
     for (name, is_target) in &wanted {
@@ -4526,7 +4505,7 @@ fn separate_placements(
             "`{from}` was one of several placements of a part. Combining it made it independent: a copy at its placement, `{to}`, unlinked from the part. The other placements keep their link and places."
         );
         let id = s.doc_mut().allocate_id()?;
-        s.doc_mut().notes.push(solidcraft_doc::notes::Note { id, anchor: *anchor, text, hidden: false, component: 0, plane: None });
+        s.doc_mut().notes.push(tanit_doc::notes::Note { id, anchor: *anchor, text, hidden: false, component: 0, plane: None });
     }
     Ok((target, tools, done))
 }
@@ -4671,8 +4650,8 @@ fn finger_joint(s: &mut Session, p: &Value) -> Result<Value> {
             .collect(),
         Some(_) => string_list(cmd, p, "bodies")?,
     };
-    if bodies.len() < 2 || bodies.len() > solidcraft_doc::MAX_FINGER_JOINT_BODIES {
-        return Err(bad(cmd, format!("`bodies` must name 2 to {} different bodies", solidcraft_doc::MAX_FINGER_JOINT_BODIES)));
+    if bodies.len() < 2 || bodies.len() > tanit_doc::MAX_FINGER_JOINT_BODIES {
+        return Err(bad(cmd, format!("`bodies` must name 2 to {} different bodies", tanit_doc::MAX_FINGER_JOINT_BODIES)));
     }
     let mut seen = std::collections::BTreeSet::new();
     if bodies.iter().any(|name| !seen.insert(name)) {
@@ -4965,7 +4944,7 @@ fn about_once(moves: &[Value]) -> Vec<Value> {
 /// The edge or round face of the model a move's turn is about (`about`, #17974), kept so the turn
 /// follows it. It needs `axis` and `angle`: the edge gives the line the move turns about, `axis`
 /// the sense of the turn, and with `origin` the line it turns about when the edge is not found.
-fn move_turn_about(s: &Session, p: &Value, cmd: &str) -> Result<Option<solidcraft_doc::construct::GeoRef>> {
+fn move_turn_about(s: &Session, p: &Value, cmd: &str) -> Result<Option<tanit_doc::construct::GeoRef>> {
     let Some(v) = p.get("about") else { return Ok(None) };
     let Some((geo, ..)) = super::construct::model_axis_param(s, Some(v), cmd)? else {
         return Err(bad(cmd, "`about` must be {edge: [x,y,z], body?} or {face: [x,y,z], body?}"));
@@ -4991,17 +4970,17 @@ fn move_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
     let rotate_about = move_turn_about(s, p, cmd)?;
     let copy = bool_(p, "copy").unwrap_or(false);
     // The command boundary captures these before instance names become definition names.
-    let copy_frames: Vec<solidcraft_doc::Mat> = if copy && !bodies.is_empty() {
+    let copy_frames: Vec<tanit_doc::Mat> = if copy && !bodies.is_empty() {
         p.get("_copy_frames")
             .cloned()
             .or_else(crate::frames::take_copy_frames)
             .map(|v| serde_json::from_value(v).map_err(|_| bad(cmd, "invalid copy placements")))
             .transpose()?
-            .unwrap_or_else(|| vec![solidcraft_doc::IDENTITY; bodies.len()])
+            .unwrap_or_else(|| vec![tanit_doc::IDENTITY; bodies.len()])
     } else {
         Vec::new()
     };
-    if !copy_frames.is_empty() && (copy_frames.len() != bodies.len() || copy_frames.iter().any(|m| !solidcraft_doc::valid_transfer_matrix(m))) {
+    if !copy_frames.is_empty() && (copy_frames.len() != bodies.len() || copy_frames.iter().any(|m| !tanit_doc::valid_transfer_matrix(m))) {
         return Err(bad(cmd, "invalid copy placements"));
     }
     let sources = if copy { resolved_body_names(s, &bodies, &body_features) } else { Vec::new() };
@@ -5041,7 +5020,7 @@ fn move_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The construction features listed under `key` (names or feature ids), by id; empty when absent.
-fn construction_ids(s: &Session, cmd: &str, p: &Value, key: &str) -> Result<Vec<solidcraft_doc::FeatureId>> {
+fn construction_ids(s: &Session, cmd: &str, p: &Value, key: &str) -> Result<Vec<tanit_doc::FeatureId>> {
     let Some(list) = p.get(key) else { return Ok(Vec::new()) };
     let Some(list) = list.as_array() else { return Err(bad(cmd, format!("`{key}` must list construction features"))) };
     list.iter()
@@ -5060,7 +5039,7 @@ fn construction_ids(s: &Session, cmd: &str, p: &Value, key: &str) -> Result<Vec<
                         FeatureKind::ConstructionAxis { .. } | FeatureKind::ConstructionPoint { .. } | FeatureKind::ConstructionPlane { .. }
                     ) =>
                 {
-                    Ok(solidcraft_doc::FeatureId(f.id))
+                    Ok(tanit_doc::FeatureId(f.id))
                 }
                 _ => Err(bad(cmd, format!("`{key}`: {v} is not a construction feature"))),
             }
@@ -5084,12 +5063,12 @@ pub(crate) fn copy_sources_of(s: &Session, feature_id: Option<u64>, kind: &Featu
         FeatureKind::Pattern { bodies, components, occurrences, join, .. }
             if !bodies.is_empty() && components.is_empty() && occurrences.is_empty() && (!*join || bodies.len() == 1) =>
         {
-            Some(solidcraft_doc::plain(bodies))
+            Some(tanit_doc::plain(bodies))
         }
-        FeatureKind::Mirror { bodies, combine, .. } if !bodies.is_empty() && (!*combine || bodies.len() == 1) => Some(solidcraft_doc::plain(bodies)),
+        FeatureKind::Mirror { bodies, combine, .. } if !bodies.is_empty() && (!*combine || bodies.len() == 1) => Some(tanit_doc::plain(bodies)),
         FeatureKind::Move { bodies, body_features, copy: true, .. } if !bodies.is_empty() || !body_features.is_empty() => {
             if body_features.is_empty() {
-                Some(solidcraft_doc::plain(bodies))
+                Some(tanit_doc::plain(bodies))
             } else {
                 let st = feature_id.map_or_else(|| s.model.state(), |id| s.model.state_before(id));
                 let placed_names: Option<Vec<String>> = (!s.doc.occurrences.is_empty() && bodies.iter().any(|b| st.body(&b.0).is_none()))
@@ -5140,7 +5119,7 @@ pub(crate) fn copy_pairs_for(s: &Session, id: u64, sources: &[String]) -> Option
 
 /// Copy each source body's body-level appearance and collision shape onto its copies created by
 /// feature `id`. Physical material is inherited dynamically via
-/// [`solidcraft_doc::Document::resolved_body_material`], so copies only carry an entry in
+/// [`tanit_doc::Document::resolved_body_material`], so copies only carry an entry in
 /// `doc.materials` when explicitly overridden; re-seeding a copy clears any stale override from
 /// its previous seed so it and its downstream copies inherit from the new seed.
 pub(super) fn copy_keeps_appearance_for(
@@ -5153,7 +5132,7 @@ pub(super) fn copy_keeps_appearance_for(
     let Some(pairs) = copy_pairs_for(s, id, sources) else {
         return Err(bad(cmd, "the copy did not make the same number of bodies for each body it copied"));
     };
-    let mut appearance_changes: Vec<(String, Option<solidcraft_doc::appearance::Look>)> = Vec::new();
+    let mut appearance_changes: Vec<(String, Option<tanit_doc::appearance::Look>)> = Vec::new();
     for (copy, source) in pairs {
         let same_source = previous_sources.and_then(|prev| prev.get(&copy)).is_some_and(|old| old == &source);
         if !same_source {
@@ -5191,14 +5170,14 @@ pub(super) fn copy_keeps_appearance_for(
         }
     }
     if !appearance_changes.is_empty() {
-        let refs: Vec<(&str, Option<solidcraft_doc::appearance::Look>)> =
+        let refs: Vec<(&str, Option<tanit_doc::appearance::Look>)> =
             appearance_changes.iter().map(|(name, old)| (name.as_str(), old.clone())).collect();
         s.doc_mut().propagate_copy_appearances(&refs);
     }
     Ok(())
 }
 
-fn source_features(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_doc::FeatureId>> {
+fn source_features(s: &Session, p: &Value, cmd: &str) -> Result<Vec<tanit_doc::FeatureId>> {
     let names = string_list(cmd, p, "features")?;
     if names.is_empty() {
         return Err(bad(cmd, "`features` must list features to copy"));
@@ -5212,11 +5191,7 @@ fn source_features(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_d
 
 /// An axis line from its parameter, with what it follows: an edge or round face of the model
 /// ({edge|face: [x,y,z]}) or a construction axis by name ([`named_axis_line`]).
-fn axis_line(
-    s: &Session,
-    p: &Value,
-    cmd: &str,
-) -> Result<(Vec3, Vec3, Option<solidcraft_doc::construct::GeoRef>, Option<solidcraft_doc::FeatureId>)> {
+fn axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<tanit_doc::construct::GeoRef>, Option<tanit_doc::FeatureId>)> {
     if let Some((geo, o, d)) = super::construct::model_axis_param(s, p.get("axis"), cmd)? {
         return Ok((o, d, Some(geo), None));
     }
@@ -5226,11 +5201,7 @@ fn axis_line(
 /// An axis line from `axis`: X, Y, Z, a construction axis by name, a component origin axis (its
 /// datum, followed) or {origin, dir}. A construction axis comes back where it is now, with its
 /// name; a component origin axis with the datum that finds it again on each evaluation.
-fn named_axis_line(
-    s: &Session,
-    p: &Value,
-    cmd: &str,
-) -> Result<(Vec3, Vec3, Option<solidcraft_doc::construct::GeoRef>, Option<solidcraft_doc::FeatureId>)> {
+fn named_axis_line(s: &Session, p: &Value, cmd: &str) -> Result<(Vec3, Vec3, Option<tanit_doc::construct::GeoRef>, Option<tanit_doc::FeatureId>)> {
     // A construction or origin axis also comes as the design stores it (#32840).
     let stored = p.get("axis").and_then(super::construct::stored_axis_key);
     if stored.is_none()
@@ -5259,7 +5230,7 @@ fn named_axis_line(
     }
     if let Some(datum) = crate::origins::datum(a).filter(|d| matches!(d.item, DatumItem::X | DatumItem::Y | DatumItem::Z)) {
         let (origin, dir) = s.origin_axis(a).ok_or_else(|| bad(cmd, format!("no axis `{a}`")))?;
-        return Ok((origin, dir, Some(solidcraft_doc::construct::GeoRef::Datum { datum }), None));
+        return Ok((origin, dir, Some(tanit_doc::construct::GeoRef::Datum { datum }), None));
     }
     Err(bad(cmd, "axis must be X, Y, Z, a construction axis, {origin, dir} or {edge|face: [x,y,z]}"))
 }
@@ -5279,8 +5250,8 @@ pub(crate) fn axis_line_object(o: &Value) -> std::result::Result<(Vec3, Vec3), &
 /// component's frame, an origin plane in the active component's), not in the frame of the
 /// features it mirrors: put it into `target`, the frame the mirror is authored in, as an
 /// explicit plane when the two frames differ.
-fn mirror_plane_into(s: &Session, kind: &mut FeatureKind, target: &solidcraft_doc::Mat) {
-    use solidcraft_doc::PlaneRef;
+fn mirror_plane_into(s: &Session, kind: &mut FeatureKind, target: &tanit_doc::Mat) {
+    use tanit_doc::PlaneRef;
     let FeatureKind::Mirror { plane, .. } = kind else { return };
     let (source, found) = match &*plane {
         PlaneRef::Construction { feature, placement: None } => {
@@ -5289,7 +5260,7 @@ fn mirror_plane_into(s: &Session, kind: &mut FeatureKind, target: &solidcraft_do
                 if f.component == s.active_component { s.active_component_frame() } else { s.placed_document().component_transform(f.component) };
             let state = s.model.state();
             let found = state.construct.iter().find(|c| c.feature == f.id).and_then(|c| match &c.geom {
-                solidcraft_doc::construct::ConstructGeom::Plane(p) => Some(*p),
+                tanit_doc::construct::ConstructGeom::Plane(p) => Some(*p),
                 _ => None,
             });
             (source, found)
@@ -5297,13 +5268,13 @@ fn mirror_plane_into(s: &Session, kind: &mut FeatureKind, target: &solidcraft_do
         PlaneRef::Origin { name } => (s.active_component_frame(), cad_values::Plane::named(name)),
         _ => return,
     };
-    let alike = |a: &solidcraft_doc::Mat, b: &solidcraft_doc::Mat| a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() <= 1e-9);
+    let alike = |a: &tanit_doc::Mat, b: &tanit_doc::Mat| a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() <= 1e-9);
     if alike(&source, target) {
         return;
     }
     let local = found.and_then(|p| {
-        let inverse = solidcraft_doc::mat_inverse(target)?;
-        solidcraft_doc::map_plane(&inverse, &solidcraft_doc::map_plane(&source, &p)?)
+        let inverse = tanit_doc::mat_inverse(target)?;
+        tanit_doc::map_plane(&inverse, &tanit_doc::map_plane(&source, &p)?)
     });
     if let Some(local) = local {
         *plane = PlaneRef::Custom { plane: local };
@@ -5320,7 +5291,7 @@ fn add_copy_of_features(
     s: &mut Session,
     p: &Value,
     mut kind: FeatureKind,
-    features: &[solidcraft_doc::FeatureId],
+    features: &[tanit_doc::FeatureId],
     cmd: &str,
     captured_plane: bool,
 ) -> Result<Value> {
@@ -5338,7 +5309,7 @@ fn add_copy_of_features(
     }
     if owner == s.active_component {
         // Authored in the active component's frame, where `frames` leaves a named plane as it is.
-        let target = if crate::frames::mapped() { s.active_component_frame() } else { solidcraft_doc::IDENTITY };
+        let target = if crate::frames::mapped() { s.active_component_frame() } else { tanit_doc::IDENTITY };
         mirror_plane_into(s, &mut kind, &target);
         return add_feature_in(s, p, kind, !captured_plane);
     }
@@ -5349,12 +5320,12 @@ fn add_copy_of_features(
         return add_feature_in(s, p, kind, !captured_plane);
     }
     let owner_frame = s.placed_document().component_transform(owner);
-    let to_owner = solidcraft_doc::mat_inverse(&owner_frame)
+    let to_owner = tanit_doc::mat_inverse(&owner_frame)
         .ok_or_else(|| bad(cmd, "the component holding the features to copy is in a singular frame, so the copy cannot be placed"))?;
     // From the frame the kind is in to the owner's.
-    let from = if crate::frames::mapped() { s.active_component_frame() } else { solidcraft_doc::IDENTITY };
+    let from = if crate::frames::mapped() { s.active_component_frame() } else { tanit_doc::IDENTITY };
     if !captured_plane {
-        kind.transform_geometry(&solidcraft_doc::mat_mul(&to_owner, &from));
+        kind.transform_geometry(&tanit_doc::mat_mul(&to_owner, &from));
         mirror_plane_into(s, &mut kind, &owner_frame);
     }
     let saved = (s.active_component, s.active_occurrence_path.take());
@@ -5390,7 +5361,7 @@ fn placed_occurrences(s: &Session, reply: &mut Value) {
     let made = pattern_occurrences_of(s, reply);
     if made.is_empty() {
         let mut doc = (*s.doc).clone();
-        if let Err(e) = solidcraft_doc::reconcile_component_patterns(&mut doc, &s.model.state()) {
+        if let Err(e) = tanit_doc::reconcile_component_patterns(&mut doc, &s.model.state()) {
             append_reply_warning(reply, &format!("no copy was placed: {e}"));
         }
     }
@@ -5405,15 +5376,15 @@ fn placed_occurrences(s: &Session, reply: &mut Value) {
 fn finish_pattern(
     s: &mut Session,
     p: &Value,
-    features: Vec<solidcraft_doc::FeatureId>,
-    mut pattern: solidcraft_doc::PatternKind,
+    features: Vec<tanit_doc::FeatureId>,
+    mut pattern: tanit_doc::PatternKind,
     ResolvedBodies { bodies, placements, warning }: ResolvedBodies,
 ) -> Result<Value> {
     let comps = string_list(UNKNOWN_COMMAND, p, "components")?;
     let paths = pattern_occurrences(p, "pattern (components)")?;
     if (!comps.is_empty() || !paths.is_empty())
-        && matches!(&pattern, solidcraft_doc::PatternKind::Rectangular { distance1, distance2, .. }
-            if *distance1 == solidcraft_doc::PatternDistance::CountTotal || *distance2 == solidcraft_doc::PatternDistance::CountTotal)
+        && matches!(&pattern, tanit_doc::PatternKind::Rectangular { distance1, distance2, .. }
+            if *distance1 == tanit_doc::PatternDistance::CountTotal || *distance2 == tanit_doc::PatternDistance::CountTotal)
     {
         return Err(bad(RECTANGULAR_PATTERN, "Total Length is available for body and feature seeds, not components or placement paths"));
     }
@@ -5467,15 +5438,15 @@ fn finish_pattern(
         // A pattern of a component pattern places occurrences, as a pattern of components does:
         // neither leaves one out.
         let skips_members = match &pattern {
-            solidcraft_doc::PatternKind::Rectangular { skip_members, .. }
-            | solidcraft_doc::PatternKind::Circular { skip_members, .. }
-            | solidcraft_doc::PatternKind::Path { skip_members, .. } => !skip_members.is_empty(),
+            tanit_doc::PatternKind::Rectangular { skip_members, .. }
+            | tanit_doc::PatternKind::Circular { skip_members, .. }
+            | tanit_doc::PatternKind::Path { skip_members, .. } => !skip_members.is_empty(),
         };
         if is_comp_pattern && (!pattern.skips().is_empty() || skips_members) {
             let command = match &pattern {
-                solidcraft_doc::PatternKind::Rectangular { .. } => RECTANGULAR_PATTERN,
-                solidcraft_doc::PatternKind::Circular { .. } => CIRCULAR_PATTERN,
-                solidcraft_doc::PatternKind::Path { .. } => PATH_PATTERN,
+                tanit_doc::PatternKind::Rectangular { .. } => RECTANGULAR_PATTERN,
+                tanit_doc::PatternKind::Circular { .. } => CIRCULAR_PATTERN,
+                tanit_doc::PatternKind::Path { .. } => PATH_PATTERN,
             };
             return Err(bad(command, "skipping instances is available for features and bodies"));
         }
@@ -5495,8 +5466,8 @@ fn finish_pattern(
             blend_copies_together,
         };
         let command = match &kind {
-            FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Rectangular { .. }, .. } => RECTANGULAR_PATTERN,
-            FeatureKind::Pattern { pattern: solidcraft_doc::PatternKind::Circular { .. }, .. } => CIRCULAR_PATTERN,
+            FeatureKind::Pattern { pattern: tanit_doc::PatternKind::Rectangular { .. }, .. } => RECTANGULAR_PATTERN,
+            FeatureKind::Pattern { pattern: tanit_doc::PatternKind::Circular { .. }, .. } => CIRCULAR_PATTERN,
             _ => PATH_PATTERN,
         };
         // an edited Pattern's Moves end at its own place in the timeline, as replay's do
@@ -5532,7 +5503,7 @@ fn finish_pattern(
     // edited pattern of components keeps what it is given. So does a pattern made with a component
     // placed moved or turned active: its feature goes into that component's frame, while the
     // placements it copies are at the root.
-    let at_root = || s.active_component == 0 || solidcraft_doc::is_identity(&s.active_component_frame());
+    let at_root = || s.active_component == 0 || tanit_doc::is_identity(&s.active_component_frame());
     let edits_components = s.redefining.and_then(|id| s.doc.feature(id)).is_some_and(|f| s.doc.is_component_pattern(f.id));
     let picked = if comps.is_empty() && !edits_components && at_root() { root_placements(&s.doc, &paths) } else { None };
     if comps.is_empty() {
@@ -5585,24 +5556,24 @@ fn finish_pattern(
     // Any other placement picked by its path is placed again beside itself, in the component
     // holding it, moved as the pattern moves it in the world: so a part placed several times, or
     // inside a subassembly, is patterned from the placement picked, not from its first one.
-    let mats = solidcraft_doc::pattern_matrices(&s.doc, &s.model.state(), &pattern)?;
+    let mats = tanit_doc::pattern_matrices(&s.doc, &s.model.state(), &pattern)?;
     let mut made = Vec::new();
     // Every copy is a new placement: past the most a design holds, the last one is refused for
     // certain, so the pattern is refused before any is placed (as a pattern of components is).
-    if s.doc.occurrences.len().saturating_add(paths.len().saturating_mul(mats.len())) > solidcraft_doc::MAX_OCCURRENCES {
-        return Err(solidcraft_doc::DocError::Invalid("too many occurrences".into()).into());
+    if s.doc.occurrences.len().saturating_add(paths.len().saturating_mul(mats.len())) > tanit_doc::MAX_OCCURRENCES {
+        return Err(tanit_doc::DocError::Invalid("too many occurrences".into()).into());
     }
     // What each placement looks up in the whole design is gathered once, not for every copy.
-    let mut batch = solidcraft_doc::OccurrenceBatch::new(&s.doc);
+    let mut batch = tanit_doc::OccurrenceBatch::new(&s.doc);
     for path in &paths {
         let lost = || bad(cmd, format!("no placement {path:?}"));
         let (last, parent_path) = path.split_last().ok_or_else(lost)?;
         let (parent, frame) = s.doc.path_placement(parent_path).ok_or_else(lost)?;
         let o = s.doc.occurrences.iter().find(|o| o.id == *last && o.parent == parent).cloned().ok_or_else(lost)?;
-        let inverse = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| bad(cmd, format!("the placement {path:?} is held in a singular frame")))?;
+        let inverse = tanit_doc::mat_inverse(&frame).ok_or_else(|| bad(cmd, format!("the placement {path:?} is held in a singular frame")))?;
         for m in &mats {
-            let moved = solidcraft_doc::mat_mul(&inverse, &solidcraft_doc::mat_mul(m, &frame));
-            made.push(batch.add(s.doc_mut(), o.component, parent, solidcraft_doc::mat_mul(&moved, &o.transform))?);
+            let moved = tanit_doc::mat_mul(&inverse, &tanit_doc::mat_mul(m, &frame));
+            made.push(batch.add(s.doc_mut(), o.component, parent, tanit_doc::mat_mul(&moved, &o.transform))?);
         }
     }
     Ok(json!({"occurrences": made, "warning": PLACED_ONCE}))
@@ -5619,7 +5590,7 @@ const PLACED_ONCE: &str = "the copies are placed once, as free placements: only 
 /// their component's first (a Pattern's `seeds`): a pattern of those components, copying each
 /// from the placement picked (`reconcile_component_patterns`), places the same copies. `None`
 /// otherwise, or when there are none.
-fn root_placements(doc: &solidcraft_doc::Document, paths: &[Vec<u64>]) -> Option<(Vec<u64>, Vec<u64>)> {
+fn root_placements(doc: &tanit_doc::Document, paths: &[Vec<u64>]) -> Option<(Vec<u64>, Vec<u64>)> {
     let copies: std::collections::HashSet<u64> = doc
         .features
         .iter()
@@ -5679,7 +5650,7 @@ struct ResolvedBodies {
 /// occurrences). A body may be named as a placement of its part shows it (its world name, as the
 /// view and the Browser name it, or explicitly qualified as `NAME (Occ:1)`): it is copied where
 /// that placement shows it, as a mirror copies it.
-fn pattern_sources(s: &Session, p: &Value, cmd: &str) -> Result<(Vec<solidcraft_doc::FeatureId>, ResolvedBodies)> {
+fn pattern_sources(s: &Session, p: &Value, cmd: &str) -> Result<(Vec<tanit_doc::FeatureId>, ResolvedBodies)> {
     let empty = || ResolvedBodies { bodies: Vec::new(), placements: Vec::new(), warning: None };
     if !string_list(cmd, p, "components")?.is_empty() || !pattern_occurrences(p, cmd)?.is_empty() {
         return Ok((Vec::new(), empty()));
@@ -5708,7 +5679,7 @@ const RECTANGULAR_PATTERN: &str = "solid.pattern.rectangular";
 const CIRCULAR_PATTERN: &str = "solid.pattern.circular";
 const PATH_PATTERN: &str = "solid.pattern.path";
 
-type PatternInput = (Vec<solidcraft_doc::FeatureId>, solidcraft_doc::PatternKind, ResolvedBodies);
+type PatternInput = (Vec<tanit_doc::FeatureId>, tanit_doc::PatternKind, ResolvedBodies);
 
 /// Resolve command selectors against the unskipped source catalogue. Existing dormant
 /// identities survive an edit, but a new selection must identify a current copy. `copier` is the
@@ -5718,13 +5689,13 @@ pub(super) fn normalize_pattern_exclusions(
     s: &Session,
     kind: &mut FeatureKind,
     component: u64,
-    state: &solidcraft_doc::ModelState,
+    state: &tanit_doc::ModelState,
     previous: Option<&FeatureKind>,
     command: &str,
     world: bool,
     copier: Option<usize>,
 ) -> Result<()> {
-    use solidcraft_doc::{PatternAddress, PatternKind, PatternMember, PatternMemberKey};
+    use tanit_doc::{PatternAddress, PatternKind, PatternMember, PatternMemberKey};
     fn exclusions(pattern: &PatternKind) -> (&[PatternAddress], &[PatternMember]) {
         match pattern {
             PatternKind::Rectangular { skip, skip_members, .. }
@@ -5745,8 +5716,8 @@ pub(super) fn normalize_pattern_exclusions(
     let mut local = kind.clone();
     if world {
         let frame = s.active_component_frame();
-        if !solidcraft_doc::is_identity(&frame) {
-            let inv = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| bad(command, "the component placement has no inverse"))?;
+        if !tanit_doc::is_identity(&frame) {
+            let inv = tanit_doc::mat_inverse(&frame).ok_or_else(|| bad(command, "the component placement has no inverse"))?;
             local.transform_geometry(&inv);
         }
         if s.doc.units.trim() != "mm" {
@@ -5758,12 +5729,12 @@ pub(super) fn normalize_pattern_exclusions(
     let FeatureKind::Pattern { features, pattern, bodies, placements, .. } = &local else {
         return Err(bad(command, "the selection is not a pattern"));
     };
-    let catalogue = solidcraft_doc::pattern_member_catalogue_at(&s.doc, state, component, pattern, features, bodies, placements, copier)?;
+    let catalogue = tanit_doc::pattern_member_catalogue_at(&s.doc, state, component, pattern, features, bodies, placements, copier)?;
     use std::collections::{BTreeMap, BTreeSet};
     #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
     enum Placement<'a> {
         Number(usize),
-        Steps(&'a [solidcraft_doc::PatternStep]),
+        Steps(&'a [tanit_doc::PatternStep]),
     }
     fn placement(address: &PatternAddress) -> Placement<'_> {
         match address {
@@ -5774,7 +5745,7 @@ pub(super) fn normalize_pattern_exclusions(
     #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
     enum Member<'a> {
         Index(usize),
-        Stable(&'a solidcraft_doc::PatternMemberIdentity),
+        Stable(&'a tanit_doc::PatternMemberIdentity),
     }
     fn member(key: &PatternMemberKey) -> Member<'_> {
         match key {
@@ -5826,7 +5797,7 @@ pub(super) fn normalize_pattern_exclusions(
                 let memberless = features.contains(&selection.1) && catalogue.members.iter().all(|c| c.member.1 != selection.1);
                 if let (Some(number), true, Some(source)) = (number, memberless, s.doc.feature(selection.1.0)) {
                     // As `tool_keys` reads it: only these take members from sketch profiles.
-                    use solidcraft_doc::FeatureKind as Source;
+                    use tanit_doc::FeatureKind as Source;
                     let split = match &source.kind {
                         Source::Extrude { sketch, thin: None, .. } | Source::Revolve { sketch, .. } | Source::Sweep { sketch, .. } => {
                             state.sketch(sketch.0).is_some_and(|sk| sk.profiles.iter().any(|p| p.whole_curve_boundaries().is_none()))
@@ -5864,18 +5835,18 @@ pub(super) fn normalize_pattern_exclusions(
     Ok(())
 }
 
-fn pattern_member_exclusions(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_doc::PatternMember>> {
+fn pattern_member_exclusions(s: &Session, p: &Value, cmd: &str) -> Result<Vec<tanit_doc::PatternMember>> {
     let parsed = p.get("skip_members").map(crate::params::pattern_skip_members).transpose().map_err(|why| bad(cmd, why))?.unwrap_or_default();
     let mut members = parsed
         .into_iter()
         .map(|item| {
             let source = if let Some(id) = item.source.as_u64() {
-                solidcraft_doc::FeatureId(id)
+                tanit_doc::FeatureId(id)
             } else {
                 let name = item.source.as_str().ok_or_else(|| bad(cmd, "the skipped source must be a feature name or ID"))?;
-                solidcraft_doc::FeatureId(s.doc.seed_feature_in(name, s.active_component).map_err(|e| bad(cmd, e.to_string()))?.id)
+                tanit_doc::FeatureId(s.doc.seed_feature_in(name, s.active_component).map_err(|e| bad(cmd, e.to_string()))?.id)
             };
-            Ok(solidcraft_doc::PatternMember(item.address, source, item.member))
+            Ok(tanit_doc::PatternMember(item.address, source, item.member))
         })
         .collect::<Result<Vec<_>>>()?;
     members.sort_unstable();
@@ -5883,7 +5854,7 @@ fn pattern_member_exclusions(s: &Session, p: &Value, cmd: &str) -> Result<Vec<so
     Ok(members)
 }
 
-fn pattern_placement_exclusions(p: &Value, cmd: &str) -> Result<Vec<solidcraft_doc::PatternAddress>> {
+fn pattern_placement_exclusions(p: &Value, cmd: &str) -> Result<Vec<tanit_doc::PatternAddress>> {
     p.get("skip").map(pattern_skip).transpose().map_err(|why| bad(cmd, why)).map(Option::unwrap_or_default)
 }
 
@@ -5908,7 +5879,7 @@ fn rectangular_pattern_input(s: &Session, p: &Value) -> Result<PatternInput> {
     if (!skip.is_empty() || !skip_members.is_empty()) && features.is_empty() && bodies.bodies.is_empty() {
         return Err(bad(cmd, "skipping instances is available for features and bodies"));
     }
-    let pattern = solidcraft_doc::PatternKind::Rectangular {
+    let pattern = tanit_doc::PatternKind::Rectangular {
         dir1: Dir(dir1),
         // Direction 1 always has a count and a spacing: one worked out is kept as a number.
         count1: row1.count.unwrap_or_else(|| "1".into()),
@@ -5937,8 +5908,8 @@ fn rectangular_pattern_input(s: &Session, p: &Value) -> Result<PatternInput> {
 }
 
 /// A saved path keeps its original start rule and keeps its frame rule while orientation is unchanged.
-fn keep_path_pattern_placement(previous: &FeatureKind, pattern: &mut solidcraft_doc::PatternKind) {
-    use solidcraft_doc::PatternKind;
+fn keep_path_pattern_placement(previous: &FeatureKind, pattern: &mut tanit_doc::PatternKind) {
+    use tanit_doc::PatternKind;
     if let (
         FeatureKind::Pattern { pattern: PatternKind::Path { from_seed: saved_seed, follow_frame: saved_frame, orient: saved_orient, .. }, .. },
         PatternKind::Path { from_seed, follow_frame, orient, .. },
@@ -5954,17 +5925,17 @@ fn keep_path_pattern_placement(previous: &FeatureKind, pattern: &mut solidcraft_
 impl Session {
     /// Copy centers for the rectangular, circular and path pattern forms, in world coordinates.
     /// Include skipped copies so a second click can restore them. The original has no marker.
-    pub fn pattern_markers(&self, command: &str, p: &Value) -> Result<Vec<solidcraft_doc::PatternMarker>> {
+    pub fn pattern_markers(&self, command: &str, p: &Value) -> Result<Vec<tanit_doc::PatternMarker>> {
         self.pattern_marker_info(command, p).map(|info| info.markers)
     }
 
     /// Marker positions and the number of source members without a safe individual identity.
-    pub fn pattern_marker_info(&self, command: &str, p: &Value) -> Result<solidcraft_doc::PatternMarkerInfo> {
+    pub fn pattern_marker_info(&self, command: &str, p: &Value) -> Result<tanit_doc::PatternMarkerInfo> {
         self.pattern_marker_info_for_edit(command, p, None)
     }
 
     /// Marker positions for an edited pattern, using the saved path placement rules.
-    pub fn pattern_marker_info_for_edit(&self, command: &str, p: &Value, editing: Option<u64>) -> Result<solidcraft_doc::PatternMarkerInfo> {
+    pub fn pattern_marker_info_for_edit(&self, command: &str, p: &Value, editing: Option<u64>) -> Result<tanit_doc::PatternMarkerInfo> {
         let (features, mut pattern, ResolvedBodies { bodies, placements, .. }) = match command {
             RECTANGULAR_PATTERN => rectangular_pattern_input(self, p)?,
             CIRCULAR_PATTERN => circular_pattern_input(self, p)?,
@@ -5972,7 +5943,7 @@ impl Session {
             _ => return Err(bad(command, "this command has no selectable pattern copies")),
         };
         if features.is_empty() && bodies.is_empty() {
-            return Ok(solidcraft_doc::PatternMarkerInfo::default());
+            return Ok(tanit_doc::PatternMarkerInfo::default());
         }
         if let Some(feature) = editing.and_then(|id| self.doc.feature(id)) {
             keep_path_pattern_placement(&feature.kind, &mut pattern);
@@ -5991,8 +5962,8 @@ impl Session {
             body_name_start: None,
         };
         let frame = self.active_component_frame();
-        if !solidcraft_doc::is_identity(&frame) {
-            let inv = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| bad(command, "the component placement has no inverse"))?;
+        if !tanit_doc::is_identity(&frame) {
+            let inv = tanit_doc::mat_inverse(&frame).ok_or_else(|| bad(command, "the component placement has no inverse"))?;
             kind.transform_geometry(&inv);
         }
         if self.doc.units.trim() != "mm" {
@@ -6014,9 +5985,9 @@ impl Session {
             _ => self.model.state(),
         };
         let mut info =
-            solidcraft_doc::pattern_marker_info_within(&self.doc, &state, self.active_component, pattern, features, bodies, placements, copier)?;
+            tanit_doc::pattern_marker_info_within(&self.doc, &state, self.active_component, pattern, features, bodies, placements, copier)?;
         for marker in &mut info.markers {
-            marker.positions = marker.positions.map(|point| solidcraft_doc::apply_point(&frame, point));
+            marker.positions = marker.positions.map(|point| tanit_doc::apply_point(&frame, point));
         }
         Ok(info)
     }
@@ -6024,7 +5995,7 @@ impl Session {
 
 /// One direction of a rectangular pattern as the command gives it (#8523).
 struct PatternDirection {
-    distance: solidcraft_doc::PatternDistance,
+    distance: tanit_doc::PatternDistance,
     count: Option<Expr>,
     spacing: Option<Expr>,
     extent: Option<Expr>,
@@ -6066,7 +6037,7 @@ fn spacing_list(p: &Value, cmd: &str, key: &str, check: &dyn Fn(&str, &str) -> R
 /// longer than the extent is refused with its own message; a count or spacing worked out and
 /// not given is kept as the number it came to, so switching the distance type back finds it.
 fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool, reference: bool) -> Result<PatternDirection> {
-    use solidcraft_doc::PatternDistance;
+    use tanit_doc::PatternDistance;
     let key = |what: &str| format!("{what}{k}");
     if reference {
         let count = req_expr(cmd, p, &key("count"))?;
@@ -6107,7 +6078,7 @@ fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool, ref
     // unit, so a length the row accepts below isn't refused here first.
     let vals = s.doc.evaluation_values();
     let check_length = |e: &str, what: &str| -> Result<()> {
-        solidcraft_doc::Document::eval_as_features(&vals, e, Kind::Length).map(|_| ()).map_err(|err| bad(cmd, format!("{what}: {err}")))
+        tanit_doc::Document::eval_as_features(&vals, e, Kind::Length).map(|_| ()).map_err(|err| bad(cmd, format!("{what}: {err}")))
     };
     let list = spacing_list(p, cmd, &key("spacing_list"), &check_length)?;
     if used && distance.uses_list() && list.is_empty() {
@@ -6133,7 +6104,7 @@ fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool, ref
     if !used {
         return Ok(direction);
     }
-    let given = solidcraft_doc::PatternRowValues {
+    let given = tanit_doc::PatternRowValues {
         // The evaluator subtracts the measured seed width from the positive total.
         distance: if distance == PatternDistance::CountTotal { PatternDistance::CountExtent } else { distance },
         count: direction.count.as_deref(),
@@ -6142,7 +6113,7 @@ fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool, ref
         spacing_list: &direction.spacing_list,
         copy_at_end: direction.copy_at_end,
     };
-    let row = solidcraft_doc::pattern_row(&vals, given, alignment).map_err(|e| bad(cmd, format!("direction {k}: {e}")))?;
+    let row = tanit_doc::pattern_row(&vals, given, alignment).map_err(|e| bad(cmd, format!("direction {k}: {e}")))?;
     if direction.count.is_none() {
         direction.count = Some(row.count.to_string().into());
     }
@@ -6153,7 +6124,7 @@ fn pattern_direction(s: &Session, p: &Value, cmd: &str, k: &str, used: bool, ref
 }
 
 /// Name the target in the displayed model before it is stored in the authoring frame.
-fn pattern_end(s: &Session, p: &Value, cmd: &str, k: &str) -> Result<Option<Box<solidcraft_doc::PatternEnd>>> {
+fn pattern_end(s: &Session, p: &Value, cmd: &str, k: &str) -> Result<Option<Box<tanit_doc::PatternEnd>>> {
     use super::construct::GeoForm;
     let reference = format!("reference{k}");
     let offset = format!("offset{k}");
@@ -6185,7 +6156,7 @@ fn pattern_end(s: &Session, p: &Value, cmd: &str, k: &str) -> Result<Option<Box<
     if !amount.is_finite() || amount < 0.0 {
         return Err(bad(cmd, format!("`{offset}` must be a finite distance of zero or more")));
     }
-    Ok(Some(Box::new(solidcraft_doc::PatternEnd { target, offset: distance })))
+    Ok(Some(Box::new(tanit_doc::PatternEnd { target, offset: distance })))
 }
 
 /// The line a circular pattern or a plane at an angle turns about, as [`axis_line`] reads it,
@@ -6195,7 +6166,7 @@ fn axis_line_exprs(
     s: &Session,
     p: &Value,
     cmd: &str,
-) -> Result<(PointExpr, Vec3, Option<solidcraft_doc::construct::GeoRef>, Option<solidcraft_doc::FeatureId>)> {
+) -> Result<(PointExpr, Vec3, Option<tanit_doc::construct::GeoRef>, Option<tanit_doc::FeatureId>)> {
     if let Some(a @ Value::Object(o)) = p.get("axis")
         && o.contains_key("origin")
         && !super::is_model_axis(a)
@@ -6203,10 +6174,10 @@ fn axis_line_exprs(
         // Read under its full name, so a refusal says which origin it means.
         let origin = point_param(s, &json!({ "axis.origin": o.get("origin") }), "axis.origin", cmd)?;
         let dir = a.get("dir").and_then(direction3).and_then(|d| d.normalized()).ok_or_else(|| bad(cmd, "axis needs a non-zero `dir`"))?;
-        return Ok((origin.unwrap_or_else(|| solidcraft_doc::point_expr(Vec3::ZERO)), dir, None, None));
+        return Ok((origin.unwrap_or_else(|| tanit_doc::point_expr(Vec3::ZERO)), dir, None, None));
     }
     let (origin, dir, axis_ref, axis_feature) = axis_line(s, p, cmd)?;
-    Ok((solidcraft_doc::point_expr(origin), dir, axis_ref, axis_feature))
+    Ok((tanit_doc::point_expr(origin), dir, axis_ref, axis_feature))
 }
 
 fn pattern_circ(s: &mut Session, p: &Value) -> Result<Value> {
@@ -6229,7 +6200,7 @@ fn circular_pattern_input(s: &Session, p: &Value) -> Result<PatternInput> {
     if (!skip.is_empty() || !skip_members.is_empty()) && features.is_empty() && bodies.bodies.is_empty() {
         return Err(bad(cmd, "skipping instances is available for features and bodies"));
     }
-    let pattern = solidcraft_doc::PatternKind::Circular {
+    let pattern = tanit_doc::PatternKind::Circular {
         origin,
         axis: Dir(axis),
         count,
@@ -6306,7 +6277,7 @@ fn path_pattern_input(s: &Session, p: &Value) -> Result<PatternInput> {
     if (!skip.is_empty() || !skip_members.is_empty()) && features.is_empty() && bodies.bodies.is_empty() {
         return Err(bad(cmd, "skipping instances is available for features and bodies"));
     }
-    let pattern = solidcraft_doc::PatternKind::Path {
+    let pattern = tanit_doc::PatternKind::Path {
         path_sketch: SketchId(path_sketch),
         path,
         path_body,
@@ -6328,7 +6299,7 @@ fn path_pattern_input(s: &Session, p: &Value) -> Result<PatternInput> {
 }
 
 /// Read the same plane in Mirror execution and its read-only body-contact preview.
-pub(crate) fn mirror_plane(s: &Session, p: &Value, cmd: &str) -> Result<solidcraft_doc::PlaneRef> {
+pub(crate) fn mirror_plane(s: &Session, p: &Value, cmd: &str) -> Result<tanit_doc::PlaneRef> {
     match p.get("plane").filter(|value| value.get("face").is_some()) {
         Some(face) => super::sketch::face::capture(s, face, cmd),
         None => plane_param(s, p.get("plane"), cmd),
@@ -6383,7 +6354,7 @@ fn mirror(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Copies are made of what the bodies they were made from are: each takes its source's body and
 /// face appearances, unless it has its own (kept under its name from before). Physical material is
-/// inherited dynamically via [`solidcraft_doc::Document::resolved_body_material`]. The copies are
+/// inherited dynamically via [`tanit_doc::Document::resolved_body_material`]. The copies are
 /// the bodies feature `reply` made, in the order of `sources`, as
 /// [`super::print_face::copies_keep_print_faces`] takes them.
 fn copies_keep_looks(s: &mut Session, reply: &Value, sources: &[String]) -> Result<()> {
@@ -6402,17 +6373,17 @@ fn copies_keep_looks(s: &mut Session, reply: &Value, sources: &[String]) -> Resu
         if looks.is_empty() {
             continue;
         }
-        let source_names = solidcraft_doc::naming::face_names(source);
-        let copy_names = solidcraft_doc::naming::face_names(copy);
+        let source_names = tanit_doc::naming::face_names(source);
+        let copy_names = tanit_doc::naming::face_names(copy);
         let mut indices = std::collections::BTreeMap::<&str, Option<usize>>::new();
         for (index, name) in copy_names.iter().enumerate() {
-            if solidcraft_doc::naming::face_name_exact(copy, index) {
+            if tanit_doc::naming::face_name_exact(copy, index) {
                 indices.entry(name.as_str()).and_modify(|found| *found = None).or_insert(Some(index));
             }
         }
         let assigned: std::collections::BTreeSet<_> = s.doc.authored_face_colors(copy).into_iter().map(|(index, _)| index).collect();
         for (source_index, look) in looks {
-            if !solidcraft_doc::naming::face_name_exact(source, source_index) {
+            if !tanit_doc::naming::face_name_exact(source, source_index) {
                 continue;
             }
             let Some(source_name) = source_names.get(source_index) else { continue };
@@ -6424,12 +6395,12 @@ fn copies_keep_looks(s: &mut Session, reply: &Value, sources: &[String]) -> Resu
                 return Err(bad("solid.mirror", "too many face appearances"));
             }
             // The name chooses the face; the exact trimmed face supplies its saved point.
-            let point = solidcraft_kernel::guard("mirror face appearance", || {
-                solidcraft_kernel::point_closest(Vec3::ZERO, &copy.body, solidcraft_kernel::Members::Faces(&[index]))
+            let point = tanit_kernel::guard("mirror face appearance", || {
+                tanit_kernel::point_closest(Vec3::ZERO, &copy.body, tanit_kernel::Members::Faces(&[index]))
             })?
             .ok_or_else(|| bad("solid.mirror", "the copied face has no exact geometry for its appearance"))?
             .to;
-            faces.push(solidcraft_doc::appearance::FaceLook {
+            faces.push(tanit_doc::appearance::FaceLook {
                 body: copy.definition_name().to_string(),
                 point,
                 look,
@@ -6486,27 +6457,26 @@ impl Session {
         let vals = self.doc.evaluation_values();
         let placed_doc = self.placed_document();
         let pl_world = match &plane {
-            solidcraft_doc::PlaneRef::Construction { feature, placement: None } => {
+            tanit_doc::PlaneRef::Construction { feature, placement: None } => {
                 if let Some(f) = self.doc.feature(feature.0)
-                    && let Some(solidcraft_doc::construct::ConstructGeom::Plane(pl)) =
-                        state.construct.iter().find(|c| c.feature == f.id).map(|c| &c.geom)
+                    && let Some(tanit_doc::construct::ConstructGeom::Plane(pl)) = state.construct.iter().find(|c| c.feature == f.id).map(|c| &c.geom)
                 {
                     let src = if f.component == self.active_component {
                         self.active_component_frame()
                     } else {
                         placed_doc.component_transform(f.component)
                     };
-                    let Some(world) = solidcraft_doc::map_plane(&src, pl) else { return Ok(None) };
+                    let Some(world) = tanit_doc::map_plane(&src, pl) else { return Ok(None) };
                     world
                 } else {
                     let pl = self.doc.resolve_plane_in(&vals, &plane, 0, self.active_component, Some(&state))?;
-                    let Some(world) = solidcraft_doc::map_plane(&self.active_component_frame(), &pl) else { return Ok(None) };
+                    let Some(world) = tanit_doc::map_plane(&self.active_component_frame(), &pl) else { return Ok(None) };
                     world
                 }
             }
             _ => {
                 let pl = self.doc.resolve_plane_in(&vals, &plane, 0, self.active_component, Some(&state))?;
-                let Some(world) = solidcraft_doc::map_plane(&self.active_component_frame(), &pl) else { return Ok(None) };
+                let Some(world) = tanit_doc::map_plane(&self.active_component_frame(), &pl) else { return Ok(None) };
                 world
             }
         };
@@ -6531,13 +6501,13 @@ impl Session {
                 return Ok(None);
             }
             if let Some(offset) = self.doc.model_body_offset(b) {
-                body_world = solidcraft_doc::mat_mul(&body_world, offset);
+                body_world = tanit_doc::mat_mul(&body_world, offset);
             }
-            let pl = if solidcraft_doc::is_identity(&body_world) {
+            let pl = if tanit_doc::is_identity(&body_world) {
                 pl_world
             } else {
-                let Some(inv) = solidcraft_doc::mat_inverse(&body_world) else { return Ok(None) };
-                let Some(local) = solidcraft_doc::map_plane(&inv, &pl_world) else { return Ok(None) };
+                let Some(inv) = tanit_doc::mat_inverse(&body_world) else { return Ok(None) };
+                let Some(local) = tanit_doc::map_plane(&inv, &pl_world) else { return Ok(None) };
                 local
             };
             let Some(n) = pl.normal().normalized() else { return Ok(None) };
@@ -6560,7 +6530,7 @@ impl Session {
                     let Some(u) = side.cross(n).normalized() else { return Ok(None) };
                     let v = n.cross(u);
                     let onto = [[u.x, v.x, n.x, 0.0], [u.y, v.y, n.y, 0.0], [u.z, v.z, n.z, 0.0], [0.0, 0.0, 0.0, 1.0]];
-                    let bb = solidcraft_kernel::transform_matrix(&b.body, onto)?.exact_bounds()?;
+                    let bb = tanit_kernel::transform_matrix(&b.body, onto)?.exact_bounds()?;
                     (bb.min.z, bb.max.z)
                 }
             };
@@ -6573,7 +6543,7 @@ impl Session {
     }
 }
 
-type BodyFrameEntry = (String, String, u64, Vec<u64>, solidcraft_doc::Mat);
+type BodyFrameEntry = (String, String, u64, Vec<u64>, tanit_doc::Mat);
 
 /// Attach a command-level warning to a feature reply without overwriting an evaluator warning.
 fn append_reply_warning(reply: &mut Value, note: &str) {
@@ -6606,7 +6576,7 @@ fn body_placements(p: &Value, cmd: &str) -> Result<Vec<Vec<u64>>> {
     if paths.len() > 10_000 {
         return Err(bad(cmd, "`placements` must list at most 10000 occurrence paths"));
     }
-    let max_len = solidcraft_doc::MAX_PLACEMENT_DEPTH + 1;
+    let max_len = tanit_doc::MAX_PLACEMENT_DEPTH + 1;
     if paths.iter().any(|path| path.len() > max_len) {
         return Err(bad(cmd, format!("each placement path must list at most {max_len} occurrence ids")));
     }
@@ -6614,7 +6584,7 @@ fn body_placements(p: &Value, cmd: &str) -> Result<Vec<Vec<u64>>> {
 }
 
 /// Occurrence id -> occurrence name lookup built once per resolution.
-fn occurrence_names(doc: &solidcraft_doc::Document) -> std::collections::HashMap<u64, &str> {
+fn occurrence_names(doc: &tanit_doc::Document) -> std::collections::HashMap<u64, &str> {
     let mut map = std::collections::HashMap::with_capacity(doc.occurrences.len());
     for o in &doc.occurrences {
         map.entry(o.id).or_insert(o.name.as_str());
@@ -6892,15 +6862,15 @@ pub(crate) fn explicit_plane(o: &Value, origin: Vec3) -> Option<cad_values::Plan
 /// feature id; kept by name, so the feature follows the plane when it changes), or an
 /// explicit plane `{origin, x_dir, y_dir}` / `{origin, normal}`. Every command that takes a
 /// plane reads it here.
-pub(super) fn plane_param(s: &Session, v: Option<&Value>, cmd: &str) -> Result<solidcraft_doc::PlaneRef> {
+pub(super) fn plane_param(s: &Session, v: Option<&Value>, cmd: &str) -> Result<tanit_doc::PlaneRef> {
     plane_param_named(s, v, cmd, "plane")
 }
 
-pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: &str) -> Result<solidcraft_doc::PlaneRef> {
-    use solidcraft_doc::PlaneRef;
+pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: &str) -> Result<tanit_doc::PlaneRef> {
+    use tanit_doc::PlaneRef;
     const WANT: &str = PLANE_FORMS;
     // A construction plane by the one rule every name lookup follows (#11258, #28953).
-    let is_plane = |f: &solidcraft_doc::Feature| matches!(f.kind, FeatureKind::ConstructionPlane { .. });
+    let is_plane = |f: &tanit_doc::Feature| matches!(f.kind, FeatureKind::ConstructionPlane { .. });
     let plane_named = |r: &str| s.doc.find_one_feature_in(r, Some(s.active_component), is_plane);
     let construction = |r: &str| match plane_named(r) {
         Ok(Some(f)) => Ok(PlaneRef::Construction { feature: f.id.into(), placement: None }),
@@ -6954,7 +6924,7 @@ pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: 
             let at = |e: &str| s.doc.eval(e, Kind::Length).unwrap_or(0.0);
             let here = Vec3::new(at(&origin[0]), at(&origin[1]), at(&origin[2]));
             let plane = explicit_plane(o, here).ok_or_else(|| bad(cmd, format!("`{key}` needs x_dir and y_dir, or normal")))?;
-            if origin.iter().all(|e| solidcraft_doc::expr::is_literal(e)) {
+            if origin.iter().all(|e| tanit_doc::expr::is_literal(e)) {
                 return Ok(PlaneRef::Custom { plane });
             }
             Ok(PlaneRef::Placed { origin, x_dir: plane.x, y_dir: plane.y })
@@ -6964,7 +6934,7 @@ pub(super) fn plane_param_named(s: &Session, v: Option<&Value>, cmd: &str, key: 
 }
 
 fn plane_offset(s: &mut Session, p: &Value) -> Result<Value> {
-    use solidcraft_doc::PlaneRef;
+    use tanit_doc::PlaneRef;
     let cmd = "construct.plane.offset";
     // Through a point, or at a distance along the base's normal.
     let through = match p.get("through").filter(|t| !t.is_null()) {
@@ -6990,7 +6960,7 @@ fn plane_offset(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(cmd, "a sketch base is {\"sketch\": id or name} alone"));
         }
         let sketch = sketch_id(s, Some(sketch), cmd, "base.sketch")?;
-        let base = PlaneRef::Sketch { sketch: solidcraft_doc::SketchId(sketch) };
+        let base = PlaneRef::Sketch { sketch: tanit_doc::SketchId(sketch) };
         return add_feature(s, p, FeatureKind::ConstructionPlane { plane: offset(base) });
     }
     // A planar body face: attached exactly, as a sketch on that face is, so the plane follows it,
@@ -7007,9 +6977,9 @@ fn plane_offset(s: &mut Session, p: &Value) -> Result<Value> {
         let mut plane = offset(base);
         if let PlaneRef::ThroughPoint { point, .. } = &mut plane {
             // The captured face is local already; only the separately picked point is world geometry.
-            let mut kind = FeatureKind::ConstructionPoint { def: solidcraft_doc::construct::PointDef::At { point: (**point).clone() } };
+            let mut kind = FeatureKind::ConstructionPoint { def: tanit_doc::construct::PointDef::At { point: (**point).clone() } };
             super::component::to_active_frame(s, &mut kind);
-            if let FeatureKind::ConstructionPoint { def: solidcraft_doc::construct::PointDef::At { point: local } } = kind {
+            if let FeatureKind::ConstructionPoint { def: tanit_doc::construct::PointDef::At { point: local } } = kind {
                 **point = local;
             }
         }
@@ -7032,13 +7002,13 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
         // A sketch line with a base plane (#28545): the base turns about the line, and the line
         // is kept as the reference, so the plane moves when the sketch does.
         let line = super::construct::geo(s, p.get("axis"), cmd, "axis")?;
-        let (origin, dir) = solidcraft_doc::construct::model_axis_in(Some(&s.doc), &*s.world_state()?, &line, 0)
-            .map_err(|e: solidcraft_doc::DocError| bad(cmd, format!("`axis`: {e}")))?;
-        (solidcraft_doc::point_expr(origin), dir, Some(line), None)
+        let (origin, dir) = tanit_doc::construct::model_axis_in(Some(&s.doc), &*s.world_state()?, &line, 0)
+            .map_err(|e: tanit_doc::DocError| bad(cmd, format!("`axis`: {e}")))?;
+        (tanit_doc::point_expr(origin), dir, Some(line), None)
     } else {
         axis_line_exprs(s, p, cmd)?
     };
-    let line = line.or_else(|| axis_feature.map(|feature| solidcraft_doc::construct::GeoRef::Axis { feature }));
+    let line = line.or_else(|| axis_feature.map(|feature| tanit_doc::construct::GeoRef::Axis { feature }));
     let angle = req_expr(cmd, p, "angle")?;
     check_expr(s, &angle, Kind::Angle, cmd, "angle")?;
     let line = line.map(Box::new);
@@ -7049,7 +7019,7 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // With `direction_only` the plane turns about the pivot and never reads the origin, so a
     // parameter in it would only block deleting that parameter.
-    if direction_only && line.is_none() && axis_origin.iter().any(|c| !solidcraft_doc::expr::references(c.as_str()).is_empty()) {
+    if direction_only && line.is_none() && axis_origin.iter().any(|c| !tanit_doc::expr::references(c.as_str()).is_empty()) {
         return Err(bad(cmd, "`axis.origin` is not used with `direction_only`: true, so it can't refer to parameters; give `pivot` instead"));
     }
     let pivot = match p.get("pivot").filter(|t| !t.is_null()) {
@@ -7064,7 +7034,7 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
     if through_axis && direction_only {
         return Err(bad(cmd, "`through_axis` and `direction_only` exclude each other: pick one"));
     }
-    let at_angle = |base: solidcraft_doc::PlaneRef, line| solidcraft_doc::PlaneRef::AtAngle {
+    let at_angle = |base: tanit_doc::PlaneRef, line| tanit_doc::PlaneRef::AtAngle {
         base: Box::new(base),
         axis_origin,
         axis_dir,
@@ -7079,8 +7049,8 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
         // A new plane uses world XY, carried into the component with the axis. Editing
         // in the component's frame keeps that original orientation.
         let base = if super::component::moves_into_active_frame(s) {
-            solidcraft_doc::PlaneRef::Custom { plane: cad_values::Plane::XY }
-        } else if let Some(solidcraft_doc::PlaneRef::AtAngle { base, auto_base: true, .. }) =
+            tanit_doc::PlaneRef::Custom { plane: cad_values::Plane::XY }
+        } else if let Some(tanit_doc::PlaneRef::AtAngle { base, auto_base: true, .. }) =
             s.redefining.and_then(|id| s.doc.feature(id)).and_then(|f| match &f.kind {
                 FeatureKind::ConstructionPlane { plane } => Some(plane.unreversed().0),
                 _ => None,
@@ -7088,7 +7058,7 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
         {
             (**base).clone()
         } else {
-            solidcraft_doc::PlaneRef::Origin { name: "XY".into() }
+            tanit_doc::PlaneRef::Origin { name: "XY".into() }
         };
         return add_feature(s, p, FeatureKind::ConstructionPlane { plane: at_angle(base, line) });
     }
@@ -7099,9 +7069,9 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
         Some(base) => base,
         None => {
             let face = match line.as_deref() {
-                Some(edge @ solidcraft_doc::construct::GeoRef::Edge { .. }) => {
+                Some(edge @ tanit_doc::construct::GeoRef::Edge { .. }) => {
                     // In the world, where the edge was named and where the face pick below is read.
-                    solidcraft_doc::construct::flat_face_at_edge(&*s.world_state()?, edge).map_err(|e| bad(cmd, e.to_string()))?
+                    tanit_doc::construct::flat_face_at_edge(&*s.world_state()?, edge).map_err(|e| bad(cmd, e.to_string()))?
                 }
                 _ => return Err(bad(cmd, "`base` is required for this pick: give the plane the angle is measured from")),
             };
@@ -7118,9 +7088,9 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
         super::sketch::face::capture_positions(s, &captured)?;
         // The capture is already in the authoring frame, but the axis and the pivot are still
         // world geometry (#30211): move the plane without its base, then put the capture back.
-        let mut kind = FeatureKind::ConstructionPlane { plane: at_angle(solidcraft_doc::PlaneRef::Origin { name: "XY".into() }, line) };
+        let mut kind = FeatureKind::ConstructionPlane { plane: at_angle(tanit_doc::PlaneRef::Origin { name: "XY".into() }, line) };
         super::component::to_active_frame(s, &mut kind);
-        if let FeatureKind::ConstructionPlane { plane: solidcraft_doc::PlaneRef::AtAngle { base, .. } } = &mut kind {
+        if let FeatureKind::ConstructionPlane { plane: tanit_doc::PlaneRef::AtAngle { base, .. } } = &mut kind {
             **base = captured;
         }
         return add_feature_in(s, p, kind, false);
@@ -7133,10 +7103,10 @@ fn plane_angle(s: &mut Session, p: &Value) -> Result<Value> {
 /// degrees to the line's sketch (`sketch_line_plane`), turned about the line by `angle`. Saved as
 /// a perpendicular plane through the line, turned about the line, so both follow it.
 fn plane_angle_from_line(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
-    let found = |e: solidcraft_doc::DocError| bad(cmd, format!("`axis`: {e}"));
+    let found = |e: tanit_doc::DocError| bad(cmd, format!("`axis`: {e}"));
     // The line as it is drawn now.
     let line = super::construct::geo(s, p.get("axis"), cmd, "axis")?;
-    let (axis_origin, axis_dir) = solidcraft_doc::construct::model_axis_in(Some(&s.doc), &*s.world_state()?, &line, 0).map_err(found)?;
+    let (axis_origin, axis_dir) = tanit_doc::construct::model_axis_in(Some(&s.doc), &*s.world_state()?, &line, 0).map_err(found)?;
     for key in ["direction_only", "pivot"] {
         if p.get(key).is_some_and(|v| !v.is_null() && v != &Value::Bool(false)) {
             return Err(bad(cmd, format!("`{key}` needs `base`: a plane from one line turns about the line itself")));
@@ -7144,9 +7114,9 @@ fn plane_angle_from_line(s: &mut Session, p: &Value, cmd: &str) -> Result<Value>
     }
     let angle = req_expr(cmd, p, "angle")?;
     check_expr(s, &angle, Kind::Angle, cmd, "angle")?;
-    let reference = solidcraft_doc::construct::sketch_line_plane(&*s.world_state()?, &line).map_err(found)?;
-    let axis_origin = solidcraft_doc::point_expr(axis_origin);
-    let plane = solidcraft_doc::PlaneRef::from_one_line(reference, line, axis_origin, axis_dir, angle);
+    let reference = tanit_doc::construct::sketch_line_plane(&*s.world_state()?, &line).map_err(found)?;
+    let axis_origin = tanit_doc::point_expr(axis_origin);
+    let plane = tanit_doc::PlaneRef::from_one_line(reference, line, axis_origin, axis_dir, angle);
     add_feature(s, p, FeatureKind::ConstructionPlane { plane })
 }
 
@@ -7185,7 +7155,7 @@ fn split_face(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let body = picked.as_ref().and_then(|picked| picked.body.clone()).map(BodyName);
     let face_bodies: Vec<_> = face_bodies.into_iter().map(BodyName).collect();
-    let xy = || solidcraft_doc::PlaneRef::Origin { name: "XY".into() };
+    let xy = || tanit_doc::PlaneRef::Origin { name: "XY".into() };
     let kind = if let Some(t) = p.get("tool").filter(|t| !t.is_null()) {
         let tb = t.get("body").and_then(Value::as_str).ok_or_else(|| bad(cmd, "`tool.body` must name a body"))?.to_string();
         let point = t.get("point").and_then(crate::params::vec3).ok_or_else(|| bad(cmd, "`tool.point` must be [x, y, z] on the tool face"))?;
@@ -7194,7 +7164,7 @@ fn split_face(s: &mut Session, p: &Value) -> Result<Value> {
             body,
             face_bodies,
             plane: xy(),
-            tool: Some(solidcraft_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
+            tool: Some(tanit_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
             sketch: None,
             loops: false,
             wires: Vec::new(),
@@ -7221,7 +7191,7 @@ fn split_face(s: &mut Session, p: &Value) -> Result<Value> {
             Some(v) => {
                 let d = direction3(v).ok_or_else(|| bad(cmd, "`direction` must be [x, y, z]"))?;
                 // A direction however short or long, saved as given; refused only when zero.
-                if solidcraft_doc::unit_direction(d).is_none() {
+                if tanit_doc::unit_direction(d).is_none() {
                     return Err(bad(cmd, "`direction` must not be zero"));
                 }
                 Some(Dir(d))
@@ -7299,8 +7269,8 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(cmd, "`trim_planes` takes the place of the other splitting tools"));
         }
         let planes = planes.as_array().ok_or_else(|| bad(cmd, "`trim_planes` must be a list of planes"))?;
-        if !(1..=solidcraft_doc::MAX_PLANE_TRIM_PLANES).contains(&planes.len()) {
-            return Err(bad(cmd, format!("`trim_planes` needs 1 to {} planes", solidcraft_doc::MAX_PLANE_TRIM_PLANES)));
+        if !(1..=tanit_doc::MAX_PLANE_TRIM_PLANES).contains(&planes.len()) {
+            return Err(bad(cmd, format!("`trim_planes` needs 1 to {} planes", tanit_doc::MAX_PLANE_TRIM_PLANES)));
         }
         let planes = planes
             .iter()
@@ -7328,7 +7298,7 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
                 if piece.sides.len() != planes.len() {
                     return Err(bad(cmd, "`trim_piece.sides` needs one side per trim plane"));
                 }
-                Ok(solidcraft_doc::PlaneTrimPiece { sides: piece.sides, at: piece.at.map(|point| Position(point.0)) })
+                Ok(tanit_doc::PlaneTrimPiece { sides: piece.sides, at: piece.at.map(|point| Position(point.0)) })
             })
             .transpose()?;
         return add_feature(
@@ -7336,9 +7306,9 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
             p,
             FeatureKind::Split {
                 body: BodyName(body),
-                plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
+                plane: tanit_doc::PlaneRef::Origin { name: "XY".into() },
                 keep_name_at,
-                plane_trim: Some(solidcraft_doc::PlaneTrim { planes, keep_piece }),
+                plane_trim: Some(tanit_doc::PlaneTrim { planes, keep_piece }),
                 tool: None,
                 tool_plane: false,
                 tool_sheet: SplitSheet::Extended,
@@ -7414,7 +7384,7 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
             p,
             FeatureKind::Split {
                 body: BodyName(body),
-                plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
+                plane: tanit_doc::PlaneRef::Origin { name: "XY".into() },
                 keep_name_at,
                 plane_trim: None,
                 tool: None,
@@ -7422,7 +7392,7 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
                 tool_sheet: SplitSheet::Extended,
                 tool_faces: Vec::new(),
                 tool_bodies: Vec::new(),
-                sketch: Some(solidcraft_doc::SketchId(sketch)),
+                sketch: Some(tanit_doc::SketchId(sketch)),
                 line: Some(line),
                 curves,
                 extend,
@@ -7436,7 +7406,7 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
         let point = t.get("point").and_then(crate::params::vec3).ok_or_else(|| bad(cmd, "`tool.point` must be [x, y, z] on the tool face"))?;
         let st = s.model.state();
         let tbody = st.body(&tb).ok_or_else(|| bad(cmd, format!("no body `{tb}`")))?;
-        if solidcraft_doc::appearance::face_index_at(tbody, point).is_none() {
+        if tanit_doc::appearance::face_index_at(tbody, point).is_none() {
             return Err(bad(cmd, "`tool.point` is not on a face of the tool body"));
         }
         let tool_plane = bool_(p, "tool_plane").unwrap_or(false);
@@ -7460,7 +7430,7 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
                 let mut faces = Vec::with_capacity(points.len());
                 for q in points {
                     let q = crate::params::vec3(q).ok_or_else(|| bad(cmd, "`tool_faces` must be a list of points [x, y, z]"))?;
-                    if solidcraft_doc::appearance::face_index_at(tbody, q).is_none() {
+                    if tanit_doc::appearance::face_index_at(tbody, q).is_none() {
                         return Err(bad(cmd, "a `tool_faces` point is not on a face of the tool body"));
                     }
                     faces.push(Position(q));
@@ -7517,10 +7487,10 @@ fn split_body_feature(s: &mut Session, p: &Value) -> Result<Value> {
             p,
             FeatureKind::Split {
                 body: BodyName(body),
-                plane: solidcraft_doc::PlaneRef::Origin { name: "XY".into() },
+                plane: tanit_doc::PlaneRef::Origin { name: "XY".into() },
                 keep_name_at,
                 plane_trim: None,
-                tool: Some(solidcraft_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
+                tool: Some(tanit_doc::FaceAt { body: BodyName(tb), point: Position(point) }),
                 tool_plane,
                 tool_sheet,
                 tool_faces,
@@ -7704,8 +7674,8 @@ fn head_recess(s: &Session, cmd: &str, p: &Value) -> Result<Option<HeadRecess>> 
         return Err(bad(cmd, format!("`head_gap` must be 0 to {dk} mm (the head's diameter), not {g}")));
     }
     let mm = |x: f64| format!("{} mm", (x * 1e6).round() / 1e6);
-    let plain = solidcraft_doc::expr::references(gap.as_str()).is_empty();
-    let gap = solidcraft_doc::expr::without_formula_marker(gap.as_str());
+    let plain = tanit_doc::expr::references(gap.as_str()).is_empty();
+    let gap = tanit_doc::expr::without_formula_marker(gap.as_str());
     let diameter = if plain { Expr::new(mm(dk + 2.0 * g)) } else { Expr::new(format!("{dk} mm + 2 * ({gap})")) };
     Ok(Some(match countersunk {
         Some(_) => HeadRecess::Countersink(diameter),
@@ -7719,7 +7689,7 @@ fn hole(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// A hole: `solid.hole`'s, or the mounting hole of press-in hardware (`sheet.hardware`, #17752),
 /// which names its `hardware` and has no thread of its own.
-pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware: Option<solidcraft_doc::Hardware>) -> Result<Value> {
+pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware: Option<tanit_doc::Hardware>) -> Result<Value> {
     // At sketch points: the holes go perpendicular to the sketch and follow its points.
     let points = match (p.get("sketch"), p.get("points"), p.get("position")) {
         (Some(_), Some(_), _) | (Some(_), None, None) => {
@@ -7767,7 +7737,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
             if single && (ids.len() != 1 || flip) {
                 return Err(bad(cmd, "a `single` hole takes one sketch point and no `flip`"));
             }
-            Some((solidcraft_doc::SketchPoints { sketch: SketchId(sketch), ids, flip, single, legacy_face_roles: false }, first, -n))
+            Some((tanit_doc::SketchPoints { sketch: SketchId(sketch), ids, flip, single, legacy_face_roles: false }, first, -n))
         }
         _ => None,
     };
@@ -7785,11 +7755,11 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
         return Err(bad(cmd, "`series` needs `thread` (the tapped hole's size)"));
     }
     let hand = match str_(p, "hand") {
-        None | Some("right") => solidcraft_doc::thread_forms::ThreadHand::Right,
-        Some("left") => solidcraft_doc::thread_forms::ThreadHand::Left,
+        None | Some("right") => tanit_doc::thread_forms::ThreadHand::Right,
+        Some("left") => tanit_doc::thread_forms::ThreadHand::Left,
         Some(h) => return Err(bad(cmd, format!("unknown hand `{h}` (right or left)"))),
     };
-    if thread.is_none() && hand != solidcraft_doc::thread_forms::ThreadHand::Right {
+    if thread.is_none() && hand != tanit_doc::thread_forms::ThreadHand::Right {
         return Err(bad(cmd, "`hand` needs `thread` (a tapped hole)"));
     }
     // The tapped thread as the thread service reads it (one with an internal side), of the series
@@ -7824,9 +7794,9 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     let old_surface_start = p.get("old_surface_start").and_then(Value::as_bool).unwrap_or(false);
     let mirror_outward = p.get("mirror_outward").and_then(Value::as_bool).unwrap_or(false);
     let measure_from = match p.get("measure_from") {
-        None | Some(Value::Null) => solidcraft_doc::HoleMeasure::EntryFace,
-        Some(Value::String(m)) if m == "entry_face" => solidcraft_doc::HoleMeasure::EntryFace,
-        Some(Value::String(m)) if m == "position" => solidcraft_doc::HoleMeasure::Position,
+        None | Some(Value::Null) => tanit_doc::HoleMeasure::EntryFace,
+        Some(Value::String(m)) if m == "entry_face" => tanit_doc::HoleMeasure::EntryFace,
+        Some(Value::String(m)) if m == "position" => tanit_doc::HoleMeasure::Position,
         Some(_) => return Err(bad(cmd, "`measure_from` must be \"entry_face\" or \"position\"")),
     };
     let modeled = p.get("modeled").and_then(Value::as_bool).unwrap_or(false);
@@ -7848,7 +7818,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     }
     // A position given as length expressions (#1678), say `["leg_h*0.4", "width/2", "t"]`: kept,
     // so the hole follows the parameters; drilled where they evaluate now.
-    let at: Option<solidcraft_doc::PointExpr> = match p.get("position").and_then(Value::as_array) {
+    let at: Option<tanit_doc::PointExpr> = match p.get("position").and_then(Value::as_array) {
         Some(a) if points.is_none() && a.len() == 3 && a.iter().any(Value::is_string) => {
             let mut coords = Vec::with_capacity(3);
             for v in a {
@@ -7858,16 +7828,16 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
                     _ => return Err(bad(cmd, "`position` must be [x, y, z]: numbers or length expressions")),
                 };
                 check_expr(s, &e, Kind::Length, cmd, "position")?;
-                coords.push(solidcraft_doc::Expr::new(e));
+                coords.push(tanit_doc::Expr::new(e));
             }
-            let [x, y, z]: [solidcraft_doc::Expr; 3] = coords.try_into().map_err(|_| bad(cmd, "`position` must be [x, y, z]"))?;
+            let [x, y, z]: [tanit_doc::Expr; 3] = coords.try_into().map_err(|_| bad(cmd, "`position` must be [x, y, z]"))?;
             Some([x, y, z])
         }
         _ => None,
     };
     let at_value = match &at {
         Some([x, y, z]) => {
-            let c = |e: &solidcraft_doc::Expr| s.doc.eval(e, Kind::Length).map_err(|e| bad(cmd, format!("`position`: {e}")));
+            let c = |e: &tanit_doc::Expr| s.doc.eval(e, Kind::Length).map_err(|e| bad(cmd, format!("`position`: {e}")));
             Some(Vec3::new(c(x)?, c(y)?, c(z)?)).filter(|v| v.is_finite())
         }
         None => None,
@@ -7877,7 +7847,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     if !references.is_empty() && (points.is_some() || at.is_some()) {
         return Err(bad(cmd, "`references` place a hole by its `position` given as numbers, not at sketch points or length expressions"));
     }
-    if !references.is_empty() && measure_from == solidcraft_doc::HoleMeasure::Position {
+    if !references.is_empty() && measure_from == tanit_doc::HoleMeasure::Position {
         return Err(bad(cmd, "`references` put the hole's centre on its face's plane, so they can't go with `measure_from: \"position\"`"));
     }
     let position = match (&points, at_value.or_else(|| p.get("position").and_then(vec3))) {
@@ -7911,7 +7881,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     let picked = if points.is_none() { picked_bodies(s, position) } else { None };
     let can_snap = p.get("direction").is_some_and(|v| !v.is_null()) && (depth.is_some() || p.get("to").is_some());
     let world_position = || {
-        if crate::frames::mapped() { solidcraft_doc::apply_point(&s.active_component_frame(), position) } else { position }
+        if crate::frames::mapped() { tanit_doc::apply_point(&s.active_component_frame(), position) } else { position }
     };
     let unbound_world = if can_snap && picked.is_none() && references.is_empty() {
         crate::frames::picked_world(position, 0).or_else(|| (at.is_some() && crate::frames::placed(s)).then(world_position))
@@ -7928,12 +7898,12 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
             Some(world) => super::face::bodies_on_boundary(&*s.world_state()?, world).is_empty(),
             // A pick on a placed body reaches here in that body's frame; where it was picked is
             // the world point. A point not picked on a face is in the active component's frame.
-            None => !solidcraft_doc::on_a_face_exactly(&*s.world_state()?, crate::frames::picked_world(position, 0).unwrap_or_else(world_position)),
+            None => !tanit_doc::on_a_face_exactly(&*s.world_state()?, crate::frames::picked_world(position, 0).unwrap_or_else(world_position)),
         };
     // A hole measured from its position (`measure_from`) keeps its own rule: the start is snapped
     // onto the face its axis meets and the depths are counted from the position.
     let position_in_component = from_position
-        || (measure_from == solidcraft_doc::HoleMeasure::EntryFace && points.is_none() && picked.is_none() && (off_face || unbound_world.is_some()));
+        || (measure_from == tanit_doc::HoleMeasure::EntryFace && points.is_none() && picked.is_none() && (off_face || unbound_world.is_some()));
     let no_face = || {
         bad(cmd, format!("`position` [{}, {}, {}] is not on a face of a body; pick a point on the face to drill", position.x, position.y, position.z))
     };
@@ -7941,7 +7911,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     // With an explicit extent and direction, evaluation can trace the axis to the first face. A
     // hole measured from its position (`measure_from`) may lie off the face, above it or inside
     // the body: it still starts at the face its axis meets, `direction` saying which way.
-    if off_face && !can_snap && measure_from == solidcraft_doc::HoleMeasure::EntryFace {
+    if off_face && !can_snap && measure_from == tanit_doc::HoleMeasure::EntryFace {
         return Err(no_face());
     }
     // Ordinary sketch-point holes use the sketch normal and ignore this input.
@@ -7954,7 +7924,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
         None => None,
     };
     let (direction_exprs, direction) = match (supplied_direction, &points) {
-        (None, Some((sp, _, d))) if !sp.single => (solidcraft_doc::dir_expr(*d), *d),
+        (None, Some((sp, _, d))) if !sp.single => (tanit_doc::dir_expr(*d), *d),
         (d, _) => match d {
             Some(d) => d,
             None if from_position => {
@@ -7977,12 +7947,12 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
                     _ => &named,
                 };
                 let st = s.model.state();
-                let d = solidcraft_doc::hole_direction_at(&st, position, scope).ok_or_else(|| {
+                let d = tanit_doc::hole_direction_at(&st, position, scope).ok_or_else(|| {
                     // A mesh body has no faces: name it and the way out, not `direction` (#31200).
-                    let why = solidcraft_doc::construct::mesh_pick_refusal(&st, position);
+                    let why = tanit_doc::construct::mesh_pick_refusal(&st, position);
                     bad(cmd, why.as_deref().unwrap_or("no face at `position`; give `direction`"))
                 })?;
-                (solidcraft_doc::dir_expr(d), d)
+                (tanit_doc::dir_expr(d), d)
             }
         },
     };
@@ -7998,7 +7968,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     // A drill left to a thread given as a text parameter or expression follows the size the
     // thread comes to on every rebuild; a drill given, or a literal size's, stays as saved.
     let auto_thread_diameter =
-        expr(p, "diameter").is_none() && str_(p, "clearance").is_none() && thread.as_deref().is_some_and(|t| solidcraft_doc::read_thread(t).is_err());
+        expr(p, "diameter").is_none() && str_(p, "clearance").is_none() && thread.as_deref().is_some_and(|t| tanit_doc::read_thread(t).is_err());
     let diameter = match (expr(p, "diameter"), &tapped, str_(p, "clearance")) {
         (Some(d), _, _) => d,
         (None, _, Some(c)) => {
@@ -8073,10 +8043,10 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
     }
     let kind = match str_(p, "type").unwrap_or(head_type.unwrap_or("simple")) {
         "simple" => match tip_angle {
-            Some(t) if depth.is_some() => solidcraft_doc::HoleKind::Drilled { tip_angle: t },
-            _ => solidcraft_doc::HoleKind::Simple,
+            Some(t) if depth.is_some() => tanit_doc::HoleKind::Drilled { tip_angle: t },
+            _ => tanit_doc::HoleKind::Simple,
         },
-        "drilled" => solidcraft_doc::HoleKind::Drilled { tip_angle: tip_angle.unwrap_or_else(|| "118 deg".into()) },
+        "drilled" => tanit_doc::HoleKind::Drilled { tip_angle: tip_angle.unwrap_or_else(|| "118 deg".into()) },
         "counterbore" => {
             // Sized to the screw's head unless given; a value given, even a bad one, is checked.
             let given = |k: &str| !matches!(p.get(k), None | Some(Value::Null));
@@ -8086,9 +8056,9 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
                 }
                 _ => (get("cb_diameter")?, get("cb_depth")?),
             };
-            solidcraft_doc::HoleKind::Counterbore { cb_diameter, cb_depth, tip_angle, bridge: bridge.clone() }
+            tanit_doc::HoleKind::Counterbore { cb_diameter, cb_depth, tip_angle, bridge: bridge.clone() }
         }
-        "countersink" => solidcraft_doc::HoleKind::Countersink {
+        "countersink" => tanit_doc::HoleKind::Countersink {
             // Sized to the screw's head unless given; a value given, even a bad one, is checked.
             cs_diameter: match &head {
                 Some(HeadRecess::Countersink(d)) if matches!(p.get("cs_diameter"), None | Some(Value::Null)) => d.clone(),
@@ -8106,12 +8076,12 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
         other => return Err(bad(cmd, format!("unknown hole type `{other}`"))),
     };
     match (&kind, &bridge) {
-        (solidcraft_doc::HoleKind::Counterbore { .. }, Some(b)) => check_expr(s, b, Kind::Length, cmd, "bridge")?,
+        (tanit_doc::HoleKind::Counterbore { .. }, Some(b)) => check_expr(s, b, Kind::Length, cmd, "bridge")?,
         (_, Some(_)) => return Err(bad(cmd, "`bridge` needs `type: counterbore`")),
         _ => {}
     }
     match (&kind, &head_clearance) {
-        (solidcraft_doc::HoleKind::Countersink { .. }, Some(hc)) => {
+        (tanit_doc::HoleKind::Countersink { .. }, Some(hc)) => {
             let v = built_length(s, hc).map_err(|err| bad(cmd, format!("head_clearance: {err}")))?;
             if !(v >= 0.0 && v.is_finite()) {
                 return Err(bad(cmd, "`head_clearance` must be non-negative"));
@@ -8138,14 +8108,14 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
             _ => fit,
         };
         let head = head.as_ref().and_then(|_| str_(p, "head")).and_then(super::parts::head_standard).map(str::to_string);
-        Some(solidcraft_doc::HoleClearance { size, fit, head })
+        Some(tanit_doc::HoleClearance { size, fit, head })
     });
     // A point, or a construction plane or point the hole follows (#8527), found by name.
     let (to, to_ref) = object_param(s, p.get("to"), cmd, "to", "on the face to drill to")?;
     let to = match to.map(|t| t.0) {
         Some(point) if to_ref.is_none() && position_in_component && crate::frames::mapped() => {
-            let inverse = solidcraft_doc::mat_inverse(&s.active_component_frame()).ok_or_else(|| bad(cmd, "invalid hole component frame"))?;
-            Some(solidcraft_doc::apply_point(&inverse, point))
+            let inverse = tanit_doc::mat_inverse(&s.active_component_frame()).ok_or_else(|| bad(cmd, "invalid hole component frame"))?;
+            Some(tanit_doc::apply_point(&inverse, point))
         }
         // A position picked on a placed body reaches here in that body's frame: the point it
         // drills to, given in the world as the pick was, goes into the same frame.
@@ -8155,8 +8125,8 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
                 && crate::frames::mapped()
                 && let Some(frame) = crate::frames::picked_frame(position) =>
         {
-            let inverse = solidcraft_doc::mat_inverse(&frame).ok_or_else(|| bad(cmd, "invalid hole body frame"))?;
-            Some(solidcraft_doc::apply_point(&inverse, point))
+            let inverse = tanit_doc::mat_inverse(&frame).ok_or_else(|| bad(cmd, "invalid hole body frame"))?;
+            Some(tanit_doc::apply_point(&inverse, point))
         }
         other => other,
     };
@@ -8242,7 +8212,7 @@ pub(super) fn hole_with(s: &mut Session, p: &Value, cmd: &'static str, hardware:
             clearance,
         },
     )?;
-    if off_face && measure_from == solidcraft_doc::HoleMeasure::EntryFace && reply.get("note").is_none() {
+    if off_face && measure_from == tanit_doc::HoleMeasure::EntryFace && reply.get("note").is_none() {
         return Err(no_face());
     }
     if let Some(id) = reply.get("feature").and_then(Value::as_u64)
@@ -8273,8 +8243,8 @@ fn check_hole_tip_angle(s: &Session, angle: &Expr, cmd: &str) -> Result<()> {
 pub(super) fn check_hole_tip_angle_on(s: &Session, kind: &FeatureKind, cmd: &str) -> Result<()> {
     let FeatureKind::Hole { hole, .. } = kind else { return Ok(()) };
     match hole {
-        solidcraft_doc::HoleKind::Drilled { tip_angle } => check_hole_tip_angle(s, tip_angle, cmd),
-        solidcraft_doc::HoleKind::Counterbore { tip_angle: Some(t), .. } | solidcraft_doc::HoleKind::Countersink { tip_angle: Some(t), .. } => {
+        tanit_doc::HoleKind::Drilled { tip_angle } => check_hole_tip_angle(s, tip_angle, cmd),
+        tanit_doc::HoleKind::Counterbore { tip_angle: Some(t), .. } | tanit_doc::HoleKind::Countersink { tip_angle: Some(t), .. } => {
             check_hole_tip_angle(s, t, cmd)
         }
         _ => Ok(()),
@@ -8288,7 +8258,7 @@ pub(super) fn hole_needs_through_recess_check(kind: &FeatureKind) -> bool {
         FeatureKind::Hole {
             depth: None,
             to: None,
-            hole: solidcraft_doc::HoleKind::Counterbore { .. } | solidcraft_doc::HoleKind::Countersink { head_clearance: Some(_), .. },
+            hole: tanit_doc::HoleKind::Counterbore { .. } | tanit_doc::HoleKind::Countersink { head_clearance: Some(_), .. },
             ..
         }
     )
@@ -8296,21 +8266,16 @@ pub(super) fn hole_needs_through_recess_check(kind: &FeatureKind) -> bool {
 
 /// Refuse a through-all counterbore or countersink head clearance that reaches or passes the far
 /// exit face of the material it cuts (#9088).
-pub(super) fn check_hole_through_recess(
-    s: &Session,
-    before: &solidcraft_doc::ModelState,
-    feature: &solidcraft_doc::Feature,
-    cmd: &str,
-) -> Result<()> {
-    solidcraft_doc::hole_through_recess_check(&s.doc, before, feature).map_err(|e| bad(cmd, e.to_string()))
+pub(super) fn check_hole_through_recess(s: &Session, before: &tanit_doc::ModelState, feature: &tanit_doc::Feature, cmd: &str) -> Result<()> {
+    tanit_doc::hole_through_recess_check(&s.doc, before, feature).map_err(|e| bad(cmd, e.to_string()))
 }
 
 /// A hole's seat on its far side, where it comes out of the part (#17908): `far` as
 /// `{type: counterbore, cb_diameter, cb_depth}` or `{type: countersink, cs_diameter, cs_angle?}`
 /// (90° unless given), or `"same"` for the entry's own counterbore or countersink. None: no far
 /// seat.
-fn hole_far_seat(s: &Session, cmd: &str, p: &Value, near: &solidcraft_doc::HoleKind) -> Result<Option<solidcraft_doc::HoleSeat>> {
-    use solidcraft_doc::{HoleKind, HoleSeat};
+fn hole_far_seat(s: &Session, cmd: &str, p: &Value, near: &tanit_doc::HoleKind) -> Result<Option<tanit_doc::HoleSeat>> {
+    use tanit_doc::{HoleKind, HoleSeat};
     let seat = match p.get("far") {
         None | Some(Value::Null) => return Ok(None),
         Some(Value::String(t)) if t == "same" => match near {
@@ -8350,16 +8315,16 @@ fn hole_far_seat(s: &Session, cmd: &str, p: &Value, near: &solidcraft_doc::HoleK
 
 /// A thread's runout parameter: a length, `standard` (ISO 3508's 2.5 P) or `short` (1.25 P);
 /// none or 0: no runout.
-fn runout_param(s: &Session, p: &Value, cmd: &str, key: &str) -> Result<Option<solidcraft_doc::ThreadRunout>> {
+fn runout_param(s: &Session, p: &Value, cmd: &str, key: &str) -> Result<Option<tanit_doc::ThreadRunout>> {
     Ok(match p.get(key) {
         None | Some(Value::Null) => None,
-        Some(Value::String(t)) if t == "standard" => Some(solidcraft_doc::ThreadRunout::Standard),
-        Some(Value::String(t)) if t == "short" => Some(solidcraft_doc::ThreadRunout::Short),
+        Some(Value::String(t)) if t == "standard" => Some(tanit_doc::ThreadRunout::Standard),
+        Some(Value::String(t)) if t == "short" => Some(tanit_doc::ThreadRunout::Short),
         Some(Value::Number(n)) if n.as_f64() == Some(0.0) => None,
         Some(_) => {
             let e = expr(p, key).ok_or_else(|| bad(cmd, format!("`{key}` must be a length, \"standard\" or \"short\"")))?;
             check_expr(s, &e, Kind::Length, cmd, key)?;
-            Some(solidcraft_doc::ThreadRunout::Length { length: e })
+            Some(tanit_doc::ThreadRunout::Length { length: e })
         }
     })
 }
@@ -8367,7 +8332,7 @@ fn runout_param(s: &Session, p: &Value, cmd: &str, key: &str) -> Result<Option<s
 /// Where reference edges (#37) put a hole's (or a cylinder's or a cone's) centre picked at `at` on a flat
 /// face, `dir` into it: at their distances from the edges, which must be straight edges at the
 /// given points, and cross.
-fn referenced_centre(s: &Session, cmd: &str, references: &[solidcraft_doc::HoleReference], at: Vec3, dir: Vec3) -> Result<Vec3> {
+fn referenced_centre(s: &Session, cmd: &str, references: &[tanit_doc::HoleReference], at: Vec3, dir: Vec3) -> Result<Vec3> {
     let st = s.model.state();
     // A reference circle (#18047): on its centre, moved by the offset.
     if let [r] = references
@@ -8377,7 +8342,7 @@ fn referenced_centre(s: &Session, cmd: &str, references: &[solidcraft_doc::HoleR
         for (v, e) in offset.iter_mut().zip([&o.x, &o.y]) {
             *v = built_length(s, e).map_err(|e| bad(cmd, format!("`references`: {e}")))?;
         }
-        let frame = solidcraft_doc::hole_reference::circle_frame(&st, at, dir, (r.edge.0, None), true).map_err(|e| bad(cmd, e.to_string()))?;
+        let frame = tanit_doc::hole_reference::circle_frame(&st, at, dir, (r.edge.0, None), true).map_err(|e| bad(cmd, e.to_string()))?;
         return frame.place(offset).map_err(|e| bad(cmd, e.to_string()));
     }
     let mut distances = Vec::with_capacity(references.len());
@@ -8385,9 +8350,9 @@ fn referenced_centre(s: &Session, cmd: &str, references: &[solidcraft_doc::HoleR
         distances.push(built_length(s, &r.distance).map_err(|e| bad(cmd, format!("`references`: {e}")))?);
     }
     let edges: Vec<(Vec3, Option<&str>)> = references.iter().map(|r| (r.edge.0, None)).collect();
-    let frame = solidcraft_doc::hole_reference::reference_frame(&st, at, dir, &edges, true).map_err(|e| bad(cmd, e.to_string()))?;
+    let frame = tanit_doc::hole_reference::reference_frame(&st, at, dir, &edges, true).map_err(|e| bad(cmd, e.to_string()))?;
     let centre = frame.place(at, &distances).map_err(|e| bad(cmd, e.to_string()))?;
-    if !solidcraft_doc::hole_reference::on_reference_face(&st, &frame, centre) {
+    if !tanit_doc::hole_reference::on_reference_face(&st, &frame, centre) {
         let what = match cmd {
             "solid.cylinder" => "cylinder's base",
             "solid.cone" => "cone's base",
@@ -8400,10 +8365,10 @@ fn referenced_centre(s: &Session, cmd: &str, references: &[solidcraft_doc::HoleR
 
 /// A hole's reference edges (#37): `references: [{edge: [x, y, z], distance: expr}]`, at most
 /// two, each distance a length.
-fn hole_reference_params(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidcraft_doc::HoleReference>> {
+fn hole_reference_params(s: &Session, p: &Value, cmd: &str) -> Result<Vec<tanit_doc::HoleReference>> {
     let Some(v) = p.get("references") else { return Ok(Vec::new()) };
     let list = v.as_array().ok_or_else(|| bad(cmd, "`references` must be a list of {edge: [x, y, z], distance}"))?;
-    let most = solidcraft_doc::hole_reference::MAX_HOLE_REFERENCES;
+    let most = tanit_doc::hole_reference::MAX_HOLE_REFERENCES;
     if list.len() > most {
         return Err(bad(cmd, format!("a hole takes at most {most} `references`")));
     }
@@ -8430,12 +8395,8 @@ fn hole_reference_params(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidc
                 check_expr(s, &e, Kind::Length, cmd, "references")?;
                 axes.push(e);
             }
-            let [x, y]: [solidcraft_doc::Expr; 2] = axes.try_into().map_err(|_| bad(cmd, "`references` offset"))?;
-            out.push(solidcraft_doc::HoleReference {
-                edge: Position(edge),
-                distance: "0".into(),
-                circle: Some(solidcraft_doc::CircleOffset { x, y }),
-            });
+            let [x, y]: [tanit_doc::Expr; 2] = axes.try_into().map_err(|_| bad(cmd, "`references` offset"))?;
+            out.push(tanit_doc::HoleReference { edge: Position(edge), distance: "0".into(), circle: Some(tanit_doc::CircleOffset { x, y }) });
             continue;
         }
         let edge = r
@@ -8444,7 +8405,7 @@ fn hole_reference_params(s: &Session, p: &Value, cmd: &str) -> Result<Vec<solidc
             .ok_or_else(|| bad(cmd, format!("`references[{i}].edge` must be a point [x, y, z] on a straight edge of the face")))?;
         let distance = expr(r, "distance").ok_or_else(|| bad(cmd, format!("`references[{i}].distance` {}", expr_problem(r.get("distance")))))?;
         check_expr(s, &distance, Kind::Length, cmd, "references")?;
-        out.push(solidcraft_doc::HoleReference { edge: Position(edge), distance, circle: None });
+        out.push(tanit_doc::HoleReference { edge: Position(edge), distance, circle: None });
     }
     Ok(out)
 }
@@ -8495,16 +8456,12 @@ fn hidden_body_picked_at(s: &Session, p: Vec3, shown: &[String]) -> Option<Strin
 }
 
 /// The body, among those `keep` takes, with the face nearest `p` within its pick tolerance.
-fn body_with_face_at(
-    st: &solidcraft_doc::ModelState,
-    p: Vec3,
-    keep: impl Fn(&solidcraft_doc::ModelBody) -> bool,
-) -> Option<&solidcraft_doc::ModelBody> {
+fn body_with_face_at(st: &tanit_doc::ModelState, p: Vec3, keep: impl Fn(&tanit_doc::ModelBody) -> bool) -> Option<&tanit_doc::ModelBody> {
     st.bodies
         .iter()
         .filter(|b| !b.body.is_mesh() && keep(b))
         .filter_map(|b| {
-            let tolerance = solidcraft_doc::appearance::pick_tolerance(b);
+            let tolerance = tanit_doc::appearance::pick_tolerance(b);
             // A body whose display mesh lies out of reach has no face within the tolerance: the
             // scan of its triangles would drop it, so it is dropped without one (#28134).
             if out_of_pick_reach(&b.mesh_bounds(), p, tolerance) {
@@ -8512,7 +8469,7 @@ fn body_with_face_at(
             }
             #[cfg(test)]
             body_face_at_tests::count_scan(b);
-            let (d, _) = solidcraft_doc::appearance::nearest_face(b, p)?;
+            let (d, _) = tanit_doc::appearance::nearest_face(b, p)?;
             (d <= tolerance).then_some((d, b))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -8521,16 +8478,16 @@ fn body_with_face_at(
 
 /// Whether no face of a body whose display mesh has the box `bounds` is within `tolerance` of `p`.
 ///
-/// `true` when `p` lies outside the box ([`solidcraft_doc::ModelBody::mesh_bounds`]) grown by
+/// `true` when `p` lies outside the box ([`tanit_doc::ModelBody::mesh_bounds`]) grown by
 /// the tolerance and a margin. `false` (read every triangle) for a point, box or tolerance that
 /// is not finite, an empty box and values past 1e60.
 ///
 /// The nearest point `nearest_face` measures each triangle to lies in its corners' box up to a
 /// few eps of the scale; the margin, 1e-9 of the scale and of the tolerance, dwarfs that rounding.
 ///
-/// `face::face_at_state` passes a body's exact box ([`solidcraft_kernel::Body::exact_bounds`]),
+/// `face::face_at_state` passes a body's exact box ([`tanit_kernel::Body::exact_bounds`]),
 /// which holds every face, so a body skipped here has no face as near.
-pub(super) fn out_of_pick_reach(bounds: &solidcraft_geom::Aabb3, p: Vec3, tolerance: f64) -> bool {
+pub(super) fn out_of_pick_reach(bounds: &tanit_geom::Aabb3, p: Vec3, tolerance: f64) -> bool {
     const LARGEST: f64 = 1e60;
     if bounds.is_empty() || !tolerance.is_finite() || !p.is_finite() || !bounds.min.is_finite() || !bounds.max.is_finite() {
         return false;
@@ -8559,23 +8516,23 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
         .curves
         .iter()
         .filter_map(|c| match &c.kind {
-            solidcraft_sketch::CurveKind::Circle { c, .. } | solidcraft_sketch::CurveKind::Ellipse { c, .. } => Some(*c),
+            tanit_sketch::CurveKind::Circle { c, .. } | tanit_sketch::CurveKind::Ellipse { c, .. } => Some(*c),
             _ => None,
         })
         .collect();
     for c in &ss.sketch.curves {
         match &c.kind {
-            solidcraft_sketch::CurveKind::Circle { .. } => {}
-            solidcraft_sketch::CurveKind::Arc { c, a, b } => {
+            tanit_sketch::CurveKind::Circle { .. } => {}
+            tanit_sketch::CurveKind::Arc { c, a, b } => {
                 ends.extend([*a, *b]);
                 if !closed_centres.contains(c) {
                     ends.push(*c);
                 }
             }
-            solidcraft_sketch::CurveKind::Line { a, b } => ends.extend([*a, *b]),
-            solidcraft_sketch::CurveKind::Ellipse { m, .. } => ends.push(*m),
-            solidcraft_sketch::CurveKind::Spline { pts, .. } => ends.extend(pts.iter().copied()),
-            solidcraft_sketch::CurveKind::Conic { a, b, apex, .. } => ends.extend([*a, *b, *apex]),
+            tanit_sketch::CurveKind::Line { a, b } => ends.extend([*a, *b]),
+            tanit_sketch::CurveKind::Ellipse { m, .. } => ends.push(*m),
+            tanit_sketch::CurveKind::Spline { pts, .. } => ends.extend(pts.iter().copied()),
+            tanit_sketch::CurveKind::Conic { a, b, apex, .. } => ends.extend([*a, *b, *apex]),
         }
     }
     // A construction rectangle's centre sits at the midpoint of its construction diagonal: it is
@@ -8583,19 +8540,19 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
     // closes a rectangle: each of its ends has exactly two other lines, the four reach the same two
     // corners, and every line at any of the four corners (the edges and both diagonals) is
     // construction.
-    let lines: Vec<(&solidcraft_sketch::Curve, [usize; 2])> = ss
+    let lines: Vec<(&tanit_sketch::Curve, [usize; 2])> = ss
         .sketch
         .curves
         .iter()
         .filter_map(|c| match &c.kind {
-            solidcraft_sketch::CurveKind::Line { a, b } => Some((c, [*a, *b])),
+            tanit_sketch::CurveKind::Line { a, b } => Some((c, [*a, *b])),
             _ => None,
         })
         .collect();
     let at = |v: usize| lines.iter().filter(move |(_, e)| e.contains(&v));
     let construction_rectangle_centre = |l: usize| -> bool {
         let Some(diag) = ss.sketch.curves.get(l) else { return false };
-        let solidcraft_sketch::CurveKind::Line { a, b } = &diag.kind else { return false };
+        let tanit_sketch::CurveKind::Line { a, b } = &diag.kind else { return false };
         let (a, b) = (*a, *b);
         let far = |v: usize| -> Vec<usize> {
             let mut f: Vec<usize> = at(v).filter(|(_, e)| *e != [a, b] && *e != [b, a]).map(|(_, e)| if e[0] == v { e[1] } else { e[0] }).collect();
@@ -8606,7 +8563,7 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
         fa.len() == 2 && fa == fb && !fa.contains(&a) && !fa.contains(&b) && [a, b, fa[0], fa[1]].iter().all(|&v| at(v).all(|(c, _)| c.construction))
     };
     for con in &ss.sketch.constraints {
-        if let solidcraft_sketch::ConstraintKind::Midpoint { p, l } = &con.kind
+        if let tanit_sketch::ConstraintKind::Midpoint { p, l } = &con.kind
             && construction_rectangle_centre(*l)
         {
             ends.push(*p);
@@ -8621,11 +8578,11 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
         .patterns
         .iter()
         .filter_map(|pat| match &pat.kind {
-            solidcraft_sketch::SketchPatternKind::Circular { center, .. } => ss.sketch.resolve_point(center),
-            solidcraft_sketch::SketchPatternKind::Rectangular { .. } => None,
+            tanit_sketch::SketchPatternKind::Circular { center, .. } => ss.sketch.resolve_point(center),
+            tanit_sketch::SketchPatternKind::Rectangular { .. } => None,
         })
         .chain(ss.sketch.constraints.iter().filter_map(|con| match &con.kind {
-            solidcraft_sketch::ConstraintKind::PatternPoint { center: Some(c), .. } => Some(*c),
+            tanit_sketch::ConstraintKind::PatternPoint { center: Some(c), .. } => Some(*c),
             _ => None,
         }))
         .collect();
@@ -8637,7 +8594,7 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
                 && cu.link.is_none()
                 && matches!(
                     &cu.kind,
-                    solidcraft_sketch::CurveKind::Circle { c: cc, .. } | solidcraft_sketch::CurveKind::Ellipse { c: cc, .. } if *cc == pt
+                    tanit_sketch::CurveKind::Circle { c: cc, .. } | tanit_sketch::CurveKind::Ellipse { c: cc, .. } if *cc == pt
                 )
         })
     };
@@ -8646,7 +8603,7 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
             cu.construction
                 && matches!(
                     &cu.kind,
-                    solidcraft_sketch::CurveKind::Circle { c: cc, .. } | solidcraft_sketch::CurveKind::Ellipse { c: cc, .. } if *cc == pt
+                    tanit_sketch::CurveKind::Circle { c: cc, .. } | tanit_sketch::CurveKind::Ellipse { c: cc, .. } if *cc == pt
                 )
         })
     };
@@ -8660,7 +8617,7 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
                         ss.sketch.resolve_point(copy) == Some(c) && ss.sketch.resolve_point(seed).is_some_and(|s| seeds.contains(&s))
                     })
             }) || ss.sketch.constraints.iter().any(|con| {
-                matches!(&con.kind, solidcraft_sketch::ConstraintKind::PatternPoint { p, q, .. }
+                matches!(&con.kind, tanit_sketch::ConstraintKind::PatternPoint { p, q, .. }
                 if (*p == c || *q == c) && !ss.sketch.curves.iter().any(|cu| cu.kind.uses(*p)))
             })
         };
@@ -8670,7 +8627,7 @@ fn sketch_hole_points(s: &Session, sketch: u64) -> Vec<String> {
         }
         if let Some(pc) = ss.sketch.point(c) {
             for (i, p) in ss.sketch.points.iter().enumerate() {
-                if solidcraft_kernel::curves::ordered_nearby_points(&[p.pos], &[pc], 1e-6, 16).unwrap_or(false)
+                if tanit_kernel::curves::ordered_nearby_points(&[p.pos], &[pc], 1e-6, 16).unwrap_or(false)
                     && (p.link.is_some() || construction_closed_at(i))
                     && !ends.contains(&i)
                     && !regular_closed_at(i)
@@ -8773,8 +8730,8 @@ pub(super) fn sketch_id(s: &Session, v: Option<&Value>, cmd: &str, what: &str) -
 /// the one rule every name lookup follows (#11258, #28953). The active component's own sketch
 /// wins, and a name several sketches share there is refused with their ids, never read as the
 /// first of them. `Ok(None)`: no sketch has that id or name.
-pub(crate) fn find_sketch<'a>(s: &'a Session, key: &str, cmd: &str) -> Result<Option<&'a solidcraft_doc::Feature>> {
-    let is_sketch = |f: &solidcraft_doc::Feature| matches!(f.kind, FeatureKind::Sketch { .. });
+pub(crate) fn find_sketch<'a>(s: &'a Session, key: &str, cmd: &str) -> Result<Option<&'a tanit_doc::Feature>> {
+    let is_sketch = |f: &tanit_doc::Feature| matches!(f.kind, FeatureKind::Sketch { .. });
     if let Some(f) = key.parse::<u64>().ok().and_then(|id| s.doc.feature(id)).filter(|f| is_sketch(f)) {
         return Ok(Some(f));
     }
@@ -8785,7 +8742,7 @@ pub(crate) fn find_sketch<'a>(s: &'a Session, key: &str, cmd: &str) -> Result<Op
 }
 
 /// [`find_sketch`], else the feature `key` names when it is no sketch, so the caller can say so.
-pub(crate) fn sketch_or_feature<'a>(s: &'a Session, key: &str, cmd: &str) -> Result<Option<&'a solidcraft_doc::Feature>> {
+pub(crate) fn sketch_or_feature<'a>(s: &'a Session, key: &str, cmd: &str) -> Result<Option<&'a tanit_doc::Feature>> {
     Ok(find_sketch(s, key, cmd)?.or_else(|| s.doc.find_feature(key)))
 }
 
@@ -8870,7 +8827,7 @@ fn sweep_body(s: &mut Session, p: &Value) -> Result<Value> {
 /// a chain of sketch curves (`path_sketch` and `path`, whose entries may name the sketch each
 /// curve is in). The body's edges are a point on each edge of the chain; the path runs from the
 /// end nearest the profile.
-pub(super) fn sweep_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<solidcraft_doc::PathEntry>, Option<BodyName>, Vec<Position>)> {
+pub(super) fn sweep_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<tanit_doc::PathEntry>, Option<BodyName>, Vec<Position>)> {
     if p.get("path_body").is_some_and(|b| !b.is_null()) {
         let body = str_(p, "path_body").ok_or_else(|| bad(cmd, "`path_body` must be a body name"))?;
         if s.model.state().body(body).is_none() {
@@ -8895,12 +8852,12 @@ pub(super) fn sweep_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<
     let path = path
         .iter()
         .map(|e| match e {
-            Value::String(id) => Ok(solidcraft_doc::PathEntry::OfPathSketch(id.clone())),
+            Value::String(id) => Ok(tanit_doc::PathEntry::OfPathSketch(id.clone())),
             Value::Object(o) => {
                 let curve =
                     o.get("curve").and_then(Value::as_str).ok_or_else(|| bad(cmd, "each `path` entry must be a curve id or {sketch, curve}"))?;
                 let sketch = sketch_id(s, o.get("sketch"), cmd, "path curve's sketch")?;
-                Ok(solidcraft_doc::PathEntry::OfSketch { sketch: solidcraft_doc::SketchId(sketch), curve: curve.to_string() })
+                Ok(tanit_doc::PathEntry::OfSketch { sketch: tanit_doc::SketchId(sketch), curve: curve.to_string() })
             }
             _ => Err(bad(cmd, "each `path` entry must be a curve id or {sketch, curve}")),
         })
@@ -8915,9 +8872,9 @@ fn one_sketch_path(s: &Session, p: &Value, cmd: &str) -> Result<(u64, Vec<String
     let path = path
         .into_iter()
         .map(|e| match e {
-            solidcraft_doc::PathEntry::OfPathSketch(id) => Ok(id),
-            solidcraft_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
-            solidcraft_doc::PathEntry::OfSketch { .. } => Err(bad(cmd, "the path's curves must all be in `path_sketch`")),
+            tanit_doc::PathEntry::OfPathSketch(id) => Ok(id),
+            tanit_doc::PathEntry::OfSketch { sketch, curve } if sketch.0 == path_sketch => Ok(curve),
+            tanit_doc::PathEntry::OfSketch { .. } => Err(bad(cmd, "the path's curves must all be in `path_sketch`")),
         })
         .collect::<Result<Vec<_>>>()?;
     Ok((path_sketch, path, path_body, path_edges))
@@ -8944,7 +8901,7 @@ pub(super) fn sweep_options(s: &Session, p: &Value, cmd: &str) -> Result<(SweepO
         Some(_) => {
             let t = expr(p, "twist").ok_or_else(|| bad(cmd, "`twist` must be an angle or an expression"))?;
             let v = s.doc.eval(&t, Kind::Angle).map_err(|e| bad(cmd, format!("twist: {e}")))?;
-            if !(v.is_finite() && v.abs() <= solidcraft_kernel::SweepOptions::MAX_TWIST) {
+            if !(v.is_finite() && v.abs() <= tanit_kernel::SweepOptions::MAX_TWIST) {
                 return Err(bad(cmd, "`twist` must be within four turns (1440 deg)"));
             }
             Some(t)
@@ -8955,7 +8912,7 @@ pub(super) fn sweep_options(s: &Session, p: &Value, cmd: &str) -> Result<(SweepO
         Some(_) => {
             let k = req_expr(cmd, p, "scale")?;
             let v = s.doc.eval(&k, Kind::Unitless).map_err(|e| bad(cmd, format!("scale: {e}")))?;
-            let range = solidcraft_kernel::SweepOptions::MIN_SCALE..=solidcraft_kernel::SweepOptions::MAX_SCALE;
+            let range = tanit_kernel::SweepOptions::MIN_SCALE..=tanit_kernel::SweepOptions::MAX_SCALE;
             if !(v.is_finite() && range.contains(&v)) {
                 return Err(bad(cmd, "`scale` (the end scale) must be between 0.01 and 100"));
             }
@@ -9014,7 +8971,7 @@ pub(super) fn guide_rails(s: &Session, p: &Value, cmd: &str, what: &str, default
         Some(_) => return Err(bad(cmd, "`rails` must list guide rails: [{sketch, curves: [ids]}]")),
     };
     if what == "loft" {
-        let most = solidcraft_kernel::MAX_LOFT_RAILS;
+        let most = tanit_kernel::MAX_LOFT_RAILS;
         if !(1..=most).contains(&given.len()) {
             return Err(bad(cmd, format!("a loft takes 1…{most} guide rails")));
         }
@@ -9031,10 +8988,10 @@ pub(super) fn guide_rails(s: &Session, p: &Value, cmd: &str, what: &str, default
         let curves = rail_curves_form(cmd, rail)?
             .into_iter()
             .map(|(of, curve)| match of {
-                None => Ok(solidcraft_doc::PathEntry::OfPathSketch(curve)),
+                None => Ok(tanit_doc::PathEntry::OfPathSketch(curve)),
                 Some(of) => match sketch_id(s, Some(of), cmd, "rails[].curves[].sketch")? {
-                    other if other == sketch => Ok(solidcraft_doc::PathEntry::OfPathSketch(curve)),
-                    other => Ok(solidcraft_doc::PathEntry::OfSketch { sketch: SketchId(other), curve }),
+                    other if other == sketch => Ok(tanit_doc::PathEntry::OfPathSketch(curve)),
+                    other => Ok(tanit_doc::PathEntry::OfSketch { sketch: SketchId(other), curve }),
                 },
             })
             .collect::<Result<Vec<_>>>()?;
@@ -9158,8 +9115,8 @@ pub(crate) fn loft_leave_form(v: &Value) -> std::result::Result<[Option<LoftEndL
 /// A loft's `continuity` (#20545): one word for each end, the first section's first, `g0` to
 /// `g3` in solidcore (`Construction::LoftEnds`); both `g0` without it. `null` is refused, as Surface Loft always
 /// refused it.
-pub(crate) fn loft_continuity_param(p: &Value, cmd: &str) -> Result<[solidcraft_kernel::Continuity; 2]> {
-    use solidcraft_kernel::{Construction, Continuity};
+pub(crate) fn loft_continuity_param(p: &Value, cmd: &str) -> Result<[tanit_kernel::Continuity; 2]> {
+    use tanit_kernel::{Construction, Continuity};
     match p.get("continuity") {
         None => Ok([Continuity::G0, Continuity::G0]),
         Some(v) => {
@@ -9186,16 +9143,11 @@ pub(crate) fn loft_shape_params(p: &Value, cmd: &str, count: usize) -> Result<(V
     Ok((connectors, leave))
 }
 
-/// What the app draws to edit a loft's shape (#16528, [`solidcraft_doc::loft_handles`]): for the
+/// What the app draws to edit a loft's shape (#16528, [`tanit_doc::loft_handles`]): for the
 /// loft `command` (`solid.loft` or `surface.loft`) would make with `params`, worked out on a
 /// scratch copy of the session, so a dialog's preview and an existing feature's parameters both
 /// give it. Nothing in `s` changes.
-pub(crate) fn loft_handles(
-    s: &Session,
-    command: &str,
-    params: &Value,
-    at: Option<&solidcraft_doc::LoftHandleAt>,
-) -> Result<solidcraft_doc::LoftHandles> {
+pub(crate) fn loft_handles(s: &Session, command: &str, params: &Value, at: Option<&tanit_doc::LoftHandleAt>) -> Result<tanit_doc::LoftHandles> {
     let mut scratch = s.scratch();
     let kind = match command {
         "solid.loft" => loft_kind(&mut scratch, params)?,
@@ -9206,22 +9158,22 @@ pub(crate) fn loft_handles(
     scratch.refresh();
     let st = scratch.model.state();
     let component = scratch.active_component;
-    let handles = solidcraft_doc::loft_handles(&scratch.doc, &st, &kind, component, at)?;
+    let handles = tanit_doc::loft_handles(&scratch.doc, &st, &kind, component, at)?;
     Ok(handles.placed(&shown_frame(&scratch, component)))
 }
 
 /// [`loft_handles`] of the existing loft or surface loft named `feature`, as it is stored.
-pub(crate) fn loft_handles_of(s: &Session, feature: &str, at: Option<&solidcraft_doc::LoftHandleAt>) -> Result<solidcraft_doc::LoftHandles> {
+pub(crate) fn loft_handles_of(s: &Session, feature: &str, at: Option<&tanit_doc::LoftHandleAt>) -> Result<tanit_doc::LoftHandles> {
     let f = s.doc.find_feature(feature).ok_or_else(|| EngineError::Other(format!("no feature `{feature}`")))?;
     let st = s.model.state();
-    let handles = solidcraft_doc::loft_handles(&s.doc, &st, &f.kind, f.component, at)?;
+    let handles = tanit_doc::loft_handles(&s.doc, &st, &f.kind, f.component, at)?;
     Ok(handles.placed(&shown_frame(s, f.component)))
 }
 
 /// Where the viewport shows the frame of `component`: the placement the active component is
 /// worked on at, else the component's own placement in the document as shown (uncaptured moves
 /// and previewed poses included), as a mirror reads a named plane's frame.
-pub(super) fn shown_frame(s: &Session, component: u64) -> solidcraft_doc::Mat {
+pub(super) fn shown_frame(s: &Session, component: u64) -> tanit_doc::Mat {
     if component == s.active_component { s.active_component_frame() } else { s.placed_document().component_transform(component) }
 }
 
@@ -9297,7 +9249,7 @@ pub(super) fn loft_kind(s: &mut Session, p: &Value) -> Result<FeatureKind> {
             if sec.get("tip").is_some_and(|v| !v.is_null()) {
                 return Err(bad(cmd, "`tip` goes with a section's `point`"));
             }
-            sections.push(solidcraft_doc::LoftSection {
+            sections.push(tanit_doc::LoftSection {
                 sketch: SketchId(sketch),
                 profiles: ProfileSel::Points { points: vec![inside] },
                 point: None,
@@ -9322,9 +9274,9 @@ pub(super) fn loft_kind(s: &mut Session, p: &Value) -> Result<FeatureKind> {
                 None | Some(Value::Null) => LoftTip::Pointed,
                 Some(v) => loft_tip_form(v).map_err(|e| bad(cmd, e))?,
             };
-            sections.push(solidcraft_doc::LoftSection {
+            sections.push(tanit_doc::LoftSection {
                 sketch: SketchId(sketch),
-                profiles: solidcraft_doc::ProfileSel::All,
+                profiles: tanit_doc::ProfileSel::All,
                 point: Some(pt.to_string()),
                 tip,
             });
@@ -9333,7 +9285,7 @@ pub(super) fn loft_kind(s: &mut Session, p: &Value) -> Result<FeatureKind> {
         if sec.get("tip").is_some_and(|v| !v.is_null()) {
             return Err(bad(cmd, "`tip` goes with a section's `point`"));
         }
-        sections.push(solidcraft_doc::LoftSection {
+        sections.push(tanit_doc::LoftSection {
             sketch: SketchId(sketch),
             profiles: profiles_or_default(s, sec, sketch, cmd)?,
             point: None,
@@ -9400,7 +9352,7 @@ fn loft_centerline(s: &Session, p: &Value, cmd: &str) -> Result<Option<SweepRail
     }
     let sketch = sketch_id(s, given.get("sketch"), cmd, "centerline.sketch")?;
     let curves = loft_centerline_curves(cmd, given)?;
-    Ok(Some(SweepRail { sketch: SketchId(sketch), curves: curves.into_iter().map(solidcraft_doc::PathEntry::OfPathSketch).collect() }))
+    Ok(Some(SweepRail { sketch: SketchId(sketch), curves: curves.into_iter().map(tanit_doc::PathEntry::OfPathSketch).collect() }))
 }
 
 fn thread(s: &mut Session, p: &Value) -> Result<Value> {
@@ -9441,7 +9393,7 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "`single_face_selection` requires exactly one body-qualified entry in `faces`"));
     }
     let state = s.model.state();
-    let mut target_bodies: Vec<solidcraft_doc::BodyName> = Vec::new();
+    let mut target_bodies: Vec<tanit_doc::BodyName> = Vec::new();
     let mut owner = None;
     if grouped {
         for value in p.get("faces").and_then(Value::as_array).into_iter().flatten() {
@@ -9462,9 +9414,9 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
             target_bodies.push(body.name.clone().into());
         }
     }
-    use solidcraft_doc::thread_forms::{SteepFlank, ThreadHand, ThreadItem, ThreadTip};
-    use solidcraft_kernel::threads as kernel_threads;
-    use solidcraft_kernel::threads::ThreadProfile;
+    use tanit_doc::thread_forms::{SteepFlank, ThreadHand, ThreadItem, ThreadTip};
+    use tanit_kernel::threads as kernel_threads;
+    use tanit_kernel::threads::ThreadProfile;
     // The designation, kept as given: the thread service reads it, with a class it writes after the
     // size (`1/4-20 UNC-2A`). The tolerance class may be given as `class` instead.
     let designation = str_(p, "designation").map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
@@ -9508,9 +9460,9 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
     // Stored at creation or redefinition: the designation's series, else the one asked for (its
     // sizes are those automatic sizing picks from), else ISO metric coarse. The Custom series lists
     // no sizes: a custom thread is its designation.
-    let series = named.as_ref().map(|t| t.series).or(asked).unwrap_or_else(solidcraft_doc::thread_forms::default_series);
+    let series = named.as_ref().map(|t| t.series).or(asked).unwrap_or_else(tanit_doc::thread_forms::default_series);
     if designation.is_none() && series == ThreadItem::Custom {
-        return Err(bad(cmd, solidcraft_doc::thread_forms::CUSTOM_NEEDS_DESIGNATION));
+        return Err(bad(cmd, tanit_doc::thread_forms::CUSTOM_NEEDS_DESIGNATION));
     }
     let hand = match str_(p, "hand") {
         None | Some("right") => ThreadHand::Right,
@@ -9568,10 +9520,10 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
         check_expr(s, o, Kind::Length, cmd, "offset")?;
         let value = built_length(s, o).map_err(|err| bad(cmd, format!("offset: {err}")))?;
         if !(value >= 0.0 && value.is_finite()) {
-            return Err(bad(cmd, solidcraft_doc::THREAD_OFFSET_NEGATIVE));
+            return Err(bad(cmd, tanit_doc::THREAD_OFFSET_NEGATIVE));
         }
         if value > 0.0 && tip == ThreadTip::Start {
-            return Err(bad(cmd, solidcraft_doc::THREAD_OFFSET_WITH_TIP));
+            return Err(bad(cmd, tanit_doc::THREAD_OFFSET_WITH_TIP));
         }
     }
     let up_to = match p.get("up_to") {
@@ -9582,12 +9534,12 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
             let point = vec3(v).or_else(|| v.get("point").and_then(vec3));
             let plane_object = v.as_object().is_some_and(|o| ["face", "origin", "normal", "x_dir", "y_dir"].iter().any(|k| o.contains_key(*k)));
             match point {
-                Some(q) => Some(solidcraft_doc::ThreadLimit::Face(FacePick(q))),
+                Some(q) => Some(tanit_doc::ThreadLimit::Face(FacePick(q))),
                 // An object that is neither a point nor a plane says what `up_to` takes.
                 None if v.is_object() && !plane_object => {
                     return Err(bad(cmd, format!("`up_to` must be a point [x, y, z] or {{x, y, z}}, or a plane ({PLANE_FORMS})")));
                 }
-                None => Some(solidcraft_doc::ThreadLimit::Plane(plane_param(s, Some(v), cmd)?)),
+                None => Some(tanit_doc::ThreadLimit::Plane(plane_param(s, Some(v), cmd)?)),
             }
         }
     };
@@ -9621,13 +9573,13 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(c) = &clearance {
         check_expr(s, c, Kind::Length, cmd, "clearance")?;
         // as the thread evaluates it: a bare number beside a parameter in the design's unit
-        let value = solidcraft_doc::Document::eval_as_features(&s.doc.evaluation_values(), c, Kind::Length)
+        let value = tanit_doc::Document::eval_as_features(&s.doc.evaluation_values(), c, Kind::Length)
             .map_err(|err| bad(cmd, format!("clearance: {err}")))?;
         if !(value >= 0.0 && value.is_finite()) {
-            return Err(bad(cmd, solidcraft_doc::THREAD_CLEARANCE_NEGATIVE));
+            return Err(bad(cmd, tanit_doc::THREAD_CLEARANCE_NEGATIVE));
         }
         if value > 0.0 && !modeled {
-            return Err(bad(cmd, solidcraft_doc::THREAD_CLEARANCE_COSMETIC));
+            return Err(bad(cmd, tanit_doc::THREAD_CLEARANCE_COSMETIC));
         }
     }
     let designation_is_none = designation.is_none();
@@ -9815,10 +9767,10 @@ fn scale(s: &mut Session, p: &Value) -> Result<Value> {
     let about = match p.get("about") {
         None | Some(Value::Null) => None,
         Some(_) if p.get("origin").is_some_and(|o| !o.is_null()) => return Err(bad(cmd, "give `origin` or `about`, not both")),
-        Some(Value::String(c)) if c == "centre" || c == "center" => Some(solidcraft_doc::ScaleAbout::Centre),
+        Some(Value::String(c)) if c == "centre" || c == "center" => Some(tanit_doc::ScaleAbout::Centre),
         // A pick on the placed model is named on the body under it, which the pick was taken into
         // the frame of: another body whose own frame has a face there is not taken instead.
-        Some(v) => Some(solidcraft_doc::ScaleAbout::Pick {
+        Some(v) => Some(tanit_doc::ScaleAbout::Pick {
             at: match picked_body(s, v) {
                 Some(body) => super::construct::geo_on_body(s, Some(v), cmd, "about", &body)?,
                 None => super::construct::geo(s, Some(v), cmd, "about")?,
@@ -10005,7 +9957,7 @@ mod optional_value_tests {
 }
 
 /// `solid.fillet corner?: rolling|g2`: the default keeps the rolling ball's sphere corner, `g2`
-/// sets the corner back and fills it with the G2 patch (`solidcraft_kernel::fillet_g2_corners`),
+/// sets the corner back and fills it with the G2 patch (`tanit_kernel::fillet_g2_corners`),
 /// with `setbacks` naming its distance, and an unknown word is refused.
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -10039,19 +9991,19 @@ mod corner_tests {
         let ball = default.world_state().unwrap().body("B").unwrap().body.clone();
         let same = rolling.world_state().unwrap().body("B").unwrap().body.clone();
         // `corner: rolling` is the default: the same body, to the last bit of its area.
-        assert_eq!(solidcraft_kernel::measure(&ball).unwrap().area, solidcraft_kernel::measure(&same).unwrap().area);
-        assert!(solidcraft_kernel::measure(&ball).unwrap().volume > 7000.0);
+        assert_eq!(tanit_kernel::measure(&ball).unwrap().area, tanit_kernel::measure(&same).unwrap().area);
+        assert!(tanit_kernel::measure(&ball).unwrap().volume > 7000.0);
         // `corner: g2`: the corner set back (1.5 r by default, or as `setbacks` says) and filled
         // with the G2 patch: one closed solid of the box's faces, the rounds and the patch, a
         // little fuller than the ball's corner (its patch spans the setback, not the ball).
-        let ball_volume = solidcraft_kernel::measure(&ball).unwrap().volume;
+        let ball_volume = tanit_kernel::measure(&ball).unwrap().volume;
         for setbacks in [json!([]), json!([{"vertex": [0, 0, 0], "distance": 7}])] {
             let mut s = Session::default();
             run(&mut s, "solid.box", &json!({"length": 20, "width": 20, "height": 20, "body_name": "B"}));
             run(&mut s, "solid.fillet", &json!({"edges": [[10, 0, 0], [0, 10, 0], [0, 0, 10]], "radius": 4, "corner": "g2", "setbacks": setbacks}));
             let body = s.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            let m = solidcraft_kernel::measure(&body).unwrap();
+            let m = tanit_kernel::measure(&body).unwrap();
             eprintln!("corner g2, setbacks {setbacks}: {} faces, volume {:.4} (ball {:.4})", m.faces, m.volume, ball_volume);
             assert_eq!(m.faces, 10);
             assert!((m.volume - ball_volume).abs() < 1e-3 * ball_volume, "{} vs {}", m.volume, ball_volume);
@@ -10108,7 +10060,7 @@ mod corner_tests {
         let measured = |s: &Session| {
             let body = s.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            (solidcraft_kernel::measure(&body).unwrap(), body)
+            (tanit_kernel::measure(&body).unwrap(), body)
         };
         let near = |v: f64, want: f64| (v - want).abs() < 1e-9 * want;
         let new = filleted(None);
@@ -10140,7 +10092,7 @@ mod corner_tests {
         without_overflow(&mut old);
         let old = old.to_string();
         assert!(!old.contains("\"overflow\""), "{old}");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&old).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&old).unwrap());
         let (legacy, legacy_body) = measured(&reopened);
         assert_eq!(legacy.volume.to_bits(), past.volume.to_bits());
         assert_eq!(legacy_body.record(), past_body.record());
@@ -10176,10 +10128,10 @@ mod corner_tests {
         }
         let mut old: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
         without_overflow(&mut old);
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&old.to_string()).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&old.to_string()).unwrap());
         let body = reopened.world_state().unwrap().body("B").unwrap().body.clone();
         assert!(body.validity().is_empty(), "{:?}", body.validity());
-        let m = solidcraft_kernel::measure(&body).unwrap();
+        let m = tanit_kernel::measure(&body).unwrap();
         assert!((m.volume - want).abs() < 1e-9 * want, "{} vs roll_past {want}", m.volume);
         assert!((m.bbox.min.y - xm).abs() < 1e-9, "the bottom edge moves in to {xm}");
     }
@@ -10201,8 +10153,8 @@ mod corner_tests {
     /// [`the_default_turn_mitres_where_no_ball_turns_and_at_per_edge_radii`].
     #[test]
     fn rounds_turning_round_a_boss_edge_are_mitred_or_swept() {
-        use solidcraft_kernel::api::eval::SurfaceEval as _;
         use std::f64::consts::PI;
+        use tanit_kernel::api::eval::SurfaceEval as _;
         const BASE: [[f64; 3]; 4] = [[20.0, 10.0, 10.0], [25.0, 15.0, 10.0], [20.0, 20.0, 10.0], [15.0, 15.0, 10.0]];
         let boss = || {
             let mut s = Session::default();
@@ -10220,7 +10172,7 @@ mod corner_tests {
             assert_eq!(reply["warning"], json!(null), "{reply}");
             let body = s.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            (s, solidcraft_kernel::measure(&body).unwrap(), body)
+            (s, tanit_kernel::measure(&body).unwrap(), body)
         };
         let (defaulted, auto, _) = turned(None);
         let (mitred, mitre, _) = turned(Some("mitre"));
@@ -10237,11 +10189,11 @@ mod corner_tests {
         // rational form): every point on the horn torus about its upright edge.
         let mut corners = 0;
         for f in &body.record().faces {
-            if !matches!(f.surface, solidcraft_kernel::api::record::brep::Surface::RationalSpline { .. }) {
+            if !matches!(f.surface, tanit_kernel::api::record::brep::Surface::RationalSpline { .. }) {
                 continue;
             }
             corners += 1;
-            let eval = solidcraft_kernel::record_surface(&f.surface).unwrap();
+            let eval = tanit_kernel::record_surface(&f.surface).unwrap();
             let [[u0, u1], [v0, v1]] = f.domain;
             for i in 0..=4 {
                 for j in 0..=4 {
@@ -10276,7 +10228,7 @@ mod corner_tests {
         assert_eq!(reply["warning"], json!(null), "{reply}");
         let body = s.world_state().unwrap().body("P").unwrap().body.clone();
         assert!(body.validity().is_empty(), "{:?}", body.validity());
-        let v = solidcraft_kernel::measure(&body).unwrap().volume;
+        let v = tanit_kernel::measure(&body).unwrap().volume;
         assert!(near(v, 11000.0 + 60.0 * a - 8.0 * m), "swept along a pocket's floor mitres: {v}");
     }
 
@@ -10298,7 +10250,7 @@ mod corner_tests {
         let body = s.world_state().unwrap().body("P").unwrap().body.clone();
         assert!(body.validity().is_empty(), "{:?}", body.validity());
         let (a, m) = (1.0 - PI / 4.0, 5.0 / 6.0 - PI / 4.0);
-        let v = solidcraft_kernel::measure(&body).unwrap().volume;
+        let v = tanit_kernel::measure(&body).unwrap().volume;
         let want = 11000.0 + 60.0 * a - 8.0 * m;
         assert!((v - want).abs() < 1e-9 * want, "{v} against {want}");
         assert!(s.doc.to_json().contains("\"turn\": \"auto\""));
@@ -10381,7 +10333,7 @@ mod corner_tests {
             assert_eq!(reply["warning"], json!(null), "{reply}");
             let body = s.world_state().unwrap().body("T").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{shape} {w}: {:?}", body.validity());
-            let volume = solidcraft_kernel::measure(&body).unwrap().volume;
+            let volume = tanit_kernel::measure(&body).unwrap().volume;
             (s, volume)
         };
         let near = |v: f64, want: f64| (v - want).abs() < 1e-9 * want;
@@ -10432,14 +10384,14 @@ mod corner_tests {
             .features
             .iter()
             .filter_map(|f| match &f.kind {
-                solidcraft_doc::FeatureKind::Fillet { turn, .. } => Some((f.name.clone(), *turn)),
+                tanit_doc::FeatureKind::Fillet { turn, .. } => Some((f.name.clone(), *turn)),
                 _ => None,
             })
             .collect();
-        assert_eq!(turns, [("Fillet2".to_owned(), solidcraft_doc::FilletTurn::Swept), ("Fillet3".to_owned(), solidcraft_doc::FilletTurn::Mitre)]);
+        assert_eq!(turns, [("Fillet2".to_owned(), tanit_doc::FilletTurn::Swept), ("Fillet3".to_owned(), tanit_doc::FilletTurn::Mitre)]);
         let saved = old.world_state().unwrap().body("Body2").unwrap().body.clone();
         assert!(saved.validity().is_empty(), "{:?}", saved.validity());
-        let saved_volume = solidcraft_kernel::measure(&saved).unwrap().volume;
+        let saved_volume = tanit_kernel::measure(&saved).unwrap().volume;
         let types = face_types(&mut old, "Body2");
         assert_eq!((types.get("torus"), types.get("cylinder"), types.get("plane")), (Some(&4), Some(&16), Some(&12)), "{types:?}");
         let tube = |top: Option<&str>| {
@@ -10455,7 +10407,7 @@ mod corner_tests {
             run(&mut s, "solid.fillet", &json!({"edges": rim(0.0), "radius": 5, "turn": "mitre"}));
             let body = s.world_state().unwrap().body("Body2").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            let v = solidcraft_kernel::measure(&body).unwrap().volume;
+            let v = tanit_kernel::measure(&body).unwrap().volume;
             (s, v)
         };
         let (_, swept) = tube(Some("swept"));
@@ -10487,7 +10439,7 @@ mod corner_tests {
             if let Some(t) = turn {
                 p["turn"] = json!(t);
             }
-            s.execute("solid.fillet", &p).map(|_| solidcraft_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume)
+            s.execute("solid.fillet", &p).map(|_| tanit_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume)
         };
         assert!(notched(Some("mitre")).is_err(), "the mitre is not built beside the notch");
         let v = notched(None).unwrap();
@@ -10509,7 +10461,7 @@ mod corner_tests {
                 p["turn"] = json!(t);
             }
             run(&mut s, "solid.fillet", &p);
-            let v = solidcraft_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
+            let v = tanit_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
             (face_types(&mut s, "B"), v)
         };
         let (types, v) = three(None);
@@ -10533,7 +10485,7 @@ mod corner_tests {
         let measured = |s: &Session| {
             let body = s.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{:?}", body.validity());
-            solidcraft_kernel::measure(&body).unwrap()
+            tanit_kernel::measure(&body).unwrap()
         };
         let near = |v: f64, want: f64| (v - want).abs() < 1e-6 * want;
         // Two parallel edges, two radii, one call.
@@ -10556,7 +10508,7 @@ mod corner_tests {
         // Saved with the feature, and reopened to the same body.
         let json = both.doc.to_json();
         assert!(json.contains("\"edge_radii\""), "{json}");
-        let reopened = Session::new(solidcraft_doc::Document::from_json(&json).unwrap());
+        let reopened = Session::new(tanit_doc::Document::from_json(&json).unwrap());
         assert_eq!(measured(&reopened).volume.to_bits(), one_call.to_bits(), "reopened to another body");
         assert!(!twice.doc.to_json().contains("edge_radii"), "written without per-edge radii");
         // Two edges meeting at the corner (40, 0, 10), at 1 and 3.
@@ -10592,7 +10544,7 @@ mod corner_tests {
                 p.as_object_mut().unwrap().remove("tangent_chain");
             }
             let e = s.execute("solid.fillet", &p).unwrap_err().to_string();
-            assert!(e.contains(solidcraft_doc::EDGE_RADII_TAKE), "{extra}: {e}");
+            assert!(e.contains(tanit_doc::EDGE_RADII_TAKE), "{extra}: {e}");
         }
         let e = s.execute("solid.fillet", &json!({"edges": picks, "radius": 1, "edge_radii": [1], "tangent_chain": false})).unwrap_err().to_string();
         assert!(e.contains("gives 1 radii for 2 picked edges"), "{e}");
@@ -10603,8 +10555,8 @@ mod corner_tests {
 
     #[test]
     fn small_fillet_arc_midpoint_on_a_large_stepped_block_is_accepted_for_fillet_and_chamfer() {
-        use solidcraft_geom::prelude::*;
-        use solidcraft_kernel::api::record::Vec3;
+        use tanit_geom::prelude::*;
+        use tanit_kernel::api::record::Vec3;
 
         let mut s = Session::default();
         run(&mut s, "solid.box", &json!({"corner": [15, 0, -40], "length": 400, "width": 60, "height": 40, "body_name": "B"}));
@@ -10618,7 +10570,7 @@ mod corner_tests {
 
         let st = s.world_state().unwrap();
         let mb = st.body("B").unwrap();
-        let before = solidcraft_kernel::measure(&mb.body).unwrap().volume;
+        let before = tanit_kernel::measure(&mb.body).unwrap().volume;
         let mesh = mb.mesh();
         let arc_mid =
             mesh.edges.iter().map(|pts| crate::pick_pieces::polyline_mid(pts)).min_by(|a, b| a.dist(want_mid).total_cmp(&b.dist(want_mid))).unwrap();
@@ -10635,7 +10587,7 @@ mod corner_tests {
             }
             let body = copy.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{cmd}: {:?}", body.validity());
-            let after = solidcraft_kernel::measure(&body).unwrap().volume;
+            let after = tanit_kernel::measure(&body).unwrap().volume;
             assert!((after - before).abs() > 0.01, "{cmd}: {after} vs {before}");
         }
     }
@@ -10655,14 +10607,14 @@ mod corner_tests {
         run(&mut s, "sketch.finish", &json!({}));
         run(&mut s, "solid.extrude", &json!({"distance": 10.0, "body_name": "B"}));
 
-        let before = solidcraft_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
+        let before = tanit_kernel::measure(&s.world_state().unwrap().body("B").unwrap().body).unwrap().volume;
         for (cmd, size_key) in [("solid.fillet", "radius"), ("solid.chamfer", "distance")] {
             let mut copy = s.scratch();
             let reply = run(&mut copy, cmd, &json!({"body": "B", "edges": [[mid_x, mid_y, 10.0]], size_key: 0.5, "tangent_chain": true}));
             assert_eq!(reply["warning"], json!(null), "{cmd}: {reply}");
             let body = copy.world_state().unwrap().body("B").unwrap().body.clone();
             assert!(body.validity().is_empty(), "{cmd}: {:?}", body.validity());
-            let after = solidcraft_kernel::measure(&body).unwrap().volume;
+            let after = tanit_kernel::measure(&body).unwrap().volume;
             assert!((after - before).abs() > 0.01, "{cmd}: {after} vs {before}");
         }
     }

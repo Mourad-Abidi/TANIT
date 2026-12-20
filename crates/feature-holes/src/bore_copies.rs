@@ -9,7 +9,7 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// How far apart, relative to `1 + radius`, two axes may be and still be one.
 const COAXIAL: f64 = 1.0e-4;

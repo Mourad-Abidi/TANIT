@@ -6,8 +6,8 @@ use super::{
 };
 use crate::{DocError, Document, MAX_PLANE_TRIM_PLANES, PlaneTrim, PlaneTrimPiece, Position, Result, expr, lineage::Lineage};
 use cad_values::Vec3;
-use solidcraft_kernel::PointClass;
 use std::collections::BTreeMap;
+use tanit_kernel::PointClass;
 
 const MAX_PIECES: usize = 256;
 

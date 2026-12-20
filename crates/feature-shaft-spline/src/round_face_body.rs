@@ -7,7 +7,7 @@
 use crate::round_face_data::{End, Extent, GrowBlock, RoundFaceRefusal};
 use crate::shaft_spline_data::SeatFrame;
 
-use solidcraft_kernel::Body;
+use tanit_kernel::Body;
 
 /// The answer of `ask` on the body's exact form; `unread` where the body has none (a mesh body).
 fn asked<T>(body: &Body, unread: T, ask: impl FnOnce(&Body) -> T) -> T {

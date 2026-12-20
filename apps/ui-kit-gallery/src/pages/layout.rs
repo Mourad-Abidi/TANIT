@@ -3,8 +3,8 @@
 use super::{Group, Page};
 use crate::state;
 use egui::vec2;
-use solidcraft_theme::Tokens;
-use solidcraft_ui_kit as ui_kit;
+use tanit_theme::Tokens;
+use tanit_ui_kit as ui_kit;
 
 pub const SECTION: Page = Page {
     id: "section",
@@ -89,10 +89,7 @@ ui_kit::text(ui, "Counts include the original.", ui_kit::Text::Note("pattern"));
 ui_kit::text(ui, "Validation report: 10 mm", ui_kit::Text::Report("check", false));
 ui_kit::text(ui, "The sketch is not closed.", ui_kit::Text::Error("sketch"));
 "#,
-    dos: &[
-        "Pick the style for what the text is; its size and colour follow the theme.",
-        "Put text through `solidcraft_ui_text` so it can be translated.",
-    ],
+    dos: &["Pick the style for what the text is; its size and colour follow the theme.", "Put text through `tanit_ui_text` so it can be translated."],
     donts: &["Don't set font sizes or colours with `RichText` in a form."],
     demo: |ui, _| {
         for (name, style) in [

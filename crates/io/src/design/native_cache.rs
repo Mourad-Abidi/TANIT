@@ -5,7 +5,7 @@
 //! (docs/design-container.md).
 use super::*;
 use sha2::{Digest, Sha256};
-use solidcraft_doc::{ModelState, SavedModel};
+use tanit_doc::{ModelState, SavedModel};
 
 const FORMAT: &str = "solidcraft-model-cache/10";
 const PRODUCER: &str = "solidcraft-truck-adapter/4";
@@ -46,7 +46,7 @@ fn evaluation() -> String {
 }
 
 pub(super) fn identity() -> Value {
-    identity_for_route(solidcraft_kernel::active_backend(), &solidcraft_kernel::held_kernel::route().spelling())
+    identity_for_route(tanit_kernel::active_backend(), &tanit_kernel::held_kernel::route().spelling())
 }
 
 /// What a model kept for an opened design is keyed by ([`super::ImportCache::design_key`]): the
@@ -54,8 +54,8 @@ pub(super) fn identity() -> Value {
 /// kernels), never the version, commit or source of the build that computed it, so the next
 /// day's build takes it too, as a design's own saved model.
 pub(super) fn kept_identity() -> Value {
-    let route = solidcraft_kernel::held_kernel::route().spelling();
-    let mut identity = vec![json!(FORMAT), json!(PRODUCER), json!(solidcraft_kernel::active_backend())];
+    let route = tanit_kernel::held_kernel::route().spelling();
+    let mut identity = vec![json!(FORMAT), json!(PRODUCER), json!(tanit_kernel::active_backend())];
     if !route.is_empty() {
         let spelled: Vec<String> = route.iter().map(|(op, k)| format!("{op}={k}")).collect();
         identity.push(json!(format!("route:{}", spelled.join(","))));
@@ -172,7 +172,7 @@ pub(super) fn encode_model(model: &SavedModel, document: &[u8], space: usize) ->
 /// note of what was left out is [`take_last_cache_partial`], and an error naming the body, its
 /// feature and why ([`take_last_cache_refusal`]) only when the final state holds it (#21610).
 pub(super) fn encode_model_with_budget(model: &SavedModel, document: &[u8], file_space: usize, expanded_space: usize) -> Result<(Vec<u8>, Vec<u8>)> {
-    if solidcraft_kernel::persistent_cache_backend().is_none() {
+    if tanit_kernel::persistent_cache_backend().is_none() {
         return Err(invalid("model cache disabled after an explicit kernel override"));
     }
     let encoded = Encoded::of(model, document)?;
@@ -379,7 +379,7 @@ const MAX_MESH_HEADER: usize = 16 << 20;
 /// A mesh body's slice: the tag, the header's length (u32) and the header (JSON: the counts,
 /// colour and paint), then each vertex as three f64, each triangle as three u32 and each fan
 /// diagonal as two u32, little-endian.
-fn encode_mesh_body(body: &solidcraft_kernel::Body) -> Option<Vec<u8>> {
+fn encode_mesh_body(body: &tanit_kernel::Body) -> Option<Vec<u8>> {
     let (positions, triangles) = body.triangle_mesh()?;
     let normals = body.triangle_corner_normals()?;
     let diagonals = body.fan_diagonals()?;
@@ -424,7 +424,7 @@ fn encode_mesh_body(body: &solidcraft_kernel::Body) -> Option<Vec<u8>> {
 }
 
 /// The mesh body of a slice [`encode_mesh_body`] wrote; `None` for anything else.
-fn decode_mesh_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
+fn decode_mesh_body(bytes: &[u8]) -> Option<tanit_kernel::Body> {
     let rest = bytes.strip_prefix(MESH_TAG.as_slice())?;
     let (length, rest) = rest.split_first_chunk::<4>()?;
     let length = usize::try_from(u32::from_le_bytes(*length)).ok().filter(|n| *n <= MAX_MESH_HEADER)?;
@@ -437,7 +437,7 @@ fn decode_mesh_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
         return None;
     }
     let diagonals = count("fan_diagonals").unwrap_or(0);
-    if triangles > solidcraft_kernel::MAX_TRIANGLES {
+    if triangles > tanit_kernel::MAX_TRIANGLES {
         return None;
     }
     // The counts must account for every byte, so nothing is allocated for data that is not there.
@@ -472,19 +472,19 @@ fn decode_mesh_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
         .collect::<Option<_>>()?;
     let diagonals: Vec<[u32; 2]> = marked.as_chunks::<8>().0.iter().map(|c| Some([u32_at(c, 0)?, u32_at(c, 4)?])).collect::<Option<_>>()?;
     let color: Option<[f32; 3]> = serde_json::from_value(header.get("color").cloned().unwrap_or(Value::Null)).ok()?;
-    let paint: Option<solidcraft_kernel::Paint> = serde_json::from_value(header.get("paint").cloned().unwrap_or(Value::Null)).ok()?;
+    let paint: Option<tanit_kernel::Paint> = serde_json::from_value(header.get("paint").cloned().unwrap_or(Value::Null)).ok()?;
     if color.is_some_and(|c| c.iter().any(|x| !x.is_finite())) {
         return None;
     }
-    Some(solidcraft_kernel::mesh_body_with_fan_diagonals(&positions, &triangles, &normals, &diagonals).ok()?.with_color(color).with_paint(paint))
+    Some(tanit_kernel::mesh_body_with_fan_diagonals(&positions, &triangles, &normals, &diagonals).ok()?.with_color(color).with_paint(paint))
 }
 
 /// A mesh body decoded is the one encoded: the same vertices, bit for bit, the same triangles,
 /// fan diagonals, colour and paint.
-fn same_mesh(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> bool {
+fn same_mesh(a: &tanit_kernel::Body, b: &tanit_kernel::Body) -> bool {
     let (Some((pa, ta)), Some((pb, tb))) = (a.triangle_mesh(), b.triangle_mesh()) else { return false };
     let bits = |p: &[cad_values::Vec3]| p.iter().map(|v| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()]).collect::<Vec<_>>();
-    let normals = |body: &solidcraft_kernel::Body| {
+    let normals = |body: &tanit_kernel::Body| {
         body.triangle_corner_normals().unwrap_or_default().iter().flatten().map(|n| [n.x.to_bits(), n.y.to_bits(), n.z.to_bits()]).collect::<Vec<_>>()
     };
     ta == tb
@@ -496,13 +496,13 @@ fn same_mesh(a: &solidcraft_kernel::Body, b: &solidcraft_kernel::Body) -> bool {
 }
 
 /// A body of the cache's payload, mesh or B-rep by the slice's tag.
-fn decode_cached_body(bytes: &[u8]) -> Option<solidcraft_kernel::Body> {
-    if bytes.starts_with(MESH_TAG) { decode_mesh_body(bytes) } else { solidcraft_kernel::decode_native_body(bytes).ok() }
+fn decode_cached_body(bytes: &[u8]) -> Option<tanit_kernel::Body> {
+    if bytes.starts_with(MESH_TAG) { decode_mesh_body(bytes) } else { tanit_kernel::decode_native_body(bytes).ok() }
 }
 
 /// Pre-encode identity key for deduplicating identical bodies (same record/mesh, size, colour,
 /// paint and encoded metadata pointers) before running native encode + round-trip decode + SHA-256.
-/// Paired with [`solidcraft_kernel::Body::same`] so differences in boundary protection are never
+/// Paired with [`tanit_kernel::Body::same`] so differences in boundary protection are never
 /// collapsed.
 #[derive(PartialEq, Eq, Hash)]
 struct BodyEncodeKey<'a> {
@@ -518,7 +518,7 @@ struct BodyEncodeKey<'a> {
 }
 
 impl<'a> BodyEncodeKey<'a> {
-    fn of(b: &'a solidcraft_kernel::Body) -> Self {
+    fn of(b: &'a tanit_kernel::Body) -> Self {
         Self {
             is_mesh: b.is_mesh(),
             // The body's form (record, placed copy or another kernel's), no record made for it.
@@ -546,7 +546,7 @@ impl<'a> BodyEncodeKey<'a> {
 impl Encoded {
     fn of(model: &SavedModel, document: &[u8]) -> Result<Self> {
         // What to encode: every body, and the part every placed copy shows.
-        let mut shares: Vec<solidcraft_kernel::DisplayShare> = Vec::new();
+        let mut shares: Vec<tanit_kernel::DisplayShare> = Vec::new();
         let mut share_index = std::collections::HashMap::new();
         let mut placed = Vec::with_capacity(model.bodies.len());
         for b in &model.bodies {
@@ -558,11 +558,11 @@ impl Encoded {
                 (part, t)
             }));
         }
-        let bodies: Vec<&solidcraft_kernel::Body> = model.bodies.iter().chain(shares.iter().map(|s| s.original())).collect();
+        let bodies: Vec<&tanit_kernel::Body> = model.bodies.iter().chain(shares.iter().map(|s| s.original())).collect();
         // Deduplicate identical bodies before encoding, round-trip decoding and hashing: repeated
         // body instances (and shared display parts) then encode once instead of once per record,
         // while preserving first-seen slice order and refusal attribution byte for byte.
-        let mut unique_bodies: Vec<&solidcraft_kernel::Body> = Vec::new();
+        let mut unique_bodies: Vec<&tanit_kernel::Body> = Vec::new();
         let mut unique_first_idx: Vec<usize> = Vec::new();
         let mut body_to_unique: Vec<usize> = Vec::with_capacity(bodies.len());
         {
@@ -590,7 +590,7 @@ impl Encoded {
         // another body. Then no state that holds it is kept (a state lists all of its bodies, so
         // it cannot be kept without one), and opening the design evaluates those again; when
         // the final state holds it, nothing is kept ([`encode_model_with_budget`]).
-        let encoded = solidcraft_kernel::map_on_threads(&unique_bodies, 16, |b| {
+        let encoded = tanit_kernel::map_on_threads(&unique_bodies, 16, |b| {
             if b.is_mesh() {
                 let Some(bytes) = encode_mesh_body(b) else {
                     return Err("mesh body could not be encoded".into());
@@ -603,8 +603,8 @@ impl Encoded {
                 }
                 return Ok(bytes);
             }
-            let bytes = solidcraft_kernel::encode_native_body(b).map_err(|e| format!("native body encoding failed: {e}"))?;
-            let back = solidcraft_kernel::decode_native_body(&bytes).map_err(|e| format!("native body decoding failed: {e}"))?;
+            let bytes = tanit_kernel::encode_native_body(b).map_err(|e| format!("native body encoding failed: {e}"))?;
+            let back = tanit_kernel::decode_native_body(&bytes).map_err(|e| format!("native body decoding failed: {e}"))?;
             let (fa, ea, va, sa) = (b.face_count(), b.edge_count(), b.vertex_count(), b.shell_count());
             let (fb, eb, vb, sb) = (back.face_count(), back.edge_count(), back.vertex_count(), back.shell_count());
             if (fa, ea, va, sa) != (fb, eb, vb, sb) {
@@ -750,7 +750,7 @@ impl Encoded {
             slices.push(json!([data.len(), bytes.len()]));
             data.extend_from_slice(bytes);
         }
-        let kernel = solidcraft_kernel::persistent_cache_kernel().ok_or_else(|| invalid("model cache disabled after an explicit kernel override"))?;
+        let kernel = tanit_kernel::persistent_cache_kernel().ok_or_else(|| invalid("model cache disabled after an explicit kernel override"))?;
         let manifest = serde_json::to_vec(&Manifest {
             app: env!("CARGO_PKG_VERSION"),
             bodies: table,
@@ -824,7 +824,7 @@ pub enum CacheStanding {
 /// that wrote it are not asked: another version of the same evaluation source computed the
 /// same model.
 fn standing(manifest: &Value, document: &[u8]) -> Option<CacheStanding> {
-    let kernel = solidcraft_kernel::persistent_cache_kernel()?;
+    let kernel = tanit_kernel::persistent_cache_kernel()?;
     let is = |key: &str, value: &str| manifest.get(key).and_then(Value::as_str) == Some(value);
     if !(is("format", FORMAT) && is("producer", PRODUCER) && is("kernel", &kernel) && is("document", &digest(document))) {
         return None;
@@ -843,10 +843,10 @@ thread_local! {
 }
 
 /// Who computes the converted STEP imports this build keeps ([`super::ImportCache`]'s
-/// [`solidcraft_kernel::ImportStore`]): the model cache's key, but the document. `None` when this
+/// [`tanit_kernel::ImportStore`]): the model cache's key, but the document. `None` when this
 /// build trusts no cache (its source could not be hashed) or its kernel keeps none.
 pub(super) fn import_store_identity() -> Option<String> {
-    let kernel = solidcraft_kernel::persistent_cache_kernel()?;
+    let kernel = tanit_kernel::persistent_cache_kernel()?;
     if !source_trusted(env!("SOLIDCRAFT_EVALUATION_SOURCE"), cfg!(any(test, feature = "trust-unknown-source"))) {
         return None;
     }
@@ -934,7 +934,7 @@ pub(super) fn decode_geometry<R: Read + Seek>(reader: &mut PackageReader<R>, mut
     if end != data.len() {
         return Err(invalid("trailing cached data"));
     }
-    let decoded = solidcraft_kernel::map_on_threads(&parts, 16, |bytes| decode_cached_body(bytes));
+    let decoded = tanit_kernel::map_on_threads(&parts, 16, |bytes| decode_cached_body(bytes));
     let unique = decoded.into_iter().map(Option::flatten).collect::<Option<Vec<_>>>().ok_or_else(|| invalid("cached body"))?;
     let body = |v: Option<&Value>| unique.get(count(v)?).ok_or_else(|| invalid("cached body index"));
     let shares = manifest
@@ -943,7 +943,7 @@ pub(super) fn decode_geometry<R: Read + Seek>(reader: &mut PackageReader<R>, mut
         .filter(|s| s.len() <= MAX_UNIQUE)
         .ok_or_else(|| invalid("cached shares"))?
         .iter()
-        .map(|i| Ok(solidcraft_kernel::DisplayShare::new(body(Some(i))?.clone())))
+        .map(|i| Ok(tanit_kernel::DisplayShare::new(body(Some(i))?.clone())))
         .collect::<Result<Vec<_>>>()?;
     let table = manifest
         .get("bodies")
@@ -961,7 +961,7 @@ pub(super) fn decode_geometry<R: Read + Seek>(reader: &mut PackageReader<R>, mut
         bodies.push(b);
     }
     let records = manifest.get_mut("model").map(Value::take).ok_or_else(|| invalid("cached model"))?;
-    if solidcraft_kernel::persistent_cache_backend().is_none() {
+    if tanit_kernel::persistent_cache_backend().is_none() {
         return Err(invalid("model cache disabled after an explicit kernel override"));
     }
     Ok(SavedModel { records, bodies })
@@ -981,7 +981,7 @@ fn matrix_of(numbers: &[f64]) -> Result<[[f64; 4]; 4]> {
 
 pub(super) fn geometry_preview(document: &[u8], model: &SavedModel) -> Result<DesignPreview> {
     let doc = Document::from_json(std::str::from_utf8(document).map_err(invalid)?)?;
-    let world = solidcraft_doc::world_state(&doc, &*model.final_state()?)?;
+    let world = tanit_doc::world_state(&doc, &*model.final_state()?)?;
     let mut preview = DesignPreview::default();
     let mut triangles = 0usize;
     let mut display_bytes = 0usize;
@@ -1000,7 +1000,7 @@ pub(super) fn geometry_preview(document: &[u8], model: &SavedModel) -> Result<De
         let (positions, faces) = match entry.body.triangle_mesh() {
             Some(own) => own,
             None => {
-                made = solidcraft_kernel::native_preview_mesh(&entry.body, detail, &mut work).map_err(invalid)?;
+                made = tanit_kernel::native_preview_mesh(&entry.body, detail, &mut work).map_err(invalid)?;
                 (made.positions.as_slice(), made.triangles.as_slice())
             }
         };

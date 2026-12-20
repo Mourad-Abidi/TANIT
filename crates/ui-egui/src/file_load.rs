@@ -24,17 +24,17 @@
 //! inserts the same way (#11593): a large one rebuilds for a while.
 
 use crate::i18n::LocaleNames as _;
-#[cfg(not(target_arch = "wasm32"))]
-use solidcraft_engine::geom::prelude::*;
 use std::collections::VecDeque;
 use std::sync::{
     Arc,
     atomic::{AtomicU8, Ordering},
     mpsc::{Receiver, Sender, TryRecvError},
 };
+#[cfg(not(target_arch = "wasm32"))]
+use tanit_engine::geom::prelude::*;
 
 use serde_json::{Value, json};
-use solidcraft_engine::{Session, doc::Document, doc::progress::Progress};
+use tanit_engine::{Session, doc::Document, doc::progress::Progress};
 
 use crate::SolveApp;
 use crate::control::ControlResponse;
@@ -87,7 +87,7 @@ pub struct Request {
     /// A control-channel caller waiting for the command's reply.
     pub reply: Option<Sender<ControlResponse>>,
     /// The folders that caller's agent may use: the worker reads the file inside them.
-    pub scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    pub scope: Option<tanit_engine::io::vfs::PathScope>,
     /// What that caller asked of an open or import besides its path (`up`, `names`, `matrix`,
     /// `name`, ...): the command gets them as given and checks them as it does run directly.
     pub options: serde_json::Map<String, Value>,
@@ -112,7 +112,7 @@ pub struct Request {
     pub pcb: bool,
     /// The level the caller's own `param_check` named and the warnings it found before the run:
     /// the reply says both (#9184).
-    pub(crate) param_check: Option<(solidcraft_engine::schema::ParamCheck, Vec<String>)>,
+    pub(crate) param_check: Option<(tanit_engine::schema::ParamCheck, Vec<String>)>,
     /// The localized status line once the file is in, in place of the usual one.
     pub note: Option<String>,
     /// Which operation it is ([`crate::operations::serial`]).
@@ -134,7 +134,7 @@ pub struct Request {
     /// showing, as the dialog says nothing was opened (the command's start closed it).
     pub(crate) from_home: bool,
     /// Consent from an entry dialog for this request only; never populated from command params.
-    pub(crate) plugin_folders: Option<Box<solidcraft_engine::plugin::folders::DialogFolders>>,
+    pub(crate) plugin_folders: Option<Box<tanit_engine::plugin::folders::DialogFolders>>,
     /// An export written to be printed: once written it opens in the system's PDF viewer
     /// ([`crate::drawing_workspace::print::written`]).
     pub print: bool,
@@ -149,14 +149,14 @@ pub struct Request {
     /// `start` re-checks the shown design's path against `scope` before running (#26031).
     pub confined_active_design: bool,
     /// Control-channel cancellation ticket so `control.cancel` / disconnect can stop this load.
-    pub(crate) ticket: Option<Arc<solidcraft_control::Ticket>>,
+    pub(crate) ticket: Option<Arc<tanit_control::Ticket>>,
 }
 
 impl Request {
     /// The folders the design this request opens reads its links again within later, by itself:
     /// those of a model that reaches files only through the app ([`Request::app_only`]), none for
     /// anyone else.
-    pub(crate) fn link_scope(&self) -> Option<solidcraft_engine::io::vfs::PathScope> {
+    pub(crate) fn link_scope(&self) -> Option<tanit_engine::io::vfs::PathScope> {
         self.scope.clone().filter(|_| self.app_only)
     }
 
@@ -165,7 +165,7 @@ impl Request {
             path: path.into(),
             kind,
             reply: None,
-            scope: solidcraft_engine::io::vfs::current_scope(),
+            scope: tanit_engine::io::vfs::current_scope(),
             options: Default::default(),
             allow_hosts: Vec::new(),
             design: None,
@@ -227,7 +227,7 @@ impl Request {
     fn open_params(&self) -> Value {
         let mut params = self.options.clone();
         params.insert("path".into(), json!(self.path));
-        if solidcraft_engine::io::is_design_path(&self.path) {
+        if tanit_engine::io::is_design_path(&self.path) {
             params.entry("linked_bodies").or_insert_with(|| json!("folder"));
         }
         Value::Object(params)
@@ -241,8 +241,8 @@ impl Request {
                 params.insert("set".into(), json!(self.path));
                 ("file.insert_gerber", Value::Object(params))
             }
-            Kind::Insert if self.mesh || solidcraft_engine::io::is_mesh_path(&self.path) => ("file.insert_mesh", self.params()),
-            Kind::Insert if solidcraft_engine::io::is_point_cloud_path(&self.path) => ("pointcloud.insert", self.params()),
+            Kind::Insert if self.mesh || tanit_engine::io::is_mesh_path(&self.path) => ("file.insert_mesh", self.params()),
+            Kind::Insert if tanit_engine::io::is_point_cloud_path(&self.path) => ("pointcloud.insert", self.params()),
             Kind::Insert => (insert_command(&self.path), self.params()),
             Kind::InsertDesign => ("component.insert_design", self.params()),
             Kind::ChangeConfiguration => ("component.relink", self.params()),
@@ -267,7 +267,7 @@ impl Request {
     fn answer_failure(&self, failure: &LoadFailure) {
         let mut response = json!({"ok": false, "error": failure.text});
         if let Some(refusal) = &failure.refusal
-            && let solidcraft_engine::plugin::HostError::Unsupported { reason } = &refusal.error
+            && let tanit_engine::plugin::HostError::Unsupported { reason } = &refusal.error
         {
             response["plugin_error"] = json!({"kind": "unsupported", "plugin": refusal.plugin, "reason": reason});
         }
@@ -292,8 +292,8 @@ impl Request {
 // Unknown extensions deliberately use Insert Part: the engine resolves enabled importer
 // claims there, including ambiguity and the actionable no-importer refusal.
 pub(crate) fn insert_command(path: &str) -> &'static str {
-    solidcraft_engine::cmd::drawing_import_command(path)
-        .unwrap_or_else(|| if solidcraft_engine::io::is_mesh_path(path) { "file.insert_mesh" } else { "file.insert_step" })
+    tanit_engine::cmd::drawing_import_command(path)
+        .unwrap_or_else(|| if tanit_engine::io::is_mesh_path(path) { "file.insert_mesh" } else { "file.insert_step" })
 }
 
 struct Made {
@@ -302,14 +302,14 @@ struct Made {
     /// Draw its Home picture once it is open (off the UI thread: a large design takes a while).
     thumbnail: bool,
     /// A read-only first step of interactive Insert Design; no session changes have run yet.
-    configurations: Option<solidcraft_engine::doc::config::ConfigTable>,
+    configurations: Option<tanit_engine::doc::config::ConfigTable>,
 }
 /// Keep a plugin's failure alongside the worker's localised error text until it reaches the
 /// window, so an interactive import can show why it failed instead of only the status line.
 #[derive(Debug)]
 struct LoadFailure {
     text: String,
-    refusal: Option<Box<solidcraft_engine::plugin::PluginFailure>>,
+    refusal: Option<Box<tanit_engine::plugin::PluginFailure>>,
 }
 
 impl From<String> for LoadFailure {
@@ -324,11 +324,11 @@ impl From<&str> for LoadFailure {
     }
 }
 
-impl From<solidcraft_engine::EngineError> for LoadFailure {
-    fn from(error: solidcraft_engine::EngineError) -> Self {
+impl From<tanit_engine::EngineError> for LoadFailure {
+    fn from(error: tanit_engine::EngineError) -> Self {
         // Format here, within the worker's language scope, as before.
         let text = error.to_string();
-        let refusal = if let solidcraft_engine::EngineError::PluginFailed(failure) = error { Some(failure) } else { None };
+        let refusal = if let tanit_engine::EngineError::PluginFailed(failure) = error { Some(failure) } else { None };
         Self { text, refusal }
     }
 }
@@ -391,15 +391,15 @@ struct Staged {
     session: Option<Session>,
     command: &'static str,
     params: Value,
-    reading: Option<solidcraft_engine::kernel::StepReading>,
+    reading: Option<tanit_engine::kernel::StepReading>,
     /// A design being opened: its features evaluated so far.
-    opening: Option<solidcraft_engine::OpenSteps>,
+    opening: Option<tanit_engine::OpenSteps>,
     /// Where the design as another build's model cache has it goes, to be shown meanwhile.
     stale_tx: Option<Sender<Session>>,
     /// The feature of that design whose imported STEP file was read last (by `reading`), and
     /// the result, held until the feature has been evaluated, which finds the file read.
     read_for: Option<usize>,
-    held: Option<Arc<solidcraft_engine::kernel::StepImport>>,
+    held: Option<Arc<tanit_engine::kernel::StepImport>>,
     /// The command's result once it has run; then the bodies' meshes are made, a few a frame,
     /// so the first frame that draws the design doesn't make them all at once.
     ran: Option<Value>,
@@ -431,10 +431,10 @@ fn board_tab_gone(asked: Option<u64>, active: u64) -> bool {
 fn staged_kind(request: &Request) -> bool {
     let p = &request.path;
     let step = matches!(request.kind, Kind::Insert | Kind::Open)
-        && solidcraft_engine::io::is_step_path(p)
-        && !solidcraft_engine::io::is_iges_path(p)
-        && !solidcraft_engine::io::is_native_cad_path(p);
-    step || (request.kind == Kind::Open && solidcraft_engine::io::is_design_path(p))
+        && tanit_engine::io::is_step_path(p)
+        && !tanit_engine::io::is_iges_path(p)
+        && !tanit_engine::io::is_native_cad_path(p);
+    step || (request.kind == Kind::Open && tanit_engine::io::is_design_path(p))
 }
 
 /// The request reads its STEP file with cadmpeg (`reader: cadmpeg`), which has no STEP text for
@@ -442,8 +442,7 @@ fn staged_kind(request: &Request) -> bool {
 /// frame, after the overlay is shown and while Cancel can still stop it, and its bodies are
 /// meshed over frames after, as any staged import's are.
 fn cadmpeg_reads(request: &Request) -> bool {
-    request.options.get("reader").and_then(Value::as_str).and_then(solidcraft_engine::io::StepReader::parse)
-        == Some(solidcraft_engine::io::StepReader::Cadmpeg)
+    request.options.get("reader").and_then(Value::as_str).and_then(tanit_engine::io::StepReader::parse) == Some(tanit_engine::io::StepReader::Cadmpeg)
 }
 
 impl Running {
@@ -519,12 +518,12 @@ fn update_running_summary(file_load: &FileLoad) {
 
 pub struct FileLoad {
     summary_id: u64,
-    import_questions: Option<Receiver<solidcraft_engine::plugin::import_consent::Question>>,
-    import_question: Option<solidcraft_engine::plugin::import_consent::Question>,
+    import_questions: Option<Receiver<tanit_engine::plugin::import_consent::Question>>,
+    import_question: Option<tanit_engine::plugin::import_consent::Question>,
     /// Home was showing when Open started; read by the next request that begins.
     pub(crate) home_at_start: bool,
     /// Interactive importer failures, each kept until the person acknowledges it.
-    refusals: VecDeque<solidcraft_engine::plugin::PluginFailure>,
+    refusals: VecDeque<tanit_engine::plugin::PluginFailure>,
     pub(crate) queued: VecDeque<Request>,
     running: Option<Running>,
     /// Results that are in and wait to land: their design's tab is not shown, or the person is in
@@ -532,7 +531,7 @@ pub struct FileLoad {
     /// they wait, and they land as soon as they can.
     waiting: Vec<Running>,
     /// The result of an insert that runs again for the design as it is now, kept until it is in:
-    /// the file it read stays cached ([`solidcraft_engine::kernel::step_import_shared`]), so the
+    /// the file it read stays cached ([`tanit_engine::kernel::step_import_shared`]), so the
     /// second run doesn't read it again.
     warm: Option<(u64, Box<Session>)>,
     /// Whether the card over the design is showing this frame: the file operation's progress and
@@ -634,7 +633,7 @@ impl FileLoad {
     }
     /// Signal the running request's cancellation and release its slot; queued requests go on.
     fn cancel_import_question(&mut self) {
-        use solidcraft_engine::plugin::import_consent::Answer;
+        use tanit_engine::plugin::import_consent::Answer;
         if let Some(question) = self.import_question.take() {
             let _ = question.reply.send(Answer::Cancel);
         }
@@ -801,7 +800,7 @@ pub fn begin(app: &mut SolveApp, path: &str, insert: bool) {
         return;
     }
     let mut request = Request::new(path, if insert { Kind::Insert } else { Kind::Open });
-    if !insert && app.preferences.verify_opened_designs && solidcraft_engine::io::is_design_path(path) {
+    if !insert && app.preferences.verify_opened_designs && tanit_engine::io::is_design_path(path) {
         request.options.insert("verify".into(), json!(true));
         request.auto_verify = true;
     }
@@ -814,12 +813,12 @@ pub fn begin(app: &mut SolveApp, path: &str, insert: bool) {
 /// On the `web` only a zip or a board is taken: some browsers (iPhone, iPad) don't filter the
 /// picker, and an uploaded fabrication file would be read with whatever else was uploaded before.
 pub(crate) fn insert_board(app: &mut SolveApp, path: &str, web: bool) {
-    let board = solidcraft_engine::io::is_kicad_path(path);
+    let board = tanit_engine::io::is_kicad_path(path);
     // A project file stands for the board beside it, which the browser does not have.
     let project = std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("kicad_pro"));
-    if web && (project || (!board && !solidcraft_engine::io::is_zip_path(path))) {
+    if web && (project || (!board && !tanit_engine::io::is_zip_path(path))) {
         let refused = if project { "ui.insert_pcb.web_project" } else { "ui.insert_pcb.web_zip" };
-        let text = solidcraft_ui_text::tr_by_id(refused).to_string();
+        let text = tanit_ui_text::tr_by_id(refused).to_string();
         app.set_status(text, true);
         return;
     }
@@ -839,7 +838,7 @@ pub(crate) fn insert_board(app: &mut SolveApp, path: &str, web: bool) {
 /// while "Fold the History bar into groups" is on, and none while it is off (#8885), unless the
 /// caller chose (`folder`).
 pub(crate) fn step_folder_option(app: &SolveApp, path: &str, options: &mut serde_json::Map<String, Value>) {
-    if solidcraft_engine::io::is_step_path(path) {
+    if tanit_engine::io::is_step_path(path) {
         options.entry("folder").or_insert(Value::Bool(app.preferences.history_bar_groups));
     }
 }
@@ -847,7 +846,7 @@ pub(crate) fn step_folder_option(app: &SolveApp, path: &str, options: &mut serde
 /// The preference's `reuse_import` default for an import-backed open only: a native design's
 /// request keeps empty options, so `reuse_open` can still switch to its open tab.
 fn default_reuse_import(app: &SolveApp, request: &mut Request) {
-    if request.kind == Kind::Open && !request.plugin_import && solidcraft_engine::io::is_step_path(&request.path) {
+    if request.kind == Kind::Open && !request.plugin_import && tanit_engine::io::is_step_path(&request.path) {
         request.options.entry("reuse_import").or_insert(Value::Bool(app.preferences.reuse_imports));
     }
 }
@@ -865,7 +864,7 @@ pub(crate) fn preferred_options(app: &SolveApp, path: &str) -> serde_json::Map<S
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("step") || e.eq_ignore_ascii_case("stp"));
-    let cadmpeg_reads = step || solidcraft_engine::io::is_iges_path(path) || solidcraft_engine::io::is_native_cad_path(path);
+    let cadmpeg_reads = step || tanit_engine::io::is_iges_path(path) || tanit_engine::io::is_native_cad_path(path);
     if cadmpeg_reads && app.preferences.cadmpeg_import {
         out.insert("reader".into(), json!("cadmpeg"));
     }
@@ -882,7 +881,7 @@ pub fn begin_request(app: &mut SolveApp, mut request: Request) -> Result<(), Str
     if request.kind == Kind::Open
         && !request.plugin_import
         && app.preferences.verify_opened_designs
-        && solidcraft_engine::io::is_design_path(&request.path)
+        && tanit_engine::io::is_design_path(&request.path)
         && !request.options.contains_key("verify")
     {
         request.options.insert("verify".into(), json!(true));
@@ -911,8 +910,8 @@ pub fn begin_request(app: &mut SolveApp, mut request: Request) -> Result<(), Str
     {
         if request.choose_configuration {
             request.choose_configuration = false;
-            let rows = solidcraft_engine::io::vfs::scoped(request.scope.clone(), || {
-                solidcraft_engine::io::vfs::allowing_hosts(&request.allow_hosts, || {
+            let rows = tanit_engine::io::vfs::scoped(request.scope.clone(), || {
+                tanit_engine::io::vfs::allowing_hosts(&request.allow_hosts, || {
                     crate::insert_design_options::read(&request.path, app.session.path.as_deref())
                 })
             });
@@ -954,7 +953,7 @@ pub fn begin_request(app: &mut SolveApp, mut request: Request) -> Result<(), Str
             Kind::Insert => app.insert_path_with(&request.path, &request.options, request.mesh).map(|()| Value::Null),
             Kind::InsertDesign => {
                 let (command, params) = request.command();
-                let r = solidcraft_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params));
+                let r = tanit_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params));
                 if r.is_ok() {
                     app.fit_view();
                     if request.note.is_none()
@@ -999,7 +998,7 @@ pub fn begin_request(app: &mut SolveApp, mut request: Request) -> Result<(), Str
             }
             Kind::UpdateLinks | Kind::ReloadCloud | Kind::ChangeConfiguration => {
                 let (command, params) = request.command();
-                let result = solidcraft_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params));
+                let result = tanit_engine::io::vfs::allowing_hosts(&request.allow_hosts, || app.run(command, params));
                 if request.kind == Kind::ChangeConfiguration
                     && let Ok(result) = &result
                 {
@@ -1110,8 +1109,8 @@ fn reuse_open(app: &mut SolveApp, request: &Request) -> Option<Result<(), String
     if request.kind != Kind::Open || request.plugin_import {
         return None;
     }
-    let reused: Result<Option<(String, bool)>, String> = solidcraft_engine::io::vfs::scoped(request.scope.clone(), || {
-        solidcraft_engine::io::vfs::check(&request.path).map_err(|e| e.to_string())?;
+    let reused: Result<Option<(String, bool)>, String> = tanit_engine::io::vfs::scoped(request.scope.clone(), || {
+        tanit_engine::io::vfs::check(&request.path).map_err(|e| e.to_string())?;
         // Let the command validate import-specific options, even for an existing tab. The
         // caller's own `verify` is such an option; the Verify preference's automatic one and a
         // boolean `read_only` flag do not block showing a clean design already open in a tab.
@@ -1122,8 +1121,8 @@ fn reuse_open(app: &mut SolveApp, request: &Request) -> Option<Result<(), String
             return Ok(None);
         }
         // A drawing file whose design is open already opens on that design's tab.
-        let design = if solidcraft_engine::io::is_drawing_path(&request.path) {
-            match solidcraft_engine::cmd::drawing_file::design_of(&request.path) {
+        let design = if tanit_engine::io::is_drawing_path(&request.path) {
+            match tanit_engine::cmd::drawing_file::design_of(&request.path) {
                 Some(design) => design,
                 None => return Ok(None),
             }
@@ -1156,7 +1155,7 @@ fn reuse_open(app: &mut SolveApp, request: &Request) -> Option<Result<(), String
             if request.auto_verify && on_active {
                 crate::verify_job::start_after_reuse(app);
             }
-            let drawing_file = if solidcraft_engine::io::is_drawing_path(&request.path) {
+            let drawing_file = if tanit_engine::io::is_drawing_path(&request.path) {
                 let opened = if on_active {
                     app.run("drawing.open_file", json!({"path": request.path}))
                 } else if let Some(s) = crate::documents::session_at_mut(app, &design) {
@@ -1166,7 +1165,7 @@ fn reuse_open(app: &mut SolveApp, request: &Request) -> Option<Result<(), String
                 };
                 match opened {
                     Ok(joined) => {
-                        if on_active && let Some(id) = joined["drawing"].as_str().and_then(solidcraft_engine::doc::ids::decode) {
+                        if on_active && let Some(id) = joined["drawing"].as_str().and_then(tanit_engine::doc::ids::decode) {
                             crate::drawing_workspace::show_drawing_file(app, id);
                         }
                         app.home.add_recent(&request.path);
@@ -1209,7 +1208,7 @@ pub fn control(app: &mut SolveApp, req: crate::control::ControlRequest) -> Optio
     }
     // In any spelling the engine takes: another would run on the window thread.
     let Some(id) =
-        req.params.get("command").or(req.params.get("id")).and_then(Value::as_str).and_then(solidcraft_engine::find_command).map(|spec| spec.id)
+        req.params.get("command").or(req.params.get("id")).and_then(Value::as_str).and_then(tanit_engine::find_command).map(|spec| spec.id)
     else {
         return Some(req);
     };
@@ -1324,7 +1323,7 @@ fn open_tab_param(v: &Value) -> Result<usize, String> {
 /// reading every payload to check it. `None` for an unsigned file (nothing to add to the usual
 /// "Inserted …" message).
 fn linked_signing_note(path: &str) -> Option<String> {
-    let summary = solidcraft_engine::io::read_design_provenance_summary_file(path)?;
+    let summary = tanit_engine::io::read_design_provenance_summary_file(path)?;
     let name = std::path::Path::new(path).file_name().map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned());
     Some(match &summary.signer {
         Some(signer) => tr!("ui.insert_signed", name = &name, key = signer),
@@ -1340,7 +1339,7 @@ fn reoffer(app: &mut SolveApp, id: &str, dir: Option<&str>) {
     if app.recoverable.iter().any(|e| e.id == id) {
         return;
     }
-    if let Some(e) = solidcraft_engine::recovery::orphans(&dir).into_iter().find(|e| e.id == id) {
+    if let Some(e) = tanit_engine::recovery::orphans(&dir).into_iter().find(|e| e.id == id) {
         app.recoverable.insert(0, e);
     }
 }
@@ -1504,7 +1503,7 @@ fn start(app: &mut SolveApp) {
     scratch.plugin_state.user.import_prompt = None;
     if interactive_import_prompt(&request) {
         let (tx, rx) = std::sync::mpsc::channel();
-        scratch.plugin_state.user.import_prompt = Some(solidcraft_engine::plugin::import_consent::Prompt::new(tx));
+        scratch.plugin_state.user.import_prompt = Some(tanit_engine::plugin::import_consent::Prompt::new(tx));
         app.file_load.import_questions = Some(rx);
     }
 
@@ -1551,8 +1550,8 @@ fn start(app: &mut SolveApp) {
                 let Some(partial) = watch.take_partial() else { continue };
                 let began = std::time::Instant::now();
                 let picture = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| partial_picture(&partial.world, &stop))).ok().flatten();
-                if solidcraft_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
-                    solidcraft_engine::note!(
+                if tanit_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
+                    tanit_engine::note!(
                         "TANIT partial picture: features={} bodies={} drawn={} ms={:.1}",
                         partial.features,
                         partial.world.bodies.len(),
@@ -1577,7 +1576,7 @@ fn start(app: &mut SolveApp) {
     // A plugin's failure is worded on the worker, in the window's language.
     let language = app.preferences.language.clone();
     let spawned = std::thread::Builder::new().name("file-load".into()).spawn(move || {
-        let _language = solidcraft_ui_text::scope(&language);
+        let _language = tanit_ui_text::scope(&language);
         #[cfg(test)]
         if let Some((started, release)) = worker_gate {
             let _ = started.send(std::thread::current().id());
@@ -1596,8 +1595,8 @@ fn start(app: &mut SolveApp) {
                     let picture = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| saved_picture(preview))).ok().flatten();
                     if let Some(picture) = picture.filter(|_| !progress.is_cancelled()) {
                         let _ = preview_tx.send(picture);
-                        if solidcraft_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
-                            solidcraft_engine::note!("TANIT saved preview: ready_ms={:.3}", preview_began.elapsed().as_secs_f64() * 1000.0);
+                        if tanit_engine::geom::env::var_os("PROFILE_OPEN").is_some() {
+                            tanit_engine::note!("TANIT saved preview: ready_ms={:.3}", preview_began.elapsed().as_secs_f64() * 1000.0);
                         }
                     }
                 }
@@ -1613,7 +1612,7 @@ fn start(app: &mut SolveApp) {
         }
         // Servers allowed once hold for this request only, on this worker thread.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            solidcraft_engine::io::vfs::allowing_hosts(&allow_hosts, || {
+            tanit_engine::io::vfs::allowing_hosts(&allow_hosts, || {
                 compute(scratch, command, &params, scope, thumbnail, export, choose_configuration, &worker_phase, &worker_progress)
             })
         }))
@@ -1787,7 +1786,7 @@ fn step_staged(running: &mut Running) {
         send(staged, Ok(Made { session, result, thumbnail, configurations: None }));
         return;
     }
-    if staged.command == "doc.open" && solidcraft_engine::io::is_design_path(&path) {
+    if staged.command == "doc.open" && tanit_engine::io::is_design_path(&path) {
         match step_opening(staged, &progress, scope, &in_budget) {
             None => {}
             Some(Ok(result)) => {
@@ -1802,9 +1801,8 @@ fn step_staged(running: &mut Running) {
     if cadmpeg_reads(&running.request) {
         let Some(mut session) = staged.session.take() else { return };
         let (command, params) = (staged.command, staged.params.clone());
-        let result = solidcraft_engine::io::vfs::scoped(scope, || {
-            solidcraft_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params))
-        });
+        let result =
+            tanit_engine::io::vfs::scoped(scope, || tanit_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params)));
         match result {
             _ if progress.is_cancelled() => send(staged, Err("file operation cancelled".into())),
             Ok(result) => {
@@ -1820,17 +1818,17 @@ fn step_staged(running: &mut Running) {
     // The body the command selects (`body_index`), read and held as the command will read it. A
     // call the command refuses reads the whole file; the command then says why.
     let body_index = match staged.command {
-        "doc.open" | "file.insert_step" => solidcraft_engine::cmd::staged_step_body_index(&staged.params, staged.command).ok().flatten(),
+        "doc.open" | "file.insert_step" => tanit_engine::cmd::staged_step_body_index(&staged.params, staged.command).ok().flatten(),
         _ => None,
     };
     let Some(reading) = staged.reading.as_mut() else {
         // Parse and walk the file. The reading keeps the watch: its steps report progress and
         // stop on Cancel.
-        let read = solidcraft_engine::io::vfs::scoped(scope, || {
-            let bytes = solidcraft_engine::io::limits::read(&path, solidcraft_engine::io::limits::Kind::Step).map_err(|e| format!("{path}: {e}"))?;
+        let read = tanit_engine::io::vfs::scoped(scope, || {
+            let bytes = tanit_engine::io::limits::read(&path, tanit_engine::io::limits::Kind::Step).map_err(|e| format!("{path}: {e}"))?;
             // The same text the import command makes of the bytes, so it finds this reading.
-            let text = solidcraft_engine::io::step_text(&bytes);
-            solidcraft_engine::doc::progress::watch(progress.clone(), || solidcraft_engine::kernel::StepReading::new_selection(&text, body_index))
+            let text = tanit_engine::io::step_text(&bytes);
+            tanit_engine::doc::progress::watch(progress.clone(), || tanit_engine::kernel::StepReading::new_selection(&text, body_index))
                 .map_err(|e| format!("{path}: {e}"))
         });
         match read {
@@ -1861,8 +1859,8 @@ fn step_staged(running: &mut Running) {
         return;
     };
     let (command, params) = (staged.command, staged.params.clone());
-    let result = solidcraft_engine::io::vfs::scoped(running.request.scope.clone(), || {
-        solidcraft_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params))
+    let result = tanit_engine::io::vfs::scoped(running.request.scope.clone(), || {
+        tanit_engine::doc::progress::watch(progress.clone(), || session.execute(command, &params))
     });
     drop(import);
     match result {
@@ -1883,16 +1881,16 @@ fn step_staged(running: &mut Running) {
 fn step_opening(
     staged: &mut Staged,
     progress: &Arc<Progress>,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    scope: Option<tanit_engine::io::vfs::PathScope>,
     in_budget: &dyn Fn() -> bool,
 ) -> Option<Result<Value, String>> {
-    use solidcraft_engine::doc::progress::watch;
-    use solidcraft_engine::io::vfs::scoped;
+    use tanit_engine::doc::progress::watch;
+    use tanit_engine::io::vfs::scoped;
     let session = staged.session.as_mut()?;
     let Some(opening) = staged.opening.as_mut() else {
         let params = staged.params.clone();
         let validation = session.validation();
-        match scoped(scope.clone(), || watch(progress.clone(), || solidcraft_engine::OpenSteps::start(&params, validation))) {
+        match scoped(scope.clone(), || watch(progress.clone(), || tanit_engine::OpenSteps::start(&params, validation))) {
             Ok(Some(mut opening)) => {
                 // Shown while it is evaluated here, a few features a frame ([`show_provisional`]).
                 if let (Some(provisional), Some(tx)) = (opening.take_provisional(), staged.stale_tx.take()) {
@@ -1924,7 +1922,7 @@ fn step_opening(
             && let Some((text, body_index)) = opening.next_import_selection()
         {
             staged.read_for = Some(next);
-            staged.reading = watch(progress.clone(), || solidcraft_engine::kernel::StepReading::new_selection(&text, body_index)).ok();
+            staged.reading = watch(progress.clone(), || tanit_engine::kernel::StepReading::new_selection(&text, body_index)).ok();
             continue;
         }
         let more = scoped(scope.clone(), || watch(progress.clone(), || opening.step()));
@@ -1941,8 +1939,8 @@ fn step_opening(
 /// the finished model), or `None` when there is nothing to show yet, too much to draw, or the
 /// load ended meanwhile (`stop`).
 #[cfg(not(target_arch = "wasm32"))]
-fn partial_picture(world: &solidcraft_engine::doc::ModelState, stop: &dyn Fn() -> bool) -> Option<crate::ui_kit::PreviewImage> {
-    use solidcraft_viewport::{Rgb, SceneMesh};
+fn partial_picture(world: &tanit_engine::doc::ModelState, stop: &dyn Fn() -> bool) -> Option<crate::ui_kit::PreviewImage> {
+    use tanit_viewport::{Rgb, SceneMesh};
     let mut meshes = Vec::new();
     let mut triangles = 0usize;
     for body in &world.bodies {
@@ -1960,10 +1958,10 @@ fn partial_picture(world: &solidcraft_engine::doc::ModelState, stop: &dyn Fn() -
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn saved_picture(preview: solidcraft_engine::io::DesignPreview) -> Option<crate::ui_kit::PreviewImage> {
+fn saved_picture(preview: tanit_engine::io::DesignPreview) -> Option<crate::ui_kit::PreviewImage> {
     use cad_values::Vec3;
-    use solidcraft_engine::geom::Mesh;
-    use solidcraft_viewport::{Rgb, SceneMesh};
+    use tanit_engine::geom::Mesh;
+    use tanit_viewport::{Rgb, SceneMesh};
     let mut meshes = Vec::new();
     for cached in preview.meshes {
         let mut mesh = Mesh {
@@ -1993,20 +1991,20 @@ fn saved_picture(preview: solidcraft_engine::io::DesignPreview) -> Option<crate:
 }
 
 /// The loading preview's picture, drawn as every file preview is
-/// ([`solidcraft_engine::thumbnail`]).
+/// ([`tanit_engine::thumbnail`]).
 #[cfg(not(target_arch = "wasm32"))]
 fn preview_image(
-    meshes: Vec<solidcraft_viewport::SceneMesh>,
-    fits: impl FnOnce(&solidcraft_viewport::Scene, &solidcraft_viewport::Camera) -> bool,
+    meshes: Vec<tanit_viewport::SceneMesh>,
+    fits: impl FnOnce(&tanit_viewport::Scene, &tanit_viewport::Camera) -> bool,
 ) -> Option<crate::ui_kit::PreviewImage> {
-    solidcraft_engine::thumbnail::render_meshes(meshes, fits).map(|picture| crate::home::preview_image(&picture))
+    tanit_engine::thumbnail::render_meshes(meshes, fits).map(|picture| crate::home::preview_image(&picture))
 }
 
 /// Bound drawing work as well as file size: repeated full-screen triangles (a hostile file) must
 /// not monopolize the file worker or a software GPU. Counts each triangle's pixel box at twice the
 /// picture's size.
 #[cfg(not(target_arch = "wasm32"))]
-fn preview_work_fits(scene: &solidcraft_viewport::Scene, camera: &solidcraft_viewport::Camera) -> bool {
+fn preview_work_fits(scene: &tanit_viewport::Scene, camera: &tanit_viewport::Camera) -> bool {
     let mut pixels = 0.0;
     let projection = camera.view_proj(640.0 / 400.0, scene.radius.max(1.0));
     for body in &scene.meshes {
@@ -2050,7 +2048,7 @@ fn compute(
     mut session: Session,
     command: &str,
     params: &Value,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    scope: Option<tanit_engine::io::vfs::PathScope>,
     thumbnail: bool,
     export: bool,
     choose_configuration: bool,
@@ -2062,7 +2060,7 @@ fn compute(
     }
     if choose_configuration {
         let path = params.get("path").and_then(Value::as_str).unwrap_or_default();
-        let rows = solidcraft_engine::io::vfs::scoped(scope.clone(), || crate::insert_design_options::read(path, session.path.as_deref()))?;
+        let rows = tanit_engine::io::vfs::scoped(scope.clone(), || crate::insert_design_options::read(path, session.path.as_deref()))?;
         if progress.is_cancelled() {
             return Err("file operation cancelled".into());
         }
@@ -2070,7 +2068,7 @@ fn compute(
             return Ok(Made { session, result: Value::Null, thumbnail: false, configurations: Some(rows) });
         }
         if command == "component.relink" {
-            return Err(solidcraft_ui_text::tr("insert_design.no_saved_configurations").to_string().into());
+            return Err(tanit_ui_text::tr("insert_design.no_saved_configurations").to_string().into());
         }
         // There is no choice to make. The ordinary insert now owns the progress display.
         phase.store(0, Ordering::Relaxed);
@@ -2084,19 +2082,18 @@ fn compute_file(
     session: &mut Session,
     command: &str,
     params: &Value,
-    scope: Option<solidcraft_engine::io::vfs::PathScope>,
+    scope: Option<tanit_engine::io::vfs::PathScope>,
     export: bool,
     phase: &AtomicU8,
     progress: &Arc<Progress>,
 ) -> Result<Value, LoadFailure> {
-    let profile = solidcraft_engine::geom::env::var_os("PROFILE_OPEN").is_some();
+    let profile = tanit_engine::geom::env::var_os("PROFILE_OPEN").is_some();
     let began = std::time::Instant::now();
     session.plugin_state.defer_user_settings();
     // The timeline's rebuild reports each feature and stops at the next one after Cancel. An
     // agent's scope is per thread, so it is set again here.
-    let result =
-        solidcraft_engine::io::vfs::scoped(scope, || solidcraft_engine::doc::progress::watch(progress.clone(), || session.execute(command, params)))
-            .map_err(LoadFailure::from)?;
+    let result = tanit_engine::io::vfs::scoped(scope, || tanit_engine::doc::progress::watch(progress.clone(), || session.execute(command, params)))
+        .map_err(LoadFailure::from)?;
     if export {
         // A successful export has already published its complete file. A Cancel arriving
         // after that commit must not turn a completed save into a misleading cancellation.
@@ -2113,7 +2110,7 @@ fn compute_file(
     // The display meshes are made once the design is in the window, which shows its bodies as
     // they come ([`crate::open_meshing`]): framing, picking and drawing never mesh on the UI.
     // Its outlines frame it in the window until it is meshed: measured here, not there.
-    solidcraft_engine::kernel::for_each_on_threads(&world.bodies, 16, |b| {
+    tanit_engine::kernel::for_each_on_threads(&world.bodies, 16, |b| {
         let _ = b.outline_bounds();
     });
     drop(world);
@@ -2121,7 +2118,7 @@ fn compute_file(
     phase.store(2, Ordering::Relaxed);
     let view_ms = view_began.elapsed().as_secs_f64() * 1000.0;
     if profile {
-        solidcraft_engine::note!(
+        tanit_engine::note!(
             "TANIT open phases: geometry_ms={geometry_ms:.3} placement_ms={placement_ms:.3} tessellation_ms={tessellation_ms:.3} display_warmup_ms={view_ms:.3} total_ms={:.3}",
             began.elapsed().as_secs_f64() * 1000.0
         );
@@ -2131,7 +2128,7 @@ fn compute_file(
 
 /// A sheet export's line on the card: the PNG's rows drawn so far, once its band loop reports them.
 fn sheet_progress_text(work: Option<(&str, usize, usize)>) -> String {
-    let label = solidcraft_ui_text::tr_label("drawing_export.progress.rows");
+    let label = tanit_ui_text::tr_label("drawing_export.progress.rows");
     match work {
         Some(("sheet_png", done, total)) => format!("{label}: {done}/{total}"),
         _ => label.to_string(),
@@ -2255,7 +2252,7 @@ const MAX_WAITING_FOR_REBUILD: usize = 1000;
 pub(crate) fn wait_for_rebuild(app: &mut SolveApp, id: &str, params: Value) -> Result<Value, String> {
     let tab = app.docs.current_tab();
     if app.rebuild_queue.iter().filter(|(t, _, _)| *t == tab).count() >= MAX_WAITING_FOR_REBUILD {
-        return Err(solidcraft_engine::PROVISIONAL_REFUSAL.to_string());
+        return Err(tanit_engine::PROVISIONAL_REFUSAL.to_string());
     }
     app.rebuild_queue.push((tab, id.to_string(), params));
     let name = app.session.doc.name.clone();
@@ -2297,7 +2294,7 @@ fn show_provisional(app: &mut SolveApp) {
     if r.cancelled() || r.ready.is_some() || app.preferences.file_operations_wait || !quiet(app, r) || !session.provisional {
         return;
     }
-    let name = solidcraft_ui_text::Locale::for_language(&app.preferences.language).given_name(&session.doc.name);
+    let name = tanit_ui_text::Locale::for_language(&app.preferences.language).given_name(&session.doc.name);
     // The rebuilt design takes this one's place and keeps its folders (`replace_provisional`).
     let scope = r.request.link_scope();
     app.open_meshing_next = true;
@@ -2348,7 +2345,7 @@ pub(crate) fn show_refusal(app: &mut SolveApp, ctx: &egui::Context) {
     show_import_question(app, ctx);
 
     let Some(refusal) = app.file_load.refusals.front().cloned() else { return };
-    let title = if matches!(refusal.error, solidcraft_engine::plugin::HostError::Unsupported { .. }) {
+    let title = if matches!(refusal.error, tanit_engine::plugin::HostError::Unsupported { .. }) {
         tr!(app, "plugin_import.refused_title")
     } else {
         tr!(app, "plugin_import.failed_title")
@@ -2372,7 +2369,7 @@ pub(crate) fn interactive_import_prompt(request: &Request) -> bool {
 }
 
 fn show_import_question(app: &mut SolveApp, ctx: &egui::Context) {
-    use solidcraft_engine::plugin::import_consent::Answer;
+    use tanit_engine::plugin::import_consent::Answer;
     if app.file_load.running.is_none() {
         app.file_load.cancel_import_question();
         return;
@@ -2381,7 +2378,7 @@ fn show_import_question(app: &mut SolveApp, ctx: &egui::Context) {
         app.file_load.import_question = app.file_load.import_questions.as_ref().and_then(|rx| rx.try_recv().ok());
     }
     let Some(question) = &app.file_load.import_question else { return };
-    let message = solidcraft_ui_text::Locale::for_language(&app.preferences.language)
+    let message = tanit_ui_text::Locale::for_language(&app.preferences.language)
         .format("plugin_import.folder_question", &[("plugin", question.plugin.as_str()), ("folder", question.folder.as_str())]);
     let (closed, action) = ui_kit::Confirm::new(egui::Id::unique("sc_import_folder"), "status_warning", tr!(app, "plugin_import.folder_title"))
         .actions(tr!(app, "plugin_import.folder_once"), tr!(app, "plugin_import.folder_cancel"), Some(tr!(app, "plugin_import.folder_always")))
@@ -2562,7 +2559,7 @@ fn behind(app: &mut SolveApp, mut running: Running) {
     if request.kind == Kind::Open
         && let Some(dir) = &app.reopen_guard_dir
     {
-        solidcraft_engine::recovery::reopen_finished(dir, &request.path);
+        tanit_engine::recovery::reopen_finished(dir, &request.path);
     }
 }
 
@@ -2603,7 +2600,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
         && matches!(running.ready, Some(Ok(_)))
         && let Some(Ok(made)) = running.ready.take()
     {
-        let name = solidcraft_ui_text::Locale::for_language(&app.preferences.language).given_name(&made.session.doc.name);
+        let name = tanit_ui_text::Locale::for_language(&app.preferences.language).given_name(&made.session.doc.name);
         if crate::documents::replace_provisional_behind(app, tab, made.session) {
             app.set_localized_status(tr!("file_load.provisional_done", name = &name), false);
             running.request.answer(Ok(made.result));
@@ -2699,7 +2696,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
                             crate::linked_source::report_configuration_changed(app, result);
                         }
                     } else {
-                        let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+                        let language = tanit_ui_text::Locale::for_language(&app.preferences.language);
                         app.set_status(tr!(language, "ui.command_done", command = language.command(id, crate::command_label(id))), false);
                     }
                     // A design it could not read is said as when that was all it was asked.
@@ -2816,7 +2813,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
                         } else {
                             // Built here, outside the window's language scope: in the language
                             // chosen, as the other statuses of this file are.
-                            let language = solidcraft_ui_text::Locale::for_language(&app.preferences.language);
+                            let language = tanit_ui_text::Locale::for_language(&app.preferences.language);
                             // An opened design is named as its tab names it, an inserted one as
                             // its component is named.
                             let name = if request.insert() {
@@ -2860,7 +2857,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
                         crate::documents::design_opened(app, &request.path);
                         // A drawing file opens the design it draws on the drawing.
                         if let Some(id) =
-                            made.result.pointer("/drawing_file/drawing").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode)
+                            made.result.pointer("/drawing_file/drawing").and_then(Value::as_str).and_then(tanit_engine::doc::ids::decode)
                         {
                             crate::drawing_workspace::show_drawing_file(app, id);
                         }
@@ -2916,7 +2913,7 @@ fn land_now(app: &mut SolveApp, mut running: Running) {
         if request.kind == Kind::Open
             && let Some(dir) = &app.reopen_guard_dir
         {
-            solidcraft_engine::recovery::reopen_finished(dir, &request.path);
+            tanit_engine::recovery::reopen_finished(dir, &request.path);
         }
     }
     crate::operations::ended(app, &key, outcome);
@@ -2942,10 +2939,10 @@ pub(crate) fn phase(app: &SolveApp) -> Option<&'static str> {
 /// (the kernel's `converting`), then the model is built and shown; a design is read, its
 /// features rebuilt, then shown. `work` is the kernel's last report, which stays at its end
 /// once the step is over; `features` is (built, total).
-fn importer_status(progress: &solidcraft_engine::doc::progress::Progress) -> Option<String> {
+fn importer_status(progress: &tanit_engine::doc::progress::Progress) -> Option<String> {
     progress.importer().map(|(plugin, preparing)| {
         let key = if preparing { "file_load.plugin_preparing" } else { "file_load.plugin_importing" };
-        solidcraft_ui_text::format(key, &[("plugin", &plugin)])
+        tanit_ui_text::format(key, &[("plugin", &plugin)])
     })
 }
 
@@ -2962,7 +2959,7 @@ fn load_steps(
         ["file_load.step_read", "file_load.step_rebuild", "file_load.step_show"]
     };
     let count = |key: &str, done: usize, total: usize| {
-        Some(solidcraft_ui_text::format(key, &[("done", &(done + 1).min(total).to_string()), ("total", &total.to_string())]))
+        Some(tanit_ui_text::format(key, &[("done", &(done + 1).min(total).to_string()), ("total", &total.to_string())]))
     };
     let percent = |d: usize, t: usize| Some(tr!("file_load.step_percent", percent = &(d * 100 / t.max(1)).to_string()));
     let (current, detail) = match (phase, work) {
@@ -3018,11 +3015,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     };
     let work = r.work().filter(|(_, d, t)| export || (phase == 0 && d < t));
 
-    let feature_detail = if total > 0 {
-        Some(format!("Rebuilding {} · feature {} of {}", name, (done + 1).min(total), total))
-    } else {
-        None
-    };
+    let feature_detail = if total > 0 { Some(format!("Rebuilding {} · feature {} of {}", name, (done + 1).min(total), total)) } else { None };
 
     // Render the new event-driven opening design component
     let mut dialog_state = crate::open_design_ui::OpenDialogState::new(name.clone(), None);
@@ -3036,20 +3029,18 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         }
     } else if phase == 1 {
         dialog_state.phase = 1;
-        dialog_state.items = vec![
-            crate::open_design_ui::ItemUiState {
-                info: solidcraft_engine::open_design::ItemInfo {
-                    id: "model_main".into(),
-                    kind: solidcraft_engine::open_design::Kind::Model,
-                    name: name.clone(),
-                    detail: Some("Model".into()),
-                    depends_on: None,
-                },
-                state: if done >= total && total > 0 { crate::open_design_ui::ItemState::Done } else { crate::open_design_ui::ItemState::Running },
-                fraction: if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 },
-                error_msg: feature_detail,
-            }
-        ];
+        dialog_state.items = vec![crate::open_design_ui::ItemUiState {
+            info: tanit_engine::open_design::ItemInfo {
+                id: "model_main".into(),
+                kind: tanit_engine::open_design::Kind::Model,
+                name: name.clone(),
+                detail: Some("Model".into()),
+                depends_on: None,
+            },
+            state: if done >= total && total > 0 { crate::open_design_ui::ItemState::Done } else { crate::open_design_ui::ItemState::Running },
+            fraction: if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 },
+            error_msg: feature_detail,
+        }];
     } else {
         dialog_state.phase = 2;
     }
@@ -3088,22 +3079,22 @@ mod tests {
     /// refusal's.
     #[test]
     fn an_importer_invalid_input_refusal_keeps_its_reason_for_the_window() {
-        let failure = solidcraft_engine::plugin::PluginFailure {
+        let failure = tanit_engine::plugin::PluginFailure {
             plugin: "Sample Importer".into(),
             file: Some("placed_cubes.sldasm".into()),
             exporting: false,
-            error: solidcraft_engine::plugin::HostError::InvalidInput {
+            error: tanit_engine::plugin::HostError::InvalidInput {
                 field: "file".into(),
                 reason: "none of the assembly's parts could be found or read".into(),
             },
             requested_limits: None,
             fixed_budget: false,
         };
-        let failure = LoadFailure::from(solidcraft_engine::EngineError::PluginFailed(Box::new(failure)));
+        let failure = LoadFailure::from(tanit_engine::EngineError::PluginFailed(Box::new(failure)));
         let refusal = failure.refusal.expect("the refusal keeps the plugin's message for the window");
         assert!(matches!(
             refusal.error,
-            solidcraft_engine::plugin::HostError::InvalidInput { ref field, .. } if field == "file"
+            tanit_engine::plugin::HostError::InvalidInput { ref field, .. } if field == "file"
         ));
     }
 
@@ -3154,7 +3145,7 @@ mod tests {
             let choose_file = |app: &mut SolveApp| {
                 let dialog = app.plugin_menu.dialogs.last_mut().unwrap();
                 dialog.source = Some(path.clone());
-                dialog.file = Some(solidcraft_engine::plugin::dialog::FileFacts {
+                dialog.file = Some(tanit_engine::plugin::dialog::FileFacts {
                     name: "part.smp".into(),
                     extension: "smp".into(),
                     size: 0,
@@ -3202,7 +3193,7 @@ mod tests {
         let mut request = Request::new("part.step", Kind::Insert);
         request.serial = 7;
         load.queued.push_back(request);
-        load.warm = Some((7, Box::new(solidcraft_engine_app::session())));
+        load.warm = Some((7, Box::new(tanit_engine_app::session())));
         load.cancel_queued(0);
         assert!(load.warm.is_none(), "the cached session goes with its cancelled request");
     }
@@ -3261,17 +3252,17 @@ mod tests {
         let fixture = craft_plugin_wasm::IMPORTER_STORAGE_FIXTURE.replace("__CODE__", code);
         std::fs::write(folder.join("importer.wasm"), wat::parse_str(fixture).unwrap()).unwrap();
         let path = h.dir.join("part.smp");
-        let doc = solidcraft_engine::doc::Document::new("Imported settings");
-        std::fs::write(&path, solidcraft_engine::io::write_design(&doc).unwrap()).unwrap();
+        let doc = tanit_engine::doc::Document::new("Imported settings");
+        std::fs::write(&path, tanit_engine::io::write_design(&doc).unwrap()).unwrap();
         h.app.session.plugin_state.plugins_dir = Some(h.dir.join("plugins"));
         h.app.session.plugin_state.user.user_settings_dir = Some(h.dir.join("settings"));
-        let mut scratch = solidcraft_engine_app::session();
+        let mut scratch = tanit_engine_app::session();
         scratch.plugin_state = h.app.session.plugin_state.clone();
         let request = Request::new(&path.to_string_lossy(), Kind::Open);
         let (command, params) = request.command();
         let made = compute(scratch, command, &params, None, false, false, false, &AtomicU8::new(0), &Arc::new(Progress::default())).unwrap();
         assert!(
-            solidcraft_engine::plugin::user_storage::load(&h.dir.join("settings"), "sample").unwrap().is_empty(),
+            tanit_engine::plugin::user_storage::load(&h.dir.join("settings"), "sample").unwrap().is_empty(),
             "a fully computed file worker cannot publish before it lands"
         );
         (request, made)
@@ -3295,11 +3286,11 @@ mod tests {
                 h.app.file_load.waiting.push(running);
                 cancel_waiting(&mut h.app, serial);
                 assert_eq!(reply.recv().unwrap()["ok"], false);
-                assert!(solidcraft_engine::plugin::user_storage::load(&settings, "sample").unwrap().is_empty());
+                assert!(tanit_engine::plugin::user_storage::load(&settings, "sample").unwrap().is_empty());
                 assert!(Arc::ptr_eq(&before, &h.app.session.doc));
             } else {
                 if outcome == "conflict" {
-                    solidcraft_engine::plugin::user_storage::save(
+                    tanit_engine::plugin::user_storage::save(
                         &settings,
                         "sample",
                         &std::collections::BTreeMap::from([("external".into(), json!(true))]),
@@ -3312,7 +3303,7 @@ mod tests {
                     land_now(&mut h.app, running);
                 }
                 let response = reply.recv().unwrap();
-                let saved = solidcraft_engine::plugin::user_storage::load(&settings, "sample").unwrap();
+                let saved = tanit_engine::plugin::user_storage::load(&settings, "sample").unwrap();
                 if outcome == "conflict" {
                     assert_eq!(response["ok"], false, "{response}");
                     assert!(response["error"].as_str().unwrap().contains("settings"), "{response}");
@@ -3339,7 +3330,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = SolveApp::new(Session::default(), Default::default());
         let open = |app: &mut SolveApp, name: &str| {
-            let mut part = solidcraft_engine_app::session();
+            let mut part = tanit_engine_app::session();
             part.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
             Arc::make_mut(&mut part.doc).name = name.into();
             part.path = Some(format!("{name}.solidcraft"));
@@ -3356,14 +3347,14 @@ mod tests {
         assert_eq!(open(&mut app, "knob"), ("knob in neuem Tab geöffnet".into(), false));
         // No tab left (and no blank design to take): the open says so, and names nothing it did not open
         while app.docs.count() < crate::documents::MAX_OPEN {
-            let mut saved = solidcraft_engine_app::session();
+            let mut saved = tanit_engine_app::session();
             saved.path = Some(format!("tab{}.solidcraft", app.docs.count()));
             crate::documents::open_tab(&mut app, saved).unwrap();
         }
         let mut request = Request::new("full.solidcraft", Kind::Open);
         let (tx, reply) = std::sync::mpsc::channel();
         request.reply = Some(tx);
-        completed_open(&mut app, request, solidcraft_engine_app::session());
+        completed_open(&mut app, request, tanit_engine_app::session());
         tick(&mut app, &ctx);
         let (status, _, error) = app.status.clone().unwrap_or_default();
         assert!(error && status.contains(&crate::documents::MAX_OPEN.to_string()), "{status}");
@@ -3484,7 +3475,7 @@ M30
     /// one Import feature, as before.
     #[test]
     fn freecad_history_preference_keeps_the_solids_only_import() {
-        let path = solidcraft_io::BRACKET_FCSTD_PATH;
+        let path = tanit_io::BRACKET_FCSTD_PATH;
         assert!(crate::prefs::Prefs::default().freecad_history, "on by default");
         for (on, types) in [(true, vec!["Sketch", "ExtrudeFeature", "Sketch", "ExtrudeFeature", "FilletFeature"]), (false, vec!["BaseFeature"])] {
             let mut app = SolveApp::new(Session::default(), Default::default());
@@ -3511,13 +3502,13 @@ M30
                 app.preferences.cadmpeg_import = on;
                 app.insert_path(&path);
                 let import = app.session.doc.features.iter().find_map(|f| match &f.kind {
-                    solidcraft_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
+                    tanit_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
                     _ => None,
                 });
                 assert_eq!(import, Some((on, on)), "{file}: preference {on}");
                 let bodies = &app.session.model.state().bodies;
                 assert_eq!(bodies.len(), 1, "{file}: preference {on}");
-                volumes.push(solidcraft_engine::kernel::measure(&bodies[0].body).unwrap().volume);
+                volumes.push(tanit_engine::kernel::measure(&bodies[0].body).unwrap().volume);
             }
             assert!((volumes[0] - volumes[1]).abs() < 1e-6 * volumes[0], "{file}: {volumes:?}");
         }
@@ -3533,11 +3524,11 @@ M30
         assert!(!crate::prefs::Prefs::default().cadmpeg_import, "off by default");
         let dir = std::env::temp_dir().join(format!("solidcraft-cadmpeg-iges-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let block = solidcraft_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
-        let body = solidcraft_engine::kernel::ExportBody { name: "Block".into(), body: &block, color: None };
+        let block = tanit_engine::kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 30.0)).unwrap();
+        let body = tanit_engine::kernel::ExportBody { name: "Block".into(), body: &block, color: None };
         let iges = dir.join("block.igs");
-        std::fs::write(&iges, solidcraft_engine::kernel::iges_export_bodies(&[body], &Default::default()).unwrap()).unwrap();
-        let washer = solidcraft_kernel::STEP_WASHER_PATH.to_string();
+        std::fs::write(&iges, tanit_engine::kernel::iges_export_bodies(&[body], &Default::default()).unwrap()).unwrap();
+        let washer = tanit_kernel::STEP_WASHER_PATH.to_string();
         for (path, want) in [(washer, None), (iges.to_string_lossy().to_string(), Some(6000.0))] {
             let file = &path;
             let mut volumes = Vec::new();
@@ -3546,13 +3537,13 @@ M30
                 app.preferences.cadmpeg_import = on;
                 app.insert_path(&path);
                 let import = app.session.doc.features.iter().find_map(|f| match &f.kind {
-                    solidcraft_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
+                    tanit_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
                     _ => None,
                 });
                 assert_eq!(import, Some((on, on)), "{file}: preference {on}");
                 let bodies = &app.session.model.state().bodies;
                 assert_eq!(bodies.len(), 1, "{file}: preference {on}");
-                volumes.push(solidcraft_engine::kernel::measure(&bodies[0].body).unwrap().volume);
+                volumes.push(tanit_engine::kernel::measure(&bodies[0].body).unwrap().volume);
             }
             assert!((volumes[0] - volumes[1]).abs() < 1e-6 * volumes[0], "{file}: {volumes:?}");
             if let Some(want) = want {
@@ -3607,7 +3598,7 @@ M30
     #[test]
     fn repeated_queued_opens_reply_once_and_keep_one_session() {
         let mut app = SolveApp::new(Session::default(), Default::default());
-        let mut session = solidcraft_engine_app::session();
+        let mut session = tanit_engine_app::session();
         session.path = Some("queued.solidcraft".into());
         let mut first = Request::new("queued.solidcraft", Kind::Open);
         let (tx, first_reply) = std::sync::mpsc::channel();
@@ -3661,7 +3652,7 @@ M30
         let dir = std::env::temp_dir().join(format!("solidcraft-read-only-open-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("plate.sc").to_string_lossy().into_owned();
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         part.execute("file.save", &json!({"path": path, "cache": false})).unwrap();
         let mut app = SolveApp::new(Session::default(), Default::default());
@@ -3688,7 +3679,7 @@ M30
         let dir = std::env::temp_dir().join(format!("solidcraft-read-only-bak-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let saved = dir.join("plate.sc").to_string_lossy().into_owned();
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         part.execute("file.save", &json!({"path": saved, "cache": false})).unwrap();
         let path = dir.join("plate.sc.bak").to_string_lossy().into_owned();
@@ -3713,7 +3704,7 @@ M30
 
     #[test]
     fn a_read_only_open_does_not_ask_about_a_design_open_elsewhere() {
-        use solidcraft_engine::io::design_lock::{self, Lock};
+        use tanit_engine::io::design_lock::{self, Lock};
         let dir = std::env::temp_dir().join(format!("solidcraft-read-only-lock-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("plate.sc");
@@ -3741,7 +3732,7 @@ M30
         let undo = app.session.undo.len();
         let camera = app.cam;
         crate::documents::new_tab(&mut app);
-        let mut loaded = solidcraft_engine_app::session();
+        let mut loaded = tanit_engine_app::session();
         loaded.path = Some("existing.solidcraft".into());
         let mut request = Request::new("existing.solidcraft", Kind::Open);
         let (tx, rx) = std::sync::mpsc::channel();
@@ -3766,7 +3757,7 @@ M30
         assert!(app.file_load.idle());
         assert!(Arc::ptr_eq(&dirty, &app.session.doc));
         // ui.file dispatch carries its scope on the calling thread; preserve it in the queue.
-        solidcraft_engine::io::vfs::scoped(Some(Default::default()), || {
+        tanit_engine::io::vfs::scoped(Some(Default::default()), || {
             begin(&mut app, "existing.solidcraft", false);
         });
         assert!(app.status.as_ref().is_some_and(|s| s.2 && s.0.contains("outside the folders")));
@@ -3780,7 +3771,7 @@ M30
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("existing.sc").to_string_lossy().into_owned();
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &json!({"length": 3, "width": 4, "height": 5})).unwrap();
         part.execute("file.save_as", &json!({"path": file})).unwrap();
 
@@ -3834,9 +3825,9 @@ M30
     #[test]
     fn drawing_insert_and_drop_reuse_the_active_sketch_or_create_xy() {
         let mut h = crate::scenario::Harness::new();
-        let dxf = solidcraft_engine::io::write_dxf(&[
-            solidcraft_engine::io::Geom2::Line(cad_values::Vec2::ZERO, cad_values::Vec2::new(10.0, 0.0)),
-            solidcraft_engine::io::Geom2::Arc { c: cad_values::Vec2::ZERO, a: cad_values::Vec2::new(5.0, 0.0), b: cad_values::Vec2::new(0.0, 5.0) },
+        let dxf = tanit_engine::io::write_dxf(&[
+            tanit_engine::io::Geom2::Line(cad_values::Vec2::ZERO, cad_values::Vec2::new(10.0, 0.0)),
+            tanit_engine::io::Geom2::Arc { c: cad_values::Vec2::ZERO, a: cad_values::Vec2::new(5.0, 0.0), b: cad_values::Vec2::new(0.0, 5.0) },
         ]);
         let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10 0 L10 10"/></svg>"#;
         for (file, text) in [("outline.DXF", dxf.as_str()), ("outline.SVG", svg)] {
@@ -3859,7 +3850,7 @@ M30
             let id = h.app.session.active_sketch.unwrap();
             assert_eq!(h.app.session.model.state().sketch(id).unwrap().plane, cad_values::Plane::XY);
             assert_eq!(h.app.session.doc.sketch(id).unwrap().curves.len(), 2);
-            h.app.cam.set_view(solidcraft_viewport::StandardView::Top);
+            h.app.cam.set_view(tanit_viewport::StandardView::Top);
             h.app.fit_view();
             h.run(&json!([{ "shot": format!("insert-{file}") }])).unwrap();
             h.app.drop_path(&path);
@@ -3905,8 +3896,8 @@ M30
             let undo = h.app.session.undo.len();
             let cam = h.app.cam;
             let progress = Arc::new(Progress::default());
-            solidcraft_engine::doc::progress::watch(progress.clone(), || {
-                solidcraft_engine::kernel::watch::current().unwrap().progress("dxf_occlusion", 64, 128);
+            tanit_engine::doc::progress::watch(progress.clone(), || {
+                tanit_engine::kernel::watch::current().unwrap().progress("dxf_occlusion", 64, 128);
             });
             let (tx, rx) = std::sync::mpsc::channel();
             h.app.file_load.running = Some(Running {
@@ -3945,7 +3936,7 @@ M30
             assert_eq!(h.app.cam, cam);
 
             // The success path is equally read-only, even if the worker has another session.
-            let mut other = solidcraft_engine_app::session();
+            let mut other = tanit_engine_app::session();
             other.execute("file.new", &json!({"name":"Worker must not replace the current design"})).unwrap();
             let mut request = Request::new("drawing.dxf", kind.clone());
             let (reply_tx, reply_rx) = std::sync::mpsc::channel();
@@ -4026,7 +4017,7 @@ M30
         let (worker, result) = std::sync::mpsc::channel();
         running.rx = result;
         worker
-            .send(Ok(Made { session: solidcraft_engine_app::session(), result: json!({"svg": "<svg/>"}), thumbnail: false, configurations: None }))
+            .send(Ok(Made { session: tanit_engine_app::session(), result: json!({"svg": "<svg/>"}), thumbnail: false, configurations: None }))
             .unwrap();
         crate::operations::control(&mut app, &json!({"cancel": key})).unwrap();
         tick(&mut app, &crate::fonts::test_context());
@@ -4122,7 +4113,7 @@ M30
             let newer = app.session.doc.clone();
             tick(&mut app, &crate::fonts::test_context());
             assert!(app.file_load.running.as_ref().unwrap().preview.is_none());
-            tx.send(Ok(Made { session: solidcraft_engine_app::session(), result: Value::Null, thumbnail: false, configurations: None })).unwrap();
+            tx.send(Ok(Made { session: tanit_engine_app::session(), result: Value::Null, thumbnail: false, configurations: None })).unwrap();
             tick(&mut app, &crate::fonts::test_context());
             assert!(Arc::ptr_eq(&newer, &app.session.doc));
             assert!(app.status.as_ref().unwrap().0.contains("discarded"));
@@ -4141,7 +4132,7 @@ M30
             let mut app = SolveApp::new(Session::default(), Default::default());
             app.session.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5})).unwrap();
             let part = || {
-                let mut part = solidcraft_engine_app::session();
+                let mut part = tanit_engine_app::session();
                 part.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
                 part.path = Some("part.sc".into());
                 part
@@ -4224,7 +4215,7 @@ M30
     fn german_provisional_statuses_keep_a_stitch_diagnostic_design_name() {
         crate::i18n::install();
         let ctx = crate::fonts::test_context();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let sentence = "Stitch result `A` remains open (boundary edges: 2).";
         let stitch = crate::i18n::tr_diagnostic(sentence);
         assert_ne!(stitch, sentence, "the sample is a known engine sentence");
@@ -4233,7 +4224,7 @@ M30
             app.preferences.language = "de".into();
             app.session.execute("solid.box", &json!({"length": 5, "width": 5, "height": 5})).unwrap();
             let part = || {
-                let mut part = solidcraft_engine_app::session();
+                let mut part = tanit_engine_app::session();
                 part.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
                 part.doc_mut().name = sentence.into();
                 part.path = Some("part.sc".into());
@@ -4284,8 +4275,8 @@ M30
         if !crate::gpu::test_picture_renderer() {
             return;
         }
-        let preview = solidcraft_engine::io::DesignPreview {
-            meshes: vec![solidcraft_engine::doc::MeshData {
+        let preview = tanit_engine::io::DesignPreview {
+            meshes: vec![tanit_engine::doc::MeshData {
                 name: "Saved triangle".into(),
                 positions: vec![0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0].into(),
                 triangles: vec![0, 1, 2].into(),
@@ -4295,15 +4286,15 @@ M30
             }],
         };
         let picture = saved_picture(preview).unwrap().picture;
-        assert_eq!(picture.size, solidcraft_engine::thumbnail::SIZE);
+        assert_eq!(picture.size, tanit_engine::thumbnail::SIZE);
         assert!(picture.pixels.iter().any(|p| u16::from(p.r()) > u16::from(p.g()) * 2));
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn repeated_large_preview_triangles_are_a_cache_miss_before_drawing() {
-        let preview = solidcraft_engine::io::DesignPreview {
-            meshes: vec![solidcraft_engine::doc::MeshData {
+        let preview = tanit_engine::io::DesignPreview {
+            meshes: vec![tanit_engine::doc::MeshData {
                 name: "Hostile overdraw".into(),
                 positions: vec![0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0].into(),
                 triangles: (0..10_000).flat_map(|_| [0, 1, 2]).collect(),
@@ -4373,7 +4364,7 @@ M30
             let mut queued = Request::new("queued.step", Kind::Open);
             queued.reply = Some(queued_tx);
             app.file_load.queued.push_back(queued);
-            let mut computed = solidcraft_engine_app::session();
+            let mut computed = tanit_engine_app::session();
             computed.execute("solid.box", &json!({"length":10,"width":10,"height":10})).unwrap();
             let made = Ok(Made { session: computed, result: Value::Null, thumbnail: false, configurations: None });
             // Both races: the result was queued before Cancel, or arrives afterwards.
@@ -4405,7 +4396,7 @@ M30
         let dir = std::env::temp_dir().join(format!("solidcraft-staged-step-selection-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("boxes.step").to_string_lossy().into_owned();
-        let mut source = solidcraft_engine_app::session();
+        let mut source = tanit_engine_app::session();
         for x in [0, 20] {
             source.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10, "corner": [x, 0, 0]})).unwrap();
         }
@@ -4435,7 +4426,7 @@ M30
         let dir = std::env::temp_dir().join(format!("solidcraft-staged-step-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("boxes.step").to_string_lossy().into_owned();
-        let mut part = solidcraft_engine_app::session();
+        let mut part = tanit_engine_app::session();
         for i in 0..6 {
             part.execute("solid.box", &serde_json::json!({"length": 10, "width": 10, "height": 10, "corner": [i * 20, 0, 0]})).unwrap();
         }
@@ -4494,7 +4485,7 @@ M30
     fn a_step_file_cadmpeg_reads_is_staged_by_its_reader() {
         let dir = std::env::temp_dir().join(format!("solidcraft-staged-cadmpeg-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = solidcraft_kernel::STEP_WASHER_PATH;
+        let path = tanit_kernel::STEP_WASHER_PATH;
         let request = |path: &str| {
             let mut r = Request::new(path, Kind::Insert);
             r.options.insert("reader".into(), serde_json::json!("cadmpeg"));
@@ -4519,7 +4510,7 @@ M30
         }
         assert_eq!(bodies(&app), 1, "{:?}", app.status);
         let import = app.session.doc.features.iter().find_map(|f| match &f.kind {
-            solidcraft_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
+            tanit_engine::doc::FeatureKind::Import { step, records, .. } => Some((step.is_empty(), records.is_some())),
             _ => None,
         });
         assert_eq!(import, Some((true, true)), "read by cadmpeg into records");
@@ -4554,14 +4545,14 @@ M30
         let dir = std::env::temp_dir().join(format!("solidcraft-staged-open-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("staged.sc").to_string_lossy().into_owned();
-        let step = solidcraft_kernel::STEP_CYLINDER_SEAM_PATH;
-        let mut part = solidcraft_engine_app::session();
+        let step = tanit_kernel::STEP_CYLINDER_SEAM_PATH;
+        let mut part = tanit_engine_app::session();
         part.execute("solid.box", &serde_json::json!({"length": 10, "width": 10, "height": 10})).unwrap();
         part.execute("file.insert_step", &serde_json::json!({"path": step})).unwrap();
         part.execute("component.activate", &serde_json::json!({"component": "root"})).unwrap();
         part.execute("solid.box", &serde_json::json!({"length": 5, "width": 5, "height": 5, "corner": [40, 0, 0]})).unwrap();
         part.execute("file.save", &serde_json::json!({"path": path, "cache": false})).unwrap();
-        let mut whole = solidcraft_engine_app::session();
+        let mut whole = tanit_engine_app::session();
         // Not keeping the model it evaluates (`reuse_import`), so the staged open below evaluates too.
         whole.execute("doc.open", &serde_json::json!({"path": path, "reuse_import": false})).unwrap();
         let names = |s: &Session| s.world_state().unwrap().bodies.iter().map(|b| b.name.clone()).collect::<Vec<_>>();
@@ -4622,15 +4613,15 @@ M30
         let dir = std::env::temp_dir().join(format!("solidcraft-staged-work-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("staged.sc").to_string_lossy().into_owned();
-        let step = solidcraft_kernel::STEP_CYLINDER_SEAM_PATH;
-        let mut part = solidcraft_engine_app::session();
+        let step = tanit_kernel::STEP_CYLINDER_SEAM_PATH;
+        let mut part = tanit_engine_app::session();
         part.execute("file.insert_step", &serde_json::json!({"path": step})).unwrap();
         part.execute("component.activate", &serde_json::json!({"component": "root"})).unwrap();
         part.execute("solid.box", &serde_json::json!({"length": 5, "width": 5, "height": 5, "corner": [40, 0, 0]})).unwrap();
         part.execute("file.save", &serde_json::json!({"path": path, "cache": false})).unwrap();
         // The insert above left this STEP text among the recent imports, and a staged open now
         // takes an import found there without reading the file: forget it, so this open reads.
-        solidcraft_kernel::forget_recent_step_imports();
+        tanit_kernel::forget_recent_step_imports();
 
         let ctx = crate::fonts::test_context();
         let mut app = SolveApp::new(Session::default(), Default::default());
@@ -4667,7 +4658,7 @@ M30
     /// are left alone.
     #[test]
     fn a_step_open_asks_for_a_history_folder_as_the_bar_groups() {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), crate::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), crate::Services::default());
         let asked = |app: &SolveApp, path: &str, folder: Option<bool>| {
             let mut options = serde_json::Map::new();
             if let Some(folder) = folder {
@@ -4705,9 +4696,9 @@ M30
     fn german_export_status_keeps_a_stitch_diagnostic_file_name() {
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.language = "de".into();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let path = stitch_path(&h.dir);
-        completed_open(&mut h.app, Request::new(&path, Kind::ExportDxf), solidcraft_engine_app::session());
+        completed_open(&mut h.app, Request::new(&path, Kind::ExportDxf), tanit_engine_app::session());
         let mut running = h.app.file_load.running.take().expect("the export is running");
         running.ready = Some(running.rx.recv().expect("the export finished"));
         land_now(&mut h.app, running);
@@ -4723,7 +4714,7 @@ M30
     fn german_recovered_status_keeps_a_stitch_diagnostic_file_name() {
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.language = "de".into();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let path = stitch_path(&h.dir);
         let request = Request::new(&path, Kind::Recover { id: "kept".into(), dir: None });
         recovered(&mut h.app, &request);
@@ -4738,9 +4729,9 @@ M30
     fn german_opened_behind_status_keeps_a_stitch_diagnostic_file_name() {
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.language = "de".into();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         let path = stitch_path(&h.dir);
-        completed_open(&mut h.app, Request::new(&path, Kind::Open), solidcraft_engine_app::session());
+        completed_open(&mut h.app, Request::new(&path, Kind::Open), tanit_engine_app::session());
         let mut running = h.app.file_load.running.take().expect("the open is running");
         running.ready = Some(running.rx.recv().expect("the open finished"));
         behind(&mut h.app, running);
@@ -4756,7 +4747,7 @@ M30
     fn german_status_translates_a_bare_stitch_diagnostic() {
         let mut h = crate::scenario::Harness::new();
         h.app.preferences.language = "de".into();
-        let _language = solidcraft_ui_text::scope("de");
+        let _language = tanit_ui_text::scope("de");
         h.app.set_status("Stitch result `A` remains open (boundary edges: 2).", true);
         assert_eq!(status_line(&h.app), "Das Ergebnis des Vernähens `A` bleibt offen (Randkanten: 2).");
     }
@@ -4784,7 +4775,7 @@ M30
         });
         let (reply, answer) = std::sync::mpsc::channel();
         app.file_load.import_question =
-            Some(solidcraft_engine::plugin::import_consent::Question { plugin: "Sample Importer".into(), folder: "/parts".into(), reply });
+            Some(tanit_engine::plugin::import_consent::Question { plugin: "Sample Importer".into(), folder: "/parts".into(), reply });
         let ctx = crate::fonts::test_context();
         ctx.run_ui(Default::default(), |ui| show_import_question(&mut app, ui.ctx())).drop_without_applying_deltas();
         assert!(app.viewport.dialog_rect.is_some());
@@ -4792,19 +4783,19 @@ M30
         let request = Request::new("next.step", Kind::Open);
         app.file_load.queued.push_back(request);
         app.file_load.cancel_running();
-        assert_eq!(answer.recv().unwrap(), solidcraft_engine::plugin::import_consent::Answer::Cancel);
+        assert_eq!(answer.recv().unwrap(), tanit_engine::plugin::import_consent::Answer::Cancel);
         assert!(app.file_load.import_question.is_none(), "canceling the open drops its question");
         start_staged(&mut app);
         assert_eq!(app.file_load.running.as_ref().unwrap().request.path, "next.step");
         let (sender, questions) = std::sync::mpsc::channel();
         let (reply, next_answer) = std::sync::mpsc::channel();
-        sender.send(solidcraft_engine::plugin::import_consent::Question { plugin: "Next Importer".into(), folder: "/next".into(), reply }).unwrap();
+        sender.send(tanit_engine::plugin::import_consent::Question { plugin: "Next Importer".into(), folder: "/next".into(), reply }).unwrap();
         app.file_load.import_questions = Some(questions);
         ctx.run_ui(Default::default(), |ui| show_import_question(&mut app, ui.ctx())).drop_without_applying_deltas();
         assert_eq!(app.file_load.import_question.as_ref().unwrap().plugin, "Next Importer");
         assert!(next_answer.try_recv().is_err(), "the next question needs its own answer");
         app.file_load.cancel_running();
-        assert_eq!(next_answer.recv().unwrap(), solidcraft_engine::plugin::import_consent::Answer::Cancel);
+        assert_eq!(next_answer.recv().unwrap(), tanit_engine::plugin::import_consent::Answer::Cancel);
     }
 
     #[test]
@@ -4830,7 +4821,7 @@ M30
         assert_eq!(queued.tab, None, "new_tab opens must not pin the caller's origin tab");
 
         // Switch to a different tab and make the active tab non-quiet (sketch open).
-        crate::documents::open_tab_behind(&mut app, solidcraft_engine_app::session()).unwrap();
+        crate::documents::open_tab_behind(&mut app, tanit_engine_app::session()).unwrap();
         crate::documents::switch(&mut app, 1);
         assert_ne!(app.docs.current_tab(), origin_tab);
         app.run("sketch.create", json!({"plane": "XY"})).unwrap();
@@ -4850,7 +4841,7 @@ M30
             built: None,
             provisional: Default::default(),
             staged: None,
-            ready: Some(Ok(Made { session: solidcraft_engine_app::session(), result: json!({"ok": true}), thumbnail: false, configurations: None })),
+            ready: Some(Ok(Made { session: tanit_engine_app::session(), result: json!({"ok": true}), thumbnail: false, configurations: None })),
             sketch: None,
             request,
         };
@@ -4914,12 +4905,7 @@ M30
             built: None,
             provisional: Default::default(),
             staged: None,
-            ready: Some(Ok(Made {
-                session: solidcraft_engine_app::session(),
-                result: json!({"updated": 1}),
-                thumbnail: false,
-                configurations: None,
-            })),
+            ready: Some(Ok(Made { session: tanit_engine_app::session(), result: json!({"updated": 1}), thumbnail: false, configurations: None })),
             sketch: None,
         };
         assert!(matches!(landing(&app, &r), Land::Wait));
@@ -4977,7 +4963,7 @@ M30
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("part.solidcraft");
-        let mut src = solidcraft_engine_app::session();
+        let mut src = tanit_engine_app::session();
         src.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
         src.execute("file.save_as", &json!({"path": path})).unwrap();
 
@@ -5009,7 +4995,7 @@ M30
         );
 
         // Cancelling the request ticket must succeed as Stopped (not Running refusal) and stop `file_load`.
-        assert_eq!(ticket.cancel(), solidcraft_control::Cancel::Stopped { writes_file: false });
+        assert_eq!(ticket.cancel(), tanit_control::Cancel::Stopped { writes_file: false });
         tick(&mut app, &ctx);
 
         let reply = reply_rx.try_recv().expect("cancelled file_load answers reply promptly");

@@ -1,7 +1,7 @@
 //! `solid.extrude`'s New Component operation, made and edited.
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use crate::Session;
 
@@ -30,7 +30,7 @@ fn one_profile() -> Session {
 }
 
 fn volume(s: &Session, body: &str) -> f64 {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
+    tanit_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
 }
 
 fn close(a: f64, b: f64) -> bool {
@@ -75,7 +75,7 @@ fn new_component_holds_every_new_body_follows_parameters_and_reopens() {
     assert!(close(volume(&s, "Body1"), 1800.0) && close(volume(&s, "Body2"), 900.0));
     assert_eq!(component_of(&s, "Body2"), component);
 
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(component_of(&reopened, "Body1"), component);
     assert!(close(volume(&reopened, "Body1"), 1800.0));
     assert_eq!(reopened.doc.component_started_by(reopened.doc.find_feature("E").unwrap().id), Some(component));
@@ -105,7 +105,7 @@ fn new_component_gets_a_default_name_and_goes_under_the_active_component() {
     assert_eq!(s.active_component, owner);
     assert_eq!(component_of(&s, "Body1"), component);
     // The sketch is the root's, so the body stands where it was drawn.
-    let bbox = solidcraft_kernel::measure(&s.world_state().unwrap().body("Body1").unwrap().body).unwrap().bbox;
+    let bbox = tanit_kernel::measure(&s.world_state().unwrap().body("Body1").unwrap().body).unwrap().bbox;
     assert!(close(bbox.min.x, 0.0) && close(bbox.max.x, 20.0), "{bbox:?}");
 }
 
@@ -272,7 +272,7 @@ fn leaving_a_turned_component_is_refused_when_only_the_turn_differs() {
     run(&mut s, "sketch.finish", json!({}));
     let component = run(&mut s, "solid.extrude", json!({"distance": 5, "operation": "new_component", "name": "E"}))["component"].as_u64().unwrap();
     let occurrence = s.doc.occurrence_of(component).unwrap().id;
-    let body = |s: &Session| solidcraft_kernel::measure(&s.world_state().unwrap().body("Body1").unwrap().body).unwrap();
+    let body = |s: &Session| tanit_kernel::measure(&s.world_state().unwrap().body("Body1").unwrap().body).unwrap();
     let drawn = body(&s);
     run(&mut s, "occurrence.ground", json!({"occurrence": occurrence, "grounded": false}));
     // Half a turn about the middle of the L's box: same volume, area and box.
@@ -319,7 +319,7 @@ fn leaving_a_component_that_a_history_step_turned_and_turned_back_is_refused() {
         run(&mut s, "occurrence.move", json!({"occurrence": occurrence, "axis": [0, 0, 1], "angle": angle, "capture": false}));
         run(&mut s, "component.capture_position", json!({}));
     }
-    assert_eq!(s.doc.features.iter().filter(|f| matches!(f.kind, solidcraft_doc::FeatureKind::CapturePosition { .. })).count(), 2);
+    assert_eq!(s.doc.features.iter().filter(|f| matches!(f.kind, tanit_doc::FeatureKind::CapturePosition { .. })).count(), 2);
     // It ends where it began, so only the history shows the turn.
     assert_eq!(s.doc.occurrence_of(component).unwrap().transform.iter().flatten().filter(|x| x.abs() > 1e-9).count(), 4);
     let before = s.doc.to_json();
@@ -345,7 +345,7 @@ fn a_moved_part_inside_the_component_does_not_keep_the_extrude_in_it() {
     );
     run(&mut s, "component.capture_position", json!({}));
     let step = s.doc.features.iter().find_map(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::CapturePosition { moves, .. } => Some(moves.clone()),
+        tanit_doc::FeatureKind::CapturePosition { moves, .. } => Some(moves.clone()),
         _ => None,
     });
     let moves = step.unwrap();
@@ -390,7 +390,7 @@ fn a_revolve_in_a_new_component_follows_the_component_save_and_undo() {
     assert_eq!(component_of(&s, "Body1"), component);
     assert!((volume(&s, "Body1") - RING).abs() < 1.0, "{}", volume(&s, "Body1"));
 
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(component_of(&reopened, "Body1"), component);
     assert_eq!(reopened.doc.component_started_by(reopened.doc.find_feature("R").unwrap().id), Some(component));
 
@@ -537,7 +537,7 @@ fn new_component_round_trip(mut s: Session, command: &str, params: &dyn Fn(Value
     assert_eq!(component_of(&s, body), component);
     assert!((volume(&s, body) - volume_of_body).abs() < 1.0, "{}", volume(&s, body));
 
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(component_of(&reopened, body), component);
     assert_eq!(reopened.doc.component_started_by(reopened.doc.find_feature(feature).unwrap().id), Some(component));
 
@@ -575,7 +575,7 @@ fn a_sweep_or_loft_that_joins_or_cuts_refuses_new_component_true() {
     let mut s = loft_setup();
     let err = s.execute("solid.loft", &loft_params(json!({"operation": "join", "new_component": true}))).unwrap_err();
     assert!(err.to_string().contains("new_component"), "{err}");
-    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, solidcraft_doc::FeatureKind::Loft { .. })));
+    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, tanit_doc::FeatureKind::Loft { .. })));
     let mut s = sweep_setup();
     let err = s.execute("solid.sweep", &sweep_params(json!({"operation": "cut", "new_component": true}))).unwrap_err();
     assert!(err.to_string().contains("new_component"), "{err}");
@@ -696,7 +696,7 @@ fn a_pipe_thicken_or_fill_that_joins_refuses_new_component_true() {
     let mut s = lens_setup();
     let err = s.execute("solid.boundary_fill", &fill_params(json!({"operation": "join", "new_component": true}))).unwrap_err();
     assert!(err.to_string().contains("new_component"), "{err}");
-    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, solidcraft_doc::FeatureKind::BoundaryFill { .. })));
+    assert!(s.doc.features.iter().all(|f| !matches!(f.kind, tanit_doc::FeatureKind::BoundaryFill { .. })));
     let mut s = sheet_setup();
     let err = s.execute("surface.thicken", &thicken_params(json!({"operation": "cut", "new_component": true}))).unwrap_err();
     assert!(err.to_string().contains("new_component"), "{err}");
@@ -720,7 +720,7 @@ fn finish_form_can_start_a_new_component_and_an_edit_can_leave_and_return() {
     let body = s.model.state().bodies[0].name.clone();
     assert_eq!(component_of(&s, &body), component);
 
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert_eq!(reopened.doc.component_started_by(feature), Some(component));
 
     // Saying nothing about the component keeps it.

@@ -1,6 +1,6 @@
 use serde_json::json;
-use solidcraft_ui_intent::*;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_ui_intent::*;
 
 fn id(path: &str) -> NodeId {
     NodeId::new(path).unwrap()
@@ -423,7 +423,7 @@ fn hostile_json_never_panics() {
 
 #[test]
 fn tool_form_ids_are_scoped_to_their_parent_even_when_the_parent_is_closed() {
-    use solidcraft_ui_intent::form::{Field, validate};
+    use tanit_ui_intent::form::{Field, validate};
 
     let valid = [
         Field::section("first", "Side", true, vec![Field::hint("distance", "Depth")]),
@@ -438,7 +438,7 @@ fn tool_form_ids_are_scoped_to_their_parent_even_when_the_parent_is_closed() {
 
 #[test]
 fn a_host_can_edit_a_field_by_semantic_identity_without_a_widget_or_its_label() {
-    use solidcraft_ui_intent::form::{Element, Field, Numeric, validate};
+    use tanit_ui_intent::form::{Element, Field, Numeric, validate};
 
     let mut start = 2.0;
     let mut end = 7.0;
@@ -463,7 +463,7 @@ fn a_host_can_edit_a_field_by_semantic_identity_without_a_widget_or_its_label() 
 
 #[test]
 fn action_groups_reject_ambiguous_intent_targets() {
-    use solidcraft_ui_intent::form::{Control, Field, validate};
+    use tanit_ui_intent::form::{Control, Field, validate};
     let (mut apply, mut remove) = (false, false);
     let buttons = vec![("apply", "Apply", true, &mut apply), ("apply", "Remove", true, &mut remove)];
     assert!(validate(&[Field::control("actions", Control::Actions { buttons })]).is_err());
@@ -471,7 +471,7 @@ fn action_groups_reject_ambiguous_intent_targets() {
 
 #[test]
 fn tool_accept_requires_a_named_action_and_an_idle_valid_draft() {
-    use solidcraft_ui_intent::tool::ToolActions;
+    use tanit_ui_intent::tool::ToolActions;
     let ready = ToolActions::confirm(true);
     assert!(ready.can_accept());
     assert!(!ToolActions { valid: false, ..ready }.can_accept());
@@ -482,7 +482,7 @@ fn tool_accept_requires_a_named_action_and_an_idle_valid_draft() {
 
 #[test]
 fn choice_labels_remain_bound_to_their_own_targets_and_icons() {
-    use solidcraft_ui_intent::form::{Control, Field, validate};
+    use tanit_ui_intent::form::{Control, Field, validate};
     let names = ["first", "second"];
     let mut selected = 0;
     for (targets, valid) in [(&[][..], true), (&["one", "two"][..], true), (&["one"][..], false), (&["one", "one"][..], false)] {
@@ -503,7 +503,7 @@ fn choice_labels_remain_bound_to_their_own_targets_and_icons() {
 
 #[test]
 fn reference_cards_scope_fields_and_leading_actions_to_the_selected_object() {
-    use solidcraft_ui_intent::form::{Control, Element, Field, IconAction, validate};
+    use tanit_ui_intent::form::{Control, Element, Field, IconAction, validate};
 
     let (mut hovered, mut swap) = (false, false);
     let mut corner = 1;

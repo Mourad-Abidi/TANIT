@@ -1,7 +1,7 @@
 //! New-design defaults, with inline precision specimens.
 use super::*;
-use solidcraft_engine::doc::{display_units, expr};
-use solidcraft_ui_kit::BackingTooltipExt as _;
+use tanit_engine::doc::{display_units, expr};
+use tanit_ui_kit::BackingTooltipExt as _;
 
 pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();
@@ -132,7 +132,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         });
         // When SMLib's full check runs while features are computed (`diagnostics.validation`).
         ui_kit::settings_section(ui, "validation", tr!(app, "prefs.validation"), |ui| {
-            use solidcraft_engine::kernel::Validation;
+            use tanit_engine::kernel::Validation;
             let label = |v: &Validation| match v {
                 Validation::EachStep => "prefs.validation.each_step",
                 Validation::EachFeature => "prefs.validation.each_feature",
@@ -181,7 +181,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                     }
                     let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
                     // Choose File… at the right, as the folder rows' Browse; the dropdown fills the rest.
-                    ui_kit::row(ui, solidcraft_ui_text::tr_by_id(label), |ui| {
+                    ui_kit::row(ui, tanit_ui_text::tr_by_id(label), |ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if can_browse {
                                 let response = ui_kit::button(ui, tr!("ui.template_file_choose"), ui_kit::Button::Normal);
@@ -204,7 +204,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
                     });
                 }
                 if let Some(assembly) = browse {
-                    app.pick_open_for(&[solidcraft_engine::io::TEMPLATE_EXT, solidcraft_engine::io::DRAWING_EXT, "json"], move |app, path| {
+                    app.pick_open_for(&[tanit_engine::io::TEMPLATE_EXT, tanit_engine::io::DRAWING_EXT, "json"], move |app, path| {
                         // Preferences closed (Cancel or OK) while the dialog was open: its answer
                         // belongs to nothing any more.
                         if !app.prefs_window.shell.open {
@@ -368,7 +368,7 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             });
         });
         ui_kit::settings_section(ui, "weld_symbol_standard", tr!(app, "ui.weld.standard"), |ui| {
-            let ids = solidcraft_engine::doc::weld::SYMBOL_STANDARDS;
+            let ids = tanit_engine::doc::weld::SYMBOL_STANDARDS;
             let labels = [tr!(app, "ui.weld.standard.iso_a"), tr!(app, "ui.weld.standard.iso_b"), tr!(app, "ui.weld.standard.aws")];
             let mut selected = ids.iter().position(|id| *id == app.preferences.weld_symbol_standard).unwrap_or(0);
             let locked = app.policy.locks("weld_symbol_standard");

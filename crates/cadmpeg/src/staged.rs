@@ -67,7 +67,7 @@ pub(crate) fn name_unnamed_products(step: String, file: &str) -> String {
     if stem.trim().is_empty() || !step.contains(PLACEHOLDER) {
         return step;
     }
-    match solidcraft_kernel::step_string(&stem) {
+    match tanit_kernel::step_string(&stem) {
         Some(name) => step.replace(PLACEHOLDER, &name),
         None => step,
     }
@@ -106,7 +106,7 @@ fn restate_swept_surfaces(ir: &mut CadIr) {
 /// A STEP file (`name`) read by cadmpeg's STEP decoder into records written by `system`, as the
 /// files [`crate::import`] reads are, its colours kept, with what cadmpeg could not bring over.
 /// The caller normalises the header and names the program from it.
-pub fn step_records(name: &str, bytes: &[u8], system: &str, max_bytes: u64) -> Result<(solidcraft_kernel::ImportRecords, Vec<String>), String> {
+pub fn step_records(name: &str, bytes: &[u8], system: &str, max_bytes: u64) -> Result<(tanit_kernel::ImportRecords, Vec<String>), String> {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     let (codec, decoded) = decode(name, &ext, bytes, &["step"], max_bytes)?;
     let (ir, report, _) = decoded.into_parts();
@@ -118,7 +118,7 @@ pub fn step_records(name: &str, bytes: &[u8], system: &str, max_bytes: u64) -> R
 /// `model` written as a STEP AP242 file by cadmpeg's STEP writer, as [`crate::export`] writes the
 /// other formats.
 pub fn export_step(model: &crate::ExportModel, options: &crate::ExportOptions) -> Result<crate::Exported, crate::ExchangeError> {
-    solidcraft_kernel::guard("cadmpeg STEP export", || Ok(crate::export_write::write(model, crate::export_write::Target::Step, options)))
+    tanit_kernel::guard("cadmpeg STEP export", || Ok(crate::export_write::write(model, crate::export_write::Target::Step, options)))
         .unwrap_or_else(|e| Err(crate::ExchangeError::Internal(e.to_string())))
 }
 

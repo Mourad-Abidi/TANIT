@@ -139,7 +139,7 @@ fn vents() -> Value {
 
 #[cfg(test)]
 mod tests {
-    use solidcraft_geom::MeshGeom;
+    use tanit_geom::MeshGeom;
 
     /// Refs #11296: an open line becomes a sheet, then a solid by extruding its face.
     #[test]
@@ -247,7 +247,7 @@ mod tests {
             if let Some(expected) = expected {
                 let state = session.model.state();
                 assert_eq!(state.bodies.len(), 1);
-                let volume = solidcraft_kernel::measure(&state.bodies[0].body).unwrap().volume;
+                let volume = tanit_kernel::measure(&state.bodies[0].body).unwrap().volume;
                 assert!((volume - expected).abs() < 0.01, "{feature}: {volume} vs {expected}");
             }
         }
@@ -261,14 +261,14 @@ mod tests {
             .doc
             .features
             .iter()
-            .find(|feature| feature.name == "Boss" && matches!(feature.kind, solidcraft_doc::FeatureKind::Sketch { .. }))
+            .find(|feature| feature.name == "Boss" && matches!(feature.kind, tanit_doc::FeatureKind::Sketch { .. }))
             .unwrap()
             .id;
         let bore = session
             .doc
             .features
             .iter()
-            .find(|feature| feature.name == "Bore" && matches!(feature.kind, solidcraft_doc::FeatureKind::Sketch { .. }))
+            .find(|feature| feature.name == "Bore" && matches!(feature.kind, tanit_doc::FeatureKind::Sketch { .. }))
             .unwrap()
             .id;
         session.execute("parameters.change", &serde_json::json!({"name":"thickness","expression":"12 mm"})).unwrap();
@@ -278,17 +278,17 @@ mod tests {
         let world = session.world_state().unwrap();
         let plate = world.body("Plate").unwrap().mesh();
         assert!((plate.bounds().max.z - 26.).abs() < 1e-6);
-        assert!(plate.contains(solidcraft_kernel::api::record::Vec3::new(5., 25., 10.)));
-        assert!(plate.contains(solidcraft_kernel::api::record::Vec3::new(40., 35., 24.)));
-        assert!(!plate.contains(solidcraft_kernel::api::record::Vec3::new(40., 25., 24.)));
-        assert!(!plate.contains(solidcraft_kernel::api::record::Vec3::new(40., 25., 2.)));
-        assert!(plate.contains(solidcraft_kernel::api::record::Vec3::new(40., 35., 2.)));
-        let reopened = crate::Session::new(solidcraft_doc::Document::from_json(&session.doc.to_json()).unwrap());
+        assert!(plate.contains(tanit_kernel::api::record::Vec3::new(5., 25., 10.)));
+        assert!(plate.contains(tanit_kernel::api::record::Vec3::new(40., 35., 24.)));
+        assert!(!plate.contains(tanit_kernel::api::record::Vec3::new(40., 25., 24.)));
+        assert!(!plate.contains(tanit_kernel::api::record::Vec3::new(40., 25., 2.)));
+        assert!(plate.contains(tanit_kernel::api::record::Vec3::new(40., 35., 2.)));
+        let reopened = crate::Session::new(tanit_doc::Document::from_json(&session.doc.to_json()).unwrap());
         assert!((reopened.model.state().sketch(bore).unwrap().plane.origin.z - 26.).abs() < 1e-6);
         let reopened_world = reopened.world_state().unwrap();
         let reopened_plate = reopened_world.body("Plate").unwrap().mesh();
-        assert!(!reopened_plate.contains(solidcraft_kernel::api::record::Vec3::new(40., 25., 2.)));
-        assert!(reopened_plate.contains(solidcraft_kernel::api::record::Vec3::new(40., 35., 2.)));
+        assert!(!reopened_plate.contains(tanit_kernel::api::record::Vec3::new(40., 25., 2.)));
+        assert!(reopened_plate.contains(tanit_kernel::api::record::Vec3::new(40., 35., 2.)));
     }
 
     /// Every built-in sample builds without a failing feature or joint, and without a panic on

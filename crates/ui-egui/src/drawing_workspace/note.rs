@@ -1,11 +1,11 @@
 //! Placement and editing of plain-text sheet notes.
 use cad_values::Vec2;
 use serde_json::json;
-use solidcraft_engine::{
+use tanit_engine::{
     doc::ids,
     geom::cell::{HAlign, MAX_TEXT_BYTES, Part},
 };
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 use super::close_panel;
 use crate::{
@@ -78,7 +78,7 @@ pub(super) fn editor(app: &mut SolveApp, ui: &mut egui::Ui, selected: Option<u64
                 crate::scenario::publish_rect("drawing:note:text", field.rect);
                 valid = ready(&draft.text);
             }
-            let mut labels = ALIGNS.map(|(_, _, key, _)| solidcraft_ui_text::tr_by_id(key)).to_vec();
+            let mut labels = ALIGNS.map(|(_, _, key, _)| tanit_ui_text::tr_by_id(key)).to_vec();
             let mut targets = ALIGNS.map(|(.., target)| target).to_vec();
             if draft.legacy {
                 labels.push(tr!("ui.drawing_note.align_saved"));
@@ -138,7 +138,7 @@ pub(crate) fn on_sheet(app: &mut SolveApp, painter: &egui::Painter, at: crate::d
     let fresh =
         draft.shown.as_ref().is_some_and(|(text, at, on, align, _)| *text == draft.text && *at == point && *on == sheet && *align == draft.align);
     if !fresh {
-        let marks = solidcraft_engine::drawing_scene::note_preview_scene(&app.session, &params)
+        let marks = tanit_engine::drawing_scene::note_preview_scene(&app.session, &params)
             .ok()
             .map(|scene| crate::drawing_sheet_page::Marks::of(&scene, 0, PREVIEW_TOLERANCE_MM));
         draft.shown = Some((draft.text.clone(), point, sheet, draft.align, marks));

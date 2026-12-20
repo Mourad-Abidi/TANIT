@@ -7,7 +7,7 @@
 use std::f64::consts::PI;
 
 use serde_json::{Value, json};
-use solidcraft_doc::{FeatureKind, SweepRail};
+use tanit_doc::{FeatureKind, SweepRail};
 
 use crate::Session;
 
@@ -43,7 +43,7 @@ fn setup() -> Session {
 }
 
 fn volume(s: &Session, body: &str) -> f64 {
-    solidcraft_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
+    tanit_kernel::measure(&s.world_state().unwrap().body(body).unwrap().body).unwrap().volume
 }
 
 fn loft(s: &mut Session, sections: [&str; 2], body: &str, extra: Value) -> Result<Value, String> {
@@ -66,12 +66,12 @@ fn circles_lofted_along_a_quarter_circle_make_a_quarter_torus() {
     let path = s.doc.find_feature("Path").unwrap().id;
     match &s.doc.find_feature("Bent").unwrap().kind {
         FeatureKind::Loft { centerline, rails, .. } => {
-            assert_eq!(centerline, &Some(SweepRail { sketch: solidcraft_doc::SketchId(path), curves: vec!["quarter".into()] }));
+            assert_eq!(centerline, &Some(SweepRail { sketch: tanit_doc::SketchId(path), curves: vec!["quarter".into()] }));
             assert!(rails.is_empty());
         }
         k => panic!("{k:?}"),
     }
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((volume(&reopened, "Elbow") - built).abs() < 1e-9 * want);
 }
 
@@ -137,7 +137,7 @@ fn a_single_rail_through_the_sections_middles_is_followed_as_the_centerline() {
         }
         k => panic!("{k:?}"),
     }
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     assert!((volume(&reopened, "Elbow") - built).abs() < 1e-9 * want);
     // A rail that starts on Start's outline guides the loft: it is not a centerline.
     let guided = loft(&mut s, ["Start", "End"], "Guided", json!({"rails": [{"sketch": "Side", "curves": ["rail"]}]}));

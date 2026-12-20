@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use solidcraft_doc::Document;
+use tanit_doc::Document;
 
 use super::CommandSpec;
 use crate::{Session, Snapshot};
@@ -153,8 +153,8 @@ pub(crate) struct Entry {
 /// records).
 #[derive(Clone, Default, PartialEq)]
 pub(crate) struct Pending {
-    moves: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
-    exploded: std::collections::BTreeMap<u64, solidcraft_doc::Mat>,
+    moves: std::collections::BTreeMap<u64, tanit_doc::Mat>,
+    exploded: std::collections::BTreeMap<u64, tanit_doc::Mat>,
     records: Vec<crate::PendingMoveRecord>,
     joint_bases: std::collections::BTreeMap<u64, (Vec<f64>, Vec<Option<String>>)>,
 }

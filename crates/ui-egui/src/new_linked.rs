@@ -22,12 +22,12 @@ fn new_with_extension(app: &mut SolveApp, extension: &'static str) {
 
 /// File › New Part: a design saved as `.scprt`.
 pub(crate) fn new_part(app: &mut SolveApp) {
-    new_with_extension(app, solidcraft_engine::io::PART_EXT);
+    new_with_extension(app, tanit_engine::io::PART_EXT);
 }
 
 /// File › New Assembly: a design saved as `.scasm`.
 pub(crate) fn new_assembly(app: &mut SolveApp) {
-    new_with_extension(app, solidcraft_engine::io::ASSEMBLY_EXT);
+    new_with_extension(app, tanit_engine::io::ASSEMBLY_EXT);
 }
 
 /// File › New Drawing File: pick the part or assembly file to draw, then make its drawing file.
@@ -35,7 +35,7 @@ pub(crate) fn new_drawing_file(app: &mut SolveApp) {
     if app.file_picker_busy() {
         return;
     }
-    app.pick_open_for(&solidcraft_engine::io::DESIGN_EXTS, |app, path| {
+    app.pick_open_for(&tanit_engine::io::DESIGN_EXTS, |app, path| {
         if let Some(path) = path {
             make_drawing_file(app, &path);
         }
@@ -49,7 +49,7 @@ pub(crate) fn drawing_file_for(design: &str, another: bool) -> String {
     let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let named = |n: usize| {
         let name = if n < 2 { stem.clone() } else { format!("{stem} {n}") };
-        file.with_file_name(format!("{name}.{}", solidcraft_engine::io::DRAWING_EXT))
+        file.with_file_name(format!("{name}.{}", tanit_engine::io::DRAWING_EXT))
     };
     let first = named(1);
     if !another {
@@ -97,7 +97,7 @@ pub(crate) fn after_open(app: &mut SolveApp) {
         app.run("drawing.create", json!({})).and_then(|made| app.run("drawing.save_file", json!({"path": drawing})).map(|saved| (made, saved)));
     match made {
         Ok((made, saved)) => {
-            if let Some(id) = made["id"].as_str().and_then(solidcraft_engine::doc::ids::decode) {
+            if let Some(id) = made["id"].as_str().and_then(tanit_engine::doc::ids::decode) {
                 crate::drawing_workspace::show_drawing_file(app, id);
             }
             let written = saved["path"].as_str().unwrap_or(&drawing).to_string();
@@ -199,7 +199,7 @@ mod tests {
         assert!(crate::drawing_workspace::active(&h.app) && h.app.session.open_drawing.is_some());
         assert!(!h.app.session.is_dirty(), "a new drawing kept in its own file leaves nothing to save");
         h.app.run("file.save", json!({})).unwrap();
-        assert!(solidcraft_engine::io::read_design(&std::fs::read(&part).unwrap()).unwrap().drawings.is_empty());
+        assert!(tanit_engine::io::read_design(&std::fs::read(&part).unwrap()).unwrap().drawings.is_empty());
 
         make_drawing_file(&mut h.app, &part);
         assert_eq!(h.app.existing_drawing, Some((part.clone(), drawing.to_string_lossy().into_owned())), "asks first");

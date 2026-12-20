@@ -8,7 +8,6 @@
 pub mod annotations;
 pub mod appearance;
 pub mod appearance_pack;
-pub mod project_model;
 mod assembly;
 pub mod bend_notes;
 pub mod blob;
@@ -18,6 +17,7 @@ pub mod bom;
 mod browser_tree;
 pub mod newer_file;
 pub mod pbr_appearance;
+pub mod project_model;
 pub use body_transfer::valid_transfer_matrix;
 pub use body_transfer::validate_body_transfer;
 pub mod canvas;
@@ -193,7 +193,7 @@ pub mod tolerance;
 pub mod weld_beads;
 pub mod weld_follow;
 // The weld builders live in solidcraft-feature-weld; doc keeps the paths they always had.
-pub use solidcraft_feature_weld::{
+pub use tanit_feature_weld::{
     weld, weld_build, weld_edge, weld_fillet, weld_fillet_apart, weld_flare, weld_float, weld_fusion, weld_groove, weld_groove_bent,
     weld_groove_revolved, weld_joints, weld_passes, weld_plug, weld_process, weld_projection, weld_seam, weld_spot, weld_stake, weld_stud,
     weld_surfacing, weld_symbol_place, weld_tab_slot, weld_tack, weld_tolerance,
@@ -379,9 +379,9 @@ pub use shaft_spline::SplineMaster;
 pub use shaft_spline::SplineNumbers;
 pub use shaft_spline::SplinePlan;
 pub use shaft_spline::SplineRefusal;
-pub use solidcraft_feature_sheet_metal as develop;
-pub use solidcraft_kernel as kernel;
-pub use solidcraft_sketch as sketch;
+pub use tanit_feature_sheet_metal as develop;
+pub use tanit_kernel as kernel;
+pub use tanit_sketch as sketch;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum DocError {
@@ -394,9 +394,9 @@ pub enum DocError {
     #[error("unknown {0}")]
     Unknown(String),
     #[error(transparent)]
-    Sketch(#[from] solidcraft_sketch::SketchError),
+    Sketch(#[from] tanit_sketch::SketchError),
     #[error(transparent)]
-    Kernel(#[from] solidcraft_kernel::KernelError),
+    Kernel(#[from] tanit_kernel::KernelError),
     /// A stored reference (a face or edge name, a piece of a split face) no longer finds exactly
     /// what it named: the feature using it fails, and the user picks it again. `feature` is
     /// empty until the evaluation of the feature fills it in ([`DocError::in_feature`]).

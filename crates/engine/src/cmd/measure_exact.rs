@@ -10,12 +10,12 @@
 //! the mesh's holes are too small and the face reads too big.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::{Mesh, UnitVec3};
-use solidcraft_kernel::api::eval::{CurveEval as _, RecordEval as _};
-use solidcraft_kernel::api::record::Vec3;
-use solidcraft_kernel::api::record::brep::Curve;
-use solidcraft_kernel::{Body, FaceSurface};
+use tanit_geom::prelude::*;
+use tanit_geom::{Mesh, UnitVec3};
+use tanit_kernel::api::eval::{CurveEval as _, RecordEval as _};
+use tanit_kernel::api::record::Vec3;
+use tanit_kernel::api::record::brep::Curve;
+use tanit_kernel::{Body, FaceSurface};
 
 /// The area of the patch of faces `patch` of `body`, worked out on the surface behind
 /// them: a flat patch, a cylinder's band, or on a sphere, cone or torus the sum of the faces'
@@ -23,7 +23,7 @@ use solidcraft_kernel::{Body, FaceSurface};
 /// bore through the wall) is that sum as well (#32385). `None` where the surface does not
 /// give one, and the caller keeps the measure of the mesh.
 pub(crate) fn patch_area(body: &Body, mesh: &Mesh, patch: &[usize]) -> Option<f64> {
-    match solidcraft_kernel::face_surface(body, *patch.first()?)? {
+    match tanit_kernel::face_surface(body, *patch.first()?)? {
         FaceSurface::Plane { normal, point } => flat_patch(body, patch, normal, point),
         FaceSurface::Cylinder { origin, axis, radius } => {
             cylinder_band(body, mesh, patch, origin, axis, radius).or_else(|| surface_faces(body, patch, radius * 1e-6))
@@ -82,7 +82,7 @@ fn flat_patch(body: &Body, patch: &[usize], normal: UnitVec3, point: Vec3) -> Op
     let frame = PlaneFrame::new(normal, point)?;
     let mut total = 0.0;
     for &face in patch {
-        match solidcraft_kernel::face_surface(body, face)? {
+        match tanit_kernel::face_surface(body, face)? {
             FaceSurface::Plane { normal: n, point: p }
                 if n.vec().dot(frame.normal).abs() >= 1.0 - 1e-9 && (p - point).dot(frame.normal).abs() <= tol => {}
             _ => return None,
@@ -129,7 +129,7 @@ fn edge_sweep(body: &Body, edge: usize, forward: bool, frame: &PlaneFrame, tol: 
         let ((ax, ay), (bx, by)) = (frame.point(a), frame.point(b));
         0.5 * (ax * by - bx * ay)
     };
-    if let Some(c) = solidcraft_kernel::edge_circle(body, edge) {
+    if let Some(c) = tanit_kernel::edge_circle(body, edge) {
         let along = c.axis.vec().dot(frame.normal);
         if along.abs() < 1.0 - 1e-9 || (c.center - frame.origin).dot(frame.normal).abs() > tol {
             return None;
@@ -142,7 +142,7 @@ fn edge_sweep(body: &Body, edge: usize, forward: bool, frame: &PlaneFrame, tol: 
     let e = body.edge_exact(edge)?;
     let e_tolerance = body.edge_tolerance(edge)?;
     if matches!(e.curve, Curve::Line { .. }) {
-        let c = solidcraft_kernel::record_eval().curve(e.parameters()).ok()?;
+        let c = tanit_kernel::record_eval().curve(e.parameters()).ok()?;
         let [t0, t1] = e.interval;
         let (a, b) = (c.point(t0)?, c.point(t1)?);
         let off = |p: Vec3| (p - frame.origin).dot(frame.normal).abs() > tol.max(e_tolerance);
@@ -151,7 +151,7 @@ fn edge_sweep(body: &Body, edge: usize, forward: bool, frame: &PlaneFrame, tol: 
         }
         return Some(if forward { triangle(a, b) } else { triangle(b, a) });
     }
-    let c = solidcraft_kernel::record_eval().curve(e.parameters()).ok()?;
+    let c = tanit_kernel::record_eval().curve(e.parameters()).ok()?;
     let [t0, t1] = e.interval;
     let h = (t1 - t0) / SWEEP_PANELS as f64;
     let mut swept = 0.0;
@@ -263,7 +263,7 @@ fn straight_along(body: &Body, edge: usize, axis: UnitVec3) -> bool {
     if !matches!(e.curve, Curve::Line { .. }) {
         return false;
     }
-    let Ok(c) = solidcraft_kernel::record_eval().curve(e.parameters()) else { return false };
+    let Ok(c) = tanit_kernel::record_eval().curve(e.parameters()) else { return false };
     let [t0, t1] = e.interval;
     let (Some(a), Some(b)) = (c.point(t0), c.point(t1)) else { return false };
     (b - a).normalized().is_some_and(|d| d.dot(axis.vec()).abs() >= 1.0 - 1e-9)
@@ -278,7 +278,7 @@ fn cylinder_band(body: &Body, mesh: &Mesh, patch: &[usize], origin: Vec3, axis: 
     let tol = radius * 1e-6;
     // The whole patch lies on one cylinder.
     for f in patch {
-        match solidcraft_kernel::face_surface(body, *f)? {
+        match tanit_kernel::face_surface(body, *f)? {
             FaceSurface::Cylinder { origin: o, axis: a, radius: r } => {
                 if (r - radius).abs() > tol || o.dist(origin) > tol || a.vec().dot(axis.vec()).abs() < 1.0 - 1e-9 {
                     return None;
@@ -293,7 +293,7 @@ fn cylinder_band(body: &Body, mesh: &Mesh, patch: &[usize], origin: Vec3, axis: 
         // An edge that is not a circle but a straight line along the axis (a seam, a straight
         // cut along the band) leaves the turn of the band to its rims alone. Any other edge
         // (the saddle rim of a bore through the wall) cuts the band: not ours to measure.
-        let Some(circle) = solidcraft_kernel::edge_circle(body, edge) else {
+        let Some(circle) = tanit_kernel::edge_circle(body, edge) else {
             if straight_along(body, edge, axis) {
                 continue;
             }
@@ -332,18 +332,18 @@ fn cylinder_band(body: &Body, mesh: &Mesh, patch: &[usize], origin: Vec3, axis: 
 
 /// The area of a patch of faces on one curved surface: the sum of its faces' exact areas, each
 /// from the kernel ([`face_area`]). Every face must lie on the first face's surface within `tol`
-/// inside the body's box ([`solidcraft_kernel::same_surface`]); `None` otherwise, or where the
+/// inside the body's box ([`tanit_kernel::same_surface`]); `None` otherwise, or where the
 /// kernel gives a face no area. The display mesh's chords run inside the curve, so its sum
 /// falls short (#22556, #32385).
 fn surface_faces(body: &Body, patch: &[usize], tol: f64) -> Option<f64> {
     if !(tol.is_finite() && tol > 0.0) {
         return None;
     }
-    let first = solidcraft_kernel::face_surface(body, *patch.first()?)?;
+    let first = tanit_kernel::face_surface(body, *patch.first()?)?;
     let region = body.exact_bounds().unwrap_or_else(|_| body.outline_bounds());
     let mut total = 0.0;
     for &face in patch {
-        if !solidcraft_kernel::same_surface(&first, &solidcraft_kernel::face_surface(body, face)?, tol, &region) {
+        if !tanit_kernel::same_surface(&first, &tanit_kernel::face_surface(body, face)?, tol, &region) {
             return None;
         }
         total += face_area(body, face)?;

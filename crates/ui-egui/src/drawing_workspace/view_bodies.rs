@@ -8,8 +8,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_engine::doc::drawing::view::{MAX_PATH_IDS, MAX_PATHS};
-use solidcraft_engine::doc::drawing_view::HiddenBody;
+use tanit_engine::doc::drawing::view::{MAX_PATH_IDS, MAX_PATHS};
+use tanit_engine::doc::drawing_view::HiddenBody;
 
 /// One body of the list: where it is placed, its definition's name, and whether it is ticked.
 #[derive(Clone, Debug, PartialEq)]

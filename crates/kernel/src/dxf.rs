@@ -1,13 +1,13 @@
-//! The router's DXF geometry ([`solidcraft_kernel_api::dxf::Dxf`]), as `solidcraft_kernel::dxf`:
+//! The router's DXF geometry ([`tanit_kernel_api::dxf::Dxf`]), as `tanit_kernel::dxf`:
 //! what writing a DXF file asks of the kernel ([`export`]) and what reading one does ([`import`]).
 
-use solidcraft_kernel_api::OpKind;
+use tanit_kernel_api::OpKind;
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::dxf::NoDxf;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::backend::Solidcore;
+use tanit_kernel_solidcore::backend::Solidcore;
 
 /// The kernel that runs DXF geometry.
 #[cfg(feature = "solidcore")]
@@ -29,14 +29,14 @@ fn kernel() -> NoDxf {
 /// translation, and the checks a written entity must pass.
 pub mod export {
     #[cfg(feature = "solidcore")]
-    use solidcraft_kernel_api::dxf::Dxf;
-    use solidcraft_kernel_api::record::{Seg2, Vec2};
+    use tanit_kernel_api::dxf::Dxf;
+    use tanit_kernel_api::record::{Seg2, Vec2};
 
-    pub use solidcraft_kernel_api::dxf::{Bounds, PathRefusal, PathShape, PathStyle, ScalarEncoding, Vertex};
+    pub use tanit_kernel_api::dxf::{Bounds, PathRefusal, PathShape, PathStyle, ScalarEncoding, Vertex};
 
     use super::kernel;
     #[cfg(feature = "solidcore")]
-    use solidcraft_kernel_solidcore::backend::Solidcore;
+    use tanit_kernel_solidcore::backend::Solidcore;
 
     /// Export geometry in the record's coordinates.
     pub type Shape = PathShape;
@@ -216,10 +216,10 @@ pub mod export {
 /// Reading DXF: a source's unit scale and the checks a read entity must pass.
 pub mod import {
     #[cfg(feature = "solidcore")]
-    use solidcraft_kernel_api::dxf::Dxf;
-    use solidcraft_kernel_api::record::Vec2;
+    use tanit_kernel_api::dxf::Dxf;
+    use tanit_kernel_api::record::Vec2;
 
-    pub use solidcraft_kernel_api::dxf::EllipseSupport;
+    pub use tanit_kernel_api::dxf::EllipseSupport;
 
     use super::kernel;
 

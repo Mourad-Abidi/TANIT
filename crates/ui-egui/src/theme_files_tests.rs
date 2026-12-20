@@ -5,8 +5,8 @@ use crate::theme_files::fixtures::*;
 use crate::theme_files::*;
 use egui::Color32;
 use serde_json::{Value, json};
-use solidcraft_theme::Tokens;
 use std::collections::BTreeMap;
+use tanit_theme::Tokens;
 
 #[test]
 fn tabs_import_is_strict_and_roundtrips_authored_surfaces() {
@@ -184,7 +184,7 @@ fn matching_overlays_apply_in_file_order_and_preserve_other_table_entries() {
 #[test]
 fn original_shipped_themes_keep_the_original_resolver_output_and_serialization() {
     crate::test_support::host_data();
-    assert_eq!(builtin().len(), solidcraft_look::themes::BUILTIN.len());
+    assert_eq!(builtin().len(), tanit_look::themes::BUILTIN.len());
     for id in ORIGINAL_BUILTIN_IDS {
         let theme = find(id, &[]).unwrap();
         assert!(theme.tabs.is_empty(), "{}", theme.id);
@@ -207,7 +207,7 @@ fn original_shipped_themes_keep_the_original_resolver_output_and_serialization()
 #[test]
 fn shipped_theme_defaults_and_definition_roundtrips_preserve_all_tables() {
     crate::test_support::host_data();
-    assert_eq!(builtin().len(), solidcraft_look::themes::BUILTIN.len());
+    assert_eq!(builtin().len(), tanit_look::themes::BUILTIN.len());
     for theme in builtin() {
         assert!(!theme.needs_newer(), "{}", theme.id);
         let (defaults, notices) = effective_values(theme, &BTreeMap::new());
@@ -248,11 +248,11 @@ fn malformed_border_settings_are_refused_and_saved_settings_are_safe() {
         assert!(from_value(&json!({"format":FORMAT,"name":"Bad","base":"dark","borders":settings})).is_err(), "{settings}");
     }
     let file = ThemeFile { borders: BTreeMap::from([("primary".into(), json!({"width":1e100,"color":"#ffffff"}))]), ..Default::default() };
-    assert_eq!(resolve(&file).borders, solidcraft_theme::Borders::LEGACY);
+    assert_eq!(resolve(&file).borders, tanit_theme::Borders::LEGACY);
     assert!(parse_borders(&BTreeMap::from([("primary".into(), json!({"width":null,"color":"#ffffff"}))])).is_err());
     assert_eq!(resolve(find("blueprint", &[]).unwrap()).borders.primary.unwrap().color, Color32::WHITE);
     for id in ["gruvbox-dark", "gruvbox-light"] {
-        assert_eq!(resolve(find(id, &[]).unwrap()).borders, solidcraft_theme::Borders::LEGACY);
+        assert_eq!(resolve(find(id, &[]).unwrap()).borders, tanit_theme::Borders::LEGACY);
     }
 }
 
@@ -317,8 +317,8 @@ fn icon_palette_import_export_is_bounded_and_keeps_legacy_defaults() {
 #[test]
 fn shipped_themes_have_readable_distinct_workspace_colours_and_icon_palettes() {
     crate::test_support::host_data();
-    use solidcraft_theme::contrast_ratio;
-    assert_eq!(builtin().len(), solidcraft_look::themes::BUILTIN.len(), "all shipped themes must be valid");
+    use tanit_theme::contrast_ratio;
+    assert_eq!(builtin().len(), tanit_look::themes::BUILTIN.len(), "all shipped themes must be valid");
     for file in builtin() {
         let gruvbox = matches!(file.id.as_str(), "gruvbox-dark" | "gruvbox-light");
         let contrasts: &[&str] = if gruvbox { &["soft", "standard", "hard"] } else { &["standard"] };
@@ -389,7 +389,7 @@ fn gruvbox_contrast_choices_keep_six_appearances() {
             assert_eq!(tokens.viewport_top, parse_color(tops[index]).unwrap(), "{id}: {contrast}");
             assert_eq!(tokens.viewport_bottom, parse_color(bottoms[index]).unwrap(), "{id}: {contrast}");
             assert_eq!(export_icon_palette(resolve_icon_palette(file, &options))["ink"], inks[index], "{id}: {contrast}");
-            assert_eq!(tokens.borders, solidcraft_theme::Borders::LEGACY);
+            assert_eq!(tokens.borders, tanit_theme::Borders::LEGACY);
             assert_eq!(resolve_with(&from_value(&export_file(file)).unwrap(), &options), tokens);
             assert_eq!(resolve_icon_palette(&from_value(&export_file(file)).unwrap(), &options), resolve_icon_palette(file, &options));
         }
@@ -462,7 +462,7 @@ fn onyx_defaults_offer_broad_subtle_blur_and_independent_material_choices() {
 #[test]
 fn onyx_options_compose_and_keep_small_text_readable() {
     crate::test_support::host_data();
-    use solidcraft_theme::{composite, contrast_ratio};
+    use tanit_theme::{composite, contrast_ratio};
     let file = find("onyx", &[]).unwrap();
     let ordinary = resolve(file);
     for contrast in ["soft", "defined"] {
@@ -553,7 +553,7 @@ fn onyx_options_compose_and_keep_small_text_readable() {
 #[test]
 fn surface_brightness_is_explicit_continuous_and_precedes_opacity_protection() {
     crate::test_support::host_data();
-    use solidcraft_theme::{composite, contrast_ratio};
+    use tanit_theme::{composite, contrast_ratio};
     let file = find("onyx", &[]).unwrap();
     let source = export_file(file);
     let index = file.options.iter().position(|option| option.id == "brightness").unwrap();
@@ -662,8 +662,8 @@ fn surface_brightness_preserves_alpha_and_semantics_and_scales_authored_layers()
         assert_eq!(tab.axis_x, original.axis_x);
         for tokens in [overlay, tab] {
             for background in [Color32::BLACK, Color32::WHITE] {
-                let ground = solidcraft_theme::composite(tokens.panel, background);
-                assert!(solidcraft_theme::contrast_ratio(solidcraft_theme::composite(tokens.text, ground), ground) >= 4.5);
+                let ground = tanit_theme::composite(tokens.panel, background);
+                assert!(tanit_theme::contrast_ratio(tanit_theme::composite(tokens.text, ground), ground) >= 4.5);
             }
         }
     }
@@ -672,16 +672,16 @@ fn surface_brightness_preserves_alpha_and_semantics_and_scales_authored_layers()
 #[test]
 fn builtin_order_preserves_the_existing_picker_sequence() {
     crate::test_support::host_data();
-    let themes = read_builtin(solidcraft_look::themes::BUILTIN).unwrap();
+    let themes = read_builtin(tanit_look::themes::BUILTIN).unwrap();
     let retained: Vec<_> = themes.iter().map(|t| t.id.as_str()).filter(|id| ORIGINAL_BUILTIN_IDS.contains(id)).collect();
     assert_eq!(retained, ORIGINAL_BUILTIN_IDS);
-    assert!(solidcraft_look::themes::BUILTIN.windows(2).all(|pair| pair[0].0 < pair[1].0), "source entries are sorted by id");
+    assert!(tanit_look::themes::BUILTIN.windows(2).all(|pair| pair[0].0 < pair[1].0), "source entries are sorted by id");
 }
 
 #[test]
 fn built_in_themes_read_and_differ_from_their_base() {
     crate::test_support::host_data();
-    assert_eq!(builtin().len(), solidcraft_look::themes::BUILTIN.len(), "every built-in theme file reads");
+    assert_eq!(builtin().len(), tanit_look::themes::BUILTIN.len(), "every built-in theme file reads");
     for t in builtin() {
         let base = if t.base.is_dark() { Tokens::dark() } else { Tokens::light() };
         assert_ne!(resolve(t), base, "{}", t.id);
@@ -708,7 +708,7 @@ fn cga_uses_only_the_sixteen_cga_colours() {
             _ => {}
         }
     }
-    let text = solidcraft_look::themes::BUILTIN.iter().find(|(id, _)| *id == "cga").map(|(_, text)| *text).unwrap();
+    let text = tanit_look::themes::BUILTIN.iter().find(|(id, _)| *id == "cga").map(|(_, text)| *text).unwrap();
     let file: Value = serde_json::from_str(text).unwrap();
     let mut found = Vec::new();
     colours(&file, &mut found);
@@ -745,7 +745,7 @@ fn the_file_view_follows_a_theme_that_does_not_set_its_colours() {
         // (Solarized Light's text on its soft accent is 4.29:1): a derived colour can't do
         // better than the theme itself.
         let own = [t.text, t.form_ink, t.accent, t.on_accent];
-        let floor = |fill: Color32| own.iter().map(|i| solidcraft_theme::contrast_ratio(*i, fill)).fold(0.0, f64::max).min(4.5) - 1e-6;
+        let floor = |fill: Color32| own.iter().map(|i| tanit_theme::contrast_ratio(*i, fill)).fold(0.0, f64::max).min(4.5) - 1e-6;
         for (ink, fill) in [
             (t.file_rail_ink, t.file_rail),
             (t.file_rail_ink, t.file_rail_hover),
@@ -754,7 +754,7 @@ fn the_file_view_follows_a_theme_that_does_not_set_its_colours() {
             (t.file_dim, t.file_surface),
             (t.file_dim, t.file_background),
         ] {
-            let ratio = solidcraft_theme::contrast_ratio(ink, fill);
+            let ratio = tanit_theme::contrast_ratio(ink, fill);
             assert!(ratio >= floor(fill), "{}: {ink:?} on {fill:?} is {ratio:.2}:1 (floor {:.2})", theme.id, floor(fill));
         }
     }
@@ -868,10 +868,10 @@ fn one_bit_is_complete_opaque_black_and_white(file: &ThemeFile) {
         }
     }
     check(&exported);
-    for role in solidcraft_look::icons::ROLE_NAMES.iter().filter(|role| **role != "gap") {
+    for role in tanit_look::icons::ROLE_NAMES.iter().filter(|role| **role != "gap") {
         assert!(file.icon_palette.contains_key(*role), "{}: missing icon role {role}", file.id);
     }
-    for ramp in std::iter::once("solid").chain(solidcraft_look::icons::ACCENT_NAMES.iter().copied()) {
+    for ramp in std::iter::once("solid").chain(tanit_look::icons::ACCENT_NAMES.iter().copied()) {
         assert!(file.icon_palette.contains_key(ramp), "{}: missing icon ramp {ramp}", file.id);
     }
     assert_eq!(radius_values(t), [0; 6]);
@@ -895,7 +895,7 @@ fn one_bit_has_full_contrast(t: &Tokens, id: &str, paper: Color32, ink: Color32)
         (t.glyph_text, t.glyph_bg),
         (t.dialog_label, t.dialog_body),
     ] {
-        assert_eq!(solidcraft_theme::contrast_ratio(fg, bg), 21.0, "{id}: {fg:?} on {bg:?}");
+        assert_eq!(tanit_theme::contrast_ratio(fg, bg), 21.0, "{id}: {fg:?} on {bg:?}");
     }
     assert_eq!((t.viewport_top, t.viewport_bottom, t.body), (paper, paper, paper), "{id}");
     assert_eq!((t.selected_bg, t.body_selected), (ink, ink), "{id}");
@@ -939,9 +939,9 @@ fn shipped_themes_keep_menu_separators_visible_on_dialog_body() {
     crate::test_support::host_data();
     let check = |label: &str, t: &Tokens| {
         let stroke = crate::ui_kit::Menu::separator_stroke(t);
-        let visible = solidcraft_theme::composite(stroke.color, t.dialog_body);
+        let visible = tanit_theme::composite(stroke.color, t.dialog_body);
         assert!(
-            stroke.width > 0.0 && solidcraft_theme::contrast_ratio(visible, t.dialog_body) >= crate::ui_kit::Menu::SEPARATOR_MIN_CONTRAST,
+            stroke.width > 0.0 && tanit_theme::contrast_ratio(visible, t.dialog_body) >= crate::ui_kit::Menu::SEPARATOR_MIN_CONTRAST,
             "{label}: {stroke:?} on {:?}",
             t.dialog_body
         );

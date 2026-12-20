@@ -1,8 +1,8 @@
 use crate::scenario::Harness;
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{FeatureKind, PlaneRef};
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::doc::{FeatureKind, PlaneRef};
+use tanit_engine::geom::prelude::*;
 
 fn tool(h: &Harness) -> Option<&str> {
     h.app.tool.as_ref().map(|t| t.cmd)
@@ -174,7 +174,7 @@ fn project_can_keep_its_previous_direct_pick_workflow() {
 fn a_sketch_key_sketches_on_the_selected_planar_face() {
     let mut h = Harness::new();
     h.app.set_origin_shown(false);
-    h.app.ui.pick_mode = solidcraft_engine::PickMode::Faces;
+    h.app.ui.pick_mode = tanit_engine::PickMode::Faces;
     h.app.run("solid.box", json!({"length":10,"width":10,"height":10,"body_name":"BaseBox"})).unwrap();
     h.call("ui.view", json!({"view":"top"}));
     h.call("ui.view", json!({"view":"fit"}));
@@ -208,7 +208,7 @@ fn a_sketch_key_with_nothing_selected_asks_for_the_plane_then_starts_the_tool() 
 fn a_sketch_modify_key_outside_a_sketch_opens_no_sketch() {
     let mut h = Harness::new();
     let id = crate::keymap::commands_for(&h.app, "T").into_iter().find(|id| id.starts_with("sketch.")).unwrap_or_default();
-    assert_eq!(solidcraft_engine::find_command(id).map(|c| c.panel), Some("MODIFY"));
+    assert_eq!(tanit_engine::find_command(id).map(|c| c.panel), Some("MODIFY"));
     press(&mut h, "T");
     assert!(h.app.dialog.is_none());
     assert!(h.app.session.active_sketch.is_none());
@@ -658,7 +658,7 @@ fn the_kept_sketch_tab_sits_after_model_and_its_tools_start_a_sketch() {
     assert!(!crate::workspace::visible_tabs(&h.app).contains(&"SKETCH"), "off by default");
     h.call("ui.prefs", json!({"sketch_tab_always": true}));
     assert_eq!(crate::workspace::visible_tabs(&h.app)[..2], ["MODEL", "SKETCH"]);
-    let info = |h: &Harness, id: &str| crate::render_workspace::interactive_command_info(&h.app, solidcraft_engine::find_command(id).unwrap());
+    let info = |h: &Harness, id: &str| crate::render_workspace::interactive_command_info(&h.app, tanit_engine::find_command(id).unwrap());
     assert!(info(&h, "sketch.line").enabled && info(&h, "sketch.project").enabled);
     assert!(!info(&h, "sketch.dimension").enabled && !info(&h, "sketch.trim").enabled && !info(&h, "sketch.finish").enabled);
 
@@ -711,7 +711,7 @@ fn line_chain(h: &mut Harness, points: &[[i32; 3]]) {
 
 /// Each line of the active sketch, as (start, end).
 fn lines(h: &Harness) -> Vec<([f64; 2], [f64; 2])> {
-    use solidcraft_engine::sketch::Shape;
+    use tanit_engine::sketch::Shape;
     let sid = h.app.session.active_sketch.unwrap();
     let state = h.app.session.model.state();
     let sketch = &state.sketch(sid).unwrap().sketch;
@@ -732,7 +732,7 @@ fn assert_line(line: ([f64; 2], [f64; 2]), start: [f64; 2], end: [f64; 2]) {
 /// mistake it for a point removed by Undo (#11181), including when Undo restores that start.
 #[test]
 fn a_line_starts_on_a_curve_or_midpoint_and_keeps_that_snap_after_undo() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use tanit_engine::sketch::ConstraintKind;
     for construction in [false, true] {
         for (start, midpoint) in [([20.0, 10.0], false), ([37.5, 10.0], true)] {
             let mut h = Harness::new();
@@ -780,7 +780,7 @@ fn a_line_starts_on_a_curve_or_midpoint_and_keeps_that_snap_after_undo() {
 /// pointer), but the point it left behind was dropped before the second click.
 #[test]
 fn a_line_started_on_the_middle_of_a_line_is_drawn_and_held_there() {
-    use solidcraft_engine::sketch::ConstraintKind;
+    use tanit_engine::sketch::ConstraintKind;
     for construction in [false, true] {
         let mut h = Harness::new();
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
@@ -805,7 +805,7 @@ fn a_line_started_on_the_middle_of_a_line_is_drawn_and_held_there() {
         let sid = h.app.session.active_sketch.unwrap();
         let state = h.app.session.world_state().unwrap();
         let sketch = &state.sketch(sid).unwrap().sketch;
-        let Some(solidcraft_engine::sketch::CurveKind::Line { a, b }) = sketch.curves.last().map(|c| c.kind.clone()) else {
+        let Some(tanit_engine::sketch::CurveKind::Line { a, b }) = sketch.curves.last().map(|c| c.kind.clone()) else {
             panic!("construction={construction}: no new line");
         };
         let across = sketch.curve_index("across").unwrap();
@@ -849,7 +849,7 @@ fn a_line_starts_at_a_curve_crossing_and_keeps_it_after_undo() {
         let state = h.app.session.world_state().unwrap();
         let sketch = &state.sketch(h.app.session.active_sketch.unwrap()).unwrap().sketch;
         assert_eq!(
-            sketch.constraints.iter().filter(|c| matches!(c.kind, solidcraft_engine::sketch::ConstraintKind::PointOnCurve { .. })).count(),
+            sketch.constraints.iter().filter(|c| matches!(c.kind, tanit_engine::sketch::ConstraintKind::PointOnCurve { .. })).count(),
             2,
             "the new line stays on both crossing curves"
         );
@@ -864,7 +864,7 @@ fn a_line_starts_at_a_curve_crossing_and_keeps_it_after_undo() {
 /// edge (#11272), a rectangle's edge (#11291) and a point part-way along a line (#11223).
 #[test]
 fn a_line_starts_on_a_snap_point_of_an_existing_shape() {
-    use solidcraft_engine::sketch::{ConstraintKind, CurveKind};
+    use tanit_engine::sketch::{ConstraintKind, CurveKind};
     let edge = [25.0 + 10.0 * std::f64::consts::FRAC_1_SQRT_2, -15.0 + 10.0 * std::f64::consts::FRAC_1_SQRT_2];
     for (case, shape, start, end) in [
         ("line midpoint", "guide", [-10.0, 10.0], [-5.0, 30.0]),
@@ -897,7 +897,7 @@ fn a_line_starts_on_a_snap_point_of_an_existing_shape() {
         // The rectangle's left edge is the one at x = -35.
         let target = match shape {
             "box" => (0..sketch.curves.len())
-                .find(|&c| matches!(sketch.shape(c), Some(solidcraft_engine::sketch::Shape::Line { a, b }) if a.x == -35.0 && b.x == -35.0))
+                .find(|&c| matches!(sketch.shape(c), Some(tanit_engine::sketch::Shape::Line { a, b }) if a.x == -35.0 && b.x == -35.0))
                 .unwrap(),
             "round" => sketch.curves.iter().position(|c| matches!(c.kind, CurveKind::Circle { .. })).unwrap(),
             id => sketch.curve_index(id).unwrap(),
@@ -922,7 +922,7 @@ fn a_line_starts_on_a_snap_point_of_an_existing_shape() {
 /// diagonals are construction curves, and the pointer moved between the two clicks.
 #[test]
 fn a_line_started_on_a_rectangle_side_is_held_on_it() {
-    use solidcraft_engine::sketch::{ConstraintKind, CurveKind, Shape};
+    use tanit_engine::sketch::{ConstraintKind, CurveKind, Shape};
     for (rectangle, params) in [
         ("sketch.rectangle.two_point", json!({"p0":[-20,-12.5],"p1":[20,12.5]})),
         ("sketch.rectangle.center", json!({"center":[0,0],"corner":[20,12.5]})),
@@ -973,7 +973,7 @@ fn a_line_started_on_a_rectangle_side_is_held_on_it() {
 /// failure with #11369, #11449, #11465, #11736 and #12571.
 #[test]
 fn a_line_starts_on_projected_geometry_and_in_construction_mode() {
-    use solidcraft_engine::sketch::{ConstraintKind, CurveKind};
+    use tanit_engine::sketch::{ConstraintKind, CurveKind};
     for case in ["projected X axis", "projected YZ plane", "face edge", "construction on a rectangle edge"] {
         let mut h = Harness::new();
         // Where the first click goes and where the line ends, in world coordinates.
@@ -1038,7 +1038,7 @@ fn a_line_starts_on_projected_geometry_and_in_construction_mode() {
 /// and a line started on each of the four edges that face projects. Reported as #14796.
 #[test]
 fn a_line_starts_on_the_projected_edges_of_a_picked_extruded_face() {
-    use solidcraft_engine::sketch::{ConstraintKind, CurveKind, Shape};
+    use tanit_engine::sketch::{ConstraintKind, CurveKind, Shape};
     for edge in 0..4 {
         let mut h = Harness::new();
         h.app.set_origin_shown(false);
@@ -1249,7 +1249,7 @@ fn a_shape_menu_shows_the_key_beside_the_variant_it_starts() {
 /// the line's end was held on the geometry it ended on.
 #[test]
 fn a_line_started_on_a_circle_is_drawn_and_held_on_it() {
-    use solidcraft_engine::sketch::{ConstraintKind, CurveKind};
+    use tanit_engine::sketch::{ConstraintKind, CurveKind};
     let mut h = Harness::new();
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
     // The centre rectangle and the circle the reporter drew.

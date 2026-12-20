@@ -14,7 +14,7 @@ use std::f64::consts::FRAC_PI_2;
 
 use crate::route::region_extent_along;
 use cad_values::{Region2, Seg2, Vec2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// How closely (mm) a region's reach along a candidate axis is measured (`region_extent_along`).
 const REACH: f64 = 1e-10;

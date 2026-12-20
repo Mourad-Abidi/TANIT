@@ -4,9 +4,9 @@
 //! [`check`], which every writer of the feature runs.
 
 use serde_json::{Map, Value, json};
-use solidcraft_doc::dogbone::DogboneSide;
-use solidcraft_doc::expr::Kind;
-use solidcraft_doc::{Expr, FeatureKind, ModelState, TabSlotRelief};
+use tanit_doc::dogbone::DogboneSide;
+use tanit_doc::expr::Kind;
+use tanit_doc::{Expr, FeatureKind, ModelState, TabSlotRelief};
 
 use super::CommandSpec;
 use super::features::{add_feature, built_length, check_expr};
@@ -241,7 +241,7 @@ pub(crate) fn check(s: &Session, st: &ModelState, kind: &FeatureKind) -> Result<
                 return Err(bad(cmd, format!("no body named {name}")));
             };
             if s.doc.body_offsets.contains_key(&name) {
-                return Err(bad(cmd, solidcraft_doc::tab_slot_offset_plate_text(&name)));
+                return Err(bad(cmd, tanit_doc::tab_slot_offset_plate_text(&name)));
             }
             if body.body.is_mesh() {
                 return Err(bad(cmd, format!("{name} is a mesh body: tab and slot needs a solid")));
@@ -262,7 +262,7 @@ pub(crate) fn check(s: &Session, st: &ModelState, kind: &FeatureKind) -> Result<
     }
     if let Some(c) = count {
         let (vals, _) = s.doc.param_values();
-        let n = solidcraft_doc::expr::eval_count(c, &vals).map_err(|err| bad(cmd, format!("count: {err}")))?;
+        let n = tanit_doc::expr::eval_count(c, &vals).map_err(|err| bad(cmd, format!("count: {err}")))?;
         if !(1.0..=MAX_COUNT).contains(&n) {
             return Err(bad(cmd, format!("`count` must be a whole number from 1 to {MAX_COUNT}, not {n}")));
         }
@@ -295,7 +295,7 @@ pub(crate) fn check(s: &Session, st: &ModelState, kind: &FeatureKind) -> Result<
     }
     if let Some(e) = seed {
         let (vals, _) = s.doc.param_values();
-        let n = solidcraft_doc::expr::eval_count(e, &vals).map_err(|err| bad(cmd, format!("seed: {err}")))?;
+        let n = tanit_doc::expr::eval_count(e, &vals).map_err(|err| bad(cmd, format!("seed: {err}")))?;
         if !(0.0..=MAX_SEED).contains(&n) {
             return Err(bad(cmd, format!("`seed` must be a whole number from 0 to {MAX_SEED}, not {n}")));
         }
@@ -320,7 +320,7 @@ fn with_report(s: &Session, reply: &mut Value) {
     let Some(id) = reply.get("feature").and_then(Value::as_u64) else { return };
     let st = s.model.state();
     let Some(r) = st.tab_slot_report(id) else { return };
-    let left_out = |j: &solidcraft_doc::TabSlotJoint| -> Value {
+    let left_out = |j: &tanit_doc::TabSlotJoint| -> Value {
         j.left_out.iter().map(|l| json!({"reason": l.reason, "detail": l.text})).collect::<Vec<_>>().into()
     };
     let mut joints = Vec::new();

@@ -1,6 +1,6 @@
 //! Complete headless image-job workflow through the same engine commands as the UI/MCP.
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use tanit_engine::{
     Session,
     doc::render_settings::{RenderJob, RenderSetup},
     render::job::{CpuHost, JobId, NativeMemoryPolicy, Phase, ToneMap},
@@ -51,15 +51,15 @@ impl RuntimeOptions {
         let mut params = json!({"settings":settings,"transparent_background":self.transparent,
             "progressive":self.progressive,"samples":self.samples,"max_depth":self.max_depth,"seed":self.seed});
         if let Some(path) = &self.lighting {
-            let text = solidcraft_engine::io::vfs::read_to_string(path, 65536).map_err(|e| format!("could not read lighting: {e}"))?;
-            let lighting: solidcraft_engine::render::job::StudioLighting = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            let text = tanit_engine::io::vfs::read_to_string(path, 65536).map_err(|e| format!("could not read lighting: {e}"))?;
+            let lighting: tanit_engine::render::job::StudioLighting = serde_json::from_str(&text).map_err(|e| e.to_string())?;
             params["lighting"] = json!(lighting);
         }
         if let Some(tone_map) = self.tone_map {
             params["tone_map"] = json!(tone_map);
         }
         if let Some(path) = &self.environment {
-            let text = solidcraft_engine::io::vfs::read_to_string(path, 65536).map_err(|e| format!("could not read environment: {e}"))?;
+            let text = tanit_engine::io::vfs::read_to_string(path, 65536).map_err(|e| format!("could not read environment: {e}"))?;
             params["environment"] = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         }
         Ok((params, self.progressive))
@@ -142,7 +142,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     cpu_host.set_native_memory_policy(memory_policy);
     session.set_render_job_host(Some(cpu_host)).map_err(|e| e.to_string())?;
     let gpu_host = if needs_gpu {
-        let gpu_host = solidcraft_gpu::path::host().map_err(|e| e.to_string())?;
+        let gpu_host = tanit_gpu::path::host().map_err(|e| e.to_string())?;
         gpu_host.set_native_memory_policy(memory_policy);
         session.register_render_job_host(gpu_host.clone()).map_err(|e| e.to_string())?;
         Some(gpu_host)
@@ -155,7 +155,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if let Some(host) = gpu_host
         && !host.close(std::time::Duration::from_secs(5))
     {
-        solidcraft_engine::note!("warning: the GPU render was still stopping as the command ended");
+        tanit_engine::note!("warning: the GPU render was still stopping as the command ended");
     }
     rendered
 }
@@ -169,8 +169,7 @@ fn render(session: &mut Session, mut params: Value, fit_camera: bool, out: &str,
             camera
         } else {
             let mut camera = RenderSetup::default().camera;
-            camera
-                .fit(&solidcraft_engine::render::view_bounds(&solidcraft_engine::product_scene::extract(session).map_err(|e| e.to_string())?.bounds));
+            camera.fit(&tanit_engine::render::view_bounds(&tanit_engine::product_scene::extract(session).map_err(|e| e.to_string())?.bounds));
             camera
         };
         params["settings"]["camera"] = json!(camera);

@@ -4,9 +4,9 @@
 use crate::Session;
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_doc::{Document, FeatureKind};
-use solidcraft_geom::prelude::*;
+use tanit_derive::json;
+use tanit_doc::{Document, FeatureKind};
+use tanit_geom::prelude::*;
 
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute(command, &params).unwrap_or_else(|error| panic!("{command}: {error}"))
@@ -27,11 +27,11 @@ fn check_wall(s: &Session, count: usize) {
     let state = s.model.state();
     assert_eq!(state.bodies.len(), count);
     let wall = state.body("Wall").unwrap();
-    let measure = solidcraft_kernel::measure(&wall.body).unwrap();
+    let measure = tanit_kernel::measure(&wall.body).unwrap();
     assert!((measure.volume - 30_000.0).abs() < 1e-6, "{measure:?}");
     assert!(measure.bbox.max.dist(Vec3::new(50.0, 30.0, 20.0)) < 1e-9);
-    assert_eq!(wall.body.classify_point(Vec3::new(49.0, 15.0, 10.0)).unwrap(), solidcraft_kernel::PointClass::Inside);
-    let cap = solidcraft_kernel::measure(&state.body("Cap").unwrap().body).unwrap();
+    assert_eq!(wall.body.classify_point(Vec3::new(49.0, 15.0, 10.0)).unwrap(), tanit_kernel::PointClass::Inside);
+    let cap = tanit_kernel::measure(&state.body("Cap").unwrap().body).unwrap();
     assert!((cap.volume - 6000.0).abs() < 1e-6);
     assert!(cap.bbox.max.dist(Vec3::new(40.0, 30.0, 25.0)) < 1e-9);
 }
@@ -80,7 +80,7 @@ fn press_pull_selects_either_body_at_a_shared_flat_face() {
                     assert_eq!(state.bodies.len(), 2);
                     for body in &state.bodies {
                         let expected = if body.name == selected { 4000.0 + 400.0 * f64::from(distance) } else { 4000.0 };
-                        let measure = solidcraft_kernel::measure(&body.body).unwrap();
+                        let measure = tanit_kernel::measure(&body.body).unwrap();
                         assert!((measure.volume - expected).abs() < 1e-6, "{key} {selected} {distance}: {measure:?}");
                     }
                 };
@@ -127,7 +127,7 @@ fn face_join_respects_explicit_targets_and_participants() {
             run(&mut s, "solid.extrude", params);
             let state = s.model.state();
             assert_eq!(state.bodies.len(), 1, "{key}");
-            assert!((solidcraft_kernel::measure(&state.body("Wall").unwrap().body).unwrap().volume - 36_000.0).abs() < 1e-6);
+            assert!((tanit_kernel::measure(&state.body("Wall").unwrap().body).unwrap().volume - 36_000.0).abs() < 1e-6);
         }
     }
 }
@@ -145,7 +145,7 @@ fn face_join_maps_the_picked_instance_body_and_point_together() {
         let body = world
             .bodies
             .iter()
-            .find(|body| body.body.classify_point(Vec3::new(139.0, 15.0, 10.0)).unwrap() == solidcraft_kernel::PointClass::Inside)
+            .find(|body| body.body.classify_point(Vec3::new(139.0, 15.0, 10.0)).unwrap() == tanit_kernel::PointClass::Inside)
             .unwrap()
             .name
             .clone();
@@ -161,7 +161,7 @@ fn face_join_maps_the_picked_instance_body_and_point_together() {
         let world = s.world_state().unwrap();
         assert_eq!(world.bodies.len(), 2);
         for point in [Vec3::new(49.0, 15.0, 10.0), Vec3::new(149.0, 15.0, 10.0)] {
-            assert!(world.bodies.iter().any(|body| body.body.classify_point(point).unwrap() == solidcraft_kernel::PointClass::Inside), "{point:?}");
+            assert!(world.bodies.iter().any(|body| body.body.classify_point(point).unwrap() == tanit_kernel::PointClass::Inside), "{point:?}");
         }
     }
 }
@@ -172,8 +172,8 @@ fn face_join_of_a_step_import_keeps_all_32_neighbours_unchanged() {
     for i in 0..31 {
         run(&mut source, "solid.box", json!({"corner":[100+20*i,100,0],"length":5,"width":5,"height":5,"body_name":format!("Distant{i}")}));
     }
-    let step = solidcraft_io::export(&source.model.state(), &[], solidcraft_io::Format::Step, "Original assembly").unwrap();
-    let imported = solidcraft_io::step_import_feature(&step, "original-assembly.step").unwrap();
+    let step = tanit_io::export(&source.model.state(), &[], tanit_io::Format::Step, "Original assembly").unwrap();
+    let imported = tanit_io::step_import_feature(&step, "original-assembly.step").unwrap();
     let mut doc = Document::new("Imported assembly");
     let feature = doc.add_feature(imported.kind, None).unwrap();
     doc.feature_mut(feature).unwrap().body_names = imported.body_names;
@@ -189,8 +189,8 @@ fn face_join_of_a_step_import_keeps_all_32_neighbours_unchanged() {
         let after = s.model.state();
         assert!(body.body.same(&after.body(&body.name).unwrap().body), "{}", body.name);
         let cold = reopened.model.state();
-        let original = solidcraft_kernel::measure(&body.body).unwrap();
-        let restored = solidcraft_kernel::measure(&cold.body(&body.name).unwrap().body).unwrap();
+        let original = tanit_kernel::measure(&body.body).unwrap();
+        let restored = tanit_kernel::measure(&cold.body(&body.name).unwrap().body).unwrap();
         assert!((original.volume - restored.volume).abs() < 1e-9, "{}", body.name);
         assert!(original.bbox.min.dist(restored.bbox.min) < 1e-9 && original.bbox.max.dist(restored.bbox.max) < 1e-9);
     }
@@ -232,7 +232,7 @@ fn a_face_pick_on_an_assembly_leaf_is_resolved_where_the_leaf_is_shown() {
     );
     assert_eq!(result["changed_bodies"], json!(["Body1"]));
     let state = s.model.state();
-    let volume = solidcraft_kernel::measure(&state.body("Body1").unwrap().body).unwrap().volume;
+    let volume = tanit_kernel::measure(&state.body("Body1").unwrap().body).unwrap().volume;
     assert!((volume - 15_600.0).abs() < 1e-6, "{volume}");
 }
 
@@ -263,7 +263,7 @@ fn join_of_a_profile_sketched_on_a_face_leaves_a_neighbour_it_lies_on() {
         let result = run(&mut s, "solid.extrude", params);
         assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
         let state = s.model.state();
-        let volume = |name: &str| solidcraft_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+        let volume = |name: &str| tanit_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
         if targets.is_some() {
             assert_eq!(state.bodies.len(), 1);
             assert!((volume("Bracket") - (24_000.0 + 6000.0 + 300.0)).abs() < 1e-6, "{}", volume("Bracket"));
@@ -299,7 +299,7 @@ fn base_and_target(s: &mut Session) -> u64 {
 fn check_target_joined(s: &Session, joined: bool) {
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
     let state = s.model.state();
-    let volume = |name: &str| solidcraft_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+    let volume = |name: &str| tanit_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
     if joined {
         assert_eq!(state.bodies.len(), 1, "the tool, the base and the target are one body");
         assert!((volume("Base") - 60_000.0).abs() < 1e-6, "the target took the tool: {}", volume("Base"));
@@ -483,7 +483,7 @@ fn join_extrude_to_another_body_made_before_it_was_a_target_still_joins_it() {
     assert!(saved["features"].as_array().unwrap().iter().all(|f| f["extent"].get("to_body_apart").is_none()), "saved as older designs are");
     saved["format"] = json!("solidcraft/61");
     saved.as_object_mut().unwrap().remove("format_pending");
-    let mut old = crate::session_new(solidcraft_doc::format::read(&saved.to_string()).unwrap());
+    let mut old = crate::session_new(tanit_doc::format::read(&saved.to_string()).unwrap());
     check_target_joined(&old, true);
     let mut unsaid = params.clone();
     unsaid.as_object_mut().unwrap().remove("to_body_apart");
@@ -509,14 +509,14 @@ fn join_extrude_to_another_body_keeps_that_body_apart() {
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
     let check = |s: &Session| {
         let state = s.model.state();
-        let volume = |name: &str| solidcraft_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+        let volume = |name: &str| tanit_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
         assert_eq!(state.bodies.len(), 2, "the body the extrude runs to stays its own body");
         assert!((volume("Base") - 28_000.0).abs() < 1e-6, "the base took the tool: {}", volume("Base"));
         assert!((volume("Target") - 32_000.0).abs() < 1e-6, "the target is untouched: {}", volume("Target"));
     };
     check(&s);
     // The design saves the choice and opens with it again.
-    check(&crate::session_new(solidcraft_doc::format::read(&s.doc.to_json()).unwrap()));
+    check(&crate::session_new(tanit_doc::format::read(&s.doc.to_json()).unwrap()));
 }
 
 /// #19671: `to_body_apart: false` joins the body the extrusion runs to even when the call names
@@ -528,7 +528,7 @@ fn join_extrude_to_another_body_joins_that_body_on_request() {
     run(&mut s, "solid.extrude", json!({"sketch":sketch,"to":[20,20,40],"operation":"join","targets":["Base"],"to_body_apart":false}));
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
     let state = s.model.state();
-    let volume = |name: &str| solidcraft_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+    let volume = |name: &str| tanit_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
     assert_eq!(state.bodies.len(), 1, "the tool, the base and the target are one body");
     assert!((volume("Base") - 60_000.0).abs() < 1e-6, "the target took the tool: {}", volume("Base"));
 }
@@ -551,7 +551,7 @@ fn a_redefine_that_adds_the_to_object_keeps_the_body_it_runs_to_apart() {
     );
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
     let state = s.model.state();
-    let volume = |name: &str| solidcraft_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
+    let volume = |name: &str| tanit_kernel::measure(&state.body(name).unwrap().body).unwrap().volume;
     assert_eq!(state.bodies.len(), 2, "the body the extrude runs to stays its own body");
     assert!((volume("Base") - 28_000.0).abs() < 1e-6, "the base took the tool: {}", volume("Base"));
     assert!((volume("Target") - 32_000.0).abs() < 1e-6, "the target is untouched: {}", volume("Target"));
@@ -587,7 +587,7 @@ fn a_join_whose_second_side_runs_to_another_body_keeps_that_body_apart() {
         run(&mut s, "solid.box", json!({"corner":[0,0,-30],"length":40,"width":40,"height":10,"body_name":"Under"}));
         (s, sketch)
     };
-    let volume = |s: &Session, name: &str| solidcraft_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume;
+    let volume = |s: &Session, name: &str| tanit_kernel::measure(&s.model.state().body(name).unwrap().body).unwrap().volume;
     let targets = |s: &Session| {
         let FeatureKind::Extrude { targets, .. } = &s.doc.features.last().unwrap().kind else { panic!("an extrude") };
         targets.iter().map(|t| t.0.clone()).collect::<Vec<_>>()
@@ -667,7 +667,7 @@ fn join_extrude_to_another_body_saved_before_it_joined_keeps_that_body() {
     features.push(feature);
     saved["format"] = json!("solidcraft/39");
     saved.as_object_mut().unwrap().remove("format_pending");
-    let mut old = crate::session_new(solidcraft_doc::format::read(&saved.to_string()).unwrap());
+    let mut old = crate::session_new(tanit_doc::format::read(&saved.to_string()).unwrap());
     let check = |s: &Session| check_target_joined(s, false);
     check(&old);
     run(
@@ -677,7 +677,7 @@ fn join_extrude_to_another_body_saved_before_it_joined_keeps_that_body() {
     );
     check(&old);
     // The design saves the choice and opens with it again.
-    check(&crate::session_new(solidcraft_doc::format::read(&old.doc.to_json()).unwrap()));
+    check(&crate::session_new(tanit_doc::format::read(&old.doc.to_json()).unwrap()));
 }
 
 /// Press Pull with `body` or `face_body` on a curved face touching a planar face of another body
@@ -697,7 +697,7 @@ fn press_pull_respects_body_for_curved_face_touching_planar_face() {
 
         assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
         let state = s.model.state();
-        let pin_vol = solidcraft_kernel::measure(&state.body("Pin").unwrap().body).unwrap().volume;
+        let pin_vol = tanit_kernel::measure(&state.body("Pin").unwrap().body).unwrap().volume;
         let expected_pin = std::f64::consts::PI * 12.0 * 12.0 * 20.0;
         assert!((pin_vol - expected_pin).abs() < 1e-3, "{key}: expected {expected_pin}, got {pin_vol}");
         assert!(state.body("Plate").unwrap().body.same(&before_plate), "{key}: Plate must stay untouched");
@@ -725,7 +725,7 @@ fn press_pull_respects_body_for_blend_face_touching_flat_body() {
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
     let state = s.model.state();
     assert!(state.body("Chamfered").unwrap().body.same(&before_chamfered), "Chamfered must stay untouched");
-    let mate_vol = solidcraft_kernel::measure(&state.body("Mate").unwrap().body).unwrap().volume;
+    let mate_vol = tanit_kernel::measure(&state.body("Mate").unwrap().body).unwrap().volume;
     assert!((mate_vol - 2400.0).abs() < 1e-3, "Mate should grow from 2000 to 2400 mm³, got {mate_vol}");
 
     // Naming Chamfered edits Chamfered's chamfer from 4 mm to 6 mm and leaves Mate untouched.
@@ -737,7 +737,7 @@ fn press_pull_respects_body_for_blend_face_touching_flat_body() {
     let state = s.model.state();
     assert!(state.body("Mate").unwrap().body.same(&before_mate), "Mate must stay untouched");
     let expected_chamfered = 8000.0 - 0.5 * 6.0 * 6.0 * 20.0;
-    let ch_vol = solidcraft_kernel::measure(&state.body("Chamfered").unwrap().body).unwrap().volume;
+    let ch_vol = tanit_kernel::measure(&state.body("Chamfered").unwrap().body).unwrap().volume;
     assert!((ch_vol - expected_chamfered).abs() < 1e-3, "Chamfered expected {expected_chamfered}, got {ch_vol}");
 }
 
@@ -761,10 +761,10 @@ fn face_fillet_infers_body_in_multi_body_model() {
     assert!(s.model.state().body("A").unwrap().body.same(&before_a), "A must stay untouched");
 
     // Re-evaluating after editing A keeps B's face-fillet valid and scoped to B.
-    let vol_b = solidcraft_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
+    let vol_b = tanit_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
     run(&mut s, "solid.press_pull", json!({"face":[20,10,10],"body":"A","distance":5}));
     assert!(s.model.results.iter().all(|r| r.error.is_none()), "{:?}", s.model.results);
-    let vol_b_after = solidcraft_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
+    let vol_b_after = tanit_kernel::measure(&s.model.state().body("B").unwrap().body).unwrap().volume;
     assert!((vol_b_after - vol_b).abs() < 1e-6, "B volume changed: {vol_b} -> {vol_b_after}");
 }
 
@@ -781,7 +781,7 @@ fn inward_face_joins_preserve_the_existing_box() {
     let state = s.model.state();
     assert_eq!(state.bodies.len(), 1);
     let body = &state.body("Body1").unwrap().body;
-    let measure = solidcraft_kernel::measure(body).unwrap();
+    let measure = tanit_kernel::measure(body).unwrap();
     assert!((measure.volume - 26.0 * 26.0 * 10.0).abs() < 1e-6, "{measure:?}");
     assert!(measure.bbox.min.dist(Vec3::new(-10.0, -10.0, 0.0)) < 1e-6);
     assert!(measure.bbox.max.dist(Vec3::new(16.0, 16.0, 10.0)) < 1e-6);

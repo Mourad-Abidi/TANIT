@@ -1,10 +1,10 @@
 //! Pickers are host UI; the commands themselves never open a dialog. Desktop
 //! parsing/writing runs off the event thread and imports retain stale-result guards.
 use super::*;
-use solidcraft_ui_kit::BackingTooltipExt as _;
+use tanit_ui_kit::BackingTooltipExt as _;
 
 enum Outcome {
-    Imported(Result<Box<solidcraft_engine::ComputedCommands>, String>),
+    Imported(Result<Box<tanit_engine::ComputedCommands>, String>),
     #[cfg(not(target_arch = "wasm32"))]
     Exported(Result<serde_json::Value, String>),
 }
@@ -217,10 +217,10 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));
-        let cage = solidcraft_feature_forms::primitives::Parameters { segments: [1; 3], dimensions: [6.; 3], ..Default::default() }.build().unwrap();
+        let cage = tanit_feature_forms::primitives::Parameters { segments: [1; 3], dimensions: [6.; 3], ..Default::default() }.build().unwrap();
         std::fs::write(
             &source,
-            solidcraft_engine::io::blend::write(&[solidcraft_engine::io::blend::Object { name: "Picked cage".into(), cage, levels: 2 }]).unwrap(),
+            tanit_engine::io::blend::write(&[tanit_engine::io::blend::Object { name: "Picked cage".into(), cage, levels: 2 }]).unwrap(),
         )
         .unwrap();
         for (initial_editor, stale) in [(true, false), (true, true), (false, false)] {
@@ -259,7 +259,7 @@ mod tests {
         // Settle both for the current cage before locating a button and sending its pointer events.
         let prepare_panel = |h: &mut crate::scenario::Harness| {
             live_cad::install_for_test(&mut h.app);
-            let curves = solidcraft_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
+            let curves = tanit_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
             curves::install_for_test(&mut h.app, Ok(curves));
             h.frame();
         };
@@ -271,18 +271,13 @@ mod tests {
         let document = h.app.session.execute("document.revision", &json!({})).unwrap();
         let input = h.dir.join("picked-input.blend");
         let output = h.dir.join("picked-output.blend");
-        let cage = solidcraft_feature_forms::primitives::Parameters { segments: [1; 3], dimensions: [6.; 3], ..Default::default() }.build().unwrap();
+        let cage = tanit_feature_forms::primitives::Parameters { segments: [1; 3], dimensions: [6.; 3], ..Default::default() }.build().unwrap();
         std::fs::write(
             &input,
-            solidcraft_engine::io::blend::write(&[solidcraft_engine::io::blend::Object {
-                name: "Picked cage".into(),
-                cage: cage.clone(),
-                levels: 2,
-            }])
-            .unwrap(),
+            tanit_engine::io::blend::write(&[tanit_engine::io::blend::Object { name: "Picked cage".into(), cage: cage.clone(), levels: 2 }]).unwrap(),
         )
         .unwrap();
-        let assert_picked_cage = |actual: &solidcraft_feature_forms::Cage| {
+        let assert_picked_cage = |actual: &tanit_feature_forms::Cage| {
             assert_eq!(actual.faces, cage.faces);
             assert_eq!(actual.edge_creases, cage.edge_creases);
             assert_eq!(actual.vertex_creases, cage.vertex_creases);
@@ -373,7 +368,7 @@ mod tests {
         tx.send(result).unwrap();
         h.app.forms_prototype.interchange = Some(Pending { done: rx });
         tick(&mut h.app, &h.ctx);
-        let exported = solidcraft_engine::io::blend::read(&std::fs::read(&output).unwrap()).unwrap();
+        let exported = tanit_engine::io::blend::read(&std::fs::read(&output).unwrap()).unwrap();
         assert!(exported.rejected.is_empty());
         assert_eq!(exported.objects.len(), 1);
         assert_picked_cage(&exported.objects[0].cage);

@@ -10,7 +10,7 @@
 //! (where the scanner stood) is not applied: the points keep the file's own coordinates. The
 //! file is untrusted: counts are checked against its size and capped.
 
-use solidcraft_doc::point_cloud::{Column, Complex, Floats, MAX_COLUMNS, On};
+use tanit_doc::point_cloud::{Column, Complex, Floats, MAX_COLUMNS, On};
 
 use crate::ply_complex::PlyCloud;
 use crate::{IoError, Result};

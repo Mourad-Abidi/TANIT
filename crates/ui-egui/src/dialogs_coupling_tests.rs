@@ -1,6 +1,6 @@
 use cad_values::Vec3;
 use serde_json::json;
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 use super::*;
 use crate::Services;
@@ -9,7 +9,7 @@ use crate::dialogs::{Kind, apply_commands, preview_commands};
 #[test]
 fn missing_joint_messages_are_drawn_in_full() {
     for language in ["en", "de", "vi"] {
-        let _language = solidcraft_ui_text::scope(language);
+        let _language = tanit_ui_text::scope(language);
         for (command, message) in [
             ("joint.screw", "needs a joint that turns and one that slides"),
             ("joint.gear", "needs two joints that turn"),
@@ -44,7 +44,7 @@ fn missing_joint_messages_are_drawn_in_full() {
                 .save(std::path::Path::new(&dir).join(format!("{command}-{language}.png")))
                 .unwrap();
             }
-            let message = solidcraft_ui_text::tr_label(message);
+            let message = tanit_ui_text::tr_label(message);
             let text = crate::test_support::text_shapes(&output).find(|text| text.galley.text() == message).expect("missing-joint message");
             assert!(!text.galley.elided, "{command} ({language}) cuts off: {message}");
             let bounds = text.galley.rect.translate(text.pos.to_vec2());
@@ -58,7 +58,7 @@ fn missing_joint_messages_are_drawn_in_full() {
 /// A grounded base with discs G1 (radius 10 at x = 0) and G2 (radius 20 at x = 30) turning on
 /// revolute joints about +Z, and a nut on a cylindrical joint.
 fn discs() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let mut run = |id: &str, p: Value| s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
     for (name, base, r) in [("Base", [0, -60, -20], 2), ("G1", [0, 0, 0], 10), ("G2", [30, 0, 0], 20), ("Nut", [0, 60, 0], 3)] {
         run("component.activate", json!({"component": "root"}));
@@ -146,7 +146,7 @@ fn picked_gear_faces_choose_their_joints_and_radii() {
 /// picks on each choose each one's joint, and the engine finds each pick on its own instance.
 #[test]
 fn instances_of_one_gear_are_coupled_as_two() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let mut run = |id: &str, p: Value| s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
     for (name, r) in [("Base", 2), ("Twin", 15)] {
         run("component.activate", json!({"component": "root"}));
@@ -195,7 +195,7 @@ fn a_cylindrical_joint_is_a_screw_on_its_own() {
     assert_eq!(c[0], ("joint.screw".to_string(), json!({"joint": joint(&app, "Nut"), "pitch": "1.5 mm", "reverse": false})));
     app.run(&c[0].0, c[0].1.clone()).unwrap();
     app.run("joint.drive", json!({"joint": "Nut", "values": [360]})).unwrap();
-    let nut = solidcraft_engine::doc::joints::joint_values(&app.session.doc.assembly).get(&joint(&app, "Nut")).cloned().unwrap_or_default();
+    let nut = tanit_engine::doc::joints::joint_values(&app.session.doc.assembly).get(&joint(&app, "Nut")).cloned().unwrap_or_default();
     assert!((nut.get(1).copied().unwrap_or(f64::NAN) - 1.5).abs() < 1e-9, "{nut:?}");
 }
 
@@ -221,7 +221,7 @@ fn play_turns_the_angle_of_a_planar_pinion() {
 #[test]
 fn the_dialog_labels_translate() {
     crate::i18n::install();
-    let de = solidcraft_ui_text::Locale::for_language("de");
+    let de = tanit_ui_text::Locale::for_language("de");
     for (english, german) in [
         ("Gear 1", "Zahnrad 1"),
         ("Radius 2", "Radius 2"),
@@ -231,5 +231,5 @@ fn the_dialog_labels_translate() {
     ] {
         assert_eq!(de.label(english), german);
     }
-    assert_eq!(solidcraft_ui_text::Locale::for_language("ja").label("not a round face"), "円筒面ではありません");
+    assert_eq!(tanit_ui_text::Locale::for_language("ja").label("not a round face"), "円筒面ではありません");
 }

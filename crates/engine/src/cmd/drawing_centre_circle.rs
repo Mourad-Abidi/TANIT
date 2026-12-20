@@ -10,12 +10,12 @@ use crate::schema::drawing_centre_circle::{AddParams, ChangeResult, CircleParams
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, Result, Session};
 use serde_json::Value;
-use solidcraft_doc::drawing::centre_circle::{CentreCircle, MAX_CIRCLE_HOLES, MIN_CIRCLE_HOLES, names_a_hole_twice};
-use solidcraft_doc::drawing::centre_line::CentreLine;
-use solidcraft_doc::drawing::centre_mark::CentreMark;
-use solidcraft_doc::drawing::dimension::{CornerPick, Reference, Status};
-use solidcraft_doc::ids;
 use std::sync::Arc;
+use tanit_doc::drawing::centre_circle::{CentreCircle, MAX_CIRCLE_HOLES, MIN_CIRCLE_HOLES, names_a_hole_twice};
+use tanit_doc::drawing::centre_line::CentreLine;
+use tanit_doc::drawing::centre_mark::CentreMark;
+use tanit_doc::drawing::dimension::{CornerPick, Reference, Status};
+use tanit_doc::ids;
 
 const ADD: &str = "drawing.center_circle.add";
 const EDIT: &str = "drawing.center_circle.edit";

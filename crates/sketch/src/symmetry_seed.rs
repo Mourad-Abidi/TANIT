@@ -4,7 +4,7 @@
 
 use crate::model::Vec2;
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 /// Where the mirrored line of a perpendicular symmetry must lie.
 #[derive(Clone, Copy, Debug)]
@@ -32,11 +32,11 @@ pub fn axis_supports(a0: Vec2, a1: Vec2, b0: Vec2, b1: Vec2, mid: Vec2) -> Optio
     let u = (a1 - a0).normalized()?;
     let v = (b1 - b0).normalized()?;
     let cross = u.cross(v);
-    Some(if cross.abs() <= solidcraft_geom::EPS {
+    Some(if cross.abs() <= tanit_geom::EPS {
         // Parallel supports have a parallel midline. Coincident supports also admit a
         // perpendicular axis through any point, so use the projection of the axis midpoint.
         let anchor = (a0 + b0) * 0.5;
-        let perpendicular = (u.cross(b0 - a0).abs() <= solidcraft_geom::EPS).then_some(u.perp());
+        let perpendicular = (u.cross(b0 - a0).abs() <= tanit_geom::EPS).then_some(u.perp());
         (anchor + u * (mid - anchor).dot(u), [Some(u), perpendicular])
     } else {
         let intersection = a0 + u * ((b0 - a0).cross(v) / cross);

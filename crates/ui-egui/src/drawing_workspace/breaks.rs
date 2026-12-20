@@ -5,13 +5,13 @@
 use cad_values::Vec2;
 use egui::Stroke;
 use serde_json::json;
-use solidcraft_engine::doc::drawing::view::ViewBreaks;
-use solidcraft_engine::doc::ids;
-use solidcraft_engine::drawing_scene::{self, SheetView, Status};
-use solidcraft_engine::geom::drawing_break::Band;
-use solidcraft_engine::geom::paper::ObjectKind;
-use solidcraft_feature_drawing::view_break::same_shortening_axis;
-use solidcraft_theme::Tokens;
+use tanit_engine::doc::drawing::view::ViewBreaks;
+use tanit_engine::doc::ids;
+use tanit_engine::drawing_scene::{self, SheetView, Status};
+use tanit_engine::geom::drawing_break::Band;
+use tanit_engine::geom::paper::ObjectKind;
+use tanit_feature_drawing::view_break::same_shortening_axis;
+use tanit_theme::Tokens;
 
 use crate::SolveApp;
 use crate::drawing_sheet_page::{OnScreen, active_sheet};
@@ -122,7 +122,7 @@ pub(super) fn start(app: &mut SolveApp) {
     let mut draft = Draft::default();
     if let Some(sheet) = active_sheet(app) {
         draft.follow(app, sheet);
-        if let [solidcraft_engine::Sel::Drawing { drawing, object }] = app.session.selection.as_slice()
+        if let [tanit_engine::Sel::Drawing { drawing, object }] = app.session.selection.as_slice()
             && app.session.open_drawing == Some(*drawing)
             && app.session.drawing(COMMAND).is_ok_and(|record| record.view(*object).is_some_and(|view| view.sheet == sheet))
         {
@@ -184,7 +184,7 @@ pub(crate) fn on_sheet(app: &mut SolveApp, painter: &egui::Painter, at: OnScreen
             if draft.view != hovered.view {
                 draft = hovered;
                 if let (Some(drawing), Some(object)) = (draft.drawing, draft.view) {
-                    let item = solidcraft_engine::Sel::Drawing { drawing, object };
+                    let item = tanit_engine::Sel::Drawing { drawing, object };
                     if let Err(error) = app.run("select.set", json!({"items": [item]})) {
                         app.set_status(error, true);
                     }

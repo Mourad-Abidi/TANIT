@@ -9,10 +9,10 @@
 //! keeps its id.
 
 use serde_json::Value;
-use solidcraft_geom::bspline::{self, HPoint};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel::api::record::{Seg2, Vec2, Vec3};
-use solidcraft_sketch::{ConstraintKind, CurveKind, Nurbs, Sketch};
+use tanit_geom::bspline::{self, HPoint};
+use tanit_geom::prelude::*;
+use tanit_kernel::api::record::{Seg2, Vec2, Vec3};
+use tanit_sketch::{ConstraintKind, CurveKind, Nurbs, Sketch};
 
 use super::sketch::add_c;
 use crate::Result;
@@ -193,7 +193,7 @@ fn setback(side: &Side, pc: Vec2, d: f64, id: &str, cmd: &str) -> Result<f64> {
     if !(d.is_finite() && d > NEAR) {
         return Err(bad(cmd, "the chamfer distance must be positive"));
     }
-    let circle = solidcraft_sketch::Shape::Round { c: pc, r: d, start: 0.0, sweep: std::f64::consts::TAU };
+    let circle = tanit_sketch::Shape::Round { c: pc, r: d, start: 0.0, sweep: std::f64::consts::TAU };
     let mut budget = 1_000_000usize;
     let pieces: Vec<usize> = if side.at_start { (0..side.segs.len()).collect() } else { (0..side.segs.len()).rev().collect() };
     for i in pieces {
@@ -283,8 +283,8 @@ fn refuse_side(sk: &Sketch, c: usize, q: usize, cmd: &str) -> Result<()> {
         }
         CurveKind::Spline { degree, nurbs, .. } if sk.exact_segs(c).is_none() => {
             let rational = nurbs.as_ref().is_some_and(|n| n.weights.iter().zip(n.weights.iter().skip(1)).any(|(u, v)| u != v));
-            let why = if usize::from(*degree) > solidcraft_kernel::api::record::MAX_BEZIER_DEGREE {
-                format!("a spline of degree {degree}, above {}", solidcraft_kernel::api::record::MAX_BEZIER_DEGREE)
+            let why = if usize::from(*degree) > tanit_kernel::api::record::MAX_BEZIER_DEGREE {
+                format!("a spline of degree {degree}, above {}", tanit_kernel::api::record::MAX_BEZIER_DEGREE)
             } else if rational && *degree != 2 {
                 format!("a rational spline of degree {degree}")
             } else {
@@ -688,14 +688,14 @@ fn cut_spline(
         let head = k.get(..r).ok_or_else(failed)?;
         (ctrl.get(..r).ok_or_else(failed)?.to_vec(), ids.get(..r).ok_or_else(failed)?.to_vec(), head.iter().copied().chain(ends_s).collect())
     };
-    if kept.len() > solidcraft_sketch::MAX_SPLINE_POINTS {
+    if kept.len() > tanit_sketch::MAX_SPLINE_POINTS {
         return Err(bad(
             cmd,
             format!(
                 "not supported yet: a {} on `{id}`, whose kept part needs {} control points (at most {})",
                 op(cmd),
                 kept.len(),
-                solidcraft_sketch::MAX_SPLINE_POINTS
+                tanit_sketch::MAX_SPLINE_POINTS
             ),
         ));
     }

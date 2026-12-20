@@ -7,10 +7,10 @@ pub(crate) use desktop::{DesktopToolBody, desktop_fields};
 use super::{Dialog, Kind, Sel, SelInput, Session};
 use crate::SolveApp;
 use crate::dialogs_sheet::{self, Sm};
-use solidcraft_ui_intent::form::Field;
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
+use tanit_ui_intent::form::Field;
 
 pub(crate) type FieldsSink<'h> = dyn for<'f> FnMut(Vec<Field<'f>>) -> bool + 'h;
 
@@ -27,7 +27,7 @@ pub trait ToolBody {
     /// Present a disclosure before generating its potentially expensive contents.
     fn expanded(&mut self, id: &str, label: &str, default_open: bool) -> bool {
         let mut expanded = true;
-        self.show([Field::content(id, solidcraft_ui_intent::form::Content::Disclosure { label, default_open, expanded: &mut expanded })]);
+        self.show([Field::content(id, tanit_ui_intent::form::Content::Disclosure { label, default_open, expanded: &mut expanded })]);
         expanded
     }
 
@@ -95,7 +95,7 @@ pub trait ToolBody {
     fn shaft_figure(
         &mut self,
         _target: &str,
-        _preview: Option<&solidcraft_engine::cmd::SplinePreview>,
+        _preview: Option<&tanit_engine::cmd::SplinePreview>,
         _view: crate::tool_form::shaft_figure::View,
         _look: &crate::tool_form::shaft_figure::Look<'_>,
     ) {
@@ -105,7 +105,7 @@ pub trait ToolBody {
     fn end_plate_ends(&mut self, labels: [&str; 2], enabled: [bool; 2]) -> [bool; 2] {
         let (mut apply, mut remove) = (false, false);
         let buttons = vec![("end_plate_apply", labels[0], enabled[0], &mut apply), ("end_plate_remove", labels[1], enabled[1], &mut remove)];
-        self.show([Field::control("end_plate_ends", solidcraft_ui_intent::form::Control::Actions { buttons })]);
+        self.show([Field::control("end_plate_ends", tanit_ui_intent::form::Control::Actions { buttons })]);
         [apply, remove]
     }
 
@@ -133,7 +133,7 @@ pub trait ToolBody {
     }
 
     fn block(&mut self, key: &str, title: &str, _first: bool, body: impl FnOnce(&mut FieldsSink<'_>)) {
-        self.show([Field::content(key, solidcraft_ui_intent::form::Content::Caption(title))]);
+        self.show([Field::content(key, tanit_ui_intent::form::Content::Caption(title))]);
         body(&mut |fields| self.show(fields));
     }
 }

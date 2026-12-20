@@ -25,7 +25,7 @@
 use std::f64::consts::TAU;
 
 use cad_values::{Plane, Seg2, Vec2, Vec3};
-use solidcraft_kernel::{
+use tanit_kernel::{
     AxialPiece, Body, ChannelFill, CommonAxis, FaceSurface, FillOptions, KernelError, affine, common_axis, edge_circle, face_surface, fill_channel,
     revolve, revolved_face_section,
 };
@@ -216,7 +216,7 @@ fn toe(pick: &GroovePick<'_>, toe: &[usize]) -> Result<[f64; 3]> {
     let Some(&edge) = toe.first() else {
         return Err(GrooveRefusal::Invalid("a chain with no toe edge").into());
     };
-    match solidcraft_kernel::edge_middle(pick.part, edge)? {
+    match tanit_kernel::edge_middle(pick.part, edge)? {
         Some(p) => Ok([p.x, p.y, p.z]),
         None => Err(GrooveRefusal::Invalid("an edge whose middle the kernel cannot find").into()),
     }

@@ -13,8 +13,8 @@
 //! a drag moves that hole only (onto a face with other holes too) and a click takes that one out.
 
 use cad_values::Vec3;
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::prelude::*;
+use tanit_engine::Sel;
+use tanit_engine::geom::prelude::*;
 
 use super::{Freedom, Place, PlaceSource, Spec, circle, face_pick, len, vec3_of};
 use crate::SolveApp;

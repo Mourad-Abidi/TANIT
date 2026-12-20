@@ -48,7 +48,7 @@ fn op(h: &mut Harness) -> usize {
 /// Select the operation through its bound field, including reselecting the displayed option.
 fn pick(h: &mut Harness, to: usize) {
     use crate::dialogs::tool_body::{Picks, ToolBody};
-    use solidcraft_ui_intent::form::{Element, Field};
+    use tanit_ui_intent::form::{Element, Field};
 
     struct Select(usize);
     impl ToolBody for Select {
@@ -165,7 +165,7 @@ fn a_join_picked_by_hand_is_evaluated_ahead_for_ok() {
     assert!(h.app.preview.error.is_none(), "{:?}", h.app.preview.error);
     ok(&mut h);
     assert_eq!(bodies(&h), ["Base"]);
-    let volume = h.app.session.model.state().body("Base").map(|b| solidcraft_engine::kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
+    let volume = h.app.session.model.state().body("Base").map(|b| tanit_engine::kernel::measure(&b.body).unwrap().volume).unwrap_or(0.0);
     // The 10 mm cube and the 10 × 10 × 5 mm block beside it.
     assert!((volume - 1500.0).abs() < 1e-6, "{volume}");
 }
@@ -234,7 +234,7 @@ fn a_join_shown_in_the_preview_keeps_its_body_lit_while_the_inputs_change() {
     };
     settle(&mut h);
     assert!(joined(&h), "the joined body stands in for the cube: {:?}", h.app.preview.error);
-    assert!(h.app.highlighted().iter().any(|s| matches!(s, solidcraft_engine::Sel::Body { name } if name == "Base")), "the cube is lit");
+    assert!(h.app.highlighted().iter().any(|s| matches!(s, tanit_engine::Sel::Body { name } if name == "Base")), "the cube is lit");
     let mut tool_frames = 0;
     for distance in ["12 mm", "14 mm", "6 mm"] {
         if let Some(Kind::Extrude { distance: d, .. }) = h.app.dialog.as_mut().map(|d| &mut d.kind) {
@@ -324,9 +324,9 @@ fn a_ring_round_a_hole_joins() {
     checked(&mut h);
     if let Some(d) = h.app.dialog.as_mut() {
         // The ring alone, not the disc inside it.
-        d.inputs[0].items.retain(|s| {
-            matches!(s, solidcraft_engine::Sel::Profile { index, .. } if *index == 1) || !matches!(s, solidcraft_engine::Sel::Profile { .. })
-        });
+        d.inputs[0]
+            .items
+            .retain(|s| matches!(s, tanit_engine::Sel::Profile { index, .. } if *index == 1) || !matches!(s, tanit_engine::Sel::Profile { .. }));
     }
     checked(&mut h);
     assert_eq!(op(&mut h), JOIN);
@@ -394,7 +394,7 @@ fn hidden_bodies_take_no_part() {
     pick(&mut h, JOIN);
     ok(&mut h);
     let st = h.app.session.model.state();
-    let volume = st.body("Base").map(|b| solidcraft_engine::doc::kernel::measure(&b.body).unwrap().volume);
+    let volume = st.body("Base").map(|b| tanit_engine::doc::kernel::measure(&b.body).unwrap().volume);
     assert!(volume.is_some_and(|v| (v - 2000.0).abs() < 1e-6), "the hidden cube took the block: {volume:?}");
     // Nothing shown: New Body at once.
     let mut h = cube();
@@ -432,7 +432,7 @@ fn extrude_cut_at_all_leaves_a_mesh_as_it_is() {
     assert_eq!(cmds[0].1["all_bodies_touched"], json!(true));
     ok(&mut h);
     let st = h.app.session.model.state();
-    let volume = |name: &str| st.body(name).and_then(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume);
+    let volume = |name: &str| st.body(name).and_then(|b| tanit_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume);
     assert!(volume("Block").is_some_and(|v| v < 999.0), "the block is cut: {:?}", volume("Block"));
     assert!(volume("Hidden").is_some_and(|v| (v - 1000.0).abs() < 1e-6), "the hidden box is clear of it");
     assert!(st.bodies.iter().any(|b| b.body.is_mesh()), "the scan stays a mesh");
@@ -445,7 +445,7 @@ fn extrude_cut_at_all_leaves_a_mesh_as_it_is() {
 fn a_pipe_or_thicken_cut_cuts_the_bodies_in_target_bodies() {
     let volume = |h: &Harness, name: &str| {
         let st = crate::open_meshing::session_world(&h.app.session);
-        st.body(name).and_then(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
+        st.body(name).and_then(|b| tanit_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
     };
     let mut found = Vec::new();
     for tool in ["solid.pipe", "surface.thicken"] {
@@ -457,10 +457,10 @@ fn a_pipe_or_thicken_cut_cuts_the_bodies_in_target_bodies() {
             h.app.run("sketch.create", json!({"plane": "Mid"})).unwrap();
             h.app.run("sketch.line", json!({"points": [[-10, 10], [70, 10]], "ids": ["path"]})).unwrap();
             h.app.run("sketch.finish", json!({})).unwrap();
-            let mut sels = vec![solidcraft_engine::Sel::SketchCurve { id: "path".into(), sketch: None }];
+            let mut sels = vec![tanit_engine::Sel::SketchCurve { id: "path".into(), sketch: None }];
             if tool == "surface.thicken" {
                 h.app.run("surface.extrude", json!({"curves": ["path"], "distance": 4, "body_name": "Sheet"})).unwrap();
-                sels = vec![solidcraft_engine::Sel::Body { name: "Sheet".into() }];
+                sels = vec![tanit_engine::Sel::Body { name: "Sheet".into() }];
             }
             h.app.run("browser.visibility", json!({"items": ["B"], "visible": false})).unwrap();
             h.app.session.selection = sels;
@@ -504,7 +504,7 @@ fn a_pipe_or_thicken_cut_cuts_the_bodies_in_target_bodies() {
 fn an_emboss_with_no_target_face_from_its_window_leaves_hidden_bodies_alone() {
     let volume = |h: &Harness, name: &str| {
         let st = crate::open_meshing::session_world(&h.app.session);
-        st.body(name).and_then(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
+        st.body(name).and_then(|b| tanit_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
     };
     let setup = |hide: &[&str]| {
         let mut h = Harness::new();
@@ -517,7 +517,7 @@ fn an_emboss_with_no_target_face_from_its_window_leaves_hidden_bodies_alone() {
         h.app.run("sketch.rectangle.two_point", json!({"p0": [45, 5], "p1": [55, 15]})).unwrap();
         h.app.run("sketch.finish", json!({})).unwrap();
         h.app.run("browser.visibility", json!({"items": hide, "visible": false})).unwrap();
-        h.app.session.selection = (0..2).map(|index| solidcraft_engine::Sel::Profile { sketch, index }).collect();
+        h.app.session.selection = (0..2).map(|index| tanit_engine::Sel::Profile { sketch, index }).collect();
         h.app.start("solid.emboss");
         h
     };
@@ -561,7 +561,7 @@ fn an_emboss_with_no_target_face_from_its_window_leaves_hidden_bodies_alone() {
     if let Some(d) = h.app.dialog.as_mut()
         && let Some(input) = d.inputs.get_mut(1)
     {
-        input.items = vec![solidcraft_engine::Sel::Face { body: "A".into(), index: 0, point: Vec3::new(10.0, 10.0, 20.0) }];
+        input.items = vec![tanit_engine::Sel::Face { body: "A".into(), index: 0, point: Vec3::new(10.0, 10.0, 20.0) }];
     }
     let cmds = h.app.dialog.as_ref().map(|d| crate::dialogs::apply_commands(&h.app, d));
     let targets = cmds.as_ref().and_then(|c| c.as_ref().ok()).and_then(|c| c.first()).map(|(_, p)| p["targets"].clone());
@@ -575,7 +575,7 @@ fn an_emboss_with_no_target_face_from_its_window_leaves_hidden_bodies_alone() {
 fn a_new_body_edited_to_cut_cuts_the_bodies_in_target_bodies() {
     let volume = |h: &Harness, name: &str| {
         let st = crate::open_meshing::session_world(&h.app.session);
-        st.body(name).and_then(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
+        st.body(name).and_then(|b| tanit_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
     };
     let mut found = Vec::new();
     for tool in ["solid.box", "solid.revolve", "solid.pipe", "surface.thicken"] {
@@ -633,7 +633,7 @@ fn a_new_body_edited_to_cut_cuts_the_bodies_in_target_bodies() {
 fn a_new_body_edited_to_join_or_cut_at_all_takes_hidden_bodies_too() {
     let volume = |h: &Harness, name: &str| {
         let st = crate::open_meshing::session_world(&h.app.session);
-        st.body(name).and_then(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
+        st.body(name).and_then(|b| tanit_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume)
     };
     // Two 20 mm boxes and a 40 x 10 x 10 tool box through both, made as `operation`.
     let design = |operation: &str| {
@@ -658,7 +658,7 @@ fn a_new_body_edited_to_join_or_cut_at_all_takes_hidden_bodies_too() {
     edit(&mut h, Some(JOIN));
     ok(&mut h);
     let st = crate::open_meshing::session_world(&h.app.session);
-    let total: f64 = st.bodies.iter().filter_map(|b| solidcraft_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume).sum();
+    let total: f64 = st.bodies.iter().filter_map(|b| tanit_engine::doc::kernel::measure(&b.body).ok()).map(|m| m.volume).sum();
     assert!(st.bodies.len() == 1 && (total - 18000.0).abs() < 1e-6, "A and the hidden B joined: {} bodies, {total}", st.bodies.len());
     // Every body hidden: the Cut at All cuts both (8000 - 1000 each), and the tool is gone.
     let mut h = design("new");

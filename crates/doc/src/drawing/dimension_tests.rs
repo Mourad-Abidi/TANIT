@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cad_values::Vec2;
 use serde_json::{Value, json};
-use solidcraft_geom::drawing_sheet::{self, Orientation, PaperSize};
-use solidcraft_geom::drawing_view::NamedView;
+use tanit_geom::drawing_sheet::{self, Orientation, PaperSize};
+use tanit_geom::drawing_view::NamedView;
 
 use super::*;
 use crate::drawing::Source;
@@ -174,7 +174,7 @@ fn a_dimensions_length_format_is_saved_only_when_it_sets_one() {
 #[test]
 fn broken_views_keep_linear_dimensions_and_refuse_unmapped_dimension_kinds() {
     use crate::drawing::view::ViewBreaks;
-    use solidcraft_geom::drawing_break::Band;
+    use tanit_geom::drawing_break::Band;
 
     let (mut drawing, _) = measured();
     Arc::make_mut(&mut drawing.views[0]).breaks = Some(ViewBreaks {
@@ -249,7 +249,7 @@ fn dimensions_save_what_they_measure_and_read_back_as_saved() {
 /// back; an end's own wins over its sheet's, alone, and a name no style has is refused.
 #[test]
 fn end_styles_save_by_name_and_older_drawings_keep_filled_arrows() {
-    use solidcraft_geom::paper::annotate::EndStyle;
+    use tanit_geom::paper::annotate::EndStyle;
     let (d, [linear, length, angle]) = measured();
     let saved = d.to_json().unwrap();
     assert!(["terminator", "first_end", "second_end"].iter().all(|key| !saved.contains(key)), "no end style, none written");
@@ -1114,11 +1114,11 @@ fn a_text_template_fills_its_value_and_keeps_literal_braces() {
 // own tolerance of the closed form.
 
 /// `a` with `b` joined to it, or cut from it.
-fn joined(a: solidcraft_kernel::Body, b: solidcraft_kernel::Body) -> solidcraft_kernel::Body {
-    solidcraft_kernel::boolean(&a, &b, solidcraft_kernel::BoolOp::Union).unwrap().unwrap()
+fn joined(a: tanit_kernel::Body, b: tanit_kernel::Body) -> tanit_kernel::Body {
+    tanit_kernel::boolean(&a, &b, tanit_kernel::BoolOp::Union).unwrap().unwrap()
 }
-fn less(a: solidcraft_kernel::Body, b: solidcraft_kernel::Body) -> solidcraft_kernel::Body {
-    solidcraft_kernel::boolean(&a, &b, solidcraft_kernel::BoolOp::Cut).unwrap().unwrap()
+fn less(a: tanit_kernel::Body, b: tanit_kernel::Body) -> tanit_kernel::Body {
+    tanit_kernel::boolean(&a, &b, tanit_kernel::BoolOp::Cut).unwrap().unwrap()
 }
 
 fn dimension_cylinder(cut: bool, frame: Mat) -> (Document, Model, ModelBody) {
@@ -1136,10 +1136,10 @@ fn dimension_cylinder(cut: bool, frame: Mat) -> (Document, Model, ModelBody) {
             None,
         )
         .unwrap();
-    let mut body = solidcraft_kernel::cylinder(Vec3::ZERO, Vec3::Z, 5.0, 8.0).unwrap();
+    let mut body = tanit_kernel::cylinder(Vec3::ZERO, Vec3::Z, 5.0, 8.0).unwrap();
     if cut {
         // The chord at x = 3 leaves the round at x = -5 and a flat at x = 3.
-        let tool = solidcraft_kernel::box_solid(Vec3::new(3.0, -6.0, -1.0), Vec3::new(6.0, 6.0, 9.0)).unwrap();
+        let tool = tanit_kernel::box_solid(Vec3::new(3.0, -6.0, -1.0), Vec3::new(6.0, 6.0, 9.0)).unwrap();
         body = less(body, tool);
     }
     let mut b = ModelBody::new(BODY.into(), body, feature);
@@ -1235,39 +1235,36 @@ fn exact_face_dimensions_reach_the_extrema_of_round_planar_rims() {
 
 /// The cone with its base of `radius` at z = 0 and its top of `top` (0: an apex) `height` above,
 /// revolved about z as a design's cone is.
-fn cone_solid(radius: f64, top: f64, height: f64) -> solidcraft_kernel::Body {
+fn cone_solid(radius: f64, top: f64, height: f64) -> tanit_kernel::Body {
     let mut section = vec![Vec2::ZERO, Vec2::new(radius, 0.0), Vec2::new(top, height)];
     if top > 0.0 {
         section.push(Vec2::new(0.0, height));
     }
     let region = cad_values::Region2 { outer: cad_values::Loop2::polygon(&section), holes: vec![] };
     let plane = Plane { origin: Vec3::ZERO, x: Vec3::X, y: Vec3::Z };
-    solidcraft_kernel::revolve(&plane, &[region], Vec2::ZERO, Vec2::Y, TAU).unwrap().pop().unwrap()
+    tanit_kernel::revolve(&plane, &[region], Vec2::ZERO, Vec2::Y, TAU).unwrap().pop().unwrap()
 }
 
 /// A ball of `radius` at the origin on a boss of radius 5 along -z, from z = -20 to 0.
-fn ball_on_boss(radius: f64) -> solidcraft_kernel::Body {
-    joined(
-        solidcraft_kernel::sphere(Vec3::ZERO, radius).unwrap(),
-        solidcraft_kernel::cylinder(Vec3::new(0.0, 0.0, -20.0), Vec3::Z, 5.0, 20.0).unwrap(),
-    )
+fn ball_on_boss(radius: f64) -> tanit_kernel::Body {
+    joined(tanit_kernel::sphere(Vec3::ZERO, radius).unwrap(), tanit_kernel::cylinder(Vec3::new(0.0, 0.0, -20.0), Vec3::Z, 5.0, 20.0).unwrap())
 }
 
 /// A ball of radius 12 at the origin on the box from (-40, -20, -30) whose top is z = `top`.
-fn cap_on_box(top: f64) -> solidcraft_kernel::Body {
+fn cap_on_box(top: f64) -> tanit_kernel::Body {
     joined(
-        solidcraft_kernel::sphere(Vec3::ZERO, 12.0).unwrap(),
-        solidcraft_kernel::box_solid(Vec3::new(-40.0, -20.0, -30.0), Vec3::new(40.0, 20.0, top)).unwrap(),
+        tanit_kernel::sphere(Vec3::ZERO, 12.0).unwrap(),
+        tanit_kernel::box_solid(Vec3::new(-40.0, -20.0, -30.0), Vec3::new(40.0, 20.0, top)).unwrap(),
     )
 }
 
 /// A ball of radius 5 at the origin less a hole of radius 1 about x = 3 along z.
-fn ball_with_a_hole() -> solidcraft_kernel::Body {
-    less(solidcraft_kernel::sphere(Vec3::ZERO, 5.0).unwrap(), solidcraft_kernel::cylinder(Vec3::new(3.0, 0.0, -10.0), Vec3::Z, 1.0, 20.0).unwrap())
+fn ball_with_a_hole() -> tanit_kernel::Body {
+    less(tanit_kernel::sphere(Vec3::ZERO, 5.0).unwrap(), tanit_kernel::cylinder(Vec3::new(3.0, 0.0, -10.0), Vec3::Z, 1.0, 20.0).unwrap())
 }
 
 /// `b`, its faces on a `which` surface, and their rim ([`rim`]).
-fn rimmed(b: &solidcraft_kernel::Body, which: fn(&Curved) -> bool) -> (ModelBody, Vec<usize>, Vec<usize>) {
+fn rimmed(b: &tanit_kernel::Body, which: fn(&Curved) -> bool) -> (ModelBody, Vec<usize>, Vec<usize>) {
     let b = ModelBody::new("B".into(), b.clone(), 1);
     let faces: Vec<usize> = curved_of(&b).iter().enumerate().filter(|(_, c)| c.as_ref().is_some_and(which)).map(|(f, _)| f).collect();
     assert!(!faces.is_empty());
@@ -1277,21 +1274,21 @@ fn rimmed(b: &solidcraft_kernel::Body, which: fn(&Curved) -> bool) -> (ModelBody
 
 /// The arc of the contour of the sphere of `radius` at the origin, seen on the plane of `x` and
 /// `y`, that its faces on `b` hold ([`contour_on`]).
-fn contour_arc(b: &solidcraft_kernel::Body, radius: f64, x: Vec3, y: Vec3) -> Option<(f64, f64)> {
+fn contour_arc(b: &tanit_kernel::Body, radius: f64, x: Vec3, y: Vec3) -> Option<(f64, f64)> {
     let (b, faces, rim) = rimmed(b, |c| matches!(c, Curved::Sphere(_)));
     contour_on(&b, &Plane { origin: Vec3::ZERO, x, y }, &Sphere { center: Vec3::ZERO, radius }, &faces, &rim).unwrap()
 }
 
 /// The piece of the silhouette from `apex` towards `towards`, of the cone along -z whose faces on
 /// `b` hold it ([`ray_on`]), as distances from the apex, out to 40.
-fn silhouette_piece(b: &solidcraft_kernel::Body, apex: Vec3, towards: Vec3) -> Option<(f64, f64)> {
+fn silhouette_piece(b: &tanit_kernel::Body, apex: Vec3, towards: Vec3) -> Option<(f64, f64)> {
     let (b, faces, rim) = rimmed(b, |c| matches!(c, Curved::Cone(_)));
     ray_on(&b, apex, -Vec3::Z, (towards - apex).normalized().unwrap(), 40.0, &faces, &rim).unwrap()
 }
 
 /// The largest tolerance of the edges of `rim` on `b`: how far its fitted curves may lie from
 /// where the surfaces meet.
-fn rim_tolerance(b: &solidcraft_kernel::Body, which: fn(&Curved) -> bool) -> f64 {
+fn rim_tolerance(b: &tanit_kernel::Body, which: fn(&Curved) -> bool) -> f64 {
     let (b, _, rim) = rimmed(b, which);
     rim.iter().filter_map(|e| b.body.try_record().unwrap().edges.get(*e)).map(|e| e.tolerance).fold(0.0, f64::max)
 }
@@ -1321,7 +1318,7 @@ fn a_ball_on_a_boss_reads_its_contour_to_the_boss() {
 /// the boss alone, where z = -sqrt 24.
 #[test]
 fn a_notch_behind_the_ball_cuts_nothing() {
-    let b = less(ball_on_boss(7.0), solidcraft_kernel::box_solid(Vec3::new(-4.0, 2.0, 4.0), Vec3::new(4.0, 10.0, 10.0)).unwrap());
+    let b = less(ball_on_boss(7.0), tanit_kernel::box_solid(Vec3::new(-4.0, 2.0, 4.0), Vec3::new(4.0, 10.0, 10.0)).unwrap());
     let front = contour_arc(&b, 7.0, FRONT.0, FRONT.1);
     assert!(reads(front, (5.507991933869225, 4.691979400210516), 1e-9), "{front:?}");
 }
@@ -1359,8 +1356,7 @@ fn a_ball_on_a_boss_seen_off_axis_reads_to_the_boss() {
 #[test]
 fn a_cone_on_a_box_reads_from_its_apex_to_its_base() {
     for (height, slant) in [(20.0, 22.360679774997898), (10.0, 14.142135623730951)] {
-        let b =
-            joined(cone_solid(10.0, 0.0, height), solidcraft_kernel::box_solid(Vec3::new(-40.0, -20.0, -30.0), Vec3::new(40.0, 20.0, 0.0)).unwrap());
+        let b = joined(cone_solid(10.0, 0.0, height), tanit_kernel::box_solid(Vec3::new(-40.0, -20.0, -30.0), Vec3::new(40.0, 20.0, 0.0)).unwrap());
         for towards in [Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0)] {
             let piece = silhouette_piece(&b, Vec3::new(0.0, 0.0, height), towards);
             assert!(reads(piece, (0.0, slant), 1e-9), "{height}, {towards:?}: {piece:?}");
@@ -1373,7 +1369,7 @@ fn a_cone_on_a_box_reads_from_its_apex_to_its_base() {
 /// one is on them from the apex to the base, sqrt 500 along it.
 #[test]
 fn half_a_cone_keeps_one_silhouette() {
-    let b = less(cone_solid(10.0, 0.0, 20.0), solidcraft_kernel::box_solid(Vec3::new(0.0, -15.0, -1.0), Vec3::new(15.0, 15.0, 24.0)).unwrap());
+    let b = less(cone_solid(10.0, 0.0, 20.0), tanit_kernel::box_solid(Vec3::new(0.0, -15.0, -1.0), Vec3::new(15.0, 15.0, 24.0)).unwrap());
     let apex = Vec3::new(0.0, 0.0, 20.0);
     assert_eq!(silhouette_piece(&b, apex, Vec3::new(10.0, 0.0, 0.0)), None);
     let left = silhouette_piece(&b, apex, Vec3::new(-10.0, 0.0, 0.0));
@@ -1385,7 +1381,7 @@ fn half_a_cone_keeps_one_silhouette() {
 /// hyperbola): 0.0125 of its sqrt 80, shorter than one of the old steps, read with its ends.
 #[test]
 fn a_stretch_shorter_than_a_step_reads_with_its_ends() {
-    let b = less(cone_solid(4.0, 1.0, 6.0), solidcraft_kernel::box_solid(Vec3::new(1.05, -10.0, -1.0), Vec3::new(11.05, 10.0, 9.0)).unwrap());
+    let b = less(cone_solid(4.0, 1.0, 6.0), tanit_kernel::box_solid(Vec3::new(1.05, -10.0, -1.0), Vec3::new(11.05, 10.0, 9.0)).unwrap());
     let within = rim_tolerance(&b, |c| matches!(c, Curved::Cone(_))).max(1e-9) * 10.0;
     let piece = silhouette_piece(&b, Vec3::new(0.0, 0.0, 8.0), Vec3::new(4.0, 0.0, 0.0));
     assert!(reads(piece, (2.23606797749979, 2.3478713763747794), within), "{within}: {piece:?}");
@@ -1395,7 +1391,7 @@ fn a_stretch_shorter_than_a_step_reads_with_its_ends() {
 /// at t = 1/4 and the cut's hyperbola ends it at t = 1/2, (2, 0, 4).
 #[test]
 fn a_cone_cut_along_its_axis_reads_to_its_hyperbola() {
-    let b = less(cone_solid(4.0, 1.0, 6.0), solidcraft_kernel::box_solid(Vec3::new(2.0, -10.0, -1.0), Vec3::new(12.0, 10.0, 9.0)).unwrap());
+    let b = less(cone_solid(4.0, 1.0, 6.0), tanit_kernel::box_solid(Vec3::new(2.0, -10.0, -1.0), Vec3::new(12.0, 10.0, 9.0)).unwrap());
     let within = rim_tolerance(&b, |c| matches!(c, Curved::Cone(_))).max(1e-9) * 10.0;
     let piece = silhouette_piece(&b, Vec3::new(0.0, 0.0, 8.0), Vec3::new(4.0, 0.0, 0.0));
     assert!(reads(piece, (2.23606797749979, 4.47213595499958), within), "{within}: {piece:?}");
@@ -1431,10 +1427,7 @@ fn a_ball_with_a_hole_seen_off_axis_reads_to_the_holes_rims() {
 /// span of pi + 2 asin 0.4. Read with the contour's axes either way up, it would be the arc above.
 #[test]
 fn a_ball_with_a_hole_above_its_middle_reads_the_arc_below() {
-    let b = less(
-        solidcraft_kernel::sphere(Vec3::ZERO, 5.0).unwrap(),
-        solidcraft_kernel::cylinder(Vec3::new(-10.0, 0.0, 3.0), Vec3::X, 1.0, 20.0).unwrap(),
-    );
+    let b = less(tanit_kernel::sphere(Vec3::ZERO, 5.0).unwrap(), tanit_kernel::cylinder(Vec3::new(-10.0, 0.0, 3.0), Vec3::X, 1.0, 20.0).unwrap());
     let within = rim_tolerance(&b, |c| matches!(c, Curved::Sphere(_))).max(1e-9) * 10.0 / 5.0;
     let front = contour_arc(&b, 5.0, FRONT.0, FRONT.1);
     assert!(reads(front, (2.7300758075223053, 3.9646263457247692), within), "{within}: {front:?}");
@@ -1458,7 +1451,7 @@ fn faces_ending_at_too_many_edges_are_refused() {
 /// nothing says which way the faces go on. The dimension says so, and why, rather than guess.
 #[test]
 fn a_free_edge_across_the_contour_is_refused_with_its_cause() {
-    let sheet = solidcraft_kernel::copy_faces(&ball_on_boss(6.0), &[Vec3::new(0.0, 0.0, 6.0)]).unwrap();
+    let sheet = tanit_kernel::copy_faces(&ball_on_boss(6.0), &[Vec3::new(0.0, 0.0, 6.0)]).unwrap();
     let (b, faces, rim) = rimmed(&sheet, |c| matches!(c, Curved::Sphere(_)));
     let seen = Plane { origin: Vec3::ZERO, x: FRONT.0, y: FRONT.1 };
     let got = contour_on(&b, &seen, &Sphere { center: Vec3::ZERO, radius: 6.0 }, &faces, &rim);

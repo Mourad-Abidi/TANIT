@@ -1,15 +1,15 @@
 //! Exact selected line/arc paths beside the ordinary Auto frame evaluator.
 //! Plain straight frames, pairs and corner processing stay in the parent module.
 
-use solidcraft_geom::prelude::*;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
+use tanit_geom::prelude::*;
 
 use cad_values::{Plane, Region2, Vec2, Vec3};
-use solidcraft_feature_frames::frame_data::{PieceData, Segment};
-use solidcraft_feature_frames::frames_api::{PathFailure, PathRefusal};
-use solidcraft_kernel as kernel;
-use solidcraft_sketch::CurveKind;
+use tanit_feature_frames::frame_data::{PieceData, Segment};
+use tanit_feature_frames::frames_api::{PathFailure, PathRefusal};
+use tanit_kernel as kernel;
+use tanit_sketch::CurveKind;
 
 use super::{ModelBody, ModelState, SolvedSketch, new_name, path_in_frame, sketch_in_feature_frame};
 use crate::expr::Value;
@@ -73,7 +73,7 @@ pub(super) fn evaluate(doc: &Document, vals: &BTreeMap<String, Value>, f: &Featu
     // A member's own turn is on straight stock only, as a Rotate step is (a design file may say otherwise).
     let straight = |path: &[Piece]| -> Result<bool> {
         let [piece] = path else { return Ok(false) };
-        let length = solidcraft_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(path, e))?;
+        let length = tanit_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(path, e))?;
         Ok(length.is_some())
     };
     for (id, path) in ids.iter().zip(&paths) {
@@ -85,7 +85,7 @@ pub(super) fn evaluate(doc: &Document, vals: &BTreeMap<String, Value>, f: &Featu
     for (id, path) in ids.iter().zip(&paths) {
         let first = path.first().ok_or_else(|| DocError::Invalid("a member path is empty".into()))?;
         let body = if let [piece] = path.as_slice()
-            && let Some(length) = solidcraft_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(path, e))?
+            && let Some(length) = tanit_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(path, e))?
         {
             let data = piece.geometry;
             let plane = member_plane(data.a, data.b, turn, at, centre, turns.get(id).copied())
@@ -96,10 +96,10 @@ pub(super) fn evaluate(doc: &Document, vals: &BTreeMap<String, Value>, f: &Featu
                 _ => return Err(DocError::Invalid("the member is not one solid".into())),
             }
         } else {
-            let plane = solidcraft_feature_frames::frames_route::stock_section_plane(&first.geometry, at, turn).map_err(|e| path_error(path, e))?;
+            let plane = tanit_feature_frames::frames_route::stock_section_plane(&first.geometry, at, turn).map_err(|e| path_error(path, e))?;
             let region = regions.first().ok_or_else(|| DocError::Invalid("the member profile has no area".into()))?;
             let geometry: Vec<_> = path.iter().map(|p| p.geometry).collect();
-            solidcraft_feature_frames::frames_route::check_bend_clearance(&geometry, region, at, turn).map_err(|e| path_error(path, e))?;
+            tanit_feature_frames::frames_route::check_bend_clearance(&geometry, region, at, turn).map_err(|e| path_error(path, e))?;
             kernel::sweep(&plane, region, &path.iter().map(path_segment).collect::<Vec<_>>())?
         };
         made.push(crate::lineage::numbered_tool(body));
@@ -141,7 +141,7 @@ fn layout(doc: &Document, vals: &BTreeMap<String, Value>, f: &Feature, st: &Mode
         if ps.sketch.wires.is_empty() { Cow::Owned(sketch_in_feature_frame(doc, ps, f.component)?) } else { path_in_frame(doc, ps, f.component)? };
     let mut paths = member_paths(mapped.as_ref(), lines, *continuous)?;
     for (id, a, b) in super::pair_lines(doc, vals, f, st, pairs)? {
-        let geometry = solidcraft_feature_frames::frames_route::stock_line(a, b).map_err(|e| DocError::Invalid(format!("pair `{id}`: {e}")))?;
+        let geometry = tanit_feature_frames::frames_route::stock_line(a, b).map_err(|e| DocError::Invalid(format!("pair `{id}`: {e}")))?;
         paths.push(vec![Piece { id, geometry }]);
     }
     let ids = path_keys(&paths, *continuous);
@@ -182,7 +182,7 @@ pub(super) fn member_section(
     let [piece] = path.as_slice() else {
         return Err(DocError::Invalid("not supported yet: end caps on curved frame members".into()));
     };
-    let length = solidcraft_feature_frames::frames_route::stock_line_length(&piece.geometry)
+    let length = tanit_feature_frames::frames_route::stock_line_length(&piece.geometry)
         .map_err(|e| path_error(path, e))?
         .ok_or_else(|| DocError::Invalid("not supported yet: end caps on curved frame members".into()))?;
     let data = piece.geometry;
@@ -206,7 +206,7 @@ pub(super) fn member_pivot(doc: &Document, vals: &BTreeMap<String, Value>, f: &F
     let [piece] = path.as_slice() else {
         return Err(DocError::Invalid("not supported yet: rotation on curved frame members".into()));
     };
-    if solidcraft_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(path, e))?.is_none() {
+    if tanit_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(path, e))?.is_none() {
         return Err(DocError::Invalid("not supported yet: rotation on curved frame members".into()));
     }
     let data = piece.geometry;
@@ -291,7 +291,7 @@ fn curve_piece(ss: &SolvedSketch, id: &str) -> Result<Piece> {
     let sk = &ss.sketch;
     let geometry = if let Some(w) = sk.wire_index(id).and_then(|i| sk.wires.get(i)) {
         if let Some(arc) = w.arc {
-            solidcraft_feature_frames::frames_route::stock_spatial_arc(arc.start, arc.end, arc.center, arc.normal, arc.radius)
+            tanit_feature_frames::frames_route::stock_spatial_arc(arc.start, arc.end, arc.center, arc.normal, arc.radius)
                 .map_err(|e| DocError::Invalid(format!("arc `{id}`: {e}")))?
         } else if let Some(line) = wire_line(w)? {
             line
@@ -306,7 +306,7 @@ fn curve_piece(ss: &SolvedSketch, id: &str) -> Result<Piece> {
         let [segment] = segments.as_slice() else {
             return Err(DocError::Invalid(format!("not supported yet: `{id}` must be a straight line or an open circular arc")));
         };
-        solidcraft_feature_frames::frames_route::stock_planar(&ss.plane, segment).map_err(|e| DocError::Invalid(format!("curve `{id}`: {e}")))?
+        tanit_feature_frames::frames_route::stock_planar(&ss.plane, segment).map_err(|e| DocError::Invalid(format!("curve `{id}`: {e}")))?
     } else {
         return Err(DocError::Unknown(format!("path curve `{id}` in {}", ss.name)));
     };
@@ -337,7 +337,7 @@ fn member_paths(ss: &SolvedSketch, ids: &[String], continuous: bool) -> Result<V
         return Ok(pieces.into_iter().map(|p| vec![p]).collect());
     }
     let mut geometry: Vec<_> = pieces.iter().map(|p| p.geometry).collect();
-    solidcraft_feature_frames::frames_route::orient_stock(&mut geometry).map_err(|e| path_error(&pieces, e))?;
+    tanit_feature_frames::frames_route::orient_stock(&mut geometry).map_err(|e| path_error(&pieces, e))?;
     for (p, geometry) in pieces.iter_mut().zip(geometry) {
         p.geometry = geometry;
     }
@@ -352,7 +352,7 @@ fn default_member_lines(ss: &SolvedSketch) -> Result<Vec<Piece>> {
         if !c.construction && !c.centerline && c.link.is_none() && matches!(c.kind, CurveKind::Line { .. }) {
             let segments = sk.segs(ci);
             if let [segment] = segments.as_slice() {
-                match solidcraft_feature_frames::frames_route::stock_planar(&ss.plane, segment) {
+                match tanit_feature_frames::frames_route::stock_planar(&ss.plane, segment) {
                     Ok(geometry) => out.push(Piece { id: c.id.clone(), geometry }),
                     Err(PathFailure::Refused { why: PathRefusal::Line, .. }) => {}
                     Err(e) => return Err(path_error(&[], e)),
@@ -375,7 +375,7 @@ fn default_member_lines(ss: &SolvedSketch) -> Result<Vec<Piece>> {
 }
 
 /// A drawn line's defining points, or one linked exact line on its retained interval.
-pub(super) fn wire_line(w: &solidcraft_sketch::Wire) -> Result<Option<PieceData>> {
+pub(super) fn wire_line(w: &tanit_sketch::Wire) -> Result<Option<PieceData>> {
     if w.arc.is_some() {
         return Ok(None);
     }
@@ -383,11 +383,9 @@ pub(super) fn wire_line(w: &solidcraft_sketch::Wire) -> Result<Option<PieceData>
         && w.exact.is_empty()
         && let [a, b] = w.fit.as_slice()
     {
-        solidcraft_feature_frames::frames_route::stock_line(*a, *b)
-    } else if let [solidcraft_sketch::WireCurve { curve: solidcraft_kernel::api::record::brep::Curve::Line { start, end }, interval }] =
-        w.exact.as_slice()
-    {
-        solidcraft_feature_frames::frames_route::stock_retained_line(Vec3::from(*start), Vec3::from(*end), *interval)
+        tanit_feature_frames::frames_route::stock_line(*a, *b)
+    } else if let [tanit_sketch::WireCurve { curve: tanit_kernel::api::record::brep::Curve::Line { start, end }, interval }] = w.exact.as_slice() {
+        tanit_feature_frames::frames_route::stock_retained_line(Vec3::from(*start), Vec3::from(*end), *interval)
     } else {
         return Ok(None);
     };
@@ -413,7 +411,7 @@ pub(super) fn cope_records(
     let mut records = BTreeMap::new();
     for (id, path) in path_keys(&paths, *continuous).into_iter().zip(paths) {
         let straight_frame = if let [piece] = path.as_slice()
-            && solidcraft_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(&path, e))?.is_some()
+            && tanit_feature_frames::frames_route::stock_line_length(&piece.geometry).map_err(|e| path_error(&path, e))?.is_some()
         {
             let (plane, length, _, _) = member_section(doc, vals, f, st, &id)?;
             Some((plane, length))

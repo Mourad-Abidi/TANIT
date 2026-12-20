@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_io::urdf::UrdfOptions;
+use tanit_derive::json;
+use tanit_io::urdf::UrdfOptions;
 
 use crate::Session;
 
@@ -289,7 +289,7 @@ fn each_placement_of_a_linked_subassembly_moves_as_the_design_moves_it() {
             .collect();
         revolute.sort();
         let options = UrdfOptions { jointed_copies: true, ..UrdfOptions::default() };
-        let model = solidcraft_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "t", &options).unwrap_or_else(|e| panic!("{e}")).model;
+        let model = tanit_io::urdf(&s.doc, &s.doc.painted(&s.model.state()), "t", &options).unwrap_or_else(|e| panic!("{e}")).model;
         super::urdf_tests::assert_fk(&model, s, tag);
         (r, revolute)
     };

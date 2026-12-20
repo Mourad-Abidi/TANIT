@@ -15,7 +15,7 @@ use crate::{Piece, Role};
 use cad_values::Vec2;
 use cad_values::Vec3;
 use cad_values::{MAX_BEZIER_CTRL, Seg2};
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// A straight-sided shaft of six teeth, 28 over 23 mm, 6 mm wide.
 fn straight() -> Outline {
@@ -192,11 +192,11 @@ fn an_outline_that_is_no_profile_is_refused_as_data() {
 
 /// A spline of a degree higher than a profile segment holds is never refused: it becomes Bezier
 /// pieces a profile holds, within the tolerance, and the loop still closes. Up to the highest
-/// degree the kernel's curves have ([`solidcraft_kernel::curves::spline_max_degree()`]): past it the kernel holds
+/// degree the kernel's curves have ([`tanit_kernel::curves::spline_max_degree()`]): past it the kernel holds
 /// no such curve, and the knots and control points are not a spline.
 #[test]
 fn a_spline_of_a_high_degree_becomes_pieces_a_profile_holds() {
-    for degree in [MAX_BEZIER_CTRL, 12, solidcraft_kernel::curves::spline_max_degree()] {
+    for degree in [MAX_BEZIER_CTRL, 12, tanit_kernel::curves::spline_max_degree()] {
         // One Bezier piece of the parabola y = x^2 / 10 over 0..10, its control points on it:
         // the curve is a quadratic, whatever the degree it is held in.
         let control: Vec<[f64; 2]> = (0..=degree)

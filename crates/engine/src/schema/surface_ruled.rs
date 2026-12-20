@@ -12,9 +12,9 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
-use solidcraft_kernel::api::record::Vec3;
+use tanit_kernel::api::record::Vec3;
 // `Vec3Geom::len`, which a direction's check measures as the handler does.
-use solidcraft_geom::prelude::*;
+use tanit_geom::prelude::*;
 
 use super::check::whole;
 use super::types::{AngleExpr, Direction3, FeatureCommon, LengthExpr, Point3, RuledCornersParam, RuledModeParam, feature_common};

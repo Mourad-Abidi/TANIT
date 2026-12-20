@@ -3,14 +3,14 @@
 //! Import feature keeps like any STEP file. The records route ([`crate::StepReader::Cadmpeg`],
 //! the Preferences switch "Import with cadmpeg", off by default) reads the same model straight
 //! into B-rep records instead. Both are read by `crates/cadmpeg`; this route through
-//! `solidcraft_cadmpeg::staged::restate_as_step` until RFC 0021's step 4 removes it.
+//! `tanit_cadmpeg::staged::restate_as_step` until RFC 0021's step 4 removes it.
 
 /// Restate a FreeCAD or Rhino file (`file` is its name) as STEP text, with the losses
 /// and warnings cadmpeg reported. Panics inside cadmpeg become errors.
 pub fn native_cad_to_step(bytes: &[u8], file: &str) -> Result<(String, Vec<String>), String> {
     let name = std::path::Path::new(file).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file.to_string());
-    solidcraft_kernel::guard("cadmpeg import", || to_step(&name, bytes).map_err(solidcraft_kernel::KernelError::Invalid)).map_err(|e| match e {
-        solidcraft_kernel::KernelError::Invalid(m) => m,
+    tanit_kernel::guard("cadmpeg import", || to_step(&name, bytes).map_err(tanit_kernel::KernelError::Invalid)).map_err(|e| match e {
+        tanit_kernel::KernelError::Invalid(m) => m,
         e => e.to_string(),
     })
 }
@@ -42,5 +42,5 @@ fn to_step(name: &str, bytes: &[u8]) -> Result<(String, Vec<String>), String> {
     if !crate::NATIVE_CAD_EXTS.contains(&super::super::extension(name).as_str()) {
         return Err(format!("{name}: not supported (FreeCAD .FCStd and Rhino .3dm only)"));
     }
-    solidcraft_cadmpeg::staged::restate_as_step(name, bytes, super::super::cadmpeg_limit())
+    tanit_cadmpeg::staged::restate_as_step(name, bytes, super::super::cadmpeg_limit())
 }

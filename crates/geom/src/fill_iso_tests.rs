@@ -1,32 +1,32 @@
 use super::*;
 use crate::linkage::surface_jet;
 use cad_geom::det::DetMath;
-use solidcraft_kernel_api::record::brep::{Curve, Frame, Surface};
-use solidcraft_kernel_services::eval_surface::ExactSurface;
+use tanit_kernel_api::record::brep::{Curve, Frame, Surface};
+use tanit_kernel_services::eval_surface::ExactSurface;
 
 /// solidcore's surface evaluator behind kernel-api's trait, which [`surface_jet`] takes.
 struct Exact<'a>(&'a ExactSurface);
 
-impl solidcraft_kernel_api::eval::SurfaceEval for Exact<'_> {
+impl tanit_kernel_api::eval::SurfaceEval for Exact<'_> {
     fn point(&self, uv: [f64; 2]) -> Option<Vec3> {
         self.0.point(uv)
     }
     fn derivs(&self, u: f64, v: f64) -> Option<(Vec3, Vec3, Vec3)> {
         self.0.derivs(u, v)
     }
-    fn partials(&self, u: f64, v: f64) -> Option<solidcraft_kernel_api::eval::Partials> {
+    fn partials(&self, u: f64, v: f64) -> Option<tanit_kernel_api::eval::Partials> {
         self.0.partials(u, v)
     }
-    fn domain(&self) -> solidcraft_kernel_api::eval::ParamDomain {
-        let solidcraft_kernel_services::eval_surface::Domain { range, period } = self.0.domain();
-        solidcraft_kernel_api::eval::ParamDomain { range, period }
+    fn domain(&self) -> tanit_kernel_api::eval::ParamDomain {
+        let tanit_kernel_services::eval_surface::Domain { range, period } = self.0.domain();
+        tanit_kernel_api::eval::ParamDomain { range, period }
     }
     fn project(&self, p: Vec3, near: Option<[f64; 2]>, accept: f64) -> Option<[f64; 2]> {
         self.0.project(p, near, accept)
     }
-    fn form(&self) -> solidcraft_kernel_api::eval::SurfaceForm<'_> {
-        use solidcraft_kernel_api::eval::{FormFrame as F, SurfaceForm as S};
-        use solidcraft_kernel_services::eval_surface::{Form, FormFrame};
+    fn form(&self) -> tanit_kernel_api::eval::SurfaceForm<'_> {
+        use tanit_kernel_api::eval::{FormFrame as F, SurfaceForm as S};
+        use tanit_kernel_services::eval_surface::{Form, FormFrame};
         let frame = |f: FormFrame| F { origin: f.origin, x: f.x, y: f.y, z: f.z };
         match self.0.form() {
             Form::Plane { origin, du, dv } => S::Plane { origin, du, dv },
@@ -57,7 +57,7 @@ fn spec() -> IsoSpec<'static> {
 /// The arc of the circle about `frame`'s z of radius `r` from angle `a0` to `a1`, on its NURBS
 /// form (rational quadratic quarter arcs, as SMLib holds circles); run backwards when `reverse`.
 fn arc(frame: Frame, r: f64, [a0, a1]: [f64; 2], reverse: bool) -> IsoEdge {
-    let (form, [t0, t1]) = solidcraft_kernel_api::forms::curve(&Curve::Circle { frame, radius: r }, [a0, a1]).unwrap();
+    let (form, [t0, t1]) = tanit_kernel_api::forms::curve(&Curve::Circle { frame, radius: r }, [a0, a1]).unwrap();
     let Curve::RationalSpline { knots, homogeneous } = form else { panic!("a circle's form is rational") };
     let h: Vec<HPoint> = homogeneous.iter().map(|h| HPoint { x: h[0], y: h[1], z: h[2], w: h[3] }).collect();
     let p = knots.len() - h.len() - 1;

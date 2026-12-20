@@ -73,15 +73,15 @@
 //! surface's bounds: a strip that leaves the surface has no point of them to stop at. See [`ExtendMode::Law`] and the
 //! notes at [`law_strip`].
 
-use solidcraft_geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_geom::prelude::*;
 
 use solidcore_ops::eval_curve::ExactCurve;
 use solidcore_ops::extend::PastCorner;
 use solidcore_ops::ruled_strip::{Reach, far_tolerance, ruling_angle};
 use solidcore_record::Vec3;
 use solidcore_record::brep::{self};
-use solidcraft_smlib::trim::{Continuation, Measure};
+use tanit_smlib::trim::{Continuation, Measure};
 
 use crate::body::Body;
 use crate::history::{Change, FaceOrigin, FaceProv};
@@ -100,7 +100,7 @@ const REACH: f64 = 50.0;
 /// Samples along an edge that find the edge nearest a pick.
 const PICK_SAMPLES: usize = 32;
 
-pub use solidcraft_kernel_api::op_values::{ExtendMode, ExtendNote};
+pub use tanit_kernel_api::op_values::{ExtendMode, ExtendNote};
 
 /// The largest law-extension angle (radians, either way) short of a right angle: at 90° the
 /// strip would stand along the surface's normal, no longer an extension of it
@@ -108,9 +108,9 @@ pub use solidcraft_kernel_api::op_values::{ExtendMode, ExtendNote};
 pub const LAW_ANGLE_LIMIT: f64 = solidcore_ops::ruled_strip::ANGLE_LIMIT;
 
 /// How far an extension goes, over solidcore's body.
-pub type ExtendLimit<'a> = solidcraft_kernel_api::op_values::ExtendLimit<'a, Body>;
+pub type ExtendLimit<'a> = tanit_kernel_api::op_values::ExtendLimit<'a, Body>;
 /// What [`extend_surface`] does, over solidcore's body.
-pub type ExtendOptions<'a> = solidcraft_kernel_api::op_values::ExtendOptions<'a, Body>;
+pub type ExtendOptions<'a> = tanit_kernel_api::op_values::ExtendOptions<'a, Body>;
 /// The boundary edges of `body` picked by points on them, extended as `opts` says. The result is
 /// a surface body whose history is over `[body]`: an extended face is the face it was (bounded
 /// differently) and its edges the edges they continue.
@@ -490,10 +490,10 @@ fn corner_distances(
     let reach = body.size() * 0.05 + 1e-6;
     let (sb, _) = smlib_body_ordered(body)?;
     let moved = sb.extend_distances_at_corners(&points, reach, distance, how).map_err(|e| match e {
-        solidcraft_smlib::Error::Unported(why) => {
+        tanit_smlib::Error::Unported(why) => {
             KernelError::Invalid(format!("the extended faces can't meet at their corner: {why} (not supported yet)"))
         }
-        solidcraft_smlib::Error::NotExact => KernelError::Invalid(format!(
+        tanit_smlib::Error::NotExact => KernelError::Invalid(format!(
             "the extended faces can't be made to meet exactly at their corner {distance} mm out: a face's moved edge or its corner can't be found to the kernel's tolerance"
         )),
         e => failed("extend", e),
@@ -1104,21 +1104,21 @@ fn one_face(body: &Body, at: &[Vec3], distance: f64, mode: ExtendMode, measure: 
     let mut notes = Vec::new();
     for p in at {
         let (next, note) = sheet.extend_sheet_measured([p.x, p.y, p.z], reach, distance, how, measure).map_err(|e| match e {
-            solidcraft_smlib::Error::Unsupported => KernelError::Invalid("not supported yet: extending this edge".into()),
+            tanit_smlib::Error::Unsupported => KernelError::Invalid("not supported yet: extending this edge".into()),
             // solidcore-ops' reason for a sheet it cannot extend yet (a trimmed edge whose trim
             // cannot grow, a sheet no route takes), kept rather than dropped
-            solidcraft_smlib::Error::Unported(why) => KernelError::Invalid(format!("not supported yet: extending this edge: {why}")),
-            solidcraft_smlib::Error::NotExact => KernelError::Invalid(format!(
+            tanit_smlib::Error::Unported(why) => KernelError::Invalid(format!("not supported yet: extending this edge: {why}")),
+            tanit_smlib::Error::NotExact => KernelError::Invalid(format!(
                 "the surface cannot be extended exactly {distance} mm there: the extension would run past a pole of its surface, wrap round it, or not reach that length"
             )),
-            solidcraft_smlib::Error::NoMatch { .. } => KernelError::Invalid(format!("no edge at {p}")),
-            solidcraft_smlib::Error::NoEffect => KernelError::Invalid(format!(
+            tanit_smlib::Error::NoMatch { .. } => KernelError::Invalid(format!("no edge at {p}")),
+            tanit_smlib::Error::NoEffect => KernelError::Invalid(format!(
                 "the extension distance {distance} mm is too short to move the edge: within the body's tolerance or below what the surface's side can carry"
             )),
             // the kernel's refusal of this edge at this distance, in its words (the edge's
             // offset folds over itself or leaves the surface, the surface is singular there)
-            solidcraft_smlib::Error::Rejected { reason, .. } => KernelError::Invalid(format!("the edge at {p} cannot be extended {distance} mm: {reason}")),
-            solidcraft_smlib::Error::Argument => {
+            tanit_smlib::Error::Rejected { reason, .. } => KernelError::Invalid(format!("the edge at {p} cannot be extended {distance} mm: {reason}")),
+            tanit_smlib::Error::Argument => {
                 KernelError::Invalid(format!("the edge at {p} cannot be extended: it is not an edge of its face's outer boundary"))
             }
             e => failed("extend", e),
@@ -1143,9 +1143,9 @@ fn one_face(body: &Body, at: &[Vec3], distance: f64, mode: ExtendMode, measure: 
 }
 
 /// solidcore-ops' note on the extension of the edge picked at `at`, as the adapter says it.
-fn said(n: solidcraft_smlib::trim::ExtendNote, at: Vec3) -> Option<ExtendNote> {
+fn said(n: tanit_smlib::trim::ExtendNote, at: Vec3) -> Option<ExtendNote> {
     match n {
-        solidcraft_smlib::trim::ExtendNote::MiddleOnly { uniform_up_to, why } => {
+        tanit_smlib::trim::ExtendNote::MiddleOnly { uniform_up_to, why } => {
             Some(ExtendNote::MiddleOnly { at, uniform_up_to, why: offset_refusal(&why) })
         }
         // a note this adapter does not say yet
@@ -1215,7 +1215,7 @@ fn searched<T>(reach: f64, mut attempt: impl FnMut(f64) -> Result<Option<T>>) ->
 /// Whether failure `e` is the work's own rather than the extension's answer: the kernel failed
 /// inside, or the work on this thread was stopped (cancelled, or its allowance spent).
 fn halts(e: &KernelError) -> bool {
-    matches!(e, KernelError::Internal(_)) || solidcraft_smlib::stop::current().is_some_and(|s| s.is_stopped()) || crate::watch::cancelled()
+    matches!(e, KernelError::Internal(_)) || tanit_smlib::stop::current().is_some_and(|s| s.is_stopped()) || crate::watch::cancelled()
 }
 
 /// The faces extended past the target and cut back where the target meets them ([`cut_back`]):
@@ -2439,7 +2439,7 @@ mod tests {
     fn an_up_to_search_stops_where_its_work_is_stopped() {
         let other = KernelError::Invalid("the body it extends up to cuts the surface itself".into());
         let stopped = KernelError::Failed("the extension cancelled".into());
-        let stop = solidcraft_smlib::stop::Stop::new();
+        let stop = tanit_smlib::stop::Stop::new();
         let mut calls = 0;
         let got = stop.within(|| {
             searched(20.0, |l| {
@@ -4406,7 +4406,7 @@ mod tests {
             }
         }
         let knots = [vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0]];
-        let surface = solidcraft_geom::bspline::NurbsSurface::new([2, 2], knots, &points, &[1.0; 9]).unwrap();
+        let surface = tanit_geom::bspline::NurbsSurface::new([2, 2], knots, &points, &[1.0; 9]).unwrap();
         crate::nurbs_sheet(&surface).unwrap()
     }
 

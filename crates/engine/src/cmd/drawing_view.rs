@@ -2,7 +2,7 @@
 //! returned without saving anything. It reads the evaluated model and changes nothing.
 //!
 //! `drawing.view.inspect` and `drawing.view.edit` (W17c, #4816) read and change a saved view of a
-//! drawing: each setting with where its value comes from ([`solidcraft_doc::drawing::Drawing::resolve_view`])
+//! drawing: each setting with where its value comes from ([`tanit_doc::drawing::Drawing::resolve_view`])
 //! and where the view sits on its sheet ([`crate::drawing_view::on_sheet`]), and a change as one
 //! undo step. Drawing or measuring a view of another configuration evaluates a copy of the design
 //! ([`crate::drawing_view::copy_for`]); the design is unchanged.
@@ -49,41 +49,41 @@ use cad_values::Plane;
 use cad_values::Vec2;
 use serde::Serialize;
 use serde_json::{Value, json};
-use solidcraft_doc::config::RowKey;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::balloon::Balloon;
-use solidcraft_doc::drawing::centre_circle::CentreCircle;
-use solidcraft_doc::drawing::centre_line::CentreLine;
-use solidcraft_doc::drawing::centre_mark::CentreMark;
-use solidcraft_doc::drawing::dimension::{Dimension, LabelKind, MAX_DECIMALS, Reference, reading_label};
-use solidcraft_doc::drawing::fold::{Axonometry, FoldFor, FoldRefusal, FoldSide, auxiliary_side};
-use solidcraft_doc::drawing::gdt::Controls;
-use solidcraft_doc::drawing::measure::{self, AngleFrom, LinearDirection, Measured, Reading};
-use solidcraft_doc::drawing::note::Note;
-use solidcraft_doc::drawing::symbol::PlacedSymbol;
-use solidcraft_doc::drawing::thread_lines::{ThreadPiece, ThreadStroke};
-use solidcraft_doc::drawing::view::{
+use tanit_doc::config::RowKey;
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::balloon::Balloon;
+use tanit_doc::drawing::centre_circle::CentreCircle;
+use tanit_doc::drawing::centre_line::CentreLine;
+use tanit_doc::drawing::centre_mark::CentreMark;
+use tanit_doc::drawing::dimension::{Dimension, LabelKind, MAX_DECIMALS, Reference, reading_label};
+use tanit_doc::drawing::fold::{Axonometry, FoldFor, FoldRefusal, FoldSide, auxiliary_side};
+use tanit_doc::drawing::gdt::Controls;
+use tanit_doc::drawing::measure::{self, AngleFrom, LinearDirection, Measured, Reading};
+use tanit_doc::drawing::note::Note;
+use tanit_doc::drawing::symbol::PlacedSymbol;
+use tanit_doc::drawing::thread_lines::{ThreadPiece, ThreadStroke};
+use tanit_doc::drawing::view::{
     Beside, DetailBoundary, Diagonal, ResolvedView, SetBy, Setting, View, ViewKind, ViewLabel, ViewPlace, check_hidden_bodies,
     check_occurrence_paths, check_overlays, check_pose, kept_turn, turn_sin_cos,
 };
-use solidcraft_doc::drawing::{Owner, SheetSketch};
-use solidcraft_doc::drawing_view::{
+use tanit_doc::drawing::{Owner, SheetSketch};
+use tanit_doc::drawing_view::{
     Exploded, HiddenBodies, HiddenBody, JointPose, Looking, MAX_OVERLAYS, MAX_POSE_JOINTS, OccurrencePaths, Pose, Shows, StudyStep, TangentEdges,
     ViewConfiguration, ViewDirection, ViewOverrides,
 };
-use solidcraft_doc::ids;
-use solidcraft_geom::cell::Projection;
-use solidcraft_geom::drawing_detail::MIN_WINDOW_MM;
-use solidcraft_geom::drawing_sheet::{DrawingBorderProfile, Sheet};
-use solidcraft_geom::drawing_view::{Invalid, NamedView, PRESETS, ProjectedSide, Scale};
-use solidcraft_geom::paper::{MAX_COORDINATE_MM, MAX_SIDE_MM, Picture};
-use solidcraft_geom::prelude::*;
-use solidcraft_geom::section::CurveAccuracy;
-use solidcraft_geom::{Aabb2, EPS, Similarity2};
-use solidcraft_io::paper::MAX_PICTURE_DPI;
-use solidcraft_kernel::hlr::Visibility;
-use solidcraft_kernel::{affine, planar};
-use solidcraft_render::VisualStyle;
+use tanit_doc::ids;
+use tanit_geom::cell::Projection;
+use tanit_geom::drawing_detail::MIN_WINDOW_MM;
+use tanit_geom::drawing_sheet::{DrawingBorderProfile, Sheet};
+use tanit_geom::drawing_view::{Invalid, NamedView, PRESETS, ProjectedSide, Scale};
+use tanit_geom::paper::{MAX_COORDINATE_MM, MAX_SIDE_MM, Picture};
+use tanit_geom::prelude::*;
+use tanit_geom::section::CurveAccuracy;
+use tanit_geom::{Aabb2, EPS, Similarity2};
+use tanit_io::paper::MAX_PICTURE_DPI;
+use tanit_kernel::hlr::Visibility;
+use tanit_kernel::{affine, planar};
+use tanit_render::VisualStyle;
 
 use super::CommandSpec;
 use crate::drawing_dimension_paper::{BAND_MM, ROW_MM};
@@ -432,9 +432,9 @@ fn snapshot(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let parts = crate::drawing_picture::view_parts(&set, styles);
     let scene = if request.scene {
-        let mut group = crate::drawing_view::paper_group(&drawn, 0, solidcraft_geom::paper::line::LineGroup::DEFAULT);
+        let mut group = crate::drawing_view::paper_group(&drawn, 0, tanit_geom::paper::line::LineGroup::DEFAULT);
         group.items.splice(0..0, crate::drawing_picture::picture_items(0, &parts, boundary, None));
-        let scene = solidcraft_geom::paper::Scene::new(paper, vec![group]);
+        let scene = tanit_geom::paper::Scene::new(paper, vec![group]);
         scene.validate().map_err(|e| bad(CMD, format!("{e}: raise chord_mm, or choose a smaller view")))?;
         Some(SceneResult(scene))
     } else {
@@ -529,7 +529,7 @@ fn measurements(s: &Session, request: &SnapshotParams, basis: &Plane, scale: Sca
         return Err(bad(CMD, format!("decimals is 0 to {MAX_DECIMALS}")));
     }
     let units = request.units.as_deref().unwrap_or(s.doc.units.as_str());
-    let length = units.trim() == units && solidcraft_doc::expr::unit_info(units).is_some_and(|(kind, _)| kind == solidcraft_doc::expr::Kind::Length);
+    let length = units.trim() == units && tanit_doc::expr::unit_info(units).is_some_and(|(kind, _)| kind == tanit_doc::expr::Kind::Length);
     if !length {
         return Err(bad(CMD, "units is mm, cm, m, in or ft"));
     }
@@ -927,7 +927,7 @@ fn edit(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(ViewKind::Detail { boundary, .. }) = staged.view(id).map(|v| &v.kind) {
             let scale = staged.resolve_view(id).map_err(|e| bad(EDIT, e.to_string()))?.scale.value;
             let region = boundary.geometry().map_err(|e| bad(EDIT, e.to_string()))?;
-            if !solidcraft_geom::drawing_detail::window_fits(region, scale) {
+            if !tanit_geom::drawing_detail::window_fits(region, scale) {
                 return Err(bad(EDIT, format!("a detail is at least {MIN_WINDOW_MM} mm across on its paper: make the region or the scale larger")));
             }
         }
@@ -1449,7 +1449,7 @@ fn position_result(s: &Session, sessions: &mut ViewSessions, choice: &Choice, po
         Ok((posed, _)) => {
             // As the solver places them, after motion links: a screw's travel follows its turn.
             let active = posed.doc.active_assembly();
-            let placed = solidcraft_doc::joints::joint_values(&active.assembly);
+            let placed = tanit_doc::joints::joint_values(&active.assembly);
             joints
                 .iter()
                 .filter_map(|joint| active.assembly.joints.iter().find(|driven| driven.id == *joint))
@@ -1614,7 +1614,7 @@ fn copy_to_sheet(s: &mut Session, p: &Value) -> Result<Value> {
         + sketched.len()
         + placed.len())
         .map(|_| record.allocate_id(&mut s.ids))
-        .collect::<solidcraft_doc::Result<Vec<u64>>>()
+        .collect::<tanit_doc::Result<Vec<u64>>>()
         .map_err(|e| bad(COPY, e.to_string()))?;
     let mut dimension_copies = copies.split_off(originals.len());
     let mut balloon_copies = dimension_copies.split_off(measured.len());
@@ -2579,14 +2579,14 @@ fn packed(grid: &Grid, room: Room, between: f64) -> Option<[Vec2; 4]> {
 /// Resolve only current exact flat geometry. The selection is never stored, so later model edits
 /// retain the resulting ordinary rotation rather than silently attaching to a different bend row.
 fn flat_alignment(
-    sheet: &solidcraft_doc::SurfaceSheet,
+    sheet: &tanit_doc::SurfaceSheet,
     align: FlatAlignment,
-    turn: solidcraft_doc::drawing::view::QuarterTurn,
+    turn: tanit_doc::drawing::view::QuarterTurn,
     rotation: f64,
     cmd: &str,
 ) -> Result<f64> {
     use cad_geom::view_orientation::{aligned_rotation, longest_straight};
-    use solidcraft_kernel::api::record::Seg2;
+    use tanit_kernel::api::record::Seg2;
 
     let (edge, vertical) = match align {
         FlatAlignment::Bend(pick) => {

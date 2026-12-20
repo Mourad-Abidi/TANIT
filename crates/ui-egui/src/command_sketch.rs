@@ -12,8 +12,8 @@
 use std::sync::Arc;
 
 use serde_json::json;
-use solidcraft_engine::Sel;
-use solidcraft_engine::doc::{Document, FeatureKind};
+use tanit_engine::Sel;
+use tanit_engine::doc::{Document, FeatureKind};
 
 use crate::SolveApp;
 use crate::dialogs::tool_body::{ToolBody, render};
@@ -68,7 +68,7 @@ pub fn offer_row(app: &SolveApp, d: &mut Dialog, host: &mut impl ToolBody) {
     if profile_input(d).is_none() || app.applying.is_some() {
         return;
     }
-    let label = solidcraft_ui_text::tr_label("New Sketch");
+    let label = tanit_ui_text::tr_label("New Sketch");
     let mut create = false;
     render(host, [Field::action("new_sketch", label, true, &mut create).with_help(tr!("dialog.new_sketch_hint")).target("dialog:new_sketch")]);
     d.new_sketch |= create;
@@ -122,8 +122,8 @@ pub fn tick(app: &mut SolveApp) {
     }
     if app.session.active_sketch.is_some() {
         if !std::mem::replace(&mut inline.told, true) {
-            let label = solidcraft_engine::find_command(inline.command).map_or("", |c| c.label);
-            let label = solidcraft_ui_text::tr_label(label).to_string();
+            let label = tanit_engine::find_command(inline.command).map_or("", |c| c.label);
+            let label = tanit_ui_text::tr_label(label).to_string();
             app.set_status(tr!("dialog.new_sketch_return", command = &label), false);
         }
         return;
@@ -156,7 +156,7 @@ pub fn closed(app: &mut SolveApp, applied: bool) {
     }
     let Some(inline) = app.inline_sketch.take() else { return };
     if applied {
-        let label = solidcraft_engine::find_command(inline.command).map_or(inline.command, |c| c.label);
+        let label = tanit_engine::find_command(inline.command).map_or(inline.command, |c| c.label);
         crate::agent_chat::merge_undo(&mut app.session.undo, &inline.start_doc, &inline.start_undo, label);
         let _ = app.session.execute("edit.restore_checkpoint", &json!({"checkpoint": inline.checkpoint, "forget": true}));
     } else {

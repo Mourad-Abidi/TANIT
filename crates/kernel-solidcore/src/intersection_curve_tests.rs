@@ -133,8 +133,8 @@ fn a_spline_wall_of_several_spans_meets_a_crossing_wall() {
 #[test]
 fn crossing_sheets_give_the_trimmed_line_at_its_two_ends() {
     use solidcore_record::{Plane, Seg2, Vec2, Vec3};
-    use solidcraft_geom::prelude::*;
     use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
+    use tanit_geom::prelude::*;
 
     let mut point_counts = Vec::new();
     for x in [Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.6, 0.0, 0.8)] {

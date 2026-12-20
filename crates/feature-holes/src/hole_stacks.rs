@@ -38,9 +38,9 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use cad_values::Vec3;
-use solidcraft_kernel::api::record::brep::{Brep, Curve, Curve2, Edge, Face, Frame, Loop, Shell, Surface};
-use solidcraft_kernel::query::Query;
-use solidcraft_math::prelude::*;
+use tanit_kernel::api::record::brep::{Brep, Curve, Curve2, Edge, Face, Frame, Loop, Shell, Surface};
+use tanit_kernel::query::Query;
+use tanit_math::prelude::*;
 
 pub use crate::hole_stacks_data::{Layer, Lone, Slot, Stack, Stacks};
 use crate::{Refused, Result};
@@ -151,7 +151,7 @@ struct Line {
 /// finite.
 pub fn edge_points(curve: Option<&Curve>, interval: [f64; 2]) -> Option<([Vec3; 2], Vec3)> {
     let curve = curve?;
-    let at = |t: f64| solidcraft_kernel::curves::curve_point(curve, t);
+    let at = |t: f64| tanit_kernel::curves::curve_point(curve, t);
     let a = at(interval[0])?;
     let b = at(interval[1])?;
     let mid = at(interval[0] / 2.0 + interval[1] / 2.0)?;
@@ -212,7 +212,7 @@ fn label_forward(record: &Brep) -> Vec<Option<bool>> {
         }
     }
     for (i, slot) in forward.iter_mut().enumerate() {
-        *slot = match (*slot, solidcraft_kernel::query::face_form_turns(record, i)) {
+        *slot = match (*slot, tanit_kernel::query::face_form_turns(record, i)) {
             (Some(forward), Some(turns)) => Some(forward != turns),
             _ => None,
         };
@@ -779,7 +779,7 @@ fn form_heights(f: &Face, vs: [f64; 2]) -> Option<[f64; 2]> {
     // Any angle will do: every point of the form at one `v` is at one height.
     let u = 0.5 * (f.domain[0][0] + f.domain[0][1]);
     let height = |v: f64| {
-        let p = solidcraft_kernel::evaluate::surface_at(form, [u, v]).ok()??;
+        let p = tanit_kernel::evaluate::surface_at(form, [u, v]).ok()??;
         // A point is a box of no size: both ends of its span are its height.
         let [h, _] = cad_geom::vec_geom::span_along(p, p, point, axis);
         h.is_finite().then_some(h)

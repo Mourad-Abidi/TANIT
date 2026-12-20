@@ -5,7 +5,7 @@
 //! placed.
 
 use serde_json::{Value, json};
-use solidcraft_engine::{Sel, Session};
+use tanit_engine::{Sel, Session};
 
 use crate::SolveApp;
 use crate::dialogs::Kind;
@@ -74,7 +74,7 @@ pub fn families(v: &Value) -> Vec<Family> {
 /// name for a family the catalogs don't know.
 pub(crate) fn family_name(f: &Family) -> String {
     let id = format!("parts.family.{}", f.id);
-    match solidcraft_ui_text::tr_by_id(&id) {
+    match tanit_ui_text::tr_by_id(&id) {
         shown if shown == id => f.name.clone(),
         shown => shown.to_string(),
     }
@@ -149,7 +149,7 @@ pub fn insert_params(lib: &[Family], k: &Pt, holes: &[Sel]) -> Result<Value, Str
 /// A length (mm) of a part of the family: in fractional inches for an inch family, in the
 /// design's units otherwise.
 pub(crate) fn length_label(app: &SolveApp, family: &str, mm: f64) -> String {
-    solidcraft_engine::cmd::part_length_label(family, mm).unwrap_or_else(|| crate::prefs::show_mm(app, mm, 1))
+    tanit_engine::cmd::part_length_label(family, mm).unwrap_or_else(|| crate::prefs::show_mm(app, mm, 1))
 }
 
 /// Where the Length list opens for a size: the index of the length an insert of it gets when
@@ -215,7 +215,7 @@ pub(crate) fn prepare_preview(ctx: &egui::Context, app: &mut SolveApp, k: &mut P
 pub(crate) fn fields(app: &mut SolveApp, k: &mut Pt, inputs: &[SelInput], host: &mut impl crate::dialogs::tool_body::ToolBody) {
     let lib = k.lib.get_or_insert_with(|| library(app));
     let Some(f) = lib.get(k.family) else {
-        host.fields(vec![Field::hint("parts_unavailable", solidcraft_ui_text::tr_label("the parts library is not available"))]);
+        host.fields(vec![Field::hint("parts_unavailable", tanit_ui_text::tr_label("the parts library is not available"))]);
         return;
     };
     let current_system = SYSTEMS.iter().position(|s| s.0 == f.system).unwrap_or(0);
@@ -248,7 +248,7 @@ pub(crate) fn fields(app: &mut SolveApp, k: &mut Pt, inputs: &[SelInput], host: 
     fields.push(
         Field::accessory(
             "parts_picture",
-            crate::tool_form::Accessory::ModelPreview { resource: &resource, fallback: solidcraft_ui_text::tr_label("no picture") },
+            crate::tool_form::Accessory::ModelPreview { resource: &resource, fallback: tanit_ui_text::tr_label("no picture") },
         )
         .target("dialog:part_picture"),
     );
@@ -303,7 +303,7 @@ pub fn commands(app: &SolveApp, k: &Pt, inputs: &[SelInput]) -> Result<Vec<(Stri
     };
     let p = insert_params(&lib, k, inputs.first().map_or(&[][..], |i| &i.items))?;
     // The toolbar's command when the engine has it (same parameters).
-    let id = if solidcraft_engine::find_command("parts.fastener").is_some() { "parts.fastener" } else { "parts.insert" };
+    let id = if tanit_engine::find_command("parts.fastener").is_some() { "parts.fastener" } else { "parts.insert" };
     Ok(vec![(id.into(), p)])
 }
 
@@ -430,11 +430,11 @@ mod tests {
         let mut rest = egui::Rect::NOTHING;
         for index in 0..28 {
             let events = if index == 12 {
-                vec![egui::Event::PointerMoved(solidcraft_ui_registry::rect_of("dialog:part_picture").unwrap().center())]
+                vec![egui::Event::PointerMoved(tanit_ui_registry::rect_of("dialog:part_picture").unwrap().center())]
             } else {
                 vec![]
             };
-            solidcraft_ui_registry::clear_handles();
+            tanit_ui_registry::clear_handles();
             let mut frame = ctx
                 .run_ui(egui::RawInput { screen_rect: Some(screen), time: Some(index as f64 / 60.), events, ..Default::default() }, |ui| {
                     dialogs::show(&mut app, ui.ctx())
@@ -444,7 +444,7 @@ mod tests {
             if index != 11 && index != 27 {
                 continue;
             }
-            let slot = solidcraft_ui_registry::rect_of("dialog:part_picture").unwrap();
+            let slot = tanit_ui_registry::rect_of("dialog:part_picture").unwrap();
             let area = frame
                 .shapes
                 .iter()
@@ -467,8 +467,8 @@ mod tests {
                 assert!(area.center().y < rest.center().y - 3., "model must lift on hover: {rest:?} -> {area:?}");
             }
             if let Some(dir) = std::env::var_os("SOLIDCRAFT_PART_PREVIEW_EVIDENCE") {
-                let header = solidcraft_ui_registry::rect_of("dialog:header").unwrap();
-                let footer = solidcraft_ui_registry::rect_of("dialog:footer").unwrap();
+                let header = tanit_ui_registry::rect_of("dialog:header").unwrap();
+                let footer = tanit_ui_registry::rect_of("dialog:footer").unwrap();
                 let filename = if index == 11 { "insert-part-bearing.png" } else { "insert-part-bearing-hover.png" };
                 let bounds = header.union(footer).expand(5.);
                 let scale = frame.pixels_per_point;
@@ -504,9 +504,9 @@ mod tests {
     #[test]
     fn family_names_follow_the_language() {
         crate::i18n::install();
-        let l = families(&solidcraft_engine_app::session().execute("parts.library", &json!({})).unwrap());
+        let l = families(&tanit_engine_app::session().execute("parts.library", &json!({})).unwrap());
         assert!(l.len() >= 7, "{}", l.len());
-        let _german = solidcraft_ui_text::scope("de");
+        let _german = tanit_ui_text::scope("de");
         for f in &l {
             assert_ne!(family_name(f), f.name, "{}", f.id);
         }
@@ -538,7 +538,7 @@ mod tests {
     /// of a family that marks none.
     #[test]
     fn the_size_list_opens_on_the_family_s_default() {
-        let l = families(&solidcraft_engine_app::session().execute("parts.library", &json!({})).unwrap_or_default());
+        let l = families(&tanit_engine_app::session().execute("parts.library", &json!({})).unwrap_or_default());
         let opens = |id: &str| l.iter().find(|f| f.id == id).and_then(|f| f.sizes.get(default_size(f))).map(|s| s.0.clone());
         for id in ["button_head_cap_screw", "countersunk_socket_screw", "set_screw"] {
             assert_eq!(opens(id).as_deref(), Some("M3"), "{id}");
@@ -632,7 +632,7 @@ mod tests {
         h.frames(2);
         assert!(chosen(&h).get("thread").is_none(), "unticked, the thread is cosmetic again");
         // A washer has no thread: no checkbox, and nothing sent.
-        let l = families(&solidcraft_engine_app::session().execute("parts.library", &json!({})).unwrap());
+        let l = families(&tanit_engine_app::session().execute("parts.library", &json!({})).unwrap());
         let washer = l.iter().position(|f| f.id == "washer").unwrap();
         let k = Pt { family: washer, size: 0, length: None, name: String::new(), lib: None, flip: false, modeled: true };
         assert!(insert_params(&l, &k, &[]).unwrap().get("thread").is_none());
@@ -674,7 +674,7 @@ mod tests {
     #[test]
     fn every_library_dimension_has_a_label_in_words() {
         crate::i18n::install();
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         let l = families(&s.execute("parts.library", &json!({})).unwrap());
         assert!(l.len() >= 7, "{}", l.len());
         for f in &l {
@@ -685,7 +685,7 @@ mod tests {
                     .flat_map(|o| o.keys())
                     .filter(|k| !matches!(k.as_str(), "size" | "default_length" | "default_size" | "in_standard"))
                 {
-                    let label = dimension_label(key).map(solidcraft_ui_text::tr_by_id);
+                    let label = dimension_label(key).map(tanit_ui_text::tr_by_id);
                     assert!(
                         label.is_some_and(|l| l.starts_with(char::is_uppercase) && !l.contains('_') && !l.starts_with("parts.")),
                         "{} {size}: {key} is labelled {label:?}",

@@ -1,5 +1,5 @@
 //! `motion.simulate` (RFC #9719): the assembly's moving rigid groups simulated as rigid bodies
-//! under gravity, through its joints and motion links, by `solidcraft_dynamics`.
+//! under gravity, through its joints and motion links, by `tanit_dynamics`.
 //!
 //! Each rigid group `assembly.mass_properties` finds becomes a body (mass, centre of mass and
 //! inertia about it in the group's frame axes); fixed groups are the ground. A joint between two
@@ -16,10 +16,10 @@ use std::f64::consts::TAU;
 
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_doc::joints::{self, Coupling, JointDynamics, JointKind};
-use solidcraft_doc::{Mat, mat_inverse, mat_mul};
-use solidcraft_dynamics as dyn_;
-use solidcraft_dynamics::{Body, Coord, Link, Marker, Mat3, Model, Quat, STANDARD_GRAVITY, Settings, Stop};
+use tanit_doc::joints::{self, Coupling, JointDynamics, JointKind};
+use tanit_doc::{Mat, mat_inverse, mat_mul};
+use tanit_dynamics as dyn_;
+use tanit_dynamics::{Body, Coord, Link, Marker, Mat3, Model, Quat, STANDARD_GRAVITY, Settings, Stop};
 
 use super::CommandSpec;
 use super::mass_properties::assembly;
@@ -340,7 +340,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         None => None,
         Some(path) if path.trim().is_empty() || path.len() >= 4096 => return Err(bad(CMD, "`output_path` must be a file path")),
         Some(path) => {
-            solidcraft_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
+            tanit_io::vfs::check(path).map_err(|e| EngineError::Other(e.to_string()))?;
             Some(path.to_string())
         }
     };
@@ -407,7 +407,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     };
     if let Some(path) = output_path {
         let text = serde_json::to_string_pretty(&out).map_err(|e| EngineError::Other(e.to_string()))?;
-        solidcraft_io::write_atomic(std::path::Path::new(&path), text.as_bytes(), false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+        tanit_io::write_atomic(std::path::Path::new(&path), text.as_bytes(), false).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
         out.output_path = Some(path);
     }
     if summary_only {

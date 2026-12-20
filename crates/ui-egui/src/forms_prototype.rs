@@ -3,16 +3,16 @@ use crate::gpu::{Frame, GpuScene, SceneSlot};
 use crate::{SolveApp, viewport::Proj};
 use egui::{Pos2, Sense, Stroke};
 use serde_json::json;
-use solidcraft_engine::forms_prototype::{FormTargetSpace, FormTransformStamp};
-use solidcraft_engine::geom::Mesh;
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_kernel::api::Vec3;
-use solidcraft_theme::Tokens;
-use solidcraft_viewport::Camera;
-use solidcraft_viewport_egui::ViewportCallback;
 use std::collections::BTreeSet;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
+use tanit_engine::forms_prototype::{FormTargetSpace, FormTransformStamp};
+use tanit_engine::geom::Mesh;
+use tanit_engine::geom::prelude::*;
+use tanit_kernel::api::Vec3;
+use tanit_theme::Tokens;
+use tanit_viewport::Camera;
+use tanit_viewport_egui::ViewportCallback;
 #[cfg(any(target_arch = "wasm32", test))]
 mod browser_transform;
 mod combine_preview;
@@ -123,7 +123,7 @@ impl Drag {
 }
 struct RepairEntry {
     feature: u64,
-    done: std::sync::mpsc::Receiver<Result<solidcraft_engine::ComputedCommands, String>>,
+    done: std::sync::mpsc::Receiver<Result<tanit_engine::ComputedCommands, String>>,
 }
 
 pub struct State {
@@ -232,7 +232,7 @@ impl Default for State {
 }
 
 pub fn startup(app: &mut SolveApp) {
-    if solidcraft_engine::geom::env::var_os("FORMS_PROTOTYPE").is_some() {
+    if tanit_engine::geom::env::var_os("FORMS_PROTOTYPE").is_some() {
         match app.session.execute("form.prototype.create", &json!({})) {
             Ok(_) => opened(app),
             Err(e) => app.set_status(e.to_string(), true),
@@ -246,7 +246,7 @@ pub(crate) fn enter(app: &mut SolveApp, id: u64) {
     if run(app, "form.edit", json!({"feature":id})) {
         opened(app);
     } else if app.session.forms_prototype.is_none()
-        && app.session.doc.feature(id).is_some_and(|feature| matches!(&feature.kind, solidcraft_engine::doc::FeatureKind::Form {definition,..} if definition.matching.is_some() || definition.profile.is_some()))
+        && app.session.doc.feature(id).is_some_and(|feature| matches!(&feature.kind, tanit_engine::doc::FeatureKind::Form {definition,..} if definition.matching.is_some() || definition.profile.is_some()))
         && let Some((error, _, true)) = &app.status
     {
         app.forms_prototype.repair_offer = Some((id, error.clone()));
@@ -422,20 +422,17 @@ pub(crate) fn background_tick(app: &mut SolveApp, ctx: &egui::Context) {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn validation_prepared(
     app: &SolveApp,
-) -> (Option<solidcraft_engine::forms_prototype::validation::Stamp>, Option<Arc<solidcraft_engine::forms_prototype::validation::Input>>) {
+) -> (Option<tanit_engine::forms_prototype::validation::Stamp>, Option<Arc<tanit_engine::forms_prototype::validation::Input>>) {
     diagnostics::prepared(app)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn validation_preparation_error<'a>(
-    app: &'a SolveApp,
-    current: &solidcraft_engine::forms_prototype::validation::Stamp,
-) -> Option<&'a str> {
+pub(crate) fn validation_preparation_error<'a>(app: &'a SolveApp, current: &tanit_engine::forms_prototype::validation::Stamp) -> Option<&'a str> {
     diagnostics::preparation_error_for(app, current)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-pub(crate) fn install_validation_input_for_test(app: &mut SolveApp, input: Arc<solidcraft_engine::forms_prototype::validation::Input>) {
+pub(crate) fn install_validation_input_for_test(app: &mut SolveApp, input: Arc<tanit_engine::forms_prototype::validation::Input>) {
     diagnostics::install_source(app, input);
 }
 
@@ -1029,7 +1026,7 @@ fn show_gizmo(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, pr
         let pixels = proj
             .to_screen(t.center)
             .zip(proj.to_screen(t.center + right))
-            .map_or(1.0, |(a, b)| solidcraft_kernel::services::forms_view_queries::pixel_distance(a.into(), b.into()).max(1e-6));
+            .map_or(1.0, |(a, b)| tanit_kernel::services::forms_view_queries::pixel_distance(a.into(), b.into()).max(1e-6));
         app.forms_prototype.gizmo_drag = Some(Drag {
             indices: targets.indices,
             points: targets.points,
@@ -1098,12 +1095,10 @@ fn show_gizmo(app: &mut SolveApp, ui: &mut egui::Ui, painter: &egui::Painter, pr
             .zip(&d.weights)
             .map(|(&p, &weight)| {
                 let q = match readout {
-                    transform_feedback::Value::Scale(factors) => {
-                        solidcraft_kernel::services::form_transform::scale(p, d.anchor, d.basis, factors, weight)
-                    }
-                    transform_feedback::Value::Move(delta) => solidcraft_kernel::services::form_transform::translate(p, delta, weight),
+                    transform_feedback::Value::Scale(factors) => tanit_kernel::services::form_transform::scale(p, d.anchor, d.basis, factors, weight),
+                    transform_feedback::Value::Move(delta) => tanit_kernel::services::form_transform::translate(p, delta, weight),
                     transform_feedback::Value::Rotate { axis, angle } => {
-                        solidcraft_kernel::services::form_transform::rotate(p, d.anchor, d.basis[axis], angle, weight)?
+                        tanit_kernel::services::form_transform::rotate(p, d.anchor, d.basis[axis], angle, weight)?
                     }
                 };
                 Some([q.x, q.y, q.z])
@@ -1194,9 +1189,8 @@ fn displacement(d: &Drag, pos: Pos2) -> Option<Vec3> {
             return None;
         }
         Some(
-            axis * f64::from(
-                solidcraft_kernel::services::forms_view_queries::pixel_component((pos - d.start).into(), screen.into()) / screen.length_sq(),
-            ) * 10.0,
+            axis * f64::from(tanit_kernel::services::forms_view_queries::pixel_component((pos - d.start).into(), screen.into()) / screen.length_sq())
+                * 10.0,
         )
     } else {
         let hit = |at| crate::gizmo::on_plane(&d.proj, at, d.anchor, d.proj.cam.back());
@@ -1265,7 +1259,7 @@ fn pull_with_modifiers(app: &mut SolveApp, pos: Pos2, mods: egui::Modifiers) {
         .iter()
         .zip(&d.weights)
         .map(|(&p, &weight)| {
-            let q = solidcraft_kernel::services::form_transform::translate(p, delta, weight);
+            let q = tanit_kernel::services::form_transform::translate(p, delta, weight);
             [q.x, q.y, q.z]
         })
         .collect();
@@ -1448,8 +1442,8 @@ fn viewport_frame(app: &SolveApp, proj: &Proj, ppp: f32, key: u64) -> Frame {
         turned_depth: Some(proj.vp.turned_depth_f32()),
         back: app.cam.back().to_f32(),
         size_px: [rect.width() * ppp, rect.height() * ppp],
-        clip: [[0.0; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
-        clip_hatch: [0; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip: [[0.0; 4]; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip_hatch: [0; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
         cap: [0.0; 4],
         images: Vec::new(),
         clouds: Vec::new(),
@@ -1457,11 +1451,11 @@ fn viewport_frame(app: &SolveApp, proj: &Proj, ppp: f32, key: u64) -> Frame {
         analysis_colors: [0.0; 44],
         access: None,
         outline: false,
-        edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
+        edge_px: tanit_viewport_gpu::view::EDGE_PX,
         coarse_lod_px: None,
         eye: [eye.x as f32, eye.y as f32, eye.z as f32, if app.cam.fov > 0.0 { 1.0 } else { 0.0 }],
         ao_radius: 0.0,
-        ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+        ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
         ssaa: 1.0,
         hover_tint: [0.0; 3],
         selection_tint: [0.0; 3],
@@ -1523,7 +1517,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn desktop_cap_face_can_be_clicked_with_native_ownership_and_selection_axes() {
-        use solidcraft_kernel::api::eval::SurfaceEval as _;
+        use tanit_kernel::api::eval::SurfaceEval as _;
         let mut h = crate::scenario::Harness::new();
         let cap = create_capped_form(&mut h.app);
         assert!(!h.app.preferences.forms_exact_face_picking);
@@ -1539,7 +1533,7 @@ mod tests {
         let native = exact.faces.iter().position(|owner| *owner == live_cad::ExactFaceOwner::Face(cap)).unwrap();
         let face = &exact.body.record().faces[native];
         let [[a, b], [c, d]] = face.domain;
-        let chart = solidcraft_kernel::record_surface(face.parameters()).unwrap();
+        let chart = tanit_kernel::record_surface(face.parameters()).unwrap();
         let point = chart.point([(a + b) * 0.5, (c + d) * 0.5]).unwrap();
         let projection = crate::viewport::projection(&h.app, h.app.viewport.rect.unwrap());
         let at = projection.to_screen(point).unwrap();
@@ -1708,14 +1702,14 @@ mod tests {
         assert!(!text.contains("1.30"));
         assert!(text.contains("soft selection"));
         assert!(app.session.forms_prototype.as_ref().unwrap().surface.vertices[id].dist(original + Vec3::X * 2.0) < 1e-6);
-        let source = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let source = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         let inspected = inspect(&app)["transform_feedback"].clone();
         assert_eq!(inspected["request"]["kind"], "move");
         let delta = inspected["request"]["delta_mm"].as_array().unwrap();
         assert!((delta[0].as_f64().unwrap() - 2.0).abs() < 1e-7);
         assert_eq!(inspected["soft"], true);
         assert_eq!(inspected["text"], text);
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), source);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), source);
         let ctx = egui::Context::default();
         crate::fonts::setup_bundled_fonts(&ctx);
         let painted = crate::test_support::frame(&ctx, egui::RawInput { screen_rect: Some(proj.rect), ..Default::default() }, |ui| {
@@ -1730,7 +1724,7 @@ mod tests {
             });
         }
         assert!(texts.iter().any(|painted| painted == &text));
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), source);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), source);
         app.preferences.forms_drag_feedback = false;
         assert!(transform_feedback::current(&app).is_none());
         assert!(inspect(&app)["transform_feedback"].is_null());
@@ -1746,7 +1740,7 @@ mod tests {
             });
         }
         assert!(disabled_text.is_empty(), "the legacy display has no transform readout");
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), source);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), source);
         app.preferences.forms_drag_feedback = true;
         pull(&mut app, proj.to_screen(original + Vec3::X * 3.3).unwrap());
         assert!(transform_feedback::current(&app).is_some());
@@ -1891,7 +1885,7 @@ mod tests {
         }
         assert_eq!(form.inspect()["undo"].as_u64(), Some(undo + 1));
         form.symmetry.as_ref().unwrap().validate_reflection(&form.cage).unwrap();
-        let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+        let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
         live_cad::install_for_test(&mut app);
         let ready = transform_feedback::current(&app).unwrap();
         assert_eq!(ready.phase, transform_feedback::Phase::Accepted);
@@ -1900,7 +1894,7 @@ mod tests {
         app.preferences.forms_drag_feedback = false;
         transform_feedback::record(&mut app, transform_feedback::Value::Move(request), [Vec3::X, Vec3::Y, Vec3::Z], false);
         assert!(transform_feedback::current(&app).is_none());
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
         assert!(extrusion::cancel(&mut app));
         assert_eq!(app.session.forms_prototype.as_ref().unwrap().definition(), source);
     }
@@ -2381,7 +2375,7 @@ mod tests {
             if change == 1 {
                 app.session.execute("form.prototype.finish_options", &json!({"tolerance":"0.02 mm"})).unwrap();
             } else if change == 2 {
-                app.session = solidcraft_engine::Session::default();
+                app.session = tanit_engine::Session::default();
             } else if change == 3 {
                 let point = app.session.forms_prototype.as_ref().unwrap().cage.points[0] + Vec3::Z;
                 app.session.execute("form.prototype.set_vertices", &json!({"vertices":[0],"positions":[[point.x,point.y,point.z]]})).unwrap();
@@ -2389,16 +2383,16 @@ mod tests {
                 app.session.execute("form.prototype.finish_options", &json!({"tolerance":"0.02 mm"})).unwrap();
                 app.session.execute("form.prototype.finish_options", &json!({"tolerance":null})).unwrap();
             }
-            let recovery = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+            let recovery = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
             diagnostics::tick_for_test(&mut app);
             assert_eq!(diagnostics::current_for_test(&app).is_some(), change == 0);
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&app.session).unwrap(), recovery);
         }
     }
 
     #[test]
     fn form_diagnostics_distinguish_incomplete_coverage_and_keep_source_options_unchanged() {
-        use solidcraft_engine::schema::forms_prototype::CheckStatus;
+        use tanit_engine::schema::forms_prototype::CheckStatus;
         let app = diagnostics_fixture();
         let mut report = diagnostics::compute_for_test(&app).unwrap();
         report.conversion.status = CheckStatus::Passed;
@@ -2455,7 +2449,7 @@ mod tests {
                 .iter()
                 .zip(&targets.weights)
                 .map(|(&p, &w)| {
-                    let p = solidcraft_kernel::services::form_transform::translate(p, Vec3::Z * distance, w);
+                    let p = tanit_kernel::services::form_transform::translate(p, Vec3::Z * distance, w);
                     [p.x, p.y, p.z]
                 })
                 .collect();
@@ -2495,7 +2489,7 @@ mod tests {
             .iter()
             .zip(&targets.weights)
             .map(|(&p, &w)| {
-                let q = solidcraft_kernel::services::form_transform::translate(p, Vec3::Z * 0.1, w);
+                let q = tanit_kernel::services::form_transform::translate(p, Vec3::Z * 0.1, w);
                 [q.x, q.y, q.z]
             })
             .collect();
@@ -2583,10 +2577,10 @@ mod tests {
         let top = (0..body.face_count()).find(|&i| body.planar_face(i).is_some_and(|p| p.normal().z > 0.99)).unwrap();
         h.app.session.execute("form.surface", &json!({"body":"Support","face":top,"segments":[3,2],"continuity":0,"partition":false})).unwrap();
         let feature = h.app.session.execute("form.prototype.commit", &json!({"tolerance":0.01})).unwrap()["feature"].as_u64().unwrap();
-        let solidcraft_engine::doc::FeatureKind::Form { definition, .. } = &mut h.app.session.doc_mut().feature_mut(feature).unwrap().kind else {
+        let tanit_engine::doc::FeatureKind::Form { definition, .. } = &mut h.app.session.doc_mut().feature_mut(feature).unwrap().kind else {
             panic!("Form")
         };
-        let solidcraft_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.profile.as_mut().unwrap().source else { panic!("face") };
+        let tanit_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.profile.as_mut().unwrap().source else { panic!("face") };
         *body = "Missing support".into();
         h.app.session.refresh();
         let document = serde_json::to_value(h.app.session.doc.as_ref()).unwrap();
@@ -2630,10 +2624,10 @@ mod tests {
         let top = (0..body.face_count()).find(|&i| body.planar_face(i).is_some_and(|p| p.normal().z > 0.99)).unwrap();
         app.session.execute("form.surface", &json!({"body":"Support","face":top,"segments":[3,2],"continuity":0,"partition":false})).unwrap();
         let feature = app.session.execute("form.prototype.commit", &json!({"tolerance":0.01})).unwrap()["feature"].as_u64().unwrap();
-        let solidcraft_engine::doc::FeatureKind::Form { definition, .. } = &mut app.session.doc_mut().feature_mut(feature).unwrap().kind else {
+        let tanit_engine::doc::FeatureKind::Form { definition, .. } = &mut app.session.doc_mut().feature_mut(feature).unwrap().kind else {
             panic!("Form")
         };
-        let solidcraft_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.profile.as_mut().unwrap().source else { panic!("face") };
+        let tanit_engine::doc::forms::SupportRef::Face { body, .. } = &mut definition.profile.as_mut().unwrap().source else { panic!("face") };
         *body = "Missing support".into();
         app.session.refresh();
         let commands = [("form.repair".into(), json!({"feature":feature}))];
@@ -2723,7 +2717,7 @@ mod tests {
                 let empty = slot.lock().unwrap().take().unwrap();
                 assert!(empty.tris.is_empty() && empty.lines.is_empty());
             }
-            crate::documents::open_tab(&mut app, solidcraft_engine::Session::default()).unwrap();
+            crate::documents::open_tab(&mut app, tanit_engine::Session::default()).unwrap();
             assert_eq!(app.docs.active, 1);
             if other_form {
                 app.session.execute("form.prototype.create", &json!({"size":7,"segments":[1,1,1],"levels":1})).unwrap();
@@ -2828,7 +2822,7 @@ mod tests {
         h.app.cam.distance = 8.0;
         h.app.cam.target = Vec3::ZERO;
         live_cad::install_for_test(&mut h.app);
-        let descriptors = solidcraft_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
+        let descriptors = tanit_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
         curves::install_for_test(&mut h.app, Ok(descriptors));
         h.frames(3);
         let source = h.app.session.forms_prototype.as_ref().unwrap().inspect();
@@ -2947,8 +2941,7 @@ mod tests {
             h.app.cam.pitch = 0.9;
             h.app.cam.fov = 0.0;
             live_cad::install_for_test(&mut h.app);
-            let descriptors =
-                solidcraft_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
+            let descriptors = tanit_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
             curves::install_for_test(&mut h.app, Ok(descriptors));
             h.frames(3);
             let source = h.app.session.forms_prototype.as_ref().unwrap().inspect();
@@ -3000,13 +2993,13 @@ mod tests {
             assert_eq!(h.app.session.forms_prototype.as_ref().unwrap().inspect(), source);
         }
     }
-    fn source_curve_pick_fixture() -> (SolveApp, Vec<solidcraft_engine::doc::forms::EdgeCurve>, [usize; 2], Proj, Pos2) {
+    fn source_curve_pick_fixture() -> (SolveApp, Vec<tanit_engine::doc::forms::EdgeCurve>, [usize; 2], Proj, Pos2) {
         let mut app = SolveApp::new(Default::default(), Default::default());
         app.session.execute("form.prototype.create", &json!({"size":10,"segments":[1,1,1],"levels":0})).unwrap();
         let p = app.session.forms_prototype.as_ref().unwrap().cage.points[0] + Vec3::new(2.0, 0.0, 3.0);
         app.session.execute("form.prototype.set_vertices", &json!({"vertices":[0],"positions":[[p.x,p.y,p.z]]})).unwrap();
         app.forms_prototype.controls.tolerance = "0.01 mm".into();
-        let source = solidcraft_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
+        let source = tanit_engine::forms_prototype::insertion_curves(&app.session, 0.01, &[]).unwrap();
         let edge = [0, 1];
         let curve = source.iter().find(|curve| curve.edge == edge).unwrap();
         let mut camera = app.cam;
@@ -3135,7 +3128,7 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn exact_face_press_fixture_with_segments(segments: [usize; 3]) -> (crate::scenario::Harness, Vec3, Proj) {
-        use solidcraft_kernel::api::eval::SurfaceEval as _;
+        use tanit_kernel::api::eval::SurfaceEval as _;
         let mut h = crate::scenario::Harness::new();
         assert!(!h.app.preferences.forms_exact_face_picking);
         h.app.preferences.forms_exact_face_picking = true;
@@ -3153,7 +3146,7 @@ mod tests {
         let native = exact.faces.iter().position(|owner| matches!(owner, live_cad::ExactFaceOwner::Face(0))).unwrap();
         let face = &exact.body.record().faces[native];
         let [[a, b], [c, d]] = face.domain;
-        let chart = solidcraft_kernel::record_surface(face.parameters()).unwrap();
+        let chart = tanit_kernel::record_surface(face.parameters()).unwrap();
         let point = chart.point([a + 0.37 * (b - a), c + 0.63 * (d - c)]).unwrap();
         (h, point, projection)
     }
@@ -3215,13 +3208,13 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn delayed_native_face_clicks_apply_additive_selection_and_toggles_in_order() {
-        use solidcraft_kernel::api::eval::SurfaceEval as _;
+        use tanit_kernel::api::eval::SurfaceEval as _;
         let (mut h, first, projection) = exact_face_press_fixture_with_segments([2, 1, 1]);
         let exact = live_cad::selection_geometry(&h.app).unwrap();
         let native = exact.faces.iter().position(|owner| matches!(owner, live_cad::ExactFaceOwner::Face(1))).unwrap();
         let face = &exact.body.record().faces[native];
         let [[a, b], [c, d]] = face.domain;
-        let chart = solidcraft_kernel::record_surface(face.parameters()).unwrap();
+        let chart = tanit_kernel::record_surface(face.parameters()).unwrap();
         let second = chart.point([a + 0.37 * (b - a), c + 0.63 * (d - c)]).unwrap();
         let points = [projection.to_screen(first).unwrap(), projection.to_screen(second).unwrap()];
         let before = h.app.session.forms_prototype.as_ref().unwrap().inspect();
@@ -3310,14 +3303,14 @@ mod tests {
             app.preferences.forms_preserve_selection = preserve;
             app.run("form.prototype.create", json!({"primitive":"face","dimensions":[8,8,1],"segments":[2,2,1],"levels":0})).unwrap();
             live_cad::install_for_test(&mut app);
-            let curves = solidcraft_engine::forms_prototype::insertion_curves(&app.session, controls::tolerance(&app).unwrap(), &[]).unwrap();
+            let curves = tanit_engine::forms_prototype::insertion_curves(&app.session, controls::tolerance(&app).unwrap(), &[]).unwrap();
             let mut completed = Some(curves::pending_for_test(&mut app));
             let ctx = egui::Context::default();
             crate::fonts::setup_bundled_fonts(&ctx);
             for _ in 0..3 {
                 draw_forms_panel(&mut app, &ctx, Vec::new());
             }
-            let source = solidcraft_engine::recovery::capture_bytes(&app.session).unwrap();
+            let source = tanit_engine::recovery::capture_bytes(&app.session).unwrap();
             let handles = ["forms_pick_all", "forms_pick_vertex", "forms_pick_edge", "forms_pick_face", "forms_move_mode", "forms_scale_mode"];
             let mut moved_status = false;
             for (transition, handle, mode) in [
@@ -3396,7 +3389,7 @@ mod tests {
                     assert!(app.forms_prototype.pivot.is_none());
                 }
                 assert_eq!(
-                    solidcraft_engine::recovery::capture_bytes(&app.session).unwrap(),
+                    tanit_engine::recovery::capture_bytes(&app.session).unwrap(),
                     source,
                     "{transition}: filtering must not author source/history"
                 );
@@ -3457,7 +3450,7 @@ mod tests {
         let selected = h.app.forms_prototype.selected.clone();
         let pivot = Vec3::new(3.5, 3.5, 0.0);
         h.app.forms_prototype.pivot = Some(pivot);
-        let source = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+        let source = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
         // Leave a range anchor and a press from the old filter pending. A filter
         // switch must discard them without changing the persistent selection.
         selection::pressed(&mut h.app, Element::Face(0), false);
@@ -3473,14 +3466,14 @@ mod tests {
             assert_eq!(h.app.forms_prototype.pivot, Some(pivot));
             assert_eq!(panel::selection_summary(&h.app), "Selected: 1 face");
             assert!(h.widget("Selected: 1 face").is_some(), "the rendered summary describes selection, not the current filter");
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), source);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), source);
         }
         let point = at_face(&h, 1);
         h.call("ui.click", json!({"x":point.x,"y":point.y}));
         crate::test_support::play(&mut h);
         assert_eq!(h.app.forms_prototype.elements, BTreeSet::from([Element::Face(1)]));
         assert!(h.app.forms_prototype.pivot.is_none(), "an actual selection change still resets the pivot");
-        assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), source);
+        assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), source);
     }
     #[test]
     fn legacy_filter_buttons_clear_selection_and_pivot_even_when_the_same_filter_is_clicked() {
@@ -3493,12 +3486,12 @@ mod tests {
         // or disappearing source-curve status row above the filters must not
         // move a button between coordinate lookup and the actual press.
         live_cad::install_for_test(&mut h.app);
-        let curves = solidcraft_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
+        let curves = tanit_engine::forms_prototype::insertion_curves(&h.app.session, controls::tolerance(&h.app).unwrap(), &[]).unwrap();
         curves::install_for_test(&mut h.app, Ok(curves));
         h.call("ui.prefs", json!({"forms_preserve_selection":false}));
         h.frames(3);
         assert!(!h.app.preferences.forms_preserve_selection);
-        let source = solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap();
+        let source = tanit_engine::recovery::capture_bytes(&h.app.session).unwrap();
         for (filter, mode) in [("vertex", Pick::Vertex), ("vertex", Pick::Vertex), ("edge", Pick::Edge), ("all", Pick::All), ("face", Pick::Face)] {
             h.app.forms_prototype.elements = BTreeSet::from([Element::Face(0)]);
             selection::sync(&mut h.app);
@@ -3525,7 +3518,7 @@ mod tests {
             assert!(h.app.forms_prototype.pivot.is_none(), "filter {filter}, current {current}: legacy click retained the custom pivot");
             assert_eq!(panel::selection_summary(&h.app), "Nothing selected");
             assert!(h.widget("Nothing selected").is_some());
-            assert_eq!(solidcraft_engine::recovery::capture_bytes(&h.app.session).unwrap(), source);
+            assert_eq!(tanit_engine::recovery::capture_bytes(&h.app.session).unwrap(), source);
         }
     }
     #[test]
@@ -4007,7 +4000,7 @@ mod tests {
         let a = wall.attachment().edge[0];
         live_cad::install_for_test(&mut h.app);
         let exact = live_cad::selection_geometry(&h.app).unwrap();
-        let solidcraft_engine::doc::forms::SelectionGuides::Subdivision(curves) = &exact.guides else { panic!("missing exact trim wall guides") };
+        let tanit_engine::doc::forms::SelectionGuides::Subdivision(curves) = &exact.guides else { panic!("missing exact trim wall guides") };
         let cap = curves.iter().find(|curve| curve.edge == [first, first + 1]).unwrap();
         let side = curves.iter().find(|curve| curve.edge == [a, first]).unwrap();
         let (range, cap) = cap.rational_pieces().unwrap().into_iter().find(|(r, _)| r[0] <= 0.5 && r[1] >= 0.5).unwrap();
@@ -4063,8 +4056,8 @@ mod tests {
             app.forms_prototype.drag = None;
             selection::cancel_press(&mut app);
             let axis = Vec3::new(0.6, 0.8, 0.0);
-            let matrix = solidcraft_engine::doc::rigid(Vec3::new(6.0, 2.0, -3.0), Vec3::ZERO, axis, std::f64::consts::PI);
-            let placement = solidcraft_engine::doc::forms::Placement::from_matrix(&matrix).unwrap();
+            let matrix = tanit_engine::doc::rigid(Vec3::new(6.0, 2.0, -3.0), Vec3::ZERO, axis, std::f64::consts::PI);
+            let placement = tanit_engine::doc::forms::Placement::from_matrix(&matrix).unwrap();
             app.session.execute("form.prototype.transform", &json!({"matrix":matrix})).unwrap();
             assert_eq!(basis(&app), Err("forms.selection_frame.current_cad"));
             app.cam.roll = 0.74;
@@ -4241,7 +4234,7 @@ mod tests {
     }
     #[test]
     fn numeric_fields_accept_units_and_keep_angles_and_scale_distinct() {
-        use solidcraft_engine::doc::expr::Kind;
+        use tanit_engine::doc::expr::Kind;
         let app = SolveApp::new(Default::default(), Default::default());
         assert_eq!(controls::number(&app, "1 cm + 2 mm", Kind::Length), Some(12.0));
         assert!((controls::number(&app, "90 deg", Kind::Angle).unwrap() - std::f64::consts::FRAC_PI_2).abs() < 1e-12);

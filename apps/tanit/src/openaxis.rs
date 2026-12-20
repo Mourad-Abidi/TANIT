@@ -12,7 +12,7 @@
 //! The connection is our own small WebSocket client and MessagePack reader and writer below,
 //! written from the list of messages; no library of the server's maker is used.
 //!
-//! [`buttons_hook`]: solidcraft_ui_egui::space_mouse::buttons_hook
+//! [`buttons_hook`]: tanit_ui_egui::space_mouse::buttons_hook
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
@@ -22,8 +22,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use egui::Context;
-use solidcraft_ui_egui::SolveApp;
-use solidcraft_ui_egui::space_mouse::{ButtonSet, Buttons, OPENAXIS_DEVICE_PREFIX, cap_shares_frame, openaxis_device};
+use tanit_ui_egui::SolveApp;
+use tanit_ui_egui::space_mouse::{ButtonSet, Buttons, OPENAXIS_DEVICE_PREFIX, cap_shares_frame, openaxis_device};
 
 /// Where Rotatrix's app serves OpenAxis, on this computer only.
 pub const PORT: u16 = 6607;
@@ -779,10 +779,10 @@ fn broken(what: &'static str) -> std::io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use solidcraft_ui_egui::prefs::SpaceMouseMotion;
-    use solidcraft_ui_egui::space_mouse::{DriverMapping, navigate_frame, share_axes};
     use std::net::TcpListener;
     use std::sync::mpsc;
+    use tanit_ui_egui::prefs::SpaceMouseMotion;
+    use tanit_ui_egui::space_mouse::{DriverMapping, navigate_frame, share_axes};
 
     /// A fake OpenAxis server's side of one connection: the handshake, then messages either way.
     struct Peer {
@@ -971,7 +971,7 @@ mod tests {
 
     /// A focused app with a document open and the device-app setting on.
     fn focused_app() -> (SolveApp, Context) {
-        let mut app = SolveApp::new(solidcraft_engine::Session::default(), solidcraft_ui_egui::Services::default());
+        let mut app = SolveApp::new(tanit_engine::Session::default(), tanit_ui_egui::Services::default());
         app.home.open = false;
         app.preferences.nav_bridge_enabled = true;
         let ctx = Context::default();

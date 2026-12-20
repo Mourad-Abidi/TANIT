@@ -1,12 +1,12 @@
 //! Native Penumbra receiver render of independently traced directional flux.
 use serde_json::json;
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_gpu::wavefront;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, time::Duration};
+use tanit_engine::{Session, product_scene};
+use tanit_gpu::wavefront;
+use tanit_render::{
     ProductScene,
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
 };
-use std::{error::Error, fs, path::Path, time::Duration};
 fn map(p: &Path) -> Result<Vec<f32>, Box<dyn Error>> {
     let bytes = fs::read(p)?;
     if bytes.len() != 128 * 128 * 4 {
@@ -38,7 +38,7 @@ fn render(h: &ImageHost, out: &Path, key: &str, i: u64, s: ProductScene, r: &Ima
     Ok(())
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let argv: Vec<_> = std::env::args_os().collect();
     if argv.len() != 3 {
         return Err("usage: receiver FLUX_DIRECTORY NEW_OUTPUT_DIRECTORY".into());

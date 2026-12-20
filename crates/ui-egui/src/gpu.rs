@@ -1,4 +1,4 @@
-//! The GPU viewport in egui: the viewport's pipelines ([`solidcraft_viewport_gpu::view`]) drawn in an
+//! The GPU viewport in egui: the viewport's pipelines ([`tanit_viewport_gpu::view`]) drawn in an
 //! `egui_wgpu` paint callback. Everything that draws lives in the GPU crate, so headless pictures
 //! (`solidcraft-cli snapshot`, MCP screenshots, `ui.render`) use the same pipelines; this is the
 //! glue that hands them egui's device and render pass.
@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex};
 
 use egui_wgpu::wgpu;
-pub use solidcraft_viewport_gpu::view::{
+pub use tanit_viewport_gpu::view::{
     AccessMap, BlockBuilder, BlockBytes, BlockTris, DrawStats, DrawStatsHandle, Frame, GpuImage, GpuScene, GpuTarget, INSTANCE_SIZE, InstanceLook,
     InstancedMesh, LINE_SIZE, LOD_PX, LitEdges, MAX_MOTIONS, MAX_PALETTE, Material, MotionRows, Motions, MovingLayer, PBR_SIZE, Palette,
     PaletteIndex, PlannedBody, Renderer, SHARED_SIZE, SceneBlock, SceneSlot, SharedEdges, SharedTris, TRI_SIZE, TriClass, UNMOVED_SLOT, UploadError,
@@ -27,7 +27,7 @@ fn background_uv(image: egui::Vec2, rect: egui::Rect, window: egui::Rect) -> egu
 fn decode_background(bytes: &[u8], limit: u32) -> Result<egui::ColorImage, String> {
     // Upright, as every viewer shows it: a photo stored turned by its EXIF orientation (#19138).
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?;
-    let (mut image, _) = solidcraft_engine::render::image_orientation::decode_upright(reader).map_err(|e| e.to_string())?;
+    let (mut image, _) = tanit_engine::render::image_orientation::decode_upright(reader).map_err(|e| e.to_string())?;
     if image.width().max(image.height()) > limit {
         image = image.resize(limit, limit, image::imageops::FilterType::Triangle);
     }
@@ -82,24 +82,24 @@ pub(crate) fn paint_background_picture(app: &mut crate::SolveApp, painter: &egui
 }
 
 /// Draw bodies from their plans on the GPU from the frame the evaluation shader has compiled
-/// ([`solidcraft_viewport_egui::install`]); until then, and where it never does, they are built on the CPU.
+/// ([`tanit_viewport_egui::install`]); until then, and where it never does, they are built on the CPU.
 pub(crate) fn tick_tessellation(app: &mut crate::SolveApp) {
     if app.viewport.tess_ready.as_ref().is_some_and(|ready| ready.get().is_some()) {
         app.viewport.tess_ready = None;
         if let Some(gpu) = app.viewport.gpu.as_mut() {
             gpu.tess = true;
             #[cfg(not(target_arch = "wasm32"))]
-            solidcraft_engine::note!("TANIT graphics: GPU tessellation ready; bodies are evaluated on the GPU from now on");
+            tanit_engine::note!("TANIT graphics: GPU tessellation ready; bodies are evaluated on the GPU from now on");
         }
     }
 }
 
 /// TANIT's report of a GPU error no error scope caught
-/// ([`solidcraft_viewport_egui::log_uncaptured_errors`] logs it too): a line on stderr, which a
+/// ([`tanit_viewport_egui::log_uncaptured_errors`] logs it too): a line on stderr, which a
 /// terminal or crash report shows beside the app's own lines.
 pub(crate) fn report_gpu_error(e: &wgpu::Error) {
     #[cfg(not(target_arch = "wasm32"))]
-    solidcraft_engine::note!("TANIT graphics: {e}");
+    tanit_engine::note!("TANIT graphics: {e}");
     #[cfg(target_arch = "wasm32")]
     let _ = e;
 }
@@ -161,17 +161,17 @@ pub fn supported_msaa_samples(
     supported
 }
 
-pub use solidcraft_viewport_egui::{WindowDevice, watch_window, window_device};
+pub use tanit_viewport_egui::{WindowDevice, watch_window, window_device};
 
 /// From the moment the host has the window's device: a GPU error no error scope catches is logged
 /// and noted ([`report_gpu_error`]), never wgpu's default handler, which panics and would close
 /// the app. The 3D view's setup installs the same handler again later
-/// (`solidcraft_viewport_egui::build`); before this, only egui's own startup pipelines ran.
+/// (`tanit_viewport_egui::build`); before this, only egui's own startup pipelines ran.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn log_window_errors(rs: &egui_wgpu::RenderState) {
-    solidcraft_viewport_egui::log_uncaptured_errors(&rs.device, report_gpu_error);
+    tanit_viewport_egui::log_uncaptured_errors(&rs.device, report_gpu_error);
 }
-pub use solidcraft_viewport_gpu::DeviceLost;
+pub use tanit_viewport_gpu::DeviceLost;
 
 /// Draw this process's headless pictures (`ui.render`, the agent's view image, thumbnails of
 /// designs and saves) on the app's own device, with the viewport's pipelines (native only: a
@@ -179,8 +179,8 @@ pub use solidcraft_viewport_gpu::DeviceLost;
 /// rasterizer draws them.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn install_picture_renderer(rs: &egui_wgpu::RenderState) {
-    match solidcraft_viewport_gpu::capture::Capturer::new(&rs.adapter, rs.device.clone(), rs.queue.clone()) {
-        Ok(capturer) => install_capturer(capturer.watching(solidcraft_viewport_egui::window_device(rs).lost.flag())),
+    match tanit_viewport_gpu::capture::Capturer::new(&rs.adapter, rs.device.clone(), rs.queue.clone()) {
+        Ok(capturer) => install_capturer(capturer.watching(tanit_viewport_egui::window_device(rs).lost.flag())),
         Err(e) => {
             log::warn!("pictures of the model are drawn by the CPU rasterizer: the GPU cannot draw them: {e}");
             install_cpu_picture_renderer();
@@ -190,16 +190,16 @@ pub fn install_picture_renderer(rs: &egui_wgpu::RenderState) {
 
 #[cfg(not(target_arch = "wasm32"))]
 struct GpuSequence {
-    seq: solidcraft_viewport_gpu::capture::CaptureSequence,
+    seq: tanit_viewport_gpu::capture::CaptureSequence,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl solidcraft_engine::capture::Sequence for GpuSequence {
+impl tanit_engine::capture::Sequence for GpuSequence {
     fn render(
         &mut self,
-        cam: &solidcraft_viewport::Camera,
-        motions: &[solidcraft_engine::capture::SlotMotion],
-    ) -> Result<solidcraft_engine::capture::Picture, String> {
+        cam: &tanit_viewport::Camera,
+        motions: &[tanit_engine::capture::SlotMotion],
+    ) -> Result<tanit_engine::capture::Picture, String> {
         let renderer = self.seq.renderer();
         sequence_result(self.seq.render(cam, motions), renderer, self.seq.is_transparent())
     }
@@ -215,26 +215,26 @@ fn is_all_transparent_rgba(rgba: &[u8]) -> bool {
 /// all-zero-alpha readbacks on opaque sequences so the caller can fall back per frame.
 #[cfg(not(target_arch = "wasm32"))]
 fn sequence_result(
-    captured: solidcraft_viewport_gpu::Result<Vec<u8>>,
+    captured: tanit_viewport_gpu::Result<Vec<u8>>,
     renderer: &'static str,
     transparent: bool,
-) -> Result<solidcraft_engine::capture::Picture, String> {
+) -> Result<tanit_engine::capture::Picture, String> {
     let rgba = captured.map_err(|e| e.to_string())?;
     if !transparent && is_all_transparent_rgba(&rgba) {
         log::warn!("GPU sequence frame was fully transparent; falling back to per-frame renderer");
         return Err("GPU picture was fully transparent".into());
     }
-    Ok(solidcraft_engine::capture::Picture { rgba, renderer })
+    Ok(tanit_engine::capture::Picture { rgba, renderer })
 }
 
 /// Draw this process's headless pictures with `capturer`; once its device is lost (the graphics
 /// driver was reset, #4172) the CPU rasterizer draws them, so saving still writes a thumbnail.
 #[cfg(not(target_arch = "wasm32"))]
-fn install_capturer(capturer: solidcraft_viewport_gpu::capture::Capturer) {
+fn install_capturer(capturer: tanit_viewport_gpu::capture::Capturer) {
     let capturer = std::sync::Arc::new(capturer);
     let for_seq = std::sync::Arc::clone(&capturer);
-    solidcraft_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| picture(&capturer, scene, cam, w, h)));
-    solidcraft_engine::capture::install_sequence(std::sync::Arc::new(move |scene, w, h| {
+    tanit_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| picture(&capturer, scene, cam, w, h)));
+    tanit_engine::capture::install_sequence(std::sync::Arc::new(move |scene, w, h| {
         let seq = for_seq.begin_sequence(scene, w, h).map_err(|e| e.to_string())?;
         Ok(Some(Box::new(GpuSequence { seq })))
     }));
@@ -243,22 +243,22 @@ fn install_capturer(capturer: solidcraft_viewport_gpu::capture::Capturer) {
 /// `scene` drawn by `capturer`, or by the CPU rasterizer if the device is lost or the picture is invisible.
 #[cfg(not(target_arch = "wasm32"))]
 fn picture(
-    capturer: &solidcraft_viewport_gpu::capture::Capturer,
-    scene: &solidcraft_viewport::Scene,
-    cam: &solidcraft_viewport::Camera,
+    capturer: &tanit_viewport_gpu::capture::Capturer,
+    scene: &tanit_viewport::Scene,
+    cam: &tanit_viewport::Camera,
     w: u32,
     h: u32,
-) -> Result<solidcraft_engine::capture::Picture, String> {
+) -> Result<tanit_engine::capture::Picture, String> {
     picture_result(capturer.rgba(scene, cam, w, h), capturer.renderer(), || cpu_picture(scene, cam, w, h))
 }
 
 /// Keep a captured picture or draw its CPU replacement when the device is lost or returns no visible pixels.
 #[cfg(not(target_arch = "wasm32"))]
 fn picture_result(
-    captured: solidcraft_viewport_gpu::Result<Vec<u8>>,
+    captured: tanit_viewport_gpu::Result<Vec<u8>>,
     renderer: &'static str,
-    cpu: impl FnOnce() -> solidcraft_engine::capture::Picture,
-) -> Result<solidcraft_engine::capture::Picture, String> {
+    cpu: impl FnOnce() -> tanit_engine::capture::Picture,
+) -> Result<tanit_engine::capture::Picture, String> {
     match captured {
         // Capturer draws an opaque backdrop before the model. An entirely transparent picture
         // cannot be a successful capture, even when the readback reports no error (#15986).
@@ -266,8 +266,8 @@ fn picture_result(
             log::warn!("GPU picture was fully transparent; drawing it with the CPU rasterizer");
             Ok(cpu())
         }
-        Ok(rgba) => Ok(solidcraft_engine::capture::Picture { rgba, renderer }),
-        Err(solidcraft_viewport_gpu::GpuError::DeviceLost) => Ok(cpu()),
+        Ok(rgba) => Ok(tanit_engine::capture::Picture { rgba, renderer }),
+        Err(tanit_viewport_gpu::GpuError::DeviceLost) => Ok(cpu()),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -276,14 +276,14 @@ fn picture_result(
 /// picture says so. The app uses it when its device cannot draw pictures; the web app always
 /// does, since a browser cannot wait for the GPU to hand a picture back.
 pub fn install_cpu_picture_renderer() {
-    solidcraft_engine::capture::clear_sequence();
-    solidcraft_engine::capture::install(std::sync::Arc::new(|scene, cam, w, h| Ok(cpu_picture(scene, cam, w, h))));
+    tanit_engine::capture::clear_sequence();
+    tanit_engine::capture::install(std::sync::Arc::new(|scene, cam, w, h| Ok(cpu_picture(scene, cam, w, h))));
 }
 
-fn cpu_picture(scene: &solidcraft_viewport::Scene, cam: &solidcraft_viewport::Camera, w: u32, h: u32) -> solidcraft_engine::capture::Picture {
+fn cpu_picture(scene: &tanit_viewport::Scene, cam: &tanit_viewport::Camera, w: u32, h: u32) -> tanit_engine::capture::Picture {
     // A scene with no backdrop (a parts library card) comes back premultiplied, as from the GPU.
-    let canvas = solidcraft_viewport::render_picture(scene, cam, w as usize, h as usize);
-    solidcraft_engine::capture::Picture { rgba: canvas.rgba, renderer: "cpu" }
+    let canvas = tanit_viewport::render_picture(scene, cam, w as usize, h as usize);
+    tanit_engine::capture::Picture { rgba: canvas.rgba, renderer: "cpu" }
 }
 
 #[cfg(test)]
@@ -292,12 +292,12 @@ mod cpu_picture_tests {
     /// backdrop over transparent pixels, as the GPU does: a part's library card shows no backdrop.
     #[test]
     fn a_cpu_picture_with_no_backdrop_is_clear_around_the_part() {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &serde_json::json!({"length": 20, "width": 20, "height": 20})).unwrap();
-        let cam = solidcraft_engine::view::home_camera(&s).unwrap();
+        let cam = tanit_engine::view::home_camera(&s).unwrap();
         // As a library card draws it (`home::cutout`): no grid or axes.
-        let guides = solidcraft_engine::view::Guides { grid: false, axes: false };
-        let mut scene = solidcraft_engine::view::scene_with_guides(&s, &cam, &s.section, guides).unwrap();
+        let guides = tanit_engine::view::Guides { grid: false, axes: false };
+        let mut scene = tanit_engine::view::scene_with_guides(&s, &cam, &s.section, guides).unwrap();
         let backdrop = super::cpu_picture(&scene, &cam, 64, 64);
         assert_eq!(backdrop.rgba[3], 255, "with a backdrop, every pixel is opaque");
         scene.transparent = true;
@@ -317,7 +317,7 @@ mod cpu_picture_tests {
         let ok_transparent = super::sequence_result(Ok(transparent_buf), "gpu", true).unwrap();
         assert_eq!(ok_transparent.renderer, "gpu");
 
-        let err_lost = super::sequence_result(Err(solidcraft_viewport_gpu::GpuError::DeviceLost), "gpu", false).err().unwrap();
+        let err_lost = super::sequence_result(Err(tanit_viewport_gpu::GpuError::DeviceLost), "gpu", false).err().unwrap();
         assert!(!err_lost.is_empty());
     }
 }
@@ -348,7 +348,7 @@ mod test_support {
             let format = wgpu::TextureFormat::Rgba8UnormSrgb;
             let renderer = Arc::new(egui::epaint::mutex::RwLock::new(egui_wgpu::Renderer::new(&device, format, Default::default())));
             let window = GpuTarget { format, depth: None, samples: 1, tess: false, oit: false, edges: false };
-            let scene = GpuTarget { depth: Some(solidcraft_viewport_gpu::depth_format(&device, true)), ..window };
+            let scene = GpuTarget { depth: Some(tanit_viewport_gpu::depth_format(&device, true)), ..window };
             let view = Renderer::with_window_target(&device, scene, window, None);
             let installed = view.target();
             app.viewport.gpu = Some(installed);
@@ -389,8 +389,8 @@ mod test_support {
                         && let Some(callback) = callback.callback.downcast_ref::<egui_wgpu::Callback>()
                     {
                         self.product_highlight_callbacks +=
-                            usize::from(callback.downcast_ref::<solidcraft_viewport_egui::ProductHighlightCallback>().is_some());
-                        self.viewport_callbacks += usize::from(callback.downcast_ref::<solidcraft_viewport_egui::ViewportCallback>().is_some());
+                            usize::from(callback.downcast_ref::<tanit_viewport_egui::ProductHighlightCallback>().is_some());
+                        self.viewport_callbacks += usize::from(callback.downcast_ref::<tanit_viewport_egui::ViewportCallback>().is_some());
                     }
                 });
             }
@@ -431,8 +431,8 @@ mod test_support {
                 renderer.update_texture(device, queue, id, &delta);
             }
         }
-        // As our own runner's painter does (`solidcraft_window_gpu::painter`).
-        let compositor = renderer.callback_resources.get::<solidcraft_window_gpu::Compositor>().map(|c| std::sync::Arc::clone(&c.0));
+        // As our own runner's painter does (`tanit_window_gpu::painter`).
+        let compositor = renderer.callback_resources.get::<tanit_window_gpu::Compositor>().map(|c| std::sync::Arc::clone(&c.0));
         if let Some(effect) = &compositor {
             effect.begin_viewport(viewport.0.value());
             effect.screen(&screen, &mut renderer.callback_resources);
@@ -503,16 +503,14 @@ mod test_support {
     /// the reason printed, on a machine without a GPU adapter, and the test skips.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn test_picture_renderer() -> bool {
-        match solidcraft_viewport_gpu::capture::shared(solidcraft_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
+        match tanit_viewport_gpu::capture::shared(tanit_gpu::env::policy().unwrap_or_else(|e| panic!("{e}"))) {
             Ok(c) => {
-                solidcraft_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
-                    c.rgba(scene, cam, w, h)
-                        .map(|rgba| solidcraft_engine::capture::Picture { rgba, renderer: c.renderer() })
-                        .map_err(|e| e.to_string())
+                tanit_engine::capture::install(std::sync::Arc::new(move |scene, cam, w, h| {
+                    c.rgba(scene, cam, w, h).map(|rgba| tanit_engine::capture::Picture { rgba, renderer: c.renderer() }).map_err(|e| e.to_string())
                 }));
                 true
             }
-            Err(e @ solidcraft_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
+            Err(e @ tanit_viewport_gpu::GpuError::NoAdapter(_)) if std::env::var_os("SOLIDCRAFT_REQUIRE_GPU").is_none() => {
                 eprintln!("skipping: {e}");
                 false
             }
@@ -524,15 +522,15 @@ mod test_support {
 pub(crate) use test_support::{EguiFixture, test_picture_renderer};
 
 /// The shader's analysis colours and flags for the theme's colours.
-pub fn analysis_colors(c: &solidcraft_color::AnalysisColors) -> [f32; 44] {
-    solidcraft_viewport_gpu::view::analysis_colors(c)
+pub fn analysis_colors(c: &tanit_color::AnalysisColors) -> [f32; 44] {
+    tanit_viewport_gpu::view::analysis_colors(c)
 }
 
 /// The backends the offscreen tests start: the headless ones
-/// (`solidcraft_viewport_gpu::select::native_backends`), as for headless pictures.
+/// (`tanit_viewport_gpu::select::native_backends`), as for headless pictures.
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn offscreen_backends() -> wgpu::Backends {
-    solidcraft_viewport_gpu::select::native_backends()
+    tanit_viewport_gpu::select::native_backends()
 }
 
 /// Held while a test starts an instance, adapter or device: starting an instance scans the Vulkan
@@ -549,21 +547,21 @@ fn offscreen_starting() -> std::sync::MutexGuard<'static, ()> {
 /// The adapter an offscreen test opens under `policy` (`SOLIDCRAFT_GPU`, #9040), on
 /// [`offscreen_backends`]; call it holding [`offscreen_starting`]. Under `auto` (the variable
 /// unset) wgpu's default adapter, as before; under `hardware` or `software` the one
-/// `solidcraft_viewport_gpu::select` picks for headless pictures of that tier, so `software` keeps the
+/// `tanit_viewport_gpu::select` picks for headless pictures of that tier, so `software` keeps the
 /// tests off the hardware GPU; under `cpu`, as for pictures, none. `None` when none qualifies.
 ///
 /// The test process lists its adapters once (`select::native_adapters`), and asks wgpu for its
 /// default one once: a test that listed them again while other tests drew crashed the process
 /// inside the Vulkan loader (#18368).
 #[cfg(all(test, not(target_arch = "wasm32")))]
-fn offscreen_adapter(policy: solidcraft_viewport_gpu::select::Policy) -> Option<wgpu::Adapter> {
-    use solidcraft_viewport_gpu::select::{self, Policy};
+fn offscreen_adapter(policy: tanit_viewport_gpu::select::Policy) -> Option<wgpu::Adapter> {
+    use tanit_viewport_gpu::select::{self, Policy};
     match policy {
         Policy::Auto => {
             static DEFAULT: std::sync::Mutex<Option<wgpu::Adapter>> = std::sync::Mutex::new(None);
             let mut default = DEFAULT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if default.is_none() {
-                let mut desc = solidcraft_viewport_gpu::instance_descriptor_from_env();
+                let mut desc = tanit_viewport_gpu::instance_descriptor_from_env();
                 desc.backends = offscreen_backends();
                 *default = pollster::block_on(select::start_instance(desc).request_adapter(&Default::default())).ok();
             }
@@ -592,17 +590,17 @@ pub(crate) fn offscreen_device() -> Option<(wgpu::Adapter, wgpu::Device, wgpu::Q
 }
 
 /// A device of its own for an offscreen test (`None` without a GPU adapter the `SOLIDCRAFT_GPU`
-/// policy admits, or when the variable names no policy: [`solidcraft_gpu::env`]), on [`offscreen_backends`]. One test at a
+/// policy admits, or when the variable names no policy: [`tanit_gpu::env`]), on [`offscreen_backends`]. One test at a
 /// time starts its instance, adapter and device ([`offscreen_starting`]).
 #[cfg(all(test, not(target_arch = "wasm32")))]
 // Test-only (`allow-print-in-tests` does not see a `cfg(all(test, ..))`).
 #[allow(clippy::print_stderr)]
 pub(crate) fn offscreen_own_device() -> Option<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
-    let policy = solidcraft_gpu::env::policy().map_err(|e| eprintln!("no offscreen device: {e}")).ok()?;
+    let policy = tanit_gpu::env::policy().map_err(|e| eprintln!("no offscreen device: {e}")).ok()?;
     let _one_at_a_time = offscreen_starting();
     let adapter = offscreen_adapter(policy)?;
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: solidcraft_viewport_gpu::depth_features(&adapter),
+        required_features: tanit_viewport_gpu::depth_features(&adapter),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         ..Default::default()
     }))
@@ -615,7 +613,7 @@ pub(crate) fn offscreen_own_device() -> Option<(wgpu::Adapter, wgpu::Device, wgp
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(crate) fn offscreen_tessellates(shader: &str) -> Option<bool> {
     let (adapter, device, queue) = offscreen_device()?;
-    Some(solidcraft_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, solidcraft_gpu::env::force_cpu_tessellation()).is_some())
+    Some(tanit_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, tanit_gpu::env::force_cpu_tessellation()).is_some())
 }
 
 /// Render `scene` offscreen on a device of its own, through the viewport's real resources and
@@ -654,7 +652,7 @@ pub(crate) fn render_offscreen(
             analysis_colors: colors,
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -688,7 +686,7 @@ pub(crate) fn render_product_offscreen(
             analysis_colors: [0.0; 44],
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -743,7 +741,7 @@ pub(crate) fn render_offscreen_preview(
             analysis_colors: [0.0; 44],
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
             preview: Some(preview),
             moving,
         },
@@ -776,7 +774,7 @@ pub(crate) fn render_ao_offscreen(
             analysis_colors: [0.0; 44],
             ssaa: 1.0,
             ao_radius,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -809,7 +807,7 @@ pub(crate) fn render_offscreen_ssaa(
             analysis_colors: [0.0; 44],
             ssaa,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -881,7 +879,7 @@ pub(crate) fn render_offscreen_layers(
             analysis_colors: colors,
             ssaa: 1.0,
             ao_radius: 0.0,
-            ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
+            ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
             preview: None,
             moving: None,
         },
@@ -919,14 +917,13 @@ fn offscreen_layers(
     let (adapter, device, queue) = offscreen_device()?;
     eprintln!("offscreen adapter: {:?}", adapter.get_info().backend);
     let format = if srgb { wgpu::TextureFormat::Rgba8UnormSrgb } else { wgpu::TextureFormat::Rgba8Unorm };
-    let depth = solidcraft_viewport_gpu::depth_format(&device, true);
-    let compute = tess.and_then(|shader| {
-        solidcraft_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, solidcraft_gpu::env::force_cpu_tessellation())
-    });
+    let depth = tanit_viewport_gpu::depth_format(&device, true);
+    let compute =
+        tess.and_then(|shader| tanit_viewport_gpu::view::tessellation(&adapter, &device, &queue, shader, tanit_gpu::env::force_cpu_tessellation()));
     let target = GpuTarget { format, depth: Some(depth), samples: 1, tess: compute.is_some(), oit: false, edges: false };
     let mut resources = egui_wgpu::CallbackResources::default();
     resources.insert(Renderer::new(&device, target, compute));
-    let cb = solidcraft_viewport_egui::ViewportCallback(Frame {
+    let cb = tanit_viewport_egui::ViewportCallback(Frame {
         // A preview frame with no session: no whole-body selection.
         selection_all: false,
         hover_body: None,
@@ -947,8 +944,8 @@ fn offscreen_layers(
         turned_depth: None,
         back,
         size_px: [size as f32; 2],
-        clip: [[0.0; 4]; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
-        clip_hatch: [0; solidcraft_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip: [[0.0; 4]; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
+        clip_hatch: [0; tanit_viewport_gpu::view::MAX_SECTION_PLANES],
         cap: [0.0; 4],
         images: Vec::new(),
         clouds: Vec::new(),
@@ -960,7 +957,7 @@ fn offscreen_layers(
         ao_radius,
         ao_samples,
         occlusion: false,
-        edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
+        edge_px: tanit_viewport_gpu::view::EDGE_PX,
         coarse_lod_px: None,
         ssaa,
         sky: [0.0; 4],
@@ -1053,15 +1050,9 @@ impl OffscreenFrames {
     pub(crate) fn new(size: u32, tess: bool) -> Option<OffscreenFrames> {
         let (adapter, device, queue) = offscreen_device()?;
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let depth = solidcraft_viewport_gpu::depth_format(&device, true);
+        let depth = tanit_viewport_gpu::depth_format(&device, true);
         let compute = if tess {
-            solidcraft_viewport_gpu::view::tessellation(
-                &adapter,
-                &device,
-                &queue,
-                solidcraft_viewport_gpu::SHADER,
-                solidcraft_gpu::env::force_cpu_tessellation(),
-            )
+            tanit_viewport_gpu::view::tessellation(&adapter, &device, &queue, tanit_viewport_gpu::SHADER, tanit_gpu::env::force_cpu_tessellation())
         } else {
             None
         };
@@ -1109,7 +1100,7 @@ impl OffscreenFrames {
     pub(crate) fn frame_parts(&mut self, frame: Frame) -> [f64; 3] {
         let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1000.0;
         let started = std::time::Instant::now();
-        let cb = solidcraft_viewport_egui::ViewportCallback(frame);
+        let cb = tanit_viewport_egui::ViewportCallback(frame);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let screen = egui_wgpu::ScreenDescriptor { size_in_pixels: [self.size, self.size], pixels_per_point: 1.0 };
         let extra = egui_wgpu::CallbackTrait::prepare(&cb, &self.device, &self.queue, &screen, &mut encoder, &mut self.resources);
@@ -1147,12 +1138,12 @@ impl OffscreenFrames {
     }
 
     /// What the model scene's last change uploaded.
-    pub(crate) fn uploads(&self) -> solidcraft_viewport_gpu::view::UploadStats {
+    pub(crate) fn uploads(&self) -> tanit_viewport_gpu::view::UploadStats {
         self.resources.get::<Renderer>().map(Renderer::uploads).unwrap_or_default()
     }
 
     /// What the highlight scene's last change uploaded.
-    pub(crate) fn highlight_uploads(&self) -> solidcraft_viewport_gpu::view::UploadStats {
+    pub(crate) fn highlight_uploads(&self) -> tanit_viewport_gpu::view::UploadStats {
         self.resources.get::<Renderer>().map(Renderer::highlight_uploads).unwrap_or_default()
     }
 
@@ -1379,7 +1370,7 @@ mod tests {
             app.cam.distance = 110.0;
             app.cam.target = cad_values::Vec3::new(20.0, 15.0, 12.5);
             let window = GpuTarget { format, depth: None, samples: 1, tess: false, oit: false, edges: false };
-            let scene = GpuTarget { depth: Some(solidcraft_viewport_gpu::depth_format(&device, true)), ..window };
+            let scene = GpuTarget { depth: Some(tanit_viewport_gpu::depth_format(&device, true)), ..window };
             let view = Renderer::with_window_target(&device, scene, window, None);
             app.viewport.gpu = Some(view.target());
             app.viewport.draw_stats = Some(view.stats());
@@ -1476,7 +1467,7 @@ mod tests {
     fn blur_production_policy_rejects_software_adapter() {
         use crate::blur::{Capability, FixturePolicy};
         let Some(mut f) = BlurFixture::new(false, FixturePolicy::Production) else { return };
-        if solidcraft_viewport_gpu::select::tier_of(f.adapter.get_info().device_type) != solidcraft_viewport_gpu::select::Tier::Software {
+        if tanit_viewport_gpu::select::tier_of(f.adapter.get_info().device_type) != tanit_viewport_gpu::select::Tier::Software {
             eprintln!("skipped software policy assertion: selected adapter is not software");
             return;
         }
@@ -1495,7 +1486,7 @@ mod tests {
         assert_eq!((counts.textures_created, counts.buffers_created, counts.bind_groups_created, counts.pipelines_created), (0, 0, 0, 0));
         assert_eq!((counts.markers_emitted, counts.markers_drawn), (0, 0));
         assert_eq!(counts.live_bytes, 0);
-        assert!(f.renderer.read().callback_resources.get::<solidcraft_window_gpu::Compositor>().is_none());
+        assert!(f.renderer.read().callback_resources.get::<tanit_window_gpu::Compositor>().is_none());
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1522,7 +1513,7 @@ mod tests {
         for (name, count) in counters.as_object().unwrap() {
             assert_eq!(count, 0, "{name}");
         }
-        assert!(f.renderer.read().callback_resources.get::<solidcraft_window_gpu::Compositor>().is_none());
+        assert!(f.renderer.read().callback_resources.get::<tanit_window_gpu::Compositor>().is_none());
         assert!(f.app.blur.painted_frame().is_none());
     }
 
@@ -1844,7 +1835,7 @@ mod tests {
             assert_eq!(before.textures_created, f.app.blur.counters().textures_created);
             assert_eq!(before.markers_emitted, f.app.blur.counters().markers_emitted);
             assert_eq!(f.app.blur.counters().live_bytes, 0);
-            assert!(f.renderer.read().callback_resources.get::<solidcraft_window_gpu::Compositor>().is_none());
+            assert!(f.renderer.read().callback_resources.get::<tanit_window_gpu::Compositor>().is_none());
             assert!(plain.iter().any(|v| *v != 0));
             assert!(plain_jobs > 0);
         }
@@ -1992,7 +1983,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn plans_are_drawn_on_the_gpu_once_the_evaluation_has_compiled() {
-        let Ok(tess) = solidcraft_gpu::env::headless_tessellation() else {
+        let Ok(tess) = tanit_gpu::env::headless_tessellation() else {
             eprintln!("skipped: no GPU adapter that builds the evaluation");
             return;
         };
@@ -2005,7 +1996,7 @@ mod tests {
             oit: false,
             edges: false,
         });
-        let ready = solidcraft_viewport_egui::TessReady::default();
+        let ready = tanit_viewport_egui::TessReady::default();
         app.viewport.tess_ready = Some(ready.clone());
         super::tick_tessellation(&mut app);
         assert!(app.viewport.gpu.is_some_and(|g| !g.tess), "still compiling: built on the CPU");
@@ -2022,7 +2013,7 @@ mod tests {
     fn offscreen_tests_start_the_headless_backends() {
         use egui_wgpu::wgpu::Backends;
         let chosen = super::offscreen_backends();
-        assert_eq!(chosen, solidcraft_viewport_gpu::select::native_backends());
+        assert_eq!(chosen, tanit_viewport_gpu::select::native_backends());
         assert!(!chosen.contains(Backends::GL), "{chosen:?}");
         // And the offscreen device is made on them (skipped without a GPU adapter).
         if let Some((adapter, _, _)) = super::offscreen_device() {
@@ -2037,7 +2028,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn offscreen_tests_pick_their_adapter_by_the_gpu_policy() {
-        use solidcraft_viewport_gpu::select::Policy;
+        use tanit_viewport_gpu::select::Policy;
         let _one_at_a_time = super::offscreen_starting();
         assert!(super::offscreen_adapter(Policy::Cpu).is_none(), "cpu opens no adapter");
         for (policy, software) in [(Policy::Software, true), (Policy::Hardware, false)] {
@@ -2062,7 +2053,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_fully_transparent_gpu_picture_falls_back_to_the_cpu() {
-        let (scene, cam) = (solidcraft_viewport::Scene::default(), solidcraft_viewport::Camera::default());
+        let (scene, cam) = (tanit_viewport::Scene::default(), tanit_viewport::Camera::default());
         let expected = super::cpu_picture(&scene, &cam, 4, 2);
         for pixel in [[0, 0, 0, 0], [120, 180, 240, 0]] {
             let calls = std::cell::Cell::new(0);
@@ -2093,8 +2084,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn picture_errors_keep_device_loss_recovery_and_other_errors() {
-        use solidcraft_viewport_gpu::GpuError;
-        let (scene, cam) = (solidcraft_viewport::Scene::default(), solidcraft_viewport::Camera::default());
+        use tanit_viewport_gpu::GpuError;
+        let (scene, cam) = (tanit_viewport::Scene::default(), tanit_viewport::Camera::default());
         let calls = std::cell::Cell::new(0);
         let picture = super::picture_result(Err(GpuError::DeviceLost), "gpu", || {
             calls.set(calls.get() + 1);
@@ -2123,9 +2114,9 @@ mod tests {
             eprintln!("skipping: no GPU adapter");
             return;
         };
-        let lost = solidcraft_viewport_gpu::DeviceLost::watch(&device);
-        let capturer = solidcraft_viewport_gpu::capture::Capturer::new(&adapter, device.clone(), queue.clone()).unwrap().watching(lost.flag());
-        let (scene, cam) = (solidcraft_viewport::Scene::default(), solidcraft_viewport::Camera::default());
+        let lost = tanit_viewport_gpu::DeviceLost::watch(&device);
+        let capturer = tanit_viewport_gpu::capture::Capturer::new(&adapter, device.clone(), queue.clone()).unwrap().watching(lost.flag());
+        let (scene, cam) = (tanit_viewport::Scene::default(), tanit_viewport::Camera::default());
         assert_ne!(super::picture(&capturer, &scene, &cam, 16, 16).unwrap().renderer, "cpu");
         assert!(!lost.is_lost(), "a working device isn't lost");
 

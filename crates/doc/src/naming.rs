@@ -15,12 +15,12 @@
 //! are looked up on the input's faces. Those names are marked unverified, and references that
 //! resolve through them say so. Names are worked out lazily, on first request.
 
-use solidcraft_geom::prelude::*;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
+use tanit_geom::prelude::*;
 
 use cad_values::{Vec2, Vec3};
-use solidcraft_geom::{Aabb3, Mesh};
+use tanit_geom::{Aabb3, Mesh};
 
 use crate::history_names::Names;
 use crate::lineage::Lineage;
@@ -146,9 +146,9 @@ pub struct NameCell {
     lineage: Option<Arc<Lineage>>,
     names: Arc<OnceLock<Arc<Names>>>,
     /// Cached edge names paired with the body shape they were computed from (guards in-place `ModelBody.body` replacement).
-    edge_names: Arc<OnceLock<(solidcraft_kernel::Body, Arc<EdgeNameIndex>)>>,
+    edge_names: Arc<OnceLock<(tanit_kernel::Body, Arc<EdgeNameIndex>)>>,
     /// Cached vertex names paired with the body shape they were computed from (guards in-place `ModelBody.body` replacement).
-    vertex_names: Arc<OnceLock<(solidcraft_kernel::Body, Arc<VertexNameIndex>)>>,
+    vertex_names: Arc<OnceLock<(tanit_kernel::Body, Arc<VertexNameIndex>)>>,
     /// The body this one is a moved copy of (its names are that body's).
     copy_of: Option<Arc<ModelBody>>,
     /// How deep the chain of features that named it is, for names taken from a saved model
@@ -270,7 +270,7 @@ impl NameCell {
         self.names.get().cloned()
     }
     /// Already-computed edge names for `body`, without meshing.
-    pub(crate) fn cached_edge_names(&self, body: &solidcraft_kernel::Body) -> Option<Arc<EdgeNameIndex>> {
+    pub(crate) fn cached_edge_names(&self, body: &tanit_kernel::Body) -> Option<Arc<EdgeNameIndex>> {
         self.edge_names.get().filter(|(cached, _)| cached.same_shape(body)).map(|(_, index)| index.clone())
     }
     /// Whether this cell retains an earlier `ModelState` or source `ModelBody`.
@@ -735,7 +735,7 @@ pub(crate) fn warm_names<'a>(bodies: impl Iterator<Item = &'a ModelBody>) {
         [body] => {
             let _ = names(body);
         }
-        _ => solidcraft_kernel::for_each_on_threads(&bodies, 16, |b| {
+        _ => tanit_kernel::for_each_on_threads(&bodies, 16, |b| {
             let _ = names(b);
         }),
     }
@@ -761,7 +761,7 @@ fn predecessor(b: &ModelBody) -> Option<&ModelBody> {
 /// The input of a non-copy rigid transform whose exact history keeps every face and edge
 /// one-to-one. Compatibility names may cross these steps, never a copy or a topology edit.
 pub(crate) fn rigid_predecessor(b: &ModelBody) -> Option<&ModelBody> {
-    use solidcraft_kernel::history::{EdgeOrigin, FaceOrigin};
+    use tanit_kernel::history::{EdgeOrigin, FaceOrigin};
 
     let origin = b.names.origin.as_ref()?;
     let (bodies, body_features) = match &origin.feature.kind {
@@ -805,7 +805,7 @@ pub(crate) fn rigid_predecessor(b: &ModelBody) -> Option<&ModelBody> {
 pub(crate) fn inherited_edge_predecessor(b: &ModelBody, edge: usize) -> Option<(&ModelBody, usize)> {
     use crate::Operation;
     use crate::lineage::Operand;
-    use solidcraft_kernel::history::EdgeOrigin;
+    use tanit_kernel::history::EdgeOrigin;
 
     let origin = b.names.origin.as_ref()?;
     match &origin.feature.kind {
@@ -1081,13 +1081,13 @@ pub(crate) fn geometric_names(b: &ModelBody, o: &NamingOrigin, nf: usize) -> Vec
     if matches!(o.feature.kind, FeatureKind::Combine { offset_edges: crate::OffsetEdges::Round, .. }) {
         let bounds = b.body.exact_bounds().ok();
         for (fi, name) in names.iter_mut().enumerate() {
-            let (Some(proposed), Some(surface)) = (name.as_ref(), solidcraft_kernel::face_surface(&b.body, fi)) else { continue };
+            let (Some(proposed), Some(surface)) = (name.as_ref(), tanit_kernel::face_surface(&b.body, fi)) else { continue };
             let inherited = inputs.iter().any(|(input, _, source_names)| {
                 source_names.iter().enumerate().any(|(source, source_name)| {
                     source_name == proposed
-                        && solidcraft_kernel::face_surface(&input.body, source).is_some_and(|support| {
+                        && tanit_kernel::face_surface(&input.body, source).is_some_and(|support| {
                             bounds.as_ref().is_some_and(|bounds| {
-                                solidcraft_kernel::same_surface(&surface, &support, b.body.tolerance().max(input.body.tolerance()), bounds)
+                                tanit_kernel::same_surface(&surface, &support, b.body.tolerance().max(input.body.tolerance()), bounds)
                             })
                         })
                 })
@@ -1307,7 +1307,7 @@ pub(crate) fn along_spread(cs: Vec<(usize, Vec3)>) -> Vec<usize> {
 }
 
 /// Each face's centre: the area-weighted centroid from the kernel.
-pub(crate) fn face_centres(b: &ModelBody) -> solidcraft_kernel::Result<Vec<Vec3>> {
+pub(crate) fn face_centres(b: &ModelBody) -> tanit_kernel::Result<Vec<Vec3>> {
     let fs = b.body.faces(0.01)?;
     Ok(fs.into_iter().map(|f| f.centroid).collect())
 }
@@ -1546,7 +1546,7 @@ pub fn edge_names_at(b: &ModelBody, pts: &[Vec3]) -> Vec<String> {
 }
 
 /// Incident face indices (sorted, deduplicated) for each B-rep vertex in `record`.
-pub(crate) fn vertex_incident_faces(topology: solidcraft_kernel::topology::BodyTopology<'_>) -> Vec<Vec<u32>> {
+pub(crate) fn vertex_incident_faces(topology: tanit_kernel::topology::BodyTopology<'_>) -> Vec<Vec<u32>> {
     let mut per_vertex = vec![Vec::new(); topology.vertex_count()];
     for e in 0..topology.edge_count() {
         for v in topology.edge_vertices(e).into_iter().flatten() {
@@ -1584,7 +1584,7 @@ pub fn vertex_names(b: &ModelBody) -> Vec<String> {
 }
 
 /// Names of `body`'s vertices from `incident` face indices and face names `faces`.
-pub(crate) fn vertex_names_of(body: &solidcraft_kernel::Body, incident: &[Vec<u32>], faces: &[String]) -> Vec<String> {
+pub(crate) fn vertex_names_of(body: &tanit_kernel::Body, incident: &[Vec<u32>], faces: &[String]) -> Vec<String> {
     let mut names: Vec<String> = incident
         .iter()
         .map(|fs| {
@@ -1663,7 +1663,7 @@ pub fn cylinder_face_names_at(st: &ModelState, pts: &[Vec3]) -> Vec<String> {
             for b in st.bodies.iter().filter(|b| !b.body.is_mesh()) {
                 let Ok(faces) = b.body.faces_within(*p, b.body.tolerance()) else { continue };
                 for (f, d) in faces {
-                    if matches!(solidcraft_kernel::face_surface(&b.body, f), Some(solidcraft_kernel::FaceSurface::Cylinder { .. }))
+                    if matches!(tanit_kernel::face_surface(&b.body, f), Some(tanit_kernel::FaceSurface::Cylinder { .. }))
                         && best.is_none_or(|(bd, _, _)| d < bd)
                     {
                         best = Some((d, b, f));
@@ -1728,10 +1728,10 @@ pub fn has_tie_numbered_link_face(name: &str, feature: u64) -> bool {
 /// most of its faces lie on, face by face: the same geometry, so a point well inside a face lies
 /// on the face it was written from (and on a face of another solid only where two touch). Of
 /// solids that hold as many (two alike in one place), the one the file names it after.
-pub fn carried_face_names(part: &ModelState, imported: &[solidcraft_kernel::ImportedBody]) -> Vec<Vec<String>> {
+pub fn carried_face_names(part: &ModelState, imported: &[tanit_kernel::ImportedBody]) -> Vec<Vec<String>> {
     let solids: Vec<&ModelBody> = part.bodies.iter().filter(|b| !b.body.is_mesh()).collect();
     let indices: Vec<OnceLock<Option<FaceIndex>>> = solids.iter().map(|_| OnceLock::new()).collect();
-    let carry = |read: &solidcraft_kernel::ImportedBody| -> Vec<String> {
+    let carry = |read: &tanit_kernel::ImportedBody| -> Vec<String> {
         // Exact B-rep match: when records were preserved directly without a STEP round-trip,
         // face indices agree 1:1 with no tessellation or spatial lookup needed.
         if let Some(exact) = solids.iter().filter(|b| b.body.same_content(&read.body)).max_by_key(|b| b.name == read.name) {
@@ -1770,7 +1770,7 @@ pub fn carried_face_names(part: &ModelState, imported: &[solidcraft_kernel::Impo
     if imported.len() <= 1 {
         return imported.iter().map(carry).collect();
     }
-    solidcraft_kernel::map_on_threads(imported, 16, carry).into_iter().map(Option::unwrap_or_default).collect()
+    tanit_kernel::map_on_threads(imported, 16, carry).into_iter().map(Option::unwrap_or_default).collect()
 }
 
 /// Where a face is, for a script: a point that lies on it and picks it, and the plane, cylinder,
@@ -1778,7 +1778,7 @@ pub fn carried_face_names(part: &ModelState, imported: &[solidcraft_kernel::Impo
 #[derive(Clone, Copy, Debug)]
 pub struct FaceSpot {
     pub point: Vec3,
-    pub surface: Option<solidcraft_kernel::FaceSurface>,
+    pub surface: Option<tanit_kernel::FaceSurface>,
 }
 
 /// The incentre and inradius of the roomiest triangle (greatest inradius) of each face of a mesh,
@@ -1814,7 +1814,7 @@ fn roomiest(m: &Mesh, only: Option<usize>) -> Vec<Option<(f64, Vec3)>> {
 /// of a curved face lies inside it by its sag), as far as that stays well inside the triangle.
 fn spot(b: &ModelBody, index: usize, roomiest: Option<(f64, Vec3)>) -> Option<FaceSpot> {
     let (radius, centre) = roomiest?;
-    let surface = solidcraft_kernel::face_surface(&b.body, index);
+    let surface = tanit_kernel::face_surface(&b.body, index);
     let point = surface.and_then(|s| s.nearest(centre)).filter(|q| q.dist(centre) <= radius * 0.5).unwrap_or(centre);
     Some(FaceSpot { point, surface })
 }
@@ -1863,7 +1863,7 @@ pub fn named_face_picks<'a>(st: &ModelState, body: Option<&str>, requested: &[&'
     // Check the analytic spots against the actual trimmed faces in one kernel session.
     // A spot off the face or without an analytic surface still needs named_face_point's
     // full projection. Never call back into the kernel while holding the probe.
-    solidcraft_kernel::probe::probe(&b.body, "named face picks", |probe| {
+    tanit_kernel::probe::probe(&b.body, "named face picks", |probe| {
         let mut picks = HashMap::new();
         for (name, face) in faces {
             if let Some(Some(spot)) = spots.get(face)
@@ -1888,7 +1888,7 @@ pub fn named_face_point(st: &ModelState, body: Option<&str>, name: &str) -> Resu
     // face-name capture; a non-analytic curved face has no analytic projection in `spot`.
     // When the exact projection finds nothing, the spot itself is returned, as it always was.
     let spot = face_spot(b, hit.face).ok_or_else(|| format!("face `{name}` has no surface to pick"))?;
-    match solidcraft_kernel::point_closest(spot.point, &b.body, solidcraft_kernel::Members::Faces(&[hit.face])) {
+    match tanit_kernel::point_closest(spot.point, &b.body, tanit_kernel::Members::Faces(&[hit.face])) {
         Ok(Some(nearest)) => Ok(nearest.to),
         _ => Ok(spot.point),
     }
@@ -1934,7 +1934,7 @@ mod tests {
     }
 
     fn lookup_bodies() -> ModelState {
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+        let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
         let mut st = ModelState::default();
         st.bodies = (0..13).map(|i| ModelBody::new(format!("Part{i}"), body.clone(), i + 1)).collect();
         st
@@ -1986,7 +1986,7 @@ mod tests {
     #[test]
     fn rigid_predecessor_requires_a_non_copy_transform_and_bijective_history() {
         use crate::lineage::Operand;
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+        let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
         let source = ModelBody::new("Box".into(), body.clone(), 1);
         let before = Arc::new(ModelState::default().with_bodies(vec![source.clone()]));
         let feature: Feature = serde_json::from_value(serde_json::json!({
@@ -2138,7 +2138,7 @@ mod tests {
     #[test]
     fn blend_seams_reads_a_face_name_with_a_non_ascii_curve_id() {
         for curve in ["曲", "é"] {
-            let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+            let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
             let mut body = ModelBody::new("Blend".into(), body, 1);
             let faces = face_count(&body);
             // The blend face names the edge it replaced; the other faces are the sides of it.
@@ -2177,7 +2177,7 @@ mod tests {
 
     #[test]
     fn merged_face_votes_collectively_for_pieces_of_one_source() {
-        let body = ModelBody::new("Input".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 1., 1.)).unwrap(), 1);
+        let body = ModelBody::new("Input".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 1., 1.)).unwrap(), 1);
         let mut mesh = Mesh::default();
         let mut points = Vec::new();
         for i in 0..3u32 {
@@ -2197,7 +2197,7 @@ mod tests {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn release_fixture(count: usize) -> (Arc<ModelState>, Vec<std::sync::Weak<ModelState>>) {
-        let body = ModelBody::new("Original release fixture".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
+        let body = ModelBody::new("Original release fixture".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
         let feature: Feature = serde_json::from_value(serde_json::json!({
             "id":1,"name":"Original naming boundary","type":"body_transfer","bodies":[],
             "from":0,"to":1,"transform":crate::IDENTITY
@@ -2230,7 +2230,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn long_placed_copy_chain_reclaims_every_source_on_a_small_stack() {
-        let mut body = ModelBody::new("Original copied fixture".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
+        let mut body = ModelBody::new("Original copied fixture".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(1., 1., 1.)).unwrap(), 1);
         let mut weak = Vec::new();
         for _ in 0..20_000 {
             let names = NameCell::same(&body);
@@ -2273,7 +2273,7 @@ mod tests {
     /// same curve as measuring every one, the first of equally near ones included.
     #[test]
     fn the_curve_index_finds_the_curve_a_full_scan_finds() {
-        use solidcraft_sketch::{Sketch, find_profiles, solve};
+        use tanit_sketch::{Sketch, find_profiles, solve};
         let mut sketch = Sketch::new();
         for i in 0..6 {
             for j in 0..4 {
@@ -2322,7 +2322,7 @@ mod tests {
 
     #[test]
     fn mesh_adjacency_uses_exact_brep_edges() {
-        let body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
+        let body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap();
         let body = ModelBody::new("Cube".into(), body, 1);
         let pairs = mesh_adjacency(&body);
         assert_eq!(pairs.len(), 12);
@@ -2333,7 +2333,7 @@ mod tests {
     /// finds its edge; the mesh body (no exact edges) is named from its display mesh, unchanged.
     #[test]
     fn saved_edge_names_stay_on_a_solid_and_an_imported_mesh_body() {
-        let solid = ModelBody::new("Block".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap(), 1);
+        let solid = ModelBody::new("Block".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(4., 2., 1.)).unwrap(), 1);
         // An imported mesh box: 12 triangles.
         let c = |i: u32| Vec3::new(10. + (i & 1) as f64 * 3., ((i >> 1) & 1) as f64 * 2., ((i >> 2) & 1) as f64);
         let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
@@ -2345,7 +2345,7 @@ mod tests {
                 tris.push([n, n + 1, n + 2]);
             }
         }
-        let mesh = ModelBody::new("MeshPart".into(), solidcraft_kernel::mesh_body(&pos, &tris).unwrap(), 2);
+        let mesh = ModelBody::new("MeshPart".into(), tanit_kernel::mesh_body(&pos, &tris).unwrap(), 2);
         assert!(mesh.body.is_mesh());
         let st = ModelState::default().with_bodies(vec![solid, mesh]);
         for b in &st.bodies {
@@ -2375,10 +2375,10 @@ mod tests {
 
     #[test]
     fn face_names_at_chooses_nearest_face_across_all_bodies() -> Result<(), Box<dyn std::error::Error>> {
-        let body1 = solidcraft_kernel::box_solid(Vec3::new(-22.3, 0.0, 0.0), Vec3::new(-22.3 + 200.0, 100.0, 20.0))?;
+        let body1 = tanit_kernel::box_solid(Vec3::new(-22.3, 0.0, 0.0), Vec3::new(-22.3 + 200.0, 100.0, 20.0))?;
         let mb1 = ModelBody::new("Body1".into(), body1, 1);
 
-        let body2 = solidcraft_kernel::box_solid(Vec3::new(-37.5, 0.0, 0.0), Vec3::new(-37.5 + 15.0, 100.0, 20.0))?;
+        let body2 = tanit_kernel::box_solid(Vec3::new(-37.5, 0.0, 0.0), Vec3::new(-37.5 + 15.0, 100.0, 20.0))?;
         let mb2 = ModelBody::new("Body2".into(), body2, 2);
 
         let st = ModelState::default().with_bodies(vec![mb1.clone(), mb2.clone()]);
@@ -2393,8 +2393,8 @@ mod tests {
 
     #[test]
     fn carried_face_names_matches_exact_brep_records_without_meshing() {
-        let a = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 5.0)).unwrap();
-        let b = solidcraft_kernel::cylinder(Vec3::new(30.0, 0.0, 0.0), Vec3::Z, 4.0, 12.0).unwrap();
+        let a = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(10.0, 20.0, 5.0)).unwrap();
+        let b = tanit_kernel::cylinder(Vec3::new(30.0, 0.0, 0.0), Vec3::Z, 4.0, 12.0).unwrap();
         let mut plate = ModelBody::new("Plate".into(), a.clone(), 1);
         plate.names = NameCell::known(Arc::new((0..a.face_count()).map(|k| format!("F1:face:{k}")).collect()));
         let mut pin = ModelBody::new("Pin".into(), b.clone(), 2);
@@ -2402,10 +2402,10 @@ mod tests {
         let st = ModelState::default().with_bodies(vec![plate, pin]);
         assert!(st.bodies.iter().all(|mb| mb.cached_mesh().is_none()));
         let inputs = [
-            solidcraft_kernel::NativeRecordBody { name: "Plate".into(), body: &a, issues: Vec::new() },
-            solidcraft_kernel::NativeRecordBody { name: "Pin".into(), body: &b, issues: Vec::new() },
+            tanit_kernel::NativeRecordBody { name: "Plate".into(), body: &a, issues: Vec::new() },
+            tanit_kernel::NativeRecordBody { name: "Pin".into(), body: &b, issues: Vec::new() },
         ];
-        let (_, imp) = solidcraft_kernel::records_from_bodies("Part", &inputs).unwrap();
+        let (_, imp) = tanit_kernel::records_from_bodies("Part", &inputs).unwrap();
         let carried = carried_face_names(&st, &imp.bodies);
         assert_eq!(carried.len(), 2);
         assert_eq!(carried[0], *face_names(&st.bodies[0]));
@@ -2553,7 +2553,7 @@ mod tests {
         }
 
         // Duplicate face names trigger `~1`/`~2` numbering on both edges and vertices.
-        let mut dup = ModelBody::new("Dup".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(8., 4., 2.)).unwrap(), 1);
+        let mut dup = ModelBody::new("Dup".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(8., 4., 2.)).unwrap(), 1);
         let nf = face_count(&dup);
         dup.names = NameCell::known(Arc::new(vec!["shared".into(); nf]));
         assert!(edge_names(&dup).iter().any(|n| n.contains('~')), "duplicate edge names should be disambiguated");
@@ -2562,7 +2562,7 @@ mod tests {
 
         // `NameCell::same` on a rotated copy shares face names, but computes its own geometry-dependent edge/vertex caches.
         let rot_z: crate::Mat = [[0.0, -1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
-        let rotated = solidcraft_kernel::transform_matrix(&dup.body, rot_z).unwrap();
+        let rotated = tanit_kernel::transform_matrix(&dup.body, rot_z).unwrap();
         let mut moved = ModelBody::new("Moved".into(), rotated, 1);
         moved.names = NameCell::same(&dup);
         assert!(Arc::ptr_eq(&names(&moved), &names(&dup)));
@@ -2571,7 +2571,7 @@ mod tests {
         verify_body("moved_same", &moved);
 
         // Non-saved body rename invalidates cached edge and vertex names.
-        let mut plain = ModelBody::new("Plain".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(6., 3., 2.)).unwrap(), 1);
+        let mut plain = ModelBody::new("Plain".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(6., 3., 2.)).unwrap(), 1);
         verify_body("plain_before_rename", &plain);
         plain.name = "RenamedPlain".into();
         plain.names = plain.names.renamed("Plain", "RenamedPlain");
@@ -2603,7 +2603,7 @@ mod tests {
 
     #[test]
     fn edge_and_vertex_name_caches_reuse_arc_and_invalidate_on_mutation() {
-        let mut body = ModelBody::new("Part".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(5., 3., 2.)).unwrap(), 1);
+        let mut body = ModelBody::new("Part".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(5., 3., 2.)).unwrap(), 1);
         let e1 = edge_name_index(&body);
         let e2 = edge_name_index(&body);
         assert!(Arc::ptr_eq(&e1, &e2), "repeated edge_name_index must hit OnceLock cache");
@@ -2649,7 +2649,7 @@ mod tests {
         // Mesh bodies cache an empty VertexNameIndex and reuse the same Arc.
         let mesh_body = ModelBody::new(
             "Mesh".into(),
-            solidcraft_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap(),
+            tanit_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap(),
             1,
         );
         let mv1 = vertex_name_index(&mesh_body);
@@ -2660,7 +2660,7 @@ mod tests {
 
     #[test]
     fn edge_and_vertex_name_caches_guard_in_place_body_replacement() {
-        let mut body = ModelBody::new("Part".into(), solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(8., 4., 2.)).unwrap(), 1);
+        let mut body = ModelBody::new("Part".into(), tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(8., 4., 2.)).unwrap(), 1);
         let nf = face_count(&body);
         body.names = NameCell::known(Arc::new(vec!["shared".into(); nf]));
         let e1 = edge_name_index(&body);
@@ -2675,7 +2675,7 @@ mod tests {
         // Replacing `ModelBody.body` in place with a rotated shape bypasses the stale cache
         // while keeping cloned snapshots intact.
         let rot_z: crate::Mat = [[0.0, -1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
-        body.body = solidcraft_kernel::transform_matrix(&body.body, rot_z).unwrap();
+        body.body = tanit_kernel::transform_matrix(&body.body, rot_z).unwrap();
         let e2 = edge_name_index(&body);
         let v2 = vertex_name_index(&body);
         assert!(!Arc::ptr_eq(&e2, &e1));
@@ -2686,7 +2686,7 @@ mod tests {
         assert!(Arc::ptr_eq(&vertex_name_index(&snapshot), &v1));
 
         // Replacing a B-rep body in place with a mesh body rebuilds an empty vertex index.
-        let mesh = solidcraft_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap();
+        let mesh = tanit_kernel::mesh_body(&[Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z], &[[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]).unwrap();
         body.body = mesh.clone();
         let v_mesh = vertex_name_index(&body);
         assert!(v_mesh.names.is_empty());
@@ -2697,7 +2697,7 @@ mod tests {
         let mut from_mesh = ModelBody::new("FromMesh".into(), mesh, 1);
         let mv1 = vertex_name_index(&from_mesh);
         assert!(mv1.names.is_empty());
-        from_mesh.body = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(5., 3., 2.)).unwrap();
+        from_mesh.body = tanit_kernel::box_solid(Vec3::ZERO, Vec3::new(5., 3., 2.)).unwrap();
         let mv2 = vertex_name_index(&from_mesh);
         assert!(!Arc::ptr_eq(&mv2, &mv1));
         assert_eq!(mv2.names, naive_vertex_names(&from_mesh));

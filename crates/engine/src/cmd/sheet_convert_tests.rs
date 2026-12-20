@@ -6,12 +6,12 @@
 //! sheet metal parts read back from STEP.
 
 use cad_geom::det::DetMath;
-use solidcraft_geom::prelude::*;
 use std::f64::consts::{FRAC_PI_2, PI, SQRT_2};
+use tanit_geom::prelude::*;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_io::DxfShape;
+use tanit_derive::json;
+use tanit_io::DxfShape;
 
 use crate::Session;
 
@@ -292,7 +292,7 @@ fn a_kept_body_is_the_template_for_several_sheets() {
     const GAP: f64 = 0.5;
     fn check(s: &mut Session) {
         let volumes: Vec<(String, f64)> =
-            s.model.state().bodies.iter().map(|b| (b.name.clone(), solidcraft_kernel::measure(&b.body).map_or(f64::NAN, |m| m.volume))).collect();
+            s.model.state().bodies.iter().map(|b| (b.name.clone(), tanit_kernel::measure(&b.body).map_or(f64::NAN, |m| m.volume))).collect();
         // Each sheet takes the place of the body it was made from, and the kept body comes after it.
         let names: Vec<&str> = volumes.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["Block (2)", "Block (3)", "Block"]);
@@ -321,7 +321,7 @@ fn a_kept_body_is_the_template_for_several_sheets() {
     let saved = s.doc.to_json();
     let compact = serde_json::from_str::<Value>(&saved).unwrap_or_default().to_string();
     assert_eq!(compact.matches("\"keep_body\":true").count(), 2, "{saved}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap_or_else(|e| panic!("{e}")));
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&saved).unwrap_or_else(|e| panic!("{e}")));
     check(&mut reopened);
 }
 
@@ -334,7 +334,7 @@ fn a_kept_body_is_the_template_for_several_sheets() {
 fn turning_keep_original_body_off_and_on_never_moves_the_sheet() {
     fn bodies(s: &Session) -> Vec<(String, f64)> {
         let state = s.model.state();
-        state.bodies.iter().map(|b| (b.name.clone(), solidcraft_kernel::measure(&b.body).map_or(f64::NAN, |m| m.volume))).collect()
+        state.bodies.iter().map(|b| (b.name.clone(), tanit_kernel::measure(&b.body).map_or(f64::NAN, |m| m.volume))).collect()
     }
     for made_kept in [false, true] {
         let mut s = Session::default();
@@ -490,10 +490,10 @@ fn the_sheet_follows_the_solid_through_parameter_changes_undo_and_reopening() {
     // The design file keeps the bend edges, and reopens to the same sheet.
     let saved = s.doc.to_json();
     assert!(saved.contains("\"bends\""), "{saved}");
-    let mut reopened = Session::new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = Session::new(tanit_doc::Document::from_json(&saved).unwrap());
     assert!(same_size(flat_size(&mut reopened), thick, 1e-6));
     // Bend edges came with format 17: a build from before them asks for an update.
-    let version = serde_json::from_str::<Value>(&saved).unwrap()["format"].as_str().and_then(solidcraft_doc::format::version_of);
+    let version = serde_json::from_str::<Value>(&saved).unwrap()["format"].as_str().and_then(tanit_doc::format::version_of);
     assert!(version >= Some(17), "{version:?}");
 }
 
@@ -513,10 +513,10 @@ fn designs_from_before_bend_edges_open_as_recognize_of_the_plate() {
     let mut older: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
     assert!(!older.to_string().contains("\"bends\""), "{older}");
     older["format"] = json!("solidcraft/16");
-    let doc = solidcraft_doc::Document::from_json(&older.to_string()).unwrap();
+    let doc = tanit_doc::Document::from_json(&older.to_string()).unwrap();
     // An older design keeps the numbering of the pieces it was saved with (#3902), and the order
     // of the pieces it splits bodies into (#21552).
-    let mut same = solidcraft_doc::Document::clone(&s.doc);
+    let mut same = tanit_doc::Document::clone(&s.doc);
     // Its features with saved face names resolve a bare name by the piece its point lies on
     // (format pending plain-face-names).
     same.features.iter_mut().for_each(|f| {
@@ -528,8 +528,8 @@ fn designs_from_before_bend_edges_open_as_recognize_of_the_plate() {
     same.sheet.rules.iter_mut().for_each(|r| r.hem_gap = format!("2 * ({})", r.hem_gap));
     // Its plate conversion is Recognize of the same body from the same face, under the same rule.
     for f in &mut same.features {
-        if let solidcraft_doc::FeatureKind::SheetConvert { body, face, rule, .. } = &f.kind {
-            let kind = solidcraft_doc::FeatureKind::SheetRecognize {
+        if let tanit_doc::FeatureKind::SheetConvert { body, face, rule, .. } = &f.kind {
+            let kind = tanit_doc::FeatureKind::SheetRecognize {
                 body: body.clone(),
                 face: Some(*face),
                 skip: Vec::new(),
@@ -1108,7 +1108,7 @@ fn flat_circles(s: &mut Session) -> Vec<(f64, [f64; 2])> {
 /// How many entities of each kind the flat pattern's DXF has.
 fn dxf_entities(s: &mut Session) -> (usize, usize, usize) {
     let result = run(s, "sheet.export_dxf", json!({}));
-    let file = solidcraft_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
+    let file = tanit_io::read_dxf_file(result["dxf"].as_str().unwrap()).unwrap();
     let mut counts = (0, 0, 0);
     for entity in file.entities() {
         match entity.geometry() {
@@ -1334,12 +1334,12 @@ fn contains(s: &Session, p: [f64; 3]) -> bool {
         .state()
         .bodies
         .first()
-        .is_some_and(|b| b.body.classify_point(cad_values::Vec3::new(p[0], p[1], p[2])).unwrap() == solidcraft_kernel::PointClass::Inside)
+        .is_some_and(|b| b.body.classify_point(cad_values::Vec3::new(p[0], p[1], p[2])).unwrap() == tanit_kernel::PointClass::Inside)
 }
 
 /// Count actual LINE geometry on an owned layer after the shared layered read.
 fn lines_on(dxf: &str, layer: &str) -> usize {
-    let file = solidcraft_io::read_dxf_file(dxf).unwrap();
+    let file = tanit_io::read_dxf_file(dxf).unwrap();
     file.entities()
         .iter()
         .filter(|entity| matches!(entity.geometry(), DxfShape::Line(..)) && file.layer(entity.layer()).unwrap().name() == layer)
@@ -1384,7 +1384,7 @@ fn a_plate_with_an_engraving_converts_with_the_engraving_as_a_pocket() {
         let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap().to_string();
         assert_eq!((lines_on(&dxf, "OUTLINE"), lines_on(&dxf, layer)), (4, 4), "{pick:?}: {dxf}");
         // Nothing is stored for it: reopened, the design builds the same sheet.
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         assert!((volume(&mut reopened) - 2380.0).abs() < 1e-6);
         assert_eq!(flat(&mut reopened), f);
     }
@@ -1402,7 +1402,7 @@ fn a_large_plate_keeps_an_engraving_shallower_than_its_tessellation_tolerance() 
     run(&mut s, "sketch.finish", json!({}));
     run(&mut s, "solid.extrude", json!({"sketch": "Label", "distance": 0.1, "direction": "negative", "operation": "cut"}));
     for pick in [[450.0, 300.0, 0.0], [450.0, 300.0, 1.0]] {
-        let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut s = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         run(&mut s, "sheet.recognize", json!({"body": "Plate", "face": pick}));
         // 600·400·1 less the engraving's 20·10·0.1.
         assert!((volume(&mut s) - 239_980.0).abs() < 1e-3, "{pick:?}: {}", volume(&mut s));
@@ -1898,8 +1898,8 @@ fn a_converted_trays_corners_are_closed_and_relieved_as_a_flanged_trays_are() {
         if shape == "round" {
             let dxf = run(&mut s, "sheet.export_dxf", json!({}))["dxf"].as_str().unwrap_or_default().to_string();
             let mut arcs: Vec<(cad_values::Vec2, f64)> = Vec::new();
-            for g in solidcraft_io::read_dxf(&dxf).unwrap_or_default() {
-                if let solidcraft_io::Geom2::Arc { c, a, .. } = g {
+            for g in tanit_io::read_dxf(&dxf).unwrap_or_default() {
+                if let tanit_io::Geom2::Arc { c, a, .. } = g {
                     let rr = a.dist(c);
                     if !arcs.iter().any(|(o, q)| o.dist(c) < 1e-6 && (q - rr).abs() < 1e-6) {
                         arcs.push((c, rr));
@@ -2298,13 +2298,13 @@ fn converted_plate_side_fixture(axis: usize) -> (Session, u64, u64, f64) {
     (s, attached, fixed, initial)
 }
 
-fn converted_plate_attachment_ref(s: &Session, sketch: u64) -> &solidcraft_doc::PlaneRef {
-    let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &s.doc.feature(sketch).unwrap().kind else { panic!("not a sketch") };
+fn converted_plate_attachment_ref(s: &Session, sketch: u64) -> &tanit_doc::PlaneRef {
+    let tanit_doc::FeatureKind::Sketch { plane, .. } = &s.doc.feature(sketch).unwrap().kind else { panic!("not a sketch") };
     plane
 }
 
 fn check_converted_plate_side(s: &Session, attached: u64, fixed: u64, axis: usize, expected: f64, initial: f64) {
-    use solidcraft_doc::FaceAttachmentStatus;
+    use tanit_doc::FaceAttachmentStatus;
     let on_axis = |p: cad_values::Vec3| if axis == 0 { p.x } else { p.y };
     let plane = s.model.state().sketch(attached).unwrap().plane;
     assert!((on_axis(plane.origin) - expected).abs() < 1e-6, "attached: {plane:?}; expected axis {axis} at {expected}");
@@ -2313,8 +2313,8 @@ fn check_converted_plate_side(s: &Session, attached: u64, fixed: u64, axis: usiz
     assert!((on_axis(control.origin) - initial).abs() < 1e-6, "fixed control: {control:?}");
     assert!(matches!(s.placed_document().sketch_face_attachment(attached, &s.model), FaceAttachmentStatus::Healthy { .. }));
     assert!(matches!(s.placed_document().sketch_face_attachment(fixed, &s.model), FaceAttachmentStatus::Fixed { .. }));
-    assert!(matches!(converted_plate_attachment_ref(s, attached), solidcraft_doc::PlaneRef::Face { anchor: Some(_), .. }));
-    assert!(matches!(converted_plate_attachment_ref(s, fixed), solidcraft_doc::PlaneRef::Custom { .. }));
+    assert!(matches!(converted_plate_attachment_ref(s, attached), tanit_doc::PlaneRef::Face { anchor: Some(_), .. }));
+    assert!(matches!(converted_plate_attachment_ref(s, fixed), tanit_doc::PlaneRef::Custom { .. }));
     assert!(
         s.model.results.iter().all(|result| result.error.is_none()),
         "{:?}",
@@ -2346,12 +2346,12 @@ fn converted_plate_side_attachment_reopens_and_follows_another_source_edit() {
         let (s, attached, fixed, initial) = converted_plate_side_fixture(axis);
         let reference = converted_plate_attachment_ref(&s, attached).clone();
         let step = if axis == 0 { 40.0 } else { 20.0 };
-        let mut reopened = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+        let mut reopened = Session::new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
         check_converted_plate_side(&reopened, attached, fixed, axis, initial, initial);
         assert_eq!(converted_plate_attachment_ref(&reopened, attached), &reference);
         run(&mut reopened, "parameters.change", json!({"name":"Span","expression":format!("{} mm",initial + step)}));
         check_converted_plate_side(&reopened, attached, fixed, axis, initial + step, initial);
-        let mut reopened_again = Session::new(solidcraft_doc::Document::from_json(&reopened.doc.to_json()).unwrap());
+        let mut reopened_again = Session::new(tanit_doc::Document::from_json(&reopened.doc.to_json()).unwrap());
         check_converted_plate_side(&reopened_again, attached, fixed, axis, initial + step, initial);
         run(&mut reopened_again, "parameters.change", json!({"name":"Span","expression":format!("{} mm",initial + 2.0 * step)}));
         check_converted_plate_side(&reopened_again, attached, fixed, axis, initial + 2.0 * step, initial);
@@ -2376,8 +2376,8 @@ fn converted_plate_side_attachment_survives_saved_model_adoption_and_source_edit
             "the saved model must contain the new sheet boundary metadata"
         );
         saved.records = serde_json::from_slice(&serde_json::to_vec(&saved.records).unwrap()).unwrap();
-        let reloaded_doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
-        let adopted = solidcraft_doc::Model::adopt(&reloaded_doc, &saved).expect("the cache must be adopted without reevaluation fallback");
+        let reloaded_doc = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
+        let adopted = tanit_doc::Model::adopt(&reloaded_doc, &saved).expect("the cache must be adopted without reevaluation fallback");
         assert!(adopted.state().surface_sheets.iter().any(|sheet| !sheet.converted_boundaries.is_empty()));
         let mut reopened = Session::opened(reloaded_doc, Some(&saved));
         check_converted_plate_side(&reopened, attached, fixed, axis, initial, initial);
@@ -2773,7 +2773,7 @@ mod threads {
     fn only_a_thread_through_a_plate_is_made_plain() {
         let plain_of = |s: &Session, name: &str| {
             let body = s.model.state().bodies.iter().find(|b| b.name == name).map(|b| b.body.clone()).unwrap();
-            solidcraft_doc::plain_threaded_holes(&body).is_some()
+            tanit_doc::plain_threaded_holes(&body).is_some()
         };
         let mut s = Session::default();
         threaded_plate(&mut s);

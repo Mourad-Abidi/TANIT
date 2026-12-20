@@ -7,8 +7,8 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use serde_json::Value;
-use solidcraft_derive::json;
-use solidcraft_geom::MeshGeom;
+use tanit_derive::json;
+use tanit_geom::MeshGeom;
 
 use crate::Session;
 
@@ -152,13 +152,13 @@ fn saved_lowercase_world_z_uses_the_uppercase_axis_name_in_its_error() {
     run(&mut s, "solid.revolve", json!({"sketch": "ProfileSketch", "axis": "Z"}));
     let doc = std::sync::Arc::make_mut(&mut s.doc);
     let feature = doc.features.last_mut().unwrap();
-    let solidcraft_doc::FeatureKind::Revolve { axis, .. } = &mut feature.kind else { panic!("expected the revolve feature") };
-    *axis = solidcraft_doc::AxisRef::World { axis: "z".into() };
+    let tanit_doc::FeatureKind::Revolve { axis, .. } = &mut feature.kind else { panic!("expected the revolve feature") };
+    *axis = tanit_doc::AxisRef::World { axis: "z".into() };
     let sketch = doc.features.iter_mut().find(|feature| feature.name == "ProfileSketch").unwrap();
-    let solidcraft_doc::FeatureKind::Sketch { plane, .. } = &mut sketch.kind else { panic!("expected the profile sketch") };
-    *plane = solidcraft_doc::PlaneRef::Origin { name: "XY".into() };
+    let tanit_doc::FeatureKind::Sketch { plane, .. } = &mut sketch.kind else { panic!("expected the profile sketch") };
+    *plane = tanit_doc::PlaneRef::Origin { name: "XY".into() };
 
-    let reopened = crate::session_new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    let reopened = crate::session_new(tanit_doc::Document::from_json(&s.doc.to_json()).unwrap());
     let err = reopened.model.results.last().unwrap().error.as_deref().expect("world Z is perpendicular to XY");
     assert!(err.ends_with("the Z axis does not lie in the sketch plane"), "{err}");
 }
@@ -172,13 +172,11 @@ fn revolve_axis_named_by_its_owning_sketch_uses_that_sketch() {
         json!({"sketch": "ProfileSketch", "profiles": [0], "axis": {"sketch": "AxisSketch", "curve": "l1"}, "name": "Turn"}),
     );
     assert!(rel(volume(&mut s), RING) < 1e-4, "turned about AxisSketch's l1: {}", volume(&mut s));
-    let Some(solidcraft_doc::Feature { kind: solidcraft_doc::FeatureKind::Revolve { axis, .. }, .. }) = s.doc.features.last() else {
-        panic!("no revolve")
-    };
-    assert!(matches!(axis, solidcraft_doc::AxisRef::SketchLine { curve, sketch: Some(_) } if curve == "l1"), "kept qualified: {axis:?}");
+    let Some(tanit_doc::Feature { kind: tanit_doc::FeatureKind::Revolve { axis, .. }, .. }) = s.doc.features.last() else { panic!("no revolve") };
+    assert!(matches!(axis, tanit_doc::AxisRef::SketchLine { curve, sketch: Some(_) } if curve == "l1"), "kept qualified: {axis:?}");
     // Saved and reopened it still turns about the other sketch's line.
     let saved = s.doc.to_json();
-    let mut reopened = crate::session_new(solidcraft_doc::Document::from_json(&saved).unwrap());
+    let mut reopened = crate::session_new(tanit_doc::Document::from_json(&saved).unwrap());
     assert!(rel(volume(&mut reopened), RING) < 1e-4, "reopened: {}", volume(&mut reopened));
 }
 

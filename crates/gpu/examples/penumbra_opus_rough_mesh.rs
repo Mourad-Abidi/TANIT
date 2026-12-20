@@ -1,16 +1,16 @@
 use serde_json::json;
-use solidcraft_engine::{Session, product_scene};
-use solidcraft_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_engine::{Session, product_scene};
+use tanit_geom::{Aabb3, Mesh, MeshGeom, Vec3Geom};
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductMesh, ProductScene,
     glass_model::{Dispersion, GlassModel},
     job::{CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase},
     transmission::Transmission,
 };
-use solidcraft_viewport::surface::OpaqueSurface;
-use std::{error::Error, fs, path::Path, sync::Arc, time::Duration};
+use tanit_viewport::surface::OpaqueSurface;
 fn sub(body: &ProductMesh) -> ProductMesh {
     let mut dst = Mesh::default();
     for t in &body.mesh.triangles {
@@ -58,7 +58,7 @@ fn optical(b: &mut ProductMesh, roughness: f64, disperse: bool) -> Result<(), Bo
     Ok(())
 }
 fn main() -> Result<(), Box<dyn Error>> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let a: Vec<_> = std::env::args_os().collect();
     if a.len() != 3 {
         return Err("usage: probe original-opus output".into());
@@ -116,7 +116,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .to_string()
             .contains("polished nondispersive")
     );
-    let authored = Session::new(solidcraft_io::read_design(&fs::read(&a[1])?)?);
+    let authored = Session::new(tanit_io::read_design(&fs::read(&a[1])?)?);
     let captured = product_scene::extract_where(&authored, |b| b.name == "Glass - smoked rounded toroid")?;
     let original = &captured.meshes[0];
     assert_eq!(original.mesh.triangles.len(), 5120);

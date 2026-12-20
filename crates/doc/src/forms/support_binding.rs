@@ -3,8 +3,8 @@ use super::{BoundarySupport, invalid};
 use crate::forms::association::{NamedEdge, SupportRef};
 use crate::{ModelBody, ModelState, Result};
 use serde::{Deserialize, Serialize};
-use solidcraft_kernel::api::Vec3;
 use std::collections::{BTreeMap, BTreeSet};
+use tanit_kernel::api::Vec3;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

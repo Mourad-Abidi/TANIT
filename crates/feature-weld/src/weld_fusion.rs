@@ -27,10 +27,10 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use solidcraft_kernel::api::record::brep::Curve as RecordCurve;
-use solidcraft_kernel::curves as curve;
-use solidcraft_kernel::profiles::{self, ProfileCurve as Curve};
-use solidcraft_kernel::{Body, KernelError, affine};
+use tanit_kernel::api::record::brep::Curve as RecordCurve;
+use tanit_kernel::curves as curve;
+use tanit_kernel::profiles::{self, ProfileCurve as Curve};
+use tanit_kernel::{Body, KernelError, affine};
 
 use crate::weld_seam::{Laid, SeamNotice, SeamPiece, SeamRefusal, SeamSite, add, corners, lay, scale, site};
 use crate::weld_spot::{SpotPiece, SpotSide, SpotZone, check_sheets, positive};
@@ -203,7 +203,7 @@ pub fn fusion_weld(weld: &FusionWeld) -> Result<Fusion> {
                 }
             });
         }
-        pieces.push(SpotPiece { body: solidcraft_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?, zone, side });
+        pieces.push(SpotPiece { body: tanit_kernel::union_all(&bodies.iter().collect::<Vec<_>>())?, zone, side });
     }
     let notices = if laid.is_empty() { Vec::new() } else { corners(&laid, n, tol / w)? };
     Ok(Fusion { pieces, notices })

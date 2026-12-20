@@ -1,4 +1,4 @@
-//! Edits of a mesh's points the router answers, as `solidcraft_kernel::mesh_edit`: a shape key's
+//! Edits of a mesh's points the router answers, as `tanit_kernel::mesh_edit`: a shape key's
 //! weighted move ([`deform`]), whether a placement turns the mesh inside out
 //! ([`reverses_winding`]), a point placed by it ([`placed_point`]), and a mirror's maths: a point
 //! snapped onto a coordinate plane ([`snap_to_plane`]), where an edge crosses it ([`crossing`]),
@@ -11,15 +11,15 @@
 // The stub build answers without reading the arguments.
 #![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use solidcraft_kernel_api::OpKind;
-use solidcraft_kernel_api::affine::Matrix;
-use solidcraft_kernel_api::record::Vec3;
+use tanit_kernel_api::OpKind;
+use tanit_kernel_api::affine::Matrix;
+use tanit_kernel_api::record::Vec3;
 
 #[cfg(not(feature = "solidcore"))]
 use crate::stub::unanswered;
 use crate::{Which, which};
 #[cfg(feature = "solidcore")]
-use solidcraft_kernel_solidcore::services::mesh_edit as me;
+use tanit_kernel_solidcore::services::mesh_edit as me;
 
 /// `point` moved by `weight` times the shape key's offset `shape - reference`; `None` when the
 /// result is not finite, and always in the stub build.
@@ -121,7 +121,7 @@ mod tests {
     #[cfg(feature = "solidcore")]
     #[test]
     fn the_shipped_kernel_answers_the_mesh_edits() {
-        use solidcraft_kernel_solidcore::services::mesh_edit as me;
+        use tanit_kernel_solidcore::services::mesh_edit as me;
         let (p, s, r) = (Vec3::new(1.0, 2.0, 3.0), Vec3::new(2.0, 2.0, 5.0), Vec3::new(1.0, 0.0, 3.0));
         assert_eq!(deform(p, s, r, 0.5), me::deform(p, s, r, 0.5));
         assert!(deform(p, s, r, f64::INFINITY).is_none());

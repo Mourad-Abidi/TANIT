@@ -1,7 +1,7 @@
 use cad_geom::det::DetMath;
 use cad_values::Vec3;
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::{MidsurfaceAnalysis, MidsurfaceAnalyzeParams, MidsurfaceParams};
 use crate::Session;
@@ -129,7 +129,7 @@ fn the_aspect_limit_asked_for_is_stored_and_the_warning_asks_no_decision() {
     let warning = reply.get("warning").and_then(Value::as_str).unwrap_or("");
     assert!(!warning.contains("need a decision"), "{reply}");
     let stored = s.doc.features.iter().rev().find_map(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::SurfaceMidsurface { min_aspect, .. } => Some(*min_aspect),
+        tanit_doc::FeatureKind::SurfaceMidsurface { min_aspect, .. } => Some(*min_aspect),
         _ => None,
     });
     assert_eq!(stored, Some(Some(0.0)), "{reply}");
@@ -166,12 +166,12 @@ fn the_aspect_limit_asked_for_is_stored_and_the_warning_asks_no_decision() {
 /// 40 x 30 and lies halfway up its 2, not at the origin.
 #[test]
 fn a_placed_plates_midsurface_is_where_the_plate_is() {
-    use solidcraft_geom::MeshGeom;
+    use tanit_geom::MeshGeom;
     // A body's own placement applies within a component (a part), as an inserted part's does.
     let mut s = crate::session();
     s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap_or_else(|e| panic!("{e}"));
     s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 2, "body_name": "Plate"})).unwrap_or_else(|e| panic!("{e}"));
-    s.doc_mut().body_offsets.insert("Plate".into(), solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert("Plate".into(), tanit_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     let reply = s.execute("surface.midsurface", &json!({"body": "Plate", "max_thickness": "5 mm"})).unwrap_or_else(|e| panic!("{e}"));
     let name = reply.get("created_bodies").and_then(|c| c.get(0)).and_then(Value::as_str).unwrap_or_else(|| panic!("{reply}")).to_string();
@@ -192,7 +192,7 @@ fn a_placed_plates_midsurface_is_where_the_plate_is() {
     }
     // The plate moved on to 200 along x (only its offset changes): the midsurface is built again
     // and goes with it, 100 further, not left where the plate was.
-    s.doc_mut().body_offsets.insert("Plate".into(), solidcraft_doc::rigid(Vec3::new(200.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert("Plate".into(), tanit_doc::rigid(Vec3::new(200.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     let world = s.world_state().unwrap();
     let bounds = |n: &str| world.bodies.iter().find(|b| b.definition_name() == n).map(|b| b.mesh().bounds()).unwrap_or_else(|| panic!("{n}"));
@@ -229,11 +229,11 @@ fn a_suggested_limit_lies_past_the_minimum_given() {
 /// plate's 0..40 in x again, not 100..140 from a cached sheet that still holds the plate's 100.
 #[test]
 fn a_numbered_sheets_own_placement_builds_it_again() {
-    use solidcraft_geom::MeshGeom;
+    use tanit_geom::MeshGeom;
     let mut s = Session::default();
     s.execute("component.create", &json!({"name": "Part", "grounded": false})).unwrap_or_else(|e| panic!("{e}"));
     s.execute("solid.box", &json!({"length": 40, "width": 30, "height": 2, "body_name": "Plate"})).unwrap_or_else(|e| panic!("{e}"));
-    s.doc_mut().body_offsets.insert("Plate".into(), solidcraft_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert("Plate".into(), tanit_doc::rigid(Vec3::new(100.0, 0.0, 0.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     s.execute("surface.midsurface", &json!({"body": "Plate", "max_thickness": "5 mm"})).unwrap_or_else(|e| panic!("{e}"));
     // The stored name is now one the plate holds: the sheet falls back to a numbered name.
@@ -243,14 +243,14 @@ fn a_numbered_sheets_own_placement_builds_it_again() {
     }
     s.refresh();
     let name = s.model.state().bodies.iter().find(|b| b.feature == id).map(|b| b.name.clone()).unwrap_or_else(|| panic!("no sheet"));
-    assert!(solidcraft_doc::is_counted_body_name(&name), "{name}");
+    assert!(tanit_doc::is_counted_body_name(&name), "{name}");
     let bounds = |s: &Session, n: &str| {
         let world = s.world_state().unwrap();
         world.bodies.iter().find(|b| b.definition_name() == n).map(|b| b.mesh().bounds()).unwrap_or_else(|| panic!("{n}"))
     };
     let (plate, placed) = (bounds(&s, "Plate"), bounds(&s, &name));
     assert!((placed.min.x - plate.min.x).abs() < 1e-6 && (placed.max.x - plate.max.x).abs() < 1e-6, "{placed:?} against {plate:?}");
-    s.doc_mut().body_offsets.insert(name.clone(), solidcraft_doc::rigid(Vec3::new(0.0, 0.0, 50.0), Vec3::ZERO, Vec3::Z, 0.0));
+    s.doc_mut().body_offsets.insert(name.clone(), tanit_doc::rigid(Vec3::new(0.0, 0.0, 50.0), Vec3::ZERO, Vec3::Z, 0.0));
     s.refresh();
     let own = bounds(&s, &name);
     let mid_z = 0.5 * (plate.min.z + plate.max.z);
@@ -279,7 +279,7 @@ fn midsurface_area(s: &mut Session, body: &str, extra: Value) -> (f64, String) {
     let warning = reply.get("warning").and_then(Value::as_str).unwrap_or_default().to_string();
     let state = s.model.state();
     let mid = state.body("Mid").unwrap_or_else(|| panic!("no midsurface: {reply}"));
-    (solidcraft_kernel::measure(&mid.body).unwrap_or_else(|e| panic!("{e}")).area, warning)
+    (tanit_kernel::measure(&mid.body).unwrap_or_else(|e| panic!("{e}")).area, warning)
 }
 
 /// The analysis reply's joints of one kind.
@@ -729,7 +729,7 @@ fn a_hollow_sphere_and_torus_give_their_exact_mid_surfaces() {
 /// Points along each open edge of the body `name` (its ends and seven between on each edge), one
 /// list an edge, and its vertices.
 fn sheet_ends(s: &Session, name: &str) -> (Vec<Vec<Vec3>>, Vec<Vec3>) {
-    use solidcraft_kernel::query::Query;
+    use tanit_kernel::query::Query;
     let state = s.model.state();
     let body = &state.body(name).unwrap_or_else(|| panic!("no {name}")).body;
     let q = Query::of(body);
@@ -867,7 +867,7 @@ fn a_thickened_extruded_spline_gives_the_mean_area() {
 /// copy) before it is used, so the wall is exact as with the setting on, and its sheet is built.
 #[test]
 fn a_thickened_spline_loft_without_certified_geometry_is_exact_once_its_sheet_is_proved() {
-    solidcraft_engine::kernel::rigor::following_designs(|| {
+    tanit_engine::kernel::rigor::following_designs(|| {
         let mut s = design(&spline_loft([[0, 6], [10, -9], [20, 12], [30, 3]]));
         assert!(!s.doc.certify_geometry);
         let (pairs, _) = analysed(&mut s, "Body1", json!({}));
@@ -885,7 +885,7 @@ fn a_thickened_spline_loft_without_certified_geometry_is_exact_once_its_sheet_is
 /// off the true mid-surface along the wall) is within `d`.
 #[test]
 fn a_freeform_sheets_reported_deviation_covers_its_distance_from_the_true_mid_surface() {
-    use solidcraft_kernel::query::FaceSurface;
+    use tanit_kernel::query::FaceSurface;
     let mut s = design(&spline_loft([[0, 6], [10, -9], [20, 12], [30, 3]]));
     let (pairs, _) = analysed(&mut s, "Body1", json!({}));
     let p = one_exact_wall(&pairs, 2.0, 1e-6);
@@ -945,7 +945,7 @@ fn the_tolerance_is_checked_and_stored() {
     assert!((num(&pairs[0], "tolerance") - 0.001).abs() < 1e-12, "{pairs:?}");
     s.execute("surface.midsurface", &json!({"body": "Body1", "max_thickness": "5 mm", "tolerance": "0.001 mm"})).unwrap_or_else(|e| panic!("{e}"));
     let stored = s.doc.features.iter().rev().find_map(|f| match &f.kind {
-        solidcraft_doc::FeatureKind::SurfaceMidsurface { tolerance, .. } => Some(tolerance.as_ref().map(ToString::to_string)),
+        tanit_doc::FeatureKind::SurfaceMidsurface { tolerance, .. } => Some(tolerance.as_ref().map(ToString::to_string)),
         _ => None,
     });
     assert_eq!(stored, Some(Some("0.001 mm".to_string())));

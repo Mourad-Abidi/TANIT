@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use egui::{ColorImage, Id, Ui, vec2};
 use serde_json::{Value, json};
-use solidcraft_ui_text::tr_by_id;
+use tanit_ui_text::tr_by_id;
 
 use super::Draft;
 use crate::tickets::{self, Outcome, api, payload};
@@ -91,11 +91,11 @@ pub fn system(app: &SolveApp, ctx: Option<&egui::Context>) -> (serde_json::Map<S
         f.insert("window".into(), json!(w));
     }
     // Which kernel made the bodies, the default route included, so triage knows.
-    let kernel = solidcraft_kernel::kernel_route();
+    let kernel = tanit_kernel::kernel_route();
     s.push_str(&kernel.line());
     s.push('\n');
     f.insert("kernel".into(), json!(kernel));
-    let locale = solidcraft_ui_text::language();
+    let locale = tanit_ui_text::language();
     f.insert("locale".into(), json!(locale));
     (f, s)
 }
@@ -121,7 +121,7 @@ pub fn crashed_system(report: &Value, fields: &mut serde_json::Map<String, Value
         failed["version"] = json!(super::limited(version, 100));
     }
     // The text's graphics lines become the crashed run's; this run's go on a labelled line.
-    let (renderer_line, api_line) = match solidcraft_engine::crash::graphics(&environment) {
+    let (renderer_line, api_line) = match tanit_engine::crash::graphics(&environment) {
         Some(g) => {
             let api = g.api_id().unwrap_or(g.api.as_str()).to_string();
             let renderer = if g.device_type.as_deref() == Some("Cpu") { "CPU" } else { "GPU" };
@@ -297,7 +297,7 @@ pub(crate) fn record_step(app: &mut SolveApp, id: &str, r: &Result<Value, String
 
 /// The parameters of the step just recorded ([`record_step`]), when it was command `id`.
 pub(crate) fn step_params(app: &mut SolveApp, id: &str, params: &Value) {
-    let id = solidcraft_engine::find_command(id).map_or(id, |spec| spec.id);
+    let id = tanit_engine::find_command(id).map_or(id, |spec| spec.id);
     let Some(last) = app.issue_report.steps.back_mut() else { return };
     if last.get("command").and_then(Value::as_str) != Some(id) || last.get("params").is_some() || last.get("file").is_some() {
         return;
@@ -342,7 +342,7 @@ type DesignChoice = (Option<(String, Vec<u8>)>, Option<&'static str>, Option<&'s
 fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
     if let Some(report) = crash {
         let path = report.get("design_path").and_then(Value::as_str).map(std::path::PathBuf::from);
-        let Some(bytes) = path.and_then(|p| read_bounded(&p, solidcraft_engine::crash::MAX_DESIGN_BYTES)) else {
+        let Some(bytes) = path.and_then(|p| read_bounded(&p, tanit_engine::crash::MAX_DESIGN_BYTES)) else {
             return (None, Some("report.design_none_crash"), Some("none: the crashed session left no saved copy of its design"));
         };
         let base = report.get("base").and_then(|b| b.get("file")).and_then(Value::as_str);
@@ -355,16 +355,17 @@ fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
     let blank = app.session.path.is_none() && app.session.doc.features.is_empty();
     if blank && let Some(dir) = app.autosave.as_ref().map(|a| a.dir.as_path()) {
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-        let left = app.recoverable.first().cloned().or_else(|| {
-            solidcraft_engine::recovery::orphans(dir).into_iter().next().filter(|e| now.saturating_sub(e.saved_at) <= RECOVERY_FRESH_SECS)
-        });
+        let left =
+            app.recoverable.first().cloned().or_else(|| {
+                tanit_engine::recovery::orphans(dir).into_iter().next().filter(|e| now.saturating_sub(e.saved_at) <= RECOVERY_FRESH_SECS)
+            });
         if let Some(entry) = left
-            && let Ok((doc, _)) = solidcraft_engine::recovery::load(dir, &entry.id)
+            && let Ok((doc, _)) = tanit_engine::recovery::load(dir, &entry.id)
         {
             let name: String = entry.name.chars().filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).take(80).collect();
             let name = format!("{}.sc", if name.trim().is_empty() { "recovered" } else { name.trim() });
             // A container, as the design's own file is: it carries binary data a JSON design can't.
-            if let Ok(bytes) = solidcraft_engine::io::write_design_container_as_is(&doc) {
+            if let Ok(bytes) = tanit_engine::io::write_design_container_as_is(&doc) {
                 return (
                     Some((name, bytes)),
                     Some("report.design_from_recovery"),
@@ -375,7 +376,7 @@ fn design_for(app: &SolveApp, crash: Option<&Value>) -> DesignChoice {
     }
     // A container, as the design's own file is: it carries binary data a JSON design can't. Kept
     // even when it would not open again: that may be the fault being reported.
-    (solidcraft_engine::io::write_design_container_as_is(&app.session.doc).ok().map(|bytes| (design_name(app), bytes)), None, None)
+    (tanit_engine::io::write_design_container_as_is(&app.session.doc).ok().map(|bytes| (design_name(app), bytes)), None, None)
 }
 
 /// A failed importer reads a separate file; its error does not require the open design.
@@ -424,7 +425,7 @@ pub fn evidence(
     if let Some(said) = design_said {
         session.insert("design".into(), json!(said));
     }
-    session.insert("format_version".into(), json!(solidcraft_engine::doc::format::FORMAT));
+    session.insert("format_version".into(), json!(tanit_engine::doc::format::FORMAT));
     if report.is_none() {
         session.insert("undo_steps".into(), json!(app.session.undo.len()));
         session.insert("redo_steps".into(), json!(app.session.redo.len()));
@@ -485,7 +486,7 @@ fn failing_of(app: &SolveApp, draft: &Draft) -> Option<payload::Failing> {
     let (command, params) = draft.failed_command.clone().map_or((None, None), |(c, p)| (Some(c), Some(p)));
     // The kernel call the error was made from, by its stable code: as a failed command or a
     // preview gave it, else as a feature of the timeline that fails with this error keeps it.
-    let failure_code = solidcraft_engine::failure_code_of(error).or_else(|| {
+    let failure_code = tanit_engine::failure_code_of(error).or_else(|| {
         let error = error.trim();
         app.session
             .model
@@ -537,7 +538,7 @@ pub fn crop(image: &Arc<ColorImage>, view: Option<egui::Rect>, pixels_per_point:
 }
 
 pub fn png(image: &ColorImage) -> Option<Vec<u8>> {
-    solidcraft_control_egui::screenshot::encode(image, "view.png").ok()
+    tanit_control_egui::screenshot::encode(image, "view.png").ok()
 }
 
 /// The report to send: the form and the ticked boxes only.
@@ -560,7 +561,7 @@ pub(crate) fn attach_image(app: &mut SolveApp, path: &str) {
         return;
     }
     let name = std::path::Path::new(path).file_name().and_then(|n| n.to_str()).map_or_else(|| "image".to_string(), |n| readable(n, 120));
-    let bytes = solidcraft_engine::io::vfs::read(path, payload::MAX_IMAGE_BYTES).ok().filter(|b| payload::image_type(b).is_some());
+    let bytes = tanit_engine::io::vfs::read(path, payload::MAX_IMAGE_BYTES).ok().filter(|b| payload::image_type(b).is_some());
     match bytes {
         Some(bytes) => {
             ticket.images.push((name, bytes));
@@ -901,7 +902,7 @@ pub(super) fn show(app: &mut SolveApp, draft: &mut Draft, ctx: &egui::Context) -
     let mut retake = false;
     let mut attach = false;
     let mut github = false;
-    let t = solidcraft_theme::Tokens::get();
+    let t = tanit_theme::Tokens::get();
     let screen = ctx.content_rect();
     let cards = ((screen.width() - 2.0 * t.space_16) / t.form_card_width).clamp(0.5, 2.0);
     let current = phase(app, ticket.id);

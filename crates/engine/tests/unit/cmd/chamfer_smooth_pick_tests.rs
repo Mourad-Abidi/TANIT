@@ -3,7 +3,7 @@
 //! where solidcore's proof of smoothness is undecided, so the pick went to the blend, which
 //! refused the whole chamfer ("the edge has no blend edge use").
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 fn run(s: &mut Session, id: &str, p: Value) -> Value {
     match s.execute(id, &p) {

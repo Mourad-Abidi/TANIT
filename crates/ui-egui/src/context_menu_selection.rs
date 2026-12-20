@@ -5,8 +5,8 @@ use crate::context_menu::{id_of, restore_picked, strs};
 use crate::ui_kit::Item;
 use egui::Pos2;
 use serde_json::{Value, json};
-use solidcraft_engine::Sel;
-use solidcraft_engine::geom::MeshGeom;
+use tanit_engine::Sel;
+use tanit_engine::geom::MeshGeom;
 
 pub(crate) fn run(app: &mut SolveApp, item: &Item, p: &Value, _bodies: &[String], at: Pos2) -> bool {
     match item.id.as_str() {
@@ -86,21 +86,21 @@ pub(crate) fn run(app: &mut SolveApp, item: &Item, p: &Value, _bodies: &[String]
             }
         }
         "ui.drawingEdit" => {
-            if let Some(object) = p.get("object").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode) {
+            if let Some(object) = p.get("object").and_then(Value::as_str).and_then(tanit_engine::doc::ids::decode) {
                 crate::drawing_workspace::edit(app, object, at);
             }
         }
         "ui.drawingHideBody" => {
-            if let Some(view) = p.get("view").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode)
+            if let Some(view) = p.get("view").and_then(Value::as_str).and_then(tanit_engine::doc::ids::decode)
                 && let Ok(body) =
-                    serde_json::from_value::<solidcraft_engine::doc::drawing_view::HiddenBody>(json!({"path": p["path"], "body": p["body"]}))
+                    serde_json::from_value::<tanit_engine::doc::drawing_view::HiddenBody>(json!({"path": p["path"], "body": p["body"]}))
                 && let Err(error) = crate::drawing_workspace::hide_body_in_view(app, view, body)
             {
                 app.set_status(error, true);
             }
         }
         "drawing.view.projected.planned" if item.params.is_some() => {
-            if let Some(parent) = p.get("parent").and_then(Value::as_str).and_then(solidcraft_engine::doc::ids::decode) {
+            if let Some(parent) = p.get("parent").and_then(Value::as_str).and_then(tanit_engine::doc::ids::decode) {
                 crate::drawing_workspace::start_projected(app, parent);
             }
         }
@@ -146,7 +146,7 @@ fn tangent_chain(app: &mut SolveApp) {
         let Sel::Edge { body, index, .. } = s else { continue };
         let Some(b) = st.body(body) else { continue };
         let m = b.mesh();
-        for i in m.tangent_chain(*index, solidcraft_engine::geom::TANGENT_CHAIN) {
+        for i in m.tangent_chain(*index, tanit_engine::geom::TANGENT_CHAIN) {
             let Some(e) = m.edges.get(i) else { continue };
             let Some(mid) = e.get(e.len() / 2).copied() else { continue };
             let x = Sel::Edge { body: body.clone(), index: i, point: mid };

@@ -1,14 +1,15 @@
 //! Experimental one-setup material library for editable opaque SolidCraft CAD bodies.
 use serde::Deserialize;
 use serde_json::{Value, json};
-use solidcraft_engine::{
+use std::{error::Error, fs, io::Write, path::Path, sync::Arc, time::Duration};
+use tanit_engine::{
     Session,
     doc::{apply_point, apply_vector, render_resources::HdrId, render_surface::SurfaceSource},
     product_scene,
 };
-use solidcraft_gpu::wavefront;
-use solidcraft_kernel_api::Vec3;
-use solidcraft_render::{
+use tanit_gpu::wavefront;
+use tanit_kernel_api::Vec3;
+use tanit_render::{
     ProductScene,
     job::{
         CancelToken, ImageHost, ImageRequest, JobId, JobOptions, Phase,
@@ -16,7 +17,6 @@ use solidcraft_render::{
     },
     texture_input::MapRole,
 };
-use std::{error::Error, fs, io::Write, path::Path, sync::Arc, time::Duration};
 type R<T> = Result<T, Box<dyn Error>>;
 const SETUP: &str = "Penumbra Material Library";
 #[derive(Deserialize, Clone, Copy)]
@@ -292,26 +292,26 @@ fn demo(assets: &Path, out: &Path, quick: bool) -> R<()> {
     )?;
     let rows = inventory(&mut s)?;
     let data=cases.iter().map(|(label,k,_,_,f)|json!({"name":label,"kind":k,"stable_target":rows.iter().find(|r|r["name"]==*label).unwrap()["stable_target"],"frame":f})).collect::<Vec<_>>();
-    let base = solidcraft_io::write_design_container(&s.doc)?;
+    let base = tanit_io::write_design_container(&s.doc)?;
     save_new(&out.join("unassigned-coupons.sc"), &base)?;
     fs::write(out.join("material-plan.json"), serde_json::to_vec_pretty(&json!({"name":SETUP,"assignments":data}))?)?;
     let make = |values: Vec<Value>| -> R<Plan> { Ok(serde_json::from_value(json!({"name":SETUP,"assignments":values}))?) };
     let mut malformed = data.clone();
     malformed[0]["stable_target"] = json!({"feature":999});
-    let mut bad = Session::new(solidcraft_io::read_design(&base)?);
+    let mut bad = Session::new(tanit_io::read_design(&base)?);
     assert!(apply(&mut bad, &make(malformed)?, assets).err().unwrap().to_string().contains("identity changed"));
     let mut duplicate = data.clone();
     duplicate.push(data[0].clone());
-    let mut bad = Session::new(solidcraft_io::read_design(&base)?);
+    let mut bad = Session::new(tanit_io::read_design(&base)?);
     assert!(apply(&mut bad, &make(duplicate)?, assets).is_err());
     let mut tint = data.clone();
     tint[4]["pigment"] = json!("#ffffff");
-    let mut bad = Session::new(solidcraft_io::read_design(&base)?);
+    let mut bad = Session::new(tanit_io::read_design(&base)?);
     assert!(apply(&mut bad, &make(tint)?, assets).err().unwrap().to_string().contains("would be ignored"));
     apply(&mut s, &make(data)?, assets)?;
-    let document = solidcraft_io::write_design_container(&s.doc)?;
+    let document = tanit_io::write_design_container(&s.doc)?;
     save_new(&out.join("material-library.sc"), &document)?;
-    let mut fresh = Session::new(solidcraft_io::read_design(&document)?);
+    let mut fresh = Session::new(tanit_io::read_design(&document)?);
     let host = wavefront::host()?;
     for (idx, key, session, xyz, w, h, dist) in
         [(1, "all-finishes", &mut s, [0., 0., 2.], 576, 384, 69.), (2, "reopened", &mut fresh, [0., 0., 2.], 576, 384, 69.)]
@@ -325,7 +325,7 @@ fn demo(assets: &Path, out: &Path, quick: bool) -> R<()> {
     Ok(())
 }
 fn main() -> R<()> {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let a = std::env::args_os().collect::<Vec<_>>();
     match a.get(1).and_then(|x| x.to_str()) {
         Some("demo") if a.len() == 5 => {
@@ -335,11 +335,11 @@ fn main() -> R<()> {
             demo(Path::new(&a[2]), Path::new(&a[3]), a[4] == "quick")
         }
         Some("apply") if a.len() == 6 => {
-            let mut s = Session::new(solidcraft_io::read_design(&fs::read(&a[2])?)?);
+            let mut s = Session::new(tanit_io::read_design(&fs::read(&a[2])?)?);
             let plan: Plan = serde_json::from_slice(&fs::read(&a[3])?)?;
             apply(&mut s, &plan, Path::new(&a[4]))?;
-            let b = solidcraft_io::write_design_container(&s.doc)?;
-            let mut after = Session::new(solidcraft_io::read_design(&b)?);
+            let b = tanit_io::write_design_container(&s.doc)?;
+            let mut after = Session::new(tanit_io::read_design(&b)?);
             let _ = lower(&mut after, &plan.name)?;
             save_new(Path::new(&a[5]), &b)
         }

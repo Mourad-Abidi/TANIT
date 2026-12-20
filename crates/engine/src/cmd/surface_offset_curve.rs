@@ -1,10 +1,10 @@
 //! Offset Curve (`surface.offset_curve`, #22414): a curve at a distance from an edge of a face, or
 //! from a curve lying on it, measured along the face, added to the active sketch as a linked 3D
 //! curve (as Isoparametric Curve and Intersection Curve add theirs). The geometry is the kernel's
-//! (`solidcraft_kernel::offset_on_face`), reached through the link's resolution in the document.
+//! (`tanit_kernel::offset_on_face`), reached through the link's resolution in the document.
 
 use serde_json::Value;
-use solidcraft_sketch::{LinkKind, LinkSource};
+use tanit_sketch::{LinkKind, LinkSource};
 
 use super::sketch_project::{one_link, relink, source};
 use super::{CommandSpec, in_sketch};
@@ -49,7 +49,7 @@ fn offset_curve(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => Some(v.as_str().filter(|l| !l.is_empty()).ok_or_else(|| bad(cmd, "`link` must be the id of an offset curve's link"))?.to_string()),
     };
     let src = LinkSource::FaceOffset { body, at, from: Box::new(from), distance, tolerance, flip };
-    let report = |st: &solidcraft_doc::ModelState, src: &LinkSource| solidcraft_doc::project::face_offset(st, src).map(|r| r.2);
+    let report = |st: &tanit_doc::ModelState, src: &LinkSource| tanit_doc::project::face_offset(st, src).map(|r| r.2);
     let (made, report) = match link {
         None => {
             // The kernel's report (deviation, cut by the boundary), and its refusal word for word,

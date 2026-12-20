@@ -1,6 +1,6 @@
 //! `drawing.hardware_callout.add` (#20112): a callout of a press-in hardware hole on a view, a note whose
 //! text reads the hardware record ("4× FLUSH NUT M5") and follows it when the model changes
-//! ([`solidcraft_doc::drawing::hardware_callout`]). On a view of the model its leader ends on the centre
+//! ([`tanit_doc::drawing::hardware_callout`]). On a view of the model its leader ends on the centre
 //! of the hole's circular edge, picked and saved by name as a dimension's centre is; on a flat pattern
 //! view, which draws no model edge, it ends on the hole in the flat. What it says is read when it is
 //! drawn or inspected, so the saved note keeps only the text it had when added, for a lost hole.
@@ -9,11 +9,11 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use solidcraft_doc::drawing::dimension::{CornerPick, EdgePick};
-use solidcraft_doc::drawing::hardware_callout::{self, HardwareRef};
-use solidcraft_doc::drawing::note::{Anchor, Note};
-use solidcraft_geom::cell::{Content, HAlign, Part};
-use solidcraft_geom::drawing_view::is_paper_coordinate;
+use tanit_doc::drawing::dimension::{CornerPick, EdgePick};
+use tanit_doc::drawing::hardware_callout::{self, HardwareRef};
+use tanit_doc::drawing::note::{Anchor, Note};
+use tanit_geom::cell::{Content, HAlign, Part};
+use tanit_geom::drawing_view::is_paper_coordinate;
 
 use super::CommandSpec;
 use super::drawing_note::answer;
@@ -55,7 +55,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     hole.validate().map_err(|e| bad(ADD, e.to_string()))?;
     let record = s.drawing(ADD)?.clone();
     let view = request.view.0;
-    let resolved = record.resolve_view(view).map_err(|_| bad(ADD, format!("the drawing has no view {}", solidcraft_doc::ids::encode(view))))?;
+    let resolved = record.resolve_view(view).map_err(|_| bad(ADD, format!("the drawing has no view {}", tanit_doc::ids::encode(view))))?;
     let state = s.model.state();
     let read = hardware_callout::read(&state.surface_sheets, &hole).map_err(|why| bad(ADD, why))?;
     let anchor = match (&resolved.flat, request.corner) {

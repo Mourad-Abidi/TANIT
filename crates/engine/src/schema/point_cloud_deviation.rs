@@ -121,7 +121,7 @@ pub struct DeviationFailure {
 pub struct PointCloudDeviationResult {
     /// The cloud, by id.
     #[schemars(with = "u64")]
-    pub cloud: solidcraft_doc::ids::ObjectId,
+    pub cloud: tanit_doc::ids::ObjectId,
     /// The body, by name.
     pub body: String,
     /// The faces measured against, or `null` for every face.

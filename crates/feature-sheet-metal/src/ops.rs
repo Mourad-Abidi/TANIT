@@ -22,7 +22,7 @@ pub use crate::flat::{
 /// The exact extent `(min, max)` of `region`'s outer contour along `direction` within `eps`.
 #[must_use]
 pub fn region_extent_along(region: &Region2, direction: Vec2, eps: f64) -> Option<(f64, f64)> {
-    solidcraft_kernel::affine::region_extent_along(region, direction, eps)
+    tanit_kernel::affine::region_extent_along(region, direction, eps)
 }
 
 impl Fold {
@@ -199,7 +199,7 @@ impl LapOps for Lap {
 /// between which pieces stand within the tolerance, and each piece. Each call converts through
 /// `solidcore-convert` and runs the kernel's; nothing here computes.
 pub mod hermite {
-    pub use solidcraft_kernel::developables::{ROUNDING, Smooth, cubic, fourth, nodes, remainder, smooth_pieces};
+    pub use tanit_kernel::developables::{ROUNDING, Smooth, cubic, fourth, nodes, remainder, smooth_pieces};
 }
 
 #[cfg(test)]

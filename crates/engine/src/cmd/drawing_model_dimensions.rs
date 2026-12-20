@@ -1,7 +1,7 @@
 //! `drawing.dimension.from_model` (#13054): the model's own dimensions in a view of the open
 //! drawing. A sketch's dimension is found on the model at its sketch's solved points, lifted onto
 //! the sketch's plane and picked as `drawing.dimension.add` picks a point
-//! ([`solidcraft_doc::Document::edge_reference`], [`solidcraft_doc::Document::corner_reference`]), and
+//! ([`tanit_doc::Document::edge_reference`], [`tanit_doc::Document::corner_reference`]), and
 //! a distance between two of its circles between silhouettes of the walls their edges bound (#29581);
 //! an extrude's distance is the distance between its two caps, by name. Each is placed
 //! as `add` places one ([`placed`]) and kept only when it reads the model dimension's own value, so
@@ -16,15 +16,15 @@ use std::sync::Arc;
 
 use cad_values::{Plane, Vec2, Vec3};
 use serde_json::Value;
-use solidcraft_doc::drawing::Drawing;
-use solidcraft_doc::drawing::coverage::{is_cap, made_by};
-use solidcraft_doc::drawing::dimension::{
+use tanit_doc::drawing::Drawing;
+use tanit_doc::drawing::coverage::{is_cap, made_by};
+use tanit_doc::drawing::dimension::{
     AngleArm, CornerPick, Dimension, DimensionKind, EdgePick, ModelDimension, ModelEdge, ModelFace, Silhouette, Status,
 };
-use solidcraft_doc::drawing::measure::{LinearDirection, Reading, SilhouetteSide};
-use solidcraft_doc::{Feature, FeatureKind, ModelState, SolvedSketch, ids, naming};
-use solidcraft_geom::prelude::*;
-use solidcraft_sketch::{Constraint, ConstraintKind, CurveKind, TwoCircles};
+use tanit_doc::drawing::measure::{LinearDirection, Reading, SilhouetteSide};
+use tanit_doc::{Feature, FeatureKind, ModelState, SolvedSketch, ids, naming};
+use tanit_geom::prelude::*;
+use tanit_sketch::{Constraint, ConstraintKind, CurveKind, TwoCircles};
 
 use super::CommandSpec;
 use super::drawing_dimension::{NewDimension, Refused, placed};
@@ -267,11 +267,8 @@ fn candidates(s: &Session, request: &FromModelParams, basis: &Plane) -> Result<V
             if !wanted {
                 continue;
             }
-            let lengths = f
-                .kind
-                .inputs()
-                .into_iter()
-                .filter(|(_, _, kind)| matches!(kind, solidcraft_doc::expr::Kind::Length | solidcraft_doc::expr::Kind::Angle));
+            let lengths =
+                f.kind.inputs().into_iter().filter(|(_, _, kind)| matches!(kind, tanit_doc::expr::Kind::Length | tanit_doc::expr::Kind::Angle));
             for (label, _, _) in lengths {
                 let from = ModelSource { kind: SourceKind::Feature, sketch: None, constraint: None, feature: Some(f.id), param: Some(label.into()) };
                 let plan = match &f.kind {
@@ -439,7 +436,7 @@ fn silhouette_sides(circles: TwoCircles) -> Vec<[SilhouetteSide; 2]> {
 /// The cylindrical faces beside model edge `edge` (a circle's or an arc's: its wall), in the
 /// body's order, as the kernel's topology of its edge of that name meets them.
 fn walls(s: &Session, edge: &ModelEdge) -> Vec<ModelFace> {
-    use solidcraft_kernel::{FaceSurface, face_surface};
+    use tanit_kernel::{FaceSurface, face_surface};
     let state = s.model.state();
     let Some(body) = state.bodies.iter().find(|b| b.name == edge.body && b.feature == edge.origin_feature && !b.body.is_mesh()) else {
         return Vec::new();
@@ -548,8 +545,8 @@ enum Round {
 /// A hole's or a cylinder's falls back on the diameter between the silhouettes of a cylindrical
 /// face of that radius it made, for a view that sees the edge edge-on (#29388).
 fn round_size(s: &Session, state: &ModelState, f: &Feature, label: &str, round: Round) -> std::result::Result<Measure, (SkipReason, String)> {
-    use solidcraft_kernel::EdgeCurveKind;
-    use solidcraft_kernel::api::record::brep::Surface;
+    use tanit_kernel::EdgeCurveKind;
+    use tanit_kernel::api::record::brep::Surface;
     let expected = s.doc.length_input(f.id, label).ok_or((SkipReason::NotFound, format!("its {label} doesn't evaluate")))?;
     let diameter = round == Round::Hole;
     let radius = if diameter { expected / 2.0 } else { expected };

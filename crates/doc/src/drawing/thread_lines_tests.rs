@@ -2,8 +2,8 @@ use super::*;
 use crate::thread_forms::{ThreadHand, ThreadItem};
 use cad_geom::det::DetMath;
 use cad_values::Vec2;
-use solidcraft_geom::drawing_view::{NamedView, Scale, ViewFrame, basis_looking};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use tanit_geom::drawing_view::{NamedView, Scale, ViewFrame, basis_looking};
 
 /// A small deterministic generator for seeded test data.
 struct Lcg(u64);

@@ -7,7 +7,7 @@ fn secondary_alignment_panel_is_available_for_joint_creation() {
 }
 
 use serde_json::json;
-use solidcraft_engine::Session;
+use tanit_engine::Session;
 
 use super::*;
 use crate::Services;
@@ -26,11 +26,11 @@ fn coderabbit_review_alignment_accepts_circular_edges_without_a_cylindrical_wall
         .edges
         .iter()
         .position(|edge| {
-            matches!(edge.curve, solidcraft_kernel::api::record::brep::Curve::Circle { .. })
+            matches!(edge.curve, tanit_kernel::api::record::brep::Curve::Circle { .. })
                 && edge.uses.iter().all(|u| {
                     !matches!(
-                        solidcraft_engine::kernel::face_surface(&body.body, u.face as usize),
-                        Some(solidcraft_engine::kernel::FaceSurface::Cylinder { .. })
+                        tanit_engine::kernel::face_surface(&body.body, u.face as usize),
+                        Some(tanit_engine::kernel::FaceSurface::Cylinder { .. })
                     )
                 })
         })
@@ -104,11 +104,11 @@ fn coderabbit_review_no_cylinder_circle_marker_uses_edge_axis() {
         .edges
         .iter()
         .position(|edge| {
-            matches!(edge.curve, solidcraft_kernel::api::record::brep::Curve::Circle { .. })
+            matches!(edge.curve, tanit_kernel::api::record::brep::Curve::Circle { .. })
                 && edge.uses.iter().all(|u| {
                     !matches!(
-                        solidcraft_engine::kernel::face_surface(&body.body, u.face as usize),
-                        Some(solidcraft_engine::kernel::FaceSurface::Cylinder { .. })
+                        tanit_engine::kernel::face_surface(&body.body, u.face as usize),
+                        Some(tanit_engine::kernel::FaceSurface::Cylinder { .. })
                     )
                 })
         })
@@ -223,15 +223,15 @@ fn secondary_alignment_edit_woken_face_point_maps_back_from_the_preview() {
     settle_alignment_update(&mut app, &egui::Context::default());
     let interaction = app.preview.interaction.as_ref().unwrap();
     let back = interaction.to_document[&body];
-    let shown = solidcraft_engine::doc::mat_inverse(&back).unwrap();
-    let face = Sel::Face { body: body.clone(), index, point: solidcraft_engine::doc::apply_point(&shown, point) };
+    let shown = tanit_engine::doc::mat_inverse(&back).unwrap();
+    let face = Sel::Face { body: body.clone(), index, point: tanit_engine::doc::apply_point(&shown, point) };
     let mut scratch = app.session.scratch();
     scratch.doc = interaction.document.clone();
-    let (snap, source) = solidcraft_engine::snap::snap_points_from(&scratch, &face)
+    let (snap, source) = tanit_engine::snap::snap_points_from(&scratch, &face)
         .into_iter()
-        .find(|(p, from)| p.kind == solidcraft_engine::snap::SnapKind::End && from.face.is_some())
+        .find(|(p, from)| p.kind == tanit_engine::snap::SnapKind::End && from.face.is_some())
         .unwrap();
-    let expected = solidcraft_engine::doc::apply_point(&back, snap.at);
+    let expected = tanit_engine::doc::apply_point(&back, snap.at);
     assert!(expected.dist(snap.at) > 1e-3, "the preview actually moves the selected point");
     app.viewport.woken.item = Some(face);
     app.dialog.as_mut().unwrap().active = 1;
@@ -241,19 +241,19 @@ fn secondary_alignment_edit_woken_face_point_maps_back_from_the_preview() {
     let Sel::Vertex { point, .. } = dialog.inputs[1].items[0] else { panic!() };
     assert!(point.dist(expected) < 1e-6, "primary picks are authored in the document pose while editing");
     let (_, _, from) = dialog.inputs[1].from_face.first().expect("preserve the face, corner and edge association");
-    assert!(from.face.unwrap().dist(solidcraft_engine::doc::apply_point(&back, source.face.unwrap())) < 1e-6);
-    assert!(from.edge.unwrap().dist(solidcraft_engine::doc::apply_point(&back, source.edge.unwrap())) < 1e-6);
+    assert!(from.face.unwrap().dist(tanit_engine::doc::apply_point(&back, source.face.unwrap())) < 1e-6);
+    assert!(from.edge.unwrap().dist(tanit_engine::doc::apply_point(&back, source.edge.unwrap())) < 1e-6);
 }
 
 /// Components A (grounded) and B: a 20 x 20 x 10 box each, B 30 mm along X.
 fn two_boxes() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     crate::test_support::grounded_boxes(&[("A", 0), ("B", 30)], |id, p| s.execute(id, &p).unwrap());
     SolveApp::new(s, Services::default())
 }
 
 fn round_plates() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (name, x) in [("A", 0), ("B", 150)] {
         s.execute("component.activate", &json!({"component":"root"})).unwrap();
         s.execute("component.create", &json!({"name":name})).unwrap();
@@ -446,7 +446,7 @@ fn secondary_alignment_primary_hole_rim_clicks_persist_round_origins_before_alig
         assert!(result.is_ok(), "primary rim origins: {before}; alignment: {result:?}");
         let joint = &preview.doc.assembly.joints[0];
         for origin in [&joint.a, &joint.b] {
-            assert!(matches!(&origin.snap, solidcraft_engine::doc::joints::Snap::CircleCenter { face: Some(_), end: Some(_), .. }), "{origin:?}");
+            assert!(matches!(&origin.snap, tanit_engine::doc::joints::Snap::CircleCenter { face: Some(_), end: Some(_), .. }), "{origin:?}");
         }
         let moving_side = usize::from(!reverse);
         assert_eq!(alignment_side(&d.kind, 2), Some(moving_side));
@@ -520,8 +520,8 @@ fn secondary_alignment_order_uses_measured_preview_motion_without_an_explicit_gr
         app.dialog = Some(d);
         settle_alignment_update(&mut app, &egui::Context::default());
         let view = app.preview.interaction.as_ref().unwrap();
-        let a = !solidcraft_engine::doc::is_identity(&view.to_document["Body1"]);
-        let b = !solidcraft_engine::doc::is_identity(&view.to_document["Body2"]);
+        let a = !tanit_engine::doc::is_identity(&view.to_document["Body1"]);
+        let b = !tanit_engine::doc::is_identity(&view.to_document["Body2"]);
         assert_ne!(a, b, "this fixture has exactly one actual moving body");
         let expected = if a { usize::from(reverse) } else { usize::from(!reverse) };
         let d = app.dialog.as_ref().unwrap();
@@ -570,7 +570,7 @@ fn secondary_alignment_round_origins_zero_then_one_confirmed_hover_leave_and_cli
         .find(|(hit, _)| {
             app.viewport.hover = Some(hit.clone());
             alignment_hover_commands(&app, app.dialog.as_ref().unwrap())
-                .and_then(|c| world_preview(&app.session, &c, crate::preview::Colors::from_tokens(&solidcraft_theme::Tokens::get())))
+                .and_then(|c| world_preview(&app.session, &c, crate::preview::Colors::from_tokens(&tanit_theme::Tokens::get())))
                 .and_then(Result::ok)
                 .and_then(|b| b.interaction)
                 .is_some_and(|i| i.to_document["Body2"] != authored)
@@ -640,7 +640,7 @@ fn secondary_alignment_cylinder_face_keeps_directional_reference_compatibility()
     crate::dialogs::run_dialog(&mut app, &d).unwrap();
     app.run("parameters.change", json!({"name":"holeDiameter","expression":"8 mm"})).unwrap();
     let saved = serde_json::to_value(&*app.session.doc).unwrap();
-    let loaded: solidcraft_engine::doc::Document = serde_json::from_value(saved).unwrap();
+    let loaded: tanit_engine::doc::Document = serde_json::from_value(saved).unwrap();
     assert_eq!(loaded.assembly.joints, app.session.doc.assembly.joints);
     let edit = edit_joint(&app, app.session.doc.assembly.joints[0].id).unwrap();
     assert_eq!(stored_alignment(&edit.kind, 3).unwrap()["reference"]["type"], "cylinder");
@@ -1157,7 +1157,7 @@ fn joint_from_two_snaps() {
     d.pick(&app.session, fb);
     if let Kind::Assembly(Asm::Joint(f)) = &mut d.kind {
         f.kind = 1;
-        f.fit_limits(&solidcraft_engine::doc::Document::default());
+        f.fit_limits(&tanit_engine::doc::Document::default());
         f.limits[0] = (true, "-45 deg".into(), "45 deg".into());
     }
     let c = apply_commands(&app, &d).unwrap();
@@ -1370,7 +1370,7 @@ fn editing_zero_offsets_uses_the_saved_rotated_attachment_axes() {
     assert_eq!(app.session.doc.assembly.joints[0].a, saved.a);
     let b = app.session.doc.occurrence_of(app.session.doc.find_component("B").unwrap()).unwrap();
     // The saved top-face frame has local X along +Y; A's 90-degree turn puts it along world -X.
-    let bottom = solidcraft_engine::doc::apply_point(&b.transform, Vec3::new(40.0, 10.0, 0.0));
+    let bottom = tanit_engine::doc::apply_point(&b.transform, Vec3::new(40.0, 10.0, 0.0));
     assert!(bottom.dist(Vec3::new(-22.0, 10.0, 10.0)) < 1e-6, "{bottom:?}");
 }
 
@@ -1469,10 +1469,10 @@ fn a_sketch_point_picked_on_another_copy_of_a_part_holds_that_copy() {
     }
     assert_eq!(app.session.doc.assembly.joints.len(), 1);
     let transform = |o: u64| app.session.doc.occurrences.iter().find(|x| x.id == o).unwrap().transform;
-    let q = solidcraft_engine::doc::apply_point(&transform(moved), Vec3::new(35.0, 5.0, 10.0));
+    let q = tanit_engine::doc::apply_point(&transform(moved), Vec3::new(35.0, 5.0, 10.0));
     assert!(q.dist(Vec3::ZERO) < 1e-6, "the moved copy's point is on the origin: {q:?}");
     for o in [first, on_top] {
-        assert!(solidcraft_engine::doc::is_identity(&transform(o)), "copy {o} stays");
+        assert!(tanit_engine::doc::is_identity(&transform(o)), "copy {o} stays");
     }
 
     // Edited at the moved copy, the sketch is drawn there, and at the two others as copies.
@@ -1535,7 +1535,7 @@ fn joint_snapped_to_sketch_circle_center_follows_parameter_change() {
     }
     assert_eq!(app.session.doc.assembly.joints.len(), 1);
     assert!(
-        matches!(&app.session.doc.assembly.joints[0].a.snap, solidcraft_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
+        matches!(&app.session.doc.assembly.joints[0].a.snap, tanit_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
         "{:?}",
         app.session.doc.assembly.joints[0].a.snap
     );
@@ -1543,8 +1543,8 @@ fn joint_snapped_to_sketch_circle_center_follows_parameter_change() {
     // Changing h from 100 mm to 60 mm moves c1.center to [20, 10, 50] and pulls Beam:1 down by 40 mm.
     app.run("parameters.change", json!({"name": "h", "expression": "60"})).unwrap();
     let beam_occ = app.session.doc.occurrences.iter().find(|o| o.name == "Beam:1").unwrap().id;
-    let t = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
-    let com = solidcraft_engine::doc::apply_point(&t, Vec3::new(45.0, 10.0, 90.0));
+    let t = tanit_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
+    let com = tanit_engine::doc::apply_point(&t, Vec3::new(45.0, 10.0, 90.0));
     assert!(com.dist(Vec3::new(45.0, 10.0, 50.0)) < 1e-6, "Beam:1 COM should follow h -> 60 mm: {com:?}");
 
     // Nonzero lateral offsets (Offset X / Offset Y) must also keep the persistent sketch reference.
@@ -1569,15 +1569,15 @@ fn joint_snapped_to_sketch_circle_center_follows_parameter_change() {
         app.run(&id, p).unwrap();
     }
     assert!(
-        matches!(&app.session.doc.assembly.joints[0].a.snap, solidcraft_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
+        matches!(&app.session.doc.assembly.joints[0].a.snap, tanit_engine::doc::joints::Snap::SketchPoint { sketch: s, point, .. } if *s == sketch && point == "c1.center"),
         "nonzero lateral offset must keep Snap::SketchPoint: {:?}",
         app.session.doc.assembly.joints[0].a.snap
     );
-    let before_t = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
-    let before_com = solidcraft_engine::doc::apply_point(&before_t, Vec3::new(45.0, 10.0, 90.0));
+    let before_t = tanit_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
+    let before_com = tanit_engine::doc::apply_point(&before_t, Vec3::new(45.0, 10.0, 90.0));
     app.run("parameters.change", json!({"name": "h", "expression": "60"})).unwrap();
-    let after_t = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
-    let after_com = solidcraft_engine::doc::apply_point(&after_t, Vec3::new(45.0, 10.0, 90.0));
+    let after_t = tanit_engine::doc::joints::occurrence_world(&app.session.doc, beam_occ);
+    let after_com = tanit_engine::doc::apply_point(&after_t, Vec3::new(45.0, 10.0, 90.0));
     assert!(
         (after_com - before_com).dist(Vec3::new(0.0, 0.0, -40.0)) < 1e-6,
         "offset sketch joint should follow h -> 60 mm by -40 mm in Z: before={before_com:?}, after={after_com:?}"
@@ -1607,7 +1607,7 @@ fn revolute_joint_uses_the_picked_straight_edges() {
     let a = app.session.doc.find_component("A").unwrap();
     let b = app.session.doc.find_component("B").unwrap();
     let ground = app.session.doc.occurrence_of(a).unwrap().transform;
-    let placed = |app: &SolveApp, p| solidcraft_engine::doc::apply_point(&app.session.doc.occurrence_of(b).unwrap().transform, p);
+    let placed = |app: &SolveApp, p| tanit_engine::doc::apply_point(&app.session.doc.occurrence_of(b).unwrap().transform, p);
     let ends = [Vec3::new(30.0, 0.0, 10.0), Vec3::new(30.0, 20.0, 10.0)];
     let before = ends.map(|p| placed(&app, p));
     let off_axis = Vec3::new(50.0, 10.0, 10.0);
@@ -1633,7 +1633,7 @@ fn arms_jointed_at_edges_and_corners_follow_a_thicker_arm() {
         ("corner", Vec3::new(100.0, 10.0, 5.0), Vec3::new(100.0, 70.0, 0.0), true),
     ];
     for (what, pa, pb, corner) in picks {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("parameters.add", &json!({"name": "T", "expression": "5 mm"})).unwrap();
         s.execute("component.create", &json!({"name": "Arm"})).unwrap();
         s.execute("solid.box", &json!({"length": 100, "width": 20, "height": "T", "corner": [0, -10, 0]})).unwrap();
@@ -1662,9 +1662,8 @@ fn arms_jointed_at_edges_and_corners_follow_a_thicker_arm() {
         for (id, p) in apply_commands(&app, &d).unwrap() {
             app.run(&id, p).unwrap();
         }
-        let world = |app: &SolveApp, o: u64, p: Vec3| {
-            solidcraft_engine::doc::apply_point(&solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, o), p)
-        };
+        let world =
+            |app: &SolveApp, o: u64, p: Vec3| tanit_engine::doc::apply_point(&tanit_engine::doc::joints::occurrence_world(&app.session.doc, o), p);
         // The spots: a round edge's centre, else the pick; B's in the arm's own coordinates.
         let spot = |p: Vec3| if what == "round edge" { Vec3::new(p.x - 3.0, p.y, p.z) } else { p };
         let (spot_a, spot_b) = (spot(pa), spot(pb) - Vec3::new(0.0, 60.0, 0.0));
@@ -1802,7 +1801,7 @@ fn editing_a_saved_joint_keeps_its_explicit_axis() {
     .unwrap();
     let joint = app.session.doc.assembly.joints[0].clone();
     let saved = app.session.doc.to_json();
-    app = SolveApp::new(Session::new(solidcraft_engine::doc::format::read(&saved).unwrap()), Services::default());
+    app = SolveApp::new(Session::new(tanit_engine::doc::format::read(&saved).unwrap()), Services::default());
     let mut d = edit_joint(&app, joint.id).unwrap();
     if let Kind::Assembly(Asm::Joint(f)) = &mut d.kind {
         f.flip = true;
@@ -1993,7 +1992,7 @@ fn edit_joint_component_labels_keep_the_nested_instance_and_root() {
 /// face its snap names is the one the pre-fill takes, however near the other face's plane lies.
 #[test]
 fn a_hole_side_shows_its_wall_not_the_plate_beside_it() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("component.create", &json!({"name": "Plate"})).unwrap();
     s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 10, "corner": [0, 0, 0]})).unwrap();
     s.execute("solid.cylinder", &json!({"diameter": 10, "height": 20, "base": [20, 20, -5], "operation": "cut"})).unwrap();
@@ -2009,7 +2008,7 @@ fn a_hole_side_shows_its_wall_not_the_plate_beside_it() {
     )
     .unwrap();
     let joint = app.session.doc.assembly.joints[0].clone();
-    assert!(matches!(joint.a.snap, solidcraft_engine::doc::joints::Snap::CircleCenter { face: Some(_), .. }), "{:?}", joint.a.snap);
+    assert!(matches!(joint.a.snap, tanit_engine::doc::joints::Snap::CircleCenter { face: Some(_), .. }), "{:?}", joint.a.snap);
     let d = edit_joint(&app, joint.id).unwrap();
     let item = d.inputs[0].items.first().unwrap_or_else(|| panic!("no pre-fill for the hole side"));
     let snap = snap_of(&app.session, item).unwrap();
@@ -2020,7 +2019,7 @@ fn a_hole_side_shows_its_wall_not_the_plate_beside_it() {
 /// measured, they mesh nothing until the world changes, and then the snap follows it.
 #[test]
 fn a_picked_snap_is_measured_once_not_every_frame() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("component.create", &json!({"name": "Plate"})).unwrap();
     s.execute("solid.box", &json!({"length": 40, "width": 40, "height": 10, "corner": [0, 0, 0]})).unwrap();
     s.execute("solid.cylinder", &json!({"diameter": 10, "height": 20, "base": [20, 20, -5], "operation": "cut"})).unwrap();
@@ -2056,7 +2055,7 @@ fn a_picked_snap_is_measured_once_not_every_frame() {
     let face = snap_of(&h.app.session, &bottom).unwrap();
     assert!(face.at.dist(Vec3::new(65.0, 5.0, 0.0)) < 1e-9 && face.z.dist(-Vec3::Z) < 1e-9, "{face:?}");
     let cmds = apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
-    let ((), work) = solidcraft_engine::kernel::profile::capture(|| {
+    let ((), work) = tanit_engine::kernel::profile::capture(|| {
         for _ in 0..3 {
             h.frame();
             apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
@@ -2103,7 +2102,7 @@ fn as_built_animation_drives_the_new_shared_id_and_handles_exhaustion() {
     app.session.doc_mut().next_id = u64::MAX;
     let cmds = preview_commands(&app, &d).unwrap();
     let result = app.session.scratch().execute(&cmds[0].0, &cmds[0].1);
-    assert!(result.is_err() && !matches!(result, Err(solidcraft_engine::EngineError::Internal(..))), "{result:?}");
+    assert!(result.is_err() && !matches!(result, Err(tanit_engine::EngineError::Internal(..))), "{result:?}");
 
     // A programmatic document can also contain the largest possible joint id. The old
     // preview added one to that id without checking, before the engine's panic guard.
@@ -2113,7 +2112,7 @@ fn as_built_animation_drives_the_new_shared_id_and_handles_exhaustion() {
     let cmds = preview_commands(&app, &d).unwrap();
     assert_eq!(cmds.len(), 1, "an exhausted preview must not invent a drive target");
     let result = app.session.scratch().execute(&cmds[0].0, &cmds[0].1);
-    assert!(result.is_err() && !matches!(result, Err(solidcraft_engine::EngineError::Internal(..))), "{result:?}");
+    assert!(result.is_err() && !matches!(result, Err(tanit_engine::EngineError::Internal(..))), "{result:?}");
 }
 
 /// Two boxes as separate bodies of the design (Body1, Body2), no component, and the New Component
@@ -2258,7 +2257,7 @@ fn new_component_refused_inside_a_component_keeps_redo_the_active_component_and_
     app.start("component.create");
     let mut d = app.dialog.take().unwrap();
     d.inputs[0].items.push(Sel::Body { name: "Nope".into() });
-    let labels = |steps: &[solidcraft_engine::Snapshot]| steps.iter().map(|step| step.label.clone()).collect::<Vec<_>>();
+    let labels = |steps: &[tanit_engine::Snapshot]| steps.iter().map(|step| step.label.clone()).collect::<Vec<_>>();
     let state = |app: &SolveApp| {
         let s = &app.session;
         (s.doc.to_json(), labels(&s.undo), labels(&s.redo), s.active_component, s.active_occurrence_path.clone(), s.selection.clone())
@@ -2381,8 +2380,8 @@ fn straight_edge_snap_follows_a_rotated_occurrence() {
     let b = app.session.doc.find_component("B").unwrap();
     app.run("occurrence.move", json!({"occurrence": occ(&app, "B"), "axis": [1, 2, 3], "angle": "37 deg", "translate": [50, 20, 10]})).unwrap();
     let transform = app.session.doc.occurrence_of(b).unwrap().transform;
-    let mid = solidcraft_engine::doc::apply_point(&transform, Vec3::new(30.0, 10.0, 10.0));
-    let axis = solidcraft_engine::doc::apply_vector(&transform, Vec3::Y);
+    let mid = tanit_engine::doc::apply_point(&transform, Vec3::new(30.0, 10.0, 10.0));
+    let axis = tanit_engine::doc::apply_vector(&transform, Vec3::Y);
     let st = crate::open_meshing::session_world(&app.session);
     let mesh = st.body("Body2").unwrap().mesh();
     let index = mesh.edges.iter().position(|e| polyline_mid(e).dist(mid) < 1e-6).unwrap();
@@ -2463,7 +2462,7 @@ fn ok_click_survives_a_busy_preview() {
 /// under the picks and offers Create Components from Bodies, after which the same picks join.
 #[test]
 fn picks_on_one_component_say_why_and_offer_components() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 10})).unwrap();
     s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 10, "corner": [30, 0, 0]})).unwrap();
     let mut app = SolveApp::new(s, Services::default());
@@ -2505,7 +2504,7 @@ fn picks_on_one_component_say_why_and_offer_components() {
     let out = frame(&mut app, vec![]);
     let why = tr!("joint.one_component", bodies = "Body1, Body2");
     assert!(text_at(&out, &why).is_some(), "the dialog says why");
-    let at = text_at(&out, solidcraft_ui_text::tr_by_id("cmd.component_from_bodies")).expect("and offers the way out");
+    let at = text_at(&out, tanit_ui_text::tr_by_id("cmd.component_from_bodies")).expect("and offers the way out");
     let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
     frame(&mut app, vec![egui::Event::PointerMoved(at)]);
     frame(&mut app, vec![button(true)]);
@@ -2523,7 +2522,7 @@ fn picks_on_one_component_say_why_and_offer_components() {
 /// between them anyway says the same in Messages, as an error.
 #[test]
 fn picks_on_two_grounded_parts_say_the_joint_moves_neither_and_offer_to_unground_one() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (name, x) in [("A", 0), ("B", 20)] {
         s.execute("component.activate", &json!({"component": "root"})).unwrap();
         s.execute("component.create", &json!({"name": name})).unwrap();
@@ -2593,7 +2592,7 @@ fn picks_on_two_grounded_parts_say_the_joint_moves_neither_and_offer_to_unground
 /// whichever was picked first. Editing a joint that doesn't hold says why in Messages too.
 #[test]
 fn grounded_note_covers_datum_picks_the_root_and_edits() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (name, x) in [("A", 0), ("B", 20)] {
         s.execute("component.activate", &json!({"component": "root"})).unwrap();
         s.execute("component.create", &json!({"name": name})).unwrap();
@@ -2971,7 +2970,7 @@ fn as_built_hint_stays_for_bodies_picked_one_by_one() {
 #[test]
 fn rigid_group_bodies_in_one_component_explain_how_to_separate_them() {
     for component in [None, Some("Part")] {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         if let Some(name) = component {
             s.execute("component.create", &json!({"name": name})).unwrap();
         }
@@ -2993,7 +2992,7 @@ fn rigid_group_bodies_in_one_component_explain_how_to_separate_them() {
 
 #[test]
 fn rigid_group_preserves_two_instances_of_one_component() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let first = s.execute("component.create", &json!({"name": "Part"})).unwrap()["occurrence"].as_u64().unwrap();
     s.execute("solid.box", &json!({"length": 10, "width": 10, "height": 10})).unwrap();
     let second = s.execute("occurrence.copy", &json!({"occurrence": first, "translate": [30, 0, 0]})).unwrap()["occurrence"].as_u64().unwrap();
@@ -3278,7 +3277,7 @@ fn joint_origins_follow_their_component() {
     let at = |app: &SolveApp| {
         let v = origins_world(&app.session);
         let (_, m) = v.iter().find(|(n, _)| n == "Top of B").unwrap();
-        solidcraft_engine::doc::apply_point(m, Vec3::ZERO)
+        tanit_engine::doc::apply_point(m, Vec3::ZERO)
     };
     assert!(at(&app).dist(Vec3::new(40.0, 10.0, 10.0)) < 1e-6, "{:?}", at(&app));
     let b = occ(&app, "B");
@@ -3314,7 +3313,7 @@ fn dragging_an_aligned_joint_reuses_its_face_frame() {
     for dx in [1.0, 2.0, 3.0] {
         let mut pose = base;
         pose[3][0] += dx;
-        s.drag_preview = Some(solidcraft_engine::DragPreview { design: s.doc.clone(), moves: [(id, pose)].into() });
+        s.drag_preview = Some(tanit_engine::DragPreview { design: s.doc.clone(), moves: [(id, pose)].into() });
         assert!((joint_frames_world(s)[0].1[3][0] - frame[3][0] - dx).abs() < 1e-8);
         assert_eq!(state.origin_resolutions(), resolved, "the alignment and face are fixed on the moving part");
     }
@@ -3334,9 +3333,9 @@ fn joint_origin_markers_belong_to_the_displayed_design() {
 
 #[test]
 fn a_drag_moves_the_picked_copy_and_its_datum_through_pending_placements() {
-    use solidcraft_engine::doc::construct::{DatumItem, DatumRef};
-    use solidcraft_engine::doc::joints::NamedOrigin;
-    use solidcraft_engine::doc::{Document, PlaneRef, apply_point, rigid};
+    use tanit_engine::doc::construct::{DatumItem, DatumRef};
+    use tanit_engine::doc::joints::NamedOrigin;
+    use tanit_engine::doc::{Document, PlaneRef, apply_point, rigid};
 
     let translation = |x, z| rigid(Vec3::new(x, 0.0, z), Vec3::ZERO, Vec3::Z, 0.0);
     let mut doc = Document::new("Assembly");
@@ -3350,17 +3349,15 @@ fn a_drag_moves_the_picked_copy_and_its_datum_through_pending_placements() {
     for (name, origin) in [("On the part", part_point), ("Datum on the copy", root_datum)] {
         doc.assembly.origins.push(NamedOrigin { name: name.into(), origin, export_frame: false });
     }
-    let mut s = solidcraft_engine_app::session_new(doc);
+    let mut s = tanit_engine_app::session_new(doc);
     let check = |s: &Session, x, z| {
         let points: Vec<_> = origins_world(s).iter().map(|(_, m)| apply_point(m, Vec3::ZERO)).collect();
         assert_eq!(points, [Vec3::new(x + 1.0, 0.0, z), Vec3::new(x, 0.0, z)]);
     };
     check(&s, 0.0, 20.0);
     s.pending_moves.insert(copy, translation(0.0, 25.0));
-    s.drag_preview = Some(solidcraft_engine::DragPreview {
-        design: s.doc.clone(),
-        moves: [(copy, translation(0.0, 30.0)), (inner, translation(7.0, 0.0))].into(),
-    });
+    s.drag_preview =
+        Some(tanit_engine::DragPreview { design: s.doc.clone(), moves: [(copy, translation(0.0, 30.0)), (inner, translation(7.0, 0.0))].into() });
     check(&s, 7.0, 30.0);
     s.drag_preview = None;
     check(&s, 0.0, 25.0);
@@ -3463,7 +3460,7 @@ fn edit_face_features_in_a_moved_component_refill_on_their_own_body() {
 /// A crank-rocker four-bar (crank 20, coupler 50, rocker 40, ground pivots 45 apart), built as
 /// it stands with the crank at 90°: joints Crank, Crank pin, Rocker pin, Rocker.
 fn four_bar() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let (p0, o4) = ([0.0, 20.0], [45.0, 0.0]);
     // The rocker pin: where the coupler (50 from the crank pin) meets the rocker (40 from O4).
     let (dx, dy) = (o4[0] - p0[0], o4[1] - p0[1]);
@@ -3797,11 +3794,11 @@ fn drive_lists_a_joint_inside_a_flexible_subassembly() {
     std::fs::create_dir_all(&dir).unwrap();
     let (base, arm, hinge) = (dir.join("base.sc"), dir.join("arm.sc"), dir.join("hinge.sc"));
     for (path, size) in [(&base, [40, 20, 5]), (&arm, [30, 4, 4])] {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": size[0], "width": size[1], "height": size[2], "corner": [0, 0, 0]})).unwrap();
         s.execute("file.save", &json!({"path": path})).unwrap();
     }
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("component.insert_design", &json!({"path": base, "structure": true})).unwrap();
     s.execute("component.insert_design", &json!({"path": arm, "translate": [0, 8, 5], "structure": true})).unwrap();
     let at = |part: &str| json!({"occurrence": part, "point": [0, 10, 7], "z": [0, 0, 1]});
@@ -3890,7 +3887,7 @@ fn motion_trace_keeps_the_picked_point_path() {
     let at = |p: &Value| Vec3::new(p["point"][0].as_f64().unwrap(), p["point"][1].as_f64().unwrap(), p["point"][2].as_f64().unwrap());
     assert!(at(p).dist(placed) < 1e-6, "{p}");
     let mut scratch = app.session.scratch();
-    scratch.param_check = solidcraft_engine::schema::ParamCheck::Strict;
+    scratch.param_check = tanit_engine::schema::ParamCheck::Strict;
     let preview = scratch.execute("motion.trace", &super::trace::preview_params(p.clone())).unwrap();
     assert!(preview["samples"] == 100 && preview["stopped_at"].is_null(), "{preview}");
     crate::dialogs::run_dialog(&mut app, &d).unwrap();
@@ -3912,7 +3909,7 @@ fn motion_trace_keeps_the_picked_point_path() {
     let start = app.session.scratch().execute("motion.trace", &p).unwrap()["points"][0].clone();
     let (_, _, seen, put) = trace::placement(&app.session, &d.inputs).unwrap();
     let drawn = {
-        use solidcraft_engine::doc::{apply_point, mat_inverse};
+        use tanit_engine::doc::{apply_point, mat_inverse};
         apply_point(&seen, apply_point(&mat_inverse(&put).unwrap(), at(&json!({"point": start}))))
     };
     assert!(drawn.dist(shown) < 1e-6, "{drawn:?} wants {shown:?}");
@@ -3924,7 +3921,7 @@ fn motion_trace_keeps_the_picked_point_path() {
         .doc
         .features
         .iter()
-        .find(|f| f.component == component && matches!(f.kind, solidcraft_engine::doc::FeatureKind::Box { .. }))
+        .find(|f| f.component == component && matches!(f.kind, tanit_engine::doc::FeatureKind::Box { .. }))
         .unwrap()
         .param_names[2]
         .clone();
@@ -3985,7 +3982,7 @@ fn components_from_bodies_dialog_select_all_cancel_and_ok() {
     assert!(matches!(d.kind, Kind::Assembly(Asm::FromBodies)));
     assert!(apply_commands(&h.app, d).is_err(), "OK requires at least one body");
     assert_eq!(h.app.session.doc, before);
-    h.step(&json!({"widget":solidcraft_ui_text::tr_by_id("ui.select_all")})).unwrap();
+    h.step(&json!({"widget":tanit_ui_text::tr_by_id("ui.select_all")})).unwrap();
     let commands = apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
     assert_eq!(commands, vec![("component.from_bodies".into(), json!({"bodies":names}))]);
     if let Ok(path) = std::env::var("SOLIDCRAFT_COMPONENTS_DIALOG_EVIDENCE") {
@@ -4012,7 +4009,7 @@ fn components_from_bodies_dialog_select_all_cancel_and_ok() {
     h.step(&json!({"start":"component.from_bodies"})).unwrap();
     let d = h.app.dialog.as_ref().unwrap();
     assert_eq!(d.inputs[0].items.body_names(), vec![names[0].clone()]);
-    h.step(&json!({"widget":solidcraft_ui_text::tr_by_id("ui.select_all")})).unwrap();
+    h.step(&json!({"widget":tanit_ui_text::tr_by_id("ui.select_all")})).unwrap();
     h.step(&json!({"widget":"OK"})).unwrap();
     assert!(h.app.dialog.is_none());
     for name in &names {
@@ -4029,7 +4026,7 @@ fn components_from_bodies_dialog_select_all_cancel_and_ok() {
 /// row, and OK keeps them. The design is not changed until then.
 #[test]
 fn find_limits_fills_the_limits_from_where_the_door_meets_the_block() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (name, corner, size) in [("Door", [0, 0, 0], [100, 4, 50]), ("Block", [60, 30, 0], [20, 20, 50])] {
         for (id, p) in [
             ("component.activate", json!({"component": "root"})),
@@ -4066,8 +4063,8 @@ fn find_limits_fills_the_limits_from_where_the_door_meets_the_block() {
         frame(app, vec![button(true)]);
         frame(app, vec![button(false)]);
     };
-    click(&mut app, &solidcraft_ui_text::tr_label("Limits").to_uppercase());
-    click(&mut app, solidcraft_ui_text::tr_by_id("joint.find_limits"));
+    click(&mut app, &tanit_ui_text::tr_label("Limits").to_uppercase());
+    click(&mut app, tanit_ui_text::tr_by_id("joint.find_limits"));
     assert_eq!(*app.session.doc, *before, "nothing changes until OK");
     let Some(Kind::Assembly(Asm::Joint(f))) = app.dialog.as_ref().map(|d| &d.kind) else { panic!("the dialog stays open") };
     // The door's face 4 mm off its hinge line meets the block's corner (80, 30) opening, and the
@@ -4106,11 +4103,7 @@ fn find_limits_searches_the_joint_as_edited_and_leaves_a_free_side() {
     // from it the other, where nothing is in its way.
     assert_eq!(f.limits[0].0, untouched.0, "one side found: the row stays as it was: {:?}", f.found);
     assert!(f.limits[0].1 == untouched.1 || f.limits[0].2 == untouched.2, "{:?} {:?}", f.limits, f.found);
-    assert!(
-        f.found[0].contains(solidcraft_ui_text::tr_label("Minimum")) && f.found[0].contains(solidcraft_ui_text::tr_label("Maximum")),
-        "{:?}",
-        f.found
-    );
+    assert!(f.found[0].contains(tanit_ui_text::tr_label("Minimum")) && f.found[0].contains(tanit_ui_text::tr_label("Maximum")), "{:?}", f.found);
     assert!(f.found_note.is_none(), "{:?}", f.found_note);
     // Edited after the search, the joint is no longer the one searched (its notes then go).
     let searched = f.searched.clone().expect("what was searched");
@@ -4129,7 +4122,7 @@ fn find_limits_searches_the_joint_as_edited_and_leaves_a_free_side() {
 /// (#11483); here the dialog's own thread has 64 KiB.
 #[test]
 fn interference_meshes_each_overlap_on_the_kernels_stack() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     crate::test_support::grounded_boxes(&[("A", 0), ("B", 10)], |id, p| s.execute(id, &p).unwrap());
     let r = s.execute("inspect.clearance", &json!({"clearance": 0, "nearest": 1})).unwrap();
     assert_eq!(r["overlaps"].as_array().map(Vec::len), Some(1), "{r}");
@@ -4148,7 +4141,7 @@ fn interference_meshes_each_overlap_on_the_kernels_stack() {
 /// meanwhile is dropped.
 #[test]
 fn interference_checks_off_the_window_thread_and_drops_a_check_of_a_changed_design() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     crate::test_support::grounded_boxes(&[("A", 0), ("B", 10)], |id, p| s.execute(id, &p).unwrap());
     let mut app = SolveApp::new(s, Services::default());
     app.apply_off_thread = Some(std::time::Duration::ZERO);
@@ -4192,7 +4185,7 @@ fn interference_checks_off_the_window_thread_and_drops_a_check_of_a_changed_desi
 /// and the rib's part of it; without the rib the socket is clear and only its space is shown.
 #[test]
 fn socket_reach_lists_the_rib_in_the_sockets_way_and_shows_its_space() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     s.execute("solid.box", &json!({"corner": [0, 0, 0], "length": 100, "width": 60, "height": 5, "body_name": "Plate"})).unwrap();
     s.execute("solid.cylinder", &json!({"base": [30, 30, 5], "radius": 6.5, "height": 5, "operation": "new", "body_name": "Head"})).unwrap();
     s.execute("solid.box", &json!({"corner": [42, 0, 5], "length": 5, "width": 60, "height": 40, "operation": "new", "body_name": "Wall"})).unwrap();
@@ -4316,7 +4309,7 @@ fn woken_points_stand_for_their_item_only_where_its_snap_is() {
     assert_eq!(woken_pick(&app, true, corner.clone()), corner, "nothing woken");
     app.viewport.woken = crate::snap_wake::Woken {
         item: Some(edge.clone()),
-        points: solidcraft_engine::snap::snap_points(&app.session, &edge),
+        points: tanit_engine::snap::snap_points(&app.session, &edge),
         revision: app.session.revision,
         ..Default::default()
     };
@@ -4336,7 +4329,7 @@ fn woken_points_stand_for_their_item_only_where_its_snap_is() {
     let face = face_sel(&app.session, Vec3::new(10.0, 10.0, 10.0)).unwrap();
     app.viewport.woken = crate::snap_wake::Woken {
         item: Some(face.clone()),
-        points: solidcraft_engine::snap::snap_points(&app.session, &face),
+        points: tanit_engine::snap::snap_points(&app.session, &face),
         revision: app.session.revision,
         ..Default::default()
     };
@@ -4351,8 +4344,8 @@ fn a_crossed_faces_centre_is_the_face() {
     app.start("joint.create");
     let edge = edge_sel(&app.session, Vec3::new(10.0, 0.0, 10.0)).unwrap();
     let face = face_sel(&app.session, Vec3::new(10.0, 10.0, 10.0)).unwrap();
-    let mut points = solidcraft_engine::snap::snap_points(&app.session, &edge);
-    points.extend(solidcraft_engine::snap::snap_points(&app.session, &face));
+    let mut points = tanit_engine::snap::snap_points(&app.session, &edge);
+    points.extend(tanit_engine::snap::snap_points(&app.session, &face));
     // `..Default::default()` keeps this compiling once #11810 adds `kept_over`.
     #[allow(clippy::needless_update)]
     let woken =
@@ -4572,7 +4565,7 @@ fn joint_over_a_front_face() -> (SolveApp, String) {
     let front = face_sel(&app.session, Vec3::new(3.0, 0.0, 8.0)).unwrap();
     let Sel::Face { body, .. } = &front else { panic!("the front is a face pick") };
     let body = body.clone();
-    let points = solidcraft_engine::snap::snap_points(&app.session, &front);
+    let points = tanit_engine::snap::snap_points(&app.session, &front);
     app.viewport.woken = crate::snap_wake::Woken { item: Some(front), points, revision: app.session.revision, ..Default::default() };
     (app, body)
 }
@@ -4673,7 +4666,7 @@ fn an_edge_in_a_joint_input_wakes_and_lights_the_face_beside_it() {
 /// (#11426).
 #[test]
 fn joint_origin_picked_on_a_repeated_sub_assembly_is_on_that_copy() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (id, p) in [
         ("component.create", json!({"name": "Board", "parent": "root"})),
         ("component.create", json!({"name": "Header", "parent": "Board"})),
@@ -4939,22 +4932,22 @@ fn secondary_alignment_review_primary_hover_uses_the_displayed_pose_once() {
     }
     app.dialog = Some(d);
     settle_alignment_update(&mut app, &egui::Context::default());
-    let shown = solidcraft_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
-    let point = solidcraft_engine::doc::apply_point(&shown, Vec3::new(150.0, 0.0, 0.0));
+    let shown = tanit_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
+    let point = tanit_engine::doc::apply_point(&shown, Vec3::new(150.0, 0.0, 0.0));
     let vertex = Sel::Vertex { body: "Body2".into(), point };
     let snap = snap_hovered(&app, &vertex).unwrap();
     assert!(snap.at.dist(point) < 1e-6, "a raw hovered vertex is already in the shown pose: {:?} != {:?}", snap.at, point);
-    let expected_z = solidcraft_engine::doc::apply_vector(&shown, Vec3::Z);
+    let expected_z = tanit_engine::doc::apply_vector(&shown, Vec3::Z);
     assert!(snap.z.dist(expected_z) < 1e-6);
     // Both curved and flat faces must resolve in the same pose as the pointer.
     for original in [Vec3::new(173.0, 20.0, 5.0), Vec3::new(200.0, 40.0, 10.0)] {
         let authored = face_sel(&app.session, original).unwrap();
         let expected = snap_of(&app.session, &authored).unwrap();
         let Sel::Face { body, index, point } = authored else { panic!() };
-        let hovered = Sel::Face { body, index, point: solidcraft_engine::doc::apply_point(&shown, point) };
+        let hovered = Sel::Face { body, index, point: tanit_engine::doc::apply_point(&shown, point) };
         let actual = snap_hovered(&app, &hovered).expect("the hovered face retains its marker");
-        assert!(actual.at.dist(solidcraft_engine::doc::apply_point(&shown, expected.at)) < 1e-6);
-        assert!(actual.z.dist(solidcraft_engine::doc::apply_vector(&shown, expected.z)) < 1e-6);
+        assert!(actual.at.dist(tanit_engine::doc::apply_point(&shown, expected.at)) < 1e-6);
+        assert!(actual.z.dist(tanit_engine::doc::apply_vector(&shown, expected.z)) < 1e-6);
     }
 }
 
@@ -5005,7 +4998,7 @@ fn secondary_alignment_review_helper_markers_follow_their_occurrence_without_a_b
     d.active = 2;
     app.dialog = Some(d);
     settle_alignment_update(&mut app, &egui::Context::default());
-    let shown = solidcraft_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
+    let shown = tanit_engine::doc::mat_inverse(&app.preview.interaction.as_ref().unwrap().to_document["Body2"]).unwrap();
     app.preview.interaction.as_mut().unwrap().to_document.clear();
     let before = app.session.doc.clone();
     for (hit, at, z) in [
@@ -5018,9 +5011,9 @@ fn secondary_alignment_review_helper_markers_follow_their_occurrence_without_a_b
         ),
     ] {
         let marker = review_alignment_marker(&mut app, hit).expect("a valid helper has an alignment marker");
-        let expected = solidcraft_engine::doc::apply_point(&shown, at);
+        let expected = tanit_engine::doc::apply_point(&shown, at);
         assert!(marker.at.dist(expected) < 1e-6, "helper feedback must follow its occurrence: {:?} != {:?}", marker.at, expected);
-        assert!(marker.z.dist(solidcraft_engine::doc::apply_vector(&shown, z)) < 1e-6);
+        assert!(marker.z.dist(tanit_engine::doc::apply_vector(&shown, z)) < 1e-6);
     }
     assert_eq!(app.session.doc, before);
 }
@@ -5149,7 +5142,7 @@ fn joint_origin_dialog_between_two_faces_mode_with_snap() {
     let made = app.session.doc.assembly.origins.iter().find(|o| o.name == "MidA").unwrap();
     assert!(matches!(made.origin.snap, Snap::BetweenFaces { snap: Some(_), .. }), "{:?}", made.origin.snap);
     let m = app.session.doc.origin_world(&app.session.model.state(), &made.origin).unwrap();
-    let at = solidcraft_engine::doc::apply_point(&m, Vec3::ZERO);
+    let at = tanit_engine::doc::apply_point(&m, Vec3::ZERO);
     assert!(at.dist(Vec3::new(10.0, 10.0, 10.0)) < 1e-6, "{at:?}");
 }
 
@@ -5198,7 +5191,7 @@ fn joint_dialog_between_two_faces_create_and_edit_roundtrip() {
 
 /// A 20 mm cube jointed face to face onto a grounded 100 x 100 x 10 plate (the case in #23822).
 fn cube_on_plate() -> SolveApp {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for (name, size, corner, grounded) in [("Base", [100, 100, 10], [0, 0, 0], true), ("Block", [20, 20, 20], [200, 0, 0], false)] {
         s.execute("component.activate", &json!({"component": "root"})).unwrap();
         s.execute("component.create", &json!({"name": name, "activate": true, "grounded": grounded})).unwrap();
@@ -5334,7 +5327,7 @@ fn edit_joint_keep_in_place_defaults_off_and_emits_keep_in_place_when_enabled() 
     }
     let joint_id = app.session.doc.assembly.joints[0].id;
     let block_occ = occ(&app, "Block");
-    let before_world = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, block_occ);
+    let before_world = tanit_engine::doc::joints::occurrence_world(&app.session.doc, block_occ);
 
     let mut edit = edit_joint(&app, joint_id).unwrap();
     let Kind::Assembly(Asm::Joint(f)) = &edit.kind else { panic!("joint form") };
@@ -5359,8 +5352,8 @@ fn edit_joint_keep_in_place_defaults_off_and_emits_keep_in_place_when_enabled() 
     for (id, p) in keep_cmds {
         app.run(&id, p).unwrap();
     }
-    let after_world = solidcraft_engine::doc::joints::occurrence_world(&app.session.doc, block_occ);
-    let (dt, da) = solidcraft_engine::doc::joints::transform_mismatch(&before_world, &after_world);
+    let after_world = tanit_engine::doc::joints::occurrence_world(&app.session.doc, block_occ);
+    let (dt, da) = tanit_engine::doc::joints::transform_mismatch(&before_world, &after_world);
     assert!(dt < 1e-6 && da < 1e-8, "Block moved by ({dt}, {da})");
 }
 

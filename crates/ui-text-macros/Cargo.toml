@@ -1,5 +1,5 @@
 [package]
-name = "solidcraft-ui-text-macros"
+name = "tanit-ui-text-macros"
 description = "SolidCraft's message ids checked when a crate compiles: `msg!` refuses an id the English catalog does not have"
 version.workspace = true
 edition.workspace = true

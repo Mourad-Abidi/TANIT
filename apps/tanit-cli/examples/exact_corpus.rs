@@ -1,5 +1,5 @@
 //! Every body the naming corpus's designs build, through the exact exchange and back
-//! (`solidcraft_kernel::exact`), against the same body through STEP text (solidcore's writer,
+//! (`tanit_kernel::exact`), against the same body through STEP text (solidcore's writer,
 //! then its reader): how many come back with the faces, edges, volume and area they had, how
 //! many each way refuses, and the time each takes.
 //!
@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_kernel::{Body, exact, measure_mass, step_export, step_import};
+use tanit_engine::Session;
+use tanit_kernel::{Body, exact, measure_mass, step_export, step_import};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -35,8 +35,8 @@ fn designs() -> Vec<(String, PathBuf)> {
     add("regressions", root.join("examples/regressions"), "json");
     add("demo", root.join("examples/demo"), "json");
     add("typical", root.join("tests/action_matrix/designs"), "json");
-    add("demo", root.join("tests/action_matrix/designs"), solidcraft_engine::io::DESIGN_EXT);
-    add("fixtures", root.join("crates/engine/src/tests/fixtures"), solidcraft_engine::io::DESIGN_EXT);
+    add("demo", root.join("tests/action_matrix/designs"), tanit_engine::io::DESIGN_EXT);
+    add("fixtures", root.join("crates/engine/src/tests/fixtures"), tanit_engine::io::DESIGN_EXT);
     add("hole_matrix", root.join("tests/hole_matrix/old-0.9"), "json");
     add("taper", root.join("tests/taper/before-1014"), "json");
     add("projection", root.join("tests/projection/before-1508"), "json");
@@ -45,7 +45,7 @@ fn designs() -> Vec<(String, PathBuf)> {
 
 fn load(path: &Path) -> Result<Session, String> {
     let mut s = Session::default();
-    if solidcraft_engine::io::is_design_container_path(path) {
+    if tanit_engine::io::is_design_container_path(path) {
         s.execute("doc.open", &json!({"path": path.to_string_lossy()})).map_err(|e| e.to_string())?;
         return Ok(s);
     }
@@ -87,7 +87,7 @@ struct Tally {
 }
 
 fn main() {
-    solidcraft_engine_app::install();
+    tanit_engine_app::install();
     let (mut exact_tally, mut step_tally) = (Tally::default(), Tally::default());
     let (mut designs_read, mut bodies) = (0, 0);
     for (name, path) in designs() {

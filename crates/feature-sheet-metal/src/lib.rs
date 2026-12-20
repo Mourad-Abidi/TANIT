@@ -7,7 +7,7 @@
 //! crate::prelude::*` to call `place.region(&r)` or `bend.allowance(t, k)`.
 //!
 //! [`Query`] answers exact questions of a B-rep record, as reading a sheet off a body asks them
-//! (`solidcraft_kernel::query`).
+//! (`tanit_kernel::query`).
 //!
 //! [`hermite`] follows a curve carried into the flat by cubic pieces, each proved within a
 //! tolerance of it.
@@ -93,7 +93,7 @@ pub use crate::route::shift_along;
 pub use crate::route::tear_slit;
 pub use crate::route::zone_middle;
 pub use crate::route::zones_cross;
-pub use solidcraft_kernel::query::Query;
+pub use tanit_kernel::query::Query;
 
 /// The maths of the record's motions, bends and laps (solidcore's), as methods.
 pub mod prelude {

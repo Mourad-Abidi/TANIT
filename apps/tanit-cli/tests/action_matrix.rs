@@ -25,18 +25,18 @@
 #![allow(clippy::print_stderr)]
 
 use cad_geom::det::DetMath;
-use solidcraft_engine::geom::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+use tanit_engine::geom::prelude::*;
 
 use cad_values::Vec3;
 use serde_json::{Value, json};
-use solidcraft_engine::Session;
-use solidcraft_engine::doc::kernel::{FaceSurface, face_surface};
-use solidcraft_engine::doc::{FaceAttachmentStatus, ModelBody, naming};
+use tanit_engine::Session;
+use tanit_engine::doc::kernel::{FaceSurface, face_surface};
+use tanit_engine::doc::{FaceAttachmentStatus, ModelBody, naming};
 
 /// One in this many actions runs on pull requests (by a stable hash of its key).
 const PR_SAMPLE: u64 = 40;
@@ -97,7 +97,7 @@ fn designs() -> Vec<(String, PathBuf)> {
     add("regressions", root.join("examples/regressions"), "json");
     add("demo", root.join("examples/demo"), "json");
     add("typical", root.join("tests/action_matrix/designs"), "json");
-    add("demo", root.join("tests/action_matrix/designs"), solidcraft_engine::io::DESIGN_EXT);
+    add("demo", root.join("tests/action_matrix/designs"), tanit_engine::io::DESIGN_EXT);
     let mut cases: Vec<PathBuf> =
         std::fs::read_dir(root.join("tests/oracle")).unwrap().flatten().map(|e| e.path()).filter(|p| p.join("recipe.json").is_file()).collect();
     cases.sort();
@@ -109,8 +109,8 @@ fn designs() -> Vec<(String, PathBuf)> {
 
 /// Build a design from its file.
 fn load(path: &Path) -> Result<Session, String> {
-    let mut s = solidcraft_engine_app::session();
-    if solidcraft_engine::io::is_design_container_path(path) {
+    let mut s = tanit_engine_app::session();
+    if tanit_engine::io::is_design_container_path(path) {
         s.execute("doc.open", &json!({"path": path.to_string_lossy()})).map_err(|e| e.to_string())?;
         return Ok(s);
     }
@@ -509,8 +509,8 @@ fn errors(s: &Session) -> BTreeMap<u64, String> {
     s.model.results.iter().filter_map(|r| r.error.as_ref().map(|e| (r.id, format!("{}: {e}", r.name)))).collect()
 }
 
-fn command_kind(e: &solidcraft_engine::EngineError) -> &'static str {
-    use solidcraft_engine::EngineError as E;
+fn command_kind(e: &tanit_engine::EngineError) -> &'static str {
+    use tanit_engine::EngineError as E;
     match e {
         E::UnknownCommand(_) => "unknown_command",
         E::Disabled(..) => "disabled",
@@ -548,7 +548,7 @@ fn perform(t: &mut Session, act: &Act, before: &BTreeMap<u64, String>) -> Result
 fn check(t: &Session, start: usize, before: &BTreeMap<u64, String>) -> Result<(), (String, String)> {
     let placed = t.placed_document();
     for f in t.doc.features.iter().skip(start) {
-        if matches!(f.kind, solidcraft_engine::doc::FeatureKind::Sketch { .. }) {
+        if matches!(f.kind, tanit_engine::doc::FeatureKind::Sketch { .. }) {
             match placed.sketch_face_attachment(f.id, &t.model) {
                 FaceAttachmentStatus::Lost { message, .. } => return Err(("attachment_lost".into(), message)),
                 FaceAttachmentStatus::Legacy { .. } => {
@@ -1344,7 +1344,7 @@ fn write_costs(timings: &[Value]) {
 fn reproduces(design: Option<&str>, commands: Value) {
     let mut s = match design {
         Some(d) => load(&root().join(d)).unwrap(),
-        None => solidcraft_engine_app::session(),
+        None => tanit_engine_app::session(),
     };
     for (i, c) in commands.as_array().unwrap().iter().enumerate() {
         let id = c["command"].as_str().unwrap();
@@ -1366,7 +1366,7 @@ fn rectangle(plane: Value, p0: [f64; 2], p1: [f64; 2]) -> [Value; 3] {
 #[test]
 fn edge_round_actions_keep_the_picked_body() {
     for (corner, length) in [([10, 0, 20], 4), ([0, 0, 0], 20)] {
-        let mut s = solidcraft_engine_app::session();
+        let mut s = tanit_engine_app::session();
         s.execute("solid.box", &json!({"length": 20, "width": 20, "height": 20, "body_name": "Plate"})).unwrap();
         s.execute(
             "solid.box",
@@ -1422,7 +1422,7 @@ fn a_round_on_a_knuckle_cap_circle() {
     for (cmd, size, removed) in [("solid.fillet", "radius", (2.4, 2.8)), ("solid.chamfer", "distance", (5.6, 6.3))] {
         let mut s = load(&root().join("tests/oracle/63-hinge-knuckle/recipe.json")).unwrap();
         let volume = |s: &Session| {
-            s.model.state().bodies.iter().map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume).sum::<f64>()
+            s.model.state().bodies.iter().map(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(0.001)).unwrap().measure().volume).sum::<f64>()
         };
         let before = volume(&s);
         s.execute(cmd, &json!({"edges": [[40.0, 29.837_722, 6.449_490]], size: 0.728})).unwrap_or_else(|e| panic!("{cmd}: {e}"));
@@ -1444,7 +1444,7 @@ fn a_round_on_a_knuckle_cap_circle() {
 fn a_hair_thin_hole_on_a_ledge_beside_a_loft_cut() {
     let mut s = load(&root().join("examples/regressions/loft_cut_beside_round_hole.json")).unwrap();
     let volume = |s: &Session| {
-        s.model.state().bodies.iter().map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.005)).unwrap().measure().volume).sum::<f64>()
+        s.model.state().bodies.iter().map(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(0.005)).unwrap().measure().volume).sum::<f64>()
     };
     let before = volume(&s);
     s.execute("solid.hole", &json!({"diameter": 0.133, "position": [357.22, -150.993_333, 730.0]})).unwrap();
@@ -1463,7 +1463,7 @@ fn a_hair_thin_hole_on_a_ledge_beside_a_loft_cut() {
 fn a_small_hole_through_the_wall_of_a_plastic_rest() {
     let mut s = load(&root().join("apps/solidcraft-cli/tests/corpus/modern-plastic.solidcraft")).unwrap();
     let volume = |s: &Session| {
-        s.model.state().bodies.iter().map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.002)).unwrap().measure().volume).sum::<f64>()
+        s.model.state().bodies.iter().map(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(0.002)).unwrap().measure().volume).sum::<f64>()
     };
     let before = volume(&s);
     s.execute("solid.hole", &json!({"diameter": 0.8, "position": [63.069_841_5, 28.333_333, 4.0]})).unwrap();
@@ -1480,7 +1480,7 @@ fn a_small_hole_through_the_wall_of_a_plastic_rest() {
 fn a_hole_square_to_a_45_degree_flange() {
     let mut s = load(&root().join("tests/oracle/70-sm-flange-45/recipe.json")).unwrap();
     let volume = |s: &Session| {
-        s.model.state().bodies.iter().map(|b| b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.002)).unwrap().measure().volume).sum::<f64>()
+        s.model.state().bodies.iter().map(|b| b.body.mesh(&tanit_kernel::MeshTolerance::chord(0.002)).unwrap().measure().volume).sum::<f64>()
     };
     let before = volume(&s);
     s.execute("solid.hole", &json!({"diameter": 3.448, "position": [66.666_667, -4.511_845, 4.511_845]})).unwrap();
@@ -1511,7 +1511,7 @@ fn an_axis_through_a_corner_round_that_a_parameter_moves() {
     check(&s, start, &BTreeMap::new()).unwrap_or_else(|(kind, e)| panic!("{kind}: {e}"));
     let st = s.model.state();
     let axis = st.construct.iter().find_map(|c| match &c.geom {
-        solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } => Some((*origin, *dir)),
+        tanit_engine::doc::construct::ConstructGeom::Axis { origin, dir } => Some((*origin, *dir)),
         _ => None,
     });
     let (origin, dir) = axis.expect("the axis");
@@ -1730,18 +1730,18 @@ fn a_shell_of_a_swept_bar() {
 }
 
 /// The construction a drill-tip script ends with.
-struct TipConstruction(solidcraft_engine::doc::construct::ConstructGeom);
+struct TipConstruction(tanit_engine::doc::construct::ConstructGeom);
 
 impl TipConstruction {
     fn axis(&self) -> (Vec3, Vec3) {
         match &self.0 {
-            solidcraft_engine::doc::construct::ConstructGeom::Axis { origin, dir } => (*origin, *dir),
+            tanit_engine::doc::construct::ConstructGeom::Axis { origin, dir } => (*origin, *dir),
             other => panic!("expected an axis, got {other:?}"),
         }
     }
     fn plane(&self) -> cad_values::Plane {
         match &self.0 {
-            solidcraft_engine::doc::construct::ConstructGeom::Plane(p) => *p,
+            tanit_engine::doc::construct::ConstructGeom::Plane(p) => *p,
             other => panic!("expected a plane, got {other:?}"),
         }
     }
@@ -1749,7 +1749,7 @@ impl TipConstruction {
 
 /// Replays the script and returns its last construction.
 fn drill_tip_construction(commands: Vec<Value>) -> TipConstruction {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     for c in &commands {
         let id = c["command"].as_str().unwrap();
         s.execute(id, &c["params"]).unwrap_or_else(|e| panic!("{id}: {e}"));
@@ -1819,7 +1819,7 @@ fn the_ribbed_lid_builds_the_same_body_every_time() {
         st.bodies
             .iter()
             .map(|b| {
-                let mesh = b.body.mesh(&solidcraft_kernel::MeshTolerance::chord(0.1)).unwrap();
+                let mesh = b.body.mesh(&tanit_kernel::MeshTolerance::chord(0.1)).unwrap();
                 let bits = mesh.positions.iter().fold(0u64, |acc, p| {
                     acc.rotate_left(7).wrapping_add(p.x.to_bits() ^ p.y.to_bits().rotate_left(21) ^ p.z.to_bits().rotate_left(42))
                 });
@@ -1839,7 +1839,7 @@ fn the_ribbed_lid_builds_the_same_body_every_time() {
 // tolerance, and the check refused the result ("Face Near missing Seam").
 #[test]
 fn a_circle_cut_from_a_slanted_plane_through_a_step_edge_beside_a_hole() {
-    let mut s = solidcraft_engine_app::session();
+    let mut s = tanit_engine_app::session();
     let (y0, z1, yc, z2) = (16.423877938511588, 13.06859205815335, 12.527075811882755, 19.566787029154483);
     let p = [[0.0, 0.0], [y0, 0.0], [y0, z1], [yc, z1], [yc, z2], [0.0, z2]];
     s.execute("sketch.create", &json!({"plane": "YZ"})).unwrap();

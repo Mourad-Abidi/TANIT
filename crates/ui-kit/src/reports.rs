@@ -1,7 +1,7 @@
 //! Read-only report and library containers, sharing the form's typography and actions.
 use crate::BackingTooltipExt as _;
 use egui::{Ui, vec2};
-use solidcraft_theme::Tokens;
+use tanit_theme::Tokens;
 
 /// A shared table in a bounded vertical viewport. Narrative details may follow each row.
 /// Retains the report list's geometry aliases for automation.
@@ -27,9 +27,9 @@ pub fn report_list<'a, R>(
                 add(ui, table)
             })
         });
-    solidcraft_ui_registry::publish_rect(&format!("dialog:list:{key}"), output.inner_rect);
-    solidcraft_ui_registry::publish_rect(&format!("dialog:list:{key}:viewport"), output.inner_rect);
-    solidcraft_ui_registry::publish_count(&format!("dialog:list:{key}:content_width"), f64::from(output.content_size.x));
+    tanit_ui_registry::publish_rect(&format!("dialog:list:{key}"), output.inner_rect);
+    tanit_ui_registry::publish_rect(&format!("dialog:list:{key}:viewport"), output.inner_rect);
+    tanit_ui_registry::publish_count(&format!("dialog:list:{key}:content_width"), f64::from(output.content_size.x));
     output.inner
 }
 
@@ -58,7 +58,7 @@ pub(super) fn list_frame_filled<R>(ui: &mut Ui, key: &str, fill: egui::Color32, 
             add(ui)
         },
     );
-    solidcraft_ui_registry::publish_rect(&format!("dialog:list:{key}"), response.response.rect);
+    tanit_ui_registry::publish_rect(&format!("dialog:list:{key}"), response.response.rect);
     response.inner
 }
 
@@ -79,8 +79,8 @@ pub fn path_chip(ui: &mut Ui, path: &str, add: impl FnOnce(&mut Ui)) {
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), path));
             response.backing_on_hover_text(path);
             let key = format!("dialog:cell:{path}");
-            solidcraft_ui_registry::publish_handle(&key, rect.center());
-            solidcraft_ui_registry::publish_rect(&key, rect);
+            tanit_ui_registry::publish_handle(&key, rect.center());
+            tanit_ui_registry::publish_rect(&key, rect);
         });
     });
 }
@@ -103,7 +103,7 @@ pub fn empty_box(ui: &mut Ui, key: &str, message: &str) {
     }
     ui.painter().extend(egui::Shape::dashed_line(&points, t.control_border_stroke(t.control_border), t.space_4, t.space_3));
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, message, egui::FontId::proportional(t.font_label), t.form_dim);
-    solidcraft_ui_registry::publish_rect(&format!("dialog:note:{key}"), rect);
+    tanit_ui_registry::publish_rect(&format!("dialog:note:{key}"), rect);
 }
 
 /// A report summary and its immediate actions on the shared table row.
@@ -165,14 +165,14 @@ pub fn report_card(
                         let (rect, _) = ui.allocate_exact_size(vec2(t.control_height, t.control_height), egui::Sense::hover());
                         let delete = crate::button_at(ui, "delete", rect, "", crate::Button::Normal);
                         crate::icons::paint_ink(ui.painter(), rect.shrink(t.form_icon_inset), "delete", t.form_error);
-                        let label = solidcraft_ui_text::tr_by_id("ui.delete");
+                        let label = tanit_ui_text::tr_by_id("ui.delete");
                         delete.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
                         actions(ReportCardAction::Delete, &delete);
-                        solidcraft_ui_registry::publish_target(&format!("dialog:card:{key}:delete"), delete.rect);
+                        tanit_ui_registry::publish_target(&format!("dialog:card:{key}:delete"), delete.rect);
                         delete.backing_on_hover_text(label);
-                        let report = crate::icon_label_button(ui, solidcraft_ui_text::tr_by_id("ui.crash_card.report"), "bug_report", true, false);
+                        let report = crate::icon_label_button(ui, tanit_ui_text::tr_by_id("ui.crash_card.report"), "bug_report", true, false);
                         actions(ReportCardAction::Report, &report);
-                        solidcraft_ui_registry::publish_target(&format!("dialog:card:{key}:report"), report.rect);
+                        tanit_ui_registry::publish_target(&format!("dialog:card:{key}:report"), report.rect);
                         let (rect, response) =
                             ui.allocate_exact_size(vec2(ui.available_width().max(0.0), t.control_height + t.space_4), egui::Sense::click());
                         if response.clicked() {
@@ -211,7 +211,7 @@ pub fn report_card(
                         for (part, rect) in
                             [("toggle", rect), ("chevron", chevron), ("tile", tile), ("title", title), ("subtitle", subtitle), ("meta", subtitle)]
                         {
-                            solidcraft_ui_registry::publish_target(&format!("dialog:card:{key}:{part}"), rect);
+                            tanit_ui_registry::publish_target(&format!("dialog:card:{key}:{part}"), rect);
                         }
                         response
                             .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -232,7 +232,7 @@ pub fn report_card(
                                     if *field == "system" { egui::FontId::proportional(t.font_small) } else { egui::FontId::monospace(t.font_small) };
                                 let response =
                                     ui.add(egui::Label::new(egui::RichText::new(*value).font(font).color(t.form_ink)).selectable(true).truncate());
-                                solidcraft_ui_registry::publish_target(&format!("dialog:card:{key}:{field}"), response.rect);
+                                tanit_ui_registry::publish_target(&format!("dialog:card:{key}:{field}"), response.rect);
                                 response.backing_on_hover_text(*value);
                             });
                             if (index + 1) % columns == 0 {
@@ -252,9 +252,9 @@ pub fn report_card(
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     let copy_path = crate::StageBar::icon_action(ui, "copy", copy_path_label);
                                     actions(ReportCardAction::CopyPath, &copy_path);
-                                    solidcraft_ui_registry::publish_target(&format!("dialog:card:{key}:copy"), copy_path.rect);
-                                    let copy = crate::StageBar::icon_action(ui, "copy", solidcraft_ui_text::tr_by_id("ui.crash_card.copy_details"));
-                                    solidcraft_ui_registry::publish_target(&format!("dialog:card:{key}:copy_details"), copy.rect);
+                                    tanit_ui_registry::publish_target(&format!("dialog:card:{key}:copy"), copy_path.rect);
+                                    let copy = crate::StageBar::icon_action(ui, "copy", tanit_ui_text::tr_by_id("ui.crash_card.copy_details"));
+                                    tanit_ui_registry::publish_target(&format!("dialog:card:{key}:copy_details"), copy.rect);
                                     if copy.clicked() {
                                         ui.ctx().copy_text(details.code.to_owned());
                                     }
@@ -270,7 +270,7 @@ pub fn report_card(
                                         }
                                     });
                                     for part in ["code", "preview", "location"] {
-                                        solidcraft_ui_registry::publish_target(&format!("dialog:card:{key}:{part}"), code.response.rect);
+                                        tanit_ui_registry::publish_target(&format!("dialog:card:{key}:{part}"), code.response.rect);
                                     }
                                 });
                             });
@@ -280,6 +280,6 @@ pub fn report_card(
             });
         },
     );
-    solidcraft_ui_registry::publish_rect(&format!("dialog:card:{key}"), card.response.rect);
+    tanit_ui_registry::publish_rect(&format!("dialog:card:{key}"), card.response.rect);
     card.response
 }

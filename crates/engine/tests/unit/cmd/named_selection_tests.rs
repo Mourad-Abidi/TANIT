@@ -53,7 +53,7 @@ fn named_selections_update_rename_delete_undo_and_are_saved() {
     assert_eq!(run(&mut s, "named_selection.update", json!({"selection": "LEDs"}))["count"], 3);
     run(&mut s, "named_selection.rename", json!({"selection": "LEDs", "name": "  Front panel  "}));
     assert_eq!(s.doc.named_selections[0].name, "Front panel");
-    let reopened = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    let reopened = tanit_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(reopened.named_selections, s.doc.named_selections);
     run(&mut s, "edit.undo", json!({}));
     assert_eq!(s.doc.named_selections[0].name, "LEDs", "rename undoes");
@@ -90,7 +90,7 @@ fn an_item_a_design_file_cannot_hold_is_refused() {
                 json!({"name": "Far", "items": [item.clone()]})
             };
             let done = s.execute(command, &p);
-            let saved = solidcraft_io::write_design(&s.doc);
+            let saved = tanit_io::write_design(&s.doc);
             assert!(saved.is_ok(), "{command} {item}: the design still saves: {:?}", saved.err());
             let e = done.unwrap_err().to_string();
             assert!(e.contains(why), "{command} {item}: {e}");
@@ -99,7 +99,7 @@ fn an_item_a_design_file_cannot_hold_is_refused() {
     }
     let near = json!({"type": "face", "body": "Board", "index": 0, "point": [1e9, 0, 0]});
     run(&mut s, "named_selection.save", json!({"name": "Near", "items": [near]}));
-    assert!(solidcraft_io::write_design(&s.doc).is_ok(), "a number at the file's limit is kept");
+    assert!(tanit_io::write_design(&s.doc).is_ok(), "a number at the file's limit is kept");
 }
 
 /// A default name says what the selection holds, faces and edges included, and follows an
@@ -137,7 +137,7 @@ fn saved_faces_follow_edits_and_bodies_follow_renames() {
     let face_name = |s: &Session| -> Option<String> {
         let st = s.world_state().ok()?;
         s.selection.iter().find_map(|x| match x {
-            Sel::Face { body, index, .. } => st.body(body).and_then(|b| solidcraft_doc::naming::face_names(b).get(*index).cloned()),
+            Sel::Face { body, index, .. } => st.body(body).and_then(|b| tanit_doc::naming::face_names(b).get(*index).cloned()),
             _ => None,
         })
     };
@@ -207,7 +207,7 @@ fn partial_face_and_edge_picks_follow_edits() {
     assert_eq!((applied["selected"].as_u64(), applied["skipped"].as_u64()), (Some(3), Some(0)), "{applied}");
     let st = s.world_state().unwrap();
     let b = st.body("Block").unwrap();
-    let (faces, edge_names) = (solidcraft_doc::naming::face_names(b), solidcraft_doc::naming::edge_names(b));
+    let (faces, edge_names) = (tanit_doc::naming::face_names(b), tanit_doc::naming::edge_names(b));
     let now: Vec<Option<String>> = s
         .selection
         .iter()
@@ -242,7 +242,7 @@ fn a_saved_face_moved_off_its_point_is_selected_by_a_point_that_picks_it_again()
         let st = s.world_state().ok()?;
         s.selection.iter().find_map(|x| match x {
             Sel::Face { body, index, point } => {
-                st.body(body).and_then(|b| solidcraft_doc::naming::face_names(b).get(*index).cloned()).map(|n| (n, [point.x, point.y, point.z]))
+                st.body(body).and_then(|b| tanit_doc::naming::face_names(b).get(*index).cloned()).map(|n| (n, [point.x, point.y, point.z]))
             }
             _ => None,
         })

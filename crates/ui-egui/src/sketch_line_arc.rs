@@ -8,8 +8,8 @@
 use cad_values::Vec2;
 use egui::{Pos2, Stroke};
 use serde_json::{Value, json};
-use solidcraft_engine::geom::prelude::*;
-use solidcraft_engine::sketch::Sketch;
+use tanit_engine::geom::prelude::*;
+use tanit_engine::sketch::Sketch;
 
 use crate::SolveApp;
 use crate::tools::Tool;
@@ -314,7 +314,7 @@ pub fn place_arc(app: &mut SolveApp, tool: &mut Tool, end: &(Vec2, Option<String
 /// The arc a click would make with the pointer at `hover`, for the preview.
 pub fn preview_arc(sketch: &Sketch, t: &Tool, hover: Vec2) -> Option<Sketch> {
     let start = t.pts.first()?.1.as_deref()?;
-    solidcraft_engine::cmd::tangent_arc_preview(sketch, t.chain.curve.as_deref()?, start, hover)
+    tanit_engine::cmd::tangent_arc_preview(sketch, t.chain.curve.as_deref()?, start, hover)
 }
 
 /// What the cursor says the next click makes (command, icon): while drawing tangent arcs, and just
@@ -331,14 +331,14 @@ fn shown_mode(t: &Tool) -> Option<(&'static str, &'static str)> {
 
 /// The words next to the cursor, in the interface language.
 pub(crate) fn shown_label(t: &Tool) -> Option<&'static str> {
-    shown_mode(t).map(|(command, _)| solidcraft_ui_text::tr_command(command, crate::command_label(command)))
+    shown_mode(t).map(|(command, _)| tanit_ui_text::tr_command(command, crate::command_label(command)))
 }
 
 /// The label next to the cursor (below the point's coordinates).
 pub fn paint_mode(app: &SolveApp, ui: &egui::Ui, painter: &egui::Painter, proj: &Proj) {
     let Some((command, icon)) = app.tool.as_ref().and_then(shown_mode) else { return };
     let Some(pointer) = ui.input(|i| i.pointer.hover_pos()).filter(|p| proj.rect.contains(*p)) else { return };
-    let tk = solidcraft_theme::Tokens::view();
+    let tk = tanit_theme::Tokens::view();
     let Some(label) = app.tool.as_ref().and_then(shown_label) else { return };
     let galley = painter.layout_no_wrap(label.to_string(), egui::FontId::proportional(tk.font_small), tk.text);
     let side = galley.size().y.max(14.0);

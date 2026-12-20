@@ -16,7 +16,7 @@
 //!   placements via [`compose_column_major`].
 
 use cad_values::Vec3;
-use solidcraft_math::prelude::*;
+use tanit_math::prelude::*;
 
 /// Why scan alignment refuses its input.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -102,7 +102,7 @@ pub struct RigidAlignment {
     pub source: Frame3D,
     /// Target reference frame that `source` maps onto.
     pub target: Frame3D,
-    /// Column-major 4×4 transform matrix (`m[col][row]`, matching `solidcraft_doc::Mat`).
+    /// Column-major 4×4 transform matrix (`m[col][row]`, matching `tanit_doc::Mat`).
     pub column_major: [[f64; 4]; 4],
     /// Row-major 4×4 transform matrix (`m[row][col]`).
     pub row_major: [[f64; 4]; 4],
@@ -124,7 +124,7 @@ fn invalid(op: &'static str, msg: &'static str) -> Error {
 /// coincident or collinear points.
 fn best_fit_plane(points: &[Vec3], tol: f64) -> Result<Option<(Vec3, Vec3)>> {
     let raw: Vec<[f64; 3]> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
-    let fit = solidcraft_kernel::points::best_fit_plane(&raw, tol).map_err(|e| Error::Kernel(e.0))?;
+    let fit = tanit_kernel::points::best_fit_plane(&raw, tol).map_err(|e| Error::Kernel(e.0))?;
     Ok(fit.map(|(point, normal)| (Vec3::new(point[0], point[1], point[2]), Vec3::new(normal[0], normal[1], normal[2]))))
 }
 

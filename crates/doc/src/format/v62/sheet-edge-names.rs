@@ -238,7 +238,7 @@ impl SketchLines {
         };
         let points = s.get("points").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
         let curves = s.get("curves").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
-        if curves.len() > solidcraft_sketch::CEILING_CURVES {
+        if curves.len() > tanit_sketch::CEILING_CURVES {
             return Err(DocError::Invalid("damaged design: sketch too large".into()));
         }
         let at = |c: &Value, end: &str| -> Option<[f64; 2]> {

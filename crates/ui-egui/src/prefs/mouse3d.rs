@@ -248,7 +248,7 @@ fn axes(app: &mut SolveApp, ui: &mut egui::Ui) {
         let rows: Vec<(String, bool)> = (0..6)
             .map(|row| {
                 let label = crate::space_mouse::row_label(mapping, row);
-                let text = solidcraft_ui_text::Locale::for_language(&app.preferences.language).format(label, &[("n", &(row + 1).to_string())]);
+                let text = tanit_ui_text::Locale::for_language(&app.preferences.language).format(label, &[("n", &(row + 1).to_string())]);
                 (text, label == "ui.3d_mouse_view_off")
             })
             .collect();
@@ -272,7 +272,7 @@ fn axes(app: &mut SolveApp, ui: &mut egui::Ui) {
         let columns = [
             ui_kit::Column::new(tr!("prefs.axis"), 1.5).flex(),
             ui_kit::Column::new(tr!("prefs.live_input"), 1.0).flex(),
-            ui_kit::Column::new(solidcraft_ui_text::tr_label("Invert"), 0.5).flex(),
+            ui_kit::Column::new(tanit_ui_text::tr_label("Invert"), 0.5).flex(),
             ui_kit::Column::new(tr!("prefs.speed"), 0.0).min_content_width(t.space_24 * 2.0 + t.space_16),
             ui_kit::Column::new(tr!("prefs.source"), 2.0).flex(),
         ];
@@ -302,14 +302,13 @@ fn axes(app: &mut SolveApp, ui: &mut egui::Ui) {
                                 ui_kit::named_control(ui, name, |ui| {
                                     ui.add_enabled_ui(enabled && !off, |ui| {
                                         if let Some(reverse) = reverse {
-                                            let response =
-                                                ui_kit::checkbox(ui, "", reverse).backing_on_hover_text(solidcraft_ui_text::tr_label("Invert"));
+                                            let response = ui_kit::checkbox(ui, "", reverse).backing_on_hover_text(tanit_ui_text::tr_label("Invert"));
                                             response.widget_info(|| {
                                                 egui::WidgetInfo::selected(
                                                     egui::Role::CheckBox,
                                                     ui.is_enabled(),
                                                     *reverse,
-                                                    solidcraft_ui_text::tr_label("Invert"),
+                                                    tanit_ui_text::tr_label("Invert"),
                                                 )
                                             });
                                         }
@@ -452,7 +451,7 @@ fn advanced(app: &mut SolveApp, ui: &mut egui::Ui) {
                         ui_kit::slider(
                             ui,
                             &mut calibration.dead_zone_share,
-                            0.0..=solidcraft_space_mouse::MAX_DEAD_ZONE_SHARE,
+                            0.0..=tanit_space_mouse::MAX_DEAD_ZONE_SHARE,
                             ui_kit::Slider { step: Some(0.01), format: |v| format!("{:.0} %", v * 100.0), ..Default::default() },
                         )
                         .backing_on_hover_text(tip);

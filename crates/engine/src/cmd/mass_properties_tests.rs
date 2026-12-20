@@ -5,12 +5,12 @@ use cad_geom::det::DetMath;
 use std::f64::consts::PI;
 
 use serde_json::Value;
-use solidcraft_derive::json;
+use tanit_derive::json;
 
 use super::MassBody;
 use crate::Session;
 use cad_values::Vec3;
-use solidcraft_geom::inertia::Tensor3 as Tensor;
+use tanit_geom::inertia::Tensor3 as Tensor;
 
 fn run(s: &mut Session, cmd: &str, params: Value) -> Value {
     s.execute(cmd, &params).unwrap_or_else(|e| panic!("{cmd}: {e}"))
@@ -164,8 +164,8 @@ fn a_turned_box_has_every_entry_of_its_tensor_from_either_source() {
     ];
     let triangles: [[u32; 3]; 12] =
         [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
-    let mesh = solidcraft_kernel::mesh_body(&positions, &triangles).expect("a closed box mesh");
-    let unit = solidcraft_io::inertia_properties(&mesh).expect("measured").expect("a closed mesh has a tensor");
+    let mesh = tanit_kernel::mesh_body(&positions, &triangles).expect("a closed box mesh");
+    let unit = tanit_io::inertia_properties(&mesh).expect("measured").expect("a closed mesh has a tensor");
     near(unit.volume, 60000.0, 1e-9);
     // At unit density the tensor is in mm⁵: the hand values per kilogram times the volume.
     tensors_near(&unit.inertia, &at(unit.volume), 1e-9);
@@ -333,18 +333,18 @@ fn hostile_and_degenerate_inputs_never_panic() {
     assert!(r["occurrences"][0]["mass"].is_null());
     // A pending placement that is not finite is refused, not propagated.
     let (_, occ, _) = part(&mut s, "Block", [10.0, 10.0, 10.0], "Steel");
-    let mut bad = solidcraft_doc::IDENTITY;
+    let mut bad = tanit_doc::IDENTITY;
     bad[3][0] = f64::NAN;
     s.pending_moves.insert(occ, bad);
     assert!(s.execute("assembly.mass_properties", &json!({})).is_err());
-    let mut huge = solidcraft_doc::IDENTITY;
+    let mut huge = tanit_doc::IDENTITY;
     huge[0][0] = 1e200;
     huge[1][1] = 1e200;
     huge[2][2] = 1e200;
     s.pending_moves.insert(occ, huge);
     assert!(s.execute("assembly.mass_properties", &json!({})).is_err());
     // A flattening placement: no volume, so no mass, and no panic.
-    let mut flat = solidcraft_doc::IDENTITY;
+    let mut flat = tanit_doc::IDENTITY;
     flat[2][2] = 0.0;
     s.pending_moves.insert(occ, flat);
     let r = run(&mut s, "assembly.mass_properties", json!({}));
@@ -476,11 +476,11 @@ fn nested_repeated_subassembly_reports_canonical_paths_warnings_and_mass() {
 }
 
 /// Build a closed B-rep body whose portable record decodes cleanly (`is_closed() == true`) but
-/// fails `solidcraft_kernel::measure_mass`, mirroring an invalid imported solid.
-fn unmeasurable_closed_body() -> solidcraft_kernel::Body {
+/// fails `tanit_kernel::measure_mass`, mirroring an invalid imported solid.
+fn unmeasurable_closed_body() -> tanit_kernel::Body {
     let body = crate::cmd::view_pick::tests::body_without_solidcore_form();
     assert!(!body.is_surface(), "body must still report as topologically closed");
-    assert!(solidcraft_kernel::measure_mass(&body).is_err(), "measure_mass must reject this body");
+    assert!(tanit_kernel::measure_mass(&body).is_err(), "measure_mass must reject this body");
     body
 }
 
@@ -496,7 +496,7 @@ fn unmeasurable_body_is_skipped_with_warning_without_aborting_assembly() {
     let broken = unmeasurable_closed_body();
     let last = s.model.results.last_mut().expect("valid box feature result");
     let mut next = (*last.state).clone();
-    let broken_mb = solidcraft_doc::ModelBody::new("BrokenBox".into(), broken, last.id);
+    let broken_mb = tanit_doc::ModelBody::new("BrokenBox".into(), broken, last.id);
     assert!(broken_mb.is_closed(), "injected test body must report as closed");
     next.bodies.push(broken_mb);
     last.state = Arc::new(next);
@@ -557,8 +557,8 @@ fn about_point(inertia: &Tensor, mass: f64, d: [f64; 3]) -> Tensor {
 
 /// A closed mesh body (a cube of 5e-5 mm) so small that its mesh encloses less than the 1e-12 mm³
 /// an inertia is worked out from: it measures as a closed solid of tiny mass, but
-/// `solidcraft_io::mass_properties` finds no usable closed mesh for it (inertia unknown).
-fn tiny_mesh_body(corner: Vec3) -> solidcraft_kernel::Body {
+/// `tanit_io::mass_properties` finds no usable closed mesh for it (inertia unknown).
+fn tiny_mesh_body(corner: Vec3) -> tanit_kernel::Body {
     let e = 5e-5;
     let p = |x: f64, y: f64, z: f64| corner + Vec3::new(x * e, y * e, z * e);
     let positions = [
@@ -573,14 +573,14 @@ fn tiny_mesh_body(corner: Vec3) -> solidcraft_kernel::Body {
     ];
     let triangles: [[u32; 3]; 12] =
         [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
-    solidcraft_kernel::mesh_body(&positions, &triangles).expect("a closed cube mesh")
+    tanit_kernel::mesh_body(&positions, &triangles).expect("a closed cube mesh")
 }
 
 /// Adds `body` to the model as one of the bodies of the last feature's component.
-fn inject(s: &mut Session, name: &str, body: solidcraft_kernel::Body) {
+fn inject(s: &mut Session, name: &str, body: tanit_kernel::Body) {
     let last = s.model.results.last_mut().expect("last feature result");
     let mut next = (*last.state).clone();
-    let injected = solidcraft_doc::ModelBody::new(name.into(), body, last.id);
+    let injected = tanit_doc::ModelBody::new(name.into(), body, last.id);
     assert!(injected.is_closed(), "injected test body must report as closed");
     next.bodies.push(injected);
     last.state = std::sync::Arc::new(next);

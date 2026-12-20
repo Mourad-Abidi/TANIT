@@ -257,7 +257,7 @@ fn ms(d: std::time::Duration) -> f64 {
 
 impl ProfileReport {
     /// `report` with its `top` rows of most self time (0: all of them).
-    pub fn new(report: &solidcraft_profile::Report, top: usize) -> ProfileReport {
+    pub fn new(report: &tanit_profile::Report, top: usize) -> ProfileReport {
         let sorted = report.sorted();
         let all: f64 = report.rows.iter().map(|r| r.self_time.as_secs_f64()).sum();
         let by_category = report
@@ -324,16 +324,16 @@ pub enum ValidationMode {
 
 impl ValidationMode {
     fn parse(id: &str) -> Option<ValidationMode> {
-        solidcraft_kernel::Validation::parse(id).map(ValidationMode::from)
+        tanit_kernel::Validation::parse(id).map(ValidationMode::from)
     }
 }
 
-impl From<solidcraft_kernel::Validation> for ValidationMode {
-    fn from(v: solidcraft_kernel::Validation) -> Self {
+impl From<tanit_kernel::Validation> for ValidationMode {
+    fn from(v: tanit_kernel::Validation) -> Self {
         match v {
-            solidcraft_kernel::Validation::EachStep => ValidationMode::EachStep,
-            solidcraft_kernel::Validation::EachFeature => ValidationMode::EachFeature,
-            solidcraft_kernel::Validation::Off => ValidationMode::Off,
+            tanit_kernel::Validation::EachStep => ValidationMode::EachStep,
+            tanit_kernel::Validation::EachFeature => ValidationMode::EachFeature,
+            tanit_kernel::Validation::Off => ValidationMode::Off,
         }
     }
 }

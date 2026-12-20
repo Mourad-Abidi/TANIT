@@ -1,5 +1,5 @@
 //! Sketch and selection preferences with shared figures and the live modifier legend.
-use solidcraft_engine::PickMode;
+use tanit_engine::PickMode;
 
 use super::*;
 
@@ -283,7 +283,7 @@ fn drawing(app: &mut SolveApp, ui: &mut egui::Ui) {
 /// The most points or curves one sketch holds (#10874): a dense SVG or DXF drawing needs more
 /// than the default.
 fn sketch_size(app: &mut SolveApp, ui: &mut egui::Ui, label_width: f32) {
-    use solidcraft_engine::sketch::limits::{CEILING_POINTS, DEFAULT_POINTS};
+    use tanit_engine::sketch::limits::{CEILING_POINTS, DEFAULT_POINTS};
     let label = tr!(app, "prefs.sketch.max_points").to_string();
     let unit = tr!(app, "prefs.sketch.max_points_unit").to_string();
     ui_kit::settings_block_hint(ui, &label, tr!(app, "prefs.sketch.max_points_note"), label_width, |ui| {
@@ -430,7 +430,7 @@ fn marks(app: &mut SolveApp, ui: &mut egui::Ui) {
                 let response = ui_kit::toggle_tile(
                     ui,
                     &ui_kit::Card {
-                        label: solidcraft_ui_text::tr_by_id(label),
+                        label: tanit_ui_text::tr_by_id(label),
                         sub: None,
                         selected: *value,
                         enabled: true,
@@ -441,7 +441,7 @@ fn marks(app: &mut SolveApp, ui: &mut egui::Ui) {
                     },
                     width,
                 )
-                .backing_on_hover_text(solidcraft_ui_text::tr_by_id(help));
+                .backing_on_hover_text(tanit_ui_text::tr_by_id(help));
                 targets(key, &response);
                 if response.clicked() {
                     *value = !*value;
@@ -585,19 +585,19 @@ fn check_width(ui: &egui::Ui, label: &str, help: bool) -> f32 {
 
 /// Standard checkbox, its hover help, and its existing field target.
 pub(super) fn check(ui: &mut egui::Ui, key: &str, label: &str, help: Option<&str>, value: &mut bool) -> egui::Response {
-    let help = help.map(solidcraft_ui_text::tr_by_id);
+    let help = help.map(tanit_ui_text::tr_by_id);
     ui.horizontal_top(|ui| {
         let t = Tokens::get();
         let show_help = help.is_some() && !crate::ui_kit::settings_search::suppress_chrome(ui);
         let width = (ui.available_width() - if show_help { t.space_8 + t.space_12 + 1.0 } else { 0.0 }).max(0.0).min(check_width(
             ui,
-            solidcraft_ui_text::tr_by_id(label),
+            tanit_ui_text::tr_by_id(label),
             false,
         ));
         ui.spacing_mut().item_spacing.x = t.space_8;
         let response = ui
             .allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-                ui_kit::checkbox(ui, solidcraft_ui_text::tr_by_id(label), value)
+                ui_kit::checkbox(ui, tanit_ui_text::tr_by_id(label), value)
             })
             .inner;
         targets(key, &response);

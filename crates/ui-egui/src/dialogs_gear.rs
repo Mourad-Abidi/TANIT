@@ -2,7 +2,7 @@
 //! `gear.insert` or `gear.edit` (#6796). Edit Gear starts from the selected gear's saved values.
 
 use serde_json::{Value, json};
-use solidcraft_engine::doc::SpurGear;
+use tanit_engine::doc::SpurGear;
 
 use crate::SolveApp;
 use crate::dialogs::Kind;
@@ -163,7 +163,7 @@ pub fn title(g: &Gear) -> &'static str {
 }
 
 pub fn rows(host: &mut impl ToolBody, g: &mut Gear) {
-    use solidcraft_ui_text::tr;
+    use tanit_ui_text::tr;
     let internal = g.internal;
     let backlash = g.backlash > 0.0;
     let helical = g.helix_angle != 0.0;
@@ -232,23 +232,23 @@ fn number<'a>(
     speed: f64,
     suffix: &'a str,
 ) -> Field<'a> {
-    Field::numeric(label_key, Numeric::Number(solidcraft_ui_text::tr(label_key), v, range, speed, suffix)).target(handle)
+    Field::numeric(label_key, Numeric::Number(tanit_ui_text::tr(label_key), v, range, speed, suffix)).target(handle)
 }
 
 /// The profile's diameters, from the values as they are now. They follow the form, so they show
 /// before anything is inserted.
 fn diameters(host: &mut impl ToolBody, g: &Gear) {
     let teeth = g.teeth.round().clamp(0.0, 1e6) as u32;
-    let Some(d) = solidcraft_engine::cmd::gear_diameters(g.module, teeth, g.pressure_angle, g.profile_shift, g.clearance, g.internal) else {
+    let Some(d) = tanit_engine::cmd::gear_diameters(g.module, teeth, g.pressure_angle, g.profile_shift, g.clearance, g.internal) else {
         return;
     };
     host.separator();
     let text = d.map(|v| format!("{v:.3} mm"));
     host.show([
-        Field::value("gear_pitch_diameter", solidcraft_ui_text::tr("gear.pitch_diameter"), &text[0]).target("dialog:gear:pitch_diameter"),
-        Field::value("gear_base_diameter", solidcraft_ui_text::tr("gear.base_diameter"), &text[1]).target("dialog:gear:base_diameter"),
-        Field::value("gear_tip_diameter", solidcraft_ui_text::tr("gear.tip_diameter"), &text[2]).target("dialog:gear:tip_diameter"),
-        Field::value("gear_root_diameter", solidcraft_ui_text::tr("gear.root_diameter"), &text[3]).target("dialog:gear:root_diameter"),
+        Field::value("gear_pitch_diameter", tanit_ui_text::tr("gear.pitch_diameter"), &text[0]).target("dialog:gear:pitch_diameter"),
+        Field::value("gear_base_diameter", tanit_ui_text::tr("gear.base_diameter"), &text[1]).target("dialog:gear:base_diameter"),
+        Field::value("gear_tip_diameter", tanit_ui_text::tr("gear.tip_diameter"), &text[2]).target("dialog:gear:tip_diameter"),
+        Field::value("gear_root_diameter", tanit_ui_text::tr("gear.root_diameter"), &text[3]).target("dialog:gear:root_diameter"),
     ]);
 }
 

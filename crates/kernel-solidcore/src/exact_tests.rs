@@ -7,8 +7,8 @@ use std::f64::consts::PI;
 
 use solidcore_record::brep::{Loop, Surface};
 use solidcore_record::{Loop2, Plane, Region2, Vec2, Vec3};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::ExactBound;
+use tanit_geom::prelude::*;
+use tanit_kernel_api::ExactBound;
 
 use super::{assemble, body_from_exact, exact_body, exact_exported};
 use crate::{Body, BoolOp, measure_mass};
@@ -108,7 +108,7 @@ fn an_exact_body_with_no_pcurves_has_them_made() {
     let mut exact = exact_body(&drilled).unwrap();
     for f in &mut exact.faces {
         for b in &mut f.bounds {
-            if let solidcraft_kernel_api::ExactBound::Edges { uses } = b {
+            if let tanit_kernel_api::ExactBound::Edges { uses } = b {
                 for u in uses {
                     u.pcurve = None;
                 }
@@ -126,7 +126,7 @@ fn an_exact_body_with_no_pcurves_has_them_made() {
 fn a_wrong_exact_body_is_refused_with_why() {
     let block = crate::box_solid(v(0.0, 0.0, 0.0), v(1.0, 1.0, 1.0)).unwrap();
     let mut exact = exact_body(&block).unwrap();
-    if let Some(solidcraft_kernel_api::ExactBound::Edges { uses }) = exact.faces.first_mut().and_then(|f| f.bounds.first_mut()) {
+    if let Some(tanit_kernel_api::ExactBound::Edges { uses }) = exact.faces.first_mut().and_then(|f| f.bounds.first_mut()) {
         uses.pop();
     }
     assert!(assemble(&exact).is_err(), "a face whose bound does not close");

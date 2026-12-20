@@ -4,7 +4,7 @@
 //! passes or installs (its icon set, glyphs, tab table, text and built-in themes) and returns what
 //! the user chose; nothing here reads an app's state.
 //! `Panel` owns card composition; rows own aligned label/control columns and retain egui focus.
-//! Geometry, typography and colours come from `solidcraft_theme::Tokens`. See `docs/ui-kit.md`.
+//! Geometry, typography and colours come from `tanit_theme::Tokens`. See `docs/ui-kit.md`.
 
 // Components: each takes plain data and returns the action chosen.
 pub mod app_bar;
@@ -72,7 +72,7 @@ mod intent;
 /// 3D mouse input independent of how the device is opened: HID report descriptors and reports,
 /// buttons and calibration (`solidcraft-space-mouse`), here so every host that draws with the kit
 /// reads devices the same way (#23205).
-pub use solidcraft_space_mouse as space_mouse;
+pub use tanit_space_mouse as space_mouse;
 mod keyboard_focus;
 mod layout;
 mod look_chain;

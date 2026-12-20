@@ -120,7 +120,7 @@ fn form(command: &str, labels: &[&str]) {
         let rect = scenario::rect_of(&format!("dialog:row:{label}")).unwrap_or_else(|| panic!("{command}: missing {label}"));
         assert_eq!(rect.height(), Tokens::get().control_height);
     }
-    let spec = solidcraft_engine::find_command(command).unwrap();
+    let spec = tanit_engine::find_command(command).unwrap();
     assert!(h.widget(spec.label).is_some(), "header uses command label");
     assert!(!spec.icon.is_empty());
     h.step(&json!({"click":{"handle":"dialog:cancel"}})).unwrap();
@@ -202,7 +202,7 @@ fn equation_curve_window_draws_and_reopens_on_its_formulas() {
 /// window reopens with it ticked, and unticking it reaches the curve too.
 #[test]
 fn equation_curve_window_gives_the_variable_its_ranges_unit() {
-    use solidcraft_engine::sketch::VariableUnit;
+    use tanit_engine::sketch::VariableUnit;
     let mut h = fixture();
     h.app.session.execute("parameters.add", &json!({"name": "a", "expression": "10 mm"})).unwrap();
     h.app.start("sketch.equation_curve");
@@ -216,7 +216,7 @@ fn equation_curve_window_gives_the_variable_its_ranges_unit() {
     *start = "a".into();
     *end = "3 * a".into();
     h.settle();
-    let handle = format!("dialog:{}", solidcraft_ui_text::tr_by_id("ui.equation_variable_unit"));
+    let handle = format!("dialog:{}", tanit_ui_text::tr_by_id("ui.equation_variable_unit"));
     h.step(&json!({"click": {"handle": handle}})).unwrap();
     h.settle();
     let Some(Kind::SketchModify(Mod::Equation { range_unit, .. })) = h.app.dialog.as_ref().map(|d| &d.kind) else { panic!("no equation window") };
@@ -525,7 +525,7 @@ fn project_dialog_takes_a_construction_point() {
     let sketch = &state.sketch(sketch).unwrap().sketch;
     assert_eq!(sketch.links.len(), 1);
     let point_id = h.app.session.doc.find_feature("Point1").unwrap().id;
-    assert_eq!(sketch.links[0].source, solidcraft_engine::sketch::LinkSource::ConstructionPoint { feature: point_id });
+    assert_eq!(sketch.links[0].source, tanit_engine::sketch::LinkSource::ConstructionPoint { feature: point_id });
     assert_eq!(sketch.link_points(&sketch.links[0].id).len(), 1);
 }
 
@@ -1283,8 +1283,8 @@ fn projection_dialog_preview_and_apply_keep_explicit_policy_and_displayed_copy()
         let expected = Some(vec![a1]);
         assert_eq!(h.app.session.doc.sketch(receiver).unwrap().link(link).unwrap().placement.as_ref().map(|p| p.source.clone()), expected);
         h.app.run("sketch.finish", json!({})).unwrap();
-        let mut reopened = solidcraft_engine::Session::default();
-        reopened.doc = solidcraft_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
+        let mut reopened = tanit_engine::Session::default();
+        reopened.doc = tanit_engine::doc::format::read(&h.app.session.doc.to_json()).unwrap().into();
         reopened.refresh();
         let st = reopened.model.state();
         let stored = st.sketch(receiver).unwrap().sketch.link(link).unwrap();
@@ -1611,7 +1611,7 @@ fn project_in_centerline_mode_makes_centerlines() {
 /// active sketch plane (#25287).
 #[test]
 fn include_3d_picks_and_includes_other_sketch_points_in_3d() {
-    use solidcraft_kernel::api::Vec3;
+    use tanit_kernel::api::Vec3;
     let mut h = Harness::new();
     let src = h.app.run("sketch.create", json!({"plane": "XY"})).unwrap()["sketch"].as_u64().unwrap();
     let pt_id = h.app.run("sketch.point", json!({"point": [25, 15]})).unwrap()["point"].as_str().unwrap().to_string();

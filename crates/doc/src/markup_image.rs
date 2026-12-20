@@ -1,6 +1,6 @@
 //! Review markup pictures (`markup.image`): each picture's bytes in the design, a part of the
 //! container of its own under `markups/`, the way a canvas keeps its image. The markup set beside
-//! the design (`solidcraft_io::markups`) keeps the threads and anchors and names each picture by
+//! the design (`tanit_io::markups`) keeps the threads and anchors and names each picture by
 //! its entry here; the design holds the bytes, never text.
 use std::collections::BTreeMap;
 

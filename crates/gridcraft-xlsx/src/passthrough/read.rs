@@ -699,7 +699,11 @@ fn scan_sheet(bytes: &[u8]) -> Option<SheetScan> {
 
 /// The `r:id` of an element (an `id` attribute with a namespace prefix).
 fn rel_id_attr(e: &BytesStart<'_>) -> Option<String> {
-    e.attributes().with_checks(false).flatten().find(|a| a.key.local_name().as_ref() == b"id" && a.key.prefix().is_some()).map(|a| String::from_utf8_lossy(&a.value).to_string())
+    e.attributes()
+        .with_checks(false)
+        .flatten()
+        .find(|a| a.key.local_name().as_ref() == b"id" && a.key.prefix().is_some())
+        .map(|a| String::from_utf8_lossy(&a.value).to_string())
 }
 
 fn push_fragment(out: &mut SheetScan, frag: &str, local: &str, decls: &[(String, String)]) {
@@ -1014,7 +1018,8 @@ fn map_start(e: &BytesStart<'_>, prefixes: &mut HashSet<String>, map: &mut dyn F
     for a in e.attributes().with_checks(false) {
         let a = a.ok()?;
         let key = a.key.as_ref();
-        let is_rel = !key.starts_with(b"xmlns") && a.key.prefix().is_some_and(|p| prefixes.contains(std::str::from_utf8(p.as_ref()).unwrap_or_default()));
+        let is_rel =
+            !key.starts_with(b"xmlns") && a.key.prefix().is_some_and(|p| prefixes.contains(std::str::from_utf8(p.as_ref()).unwrap_or_default()));
         if is_rel {
             let new = map(&String::from_utf8_lossy(&a.value))?;
             out.push_attribute(Attribute { key: QName(key), value: Cow::Owned(esc_attr(&new).into_bytes()) });
