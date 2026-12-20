@@ -534,3 +534,13 @@ status-bar/balanced-mode.svg,Balanced Mode,balanced
 status-bar/performance.svg,Max Performance,performance
 status-bar/perfermance.svg,Max Performance,perfermance
 status-bar/quality.svg,Max Quality,quality
+status-bar/battery_charging.svg,Battery Charging,-
+status-bar/battery_saver_off.svg,Battery Saver Off,-
+status-bar/battery_saver_on.svg,Battery Saver On,-
+status-bar/creative_mode.svg,Creative Mode,-
+status-bar/log.svg,Log,-
+status-bar/pointer_custom.svg,Custom Pointer,-
+status-bar/pointer_system.svg,System Pointer,-
+status-bar/suggestions_off.svg,Suggestions Off,-
+status-bar/suggestions_on.svg,Suggestions On,-
+status-bar/suggestions_smart.svg,Smart Suggestions,-
