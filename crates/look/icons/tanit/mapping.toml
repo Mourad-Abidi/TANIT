@@ -1,5 +1,13 @@
 # Current SolidCraft runtime IDs mapped to matching TANIT assets. [preserve] documents exceptions.
 [map]
+"document_settings" = "panels/browser-tree/document-settings/document-settings.svg"
+"doc_units" = "panels/browser-tree/document-settings/units.svg"
+"doc_precision" = "panels/browser-tree/document-settings/precision.svg"
+"doc_certify_geometry" = "panels/browser-tree/document-settings/certify-geometry.svg"
+"doc_parameters" = "panels/browser-tree/document-settings/parameters.svg"
+"design_properties" = "panels/browser-tree/document-settings/design-properties.svg"
+"named_views" = "panels/browser-tree/named-views/named-views.svg"
+"sample_plate" = "panels/browser-tree/sample-plate.svg"
 "balanced_mode" = "status-bar/balanced-mode.svg"
 "perfermance" = "status-bar/perfermance.svg"
 "performance" = "status-bar/performance.svg"

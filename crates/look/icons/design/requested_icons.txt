@@ -475,3 +475,11 @@ tanit_cursor_off	false
 suggestions_on	false
 suggestions_smart	false
 suggestions_off	false
+document_settings	false
+doc_units	false
+doc_precision	false
+doc_certify_geometry	false
+doc_parameters	false
+design_properties	false
+named_views	false
+sample_plate	false

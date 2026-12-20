@@ -1,1 +1,12 @@
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M6 2h9l5 5v15H6zM15 2v5h5"></path><circle cx="12" cy="15" r="2.4" stroke="rgb(46, 160, 67)"></circle></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Document Sheet -->
+  <path d="M16 8L40 8L50 18L50 52A4 4 0 0 1 46 56L16 56A4 4 0 0 1 12 52L12 12A4 4 0 0 1 16 8Z" stroke="currentColor" />
+  <path d="M40 8L40 18L50 18" stroke="currentColor" />
+  <!-- Modern Control Sliders -->
+  <path d="M20 28L42 28" stroke="currentColor" />
+  <path d="M20 38L42 38" stroke="currentColor" />
+  <path d="M20 48L34 48" stroke="currentColor" />
+  <!-- Active Toggle Knobs (#2EA043) -->
+  <path d="M27 25A3 3 0 1 0 27 31A3 3 0 1 0 27 25Z" fill="#2EA043" stroke="#2EA043" />
+  <path d="M36 35A3 3 0 1 0 36 41A3 3 0 1 0 36 35Z" fill="#2EA043" stroke="#2EA043" />
+</svg>

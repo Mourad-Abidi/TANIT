@@ -2477,11 +2477,12 @@ fn component_rows_inner(
     // A search never matches the design itself: it is the matches' parent, dimmed.
     let searching = app.tree.search.on();
     let colour_bar = component_colour_bar(app, id);
+    let icon = if id == 0 { "sample_plate" } else { "component" };
     let row = Row {
         depth,
         fold: Some(open),
         eye: (id != 0).then_some(visible),
-        icon: "component",
+        icon,
         label: name,
         name: true,
         rename: true,
@@ -2945,7 +2946,7 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
     let r = node_row(
         rows,
         Spec { key, ..Default::default() },
-        Row { depth, fold: Some(open), icon: "settings", label: "Document Settings", ..Default::default() },
+        Row { depth, fold: Some(open), icon: "document_settings", label: "Document Settings", ..Default::default() },
     );
     if r.fold || r.clicked {
         toggle(app, key, false);
@@ -2955,7 +2956,7 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
     }
     let units = format!("Units: {}", app.session.doc.units);
     let r =
-        node_row(rows, Spec { key: "units", ..Default::default() }, Row { depth: depth + 1, icon: "settings", label: &units, ..Default::default() });
+        node_row(rows, Spec { key: "units", ..Default::default() }, Row { depth: depth + 1, icon: "doc_units", label: &units, ..Default::default() });
     if let Some(p) = r.secondary {
         crate::context_menu::open_for(app, p, Target::Units);
     } else if r.clicked
@@ -2969,7 +2970,7 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
         crate::prefs::unit_scale(&app.session.doc.units).1,
         format_args!("{:.*}", usize::from(app.preferences.angle_decimals), 0.0)
     );
-    if node_row(rows, Spec { key: "precision", ..Default::default() }, Row { depth: depth + 1, icon: "settings", label: &prec, ..Default::default() })
+    if node_row(rows, Spec { key: "precision", ..Default::default() }, Row { depth: depth + 1, icon: "doc_precision", label: &prec, ..Default::default() })
         .clicked
     {
         if app.prefs_window.shell.open {
@@ -2985,7 +2986,7 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
     if node_row(
         rows,
         Spec { key: "certify_geometry", ..Default::default() },
-        Row { depth: depth + 1, icon: "settings", label, tip: Some(tip), ..Default::default() },
+        Row { depth: depth + 1, icon: "doc_certify_geometry", label, tip: Some(tip), ..Default::default() },
     )
     .clicked
         && let Err(e) = app.run("document.certify_geometry", json!({ "on": !certify }))
@@ -2993,7 +2994,7 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
         app.set_status(e, true);
     }
     let params = format!("Parameters ({})", app.session.doc.params.len());
-    if node_row(rows, Spec { key: "params", ..Default::default() }, Row { depth: depth + 1, icon: "params", label: &params, ..Default::default() })
+    if node_row(rows, Spec { key: "params", ..Default::default() }, Row { depth: depth + 1, icon: "doc_parameters", label: &params, ..Default::default() })
         .clicked
     {
         if app.params.is_some() {
@@ -3005,7 +3006,7 @@ fn doc_settings(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize) {
     if node_row(
         rows,
         Spec { key: "design_properties", ..Default::default() },
-        Row { depth: depth + 1, icon: "settings", label: "Design Properties", ..Default::default() },
+        Row { depth: depth + 1, icon: "design_properties", label: "Design Properties", ..Default::default() },
     )
     .clicked
     {
@@ -3194,7 +3195,7 @@ fn named_view_rows(app: &mut SolveApp, rows: &mut Rows<'_>, depth: usize, acts: 
     let r = node_row(
         rows,
         Spec { key, ..Default::default() },
-        Row { depth, fold: Some(open), icon: "folder", label: "Named Views", ..Default::default() },
+        Row { depth, fold: Some(open), icon: "named_views", label: "Named Views", ..Default::default() },
     );
     if r.fold || r.clicked {
         toggle(app, key, false);

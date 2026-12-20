@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Function 'f' -->
+  <path d="M33 13C28 13 25 16 24 22L18 48C17 52 14 54 11 54" stroke="currentColor" />
+  <path d="M15 28L31 28" stroke="currentColor" />
+  <!-- Variable 'x' (#2EA043) -->
+  <path d="M36 36L51 51" stroke="#2EA043" />
+  <path d="M51 36L36 51" stroke="#2EA043" />
+</svg>

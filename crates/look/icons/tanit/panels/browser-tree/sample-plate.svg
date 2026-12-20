@@ -1,1 +1,13 @@
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8.5" stroke="rgb(46, 160, 67)"></circle><circle cx="12" cy="12" r="4" fill="rgb(46, 160, 67)" stroke="none"></circle></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Secondary Assembly Blocks -->
+  <path d="M18 30L30 37L30 50L18 57L6 50L6 37Z" stroke="currentColor" />
+  <path d="M6 37L18 44L30 37" stroke="currentColor" />
+  <path d="M18 44L18 57" stroke="currentColor" />
+  <path d="M46 30L58 37L58 50L46 57L34 50L34 37Z" stroke="currentColor" />
+  <path d="M34 37L46 44L58 37" stroke="currentColor" />
+  <path d="M46 44L46 57" stroke="currentColor" />
+  <!-- Primary Active Top Block (#2EA043) -->
+  <path d="M32 7L46 15L46 30L32 38L18 30L18 15Z" fill="#2EA043" fill-opacity="0.18" stroke="#2EA043" />
+  <path d="M18 15L32 23L46 15" stroke="#2EA043" />
+  <path d="M32 23L32 38" stroke="#2EA043" />
+</svg>

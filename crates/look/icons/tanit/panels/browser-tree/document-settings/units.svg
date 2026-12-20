@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Rounded Ruler Capsule -->
+  <path d="M12 18L52 18A5 5 0 0 1 57 23L57 41A5 5 0 0 1 52 46L12 46A5 5 0 0 1 7 41L7 23A5 5 0 0 1 12 18Z" stroke="currentColor" />
+  <!-- Minor Ticks -->
+  <path d="M24 18L24 27" stroke="currentColor" />
+  <path d="M40 18L40 27" stroke="currentColor" />
+  <!-- Major Measurement Ticks (#2EA043) -->
+  <path d="M16 18L16 32" stroke="#2EA043" />
+  <path d="M32 18L32 35" stroke="#2EA043" />
+  <path d="M48 18L48 32" stroke="#2EA043" />
+</svg>
