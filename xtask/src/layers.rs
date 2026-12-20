@@ -156,6 +156,20 @@ pub const TABLE: &[(&str, Class)] = &[
     ("window-gpu", Class::Shared),
     // the views of a design as plain data: kinds, the set a design keeps open, the saved form (no UI toolkit)
     ("views", Class::Shared),
+    ("gridcraft-calc", Class::Shared),
+    ("gridcraft-chart", Class::Shared),
+    ("gridcraft-core", Class::Shared),
+    ("gridcraft-dax", Class::Shared),
+    ("gridcraft-engine", Class::Shared),
+    ("gridcraft-formula", Class::Shared),
+    ("gridcraft-functions", Class::Shared),
+    ("gridcraft-math", Class::Shared),
+    ("gridcraft-mcp", Class::Shared),
+    ("gridcraft-model", Class::Shared),
+    ("gridcraft-numfmt", Class::Shared),
+    ("gridcraft-pdf", Class::Shared),
+    ("gridcraft-sandbox", Class::Shared),
+    ("gridcraft-xlsx", Class::Shared),
     // apps and tooling
     ("tanit", Class::Exempt),
     ("cli", Class::Exempt),
@@ -225,7 +239,7 @@ pub const TOOLKIT_FREE: &[&str] = &["color", "control", "panel-layout", "ui-inte
 pub const UI_MIN_LAYER: u8 = 5;
 
 pub fn short_name(pkg: &str) -> &str {
-    pkg.strip_prefix("solidcraft-").unwrap_or(pkg)
+    pkg.strip_prefix("solidcraft-").or_else(|| pkg.strip_prefix("tanit-")).unwrap_or(pkg)
 }
 
 pub fn classify(pkg: &str) -> Option<Class> {

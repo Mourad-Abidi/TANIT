@@ -140,6 +140,27 @@ const FIXED_ARRAYS: &[(&str, &str)] = &[
     ("crates/ui-egui/src/space_mouse_calibration.rs", "STEP_PROMPTS"), // Labels for the twelve fixed calibration motions.
     ("crates/ui-egui/src/space_mouse_calibration.rs", "TRACKBALL_PROMPTS"), // Trackball labels indexed by the same twelve motions.
     ("crates/viewport/src/app_icon.rs", "FACES"),              // Fixed five-face application mark geometry.
+    ("crates/gridcraft-core/src/value.rs", "ALL"),
+    ("crates/gridcraft-dax/src/functions.rs", "AGGREGATION"),
+    ("crates/gridcraft-dax/src/functions.rs", "ALL"),
+    ("crates/gridcraft-engine/src/cmd/data/validation.rs", "OPERATORS"),
+    ("crates/gridcraft-engine/src/cmd/wordart.rs", "STYLES"),
+    ("crates/gridcraft-functions/src/stat/distributions.rs", "TABLE"),
+    ("crates/gridcraft-model/src/paper.rs", "ALIASES"),
+    ("crates/gridcraft-model/src/paper.rs", "PAPERS"),
+    ("crates/gridcraft-numfmt/src/calendar.rs", "HIJRI_MONTHS"),
+    ("crates/gridcraft-pdf/src/lib.rs", "ALL"),
+    ("crates/gridcraft-pdf/src/metrics.rs", "LATIN_EXT_A"),
+    ("crates/gridcraft-pdf/src/symbol.rs", "WIDTHS"),
+    ("crates/gridcraft-ui-egui/src/dialogs/charts.rs", "ALL_CHARTS"),
+    ("crates/gridcraft-ui-egui/src/function_library.rs", "CATEGORIES"),
+    ("crates/gridcraft-ui-egui/src/i18n.rs", "ALL"),
+    ("crates/gridcraft-ui-egui/src/theme/font_fallback.rs", "LINUX_CJK_DIRS"),
+    ("crates/gridcraft-xlsx/src/chart.rs", "DASHES"),
+    ("crates/gridcraft-xlsx/src/pivot.rs", "CUSTOM_SUBTOTALS"),
+    ("crates/gridcraft-xlsx/src/tables.rs", "BUILTIN_FORMATS"),
+    ("crates/gridcraft-xlsx/src/tables.rs", "PAPERS"),
+    ("crates/gridcraft-xlsx/src/theme.rs", "SLOTS"),
 ];
 
 fn test_only(attrs: &[syn::Attribute]) -> bool {
