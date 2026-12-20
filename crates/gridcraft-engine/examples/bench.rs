@@ -8,7 +8,7 @@
 //! history, graph update and recalculation). Results are checked so a scenario that silently
 //! stopped recalculating fails instead of getting fast.
 
-#![allow(clippy::disallowed_methods)] // a native-only benchmark: wasm never runs it
+#![allow(clippy::disallowed_methods, clippy::print_stderr)] // a native-only benchmark: wasm never runs it
 
 use std::time::{Duration, Instant};
 
