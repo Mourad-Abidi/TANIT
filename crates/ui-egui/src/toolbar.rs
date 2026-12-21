@@ -9578,5 +9578,4 @@ mod persistent_ribbon_tests {
         }
         all.into_iter().filter(|s| r.intersects(s.visual_bounding_rect())).collect()
     }
-
-... [truncated for diff preview]
+}

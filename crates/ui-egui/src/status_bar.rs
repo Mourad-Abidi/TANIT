@@ -391,10 +391,8 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Sample system metrics based on power profile refresh frequency
     let refresh_secs = app.power_profile.effective_status_bar_refresh_secs(app.preferences.status_bar_refresh_secs);
     let now = Instant::now();
-    let should_sample = LAST_SAMPLE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .is_none_or(|last| now.duration_since(last) >= Duration::from_secs_f32(refresh_secs));
+    let should_sample =
+        LAST_SAMPLE.lock().unwrap_or_else(|e| e.into_inner()).is_none_or(|last| now.duration_since(last) >= Duration::from_secs_f32(refresh_secs));
     if should_sample {
         *LAST_SAMPLE.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
         let mut sampler_guard = SAMPLER.lock().unwrap_or_else(|e| e.into_inner());
