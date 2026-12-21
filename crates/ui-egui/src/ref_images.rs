@@ -598,7 +598,7 @@ mod codec_tests {
         assert_eq!(super::gpu_images(&h.app).len(), 1, "with the others see-through the image stays");
         h.app.preferences.isolate_others = IsolateShow::Hidden;
         // The image being edited stays in sight.
-        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::new(&h.app, id, false));
+        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::new(&h.app, id.into(), false));
         assert_eq!(super::gpu_images(&h.app).len(), 1);
         h.app.tree.canvas_panel = None;
 
@@ -698,7 +698,7 @@ mod codec_tests {
         assert_eq!(images.len(), 1);
         assert!(images[0].region.as_deref().is_some_and(Vec::is_empty), "off its face, none of the decal is drawn");
 
-        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::new(&h.app, id, false));
+        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::new(&h.app, id.into(), false));
         let images = super::gpu_images(&h.app);
         assert_eq!(images.len(), 1);
         assert!(images[0].region.is_none(), "the decal being edited shows whole");

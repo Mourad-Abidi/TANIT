@@ -750,7 +750,7 @@ fn render_gridcraft_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, st
                     });
                 }
                 _ => {
-                    ui.label(egui::RichText::new(&format!("{} Tools", state.active_tab)).color(tk.text_dim));
+                    ui.label(egui::RichText::new(format!("{} Tools", state.active_tab)).color(tk.text_dim));
                 }
             }
         });
@@ -1009,8 +1009,7 @@ fn render_sheet_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, sheet_nam
         ui.add_space(4.0);
 
         // Active Sheet Tab
-        let btn = ui.add(egui::Button::new(egui::RichText::new(sheet_name).strong().color(tk.accent)).frame(false));
-        if btn.clicked() {}
+        let _btn = ui.add(egui::Button::new(egui::RichText::new(sheet_name).strong().color(tk.accent)).frame(false));
 
         let wb = active_workbook_mut(app);
         for (idx, sh) in wb.sheets.iter().enumerate() {
@@ -1030,7 +1029,7 @@ fn render_sheet_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, sheet_nam
 
         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
             ui.add_space(16.0);
-            ui.label(egui::RichText::new(&format!("{:.0}%", state.zoom_level * 100.0)).small().color(tk.text_dim));
+            ui.label(egui::RichText::new(format!("{:.0}%", state.zoom_level * 100.0)).small().color(tk.text_dim));
             ui.add_space(8.0);
             ui.label(egui::RichText::new("DATA Module · GridCraft").small().color(tk.text_dim));
         });

@@ -543,7 +543,7 @@ fn group_ancestors_are_open(app: &SolveApp, groups: &[tanit_engine::doc::Timelin
 fn group_first_feature(
     groups: &[tanit_engine::doc::TimelineGroup],
     features: &[(u64, String, &'static str, bool, &'static str, TimelineKind)],
-    id: u64,
+    id: tanit_engine::doc::ObjectId,
 ) -> Option<usize> {
     let group = groups.iter().find(|group| group.id == id)?;
     let direct = group.features.iter().filter_map(|feature| features.iter().position(|item| item.0 == *feature)).min();
@@ -556,7 +556,7 @@ fn group_first_feature(
 fn group_last_feature(
     groups: &[tanit_engine::doc::TimelineGroup],
     features: &[(u64, String, &'static str, bool, &'static str, TimelineKind)],
-    id: u64,
+    id: tanit_engine::doc::ObjectId,
 ) -> Option<usize> {
     let group = groups.iter().find(|group| group.id == id)?;
     let direct = group.features.iter().filter_map(|feature| features.iter().position(|item| item.0 == *feature)).max();
@@ -569,7 +569,7 @@ fn group_last_feature(
 fn group_position(
     groups: &[tanit_engine::doc::TimelineGroup],
     features: &[(u64, String, &'static str, bool, &'static str, TimelineKind)],
-    id: u64,
+    id: tanit_engine::doc::ObjectId,
 ) -> Option<usize> {
     let mut current = Some(id);
     for _ in 0..groups.len() {
@@ -617,10 +617,10 @@ fn visible_order(
     let mut shown = std::collections::BTreeSet::new();
     for (index, (id, ..)) in features.iter().enumerate() {
         let mut at_index: Vec<_> = groups.iter().filter(|group| group_position(groups, features, group.id) == Some(index)).collect();
-        at_index.sort_by_key(|group| group_path(groups, group.id));
+        at_index.sort_by_key(|group| group_path(groups, group.id.get()));
         for group in at_index {
-            if group_ancestors_are_open(app, groups, group.id) && shown.insert(group.id) {
-                order.push(TimelineItem::Group(group.id));
+            if group_ancestors_are_open(app, groups, group.id.get()) && shown.insert(group.id.get()) {
+                order.push(TimelineItem::Group(group.id.get()));
             }
         }
         // A listed sketch follows the feature built from it.
@@ -634,11 +634,11 @@ fn visible_order(
             }
         }
     }
-    let mut trailing: Vec<_> = groups.iter().filter(|group| !shown.contains(&group.id)).collect();
-    trailing.sort_by_key(|group| (group_position(groups, features, group.id).unwrap_or(usize::MAX), group_path(groups, group.id)));
+    let mut trailing: Vec<_> = groups.iter().filter(|group| !shown.contains(&group.id.get())).collect();
+    trailing.sort_by_key(|group| (group_position(groups, features, group.id).unwrap_or(usize::MAX), group_path(groups, group.id.get())));
     for group in trailing {
-        if group_ancestors_are_open(app, groups, group.id) && shown.insert(group.id) {
-            order.push(TimelineItem::Group(group.id));
+        if group_ancestors_are_open(app, groups, group.id.get()) && shown.insert(group.id.get()) {
+            order.push(TimelineItem::Group(group.id.get()));
         }
     }
     order
@@ -1575,7 +1575,7 @@ mod tests {
         let source = harness.app.session.doc.timeline_groups.iter().find(|entry| entry.id == group).unwrap();
         let target = harness.app.session.doc.timeline_groups.iter().find(|entry| entry.id == destination).unwrap();
         let loose = harness.app.session.doc.find_feature("Loose").unwrap().id;
-        assert_eq!(source.parent, Some(destination), "the selected folder should nest in the drop target");
+        assert_eq!(source.parent, Some(destination.into()), "the selected folder should nest in the drop target");
         assert!(target.features.contains(&loose), "the selected feature should move into the drop target");
     }
 
@@ -1585,10 +1585,10 @@ mod tests {
         let at_end = VerticalSlot { y: 60.0, position: 2, group: None, indent_group: Some(3) };
         let folder_rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(200.0, 20.0));
         let groups = vec![
-            tanit_engine::doc::TimelineGroup { id: 1, name: "Outer".into(), parent: None, features: vec![], joints: vec![] },
-            tanit_engine::doc::TimelineGroup { id: 2, name: "Middle".into(), parent: Some(1), features: vec![], joints: vec![] },
-            tanit_engine::doc::TimelineGroup { id: 3, name: "Inner".into(), parent: Some(2), features: vec![], joints: vec![] },
-            tanit_engine::doc::TimelineGroup { id: 7, name: "Target".into(), parent: None, features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 1u64.into(), name: "Outer".into(), parent: None, features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 2u64.into(), name: "Middle".into(), parent: Some(1u64.into()), features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 3u64.into(), name: "Inner".into(), parent: Some(2u64.into()), features: vec![], joints: vec![] },
+            tanit_engine::doc::TimelineGroup { id: 7u64.into(), name: "Target".into(), parent: None, features: vec![], joints: vec![] },
         ];
 
         assert_eq!(
@@ -1711,7 +1711,7 @@ mod tests {
         assert_eq!(harness.app.session.doc.timeline_groups.first().map(|group| group.name.as_str()), Some("Renamed"));
 
         let group = harness.app.session.doc.timeline_groups.first().unwrap().id;
-        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group), pos2(0.0, 0.0));
+        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group.get()), pos2(0.0, 0.0));
         harness.frames(2);
         assert!(handle_at("timeline-folder-rename:Renamed").is_some(), "folder rename did not stay in the folder row");
         harness.step(&json!({"text": "Again"})).unwrap();
@@ -1719,7 +1719,7 @@ mod tests {
         assert_eq!(harness.app.session.doc.timeline_groups.first().map(|group| group.name.as_str()), Some("Again"));
 
         // A name the command refuses keeps the editor open and says why.
-        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group), pos2(0.0, 0.0));
+        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group.get()), pos2(0.0, 0.0));
         harness.frames(2);
         harness.step(&json!({"text": "x".repeat(200)})).unwrap();
         harness.step(&json!({"key": "Enter"})).unwrap();
@@ -2567,9 +2567,9 @@ mod tests {
     fn tangled_folders(h: &mut Harness) {
         let ids: Vec<u64> = h.app.session.doc.features.iter().map(|feature| feature.id).collect();
         let group = |id: u64, name: &str, parent: Option<u64>, features: Vec<u64>, joints: Vec<u64>| tanit_engine::doc::TimelineGroup {
-            id,
+            id: id.into(),
             name: name.into(),
-            parent,
+            parent: parent.map(Into::into),
             features,
             joints,
         };
@@ -2606,14 +2606,14 @@ mod tests {
             );
         }
         for (at, group) in groups.iter().enumerate() {
-            assert_eq!(table.depth[at], group_depth(groups, group.id), "{}", group.name);
+            assert_eq!(table.depth[at], group_depth(groups, group.id.get()), "{}", group.name);
             assert_eq!(table.first[at], group_first_feature(groups, features, group.id), "{}", group.name);
             assert_eq!(table.position[at], group_position(groups, features, group.id), "{}", group.name);
             assert_eq!(table.end[at], group_last_feature(groups, features, group.id).map_or(n, |index| index + 1), "{}", group.name);
-            assert_eq!(table.contents[at], folder_features(app, &[group.id]), "{}", group.name);
+            assert_eq!(table.contents[at], folder_features(app, &[group.id.get()]), "{}", group.name);
             let joints: Vec<u64> = groups
                 .iter()
-                .filter(|candidate| candidate.id == group.id || group_is_descendant(groups, candidate.id, group.id))
+                .filter(|candidate| candidate.id == group.id || group_is_descendant(groups, candidate.id.get(), group.id.get()))
                 .flat_map(|group| group.joints.iter().copied())
                 .collect();
             assert_eq!(table.joints[at], joints, "{}", group.name);
@@ -2621,18 +2621,18 @@ mod tests {
         let index_of = |group: &tanit_engine::doc::TimelineGroup| groups.iter().position(|candidate| std::ptr::eq(candidate, group)).unwrap();
         for index in 0..n {
             let mut at_index: Vec<_> = groups.iter().filter(|group| group_position(groups, features, group.id) == Some(index)).collect();
-            at_index.sort_by_key(|group| group_path(groups, group.id));
+            at_index.sort_by_key(|group| group_path(groups, group.id.get()));
             assert_eq!(table.starting[index], at_index.into_iter().map(index_of).collect::<Vec<_>>(), "headers before {index}");
             let mut ending: Vec<_> = groups.iter().filter(|group| group_last_feature(groups, features, group.id) == Some(index)).collect();
-            ending.sort_by_key(|group| std::cmp::Reverse(group_depth(groups, group.id)));
+            ending.sort_by_key(|group| std::cmp::Reverse(group_depth(groups, group.id.get())));
             assert_eq!(table.ending[index], ending.into_iter().map(index_of).collect::<Vec<_>>(), "folders ending at {index}");
         }
         let mut trailing: Vec<_> = groups.iter().collect();
-        trailing.sort_by_key(|group| (group_position(groups, features, group.id).unwrap_or(usize::MAX), group_path(groups, group.id)));
+        trailing.sort_by_key(|group| (group_position(groups, features, group.id).unwrap_or(usize::MAX), group_path(groups, group.id.get())));
         assert_eq!(table.trailing, trailing.into_iter().map(index_of).collect::<Vec<_>>());
         // Every combination of closed folders (and a stale key for the missing parent), with
         // and without the listed sketches shown.
-        let keys: Vec<String> = groups.iter().map(|group| group.id).chain([4242]).map(|id| format!("timeline_group:{id}")).collect();
+        let keys: Vec<String> = groups.iter().map(|group| group.id.get()).chain([4242]).map(|id| format!("timeline_group:{id}")).collect();
         let hosts: Vec<String> = table.rows.rows.iter().filter(|row| !row.listed.is_empty()).map(|row| sketches_key(row.feature)).collect();
         let kept = (h.app.tree.history_folds.clone(), h.app.tree.expanded.clone());
         for closed in 0..(1u32 << keys.len()) {
@@ -2646,8 +2646,8 @@ mod tests {
                 let folds = table.folds(app);
                 assert_eq!(table.visible_order(&folds), visible_order(app, features, groups, &table.rows), "closed {closed:b}, hosts {open_hosts}");
                 for group in groups {
-                    assert_eq!(table.is_open(&folds, group.id), group_is_open(app, groups, group.id), "{}", group.name);
-                    assert_eq!(table.ancestors_open(&folds, group.id), group_ancestors_are_open(app, groups, group.id), "{}", group.name);
+                    assert_eq!(table.is_open(&folds, group.id.get()), group_is_open(app, groups, group.id.get()), "{}", group.name);
+                    assert_eq!(table.ancestors_open(&folds, group.id.get()), group_ancestors_are_open(app, groups, group.id.get()), "{}", group.name);
                 }
             }
         }
@@ -2847,9 +2847,9 @@ mod tests {
                     next += 1;
                     let parent = if k % 4 == 3 { previous } else { None };
                     doc.timeline_groups.push(tanit_engine::doc::TimelineGroup {
-                        id,
+                        id: id.into(),
                         name: format!("Folder {k}"),
-                        parent,
+                        parent: parent.map(Into::into),
                         features: chunk.to_vec(),
                         joints: Vec::new(),
                     });

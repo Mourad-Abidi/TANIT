@@ -826,7 +826,7 @@ fn attrs(e: &BytesStart) -> HashMap<String, String> {
     let mut m = HashMap::new();
     for a in e.attributes().flatten() {
         let k = String::from_utf8_lossy(a.key.local_name().as_ref()).to_string();
-        let v = a.unescape_value().map(|v| v.to_string()).unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
+        let v = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map(|v| v.to_string()).unwrap_or_else(|_| String::from_utf8_lossy(&a.value).to_string());
         m.insert(k, v);
     }
     m
@@ -836,7 +836,7 @@ fn attrs(e: &BytesStart) -> HashMap<String, String> {
 /// on plain numeric values.
 fn parse_attr_f64(a: &Attribute<'_>) -> Option<f64> {
     if a.value.iter().any(|&b| matches!(b, b'&' | b'\r' | b'\n' | b'\t')) {
-        a.unescape_value().ok()?.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+        a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok()?.trim().parse::<f64>().ok().filter(|v| v.is_finite())
     } else {
         std::str::from_utf8(&a.value).ok()?.trim().parse::<f64>().ok().filter(|v| v.is_finite())
     }
@@ -846,7 +846,7 @@ fn parse_attr_f64(a: &Attribute<'_>) -> Option<f64> {
 /// integer values.
 fn parse_attr_u32(a: &Attribute<'_>) -> Option<u32> {
     if a.value.iter().any(|&b| matches!(b, b'&' | b'\r' | b'\n' | b'\t')) {
-        a.unescape_value().ok()?.trim().parse::<u32>().ok()
+        a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok()?.trim().parse::<u32>().ok()
     } else {
         std::str::from_utf8(&a.value).ok()?.trim().parse::<u32>().ok()
     }

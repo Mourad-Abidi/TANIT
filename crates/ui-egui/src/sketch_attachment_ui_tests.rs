@@ -298,6 +298,7 @@ fn nested_anchor_saved_fixed_conversion_preserves_rotated_second_author_plane() 
         direction_only: false,
         pivot: None,
         through_axis: false,
+        auto_base: false,
     };
     h.app.session = tanit_engine::Session::new(document);
     let raw = h.app.session.doc.sketch(id).unwrap().clone();

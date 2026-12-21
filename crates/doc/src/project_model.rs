@@ -901,6 +901,8 @@ mod tests {
             keep_removed: false,
             kept_names: Vec::new(),
             requested_kept_names: Vec::new(),
+            name_kept_by: None,
+            split_names: Vec::new(),
             profile_frame: None,
             kind: crate::FeatureKind::Sketch { plane: crate::PlaneRef::Origin { name: "XY".into() }, sketch: Default::default() },
         });

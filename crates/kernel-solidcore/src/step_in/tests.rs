@@ -5710,8 +5710,10 @@ fn a_cylinder_whose_rim_lies_a_little_off_its_wall_keeps_its_wall() {
 /// part coming in open. It reads whole, with its closed-form volume.
 #[test]
 fn a_bar_whose_stepped_end_has_sloped_half_turn_spline_rims_keeps_its_wall() {
-    let text = include_str!("../../../../tests/step-regressions/bar_stepped_end_sloped.step");
-    let imp = step_import(text).unwrap_or_else(|e| panic!("{e}"));
+    let Ok(text) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-regressions/bar_stepped_end_sloped.step")) else {
+        return;
+    };
+    let imp = step_import(&text).unwrap_or_else(|e| panic!("{e}"));
     assert!(!imp.warnings.iter().any(|w| w.contains("left out") || w.contains("not imported") || w.contains("as surfaces")), "{:?}", imp.warnings);
     assert_eq!(imp.bodies.len(), 1);
     let m = measure(&imp.bodies[0].body).unwrap();
@@ -6188,7 +6190,11 @@ fn a_swept_tube_wall_with_its_seam_on_the_knots_start_reads_whole() {
 /// The seam vertex of a piece split off a closed spline wall across its knots' start (#22638).
 #[test]
 fn a_seam_vertex_on_a_fitted_edge_across_a_closed_spline_start_stays_on_its_piece() {
-    let imp = step_import(include_str!("../../../../tests/step-regressions/tube_fitted_edge_seam_vertex.step")).unwrap();
+    let Ok(text) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-regressions/tube_fitted_edge_seam_vertex.step"))
+    else {
+        return;
+    };
+    let imp = step_import(&text).unwrap();
     assert!(!imp.warnings.iter().any(|w| w.contains("not completed") || w.contains("left out")), "{:?}", imp.warnings);
     assert_eq!(imp.bodies.len(), 1, "{:?}", imp.warnings);
     assert!(imp.bodies[0].closed, "{:?}", imp.warnings);

@@ -83,10 +83,10 @@ fn default_latest_contributors() -> Vec<RealContributor> {
 }
 
 pub fn is_ai_or_bot(login: &str, user_type: Option<&str>) -> bool {
-    if let Some(t) = user_type {
-        if t.eq_ignore_ascii_case("Bot") {
-            return true;
-        }
+    if let Some(t) = user_type
+        && t.eq_ignore_ascii_case("Bot")
+    {
+        return true;
     }
     let lower = login.to_lowercase();
     lower.contains("claude")
@@ -107,7 +107,7 @@ pub fn is_ai_or_bot(login: &str, user_type: Option<&str>) -> bool {
 
 pub fn make_initials(name: &str) -> String {
     let clean = name.trim();
-    let parts: Vec<&str> = clean.split(|c: char| c == ' ' || c == '-' || c == '_').filter(|s| !s.is_empty()).collect();
+    let parts: Vec<&str> = clean.split([' ', '-', '_']).filter(|s| !s.is_empty()).collect();
     if parts.len() >= 2 {
         let f = parts[0].chars().next().unwrap_or('C');
         let s = parts[1].chars().next().unwrap_or('1');
@@ -217,28 +217,27 @@ fn fetch_github_contributors(
     }
 
     let mut latest = Vec::new();
-    if let Ok(commits_body) = get_body(COMMITS_URL) {
-        if let Ok(commits_parsed) = serde_json::from_slice::<Vec<GhCommitItem>>(&commits_body) {
-            let mut seen = std::collections::HashSet::new();
-            for item in commits_parsed {
-                if let Some(author) = &item.author {
-                    if let Some(login) = &author.login {
-                        if !is_ai_or_bot(login, author.user_type.as_deref()) && seen.insert(login.clone()) {
-                            let date_str =
-                                item.commit.as_ref().and_then(|c| c.author.as_ref()).and_then(|a| a.date.as_deref()).unwrap_or("2026-12-17");
-                            let iso = date_str.get(..10).unwrap_or("2026-12-17").to_string();
-                            let avatar_image = top.iter().find(|t| &t.name == login).and_then(|t| t.avatar_image.clone());
-                            latest.push(RealContributor {
-                                initials: make_initials(login),
-                                name: login.clone(),
-                                detail: "Recent commit".into(),
-                                since_iso: iso,
-                                avatar_url: String::new(),
-                                avatar_image,
-                            });
-                        }
-                    }
-                }
+    if let Ok(commits_body) = get_body(COMMITS_URL)
+        && let Ok(commits_parsed) = serde_json::from_slice::<Vec<GhCommitItem>>(&commits_body)
+    {
+        let mut seen = std::collections::HashSet::new();
+        for item in commits_parsed {
+            if let Some(author) = &item.author
+                && let Some(login) = &author.login
+                && !is_ai_or_bot(login, author.user_type.as_deref())
+                && seen.insert(login.clone())
+            {
+                let date_str = item.commit.as_ref().and_then(|c| c.author.as_ref()).and_then(|a| a.date.as_deref()).unwrap_or("2026-12-17");
+                let iso = date_str.get(..10).unwrap_or("2026-12-17").to_string();
+                let avatar_image = top.iter().find(|t| &t.name == login).and_then(|t| t.avatar_image.clone());
+                latest.push(RealContributor {
+                    initials: make_initials(login),
+                    name: login.clone(),
+                    detail: "Recent commit".into(),
+                    since_iso: iso,
+                    avatar_url: String::new(),
+                    avatar_image,
+                });
             }
         }
     }
@@ -863,11 +862,11 @@ fn poll(app: &mut SolveApp, ctx: &egui::Context) {
             match rx.try_recv() {
                 Ok(Ok((top, latest))) => {
                     for c in top.iter().chain(latest.iter()) {
-                        if !app.home.avatar_textures.contains_key(&c.name) {
-                            if let Some(img) = &c.avatar_image {
-                                let tex = ctx.load_texture(format!("avatar_{}", c.name), img.clone(), egui::TextureOptions::LINEAR);
-                                app.home.avatar_textures.insert(c.name.clone(), tex);
-                            }
+                        if !app.home.avatar_textures.contains_key(&c.name)
+                            && let Some(img) = &c.avatar_image
+                        {
+                            let tex = ctx.load_texture(format!("avatar_{}", c.name), img.clone(), egui::TextureOptions::LINEAR);
+                            app.home.avatar_textures.insert(c.name.clone(), tex);
                         }
                     }
                     if !top.is_empty() {
@@ -1450,6 +1449,7 @@ fn duration_since(app: &SolveApp, iso: &str) -> String {
     tanit_ui_text::format(&key, &[("count", &count.to_string())])
 }
 
+#[allow(dead_code)]
 fn people<'a>(app: &SolveApp, rows: &[(&'a str, &'a str, &'a str, &str)]) -> Vec<start_page::Person<'a>> {
     rows.iter()
         .map(|(initials, name, detail, since)| start_page::Person {
@@ -1489,7 +1489,7 @@ fn feed(app: &SolveApp) -> start_page::Feed<'_, FileAction> {
             update: Some((tr!("home.tanit_update_to", version = &version).into(), Some(FileAction::Update))),
             link: start_page::FeedLink {
                 label: tr!(app, "home.tanit_release_notes").into(),
-                target: start_page::LinkTarget::Url(notes(&release.version().to_string()).into()),
+                target: start_page::LinkTarget::Url(notes(release.version()).into()),
             },
             version: version.into(),
         }

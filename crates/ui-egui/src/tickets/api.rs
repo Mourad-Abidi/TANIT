@@ -27,10 +27,9 @@ pub const TANIT_GITHUB_REPO: &str = "https://github.com/Tanit-Engineering/TANIT"
 pub fn api_key() -> String {
     #[cfg(not(target_arch = "wasm32"))]
     if let Ok(key) = std::env::var("TANIT_SUPABASE_KEY").or_else(|_| std::env::var("SUPABASE_SECRET_KEY")).or_else(|_| std::env::var("SUPABASE_KEY"))
+        && !key.trim().is_empty()
     {
-        if !key.trim().is_empty() {
-            return key.trim().to_string();
-        }
+        return key.trim().to_string();
     }
     PUBLISHABLE_KEY.to_string()
 }
@@ -211,7 +210,7 @@ pub fn hostname() -> Option<String> {
 
 fn b64_encode(bytes: &[u8]) -> String {
     const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let b0 = chunk[0] as u32;
         let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };

@@ -694,7 +694,7 @@ fn edit_holes_on_a_folder_changes_what_was_edited_in_every_hole_and_keeps_the_re
     // A folder with anything but holes has no Edit Holes.
     h.app.run("timeline.group", json!({"name": "Mixed", "features": [h.app.session.doc.features[0].id], "groups": [folder]})).unwrap();
     let mixed = h.app.session.doc.timeline_groups.iter().find(|g| g.name == "Mixed").unwrap().id;
-    assert!(crate::hole_folder::holes(&h.app, mixed).is_none());
+    assert!(crate::hole_folder::holes(&h.app, mixed.into()).is_none());
     assert!(h.step(&json!({"call": "ui.editFolder", "params": {"folder": "Mixed"}})).is_err());
 }
 

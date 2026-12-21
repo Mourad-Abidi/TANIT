@@ -1955,7 +1955,7 @@ mod tests {
         // A box among the holes: back to the folder icon.
         h.app.run("timeline.group", json!({"name": "Both", "groups": [holes, mixed]})).unwrap();
         let both = h.app.session.doc.timeline_groups.iter().find(|g| g.name == "Both").unwrap().id;
-        assert_eq!(super::folder_kind_icon(&h.app, both), None);
+        assert_eq!(super::folder_kind_icon(&h.app, both.into()), None);
         // Both Histories draw it without trouble.
         for left in [false, true] {
             h.app.run("view.history_layout", json!({"dock":if left { "left" } else { "bottom" }})).unwrap();
@@ -2379,7 +2379,7 @@ mod tests {
             ("two_points", AxisDef::TwoPoints { a: point(), b: point() }),
             ("edge", AxisDef::Edge { edge: point() }),
         ] {
-            cases.push((format!("construct.axis.{id}"), FeatureKind::ConstructionAxis { def }));
+            cases.push((format!("construct.axis.{id}"), FeatureKind::ConstructionAxis { def, reverse: false }));
         }
         for (id, def) in [
             ("vertex", PointDef::At { point: point() }),
@@ -2445,6 +2445,7 @@ mod tests {
             placements: Vec::new(),
             components: Vec::new(),
             occurrences: Vec::new(),
+            seeds: Vec::new(),
             join: false,
             blend_copies_together: false,
             pattern: PatternKind::Path {
@@ -2457,6 +2458,7 @@ mod tests {
                 extent: false,
                 flip: false,
                 orient: false,
+                straight_spacing: false,
                 start: None,
                 start_fraction: None,
                 follow_frame: true,

@@ -634,7 +634,7 @@ pub(crate) fn render_offscreen(
     size: u32,
     tess: Option<&str>,
     analysis: [f32; 8],
-    colors: [f32; 36],
+    colors: [f32; 44],
 ) -> Option<Vec<u8>> {
     offscreen(
         scene,
@@ -839,7 +839,7 @@ pub(crate) fn render_offscreen_ao(
             product: false,
             srgb: false,
             analysis: [0.0; 8],
-            analysis_colors: [0.0; 36],
+            analysis_colors: [0.0; 44],
             ssaa: 1.0,
             ao_radius,
             ao_samples,

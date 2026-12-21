@@ -89,6 +89,7 @@ pub fn run(app: &mut SolveApp, dashed: bool, tolerance: f64, zero_origin: bool) 
     Ok(())
 }
 
+#[allow(dead_code)]
 pub(crate) fn progress_text(work: Option<(&str, usize, usize)>) -> String {
     let (stage, done, total) = work.unwrap_or(("dxf_meshes", 0, 1));
     let label = match stage {

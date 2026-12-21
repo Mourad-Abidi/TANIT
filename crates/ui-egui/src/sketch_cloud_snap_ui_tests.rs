@@ -28,7 +28,7 @@ fn cloud(visible: bool) -> PointCloud {
 /// A cloud of `points` (design mm), placed where its file put it.
 fn cloud_of(points: &[[f32; 3]], visible: bool) -> PointCloud {
     PointCloud {
-        id: 1,
+        id: 1u64.into(),
         name: "Scan".into(),
         file: "scan.ply".into(),
         origin: Vec3::ZERO,

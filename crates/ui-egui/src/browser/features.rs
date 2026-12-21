@@ -3,7 +3,7 @@
 use super::*;
 use crate::history_rows::{HistoryFeature, HistoryRows};
 use crate::semantic_content::FeatureDrag;
-use tanit_engine::doc::{ObjectId, TimelineGroup};
+use tanit_engine::doc::TimelineGroup;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Reveal {

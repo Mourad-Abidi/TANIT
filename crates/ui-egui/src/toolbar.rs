@@ -329,7 +329,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                 file: tr!(app, "ui.file"),
                 file_open,
                 actions: if start_landing {
-                    vec![action("start_new", "new", &start_new_tip, idle, false)]
+                    vec![action("start_new", "new", start_new_tip, idle, false)]
                 } else {
                     vec![
                         action("save", "save", &save_tip, shown, false),
@@ -356,7 +356,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                 search: search_in_header(app) && design_shown(app) && !start_landing,
                 search_shortcut: palette_shortcut.as_deref(),
                 assistant: false,
-                version: (!start_landing && app.header.version == VersionPlace::Header).then_some(app_bar::Version { text: &version, url: &url }),
+                version: (!start_landing && app.header.version == VersionPlace::Header).then_some(app_bar::Version { text: version, url: &url }),
                 handles: APP_BAR_HANDLES,
             };
             let measure = |text: &str| app_bar::chip_width(ui.ctx(), Some(text));
@@ -5251,7 +5251,7 @@ mod header_report_tests {
         let report = rect("titlebar:report");
         // The version owns its text width and twelve points of padding on each side.
         let t = Tokens::get();
-        let version = crate::update::display_version();
+        let version = crate::update::display_version().to_string();
         let version = h.ctx.fonts_mut(|f| f.layout_no_wrap(version, FontId::proportional(t.font_small), t.app_bar_text).size().x);
         assert_eq!(
             report.right(),

@@ -87,7 +87,7 @@ pub(crate) fn start(s: &Session) -> Dialog {
     } else if let Some(cid) = pre_cloud {
         Some(cid)
     } else if s.doc.point_clouds.len() == 1 {
-        s.doc.point_clouds.first().map(|c| c.id.into())
+        s.doc.point_clouds.first().map(|c| c.id)
     } else {
         None
     };
@@ -506,7 +506,7 @@ end_header
         let picks: Vec<Sel> = (0..5)
             .map(|idx| {
                 let p = h.app.session.doc.point_clouds[0].world_point(idx).unwrap();
-                Sel::PointCloudPoint { cloud: cloud_id, index: idx, point: p }
+                Sel::PointCloudPoint { cloud: cloud_id.into(), index: idx, point: p }
             })
             .collect();
         {
@@ -608,7 +608,7 @@ end_header
         let c2 = h.app.run("pointcloud.insert", json!({"path": ply2.to_string_lossy()})).unwrap()["cloud"].as_u64().unwrap();
 
         // Even with a point on c1 selected, opening Align Scan from c2's context menu targets c2.
-        h.app.session.selection = vec![Sel::PointCloudPoint { cloud: c1, index: 0, point: Vec3::ZERO }];
+        h.app.session.selection = vec![Sel::PointCloudPoint { cloud: c1.into(), index: 0, point: Vec3::ZERO }];
         let d = start_for_cloud(&h.app.session, c2);
         let Kind::ScanAlign(form) = &d.kind else { panic!("expected ScanAlign") };
         assert_eq!(form.target_cloud, Some(c2));

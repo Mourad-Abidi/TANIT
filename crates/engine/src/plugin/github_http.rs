@@ -192,6 +192,7 @@ pub fn download(url: &str, to: &std::path::Path, progress: &dyn Fn(u64, Option<u
 /// One GET to GitHub: a 200 answer, or why not (rate limits included).
 fn call(url: &str, timeout: std::time::Duration) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
     use std::time::Duration;
+    #[allow(deprecated)]
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))

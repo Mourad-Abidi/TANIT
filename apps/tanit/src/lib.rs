@@ -1427,6 +1427,7 @@ fn workshop_get(url: &str) -> Result<tanit_ui_egui::workshop::Signed, String> {
     if !url.strip_prefix("https://").and_then(|rest| rest.strip_prefix(host)).is_some_and(|path| path.starts_with('/')) {
         return Err(format!("only {host} is asked"));
     }
+    #[allow(deprecated)]
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
@@ -1457,6 +1458,7 @@ fn workshop_get(url: &str) -> Result<tanit_ui_egui::workshop::Signed, String> {
 /// not follow one elsewhere).
 fn agent_http_response(r: &tanit_ui_egui::agent_chat::backend::HttpRequest) -> Result<ureq::http::Response<ureq::Body>, String> {
     use std::time::Duration;
+    #[allow(deprecated)]
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
@@ -1632,6 +1634,7 @@ fn usage_http(r: tanit_ui_egui::agent_chat::backend::HttpRequest, done: std::syn
 
 fn tickets_call(r: &tanit_ui_egui::agent_chat::backend::HttpRequest) -> Result<(u16, Vec<u8>), String> {
     use std::time::Duration;
+    #[allow(deprecated)]
     let tls = ureq::tls::TlsConfig::builder()
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))

@@ -128,10 +128,10 @@ struct Shared {
 
 impl Shared {
     fn get(&self, id: &str) -> St {
-        self.st.lock().unwrap().get(id).copied().unwrap_or(St::Done)
+        self.st.lock().unwrap_or_else(|e| e.into_inner()).get(id).copied().unwrap_or(St::Done)
     }
     fn set(&self, id: &str, s: St) {
-        self.st.lock().unwrap().insert(id.to_string(), s);
+        self.st.lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_string(), s);
         self.wake.notify_waiters();
     }
 }
@@ -179,7 +179,7 @@ async fn run_inner<B: Backend>(backend: Arc<B>, path: PathBuf, sink: Arc<dyn Sin
         tokio::task::spawn_blocking(move || b.prepare_view(f.as_ref())).await.map_err(|e| OpenError::View(e.to_string()))??;
     }
 
-    let st = shared.st.lock().unwrap();
+    let st = shared.st.lock().unwrap_or_else(|e| e.into_inner());
     let failed = st.values().filter(|s| **s == St::Failed).count() as u32;
     let skipped = st.values().filter(|s| **s == St::Skipped).count() as u32;
     sink.send(OpenEvent::Finished { failed, skipped });

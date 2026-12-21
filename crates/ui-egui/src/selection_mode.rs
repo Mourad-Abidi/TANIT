@@ -85,6 +85,7 @@ pub(crate) fn toggle_filter(app: &mut SolveApp, id: &str) {
 }
 
 /// Turn every pick filter back on and the drag shape back to a rectangle.
+#[allow(dead_code)]
 pub(crate) fn reset_filters(app: &mut SolveApp) {
     app.ui.pick_off.clear();
     app.ui.lasso_select = false;

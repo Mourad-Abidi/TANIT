@@ -1639,9 +1639,9 @@ fn configuration_folder_suppression_columns_add_toggle_activate_and_remove() {
     h.frames(4);
     assert_eq!(
         h.app.session.doc.configs.columns,
-        vec![tanit_engine::doc::config::Column::Param("width".into()), tanit_engine::doc::config::Column::SuppressFolder(folder),]
+        vec![tanit_engine::doc::config::Column::Param("width".into()), tanit_engine::doc::config::Column::SuppressFolder(folder.into()),]
     );
-    let col_key = h.app.session.doc.config_key(&tanit_engine::doc::config::Column::SuppressFolder(folder));
+    let col_key = h.app.session.doc.config_key(&tanit_engine::doc::config::Column::SuppressFolder(folder.into()));
     assert_eq!(col_key, "suppress_folder:ExtraGroup");
 
     // Add a second row, toggle the folder checkbox in that row, and activate it.

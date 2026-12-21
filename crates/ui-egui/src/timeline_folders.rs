@@ -422,7 +422,7 @@ mod tests {
     use super::{Span, group_parent, spans};
 
     fn folder(id: u64, parent: Option<u64>, features: &[u64]) -> TimelineGroup {
-        TimelineGroup { id, name: format!("F{id}"), parent, features: features.to_vec(), joints: Vec::new() }
+        TimelineGroup { id: id.into(), name: format!("F{id}"), parent: parent.map(Into::into), features: features.to_vec(), joints: Vec::new() }
     }
 
     fn span(id: u64, start: usize, end: usize, children: Vec<Span>) -> Span {

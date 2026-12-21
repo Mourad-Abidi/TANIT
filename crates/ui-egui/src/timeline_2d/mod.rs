@@ -1341,7 +1341,7 @@ mod tests {
         h.frames(3);
         let mut state = state::Timeline2DState::load_scoped(&h.ctx, Some(h.app.session.uid));
         let gid = h.app.session.doc.timeline_groups[0].id;
-        state.set_group_folded(gid, true);
+        state.set_group_folded(gid.into(), true);
         state.store_scoped(&h.ctx, Some(h.app.session.uid));
         h.app.tree.picked_joints = vec![j1];
         h.frames(3);

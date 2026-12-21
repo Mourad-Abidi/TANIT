@@ -228,13 +228,13 @@ pub fn render_open_dialog(ctx: &egui::Context, state: &mut OpenDialogState, prev
     }
 
     // Handle 320ms auto-close for Ready state
-    if state.status == DialogStatus::Ready {
-        if let Some(t) = state.close_timer {
-            if t.elapsed().as_millis() >= 320 {
-                return DialogAction::Close;
-            }
-            ctx.request_repaint();
+    if state.status == DialogStatus::Ready
+        && let Some(t) = state.close_timer
+    {
+        if t.elapsed().as_millis() >= 320 {
+            return DialogAction::Close;
         }
+        ctx.request_repaint();
     }
 
     let title_text = match state.status {
@@ -490,8 +490,9 @@ pub fn render_open_dialog(ctx: &egui::Context, state: &mut OpenDialogState, prev
                             let icon_box_rect =
                                 egui::Rect::from_min_size(egui::pos2(lane_rect.left() + 8.0, lane_rect.top() + 9.0), egui::vec2(30.0, 30.0));
 
-                            if kind == Kind::Model && preview.is_some() {
-                                let prev = preview.unwrap();
+                            if kind == Kind::Model
+                                && let Some(prev) = preview
+                            {
                                 let preview_id = egui::Id::unique("lane_model_preview");
                                 tanit_ui_kit::file_preview(ui, preview_id, icon_box_rect, Some(prev.art()), false, 1.0);
                             } else {
@@ -516,8 +517,8 @@ pub fn render_open_dialog(ctx: &egui::Context, state: &mut OpenDialogState, prev
                             ui.painter().text(title_pos, egui::Align2::LEFT_TOP, kind_title, egui::FontId::proportional(13.0), text_primary);
 
                             let sub_text = if let Some(run) = running_item {
-                                if run.error_msg.is_some() {
-                                    run.error_msg.clone().unwrap()
+                                if let Some(err) = run.error_msg.as_deref() {
+                                    err.to_string()
                                 } else {
                                     format!("Rebuilding {} · features", run.info.name)
                                 }

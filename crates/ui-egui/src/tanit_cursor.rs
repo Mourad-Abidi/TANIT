@@ -220,11 +220,11 @@ pub fn paint(app: &SolveApp, ctx: &egui::Context) {
         ctx.set_cursor_image(None);
         return;
     };
-    if let Some(rect) = ctx.input(|i| i.raw.screen_rect) {
-        if !rect.contains(p) {
-            ctx.set_cursor_image(None);
-            return;
-        }
+    if let Some(rect) = ctx.input(|i| i.raw.screen_rect)
+        && !rect.contains(p)
+    {
+        ctx.set_cursor_image(None);
+        return;
     }
 
     // Determine if viewport or theme is dark vs white/light

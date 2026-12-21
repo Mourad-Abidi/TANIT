@@ -2127,6 +2127,7 @@ fn compute_file(
 }
 
 /// A sheet export's line on the card: the PNG's rows drawn so far, once its band loop reports them.
+#[allow(dead_code)]
 fn sheet_progress_text(work: Option<(&str, usize, usize)>) -> String {
     let label = tanit_ui_text::tr_label("drawing_export.progress.rows");
     match work {
@@ -2946,6 +2947,7 @@ fn importer_status(progress: &tanit_engine::doc::progress::Progress) -> Option<S
     })
 }
 
+#[allow(dead_code)]
 fn load_steps(
     cad: bool,
     phase: u8,
@@ -3088,6 +3090,7 @@ mod tests {
                 reason: "none of the assembly's parts could be found or read".into(),
             },
             requested_limits: None,
+            messages: Vec::new(),
             fixed_budget: false,
         };
         let failure = LoadFailure::from(tanit_engine::EngineError::PluginFailed(Box::new(failure)));
@@ -4284,6 +4287,7 @@ M30
                 corner_normals: Default::default(),
                 fan_diagonals: Default::default(),
             }],
+            instances: Vec::new(),
         };
         let picture = saved_picture(preview).unwrap().picture;
         assert_eq!(picture.size, tanit_engine::thumbnail::SIZE);
@@ -4302,6 +4306,7 @@ M30
                 corner_normals: Default::default(),
                 fan_diagonals: Default::default(),
             }],
+            instances: Vec::new(),
         };
         assert!(saved_picture(preview).is_none());
     }

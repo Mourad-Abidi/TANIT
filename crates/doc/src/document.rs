@@ -1160,10 +1160,8 @@ impl EmbossFace {
 
 impl Document {
     pub fn ensure_spreadsheet(&mut self) -> &mut gridcraft_model::Workbook {
-        if self.spreadsheet.is_none() {
-            self.spreadsheet = Some(std::sync::Arc::new(gridcraft_model::Workbook::default()));
-        }
-        std::sync::Arc::make_mut(self.spreadsheet.as_mut().unwrap())
+        let arc = self.spreadsheet.get_or_insert_with(|| std::sync::Arc::new(gridcraft_model::Workbook::default()));
+        std::sync::Arc::make_mut(arc)
     }
 
     pub fn get_spreadsheet_cell_value(&self, cell_ref_str: &str) -> Option<f64> {

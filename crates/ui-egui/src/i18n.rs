@@ -682,6 +682,7 @@ mod tests {
             file: Some("cube.f3d".into()),
             exporting: false,
             error: tanit_engine::plugin::HostError::OverCeiling { limit: "memory_mib".into(), requested: 2048, allowed: 128 },
+            messages: Vec::new(),
         };
         let _scope = scope("de");
         assert!(failure.text().starts_with("Dutchman konnte cube.f3d nicht öffnen: Es verlangt 2048 MiB Arbeitsspeicher, Plugins dürfen 128 MiB"));

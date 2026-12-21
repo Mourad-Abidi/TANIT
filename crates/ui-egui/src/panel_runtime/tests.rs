@@ -14515,7 +14515,7 @@ fn plugin_panel_toolbar_button_receives_selected_table_row() {
         root: 0,
         nodes: vec![
             Node { widget: Widget::Group(vec![1, 2]) },
-            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Edit".into(), icon: None, entry: "edit".into() }]) },
+            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Edit".into(), icon: None, entry: "edit".into(), enabled: None }]) },
             Node {
                 widget: Widget::Table(TableSpec {
                     bind: "/tools".into(),
@@ -14589,7 +14589,7 @@ fn plugin_panel_button_after_a_long_table_stays_in_the_panel_as_it_resizes() {
             on_edit: None,
         }),
     };
-    let apply = Node { widget: Widget::Button(ButtonSpec { label: "Apply".into(), icon: None, entry: "apply".into() }) };
+    let apply = Node { widget: Widget::Button(ButtonSpec { label: "Apply".into(), icon: None, entry: "apply".into(), enabled: None }) };
     // The issue's layouts (#26057): the button after the table in a group, and below it in a vertical split.
     let layouts = [
         vec![Node { widget: Widget::Group(vec![1, 2]) }, table.clone(), apply.clone()],
@@ -15016,7 +15016,7 @@ fn lone_docked_plugin_panel(
         root: 0,
         nodes: vec![
             Node { widget: Widget::Group(vec![1, 2, 3, 4]) },
-            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Add".into(), icon: None, entry: "add".into() }]) },
+            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Add".into(), icon: None, entry: "add".into(), enabled: None }]) },
             Node {
                 widget: Widget::Table(TableSpec {
                     bind: "/tools".into(),
@@ -17087,7 +17087,7 @@ fn plugin_panel_button_beside_an_unselected_item_list_sends_no_row() {
         root: 0,
         nodes: vec![
             Node { widget: Widget::Group(vec![1, 2]) },
-            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Refresh".into(), icon: None, entry: "show".into() }]) },
+            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Refresh".into(), icon: None, entry: "show".into(), enabled: None }]) },
             Node { widget: Widget::ItemList(ListSpec { bind: "/tools".into(), on_select: None }) },
         ],
     };
@@ -17140,7 +17140,7 @@ fn plugin_panel_button_sends_the_picked_row_beside_tables_without_selection() {
         root: 0,
         nodes: vec![
             Node { widget: Widget::Group(vec![1, 2, 3, 4]) },
-            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Edit".into(), icon: None, entry: "edit".into() }]) },
+            Node { widget: Widget::Toolbar(vec![ButtonSpec { label: "Edit".into(), icon: None, entry: "edit".into(), enabled: None }]) },
             Node { widget: table("/tools", SelectionMode::Single) },
             Node { widget: table("/notes", SelectionMode::None) },
             Node { widget: Widget::ItemList(ListSpec { bind: "/warnings".into(), on_select: None }) },

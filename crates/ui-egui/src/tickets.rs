@@ -73,6 +73,7 @@ pub struct Sending {
     step: Step,
     call: Option<Call>,
     /// The current file's part size and the parts it still needs (numbered from 1).
+    #[allow(dead_code)]
     part_size: usize,
     missing: std::collections::VecDeque<usize>,
     pub sent: usize,
@@ -81,6 +82,7 @@ pub struct Sending {
     draft: Option<api::Draft>,
     /// Times an upload was resumed or started again (parts missing, a hash mismatch): a few, then
     /// the report fails rather than going round for ever.
+    #[allow(dead_code)]
     redo: u8,
     /// The current step went unanswered once and is being sent again.
     again: bool,

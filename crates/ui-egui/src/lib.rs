@@ -6328,18 +6328,18 @@ impl SolveApp {
         // visible paint. Place independent controls and finish result navigation
         // against those footprints; the render domain stays unchanged.
         self.viewport.host_windows = ui_kit::Container::host_window_regions(ui.ctx());
-        if self.docs.views.active().kind != tanit_views::ViewKind::Data {
-            if let Some(rect) = self.viewport.rect.filter(|rect| rect.is_positive() && rect.is_finite()) {
-                if view_tiles::shown(self) {
-                    view_tiles::card_controls(self, ui);
-                }
-                let ctx = ui.ctx().clone();
-                view_tiles::with_visible_ground(self, &ctx, |app| {
-                    let mut controls = view_tiles::controls_ui(ui, app.session.uid, app.docs.views.active().id, rect);
-                    render_workspace::host_result_overlays(app, &mut controls);
-                    viewport::show_host_controls(app, &mut controls, rect);
-                });
+        if self.docs.views.active().kind != tanit_views::ViewKind::Data
+            && let Some(rect) = self.viewport.rect.filter(|rect| rect.is_positive() && rect.is_finite())
+        {
+            if view_tiles::shown(self) {
+                view_tiles::card_controls(self, ui);
             }
+            let ctx = ui.ctx().clone();
+            view_tiles::with_visible_ground(self, &ctx, |app| {
+                let mut controls = view_tiles::controls_ui(ui, app.session.uid, app.docs.views.active().id, rect);
+                render_workspace::host_result_overlays(app, &mut controls);
+                viewport::show_host_controls(app, &mut controls, rect);
+            });
         }
         crate::sketch_view::show_notice(self, ui);
         view_tiles::placement_overlay(self, ui.ctx());

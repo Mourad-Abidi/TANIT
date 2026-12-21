@@ -4479,6 +4479,7 @@ fn body_scene(
     (sc, made, published)
 }
 
+#[allow(dead_code)]
 pub(crate) fn pattern_from_name(name: &str) -> u8 {
     let lower = name.to_lowercase();
     if lower.contains("brushed") || lower.contains("titanium") {
@@ -4498,7 +4499,7 @@ pub(crate) fn pattern_from_name(name: &str) -> u8 {
 
 /// A palette slot's PBR finish in colour `color` (sRGB): the look's metallic, roughness and IOR,
 /// or none.
-fn finish(color: Color32, pbr: Option<tanit_engine::doc::pbr_appearance::PbrParameters>, name: Option<&str>) -> crate::gpu::Material {
+fn finish(color: Color32, pbr: Option<tanit_engine::doc::pbr_appearance::PbrParameters>, _name: Option<&str>) -> crate::gpu::Material {
     pbr.map_or_else(crate::gpu::Material::default, |p| crate::gpu::Material {
         base: [color.r(), color.g(), color.b()].map(|c| tanit_color::srgb::decode8(c) as f32),
         metallic: p.metallic() as f32,

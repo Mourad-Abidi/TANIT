@@ -91,7 +91,7 @@ impl Scratch {
 
     fn run(&self, script: &Path, out: &str, extra: &[&str]) -> Output {
         let (w, h) = (SIZE.0.to_string(), SIZE.1.to_string());
-        Command::new(env!("CARGO_BIN_EXE_solidcraft-cli"))
+        Command::new(env!("CARGO_BIN_EXE_tanit-cli"))
             .arg("snapshot")
             .arg(script)
             .arg("--out")
@@ -310,7 +310,7 @@ fn a_snapshot_shows_the_part_where_the_camera_puts_it() {
 
 /// `snapshot` under a `SOLIDCRAFT_GPU` policy: its reply and stderr.
 fn snapshot_under(dir: &Scratch, script: &Path, out: &str, policy: &str) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_solidcraft-cli"))
+    Command::new(env!("CARGO_BIN_EXE_tanit-cli"))
         .env("SOLIDCRAFT_GPU", policy)
         .arg("snapshot")
         .arg(script)
@@ -360,7 +360,7 @@ fn body_labels_point_into_the_picture_and_report_the_bodies_out_of_view() {
     )
     .unwrap();
     let run = |name: &str, flags: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_solidcraft-cli"))
+        let output = Command::new(env!("CARGO_BIN_EXE_tanit-cli"))
             .env("SOLIDCRAFT_GPU", "cpu")
             .arg("snapshot")
             .arg(&script)
@@ -401,7 +401,7 @@ fn side_camera() -> Value {
 /// `snapshot` by [`side_camera`] without grid and axes under a `SOLIDCRAFT_GPU` policy; `first`
 /// goes before the script. → the PNG.
 fn side_under(dir: &Scratch, script: &Path, out: &str, policy: &str, first: &[&str]) -> Vec<u8> {
-    let output = Command::new(env!("CARGO_BIN_EXE_solidcraft-cli"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tanit-cli"))
         .env("SOLIDCRAFT_GPU", policy)
         .arg("snapshot")
         .args(first)
@@ -467,7 +467,7 @@ fn a_strict_policy_never_falls_to_the_cpu() {
     let dir = Scratch::new();
     let script = dir.script("part.json", &[]);
     let survey = |policy: &str| {
-        let o = Command::new(env!("CARGO_BIN_EXE_solidcraft-cli")).args(["gpu", "--policy", policy]).output().unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_tanit-cli")).args(["gpu", "--policy", policy]).output().unwrap();
         (o.status.success(), serde_json::from_slice::<Value>(&o.stdout).unwrap_or(Value::Null))
     };
     for policy in ["hardware", "software"] {
@@ -502,7 +502,7 @@ fn linux_software_policy_finds_opengl_llvmpipe_without_vulkan_icd() {
     if !cfg!(target_os = "linux") {
         return;
     }
-    let mut command = Command::new(env!("CARGO_BIN_EXE_solidcraft-cli"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_tanit-cli"));
     command.args(["gpu", "--policy", "software"]).env("VK_DRIVER_FILES", "/nonexistent").env("LIBGL_ALWAYS_SOFTWARE", "1").env_remove("WGPU_BACKEND");
     // `LIBGL_ALWAYS_SOFTWARE` is a Mesa setting. Where libglvnd would load another vendor's EGL
     // first (the NVIDIA driver's), ask for Mesa's, as on a machine whose OpenGL is Mesa's (#26297).
@@ -589,7 +589,7 @@ fn repeated_snapshot_input_is_refused_before_loading_or_replacing_files() {
     let dir = Scratch::new();
     let out = dir.0.join("keep.png");
     std::fs::write(&out, b"existing picture").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_solidcraft-cli"))
+    let output = Command::new(env!("CARGO_BIN_EXE_tanit-cli"))
         .args(["snapshot", "--in", "missing-first.sc", "--in", "missing-second.sc", "--out"])
         .arg(&out)
         .output()
@@ -604,7 +604,7 @@ fn repeated_snapshot_input_is_refused_before_loading_or_replacing_files() {
 /// The usage text says what the new options do.
 #[test]
 fn the_usage_names_the_camera_and_the_guides() {
-    let output = Command::new(env!("CARGO_BIN_EXE_solidcraft-cli")).arg("snapshot").output().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_tanit-cli")).arg("snapshot").output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
     for word in ["--camera", "--view", "view.save", "--no-grid", "--no-axes", "--transparent"] {
         assert!(stderr.contains(word), "usage lacks {word}: {stderr}");

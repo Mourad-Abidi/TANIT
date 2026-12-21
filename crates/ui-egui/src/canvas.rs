@@ -668,7 +668,7 @@ pub fn paint_grid_viewport_overlay(app: &SolveApp, painter: &egui::Painter, proj
 
         let alpha = (app.preferences.grid_line_strength / 100.0).clamp(0.05, 1.0);
         let stroke_col = Color32::from_rgba_unmultiplied(base_col.r(), base_col.g(), base_col.b(), (255.0 * alpha) as u8);
-        let lw = app.preferences.grid_line_width as f32;
+        let lw = app.preferences.grid_line_width;
         let gm = if lined { app.preferences.grid_major_lines } else { 0 };
 
         let origin = proj.to_screen(cad_values::Vec3::ZERO).unwrap_or(rect.center());
@@ -693,7 +693,7 @@ pub fn paint_grid_viewport_overlay(app: &SolveApp, painter: &egui::Painter, proj
             }
         } else if st == "Isometric" {
             let angles = [30.0f32.to_radians(), -30.0f32.to_radians()];
-            let diag = rect.width().hypot(rect.height()) as f32;
+            let diag = rect.width().hypot(rect.height());
             for a in angles {
                 let cos_a = a.cos();
                 let sin_a = a.sin();

@@ -650,10 +650,10 @@ impl Prefs {
                 Some(tanit_theme::ViewBackground::flat(bg))
             }
             _ => {
-                if !self.grid_fill.is_empty() {
-                    if let Some(rgb) = parse_hex(&self.grid_fill) {
-                        return Some(tanit_theme::ViewBackground::flat(rgb));
-                    }
+                if !self.grid_fill.is_empty()
+                    && let Some(rgb) = parse_hex(&self.grid_fill)
+                {
+                    return Some(tanit_theme::ViewBackground::flat(rgb));
                 }
                 if let Some(top) = self.viewport_background {
                     Some(match self.viewport_background_bottom {

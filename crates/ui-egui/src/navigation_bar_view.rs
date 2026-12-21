@@ -294,6 +294,7 @@ fn slot_views(app: &SolveApp, bar: &BarLayout, editing: Option<(NavCaps, bool)>)
     views
 }
 
+#[allow(dead_code)]
 pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
     if !app.ui.show_navigation_bar {
         return;
@@ -356,6 +357,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
 }
 
 /// Run what the bar returned.
+#[allow(dead_code)]
 fn run(app: &mut SolveApp, ctx: &egui::Context, action: NavAction) {
     match action {
         NavAction::Slot(id) => {
@@ -466,6 +468,7 @@ fn menu_row(id: impl Into<String>, label: impl Into<String>, icon: impl Into<Str
 }
 
 /// The rows of the menu slot `id` opens (none for an unknown one, which closes it).
+#[allow(dead_code)]
 fn menu(app: &SolveApp, id: &str, zoom: f32) -> Menu {
     match id {
         SHEET_ZOOM => Menu {
@@ -550,6 +553,7 @@ fn pick_filters_row(app: &SolveApp) -> ui_kit::Item {
 }
 
 /// Visual style: the four styles, then Translucent (later); a pick closes the menu.
+#[allow(dead_code)]
 fn style_menu(app: &SolveApp) -> Menu {
     let mut entries: Vec<ui_kit::Item> = crate::navigation_slots::VISUAL_STYLES
         .iter()

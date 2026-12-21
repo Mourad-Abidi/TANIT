@@ -1,6 +1,6 @@
 //! Graphics preferences compose shared controls and canonical figures, preserving transactions.
 use super::*;
-use ui_kit::{BackingTooltipExt as _, PreferenceFigure};
+use ui_kit::PreferenceFigure;
 
 pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let t = Tokens::get();

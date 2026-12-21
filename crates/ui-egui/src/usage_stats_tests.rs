@@ -335,6 +335,7 @@ fn failures_count_the_kind_of_error_only_and_operations_their_time() {
     let feature = tanit_engine::EngineError::Feature(Box::new(tanit_engine::FeatureFailure {
         error: "the fillet radius is too large for the Secret Bracket".into(),
         code: tanit_engine::kernel::ErrorCode { call: "Blend".into(), kind: 7, operation: "smlib::blend::rolling".into(), class: "unclassed".into() },
+        unretried: false,
     }));
     assert_eq!(error_kind(&feature).as_deref(), Some("kernel.blend.7"), "the call and the kernel's number only");
 }

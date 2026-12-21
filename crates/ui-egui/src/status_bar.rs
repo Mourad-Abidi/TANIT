@@ -93,10 +93,10 @@ pub(crate) fn is_charging_or_workstation() -> bool {
                 }
                 if name.starts_with("ac") || name.starts_with("adp") || supply_type == "mains" {
                     found_ac = true;
-                    if let Ok(online) = std::fs::read_to_string(path.join("online")) {
-                        if online.trim() == "1" {
-                            ac_online = true;
-                        }
+                    if let Ok(online) = std::fs::read_to_string(path.join("online"))
+                        && online.trim() == "1"
+                    {
+                        ac_online = true;
                     }
                 }
             }
@@ -113,7 +113,7 @@ pub(crate) fn is_charging_or_workstation() -> bool {
 
             return ac_online;
         }
-        return true;
+        true
     }
 
     #[cfg(target_os = "windows")]
@@ -149,7 +149,7 @@ pub(crate) fn is_charging_or_workstation() -> bool {
                 return status.battery_flag == 128 || status.ac_line_status == 255;
             }
         }
-        return true;
+        true
     }
 
     #[cfg(target_os = "macos")]
@@ -166,7 +166,7 @@ pub(crate) fn is_charging_or_workstation() -> bool {
                 return true;
             }
         }
-        return true;
+        true
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
@@ -249,6 +249,7 @@ impl SketchState {
         }
     }
 
+    #[allow(dead_code)]
     pub(crate) fn text(self) -> String {
         crate::ui_kit::present::resolve(&self.message())
     }
@@ -390,10 +391,13 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Sample system metrics based on power profile refresh frequency
     let refresh_secs = app.power_profile.effective_status_bar_refresh_secs(app.preferences.status_bar_refresh_secs);
     let now = Instant::now();
-    let should_sample = LAST_SAMPLE.lock().unwrap().map_or(true, |last| now.duration_since(last) >= Duration::from_secs_f32(refresh_secs));
+    let should_sample = LAST_SAMPLE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_none_or(|last| now.duration_since(last) >= Duration::from_secs_f32(refresh_secs));
     if should_sample {
-        *LAST_SAMPLE.lock().unwrap() = Some(now);
-        let mut sampler_guard = SAMPLER.lock().unwrap();
+        *LAST_SAMPLE.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
+        let mut sampler_guard = SAMPLER.lock().unwrap_or_else(|e| e.into_inner());
         if sampler_guard.is_none() {
             #[cfg(not(target_arch = "wasm32"))]
             {
@@ -408,10 +412,10 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
         if let Some(sampler) = sampler_guard.as_mut() {
             let sample = sampler.sample();
-            SMOOTHER.lock().unwrap().update(sample);
+            SMOOTHER.lock().unwrap_or_else(|e| e.into_inner()).update(sample);
         }
     }
-    let current_sample = SMOOTHER.lock().unwrap().current;
+    let current_sample = SMOOTHER.lock().unwrap_or_else(|e| e.into_inner()).current;
 
     let is_data_mode = app.docs.views.active().kind == tanit_views::ViewKind::Data;
     let contents = describe_contents(app);
@@ -1045,7 +1049,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let log_active = app.log_window.open;
         let log_rect = Rect::from_min_size(pos2(right_cursor - 24.0 * s, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         tanit_ui_registry::publish_target("status:log", log_rect);
-        let log_resp = show_status_icon_button(ui, log_rect, "sb_log_btn", "log", log_active, false, &tr!(app, "log.title"), &t);
+        let log_resp = show_status_icon_button(ui, log_rect, "sb_log_btn", "log", log_active, false, tr!(app, "log.title"), &t);
         if log_resp.clicked() {
             app.log_window.open = !app.log_window.open;
         }
@@ -1057,7 +1061,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         let cursor_tooltip = if cursor_active { tr!(app, "ui.tanit_cursor_on") } else { tr!(app, "ui.tanit_cursor_off") };
         let cursor_rect = Rect::from_min_size(pos2(right_cursor - 24.0 * s, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
         tanit_ui_registry::publish_target("status:tanit_cursor", cursor_rect);
-        let cursor_resp = show_status_icon_button(ui, cursor_rect, "sb_tanit_cursor_btn", cursor_icon, cursor_active, false, &cursor_tooltip, &t);
+        let cursor_resp = show_status_icon_button(ui, cursor_rect, "sb_tanit_cursor_btn", cursor_icon, cursor_active, false, cursor_tooltip, &t);
         if cursor_resp.clicked() {
             app.preferences.tanit_cursor = !app.preferences.tanit_cursor;
         }
@@ -1093,7 +1097,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
                 color,
             );
 
-            ui.interact(meter_rect, egui::Id::unique(&format!("sb_meter_{lbl}")), Sense::hover()).backing_on_hover_text(tip);
+            ui.interact(meter_rect, egui::Id::unique(format!("sb_meter_{lbl}")), Sense::hover()).backing_on_hover_text(tip);
 
             right_cursor = meter_rect.left() - 8.0 * s;
         }
@@ -1235,9 +1239,7 @@ fn show_status_icon_button(
 
     paint_shading_icon(ui.painter(), rect, mode, icon_color, 1.8);
 
-    let response = response.backing_on_hover_text(tooltip);
-
-    response
+    response.backing_on_hover_text(tooltip)
 }
 
 fn paint_ring_meter(painter: &egui::Painter, center: Pos2, radius: f32, value: f32, color: Color32, track_color: Color32, stroke_width: f32) {

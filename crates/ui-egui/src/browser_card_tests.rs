@@ -239,7 +239,7 @@ fn a_refused_inline_group_rename_keeps_the_editor() {
     h.step(&json!({"text":"Kept"})).unwrap();
     h.step(&json!({"key":"Enter"})).unwrap();
     h.frames(2);
-    assert_eq!(h.app.session.doc.browser_group(group).map(|g| g.name.as_str()), Some("Kept"));
+    assert_eq!(h.app.session.doc.browser_group(group.into()).map(|g| g.name.as_str()), Some("Kept"));
 }
 
 /// #25301: a group made with Group Selected shows the exact name typed in the Browser row rather
@@ -1004,13 +1004,13 @@ fn a_group_dragged_onto_another_group_nests_in_it_or_goes_before_it() {
         assert_eq!(h.call("ui.drag", json!({"x0":from.x,"y0":from.y,"x1":to.x,"y1":to.y + dy,"steps":12}))["ok"], true);
         h.settle();
     };
-    let parent = |h: &Harness, id: u64| h.app.session.doc.browser_group(id).unwrap().parent;
+    let parent = |h: &Harness, id: u64| h.app.session.doc.browser_group(id.into()).unwrap().parent;
     drag(&mut h, &format!("row:group:{alpha}"), &format!("row:group:{beta}"), 0.0);
-    assert_eq!(parent(&h, alpha), Some(beta));
+    assert_eq!(parent(&h, alpha), Some(beta.into()));
     drag(&mut h, &format!("row:group:{beta}"), &format!("row:group:{alpha}"), 0.0);
     assert_eq!(parent(&h, beta), None, "a group does not go into its own group");
     drag(&mut h, &format!("row:group:{gamma}"), &format!("row:group:{beta}"), -10.0);
-    assert_eq!(h.app.session.doc.ordered_entries(0, "bodies", None), [BrowserEntry::Group(gamma), BrowserEntry::Group(beta)]);
+    assert_eq!(h.app.session.doc.ordered_entries(0, "bodies", None), [BrowserEntry::Group(gamma.into()), BrowserEntry::Group(beta.into())]);
 }
 
 /// Three bodies with their eyes in the Browser, the first one's eye hidden or shown per the test.

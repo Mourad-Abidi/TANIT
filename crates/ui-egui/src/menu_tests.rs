@@ -1013,7 +1013,7 @@ fn folder_and_group_menus_make_rename_and_drop_groups() {
     assert_eq!(g.items.len(), 2);
     // A body's menu offers grouping too while several are selected.
     assert!(context_menu::items(&app, &Target::Body { name: names[0].clone() }).iter().any(|i| i.label == "Group Selected"));
-    let t = Target::Group { id: g.id, scope: "c0".into() };
+    let t = Target::Group { id: g.id.get(), scope: "c0".into() };
     act(&mut app, &t, "Rename");
     context_menu::finish_rename(&mut app, Some("Parts"), true).unwrap();
     assert_eq!(app.session.doc.browser_groups[0].name, "Parts");
@@ -1310,7 +1310,7 @@ fn a_refused_browser_group_rename_keeps_the_box_open() {
     let reply = h.call("ui.rename", json!({"text": "y".repeat(200)}));
     assert!(reply["error"].as_str().is_some_and(|e| e.contains("1…128 characters")), "{reply}");
     assert_eq!(h.call("ui.rename", json!({"text": "Kept"}))["ok"], true);
-    assert_eq!(h.app.session.doc.browser_group(group).map(|g| g.name.as_str()), Some("Kept"));
+    assert_eq!(h.app.session.doc.browser_group(group.into()).map(|g| g.name.as_str()), Some("Kept"));
 }
 
 /// A refused rename is given up when another design is shown: Enter there renames nothing, even
@@ -1343,7 +1343,7 @@ fn a_refused_group_rename_is_given_up_with_its_design() {
     h.step(&json!({"text": "Renamed"})).unwrap();
     h.step(&json!({"key": "Enter"})).unwrap();
     h.frames(2);
-    assert_eq!(h.app.session.doc.browser_group(group).map(|g| g.name.as_str()), Some("Held"));
+    assert_eq!(h.app.session.doc.browser_group(group.into()).map(|g| g.name.as_str()), Some("Held"));
     assert!(h.call("ui.rename", json!({"text": "Renamed"}))["ok"] == false, "no rename is in progress");
 }
 

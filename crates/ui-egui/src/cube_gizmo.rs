@@ -296,14 +296,14 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
     };
 
     let mut painter = ui.painter_at(box_rect);
-    if let Some(chat_rect) = app.agent_chat.panel_rect.filter(|r| r.is_positive() && r.is_finite()) {
-        if box_rect.intersects(chat_rect) {
-            let safe_clip = box_rect.intersect(ui.clip_rect());
-            if safe_clip.right() > chat_rect.left() {
-                let clipped = Rect::from_min_max(safe_clip.min, pos2(chat_rect.left(), safe_clip.max.y));
-                if clipped.is_positive() {
-                    painter = painter.with_clip_rect(clipped);
-                }
+    if let Some(chat_rect) = app.agent_chat.panel_rect.filter(|r| r.is_positive() && r.is_finite())
+        && box_rect.intersects(chat_rect)
+    {
+        let safe_clip = box_rect.intersect(ui.clip_rect());
+        if safe_clip.right() > chat_rect.left() {
+            let clipped = Rect::from_min_max(safe_clip.min, pos2(chat_rect.left(), safe_clip.max.y));
+            if clipped.is_positive() {
+                painter = painter.with_clip_rect(clipped);
             }
         }
     }

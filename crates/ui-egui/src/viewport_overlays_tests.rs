@@ -65,7 +65,16 @@ fn thickness_details_edit_each_limit_in_mm() {
     let params = crate::viewport_details::edit_params(&h.app, &effect, "max", &inch).unwrap();
     assert_eq!(params, json!({"min": "2 mm", "max": "25.4 mm"}));
     h.app.run(&effect.command, params).unwrap();
-    assert_eq!(h.app.session.analysis, Some(tanit_engine::SurfaceAnalysis::Thickness { min: 2.0, max: Some(25.4) }));
+    assert_eq!(
+        h.app.session.analysis,
+        Some(tanit_engine::SurfaceAnalysis::Thickness {
+            min: 2.0,
+            max: Some(25.4),
+            method: tanit_engine::ThicknessMethod::Ray,
+            focus: false,
+            edge_margin: 0.0,
+        })
+    );
     let effect = h.app.session.status_items().remove(0);
     let params = crate::viewport_details::edit_params(&h.app, &effect, "min", &V::Length { value: 1.5, units: "mm".into(), decimals: 2 }).unwrap();
     assert_eq!(params, json!({"min": "1.5 mm", "max": "25.4 mm"}));
@@ -74,7 +83,16 @@ fn thickness_details_edit_each_limit_in_mm() {
     let params = crate::viewport_details::edit_params(&h.app, &effect, "limit", &V::Check(false)).unwrap();
     assert_eq!(params, json!({"min": "2 mm"}));
     h.app.run(&effect.command, params).unwrap();
-    assert_eq!(h.app.session.analysis, Some(tanit_engine::SurfaceAnalysis::Thickness { min: 2.0, max: None }));
+    assert_eq!(
+        h.app.session.analysis,
+        Some(tanit_engine::SurfaceAnalysis::Thickness {
+            min: 2.0,
+            max: None,
+            method: tanit_engine::ThicknessMethod::Ray,
+            focus: false,
+            edge_margin: 0.0,
+        })
+    );
 }
 
 #[test]

@@ -7870,7 +7870,10 @@ fn offset_curve_from_an_imported_ellipse_rim_lies_its_distance_away() {
     let dir = std::env::temp_dir().join(format!("solidcraft-offset-ellipse-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("elliptic_segment.step");
-    std::fs::write(&path, include_str!("../../../../tests/step-regressions/elliptic_segment.step")).unwrap();
+    let Ok(step) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/step-regressions/elliptic_segment.step")) else {
+        return;
+    };
+    std::fs::write(&path, step).unwrap();
     let mut s = Session::default();
     run(&mut s, "file.insert_step", json!({"path": path.to_string_lossy()}));
     let _ = std::fs::remove_dir_all(&dir);

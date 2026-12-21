@@ -5,20 +5,15 @@
 //! overrides for graphics quality, kernel worker threads, autosave intervals, and status bar polling.
 
 /// Operational power states.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum PowerState {
     /// AC power connected or desktop workstation. High performance defaults, full user control.
+    #[default]
     Charging,
     /// On battery power, Battery Saver turned Off. Unrestricted user settings and full manual control.
     PowerSaverOff,
     /// On battery power, Battery Saver turned On. Strict power conservation, graphics locked to coarse/off.
     PowerSaverOn,
-}
-
-impl Default for PowerState {
-    fn default() -> Self {
-        Self::Charging
-    }
 }
 
 impl PowerState {
