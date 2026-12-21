@@ -16,7 +16,7 @@ use tanit_engine::kernel::Body;
 use crate::gpu::SharedTris;
 
 /// Meshes simplified at once.
-const MAX_JOBS: usize = 2;
+pub(crate) const MAX_JOBS: usize = 2;
 /// Concurrent input budget, in triangles plus groups of three positions. This allows two
 /// ordinary jobs and lets large jobs use a worker exclusively, at any supported mesh size.
 const WORK_BUDGET: usize = 8_000_000;

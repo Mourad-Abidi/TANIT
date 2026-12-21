@@ -32,9 +32,6 @@ pub(crate) const TRIANGLE_BUDGET: usize = 6_000_000;
 pub(crate) const CACHE_BYTES: usize = 768 << 20;
 /// A body smaller than this on screen (its box's longer side, physical pixels) is not refined.
 pub(crate) const MIN_PX: f64 = 32.0;
-/// Refinements planned at once, off the UI thread.
-#[cfg(not(target_arch = "wasm32"))]
-const MAX_JOBS: usize = 2;
 
 /// A refined plan and its CPU mesh (none: the body has no plan at that step).
 pub(crate) type Refined = Option<(Arc<TessPlan>, Arc<Mesh>)>;
@@ -356,7 +353,7 @@ impl Lod {
 
     #[allow(dead_code)]
     pub fn update(&mut self, q: DisplayQuality, candidates: Vec<Candidate<'_>>, live: &std::collections::HashSet<usize>) -> bool {
-        self.update_with_max_jobs(q, candidates, live, MAX_JOBS)
+        self.update_with_max_jobs(q, candidates, live, crate::mesh_lod::MAX_JOBS)
     }
 
     /// Whether refinements are still being planned (the viewport repaints to collect them).
@@ -408,7 +405,7 @@ impl Lod {
     /// web has no threads: one per frame, right away).
     #[allow(dead_code)]
     fn start(&mut self, q: DisplayQuality, candidates: &[Candidate<'_>], requests: Vec<(usize, u8)>) {
-        self.start_with_max_jobs(q, candidates, requests, MAX_JOBS);
+        self.start_with_max_jobs(q, candidates, requests, crate::mesh_lod::MAX_JOBS);
     }
 
     fn start_with_max_jobs(&mut self, q: DisplayQuality, candidates: &[Candidate<'_>], mut requests: Vec<(usize, u8)>, max_jobs: usize) {
