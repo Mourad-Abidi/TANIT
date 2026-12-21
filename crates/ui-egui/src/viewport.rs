@@ -15043,9 +15043,7 @@ fn axis_view_orbit(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, custom_cub
     let pos = ui.input(|i| i.pointer.interact_pos());
     let may_start = ui.is_enabled() && ui.rect_contains_pointer(rect) && !pos.is_some_and(|p| crate::shell::covered(app, p));
     let mut drag = crate::view_compass::Drag { at: app.viewport.axis_drag, warp: app.viewport.axis_warp };
-    let orbit = crate::view_compass::orbit(ui, &mut drag, may_start, |p| {
-        cube_gizmo::drag_origin(app, rect, p)
-    });
+    let orbit = crate::view_compass::orbit(ui, &mut drag, may_start, |p| cube_gizmo::drag_origin(app, rect, p));
     (app.viewport.axis_drag, app.viewport.axis_warp) = (drag.at, drag.warp);
     if orbit.grabbed || orbit.released {
         app.viewport.orbit_free = None;

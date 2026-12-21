@@ -279,7 +279,9 @@ fn viewport_rows(app: &mut SolveApp, ui: &mut egui::Ui) {
                     *color = hex.to_string();
                 }
             }
-            let mut rgb = crate::theme_files::parse_color(if current_str.is_empty() { "#2EA043" } else { current_str }).map(|c| [c.r(), c.g(), c.b()]).unwrap_or([46, 160, 67]);
+            let mut rgb = crate::theme_files::parse_color(if current_str.is_empty() { "#2EA043" } else { current_str })
+                .map(|c| [c.r(), c.g(), c.b()])
+                .unwrap_or([46, 160, 67]);
             let res = ui_kit::color_field(ui, &mut rgb);
             if res.changed() {
                 *color = format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]);

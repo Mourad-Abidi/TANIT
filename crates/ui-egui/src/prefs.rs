@@ -938,15 +938,7 @@ pub enum CubeSkin {
 }
 
 impl CubeSkin {
-    pub const ALL: [Self; 7] = [
-        Self::Auto,
-        Self::Light,
-        Self::Dark,
-        Self::Cad,
-        Self::Midnight,
-        Self::Titanium,
-        Self::Glass,
-    ];
+    pub const ALL: [Self; 7] = [Self::Auto, Self::Light, Self::Dark, Self::Cad, Self::Midnight, Self::Titanium, Self::Glass];
 
     pub fn label(self) -> &'static str {
         match self {

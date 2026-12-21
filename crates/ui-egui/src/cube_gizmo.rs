@@ -460,15 +460,7 @@ fn look_of(skin: CubeSkin, dark_mode: bool) -> Look {
 }
 
 /// Render a live preview of the View Cube widget for Preferences with explicit parameters.
-pub(crate) fn paint_preview_with_data(
-    painter: &Painter,
-    rect: Rect,
-    skin: CubeSkin,
-    corners: CubeCorners,
-    ring: bool,
-    axes: bool,
-    opacity: f32,
-) {
+pub(crate) fn paint_preview_with_data(painter: &Painter, rect: Rect, skin: CubeSkin, corners: CubeCorners, ring: bool, axes: bool, opacity: f32) {
     let size = (rect.height() * 0.9).clamp(45.0, 120.0);
     let u = size / 400.0;
     let look = look_of(skin, Tokens::get().dialog_body.r() < 128);

@@ -665,9 +665,5 @@ fn key_label(keys: NavKeys) -> String {
     if keys.alt {
         parts.push("Alt/Option");
     }
-    if parts.is_empty() {
-        tr!("nav.buttons.no_key").to_owned()
-    } else {
-        parts.join("+")
-    }
+    if parts.is_empty() { tr!("nav.buttons.no_key").to_owned() } else { parts.join("+") }
 }

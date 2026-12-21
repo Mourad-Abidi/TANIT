@@ -275,11 +275,7 @@ impl Layout {
         // This decision depends only on viewport size, never on an overlay.
         if axis_view.intersect(navigation).is_positive() {
             let compact = (navigation.top() - top - 4.0).min(axis_size);
-            axis_view = if compact >= 96.0 {
-                Rect::from_min_size(pos2(axis_left(compact), top), vec2(compact, compact))
-            } else {
-                Rect::NOTHING
-            };
+            axis_view = if compact >= 96.0 { Rect::from_min_size(pos2(axis_left(compact), top), vec2(compact, compact)) } else { Rect::NOTHING };
         }
         let within = viewport;
         // Only the panels decide where the middle of the view is; the controls below are drawn
