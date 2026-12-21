@@ -254,8 +254,20 @@ fn viewport_rows(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.preferences.logo_accent = selected == 1;
         }
     });
-    // The width of the edge under the pointer (#22042): 2 pt as before, up to 6 for a thicker hover.
+    // The width of the edge under the pointer (#22042): 1 pt as before, up to 6 for a thicker hover.
     setting::hover_edge_width(app, ui);
+    // Hover edge color: #2EA043 (Green), #1F2328 (Dark), #0969DA (Blue), #CF222E (Red), #BF8700 (Amber).
+    let label = tr!(app, "prefs.hover_edge_color");
+    ui_kit::row(ui, label, |ui| {
+        let options = ["#2EA043", "#1F2328", "#0969DA", "#CF222E", "#BF8700"];
+        let labels = ["Green (#2EA043)", "Dark (#1F2328)", "Blue (#0969DA)", "Red (#CF222E)", "Amber (#BF8700)"];
+        let mut selected = options.iter().position(|&c| c.eq_ignore_ascii_case(&app.preferences.hover_edge_color)).unwrap_or(0);
+        if ui_kit::settings_segments(ui, label, &mut selected, &labels) {
+            if let Some(opt) = options.get(selected) {
+                app.preferences.hover_edge_color = (*opt).to_string();
+            }
+        }
+    });
 }
 
 pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {

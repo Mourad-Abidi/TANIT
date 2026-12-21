@@ -2499,6 +2499,8 @@ mod landing {
         pub size: &'s str,
         pub discipline: Discipline,
         pub security: Option<&'s str>,
+        pub thumbnail: Option<crate::PreviewArt>,
+        pub thumbnail_failed: bool,
     }
 
     pub(super) struct RecentCopy<'s> {
@@ -2594,9 +2596,14 @@ mod landing {
                 l.outline(rect, R_MD, 1.0, l.pal.border);
             }
             let icon = Rect::from_min_size(pos2(rect.left() + 9.0, rect.top() + 8.0), vec2(44.0, 34.0));
-            l.fill(icon, R_SM, mix(color, 0.11, l.pal.bg));
-            if l.paint {
-                art::glyph(&l.painter, r.discipline.glyph(), Rect::from_center_size(icon.center(), vec2(28.0, 22.0)), color);
+            if r.thumbnail.is_some() {
+                crate::file_preview(l.ui, l.id.with(&format!("{id}:recent:preview:{i}")), icon, r.thumbnail, hot, 1.0);
+            } else {
+                l.fill(icon, R_SM, mix(color, 0.11, l.pal.bg));
+                if l.paint {
+                    let opacity = if r.thumbnail_failed { 0.4 } else { 1.0 };
+                    art::glyph(&l.painter, r.discipline.glyph(), Rect::from_center_size(icon.center(), vec2(28.0, 22.0)), alpha(color, opacity));
+                }
             }
             let narrow_cols = l.narrow;
             let (chip_w, when_w, size_w) = (92.0, 110.0, 64.0);
@@ -2647,6 +2654,7 @@ mod landing {
         pub play: bool,
         pub key: String,
         pub enabled: bool,
+        pub thumbnail: Option<crate::PreviewArt>,
     }
 
     fn draw_cards(
@@ -2674,14 +2682,18 @@ mod landing {
             }
             l.outline(rect, R_MD, 1.0, if hot { c.color } else { l.pal.border });
             let thumb = Rect::from_min_size(pos2(rect.left() + 11.0, rect.top() + 11.0), vec2(col_w - 22.0, 96.0));
-            l.fill(thumb, R_SM, mix(c.color, 0.09, l.pal.bg));
-            if l.paint {
-                art::glyph(&l.painter, c.glyph, thumb, c.color);
-                if c.play {
-                    let p = pos2(thumb.right() - 8.0 - 13.0, thumb.bottom() - 8.0 - 13.0);
-                    l.painter.circle_filled(p, 13.0, c.color);
-                    svg::fill(&l.painter, &svg::path("M9 7v10l8-5z"), svg::Xf::new(pos2(p.x - 7.0, p.y - 7.0), 14.0 / 24.0), Color32::WHITE);
+            if c.thumbnail.is_some() {
+                crate::file_preview(l.ui, l.id.with(&c.key).with("preview"), thumb, c.thumbnail, hot, 1.0);
+            } else {
+                l.fill(thumb, R_SM, mix(c.color, 0.09, l.pal.bg));
+                if l.paint {
+                    art::glyph(&l.painter, c.glyph, thumb, c.color);
                 }
+            }
+            if l.paint && c.play {
+                let p = pos2(thumb.right() - 8.0 - 13.0, thumb.bottom() - 8.0 - 13.0);
+                l.painter.circle_filled(p, 13.0, c.color);
+                svg::fill(&l.painter, &svg::path("M9 7v10l8-5z"), svg::Xf::new(pos2(p.x - 7.0, p.y - 7.0), 14.0 / 24.0), Color32::WHITE);
             }
             let mut cy = thumb.bottom() + 8.0;
             let cg = l.line(c.chip, semibold(11.0), c.color);
@@ -2783,6 +2795,8 @@ mod landing {
         size: Label<'a>,
         discipline: Discipline,
         security: Option<Label<'a>>,
+        thumbnail: Option<crate::PreviewArt>,
+        thumbnail_failed: bool,
         chosen: Option<A>,
         menu: Vec<(crate::Item, A)>,
     }
@@ -2864,6 +2878,8 @@ mod landing {
                 size: r.size,
                 discipline: r.discipline,
                 security: r.security,
+                thumbnail: r.thumbnail,
+                thumbnail_failed: r.thumbnail_failed,
                 chosen: Some(r.chosen),
                 menu: r.menu,
             })
@@ -2871,7 +2887,7 @@ mod landing {
         let mut sample_actions: Vec<Option<A>> = Vec::new();
         let mut sample_meta = Vec::new();
         for s in samples {
-            sample_meta.push((s.title, s.description, s.discipline));
+            sample_meta.push((s.title, s.description, s.discipline, s.thumbnail));
             sample_actions.push(Some(s.chosen));
         }
         let mut learn_actions: Vec<Option<A>> = Vec::new();
@@ -3024,6 +3040,8 @@ mod landing {
                     size: &r.size,
                     discipline: r.discipline,
                     security: r.security.as_deref(),
+                    thumbnail: r.thumbnail,
+                    thumbnail_failed: r.thumbnail_failed,
                 })
                 .collect();
             let rcopy = RecentCopy {
@@ -3041,7 +3059,7 @@ mod landing {
             let cards: Vec<CardView<'_>> = sample_meta
                 .iter()
                 .enumerate()
-                .map(|(i, (title, description, d))| CardView {
+                .map(|(i, (title, description, d, thumbnail))| CardView {
                     glyph: d.glyph(),
                     color: d.color(&pal),
                     chip: &discipline_names[d.index()],
@@ -3050,6 +3068,7 @@ mod landing {
                     play: false,
                     key: format!("{id}:sample:{i}"),
                     enabled: true,
+                    thumbnail: *thumbnail,
                 })
                 .collect();
             let (h, clicks, _) = card_panel(&l, x0, y, page_w, &samples_title, &samples_hint, None, &cards, &mut publish);
@@ -3073,6 +3092,7 @@ mod landing {
                     play: *play,
                     key: format!("{id}:learn:{card_id}"),
                     enabled: learn_actions[i].is_some(),
+                    thumbnail: None,
                 })
                 .collect();
             let browse_key = format!("{id}:learn:browse");

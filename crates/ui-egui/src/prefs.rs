@@ -1150,7 +1150,7 @@ pub const DIMENSION_STEP_DEG: std::ops::RangeInclusive<f64> = 0.001..=180.0;
 pub const DIMENSION_TEXT_SCALE: std::ops::RangeInclusive<f32> = 0.5..=2.5;
 
 /// The widths Preferences › Appearance offers for the edge under the pointer, in points (#22042).
-pub const HOVER_EDGE_WIDTH: std::ops::RangeInclusive<f32> = 1.0..=6.0;
+pub const HOVER_EDGE_WIDTH: std::ops::RangeInclusive<f32> = 0.3..=6.0;
 
 /// How far the origin planes' squares may be scaled (Preferences › Design › Origin › Origin plane
 /// size, #21191).
@@ -1639,10 +1639,20 @@ pub fn dimension_text_scale(p: &Prefs) -> f32 {
     if accepted::dimension_text_scale(p) { p.dimension_text_scale } else { 1.0 }
 }
 
-/// How wide the edge under the pointer is drawn: the preference, or 2 when a saved value is
+/// How wide the edge under the pointer is drawn: the preference, or 1 when a saved value is
 /// outside the accepted range (a hand edit).
 pub fn hover_edge_width(p: &Prefs) -> f32 {
-    if accepted::hover_edge_width(p) { p.hover_edge_width } else { 2.0 }
+    if accepted::hover_edge_width(p) { p.hover_edge_width } else { 1.0 }
+}
+
+/// The colour a hovered edge draws in: the user's chosen hover color when set, else the theme's hover color.
+pub fn hover_edge_color(p: &Prefs, t: &tanit_theme::Tokens) -> egui::Color32 {
+    if !p.hover_edge_color.is_empty() {
+        if let Some(col) = crate::theme_files::parse_color(&p.hover_edge_color) {
+            return col;
+        }
+    }
+    t.hover_edge
 }
 
 /// The factor the origin planes' squares are drawn at, of the size they take on screen by default:
@@ -5153,7 +5163,7 @@ fn prepare_preferences(
         return Err("`dimension_text_scale` must be 0.5…2.5".into());
     }
     if !accepted::hover_edge_width(&new) {
-        return Err("`hover_edge_width` must be 1…6".into());
+        return Err("`hover_edge_width` must be 0.3…6".into());
     }
     if !accepted::forms_cad_tolerance(&new) {
         return Err("`forms_cad_tolerance` must be 0.000001…1 mm".into());

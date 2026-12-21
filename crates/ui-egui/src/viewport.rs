@@ -10029,8 +10029,9 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
         return sc;
     }
     let mut feedback = GpuScene { palette: std::sync::Arc::new((*sc.palette).clone()), ..Default::default() };
+    let hover_col = crate::prefs::hover_edge_color(&app.preferences, &t);
     let (hover_edge, selected_edge) =
-        (EdgeColours::new(&mut feedback, t.hover_edge, t.hover_edge_halo), EdgeColours::new(&mut feedback, t.sel_edge, t.sel_edge_rim));
+        (EdgeColours::new(&mut feedback, hover_col, t.hover_edge_halo), EdgeColours::new(&mut feedback, t.sel_edge, t.sel_edge_rim));
     let mut hover_instances = HighlightInstances::default();
     let mut hover_face_instances = HighlightInstances::default();
     let mut selected_face_instances = HighlightInstances::default();
@@ -23419,9 +23420,10 @@ mod tests {
         let top = m.edges.iter().position(|e| e.len() > 3 && e.iter().all(|p| (p.z - 20.0).abs() < 1e-6)).unwrap();
         let mid = polyline_mid(&m.edges[top]);
         app.viewport.hover = Some(Hit::Edge { body: b.name.clone(), index: top, mid, point: mid });
-        assert_eq!(app.preferences.hover_edge_width, 2.0, "the default");
+        assert_eq!(app.preferences.hover_edge_width, 1.0, "the default");
         let scene = build_highlight(&app);
-        assert!(scene.palette.entries().contains(&c4(Tokens::get().hover_edge)), "in the theme's hover colour");
+        let expected_col = crate::prefs::hover_edge_color(&app.preferences, &Tokens::get());
+        assert!(scene.palette.entries().contains(&c4(expected_col)), "in the hover colour");
         // A line's width word: an `f32`, or a lifted line's eighths of a pixel under its top bit.
         let width = |word: u32| if word & 0x8000_0000 == 0 { f32::from_bits(word) } else { ((word >> 24) & 0x7F) as f32 / 8.0 };
         let widths = |a: &SolveApp| {
@@ -23433,11 +23435,11 @@ mod tests {
                 .collect::<Vec<f32>>()
         };
         let default = widths(&app);
-        assert!(default.contains(&2.0), "drawn 2 pt wide by default: {default:?}");
+        assert!(default.contains(&1.0), "drawn 1 pt wide by default: {default:?}");
         app.preferences.hover_edge_width = 5.0;
         assert!(widths(&app).contains(&5.0), "drawn at the width set");
         app.preferences.hover_edge_width = f32::NAN;
-        assert_eq!(widths(&app), default, "a width outside 1…6 (a hand edit) draws as by default");
+        assert_eq!(widths(&app), default, "a width outside 0.3…6 (a hand edit) draws as by default");
     }
 
     /// With nothing running, the faces of the feature that made the face under the pointer are
