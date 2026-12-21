@@ -63,7 +63,7 @@ mod refine_wait_tests;
 mod body_gizmo;
 
 #[path = "cube_gizmo.rs"]
-mod cube_gizmo;
+pub(crate) mod cube_gizmo;
 
 #[path = "navigator_controls.rs"]
 mod navigator_controls;
@@ -8067,12 +8067,8 @@ pub(crate) fn section_clip(
 }
 
 /// Space kept free at the top right of the viewport for the axis view (docked dialogs start below).
-pub(crate) fn axis_view_size(style: crate::prefs::NavigatorStyle) -> f32 {
-    match style {
-        crate::prefs::NavigatorStyle::Axes => 116.0,
-        crate::prefs::NavigatorStyle::Custom => navigator_controls::SIZE,
-        crate::prefs::NavigatorStyle::Cube => 170.0,
-    }
+pub(crate) fn axis_view_size(_style: crate::prefs::NavigatorStyle) -> f32 {
+    170.0
 }
 // Keep command panels anchored independently of the navigator's display size.
 pub const AXIS_VIEW_CLEARANCE: f32 = 168.0;
@@ -14960,11 +14956,9 @@ pub(crate) fn show_card_controls(app: &mut SolveApp, ui: &mut egui::Ui, rect: Re
 }
 
 /// Orientation controls share the layout reservation used by model fitting.
+#[allow(dead_code, unused)]
 fn axis_center(app: &SolveApp, rect: Rect) -> Pos2 {
-    let c = axis_rect(app, rect).center();
-    // The compass sits a little higher in its reserved box (less margin above, the same on the
-    // right); the box itself is unchanged.
-    if crate::view_gizmo::style(app) == crate::prefs::NavigatorStyle::Axes { c - vec2(0.0, AXIS_CENTER_LIFT) } else { c }
+    axis_rect(app, rect).center()
 }
 
 /// How far the signed-axis compass is lifted inside its reserved box.
@@ -14987,12 +14981,7 @@ pub(crate) fn axis_rect(app: &SolveApp, rect: Rect) -> Rect {
         let margin = 12.0;
         let off_x = app.preferences.cube_offset_x;
         let off_y = app.preferences.cube_offset_y;
-        let pos = match app.preferences.cube_position {
-            crate::prefs::CubePosition::TopRight => pos2(right_boundary - size - margin + off_x, space.top() + margin + off_y),
-            crate::prefs::CubePosition::TopLeft => pos2(space.left() + margin + off_x, space.top() + margin + off_y),
-            crate::prefs::CubePosition::BottomRight => pos2(right_boundary - size - margin + off_x, space.bottom() - size - margin + off_y),
-            crate::prefs::CubePosition::BottomLeft => pos2(space.left() + margin + off_x, space.bottom() - size - margin + off_y),
-        };
+        let pos = pos2(right_boundary - size - margin + off_x, space.top() + margin + off_y);
         Rect::from_min_size(pos, vec2(size, size))
     } else {
         app.viewport
@@ -15011,6 +15000,7 @@ pub(crate) fn axis_rect(app: &SolveApp, rect: Rect) -> Rect {
 }
 
 /// The camera's view axes, as the view compass takes them.
+#[allow(dead_code, unused)]
 fn view_axes(cam: &Camera) -> crate::view_compass::ViewAxes {
     let (right, up, back) = cam.basis();
     crate::view_compass::ViewAxes { right: right.into(), up: up.into(), back: back.into() }
@@ -15024,6 +15014,7 @@ fn axis_tips(cam: &Camera, c: Pos2) -> Vec<crate::view_compass::Tip> {
 
 /// The six signed world axes as `cam` poses them, for the navigator figure in Preferences: each
 /// one's screen direction (right and down) and depth along the camera's back.
+#[allow(dead_code, unused)]
 pub(crate) fn navigator_axes(cam: &Camera) -> [crate::ui_kit::NavigatorAxis; 6] {
     let axes = view_axes(cam);
     crate::view_compass::AXES.map(|(name, direction)| {
@@ -15050,12 +15041,7 @@ fn axis_view_orbit(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, custom_cub
     let may_start = ui.is_enabled() && ui.rect_contains_pointer(rect) && !pos.is_some_and(|p| crate::shell::covered(app, p));
     let mut drag = crate::view_compass::Drag { at: app.viewport.axis_drag, warp: app.viewport.axis_warp };
     let orbit = crate::view_compass::orbit(ui, &mut drag, may_start, |p| {
-        let shown = crate::view_gizmo::shown(app);
-        match shown.style {
-            crate::prefs::NavigatorStyle::Custom if shown.shape.is_some() => body_gizmo::drag_origin(app, rect, p),
-            crate::prefs::NavigatorStyle::Cube => cube_gizmo::drag_origin(app, rect, p),
-            crate::prefs::NavigatorStyle::Axes | crate::prefs::NavigatorStyle::Custom => axis_rect(app, rect).contains(p),
-        }
+        cube_gizmo::drag_origin(app, rect, p)
     });
     (app.viewport.axis_drag, app.viewport.axis_warp) = (drag.at, drag.warp);
     if orbit.grabbed || orbit.released {
@@ -15112,14 +15098,10 @@ pub(crate) fn axis_view(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, focus
         return;
     }
     gizmo_menu(app, ui, rect);
-    let shown = crate::view_gizmo::shown(app);
-    match shown.style {
-        crate::prefs::NavigatorStyle::Custom if shown.shape.is_some() => body_gizmo::show(app, ui, rect, shown, focused_view),
-        crate::prefs::NavigatorStyle::Cube => cube_gizmo::show(app, ui, rect, focused_view),
-        crate::prefs::NavigatorStyle::Axes | crate::prefs::NavigatorStyle::Custom => signed_axis_view(app, ui, rect, focused_view),
-    }
+    cube_gizmo::show(app, ui, rect, focused_view);
 }
 
+#[allow(dead_code, unused)]
 fn signed_axis_view(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, focused_view: bool) {
     if !axis_rect(app, rect).is_positive() || !axis_rect(app, rect).is_finite() {
         app.viewport.axis_drag = None;

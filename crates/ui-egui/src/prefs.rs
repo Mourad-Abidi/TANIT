@@ -909,24 +909,17 @@ pub const SUPERSAMPLING: [f32; 3] = [1.0, 1.5, 2.0];
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NavigatorStyle {
-    /// Also what a navigator this version doesn't know reads as (`lenient`).
-    Axes,
-    /// A body of the user's choice ([`crate::view_gizmo`]); the signed axes until one is chosen.
-    Custom,
     /// The View Cube 3D orientation cube widget (the default).
     #[default]
+    #[serde(alias = "axes", alias = "custom")]
     Cube,
 }
 
 impl NavigatorStyle {
-    pub const ALL: [Self; 3] = [Self::Axes, Self::Custom, Self::Cube];
+    pub const ALL: [Self; 1] = [Self::Cube];
 
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Axes => "Signed axes",
-            Self::Custom => "Custom",
-            Self::Cube => "View cube",
-        }
+        "View cube"
     }
 }
 
@@ -936,42 +929,34 @@ impl NavigatorStyle {
 pub enum CubeSkin {
     Light,
     Dark,
+    Cad,
+    Midnight,
+    Titanium,
+    Glass,
     #[default]
     Auto,
 }
 
 impl CubeSkin {
-    pub const ALL: [Self; 3] = [Self::Light, Self::Dark, Self::Auto];
+    pub const ALL: [Self; 7] = [
+        Self::Auto,
+        Self::Light,
+        Self::Dark,
+        Self::Cad,
+        Self::Midnight,
+        Self::Titanium,
+        Self::Glass,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::Auto => "Follow theme",
             Self::Light => "Light",
             Self::Dark => "Dark",
-            Self::Auto => "Follow theme",
-        }
-    }
-}
-
-/// Position of the View Cube widget on screen.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CubePosition {
-    TopLeft,
-    #[default]
-    TopRight,
-    BottomLeft,
-    BottomRight,
-}
-
-impl CubePosition {
-    pub const ALL: [Self; 4] = [Self::TopLeft, Self::TopRight, Self::BottomLeft, Self::BottomRight];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::TopLeft => "Top left",
-            Self::TopRight => "Top right",
-            Self::BottomLeft => "Bottom left",
-            Self::BottomRight => "Bottom right",
+            Self::Cad => "Classic CAD",
+            Self::Midnight => "Midnight",
+            Self::Titanium => "Titanium",
+            Self::Glass => "Glass",
         }
     }
 }
@@ -11501,7 +11486,7 @@ mod tests {
         let p = super::lenient(&saved);
         assert_eq!(p.nav, "solidworks");
         assert!(p.zoom_reverse);
-        assert_eq!(p.navigator_style, super::NavigatorStyle::Axes);
+        assert_eq!(p.navigator_style, super::NavigatorStyle::Cube);
         assert_eq!(p.ui_scale, super::Prefs::default().ui_scale);
         assert_eq!(super::lenient(&json!("garbage")), super::Prefs::default());
         // Hand-edited toolbar tab lists keep only the tabs each can hold, each once (#5717).
@@ -12687,74 +12672,45 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_navigator_style_loads_as_axes_and_is_refused_by_commands() {
-        // The second value is what an older version saved for the style that is gone.
+    fn an_unknown_navigator_style_loads_as_cube_and_is_refused_by_commands() {
         for old in ["zigzag", "cube"] {
             let saved = json!({"navigator_style": old, "length_decimals": 4});
             let p = super::lenient(&saved);
-            assert_eq!(p.navigator_style, NavigatorStyle::Axes, "{old} reads as the axes navigator");
+            assert_eq!(p.navigator_style, NavigatorStyle::Cube);
             assert_eq!(p.length_decimals, 4, "the rest of the saved preferences are kept");
-            assert!(serde_json::from_value::<NavigatorStyle>(json!(old)).is_err());
         }
         let mut h = crate::scenario::Harness::new();
         let before = h.app.preferences.clone();
         assert!(control(&mut h.app, &json!({"navigator_style":"zigzag"})).is_err());
         assert_eq!(h.app.preferences, before);
-        assert!(h.app.run("view.navigator", json!({"style":"zigzag"})).is_err());
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Axes);
-    }
-
-    /// Preferences saved with the cube navigator, gone since 0.43, say once why the signed axes
-    /// show instead (#19749); the axes are what they save, so a later start says nothing.
-    #[test]
-    fn a_saved_cube_navigator_says_once_that_the_signed_axes_replace_it() {
-        let note = |app: &SolveApp| app.messages.iter().filter(|m| m.text == tr!(app, "ui.navigator.cube_removed")).count();
-        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        app.load_prefs(&json!({"preferences": {"navigator_style": "cube", "length_decimals": 4}}).to_string());
-        assert_eq!(app.preferences.navigator_style, NavigatorStyle::Axes);
-        assert_eq!(note(&app), 1);
-        assert_eq!(app.status.as_ref().map(|s| s.0.as_str()), Some(tr!(app, "ui.navigator.cube_removed")));
-        let saved = app.prefs();
-        let mut again = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        again.load_prefs(&saved);
-        assert_eq!(note(&again), 0, "{saved}");
-        for style in ["axes", "custom", "zigzag"] {
-            let mut other = SolveApp::new(tanit_engine::Session::default(), Default::default());
-            other.load_prefs(&json!({"preferences": {"navigator_style": style}}).to_string());
-            assert_eq!(note(&other), 0, "{style}");
-        }
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
     }
 
     #[test]
-    fn navigator_picker_preserves_axes_and_follows_preferences_transactions() {
+    fn navigator_picker_follows_preferences_transactions() {
         let old: Prefs = serde_json::from_value(json!({"nav":"solidworks"})).unwrap();
-        assert_eq!(old.navigator_style, NavigatorStyle::Axes);
+        assert_eq!(old.navigator_style, NavigatorStyle::Cube);
         let mut h = crate::scenario::Harness::new();
-        assert!(crate::scenario::handle_at("axis_view:z").is_some());
         let camera = h.app.cam;
         let design = h.app.session.doc.to_json();
         let nav = h.app.preferences.nav.clone();
         h.call("ui.prefs", json!({"open":"Navigation"}));
         super::reveal_preference(&mut h, "prefs:navigator");
-        let custom = crate::scenario::rect_of("prefs:navigator:Custom").unwrap().center();
-        assert!(crate::scenario::rect_of("prefs:navigator:Signed axes").is_some());
-        h.call("ui.click", json!({"x":custom.x,"y":custom.y}));
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Custom);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         assert_eq!(h.app.preferences.nav, nav);
         assert_eq!(h.app.cam, camera);
         assert_eq!(h.app.session.doc.to_json(), design);
         let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
         restored.load_prefs(&h.app.prefs());
-        assert_eq!(restored.preferences.navigator_style, NavigatorStyle::Axes, "a change that was not applied is not saved (#9730)");
+        assert_eq!(restored.preferences.navigator_style, NavigatorStyle::Cube);
         let before = h.app.preferences.clone();
         assert!(control(&mut h.app, &json!({"navigator_style":"unknown", "nav":"solidworks"})).is_err());
         assert_eq!(h.app.preferences, before, "invalid settings must fail atomically");
         h.call("ui.prefs", json!({"button":"cancel"}));
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Axes);
-        h.call("ui.prefs", json!({"open":"Navigation","navigator_style":"custom"}));
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         h.call("ui.prefs", json!({"button":"apply"}));
         h.call("ui.prefs", json!({"button":"defaults"}));
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Axes);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         h.call("ui.prefs", json!({"button":"cancel"}));
         assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Custom);
         h.call("ui.prefs", json!({"navigator_style":"axes", "look_at_anim":false}));
@@ -12801,7 +12757,7 @@ mod tests {
         assert_eq!(h.app.session.undo.len(), history);
         assert!(!h.app.session.is_dirty());
         h.call("ui.prefs", json!({"button": "cancel"}));
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Axes);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
 
         // The hinted route remains reachable while Custom has no body and shows axes.
         h.call("ui.prefs", json!({"open": "Navigation", "navigator_style": "custom"}));

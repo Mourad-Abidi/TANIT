@@ -31,14 +31,12 @@ macro_rules! navigation_preferences {
             cube_offset_y: f32 = 145.0, PAGE_NAVIGATION, accept(-200.0..=200.0);
             /// Opacity of the View Cube widget (30% to 100%).
             cube_opacity: f32 = 1.0, PAGE_NAVIGATION, accept(0.3..=1.0);
-            /// Screen position for the View Cube widget.
-            cube_position: CubePosition = CubePosition::default(), PAGE_NAVIGATION;
             /// Show XYZ coordinate axes on the View Cube widget.
             cube_show_axes: bool = true, PAGE_NAVIGATION => check("XYZ axes", "Show coordinate axes on the view cube");
             /// Show compass ring around the View Cube widget.
             cube_show_ring: bool = true, PAGE_NAVIGATION => check("Compass ring", "Show cardinal compass ring around the view cube");
             /// Size of the View Cube widget in pixels (100px to 260px).
-            cube_size: f32 = 190.0, PAGE_NAVIGATION, accept(100.0..=260.0);
+            cube_size: f32 = 160.0, PAGE_NAVIGATION, accept(100.0..=260.0);
             /// Color theme for the View Cube widget: light, dark, or follow theme.
             cube_skin: CubeSkin = CubeSkin::default(), PAGE_NAVIGATION;
             /// Opt in to rotation through both poles with roll, without the Shift axis-snap spring.

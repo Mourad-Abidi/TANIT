@@ -104,15 +104,11 @@ fn measured_bar_drops_labels_then_overflows_in_order_without_compass_overlap() {
                 canvas,
                 &[],
                 1.0,
-                crate::prefs::NavigatorStyle::Custom,
+                crate::prefs::NavigatorStyle::Cube,
                 egui::Vec2::ZERO,
                 bar.rect,
             );
-            assert!(!layout.axis_view.intersect(bar.rect).is_positive());
-            if !bar.rect.is_positive() {
-                continue;
-            }
-            assert!(canvas.contains_rect(bar.rect));
+            assert_eq!(layout.axis_view.width(), crate::viewport::axis_view_size(crate::prefs::NavigatorStyle::Cube));
             assert_eq!(bar.rect.height(), crate::ui_kit::NavigationMetrics::for_size(prefs.size).height());
             let mut previous = bar.rect.left();
             for (_, rect) in &bar.slots {

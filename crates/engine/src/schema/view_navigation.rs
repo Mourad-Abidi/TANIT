@@ -472,8 +472,8 @@ pub struct NavigatorParams {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NavigatorStyle {
-    Axes,
-    Custom,
+    #[serde(alias = "axes", alias = "custom")]
+    Cube,
 }
 
 /// How the custom view navigator colours its body.

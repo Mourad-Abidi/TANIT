@@ -201,7 +201,7 @@ fn host_picture_projection_clips_real_controls_and_refuses_invalid_domains() {
     let outside = Rect::from_min_size(pos2(0.0, 34.0), vec2(1400.0, 100.0));
     let crossing = Rect::from_min_size(pos2(300.0, 300.0), vec2(220.0, 120.0));
     let usable = resolve_usable_region(logical_rect(viewport), &[logical_rect(outside), logical_rect(crossing)]).unwrap();
-    let mut layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, Rect::NOTHING, false);
+    let mut layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, Rect::NOTHING, false);
     layout.navigation = Rect::from_min_size(pos2(900.0, 800.0), vec2(200.0, 40.0));
     let projection = host_projection_layout(&layout, &usable, picture).unwrap();
     let region = projection.usable.as_ref().unwrap();
@@ -231,7 +231,7 @@ fn host_picture_fit_keeps_product_lens_and_padded_corners_in_the_picture_contour
         let picture = Rect::from_center_size(viewport.center(), size);
         let obstacle = Rect::from_min_size(picture.min, picture.size() * 0.25);
         let usable = resolve_usable_region(logical_rect(viewport), &[logical_rect(obstacle)]).unwrap();
-        let layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, Rect::NOTHING, false);
+        let layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, Rect::NOTHING, false);
         let projection = host_projection_layout(&layout, &usable, picture).unwrap();
         let region = projection.usable.as_ref().unwrap();
         for fov in [0.0, 0.95] {
@@ -271,7 +271,7 @@ fn host_picture_centring_keeps_distance_and_selected_focus_at_the_product_lens()
     let picture = Rect::from_min_max(pos2(420.0, 180.0), pos2(780.0, 800.0));
     let obstacle = Rect::from_min_size(picture.min, vec2(100.0, 180.0));
     let usable = resolve_usable_region(logical_rect(viewport), &[logical_rect(obstacle)]).unwrap();
-    let layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, Rect::NOTHING, false);
+    let layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, Rect::NOTHING, false);
     let projection = host_projection_layout(&layout, &usable, picture).unwrap();
     let safe = projection.usable.as_ref().unwrap();
     let bounds = Aabb3 { min: Vec3::new(-20.0, -10.0, 0.0), max: Vec3::new(20.0, 10.0, 0.0) };
@@ -305,7 +305,7 @@ fn render_focus_compass_keeps_clear_of_an_exit_chip_on_either_side() {
         let chip = Rect::from_min_size(pos2(x, content.top()), vec2(142.0, 40.0));
         use crate::panel_runtime::{logical_rect, resolve_usable_region};
         let usable = resolve_usable_region(logical_rect(content), &[logical_rect(chip)]).unwrap();
-        let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, navigation);
+        let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, navigation);
         assert!(layout.axis_view.is_positive() && layout.navigation.is_positive());
         assert!(!layout.axis_view.intersect(chip).is_positive());
         assert!(content.contains_rect(layout.axis_view));
@@ -318,7 +318,7 @@ fn thin_rotated_bounds_fit_using_the_original_full_projection() {
     for (width, height, scale) in [(1400.0, 900.0, 1.0), (700.0, 450.0, 2.0), (700.0, 360.0, 2.0), (900.0, 720.0, 1.0)] {
         let vp = Rect::from_min_max(pos2(250.0, crate::toolbar::APP_BAR_HEIGHT + crate::toolbar::RIBBON_HEIGHT), pos2(width, height - 30.0));
         let dock = Rect::from_min_max(pos2(width - 205.0, vp.top()), vp.max);
-        let layout = layout(vp, &[dock], scale, crate::prefs::NavigatorStyle::Axes, true);
+        let layout = layout(vp, &[dock], scale, crate::prefs::NavigatorStyle::Cube, true);
         assert!(layout.drawable.width() >= 80.0 && layout.drawable.height() >= 30.0, "{layout:?}");
         assert!(layout.axis_view.is_positive() && layout.navigation.is_positive(), "{layout:?}");
         assert!(!layout.drawable.intersect(dock).is_positive());
@@ -400,12 +400,12 @@ fn measured_palette_fit_exposes_endpoints_and_layout_changes_preserve_manual_vie
 #[test]
 fn hostile_or_empty_fit_keeps_the_existing_camera_valid() {
     let cam = Camera::default();
-    let measured = layout(Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0)), &[], 1.0, crate::prefs::NavigatorStyle::Axes, true);
+    let measured = layout(Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0)), &[], 1.0, crate::prefs::NavigatorStyle::Cube, true);
     assert!(fit_bounds(cam, &Aabb3::EMPTY, &measured, 0.0).is_none());
     let bad = Aabb3 { min: Vec3::new(f64::NAN, 0.0, 0.0), max: Vec3::new(1.0, 1.0, 1.0) };
     assert!(fit_bounds(cam, &bad, &measured, 0.6).is_none());
     let mut app = crate::SolveApp::new(Default::default(), Default::default());
-    let tiny = layout(Rect::from_min_size(pos2(0.0, 0.0), vec2(5.0, 5.0)), &[], 1.0, crate::prefs::NavigatorStyle::Axes, true);
+    let tiny = layout(Rect::from_min_size(pos2(0.0, 0.0), vec2(5.0, 5.0)), &[], 1.0, crate::prefs::NavigatorStyle::Cube, true);
     app.viewport.layout = Some(tiny);
     let bounds = Aabb3 { min: Vec3::ZERO, max: Vec3::new(20.0, 1.0, 1.0) };
     assert_eq!(app.fitted_bounds(cam, &bounds), cam);
@@ -423,7 +423,7 @@ fn host_fit_uses_the_actual_contour_and_model_extent_with_the_full_projection() 
     ];
     let usable = resolve_usable_region(logical_rect(viewport), &obstacles.map(logical_rect)).unwrap();
     assert!(usable.free.iter().any(|piece| egui_rect(*piece).contains(pos2(100.0, 700.0))), "the short-panel gap is part of the retained contour");
-    for style in [crate::prefs::NavigatorStyle::Axes] {
+    for style in [crate::prefs::NavigatorStyle::Cube] {
         let navigation = bar_rect(viewport);
         let layout = Layout::host(viewport, &usable, style, egui::Vec2::ZERO, navigation);
         assert_eq!(layout.viewport, viewport);
@@ -512,7 +512,7 @@ fn host_fit_keeps_narrow_parts_centred_across_window_sizes() {
                     tanit_theme::Tokens::get().space_4,
                 )
                 .unwrap();
-            let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, egui_rect(navigation));
+            let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, egui_rect(navigation));
             assert!(layout.navigation.is_positive() && layout.axis_view.is_positive());
             for view in [StandardView::Front, StandardView::Iso] {
                 for fov in [0.0, 0.6] {
@@ -555,7 +555,7 @@ fn host_fit_finds_other_room_when_a_control_covers_the_panel_centre() {
     let viewport = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 720.0));
     let usable = resolve_usable_region(logical_rect(viewport), &[]).unwrap();
     let confirm = Rect::from_center_size(viewport.center(), vec2(120.0, 80.0));
-    let layout = Layout::host_with_retained_confirm(viewport, &usable, crate::prefs::NavigatorStyle::Axes, confirm, Rect::NOTHING, false);
+    let layout = Layout::host_with_retained_confirm(viewport, &usable, crate::prefs::NavigatorStyle::Cube, confirm, Rect::NOTHING, false);
     let bounds = Aabb3 { min: Vec3::new(-8.5, -8.5, 0.0), max: Vec3::new(8.5, 8.5, 40.0) };
     let mut camera = Camera::default();
     camera.set_view(StandardView::Front);
@@ -584,7 +584,7 @@ fn host_fit_keeps_thin_and_degenerate_model_footprints_padded_at_both_scales() {
                     Rect::from_min_size(pos2(500.0, 340.0), vec2(220.0, 160.0)),
                 ];
                 let usable = resolve_usable_region(logical_rect(viewport), &obstacles.map(logical_rect)).unwrap();
-                let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, bar_rect(viewport));
+                let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, bar_rect(viewport));
                 let all_obstacles = obstacles
                     .iter()
                     .copied()
@@ -636,7 +636,7 @@ fn explicit_host_centring_preserves_zoom_and_only_falls_back_to_the_selected_foc
     let viewport = Rect::from_min_max(pos2(0.0, crate::toolbar::APP_BAR_HEIGHT), pos2(1000.0, 700.0));
     let obstacles = [Rect::from_min_size(pos2(0.0, viewport.top()), vec2(260.0, 220.0)), Rect::from_min_size(pos2(450.0, 300.0), vec2(180.0, 160.0))];
     let usable = resolve_usable_region(logical_rect(viewport), &obstacles.map(logical_rect)).unwrap();
-    let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, bar_rect(viewport));
+    let layout = Layout::host(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, bar_rect(viewport));
     let safe = layout.usable.as_ref().unwrap();
     let bounds = Aabb3 { min: Vec3::new(0.0, 0.0, 10.0), max: Vec3::new(40.0, 30.0, 10.0) };
     for fov in [0.0, 0.6] {
@@ -740,7 +740,7 @@ fn legacy_usable_space_does_not_silently_ignore_obstacles_after_sixteen() {
     assert!(obstacles.iter().all(|obstacle| !room.intersect(*obstacle).is_positive()));
     for scale in [1.0, 2.0] {
         let layout =
-            Layout::with_content(viewport, viewport, &obstacles, scale, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, bar_rect(viewport));
+            Layout::with_content(viewport, viewport, &obstacles, scale, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, bar_rect(viewport));
         assert_eq!(layout.viewport, viewport);
         assert!(layout.drawable.is_positive());
         assert!(obstacles.iter().all(|obstacle| !layout.drawable.intersect(*obstacle).is_positive()));
@@ -807,7 +807,7 @@ fn fit_home_animation_and_manual_takeover_use_one_layout_solution() {
 #[test]
 fn measured_navigator_targets_home_and_drag_work_beside_the_palette_at_hidpi() {
     for mode in [crate::ui_kit::LayoutMode::Floating, crate::ui_kit::LayoutMode::Docked] {
-        for style in [crate::prefs::NavigatorStyle::Axes] {
+        for style in [crate::prefs::NavigatorStyle::Cube] {
             for (scale, width, height) in [(1.0, 900.0, 720.0), (2.0, 700.0, 475.0), (2.0, 700.0, 385.0)] {
                 let mut h = Harness::new();
                 h.call("ui.set", json!({"layout":mode}));
@@ -1034,7 +1034,7 @@ fn immediate_standard_view_cancels_fit_before_the_measured_frame() {
 fn navigation_anchors_ignore_positioned_resized_and_covering_dialogs() {
     for (width, height, scale) in [(1400.0, 900.0, 1.0), (700.0, 450.0, 2.0), (700.0, 360.0, 2.0)] {
         let vp = Rect::from_min_max(pos2(250.0, crate::toolbar::APP_BAR_HEIGHT + crate::toolbar::RIBBON_HEIGHT), pos2(width, height - 30.0));
-        let baseline = layout(vp, &[], scale, crate::prefs::NavigatorStyle::Axes, true);
+        let baseline = layout(vp, &[], scale, crate::prefs::NavigatorStyle::Cube, true);
         assert!(baseline.axis_view.is_positive() && baseline.navigation.is_positive());
         assert_eq!(baseline.axis_view.right_top(), vp.right_top());
         assert_eq!(baseline.navigation.center().x, vp.center().x);
@@ -1046,7 +1046,7 @@ fn navigation_anchors_ignore_positioned_resized_and_covering_dialogs() {
             vec![vp],
         ];
         for docks in cases {
-            let measured = layout(vp, &docks, scale, crate::prefs::NavigatorStyle::Axes, true);
+            let measured = layout(vp, &docks, scale, crate::prefs::NavigatorStyle::Cube, true);
             assert_eq!(measured.axis_view, baseline.axis_view, "{docks:?}");
             assert_eq!(measured.navigation, baseline.navigation, "{docks:?}");
             assert!(vp.contains_rect(measured.axis_view));
@@ -1101,7 +1101,7 @@ fn opening_different_command_dialogs_keeps_measured_navigation_usable() {
 #[test]
 fn the_corner_pair_takes_the_top_right_and_the_view_navigator_moves_below_it() {
     let corner = vec2(92.0, 48.0);
-    for style in [crate::prefs::NavigatorStyle::Axes] {
+    for style in [crate::prefs::NavigatorStyle::Cube] {
         for (width, height) in [(1400.0, 900.0), (700.0, 450.0), (310.0, 240.0), (160.0, 160.0), (90.0, 50.0)] {
             let vp = Rect::from_min_size(pos2(20.0, 30.0), vec2(width, height));
             let content = Rect::from_min_max(pos2(vp.left() + width * 0.25, vp.top()), vp.max);
@@ -1131,7 +1131,7 @@ fn the_corner_pair_takes_the_top_right_and_the_view_navigator_moves_below_it() {
         Rect::from_min_size(pos2(0.0, 0.0), vec2(1400.0, 900.0)),
         &[],
         1.0,
-        crate::prefs::NavigatorStyle::Axes,
+        crate::prefs::NavigatorStyle::Cube,
         corner,
         bar_rect(Rect::from_min_size(pos2(0.0, 0.0), vec2(1400.0, 900.0))),
     );
@@ -1180,8 +1180,8 @@ fn tiny_viewports_never_overlap_navigation_and_axis_view() {
     for width in [39.0, 40.0, 90.0, 120.0, 160.0, 310.0] {
         for height in [30.0, 80.0, 130.0, 160.0, 240.0] {
             let vp = Rect::from_min_size(pos2(20.0, 30.0), vec2(width, height));
-            let clear = layout(vp, &[], 1.0, crate::prefs::NavigatorStyle::Axes, true);
-            let covered = layout(vp, &[vp], 1.0, crate::prefs::NavigatorStyle::Axes, true);
+            let clear = layout(vp, &[], 1.0, crate::prefs::NavigatorStyle::Cube, true);
+            let covered = layout(vp, &[vp], 1.0, crate::prefs::NavigatorStyle::Cube, true);
             assert_eq!(clear.axis_view, covered.axis_view);
             assert_eq!(clear.navigation, covered.navigation);
             assert!(!clear.axis_view.intersect(clear.navigation).is_positive());
@@ -1465,7 +1465,7 @@ fn a_fit_centres_the_model_in_the_view_and_is_moved_only_by_panels() {
         let (x, y, _) = cam.to_screen(p, f64::from(viewport.width()), f64::from(viewport.height()), radius).unwrap();
         pos2(viewport.left() + x as f32, viewport.top() + y as f32)
     };
-    for style in [crate::prefs::NavigatorStyle::Axes] {
+    for style in [crate::prefs::NavigatorStyle::Cube] {
         // The compass and the navigation bar, and nothing else.
         let bare = layout(viewport, &[], 1.0, style, true);
         let cam = fit_bounds(Camera::default(), &bounds, &bare, 0.0).expect("framed");

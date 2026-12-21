@@ -399,6 +399,126 @@ pub(super) fn drag_origin(app: &SolveApp, rect: Rect, p: Pos2) -> bool {
     axis_rect(app, rect).contains(p)
 }
 
+fn look_of(skin: CubeSkin, dark_mode: bool) -> Look {
+    match skin {
+        CubeSkin::Auto => {
+            let t = Tokens::get();
+            let muted = t.border.lerp_to_gamma(t.text_dim, if dark_mode { 1.0 } else { 0.62 });
+            Look { t, muted }
+        }
+        CubeSkin::Light => {
+            let t = Tokens::light();
+            let muted = t.border.lerp_to_gamma(t.text_dim, 0.62);
+            Look { t, muted }
+        }
+        CubeSkin::Dark => {
+            let t = Tokens::dark();
+            let muted = t.border.lerp_to_gamma(t.text_dim, 1.0);
+            Look { t, muted }
+        }
+        CubeSkin::Cad => {
+            let mut t = Tokens::dark();
+            t.dialog_body = Color32::from_rgb(32, 44, 62);
+            t.panel = Color32::from_rgb(45, 60, 82);
+            t.accent = Color32::from_rgb(50, 150, 250);
+            t.text = Color32::from_rgb(230, 240, 255);
+            t.border = Color32::from_rgb(70, 95, 130);
+            let muted = t.border.lerp_to_gamma(t.text, 0.5);
+            Look { t, muted }
+        }
+        CubeSkin::Midnight => {
+            let mut t = Tokens::dark();
+            t.dialog_body = Color32::from_rgb(15, 20, 32);
+            t.panel = Color32::from_rgb(24, 32, 50);
+            t.accent = Color32::from_rgb(0, 210, 255);
+            t.text = Color32::from_rgb(220, 235, 255);
+            t.border = Color32::from_rgb(40, 60, 90);
+            let muted = t.border.lerp_to_gamma(t.text, 0.6);
+            Look { t, muted }
+        }
+        CubeSkin::Titanium => {
+            let mut t = Tokens::dark();
+            t.dialog_body = Color32::from_rgb(42, 46, 52);
+            t.panel = Color32::from_rgb(60, 66, 74);
+            t.accent = Color32::from_rgb(200, 210, 225);
+            t.text = Color32::from_rgb(240, 245, 250);
+            t.border = Color32::from_rgb(90, 100, 112);
+            let muted = t.border.lerp_to_gamma(t.text, 0.5);
+            Look { t, muted }
+        }
+        CubeSkin::Glass => {
+            let mut t = Tokens::dark();
+            t.dialog_body = Color32::from_rgba_unmultiplied(255, 255, 255, 30);
+            t.panel = Color32::from_rgba_unmultiplied(255, 255, 255, 55);
+            t.accent = Color32::from_rgb(255, 255, 255);
+            t.text = Color32::from_rgb(255, 255, 255);
+            t.border = Color32::from_rgba_unmultiplied(255, 255, 255, 100);
+            let muted = Color32::from_rgba_unmultiplied(255, 255, 255, 140);
+            Look { t, muted }
+        }
+    }
+}
+
+/// Render a live preview of the View Cube widget for Preferences with explicit parameters.
+pub(crate) fn paint_preview_with_data(
+    painter: &Painter,
+    rect: Rect,
+    skin: CubeSkin,
+    corners: CubeCorners,
+    ring: bool,
+    axes: bool,
+    opacity: f32,
+) {
+    let size = (rect.height() * 0.9).clamp(45.0, 120.0);
+    let u = size / 400.0;
+    let look = look_of(skin, Tokens::get().dialog_body.r() < 128);
+
+    let mut painter = painter.clone();
+    painter.multiply_opacity(opacity.clamp(0.3, 1.0));
+
+    let center = if ring { pos2(rect.center().x, rect.center().y - size * 0.05) } else { rect.center() };
+
+    let mut preview_cam = tanit_viewport::Camera::default();
+    preview_cam.set_view(tanit_viewport::StandardView::Iso);
+    let (right, up, back) = preview_cam.basis();
+
+    let view = View { center, unit: f64::from(size) * UNIT, right, up, back, perspective: false };
+    let radius = match corners {
+        CubeCorners::Sharp => 0.0,
+        c => f64::from(c.radius()),
+    };
+    let below = view.back.z < 0.0;
+    let letter_radius = 19.0 * u;
+
+    if ring && !below {
+        draw_ring(&painter, &view, look, None, letter_radius);
+    }
+    if axes {
+        draw_axes(&painter, &view, look, u, false);
+    }
+    draw_cube(&painter, &view, look, radius, u, None);
+    if axes {
+        draw_axes(&painter, &view, look, u, true);
+    }
+    if ring && below {
+        draw_ring(&painter, &view, look, None, letter_radius);
+    }
+}
+
+/// Render a live preview of the View Cube widget for Preferences.
+#[allow(dead_code, unused)]
+pub(crate) fn paint_preview(painter: &Painter, rect: Rect, app: &SolveApp) {
+    paint_preview_with_data(
+        painter,
+        rect,
+        app.preferences.cube_skin,
+        app.preferences.cube_corners,
+        app.preferences.cube_show_ring,
+        app.preferences.cube_show_axes,
+        app.preferences.cube_opacity,
+    );
+}
+
 fn is_covered(app: &SolveApp, p: Option<Pos2>) -> bool {
     p.is_some_and(|p| crate::shell::covered(app, p) || app.agent_chat.panel_rect.is_some_and(|r| r.contains(p)))
 }
@@ -418,20 +538,8 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
 
     let size = app.preferences.cube_size;
     let u = size / 400.0;
-    let dark = match app.preferences.cube_skin {
-        CubeSkin::Light => false,
-        CubeSkin::Dark => true,
-        CubeSkin::Auto => ui.visuals().dark_mode,
-    };
-    // Keep the active theme unless the cube is set to the other side.
-    let t = if dark == ui.visuals().dark_mode {
-        Tokens::get()
-    } else if dark {
-        Tokens::dark()
-    } else {
-        Tokens::light()
-    };
-    let look = Look { t, muted: t.border.lerp_to_gamma(t.text_dim, if dark { 1.0 } else { 0.62 }) };
+    let look = look_of(app.preferences.cube_skin, ui.visuals().dark_mode);
+    let t = look.t;
 
     let mut painter = ui.painter_at(box_rect);
     if let Some(chat_rect) = app.agent_chat.panel_rect.filter(|r| r.is_positive() && r.is_finite())

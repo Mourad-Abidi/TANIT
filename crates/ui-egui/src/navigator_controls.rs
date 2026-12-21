@@ -1,3 +1,5 @@
+#![allow(dead_code, unused)]
+
 //! The orbit and roll arrows, Home button and view command shared by the custom body navigator.
 use super::*;
 use crate::icons::navigation::{arrow, curved_arrow};

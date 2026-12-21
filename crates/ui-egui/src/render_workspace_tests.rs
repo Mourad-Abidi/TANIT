@@ -3509,7 +3509,7 @@ fn render_preview_navigates_like_the_modelling_viewport_in_every_preset() {
 /// view controls all work in the Render workspace, framing the product scene.
 #[test]
 fn render_workspace_view_keys_double_middle_click_and_navigators_work() {
-    for style in [crate::prefs::NavigatorStyle::Axes, crate::prefs::NavigatorStyle::Custom] {
+    for style in [crate::prefs::NavigatorStyle::Cube] {
         let mut h = Harness::new();
         h.app.preferences.navigator_style = style;
         h.app.preferences.look_at_anim = false;
@@ -3551,10 +3551,7 @@ fn render_workspace_view_keys_double_middle_click_and_navigators_work() {
         assert_product_fits_canvas(&h.app);
         // The navigator's Home control.
         off(&mut h);
-        let handle = match style {
-            // Custom draws the signed axes until a body is chosen.
-            crate::prefs::NavigatorStyle::Axes | crate::prefs::NavigatorStyle::Custom | crate::prefs::NavigatorStyle::Cube => "axis_view:home",
-        };
+        let handle = "vc_home";
         h.step(&json!({"click":{"handle":handle}})).unwrap();
         h.settle();
         assert!(
@@ -15315,7 +15312,7 @@ fn host_product_fit_uses_frame_and_selected_shot_projection_with_its_own_fov() {
         assert!((picture.width() / picture.height() - 0.25).abs() < 1e-5);
         let obstacle = Rect::from_min_size(picture.min, vec2(picture.width() * 0.3, 160.0));
         let usable = resolve_usable_region(logical_rect(viewport), &[logical_rect(obstacle)]).unwrap();
-        let layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Axes, egui::Vec2::ZERO, Rect::NOTHING, false);
+        let layout = Layout::host_with_axis(viewport, &usable, crate::prefs::NavigatorStyle::Cube, egui::Vec2::ZERO, Rect::NOTHING, false);
         for fov in [0.0, 0.95] {
             let camera = Camera { fov, ..Default::default() };
             let fitted = fit_host_product_bounds(&h.app, camera, &bounds, &layout, &usable).unwrap();

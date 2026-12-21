@@ -1,3 +1,5 @@
+#![allow(dead_code, unused)]
+
 //! The custom view gizmo: the body chosen in [`crate::view_gizmo`] drawn in place of the signed
 //! axes, each face shaded by how squarely it meets the eye. Its texture is the theme's navigator
 //! face and border colours, the hovered face in the hover colour and accent (themed), or the

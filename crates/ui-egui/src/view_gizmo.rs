@@ -353,29 +353,9 @@ fn snapshot(name: &str, mesh: &Mesh, colour: Option<[u8; 3]>, faces: &BTreeMap<u
     }))
 }
 
-/// The menu a right-click on the view navigator opens: Axes and Custom, the current one
-/// marked. Custom opens the Custom View Navigator panel, which sets it on OK.
+/// The menu a right-click on the view navigator opens.
 pub(crate) fn menu_items(app: &SolveApp) -> Vec<Item> {
-    let mut items: Vec<Item> = NavigatorStyle::ALL
-        .into_iter()
-        .map(|style| {
-            let (label, icon) = match style {
-                NavigatorStyle::Axes => (tr!(app, "prefs.axes"), "origin"),
-                NavigatorStyle::Custom => (tanit_ui_text::tr_label("Custom"), "body"),
-                NavigatorStyle::Cube => (tanit_ui_text::tr_label("View cube"), "cube"),
-            };
-            act("ui.navigatorStyle", label, icon).with(json!({ "style": style })).key(if app.preferences.navigator_style == style {
-                "current"
-            } else {
-                ""
-            })
-        })
-        .collect();
-    // The design's own Home view (#19972): the camera as it is now, and back to the iso view.
-    items.push(Item::sep());
-    items.push(act("ui.setHome", "Set Current View as Home", "home"));
-    items.push(crate::context_menu::cmd(app, "view.reset_home", "Reset Home View"));
-    items
+    vec![act("ui.setHome", "Set Current View as Home", "home"), crate::context_menu::cmd(app, "view.reset_home", "Reset Home View")]
 }
 
 /// Make the camera as it is now the design's Home view (`view.set_home`).
@@ -386,13 +366,9 @@ pub(crate) fn set_home(app: &mut SolveApp) {
     }
 }
 
-/// A menu pick: Axes at once; Custom opens its panel, as the toolbar would.
-pub(crate) fn pick_style(app: &mut SolveApp, style: NavigatorStyle) {
-    if style == NavigatorStyle::Custom {
-        app.start("view.navigator");
-    } else if let Err(e) = app.run("view.navigator", json!({ "style": style })) {
-        app.set_status(e, true);
-    }
+/// A menu pick: set navigator style.
+pub(crate) fn pick_style(app: &mut SolveApp, _style: NavigatorStyle) {
+    app.preferences.navigator_style = NavigatorStyle::Cube;
 }
 
 /// Draw body `name` of the open design as the gizmo (`None`: no body, the signed axes again).
@@ -546,7 +522,7 @@ pub(crate) fn run_dialog(app: &mut SolveApp, form: &Form, inputs: &[SelInput]) -
     if let Some((_, Err(reason))) = &form.preview {
         return Err(tanit_ui_text::tr_by_id(reason).to_string());
     }
-    let mut params = json!({"style": NavigatorStyle::Custom, "texture": form.texture, "arrows": form.arrows, "home": form.home});
+    let mut params = json!({"style": NavigatorStyle::Cube, "texture": form.texture, "arrows": form.arrows, "home": form.home});
     if let (Some(body), Some(o)) = (picked(inputs), params.as_object_mut()) {
         o.insert("body".into(), json!(body));
     }
@@ -555,6 +531,7 @@ pub(crate) fn run_dialog(app: &mut SolveApp, form: &Form, inputs: &[SelInput]) -
 
 /// What the navigator shows now: while the Custom View Navigator panel is open, the custom
 /// navigator as the panel stands (its picked body, else the kept one); otherwise as set.
+#[allow(dead_code, unused)]
 pub(crate) struct Shown {
     pub style: NavigatorStyle,
     pub shape: Option<Shape>,
@@ -563,19 +540,17 @@ pub(crate) struct Shown {
     pub home: bool,
 }
 
-/// The navigator the view lays out for: Custom stands as the signed axes until a body is chosen.
-pub(crate) fn style(app: &SolveApp) -> NavigatorStyle {
-    match app.preferences.navigator_style {
-        NavigatorStyle::Custom if app.view_gizmo.shape.is_none() => NavigatorStyle::Axes,
-        style => style,
-    }
+/// The navigator the view lays out for: the cube gizmo is the default and only navigator.
+pub(crate) fn style(_app: &SolveApp) -> NavigatorStyle {
+    NavigatorStyle::Cube
 }
 
+#[allow(dead_code, unused)]
 pub(crate) fn shown(app: &SolveApp) -> Shown {
     let p = &app.preferences;
     match app.dialog.as_ref().map(|d| &d.kind) {
         Some(Kind::ViewNavigator(form)) => Shown {
-            style: NavigatorStyle::Custom,
+            style: NavigatorStyle::Cube,
             shape: match &form.preview {
                 Some((_, Ok(shape))) => Some(shape.clone()),
                 _ => app.view_gizmo.shape.clone(),
@@ -804,7 +779,7 @@ mod tests {
         h.app.run("solid.box", json!({"length": 40, "width": 20, "height": 10})).unwrap();
         h.frames(2);
         let design = h.app.session.doc.to_json();
-        for (from, pick, to) in [("axes", "Axes", NavigatorStyle::Axes)] {
+        for (from, pick, to) in [("cube", "View cube", NavigatorStyle::Cube)] {
             h.call("ui.prefs", json!({"navigator_style": from}));
             h.frames(2);
             let outer = crate::scenario::rect_of("axis_view:outer").expect("the navigator is shown");
@@ -921,7 +896,7 @@ mod tests {
         h.step(&json!({"click": {"handle": "dialog:cancel"}})).unwrap();
         h.frames(2);
         assert!(h.app.dialog.is_none());
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Axes, "Cancel keeps the axes");
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube, "Cancel keeps the cube");
         assert!(h.app.view_gizmo.shape.is_none() && h.app.preferences.navigator_home, "Cancel keeps Home on");
 
         let undo = h.app.session.undo.len();
@@ -930,7 +905,7 @@ mod tests {
         h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
         h.frames(2);
         assert!(h.app.dialog.is_none());
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Custom);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         assert_eq!(h.app.view_gizmo.shape.as_ref().map(|s| s.name.as_str()), Some(body.as_str()));
         assert!(!h.app.preferences.navigator_home && h.app.preferences.navigator_arrows);
         assert_eq!(h.app.preferences.navigator_texture, NavigatorTexture::Themed);

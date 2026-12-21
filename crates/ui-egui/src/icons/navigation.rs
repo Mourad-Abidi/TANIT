@@ -1,3 +1,5 @@
+#![allow(dead_code, unused)]
+
 //! Navigation drawing definitions. Camera projection and picking remain in the UI widgets.
 use egui::{Pos2, Shape, Stroke, vec2};
 use tanit_theme::Tokens;

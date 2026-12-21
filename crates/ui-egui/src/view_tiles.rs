@@ -1290,7 +1290,7 @@ mod tests {
         h.app.home.open = false;
         h.app.ui.show_browser = false;
         h.app.ui.show_timeline = false;
-        h.app.preferences.navigator_style = crate::prefs::NavigatorStyle::Axes;
+        h.app.preferences.navigator_style = crate::prefs::NavigatorStyle::Cube;
         h.app.preferences.orbit_cursor_wrap = false;
         let ground = h.app.docs.views.active().id;
         assert_eq!(crate::documents::view_layout(&mut h.app, tanit_views::Preset::SideBySide), 2);

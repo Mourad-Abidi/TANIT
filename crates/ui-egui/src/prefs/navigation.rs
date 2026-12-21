@@ -411,98 +411,74 @@ fn wheel(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
     });
 }
 
-/// The Signed axes card: the navigator as the default view poses it.
-fn paint_signed_axes(p: &egui::Painter, rect: egui::Rect) {
-    ui_kit::paint_navigation_axes(p, rect, &crate::viewport::navigator_axes(&tanit_viewport::Camera::default()));
+fn paint_cube_preview(p: &egui::Painter, rect: egui::Rect) {
+    let data: Option<(CubeSkin, CubeCorners, bool, bool, f32)> = p.ctx().data_mut(|d| d.get_temp(egui::Id::NULL.with("cube_preview_data")));
+    let (skin, corners, ring, axes, opacity) = data.unwrap_or((CubeSkin::Auto, CubeCorners::default(), true, true, 1.0));
+    crate::viewport::cube_gizmo::paint_preview_with_data(p, rect, skin, corners, ring, axes, opacity);
 }
 
 fn view(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
     ui_kit::settings_section(ui, "navigation_view", tr!(app, "ui.tab_view"), |ui| {
-        let options = [
-            ui_kit::PictureChoice { key: "Signed axes", label: tr!(app, "prefs.navigation.axes_signed"), figure: paint_signed_axes },
-            ui_kit::PictureChoice { key: "Custom", label: tanit_ui_text::tr_label("Custom"), figure: ui_kit::paint_navigation_custom },
-            ui_kit::PictureChoice { key: "Cube", label: tanit_ui_text::tr_label("View cube"), figure: ui_kit::paint_navigation_cube },
-        ];
-        if let Some(index) = ui_kit::settings_picture_choices_sized(
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(
+                egui::Id::NULL.with("cube_preview_data"),
+                (
+                    app.preferences.cube_skin,
+                    app.preferences.cube_corners,
+                    app.preferences.cube_show_ring,
+                    app.preferences.cube_show_axes,
+                    app.preferences.cube_opacity,
+                ),
+            )
+        });
+        let options = [ui_kit::PictureChoice { key: "Cube", label: tanit_ui_text::tr_label("View cube"), figure: paint_cube_preview }];
+        let _ = ui_kit::settings_picture_choices_sized(
             ui,
             "navigator",
             tr!(app, "View navigator"),
             &options,
-            NavigatorStyle::ALL.iter().position(|s| *s == app.preferences.navigator_style).unwrap_or_default(),
+            0,
             true,
             ui_kit::PictureChoiceSize { width: t.space_24 * 8.0 - t.space_2, aspect: 178.0 / 115.0, caption: true },
-        ) {
-            app.preferences.navigator_style = NavigatorStyle::ALL.get(index).copied().unwrap_or_default();
+        );
+        if let Some(rect) = crate::scenario::rect_of("prefs:navigator:Cube") {
+            crate::scenario::publish_target("prefs:navigator", rect);
         }
-        if let Some(all) = ["Signed axes", "Custom", "Cube"]
-            .into_iter()
-            .map(|key| crate::scenario::rect_of(&format!("prefs:navigator:{key}")))
-            .collect::<Option<Vec<_>>>()
-            .and_then(|rects| rects.into_iter().reduce(egui::Rect::union))
-        {
-            crate::scenario::publish_target("prefs:navigator", all);
-        }
-        if app.preferences.navigator_style == NavigatorStyle::Custom && app.view_gizmo.shape.is_none() {
-            ui_kit::text(ui, tr!(app, "view_gizmo.pick_body_hint"), ui_kit::Text::Note("navigator_body_hint"));
-        }
-        if app.preferences.navigator_style == NavigatorStyle::Cube {
-            let label_width = t.form_label_width + t.space_24;
-            ui_kit::settings_form(ui, label_width, |ui| {
-                let skin_opts: Vec<&str> = CubeSkin::ALL.iter().map(|s| s.label()).collect();
-                let mut skin_idx = CubeSkin::ALL.iter().position(|s| *s == app.preferences.cube_skin).unwrap_or_default();
-                if ui_kit::choice_row(ui, tanit_ui_text::tr_label("Cube theme"), "prefs:cube_skin", &mut skin_idx, &skin_opts).changed() {
-                    app.preferences.cube_skin = CubeSkin::ALL[skin_idx];
-                }
 
-                ui_kit::row(ui, tanit_ui_text::tr_label("Size"), |ui| {
-                    ui_kit::slider(
-                        ui,
-                        &mut app.preferences.cube_size,
-                        100.0..=260.0,
-                        ui_kit::Slider { step: Some(10.0), format: |v| format!("{v:.0} px"), ..Default::default() },
-                    )
-                });
-                ui_kit::row(ui, tanit_ui_text::tr_label("Offset X"), |ui| {
-                    ui_kit::slider(
-                        ui,
-                        &mut app.preferences.cube_offset_x,
-                        -200.0..=200.0,
-                        ui_kit::Slider { step: Some(5.0), format: |v| format!("{v:+.0} px"), ..Default::default() },
-                    )
-                });
-                ui_kit::row(ui, tanit_ui_text::tr_label("Offset Y"), |ui| {
-                    ui_kit::slider(
-                        ui,
-                        &mut app.preferences.cube_offset_y,
-                        -200.0..=200.0,
-                        ui_kit::Slider { step: Some(5.0), format: |v| format!("{v:+.0} px"), ..Default::default() },
-                    )
-                });
+        let label_width = t.form_label_width + t.space_24;
+        ui_kit::settings_form(ui, label_width, |ui| {
+            let skin_opts: Vec<&str> = CubeSkin::ALL.iter().map(|s| s.label()).collect();
+            let mut skin_idx = CubeSkin::ALL.iter().position(|s| *s == app.preferences.cube_skin).unwrap_or_default();
+            if ui_kit::choice_row(ui, tanit_ui_text::tr_label("Cube theme"), "prefs:cube_skin", &mut skin_idx, &skin_opts).changed() {
+                app.preferences.cube_skin = CubeSkin::ALL[skin_idx];
+            }
 
-                let pos_opts: Vec<&str> = CubePosition::ALL.iter().map(|p| p.label()).collect();
-                let mut pos_idx = CubePosition::ALL.iter().position(|p| *p == app.preferences.cube_position).unwrap_or_default();
-                if ui_kit::choice_row(ui, tanit_ui_text::tr_label("Position"), "prefs:cube_position", &mut pos_idx, &pos_opts).changed() {
-                    app.preferences.cube_position = CubePosition::ALL[pos_idx];
-                }
-
-                let corners_opts: Vec<&str> = CubeCorners::ALL.iter().map(|c| c.label()).collect();
-                let mut corners_idx = CubeCorners::ALL.iter().position(|c| *c == app.preferences.cube_corners).unwrap_or_default();
-                if ui_kit::choice_row(ui, tanit_ui_text::tr_label("Cube corners"), "prefs:cube_corners", &mut corners_idx, &corners_opts).changed() {
-                    app.preferences.cube_corners = CubeCorners::ALL[corners_idx];
-                }
-
-                ui_kit::row(ui, tanit_ui_text::tr_label("Opacity"), |ui| {
-                    ui_kit::slider(
-                        ui,
-                        &mut app.preferences.cube_opacity,
-                        0.3..=1.0,
-                        ui_kit::Slider { step: Some(0.05), format: |v| format!("{:.0} %", v * 100.0), ..Default::default() },
-                    )
-                });
-                setting::cube_show_axes(app, ui);
-                setting::cube_show_ring(app, ui);
+            ui_kit::row(ui, tanit_ui_text::tr_label("Size"), |ui| {
+                ui_kit::slider(
+                    ui,
+                    &mut app.preferences.cube_size,
+                    100.0..=260.0,
+                    ui_kit::Slider { step: Some(10.0), format: |v| format!("{v:.0} px"), ..Default::default() },
+                )
             });
-        }
+
+            let corners_opts: Vec<&str> = CubeCorners::ALL.iter().map(|c| c.label()).collect();
+            let mut corners_idx = CubeCorners::ALL.iter().position(|c| *c == app.preferences.cube_corners).unwrap_or_default();
+            if ui_kit::choice_row(ui, tanit_ui_text::tr_label("Cube corners"), "prefs:cube_corners", &mut corners_idx, &corners_opts).changed() {
+                app.preferences.cube_corners = CubeCorners::ALL[corners_idx];
+            }
+
+            ui_kit::row(ui, tanit_ui_text::tr_label("Opacity"), |ui| {
+                ui_kit::slider(
+                    ui,
+                    &mut app.preferences.cube_opacity,
+                    0.3..=1.0,
+                    ui_kit::Slider { step: Some(0.05), format: |v| format!("{:.0} %", v * 100.0), ..Default::default() },
+                )
+            });
+            setting::cube_show_axes(app, ui);
+            setting::cube_show_ring(app, ui);
+        });
         setting::look_at_anim(app, ui);
         let width =
             ["ui.animation_speed", "prefs.home_fit_size"].into_iter().map(|id| ui_kit::ContentWidth::label(ui, app.tr_by_id(id))).fold(0.0, f32::max);
@@ -689,5 +665,9 @@ fn key_label(keys: NavKeys) -> String {
     if keys.alt {
         parts.push("Alt/Option");
     }
-    if parts.is_empty() { tr!("nav.buttons.no_key").to_owned() } else { parts.join("+") }
+    if parts.is_empty() {
+        tr!("nav.buttons.no_key").to_owned()
+    } else {
+        parts.join("+")
+    }
 }
