@@ -111,7 +111,7 @@ pub(crate) fn is_charging_or_workstation() -> bool {
                 return false;
             }
 
-            return ac_online;
+            return true;
         }
         true
     }
@@ -172,6 +172,22 @@ pub(crate) fn is_charging_or_workstation() -> bool {
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         true
+    }
+}
+
+fn charging_cached() -> bool {
+    static CACHE: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    if cfg!(test) {
+        return is_charging_or_workstation();
+    }
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    match *cache {
+        Some((at, value)) if at.elapsed() < Duration::from_secs(5) => value,
+        _ => {
+            let value = is_charging_or_workstation();
+            *cache = Some((Instant::now(), value));
+            value
+        }
     }
 }
 
@@ -377,9 +393,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     ui.painter().hline(bar_rect.x_range(), bar_rect.top() + 0.5, Stroke::new(1.0, t.border));
 
     let width = bar_rect.width();
-    let padding = (if width <= 900.0 * z { 10.0 } else { 16.0 }) * s;
-    let hide_left_and_info = width <= 900.0 * z;
-    let hide_labels = width <= 600.0 * z;
+    let hide_labels = width / s <= 800.0;
 
     // Record frame duration for GPU pressure/meter
     crate::status_sampler::record_frame_duration(Duration::from_secs_f32(ui.input(|i| i.stable_dt)));
@@ -418,12 +432,46 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     let is_data_mode = app.docs.views.active().kind == tanit_views::ViewKind::Data;
     let contents = describe_contents(app);
 
-    // 1. LEFT COLUMN: Module icon + editing status + sketch state
-    let mut x_text = bar_rect.left() + padding;
-    if !hide_left_and_info {
-        let left_rect = Rect::from_min_max(pos2(bar_rect.left() + padding, bar_rect.top()), pos2(bar_rect.left() + width / 3.0, bar_rect.bottom()));
+    // Column widths in unscaled units, measured on the previous frame.
+    const PAD: f32 = 16.0;
+    const GAP: f32 = 12.0;
+    const MIN_FIT: f32 = 0.7;
+    const TEXT_RESERVE: f32 = 120.0;
+    let cols_id = egui::Id::unique("status_bar_columns");
+    let cols: [f32; 3] = ui.data_mut(|d| d.get_temp(cols_id)).unwrap_or([345.0, 512.0, 720.0]);
+    let mut measured = cols;
+    let s0 = s;
+    let fit = |left: bool, centre: bool| {
+        let mut units = cols[2] + 2.0 * PAD;
+        if left {
+            units += cols[0] + GAP;
+        }
+        if centre {
+            units += cols[1] + GAP;
+        }
+        (width / (units * s0)).min(1.0)
+    };
+    // Too tight: drop the centre tools first, then the left group. Never overlap.
+    let mut show_left = true;
+    let mut show_centre = !is_data_mode && app.preferences.status_bar_tools;
+    if fit(show_left, show_centre) < MIN_FIT {
+        show_centre = false;
+    }
+    if fit(show_left, show_centre) < MIN_FIT {
+        show_left = false;
+    }
+    let s = s0 * fit(show_left, show_centre);
+    let padding = PAD * s;
+    let left_end = bar_rect.left() + padding + if show_left { (cols[0] + GAP) * s } else { 0.0 };
+    let right_start = bar_rect.right() - padding - cols[2] * s;
+    let centre_w = cols[1] * s;
+    let centre_left = (bar_rect.center().x - centre_w / 2.0).min(right_start - GAP * s - centre_w).max(left_end);
+    let text_end = if show_centre { centre_left } else { right_start } - GAP * s;
+    let text_clip = Rect::from_min_max(bar_rect.min, pos2(text_end, bar_rect.bottom()));
 
-        let mod_ico_rect = Rect::from_center_size(pos2(left_rect.left() + 9.0 * s, left_rect.center().y), vec2(18.0 * s, 18.0 * s));
+    // 1. LEFT COLUMN: Module icon + editing status + sketch state
+    if show_left {
+        let mod_ico_rect = Rect::from_center_size(pos2(bar_rect.left() + padding + 9.0 * s, cy), vec2(18.0 * s, 18.0 * s));
         let mod_resp = ui.interact(mod_ico_rect, egui::Id::unique("status_bar_mod_ico"), Sense::click());
         let mod_icon = if is_data_mode { "table" } else { "box" };
         crate::icons::paint_ink(ui.painter(), mod_ico_rect, mod_icon, t.accent);
@@ -431,7 +479,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.preferences.status_bar_collapsed = true;
         }
 
-        x_text = mod_ico_rect.right() + t.space_6 * s;
+        let mut x_text = mod_ico_rect.right() + t.space_6 * s;
 
         // Display popover button at far-left anchor
         let display_active = app.viewport.context_menu.is_some() && app.menu.target == Target::Display;
@@ -453,7 +501,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         x_text += 8.0 * s;
 
         // Battery saver / charging button (between Display and Max Quality)
-        let charging_or_ws = is_charging_or_workstation();
+        let charging_or_ws = charging_cached();
         let power_state = app.power_profile.update(charging_or_ws, app.preferences.battery_saver);
         let (bs_icon, bs_tooltip, bs_active, bs_disabled) = match power_state {
             crate::power::PowerState::Charging => ("battery_charging", "Battery Charging (AC Power)", true, true),
@@ -565,14 +613,16 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             x_text += 8.0 * s;
         }
 
+        measured[0] = (x_text - bar_rect.left() - padding) / s + TEXT_RESERVE;
+
         // Editing status (`status:editing`)
         if let Some(editing) = &contents.editing {
             let text_str = crate::ui_kit::present::resolve(editing);
             let galley = ui.painter().layout_no_wrap(text_str.clone(), FontId::proportional(t.font_body * s), t.text);
             let item_rect = Rect::from_min_max(pos2(x_text, bar_rect.top()), pos2(x_text + vx(galley.size()) + t.space_6 * s, bar_rect.bottom()));
             let at = pos2(x_text, cy - vy(galley.size()) / 2.0);
-            ui.painter().with_clip_rect(left_rect).galley(at, galley, t.text);
-            tanit_ui_registry::publish_target("status:editing", item_rect);
+            ui.painter().with_clip_rect(text_clip).galley(at, galley, t.text);
+            tanit_ui_registry::publish_target("status:editing", item_rect.intersect(text_clip));
             x_text = item_rect.right() + t.space_6 * s;
         }
 
@@ -583,37 +633,13 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             let galley = ui.painter().layout_no_wrap(text_str.clone(), FontId::proportional(t.font_body * s), text_color);
             let item_rect = Rect::from_min_max(pos2(x_text, bar_rect.top()), pos2(x_text + vx(galley.size()) + t.space_6 * s, bar_rect.bottom()));
             let at = pos2(x_text, cy - vy(galley.size()) / 2.0);
-            ui.painter().with_clip_rect(left_rect).galley(at, galley, text_color);
-            tanit_ui_registry::publish_target("status:sketch", item_rect);
-            x_text = item_rect.right();
+            ui.painter().with_clip_rect(text_clip).galley(at, galley, text_color);
+            tanit_ui_registry::publish_target("status:sketch", item_rect.intersect(text_clip));
         }
     }
 
-    // Determine if centre column should be hidden to avoid overlapping
-    let centre_x = px(bar_rect.center());
-    let group_width = ((5.0 * 24.0 + 4.0 * 2.0)
-        + 13.0
-        + 24.0
-        + 13.0
-        + 24.0
-        + 13.0
-        + (4.0 * 24.0 + 3.0 * 2.0)
-        + 13.0
-        + (3.0 * 24.0 + 2.0 * 2.0)
-        + 13.0
-        + (2.0 * 24.0 + 1.0 * 2.0)
-        + 13.0
-        + (9.0 * 24.0 + 8.0 * 2.0))
-        * s;
-    let centre_left = centre_x - group_width / 2.0;
-    let centre_right = centre_left + group_width;
-
-    let left_bound = if !hide_left_and_info { x_text + 12.0 * s } else { bar_rect.left() + padding };
-    let right_bound = bar_rect.right() - padding - 250.0 * z;
-    let hide_centre = is_data_mode || !app.preferences.status_bar_tools || centre_left < left_bound || centre_right > right_bound;
-
     // 2. CENTRE COLUMN: Selection pick modes + divider + Sketch geometry + divider + Pick filters + divider + Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
-    if !hide_centre {
+    if show_centre {
         let mut x_cursor = centre_left;
         let current_pick = crate::selection_mode::picks(app);
 
@@ -813,6 +839,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         };
         paint_grid_control_icon(ui.painter(), btn_rect, "fill", &app.preferences.grid_fill, icon_color, 1.8);
         resp.backing_on_hover_text(tooltip_text);
+        measured[1] = (x_cursor + 24.0 * s - centre_left) / s;
     }
     // 3. RIGHT COLUMN: Meters, AI, Report, Navigation, Units, Mode, Collapse
     let mut right_cursor = bar_rect.right() - padding;
@@ -830,7 +857,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     right_cursor = chev_rect.left() - t.space_6 * s;
 
     // Active workspace name, Units (`status:units`), Navigation (`status:navigation`)
-    if app.preferences.status_bar_info && !hide_left_and_info {
+    if app.preferences.status_bar_info {
         // Active workspace name
         let ws_name = match app.docs.views.active().kind {
             tanit_views::ViewKind::Data => "DATA",
@@ -1101,6 +1128,13 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     }
 
+    measured[2] = (bar_rect.right() - padding - right_cursor) / s;
+    // 1-unit hysteresis stops font rounding from causing jitter.
+    if measured.iter().zip(cols).any(|(new, old)| (new - old).abs() > 1.0) {
+        ui.data_mut(|d| d.insert_temp(cols_id, measured));
+        ui.ctx().request_repaint();
+    }
+
     tanit_ui_registry::publish_target("status:bar", bar_rect);
 }
 
@@ -1155,7 +1189,7 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
             painter.rect_stroke(box_r, 2.0, stroke, StrokeKind::Outside);
         }
         "battery_charging" | "battery_saver_on" => {
-            let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
+            let icon_rect = Rect::from_center_size(c, egui::Vec2::splat(14.0_f32.min(rect.width()).min(rect.height())));
             let green = Color32::from_rgb(0x22, 0xc5, 0x5e);
             crate::icons::paint_ink(painter, icon_rect, mode, green);
         }
@@ -1163,7 +1197,7 @@ fn paint_shading_icon(painter: &egui::Painter, rect: Rect, mode: &str, color: Co
         | "zoom" | "spin" | "isolate" | "unisolate" | "select_faces_edges" | "select_bodies" | "select_features" | "select_parts"
         | "select_components" | "select_sketch" | "filter" | "display" | "quality" | "balanced_mode" | "performance" | "perfermance" | "log"
         | "tanit_cursor_on" | "tanit_cursor_off" | "suggestions_off" | "suggestions_on" | "suggestions_smart" => {
-            let icon_rect = Rect::from_center_size(c, vec2(14.0, 14.0));
+            let icon_rect = Rect::from_center_size(c, egui::Vec2::splat(14.0_f32.min(rect.width()).min(rect.height())));
             crate::icons::paint_ink(painter, icon_rect, mode, color);
         }
         _ => {}
