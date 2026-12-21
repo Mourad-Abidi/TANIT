@@ -454,12 +454,6 @@ fn view(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
                     app.preferences.cube_skin = CubeSkin::ALL[skin_idx];
                 }
 
-                let plate_opts: Vec<&str> = CubePlate::ALL.iter().map(|p| p.label()).collect();
-                let mut plate_idx = CubePlate::ALL.iter().position(|p| *p == app.preferences.cube_plate).unwrap_or_default();
-                if ui_kit::choice_row(ui, tanit_ui_text::tr_label("Backplate"), "prefs:cube_plate", &mut plate_idx, &plate_opts).changed() {
-                    app.preferences.cube_plate = CubePlate::ALL[plate_idx];
-                }
-
                 ui_kit::row(ui, tanit_ui_text::tr_label("Size"), |ui| {
                     ui_kit::slider(
                         ui,

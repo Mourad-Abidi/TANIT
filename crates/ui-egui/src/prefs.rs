@@ -952,28 +952,6 @@ impl CubeSkin {
     }
 }
 
-/// Backplate style for the View Cube widget.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CubePlate {
-    #[default]
-    None,
-    Circle,
-    Square,
-}
-
-impl CubePlate {
-    pub const ALL: [Self; 3] = [Self::None, Self::Circle, Self::Square];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::None => "None",
-            Self::Circle => "Circle",
-            Self::Square => "Square",
-        }
-    }
-}
-
 /// Position of the View Cube widget on screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

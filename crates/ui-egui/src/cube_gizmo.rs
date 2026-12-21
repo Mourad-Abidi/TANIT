@@ -1,163 +1,91 @@
-//! The View Cube 3D orientation widget matching TANIT view cube functionality.
-//! Renders a 3D filleted orientation cube with 26 clickable view regions (faces, edges, corners),
-//! cardinal compass ring (N, E, S, W), coordinate axes (X, Y, Z, O), overlay action buttons (Home, Turn 180°, Options),
-//! and popup options menu (Perspective, Parallel, Set Home, Reset Home).
+//! The View Cube: an orientation cube with 26 clickable regions (faces, edges, corners), a compass
+//! ring (N, E, S, W), the X, Y and Z axes from the corner O, three corner buttons (Home, Turn 180°,
+//! View options) and the options menu.
+//!
+//! The cube is drawn as at most three flat faces. Building it from many tiny cells and guessing the
+//! outline from which screen edges match makes the edges glow and wiggle as the view turns.
 
-use std::collections::{HashMap, HashSet};
+use std::f64::consts::{FRAC_PI_2, TAU};
 
 use super::*;
 use cad_values::Vec3;
-use egui::{Color32, CornerRadius, CursorIcon, Mesh, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, emath, epaint, pos2, vec2};
+use egui::{Align2, Color32, CornerRadius, CursorIcon, FontId, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, pos2, vec2};
 use tanit_engine::geom::Vec3Geom;
 use tanit_theme::Tokens;
 
-use crate::prefs::{CubePlate, CubeSkin};
+use crate::prefs::{CubeCorners, CubeSkin};
+use crate::ui_kit::type_face;
 
+// Lengths are in model units: the cube spans -1..1 on each axis.
 const DIST: f64 = 9.0;
+/// One model unit on screen, as a share of the widget's size.
+const UNIT: f64 = 0.1425;
+/// With the ring shown, the cube's centre sits above the middle to leave the ring room below.
+const RAISED_CENTER: f32 = 0.445;
+/// Where a face's middle region ends and its edge and corner regions begin.
+const SPLIT: f64 = 0.62;
+const RING_Z: f64 = -1.3;
+const RING_IN: f64 = 2.02;
+const RING_OUT: f64 = 2.6;
+const AXIS_LEN: f64 = 2.6;
+const ORIGIN: Vec3 = Vec3::new(-1.0, -1.0, -1.0);
 const LIGHT: Vec3 = Vec3::new(-0.35, -0.55, 0.76);
-const ORIGIN_PT: Vec3 = Vec3::new(-0.94, -0.94, -0.94);
+const FACE_TEXT: f64 = 0.46;
+const FACE_TEXT_WIDTH: f64 = 1.5;
+const RING_TEXT: f64 = 0.56;
 
-/// A single cell quad in the filleted cube mesh.
-#[derive(Clone, Debug)]
-struct Cell {
-    v: [Vec3; 4],
-    n: Vec3,
-    m: Vec3,
-    vn: [Vec3; 4],
-    d: Vec3,
+/// Name, outward normal, the text's right and the text's up. Z is up, north is +Y.
+const FACES: [(&str, Vec3, Vec3, Vec3); 6] = [
+    ("FRONT", Vec3::new(0.0, -1.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
+    ("BACK", Vec3::new(0.0, 1.0, 0.0), Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
+    ("RIGHT", Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
+    ("LEFT", Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
+    ("TOP", Vec3::new(0.0, 0.0, 1.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)),
+    ("BOTTOM", Vec3::new(0.0, 0.0, -1.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0)),
+];
+
+/// The camera and the widget's place on screen.
+#[derive(Clone, Copy)]
+struct View {
+    center: Pos2,
+    /// Points per model unit.
+    unit: f64,
+    right: Vec3,
+    up: Vec3,
+    back: Vec3,
+    perspective: bool,
 }
 
-/// Filled quad as two raw triangles in an egui::Mesh. No feathering, so no miter spikes.
-fn push_quad(mesh: &mut Mesh, pts: &[Pos2; 4], color: Color32) {
-    let i = mesh.vertices.len() as u32;
-    for p in pts {
-        mesh.colored_vertex(*p, color);
+impl View {
+    fn project(&self, p: Vec3) -> Pos2 {
+        let k = if self.perspective { DIST / (DIST - p.dot(self.back)).max(0.1) } else { 1.0 };
+        let s = self.unit * k;
+        pos2(self.center.x + (p.dot(self.right) * s) as f32, self.center.y - (p.dot(self.up) * s) as f32)
     }
-    mesh.add_triangle(i, i + 1, i + 2);
-    mesh.add_triangle(i, i + 2, i + 3);
+
+    /// Whether the cube face with outward normal `n` faces the viewer.
+    fn sees(&self, n: Vec3) -> bool {
+        let d = n.dot(self.back);
+        if self.perspective { DIST * d > 1.0 } else { d > 0.002 }
+    }
+
+    /// The rectangle `a` × `b` of the face plane (`n`, `right`, `up`), on screen.
+    fn quad(&self, (n, right, up): (Vec3, Vec3, Vec3), a: (f64, f64), b: (f64, f64)) -> Vec<Pos2> {
+        [(a.0, b.0), (a.1, b.0), (a.1, b.1), (a.0, b.1)].map(|(x, y)| self.project(n + right * x + up * y)).to_vec()
+    }
 }
 
-/// Quad with smooth per-corner vertex colors (gouraud shading across filleted edges).
-fn push_quad_gradient(mesh: &mut Mesh, pts: &[Pos2; 4], colors: &[Color32; 4]) {
-    let i = mesh.vertices.len() as u32;
-    for (p, &c) in pts.iter().zip(colors) {
-        mesh.colored_vertex(*p, c);
-    }
-    mesh.add_triangle(i, i + 1, i + 2);
-    mesh.add_triangle(i, i + 2, i + 3);
+/// The widget's colours, all from the theme.
+#[derive(Clone, Copy)]
+struct Look {
+    t: Tokens,
+    /// Edges, button glyphs and the hovered ring.
+    muted: Color32,
 }
 
-/// Vertices of filleted cube built for corner-radius choice `fr`.
-fn build_cube_mesh(fr: f32) -> Vec<Cell> {
-    let fr = fr.clamp(0.01, 0.48) as f64;
-    let in_val = 1.0 - fr;
-    let t_val = 0.62;
-    let k_subdiv = 4;
-
-    let mut grid = Vec::new();
-    for i in 0..=k_subdiv {
-        grid.push(-1.0 + fr * (i as f64) / (k_subdiv as f64));
-    }
-    grid.push(-t_val);
-    grid.push(t_val);
-    for i in 0..=k_subdiv {
-        grid.push(in_val + fr * (i as f64) / (k_subdiv as f64));
-    }
-    grid.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    grid.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
-
-    let faces: [(&str, Vec3, Vec3, Vec3); 6] = [
-        ("FRONT", Vec3::new(0.0, -1.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("BACK", Vec3::new(0.0, 1.0, 0.0), Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("RIGHT", Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("LEFT", Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("TOP", Vec3::new(0.0, 0.0, 1.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)),
-        ("BOTTOM", Vec3::new(0.0, 0.0, -1.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0)),
-    ];
-
-    let vx = |n: Vec3, r: Vec3, u: Vec3, a: f64, b: f64| -> (Vec3, Vec3) {
-        let p = n + r * a + u * b;
-        let q = Vec3::new(p.x.clamp(-in_val, in_val), p.y.clamp(-in_val, in_val), p.z.clamp(-in_val, in_val));
-        let o = p - q;
-        let len = (o.x * o.x + o.y * o.y + o.z * o.z).sqrt();
-        let nn = if len > 1e-9 { o * (1.0 / len) } else { n };
-        (q + nn * fr, nn)
-    };
-
-    let sg = |v: f64| -> f64 {
-        if v < -t_val {
-            -1.0
-        } else if v > t_val {
-            1.0
-        } else {
-            0.0
-        }
-    };
-
-    let mut cells = Vec::new();
-    for (_, n, r, u) in faces {
-        for i in 0..grid.len() - 1 {
-            for j in 0..grid.len() - 1 {
-                let a0 = grid[i];
-                let a1 = grid[i + 1];
-                let b0 = grid[j];
-                let b1 = grid[j + 1];
-
-                let corners_uv = [(a0, b0), (a1, b0), (a1, b1), (a0, b1)];
-                let mut v_pts = [Vec3::ZERO; 4];
-                let mut v_norms = [Vec3::ZERO; 4];
-                let mut sn = Vec3::ZERO;
-
-                for (idx, (a, b)) in corners_uv.into_iter().enumerate() {
-                    let (pos, norm) = vx(n, r, u, a, b);
-                    v_pts[idx] = pos;
-                    v_norms[idx] = norm;
-                    sn += norm;
-                }
-                let sn_len = (sn.x * sn.x + sn.y * sn.y + sn.z * sn.z).sqrt();
-                let cell_norm = if sn_len > 1e-9 { sn * (1.0 / sn_len) } else { n };
-
-                let mid_a = (a0 + a1) * 0.5;
-                let mid_b = (b0 + b1) * 0.5;
-                let region_d = n + r * sg(mid_a) + u * sg(mid_b);
-
-                let center = (v_pts[0] + v_pts[1] + v_pts[2] + v_pts[3]) * 0.25;
-
-                cells.push(Cell { v: v_pts, n: cell_norm, m: center, vn: v_norms, d: region_d });
-            }
-        }
-    }
-    // Deduplicate shared fillet cells across faces
-    let mut seen = HashSet::new();
-    cells.retain(|c| seen.insert(((c.m.x * 1e3).round() as i64, (c.m.y * 1e3).round() as i64, (c.m.z * 1e3).round() as i64)));
-    cells
-}
-
-/// Project 3D point `p` onto 2D screen coordinates relative to view `center`.
-fn project(p: Vec3, center: Pos2, size: f32, basis: (Vec3, Vec3, Vec3), perspective: bool) -> Pos2 {
-    let (right, up, back) = basis;
-    let s = (size * 0.15) as f64;
-    let depth = p.dot(back);
-    let k = if perspective { DIST / (DIST - depth).max(0.1) } else { 1.0 };
-    let dx = (p.dot(right) * s * k) as f32;
-    let dy = (p.dot(up) * s * k) as f32;
-    Pos2::new(center.x + dx, center.y - dy)
-}
-
-/// Signed 2D area of quad `pts` to verify CCW winding.
-fn signed_area(pts: &[Pos2; 4]) -> f32 {
-    let mut area = 0.0;
-    for i in 0..4 {
-        let j = (i + 1) % 4;
-        area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
-    }
-    area
-}
-
-/// Test if point `p` is inside 2D polygon `pts`.
 fn in_poly(p: Pos2, pts: &[Pos2]) -> bool {
     let mut inside = false;
-    let mut j = pts.len() - 1;
+    let mut j = pts.len().saturating_sub(1);
     for i in 0..pts.len() {
         if (pts[i].y > p.y) != (pts[j].y > p.y) && p.x < (pts[j].x - pts[i].x) * (p.y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x {
             inside = !inside;
@@ -167,110 +95,315 @@ fn in_poly(p: Pos2, pts: &[Pos2]) -> bool {
     inside
 }
 
+/// Convex hull (monotone chain). The cube is convex, so this is exactly its outline on screen.
+fn hull(mut pts: Vec<Pos2>) -> Vec<Pos2> {
+    pts.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    let cross = |o: Pos2, a: Pos2, b: Pos2| (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    let half = |it: &mut dyn Iterator<Item = &Pos2>| {
+        let mut h: Vec<Pos2> = Vec::new();
+        for &p in it {
+            while h.len() >= 2 && cross(h[h.len() - 2], h[h.len() - 1], p) <= 0.0 {
+                h.pop();
+            }
+            h.push(p);
+        }
+        h.pop();
+        h
+    };
+    let mut out = half(&mut pts.iter());
+    out.extend(half(&mut pts.iter().rev()));
+    out
+}
+
+/// The outline of the cube with corners of radius `r` (0: sharp).
+fn silhouette(view: &View, r: f64) -> Vec<Pos2> {
+    let steps: i32 = if r > 0.0 { 6 } else { 0 };
+    let angle = |i: i32| FRAC_PI_2 * f64::from(i) / f64::from(steps.max(1));
+    let mut pts = Vec::new();
+    for corner in 0..8 {
+        let sign = |bit: i32| if corner & bit == 0 { -1.0 } else { 1.0 };
+        let (sx, sy, sz) = (sign(1), sign(2), sign(4));
+        for i in 0..=steps {
+            for j in 0..=steps {
+                let (a, b) = (angle(i), angle(j));
+                let p = Vec3::new(sx * (1.0 - r + r * b.cos() * a.cos()), sy * (1.0 - r + r * b.cos() * a.sin()), sz * (1.0 - r + r * b.sin()));
+                pts.push(view.project(p));
+            }
+        }
+    }
+    hull(pts)
+}
+
+/// Visit the nine regions of every visible face: the region's direction and its outline. `half` is
+/// how far the face's flat part reaches from its centre.
+fn regions(view: &View, half: f64, mut visit: impl FnMut((i32, i32, i32), Vec<Pos2>)) {
+    let split = SPLIT * half;
+    let span = |i: i32| match i {
+        -1 => (-half, -split),
+        0 => (-split, split),
+        _ => (split, half),
+    };
+    for (_, n, right, up) in FACES {
+        if !view.sees(n) {
+            continue;
+        }
+        for i in -1..=1 {
+            for j in -1..=1 {
+                let d = n + right * f64::from(i) + up * f64::from(j);
+                visit((d.x.round() as i32, d.y.round() as i32, d.z.round() as i32), view.quad((n, right, up), span(i), span(j)));
+            }
+        }
+    }
+}
+
+fn region_dir(d: (i32, i32, i32)) -> Vec3 {
+    Vec3::new(f64::from(d.0), f64::from(d.1), f64::from(d.2))
+}
+
+/// The Tanit sign (head, bar with raised arms, body), drawn on a 128 grid with y down.
+fn tanit_sign(painter: &Painter, color: Color32, map: impl Fn(f64, f64) -> Pos2) {
+    let fill = |pts: &[(f64, f64)]| {
+        painter.add(Shape::convex_polygon(pts.iter().map(|&(x, y)| map(x, y)).collect(), color, Stroke::NONE));
+    };
+    let head: Vec<(f64, f64)> = (0..24).map(|i| (TAU * f64::from(i) / 24.0).sin_cos()).map(|(s, c)| (64.0 + 11.0 * c, 24.0 + 11.0 * s)).collect();
+    fill(&head);
+    // The arms overlap the bar, so no hairline shows where they meet.
+    fill(&[(18.0, 34.0), (26.0, 34.0), (34.0, 44.0), (38.0, 51.0), (30.0, 51.0)]);
+    fill(&[(102.0, 34.0), (110.0, 34.0), (98.0, 51.0), (90.0, 51.0), (94.0, 44.0)]);
+    fill(&[(34.0, 44.0), (94.0, 44.0), (98.0, 51.0), (30.0, 51.0)]);
+    fill(&[(64.0, 57.0), (104.0, 112.0), (24.0, 112.0)]);
+}
+
+/// Draw `text` lying flat on the plane at `origin` spanned by `right` and `up`, centred on it.
+/// `height` is the type size and `max_width` the widest it may be, both in model units.
+fn plane_text(painter: &Painter, view: &View, (origin, right, up): (Vec3, Vec3, Vec3), text: &str, height: f64, max_width: f64, color: Color32) {
+    let px = (height * view.unit) as f32;
+    let galley = painter.layout_no_wrap(text.to_owned(), type_face::semibold(px), color);
+    let size = galley.size();
+    let shrink = ((max_width * view.unit) as f32 / size.x.max(1.0)).min(1.0);
+    let k = f64::from(shrink) / view.unit;
+    let [w, h] = painter.ctx().fonts(|f| f.font_image_size());
+    // Map every glyph corner through the camera: the text turns with its face and never flips.
+    let mut mesh = Mesh::default();
+    for row in &galley.rows {
+        let base = mesh.vertices.len() as u32;
+        for v in &row.visuals.mesh.vertices {
+            let at = row.pos.to_vec2() + v.pos.to_vec2() - size * 0.5;
+            let p = origin + right * (f64::from(at.x) * k) - up * (f64::from(at.y) * k);
+            let uv = pos2(v.uv.x / w as f32, v.uv.y / h as f32);
+            mesh.vertices.push(egui::epaint::Vertex { pos: view.project(p), uv, color: v.color });
+        }
+        mesh.indices.extend(row.visuals.mesh.indices.iter().map(|i| base + i));
+    }
+    painter.add(Shape::mesh(mesh));
+}
+
+/// Where the compass letters stand.
+fn letter_pos(dir: Vec3) -> Vec3 {
+    dir * ((RING_IN + RING_OUT) / 2.0) + Vec3::new(0.0, 0.0, RING_Z)
+}
+
+const LETTERS: [(&str, Vec3); 4] =
+    [("N", Vec3::new(0.0, 1.0, 0.0)), ("E", Vec3::new(1.0, 0.0, 0.0)), ("S", Vec3::new(0.0, -1.0, 0.0)), ("W", Vec3::new(-1.0, 0.0, 0.0))];
+
+fn circle(view: &View, center: Vec3, radius: f64, n: i32) -> Vec<Pos2> {
+    (0..n)
+        .map(|i| {
+            let (s, c) = (TAU * f64::from(i) / f64::from(n)).sin_cos();
+            view.project(center + Vec3::new(radius * c, radius * s, 0.0))
+        })
+        .collect()
+}
+
+/// What of the ring is under `p`: a letter's direction, or the bare band (`Some(None)`).
+fn ring_hit(view: &View, p: Pos2, letter_radius: f32) -> Option<Option<Vec3>> {
+    if let Some((_, dir)) = LETTERS.iter().find(|(_, d)| p.distance(view.project(letter_pos(*d))) < letter_radius) {
+        return Some(Some(*dir));
+    }
+    let level = Vec3::new(0.0, 0.0, RING_Z);
+    (in_poly(p, &circle(view, level, RING_OUT, 72)) && !in_poly(p, &circle(view, level, RING_IN, 72))).then_some(None)
+}
+
+/// The compass ring. Returns the letter under the pointer.
+fn draw_ring(painter: &Painter, view: &View, look: Look, pointer: Option<Pos2>, letter_radius: f32) -> Option<Vec3> {
+    let t = look.t;
+    let level = Vec3::new(0.0, 0.0, RING_Z);
+    let outer = circle(view, level, RING_OUT, 72);
+    let inner = circle(view, level, RING_IN, 72);
+    let hit = pointer.and_then(|p| ring_hit(view, p, letter_radius));
+    let letter = hit.flatten();
+    let fill = if hit == Some(None) { look.muted } else { t.border };
+
+    let mut mesh = Mesh::default();
+    for i in 0..outer.len() {
+        let next = (i + 1) % outer.len();
+        let base = mesh.vertices.len() as u32;
+        for p in [outer[i], outer[next], inner[next], inner[i]] {
+            mesh.colored_vertex(p, fill);
+        }
+        mesh.add_triangle(base, base + 1, base + 2);
+        mesh.add_triangle(base, base + 2, base + 3);
+    }
+    painter.add(Shape::mesh(mesh));
+    // The mesh has hard edges; these smooth them.
+    painter.add(Shape::closed_line(outer, Stroke::new(1.0, fill)));
+    painter.add(Shape::closed_line(inner, Stroke::new(1.0, fill)));
+
+    let below = view.back.z < 0.0;
+    for (ch, dir) in LETTERS {
+        // Letters lie on the ring with their tops to the middle; from below, keep them readable.
+        let mut up = dir * -1.0;
+        let mut right = Vec3::new(up.y, -up.x, 0.0);
+        if below {
+            up = dir;
+            if up.dot(view.up) < -1e-9 {
+                up = up * -1.0;
+                right = right * -1.0;
+            }
+        }
+        let origin = letter_pos(dir);
+        let hovered = letter == Some(dir);
+        let color = if ch == "N" {
+            // North is the Tanit head.
+            let disc = if hovered { t.accent.lerp_to_gamma(t.text, 0.15) } else { t.accent };
+            painter.add(Shape::convex_polygon(circle(view, origin, 0.3, 24), disc, Stroke::NONE));
+            t.on_accent
+        } else if hovered {
+            t.accent
+        } else {
+            t.text
+        };
+        plane_text(painter, view, (origin, right, up), ch, RING_TEXT, RING_TEXT, color);
+    }
+    letter
+}
+
+/// Text with a halo of the background colour, so it reads over lines.
+fn tag(painter: &Painter, at: Pos2, text: &str, px: f32, halo: f32, color: Color32, background: Color32) {
+    let font = type_face::bold(px);
+    for i in 0..8 {
+        let (s, c) = (std::f32::consts::TAU * i as f32 / 8.0).sin_cos();
+        painter.text(at + vec2(c, s) * halo, Align2::CENTER_CENTER, text, font.clone(), background);
+    }
+    painter.text(at, Align2::CENTER_CENTER, text, font, color);
+}
+
+/// The X, Y and Z axes. Call once before the cube (`front` false) for the lines it hides, and once
+/// after it for the lines, arrowheads, names and origin that stay on top. `u` is 1/400 of the size.
+fn draw_axes(painter: &Painter, view: &View, look: Look, u: f32, front: bool) {
+    let t = look.t;
+    let background = t.dialog_body;
+    let halo = (2.5 * u).max(1.0);
+    let name_px = 30.0 * u;
+    // Each axis runs along the edge between these two faces.
+    let axes = [
+        ("X", Vec3::X, [Vec3::new(0.0, -1.0, 0.0), Vec3::new(0.0, 0.0, -1.0)], t.error),
+        ("Y", Vec3::Y, [Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -1.0)], t.accent),
+        ("Z", Vec3::Z, [Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0)], t.warning),
+    ];
+    let o = view.project(ORIGIN);
+    for (name, dir, faces, color) in axes {
+        let end = view.project(ORIGIN + dir * AXIS_LEN);
+        if faces.iter().any(|&n| view.sees(n)) == front {
+            painter.line_segment([o, end], Stroke::new((4.0 * u).max(1.5), color));
+        }
+        if !front {
+            continue;
+        }
+        let along = if (end - o).length() < 1.0 { vec2(0.0, -1.0) } else { (end - o).normalized() };
+        let side = vec2(-along.y, along.x);
+        let base = end - along * (3.0 * u);
+        let head = vec![end + along * (10.0 * u), base + side * (6.0 * u), base - side * (6.0 * u)];
+        painter.add(Shape::convex_polygon(head, color, Stroke::NONE));
+        tag(painter, end + along * (28.0 * u), name, name_px, halo, color, background);
+    }
+    if !front {
+        return;
+    }
+    let out = o - view.project(Vec3::ZERO);
+    let out = if out.length() < 1.0 { vec2(0.0, 1.0) } else { out.normalized() };
+    // Fainter when the origin corner is on the far side.
+    let shown = [Vec3::X, Vec3::Y, Vec3::Z].iter().any(|&axis| view.sees(axis * -1.0));
+    let mut painter = painter.clone();
+    painter.multiply_opacity(if shown { 1.0 } else { 0.45 });
+    painter.circle(o, 6.0 * u, t.text, Stroke::new((2.0 * u).max(1.0), background));
+    tag(&painter, o + out * (24.0 * u), "O", name_px, halo, t.text, background);
+}
+
+/// The cube itself: faces, edges, names and the hover / current-view highlight.
+fn draw_cube(painter: &Painter, view: &View, look: Look, radius: f64, u: f32, hovered: Option<(i32, i32, i32)>) {
+    let t = look.t;
+    let half = 1.0 - radius;
+    let edge = Stroke::new((1.2 * u).max(1.0), look.muted);
+    let outline = silhouette(view, radius);
+    painter.add(Shape::convex_polygon(outline.clone(), t.dialog_body, Stroke::NONE));
+    if radius > 0.0 {
+        painter.add(Shape::closed_line(outline, edge));
+    }
+
+    // A soft light from the front, left and top.
+    let shadow = Tokens::light().text;
+    for (name, n, right, up) in FACES {
+        if !view.sees(n) {
+            continue;
+        }
+        let dim = (0.07 * (1.0 - n.dot(LIGHT).max(0.0))) as f32;
+        let fill = t.dialog_body.lerp_to_gamma(shadow, dim);
+        let face = view.quad((n, right, up), (-half, half), (-half, half));
+        painter.add(Shape::convex_polygon(face.clone(), fill, Stroke::NONE));
+        for i in 0..face.len() {
+            painter.line_segment([face[i], face[(i + 1) % face.len()]], edge);
+        }
+        if name == "TOP" {
+            tanit_sign(painter, fill.lerp_to_gamma(t.accent, 0.12), |x, y| {
+                let s = 0.0105 * half;
+                view.project(n + right * ((x - 64.0) * s) - up * ((y - 62.0) * s))
+            });
+        }
+        plane_text(painter, view, (n, right, up), name, FACE_TEXT * half, FACE_TEXT_WIDTH * half, t.text_dim);
+    }
+
+    regions(view, half, |d, quad| {
+        let dir = region_dir(d);
+        if hovered == Some(d) {
+            painter.add(Shape::convex_polygon(quad, t.accent.gamma_multiply(0.3), Stroke::new((1.6 * u).max(1.0), t.accent)));
+        } else if dir.dot(view.back) / dir.dot(dir).sqrt() > 0.99999 {
+            painter.add(Shape::convex_polygon(quad, t.accent.gamma_multiply(0.16), Stroke::NONE));
+        }
+    });
+}
+
+/// One corner button: its background when hovered, then `glyph` in the ink to use.
+fn corner_button(
+    ui: &mut egui::Ui,
+    painter: &Painter,
+    bounds: Rect,
+    id: &str,
+    tip: &str,
+    look: Look,
+    covered: bool,
+    glyph: impl FnOnce(&Painter, Color32),
+) -> egui::Response {
+    let response = ui.interact(bounds, ui.scope_id().with(id), Sense::click()).backing_on_hover_text(tip);
+    let hovered = response.hovered() && !covered;
+    if hovered {
+        painter.rect_filled(bounds, CornerRadius::same(6), look.t.dialog_body);
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    glyph(painter, if hovered { look.t.accent } else { look.muted });
+    response
+}
+
 /// Drag origin check: returns true if pointer `p` is within the View Cube interactive area.
 pub(super) fn drag_origin(app: &SolveApp, rect: Rect, p: Pos2) -> bool {
-    let box_rect = axis_rect(app, rect);
-    box_rect.contains(p)
+    axis_rect(app, rect).contains(p)
 }
 
-/// Shading for a vertex normal: computes directional light factor.
-fn shade(normal: Vec3, _back: Vec3, base_rgb: [u8; 3], opacity: f32, is_dark: bool) -> Color32 {
-    let l = normal.dot(LIGHT).max(0.0);
-    let f = 0.8 + 0.28 * l;
-    let base = if is_dark {
-        base_rgb
-    } else {
-        // Subtle warm/cool gradient boost across lit surfaces
-        [base_rgb[0], base_rgb[1], base_rgb[2]]
-    };
-    Color32::from_rgba_unmultiplied(
-        (base[0] as f64 * f).clamp(0.0, 255.0) as u8,
-        (base[1] as f64 * f).clamp(0.0, 255.0) as u8,
-        (base[2] as f64 * f).clamp(0.0, 255.0) as u8,
-        (255.0 * opacity) as u8,
-    )
-}
-
-/// Helper function to draw the compass ring.
-#[allow(clippy::too_many_arguments)]
-fn draw_compass_ring(
-    app: &SolveApp,
-    painter: &Painter,
-    center: Pos2,
-    size: f32,
-    scale: f32,
-    opacity: f32,
-    is_dark: bool,
-    basis: (Vec3, Vec3, Vec3),
-    perspective: bool,
-    pointer_pos: Option<Pos2>,
-    text_color: Color32,
-    t: Tokens,
-) -> Option<char> {
-    if !app.preferences.cube_show_ring {
-        return None;
-    }
-    let rz = -1.1;
-    let ro = 2.30;
-    let ri = 1.60;
-
-    let num_seg = 36;
-    let mut outer_pts = Vec::new();
-    let mut inner_pts = Vec::new();
-
-    for i in 0..num_seg {
-        let a = i as f64 * (2.0 * std::f64::consts::PI / num_seg as f64);
-        let p_out = Vec3::new(ro * a.cos(), ro * a.sin(), rz);
-        let p_in = Vec3::new(ri * a.cos(), ri * a.sin(), rz);
-        outer_pts.push(project(p_out, center, size, basis, perspective));
-        inner_pts.push(project(p_in, center, size, basis, perspective));
-    }
-
-    let ring_fill = if is_dark {
-        Color32::from_rgba_unmultiplied(48, 54, 61, (180.0 * opacity) as u8)
-    } else {
-        Color32::from_rgba_unmultiplied(208, 215, 222, (180.0 * opacity) as u8)
-    };
-
-    let mut ring_mesh = Mesh::default();
-    for i in 0..num_seg {
-        let next = (i + 1) % num_seg;
-        push_quad(&mut ring_mesh, &[outer_pts[i], outer_pts[next], inner_pts[next], inner_pts[i]], ring_fill);
-    }
-    painter.add(Shape::mesh(ring_mesh));
-
-    let letters = [('N', Vec3::new(0.0, 1.0, rz)), ('E', Vec3::new(1.0, 0.0, rz)), ('S', Vec3::new(0.0, -1.0, rz)), ('W', Vec3::new(-1.0, 0.0, rz))];
-
-    let mut letter_hover = None;
-    for (ch, pos_dir) in letters {
-        let lr_pos = pos_dir * (1.95 / 1.0);
-        let p_let = project(lr_pos, center, size, basis, perspective);
-
-        if let Some(p) = pointer_pos
-            && p.distance(p_let) < 12.0 * scale
-        {
-            letter_hover = Some(ch);
-        }
-
-        let is_let_hov = letter_hover == Some(ch);
-
-        if ch == 'N' {
-            let disc_col = if is_let_hov { Color32::from_rgb(35, 134, 54) } else { t.accent };
-            painter.circle_filled(p_let, 8.0 * scale, disc_col.gamma_multiply(opacity));
-            painter.text(p_let, Align2::CENTER_CENTER, "N", FontId::proportional(10.0 * scale), Color32::WHITE.gamma_multiply(opacity));
-        } else {
-            let l_col = if is_let_hov { t.accent } else { text_color };
-            painter.text(p_let, Align2::CENTER_CENTER, ch.to_string(), FontId::proportional(10.0 * scale), l_col);
-        }
-    }
-    letter_hover
-}
-
-/// Render the View Cube 3D widget.
 fn is_covered(app: &SolveApp, p: Option<Pos2>) -> bool {
     p.is_some_and(|p| crate::shell::covered(app, p) || app.agent_chat.panel_rect.is_some_and(|r| r.contains(p)))
 }
 
+/// Render the View Cube widget and act on clicks.
 pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_view: bool) {
     let box_rect = axis_rect(app, rect);
     if !box_rect.is_positive() || !box_rect.is_finite() {
@@ -280,20 +413,25 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
     let p_interact = ui.input(|i| i.pointer.interact_pos());
     let is_interact_covered = is_covered(app, p_interact);
 
-    // Enable Orbit Dragging interaction with the viewport camera!
+    // Dragging the widget orbits the viewport camera.
     let orbiting = if is_interact_covered && app.viewport.axis_drag.is_none() { false } else { axis_view_orbit(app, ui, rect, true) };
 
-    let center = box_rect.center();
     let size = app.preferences.cube_size;
-    let scale = size / 170.0;
-    let opacity = app.preferences.cube_opacity.clamp(0.3, 1.0);
-    let t = Tokens::get();
-
-    let is_dark = match app.preferences.cube_skin {
+    let u = size / 400.0;
+    let dark = match app.preferences.cube_skin {
         CubeSkin::Light => false,
         CubeSkin::Dark => true,
         CubeSkin::Auto => ui.visuals().dark_mode,
     };
+    // Keep the active theme unless the cube is set to the other side.
+    let t = if dark == ui.visuals().dark_mode {
+        Tokens::get()
+    } else if dark {
+        Tokens::dark()
+    } else {
+        Tokens::light()
+    };
+    let look = Look { t, muted: t.border.lerp_to_gamma(t.text_dim, if dark { 1.0 } else { 0.62 }) };
 
     let mut painter = ui.painter_at(box_rect);
     if let Some(chat_rect) = app.agent_chat.panel_rect.filter(|r| r.is_positive() && r.is_finite())
@@ -307,324 +445,105 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
             }
         }
     }
+    painter.multiply_opacity(app.preferences.cube_opacity.clamp(0.3, 1.0));
 
-    // 1. Backplate
-    match app.preferences.cube_plate {
-        CubePlate::None => {}
-        CubePlate::Circle => {
-            let radius = size * 0.48;
-            let bg_color = if is_dark {
-                Color32::from_rgba_unmultiplied(22, 27, 34, (230.0 * opacity) as u8)
-            } else {
-                Color32::from_rgba_unmultiplied(255, 255, 255, (238.0 * opacity) as u8)
-            };
-            painter.circle_filled(center, radius, bg_color);
-            painter.circle_stroke(center, radius, Stroke::new(1.0, t.border.gamma_multiply(opacity)));
-        }
-        CubePlate::Square => {
-            let card_rect = box_rect.shrink(4.0 * scale);
-            let bg_color = if is_dark {
-                Color32::from_rgba_unmultiplied(22, 27, 34, (230.0 * opacity) as u8)
-            } else {
-                Color32::from_rgba_unmultiplied(246, 248, 250, (238.0 * opacity) as u8)
-            };
-            painter.rect_filled(card_rect, CornerRadius::same(12), bg_color);
-            painter.rect_stroke(card_rect, CornerRadius::same(12), Stroke::new(1.0, t.border.gamma_multiply(opacity)), StrokeKind::Inside);
-        }
-    }
-
+    let ring = app.preferences.cube_show_ring;
+    let center = if ring { pos2(box_rect.center().x, box_rect.top() + size * RAISED_CENTER) } else { box_rect.center() };
     let (right, up, back) = app.cam.basis();
-    let perspective = app.cam.fov > 0.0;
-    let pointer_pos = ui.input(|i| i.pointer.hover_pos()).filter(|p| box_rect.contains(*p) && !is_covered(app, Some(*p)));
-
-    let text_color = if is_dark {
-        Color32::from_rgba_unmultiplied(201, 209, 217, (240.0 * opacity) as u8)
-    } else {
-        Color32::from_rgba_unmultiplied(101, 109, 118, (240.0 * opacity) as u8)
+    let view = View { center, unit: f64::from(size) * UNIT, right, up, back, perspective: app.cam.fov > 0.0 };
+    let radius = match app.preferences.cube_corners {
+        CubeCorners::Sharp => 0.0,
+        corners => f64::from(corners.radius()),
     };
+    let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|p| box_rect.contains(*p) && !is_covered(app, Some(*p)));
+    let below = view.back.z < 0.0;
 
-    // Draw compass ring BEHIND the cube when looking from above (pitch >= 0)
-    let ring_hover_behind = if app.cam.pitch >= 0.0 {
-        draw_compass_ring(app, &painter, center, size, scale, opacity, is_dark, (right, up, back), perspective, pointer_pos, text_color, t)
-    } else {
-        None
-    };
+    // Pick before drawing: whichever of the cube and the ring is in front wins.
+    let letter_radius = 19.0 * u;
+    let ring_blocks = below && ring && pointer.is_some_and(|p| ring_hit(&view, p, letter_radius).is_some());
+    let mut hovered = None;
+    if let Some(p) = pointer
+        && !ring_blocks
+    {
+        regions(&view, 1.0, |d, quad| {
+            if in_poly(p, &quad) {
+                hovered = Some(d);
+            }
+        });
+    }
+    let ring_pointer = pointer.filter(|_| below || hovered.is_none());
 
-    // XYZ Axes — drawn BEFORE the cube so front faces occlude the inner portion
+    // The ring is behind the cube seen from above, and in front of it seen from below.
+    let mut letter = None;
+    if ring && !below {
+        letter = draw_ring(&painter, &view, look, ring_pointer, letter_radius);
+    }
     if app.preferences.cube_show_axes {
-        let axes_def: [(&str, Vec3, Color32); 3] = [("X", Vec3::X, t.error), ("Y", Vec3::Y, t.accent), ("Z", Vec3::Z, t.warning)];
-
-        let p_or = project(ORIGIN_PT, center, size, (right, up, back), perspective);
-
-        for (lbl, dir_v, col) in axes_def {
-            let p_end = project(ORIGIN_PT + dir_v * 1.95, center, size, (right, up, back), perspective);
-            painter.line_segment([p_or, p_end], Stroke::new(1.6 * scale, col.gamma_multiply(opacity * 0.85)));
-
-            // 2D Arrowhead at p_end pointing along axis direction
-            let dx = p_end.x - p_or.x;
-            let dy = p_end.y - p_or.y;
-            let len = (dx * dx + dy * dy).sqrt();
-            if len > 1.0 {
-                let ux = dx / len;
-                let uy = dy / len;
-                let tip = p_end + vec2(ux * 8.0, uy * 8.0) * scale;
-                let left = p_end - vec2(ux * 2.0 + uy * 4.0, uy * 2.0 - ux * 4.0) * scale;
-                let right = p_end - vec2(ux * 2.0 - uy * 4.0, uy * 2.0 + ux * 4.0) * scale;
-                painter.add(Shape::convex_polygon(vec![tip, left, right], col.gamma_multiply(opacity * 0.9), Stroke::NONE));
-                painter.text(
-                    p_end + vec2(ux * 20.0, uy * 20.0) * scale,
-                    Align2::CENTER_CENTER,
-                    lbl,
-                    FontId::proportional(9.0 * scale),
-                    col.gamma_multiply(opacity * 0.85),
-                );
-            } else {
-                painter.text(
-                    p_end + vec2(6.0 * scale, -6.0 * scale),
-                    Align2::CENTER_CENTER,
-                    lbl,
-                    FontId::proportional(9.0 * scale),
-                    col.gamma_multiply(opacity * 0.85),
-                );
-            }
-        }
-
-        // Origin marker — will be occluded by cube faces
-        painter.circle_filled(p_or, 2.0 * scale, text_color.gamma_multiply(0.8));
+        draw_axes(&painter, &view, look, u, false);
+    }
+    draw_cube(&painter, &view, look, radius, u, hovered);
+    if app.preferences.cube_show_axes {
+        draw_axes(&painter, &view, look, u, true);
+    }
+    if ring && below {
+        letter = draw_ring(&painter, &view, look, ring_pointer, letter_radius);
     }
 
-    // 2. Filleted Cube Mesh
-    let cells = build_cube_mesh(app.preferences.cube_corners.radius());
-    let base_rgb: [u8; 3] = if is_dark { [58, 66, 76] } else { [214, 219, 224] };
-
-    struct VisCell<'a> {
-        cell: &'a Cell,
-        pts: [Pos2; 4],
-        depth: f64,
-        cols: [Color32; 4],
-    }
-
-    let mut vis_cells = Vec::new();
-    for cell in &cells {
-        let dot_back = cell.n.dot(back);
-        let seen = if perspective { DIST * dot_back > 1.0 } else { dot_back > 0.002 };
-        if !seen {
-            continue;
-        }
-
-        let pts = [
-            project(cell.v[0], center, size, (right, up, back), perspective),
-            project(cell.v[1], center, size, (right, up, back), perspective),
-            project(cell.v[2], center, size, (right, up, back), perspective),
-            project(cell.v[3], center, size, (right, up, back), perspective),
-        ];
-        if signed_area(&pts).abs() < 0.05 {
-            continue; // edge-on sliver, invisible anyway
-        }
-
-        let cols = [0usize, 1, 2, 3].map(|k| shade(cell.vn[k], back, base_rgb, opacity, is_dark));
-        vis_cells.push(VisCell { cell, pts, depth: cell.m.dot(back), cols });
-    }
-    vis_cells.sort_by(|a, b| a.depth.partial_cmp(&b.depth).unwrap_or(std::cmp::Ordering::Equal));
-
-    // Determine hovered region
-    let mut hovered_d: Option<Vec3> = None;
-    if let Some(p) = pointer_pos {
-        for vc in vis_cells.iter().rev() {
-            if in_poly(p, &vc.pts) {
-                hovered_d = Some(vc.cell.d);
-                break;
-            }
-        }
-    }
-
-    // Determine currently aligned view region
-    let cur_d: Option<Vec3> = vis_cells.iter().find_map(|vc| {
-        let norm_d = vc.cell.d * (1.0 / (vc.cell.d.x * vc.cell.d.x + vc.cell.d.y * vc.cell.d.y + vc.cell.d.z * vc.cell.d.z).sqrt());
-        if norm_d.dot(back) > 0.9999 { Some(vc.cell.d) } else { None }
-    });
-
-    // Shaded cells: one mesh, already sorted back-to-front
-    let mut fill_mesh = Mesh::default();
-    for vc in &vis_cells {
-        push_quad_gradient(&mut fill_mesh, &vc.pts, &vc.cols);
-    }
-    painter.add(Shape::mesh(fill_mesh));
-
-    // Edges: silhouette (1 visible cell) + faint seams between view regions
-    let stroke_color = if is_dark {
-        Color32::from_rgba_unmultiplied(139, 148, 158, (200.0 * opacity) as u8)
-    } else {
-        Color32::from_rgba_unmultiplied(140, 149, 159, (200.0 * opacity) as u8)
-    };
-    let qkey = |p: Pos2| -> (i32, i32) { ((p.x * 2.0).round() as i32, (p.y * 2.0).round() as i32) };
-    let region_id = |d: Vec3| -> i32 { (d.x.round() as i32 + 1) * 9 + (d.y.round() as i32 + 1) * 3 + (d.z.round() as i32 + 1) };
-
-    // key -> (a, b, count, region of first cell, borders two regions)
-    let mut edge_counts: HashMap<((i32, i32), (i32, i32)), (Pos2, Pos2, usize, i32, bool)> = HashMap::new();
-    for vc in &vis_cells {
-        let rid = region_id(vc.cell.d);
-        for e in 0..4 {
-            let a = vc.pts[e];
-            let b = vc.pts[(e + 1) % 4];
-            if (b - a).length_sq() < 0.25 {
-                continue;
-            }
-            let (ka, kb) = (qkey(a), qkey(b));
-            let key = if ka <= kb { (ka, kb) } else { (kb, ka) };
-            edge_counts
-                .entry(key)
-                .and_modify(|en| {
-                    en.2 += 1;
-                    if en.3 != rid {
-                        en.4 = true;
-                    }
-                })
-                .or_insert((a, b, 1, rid, false));
-        }
-    }
-    let outline_stroke = Stroke::new(1.5 * scale, stroke_color);
-    let seam_stroke = Stroke::new(1.0, stroke_color.gamma_multiply(0.45));
-    for (_, (a, b, count, _, is_seam)) in edge_counts {
-        if count == 1 {
-            painter.line_segment([a, b], outline_stroke);
-        } else if is_seam {
-            painter.line_segment([a, b], seam_stroke);
-        }
-    }
-
-    // Hover / current-view highlight
-    let accent = t.accent.gamma_multiply(opacity);
-    let mut hl_mesh = Mesh::default();
-    for vc in &vis_cells {
-        let is_hov = hovered_d.is_some_and(|hd| (hd - vc.cell.d).length() < 1e-3);
-        let is_cur = cur_d.is_some_and(|cd| (cd - vc.cell.d).length() < 1e-3);
-        if is_hov {
-            push_quad(&mut hl_mesh, &vc.pts, accent.gamma_multiply(0.34));
-        } else if is_cur {
-            push_quad(&mut hl_mesh, &vc.pts, accent.gamma_multiply(0.16));
-        }
-    }
-    painter.add(Shape::mesh(hl_mesh));
-
-    // 3. Face Text Stamping
-    let faces: [(&str, Vec3, Vec3, Vec3); 6] = [
-        ("FRONT", Vec3::new(0.0, -1.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("BACK", Vec3::new(0.0, 1.0, 0.0), Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("RIGHT", Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("LEFT", Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0), Vec3::new(0.0, 0.0, 1.0)),
-        ("TOP", Vec3::new(0.0, 0.0, 1.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)),
-        ("BOTTOM", Vec3::new(0.0, 0.0, -1.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0)),
-    ];
-
-    for (name, n, r, u) in faces {
-        let facing = n.dot(back);
-        if facing < 0.25 {
-            continue; // too foreshortened to read
-        }
-        let fade = ((facing - 0.25) / 0.45).clamp(0.0, 1.0) as f32;
-        let p_c = project(n, center, size, (right, up, back), perspective);
-
-        // Follow the face's projected "right" axis, keeping the text upright.
-        let dir = project(n + r * 0.5, center, size, (right, up, back), perspective) - p_c;
-        let mut angle = dir.y.atan2(dir.x);
-        if angle > std::f32::consts::FRAC_PI_2 {
-            angle -= std::f32::consts::PI;
-        } else if angle < -std::f32::consts::FRAC_PI_2 {
-            angle += std::f32::consts::PI;
-        }
-
-        if name == "TOP" {
-            // Tanit head stamp on TOP face
-            let p_u = project(n + u * 0.3, center, size, (right, up, back), perspective);
-            painter.circle_filled(p_u, 3.0 * scale, accent.gamma_multiply(0.4 * fade));
-        }
-
-        let col = text_color.gamma_multiply(fade);
-        let font = 10.0 * scale * (0.65 + 0.35 * facing as f32);
-        let galley = painter.layout_no_wrap(name.to_owned(), FontId::proportional(font), col);
-        let rot = emath::Rot2::from_angle(angle);
-        let pos = p_c - rot * (galley.size() * 0.5); // rotation pivots on the top-left corner
-        painter.add(epaint::TextShape::new(pos, galley, col).with_angle(angle));
-    }
-
-    // Draw compass ring IN FRONT of the cube when looking from below (pitch < 0)
-    let ring_hover_front = if app.cam.pitch < 0.0 {
-        draw_compass_ring(app, &painter, center, size, scale, opacity, is_dark, (right, up, back), perspective, pointer_pos, text_color, t)
-    } else {
-        None
-    };
-
-    let letter_hover = ring_hover_behind.or(ring_hover_front);
-
-    // Cursor feedback
     if orbiting {
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-    } else if hovered_d.is_some() || letter_hover.is_some() {
+    } else if hovered.is_some() || letter.is_some() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
 
-    // 6. Overlay Buttons (vc-home, vc-fit, vc-turn, vc-more)
-    let (home_pos, fit_pos, turn_pos, more_pos) = if app.preferences.cube_show_ring {
-        (
-            box_rect.min + vec2(4.0, 4.0) * scale,
-            box_rect.min + vec2(4.0, box_rect.height() - 26.0 * scale),
-            pos2(box_rect.max.x - 26.0 * scale, box_rect.min.y + 4.0 * scale),
-            box_rect.max - vec2(26.0, 26.0) * scale,
-        )
-    } else {
-        // When compass ring is OFF, position buttons much closer to the cube!
-        (
-            center + vec2(-46.0, -46.0) * scale,
-            center + vec2(-46.0, 24.0) * scale,
-            center + vec2(24.0, -46.0) * scale,
-            center + vec2(24.0, 24.0) * scale,
-        )
-    };
+    // Corner buttons
+    let k = (size / 260.0).clamp(0.75, 1.0);
+    let inset = 6.0 * k;
+    let home_bounds = Rect::from_min_size(box_rect.min + vec2(inset, inset), vec2(28.0, 28.0) * k);
+    let turn_bounds = Rect::from_min_size(pos2(box_rect.max.x - inset - 50.0 * k, box_rect.min.y + inset), vec2(50.0, 26.0) * k);
+    let more_bounds = Rect::from_min_size(box_rect.max - vec2(inset + 24.0 * k, inset + 22.0 * k), vec2(24.0, 22.0) * k);
 
-    let home_bounds = Rect::from_min_size(home_pos, vec2(22.0, 22.0) * scale);
-    let fit_bounds = Rect::from_min_size(fit_pos, vec2(22.0, 22.0) * scale);
-    let turn_bounds = Rect::from_min_size(turn_pos, vec2(22.0, 22.0) * scale);
-    let more_bounds = Rect::from_min_size(more_pos, vec2(22.0, 22.0) * scale);
-
-    // Home button
-    let home_res = ui.interact(home_bounds, ui.scope_id().with("vc_home"), Sense::click()).backing_on_hover_text("Home view (H)");
-    if home_res.hovered() && !is_interact_covered {
-        painter.rect_filled(home_bounds, CornerRadius::same(4), t.surface_fill);
-    }
-    icons::paint_icon(&painter, home_bounds.shrink(3.0 * scale), "home", 0.9);
+    let home_res = corner_button(ui, &painter, home_bounds, "vc_home", "Home view (H)", look, is_interact_covered, |painter, ink| {
+        let c = home_bounds.center();
+        let s = f64::from(18.0 * k) / 128.0;
+        tanit_sign(painter, ink, |x, y| c + vec2(((x - 64.0) * s) as f32, ((y - 62.5) * s) as f32));
+    });
     if home_res.clicked() && !is_interact_covered {
         app.animate_view("home");
     }
 
-    // Fit button
-    let fit_res = ui.interact(fit_bounds, ui.scope_id().with("vc_fit"), Sense::click()).backing_on_hover_text("Fit view (F)");
-    if fit_res.hovered() && !is_interact_covered {
-        painter.rect_filled(fit_bounds, CornerRadius::same(4), t.surface_fill);
-    }
-    icons::paint_icon(&painter, fit_bounds.shrink(3.0 * scale), "fit", 0.9);
-    if fit_res.clicked() && !is_interact_covered {
-        let _ = app.run("view.fit", json!({}));
-    }
-
-    // Turn 180° button
-    let turn_res = ui.interact(turn_bounds, ui.scope_id().with("vc_turn"), Sense::click()).backing_on_hover_text("Turn around 180° (T)");
-    if turn_res.hovered() && !is_interact_covered {
-        painter.rect_filled(turn_bounds, CornerRadius::same(4), t.surface_fill);
-    }
-    icons::paint_icon(&painter, turn_bounds.shrink(3.0 * scale), "turn_around", 0.9);
+    let turn_res = corner_button(ui, &painter, turn_bounds, "vc_turn", "Turn around 180° (T)", look, is_interact_covered, |painter, ink| {
+        // A clockwise arrow on a 24 grid, then "180°".
+        let g = 16.0 * k / 24.0;
+        let origin = pos2(turn_bounds.min.x + 5.0 * k, turn_bounds.center().y - 8.0 * k);
+        let at = |x: f32, y: f32| origin + vec2(x, y) * g;
+        let mut arc: Vec<Pos2> = (0..=21)
+            .map(|i| {
+                let (s, c) = (i as f32 * 15.0).to_radians().sin_cos();
+                at(12.0 + 9.0 * c, 12.0 + 9.0 * s)
+            })
+            .collect();
+        arc.push(at(21.0, 8.0));
+        let stroke = Stroke::new(2.2 * g, ink);
+        painter.add(Shape::line(arc, stroke));
+        painter.add(Shape::line(vec![at(21.0, 3.0), at(21.0, 8.0), at(16.0, 8.0)], stroke));
+        let px = 10.0 * k;
+        painter.text(pos2(origin.x + 19.0 * k, turn_bounds.center().y), Align2::LEFT_CENTER, "180°", type_face::semibold(px), ink);
+    });
     if turn_res.clicked() && !is_interact_covered {
         let camera = app.cam_anim.as_ref().map_or(app.cam, |a| a.to);
         let _ = app.run("view.navigate", json!({ "camera": camera, "action": "turn_around", "fit": app.preferences.navigator_fit }));
     }
 
-    // Options menu button (vc-more)
-    let more_res = ui.interact(more_bounds, ui.scope_id().with("vc_more"), Sense::click()).backing_on_hover_text("View options");
-    if more_res.hovered() && !is_interact_covered {
-        painter.rect_filled(more_bounds, CornerRadius::same(4), t.surface_fill);
-    }
-    icons::paint_icon(&painter, more_bounds.shrink(4.0 * scale), "chevron", 0.9);
+    let more_res = corner_button(ui, &painter, more_bounds, "vc_more", "View options", look, is_interact_covered, |painter, ink| {
+        // A bar over a downward triangle, on an 18 × 16 grid.
+        let g = 14.0 * k / 18.0;
+        let origin = more_bounds.center() - vec2(9.0, 8.0) * g;
+        let at = |x: f32, y: f32| origin + vec2(x, y) * g;
+        painter.rect_filled(Rect::from_min_max(at(0.0, 0.0), at(18.0, 3.0)), CornerRadius::ZERO, ink);
+        painter.add(Shape::convex_polygon(vec![at(0.0, 6.0), at(18.0, 6.0), at(9.0, 16.0)], ink, Stroke::NONE));
+    });
 
+    // Options menu
     let menu_id = ui.scope_id().with("vc_menu");
     let mut menu_open: bool = ui.data_mut(|d| d.get_temp(menu_id).unwrap_or(false));
     if more_res.clicked() && !is_interact_covered {
@@ -633,22 +552,25 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
     }
 
     if menu_open {
-        let popup_rect = Rect::from_min_size(more_bounds.left_bottom() + vec2(-120.0, 4.0), vec2(150.0, 160.0));
+        let popup_rect = Rect::from_min_size(pos2(box_rect.max.x - 190.0, more_bounds.bottom() + 6.0), vec2(190.0, 148.0));
         let response = ui.interact(popup_rect, menu_id, Sense::click());
         let p_painter = ui.painter_at(popup_rect.expand(2.0));
-        p_painter.rect_filled(popup_rect, CornerRadius::same(8), t.panel);
-        p_painter.rect_stroke(popup_rect, CornerRadius::same(8), Stroke::new(1.0, t.border), StrokeKind::Inside);
+        p_painter.rect_filled(popup_rect, CornerRadius::same(10), t.dialog_body);
+        p_painter.rect_stroke(popup_rect, CornerRadius::same(10), Stroke::new(1.0, t.border), StrokeKind::Inside);
 
-        let mut item_rect = Rect::from_min_size(popup_rect.min + vec2(6.0, 6.0), vec2(138.0, 26.0));
+        let mut item_rect = Rect::from_min_size(popup_rect.min + vec2(4.0, 4.0), vec2(182.0, 28.0));
 
         let render_item = |ui: &mut egui::Ui, item_rect: Rect, label: &str, is_checked: bool| -> bool {
             let res = ui.interact(item_rect, ui.scope_id().with(label), Sense::click());
             let painter = ui.painter();
             if res.hovered() {
-                painter.rect_filled(item_rect, CornerRadius::same(4), t.surface_fill);
+                painter.rect_filled(item_rect, CornerRadius::same(6), t.panel);
             }
-            let check_mark = if is_checked { "✓ " } else { "  " };
-            painter.text(item_rect.min + vec2(8.0, 13.0), Align2::LEFT_CENTER, format!("{check_mark}{label}"), FontId::proportional(12.0), t.text);
+            let font = FontId::proportional(t.font_body);
+            if is_checked {
+                painter.text(item_rect.left_center() + vec2(9.0, 0.0), Align2::LEFT_CENTER, "✓", font.clone(), t.accent);
+            }
+            painter.text(item_rect.left_center() + vec2(26.0, 0.0), Align2::LEFT_CENTER, label, font, t.text);
             res.clicked()
         };
 
@@ -658,15 +580,15 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
         }
         item_rect = item_rect.translate(vec2(0.0, 28.0));
 
-        let is_persp = app.cam.fov > 0.0;
-        if render_item(ui, item_rect, "Perspective", is_persp) {
-            let _ = app.run("view.projection", json!({ "projection": "perspective" }));
+        let is_persp = app.perspective_view();
+        if render_item(ui, item_rect, "Parallel", !is_persp) {
+            let _ = app.run("view.perspective", json!({ "enabled": false }));
             ui.data_mut(|d| d.insert_temp(menu_id, false));
         }
         item_rect = item_rect.translate(vec2(0.0, 28.0));
 
-        if render_item(ui, item_rect, "Parallel", !is_persp) {
-            let _ = app.run("view.projection", json!({ "projection": "orthographic" }));
+        if render_item(ui, item_rect, "Perspective", is_persp) {
+            let _ = app.run("view.perspective", json!({ "enabled": true }));
             ui.data_mut(|d| d.insert_temp(menu_id, false));
         }
         item_rect = item_rect.translate(vec2(0.0, 28.0));
@@ -687,21 +609,13 @@ pub(super) fn show(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, _focused_v
         }
     }
 
-    // 7. Click on Cube Region / Cardinal Letter (when not orbiting/dragging)
+    // Click on a cube region or a compass letter (not at the end of a drag).
     let primary_clicked = ui.input(|i| i.pointer.primary_clicked()) && !orbiting && !home_res.clicked() && !turn_res.clicked() && !more_res.clicked();
 
-    if primary_clicked && pointer_pos.is_some() {
-        if let Some(ch) = letter_hover {
-            let card_dir = match ch {
-                'N' => Vec3::new(0.0, 1.0, 0.0),
-                'E' => Vec3::new(1.0, 0.0, 0.0),
-                'S' => Vec3::new(0.0, -1.0, 0.0),
-                'W' => Vec3::new(-1.0, 0.0, 0.0),
-                _ => Vec3::Y,
-            };
-            navigator_controls::navigate(app, None, Some(card_dir), None, navigator_controls::custom_pivot(app));
-        } else if let Some(hd) = hovered_d {
-            navigator_controls::navigate(app, None, Some(hd), None, navigator_controls::custom_pivot(app));
-        }
+    if primary_clicked
+        && pointer.is_some()
+        && let Some(dir) = letter.or_else(|| hovered.map(region_dir))
+    {
+        navigator_controls::navigate(app, None, Some(dir), None, navigator_controls::custom_pivot(app));
     }
 }

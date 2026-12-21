@@ -26,19 +26,17 @@ macro_rules! navigation_preferences {
             /// Corner rounding of the View Cube mesh.
             cube_corners: CubeCorners = CubeCorners::default(), PAGE_NAVIGATION;
             /// Horizontal position offset of the View Cube widget in pixels.
-            cube_offset_x: f32 = 40.0, PAGE_NAVIGATION, accept(-200.0..=200.0);
+            cube_offset_x: f32 = 15.0, PAGE_NAVIGATION, accept(-200.0..=200.0);
             /// Vertical position offset of the View Cube widget in pixels.
-            cube_offset_y: f32 = 105.0, PAGE_NAVIGATION, accept(-200.0..=200.0);
+            cube_offset_y: f32 = 145.0, PAGE_NAVIGATION, accept(-200.0..=200.0);
             /// Opacity of the View Cube widget (30% to 100%).
             cube_opacity: f32 = 1.0, PAGE_NAVIGATION, accept(0.3..=1.0);
-            /// Backplate style for the View Cube widget: none, circle, or square.
-            cube_plate: CubePlate = CubePlate::default(), PAGE_NAVIGATION;
             /// Screen position for the View Cube widget.
             cube_position: CubePosition = CubePosition::default(), PAGE_NAVIGATION;
             /// Show XYZ coordinate axes on the View Cube widget.
             cube_show_axes: bool = true, PAGE_NAVIGATION => check("XYZ axes", "Show coordinate axes on the view cube");
             /// Show compass ring around the View Cube widget.
-            cube_show_ring: bool = false, PAGE_NAVIGATION => check("Compass ring", "Show cardinal compass ring around the view cube");
+            cube_show_ring: bool = true, PAGE_NAVIGATION => check("Compass ring", "Show cardinal compass ring around the view cube");
             /// Size of the View Cube widget in pixels (100px to 260px).
             cube_size: f32 = 190.0, PAGE_NAVIGATION, accept(100.0..=260.0);
             /// Color theme for the View Cube widget: light, dark, or follow theme.
