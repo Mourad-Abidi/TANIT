@@ -98,7 +98,16 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let full_rect = ui.max_rect();
     let cards = crate::toolbar::shell_cards(app, full_rect);
     let top_y = if cards.bottom > full_rect.min.y { cards.bottom } else { full_rect.min.y };
-    let rect = Rect::from_min_max(egui::pos2(full_rect.min.x, top_y), full_rect.max);
+    let bottom_y = if crate::status_bar::shown(app) {
+        let z = ui.ctx().zoom_factor();
+        let scale = z.min(0.75);
+        let sb_scale = scale / z;
+        let sb_height = (crate::status_bar::height(app) * sb_scale).min(full_rect.height().max(0.0));
+        full_rect.max.y - sb_height
+    } else {
+        full_rect.max.y
+    };
+    let rect = Rect::from_min_max(egui::pos2(full_rect.min.x, top_y), egui::pos2(full_rect.max.x, bottom_y));
     ui.allocate_rect(rect, Sense::hover());
 
     let mut state = app.data_workspace_state.take().unwrap_or_default();
@@ -289,7 +298,7 @@ fn render_formula_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: 
     });
 }
 
-fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut DataWorkspaceState, _value_changed: &mut bool, tk: &Tokens) {
+fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut DataWorkspaceState, value_changed: &mut bool, tk: &Tokens) {
     ui.painter().rect_filled(rect, 0.0, tk.panel);
 
     let col_w = (80.0 * state.zoom_level).max(40.0);
@@ -308,21 +317,35 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
     let active_sheet_idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
     let sheet = &wb.sheets[active_sheet_idx];
 
-    // Handle Keyboard Navigation
+    // Handle Keyboard Navigation & In-Cell Editing Start
     ui.input(|i| {
-        if i.key_pressed(egui::Key::ArrowDown) {
-            state.selected_cell = CellRef::new(state.selected_cell.row + 1, state.selected_cell.col);
-        }
-        if i.key_pressed(egui::Key::ArrowUp) && state.selected_cell.row > 0 {
-            state.selected_cell = CellRef::new(state.selected_cell.row - 1, state.selected_cell.col);
-        }
-        if i.key_pressed(egui::Key::ArrowRight) {
-            state.selected_cell = CellRef::new(state.selected_cell.row, state.selected_cell.col + 1);
-        }
-        if i.key_pressed(egui::Key::ArrowLeft) && state.selected_cell.col > 0 {
-            state.selected_cell = CellRef::new(state.selected_cell.row, state.selected_cell.col - 1);
+        if !state.is_editing {
+            if i.key_pressed(egui::Key::ArrowDown) {
+                state.selected_cell = CellRef::new(state.selected_cell.row + 1, state.selected_cell.col);
+            } else if i.key_pressed(egui::Key::ArrowUp) && state.selected_cell.row > 0 {
+                state.selected_cell = CellRef::new(state.selected_cell.row - 1, state.selected_cell.col);
+            } else if i.key_pressed(egui::Key::ArrowRight) {
+                state.selected_cell = CellRef::new(state.selected_cell.row, state.selected_cell.col + 1);
+            } else if i.key_pressed(egui::Key::ArrowLeft) && state.selected_cell.col > 0 {
+                state.selected_cell = CellRef::new(state.selected_cell.row, state.selected_cell.col - 1);
+            } else if i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::F2) {
+                state.is_editing = true;
+                state.formula_text = sheet.input_text(state.selected_cell);
+            } else {
+                for event in &i.events {
+                    if let egui::Event::Text(text) = event {
+                        if !text.is_empty() && text.chars().all(|c| !c.is_control()) {
+                            state.is_editing = true;
+                            state.formula_text = text.clone();
+                            break;
+                        }
+                    }
+                }
+            }
         }
     });
+
+    let mut pending_commit: Option<(CellRef, String)> = None;
 
     // Virtualized Infinite Scroll Area
     let total_virtual_cols: u32 = 16_384; // 16,384 columns (A..XFD)
@@ -346,11 +369,10 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
         let end_row = (((scroll_offset.y + view_rect.height()) / row_h).ceil() as u32 + 2).min(total_virtual_rows);
 
         let origin = ui.min_rect().min;
-        let painter = ui.painter();
 
         // 1. Paint Cells in Visible Range (clipped to view area below headers)
         let cells_clip = Rect::from_min_max(rect.min + vec2(header_w, header_h), rect.max);
-        let cell_painter = painter.with_clip_rect(cells_clip);
+        let cell_painter = ui.painter().with_clip_rect(cells_clip);
 
         for r in start_row..end_row {
             let y = origin.y + header_h + r as f32 * row_h;
@@ -360,11 +382,26 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                 let cell_rect = Rect::from_min_size(egui::pos2(cx, y), vec2(col_w, row_h));
                 let cell_ref = CellRef::new(r, c);
                 let is_selected = state.selected_cell == cell_ref;
+                let is_editing_this = is_selected && state.is_editing;
 
                 let cell_response = ui.interact(cell_rect, ui.scope_id().with((r, c)), Sense::click());
                 if cell_response.clicked() {
+                    if is_selected && !state.is_editing {
+                        state.is_editing = true;
+                        state.formula_text = sheet.input_text(cell_ref);
+                    } else {
+                        if state.is_editing {
+                            pending_commit = Some((state.selected_cell, state.formula_text.clone()));
+                        }
+                        state.selected_cell = cell_ref;
+                        state.is_editing = false;
+                        state.formula_text = sheet.input_text(cell_ref);
+                    }
+                }
+                if cell_response.double_clicked() {
                     state.selected_cell = cell_ref;
-                    state.is_editing = false;
+                    state.is_editing = true;
+                    state.formula_text = sheet.input_text(cell_ref);
                 }
 
                 let is_header_row = r == 0;
@@ -383,36 +420,52 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                     }
                 }
 
-                // Draw Cell Value
-                let val = sheet.value(cell_ref);
-                let display_str = match val {
-                    Value::Number(n) => format!("{n}"),
-                    Value::Text(t) => t.to_string(),
-                    Value::Bool(b) => {
-                        if b {
-                            "TRUE".into()
-                        } else {
-                            "FALSE".into()
-                        }
-                    }
-                    Value::Error(err) => err.as_str().to_string(),
-                    Value::Empty => String::new(),
-                    _ => String::new(),
-                };
+                if is_editing_this {
+                    let edit_rect = cell_rect.shrink(2.0);
+                    let text_edit = egui::TextEdit::singleline(&mut state.formula_text);
+                    let edit_response = ui.put(edit_rect, text_edit);
+                    edit_response.request_focus();
 
-                if !display_str.is_empty() {
-                    let margin = vec2(4.0, 0.0);
-                    let text_pos = egui::pos2(cell_rect.min.x + margin.x, cell_rect.center().y);
-                    let text_color = if is_header_row { tk.text_dim } else { tk.text };
-                    let font_weight = egui::FontId::proportional(12.0);
-                    cell_painter.text(text_pos, Align2::LEFT_CENTER, display_str, font_weight, text_color);
+                    if edit_response.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        pending_commit = Some((state.selected_cell, state.formula_text.clone()));
+                        state.is_editing = false;
+                    }
+                    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        state.is_editing = false;
+                        state.formula_text = sheet.input_text(state.selected_cell);
+                    }
+                } else {
+                    // Draw Cell Value
+                    let val = sheet.value(cell_ref);
+                    let display_str = match val {
+                        Value::Number(n) => format!("{n}"),
+                        Value::Text(t) => t.to_string(),
+                        Value::Bool(b) => {
+                            if b {
+                                "TRUE".into()
+                            } else {
+                                "FALSE".into()
+                            }
+                        }
+                        Value::Error(err) => err.as_str().to_string(),
+                        Value::Empty => String::new(),
+                        _ => String::new(),
+                    };
+
+                    if !display_str.is_empty() {
+                        let margin = vec2(4.0, 0.0);
+                        let text_pos = egui::pos2(cell_rect.min.x + margin.x, cell_rect.center().y);
+                        let text_color = if is_header_row { tk.text_dim } else { tk.text };
+                        let font_weight = egui::FontId::proportional(12.0);
+                        cell_painter.text(text_pos, Align2::LEFT_CENTER, display_str, font_weight, text_color);
+                    }
                 }
             }
         }
 
         // 2. Column Headers A..ZZ.. (Virtual & Sticky)
         let col_clip = Rect::from_min_max(rect.min + vec2(header_w, 0.0), egui::pos2(rect.max.x, rect.min.y + header_h));
-        let col_painter = painter.with_clip_rect(col_clip);
+        let col_painter = ui.painter().with_clip_rect(col_clip);
 
         for c in start_col..end_col {
             let x = origin.x + header_w + c as f32 * col_w;
@@ -430,7 +483,7 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
 
         // 3. Row Headers 1..100000.. (Virtual & Sticky)
         let row_clip = Rect::from_min_max(rect.min + vec2(0.0, header_h), egui::pos2(rect.min.x + header_w, rect.max.y));
-        let row_painter = painter.with_clip_rect(row_clip);
+        let row_painter = ui.painter().with_clip_rect(row_clip);
 
         for r in start_row..end_row {
             let y = origin.y + header_h + r as f32 * row_h;
@@ -447,7 +500,12 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
 
         // 4. Top-Left Header corner (Sticky)
         let corner_rect = Rect::from_min_size(rect.min, vec2(header_w, header_h));
-        painter.rect_filled(corner_rect, 0.0, tk.panel_header);
-        painter.rect_stroke(corner_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+        ui.painter().rect_filled(corner_rect, 0.0, tk.panel_header);
+        ui.painter().rect_stroke(corner_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
     });
+
+    if let Some((cell, text)) = pending_commit {
+        set_cell_text(app, cell, &text);
+        *value_changed = true;
+    }
 }
