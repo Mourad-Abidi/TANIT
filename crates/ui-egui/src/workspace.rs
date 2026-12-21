@@ -38,6 +38,8 @@ pub const TABS: &[&str] = &["MODEL", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT",
 
 pub const DRAWING_TABS: &[&str] = &["DRAWING LAYOUT", "DRAWING ANNOTATE", "DRAWING PARTS", "DRAWING REVIEW"];
 
+pub const DATA_TABS: &[&str] = &["HOME", "INSERT", "DRAW", "PAGE LAYOUT", "FORMULAS", "DATA", "REVIEW", "VIEW", "AUTOMATE"];
+
 pub fn drawing_tab(tab: &str) -> bool {
     DRAWING_TABS.contains(&tab)
 }
@@ -1574,6 +1576,9 @@ pub fn set_tab_shown(app: &mut crate::SolveApp, tab: &str, shown: bool) {
 
 /// Every design tab stays hidden until the person chooses to show it again.
 pub fn visible_tabs(app: &crate::SolveApp) -> Vec<&'static str> {
+    if app.docs.views.active().kind == tanit_views::ViewKind::Data {
+        return DATA_TABS.to_vec();
+    }
     if crate::drawing_workspace::active(app) || sheet_scope(app) {
         let mut tabs = DRAWING_TABS.to_vec();
         if app.session.active_sheet_sketch.as_ref().is_some_and(|entry| entry.view == Some(app.docs.views.active().id)) {
@@ -1616,6 +1621,12 @@ pub fn starts_a_sketch(app: &crate::SolveApp, id: &str) -> bool {
 /// other tabs to remain usable for the rest of that context. Sketch takes precedence over sheet
 /// metal, and sheet metal over weldments.
 pub fn sync_context(app: &mut crate::SolveApp) {
+    if app.docs.views.active().kind == tanit_views::ViewKind::Data {
+        if !DATA_TABS.contains(&app.ui.tab.as_str()) {
+            app.ui.tab = "HOME".into();
+        }
+        return;
+    }
     // A plugin workspace owns the ribbon while it is shown.
     if crate::plugin_workspaces::active_id(app).is_some() {
         return;

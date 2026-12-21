@@ -1658,9 +1658,6 @@ pub(crate) fn current_workspace_width(app: &SolveApp) -> f32 {
 }
 
 pub(crate) fn shell_cards(app: &SolveApp, available: Rect) -> crate::ui_kit::Cards {
-    if app.docs.views.active().kind == tanit_views::ViewKind::Data {
-        return crate::ui_kit::Cards { workspace: Rect::ZERO, ribbon: Rect::ZERO, bottom: available.top() };
-    }
     if crate::render_workspace::active(app) {
         crate::ui_kit::StageBar::cards(available, app.ui.layout)
     } else {
@@ -1679,9 +1676,7 @@ pub const ROW2_HEIGHT: f32 = 45.0;
 
 /// The height the ribbon keeps from the view: Row 2 (44px) plus ribbon height.
 pub(crate) fn reserved_height(app: &SolveApp) -> f32 {
-    if app.docs.views.active().kind == tanit_views::ViewKind::Data {
-        0.0
-    } else if tabs_only(app) {
+    if tabs_only(app) {
         ROW2_HEIGHT + TAB_ROW_HEIGHT + 1.0
     } else {
         ROW2_HEIGHT + ribbon_height(app.preferences.ribbon_labels)
@@ -1768,9 +1763,6 @@ pub(crate) fn pop_out_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, content: Rec
 }
 
 pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
-    if app.docs.views.active().kind == tanit_views::ViewKind::Data {
-        return;
-    }
     let t = Tokens::get();
     crate::workspace::sync_context(app);
     let layout = app.ui.layout;
