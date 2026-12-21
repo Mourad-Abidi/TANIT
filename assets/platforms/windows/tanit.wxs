@@ -223,13 +223,13 @@
         </File>
         <RemoveFile Id="RemoveStartMenuShortcutCad" Directory="ProgramMenuFolder" Name="TANIT CAD.lnk" On="both" />
 
-        <!-- .tn: TANIT's own format; TANIT is its default app. -->
+        <!-- .sc: TANIT's own format; TANIT is its default app. -->
         <ProgId Id="Tanit.Design" Description="TANIT Design" Icon="TanitExe" IconIndex="0">
-          <Extension Id="tn" ContentType="application/x-tanit">
+          <Extension Id="sc" ContentType="application/x-solidcraft">
             <Verb Id="open" Command="Open" TargetFile="TanitExe" Argument="&quot;%1&quot;" />
           </Extension>
         </ProgId>
-        <!-- Linked design files: the same container as .tn, named for what they hold, each with its
+        <!-- Linked design files: the same container as .sc, named for what they hold, each with its
              own document icon (assets/icons/documents). TANIT is their default app. -->
         <ProgId Id="Tanit.Part" Description="TANIT Part" Icon="PartIcon" IconIndex="0">
           <Extension Id="scprt" ContentType="application/x-solidcraft-part">
@@ -259,7 +259,7 @@
       <!-- Everything else TANIT registers, under HKMU: HKLM for all users, HKCU just for me.
            One component per scope, each with a GUID of its own: a component installed in both
            contexts at once (both kinds of install on one PC) keeps its per-user registry values
-           when the per-user install is removed, which would leave this user's .tn files and
+           when the per-user install is removed, which would leave this user's .sc files and
            tanit:// links pointing at a deleted program. -->
       <Component Id="TanitRegistryMachine" Guid="A06B316A-99E3-4039-BE4A-F8069E366E14" Condition="NOT $(var.PerUser)">
         <?include tanit-registry.wxi ?>

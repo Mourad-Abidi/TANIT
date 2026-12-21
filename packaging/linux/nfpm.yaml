@@ -51,7 +51,7 @@ overrides:
       - libxcursor
       - libxi
       - vulkan-icd-loader
-    optdepends:
+    recommends:
       - "vulkan-driver: GPU rendering"
       - "xdg-desktop-portal: file dialogs"
   rpm:

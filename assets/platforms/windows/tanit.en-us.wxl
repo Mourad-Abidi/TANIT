@@ -13,6 +13,6 @@
   <String Id="TanitScopeDlgPerMachine" Value="{\WixUI_Font_Emphasized}Install for &amp;all users (needs admin)" />
   <String Id="TanitScopeDlgPerMachineDescription" Value="Installs in Program Files for everyone who uses this computer. Windows asks for an administrator's permission." />
   <String Id="TanitScopeDlgPerUser" Value="{\WixUI_Font_Emphasized}Install &amp;just for me" />
-  <String Id="TanitScopeDlgPerUserDescription" Value="Installs in your own folder (AppData\Local\Programs\TANIT), with no administrator needed. The Start menu entry, .tn files and tanit:// links are set up for your account only." />
+  <String Id="TanitScopeDlgPerUserDescription" Value="Installs in your own folder (AppData\Local\Programs\TANIT), with no administrator needed. The Start menu entry, .sc files and tanit:// links are set up for your account only." />
   <String Id="ExitDialogTitle" Value="{\WixUI_Font_Bigger}Completed the [ProductName] [TanitVersion] Setup Wizard" />
 </WixLocalization>
