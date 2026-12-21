@@ -5919,7 +5919,7 @@ fn spline_arc_seam_join_tongue_builds_one_solid() {
     // Analytical trapezoidal prism `Tongue`: area = (6.4 + 4.0) / 2 * 1.9 = 9.88 mm², volume = 29.64 mm³.
     assert!((v_tongue - 29.64).abs() < 1e-4, "unexpected tongue={v_tongue}");
 
-    let s = replay(script);
+    let s = replay(&script);
     let errors: Vec<_> = s.model.results.iter().filter_map(|r| r.error.as_ref()).collect();
     assert!(errors.is_empty(), "{errors:?}");
     let state = s.model.state();
