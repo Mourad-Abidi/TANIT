@@ -5902,8 +5902,7 @@ fn pulling_a_rounded_floor_preserves_its_analytic_section() {
 /// broken or the second vertex image outside vertex tolerance.
 #[test]
 fn spline_arc_seam_join_tongue_builds_one_solid() {
-    let Ok(script) =
-        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/regressions/spline_arc_seam_join_tongue.json"))
+    let Ok(script) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/regressions/spline_arc_seam_join_tongue.json"))
     else {
         return;
     };
