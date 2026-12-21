@@ -10030,8 +10030,10 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
     }
     let mut feedback = GpuScene { palette: std::sync::Arc::new((*sc.palette).clone()), ..Default::default() };
     let hover_col = crate::prefs::hover_edge_color(&app.preferences, &t);
+    let sel_col = crate::prefs::selected_color(&app.preferences, &t);
+    let sel_face_col = Color32::from_rgba_unmultiplied(sel_col.r(), sel_col.g(), sel_col.b(), 150);
     let (hover_edge, selected_edge) =
-        (EdgeColours::new(&mut feedback, hover_col, t.hover_edge_halo), EdgeColours::new(&mut feedback, t.sel_edge, t.sel_edge_rim));
+        (EdgeColours::new(&mut feedback, hover_col, t.hover_edge_halo), EdgeColours::new(&mut feedback, sel_col, t.sel_edge_rim));
     let mut hover_instances = HighlightInstances::default();
     let mut hover_face_instances = HighlightInstances::default();
     let mut selected_face_instances = HighlightInstances::default();
@@ -10125,7 +10127,7 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                                 }
                             }
                         } else {
-                            mesh_tris(&mut feedback, &m, c4(t.sel_face), true, |f| faces.contains(&(f as usize)));
+                            mesh_tris(&mut feedback, &m, c4(sel_face_col), true, |f| faces.contains(&(f as usize)));
                             let dm = drawn(b);
                             let col = feedback.color(c4(t.sel_edge.gamma_multiply(0.45)));
                             for (ei, e) in dm.edges.iter().enumerate() {
@@ -10148,7 +10150,7 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                         && carry(b).is_none()
                         && gpu_lit(b)
                         && highlight_opaque(app, b, &active_bodies)
-                        && selected_face_instances.add(app, b, feedback.color(c4(t.sel_face)))
+                        && selected_face_instances.add(app, b, feedback.color(c4(sel_face_col)))
                     {
                         continue;
                     }
@@ -10160,7 +10162,7 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                             }
                         }
                     } else {
-                        face_tris(&mut feedback, &m, *index, c4(t.sel_face), true);
+                        face_tris(&mut feedback, &m, *index, c4(sel_face_col), true);
                         hidden_face_outline(&mut feedback, &drawn(b), *index, t.sel_edge);
                     }
                 }
@@ -10187,13 +10189,13 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                             edge_lines(&mut feedback, e, selected_edge, 2.0, &[]);
                         }
                     } else {
-                        let lit = WholeBody { selected: true, colour: c4(t.body_selected), alone: false };
+                        let lit = WholeBody { selected: true, colour: c4(sel_col), alone: false };
                         if !lit_by_layer(name)
                             && !(gpu_lit(b) && light_whole_body(app, b, &active_bodies, lit, &body_slots, &mut feedback, &mut selected_instances))
                         {
                             let m = shown(b);
                             let count = b.body.face_count();
-                            mesh_tris(&mut feedback, &m, c4(t.body_selected), true, |f| (f as usize) < count);
+                            mesh_tris(&mut feedback, &m, c4(sel_col), true, |f| (f as usize) < count);
                         }
                         // Its hidden edges, dimmed, only when the user asks for them.
                         if app.preferences.show_selected_hidden_edges && !replaced(name) {
@@ -23420,7 +23422,7 @@ mod tests {
         let top = m.edges.iter().position(|e| e.len() > 3 && e.iter().all(|p| (p.z - 20.0).abs() < 1e-6)).unwrap();
         let mid = polyline_mid(&m.edges[top]);
         app.viewport.hover = Some(Hit::Edge { body: b.name.clone(), index: top, mid, point: mid });
-        assert_eq!(app.preferences.hover_edge_width, 1.0, "the default");
+        assert_eq!(app.preferences.hover_edge_width, 0.3, "the default");
         let scene = build_highlight(&app);
         let expected_col = crate::prefs::hover_edge_color(&app.preferences, &Tokens::get());
         assert!(scene.palette.entries().contains(&c4(expected_col)), "in the hover colour");
@@ -23435,7 +23437,7 @@ mod tests {
                 .collect::<Vec<f32>>()
         };
         let default = widths(&app);
-        assert!(default.contains(&1.0), "drawn 1 pt wide by default: {default:?}");
+        assert!(default.contains(&0.3), "drawn 0.3 pt wide by default: {default:?}");
         app.preferences.hover_edge_width = 5.0;
         assert!(widths(&app).contains(&5.0), "drawn at the width set");
         app.preferences.hover_edge_width = f32::NAN;

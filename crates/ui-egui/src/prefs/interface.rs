@@ -254,20 +254,41 @@ fn viewport_rows(app: &mut SolveApp, ui: &mut egui::Ui) {
             app.preferences.logo_accent = selected == 1;
         }
     });
-    // The width of the edge under the pointer (#22042): 1 pt as before, up to 6 for a thicker hover.
+    // The width of the edge under the pointer (#22042): 0.3 pt default, up to 6.
     setting::hover_edge_width(app, ui);
-    // Hover edge color: #2EA043 (Green), #1F2328 (Dark), #0969DA (Blue), #CF222E (Red), #BF8700 (Amber).
-    let label = tr!(app, "prefs.hover_edge_color");
-    ui_kit::row(ui, label, |ui| {
-        let options = ["#2EA043", "#1F2328", "#0969DA", "#CF222E", "#BF8700"];
-        let labels = ["Green (#2EA043)", "Dark (#1F2328)", "Blue (#0969DA)", "Red (#CF222E)", "Amber (#BF8700)"];
-        let mut selected = options.iter().position(|&c| c.eq_ignore_ascii_case(&app.preferences.hover_edge_color)).unwrap_or(0);
-        if ui_kit::settings_segments(ui, label, &mut selected, &labels) {
-            if let Some(opt) = options.get(selected) {
-                app.preferences.hover_edge_color = (*opt).to_string();
+
+    // Color swatch picker helper for hover and selection colors
+    let swatches = ["#2EA043", "#1F2328", "#0969DA", "#CF222E", "#BF8700"];
+    let render_color_swatch_row = |ui: &mut egui::Ui, label: &str, color: &mut String| {
+        let t = tanit_theme::Tokens::get();
+        ui_kit::row(ui, label, |ui| {
+            ui.spacing_mut().item_spacing.x = t.space_2;
+            let size = egui::vec2(t.control_height + t.space_2, t.control_height);
+            let current = color.clone();
+            let current_str = current.trim();
+            for &hex in &swatches {
+                let chosen = current_str.eq_ignore_ascii_case(hex);
+                let col = crate::theme_files::parse_color(hex).unwrap_or(t.accent);
+                let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+                if chosen {
+                    ui.painter().rect_stroke(rect, t.radius_lg, egui::Stroke::new(t.space_2, t.form_primary), egui::StrokeKind::Inside);
+                }
+                let inner = rect.shrink(t.space_3);
+                ui.painter().rect(inner, t.control_radius, col, t.control_border_stroke(t.control_border), egui::StrokeKind::Inside);
+                if response.clicked() {
+                    *color = hex.to_string();
+                }
             }
-        }
-    });
+            let mut rgb = crate::theme_files::parse_color(if current_str.is_empty() { "#2EA043" } else { current_str }).map(|c| [c.r(), c.g(), c.b()]).unwrap_or([46, 160, 67]);
+            let res = ui_kit::color_field(ui, &mut rgb);
+            if res.changed() {
+                *color = format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]);
+            }
+        });
+    };
+
+    render_color_swatch_row(ui, &tr!(app, "prefs.hover_edge_color"), &mut app.preferences.hover_edge_color);
+    render_color_swatch_row(ui, &tr!(app, "prefs.selected_color"), &mut app.preferences.selected_color);
 }
 
 pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {

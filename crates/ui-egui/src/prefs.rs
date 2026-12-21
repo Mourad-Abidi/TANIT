@@ -1639,10 +1639,10 @@ pub fn dimension_text_scale(p: &Prefs) -> f32 {
     if accepted::dimension_text_scale(p) { p.dimension_text_scale } else { 1.0 }
 }
 
-/// How wide the edge under the pointer is drawn: the preference, or 1 when a saved value is
+/// How wide the edge under the pointer is drawn: the preference, or 0.3 when a saved value is
 /// outside the accepted range (a hand edit).
 pub fn hover_edge_width(p: &Prefs) -> f32 {
-    if accepted::hover_edge_width(p) { p.hover_edge_width } else { 1.0 }
+    if accepted::hover_edge_width(p) { p.hover_edge_width } else { 0.3 }
 }
 
 /// The colour a hovered edge draws in: the user's chosen hover color when set, else the theme's hover color.
@@ -1653,6 +1653,16 @@ pub fn hover_edge_color(p: &Prefs, t: &tanit_theme::Tokens) -> egui::Color32 {
         }
     }
     t.hover_edge
+}
+
+/// The colour a selected item (body, face, edge) draws in: the user's chosen selection color when set, else the theme's selection color.
+pub fn selected_color(p: &Prefs, t: &tanit_theme::Tokens) -> egui::Color32 {
+    if !p.selected_color.is_empty() {
+        if let Some(col) = crate::theme_files::parse_color(&p.selected_color) {
+            return col;
+        }
+    }
+    t.body_selected
 }
 
 /// The factor the origin planes' squares are drawn at, of the size they take on screen by default:

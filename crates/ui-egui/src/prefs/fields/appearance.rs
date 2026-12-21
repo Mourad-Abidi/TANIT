@@ -14,12 +14,14 @@ macro_rules! appearance_preferences {
             background_image: String = String::new(), PAGE_APPEARANCE;
             /// Colour vision mode (#778): `off`, `protan`, `deutan` or `tritan`.
             color_vision: tanit_theme::ColorVision = tanit_theme::ColorVision::Off, PAGE_APPEARANCE;
-            /// How wide the edge under the pointer is drawn, in points (#22042): 1.0, the default; up to 6.
-            hover_edge_width: f32 = 1.0, PAGE_APPEARANCE, accept(HOVER_EDGE_WIDTH) => slider("prefs.hover_edge_width", HOVER_EDGE_WIDTH, 0.1, |v| format!("{v:.1} pt"), "prefs:hover_edge_width");
+            /// How wide the edge under the pointer is drawn, in points (#22042): 0.3, the default; up to 6.
+            hover_edge_width: f32 = 0.3, PAGE_APPEARANCE, accept(HOVER_EDGE_WIDTH) => slider("prefs.hover_edge_width", HOVER_EDGE_WIDTH, 0.1, |v| format!("{v:.1} pt"), "prefs:hover_edge_width");
             /// Hover edge color ("#2EA043" = Green, "#1F2328" = Dark, "#0969DA" = Blue, "#CF222E" = Red, "#BF8700" = Amber).
             hover_edge_color: String = "#2EA043".into(), PAGE_APPEARANCE;
             /// The application bar's logo in the theme's accent instead of the theme's logo colours.
             logo_accent: bool = false, PAGE_APPEARANCE;
+            /// Selection color: curated swatches or custom hex (empty for theme default).
+            selected_color: String = String::new(), PAGE_APPEARANCE;
             /// `dark`, `light` or `system` (follow the operating system), or a theme file's id: a
             /// built-in one (`gruvbox-dark`, …) or one of `custom_themes` (#2255).
             theme: String = "system".into(), PAGE_APPEARANCE;
