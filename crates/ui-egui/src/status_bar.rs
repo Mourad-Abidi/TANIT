@@ -15,7 +15,7 @@ use crate::status_sampler::NativeSystemSampler;
 use crate::status_sampler::WasmSystemSampler;
 use crate::status_sampler::{MeterSmoother, SystemSample, SystemSampler, threshold_tint};
 use crate::ui_intent::{Arg, MessageId, Text};
-use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use std::sync::Mutex;
 use tanit_theme::Tokens;
 use tanit_ui_kit::BackingTooltipExt as _;
@@ -453,7 +453,7 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
     };
     // Too tight: drop the centre tools first, then the left group. Never overlap.
     let mut show_left = true;
-    let mut show_centre = !is_data_mode && app.preferences.status_bar_tools;
+    let mut show_centre = app.preferences.status_bar_tools;
     if fit(show_left, show_centre) < MIN_FIT {
         show_centre = false;
     }
@@ -638,208 +638,345 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
     }
 
-    // 2. CENTRE COLUMN: Selection pick modes + divider + Sketch geometry + divider + Pick filters + divider + Shading group + divider + Navigation tools + divider + Background picker (only in 3D CAD mode)
+    // 2. CENTRE COLUMN: Dynamically loads controls for active mode (DATA vs CAD)
     if show_centre {
         let mut x_cursor = centre_left;
-        let current_pick = crate::selection_mode::picks(app);
 
-        // 1. Selection pick modes (Faces & edges, Bodies, Features, Parts, Components)
-        let pick_modes = [
-            ("select_faces_edges", "Faces & edges", tanit_engine::PickMode::Faces),
-            ("select_bodies", "Bodies", tanit_engine::PickMode::Bodies),
-            ("select_features", "Features", tanit_engine::PickMode::Features),
-            ("select_parts", "Parts", tanit_engine::PickMode::Parts),
-            ("select_components", "Components", tanit_engine::PickMode::Components),
-        ];
+        if is_data_mode {
+            // DATA Mode unified status bar controls: Sheet nav, Sheet tabs, Add sheet, Cell info, Zoom controls
+            let wb = crate::data_workspace::active_workbook_mut(app);
+            let active_sheet_idx = wb.active_sheet.get().min(wb.sheets.len().saturating_sub(1));
 
-        for (mode_id, label, mode) in pick_modes {
-            let active = current_pick == mode;
-            let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-            let resp = show_status_icon_button(ui, btn_rect, &format!("pick_btn_{mode_id}"), mode_id, active, false, label, &t);
-            if resp.clicked() {
-                crate::selection_mode::set(app, mode);
+            // Prev Sheet button
+            let prev_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(20.0 * s, 20.0 * s));
+            let prev_resp = ui.interact(prev_rect, egui::Id::unique("status_sheet_prev"), Sense::click());
+            if prev_resp.hovered() {
+                ui.painter().rect_filled(prev_rect, 4.0 * s, t.hover);
             }
-            x_cursor += 26.0 * s;
-        }
+            ui.painter().text(prev_rect.center(), Align2::CENTER_CENTER, "◀", FontId::proportional(11.0 * s), t.text_dim);
 
-        // Divider 1
-        x_cursor += 4.0 * s;
-        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
-        x_cursor += 8.0 * s;
-
-        // 2. Sketch geometry toggle
-        let sketch_active = current_pick == tanit_engine::PickMode::Sketch;
-        let sketch_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        let sketch_resp =
-            show_status_icon_button(ui, sketch_btn_rect, "pick_btn_select_sketch", "select_sketch", sketch_active, false, "Sketch geometry", &t);
-        if sketch_resp.clicked() {
-            crate::selection_mode::set(app, tanit_engine::PickMode::Sketch);
-        }
-        x_cursor += 26.0 * s;
-
-        // Divider 2
-        x_cursor += 4.0 * s;
-        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
-        x_cursor += 8.0 * s;
-
-        // 3. Pick filters dropup trigger
-        let filter_active = app.viewport.context_menu.is_some() && app.menu.target == Target::SelectionMode;
-        let filter_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        let filter_resp = show_status_icon_button(ui, filter_btn_rect, "pick_btn_filter", "filter", filter_active, false, "Pick filters", &t);
-        tanit_ui_registry::publish_target("status:pick_filters", filter_btn_rect);
-        if filter_resp.clicked() {
-            let target = Target::SelectionMode;
-            if app.viewport.context_menu.is_some() && app.menu.target == target {
-                crate::context_menu::close(app);
-            } else {
-                crate::context_menu::open_for(app, filter_btn_rect.left_top() + vec2(0.0, -6.0 * s), target);
+            // Next Sheet button
+            let next_rect = Rect::from_min_size(pos2(prev_rect.right() + 2.0 * s, cy - 10.0 * s), vec2(20.0 * s, 20.0 * s));
+            let next_resp = ui.interact(next_rect, egui::Id::unique("status_sheet_next"), Sense::click());
+            if next_resp.hovered() {
+                ui.painter().rect_filled(next_rect, 4.0 * s, t.hover);
             }
-        }
-        x_cursor += 26.0 * s;
+            ui.painter().text(next_rect.center(), Align2::CENTER_CENTER, "▶", FontId::proportional(11.0 * s), t.text_dim);
 
-        // Divider 3
-        x_cursor += 4.0 * s;
-        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
-        x_cursor += 8.0 * s;
+            if prev_resp.clicked() && active_sheet_idx > 0 {
+                wb.active_sheet.set(active_sheet_idx - 1);
+            }
+            if next_resp.clicked() && active_sheet_idx + 1 < wb.sheets.len() {
+                wb.active_sheet.set(active_sheet_idx + 1);
+            }
 
-        // Shading mode buttons
-        let current_style = app.ui.visual_style; // 0: shaded_with_edges, 1: shaded, 2: wireframe, 3: hidden_edges
-        let shading_modes = [
-            ("style_shaded_edges", "Shaded with edges", current_style == 0),
-            ("style_shaded", "Shaded", current_style == 1),
-            ("style_wireframe", "Wireframe", current_style == 2),
-            ("style_hidden_edges", "Shaded with hidden edges", current_style == 3),
-        ];
+            x_cursor = next_rect.right() + 6.0 * s;
 
-        for (mode, label, active) in shading_modes {
-            let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(SHADING_BTN_WIDTH * s, 20.0 * s));
-            let resp = show_status_icon_button(ui, btn_rect, &format!("shade_btn_{mode}"), mode, active, false, label, &t);
-            if resp.clicked() {
-                let cmd_style = match mode {
-                    "style_shaded_edges" => "shaded_with_edges",
-                    "style_shaded" => "shaded",
-                    "style_wireframe" => "wireframe",
-                    "style_hidden_edges" => "shaded_with_hidden_edges",
-                    _ => "shaded_with_edges",
+            // Sheet Tabs
+            for (idx, sh) in wb.sheets.iter().enumerate() {
+                let is_active = idx == active_sheet_idx;
+                let label = sh.name.clone();
+                let font = FontId::proportional(11.5 * s);
+                let text_w = ui.painter().layout_no_wrap(label.clone(), font.clone(), t.text).size().x;
+                let tab_w = text_w + 14.0 * s;
+                let tab_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(tab_w, 20.0 * s));
+
+                let resp = ui.interact(tab_rect, egui::Id::unique(("status_sheet_tab", idx)), Sense::click());
+                let bg = if is_active {
+                    t.accent_soft
+                } else if resp.hovered() {
+                    t.hover
+                } else {
+                    Color32::TRANSPARENT
                 };
-                let _ = app.run("view.visual_style", serde_json::json!({"style": cmd_style}));
+                ui.painter().rect_filled(tab_rect, 4.0 * s, bg);
+                let color = if is_active { t.accent } else { t.text };
+                ui.painter().text(tab_rect.center(), Align2::CENTER_CENTER, &label, font, color);
+
+                if resp.clicked() {
+                    wb.active_sheet.set(idx);
+                }
+                x_cursor = tab_rect.right() + 4.0 * s;
             }
-            x_cursor += 26.0 * s;
-        }
 
-        // Divider 4: 1px left border, margin-left 6, padding-left 8
-        x_cursor += 4.0 * s; // margin-left 6
-        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
-        x_cursor += 8.0 * s; // padding-left 8
+            // Add Sheet (+) button
+            let add_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(20.0 * s, 20.0 * s));
+            let add_resp = ui.interact(add_rect, egui::Id::unique("status_sheet_add"), Sense::click());
+            if add_resp.hovered() {
+                ui.painter().rect_filled(add_rect, 4.0 * s, t.hover);
+            }
+            ui.painter().text(add_rect.center(), Align2::CENTER_CENTER, "+", FontId::proportional(13.0 * s), t.accent);
+            let add_resp = add_resp.backing_on_hover_text("Add sheet");
 
-        // Navigation tool buttons (Orbit, Pan, Zoom)
-        let current_nav = app.viewport.nav;
-        let nav_tools = [
-            ("orbit", "Orbit", current_nav == Some(crate::viewport::NavMode::Orbit)),
-            ("pan", "Pan", current_nav == Some(crate::viewport::NavMode::Pan)),
-            ("zoom", "Zoom", current_nav == Some(crate::viewport::NavMode::Zoom)),
-        ];
+            if add_resp.clicked() {
+                let new_num = wb.sheets.len() + 1;
+                wb.sheets.push(std::sync::Arc::new(gridcraft_model::Sheet::new(format!("Sheet{new_num}"))));
+                wb.active_sheet.set(wb.sheets.len() - 1);
+            }
+            x_cursor = add_rect.right() + 8.0 * s;
 
-        for (tool, label, active) in nav_tools {
-            let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-            let resp = show_status_icon_button(ui, btn_rect, &format!("nav_btn_{tool}"), tool, active, false, label, &t);
-            if resp.clicked() {
-                match tool {
-                    "orbit" | "pan" => {
-                        let target = if active { "none" } else { tool };
-                        let _ = app.run("view.tool", serde_json::json!({"tool": target}));
-                    }
-                    "zoom" => {
-                        let _ = app.run("view.tool.zoom", serde_json::json!({"on": !active}));
-                    }
-                    _ => {}
+            // Divider
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // Cell Status & Selection indicator (e.g. "C5  Ready")
+            let cell_name = app.data_workspace_state.as_ref().map(|s| s.selected_cell.to_string()).unwrap_or_else(|| "A1".into());
+            let info_text = format!("{cell_name}  Ready");
+            let info_galley = ui.painter().layout_no_wrap(info_text, FontId::proportional(11.5 * s), t.text_dim);
+            let info_w = vx(info_galley.size());
+            ui.painter().galley(pos2(x_cursor, cy - vy(info_galley.size()) / 2.0), info_galley, t.text_dim);
+            x_cursor += info_w + 12.0 * s;
+
+            // Divider
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // Zoom Controls (Zoom Out `-`, Zoom Level `100%`, Zoom In `+`)
+            let zoom_val = app.data_workspace_state.as_ref().map(|s| s.zoom_level).unwrap_or(1.0);
+
+            let zout_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(18.0 * s, 20.0 * s));
+            let zout_resp = ui.interact(zout_rect, egui::Id::unique("status_zoom_out"), Sense::click());
+            if zout_resp.hovered() {
+                ui.painter().rect_filled(zout_rect, 4.0 * s, t.hover);
+            }
+            ui.painter().text(zout_rect.center(), Align2::CENTER_CENTER, "-", FontId::proportional(13.0 * s), t.text);
+            if zout_resp.clicked() {
+                if let Some(st) = app.data_workspace_state.as_mut() {
+                    st.zoom_level = (st.zoom_level - 0.1).max(0.5);
                 }
             }
-            x_cursor += 26.0 * s;
-        }
+            x_cursor = zout_rect.right() + 2.0 * s;
 
-        // Divider 5: 1px left border, margin-left 6, padding-left 8
-        x_cursor += 4.0 * s;
-        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
-        x_cursor += 8.0 * s;
-
-        // Spin & Isolate buttons
-        let spin_active = app.viewport.spin;
-        let spin_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        let spin_resp = show_status_icon_button(ui, spin_rect, "status_btn_spin", "spin", spin_active, false, "Spin", &t);
-        tanit_ui_registry::publish_target("status:spin", spin_rect);
-        if spin_resp.clicked() {
-            let _ = app.run("view.spin", serde_json::json!({"on": !spin_active}));
-        }
-        x_cursor += 26.0 * s;
-
-        let isolating = app.session.visibility.before_isolate.is_some();
-        let isolate_active = isolating;
-        let can_iso = app.session.all_bodies_selected()
-            || app.session.selection.iter().any(|item| match item {
-                tanit_engine::Sel::Occurrence { .. } | tanit_engine::Sel::Body { .. } => true,
-                tanit_engine::Sel::Face { body, .. } | tanit_engine::Sel::Edge { body, .. } | tanit_engine::Sel::Vertex { body, .. } => {
-                    !body.is_empty()
+            let zoom_str = format!("{:.0}%", zoom_val * 100.0);
+            let zlbl_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(40.0 * s, 20.0 * s));
+            let zlbl_resp = ui.interact(zlbl_rect, egui::Id::unique("status_zoom_reset"), Sense::click());
+            if zlbl_resp.hovered() {
+                ui.painter().rect_filled(zlbl_rect, 4.0 * s, t.hover);
+            }
+            ui.painter().text(zlbl_rect.center(), Align2::CENTER_CENTER, &zoom_str, FontId::proportional(11.5 * s), t.text);
+            let zlbl_resp = zlbl_resp.backing_on_hover_text("Reset Zoom (100%)");
+            if zlbl_resp.clicked() {
+                if let Some(st) = app.data_workspace_state.as_mut() {
+                    st.zoom_level = 1.0;
                 }
-                _ => false,
-            });
-        let isolate_enabled = can_iso || isolating;
-        let isolate_icon = if isolating { "unisolate" } else { "isolate" };
-        let isolate_tooltip = if isolating { "Exit Isolation" } else { "Isolate" };
+            }
+            x_cursor = zlbl_rect.right() + 2.0 * s;
 
-        let isolate_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        let isolate_resp =
-            show_status_icon_button(ui, isolate_rect, "status_btn_isolate", isolate_icon, isolate_active, !isolate_enabled, isolate_tooltip, &t);
-        tanit_ui_registry::publish_target("status:isolate", isolate_rect);
-        if isolate_resp.clicked() && isolate_enabled {
-            let command = if isolating { "browser.unisolate" } else { "browser.isolate" };
-            let _ = app.run(command, serde_json::json!({}));
-        }
-        x_cursor += 26.0 * s;
+            let zin_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(18.0 * s, 20.0 * s));
+            let zin_resp = ui.interact(zin_rect, egui::Id::unique("status_zoom_in"), Sense::click());
+            if zin_resp.hovered() {
+                ui.painter().rect_filled(zin_rect, 4.0 * s, t.hover);
+            }
+            ui.painter().text(zin_rect.center(), Align2::CENTER_CENTER, "+", FontId::proportional(13.0 * s), t.text);
+            if zin_resp.clicked() {
+                if let Some(st) = app.data_workspace_state.as_mut() {
+                    st.zoom_level = (st.zoom_level + 0.1).min(2.0);
+                }
+            }
+            x_cursor = zin_rect.right() + 12.0 * s;
 
-        // Divider 6: 1px left border, margin-left 6, padding-left 8
-        x_cursor += 4.0 * s;
-        ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
-        x_cursor += 8.0 * s;
-
-        // Background Color Button
-        let grid_style = app.preferences.grid_style.clone();
-        let fill_enabled = !matches!(grid_style.as_str(), "Studio" | "Sky");
-        let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
-        let id_handle = "status:grid_fill";
-        tanit_ui_registry::publish_target(id_handle, btn_rect);
-
-        let current_label = match app.preferences.grid_fill.as_str() {
-            "#ffffff" => "White",
-            "#e6eaf0" => "Gray",
-            "#f3e9d2" => "Sand",
-            "#14213d" => "Navy",
-            "#222831" => "Charcoal",
-            "#000000" => "Black",
-            _ => "Auto",
-        };
-        let tooltip_text = format!("Background color: {current_label}");
-
-        let resp = ui.interact(btn_rect, egui::Id::unique(id_handle), if fill_enabled { Sense::click() } else { Sense::hover() });
-
-        if fill_enabled && (resp.clicked() || resp.secondary_clicked()) {
-            let delta = if resp.secondary_clicked() || ui.input(|i| i.modifiers.shift) { -1 } else { 1 };
-            let options = ["", "#ffffff", "#e6eaf0", "#f3e9d2", "#14213d", "#222831", "#000000"];
-            let idx = options.iter().position(|&o| o == app.preferences.grid_fill).unwrap_or(0);
-            let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
-            app.preferences.grid_fill = options[next].to_string();
-        }
-
-        let icon_color = if !fill_enabled {
-            t.text_dim.linear_multiply(0.3)
-        } else if resp.hovered() {
-            t.text
+            measured[1] = (x_cursor - centre_left) / s;
         } else {
-            t.text_dim
-        };
-        paint_grid_control_icon(ui.painter(), btn_rect, "fill", &app.preferences.grid_fill, icon_color, 1.8);
-        resp.backing_on_hover_text(tooltip_text);
-        measured[1] = (x_cursor + 24.0 * s - centre_left) / s;
+            let current_pick = crate::selection_mode::picks(app);
+
+            // 1. Selection pick modes (Faces & edges, Bodies, Features, Parts, Components)
+            let pick_modes = [
+                ("select_faces_edges", "Faces & edges", tanit_engine::PickMode::Faces),
+                ("select_bodies", "Bodies", tanit_engine::PickMode::Bodies),
+                ("select_features", "Features", tanit_engine::PickMode::Features),
+                ("select_parts", "Parts", tanit_engine::PickMode::Parts),
+                ("select_components", "Components", tanit_engine::PickMode::Components),
+            ];
+
+            for (mode_id, label, mode) in pick_modes {
+                let active = current_pick == mode;
+                let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+                let resp = show_status_icon_button(ui, btn_rect, &format!("pick_btn_{mode_id}"), mode_id, active, false, label, &t);
+                if resp.clicked() {
+                    crate::selection_mode::set(app, mode);
+                }
+                x_cursor += 26.0 * s;
+            }
+
+            // Divider 1
+            x_cursor += 4.0 * s;
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // 2. Sketch geometry toggle
+            let sketch_active = current_pick == tanit_engine::PickMode::Sketch;
+            let sketch_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let sketch_resp =
+                show_status_icon_button(ui, sketch_btn_rect, "pick_btn_select_sketch", "select_sketch", sketch_active, false, "Sketch geometry", &t);
+            if sketch_resp.clicked() {
+                crate::selection_mode::set(app, tanit_engine::PickMode::Sketch);
+            }
+            x_cursor += 26.0 * s;
+
+            // Divider 2
+            x_cursor += 4.0 * s;
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // 3. Pick filters dropup trigger
+            let filter_active = app.viewport.context_menu.is_some() && app.menu.target == Target::SelectionMode;
+            let filter_btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let filter_resp = show_status_icon_button(ui, filter_btn_rect, "pick_btn_filter", "filter", filter_active, false, "Pick filters", &t);
+            tanit_ui_registry::publish_target("status:pick_filters", filter_btn_rect);
+            if filter_resp.clicked() {
+                let target = Target::SelectionMode;
+                if app.viewport.context_menu.is_some() && app.menu.target == target {
+                    crate::context_menu::close(app);
+                } else {
+                    crate::context_menu::open_for(app, filter_btn_rect.left_top() + vec2(0.0, -6.0 * s), target);
+                }
+            }
+            x_cursor += 26.0 * s;
+
+            // Divider 3
+            x_cursor += 4.0 * s;
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // Shading mode buttons
+            let current_style = app.ui.visual_style; // 0: shaded_with_edges, 1: shaded, 2: wireframe, 3: hidden_edges
+            let shading_modes = [
+                ("style_shaded_edges", "Shaded with edges", current_style == 0),
+                ("style_shaded", "Shaded", current_style == 1),
+                ("style_wireframe", "Wireframe", current_style == 2),
+                ("style_hidden_edges", "Shaded with hidden edges", current_style == 3),
+            ];
+
+            for (mode, label, active) in shading_modes {
+                let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(SHADING_BTN_WIDTH * s, 20.0 * s));
+                let resp = show_status_icon_button(ui, btn_rect, &format!("shade_btn_{mode}"), mode, active, false, label, &t);
+                if resp.clicked() {
+                    let cmd_style = match mode {
+                        "style_shaded_edges" => "shaded_with_edges",
+                        "style_shaded" => "shaded",
+                        "style_wireframe" => "wireframe",
+                        "style_hidden_edges" => "shaded_with_hidden_edges",
+                        _ => "shaded_with_edges",
+                    };
+                    let _ = app.run("view.visual_style", serde_json::json!({"style": cmd_style}));
+                }
+                x_cursor += 26.0 * s;
+            }
+
+            // Divider 4: 1px left border, margin-left 6, padding-left 8
+            x_cursor += 4.0 * s; // margin-left 6
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s; // padding-left 8
+
+            // Navigation tool buttons (Orbit, Pan, Zoom)
+            let current_nav = app.viewport.nav;
+            let nav_tools = [
+                ("orbit", "Orbit", current_nav == Some(crate::viewport::NavMode::Orbit)),
+                ("pan", "Pan", current_nav == Some(crate::viewport::NavMode::Pan)),
+                ("zoom", "Zoom", current_nav == Some(crate::viewport::NavMode::Zoom)),
+            ];
+
+            for (tool, label, active) in nav_tools {
+                let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+                let resp = show_status_icon_button(ui, btn_rect, &format!("nav_btn_{tool}"), tool, active, false, label, &t);
+                if resp.clicked() {
+                    match tool {
+                        "orbit" | "pan" => {
+                            let target = if active { "none" } else { tool };
+                            let _ = app.run("view.tool", serde_json::json!({"tool": target}));
+                        }
+                        "zoom" => {
+                            let _ = app.run("view.tool.zoom", serde_json::json!({"on": !active}));
+                        }
+                        _ => {}
+                    }
+                }
+                x_cursor += 26.0 * s;
+            }
+
+            // Divider 5: 1px left border, margin-left 6, padding-left 8
+            x_cursor += 4.0 * s;
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // Spin & Isolate buttons
+            let spin_active = app.viewport.spin;
+            let spin_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let spin_resp = show_status_icon_button(ui, spin_rect, "status_btn_spin", "spin", spin_active, false, "Spin", &t);
+            tanit_ui_registry::publish_target("status:spin", spin_rect);
+            if spin_resp.clicked() {
+                let _ = app.run("view.spin", serde_json::json!({"on": !spin_active}));
+            }
+            x_cursor += 26.0 * s;
+
+            let isolating = app.session.visibility.before_isolate.is_some();
+            let isolate_active = isolating;
+            let can_iso = app.session.all_bodies_selected()
+                || app.session.selection.iter().any(|item| match item {
+                    tanit_engine::Sel::Occurrence { .. } | tanit_engine::Sel::Body { .. } => true,
+                    tanit_engine::Sel::Face { body, .. } | tanit_engine::Sel::Edge { body, .. } | tanit_engine::Sel::Vertex { body, .. } => {
+                        !body.is_empty()
+                    }
+                    _ => false,
+                });
+            let isolate_enabled = can_iso || isolating;
+            let isolate_icon = if isolating { "unisolate" } else { "isolate" };
+            let isolate_tooltip = if isolating { "Exit Isolation" } else { "Isolate" };
+
+            let isolate_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let isolate_resp =
+                show_status_icon_button(ui, isolate_rect, "status_btn_isolate", isolate_icon, isolate_active, !isolate_enabled, isolate_tooltip, &t);
+            tanit_ui_registry::publish_target("status:isolate", isolate_rect);
+            if isolate_resp.clicked() && isolate_enabled {
+                let command = if isolating { "browser.unisolate" } else { "browser.isolate" };
+                let _ = app.run(command, serde_json::json!({}));
+            }
+            x_cursor += 26.0 * s;
+
+            // Divider 6: 1px left border, margin-left 6, padding-left 8
+            x_cursor += 4.0 * s;
+            ui.painter().vline(x_cursor, (bar_rect.top() + 6.0 * s)..=(bar_rect.bottom() - 6.0 * s), Stroke::new(1.0, t.border));
+            x_cursor += 8.0 * s;
+
+            // Background Color Button
+            let grid_style = app.preferences.grid_style.clone();
+            let fill_enabled = !matches!(grid_style.as_str(), "Studio" | "Sky");
+            let btn_rect = Rect::from_min_size(pos2(x_cursor, cy - 10.0 * s), vec2(24.0 * s, 20.0 * s));
+            let id_handle = "status:grid_fill";
+            tanit_ui_registry::publish_target(id_handle, btn_rect);
+
+            let current_label = match app.preferences.grid_fill.as_str() {
+                "#ffffff" => "White",
+                "#e6eaf0" => "Gray",
+                "#f3e9d2" => "Sand",
+                "#14213d" => "Navy",
+                "#222831" => "Charcoal",
+                "#000000" => "Black",
+                _ => "Auto",
+            };
+            let tooltip_text = format!("Background color: {current_label}");
+
+            let resp = ui.interact(btn_rect, egui::Id::unique(id_handle), if fill_enabled { Sense::click() } else { Sense::hover() });
+
+            if fill_enabled && (resp.clicked() || resp.secondary_clicked()) {
+                let delta = if resp.secondary_clicked() || ui.input(|i| i.modifiers.shift) { -1 } else { 1 };
+                let options = ["", "#ffffff", "#e6eaf0", "#f3e9d2", "#14213d", "#222831", "#000000"];
+                let idx = options.iter().position(|&o| o == app.preferences.grid_fill).unwrap_or(0);
+                let next = (idx as isize + delta + options.len() as isize) as usize % options.len();
+                app.preferences.grid_fill = options[next].to_string();
+            }
+
+            let icon_color = if !fill_enabled {
+                t.text_dim.linear_multiply(0.3)
+            } else if resp.hovered() {
+                t.text
+            } else {
+                t.text_dim
+            };
+            paint_grid_control_icon(ui.painter(), btn_rect, "fill", &app.preferences.grid_fill, icon_color, 1.8);
+            resp.backing_on_hover_text(tooltip_text);
+            measured[1] = (x_cursor + 24.0 * s - centre_left) / s;
+        }
     }
     // 3. RIGHT COLUMN: Meters, AI, Report, Navigation, Units, Mode, Collapse
     let mut right_cursor = bar_rect.right() - padding;
