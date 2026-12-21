@@ -919,9 +919,9 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                 .features
                 .iter()
                 .filter(|f| matches!(f.kind, FeatureKind::Sketch { .. }))
-                .map(|f| act("ui.editSketch", &f.name, "sketch").with(json!({"sketch": f.id})))
+                .map(|f| act("ui.editSketch", &f.name, "editsk").with(json!({"sketch": f.id})))
                 .collect();
-            if items.is_empty() { vec![act("ui.editSketch", tr!(app, "ui.edit_sketch_empty"), "sketch").on(false)] } else { items }
+            if items.is_empty() { vec![act("ui.editSketch", tr!(app, "ui.edit_sketch_empty"), "editsk").on(false)] } else { items }
         }
         Target::RestoreView => crate::browser::STANDARD_VIEWS
             .iter()
@@ -1132,7 +1132,7 @@ fn feature_items(app: &SolveApp, id: u64) -> Vec<Item> {
     // Every selected feature is found; `feature` names the row the menu was opened on.
     let find = if rule.many { json!({"feature": id, "features": targets}) } else { json!({"feature": id}) };
     let one = |item: Item| rule.one(item);
-    let profile = act("ui.editSketch", "Edit Profile Sketch", "sketch").with(json!({"sketch": sketch.map(|s| s.0)})).on(sketch.is_some());
+    let profile = act("ui.editSketch", "Edit Profile Sketch", "editsk").with(json!({"sketch": sketch.map(|s| s.0)})).on(sketch.is_some());
     let profile = crate::timeline::naming_profile_sketch(app, profile, sketch.map(|s| s.0));
     let dimensions = act("ui.editDimensions", "Edit Dimensions", "dimension").with(json!({"sketch": sketch.map(|s| s.0)})).on(sketch.is_some());
     let mut items = vec![
@@ -1368,7 +1368,7 @@ fn viewport_items(app: &SolveApp) -> Vec<Item> {
             v.push(cmd(app, "occurrence.move", "Move"));
         }
         v.push(act("ui.editFeature", "Edit Feature", "edit").with(json!({ "feature": feature })).on(feature.is_some()));
-        let profile = act("ui.editSketch", "Edit Profile Sketch", "sketch").with(json!({ "sketch": sketch })).on(sketch.is_some());
+        let profile = act("ui.editSketch", "Edit Profile Sketch", "editsk").with(json!({ "sketch": sketch })).on(sketch.is_some());
         v.push(crate::timeline::naming_profile_sketch(app, profile, sketch));
         v.push(act("ui.editDimensions", "Edit Dimensions", "dimension").with(json!({ "sketch": sketch })).on(sketch.is_some()));
         v.push(act("ui.lookAt", "Look At", "lookat").on(sel.iter().any(|s| planar(&s))));
@@ -1715,7 +1715,7 @@ fn sketch_items(app: &SolveApp, id: u64, in_viewport: bool) -> Vec<Item> {
         act("ui.extrudeSketch", "Extrude", "extrude").key("E").with(json!({ "sketch": id })).on(has_profiles && !editing),
         act("ui.revolveSketch", "Revolve", "revolve").with(json!({ "sketch": id })).on(has_profiles && !editing),
         Item::sep(),
-        rule.one(act("ui.editSketch", "Edit Sketch", "sketch").with(json!({ "sketch": id })).on(!editing)),
+        rule.one(act("ui.editSketch", "Edit Sketch", "editsk").with(json!({ "sketch": id })).on(!editing)),
         // Near the top, so its list has room beside it in a small window.
         used_by_item(app, id),
         draw,

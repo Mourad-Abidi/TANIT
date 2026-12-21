@@ -160,6 +160,7 @@ drawing_weld	false
 drive	false
 dxf	false
 edit	false
+editsk	false
 ellipse	false
 emboss	false
 end_cap	false

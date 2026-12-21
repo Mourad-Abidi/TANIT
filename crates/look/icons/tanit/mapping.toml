@@ -282,6 +282,7 @@
 "sheet_tab" = "cad/design/sheet-metal/create/tab.svg"
 "shell" = "cad/design/model/modify/bodies/shell.svg"
 "sketch" = "cad/design/model/sketch/create-sketch.svg"
+"editsk" = "cad/design/model/sketch/edit-sketch.svg"
 "sketch3d" = "cad/design/sketch/create/more/3d-sketch.svg"
 "sketch_break" = "cad/design/sketch/modify/break.svg"
 "sketch_cancel" = "cad/design/sketch/exit/cancel.svg"
