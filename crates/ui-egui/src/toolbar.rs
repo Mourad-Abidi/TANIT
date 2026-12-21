@@ -1801,6 +1801,8 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
 pub(crate) fn current_workspace_label(app: &SolveApp) -> String {
     if let Some((name, _)) = app.plugin_workspaces.active_label() {
         name
+    } else if app.docs.views.active().kind == tanit_views::ViewKind::Data {
+        "Grid".to_string()
     } else if crate::render_workspace::active(app) {
         tr!(app, "ui.render").to_string()
     } else if crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app) {
@@ -2324,10 +2326,13 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         }
         let render = crate::render_workspace::active(app);
         let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
+        let is_data = app.docs.views.active().kind == tanit_views::ViewKind::Data;
         let plugin_workspace = app.plugin_workspaces.active_label();
         let switcher = app_bar::Switcher {
             name: if let Some((name, _)) = plugin_workspace.as_ref() {
                 name
+            } else if is_data {
+                "Grid"
             } else if render {
                 tr!(app, "ui.render")
             } else if drawing {
@@ -2338,6 +2343,8 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             caption: tr!(app, "ui.ribbon_workspace"),
             icon: if let Some((_, icon)) = plugin_workspace.as_ref() {
                 icon
+            } else if is_data {
+                "table"
             } else if render {
                 "ws_render"
             } else if drawing {
@@ -2400,6 +2407,12 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         }
         let mut persistent_paints = Vec::new();
         let top = r.top() + TAB_ROW_HEIGHT;
+        let is_data_mode = app.docs.views.active().kind == tanit_views::ViewKind::Data;
+        if is_data_mode {
+            let panel_rect = Rect::from_min_max(pos2(ribbon_left, top), r.max);
+            render_data_ribbon_panel(app, ui, panel_rect);
+            return tab_click;
+        }
         let mut drop: Option<(String, &'static str, Option<String>)> = None;
         // A command's menu to open, and whether the drop-down stays open under it (its ⋯).
         let mut menu: Option<(egui::Pos2, &'static str, bool)> = None;
@@ -9570,4 +9583,456 @@ mod persistent_ribbon_tests {
         }
         all.into_iter().filter(|s| r.intersects(s.visual_bounding_rect())).collect()
     }
+}
+
+fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
+    let t = Tokens::get();
+    let mut builder = egui::UiBuilder::new();
+    builder.max_rect = Some(rect);
+    let mut p_ui = ui.new_child(builder);
+
+    p_ui.horizontal(|ui| {
+        ui.add_space(8.0);
+        let tab = app.ui.tab.as_str();
+        match tab {
+            "HOME" => {
+                // Group: Clipboard
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "📋", "Paste ˅", &t, || {});
+                        ui.vertical(|ui| {
+                            small_ribbon_button(ui, "✂", "Cut", &t, || {});
+                            small_ribbon_button(ui, "📄", "Copy", &t, || {});
+                            small_ribbon_button(ui, "🖌", "Format", &t, || {});
+                        });
+                    });
+                    ui.label(egui::RichText::new("Clipboard").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                // Group: Font
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                let mut font_name = "Calibri".to_string();
+                                egui::ComboBox::from_id_salt("data_font_family").selected_text(&font_name).width(90.0).show_ui(ui, |ui| {
+                                    ui.selectable_value(&mut font_name, "Calibri".into(), "Calibri");
+                                    ui.selectable_value(&mut font_name, "Arial".into(), "Arial");
+                                    ui.selectable_value(&mut font_name, "Segoe UI".into(), "Segoe UI");
+                                });
+                                let mut font_size = "11".to_string();
+                                egui::ComboBox::from_id_salt("data_font_size").selected_text(&font_size).width(40.0).show_ui(ui, |ui| {
+                                    for sz in ["9", "10", "11", "12", "14", "16", "18", "20", "24"] {
+                                        ui.selectable_value(&mut font_size, sz.into(), sz);
+                                    }
+                                });
+                                small_ribbon_button(ui, "A▲", "", &t, || {});
+                                small_ribbon_button(ui, "A▼", "", &t, || {});
+                            });
+                            ui.horizontal(|ui| {
+                                small_ribbon_button(ui, "B", "", &t, || {});
+                                small_ribbon_button(ui, "I", "", &t, || {});
+                                small_ribbon_button(ui, "U ˅", "", &t, || {});
+                                small_ribbon_button(ui, "ab", "", &t, || {});
+                                small_ribbon_button(ui, "田 ˅", "", &t, || {});
+                                small_ribbon_button(ui, "🪣 ˅", "", &t, || {});
+                                small_ribbon_button(ui, "A ˅", "", &t, || {});
+                            });
+                        });
+                    });
+                    ui.label(egui::RichText::new("Font").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                // Group: Alignment
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                small_ribbon_button(ui, "bar", "", &t, || {});
+                                small_ribbon_button(ui, "≡", "", &t, || {});
+                                small_ribbon_button(ui, "⎎", "", &t, || {});
+                                small_ribbon_button(ui, "ab↗", "Wrap Text", &t, || {});
+                            });
+                            ui.horizontal(|ui| {
+                                small_ribbon_button(ui, "⬅", "", &t, || {});
+                                small_ribbon_button(ui, "➡", "", &t, || {});
+                                small_ribbon_button(ui, "⫷", "Merge & Center ˅", &t, || {});
+                            });
+                        });
+                    });
+                    ui.label(egui::RichText::new("Alignment").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                // Group: Number
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            let mut num_fmt = "General".to_string();
+                            egui::ComboBox::from_id_salt("data_num_fmt").selected_text(&num_fmt).width(100.0).show_ui(ui, |ui| {
+                                for fmt in ["General", "Number", "Currency", "Accounting", "Short Date", "Long Date", "Time", "Percentage", "Fraction"] {
+                                    ui.selectable_value(&mut num_fmt, fmt.into(), fmt);
+                                }
+                            });
+                            ui.horizontal(|ui| {
+                                small_ribbon_button(ui, "💲", "", &t, || {});
+                                small_ribbon_button(ui, "%", "", &t, || {});
+                                small_ribbon_button(ui, ",", "", &t, || {});
+                                small_ribbon_button(ui, ".0", "", &t, || {});
+                                small_ribbon_button(ui, ".00", "", &t, || {});
+                            });
+                        });
+                    });
+                    ui.label(egui::RichText::new("Number").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                // Group: Styles
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "📊", "Conditional\nFormatting ˅", &t, || {});
+                        big_ribbon_button(ui, "▦", "Format as\nTable ˅", &t, || {});
+                        big_ribbon_button(ui, "🎨", "Cell\nStyles ˅", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Styles").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                // Group: Cells
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "➕", "Insert ˅", &t, || {});
+                        big_ribbon_button(ui, "❌", "Delete ˅", &t, || {});
+                        big_ribbon_button(ui, "📐", "Format ˅", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Cells").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                // Group: Editing & CAD
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "∑", "AutoSum ˅", &t, || {});
+                        big_ribbon_button(ui, "AZ", "Sort &\nFilter ˅", &t, || {});
+                        big_ribbon_button(ui, "🔍", "Find &\nSelect ˅", &t, || {});
+                        big_ribbon_button(ui, "🔄", "Sync CAD\nParams", &t, || {
+                            crate::data_workspace::sync_cad_parameters_to_sheet(app);
+                        });
+                    });
+                    ui.label(egui::RichText::new("Editing & CAD").small().color(t.text_dim));
+                });
+            }
+            "INSERT" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "▦", "PivotTable", &t, || {});
+                        big_ribbon_button(ui, "📊", "Recommended\nPivotTables", &t, || {});
+                        big_ribbon_button(ui, "田", "Table", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Tables").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🖼", "Pictures", &t, || {});
+                        big_ribbon_button(ui, "📐", "Shapes ˅", &t, || {});
+                        big_ribbon_button(ui, "🎨", "Icons", &t, || {});
+                        big_ribbon_button(ui, "3D", "3D Models", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Illustrations").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "📊", "Column", &t, || {});
+                        big_ribbon_button(ui, "📈", "Line", &t, || {});
+                        big_ribbon_button(ui, "🥧", "Pie", &t, || {});
+                        big_ribbon_button(ui, "📉", "Area", &t, || {});
+                        big_ribbon_button(ui, "🔍", "Scatter", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Charts").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "✂", "Slicer", &t, || {});
+                        big_ribbon_button(ui, "🔗", "Link", &t, || {});
+                        big_ribbon_button(ui, "💬", "Comment", &t, || {});
+                        big_ribbon_button(ui, "📝", "Text Box", &t, || {});
+                        big_ribbon_button(ui, "Ω", "Symbol", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Filters & Text").small().color(t.text_dim));
+                });
+            }
+            "DRAW" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "👈", "Select", &t, || {});
+                        big_ribbon_button(ui, "✏", "Draw with\nTouch", &t, || {});
+                        big_ribbon_button(ui, "🧹", "Eraser", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Drawing Tools").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🖊", "Black Pen\n(0.5mm)", &t, || {});
+                        big_ribbon_button(ui, "🖊", "Red Pen\n(0.5mm)", &t, || {});
+                        big_ribbon_button(ui, "✏", "Pencil", &t, || {});
+                        big_ribbon_button(ui, "🖍", "Yellow\nHighlighter", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Pens").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "📐", "Ink to\nShape", &t, || {});
+                        big_ribbon_button(ui, "π", "Ink to\nMath", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Convert").small().color(t.text_dim));
+                });
+            }
+            "PAGE LAYOUT" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🎨", "Themes ˅", &t, || {});
+                        big_ribbon_button(ui, "📄", "Margins ˅", &t, || {});
+                        big_ribbon_button(ui, "🔄", "Orientation ˅", &t, || {});
+                        big_ribbon_button(ui, "📐", "Size ˅", &t, || {});
+                        big_ribbon_button(ui, "🖨", "Print Area ˅", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Page Setup").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                if let Some(st) = app.data_workspace_state.as_mut() {
+                    ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("Gridlines").small().color(t.text_dim));
+                                ui.checkbox(&mut st.show_gridlines, "View");
+                            });
+                            ui.add_space(8.0);
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("Headings").small().color(t.text_dim));
+                                ui.checkbox(&mut st.show_headings, "View");
+                            });
+                        });
+                        ui.label(egui::RichText::new("Sheet Options").small().color(t.text_dim));
+                    });
+                }
+            }
+            "FORMULAS" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "fx", "Insert\nFunction", &t, || {});
+                        big_ribbon_button(ui, "∑", "AutoSum ˅", &t, || {});
+                        big_ribbon_button(ui, "🕒", "Recently\nUsed ˅", &t, || {});
+                        big_ribbon_button(ui, "💲", "Financial ˅", &t, || {});
+                        big_ribbon_button(ui, "🔣", "Logical ˅", &t, || {});
+                        big_ribbon_button(ui, "📝", "Text ˅", &t, || {});
+                        big_ribbon_button(ui, "📅", "Date & Time ˅", &t, || {});
+                        big_ribbon_button(ui, "📐", "Math & Trig ˅", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Function Library").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🏷", "Name\nManager", &t, || {});
+                        big_ribbon_button(ui, "🏷", "Define\nName", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Defined Names").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🔍", "Trace\nPrecedents", &t, || {});
+                        big_ribbon_button(ui, "🔍", "Trace\nDependents", &t, || {});
+                        big_ribbon_button(ui, "👁", "Show\nFormulas", &t, || {});
+                        big_ribbon_button(ui, "🧮", "Evaluate\nFormula", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Formula Auditing").small().color(t.text_dim));
+                });
+            }
+            "DATA" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🔄", "Sync CAD\nParameters", &t, || {
+                            crate::data_workspace::sync_cad_parameters_to_sheet(app);
+                        });
+                        big_ribbon_button(ui, "⚡", "Live CAD\nLink", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("CAD Integration").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "📂", "Get Data ˅", &t, || {});
+                        big_ribbon_button(ui, "📊", "From CSV", &t, || {});
+                        big_ribbon_button(ui, "🔄", "Refresh All", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Get & Transform Data").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🔽", "Sort A-Z", &t, || {});
+                        big_ribbon_button(ui, "🔼", "Sort Z-A", &t, || {});
+                        big_ribbon_button(ui, "⚡", "Filter", &t, || {});
+                        big_ribbon_button(ui, "❌", "Clear", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Sort & Filter").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "📄", "Text to\nColumns", &t, || {});
+                        big_ribbon_button(ui, "⚡", "Flash Fill", &t, || {});
+                        big_ribbon_button(ui, "❌", "Remove\nDuplicates", &t, || {});
+                        big_ribbon_button(ui, "✓", "Data\nValidation ˅", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Data Tools").small().color(t.text_dim));
+                });
+            }
+            "REVIEW" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "ABC", "Spelling", &t, || {});
+                        big_ribbon_button(ui, "📚", "Thesaurus", &t, || {});
+                        big_ribbon_button(ui, "📊", "Workbook\nStatistics", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Proofing").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "💬", "New\nComment", &t, || {});
+                        big_ribbon_button(ui, "❌", "Delete\nComment", &t, || {});
+                        big_ribbon_button(ui, "👁", "Show\nComments", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Comments").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🔒", "Protect\nSheet", &t, || {});
+                        big_ribbon_button(ui, "🔒", "Protect\nWorkbook", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Protect").small().color(t.text_dim));
+                });
+            }
+            "VIEW" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "▦", "Normal", &t, || {});
+                        big_ribbon_button(ui, "📄", "Page Break\nPreview", &t, || {});
+                        big_ribbon_button(ui, "📐", "Page\nLayout", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Views").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                if let Some(st) = app.data_workspace_state.as_mut() {
+                    ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("Gridlines").small().color(t.text_dim));
+                                ui.checkbox(&mut st.show_gridlines, "View");
+                            });
+                            ui.add_space(8.0);
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("Formula Bar").small().color(t.text_dim));
+                                ui.checkbox(&mut st.show_formula_bar, "View");
+                            });
+                            ui.add_space(8.0);
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("Headings").small().color(t.text_dim));
+                                ui.checkbox(&mut st.show_headings, "View");
+                            });
+                        });
+                        ui.label(egui::RichText::new("Show").small().color(t.text_dim));
+                    });
+                }
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🔍", "Zoom", &t, || {});
+                        big_ribbon_button(ui, "💯", "100%", &t, || {
+                            if let Some(st) = app.data_workspace_state.as_mut() {
+                                st.zoom_level = 1.0;
+                            }
+                        });
+                        big_ribbon_button(ui, "🔎", "Zoom to\nSelection", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Zoom").small().color(t.text_dim));
+                });
+            }
+            "AUTOMATE" => {
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "📜", "New\nScript", &t, || {});
+                        big_ribbon_button(ui, "▶", "Record\nActions", &t, || {});
+                        big_ribbon_button(ui, "⚙", "Code\nEditor", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Scripting").small().color(t.text_dim));
+                });
+                ribbon_sep(ui, &t);
+
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        big_ribbon_button(ui, "🤖", "AI Formulas", &t, || {});
+                        big_ribbon_button(ui, "⚡", "Agent\nAutomation", &t, || {});
+                    });
+                    ui.label(egui::RichText::new("Automation").small().color(t.text_dim));
+                });
+            }
+            _ => {}
+        }
+    });
+}
+
+fn big_ribbon_button(ui: &mut egui::Ui, icon: &str, label: &str, tk: &Tokens, on_click: impl FnOnce()) {
+    let (r, resp) = ui.allocate_exact_size(vec2(54.0, 48.0), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(r, 4.0, tk.hover);
+    }
+    ui.painter().text(egui::pos2(r.center().x, r.top() + 12.0), egui::Align2::CENTER_CENTER, icon, egui::FontId::proportional(18.0), tk.accent);
+    ui.painter().text(egui::pos2(r.center().x, r.bottom() - 10.0), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(10.0), tk.text);
+    if resp.clicked() {
+        on_click();
+    }
+}
+
+fn small_ribbon_button(ui: &mut egui::Ui, icon: &str, label: &str, tk: &Tokens, on_click: impl FnOnce()) {
+    let (r, resp) = ui.allocate_exact_size(vec2(44.0, 22.0), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(r, 4.0, tk.hover);
+    }
+    let txt = format!("{icon} {label}");
+    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, txt, egui::FontId::proportional(11.0), tk.text);
+    if resp.clicked() {
+        on_click();
+    }
+}
+
+fn ribbon_sep(ui: &mut egui::Ui, tk: &Tokens) {
+    ui.add_space(4.0);
+    ui.painter().vline(ui.cursor().min.x, (ui.cursor().min.y + 4.0)..=(ui.cursor().min.y + 48.0), Stroke::new(1.0, tk.border));
+    ui.add_space(8.0);
 }

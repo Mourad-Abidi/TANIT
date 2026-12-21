@@ -95,7 +95,10 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
 
     let tk = Tokens::get();
-    let rect = ui.max_rect();
+    let full_rect = ui.max_rect();
+    let cards = crate::toolbar::shell_cards(app, full_rect);
+    let top_y = if cards.bottom > full_rect.min.y { cards.bottom } else { full_rect.min.y };
+    let rect = Rect::from_min_max(egui::pos2(full_rect.min.x, top_y), full_rect.max);
     ui.allocate_rect(rect, Sense::hover());
 
     let mut state = app.data_workspace_state.take().unwrap_or_default();
@@ -148,7 +151,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
 }
 
 /// Automatically populates existing CAD document parameters into Row 1..N of active sheet.
-fn sync_cad_parameters_to_sheet(app: &mut SolveApp) {
+pub(crate) fn sync_cad_parameters_to_sheet(app: &mut SolveApp) {
     let (values_map, _) = app.session.doc.param_values();
     let params_clone = app.session.doc.params.clone();
 

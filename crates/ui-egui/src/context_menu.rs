@@ -858,6 +858,12 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
         Target::HistoryFolder => crate::timeline::history_folder_items(app),
         Target::Timeline { feature } => crate::timeline::feature_items(app, *feature),
         Target::Workspace => {
+            let is_data = app.docs.views.active().kind == tanit_views::ViewKind::Data;
+            if is_data {
+                return vec![
+                    act("ui.workspace.data", "Grid", "table").with(json!({"workspace":"data"})).key("current"),
+                ];
+            }
             let rendering = crate::render_workspace::active(app);
             let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
             // Design, then Drawing (the owner's order), then Render: the workspaces there are. Ones still
