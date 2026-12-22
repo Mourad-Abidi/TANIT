@@ -860,9 +860,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
         Target::Workspace => {
             let is_data = app.docs.views.active().kind == tanit_views::ViewKind::Data;
             if is_data {
-                return vec![
-                    act("ui.workspace.data", "Grid", "table").with(json!({"workspace":"data"})).key("current"),
-                ];
+                return vec![act("ui.workspace.data", "Grid", "table").with(json!({"workspace":"data"})).key("current")];
             }
             let rendering = crate::render_workspace::active(app);
             let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);

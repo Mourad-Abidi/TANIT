@@ -1676,11 +1676,7 @@ pub const ROW2_HEIGHT: f32 = 45.0;
 
 /// The height the ribbon keeps from the view: Row 2 (44px) plus ribbon height.
 pub(crate) fn reserved_height(app: &SolveApp) -> f32 {
-    if tabs_only(app) {
-        ROW2_HEIGHT + TAB_ROW_HEIGHT + 1.0
-    } else {
-        ROW2_HEIGHT + ribbon_height(app.preferences.ribbon_labels)
-    }
+    if tabs_only(app) { ROW2_HEIGHT + TAB_ROW_HEIGHT + 1.0 } else { ROW2_HEIGHT + ribbon_height(app.preferences.ribbon_labels) }
 }
 
 /// Where one pass of the ribbon draws: the folded tab row, the whole ribbon, or the whole ribbon
@@ -9672,7 +9668,9 @@ fn render_data_ribbon_panel(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect) {
                         ui.vertical(|ui| {
                             let mut num_fmt = "General".to_string();
                             egui::ComboBox::from_id_salt("data_num_fmt").selected_text(&num_fmt).width(100.0).show_ui(ui, |ui| {
-                                for fmt in ["General", "Number", "Currency", "Accounting", "Short Date", "Long Date", "Time", "Percentage", "Fraction"] {
+                                for fmt in
+                                    ["General", "Number", "Currency", "Accounting", "Short Date", "Long Date", "Time", "Percentage", "Fraction"]
+                                {
                                     ui.selectable_value(&mut num_fmt, fmt.into(), fmt);
                                 }
                             });

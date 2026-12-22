@@ -151,7 +151,8 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
 
     let (browser_rect, grid_rect) = if state.show_browser {
         let browser_w = 260.0_f32.min(grid_and_browser_rect.width() * 0.3);
-        let b_rect = Rect::from_min_max(grid_and_browser_rect.min, egui::pos2(grid_and_browser_rect.min.x + browser_w, grid_and_browser_rect.bottom()));
+        let b_rect =
+            Rect::from_min_max(grid_and_browser_rect.min, egui::pos2(grid_and_browser_rect.min.x + browser_w, grid_and_browser_rect.bottom()));
         let g_rect = Rect::from_min_max(egui::pos2(grid_and_browser_rect.min.x + browser_w, grid_and_browser_rect.min.y), grid_and_browser_rect.max);
         (Some(b_rect), g_rect)
     } else {
@@ -550,7 +551,13 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                     let display_str = match val {
                         Value::Number(n) => format!("{n}"),
                         Value::Text(t) => t.to_string(),
-                        Value::Bool(b) => if b { "TRUE".into() } else { "FALSE".into() },
+                        Value::Bool(b) => {
+                            if b {
+                                "TRUE".into()
+                            } else {
+                                "FALSE".into()
+                            }
+                        }
                         Value::Error(err) => err.as_str().to_string(),
                         Value::Empty => String::new(),
                         _ => String::new(),
