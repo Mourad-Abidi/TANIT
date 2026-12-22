@@ -92,3 +92,4 @@ sample_plate = "box"
 bodies = "folder"
 features = "folder"
 joints = "folder"
+editsk = { master = "sketch", accent = "sketch" }
