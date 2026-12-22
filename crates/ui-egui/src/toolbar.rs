@@ -6,9 +6,9 @@ use crate::ui_kit::present::resolve;
 use crate::ui_kit::{self, Container, Edge, Surface};
 use egui::{Color32, FontId, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
-use tanit_engine::cmd::state::{self, COMPONENT_COLORS, StateOverlay, command_state};
 #[cfg(test)]
 use tanit_engine::cmd::state::PERSISTENT_COMMANDS;
+use tanit_engine::cmd::state::{self, COMPONENT_COLORS, StateOverlay, command_state};
 
 use crate::ribbon::{self, BUTTON_MIN_WIDTH, ButtonSize, GROUP_HEIGHT, ICON_GROUP_HEIGHT};
 use crate::{SolveApp, app_bar};
