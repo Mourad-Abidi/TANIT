@@ -73,7 +73,10 @@ impl Backend for Headless {
         let params = if params.is_null() { json!({}) } else { params };
         match method {
             "ping" => Ok(json!("pong")),
+            #[cfg(not(target_arch = "wasm32"))]
             crate::agents::FOLDERS_METHOD => Ok(crate::agents::folders_answer(self.roots.as_deref())),
+            #[cfg(target_arch = "wasm32")]
+            "agent.folders" => Err("agent.folders is not supported on wasm32".into()),
             "engine.execute" => {
                 let id = params.get("command").and_then(Value::as_str).ok_or("engine.execute: missing `command`")?.to_string();
                 let p = params.get("params").cloned().unwrap_or_else(|| json!({}));

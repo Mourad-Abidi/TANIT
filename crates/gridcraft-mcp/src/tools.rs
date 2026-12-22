@@ -3,6 +3,16 @@
 
 use serde_json::{Map, Value, json};
 
+#[cfg(not(target_arch = "wasm32"))]
+const FOLDERS_TOOL: &str = craft_control::agents::FOLDERS_TOOL;
+#[cfg(target_arch = "wasm32")]
+const FOLDERS_TOOL: &str = "agent_folders";
+
+#[cfg(not(target_arch = "wasm32"))]
+const FOLDERS_TOOL_DESCRIPTION: &str = craft_control::agents::FOLDERS_TOOL_DESCRIPTION;
+#[cfg(target_arch = "wasm32")]
+const FOLDERS_TOOL_DESCRIPTION: &str = "List the agent folders this session may read and write";
+
 use crate::backend::Backend;
 use crate::headless::NO_UI;
 
@@ -107,8 +117,7 @@ const BORDER_PRESETS: &[&str] = &[
 ];
 
 /// Tools that don't act on one workbook, so they take no `window`/`doc` target.
-const UNTARGETED: &[&str] =
-    &["list_commands", "list_functions", "list_windows", "new_workbook", "open_workbook", "screenshot", craft_control::agents::FOLDERS_TOOL];
+const UNTARGETED: &[&str] = &["list_commands", "list_functions", "list_windows", "new_workbook", "open_workbook", "screenshot", FOLDERS_TOOL];
 
 /// All tools, in `tools/list` order. Tools that act on a workbook take an optional `window` or
 /// `doc` id (from list_windows) and default to the active window.
@@ -403,7 +412,7 @@ fn base_tool_definitions() -> Vec<Value> {
             ),
             true,
         ),
-        tool(craft_control::agents::FOLDERS_TOOL, "Agent folders", craft_control::agents::FOLDERS_TOOL_DESCRIPTION, obj(json!({}), &[]), true),
+        tool(FOLDERS_TOOL, "Agent folders", FOLDERS_TOOL_DESCRIPTION, obj(json!({}), &[]), true),
     ]
 }
 
@@ -665,7 +674,10 @@ fn dispatch(b: &mut dyn Backend, name: &str, a: &Args) -> Result<Value, String> 
         "redo" => exec(b, "edit.redo", pick(a, &["steps"])),
         "screenshot" => screenshot(b, a),
         "list_functions" => exec(b, "formulas.functions", pick(a, &["search", "category"])),
+        #[cfg(not(target_arch = "wasm32"))]
         craft_control::agents::FOLDERS_TOOL => b.call(crate::agents::FOLDERS_METHOD, json!({})),
+        #[cfg(target_arch = "wasm32")]
+        "agent_folders" => Err("agent_folders is not supported on wasm32".into()),
         other => Err(format!("unknown tool `{other}`")),
     }
 }

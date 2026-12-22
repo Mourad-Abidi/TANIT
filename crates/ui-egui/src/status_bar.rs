@@ -118,35 +118,28 @@ pub(crate) fn is_charging_or_workstation() -> bool {
 
     #[cfg(target_os = "windows")]
     {
-        #[repr(C)]
-        struct SYSTEM_POWER_STATUS {
-            ac_line_status: u8,
-            battery_flag: u8,
-            battery_life_percent: u8,
-            system_status_flag: u8,
-            battery_life_time: u32,
-            battery_full_life_time: u32,
+        if let Ok(output) = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", "Get-CimInstance Win32_Battery | Select-Object -ExpandProperty BatteryStatus"])
+            .output()
+        {
+            let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if text.is_empty() {
+                return true;
+            }
+            if text.contains('1') {
+                return false;
+            }
+            if text.contains('2') {
+                return true;
+            }
         }
-        extern "system" {
-            fn GetSystemPowerStatus(status: *mut SYSTEM_POWER_STATUS) -> i32;
-        }
-        let mut status = SYSTEM_POWER_STATUS {
-            ac_line_status: 255,
-            battery_flag: 255,
-            battery_life_percent: 255,
-            system_status_flag: 0,
-            battery_life_time: 0,
-            battery_full_life_time: 0,
-        };
-        unsafe {
-            if GetSystemPowerStatus(&mut status) != 0 {
-                if status.ac_line_status == 0 {
-                    return false;
-                }
-                if status.ac_line_status == 1 {
-                    return true;
-                }
-                return status.battery_flag == 128 || status.ac_line_status == 255;
+        if let Ok(output) = std::process::Command::new("wmic").args(["path", "Win32_Battery", "get", "BatteryStatus"]).output() {
+            let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if text.contains('1') {
+                return false;
+            }
+            if text.contains('2') {
+                return true;
             }
         }
         true

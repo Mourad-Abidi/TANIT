@@ -1,3 +1,5 @@
+#![cfg(not(target_arch = "wasm32"))]
+
 //! Agents in the open window: GridCraft's side of the ArtCraft Launcher's switch.
 //!
 //! While the launcher's *Settings › AI agents* switch names GridCraft (behind the suite's `AI-MCP`

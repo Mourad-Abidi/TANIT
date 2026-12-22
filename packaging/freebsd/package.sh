@@ -42,7 +42,7 @@ export CARGO_PROFILE_RELEASE_DEBUG="${CARGO_PROFILE_RELEASE_DEBUG:-false}"
 # The release VM has 12 GB; full parallelism on the biggest crates runs it out of memory.
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 if [ "$SKIP_BUILD" = 0 ]; then
-  (cd "$ROOT" && cargo build --release --locked -p tanit -p tanit-cli)
+  (cd "$ROOT" && cargo build --release --locked -j "${CARGO_BUILD_JOBS:-2}" -p tanit && cargo build --release --locked -j "${CARGO_BUILD_JOBS:-2}" -p tanit-cli)
 fi
 WORK="$CARGO_TARGET_DIR/freebsd-package"
 STAGE="$WORK/$BASENAME"

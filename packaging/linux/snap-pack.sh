@@ -55,7 +55,7 @@ tar -xzf "$TARBALL" -C "$WORK/stage" --strip-components=1
 cp "$HERE/snap/snapcraft.yaml" "$WORK/snap/snapcraft.yaml"
 printf '%s\n' "$VERSION" >"$WORK/version.txt"
 
-(cd "$WORK" && snapcraft pack "${MODE[@]}" --build-for="$SNAP_ARCH" --output="$WORK/out.snap")
+(cd "$WORK" && snapcraft pack "${MODE[@]}" --build-for="$SNAP_ARCH" --output="out.snap")
 
 OUT="$DIST/$BASENAME.snap"
 mv "$WORK/out.snap" "$OUT"
