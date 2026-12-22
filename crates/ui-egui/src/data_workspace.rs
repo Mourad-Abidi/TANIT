@@ -21,6 +21,8 @@ pub struct DataWorkspaceState {
     pub zoom_level: f32,
     pub params_synced: bool,
     pub show_browser: bool,
+    pub col_widths: std::collections::BTreeMap<u32, f32>,
+    pub row_heights: std::collections::BTreeMap<u32, f32>,
     // View Options
     pub show_ruler: bool,
     pub show_formula_bar: bool,
@@ -42,6 +44,8 @@ impl Default for DataWorkspaceState {
             zoom_level: 1.0,
             params_synced: false,
             show_browser: true,
+            col_widths: Default::default(),
+            row_heights: Default::default(),
             show_ruler: true,
             show_formula_bar: true,
             show_gridlines: true,
@@ -332,8 +336,8 @@ fn render_formula_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: 
 fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut DataWorkspaceState, value_changed: &mut bool, tk: &Tokens) {
     ui.painter().rect_filled(rect, 0.0, tk.panel);
 
-    let col_w = (80.0 * state.zoom_level).max(40.0);
-    let row_h = (22.0 * state.zoom_level).max(16.0);
+    let default_col_w = (80.0 * state.zoom_level).max(40.0);
+    let default_row_h = (22.0 * state.zoom_level).max(16.0);
     let header_w = 40.0;
     let header_h = 24.0;
 
@@ -379,10 +383,26 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
     let mut pending_commit: Option<(CellRef, String)> = None;
 
     // Virtualized Infinite Scroll Area
-    let total_virtual_cols: u32 = 16_384; // 16,384 columns (A..XFD)
-    let total_virtual_rows: u32 = 100_000; // 100,000 rows
+    let total_virtual_cols: u32 = 16_384;
+    let total_virtual_rows: u32 = 100_000;
 
-    let content_size = vec2(header_w + total_virtual_cols as f32 * col_w, header_h + total_virtual_rows as f32 * row_h);
+    let max_cached_col = state.col_widths.keys().copied().max().unwrap_or(0);
+    let mut total_w = 0.0;
+    let cached_max = max_cached_col.min(total_virtual_cols);
+    for i in 0..cached_max {
+        total_w += *state.col_widths.get(&i).unwrap_or(&default_col_w);
+    }
+    total_w += (total_virtual_cols - cached_max) as f32 * default_col_w;
+
+    let max_cached_row = state.row_heights.keys().copied().max().unwrap_or(0);
+    let mut total_h = 0.0;
+    let cached_max_r = max_cached_row.min(total_virtual_rows);
+    for i in 0..cached_max_r {
+        total_h += *state.row_heights.get(&i).unwrap_or(&default_row_h);
+    }
+    total_h += (total_virtual_rows - cached_max_r) as f32 * default_row_h;
+
+    let content_size = vec2(header_w + total_w, header_h + total_h);
 
     let mut builder = egui::UiBuilder::new();
     builder.max_rect = Some(rect);
@@ -393,21 +413,79 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
         let view_rect = ui.clip_rect();
         let scroll_offset = vec2((view_rect.min.x - ui.min_rect().min.x).max(0.0), (view_rect.min.y - ui.min_rect().min.y).max(0.0));
 
-        let start_col = (scroll_offset.x / col_w).floor() as u32;
-        let end_col = (((scroll_offset.x + view_rect.width()) / col_w).ceil() as u32 + 2).min(total_virtual_cols);
+        // Find start_col
+        let mut start_col = 0;
+        let mut accum_x = 0.0;
+        while start_col < total_virtual_cols {
+            let w = *state.col_widths.get(&start_col).unwrap_or(&default_col_w);
+            if accum_x + w > scroll_offset.x {
+                break;
+            }
+            accum_x += w;
+            start_col += 1;
+        }
 
-        let start_row = (scroll_offset.y / row_h).floor() as u32;
-        let end_row = (((scroll_offset.y + view_rect.height()) / row_h).ceil() as u32 + 2).min(total_virtual_rows);
+        // Find start_row
+        let mut start_row = 0;
+        let mut accum_y = 0.0;
+        while start_row < total_virtual_rows {
+            let h = *state.row_heights.get(&start_row).unwrap_or(&default_row_h);
+            if accum_y + h > scroll_offset.y {
+                break;
+            }
+            accum_y += h;
+            start_row += 1;
+        }
+
+        let mut end_col = start_col;
+        let mut span_x = 0.0;
+        while end_col < total_virtual_cols && span_x < view_rect.width() + 200.0 {
+            span_x += *state.col_widths.get(&end_col).unwrap_or(&default_col_w);
+            end_col += 1;
+        }
+        end_col = (end_col + 2).min(total_virtual_cols);
+
+        let mut end_row = start_row;
+        let mut span_y = 0.0;
+        while end_row < total_virtual_rows && span_y < view_rect.height() + 200.0 {
+            span_y += *state.row_heights.get(&end_row).unwrap_or(&default_row_h);
+            end_row += 1;
+        }
+        end_row = (end_row + 2).min(total_virtual_rows);
 
         let origin = ui.min_rect().min;
 
-        // 1. Paint Cells in Visible Range
-        for r in start_row..end_row {
-            let y = origin.y + header_h + r as f32 * row_h;
+        // Precompute visible column X positions
+        let mut col_x = Vec::with_capacity((end_col - start_col) as usize);
+        let mut cur_x = origin.x + header_w;
+        for i in 0..start_col {
+            cur_x += *state.col_widths.get(&i).unwrap_or(&default_col_w);
+        }
+        for c in start_col..end_col {
+            col_x.push(cur_x);
+            cur_x += *state.col_widths.get(&c).unwrap_or(&default_col_w);
+        }
 
-            for c in start_col..end_col {
-                let cx = origin.x + header_w + c as f32 * col_w;
-                let cell_rect = Rect::from_min_size(pos2(cx, y), vec2(col_w, row_h));
+        // Precompute visible row Y positions
+        let mut row_y = Vec::with_capacity((end_row - start_row) as usize);
+        let mut cur_y = origin.y + header_h;
+        for i in 0..start_row {
+            cur_y += *state.row_heights.get(&i).unwrap_or(&default_row_h);
+        }
+        for r in start_row..end_row {
+            row_y.push(cur_y);
+            cur_y += *state.row_heights.get(&r).unwrap_or(&default_row_h);
+        }
+
+        // 1. Paint Cells in Visible Range
+        for (r_idx, r) in (start_row..end_row).enumerate() {
+            let y = row_y[r_idx];
+            let rh = *state.row_heights.get(&r).unwrap_or(&default_row_h);
+
+            for (c_idx, c) in (start_col..end_col).enumerate() {
+                let cx = col_x[c_idx];
+                let cw = *state.col_widths.get(&c).unwrap_or(&default_col_w);
+                let cell_rect = Rect::from_min_size(pos2(cx, y), vec2(cw, rh));
                 if !view_rect.intersects(cell_rect) {
                     continue;
                 }
@@ -489,10 +567,11 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
             }
         }
 
-        // 2. Column Headers A..ZZ..
-        for c in start_col..end_col {
-            let x = origin.x + header_w + c as f32 * col_w;
-            let c_rect = Rect::from_min_size(pos2(x, origin.y), vec2(col_w, header_h));
+        // 2. Column Headers A..ZZ.. (with resize handles on right edges)
+        for (c_idx, c) in (start_col..end_col).enumerate() {
+            let x = col_x[c_idx];
+            let cw = *state.col_widths.get(&c).unwrap_or(&default_col_w);
+            let c_rect = Rect::from_min_size(pos2(x, origin.y), vec2(cw, header_h));
             if !view_rect.intersects(c_rect) {
                 continue;
             }
@@ -506,12 +585,24 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
             if state.show_headings {
                 painter.text(c_rect.center(), Align2::CENTER_CENTER, col_name, egui::FontId::proportional(12.0), tk.text);
             }
+
+            // Column resize handle on the right edge
+            let handle_rect = Rect::from_min_size(pos2(c_rect.right() - 3.0, c_rect.top()), vec2(6.0, c_rect.height()));
+            let handle_resp = ui.interact(handle_rect, ui.scope_id().with(("col_resize", c)), Sense::drag());
+            if handle_resp.hovered() || handle_resp.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            if handle_resp.dragged() {
+                let new_w = (cw + handle_resp.drag_delta().x).clamp(20.0, 600.0);
+                state.col_widths.insert(c, new_w);
+            }
         }
 
-        // 3. Row Headers 1..100000..
-        for r in start_row..end_row {
-            let y = origin.y + header_h + r as f32 * row_h;
-            let r_rect = Rect::from_min_size(pos2(origin.x, y), vec2(header_w, row_h));
+        // 3. Row Headers 1..100000.. (with resize handles on bottom edges)
+        for (r_idx, r) in (start_row..end_row).enumerate() {
+            let y = row_y[r_idx];
+            let rh = *state.row_heights.get(&r).unwrap_or(&default_row_h);
+            let r_rect = Rect::from_min_size(pos2(origin.x, y), vec2(header_w, rh));
             if !view_rect.intersects(r_rect) {
                 continue;
             }
@@ -523,6 +614,17 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
             painter.rect_stroke(r_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
             if state.show_headings {
                 painter.text(r_rect.center(), Align2::CENTER_CENTER, (r + 1).to_string(), egui::FontId::proportional(12.0), tk.text);
+            }
+
+            // Row resize handle on the bottom edge
+            let handle_rect = Rect::from_min_size(pos2(r_rect.left(), r_rect.bottom() - 3.0), vec2(r_rect.width(), 6.0));
+            let handle_resp = ui.interact(handle_rect, ui.scope_id().with(("row_resize", r)), Sense::drag());
+            if handle_resp.hovered() || handle_resp.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+            }
+            if handle_resp.dragged() {
+                let new_h = (rh + handle_resp.drag_delta().y).clamp(14.0, 300.0);
+                state.row_heights.insert(r, new_h);
             }
         }
 
