@@ -57,7 +57,9 @@ jobs:
           curl -sSfL "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_${{ matrix.nfpm }}.tar.gz" | sudo tar xz -C /usr/local/bin nfpm
       - name: Set up Flatpak and Snap builders
         run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          fi
           sudo snap install snapcraft --classic
           sudo snap install lxd || sudo snap refresh lxd
           sudo lxd init --auto
@@ -141,6 +143,11 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.cargo }}
     steps:
       - uses: useblacksmith/checkout@v1
+      - name: Ensure workspace path symlink for freebsd-vm
+        run: |
+          if [ ! -d /home/runner/work ] && [ -d /home/runner/_work ]; then
+            sudo ln -s /home/runner/_work /home/runner/work
+          fi
       - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         with:
           usesh: true
