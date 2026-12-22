@@ -3,9 +3,25 @@
 use crate::ribbon_puzzle::{self, GroupSpec, ItemSpec, Mode, TileKind, VariantSpec};
 use std::collections::HashMap;
 
+fn repo_root() -> std::path::PathBuf {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut current = manifest.to_path_buf();
+    loop {
+        let candidate = current.join("docs/design/tanit-ui/ribbon_layout_golden.json");
+        if candidate.exists() {
+            return current;
+        }
+        if !current.pop() {
+            break;
+        }
+    }
+    manifest.join("../../")
+}
+
 #[test]
 fn test_golden_ribbon_layout_parity() {
-    let golden_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/design/tanit-ui/ribbon_layout_golden.json");
+    let root = repo_root();
+    let golden_path = root.join("docs/design/tanit-ui/ribbon_layout_golden.json");
 
     if !golden_path.exists() {
         panic!("Golden ribbon layout file missing: {:?}", golden_path);
@@ -14,7 +30,7 @@ fn test_golden_ribbon_layout_parity() {
     let golden_content = std::fs::read_to_string(&golden_path).expect("Failed to read golden file");
     let golden_map: HashMap<String, Vec<ribbon_puzzle::GroupPlan>> = serde_json::from_str(&golden_content).expect("Failed to parse golden json");
 
-    let html_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/design/tanit-ui/tanit_workspace.html");
+    let html_path = root.join("docs/design/tanit-ui/tanit_workspace.html");
     let html_content = std::fs::read_to_string(&html_path).expect("Failed to read HTML mockup");
 
     let start_idx = html_content.find("const RIBBON_SRC = `").expect("Could not find RIBBON_SRC start in html") + "const RIBBON_SRC = `".len();
