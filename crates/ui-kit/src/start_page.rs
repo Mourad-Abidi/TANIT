@@ -2597,7 +2597,7 @@ mod landing {
             }
             let icon = Rect::from_min_size(pos2(rect.left() + 9.0, rect.top() + 8.0), vec2(44.0, 34.0));
             if r.thumbnail.is_some() {
-                crate::file_preview(l.ui, l.id.with(&format!("{id}:recent:preview:{i}")), icon, r.thumbnail, hot, 1.0);
+                crate::file_preview(l.ui, l.id.with(format!("{id}:recent:preview:{i}")), icon, r.thumbnail, hot, 1.0);
             } else {
                 l.fill(icon, R_SM, mix(color, 0.11, l.pal.bg));
                 if l.paint {

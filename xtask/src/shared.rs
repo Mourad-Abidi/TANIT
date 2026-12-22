@@ -273,7 +273,7 @@ fn scratch_manifest(
             let mut table = toml::Table::new();
             for (key, value) in entries.as_table().unwrap_or(&empty) {
                 let pkg = value.as_table().and_then(|t| t.get("package")).and_then(toml::Value::as_str).unwrap_or(key);
-                if reachable.is_some_and(|r| !r.contains(pkg)) {
+                if registry != "crates-io" && reachable.is_some_and(|r| !r.contains(pkg)) {
                     continue;
                 }
                 let mut value = value.clone();

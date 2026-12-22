@@ -19801,6 +19801,7 @@ mod tests {
                     ao_samples: tanit_viewport_gpu::view::AO_SAMPLES,
                     occlusion: false,
                     edge_px: tanit_viewport_gpu::view::EDGE_PX,
+                    coarse_lod_px: None,
                     sky: [0.0; 4],
                     ssaa: 1.0,
                     hover_tint: [0.0; 3],
