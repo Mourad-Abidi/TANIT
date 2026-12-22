@@ -61,10 +61,12 @@ def release_name(raw: str, x: str, cargo: str) -> str:
 
 def retarget_zsync(path: str, old: str, new: str) -> None:
     """The .zsync header names the AppImage it updates to; rename it along with the file."""
-    head, sep, body = open(path, "rb").read().partition(b"\n\n")
+    with open(path, "rb") as f:
+        head, sep, body = f.read().partition(b"\n\n")
     lines = [l.replace(old.encode(), new.encode()) if l.startswith((b"Filename:", b"URL:")) else l
              for l in head.split(b"\n")]
-    open(path, "wb").write(b"\n".join(lines) + sep + body)
+    with open(path, "wb") as f:
+        f.write(b"\n".join(lines) + sep + body)
 
 
 def assemble(tag: str, numeric: str, cargo: str, src: str, dst: str) -> int:

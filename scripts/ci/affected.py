@@ -41,17 +41,17 @@ IGNORED_PREFIXES = ("docs/", "packaging/", ".github/", "scripts/claim/", "script
 IGNORED_FILES = ("vendor/README.md",)
 # Root files that a crate embeds (include_str!), so they are not ignorable documentation.
 EMBEDDED = {
-    "ATTRIBUTION.md": "solidcraft-ui-egui",
-    "LICENSE-MIT": "solidcraft-engine",
-    "LICENSE-APACHE": "solidcraft-engine",
-    "NOTICE": "solidcraft-engine",
-    "THIRD-PARTY-LICENSES.txt": "solidcraft-engine",
+    "ATTRIBUTION.md": "tanit-ui-egui",
+    "LICENSE-MIT": "tanit-engine",
+    "LICENSE-APACHE": "tanit-engine",
+    "NOTICE": "tanit-engine",
+    "THIRD-PARTY-LICENSES.txt": "tanit-engine",
 }
 # Folders that only some packages read: the UI embeds the catalogs and xtask checks them; the MCP
 # server's tests read the in-app agent skills; xtask checks the dev skills and their link.
 EMBEDDED_PREFIXES = {
-    "assets/locales/": ("solidcraft-ui-egui", "xtask"),
-    "skills/": ("solidcraft-mcp",),
+    "assets/locales/": ("tanit-ui-egui", "xtask"),
+    "skills/": ("tanit-mcp",),
     ".agents/skills/": ("xtask",),
     ".claude/skills": ("xtask",),
 }
@@ -87,7 +87,11 @@ def load_metadata(path):
 
 
 def read_paths(src):
-    data = sys.stdin.buffer.read() if src == "-" else open(src, "rb").read()
+    if src == "-":
+        data = sys.stdin.buffer.read()
+    else:
+        with open(src, "rb") as f:
+            data = f.read()
     return [p.decode() for p in data.split(b"\0") if p]
 
 

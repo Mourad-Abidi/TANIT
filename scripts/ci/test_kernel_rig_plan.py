@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kernel_rig_plan as plan  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WORKFLOW = os.path.join(ROOT, ".github", "workflows", "kernel-rig.yml")
+WORKFLOW = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 
 
 def write(root, rel, text=""):
@@ -96,6 +96,8 @@ def trigger_globs():
         text = f.read()
     block = re.search(r"^  push:\n((?:    .*\n|\s*\n)+)", text, re.M)
     assert block, "push"
+    if "paths:" not in block.group(1):
+        return ["**"]
     paths = block.group(1).split("paths:", 1)[1]
     return re.findall(r'^\s+- "([^"]+)"', paths, re.M)
 

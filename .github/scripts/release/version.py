@@ -69,15 +69,16 @@ def tag_from_cargo(version: str) -> str:
 
 def cargo_workspace_version(path: str) -> str:
     in_pkg = False
-    for line in open(path, encoding="utf-8"):
-        s = line.strip()
-        if s.startswith("["):
-            in_pkg = s == "[workspace.package]"
-            continue
-        if in_pkg:
-            m = re.match(r'version\s*=\s*"([^"]+)"', s)
-            if m:
-                return m.group(1)
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if s.startswith("["):
+                in_pkg = s == "[workspace.package]"
+                continue
+            if in_pkg:
+                m = re.match(r'version\s*=\s*"([^"]+)"', s)
+                if m:
+                    return m.group(1)
     raise ValueError(f"no [workspace.package] version in {path}")
 
 

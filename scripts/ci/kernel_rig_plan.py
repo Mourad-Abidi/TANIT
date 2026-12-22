@@ -119,7 +119,11 @@ def select(root, paths, everything=False):
 
 
 def read_paths(src):
-    data = sys.stdin.buffer.read() if src == "-" else open(src, "rb").read()
+    if src == "-":
+        data = sys.stdin.buffer.read()
+    else:
+        with open(src, "rb") as f:
+            data = f.read()
     return [p.decode() for p in data.split(b"\0") if p]
 
 

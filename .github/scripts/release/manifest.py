@@ -74,7 +74,8 @@ def main() -> int:
     report = "\n".join(lines) + "\n"
     print(report)
     if a.report:
-        open(a.report, "w", encoding="utf-8").write(report)
+        with open(a.report, "w", encoding="utf-8") as f:
+            f.write(report)
     if a.github_output:
         with open(a.github_output, "a", encoding="utf-8") as f:
             f.write(f"complete={'true' if not missing else 'false'}\n")
