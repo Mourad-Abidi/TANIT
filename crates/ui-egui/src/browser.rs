@@ -53,6 +53,9 @@ fn follows_view(_app: &SolveApp) -> bool {
 /// panel closed from its host menu keeps its instance with `requested_open` false), and the
 /// window's flag is the fallback for a layout that has no Browser instance yet.
 pub(crate) fn panel_open(app: &SolveApp) -> bool {
+    if app.docs.views.active().kind == tanit_views::ViewKind::Data {
+        return false;
+    }
     app.panel_runtime()
         .and_then(|runtime| runtime.layout().layout().instances.iter().find(|panel| panel.id.0 == "browser").map(|panel| panel.requested_open))
         .unwrap_or(app.ui.show_browser)

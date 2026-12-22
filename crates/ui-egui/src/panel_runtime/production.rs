@@ -78,7 +78,7 @@ impl Product {
     }
     fn visible(self, app: &crate::SolveApp) -> bool {
         match self {
-            Self::Browser => app.ui.show_browser,
+            Self::Browser => app.docs.views.active().kind != tanit_views::ViewKind::Data && app.ui.show_browser,
             Self::RenderBrowser => app.render_workspace.view.browser_open,
             Self::History => app.ui.show_timeline,
             Self::Timeline2d => false,
