@@ -40,7 +40,7 @@ echo "==> TANIT $VERSION for FreeBSD $ARCH"
 # linker writes. The crash symbol index reads the symbol table, which stays (docs/crash-reports.md).
 export CARGO_PROFILE_RELEASE_DEBUG="${CARGO_PROFILE_RELEASE_DEBUG:-false}"
 # The release VM has 12 GB; full parallelism on the biggest crates runs it out of memory.
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 if [ "$SKIP_BUILD" = 0 ]; then
   (cd "$ROOT" && cargo build --release --locked -p tanit -p tanit-cli)
 fi
