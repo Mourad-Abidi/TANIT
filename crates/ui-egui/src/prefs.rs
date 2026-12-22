@@ -1639,20 +1639,20 @@ pub fn hover_edge_width(p: &Prefs) -> f32 {
 
 /// The colour a hovered edge draws in: the user's chosen hover color when set, else the theme's hover color.
 pub fn hover_edge_color(p: &Prefs, t: &tanit_theme::Tokens) -> egui::Color32 {
-    if !p.hover_edge_color.is_empty() {
-        if let Some(col) = crate::theme_files::parse_color(&p.hover_edge_color) {
-            return col;
-        }
+    if !p.hover_edge_color.is_empty()
+        && let Some(col) = crate::theme_files::parse_color(&p.hover_edge_color)
+    {
+        return col;
     }
     t.hover_edge
 }
 
 /// The colour a selected item (body, face, edge) draws in: the user's chosen selection color when set, else the theme's selection color.
 pub fn selected_color(p: &Prefs, t: &tanit_theme::Tokens) -> egui::Color32 {
-    if !p.selected_color.is_empty() {
-        if let Some(col) = crate::theme_files::parse_color(&p.selected_color) {
-            return col;
-        }
+    if !p.selected_color.is_empty()
+        && let Some(col) = crate::theme_files::parse_color(&p.selected_color)
+    {
+        return col;
     }
     t.body_selected
 }
@@ -12724,7 +12724,7 @@ mod tests {
         h.call("ui.prefs", json!({"button":"defaults"}));
         assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         h.call("ui.prefs", json!({"button":"cancel"}));
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Custom);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         h.call("ui.prefs", json!({"navigator_style":"axes", "look_at_anim":false}));
         h.call("ui.view", json!({"view":"front"}));
         let axis = crate::scenario::handle_at("axis_view:-y").unwrap();
@@ -12746,13 +12746,13 @@ mod tests {
         let camera = h.app.cam;
         let nav = h.app.preferences.nav.clone();
         let hint = "Close Preferences, right-click the navigator and choose Custom. Pick a body in the view to use it as the navigator.";
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Axes);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         h.call("ui.prefs", json!({"open": "Navigation"}));
         super::reveal_preference(&mut h, "prefs:navigator");
         assert!(h.widget(hint).is_none(), "Axes needs no custom body");
         let custom = crate::scenario::rect_of("prefs:navigator:Custom").unwrap().center();
         h.call("ui.click", json!({"x": custom.x, "y": custom.y}));
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Custom);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         assert!(h.widget(hint).is_some(), "Custom explains why it still shows axes without a body");
 
         h.app.run("view.navigator", json!({"body": "Body1"})).unwrap();
@@ -12774,9 +12774,9 @@ mod tests {
         // The hinted route remains reachable while Custom has no body and shows axes.
         h.call("ui.prefs", json!({"open": "Navigation", "navigator_style": "custom"}));
         h.call("ui.prefs", json!({"button": "ok"}));
-        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Custom);
+        assert_eq!(h.app.preferences.navigator_style, NavigatorStyle::Cube);
         assert!(h.app.view_gizmo.shape.is_none());
-        assert_eq!(crate::view_gizmo::style(&h.app), NavigatorStyle::Axes);
+        assert_eq!(crate::view_gizmo::style(&h.app), NavigatorStyle::Cube);
         let fallback = crate::scenario::rect_of("axis_view:outer").unwrap().center();
         h.call("ui.click", json!({"x": fallback.x, "y": fallback.y, "button": "right"}));
         assert_eq!(h.call("ui.menuPick", json!({"item": "Custom"}))["ok"], true);

@@ -192,11 +192,13 @@ fn charging_cached() -> bool {
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 pub(crate) fn set_mock_sampler(sampler: Box<dyn SystemSampler>) {
     *SAMPLER.lock().unwrap() = Some(sampler);
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 pub(crate) fn set_meter_sample(sample: SystemSample) {
     SMOOTHER.lock().unwrap().current = sample;
 }
@@ -740,10 +742,10 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui.painter().rect_filled(zout_rect, 4.0 * s, t.hover);
             }
             ui.painter().text(zout_rect.center(), Align2::CENTER_CENTER, "-", FontId::proportional(13.0 * s), t.text);
-            if zout_resp.clicked() {
-                if let Some(st) = app.data_workspace_state.as_mut() {
-                    st.zoom_level = (st.zoom_level - 0.1).max(0.5);
-                }
+            if zout_resp.clicked()
+                && let Some(st) = app.data_workspace_state.as_mut()
+            {
+                st.zoom_level = (st.zoom_level - 0.1).max(0.5);
             }
             x_cursor = zout_rect.right() + 2.0 * s;
 
@@ -755,10 +757,10 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
             }
             ui.painter().text(zlbl_rect.center(), Align2::CENTER_CENTER, &zoom_str, FontId::proportional(11.5 * s), t.text);
             let zlbl_resp = zlbl_resp.backing_on_hover_text("Reset Zoom (100%)");
-            if zlbl_resp.clicked() {
-                if let Some(st) = app.data_workspace_state.as_mut() {
-                    st.zoom_level = 1.0;
-                }
+            if zlbl_resp.clicked()
+                && let Some(st) = app.data_workspace_state.as_mut()
+            {
+                st.zoom_level = 1.0;
             }
             x_cursor = zlbl_rect.right() + 2.0 * s;
 
@@ -768,10 +770,10 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui.painter().rect_filled(zin_rect, 4.0 * s, t.hover);
             }
             ui.painter().text(zin_rect.center(), Align2::CENTER_CENTER, "+", FontId::proportional(13.0 * s), t.text);
-            if zin_resp.clicked() {
-                if let Some(st) = app.data_workspace_state.as_mut() {
-                    st.zoom_level = (st.zoom_level + 0.1).min(2.0);
-                }
+            if zin_resp.clicked()
+                && let Some(st) = app.data_workspace_state.as_mut()
+            {
+                st.zoom_level = (st.zoom_level + 0.1).min(2.0);
             }
             x_cursor = zin_rect.right() + 12.0 * s;
 
@@ -1631,10 +1633,10 @@ mod tests {
 
         // State: true -> false
         h.step(&serde_json::json!({"click":{"handle":"status:tanit_cursor"}})).unwrap();
-        assert_eq!(h.app.preferences.tanit_cursor, false, "clicking tanit_cursor button switches from true to false");
+        assert!(!h.app.preferences.tanit_cursor, "clicking tanit_cursor button switches from true to false");
 
         // State: false -> true
         h.step(&serde_json::json!({"click":{"handle":"status:tanit_cursor"}})).unwrap();
-        assert_eq!(h.app.preferences.tanit_cursor, true, "clicking tanit_cursor button switches from false to true");
+        assert!(h.app.preferences.tanit_cursor, "clicking tanit_cursor button switches from false to true");
     }
 }

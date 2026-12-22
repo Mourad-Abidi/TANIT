@@ -1661,7 +1661,7 @@ mod tests {
     fn completed_trace_is_adopted_once_and_remains_one_undo_step() {
         let mut h = crate::scenario::Harness::new();
         let c = colored_canvas(&mut h);
-        let panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         let prepared = computed_trace(&h, &c);
         let before = h.app.session.doc.features.len();
         let undo = h.app.session.undo.len();
@@ -1678,7 +1678,7 @@ mod tests {
     fn a_trace_computed_before_a_persons_edit_does_not_replace_it() {
         let mut h = crate::scenario::Harness::new();
         let c = colored_canvas(&mut h);
-        let panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         let prepared = computed_trace(&h, &c);
         h.app.run("canvas.edit", json!({"canvas": c.id, "center": [7, 9]})).unwrap();
         let doc = h.app.session.doc.clone();
@@ -1695,7 +1695,7 @@ mod tests {
     fn pending_trace_keeps_its_picks_and_cancel_drops_the_result_receiver() {
         let mut h = crate::scenario::Harness::new();
         let c = colored_canvas(&mut h);
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.points = vec![[-20.0, 0.0]];
         panel.trace_state.tolerances = vec![20.0];
         let (tx, rx) = std::sync::mpsc::channel();
@@ -1745,7 +1745,7 @@ mod tests {
         assert!(std::sync::Arc::ptr_eq(&first.masks[1].pixels, &second.masks[1].pixels));
         assert_eq!(first.masks[0].pixels.iter().filter(|v| **v != 0).count(), 25 * 20);
         assert_eq!(second.masks[0].pixels.iter().filter(|v| **v != 0).count(), 35 * 20);
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.trace_state.resolution = super::PreparedTrace::DEFAULT_RESOLUTION;
         panel.points = regions.iter().map(|r| r.0).collect();
         panel.trace_state.tolerances = regions.iter().map(|r| r.1).collect();
@@ -1764,7 +1764,7 @@ mod tests {
             cache.masks = first.masks;
         }
         h.app.tree.canvas_panel = Some(panel);
-        let overlay = super::trace_overlay(&h.app, c.id).unwrap();
+        let overlay = super::trace_overlay(&h.app, c.id.into()).unwrap();
         let expected = super::region_colors(3, Some(0))[0].to_srgba_unmultiplied();
         let index = (20 * 80 + 20) * 4;
         assert_eq!(&overlay.rgba[index..index + 4], &expected);
@@ -1781,7 +1781,7 @@ mod tests {
         assert!(output.shapes.iter().filter(|s| matches!(s.shape, egui::Shape::Mesh(_))).count() >= 2);
         // A changed selection cannot be painted with the old masks, even before the next poll.
         h.app.tree.canvas_panel.as_mut().unwrap().points.remove(0);
-        assert!(super::trace_overlay(&h.app, c.id).is_none());
+        assert!(super::trace_overlay(&h.app, c.id.into()).is_none());
     }
 
     #[test]
@@ -1796,7 +1796,7 @@ mod tests {
         let regions = vec![([p.x, p.y], 20.0)];
         let result =
             super::compute_trace(c.clone(), None, regions.clone(), Some(std::sync::Arc::new(prepared)), vec![], vec![[p.x, p.y]], panel_resolution);
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.trace_state.resolution = panel_resolution;
         panel.points = vec![[p.x, p.y]];
         panel.trace_state.tolerances = vec![20.0];
@@ -1834,7 +1834,7 @@ mod tests {
         let prepared = super::PreparedTrace::new(c.bytes(), c.orientation).unwrap();
         let placement = super::TracePlacement::new(&c, None, prepared.dimensions());
         let p = placement.point(super::Vec2::new(20.0, 20.0));
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.trace_state.resolution = super::PreparedTrace::DEFAULT_RESOLUTION;
         panel.points = vec![[p.x, p.y]];
         panel.trace_state.tolerances = vec![0.0];
@@ -2000,7 +2000,7 @@ mod tests {
         h.app.preferences.language = "en".into();
         h.app.home.open = false;
         let c = colored_canvas(&mut h);
-        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::trace(&h.app, c.id));
+        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::trace(&h.app, c.id.into()));
         h.frames(6);
         let proj = crate::viewport::projection(&h.app, h.app.viewport.rect.unwrap());
         let c = h.app.session.doc.canvases[0].clone();
@@ -2277,7 +2277,7 @@ mod tests {
         let prepared = std::sync::Arc::new(super::PreparedTrace::new(c.bytes(), c.orientation).unwrap());
         let placement = super::TracePlacement::new(&c, None, prepared.dimensions());
         let pixels = [(15.0, 15.0), (60.0, 20.0), (20.0, 20.0), (25.0, 15.0), (30.0, 25.0), (15.0, 25.0)];
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.trace_state.resolution = super::PreparedTrace::DEFAULT_RESOLUTION;
         panel.points = pixels
             .into_iter()
@@ -2371,7 +2371,7 @@ mod tests {
         let a = trace_point(&c, 15.0, 20.0);
         let b = trace_point(&c, 60.0, 20.0);
         for count in 1..=4 {
-            let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+            let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
             panel.points = vec![a, b];
             panel.trace_state.tolerances = vec![35.0, 17.0];
             super::activate(&mut panel, 0);
@@ -2387,7 +2387,7 @@ mod tests {
                 assert_eq!(selection.regions[1].1, 20.0, "re-added regions use the normal initial tolerance");
             }
         }
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         pending_pick(&mut panel, &c, a, false);
         pending_pick(&mut panel, &c, trace_point(&c, 20.0, 20.0), true);
         pending_pick(&mut panel, &c, trace_point(&c, 25.0, 20.0), true);
@@ -2400,7 +2400,7 @@ mod tests {
         let c = colored_canvas(&mut h);
         let a = trace_point(&c, 20.0, 20.0);
         let b = trace_point(&c, 60.0, 20.0);
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.points = vec![a, b];
         panel.trace_state.tolerances = vec![100.0, 100.0];
         super::activate(&mut panel, 0);
@@ -2431,7 +2431,7 @@ mod tests {
                 for (mods, removed) in [(primary, true), (shift, !add_only)] {
                     let (add, toggle) = selection_click(Held::new(mods, platform), add_only);
                     assert!(add);
-                    let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+                    let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
                     panel.points = vec![a];
                     panel.trace_state.tolerances = vec![35.0];
                     pending_pick(&mut panel, &c, trace_point(&c, 25.0, 20.0), toggle);
@@ -2450,7 +2450,7 @@ mod tests {
         let mut h = crate::scenario::Harness::new();
         let c = colored_canvas(&mut h);
         let a = trace_point(&c, 20.0, 20.0);
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.points = vec![a; super::MAX_TRACE_POINTS];
         panel.trace_state.tolerances = vec![20.0; super::MAX_TRACE_POINTS];
         super::activate(&mut panel, super::MAX_TRACE_POINTS - 1);
@@ -2466,7 +2466,7 @@ mod tests {
         let c = colored_canvas(&mut h);
         let a = trace_point(&c, 20.0, 20.0);
         let b = trace_point(&c, 60.0, 20.0);
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.points = vec![a, b];
         panel.trace_state.tolerances = vec![35.0, 17.0];
         pending_pick(&mut panel, &c, trace_point(&c, 25.0, 20.0), true);
@@ -2500,7 +2500,7 @@ mod tests {
         let c = colored_canvas(&mut h);
         let a = trace_point(&c, 20.0, 20.0);
         let b = trace_point(&c, 60.0, 20.0);
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.points = vec![a, b];
         panel.tolerance = 17.0;
         panel.trace_state.tolerances = vec![17.0; 2];
@@ -2564,7 +2564,7 @@ mod tests {
         image.write_to(&mut png, image::ImageFormat::Png).unwrap();
         h.app.run("canvas.insert", json!({"path": crate::scenario::image_file(png.get_ref()), "width": 80})).unwrap();
         let c = h.app.session.doc.canvases.last().unwrap().clone();
-        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::trace(&h.app, c.id));
+        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::trace(&h.app, c.id.into()));
         h.frames(4);
         let proj = crate::viewport::projection(&h.app, h.app.viewport.rect.unwrap());
         let prepared = super::PreparedTrace::new(c.bytes(), c.orientation).unwrap();
@@ -2635,7 +2635,7 @@ mod tests {
         let c = colored_canvas(&mut h);
         let prepared = super::PreparedTrace::new(c.bytes(), c.orientation).unwrap();
         let placement = super::TracePlacement::new(&c, None, prepared.dimensions());
-        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id);
+        let mut panel = crate::browser::CanvasPanel::trace(&h.app, c.id.into());
         panel.trace_state.resolution = super::PreparedTrace::DEFAULT_RESOLUTION;
         panel.points = [super::Vec2::new(20.0, 20.0), super::Vec2::new(60.0, 20.0)]
             .map(|p| {

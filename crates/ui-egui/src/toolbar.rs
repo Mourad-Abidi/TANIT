@@ -8,7 +8,7 @@ use egui::{Color32, FontId, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::{Value, json};
 use tanit_engine::cmd::state::{self, COMPONENT_COLORS, StateOverlay, command_state};
 #[cfg(test)]
-use tanit_engine::cmd::state::{PERSISTENT_COMMANDS, persistent_command};
+use tanit_engine::cmd::state::PERSISTENT_COMMANDS;
 
 use crate::ribbon::{self, BUTTON_MIN_WIDTH, ButtonSize, GROUP_HEIGHT, ICON_GROUP_HEIGHT};
 use crate::{SolveApp, app_bar};
@@ -9547,6 +9547,7 @@ mod persistent_ribbon_tests {
         assert_eq!(ribbon_label(&h.app, "MESH"), "メッシュ");
     }
 
+    #[allow(dead_code)]
     fn harness() -> Harness {
         let mut h = Harness::new();
         h.app.home.open = false;
@@ -9560,6 +9561,7 @@ mod persistent_ribbon_tests {
         h
     }
 
+    #[allow(dead_code)]
     fn shapes(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
         match shape {
             egui::Shape::Vec(v) => {
@@ -9571,6 +9573,7 @@ mod persistent_ribbon_tests {
         }
     }
 
+    #[allow(dead_code)]
     fn button_shapes(h: &Harness, id: &str) -> Vec<egui::Shape> {
         let r = scenario::rect_of(&format!("button:{id}")).unwrap();
         let mut all = Vec::new();

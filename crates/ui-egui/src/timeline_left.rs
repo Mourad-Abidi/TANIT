@@ -1711,7 +1711,7 @@ mod tests {
         assert_eq!(harness.app.session.doc.timeline_groups.first().map(|group| group.name.as_str()), Some("Renamed"));
 
         let group = harness.app.session.doc.timeline_groups.first().unwrap().id;
-        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group.get()), pos2(0.0, 0.0));
+        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group.into()), pos2(0.0, 0.0));
         harness.frames(2);
         assert!(handle_at("timeline-folder-rename:Renamed").is_some(), "folder rename did not stay in the folder row");
         harness.step(&json!({"text": "Again"})).unwrap();
@@ -1719,7 +1719,7 @@ mod tests {
         assert_eq!(harness.app.session.doc.timeline_groups.first().map(|group| group.name.as_str()), Some("Again"));
 
         // A name the command refuses keeps the editor open and says why.
-        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group.get()), pos2(0.0, 0.0));
+        crate::context_menu::start_rename(&mut harness.app, crate::context_menu::RenameWhat::TimelineGroup(group.into()), pos2(0.0, 0.0));
         harness.frames(2);
         harness.step(&json!({"text": "x".repeat(200)})).unwrap();
         harness.step(&json!({"key": "Enter"})).unwrap();
@@ -2613,7 +2613,7 @@ mod tests {
             assert_eq!(table.contents[at], folder_features(app, &[u64::from(group.id)]), "{}", group.name);
             let joints: Vec<u64> = groups
                 .iter()
-                .filter(|candidate| candidate.id == group.id || group_is_descendant(groups, candidate.id.get(), u64::from(group.id)))
+                .filter(|candidate| candidate.id == group.id || group_is_descendant(groups, candidate.id.into(), u64::from(group.id)))
                 .flat_map(|group| group.joints.iter().copied())
                 .collect();
             assert_eq!(table.joints[at], joints, "{}", group.name);

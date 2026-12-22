@@ -3523,7 +3523,7 @@ mod prefs_writer_tests {
     use super::PrefsWriter;
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
-    use tanit_ui_egui::prefs::{NavigatorStyle, STORAGE_KEY};
+    use tanit_ui_egui::prefs::STORAGE_KEY;
 
     /// eframe's settings file: what was flushed to disk is what the next start reads.
     #[derive(Default)]

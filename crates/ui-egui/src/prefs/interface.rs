@@ -289,8 +289,8 @@ fn viewport_rows(app: &mut SolveApp, ui: &mut egui::Ui) {
         });
     };
 
-    render_color_swatch_row(ui, &tr!(app, "prefs.hover_edge_color"), &mut app.preferences.hover_edge_color);
-    render_color_swatch_row(ui, &tr!(app, "prefs.selected_color"), &mut app.preferences.selected_color);
+    render_color_swatch_row(ui, tr!(app, "prefs.hover_edge_color"), &mut app.preferences.hover_edge_color);
+    render_color_swatch_row(ui, tr!(app, "prefs.selected_color"), &mut app.preferences.selected_color);
 }
 
 pub(super) fn status_bar_page(app: &mut SolveApp, ui: &mut egui::Ui) {

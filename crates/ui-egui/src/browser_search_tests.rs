@@ -971,14 +971,14 @@ fn groups_do_not_drag_during_a_search() {
         h.call("ui.drag", json!({"x0": from.x + 40.0, "y0": from.y, "x1": to.x + 40.0, "y1": to.y + 4.0, "steps": 12}));
         h.frames(4);
     };
-    let level = h.app.session.doc.group_level(holes);
+    let level = h.app.session.doc.group_level(holes.into());
     search(&mut h, "bolt");
     drag(&mut h);
-    assert_eq!(h.app.session.doc.group_level(holes), level, "the search shows only part of the folder");
+    assert_eq!(h.app.session.doc.group_level(holes.into()), level, "the search shows only part of the folder");
     h.app.tree.search.clear();
     h.frames(2);
     drag(&mut h);
-    assert_eq!(h.app.session.doc.group_level(holes), level + 1, "without a search the same drag moves it");
+    assert_eq!(h.app.session.doc.group_level(holes.into()), level + 1, "without a search the same drag moves it");
 }
 
 /// During a search only the rows with something listed beneath them fold: a matching

@@ -181,6 +181,6 @@ mod tests {
         assert!(profile.effective_ambient_occlusion(true));
         assert_eq!(profile.effective_kernel_max_threads(16), 16);
         assert_eq!(profile.effective_lod_jobs(), 2);
-        assert_eq!(profile.effective_animate(true), true);
+        assert!(profile.effective_animate(true));
     }
 }

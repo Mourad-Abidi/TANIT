@@ -3509,61 +3509,60 @@ fn render_preview_navigates_like_the_modelling_viewport_in_every_preset() {
 /// view controls all work in the Render workspace, framing the product scene.
 #[test]
 fn render_workspace_view_keys_double_middle_click_and_navigators_work() {
-    for style in [crate::prefs::NavigatorStyle::Cube] {
-        let mut h = Harness::new();
-        h.app.preferences.navigator_style = style;
-        h.app.preferences.look_at_anim = false;
-        h.app.run("solid.box", json!({"length":40,"width":30,"height":20,"body_name":"Product"})).unwrap();
-        enter(&mut h.app, true).unwrap();
-        inspector::select_editor(&mut h.app, inspector::Editor::Output);
-        h.frames(3);
-        let mut home = h.app.cam;
-        home.set_view(tanit_viewport::StandardView::Iso);
-        let off = |h: &mut Harness| {
-            h.app.cam.yaw += 0.7;
-            h.app.cam.pitch = 0.1;
-            h.app.cam.distance *= 3.0;
-            h.app.cam.target.x += 25.0;
-            h.frames(2);
-        };
-        // F6 fits, keeping the direction.
-        off(&mut h);
-        let before = h.app.cam;
-        h.step(&json!({"key":"F6"})).unwrap();
-        h.settle();
-        assert_eq!(
-            (h.app.cam.yaw, h.app.cam.pitch, h.app.cam.roll, h.app.cam.up),
-            (before.yaw, before.pitch, before.roll, before.up),
-            "{style:?}: F6 retains orientation"
-        );
-        assert!(h.app.cam.distance < before.distance, "{style:?}: F6 frames the product");
-        assert_product_fits_canvas(&h.app);
-        // A middle double-click goes Home.
-        off(&mut h);
-        let centre = h.app.viewport.rect.unwrap().center();
-        h.step(&json!({"click":[centre.x, centre.y], "double":true, "button":"middle"})).unwrap();
-        h.settle();
-        assert_eq!(
-            (h.app.cam.yaw, h.app.cam.pitch, h.app.cam.roll, h.app.cam.up),
-            (home.yaw, home.pitch, home.roll, home.up),
-            "{style:?}: middle double-click"
-        );
-        assert_product_fits_canvas(&h.app);
-        // The navigator's Home control.
-        off(&mut h);
-        let handle = "vc_home";
-        h.step(&json!({"click":{"handle":handle}})).unwrap();
-        h.settle();
-        assert!(
-            (h.app.cam.yaw - home.yaw).abs() < 1e-6 && (h.app.cam.pitch - home.pitch).abs() < 1e-6,
-            "{style:?}: navigator Home turns to the home view"
-        );
-        // A standard view from the navigator.
-        h.step(&json!({"click":{"handle":"axis_view:z"}})).unwrap();
-        h.settle();
-        assert!(h.app.cam.back().dot(cad_values::Vec3::Z) > 0.999, "{style:?}: view from +Z, got {:?}", h.app.cam.back());
-        assert!(h.app.session.selection.is_empty());
-    }
+    let style = crate::prefs::NavigatorStyle::Cube;
+    let mut h = Harness::new();
+    h.app.preferences.navigator_style = style;
+    h.app.preferences.look_at_anim = false;
+    h.app.run("solid.box", json!({"length":40,"width":30,"height":20,"body_name":"Product"})).unwrap();
+    enter(&mut h.app, true).unwrap();
+    inspector::select_editor(&mut h.app, inspector::Editor::Output);
+    h.frames(3);
+    let mut home = h.app.cam;
+    home.set_view(tanit_viewport::StandardView::Iso);
+    let off = |h: &mut Harness| {
+        h.app.cam.yaw += 0.7;
+        h.app.cam.pitch = 0.1;
+        h.app.cam.distance *= 3.0;
+        h.app.cam.target.x += 25.0;
+        h.frames(2);
+    };
+    // F6 fits, keeping the direction.
+    off(&mut h);
+    let before = h.app.cam;
+    h.step(&json!({"key":"F6"})).unwrap();
+    h.settle();
+    assert_eq!(
+        (h.app.cam.yaw, h.app.cam.pitch, h.app.cam.roll, h.app.cam.up),
+        (before.yaw, before.pitch, before.roll, before.up),
+        "{style:?}: F6 retains orientation"
+    );
+    assert!(h.app.cam.distance < before.distance, "{style:?}: F6 frames the product");
+    assert_product_fits_canvas(&h.app);
+    // A middle double-click goes Home.
+    off(&mut h);
+    let centre = h.app.viewport.rect.unwrap().center();
+    h.step(&json!({"click":[centre.x, centre.y], "double":true, "button":"middle"})).unwrap();
+    h.settle();
+    assert_eq!(
+        (h.app.cam.yaw, h.app.cam.pitch, h.app.cam.roll, h.app.cam.up),
+        (home.yaw, home.pitch, home.roll, home.up),
+        "{style:?}: middle double-click"
+    );
+    assert_product_fits_canvas(&h.app);
+    // The navigator's Home control.
+    off(&mut h);
+    let handle = "vc_home";
+    h.step(&json!({"click":{"handle":handle}})).unwrap();
+    h.settle();
+    assert!(
+        (h.app.cam.yaw - home.yaw).abs() < 1e-6 && (h.app.cam.pitch - home.pitch).abs() < 1e-6,
+        "{style:?}: navigator Home turns to the home view"
+    );
+    // A standard view from the navigator.
+    h.step(&json!({"click":{"handle":"axis_view:z"}})).unwrap();
+    h.settle();
+    assert!(h.app.cam.back().dot(cad_values::Vec3::Z) > 0.999, "{style:?}: view from +Z, got {:?}", h.app.cam.back());
+    assert!(h.app.session.selection.is_empty());
 }
 
 /// #1464: a maximised 4K or 5K window is past the preview's pixel budget. The preview draws

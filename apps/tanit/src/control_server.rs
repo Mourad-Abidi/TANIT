@@ -46,6 +46,7 @@ static TOKEN_FILES: std::sync::Mutex<Vec<(std::path::PathBuf, String)>> = std::s
 
 /// What TANIT's requests mean to the control server: commands by their ids, batches and
 /// scripts by their steps, and which ones read, write a file or change the design.
+#[allow(clippy::upper_case_acronyms)]
 struct TANIT;
 
 impl Protocol for TANIT {

@@ -1013,7 +1013,7 @@ fn folder_and_group_menus_make_rename_and_drop_groups() {
     assert_eq!(g.items.len(), 2);
     // A body's menu offers grouping too while several are selected.
     assert!(context_menu::items(&app, &Target::Body { name: names[0].clone() }).iter().any(|i| i.label == "Group Selected"));
-    let t = Target::Group { id: g.id.get(), scope: "c0".into() };
+    let t = Target::Group { id: g.id.into(), scope: "c0".into() };
     act(&mut app, &t, "Rename");
     context_menu::finish_rename(&mut app, Some("Parts"), true).unwrap();
     assert_eq!(app.session.doc.browser_groups[0].name, "Parts");

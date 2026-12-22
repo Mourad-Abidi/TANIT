@@ -598,7 +598,7 @@ mod codec_tests {
         assert_eq!(super::gpu_images(&h.app).len(), 1, "with the others see-through the image stays");
         h.app.preferences.isolate_others = IsolateShow::Hidden;
         // The image being edited stays in sight.
-        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::new(&h.app, id.into(), false));
+        h.app.tree.canvas_panel = Some(crate::browser::CanvasPanel::new(&h.app, id, false));
         assert_eq!(super::gpu_images(&h.app).len(), 1);
         h.app.tree.canvas_panel = None;
 

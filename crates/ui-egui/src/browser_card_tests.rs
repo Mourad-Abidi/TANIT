@@ -1762,10 +1762,10 @@ fn semantic_drop_runs_once_in_either_owner_submission_order() {
                 vec![semantic_button(to, egui::PointerButton::Primary, false, egui::Modifiers::NONE)],
                 egui::Modifiers::NONE,
             );
-            assert!(h.app.session.doc.browser_group(group).unwrap().has_item("One"));
+            assert!(h.app.session.doc.browser_group(group.into()).unwrap().has_item("One"));
             assert_eq!(h.app.session.undo.len(), undo + 1, "{owners:?}, {owner:?}: exactly one drop command");
             h.app.run("edit.undo", json!({})).unwrap();
-            assert!(!h.app.session.doc.browser_group(group).unwrap().has_item("One"));
+            assert!(!h.app.session.doc.browser_group(group.into()).unwrap().has_item("One"));
         }
     }
 }
@@ -2150,7 +2150,7 @@ fn hidden_body_or_group_drag_source_cannot_drop_through_a_surviving_history_targ
                 assert_ne!(h.app.session.doc.to_json(), document, "cross-owner drops remain valid while both owners are presented");
                 assert_eq!(h.app.session.undo.len(), undo + 1);
                 if !group_source {
-                    assert!(h.app.session.doc.browser_group(destination).unwrap().has_item("One"));
+                    assert!(h.app.session.doc.browser_group(destination.into()).unwrap().has_item("One"));
                 }
             } else {
                 assert_eq!(h.app.session.doc.to_json(), document);

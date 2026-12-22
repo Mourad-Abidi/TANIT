@@ -369,12 +369,13 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                 state.formula_text = sheet.input_text(state.selected_cell);
             } else {
                 for event in &i.events {
-                    if let egui::Event::Text(text) = event {
-                        if !text.is_empty() && text.chars().all(|c| !c.is_control()) {
-                            state.is_editing = true;
-                            state.formula_text = text.clone();
-                            break;
-                        }
+                    if let egui::Event::Text(text) = event
+                        && !text.is_empty()
+                        && text.chars().all(|c| !c.is_control())
+                    {
+                        state.is_editing = true;
+                        state.formula_text = text.clone();
+                        break;
                     }
                 }
             }

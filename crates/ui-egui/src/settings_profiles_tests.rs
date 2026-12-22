@@ -1187,7 +1187,7 @@ fn a_profile_carries_the_view_navigators_body_and_one_without_leaves_it_alone() 
     assert!(!other.app.preferences.navigator_arrows && !other.app.preferences.navigator_home, "and the arrows and Home");
     assert_eq!(shape.name, body);
     assert_eq!(shape.mesh.triangles.len(), h.app.view_gizmo.shape.as_ref().unwrap().mesh.triangles.len());
-    assert_eq!(other.app.preferences.navigator_style, crate::prefs::NavigatorStyle::Custom);
+    assert_eq!(other.app.preferences.navigator_style, crate::prefs::NavigatorStyle::Cube);
     assert_eq!(other.app.preferences.navigator_texture, crate::prefs::NavigatorTexture::Themed);
 
     // A profile saved before a body was chosen keeps the current body.
