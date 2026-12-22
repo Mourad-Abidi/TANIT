@@ -1,3 +1,5 @@
+#![cfg(not(target_arch = "wasm32"))]
+
 //! TANIT desktop app.
 //!
 //! Usage: `solidcraft [--control <port>] [--sample] [--crash-log] [--safe-mode] [--read-only] [design.sc | part.step]`
@@ -53,12 +55,15 @@ mod own_runner;
 mod single_instance;
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 mod space_mouse;
+#[cfg(not(target_arch = "wasm32"))]
 mod startup;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_arch = "wasm32")))]
 mod system_quit;
+#[cfg(not(target_arch = "wasm32"))]
 mod watchdog;
-#[cfg(any(target_os = "windows", test))]
+#[cfg(all(any(target_os = "windows", test), not(target_arch = "wasm32")))]
 mod window_fit;
+#[cfg(not(target_arch = "wasm32"))]
 mod winit_pointers;
 
 use tanit_engine::{Session, io};

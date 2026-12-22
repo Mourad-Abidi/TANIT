@@ -1,3 +1,5 @@
+#![cfg(not(target_arch = "wasm32"))]
+
 //! TANIT headless command line.
 //!
 //! ```text
@@ -41,21 +43,37 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+#[cfg(not(target_arch = "wasm32"))]
 mod bench_agent;
+#[cfg(not(target_arch = "wasm32"))]
 mod bench_assistant;
+#[cfg(not(target_arch = "wasm32"))]
 mod check;
+#[cfg(not(target_arch = "wasm32"))]
 mod crashes;
+#[cfg(not(target_arch = "wasm32"))]
 mod fuzz;
+#[cfg(not(target_arch = "wasm32"))]
 mod kernel_cases;
+#[cfg(not(target_arch = "wasm32"))]
 mod kernel_cases_export;
+#[cfg(not(target_arch = "wasm32"))]
 mod logger;
+#[cfg(not(target_arch = "wasm32"))]
 mod oracle;
+#[cfg(not(target_arch = "wasm32"))]
 mod plugin;
+#[cfg(not(target_arch = "wasm32"))]
 mod preview;
+#[cfg(not(target_arch = "wasm32"))]
 mod profiling;
+#[cfg(not(target_arch = "wasm32"))]
 mod recipe;
+#[cfg(not(target_arch = "wasm32"))]
 mod render;
+#[cfg(not(target_arch = "wasm32"))]
 mod spatial;
+#[cfg(not(target_arch = "wasm32"))]
 mod textconv;
 
 use std::process::ExitCode;
@@ -2334,6 +2352,7 @@ fn cmd_mcp(args: &[String]) -> Result<(), String> {
         (None, Some(path)) => {
             let mut headless = tanit_mcp::Headless::new(load_checked(path, param_check)?);
             if render_gpu {
+                #[cfg(not(target_arch = "wasm32"))]
                 headless.session.register_render_job_host(tanit_gpu::path::host().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
             }
             Box::new(headless)
@@ -2385,6 +2404,7 @@ fn serve_mcp(
         .map_err(|e| e.to_string())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn serve_mcp_http(
     backend: Box<dyn tanit_mcp::Backend>,
     scope: Option<tanit_engine::io::vfs::PathScope>,
@@ -3102,3 +3122,18 @@ mod dispatch_tests {
         assert!(!names().contains(&"late"));
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+pub const COMMIT: &str = "unknown";
+#[cfg(target_arch = "wasm32")]
+pub const SHORT_COMMIT: &str = "unknown";
+#[cfg(target_arch = "wasm32")]
+pub const BUILD_DATE: &str = "unknown";
+#[cfg(target_arch = "wasm32")]
+pub fn invoked_as_cli() -> bool { false }
+#[cfg(target_arch = "wasm32")]
+pub fn install_kernel() -> Option<&'static str> { None }
+#[cfg(target_arch = "wasm32")]
+pub fn text_arguments<I>(_args: I) -> Result<Vec<String>, String> { Ok(Vec::new()) }
+#[cfg(target_arch = "wasm32")]
+pub fn run() -> std::process::ExitCode { std::process::ExitCode::FAILURE }
