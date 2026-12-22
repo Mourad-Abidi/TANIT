@@ -418,7 +418,7 @@ inherits = "release"
 lto = false
 incremental = true
 
-# The browser build's release profile (apps/solidcraft-web/index.html picks it): every visit
+# The browser build's release profile (apps/tanit-web/index.html picks it): every visit
 # downloads the wasm, so most crates are built for size. The crates below do the geometry, solve
 # sketches and draw the view and the interface, so they stay built for speed. Native builds use
 # `release`.

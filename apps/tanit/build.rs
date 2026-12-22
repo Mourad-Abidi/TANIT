@@ -5,7 +5,7 @@ mod build_stamp;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     build_stamp::stamp();
-    let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/app/windows/exports/solidcraft-executable.ico");
+    let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/app/windows/exports/tanit-executable.ico");
     println!("cargo:rerun-if-changed={}", icon.display());
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../../Cargo.toml");
@@ -20,7 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").ok_or("missing OUT_DIR")?);
     let copy = out.join("tanit.ico");
-    let _ = std::fs::copy(icon, &copy);
+    std::fs::copy(&icon, &copy)?;
     let rc = out.join("tanit.rc");
     let icon_line = format!("1 ICON \"{}\"\n", copy.display().to_string().replace('\\', "/"));
     let version = std::env::var("TANIT_VERSION").unwrap_or_else(|_| std::env::var("CARGO_PKG_VERSION").unwrap_or_default());

@@ -141,18 +141,18 @@ jobs:
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
+      GITHUB_WORKSPACE: /home/runner/work/TANIT/TANIT
     steps:
       - uses: useblacksmith/checkout@v1
       - name: Ensure workspace path symlink for freebsd-vm
         run: |
-          if [ ! -d /home/runner/work ] && [ -d /home/runner/_work ]; then
-            sudo ln -s /home/runner/_work /home/runner/work
-          fi
+          sudo mkdir -p /home/runner/work/TANIT
+          sudo ln -sf /home/runner/_work/TANIT/TANIT /home/runner/work/TANIT/TANIT
       - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         with:
           usesh: true
           mem: 12288
-          envs: "TANIT_VERSION VERSION"
+          envs: "TANIT_VERSION VERSION GITHUB_WORKSPACE"
           prepare: pkg install -y bash curl git pkgconf
           run: |
             curl -sSfL https://sh.rustup.rs | sh -s -- -y --default-toolchain none

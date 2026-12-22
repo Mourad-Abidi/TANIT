@@ -220,12 +220,12 @@ cmd = "cargo xtask wasm"
 
 [tasks.web]
 description = "Serve the web app with trunk at http://127.0.0.1:8781 (release, no autoreload)"
-cwd = "apps/solidcraft-web"
+cwd = "apps/tanit-web"
 cmd = "trunk serve --release --no-autoreload"
 
 [tasks.web-build]
 description = "Build the web app into dist/web (release, with the offline service worker)"
-cwd = "apps/solidcraft-web"
+cwd = "apps/tanit-web"
 cmd = "trunk build --release"
 
 [tasks.web-offline-test]

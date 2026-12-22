@@ -3,7 +3,7 @@
 
 /// Start `work` on a thread called `name`, detached. An error when the operating system gives no
 /// thread: the caller says so, or goes on without the work.
-pub(crate) fn spawn(name: &str, work: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+pub fn spawn(name: &str, work: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
     start(name, work).map(drop)
 }
 
