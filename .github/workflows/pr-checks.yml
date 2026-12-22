@@ -11,11 +11,11 @@ permissions:
 jobs:
   checks:
     name: Check pull request
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       # Run trusted code from the base, including when the PR comes from a fork.
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false

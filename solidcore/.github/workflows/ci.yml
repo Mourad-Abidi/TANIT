@@ -8,12 +8,9 @@ on:
   merge_group:
   workflow_dispatch:
 
-# Every job runs on Blacksmith's hosted runners (blacksmith.sh; ephemeral VMs, sponsored
-# minutes, outside the org's 20-runner cap): pushes to main, every pull request (fork or not)
-# and Run workflow. Builds are cached with actions/cache (Swatinem/rust-cache). To fall back when the sponsorship ends, change the
-# `blacksmith-*` labels back to `ubuntu-latest`. A new push to a PR supersedes the run on its
-# previous head, so cancel it. Runs on main are keyed by commit, so they never queue behind or
-# cancel each other: every merge is checked.
+# Every job runs on GitHub-hosted runners (`ubuntu-latest`). Builds are cached with actions/cache
+# (Swatinem/rust-cache). A new push to a PR supersedes the run on its previous head, so cancel it.
+# Runs on main are keyed by commit, so they never queue behind or cancel each other: every merge is checked.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -38,7 +35,7 @@ jobs:
   # push to main was already tested on the identical tree by the merge queue, so it runs only
   # what publishes main's artifacts (the solids report); everything else is skipped there.
   changes:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.c.outputs.code }}
       full: ${{ steps.c.outputs.full }}
@@ -51,14 +48,14 @@ jobs:
         run: scripts/ci/changes.sh "$EVENT" "$BASE" >> "$GITHUB_OUTPUT"
 
   ci-scripts:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s scripts/ci -p 'test_*.py' -v
       - run: scripts/ci/test-wasm-digest.sh
 
   fmt:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -67,7 +64,7 @@ jobs:
   clippy:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -95,7 +92,7 @@ jobs:
   test:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     env:
       # Tests that read upstream/TestFiles fail instead of skipping when it is missing.
       SOLIDCORE_REQUIRE_UPSTREAM: "1"
@@ -155,7 +152,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: blacksmith-16vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -189,7 +186,7 @@ jobs:
   kernel-rig:
     needs: [changes, build]
     if: needs.changes.outputs.code == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -199,7 +196,7 @@ jobs:
       - name: Kernel rig
         env:
           KERNEL_CASES_REPORT: ${{ github.workspace }}/reports/kernel-rig/table.md
-          # each case in a process of its own, one per vCPU of this job's 4-vCPU runner, with a
+          # each case in a process of its own, one per vCPU of this job's runner, with a
           # CPU-time hang limit
           KERNEL_CASES_JOBS: "4"
         # run as cargo test runs it: from the crate's directory
@@ -220,7 +217,7 @@ jobs:
   wasm:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -235,7 +232,7 @@ jobs:
   rust-version:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -247,7 +244,7 @@ jobs:
   publish-dry-run:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
@@ -258,7 +255,7 @@ jobs:
   deny:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2

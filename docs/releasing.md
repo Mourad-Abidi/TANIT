@@ -225,7 +225,7 @@ another branch is rejected. A rerun must still use an unpublished, untagged vers
 ## Test builds
 
 For a one-off build of any branch, tag, SHA or pull request, without a release: `test-build.yml`
-builds on Blacksmith, unsigned, in about ten minutes, and keeps the result as a workflow artifact
+builds on GitHub Actions, unsigned, in about ten minutes, and keeps the result as a workflow artifact
 for 7 days (`tanit-<shortsha>-<platform>`).
 
 - Actions > Test build > Run workflow: a `ref` (default `main`) and a platform (`windows-portable`,
@@ -506,8 +506,7 @@ that every file came back signed. Without the secret (forks) the jobs build unsi
   <branch> -f draft=false`, then check the Windows jobs' summaries and the `release-assets`
   artifact.
 - SignPath only signs runs whose jobs all ran on GitHub-hosted runners. Every release job now
-  runs on Blacksmith, so SignPath stays off (`WINDOWS_SIGNING=off`) until Azure Artifact Signing
-  replaces it.
+  runs on GitHub Actions runners.
 
 ## Homebrew tap
 

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   prepare:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       x: ${{ steps.v.outputs.asset_version }}
@@ -25,7 +25,7 @@ jobs:
       stable: ${{ steps.v.outputs.stable }}
       label: ${{ steps.v.outputs.status_label }}
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
       - id: v # fails here if the tag and the Cargo.toml version disagree
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
@@ -38,15 +38,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: x86_64, runner: blacksmith-4vcpu-ubuntu-2404, nfpm: x86_64 }
-          - { arch: aarch64, runner: blacksmith-4vcpu-ubuntu-2404-arm, nfpm: arm64 }
+          - { arch: x86_64, runner: ubuntu-latest, nfpm: x86_64 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, nfpm: arm64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
       - name: Install system packages
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
@@ -85,7 +85,7 @@ jobs:
           - { arch: x64, target: x86_64-pc-windows-msvc }
           - { arch: x86, target: i686-pc-windows-msvc }
           - { arch: arm64, target: aarch64-pc-windows-msvc }
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-latest
     timeout-minutes: 240
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
@@ -94,7 +94,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - run: rustup toolchain install
       - run: rustup target add ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -111,13 +111,13 @@ jobs:
   macos:
     needs: prepare
     name: macOS (all three)
-    runs-on: blacksmith-6vcpu-macos-15
+    runs-on: macos-15
     timeout-minutes: 300
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - run: rustup toolchain install
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -136,14 +136,14 @@ jobs:
   freebsd:
     needs: prepare
     name: FreeBSD x86_64
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
       GITHUB_WORKSPACE: /home/runner/work/TANIT/TANIT
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
       - name: Ensure workspace path symlink for freebsd-vm
         run: |
           sudo mkdir -p /home/runner/work/TANIT
@@ -169,13 +169,13 @@ jobs:
   web-and-python:
     needs: prepare
     name: Web zip and Python wheel
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
       TANIT_VERSION: ${{ needs.prepare.outputs.cargo }}
       VERSION: ${{ needs.prepare.outputs.cargo }}
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
@@ -198,7 +198,7 @@ jobs:
   publish:
     needs: [prepare, linux, windows, macos, freebsd, web-and-python] # any failure: nothing is published
     name: Verify and publish
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
@@ -210,7 +210,7 @@ jobs:
       STABLE: ${{ needs.prepare.outputs.stable }}
       LABEL: ${{ needs.prepare.outputs.label }}
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v8
         with:
           pattern: files-*
@@ -237,3 +237,4 @@ jobs:
         run: |
           git tag -f stable
           git push -f origin refs/tags/stable
+
