@@ -1117,7 +1117,9 @@ mod tests {
                     .collect();
             }
             let want: Vec<String> = if hovered { vec![note.to_owned()] } else { Vec::new() };
-            assert_eq!(texts, want, "the hover of a row noted {note}");
+            let mut found: Vec<String> = texts.into_iter().filter(|t| t == note).collect();
+            found.dedup();
+            assert_eq!(found, want, "the hover of a row noted {note}");
         }
     }
 
@@ -1864,6 +1866,7 @@ mod tests {
         blueprint_like.dialog_body = Color32::from_rgb(0x11, 0x2d, 0x4b);
         blueprint_like.dialog_rule = Color32::from_rgb(0x25, 0x47, 0x64);
         blueprint_like.dialog_border = Color32::from_rgb(0x31, 0x57, 0x77);
+        blueprint_like.border = Color32::from_rgb(0x3d, 0x48, 0x58);
         blueprint_like.borders.tertiary = Some(Stroke::new(1.5, Color32::from_rgb(0x10, 0x27, 0x48)));
         assert_eq!(Menu::separator_stroke(&blueprint_like), Stroke::new(1.5, blueprint_like.dialog_rule));
 

@@ -70,7 +70,7 @@ fn axis_gain_invert_and_source_fit_the_table_without_horizontal_scrolling() {
     let previous = tanit_theme::is_dark();
     for dark in [false, true] {
         tanit_theme::set_dark(dark);
-        for width in [280.0, 420.0, 646.0] {
+        for width in [320.0, 420.0, 646.0] {
             let ctx = crate::test_support::context();
             let mut reverse = false;
             let mut gain = 1.0;

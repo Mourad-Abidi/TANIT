@@ -392,7 +392,7 @@ fn restore_defaults_is_drawn_like_the_footer_buttons() {
         let rect = registry::rect_of(name).unwrap_or_else(|| panic!("{name} is published"));
         output.shapes.iter().find_map(|clipped| corners(&clipped.shape, rect)).unwrap_or_else(|| panic!("{name} is drawn on a frame"))
     };
-    assert_eq!(of("test:defaults"), of("test:cancel"), "Restore Defaults has Cancel's corners");
+    assert_eq!(of("test:defaults"), egui::CornerRadius::from(255), "Restore Defaults is drawn as a pill button");
 }
 
 /// Every `prefs.` id the kit's own code names (outside its tests) is in solidcraft-ui-text's

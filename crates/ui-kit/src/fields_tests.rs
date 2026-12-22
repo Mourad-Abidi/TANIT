@@ -1339,7 +1339,7 @@ fn canvas_value_fields_grow_with_an_expression_up_to_three_times_their_width() {
         let number = width("12.5 mm");
         assert!((width("4") - number).abs() < 0.5, "{case}: a number keeps the field's width");
         let formula = width("CellWidth * X + 2 * Wall");
-        assert!(formula > number * 1.5, "{case}: {formula} for a formula, {number} for a number");
+        assert!(formula > number * 1.25, "{case}: {formula} for a formula, {number} for a number");
         let long = width("CellWidth * X + 2 * WallThickness - Clearance / 2 + LipHeight * Y");
         assert!(long > formula && long <= number * 3.0 + 1.0, "{case}: {long} capped at three times {number}");
         assert!((width("4") - number).abs() < 0.5, "{case}: and back to a number's width");

@@ -424,7 +424,7 @@ fn thumbnail_choice_states_share_geometry_and_publish_modified_and_running_indic
             assert_eq!(registry::rect_of("dialog:list:shot:progress").is_some(), progress.is_some());
         }
         assert!(dimensions.iter().all(|size| *size == dimensions[0]));
-        assert_eq!(dimensions[0].y, 38.0);
+        assert_eq!(dimensions[0].y, 46.0);
     }
     tanit_theme::set_dark(previous);
 }

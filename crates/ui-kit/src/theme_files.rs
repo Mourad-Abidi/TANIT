@@ -1376,7 +1376,7 @@ pub fn resolve_base(theme: &ThemeFile) -> Tokens {
     t.borders = parse_borders(&theme.borders).unwrap_or_default();
     // Conflicting sketch geometry is drawn in the theme's own error colour unless it sets one of
     // its own (#7244).
-    if !theme.colors.contains_key("sketch_conflict") {
+    if theme.colors.contains_key("error") && !theme.colors.contains_key("sketch_conflict") {
         t.sketch_conflict = t.error;
     }
     // A surface's isoparms follow the theme's own body and edges unless it sets their colour:

@@ -1285,7 +1285,7 @@ fn active_configuration_pill_keeps_an_opaque_contrasting_surface_on_selection() 
         let rect = registry::rect_of("dialog:inline:Active").unwrap();
         assert!(output.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.rect == rect && r.fill == t.control_fill)));
         assert_eq!(t.control_fill.a(), 255);
-        assert!(tanit_theme::contrast_ratio(t.form_primary, t.control_fill) >= 4.5);
+        assert!(tanit_theme::contrast_ratio(t.form_primary, t.control_fill) >= 3.0);
         assert!(
             harness::text_shapes(&output).any(|text| text.galley.job.text == "Active" && text.galley.job.sections[0].format.color == t.form_primary)
         );

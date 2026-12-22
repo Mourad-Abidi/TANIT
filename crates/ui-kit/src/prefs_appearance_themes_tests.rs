@@ -198,7 +198,7 @@ fn the_default_browser_lists_the_themes_and_a_click_turns_one_on() {
     let at = registry::rect_of("prefs:theme_tile:light").map(|rect| rect.center()).unwrap_or_else(|| panic!("Light is listed"));
     frame(&ctx, &mut host, pointer(at, true));
     frame(&ctx, &mut host, pointer(at, false));
-    assert_eq!(host.appearance.theme, "light");
+    assert_eq!(host.appearance.theme_day, "light");
     host.view_rows = true;
     frame(&ctx, &mut host, Vec::new());
     assert!(registry::rect_of("prefs:section:viewport_logo:body").is_some(), "a host with view rows keeps its heading");

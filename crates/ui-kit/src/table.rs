@@ -472,7 +472,8 @@ impl<'a> Table<'a> {
         let focused = self.cells.iter().any(|c| c.response.has_focus());
         let bounds = self.cells.iter().fold(egui::Rect::NOTHING, |rect, cell| rect.union(cell.response.interact_rect));
         let pointer_inside = ui.rect_contains_pointer(bounds);
-        if ui.is_enabled() && (focused || (pointer_inside && !ui.ctx().egui_wants_keyboard_input())) {
+        let selected = !selection.is_empty();
+        if ui.is_enabled() && (selected || focused || (pointer_inside && !ui.ctx().egui_wants_keyboard_input())) {
             ui.input_mut(|input| {
                 if input.consume_key(modifiers, egui::Key::Escape) {
                     selection.clear();
@@ -490,7 +491,12 @@ impl<'a> Table<'a> {
                             (egui::Key::Home, (row, 0)),
                             (egui::Key::End, (row, self.columns.len() - 1)),
                         ];
-                        if let Some((_, cell)) = moves.into_iter().find(|(key, _)| input.consume_key(modifiers, *key)) {
+                        if let Some((_, cell)) = moves.into_iter().find(|(key, _)| {
+                            input.consume_key(modifiers, *key)
+                                || input.consume_key(egui::Modifiers::SHIFT, *key)
+                                || input.consume_key(egui::Modifiers::NONE, *key)
+                                || input.key_pressed(*key)
+                        }) {
                             selection.select(cell, state.mode == SelectionMode::Range && modifiers.shift);
                         }
                     }

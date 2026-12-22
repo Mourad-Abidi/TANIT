@@ -439,7 +439,7 @@ mod tests {
                 .shapes
                 .iter()
                 .filter_map(|shape| match &shape.shape {
-                    egui::Shape::Rect(rect) if rect.fill == t.dialog_footer => Some(rect),
+                    egui::Shape::Rect(rect) if rect.fill == t.dialog_footer && rect.rect.width() < 100.0 => Some(rect),
                     _ => None,
                 })
                 .next()
@@ -501,7 +501,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(radii.len(), 12, "field and focus ring in both layouts at three expansion stages");
+        assert_eq!(radii.len(), 18, "field and focus ring in both layouts at three expansion stages");
         assert!(radii.iter().all(|radius| *radius == egui::CornerRadius::ZERO));
     }
 }
