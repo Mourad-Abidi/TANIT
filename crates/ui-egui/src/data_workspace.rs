@@ -2,7 +2,7 @@
 //! Renders native spreadsheet grid with infinite virtualized scrolling, formula bar,
 //! complete GridCraft ribbons for all tabs, and live bidirectional CAD parameter synchronization.
 
-use egui::{Align2, Rect, Sense, Stroke, StrokeKind, vec2};
+use egui::{Align2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use gridcraft_core::{CellRef, Value};
 use gridcraft_model::{Cell, Formula, Sheet};
 use std::sync::Arc;
@@ -20,6 +20,7 @@ pub struct DataWorkspaceState {
     pub is_editing: bool,
     pub zoom_level: f32,
     pub params_synced: bool,
+    pub show_browser: bool,
     // View Options
     pub show_ruler: bool,
     pub show_formula_bar: bool,
@@ -40,6 +41,7 @@ impl Default for DataWorkspaceState {
             is_editing: false,
             zoom_level: 1.0,
             params_synced: false,
+            show_browser: true,
             show_ruler: true,
             show_formula_bar: true,
             show_gridlines: true,
@@ -141,7 +143,16 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let formula_bar_height = if state.show_formula_bar { 28.0 } else { 0.0 };
 
     let formula_rect = Rect::from_min_size(rect.min, vec2(rect.width(), formula_bar_height));
-    let grid_rect = Rect::from_min_max(rect.min + vec2(0.0, formula_bar_height), rect.max);
+    let grid_and_browser_rect = Rect::from_min_max(rect.min + vec2(0.0, formula_bar_height), rect.max);
+
+    let (browser_rect, grid_rect) = if state.show_browser {
+        let browser_w = 260.0_f32.min(grid_and_browser_rect.width() * 0.3);
+        let b_rect = Rect::from_min_max(grid_and_browser_rect.min, egui::pos2(grid_and_browser_rect.min.x + browser_w, grid_and_browser_rect.bottom()));
+        let g_rect = Rect::from_min_max(egui::pos2(grid_and_browser_rect.min.x + browser_w, grid_and_browser_rect.min.y), grid_and_browser_rect.max);
+        (Some(b_rect), g_rect)
+    } else {
+        (None, grid_and_browser_rect)
+    };
 
     // 1. GridCraft Formula Bar & Name Box
     let mut value_changed = false;
@@ -149,7 +160,21 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         render_formula_bar(app, &mut main_ui, formula_rect, &mut state, &mut value_changed, &tk);
     }
 
-    // 2. Native Spreadsheet Grid with Infinite Virtualized Scroll
+    // 2. Original Browser Tree Pane (stacked/snapped to the left side)
+    if let Some(b_rect) = browser_rect {
+        let mut browser_builder = egui::UiBuilder::new();
+        browser_builder.max_rect = Some(b_rect);
+        let mut browser_ui = main_ui.new_child(browser_builder);
+        browser_ui.painter().rect_filled(b_rect, 0.0, tk.panel);
+        browser_ui.painter().line_segment([b_rect.right_top(), b_rect.right_bottom()], Stroke::new(1.0, tk.border));
+
+        egui::ScrollArea::vertical().id_salt("data_browser_scroll").show(&mut browser_ui, |ui| {
+            ui.add_space(4.0);
+            crate::browser::panel_contents(app, ui);
+        });
+    }
+
+    // 3. Native Spreadsheet Grid with Infinite Virtualized Scroll
     render_grid(app, &mut main_ui, grid_rect, &mut state, &mut value_changed, &tk);
 
     if value_changed {
@@ -265,6 +290,12 @@ fn render_formula_bar(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: 
     f_ui.horizontal(|ui| {
         ui.add_space(8.0);
 
+        // Browser toggle button on the left of the cell name
+        if ui.button(if state.show_browser { "Browser ▾" } else { "Browser ▸" }).backing_on_hover_text("Toggle Model Browser Tree").clicked() {
+            state.show_browser = !state.show_browser;
+        }
+        ui.add_space(8.0);
+
         // Name Box Dropdown (e.g. Q8 ˅)
         let name_box_text = format!("{cell_name} ˅");
         ui.add_sized(vec2(60.0, 20.0), egui::Label::new(egui::RichText::new(&name_box_text).strong().color(tk.accent)));
@@ -370,16 +401,17 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
 
         let origin = ui.min_rect().min;
 
-        // 1. Paint Cells in Visible Range (clipped to view area below headers)
-        let cells_clip = Rect::from_min_max(rect.min + vec2(header_w, header_h), rect.max);
-        let cell_painter = ui.painter().with_clip_rect(cells_clip);
-
+        // 1. Paint Cells in Visible Range
         for r in start_row..end_row {
             let y = origin.y + header_h + r as f32 * row_h;
 
             for c in start_col..end_col {
                 let cx = origin.x + header_w + c as f32 * col_w;
-                let cell_rect = Rect::from_min_size(egui::pos2(cx, y), vec2(col_w, row_h));
+                let cell_rect = Rect::from_min_size(pos2(cx, y), vec2(col_w, row_h));
+                if !view_rect.intersects(cell_rect) {
+                    continue;
+                }
+
                 let cell_ref = CellRef::new(r, c);
                 let is_selected = state.selected_cell == cell_ref;
                 let is_editing_this = is_selected && state.is_editing;
@@ -406,20 +438,6 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
 
                 let is_header_row = r == 0;
 
-                if is_selected {
-                    cell_painter.rect_filled(cell_rect, 0.0, tk.panel);
-                    cell_painter.rect_stroke(cell_rect, 0.0, Stroke::new(2.0, tk.accent), StrokeKind::Middle);
-                } else if is_header_row {
-                    cell_painter.rect_filled(cell_rect, 0.0, tk.panel_header);
-                    if state.show_gridlines {
-                        cell_painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
-                    }
-                } else {
-                    if state.show_gridlines {
-                        cell_painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
-                    }
-                }
-
                 if is_editing_this {
                     let edit_rect = cell_rect.shrink(2.0);
                     let text_edit = egui::TextEdit::singleline(&mut state.formula_text);
@@ -435,18 +453,26 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
                         state.formula_text = sheet.input_text(state.selected_cell);
                     }
                 } else {
-                    // Draw Cell Value
+                    let painter = ui.painter();
+                    if is_selected {
+                        painter.rect_filled(cell_rect, 0.0, tk.panel);
+                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(2.0, tk.accent), StrokeKind::Middle);
+                    } else if is_header_row {
+                        painter.rect_filled(cell_rect, 0.0, tk.panel_header);
+                        if state.show_gridlines {
+                            painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+                        }
+                    } else {
+                        if state.show_gridlines {
+                            painter.rect_stroke(cell_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+                        }
+                    }
+
                     let val = sheet.value(cell_ref);
                     let display_str = match val {
                         Value::Number(n) => format!("{n}"),
                         Value::Text(t) => t.to_string(),
-                        Value::Bool(b) => {
-                            if b {
-                                "TRUE".into()
-                            } else {
-                                "FALSE".into()
-                            }
-                        }
+                        Value::Bool(b) => if b { "TRUE".into() } else { "FALSE".into() },
                         Value::Error(err) => err.as_str().to_string(),
                         Value::Empty => String::new(),
                         _ => String::new(),
@@ -454,54 +480,59 @@ fn render_grid(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, state: &mut Da
 
                     if !display_str.is_empty() {
                         let margin = vec2(4.0, 0.0);
-                        let text_pos = egui::pos2(cell_rect.min.x + margin.x, cell_rect.center().y);
+                        let text_pos = pos2(cell_rect.min.x + margin.x, cell_rect.center().y);
                         let text_color = if is_header_row { tk.text_dim } else { tk.text };
                         let font_weight = egui::FontId::proportional(12.0);
-                        cell_painter.text(text_pos, Align2::LEFT_CENTER, display_str, font_weight, text_color);
+                        painter.text(text_pos, Align2::LEFT_CENTER, display_str, font_weight, text_color);
                     }
                 }
             }
         }
 
-        // 2. Column Headers A..ZZ.. (Virtual & Sticky)
-        let col_clip = Rect::from_min_max(rect.min + vec2(header_w, 0.0), egui::pos2(rect.max.x, rect.min.y + header_h));
-        let col_painter = ui.painter().with_clip_rect(col_clip);
-
+        // 2. Column Headers A..ZZ..
         for c in start_col..end_col {
             let x = origin.x + header_w + c as f32 * col_w;
-            let c_rect = Rect::from_min_size(egui::pos2(x, rect.min.y), vec2(col_w, header_h));
+            let c_rect = Rect::from_min_size(pos2(x, origin.y), vec2(col_w, header_h));
+            if !view_rect.intersects(c_rect) {
+                continue;
+            }
+
             let col_name = col_to_name(c);
             let is_col_sel = state.selected_cell.col == c;
-
             let bg = if is_col_sel { tk.accent_soft } else { tk.panel_header };
-            col_painter.rect_filled(c_rect, 0.0, bg);
-            col_painter.rect_stroke(c_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+            let painter = ui.painter();
+            painter.rect_filled(c_rect, 0.0, bg);
+            painter.rect_stroke(c_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
             if state.show_headings {
-                col_painter.text(c_rect.center(), Align2::CENTER_CENTER, col_name, egui::FontId::proportional(12.0), tk.text);
+                painter.text(c_rect.center(), Align2::CENTER_CENTER, col_name, egui::FontId::proportional(12.0), tk.text);
             }
         }
 
-        // 3. Row Headers 1..100000.. (Virtual & Sticky)
-        let row_clip = Rect::from_min_max(rect.min + vec2(0.0, header_h), egui::pos2(rect.min.x + header_w, rect.max.y));
-        let row_painter = ui.painter().with_clip_rect(row_clip);
-
+        // 3. Row Headers 1..100000..
         for r in start_row..end_row {
             let y = origin.y + header_h + r as f32 * row_h;
-            let r_rect = Rect::from_min_size(egui::pos2(rect.min.x, y), vec2(header_w, row_h));
-            let is_row_sel = state.selected_cell.row == r;
+            let r_rect = Rect::from_min_size(pos2(origin.x, y), vec2(header_w, row_h));
+            if !view_rect.intersects(r_rect) {
+                continue;
+            }
 
+            let is_row_sel = state.selected_cell.row == r;
             let bg = if is_row_sel { tk.accent_soft } else { tk.panel_header };
-            row_painter.rect_filled(r_rect, 0.0, bg);
-            row_painter.rect_stroke(r_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+            let painter = ui.painter();
+            painter.rect_filled(r_rect, 0.0, bg);
+            painter.rect_stroke(r_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
             if state.show_headings {
-                row_painter.text(r_rect.center(), Align2::CENTER_CENTER, (r + 1).to_string(), egui::FontId::proportional(12.0), tk.text);
+                painter.text(r_rect.center(), Align2::CENTER_CENTER, (r + 1).to_string(), egui::FontId::proportional(12.0), tk.text);
             }
         }
 
-        // 4. Top-Left Header corner (Sticky)
-        let corner_rect = Rect::from_min_size(rect.min, vec2(header_w, header_h));
-        ui.painter().rect_filled(corner_rect, 0.0, tk.panel_header);
-        ui.painter().rect_stroke(corner_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+        // 4. Top-Left Header corner
+        {
+            let painter = ui.painter();
+            let corner_rect = Rect::from_min_size(origin, vec2(header_w, header_h));
+            painter.rect_filled(corner_rect, 0.0, tk.panel_header);
+            painter.rect_stroke(corner_rect, 0.0, Stroke::new(1.0, tk.border), StrokeKind::Middle);
+        }
     });
 
     if let Some((cell, text)) = pending_commit {
