@@ -10441,14 +10441,13 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
         }
         let m = if outlines { shown(b) } else { drawn(b) };
         let use_outlines = outlines && has_pickable_outline(&m);
-        let base = body_color(&s.doc, b).unwrap_or(t.body);
-        let k = t.hover_face_lift;
-        let hover_col = [base.r().saturating_add(k), base.g().saturating_add(k), base.b().saturating_add(k), 255];
+        let hover_edge_col = crate::prefs::hover_edge_color(&app.preferences, &t);
+        let hover_overlay = [hover_edge_col.r(), hover_edge_col.g(), hover_edge_col.b(), 35];
         let selected_body = selected_whole.contains(b.name.as_str());
         if !selected_body && !use_outlines {
             // A whole body the model draws from a plan is lit by redrawing the plan's own
             // evaluated triangles, not by building every triangle again (see `highlight_plan`).
-            let lit = WholeBody { selected: false, colour: hover_col, alone: hovered_whole.len() == 1 };
+            let lit = WholeBody { selected: false, colour: hover_overlay, alone: hovered_whole.len() == 1 };
             if whole && gpu_lit(b) && light_whole_body(app, b, &active_bodies, lit, &body_slots, &mut feedback, &mut hover_instances) {
                 // Drawn again from what the model already has on the GPU.
             } else {
@@ -10459,7 +10458,7 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                     let f = f as usize;
                     hovered_faces.contains(&f) && selected_faces.is_none_or(|s| !s.contains(&f))
                 };
-                mesh_tris(&mut feedback, &lit, hover_col, true, keeps);
+                mesh_tris(&mut feedback, &lit, hover_overlay, true, keeps);
             }
         }
         // A whole body's edges: the model's own lines, drawn again (see `highlight_edges`).
@@ -10536,7 +10535,8 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
         }
         Some(Hit::Face { body, index, .. }) if !crate::selection_mode::lights_whole(app) && body_hover.as_ref() != Some(body) && !replaced(body) => {
             if let Some(b) = st.body(body).filter(|_| app.display_opacity(body) > 0.0) {
-                let k = t.hover_face_lift;
+                let hover_edge_col = crate::prefs::hover_edge_color(&app.preferences, &t);
+                let hover_overlay = [hover_edge_col.r(), hover_edge_col.g(), hover_edge_col.b(), 35];
                 let m = if outlines { shown(b) } else { drawn(b) };
                 let patch = m.surface_patch(*index);
                 let face_selected = |fi: usize| items.iter().any(|x| matches!(x, Sel::Face { body: b, index: i, .. } if b == body && *i == fi));
@@ -10554,12 +10554,6 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                     && own.is_some_and(|slots| hover_face_instances.add(app, b, slots.face(*index)));
                 if draw_fill && !reused {
                     let lit = shown(b);
-                    // Otherwise it is lit in the colour the model draws it in: its own look, else the
-                    // component's colour when colouring by component, else the body's.
-                    let preview_doc = crate::dialogs_motion::preview_doc(app);
-                    let doc = preview_doc.as_deref().unwrap_or(&app.session.doc);
-                    let resolved = resolve_appearance(app, doc, b);
-                    let base = resolved.component.or(resolved.body).unwrap_or(Tokens::get().body);
                     for &f in patch.iter().filter(|f| !face_selected(**f)) {
                         match own {
                             Some(slots) => {
@@ -10567,12 +10561,11 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                                 mesh_faces(&lit, |t| t as usize == f, |p, n| feedback.hover_face_tri(p, n, slot));
                             }
                             None => {
-                                let c = resolved.face_looks.get(&f).map_or(base, |l| Color32::from_rgb(l.color[0], l.color[1], l.color[2]));
                                 face_tris(
                                     &mut feedback,
                                     &lit,
                                     f,
-                                    [c.r().saturating_add(k), c.g().saturating_add(k), c.b().saturating_add(k), 255],
+                                    hover_overlay,
                                     true,
                                 );
                             }
@@ -11413,9 +11406,9 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
                 let e = proj.cam.eye().to_f32();
                 [e[0], e[1], e[2], if proj.cam.fov > 0.0 { 1.0 } else { 0.0 }]
             },
-            // Whole-body highlights redraw the model's own plan triangles: the hover lifts each
-            // body's colour the same amount `mesh_tris` used to, and a selection replaces it.
-            hover_tint: [f32::from(t.hover_face_lift) / 255.0; 3],
+            // Whole-body highlights redraw the model's own plan triangles; the hover tint is kept
+            // at zero so hovering over a solid retains baseline surface illumination.
+            hover_tint: [0.0; 3],
             selection_tint: {
                 let c = t.body_selected;
                 [f32::from(c.r()) / 255.0, f32::from(c.g()) / 255.0, f32::from(c.b()) / 255.0]
@@ -18604,7 +18597,7 @@ mod tests {
         h.app.run("solid.box", json!({"length": 40, "width": 30, "height": 20})).unwrap();
         h.app.cam = tanit_engine::view::home_camera(&h.app.session).unwrap();
         for dark in [false, true, false] {
-            h.app.ui.dark = dark;
+            h.call("ui.prefs", json!({"theme": if dark { "dark" } else { "light" }}));
             let img = crate::control::view_rgba(&h.app, 160, 120).unwrap();
             // The top row's most common colour: the background's top.
             let mut counts = std::collections::HashMap::new();
@@ -22905,7 +22898,8 @@ mod tests {
         let mut copy = lit.clone().merged();
         copy.lit_edges.clear();
         let t = Tokens::get();
-        let colours = EdgeColours::new(&mut copy, t.hover_edge, t.hover_edge_halo);
+        let hover_edge_col = crate::prefs::hover_edge_color(&app.preferences, &t);
+        let colours = EdgeColours::new(&mut copy, hover_edge_col, t.hover_edge_halo);
         let mesh = drawn_mesh(&app, &app_body(&app, "Plate"));
         for (i, e) in mesh.edges.iter().enumerate().filter(|(i, _)| mesh.edge_pickable(*i)) {
             assert!(mesh.shaded_edge_visible(i), "a box draws every edge it can pick");
