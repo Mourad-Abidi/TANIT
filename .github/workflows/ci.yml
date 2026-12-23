@@ -78,8 +78,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
       - run: cargo xtask package-includes
 
-  tests:
-    name: Workspace Tests
+  build-test-archive:
+    name: Build Test Archive
     needs: repo-checks
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -99,8 +99,42 @@ jobs:
           sudo swapon /swap2
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --workspace --profile ci
-      - run: cargo test --doc
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Build Nextest Archive
+        run: cargo nextest archive --cargo-profile ci --archive-file tests.tar.zst
+      - name: Upload Test Archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextest-archive
+          path: tests.tar.zst
+          retention-days: 1
+      - name: Run Doc Tests
+        run: cargo test --doc
+
+  test-shards:
+    name: Test Shard (${{ matrix.shard }}/3)
+    needs: build-test-archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Download Test Archive
+        uses: actions/download-artifact@v4
+        with:
+          name: nextest-archive
+      - name: Run Sharded Tests
+        run: cargo nextest run --archive-file tests.tar.zst --partition hash:${{ matrix.shard }}/3 --profile ci
 
   wasm-web:
     name: WASM & Web Offline Tests
