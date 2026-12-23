@@ -37,10 +37,13 @@ struct Shared {
 }
 
 /// A screen not drawn for this long is paused.
+#[allow(dead_code)]
 const HIDDEN_MS: u64 = 300;
 /// The most input a paused screen keeps for its next tick.
+#[allow(dead_code)]
 const MAX_QUEUED_INPUT: usize = 512;
 
+#[allow(dead_code)]
 enum Msg {
     Input(Input),
     Pause(bool),

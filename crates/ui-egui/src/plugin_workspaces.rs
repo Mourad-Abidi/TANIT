@@ -101,6 +101,7 @@ pub(crate) fn panel_instance(plugin: &plugins::Plugin, panel: &str) -> Option<In
     crate::panel_runtime::plugin_instance(&plugin.id, declared).ok()
 }
 
+#[allow(dead_code)]
 pub(crate) fn discovered(app: &mut SolveApp, plugins: &[plugins::Plugin]) {
     app.plugin_workspaces.items = plugins
         .iter()

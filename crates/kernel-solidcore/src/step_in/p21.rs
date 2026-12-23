@@ -91,6 +91,7 @@ pub fn with_memory_to_spare<R>(bytes: usize, f: impl FnOnce() -> R) -> R {
 
 /// Half of `total`, or of a container's limit when that is lower; no limit when the machine
 /// reports no memory at all.
+#[allow(dead_code)]
 fn share_of(total: u64, container: Option<u64>) -> usize {
     let memory = total.min(container.unwrap_or(u64::MAX));
     if memory == 0 {

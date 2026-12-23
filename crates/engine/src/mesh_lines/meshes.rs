@@ -23,6 +23,7 @@ pub(crate) const WORKERS: usize = 8;
 #[cfg(target_arch = "wasm32")]
 pub(crate) const WORKERS: usize = 1;
 /// The most threads [`every_core`] gives.
+#[allow(dead_code)]
 const MOST_CORES: usize = 64;
 
 /// The threads work that holds nothing past its own item runs on: every core the process may use,

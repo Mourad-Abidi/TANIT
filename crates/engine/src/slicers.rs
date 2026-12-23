@@ -341,6 +341,7 @@ pub(crate) static TEST_BUSCTL: std::sync::Mutex<Option<String>> = std::sync::Mut
 pub(crate) static TEST_READY_LIMIT: std::sync::Mutex<Option<std::time::Duration>> = std::sync::Mutex::new(None);
 
 /// How long a started slicer is waited for: [`READY_LIMIT`].
+#[allow(dead_code)]
 pub(crate) fn ready_limit() -> std::time::Duration {
     #[cfg(test)]
     if let Some(made_up) = *TEST_READY_LIMIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {

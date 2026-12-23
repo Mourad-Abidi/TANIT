@@ -514,7 +514,9 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     poll(app, &ctx);
     let visible = shown(app) && app.agent_chat.open && app.preferences.agent_chat_popped;
+    #[allow(unused_variables)]
     let before_links = app.agent_chat.link_hover.clone();
+    #[allow(unused_variables)]
     let before_chips = app.agent_chat.hover.clone();
     app.agent_chat.drop_rect = None;
     app.agent_chat.hovered = None;

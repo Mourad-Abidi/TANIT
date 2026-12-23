@@ -1988,6 +1988,7 @@ pub(crate) enum SigningKeys {
 }
 
 /// Why listing GnuPG keys failed. The page turns these into sentences in the user's language.
+#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub(crate) enum SigningKeysError {
     /// GnuPG is not installed here.

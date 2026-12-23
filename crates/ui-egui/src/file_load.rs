@@ -147,6 +147,7 @@ pub struct Request {
     pub(crate) configuration_document: Option<Arc<Document>>,
     /// Whether this queued request belongs to a confined caller acting on the active design, so
     /// `start` re-checks the shown design's path against `scope` before running (#26031).
+    #[allow(dead_code)]
     pub confined_active_design: bool,
     /// Control-channel cancellation ticket so `control.cancel` / disconnect can stop this load.
     pub(crate) ticket: Option<Arc<tanit_control::Ticket>>,
@@ -2365,6 +2366,7 @@ pub(crate) fn show_refusal(app: &mut SolveApp, ctx: &egui::Context) {
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn interactive_import_prompt(request: &Request) -> bool {
     request.kind == Kind::Open && request.reply.is_none() && request.scope.is_none() && request.chat_turn.is_none()
 }

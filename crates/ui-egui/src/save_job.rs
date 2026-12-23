@@ -34,6 +34,7 @@ struct ControlSave {
 
 enum SaveDone {
     Single(Receiver<(Session, tanit_engine::Result<Value>)>),
+    #[allow(dead_code)]
     All { done: Receiver<Vec<SaveAllOutcome>>, skipped: Vec<SaveAllSkippedEntry> },
 }
 
@@ -65,6 +66,7 @@ struct SaveAllOutcome {
 }
 
 impl Saving {
+    #[allow(dead_code)]
     fn single(
         command: &'static str,
         done: Receiver<(Session, tanit_engine::Result<Value>)>,

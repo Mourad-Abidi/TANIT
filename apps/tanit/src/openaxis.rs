@@ -128,6 +128,7 @@ impl OpenAxis {
     }
 
     /// Whether the ball is the 3D mouse read now, so the 3D mouse reader waits.
+    #[allow(dead_code)]
     pub fn reads_3d_mouse(&self) -> bool {
         lock(&self.shared).is_some_and(|shared| shared.reading(Instant::now()).is_some())
     }

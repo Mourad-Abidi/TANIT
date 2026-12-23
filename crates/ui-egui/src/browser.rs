@@ -1573,6 +1573,7 @@ pub(crate) struct Actions {
 
 impl Actions {
     /// The menu a row asked for, taken so it is opened once.
+    #[allow(dead_code)]
     pub(crate) fn take_menu(&mut self) -> Option<(Pos2, Target)> {
         self.menu.take()
     }

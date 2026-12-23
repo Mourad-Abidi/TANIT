@@ -438,6 +438,7 @@ struct NetCopies {
 }
 
 /// [`NetCopies`]'s data, with a number no other seed has (a worker's net is kept by it).
+#[allow(dead_code)]
 struct NetSeed {
     id: u64,
     net: Nurbs,

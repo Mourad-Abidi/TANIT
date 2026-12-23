@@ -74,6 +74,7 @@ pub(crate) fn runs_plugin_code(session: &tanit_engine::Session, method: &str, pa
 pub const MAX_DISABLED: usize = 256;
 /// The most chosen background pictures kept in the preferences, and the longest path of one.
 pub const MAX_PICTURES: usize = 64;
+#[allow(dead_code)]
 pub const MAX_PICTURE_PATH: usize = 1024;
 /// `plugin.json` larger than this is refused.
 const MAX_MANIFEST_BYTES: u64 = tanit_engine::plugin::MAX_MANIFEST_BYTES as u64;
@@ -546,6 +547,7 @@ struct JobInfo {
 }
 
 static RUNNING_JOBS: std::sync::Mutex<Vec<JobInfo>> = std::sync::Mutex::new(Vec::new());
+#[allow(dead_code)]
 static JOB_KEYS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// The running package jobs as the control channel lists them: never their parameters, only the

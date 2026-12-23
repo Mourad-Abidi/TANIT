@@ -497,6 +497,7 @@ pub(super) fn show_model_preview(app: &mut SolveApp) {
 }
 /// Preparation owns the same live-release priority as an explicit final. The
 /// original pending/running owners stay here until their release acknowledgements.
+#[allow(dead_code)]
 pub(super) fn suspend_for_preparation(app: &mut SolveApp) {
     let state = &mut app.render_workspace.live;
     state.cancel_work();
@@ -506,6 +507,7 @@ pub(super) fn suspend_for_preparation(app: &mut SolveApp) {
     state.poll_capture();
     state.reap_draining();
 }
+#[allow(dead_code)]
 pub(super) fn preparation_ready(app: &SolveApp) -> bool {
     let state = &app.render_workspace.live;
     state.pending.is_none() && state.running.is_none() && state.draining.is_empty()

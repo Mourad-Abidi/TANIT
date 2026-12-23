@@ -459,6 +459,7 @@ pub(crate) fn presented(ui: &Ui) -> bool {
 }
 
 /// The presentations drawn so far this frame.
+#[allow(dead_code)]
 pub(crate) fn presented_owners(app: &SolveApp) -> Vec<ContentOwner> {
     app.tree.content.owners.iter().filter(|(_, state)| state.presented).map(|(owner, _)| *owner).collect()
 }
@@ -466,6 +467,7 @@ pub(crate) fn presented_owners(app: &SolveApp) -> Vec<ContentOwner> {
 /// The menu a row asked for in a presentation drawn after `before` was taken: a panel in its own
 /// OS window, which is drawn after the frame's [`finalize`] has opened the other rows' menus
 /// (#19364). The next frame's [`begin`] would drop the request, so its window opens it.
+#[allow(dead_code)]
 pub(crate) fn take_late_menu(app: &mut SolveApp, before: &[ContentOwner]) -> Option<(egui::Pos2, crate::context_menu::Target)> {
     let session = app.session.uid;
     app.tree

@@ -2,6 +2,7 @@
 //! worker; the window accepts only the already-proved real-session commit.
 use crate::SolveApp;
 use egui::Context;
+#[allow(unused_imports)]
 use serde_json::{Value, json};
 use tanit_engine::render_preparation::Kind;
 

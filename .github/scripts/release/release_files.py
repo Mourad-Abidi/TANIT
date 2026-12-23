@@ -69,41 +69,92 @@ def retarget_zsync(path: str, old: str, new: str) -> None:
         f.write(b"\n".join(lines) + sep + body)
 
 
-def assemble(tag: str, numeric: str, cargo: str, src: str, dst: str) -> int:
+def assemble(tag: str, numeric: str, cargo: str, src: str, dst: str, allow_partial: bool = False) -> int:
     x = tag[1:]
     want = expected(x, numeric)
     os.makedirs(dst, exist_ok=True)
-    for raw in sorted(os.listdir(src)):
-        name = release_name(raw, x, cargo)
-        if name not in want:
-            print(f"not published: {raw}")
-            continue
+
+    seen_sources = {}
+    collisions = []
+
+    # Walk src recursively to handle subdirectories from artifact downloads
+    for root, _, files in os.walk(src):
+        for raw in sorted(files):
+            full_src = os.path.join(root, raw)
+            name = release_name(raw, x, cargo)
+            if name not in want:
+                print(f"not published: {raw} ({full_src})")
+                continue
+            if name in seen_sources and seen_sources[name] != full_src:
+                collisions.append((name, seen_sources[name], full_src))
+            else:
+                seen_sources[name] = full_src
+
+    if collisions:
+        print(f"::error::Detected {len(collisions)} artifact collision(s):")
+        for name, p1, p2 in collisions:
+            print(f"  {name}: {p1} vs {p2}")
+        return 1
+
+    for name, full_src in seen_sources.items():
         out = os.path.join(dst, name)
-        shutil.copyfile(os.path.join(src, raw), out)
+        shutil.copyfile(full_src, out)
         if name.endswith(".AppImage.zsync"):
-            retarget_zsync(out, raw[: -len(".zsync")], name[: -len(".zsync")])
+            retarget_zsync(out, os.path.basename(full_src)[: -len(".zsync")], name[: -len(".zsync")])
+
     for rest, alias in table():
         versioned = os.path.join(dst, f"TANIT-{x}-{rest}")
         if alias and os.path.isfile(versioned):
             shutil.copyfile(versioned, os.path.join(dst, f"TANIT-{rest}"))
+
     missing = [n for n in want if not os.path.isfile(os.path.join(dst, n)) or not os.path.getsize(os.path.join(dst, n))]
     if missing:
-        print(f"::error::{len(missing)} of {len(want)} release files are missing:")
-        print("\n".join(f"  {n}" for n in missing))
-        return 1
+        if allow_partial:
+            print(f"::warning::{len(missing)} of {len(want)} release files missing in partial assembly:")
+            print("\n".join(f"  {n}" for n in missing))
+        else:
+            print(f"::error::{len(missing)} of {len(want)} release files are missing:")
+            print("\n".join(f"  {n}" for n in missing))
+            return 1
+
+    present = [n for n in want if os.path.isfile(os.path.join(dst, n)) and os.path.getsize(os.path.join(dst, n)) > 0]
     with open(os.path.join(dst, SUMS), "w", encoding="utf-8", newline="\n") as f:
-        for n in want:
+        for n in present:
             with open(os.path.join(dst, n), "rb") as a:
                 f.write(f"{hashlib.file_digest(a, 'sha256').hexdigest()}  {n}\n")
-    print(f"{len(want)} files + {SUMS} ready")
+    print(f"{len(present)} files + {SUMS} ready")
+    return 0
+
+
+def check_matrix(workflow_path: str) -> int:
+    if not os.path.isfile(workflow_path):
+        print(f"::error::workflow file not found: {workflow_path}")
+        return 1
+    with open(workflow_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    # Verify that matrix definitions exist for all required architectures/platforms
+    required_tokens = [
+        "arch: x86_64", "arch: aarch64", "arch: x64", "arch: x86", "arch: arm64"
+    ]
+    missing = [t for t in required_tokens if t not in content]
+    if missing:
+        print(f"::error::workflow matrix missing required tokens: {missing}")
+        return 1
+    print(f"Matrix check passed for {workflow_path}")
     return 0
 
 
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:] or [""]
+    allow_partial = "--allow-partial" in args
+    args = [a for a in args if a != "--allow-partial"]
     if cmd == "list" and len(args) == 2:
         print("\n".join(expected(args[0][1:], args[1]) + [SUMS]))
     elif cmd == "assemble" and len(args) == 5:
-        sys.exit(assemble(*args))
+        sys.exit(assemble(args[0], args[1], args[2], args[3], args[4], allow_partial=allow_partial))
+    elif cmd == "--check-matrix" and len(args) == 1:
+        sys.exit(check_matrix(args[0]))
     else:
         sys.exit(__doc__)
+

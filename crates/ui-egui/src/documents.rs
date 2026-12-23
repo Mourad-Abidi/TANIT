@@ -597,6 +597,7 @@ impl Documents {
 pub(crate) fn render_owner(app: &SolveApp, uid: u64) -> Option<&Session> {
     if app.session.uid == uid { Some(&app.session) } else { app.docs.background().find(|s| s.uid == uid) }
 }
+#[allow(dead_code)]
 pub(crate) fn with_render_owner<T>(
     app: &mut SolveApp,
     uid: u64,

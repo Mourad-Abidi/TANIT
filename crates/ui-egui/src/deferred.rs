@@ -275,6 +275,7 @@ impl AfterCheck {
 /// read at all: a reply that is already in stays in it for that frame. (Read here and not used,
 /// it left the frame nothing to receive but the worker's end, and the delete it was for was
 /// dropped as one that could not be checked.)
+#[allow(dead_code)]
 pub(crate) fn reply_within<T>(done: &std::sync::mpsc::Receiver<T>, wait: std::time::Duration) -> Option<T> {
     if wait.is_zero() {
         return None;

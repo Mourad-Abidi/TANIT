@@ -408,7 +408,7 @@ impl Lod {
         self.start_with_max_jobs(q, candidates, requests, crate::mesh_lod::MAX_JOBS);
     }
 
-    fn start_with_max_jobs(&mut self, q: DisplayQuality, candidates: &[Candidate<'_>], mut requests: Vec<(usize, u8)>, max_jobs: usize) {
+    fn start_with_max_jobs(&mut self, q: DisplayQuality, candidates: &[Candidate<'_>], mut requests: Vec<(usize, u8)>, #[allow(unused_variables)] max_jobs: usize) {
         requests.sort_by(|a, b| candidates[b.0].err_px.total_cmp(&candidates[a.0].err_px));
         #[cfg(not(target_arch = "wasm32"))]
         for (i, k) in requests {

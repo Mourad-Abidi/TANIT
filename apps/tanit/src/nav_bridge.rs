@@ -347,6 +347,7 @@ impl NavBridge {
 
     /// Whether the connected device app sends a 3D mouse's input (`motion` or `button`), so its
     /// device is the 3D mouse read and the 3D mouse reader waits until it goes.
+    #[allow(dead_code)]
     pub fn reads_3d_mouse(&self) -> bool {
         lock(&self.shared).is_some_and(|shared| shared.cap_device().is_some())
     }

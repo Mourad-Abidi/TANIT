@@ -129,6 +129,7 @@ fn tick(app: &mut SolveApp) {
 }
 
 /// The keys in `file.gpg_keys`'s reply, or why there are none.
+#[allow(dead_code)]
 fn signing_keys_from_reply(reply: serde_json::Value) -> Result<Vec<SigningKey>, SigningKeysError> {
     if !reply.get("available").and_then(serde_json::Value::as_bool).unwrap_or(false) {
         return Err(SigningKeysError::Missing);

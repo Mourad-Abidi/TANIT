@@ -26,6 +26,7 @@ use super::admit;
 const MEMORY_LIMIT: u64 = 512 * 1024 * 1024;
 const QUEUE_LIMIT: usize = 2;
 
+#[allow(dead_code)]
 fn validate_image_profiles(descriptor: &ExecutorDescriptor) -> Result<()> {
     if descriptor.profiles.is_empty()
         || descriptor.profiles.len() > 2

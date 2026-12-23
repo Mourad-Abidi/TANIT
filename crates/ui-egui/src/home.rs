@@ -124,6 +124,7 @@ pub fn make_initials(name: &str) -> String {
     }
 }
 
+#[allow(dead_code)]
 fn decode_avatar(bytes: &[u8]) -> Option<egui::ColorImage> {
     let img = image::load_from_memory(bytes).ok()?;
     let rgba = img.to_rgba8();
@@ -131,6 +132,7 @@ fn decode_avatar(bytes: &[u8]) -> Option<egui::ColorImage> {
     Some(egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()))
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, serde::Deserialize)]
 struct GhContributor {
     login: String,
@@ -140,6 +142,7 @@ struct GhContributor {
     contributions: Option<u64>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, serde::Deserialize)]
 struct GhCommitAuthor {
     login: Option<String>,
@@ -147,22 +150,26 @@ struct GhCommitAuthor {
     user_type: Option<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, serde::Deserialize)]
 struct GhCommitPerson {
     date: Option<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, serde::Deserialize)]
 struct GhCommitInner {
     author: Option<GhCommitPerson>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, serde::Deserialize)]
 struct GhCommitItem {
     commit: Option<GhCommitInner>,
     author: Option<GhCommitAuthor>,
 }
 
+#[allow(dead_code)]
 fn fetch_github_contributors(
     http: Option<&crate::update::HttpGet>,
 ) -> Result<(Vec<RealContributor>, Vec<RealContributor>), crate::update::FetchError> {
@@ -308,6 +315,7 @@ pub struct HomeState {
     pub top_contributors: Vec<RealContributor>,
     pub latest_contributors: Vec<RealContributor>,
     pub avatar_textures: HashMap<String, egui::TextureHandle>,
+    #[allow(dead_code)]
     contributors_asked: bool,
     #[cfg(not(target_arch = "wasm32"))]
     contributors_rx: Option<std::sync::mpsc::Receiver<Result<(Vec<RealContributor>, Vec<RealContributor>), crate::update::FetchError>>>,
@@ -673,6 +681,7 @@ pub(crate) fn part_picture(key: &str) -> Option<PreviewImage> {
 }
 
 /// Upload a picture into a texture map (the parts library's).
+#[allow(dead_code)]
 pub(crate) fn install_texture(map: &mut HashMap<String, Option<PreviewTextures>>, ctx: &egui::Context, key: &str, img: Option<PreviewImage>) {
     let tex = img.map(|i| PreviewTextures::load(ctx, &format!("library:{key}"), i));
     map.insert(key.to_string(), tex);

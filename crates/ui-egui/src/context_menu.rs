@@ -3623,6 +3623,7 @@ fn open_target(app: &mut SolveApp, at: Pos2, target: Target) {
 }
 
 /// Open a menu a row of a popped-out panel asked for, in that panel's own OS window (#19364).
+#[allow(dead_code)]
 pub(crate) fn open_in_window(app: &mut SolveApp, window: egui::ViewportId, at: Pos2, target: Target) {
     open_for(app, at, target);
     if app.viewport.context_menu == Some(at) {
@@ -3632,6 +3633,7 @@ pub(crate) fn open_in_window(app: &mut SolveApp, window: egui::ViewportId, at: P
 
 /// Draw the open menu in a popped-out panel's OS window when one of its rows opened it (#19364).
 /// True when it is that window's menu.
+#[allow(dead_code)]
 pub(crate) fn show_in_window(app: &mut SolveApp, ctx: &egui::Context) -> bool {
     if app.viewport.context_menu.is_none() {
         return false;
@@ -3654,6 +3656,7 @@ fn close_on_input_elsewhere(app: &mut SolveApp, ctx: &egui::Context) {
 
 /// Run what was picked in a popped-out panel's menu (#19364). Its window is drawn while the app
 /// has lent out its panel layout, which commands such as Find in Timeline need to reveal a panel.
+#[allow(dead_code)]
 pub(crate) fn run_deferred(app: &mut SolveApp) {
     if let Some((item, at)) = app.menu.deferred.take() {
         run_item(app, &item, at);
@@ -3661,6 +3664,7 @@ pub(crate) fn run_deferred(app: &mut SolveApp) {
 }
 
 /// Close a popped-out panel's menu whose window was not drawn this frame: it closed or docked again.
+#[allow(dead_code)]
 pub(crate) fn close_unshown_window(app: &mut SolveApp, drawn: &[egui::ViewportId]) {
     if app.menu.window.is_some_and(|window| !drawn.contains(&window)) {
         close(app);

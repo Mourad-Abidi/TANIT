@@ -365,6 +365,7 @@ impl Layer {
     }
 
     /// `self`, with `under` for the values `self` leaves unset.
+    #[allow(dead_code)]
     fn or(mut self, under: Layer) -> Layer {
         for (pref, setting) in under.settings {
             self.settings.entry(pref).or_insert(setting);
@@ -654,6 +655,7 @@ impl Policy {
     }
 
     /// `self`, with `under` for the values `self` leaves unset.
+    #[allow(dead_code)]
     fn or(self, under: Policy) -> Policy {
         Policy { mandatory: self.mandatory.or(under.mandatory), recommended: self.recommended.or(under.recommended), own: self.own }
     }

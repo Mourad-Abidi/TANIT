@@ -35,10 +35,12 @@ std::thread_local! {
 
 /// The calling thread's [`NESTING_ITEM`] set while it works out items, and put back as it
 /// was (`.0`) when dropped, also by a panic.
+#[allow(dead_code)]
 struct NestingItem(bool);
 
 impl NestingItem {
     /// The calling thread's mark set to `nesting` until dropped.
+    #[allow(dead_code)]
     fn enter(nesting: bool) -> Self {
         Self(NESTING_ITEM.with(|n| n.replace(nesting)))
     }

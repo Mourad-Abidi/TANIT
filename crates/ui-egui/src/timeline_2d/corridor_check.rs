@@ -19,6 +19,7 @@ const LIGHT_SPEED: f32 = 14.0;
 const LIGHT_TAIL: f32 = 3.0;
 
 /// One side of a corridor: the earlier steps or the later ones.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Side {
     Low,
@@ -27,6 +28,7 @@ pub(crate) enum Side {
 
 /// The farthest step a move still works at, trying `steps` in order (outward from the feature at
 /// `current`) and stopping at the first that fails. `None` when `try_move` gives up (cancelled).
+#[allow(dead_code)]
 pub(crate) fn walk(current: usize, steps: impl Iterator<Item = usize>, mut try_move: impl FnMut(usize) -> Option<bool>) -> Option<usize> {
     let mut farthest = current;
     for step in steps {

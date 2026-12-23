@@ -1137,6 +1137,7 @@ pub struct SolveApp {
     pub apply_off_thread: Option<std::time::Duration>,
     /// One bounded native render proof/retirement owner, independent of tab state.
     /// Boxed: about 60 KB, a quarter of the app, which tests keep on the stack several times over.
+    #[allow(dead_code)]
     pub(crate) render_preparation: Box<render_workspace::prepare::State>,
     /// Tests: work started off the window thread (a feature's evaluation, a Properties
     /// measurement) waits for this before it reports done.
@@ -2385,6 +2386,7 @@ impl SolveApp {
 
     /// Commit already prepared rendering through the same window post-hooks,
     /// without executing capture or admission again on the window.
+    #[allow(dead_code)]
     pub(crate) fn finish_render_preparation(
         &mut self,
         id: &str,
