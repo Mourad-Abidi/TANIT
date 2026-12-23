@@ -47,10 +47,10 @@ jobs:
           trunk build --release --public-url "/TANIT/app/" --dist dist/app
         working-directory: apps/tanit-web
 
-      # Place landing page at root (apps/tanit-web/dist/index.html -> https://tanit-engineering.github.io/TANIT/)
+      # Place landing page & root pages at root (apps/tanit-web/landing/*.html -> https://tanit-engineering.github.io/TANIT/)
       - name: Copy Landing Page to root dist
         run: |
-          cp apps/tanit-web/landing/index.html apps/tanit-web/dist/index.html
+          cp apps/tanit-web/landing/*.html apps/tanit-web/dist/
 
       # Generate offline assets (sw.js with file hashes and build.json) for /app/ service worker
       - name: Run xtask web-offline post-build
