@@ -620,10 +620,10 @@ fn render_with_look(doc: &Doc, look: PaintLook, px: u32) -> Option<sk::Pixmap> {
 /// The SVG resolver refuses external image paths, and the output is bounded to the icon texture
 /// limit.
 pub fn render_raw(src: &str, look: Look, current_color: egui::Color32, px: u32) -> Result<sk::Pixmap, String> {
-    const MAX_SOURCE_BYTES: usize = 64 * 1024;
+    const MAX_SOURCE_BYTES: usize = 128 * 1024;
     const MAX_SIDE: u32 = 512;
     if src.len() > MAX_SOURCE_BYTES {
-        return Err("built-in SVG is larger than 64 KiB".into());
+        return Err("built-in SVG is larger than 128 KiB".into());
     }
     let side = px.clamp(1, MAX_SIDE);
     let tokens = tanit_theme::Tokens::themed(look.dark, look.vision);

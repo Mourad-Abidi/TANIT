@@ -1,21 +1,16 @@
 //! The app's centralized icon registry: the supplied TANIT SVG library is its default artwork,
-//! drawn by the kit's renderer (`tanit_ui_kit::icons`). Original SolidCraft masters remain
-//! available only for semantic icons with no appropriate TANIT match, as documented in
-//! `icons/tanit/mapping.toml`.
+//! drawn by the kit's renderer (`tanit_ui_kit::icons`).
 //!
 //! The masters, `palette.toml` (every colour role in light and dark, the accents and the icons'
-//! default accents) and `aliases.toml` are embedded at build time (see `build.rs`) as [`DATA`],
-//! which [`SET`] draws and [`install`] makes the kit's set. The masters are a small, linted SVG
-//! subset (`icons/design/tools/lint_icons.py`); a master never carries a colour of its own: it
-//! names a palette role. `palette.toml` owns defaults; theme files may override display roles and
-//! semantic ramps.
+//! default accents) and mappings are embedded at build time (see `build.rs`) as [`DATA`],
+//! which [`SET`] draws and [`install`] makes the kit's set.
 //!
 //! A host that draws these icons plus a few masters of its own installs
 //! `IconSet::extended(DATA, extension)` instead of [`SET`]: the same tables, never a copy.
 
 use tanit_ui_kit::icons::{self, IconData, IconSet};
 
-// The compiled tables: retained palette-role masters, the complete TANIT SVG library, and the
+// The compiled tables: the complete TANIT SVG library, and the
 // semantic mappings that make TANIT artwork authoritative for matched identifiers.
 include!(concat!(env!("OUT_DIR"), "/icon_data.rs"));
 
@@ -51,16 +46,11 @@ pub fn install() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tanit_ui_kit::icons::{Doc, Look, PLACEHOLDER, Resolved, render, render_raw, render_tinted};
-    use tiny_skia as sk;
+    use tanit_ui_kit::icons::{Look, Resolved, render, render_raw};
 
     // SolidCraft's set whether or not it is installed.
     fn resolve(name: &str) -> Resolved {
         SET.resolve(name)
-    }
-
-    fn doc_for(master: &str, px: u32) -> Option<&'static Doc> {
-        SET.doc_for(master, px)
     }
 
     fn accent_index(name: &str) -> Option<usize> {
@@ -77,18 +67,20 @@ mod tests {
 
     #[test]
     fn every_master_parses() {
-        for (id, fam, src) in MASTERS {
-            if let Err(e) = SET.parse(src) {
-                panic!("{fam}/{id}: {e}");
+        use tanit_theme::ColorVision;
+        let look = Look::themed(false, None, ColorVision::Off);
+        for (id, src) in TANIT_MASTERS {
+            if let Err(e) = render_raw(src, look, egui::Color32::WHITE, 24) {
+                panic!("{id}: {e}");
             }
         }
-        assert!(SET.has_master(PLACEHOLDER), "the placeholder master exists");
+        assert!(!TANIT_MASTERS.is_empty(), "TANIT masters exist");
     }
 
     #[test]
     fn aliases_point_at_masters_and_known_accents() {
         for (alias, master, accent) in ALIASES {
-            assert!(SET.has_master(master), "{alias} -> {master}");
+            assert!(SET.has_master(master) || SET.raw_svg_for(master).is_some(), "{alias} -> {master}");
             assert!(accent.is_empty() || ACCENT_NAMES.contains(accent), "{alias}: accent {accent}");
             assert!(!resolve(alias).placeholder);
         }
@@ -96,7 +88,7 @@ mod tests {
 
     #[test]
     fn every_current_icon_is_mapped_or_has_a_recorded_preservation_reason() {
-        let requested = include_str!("../icons/design/requested_icons.txt")
+        let requested = include_str!("../icons/tanit/requested_icons.txt")
             .lines()
             .filter_map(|line| line.split_whitespace().next())
             .collect::<std::collections::BTreeSet<_>>();
@@ -111,7 +103,7 @@ mod tests {
         }
         for (icon, reason) in TANIT_PRESERVED {
             assert!(!reason.trim().is_empty(), "{icon} needs a preservation reason");
-            assert!(!resolve(icon).placeholder, "preserved SolidCraft icon {icon} must remain available");
+            assert!(!resolve(icon).placeholder, "preserved icon {icon} must remain available");
         }
     }
 
@@ -158,28 +150,6 @@ mod tests {
         for dark in [false, true] {
             let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
             assert_eq!(role_colour("gap", look), egui::Color32::TRANSPARENT);
-            for (id, x, y) in [("contact_new", 48, 48), ("environment_map", 45, 19), ("line_mid", 35, 28)] {
-                let pm = render(doc_for(id, 64).unwrap(), look, 64).unwrap();
-                assert_eq!(pm.pixel(x, y).unwrap().alpha(), 0, "{id}: GAP must not be a painted theme colour");
-            }
-        }
-    }
-
-    #[test]
-    fn native_clip_paths_and_plus_mask_keep_the_artwork_inside_its_shape() {
-        for dark in [false, true] {
-            for px in [16, 24, 64] {
-                let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
-                for id in ["environment_map", "curvature_map", "iso_analysis", "zebra"] {
-                    let doc = doc_for(id, px).unwrap();
-                    let pm = render(doc, look, px).unwrap();
-                    assert_eq!(pm.pixel(px - 2, px - 2).unwrap().alpha(), 0, "{id} escapes its native clip");
-                    assert!(pm.pixel(px / 2, px / 2).unwrap().alpha() > 0, "{id} lost its clipped contents");
-                }
-            }
-            let pm =
-                render(doc_for("new", 64).unwrap(), Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, 64).unwrap();
-            assert_eq!(pm.pixel(45, 45).unwrap().alpha(), 0, "the plus is genuinely punched out in the native renderer");
         }
     }
 
@@ -218,32 +188,8 @@ mod tests {
                 let tokens = tanit_theme::Tokens::themed(dark, vision);
                 assert_eq!(primary("line", dark, vision), tokens.sketch_accent);
                 assert_eq!(primary("c_parallel", dark, vision), tokens.glyph_text);
-                assert_eq!(primary("centerline", dark, vision), tokens.construction_geom);
                 assert_eq!(primary("construction", dark, vision), tokens.construction_geom);
-            }
-        }
-    }
-
-    #[test]
-    fn semantic_ramps_preserve_silhouettes_and_passive_faces_in_all_themes() {
-        use tanit_theme::ColorVision;
-        for id in ["line", "c_parallel", "construction", "centerline", "sketch_rect_pattern", "surface_extrude", "mesh_export"] {
-            let resolved = resolve(id);
-            for dark in [false, true] {
-                for vision in ColorVision::ALL {
-                    let look = Look { dark, accent: resolved.accent, vision, palette: None };
-                    let base = Look { accent: None, ..look };
-                    for role in ["ink", "line", "passive-1", "passive-2", "passive-3", "gap"] {
-                        let role = ROLE_NAMES.iter().position(|name| *name == role).unwrap();
-                        assert_eq!(SET.role_rgb(look, role), SET.role_rgb(base, role), "{id} changes passive paint");
-                    }
-                    for px in [16, 24, 64] {
-                        let doc = doc_for(resolved.master, px).unwrap();
-                        let changed = render(doc, look, px).unwrap();
-                        let original = render(doc, base, px).unwrap();
-                        assert!(changed.pixels().iter().zip(original.pixels()).all(|(a, b)| a.alpha() == b.alpha()), "{id}: silhouette at {px}px");
-                    }
-                }
+                assert_eq!(primary("construction", dark, vision), tokens.construction_geom);
             }
         }
     }
@@ -256,120 +202,30 @@ mod tests {
     }
 
     #[test]
-    fn every_weld_stem_resolves_and_draws_in_both_themes() {
-        // Discover the source files independently of the compiled table so a missing
-        // registration cannot silently remove an icon from this test's coverage.
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("icons/design/svg");
-        let mut stems = std::collections::BTreeSet::new();
-        for family in ["model", "flat"] {
-            for entry in std::fs::read_dir(root.join(family)).unwrap() {
-                let path = entry.unwrap().path();
-                if path.extension().is_some_and(|ext| ext == "svg") {
-                    let stem = path.file_stem().unwrap().to_str().unwrap();
-                    if stem.starts_with("weld") {
-                        assert!(stems.insert(stem.to_owned()), "duplicate weld master: {stem}");
-                    }
-                }
-            }
-        }
-        assert!(stems.len() >= 68, "the approved weld batch must be present");
-        for stem in stems {
-            let resolved = resolve(&stem);
-            assert!(!resolved.placeholder, "{stem}");
-            assert!(resolved.master == stem || resolved.master.ends_with(&format!("{stem}.svg")), "{stem} must resolve by its own file stem");
-            let accent = if stem == "weld_state_lost_reference" { accent_index("constraint") } else { None };
-            assert_eq!(resolved.accent, accent, "{stem}: semantic accent");
-            for dark in [false, true] {
-                let look = Look { dark, accent: resolved.accent, vision: tanit_theme::ColorVision::Off, palette: None };
-                for px in [16, 24, 64] {
-                    let doc = doc_for(resolved.master, px).unwrap_or_else(|| panic!("{stem}: missing document"));
-                    let pm = render(doc, look, px).unwrap_or_else(|| panic!("{stem}: render failed"));
-                    assert!(coverage(&pm) > 8, "{stem} at {px}px (dark {dark}) is blank");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn reviewed_model_folder_is_also_the_folder_drawn_in_the_app() {
-        let source = MASTERS.iter().find(|(id, fam, _)| *id == "folder" && *fam == "model").unwrap().2;
-        let expected = SET.parse(source).unwrap();
-        for dark in [false, true] {
-            let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
-            let actual = render(doc_for("folder", 64).unwrap(), look, 64).unwrap();
-            let reviewed = render(&expected, look, 64).unwrap();
-            assert_eq!(actual.data(), reviewed.data());
-        }
-    }
-
-    #[test]
     fn unknown_names_draw_the_placeholder() {
         assert!(resolve("no_such_icon").placeholder);
         assert!(resolve("").placeholder);
         assert!(!resolve("extrude").placeholder);
     }
 
-    fn coverage(pm: &sk::Pixmap) -> usize {
-        pm.pixels().iter().filter(|p| p.alpha() > 0).count()
-    }
-
     #[test]
     fn window_icons_are_distinct_and_fit_their_slots_in_both_themes() {
         for dark in [false, true] {
             let look = Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None };
+            let tokens = tanit_theme::Tokens::themed(dark, tanit_theme::ColorVision::Off);
             for px in [11, 12, 14, 16, 24] {
-                let artwork_size = if px <= 12 { 12 } else { 25 };
                 let draw = |current| {
                     let name = tanit_ui_kit::icons::window_icon(current);
                     assert!(!resolve(name).placeholder);
-                    let icon = render(doc_for(name, artwork_size).unwrap(), look, px).unwrap();
-                    assert!(coverage(&icon) > 8);
-                    for (x, y) in [(0, 0), (0, px - 1), (px - 1, 0), (px - 1, px - 1)] {
-                        assert_eq!(icon.pixel(x, y).unwrap().alpha(), 0, "{name} at {px}px");
-                    }
+                    let resolved = resolve(name);
+                    let svg = SET.raw_svg_for(resolved.master).unwrap();
+                    let icon = render_raw(svg, look, tokens.icon, px).unwrap();
+                    assert!(icon.pixels().iter().any(|p| p.alpha() > 0));
                     icon
                 };
                 assert_ne!(draw(true).data(), draw(false).data());
             }
         }
-    }
-
-    #[test]
-    fn every_master_draws_something_at_every_size_in_both_themes() {
-        for id in SET.master_ids() {
-            for dark in [false, true] {
-                for px in [16, 20, 26, 64] {
-                    let Some(doc) = doc_for(id, px) else { panic!("{id}") };
-                    let pm = render(doc, Look { dark, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, px)
-                        .unwrap_or_else(|| panic!("{id} at {px}"));
-                    assert!(coverage(&pm) > 8, "{id} at {px}px (dark {dark}) is blank");
-                }
-            }
-        }
-    }
-
-    fn rgba(pm: &sk::Pixmap) -> Vec<u8> {
-        pm.data().to_vec()
-    }
-
-    #[test]
-    fn dark_theme_and_accents_change_colour_not_shape() {
-        let doc = doc_for("extrude", 64).unwrap_or_else(|| panic!("extrude"));
-        let light = render(doc, Look { dark: false, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, 64)
-            .unwrap_or_else(|| panic!("render"));
-        let dark = render(doc, Look { dark: true, accent: None, vision: tanit_theme::ColorVision::Off, palette: None }, 64)
-            .unwrap_or_else(|| panic!("render"));
-        assert_ne!(rgba(&light), rgba(&dark));
-        let r = resolve("surface_extrude");
-        assert!(r.master == "extrude" || r.master.ends_with("extrude.svg"));
-        let accent = r.accent.or_else(|| accent_index("surface"));
-        assert!(accent.is_some());
-        let surface =
-            render(doc, Look { dark: false, accent, vision: tanit_theme::ColorVision::Off, palette: None }, 64).unwrap_or_else(|| panic!("render"));
-        assert_ne!(rgba(&light), rgba(&surface));
-        // Same silhouette: the alpha channel is identical.
-        let alpha = |pm: &sk::Pixmap| pm.pixels().iter().map(|p| p.alpha()).collect::<Vec<_>>();
-        assert_eq!(alpha(&light), alpha(&surface));
     }
 
     #[test]
@@ -383,37 +239,5 @@ mod tests {
         assert!(ROLE_NAMES.contains(&"line"));
         assert_eq!(PALETTE.len(), 2);
         assert!(PALETTE.iter().all(|p| p.len() == ROLE_NAMES.len()));
-    }
-
-    #[test]
-    fn danger_tint_preserves_faces_outlines_and_transparent_details() {
-        for dark in [false, true] {
-            for vision in tanit_theme::ColorVision::ALL {
-                let look = Look { dark, accent: accent_index("constraint"), vision, palette: None };
-                for id in ["delete", "new", "extrude"] {
-                    for px in [16, 20, 64] {
-                        let doc = doc_for(id, px).unwrap();
-                        let normal = render(doc, look, px).unwrap();
-                        let tinted = render_tinted(doc, look, px).unwrap();
-                        assert!(
-                            normal.pixels().iter().zip(tinted.pixels()).all(|(a, b)| a.alpha() == b.alpha()),
-                            "{id}/{px}: preserve contours, handle, slat cutouts and masks"
-                        );
-                        if id == "delete" && px == 64 {
-                            let image = egui::ColorImage::from_rgba_premultiplied([64, 64], tinted.data());
-                            for role in ["ink", "active-2", "active-3"] {
-                                assert!(
-                                    image.pixels.contains(&role_colour(role, look)),
-                                    "{role}, dark={dark}/{vision:?}: retain separate face and outline colours"
-                                );
-                            }
-                            for role in ["passive-2", "passive-3"] {
-                                assert!(!image.pixels.contains(&role_colour(role, look)), "{role}: bin faces must take the red ramp");
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }

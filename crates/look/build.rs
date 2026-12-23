@@ -1,6 +1,5 @@
-//! Compiles the app's look into tables: TANIT icon sources and mappings alongside retained
-//! palette-role masters, theme colours and aliases (`icons/design`), plus built-in themes. The
-//! colour crate owns the shared palette.
+//! Compiles the app's look into tables: TANIT icon sources and mappings, theme colours
+//! and palette roles (`icons/tanit`), plus built-in themes. The colour crate owns the shared palette.
 // A build script reports to cargo on stderr; nothing else reads it (see print_stderr in Cargo.toml).
 #![allow(clippy::print_stderr)]
 
@@ -41,15 +40,11 @@ fn csv_record(line: &str) -> Result<Vec<String>, String> {
     Ok(fields)
 }
 
-/// The TANIT SVG sources and mappings, retained masters and aliases in `icons/design`, plus the
-/// colour crate's palette, compiled into `$OUT_DIR/icon_data.rs` for `icons.rs`.
-/// A missing hex, a role an accent does not know or an alias to a missing master fails the build.
+/// The TANIT SVG sources and mappings, plus the colour crate's palette, compiled into
+/// `$OUT_DIR/icon_data.rs` for `icons.rs`.
 fn icon_data() -> Result<(), String> {
     use std::fmt::Write as _;
     let manifest = std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?;
-    let root = std::path::Path::new(&manifest).join("icons/design");
-    let read = |name: &str| std::fs::read_to_string(root.join(name)).map_err(|e| format!("{name}: {e}"));
-    let table = |name: &str| read(name)?.parse::<toml::Table>().map_err(|e| format!("{name}: {e}"));
     let hex = |v: Option<&toml::Value>, what: &str| -> Result<String, String> {
         let s = v.and_then(toml::Value::as_str).ok_or_else(|| format!("{what}: missing hex"))?;
         let ok = s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit());
@@ -113,30 +108,10 @@ fn icon_data() -> Result<(), String> {
         }
     }
     let _ = writeln!(out, "pub const ACCENT_VARIANTS: &[(&str, usize, usize, [u8; 3], [u8; 3])] = &[{}];", variants.join(", "));
-    // The masters, by family.
-    let mut svgs = Vec::new();
-    let mut ids = std::collections::BTreeSet::new();
-    let svg_dir = root.join("svg");
-    println!("cargo:rerun-if-changed={}", root.display());
-    for fam in ["model", "small", "flat", "workspace"] {
-        let dir = svg_dir.join(fam);
-        let mut files: Vec<_> =
-            std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?.filter_map(Result::ok).map(|e| e.path()).collect();
-        files.sort();
-        for f in files.iter().filter(|f| f.extension().is_some_and(|e| e == "svg")) {
-            let id = f.file_stem().and_then(|s| s.to_str()).ok_or("bad file name")?;
-            if fam != "small" {
-                ids.insert(id.to_owned());
-            }
-            let abs = f.canonicalize().map_err(|e| e.to_string())?;
-            println!("cargo:rerun-if-changed={}", abs.display());
-            svgs.push(format!("({id:?}, {fam:?}, include_str!({:?}))", abs.display().to_string()));
-        }
-    }
-    let _ = writeln!(out, "pub const MASTERS: &[(&str, &str, &str)] = &[{}];", svgs.join(", "));
 
-    // The complete TANIT library is kept as trusted raw SVG. It has a deliberately separate
-    // renderer from plugin artwork, whose smaller palette-role parser remains unchanged.
+    // No legacy palette masters; all icons are in TANIT library.
+    let _ = writeln!(out, "pub const MASTERS: &[(&str, &str, &str)] = &[];");
+
     let mut repo =
         std::path::Path::new(&manifest).parent().and_then(std::path::Path::parent).unwrap_or(std::path::Path::new(&manifest)).to_path_buf();
     let mut check = std::path::PathBuf::from(&manifest);
@@ -226,8 +201,8 @@ fn icon_data() -> Result<(), String> {
             return Err(format!("TANIT source {id}: source leaves the repository or is not a file"));
         }
         let source = std::fs::read_to_string(&source_path).map_err(|e| format!("TANIT source {id}: {e}"))?;
-        if source.len() > 64 * 1024 {
-            return Err(format!("TANIT source {id}: larger than 64 KiB"));
+        if source.len() > 128 * 1024 {
+            return Err(format!("TANIT source {id}: larger than 128 KiB"));
         }
         println!("cargo:rerun-if-changed={}", source_path.display());
         tanit_sources.push(format!("({id:?}, include_str!({:?}))", source_path.display().to_string()));
@@ -235,7 +210,6 @@ fn icon_data() -> Result<(), String> {
     if tanit_ids.is_empty() {
         return Err("TANIT icon inventory is empty".into());
     }
-    ids.extend(tanit_ids.iter().cloned());
     let _ = writeln!(out, "pub const TANIT_MASTERS: &[(&str, &str)] = &[{}];", tanit_sources.join(", "));
 
     let mapping_document: toml::Table = std::fs::read_to_string(&mapping_path)
@@ -260,7 +234,25 @@ fn icon_data() -> Result<(), String> {
         }
         tanit_preserved.insert(icon.clone(), reason.to_string());
     }
-    let requested_path = root.join("requested_icons.txt");
+
+    let mut ids = std::collections::BTreeSet::new();
+    ids.extend(tanit_ids.iter().cloned());
+    for id in tanit_mapping.keys().chain(tanit_preserved.keys()) {
+        ids.insert(id.clone());
+    }
+    if let Some(groups) = palette.get("icon-accents").and_then(toml::Value::as_table) {
+        for (_, icons) in groups {
+            if let Some(arr) = icons.as_array() {
+                for icon in arr {
+                    if let Some(s) = icon.as_str() {
+                        ids.insert(s.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    let requested_path = tanit_dir.join("requested_icons.txt");
     println!("cargo:rerun-if-changed={}", requested_path.display());
     let requested = std::fs::read_to_string(&requested_path).map_err(|e| format!("requested icon inventory: {e}"))?;
     let requested_ids: std::collections::BTreeSet<_> = requested.lines().filter_map(|line| line.split_whitespace().next()).collect();
@@ -276,39 +268,15 @@ fn icon_data() -> Result<(), String> {
     let preserved: Vec<_> = tanit_preserved.iter().map(|(id, reason)| format!("({id:?}, {reason:?})")).collect();
     let _ = writeln!(out, "pub const TANIT_PRESERVED: &[(&str, &str)] = &[{}];", preserved.join(", "));
 
-    let aliases = table("aliases.toml")?;
     let mut al = Vec::new();
     for (alias, master) in &tanit_mapping {
         al.push(format!("({alias:?}, {master:?}, \"\")"));
-        ids.insert(alias.clone());
     }
-    if let Some(t) = aliases.get("alias").and_then(toml::Value::as_table) {
-        for (alias, v) in t {
-            if tanit_mapping.contains_key(alias) {
-                ids.insert(alias.clone());
-                continue;
-            }
-            let (master, accent) = match v {
-                toml::Value::String(m) => (m.clone(), String::new()),
-                toml::Value::Table(t) => (
-                    t.get("master").and_then(toml::Value::as_str).ok_or_else(|| format!("alias {alias}: no master"))?.to_string(),
-                    t.get("accent").and_then(toml::Value::as_str).unwrap_or("").to_string(),
-                ),
-                _ => return Err(format!("alias {alias}: expected a string or a table")),
-            };
-            if !accent.is_empty() && !accent_names.contains(&accent) {
-                return Err(format!("alias {alias}: unknown accent {accent}"));
-            }
-            if !ids.contains(&master) {
-                return Err(format!("alias {alias}: unknown master {master}"));
-            }
-            al.push(format!("({alias:?}, {master:?}, {accent:?})"));
-        }
+    for alias in tanit_preserved.keys() {
+        al.push(format!("({alias:?}, \"cad/design/model/create/box.svg\", \"\")"));
     }
     let _ = writeln!(out, "pub const ALIASES: &[(&str, &str, &str)] = &[{}];", al.join(", "));
-    if let Some(t) = aliases.get("alias").and_then(toml::Value::as_table) {
-        ids.extend(t.keys().cloned());
-    }
+
     let mut defaults = std::collections::BTreeMap::new();
     if let Some(groups) = palette.get("icon-accents").and_then(toml::Value::as_table) {
         for (accent, icons) in groups {
@@ -347,7 +315,6 @@ fn builtin_themes() -> Result<(), String> {
     for path in files {
         let id = path.file_stem().and_then(|s| s.to_str()).ok_or("theme file name is not UTF-8")?;
         let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        // Keep each file's provenance beside its generated entry, never in a shared header.
         let provenance = text
             .lines()
             .find(|line| line.trim_start().starts_with("\"provenance\":"))

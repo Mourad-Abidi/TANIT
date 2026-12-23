@@ -1,4 +1,4 @@
-file,function,old_key
+path,name,old_key
 cad/design/model/sketch/create-sketch.svg,Create Sketch,sketch
 cad/design/model/sketch/3d-brush.svg,3D Brush,brush
 cad/design/model/sketch/3d-sketch.svg,3D Sketch,sk3d
@@ -546,3 +546,144 @@ status-bar/pointer_system.svg,System Pointer,-
 status-bar/suggestions_off.svg,Suggestions Off,-
 status-bar/suggestions_on.svg,Suggestions On,-
 status-bar/suggestions_smart.svg,Smart Suggestions,-
+cad/design/icons/activate.svg,Activate,activate
+cad/design/icons/agent_chat.svg,Agent Chat,agent_chat
+cad/design/icons/ambient_occlusion.svg,Ambient Occlusion,ambient_occlusion
+cad/design/icons/arc_slot.svg,Arc Slot,arc_slot
+cad/design/icons/arc_slot_center.svg,Arc Slot Center,arc_slot_center
+cad/design/icons/body.svg,Body,body
+cad/design/icons/c_pierce.svg,C Pierce,c_pierce
+cad/design/icons/chevron.svg,Chevron,chevron
+cad/design/icons/collision_auto.svg,Collision Auto,collision_auto
+cad/design/icons/constrainer.svg,Constrainer,constrainer
+cad/design/icons/contact_new.svg,Contact New,contact_new
+cad/design/icons/contact_off.svg,Contact Off,contact_off
+cad/design/icons/dimension.svg,Dimension,dimension
+cad/design/icons/display.svg,Display,display
+cad/design/icons/dots.svg,Dots,dots
+cad/design/icons/drag_assembly.svg,Drag Assembly,drag_assembly
+cad/design/icons/drag_joint.svg,Drag Joint,drag_joint
+cad/design/icons/drag_none.svg,Drag None,drag_none
+cad/design/icons/drag_scope_assembly.svg,Drag Scope Assembly,drag_scope_assembly
+cad/design/icons/drag_subassembly.svg,Drag Subassembly,drag_subassembly
+cad/design/icons/drawing_centre_line.svg,Drawing Centre Line,drawing_centre_line
+cad/design/icons/edit.svg,Edit,edit
+cad/design/icons/end_cap_inward.svg,End Cap Inward,end_cap_inward
+cad/design/icons/end_cap_outward.svg,End Cap Outward,end_cap_outward
+cad/design/icons/end_plate.svg,End Plate,end_plate
+cad/design/icons/eraser.svg,Eraser,eraser
+cad/design/icons/export.svg,Export,export
+cad/design/icons/export_tray.svg,Export Tray,export_tray
+cad/design/icons/extrude_cut.svg,Extrude Cut,extrude_cut
+cad/design/icons/favorite_look.svg,Favorite Look,favorite_look
+cad/design/icons/feature_group.svg,Feature Group,feature_group
+cad/design/icons/filter.svg,Filter,filter
+cad/design/icons/find_kinds.svg,Find Kinds,find_kinds
+cad/design/icons/finish.svg,Finish,finish
+cad/design/icons/finish_edit.svg,Finish Edit,finish_edit
+cad/design/icons/fit_section.svg,Fit Section,fit_section
+cad/design/icons/frame_cope.svg,Frame Cope,frame_cope
+cad/design/icons/frame_plate.svg,Frame Plate,frame_plate
+cad/design/icons/frame_trim.svg,Frame Trim,frame_trim
+cad/design/icons/graph.svg,Graph,graph
+cad/design/icons/gusset_side_center.svg,Gusset Side Center,gusset_side_center
+cad/design/icons/gusset_side_negative.svg,Gusset Side Negative,gusset_side_negative
+cad/design/icons/gusset_side_positive.svg,Gusset Side Positive,gusset_side_positive
+cad/design/icons/help.svg,Help,help
+cad/design/icons/import.svg,Import,import
+cad/design/icons/import_tray.svg,Import Tray,import_tray
+cad/design/icons/include.svg,Include,include
+cad/design/icons/intersect.svg,Intersect,intersect
+cad/design/icons/intersection_curve.svg,Intersection Curve,intersection_curve
+cad/design/icons/iso_analysis.svg,Iso Analysis,iso_analysis
+cad/design/icons/isolate.svg,Isolate,isolate
+cad/design/icons/joint_folder.svg,Joint Folder,joint_folder
+cad/design/icons/kofi.svg,Kofi,kofi
+cad/design/icons/living_hinge.svg,Living Hinge,living_hinge
+cad/design/icons/mesh_body.svg,Mesh Body,mesh_body
+cad/design/icons/nav_settings.svg,Nav Settings,nav_settings
+cad/design/icons/new.svg,New,new
+cad/design/icons/normal.svg,Normal,normal
+cad/design/icons/open.svg,Open,open
+cad/design/icons/pan.svg,Pan,pan
+cad/design/icons/panel_reset_height.svg,Panel Reset Height,panel_reset_height
+cad/design/icons/pattern_center.svg,Pattern Center,pattern_center
+cad/design/icons/pattern_flip.svg,Pattern Flip,pattern_flip
+cad/design/icons/perspective.svg,Perspective,perspective
+cad/design/icons/plastic_assign.svg,Plastic Assign,plastic_assign
+cad/design/icons/plastic_rule.svg,Plastic Rule,plastic_rule
+cad/design/icons/plus.svg,Plus,plus
+cad/design/icons/polygon_circumscribed.svg,Polygon Circumscribed,polygon_circumscribed
+cad/design/icons/polygon_edge.svg,Polygon Edge,polygon_edge
+cad/design/icons/prefs_appearance.svg,Prefs Appearance,prefs_appearance
+cad/design/icons/prefs_assistant.svg,Prefs Assistant,prefs_assistant
+cad/design/icons/prefs_design.svg,Prefs Design,prefs_design
+cad/design/icons/prefs_general.svg,Prefs General,prefs_general
+cad/design/icons/prefs_graphics.svg,Prefs Graphics,prefs_graphics
+cad/design/icons/prefs_layout.svg,Prefs Layout,prefs_layout
+cad/design/icons/prefs_mouse3d.svg,Prefs Mouse3D,prefs_mouse3d
+cad/design/icons/prefs_navigation.svg,Prefs Navigation,prefs_navigation
+cad/design/icons/prefs_pen.svg,Prefs Pen,prefs_pen
+cad/design/icons/prefs_plugins.svg,Prefs Plugins,prefs_plugins
+cad/design/icons/prefs_shortcuts.svg,Prefs Shortcuts,prefs_shortcuts
+cad/design/icons/prefs_sketch.svg,Prefs Sketch,prefs_sketch
+cad/design/icons/prefs_tools.svg,Prefs Tools,prefs_tools
+cad/design/icons/print_face.svg,Print Face,print_face
+cad/design/icons/project_surface.svg,Project Surface,project_surface
+cad/design/icons/render_image.svg,Render Image,render_image
+cad/design/icons/render_pick_up.svg,Render Pick Up,render_pick_up
+cad/design/icons/render_scene.svg,Render Scene,render_scene
+cad/design/icons/reorder.svg,Reorder,reorder
+cad/design/icons/review_mark.svg,Review Mark,review_mark
+cad/design/icons/rollback.svg,Rollback,rollback
+cad/design/icons/select.svg,Select,select
+cad/design/icons/select_faces_edges.svg,Select Faces Edges,select_faces_edges
+cad/design/icons/select_features.svg,Select Features,select_features
+cad/design/icons/select_parts.svg,Select Parts,select_parts
+cad/design/icons/select_sketch.svg,Select Sketch,select_sketch
+cad/design/icons/settings_profile.svg,Settings Profile,settings_profile
+cad/design/icons/sheet_corner_butt.svg,Sheet Corner Butt,sheet_corner_butt
+cad/design/icons/sheet_corner_overlap.svg,Sheet Corner Overlap,sheet_corner_overlap
+cad/design/icons/sheet_corner_overlap_flipped.svg,Sheet Corner Overlap Flipped,sheet_corner_overlap_flipped
+cad/design/icons/shield.svg,Shield,shield
+cad/design/icons/silhouette.svg,Silhouette,silhouette
+cad/design/icons/sketch_chamfer_angle.svg,Sketch Chamfer Angle,sketch_chamfer_angle
+cad/design/icons/sketch_chamfer_two_distances.svg,Sketch Chamfer Two Distances,sketch_chamfer_two_distances
+cad/design/icons/slot_center.svg,Slot Center,slot_center
+cad/design/icons/slot_overall.svg,Slot Overall,slot_overall
+cad/design/icons/spin.svg,Spin,spin
+cad/design/icons/spun.svg,Spun,spun
+cad/design/icons/star.svg,Star,star
+cad/design/icons/status_error.svg,Status Error,status_error
+cad/design/icons/status_pin.svg,Status Pin,status_pin
+cad/design/icons/status_recovery.svg,Status Recovery,status_recovery
+cad/design/icons/style_hidden_edges.svg,Style Hidden Edges,style_hidden_edges
+cad/design/icons/style_translucent.svg,Style Translucent,style_translucent
+cad/design/icons/suppress.svg,Suppress,suppress
+cad/design/icons/surface.svg,Surface,surface
+cad/design/icons/swap.svg,Swap,swap
+cad/design/icons/timeline_stop.svg,Timeline Stop,timeline_stop
+cad/design/icons/unisolate.svg,Unisolate,unisolate
+cad/design/icons/update.svg,Update,update
+cad/design/icons/wedge.svg,Wedge,wedge
+cad/design/icons/weld_face_concave.svg,Weld Face Concave,weld_face_concave
+cad/design/icons/weld_face_convex.svg,Weld Face Convex,weld_face_convex
+cad/design/icons/weld_face_flat.svg,Weld Face Flat,weld_face_flat
+cad/design/icons/weld_flag_tack.svg,Weld Flag Tack,weld_flag_tack
+cad/design/icons/weld_type_fillet.svg,Weld Type Fillet,weld_type_fillet
+cad/design/icons/weld_type_groove.svg,Weld Type Groove,weld_type_groove
+cad/design/icons/weld_type_spot.svg,Weld Type Spot,weld_type_spot
+cad/design/icons/ws_design.svg,Ws Design,ws_design
+cad/design/icons/ws_drawing.svg,Ws Drawing,ws_drawing
+cad/design/icons/ws_render.svg,Ws Render,ws_render
+cad/design/icons/zoom.svg,Zoom,zoom
+cad/design/icons/error.svg,Error,error
+cad/design/icons/sketch_chamfer_equal.svg,Sketch Chamfer Equal,sketch_chamfer_equal
+cad/design/icons/sketch_chamfer_two.svg,Sketch Chamfer Two,sketch_chamfer_two
+cad/design/icons/sketch_dxf.svg,Sketch Dxf,sketch_dxf
+cad/design/icons/sketch_move.svg,Sketch Move,sketch_move
+cad/design/icons/style_shaded_edges.svg,Style Shaded Edges,style_shaded_edges
+cad/design/icons/surface_extend_law.svg,Surface Extend Law,surface_extend_law
+cad/design/icons/surface_midsurface.svg,Surface Midsurface,surface_midsurface
+cad/design/icons/surface_offset_curve.svg,Surface Offset Curve,surface_offset_curve
+cad/design/icons/warning.svg,Warning,warning
