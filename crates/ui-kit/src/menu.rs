@@ -736,7 +736,7 @@ impl<'a> MenuItem<'a> {
                 {
                     super::app_bar::paint_view_glyph(&painter, icon, name, dim);
                 }
-                Icon::Kit(name) => icons::paint_ink(&painter, icon, name, dim),
+                Icon::Kit(name) => icons::paint_icon(&painter, icon, name, if self.enabled { 1.0 } else { 0.35 }),
                 plain => plain.paint_plain(&painter, icon, 1.0),
             }
         }
