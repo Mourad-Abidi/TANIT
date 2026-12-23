@@ -3130,10 +3130,18 @@ pub const SHORT_COMMIT: &str = "unknown";
 #[cfg(target_arch = "wasm32")]
 pub const BUILD_DATE: &str = "unknown";
 #[cfg(target_arch = "wasm32")]
-pub fn invoked_as_cli() -> bool { false }
+pub fn invoked_as_cli() -> bool {
+    false
+}
 #[cfg(target_arch = "wasm32")]
-pub fn install_kernel() -> Option<&'static str> { None }
+pub fn install_kernel() -> Option<&'static str> {
+    None
+}
 #[cfg(target_arch = "wasm32")]
-pub fn text_arguments<I>(_args: I) -> Result<Vec<String>, String> { Ok(Vec::new()) }
+pub fn text_arguments<I>(_args: I) -> Result<Vec<String>, String> {
+    Ok(Vec::new())
+}
 #[cfg(target_arch = "wasm32")]
-pub fn run() -> std::process::ExitCode { std::process::ExitCode::FAILURE }
+pub fn run() -> std::process::ExitCode {
+    std::process::ExitCode::FAILURE
+}
