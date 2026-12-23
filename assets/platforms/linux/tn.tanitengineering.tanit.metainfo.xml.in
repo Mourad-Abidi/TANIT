@@ -37,9 +37,17 @@
   </description>
   <launchable type="desktop-id">tn.tanitengineering.tanit.desktop</launchable>
   <icon type="stock">tn.tanitengineering.tanit</icon>
-  <url type="homepage">https://docs.solidcraft.io/</url>
-  <url type="bugtracker">https://github.com/bherbruck/solidcraft/issues</url>
-  <url type="help">https://docs.solidcraft.io/</url>
+  <url type="homepage">https://tanit-engineering.github.io/tanit/</url>
+  <url type="bugtracker">https://github.com/tanit-engineering/tanit/issues</url>
+  <url type="help">https://tanit-engineering.github.io/tanit/</url>
+  <replaces>
+    <id>io.tangencylabs.solidcraft</id>
+    <id>io.tangencylabs.solidcraft.desktop</id>
+    <id>ai.storyteller.solidcraft</id>
+  </replaces>
+  <provides>
+    <id>io.tangencylabs.solidcraft</id>
+  </provides>
   <categories>
     <category>Graphics</category>
     <category>3DGraphics</category>

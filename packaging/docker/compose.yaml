@@ -10,7 +10,7 @@
 name: tanit
 services:
   tanit:
-    image: ghcr.io/tangency-labs/tanit-web:latest
+    image: ghcr.io/tanit-engineering/tanit-web:latest
     build:
       context: ../..
       dockerfile: packaging/docker/Dockerfile

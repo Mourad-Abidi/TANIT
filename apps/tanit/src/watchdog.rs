@@ -42,14 +42,14 @@ use serde::{Deserialize, Serialize};
 use tanit_engine::recovery::Run;
 
 /// The token file a watchdog made for this start ([`claim`]).
-pub const CHILD_ENV: &str = "SOLIDCRAFT_WATCHDOG_CHILD";
+pub const CHILD_ENV: &str = "TANIT_WATCHDOG_CHILD";
 /// `0`: no watchdog; `1`: a watchdog even with the control channel.
-pub const MODE_ENV: &str = "SOLIDCRAFT_WATCHDOG";
+pub const MODE_ENV: &str = "TANIT_WATCHDOG";
 /// The macOS helper's argument ([`helper`]).
 pub const WATCH_ARG: &str = "--crash-watch";
 /// What the macOS helper watches ([`Watch`]), as JSON.
 #[cfg(any(target_os = "macos", test))]
-const WATCH_ENV: &str = "SOLIDCRAFT_CRASH_WATCH";
+const WATCH_ENV: &str = "TANIT_CRASH_WATCH";
 /// Crashes this close together count as repeats (seconds).
 pub const WINDOW_SECS: u64 = 600;
 /// Crashes within [`WINDOW_SECS`] after which the watchdog stops starting the app again.

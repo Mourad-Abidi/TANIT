@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      SOLIDCRAFT_TEST_JOBS: "2"
+      TANIT_TEST_JOBS: "2"
       CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@v4

@@ -32,11 +32,13 @@ use std::time::{Duration, Instant};
 /// The argument that runs this program as the start-up test (before anything else in `main`).
 pub const ARG: &str = "--gpu-probe";
 /// `off`: no test; `always`: test even when a result is kept.
-pub const ENV: &str = "SOLIDCRAFT_GPU_PROBE";
+pub const ENV: &str = "TANIT_GPU_PROBE";
+#[allow(dead_code)]
+pub const LEGACY_ENV: &str = "SOLIDCRAFT_GPU_PROBE";
 /// Tests only: the child `crash`es, `hang`s, `fail`s or `pass`es without touching the GPU.
-pub const FAKE_ENV: &str = "SOLIDCRAFT_GPU_PROBE_FAKE";
+pub const FAKE_ENV: &str = "TANIT_GPU_PROBE_FAKE";
 /// How long the child may take, in milliseconds ([`TIMEOUT`] when unset).
-pub const TIMEOUT_ENV: &str = "SOLIDCRAFT_GPU_PROBE_TIMEOUT_MS";
+pub const TIMEOUT_ENV: &str = "TANIT_GPU_PROBE_TIMEOUT_MS";
 /// The kept result, in the settings folder beside `graphics.json`.
 pub use tanit_ui_egui::safe_graphics::PROBE_RECORD as RECORD;
 /// How long the child may take before it counts as hung.

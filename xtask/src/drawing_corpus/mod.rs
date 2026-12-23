@@ -502,20 +502,25 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(format!("{:x}", hasher.finalize()))
 }
 
-/// Locate an already-built `solidcraft-cli` binary without triggering a build.
+/// Locate an already-built `tanit-cli` binary without triggering a build.
 pub fn find_prebuilt_cli(root: &Path) -> Option<PathBuf> {
-    if let Ok(env_path) = std::env::var("SOLIDCRAFT_CLI") {
+    if let Ok(env_path) = std::env::var("TANIT_CLI").or_else(|_| std::env::var("SOLIDCRAFT_CLI")) {
         let p = PathBuf::from(env_path);
         if p.is_file() {
             return Some(p);
         }
     }
     let target_dir = std::env::var("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|_| root.join("target"));
-    let bin_name = format!("solidcraft-cli{}", std::env::consts::EXE_SUFFIX);
+    let bin_name = format!("tanit-cli{}", std::env::consts::EXE_SUFFIX);
+    let legacy_bin_name = format!("solidcraft-cli{}", std::env::consts::EXE_SUFFIX);
     for profile in ["ci", "release", "debug"] {
         let candidate = target_dir.join(profile).join(&bin_name);
         if candidate.is_file() {
             return Some(candidate);
+        }
+        let legacy_candidate = target_dir.join(profile).join(&legacy_bin_name);
+        if legacy_candidate.is_file() {
+            return Some(legacy_candidate);
         }
     }
     None
