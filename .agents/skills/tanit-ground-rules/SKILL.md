@@ -25,7 +25,7 @@ The rules that cannot be broken in a PR. `AGENTS.md` lists them in one line each
 
 - Tanit contains no iconography, images, fonts or artwork from commercial CAD products, ever. Screenshots of commercial CAD software are never committed.
 - Every file asset is original or openly licensed and has a row in ATTRIBUTION.md. `cargo xtask assets` enforces it.
-- Command icons are the original SVG masters in `crates/look/icons/design/svg/`, compiled by the look crate (`crates/look/build.rs`, `crates/look/src/icons.rs`).
+- Command icons are the original SVG masters in `crates/look/icons/tanit/cad/design/icons/`, compiled by the look crate (`crates/look/build.rs`, `crates/look/src/icons.rs`).
 - Before any icon, icon assignment or media edit, read `assets/AGENTS.md`, `crates/look/icons/AGENTS.md` and `crates/look/icons/STYLE_GUIDE.md`. Use the canonical bases and named finished references there; never invent a parallel icon style. `cargo xtask icons` validates them.
 
 ## The name

@@ -107,10 +107,7 @@ mod tests {
         let id = std::ffi::OsStr::new(APP_ID);
         assert_eq!(
             flatpak_twins(&ours, id, home),
-            [
-                home.join(".var/app/io.tangencylabs.solidcraft/data/tanit"),
-                home.join(".var/app/ai.storyteller.solidcraft/data/tanit")
-            ]
+            [home.join(".var/app/io.tangencylabs.solidcraft/data/tanit"), home.join(".var/app/ai.storyteller.solidcraft/data/tanit")]
         );
         // Outside our sandbox folder, or in another app's sandbox, there is nothing to map.
         assert!(flatpak_twins(&home.join(".local/share/solidcraft"), id, home).is_empty());
