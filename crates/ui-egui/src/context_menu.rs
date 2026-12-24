@@ -826,7 +826,6 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             act("proj.new_pcb", "New PCB", "pcb"),
             act("proj.new_sim", "New Simulation", "sim"),
             act("proj.new_cam", "New CAM", "cam"),
-            act("proj.new_fieldcraft", "New Fieldcraft", "environment_map"),
         ],
         Target::ProjectEnvironment { kind } => {
             let env = tanit_engine::doc::project_model::EnvironmentKind::from_key(kind);

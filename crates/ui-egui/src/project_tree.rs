@@ -1,6 +1,6 @@
 //! Project tree orchestration: synchronizes [`tanit_engine::doc::project_model::Project`]
 //! with the active tab's CAD session, DATA workbooks, and engineering environments (`PCB`, `SIM`,
-//! `CAM`, `Fieldcraft`).
+//! `CAM`).
 //!
 //! Each top-level application tab owns a completely independent [`Project`] (stored on `SolveApp`
 //! for the active tab and on `DocSlot` for background tabs). Operations in one tab never leak
@@ -99,6 +99,15 @@ fn park_active_cad_document(app: &mut SolveApp) {
     }
 }
 
+/// Switch to an existing document in `env` if present, or create a new document in `env`.
+pub(crate) fn switch_or_create_environment(app: &mut SolveApp, env: EnvironmentKind) {
+    if let Some(doc_id) = app.project.environment(env).and_then(|e| e.documents.first()).map(|d| d.id.clone()) {
+        activate_document(app, &doc_id);
+    } else {
+        create_document(app, env, None);
+    }
+}
+
 /// Create a new document in `env` inside the current tab's `Project`.
 pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Option<String>) -> String {
     sync_from_sessions(app);
@@ -142,7 +151,7 @@ pub(crate) fn create_document(app: &mut SolveApp, env: EnvironmentKind, name: Op
             documents::view_open(app, ViewKind::Data, None, true);
             doc_id
         }
-        EnvironmentKind::Pcb | EnvironmentKind::Sim | EnvironmentKind::Cam | EnvironmentKind::Fieldcraft => {
+        EnvironmentKind::Pcb | EnvironmentKind::Sim | EnvironmentKind::Cam => {
             app.home.open = false;
             let doc = app.project.create_document(env, name, None);
             let doc_id = doc.id.clone();
@@ -188,7 +197,7 @@ pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
             documents::view_open(app, ViewKind::Data, None, true);
             true
         }
-        EnvironmentKind::Pcb | EnvironmentKind::Sim | EnvironmentKind::Cam | EnvironmentKind::Fieldcraft => {
+        EnvironmentKind::Pcb | EnvironmentKind::Sim | EnvironmentKind::Cam => {
             app.project.activate_document(doc_id);
             if app.docs.views.active().kind == ViewKind::Data {
                 documents::view_open(app, ViewKind::Model, None, true);
@@ -355,10 +364,6 @@ pub(crate) fn handle_context_action(app: &mut SolveApp, action_id: &str, params:
             create_document(app, EnvironmentKind::Cam, None);
             true
         }
-        "proj.new_fieldcraft" => {
-            create_document(app, EnvironmentKind::Fieldcraft, None);
-            true
-        }
         "proj.env.new_doc" => {
             if let Some(env) = env_key.and_then(EnvironmentKind::from_key) {
                 create_document(app, env, None);
@@ -504,11 +509,10 @@ mod tests {
         assert_eq!(h.app.project.environment(EnvironmentKind::Data).unwrap().documents.len(), 2);
         assert_eq!(h.app.project.environment(EnvironmentKind::Pcb).unwrap().documents.len(), 1);
 
-        // Test E: Add SIM, CAM, Fieldcraft
+        // Test E: Add SIM, CAM
         let sim_id = create_document(&mut h.app, EnvironmentKind::Sim, None);
         let cam_id = create_document(&mut h.app, EnvironmentKind::Cam, None);
-        let fc_id = create_document(&mut h.app, EnvironmentKind::Fieldcraft, None);
-        assert_eq!(h.app.project.total_documents(), 7);
+        assert_eq!(h.app.project.total_documents(), 6);
 
         // Test I: Module icons match homepage/dropdown
         let nodes = h.app.project.build_tree_nodes();
@@ -519,11 +523,8 @@ mod tests {
         assert!(icons.contains(&("PCB", "pcb")));
         assert!(icons.contains(&("SIM", "sim")));
         assert!(icons.contains(&("CAM", "cam")));
-        assert!(icons.contains(&("Fieldcraft", "environment_map")));
 
         // Test F: Delete documents and verify pruning + return to SingleDocument
-        assert!(delete_document(&mut h.app, &fc_id));
-        assert!(h.app.project.environment(EnvironmentKind::Fieldcraft).is_none());
         assert!(delete_document(&mut h.app, &cam_id));
         assert!(delete_document(&mut h.app, &sim_id));
         assert!(delete_document(&mut h.app, &pcb_id));

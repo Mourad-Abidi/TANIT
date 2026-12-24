@@ -1795,14 +1795,23 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
 }
 
 pub(crate) fn current_workspace_label(app: &SolveApp) -> String {
+    use tanit_engine::doc::project_model::EnvironmentKind;
     if let Some((name, _)) = app.plugin_workspaces.active_label() {
         name
     } else if app.docs.views.active().kind == tanit_views::ViewKind::Data {
-        "Grid".to_string()
+        "DATA".to_string()
     } else if crate::render_workspace::active(app) {
         tr!(app, "ui.render").to_string()
     } else if crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app) {
         app.tr_label("Drawing").to_string()
+    } else if let Some(doc) = app.project.active_document() {
+        match doc.environment {
+            EnvironmentKind::Cad => tr!(app, "ui.design").to_string(),
+            EnvironmentKind::Data => "DATA".to_string(),
+            EnvironmentKind::Pcb => "PCB".to_string(),
+            EnvironmentKind::Sim => "SIM".to_string(),
+            EnvironmentKind::Cam => "CAM".to_string(),
+        }
     } else {
         tr!(app, "ui.design").to_string()
     }
@@ -2320,33 +2329,53 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         if crate::render_workspace::active(app) {
             ui.set_clip_rect(ui.clip_rect().intersect(r));
         }
+        let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
         let render = crate::render_workspace::active(app);
         let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
-        let is_data = app.docs.views.active().kind == tanit_views::ViewKind::Data;
+        let is_data =
+            app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data;
+        let is_empty_module = matches!(
+            active_env,
+            tanit_engine::doc::project_model::EnvironmentKind::Sim
+                | tanit_engine::doc::project_model::EnvironmentKind::Pcb
+                | tanit_engine::doc::project_model::EnvironmentKind::Cam
+        );
         let plugin_workspace = app.plugin_workspaces.active_label();
         let switcher = app_bar::Switcher {
             name: if let Some((name, _)) = plugin_workspace.as_ref() {
                 name
             } else if is_data {
-                "Grid"
+                "DATA"
             } else if render {
                 tr!(app, "ui.render")
             } else if drawing {
                 app.tr_label("Drawing")
             } else {
-                tr!(app, "ui.design")
+                match active_env {
+                    tanit_engine::doc::project_model::EnvironmentKind::Cad => tr!(app, "ui.design"),
+                    tanit_engine::doc::project_model::EnvironmentKind::Sim => "SIM",
+                    tanit_engine::doc::project_model::EnvironmentKind::Pcb => "PCB",
+                    tanit_engine::doc::project_model::EnvironmentKind::Cam => "CAM",
+                    tanit_engine::doc::project_model::EnvironmentKind::Data => "DATA",
+                }
             },
             caption: tr!(app, "ui.ribbon_workspace"),
             icon: if let Some((_, icon)) = plugin_workspace.as_ref() {
                 icon
             } else if is_data {
-                "table"
+                "data"
             } else if render {
                 "ws_render"
             } else if drawing {
                 "ws_drawing"
             } else {
-                "ws_design"
+                match active_env {
+                    tanit_engine::doc::project_model::EnvironmentKind::Cad => "ws_design",
+                    tanit_engine::doc::project_model::EnvironmentKind::Sim => "sim",
+                    tanit_engine::doc::project_model::EnvironmentKind::Pcb => "pcb",
+                    tanit_engine::doc::project_model::EnvironmentKind::Cam => "cam",
+                    tanit_engine::doc::project_model::EnvironmentKind::Data => "data",
+                }
             },
             tip: tr!(app, "ui.change_workspace"),
             open: app.viewport.context_menu.is_some()
@@ -2387,8 +2416,10 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         if !floating {
             ui.painter().hline(r.x_range(), r.top() + TAB_ROW_HEIGHT - 0.5, Stroke::new(1.0, t.border));
         }
-        if folded {
-            crate::scenario::publish_rect("ribbon:folded", r);
+        if folded || is_empty_module {
+            if !is_empty_module {
+                crate::scenario::publish_rect("ribbon:folded", r);
+            }
             return tab_click;
         }
         // Panels.
@@ -2433,7 +2464,7 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         let catalog = app.ribbon_catalog(ui.ctx());
         let sections = catalog.as_ref().map(|m| tab_sections(&m.root, &tab)).unwrap_or_default();
         let right = r.right();
-        if crate::workspace::visible_tabs(app).is_empty() {
+        if !is_empty_module && crate::workspace::visible_tabs(app).is_empty() {
             // Every tab is hidden: the ribbon says how to bring them back.
             let at = pos2((ribbon_left + right) / 2.0, top + group_height / 2.0);
             ribbon::text(ui, at, tr!(app, "ui.toolbar_tabs_hidden"), t.font_body, t.text_dim, false);

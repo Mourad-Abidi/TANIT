@@ -1,7 +1,7 @@
 //! Multi-environment project model and dynamic hierarchy presentation.
 //!
 //! A [`Project`] is the single source of truth for all open engineering documents across
-//! environments (`CAD`, `DATA`, `PCB`, `SIM`, `CAM`, `Fieldcraft`). The displayed tree
+//! environments (`CAD`, `DATA`, `PCB`, `SIM`, `CAM`). The displayed tree
 //! presentation is derived from the actual project contents:
 //! - Single document in a single environment -> the document is shown directly as the root.
 //! - Multiple documents in one environment, or multiple populated environments -> the tree
@@ -27,13 +27,12 @@ pub enum EnvironmentKind {
     Pcb,
     Sim,
     Cam,
-    Fieldcraft,
 }
 
 impl EnvironmentKind {
     /// All known environments in canonical display order.
-    pub const ALL: [EnvironmentKind; 6] =
-        [EnvironmentKind::Cad, EnvironmentKind::Data, EnvironmentKind::Pcb, EnvironmentKind::Sim, EnvironmentKind::Cam, EnvironmentKind::Fieldcraft];
+    pub const ALL: [EnvironmentKind; 5] =
+        [EnvironmentKind::Cad, EnvironmentKind::Data, EnvironmentKind::Pcb, EnvironmentKind::Sim, EnvironmentKind::Cam];
 
     /// Stable machine key for keys, serialization, and commands.
     pub fn key(self) -> &'static str {
@@ -43,7 +42,6 @@ impl EnvironmentKind {
             EnvironmentKind::Pcb => "pcb",
             EnvironmentKind::Sim => "sim",
             EnvironmentKind::Cam => "cam",
-            EnvironmentKind::Fieldcraft => "fieldcraft",
         }
     }
 
@@ -55,7 +53,6 @@ impl EnvironmentKind {
             "pcb" => Some(EnvironmentKind::Pcb),
             "sim" => Some(EnvironmentKind::Sim),
             "cam" => Some(EnvironmentKind::Cam),
-            "fieldcraft" => Some(EnvironmentKind::Fieldcraft),
             _ => None,
         }
     }
@@ -68,7 +65,6 @@ impl EnvironmentKind {
             EnvironmentKind::Pcb => "PCB",
             EnvironmentKind::Sim => "SIM",
             EnvironmentKind::Cam => "CAM",
-            EnvironmentKind::Fieldcraft => "Fieldcraft",
         }
     }
 
@@ -80,7 +76,6 @@ impl EnvironmentKind {
             EnvironmentKind::Pcb => "pcb",
             EnvironmentKind::Sim => "sim",
             EnvironmentKind::Cam => "cam",
-            EnvironmentKind::Fieldcraft => "environment_map",
         }
     }
 
@@ -92,7 +87,6 @@ impl EnvironmentKind {
             EnvironmentKind::Pcb => "PCB",
             EnvironmentKind::Sim => "SIM",
             EnvironmentKind::Cam => "CAM",
-            EnvironmentKind::Fieldcraft => "Fieldcraft",
         }
     }
 }
@@ -177,17 +171,6 @@ pub struct CamDocument {
     pub tools: Vec<String>,
 }
 
-/// Native Fieldcraft document hierarchy (no demonstration objects).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FieldcraftDocument {
-    #[serde(default)]
-    pub observations: Vec<String>,
-    #[serde(default)]
-    pub surveys: Vec<String>,
-    #[serde(default)]
-    pub measurements: Vec<String>,
-}
-
 /// Environment-specific document payload.
 ///
 /// Uses an externally tagged enum (`#[serde(rename_all = "snake_case")]`) rather than
@@ -210,8 +193,6 @@ pub enum EnvironmentDocumentData {
     Sim(SimDocument),
     /// CAM document with native Manufacturing hierarchy.
     Cam(CamDocument),
-    /// Fieldcraft document with native Fieldcraft hierarchy.
-    Fieldcraft(FieldcraftDocument),
 }
 
 impl EnvironmentDocumentData {
@@ -229,7 +210,6 @@ impl EnvironmentDocumentData {
             EnvironmentKind::Pcb => EnvironmentDocumentData::Pcb(PcbDocument::default()),
             EnvironmentKind::Sim => EnvironmentDocumentData::Sim(SimDocument::default()),
             EnvironmentKind::Cam => EnvironmentDocumentData::Cam(CamDocument::default()),
-            EnvironmentKind::Fieldcraft => EnvironmentDocumentData::Fieldcraft(FieldcraftDocument::default()),
         }
     }
 
@@ -241,7 +221,6 @@ impl EnvironmentDocumentData {
             EnvironmentDocumentData::Pcb(_) => EnvironmentKind::Pcb,
             EnvironmentDocumentData::Sim(_) => EnvironmentKind::Sim,
             EnvironmentDocumentData::Cam(_) => EnvironmentKind::Cam,
-            EnvironmentDocumentData::Fieldcraft(_) => EnvironmentKind::Fieldcraft,
         }
     }
 }
@@ -516,7 +495,7 @@ impl Project {
         removed
     }
 
-    /// Duplicate a document (for environments that support cloning: DATA, PCB, SIM, CAM, Fieldcraft).
+    /// Duplicate a document (for environments that support cloning: DATA, PCB, SIM, CAM).
     /// Returns the new document's ID if duplicated.
     pub fn duplicate_document(&mut self, doc_id: &str) -> Option<String> {
         let source = self.document(doc_id)?.clone();
@@ -590,7 +569,6 @@ impl Project {
             EnvironmentDocumentData::Pcb(pcb) => build_pcb_children(&doc.id, pcb, depth + 1),
             EnvironmentDocumentData::Sim(sim) => build_sim_children(&doc.id, sim, depth + 1),
             EnvironmentDocumentData::Cam(cam) => build_cam_children(&doc.id, cam, depth + 1),
-            EnvironmentDocumentData::Fieldcraft(fc) => build_fieldcraft_children(&doc.id, fc, depth + 1),
         };
         ProjectTreeNode {
             key: format!("proj:doc:{}", doc.id),
@@ -760,14 +738,6 @@ fn build_cam_children(doc_id: &str, cam: &CamDocument, depth: usize) -> Vec<Proj
     ]
 }
 
-fn build_fieldcraft_children(doc_id: &str, fc: &FieldcraftDocument, depth: usize) -> Vec<ProjectTreeNode> {
-    vec![
-        category_node(doc_id, EnvironmentKind::Fieldcraft, "observations", "Observations", "folder", depth, &fc.observations),
-        category_node(doc_id, EnvironmentKind::Fieldcraft, "surveys", "Surveys", "folder", depth, &fc.surveys),
-        category_node(doc_id, EnvironmentKind::Fieldcraft, "measurements", "Measurements", "folder", depth, &fc.measurements),
-    ]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -838,12 +808,11 @@ mod tests {
         proj.create_document(EnvironmentKind::Pcb, Some("PCB1".into()), None);
         proj.create_document(EnvironmentKind::Sim, Some("SIM1".into()), None);
         proj.create_document(EnvironmentKind::Cam, Some("CAM1".into()), None);
-        proj.create_document(EnvironmentKind::Fieldcraft, Some("Fieldcraft1".into()), None);
 
         let bytes = proj.to_json_bytes().expect("serialize");
         let restored = Project::from_json_bytes(&bytes).expect("deserialize");
         assert_eq!(restored.id, proj.id);
-        assert_eq!(restored.total_documents(), 6);
+        assert_eq!(restored.total_documents(), 5);
         assert_eq!(restored.presentation_mode(), TreePresentationMode::ProjectHierarchy);
 
         // Legacy v0 migration (missing format_version)
@@ -852,7 +821,7 @@ mod tests {
         let v0_bytes = serde_json::to_vec(&v0).expect("v0 bytes");
         let migrated = Project::from_json_bytes(&v0_bytes).expect("migrate");
         assert_eq!(migrated.format_version, PROJECT_FORMAT_VERSION);
-        assert_eq!(migrated.total_documents(), 6);
+        assert_eq!(migrated.total_documents(), 5);
     }
 
     #[test]
@@ -912,7 +881,6 @@ mod tests {
         proj.create_document(EnvironmentKind::Pcb, Some("PCB1".into()), None);
         proj.create_document(EnvironmentKind::Sim, Some("SIM1".into()), None);
         proj.create_document(EnvironmentKind::Cam, Some("CAM1".into()), None);
-        proj.create_document(EnvironmentKind::Fieldcraft, Some("Fieldcraft1".into()), None);
 
         let mut outer = Document::new("Model1");
         outer.project = Some(Box::new(proj));
@@ -921,7 +889,7 @@ mod tests {
         let restored = Document::from_json(&json).expect("Document::from_json");
         assert!(restored.project.is_some());
         let restored_proj = restored.project.as_ref().unwrap();
-        assert_eq!(restored_proj.total_documents(), 6);
+        assert_eq!(restored_proj.total_documents(), 5);
         let cad_env = restored_proj.environment(EnvironmentKind::Cad).unwrap();
         match &cad_env.documents[0].data {
             EnvironmentDocumentData::Cad { document: Some(d) } => assert_eq!(d.features.len(), 1),
