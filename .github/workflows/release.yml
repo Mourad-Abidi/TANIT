@@ -72,6 +72,8 @@ jobs:
       stable: ${{ steps.v.outputs.stable }}
       label: ${{ steps.v.outputs.status_label }}
       mode: ${{ steps.v.outputs.mode }}
+      linux_matrix: ${{ steps.v.outputs.linux_matrix }}
+      windows_matrix: ${{ steps.v.outputs.windows_matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,6 +86,25 @@ jobs:
           python3 .github/scripts/release/version.py ${TAG:+"$TAG"} --github-output "$GITHUB_OUTPUT"
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
+          if [ "$MODE" = "test" ]; then
+            LINUX_MATRIX='[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "appimage", "required": true}]'
+            WINDOWS_MATRIX='[]'
+          elif [ "$MODE" = "weekly" ]; then
+            LINUX_MATRIX='[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}]'
+            WINDOWS_MATRIX='[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}]'
+          else
+            LINUX_MATRIX='[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}, {"arch": "x86_64", "group": "deb-rpm", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "deb rpm pkg", "required": true}, {"arch": "x86_64", "group": "snap", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "snap", "required": false}, {"arch": "x86_64", "group": "flatpak", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "flatpak", "required": false}, {"arch": "aarch64", "group": "portable", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "tar appimage", "required": true}, {"arch": "aarch64", "group": "deb-rpm", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "deb rpm pkg", "required": true}, {"arch": "aarch64", "group": "snap", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "snap", "required": false}, {"arch": "aarch64", "group": "flatpak", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "flatpak", "required": false}]'
+            WINDOWS_MATRIX='[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}, {"arch": "x86", "target": "i686-pc-windows-msvc"}, {"arch": "arm64", "target": "aarch64-pc-windows-msvc"}]'
+          fi
+
+          echo "linux_matrix<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$LINUX_MATRIX" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+          echo "windows_matrix<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$WINDOWS_MATRIX" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
   linux:
     needs: prepare
     name: Linux ${{ matrix.arch }} (${{ matrix.group }})
@@ -91,8 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: |
-          ${{ (github.event_name == 'push' || inputs.mode == 'full') && '[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}, {"arch": "x86_64", "group": "deb-rpm", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "deb rpm pkg", "required": true}, {"arch": "x86_64", "group": "snap", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "snap", "required": false}, {"arch": "x86_64", "group": "flatpak", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "flatpak", "required": false}, {"arch": "aarch64", "group": "portable", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "tar appimage", "required": true}, {"arch": "aarch64", "group": "deb-rpm", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "deb rpm pkg", "required": true}, {"arch": "aarch64", "group": "snap", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "snap", "required": false}, {"arch": "aarch64", "group": "flatpak", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "flatpak", "required": false}]' || (inputs.mode == 'weekly' && '[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}]' || '[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "appimage", "required": true}]') }}
+        include: ${{ fromJSON(needs.prepare.outputs.linux_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     env:
@@ -144,8 +164,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: |
-          ${{ (github.event_name == 'push' || inputs.mode == 'full') && '[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}, {"arch": "x86", "target": "i686-pc-windows-msvc"}, {"arch": "arm64", "target": "aarch64-pc-windows-msvc"}]' || '[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}]' }}
+        include: ${{ fromJSON(needs.prepare.outputs.windows_matrix) }}
     runs-on: windows-latest
     timeout-minutes: 240
     env:
