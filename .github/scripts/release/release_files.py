@@ -14,6 +14,11 @@ import shutil
 import sys
 
 SUMS = "SHA256SUMS.txt"
+OPTIONAL_PATTERNS = (".pdb.zip", ".AppImage.zsync")
+
+
+def is_optional(name: str) -> bool:
+    return any(name.endswith(pat) for pat in OPTIONAL_PATTERNS)
 
 
 def table():
@@ -108,12 +113,13 @@ def assemble(tag: str, numeric: str, cargo: str, src: str, dst: str, allow_parti
             shutil.copyfile(versioned, os.path.join(dst, f"TANIT-{rest}"))
 
     missing = [n for n in want if not os.path.isfile(os.path.join(dst, n)) or not os.path.getsize(os.path.join(dst, n))]
+    required_missing = [n for n in missing if not is_optional(n)]
     if missing:
-        if allow_partial:
-            print(f"::warning::{len(missing)} of {len(want)} release files missing in partial assembly:")
+        if allow_partial or not required_missing:
+            print(f"::warning::{len(missing)} of {len(want)} release files missing in assembly (required missing: {len(required_missing)}):")
             print("\n".join(f"  {n}" for n in missing))
         else:
-            print(f"::error::{len(missing)} of {len(want)} release files are missing:")
+            print(f"::error::{len(missing)} of {len(want)} release files are missing ({len(required_missing)} required):")
             print("\n".join(f"  {n}" for n in missing))
             return 1
 

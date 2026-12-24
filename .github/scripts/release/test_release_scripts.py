@@ -50,6 +50,11 @@ class Files(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertNotIn(rf.SUMS, os.listdir(dst))
 
+    def test_missing_optional_file_passes_release(self):
+        rc, dst = self.build(skip={"tanit-1.0.0-alpha-windows-x64.pdb.zip"})
+        self.assertEqual(rc, 0)
+        self.assertIn(rf.SUMS, os.listdir(dst))
+
 
 if __name__ == "__main__":
     unittest.main()
