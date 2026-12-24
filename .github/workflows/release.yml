@@ -346,7 +346,13 @@ jobs:
 
   bundle:
     name: Assemble dispatch bundle
-    if: github.event_name == 'workflow_dispatch' && needs.prepare.outputs.mode != 'test'
+    if: |
+      always() &&
+      needs.prepare.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      github.event_name == 'workflow_dispatch' &&
+      needs.prepare.outputs.mode != 'test'
     needs: [prepare, linux, windows, macos-arm64, macos-x86_64, macos-package, freebsd, web-and-python]
     runs-on: ubuntu-latest
     env:
@@ -378,7 +384,13 @@ jobs:
 
   publish:
     name: Verify and publish
-    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && (needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly') && inputs.dry_run != true)
+    if: |
+      always() &&
+      needs.prepare.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      needs.prepare.outputs.mode != 'test' &&
+      ((github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true))
     needs: [prepare, linux, windows, macos-arm64, macos-x86_64, macos-package, freebsd, web-and-python]
     runs-on: ubuntu-latest
     environment:

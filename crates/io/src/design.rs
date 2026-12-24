@@ -3534,7 +3534,9 @@ mod tests {
             for line in read(root.join("crates").join(&krate).join("Cargo.toml")).lines() {
                 if line.starts_with('[') {
                     built_with = line.ends_with("dependencies]") && !line.contains("dev-dependencies");
-                } else if built_with && let Some(dir) = line.split(" = ").next().filter(|n| n.starts_with("tanit-") || n.starts_with("solidcraft-")).and_then(folder) {
+                } else if built_with
+                    && let Some(dir) = line.split(" = ").next().filter(|n| n.starts_with("tanit-") || n.starts_with("solidcraft-")).and_then(folder)
+                {
                     todo.push(dir);
                 }
             }

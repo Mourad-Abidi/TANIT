@@ -3792,7 +3792,13 @@ mod tests {
         assert_eq!(Format::from_name("legacy.sc").unwrap(), Format::Design);
         assert_eq!(Format::from_name("new.tn").unwrap(), Format::Design);
         assert_eq!(Format::from_name("NEW.TN").unwrap(), Format::Design);
-        assert!(!is_design_path("/d/old.SOLVECRAFT") && is_design_path("older.solidcraft") && is_design_path("legacy.sc") && is_design_path("new.tn") && !is_design_path("a.step"));
+        assert!(
+            !is_design_path("/d/old.SOLVECRAFT")
+                && is_design_path("older.solidcraft")
+                && is_design_path("legacy.sc")
+                && is_design_path("new.tn")
+                && !is_design_path("a.step")
+        );
         assert_eq!(DESIGN_EXT, "tn");
         assert_eq!(DESIGN_EXTS, ["tn", "scprt", "scasm", "sc", "solidcraft"], "the extensions saved today first, then every older one");
         // A part and an assembly file are design files under another name.

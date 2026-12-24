@@ -10561,13 +10561,7 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                                 mesh_faces(&lit, |t| t as usize == f, |p, n| feedback.hover_face_tri(p, n, slot));
                             }
                             None => {
-                                face_tris(
-                                    &mut feedback,
-                                    &lit,
-                                    f,
-                                    hover_overlay,
-                                    true,
-                                );
+                                face_tris(&mut feedback, &lit, f, hover_overlay, true);
                             }
                         }
                     }
