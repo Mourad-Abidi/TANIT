@@ -1798,12 +1798,12 @@ pub(crate) fn current_workspace_label(app: &SolveApp) -> String {
     use tanit_engine::doc::project_model::EnvironmentKind;
     if let Some((name, _)) = app.plugin_workspaces.active_label() {
         name
-    } else if app.docs.views.active().kind == tanit_views::ViewKind::Data {
-        "DATA".to_string()
     } else if crate::render_workspace::active(app) {
         tr!(app, "ui.render").to_string()
     } else if crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app) {
         app.tr_label("Drawing").to_string()
+    } else if app.docs.views.active().kind == tanit_views::ViewKind::Data {
+        "DATA".to_string()
     } else if let Some(doc) = app.project.active_document() {
         match doc.environment {
             EnvironmentKind::Cad => tr!(app, "ui.design").to_string(),
@@ -2332,24 +2332,28 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
         let render = crate::render_workspace::active(app);
         let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
-        let is_data =
-            app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data;
-        let is_empty_module = matches!(
-            active_env,
-            tanit_engine::doc::project_model::EnvironmentKind::Sim
-                | tanit_engine::doc::project_model::EnvironmentKind::Pcb
-                | tanit_engine::doc::project_model::EnvironmentKind::Cam
-        );
+        let is_data = !render
+            && !drawing
+            && (app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data);
+        let is_empty_module = !render
+            && !drawing
+            && !is_data
+            && matches!(
+                active_env,
+                tanit_engine::doc::project_model::EnvironmentKind::Sim
+                    | tanit_engine::doc::project_model::EnvironmentKind::Pcb
+                    | tanit_engine::doc::project_model::EnvironmentKind::Cam
+            );
         let plugin_workspace = app.plugin_workspaces.active_label();
         let switcher = app_bar::Switcher {
             name: if let Some((name, _)) = plugin_workspace.as_ref() {
                 name
-            } else if is_data {
-                "DATA"
             } else if render {
                 tr!(app, "ui.render")
             } else if drawing {
                 app.tr_label("Drawing")
+            } else if is_data {
+                "DATA"
             } else {
                 match active_env {
                     tanit_engine::doc::project_model::EnvironmentKind::Cad => tr!(app, "ui.design"),
@@ -2362,12 +2366,12 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             caption: tr!(app, "ui.ribbon_workspace"),
             icon: if let Some((_, icon)) = plugin_workspace.as_ref() {
                 icon
-            } else if is_data {
-                "data"
             } else if render {
                 "ws_render"
             } else if drawing {
                 "ws_drawing"
+            } else if is_data {
+                "data"
             } else {
                 match active_env {
                     tanit_engine::doc::project_model::EnvironmentKind::Cad => "ws_design",

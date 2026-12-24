@@ -457,7 +457,7 @@ panels/history/timeline/extrude-feature.svg,Extrude feature,extrude
 panels/history/timeline/box-feature.svg,Box feature,box
 panels/history/timeline/cut-feature.svg,Cut feature,cutx
 panels/history/timeline/cylinder-feature.svg,Cylinder feature,cyl
-panels/history/timeline/revolute-joint.svg,Revolute joint,joint
+panels/history/timeline/revolute-joint.svg,Revolute joint,revolute_joint
 panels/history/timeline/show.svg,Show,eye
 panels/history/timeline/hide.svg,Hide,eyeoff
 panels/history/panel-options-menu/focus-panel.svg,Focus panel,fit
