@@ -87,10 +87,7 @@ jobs:
   linux:
     needs: prepare
     name: Linux ${{ matrix.arch }} (${{ matrix.group }})
-    if: |
-      needs.prepare.outputs.mode == 'full' ||
-      needs.prepare.outputs.mode == 'weekly' && matrix.arch == 'x86_64' && matrix.group == 'portable' ||
-      needs.prepare.outputs.mode == 'test' && matrix.arch == 'x86_64' && matrix.group == 'portable'
+    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly' || needs.prepare.outputs.mode == 'test'
     strategy:
       fail-fast: false
       matrix:
