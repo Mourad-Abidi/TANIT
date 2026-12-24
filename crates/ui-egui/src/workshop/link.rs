@@ -103,13 +103,7 @@ pub fn parse(text: &str) -> Option<Link> {
     if text.len() > MAX_LINK || !text.is_ascii() {
         return None;
     }
-    let rest = if let Some(r) = text.strip_prefix(PREFIX) {
-        r
-    } else if let Some(r) = text.strip_prefix(LEGACY_PREFIX) {
-        r
-    } else {
-        return None;
-    };
+    let rest = text.strip_prefix(PREFIX).or_else(|| text.strip_prefix(LEGACY_PREFIX))?;
     let rest = rest.strip_suffix('/').unwrap_or(rest);
     let (path, version) = match rest.split_once('@') {
         Some((path, version)) => (path, Some(parse_version(version)?)),

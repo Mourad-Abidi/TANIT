@@ -4305,7 +4305,11 @@ pub(crate) fn snap_name(k: SnapKind) -> &'static str {
 pub(crate) fn joint_look(kind: JointKind, constraint: Option<Constraint>) -> (&'static str, String) {
     match constraint {
         Some(c) => (crate::dialogs_constrain::rule_icon(c), tr!("constrain.row_tip", rule = crate::dialogs_constrain::label(c))),
-        None => ("joint", format!("{kind:?} joint")),
+        None => match kind {
+            JointKind::Rigid => ("rigid", format!("{kind:?} joint")),
+            JointKind::Revolute => ("revolute_joint", format!("{kind:?} joint")),
+            _ => ("joint", format!("{kind:?} joint")),
+        },
     }
 }
 

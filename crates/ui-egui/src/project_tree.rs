@@ -192,8 +192,11 @@ pub(crate) fn activate_document(app: &mut SolveApp, doc_id: &str) -> bool {
             true
         }
         EnvironmentKind::Data => {
+            let already_active = app.project.active_document_id.as_deref() == Some(doc_id);
             app.project.activate_document(doc_id);
-            app.data_workspace_state = None;
+            if !already_active {
+                app.data_workspace_state = None;
+            }
             documents::view_open(app, ViewKind::Data, None, true);
             true
         }
