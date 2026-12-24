@@ -15,7 +15,8 @@
 /// The longest link read, in bytes.
 pub const MAX_LINK: usize = 512;
 /// The scheme and host every link starts with.
-const PREFIX: &str = "solidcraft://workshop/";
+const PREFIX: &str = "tanit://workshop/";
+const LEGACY_PREFIX: &str = "solidcraft://workshop/";
 /// The longest address segment.
 const MAX_SEGMENT: usize = 128;
 
@@ -90,7 +91,11 @@ impl Link {
 /// Whether `text` could be a Workshop link at all: the cheap check the single-instance channel and
 /// the command line use before handing it on. [`parse`] decides.
 pub fn looks_like_link(text: &str) -> bool {
-    text.len() <= MAX_LINK && text.get(..PREFIX.len()).is_some_and(|p| p.eq_ignore_ascii_case(PREFIX))
+    if text.len() > MAX_LINK {
+        return false;
+    }
+    text.get(..PREFIX.len()).is_some_and(|p| p.eq_ignore_ascii_case(PREFIX))
+        || text.get(..LEGACY_PREFIX.len()).is_some_and(|p| p.eq_ignore_ascii_case(LEGACY_PREFIX))
 }
 
 /// Parse a link strictly; `None` for anything that is not exactly a Workshop link.
@@ -98,7 +103,13 @@ pub fn parse(text: &str) -> Option<Link> {
     if text.len() > MAX_LINK || !text.is_ascii() {
         return None;
     }
-    let rest = text.strip_prefix(PREFIX)?;
+    let rest = if let Some(r) = text.strip_prefix(PREFIX) {
+        r
+    } else if let Some(r) = text.strip_prefix(LEGACY_PREFIX) {
+        r
+    } else {
+        return None;
+    };
     let rest = rest.strip_suffix('/').unwrap_or(rest);
     let (path, version) = match rest.split_once('@') {
         Some((path, version)) => (path, Some(parse_version(version)?)),

@@ -142,11 +142,15 @@ fn plan(paths: Option<&[String]>, all: bool) -> Vec<(&'static Gate, bool, String
         .collect()
 }
 
-/// A built solidcraft-cli in the target directory: `profile`'s, when there is one.
+/// A built tanit-cli in the target directory: `profile`'s, when there is one.
 fn built_cli(profile: &str) -> Option<PathBuf> {
     let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| crate::root().join("target"));
-    let p = target.join(profile).join(format!("solidcraft-cli{}", std::env::consts::EXE_SUFFIX));
-    p.is_file().then_some(p)
+    let p = target.join(profile).join(format!("tanit-cli{}", std::env::consts::EXE_SUFFIX));
+    if p.is_file() {
+        return Some(p);
+    }
+    let legacy_p = target.join(profile).join(format!("solidcraft-cli{}", std::env::consts::EXE_SUFFIX));
+    legacy_p.is_file().then_some(legacy_p)
 }
 
 /// The ci-profile CLI the tests just built from this checkout, else a release one (possibly older).

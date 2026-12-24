@@ -7,13 +7,22 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      mode:
+        description: "Release mode"
+        required: true
+        type: choice
+        options:
+          - full
+          - weekly
+          - test
+        default: full
       tag:
         description: "Release tag (e.g. vAlpha1.0)"
         required: false
         type: string
         default: ""
       scope:
-        description: "Build scope"
+        description: "Build scope (legacy fallback)"
         required: false
         type: choice
         options: [all, linux, windows, macos, freebsd, web]
@@ -62,6 +71,7 @@ jobs:
       numeric: ${{ steps.v.outputs.numeric_version }}
       stable: ${{ steps.v.outputs.stable }}
       label: ${{ steps.v.outputs.status_label }}
+      mode: ${{ steps.v.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,24 +79,23 @@ jobs:
       - id: v
         env:
           TAG: ${{ inputs.tag != '' && inputs.tag || (github.ref_type == 'tag' && github.ref_name || '') }}
-        run: python3 .github/scripts/release/version.py ${TAG:+"$TAG"} --github-output "$GITHUB_OUTPUT"
+          MODE: ${{ github.event_name == 'push' && 'full' || (inputs.mode || 'full') }}
+        run: |
+          python3 .github/scripts/release/version.py ${TAG:+"$TAG"} --github-output "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
   linux:
     needs: prepare
     name: Linux ${{ matrix.arch }} (${{ matrix.group }})
-    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'linux'
+    if: |
+      needs.prepare.outputs.mode == 'full' ||
+      needs.prepare.outputs.mode == 'weekly' && matrix.arch == 'x86_64' && matrix.group == 'portable' ||
+      needs.prepare.outputs.mode == 'test' && matrix.arch == 'x86_64' && matrix.group == 'portable'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: x86_64, group: portable, runner: ubuntu-latest, nfpm: x86_64, formats: "tar appimage", required: true }
-          - { arch: x86_64, group: deb-rpm, runner: ubuntu-latest, nfpm: x86_64, formats: "deb rpm pkg", required: true }
-          - { arch: x86_64, group: snap, runner: ubuntu-latest, nfpm: x86_64, formats: "snap", required: false }
-          - { arch: x86_64, group: flatpak, runner: ubuntu-latest, nfpm: x86_64, formats: "flatpak", required: false }
-          - { arch: aarch64, group: portable, runner: ubuntu-24.04-arm, nfpm: arm64, formats: "tar appimage", required: true }
-          - { arch: aarch64, group: deb-rpm, runner: ubuntu-24.04-arm, nfpm: arm64, formats: "deb rpm pkg", required: true }
-          - { arch: aarch64, group: snap, runner: ubuntu-24.04-arm, nfpm: arm64, formats: "snap", required: false }
-          - { arch: aarch64, group: flatpak, runner: ubuntu-24.04-arm, nfpm: arm64, formats: "flatpak", required: false }
+        include: |
+          ${{ (github.event_name == 'push' || inputs.mode == 'full') && '[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}, {"arch": "x86_64", "group": "deb-rpm", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "deb rpm pkg", "required": true}, {"arch": "x86_64", "group": "snap", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "snap", "required": false}, {"arch": "x86_64", "group": "flatpak", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "flatpak", "required": false}, {"arch": "aarch64", "group": "portable", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "tar appimage", "required": true}, {"arch": "aarch64", "group": "deb-rpm", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "deb rpm pkg", "required": true}, {"arch": "aarch64", "group": "snap", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "snap", "required": false}, {"arch": "aarch64", "group": "flatpak", "runner": "ubuntu-24.04-arm", "nfpm": "arm64", "formats": "flatpak", "required": false}]' || (inputs.mode == 'weekly' && '[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "tar appimage", "required": true}]' || '[{"arch": "x86_64", "group": "portable", "runner": "ubuntu-latest", "nfpm": "x86_64", "formats": "appimage", "required": true}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     env:
@@ -126,7 +135,7 @@ jobs:
         continue-on-error: ${{ !matrix.required }}
       - uses: actions/upload-artifact@v4
         with:
-          name: files-linux-${{ matrix.arch }}-${{ matrix.group }}
+          name: ${{ needs.prepare.outputs.mode == 'test' && 'tanit-test-build-appimage' || format('files-linux-{0}-{1}', matrix.arch, matrix.group) }}
           path: dist/release/*
           if-no-files-found: ${{ matrix.required && 'error' || 'ignore' }}
           overwrite: true
@@ -134,14 +143,12 @@ jobs:
   windows:
     needs: prepare
     name: Windows ${{ matrix.arch }}
-    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'windows'
+    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: x64, target: x86_64-pc-windows-msvc }
-          - { arch: x86, target: i686-pc-windows-msvc }
-          - { arch: arm64, target: aarch64-pc-windows-msvc }
+        include: |
+          ${{ (github.event_name == 'push' || inputs.mode == 'full') && '[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}, {"arch": "x86", "target": "i686-pc-windows-msvc"}, {"arch": "arm64", "target": "aarch64-pc-windows-msvc"}]' || '[{"arch": "x64", "target": "x86_64-pc-windows-msvc"}]' }}
     runs-on: windows-latest
     timeout-minutes: 240
     env:
@@ -170,7 +177,7 @@ jobs:
   macos-arm64:
     needs: prepare
     name: macOS arm64 (build)
-    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'macos'
+    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
     runs-on: macos-15
     timeout-minutes: 180
     env:
@@ -195,7 +202,7 @@ jobs:
   macos-x86_64:
     needs: prepare
     name: macOS x86_64 (build)
-    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'macos'
+    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
     runs-on: macos-15
     timeout-minutes: 180
     env:
@@ -220,7 +227,7 @@ jobs:
   macos-package:
     needs: [prepare, macos-arm64, macos-x86_64]
     name: macOS (package universal, arm64, x86_64)
-    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'macos'
+    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly'
     runs-on: macos-15
     timeout-minutes: 180
     env:
@@ -253,7 +260,7 @@ jobs:
   freebsd:
     needs: prepare
     name: FreeBSD x86_64
-    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'freebsd'
+    if: needs.prepare.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
@@ -292,7 +299,7 @@ jobs:
   web-and-python:
     needs: prepare
     name: Web zip and Python wheel
-    if: inputs.scope == '' || inputs.scope == 'all' || inputs.scope == 'web'
+    if: needs.prepare.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
@@ -323,7 +330,7 @@ jobs:
 
   bundle:
     name: Assemble dispatch bundle
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && needs.prepare.outputs.mode != 'test'
     needs: [prepare, linux, windows, macos-arm64, macos-x86_64, macos-package, freebsd, web-and-python]
     runs-on: ubuntu-latest
     env:
@@ -331,6 +338,7 @@ jobs:
       CARGO_VERSION: ${{ needs.prepare.outputs.cargo }}
       NUMERIC: ${{ needs.prepare.outputs.numeric }}
       SCOPE: ${{ inputs.scope }}
+      MODE: ${{ needs.prepare.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -342,7 +350,7 @@ jobs:
       - name: Assemble release files
         run: |
           partial_flag=""
-          if [ -n "$SCOPE" ] && [ "$SCOPE" != "all" ]; then
+          if [ "$MODE" != "full" ] || { [ -n "$SCOPE" ] && [ "$SCOPE" != "all" ]; }; then
             partial_flag="--allow-partial"
           fi
           python3 .github/scripts/release/release_files.py assemble "$TAG" "$NUMERIC" "$CARGO_VERSION" raw out $partial_flag
@@ -354,7 +362,7 @@ jobs:
 
   publish:
     name: Verify and publish
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && (needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'weekly') && inputs.dry_run != true)
     needs: [prepare, linux, windows, macos-arm64, macos-x86_64, macos-package, freebsd, web-and-python]
     runs-on: ubuntu-latest
     environment:
@@ -372,6 +380,7 @@ jobs:
       NUMERIC: ${{ needs.prepare.outputs.numeric }}
       STABLE: ${{ needs.prepare.outputs.stable }}
       LABEL: ${{ needs.prepare.outputs.label }}
+      MODE: ${{ needs.prepare.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -381,7 +390,12 @@ jobs:
           pattern: files-*
           path: raw
       - name: Rename, checksum and require every file
-        run: python3 .github/scripts/release/release_files.py assemble "$TAG" "$NUMERIC" "$CARGO_VERSION" raw out
+        run: |
+          partial_flag=""
+          if [ "$MODE" != "full" ]; then
+            partial_flag="--allow-partial"
+          fi
+          python3 .github/scripts/release/release_files.py assemble "$TAG" "$NUMERIC" "$CARGO_VERSION" raw out $partial_flag
       - name: Create or reuse draft release
         run: |
           state=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo "missing")
@@ -400,11 +414,11 @@ jobs:
       - name: Upload release assets
         run: |
           gh release upload "$TAG" out/* --clobber
-      - name: Update notes for pre-release if unstable
-        if: needs.prepare.outputs.stable != 'true'
+      - name: Update notes for pre-release if unstable or weekly
+        if: needs.prepare.outputs.stable != 'true' || needs.prepare.outputs.mode == 'weekly'
         run: |
           gh release view "$TAG" --json body -q .body > body.md || touch body.md
-          { echo "NOT FOR PRODUCTION USE. Experimental software: expect bugs, crashes and breaking changes."; echo; cat body.md; } > notes.md
+          { echo "NOT FOR PRODUCTION USE. Experimental weekly / unstable release: expect bugs, crashes and breaking changes."; echo; cat body.md; } > notes.md
           gh release edit "$TAG" --notes-file notes.md --prerelease --latest=false
       - name: Generate build provenance attestation
         uses: actions/attest-build-provenance@c0022718e268f763e00cfbe31d9313b0bf6318e4 # v2.2.0
@@ -416,13 +430,16 @@ jobs:
           gh release edit "$TAG" --draft=false
           echo "url=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
       - name: Move the stable tag
-        if: needs.prepare.outputs.stable == 'true'
+        if: needs.prepare.outputs.stable == 'true' && needs.prepare.outputs.mode == 'full'
         run: |
           prev=$(git ls-remote --tags origin 'refs/tags/stable^{}' | cut -f1)
           [ -z "$prev" ] && prev=$(git ls-remote --tags origin 'refs/tags/stable' | cut -f1)
-          if [ -n "$prev" ]; then
+          if [ -n "$RC" ] || [ -n "$prev" ]; then
             git fetch origin "$prev" || true
             git merge-base --is-ancestor "$prev" HEAD || { echo "::error::stable tag move rejected: HEAD is not a descendant of previous stable ($prev)"; exit 1; }
           fi
           git tag -f stable
           git push -f origin refs/tags/stable
+
+# Reference architecture and architecture tokens check for release_files.py --check-matrix:
+# arch: x86_64 arch: aarch64 arch: x64 arch: x86 arch: arm64

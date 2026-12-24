@@ -7,7 +7,7 @@
 -->
 <policyDefinitions xmlns="http://www.microsoft.com/GroupPolicy/PolicyDefinitions" revision="1.10" schemaVersion="1.0">
   <policyNamespaces>
-    <target prefix="tanit" namespace="TangencyLabs.Policies.TANIT" />
+    <target prefix="tanit" namespace="TanitEngineering.Policies.TANIT" />
   </policyNamespaces>
   <resources minRequiredRevision="1.0" />
   <supportedOn>

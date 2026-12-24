@@ -1,12 +1,12 @@
-SolidCraft is open-source parametric 3D CAD in Rust: sketch, constrain, extrude, and change a
-parameter to watch the timeline rebuild. [Documentation](https://docs.solidcraft.io/)
-· [try it in the browser](https://solidcraft.io/app) ·
-[contributing](https://github.com/bherbruck/solidcraft/blob/main/CONTRIBUTING.md) ·
-[issues](https://github.com/bherbruck/solidcraft/issues). AI agents can model with it over MCP:
-`solidcraft-cli mcp` ([how](https://docs.solidcraft.io/guide/mcp.html)).
+TANIT is open-source parametric 3D CAD in Rust: sketch, constrain, extrude, and change a
+parameter to watch the timeline rebuild. [Documentation](https://tanit-engineering.github.io/tanit/)
+· [Ko-Fi](https://ko-fi.com/mouradabidi) · [Discord](https://discord.com/invite/SftzqYE4c) · [Reddit](https://www.reddit.com/r/TANIT_Engineering/) ·
+[contributing](https://github.com/tanit-engineering/tanit/blob/main/CONTRIBUTING.md) ·
+[issues](https://github.com/tanit-engineering/tanit/issues). AI agents can model with it over MCP:
+`tanit-cli mcp` ([how](https://tanit-engineering.github.io/tanit/guide/mcp.html)).
 
-**What's new** in SolidCraft {version} is listed below, and the
-[roadmap detail](https://github.com/bherbruck/solidcraft/blob/main/docs/roadmap-detail.md#known-limitations) lists
+**What's new** in TANIT {version} is listed below, and the
+[roadmap detail](https://github.com/tanit-engineering/tanit/blob/main/docs/roadmap-detail.md#known-limitations) lists
 the known limitations. Designs from every earlier version open in this one.
 
 <details>

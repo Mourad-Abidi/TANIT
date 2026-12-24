@@ -563,11 +563,11 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
 
                                 if col.kind == TileKind::Xl {
                                     let icon_size = if is_start {
-                                        35.0
+                                        46.0
                                     } else if is_key {
-                                        32.0
+                                        42.0
                                     } else {
-                                        28.0
+                                        36.0
                                     };
                                     let main_rect = if has_vars {
                                         Rect::from_min_size(tile_rect.left_top(), vec2(tile_rect.width(), tile_rect.height() - 13.0))
@@ -576,13 +576,13 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                     };
 
                                     let icon_rect =
-                                        Rect::from_center_size(pos2(main_rect.center().x, main_rect.top() + 20.0), vec2(icon_size, icon_size));
+                                        Rect::from_center_size(pos2(main_rect.center().x, main_rect.top() + 24.0), vec2(icon_size, icon_size));
                                     let icon_name = b_opt.map_or("sketch", |b| b.icon);
                                     crate::tint::icon(&painter, icon_rect, icon_name, if is_disabled { 0.35 } else { 1.0 });
 
                                     let font = if is_start { crate::type_face::semibold(11.0) } else { crate::type_face::semibold(10.0) };
                                     let text_color = if is_disabled { t.text_dim } else { t.text };
-                                    let label_y = main_rect.bottom() - 14.0;
+                                    let label_y = main_rect.bottom() - 10.0;
                                     text(ui, pos2(main_rect.center().x, label_y), &tile.label, font.size, text_color, true);
 
                                     if has_vars {
@@ -611,11 +611,11 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, _more_items: &mut dyn FnMu
                                     }
                                 } else if col.kind == TileKind::S {
                                     let icon_size = if col.span == 6 {
-                                        20.0
+                                        40.0
                                     } else if col.span == 3 {
-                                        18.0
+                                        28.0
                                     } else {
-                                        16.0
+                                        18.0
                                     };
                                     let icon_rect = Rect::from_center_size(tile_rect.center(), vec2(icon_size, icon_size));
                                     let icon_name = b_opt.map_or("sketch", |b| b.icon);

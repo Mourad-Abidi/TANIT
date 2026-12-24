@@ -20,9 +20,13 @@
 use std::path::{Path, PathBuf};
 
 /// The environment variable that starts safe mode (any value but `0` or empty).
-pub const SAFE_MODE_ENV: &str = "SOLIDCRAFT_SAFE_MODE";
-/// `SOLIDCRAFT_RENDERER=cpu` picks the software renderer (WARP, lavapipe, llvmpipe).
-pub const RENDERER_ENV: &str = "SOLIDCRAFT_RENDERER";
+pub const SAFE_MODE_ENV: &str = "TANIT_SAFE_MODE";
+#[allow(dead_code)]
+pub const LEGACY_SAFE_MODE_ENV: &str = "SOLIDCRAFT_SAFE_MODE";
+/// `TANIT_RENDERER=cpu` (or legacy `SOLIDCRAFT_RENDERER=cpu`) picks the software renderer (WARP, lavapipe, llvmpipe).
+pub const RENDERER_ENV: &str = "TANIT_RENDERER";
+#[allow(dead_code)]
+pub const LEGACY_RENDERER_ENV: &str = "SOLIDCRAFT_RENDERER";
 /// Consecutive launches that died before the window was up, after which safe mode starts.
 pub const FAILED_STARTS_FOR_SAFE_MODE: u32 = 2;
 const MARKER: &str = "starting";
@@ -36,10 +40,10 @@ pub fn settings_directory(override_path: Option<&std::ffi::OsStr>, default: Opti
         Some(raw) => {
             let path = PathBuf::from(raw);
             if raw.is_empty() || !path.is_absolute() {
-                return Err("SOLIDCRAFT_SETTINGS_DIR must be a nonempty absolute directory path".into());
+                return Err("TANIT_SETTINGS_DIR must be a nonempty absolute directory path".into());
             }
             if path.exists() && !path.is_dir() {
-                return Err("SOLIDCRAFT_SETTINGS_DIR names a file, not a directory".into());
+                return Err("TANIT_SETTINGS_DIR names a file, not a directory".into());
             }
             Ok(Some(path))
         }
@@ -592,7 +596,7 @@ pub const WGPU_BACKEND_ENV: &str = "WGPU_BACKEND";
 /// Set on the launch that replaces one the app closed itself (a lost device, a hung GPU) when
 /// that one couldn't keep every design's unsaved changes for recovery: each such design and why
 /// (`recovery_ui::close`). The notice then says so, instead of "kept for recovery" (#3321).
-pub const UNKEPT_ENV: &str = "SOLIDCRAFT_UNKEPT_CHANGES";
+pub const UNKEPT_ENV: &str = "TANIT_UNKEPT_CHANGES";
 
 /// The longest list of designs [`UNKEPT_ENV`] passes on and a notice shows, in characters.
 const UNKEPT_CHARS: usize = 1000;
@@ -614,9 +618,9 @@ pub fn unsaved_clause(unkept: Option<&str>, kept: &str) -> String {
 }
 
 /// Internal, process-local retry choice; never written to the graphics preference.
-pub const RETRY_BACKEND_ENV: &str = "SOLIDCRAFT_STARTUP_BACKEND";
+pub const RETRY_BACKEND_ENV: &str = "TANIT_STARTUP_BACKEND";
 /// Why this launch is using a fallback, carried to the new process for status and Preferences.
-pub const FALLBACK_NOTE_ENV: &str = "SOLIDCRAFT_GRAPHICS_FALLBACK";
+pub const FALLBACK_NOTE_ENV: &str = "TANIT_GRAPHICS_FALLBACK";
 
 /// Keep driver diagnostics on one bounded line: the window could not open (`error`), so the
 /// launch starts once more on the software renderer.

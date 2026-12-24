@@ -199,7 +199,7 @@ impl Tokens {
             principal_axis_3: Color32::from_rgb(220, 140, 0),
             construction_plane: Color32::from_rgba_unmultiplied_const(249, 184, 134, 70),
             construction_geom: icon_primary(strokes::CONSTRUCTION_PRIMARY[0]),
-            body: Color32::from_rgb(176, 186, 198),
+            body: Color32::from_rgb(216, 226, 238),
             body_edge: Color32::from_rgb(40, 44, 52),
             // Halfway from the edge colour to the body's: about half the edges' contrast.
             isoparm: Color32::from_rgb(108, 115, 125),

@@ -12,15 +12,15 @@
 use crate::startup;
 
 /// Set on the start after a lost device: when the device was lost (seconds since 1970).
-pub const LOST_ENV: &str = "SOLIDCRAFT_DEVICE_LOST";
+pub const LOST_ENV: &str = "TANIT_DEVICE_LOST";
 
 /// Set on the start after a lost device: why it was lost, as wgpu said it. The old process's
 /// session journal, which recorded it, is gone by then.
-pub const REASON_ENV: &str = "SOLIDCRAFT_DEVICE_LOST_REASON";
+pub const REASON_ENV: &str = "TANIT_DEVICE_LOST_REASON";
 
 /// Set to `"1"` on the start after an out-of-memory device loss, classified from the full
 /// untruncated reason in the parent before [`REASON_ENV`] is trimmed to [`REASON_CHARS`].
-pub const OOM_ENV: &str = "SOLIDCRAFT_DEVICE_LOST_OOM";
+pub const OOM_ENV: &str = "TANIT_DEVICE_LOST_OOM";
 
 /// The longest reason passed on ([`REASON_ENV`]) and shown, in characters.
 const REASON_CHARS: usize = 300;

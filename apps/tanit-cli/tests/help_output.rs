@@ -61,9 +61,9 @@ const LISTED: &[&str] = &[
     "icon",
 ];
 
-/// The command names a text mentions after `solidcraft-cli `, each one only once.
+/// The command names a text mentions after `tanit-cli `, each one only once.
 fn mentioned(text: &str) -> Vec<&str> {
-    let mut names: Vec<&str> = text.split("solidcraft-cli ").skip(1).filter_map(|rest| rest.split_whitespace().next()).collect();
+    let mut names: Vec<&str> = text.split("tanit-cli ").skip(1).filter_map(|rest| rest.split_whitespace().next()).collect();
     names.sort_unstable();
     names.dedup();
     names
@@ -102,7 +102,7 @@ fn help_prints_usage_and_succeeds() {
         assert!(output.status.success(), "{arg}: {}", String::from_utf8_lossy(&output.stderr));
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.starts_with("usage:"), "{arg}: {stdout}");
-        assert!(stdout.contains("solidcraft-cli run"), "{arg}: {stdout}");
+        assert!(stdout.contains("tanit-cli run"), "{arg}: {stdout}");
         assert!(output.stderr.is_empty(), "{arg}: {}", String::from_utf8_lossy(&output.stderr));
     }
 }
@@ -134,7 +134,7 @@ fn the_top_level_usage_still_lists_every_command() {
     let output = Command::new(env!("CARGO_BIN_EXE_tanit-cli")).arg("--help").output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     for cmd in LISTED {
-        assert!(stdout.contains(&format!("solidcraft-cli {cmd}")), "{cmd}: {stdout}");
+        assert!(stdout.contains(&format!("tanit-cli {cmd}")), "{cmd}: {stdout}");
     }
 }
 

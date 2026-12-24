@@ -18,4 +18,4 @@ Keywords=cad;3d;parametric;sketch;step;stl;modelling;modeling;
 Keywords[ru]=cad;сапр;3d;параметрический;эскиз;step;stl;моделирование;
 MimeType=application/x-tanit;application/x-solidcraft;application/x-solidcraft-part;application/x-solidcraft-assembly;application/x-solidcraft-drawing;application/x-solidcraft-drawing-template;model/step;model/iges;model/stl;model/3mf;
 # Desktop ids of earlier releases; launchers keep pinned entries across the renames.
-X-Flatpak-RenamedFrom=tn.tanitengineering.tanit.desktop;ai.storyteller.solidcraft.desktop;
+X-Flatpak-RenamedFrom=io.tangencylabs.solidcraft.desktop;ai.storyteller.solidcraft.desktop;
