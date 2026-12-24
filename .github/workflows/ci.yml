@@ -28,6 +28,13 @@ jobs:
         with:
           fetch-depth: 0 # some gates compare against origin/main
       - uses: ./.github/actions/merge-main
+      - name: Free disk and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/local/lib/node_modules /usr/share/miniconda /usr/share/julia /usr/lib/jvm /usr/local/share/vcpkg /usr/local/share/powershell /opt/microsoft /opt/google/chrome /usr/local/share/nvm /usr/local/share/chromium
+          sudo fallocate -l 16G /swap2
+          sudo chmod 600 /swap2
+          sudo mkswap /swap2
+          sudo swapon /swap2
       - name: actionlint and ShellCheck
         run: |
           curl -sSfL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz | tar xz -C "$RUNNER_TEMP" actionlint
@@ -69,7 +76,7 @@ jobs:
       - uses: ./.github/actions/merge-main
       - name: Free disk and add swap
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/local/lib/node_modules /usr/share/miniconda /usr/share/julia /usr/lib/jvm /usr/local/share/vcpkg /usr/local/share/powershell /opt/microsoft /opt/google/chrome /usr/local/share/nvm /usr/local/share/chromium
           sudo fallocate -l 16G /swap2
           sudo chmod 600 /swap2
           sudo mkswap /swap2
@@ -79,8 +86,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
       - run: cargo xtask package-includes
 
-  build-test-archive:
-    name: Build Test Archive
+  tests:
+    name: Run Tests
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
@@ -93,7 +100,7 @@ jobs:
       - uses: ./.github/actions/merge-main
       - name: Free disk and add swap
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/local/lib/node_modules /usr/share/miniconda /usr/share/julia /usr/lib/jvm /usr/local/share/vcpkg /usr/local/share/powershell /opt/microsoft /opt/google/chrome /usr/local/share/nvm /usr/local/share/chromium
           sudo fallocate -l 16G /swap2
           sudo chmod 600 /swap2
           sudo mkswap /swap2
@@ -104,39 +111,10 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - name: Build Nextest Archive
-        run: cargo nextest archive --cargo-profile ci --archive-file tests.tar.zst
-      - name: Upload Test Archive
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextest-archive
-          path: tests.tar.zst
-          retention-days: 1
+      - name: Run Nextest
+        run: cargo nextest run --profile ci
       - name: Run Doc Tests
         run: cargo test --doc
-
-  test-shards:
-    name: Test Shard (${{ matrix.shard }}/3)
-    needs: build-test-archive
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/merge-main
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-nextest
-      - name: Download Test Archive
-        uses: actions/download-artifact@v4
-        with:
-          name: nextest-archive
-      - name: Run Sharded Tests
-        run: cargo nextest run --archive-file tests.tar.zst --partition hash:${{ matrix.shard }}/3 --profile ci
 
   wasm-web:
     name: WASM & Web Offline Tests
@@ -149,7 +127,7 @@ jobs:
       - uses: ./.github/actions/merge-main
       - name: Free disk and add swap
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/local/lib/node_modules /usr/share/miniconda /usr/share/julia /usr/lib/jvm /usr/local/share/vcpkg /usr/local/share/powershell /opt/microsoft /opt/google/chrome /usr/local/share/nvm /usr/local/share/chromium
           sudo fallocate -l 8G /swap2
           sudo chmod 600 /swap2
           sudo mkswap /swap2
