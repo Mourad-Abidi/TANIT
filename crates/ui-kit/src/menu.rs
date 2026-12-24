@@ -724,8 +724,6 @@ impl<'a> MenuItem<'a> {
                             | "pcb"
                             | "cam"
                             | "data"
-                            | "fieldcraft"
-                            | "environment_map"
                             | "vc"
                             | "tiles"
                             | "duplicate"

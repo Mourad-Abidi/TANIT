@@ -127,10 +127,19 @@ pub(crate) fn view_menu_rows(app: &SolveApp, window_rows: &[Item]) -> Vec<Item> 
 
 /// The plus menu retains the original view glyphs and their theme-derived colours.
 pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
+    use tanit_engine::doc::project_model::EnvironmentKind;
     let active_kind = app.map_or(ViewKind::Model, |a| a.docs.views.active().kind);
+    let active_env = app.and_then(|a| a.project.active_document()).map(|d| d.environment).unwrap_or(EnvironmentKind::Cad);
     let kind = |id, label: &'static str, icon: &'static str, view_kind: ViewKind| {
         let mut item = tab_menu_item(id, label, "", icon);
         let active = active_kind == view_kind;
+        item.checked = Some(active);
+        item.trailing_icons = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
+        item
+    };
+    let env_item = |id, label: &'static str, icon: &'static str, env_kind: EnvironmentKind| {
+        let mut item = tab_menu_item(id, label, "", icon);
+        let active = active_env == env_kind;
         item.checked = Some(active);
         item.trailing_icons = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
         item
@@ -142,36 +151,15 @@ pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
         kind("plus.render", "Render", "render", ViewKind::Render),
         kind("plus.animation", "Animation", "animation", ViewKind::Animation),
         Item::sep(),
-        {
-            let mut cad = kind("plus.cad", "CAD", "cad", ViewKind::Model);
-            cad.checked = Some(active_kind == ViewKind::Model);
-            cad
-        },
-        {
-            let mut sim = kind("plus.sim", "SIM", "sim", ViewKind::Model);
-            sim.checked = Some(false);
-            sim
-        },
-        {
-            let mut pcb = kind("plus.pcb", "PCB", "pcb", ViewKind::Model);
-            pcb.checked = Some(false);
-            pcb
-        },
+        env_item("plus.cad", "CAD", "cad", EnvironmentKind::Cad),
+        env_item("plus.sim", "SIM", "sim", EnvironmentKind::Sim),
+        env_item("plus.pcb", "PCB", "pcb", EnvironmentKind::Pcb),
         Item::sep(),
+        env_item("plus.cam", "CAM", "cam", EnvironmentKind::Cam),
         {
-            let mut cam = kind("plus.cam", "CAM", "cam", ViewKind::Model);
-            cam.checked = Some(false);
-            cam
-        },
-        {
-            let mut data = kind("plus.data", "DATA", "data", ViewKind::Data);
+            let mut data = env_item("plus.data", "DATA", "data", EnvironmentKind::Data);
             data.enabled = true;
             data
-        },
-        {
-            let mut fc = kind("plus.fieldcraft", "Fieldcraft", "environment_map", ViewKind::Model);
-            fc.checked = Some(false);
-            fc
         },
         {
             let mut vc = kind("plus.vc", "VC", "vc", ViewKind::Model);
@@ -435,27 +423,23 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     }
     match id {
         "plus.cad" => {
-            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Cad, None);
+            crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cad);
             return true;
         }
         "plus.data" => {
-            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Data, None);
+            crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Data);
             return true;
         }
         "plus.sim" => {
-            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Sim, None);
+            crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Sim);
             return true;
         }
         "plus.pcb" => {
-            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Pcb, None);
+            crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Pcb);
             return true;
         }
         "plus.cam" => {
-            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Cam, None);
-            return true;
-        }
-        "plus.fieldcraft" => {
-            crate::project_tree::create_document(app, tanit_engine::doc::project_model::EnvironmentKind::Fieldcraft, None);
+            crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cam);
             return true;
         }
         "plus.vc" => {
@@ -668,9 +652,10 @@ mod tests {
         assert!(plus.iter().any(|r| r.id == "plus.cad" && r.checked == Some(true)));
         assert!(plus.iter().any(|r| r.id == "plus.sim"));
         assert!(plus.iter().any(|r| r.id == "plus.pcb"));
-        assert!(plus.iter().any(|r| r.id == "plus.cam" && !r.enabled));
+        assert!(plus.iter().any(|r| r.id == "plus.cam" && r.enabled));
         assert!(plus.iter().any(|r| r.id == "plus.data" && r.enabled));
         assert!(plus.iter().any(|r| r.id == "plus.vc" && !r.enabled));
+        assert!(!plus.iter().any(|r| r.id == "plus.fieldcraft"));
     }
 
     #[test]

@@ -1589,6 +1589,14 @@ pub fn visible_tabs(app: &crate::SolveApp) -> Vec<&'static str> {
     if crate::render_workspace::active(app) {
         return Vec::new();
     }
+    let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
+    match active_env {
+        tanit_engine::doc::project_model::EnvironmentKind::Sim
+        | tanit_engine::doc::project_model::EnvironmentKind::Pcb
+        | tanit_engine::doc::project_model::EnvironmentKind::Cam => return Vec::new(),
+        tanit_engine::doc::project_model::EnvironmentKind::Data => return DATA_TABS.to_vec(),
+        tanit_engine::doc::project_model::EnvironmentKind::Cad => {}
+    }
     let mut tabs: Vec<_> = TABS.iter().copied().filter(|tab| tab_turned_on(app, tab)).collect();
     if app.preferences.sketch_tab_always {
         // Right after MODEL, whether a sketch is open or not (#7904).
