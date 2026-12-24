@@ -2332,7 +2332,8 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
         let render = crate::render_workspace::active(app);
         let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
-        let is_data = app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data;
+        let is_data =
+            app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data;
         let is_empty_module = matches!(
             active_env,
             tanit_engine::doc::project_model::EnvironmentKind::Sim

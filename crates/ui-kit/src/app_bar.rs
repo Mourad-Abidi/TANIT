@@ -2359,10 +2359,7 @@ pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
         _ => ink,
     };
     let s = r.width() / 24.0;
-    let stroke = Stroke::new(
-        if matches!(icon, "cad" | "sim" | "pcb" | "cam" | "data" | "vc") { 1.75 } else { 2.0 } * s,
-        ink,
-    );
+    let stroke = Stroke::new(if matches!(icon, "cad" | "sim" | "pcb" | "cam" | "data" | "vc") { 1.75 } else { 2.0 } * s, ink);
     let at = |(x, y): (f32, f32)| r.min + vec2(x * s, y * s);
     if icon == "render" {
         p.circle_stroke(at((12.0, 12.0)), 9.0 * s, stroke);
