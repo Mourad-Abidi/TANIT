@@ -1,6 +1,6 @@
 //! The app's log on disk: what TANIT's crates log at info and above, and other crates'
-//! warnings, one line each, in `<data folder>/logs/solidcraft.log`. Each start moves the last
-//! run's log to `solidcraft.previous.log`, and that one's to `solidcraft.previous.2.log`, keeping
+//! warnings, one line each, in `<data folder>/logs/tanit.log`. Each start moves the last
+//! run's log to `tanit.previous.log`, and that one's to `tanit.previous.2.log`, keeping
 //! [`KEEP`] earlier runs within [`MAX_KEPT_BYTES`]: a report sent after a crash still has the lines
 //! of the run that crashed, even after a few more starts that failed too. A problem report attaches
 //! the end of the log ([`tail`]); a crash report's, the end of the crashed run's own ([`run_tail_in`]),
@@ -16,12 +16,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
+use serde::{Deserialize, Serialize};
 
 /// This run's log.
-pub const FILE: &str = "solidcraft.log";
+pub const FILE: &str = "tanit.log";
 /// The run before's.
-pub const PREVIOUS: &str = "solidcraft.previous.log";
-/// Earlier runs' logs kept, [`PREVIOUS`] included (`solidcraft.previous.<n>.log` for n ≥ 2).
+pub const PREVIOUS: &str = "tanit.previous.log";
+/// Earlier runs' logs kept, [`PREVIOUS`] included (`tanit.previous.<n>.log` for n ≥ 2).
 pub const KEEP: usize = 5;
 /// Bytes the logs older than [`PREVIOUS`] may take together: the oldest go first.
 pub const MAX_KEPT_BYTES: u64 = 8 << 20;
@@ -34,6 +35,31 @@ const MAX_LINE: usize = 4000;
 /// Said between the run before's lines and this run's in [`tail`].
 pub const RUN_MARK: &str = "--- the run before ---";
 
+/// In-memory log entry structure for real-time log viewer.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LogEntry {
+    pub timestamp: String,
+    pub level: String,
+    pub target: String,
+    pub message: String,
+}
+
+static MEMORY_LOGS: OnceLock<Mutex<Vec<LogEntry>>> = OnceLock::new();
+
+fn memory_logs() -> &'static Mutex<Vec<LogEntry>> {
+    MEMORY_LOGS.get_or_init(|| Mutex::new(Vec::with_capacity(10000)))
+}
+
+pub fn get_memory_logs() -> Vec<LogEntry> {
+    memory_logs().lock().map(|g| g.clone()).unwrap_or_default()
+}
+
+pub fn clear_memory_logs() {
+    if let Ok(mut g) = memory_logs().lock() {
+        g.clear();
+    }
+}
+
 /// The log's folder, once installed.
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 
@@ -43,7 +69,7 @@ struct FileLog {
 }
 
 fn ours(target: &str) -> bool {
-    target.starts_with("solidcraft") || target.starts_with("craft_plugin_wasm")
+    target.starts_with("tanit") || target.starts_with("solidcraft") || target.starts_with("craft_plugin_wasm")
 }
 
 impl Log for FileLog {
@@ -56,7 +82,21 @@ impl Log for FileLog {
             return;
         }
         let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-        let mut line = format!("{} [{} {}] {}", tanit_engine::crash::utc(secs), r.level().as_str().to_ascii_lowercase(), r.target(), r.args());
+        let ts = tanit_engine::crash::utc(secs);
+        let entry = LogEntry {
+            timestamp: ts.clone(),
+            level: r.level().as_str().to_ascii_lowercase(),
+            target: r.target().to_string(),
+            message: format!("{}", r.args()),
+        };
+        if let Ok(mut guard) = memory_logs().lock() {
+            if guard.len() >= 10000 {
+                guard.remove(0);
+            }
+            guard.push(entry);
+        }
+
+        let mut line = format!("{} [{} {}] {}", ts, r.level().as_str().to_ascii_lowercase(), r.target(), r.args());
         if line.len() > MAX_LINE {
             let mut end = MAX_LINE;
             while !line.is_char_boundary(end) {
@@ -91,7 +131,7 @@ impl Log for FileLog {
 
 /// The log an earlier run wrote: `1` is [`PREVIOUS`], the run before this one.
 pub fn previous_name(n: usize) -> String {
-    if n <= 1 { PREVIOUS.to_string() } else { format!("solidcraft.previous.{n}.log") }
+    if n <= 1 { PREVIOUS.to_string() } else { format!("tanit.previous.{n}.log") }
 }
 
 /// Move each earlier run's log one place older (the oldest of [`KEEP`] goes), this run's last

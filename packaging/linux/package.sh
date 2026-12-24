@@ -132,12 +132,19 @@ fi
 has() { case " $FORMATS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 # ---- .tar.gz ------------------------------------------------------------------------------------
-if has tar; then
+TARBALL_PATH="$DIST/$BASENAME.tar.gz"
+if has tar || has flatpak || has snap; then
   mkdir -p "$WORK/tar"
-  cp -R "$STAGE/usr" "$WORK/tar/$BASENAME"
-  tar -C "$WORK/tar" -czf "$DIST/$BASENAME.tar.gz" "$BASENAME"
-  cp "$DIST/$BASENAME.tar.gz" "$DIST/tanit-linux-$ARCH.tar.gz" 2>/dev/null || true
-  echo "wrote $DIST/$BASENAME.tar.gz"
+  cp -R "$STAGE" "$WORK/tar/$BASENAME"
+  tar -C "$WORK/tar" -czf "$WORK/tar/$BASENAME.tar.gz" "$BASENAME"
+  if has tar; then
+    cp "$WORK/tar/$BASENAME.tar.gz" "$DIST/$BASENAME.tar.gz"
+    cp "$DIST/$BASENAME.tar.gz" "$DIST/tanit-linux-$ARCH.tar.gz" 2>/dev/null || true
+    echo "wrote $DIST/$BASENAME.tar.gz"
+  else
+    TARBALL_PATH="$WORK/tar/$BASENAME.tar.gz"
+    echo "built packaging input tarball at $TARBALL_PATH"
+  fi
 fi
 
 # ---- .deb / .rpm / .pkg.tar.zst ----------------------------------------------------------------
@@ -171,7 +178,7 @@ fi
 if has flatpak; then
   if [ -f "$HERE/flatpak-bundle.sh" ]; then
     echo "==> Packaging Flatpak bundle..."
-    bash "$HERE/flatpak-bundle.sh" --no-test "$DIST/$BASENAME.tar.gz"
+    bash "$HERE/flatpak-bundle.sh" --no-test "$TARBALL_PATH"
     if [ -f "$DIST/$BASENAME.flatpak" ]; then
       cp "$DIST/$BASENAME.flatpak" "$DIST/tanit-linux-$ARCH.flatpak" 2>/dev/null || true
     fi
@@ -182,7 +189,7 @@ fi
 if has snap; then
   if [ -f "$HERE/snap-pack.sh" ]; then
     echo "==> Packaging Snap..."
-    bash "$HERE/snap-pack.sh" "$DIST/$BASENAME.tar.gz"
+    bash "$HERE/snap-pack.sh" "$TARBALL_PATH"
     if [ -f "$DIST/$BASENAME.snap" ]; then
       cp "$DIST/$BASENAME.snap" "$DIST/tanit-linux-$ARCH.snap" 2>/dev/null || true
     fi
