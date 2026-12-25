@@ -25,6 +25,7 @@ thread_local! {
     /// Theme state belongs to the UI thread drawing the frame. Concurrent app/test renderers
     /// must not change one another's palette while a frame or icon texture is being built.
     static DARK: Cell<bool> = const { Cell::new(true) };
+    static DARK_LIGHTNESS: Cell<f32> = const { Cell::new(11.0) };
     /// The colour vision mode, per thread. Each app
     /// sets it from its own preferences at the start of every frame (in its frame logic), on the
     /// thread that draws it. Tests run many apps side by side on their own threads in one process:
@@ -1798,8 +1799,35 @@ impl Tokens {
     pub fn themed(dark: bool, mode: ColorVision) -> Tokens {
         let custom = CUSTOM.get().filter(|c| c.dark == dark).map(|c| c.tokens);
         let t = custom.unwrap_or(if dark { Tokens::dark() } else { Tokens::light() });
+        let t = if dark { t.with_dark_lightness(DARK_LIGHTNESS.get()) } else { t };
         let t = if LOGO_ACCENT.get() { t.with_accent_logo() } else { t };
         t.with_vision(dark, mode)
+    }
+
+    /// Shift the HSL lightness of dark theme surfaces relative to the default L=11% (`#161b22`).
+    pub fn with_dark_lightness(mut self, lightness_percent: f32) -> Tokens {
+        let target = lightness_percent.clamp(0.0, 50.0);
+        let delta = (target - 11.0) / 100.0;
+        if delta.abs() < 0.001 {
+            return self;
+        }
+        let shift = |c: Color32| shift_hsl_lightness(c, delta);
+        self.panel = shift(self.panel);
+        self.panel_header = shift(self.panel_header);
+        self.toolbar = shift(self.toolbar);
+        self.overlay = shift(self.overlay);
+        self.field = shift(self.field);
+        self.app_bar = shift(self.app_bar);
+        self.hover = shift(self.hover);
+        self.border = shift(self.border);
+        self.file_border = shift(self.file_border);
+        self.file_rail = shift(self.file_rail);
+        self.app_bar_tab_active = shift(self.app_bar_tab_active);
+        self.viewport_top = shift(self.viewport_top);
+        self.viewport_bottom = shift(self.viewport_bottom);
+        self.file_background = shift(self.file_background);
+        self.file_surface = shift(self.file_surface);
+        self
     }
 
     /// These tokens with `accent` in place of the theme's; the tabs' own accents (Sketch, Surface, …) stay the theme's.
@@ -1921,6 +1949,71 @@ impl Tokens {
 /// Switch themes (the visuals follow on the next [`apply`]).
 pub fn set_dark(dark: bool) {
     DARK.set(dark);
+}
+
+/// Set the dark theme lightness percent (`0.0..=50.0`, default `11.0` for `#161b22`).
+pub fn set_dark_lightness(percent: f32) {
+    DARK_LIGHTNESS.set(percent.clamp(0.0, 50.0));
+}
+
+/// Current dark theme lightness percent (`0.0..=50.0`).
+pub fn dark_lightness() -> f32 {
+    DARK_LIGHTNESS.get()
+}
+
+fn shift_hsl_lightness(c: Color32, delta: f32) -> Color32 {
+    let r = c.r() as f32 / 255.0;
+    let g = c.g() as f32 / 255.0;
+    let b = c.b() as f32 / 255.0;
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let l = (max + min) * 0.5;
+    let d = max - min;
+    let (h, s) = if d < 1e-5 {
+        (0.0, 0.0)
+    } else {
+        let s = if l > 0.5 { d / (2.0 - max - min) } else { d / (max + min) };
+        let h = if (max - r).abs() < 1e-5 {
+            ((g - b) / d + if g < b { 6.0 } else { 0.0 }) / 6.0
+        } else if (max - g).abs() < 1e-5 {
+            ((b - r) / d + 2.0) / 6.0
+        } else {
+            ((r - g) / d + 4.0) / 6.0
+        };
+        (h, s)
+    };
+    let nl = (l + delta).clamp(0.0, 0.65);
+    let (nr, ng, nb) = if s < 1e-5 {
+        (nl, nl, nl)
+    } else {
+        let q = if nl < 0.5 { nl * (1.0 + s) } else { nl + s - nl * s };
+        let p = 2.0 * nl - q;
+        let hue_to_rgb = |t_raw: f32| {
+            let mut t = t_raw;
+            if t < 0.0 {
+                t += 1.0;
+            }
+            if t > 1.0 {
+                t -= 1.0;
+            }
+            if t < 1.0 / 6.0 {
+                p + (q - p) * 6.0 * t
+            } else if t < 0.5 {
+                q
+            } else if t < 2.0 / 3.0 {
+                p + (q - p) * (2.0 / 3.0 - t) * 6.0
+            } else {
+                p
+            }
+        };
+        (hue_to_rgb(h + 1.0 / 3.0), hue_to_rgb(h), hue_to_rgb(h - 1.0 / 3.0))
+    };
+    Color32::from_rgba_unmultiplied(
+        (nr.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (ng.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (nb.clamp(0.0, 1.0) * 255.0).round() as u8,
+        c.a(),
+    )
 }
 
 /// Give the 3D view its own dark or light (#4146), or `None` to draw it as dark as the window.

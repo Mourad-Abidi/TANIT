@@ -79,8 +79,32 @@ impl AppearanceHost for SolveApp {
             self.prefs_window.theme_picker_night = night;
         }
     }
-    /// The accent colour and theme option overrides are disabled.
-    fn theme_rows(&mut self, _ui: &mut egui::Ui) {}
+    /// Dark theme lightness slider (L = 0%..=50%, default 11% matching #161b22).
+    fn theme_rows(&mut self, ui: &mut egui::Ui) {
+        if !self.ui.dark {
+            return;
+        }
+        let t = Tokens::get();
+        ui.add_space(t.space_8);
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("Dark lightness (L)").color(t.text));
+            let mut l = self.preferences.dark_lightness.clamp(0.0, 50.0);
+            let resp = ui.add(egui::Slider::new(&mut l, 0.0..=50.0).step_by(1.0).suffix("%").show_value(true));
+            if resp.changed() {
+                self.preferences.dark_lightness = l;
+                tanit_theme::set_dark_lightness(l);
+                tanit_theme::apply(ui.ctx());
+                ui.ctx().request_repaint();
+            }
+            if (l - 11.0).abs() > 0.5 && ui.small_button("Reset").clicked() {
+                self.preferences.dark_lightness = 11.0;
+                tanit_theme::set_dark_lightness(11.0);
+                tanit_theme::apply(ui.ctx());
+                ui.ctx().request_repaint();
+            }
+            ui.label(egui::RichText::new("Default: #161b22 (L=11%)").size(10.5).color(t.text_dim));
+        });
+    }
     /// The theme options row edits a theme's options, so the browser badges the themes with some.
     // Nearly every theme has options now (the accent), so the browser no longer badges the ones that do.
     fn view_rows(&mut self, ui: &mut egui::Ui) {

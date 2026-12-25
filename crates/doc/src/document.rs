@@ -7588,6 +7588,9 @@ pub struct Document {
     /// Notes: text anchored to points in model space, drawn as screen-facing callouts (#1631).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<crate::notes::Note>,
+    /// Document-level rich-text note (Markdown) shown in the Notes popover's Document Note tab.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub app_note: String,
     /// Model annotations (RFC 0025): annotation planes with their dimensions, feature control
     /// frames and datum features, by component, and each component's ISO or ASME choice. Browser
     /// items, never timeline features.
@@ -8171,6 +8174,7 @@ impl Document {
             plugin_data: Default::default(),
             plugin_data_omissions: serde_json::Value::Null,
             markup_images: Default::default(),
+            app_note: String::new(),
         }
     }
 
@@ -8550,6 +8554,7 @@ impl Document {
             plugin_data,
             plugin_data_omissions,
             markup_images,
+            app_note,
             ..
         } = self;
         let leave = |part: DesignPart| apart.contains(&part);
@@ -8570,6 +8575,7 @@ impl Document {
             && *saved_sections == other.saved_sections
             && *plane_extents == other.plane_extents
             && *notes == other.notes
+            && *app_note == other.app_note
             && *annotations == other.annotations
             && *welds == other.welds
             && *weld_execution_class == other.weld_execution_class

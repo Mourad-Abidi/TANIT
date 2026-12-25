@@ -1010,6 +1010,34 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         ui.painter().galley(pos2(ws_left, cy - vy(ws_galley.size()) / 2.0), ws_galley, t.text_dim);
         right_cursor = ws_left - t.space_10 * s;
 
+        // Notes icon button (`status:notes`) strictly between Units and Mode.
+        let notes_open = app.notes.open && app.notes.anchor == crate::notes::Anchor::StatusBar;
+        let notes_w = 24.0 * s;
+        let notes_rect = Rect::from_min_size(pos2(right_cursor - notes_w, cy - 10.0 * s), vec2(notes_w, 20.0 * s));
+        tanit_ui_registry::publish_target("status:notes", notes_rect);
+        let notes_resp = ui.interact(notes_rect, egui::Id::unique("sb_notes_btn"), Sense::click());
+        if notes_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let notes_bg = if notes_open {
+            t.accent_soft
+        } else if notes_resp.hovered() {
+            t.hover
+        } else {
+            Color32::TRANSPARENT
+        };
+        if notes_bg != Color32::TRANSPARENT {
+            ui.painter().rect_filled(notes_rect, f32::from(t.control_radius) * s, notes_bg);
+        }
+        let notes_icon_name = if notes_open || notes_resp.hovered() { "notes_active" } else { "notes" };
+        let notes_icon_rect = Rect::from_center_size(notes_rect.center(), vec2(15.0 * s, 15.0 * s));
+        crate::icons::paint_icon(ui.painter(), notes_icon_rect, notes_icon_name, 1.0);
+        let notes_resp = notes_resp.backing_on_hover_text(tr!(app, "notes.title"));
+        if notes_resp.clicked() {
+            crate::notes::toggle(app, crate::notes::Anchor::StatusBar);
+        }
+        right_cursor = notes_rect.left() - t.space_8 * s;
+
         // Units (`status:units`)
         let prefix_galley = ui.painter().layout_no_wrap("Units: ".into(), FontId::proportional(t.font_small * s), t.text_dim);
         let units_val_galley = ui.painter().layout_no_wrap(contents.units.clone(), FontId::proportional(t.font_small * s), t.text);
@@ -1597,6 +1625,22 @@ mod tests {
         let was_spin = h.app.viewport.spin;
         h.step(&serde_json::json!({"click":{"handle":"status:spin"}})).unwrap();
         assert_ne!(h.app.viewport.spin, was_spin, "clicking status:spin toggles viewport.spin");
+    }
+
+    #[test]
+    fn status_bar_notes_button_between_units_and_mode_test() {
+        let mut h = crate::scenario::Harness::new();
+        h.app.preferences.status_bar = true;
+        h.app.preferences.status_bar_collapsed = false;
+        h.frames(3);
+        let units_rect = tanit_ui_registry::rect_of("status:units").expect("status:units should be present");
+        let notes_rect = tanit_ui_registry::rect_of("status:notes").expect("status:notes should be present");
+        assert!(notes_rect.width() > 0.0);
+        assert!(notes_rect.left() >= units_rect.right(), "Notes button must sit after Units");
+
+        let was_open = h.app.notes.open;
+        h.step(&serde_json::json!({"click":{"handle":"status:notes"}})).unwrap();
+        assert_ne!(h.app.notes.open, was_open, "clicking status:notes toggles notes.open");
     }
 
     #[test]

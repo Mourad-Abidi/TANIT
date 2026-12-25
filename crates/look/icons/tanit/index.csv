@@ -541,6 +541,8 @@ status-bar/battery_saver_off.svg,Battery Saver Off,-
 status-bar/battery_saver_on.svg,Battery Saver On,-
 status-bar/creative_mode.svg,Creative Mode,-
 status-bar/log.svg,Log,-
+status-bar/notes.svg,Notes,-
+status-bar/notes_active.svg,Notes Active,-
 status-bar/pointer_custom.svg,Custom Pointer,-
 status-bar/pointer_system.svg,System Pointer,-
 status-bar/suggestions_off.svg,Suggestions Off,-

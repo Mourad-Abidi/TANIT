@@ -1346,6 +1346,8 @@ fn same_geometry_inputs(a: &Document, b: &Document) -> bool {
         // Display only: the design's own view frame shapes nothing.
         view_frame: _,
         notes: _,
+        // Document-level notes shape no geometry.
+        app_note: _,
         // Annotations read the model after its timeline; no feature reads them.
         annotations: _,
         // Plugin data is kept beside the design; no feature reads it.
