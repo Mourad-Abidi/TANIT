@@ -1868,7 +1868,9 @@ impl crate::SolveApp {
         }
         // Chrome paints and receives input above the full-domain scene. Its
         // measured rectangles affect usable space, never the camera projection.
-        crate::status_bar::show(self, ui);
+        if !self.preferences.status_bar_collapsed {
+            crate::status_bar::show(self, ui);
+        }
         if !self.embedded {
             crate::toolbar::toolbar(self, ui);
         }
@@ -1892,6 +1894,11 @@ impl crate::SolveApp {
                     self.panel_runtime = Some(integration);
                 }
             });
+        // Keep the collapsed status bar expand button on top of bottom panels.
+        if self.preferences.status_bar_collapsed {
+            let mut sb_ui = ui.new_child(egui::UiBuilder::new().id_salt("status_bar_collapsed_overlay").max_rect(render_domain));
+            crate::status_bar::show(self, &mut sb_ui);
+        }
         // Legacy drawing chrome needs the measured ribbon and Browser bounds.
         if crate::drawing_workspace::active(self)
             && self.preferences.drawing_sheets_visibility == "legacy"

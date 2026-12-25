@@ -36,11 +36,10 @@ fn panel_surface_policy_keeps_disabled_host_storage_small() {
 }
 
 #[test]
-fn panel_surface_contrast_covers_actual_light_dark_and_bundled_high_contrast() {
+fn panel_surface_contrast_covers_actual_light_and_dark() {
     crate::test_support::host_data();
     use egui::Color32;
     use tanit_color::srgb::{decode8, encode8};
-    let high_contrast = crate::theme_files::resolve(crate::theme_files::find("high-contrast", &[]).unwrap());
     // Independent stored-premultiplied source-over for both real renderer target
     // formats. This does not call the production contrast/bounds predicate.
     let blend = |source: Color32, ground: Color32, linear: bool| {
@@ -55,7 +54,7 @@ fn panel_surface_contrast_covers_actual_light_dark_and_bundled_high_contrast() {
         Color32::from_rgb(channel(source.r(), ground.r()), channel(source.g(), ground.g()), channel(source.b(), ground.b()))
     };
     let inks = |tokens: &tanit_theme::Tokens| [tokens.text, tokens.text_dim, tokens.form_ink, tokens.form_dim, tokens.dialog_label];
-    for (name, authored) in [("light", tanit_theme::Tokens::light()), ("dark", tanit_theme::Tokens::dark()), ("high-contrast", high_contrast)] {
+    for (name, authored) in [("light", tanit_theme::Tokens::light()), ("dark", tanit_theme::Tokens::dark())] {
         let ctx = egui::Context::default();
         let _scope = tanit_theme::scoped_panel_tokens(authored);
         assert!(inks(&authored).iter().all(|ink| ink.a() == 255), "these shipped canonical ink pairs are opaque: {name}");

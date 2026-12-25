@@ -4311,7 +4311,6 @@
   "nav.preset.inventor": "Inventor (desplazar con el central, zoom con Ctrl)",
   "nav.preset.maya": "Maya (navegación con ratón Alt)",
   "nav.preset.nx": "NX (desplazar y zoom con dos botones)",
-  "nav.preset.openscad": "OpenSCAD (órbita con arrastre izquierdo)",
   "nav.preset.solidworks": "SolidWorks (órbita con el central, zoom con Mayús)",
   "nav.preset.tinkercad": "Tinkercad (órbita con el derecho, desplazar con Mayús)",
   "nav.right-drag-orbit.help": "Arrastrar con el botón derecho orbita; arrastrar con el central o con Ctrl/Cmd y el derecho desplaza; la rueda hace zoom",

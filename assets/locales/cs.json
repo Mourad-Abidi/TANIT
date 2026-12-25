@@ -3912,7 +3912,6 @@
   "nav.preset.inventor": "Inventor (prostřední posouvá, Ctrl přibližuje)",
   "nav.preset.maya": "Maya (navigace myší s Alt)",
   "nav.preset.nx": "NX (posun a přibližování dvěma tlačítky)",
-  "nav.preset.openscad": "OpenSCAD (tažení levým otáčí)",
   "nav.preset.solidworks": "SolidWorks (prostřední otáčí, Shift přibližuje)",
   "nav.preset.tinkercad": "Tinkercad (pravé otáčí, Shift posouvá)",
   "nav.right-drag-orbit.help": "Tažení pravým otáčí; tažení prostředním nebo Ctrl/Cmd+tažení pravým posouvá; kolečko přibližuje",

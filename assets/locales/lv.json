@@ -4039,7 +4039,6 @@
   "nav.preset.inventor": "Inventor (panoramēšana ar vidējo pogu, tālummaiņa ar Ctrl)",
   "nav.preset.maya": "Maya (navigācija ar Alt un peli)",
   "nav.preset.nx": "NX (panoramēšana un tālummaiņa ar divām pogām)",
-  "nav.preset.openscad": "OpenSCAD (orbitēšana, velkot ar kreiso pogu)",
   "nav.preset.solidworks": "SolidWorks (orbitēšana ar vidējo pogu, tālummaiņa ar Shift)",
   "nav.preset.tinkercad": "Tinkercad (orbitēšana ar labo pogu, panoramēšana ar Shift)",
   "nav.right-drag-orbit.help": "Vilkšana ar labo pogu orbitē; vilkšana ar vidējo pogu vai Ctrl/Cmd+labo pogu panoramē; ritenītis tuvina",

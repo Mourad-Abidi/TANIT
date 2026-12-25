@@ -455,8 +455,15 @@ impl Strip<'_, '_> {
             self.marker_rect = Some(space);
         }
         self.xs.push(space.center().x);
-        let br = Rect::from_min_size(pos2(self.x, self.rect.top() + 6.0), vec2(28.0, 28.0));
-        self.x += 32.0;
+        let (chip_top, chip_side) = if self.rect.height() < 36.0 {
+            let room = self.rect.height().min(self.ui.clip_rect().height());
+            let side = (room - 2.0).clamp(16.0, 28.0);
+            (self.rect.center().y - side / 2.0, side)
+        } else {
+            (self.rect.top() + 6.0, 28.0)
+        };
+        let br = Rect::from_min_size(pos2(self.x, chip_top), vec2(chip_side, chip_side));
+        self.x += chip_side + 4.0;
         match step.handle {
             Some(name) => tanit_ui_registry::publish_shared_handle(name, br.center()),
             None => tanit_ui_registry::publish_handle(&format!("{}{}", self.bar.handles.step, step.label), br.center()),
@@ -541,7 +548,14 @@ impl Strip<'_, '_> {
             self.trays.push((self.x, self.painter.add(egui::Shape::Noop), depth, (start < end).then_some(end)));
             self.x += crate::HISTORY_TRAY_PAD;
         }
-        let at = pos2(self.x, self.rect.top() + 6.0);
+        let (chip_top, chip_side) = if self.rect.height() < 36.0 {
+            let room = self.rect.height().min(self.ui.clip_rect().height());
+            let side = (room - 2.0).clamp(16.0, 28.0);
+            (self.rect.center().y - side / 2.0, side)
+        } else {
+            (self.rect.top() + 6.0, 28.0)
+        };
+        let at = pos2(self.x, chip_top);
         let width = draw(self.ui, &self.painter, at);
         if open && start < end {
             // The centre of the gap after the chip, where its first step's marker would be.
@@ -557,7 +571,7 @@ impl Strip<'_, '_> {
             // An empty chip separates the folded group's end from the next real step.
             self.slot_space = None;
         }
-        let rect = Rect::from_min_size(at, vec2(width, 28.0));
+        let rect = Rect::from_min_size(at, vec2(width, chip_side));
         if !open && start < end {
             self.folded.push((rect, start));
         }

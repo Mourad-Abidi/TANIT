@@ -349,10 +349,7 @@ pub fn app_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                     },
                     icon_only: app.header.report == ReportButton::Icon,
                 },
-                pills: crate::links::pills(app, true)
-                    .into_iter()
-                    .map(|p| app_bar::Pill { hide_tip: tr!(app, "app_bar.hide_tip"), ..p })
-                    .collect(),
+                pills: crate::links::pills(app, true).into_iter().map(|p| app_bar::Pill { hide_tip: tr!(app, "app_bar.hide_tip"), ..p }).collect(),
                 search: search_in_header(app) && design_shown(app) && !start_landing,
                 search_shortcut: palette_shortcut.as_deref(),
                 assistant: false,

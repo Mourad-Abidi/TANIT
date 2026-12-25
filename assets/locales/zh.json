@@ -4368,7 +4368,7 @@
   "nav.preset.inventor": "Inventor (中键平移，Ctrl 缩放)",
   "nav.preset.maya": "Maya (Alt 鼠标导航)",
   "nav.preset.nx": "NX (双键平移和缩放)",
-  "nav.preset.openscad": "OpenSCAD (左键拖动旋转)",
+  "nav.preset.openscad": "TANIT",
   "nav.preset.solidworks": "SolidWorks (中键旋转，Shift 缩放)",
   "nav.preset.tinkercad": "Tinkercad (右键旋转，Shift 平移)",
   "nav.right-drag-orbit.help": "右键拖动可旋转；中键拖动或Ctrl/Cmd+右键拖动可平移；滚轮可缩放",

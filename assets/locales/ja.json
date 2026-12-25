@@ -4368,7 +4368,7 @@
   "nav.preset.inventor": "Inventor (中ドラッグでパン、Ctrlでズーム)",
   "nav.preset.maya": "Maya (Altでマウス操作)",
   "nav.preset.nx": "NX (2ボタンでパンとズーム)",
-  "nav.preset.openscad": "OpenSCAD (左ドラッグで回転)",
+  "nav.preset.openscad": "TANIT",
   "nav.preset.solidworks": "SolidWorks (中ドラッグで回転、Shiftでズーム)",
   "nav.preset.tinkercad": "Tinkercad (右ドラッグで回転、Shiftでパン)",
   "nav.right-drag-orbit.help": "右ドラッグで回転、中ドラッグまたはCtrl/Cmd+右ドラッグでパン、ホイールでズーム",

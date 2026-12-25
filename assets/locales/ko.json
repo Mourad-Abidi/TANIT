@@ -4224,7 +4224,6 @@
   "nav.preset.inventor": "Inventor (가운데로 이동, Ctrl로 확대)",
   "nav.preset.maya": "Maya (Alt 마우스 탐색)",
   "nav.preset.nx": "NX (두 버튼으로 이동 및 확대)",
-  "nav.preset.openscad": "OpenSCAD (왼쪽 드래그로 회전)",
   "nav.preset.solidworks": "SolidWorks (가운데로 회전, Shift로 확대)",
   "nav.preset.tinkercad": "Tinkercad (오른쪽으로 회전, Shift로 이동)",
   "nav.right-drag-orbit.help": "오른쪽 버튼 드래그로 회전, 가운데 버튼 드래그 또는 Ctrl/Cmd+오른쪽 버튼 드래그로 이동, 휠로 확대/축소",

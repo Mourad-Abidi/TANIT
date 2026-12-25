@@ -59,22 +59,18 @@ fn frame(ctx: &egui::Context, host: &mut Plain, events: Vec<egui::Event>) {
     );
 }
 
-/// #8637: Light and Dark first, then the theme files by name, ignoring case, imported ones among
-/// the others.
+/// Only the built-in Light and Dark themes are offered; imported themes are ignored.
 #[test]
-fn theme_choices_put_the_modes_first_and_the_files_by_name() {
+fn theme_choices_offer_only_light_and_dark() {
     let mut custom = Vec::new();
     for name in ["Zz last", "aardvark"] {
         crate::theme_files::add(&mut custom, imported(name, "dark", false)).unwrap();
     }
     let choices = theme_choices(&custom);
     let ids: Vec<&str> = choices.iter().map(|(id, _)| id.as_str()).collect();
-    assert_eq!(ids[..2], ["light", "dark"], "{ids:?}");
-    let names: Vec<String> = choices[2..].iter().map(|(_, name)| name.to_lowercase()).collect();
-    assert!(names.windows(2).all(|w| w[0] <= w[1]), "{names:?}");
-    assert!(names.contains(&"aardvark".to_owned()) && names.contains(&"zz last".to_owned()));
+    assert_eq!(ids, ["light", "dark"], "{ids:?}");
     let host = Plain { custom, ..Default::default() };
-    assert_eq!(host.theme_count(), Some(choices.len()), "the Theme heading counts the browser's themes");
+    assert_eq!(host.theme_count(), Some(2), "the Theme heading counts only Light and Dark");
 }
 
 /// Following the system puts the theme in use in the slot of its tone; a pick fills the aimed
@@ -162,26 +158,6 @@ fn apply_appearance_leaves_the_window_to_follow_the_system() {
     tanit_theme::set_vision(ColorVision::Off);
 }
 
-/// The options badge marks a theme with options only for a host whose theme rows edit them: a
-/// host without an options editor badges none, as nothing on its page would edit them.
-#[test]
-fn only_a_host_that_edits_theme_options_badges_them() {
-    let file = crate::theme_files::from_value(&serde_json::json!({
-        "format": "solidcraft-theme/1",
-        "name": "With options",
-        "base": "dark",
-        "options": [{"id": "opacity", "type": "range", "default": 100}]
-    }))
-    .unwrap();
-    let id = file.id.clone();
-    let mut host = Plain { custom: vec![file], ..Default::default() };
-    let badged = |host: &Plain| theme_entries(host).iter().find(|e| e.id() == id).map(ThemeEntry::options_badge);
-    assert_eq!(badged(&host), Some(false), "no options editor, no badge");
-    assert!(theme_entries(&host).iter().all(|e| !e.options_badge()), "nor on the built-in themes");
-    host.options = true;
-    assert_eq!(badged(&host), Some(true), "a host that edits options badges the theme that has some");
-}
-
 /// A host that overrides no theme hook gets the kit's browser, without Import, and a click on a
 /// theme turns it on; without view rows the accent is under the neutral heading.
 #[test]
@@ -243,7 +219,7 @@ fn the_themes_and_figures_words_are_in_the_shared_catalogue() {
         ids.visit_file(&syn::parse_file(source).unwrap());
     }
     let ids = ids.0;
-    assert!(ids.contains("prefs.picker.import") && ids.contains("ui.axes") && ids.contains("prefs.appearance.colour"), "{ids:?}");
+    assert!(ids.contains("ui.axes") && ids.contains("prefs.appearance.colour"), "{ids:?}");
     let missing: Vec<&String> = ids.iter().filter(|id| !english.contains_key(id.as_str())).collect();
     assert!(missing.is_empty(), "not in crates/ui-text/locales/en.json: {missing:?}");
 }

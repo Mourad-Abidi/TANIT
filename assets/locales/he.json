@@ -4368,7 +4368,7 @@
   "nav.preset.inventor": "Inventor (הזזה בלחצן האמצעי, זום עם Ctrl)",
   "nav.preset.maya": "Maya (ניווט בעכבר עם Alt)",
   "nav.preset.nx": "NX (הזזה וזום בשני לחצנים)",
-  "nav.preset.openscad": "OpenSCAD (סיבוב בגרירה בלחצן השמאלי)",
+  "nav.preset.openscad": "TANIT",
   "nav.preset.solidworks": "SolidWorks (סיבוב בלחצן האמצעי, זום עם Shift)",
   "nav.preset.tinkercad": "Tinkercad (סיבוב בלחצן הימני, הזזה עם Shift)",
   "nav.right-drag-orbit.help": "גרירה בלחצן הימני מסובבת את התצוגה; גרירה בלחצן האמצעי או Ctrl/Cmd עם הלחצן הימני מזיזה את התצוגה; הגלגלת מקרבת ומרחיקה",

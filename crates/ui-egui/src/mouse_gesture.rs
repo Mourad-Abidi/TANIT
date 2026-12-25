@@ -619,12 +619,9 @@ pub(crate) fn nav_rows(app: &mut SolveApp, ui: &mut egui::Ui, t: &Tokens) {
         if app.preferences.nav != MOUSE_MODE {
             crate::ui_kit::text(
                 ui,
-                tanit_ui_text::tr_label("Mouse gestures only work with the SolidWorks mouse mode (the wheel orbits, Ctrl + wheel pans)."),
+                tanit_ui_text::tr_label("Mouse gestures are unavailable with TANIT navigation."),
                 crate::ui_kit::Text::Hint("mouse_gesture_mode"),
             );
-            if crate::ui_kit::button(ui, tanit_ui_text::tr_label("Use the SolidWorks mouse mode"), crate::ui_kit::Button::Normal).clicked() {
-                crate::prefs::choose_nav_preset(&mut app.preferences, crate::prefs::nav_preset(MOUSE_MODE));
-            }
         } else if app.preferences.mouse_gestures.enabled {
             crate::ui_kit::text(
                 ui,
@@ -1408,29 +1405,5 @@ mod tests {
         assert!(sheet.contains(&"sheet.flange".to_string()) && !sheet.contains(&"solid.extrude".to_string()));
         app.ui.tab = "PLASTIC".into();
         assert!(ids(&app).contains(&"plastic.snap_fit".to_string()));
-    }
-
-    #[test]
-    fn the_right_button_stops_orbiting_only_while_gestures_are_active() {
-        use crate::prefs::{NavButton, nav_mode};
-        let none = egui::Modifiers::NONE;
-        let mut app = app();
-        app.preferences.nav = MOUSE_MODE.into();
-        assert!(nav_mode(&app, NavButton::Right, none).is_some(), "gestures off: the right button orbits as before");
-        app.preferences.mouse_gestures.enabled = true;
-        assert_eq!(nav_mode(&app, NavButton::Right, none), None, "gestures on: it opens the ring");
-        assert_eq!(nav_mode(&app, NavButton::Middle, none), nav_mode(&gesture_app_off(), NavButton::Middle, none), "the other buttons are untouched");
-        app.preferences.nav = "fusion".into();
-        assert_eq!(
-            nav_mode(&app, NavButton::Right, none),
-            crate::prefs::nav_preset("fusion").mode(NavButton::Right, none),
-            "other mouse modes keep theirs"
-        );
-    }
-
-    fn gesture_app_off() -> SolveApp {
-        let mut app = app();
-        app.preferences.nav = MOUSE_MODE.into();
-        app
     }
 }

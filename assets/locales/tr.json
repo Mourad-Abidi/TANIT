@@ -4311,7 +4311,6 @@
   "nav.preset.inventor": "Inventor (Orta kaydırma, Ctrl yakınlaştırma)",
   "nav.preset.maya": "Maya (Alt fare gezintisi)",
   "nav.preset.nx": "NX (İki düğmeli kaydırma ve yakınlaştırma)",
-  "nav.preset.openscad": "OpenSCAD (Sol sürükleme yörünge)",
   "nav.preset.solidworks": "SolidWorks (Orta yörünge, Shift yakınlaştırma)",
   "nav.preset.tinkercad": "Tinkercad (Sağ yörünge, Shift kaydırma)",
   "nav.right-drag-orbit.help": "Sağ sürükleme yörüngede döner; orta sürükleme veya Ctrl/Cmd+sağ sürükleme kaydırır; tekerlek yakınlaştırır",

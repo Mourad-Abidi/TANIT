@@ -2105,65 +2105,6 @@ fn the_links_stay_in_help_about_and_home_when_the_pills_are_off() {
 }
 
 #[test]
-fn status_bar_mouse_mapping_opens_the_mappings_and_picks_one_as_the_preferences_page_does() {
-    use crate::context_menu::Target;
-    let mut h = Harness::new();
-    h.call("ui.resize", json!({"width":1400,"height":900}));
-    h.call("ui.prefs", json!({"status_bar": true}));
-    h.app.run("solid.box", json!({"length":40,"width":30,"height":20})).unwrap();
-    h.settle();
-    let doc = h.app.session.doc.to_json();
-    let undo = h.app.session.undo.len();
-    let button = rect_of("status:navigation").unwrap();
-    assert!(rect_of("status:bar").unwrap().contains_rect(button));
-    assert!(button.right() < rect_of("status:units").unwrap().left(), "the mapping sits left of the units");
-    assert_eq!(crate::status_bar::contents(&h.app).navigation, "Fusion (Middle pan, Shift orbit)");
-    assert!(painted_texts(&h).iter().any(|t| t == "Fusion (Middle pan, Shift orbit)"));
-    h.step(&json!({"click":{"handle":"status:navigation"}})).unwrap();
-    h.settle();
-    assert_eq!(h.app.menu.target, Target::Navigation);
-    assert_eq!(h.app.viewport.context_menu, Some(button.right_top()));
-    let menu = crate::context_menu::items(&h.app, &Target::Navigation);
-    let labels: Vec<_> = menu.iter().map(|item| item.label.as_str()).collect();
-    assert_eq!(labels, crate::prefs::NAV_PRESETS.iter().map(|preset| preset.translated_label()).collect::<Vec<_>>());
-    assert!(labels.contains(&"Onshape (Right-drag orbit)"));
-    assert_eq!(
-        menu.iter().filter(|item| item.shortcut == "current").map(|item| item.label.as_str()).collect::<Vec<_>>(),
-        ["Fusion (Middle pan, Shift orbit)"]
-    );
-    let list = crate::ui_kit::Menu::level_rect(&h.ctx, egui::Id::unique("sc_context_menu"), 0).unwrap();
-    assert!(list.bottom() <= button.top() + 0.5 && list.top() >= 0.0, "{list:?} {button:?}");
-    // Each mapping, picked from the menu, sets what Preferences › Navigation sets for it.
-    for preset in crate::prefs::NAV_PRESETS {
-        let mut expected = h.app.preferences.clone();
-        crate::prefs::choose_nav_preset(&mut expected, preset);
-        if h.app.viewport.context_menu.is_none() {
-            h.step(&json!({"click":{"handle":"status:navigation"}})).unwrap();
-            h.settle();
-        }
-        h.call("ui.menuPick", json!({"item": preset.translated_label()}));
-        h.settle();
-        assert_eq!(serde_json::to_value(&h.app.preferences).unwrap(), serde_json::to_value(&expected).unwrap(), "{}", preset.id);
-        assert!(h.app.viewport.context_menu.is_none());
-        assert_eq!(crate::status_bar::contents(&h.app).navigation, preset.translated_label());
-    }
-    assert_eq!(h.app.session.doc.to_json(), doc, "a preference, not a design edit");
-    assert_eq!(h.app.session.undo.len(), undo);
-    // An unknown mapping changes nothing.
-    let before = serde_json::to_value(&h.app.preferences).unwrap();
-    let hostile = crate::ui_kit::Item::action("ui.navPreset", "Nope", "").with(json!({"preset": "nope"}));
-    crate::context_menu::run_item(&mut h.app, &hostile, egui::pos2(0.0, 0.0));
-    assert_eq!(serde_json::to_value(&h.app.preferences).unwrap(), before);
-    // A second click on the button closes the menu it opened.
-    h.step(&json!({"click":{"handle":"status:navigation"}})).unwrap();
-    h.settle();
-    assert!(h.app.viewport.context_menu.is_some());
-    h.step(&json!({"click":{"handle":"status:navigation"}})).unwrap();
-    h.settle();
-    assert!(h.app.viewport.context_menu.is_none());
-}
-
-#[test]
 fn status_bar_stays_out_of_the_embed() {
     let mut h = Harness::new();
     h.app.embedded = true;

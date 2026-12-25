@@ -7,55 +7,6 @@ mod actions {
     use tanit_ui_registry as registry;
 
     #[test]
-    fn one_bit_primary_actions_keep_inverted_labels_and_legacy_fills() {
-        crate::test_support::host_data();
-        use egui::{Color32, Shape};
-        use tanit_theme::{Tokens, scoped_tokens};
-
-        for base in [crate::theme_files::Base::Dark, crate::theme_files::Base::Light] {
-            let old = crate::theme_files::parse(&format!(
-                r##"{{"format":"solidcraft-theme/1","name":"Old","base":"{}","colors":{{"form_primary":"#123456"}}}}"##,
-                if base.is_dark() { "dark" } else { "light" }
-            ))
-            .unwrap();
-            let t = crate::theme_files::resolve(&old);
-            assert_eq!(t.form_primary_fill, t.form_primary);
-        }
-        for theme in crate::theme_files::builtin().iter().filter(|theme| !crate::test_support::is_two_colour(&theme.id)) {
-            let t = crate::theme_files::resolve(theme);
-            assert_eq!(t.form_primary_fill, t.form_primary, "{} retains its primary fill", theme.id);
-        }
-        // 1-bit's primary actions are black with white labels; 1-bit Dark's the reverse.
-        for (id, fill, ink) in [("1-bit", Color32::BLACK, Color32::WHITE), ("1-bit-dark", Color32::WHITE, Color32::BLACK)] {
-            let t = crate::theme_files::resolve(crate::theme_files::find(id, &[]).unwrap());
-            let _restore = scoped_tokens(t);
-            assert_eq!(Tokens::get().form_primary_fill, fill, "{id}");
-            let ctx = crate::ui_kit::test_support::context();
-            let mut rects = Vec::new();
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                ui.set_width(400.0);
-                scope(ui, |ui| {
-                    rects.push(primary_button(ui, "Primary").rect);
-                    rects.push(wide_primary_button(ui, "Wide").rect);
-                    footer(ui, "OK", "Cancel", true, Footer::default());
-                    rects.push(registry::rect_of("dialog:ok").unwrap());
-                });
-            });
-            output.textures_delta.clear();
-            for rect in rects {
-                assert!(
-                    output.shapes.iter().any(|shape| matches!(&shape.shape, Shape::Rect(r) if rect.contains_rect(r.rect) && r.fill == fill)),
-                    "{id}: {rect:?} has its fill"
-                );
-                assert!(
-                    output.shapes.iter().any(|shape| matches!(&shape.shape, Shape::Text(text) if rect.contains(text.pos) && text.galley.job.sections.iter().all(|section| section.format.color == ink))),
-                    "{id}: {rect:?} has its label ink"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn persistent_native_selected_recipe_is_opt_in_and_preserves_small_selected_controls() {
         crate::test_support::host_data();
         fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
@@ -710,22 +661,6 @@ mod layout {
         for t in [Tokens::dark(), Tokens::light()] {
             assert_eq!(selection_ink(&t), t.form_primary);
         }
-        let mut switched: Vec<&str> = crate::theme_files::builtin()
-            .iter()
-            .filter(|theme| {
-                let t = crate::theme_files::resolve(theme);
-                selection_ink(&t) != t.form_primary
-            })
-            .map(|theme| theme.id.as_str())
-            .collect();
-        switched.sort_unstable();
-        assert_eq!(switched, ["cga", "solidcraft-95"]);
-        for id in ["solidcraft-95", "cga"] {
-            let theme = crate::theme_files::builtin().iter().find(|theme| theme.id == id).unwrap();
-            let t = crate::theme_files::resolve(theme);
-            assert_eq!(t.form_primary, t.selected_bg, "{id}");
-            assert_eq!(selection_ink(&t), t.selected_ink, "{id}");
-        }
     }
 }
 
@@ -955,8 +890,8 @@ mod panel {
         use crate::{frame::Side, ui_kit::LayoutMode};
         let ctx = crate::ui_kit::test_support::context();
         let mut results = Vec::new();
-        for name in ["solidcraft-95", "blueprint", "cupertino"] {
-            let t = crate::theme_files::resolve(crate::theme_files::find(name, &[]).unwrap());
+        for name in ["light", "dark"] {
+            let t = if name == "dark" { tanit_theme::Tokens::dark() } else { tanit_theme::Tokens::light() };
             let _theme = tanit_theme::scoped_tokens(t);
             for surface in [Surface::Panel, Surface::Feature, Surface::Window, Surface::Popup, Surface::Navigation, Surface::Toast] {
                 tanit_theme::apply(&ctx);

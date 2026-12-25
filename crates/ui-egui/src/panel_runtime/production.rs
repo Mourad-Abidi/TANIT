@@ -239,7 +239,7 @@ impl Product {
                 entries.extend([
                     (TIMELINE_SETTINGS, "ui.timeline_2d_settings", "display"),
                     (TIMELINE_EXPAND, "ui.timeline_2d_show", "timeline_2d"),
-                    (TIMELINE_COLLAPSE, "ui.timeline_2d_hide", "timeline_1d"),
+                    (TIMELINE_COLLAPSE, "ui.timeline_2d_hide", "chevron"),
                 ]);
                 entries
             }
@@ -1292,7 +1292,7 @@ pub(crate) const TIMELINE_SETTINGS: &str = "settings";
 /// shared content slot's own symmetric two-point inset.
 fn strip_height() -> f32 {
     let tokens = tanit_theme::Tokens::get();
-    tokens.form_header_height.max(tokens.space_24 + tokens.space_4 + 2.0 * tokens.space_6 + 2.0 * tokens.space_2)
+    (tokens.form_header_height.max(tokens.space_24 + tokens.space_4 + 2.0 * tokens.space_6 + 2.0 * tokens.space_2) * 0.5).round()
 }
 
 /// The 2D Timeline's grid heights plus the host's header and content inset above and below it.
@@ -1407,7 +1407,7 @@ fn registry() -> PanelResult<PanelRegistry> {
                     Product::SketchOptions => 150.0,
                     Product::RenderInspector => 160.0,
                     Product::Assistant => 120.0,
-                    Product::RenderShots => bottom_height,
+                    Product::History | Product::RenderShots => bottom_height,
                     Product::Timeline2d => MIN_DOCK_HEIGHT + chrome_2d,
                     _ => tokens.control_height,
                 },

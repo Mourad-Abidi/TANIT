@@ -160,10 +160,10 @@ fn removing_a_plugin_leaves_other_day_and_night_themes() {
     let mut h = Harness::new();
     let dir = install(&mut h);
     crate::plugins::tick(&mut h.app, &h.ctx, true);
-    h.app.preferences.theme_day = "akari".into();
+    h.app.preferences.theme_day = "light".into();
     h.app.preferences.theme_night = "plugin:tints/night".into();
     std::fs::remove_dir_all(dir.join("tints")).unwrap();
     h.app.plugin_themes.signature = None;
     crate::plugins::tick(&mut h.app, &h.ctx, true);
-    assert_eq!((h.app.preferences.theme_day.as_str(), h.app.preferences.theme_night.as_str()), ("akari", "dark"));
+    assert_eq!((h.app.preferences.theme_day.as_str(), h.app.preferences.theme_night.as_str()), ("light", "dark"));
 }

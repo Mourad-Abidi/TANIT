@@ -3364,6 +3364,10 @@ impl SolveApp {
             }
             return;
         }
+        if id == "ui.toggle_theme" {
+            prefs::toggle_day_night(self);
+            return;
+        }
         if id == "ui.assistant" {
             if agent_chat::shown(self) {
                 agent_chat::toggle(self);

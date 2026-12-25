@@ -4297,7 +4297,6 @@
   "nav.preset.inventor": "Inventor (środkowy przesuwa, Ctrl powiększa)",
   "nav.preset.maya": "Maya (nawigacja myszą z Alt)",
   "nav.preset.nx": "NX (przesuwanie i powiększanie dwoma przyciskami)",
-  "nav.preset.openscad": "OpenSCAD (lewy obraca)",
   "nav.preset.solidworks": "SolidWorks (środkowy obraca, Shift powiększa)",
   "nav.preset.tinkercad": "Tinkercad (prawy obraca, Shift przesuwa)",
   "nav.right-drag-orbit.help": "Przeciąganie prawym obraca widok; przeciąganie środkowym lub Ctrl/Cmd+prawym przesuwa; kółko powiększa",

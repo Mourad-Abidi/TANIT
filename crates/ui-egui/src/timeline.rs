@@ -1821,7 +1821,7 @@ impl history_bar::Contents for BarSteps<'_> {
                 },
                 error: res.is_some_and(|r| r.error.is_some()),
                 warning: res.is_some_and(has_warning),
-                ink: matches!(kind, TimelineKind::Sketch).then(|| sketch_states.ink(app, *id, &t)).flatten(),
+                ink: matches!(kind, TimelineKind::Sketch).then_some(t.accent),
                 tip: &tip,
                 handle: self.rows.handles.get(at),
             });

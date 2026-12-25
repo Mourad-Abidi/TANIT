@@ -4270,7 +4270,6 @@
   "nav.preset.inventor": "Inventor (Mitte verschieben, Strg zoomen)",
   "nav.preset.maya": "Maya (Mausnavigation mit Alt)",
   "nav.preset.nx": "NX (Mit zwei Tasten verschieben und zoomen)",
-  "nav.preset.openscad": "OpenSCAD (Drehen mit linker Maustaste)",
   "nav.preset.solidworks": "SolidWorks (Mitte drehen, Shift zoomen)",
   "nav.preset.tinkercad": "Tinkercad (Rechts drehen, Shift verschieben)",
   "nav.right-drag-orbit.help": "Ziehen mit der rechten Maustaste dreht die Ansicht; Ziehen mit der mittleren Maustaste oder Strg/Cmd und der rechten Maustaste verschiebt sie; das Mausrad zoomt",

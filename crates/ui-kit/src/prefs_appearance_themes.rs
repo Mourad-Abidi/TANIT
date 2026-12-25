@@ -4,7 +4,6 @@
 //! [`apply_appearance`], which puts a host's [`AppearanceSettings`] into effect. What only a host
 //! has (its imported themes, their options' values, a theme file it follows, its file dialogs)
 //! comes through [`AppearanceHost`].
-use crate::BackingTooltipExt as _;
 use crate::prefs_appearance::{AppearanceSettings, SYSTEM_THEME, apply_ui_scale};
 use crate::prefs_appearance_page::AppearanceHost;
 use crate::theme_files::{OptionValue, ThemeFile};
@@ -60,24 +59,10 @@ pub fn theme_traits(t: &Tokens) -> Classification {
     Classification { dark: luminance < 0.5, high: tanit_theme::contrast_ratio(t.form_ink, t.dialog_footer) >= 20.0 }
 }
 
-/// Every theme the browser offers, as `(id, name)`: Light and Dark first, then the built-in,
-/// imported (`custom`) and plugin theme files together by name, ignoring case (#8637).
-pub fn theme_choices(custom: &[ThemeFile]) -> Vec<(String, String)> {
-    let modes = MODES.iter().map(|(id, label)| ((*id).to_string(), tanit_ui_text::tr_label(label).to_string()));
-    // Built-in names are UI labels; a custom theme keeps the name its author gave it.
-    let builtins = crate::theme_files::builtin().iter().map(|t| (t.id.clone(), tanit_ui_text::tr_label(&t.name).to_string()));
-    let custom = custom.iter().map(|t| (t.id.clone(), t.name.clone()));
-    let plugins = crate::theme_files::plugin_theme_choices().into_iter();
-    let mut choices: Vec<_> = modes.chain(builtins).chain(custom).chain(plugins).collect();
-    choices.sort_by_cached_key(|(id, name)| {
-        let rank = match id.as_str() {
-            "light" => 0,
-            "dark" => 1,
-            _ => 2,
-        };
-        let name = if rank < 2 { String::new() } else { name.to_lowercase() };
-        (rank, name, id.clone())
-    });
+/// Every theme the browser offers, as `(id, name)`: only the built-in Light and Dark themes.
+pub fn theme_choices(_custom: &[ThemeFile]) -> Vec<(String, String)> {
+    let mut choices: Vec<_> = MODES.iter().map(|(id, label)| ((*id).to_string(), tanit_ui_text::tr_label(label).to_string())).collect();
+    choices.sort_by_cached_key(|(id, _)| if id == "light" { 0 } else { 1 });
     choices
 }
 
@@ -374,18 +359,13 @@ fn picker_contents<H: AppearanceHost + ?Sized>(host: &mut H, ui: &mut Ui) {
     let key = ui.make_persistent_id("theme_picker_state");
     let mut state = ui.data(|d| d.get_temp::<ThemePickerState>(key)).unwrap_or_default();
     let search = crate::settings_search::suppress_chrome(ui);
-    let offered = host.theme_files_offered();
-    let mut action = None;
-    let mut action_theme = None;
     let t = Tokens::get();
     let dark = host.system_dark(ui.ctx());
     let follows = host.appearance().follows_system();
-    let label = tr_by_id("prefs.picker.import");
-    let import_width = if offered { crate::ContentWidth::name(ui, label) + t.space_14 + t.space_6 + t.space_10 * 2.0 } else { 0.0 };
-    let (mode, import_rect) = crate::theme_toolbar(
+    let (mode, _) = crate::theme_toolbar(
         ui,
         "mode",
-        import_width,
+        0.0,
         t.space_24 * 19.0 + t.space_4,
         |ui| {
             let mode = crate::theme_segments(
@@ -403,21 +383,7 @@ fn picker_contents<H: AppearanceHost + ?Sized>(host: &mut H, ui: &mut Ui) {
             }
             mode
         },
-        |ui| {
-            if !offered {
-                return None;
-            }
-            let button = crate::theme_import_button(ui, label).backing_on_hover_text(tr_by_id("prefs.theme_import_hint"));
-            registry::publish_target("prefs:theme_import", button.rect);
-            if button.clicked() {
-                action = Some(ThemeAction::Import);
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            if crate::Menu::context_items(&button, &[crate::Item::action("theme_paste", tr_by_id("prefs.theme_paste"), "paste")]).is_some() {
-                action = Some(ThemeAction::Paste);
-            }
-            Some(button.rect)
-        },
+        |_ui| None::<()>,
     );
     if let Some(index) = mode {
         switch_mode(host, index == 1, dark);
@@ -455,179 +421,54 @@ fn picker_contents<H: AppearanceHost + ?Sized>(host: &mut H, ui: &mut Ui) {
         });
     }
     let entries = theme_entries(host);
-    let (filters, view) = crate::theme_toolbar(
-        ui,
-        "filters",
-        (t.space_24 + t.space_10) * 2.0,
-        0.0,
-        |ui| {
-            let mut tone = state.tone;
-            let mut high = state.high;
-            let mut imported = state.imported;
-            if let Some(index) = crate::theme_segments(
-                ui,
-                "tone",
-                &[
-                    ThemeSegment::new(tr_by_id("ui.light"), Glyph::Sun, Some(state.count(&entries, "tone", false))),
-                    ThemeSegment::new(tr_by_id("ui.dark"), Glyph::Moon, Some(state.count(&entries, "tone", true))),
-                ],
-                state.tone.map(usize::from),
-                false,
-            ) {
-                let value = Some(index == 1);
-                tone = if state.tone == value { None } else { value };
-            }
-            if let Some(index) = crate::theme_segments(
-                ui,
-                "contrast",
-                &[
-                    ThemeSegment::new(tr_by_id("prefs.picker.standard"), Glyph::None, Some(state.count(&entries, "contrast", false))),
-                    ThemeSegment::new(tr_by_id("prefs.picker.high"), Glyph::Contrast, Some(state.count(&entries, "contrast", true))),
-                ],
-                state.high.map(usize::from),
-                false,
-            ) {
-                let value = Some(index == 1);
-                high = if state.high == value { None } else { value };
-            }
-            if crate::theme_segments(
-                ui,
-                "imported",
-                &[ThemeSegment::new(tr_by_id("prefs.picker.imported"), Glyph::None, Some(state.count(&entries, "imported", true)))],
-                state.imported.then_some(0),
-                false,
-            )
-            .is_some()
-            {
-                imported = !state.imported;
-            }
-            (tone, high, imported)
-        },
-        |ui| {
-            crate::theme_segments(
-                ui,
-                "view",
-                &[
-                    ThemeSegment::new(tr_by_id("prefs.picker.carousel"), Glyph::Carousel, None),
-                    ThemeSegment::new(tr_by_id("prefs.picker.grid"), Glyph::Grid, None),
-                ],
-                Some(usize::from(state.grid)),
-                true,
-            )
-        },
-    );
-    (state.tone, state.high, state.imported) = filters;
-    if let Some(index) = view {
-        state.grid = index == 1;
-    }
-    let visible: Vec<_> = entries.iter().filter(|e| search || state.matches(e, "")).collect();
     let following = host.following_theme_file();
     let custom = host.custom_themes();
     let (day_id, night_id) = (slot_id(&settings, custom, false), slot_id(&settings, custom, true));
-    let reveal = if system { if state.night { night_id } else { day_id } } else { settings.theme.as_str() };
-    let selected_index = visible.iter().position(|e| e.id == reveal);
-    let identity = format!("{reveal}:{:?}:{:?}:{}:{}", state.tone, state.high, state.imported, state.grid);
-    let reveal_key = ui.make_persistent_id("theme_picker_reveal");
-    // The theme in use also comes into view each time the picker does (#11445): Preferences
-    // opens, or its page or a cleared search shows it again. Only then: the arrows, the wheel and
-    // a drag move the row freely while it stays in view.
-    let shown_key = ui.make_persistent_id("theme_picker_shown");
-    let pass = ui.ctx().cumulative_pass_nr();
-    let returning = ui.data_mut(|d| {
-        let returning = d.get_temp::<u64>(shown_key).is_none_or(|last| last.saturating_add(1) < pass);
-        d.insert_temp(shown_key, pass);
-        returning
-    });
-    let changed = returning || ui.data(|d| d.get_temp::<String>(reveal_key)).as_ref() != Some(&identity);
     let mut chosen = None;
-    let mut card = |ui: &mut Ui, index: usize, width: f32| {
-        let Some(e) = visible.get(index) else { return };
-        let source = if e.imported { tr_by_id("prefs.imported_file") } else { tr_by_id("prefs.built_in") };
-        let note = if e.class.high { tanit_ui_text::format("prefs.picker.high_note", &[("source", source)]) } else { source.to_owned() };
-        let day = system && day_id == e.id;
-        let night = system && night_id == e.id;
-        let selected = !following && if system { day || night } else { settings.theme == e.id };
-        let response = crate::theme_card(
-            ui,
-            &crate::ThemeCard {
-                name: &e.name,
-                note: &note,
-                selected,
-                day,
-                night,
-                dark: e.class.dark,
-                high: e.class.high,
-                options: e.options.then(|| tr_by_id("prefs.theme_options_badge")),
-                sample: crate::ThemeSample::from_tokens(&e.palette),
-            },
-            width,
-        );
-        let clipped = response.rect.intersect(ui.clip_rect());
-        if clipped.is_positive() {
-            registry::publish_target(&format!("prefs:theme_tile:{}", e.id), clipped);
-            registry::publish_target(&format!("prefs:theme:{}", e.id), clipped);
-            if e.options {
-                registry::publish_rect(&format!("prefs:theme_options_badge:{}", e.id), clipped);
+    let card_width = t.space_24 * 5.0;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(t.space_10, t.space_10);
+        for e in &entries {
+            let note = tr_by_id("prefs.built_in").to_owned();
+            let day = system && day_id == e.id;
+            let night = system && night_id == e.id;
+            let selected = !following && if system { day || night } else { settings.theme == e.id };
+            let response = crate::theme_card(
+                ui,
+                &crate::ThemeCard {
+                    name: &e.name,
+                    note: &note,
+                    selected,
+                    day,
+                    night,
+                    dark: e.class.dark,
+                    high: false,
+                    options: None,
+                    sample: crate::ThemeSample::from_tokens(&e.palette),
+                },
+                card_width,
+            );
+            let clipped = response.rect.intersect(ui.clip_rect());
+            if clipped.is_positive() {
+                registry::publish_target(&format!("prefs:theme_tile:{}", e.id), clipped);
+                registry::publish_target(&format!("prefs:theme:{}", e.id), clipped);
+                if selected && !system {
+                    registry::publish_target("prefs:theme", clipped);
+                }
             }
-            if selected && !system {
-                registry::publish_target("prefs:theme", clipped);
+            if response.clicked() {
+                chosen = Some(e.id.clone());
             }
         }
-        if response.clicked() {
-            chosen = Some(e.id.clone());
-        }
-        if !offered {
-            return;
-        }
-        let mut menu = vec![crate::Item::action("theme_export", tanit_ui_text::tr_label("Export…"), "export")];
-        if e.imported {
-            let mut remove = crate::Item::action("theme_remove", tanit_ui_text::tr_label("Remove"), "delete");
-            remove.danger = true;
-            menu.push(remove);
-        }
-        if let Some(picked) = crate::Menu::context_items(&response, &menu) {
-            action = match picked.id.as_str() {
-                "theme_export" => Some(ThemeAction::Export),
-                "theme_remove" => Some(ThemeAction::Remove),
-                _ => None,
-            };
-            action_theme = Some(e.id.clone());
-        }
-    };
-    if search {
-        for index in 0..visible.len() {
-            card(ui, index, t.space_24 * 5.0);
-        }
-    } else if visible.is_empty() {
-        crate::theme_empty(ui, tr_by_id("prefs.picker.empty"), tr_by_id("prefs.picker.clear"), || {
-            state.tone = None;
-            state.high = None;
-            state.imported = false;
-        });
-    } else {
-        let arrows = crate::PageLabels { previous: tr_by_id("prefs.appearance.previous_themes"), next: tr_by_id("prefs.appearance.next_themes") };
-        crate::theme_browser(
-            ui,
-            "appearance_theme_picker",
-            visible.len(),
-            state.grid,
-            changed.then_some(selected_index).flatten(),
-            &arrows,
-            &mut card,
-        );
-    }
+    });
     ui.data_mut(|d| {
         d.insert_temp(key, state.clone());
-        d.insert_temp(reveal_key, identity);
     });
-    host.theme_browser_drawn(import_rect, (!search).then_some(state.night));
+    host.theme_browser_drawn(None, (!search).then_some(state.night));
     if let Some(id) = chosen {
         choose(host, state.night, &id);
         if host.appearance().follows_system() && state.night == dark {
             host.select_theme(&id);
         }
-    }
-    if let Some(action) = action {
-        host.theme_action(ui, action, action_theme);
     }
 }

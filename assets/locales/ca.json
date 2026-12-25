@@ -4311,7 +4311,6 @@
   "nav.preset.inventor": "Inventor (central desplaça, Ctrl fa zoom)",
   "nav.preset.maya": "Maya (navegació amb Alt i ratolí)",
   "nav.preset.nx": "NX (desplaçament i zoom amb dos botons)",
-  "nav.preset.openscad": "OpenSCAD (arrossegament esquerre orbita)",
   "nav.preset.solidworks": "SolidWorks (central orbita, Maj fa zoom)",
   "nav.preset.tinkercad": "Tinkercad (dret orbita, Maj desplaça)",
   "nav.right-drag-orbit.help": "Arrossegar amb el botó dret fa òrbita; amb el central o Ctrl/Cmd i el dret desplaça; la roda fa zoom",

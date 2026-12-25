@@ -76,8 +76,8 @@ macro_rules! navigation_preferences {
             middle_double_click: String = "home".into(), PAGE_NAVIGATION;
             /// Mouse gestures: a ring of tools on the right button.
             mouse_gestures: crate::mouse_gesture::Config = Default::default(), PAGE_NAVIGATION;
-            /// Mouse mapping: `fusion`, `solidworks` or `inventor`.
-            nav: String = "fusion".into(), PAGE_NAVIGATION;
+            /// Mouse mapping: locked to `OPENSCAD_NAV` ("TANIT").
+            nav: String = crate::prefs::OPENSCAD_NAV.into(), PAGE_NAVIGATION;
             /// What dragging a mouse button does when the user has chosen it, by button (`left`, `middle`,
             /// `right`, `extra1`, `extra2`): `orbit`, `pan`, `zoom` or `none`, after any keys (`shift+`,
             /// `ctrl+`, `alt+`). A button that is absent follows the mouse mapping. Empty by default.
