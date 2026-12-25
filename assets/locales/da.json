@@ -3829,7 +3829,6 @@
   "nav.preset.inventor": "Inventor (midterste panorerer, Ctrl zoomer)",
   "nav.preset.maya": "Maya (musenavigation med Alt)",
   "nav.preset.nx": "NX (panorering og zoom med to knapper)",
-  "nav.preset.openscad": "OpenSCAD (rotation med venstretræk)",
   "nav.preset.solidworks": "SolidWorks (midterste roterer, Shift zoomer)",
   "nav.preset.tinkercad": "Tinkercad (højre roterer, Shift panorerer)",
   "nav.right-drag-orbit.help": "Træk med højre museknap roterer. Træk med midterste museknap eller Ctrl/Cmd+højretræk panorerer. Musehjulet zoomer",

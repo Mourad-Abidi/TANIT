@@ -3169,7 +3169,6 @@
   "nav.preset.inventor": "Inventor (deslocamento no meio, zoom com Ctrl)",
   "nav.preset.maya": "Maya (navegação com mouse Alt)",
   "nav.preset.nx": "NX (deslocamento e zoom com dois botões)",
-  "nav.preset.openscad": "OpenSCAD (órbita ao arrastar com o esquerdo)",
   "nav.preset.solidworks": "SolidWorks (órbita no meio, zoom com Shift)",
   "nav.preset.tinkercad": "Tinkercad (órbita no direito, deslocamento com Shift)",
   "nav.right_drag_orbits.disabled_help": "Quando desativado, a predefinição do mouse ignora a órbita ao arrastar com o botão direito. O clique direito ainda abre o menu de contexto. Algumas predefinições desativam esta opção.",

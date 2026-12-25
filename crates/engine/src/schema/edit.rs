@@ -12,6 +12,15 @@ use super::check::{located, whole};
 use super::types::{not_blank_pattern, present};
 use crate::PickMode;
 
+/// Theme toggling is UI-owned and takes no parameters.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct ToggleThemeParams {}
+
+/// Headless sessions refuse theme toggle requests and produce no result.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ToggleThemeResult {}
+
 /// Assistant visibility is UI-owned and takes no parameters.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]

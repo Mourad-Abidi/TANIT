@@ -4368,7 +4368,7 @@
   "nav.preset.inventor": "Inventor (تحريك بالزر الأوسط، تكبير مع Ctrl)",
   "nav.preset.maya": "Maya (تنقل بالفأرة مع Alt)",
   "nav.preset.nx": "NX (تحريك وتكبير بزرين)",
-  "nav.preset.openscad": "OpenSCAD (تدوير بالسحب بالزر الأيسر)",
+  "nav.preset.openscad": "TANIT",
   "nav.preset.solidworks": "SolidWorks (تدوير بالزر الأوسط، تكبير مع Shift)",
   "nav.preset.tinkercad": "Tinkercad (تدوير بالزر الأيمن، تحريك مع Shift)",
   "nav.right-drag-orbit.help": "السحب بالزر الأيمن يدوّر العرض؛ السحب بالزر الأوسط أو Ctrl/Cmd مع الزر الأيمن يزيح العرض؛ العجلة تكبّر العرض وتصغّره",

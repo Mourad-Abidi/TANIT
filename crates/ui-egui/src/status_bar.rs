@@ -1037,24 +1037,97 @@ fn show_expanded(app: &mut SolveApp, ui: &mut egui::Ui) {
         }
         right_cursor = units_left - t.space_10 * s;
 
-        // Navigation (`status:navigation`)
+        // Navigation (`status:navigation`): small mouse icon, "TANIT", "Left drag orbit"
         let nav_text = crate::ui_kit::present::resolve(&contents.navigation);
-        let nav_galley = ui.painter().layout_no_wrap(nav_text.clone(), FontId::proportional(t.font_small * s), t.text);
-        let nav_left = right_cursor - vx(nav_galley.size());
+        let nav_hint = "Left drag orbit".to_owned();
+        let nav_font = FontId::proportional(t.font_small * s);
+        let nav_galley = ui.painter().layout_no_wrap(nav_text.clone(), nav_font.clone(), t.text);
+        let hint_galley = ui.painter().layout_no_wrap(nav_hint, nav_font, t.text_dim);
+        let mouse_h = 15.0 * s;
+        let mouse_w = 10.5 * s;
+        let gap = t.space_4 * s;
+        let hint_gap = t.space_6 * s;
+        let pad_x = t.space_4 * s;
+        let nav_total_w = pad_x + mouse_w + gap + vx(nav_galley.size()) + hint_gap + vx(hint_galley.size()) + pad_x;
+        let nav_left = right_cursor - nav_total_w;
         let nav_rect = Rect::from_min_max(pos2(nav_left, bar_rect.top()), pos2(right_cursor, bar_rect.bottom()));
-        let nav_open = app.viewport.context_menu.is_some() && app.menu.target == Target::Navigation;
 
-        // Publish target BEFORE handling click so toggle_menu reads the newly published rect
+        let popup_id = egui::Id::unique("status_nav_mapping_open");
+        let mut nav_open = ui.ctx().data_mut(|d| d.get_temp::<bool>(popup_id).unwrap_or(false));
+
+        // Publish target BEFORE handling click
         tanit_ui_registry::publish_target("status:navigation", nav_rect);
 
         let nav_resp = ui.interact(nav_rect, egui::Id::unique("status_nav_btn"), Sense::click());
+        if nav_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
         if nav_resp.hovered() || nav_open {
             ui.painter().rect_filled(nav_rect, f32::from(t.control_radius) * s, t.hover);
         }
-        ui.painter().galley(pos2(nav_left, cy - vy(nav_galley.size()) / 2.0), nav_galley, t.text);
+
+        let mut x = nav_left + pad_x;
+        let mouse_rect = Rect::from_min_size(pos2(x, cy - mouse_h / 2.0), vec2(mouse_w, mouse_h));
+        let p = ui.painter();
+        let body_r = mouse_w * 0.48;
+        let stroke = Stroke::new((1.15 * s).max(1.0), t.text);
+        p.rect_filled(mouse_rect, body_r, t.text.gamma_multiply(0.14));
+        let split_y = mouse_rect.top() + mouse_h * 0.44;
+        let cx = mouse_rect.center().x;
+        let line_stroke = Stroke::new((1.0 * s).max(1.0), t.text.gamma_multiply(0.65));
+        p.line_segment([pos2(mouse_rect.left() + 1.0 * s, split_y), pos2(mouse_rect.right() - 1.0 * s, split_y)], line_stroke);
+        p.line_segment([pos2(cx, mouse_rect.top() + 1.0 * s), pos2(cx, split_y)], line_stroke);
+        let wheel_rect = Rect::from_center_size(pos2(cx, mouse_rect.top() + mouse_h * 0.25), vec2(2.2 * s, 4.2 * s));
+        p.rect_filled(wheel_rect, 1.1 * s, t.accent);
+        p.rect_stroke(mouse_rect, body_r, stroke, StrokeKind::Inside);
+        x += mouse_w + gap;
+
+        let nav_w = vx(nav_galley.size());
+        ui.painter().galley(pos2(x, cy - vy(nav_galley.size()) / 2.0), nav_galley, t.text);
+        x += nav_w + hint_gap;
+
+        ui.painter().galley(pos2(x, cy - vy(hint_galley.size()) / 2.0), hint_galley, t.text_dim);
 
         if nav_resp.clicked() {
-            toggle_menu(app, Target::Navigation);
+            nav_open = !nav_open;
+            ui.ctx().data_mut(|d| d.insert_temp(popup_id, nav_open));
+        }
+
+        if nav_open {
+            let rows = crate::prefs::navigation::mapping_rows(app);
+            let popup_w = 400.0_f32.min((ui.ctx().content_rect().width() - 16.0).max(160.0));
+            let anchor = pos2(nav_rect.right(), nav_rect.top() - 6.0 * s);
+            let popup_bg = Color32::from_rgba_unmultiplied(t.overlay.r(), t.overlay.g(), t.overlay.b(), 204);
+            let area = crate::ui_kit::Container::new(ui.ctx(), crate::ui_kit::Surface::Popup)
+                .area(egui::Id::unique("status_nav_mapping_popup"))
+                .order(egui::Order::Foreground)
+                .pivot(egui::Align2::RIGHT_BOTTOM)
+                .fixed_pos(anchor)
+                .constrain(true)
+                .fade_in(false)
+                .show(ui.ctx(), |ui| {
+                    let frame = crate::ui_kit::Container::popup_frame(ui.style())
+                        .fill(popup_bg)
+                        .corner_radius(t.radius_lg)
+                        .inner_margin(egui::Margin::ZERO)
+                        .stroke(Stroke::NONE);
+                    crate::ui_kit::Container::show_backing(ui, frame, |ui| {
+                        ui.set_width(popup_w);
+                        crate::ui_kit::mouse_mapping_table(ui, "status_mouse_mapping", &rows);
+                    });
+                });
+            tanit_ui_registry::publish_target("status:navigation:popup", area.response.rect);
+
+            let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            let outside_click = ui.input(|i| {
+                if !i.pointer.any_pressed() {
+                    return false;
+                }
+                i.pointer.interact_pos().is_some_and(|pos| !area.response.rect.contains(pos) && !nav_rect.contains(pos))
+            });
+            if esc || outside_click {
+                ui.ctx().data_mut(|d| d.insert_temp(popup_id, false));
+            }
         }
         right_cursor = nav_left - t.space_10 * s;
     }

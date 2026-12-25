@@ -2610,9 +2610,6 @@ fn every_sheet_colour_stands_off_the_backdrop() {
         assert_eq!(SheetColour::Auto.paper(&t, false), SheetColour::White.paper(&t, false));
         assert_eq!(SheetColour::Auto.paper(&t, true), (t.paper_dark, t.paper_dark_ink));
     }
-    // "Follows the theme" in the Blueprint theme is its blueprint blue (D24, D25).
-    let blueprint = crate::theme_files::resolve(crate::theme_files::find("blueprint", &[]).unwrap());
-    assert_eq!(SheetColour::Auto.paper(&blueprint, true).0, Tokens::dark().paper_blueprint);
     for colour in SheetColour::ALL {
         assert_eq!(SheetColour::parse(colour.id()), Some(colour));
     }

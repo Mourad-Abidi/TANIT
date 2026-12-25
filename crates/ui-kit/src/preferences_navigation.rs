@@ -1,34 +1,37 @@
 //! Compact navigation preference compositions and explanatory figures.
 use super::metrics::dimension;
-pub use super::preferences_figure_data::{paint_orbit_centre, paint_orbit_cursor, paint_orbit_origin};
+pub use super::preferences_figure_data::{paint_mouse_mapping, paint_orbit_centre, paint_orbit_cursor, paint_orbit_origin};
 pub use super::preferences_figure_ops::{NavigatorAxis, paint_navigation_axes, paint_navigation_cube, paint_navigation_custom};
 use egui::{Rect, Sense, Stroke, Ui, pos2, vec2};
 use tanit_theme::Tokens;
 
+/// Headerless card table of mouse chords and their actions, shared by Preferences and the status bar popup.
+pub fn mouse_mapping_table(ui: &mut Ui, id: &str, bindings: &[(Vec<String>, String)]) {
+    // Registry identities only: this legend omits the opt-in table headers.
+    let columns = [("input", 1.5), ("action", 1.0)].map(|(col, weight)| super::Column::new(col, weight).flex());
+    super::table_fitted(ui, id, &columns, "", |ui, table| {
+        for (index, (keys, action)) in bindings.iter().enumerate() {
+            let chord = keys.join(" + ");
+            if super::settings_search::suppress_chrome(ui) && !super::settings_search::texts_hit(ui, &[action, &chord]) {
+                continue;
+            }
+            if super::settings_search::querying(ui) && !super::settings_search::shows_all(ui) {
+                super::settings_search::reveal(ui);
+            }
+            super::settings_search::push_passthrough(ui);
+            table.row(ui, &index.to_string(), false, |row| {
+                row.cell(|ui| super::shortcut_binding(ui, &keys.join("+"), "", false));
+                row.cell(|ui| super::text(ui, action, super::Text::Cell));
+            });
+            super::settings_search::pop_passthrough(ui);
+        }
+    });
+}
+
 /// One mouse silhouette beside the actual mapping selector and binding legend.
 /// The figure is descriptive content, not an icon asset or an application viewport.
 pub fn settings_mouse_mapping(ui: &mut Ui, bindings: &[(Vec<String>, String)], mapping: impl FnOnce(&mut Ui)) {
-    let legend = |ui: &mut Ui| {
-        // Registry identities only: this legend omits the opt-in table headers.
-        let columns = [("input", 1.5), ("action", 1.0)].map(|(id, weight)| super::Column::new(id, weight).flex());
-        super::table_fitted(ui, "mouse_mapping", &columns, "", |ui, table| {
-            for (index, (keys, action)) in bindings.iter().enumerate() {
-                let chord = keys.join(" + ");
-                if super::settings_search::suppress_chrome(ui) && !super::settings_search::texts_hit(ui, &[action, &chord]) {
-                    continue;
-                }
-                if super::settings_search::querying(ui) && !super::settings_search::shows_all(ui) {
-                    super::settings_search::reveal(ui);
-                }
-                super::settings_search::push_passthrough(ui);
-                table.row(ui, &index.to_string(), false, |row| {
-                    row.cell(|ui| super::shortcut_binding(ui, &keys.join("+"), "", false));
-                    row.cell(|ui| super::text(ui, action, super::Text::Cell));
-                });
-                super::settings_search::pop_passthrough(ui);
-            }
-        });
-    };
+    let legend = |ui: &mut Ui| mouse_mapping_table(ui, "mouse_mapping", bindings);
     if super::settings_search::suppress_chrome(ui) {
         mapping(ui);
         legend(ui);

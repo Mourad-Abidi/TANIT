@@ -633,11 +633,10 @@ fn a_steps_state_reaches_its_chip_and_the_floating_card_dots_the_last_done_step(
     ];
     rig.frame(Vec::new());
     let (_, output) = rig.output(Vec::new(), Modifiers::NONE);
-    let (rects, circles) = painted(&output);
+    let (_, circles) = painted(&output);
     let chip = |label: &str| {
         let centre = rig.at(&format!("test:{label}"));
-        let rect = Rect::from_center_size(centre, vec2(28.0, 28.0));
-        rects.iter().find(|r| r.rect == rect).cloned().unwrap_or_else(|| panic!("{label}'s chip is painted"))
+        circles.iter().find(|c| c.center == centre && c.radius > 10.0).cloned().unwrap_or_else(|| panic!("{label}'s chip is painted"))
     };
     let (plain, lit, rolled, failed) = (chip("A"), chip("B"), chip("C"), chip("D"));
     assert_eq!(plain.fill, t.timeline_item);
@@ -667,10 +666,10 @@ fn many(n: usize) -> Vec<&'static str> {
 
 /// The labels of the steps whose chips a frame painted, in slot order.
 fn chips_painted(rig: &Rig, output: &egui::FullOutput) -> Vec<&'static str> {
-    let (rects, _) = painted(output);
+    let (_, circles) = painted(output);
     let label_painted = |label: &&'static str| {
-        let rect = Rect::from_center_size(rig.at(&format!("test:{label}")), vec2(28.0, 28.0));
-        rects.iter().any(|r| r.rect == rect)
+        let centre = rig.at(&format!("test:{label}"));
+        circles.iter().any(|c| c.center == centre && c.radius > 10.0)
     };
     rig.labels.iter().copied().filter(label_painted).collect()
 }

@@ -23,9 +23,9 @@ fn install_gives_the_kit_solidcrafts_icons_glyphs_fonts_and_themes() {
     assert_eq!(kit_icons::installed().master_ids(), icons::SET.master_ids());
     // The glyphs are SolidCraft's: the compass ends have its pointer target.
     assert_eq!(kit_icons::glyphs::axis_radius(), compass::AXIS_RADIUS);
-    // The built-in themes are every shipped file, each read.
-    assert!(!themes::BUILTIN.is_empty());
-    assert_eq!(theme_files::builtin().len(), themes::BUILTIN.len());
+    // Only built-in Light and Dark exist; no extra theme files are shipped.
+    assert!(themes::BUILTIN.is_empty());
+    assert!(theme_files::builtin().is_empty());
     // The fonts: Plex leads every weight family and the monospace one once a frame has begun.
     ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
     let installed = ctx.fonts(|f| f.definitions().clone());
@@ -40,28 +40,13 @@ fn install_gives_the_kit_solidcrafts_icons_glyphs_fonts_and_themes() {
     assert_eq!(heading, type_face::semibold(1.0).family);
 }
 
-/// Under a host whose tab table has none of SolidCraft's tabs, every built-in theme loads, Onyx
-/// without the per-tab surfaces it keys by SolidCraft's tab names.
-#[test]
-fn every_builtin_theme_loads_under_a_host_with_other_tabs() {
-    tanit_theme::install_tabs(TABS);
-    // The look's icon set, which the built-ins' icon palettes are read against.
-    install_tables();
-    let read = theme_files::read_builtin(themes::BUILTIN).unwrap_or_else(|e| panic!("the built-in themes read: {e}"));
-    assert_eq!(read.len(), themes::BUILTIN.len());
-    let onyx = read.iter().find(|theme| theme.id == "onyx").expect("Onyx is built in");
-    assert!(onyx.tabs.is_empty(), "{:?}", onyx.tabs.keys());
-}
-
 /// Text and icons read on the surfaces the UI paints them on, in Dark, Light and every built-in
 /// theme (#9468): 4.5:1 for body text, 3:1 for dim labels, icons, bold labels and marks. Inks the
 /// kit chooses for a fill go through `ink_on`; the rest are the theme's own pairs.
 #[test]
 fn every_builtin_theme_keeps_text_and_icons_readable_on_their_surfaces() {
     install_tables();
-    let read = theme_files::read_builtin(themes::BUILTIN).unwrap_or_else(|e| panic!("the built-in themes read: {e}"));
-    let mut themes = vec![("dark".to_string(), tanit_theme::Tokens::dark()), ("light".to_string(), tanit_theme::Tokens::light())];
-    themes.extend(read.iter().map(|t| (t.id.clone(), theme_files::resolve(t))));
+    let themes = vec![("dark".to_string(), tanit_theme::Tokens::dark()), ("light".to_string(), tanit_theme::Tokens::light())];
     let c = tanit_theme::contrast_ratio;
     let over = tanit_theme::composite;
     let ink_on = tanit_ui_kit::ink_on;
@@ -90,24 +75,4 @@ fn every_builtin_theme_keeps_text_and_icons_readable_on_their_surfaces() {
         }
     }
     assert!(failures.is_empty(), "below the floor:\n{}", failures.join("\n"));
-}
-
-/// The app bar's edit palette keeps its three levels apart and its hovered text readable on Onyx,
-/// which sets the app bar's own colours over Dark. The kit checks its Dark and Light the same way
-/// (`app_bar_edit_palette_has_three_distinct_levels_and_readable_foreground`), and the theme files
-/// are the look's, so this half of the check lives here.
-#[test]
-fn app_bar_edit_palette_reads_on_onyx() {
-    install_tables();
-    let read = theme_files::read_builtin(themes::BUILTIN).unwrap_or_else(|e| panic!("the built-in themes read: {e}"));
-    let onyx_file = read.iter().find(|theme| theme.id == "onyx").expect("Onyx is built in");
-    let color = |name: &str| {
-        onyx_file.colors.get(name).and_then(|v| v.as_str()).and_then(theme_files::parse_color).unwrap_or_else(|| panic!("Onyx's {name}"))
-    };
-    let t = tanit_theme::Tokens { app_bar: color("app_bar"), app_bar_text: color("app_bar_text"), ..tanit_theme::Tokens::dark() };
-    let c = tanit_theme::contrast_ratio;
-    let p = tanit_ui_kit::app_bar::edit_palette(t);
-    let (a, b, foreground) = (c(p.card, p.item), c(p.item, p.hover), c(t.app_bar_text, p.hover));
-    assert!(a >= 1.25 && b >= 1.25, "Onyx: separate levels {a}/{b}");
-    assert!(foreground >= 4.5, "Onyx: hovered text remains legible {foreground}");
 }

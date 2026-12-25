@@ -4368,7 +4368,7 @@
   "nav.preset.inventor": "Inventor (Nút giữa dịch chuyển, Ctrl thu phóng)",
   "nav.preset.maya": "Maya (Điều hướng chuột với Alt)",
   "nav.preset.nx": "NX (Dịch chuyển và thu phóng bằng hai nút)",
-  "nav.preset.openscad": "OpenSCAD (Kéo nút trái để xoay)",
+  "nav.preset.openscad": "TANIT",
   "nav.preset.solidworks": "SolidWorks (Nút giữa xoay, Shift thu phóng)",
   "nav.preset.tinkercad": "Tinkercad (Nút phải xoay, Shift dịch chuyển)",
   "nav.right-drag-orbit.help": "Kéo nút chuột phải để xoay; kéo nút chuột giữa hoặc Ctrl/Cmd+kéo nút chuột phải để dịch chuyển; lăn chuột để thu phóng",

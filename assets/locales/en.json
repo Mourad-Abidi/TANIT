@@ -4363,7 +4363,7 @@
   "nav.preset.inventor": "Inventor (Middle pan, Ctrl zoom)",
   "nav.preset.maya": "Maya (Alt mouse navigation)",
   "nav.preset.nx": "NX (Two-button pan and zoom)",
-  "nav.preset.openscad": "OpenSCAD (Left-drag orbit)",
+  "nav.preset.openscad": "TANIT",
   "nav.preset.solidworks": "SolidWorks (Middle orbit, Shift zoom)",
   "nav.preset.tinkercad": "Tinkercad (Right orbit, Shift pan)",
   "nav.right-drag-orbit.help": "Right drag orbits; middle drag or Ctrl/Cmd+right drag pans; wheel zooms",

@@ -32,6 +32,14 @@ use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, PickMode, Result, Sel, Session, Snapshot};
 
 pub static COMMANDS: &[CommandSpec] = &[
+    CommandSpec::new("ui.toggle_theme", "Toggle Night/Day Theme", crate::checked!("ui.toggle_theme", toggle_theme))
+        .any_part()
+        .key("F9")
+        .noundo()
+        .doc_only()
+        .contract(&TOGGLE_THEME_CONTRACT)
+        .output(crate::schema::output_schema_for::<crate::schema::edit::ToggleThemeResult>)
+        .params("Toggle between night and day themes in the app. Headless calls are refused without changing the design"),
     CommandSpec::new("ui.assistant", "Toggle Assistant", crate::checked!("ui.assistant", assistant))
         .any_part()
         .icon("assistant")
@@ -461,6 +469,12 @@ fn redo(s: &mut Session, _p: &Value) -> Result<Value> {
     s.trim_undo_history();
     s.trim_step_evaluations();
     reply("edit.redo", crate::schema::edit::RedoResult { redone: label, redone_steps: (steps > 1).then_some(steps), param_warnings: Vec::new() })
+}
+
+const TOGGLE_THEME_CONTRACT: crate::schema::TypedContract<crate::schema::edit::ToggleThemeParams> = crate::schema::TypedContract::new();
+
+fn toggle_theme(_s: &mut Session, _p: &Value) -> Result<Value> {
+    Err(EngineError::Other("ui.toggle_theme switches between night and day themes in the app; no UI theme exists in a headless session".into()))
 }
 
 const ASSISTANT_CONTRACT: crate::schema::TypedContract<crate::schema::edit::AssistantParams> = crate::schema::TypedContract::new();

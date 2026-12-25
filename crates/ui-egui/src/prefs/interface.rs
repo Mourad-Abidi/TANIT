@@ -2,7 +2,6 @@
 use super::*;
 use crate::ui_kit::prefs_appearance::AppearanceSettings;
 use crate::ui_kit::prefs_appearance_page::AppearanceHost;
-use crate::ui_kit::prefs_appearance_themes::ThemeAction;
 
 /// Renders the Appearance preferences page: the kit's page (theme and its browser, accent, scale
 /// and font, colour vision, figures), with TANIT's imported themes, theme options, view rows,
@@ -49,12 +48,9 @@ impl AppearanceHost for SolveApp {
     fn language(&self) -> String {
         self.preferences.language.clone()
     }
-    /// The colour theme (#2255) is the kit's browser: Dark, Light, System, the built-in theme files
-    /// and the imported ones, with Import…, Export… (the theme on now as a complete file, to start
-    /// a new one from) and Remove (an imported theme). Like the other preferences, a choice
-    /// applies at once.
+    /// Only the built-in Light and Dark themes exist; no custom or imported themes.
     fn custom_themes(&self) -> &[crate::theme_files::ThemeFile] {
-        &self.preferences.custom_themes
+        &[]
     }
     /// A theme file's palette with the values of its options saved in the preferences.
     fn theme_tokens(&self, file: &crate::theme_files::ThemeFile) -> Tokens {
@@ -65,7 +61,7 @@ impl AppearanceHost for SolveApp {
         system_dark(self, ctx).unwrap_or_else(|| self.prefs_window.system_theme_dark.unwrap_or(self.ui.dark))
     }
     fn following_theme_file(&self) -> bool {
-        !self.prefs_window.follow.path(&self.preferences.theme_follow).is_empty()
+        false
     }
     /// Dark or light follows the theme at once.
     fn select_theme(&mut self, id: &str) {
@@ -75,25 +71,16 @@ impl AppearanceHost for SolveApp {
         stop_following(self);
     }
     fn theme_files_offered(&self) -> bool {
-        true
+        false
     }
-    /// Import… and Export… through the app's file dialogs, Paste theme from the clipboard, Remove
-    /// from the imported themes.
-    fn theme_action(&mut self, ui: &mut egui::Ui, action: ThemeAction, theme: Option<String>) {
-        theme_action(self, ui, Some(action.id()), theme);
-    }
-    /// A file dropped on the Import tile is a theme (#8226); an import fills the aimed slot.
-    fn theme_browser_drawn(&mut self, import_tile: Option<egui::Rect>, night: Option<bool>) {
-        if let Some(rect) = import_tile {
-            self.prefs_window.import_tile = Some(rect);
-        }
+    fn theme_browser_drawn(&mut self, _import_tile: Option<egui::Rect>, night: Option<bool>) {
+        self.prefs_window.import_tile = None;
         if let Some(night) = night {
             self.prefs_window.theme_picker_night = night;
         }
     }
-    fn theme_rows(&mut self, ui: &mut egui::Ui) {
-        theme_options_row(self, ui);
-    }
+    /// The accent colour and theme option overrides are disabled.
+    fn theme_rows(&mut self, _ui: &mut egui::Ui) {}
     /// The theme options row edits a theme's options, so the browser badges the themes with some.
     // Nearly every theme has options now (the accent), so the browser no longer badges the ones that do.
     fn view_rows(&mut self, ui: &mut egui::Ui) {

@@ -220,10 +220,6 @@ pub struct NavKeys {
 impl NavKeys {
     const NONE: NavKeys = NavKeys { shift: false, ctrl: false, alt: false };
     const SHIFT: NavKeys = NavKeys { shift: true, ctrl: false, alt: false };
-    const CTRL: NavKeys = NavKeys { shift: false, ctrl: true, alt: false };
-    const ALT: NavKeys = NavKeys { shift: false, ctrl: false, alt: true };
-    const SHIFT_ALT: NavKeys = NavKeys { shift: true, ctrl: false, alt: true };
-    const SHIFT_CTRL: NavKeys = NavKeys { shift: true, ctrl: true, alt: false };
 
     /// All of these keys are held (Ctrl is Cmd on macOS).
     fn held(self, m: Modifiers) -> bool {
@@ -281,257 +277,26 @@ impl NavPreset {
 use NavButton::{Left, Middle, Right};
 use NavMode::{Orbit, Pan, Zoom};
 
-/// The mouse mappings. The first is the default.
-pub const NAV_PRESETS: &[NavPreset] = &[
-    NavPreset {
-        id: "fusion",
-        label_id: "nav.preset.fusion",
-        help: "Middle drag pans, Shift+middle orbits, Ctrl+Shift+middle zooms, right drag orbits",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[
-            bind(Middle, NavKeys::SHIFT_CTRL, Zoom),
-            bind(Middle, NavKeys::SHIFT, Orbit),
-            bind(Middle, NavKeys::NONE, Pan),
-            bind(Right, NavKeys::NONE, Orbit),
-        ],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    // Public navigation documentation; no product code or assets are used.
-    // https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm
-    NavPreset {
-        id: "right-drag-orbit",
-        label_id: "nav.right-drag-orbit.label",
-        help: "Right drag orbits; middle drag or Ctrl/Cmd+right drag pans; wheel zooms",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        // Restore orbit even when the previous mapping left the right button to its menu.
-        right_drag_orbits: Some(true),
-        bindings: &[bind(Right, NavKeys::CTRL, Pan), bind(Right, NavKeys::NONE, Orbit), bind(Middle, NavKeys::NONE, Pan)],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: "solidworks",
-        label_id: "nav.preset.solidworks",
-        help: "Middle drag orbits, Ctrl+middle pans, Shift+middle zooms, right drag orbits",
-        reverse_zoom: true,
-        reverse_drag_zoom: false,
-        // Picked here, the right button is left to the context menu and mouse gestures (#6492).
-        middle_double_click: Some("fit"),
-        right_drag_orbits: Some(false),
-        bindings: &[
-            bind(Middle, NavKeys::CTRL, Pan),
-            bind(Middle, NavKeys::SHIFT, Zoom),
-            bind(Middle, NavKeys::NONE, Orbit),
-            bind(Right, NavKeys::NONE, Orbit),
-        ],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    // Public Creo Parametric dynamic-viewing bindings; no product code or assets are used.
-    // https://support.ptc.com/help/creo/creo_pma/r12/usascii/fundamentals/fundamentals/About_Dynamic_Viewing.html
-    NavPreset {
-        id: "creo",
-        label_id: "nav.preset.creo",
-        help: "Middle drag orbits, Shift+middle pans, Ctrl+middle drag vertically zooms (down to zoom in); scroll the wheel to zoom",
-        reverse_zoom: false,
-        reverse_drag_zoom: true,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[bind(Middle, NavKeys::CTRL, Zoom), bind(Middle, NavKeys::SHIFT, Pan), bind(Middle, NavKeys::NONE, Orbit)],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    // CATIA V5's mouse (#14589): the middle button alone pans; holding left or right too turns the
-    // view (the chords); letting that button go with the middle one still down zooms for the rest
-    // of the drag (`chord_release`). A middle click centres the view on the point under the
-    // pointer. From public descriptions of CATIA-compatible navigation; no product code or
-    // assets are used.
-    // https://support.ptc.com/help/wnc/r12.1.0.0/en/Windchill_Help_Center/common_thingview/Mouse_Navigation_Modes_CATIA.html
-    NavPreset {
-        id: "catia",
-        label_id: "nav.preset.catia",
-        help: "Middle drag pans; hold middle and hold left or right to orbit; press and release that side button with middle still held to zoom; Shift+middle orbits and Ctrl+middle zooms; middle double-click fits, a middle click centers the view",
-        reverse_zoom: false,
-        // CATIA zooms in by pushing the pointer away, which is the drag up this build already does.
-        reverse_drag_zoom: false,
-        middle_double_click: Some("fit"),
-        right_drag_orbits: None,
-        bindings: &[bind(Middle, NavKeys::SHIFT, Orbit), bind(Middle, NavKeys::CTRL, Zoom), bind(Middle, NavKeys::NONE, Pan)],
-        chords: &[(Left, Orbit), (Right, Orbit)],
-        chord_release: Some(Zoom),
-        middle_click_centres: true,
-    },
-    NavPreset {
-        id: "nx",
-        label_id: "nav.preset.nx",
-        // NX's CAD1 scheme drags middle to rotate, middle + left to zoom and middle + right to
-        // pan (the chords, #22063); Shift and Ctrl with the middle drag do the same.
-        help: "Middle drag orbits, middle + right drag or Shift+middle pans, middle + left drag or Ctrl+middle zooms; right drag leaves the camera",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: Some("fit"),
-        right_drag_orbits: Some(false),
-        bindings: &[bind(Middle, NavKeys::SHIFT, Pan), bind(Middle, NavKeys::CTRL, Zoom), bind(Middle, NavKeys::NONE, Orbit)],
-        chords: &[(Right, Pan), (Left, Zoom)],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: "inventor",
-        label_id: "nav.preset.inventor",
-        help: "Middle drag pans, Shift+middle orbits, Ctrl+middle zooms, right drag orbits",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[
-            bind(Middle, NavKeys::SHIFT, Orbit),
-            bind(Middle, NavKeys::CTRL, Zoom),
-            bind(Middle, NavKeys::NONE, Pan),
-            bind(Right, NavKeys::NONE, Orbit),
-        ],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: "alias",
-        label_id: "nav.preset.alias",
-        help: "Shift+Alt+left drag orbits, Shift+Alt+middle pans, Shift+Alt+right zooms; middle drag also pans and right drag orbits",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[
-            bind(Left, NavKeys::SHIFT_ALT, Orbit),
-            bind(Middle, NavKeys::SHIFT_ALT, Pan),
-            bind(Right, NavKeys::SHIFT_ALT, Zoom),
-            bind(Middle, NavKeys::CTRL, Zoom),
-            bind(Middle, NavKeys::NONE, Pan),
-            bind(Right, NavKeys::NONE, Orbit),
-        ],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: "maya",
-        label_id: "nav.preset.maya",
-        help: "Alt+left drag orbits, Alt+middle pans, Alt+right zooms; middle drag also pans",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[
-            bind(Left, NavKeys::ALT, Orbit),
-            bind(Middle, NavKeys::ALT, Pan),
-            bind(Right, NavKeys::ALT, Zoom),
-            bind(Middle, NavKeys::NONE, Pan),
-        ],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: "blender",
-        label_id: "nav.preset.blender",
-        help: "Middle drag orbits, Shift+middle pans, Ctrl+middle zooms; right drag leaves the camera alone",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[bind(Middle, NavKeys::SHIFT, Pan), bind(Middle, NavKeys::CTRL, Zoom), bind(Middle, NavKeys::NONE, Orbit)],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: "tinkercad",
-        label_id: "nav.preset.tinkercad",
-        help: "Right drag orbits, middle or Shift+right drag pans",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[bind(Right, NavKeys::SHIFT, Pan), bind(Right, NavKeys::NONE, Orbit), bind(Middle, NavKeys::NONE, Pan)],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: OPENSCAD_NAV,
-        label_id: "nav.preset.openscad",
-        help: "Left drag on empty space orbits, Shift+left drag box-selects, sketch geometry drags edit; right or middle drag pans, Shift+right or Shift+middle drag zooms",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[
-            bind(Left, NavKeys::NONE, Orbit),
-            bind(Right, NavKeys::SHIFT, Zoom),
-            bind(Middle, NavKeys::SHIFT, Zoom),
-            bind(Right, NavKeys::NONE, Pan),
-            bind(Middle, NavKeys::NONE, Pan),
-        ],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    // FreeCAD's default CAD navigation scheme: middle drags pan, and with the middle held the
-    // left or right button orbits (the wiki's two rotate methods); the right button alone stays
-    // for the context menu. https://wiki.freecad.org/Mouse_navigation
-    NavPreset {
-        id: "freecad",
-        label_id: "nav.preset.freecad",
-        help: "Middle drag pans, middle + left or middle + right drag orbits; right drag leaves the camera",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: Some(false),
-        bindings: &[bind(Middle, NavKeys::NONE, Pan)],
-        chords: &[(Left, Orbit), (Right, Orbit)],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: "hfss",
-        label_id: "nav.preset.hfss",
-        help: "Alt+left drag pans, Shift+Alt+left zooms, Ctrl+left drag on empty space orbits",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        // Ctrl+left orbit is the drag from empty space every preset has: as a binding it would
-        // also take a Ctrl+click on geometry, which adds to the selection.
-        bindings: &[bind(Left, NavKeys::SHIFT_ALT, Zoom), bind(Left, NavKeys::ALT, Pan)],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-    NavPreset {
-        id: TOUCHPAD_NAV,
-        label_id: "nav.touchpad.label",
-        help: "Hold Shift and move the pointer to pan; hold Alt/Option and move it to orbit. No mouse button is needed. Vertical scroll zooms.",
-        reverse_zoom: false,
-        reverse_drag_zoom: false,
-        middle_double_click: None,
-        right_drag_orbits: None,
-        bindings: &[bind(Middle, NavKeys::NONE, Pan), bind(Right, NavKeys::NONE, Orbit)],
-        chords: &[],
-        chord_release: None,
-        middle_click_centres: false,
-    },
-];
+/// The mouse mapping. TANIT uses the OpenSCAD-style left-drag orbit navigation exclusively.
+pub const NAV_PRESETS: &[NavPreset] = &[NavPreset {
+    id: OPENSCAD_NAV,
+    label_id: "nav.preset.openscad",
+    help: "Left drag on empty space orbits, Shift+left drag box-selects, sketch geometry drags edit; right or middle drag pans, Shift+right or Shift+middle drag zooms",
+    reverse_zoom: false,
+    reverse_drag_zoom: false,
+    middle_double_click: None,
+    right_drag_orbits: None,
+    bindings: &[
+        bind(Left, NavKeys::NONE, Orbit),
+        bind(Right, NavKeys::SHIFT, Zoom),
+        bind(Middle, NavKeys::SHIFT, Zoom),
+        bind(Right, NavKeys::NONE, Pan),
+        bind(Middle, NavKeys::NONE, Pan),
+    ],
+    chords: &[],
+    chord_release: None,
+    middle_click_centres: false,
+}];
 
 impl NavPreset {
     /// Button-free motion has exact modifiers, unlike the additive drag bindings.
@@ -2337,47 +2102,6 @@ pub(crate) fn held_overlay(app: &SolveApp) -> Option<serde_json::Map<String, ser
 /// an absent layout distinct from a present, corrupt JSON null record.
 pub(crate) fn held_panel_layout(app: &SolveApp) -> Option<Option<serde_json::Value>> {
     app.prefs_window.shell.snapshot().map(|snapshot| snapshot.panel_layout.clone())
-}
-
-fn theme_action(app: &mut SolveApp, ui: &mut egui::Ui, action: Option<&str>, action_theme: Option<String>) {
-    match action {
-        Some("import") => app.pick_open_for(&["json"], |app, path| {
-            let Some(path) = path else { return };
-            // Through `vfs`, like every other import: in the web app a picked file is there.
-            let text = tanit_engine::io::vfs::read_to_string(&path, crate::theme_files::MAX_BYTES).map_err(|e| e.to_string());
-            import_theme_text(app, text);
-        }),
-        #[cfg(not(target_arch = "wasm32"))]
-        Some("paste") => {
-            let text = arboard::Clipboard::new().and_then(|mut c| c.get_text()).unwrap_or_default();
-            if looks_like_theme(&text) {
-                import_theme_text(app, Ok(text));
-            } else {
-                app.set_status(tr!(app, "prefs.theme_paste_none").to_string(), true);
-            }
-        }
-        Some("export") => {
-            let system_dark = system_dark(app, ui.ctx()).unwrap_or_else(|| app.prefs_window.system_theme_dark.unwrap_or(app.ui.dark));
-            let file = theme_file(app, action_theme.as_deref().unwrap_or(&app.preferences.theme), system_dark);
-            let name = file.get("name").and_then(serde_json::Value::as_str).unwrap_or("Theme").to_string();
-            let text = serde_json::to_string_pretty(&file).unwrap_or_default();
-            app.pick_save(&format!("{name}.json"), &["json"], move |app, path| {
-                // Through `vfs`, like every other save: the web app hands it out as a download.
-                if let Some(path) = path
-                    && let Err(e) = tanit_engine::io::vfs::write(&path, text.as_bytes())
-                {
-                    app.set_status(format!("Theme export: {e}"), true);
-                }
-            });
-        }
-        Some("remove") => {
-            let id = action_theme.unwrap_or_else(|| app.preferences.theme.clone());
-            if let Err(e) = remove_theme(app, &id) {
-                app.set_status(e, true);
-            }
-        }
-        _ => {}
-    }
 }
 
 /// Settings › Interface › Theme: a theme file to follow (#7573), chosen with the file picker,
@@ -4233,19 +3957,6 @@ pub fn import_theme(app: &mut SolveApp, v: &serde_json::Value) -> Result<String,
     Ok(id)
 }
 
-/// Remove an imported theme; when it is on, its base (dark or light) takes over.
-fn remove_theme(app: &mut SolveApp, id: &str) -> Result<(), String> {
-    let Some(i) = app.preferences.custom_themes.iter().position(|t| t.id == id) else {
-        return Err(format!("no imported theme `{id}`"));
-    };
-    let gone = app.preferences.custom_themes.remove(i);
-    app.preferences.theme_options.remove(id);
-    if app.preferences.theme == id {
-        select_theme(app, if gone.base.is_dark() { "dark" } else { "light" });
-    }
-    Ok(())
-}
-
 /// The theme on now as a complete theme file, a starting point for a new one.
 fn current_theme_file(app: &SolveApp) -> serde_json::Value {
     match active_theme_file(app) {
@@ -4421,6 +4132,7 @@ fn resolved_theme(prefs: &Prefs, file: &crate::theme_files::ThemeFile) -> Tokens
     crate::theme_files::resolve_with(file, &effective_theme_options(prefs, file).0)
 }
 
+#[cfg(test)]
 fn theme_option_text(text: &crate::theme_files::OptionText, language: &str, fallback: &str) -> String {
     text.get(language).or_else(|| text.get("en")).map(String::as_str).unwrap_or(fallback).to_owned()
 }
@@ -4484,6 +4196,7 @@ fn accent_view(
     Some(ui_kit::AccentView { swatches, custom })
 }
 
+#[cfg(test)]
 fn theme_option_rows<'a>(
     file: &'a crate::theme_files::ThemeFile,
     language: &str,
@@ -4525,7 +4238,7 @@ fn theme_option_rows<'a>(
         .collect()
 }
 
-/// What the theme options list says, from TANIT's catalogs.
+#[cfg(test)]
 fn theme_options_text() -> ui_kit::ThemeOptionsText<'static> {
     ui_kit::ThemeOptionsText {
         count: |count| {
@@ -4537,71 +4250,6 @@ fn theme_options_text() -> ui_kit::ThemeOptionsText<'static> {
         blur_off: tr!("prefs.blur_off"),
         blur_cost: tr!("prefs.blur_cost"),
     }
-}
-
-fn theme_options_row(app: &mut SolveApp, ui: &mut egui::Ui) {
-    let availability = blur_availability(app);
-    let Some(file) = active_accent_file(app).cloned() else { return };
-    let (mut values, notices) = effective_theme_options(&app.preferences, &file);
-    // Notices precede the empty-control return: newer requirements intentionally have no rows.
-    let mut problems: Vec<_> = notices
-        .iter()
-        .map(|notice| {
-            let raw = app.preferences.theme_options.get(&file.id).and_then(|v| v.get(&notice.id));
-            (notice.id.clone(), format!("{:?}:{raw:?}", notice.kind), tr!("prefs.theme_option_invalid", option = &notice.id))
-        })
-        .collect();
-    if file.needs_newer() {
-        problems.push(("newer".into(), file.requires.to_string(), tr!(app, "prefs.theme_options_newer").to_owned()));
-    }
-    for (id, identity, text) in problems {
-        let key = theme_notice_key(&file.id, &id, &identity);
-        if !app.blur_session.dismissed(key) && ui_kit::theme_option_notice(ui, &id, &text, tr!("prefs.theme_notice_dismiss"), false).1 {
-            app.blur_session.dismiss(key);
-        }
-    }
-    if app.blur_session.guard.notice {
-        let (undo, dismiss) = ui_kit::theme_option_notice(ui, "guard", tr!(app, "prefs.blur_guard"), tr!("prefs.theme_notice_dismiss"), true);
-        if undo {
-            app.blur_session.guard.undo();
-            ui.ctx().request_repaint();
-        }
-        if dismiss {
-            app.blur_session.guard.notice = false;
-        }
-    }
-    let rows = theme_option_rows(
-        &file,
-        tanit_ui_text::effective_language(&app.preferences.language),
-        crate::theme_options::PROVIDERS,
-        standard_option_text,
-        availability,
-    );
-    if rows.is_empty() {
-        return;
-    }
-    let before = values.clone();
-    let reset = ui_kit::settings_card(ui, |ui| {
-        ui_kit::theme_options_list(ui, &file.id, tanit_ui_text::tr_label(&file.name), &rows, &mut values, &theme_options_text())
-    })
-    .inner;
-    let changes: BTreeMap<_, _> = values.into_iter().filter(|(id, value)| before.get(id) != Some(value)).collect();
-    if reset || !changes.is_empty() {
-        let update = if reset { json!({}) } else { json!(changes) };
-        let params = json!({"theme_options": {(file.id.clone()): update}});
-        // Same atomic validation/merge and followed-file semantics as the control channel.
-        // No button, page selection or dialog is added by this live preference update.
-        if let Err(error) = control(app, &params) {
-            app.set_status(error, true);
-        }
-    }
-}
-
-fn theme_notice_key(theme: &str, problem: &str, raw: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hash = std::collections::hash_map::DefaultHasher::new();
-    (theme, problem, raw).hash(&mut hash);
-    hash.finish()
 }
 
 /// Only explicitly supplied entries are checked. Stale saved entries survive unrelated changes.
@@ -4785,6 +4433,8 @@ fn theme_file(app: &SolveApp, id: &str, system_dark: bool) -> serde_json::Value 
 /// reports rather than spinning the view.
 pub fn migrate(mut p: Prefs) -> Prefs {
     migrate_gruvbox(&mut p);
+    // TANIT uses the single OpenSCAD-style navigation mapping; migrate any legacy preset id.
+    p.nav = OPENSCAD_NAV.into();
     // Onyx's accent was a choice of three names and its muted/vibrant option is gone: keep the accent as its swatch position.
     if let Some(onyx) = p.theme_options.get_mut("onyx") {
         if let Some(name) = onyx.get("accent").and_then(serde_json::Value::as_str).map(str::to_owned) {
@@ -5510,31 +5160,13 @@ mod tests {
             palette.dialog_footer = egui::Color32::from_gray(gray);
             assert_eq!(theme_traits(&palette).dark, night, "linear luminance straddles 0.5");
         }
-        let maximal: Vec<_> = crate::theme_files::builtin()
-            .iter()
-            .filter(|f| theme_traits(&resolved_theme(&Prefs::default(), f)).high)
-            .map(|f| f.id.as_str())
-            .collect();
-        assert_eq!(maximal.len(), 4, "ordinary palettes must stay Standard: {maximal:?}");
-        assert!(maximal.contains(&"1-bit") && maximal.contains(&"1-bit-dark"));
+        assert_eq!(theme_traits(&light).dark, false);
     }
 
     #[test]
     fn theme_slots_default_persist_allow_command_access_and_restore_with_appearance() {
         let mut h = crate::scenario::Harness::new();
         assert_eq!((&h.app.preferences.theme_day[..], &h.app.preferences.theme_night[..]), ("light", "dark"));
-        let out = super::set(&mut h.app, &json!({"theme_day":"akari", "theme_night":"onyx"})).unwrap();
-        assert_eq!((out["theme_day"].as_str(), out["theme_night"].as_str()), (Some("akari"), Some("onyx")));
-        let out = h.call("ui.prefs", json!({}));
-        assert_eq!(out["result"]["theme_day"], "akari");
-        assert_eq!(out["result"]["theme_night"], "onyx");
-        let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        restored.load_prefs(&h.app.prefs());
-        assert_eq!((restored.preferences.theme_day.as_str(), restored.preferences.theme_night.as_str()), ("akari", "onyx"));
-        h.call("ui.prefs", json!({"theme_day":"clay", "theme_night":"clay-dark", "open":"Appearance"}));
-        assert_eq!(h.app.preferences.theme_day, "clay");
-        defaults(&mut h.app, PAGE_GENERAL);
-        assert_eq!(h.app.preferences.theme_day, "clay", "another page's reset does not clear slots");
         defaults(&mut h.app, PAGE_APPEARANCE);
         assert_eq!((h.app.preferences.theme_day.as_str(), h.app.preferences.theme_night.as_str()), ("light", "dark"));
     }
@@ -5545,9 +5177,9 @@ mod tests {
         assert_eq!(theme_picker::active_id(&prefs, false), "light");
         assert_eq!(theme_picker::active_id(&prefs, true), "dark");
         assert_eq!((&prefs.theme_day[..], &prefs.theme_night[..]), ("missing", "system"));
-        prefs.theme = "onyx".into();
-        assert_eq!(theme_picker::active_id(&prefs, false), "onyx");
-        assert_eq!(theme_picker::active_id(&prefs, true), "onyx");
+        prefs.theme = "dark".into();
+        assert_eq!(theme_picker::active_id(&prefs, false), "dark");
+        assert_eq!(theme_picker::active_id(&prefs, true), "dark");
         let mut h = crate::scenario::Harness::new();
         h.app.services.desktop_dark = Some(Box::new(|| Some(false)));
         let out = h.call("ui.prefs", json!({"theme":"system", "theme_day":"missing", "theme_night":"system"}));
@@ -5559,94 +5191,6 @@ mod tests {
         h.frames(2);
         assert!(h.app.ui.dark);
         assert_eq!(h.app.preferences.theme_night, "system");
-    }
-
-    #[test]
-    fn theme_onyx_is_reachable_selectable_and_shows_its_options_in_both_views() {
-        for grid in [false, true] {
-            let mut h = crate::scenario::Harness::new();
-            h.app.home.open = false;
-            h.call("ui.resize", json!({"width":1467,"height":1146}));
-            h.call("ui.prefs", json!({"language":"en","theme":"light","open":"Appearance"}));
-            h.frames(5);
-            if grid {
-                h.step(&json!({"click":{"handle":"prefs:theme_view:1"}})).unwrap();
-                h.frames(3);
-                super::reveal_preference(&mut h, "prefs:theme_tile:onyx");
-            } else {
-                for _ in 0..theme_choices(&h.app).len() {
-                    if crate::scenario::rect_of("prefs:theme_tile:onyx").is_some() {
-                        break;
-                    }
-                    h.step(&json!({"click":{"handle":"prefs:theme_next"}})).unwrap();
-                    h.frames(3);
-                }
-            }
-            h.step(&json!({"click":{"handle":"prefs:theme_tile:onyx"}})).unwrap();
-            h.frames(4);
-            assert_eq!(h.app.preferences.theme, "onyx");
-            assert!(crate::scenario::rect_of("prefs:theme_options_header").is_some());
-            let out = h.call("ui.prefs", json!({}));
-            assert_eq!(out["result"]["theme_option_values"]["opacity"], 80.0);
-        }
-    }
-
-    #[test]
-    fn theme_system_resolves_custom_day_and_night_by_os_including_cross_tone_slots() {
-        use std::sync::{
-            Arc,
-            atomic::{AtomicBool, Ordering},
-        };
-        let desktop = Arc::new(AtomicBool::new(false));
-        let reading = desktop.clone();
-        let mut h = crate::scenario::Harness::new();
-        h.app.services.desktop_dark = Some(Box::new(move || Some(reading.load(Ordering::Relaxed))));
-        h.call("ui.prefs", json!({"theme":"system", "theme_day":"onyx", "theme_night":"akari"}));
-        h.frames(3);
-        assert!(h.app.ui.dark, "the OS is light, but the Day slot may hold a dark theme");
-        assert_eq!(h.app.prefs_window.window_theme, Some(egui::SystemTheme::SystemDefault));
-        assert_eq!(active_theme_file(&h.app).unwrap().id, "onyx");
-        assert_eq!(current_theme_file(&h.app)["name"], "Onyx");
-        desktop.store(true, Ordering::Relaxed);
-        h.frames(3);
-        assert!(!h.app.ui.dark);
-        assert_eq!(active_theme_file(&h.app).unwrap().id, "akari");
-        h.call("ui.prefs", json!({"theme_day":"dark", "theme_night":"light"}));
-        h.frames(2);
-        assert_eq!(current_theme_file(&h.app)["base"], "light");
-        desktop.store(false, Ordering::Relaxed);
-        h.frames(2);
-        assert_eq!(current_theme_file(&h.app)["base"], "dark");
-        // If OS observation temporarily disappears, the mode button must use the same
-        // remembered OS tone as rendering, rather than the cross-tone slot's palette.
-        h.app.services.desktop_dark = Some(Box::new(|| None));
-        h.app.home.open = false;
-        h.call("ui.prefs", json!({"open":"Appearance"}));
-        h.frames(3);
-        h.step(&json!({"click":{"handle":"prefs:theme_mode:0"}})).unwrap();
-        assert_eq!(h.app.preferences.theme, "dark", "leaving System preserves the theme actually in effect");
-    }
-
-    #[test]
-    fn theme_mode_switches_preserve_the_effective_theme_and_fill_only_the_aimed_slot() {
-        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        select_theme(&mut app, "onyx");
-        theme_picker::switch_mode(&mut app, true, true);
-        assert_eq!((&app.preferences.theme[..], &app.preferences.theme_day[..], &app.preferences.theme_night[..]), ("system", "light", "onyx"));
-        theme_picker::choose(&mut app, false, "akari");
-        assert_eq!((&app.preferences.theme[..], &app.preferences.theme_day[..], &app.preferences.theme_night[..]), ("system", "akari", "onyx"));
-        theme_picker::switch_mode(&mut app, false, false);
-        assert_eq!(app.preferences.theme, "akari", "leaving system picks the effective Day theme, not its tone's default");
-        theme_picker::switch_mode(&mut app, true, false);
-        theme_picker::choose(&mut app, true, "clay-dark");
-        theme_picker::switch_mode(&mut app, false, true);
-        assert_eq!(app.preferences.theme, "clay-dark");
-        let mut state = theme_picker::State::default();
-        assert!(!state.night && !state.grid && state.tone.is_none());
-        state.aim(true);
-        assert!(state.night && state.tone == Some(true));
-        state.aim(false);
-        assert!(!state.night && state.tone == Some(false));
     }
 
     /// #8637: Light and Dark stay first; the theme files follow by name, ignoring case, built in
@@ -9532,39 +9076,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn theme_import_reads_through_vfs() {
-        use serde_json::json;
-        use tanit_engine::io::vfs;
-        let mut h = crate::scenario::Harness::new();
-        h.app.home.open = false;
-        h.call("ui.prefs", json!({"theme": "dark", "open": "Interface"}));
-        h.frames(2);
-        assert!(h.app.prefs_window.import_tile.is_some(), "Import is always visible");
-        let (root, out) = (h.dir.join("root"), h.dir.join("out"));
-        std::fs::create_dir_all(&root).unwrap();
-        std::fs::create_dir_all(&out).unwrap();
-        let file = json!({"format": "solidcraft-theme/1", "name": "Paper", "base": "light", "colors": {"panel": "#fffdf0"}});
-        for (path, inside) in [(out.join("Paper.json"), false), (root.join("Paper.json"), true)] {
-            std::fs::write(&path, file.to_string()).unwrap();
-            let answer = path.to_string_lossy().to_string();
-            h.app.services.pick_open = Some(Box::new(move |_| Box::pin(std::future::ready(Some(answer.clone())))));
-            h.app.status = None;
-            vfs::scoped(Some(vfs::PathScope::new([root.clone()])), || {
-                h.step(&json!({"click":{"handle":"prefs:theme_import"}})).unwrap();
-                h.frames(4);
-            });
-            let status = h.app.status.clone().map(|(text, ..)| text);
-            if inside {
-                assert_eq!(status.as_deref(), Some("Theme imported: Paper"));
-                assert_eq!(h.app.preferences.theme, "paper");
-            } else {
-                assert!(status.as_deref().is_some_and(|s| s.contains("outside the folders this agent may use")), "{status:?}");
-                assert!(h.app.preferences.custom_themes.is_empty(), "nothing imported");
-            }
-        }
-    }
-
     /// MCP scopes end with the call, but a followed theme keeps reading on later frames.
     #[test]
     fn scoped_theme_follow_cannot_persist_reads_beyond_the_request() {
@@ -13115,29 +12626,6 @@ mod tests {
         assert_eq!(h.app.preferences.dialog_buttons, DialogButtons::Top);
     }
 
-    /// CATIA's preset (#14589): the middle button alone pans, middle + left or right turns the
-    /// view, letting that button go with the middle one still down zooms, and a middle click
-    /// centres the view. A middle button the user mapped in Preferences turns all of it off, as it
-    /// does NX's chords. The drag itself is walked in `navigation.rs`'s tests.
-    #[test]
-    fn the_catia_preset_pans_turns_with_a_second_button_and_zooms_once_it_is_let_go() {
-        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        choose_nav_preset(&mut app.preferences, nav_preset("catia"));
-        assert_eq!(nav_mode(&app, NavButton::Middle, Modifiers::NONE), Some(NavMode::Pan));
-        assert_eq!(nav_chord(&app, NavButton::Left), Some(NavMode::Orbit));
-        assert_eq!(nav_chord(&app, NavButton::Right), Some(NavMode::Orbit));
-        assert_eq!(nav_chord_release(&app), Some(NavMode::Zoom));
-        assert!(middle_click_centres(&app));
-        assert_eq!(app.preferences.middle_double_click, "fit");
-        // The user's own middle drag wins over the preset's two-button gestures.
-        app.preferences.nav_button_map.insert(NavButton::Middle.id().to_owned(), "orbit".to_owned());
-        assert_eq!((nav_chord(&app, NavButton::Right), nav_chord_release(&app), middle_click_centres(&app)), (None, None, false));
-        // No other preset zooms on letting a button go, or centres on a middle click.
-        for preset in NAV_PRESETS.iter().filter(|p| p.id != "catia") {
-            assert_eq!((preset.chord_release, preset.middle_click_centres), (None, false), "{}", preset.id);
-        }
-    }
-
     #[test]
     fn navigation_builtin_mappings_paint_the_shared_headerless_card_and_keycaps() {
         for theme in ["light", "dark"] {
@@ -14191,142 +13679,6 @@ mod tests {
         assert_eq!(app.preferences.nav, "fusion");
         control(&mut app, &json!({"button":"cancel"})).unwrap();
         assert_eq!(app.preferences.nav, "touchpad");
-    }
-
-    #[test]
-    fn choosing_the_solidworks_preset_frees_the_right_button_and_fits_on_middle_double_click() {
-        let none = Modifiers::default();
-        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        app.preferences.middle_double_click = "off".into();
-        set(&mut app, &json!({"nav": "solidworks"})).unwrap();
-        assert!(app.preferences.right_drag_orbits, "a saved SolidWorks preset keeps its right-drag orbit");
-        assert_eq!(nav_mode(&app, NavButton::Right, none), Some(NavMode::Orbit));
-        choose_nav_preset(&mut app.preferences, nav_preset("fusion"));
-        let p = &app.preferences;
-        assert_eq!((p.nav.as_str(), p.zoom_reverse, p.middle_double_click.as_str(), p.right_drag_orbits), ("fusion", false, "off", true));
-        choose_nav_preset(&mut app.preferences, nav_preset("solidworks"));
-        let p = &app.preferences;
-        assert_eq!((p.nav.as_str(), p.zoom_reverse, p.middle_double_click.as_str(), p.right_drag_orbits), ("solidworks", true, "fit", false));
-        assert_eq!(nav_mode(&app, NavButton::Right, none), None, "right drag is left to the context menu (#6492)");
-        assert_eq!(nav_mode(&app, NavButton::Middle, none), Some(NavMode::Orbit));
-        set(&mut app, &json!({"nav": "openscad"})).unwrap();
-        assert_eq!(nav_mode(&app, NavButton::Right, none), Some(NavMode::Pan), "only an orbiting right drag is affected");
-        set(&mut app, &json!({"right_drag_orbits": true, "nav": "solidworks"})).unwrap();
-        assert_eq!(nav_mode(&app, NavButton::Right, none), Some(NavMode::Orbit), "turned back on, the right drag orbits again");
-    }
-
-    #[test]
-    fn right_drag_orbit_picker_enables_orbit_and_persists_only_after_apply() {
-        let mut h = crate::scenario::Harness::new();
-        h.app.home.open = false;
-        choose_nav_preset(&mut h.app.preferences, nav_preset("solidworks"));
-        assert!(!h.app.preferences.right_drag_orbits);
-        let before = h.app.preferences.clone();
-        for apply in [false, true] {
-            h.call("ui.prefs", json!({"open":"Navigation"}));
-            scroll_to_and_click(&mut h, "prefs:nav");
-            h.step(&json!({"click":{"handle":"dialog:list:right-drag-orbit"}})).unwrap();
-            assert_eq!(h.app.preferences.nav, "right-drag-orbit");
-            assert!(h.app.preferences.right_drag_orbits);
-            assert!(!h.app.preferences.zoom_reverse);
-            assert_eq!(h.app.preferences.free_orbit, before.free_orbit, "orbit style remains a separate preference");
-            if apply {
-                h.call("ui.prefs", json!({"button":"apply"}));
-            }
-            h.call("ui.prefs", json!({"button":"cancel"}));
-            if !apply {
-                assert_eq!(h.app.preferences, before);
-            }
-        }
-        let mut restored = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        restored.load_prefs(&h.app.prefs());
-        assert_eq!(restored.preferences.nav, "right-drag-orbit");
-        assert!(restored.preferences.right_drag_orbits);
-        assert_eq!(nav_mode(&restored, NavButton::Right, Modifiers::NONE), Some(NavMode::Orbit));
-        for mods in [Modifiers::CTRL, Modifiers::COMMAND] {
-            assert_eq!(nav_mode(&restored, NavButton::Right, mods), Some(NavMode::Pan));
-        }
-        assert_eq!(nav_mode(&restored, NavButton::Middle, Modifiers::NONE), Some(NavMode::Pan));
-        assert_eq!(nav_mode(&restored, NavButton::Left, Modifiers::NONE), None);
-    }
-
-    #[test]
-    fn creo_preset_maps_navigation_and_persists() {
-        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        assert_eq!(app.preferences.nav, "fusion");
-        choose_nav_preset(&mut app.preferences, nav_preset("creo"));
-        assert_eq!(app.preferences.nav, "creo");
-        assert!(!app.preferences.zoom_reverse);
-        for (mods, mode) in [
-            (Modifiers::NONE, NavMode::Orbit),
-            (Modifiers::SHIFT, NavMode::Pan),
-            (Modifiers::CTRL, NavMode::Zoom),
-            (Modifiers::COMMAND, NavMode::Zoom),
-        ] {
-            assert_eq!(nav_mode(&app, NavButton::Middle, mods), Some(mode));
-        }
-        for button in [NavButton::Left, NavButton::Right] {
-            assert_eq!(nav_mode(&app, button, Modifiers::NONE), None);
-        }
-        assert!(nav_preset("creo").reverse_drag_zoom);
-        for preset in NAV_PRESETS.iter().filter(|p| p.id != "creo") {
-            assert!(!preset.reverse_drag_zoom, "{} keeps its drag zoom direction", preset.id);
-        }
-        let mut other = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        other.load_prefs(&app.prefs());
-        assert_eq!(other.preferences.nav, "creo");
-        assert_eq!(nav_mode(&other, NavButton::Middle, Modifiers::NONE), Some(NavMode::Orbit));
-    }
-
-    #[test]
-    fn creo_navigation_settings_show_localised_bindings() {
-        crate::i18n::install();
-        let _language = tanit_ui_text::scope("de");
-        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        control(&mut app, &json!({"open":"Navigation", "nav":"creo", "language":"de"})).unwrap();
-        let ctx = crate::fonts::test_context();
-        let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1400.0, 1000.0));
-        let mut textures = std::collections::HashMap::new();
-        let mut draw = || {
-            let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
-            let mut output = ctx.run_ui(raw, |ui| show(&mut app, ui.ctx()));
-            crate::ui_kit::test_textures_update(&mut textures, &output.textures_delta);
-            output.textures_delta.clear();
-            output
-        };
-        for _ in 0..3 {
-            draw();
-        }
-        let output = draw();
-        for label in [
-            "Creo (Zoom per Mitteltaste umkehren)",
-            tanit_ui_text::tr_by_id("prefs.gesture_orbit"),
-            tanit_ui_text::tr_by_id("prefs.gesture_pan"),
-            tanit_ui_text::tr_by_id("prefs.gesture_zoom"),
-        ] {
-            assert!(crate::test_support::text_shapes(&output).any(|text| text.galley.text().contains(label)), "missing binding label: {label}");
-        }
-        assert_ne!(nav_preset("creo").translated_help(), nav_preset("creo").help);
-        if let Ok(dir) = std::env::var("SOLIDCRAFT_CREO_EVIDENCE") {
-            std::fs::create_dir_all(&dir).unwrap();
-            crate::ui_kit::test_raster(&ctx, output.shapes, output.pixels_per_point, screen, &textures)
-                .save(std::path::Path::new(&dir).join("creo-navigation-de.png"))
-                .unwrap();
-        }
-    }
-
-    #[test]
-    fn creo_preset_obeys_preference_transactions() {
-        let mut app = SolveApp::new(tanit_engine::Session::default(), Default::default());
-        control(&mut app, &json!({"open":"Navigation", "nav":"creo"})).unwrap();
-        assert_eq!(app.preferences.nav, "creo");
-        control(&mut app, &json!({"button":"cancel"})).unwrap();
-        assert_eq!(app.preferences.nav, "fusion");
-        control(&mut app, &json!({"open":"Navigation", "nav":"creo", "button":"apply"})).unwrap();
-        control(&mut app, &json!({"button":"defaults"})).unwrap();
-        assert_eq!(app.preferences.nav, "fusion");
-        control(&mut app, &json!({"button":"cancel"})).unwrap();
-        assert_eq!(app.preferences.nav, "creo");
     }
 
     #[test]

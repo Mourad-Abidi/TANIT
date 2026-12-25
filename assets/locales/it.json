@@ -4248,7 +4248,6 @@
   "nav.preset.inventor": "Inventor (panoramica con il centrale, zoom con Ctrl)",
   "nav.preset.maya": "Maya (navigazione con mouse e Alt)",
   "nav.preset.nx": "NX (panoramica e zoom con due pulsanti)",
-  "nav.preset.openscad": "OpenSCAD (orbita con trascinamento sinistro)",
   "nav.preset.solidworks": "SolidWorks (orbita con il centrale, zoom con Maiusc)",
   "nav.preset.tinkercad": "Tinkercad (orbita con il destro, panoramica con Maiusc)",
   "nav.right-drag-orbit.help": "Il trascinamento con il destro fa l'orbita; il trascinamento con il centrale o Ctrl/Cmd+destro fa la panoramica; la rotellina fa lo zoom",

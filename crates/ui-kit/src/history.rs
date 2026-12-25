@@ -106,7 +106,12 @@ impl HistoryChip<'_> {
             t.border
         };
         let radius = if style == HistoryStyle::Icons { t.radius_lg } else { t.radius_sm };
-        if style != HistoryStyle::Names || self.error {
+        if style == HistoryStyle::Bottom {
+            let weight = if self.error || self.selected || self.hovered { 1.0 } else { t.tertiary_border(edge).width };
+            let stroke = if self.error || self.selected || self.hovered { Stroke::new(weight, edge) } else { t.tertiary_border(edge) };
+            let circle_r = ((rect.width().min(rect.height()) - stroke.width) / 2.0).max(0.0);
+            p.circle(rect.center(), circle_r, fill, stroke);
+        } else if style != HistoryStyle::Names || self.error {
             let weight = if style == HistoryStyle::Icons && (self.selected || self.error) { 1.5 } else { 1.0 };
             p.rect(
                 rect,
@@ -124,7 +129,7 @@ impl HistoryChip<'_> {
         } else if style == HistoryStyle::Icons {
             t.space_16 + t.space_3
         } else {
-            rect.height() - t.space_8
+            (rect.height() - t.space_4).max(10.0)
         };
         let icon =
             Rect::from_center_size(if names { pos2(rect.left() + t.space_8 + side / 2.0, rect.center().y) } else { rect.center() }, vec2(side, side));

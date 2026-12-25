@@ -4309,7 +4309,6 @@
   "nav.preset.inventor": "Inventor (desplazatu erdikoaz, zooma Ctrl)",
   "nav.preset.maya": "Maya (Alt saguaren nabigazioa)",
   "nav.preset.nx": "NX (bi botoiko desplazamendua eta zooma)",
-  "nav.preset.openscad": "OpenSCAD (orbitatu ezkerra arrastatuz)",
   "nav.preset.solidworks": "SolidWorks (orbitatu erdikoaz, zooma Shift)",
   "nav.preset.tinkercad": "Tinkercad (orbitatu eskuinaz, desplazatu Shift)",
   "nav.right-drag-orbit.help": "Eskuina arrastatzeak orbitatu egiten du; erdikoa edo Ctrl/Cmd+eskuina arrastatzeak desplazatu; gurpilak zooma egin",

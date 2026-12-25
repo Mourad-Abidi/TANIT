@@ -463,7 +463,7 @@ fn the_logo_can_take_the_themes_accent() {
     }
     let _reset = Reset;
     let mut h = crate::scenario::Harness::new();
-    for theme in ["dark", "gruvbox-dark"] {
+    for theme in ["dark", "light"] {
         h.call("ui.prefs", serde_json::json!({"theme": theme, "logo_accent": false}));
         h.frames(1);
         let own = Tokens::get();
