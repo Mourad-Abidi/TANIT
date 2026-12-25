@@ -124,6 +124,9 @@ if [ -n "$BUILD_ONLY" ] && [ "$SIGN" = 1 ]; then
 fi
 SIGN_IDENTITY=
 NOTARIZE=0
+if [ "$SIGN" = 0 ] && [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
+  SIGN=1
+fi
 if [ "$SIGN" = 1 ]; then
   SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:-}"
   if [ -z "$SIGN_IDENTITY" ]; then echo "--sign needs MACOS_SIGN_IDENTITY" >&2; exit 2; fi
@@ -265,10 +268,33 @@ done
 # sandbox entitlements even when ad-hoc signed.
 sign_code "$APP/Contents/MacOS/tanit-cli" "$MACOS_BUNDLE_ID.cli" "$SCRIPT_DIR/cli-entitlements.plist"
 for appex in "$APP"/Contents/PlugIns/*.appex; do
-  sign_code "$appex" "" "$SCRIPT_DIR/quicklook-entitlements.plist" always
+  ext_basename="$(basename "$appex" .appex)"
+  ext_id="$(tr '[:upper:]' '[:lower:]' <<<"${ext_basename#TANIT}")"
+  for bin in "$appex"/Contents/MacOS/*; do
+    if [ -f "$bin" ]; then
+      sign_code "$bin" "$MACOS_BUNDLE_ID.$ext_id" "$SCRIPT_DIR/quicklook-entitlements.plist" always
+    fi
+  done
+  sign_code "$appex" "$MACOS_BUNDLE_ID.$ext_id" "$SCRIPT_DIR/quicklook-entitlements.plist" always
 done
 sign_code "$APP" "" "$SCRIPT_DIR/entitlements.plist"
-codesign --verify --strict --deep --verbose=2 "$APP"
+
+echo "==> verifying code signatures"
+for appex in "$APP"/Contents/PlugIns/*.appex; do
+  echo "Verifying extension signature: $appex"
+  if ! codesign --verify --strict --verbose=4 "$appex"; then
+    echo "::error::Code signature verification failed for extension: $appex" >&2
+    codesign -dv --verbose=4 "$appex" 2>&1 || true
+    exit 1
+  fi
+done
+echo "Verifying application bundle signature: $APP"
+if ! codesign --verify --strict --deep --verbose=4 "$APP"; then
+  echo "::error::Strict code signature verification failed for $APP" >&2
+  codesign -dv --verbose=4 "$APP" 2>&1 || true
+  exit 1
+fi
+
 if [ -n "$SIGN_IDENTITY" ]; then
   # The hardened runtime and the library-validation exception must be on the signed app.
   # Match a captured string, not a pipe: grep -q closing the pipe can SIGPIPE codesign under pipefail.
