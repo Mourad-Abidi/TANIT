@@ -284,16 +284,28 @@ jobs:
         with:
           name: bin-macos-x86_64
           path: target/x86_64-apple-darwin/release
+      - name: Setup macOS signing
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash packaging/macos/signing.sh --setup
       - name: Package three ways
         run: |
           bash packaging/macos/package.sh --arch universal --skip-build
           bash packaging/macos/package.sh --arch aarch64 --skip-build
           bash packaging/macos/package.sh --arch x86_64 --skip-build
+      - name: Clean up macOS signing
+        if: always()
+        run: bash packaging/macos/signing.sh --cleanup
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: files-macos
           path: dist/release/*
-          if-no-files-found: error
+          if-no-files-found: ignore
           overwrite: true
 
   freebsd:

@@ -12,19 +12,19 @@
 # artifacts, #25666).
 default-filter = """
 not (
-    (package(solidcraft-engine) & (
+    (package(tanit-engine) & (
         test(=tests::hostile_params_never_panic)
         | test(/^tests::robustness::/)
         | test(=unit::pattern_suppress_tests::enclosure_arc_extinction_keeps_a_real_sharp_inner_lip_after_resize_and_reopen)
         | test(=unit::pattern_suppress_tests::enclosure_datums_follow_wall_height_and_board_depth_with_material_proofs)
         | test(=cmd::plastic::tests::enclosure_snap_fit_follows_resized_front_wall)
     ))
-    | (package(solidcraft-kernel-solidcore) & test(=tests::boolean_identity_on_tangent_primitives))
-    | (package(solidcraft-kernel-solidcore) & test(=tspline::tests::hostile_tsplines_never_panic))
-    | (package(solidcraft-kernel-solidcore) & binary(boolean_props))
-    | (package(solidcraft-engine) & binary(atomic_commands))
-    | (package(solidcraft-ui-egui) & binary(scenarios) & test(=acceptance_sensor_enclosure))
-    | (package(solidcraft-engine) & (
+    | (package(tanit-kernel-solidcore) & test(=tests::boolean_identity_on_tangent_primitives))
+    | (package(tanit-kernel-solidcore) & test(=tspline::tests::hostile_tsplines_never_panic))
+    | (package(tanit-kernel-solidcore) & binary(boolean_props))
+    | (package(tanit-engine) & binary(atomic_commands))
+    | (package(tanit-ui-egui) & binary(scenarios) & test(=acceptance_sensor_enclosure))
+    | (package(tanit-engine) & (
         test(=cmd::features_more::tests::a_tapered_text_joins_a_block_on_its_face_or_hanging_over_its_edge)
         | test(=thread_tests::flat_flank_threads_on_holes_beside_each_other_all_build)
         | test(=cmd::drawing_revision::tests::hostile_revision_calls_are_refused)
@@ -32,21 +32,21 @@ not (
         | test(=cmd::sketch_modify::tests::pattern_tests::a_pattern_too_large_to_solve_says_why)
         | test(=cmd::sheet::convert_tests::recognize::a_perforated_channel_read_back_from_step_finds_its_bends_and_holes)
     ))
-    | (package(solidcraft-ui-egui) & (
+    | (package(tanit-ui-egui) & (
         (binary(icon_audit) & test(=requested_menu_icons_have_artwork_and_match_manifest))
         | test(=file_load_ui_tests::insert_design_reads_the_saved_design_while_the_window_draws)
         | test(=prefs::tests::smed_is_a_driver_choice_where_it_runs)
     ))
-    | (package(solidcraft-doc) & test(=eval::cost_tests::a_modelled_thread_on_holes_apart_matches_one_thread_per_hole))
-    | (package(solidcraft-kernel-solidcore) & (
+    | (package(tanit-doc) & test(=eval::cost_tests::a_modelled_thread_on_holes_apart_matches_one_thread_per_hole))
+    | (package(tanit-kernel-solidcore) & (
         test(=sweep_rails_tests::a_rail_along_a_dense_polyline_joins_its_runs_in_a_balanced_union)
         | test(=tests::fillet_tabbed_plate_outer_loop_and_partial_selection_after_hole)
     ))
-    | (package(solidcraft-smlib) & (
+    | (package(tanit-smlib) & (
         test(=core::blend_tests::a_curvature_round_takes_each_wedges_equal_area_in_one_call)
         | (binary(ssi_corpus) & test(=solidcore_global_intersect_at_1e_6))
     ))
-    | (package(solidcraft-feature-shaft-spline) & test(=tests::hostile::hostile_numbers_through_every_public_function_never_panic_or_hang))
+    | (package(tanit-feature-shaft-spline) & test(=tests::hostile::hostile_numbers_through_every_public_function_never_panic_or_hang))
 )
 """
 fail-fast = false
@@ -62,7 +62,7 @@ path = "junit.xml"
 # Bound the whole test process, including Vulkan host initialization and teardown.
 # Cold runs can warm multiple pipelines before the first image starts rendering.
 [[profile.ci.overrides]]
-filter = "package(=solidcraft-ui-egui) & test(=render_workspace::tests::progressive_image_controls_route_to_the_registered_host)"
+filter = "package(=tanit-ui-egui) & test(=render_workspace::tests::progressive_image_controls_route_to_the_registered_host)"
 slow-timeout = { period = "60s", terminate-after = 20 }
 
 # The action matrix sample runs its designs in parallel workers (ACTION_MATRIX_JOBS, set to match in
@@ -79,7 +79,7 @@ priority = 100
 # first; a test over ~100 s belongs here (the medians of 24 full runs added the last ones, #14362).
 [[profile.ci.overrides]]
 filter = """
-(package(solidcraft-engine) & (
+(package(tanit-engine) & (
     test(/^tests::robustness::/)
     | test(=tests::hostile_params_never_panic)
     | test(=cmd::clearance::tests::distances_are_exact_on_edges_and_curved_faces)
@@ -94,8 +94,8 @@ filter = """
     | test(=thread_tests::a_multi_start_thread_takes_the_volume_of_one_start)
     | test(=thread_tests::a_thread_reaches_a_flat_shoulder_at_every_angle_and_leaves_it_whole)
 ))
-| (package(solidcraft-engine) & (binary(atomic_commands) | binary(step_export_regressions)))
-| (package(solidcraft-kernel-solidcore) & (
+| (package(tanit-engine) & (binary(atomic_commands) | binary(step_export_regressions)))
+| (package(tanit-kernel-solidcore) & (
     test(=curveblend::tests::rolling_ball_turns_about_a_rounded_corner_of_its_radius)
     | test(=tests::fillet_tabbed_plate_outer_loop_and_partial_selection_after_hole)
     | test(=tspline::tests::hostile_tsplines_never_panic)
@@ -109,8 +109,8 @@ filter = """
     | test(=corner_g2::tests::a_long_setback_keeps_the_g2_patch_inside_the_box)
     | test(=blend_corner::tests::issue1557_connected_rounds_keep_their_radii)
 ))
-| (package(solidcraft-cli) & binary(naming_corpus) & test(=corpus_designs_name_alike_every_build_and_fail_where_a_reference_is_gone))
-| (package(solidcraft-ui-egui) & (
+| (package(tanit-cli) & binary(naming_corpus) & test(=corpus_designs_name_alike_every_build_and_fail_where_a_reference_is_gone))
+| (package(tanit-ui-egui) & (
     test(=render_workspace::tests::progressive_image_controls_route_to_the_registered_host)
     | test(=preselect_tests::variable_fillet_round_trip)
     | test(=dialogs::dense::tests::a_saved_smooth_patch_reopens_with_its_setback)
@@ -129,8 +129,8 @@ max-threads = 1
 
 [[profile.ci.overrides]]
 filter = """
-(package(=solidcraft-gpu) & test(/^path::/))
-| (package(=solidcraft-ui-egui) & test(=render_workspace::tests::progressive_image_controls_route_to_the_registered_host))
+(package(=tanit-gpu) & test(/^path::/))
+| (package(=tanit-ui-egui) & test(=render_workspace::tests::progressive_image_controls_route_to_the_registered_host))
 """
 test-group = "gpu-path"
 
@@ -145,12 +145,12 @@ threads-required = "num-cpus"
 priority = 100
 
 [[profile.local-ci.overrides]]
-filter = "package(solidcraft-kernel-solidcore) & test(=tspline::tests::hostile_tsplines_never_panic)"
+filter = "package(tanit-kernel-solidcore) & test(=tspline::tests::hostile_tsplines_never_panic)"
 priority = 99
 
 [[profile.local-ci.overrides]]
 filter = """
-(package(solidcraft-engine) & (
+(package(tanit-engine) & (
     test(/^tests::robustness::/)
     | test(=tests::hostile_params_never_panic)
     | test(=cmd::clearance::tests::distances_are_exact_on_edges_and_curved_faces)
@@ -160,8 +160,8 @@ filter = """
     | test(=cmd::sheet::tests::perforated_sheet_takes_a_thousand_round_holes)
     | test(=unit::boolean_regression_tests::joined_loft_frames_plan_their_display_at_every_quality)
 ))
-| (package(solidcraft-engine) & (binary(atomic_commands) | binary(step_export_regressions)))
-| (package(solidcraft-kernel-solidcore) & (
+| (package(tanit-engine) & (binary(atomic_commands) | binary(step_export_regressions)))
+| (package(tanit-kernel-solidcore) & (
     test(=curveblend::tests::rolling_ball_turns_about_a_rounded_corner_of_its_radius)
     | test(=tests::fillet_tabbed_plate_outer_loop_and_partial_selection_after_hole)
     | test(=tspline::tests::hostile_tsplines_never_panic)
@@ -179,7 +179,7 @@ max-threads = 1
 platform = "cfg(windows)"
 # Viewport tests also open real devices when their names do not contain "gpu".
 filter = """
-package(solidcraft-gpu) | package(solidcraft) | (package(solidcraft-ui-egui) & (
+package(tanit-gpu) | package(tanit) | (package(tanit-ui-egui) & (
     test(/(offscreen|gpu)/)
     | test(/^viewport::tests::/)
     | test(=render_workspace::tests::progressive_image_controls_route_to_the_registered_host)

@@ -127,7 +127,7 @@ jobs:
       - uses: ./.github/actions/merge-main
       - name: Free disk and add swap
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/local/lib/node_modules /usr/share/miniconda /usr/share/julia /usr/lib/jvm /usr/local/share/vcpkg /usr/local/share/powershell /opt/microsoft /opt/google/chrome /usr/local/share/nvm /usr/local/share/chromium
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/local/lib/node_modules /usr/share/miniconda /usr/share/julia /usr/lib/jvm /usr/local/share/vcpkg /usr/local/share/powershell /opt/microsoft /usr/local/share/nvm
           sudo fallocate -l 8G /swap2
           sudo chmod 600 /swap2
           sudo mkswap /swap2
