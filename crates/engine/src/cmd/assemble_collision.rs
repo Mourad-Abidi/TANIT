@@ -426,7 +426,6 @@ fn has_any_penetration(pts: &[Vec3], edges: &[(Vec3, Vec3)], xform: &Mat, target
 }
 
 /// Classify penetrating samples as Point / Line / Plane once a collision is confirmed.
-
 fn classify_contact(pts: &[Vec3], tol: f64) -> Option<ContactShape> {
     if pts.is_empty() {
         return None;
