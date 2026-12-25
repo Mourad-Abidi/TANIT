@@ -715,6 +715,7 @@ impl<'a> MenuItem<'a> {
                     if matches!(
                         name,
                         "model"
+                            | "assembly"
                             | "sheet"
                             | "drawing"
                             | "render"

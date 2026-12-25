@@ -144,11 +144,7 @@ pub fn start(app: &mut SolveApp, proj: &Proj, p: Pos2) -> bool {
     };
     // In Assemble mode the grabbed face's points snap to the other parts' (`assemble_snap`).
     let snap = Some(Arc::new(crate::assemble_snap::gather(app, &path, &group, &body, face, at)));
-    let collider = if app.viewport.assemble_collision.enabled {
-        AssembleCollider::new(&app.session, &path, &group)
-    } else {
-        None
-    };
+    let collider = if app.viewport.assemble_collision.enabled { AssembleCollider::new(&app.session, &path, &group) } else { None };
     let checkpoint = app.session.execute("edit.checkpoint", &json!({})).ok().and_then(|r| r["checkpoint"].as_u64());
     app.viewport.occurrence_drag = Some(Drag {
         path,

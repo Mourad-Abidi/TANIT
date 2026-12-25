@@ -1620,7 +1620,7 @@ fn ribbon_tabs(app: &mut SolveApp, ui: &mut egui::Ui, row: Rect) -> Option<bool>
                 .map(|(id, label, ready)| ribbon::TabButton { id, label, ready: ready.as_ref().map(|_| ()).map_err(String::as_str) })
                 .collect(),
             floating: Container::for_layout(app.ui.layout, Surface::Panel).floating(),
-            underline: matches!(app.ui.tab.as_str(), "SKETCH" | "SHEET METAL").then(|| panel_accent(&t, &app.ui.tab, "")),
+            underline: (app.ui.tab == "SKETCH").then(|| panel_accent(&t, &app.ui.tab, "")),
             handles: TAB_HANDLES,
         };
         ribbon::tabs(ui, &row_data, row)
@@ -3998,6 +3998,67 @@ fn shortcuts_focused(app: &mut SolveApp, ctx: &egui::Context) {
             ran.push(index);
             continue;
         }
+        // Module shortcuts (F1–F6) and CAD workspace shortcuts (top-row 1–5) work from any view
+        // including an empty Drawing page, as long as a design is open and no dialog/tool is busy.
+        if design_shown(app) && mods.is_none() && !repeat {
+            let handled = match k {
+                Key::F1 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cad);
+                    true
+                }
+                Key::F2 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Sim);
+                    true
+                }
+                Key::F3 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Pcb);
+                    true
+                }
+                Key::F4 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cam);
+                    true
+                }
+                Key::F5 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Data);
+                    true
+                }
+                Key::F6 => {
+                    app.set_status("VC module is coming soon", false);
+                    true
+                }
+                Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5
+                    if !app.numpad_digits.contains(&k)
+                        && app.dialog.is_none()
+                        && app.tool.is_none()
+                        && app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad)
+                            == tanit_engine::doc::project_model::EnvironmentKind::Cad =>
+                {
+                    let workspace = match k {
+                        Key::Num1 => "design",
+                        Key::Num2 => "assembly",
+                        Key::Num3 => "drawing",
+                        Key::Num4 => "render",
+                        Key::Num5 => "animation",
+                        _ => unreachable!(),
+                    };
+                    let key = crate::keymap::key_name(k, mods);
+                    if crate::keymap::commands_for(app, &key).is_empty() {
+                        if let Err(error) = crate::workspace::enter(app, workspace) {
+                            app.set_status(error, true);
+                        }
+                        ran.push(index);
+                    } else {
+                        ran.push(index);
+                        crate::keymap::press(app, &key, repeat);
+                    }
+                    true
+                }
+                _ => false,
+            };
+            if handled {
+                continue;
+            }
+        }
         if !shown {
             continue;
         }
@@ -4113,13 +4174,10 @@ fn shortcuts_focused(app: &mut SolveApp, ctx: &egui::Context) {
                 let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or(ctx.content_rect().center());
                 crate::quick_menu::open(app, at);
             }
-            Key::F2 => {
-                if !crate::context_menu::press_shortcut(app, "F2") {
-                    let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or(ctx.content_rect().center());
-                    crate::context_menu::rename_selection(app, at);
-                }
+            Key::Space if mods.is_none() && !repeat && app.dialog.is_none() && app.tool.is_none() => {
+                crate::context_menu::toggle_visibility(app);
+                ran.push(index);
             }
-            Key::F6 => app.animate_view("fit"),
             // With Preferences open, Delete belongs to it (a saved layout, #17129), never to the
             // design selection behind it.
             Key::Delete | Key::Backspace if app.prefs_window.shell.open => {}

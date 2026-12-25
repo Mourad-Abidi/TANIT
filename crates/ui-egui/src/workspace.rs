@@ -399,6 +399,12 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
         _ => return Err("workspace must be design, assembly, drawing, render or animation".into()),
     };
     if kind == ViewKind::Model {
+        if crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
+        if crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
         app.model_workspace = match workspace {
             "assembly" => ModelWorkspace::Assembly,
             "animation" => ModelWorkspace::Animation,
@@ -491,10 +497,10 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
 pub const TAB_ACCENTS: TabTable = TabTable::new(&[
     tab_style("MODEL", AccentRamp::Main, None),
     tab_style("SKETCH", AccentRamp::Sketch, Some("sketch")),
-    tab_style("SURFACE", AccentRamp::Surface, Some("surface")),
+    tab_style("SURFACE", AccentRamp::Main, None),
     tab_style("MESH", AccentRamp::Mesh, Some("mesh")),
     tab_style("FORM", AccentRamp::Form, Some("form")),
-    tab_style("SHEET METAL", AccentRamp::Sheet, None),
+    tab_style("SHEET METAL", AccentRamp::Main, None),
     tab_style("WELDMENTS", AccentRamp::Main, None),
     tab_style("ASSEMBLE", AccentRamp::Main, None),
     tab_style("MOTION", AccentRamp::Main, None),

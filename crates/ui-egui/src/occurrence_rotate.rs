@@ -188,11 +188,7 @@ fn begin(app: &mut SolveApp, rect: Rect, a: Pos2) {
         return;
     };
     let document = s.document_id.clone();
-    let collider = if app.viewport.assemble_collision.enabled {
-        AssembleCollider::new(s, &path, &group)
-    } else {
-        None
-    };
+    let collider = if app.viewport.assemble_collision.enabled { AssembleCollider::new(s, &path, &group) } else { None };
     app.viewport.occurrence_turn = Some(Turn {
         path,
         centre,

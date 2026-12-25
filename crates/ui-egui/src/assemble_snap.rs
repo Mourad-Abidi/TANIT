@@ -194,18 +194,11 @@ pub(crate) fn bar(app: &mut SolveApp, ui: &mut egui::Ui) {
                     ]
                 });
                 let collision = crate::ui_kit::section(ui, "assemble_collision", tr!("ui.assemble_collision"), true, |ui| {
-                    let toggled = crate::ui_kit::checkbox_row(
-                        ui,
-                        "assemble_collision_enabled",
-                        tr!("ui.assemble_collision_enabled"),
-                        collision_on,
-                    );
+                    let toggled = crate::ui_kit::checkbox_row(ui, "assemble_collision_enabled", tr!("ui.assemble_collision_enabled"), collision_on);
                     if collision_on {
                         let t = tanit_theme::Tokens::get();
                         let (text, color) = match &collision_status {
-                            crate::assemble_collision::Status::Blocked(name) => {
-                                (tr!("ui.assemble_collision_blocked", name = name), t.error)
-                            }
+                            crate::assemble_collision::Status::Blocked(name) => (tr!("ui.assemble_collision_blocked", name = name), t.error),
                             crate::assemble_collision::Status::Clear => (tr!("ui.assemble_collision_clear").to_owned(), t.pref_ok),
                             crate::assemble_collision::Status::Idle => (String::new(), t.text_dim),
                         };

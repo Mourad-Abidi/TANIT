@@ -873,9 +873,9 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             };
             // Design, Assembly, Drawing, Render, Animation.
             let mut items = vec![
-                act("ui.workspace.design", "Design", "ws_design").with(json!({"workspace":"design"})).key(
-                    if rendering || drawing || assembly || animation || plugin { "" } else { "current" },
-                ),
+                act("ui.workspace.design", "Design", "ws_design")
+                    .with(json!({"workspace":"design"}))
+                    .key(if rendering || drawing || assembly || animation || plugin { "" } else { "current" }),
                 act("ui.workspace.assembly", "Assembly", "ws_assembly")
                     .with(json!({"workspace":"assembly"}))
                     .key(if assembly { "current" } else { "" })
@@ -5991,7 +5991,8 @@ mod workspace_menu_tests {
         h.step(&json!({"click":{"handle":"ribbon:workspace"}})).unwrap();
         let opener = rect_of("ribbon:workspace").unwrap();
         // Design, Assembly, Drawing, Render, Animation.
-        let rows: Vec<_> = ["design", "assembly", "drawing", "render", "animation"].iter().map(|slug| rect_of(&format!("workspace:menu:{slug}")).unwrap()).collect();
+        let rows: Vec<_> =
+            ["design", "assembly", "drawing", "render", "animation"].iter().map(|slug| rect_of(&format!("workspace:menu:{slug}")).unwrap()).collect();
         assert!(rows.windows(2).all(|pair| pair[0].bottom() <= pair[1].top()));
         assert!(rows[0].top() > opener.bottom());
         let menu = Menu::level_rect(&h.ctx, egui::Id::unique("sc_context_menu"), 0).unwrap();

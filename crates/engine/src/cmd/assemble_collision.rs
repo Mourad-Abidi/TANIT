@@ -221,11 +221,8 @@ impl AssembleCollider {
         let static_bvh = Bvh::new(&static_boxes);
 
         let diag = moving_bounds.size().len();
-        let step_size = if min_thick.is_finite() && min_thick > 0.0 {
-            (min_thick * 0.25).max(diag * 0.02).max(1e-3)
-        } else {
-            (diag * 0.05).max(1e-3)
-        };
+        let step_size =
+            if min_thick.is_finite() && min_thick > 0.0 { (min_thick * 0.25).max(diag * 0.02).max(1e-3) } else { (diag * 0.05).max(1e-3) };
 
         let declared = Declared::new(s);
         let mut ignored_pairs = HashSet::new();
@@ -331,10 +328,8 @@ impl AssembleCollider {
         // Swept broad-phase early-out: if the union of start and end boxes hits no static body,
         // return Clear immediately with zero per-sample work.
         let end_delta = mat_mul(&rigid(delta_vec, Vec3::ZERO, Vec3::Z, 0.0), base_delta);
-        let swept = self
-            .moving_bounds
-            .image_bounds(|p| apply_point(base_delta, p))
-            .union(&self.moving_bounds.image_bounds(|p| apply_point(&end_delta, p)));
+        let swept =
+            self.moving_bounds.image_bounds(|p| apply_point(base_delta, p)).union(&self.moving_bounds.image_bounds(|p| apply_point(&end_delta, p)));
         let any_near = std::cell::Cell::new(false);
         self.static_bvh.visit(|bx| !any_near.get() && bx.meets(&swept), |_| any_near.set(true));
         if !any_near.get() {
@@ -382,27 +377,12 @@ fn max_radius_from_axis(bounds: &Aabb3, base_delta: &Mat, origin: Vec3, unit_axi
 }
 
 /// Fast boolean early-exit penetration test (no contact-shape allocation/classification).
-fn bodies_collide_fast(
-    mb: &CachedBody,
-    sb: &CachedBody,
-    delta: &Mat,
-    inv: &Mat,
-    tol: f64,
-    initial: Option<&InitialOverlap>,
-) -> bool {
+fn bodies_collide_fast(mb: &CachedBody, sb: &CachedBody, delta: &Mat, inv: &Mat, tol: f64, initial: Option<&InitialOverlap>) -> bool {
     has_any_penetration(&mb.pts, &mb.edges, delta, &sb.surface, sb.bounds, tol, initial.map(|o| &o.zone_a))
         || has_any_penetration(&sb.pts, &sb.edges, inv, &mb.surface, mb.bounds, tol, initial.map(|o| &o.zone_b))
 }
 
-fn has_any_penetration(
-    pts: &[Vec3],
-    edges: &[(Vec3, Vec3)],
-    xform: &Mat,
-    target: &Surface,
-    bx: Aabb3,
-    tol: f64,
-    skip_zone: Option<&Aabb3>,
-) -> bool {
+fn has_any_penetration(pts: &[Vec3], edges: &[(Vec3, Vec3)], xform: &Mat, target: &Surface, bx: Aabb3, tol: f64, skip_zone: Option<&Aabb3>) -> bool {
     let min_x = bx.min.x - tol;
     let max_x = bx.max.x + tol;
     let min_y = bx.min.y - tol;
@@ -546,53 +526,20 @@ fn bodies_collide_shape(
     initial: Option<&InitialOverlap>,
 ) -> Option<ContactShape> {
     let mut hits = Vec::new();
-    collect_penetrations(
-        &mb.pts,
-        &mb.edges,
-        delta,
-        &sb.surface,
-        sb.bounds,
-        tol,
-        initial.map(|o| &o.zone_a),
-        &mut hits,
-        None,
-    );
+    collect_penetrations(&mb.pts, &mb.edges, delta, &sb.surface, sb.bounds, tol, initial.map(|o| &o.zone_a), &mut hits, None);
     if hits.len() < MAX_CONTACT_SAMPLES {
-        collect_penetrations(
-            &sb.pts,
-            &sb.edges,
-            inv,
-            &mb.surface,
-            mb.bounds,
-            tol,
-            initial.map(|o| &o.zone_b),
-            &mut hits,
-            Some(delta),
-        );
+        collect_penetrations(&sb.pts, &sb.edges, inv, &mb.surface, mb.bounds, tol, initial.map(|o| &o.zone_b), &mut hits, Some(delta));
     }
     classify_contact(&hits, tol)
 }
 
 fn point_in_zone(zone: Option<&Aabb3>, p: Vec3) -> bool {
     let Some(z) = zone else { return false };
-    !z.is_empty()
-        && p.x >= z.min.x
-        && p.x <= z.max.x
-        && p.y >= z.min.y
-        && p.y <= z.max.y
-        && p.z >= z.min.z
-        && p.z <= z.max.z
+    !z.is_empty() && p.x >= z.min.x && p.x <= z.max.x && p.y >= z.min.y && p.y <= z.max.y && p.z >= z.min.z && p.z <= z.max.z
 }
 
 /// Bounding box of all sample points and edge midpoints penetrating `target` deeper than `tol`.
-fn penetrating_zone(
-    pts: &[Vec3],
-    edges: &[(Vec3, Vec3)],
-    xform: &Mat,
-    target: &Surface,
-    bx: Aabb3,
-    tol: f64,
-) -> Aabb3 {
+fn penetrating_zone(pts: &[Vec3], edges: &[(Vec3, Vec3)], xform: &Mat, target: &Surface, bx: Aabb3, tol: f64) -> Aabb3 {
     let mut zone = Aabb3::EMPTY;
     for p in pts {
         let q = apply_point(xform, *p);
@@ -766,10 +713,7 @@ pub struct AssemblyCollider {
 
 impl std::fmt::Debug for AssemblyCollider {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AssemblyCollider")
-            .field("bodies", &self.bodies.len())
-            .field("ignored_pairs", &self.ignored_pairs.len())
-            .finish()
+        f.debug_struct("AssemblyCollider").field("bodies", &self.bodies.len()).field("ignored_pairs", &self.ignored_pairs.len()).finish()
     }
 }
 
@@ -804,11 +748,8 @@ impl AssemblyCollider {
             return None;
         }
 
-        let step_size = if min_thick.is_finite() && min_thick > 0.0 {
-            (min_thick * 0.5).max(max_diag * 0.04).max(1e-2)
-        } else {
-            (max_diag * 0.05).max(1e-2)
-        };
+        let step_size =
+            if min_thick.is_finite() && min_thick > 0.0 { (min_thick * 0.5).max(max_diag * 0.04).max(1e-2) } else { (max_diag * 0.05).max(1e-2) };
 
         let declared = Declared::new(s);
         let mut ignored_pairs = HashSet::new();
@@ -853,12 +794,7 @@ impl AssemblyCollider {
     /// Fast boolean hit check returning the first colliding pair `(i, j)`.
     /// Uses `start_bvh` to prune static bodies in O(log N) for huge assemblies.
     fn hit_at_fast(&self, deltas: &[Mat], moved: &[bool]) -> Option<(usize, usize)> {
-        let boxes: Vec<Aabb3> = self
-            .bodies
-            .iter()
-            .zip(deltas.iter())
-            .map(|(pb, d)| pb.body.bounds.image_bounds(|p| apply_point(d, p)))
-            .collect();
+        let boxes: Vec<Aabb3> = self.bodies.iter().zip(deltas.iter()).map(|(pb, d)| pb.body.bounds.image_bounds(|p| apply_point(d, p))).collect();
         let invs: Vec<Option<Mat>> = deltas.iter().map(mat_inverse).collect();
         let mut candidates = Vec::new();
         let moved_indices: Vec<usize> = moved.iter().enumerate().filter_map(|(idx, &m)| m.then_some(idx)).collect();
@@ -928,11 +864,9 @@ impl AssemblyCollider {
         let tol = pair_tol(self.bodies[i].body.chord, self.bodies[j].body.chord);
         let initial = self.initial_overlaps.get(&pair);
         let shape = if i < j {
-            bodies_collide_shape(&self.bodies[i].body, &self.bodies[j].body, &rel_ij, &rel_ji, tol, initial)
-                .map(|s| transform_contact(s, &deltas[j]))
+            bodies_collide_shape(&self.bodies[i].body, &self.bodies[j].body, &rel_ij, &rel_ji, tol, initial).map(|s| transform_contact(s, &deltas[j]))
         } else {
-            bodies_collide_shape(&self.bodies[j].body, &self.bodies[i].body, &rel_ji, &rel_ij, tol, initial)
-                .map(|s| transform_contact(s, &deltas[i]))
+            bodies_collide_shape(&self.bodies[j].body, &self.bodies[i].body, &rel_ji, &rel_ij, tol, initial).map(|s| transform_contact(s, &deltas[i]))
         };
         Some((self.bodies[j].body.name.clone(), shape))
     }
@@ -943,9 +877,7 @@ impl AssemblyCollider {
         let all_moved = vec![true; self.bodies.len()];
         match self.hit_at_fast(&deltas, &all_moved) {
             Some((i, j)) => {
-                let (body, contact) = self
-                    .contact_for_pair(&deltas, i, j)
-                    .unwrap_or_else(|| (self.bodies[j].body.name.clone(), None));
+                let (body, contact) = self.contact_for_pair(&deltas, i, j).unwrap_or_else(|| (self.bodies[j].body.name.clone(), None));
                 MotionCheck::Blocked { safe_t: 0.0, body, contact }
             }
             None => MotionCheck::Clear,
@@ -989,9 +921,7 @@ impl AssemblyCollider {
             return MotionCheck::Clear;
         }
 
-        let screws: Vec<Option<ScrewMotion>> = (0..self.bodies.len())
-            .map(|i| moved[i].then(|| ScrewMotion::between(&d0[i], &d1[i])))
-            .collect();
+        let screws: Vec<Option<ScrewMotion>> = (0..self.bodies.len()).map(|i| moved[i].then(|| ScrewMotion::between(&d0[i], &d1[i]))).collect();
         let steps = (max_disp / self.step_size).ceil().clamp(1.0, MAX_SUBDIV as f64) as usize;
         let interp = |t: f64| -> Vec<Mat> {
             (0..self.bodies.len())
@@ -1022,9 +952,8 @@ impl AssemblyCollider {
                 }
                 let safe_t = if lo < MIN_SAFE_T { 0.0 } else { lo };
                 let final_deltas = interp(hit_t);
-                let (body, contact) = self
-                    .contact_for_pair(&final_deltas, hit_i, hit_j)
-                    .unwrap_or_else(|| (self.bodies[hit_j].body.name.clone(), None));
+                let (body, contact) =
+                    self.contact_for_pair(&final_deltas, hit_i, hit_j).unwrap_or_else(|| (self.bodies[hit_j].body.name.clone(), None));
                 return MotionCheck::Blocked { safe_t, body, contact };
             }
             prev_t = t;

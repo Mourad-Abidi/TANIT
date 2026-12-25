@@ -7,10 +7,10 @@
 //! blocking the UI. Set `TANIT_COLLISION_WAV` to a file path to override the warning sound at
 //! runtime, or replace `assets/sounds/collision.wav` and rebuild.
 
-#[cfg(all(not(test), not(target_arch = "wasm32")))]
-use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(test)]
 use std::sync::atomic::AtomicU64;
+#[cfg(all(not(test), not(target_arch = "wasm32")))]
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tanit_engine::cmd::assemble_collision::ContactShape;
 use web_time::{Duration, Instant};
@@ -138,12 +138,7 @@ fn play_blocking() {
     #[cfg(target_os = "linux")]
     {
         for player in ["pw-play", "paplay", "aplay"] {
-            let status = Command::new(player)
-                .arg(&path)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+            let status = Command::new(player).arg(&path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
             if status.is_ok_and(|s| s.success()) {
                 return;
             }
@@ -152,12 +147,7 @@ fn play_blocking() {
 
     #[cfg(target_os = "macos")]
     {
-        let _ = Command::new("afplay")
-            .arg(&path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        let _ = Command::new("afplay").arg(&path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
 
     #[cfg(target_os = "windows")]

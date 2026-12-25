@@ -202,11 +202,7 @@ fn begin(app: &mut SolveApp, proj: &Proj, p: Pos2) -> bool {
         // The face under the pointer is not lit from here on (#5137): gone now rather than when
         // the frame gets to it, so the drag's first frame is already drawn by moving the part.
         app.viewport.hover = None;
-        let collider = if app.viewport.assemble_collision.enabled {
-            AssemblyCollider::new(&app.session)
-        } else {
-            None
-        };
+        let collider = if app.viewport.assemble_collision.enabled { AssemblyCollider::new(&app.session) } else { None };
         app.viewport.joint_drag = Some(Drag {
             occurrence,
             shown_path: path.clone(),
@@ -281,11 +277,7 @@ fn begin(app: &mut SolveApp, proj: &Proj, p: Pos2) -> bool {
             error: None,
         }))
     };
-    let collider = if app.viewport.assemble_collision.enabled {
-        AssemblyCollider::new(s)
-    } else {
-        None
-    };
+    let collider = if app.viewport.assemble_collision.enabled { AssemblyCollider::new(s) } else { None };
     // The face under the pointer is not lit from here on (#5137): gone now rather than when the
     // frame gets to it, so the drag's first frame is already drawn by moving the bodies.
     app.viewport.hover = None;
@@ -464,10 +456,7 @@ pub fn to(app: &mut SolveApp, proj: &Proj, p: Pos2) {
                                 let mut best_aim: Option<Aim> = None;
                                 for _ in 0..8 {
                                     let mid = (lo + hi) * 0.5;
-                                    let mid_aim = Aim {
-                                        to: old_at + (aimed.to - old_at) * mid,
-                                        z: aimed.z,
-                                    };
+                                    let mid_aim = Aim { to: old_at + (aimed.to - old_at) * mid, z: aimed.z };
                                     if let Some(mc) = solve_for(mid_aim)
                                         && matches!(collider.check_pose(&mc), MotionCheck::Clear)
                                     {
@@ -527,10 +516,7 @@ fn show(app: &mut SolveApp, occurrence: u64, path: &[u64], local: Vec3, sh: &mut
                 let mut best = None;
                 for _ in 0..8 {
                     let mid = (lo + hi) * 0.5;
-                    let mid_aim = Aim {
-                        to: old_at + (aim.to - old_at) * mid,
-                        z: aim.z,
-                    };
+                    let mid_aim = Aim { to: old_at + (aim.to - old_at) * mid, z: aim.z };
                     let mid_reach = joints::Reach {
                         occurrence,
                         path: path.to_vec(),
