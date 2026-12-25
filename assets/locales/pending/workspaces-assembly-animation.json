@@ -1,0 +1,14 @@
+{
+  "en": {
+    "ui.assembly": "Assembly",
+    "ui.workspace_animation_tabs": "Coming soon",
+    "ui.workspace_assembly_description": "Components, joints, motion and contact",
+    "ui.workspace_assembly_tabs": "Assemble · Motion"
+  },
+  "en-GB": {
+    "ui.assembly": "Assembly",
+    "ui.workspace_animation_tabs": "Coming soon",
+    "ui.workspace_assembly_description": "Components, joints, motion and contact",
+    "ui.workspace_assembly_tabs": "Assemble · Motion"
+  }
+}

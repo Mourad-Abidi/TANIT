@@ -1620,7 +1620,7 @@ fn ribbon_tabs(app: &mut SolveApp, ui: &mut egui::Ui, row: Rect) -> Option<bool>
                 .map(|(id, label, ready)| ribbon::TabButton { id, label, ready: ready.as_ref().map(|_| ()).map_err(String::as_str) })
                 .collect(),
             floating: Container::for_layout(app.ui.layout, Surface::Panel).floating(),
-            underline: matches!(app.ui.tab.as_str(), "SKETCH" | "SHEET METAL").then(|| panel_accent(&t, &app.ui.tab, "")),
+            underline: (app.ui.tab == "SKETCH").then(|| panel_accent(&t, &app.ui.tab, "")),
             handles: TAB_HANDLES,
         };
         ribbon::tabs(ui, &row_data, row)
@@ -2335,15 +2335,18 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         let is_data = !render
             && !drawing
             && (app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data);
+        let is_assembly = !render && !drawing && !is_data && crate::workspace::assembly_active(app);
+        let is_animation = !render && !drawing && !is_data && crate::workspace::animation_active(app);
         let is_empty_module = !render
             && !drawing
             && !is_data
-            && matches!(
-                active_env,
-                tanit_engine::doc::project_model::EnvironmentKind::Sim
-                    | tanit_engine::doc::project_model::EnvironmentKind::Pcb
-                    | tanit_engine::doc::project_model::EnvironmentKind::Cam
-            );
+            && (is_animation
+                || matches!(
+                    active_env,
+                    tanit_engine::doc::project_model::EnvironmentKind::Sim
+                        | tanit_engine::doc::project_model::EnvironmentKind::Pcb
+                        | tanit_engine::doc::project_model::EnvironmentKind::Cam
+                ));
         let plugin_workspace = app.plugin_workspaces.active_label();
         let switcher = app_bar::Switcher {
             name: if let Some((name, _)) = plugin_workspace.as_ref() {
@@ -2352,6 +2355,10 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 tr!(app, "ui.render")
             } else if drawing {
                 app.tr_label("Drawing")
+            } else if is_assembly {
+                app.tr_label("Assembly")
+            } else if is_animation {
+                app.tr_label("Animation")
             } else if is_data {
                 "DATA"
             } else {
@@ -2370,6 +2377,10 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 "ws_render"
             } else if drawing {
                 "ws_drawing"
+            } else if is_assembly {
+                "ws_assembly"
+            } else if is_animation {
+                "ws_animation"
             } else if is_data {
                 "data"
             } else {
@@ -3987,6 +3998,67 @@ fn shortcuts_focused(app: &mut SolveApp, ctx: &egui::Context) {
             ran.push(index);
             continue;
         }
+        // Module shortcuts (F1–F6) and CAD workspace shortcuts (top-row 1–5) work from any view
+        // including an empty Drawing page, as long as a design is open and no dialog/tool is busy.
+        if design_shown(app) && mods.is_none() && !repeat {
+            let handled = match k {
+                Key::F1 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cad);
+                    true
+                }
+                Key::F2 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Sim);
+                    true
+                }
+                Key::F3 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Pcb);
+                    true
+                }
+                Key::F4 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cam);
+                    true
+                }
+                Key::F5 => {
+                    crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Data);
+                    true
+                }
+                Key::F6 => {
+                    app.set_status("VC module is coming soon", false);
+                    true
+                }
+                Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5
+                    if !app.numpad_digits.contains(&k)
+                        && app.dialog.is_none()
+                        && app.tool.is_none()
+                        && app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad)
+                            == tanit_engine::doc::project_model::EnvironmentKind::Cad =>
+                {
+                    let workspace = match k {
+                        Key::Num1 => "design",
+                        Key::Num2 => "assembly",
+                        Key::Num3 => "drawing",
+                        Key::Num4 => "render",
+                        Key::Num5 => "animation",
+                        _ => unreachable!(),
+                    };
+                    let key = crate::keymap::key_name(k, mods);
+                    if crate::keymap::commands_for(app, &key).is_empty() {
+                        if let Err(error) = crate::workspace::enter(app, workspace) {
+                            app.set_status(error, true);
+                        }
+                        ran.push(index);
+                    } else {
+                        ran.push(index);
+                        crate::keymap::press(app, &key, repeat);
+                    }
+                    true
+                }
+                _ => false,
+            };
+            if handled {
+                continue;
+            }
+        }
         if !shown {
             continue;
         }
@@ -4102,13 +4174,10 @@ fn shortcuts_focused(app: &mut SolveApp, ctx: &egui::Context) {
                 let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or(ctx.content_rect().center());
                 crate::quick_menu::open(app, at);
             }
-            Key::F2 => {
-                if !crate::context_menu::press_shortcut(app, "F2") {
-                    let at = ctx.input(|i| i.pointer.latest_pos()).unwrap_or(ctx.content_rect().center());
-                    crate::context_menu::rename_selection(app, at);
-                }
+            Key::Space if mods.is_none() && !repeat && app.dialog.is_none() && app.tool.is_none() => {
+                crate::context_menu::toggle_visibility(app);
+                ran.push(index);
             }
-            Key::F6 => app.animate_view("fit"),
             // With Preferences open, Delete belongs to it (a saved layout, #17129), never to the
             // design selection behind it.
             Key::Delete | Key::Backspace if app.prefs_window.shell.open => {}
@@ -9209,7 +9278,7 @@ mod sketch_return_tab_tests {
     /// #3250: finishing a sketch goes back to the tab it was started from, not always to MODEL.
     #[test]
     fn finishing_a_sketch_returns_to_the_tab_it_started_from() {
-        for start in ["MODEL", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "MANAGE", "VIEW"] {
+        for start in ["MODEL", "SURFACE", "INSERT", "INSPECT", "MANAGE", "VIEW"] {
             let mut h = crate::scenario::Harness::new();
             h.app.home.open = false;
             h.app.ui.tab = start.into();
@@ -9524,8 +9593,9 @@ mod command_start_tab_tests {
     #[test]
     fn a_command_that_runs_still_moves_the_ribbon() {
         let mut h = on_model_with_a_box();
+        crate::workspace::enter(&mut h.app, "assembly").unwrap();
         h.app.start("contact.list");
-        assert_eq!(h.app.ui.tab, "ASSEMBLE", "the command ran: the ribbon stays on its tab");
+        assert_eq!(h.app.ui.tab, "MOTION", "the command ran: the ribbon stays on its tab");
         assert!(!h.app.status.as_ref().is_some_and(|(_, _, error)| *error));
     }
 }

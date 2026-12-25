@@ -863,23 +863,27 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
             }
             let rendering = crate::render_workspace::active(app);
             let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
-            // Design, then Drawing (the owner's order), then Render: the workspaces there are. Ones still
-            // to come aren't listed.
+            let assembly = crate::workspace::assembly_active(app);
+            let animation = crate::workspace::animation_active(app);
             let plugin = crate::plugin_workspaces::active_id(app).is_some();
+            let model_ws_enabled = if app.preferences.workspace_follows_view {
+                crate::workspace::switcher_available(app)
+            } else {
+                app.session.active_sketch.is_none() && app.tool.is_none() && app.dialog.is_none() && !app.file_load.busy()
+            };
+            // Design, Assembly, Drawing, Render, Animation.
             let mut items = vec![
-                act("ui.workspace.design", "Design", "ws_design").with(json!({"workspace":"design"})).key(if rendering || drawing || plugin {
-                    ""
-                } else {
-                    "current"
-                }),
+                act("ui.workspace.design", "Design", "ws_design")
+                    .with(json!({"workspace":"design"}))
+                    .key(if rendering || drawing || assembly || animation || plugin { "" } else { "current" }),
+                act("ui.workspace.assembly", "Assembly", "ws_assembly")
+                    .with(json!({"workspace":"assembly"}))
+                    .key(if assembly { "current" } else { "" })
+                    .on(model_ws_enabled),
                 act("ui.workspace.drawing", "Drawing", "ws_drawing")
                     .with(json!({"workspace":"drawing"}))
                     .key(if drawing { "current" } else { "" })
-                    .on(if app.preferences.workspace_follows_view {
-                        crate::workspace::switcher_available(app)
-                    } else {
-                        app.session.active_sketch.is_none() && app.tool.is_none() && app.dialog.is_none() && !app.file_load.busy()
-                    }),
+                    .on(model_ws_enabled),
                 act("ui.workspace.render", "Render", "ws_render").with(json!({"workspace":"render"})).key(if rendering { "current" } else { "" }).on(
                     if app.preferences.workspace_follows_view {
                         crate::workspace::switcher_available(app)
@@ -887,6 +891,10 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                         crate::render_workspace::entry_open(app)
                     },
                 ),
+                act("ui.workspace.animation", "Animation", "ws_animation")
+                    .with(json!({"workspace":"animation"}))
+                    .key(if animation { "current" } else { "" })
+                    .on(model_ws_enabled),
             ];
             items.extend(crate::plugin_workspaces::switcher_items(app));
             items
@@ -3087,8 +3095,15 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
                 app.set_status(e, true);
             }
         }
-        id if matches!(id, "ui.workspace" | "ui.workspace.design" | "ui.workspace.render" | "ui.workspace.drawing")
-            || id.starts_with("ui.workspace.plugin:") =>
+        id if matches!(
+            id,
+            "ui.workspace"
+                | "ui.workspace.design"
+                | "ui.workspace.assembly"
+                | "ui.workspace.drawing"
+                | "ui.workspace.render"
+                | "ui.workspace.animation"
+        ) || id.starts_with("ui.workspace.plugin:") =>
         {
             let result = p.get("workspace").and_then(Value::as_str).map_or(Ok(()), |workspace| crate::workspace::enter(app, workspace));
             if let Err(error) = result {
@@ -4065,8 +4080,10 @@ fn workspace_style(item: &Item) -> Option<WorkspaceStyle> {
     }
     let (slug, description, tabs, ramp) = match item.label.as_str() {
         "Design" => ("design", "ui.workspace_design_description", "ui.workspace_design_tabs", None),
-        "Render" => ("render", "ui.workspace_render_description", "ui.workspace_render_tabs", Some(tanit_theme::AccentRamp::Render)),
+        "Assembly" => ("assembly", "ui.workspace_assembly_description", "ui.workspace_assembly_tabs", None),
         "Drawing" => ("drawing", "ui.workspace_drawing_description", "ui.workspace_drawing_tabs", None),
+        "Render" => ("render", "ui.workspace_render_description", "ui.workspace_render_tabs", Some(tanit_theme::AccentRamp::Render)),
+        "Animation" => ("animation", "ui.workspace_animation_description", "ui.workspace_animation_tabs", None),
         _ => return None,
     };
     Some(WorkspaceStyle { slug, description, tabs, ramp })
@@ -5973,8 +5990,9 @@ mod workspace_menu_tests {
         h.call("ui.resize", json!({"width":1200,"height":1000}));
         h.step(&json!({"click":{"handle":"ribbon:workspace"}})).unwrap();
         let opener = rect_of("ribbon:workspace").unwrap();
-        // Design, Drawing (the owner's order), Render: no planned workspaces are listed.
-        let rows: Vec<_> = ["design", "drawing", "render"].iter().map(|slug| rect_of(&format!("workspace:menu:{slug}")).unwrap()).collect();
+        // Design, Assembly, Drawing, Render, Animation.
+        let rows: Vec<_> =
+            ["design", "assembly", "drawing", "render", "animation"].iter().map(|slug| rect_of(&format!("workspace:menu:{slug}")).unwrap()).collect();
         assert!(rows.windows(2).all(|pair| pair[0].bottom() <= pair[1].top()));
         assert!(rows[0].top() > opener.bottom());
         let menu = Menu::level_rect(&h.ctx, egui::Id::unique("sc_context_menu"), 0).unwrap();
@@ -5983,7 +6001,7 @@ mod workspace_menu_tests {
         // Each workspace is a large row with its description and tabs, not a compact list row.
         let large = crate::ui_kit::ItemDetail::row_height(2);
         assert!(rows.iter().all(|row| (row.height() - large).abs() <= 0.5), "workspace rows are large rows: {rows:?}");
-        assert_eq!(items(&h.app, &Target::Workspace).len(), 3, "only the workspaces there are");
+        assert_eq!(items(&h.app, &Target::Workspace).len(), 5, "Design, Assembly, Drawing, Render, Animation");
         assert!(rect_of("workspace:menu:animation").is_none(), "a planned workspace has no row");
         h.step(&json!({"click":{"handle":"workspace:menu:render"}})).unwrap();
         assert!(crate::render_workspace::active(&h.app));

@@ -1,0 +1,14 @@
+{
+  "en": {
+    "ui.assemble_collision": "Collision",
+    "ui.assemble_collision_blocked": "Blocked by {name}",
+    "ui.assemble_collision_clear": "Clear",
+    "ui.assemble_collision_enabled": "Collision Detection"
+  },
+  "en-GB": {
+    "ui.assemble_collision": "Collision",
+    "ui.assemble_collision_blocked": "Blocked by {name}",
+    "ui.assemble_collision_clear": "Clear",
+    "ui.assemble_collision_enabled": "Collision Detection"
+  }
+}

@@ -34,7 +34,50 @@ pub fn tab_name(tab: &str) -> String {
     tanit_ui_text::tr_label(&cased).to_string()
 }
 
-pub const TABS: &[&str] = &["MODEL", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "ANNOTATE", "MANAGE", "VIEW"];
+pub const TABS: &[&str] = &["MODEL", "SURFACE", "INSERT", "INSPECT", "ANNOTATE", "MANAGE", "VIEW"];
+
+pub const ASSEMBLY_TABS: &[&str] = &["ASSEMBLE", "MOTION"];
+
+pub fn assembly_tab(tab: &str) -> bool {
+    ASSEMBLY_TABS.contains(&tab)
+}
+
+/// Built-in workspaces that share `ViewKind::Model`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ModelWorkspace {
+    #[default]
+    Design,
+    Assembly,
+    Animation,
+}
+
+impl ModelWorkspace {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Design => "design",
+            Self::Assembly => "assembly",
+            Self::Animation => "animation",
+        }
+    }
+}
+
+pub fn assembly_active(app: &crate::SolveApp) -> bool {
+    app.model_workspace == ModelWorkspace::Assembly
+        && !crate::render_workspace::active(app)
+        && !crate::drawing_workspace::active(app)
+        && !sheet_scope(app)
+        && app.docs.views.active().kind != tanit_views::ViewKind::Data
+        && crate::plugin_workspaces::active_id(app).is_none()
+}
+
+pub fn animation_active(app: &crate::SolveApp) -> bool {
+    app.model_workspace == ModelWorkspace::Animation
+        && !crate::render_workspace::active(app)
+        && !crate::drawing_workspace::active(app)
+        && !sheet_scope(app)
+        && app.docs.views.active().kind != tanit_views::ViewKind::Data
+        && crate::plugin_workspaces::active_id(app).is_none()
+}
 
 pub const DRAWING_TABS: &[&str] = &["DRAWING LAYOUT", "DRAWING ANNOTATE", "DRAWING PARTS", "DRAWING REVIEW"];
 
@@ -60,7 +103,7 @@ pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
     if workspace.starts_with("plugin:") {
         return crate::plugin_workspaces::enter(app, workspace);
     }
-    if !matches!(workspace, "design" | "render" | "drawing") {
+    if !matches!(workspace, "design" | "assembly" | "render" | "drawing" | "animation") {
         return Err(tr!(app, "ui.plugin_workspace.unknown").to_owned());
     }
     // Leaving is best effort: a plugin workspace that cannot restore its layout must never trap
@@ -82,12 +125,41 @@ fn enter_legacy(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String
             }
             crate::drawing_workspace::enter(app, true)
         }
-        "design" if crate::drawing_workspace::active(app) => crate::drawing_workspace::enter(app, false),
-        "design" | "render" => {
-            crate::drawing_workspace::enter(app, false)?;
-            crate::render_workspace::enter(app, workspace == "render")
+        "design" | "assembly" | "animation" => {
+            let model_ws = match workspace {
+                "assembly" => ModelWorkspace::Assembly,
+                "animation" => ModelWorkspace::Animation,
+                _ => ModelWorkspace::Design,
+            };
+            app.model_workspace = model_ws;
+            if crate::drawing_workspace::active(app) {
+                crate::drawing_workspace::enter(app, false)?;
+            }
+            if crate::render_workspace::active(app) {
+                crate::render_workspace::enter(app, false)?;
+            }
+            match model_ws {
+                ModelWorkspace::Assembly => {
+                    if !assembly_tab(&app.ui.tab) {
+                        app.ui.tab = "ASSEMBLE".into();
+                    }
+                }
+                ModelWorkspace::Animation => {
+                    app.ui.tab.clear();
+                }
+                ModelWorkspace::Design => {
+                    if assembly_tab(&app.ui.tab) || app.ui.tab.is_empty() {
+                        app.ui.tab = home_tab(app).into();
+                    }
+                }
+            }
+            Ok(())
         }
-        _ => Err("workspace must be design, render or drawing".into()),
+        "render" => {
+            crate::drawing_workspace::enter(app, false)?;
+            crate::render_workspace::enter(app, true)
+        }
+        _ => Err("workspace must be design, assembly, drawing, render or animation".into()),
     }
 }
 
@@ -152,11 +224,32 @@ pub(crate) fn apply_focused_view(app: &mut crate::SolveApp, view: &tanit_views::
         ViewKind::Render => render_tab(tab),
         _ => !drawing_tab(tab) && !render_tab(tab),
     }) {
-        app.ui.tab = tab;
-        app.ui.ribbon_context = context;
-        app.ui.sketch_return_tab = back;
+        if view.kind == ViewKind::Model {
+            let matches_ws = match app.model_workspace {
+                ModelWorkspace::Assembly => assembly_tab(&tab),
+                ModelWorkspace::Animation => tab.is_empty(),
+                ModelWorkspace::Design => !assembly_tab(&tab) && !tab.is_empty(),
+            };
+            if matches_ws {
+                app.ui.tab = tab;
+                app.ui.ribbon_context = context;
+                app.ui.sketch_return_tab = back;
+            }
+        } else {
+            app.ui.tab = tab;
+            app.ui.ribbon_context = context;
+            app.ui.sketch_return_tab = back;
+        }
     } else if current_workspace != home {
-        app.ui.tab = home.into();
+        app.ui.tab = if view.kind == ViewKind::Model {
+            match app.model_workspace {
+                ModelWorkspace::Assembly => "ASSEMBLE".into(),
+                ModelWorkspace::Animation => String::new(),
+                ModelWorkspace::Design => home.into(),
+            }
+        } else {
+            home.into()
+        };
         app.ui.ribbon_context = None;
         app.ui.sketch_return_tab = None;
     }
@@ -300,11 +393,24 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
         return Err(tr!("workspace_focus.finish_operation").into());
     }
     let kind = match workspace {
-        "design" => ViewKind::Model,
+        "design" | "assembly" | "animation" => ViewKind::Model,
         "render" => ViewKind::Render,
         "drawing" => ViewKind::Sheet,
-        _ => return Err("workspace must be design, render or drawing".into()),
+        _ => return Err("workspace must be design, assembly, drawing, render or animation".into()),
     };
+    if kind == ViewKind::Model {
+        if crate::drawing_workspace::active(app) {
+            let _ = crate::drawing_workspace::enter(app, false);
+        }
+        if crate::render_workspace::active(app) {
+            let _ = crate::render_workspace::enter(app, false);
+        }
+        app.model_workspace = match workspace {
+            "assembly" => ModelWorkspace::Assembly,
+            "animation" => ModelWorkspace::Animation,
+            _ => ModelWorkspace::Design,
+        };
+    }
     crate::sketch_view::sync(app)?;
     let origin = app.view_windows.current_window();
     let open = app.session.view_context.descriptors();
@@ -328,10 +434,26 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
             let matches = match kind {
                 ViewKind::Sheet => drawing_tab(&app.ui.tab),
                 ViewKind::Render => render_tab(&app.ui.tab),
-                _ => !drawing_tab(&app.ui.tab) && !render_tab(&app.ui.tab),
+                _ => match app.model_workspace {
+                    ModelWorkspace::Assembly => assembly_tab(&app.ui.tab),
+                    ModelWorkspace::Animation => app.ui.tab.is_empty(),
+                    ModelWorkspace::Design => !drawing_tab(&app.ui.tab) && !render_tab(&app.ui.tab) && !assembly_tab(&app.ui.tab),
+                },
             };
             if !matches {
-                apply_focused_view(app, &view)?;
+                if kind == ViewKind::Model {
+                    app.ui.tab = match app.model_workspace {
+                        ModelWorkspace::Assembly => "ASSEMBLE".into(),
+                        ModelWorkspace::Animation => String::new(),
+                        ModelWorkspace::Design => home_tab(app).into(),
+                    };
+                    app.ui.ribbon_context = None;
+                    app.ui.sketch_return_tab = None;
+                    sync_history(app);
+                    sync_context(app);
+                } else {
+                    apply_focused_view(app, &view)?;
+                }
             }
         }
         return Ok(());
@@ -375,12 +497,13 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
 pub const TAB_ACCENTS: TabTable = TabTable::new(&[
     tab_style("MODEL", AccentRamp::Main, None),
     tab_style("SKETCH", AccentRamp::Sketch, Some("sketch")),
-    tab_style("SURFACE", AccentRamp::Surface, Some("surface")),
+    tab_style("SURFACE", AccentRamp::Main, None),
     tab_style("MESH", AccentRamp::Mesh, Some("mesh")),
     tab_style("FORM", AccentRamp::Form, Some("form")),
-    tab_style("SHEET METAL", AccentRamp::Sheet, None),
+    tab_style("SHEET METAL", AccentRamp::Main, None),
     tab_style("WELDMENTS", AccentRamp::Main, None),
     tab_style("ASSEMBLE", AccentRamp::Main, None),
+    tab_style("MOTION", AccentRamp::Main, None),
     tab_style("INSERT", AccentRamp::Main, None),
     tab_style("INSPECT", AccentRamp::Main, None),
     tab_style("ANNOTATE", AccentRamp::Main, None),
@@ -905,7 +1028,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         tab: "ASSEMBLE",
         panel: "JOINTS",
-        promoted: 4,
+        promoted: 10,
         ids: &[
             "joint.create",
             "joint.as_built",
@@ -927,15 +1050,15 @@ pub const SECTIONS: &[Section] = &[
         ids: &["occurrence.move", "occurrence.ground", "component.capture_position", "component.revert_position"],
     },
     Section {
-        tab: "ASSEMBLE",
+        tab: "MOTION",
         panel: "MOTION",
-        promoted: 4,
+        promoted: 5,
         ids: &["joint.drive", "joint.motion_link", "motion.study", "motion.trace", "explode.create"],
     },
     Section {
-        tab: "ASSEMBLE",
+        tab: "MOTION",
         panel: "CONTACT",
-        promoted: 2,
+        promoted: 7,
         ids: &["contact.enable_sets", "contact.check", "contact.enable_all", "contact.disable_all", "contact.create", "contact.edit", "contact.list"],
     },
     Section {
@@ -1543,6 +1666,7 @@ pub fn tab_icon(tab: &str) -> &'static str {
         "MODEL" => "extrude",
         "SURFACE" => "surface_extrude",
         "ASSEMBLE" => "joint",
+        "MOTION" => "joint_drive",
         "INSERT" => "import",
         "INSPECT" => "measure",
         "ANNOTATE" => "drawing_gdt",
@@ -1587,6 +1711,12 @@ pub fn visible_tabs(app: &crate::SolveApp) -> Vec<&'static str> {
         return tabs;
     }
     if crate::render_workspace::active(app) {
+        return Vec::new();
+    }
+    if assembly_active(app) {
+        return ASSEMBLY_TABS.to_vec();
+    }
+    if animation_active(app) {
         return Vec::new();
     }
     let active_env = app.project.active_document().map(|d| d.environment).unwrap_or(tanit_engine::doc::project_model::EnvironmentKind::Cad);
@@ -1662,6 +1792,16 @@ pub fn sync_context(app: &mut crate::SolveApp) {
         return;
     }
     if crate::render_workspace::active(app) || crate::drawing_workspace::active(app) {
+        return;
+    }
+    if assembly_active(app) {
+        if !ASSEMBLY_TABS.contains(&app.ui.tab.as_str()) {
+            app.ui.tab = "ASSEMBLE".into();
+        }
+        return;
+    }
+    if animation_active(app) {
+        app.ui.tab.clear();
         return;
     }
     let context = focused_sketch(app)
@@ -2602,15 +2742,14 @@ mod tests {
         assert_eq!(plain.iter().map(|(_, c)| c.id).collect::<Vec<_>>(), commands.iter().map(|c| c.id).collect::<Vec<_>>());
     }
 
-    /// The Joints section's buttons stay as they were when Constrain joined it (#6061): Constrain
-    /// is in the section's menu, after the four promoted commands, so no one's default ribbon changes.
+    /// The Joints section promotes the primary assembly commands plus constraints and motion links.
     #[test]
     fn constrain_joins_the_joints_menu_without_changing_its_buttons() {
         let specs = tanit_engine_app::command_specs();
         let (commands, count) = layout("ASSEMBLE", "JOINTS", &specs).unwrap();
         let ids: Vec<&str> = commands.iter().map(|c| c.id).collect();
-        assert_eq!(ids.get(..count), Some(&["joint.create", "joint.as_built", "joint.origin", "joint.rigid_group"][..]), "{ids:?}");
-        assert!(ids.iter().skip(count).any(|id| *id == "assembly.constraint.create"), "{ids:?}");
+        assert_eq!(ids.get(..4), Some(&["joint.create", "joint.as_built", "joint.origin", "joint.rigid_group"][..]), "{ids:?}");
+        assert!(ids.iter().take(count).any(|id| *id == "assembly.constraint.create"), "{ids:?}");
     }
 
     #[test]
@@ -3160,7 +3299,7 @@ mod tests {
         let ids = |tab, panel| layout(tab, panel, &specs).unwrap().0.iter().map(|c| c.id).collect::<Vec<_>>();
         let joints = ids("ASSEMBLE", "JOINTS");
         assert_eq!(joints.first().copied(), Some("joint.create"));
-        assert!(ids("ASSEMBLE", "MOTION").contains(&"joint.drive"));
+        assert!(ids("MOTION", "MOTION").contains(&"joint.drive"));
         assert!(ids("ASSEMBLE", "COMPONENTS").contains(&"component.create"));
         let sheet = ids("SHEET METAL", "CREATE");
         assert_eq!(sheet.first().copied(), Some("sheet.flange"));

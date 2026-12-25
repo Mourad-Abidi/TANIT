@@ -26,6 +26,7 @@ pub mod agent_label;
 pub mod ai_connect;
 pub mod tanit_cursor;
 pub use tanit_ui_kit::app_bar;
+pub(crate) mod assemble_collision;
 pub(crate) mod assemble_snap;
 #[cfg(feature = "bench-support")]
 #[doc(hidden)]
@@ -1372,6 +1373,11 @@ pub struct SolveApp {
     pub(crate) plugins: app_plugins::State,
     plugin_slots: plugin_slots::State,
     pub(crate) plugin_workspaces: plugin_workspaces::State,
+    /// Active built-in workspace sharing `ViewKind::Model`: Design, Assembly or Animation.
+    pub(crate) model_workspace: workspace::ModelWorkspace,
+    /// Digit keys currently held on the physical numpad, so top-row workspace shortcuts (1–5)
+    /// ignore the numpad.
+    pub numpad_digits: std::collections::BTreeSet<egui::Key>,
     /// The agent cursor acting out control requests.
     pub agent: agent_cursor::AgentCursor,
     /// The agent chat panel (docs/design/in-app-agent-chat.md).
@@ -1555,6 +1561,8 @@ impl SolveApp {
             viewport: viewport::ViewportState::default(),
             render_workspace,
             drawing_workspace: Default::default(),
+            model_workspace: Default::default(),
+            numpad_digits: Default::default(),
             tool: None,
             ink_color: None,
             ink_diameter: tanit_engine::sketch::DEFAULT_INK_DIAMETER,

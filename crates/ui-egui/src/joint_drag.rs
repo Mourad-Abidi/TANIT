@@ -29,6 +29,7 @@ use cad_values::Vec3;
 use egui::Pos2;
 use serde_json::{Value, json};
 use tanit_engine::DragPreview;
+use tanit_engine::cmd::assemble_collision::{AssemblyCollider, MotionCheck};
 use tanit_engine::doc::joints::JointKind;
 use tanit_engine::doc::{Document, Mat, ModelState, apply_point, apply_vector, joints, mat_inverse, mat_mul};
 use tanit_engine::geom::Aabb3;
@@ -58,6 +59,8 @@ pub struct Drag {
     pointer: Vec3,
     /// How its frames reach the design.
     frames: Frames,
+    /// Cached multi-body collision checker when Assemble mode Collision Detection is enabled.
+    collider: Option<Arc<AssemblyCollider>>,
 }
 
 /// How a drag's frames reach the design.
@@ -199,6 +202,7 @@ fn begin(app: &mut SolveApp, proj: &Proj, p: Pos2) -> bool {
         // The face under the pointer is not lit from here on (#5137): gone now rather than when
         // the frame gets to it, so the drag's first frame is already drawn by moving the part.
         app.viewport.hover = None;
+        let collider = if app.viewport.assemble_collision.enabled { AssemblyCollider::new(&app.session) } else { None };
         app.viewport.joint_drag = Some(Drag {
             occurrence,
             shown_path: path.clone(),
@@ -209,6 +213,7 @@ fn begin(app: &mut SolveApp, proj: &Proj, p: Pos2) -> bool {
             pivot: None,
             pointer: at,
             frames: Frames::Applied { pushed: false },
+            collider,
         });
         return true;
     }
@@ -272,10 +277,11 @@ fn begin(app: &mut SolveApp, proj: &Proj, p: Pos2) -> bool {
             error: None,
         }))
     };
+    let collider = if app.viewport.assemble_collision.enabled { AssemblyCollider::new(s) } else { None };
     // The face under the pointer is not lit from here on (#5137): gone now rather than when the
     // frame gets to it, so the drag's first frame is already drawn by moving the bodies.
     app.viewport.hover = None;
-    app.viewport.joint_drag = Some(Drag { occurrence, path: Vec::new(), shown_path, local, origin: at, normal, pivot, pointer, frames });
+    app.viewport.joint_drag = Some(Drag { occurrence, path: Vec::new(), shown_path, local, origin: at, normal, pivot, pointer, frames, collider });
     true
 }
 
@@ -410,10 +416,64 @@ pub fn to(app: &mut SolveApp, proj: &Proj, p: Pos2) {
             d.pointer = reach;
         }
         if let Some(aimed) = aimed {
+            let collider = if app.viewport.assemble_collision.enabled {
+                if d.collider.is_none() {
+                    d.collider = AssemblyCollider::new(&app.session);
+                }
+                d.collider.as_deref()
+            } else {
+                None
+            };
             if let Frames::Shown(sh) = &mut d.frames {
-                show(app, d.occurrence, &d.path, d.local, sh, aimed);
+                show(app, d.occurrence, &d.path, d.local, sh, aimed, collider);
             } else if let Frames::Applied { pushed } = &mut d.frames {
-                *pushed = apply(app, reach_params(d.occurrence, &d.path, apply_point(&world, d.local), aimed), *pushed);
+                let mut effective_aim = Some(aimed);
+                let old_at = apply_point(&world, d.local);
+                if let Some(collider) = collider {
+                    let state = app.session.model.state();
+                    let solve_for = |target_aim: Aim| -> Option<Document> {
+                        let mut cand = (*app.session.doc).clone();
+                        let mut carry = joints::FrameCarry::default();
+                        let r = joints::Reach {
+                            occurrence: d.occurrence,
+                            path: d.path.clone(),
+                            point: d.local,
+                            to: target_aim.to,
+                            axis: target_aim.z.map(|z| (Vec3::Z, z)),
+                            joints: None,
+                            scope: joints::ReachScope::Chain,
+                        };
+                        tanit_engine::cmd::reach_preview(&mut cand, &state, &r, &mut carry).ok()?;
+                        Some(cand)
+                    };
+                    if let Some(cand) = solve_for(aimed) {
+                        match collider.check_transition(&app.session.doc, &cand) {
+                            MotionCheck::Clear => app.viewport.assemble_collision.mark_clear(),
+                            MotionCheck::Blocked { safe_t: _, body, contact } => {
+                                app.viewport.assemble_collision.mark_blocked(body, contact);
+                                let mut lo = 0.0_f64;
+                                let mut hi = 1.0_f64;
+                                let mut best_aim: Option<Aim> = None;
+                                for _ in 0..8 {
+                                    let mid = (lo + hi) * 0.5;
+                                    let mid_aim = Aim { to: old_at + (aimed.to - old_at) * mid, z: aimed.z };
+                                    if let Some(mc) = solve_for(mid_aim)
+                                        && matches!(collider.check_pose(&mc), MotionCheck::Clear)
+                                    {
+                                        lo = mid;
+                                        best_aim = Some(mid_aim);
+                                    } else {
+                                        hi = mid;
+                                    }
+                                }
+                                effective_aim = best_aim;
+                            }
+                        }
+                    }
+                }
+                if let Some(final_aim) = effective_aim {
+                    *pushed = apply(app, reach_params(d.occurrence, &d.path, old_at, final_aim), *pushed);
+                }
             }
         }
     }
@@ -421,7 +481,7 @@ pub fn to(app: &mut SolveApp, proj: &Proj, p: Pos2) {
 }
 
 /// Solve one frame on the drag's copy of the design and show it.
-fn show(app: &mut SolveApp, occurrence: u64, path: &[u64], local: Vec3, sh: &mut Shown, aim: Aim) {
+fn show(app: &mut SolveApp, occurrence: u64, path: &[u64], local: Vec3, sh: &mut Shown, aim: Aim, collider: Option<&AssemblyCollider>) {
     let start = values(&sh.pose);
     let reach = joints::Reach {
         occurrence,
@@ -432,9 +492,67 @@ fn show(app: &mut SolveApp, occurrence: u64, path: &[u64], local: Vec3, sh: &mut
         joints: None,
         scope: joints::ReachScope::Chain,
     };
+    let state = app.session.model.state();
+    let old_world = world_of(&sh.pose, occurrence, path);
+    let old_at = apply_point(&old_world, local);
     // A reach that can't move (a limit, a loop) leaves the pose where it was.
-    let reached = tanit_engine::cmd::reach_preview(&mut sh.pose, &app.session.model.state(), &reach, &mut sh.carry);
-    sh.last = Some((start, aim));
+    let mut candidate = sh.pose.clone();
+    let mut next_carry = sh.carry.clone();
+    let mut reached = tanit_engine::cmd::reach_preview(&mut candidate, &state, &reach, &mut next_carry);
+    let mut effective_aim = aim;
+
+    if let Some(collider) = collider {
+        match collider.check_transition(&sh.pose, &candidate) {
+            MotionCheck::Clear => {
+                sh.pose = candidate;
+                sh.carry = next_carry;
+                app.viewport.assemble_collision.mark_clear();
+            }
+            MotionCheck::Blocked { safe_t: _, body, contact } => {
+                app.viewport.assemble_collision.mark_blocked(body, contact);
+                // Fast binary search using single-pose checks to stop at the last clear pose.
+                let mut lo = 0.0_f64;
+                let mut hi = 1.0_f64;
+                let mut best = None;
+                for _ in 0..8 {
+                    let mid = (lo + hi) * 0.5;
+                    let mid_aim = Aim { to: old_at + (aim.to - old_at) * mid, z: aim.z };
+                    let mid_reach = joints::Reach {
+                        occurrence,
+                        path: path.to_vec(),
+                        point: local,
+                        to: mid_aim.to,
+                        axis: mid_aim.z.map(|z| (Vec3::Z, z)),
+                        joints: None,
+                        scope: joints::ReachScope::Chain,
+                    };
+                    let mut mid_doc = sh.pose.clone();
+                    let mut mid_carry = sh.carry.clone();
+                    let mid_res = tanit_engine::cmd::reach_preview(&mut mid_doc, &state, &mid_reach, &mut mid_carry);
+                    if matches!(collider.check_pose(&mid_doc), MotionCheck::Clear) {
+                        lo = mid;
+                        best = Some((mid_doc, mid_carry, mid_res, mid_aim));
+                    } else {
+                        hi = mid;
+                    }
+                }
+                if let Some((best_doc, best_carry, best_res, best_aim)) = best {
+                    sh.pose = best_doc;
+                    sh.carry = best_carry;
+                    reached = best_res;
+                    effective_aim = best_aim;
+                } else {
+                    reached = Err("blocked by collision".into());
+                    effective_aim = Aim { to: old_at, z: None };
+                }
+            }
+        }
+    } else {
+        sh.pose = candidate;
+        sh.carry = next_carry;
+    }
+
+    sh.last = Some((start, effective_aim));
     app.session.drag_preview = Some(DragPreview { design: sh.design.clone(), moves: moves(&sh.design, &sh.pose) });
     sh.observed = None;
     sh.error = None;
@@ -484,6 +602,7 @@ fn apply(app: &mut SolveApp, params: Value, pushed: bool) -> bool {
 /// ball joint's cone it slid on along the edge, 10 degrees past what the view showed. A drag
 /// whose frames ran on the design has it there already.
 pub fn end(app: &mut SolveApp) {
+    app.viewport.assemble_collision.on_drag_end();
     let Some(d) = app.viewport.joint_drag.take() else { return };
     app.session.drag_preview = None;
     app.viewport.joint_motions = None;
@@ -516,6 +635,7 @@ pub fn cancel(app: &mut SolveApp) -> bool {
     if !cancellable(app) {
         return false;
     }
+    app.viewport.assemble_collision.reset();
     app.viewport.joint_drag = None;
     app.session.drag_preview = None;
     app.viewport.joint_motions = None;
@@ -526,6 +646,7 @@ pub fn cancel(app: &mut SolveApp) -> bool {
 /// drag is cancelled, its frame not left with the design; one whose frames ran on the design
 /// has it where its last frame put it and only ends.
 pub(crate) fn leave(app: &mut SolveApp) {
+    app.viewport.assemble_collision.reset();
     if !cancel(app) {
         app.viewport.joint_drag = None;
     }

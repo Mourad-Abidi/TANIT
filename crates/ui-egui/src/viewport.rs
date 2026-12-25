@@ -635,6 +635,8 @@ pub struct ViewportState {
     pub(crate) refused_press: bool,
     /// Which snaps a part dragged in Assemble mode takes (the mode's snap bar).
     pub(crate) assemble_snap: crate::assemble_snap::Kinds,
+    /// Collision detection state and status for Assemble mode drags and rotations.
+    pub(crate) assemble_collision: crate::assemble_collision::State,
     /// Extrude by pulling a face or profile.
     pub(crate) drag_extrude: crate::drag_extrude::State,
     /// Fillet by pulling an edge (Creative Mode).
@@ -14016,7 +14018,45 @@ fn points_2d(app: &SolveApp, painter: &egui::Painter, proj: &Proj, navigating: b
     {
         crate::snap_wake::glyph(painter, c, snapped.kind);
     }
+    // Highlight the contact geometry (point / line / plane) sustained while collision holds.
     let t = Tokens::get();
+    if app.viewport.assemble_collision.enabled
+        && let Some(contact) = &app.viewport.assemble_collision.contact
+    {
+        let err = t.error;
+        match contact {
+            tanit_engine::cmd::assemble_collision::ContactShape::Point(p) => {
+                if let Some(c) = proj.to_screen(*p) {
+                    painter.circle_filled(c, 13.0, err.gamma_multiply(0.24));
+                    painter.circle_stroke(c, 9.0, Stroke::new(2.0, err));
+                    painter.circle_filled(c, 3.5, err);
+                    let r = 13.5;
+                    let tick = Stroke::new(1.5, err);
+                    painter.line_segment([c + egui::vec2(-r, 0.0), c + egui::vec2(-6.0, 0.0)], tick);
+                    painter.line_segment([c + egui::vec2(6.0, 0.0), c + egui::vec2(r, 0.0)], tick);
+                    painter.line_segment([c + egui::vec2(0.0, -r), c + egui::vec2(0.0, -6.0)], tick);
+                    painter.line_segment([c + egui::vec2(0.0, 6.0), c + egui::vec2(0.0, r)], tick);
+                }
+            }
+            tanit_engine::cmd::assemble_collision::ContactShape::Line([a, b]) => {
+                if let (Some(sa), Some(sb)) = (proj.to_screen(*a), proj.to_screen(*b)) {
+                    painter.line_segment([sa, sb], Stroke::new(6.0, err.gamma_multiply(0.28)));
+                    painter.line_segment([sa, sb], Stroke::new(2.5, err));
+                    painter.circle_filled(sa, 3.5, err);
+                    painter.circle_filled(sb, 3.5, err);
+                }
+            }
+            tanit_engine::cmd::assemble_collision::ContactShape::Plane(corners) => {
+                let screen: Vec<egui::Pos2> = corners.iter().filter_map(|p| proj.to_screen(*p)).collect();
+                if screen.len() >= 3 {
+                    painter.add(egui::Shape::convex_polygon(screen.clone(), err.gamma_multiply(0.26), Stroke::new(2.0, err)));
+                    for sp in screen {
+                        painter.circle_filled(sp, 2.5, err);
+                    }
+                }
+            }
+        }
+    }
     // An Origin point whose Browser row is under the pointer: lit like a hovered dot, and drawn
     // for the hover only when it is hidden (#15658).
     let browser_lit = browser_hovered_origin(app).map(|(n, _)| n);

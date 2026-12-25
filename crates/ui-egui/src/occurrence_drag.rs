@@ -19,7 +19,8 @@ use tanit_engine::geom::prelude::*;
 use cad_values::Vec3;
 use egui::Pos2;
 use serde_json::json;
-use tanit_engine::doc::{Document, apply_point, mat_inverse};
+use tanit_engine::cmd::assemble_collision::{AssembleCollider, MotionCheck};
+use tanit_engine::doc::{Document, IDENTITY, Mat, apply_point, mat_inverse, mat_mul, rigid};
 
 use crate::SolveApp;
 use crate::viewport::{Hit, Proj};
@@ -43,6 +44,12 @@ pub struct Drag {
     snap: Option<Arc<crate::assemble_snap::Points>>,
     /// The point the part snapped to in the last frame, drawn while the drag lasts.
     pub(crate) snapped: Option<crate::assemble_snap::Snapped>,
+    /// The placements that move with `path` (kept so collision can initialise lazily if toggled mid-drag).
+    group: Vec<Vec<u64>>,
+    /// Cached collision checker for this drag when Assemble mode Collision Detection is enabled.
+    collider: Option<Arc<AssembleCollider>>,
+    /// Accumulated rigid delta applied since the drag started (used by `collider`).
+    base_delta: Mat,
 }
 
 /// Why a press in Assemble mode on a body moves nothing.
@@ -137,8 +144,21 @@ pub fn start(app: &mut SolveApp, proj: &Proj, p: Pos2) -> bool {
     };
     // In Assemble mode the grabbed face's points snap to the other parts' (`assemble_snap`).
     let snap = Some(Arc::new(crate::assemble_snap::gather(app, &path, &group, &body, face, at)));
+    let collider = if app.viewport.assemble_collision.enabled { AssembleCollider::new(&app.session, &path, &group) } else { None };
     let checkpoint = app.session.execute("edit.checkpoint", &json!({})).ok().and_then(|r| r["checkpoint"].as_u64());
-    app.viewport.occurrence_drag = Some(Drag { path, local, origin: at, normal: proj.ray(p).1, checkpoint, step: None, snap, snapped: None });
+    app.viewport.occurrence_drag = Some(Drag {
+        path,
+        local,
+        origin: at,
+        normal: proj.ray(p).1,
+        checkpoint,
+        step: None,
+        snap,
+        snapped: None,
+        group,
+        collider,
+        base_delta: IDENTITY,
+    });
     true
 }
 
@@ -197,10 +217,47 @@ pub fn to(app: &mut SolveApp, proj: &Proj, p: Pos2) {
     if !target.is_finite() || !at.is_finite() || target.dist(at) < 1e-9 {
         return;
     }
+    let mut base_delta = d.base_delta;
+    if app.viewport.assemble_collision.enabled {
+        let collider = match d.collider {
+            Some(c) => Some(c),
+            None => {
+                let built = AssembleCollider::new(&app.session, &d.path, &d.group);
+                if let Some(drag) = app.viewport.occurrence_drag.as_mut() {
+                    drag.collider = built.clone();
+                    drag.base_delta = IDENTITY;
+                }
+                base_delta = IDENTITY;
+                built
+            }
+        };
+        if let Some(collider) = collider {
+            let delta = target - at;
+            match collider.check_translation(&base_delta, delta) {
+                MotionCheck::Clear => app.viewport.assemble_collision.mark_clear(),
+                MotionCheck::Blocked { safe_t, body, contact } => {
+                    app.viewport.assemble_collision.mark_blocked(body, contact);
+                    if safe_t <= 0.0 {
+                        return;
+                    }
+                    target = at + delta * safe_t;
+                    if target.dist(at) < 1e-9 {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    let applied = target - at;
     let params = json!({"path": d.path, "at": [at.x, at.y, at.z], "point": [target.x, target.y, target.z], "continuous": true});
+    let before = app.session.doc.clone();
     let step = run_frame(app, params, d.step);
+    let moved = !Arc::ptr_eq(&before, &app.session.doc);
     if let Some(d) = app.viewport.occurrence_drag.as_mut() {
         d.step = step;
+        if moved {
+            d.base_delta = mat_mul(&rigid(applied, Vec3::ZERO, Vec3::Z, 0.0), &base_delta);
+        }
     }
 }
 
@@ -226,6 +283,7 @@ pub(crate) fn run_frame(app: &mut SolveApp, params: serde_json::Value, step: Opt
 
 /// Let go: the part stays where it was dragged.
 pub fn end(app: &mut SolveApp) {
+    app.viewport.assemble_collision.on_drag_end();
     if let Some(Drag { checkpoint: Some(checkpoint), .. }) = app.viewport.occurrence_drag.take() {
         let _ = app.session.execute("edit.restore_checkpoint", &json!({"checkpoint": checkpoint, "forget": true}));
     }
@@ -234,6 +292,7 @@ pub fn end(app: &mut SolveApp) {
 /// Escape: the part goes back, and the drag leaves no undo step. True when a drag was cancelled.
 pub fn cancel(app: &mut SolveApp) -> bool {
     let Some(d) = app.viewport.occurrence_drag.take() else { return false };
+    app.viewport.assemble_collision.reset();
     match d.checkpoint {
         Some(checkpoint) => drop(app.session.execute("edit.restore_checkpoint", &json!({"checkpoint": checkpoint}))),
         // Without a checkpoint the drag's own step takes it back.

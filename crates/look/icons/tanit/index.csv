@@ -673,6 +673,8 @@ cad/design/icons/weld_flag_tack.svg,Weld Flag Tack,weld_flag_tack
 cad/design/icons/weld_type_fillet.svg,Weld Type Fillet,weld_type_fillet
 cad/design/icons/weld_type_groove.svg,Weld Type Groove,weld_type_groove
 cad/design/icons/weld_type_spot.svg,Weld Type Spot,weld_type_spot
+cad/design/icons/ws_animation.svg,Ws Animation,ws_animation
+cad/design/icons/ws_assembly.svg,Ws Assembly,ws_assembly
 cad/design/icons/ws_design.svg,Ws Design,ws_design
 cad/design/icons/ws_drawing.svg,Ws Drawing,ws_drawing
 cad/design/icons/ws_render.svg,Ws Render,ws_render

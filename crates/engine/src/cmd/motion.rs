@@ -565,7 +565,7 @@ fn apart_by_exact_boxes(ea: Option<Aabb3>, eb: Option<Aabb3>, tol: f64) -> bool 
 }
 
 /// [`mesh_overlap`]'s box test: apart or touching, `tol` counting as touching.
-fn boxes_apart(ba: &Aabb3, bb: &Aabb3, tol: f64) -> bool {
+pub(super) fn boxes_apart(ba: &Aabb3, bb: &Aabb3, tol: f64) -> bool {
     ba.max.x < bb.min.x + tol
         || bb.max.x < ba.min.x + tol
         || ba.max.y < bb.min.y + tol
@@ -598,7 +598,7 @@ fn mesh_overlap_sampled(ma: &tanit_geom::Mesh, mb: &tanit_geom::Mesh, tol: f64) 
 const SAMPLE_CAP: usize = 200_000;
 
 /// [`SAMPLE_CAP`], or a smaller cap a test set ([`SAMPLE_CAP_FOR_TESTS`]).
-fn sample_cap() -> usize {
+pub(super) fn sample_cap() -> usize {
     #[cfg(test)]
     if let Some(cap) = SAMPLE_CAP_FOR_TESTS.with(Cell::get) {
         return cap;
@@ -606,7 +606,7 @@ fn sample_cap() -> usize {
     SAMPLE_CAP
 }
 
-fn tris(m: &tanit_geom::Mesh) -> Vec<[Vec3; 3]> {
+pub(super) fn tris(m: &tanit_geom::Mesh) -> Vec<[Vec3; 3]> {
     m.triangles.iter().filter_map(|t| m.tri(t)).collect()
 }
 
@@ -652,7 +652,7 @@ fn deepest(a: &tanit_geom::Mesh, b: &tanit_geom::Mesh, tol: f64) -> (f64, bool) 
 /// lie inside, deeper than `tol`, as elsewhere in the check). Two plates crossing each other's
 /// faces put no vertex, mid-edge or triangle centre of either inside the other — the chord an
 /// edge cuts is how that crossing is seen (#3323).
-fn crossing(p: Vec3, q: Vec3, sb: &Surface, bx: Aabb3, tol: f64) -> f64 {
+pub(super) fn crossing(p: Vec3, q: Vec3, sb: &Surface, bx: Aabb3, tol: f64) -> f64 {
     if p.x.max(q.x) < bx.min.x - tol
         || p.x.min(q.x) > bx.max.x + tol
         || p.y.max(q.y) < bx.min.y - tol
@@ -702,7 +702,7 @@ fn crossing(p: Vec3, q: Vec3, sb: &Surface, bx: Aabb3, tol: f64) -> f64 {
 /// own thresholds and by the shape test below. Triangles that bound fails for (a vertex that is
 /// not finite, a sliver whose area is all but 0, or a plane all but parallel to `inside`'s ray)
 /// are tested by every query instead.
-struct Surface {
+pub(super) struct Surface {
     tris: Vec<[Vec3; 3]>,
     tree: Bvh,
     /// Triangles every query tests, ascending.
@@ -715,7 +715,7 @@ struct Surface {
 const RAY: Vec3 = Vec3::new(0.577_215_664_9, 0.327_118_441_9, 0.751_891_438_7);
 
 impl Surface {
-    fn new(tris: Vec<[Vec3; 3]>) -> Surface {
+    pub(super) fn new(tris: Vec<[Vec3; 3]>) -> Surface {
         let scale = tris.iter().flatten().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.x.abs()).max(v.y.abs()).max(v.z.abs()));
         let mut loose = Vec::new();
         let boxes: Vec<Aabb3> = tris
@@ -763,14 +763,14 @@ impl Surface {
     /// The distance from `p` to the nearest triangle (`f64::MAX` for none), as the minimum over
     /// every triangle. Once one is found within `enough`, some distance within it is returned
     /// instead: the caller only asks whether the nearest lies beyond `enough`.
-    fn distance(&self, p: Vec3, enough: f64) -> f64 {
+    pub(super) fn distance(&self, p: Vec3, enough: f64) -> f64 {
         let best = Cell::new(f64::MAX);
         self.each(|bx| best.get() > enough && box_gap(bx, p) <= best.get(), |[a, b, c]| best.set(best.get().min(closest(p, *a, *b, *c).dist(p))));
         best.get()
     }
 
     /// Whether `p` is inside, by the parity of the triangles [`inside`]'s ray crosses.
-    fn inside(&self, p: Vec3) -> bool {
+    pub(super) fn inside(&self, p: Vec3) -> bool {
         let mut n = 0usize;
         self.each(
             |bx| ray_meets(p, RAY, bx),
