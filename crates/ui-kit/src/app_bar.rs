@@ -653,7 +653,7 @@ pub fn paint_control(ui: &mut egui::Ui, rect: Rect, control: Control<'_>, respon
                     p.rect_filled(rect, t.radius_sm, t.field);
                     p.rect_stroke(rect, t.radius_sm, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
                 }
-                crate::icons::paint_app_bar(p, Rect::from_center_size(rect.center(), vec2(ITEM_ICON_SIZE, ITEM_ICON_SIZE)), "document_browser", 1.0);
+                crate::icons::paint_icon(p, Rect::from_center_size(rect.center(), vec2(ITEM_ICON_SIZE, ITEM_ICON_SIZE)), "document_browser", 1.0);
             }
             Control::Icon { icon, size: _, enabled } => {
                 let enabled = enabled || editing;
@@ -661,7 +661,7 @@ pub fn paint_control(ui: &mut egui::Ui, rect: Rect, control: Control<'_>, respon
                     p.rect_filled(rect, t.radius_sm, t.field);
                     p.rect_stroke(rect, t.radius_sm, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
                 }
-                crate::icons::paint_app_bar(
+                crate::icons::paint_icon(
                     p,
                     Rect::from_center_size(rect.center(), vec2(ITEM_ICON_SIZE, ITEM_ICON_SIZE)),
                     icon,
@@ -895,10 +895,10 @@ pub fn paint_chip_with_ink(
 
 fn paint_link_pill(ui: &egui::Ui, rect: Rect, p: &Pill<'_>, lift: f32, veil: f32) {
     let t = Tokens::get();
-    let ink = t.app_bar_text;
+    let ink = p.ink;
     let x_rect = pill_close(rect);
     let label = (p.labelled && !p.label.is_empty()).then_some(p.label);
-    paint_chip(ui, rect, p.fill, p.icon, label, lift, rect.right() - x_rect.left() + crate::app_bar_layout::application::GAP);
+    paint_chip_with_ink(ui, rect, p.fill, ink, p.icon, label, lift, rect.right() - x_rect.left() + crate::app_bar_layout::application::GAP);
     if veil > 0.0 {
         ui.painter().circle_filled(x_rect.center(), PILL_X / 2.0, t.figure_shadow.to_opaque().gamma_multiply(0.38 * veil));
     }

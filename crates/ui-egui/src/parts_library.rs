@@ -644,7 +644,7 @@ pub(crate) fn app_bar_toggle(app: &mut SolveApp, ui: &mut egui::Ui, rect: egui::
     if response.has_focus() {
         ui.painter().rect_stroke(rect.shrink(1.0), 4.0, egui::Stroke::new(1.0, t.app_bar_text), egui::StrokeKind::Inside);
     }
-    crate::icons::paint_app_bar(ui.painter(), rect.shrink(4.0), "document_browser", 1.0);
+    crate::icons::paint_icon(ui.painter(), rect.shrink(4.0), "document_browser", 1.0);
     if response.backing_on_hover_text(label).clicked() {
         ui.memory_mut(|memory| memory.request_focus(id));
         toggle(app);
