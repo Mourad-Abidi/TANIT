@@ -1635,6 +1635,10 @@ fn current_workspace(app: &SolveApp) -> &str {
         "drawing"
     } else if crate::render_workspace::active(app) {
         "render"
+    } else if crate::workspace::assembly_active(app) {
+        "assembly"
+    } else if crate::workspace::animation_active(app) {
+        "animation"
     } else {
         "design"
     }
@@ -1844,6 +1848,10 @@ fn ui_set(app: &mut SolveApp, p: &Value) -> Outcome {
                 "drawing"
             } else if crate::workspace::render_tab(&u.tab) {
                 "render"
+            } else if crate::workspace::assembly_tab(&u.tab) {
+                "assembly"
+            } else if u.tab.is_empty() && crate::workspace::animation_active(app) {
+                "animation"
             } else {
                 "design"
             };

@@ -17,7 +17,8 @@ use tanit_engine::geom::prelude::*;
 use cad_values::Vec3;
 use egui::{Pos2, Rect};
 use serde_json::json;
-use tanit_engine::doc::{Document, apply_point, mat_inverse};
+use tanit_engine::cmd::assemble_collision::{AssembleCollider, MotionCheck};
+use tanit_engine::doc::{Document, IDENTITY, Mat, apply_point, mat_inverse, mat_mul, rigid};
 
 use crate::SolveApp;
 
@@ -44,6 +45,12 @@ pub struct Turn {
     /// The turn has stopped (Finish, Esc, undo, a document switch) while the button is still
     /// down: the button stays the turn's until it is let go, so the camera does not jump.
     spent: bool,
+    /// Placements moving together with `path`.
+    group: Vec<Vec<u64>>,
+    /// Cached collision checker for this turn when Assemble mode Collision Detection is enabled.
+    collider: Option<Arc<AssembleCollider>>,
+    /// Accumulated rigid delta applied since the turn began.
+    base_delta: Mat,
 }
 
 /// Whether a right-button press holds a part: the right button belongs to it, not to the camera
@@ -174,14 +181,31 @@ fn begin(app: &mut SolveApp, rect: Rect, a: Pos2) {
     let proj = crate::viewport::projection(app, rect);
     let Some((body, _)) = crate::occurrence_drag::grabbed_face(app, &proj, a) else { return };
     // The part a left drag there moves in Assemble mode, the only mode that turns parts.
-    let Ok((path, _)) = crate::occurrence_drag::assemble_placement_of(app, &body) else { return };
+    let Ok((path, group)) = crate::occurrence_drag::assemble_placement_of(app, &body) else { return };
     let s = &app.session;
     let Some(world) = centre_of(app, &path) else { return };
     let Some(centre) = s.occurrence_placement(&path).ok().and_then(|x| mat_inverse(&x.world)).map(|inv| apply_point(&inv, world)) else {
         return;
     };
     let document = s.document_id.clone();
-    app.viewport.occurrence_turn = Some(Turn { path, centre, last: a, turning: false, checkpoint: None, step: None, document, spent: false });
+    let collider = if app.viewport.assemble_collision.enabled {
+        AssembleCollider::new(s, &path, &group)
+    } else {
+        None
+    };
+    app.viewport.occurrence_turn = Some(Turn {
+        path,
+        centre,
+        last: a,
+        turning: false,
+        checkpoint: None,
+        step: None,
+        document,
+        spent: false,
+        group,
+        collider,
+        base_delta: IDENTITY,
+    });
 }
 
 /// Turn the part by the pointer's move since last frame.
@@ -199,20 +223,56 @@ fn turn_to(app: &mut SolveApp, rect: Rect, t: &Turn, p: Pos2) {
     // Sideways about the view's up, so the near side follows the pointer; down (screen y grows
     // downward) about the view's right, which takes the near side down.
     let axis = up * f64::from(d.x) + right * f64::from(d.y);
-    let angle = f64::from(d.length()) * DEGREES_PER_POINT.to_radians();
+    let mut angle = f64::from(d.length()) * DEGREES_PER_POINT.to_radians();
     let origin = apply_point(&placement.world, t.centre);
     if !origin.is_finite() || !axis.is_finite() || axis.len() < 1e-9 {
         return;
+    }
+    let mut base_delta = t.base_delta;
+    if app.viewport.assemble_collision.enabled {
+        let collider = match t.collider.clone() {
+            Some(c) => Some(c),
+            None => {
+                let built = AssembleCollider::new(&app.session, &t.path, &t.group);
+                if let Some(turn) = app.viewport.occurrence_turn.as_mut() {
+                    turn.collider = built.clone();
+                    turn.base_delta = IDENTITY;
+                }
+                base_delta = IDENTITY;
+                built
+            }
+        };
+        if let Some(collider) = collider {
+            match collider.check_rotation(&base_delta, origin, axis, angle) {
+                MotionCheck::Clear => app.viewport.assemble_collision.mark_clear(),
+                MotionCheck::Blocked { safe_t, body, contact } => {
+                    app.viewport.assemble_collision.mark_blocked(body, contact);
+                    if safe_t <= 0.0 {
+                        return;
+                    }
+                    angle *= safe_t;
+                    if angle.abs() < 1e-9 {
+                        return;
+                    }
+                }
+            }
+        }
     }
     let params = json!({
         "path": t.path,
         "rotate": {"origin": [origin.x, origin.y, origin.z], "axis": [axis.x, axis.y, axis.z], "angle": angle},
         "continuous": true
     });
+    let before = app.session.doc.clone();
     let step = crate::occurrence_drag::run_frame(app, params, t.step.clone());
+    let moved = !Arc::ptr_eq(&before, &app.session.doc);
+    let unit_axis = axis * (1.0 / axis.len());
     if let Some(t) = app.viewport.occurrence_turn.as_mut() {
         t.step = step;
         t.last = p;
+        if moved {
+            t.base_delta = mat_mul(&rigid(Vec3::ZERO, origin, unit_axis, angle), &base_delta);
+        }
     }
 }
 
@@ -225,6 +285,7 @@ pub fn end(app: &mut SolveApp) {
 /// The turn stops where it is, its position captured, and its checkpoint is let go. The press
 /// keeps the right button until it is let go. The documents call it before another one comes up.
 pub fn stop(app: &mut SolveApp) {
+    app.viewport.assemble_collision.on_drag_end();
     let Some(t) = app.viewport.occurrence_turn.as_mut() else { return };
     t.spent = true;
     if let Some(checkpoint) = t.checkpoint.take() {
@@ -240,6 +301,7 @@ pub fn cancel(app: &mut SolveApp) -> bool {
     }
     t.spent = true;
     let (checkpoint, step) = (t.checkpoint.take(), t.step.is_some());
+    app.viewport.assemble_collision.reset();
     match checkpoint {
         Some(checkpoint) => drop(app.session.execute("edit.restore_checkpoint", &json!({"checkpoint": checkpoint}))),
         None if step => drop(app.session.execute("edit.undo", &json!({}))),

@@ -2335,15 +2335,18 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         let is_data = !render
             && !drawing
             && (app.docs.views.active().kind == tanit_views::ViewKind::Data || active_env == tanit_engine::doc::project_model::EnvironmentKind::Data);
+        let is_assembly = !render && !drawing && !is_data && crate::workspace::assembly_active(app);
+        let is_animation = !render && !drawing && !is_data && crate::workspace::animation_active(app);
         let is_empty_module = !render
             && !drawing
             && !is_data
-            && matches!(
-                active_env,
-                tanit_engine::doc::project_model::EnvironmentKind::Sim
-                    | tanit_engine::doc::project_model::EnvironmentKind::Pcb
-                    | tanit_engine::doc::project_model::EnvironmentKind::Cam
-            );
+            && (is_animation
+                || matches!(
+                    active_env,
+                    tanit_engine::doc::project_model::EnvironmentKind::Sim
+                        | tanit_engine::doc::project_model::EnvironmentKind::Pcb
+                        | tanit_engine::doc::project_model::EnvironmentKind::Cam
+                ));
         let plugin_workspace = app.plugin_workspaces.active_label();
         let switcher = app_bar::Switcher {
             name: if let Some((name, _)) = plugin_workspace.as_ref() {
@@ -2352,6 +2355,10 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 tr!(app, "ui.render")
             } else if drawing {
                 app.tr_label("Drawing")
+            } else if is_assembly {
+                app.tr_label("Assembly")
+            } else if is_animation {
+                app.tr_label("Animation")
             } else if is_data {
                 "DATA"
             } else {
@@ -2370,6 +2377,10 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 "ws_render"
             } else if drawing {
                 "ws_drawing"
+            } else if is_assembly {
+                "ws_assembly"
+            } else if is_animation {
+                "ws_animation"
             } else if is_data {
                 "data"
             } else {
@@ -9209,7 +9220,7 @@ mod sketch_return_tab_tests {
     /// #3250: finishing a sketch goes back to the tab it was started from, not always to MODEL.
     #[test]
     fn finishing_a_sketch_returns_to_the_tab_it_started_from() {
-        for start in ["MODEL", "SURFACE", "ASSEMBLE", "INSERT", "INSPECT", "MANAGE", "VIEW"] {
+        for start in ["MODEL", "SURFACE", "INSERT", "INSPECT", "MANAGE", "VIEW"] {
             let mut h = crate::scenario::Harness::new();
             h.app.home.open = false;
             h.app.ui.tab = start.into();
@@ -9524,8 +9535,9 @@ mod command_start_tab_tests {
     #[test]
     fn a_command_that_runs_still_moves_the_ribbon() {
         let mut h = on_model_with_a_box();
+        crate::workspace::enter(&mut h.app, "assembly").unwrap();
         h.app.start("contact.list");
-        assert_eq!(h.app.ui.tab, "ASSEMBLE", "the command ran: the ribbon stays on its tab");
+        assert_eq!(h.app.ui.tab, "MOTION", "the command ran: the ribbon stays on its tab");
         assert!(!h.app.status.as_ref().is_some_and(|(_, _, error)| *error));
     }
 }

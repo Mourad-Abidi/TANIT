@@ -66,6 +66,7 @@ fn release(h: &mut Harness, b: egui::Pos2) {
 #[test]
 fn one_finish_click_after_a_drag_leaves_assemble_mode() {
     let (mut h, _, free) = two_parts();
+    crate::workspace::enter(&mut h.app, "assembly").unwrap();
     h.app.ui.tab = "ASSEMBLE".into();
     let (a, b) = (screen(&mut h, Vec3::new(25.0, 5.0, 10.0)), screen(&mut h, Vec3::new(25.0, 35.0, 10.0)));
     press_and_move(&mut h, a, b, Default::default());

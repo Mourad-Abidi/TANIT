@@ -458,6 +458,8 @@ weld_type_fillet	false
 weld_type_groove	false
 weld_type_spot	false
 window_other	false
+ws_animation	false
+ws_assembly	false
 ws_design	false
 ws_drawing	false
 ws_render	false

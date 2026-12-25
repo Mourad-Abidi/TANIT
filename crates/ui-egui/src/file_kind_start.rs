@@ -64,7 +64,8 @@ pub(crate) fn begin(app: &mut SolveApp, start: Start) {
     let modelling = match start {
         // The open has shown the drawing on its sheet already.
         Start::Drawing => return,
-        Start::Part | Start::Assembly => crate::workspace::enter(app, "design"),
+        Start::Part => crate::workspace::enter(app, "design"),
+        Start::Assembly => crate::workspace::enter(app, "assembly"),
     };
     let started = modelling.and_then(|()| match start {
         Start::Assembly => {
