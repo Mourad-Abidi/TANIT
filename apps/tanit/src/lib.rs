@@ -423,6 +423,29 @@ impl eframe::App for App {
         // Every pointer event goes to the raw input stream first, source and all; the answer below
         // is only about painting.
         self.pointers.note(event, self.ctx.pixels_per_point());
+        if let winit::event::WindowEvent::KeyboardInput { event: key_event, .. } = event
+            && key_event.location == winit::keyboard::KeyLocation::Numpad
+            && let winit::keyboard::PhysicalKey::Code(code) = key_event.physical_key
+        {
+            let digit = match code {
+                winit::keyboard::KeyCode::Numpad1 => Some(egui::Key::Num1),
+                winit::keyboard::KeyCode::Numpad2 => Some(egui::Key::Num2),
+                winit::keyboard::KeyCode::Numpad3 => Some(egui::Key::Num3),
+                winit::keyboard::KeyCode::Numpad4 => Some(egui::Key::Num4),
+                winit::keyboard::KeyCode::Numpad5 => Some(egui::Key::Num5),
+                _ => None,
+            };
+            if let Some(digit) = digit {
+                match key_event.state {
+                    winit::event::ElementState::Pressed => {
+                        self.solve.numpad_digits.insert(digit);
+                    }
+                    winit::event::ElementState::Released => {
+                        self.solve.numpad_digits.remove(&digit);
+                    }
+                }
+            }
+        }
         let winit::event::WindowEvent::CursorMoved { position, .. } = event else {
             return None;
         };

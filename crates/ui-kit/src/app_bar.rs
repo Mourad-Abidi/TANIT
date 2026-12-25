@@ -2283,6 +2283,14 @@ fn glyph_lines(icon: &str) -> &'static [&'static [(f32, f32)]] {
             &[(4.0, 7.0), (12.0, 11.0), (20.0, 7.0)],
             &[(12.0, 11.0), (12.0, 21.0)],
         ],
+        "assembly" => &[
+            &[(4.5, 13.5), (9.0, 11.0625), (13.5, 13.5), (13.5, 18.5625), (9.0, 21.0), (4.5, 18.5625), (4.5, 13.5)],
+            &[(4.5, 13.5), (9.0, 15.9375), (13.5, 13.5)],
+            &[(9.0, 15.9375), (9.0, 21.0)],
+            &[(10.5, 5.4375), (15.0, 3.0), (19.5, 5.4375), (19.5, 10.5), (15.0, 12.9375), (10.5, 10.5), (10.5, 5.4375)],
+            &[(10.5, 5.4375), (15.0, 7.875), (19.5, 5.4375)],
+            &[(15.0, 7.875), (15.0, 12.9375)],
+        ],
         "drawing" | "sheet" => &[
             &[(3.0, 4.0), (21.0, 4.0), (21.0, 20.0), (3.0, 20.0), (3.0, 4.0)],
             &[(6.5, 7.5), (11.5, 7.5), (11.5, 12.0), (6.5, 12.0), (6.5, 7.5)],
@@ -2348,6 +2356,7 @@ pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
     }
     let ink = match icon {
         "model" | "cad" => egui::Color32::from_rgb(74, 222, 128),
+        "assembly" => egui::Color32::from_rgb(56, 189, 248),
         "drawing" | "sheet" => egui::Color32::from_rgb(250, 204, 21),
         "render" => egui::Color32::from_rgb(248, 113, 113),
         "animation" => egui::Color32::from_rgb(192, 132, 252),
@@ -2359,7 +2368,7 @@ pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
         _ => ink,
     };
     let s = r.width() / 24.0;
-    let stroke = Stroke::new(if matches!(icon, "cad" | "sim" | "pcb" | "cam" | "data" | "vc") { 1.75 } else { 2.0 } * s, ink);
+    let stroke = Stroke::new(if matches!(icon, "assembly" | "cad" | "sim" | "pcb" | "cam" | "data" | "vc") { 1.65 } else { 2.0 } * s, ink);
     let at = |(x, y): (f32, f32)| r.min + vec2(x * s, y * s);
     if icon == "render" {
         p.circle_stroke(at((12.0, 12.0)), 9.0 * s, stroke);

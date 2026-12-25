@@ -130,9 +130,10 @@ pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
     use tanit_engine::doc::project_model::EnvironmentKind;
     let active_kind = app.map_or(ViewKind::Model, |a| a.docs.views.active().kind);
     let active_env = app.and_then(|a| a.project.active_document()).map(|d| d.environment).unwrap_or(EnvironmentKind::Cad);
-    let kind = |id, label: &'static str, icon: &'static str, view_kind: ViewKind| {
+    let is_assembly = app.is_some_and(crate::workspace::assembly_active);
+    let is_animation = app.is_some_and(crate::workspace::animation_active);
+    let kind = |id, label: &'static str, icon: &'static str, active: bool| {
         let mut item = tab_menu_item(id, label, "", icon);
-        let active = active_kind == view_kind;
         item.checked = Some(active);
         item.trailing_icons = vec!["home".to_string(), if active { "greencheck".to_string() } else { "eyeoff".to_string() }];
         item
@@ -146,10 +147,11 @@ pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
     };
     vec![
         Item::heading("Open as a view"),
-        kind("plus.model", "Model", "model", ViewKind::Model),
-        kind("plus.sheet", "Drawing", "drawing", ViewKind::Sheet),
-        kind("plus.render", "Render", "render", ViewKind::Render),
-        kind("plus.animation", "Animation", "animation", ViewKind::Animation),
+        kind("plus.model", "Model", "model", active_kind == ViewKind::Model && !is_assembly && !is_animation),
+        kind("plus.assembly", "Assembly", "assembly", is_assembly),
+        kind("plus.sheet", "Drawing", "drawing", active_kind == ViewKind::Sheet),
+        kind("plus.render", "Render", "render", active_kind == ViewKind::Render),
+        kind("plus.animation", "Animation", "animation", active_kind == ViewKind::Animation || is_animation),
         Item::sep(),
         env_item("plus.cad", "CAD", "cad", EnvironmentKind::Cad),
         env_item("plus.sim", "SIM", "sim", EnvironmentKind::Sim),
@@ -162,7 +164,7 @@ pub fn plus_menu(app: Option<&SolveApp>, _dark: bool) -> Vec<Item> {
             data
         },
         {
-            let mut vc = kind("plus.vc", "VC", "vc", ViewKind::Model);
+            let mut vc = kind("plus.vc", "VC", "vc", false);
             vc.enabled = false;
             vc
         },
@@ -412,7 +414,9 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
         return true;
     }
     if id == "animation.new" {
-        documents::view_open(app, ViewKind::Animation, None, false);
+        if let Err(error) = crate::workspace::enter(app, "animation") {
+            app.set_status(error, true);
+        }
         return true;
     }
     if let Some(subject) = id.strip_prefix("animation.open:") {
@@ -422,6 +426,24 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
         return true;
     }
     match id {
+        "plus.model" => {
+            if let Err(error) = crate::workspace::enter(app, "design") {
+                app.set_status(error, true);
+            }
+            return true;
+        }
+        "plus.assembly" => {
+            if let Err(error) = crate::workspace::enter(app, "assembly") {
+                app.set_status(error, true);
+            }
+            return true;
+        }
+        "plus.animation" => {
+            if let Err(error) = crate::workspace::enter(app, "animation") {
+                app.set_status(error, true);
+            }
+            return true;
+        }
         "plus.cad" => {
             crate::project_tree::switch_or_create_environment(app, tanit_engine::doc::project_model::EnvironmentKind::Cad);
             return true;
